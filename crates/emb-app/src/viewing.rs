@@ -51,6 +51,37 @@ impl ViewFilter {
     pub fn is_active(&self) -> bool {
         self.threads.is_some() || self.objects.is_some() || !self.hidden.is_empty()
     }
+
+    /// Shows `o` again: it is not hidden, it is one of the objects that
+    /// show (Hide Others), and its thread is one of the threads that show
+    /// (view by color).
+    pub fn show(&mut self, o: &DesignObject) {
+        self.hidden.remove(&o.id);
+        if let Some(ids) = &mut self.objects {
+            ids.insert(o.id);
+        }
+        if let Some(threads) = &mut self.threads {
+            threads.insert(o.thread);
+        }
+    }
+
+    /// No list of objects or threads that has all of them in `d`.
+    pub fn tidy(&mut self, d: &emb_model::Design) {
+        if self
+            .objects
+            .as_ref()
+            .is_some_and(|ids| d.objects().iter().all(|o| ids.contains(&o.id)))
+        {
+            self.objects = None;
+        }
+        if self
+            .threads
+            .as_ref()
+            .is_some_and(|t| d.threads.iter().all(|x| t.contains(&x.id)))
+        {
+            self.threads = None;
+        }
+    }
 }
 
 /// A travel step of the stitch cursor.
@@ -435,6 +466,29 @@ mod tests {
         h.frame(vec![alt_v(false)]);
         assert!(!h.st.view_filter.is_active());
         assert_eq!(visible_segments(&mut h.st).len(), segs);
+        // The owner's report of 2026-12-07: a hidden object selected in the
+        // Sequence panel did not come back with Alt+V (it was hidden again).
+        h.st.selection.set(first);
+        h.frame(vec![alt_v(true)]);
+        h.frame(vec![alt_v(false)]);
+        assert!(h.st.view_filter.hidden.contains(&first));
+        h.st.selection.set(first);
+        h.frame(vec![alt_v(true)]);
+        h.frame(vec![alt_v(false)]);
+        assert!(!h.st.view_filter.is_active(), "{:?}", h.st.view_filter);
+        assert!(h.st.message.contains("shown on screen again"), "{}", h.st.message);
+        // The same after Hide Others: the hidden object is one of those
+        // that show now, and the filter ends when all show.
+        let second = h.id(1);
+        h.st.selection.set(second);
+        h.st.run(crate::ribbon::Cmd::HideOthers, &h.ctx.clone());
+        h.st.selection.set(first);
+        h.st.hide_selection();
+        assert!(h.st.view_filter.objects.as_ref().is_some_and(|o| o.contains(&first)));
+        let others: Vec<emb_model::ObjectId> = h.st.doc.design().objects().iter().map(|o| o.id).collect();
+        h.st.selection.set_all(others);
+        h.st.hide_selection();
+        assert!(h.st.view_filter.hidden.len() + 2 >= h.st.doc.design().objects().len());
     }
 
     #[test]

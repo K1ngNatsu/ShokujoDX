@@ -79,7 +79,10 @@ la parte trasera de la máquina.
 
 - **Alt+V** oculta en pantalla los objetos seleccionados, para ver lo que
   hay debajo. Se siguen bordando. Alt+V sin nada seleccionado muestra de
-  nuevo todos los objetos.
+  nuevo todos los objetos. En el panel Secuencia, un objeto oculto tiene
+  un ojo tachado: haga clic en el ojo, o seleccione el objeto y pulse
+  Alt+V, para mostrarlo de nuevo. Mientras haya objetos ocultos, el menú
+  del objeto (clic derecho) tiene **Mostrar todo**.
 - **Ver > Filtro** muestra solo algunos objetos: **Solo estos colores**,
   **Ocultar los demás** y **Mostrar colores** (una lista con una casilla
   para cada color). **Mostrar todo** muestra todo de nuevo.

@@ -80,7 +80,11 @@ Arbeitsfläche ist die Rückseite der Maschine.
 
 - **Alt+V** blendet die ausgewählten Objekte auf dem Bildschirm aus, damit
   Sie sehen, was darunter ist. Sie werden trotzdem gestickt. Alt+V ohne
-  Auswahl zeigt wieder alle Objekte.
+  Auswahl zeigt wieder alle Objekte. In der Reihenfolge hat ein
+  ausgeblendetes Objekt ein durchgestrichenes Auge: Klicken Sie auf das
+  Auge, oder wählen Sie das Objekt aus und drücken Sie Alt+V, um es wieder
+  zu zeigen. Solange Objekte ausgeblendet sind, hat das Objektmenü
+  (Rechtsklick) **Alle zeigen**.
 - **Ansicht > Filter** zeigt nur einige Objekte: **Nur diese Farben**,
   **Andere ausblenden** und **Farben zeigen** (eine Liste mit einem
   Kästchen für jede Farbe). **Alle zeigen** zeigt wieder alles.

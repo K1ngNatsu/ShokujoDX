@@ -231,6 +231,14 @@ All three are done in software:
   it does; the recent designs when the menu opens; Options and Exit at
   the bottom.
 
+Fixed after the owner's report of the same day: **a hidden object did
+not come back.** The Sequence panel shows hidden objects, and a click
+selects them; Alt+V on them hid them again. Now Alt+V on objects that
+are all hidden shows them again, a click on the eye of a hidden object
+in the Sequence panel shows it, and the object menu has Show All while
+objects are hidden (tests `viewing::tests::alt_v_hides_the_selection_on_screen_only`,
+`sequence_panel::tests::a_click_on_the_eye_shows_a_hidden_object`).
+
 Open: the owner tries them in the program.
 
 ## Audit of the work after P22 (2026-11-26)

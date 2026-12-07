@@ -72,7 +72,10 @@ back of the machine.
 
 - **Alt+V** hides the selected objects on the screen, to see what is under
   them. They still sew. Alt+V with nothing selected shows all objects
-  again.
+  again. In the Sequence panel, a hidden object has an eye with a line
+  through it: click the eye, or select the object and press Alt+V, to
+  show it again. While objects are hidden, the object menu (right-click)
+  has **Show All**.
 - **View > Filter** shows only some objects: **Only These Colors**,
   **Hide Others** and **Show Colors** (a list with a box for each color).
   **Show All** shows all again.

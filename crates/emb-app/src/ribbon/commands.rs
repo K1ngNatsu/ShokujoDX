@@ -1726,7 +1726,8 @@ impl Cmd {
                 tr("Hide Selected"),
                 tr(
                     "Hide the selected objects on screen, to see what is under them. They still sew. \
-                 With nothing selected, the key shows all objects again.",
+                 With nothing selected, the key shows all objects again; on hidden objects (selected in \
+                 the Sequence panel), it shows them again.",
                 ),
             ),
             Cmd::ShowAll => (g(ph::EYE), tr("Show All"), tr("Show all objects and colors again.")),
