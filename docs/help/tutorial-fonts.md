@@ -17,7 +17,7 @@ or too large for a font.
 ## Two kinds of fonts
 
 - **Embroidery fonts** have letters that are ready-made embroidery: satin
-  columns and fills in a good sew order. 68 come with the program. Each
+  columns and fills in a good sew order. 108 come with the program. Each
   has a size range and a quality score.
 - **TrueType fonts** (and OpenType fonts) are the fonts of your computer,
   and some fonts of the program. The program makes the stitches of each

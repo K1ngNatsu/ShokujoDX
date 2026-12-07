@@ -94,7 +94,7 @@ seiner Verknüpfung hinzu, zum Beispiel `"ShokujoDX.exe" --kiosk`.
   Ornamenten.
 - **Teamnamen** erstellt ein Design mit einem anderen Namen in jeder
   Kopie.
-- **Schriften** öffnet die Schriftliste (68 Stickschriften kommen mit dem
+- **Schriften** öffnet die Schriftliste (108 Stickschriften kommen mit dem
   Programm, jede mit einer Qualitätswertung). Wandeln Sie dort eine
   TrueType- oder OpenType-Schrift in eine Stickschrift um.
 

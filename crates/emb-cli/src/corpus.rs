@@ -13,7 +13,7 @@ use emb_model::{
     SatinGeometry, SatinParams, ThreadId,
 };
 
-pub const NAMES: [&str; 88] = [
+pub const NAMES: [&str; 92] = [
     "circle-fill",
     "satin-column",
     "s-curve",
@@ -31,6 +31,10 @@ pub const NAMES: [&str; 88] = [
     "embroidery-fonts-7",
     "embroidery-fonts-8",
     "embroidery-fonts-9",
+    "embroidery-fonts-10",
+    "embroidery-fonts-11",
+    "embroidery-fonts-12",
+    "embroidery-fonts-13",
     "lettering-circle",
     "lettering-bridge",
     "monogram",
@@ -131,7 +135,13 @@ pub fn build(name: &str) -> Option<Design> {
         // The fill fonts (ADR 0117).
         "embroidery-fonts-8" => embroidery_fonts(emb_letter::bundled::P17_EMBROIDERY..),
         // Three fonts of earlier versions, back after the audit of P21.
-        "embroidery-fonts-9" => stacked_fonts(emb_letter::bundled::P21_EMBROIDERY..emb_letter::bundled::P17_EMBROIDERY),
+        "embroidery-fonts-9" => stacked_fonts(emb_letter::bundled::P21_EMBROIDERY..emb_letter::bundled::P23_EMBROIDERY),
+        // The forty fonts of the packages that came into the program on
+        // 2026-12-07 (ADR 0185), ten in each design.
+        "embroidery-fonts-10" => embroidery_fonts(emb_letter::bundled::P23_EMBROIDERY..68),
+        "embroidery-fonts-11" => embroidery_fonts(68..78),
+        "embroidery-fonts-12" => embroidery_fonts(78..88),
+        "embroidery-fonts-13" => embroidery_fonts(88..emb_letter::bundled::P17_EMBROIDERY),
         "lettering-circle" => lettering_circle(),
         "lettering-bridge" => lettering_bridge(LetterOrder::Closest),
         "monogram" => monogram(),

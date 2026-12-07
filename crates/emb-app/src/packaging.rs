@@ -352,9 +352,10 @@ fn the_release_has_the_font_packages() {
             name.starts_with("shokujodx-fonts-") && name.ends_with(".zip")
         })
         .count();
-    // sans, display, serif, script, hand, earlier, and japanese (P20
-    // Milestone 6, ADR 0146).
-    assert_eq!(packages, 7);
+    // sans, display, serif, script, earlier, and japanese (P20 Milestone 6,
+    // ADR 0146). The fonts of the package of hand fonts came into the
+    // program on 2026-12-07 (ADR 0185).
+    assert_eq!(packages, 6);
 }
 
 /// Each file of letter corrections (ADR 0112) is for a font of the program

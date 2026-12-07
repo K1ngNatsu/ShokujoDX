@@ -1,7 +1,9 @@
 # Code signing: the steps (SignPath Foundation)
 
 Date: 2026-11-16 · Status: step 2 done (2026-11-27); step 3 (the
-application) is the owner's. The decision is ADR 0062; this file is the
+application) done by the owner: the SignPath Foundation declined it
+until the project has more attention (stars and recognition; reported
+on 2026-12-07). Apply again when the project has more. The decision is ADR 0062; this file is the
 checklist. Source: the conditions at https://signpath.org/terms and the
 GitHub guide at https://docs.signpath.io/trusted-build-systems/github
 (read on 2026-11-16; the terms and the form read again on 2026-11-27).

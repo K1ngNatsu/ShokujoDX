@@ -510,13 +510,13 @@ fn a_list_in_a_folded_panel_opens_and_picks() {
         .map(|(_, r)| *r)
         .unwrap_or_else(|| panic!("the Machine list shows in the popup: {nodes:?}"));
     r.click_at(combo.center());
-    let other =
-        r.st.machines
-            .machines
-            .iter()
-            .find(|m| Some(m.id.as_str()) != r.st.doc.design().machine.as_deref())
-            .map(|m| (m.id.clone(), m.name.clone()))
-            .expect("a second machine");
+    // The first other machine in the order of the list (a machine far down
+    // the list is under the edge of the small screen).
+    let other = crate::my_machines::machine_menu(&r.st.machines)
+        .into_iter()
+        .find(|m| Some(m.id.as_str()) != r.st.doc.design().machine.as_deref())
+        .map(|m| (m.id.clone(), crate::my_machines::machine_label(m)))
+        .expect("a second machine");
     let nodes = reader_nodes(&mut r);
     let item = nodes
         .iter()

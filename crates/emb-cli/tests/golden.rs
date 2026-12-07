@@ -147,6 +147,28 @@ fn embroidery_fonts_9() {
     golden("embroidery-fonts-9");
 }
 
+/// The forty fonts of the packages that came into the program on
+/// 2026-12-07 (ADR 0185), ten in each design.
+#[test]
+fn embroidery_fonts_10() {
+    golden("embroidery-fonts-10");
+}
+
+#[test]
+fn embroidery_fonts_11() {
+    golden("embroidery-fonts-11");
+}
+
+#[test]
+fn embroidery_fonts_12() {
+    golden("embroidery-fonts-12");
+}
+
+#[test]
+fn embroidery_fonts_13() {
+    golden("embroidery-fonts-13");
+}
+
 /// Items of the content families (ADR 0118).
 #[test]
 fn content_families() {

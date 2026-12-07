@@ -93,6 +93,55 @@ pub fn new_id(name: &str, taken: &MachineCatalog) -> String {
     id
 }
 
+/// The machines of `catalog` in the order of the machine lists (the first
+/// start and Design > Machine): the Generic machine first, then by brand
+/// and name, with no difference between capital and small letters, and
+/// numbers by their value (SE700 before SE1900). The order of the file is
+/// not the order of the list (the owner's report of 2026-12-07: DESIGNER
+/// TOPAZ 20, first in the file, was at the top of the list).
+pub fn machine_menu(catalog: &MachineCatalog) -> Vec<&MachineProfile> {
+    let mut list: Vec<&MachineProfile> = catalog.machines.iter().collect();
+    list.sort_by_cached_key(|m| {
+        (
+            m.id != crate::app::GENERIC_MACHINE,
+            order_key(m.brand.as_deref().unwrap_or_default()),
+            order_key(&m.name),
+        )
+    });
+    list
+}
+
+/// "Brand · name", or the name of a machine with no brand or with the
+/// brand in its name.
+pub fn machine_label(m: &MachineProfile) -> String {
+    match &m.brand {
+        Some(b) if !m.name.contains(b.as_str()) => format!("{b} · {}", m.name),
+        _ => m.name.clone(),
+    }
+}
+
+/// A key that sorts names with small letters and numbers by their value:
+/// each run of digits gets zeros before it to a length of 10.
+fn order_key(text: &str) -> String {
+    let mut key = String::new();
+    let mut digits = String::new();
+    for c in text.chars().flat_map(char::to_lowercase) {
+        if c.is_ascii_digit() {
+            digits.push(c);
+            continue;
+        }
+        if !digits.is_empty() {
+            key.push_str(&format!("{digits:0>10}"));
+            digits.clear();
+        }
+        key.push(c);
+    }
+    if !digits.is_empty() {
+        key.push_str(&format!("{digits:0>10}"));
+    }
+    key
+}
+
 impl AppState {
     /// Adds the user's machines to the catalog (the ones whose id is not
     /// in it already) and keeps them as the user's.
@@ -480,6 +529,47 @@ mod tests {
 
     fn state() -> AppState {
         AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new())
+    }
+
+    /// The machine lists are in the order of brands and names, not in the
+    /// order of the file (the owner's report of 2026-12-07).
+    #[test]
+    fn the_machine_list_is_in_order_of_brand_and_name() {
+        let catalog = MachineCatalog::builtin();
+        let list = machine_menu(&catalog);
+        assert_eq!(list.len(), catalog.machines.len());
+        assert_eq!(list[0].id, crate::app::GENERIC_MACHINE);
+        let names: Vec<String> = list.iter().map(|m| machine_label(m)).collect();
+        let at = |name: &str| {
+            names
+                .iter()
+                .position(|n| n.ends_with(name))
+                .unwrap_or_else(|| panic!("{name} is not in {names:?}"))
+        };
+        // The DESIGNER machines are one after the other, in order.
+        let designer: Vec<usize> = [
+            "DESIGNER EPIC 3",
+            "DESIGNER JADE 35",
+            "DESIGNER TOPAZ 20",
+            "DESIGNER TOPAZ 50",
+        ]
+        .iter()
+        .map(|n| at(n))
+        .collect();
+        assert!(designer.windows(2).all(|w| w[1] == w[0] + 1), "{names:?}");
+        assert!(at("DESIGNER TOPAZ 20") > at("Brother · SE700"), "{names:?}");
+        // Numbers by their value.
+        assert!(at("Brother · SE700") < at("Brother · SE1900"), "{names:?}");
+        // The brands with no difference between capital and small letters.
+        let brands: Vec<String> = list[1..]
+            .iter()
+            .filter_map(|m| m.brand.as_deref().map(str::to_lowercase))
+            .collect();
+        assert!(brands.windows(2).all(|w| w[0] <= w[1]), "{brands:?}");
+        assert_eq!(
+            machine_label(list[at("DESIGNER TOPAZ 20")]),
+            "Husqvarna Viking · DESIGNER TOPAZ 20"
+        );
     }
 
     #[test]

@@ -35,7 +35,7 @@ There are two kinds of fonts:
 
 - **Embroidery fonts** have ready-made embroidery letters. They sew best.
   Each has a **size range** (the capital height): the font list shows it,
-  and Object Properties warns when the text is out of the range. 68
+  and Object Properties warns when the text is out of the range. 108
   embroidery fonts come with the program.
 - **TrueType** and OpenType fonts of the computer. The program makes the
   letters from their outlines: columns that follow the strokes
@@ -97,8 +97,8 @@ keeps its thin strokes wide enough at the smallest size, so a font with
 thin and thick strokes has a small range.
 
 **More Fonts** opens the page of the program on the internet. The **font
-packages** there have 70 more embroidery fonts: sans, display, serif,
-script and hand fonts, and two Japanese fonts (Noto Sans JP and Zen Maru
+packages** there have 30 more embroidery fonts: sans, display, serif
+and script fonts, and two Japanese fonts (Noto Sans JP and Zen Maru
 Gothic, with the kana and the 2,136 jōyō kanji). Download a package, then
 add it with **File > My Assets > Import a package**. The program downloads
 nothing itself.

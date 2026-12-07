@@ -37,7 +37,7 @@ Hay dos tipos de fuentes:
 - Las **fuentes de bordado** tienen letras de bordado ya hechas. Se bordan
   mejor. Cada una tiene un **rango de tamaños** (la altura de las
   mayúsculas): la lista de fuentes lo muestra, y Propiedades del objeto
-  avisa cuando el texto está fuera del rango. Con el programa vienen 68
+  avisa cuando el texto está fuera del rango. Con el programa vienen 108
   fuentes de bordado.
 - Fuentes **TrueType** y OpenType del ordenador. El programa crea las
   letras a partir de sus contornos: columnas que siguen los trazos
@@ -102,8 +102,8 @@ pequeño; por eso una fuente con trazos finos y gruesos tiene un rango
 pequeño.
 
 **Más fuentes** abre la página del programa en internet. Los **paquetes de
-fuentes** de allí tienen 70 fuentes de bordado más: fuentes sin serifas,
-decorativas, con serifas, caligráficas y manuscritas, y dos fuentes
+fuentes** de allí tienen 30 fuentes de bordado más: fuentes sin serifas,
+decorativas, con serifas y caligráficas, y dos fuentes
 japonesas (Noto Sans JP y Zen Maru Gothic, con los kana y los 2136 kanji
 jōyō). Descargue un paquete
 y añádalo con **Archivo > Mis recursos > Importar un paquete**. El programa

@@ -99,11 +99,12 @@ pub mod bundled {
     /// example Bold Script: Lobster). The first nine came in P4 and P10,
     /// the next ones in P11 Milestone 2 (the first four of them for small
     /// text), and the fonts from [`P11_EMBROIDERY`] in P17 Milestone 7
-    /// (ADR 0115). The fonts from [`P17_EMBROIDERY`] are the fill fonts
-    /// (ADR 0117). Each one has a quality score of
+    /// (ADR 0115). The fonts from [`P23_EMBROIDERY`] came from the font
+    /// packages (ADR 0185), and the fonts from [`P17_EMBROIDERY`] are the
+    /// fill fonts (ADR 0117). Each one has a quality score of
     /// [`crate::quality::LIMIT`] or more ([`quality`]). A `static`, as
     /// [`FILES`]: a `const` put the fonts two times in each program.
-    pub static EMBROIDERY: [(&str, &[u8]); 68] = [
+    pub static EMBROIDERY: [(&str, &[u8]); 108] = [
         (
             "Block Sans",
             include_bytes!(concat!(env!("OUT_DIR"), "/block-sans.embfont.z")),
@@ -323,6 +324,144 @@ pub mod bundled {
             "Shrikhand",
             include_bytes!(concat!(env!("OUT_DIR"), "/shrikhand.embfont.z")),
         ),
+        // Forty fonts of the packages, in the program since 2026-12-07
+        // (from [`P23_EMBROIDERY`], ADR 0185).
+        (
+            "Barlow Semi Condensed",
+            include_bytes!(concat!(env!("OUT_DIR"), "/barlow-semi-condensed.embfont.z")),
+        ),
+        (
+            "Humanist Sans",
+            include_bytes!(concat!(env!("OUT_DIR"), "/humanist-sans.embfont.z")),
+        ),
+        ("Neucha", include_bytes!(concat!(env!("OUT_DIR"), "/neucha.embfont.z"))),
+        (
+            "Machine Sans",
+            include_bytes!(concat!(env!("OUT_DIR"), "/machine-sans.embfont.z")),
+        ),
+        ("Barlow", include_bytes!(concat!(env!("OUT_DIR"), "/barlow.embfont.z"))),
+        (
+            "Shadows Into Light",
+            include_bytes!(concat!(env!("OUT_DIR"), "/shadows-into-light.embfont.z")),
+        ),
+        (
+            "Architects Daughter",
+            include_bytes!(concat!(env!("OUT_DIR"), "/architects-daughter.embfont.z")),
+        ),
+        (
+            "Cabin Condensed",
+            include_bytes!(concat!(env!("OUT_DIR"), "/cabin-condensed.embfont.z")),
+        ),
+        (
+            "Game Sans",
+            include_bytes!(concat!(env!("OUT_DIR"), "/game-sans.embfont.z")),
+        ),
+        ("Khand", include_bytes!(concat!(env!("OUT_DIR"), "/khand.embfont.z"))),
+        (
+            "Stage Round",
+            include_bytes!(concat!(env!("OUT_DIR"), "/stage-round.embfont.z")),
+        ),
+        (
+            "Sturdy Serif",
+            include_bytes!(concat!(env!("OUT_DIR"), "/sturdy-serif.embfont.z")),
+        ),
+        (
+            "Sriracha",
+            include_bytes!(concat!(env!("OUT_DIR"), "/sriracha.embfont.z")),
+        ),
+        ("Mali", include_bytes!(concat!(env!("OUT_DIR"), "/mali.embfont.z"))),
+        (
+            "Fira Sans Condensed",
+            include_bytes!(concat!(env!("OUT_DIR"), "/fira-sans-condensed.embfont.z")),
+        ),
+        (
+            "Wide Heavy",
+            include_bytes!(concat!(env!("OUT_DIR"), "/wide-heavy.embfont.z")),
+        ),
+        (
+            "Classic Sans",
+            include_bytes!(concat!(env!("OUT_DIR"), "/classic-sans.embfont.z")),
+        ),
+        (
+            "Bookish Slab",
+            include_bytes!(concat!(env!("OUT_DIR"), "/bookish-slab.embfont.z")),
+        ),
+        (
+            "Gloria Hallelujah",
+            include_bytes!(concat!(env!("OUT_DIR"), "/gloria-hallelujah.embfont.z")),
+        ),
+        (
+            "Stencil Sans",
+            include_bytes!(concat!(env!("OUT_DIR"), "/stencil-sans.embfont.z")),
+        ),
+        (
+            "Amaranth",
+            include_bytes!(concat!(env!("OUT_DIR"), "/amaranth.embfont.z")),
+        ),
+        ("Kalam", include_bytes!(concat!(env!("OUT_DIR"), "/kalam.embfont.z"))),
+        ("Mitr", include_bytes!(concat!(env!("OUT_DIR"), "/mitr.embfont.z"))),
+        (
+            "Caveat Brush",
+            include_bytes!(concat!(env!("OUT_DIR"), "/caveat-brush.embfont.z")),
+        ),
+        ("Prompt", include_bytes!(concat!(env!("OUT_DIR"), "/prompt.embfont.z"))),
+        (
+            "Alegreya Sans",
+            include_bytes!(concat!(env!("OUT_DIR"), "/alegreya-sans.embfont.z")),
+        ),
+        ("Kanit", include_bytes!(concat!(env!("OUT_DIR"), "/kanit.embfont.z"))),
+        (
+            "Comic Narrow",
+            include_bytes!(concat!(env!("OUT_DIR"), "/comic-narrow.embfont.z")),
+        ),
+        (
+            "Fira Sans",
+            include_bytes!(concat!(env!("OUT_DIR"), "/fira-sans.embfont.z")),
+        ),
+        (
+            "Saira Stencil One",
+            include_bytes!(concat!(env!("OUT_DIR"), "/saira-stencil-one.embfont.z")),
+        ),
+        (
+            "Sansita",
+            include_bytes!(concat!(env!("OUT_DIR"), "/sansita.embfont.z")),
+        ),
+        (
+            "Sketch Sans",
+            include_bytes!(concat!(env!("OUT_DIR"), "/sketch-sans.embfont.z")),
+        ),
+        (
+            "Francois One",
+            include_bytes!(concat!(env!("OUT_DIR"), "/francois-one.embfont.z")),
+        ),
+        (
+            "Market Hand",
+            include_bytes!(concat!(env!("OUT_DIR"), "/market-hand.embfont.z")),
+        ),
+        (
+            "Humanist Serif",
+            include_bytes!(concat!(env!("OUT_DIR"), "/humanist-serif.embfont.z")),
+        ),
+        (
+            "Jazz Hand",
+            include_bytes!(concat!(env!("OUT_DIR"), "/jazz-hand.embfont.z")),
+        ),
+        (
+            "Casual Bold",
+            include_bytes!(concat!(env!("OUT_DIR"), "/casual-bold.embfont.z")),
+        ),
+        (
+            "Blackletter",
+            include_bytes!(concat!(env!("OUT_DIR"), "/blackletter.embfont.z")),
+        ),
+        (
+            "Diner Script",
+            include_bytes!(concat!(env!("OUT_DIR"), "/diner-script.embfont.z")),
+        ),
+        (
+            "Stencil Serif",
+            include_bytes!(concat!(env!("OUT_DIR"), "/stencil-serif.embfont.z")),
+        ),
         // The fill fonts (ADR 0117).
         (
             "Block Sans Fill",
@@ -419,19 +558,26 @@ pub mod bundled {
     /// (from [`P21_EMBROIDERY`]); [`EARLIER`] is the other one.
     pub const P11_EMBROIDERY: usize = 26;
     /// The number of bundled embroidery fonts with columns before the audit
-    /// of P21. The fonts from this one to [`P17_EMBROIDERY`] are three fonts
+    /// of P21. The fonts from this one to [`P23_EMBROIDERY`] are three fonts
     /// of earlier versions that the owner brought back into the program
     /// (2026-11-24: the fonts of the package of earlier versions with a
     /// score over 85; ADR 0116). The corpus design `embroidery-fonts-9`
     /// shows them.
     pub const P21_EMBROIDERY: usize = 55;
+    /// The number of bundled embroidery fonts with columns before the fonts
+    /// of the packages that the owner brought into the program on
+    /// 2026-12-07 (ADR 0185: forty fonts with a score of 85 or more and
+    /// clean test sheets). The fonts from this one to [`P17_EMBROIDERY`]
+    /// are those fonts; the corpus designs `embroidery-fonts-10` to `-13`
+    /// show them.
+    pub const P23_EMBROIDERY: usize = 58;
     /// The number of bundled embroidery fonts before the fill fonts (ADR
     /// 0117; [`crate::EmbFont::fill`]). The fonts from this one are the
     /// fill fonts: the same source fonts as the fonts with their names
     /// (Block Sans Fill: Block Sans), with all letters as fills, for large
     /// text. The corpus design `embroidery-fonts-8` shows them. A new font
     /// with columns goes before them, a new fill font at the end.
-    pub const P17_EMBROIDERY: usize = 58;
+    pub const P17_EMBROIDERY: usize = 98;
 
     /// The embroidery font of earlier versions that is not in the program
     /// now: its quality score was below [`crate::quality::LIMIT`] when it
@@ -581,8 +727,10 @@ mod tests {
             assert!(q.score >= quality::LIMIT, "{family}: {q:?}");
         }
         assert_eq!(bundled::quality("no such font"), None);
-        // 65, and three fonts of earlier versions back after the audit of P21.
-        assert_eq!(bundled::EMBROIDERY.len(), 68);
+        // 65, three fonts of earlier versions back after the audit of P21,
+        // and forty fonts of the packages (ADR 0185).
+        assert_eq!(bundled::EMBROIDERY.len(), 108);
+        assert_eq!(bundled::P17_EMBROIDERY - bundled::P23_EMBROIDERY, 40);
     }
 
     /// The score in a font file is the score of the font as it is. The

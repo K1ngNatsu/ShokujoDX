@@ -505,9 +505,13 @@ pub(super) fn machine_hoop(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
                 .selected_text(machine_name)
                 .width(220.0)
                 .show_ui(ui, |ui| {
-                    for m in &st.machines.machines {
+                    // In the order of brands and names, with the brand.
+                    for m in crate::my_machines::machine_menu(&st.machines) {
                         if ui
-                            .selectable_label(machine.as_deref() == Some(m.id.as_str()), &m.name)
+                            .selectable_label(
+                                machine.as_deref() == Some(m.id.as_str()),
+                                crate::my_machines::machine_label(m),
+                            )
                             .clicked()
                         {
                             new_machine = Some(m.id.clone());

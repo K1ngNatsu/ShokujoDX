@@ -9,6 +9,7 @@ use eframe::egui;
 
 use crate::app::{AppState, GENERIC_MACHINE};
 use crate::i18n::tr;
+use crate::my_machines::{machine_label, machine_menu};
 
 /// The open "Which machine do you have?" step.
 #[derive(Debug, Clone, PartialEq)]
@@ -75,17 +76,14 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             ui.add_space(8.0);
             egui::Grid::new("first_start_machine").num_columns(2).show(ui, |ui| {
                 ui.label(tr("Machine"));
-                let name = |id: &str| st.machines.get(id).map_or_else(|| id.to_string(), label);
+                let name = |id: &str| st.machines.get(id).map_or_else(|| id.to_string(), machine_label);
                 let before = step.machine.clone();
                 egui::ComboBox::from_id_salt("first_start_machine")
                     .selected_text(name(&step.machine))
                     .width(260.0)
                     .show_ui(ui, |ui| {
-                        // The Generic machine first, then by brand and name.
-                        let mut list: Vec<&emb_model::MachineProfile> = st.machines.machines.iter().collect();
-                        list.sort_by_key(|m| (m.id != GENERIC_MACHINE, m.brand.clone().unwrap_or_default(), m.name.clone()));
-                        for m in list {
-                            ui.selectable_value(&mut step.machine, m.id.clone(), label(m));
+                        for m in machine_menu(&st.machines) {
+                            ui.selectable_value(&mut step.machine, m.id.clone(), machine_label(m));
                         }
                     });
                 if step.machine != before {
@@ -153,14 +151,6 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         st.finish_machine_step(&generic);
     } else {
         st.ask_machine = Some(step);
-    }
-}
-
-/// "Brand · name", or the name of a machine with no brand.
-fn label(m: &emb_model::MachineProfile) -> String {
-    match &m.brand {
-        Some(b) if !m.name.contains(b.as_str()) => format!("{b} · {}", m.name),
-        _ => m.name.clone(),
     }
 }
 

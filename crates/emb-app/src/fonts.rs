@@ -985,11 +985,12 @@ mod tests {
         let dir = std::path::Path::new("../../data/font-packages");
         let mut families: Vec<String> = Vec::new();
         for (name, count) in [
-            ("sans", 23),
-            ("display", 19),
-            ("serif", 6),
-            ("script", 12),
-            ("hand", 8),
+            // Forty fonts came into the program on 2026-12-07 (ADR 0185),
+            // and the package of hand fonts had no font left.
+            ("sans", 5),
+            ("display", 9),
+            ("serif", 3),
+            ("script", 11),
             ("earlier", 1),
         ] {
             let path = dir.join(format!("shokujodx-fonts-{name}.zip"));
@@ -1035,7 +1036,7 @@ mod tests {
                 families.push(font.family.clone());
             }
         }
-        assert_eq!(families.len(), 69);
+        assert_eq!(families.len(), 29);
         assert!(
             emb_letter::bundled::EARLIER
                 .iter()
@@ -1053,7 +1054,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let bytes = std::fs::read("../../data/font-packages/shokujodx-fonts-serif.zip").unwrap();
         let summary = st.import_package(&bytes, &[(AssetKind::Fonts, dir.clone())]).unwrap();
-        assert!(summary.ends_with(": 6"), "{summary}");
+        assert!(summary.ends_with(": 3"), "{summary}");
         st.fonts.add_user_fonts(&dir);
         let zilla = FontRef::embroidery("Zilla Slab", "");
         assert!(st.fonts.score(&zilla).is_some_and(|s| s >= emb_letter::quality::LIMIT));
@@ -1062,7 +1063,7 @@ mod tests {
         // The license texts of the package do not go into the folder of
         // the fonts as fonts: only the font files are there.
         let files = crate::assets::files_in(AssetKind::Fonts, &dir);
-        assert_eq!(files.len(), 6, "{files:?}");
+        assert_eq!(files.len(), 3, "{files:?}");
         std::fs::remove_dir_all(dir).ok();
     }
 
