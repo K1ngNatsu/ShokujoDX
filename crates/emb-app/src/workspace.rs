@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::AppState;
 use crate::canvas::CanvasView;
+use crate::dock::FitScreen;
 use crate::draw::Tool;
 use crate::i18n::tr;
 use crate::manipulate::{DragOp, ViewMap};
@@ -1191,15 +1192,24 @@ fn in_left_ruler(rect: Rect, p: Pos2) -> bool {
 
 /// The guide under `p` on the canvas that a drag can move (not locked).
 fn guide_at(st: &AppState, rect: Rect, p: Pos2) -> Option<usize> {
-    st.doc.design().guides.iter().position(|g| {
-        if g.style.locked {
-            false
-        } else if g.vertical {
-            (st.view.to_screen(rect, Point::new(g.pos, 0.0)).x - p.x).abs() <= GUIDE_HIT
+    let distance = |g: &Guide| {
+        if g.vertical {
+            (st.view.to_screen(rect, Point::new(g.pos, 0.0)).x - p.x).abs()
         } else {
-            (st.view.to_screen(rect, Point::new(0.0, g.pos)).y - p.y).abs() <= GUIDE_HIT
+            (st.view.to_screen(rect, Point::new(0.0, g.pos)).y - p.y).abs()
         }
-    })
+    };
+    // The nearest guide in reach (a finger reaches farther, ADR 0186).
+    st.doc
+        .design()
+        .guides
+        .iter()
+        .enumerate()
+        .filter(|(_, g)| !g.style.locked)
+        .map(|(i, g)| (i, distance(g)))
+        .filter(|(_, d)| *d <= st.reach(GUIDE_HIT))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(i, _)| i)
 }
 
 /// Rulers and guides: drag from a ruler to make a guide, drag a guide to
@@ -1426,6 +1436,7 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
         .vscroll(true)
         .default_height((ctx.input(|i| i.content_rect().height()) - 90.0).max(200.0))
         .max_height((ctx.input(|i| i.content_rect().height()) - 90.0).max(200.0))
+        .fit_screen(ctx)
         .show(ctx, |ui| {
             egui::Grid::new("options")
                 .num_columns(2)

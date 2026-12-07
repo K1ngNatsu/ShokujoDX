@@ -33,6 +33,14 @@ Satinsäule oder eine Linie als andere Art neu. Eine Füllung wird zu einer
 Satinsäule, und der Ring eines O wird zu einer Ringsäule. Das neue Objekt
 behält den Faden und die Stelle in der Stickreihenfolge.
 
+**Touchscreens.** Das Programm arbeitet mit den Fingern auf einem
+Windows-Touchscreen. Zwei Finger auf der Arbeitsfläche verschieben die
+Ansicht und zoomen, die Griffe und die Ziele sind für einen Finger
+größer, die Touch-Leiste beendet jedes Werkzeug ohne Tastatur, und die
+Skizze hat eine Touch-Leiste für Maße. Eine Schaltfläche am Rand der
+Arbeitsfläche blendet die Seitenleisten aus, und ein hohes, schmales
+Fenster hat sie unter der Arbeitsfläche. Siehe [Touchscreens](canvas).
+
 **Das Dateimenü in Gruppen.** Die Datei-Schaltfläche öffnet ein Menü mit
 seinen Gruppen links: Neu, Öffnen, Speichern, Importieren, Exportieren,
 Senden, Drucken, Verwalten und Schließen. Zeigen Sie auf eine Gruppe, um

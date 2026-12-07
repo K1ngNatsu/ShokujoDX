@@ -31,6 +31,13 @@ line again as another kind. A fill becomes a satin column, and the ring of
 an O becomes a ring column. The new object keeps the thread and the place
 in the sew order.
 
+**Touch screens.** The program works with fingers on a Windows touch
+screen. Two fingers on the canvas move the view and zoom, the handles
+and the targets are larger for a finger, the touch bar ends each tool
+with no keyboard, and the sketch has a touch bar for dimensions. A
+button at the edge of the canvas hides the side panels, and a tall
+narrow window has them under the canvas. See [Touch screens](canvas).
+
 **The File menu in groups.** The File button opens a menu with its groups
 at the left: New, Open, Save, Import, Export, Send, Print, Manage and
 Close. Put the pointer on a group to see its commands, each with a line

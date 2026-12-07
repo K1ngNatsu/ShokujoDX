@@ -287,6 +287,32 @@ small letters, numbers by their value) and one label ("Brand · name",
 `my_machines::tests::the_machine_list_is_in_order_of_brand_and_name`. The
 browser trial gets it with the merge of main at the release v0.7.0.
 
+**Touch in the desktop program** (the owner, 2026-12-07: "Start touch";
+`docs/design/touch-plan.md`, ADR 0186). The touch code of the browser
+trial, without the parts for the page, is in the program in four
+milestones, all done in the software on 2026-12-07:
+
+1. One touch signal (`AppState::touch_seen`); two fingers pan and zoom
+   about their middle, and the tools take no input while they are down
+   (`AppState::touch_gesture`, `Harness::pinch`).
+2. Targets for a finger: `AppState::reach` (20 points at least) and
+   `canvas::nearest` for the selection handles, Reshape, lettering,
+   hooping, guides and marks, Trim Segment and the sketch; larger handles
+   and a rotate handle farther from the box.
+3. Tools on a touch screen: the tools of one action and of one object go
+   back to Select, the line tools stay on until Done
+   (`Tool::stays_on_touch`), and the sketch touch bar (Length, Add
+   Dimension, Done, Cancel).
+4. Panels and windows: a wider line between panels, the button at the
+   edge of the canvas that hides the side panels (`AppState::side_hidden`,
+   the dock is kept), the side panels under the canvas in a window that is
+   narrower than 700 points and taller than wide (`default_dock_for`), a
+   window no wider than the screen (`dock::FitScreen`, a narrow layout of
+   Picture to Design), and a row of ribbon tabs that scrolls.
+
+The help has a section "Touch screens" (canvas topic, four languages).
+Open: the owner's check on a Windows touch screen (the exit of the plan).
+
 ## Audit of the work of 2026-12-07
 
 A check of the four commits of the day (P23 Milestones 1 to 3,

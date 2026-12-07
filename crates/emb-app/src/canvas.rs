@@ -82,6 +82,12 @@ impl CanvasView {
         BBox::new(self.to_mm(rect, rect.min), self.to_mm(rect, rect.max))
     }
 
+    /// Moves the view with the pointer: a drag of `d` screen points.
+    pub fn pan_by(&mut self, d: Vec2) {
+        let s = self.scale();
+        self.center -= Point::new(f64::from(d.x) / s, f64::from(d.y) / s);
+    }
+
     /// Zooms by `factor` and keeps the design point under `pos` in the same place.
     pub fn zoom_at(&mut self, rect: Rect, pos: Pos2, factor: f64) {
         let before = self.to_mm(rect, pos);
@@ -189,8 +195,37 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         }
     }
 
+    // Touch screens (ADR 0186): two fingers pan, and a pinch zooms about the
+    // middle between them. From the second finger until all fingers are
+    // up, the tools take no input, so a pinch does not move or select.
+    let (multi, touching) = ui.input(|i| (i.multi_touch(), i.any_touches()));
+    if ui.input(|i| i.has_touch_screen()) {
+        st.touch_seen = true;
+    }
+    match multi.filter(|t| rect.contains(t.center_pos)) {
+        Some(t) => {
+            if !st.touch_gesture {
+                st.touch_gesture = true;
+                // A drag of one finger before the second one: it ends here.
+                if st.drag.is_some() {
+                    let map = ViewMap::new(rect, st.view, st.doc.design());
+                    manipulate::end_drag(st, &map);
+                }
+            }
+            st.view.pan_by(t.translation_delta);
+            if t.zoom_delta != 1.0 {
+                st.view.zoom_at(rect, t.center_pos, f64::from(t.zoom_delta));
+            }
+        }
+        None if !touching => st.touch_gesture = false,
+        None => {}
+    }
+
     if let Some(pos) = response.hover_pos() {
         let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
+        // A pinch on a touch screen zooms above (the pinch of a touchpad
+        // comes here).
+        let pinch = if multi.is_some() { 1.0 } else { pinch };
         let mut factor = f64::from(pinch);
         if scroll != 0.0 {
             factor *= (f64::from(scroll) * 0.0015).exp();
@@ -208,9 +243,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         st.view.fit(rect, b);
     }
     if response.dragged_by(egui::PointerButton::Middle) || response.dragged_by(egui::PointerButton::Secondary) {
-        let d = take_jump(response.drag_delta(), &mut st.pan_jump);
-        let s = st.view.scale();
-        st.view.center -= Point::new(f64::from(d.x) / s, f64::from(d.y) / s);
+        st.view.pan_by(take_jump(response.drag_delta(), &mut st.pan_jump));
         // Endless pan (v0.3 plan, Stage 3): at an edge the pointer goes to
         // the other side. Touch input cannot jump.
         if st.settings.endless_pan
@@ -236,12 +269,17 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     st.mods = mods;
     // A draw tool takes the left and right clicks (see `draw`).
     let drawing = !matches!(st.tool, Tool::Select | Tool::Reshape);
+    // Two fingers on a touch screen pan and zoom (above): no tool input.
+    let gesture = st.touch_gesture;
     // L held: a drag moves the light (ADR 0129), not a tool.
-    let lighting = crate::viewer::light_drag(ui, &response, rect, st);
+    let lighting = !gesture && crate::viewer::light_drag(ui, &response, rect, st);
     // Rulers and guides first: a drag from a ruler or on a guide is not for the tool.
-    let by_guides =
-        !lighting && st.sketch.is_none() && !st.hoopings_ui.mode && crate::workspace::guide_input(ui, &response, st);
-    if lighting {
+    let by_guides = !gesture
+        && !lighting
+        && st.sketch.is_none()
+        && !st.hoopings_ui.mode
+        && crate::workspace::guide_input(ui, &response, st);
+    if gesture || lighting {
     } else if st.sketch.is_some() {
         crate::sketch::handle_input(ui, &response, st, &map);
     } else if st.hoopings_ui.mode {
@@ -488,6 +526,47 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     }
     crate::viewer::draw_light(&painter, ui.ctx(), rect, st, response.hovered());
     touch_bar(ui, rect, st);
+    if st.sketch.is_some() {
+        crate::sketch::touch_bar(ui, rect, st);
+    }
+    side_handle(ui, rect, st);
+}
+
+/// The button at the edge of the canvas that hides and shows the side
+/// panels (ADR 0186): the canvas gets the room, and one tap brings them
+/// back. Larger on a touch screen.
+fn side_handle(ui: &mut egui::Ui, rect: Rect, st: &mut AppState) {
+    use egui_phosphor::regular as ph;
+    let size = if st.touch_seen {
+        Vec2::new(26.0, 64.0)
+    } else {
+        Vec2::new(16.0, 44.0)
+    };
+    // At the edge where the panels are: the right, or the bottom.
+    let (at, show, hide) = if st.panels_below {
+        let size = Vec2::new(size.y, size.x);
+        let at = Rect::from_min_size(
+            Pos2::new(rect.center().x - size.x / 2.0, rect.bottom() - size.y - 2.0),
+            size,
+        );
+        (at, ph::CARET_UP, ph::CARET_DOWN)
+    } else {
+        let at = Rect::from_min_size(
+            Pos2::new(rect.right() - size.x - 2.0, rect.center().y - size.y / 2.0),
+            size,
+        );
+        (at, ph::CARET_LEFT, ph::CARET_RIGHT)
+    };
+    let (glyph, tip) = if st.side_hidden {
+        (show, tr("Show the side panels"))
+    } else {
+        (hide, tr("Hide the side panels"))
+    };
+    let resp = ui.put(at, egui::Button::new(egui::RichText::new(glyph).size(14.0)));
+    let resp = crate::a11y::named(resp, tip).on_hover_text(tip);
+    if resp.clicked() {
+        st.side_hidden = !st.side_hidden;
+    }
 }
 
 /// On a touch screen with no keyboard, the buttons for the keys of the
@@ -497,7 +576,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
 /// tool goes on to its next part (side B of a column, the holes of a
 /// complex fill); Finish on the last part.
 fn touch_bar(ui: &mut egui::Ui, rect: Rect, st: &mut AppState) {
-    if st.tool == Tool::Select || st.sketch.is_some() || !ui.input(|i| i.has_touch_screen()) {
+    if st.tool == Tool::Select || st.sketch.is_some() || !st.touch_seen {
         return;
     }
     let has_points = !st.draw.points.is_empty() || !st.draw.stages.is_empty();
@@ -505,7 +584,7 @@ fn touch_bar(ui: &mut egui::Ui, rect: Rect, st: &mut AppState) {
         // No shape in work: the way back to the Select tool (Esc on a
         // keyboard; Cancel takes the points away first), so a tool never
         // holds a touch screen with no keyboard.
-        if touch_buttons(ui, "touch_draw_bar", rect, &[tr("Done")]).is_some() {
+        if touch_buttons(ui, "touch_draw_bar", rect, bar_gap(st), &[tr("Done")]).is_some() {
             st.set_tool(Tool::Select);
         }
         return;
@@ -517,14 +596,46 @@ fn touch_bar(ui: &mut egui::Ui, rect: Rect, st: &mut AppState) {
         tr("Cancel"),
     ];
     let keys = [egui::Key::Enter, egui::Key::Backspace, egui::Key::Escape];
-    if let Some(i) = touch_buttons(ui, "touch_draw_bar", rect, &labels) {
+    if let Some(i) = touch_buttons(ui, "touch_draw_bar", rect, bar_gap(st), &labels) {
         st.draw_key(keys[i]);
     }
 }
 
+/// On a touch screen, a point or a line takes a touch from this far at
+/// least (screen points): about the half of a fingertip (ADR 0186).
+pub const FINGER_REACH: f32 = 20.0;
+
+impl AppState {
+    /// How near the pointer must be to a point or a line to take it, in
+    /// screen points: `px` with a mouse, at least `FINGER_REACH` on a touch
+    /// screen (ADR 0186). The tools then take the nearest target in reach.
+    pub fn reach(&self, px: f32) -> f32 {
+        if self.touch_seen { px.max(FINGER_REACH) } else { px }
+    }
+}
+
+/// The nearest of `targets` (a target and its place on the screen) within
+/// `reach` of `pos`; of two at the same distance, the first.
+pub(crate) fn nearest<T>(pos: Pos2, reach: f32, targets: impl IntoIterator<Item = (T, Pos2)>) -> Option<T> {
+    let mut best: Option<(T, f32)> = None;
+    for (t, p) in targets {
+        let d = p.distance(pos);
+        if d <= reach && best.as_ref().is_none_or(|(_, b)| d < *b) {
+            best = Some((t, d));
+        }
+    }
+    best.map(|(t, _)| t)
+}
+
+/// The space under a touch bar at the bottom of the canvas: more when the
+/// button that hides the side panels is at the bottom edge.
+pub(crate) fn bar_gap(st: &AppState) -> f32 {
+    if st.panels_below { 56.0 } else { 16.0 }
+}
+
 /// A row of large buttons in the middle of the bottom of the canvas `rect`,
 /// over the canvas (the touch bars); the button that was tapped.
-pub(crate) fn touch_buttons(ui: &egui::Ui, id: &str, rect: Rect, labels: &[&str]) -> Option<usize> {
+pub(crate) fn touch_buttons(ui: &egui::Ui, id: &str, rect: Rect, gap: f32, labels: &[&str]) -> Option<usize> {
     let mut tapped = None;
     // An area for each number of buttons: an area keeps its size of the
     // frame before, so a bar of other buttons would be off the middle for
@@ -532,7 +643,7 @@ pub(crate) fn touch_buttons(ui: &egui::Ui, id: &str, rect: Rect, labels: &[&str]
     egui::Area::new(egui::Id::new(id).with(labels.len()))
         .order(egui::Order::Foreground)
         .pivot(egui::Align2::CENTER_BOTTOM)
-        .fixed_pos(rect.center_bottom() - Vec2::new(0.0, 16.0))
+        .fixed_pos(rect.center_bottom() - Vec2::new(0.0, gap))
         .show(ui.ctx(), |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 ui.spacing_mut().button_padding = Vec2::new(14.0, 10.0);
@@ -1119,6 +1230,73 @@ pub fn thread_mesh_3d(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Two fingers pan and zoom about their middle (ADR 0186): a pinch that
+    /// starts on an object does not move it, and makes no undo step.
+    #[test]
+    fn two_fingers_zoom_about_their_middle_pan_and_move_nothing() {
+        let mut h = crate::test_util::Harness::new();
+        let id = h.id(0);
+        let object = h.center_of(id);
+        let steps = h.st.doc.undo_len();
+        let zoom = h.st.view.zoom;
+        let a = h.screen(object);
+        let b = a + Vec2::new(120.0, 0.0);
+        let middle = h.st.view.to_mm(crate::test_util::screen_rect(), a + (b - a) * 0.5);
+        // Spread from 120 to 240 points, and move the middle 50 points down.
+        let shift = Vec2::new(0.0, 50.0);
+        h.pinch(
+            (a, a - Vec2::new(60.0, 0.0) + shift),
+            (b, b + Vec2::new(60.0, 0.0) + shift),
+        );
+        assert!(
+            (h.st.view.zoom / zoom - 2.0).abs() < 0.05,
+            "{} {}",
+            zoom,
+            h.st.view.zoom
+        );
+        // The point that was between the fingers is between them again.
+        let now = h.st.view.to_screen(crate::test_util::screen_rect(), middle);
+        let want = a + (b - a) * 0.5 + shift;
+        assert!(now.distance(want) < 3.0, "{now:?} {want:?}");
+        assert_eq!(h.center_of(id), object, "the object did not move");
+        assert_eq!(h.st.doc.undo_len(), steps, "no undo step");
+        assert!(h.st.drag.is_none() && !h.st.touch_gesture && h.st.touch_seen);
+    }
+
+    #[test]
+    fn a_finger_reaches_farther_and_takes_the_nearest() {
+        let mut st = AppState::new(
+            emb_model::HoopCatalog::builtin(),
+            emb_model::MachineCatalog::builtin(),
+            String::new(),
+        );
+        assert_eq!(st.reach(7.0), 7.0);
+        st.touch_seen = true;
+        assert_eq!(st.reach(7.0), FINGER_REACH);
+        assert_eq!(st.reach(30.0), 30.0, "a larger reach stays");
+        let at = Pos2::new(100.0, 100.0);
+        let targets = [
+            ("a", Pos2::new(112.0, 100.0)),
+            ("b", Pos2::new(95.0, 100.0)),
+            ("c", Pos2::new(95.0, 100.0)),
+        ];
+        assert_eq!(
+            nearest(at, 20.0, targets),
+            Some("b"),
+            "the nearest; the first of two at one place"
+        );
+        assert_eq!(nearest(at, 4.0, targets), None);
+    }
+
+    /// A computer that never gets a touch keeps the mouse behavior.
+    #[test]
+    fn a_mouse_is_not_a_touch_screen() {
+        let mut h = crate::test_util::Harness::new();
+        let at = h.screen(h.center_of(h.id(0)));
+        h.click(egui::PointerButton::Primary, at);
+        assert!(!h.st.touch_seen);
+    }
 
     fn rect() -> Rect {
         Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 600.0))

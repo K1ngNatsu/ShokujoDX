@@ -33,6 +33,14 @@ columna de satén o una línea como otro tipo. Un relleno pasa a ser una
 columna de satén, y el anillo de una O pasa a ser una columna en anillo.
 El objeto nuevo conserva el hilo y el lugar en el orden de bordado.
 
+**Pantallas táctiles.** El programa funciona con los dedos en una
+pantalla táctil de Windows. Dos dedos en el lienzo mueven la vista y
+hacen zoom, los tiradores y los objetivos son más grandes para un dedo,
+la barra táctil termina cada herramienta sin teclado, y el boceto tiene
+una barra táctil para las cotas. Un botón en el borde del lienzo oculta
+los paneles laterales, y una ventana alta y estrecha los tiene bajo el
+lienzo. Vea [Pantallas táctiles](canvas).
+
 **El menú de archivo en grupos.** El botón Archivo abre un menú con sus
 grupos a la izquierda: Nuevo, Abrir, Guardar, Importar, Exportar, Enviar,
 Imprimir, Administrar y Cerrar. Ponga el puntero en un grupo para ver sus

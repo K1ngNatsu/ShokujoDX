@@ -10,6 +10,28 @@ use crate::manipulate::ViewMap;
 
 pub const SCREEN: Vec2 = Vec2::new(1000.0, 700.0);
 
+/// The canvas of the harness: all of the screen.
+pub fn screen_rect() -> Rect {
+    Rect::from_min_size(Pos2::ZERO, SCREEN)
+}
+
+/// A touch of finger `id` (as eframe sends on a touch screen).
+pub fn touch(id: u64, phase: egui::TouchPhase, pos: Pos2) -> Event {
+    Event::Touch {
+        device_id: egui::TouchDeviceId(1),
+        id: egui::TouchId(id),
+        phase,
+        pos,
+        force: None,
+    }
+}
+
+/// The events of a frame that tell egui that the screen is a touch screen
+/// (a touch that stops at once).
+pub fn touch_screen() -> Vec<Event> {
+    vec![touch(0, egui::TouchPhase::Cancel, Pos2::ZERO)]
+}
+
 /// The names (or values) and places of the widgets for a screen reader in
 /// the output of a frame (menus included). The context must have the
 /// screen reader tree on (`Context::enable_accesskit`).
@@ -127,6 +149,44 @@ impl Harness {
         }
         self.frame(vec![ev(to, false)]);
         self.frame(vec![Event::ModifiersChanged(Modifiers::NONE)]);
+    }
+
+    /// Two fingers on a touch screen: from `a.0` and `b.0` to `a.1` and
+    /// `b.1` in steps, then up. As eframe does on a touch screen, the first
+    /// finger also moves and presses the pointer.
+    pub fn pinch(&mut self, a: (Pos2, Pos2), b: (Pos2, Pos2)) {
+        use egui::TouchPhase;
+        let button = |pos, pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        self.frame(vec![
+            Event::PointerMoved(a.0),
+            button(a.0, true),
+            touch(0, TouchPhase::Start, a.0),
+            touch(1, TouchPhase::Start, b.0),
+        ]);
+        // egui starts a gesture of two fingers in the frame after they are
+        // down; real fingers move in small steps from there.
+        self.frame(vec![touch(0, TouchPhase::Move, a.0), touch(1, TouchPhase::Move, b.0)]);
+        for i in 1..=10 {
+            let t = i as f32 / 10.0;
+            let (pa, pb) = (a.0 + (a.1 - a.0) * t, b.0 + (b.1 - b.0) * t);
+            self.frame(vec![
+                Event::PointerMoved(pa),
+                touch(0, TouchPhase::Move, pa),
+                touch(1, TouchPhase::Move, pb),
+            ]);
+        }
+        self.frame(vec![touch(1, TouchPhase::End, b.1)]);
+        self.frame(vec![
+            button(a.1, false),
+            touch(0, TouchPhase::End, a.1),
+            Event::PointerGone,
+        ]);
+        self.frame(vec![]);
     }
 
     pub fn click(&mut self, button: PointerButton, at: Pos2) {

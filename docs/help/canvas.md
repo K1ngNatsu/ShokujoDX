@@ -145,3 +145,27 @@ Monogram and Fabric) dock at a corner of the canvas, as in CAD programs:
 
 See [Checking a design](checking): the player shows how the machine sews
 the design, and the stitch cursor marks one stitch.
+
+## Touch screens
+
+The program works with fingers on a touch screen (a tablet, or a computer
+with a touch screen). After the first touch:
+
+- Tap to click. Touch and hold for the menu of a right click.
+- Put two fingers on the canvas to move the view, and pinch to zoom.
+  While two fingers are on the canvas, the tools do nothing.
+- The handles of the selection are larger, and the rotate handle is
+  farther above the box. A tap takes the nearest point, handle or line
+  near the finger.
+- A bar at the bottom of the canvas has the keys of the draw tools:
+  **Next** or **Finish**, **Remove Point**, **Cancel**, and **Done**,
+  which goes back to **Select**. After an object, the tool changes back
+  to **Select**; the line tools stay on until you tap **Done**. In sketch
+  mode the bar has **Length** and **Add Dimension** for the Dimension
+  tool, and **Done** and **Cancel** while a line or a spline has points.
+- The line between two panels is wider for a finger. The button at the
+  right edge of the canvas (also with a mouse) hides the side panels and
+  shows them again.
+- In a window that is narrower than 700 points and taller than it is
+  wide, the side panels are under the canvas. Swipe the row of the ribbon
+  tabs to see the other tabs.

@@ -217,6 +217,18 @@ pub struct AppState {
     /// Options > Reset the Panels: the next frame puts the dock back to
     /// `default_dock` and opens the closed panels.
     pub reset_panels: bool,
+    /// Two fingers touch the canvas: they pan and zoom, and the tools take
+    /// no input until all fingers are up (ADR 0186).
+    pub touch_gesture: bool,
+    /// A touch screen was used (egui saw a touch): larger targets and
+    /// handles, the touch bars, and tools that go back to Select (ADR 0186).
+    pub touch_seen: bool,
+    /// The side panels are under the canvas (a tall narrow screen), not at
+    /// its right (ADR 0186).
+    pub panels_below: bool,
+    /// The user hid the side panels with the button at the edge of the
+    /// canvas (ADR 0186).
+    pub side_hidden: bool,
     /// A panel to show in front (View > Panels).
     pub focus_tab: Option<Tab>,
     /// The tab that shows in each group of the dock (set before the dock
@@ -432,6 +444,9 @@ pub struct EmbApp {
     frames: u8,
     /// The window size of the last frame.
     last_size: egui::Vec2,
+    /// The dock with the side panels, kept while the user hides them
+    /// (ADR 0186).
+    saved_dock: Option<DockState<Tab>>,
 }
 
 /// Loads a data file from `data/` next to the executable or in the working
@@ -515,18 +530,49 @@ pub const CANVAS_PART: f32 = 0.70;
 /// The part of the height of the side for the first group at the start.
 pub const FIRST_GROUP_PART: f32 = 0.6;
 
+/// A side panel: a tab of one of the two groups (`SIDE_GROUPS`).
+pub fn is_side_panel(tab: Tab) -> bool {
+    SIDE_GROUPS.iter().any(|g| g.contains(&tab))
+}
+
 /// The dock layout at the start: the canvas and the Library on the left,
 /// the two groups of side panels (`SIDE_GROUPS`) on the right.
 pub fn default_dock() -> DockState<Tab> {
+    default_dock_for(false)
+}
+
+/// A screen narrower than this (points) and taller than wide has the side
+/// panels under the canvas (a tablet or a narrow window held upright;
+/// ADR 0186).
+const PANELS_BELOW_WIDTH: f32 = 700.0;
+
+/// The part of the height that the canvas has when the side panels are
+/// under it.
+pub const CANVAS_PART_ABOVE: f32 = 0.6;
+
+/// The default dock with the side panels under the canvas (`below`, in one
+/// group) or at its right.
+pub fn default_dock_for(below: bool) -> DockState<Tab> {
     let mut dock = DockState::new(vec![Tab::Canvas, Tab::Library]);
     let surface = dock.main_surface_mut();
-    let [_, side] = surface.split_right(NodeIndex::root(), CANVAS_PART, SIDE_GROUPS[0].to_vec());
-    surface.split_below(side, FIRST_GROUP_PART, SIDE_GROUPS[1].to_vec());
+    if below {
+        surface.split_below(NodeIndex::root(), CANVAS_PART_ABOVE, SIDE_GROUPS.concat());
+    } else {
+        let [_, side] = surface.split_right(NodeIndex::root(), CANVAS_PART, SIDE_GROUPS[0].to_vec());
+        surface.split_below(side, FIRST_GROUP_PART, SIDE_GROUPS[1].to_vec());
+    }
     // The Library tab is next to the canvas; the canvas shows first.
     if let Some(p) = dock.find_tab(&Tab::Canvas) {
         let _ = dock.set_active_tab(p);
     }
     dock
+}
+
+/// The tab in front of the group of the dock that has `tab`.
+fn front_tab(dock: &DockState<Tab>, tab: Tab) -> Option<Tab> {
+    let p = dock.find_tab(&tab)?;
+    let leaf = dock[p.surface][p.node].get_leaf()?;
+    leaf.tabs.get(leaf.active.0).cloned()
 }
 
 #[cfg(test)]
@@ -541,6 +587,7 @@ impl EmbApp {
             started: true,
             frames: 2,
             last_size: egui::Vec2::ZERO,
+            saved_dock: None,
         }
     }
 
@@ -677,6 +724,7 @@ impl EmbApp {
             started: false,
             frames: 0,
             last_size: egui::Vec2::ZERO,
+            saved_dock: None,
         }
     }
 }
@@ -800,6 +848,10 @@ impl AppState {
             focus_canvas: false,
             focus_library: false,
             reset_panels: false,
+            touch_gesture: false,
+            touch_seen: false,
+            panels_below: false,
+            side_hidden: false,
             focus_clipart: false,
             focus_tab: None,
             open_tabs: Vec::new(),
@@ -1960,15 +2012,60 @@ impl EmbApp {
             }
             _ => {}
         }
+        // A tall narrow screen (a tablet or a narrow window held upright) has
+        // the side panels under the canvas; when the screen turns, the
+        // default layout of the other side comes, with the tabs that were in
+        // front (ADR 0186).
+        let screen = ctx.content_rect();
+        let below = screen.width() < screen.height() && screen.width() < PANELS_BELOW_WIDTH;
+        let mut fronts = Vec::new();
+        if below != st.panels_below {
+            st.panels_below = below;
+            let full = self.saved_dock.as_ref().unwrap_or(&self.dock);
+            fronts.extend(front_tab(&self.dock, Tab::Canvas));
+            // The front tab of each group; in the one group under the canvas,
+            // the front tab of the first group stays in front.
+            fronts.extend(
+                SIDE_GROUPS
+                    .concat()
+                    .into_iter()
+                    .rev()
+                    .filter_map(|t| front_tab(full, t)),
+            );
+            match &mut self.saved_dock {
+                Some(saved) => *saved = default_dock_for(below),
+                None => self.dock = default_dock_for(below),
+            }
+        }
         // Options > Reset the Panels.
         if std::mem::take(&mut st.reset_panels) {
-            self.dock = default_dock();
+            self.dock = default_dock_for(st.panels_below);
+            self.saved_dock = None;
+            st.side_hidden = false;
             let mut s = st.settings.clone();
             s.hidden_panels.clear();
             st.set_settings(s);
             st.message = tr("The panels are back in their places.").into();
         }
-        crate::viewtools::sync_panels(&mut self.dock, st);
+        // The side panels that the user hid with the button at the edge of
+        // the canvas: the dock with them is kept, and comes back with the
+        // tab that shows then.
+        match (st.side_hidden, self.saved_dock.is_some()) {
+            (true, false) => self.saved_dock = Some(self.dock.clone()),
+            (false, true) => {
+                let front = front_tab(&self.dock, Tab::Canvas);
+                if let Some(full) = self.saved_dock.take() {
+                    self.dock = full;
+                }
+                if let Some(tab) = front
+                    && let Some(p) = self.dock.find_tab(&tab)
+                {
+                    let _ = self.dock.set_active_tab(p);
+                }
+            }
+            _ => {}
+        }
+        crate::viewtools::sync_panels(&mut self.dock, st, st.side_hidden);
         crate::views::sync_views(&mut self.dock, st);
         // The start page is a tab before the design.
         match (st.show_start, self.dock.find_tab(&Tab::Start)) {
@@ -1982,6 +2079,11 @@ impl EmbApp {
             }
             _ => {}
         }
+        for tab in fronts {
+            if let Some(p) = self.dock.find_tab(&tab) {
+                let _ = self.dock.set_active_tab(p);
+            }
+        }
         if !kiosk {
             st.open_tabs = self
                 .dock
@@ -1989,8 +2091,15 @@ impl EmbApp {
                 .filter_map(|(_, leaf)| leaf.tabs.get(leaf.active.0).copied())
                 .collect();
             egui::CentralPanel::no_frame().show(ui, |ui| {
+                // A finger needs a wider place to drag the line between
+                // two panels (ADR 0186).
+                let mut style = Style::from_egui(ui.style().as_ref());
+                if st.touch_seen {
+                    style.separator.width = 3.0;
+                    style.separator.extra_interact_width = 14.0;
+                }
                 DockArea::new(&mut self.dock)
-                    .style(Style::from_egui(ui.style().as_ref()))
+                    .style(style)
                     .show_leaf_close_all_buttons(false)
                     .show_leaf_collapse_buttons(false)
                     .show_inside(ui, st);
@@ -2109,5 +2218,84 @@ mod dock_tests {
             }
         }
         crate::i18n::set_language("en");
+    }
+
+    fn frame_of(ctx: &egui::Context, app: &mut EmbApp, size: egui::Vec2) {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| app.draw(ui));
+        out.textures_delta.clear();
+    }
+
+    /// The side group is under the canvas (a split from top to bottom).
+    fn side_below(dock: &DockState<Tab>) -> bool {
+        dock.main_surface()[NodeIndex::root()].is_vertical()
+    }
+
+    /// A tall narrow window (a tablet held upright) has the side panels
+    /// under the canvas, in one group; when it turns, they go back to the
+    /// right with the same panel in front (ADR 0186).
+    #[test]
+    fn a_tall_narrow_screen_has_the_side_panels_under_the_canvas() {
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        st.save_settings = false;
+        st.show_start = false;
+        st.add_sample_objects();
+        let mut app = EmbApp::for_test(st);
+        let ctx = crate::test_util::ready_context();
+        frame_of(&ctx, &mut app, egui::vec2(600.0, 900.0));
+        assert!(app.state.panels_below && side_below(&app.dock));
+        let side: Vec<_> = SIDE_GROUPS
+            .concat()
+            .iter()
+            .filter_map(|t| app.dock.find_tab(t))
+            .collect();
+        assert!(
+            side.len() == SIDE_GROUPS.concat().len() && side.iter().all(|p| p.node == side[0].node),
+            "one group under the canvas"
+        );
+        // The Threads panel in front; the screen turns: the panels go right,
+        // and Threads stays in front.
+        let p = app.dock.find_tab(&Tab::Threads).unwrap();
+        let _ = app.dock.set_active_tab(p);
+        frame_of(&ctx, &mut app, egui::vec2(900.0, 600.0));
+        assert!(!app.state.panels_below && !side_below(&app.dock));
+        assert_eq!(front_tab(&app.dock, Tab::Threads), Some(Tab::Threads));
+        // A wide tablet held upright keeps them at the right.
+        frame_of(&ctx, &mut app, egui::vec2(820.0, 1180.0));
+        assert!(!app.state.panels_below);
+    }
+
+    /// The button at the edge of the canvas hides the side panels and
+    /// shows them again with their tabs (ADR 0186).
+    #[test]
+    fn the_side_panels_hide_and_come_back() {
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        st.save_settings = false;
+        st.show_start = false;
+        st.add_sample_objects();
+        let mut app = EmbApp::for_test(st);
+        let ctx = crate::test_util::ready_context();
+        let size = egui::vec2(1400.0, 900.0);
+        frame_of(&ctx, &mut app, size);
+        let p = app.dock.find_tab(&Tab::Threads).unwrap();
+        let _ = app.dock.set_active_tab(p);
+        app.state.side_hidden = true;
+        frame_of(&ctx, &mut app, size);
+        assert!(SIDE_GROUPS.concat().iter().all(|t| app.dock.find_tab(t).is_none()));
+        assert!(app.dock.find_tab(&Tab::Canvas).is_some());
+        app.state.side_hidden = false;
+        frame_of(&ctx, &mut app, size);
+        assert!(crate::test_util::side_groups(&app.dock), "the two groups again");
+        assert_eq!(front_tab(&app.dock, Tab::Threads), Some(Tab::Threads));
+        // A command that shows a side panel shows the side panels.
+        app.state.side_hidden = true;
+        frame_of(&ctx, &mut app, size);
+        app.state.focus_threads = true;
+        frame_of(&ctx, &mut app, size);
+        frame_of(&ctx, &mut app, size);
+        assert!(!app.state.side_hidden && app.dock.find_tab(&Tab::Threads).is_some());
     }
 }

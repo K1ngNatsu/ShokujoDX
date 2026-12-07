@@ -166,6 +166,9 @@ impl RibbonTab {
 
 // ---- The ribbon ----
 
+/// The width of the arrow that folds the ribbon.
+const ARROW_W: f32 = 30.0;
+
 /// Shows the ribbon: the tab row and the panels of the current tab.
 pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     // The places of the buttons, for a lesson (ADR 0177) and the tests.
@@ -178,58 +181,70 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     let mut settings = st.settings.clone();
     let (tab_before, collapsed_before) = (settings.ribbon_tab, settings.ribbon_collapsed);
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 2.0;
-        let accent = ui.visuals().selection.bg_fill;
-        let file = egui::Button::new(RichText::new(tr("File")).strong().color(Color32::WHITE))
-            .fill(accent)
-            .min_size(vec2(52.0, SMALL_H));
-        let resp = ui.add(file);
-        note_rect("File", resp.rect);
-        // A click on a group keeps the menu open; a command closes it.
-        let menu = egui::Popup::menu(&resp)
-            .id(file_menu::menu_id())
-            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
-        if menu.show(|ui| file_menu::file_menu(ui, st)).is_none() {
-            file_menu::forget_page(&ctx);
-        }
-        ui.add_space(6.0);
-        for cmd in QUICK {
-            let (icon, label, _) = cmd.meta();
-            let r = icon_button(ui, icon, label, st.can(cmd, &s));
-            if tooltip(r, &ctx, cmd).clicked() {
-                st.run(cmd, &ctx);
-            }
-        }
-        ui.add_space(8.0);
-        ui.separator();
-        ui.add_space(4.0);
-        let sketching = st.sketch.is_some();
-        if !sketching && settings.ribbon_tab == RibbonTab::Sketch {
-            settings.ribbon_tab = RibbonTab::Digitize;
-        }
-        let mut tabs = RibbonTab::visible(settings.simple_mode).to_vec();
-        if sketching {
-            tabs.push(RibbonTab::Sketch);
-        }
-        for tab in tabs {
-            let active = settings.ribbon_tab == tab && !settings.ribbon_collapsed;
-            let text = RichText::new(tab.label()).size(13.5);
-            let text = if active { text.strong() } else { text };
-            let r = ui.add(egui::Button::selectable(active, text).min_size(vec2(64.0, SMALL_H)));
-            note_rect(tab.label(), r.rect);
-            if active {
-                let y = r.rect.bottom() - 1.0;
-                let stroke = Stroke::new(2.0, ui.visuals().selection.stroke.color);
-                ui.painter().hline(r.rect.x_range().shrink(6.0), y, stroke);
-            }
-            if r.double_clicked() {
-                settings.ribbon_tab = tab;
-                settings.ribbon_collapsed = !settings.ribbon_collapsed;
-            } else if r.clicked() {
-                settings.ribbon_tab = tab;
-                settings.ribbon_collapsed = false;
-            }
-        }
+        // The arrow that folds the ribbon stays at the right; the File
+        // button, the quick buttons and the tabs scroll with a finger in a
+        // narrow window (ADR 0186).
+        let width = (ui.available_width() - ARROW_W).max(80.0);
+        egui::ScrollArea::horizontal()
+            .id_salt("ribbon_tabs")
+            .max_width(width)
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    let accent = ui.visuals().selection.bg_fill;
+                    let file = egui::Button::new(RichText::new(tr("File")).strong().color(Color32::WHITE))
+                        .fill(accent)
+                        .min_size(vec2(52.0, SMALL_H));
+                    let resp = ui.add(file);
+                    note_rect("File", resp.rect);
+                    // A click on a group keeps the menu open; a command closes it.
+                    let menu = egui::Popup::menu(&resp)
+                        .id(file_menu::menu_id())
+                        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+                    if menu.show(|ui| file_menu::file_menu(ui, st)).is_none() {
+                        file_menu::forget_page(&ctx);
+                    }
+                    ui.add_space(6.0);
+                    for cmd in QUICK {
+                        let (icon, label, _) = cmd.meta();
+                        let r = icon_button(ui, icon, label, st.can(cmd, &s));
+                        if tooltip(r, &ctx, cmd).clicked() {
+                            st.run(cmd, &ctx);
+                        }
+                    }
+                    ui.add_space(8.0);
+                    ui.separator();
+                    ui.add_space(4.0);
+                    let sketching = st.sketch.is_some();
+                    if !sketching && settings.ribbon_tab == RibbonTab::Sketch {
+                        settings.ribbon_tab = RibbonTab::Digitize;
+                    }
+                    let mut tabs = RibbonTab::visible(settings.simple_mode).to_vec();
+                    if sketching {
+                        tabs.push(RibbonTab::Sketch);
+                    }
+                    for tab in tabs {
+                        let active = settings.ribbon_tab == tab && !settings.ribbon_collapsed;
+                        let text = RichText::new(tab.label()).size(13.5);
+                        let text = if active { text.strong() } else { text };
+                        let r = ui.add(egui::Button::selectable(active, text).min_size(vec2(64.0, SMALL_H)));
+                        note_rect(tab.label(), r.rect);
+                        if active {
+                            let y = r.rect.bottom() - 1.0;
+                            let stroke = Stroke::new(2.0, ui.visuals().selection.stroke.color);
+                            ui.painter().hline(r.rect.x_range().shrink(6.0), y, stroke);
+                        }
+                        if r.double_clicked() {
+                            settings.ribbon_tab = tab;
+                            settings.ribbon_collapsed = !settings.ribbon_collapsed;
+                        } else if r.clicked() {
+                            settings.ribbon_tab = tab;
+                            settings.ribbon_collapsed = false;
+                        }
+                    }
+                });
+            });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let (glyph, tip) = if settings.ribbon_collapsed {
                 (ph::CARET_DOWN, tr("Show the ribbon"))

@@ -14,6 +14,7 @@ use std::time::{Duration, Instant, SystemTime};
 use eframe::egui;
 
 use crate::app::AppState;
+use crate::dock::FitScreen;
 use crate::i18n::{fill, tr};
 
 /// How often the program looks at the file of the tab in front.
@@ -124,6 +125,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let (mut again, mut keep) = (false, false);
     egui::Window::new(tr("File Changed"))
         .id(egui::Id::new("File Changed"))
+        .fit_screen(ctx)
         .collapsible(false)
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)

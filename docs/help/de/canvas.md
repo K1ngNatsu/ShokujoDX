@@ -168,3 +168,32 @@ CAD-Programmen:
 
 Siehe [Ein Design prüfen](checking): Der Player zeigt, wie die Maschine
 das Design stickt, und der Stichcursor markiert einen Stich.
+
+## Touchscreens
+
+Das Programm arbeitet mit den Fingern auf einem Touchscreen (einem Tablet
+oder einem Computer mit Touchscreen). Nach der ersten Berührung:
+
+- Tippen Sie für einen Klick. Halten Sie gedrückt für das Menü eines
+  Rechtsklicks.
+- Legen Sie zwei Finger auf die Arbeitsfläche, um die Ansicht zu
+  verschieben, und ziehen Sie sie zusammen oder auseinander, um zu
+  zoomen. Solange zwei Finger auf der Arbeitsfläche sind, machen die
+  Werkzeuge nichts.
+- Die Griffe der Auswahl sind größer, und der Drehgriff ist weiter über
+  dem Rahmen. Ein Tippen nimmt den nächsten Punkt, Griff oder die nächste
+  Linie am Finger.
+- Eine Leiste unten auf der Arbeitsfläche hat die Tasten der
+  Zeichenwerkzeuge: **Weiter** oder **Fertig**, **Punkt entfernen**,
+  **Abbrechen** und **Fertig**, das zu **Auswählen** zurückgeht. Nach
+  einem Objekt geht das Werkzeug zu **Auswählen** zurück; die
+  Linienwerkzeuge bleiben an, bis Sie auf **Fertig** tippen. Im
+  Skizzenmodus hat die Leiste **Länge** und **Maß hinzufügen** für das
+  Werkzeug Maß, und **Fertig** und **Abbrechen**, solange eine Linie oder
+  ein Spline Punkte hat.
+- Die Linie zwischen zwei Leisten ist für einen Finger breiter. Die
+  Schaltfläche am rechten Rand der Arbeitsfläche (auch mit einer Maus)
+  blendet die Seitenleisten aus und wieder ein.
+- In einem Fenster, das schmaler als 700 Punkte und höher als breit ist,
+  sind die Seitenleisten unter der Arbeitsfläche. Wischen Sie über die
+  Zeile der Menüband-Tabs, um die anderen Tabs zu sehen.

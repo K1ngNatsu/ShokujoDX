@@ -299,7 +299,7 @@ pub fn marker_at(st: &AppState, rect: Rect, p: Pos2) -> Option<usize> {
     };
     (0..d.guides.len())
         .filter_map(|i| near(i).map(|dist| (dist, i)))
-        .filter(|(dist, _)| *dist <= MARKER_HIT)
+        .filter(|(dist, _)| *dist <= st.reach(MARKER_HIT))
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, i)| i)
 }
@@ -310,8 +310,9 @@ pub fn mark_at(st: &AppState, rect: Rect, p: Pos2, movable: bool) -> Option<Mark
     let d = st.doc.design();
     let free = |s: &GuideStyle| !(movable && s.locked);
     let mut best: Option<(f32, MarkRef)> = None;
+    let reach = st.reach(HIT);
     let mut keep = |dist: f32, r: MarkRef| {
-        if dist <= HIT && best.is_none_or(|(b, _)| dist < b) {
+        if dist <= reach && best.is_none_or(|(b, _)| dist < b) {
             best = Some((dist, r));
         }
     };
@@ -852,34 +853,42 @@ mod tests {
     }
 
     #[test]
-    fn on_a_touch_screen_a_tool_has_a_way_out() {
-        // A tool on a touch screen with no keyboard (no Esc): the touch bar
-        // has Done when no shape is in work, also after Cancel.
+    fn on_a_touch_screen_a_mark_tool_has_a_way_out() {
+        // The owner's phone: the Construction Line tool from the ruler menu
+        // held the phone (no Esc key; Cancel only took the points away).
         let mut h = Harness::empty();
-        let touch = |phase| egui::Event::Touch {
-            device_id: egui::TouchDeviceId(1),
-            id: egui::TouchId(0),
-            phase,
-            pos: Pos2::ZERO,
-            force: None,
-        };
-        h.frame(vec![touch(egui::TouchPhase::Cancel)]);
+        h.frame(crate::test_util::touch_screen());
         let c = h.st.doc.design().hoop.center;
         let rect = h.map().rect;
-        h.click(
-            PointerButton::Secondary,
-            Pos2::new(h.screen(c).x, rect.min.y + RULER / 2.0),
-        );
-        let item = h.widget(Tool::ConstructionLine.label()).expect("the ruler menu");
-        h.click(PointerButton::Primary, item.center());
-        assert_eq!(h.st.tool, Tool::ConstructionLine);
+        let ruler = Pos2::new(h.screen(c).x, rect.min.y + RULER / 2.0);
+        let pick_line = |h: &mut Harness| {
+            h.click(PointerButton::Secondary, ruler);
+            let item = h.widget(Tool::ConstructionLine.label()).expect("the ruler menu");
+            h.click(PointerButton::Primary, item.center());
+            assert_eq!(h.st.tool, Tool::ConstructionLine);
+        };
+        // No points yet: Done goes back to Select.
+        pick_line(&mut h);
+        let done = h.widget("Done").expect("Done on the touch bar");
+        h.click(PointerButton::Primary, done.center());
+        assert_eq!(h.st.tool, Tool::Select);
+        // Two taps make the line, and the tool goes back to Select.
+        pick_line(&mut h);
+        for p in [Point::new(-10.0, -10.0), Point::new(10.0, 10.0)] {
+            h.click(PointerButton::Primary, h.screen(c + p));
+        }
+        assert_eq!(h.st.doc.design().marks.len(), 1);
+        assert_eq!(h.st.tool, Tool::Select);
+        // One point, Cancel: the point goes, then Done leaves the tool.
+        pick_line(&mut h);
         h.click(PointerButton::Primary, h.screen(c));
         let cancel = h.widget("Cancel").expect("Cancel while a point is there");
         h.click(PointerButton::Primary, cancel.center());
         assert!(h.st.draw.points.is_empty());
-        let done = h.widget("Done").expect("Done with no point");
+        let done = h.widget("Done").expect("Done after Cancel");
         h.click(PointerButton::Primary, done.center());
         assert_eq!(h.st.tool, Tool::Select);
+        assert_eq!(h.st.doc.design().marks.len(), 1);
     }
 
     #[test]

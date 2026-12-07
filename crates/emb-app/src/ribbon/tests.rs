@@ -597,3 +597,48 @@ fn the_file_menu_shows_the_commands_of_a_group() {
     assert!(has("Close All"), "the page of Close shows");
     assert!(has("File > Close"), "the menu is open");
 }
+
+/// A swipe of one finger from `from` to `to` (as eframe sends a touch).
+fn swipe(r: &mut Rib, from: Pos2, to: Pos2) {
+    use egui::TouchPhase;
+    let touch = |phase, pos| crate::test_util::touch(0, phase, pos);
+    let button = |pos, pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    r.frame(vec![
+        Event::PointerMoved(from),
+        button(from, true),
+        touch(TouchPhase::Start, from),
+    ]);
+    for i in 1..=10 {
+        let p = from + (to - from) * (i as f32 / 10.0);
+        r.frame(vec![Event::PointerMoved(p), touch(TouchPhase::Move, p)]);
+    }
+    r.frame(vec![button(to, false), touch(TouchPhase::End, to), Event::PointerGone]);
+    r.frame(vec![]);
+}
+
+/// In a narrow window on a touch screen (a tablet held upright), the row
+/// of the tabs scrolls with a finger, and the arrow that folds the ribbon
+/// stays at the right (ADR 0186).
+#[test]
+fn a_swipe_scrolls_the_tabs_of_a_narrow_window() {
+    let mut r = Rib::new();
+    r.wide = false;
+    r.width = 600.0;
+    r.frame(crate::test_util::touch_screen());
+    r.frame(vec![]);
+    let before = r.rect("Design");
+    assert!(before.left() > 600.0, "the last tab does not show");
+    let collapse = r.rect("Collapse");
+    assert!(collapse.right() <= 600.0, "the arrow shows: {collapse:?}");
+    let y = r.rect("Digitize").center().y;
+    swipe(&mut r, Pos2::new(540.0, y), Pos2::new(140.0, y));
+    let after = r.rect("Design");
+    assert!(after.left() < before.left() - 200.0, "{before:?} {after:?}");
+    // A swipe is not a tap on the tab under the finger.
+    assert_eq!(r.st.settings.ribbon_tab, RibbonTab::Digitize);
+}
