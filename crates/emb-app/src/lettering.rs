@@ -809,6 +809,10 @@ impl AppState {
 /// Makes the letters of `l` with its font. Returns `false` (and leaves the
 /// letters as they are) if the computer does not have the font.
 pub fn relayout(st: &mut AppState, l: &mut Lettering) -> bool {
+    // Lettering from shapes needs no font (ADR 0182).
+    if emb_letter::relayout_shapes(l) {
+        return true;
+    }
     match st.fonts.get(&l.font) {
         Some(font) => {
             emb_letter::relayout(l, font.source());
@@ -915,7 +919,10 @@ impl AppState {
         {
             return Some(EditTarget::Monogram);
         }
-        let mut letterings = objs.iter().filter(|o| matches!(o.kind, ObjectKind::Lettering(_)));
+        // Lettering from shapes has no text to edit (ADR 0182).
+        let mut letterings = objs
+            .iter()
+            .filter(|o| matches!(&o.kind, ObjectKind::Lettering(l) if !l.from_shapes()));
         match (letterings.next(), letterings.next()) {
             (Some(o), None) => Some(EditTarget::Lettering(o.id)),
             _ => None,
@@ -1760,14 +1767,31 @@ fn stitch_name(s: LetterStitch) -> &'static str {
 pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Lettering) {
     let mut n = l.clone();
     let mut drag = false;
-    let has_font = st.fonts.get(&l.font).is_some();
-    ui.label(tr("Text"));
-    let text = ui.add(
-        egui::TextEdit::multiline(&mut n.text)
-            .desired_rows(2)
-            .desired_width(f32::INFINITY),
-    );
-    let typing = text.has_focus();
+    // Lettering from shapes has no text, font, spacing or baseline: its
+    // letters stay where the shapes were (ADR 0182).
+    let shapes = l.from_shapes();
+    let has_font = shapes || st.fonts.get(&l.font).is_some();
+    let typing = if shapes {
+        ui.strong(l.font_label());
+        ui.add(
+            egui::Label::new(
+                egui::RichText::new(tr(
+                    "The letters are the shapes that the lettering was made from. It has no text and no font.",
+                ))
+                .weak(),
+            )
+            .wrap(),
+        );
+        false
+    } else {
+        ui.label(tr("Text"));
+        let text = ui.add(
+            egui::TextEdit::multiline(&mut n.text)
+                .desired_rows(2)
+                .desired_width(f32::INFINITY),
+        );
+        text.has_focus()
+    };
     if !has_font {
         ui.colored_label(
             ui.visuals().warn_fg_color,
@@ -1786,7 +1810,9 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             );
         }
     }
-    font_picker(ui, st, &mut n.font, "properties");
+    if !shapes {
+        font_picker(ui, st, &mut n.font, "properties");
+    }
     style_ui(ui, st, &mut n, &mut drag);
     let mut slider = |ui: &mut egui::Ui,
                       label: &str,
@@ -1827,15 +1853,17 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
     if let Some(text) = l.missing_warning() {
         missing_note(ui, &text);
     }
-    slider(
-        ui,
-        tr("Letter spacing"),
-        tr("Extra space after each letter."),
-        &mut n.letter_spacing_mm,
-        -5.0..=20.0,
-        tr(" mm"),
-    );
-    if n.text.contains('\n') {
+    if !shapes {
+        slider(
+            ui,
+            tr("Letter spacing"),
+            tr("Extra space after each letter."),
+            &mut n.letter_spacing_mm,
+            -5.0..=20.0,
+            tr(" mm"),
+        );
+    }
+    if !shapes && n.text.contains('\n') {
         slider(
             ui,
             tr("Line spacing"),
@@ -1845,32 +1873,37 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             "×",
         );
     }
-    ui.horizontal(|ui| {
-        ui.label(tr("Align")).on_hover_text(tr(
-            "Where the text starts on the baseline. On a line: at its start, middle or end.",
-        ));
-        for j in [Justify::Left, Justify::Center, Justify::Right] {
-            ui.selectable_value(&mut n.justify, j, justify_name(j));
-        }
-    });
-    ui.horizontal(|ui| {
-        ui.label(tr("Text direction")).on_hover_text(tr(
-            "Stacked: each letter upright, one under the other. Each line of text is a column. Stacked text has no arc, envelope or underline.",
-        ));
-        egui::ComboBox::from_id_salt("text_direction")
-            .selected_text(tr(n.direction.name()))
-            .show_ui(ui, |ui| {
-                for d in emb_model::TextDirection::ALL {
-                    ui.selectable_value(&mut n.direction, d, tr(d.name()));
-                }
-            });
-    });
-    let mut layout = baseline_ui(ui, &mut n, &mut drag);
+    let mut layout = false;
+    if !shapes {
+        ui.horizontal(|ui| {
+            ui.label(tr("Align")).on_hover_text(tr(
+                "Where the text starts on the baseline. On a line: at its start, middle or end.",
+            ));
+            for j in [Justify::Left, Justify::Center, Justify::Right] {
+                ui.selectable_value(&mut n.justify, j, justify_name(j));
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label(tr("Text direction")).on_hover_text(tr(
+                "Stacked: each letter upright, one under the other. Each line of text is a column. Stacked text has no arc, envelope or underline.",
+            ));
+            egui::ComboBox::from_id_salt("text_direction")
+                .selected_text(tr(n.direction.name()))
+                .show_ui(ui, |ui| {
+                    for d in emb_model::TextDirection::ALL {
+                        ui.selectable_value(&mut n.direction, d, tr(d.name()));
+                    }
+                });
+        });
+        layout |= baseline_ui(ui, &mut n, &mut drag);
+    }
     layout |= envelope_ui(ui, &mut n, &mut drag);
     order_ui(ui, &mut n, &mut drag);
-    ui.checkbox(&mut n.kerning, tr("Kerning")).on_hover_text(tr(
-        "Use the letter pairs of the font (for example \"AV\") to set the space between letters.",
-    ));
+    if !shapes {
+        ui.checkbox(&mut n.kerning, tr("Kerning")).on_hover_text(tr(
+            "Use the letter pairs of the font (for example \"AV\") to set the space between letters.",
+        ));
+    }
     // An embroidery font has one shape for each letter, but a font with
     // fill letters for large lettering has two (ADR 0120).
     let one_shape = n.font.kind == FontKind::Embroidery
@@ -2164,6 +2197,10 @@ fn style_ui(ui: &mut egui::Ui, st: &AppState, n: &mut Lettering, drag: &mut bool
 
 /// "Lettering · Lato Bold · 25 mm · Anna", for the Sequence panel.
 pub fn summary(l: &Lettering) -> String {
+    // Lettering from shapes has no text and no font (ADR 0182).
+    if l.from_shapes() {
+        return format!("{} · {:.0} mm", l.font_label(), l.height_mm);
+    }
     let mut text: String = l.text.replace('\n', " ").chars().take(24).collect();
     if l.text.chars().count() > 24 {
         text.push('…');

@@ -60,6 +60,17 @@ pub fn out_of_range(design: &Design, before: Option<&Design>) -> Option<String> 
         {
             return Some(text::fill("object {} is out of range", &[&o.id.0]));
         }
+        // The shapes of lettering from shapes (ADR 0182): the layout makes
+        // the letters from them, at the height of the lettering.
+        if let crate::ObjectKind::Lettering(l) = &o.kind
+            && let Some(s) = &l.shapes
+            && !(s.height_mm > 0.0
+                && s.height_mm <= MAX_COORD_MM
+                && (0.0..=MAX_COORD_MM).contains(&s.stroke_mm)
+                && s.points().all(in_range))
+        {
+            return Some(text::fill("the shapes of lettering {} are out of range", &[&o.id.0]));
+        }
     }
     design.product.as_ref().and_then(product_out_of_range)
 }
@@ -585,5 +596,34 @@ mod tests {
         let mut hoop = d.clone();
         hoop.hoop.center = Point::new(f64::INFINITY, 0.0);
         assert!(out_of_range(&hoop, Some(&d)).is_some());
+    }
+
+    /// The kept shapes of lettering from shapes are in range (ADR 0182).
+    #[test]
+    fn the_shapes_of_lettering_are_in_range() {
+        use crate::{FontRef, Lettering, ShapeLetter, ShapeLetters, ThreadId};
+        let shapes = |at: Point, height_mm: f64| ShapeLetters {
+            height_mm,
+            stroke_mm: 2.0,
+            letters: vec![ShapeLetter {
+                at,
+                outline: vec![vec![Point::ZERO, Point::new(5.0, 0.0), Point::new(5.0, -10.0)]],
+                baseline: 0.0,
+                columns: Vec::new(),
+                routed: false,
+                columns_cover: false,
+            }],
+        };
+        let with = |s: ShapeLetters| {
+            let mut d = Design::new("t");
+            let mut l = Lettering::new("", FontRef::new("", ""), 10.0, Point::ZERO);
+            l.shapes = Some(Box::new(s));
+            d.add_object(ThreadId(0), crate::ObjectKind::Lettering(Box::new(l)));
+            d
+        };
+        assert_eq!(out_of_range(&with(shapes(Point::new(3.0, 4.0), 10.0)), None), None);
+        assert!(out_of_range(&with(shapes(Point::new(3.0 * MAX_COORD_MM, 4.0), 10.0)), None).is_some());
+        assert!(out_of_range(&with(shapes(Point::ZERO, 0.0)), None).is_some());
+        assert!(out_of_range(&with(shapes(Point::ZERO, f64::NAN)), None).is_some());
     }
 }

@@ -363,6 +363,10 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
             if item(ui, s.vectors > 0, tr("Vector to Sketch"), "") {
                 st.vectors_to_sketch();
             }
+            let cmd = crate::ribbon::Cmd::LetteringFromShapes;
+            if item(ui, st.can(cmd, &s), cmd.meta().1, "") {
+                st.start_lettering_from_shapes();
+            }
         });
         if s.shapes >= 2 || s.vectors >= 2 || s.appliques >= 2 {
             ui.menu_button(tr("Shaping"), |ui| {

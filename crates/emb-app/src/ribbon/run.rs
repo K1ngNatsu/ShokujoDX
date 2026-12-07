@@ -111,6 +111,7 @@ impl AppState {
             Cmd::FixStitches => d.objects().iter().any(|o| matches!(o.kind, ObjectKind::Stitches { .. })),
             Cmd::RippleGuide => s.n == 2 && s.lines == 2,
             Cmd::Redwork | Cmd::Branching => s.lines > 0,
+            Cmd::LetteringFromShapes => self.shapes_job.is_none() && s.fills + s.vectors > 0,
             Cmd::LetteringOnLine => {
                 (s.n == 2 && s.lines == 1 && s.letterings == 1) || (s.n == 1 && (s.lines == 1 || s.letterings == 1))
             }
@@ -645,6 +646,7 @@ impl AppState {
             Cmd::TeamNames => self.open_team_names(),
             Cmd::Alphabets => self.alphabets_window.open = true,
             Cmd::FontTestSheet => self.open_font_sheet(None),
+            Cmd::LetteringFromShapes => self.start_lettering_from_shapes(),
             Cmd::KeyboardDesigns => self.keyboard_window.open = true,
             Cmd::QuickSimplify => self.quick_simplify(),
             Cmd::ExportSvg => self.export_svg_dialog(),

@@ -210,6 +210,10 @@ impl AppState {
             let Some(ObjectKind::Lettering(l)) = self.doc.design().object(id).map(|o| o.kind.clone()) else {
                 continue;
             };
+            // Lettering from shapes has no font (ADR 0182).
+            if l.from_shapes() {
+                continue;
+            }
             let mut n = *l;
             n.font = font.clone();
             if relayout(self, &mut n) {

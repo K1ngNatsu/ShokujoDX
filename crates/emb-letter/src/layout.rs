@@ -6,6 +6,7 @@ use emb_geom::{BBox, Point, Transform};
 use emb_model::{Justify, Letter, Lettering, ObjectKind, PartTuning};
 
 use crate::shape::ShapedGlyph;
+use crate::shape_letters::ShapesSource;
 use crate::source::LetterSource;
 use crate::style;
 
@@ -89,6 +90,11 @@ pub fn layout(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> Vec<Letter> 
 /// height of the first line to the baseline of the last line. `None` with
 /// no envelope.
 pub fn layout_with_box(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> (Vec<Letter>, Option<BBox>) {
+    // Lettering from shapes takes its letters from the shapes, not from
+    // `src` (ADR 0182).
+    if let Some(shapes) = l.shapes.as_deref() {
+        return shapes_layout(l, &ShapesSource::new(shapes));
+    }
     if l.direction.is_stacked() {
         return (stacked(l, src), None);
     }
@@ -230,6 +236,62 @@ pub fn layout_with_box(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> (Ve
     // After the envelope: the columns as they sew (a column across the
     // stretch is wider; the audit of 2026-11-26, as ADR 0181 for the fonts
     // with columns and fills).
+    auto_stitches(l, src, &mut letters);
+    (letters, b)
+}
+
+/// The letters of lettering from shapes (ADR 0182): each letter at its
+/// place, the height scales all of it. The edits of single letters, made
+/// bold and italic, mitre corners, the envelope and the Auto stitch of the
+/// columns apply as for a font. The envelope bends the box from the
+/// capital height over the first baseline to the last baseline, as for a
+/// font. The text, the spacing, the baseline and the direction of the
+/// lettering are not used.
+fn shapes_layout(l: &Lettering, src: &ShapesSource) -> (Vec<Letter>, Option<BBox>) {
+    let shapes = src.shapes();
+    let k = l.height_mm / shapes.height_mm.max(1e-9);
+    let text = emb_model::SHAPE_CHAR.to_string();
+    let mut letters = Vec::new();
+    let mut span: Option<BBox> = None;
+    // The first and the last baseline.
+    let mut lines: Option<(f64, f64)> = None;
+    for (i, shape) in shapes.letters.iter().enumerate() {
+        let Some(b) = shape.bbox() else { continue };
+        let edit = l.edit(i);
+        let (mut parts, fixed, tuning) = letter_parts(l, src, &[(i as u32, 0.0, 0.0)], &text, edit, k);
+        if parts.is_empty() {
+            continue;
+        }
+        let frame = Transform::translate(shape.at.x * k, shape.at.y * k);
+        let center = b.center() * k;
+        let t = edit.map_or(Transform::IDENTITY, |e| e.transform(center)).then(frame);
+        for q in &mut parts {
+            q.transform(&t);
+        }
+        let placed = BBox::new(frame.apply(b.min * k), frame.apply(b.max * k));
+        span = Some(span.map_or(placed, |x| x.union(placed)));
+        let base = (shape.at.y + shape.baseline) * k;
+        lines = Some(lines.map_or((base, base), |(a, z)| (a.min(base), z.max(base))));
+        letters.push(Letter {
+            text: text.clone(),
+            line: 0,
+            index: i,
+            frame,
+            center,
+            parts,
+            fixed,
+            tuning,
+        });
+    }
+    let b = span
+        .zip(lines)
+        .filter(|_| !l.envelope.is_none())
+        .map(|(s, (first, last))| BBox::new(Point::new(s.min.x, first - l.height_mm), Point::new(s.max.x, last)));
+    if let Some(b) = &b {
+        for q in letters.iter_mut().flat_map(|x| x.parts.iter_mut()) {
+            l.envelope.warp_kind(b, q);
+        }
+    }
     auto_stitches(l, src, &mut letters);
     (letters, b)
 }
@@ -464,9 +526,29 @@ pub fn height_unit(src: &(impl LetterSource + ?Sized), text: &str, characters: b
     src.cap_height()
 }
 
+/// Makes the letters of lettering from shapes again from its shapes, in
+/// place, with the size range of its letters (ADR 0182). `false` (and no
+/// change) for lettering in a font.
+pub fn relayout_shapes(l: &mut Lettering) -> bool {
+    let Some(shapes) = l.shapes.take() else {
+        return false;
+    };
+    let src = ShapesSource::new(&shapes);
+    let (letters, b) = shapes_layout(l, &src);
+    l.range_mm = src.size_range(l.stitch);
+    l.envelope_box = b;
+    l.shapes = Some(shapes);
+    l.set_letters(letters);
+    true
+}
+
 /// Makes the letters of `l` again from `src`, in place, with the size range
-/// of the font.
+/// of the font. Lettering from shapes is made from its shapes
+/// ([`relayout_shapes`]), with any `src`.
 pub fn relayout(l: &mut Lettering, src: &(impl LetterSource + ?Sized)) {
+    if relayout_shapes(l) {
+        return;
+    }
     let (letters, b) = layout_with_box(l, src);
     l.range_mm = if l.character_height {
         src.text_size_range(&l.text, l.stitch)

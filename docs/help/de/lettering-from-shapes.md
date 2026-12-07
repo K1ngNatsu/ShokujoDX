@@ -1,0 +1,65 @@
+---
+id: lettering-from-shapes
+title: Schrift aus Formen
+group: design
+keywords: logo, logotext, textumrisse, umrisse, formen, vektortext, buchstaben, keine schriftart, text umwandeln, satinbuchstaben, schrift aus formen
+---
+# Schrift aus Formen
+
+Der Text eines Logos besteht oft aus Formen ohne Schriftart: Umrisse in
+einer SVG-, PDF- oder EPS-Datei. **Schrift > Schrift aus Formen** macht
+aus diesen Formen eine Schrift. Die Schrift-Engine stickt jede Form so,
+wie sie einen Buchstaben einer Schriftart stickt: Sie teilt den Buchstaben
+in Striche, legt Satinsäulen entlang der Striche und findet eine
+Stickreihenfolge mit wenigen Fadenschnitten.
+
+## Schrift aus Formen machen
+
+1. Importieren Sie das Logo (**Datei > Grafik importieren**) oder zeichnen
+   Sie die Buchstaben als Füllungen.
+2. Wählen Sie die Füllungen oder Vektorformen des Textes aus. Wählen Sie
+   die anderen Teile des Logos nicht aus.
+3. Klicken Sie auf **Schrift > Schrift aus Formen**. Ein kleines Fenster
+   zeigt den Fortschritt. Klicken Sie auf **Stopp**, um die Formen so zu
+   lassen, wie sie sind.
+4. Die Formen werden zu Schriftobjekten. Jedes Schriftobjekt stickt an der
+   Stelle der ersten seiner Formen, mit dem Faden der Formen.
+
+**Rückgängig** bringt die Formen zurück.
+
+## Wie das Programm die Buchstaben findet
+
+- Jede einzelne Form ist ein Buchstabe. Eine kleine Form über oder unter
+  einem Buchstaben (der Punkt eines „i“, ein Akzent) ist ein Teil dieses
+  Buchstabens. Eine Form in einem Loch eines Buchstabens (der Punkt in
+  einer Null) ist auch ein Teil dieses Buchstabens.
+- Buchstaben mit Strichen von etwa gleicher Breite sind ein Schriftobjekt.
+  Text einer anderen Größe (eine Zeile kleiner Text unter einem großen
+  Namen) wird ein zweites Schriftobjekt.
+- Formen mit verschiedenen Fäden oder Farben werden verschiedene
+  Schriftobjekte.
+- Die Höhe der Schrift ist die Höhe ihrer Großbuchstaben (oder ihrer
+  hohen Buchstaben) über der Grundlinie.
+
+## Die Schrift ändern
+
+Schrift aus Formen hat die Einstellungen jeder Schrift: die Höhe, die
+Stichart (**Automatisch**, **Satin** oder **Füllung**), die Unterlage, den
+Zugausgleich, **Fett** und **Kursiv**, die Hülle, Gehrungsecken und die
+Aussparung. Sie können einzelne Buchstaben verschieben, drehen und
+skalieren. Die Buchstaben bleiben an ihrer Stelle im Logo.
+
+Sie hat keinen Text und keine Schriftart. Sie können also nicht darin
+tippen und ihre Schriftart nicht ändern. Die Objektliste zeigt „Schrift
+aus Formen“.
+
+## Tipps
+
+- Mit **Automatisch** sticken sehr schmale Striche als Laufstiche und sehr
+  breite Striche als Tatami, wie bei Schrift in einer Schriftart. Ein
+  Buchstabe, den die Säulen nicht gut bedecken, stickt als Füllung. Mit
+  **Satin** sticken alle Buchstaben als Satinsäulen.
+- Wenn ein Buchstabe nicht richtig aussieht, geben Sie ihm eine eigene
+  Stichart: Wählen Sie die Schrift aus, nehmen Sie das Werkzeug
+  **Umformen**, klicken Sie auf die Raute des Buchstabens und stellen Sie
+  **Stichart** in den Objekteigenschaften ein.

@@ -1,0 +1,60 @@
+---
+id: lettering-from-shapes
+title: Lettering from shapes
+group: design
+keywords: logo, logo text, text outlines, outlines, shapes, vector text, letters, no font, convert text, satin letters, lettering from shapes
+---
+# Lettering from shapes
+
+The text of a logo is often shapes with no font: outlines in an SVG, PDF
+or EPS file. **Lettering > Lettering from Shapes** makes lettering from
+these shapes. The lettering engine sews each shape as it sews a letter of
+a font: it splits the letter into strokes, makes satin columns along the
+strokes, and finds a sew order with few trims.
+
+## Make lettering from shapes
+
+1. Import the logo (**File > Import Artwork**), or draw the letters as
+   fills.
+2. Select the fills or vector shapes of the text. Do not select the other
+   parts of the logo.
+3. Click **Lettering > Lettering from Shapes**. A small window shows the
+   progress. Click **Stop** to keep the shapes as they are.
+4. The shapes become lettering objects. Each lettering object sews in the
+   place of the first of its shapes, with the thread of the shapes.
+
+**Undo** gives the shapes back.
+
+## How the program finds the letters
+
+- Each separate shape is a letter. A small shape over or under a letter
+  (the dot of an "i", an accent) is a part of that letter. A shape in a
+  hole of a letter (the dot in a zero) is also a part of that letter.
+- Letters with strokes of about the same width are one lettering object.
+  Text of a different size (a line of small text under a large name)
+  becomes a second lettering object.
+- Shapes of different threads or colors become different lettering
+  objects.
+- The height of the lettering is the height of its capitals (or of its
+  tall letters) over the baseline.
+
+## Change the lettering
+
+Lettering from shapes has the settings of all lettering: the height, the
+stitch type (**Automatic**, **Satin** or **Fill**), the underlay, the pull
+compensation, **Bold** and **Italic**, the envelope, mitre corners and
+knockout. You can move, turn and scale single letters. The letters stay
+where they are in the logo.
+
+It has no text and no font, so you cannot type in it or change its font.
+The object list shows "Lettering from shapes".
+
+## Tips
+
+- In **Automatic**, very narrow strokes sew as runs and very wide strokes
+  as tatami, as in lettering of a font. A letter that the columns do not
+  cover well sews as a fill. Use **Satin** to sew all letters as satin
+  columns.
+- If one letter does not look right, give it its own stitch type: select
+  the lettering, use the **Reshape** tool, click the diamond of the letter,
+  and set **Stitch type** in Object Properties.

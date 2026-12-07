@@ -613,6 +613,8 @@ pub enum Cmd {
     Alphabets,
     /// A new design with the letters of a font at some sizes (ADR 0112).
     FontTestSheet,
+    /// Lettering from Shapes (P23, ADR 0182).
+    LetteringFromShapes,
     KeyboardDesigns,
     QuickSimplify,
     CopyProperties,
@@ -2182,6 +2184,13 @@ impl Cmd {
                 tr("Alphabets"),
                 tr(
                     "Make your own alphabets: letters from objects you draw, between guides. Rename, delete, import (also bitmap fonts: .bdf, .fon) and export alphabets.",
+                ),
+            ),
+            Cmd::LetteringFromShapes => (
+                g(ph::SHAPES),
+                tr("Lettering from Shapes"),
+                tr(
+                    "Make lettering from the selected fills or vector shapes (the text of a logo with no font). The lettering engine sews each shape as a letter: satin columns along its strokes, with few trims.",
                 ),
             ),
             Cmd::FontTestSheet => (

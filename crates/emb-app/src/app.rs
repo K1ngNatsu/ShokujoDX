@@ -368,6 +368,8 @@ pub struct AppState {
     pub cleanup_dialog: Option<crate::cleanup::CleanupDialog>,
     /// The Quicker to Sew window (P22 Milestone 2) and its last settings.
     pub quicker_dialog: Option<crate::quicker::QuickerDialog>,
+    /// Lettering from Shapes while it runs (ADR 0182).
+    pub shapes_job: Option<crate::shape_lettering::ShapesJob>,
     pub quicker_settings: emb_model::quicker::QuickerToSew,
     /// The Test Swatches window (P22 Milestone 3).
     pub swatch_window: crate::test_swatches::SwatchWindow,
@@ -881,6 +883,7 @@ impl AppState {
             gap_settings: emb_geom::gaps::Gaps::STANDARD,
             cleanup_dialog: None,
             quicker_dialog: None,
+            shapes_job: None,
             quicker_settings: emb_model::quicker::QuickerToSew::STANDARD,
             swatch_window: Default::default(),
             recognize_dialog: None,
@@ -1911,6 +1914,7 @@ impl EmbApp {
         crate::gaps::window(&ctx, st);
         crate::cleanup::window(&ctx, st);
         crate::quicker::window(&ctx, st);
+        crate::shape_lettering::window(&ctx, st);
         crate::test_swatches::window(&ctx, st);
         crate::recognize_objects::window(&ctx, st);
         crate::drawing_aids::envelope_window(&ctx, st);

@@ -130,6 +130,13 @@ impl GlyphShapes {
         self.fills.is_empty()
     }
 
+    /// The faults of the columns in the outline, as the choice of a split
+    /// measures them ([`split_faults`]): for the choice between the shapes
+    /// of more splits (ADR 0182).
+    pub(crate) fn faults(&self, cap_height: f64) -> f64 {
+        split_faults(&self.strokes, &self.fills, cap_height)
+    }
+
     /// `true` if the columns of the strokes cover enough of the glyph for
     /// `Auto` ([`AUTO_MIN_COVERAGE`]); else the letter is a fill.
     pub fn columns_cover(&self) -> bool {
@@ -614,7 +621,7 @@ fn split_faults(strokes: &Strokes, fills: &[(Vec<Point>, Vec<Vec<Point>>)], cap_
 /// Outer rings and their holes: a ring inside an even number of other
 /// rings is an outer ring; a ring inside an odd number is a hole of the
 /// smallest outer ring around it.
-fn regions(rings: &[Vec<Point>]) -> Vec<(Vec<Point>, Vec<Vec<Point>>)> {
+pub(crate) fn regions(rings: &[Vec<Point>]) -> Vec<(Vec<Point>, Vec<Vec<Point>>)> {
     let area = |r: &[Point]| emb_geom::region::ring_signed_area(r).abs();
     let inside =
         |a: usize, b: usize| a != b && ring_contains(&rings[b], rings[a][0]) && area(&rings[a]) < area(&rings[b]);

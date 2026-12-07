@@ -6,6 +6,8 @@
 //! - [`LetterSource`]: the letters of either kind of font for layout.
 //! - [`layout`](mod@layout): a lettering object's text as letters made of satin and
 //!   fill parts.
+//! - [`shape_letters`]: lettering from shapes (the text of a logo with no
+//!   font, ADR 0182).
 //! - [`bitmap`]: BDF and Windows raster fonts as embroidery fonts.
 //! - [`teamnames`]: the design of each name of a team names list, and all in one.
 //! - [`keyboard`]: keyboard design collections (a design for each key).
@@ -30,6 +32,7 @@ pub mod monogram;
 pub mod quality;
 pub mod route;
 pub mod shape;
+pub mod shape_letters;
 pub mod sheet;
 pub mod source;
 mod split;
@@ -42,7 +45,7 @@ pub mod tune;
 pub use embfont::{EmbFont, EmbLetter};
 pub use font::{Font, FontError, RouteMode, RouteStore, face_count, face_names};
 pub use glyph::GlyphShapes;
-pub use layout::{layout, layout_with_box, relayout};
+pub use layout::{layout, layout_with_box, relayout, relayout_shapes};
 pub use source::{AnyFont, LetterSource};
 
 /// The fonts in `data/fonts/`, under the SIL Open Font License (the license

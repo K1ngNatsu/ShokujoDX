@@ -134,8 +134,9 @@ impl AppState {
         self.new_from_template(Some(path));
         if let Some(k) = &mut self.kiosk {
             k.applied = None;
+            // The text of the template (not lettering from shapes, ADR 0182).
             if let Some(l) = self.doc.design().objects().iter().find_map(|o| match &o.kind {
-                ObjectKind::Lettering(l) => Some(l),
+                ObjectKind::Lettering(l) if !l.from_shapes() => Some(l),
                 _ => None,
             }) {
                 k.choice.text = l.text.clone();
@@ -188,8 +189,8 @@ impl AppState {
         let product_color = PRODUCT_COLORS[c.product_color.min(PRODUCT_COLORS.len() - 1)].1;
         let fabrics = self.fabrics.clone();
         self.doc.edit_merged(tr("Kiosk"), MergeKey::new("kiosk"), |d| {
-            let existing = d.objects().iter().find_map(|o| match o.kind {
-                ObjectKind::Lettering(_) => Some((o.id, o.thread)),
+            let existing = d.objects().iter().find_map(|o| match &o.kind {
+                ObjectKind::Lettering(l) if !l.from_shapes() => Some((o.id, o.thread)),
                 _ => None,
             });
             let thread = match (&lettering, existing) {
