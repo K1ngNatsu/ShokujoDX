@@ -38,9 +38,13 @@ picture becomes the backdrop.
 
 ## The window
 
-- **The File button** (top left) opens the file menu: new, open, save,
-  import, export, options and exit. Next to it are **New**, **Open**,
-  **Save**, **Undo** and **Redo**.
+- **The File button** (top left) opens the file menu. Its groups are at
+  the left: New, Open, Save, Import, Export, Send, Print, Manage and
+  Close. Put the pointer on a group to see its commands at the right,
+  each with a line that tells what it does. When the menu opens, the
+  right side shows your recent designs. **Options** and **Exit** are at
+  the bottom. Next to the File button are **New**, **Open**, **Save**,
+  **Undo** and **Redo**.
 - **The ribbon** has the commands in tabs. See "Where to find the
   commands" below.
 - **The design tabs** under the ribbon show each open design. A **+**

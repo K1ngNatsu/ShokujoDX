@@ -1,0 +1,47 @@
+# ADR 0184: Convert makes embroidery objects again from their shapes
+
+Date: 2026-12-07 · Status: Accepted (the owner's request of 2026-12-07: a
+tatami fill that is changed to satin should be "rebuildable from scratch
+as a satin stitch"; the stitches of a ring changed from tatami to satin
+"run parallel to each-other instead of perpendicular to the rails").
+
+## Context
+
+Convert (ADR 0024, 0041) made embroidery objects of vectors only. To
+Satin makes a turning column of a closed shape with no hole, and a ring
+column of a shape with one hole (ADR 0041). A fill whose stitch type is
+changed to satin (Object Properties or Edit > Fill Type) keeps its shape
+and sews satin stitches at one angle (ADR 0022: the stitch type is a
+setting of the kind), so the stitches of a ring are parallel and do not
+go across the ring.
+
+## Decision
+
+1. **Convert works on embroidery objects too**
+   (`emb_model::vector::rebuild`): the area of a fill or a satin column,
+   or the path of a line, converts as the path of a vector does, with the
+   current properties of the new kind. The new objects take the thread
+   and the place in the sew order of the old object; a linked object
+   changes in place and keeps its link (one object for one).
+   - To Satin: fills (a ring becomes a ring column, a long shape a
+     turning column; a shape that no column sews well stays a fill with
+     the satin stitch type, as for a vector).
+   - To Fill: satin columns and lines.
+   - To Outline: fills and satin columns.
+   - A line does not convert to a satin: its outline type sews it as a
+     column (ADR 0022). An object of the kind already does not change.
+2. **The stitch type stays a setting.** The Satin fill type still sews a
+   fill at one angle (a stripe, a band). When the user picks it (the
+   ribbon) the message tells about Artwork > Convert > To Satin, and
+   Object Properties shows a button "To Satin: a column that turns with
+   the shape" for a fill with that type.
+3. Lettering from Shapes (ADR 0182) is also in Artwork > Convert.
+
+## Consequences
+
+- The command is the same for vectors and embroidery: no new command,
+  and the right-click Convert menu uses the names and the checks of the
+  ribbon commands.
+- The settings of the old object (for example its fill angle) do not go
+  to the new kind; the new object has the current settings, as after a
+  conversion of a vector.

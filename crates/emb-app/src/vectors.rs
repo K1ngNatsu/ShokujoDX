@@ -5,7 +5,7 @@
 
 use eframe::egui::{self, Pos2, Rect, Shape, Stroke};
 use emb_geom::Path;
-use emb_model::vector::{from_vector, to_vector};
+use emb_model::vector::{from_vector, rebuild, to_vector};
 use emb_model::{ConvertTo, ObjectId, ObjectKind, Rgb, VectorStyle};
 
 use crate::app::AppState;
@@ -128,13 +128,13 @@ fn color_button(ui: &mut egui::Ui, c: &mut Rgb) {
 pub fn convert_help(to: ConvertTo) -> &'static str {
     match to {
         ConvertTo::Fill => tr(
-            "Each closed shape becomes a fill, with its holes. A selected sketch: each closed region becomes a fill that follows the sketch.",
+            "Each closed shape becomes a fill, with its holes. A selected satin column or line is made again as a fill of its shape. A selected sketch: each closed region becomes a fill that follows the sketch.",
         ),
         ConvertTo::Satin => tr(
-            "Each line becomes a satin column along it; each closed shape becomes a turning column along its length. A selected sketch: each closed region becomes a satin that follows the sketch.",
+            "Each line becomes a satin column along it; each closed shape becomes a turning column along its length, and a shape with one hole a ring column. A selected fill is made again from its shape in the same way. A selected sketch: each closed region becomes a satin that follows the sketch.",
         ),
         ConvertTo::Outline => tr(
-            "All paths become one running-stitch line. A selected sketch: a run along each of its curves, which follows the sketch.",
+            "All paths become one running-stitch line. A selected fill or satin column becomes a line round its shape. A selected sketch: a run along each of its curves, which follows the sketch.",
         ),
     }
 }
@@ -153,49 +153,47 @@ pub enum ArtworkImport {
 impl AppState {
     /// Makes embroidery objects from the selected vectors, in their place
     /// in the sew order. The new objects take the thread nearest to the
-    /// vector color. One undo step.
+    /// vector color. Selected fills, satin columns and lines are made again
+    /// from their shapes as the new kind, in their thread
+    /// (`emb_model::vector::rebuild`). One undo step.
     pub fn convert_vectors(&mut self, to: ConvertTo) {
+        let ids = self.sel();
         // Selected sketches make embroidery of their regions or curves,
         // linked to them (as in sketch mode; v0.3 plan, sketch updates).
         let sketches = self.convert_sketches(to);
         let design = self.doc.design();
-        if sketches > 0
-            && !self
-                .sel()
-                .iter()
-                .any(|id| matches!(design.object(*id).map(|o| &o.kind), Some(ObjectKind::Vector { .. })))
-        {
-            return;
-        }
         let current = design.current.clone();
         let width = self.settings.defaults.column_width_mm;
-        let work: Vec<(ObjectId, Vec<ObjectKind>, Option<Rgb>)> = self
-            .sel()
+        let work: Vec<(ObjectId, Vec<ObjectKind>, Option<Rgb>)> = ids
             .into_iter()
             .filter_map(|id| design.object(id))
             .filter_map(|o| match &o.kind {
                 ObjectKind::Vector { path, style } => {
                     Some((o.id, from_vector(path, to, &current, width), to.color(style)))
                 }
-                _ => None,
+                k => rebuild(k, to, &current).map(|kinds| (o.id, kinds, None)),
             })
             .filter(|(_, kinds, _)| !kinds.is_empty())
             .collect();
         if work.is_empty() {
-            self.message = match to {
-                ConvertTo::Fill => tr("Select vectors with closed shapes first.").into(),
-                _ => tr("Select vectors first.").into(),
-            };
+            if sketches == 0 {
+                self.message = match to {
+                    ConvertTo::Fill => tr("Select vectors with closed shapes, satin columns or lines first."),
+                    ConvertTo::Satin => tr("Select vectors or fills first."),
+                    ConvertTo::Outline => tr("Select vectors, fills or satin columns first."),
+                }
+                .into();
+            }
             return;
         }
-        // A linked vector changes in place, so its link stays (one object
+        // A linked object changes in place, so its link stays (one object
         // for one; see `Design::convert_linked`).
-        let one = move |k: &ObjectKind| match k {
-            ObjectKind::Vector { path, .. } => {
-                let mut v = from_vector(path, to, &current, width);
-                (v.len() == 1).then(|| v.remove(0))
-            }
-            _ => None,
+        let one = move |k: &ObjectKind| {
+            let mut v = match k {
+                ObjectKind::Vector { path, .. } => from_vector(path, to, &current, width),
+                k => rebuild(k, to, &current)?,
+            };
+            (v.len() == 1).then(|| v.remove(0))
         };
         let linked: Vec<ObjectId> = work.iter().map(|w| w.0).filter(|id| design.is_linked(*id)).collect();
         let new = self.doc.try_edit(
@@ -222,7 +220,7 @@ impl AppState {
         );
         let Ok(new) = new else {
             self.message = crate::i18n::fill(
-                "A linked vector cannot become more than one {}: unlink it first (Artwork > Shaping > Unlink).",
+                "A linked object cannot become more than one {}: unlink it first (Artwork > Shaping > Unlink).",
                 &[&crate::i18n::in_sentence(tr(to.name()))],
             );
             return;
@@ -474,6 +472,51 @@ mod tests {
     }
 
     #[test]
+    fn a_ring_fill_converts_to_a_ring_column_in_its_thread() {
+        let mut h = Harness::empty();
+        let (fill, line) = h.st.doc.edit("Add", |d| {
+            let t = d.add_thread("Red", Rgb(200, 0, 0));
+            let square = |a: f64| Path::rect(emb_geom::BBox::new(Point::new(-a, -a), Point::new(a, a)));
+            let fill = d.add_object(
+                t,
+                ObjectKind::Fill {
+                    outer: square(20.0),
+                    holes: vec![square(15.0)],
+                    params: Default::default(),
+                },
+            );
+            let line = d.add_object(
+                t,
+                ObjectKind::Running {
+                    path: square(30.0),
+                    params: Default::default(),
+                },
+            );
+            (fill, line)
+        });
+        let s = crate::ribbon::SelInfo::of(&h.st);
+        let to_satin = crate::ribbon::Cmd::Convert(ConvertTo::Satin);
+        assert!(!h.st.can(to_satin, &s), "nothing selected");
+        h.st.selection.set(fill);
+        let s = crate::ribbon::SelInfo::of(&h.st);
+        assert!(h.st.can(to_satin, &s));
+        assert!(!h.st.can(crate::ribbon::Cmd::Convert(ConvertTo::Fill), &s));
+        let steps = h.st.doc.undo_len();
+        h.st.convert_vectors(ConvertTo::Satin);
+        assert_eq!(h.st.doc.undo_len(), steps + 1);
+        let d = h.st.doc.design();
+        let col = d.object(h.st.selection.ids()[0]).unwrap();
+        assert!(matches!(&col.kind, ObjectKind::Satin { geometry, .. } if geometry.rail_b.is_closed()));
+        assert_eq!(d.thread(col.thread).unwrap().color, Rgb(200, 0, 0));
+        assert_eq!(d.index_of(col.id), Some(0), "in the place of the fill");
+        // A line does not become a satin (its outline type does that).
+        h.st.selection.set(line);
+        h.st.convert_vectors(ConvertTo::Satin);
+        assert_eq!(h.st.doc.undo_len(), steps + 1);
+        assert!(h.st.message.contains("Select vectors or fills"), "{}", h.st.message);
+    }
+
+    #[test]
     fn draw_artwork_makes_vectors() {
         let mut h = Harness::empty();
         h.st.draw_vectors = true;
@@ -528,9 +571,19 @@ mod tests {
     }
 
     #[test]
-    fn convert_needs_vectors() {
+    fn convert_needs_objects_of_another_kind() {
         let mut h = Harness::new();
-        h.st.select_all();
+        // Fills do not convert to fills.
+        let fills: Vec<ObjectId> =
+            h.st.doc
+                .design()
+                .objects()
+                .iter()
+                .filter(|o| matches!(o.kind, ObjectKind::Fill { .. }))
+                .map(|o| o.id)
+                .collect();
+        assert!(!fills.is_empty());
+        h.st.selection.set_all(fills);
         let n = h.st.doc.undo_len();
         h.st.convert_vectors(ConvertTo::Fill);
         assert_eq!(h.st.doc.undo_len(), n);

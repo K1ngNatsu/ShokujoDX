@@ -19,8 +19,8 @@ Stickreihenfolge mit wenigen Fadenschnitten.
    Sie die Buchstaben als Füllungen.
 2. Wählen Sie die Füllungen oder Vektorformen des Textes aus. Wählen Sie
    die anderen Teile des Logos nicht aus.
-3. Klicken Sie auf **Schrift > Schrift aus Formen**. Ein kleines Fenster
-   zeigt den Fortschritt. Klicken Sie auf **Stopp**, um die Formen so zu
+3. Klicken Sie auf **Schrift > Schrift aus Formen** (auch in **Grafik >
+   Umwandeln**). Ein kleines Fenster zeigt den Fortschritt. Klicken Sie auf **Stopp**, um die Formen so zu
    lassen, wie sie sind.
 4. Die Formen werden zu Schriftobjekten. Jedes Schriftobjekt stickt an der
    Stelle der ersten seiner Formen, mit dem Faden der Formen.

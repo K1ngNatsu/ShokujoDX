@@ -41,9 +41,14 @@ el diseño, y una imagen pasa a ser la imagen de fondo.
 
 ## La ventana
 
-- **El botón Archivo** (arriba a la izquierda) abre el menú de archivo:
-  nuevo, abrir, guardar, importar, exportar, opciones y salir. A su lado
-  están **Nuevo**, **Abrir**, **Guardar**, **Deshacer** y **Rehacer**.
+- **El botón Archivo** (arriba a la izquierda) abre el menú de archivo.
+  Sus grupos están a la izquierda: Nuevo, Abrir, Guardar, Importar,
+  Exportar, Enviar, Imprimir, Administrar y Cerrar. Ponga el puntero en
+  un grupo para ver sus comandos a la derecha, cada uno con una línea que
+  dice lo que hace. Cuando el menú se abre, el lado derecho muestra sus
+  diseños recientes. **Opciones** y **Salir** están abajo. Junto al botón
+  Archivo están **Nuevo**, **Abrir**, **Guardar**, **Deshacer** y
+  **Rehacer**.
 - **La cinta** tiene los comandos en pestañas. Vea «Dónde están los
   comandos» más abajo.
 - **Las pestañas de diseño** bajo la cinta muestran cada diseño abierto.

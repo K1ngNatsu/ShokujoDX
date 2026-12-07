@@ -529,3 +529,56 @@ fn a_list_in_a_folded_panel_opens_and_picks() {
     r.click("Digitize");
     assert!(reader_nodes(&mut r).iter().all(|(l, _)| *l != other.1));
 }
+
+/// The File menu (the owner's request of 2026-12-07): the recent designs
+/// when it opens, the commands of the group under the pointer, and a
+/// pointer that goes to the right over a group does not change the page.
+#[test]
+fn the_file_menu_shows_the_commands_of_a_group() {
+    let mut r = Rib::new();
+    r.st.save_settings = false;
+    r.st.settings.recent = vec![std::path::PathBuf::from("designs/rose.embproj")];
+    let has = |label: &str| RECTS.with(|x| x.borrow().iter().any(|(l, _)| l == label));
+    r.frame(vec![]);
+    r.click("File");
+    r.frame(vec![]);
+    assert!(has("rose.embproj"));
+    assert!(!has("Export Machine File…"));
+    let mut seen = Vec::new();
+    for g in &FILE_GROUPS {
+        let at = r.rect(&format!("File > {}", (g.name)())).center();
+        r.frame(vec![Event::PointerMoved(at)]);
+        r.frame(vec![]);
+        for (cmd, text) in (g.items)() {
+            assert!(has(text), "{text} is not on the page {}", (g.name)());
+            assert!(!seen.contains(&cmd), "{cmd:?} is in two groups");
+            seen.push(cmd);
+        }
+        assert_eq!(has("rose.embproj"), g.page == FilePage::Open);
+    }
+    // To the right over Export from Import: Import stays until the pointer
+    // stops.
+    let import = r.rect("File > Import");
+    let export = r.rect("File > Export");
+    r.frame(vec![Event::PointerMoved(Pos2::new(
+        import.left() + 2.0,
+        import.center().y,
+    ))]);
+    r.frame(vec![Event::PointerMoved(Pos2::new(
+        export.center().x,
+        export.top() + 4.0,
+    ))]);
+    assert!(has("Insert Machine File…") && !has("Export Machine File…"));
+    r.frame(vec![]);
+    assert!(has("Export Machine File…") && !has("Insert Machine File…"));
+    // A command runs and the menu closes.
+    r.click("File > Manage");
+    r.click("About…");
+    assert!(r.st.about_window);
+    r.frame(vec![]);
+    assert!(!has("File > Manage"));
+    // It opens on the recent designs again.
+    r.click("File");
+    r.frame(vec![]);
+    assert!(has("rose.embproj") && !has("My Assets…"));
+}

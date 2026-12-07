@@ -366,6 +366,7 @@ pub(super) const ARTWORK: &[Panel] = &[
                 Cmd::ToVector,
             ]),
             Small(&[Cmd::RecognizeObjects, Cmd::RecognizeOutlines, Cmd::VectorToSketch]),
+            Small(&[Cmd::LetteringFromShapes]),
         ],
     },
     Panel {

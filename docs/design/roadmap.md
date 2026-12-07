@@ -211,6 +211,28 @@ blocks.
 that makes lettering from shapes again from the kept outlines with a new
 engine, and the split for kana and kanji on shapes.
 
+## The owner's requests of 2026-12-07 (after P23)
+
+The owner tried Lettering from Shapes on the text of a logo ("the
+stitches generate nicely… it looks clean") and asked for three changes.
+All three are done in software:
+
+- **Lettering from Shapes in Artwork > Convert** (not only in the
+  object menu and on the Lettering tab).
+- **Make a fill again as a satin** (ADR 0184): Artwork > Convert works on
+  fills, satin columns and lines too (`emb_model::vector::rebuild`). A
+  ring that is a fill becomes a ring column, with its stitches across
+  the ring; before, the satin fill type sewed all its stitches at one
+  angle. Object Properties has a To Satin button for a fill with the
+  satin fill type, and the Fill Type list says so in its message.
+- **The File menu in groups** (ADR 0183): New, Open, Save, Import,
+  Export, Send, Print, Manage and Close at the left; the commands of the
+  group under the pointer at the right, each with a line that tells what
+  it does; the recent designs when the menu opens; Options and Exit at
+  the bottom.
+
+Open: the owner tries them in the program.
+
 ## Audit of the work after P22 (2026-11-26)
 
 A check of the 14 commits after the audit of P22 that are not on GitHub

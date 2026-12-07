@@ -56,6 +56,19 @@ Select vectors, then:
   column along it.
 - **To Outline**: all paths become one running-stitch line.
 
+The three commands also make a fill, a satin column or a line again from
+its shape, as another kind. The new object takes the thread and the place
+in the sew order of the old one, and the current settings of its kind:
+
+- **To Satin** with fills: each fill becomes a satin as a closed shape
+  does. A ring becomes a ring column, with its stitches across the ring
+  from edge to edge. The satin stitch type of a fill sews all its
+  stitches at one angle: in Object Properties, a fill with that type has
+  a **To Satin** button too.
+- **To Fill** with satin columns and lines: a fill of the shape.
+- **To Outline** with fills and satin columns: a running-stitch line
+  round the shape.
+
 Other commands of the panel:
 
 - **To Vector**: the selected embroidery objects become vector artwork
@@ -77,6 +90,8 @@ Other commands of the panel:
 - **Recognize Outlines**: stitch objects (from a machine file or a photo
   stitch) become fills of the area that their stitches cover, so you can
   scale them and they keep their density.
+- **Lettering from Shapes**: the selected shapes of a text become
+  lettering (see [Lettering from shapes](lettering-from-shapes)).
 
 ## Shaping
 

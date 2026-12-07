@@ -80,7 +80,18 @@ impl AppState {
             Cmd::SelectAtCursor | Cmd::CenterAtCursor => self.cursor.is_some(),
             Cmd::RemoveHoles | Cmd::FillHoles => s.holes,
             Cmd::ContinueLine => s.single_line,
-            Cmd::Convert(_) => s.vectors > 0 || (s.sketches > 0 && self.sketch.is_none()),
+            Cmd::Convert(to) => {
+                // Fills, satin columns and lines are made again from their
+                // shapes (`emb_model::vector::rebuild`).
+                let satins = || self.selected_count(|k| matches!(k, ObjectKind::Satin { .. })) > 0;
+                s.vectors > 0
+                    || (s.sketches > 0 && self.sketch.is_none())
+                    || match to {
+                        emb_model::ConvertTo::Fill => s.lines > 0 || satins(),
+                        emb_model::ConvertTo::Satin => s.fills > 0,
+                        emb_model::ConvertTo::Outline => s.fills > 0 || satins(),
+                    }
+            }
             Cmd::Shape(emb_model::ShapeOp::Combine) => s.vectors >= 2 || s.appliques >= 2,
             Cmd::Shape(emb_model::ShapeOp::Flatten) => s.shapes + s.letterings >= 2,
             Cmd::Shape(_) => s.shapes >= 2,

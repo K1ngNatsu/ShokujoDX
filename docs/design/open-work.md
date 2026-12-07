@@ -3,7 +3,8 @@
 Date: 2026-11-24 (after the audit of P21 and the release of v0.5.0;
 ideas from zigzag added on 2026-11-25, and phase P22 made of them; made
 current by the audit of the work after P22 and the releases of v0.6.0,
-2026-11-26, and v0.6.1, 2026-11-27, and by the audit of P23, 2026-12-07) ·
+2026-11-26, and v0.6.1, 2026-11-27, by the audit of P23, 2026-12-07, and
+by the owner's requests of 2026-12-07) ·
 Status: Reference. One list of all the work that is not finished: from
 the roadmap, the plans of the phases, the audits and the inventory
 (`docs/design/feature-inventory.md`).
@@ -20,6 +21,7 @@ machines and systems.
 
 | Phase | What to do | Where |
 | --- | --- | --- |
+| After P23 | Try the owner's requests of 2026-12-07 in the program: Artwork > Convert > Lettering from Shapes; Artwork > Convert > To Satin with a ring that is a fill (a ring column); the File menu in groups | The roadmap, "The owner's requests of 2026-12-07"; ADR 0183, 0184 |
 | P23 | Sew the kit of the phase: the logo design `lettering-from-shapes`, and the four fonts of the letter fault bench as lettering of the font and as lettering from the same outlines, side by side at 25 mm; try the SVG files of `try/` in the program (File > Import Artwork, then Lettering > Lettering from Shapes). Then try it with your own logos | `out/p23-sewout` and its checklist (`tools/make-sewout-kit-p23.py`) |
 | P20 Milestone 3 | Sew the crossings and junctions at 25 mm and 50 mm, and 刺繍 and 東京 at 40 mm. Then choose the stroke that goes through at a crossing (the longer stroke, or the stroke that sews first; the split of P21 Milestone 8 cuts the thinner stroke now, ADR 0152) | `out/p20-sewout` and its checklist (`tools/make-sewout-kit-p20.py`; made again after the audit of P20, so use the new files) |
 | P20 Milestone 6 | Sew the sheets of the two Japanese fonts at 20 mm; say which font looks better | The same kit |

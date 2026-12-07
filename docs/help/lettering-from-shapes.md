@@ -18,8 +18,8 @@ strokes, and finds a sew order with few trims.
    fills.
 2. Select the fills or vector shapes of the text. Do not select the other
    parts of the logo.
-3. Click **Lettering > Lettering from Shapes**. A small window shows the
-   progress. Click **Stop** to keep the shapes as they are.
+3. Click **Lettering > Lettering from Shapes** (also in **Artwork >
+   Convert**). A small window shows the progress. Click **Stop** to keep the shapes as they are.
 4. The shapes become lettering objects. Each lettering object sews in the
    place of the first of its shapes, with the thread of the shapes.
 

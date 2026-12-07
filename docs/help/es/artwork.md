@@ -61,6 +61,21 @@ Seleccione vectores, y después:
 - **A contorno**: todos los trazados pasan a ser una línea de puntada
   recta.
 
+Los tres comandos también crean de nuevo un relleno, una columna de satén
+o una línea a partir de su forma, como otro tipo. El objeto nuevo recibe
+el hilo y el lugar en el orden de bordado del objeto anterior, y los
+ajustes actuales de su tipo:
+
+- **A satén** con rellenos: cada relleno pasa a ser un satén, como una
+  forma cerrada. Un anillo pasa a ser una columna en anillo, con sus
+  puntadas a través del anillo de borde a borde. El tipo de puntada satén
+  de un relleno borda todas sus puntadas en un solo ángulo: en
+  Propiedades del objeto, un relleno con ese tipo también tiene un botón
+  **A satén**.
+- **A relleno** con columnas de satén y líneas: un relleno de la forma.
+- **A contorno** con rellenos y columnas de satén: una línea de puntada
+  recta alrededor de la forma.
+
 Otros comandos del panel:
 
 - **A vector**: los objetos de bordado seleccionados pasan a ser gráficos
@@ -84,6 +99,8 @@ Otros comandos del panel:
 - **Reconocer contornos**: los objetos de puntadas (de un archivo de
   máquina o de una puntada fotográfica) pasan a ser rellenos del área que
   cubren sus puntadas, para que pueda escalarlos y conserven su densidad.
+- **Letras desde formas**: las formas seleccionadas de un texto pasan a
+  ser letras (vea [Letras desde formas](lettering-from-shapes)).
 
 ## Formas
 

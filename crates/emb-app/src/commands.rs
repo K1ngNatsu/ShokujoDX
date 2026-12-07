@@ -352,8 +352,8 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
     if s.vectors > 0 || s.n > 0 {
         ui.menu_button(tr("Convert"), |ui| {
             for to in emb_model::ConvertTo::ALL {
-                let text = crate::i18n::fill("Vector to {}", &[&tr(to.name()).to_lowercase()]);
-                if item(ui, s.vectors > 0, &text, "") {
+                let cmd = crate::ribbon::Cmd::Convert(to);
+                if item(ui, st.can(cmd, &s), cmd.meta().1, "") {
                     st.convert_vectors(to);
                 }
             }

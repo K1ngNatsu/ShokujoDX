@@ -2187,7 +2187,7 @@ impl Cmd {
                 ),
             ),
             Cmd::LetteringFromShapes => (
-                g(ph::SHAPES),
+                g(ph::TEXTBOX),
                 tr("Lettering from Shapes"),
                 tr(
                     "Make lettering from the selected fills or vector shapes (the text of a logo with no font). The lettering engine sews each shape as a letter: satin columns along its strokes, with few trims.",

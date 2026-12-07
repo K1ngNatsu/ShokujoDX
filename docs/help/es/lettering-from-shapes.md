@@ -18,8 +18,8 @@ de los trazos y busca un orden de bordado con pocos cortes.
    como rellenos.
 2. Seleccione los rellenos o las formas vectoriales del texto. No
    seleccione las otras partes del logotipo.
-3. Haga clic en **Letras > Letras desde formas**. Una ventana pequeña
-   muestra el progreso. Haga clic en **Parada** para dejar las formas
+3. Haga clic en **Letras > Letras desde formas** (también en **Arte >
+   Convertir**). Una ventana pequeña muestra el progreso. Haga clic en **Parada** para dejar las formas
    como están.
 4. Las formas se convierten en objetos de letras. Cada objeto de letras
    se borda en el lugar de la primera de sus formas, con el hilo de las

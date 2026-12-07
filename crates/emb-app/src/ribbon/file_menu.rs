@@ -1,0 +1,413 @@
+//! The File menu (the owner's request of 2026-12-07: the long list was
+//! hard to read). At the left, a column of groups (New, Open, Save, Import,
+//! Export, Send, Print, Manage, Close); at the right, the commands of the
+//! group under the pointer, each with its icon, its name and a line that
+//! says what it does; at the bottom, Options and Exit. When the menu
+//! opens, the right side shows the recent designs.
+//!
+//! A click on New, Open, Save or Close does that command at once. A group
+//! shows its commands when the pointer stops on it, or goes over it up or
+//! down; a pointer that goes to the right, to a command, does not change
+//! the group.
+
+use super::*;
+
+/// The width of the column of groups.
+const GROUPS_W: f32 = 150.0;
+/// The width of the commands at the right.
+const PAGE_W: f32 = 390.0;
+/// The height of a group button.
+const GROUP_H: f32 = 34.0;
+/// The least height of the two sides, so that the menu does not change its
+/// size from page to page (a longer page scrolls).
+const MIN_H: f32 = 420.0;
+/// The size of the icon of a group and of a command.
+const ICON_SIZE: f32 = 22.0;
+/// The space round the text of a command.
+const PAD: f32 = 6.0;
+
+/// What the right side of the File menu shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FilePage {
+    #[default]
+    Recent,
+    New,
+    Open,
+    Save,
+    Import,
+    Export,
+    Send,
+    Print,
+    Manage,
+    Close,
+}
+
+/// A group of the File menu: its page, icon and name, the command that a
+/// click on it does (if any), and its commands with their names in the
+/// menu.
+pub struct FileGroup {
+    pub page: FilePage,
+    pub icon: &'static str,
+    pub name: fn() -> &'static str,
+    pub main: Option<Cmd>,
+    pub items: fn() -> Vec<(Cmd, &'static str)>,
+}
+
+/// The groups of the File menu, in their order.
+pub const FILE_GROUPS: [FileGroup; 9] = [
+    FileGroup {
+        page: FilePage::New,
+        icon: ph::FILE_PLUS,
+        name: || tr("New"),
+        main: Some(Cmd::New),
+        items: || vec![(Cmd::New, tr("New")), (Cmd::NewFromTemplate, tr("New from Template…"))],
+    },
+    FileGroup {
+        page: FilePage::Open,
+        icon: ph::FOLDER_OPEN,
+        name: || tr("Open"),
+        main: Some(Cmd::Open),
+        items: || vec![(Cmd::Open, tr("Open…")), (Cmd::Library, tr("Design Library"))],
+    },
+    FileGroup {
+        page: FilePage::Save,
+        icon: ph::FLOPPY_DISK,
+        name: || tr("Save"),
+        main: Some(Cmd::Save),
+        items: || {
+            vec![
+                (Cmd::Save, tr("Save")),
+                (Cmd::SaveAs, tr("Save As…")),
+                (Cmd::SaveAsTemplate, tr("Save as Template…")),
+            ]
+        },
+    },
+    FileGroup {
+        page: FilePage::Import,
+        icon: ph::FILE_ARROW_DOWN,
+        name: || tr("Import"),
+        main: None,
+        items: || {
+            vec![
+                (Cmd::ImportSvg, tr("Import Artwork (SVG)…")),
+                (Cmd::ImportSvgLines, tr("Import Artwork as Lines (SVG)…")),
+                (Cmd::ImportSvgVectors, tr("Import Artwork as Vectors (SVG)…")),
+                (Cmd::InsertMachineFile, tr("Insert Machine File…")),
+                (Cmd::LoadPicture, tr("Load Backdrop Picture…")),
+            ]
+        },
+    },
+    FileGroup {
+        page: FilePage::Export,
+        icon: ph::EXPORT,
+        name: || tr("Export"),
+        main: None,
+        items: || {
+            vec![
+                (Cmd::Export, tr("Export Machine File…")),
+                (Cmd::ExportSvg, tr("Export Design Picture (SVG)…")),
+                (Cmd::ExportOutlines, tr("Export Outlines (SVG, EMF)…")),
+                (Cmd::ExportInkstitch, tr("Export for Ink/Stitch (SVG)…")),
+                (Cmd::CutterFile, tr("Appliqué Cutter File (SVG, DXF)…")),
+            ]
+        },
+    },
+    FileGroup {
+        page: FilePage::Send,
+        icon: ph::USB,
+        name: || tr("Send"),
+        main: None,
+        items: || {
+            vec![
+                (Cmd::SendToUsb, tr("Send to USB")),
+                (Cmd::SendToUsbChoose, tr("Send to USB Stick…")),
+                (Cmd::SendByEmail, tr("Send by Email…")),
+            ]
+        },
+    },
+    FileGroup {
+        page: FilePage::Print,
+        icon: ph::PRINTER,
+        name: || tr("Print"),
+        main: None,
+        items: || {
+            vec![
+                (Cmd::PrintPreview, tr("Print Preview…")),
+                (Cmd::OutputDesign, tr("Output Design…")),
+                (Cmd::BatchOutput, tr("Batch Output…")),
+            ]
+        },
+    },
+    FileGroup {
+        page: FilePage::Manage,
+        icon: ph::ARCHIVE,
+        name: || tr("Manage"),
+        main: None,
+        items: || {
+            vec![
+                (Cmd::Assets, tr("My Assets…")),
+                (Cmd::CheckUpdates, tr("Check for Updates…")),
+                (Cmd::About, tr("About…")),
+            ]
+        },
+    },
+    FileGroup {
+        page: FilePage::Close,
+        icon: ph::X,
+        name: || tr("Close"),
+        main: Some(Cmd::Close),
+        items: || vec![(Cmd::Close, tr("Close")), (Cmd::CloseAll, tr("Close All"))],
+    },
+];
+
+/// The key of the page that shows, in the memory of egui while the menu is
+/// open.
+fn page_key() -> egui::Id {
+    egui::Id::new("file_menu_page")
+}
+
+/// The id of the popup of the File menu.
+pub(super) fn menu_id() -> egui::Id {
+    egui::Id::new("file_menu")
+}
+
+/// Opens the File menu on `page` (for the pictures of the windows).
+#[cfg(test)]
+pub fn open_file_menu(ctx: &egui::Context, page: FilePage) {
+    egui::Popup::open_id(ctx, menu_id());
+    ctx.data_mut(|d| d.insert_temp(page_key(), page));
+}
+
+/// The menu shows the recent designs again when it opens next.
+pub(super) fn forget_page(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.remove::<FilePage>(page_key()));
+}
+
+/// The File menu.
+pub(super) fn file_menu(ui: &mut egui::Ui, st: &mut AppState) {
+    let ctx = ui.ctx().clone();
+    let s = SelInfo::of(st);
+    let mut page = ctx.data(|d| d.get_temp::<FilePage>(page_key())).unwrap_or_default();
+    let mut close = false;
+    let height = (GROUP_H * FILE_GROUPS.len() as f32).max(MIN_H);
+    ui.horizontal_top(|ui| {
+        ui.vertical(|ui| {
+            ui.set_width(GROUPS_W);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for g in &FILE_GROUPS {
+                let r = group_button(ui, g, page == g.page);
+                if r.hovered() && page != g.page && !goes_right(ui) {
+                    page = g.page;
+                }
+                if r.clicked() {
+                    page = g.page;
+                    if let Some(cmd) = g.main.filter(|c| st.can(*c, &s)) {
+                        st.run(cmd, &ctx);
+                        close = true;
+                    }
+                }
+            }
+        });
+        // A separator in a row takes all the height that it can get: this
+        // one has the height of the page.
+        let gap = 2.0 * ui.spacing().item_spacing.x;
+        ui.add_sized(vec2(gap, height), egui::Separator::default().vertical());
+        ui.vertical(|ui| {
+            ui.set_width(PAGE_W);
+            ui.set_min_height(height);
+            egui::ScrollArea::vertical()
+                .id_salt("file_menu_page")
+                .max_height(height)
+                .show(ui, |ui| {
+                    close |= show_page(ui, st, &s, page);
+                });
+        });
+    });
+    ui.separator();
+    ui.horizontal(|ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.button(crate::i18n::fill("{}  Exit", &[&(ph::SIGN_OUT)])).clicked() {
+                st.request(Pending::Quit);
+                close = true;
+            }
+            let options = Cmd::Options;
+            let b = egui::Button::new(format!("{}  {}", ph::GEAR, tr("Options…")));
+            if ui.add(b).on_hover_text(options.meta().2).clicked() {
+                st.run(options, &ctx);
+                close = true;
+            }
+        });
+    });
+    ctx.data_mut(|d| d.insert_temp(page_key(), page));
+    if close {
+        ui.close();
+    }
+}
+
+/// `true` if the pointer goes to the right in this frame (to a command):
+/// then the group under it does not show its commands yet. When the pointer
+/// stops, the next frame (in a short time) shows them.
+fn goes_right(ui: &egui::Ui) -> bool {
+    let d = ui.input(|i| i.pointer.delta());
+    let right = d.x > 0.0 && 2.0 * d.x >= d.y.abs();
+    if right {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(120));
+    }
+    right
+}
+
+/// A group button: its icon, its name and an arrow.
+fn group_button(ui: &mut egui::Ui, g: &FileGroup, on: bool) -> egui::Response {
+    let name = (g.name)();
+    let (rect, resp) = ui.allocate_exact_size(vec2(GROUPS_W, GROUP_H), Sense::click());
+    let resp = crate::a11y::named(resp, name);
+    note_rect(&format!("File > {name}"), rect);
+    frame(ui, rect, &resp, on, true);
+    let (fg, _) = colors(ui, true);
+    let p = ui.painter();
+    let mid = rect.center().y;
+    p.text(
+        egui::pos2(rect.left() + PAD + ICON_SIZE / 2.0, mid),
+        Align2::CENTER_CENTER,
+        g.icon,
+        FontId::proportional(ICON_SIZE),
+        fg,
+    );
+    let text = RichText::new(name).size(14.0);
+    let text = if on { text.strong() } else { text };
+    let galley = egui::WidgetText::from(text).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Truncate),
+        GROUPS_W - ICON_SIZE - 4.0 * PAD - 10.0,
+        egui::TextStyle::Body,
+    );
+    let at = egui::pos2(rect.left() + ICON_SIZE + 2.5 * PAD, mid - galley.size().y / 2.0);
+    ui.painter().galley(at, galley, fg);
+    ui.painter().text(
+        egui::pos2(rect.right() - PAD, mid),
+        Align2::RIGHT_CENTER,
+        ph::CARET_RIGHT,
+        FontId::proportional(11.0),
+        ui.visuals().weak_text_color(),
+    );
+    resp
+}
+
+/// The right side: the title of the page and its commands (or the recent
+/// designs). Returns `true` if a command ran.
+fn show_page(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, page: FilePage) -> bool {
+    let ctx = ui.ctx().clone();
+    let group = FILE_GROUPS.iter().find(|g| g.page == page);
+    let title = group.map_or(tr("Recent designs"), |g| (g.name)());
+    ui.add_space(2.0);
+    ui.label(RichText::new(title).size(16.0).strong());
+    ui.separator();
+    let mut ran = false;
+    if let Some(g) = group {
+        for (cmd, text) in (g.items)() {
+            let (icon, _, tip) = cmd.meta();
+            let glyph = match icon {
+                Icon::Glyph(g) => g,
+                Icon::Drawn(_) => "",
+            };
+            let enabled = st.can(cmd, s);
+            let keys = cmd.keys(&ctx).unwrap_or_default();
+            let r = page_item(ui, glyph, text, tip, &keys, enabled);
+            if r.hovered() {
+                st.hover_cmd = Some(cmd);
+            }
+            if r.clicked() {
+                st.run(cmd, &ctx);
+                ran = true;
+            }
+        }
+    }
+    if matches!(page, FilePage::Recent | FilePage::Open) {
+        if page == FilePage::Open {
+            ui.add_space(6.0);
+            ui.label(RichText::new(tr("Recent designs")).strong());
+            ui.separator();
+        }
+        ran |= recent_designs(ui, st);
+    }
+    ran
+}
+
+/// The recent designs: the name of each file and its folder. Returns `true`
+/// if one opened.
+fn recent_designs(ui: &mut egui::Ui, st: &mut AppState) -> bool {
+    let recent = st.settings.recent.clone();
+    if recent.is_empty() {
+        ui.weak(tr("No recent designs."));
+        return false;
+    }
+    for path in &recent {
+        let name = path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
+        let folder = path.parent().map(|p| p.display().to_string()).unwrap_or_default();
+        if page_item(ui, ph::FILE, &name, &folder, "", true).clicked() {
+            st.open_recent(path);
+            return true;
+        }
+    }
+    false
+}
+
+/// A command of a page: its icon at the left, its name (and keys) and a
+/// line under it that says what it does.
+fn page_item(ui: &mut egui::Ui, glyph: &str, name: &str, what: &str, keys: &str, enabled: bool) -> egui::Response {
+    let w = ui.available_width();
+    let text_x = ICON_SIZE + 3.0 * PAD;
+    let keys_w = if keys.is_empty() {
+        0.0
+    } else {
+        ui.painter()
+            .layout_no_wrap(keys.to_string(), FontId::proportional(11.5), Color32::PLACEHOLDER)
+            .size()
+            .x
+            + PAD
+    };
+    let (fg, _) = colors(ui, enabled);
+    let weak = if enabled { ui.visuals().weak_text_color() } else { fg };
+    let name_g = ui.painter().layout(
+        name.to_string(),
+        FontId::proportional(14.0),
+        Color32::PLACEHOLDER,
+        (w - text_x - PAD - keys_w).max(40.0),
+    );
+    let what_g = ui.painter().layout(
+        what.to_string(),
+        FontId::proportional(12.0),
+        Color32::PLACEHOLDER,
+        (w - text_x - PAD).max(40.0),
+    );
+    let h = (2.0 * PAD + name_g.size().y + 2.0 + what_g.size().y).max(ICON_SIZE + 2.0 * PAD);
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, h), sense(enabled));
+    let resp = crate::a11y::named(resp, name);
+    note_rect(name, rect);
+    if ui.is_rect_visible(rect) {
+        frame(ui, rect, &resp, false, enabled);
+        let p = ui.painter();
+        p.text(
+            egui::pos2(rect.left() + PAD + ICON_SIZE / 2.0, rect.top() + PAD + ICON_SIZE / 2.0),
+            Align2::CENTER_CENTER,
+            glyph,
+            FontId::proportional(ICON_SIZE),
+            fg,
+        );
+        let name_color = if enabled { ui.visuals().strong_text_color() } else { fg };
+        let top = rect.top() + PAD;
+        let name_h = name_g.size().y;
+        p.galley(egui::pos2(rect.left() + text_x, top), name_g, name_color);
+        if !keys.is_empty() {
+            p.text(
+                egui::pos2(rect.right() - PAD, top + name_h / 2.0),
+                Align2::RIGHT_CENTER,
+                keys,
+                FontId::proportional(11.5),
+                weak,
+            );
+        }
+        p.galley(egui::pos2(rect.left() + text_x, top + name_h + 2.0), what_g, weak);
+    }
+    resp
+}

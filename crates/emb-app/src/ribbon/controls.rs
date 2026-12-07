@@ -95,6 +95,14 @@ pub(super) fn stitch_types(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
                 {
                     let n = crate::stitch_types::set_fill(st, &ids, p.clone());
                     st.message = crate::i18n::fill("Fill type of {} fills: {}.", &[&n, &tr(p.name())]);
+                    if p == (emb_model::FillPattern::Columns {
+                        column: ColumnPattern::Satin,
+                    }) {
+                        st.message.push(' ');
+                        st.message.push_str(tr(
+                            "Its stitches go at one angle: Artwork > Convert > To Satin makes a column that turns with the shape.",
+                        ));
+                    }
                 }
             }
         },

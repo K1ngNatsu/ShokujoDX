@@ -75,8 +75,8 @@ the Auto stitch all work on the outline.
    character) for each letter, so the edits of single letters keep their
    indexes. The program shows "Lettering from shapes" in place of the
    font and the text.
-5. **The command** is Lettering > Lettering from Shapes (also in Convert
-   of the object menu), as a background job: a small window shows the
+5. **The command** is Lettering > Lettering from Shapes (also in Artwork
+   > Convert, ADR 0184, and in Convert of the object menu), as a background job: a small window shows the
    progress and a Stop button. The selected fills and vectors are in
    parts by thread (fills) or by color (vectors, with the nearest thread
    of the design, as Convert does); the groups of each part become
