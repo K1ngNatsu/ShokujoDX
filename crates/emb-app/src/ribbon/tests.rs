@@ -577,13 +577,13 @@ fn a_list_in_a_folded_panel_opens_and_picks() {
         .map(|(_, r)| *r)
         .unwrap_or_else(|| panic!("the Machine list shows in the popup: {nodes:?}"));
     r.click_at(combo.center());
-    let other =
-        r.st.machines
-            .machines
-            .iter()
-            .find(|m| Some(m.id.as_str()) != r.st.doc.design().machine.as_deref())
-            .map(|m| (m.id.clone(), m.name.clone()))
-            .expect("a second machine");
+    // The first other machine in the order of the list (a machine far down
+    // the list is under the edge of the small screen).
+    let other = crate::my_machines::machine_menu(&r.st.machines)
+        .into_iter()
+        .find(|m| Some(m.id.as_str()) != r.st.doc.design().machine.as_deref())
+        .map(|m| (m.id.clone(), crate::my_machines::machine_label(m)))
+        .expect("a second machine");
     let nodes = reader_nodes(&mut r);
     let item = nodes
         .iter()
@@ -595,4 +595,94 @@ fn a_list_in_a_folded_panel_opens_and_picks() {
     // A click on the ribbon outside the popups closes the panel.
     r.click("Digitize");
     assert!(reader_nodes(&mut r).iter().all(|(l, _)| *l != other.1));
+}
+
+/// The File menu (the owner's request of 2026-12-07): the recent designs
+/// when it opens, the commands of the group under the pointer, and a
+/// pointer that goes to the right over a group does not change the page.
+#[test]
+fn the_file_menu_shows_the_commands_of_a_group() {
+    let mut r = Rib::new();
+    r.st.save_settings = false;
+    r.st.settings.recent = vec![std::path::PathBuf::from("designs/rose.embproj")];
+    let has = |label: &str| RECTS.with(|x| x.borrow().iter().any(|(l, _)| l == label));
+    r.frame(vec![]);
+    r.click("File");
+    r.frame(vec![]);
+    assert!(has("rose.embproj"));
+    assert!(!has("Export Machine File…"));
+    let mut seen = Vec::new();
+    for g in &FILE_GROUPS {
+        let at = r.rect(&format!("File > {}", (g.name)())).center();
+        r.frame(vec![Event::PointerMoved(at)]);
+        r.frame(vec![]);
+        for (cmd, text) in (g.items)() {
+            assert!(has(text), "{text} is not on the page {}", (g.name)());
+            assert!(!seen.contains(&cmd), "{cmd:?} is in two groups");
+            seen.push(cmd);
+        }
+        assert_eq!(has("rose.embproj"), g.page == FilePage::Open);
+    }
+    // To the right over Export from Import: Import stays until the pointer
+    // stops.
+    let import = r.rect("File > Import");
+    let export = r.rect("File > Export");
+    r.frame(vec![Event::PointerMoved(Pos2::new(
+        import.left() + 2.0,
+        import.center().y,
+    ))]);
+    r.frame(vec![Event::PointerMoved(Pos2::new(
+        export.center().x,
+        export.top() + 4.0,
+    ))]);
+    assert!(has("Insert Machine File…") && !has("Export Machine File…"));
+    r.frame(vec![]);
+    assert!(has("Export Machine File…") && !has("Insert Machine File…"));
+    // A command runs and the menu closes.
+    r.click("File > Manage");
+    r.click("About…");
+    assert!(r.st.about_window);
+    r.frame(vec![]);
+    assert!(!has("File > Manage"));
+    // It opens on the recent designs again.
+    r.click("File");
+    r.frame(vec![]);
+    assert!(has("rose.embproj") && !has("My Assets…"));
+    // A press with no pointer on it first (a touch screen, a keyboard):
+    // the first click on Close shows its commands, so Close All can be
+    // reached; it does not close the design.
+    let close = r.rect("File > Close").center();
+    let tap = |pressed| Event::PointerButton {
+        pos: close,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    r.frame(vec![Event::PointerMoved(close), tap(true)]);
+    r.frame(vec![tap(false)]);
+    r.frame(vec![]);
+    assert!(has("Close All"), "the page of Close shows");
+    assert!(has("File > Close"), "the menu is open");
+}
+
+/// In a narrow window on a touch screen (a tablet held upright), the row
+/// of the tabs scrolls with a finger, and the arrow that folds the ribbon
+/// stays at the right (ADR 0186).
+#[test]
+fn a_swipe_scrolls_the_tabs_of_a_narrow_window() {
+    let mut r = Rib::new();
+    r.wide = false;
+    r.width = 600.0;
+    r.frame(crate::test_util::touch_screen());
+    r.frame(vec![]);
+    let before = r.rect("Design");
+    assert!(before.left() > 600.0, "the last tab does not show");
+    let collapse = r.rect("Collapse");
+    assert!(collapse.right() <= 600.0, "the arrow shows: {collapse:?}");
+    let y = r.rect("Digitize").center().y;
+    swipe(&mut r, Pos2::new(540.0, y), Pos2::new(140.0, y));
+    let after = r.rect("Design");
+    assert!(after.left() < before.left() - 200.0, "{before:?} {after:?}");
+    // A swipe is not a tap on the tab under the finger.
+    assert_eq!(r.st.settings.ribbon_tab, RibbonTab::Digitize);
 }

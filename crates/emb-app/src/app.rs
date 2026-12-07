@@ -383,6 +383,8 @@ pub struct AppState {
     pub cleanup_dialog: Option<crate::cleanup::CleanupDialog>,
     /// The Quicker to Sew window (P22 Milestone 2) and its last settings.
     pub quicker_dialog: Option<crate::quicker::QuickerDialog>,
+    /// Lettering from Shapes while it runs (ADR 0182).
+    pub shapes_job: Option<crate::shape_lettering::ShapesJob>,
     pub quicker_settings: emb_model::quicker::QuickerToSew,
     /// The Test Swatches window (P22 Milestone 3).
     pub swatch_window: crate::test_swatches::SwatchWindow,
@@ -543,15 +545,16 @@ pub fn default_dock() -> DockState<Tab> {
 }
 
 /// A screen narrower than this (points) and taller than wide has the side
-/// panels under the canvas (a phone held upright).
+/// panels under the canvas (a tablet or a narrow window held upright;
+/// ADR 0186).
 const PANELS_BELOW_WIDTH: f32 = 700.0;
 
 /// The part of the height that the canvas has when the side panels are
 /// under it.
 pub const CANVAS_PART_ABOVE: f32 = 0.6;
 
-/// The default dock with the side panels under the canvas (`below`) or at
-/// its right.
+/// The default dock with the side panels under the canvas (`below`, in one
+/// group) or at its right.
 pub fn default_dock_for(below: bool) -> DockState<Tab> {
     let mut dock = DockState::new(vec![Tab::Canvas, Tab::Library]);
     let surface = dock.main_surface_mut();
@@ -942,6 +945,7 @@ impl AppState {
             gap_settings: emb_geom::gaps::Gaps::STANDARD,
             cleanup_dialog: None,
             quicker_dialog: None,
+            shapes_job: None,
             quicker_settings: emb_model::quicker::QuickerToSew::STANDARD,
             swatch_window: Default::default(),
             recognize_dialog: None,
@@ -1993,6 +1997,7 @@ impl EmbApp {
         crate::gaps::window(&ctx, st);
         crate::cleanup::window(&ctx, st);
         crate::quicker::window(&ctx, st);
+        crate::shape_lettering::window(&ctx, st);
         crate::test_swatches::window(&ctx, st);
         crate::recognize_objects::window(&ctx, st);
         crate::drawing_aids::envelope_window(&ctx, st);
@@ -2126,7 +2131,7 @@ impl EmbApp {
                 .collect();
             egui::CentralPanel::no_frame().show(ui, |ui| {
                 // A finger needs a wider place to drag the line between
-                // two panels (P15 step 3).
+                // two panels (ADR 0186).
                 let mut style = Style::from_egui(ui.style().as_ref());
                 if st.touch_seen {
                     style.separator.width = 3.0;
@@ -2268,34 +2273,68 @@ mod dock_tests {
         dock.main_surface()[NodeIndex::root()].is_vertical()
     }
 
+    /// A tall narrow window (a tablet held upright) has the side panels
+    /// under the canvas, in one group; when it turns, they go back to the
+    /// right with the same panel in front (ADR 0186).
     #[test]
-    fn a_phone_held_upright_has_the_side_panels_under_the_canvas() {
+    fn a_tall_narrow_screen_has_the_side_panels_under_the_canvas() {
         let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
         st.save_settings = false;
         st.show_start = false;
         st.add_sample_objects();
         let mut app = EmbApp::for_test(st);
         let ctx = crate::test_util::ready_context();
-        frame_of(&ctx, &mut app, egui::vec2(390.0, 844.0));
-        assert!(app.state().panels_below && side_below(&app.dock));
+        frame_of(&ctx, &mut app, egui::vec2(600.0, 900.0));
+        assert!(app.state.panels_below && side_below(&app.dock));
         let side: Vec<_> = SIDE_GROUPS
             .concat()
             .iter()
             .filter_map(|t| app.dock.find_tab(t))
             .collect();
         assert!(
-            side.len() == 8 && side.iter().all(|p| p.node == side[0].node),
+            side.len() == SIDE_GROUPS.concat().len() && side.iter().all(|p| p.node == side[0].node),
             "one group under the canvas"
         );
-        // The Threads panel in front; the phone turns: the panels go right,
+        // The Threads panel in front; the screen turns: the panels go right,
         // and Threads stays in front.
         let p = app.dock.find_tab(&Tab::Threads).unwrap();
         let _ = app.dock.set_active_tab(p);
-        frame_of(&ctx, &mut app, egui::vec2(844.0, 390.0));
-        assert!(!app.state().panels_below && !side_below(&app.dock));
+        frame_of(&ctx, &mut app, egui::vec2(900.0, 600.0));
+        assert!(!app.state.panels_below && !side_below(&app.dock));
         assert_eq!(front_tab(&app.dock, Tab::Threads), Some(Tab::Threads));
-        // A tablet held upright keeps them at the right.
+        // A wide tablet held upright keeps them at the right.
         frame_of(&ctx, &mut app, egui::vec2(820.0, 1180.0));
-        assert!(!app.state().panels_below);
+        assert!(!app.state.panels_below);
+    }
+
+    /// The button at the edge of the canvas hides the side panels and
+    /// shows them again with their tabs (ADR 0186).
+    #[test]
+    fn the_side_panels_hide_and_come_back() {
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        st.save_settings = false;
+        st.show_start = false;
+        st.add_sample_objects();
+        let mut app = EmbApp::for_test(st);
+        let ctx = crate::test_util::ready_context();
+        let size = egui::vec2(1400.0, 900.0);
+        frame_of(&ctx, &mut app, size);
+        let p = app.dock.find_tab(&Tab::Threads).unwrap();
+        let _ = app.dock.set_active_tab(p);
+        app.state.side_hidden = true;
+        frame_of(&ctx, &mut app, size);
+        assert!(SIDE_GROUPS.concat().iter().all(|t| app.dock.find_tab(t).is_none()));
+        assert!(app.dock.find_tab(&Tab::Canvas).is_some());
+        app.state.side_hidden = false;
+        frame_of(&ctx, &mut app, size);
+        assert!(crate::test_util::side_groups(&app.dock), "the two groups again");
+        assert_eq!(front_tab(&app.dock, Tab::Threads), Some(Tab::Threads));
+        // A command that shows a side panel shows the side panels.
+        app.state.side_hidden = true;
+        frame_of(&ctx, &mut app, size);
+        app.state.focus_threads = true;
+        frame_of(&ctx, &mut app, size);
+        frame_of(&ctx, &mut app, size);
+        assert!(!app.state.side_hidden && app.dock.find_tab(&Tab::Threads).is_some());
     }
 }

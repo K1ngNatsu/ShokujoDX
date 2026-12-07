@@ -205,7 +205,10 @@ impl AppState {
     }
 
     /// Alt+V: hides the selected objects on screen (they still sew and
-    /// save); with nothing selected, shows all objects again.
+    /// save); with nothing selected, shows all objects again. If all the
+    /// selected objects are hidden (selected in the Sequence panel), shows
+    /// them again (the owner's report of 2026-12-07: Alt+V on a hidden
+    /// object hid it again, so it did not come back).
     pub fn hide_selection(&mut self) {
         if self.selection.is_empty() {
             if self.view_filter.is_active() {
@@ -214,13 +217,45 @@ impl AppState {
             }
             return;
         }
+        let d = self.doc.design();
+        let hidden = self
+            .selection
+            .ids()
+            .iter()
+            .filter_map(|id| d.object(*id))
+            .all(|o| !self.view_filter.shows(o));
+        if hidden {
+            let ids = self.selection.ids().to_vec();
+            self.show_objects(&ids);
+            return;
+        }
         let n = self.selection.len();
         self.view_filter.hidden.extend(self.selection.ids().iter().copied());
         self.selection.clear();
         self.message = crate::i18n::fill(
-            "{} object{} hidden on screen (they still sew). Alt+V with nothing selected shows all.",
+            "{} object{} hidden on screen (they still sew). Alt+V with nothing selected, or View > Filter > Show All, shows all.",
             &[&n, &(if n == 1 { "" } else { "s" })],
         );
+    }
+
+    /// Shows the objects `ids` on screen again (see
+    /// [`crate::viewing::ViewFilter::show`]).
+    pub fn show_objects(&mut self, ids: &[ObjectId]) {
+        let d = self.doc.design();
+        let mut n = 0;
+        for o in ids.iter().filter_map(|id| d.object(*id)) {
+            if !self.view_filter.shows(o) {
+                self.view_filter.show(d, o);
+                n += 1;
+            }
+        }
+        self.view_filter.tidy(d);
+        if n > 0 {
+            self.message = crate::i18n::fill(
+                "{} object{} shown on screen again.",
+                &[&n, &(if n == 1 { "" } else { "s" })],
+            );
+        }
     }
 
     /// The hoop center, or the design origin in open field.
@@ -317,6 +352,14 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
         })
         .weak(),
     );
+    // Objects hidden on screen (Alt+V, View > Filter): show them all again.
+    if st.view_filter.is_active() {
+        let cmd = crate::ribbon::Cmd::ShowAll;
+        if item(ui, true, cmd.meta().1, "") {
+            st.run(cmd, &ctx);
+        }
+        ui.separator();
+    }
     if let Some(target) = st.edit_target() {
         let (text, hint) = match target {
             crate::lettering::EditTarget::Monogram => (tr("Edit Monogram…"), ""),
@@ -352,8 +395,8 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
     if s.vectors > 0 || s.n > 0 {
         ui.menu_button(tr("Convert"), |ui| {
             for to in emb_model::ConvertTo::ALL {
-                let text = crate::i18n::fill("Vector to {}", &[&tr(to.name()).to_lowercase()]);
-                if item(ui, s.vectors > 0, &text, "") {
+                let cmd = crate::ribbon::Cmd::Convert(to);
+                if item(ui, st.can(cmd, &s), cmd.meta().1, "") {
                     st.convert_vectors(to);
                 }
             }
@@ -362,6 +405,10 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
             }
             if item(ui, s.vectors > 0, tr("Vector to Sketch"), "") {
                 st.vectors_to_sketch();
+            }
+            let cmd = crate::ribbon::Cmd::LetteringFromShapes;
+            if item(ui, st.can(cmd, &s), cmd.meta().1, "") {
+                st.start_lettering_from_shapes();
             }
         });
         if s.shapes >= 2 || s.vectors >= 2 || s.appliques >= 2 {

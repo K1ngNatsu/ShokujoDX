@@ -545,30 +545,43 @@ impl Runner {
         .without(&self.studio.ctx, &crate::lesson::quiet_windows())
     }
 
-    /// The items of the File menu (their texts, in the language of now).
+    /// The items of the File menu (their texts, in the language of now):
+    /// the names of its groups, and the items of each group (the pointer
+    /// stops on each group in turn).
     fn file_menu(&mut self) -> Result<Vec<String>, String> {
         let file = button_rect("File", false).ok_or("no File button")?;
         self.click_at(file.center(), Modifiers::NONE);
-        let menu = self
-            .windows()
-            .into_iter()
-            .reduce(Rect::union)
-            .ok_or("the File menu does not open")?;
-        // The name of an item is its icon, two spaces, its text, a space
-        // and its keys (as "Ctrl+S"), or the arrow of a menu.
-        let items = self
-            .nodes
-            .iter()
-            .filter(|n| menu.contains_rect(n.rect))
-            .map(|n| {
-                let text = n.name.split_once("  ").map_or(n.name.as_str(), |(_, t)| t);
-                let text = text.trim_end().trim_end_matches('⏵').trim_end();
-                match text.rsplit_once(' ') {
-                    Some((head, keys)) if keys.contains('+') => head.to_string(),
-                    _ => text.to_string(),
+        let mut items = Vec::new();
+        for g in &crate::ribbon::FILE_GROUPS {
+            let name = format!("File > {}", (g.name)());
+            let at = button_rect(&name, true).ok_or(format!("no group \"{name}\""))?;
+            self.frame(vec![Event::PointerMoved(at.center())]);
+            self.frame(Vec::new());
+            let menu = self
+                .windows()
+                .into_iter()
+                .reduce(Rect::union)
+                .ok_or("the File menu does not open")?;
+            // The name of an item is its text; the buttons at the bottom
+            // have their icon and two spaces first.
+            let found: Vec<String> = self
+                .nodes
+                .iter()
+                .filter(|n| menu.contains_rect(n.rect))
+                .map(|n| {
+                    n.name
+                        .split_once("  ")
+                        .map_or(n.name.as_str(), |(_, t)| t)
+                        .trim()
+                        .to_string()
+                })
+                .collect();
+            for t in found {
+                if !items.contains(&t) {
+                    items.push(t);
                 }
-            })
-            .collect();
+            }
+        }
         self.key(Key::Escape);
         Ok(items)
     }
@@ -929,6 +942,7 @@ mod tests {
             let mut r = Runner::new(lang, false);
             let file = r.file_menu().unwrap_or_else(|e| panic!("{lang}: {e}"));
             assert!(file.iter().any(|f| f == tr("Save")), "{lang}: {file:?}");
+            assert!(file.iter().any(|f| f == tr("Export Machine File…")), "{lang}: {file:?}");
             for t in help::file_topics(lang).iter().filter(|t| t.group == Group::Tutorials) {
                 for place in bold_places(&t.body) {
                     let parts: Vec<&str> = place.split(" > ").collect();

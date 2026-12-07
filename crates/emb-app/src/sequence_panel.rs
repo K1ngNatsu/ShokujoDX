@@ -378,20 +378,38 @@ fn object_row(
         v.weak_text_color(),
     );
     // Hidden on screen (Alt+V, Hide others, view by color): it still sews.
+    // A click on the eye shows it again; a press there does not select or
+    // drag the row.
+    let mut on_eye = false;
     if !st.view_filter.shows(obj) {
-        p.text(
-            Pos2::new(rect.right() - 8.0, rect.center().y),
-            Align2::RIGHT_CENTER,
+        let eye_rect = Rect::from_center_size(Pos2::new(rect.right() - 15.0, rect.center().y), Vec2::splat(22.0));
+        on_eye = ui.rect_contains_pointer(eye_rect);
+        let eye = ui.interact(eye_rect, ui.id().with(("seq_eye", obj.id)), Sense::click());
+        let eye = crate::a11y::named(eye, tr("Show on Screen"));
+        let color = if eye.hovered() {
+            ui.visuals().strong_text_color()
+        } else {
+            ui.visuals().weak_text_color()
+        };
+        ui.painter().text(
+            eye_rect.center(),
+            Align2::CENTER_CENTER,
             egui_phosphor::regular::EYE_SLASH,
             FontId::proportional(14.0),
-            v.weak_text_color(),
+            color,
         );
+        let eye = eye.on_hover_text(tr("Hidden on screen (it still sews). Click to show it again."));
+        if eye.clicked() {
+            st.show_objects(&[obj.id]);
+        }
     }
 
-    if resp.clicked() {
+    if resp.clicked() && !on_eye {
         click_select(ui, st, design, &[obj.id]);
     }
-    start_drag(st, design, &[obj.id], &resp);
+    if !on_eye {
+        start_drag(st, design, &[obj.id], &resp);
+    }
     if resp.secondary_clicked() && !selected {
         st.selection.set(obj.id);
     }
@@ -751,6 +769,40 @@ mod tests {
         assert_eq!(st.doc.undo_label(), Some("Change sew order"));
         st.undo();
         assert_eq!(order(&st), before);
+    }
+
+    /// A click on the eye of a hidden object shows it again, and does not
+    /// select it (the owner's report of 2026-12-07).
+    #[test]
+    fn a_click_on_the_eye_shows_a_hidden_object() {
+        let mut st = state();
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let ids: Vec<ObjectId> = st.doc.design().objects().iter().map(|o| o.id).collect();
+        st.view_filter.hidden.insert(ids[1]);
+        st.selection.clear();
+        let input = |events| RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(420.0, 900.0))),
+            events,
+            ..Default::default()
+        };
+        frame(&ctx, &mut st, vec![]);
+        let mut out = ctx.run_ui(input(vec![]), |ui| {
+            egui::CentralPanel::default().show(ui, |ui| show(ui, &mut st));
+        });
+        out.textures_delta.clear();
+        let nodes = crate::test_util::reader_nodes(&out);
+        let eyes: Vec<Rect> = nodes
+            .iter()
+            .filter(|(name, _)| name == "Show on Screen")
+            .map(|(_, r)| *r)
+            .collect();
+        assert_eq!(eyes.len(), 1, "one hidden object, one eye: {nodes:?}");
+        let p = eyes[0].center();
+        frame(&ctx, &mut st, vec![Event::PointerMoved(p), button(p, true)]);
+        frame(&ctx, &mut st, vec![button(p, false)]);
+        assert!(!st.view_filter.is_active());
+        assert!(st.selection.is_empty());
     }
 
     #[test]

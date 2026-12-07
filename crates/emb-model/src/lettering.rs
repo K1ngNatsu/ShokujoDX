@@ -334,6 +334,82 @@ fn is_origin(p: &Point) -> bool {
     *p == Point::ZERO
 }
 
+/// The character of each letter of lettering from shapes (ADR 0182): the
+/// object replacement character. The text of such lettering has one for
+/// each letter, so that the edits of single letters keep their indexes.
+pub const SHAPE_CHAR: char = '\u{FFFC}';
+
+/// The letters of lettering from shapes (ADR 0182, P23): the outlines of
+/// shapes (the text of a logo) and the columns that the lettering engine
+/// made from them. The layout takes the letters from here, not from a
+/// font (`emb_letter::shape_letters::ShapesSource`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ShapeLetters {
+    /// The capital height of the letters as they are here, in mm.
+    /// `Lettering::height_mm` scales them from it.
+    pub height_mm: f64,
+    /// The typical width of the columns at `height_mm`, in mm (for the
+    /// size range).
+    #[serde(default)]
+    pub stroke_mm: f64,
+    pub letters: Vec<ShapeLetter>,
+}
+
+/// One letter of lettering from shapes, at the capital height of its
+/// [`ShapeLetters`]. The letter frame has its origin at the bottom left
+/// corner of the outline (Y down: the outline is above the origin).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ShapeLetter {
+    /// The origin of the letter frame in lettering space.
+    pub at: Point,
+    /// The outline: outer rings and their holes, in the letter frame.
+    pub outline: Vec<Vec<Point>>,
+    /// The baseline of the line of the letter: its Y in the letter frame.
+    /// An envelope bends the box from the capital height to the baseline,
+    /// as for the letters of a font.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub baseline: f64,
+    /// The satin columns in the order and the directions of their route,
+    /// with travel runs, in the letter frame. Empty: the letter has no
+    /// columns (it sews as fills).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub columns: Vec<ObjectKind>,
+    /// The columns have a route: they sew in their order
+    /// ([`Letter::fixed`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub routed: bool,
+    /// The columns cover enough of the letter for the stitch type Auto;
+    /// else it sews as fills.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub columns_cover: bool,
+}
+
+impl ShapeLetters {
+    /// The points that a project file keeps (`project::out_of_range`): the
+    /// place of each letter, the points of its outline and the corners of
+    /// the box of its columns.
+    pub fn points(&self) -> impl Iterator<Item = Point> + '_ {
+        self.letters.iter().flat_map(|l| {
+            [l.at, Point::new(0.0, l.baseline)]
+                .into_iter()
+                .chain(l.outline.iter().flatten().copied())
+                .chain(
+                    l.columns
+                        .iter()
+                        .filter_map(ObjectKind::control_bbox)
+                        .flat_map(|b| [b.min, b.max]),
+                )
+        })
+    }
+}
+
+impl ShapeLetter {
+    /// The box of the outline in the letter frame.
+    pub fn bbox(&self) -> Option<BBox> {
+        BBox::from_points(self.outline.iter().flatten().copied())
+    }
+}
+
 /// A lettering object.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Lettering {
@@ -413,6 +489,11 @@ pub struct Lettering {
     /// The area that objects in front cut out of the stitches (ADR 0093).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub knockout: Option<Knockout>,
+    /// The letters are these shapes, not the letters of a font (ADR 0182):
+    /// the text is one [`SHAPE_CHAR`] for each letter, and the font is not
+    /// used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shapes: Option<Box<ShapeLetters>>,
     #[serde(default)]
     pub letters: Vec<Letter>,
 }
@@ -511,7 +592,41 @@ impl Lettering {
             placement: Transform::translate(at.x, at.y),
             edits: Vec::new(),
             knockout: None,
+            shapes: None,
             letters: Vec::new(),
+        }
+    }
+
+    /// Lettering from shapes (ADR 0182): the letters `shapes`, with the
+    /// origin of lettering space at `at`. The letters are made by the
+    /// layout (`emb_letter::relayout`).
+    pub fn of_shapes(shapes: ShapeLetters, at: Point) -> Lettering {
+        let text: String = std::iter::repeat_n(SHAPE_CHAR, shapes.letters.len()).collect();
+        Lettering {
+            character_height: false,
+            ..Lettering::new(&text, FontRef::new("", ""), shapes.height_mm, at)
+        }
+        .with_shapes(shapes)
+    }
+
+    fn with_shapes(mut self, shapes: ShapeLetters) -> Lettering {
+        self.shapes = Some(Box::new(shapes));
+        self
+    }
+
+    /// `true` for lettering from shapes (ADR 0182): it has no text and no
+    /// font to show or change.
+    pub fn from_shapes(&self) -> bool {
+        self.shapes.is_some()
+    }
+
+    /// The name of the font of the lettering for messages: "Lettering from
+    /// shapes" for lettering from shapes.
+    pub fn font_label(&self) -> String {
+        if self.from_shapes() {
+            text::tr("Lettering from shapes").to_string()
+        } else {
+            self.font.label()
         }
     }
 
@@ -798,7 +913,7 @@ impl Lettering {
         };
         let values: [&dyn std::fmt::Display; 4] = [
             &format!("{:.1}", self.height_mm),
-            &self.font.label(),
+            &self.font_label(),
             &format!("{lo:.0}"),
             &format!("{hi:.0}"),
         ];
@@ -809,6 +924,10 @@ impl Lettering {
     /// have them. Each one time, in the order of the text. Spaces and
     /// signs that are not seen are not in the list.
     pub fn missing_characters(&self) -> Vec<char> {
+        // The letters of shapes are not characters of a font.
+        if self.from_shapes() {
+            return Vec::new();
+        }
         let chars: Vec<char> = self.text.chars().collect();
         let mut has = vec![false; chars.len()];
         for letter in &self.letters {

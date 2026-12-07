@@ -10,6 +10,44 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
+## Version 0.7.0
+
+**Forty more fonts.** The program has 108 embroidery fonts. Forty fonts
+of the font packages are in the program now: each has a quality score of
+85 or more, and their test sheets look clean in the 3D view. The font
+packages have 30 more embroidery fonts. There is no package of hand fonts
+now: all its fonts are in the program. A font package that you imported
+before stays in your fonts: its fonts are the same fonts.
+
+**Lettering from shapes.** The text of a logo is often shapes with no
+font. **Lettering > Lettering from Shapes** (also in **Artwork >
+Convert**) makes lettering from the selected shapes: the lettering engine
+sews each shape as a letter of a font, with satin columns along its
+strokes and few trims. See [Lettering from shapes](lettering-from-shapes).
+
+**Convert makes objects again.** **To Satin**, **To Fill** and **To
+Outline** (**Artwork > Convert**) also make a fill, a satin column or a
+line again as another kind. A fill becomes a satin column, and the ring of
+an O becomes a ring column. The new object keeps the thread and the place
+in the sew order.
+
+**Touch screens.** The program works with fingers on a Windows touch
+screen. Two fingers on the canvas move the view and zoom, the handles
+and the targets are larger for a finger, the touch bar ends each tool
+with no keyboard, and the sketch has a touch bar for dimensions. A
+button at the edge of the canvas hides the side panels, and a tall
+narrow window has them under the canvas. See [Touch screens](canvas).
+
+**The File menu in groups.** The File button opens a menu with its groups
+at the left: New, Open, Save, Import, Export, Send, Print, Manage and
+Close. Put the pointer on a group to see its commands, each with a line
+that tells what it does. On a touch screen, tap a group.
+
+**Other changes.** Alt+V shows hidden objects again: select them in the
+**Sequence** panel and press Alt+V, or click the eye of a hidden object.
+The **Machine** list (**Design > Machine and Hoop**) shows the machines in
+the order of their brands and names, with the brand.
+
 ## Version 0.6.1
 
 **A smaller program.** The bundled fonts were two times in each program

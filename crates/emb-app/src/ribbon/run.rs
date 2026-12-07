@@ -80,7 +80,18 @@ impl AppState {
             Cmd::SelectAtCursor | Cmd::CenterAtCursor => self.cursor.is_some(),
             Cmd::RemoveHoles | Cmd::FillHoles => s.holes,
             Cmd::ContinueLine => s.single_line,
-            Cmd::Convert(_) => s.vectors > 0 || (s.sketches > 0 && self.sketch.is_none()),
+            Cmd::Convert(to) => {
+                // Fills, satin columns and lines are made again from their
+                // shapes (`emb_model::vector::rebuild`).
+                let satins = || self.selected_count(|k| matches!(k, ObjectKind::Satin { .. })) > 0;
+                s.vectors > 0
+                    || (s.sketches > 0 && self.sketch.is_none())
+                    || match to {
+                        emb_model::ConvertTo::Fill => s.lines > 0 || satins(),
+                        emb_model::ConvertTo::Satin => s.fills > 0,
+                        emb_model::ConvertTo::Outline => s.fills > 0 || satins(),
+                    }
+            }
             Cmd::Shape(emb_model::ShapeOp::Combine) => s.vectors >= 2 || s.appliques >= 2,
             Cmd::Shape(emb_model::ShapeOp::Flatten) => s.shapes + s.letterings >= 2,
             Cmd::Shape(_) => s.shapes >= 2,
@@ -111,6 +122,7 @@ impl AppState {
             Cmd::FixStitches => d.objects().iter().any(|o| matches!(o.kind, ObjectKind::Stitches { .. })),
             Cmd::RippleGuide => s.n == 2 && s.lines == 2,
             Cmd::Redwork | Cmd::Branching => s.lines > 0,
+            Cmd::LetteringFromShapes => self.shapes_job.is_none() && s.fills + s.vectors > 0,
             Cmd::LetteringOnLine => {
                 (s.n == 2 && s.lines == 1 && s.letterings == 1) || (s.n == 1 && (s.lines == 1 || s.letterings == 1))
             }
@@ -647,6 +659,7 @@ impl AppState {
             Cmd::TeamNames => self.open_team_names(),
             Cmd::Alphabets => self.alphabets_window.open = true,
             Cmd::FontTestSheet => self.open_font_sheet(None),
+            Cmd::LetteringFromShapes => self.start_lettering_from_shapes(),
             Cmd::KeyboardDesigns => self.keyboard_window.open = true,
             Cmd::QuickSimplify => self.quick_simplify(),
             Cmd::ExportSvg => self.export_svg_dialog(),

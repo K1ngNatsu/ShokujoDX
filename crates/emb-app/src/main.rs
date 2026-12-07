@@ -111,6 +111,7 @@ mod selection;
 mod send;
 mod sequence_panel;
 mod setup;
+mod shape_lettering;
 mod share;
 mod simplify;
 mod sketch;

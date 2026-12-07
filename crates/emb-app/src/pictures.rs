@@ -520,6 +520,19 @@ fn scenes() -> Vec<Scene> {
         }));
     }
     v.push(Scene::new("ribbon Sketch", View::Screen, |st, _| st.start_sketch()));
+    for page in [crate::ribbon::FilePage::Recent, crate::ribbon::FilePage::Export] {
+        v.push(Scene::new(
+            format!("file menu {page:?}"),
+            View::Screen,
+            move |st, ctx| {
+                st.settings.recent = vec![
+                    std::path::PathBuf::from("Designs/Rose badge.embproj"),
+                    std::path::PathBuf::from("Designs/Team shirts/Lions 2026.embproj"),
+                ];
+                crate::ribbon::open_file_menu(ctx, page);
+            },
+        ));
+    }
     for &tab in RibbonTab::visible(true) {
         v.push(Scene::new(
             format!("simple mode {tab:?}"),

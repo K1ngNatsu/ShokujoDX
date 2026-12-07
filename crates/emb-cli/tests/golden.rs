@@ -147,6 +147,28 @@ fn embroidery_fonts_9() {
     golden("embroidery-fonts-9");
 }
 
+/// The forty fonts of the packages that came into the program on
+/// 2026-12-07 (ADR 0185), ten in each design.
+#[test]
+fn embroidery_fonts_10() {
+    golden("embroidery-fonts-10");
+}
+
+#[test]
+fn embroidery_fonts_11() {
+    golden("embroidery-fonts-11");
+}
+
+#[test]
+fn embroidery_fonts_12() {
+    golden("embroidery-fonts-12");
+}
+
+#[test]
+fn embroidery_fonts_13() {
+    golden("embroidery-fonts-13");
+}
+
 /// Items of the content families (ADR 0118).
 #[test]
 fn content_families() {
@@ -259,6 +281,29 @@ fn view_cross_stitch() {
 #[test]
 fn view_quilting() {
     golden("view-quilting");
+}
+
+/// The text of a logo as shapes with no font, sewn as lettering from
+/// shapes (P23, ADR 0182): two lettering objects (two sizes), the dots
+/// and the accents with their letters, no font in the design.
+#[test]
+fn lettering_from_shapes() {
+    golden("lettering-from-shapes");
+    let d = corpus::build("lettering-from-shapes").unwrap();
+    let lettering: Vec<&emb_model::Lettering> = d
+        .objects()
+        .iter()
+        .filter_map(|o| match &o.kind {
+            emb_model::ObjectKind::Lettering(l) => Some(l.as_ref()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(lettering.len(), 2);
+    assert!(lettering.iter().all(|l| l.from_shapes() && l.font.family.is_empty()));
+    // "Café Lumière" has eleven letters (the dots and the accents are
+    // parts of them); "est. 2026" has eight.
+    assert_eq!(lettering[0].letters.len(), 11);
+    assert_eq!(lettering[1].letters.len(), 8);
 }
 
 /// The reference set of the 3D view: the kinds and the weights (ADR 0123).

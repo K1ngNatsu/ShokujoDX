@@ -1219,6 +1219,25 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
     if let Some(p) = pick {
         crate::stitch_types::set_fill(st, &[id], p);
     }
+    // A satin fill sews all its stitches at one angle: To Satin makes the
+    // fill again as a column that turns with its shape (a ring column for a
+    // ring; the owner's request of 2026-12-07).
+    if params.pattern
+        == (FillPattern::Columns {
+            column: ColumnPattern::Satin,
+        })
+        && st.selection.single() == Some(id)
+    {
+        let cmd = crate::ribbon::Cmd::Convert(emb_model::ConvertTo::Satin);
+        let (_, title, help) = cmd.meta();
+        if ui
+            .button(crate::i18n::fill("{}: a column that turns with the shape", &[&title]))
+            .on_hover_text(help)
+            .clicked()
+        {
+            st.convert_vectors(emb_model::ConvertTo::Satin);
+        }
+    }
     let pattern = &params.pattern;
     let set_fill = |k: &mut ObjectKind, f: &dyn Fn(&mut FillParams)| {
         if let ObjectKind::Fill { params, .. } = k {

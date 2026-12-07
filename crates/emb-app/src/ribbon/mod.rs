@@ -1,8 +1,10 @@
 //! The ribbon: tabs at the top of the window with the commands in panels,
 //! as in CAD programs. See ADR 0010.
 //!
-//! - The File button opens the application menu (new, open, save, import,
-//!   export). Next to it are New, Open, Save, Undo and Redo.
+//! - The File button opens the application menu (`file_menu`): groups at
+//!   the left (new, open, save, import, export, send, print, manage,
+//!   close), the commands of a group at the right. Next to it are New,
+//!   Open, Save, Undo and Redo.
 //! - Each tab has panels. A panel has large buttons (icon above the name)
 //!   and columns of up to three small buttons (icon left of the name). The
 //!   panel name is below its buttons.
@@ -12,8 +14,8 @@
 //!
 //! The files: `commands` (the commands and their names), `run` (what
 //! they can do and do), `tabs` (the panels of each tab), `widgets` (the
-//! buttons and panels), `controls` (the other controls of the panels)
-//! and the drawing of the ribbon here.
+//! buttons and panels), `controls` (the other controls of the panels),
+//! `file_menu` (the File menu) and the drawing of the ribbon here.
 
 use eframe::egui::{self, Align2, Color32, FontId, Rect, RichText, Sense, Stroke, Vec2, vec2};
 use egui_phosphor::regular as ph;
@@ -32,6 +34,7 @@ use crate::viewing::{Travel, ViewFilter};
 
 mod commands;
 mod controls;
+mod file_menu;
 mod run;
 mod tabs;
 #[cfg(test)]
@@ -40,6 +43,8 @@ mod widgets;
 
 pub use commands::*;
 use controls::*;
+#[cfg(test)]
+pub use file_menu::{FILE_GROUPS, FilePage, open_file_menu};
 pub use run::*;
 pub use tabs::*;
 pub use widgets::*;
@@ -161,83 +166,12 @@ impl RibbonTab {
 
 // ---- The ribbon ----
 
-/// File > Recent designs.
-fn recent_menu(ui: &mut egui::Ui, st: &mut AppState) {
-    let recent = st.settings.recent.clone();
-    ui.add_enabled_ui(!recent.is_empty(), |ui| {
-        ui.menu_button(
-            format!("{}  {}", ph::CLOCK_COUNTER_CLOCKWISE, tr("Recent designs")),
-            |ui| {
-                for path in &recent {
-                    let name = path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
-                    if ui.button(name).on_hover_text(path.display().to_string()).clicked() {
-                        st.open_recent(path);
-                        ui.close();
-                    }
-                }
-            },
-        );
-    });
-}
-
-/// The File menu.
-fn file_menu(ui: &mut egui::Ui, st: &mut AppState) {
-    let ctx = ui.ctx().clone();
-    let s = SelInfo::of(st);
-    let item = |ui: &mut egui::Ui, st: &mut AppState, cmd: Cmd, text: &str| {
-        let (icon, _, tip) = cmd.meta();
-        let glyph = match icon {
-            Icon::Glyph(g) => g,
-            Icon::Drawn(_) => "",
-        };
-        let b = egui::Button::new(format!("{glyph}  {text}")).shortcut_text(cmd.keys(&ctx).unwrap_or_default());
-        if ui.add_enabled(st.can(cmd, &s), b).on_hover_text(tip).clicked() {
-            st.run(cmd, &ctx);
-        }
-    };
-    item(ui, st, Cmd::New, tr("New"));
-    item(ui, st, Cmd::NewFromTemplate, tr("New from Template…"));
-    item(ui, st, Cmd::Open, tr("Open…"));
-    recent_menu(ui, st);
-    item(ui, st, Cmd::Library, tr("Design Library"));
-    item(ui, st, Cmd::Save, tr("Save"));
-    item(ui, st, Cmd::SaveAs, tr("Save As…"));
-    item(ui, st, Cmd::SaveAsTemplate, tr("Save as Template…"));
-    item(ui, st, Cmd::Close, tr("Close"));
-    item(ui, st, Cmd::CloseAll, tr("Close All"));
-    ui.separator();
-    item(ui, st, Cmd::LoadPicture, tr("Load Backdrop Picture…"));
-    item(ui, st, Cmd::ImportSvg, tr("Import Artwork (SVG)…"));
-    item(ui, st, Cmd::ImportSvgLines, tr("Import Artwork as Lines (SVG)…"));
-    item(ui, st, Cmd::ImportSvgVectors, tr("Import Artwork as Vectors (SVG)…"));
-    item(ui, st, Cmd::InsertMachineFile, tr("Insert Machine File…"));
-    item(ui, st, Cmd::Export, tr("Export Machine File…"));
-    item(ui, st, Cmd::SendToUsb, tr("Send to USB"));
-    item(ui, st, Cmd::SendToUsbChoose, tr("Send to USB Stick…"));
-    item(ui, st, Cmd::SendByEmail, tr("Send by Email…"));
-    item(ui, st, Cmd::ExportSvg, tr("Export Design Picture (SVG)…"));
-    item(ui, st, Cmd::ExportOutlines, tr("Export Outlines (SVG, EMF)…"));
-    item(ui, st, Cmd::ExportInkstitch, tr("Export for Ink/Stitch (SVG)…"));
-    item(ui, st, Cmd::CutterFile, tr("Appliqué Cutter File (SVG, DXF)…"));
-    item(ui, st, Cmd::OutputDesign, tr("Output Design…"));
-    item(ui, st, Cmd::PrintPreview, tr("Print Preview…"));
-    item(ui, st, Cmd::BatchOutput, tr("Batch Output…"));
-    ui.separator();
-    item(ui, st, Cmd::Assets, tr("My Assets…"));
-    item(ui, st, Cmd::Options, tr("Options…"));
-    item(ui, st, Cmd::CheckUpdates, tr("Check for Updates…"));
-    item(ui, st, Cmd::About, tr("About…"));
-    ui.separator();
-    if ui.button(crate::i18n::fill("{}  Exit", &[&(ph::SIGN_OUT)])).clicked() {
-        st.request(Pending::Quit);
-    }
-}
+/// The width of the arrow that folds the ribbon.
+const ARROW_W: f32 = 30.0;
 
 /// A screen lower than this (points) shows the tabs of the ribbon only (a
 /// phone held across; P15 step 3).
 const SHORT_SCREEN: f32 = 520.0;
-/// The width of the arrow that folds the ribbon.
-const ARROW_W: f32 = 30.0;
 
 /// The panels of `tab` in a row that scrolls; the panels that do not fit
 /// `width` fold into one button each.
@@ -289,8 +223,8 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     let row = ui
         .horizontal(|ui| {
             // The arrow that folds the ribbon stays at the right; the File
-            // button, the quick buttons and the tabs scroll on a narrow
-            // screen (a phone).
+            // button, the quick buttons and the tabs scroll with a finger in a
+            // narrow window (ADR 0186).
             let width = (ui.available_width() - ARROW_W).max(80.0);
             egui::ScrollArea::horizontal()
                 .id_salt("ribbon_tabs")
@@ -305,7 +239,13 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
                             .min_size(vec2(52.0, SMALL_H));
                         let resp = ui.add(file);
                         note_rect("File", resp.rect);
-                        egui::Popup::menu(&resp).show(|ui| file_menu(ui, st));
+                        // A click on a group keeps the menu open; a command closes it.
+                        let menu = egui::Popup::menu(&resp)
+                            .id(file_menu::menu_id())
+                            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+                        if menu.show(|ui| file_menu::file_menu(ui, st)).is_none() {
+                            file_menu::forget_page(&ctx);
+                        }
                         ui.add_space(6.0);
                         for cmd in QUICK {
                             let (icon, label, _) = cmd.meta();

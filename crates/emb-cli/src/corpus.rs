@@ -5,6 +5,7 @@
 //! 260 mm front to back), centered on the origin. A design that is wider
 //! than the hoop sews with the hoop turned −90° (`fit_the_hoop`).
 
+use crate::shapes_sheet;
 use emb_geom::{BBox, Path, Point, Transform};
 use emb_model::{
     AppliqueParams, AppliquePiece, Baseline, ColumnPattern, CrossStyle, Design, Envelope, EnvelopeShape, FillParams,
@@ -12,7 +13,7 @@ use emb_model::{
     SatinGeometry, SatinParams, ThreadId,
 };
 
-pub const NAMES: [&str; 87] = [
+pub const NAMES: [&str; 92] = [
     "circle-fill",
     "satin-column",
     "s-curve",
@@ -30,6 +31,10 @@ pub const NAMES: [&str; 87] = [
     "embroidery-fonts-7",
     "embroidery-fonts-8",
     "embroidery-fonts-9",
+    "embroidery-fonts-10",
+    "embroidery-fonts-11",
+    "embroidery-fonts-12",
+    "embroidery-fonts-13",
     "lettering-circle",
     "lettering-bridge",
     "monogram",
@@ -100,6 +105,7 @@ pub const NAMES: [&str; 87] = [
     "view-lace",
     "view-cross-stitch",
     "view-quilting",
+    "lettering-from-shapes",
 ];
 
 const MACHINE: &str = "husqvarna_topaz20";
@@ -129,7 +135,13 @@ pub fn build(name: &str) -> Option<Design> {
         // The fill fonts (ADR 0117).
         "embroidery-fonts-8" => embroidery_fonts(emb_letter::bundled::P17_EMBROIDERY..),
         // Three fonts of earlier versions, back after the audit of P21.
-        "embroidery-fonts-9" => stacked_fonts(emb_letter::bundled::P21_EMBROIDERY..emb_letter::bundled::P17_EMBROIDERY),
+        "embroidery-fonts-9" => stacked_fonts(emb_letter::bundled::P21_EMBROIDERY..emb_letter::bundled::P23_EMBROIDERY),
+        // The forty fonts of the packages that came into the program on
+        // 2026-12-07 (ADR 0185), ten in each design.
+        "embroidery-fonts-10" => embroidery_fonts(emb_letter::bundled::P23_EMBROIDERY..68),
+        "embroidery-fonts-11" => embroidery_fonts(68..78),
+        "embroidery-fonts-12" => embroidery_fonts(78..88),
+        "embroidery-fonts-13" => embroidery_fonts(88..emb_letter::bundled::P17_EMBROIDERY),
         "lettering-circle" => lettering_circle(),
         "lettering-bridge" => lettering_bridge(LetterOrder::Closest),
         "monogram" => monogram(),
@@ -201,6 +213,7 @@ pub fn build(name: &str) -> Option<Design> {
         "view-lace" => view_lace(),
         "view-cross-stitch" => view_cross_stitch(),
         "view-quilting" => view_quilting(),
+        "lettering-from-shapes" => lettering_from_shapes(),
         _ => return None,
     };
     d.name = name.to_string();
@@ -910,6 +923,23 @@ fn shaped_text() -> Design {
         emb_letter::relayout(&mut l, &font);
         d.add_object(navy, ObjectKind::Lettering(Box::new(l)));
     }
+    d
+}
+
+/// A logo with its text as shapes (P23, ADR 0182): a name with an accent,
+/// the dots of its letters and a line of small text under it,
+/// as the outlines of the letters of two fonts (no font in the design).
+/// Lettering from Shapes makes them lettering: two objects, one for each
+/// size, as the command does.
+fn lettering_from_shapes() -> Design {
+    let mut d = Design::new("");
+    let navy = d.add_thread("Navy", Rgb(25, 35, 90));
+    let red = d.add_thread("Red", Rgb(170, 30, 40));
+    let font = |family, style| emb_letter::bundled::font(family, style).expect("bundled font");
+    let name = shapes_sheet::text_shapes(&font("Poppins", "Bold"), "Café Lumière", 14.0, p(0.0, 0.0));
+    let small = shapes_sheet::text_shapes(&font("Lato", "Bold"), "est. 2026", 6.0, p(0.0, 14.0));
+    shapes_sheet::add_shapes_lettering(&mut d, navy, &name);
+    shapes_sheet::add_shapes_lettering(&mut d, red, &small);
     d
 }
 

@@ -14,7 +14,7 @@ demasiado pequeño o demasiado grande para una fuente.
 
 - Las **fuentes de bordado** tienen letras que ya son bordado: columnas
   de satén y rellenos en un buen orden de bordado. Con el programa
-  vienen 68. Cada una tiene un rango de tamaños y una puntuación de
+  vienen 108. Cada una tiene un rango de tamaños y una puntuación de
   calidad.
 - Las **fuentes TrueType** (y las fuentes OpenType) son las fuentes de su
   ordenador, y algunas fuentes del programa. El programa crea las

@@ -53,6 +53,10 @@ tells Mac users how to open the program.
 
 ## Consequences
 
+- The first application (step 4) was declined: the SignPath Foundation
+  asks for more attention first (stars and recognition; the owner,
+  2026-12-07). The releases stay unsigned until an application is
+  accepted; apply again when the project has more users.
 - Release 0.1.0 is not signed.
 - If SignPath stops the subscription, the releases after that are not
   signed; the program still works.

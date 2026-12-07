@@ -420,6 +420,7 @@ pub fn handle_keys(ctx: &egui::Context, st: &mut AppState) -> bool {
 fn hit(st: &AppState, map: &ViewMap, pos: Pos2) -> Option<(HoopingPick, Option<usize>)> {
     let layout = st.doc.design().hooping.as_ref()?;
     let to = |p: Point| map.view.to_screen(map.rect, p);
+    // The nearest node or line in reach (a finger reaches farther, ADR 0186).
     let reach = st.reach(HIT);
     if let Some(HoopingPick::Split(k)) = st.hoopings_ui.selected
         && let Some(line) = layout.splits.get(k)

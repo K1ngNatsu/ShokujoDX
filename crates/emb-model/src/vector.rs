@@ -19,6 +19,9 @@
 //! - To an outline: all subpaths as one running line.
 //! - Back to a vector: the outline of an embroidery object, with its thread
 //!   color as the fill (areas) or the stroke (lines).
+//! - An embroidery object to another kind ([`rebuild`]): its outline
+//!   converts as a vector does, so a fill with one hole becomes a ring
+//!   column.
 
 use emb_geom::{Path, Point, region, spine};
 use serde::{Deserialize, Serialize};
@@ -151,6 +154,32 @@ pub fn from_vector(path: &Path, to: ConvertTo, current: &CurrentProperties, widt
             nearest_first(out)
         }
     }
+}
+
+/// Makes an embroidery object again as another kind, from its shape (the
+/// owner's request of 2026-12-07): the area of a fill or a satin column, or
+/// the path of a line, converts as the path of a vector does
+/// ([`from_vector`]), with the current properties. Thus a fill with one hole
+/// becomes a ring column, with its stitches across from edge to edge, and
+/// not a satin fill with all its stitches at one angle.
+///
+/// `None` if the object does not convert to `to`: it is of that kind
+/// already, it is a line and `to` is a satin (the outline type of a line
+/// sews it as a column), it is a fill that no satin column sews well (it
+/// would be a fill again, with the current settings in place of its own),
+/// or it is another kind of object.
+pub fn rebuild(kind: &ObjectKind, to: ConvertTo, current: &CurrentProperties) -> Option<Vec<ObjectKind>> {
+    let path = match (kind, to) {
+        (ObjectKind::Fill { .. }, ConvertTo::Satin | ConvertTo::Outline)
+        | (ObjectKind::Satin { .. }, ConvertTo::Fill | ConvertTo::Outline) => area_outline(kind),
+        (ObjectKind::Running { path, .. }, ConvertTo::Fill) => path.clone(),
+        _ => return None,
+    };
+    // The areas are closed, so no column is made along a center line and
+    // its width is not used.
+    let made = from_vector(&path, to, current, 0.0);
+    let column = made.iter().any(|k| matches!(k, ObjectKind::Satin { .. }));
+    (!made.is_empty() && (column || to != ConvertTo::Satin)).then_some(made)
 }
 
 /// The satin object for one closed shape and its holes (see the module
@@ -608,7 +637,7 @@ mod tests {
             let pts: Vec<Point> = (0..72)
                 .map(|i| {
                     let a = (5.0 * f64::from(i)).to_radians();
-                    p(r * a.cos(), r * a.sin())
+                    p(r * emb_geom::math::cos(a), r * emb_geom::math::sin(a))
                 })
                 .collect();
             Path::polygon(&pts)
@@ -627,6 +656,76 @@ mod tests {
                 "{a:?} {b:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_fill_rebuilds_as_a_ring_column_and_back() {
+        // A ring as a tatami fill (the owner's report of 2026-12-07: with the
+        // satin fill type, all its stitches went at one angle).
+        let circle = |r: f64| {
+            let pts: Vec<Point> = (0..72)
+                .map(|i| {
+                    let a = (5.0 * f64::from(i)).to_radians();
+                    p(r * emb_geom::math::cos(a), r * emb_geom::math::sin(a))
+                })
+                .collect();
+            Path::polygon(&pts)
+        };
+        let c = CurrentProperties::default();
+        let fill = ObjectKind::Fill {
+            outer: circle(30.0),
+            holes: vec![circle(24.0)],
+            params: c.fill.clone(),
+        };
+        let made = rebuild(&fill, ConvertTo::Satin, &c).expect("a ring column");
+        assert_eq!(made.len(), 1);
+        let ObjectKind::Satin { geometry, .. } = &made[0] else {
+            panic!("{}", made[0].type_name())
+        };
+        // Each stitch goes across the ring, from edge to edge: along a radius.
+        assert!(geometry.rungs.len() > 20);
+        for (a, b) in &geometry.rungs {
+            assert!((a.cross(*b) / (a.length() * b.length())).abs() < 0.02, "{a:?} {b:?}");
+        }
+        // The column back to a fill and to an outline; a fill is a fill.
+        let back = rebuild(&made[0], ConvertTo::Fill, &c).expect("a fill");
+        assert!(matches!(&back[..], [ObjectKind::Fill { holes, .. }] if holes.len() == 1));
+        assert!(matches!(
+            rebuild(&fill, ConvertTo::Outline, &c).as_deref(),
+            Some([ObjectKind::Running { .. }])
+        ));
+        assert!(rebuild(&fill, ConvertTo::Fill, &c).is_none());
+        // A fill that no column sews well (an E) stays as it is.
+        let e = Path::polygon(&[
+            p(20.0, 15.0),
+            p(80.0, 15.0),
+            p(80.0, 30.0),
+            p(40.0, 30.0),
+            p(40.0, 42.0),
+            p(70.0, 42.0),
+            p(70.0, 57.0),
+            p(40.0, 57.0),
+            p(40.0, 70.0),
+            p(80.0, 70.0),
+            p(80.0, 85.0),
+            p(20.0, 85.0),
+        ]);
+        let e_fill = ObjectKind::Fill {
+            outer: e,
+            holes: Vec::new(),
+            params: c.fill.clone(),
+        };
+        assert!(rebuild(&e_fill, ConvertTo::Satin, &c).is_none());
+        // A line makes a fill of its closed shape, and no satin.
+        let line = ObjectKind::Running {
+            path: circle(10.0),
+            params: Default::default(),
+        };
+        assert!(rebuild(&line, ConvertTo::Satin, &c).is_none());
+        assert!(matches!(
+            rebuild(&line, ConvertTo::Fill, &c).as_deref(),
+            Some([ObjectKind::Fill { .. }])
+        ));
     }
 
     #[test]

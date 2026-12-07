@@ -309,8 +309,8 @@ pub fn marker_at(st: &AppState, rect: Rect, p: Pos2) -> Option<usize> {
 pub fn mark_at(st: &AppState, rect: Rect, p: Pos2, movable: bool) -> Option<MarkRef> {
     let d = st.doc.design();
     let free = |s: &GuideStyle| !(movable && s.locked);
-    let reach = st.reach(HIT);
     let mut best: Option<(f32, MarkRef)> = None;
+    let reach = st.reach(HIT);
     let mut keep = |dist: f32, r: MarkRef| {
         if dist <= reach && best.is_none_or(|(b, _)| dist < b) {
             best = Some((dist, r));

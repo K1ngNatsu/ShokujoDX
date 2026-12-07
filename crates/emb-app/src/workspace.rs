@@ -1207,7 +1207,7 @@ fn guide_at(st: &AppState, rect: Rect, p: Pos2) -> Option<usize> {
             (st.view.to_screen(rect, Point::new(0.0, g.pos)).y - p.y).abs()
         }
     };
-    // The nearest guide in reach.
+    // The nearest guide in reach (a finger reaches farther, ADR 0186).
     st.doc
         .design()
         .guides

@@ -13,7 +13,7 @@ tun, wenn ein Text für eine Schrift zu klein oder zu groß ist.
 ## Zwei Arten von Schriften
 
 - **Stickschriften** haben Buchstaben, die fertige Stickerei sind:
-  Satinsäulen und Füllungen in einer guten Stickreihenfolge. 68 kommen mit
+  Satinsäulen und Füllungen in einer guten Stickreihenfolge. 108 kommen mit
   dem Programm. Jede hat einen Größenbereich und eine Qualitätswertung.
 - **TrueType-Schriften** (und OpenType-Schriften) sind die Schriften Ihres
   Computers und einige Schriften des Programms. Das Programm erstellt die

@@ -401,7 +401,11 @@ impl Writer<'_> {
                 let g = self.id("lettering");
                 self.body.push_str(&format!(
                     "  <g id=\"{g}\" inkscape:label=\"{}\">\n",
-                    xml(label.unwrap_or(&l.text))
+                    xml(label.unwrap_or(&if l.from_shapes() {
+                        l.font_label()
+                    } else {
+                        l.text.clone()
+                    }))
                 ));
                 let mut ids = Vec::new();
                 let n = l.parts().count();

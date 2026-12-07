@@ -41,10 +41,14 @@ oder PDF-Datei kommt in das Design, und ein Bild wird zum Hintergrundbild.
 
 ## Das Fenster
 
-- **Die Datei-Schaltfläche** (oben links) öffnet das Dateimenü: Neu,
-  Öffnen, Speichern, Importieren, Exportieren, Optionen und Beenden.
-  Daneben sind **Neu**, **Öffnen**, **Speichern**, **Rückgängig** und
-  **Wiederherstellen**.
+- **Die Datei-Schaltfläche** (oben links) öffnet das Dateimenü. Seine
+  Gruppen sind links: Neu, Öffnen, Speichern, Importieren, Exportieren,
+  Senden, Drucken, Verwalten und Schließen. Zeigen Sie auf eine Gruppe,
+  um rechts ihre Befehle zu sehen, jeden mit einer Zeile, die sagt, was
+  er macht. Wenn das Menü sich öffnet, zeigt die rechte Seite Ihre
+  letzten Designs. **Optionen** und **Beenden** sind unten. Neben der
+  Datei-Schaltfläche sind **Neu**, **Öffnen**, **Speichern**,
+  **Rückgängig** und **Wiederherstellen**.
 - **Das Menüband** hat die Befehle in Tabs. Siehe „Wo die Befehle sind“
   unten.
 - **Die Design-Tabs** unter dem Menüband zeigen jedes offene Design. Ein

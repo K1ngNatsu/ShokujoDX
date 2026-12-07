@@ -79,7 +79,10 @@ la parte trasera de la máquina.
 
 - **Alt+V** oculta en pantalla los objetos seleccionados, para ver lo que
   hay debajo. Se siguen bordando. Alt+V sin nada seleccionado muestra de
-  nuevo todos los objetos.
+  nuevo todos los objetos. En el panel Secuencia, un objeto oculto tiene
+  un ojo tachado: haga clic en el ojo, o seleccione el objeto y pulse
+  Alt+V, para mostrarlo de nuevo. Mientras haya objetos ocultos, el menú
+  del objeto (clic derecho) tiene **Mostrar todo**.
 - **Ver > Filtro** muestra solo algunos objetos: **Solo estos colores**,
   **Ocultar los demás** y **Mostrar colores** (una lista con una casilla
   para cada color). **Mostrar todo** muestra todo de nuevo.
@@ -159,3 +162,30 @@ lienzo, como en los programas de CAD:
 
 Vea [Comprobar un diseño](checking): el reproductor muestra cómo borda la
 máquina el diseño, y el cursor de puntadas marca una puntada.
+
+## Pantallas táctiles
+
+El programa funciona con los dedos en una pantalla táctil (una tableta, o
+un ordenador con pantalla táctil). Después del primer toque:
+
+- Toque para hacer clic. Mantenga pulsado para el menú de un clic
+  derecho.
+- Ponga dos dedos en el lienzo para mover la vista, y júntelos o
+  sepárelos para hacer zoom. Mientras dos dedos están en el lienzo, las
+  herramientas no hacen nada.
+- Los tiradores de la selección son más grandes, y el tirador de girar
+  está más arriba del cuadro. Un toque toma el punto, el tirador o la
+  línea más cercanos al dedo.
+- Una barra en la parte de abajo del lienzo tiene las teclas de las
+  herramientas de dibujo: **Siguiente** o **Terminar**, **Quitar punto**,
+  **Cancelar** y **Hecho**, que vuelve a **Seleccionar**. Después de un
+  objeto, la herramienta vuelve a **Seleccionar**; las herramientas de
+  línea siguen activas hasta que toque **Hecho**. En el modo de boceto la
+  barra tiene **Longitud** y **Añadir cota** para la herramienta Cota, y
+  **Hecho** y **Cancelar** mientras una línea o un spline tiene puntos.
+- La línea entre dos paneles es más ancha para un dedo. El botón del
+  borde derecho del lienzo (también con un ratón) oculta los paneles
+  laterales y los muestra de nuevo.
+- En una ventana más estrecha que 700 puntos y más alta que ancha, los
+  paneles laterales están bajo el lienzo. Deslice la fila de las
+  pestañas de la cinta para ver las otras pestañas.

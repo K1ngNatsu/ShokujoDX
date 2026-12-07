@@ -38,7 +38,7 @@ Es gibt zwei Arten von Schriften:
 - **Stickschriften** haben fertige Stickbuchstaben. Sie sticken sich am
   besten. Jede hat einen **Größenbereich** (die Höhe der Großbuchstaben):
   Die Schriftliste zeigt ihn, und die Objekteigenschaften warnen, wenn der
-  Text außerhalb des Bereichs ist. 68 Stickschriften kommen mit dem
+  Text außerhalb des Bereichs ist. 108 Stickschriften kommen mit dem
   Programm.
 - **TrueType**- und OpenType-Schriften des Computers. Das Programm
   erstellt die Buchstaben aus ihren Umrissen: Säulen, die den Strichen
@@ -105,9 +105,9 @@ eine Schrift mit dünnen und dicken Strichen hat deshalb einen kleinen
 Bereich.
 
 **Mehr Schriften** öffnet die Seite des Programms im Internet. Die
-**Schriftpakete** dort haben 70 weitere Stickschriften: serifenlose
-Schriften, Zierschriften, Serifenschriften, Schreibschriften und
-Handschriften, und zwei japanische Schriften (Noto Sans JP und Zen Maru
+**Schriftpakete** dort haben 30 weitere Stickschriften: serifenlose
+Schriften, Zierschriften, Serifenschriften und Schreibschriften, und
+zwei japanische Schriften (Noto Sans JP und Zen Maru
 Gothic, mit den Kana und den 2.136 Jōyō-Kanji). Laden Sie ein Paket herunter und fügen Sie es mit **Datei >
 Meine Ressourcen > Paket importieren** hinzu. Das Programm lädt selbst
 nichts herunter.

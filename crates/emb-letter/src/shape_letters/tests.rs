@@ -1,0 +1,408 @@
+use emb_geom::{BBox, Point};
+use emb_model::{LetterStitch, Lettering, ObjectKind};
+
+use super::*;
+use crate::bundled;
+
+/// The outlines of the letters of `text` in a bundled font, as shapes in
+/// mm (one shape for each letter), at capital height `cap_mm` from
+/// `at`, as the font lays them out (no kerning).
+fn outlines(family: &str, style: &str, text: &str, cap_mm: f64, at: Point) -> Vec<Vec<Vec<Point>>> {
+    let f = bundled::font(family, style).unwrap();
+    let s = cap_mm / f.cap_height;
+    let mut x = 0.0;
+    let mut out = Vec::new();
+    for c in text.chars() {
+        let Some(g) = f.glyph(c) else { continue };
+        let rings: Vec<Vec<Point>> = f
+            .contours(g)
+            .into_iter()
+            .map(|r| {
+                r.into_iter()
+                    .map(|p| Point::new(at.x + x + p.x * s, at.y + p.y * s))
+                    .collect()
+            })
+            .collect();
+        if !rings.is_empty() {
+            out.push(rings);
+        }
+        x += f.advance(g) * s;
+    }
+    out
+}
+
+fn kinds(parts: &[ObjectKind]) -> (usize, usize) {
+    let satins = parts.iter().filter(|p| matches!(p, ObjectKind::Satin { .. })).count();
+    let runs = parts.iter().filter(|p| matches!(p, ObjectKind::Running { .. })).count();
+    (satins, runs)
+}
+
+#[test]
+fn dots_and_accents_are_parts_of_their_letters() {
+    let shapes = outlines("Lato", "Bold", "Hiéj!", 20.0, Point::new(10.0, 50.0));
+    let groups = find_letters(&shapes);
+    assert_eq!(groups.len(), 1);
+    let g = &groups[0];
+    // H, i with its dot, e with its accent, j with its dot, ! with its dot.
+    assert_eq!(
+        g.letters.len(),
+        5,
+        "{:?}",
+        g.letters.iter().map(|l| l.rings.len()).collect::<Vec<_>>()
+    );
+    assert_eq!(g.letters[1].rings.len(), 2, "the i and its dot");
+    assert!(g.letters[2].rings.len() >= 3, "the e, its hole and its accent");
+    // From left to right.
+    let xs: Vec<f64> = g.letters.iter().map(|l| l.at.x).collect();
+    assert!(xs.windows(2).all(|w| w[0] < w[1]), "{xs:?}");
+    // The capital height is the height of the tallest letter (the H), not
+    // with the dot of the i.
+    assert!((g.height_mm - 20.0).abs() < 0.5, "{}", g.height_mm);
+    // The rings come back to their places in the design.
+    let back = g.rings();
+    let all: Vec<Point> = shapes.iter().flatten().flatten().copied().collect();
+    let b1 = BBox::from_points(all.iter().copied()).unwrap();
+    let b2 = BBox::from_points(back.iter().flatten().copied()).unwrap();
+    assert!(b1.min.distance(b2.min) < 1e-9 && b1.max.distance(b2.max) < 1e-9);
+}
+
+fn circle(c: Point, r: f64) -> Vec<Point> {
+    (0..64)
+        .map(|i| {
+            let a = i as f64 * std::f64::consts::TAU / 64.0;
+            Point::new(c.x + r * emb_geom::math::cos(a), c.y + r * emb_geom::math::sin(a))
+        })
+        .collect()
+}
+
+/// A mark drawn into its letter (a cedilla that overlaps the C) is one area
+/// with it, not a hole in it (the audit of 2026-12-07).
+#[test]
+fn a_mark_that_overlaps_its_letter_is_one_area_with_it() {
+    let shapes = outlines("Lato", "Bold", "C", 20.0, Point::new(0.0, 30.0));
+    let c = BBox::from_points(shapes[0].iter().flatten().copied()).unwrap();
+    // A box under the middle of the C, 1 mm into it (the C is about 3 mm
+    // thick there), drawn the other way round.
+    let x = c.center().x;
+    let cedilla = vec![
+        Point::new(x - 1.0, c.max.y - 1.0),
+        Point::new(x - 1.0, c.max.y + 4.0),
+        Point::new(x + 1.0, c.max.y + 4.0),
+        Point::new(x + 1.0, c.max.y - 1.0),
+    ];
+    let mut all = shapes.clone();
+    all.push(vec![cedilla.clone()]);
+    let groups = find_letters(&all);
+    assert_eq!(groups.len(), 1);
+    assert_eq!(groups[0].letters.len(), 1, "the cedilla is a mark of the C");
+    let rings = &groups[0].letters[0].rings;
+    let area = area_of(rings);
+    let alone = area_of(&shapes[0]);
+    // The C, and the 2 x 4 mm of the cedilla under it.
+    assert!((area - (alone + 8.0)).abs() < 0.2, "{area} {alone}");
+    // A mark that does not overlap keeps its rings.
+    let groups = find_letters(&outlines("Lato", "Bold", "Hié", 20.0, Point::ZERO));
+    let rings: usize = groups[0].letters.iter().map(|l| l.rings.len()).sum();
+    let given: usize = outlines("Lato", "Bold", "Hié", 20.0, Point::ZERO)
+        .iter()
+        .map(Vec::len)
+        .sum();
+    assert_eq!(rings, given);
+}
+
+#[test]
+fn a_shape_in_a_hole_is_part_of_its_letter() {
+    // A zero with a dot in it: one letter.
+    let c = Point::new(20.0, 20.0);
+    let zero = vec![vec![circle(c, 10.0), circle(c, 7.0)], vec![circle(c, 2.0)]];
+    let groups = find_letters(&zero);
+    assert_eq!(groups.len(), 1);
+    assert_eq!(groups[0].letters.len(), 1);
+    assert_eq!(groups[0].letters[0].rings.len(), 3);
+    // Text in a badge ring: each letter is a small part of the hole, so
+    // the letters stay letters.
+    let c = Point::new(50.0, 50.0);
+    let mut badge = vec![vec![circle(c, 40.0), circle(c, 37.0)]];
+    badge.extend(outlines("Lato", "Bold", "ABC", 8.0, Point::new(38.0, 54.0)));
+    let letters: usize = find_letters(&badge).iter().map(|g| g.letters.len()).sum();
+    assert_eq!(letters, 4);
+}
+
+#[test]
+fn text_of_another_size_is_another_group() {
+    let mut shapes = outlines("Lato", "Bold", "BIG", 30.0, Point::new(0.0, 40.0));
+    shapes.extend(outlines("Lato", "Bold", "small.", 9.0, Point::new(0.0, 60.0)));
+    let groups = find_letters(&shapes);
+    assert_eq!(groups.len(), 2);
+    // Round letters go a little over the capital height.
+    assert!((groups[0].height_mm - 30.0).abs() < 1.0, "{}", groups[0].height_mm);
+    assert_eq!(groups[0].letters.len(), 3);
+    // The lower case letters with the full stop: the "l" is the tallest.
+    assert_eq!(groups[1].letters.len(), 6);
+    assert!(
+        groups[1].height_mm > 8.0 && groups[1].height_mm < 11.0,
+        "{}",
+        groups[1].height_mm
+    );
+    // Two lines of the same size: the first line first.
+    let mut shapes = outlines("Lato", "Bold", "AB", 20.0, Point::new(0.0, 80.0));
+    shapes.extend(outlines("Lato", "Bold", "CD", 20.0, Point::new(0.0, 40.0)));
+    let groups = find_letters(&shapes);
+    assert_eq!(groups.len(), 1);
+    let ys: Vec<f64> = groups[0].letters.iter().map(|l| l.at.y).collect();
+    assert!(ys[0] < ys[2], "{ys:?}");
+}
+
+/// The letters of a word from shapes are the letters of the font: the same
+/// columns and travel runs in most letters (the exit test of Milestone 1).
+#[test]
+fn letters_from_shapes_are_the_letters_of_the_font() {
+    let text = "Rabe";
+    let f = bundled::font("Lato", "Bold").unwrap();
+    let mut l = Lettering::new(text, f.font_ref(), 20.0, Point::ZERO);
+    l.kerning = false;
+    l.stitch = LetterStitch::Satin;
+    let of_font = crate::layout(&l, &f);
+    let shapes = outlines("Lato", "Bold", text, 20.0, Point::ZERO);
+    let made = letters_from_shapes(&shapes);
+    assert_eq!(made.len(), 1);
+    let letters = &made[0].1.letters;
+    assert_eq!(letters.len(), of_font.len());
+    let mut same = 0;
+    for (a, b) in of_font.iter().zip(letters) {
+        let (fa, fb) = (kinds(&a.parts), kinds(&b.columns));
+        if fa == fb {
+            same += 1;
+        } else {
+            eprintln!("{}: font {fa:?}, shapes {fb:?}", a.text);
+        }
+        assert!(b.routed);
+    }
+    assert!(same + 1 >= of_font.len(), "{same} of {}", of_font.len());
+}
+
+/// The stitches and the trims of a lettering object, and the satin
+/// columns and the travel runs of each letter.
+fn sew(l: &Lettering) -> (usize, usize, Vec<(usize, usize)>) {
+    let mut d = emb_model::Design::new("t");
+    let id = d.add_object(emb_model::ThreadId(0), ObjectKind::Lettering(Box::new(l.clone())));
+    let st = emb_stitch::stitch_object(d.object(id).unwrap(), Point::ZERO).unwrap();
+    let stitches = st.runs.iter().map(|r| r.points.len()).sum();
+    let trims = st
+        .runs
+        .iter()
+        .skip(1)
+        .filter(|r| r.link != emb_stitch::RunLink::Travel)
+        .count();
+    let letters = l.letters.iter().map(|x| kinds(&x.parts)).collect();
+    (stitches, trims, letters)
+}
+
+/// The exit test of P23 Milestone 1: the outlines of the letters of a font,
+/// as shapes (moved and at another size), sew as the lettering of that font.
+///
+/// - At the capital height of the font, the steps are those of the font: the
+///   same satin columns in each letter (one letter can differ: the outline
+///   of a font is in whole units), the same trims (one more or less) and the
+///   stitch count within 3 %.
+/// - Shapes have no capital height: `find_letters` measures it from the
+///   heights of the letters over their baseline. It is within 15 % of the
+///   capital height of the font (the ascenders of a script font are taller
+///   than its capitals), and at that height the letters sew almost the same:
+///   two letters can differ, the trims one more or less, the stitch count
+///   within 3 %.
+#[test]
+fn shapes_sew_as_the_lettering_of_their_font() {
+    let (cap, at) = (33.0, Point::new(37.0, -12.0));
+    for (family, style) in [("Lato", "Bold"), ("Anton", "Regular"), ("Pacifico", "Regular")] {
+        // No ligatures in these fonts ("ti" is one glyph in Lato).
+        let text = "Hamburgefonsik";
+        let f = bundled::font(family, style).unwrap();
+        let mut font = Lettering::new(text, f.font_ref(), cap, Point::ZERO);
+        font.kerning = false;
+        crate::relayout(&mut font, &f);
+        let (s1, t1, l1) = sew(&font);
+        let shapes = outlines(family, style, text, cap, at);
+        let mut groups = find_letters(&shapes);
+        assert_eq!(groups.len(), 1, "{family}");
+        let estimate = groups[0].height_mm;
+        assert!((estimate / cap - 1.0).abs() < 0.15, "{family}: {estimate}");
+        for (height, differ_max) in [(cap, 1), (estimate, 2)] {
+            groups[0].height_mm = height;
+            let made = make_letters(&groups, &AtomicBool::new(false), &AtomicUsize::new(0)).unwrap();
+            let mut ours = Lettering::of_shapes(made.into_iter().next().unwrap(), groups[0].origin);
+            // Any source: the letters come from the shapes.
+            crate::relayout(&mut ours, &f);
+            let (s2, t2, l2) = sew(&ours);
+            eprintln!("{family} at {height:.2}: stitches {s1} {s2}, trims {t1} {t2}");
+            assert_eq!(l1.len(), l2.len(), "{family}");
+            let differ: Vec<_> = l1
+                .iter()
+                .zip(&l2)
+                .enumerate()
+                .filter(|(_, (a, b))| a.0 != b.0)
+                .collect();
+            assert!(differ.len() <= differ_max, "{family} at {height}: {differ:?}");
+            assert!(t1.abs_diff(t2) <= 1, "{family} at {height}: trims {t1} {t2}");
+            let change = (s2 as f64 - s1 as f64).abs() / s1 as f64;
+            assert!(change < 0.03, "{family} at {height}: stitches {s1} {s2}");
+            // The letters are where the shapes are.
+            let b1 = BBox::from_points(shapes.iter().flatten().flatten().copied()).unwrap();
+            let points = ours
+                .letters
+                .iter()
+                .flat_map(|l| l.parts.iter())
+                .flat_map(|p| p.paths().flat_map(|q| q.points().collect::<Vec<_>>()));
+            let b2 = BBox::from_points(points).unwrap();
+            assert!(b1.center().distance(b2.center()) < 0.5, "{family}: {b1:?} {b2:?}");
+        }
+    }
+}
+
+/// The lettering of `text` in Lato Bold at capital height `cap` with no
+/// kerning, and the lettering from its outlines as shapes at the capital
+/// height of the font: the same letters at the same places.
+fn font_and_shapes(text: &str, cap: f64) -> (crate::Font, Lettering, Lettering) {
+    let f = bundled::font("Lato", "Bold").unwrap();
+    let mut font = Lettering::new(text, f.font_ref(), cap, Point::ZERO);
+    font.kerning = false;
+    crate::relayout(&mut font, &f);
+    let shapes = outlines("Lato", "Bold", text, cap, Point::ZERO);
+    let mut groups = find_letters(&shapes);
+    assert_eq!(groups.len(), 1);
+    groups[0].height_mm = cap;
+    let made = make_letters(&groups, &AtomicBool::new(false), &AtomicUsize::new(0)).unwrap();
+    let mut ours = Lettering::of_shapes(made.into_iter().next().unwrap(), groups[0].origin);
+    crate::relayout(&mut ours, &f);
+    (f, font, ours)
+}
+
+/// The box of the parts of the letters of lettering.
+fn letters_box(l: &Lettering) -> BBox {
+    let points = l
+        .letters
+        .iter()
+        .flat_map(|x| x.parts.iter())
+        .flat_map(|p| p.paths().flat_map(|q| q.points().collect::<Vec<_>>()));
+    BBox::from_points(points).unwrap()
+}
+
+/// The exit test of P23 Milestone 2 (the settings): a change of the
+/// settings of lettering from shapes makes its letters again from the kept
+/// shapes, as the same change makes the letters of the font again.
+#[test]
+fn shapes_lettering_takes_the_settings_of_lettering() {
+    let (f, font, ours) = font_and_shapes("Hamburgefonsik", 20.0);
+    type Change = Box<dyn Fn(&mut Lettering)>;
+    let changes: Vec<(&str, Change)> = vec![
+        ("height", Box::new(|l| l.height_mm = 31.0)),
+        ("satin", Box::new(|l| l.stitch = LetterStitch::Satin)),
+        ("fill", Box::new(|l| l.stitch = LetterStitch::Fill)),
+        ("bold", Box::new(|l| l.bold = true)),
+        ("italic", Box::new(|l| l.italic = true)),
+        (
+            "envelope",
+            Box::new(|l| {
+                l.envelope = emb_model::Envelope {
+                    shape: emb_model::EnvelopeShape::ArchOver,
+                    amount: 0.4,
+                }
+            }),
+        ),
+        (
+            "letter",
+            Box::new(|l| {
+                let e = l.edit_mut(3);
+                e.offset = Point::new(1.0, -2.0);
+                e.scale = 1.2;
+                e.rotate_deg = 10.0;
+            }),
+        ),
+    ];
+    for (name, change) in changes {
+        let (mut a, mut b) = (font.clone(), ours.clone());
+        change(&mut a);
+        change(&mut b);
+        crate::relayout(&mut a, &f);
+        crate::relayout(&mut b, &f);
+        let (s1, t1, _) = sew(&a);
+        let (s2, t2, _) = sew(&b);
+        let (b1, b2) = (letters_box(&a), letters_box(&b));
+        eprintln!(
+            "{name}: stitches {s1} {s2}, trims {t1} {t2}, size {:.2}x{:.2} {:.2}x{:.2}",
+            b1.width(),
+            b1.height(),
+            b2.width(),
+            b2.height()
+        );
+        assert!((b1.height() - b2.height()).abs() < 0.5, "{name}: {b1:?} {b2:?}");
+        if name == "bold" {
+            // The letters of the shapes stay at their places in the logo
+            // and get wider strokes; the letters of a font also get wider
+            // advances.
+            let w = letters_box(&ours).width();
+            assert!(b2.width() > w && b2.width() < w + 3.0, "{name}: {w} {b2:?}");
+        } else {
+            assert!((b1.width() - b2.width()).abs() < 0.5, "{name}: {b1:?} {b2:?}");
+        }
+        assert!(t1.abs_diff(t2) <= 1, "{name}: trims {t1} {t2}");
+        let change = (s2 as f64 - s1 as f64).abs() / s1 as f64;
+        assert!(change < 0.03, "{name}: stitches {s1} {s2}");
+    }
+}
+
+/// Made italic slants each letter from shapes about its baseline, as for
+/// the letters of a font: a letter with a descender stays at its place.
+#[test]
+fn italic_letters_from_shapes_slant_about_the_baseline() {
+    let (f, mut font, mut ours) = font_and_shapes("Hagen", 20.0);
+    font.italic = true;
+    ours.italic = true;
+    crate::relayout(&mut font, &f);
+    crate::relayout(&mut ours, &f);
+    let boxes = |l: &Lettering| -> Vec<BBox> {
+        l.letters
+            .iter()
+            .map(|x| {
+                let points = x
+                    .parts
+                    .iter()
+                    .flat_map(|p| p.paths().flat_map(|q| q.points().collect::<Vec<_>>()));
+                BBox::from_points(points).unwrap()
+            })
+            .collect()
+    };
+    let (a, b) = (boxes(&font), boxes(&ours));
+    assert_eq!(a.len(), b.len());
+    for (i, (x, y)) in a.iter().zip(&b).enumerate() {
+        assert!(
+            (x.min.x - y.min.x).abs() < 0.3 && (x.max.x - y.max.x).abs() < 0.3,
+            "letter {i}: {x:?} {y:?}"
+        );
+    }
+}
+
+/// The exit test of P23 Milestone 2 (the file): a design with lettering
+/// from shapes saves and opens with the same letters and stitches, and its
+/// letters made again from the kept shapes are the same.
+#[test]
+fn shapes_lettering_saves_and_opens_the_same() {
+    let (f, _, ours) = font_and_shapes("Rabe", 15.0);
+    let mut d = emb_model::Design::new("t");
+    let thread = d.thread_for_color(emb_model::Rgb(20, 20, 20));
+    let id = d.add_object(thread, ObjectKind::Lettering(Box::new(ours.clone())));
+    let back = emb_model::project::from_str(&emb_model::project::to_string(&d)).unwrap();
+    assert_eq!(back.object(id).unwrap().kind, d.object(id).unwrap().kind);
+    let ObjectKind::Lettering(l) = &back.object(id).unwrap().kind else {
+        panic!()
+    };
+    assert!(l.from_shapes());
+    let mut again = (**l).clone();
+    crate::relayout(&mut again, &f);
+    assert_eq!(again.letters, ours.letters);
+    // Made again with no font at all.
+    let mut again = (**l).clone();
+    assert!(crate::relayout_shapes(&mut again));
+    assert_eq!(again.letters, ours.letters);
+    assert_eq!(sew(l).0, sew(&ours).0);
+}

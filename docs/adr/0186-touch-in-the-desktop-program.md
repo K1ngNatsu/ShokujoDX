@@ -1,0 +1,44 @@
+# ADR 0186: Touch in the desktop program
+
+Date: 2026-12-07 · Status: Accepted (the owner, 2026-12-07: "Start
+touch"; the plan is `docs/design/touch-plan.md`).
+
+## Context
+
+The browser trial (P15, `trial/browser`) works with fingers on a phone
+and a tablet. The owner asked for the same touch support in the desktop
+program for Windows touch screens (2026-11-22), before the release
+v0.7.0. The trial code reads touches from egui, and eframe on the
+desktop gives egui the same touch events as in the browser: `winit`
+reads the pointer messages of Windows (fingers and pens) as touches and
+does not pass the mouse messages that Windows makes from them.
+
+## Decision
+
+1. **The rules of the trial, one code.** The touch code of the trial
+   that is not about the page comes to `main`, with its tests. The
+   browser trial gets the same code back with the next merge of `main`.
+2. **One touch signal.** `AppState::touch_seen` is true after egui saw a
+   touch (`InputState::has_touch_screen`). Larger targets, the touch
+   bars, the wider line between panels and the tools that go back to
+   Select depend on it. A computer that never gets a touch does not
+   change.
+3. **Two fingers are the view.** Two fingers on the canvas pan and zoom
+   about their middle; while they are down, no tool gets input.
+4. **The nearest target in reach.** On a touch screen a point or a line
+   takes a touch from 20 points at least (`AppState::reach`), and of the
+   targets in reach the nearest wins (`canvas::nearest`).
+5. **Not ported:** the parts for the page only (the touch hint, the pen
+   filter, the text field of the page, the first visit of a phone, the
+   ribbon of a short screen). On Windows a pen is a touch, so a long
+   press of the pen opens the menu through egui.
+
+## Consequences
+
+- The tests send touch events to the program (`Harness::pinch`, taps),
+  so touch behavior has tests on each computer of CI.
+- A computer with a touch screen and a mouse gets the touch behavior
+  after the first touch (larger handles, the touch bar) for the rest of
+  the session.
+- The owner checks the program on a Windows touch screen (the exit of
+  the plan); the computer of the development has no touch screen.

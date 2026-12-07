@@ -94,7 +94,7 @@ pub(super) const LETTERING: &[Panel] = &[
         items: &[
             Large(t(Tool::Lettering)),
             Small(&[Cmd::Fonts, Cmd::Alphabets, Cmd::LetteringOnLine]),
-            Small(&[Cmd::FontTestSheet]),
+            Small(&[Cmd::FontTestSheet, Cmd::LetteringFromShapes]),
         ],
     },
     Panel {
@@ -366,6 +366,7 @@ pub(super) const ARTWORK: &[Panel] = &[
                 Cmd::ToVector,
             ]),
             Small(&[Cmd::RecognizeObjects, Cmd::RecognizeOutlines, Cmd::VectorToSketch]),
+            Small(&[Cmd::LetteringFromShapes]),
         ],
     },
     Panel {

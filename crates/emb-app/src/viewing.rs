@@ -51,6 +51,40 @@ impl ViewFilter {
     pub fn is_active(&self) -> bool {
         self.threads.is_some() || self.objects.is_some() || !self.hidden.is_empty()
     }
+
+    /// Shows `o` of design `d` again, and no other object: it is not
+    /// hidden, and it is one of the objects that show (Hide Others). If its
+    /// color does not show (view by color), the objects that show now
+    /// become the objects that show, with `o`, in place of the colors.
+    pub fn show(&mut self, d: &emb_model::Design, o: &DesignObject) {
+        self.hidden.remove(&o.id);
+        if self.threads.as_ref().is_some_and(|t| !t.contains(&o.thread)) {
+            let shown: BTreeSet<ObjectId> = d.objects().iter().filter(|x| self.shows(x)).map(|x| x.id).collect();
+            self.threads = None;
+            self.objects = Some(shown);
+        }
+        if let Some(ids) = &mut self.objects {
+            ids.insert(o.id);
+        }
+    }
+
+    /// No list of objects or threads that has all of them in `d`.
+    pub fn tidy(&mut self, d: &emb_model::Design) {
+        if self
+            .objects
+            .as_ref()
+            .is_some_and(|ids| d.objects().iter().all(|o| ids.contains(&o.id)))
+        {
+            self.objects = None;
+        }
+        if self
+            .threads
+            .as_ref()
+            .is_some_and(|t| d.threads.iter().all(|x| t.contains(&x.id)))
+        {
+            self.threads = None;
+        }
+    }
 }
 
 /// A travel step of the stitch cursor.
@@ -435,6 +469,53 @@ mod tests {
         h.frame(vec![alt_v(false)]);
         assert!(!h.st.view_filter.is_active());
         assert_eq!(visible_segments(&mut h.st).len(), segs);
+        // The owner's report of 2026-12-07: a hidden object selected in the
+        // Sequence panel did not come back with Alt+V (it was hidden again).
+        h.st.selection.set(first);
+        h.frame(vec![alt_v(true)]);
+        h.frame(vec![alt_v(false)]);
+        assert!(h.st.view_filter.hidden.contains(&first));
+        h.st.selection.set(first);
+        h.frame(vec![alt_v(true)]);
+        h.frame(vec![alt_v(false)]);
+        assert!(!h.st.view_filter.is_active(), "{:?}", h.st.view_filter);
+        assert!(h.st.message.contains("shown on screen again"), "{}", h.st.message);
+        // The same after Hide Others: the hidden object is one of those
+        // that show now, and the filter ends when all show.
+        let second = h.id(1);
+        h.st.selection.set(second);
+        h.st.run(crate::ribbon::Cmd::HideOthers, &h.ctx.clone());
+        h.st.selection.set(first);
+        h.st.hide_selection();
+        assert!(h.st.view_filter.objects.as_ref().is_some_and(|o| o.contains(&first)));
+        let others: Vec<emb_model::ObjectId> = h.st.doc.design().objects().iter().map(|o| o.id).collect();
+        h.st.selection.set_all(others);
+        h.st.hide_selection();
+        assert!(h.st.view_filter.hidden.len() + 2 >= h.st.doc.design().objects().len());
+        // View by color: showing one object of a hidden color shows that
+        // object, not all the objects of its color.
+        let d = h.st.doc.design().clone();
+        let first_thread = d.object(first).unwrap().thread;
+        let same: Vec<emb_model::ObjectId> = d
+            .objects()
+            .iter()
+            .filter(|o| o.thread != first_thread)
+            .map(|o| o.id)
+            .collect();
+        let other_thread = d.object(same[0]).unwrap().thread;
+        let twins = d.objects().iter().filter(|o| o.thread == other_thread).count();
+        assert!(twins >= 2, "the sample design has a color with two objects");
+        h.st.view_filter = ViewFilter {
+            threads: Some([first_thread].into_iter().collect()),
+            ..Default::default()
+        };
+        h.st.selection.set(same[0]);
+        h.st.hide_selection();
+        let f = &h.st.view_filter;
+        assert!(f.threads.is_none());
+        let shown = d.objects().iter().filter(|o| f.shows(o)).count();
+        let first_color = d.objects().iter().filter(|o| o.thread == first_thread).count();
+        assert_eq!(shown, first_color + 1);
     }
 
     #[test]

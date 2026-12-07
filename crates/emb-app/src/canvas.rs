@@ -195,8 +195,8 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         }
     }
 
-    // Touch screens (P15 step 3): two fingers pan, and pinch zooms about
-    // the middle between them. From the second finger until all fingers are
+    // Touch screens (ADR 0186): two fingers pan, and a pinch zooms about the
+    // middle between them. From the second finger until all fingers are
     // up, the tools take no input, so a pinch does not move or select.
     let (multi, touching) = ui.input(|i| (i.multi_touch(), i.any_touches()));
     if ui.input(|i| i.has_touch_screen()) {
@@ -223,7 +223,8 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
 
     if let Some(pos) = response.hover_pos() {
         let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
-        // A pinch on a touch screen zooms above.
+        // A pinch on a touch screen zooms above (the pinch of a touchpad
+        // comes here).
         let pinch = if multi.is_some() { 1.0 } else { pinch };
         let mut factor = f64::from(pinch);
         if scroll != 0.0 {
@@ -353,7 +354,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
             && let Some(id) = pick(st, st.view.to_mm(rect, pos))
             && matches!(
                 st.doc.design().object(id).map(|o| &o.kind),
-                Some(emb_model::ObjectKind::Lettering(_))
+                Some(emb_model::ObjectKind::Lettering(l)) if !l.from_shapes()
             )
         {
             st.selection.set(id);
@@ -531,8 +532,8 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     side_handle(ui, rect, st);
 }
 
-/// The button at the right edge of the canvas that hides and shows the side
-/// panels (P15 step 3): the canvas gets the width, and one tap brings them
+/// The button at the edge of the canvas that hides and shows the side
+/// panels (ADR 0186): the canvas gets the room, and one tap brings them
 /// back. Larger on a touch screen.
 fn side_handle(ui: &mut egui::Ui, rect: Rect, st: &mut AppState) {
     use egui_phosphor::regular as ph;
@@ -570,8 +571,10 @@ fn side_handle(ui: &mut egui::Ui, rect: Rect, st: &mut AppState) {
 
 /// On a touch screen with no keyboard, the buttons for the keys of the
 /// draw tools (Enter, Backspace, Esc) at the bottom of the canvas while a
-/// shape has points (P15 step 3). It shows only after a touch, so a computer
-/// with a mouse does not get it.
+/// shape has points (from the browser trial, P15 step 3). It shows only
+/// after a touch, so a computer with a mouse does not get it. Next: the
+/// tool goes on to its next part (side B of a column, the holes of a
+/// complex fill); Finish on the last part.
 fn touch_bar(ui: &mut egui::Ui, rect: Rect, st: &mut AppState) {
     if st.tool == Tool::Select || st.sketch.is_some() || !st.touch_seen {
         return;
@@ -579,7 +582,8 @@ fn touch_bar(ui: &mut egui::Ui, rect: Rect, st: &mut AppState) {
     let has_points = !st.draw.points.is_empty() || !st.draw.stages.is_empty();
     if !has_points {
         // No shape in work: the way back to the Select tool (Esc on a
-        // keyboard), so a tool never holds a phone.
+        // keyboard; Cancel takes the points away first), so a tool never
+        // holds a touch screen with no keyboard.
         if touch_buttons(ui, "touch_draw_bar", rect, bar_gap(st), &[tr("Done")]).is_some() {
             st.set_tool(Tool::Select);
         }
@@ -595,6 +599,32 @@ fn touch_bar(ui: &mut egui::Ui, rect: Rect, st: &mut AppState) {
     if let Some(i) = touch_buttons(ui, "touch_draw_bar", rect, bar_gap(st), &labels) {
         st.draw_key(keys[i]);
     }
+}
+
+/// On a touch screen, a point or a line takes a touch from this far at
+/// least (screen points): about the half of a fingertip (ADR 0186).
+pub const FINGER_REACH: f32 = 20.0;
+
+impl AppState {
+    /// How near the pointer must be to a point or a line to take it, in
+    /// screen points: `px` with a mouse, at least `FINGER_REACH` on a touch
+    /// screen (ADR 0186). The tools then take the nearest target in reach.
+    pub fn reach(&self, px: f32) -> f32 {
+        if self.touch_seen { px.max(FINGER_REACH) } else { px }
+    }
+}
+
+/// The nearest of `targets` (a target and its place on the screen) within
+/// `reach` of `pos`; of two at the same distance, the first.
+pub(crate) fn nearest<T>(pos: Pos2, reach: f32, targets: impl IntoIterator<Item = (T, Pos2)>) -> Option<T> {
+    let mut best: Option<(T, f32)> = None;
+    for (t, p) in targets {
+        let d = p.distance(pos);
+        if d <= reach && best.as_ref().is_none_or(|(_, b)| d < *b) {
+            best = Some((t, d));
+        }
+    }
+    best.map(|(t, _)| t)
 }
 
 /// The space under a touch bar at the bottom of the canvas: more when the
@@ -627,32 +657,6 @@ pub(crate) fn touch_buttons(ui: &egui::Ui, id: &str, rect: Rect, gap: f32, label
             });
         });
     tapped
-}
-
-/// On a touch screen, a point or a line takes a touch from this far at
-/// least (screen points): about the half of a fingertip.
-pub const FINGER_REACH: f32 = 20.0;
-
-impl AppState {
-    /// How near the pointer must be to a point or a line to take it, in
-    /// screen points: `px` with a mouse, at least `FINGER_REACH` on a touch
-    /// screen (P15). The tools then take the nearest target in reach.
-    pub fn reach(&self, px: f32) -> f32 {
-        if self.touch_seen { px.max(FINGER_REACH) } else { px }
-    }
-}
-
-/// The nearest of `targets` (a target and its place on the screen) within
-/// `reach` of `pos`; of two at the same distance, the first.
-pub(crate) fn nearest<T>(pos: Pos2, reach: f32, targets: impl IntoIterator<Item = (T, Pos2)>) -> Option<T> {
-    let mut best: Option<(T, f32)> = None;
-    for (t, p) in targets {
-        let d = p.distance(pos);
-        if d <= reach && best.as_ref().is_none_or(|(_, b)| d < *b) {
-            best = Some((t, d));
-        }
-    }
-    best.map(|(t, _)| t)
 }
 
 /// Returns the topmost object at the point (view mm), by its real shape.
@@ -1227,34 +1231,10 @@ pub fn thread_mesh_3d(
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_finger_reaches_farther_and_takes_the_nearest() {
-        let mut st = AppState::new(
-            emb_model::HoopCatalog::builtin(),
-            emb_model::MachineCatalog::builtin(),
-            String::new(),
-        );
-        assert_eq!(st.reach(7.0), 7.0);
-        st.touch_seen = true;
-        assert_eq!(st.reach(7.0), FINGER_REACH);
-        assert_eq!(st.reach(30.0), 30.0, "a larger reach stays");
-        let at = Pos2::new(100.0, 100.0);
-        let targets = [
-            ("a", Pos2::new(112.0, 100.0)),
-            ("b", Pos2::new(95.0, 100.0)),
-            ("c", Pos2::new(95.0, 100.0)),
-        ];
-        assert_eq!(
-            nearest(at, 20.0, targets),
-            Some("b"),
-            "the nearest; the first of two at one place"
-        );
-        assert_eq!(nearest(at, 4.0, targets), None);
-    }
-
+    /// Two fingers pan and zoom about their middle (ADR 0186): a pinch that
+    /// starts on an object does not move it, and makes no undo step.
     #[test]
     fn two_fingers_zoom_about_their_middle_pan_and_move_nothing() {
-        // P15 step 3: a pinch that starts on an object does not move it.
         let mut h = crate::test_util::Harness::new();
         let id = h.id(0);
         let object = h.center_of(id);
@@ -1281,7 +1261,41 @@ mod tests {
         assert!(now.distance(want) < 3.0, "{now:?} {want:?}");
         assert_eq!(h.center_of(id), object, "the object did not move");
         assert_eq!(h.st.doc.undo_len(), steps, "no undo step");
-        assert!(h.st.drag.is_none() && !h.st.touch_gesture);
+        assert!(h.st.drag.is_none() && !h.st.touch_gesture && h.st.touch_seen);
+    }
+
+    #[test]
+    fn a_finger_reaches_farther_and_takes_the_nearest() {
+        let mut st = AppState::new(
+            emb_model::HoopCatalog::builtin(),
+            emb_model::MachineCatalog::builtin(),
+            String::new(),
+        );
+        assert_eq!(st.reach(7.0), 7.0);
+        st.touch_seen = true;
+        assert_eq!(st.reach(7.0), FINGER_REACH);
+        assert_eq!(st.reach(30.0), 30.0, "a larger reach stays");
+        let at = Pos2::new(100.0, 100.0);
+        let targets = [
+            ("a", Pos2::new(112.0, 100.0)),
+            ("b", Pos2::new(95.0, 100.0)),
+            ("c", Pos2::new(95.0, 100.0)),
+        ];
+        assert_eq!(
+            nearest(at, 20.0, targets),
+            Some("b"),
+            "the nearest; the first of two at one place"
+        );
+        assert_eq!(nearest(at, 4.0, targets), None);
+    }
+
+    /// A computer that never gets a touch keeps the mouse behavior.
+    #[test]
+    fn a_mouse_is_not_a_touch_screen() {
+        let mut h = crate::test_util::Harness::new();
+        let at = h.screen(h.center_of(h.id(0)));
+        h.click(egui::PointerButton::Primary, at);
+        assert!(!h.st.touch_seen);
     }
 
     fn rect() -> Rect {

@@ -10,6 +10,49 @@ Dieses Thema listet die Änderungen jeder Version, die neueste zuerst.
 **Hilfe > Was ist neu** öffnet es. Nach einem Update hat die Startseite
 einen Link dazu.
 
+## Version 0.7.0
+
+**Vierzig weitere Schriften.** Das Programm hat 108 Stickschriften.
+Vierzig Schriften der Schriftpakete sind jetzt im Programm: Jede hat eine
+Qualitätswertung von 85 oder mehr, und ihre Testblätter sehen in der
+3D-Ansicht sauber aus. Die Schriftpakete haben 30 weitere Stickschriften.
+Es gibt kein Paket mit Handschriften mehr: Alle seine Schriften sind im
+Programm. Ein Schriftpaket, das Sie früher importiert haben, bleibt in
+Ihren Schriften: Seine Schriften sind dieselben Schriften.
+
+**Schrift aus Formen.** Der Text eines Logos besteht oft aus Formen ohne
+Schriftart. **Schrift > Schrift aus Formen** (auch in **Grafik >
+Umwandeln**) macht aus den ausgewählten Formen eine Schrift: Die
+Schrift-Engine stickt jede Form wie einen Buchstaben einer Schriftart,
+mit Satinsäulen entlang ihrer Striche und wenigen Fadenschnitten. Siehe
+[Schrift aus Formen](lettering-from-shapes).
+
+**Umwandeln macht Objekte neu.** **Zu Satin**, **Zu Füllung** und **Zu
+Umriss** (**Grafik > Umwandeln**) machen auch eine Füllung, eine
+Satinsäule oder eine Linie als andere Art neu. Eine Füllung wird zu einer
+Satinsäule, und der Ring eines O wird zu einer Ringsäule. Das neue Objekt
+behält den Faden und die Stelle in der Stickreihenfolge.
+
+**Touchscreens.** Das Programm arbeitet mit den Fingern auf einem
+Windows-Touchscreen. Zwei Finger auf der Arbeitsfläche verschieben die
+Ansicht und zoomen, die Griffe und die Ziele sind für einen Finger
+größer, die Touch-Leiste beendet jedes Werkzeug ohne Tastatur, und die
+Skizze hat eine Touch-Leiste für Maße. Eine Schaltfläche am Rand der
+Arbeitsfläche blendet die Seitenleisten aus, und ein hohes, schmales
+Fenster hat sie unter der Arbeitsfläche. Siehe [Touchscreens](canvas).
+
+**Das Dateimenü in Gruppen.** Die Datei-Schaltfläche öffnet ein Menü mit
+seinen Gruppen links: Neu, Öffnen, Speichern, Importieren, Exportieren,
+Senden, Drucken, Verwalten und Schließen. Zeigen Sie auf eine Gruppe, um
+ihre Befehle zu sehen, jeden mit einer Zeile, die sagt, was er macht. Auf
+einem Touchscreen tippen Sie auf eine Gruppe.
+
+**Weitere Änderungen.** Alt+V zeigt ausgeblendete Objekte wieder:
+Wählen Sie sie im Panel **Reihenfolge** aus und drücken Sie Alt+V, oder
+klicken Sie auf das Auge eines ausgeblendeten Objekts. Die Liste
+**Maschine** (**Design > Maschine und Rahmen**) zeigt die Maschinen in der
+Reihenfolge ihrer Marken und Namen, mit der Marke.
+
 ## Version 0.6.1
 
 **Ein kleineres Programm.** Die mitgelieferten Schriften waren zweimal in

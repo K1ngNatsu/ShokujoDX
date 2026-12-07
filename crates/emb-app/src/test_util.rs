@@ -27,7 +27,7 @@ pub fn touch(id: u64, phase: egui::TouchPhase, pos: Pos2) -> Event {
 }
 
 /// The events of a frame that tell egui that the screen is a touch screen
-/// (a touch that stops at once, as `web::touch_hint` sends).
+/// (a touch that stops at once).
 pub fn touch_screen() -> Vec<Event> {
     vec![touch(0, egui::TouchPhase::Cancel, Pos2::ZERO)]
 }
@@ -152,8 +152,8 @@ impl Harness {
     }
 
     /// Two fingers on a touch screen: from `a.0` and `b.0` to `a.1` and
-    /// `b.1` in steps, then up. As in eframe on the web, the first finger
-    /// also moves and presses the pointer.
+    /// `b.1` in steps, then up. As eframe does on a touch screen, the first
+    /// finger also moves and presses the pointer.
     pub fn pinch(&mut self, a: (Pos2, Pos2), b: (Pos2, Pos2)) {
         use egui::TouchPhase;
         let button = |pos, pressed| Event::PointerButton {

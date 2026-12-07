@@ -93,7 +93,7 @@ pub use import::{design_from_stitches, objects_from_stitches, records_of_stitch_
 pub use keyboard::{KeyDesign, KeyObject, KeyboardCollection};
 pub use lettering::{
     CutArea, FontKind, FontRef, Justify, Knockout, Letter, LetterConnection, LetterEdit, LetterOrder, LetterShape,
-    LetterStitch, Lettering, PartTuning, TextDirection, Underline,
+    LetterStitch, Lettering, PartTuning, SHAPE_CHAR, ShapeLetter, ShapeLetters, TextDirection, Underline,
 };
 pub use link::{LinkOp, ShapeLink};
 pub use machine::{MachineCatalog, MachineProfile, SewTimes};

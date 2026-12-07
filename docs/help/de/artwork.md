@@ -59,6 +59,21 @@ Wählen Sie Vektoren aus, dann:
   Linie.
 - **Zu Umriss**: Alle Pfade werden zu einer Steppstichlinie.
 
+Die drei Befehle machen auch eine Füllung, eine Satinsäule oder eine
+Linie neu aus ihrer Form, als eine andere Art. Das neue Objekt bekommt
+den Faden und den Platz in der Stickreihenfolge des alten Objekts und die
+aktuellen Einstellungen seiner Art:
+
+- **Zu Satin** mit Füllungen: Jede Füllung wird zu einer Satinsäule, wie
+  eine geschlossene Form. Ein Ring wird zu einer Ringsäule, mit ihren
+  Stichen quer über den Ring von Rand zu Rand. Eine Füllung, die keine
+  Satinsäule gut stickt, bleibt, wie sie ist. Die Stichart Satin einer Füllung
+  stickt alle ihre Stiche in einem Winkel: In den Objekteigenschaften hat
+  eine Füllung mit dieser Stichart auch eine Schaltfläche **Zu Satin**.
+- **Zu Füllung** mit Satinsäulen und Linien: eine Füllung der Form.
+- **Zu Umriss** mit Füllungen und Satinsäulen: eine Steppstichlinie um
+  die Form.
+
 Andere Befehle des Bereichs:
 
 - **Zu Vektor**: Die ausgewählten Stickobjekte werden zu Vektorgrafik
@@ -82,6 +97,8 @@ Andere Befehle des Bereichs:
 - **Umrisse erkennen**: Stichobjekte (aus einer Maschinendatei oder einem
   Fotostich) werden zu Füllungen der Fläche, die ihre Stiche bedecken,
   damit Sie sie skalieren können und sie ihre Dichte behalten.
+- **Schrift aus Formen**: Die ausgewählten Formen eines Textes werden zu
+  einer Schrift (siehe [Schrift aus Formen](lettering-from-shapes)).
 
 ## Formen
 

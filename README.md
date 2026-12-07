@@ -57,7 +57,7 @@ ShokujoDX makes the stitches and writes the file for your machine.
   buttonholes and decorative borders.
 
 **Lettering**
-- 68 embroidery fonts, each with a quality score, and more in font
+- 108 embroidery fonts, each with a quality score, and more in font
   packages; plus the TrueType and OpenType fonts of your computer.
 - Text shaping: ligatures, the joined letters of script fonts, Arabic and
   Devanagari.
@@ -66,6 +66,8 @@ ShokujoDX makes the stitches and writes the file for your machine.
   kanji) in a font package.
 - Bold, italic, underline and stacked text; text on arcs, circles and
   lines; monograms, team names and a lettering kiosk for shops.
+- Lettering from shapes: the text of a logo that is outlines with no font
+  sews as lettering, with satin columns and few trims.
 
 **Pictures and artwork**
 - **Picture to design:** a wizard that removes the background, finds the
@@ -133,7 +135,7 @@ No install: open [ShokujoDX in your browser](https://k1ngnatsu.github.io/Shokujo
 computer, a tablet or a phone. It is a trial of the browser version:
 **File > Open** uploads a design and **Save** and **Export** download a
 file, your designs stay on your device, and some commands need the
-desktop program. The first visit downloads about 42 MB, then the browser
+desktop program. The first visit downloads about 55 MB, then the browser
 keeps it. On a phone or a tablet, **Add to Home Screen** makes it an app
 that also works offline.
 
@@ -201,9 +203,10 @@ Phases 1 to 14 of the roadmap are done, and their sew-out tests passed on
 the reference machine, a Husqvarna Viking Topaz 20. Phases 16 to 18 and
 20 to 22 (the product view, better lettering, designs of other programs,
 the 3D stitch view, Japanese lettering, letter shapes, and checks,
-swatches and agents) and the tutorials and lessons of phase 19 are done
-in software and are in version 0.6.0; their tests on fabric and with
-users are open. Also open: tests with new users, and tests on cap frames,
+swatches and agents), 23 (lettering from shapes), the tutorials and
+lessons of phase 19 and touch screens in the desktop program are done in
+software and are in version 0.7.0; their tests on fabric and with users
+are open. Also open: tests with new users, and tests on cap frames,
 cutwork machines and other machines that the owner does not have. Sew-out
 results from **your** machine help a lot:
 see [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -1792,8 +1792,8 @@ fn show_window(ctx: &egui::Context, st: &mut AppState) {
             let bottom = 36.0;
             let height = (avail.y - bottom).max(200.0);
             if avail.x < TWO_COLUMNS {
-                // A narrow window (a phone, a tablet held upright): the
-                // controls over the result, in one column that scrolls.
+                // A narrow window (a tablet held upright): the controls
+                // over the result, in one column that scrolls (ADR 0186).
                 egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
                     controls(ui, st, &mut w, &current, true);
                     ui.separator();
@@ -1911,7 +1911,6 @@ fn width_row(ui: &mut egui::Ui, w: &mut Wizard) {
     ));
 }
 
-/// The settings of the current step.
 /// The controls of the step of `w`; `below`: the result is under them (a
 /// narrow window), not at their right.
 fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &CurrentProperties, below: bool) {

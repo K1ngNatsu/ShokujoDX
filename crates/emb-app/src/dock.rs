@@ -86,13 +86,12 @@ pub fn dock_of(ctx: &egui::Context, id: Id) -> Dock {
 /// of the screen.
 const SCREEN_MARGIN: f32 = 6.0;
 
-/// A window is no wider than the screen (the browser trial, P15: the
-/// owner's tablet held upright, where the Picture to Design window was
-/// wider than the screen). egui makes the first size of a window fit the
-/// screen, but a minimum size of the window and the size that it keeps
-/// from a wider screen (a tablet that turns) went past its edge. The limit
-/// is set in each frame; on the screen of a computer it does not change a
-/// window.
+/// A window is no wider than the screen (ADR 0186; from the browser trial,
+/// where the Picture to Design window was wider than a tablet held
+/// upright). egui makes the first size of a window fit the screen, but a
+/// minimum size of the window and the size that it keeps from a wider
+/// screen (a tablet that turns) went past its edge. The limit is set in
+/// each frame; on a large screen it does not change a window.
 pub trait FitScreen {
     fn fit_screen(self, ctx: &egui::Context) -> Self;
 }

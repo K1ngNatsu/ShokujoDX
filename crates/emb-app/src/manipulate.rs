@@ -214,7 +214,7 @@ fn selection_box(st: &AppState) -> Option<BBox> {
     st.doc.design().bbox_of(st.selection.ids())
 }
 
-/// On a touch screen (P15 step 3): the distance of the rotate handle over
+/// On a touch screen (ADR 0186): the distance of the rotate handle over
 /// the box and the size of the drawing of a handle are for a finger (the
 /// reach is `AppState::reach`).
 const TOUCH_ROTATE_OFFSET: f32 = 44.0;

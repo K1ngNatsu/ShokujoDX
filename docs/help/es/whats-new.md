@@ -10,6 +10,49 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
+## Versión 0.7.0
+
+**Cuarenta fuentes más.** El programa tiene 108 fuentes de bordado.
+Cuarenta fuentes de los paquetes de fuentes están ahora en el programa:
+cada una tiene una puntuación de calidad de 85 o más, y sus hojas de
+prueba se ven limpias en la vista 3D. Los paquetes de fuentes tienen 30
+fuentes de bordado más. Ya no hay un paquete de fuentes manuscritas:
+todas sus fuentes están en el programa. Un paquete de fuentes que importó
+antes se queda en sus fuentes: sus fuentes son las mismas.
+
+**Letras desde formas.** El texto de un logotipo es a menudo formas sin
+fuente. **Letras > Letras desde formas** (también en **Arte >
+Convertir**) hace letras con las formas seleccionadas: el motor de letras
+borda cada forma como una letra de una fuente, con columnas de satén a lo
+largo de sus trazos y pocos cortes. Vea [Letras desde
+formas](lettering-from-shapes).
+
+**Convertir hace objetos de nuevo.** **A satén**, **A relleno** y **A
+contorno** (**Arte > Convertir**) también hacen de nuevo un relleno, una
+columna de satén o una línea como otro tipo. Un relleno pasa a ser una
+columna de satén, y el anillo de una O pasa a ser una columna en anillo.
+El objeto nuevo conserva el hilo y el lugar en el orden de bordado.
+
+**Pantallas táctiles.** El programa funciona con los dedos en una
+pantalla táctil de Windows. Dos dedos en el lienzo mueven la vista y
+hacen zoom, los tiradores y los objetivos son más grandes para un dedo,
+la barra táctil termina cada herramienta sin teclado, y el boceto tiene
+una barra táctil para las cotas. Un botón en el borde del lienzo oculta
+los paneles laterales, y una ventana alta y estrecha los tiene bajo el
+lienzo. Vea [Pantallas táctiles](canvas).
+
+**El menú de archivo en grupos.** El botón Archivo abre un menú con sus
+grupos a la izquierda: Nuevo, Abrir, Guardar, Importar, Exportar, Enviar,
+Imprimir, Administrar y Cerrar. Ponga el puntero en un grupo para ver sus
+comandos, cada uno con una línea que dice lo que hace. En una pantalla
+táctil, toque un grupo.
+
+**Otros cambios.** Alt+V muestra de nuevo los objetos ocultos:
+selecciónelos en el panel **Secuencia** y pulse Alt+V, o haga clic en el
+ojo de un objeto oculto. La lista **Máquina** (**Diseño > Máquina y
+bastidor**) muestra las máquinas en el orden de sus marcas y nombres, con
+la marca.
+
 ## Versión 0.6.1
 
 **Un programa más pequeño.** Las fuentes incluidas estaban dos veces en

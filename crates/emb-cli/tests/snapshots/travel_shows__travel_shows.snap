@@ -19,6 +19,10 @@ embroidery-fonts-6: travel 653 mm, shows on stitches 0.0 mm, on the fabric 0.0 m
 embroidery-fonts-7: travel 431 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 embroidery-fonts-8: travel 3861 mm, shows on stitches 0.0 mm, on the fabric 2.3 mm
 embroidery-fonts-9: travel 499 mm, shows on stitches 0.0 mm, on the fabric 0.2 mm
+embroidery-fonts-10: travel 402 mm, shows on stitches 0.0 mm, on the fabric 0.4 mm
+embroidery-fonts-11: travel 541 mm, shows on stitches 0.0 mm, on the fabric 0.7 mm
+embroidery-fonts-12: travel 432 mm, shows on stitches 0.0 mm, on the fabric 0.8 mm
+embroidery-fonts-13: travel 553 mm, shows on stitches 0.0 mm, on the fabric 0.9 mm
 lettering-circle: travel 103 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 lettering-bridge: travel 91 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 monogram: travel 36 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
@@ -89,3 +93,4 @@ view-cutwork: travel 0 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 view-lace: travel 52 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 view-cross-stitch: travel 0 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 view-quilting: travel 18 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
+lettering-from-shapes: travel 78 mm, shows on stitches 0.0 mm, on the fabric 1.4 mm
