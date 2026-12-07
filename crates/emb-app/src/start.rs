@@ -380,7 +380,9 @@ mod tests {
     #[test]
     fn the_page_draws_and_makes_the_pictures() {
         let mut h = crate::test_util::Harness::empty();
-        let dir = std::env::temp_dir().join(format!("emb-start-recent-{}", std::process::id()));
+        // A folder of its own: the test of the recent files runs at the same
+        // time, and the end of this test removes the folder.
+        let dir = std::env::temp_dir().join(format!("emb-start-page-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("recent.embproj");
         let d = emb_cli::corpus::build("satin-column").unwrap();
