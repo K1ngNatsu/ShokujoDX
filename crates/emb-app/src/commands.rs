@@ -245,7 +245,7 @@ impl AppState {
         let mut n = 0;
         for o in ids.iter().filter_map(|id| d.object(*id)) {
             if !self.view_filter.shows(o) {
-                self.view_filter.show(o);
+                self.view_filter.show(d, o);
                 n += 1;
             }
         }

@@ -75,6 +75,41 @@ fn circle(c: Point, r: f64) -> Vec<Point> {
         .collect()
 }
 
+/// A mark drawn into its letter (a cedilla that overlaps the C) is one area
+/// with it, not a hole in it (the audit of 2026-12-07).
+#[test]
+fn a_mark_that_overlaps_its_letter_is_one_area_with_it() {
+    let shapes = outlines("Lato", "Bold", "C", 20.0, Point::new(0.0, 30.0));
+    let c = BBox::from_points(shapes[0].iter().flatten().copied()).unwrap();
+    // A box under the middle of the C, 1 mm into it (the C is about 3 mm
+    // thick there), drawn the other way round.
+    let x = c.center().x;
+    let cedilla = vec![
+        Point::new(x - 1.0, c.max.y - 1.0),
+        Point::new(x - 1.0, c.max.y + 4.0),
+        Point::new(x + 1.0, c.max.y + 4.0),
+        Point::new(x + 1.0, c.max.y - 1.0),
+    ];
+    let mut all = shapes.clone();
+    all.push(vec![cedilla.clone()]);
+    let groups = find_letters(&all);
+    assert_eq!(groups.len(), 1);
+    assert_eq!(groups[0].letters.len(), 1, "the cedilla is a mark of the C");
+    let rings = &groups[0].letters[0].rings;
+    let area = area_of(rings);
+    let alone = area_of(&shapes[0]);
+    // The C, and the 2 x 4 mm of the cedilla under it.
+    assert!((area - (alone + 8.0)).abs() < 0.2, "{area} {alone}");
+    // A mark that does not overlap keeps its rings.
+    let groups = find_letters(&outlines("Lato", "Bold", "Hié", 20.0, Point::ZERO));
+    let rings: usize = groups[0].letters.iter().map(|l| l.rings.len()).sum();
+    let given: usize = outlines("Lato", "Bold", "Hié", 20.0, Point::ZERO)
+        .iter()
+        .map(Vec::len)
+        .sum();
+    assert_eq!(rings, given);
+}
+
 #[test]
 fn a_shape_in_a_hole_is_part_of_its_letter() {
     // A zero with a dot in it: one letter.
@@ -313,6 +348,37 @@ fn shapes_lettering_takes_the_settings_of_lettering() {
         assert!(t1.abs_diff(t2) <= 1, "{name}: trims {t1} {t2}");
         let change = (s2 as f64 - s1 as f64).abs() / s1 as f64;
         assert!(change < 0.03, "{name}: stitches {s1} {s2}");
+    }
+}
+
+/// Made italic slants each letter from shapes about its baseline, as for
+/// the letters of a font: a letter with a descender stays at its place.
+#[test]
+fn italic_letters_from_shapes_slant_about_the_baseline() {
+    let (f, mut font, mut ours) = font_and_shapes("Hagen", 20.0);
+    font.italic = true;
+    ours.italic = true;
+    crate::relayout(&mut font, &f);
+    crate::relayout(&mut ours, &f);
+    let boxes = |l: &Lettering| -> Vec<BBox> {
+        l.letters
+            .iter()
+            .map(|x| {
+                let points = x
+                    .parts
+                    .iter()
+                    .flat_map(|p| p.paths().flat_map(|q| q.points().collect::<Vec<_>>()));
+                BBox::from_points(points).unwrap()
+            })
+            .collect()
+    };
+    let (a, b) = (boxes(&font), boxes(&ours));
+    assert_eq!(a.len(), b.len());
+    for (i, (x, y)) in a.iter().zip(&b).enumerate() {
+        assert!(
+            (x.min.x - y.min.x).abs() < 0.3 && (x.max.x - y.max.x).abs() < 0.3,
+            "letter {i}: {x:?} {y:?}"
+        );
     }
 }
 

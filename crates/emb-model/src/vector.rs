@@ -165,7 +165,9 @@ pub fn from_vector(path: &Path, to: ConvertTo, current: &CurrentProperties, widt
 ///
 /// `None` if the object does not convert to `to`: it is of that kind
 /// already, it is a line and `to` is a satin (the outline type of a line
-/// sews it as a column), or it is another kind of object.
+/// sews it as a column), it is a fill that no satin column sews well (it
+/// would be a fill again, with the current settings in place of its own),
+/// or it is another kind of object.
 pub fn rebuild(kind: &ObjectKind, to: ConvertTo, current: &CurrentProperties) -> Option<Vec<ObjectKind>> {
     let path = match (kind, to) {
         (ObjectKind::Fill { .. }, ConvertTo::Satin | ConvertTo::Outline)
@@ -176,7 +178,8 @@ pub fn rebuild(kind: &ObjectKind, to: ConvertTo, current: &CurrentProperties) ->
     // The areas are closed, so no column is made along a center line and
     // its width is not used.
     let made = from_vector(&path, to, current, 0.0);
-    (!made.is_empty()).then_some(made)
+    let column = made.iter().any(|k| matches!(k, ObjectKind::Satin { .. }));
+    (!made.is_empty() && (column || to != ConvertTo::Satin)).then_some(made)
 }
 
 /// The satin object for one closed shape and its holes (see the module
@@ -634,7 +637,7 @@ mod tests {
             let pts: Vec<Point> = (0..72)
                 .map(|i| {
                     let a = (5.0 * f64::from(i)).to_radians();
-                    p(r * a.cos(), r * a.sin())
+                    p(r * emb_geom::math::cos(a), r * emb_geom::math::sin(a))
                 })
                 .collect();
             Path::polygon(&pts)
@@ -663,7 +666,7 @@ mod tests {
             let pts: Vec<Point> = (0..72)
                 .map(|i| {
                     let a = (5.0 * f64::from(i)).to_radians();
-                    p(r * a.cos(), r * a.sin())
+                    p(r * emb_geom::math::cos(a), r * emb_geom::math::sin(a))
                 })
                 .collect();
             Path::polygon(&pts)
@@ -692,6 +695,27 @@ mod tests {
             Some([ObjectKind::Running { .. }])
         ));
         assert!(rebuild(&fill, ConvertTo::Fill, &c).is_none());
+        // A fill that no column sews well (an E) stays as it is.
+        let e = Path::polygon(&[
+            p(20.0, 15.0),
+            p(80.0, 15.0),
+            p(80.0, 30.0),
+            p(40.0, 30.0),
+            p(40.0, 42.0),
+            p(70.0, 42.0),
+            p(70.0, 57.0),
+            p(40.0, 57.0),
+            p(40.0, 70.0),
+            p(80.0, 70.0),
+            p(80.0, 85.0),
+            p(20.0, 85.0),
+        ]);
+        let e_fill = ObjectKind::Fill {
+            outer: e,
+            holes: Vec::new(),
+            params: c.fill.clone(),
+        };
+        assert!(rebuild(&e_fill, ConvertTo::Satin, &c).is_none());
         // A line makes a fill of its closed shape, and no satin.
         let line = ObjectKind::Running {
             path: circle(10.0),

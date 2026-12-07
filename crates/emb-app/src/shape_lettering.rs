@@ -45,6 +45,8 @@ type Made = Option<Vec<Vec<(Point, ShapeLetters)>>>;
 
 /// A conversion that runs.
 pub struct ShapesJob {
+    /// The design (tab) of the shapes: the result goes only there.
+    doc_id: u64,
     parts: Vec<Part>,
     /// The letters that the engine found (0 while it looks for them), and
     /// the letters that are made.
@@ -86,7 +88,10 @@ fn color_of(o: &DesignObject) -> Color {
 impl AppState {
     /// Starts Lettering from Shapes on the selected fills and vectors.
     pub fn start_lettering_from_shapes(&mut self) {
-        if self.shapes_job.is_some() {
+        if let Some(job) = &self.shapes_job {
+            if job.doc_id != self.doc_id {
+                self.message = tr("Lettering from Shapes is working on another design tab.").into();
+            }
             return;
         }
         let d = self.doc.design();
@@ -126,6 +131,7 @@ impl AppState {
             tx.send(make(&shapes, &t, &n, &s)).ok();
         });
         self.shapes_job = Some(ShapesJob {
+            doc_id: self.doc_id,
             parts,
             total,
             done,
@@ -140,6 +146,20 @@ impl AppState {
         let Some(job) = &self.shapes_job else {
             return false;
         };
+        // The job of another tab waits for its tab (it shows no window
+        // here); the job of a closed tab stops.
+        if job.doc_id != self.doc_id {
+            if !self.tabs.iter().flatten().any(|s| s.doc_id == job.doc_id) {
+                job.stop.store(true, Ordering::Relaxed);
+                self.shapes_job = None;
+            }
+            return false;
+        }
+        // The Lettering window changes the design as one merged step while
+        // it is open: the result waits, so Cancel can still take it back.
+        if self.lettering_dialog.is_some() && !wait {
+            return true;
+        }
         let made = if wait {
             job.result.recv().ok()
         } else {

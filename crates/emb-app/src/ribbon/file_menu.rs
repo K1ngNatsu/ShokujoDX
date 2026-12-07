@@ -5,10 +5,12 @@
 //! says what it does; at the bottom, Options and Exit. When the menu
 //! opens, the right side shows the recent designs.
 //!
-//! A click on New, Open, Save or Close does that command at once. A group
-//! shows its commands when the pointer stops on it, or goes over it up or
-//! down; a pointer that goes to the right, to a command, does not change
-//! the group.
+//! A click on New, Open, Save or Close does that command at once when the
+//! pointer is on it; with a keyboard or a touch screen (no pointer that
+//! stops on it), the first click shows its commands and the second does
+//! the command. A group shows its commands when the pointer stops on it,
+//! or goes over it up or down; a pointer that goes to the right, to a
+//! command, does not change the group.
 
 use super::*;
 
@@ -180,7 +182,10 @@ pub fn open_file_menu(ctx: &egui::Context, page: FilePage) {
 
 /// The menu shows the recent designs again when it opens next.
 pub(super) fn forget_page(ctx: &egui::Context) {
-    ctx.data_mut(|d| d.remove::<FilePage>(page_key()));
+    ctx.data_mut(|d| {
+        d.remove::<FilePage>(page_key());
+        d.remove::<FilePage>(page_key().with("press"));
+    });
 }
 
 /// The File menu.
@@ -188,6 +193,13 @@ pub(super) fn file_menu(ui: &mut egui::Ui, st: &mut AppState) {
     let ctx = ui.ctx().clone();
     let s = SelInfo::of(st);
     let mut page = ctx.data(|d| d.get_temp::<FilePage>(page_key())).unwrap_or_default();
+    // The page when the pointer went down: on a touch screen, the pointer
+    // comes to a group in the same frame as the press.
+    let press_key = page_key().with("press");
+    if ui.input(|i| i.pointer.any_pressed()) {
+        ctx.data_mut(|d| d.insert_temp(press_key, page));
+    }
+    let at_press = ctx.data(|d| d.get_temp::<FilePage>(press_key));
     let mut close = false;
     let height = (GROUP_H * FILE_GROUPS.len() as f32).max(MIN_H);
     ui.horizontal_top(|ui| {
@@ -195,13 +207,22 @@ pub(super) fn file_menu(ui: &mut egui::Ui, st: &mut AppState) {
             ui.set_width(GROUPS_W);
             ui.spacing_mut().item_spacing.y = 0.0;
             for g in &FILE_GROUPS {
+                // A click on a group whose commands did not show before the
+                // click (a keyboard, a touch screen) shows them; the next
+                // click does its command.
+                let before = page;
                 let r = group_button(ui, g, page == g.page);
                 if r.hovered() && page != g.page && !goes_right(ui) {
                     page = g.page;
                 }
                 if r.clicked() {
+                    let shown = if r.clicked_by(egui::PointerButton::Primary) {
+                        at_press == Some(g.page)
+                    } else {
+                        before == g.page
+                    };
                     page = g.page;
-                    if let Some(cmd) = g.main.filter(|c| st.can(*c, &s)) {
+                    if let Some(cmd) = g.main.filter(|c| shown && st.can(*c, &s)) {
                         st.run(cmd, &ctx);
                         close = true;
                     }

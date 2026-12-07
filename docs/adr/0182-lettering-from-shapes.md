@@ -105,3 +105,21 @@ the Auto stitch all work on the outline.
   shows the text or the font of lettering uses `Lettering::from_shapes`.
 - A new part of `ShapeLetters` with coordinates needs its check in
   `project::out_of_range`.
+- The audit of 2026-12-07:
+  - Made italic slants each letter about its baseline
+    (`ShapeLetter::baseline`), not about the bottom of its box, so a
+    letter with a descender stays at its place.
+  - A mark that overlaps its letter (a cedilla drawn into the C) is one
+    area with it (`region::without_overlaps`, each outer ring one way and
+    each hole the other way); by the even-odd rule the overlap was a hole.
+    A mark that does not overlap keeps its rings.
+  - The size check of stitch objects (`emb_stitch::too_large`) leaves the
+    kept shapes out: their capital height is a size that the letters
+    have already, as the height of lettering (the audit of P20).
+  - `emb-cli mcp` lays such lettering out with `relayout_shapes` after a
+    change of its settings, refuses a text or a font for it, and does not
+    show its shapes, text or font as settings.
+  - Known limits: the baseline of a line is the middle of the bottoms of
+    its letters, so in a word where most letters have descenders ("egg")
+    it is the line of the descenders and the capital height is too large;
+    a comma under the line can be a line of its own (one more trim).

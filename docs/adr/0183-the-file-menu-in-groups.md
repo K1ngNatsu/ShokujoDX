@@ -18,8 +18,12 @@ read the whole list to find a command.
 1. **Groups at the left** (`emb-app/src/ribbon/file_menu.rs`,
    `FILE_GROUPS`): New, Open, Save, Import, Export, Send, Print, Manage
    and Close, each a large button with an icon and an arrow. A click on
-   New, Open, Save or Close does that command at once; the other groups
-   only show their commands.
+   New, Open, Save or Close does that command at once when its commands
+   showed before the press of the pointer; the other groups only show
+   their commands. With a keyboard or a touch screen (the pointer comes
+   to the group with the press), the first click shows the commands of
+   the group, and the second does its command, so Close All and the other
+   commands of the group can be reached (the audit of 2026-12-07).
 2. **A page at the right** with the name of the group and its commands.
    Each command has its icon, its name (the name of the old list, so the
    help still finds "File > Item"), its keys, and a line under the name

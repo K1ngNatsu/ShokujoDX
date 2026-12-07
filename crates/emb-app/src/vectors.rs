@@ -171,12 +171,21 @@ impl AppState {
                 ObjectKind::Vector { path, style } => {
                     Some((o.id, from_vector(path, to, &current, width), to.color(style)))
                 }
+                // The objects made from a sketch follow it (ADR 0076), and
+                // a selected sketch makes its own objects above.
+                _ if sketches > 0 || design.sketch_for(o.id).is_some() => None,
                 k => rebuild(k, to, &current).map(|kinds| (o.id, kinds, None)),
             })
             .filter(|(_, kinds, _)| !kinds.is_empty())
             .collect();
         if work.is_empty() {
-            if sketches == 0 {
+            let fills = self.selected_count(|k| matches!(k, ObjectKind::Fill { .. })) > 0;
+            if sketches == 0 && to == ConvertTo::Satin && fills {
+                self.message = tr(
+                    "No satin column sews the selected fills well, so they stay as they are. The satin stitch type of a fill sews it at one angle.",
+                )
+                .into();
+            } else if sketches == 0 {
                 self.message = match to {
                     ConvertTo::Fill => tr("Select vectors with closed shapes, satin columns or lines first."),
                     ConvertTo::Satin => tr("Select vectors or fills first."),

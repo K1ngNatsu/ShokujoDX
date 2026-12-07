@@ -581,4 +581,19 @@ fn the_file_menu_shows_the_commands_of_a_group() {
     r.click("File");
     r.frame(vec![]);
     assert!(has("rose.embproj") && !has("My Assets…"));
+    // A press with no pointer on it first (a touch screen, a keyboard):
+    // the first click on Close shows its commands, so Close All can be
+    // reached; it does not close the design.
+    let close = r.rect("File > Close").center();
+    let tap = |pressed| Event::PointerButton {
+        pos: close,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    r.frame(vec![Event::PointerMoved(close), tap(true)]);
+    r.frame(vec![tap(false)]);
+    r.frame(vec![]);
+    assert!(has("Close All"), "the page of Close shows");
+    assert!(has("File > Close"), "the menu is open");
 }

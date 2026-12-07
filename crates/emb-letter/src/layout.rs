@@ -264,7 +264,14 @@ fn shapes_layout(l: &Lettering, src: &ShapesSource) -> (Vec<Letter>, Option<BBox
         }
         let frame = Transform::translate(shape.at.x * k, shape.at.y * k);
         let center = b.center() * k;
-        let t = edit.map_or(Transform::IDENTITY, |e| e.transform(center)).then(frame);
+        let mut t = edit.map_or(Transform::IDENTITY, |e| e.transform(center)).then(frame);
+        if l.italic {
+            // `letter_parts` slants about y = 0, the bottom of the box of
+            // the letter: the letters with descenders slant about their
+            // baseline as the other letters do.
+            let slant = style::italic().c;
+            t = Transform::translate(-slant * shape.baseline * k, 0.0).then(t);
+        }
         for q in &mut parts {
             q.transform(&t);
         }

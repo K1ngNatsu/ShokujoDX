@@ -180,10 +180,13 @@ pub fn too_large(obj: &DesignObject) -> bool {
         // sizes that the letters have already: the height, the spacing, the
         // kerning and the underline are in the outline of the letters, and
         // the trim length is not a size. With them, lettering 1 m high was
-        // refused when it was wider than 1 m (the audit of P20).
+        // refused when it was wider than 1 m (the audit of P20). The shapes
+        // of lettering from shapes are also in the outline of the letters
+        // (their capital height is a size, and the settings of their
+        // columns are the settings of the lettering).
         ObjectKind::Lettering(l) => serde_json::to_value(l).map(|mut v| {
             if let Some(m) = v.as_object_mut() {
-                for key in ["height_mm", "letter_spacing_mm", "trim_over_mm", "underline"] {
+                for key in ["height_mm", "letter_spacing_mm", "trim_over_mm", "underline", "shapes"] {
                     m.remove(key);
                 }
                 for edit in m.get_mut("edits").and_then(|e| e.as_array_mut()).into_iter().flatten() {
@@ -1882,6 +1885,33 @@ mod tests {
         assert!(!lettering(1000.0, 2200.0, 0.2));
         assert!(lettering(1000.0, 3100.0, 0.2), "larger than 3 m");
         assert!(lettering(20.0, 50.0, 1e9), "a wrong pull compensation of a letter");
+    }
+
+    #[test]
+    fn lettering_from_shapes_is_measured_by_its_letters() {
+        // The audit of 2026-12-07: the capital height of the kept shapes
+        // counted as a margin round the letters, as the height did in P20.
+        let lettering = |height: f64, width: f64| {
+            let shapes = emb_model::ShapeLetters {
+                height_mm: height,
+                stroke_mm: 0.1 * height,
+                letters: vec![],
+            };
+            let mut l = emb_model::Lettering::of_shapes(shapes, Point::ZERO);
+            l.letters.push(emb_model::Letter {
+                parts: vec![ObjectKind::Fill {
+                    outer: Path::rect(emb_geom::BBox::new(Point::ZERO, Point::new(width, height))),
+                    holes: vec![],
+                    params: FillParams::default(),
+                }],
+                ..Default::default()
+            });
+            let mut d = Design::new("t");
+            let id = d.add_object(ThreadId(0), ObjectKind::Lettering(Box::new(l)));
+            too_large(d.object(id).unwrap())
+        };
+        assert!(!lettering(1000.0, 2200.0));
+        assert!(lettering(1000.0, 3100.0), "larger than 3 m");
     }
 
     #[test]

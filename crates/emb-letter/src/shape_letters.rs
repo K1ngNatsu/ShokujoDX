@@ -254,8 +254,16 @@ fn with_marks(regions: Vec<Region>) -> Vec<Letter> {
         match island.or(best) {
             Some((i, _)) => {
                 let l = &mut letters[i];
+                let touch = l.bbox.intersects(&r.bbox);
                 l.bbox = l.bbox.union(r.bbox);
-                l.rings.extend(r.rings);
+                match touch.then(|| overlap(&l.rings, &r)).flatten() {
+                    // A mark drawn into its letter: one area.
+                    Some(one) => {
+                        l.main_rings = one.len();
+                        l.rings = one;
+                    }
+                    None => l.rings.extend(r.rings),
+                }
             }
             None => letters.push(Letter {
                 main_rings: r.rings.len(),
@@ -369,6 +377,48 @@ fn capital_height(lines: &[(f64, Vec<&Letter>)], small: &dyn Fn(&Letter) -> bool
     };
     let tall: Vec<f64> = heights.iter().copied().filter(|&h| h > TALL * middle).collect();
     tall.get(tall.len() / 2).copied().unwrap_or(middle)
+}
+
+/// The rings of `letter` and of the region `mark` as one area, if they
+/// overlap (a cedilla drawn into its letter, the audit of 2026-12-07: by
+/// the even-odd rule the overlap was a hole, and the part of the mark out
+/// of the letter was lost in a fill). `None` if they do not overlap: then
+/// the rings stay as they are. Each outer ring goes one way and each hole
+/// the other way, so the nonzero rule of `without_overlaps` joins them.
+fn overlap(letter: &[Vec<Point>], mark: &Region) -> Option<Vec<Vec<Point>>> {
+    let mut rings: Vec<Vec<Point>> = Vec::new();
+    for (outer, holes) in crate::glyph::regions(letter)
+        .into_iter()
+        .chain([(mark.rings[0].clone(), mark.rings[1..].to_vec())])
+    {
+        rings.push(turned(outer, true));
+        rings.extend(holes.into_iter().map(|h| turned(h, false)));
+    }
+    let one = region::without_overlaps(&rings);
+    let before = area_of(letter) + mark.area;
+    (area_of(&one) < before - OVERLAP_PART * mark.area).then_some(one)
+}
+
+/// A mark overlaps its letter when the area of both is smaller than the
+/// sum of their areas by more than this part of the area of the mark.
+const OVERLAP_PART: f64 = 0.001;
+
+/// `ring` with a positive signed area (`outer`) or a negative one.
+fn turned(mut ring: Vec<Point>, outer: bool) -> Vec<Point> {
+    if (region::ring_signed_area(&ring) > 0.0) != outer {
+        ring.reverse();
+    }
+    ring
+}
+
+/// The area of rings by the even-odd rule.
+fn area_of(rings: &[Vec<Point>]) -> f64 {
+    crate::glyph::regions(rings)
+        .iter()
+        .map(|(outer, holes)| {
+            region::ring_signed_area(outer).abs() - holes.iter().map(|h| region::ring_signed_area(h).abs()).sum::<f64>()
+        })
+        .sum()
 }
 
 /// The middle of the area of rings (outer rings and holes, the even-odd

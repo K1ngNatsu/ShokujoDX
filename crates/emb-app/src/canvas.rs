@@ -316,7 +316,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
             && let Some(id) = pick(st, st.view.to_mm(rect, pos))
             && matches!(
                 st.doc.design().object(id).map(|o| &o.kind),
-                Some(emb_model::ObjectKind::Lettering(_))
+                Some(emb_model::ObjectKind::Lettering(l)) if !l.from_shapes()
             )
         {
             st.selection.set(id);

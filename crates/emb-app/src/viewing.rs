@@ -52,16 +52,19 @@ impl ViewFilter {
         self.threads.is_some() || self.objects.is_some() || !self.hidden.is_empty()
     }
 
-    /// Shows `o` again: it is not hidden, it is one of the objects that
-    /// show (Hide Others), and its thread is one of the threads that show
-    /// (view by color).
-    pub fn show(&mut self, o: &DesignObject) {
+    /// Shows `o` of design `d` again, and no other object: it is not
+    /// hidden, and it is one of the objects that show (Hide Others). If its
+    /// color does not show (view by color), the objects that show now
+    /// become the objects that show, with `o`, in place of the colors.
+    pub fn show(&mut self, d: &emb_model::Design, o: &DesignObject) {
         self.hidden.remove(&o.id);
+        if self.threads.as_ref().is_some_and(|t| !t.contains(&o.thread)) {
+            let shown: BTreeSet<ObjectId> = d.objects().iter().filter(|x| self.shows(x)).map(|x| x.id).collect();
+            self.threads = None;
+            self.objects = Some(shown);
+        }
         if let Some(ids) = &mut self.objects {
             ids.insert(o.id);
-        }
-        if let Some(threads) = &mut self.threads {
-            threads.insert(o.thread);
         }
     }
 
@@ -489,6 +492,30 @@ mod tests {
         h.st.selection.set_all(others);
         h.st.hide_selection();
         assert!(h.st.view_filter.hidden.len() + 2 >= h.st.doc.design().objects().len());
+        // View by color: showing one object of a hidden color shows that
+        // object, not all the objects of its color.
+        let d = h.st.doc.design().clone();
+        let first_thread = d.object(first).unwrap().thread;
+        let same: Vec<emb_model::ObjectId> = d
+            .objects()
+            .iter()
+            .filter(|o| o.thread != first_thread)
+            .map(|o| o.id)
+            .collect();
+        let other_thread = d.object(same[0]).unwrap().thread;
+        let twins = d.objects().iter().filter(|o| o.thread == other_thread).count();
+        assert!(twins >= 2, "the sample design has a color with two objects");
+        h.st.view_filter = ViewFilter {
+            threads: Some([first_thread].into_iter().collect()),
+            ..Default::default()
+        };
+        h.st.selection.set(same[0]);
+        h.st.hide_selection();
+        let f = &h.st.view_filter;
+        assert!(f.threads.is_none());
+        let shown = d.objects().iter().filter(|o| f.shows(o)).count();
+        let first_color = d.objects().iter().filter(|o| o.thread == first_thread).count();
+        assert_eq!(shown, first_color + 1);
     }
 
     #[test]

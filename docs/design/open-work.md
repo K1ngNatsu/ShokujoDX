@@ -4,7 +4,7 @@ Date: 2026-11-24 (after the audit of P21 and the release of v0.5.0;
 ideas from zigzag added on 2026-11-25, and phase P22 made of them; made
 current by the audit of the work after P22 and the releases of v0.6.0,
 2026-11-26, and v0.6.1, 2026-11-27, by the audit of P23, 2026-12-07, and
-by the owner's requests of 2026-12-07) ·
+by the owner's requests of 2026-12-07 and the audit of that day) ·
 Status: Reference. One list of all the work that is not finished: from
 the roadmap, the plans of the phases, the audits and the inventory
 (`docs/design/feature-inventory.md`).
@@ -152,6 +152,18 @@ The details are in the roadmap ("Audit of the work after P22").
   test); a user with another Japanese font clicks **Skip** at that step.
 - The search of the Clipart panel finds a translated name only as one
   part of the search text (words in English: each word).
+
+### Left by the audit of the work of 2026-12-07
+
+The details are in the roadmap ("Audit of the work of 2026-12-07").
+
+- Lettering from shapes: in a word where most letters have descenders
+  ("egg"), the baseline is the line of the descenders and the capital
+  height is too large; a comma under the line can be a line of its own
+  (one more trim). Both come from the measure of the baseline (the
+  middle of the bottoms of the letters; ADR 0182).
+- To Satin of a fill whose hole crosses or is out of its outer ring
+  gives two satins that overlap (ADR 0184).
 
 ### Ideas from zigzag (2026-11-25)
 

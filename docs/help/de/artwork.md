@@ -64,9 +64,10 @@ Linie neu aus ihrer Form, als eine andere Art. Das neue Objekt bekommt
 den Faden und den Platz in der Stickreihenfolge des alten Objekts und die
 aktuellen Einstellungen seiner Art:
 
-- **Zu Satin** mit Füllungen: Jede Füllung wird zu einem Satin, wie eine
-  geschlossene Form. Ein Ring wird zu einer Ringsäule, mit ihren Stichen
-  quer über den Ring von Rand zu Rand. Die Stichart Satin einer Füllung
+- **Zu Satin** mit Füllungen: Jede Füllung wird zu einer Satinsäule, wie
+  eine geschlossene Form. Ein Ring wird zu einer Ringsäule, mit ihren
+  Stichen quer über den Ring von Rand zu Rand. Eine Füllung, die keine
+  Satinsäule gut stickt, bleibt, wie sie ist. Die Stichart Satin einer Füllung
   stickt alle ihre Stiche in einem Winkel: In den Objekteigenschaften hat
   eine Füllung mit dieser Stichart auch eine Schaltfläche **Zu Satin**.
 - **Zu Füllung** mit Satinsäulen und Linien: eine Füllung der Form.

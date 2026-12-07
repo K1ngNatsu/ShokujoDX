@@ -241,6 +241,63 @@ objects are hidden (tests `viewing::tests::alt_v_hides_the_selection_on_screen_o
 
 Open: the owner tries them in the program.
 
+## Audit of the work of 2026-12-07
+
+A check of the four commits of the day (P23 Milestones 1 to 3,
+Milestone 4 with the audit of P23, the owner's three requests and the
+Alt+V fix) before they go to GitHub: two
+reviews of the code (the app, the engine), a probe of Convert on fills,
+satin columns and lines of hard shapes, the pictures of the windows (712
+pictures in four languages, no fault), the rules of the spec and the
+documents against the code.
+
+**Fixed.**
+
+- Lettering from shapes in the app: a change in Object Properties put
+  its empty font in place of the last font of the user; a double-click
+  opened the Lettering window on it; Lettering on Line removed the line
+  and did not move the letters (now a message says that it keeps the
+  places of its letters); the Underline button did nothing (it is not
+  shown now).
+- The job of Lettering from Shapes: it waits while the Lettering window
+  previews a change (else Cancel did not take the preview back), and it
+  stops when its design tab is closed (a job of another tab gives a
+  message, not a second job).
+- Convert: To Satin on a fill that no column sews well made the fill
+  again with the current settings and a new id; now it stays as it is,
+  with a message about the satin stitch type (ADR 0184). The made
+  objects of a sketch do not convert with the sketch (two objects of one
+  region before).
+- The eye of a hidden object in the Sequence panel shows that object,
+  also when View by Color hid it (before, its whole color came back).
+- The File menu with a keyboard or a touch screen: the first click on
+  New, Open, Save or Close shows its commands, so Close All and the other
+  commands of the group can be reached (ADR 0183).
+- The engine: made italic slants each letter from shapes about its
+  baseline (a "g" moved 1 mm); a mark that overlaps its letter is one
+  area with it (by the even-odd rule the overlap was a hole); the size
+  check of stitch objects does not count the capital height of the kept
+  shapes (lettering from shapes 1 m high was refused when it was wider
+  than 1 m, as in the audit of P20); `emb-cli mcp` changes the settings
+  of lettering from shapes (each change was refused) and does not show
+  its shapes (ADR 0182).
+
+**Measured.** Convert of 9 hard objects to each kind (an empty fill, a
+ring of 20,000 points, a ring with 40 holes, a hole out of its outer
+ring, a ring of 0.04 mm, a thin crescent, a satin of one point, an empty
+satin, an open line): no panic, at most 0.17 s (the ring of 20,000
+points). A fill that no column sews well stays as it is.
+
+**Clean.** No names of closed-source programs; the new texts are in the
+four languages; the help topics and their translations have the same
+blocks; `emb_geom::math` for the trig functions of the engine.
+
+**Open (known limits).** In a word where most letters have descenders
+("egg"), the baseline of lettering from shapes is the line of the
+descenders, and a comma under the line can be a line of its own (ADR
+0182). A fill whose hole crosses or is out of its outer ring becomes two
+satins that overlap (ADR 0184).
+
 ## Audit of the work after P22 (2026-11-26)
 
 A check of the 14 commits after the audit of P22 that are not on GitHub

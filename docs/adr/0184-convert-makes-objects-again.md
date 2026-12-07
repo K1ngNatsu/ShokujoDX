@@ -24,12 +24,18 @@ go across the ring.
    and the place in the sew order of the old object; a linked object
    changes in place and keeps its link (one object for one).
    - To Satin: fills (a ring becomes a ring column, a long shape a
-     turning column; a shape that no column sews well stays a fill with
-     the satin stitch type, as for a vector).
+     turning column). A fill that no column sews well (`sews_well`)
+     stays as it is, and a message tells about the satin stitch type: a
+     vector of that shape gets a fill with the satin stitch type, but
+     for a fill that is only a change of its stitch type, not a column
+     (the audit of 2026-12-07).
    - To Fill: satin columns and lines.
    - To Outline: fills and satin columns.
    - A line does not convert to a satin: its outline type sews it as a
      column (ADR 0022). An object of the kind already does not change.
+   - The made objects of a sketch (ADR 0076) and a selected sketch do
+     not convert: Convert of a sketch makes objects from its curves, and
+     a made object keeps its link to the sketch.
 2. **The stitch type stays a setting.** The Satin fill type still sews a
    fill at one angle (a stripe, a band). When the user picks it (the
    ribbon) the message tells about Artwork > Convert > To Satin, and
@@ -45,3 +51,7 @@ go across the ring.
 - The settings of the old object (for example its fill angle) do not go
   to the new kind; the new object has the current settings, as after a
   conversion of a vector.
+- Known limit (the audit of 2026-12-07): a fill whose hole crosses its
+  outer ring (a crescent drawn as a circle with a hole that goes out of
+  it) or is out of it becomes two satins that overlap, as a vector of
+  that shape does.

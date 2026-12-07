@@ -1992,7 +1992,7 @@ fn object_value(d: &Design, id: ObjectId) -> Value {
 }
 
 /// The settings of lettering that the layout makes (not for the agent).
-const LAID_OUT: [&str; 5] = ["letters", "edits", "placement", "envelope_box", "range_mm"];
+const LAID_OUT: [&str; 6] = ["letters", "edits", "placement", "envelope_box", "range_mm", "shapes"];
 
 /// All the settings of `kind` (of lettering also what the layout makes).
 fn all_settings(kind: &ObjectKind) -> Option<Value> {
@@ -2013,9 +2013,14 @@ fn shown_settings(kind: &ObjectKind) -> Value {
     let Some(mut v) = all_settings(kind) else {
         return Value::Null;
     };
-    if let (ObjectKind::Lettering(_), Some(m)) = (kind, v.as_object_mut()) {
+    if let (ObjectKind::Lettering(l), Some(m)) = (kind, v.as_object_mut()) {
         for k in LAID_OUT {
             m.remove(k);
+        }
+        // Lettering from shapes has no text and no font (ADR 0182).
+        if l.from_shapes() {
+            m.remove("text");
+            m.remove("font");
         }
     }
     v
@@ -2068,6 +2073,15 @@ fn with_settings(kind: &ObjectKind, patch: &Map<String, Value>) -> Result<Object
         return Err(format!("a {} has no settings that the tools change", kind.type_name()));
     };
     let lettering = matches!(kind, ObjectKind::Lettering(_));
+    // Lettering from shapes has no text and no font (ADR 0182).
+    if let ObjectKind::Lettering(l) = kind
+        && l.from_shapes()
+        && let Some(k) = ["text", "font"].into_iter().find(|k| patch.contains_key(*k))
+    {
+        return Err(format!(
+            "lettering from shapes has no `{k}`: its letters are the shapes of a logo"
+        ));
+    }
     // The font of lettering by its name, as add_lettering takes it.
     let mut patch = patch.clone();
     if lettering && let Some(Value::String(name)) = patch.get("font").cloned() {
@@ -2100,6 +2114,9 @@ fn with_settings(kind: &ObjectKind, patch: &Map<String, Value>) -> Result<Object
     let mut new = kind.clone();
     put_settings(&mut new, Value::Object(all)).map_err(|e| format!("these settings do not fit: {e}"))?;
     if let ObjectKind::Lettering(l) = &mut new {
+        if emb_letter::relayout_shapes(l) {
+            return Ok(new);
+        }
         if l.text.chars().count() > MAX_TEXT_CHARS {
             return Err(format!("`text` has more than {MAX_TEXT_CHARS} characters"));
         }
@@ -2316,6 +2333,40 @@ mod tests {
         let id = r["structuredContent"]["added"].clone();
         let r = call("set_settings", json!({"ids": [id], "settings": {"text": long}}));
         assert_eq!(r["isError"], true, "{r}");
+    }
+
+    /// Lettering from shapes takes its settings (the audit of 2026-12-07:
+    /// each change was refused, as the tools looked for its font), but not
+    /// a text or a font, and its shapes are not settings.
+    #[test]
+    fn lettering_from_shapes_takes_settings() {
+        let mut s = Session::new();
+        s.doc = Document::new(crate::corpus::build("lettering-from-shapes").unwrap());
+        let id = s.doc.design().objects()[0].id.0;
+        let height = |s: &Session| match &s.doc.design().objects()[0].kind {
+            ObjectKind::Lettering(l) => (l.height_mm, l.letters.len(), l.from_shapes()),
+            _ => unreachable!(),
+        };
+        let (h, n, shapes) = height(&s);
+        assert!(shapes && n > 0);
+        let shown = shown_settings(&s.doc.design().objects()[0].kind);
+        assert!(
+            shown.get("text").is_none() && shown.get("shapes").is_none() && shown.get("height_mm").is_some(),
+            "{shown}"
+        );
+        let call = |s: &mut Session, settings: Value| {
+            let m = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": "set_settings", "arguments": {"ids": [id], "settings": settings}}});
+            s.handle(&m).unwrap()["result"].clone()
+        };
+        let r = call(&mut s, json!({"height_mm": 2.0 * h, "italic": true}));
+        assert_eq!(r["isError"], false, "{r}");
+        assert_eq!(height(&s), (2.0 * h, n, true));
+        for bad in [json!({"text": "AB"}), json!({"font": "Lato"}), json!({"shapes": null})] {
+            let r = call(&mut s, bad.clone());
+            assert_eq!(r["isError"], true, "{bad}: {r}");
+        }
+        assert_eq!(height(&s), (2.0 * h, n, true));
     }
 
     /// Wrong calls that the audit of 2026-11-26 found: a color with a

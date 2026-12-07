@@ -60,9 +60,10 @@ The three commands also make a fill, a satin column or a line again from
 its shape, as another kind. The new object takes the thread and the place
 in the sew order of the old one, and the current settings of its kind:
 
-- **To Satin** with fills: each fill becomes a satin as a closed shape
-  does. A ring becomes a ring column, with its stitches across the ring
-  from edge to edge. The satin stitch type of a fill sews all its
+- **To Satin** with fills: each fill becomes a satin column as a closed
+  shape does. A ring becomes a ring column, with its stitches across the
+  ring from edge to edge. A fill that no satin column sews well stays as
+  it is. The satin stitch type of a fill sews all its
   stitches at one angle: in Object Properties, a fill with that type has
   a **To Satin** button too.
 - **To Fill** with satin columns and lines: a fill of the shape.

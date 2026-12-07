@@ -66,9 +66,10 @@ o una línea a partir de su forma, como otro tipo. El objeto nuevo recibe
 el hilo y el lugar en el orden de bordado del objeto anterior, y los
 ajustes actuales de su tipo:
 
-- **A satén** con rellenos: cada relleno pasa a ser un satén, como una
-  forma cerrada. Un anillo pasa a ser una columna en anillo, con sus
-  puntadas a través del anillo de borde a borde. El tipo de puntada satén
+- **A satén** con rellenos: cada relleno pasa a ser una columna de satén,
+  como una forma cerrada. Un anillo pasa a ser una columna en anillo, con
+  sus puntadas a través del anillo de borde a borde. Un relleno que
+  ninguna columna de satén cose bien se queda como está. El tipo de puntada satén
   de un relleno borda todas sus puntadas en un solo ángulo: en
   Propiedades del objeto, un relleno con ese tipo también tiene un botón
   **A satén**.

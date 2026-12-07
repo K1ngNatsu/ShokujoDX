@@ -828,6 +828,14 @@ impl AppState {
     pub fn lettering_on_line(&mut self) {
         let d = self.doc.design();
         let objs: Vec<_> = self.selection.ids().iter().filter_map(|id| d.object(*id)).collect();
+        // Lettering from shapes keeps the places of its letters: no baseline.
+        if objs
+            .iter()
+            .any(|o| matches!(&o.kind, ObjectKind::Lettering(l) if l.from_shapes()))
+        {
+            self.message = tr("Lettering from shapes keeps the places of its letters: it cannot go on a line.").into();
+            return;
+        }
         let lettering = objs.iter().find_map(|o| match &o.kind {
             ObjectKind::Lettering(l) => Some((o.id, (**l).clone())),
             _ => None,
@@ -859,6 +867,10 @@ impl AppState {
                 self.pick = None;
                 self.put_on_line(l, line);
             }
+            (Pick::LetteringFor(_), Some((_, ObjectKind::Lettering(l)))) if l.from_shapes() => {
+                self.message =
+                    tr("Lettering from shapes keeps the places of its letters: it cannot go on a line.").into()
+            }
             (Pick::LetteringFor(line), Some((l, ObjectKind::Lettering(_)))) => {
                 self.pick = None;
                 self.put_on_line(l, line);
@@ -887,6 +899,9 @@ impl AppState {
         else {
             return;
         };
+        if l.from_shapes() {
+            return;
+        }
         let (mut l, path) = ((**l).clone(), path.clone());
         let Some(inv) = l.placement.inverse() else { return };
         l.baseline = Baseline::Path {
@@ -942,7 +957,10 @@ impl AppState {
 
     /// Opens the Lettering window for lettering object `id` (double-click).
     pub fn edit_lettering(&mut self, id: ObjectId) {
-        if let Some(ObjectKind::Lettering(l)) = self.doc.design().object(id).map(|o| &o.kind) {
+        // Lettering from shapes has no text or font to edit (ADR 0182).
+        if let Some(ObjectKind::Lettering(l)) = self.doc.design().object(id).map(|o| &o.kind)
+            && !l.from_shapes()
+        {
             self.fonts.start_scan();
             let d = LetteringDialog::for_object(id, l);
             self.open_lettering_dialog(d);
@@ -2041,7 +2059,10 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
     if n.letters.is_empty() {
         st.message = crate::i18n::fill("{} has none of these characters.", &[&(n.font.label())]);
     }
-    st.letter_font = n.font.clone();
+    // Lettering from shapes has no font: the last font of the user stays.
+    if !shapes {
+        st.letter_font = n.font.clone();
+    }
     st.letter_height = n.height_mm;
     st.doc.edit_merged(tr("Change lettering"), key.clone(), |d| {
         if let Some(o) = d.object_mut(id) {
@@ -2151,7 +2172,11 @@ fn style_ui(ui: &mut egui::Ui, st: &AppState, n: &mut Lettering, drag: &mut bool
         {
             want_italic = !italic;
         }
+        // Lettering from shapes has no lines of text, so no underline.
         let on = n.underline.is_some();
+        if n.from_shapes() {
+            return;
+        }
         let u = ui.selectable_label(on, egui::RichText::new("U").underline());
         if crate::a11y::named(u, tr("Underline"))
             .on_hover_text(tr("Underline: a satin bar under each line of text."))
