@@ -155,6 +155,21 @@ struct Letter {
     bbox: BBox,
 }
 
+/// A ring that the letters can use: three points or more, real numbers,
+/// and an area of at least [`MIN_AREA_MM2`].
+fn ring_ok(r: &[Point]) -> bool {
+    r.len() >= 3
+        && r.iter().all(|p| p.x.is_finite() && p.y.is_finite())
+        && region::ring_signed_area(r).abs() >= MIN_AREA_MM2
+}
+
+/// `true` if a shape with these rings can be a letter or a part of one.
+/// A shape with no area (a line, a speck, a ring that crosses itself so
+/// that its parts cancel) is not: Lettering from Shapes leaves it as it is.
+pub fn usable(rings: &[Vec<Point>]) -> bool {
+    rings.iter().any(|r| ring_ok(r))
+}
+
 /// The letters of `shapes` (each the rings of one shape, in mm in the
 /// design, Y down; the rings of a shape are outer rings and holes, by the
 /// even-odd rule) in groups of about the same size, largest first. Each
@@ -163,12 +178,7 @@ pub fn find_letters(shapes: &[Vec<Vec<Point>>]) -> Vec<FoundGroup> {
     let mut regions: Vec<Region> = shapes
         .iter()
         .flat_map(|rings| {
-            let rings: Vec<Vec<Point>> = rings
-                .iter()
-                .filter(|r| r.len() >= 3 && r.iter().all(|p| p.x.is_finite() && p.y.is_finite()))
-                .filter(|r| region::ring_signed_area(r).abs() >= MIN_AREA_MM2)
-                .cloned()
-                .collect();
+            let rings: Vec<Vec<Point>> = rings.iter().filter(|r| ring_ok(r)).cloned().collect();
             crate::glyph::regions(&rings)
         })
         .filter_map(|(outer, holes)| {

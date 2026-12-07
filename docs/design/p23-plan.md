@@ -1,7 +1,8 @@
 # Plan: Lettering from shapes (phase P23)
 
 Date: 2026-12-07 · Status: Accepted (owner, 2026-12-07: "Yes, plan and
-build").
+build"). Done in software: the four milestones and the audit ("Audit of
+P23" in the roadmap); the owner's sew-out of the kit is open.
 
 ## Goal
 
@@ -192,10 +193,31 @@ capital height that the shapes give (Pacifico: 25.4 mm in place of
 25 mm, so the stroke finder works at another size): six Pacifico letters
 differ a little (the "x" has two more trims, the "q" one crossing pair).
 
+Result (2026-12-07): done.
+
+- The corpus design `lettering-from-shapes`: "Café Lumière" (the
+  outlines of Poppins Bold, 14 mm) and "est. 2026" (Lato Bold, 6 mm), two
+  lettering objects of 11 and 8 letters with the dots and the accents;
+  3,236 stitches, 20 trims. Its golden snapshot is new
+  (`golden::lettering_from_shapes` also checks the letters), and the
+  snapshot of the travel that shows has its row (78 mm of travel, 1.4 mm
+  shows on the fabric).
+- `emb-cli shapes-sheet <family> <out.embproj>` (`emb_cli::shapes_sheet`):
+  a text in a bundled TrueType font, and under it the same outlines as
+  lettering from shapes; `--outlines` writes the outlines as an SVG file
+  (a black path for each letter), which File > Import Artwork reads, to
+  try the command in the program. The corpus design uses its
+  `text_shapes`.
+- The sew-out kit `tools/make-sewout-kit-p23.py` (`out/p23-sewout`): the
+  logo, the four fonts of the bench side by side at 25 mm (the first text
+  of "Hamburgefonstiv 2026" and shorter ones that fits the hoop), the SVG
+  files of their outlines, and a checklist.
+
 ## Out of scope
 
 - A font made from shapes (a later choice of the owner).
 - The split for kana, kanji and other scripts on shapes (the engine
   tries the Latin split and no split only).
-- Text in an SVG file as text (`<text>` elements): the import makes
-  outlines of it with the fonts of the computer.
+- Text in an SVG file as text (`<text>` elements): the import leaves it
+  out with a warning ("Convert text to paths first"); the help topic says
+  to convert the text to outlines in the drawing program first.

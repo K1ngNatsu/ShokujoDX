@@ -3,7 +3,7 @@
 Date: 2026-11-24 (after the audit of P21 and the release of v0.5.0;
 ideas from zigzag added on 2026-11-25, and phase P22 made of them; made
 current by the audit of the work after P22 and the releases of v0.6.0,
-2026-11-26, and v0.6.1, 2026-11-27) ·
+2026-11-26, and v0.6.1, 2026-11-27, and by the audit of P23, 2026-12-07) ·
 Status: Reference. One list of all the work that is not finished: from
 the roadmap, the plans of the phases, the audits and the inventory
 (`docs/design/feature-inventory.md`).
@@ -11,14 +11,16 @@ The owner selects the work. Each audit makes this list current.
 
 The program is done in software for phases P1 to P14, P16, P17 (not
 Milestone 3), P18 and P20 to P22, and for Part 2 of P19 (the tutorials
-and lessons), and all of it is in the release v0.6.1 (2026-11-27). What
-is open is mostly proof: sew-outs, tests with users and tests on other
+and lessons), and all of it is in the release v0.6.1 (2026-11-27). P23
+(lettering from shapes, 2026-12-07) is done in software and is not in a
+release yet. What is open is mostly proof: sew-outs, tests with users and tests on other
 machines and systems.
 
 ## 1. Sew-outs and checks of the owner
 
 | Phase | What to do | Where |
 | --- | --- | --- |
+| P23 | Sew the kit of the phase: the logo design `lettering-from-shapes`, and the four fonts of the letter fault bench as lettering of the font and as lettering from the same outlines, side by side at 25 mm; try the SVG files of `try/` in the program (File > Import Artwork, then Lettering > Lettering from Shapes). Then try it with your own logos | `out/p23-sewout` and its checklist (`tools/make-sewout-kit-p23.py`) |
 | P20 Milestone 3 | Sew the crossings and junctions at 25 mm and 50 mm, and 刺繍 and 東京 at 40 mm. Then choose the stroke that goes through at a crossing (the longer stroke, or the stroke that sews first; the split of P21 Milestone 8 cuts the thinner stroke now, ADR 0152) | `out/p20-sewout` and its checklist (`tools/make-sewout-kit-p20.py`; made again after the audit of P20, so use the new files) |
 | P20 Milestone 6 | Sew the sheets of the two Japanese fonts at 20 mm; say which font looks better | The same kit |
 | P21 | Sew the kit of the phase (made again on 2026-11-24 with the fonts of Milestone 14): the ten tuned fonts at three sizes, joints (with the serif joints of Friendly Serif, Milestone 9), kanji and Arabic, and the group `late/` of Milestones 11 to 14 (elbows, balls, heavy fonts); look for spikes, bulges, open corners and column ends on top. Then decide which fonts of the packages come into the program: since Milestone 10 the pointed ends of columns are not in the score, so most scores are higher and a score of 85 is easier to get (ADR 0156); look at the proof pictures. The fonts of earlier versions with a score over 85 are back in the program (the owner's choice after the audit of P21: Slab Heavy, Fat Face Serif, Shrikhand; Great Vibes, 75, stays in its package); Shrikhand is in the group `late/` of the kit, Slab Heavy and Fat Face Serif are in no kit yet | `out/p21-sewout` and its checklist (`tools/make-sewout-kit-p21.py`) |
@@ -58,6 +60,7 @@ machines and systems.
 
 | Feature | State | Where |
 | --- | --- | --- |
+| Lettering from shapes: make the letters again from the kept outlines after a change of the engine; the split for kana and kanji on shapes; a tool of the MCP server | Not made (later, the owner decides; ADR 0182) | P23, `docs/design/p23-plan.md` |
 | Letter shapes: the split of the outline into strokes (ADR 0152) for the scripts that it does not take yet (punctuation, Hangul, Arabic, Devanagari, Greek, Cyrillic) | Not made: each script needs a measure with the split first. The other work of the phase is made (fourteen milestones) | P21, `docs/design/p21-plan.md` |
 | Help and tutorials: pictures in the help, Show Me, guided lessons, the sew-out doctor, samples and Try It, ways to start, the help on the web and as a manual, moving pictures, better answers | Proposed (2026-11-18): nine milestones | P19, `docs/design/p19-plan.md` |
 | More tutorials (P19 Part 2): seven paths, about 31 tutorials with start designs, pictures and step files (ADR 0162), and lessons in the program (ADR 0177) | Accepted (2026-11-24); done (2026-11-25): 31 tutorials, each also a lesson. Open: the test of the lessons with new users (P19 Part 1, Milestone 3), lessons of users and shops, and a few topics that can say their steps better (the list in the plan) | P19 Part 2, `docs/design/p19-plan.md` |

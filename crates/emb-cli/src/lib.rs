@@ -9,6 +9,7 @@ pub mod fontaudit;
 pub mod letter_faults;
 pub mod lettering_bench;
 pub mod mcp;
+pub mod shapes_sheet;
 pub mod view;
 
 use std::path::Path;

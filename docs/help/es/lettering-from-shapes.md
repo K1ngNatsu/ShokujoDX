@@ -38,6 +38,7 @@ de los trazos y busca un orden de bordado con pocos cortes.
   se convierte en un segundo objeto de letras.
 - Las formas de hilos o colores diferentes se convierten en objetos de
   letras diferentes.
+- Una forma sin área (una línea) no es una letra. Se queda como está.
 - La altura de las letras es la altura de sus mayúsculas (o de sus letras
   altas) sobre la línea base.
 
@@ -61,3 +62,6 @@ su fuente. La lista de objetos muestra «Letras desde formas».
 - Si una letra no se ve bien, dele su propio tipo de puntada: seleccione
   las letras, use la herramienta **Remodelar**, haga clic en el rombo de
   la letra y ajuste **Tipo de puntada** en Propiedades del objeto.
+- El texto que en el archivo todavía es texto (no contornos) no se
+  importa. Convierta primero el texto en contornos (trazados) en su
+  programa de dibujo.

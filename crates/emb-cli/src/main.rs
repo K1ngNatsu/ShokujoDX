@@ -193,7 +193,7 @@ Usage:
       part with two layers, and the narrowest and the widest column; and
       the trims of words. --face: the face of a font collection (.ttc; 0 is
       the first). --letters: one line for each character and size too.
-  emb-cli letter-faults [--proof <pictures.json>] [--judged <judged.json>]
+  emb-cli letter-faults [--proof <pictures.json>] [--judged <judged.json>] [--shapes]
       The letter fault bench (P21): the letters A-Z, a-z and 0-9 of the
       four embroidery fonts with a source font in the program, as the
       embroidery font and as lettering in the source font, sewn at 25 mm
@@ -204,6 +204,16 @@ Usage:
       tools/letter-faults.py. --judged: compare the measures with the eye
       (ADR 0173; crates/emb-cli/tests/data/judged-letters.json): the
       letters where they do not agree, and the letters near a limit.
+      --shapes: the letters as lettering in the source font and as
+      lettering from shapes (P23, ADR 0182): the outlines of the letters in
+      one line, as the text of a logo with no font.
+  emb-cli shapes-sheet <family> <out.embproj> [--style <style>] [--text <text>] [--sizes <mm>] [--outlines <out.svg>]
+      A text (default: Hamburgefonstiv 2026) in a bundled TrueType font,
+      at a capital height of 25 mm (the first of --sizes): the lettering of
+      the font, and under it the same outlines as lettering from shapes
+      (P23, ADR 0182), to compare the two on a sew-out. --outlines writes
+      the outlines as an SVG file, to try Lettering from Shapes in the
+      program.
   emb-cli view-bench [--out <folder>] [--stress] [--sew]
       The bench of the 3D view (ADR 0122). Make the pictures of the
       reference set (twelve small corpus designs, each for one thing that a
@@ -373,6 +383,8 @@ fn run(args: &[String]) -> Result<(), String> {
     let mut swatch_objects: Vec<u64> = Vec::new();
     let mut fixes = emb_art::file_check::Fixes::ALL;
     let mut judged: Option<PathBuf> = None;
+    let mut from_shapes = false;
+    let mut outlines: Option<PathBuf> = None;
     let mut rest = Vec::new();
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -457,6 +469,8 @@ fn run(args: &[String]) -> Result<(), String> {
             "--source" => audit_source = Some(PathBuf::from(it.next().ok_or("--source needs a font file")?)),
             "--proof" => audit_proof = Some(PathBuf::from(it.next().ok_or("--proof needs a file")?)),
             "--judged" => judged = Some(PathBuf::from(it.next().ok_or("--judged needs a file")?)),
+            "--shapes" => from_shapes = true,
+            "--outlines" => outlines = Some(PathBuf::from(it.next().ok_or("--outlines needs a file")?)),
             "--sizes" => {
                 sheet_sizes = it
                     .next()
@@ -1015,8 +1029,37 @@ fn run(args: &[String]) -> Result<(), String> {
             );
             Ok(())
         }
+        ["shapes-sheet", family, output] => {
+            let font = emb_cli::shapes_sheet::font(family, &style)
+                .ok_or_else(|| format!("{family}: no bundled TrueType font of this name and style"))?;
+            let text = match &sheet_chars {
+                emb_letter::sheet::Characters::Text(t) => t.clone(),
+                _ => emb_cli::shapes_sheet::TEXT.to_string(),
+            };
+            let cap = sheet_sizes.first().copied().unwrap_or(25.0);
+            let sheet = emb_cli::shapes_sheet::sheet(&font, &text, cap);
+            emb_model::project::save(&sheet.design, Path::new(output)).map_err(|e| format!("{output}: {e}"))?;
+            println!(
+                "wrote {output}: \"{text}\" in {} {} at {cap} mm, two ways",
+                font.family, font.style
+            );
+            if let Some(svg) = &outlines {
+                std::fs::write(svg, emb_cli::shapes_sheet::outlines_svg(&sheet.outlines))
+                    .map_err(|e| format!("{}: {e}", svg.display()))?;
+                println!(
+                    "wrote {}: the outlines of {} letters",
+                    svg.display(),
+                    sheet.outlines.len()
+                );
+            }
+            Ok(())
+        }
         ["letter-faults"] => {
-            let fonts = emb_cli::letter_faults::run();
+            let fonts = if from_shapes {
+                emb_cli::letter_faults::run_shapes(&emb_cli::letter_faults::chars())
+            } else {
+                emb_cli::letter_faults::run()
+            };
             print!("{}", emb_cli::letter_faults::report(&fonts));
             if let Some(p) = &judged {
                 let text = std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;

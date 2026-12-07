@@ -1,7 +1,8 @@
 # ADR 0182: Lettering from shapes
 
 Date: 2026-12-07 · Status: Accepted (the owner, 2026-12-07: "Yes, plan
-and build"). Phase P23, `docs/design/p23-plan.md`.
+and build"). Phase P23, `docs/design/p23-plan.md`. Done in software
+(Milestones 1 to 4 and the audit of P23).
 
 ## Context
 
@@ -81,7 +82,11 @@ the Auto stitch all work on the outline.
    of the design, as Convert does); the groups of each part become
    lettering objects of that thread, in the place of the first shape of
    the part in the sew order. It is one undo step. If the shapes changed
-   while the job ran, nothing changes.
+   while the job ran, nothing changes. A selected shape with no area (a
+   line, a speck under 0.01 mm², a ring that crosses itself so that its
+   parts cancel; `shape_letters::usable`) is not a letter and stays as it
+   is (the audit of P23: before, the command removed it with the other
+   shapes of its thread).
 6. **The app** shows no text, font, spacing, alignment, direction,
    baseline or kerning for such lettering, does not open the Lettering
    window for it, and does not change its font (Change font, the kiosk).

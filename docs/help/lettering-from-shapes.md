@@ -35,6 +35,7 @@ strokes, and finds a sew order with few trims.
   becomes a second lettering object.
 - Shapes of different threads or colors become different lettering
   objects.
+- A shape with no area (a line) is not a letter. It stays as it is.
 - The height of the lettering is the height of its capitals (or of its
   tall letters) over the baseline.
 
@@ -58,3 +59,5 @@ The object list shows "Lettering from shapes".
 - If one letter does not look right, give it its own stitch type: select
   the lettering, use the **Reshape** tool, click the diamond of the letter,
   and set **Stitch type** in Object Properties.
+- Text that is still text in the file (not outlines) is not imported.
+  Convert the text to outlines (paths) in your drawing program first.

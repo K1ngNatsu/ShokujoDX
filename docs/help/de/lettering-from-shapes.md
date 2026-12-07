@@ -38,6 +38,8 @@ Stickreihenfolge mit wenigen Fadenschnitten.
   Namen) wird ein zweites Schriftobjekt.
 - Formen mit verschiedenen Fäden oder Farben werden verschiedene
   Schriftobjekte.
+- Eine Form ohne Fläche (eine Linie) ist kein Buchstabe. Sie bleibt, wie
+  sie ist.
 - Die Höhe der Schrift ist die Höhe ihrer Großbuchstaben (oder ihrer
   hohen Buchstaben) über der Grundlinie.
 
@@ -63,3 +65,6 @@ aus Formen“.
   Stichart: Wählen Sie die Schrift aus, nehmen Sie das Werkzeug
   **Umformen**, klicken Sie auf die Raute des Buchstabens und stellen Sie
   **Stichart** in den Objekteigenschaften ein.
+- Text, der in der Datei noch Text ist (keine Umrisse), wird nicht
+  importiert. Wandeln Sie den Text zuerst in Ihrem Zeichenprogramm in
+  Umrisse (Pfade) um.

@@ -94,7 +94,8 @@ impl AppState {
         // The shapes in sew order, in parts by thread.
         let mut parts: Vec<Part> = Vec::new();
         for o in d.objects() {
-            if !selected.contains(&o.id) || rings_of(&o.kind).is_none() {
+            // A shape with no area stays as it is.
+            if !selected.contains(&o.id) || !rings_of(&o.kind).is_some_and(|r| shape_letters::usable(&r)) {
                 continue;
             }
             let color = color_of(o);
@@ -382,6 +383,32 @@ mod tests {
         assert!(!st.poll_shapes_job(true));
         assert_eq!(objects(st.doc.design()), objects(&before));
         assert_eq!(st.doc.undo_len(), steps);
+    }
+
+    /// A selected shape with no area (a line) is not a letter: it stays as
+    /// it is.
+    #[test]
+    fn a_shape_with_no_area_stays() {
+        let mut st = state();
+        let mut ids = letters(&mut st, "Hi", Point::new(0.0, 10.0), false);
+        let line = st.doc.edit("add", |d| {
+            d.add_object(
+                ThreadId(0),
+                ObjectKind::Vector {
+                    path: Path::new()
+                        .move_to(Point::new(0.0, 30.0))
+                        .line_to(Point::new(40.0, 30.0)),
+                    style: VectorStyle::filled(Rgb(200, 20, 20)),
+                },
+            )
+        });
+        ids.push(line);
+        st.selection.set_all(ids);
+        st.start_lettering_from_shapes();
+        assert!(!st.poll_shapes_job(true));
+        let d = st.doc.design();
+        assert_eq!(d.objects().len(), 2, "{}", st.message);
+        assert!(d.object(line).is_some());
     }
 
     /// A selection with no fills or vectors cannot use the command.

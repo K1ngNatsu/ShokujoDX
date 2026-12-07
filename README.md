@@ -66,6 +66,8 @@ ShokujoDX makes the stitches and writes the file for your machine.
   kanji) in a font package.
 - Bold, italic, underline and stacked text; text on arcs, circles and
   lines; monograms, team names and a lettering kiosk for shops.
+- Lettering from shapes: the text of a logo that is outlines with no font
+  sews as lettering, with satin columns and few trims.
 
 **Pictures and artwork**
 - **Picture to design:** a wizard that removes the background, finds the
@@ -203,7 +205,8 @@ the reference machine, a Husqvarna Viking Topaz 20. Phases 16 to 18 and
 the 3D stitch view, Japanese lettering, letter shapes, and checks,
 swatches and agents) and the tutorials and lessons of phase 19 are done
 in software and are in version 0.6.1; their tests on fabric and with
-users are open. Also open: tests with new users, and tests on cap frames,
+users are open. Phase 23 (lettering from shapes) is done in software and
+comes in the next version. Also open: tests with new users, and tests on cap frames,
 cutwork machines and other machines that the owner does not have. Sew-out
 results from **your** machine help a lot:
 see [CONTRIBUTING.md](CONTRIBUTING.md).

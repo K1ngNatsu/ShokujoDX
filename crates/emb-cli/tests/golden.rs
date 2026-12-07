@@ -261,6 +261,29 @@ fn view_quilting() {
     golden("view-quilting");
 }
 
+/// The text of a logo as shapes with no font, sewn as lettering from
+/// shapes (P23, ADR 0182): two lettering objects (two sizes), the dots
+/// and the accents with their letters, no font in the design.
+#[test]
+fn lettering_from_shapes() {
+    golden("lettering-from-shapes");
+    let d = corpus::build("lettering-from-shapes").unwrap();
+    let lettering: Vec<&emb_model::Lettering> = d
+        .objects()
+        .iter()
+        .filter_map(|o| match &o.kind {
+            emb_model::ObjectKind::Lettering(l) => Some(l.as_ref()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(lettering.len(), 2);
+    assert!(lettering.iter().all(|l| l.from_shapes() && l.font.family.is_empty()));
+    // "Café Lumière" has eleven letters (the dots and the accents are
+    // parts of them); "est. 2026" has eight.
+    assert_eq!(lettering[0].letters.len(), 11);
+    assert_eq!(lettering[1].letters.len(), 8);
+}
+
 /// The reference set of the 3D view: the kinds and the weights (ADR 0123).
 #[test]
 fn view_thread_kinds() {

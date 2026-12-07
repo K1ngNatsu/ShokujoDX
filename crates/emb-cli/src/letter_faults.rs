@@ -198,7 +198,7 @@ pub struct Letter {
 #[derive(Debug, Clone)]
 pub struct FontFaults {
     pub family: String,
-    /// "embroidery" or "truetype".
+    /// "embroidery", "truetype" or "shapes".
     pub way: &'static str,
     pub sum: Faults,
     pub letters: Vec<Letter>,
@@ -681,6 +681,99 @@ pub fn truetype_letter(src: &Font, c: char) -> Option<EmbLetter> {
         .flat_map(|(outer, holes)| std::iter::once(outer).chain(holes))
         .collect();
     Some(emb_letter::route::route_with_splits_on(&letter, CAP_MM, Some(&rings), emb_letter::route::threads()).0)
+}
+
+/// The letters of `chars` in `src` as lettering from shapes (P23, ADR
+/// 0182): the outlines of the characters in one line at [`CAP_MM`] (each
+/// at the advance of the one before it), as the text of a logo with no
+/// font, through `emb_letter::shape_letters` with the capital height that
+/// it measures. The parts of each letter are in the frame of [`outline`];
+/// a letter that sews as fills has no parts.
+pub fn shapes_letters(src: &Font, chars: &[char]) -> Vec<(char, Vec<ObjectKind>)> {
+    use emb_letter::shape_letters;
+    let s = CAP_MM / src.cap_height;
+    let mut x = 0.0;
+    // Each character, the left end of its baseline and its shape.
+    let mut placed: Vec<(char, f64, Vec<Vec<Point>>)> = Vec::new();
+    for &c in chars {
+        let Some(g) = src.glyph(c) else { continue };
+        let rings: Vec<Vec<Point>> = src
+            .contours(g)
+            .into_iter()
+            .map(|r| r.into_iter().map(|p| Point::new(x + p.x * s, p.y * s)).collect())
+            .collect();
+        if !rings.is_empty() {
+            placed.push((c, x, rings));
+        }
+        x += src.advance(g) * s;
+    }
+    let shapes: Vec<Vec<Vec<Point>>> = placed.iter().map(|(_, _, r)| r.clone()).collect();
+    let groups = shape_letters::find_letters(&shapes);
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let done = std::sync::atomic::AtomicUsize::new(0);
+    let Some(made) = shape_letters::make_letters(&groups, &stop, &done) else {
+        return Vec::new();
+    };
+    // A found letter is the character whose box has the same corner.
+    let corners: Vec<Option<Point>> = placed
+        .iter()
+        .map(|(_, _, r)| BBox::from_points(r.iter().flatten().copied()).map(|b| Point::new(b.min.x, b.max.y)))
+        .collect();
+    let mut out = Vec::new();
+    for (g, letters) in groups.iter().zip(&made) {
+        for (found, letter) in g.letters.iter().zip(&letters.letters) {
+            let at = g.origin + found.at;
+            let Some(k) = corners.iter().position(|c| c.is_some_and(|c| c.distance(at) < 1e-6)) else {
+                continue;
+            };
+            let (c, x0, _) = &placed[k];
+            let mut parts = if letter.columns_cover {
+                letter.columns.clone()
+            } else {
+                Vec::new()
+            };
+            let to = Transform::translate(at.x - x0, at.y);
+            for p in &mut parts {
+                p.transform(&to);
+            }
+            out.push((*c, parts));
+        }
+    }
+    out.sort_by_key(|(c, _)| chars.iter().position(|x| x == c));
+    out
+}
+
+/// The fonts of [`FONTS`] as lettering in the source font and as
+/// lettering from shapes ([`shapes_letters`]), side by side.
+pub fn run_shapes(chars: &[char]) -> Vec<FontFaults> {
+    let mut out = Vec::new();
+    for f in run_on(true, chars) {
+        let Some(&(_, src_family, src_style)) = FONTS.iter().find(|x| x.0 == f.family) else {
+            continue;
+        };
+        let Some(src) = emb_letter::bundled::font(src_family, src_style) else {
+            continue;
+        };
+        let mut sum = Faults::default();
+        let mut letters = Vec::new();
+        for (c, parts) in shapes_letters(&src, chars) {
+            if !parts.iter().any(|p| matches!(p, ObjectKind::Satin { .. })) {
+                continue;
+            }
+            let l = measure(&format!("{} shp {c}", f.family), &parts, &outline(&src, c));
+            sum.add(&l.faults);
+            letters.push(l);
+        }
+        let family = f.family.clone();
+        out.push(f);
+        out.push(FontFaults {
+            family,
+            way: "shapes",
+            sum,
+            letters,
+        });
+    }
+    out
 }
 
 /// The outline of `c` in `src`, in mm at [`CAP_MM`].
