@@ -10,7 +10,7 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
-## Next version
+## Version 0.7.1
 
 **Lengths in your units.** When the units are inches (Options, or the
 View tab), the whole program follows: Object Properties, the windows,

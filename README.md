@@ -206,8 +206,8 @@ the reference machine, a Husqvarna Viking Topaz 20. Phases 16 to 18 and
 20 to 22 (the product view, better lettering, designs of other programs,
 the 3D stitch view, Japanese lettering, letter shapes, and checks,
 swatches and agents), 23 (lettering from shapes), the tutorials and
-lessons of phase 19 and touch screens in the desktop program are done in
-software and are in version 0.7.0; their tests on fabric and with users
+lessons of phase 19, touch screens in the desktop program and lengths in
+the units of the program are done in software and are in version 0.7.1; their tests on fabric and with users
 are open. Also open: tests with new users, and tests on cap frames,
 cutwork machines and other machines that the owner does not have. Sew-out
 results from **your** machine help a lot:

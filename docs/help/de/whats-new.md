@@ -10,7 +10,7 @@ Dieses Thema listet die Änderungen jeder Version, die neueste zuerst.
 **Hilfe > Was ist neu** öffnet es. Nach einem Update hat die Startseite
 einen Link dazu.
 
-## Nächste Version
+## Version 0.7.1
 
 **Längen in Ihren Einheiten.** Wenn die Einheiten Zoll sind (Optionen
 oder die Registerkarte Ansicht), folgt das ganze Programm: die

@@ -10,7 +10,7 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
-## Próxima versión
+## Versión 0.7.1
 
 **Longitudes en sus unidades.** Cuando las unidades son pulgadas
 (Opciones, o la pestaña Ver), todo el programa las sigue: las
