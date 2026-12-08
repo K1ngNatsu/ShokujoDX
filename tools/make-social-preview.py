@@ -47,7 +47,9 @@ FABRIC = "denim"
 NAME = "ShokujoDX"
 NAME_FONT = "Poppins"
 TAGLINE = "Free, open-source embroidery digitizing for Windows, macOS and Linux"
-DETAILS = "Lettering  ·  Picture to design  ·  3D stitch view  ·  GPL-3.0"
+# The features, on lines that fit the text column.
+DETAILS = ["Lettering", "Picture to design", "3D stitch view", "Touchscreen and Mobile* Support"]
+DETAIL_STEP = 36  # from one line of the features to the next
 # The layout, in pixels of the picture.
 LOGO_HEIGHT = 440
 LOGO_LEFT = 60
@@ -322,11 +324,11 @@ def font(name, size):
     return ImageFont.truetype(os.path.join(ROOT, "data", "fonts", name), size)
 
 
-def wrap(draw, text, fnt, width):
-    """The lines of a text that fit in a width."""
+def wrap(draw, words, fnt, width, sep=" "):
+    """The lines of a list of words (with sep between them) that fit in a width."""
     lines, line = [], ""
-    for word in text.split():
-        trial = f"{line} {word}".strip()
+    for word in words:
+        trial = f"{line}{sep}{word}" if line else word
         if draw.textlength(trial, font=fnt) <= width or not line:
             line = trial
         else:
@@ -363,8 +365,9 @@ def make(folder):
     factor = min(room / px / (nx1 - nx0), NAME_MAX_HEIGHT / px / (ny1 - ny0))
     s.call("scale_objects", ids=name, factor=factor)
     name_height = (ny1 - ny0) * factor * px
-    tag_lines = wrap(probe, TAGLINE, tag_font, room)
-    block = name_height + 40 + 46 * len(tag_lines) + 24 + 34
+    tag_lines = wrap(probe, TAGLINE.split(), tag_font, room)
+    detail_lines = wrap(probe, DETAILS, detail_font, room, sep="  ·  ")
+    block = name_height + 40 + 46 * len(tag_lines) + 24 + 34 + DETAIL_STEP * (len(detail_lines) - 1)
     text_top = (HEIGHT - block) / 2 + TEXT_DOWN
     d.move(name, left=text_x / px, top=text_top / px)
 
@@ -413,7 +416,9 @@ def make(folder):
         draw.text((text_x, y), line, font=tag_font, fill=TEXT)
         y += 46
     y += 24
-    draw.text((text_x, y), DETAILS, font=detail_font, fill=SOFT)
+    for line in detail_lines:
+        draw.text((text_x, y), line, font=detail_font, fill=SOFT)
+        y += DETAIL_STEP
     return out
 
 
