@@ -5,6 +5,7 @@
 //! design of the user does not change. A grid larger than the hoop goes on
 //! more hoopings (ADR 0032).
 
+use crate::workspace::Length;
 use eframe::egui;
 use emb_letter::sheet::LABEL_FONT;
 use emb_letter::swatch::{self, SwatchSetting, SwatchSpec};
@@ -214,7 +215,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                                 .speed(if w.setting.is_length() { 0.01 } else { 1.0 })
                                 .fixed_decimals(if w.setting.is_length() { 2 } else { 0 })
                                 .clamp_existing_to_range(false)
-                                .suffix(suffix),
+                                .unit(suffix),
                         );
                         ui.end_row();
                     }

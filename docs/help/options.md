@@ -23,7 +23,10 @@ sets all options back.
 
 ## Units, grid and guides
 
-- **Units**: **Millimeters** or **Inches**.
+- **Units**: **Millimeters** or **Inches**. All the lengths of the
+  program show in these units: the fields, the messages and the printed
+  sheets. Lengths of thread show in m or in yards. In a length field you
+  can also type a value in other units, for example 3 in or 20 mm.
 - **Grid**: **Show** and **Snap to Grid**; the **Grid spacing** and
   **Major line every**.
 - **Rulers and guides**: **Show rulers** and **Snap to Guides**; the
@@ -74,8 +77,8 @@ the color of the theme shows.
 ## Screen calibration
 
 Hold a ruler to the screen. Change the **Scale** until the line is
-100 mm long, or type the length you measure in **Measured** and click
-**Apply**. Then **Zoom 100 %** shows the real size. **Reset** sets the
+100 mm long (4 in when the units are inches), or type the length you
+measure in **Measured** and click **Apply**. Then **Zoom 100 %** shows the real size. **Reset** sets the
 value of the operating system again.
 
 ## New versions

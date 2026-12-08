@@ -38,7 +38,16 @@ does not pass the mouse messages that Windows makes from them.
 - The tests send touch events to the program (`Harness::pinch`, taps),
   so touch behavior has tests on each computer of CI.
 - A computer with a touch screen and a mouse gets the touch behavior
-  after the first touch (larger handles, the touch bar) for the rest of
-  the session.
+  after the first touch of a finger (larger handles, the touch bar) for
+  the rest of the session. A pen does not: it moves over the screen
+  before it touches it, and a finger does not (`canvas::Touches`; the
+  audit of 2026-12-08).
+- The tools take no input in the frame where the last finger goes up
+  (its release is not a click). When the window loses the focus, the
+  touches end (`EmbApp::raw_input_hook`), and a gesture ends after 2 s
+  with no touch event, so a lost end of a touch does not stop the tools.
+- Each orientation of the screen keeps its layout of the dock: a window
+  that becomes narrow and then wide again gets the layout of the user
+  back.
 - The owner checks the program on a Windows touch screen (the exit of
   the plan); the computer of the development has no touch screen.

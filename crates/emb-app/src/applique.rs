@@ -2,6 +2,7 @@
 //! Combine appliqué and the fabric display. See `docs/design/p3-plan.md`
 //! (Milestone 7) and `emb_model::applique`.
 
+use crate::workspace::Length;
 use eframe::egui::{self, Color32, Mesh, Pos2, Rect, Shape, Stroke};
 use emb_geom::{Point, Transform};
 use emb_model::{AppliqueParams, AppliquePiece, MergeKey, ObjectId, ObjectKind, Rgb, TackDown, outline_edges};
@@ -197,7 +198,7 @@ pub fn properties(
                 let r = ui.add(
                     crate::workspace::slider(v, range)
                         .clamping(egui::SliderClamping::Edits)
-                        .suffix(" mm")
+                        .length()
                         .fixed_decimals(2),
                 );
                 if let Some((w, _)) = word {

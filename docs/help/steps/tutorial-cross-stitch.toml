@@ -44,7 +44,7 @@ item = ["Picture to Cross Stitch", 3]
 button = "Next ›"
 
 [[step]]
-set = ["Cell size", "1.81"]
+set = ["Cell size", "1.81 mm"]
 
 [[step]]
 item = ["Picture to Cross Stitch", 4]

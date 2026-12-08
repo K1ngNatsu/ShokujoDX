@@ -127,10 +127,13 @@ pub fn overview(s: &HoopingSheet, paper: Paper) -> Page {
         y += 4.5;
         let place = match r.position {
             Some(p) => text::fill("hoop position {}", &[&(p + 1)]),
-            None => text::fill(
-                "center {} mm right, {} mm down from hooping 1",
-                &[&format!("{:.1}", r.offset.x), &format!("{:.1}", r.offset.y)],
-            ),
+            None => {
+                let units = emb_geom::units::current();
+                text::fill(
+                    "center {} right, {} down from hooping 1",
+                    &[&units.fmt_dec(r.offset.x, 1), &units.fmt_dec(r.offset.y, 1)],
+                )
+            }
         };
         page.gray_text(MARGIN_MM + 7.0, y, 8.0, {
             let hoop = if r.turned {

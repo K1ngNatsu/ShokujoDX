@@ -630,13 +630,11 @@ impl AppState {
             && !h.fits(b.width(), b.height(), 0.0)
         {
             lines.push(crate::i18n::fill(
-                "The artwork is {} × {} mm, larger than the hoop ({} × {} mm). \
+                "The artwork is {}, larger than the hoop ({}). \
                  Use the handles or Object Properties to resize it.",
                 &[
-                    &format!("{:.0}", b.width()),
-                    &format!("{:.0}", b.height()),
-                    &h.width_mm,
-                    &h.height_mm,
+                    &crate::workspace::units().fmt_size(b.width(), b.height(), 0),
+                    &crate::workspace::units().fmt_size_plain(h.width_mm, h.height_mm),
                 ],
             ));
         }
@@ -996,12 +994,13 @@ mod machine_file_tests {
 
     use super::*;
 
-    /// The sample design, written as a machine file in a new folder.
-    fn sample_file(ext: &str) -> (AppState, std::path::PathBuf) {
+    /// The sample design, written as a machine file in a new folder of the
+    /// test `test` (tests run at the same time, and each removes its folder).
+    fn sample_file(test: &str, ext: &str) -> (AppState, std::path::PathBuf) {
         let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
         st.add_sample_objects();
         let plan = st.plan_view().plan.stitches.clone();
-        let dir = std::env::temp_dir().join(format!("emb-open-{ext}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("emb-open-{test}-{ext}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(format!("sample.{ext}"));
         std::fs::write(
@@ -1019,7 +1018,7 @@ mod machine_file_tests {
     #[test]
     fn open_a_machine_file_as_stitch_objects() {
         for ext in ["dst", "vp3", "pes", "exp", "jef", "xxx"] {
-            let (mut st, path) = sample_file(ext);
+            let (mut st, path) = sample_file("open", ext);
             let before = needles(&mut st);
             st.open_path(&path);
             assert!(st.notice.is_none(), "{ext}: {:?}", st.notice);
@@ -1040,7 +1039,7 @@ mod machine_file_tests {
 
     #[test]
     fn insert_recolor_split_and_break_apart() {
-        let (mut st, path) = sample_file("vp3");
+        let (mut st, path) = sample_file("insert", "vp3");
         let n = st.doc.design().objects().len();
         let threads = st.doc.design().threads.len();
         st.insert_machine_file(&path, "vp3");

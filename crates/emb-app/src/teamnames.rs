@@ -3,6 +3,7 @@
 //! CSV import, and the output: one machine file for each name (one step),
 //! or all names in one design in a new tab.
 
+use crate::workspace::Length;
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
@@ -273,7 +274,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                             .range(5.0..=400.0)
                             .clamp_existing_to_range(false)
                             .speed(0.5)
-                            .suffix(" mm"),
+                            .length(),
                     );
                 }
                 if ui.small_button(tr("Remove")).clicked() {

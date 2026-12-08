@@ -210,12 +210,14 @@ fn main() -> eframe::Result {
         }
         return Ok(());
     }
-    // The messages before the window use the language of the settings.
+    // The messages before the window, and of the files that open with the
+    // window, use the language and the units of the settings.
     let settings = workspace::Settings::load();
     match args.iter().position(|a| a == "--lang").and_then(|i| args.get(i + 1)) {
         Some(code) => i18n::set_language(code),
         None => i18n::set_language(&settings.language),
     }
+    workspace::set_units(settings.units);
     if args.iter().any(|a| a == "--diagnose") {
         startup::diagnose();
         return Ok(());

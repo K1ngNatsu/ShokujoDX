@@ -74,8 +74,8 @@ Simple mode (P10 Milestone 5) hides the advanced tools for new users: six tabs w
 | Prompt bar | Step-by-step instructions for the current tool | ✅ (draw tools) | P2 for all tools |
 | Property bar | Numeric position and size of the selection; Enter applies | ✅ Property bar (selection, tool defaults) | P2 |
 | Context menus | Right-click commands | ✅ | — |
-| Operating units | mm or inches without changing system settings | ✅ mm or inches (View tab and Options); fields, rulers and the status bar follow | P2 |
-| Screen calibration | Make 1:1 zoom show real size | ✅ Options > Screen calibration (scale, or the measured length of a 100 mm line) | P3 |
+| Operating units | mm or inches without changing system settings | ✅ mm or inches (View tab and Options); rulers, the status bar, Object Properties, the windows, the messages, the screen calibration line and the printed sheets follow (thread in m or yards), and a length field takes a typed unit (`3 in`, `20 mm`; ADR 0187; data files and scripts stay in mm) | P2 |
+| Screen calibration | Make 1:1 zoom show real size | ✅ Options > Screen calibration (scale, or the measured length of a 100 mm line; 4 in when the units are inches) | P3 |
 | Options dialog | App settings: view, grid, guides, editing, hoop, etc. | ✅ Appearance (dark or light; dark is the default; high contrast; text size; language: P10 Milestone 7, ADR 0042), units, grid, snap, rulers, nudge, margin, backups, screen calibration; hoop options (P7) and multi-hoop options (Hooping tab) (editing, paste and reshape options (P10 Milestone 1: the place of Paste, after the selected objects, the duplicate offset, the handles of all nodes in Reshape)) | P2–P3, P7, P10 |
 
 ## 3. Menus

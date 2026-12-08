@@ -97,10 +97,9 @@ fn cell_ops(p: &mut Page, item: &Item, cell: BBox) {
     let line2 = match &e.error {
         Some(_) => format!("{} · cannot be read", e.format.to_uppercase()),
         None => format!(
-            "{} · {:.0} × {:.0} mm · {} color{}",
+            "{} · {} · {} color{}",
             e.format.to_uppercase(),
-            e.width_mm,
-            e.height_mm,
+            emb_geom::units::current().fmt_size(e.width_mm, e.height_mm, 0),
             e.colors,
             if e.colors == 1 { "" } else { "s" }
         ),

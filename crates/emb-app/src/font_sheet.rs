@@ -2,6 +2,7 @@
 //! with the letters of a font at its smallest, middle and largest size, to
 //! sew and to look at. The engine part is `emb_letter::sheet`.
 
+use crate::workspace::Length;
 use eframe::egui;
 use emb_letter::sheet::{self, Characters, LABEL_FONT};
 use emb_model::{FontRef, HoopSelection, LetterStitch};
@@ -112,11 +113,17 @@ impl Default for FontSheetWindow {
 }
 
 impl FontSheetWindow {
-    /// The settings as a text: the sheet is made again when it changes.
+    /// The settings as a text: the sheet is made again when it changes
+    /// (also the units: the labels of the sizes are in them).
     fn key(&self) -> String {
         format!(
-            "{:?}|{:?}|{:?}|{}|{}",
-            self.font, self.sizes, self.set, self.text, self.width_mm
+            "{:?}|{:?}|{:?}|{}|{}|{:?}",
+            self.font,
+            self.sizes,
+            self.set,
+            self.text,
+            self.width_mm,
+            crate::workspace::units()
         )
     }
 }
@@ -229,8 +236,8 @@ impl AppState {
         self.start_design(d);
         let (w, h) = b.map_or((0.0, 0.0), |b| (b.width(), b.height()));
         self.message = fill(
-            "Test sheet of {}: {} letters, {} × {} mm.",
-            &[&name, &letters, &format!("{w:.0}"), &format!("{h:.0}")],
+            "Test sheet of {}: {} letters, {}.",
+            &[&name, &letters, &crate::workspace::units().fmt_size(w, h, 0)],
         );
         Ok(())
     }
@@ -289,8 +296,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         crate::lettering::font_picker(ui, st, &mut w.font, "sheet_font");
         if let Some((lo, hi)) = w.range {
             ui.weak(fill(
-                "Size range: {}–{} mm (capital height)",
-                &[&format!("{lo:.0}"), &format!("{hi:.0}")],
+                "Size range: {} (capital height)",
+                &[&crate::workspace::units().fmt_range(lo, hi, 0)],
             ));
         }
         let groups = info.as_ref().and_then(|i| i.as_ref().ok()).map(|i| i.groups);
@@ -305,11 +312,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                         .clamp_existing_to_range(false)
                         .speed(0.1)
                         .max_decimals(1)
-                        .suffix(" mm"),
+                        .length(),
                 );
                 // The area of the letters of this size.
                 match groups.and_then(|g| g[i]) {
-                    Some((gw, gh)) => ui.weak(fill("{} × {} mm", &[&format!("{gw:.0}"), &format!("{gh:.0}")])),
+                    Some((gw, gh)) => ui.weak(crate::workspace::units().fmt_size(gw, gh, 0)),
                     None => ui.label(""),
                 };
                 ui.end_row();
@@ -340,7 +347,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     .clamp_existing_to_range(false)
                     .speed(1.0)
                     .max_decimals(0)
-                    .suffix(" mm"),
+                    .length(),
             )
             .on_hover_text(tr("The rows of letters are not wider than this."));
         });
@@ -348,10 +355,9 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         match &info {
             Some(Ok(i)) => {
                 ui.label(fill(
-                    "The sheet: {} × {} mm, {} letters.",
+                    "The sheet: {}, {} letters.",
                     &[
-                        &format!("{:.0}", i.width_mm),
-                        &format!("{:.0}", i.height_mm),
+                        &crate::workspace::units().fmt_size(i.width_mm, i.height_mm, 0),
                         &i.letters,
                     ],
                 ));
@@ -359,9 +365,9 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     ui.add(
                         egui::Label::new(
                             egui::RichText::new(fill(
-                                "The sheet is larger than the hoop ({} × {} mm). Use fewer sizes or \
+                                "The sheet is larger than the hoop ({}). Use fewer sizes or \
                                  characters, or sew it in more than one hooping (the Hooping tab).",
-                                &[&format!("{hw:.0}"), &format!("{hh:.0}")],
+                                &[&crate::workspace::units().fmt_size(hw, hh, 0)],
                             ))
                             .color(ui.visuals().warn_fg_color),
                         )

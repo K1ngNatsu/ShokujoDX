@@ -198,10 +198,16 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     // Touch screens (ADR 0186): two fingers pan, and a pinch zooms about the
     // middle between them. From the second finger until all fingers are
     // up, the tools take no input, so a pinch does not move or select.
-    let (multi, touching) = ui.input(|i| (i.multi_touch(), i.any_touches()));
-    if ui.input(|i| i.has_touch_screen()) {
+    let (multi, touching, now) = ui.input(|i| (i.multi_touch(), i.any_touches(), i.time));
+    let pass = ui.ctx().cumulative_pass_nr();
+    if ui.input(|i| st.touches.note(pass, &i.events, i.time)) {
         st.touch_seen = true;
     }
+    // A gesture also ends when no touch event came for a time: egui keeps a
+    // touch whose end did not come (the system took the pointer), and the
+    // tools must not stay without input.
+    let stale = now - st.touches.last > STALE_TOUCH_S;
+    let mut ended = false;
     match multi.filter(|t| rect.contains(t.center_pos)) {
         Some(t) => {
             if !st.touch_gesture {
@@ -217,7 +223,10 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
                 st.view.zoom_at(rect, t.center_pos, f64::from(t.zoom_delta));
             }
         }
-        None if !touching => st.touch_gesture = false,
+        None if st.touch_gesture && (!touching || stale) => {
+            st.touch_gesture = false;
+            ended = true;
+        }
         None => {}
     }
 
@@ -269,8 +278,10 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     st.mods = mods;
     // A draw tool takes the left and right clicks (see `draw`).
     let drawing = !matches!(st.tool, Tool::Select | Tool::Reshape);
-    // Two fingers on a touch screen pan and zoom (above): no tool input.
-    let gesture = st.touch_gesture;
+    // Two fingers on a touch screen pan and zoom (above): no tool input,
+    // also in the frame where the last finger goes up (its release would be
+    // a click of the first finger).
+    let gesture = st.touch_gesture || ended;
     // L held: a drag moves the light (ADR 0129), not a tool.
     let lighting = !gesture && crate::viewer::light_drag(ui, &response, rect, st);
     // Rulers and guides first: a drag from a ruler or on a guide is not for the tool.
@@ -529,7 +540,9 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     if st.sketch.is_some() {
         crate::sketch::touch_bar(ui, rect, st);
     }
-    side_handle(ui, rect, st);
+    if !st.other_view {
+        side_handle(ui, rect, st);
+    }
 }
 
 /// The button at the edge of the canvas that hides and shows the side
@@ -604,6 +617,91 @@ fn touch_bar(ui: &mut egui::Ui, rect: Rect, st: &mut AppState) {
 /// On a touch screen, a point or a line takes a touch from this far at
 /// least (screen points): about the half of a fingertip (ADR 0186).
 pub const FINGER_REACH: f32 = 20.0;
+
+/// Seconds with no touch event after which a gesture of two fingers ends.
+const STALE_TOUCH_S: f64 = 2.0;
+
+/// The touches of the screen that the program follows (ADR 0186).
+#[derive(Debug, Default)]
+pub struct Touches {
+    /// The touches that are down: their device, id and place.
+    down: Vec<(egui::TouchDeviceId, egui::TouchId, Pos2)>,
+    /// The ids that moved before they touched the screen: pens.
+    pens: std::collections::HashSet<u64>,
+    /// The time of the last touch event.
+    pub last: f64,
+    /// The egui pass whose events are noted (a frame can show more than one
+    /// canvas).
+    pass: Option<u64>,
+}
+
+impl Touches {
+    /// Notes the touch events of the pass `pass` one time. Returns `true`
+    /// when a finger touched the screen. A pen comes as touches too (winit on
+    /// Windows), but it moves over the screen before it touches it, and a
+    /// finger does not: a touch with an id that moved before is a pen, and
+    /// it does not make the program a touch screen (the audit of
+    /// 2026-12-08).
+    pub fn note(&mut self, pass: u64, events: &[egui::Event], now: f64) -> bool {
+        if self.pass == Some(pass) {
+            return false;
+        }
+        self.pass = Some(pass);
+        let mut finger = false;
+        for e in events {
+            let egui::Event::Touch {
+                device_id,
+                id,
+                phase,
+                pos,
+                ..
+            } = e
+            else {
+                continue;
+            };
+            self.last = now;
+            let down = self.down.iter().position(|(_, i, _)| i == id);
+            match phase {
+                egui::TouchPhase::Start => {
+                    if down.is_none() {
+                        self.down.push((*device_id, *id, *pos));
+                    }
+                    finger |= !self.pens.contains(&id.0);
+                }
+                egui::TouchPhase::Move => match down {
+                    Some(k) => self.down[k].2 = *pos,
+                    None => {
+                        if self.pens.len() > 64 {
+                            self.pens.clear();
+                        }
+                        self.pens.insert(id.0);
+                    }
+                },
+                egui::TouchPhase::End | egui::TouchPhase::Cancel => {
+                    if let Some(k) = down {
+                        self.down.remove(k);
+                    }
+                }
+            }
+        }
+        finger
+    }
+
+    /// Events that end the touches that are down. When the window loses the
+    /// focus, the ends of its touches do not come, and egui keeps them.
+    pub fn cancel_all(&mut self) -> Vec<egui::Event> {
+        self.down
+            .drain(..)
+            .map(|(device_id, id, pos)| egui::Event::Touch {
+                device_id,
+                id,
+                phase: egui::TouchPhase::Cancel,
+                pos,
+                force: None,
+            })
+            .collect()
+    }
+}
 
 impl AppState {
     /// How near the pointer must be to a point or a line to take it, in
@@ -1296,6 +1394,87 @@ mod tests {
         let at = h.screen(h.center_of(h.id(0)));
         h.click(egui::PointerButton::Primary, at);
         assert!(!h.st.touch_seen);
+    }
+
+    /// A pen comes as touches (winit on Windows), but it moves over the
+    /// screen before it touches it: it is not a finger (the audit of
+    /// 2026-12-08).
+    #[test]
+    fn a_pen_is_not_a_touch_screen() {
+        use crate::test_util::touch;
+        use egui::TouchPhase::{End, Move, Start};
+        let mut h = crate::test_util::Harness::new();
+        let at = h.screen(h.center_of(h.id(0)));
+        h.frame(vec![touch(5, Move, at)]);
+        h.frame(vec![touch(5, Move, at + Vec2::new(3.0, 0.0))]);
+        h.frame(vec![touch(5, Start, at)]);
+        h.frame(vec![touch(5, End, at)]);
+        assert!(!h.st.touch_seen);
+        // A finger touches the screen with no move before.
+        h.frame(vec![touch(6, Start, at), touch(6, End, at)]);
+        assert!(h.st.touch_seen);
+    }
+
+    /// A tap of two fingers: the release of the first finger comes in the
+    /// frame where the gesture ends, and it is not a click (the audit of
+    /// 2026-12-08).
+    #[test]
+    fn a_tap_of_two_fingers_selects_nothing() {
+        let mut h = crate::test_util::Harness::new();
+        let a = h.screen(h.center_of(h.id(0)));
+        let b = a + Vec2::new(80.0, 0.0);
+        h.pinch((a, a), (b, b));
+        assert!(h.st.selection.is_empty());
+        assert!(!h.st.touch_gesture);
+    }
+
+    /// A gesture whose end does not come (the system took the pointer)
+    /// ends when no touch event comes for a time, so the tools get input
+    /// again (the audit of 2026-12-08).
+    #[test]
+    fn a_gesture_with_no_end_ends_after_a_time() {
+        use crate::test_util::touch;
+        use egui::TouchPhase::{End, Move, Start};
+        let mut h = crate::test_util::Harness::new();
+        let a = h.screen(h.center_of(h.id(0)));
+        let b = a + Vec2::new(100.0, 0.0);
+        let at = |h: &mut crate::test_util::Harness, time: f64, events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(crate::test_util::screen_rect()),
+                time: Some(time),
+                events,
+                ..Default::default()
+            };
+            let st = &mut h.st;
+            let mut out = h.ctx.run_ui(input, |ui| {
+                egui::CentralPanel::no_frame().show(ui, |ui| show(ui, st));
+            });
+            out.textures_delta.clear();
+        };
+        // egui starts a gesture where the pointer is (winit moves it to the
+        // first finger).
+        at(
+            &mut h,
+            10.0,
+            vec![egui::Event::PointerMoved(a), touch(0, Start, a), touch(1, Start, b)],
+        );
+        // egui starts a gesture of two fingers in the frame after they are
+        // down.
+        at(&mut h, 10.1, vec![touch(0, Move, a), touch(1, Move, b)]);
+        let a2 = a + Vec2::new(0.0, 10.0);
+        let b2 = b + Vec2::new(0.0, 10.0);
+        at(&mut h, 10.15, vec![touch(0, Move, a2), touch(1, Move, b2)]);
+        assert!(h.st.touch_gesture);
+        // The end of finger 1 does not come.
+        at(&mut h, 10.2, vec![touch(0, End, a2)]);
+        assert!(h.st.touch_gesture, "egui keeps finger 1");
+        at(&mut h, 13.0, vec![]);
+        assert!(!h.st.touch_gesture);
+        // The window loses the focus: the touches end.
+        let ends = h.st.touches.cancel_all();
+        assert_eq!(ends.len(), 1, "finger 1");
+        at(&mut h, 13.1, ends);
+        assert!(!h.ctx.input(|i| i.any_touches()));
     }
 
     fn rect() -> Rect {

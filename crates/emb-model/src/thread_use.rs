@@ -135,13 +135,10 @@ pub fn thread_use(s: &StitchDesign, thickness_mm: f64) -> ThreadUse {
     }
 }
 
-/// A length of thread as text: mm under 1 m, else m.
+/// A length of thread as text in the units of the program (ADR 0187): mm
+/// under 1 m, else m; inches under one yard, else yards.
 pub fn length_text(mm: f64) -> String {
-    if mm >= 1000.0 {
-        format!("{:.1} m", mm / 1000.0)
-    } else {
-        format!("{mm:.0} mm")
-    }
+    emb_geom::units::current().fmt_thread(mm)
 }
 
 #[cfg(test)]

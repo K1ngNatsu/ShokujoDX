@@ -115,7 +115,7 @@ Entfernen Sie die Teile, die nicht gestickt werden dürfen:
 
 ### Vereinfachen
 
-- **Detail (mm je Pixel)**: kleiner gibt mehr Detail; größer gibt
+- **Detail (Größe eines Pixels)**: kleiner gibt mehr Detail; größer gibt
   einfachere Formen und weniger kleine Flächen.
 - **Flecken entfernen unter**: Flächen, die kleiner sind, nehmen die Farbe
   um sie herum an.
@@ -144,11 +144,11 @@ Reihenfolge. Die Einstellungen:
 - **Überlappung**: Füllungen wachsen um die Hälfte davon, damit sich
   Farben, die sich berühren, überlappen und kein Stoff dazwischen zu sehen
   ist.
-- **Auto-Satin bis (mm)**: Automatisch macht aus einer langen Fläche, die
+- **Auto-Satin bis**: Automatisch macht aus einer langen Fläche, die
   schmaler ist, einen Satin.
-- **Details oben bis (mm²)**: Ein kleines Detail in einer Fläche wird
+- **Details oben bis**: Ein kleines Detail in einer Fläche wird
   obendrauf gestickt, und die Fläche hat dort kein Loch.
-- **Kleine Flächen unter (mm²)**: Automatisch macht aus einer kleineren
+- **Kleine Flächen unter**: Automatisch macht aus einer kleineren
   Fläche einen Satin, oder einen Steppstich, wenn sie sehr schmal ist.
 - **Füllung entlang jeder Fläche**: Jede Füllung wird entlang der langen
   Seite ihrer Fläche gestickt, und Füllungen, die sich berühren, bekommen

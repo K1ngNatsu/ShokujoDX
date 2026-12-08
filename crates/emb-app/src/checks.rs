@@ -4,6 +4,7 @@
 //! thread makes the map from the lay of the tiles (canvas coordinates) for
 //! each new lay.
 
+use crate::workspace::Length;
 use std::sync::{Arc, mpsc};
 
 use eframe::egui::{self, Color32, FontId, Mesh, Pos2, Rect, TextureHandle, TextureOptions};
@@ -216,12 +217,19 @@ pub fn draw(painter: &egui::Painter, ctx: &egui::Context, rect: Rect, st: &mut A
         let places = map.high(limit);
         lines.push(match places.first() {
             None => fill(
-                "High thread: no place over {} mm (highest {} mm).",
-                &[&format!("{limit:.1}"), &format!("{:.2}", map.max_thread())],
+                "High thread: no place over {} (highest {}).",
+                &[
+                    &crate::workspace::units().fmt_dec(limit, 1),
+                    &crate::workspace::units().fmt_dec(map.max_thread(), 2),
+                ],
             ),
             Some(p) => fill(
-                "Thread higher than {} mm at {} places (up to {} mm).",
-                &[&format!("{limit:.1}"), &places.len(), &format!("{:.2}", p.worst)],
+                "Thread higher than {} at {} places (up to {}).",
+                &[
+                    &crate::workspace::units().fmt_dec(limit, 1),
+                    &places.len(),
+                    &crate::workspace::units().fmt_dec(p.worst, 2),
+                ],
             ),
         });
     }
@@ -310,7 +318,7 @@ pub fn options_ui(ui: &mut egui::Ui, s: &mut crate::workspace::Settings) {
                 .range(0.3..=5.0)
                 .speed(0.05)
                 .clamp_existing_to_range(false)
-                .suffix(" mm"),
+                .length(),
         )
         .on_hover_text(tr(
             "View > High Thread marks the places where the thread is higher than this over the fabric (foam and padding do not count): a risk of thread breaks.",

@@ -3,6 +3,7 @@
 //! spacing (preset and custom profiles), jagged edge, trapunto and pull
 //! compensation for each side and as a percent.
 
+use crate::workspace::Length;
 use std::ops::RangeInclusive;
 
 use eframe::egui;
@@ -47,7 +48,7 @@ fn slider(
         let resp = ui.add(
             crate::workspace::slider(&mut v, range)
                 .clamping(egui::SliderClamping::Edits)
-                .suffix(suffix)
+                .unit(suffix)
                 .fixed_decimals(2),
         );
         if resp.changed() {

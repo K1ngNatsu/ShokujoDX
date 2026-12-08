@@ -492,7 +492,9 @@ impl Lesson {
                 egui::accesskit::Role::MultilineTextInput,
             ];
             done &= screen.after_label(tr(label), &roles).is_ok_and(|n| {
-                let number = value.parse::<f64>().ok();
+                // A number, or a length with its unit ("20 mm"): the field
+                // has the value in mm in each unit of the program.
+                let number = crate::workspace::parse_length(value, crate::workspace::Units::Mm);
                 match (n.number, number) {
                     (Some(a), Some(b)) => (a - b).abs() <= 1e-3 * b.abs().max(1.0),
                     _ => n.value.trim() == value.trim(),

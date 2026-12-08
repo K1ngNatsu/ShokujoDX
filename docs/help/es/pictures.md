@@ -112,7 +112,7 @@ Quite las partes que no deben bordarse:
 
 ### Simplificar
 
-- **Detalle (mm por píxel)**: más pequeño da más detalle; más grande da
+- **Detalle (tamaño de un píxel)**: más pequeño da más detalle; más grande da
   formas más simples y menos áreas pequeñas.
 - **Quitar motas menores que**: las áreas más pequeñas toman el color de
   alrededor.
@@ -139,11 +139,11 @@ ajustes:
 
 - **Superposición**: los rellenos crecen la mitad de esto, para que los
   colores que se tocan se superpongan y no se vea tela entre ellos.
-- **Satén automático hasta (mm)**: Automático hace un satén de un área
+- **Satén automático hasta**: Automático hace un satén de un área
   larga más estrecha que esto.
-- **Detalles encima hasta (mm²)**: un detalle pequeño dentro de un área se
+- **Detalles encima hasta**: un detalle pequeño dentro de un área se
   borda encima, y el área no tiene agujero allí.
-- **Áreas pequeñas de menos de (mm²)**: Automático hace de un área más
+- **Áreas pequeñas de menos de**: Automático hace de un área más
   pequeña un satén, o una recta si es muy estrecha.
 - **Relleno a lo largo de cada área**: cada relleno se borda a lo largo
   del lado largo de su área, y los rellenos que se tocan reciben ángulos

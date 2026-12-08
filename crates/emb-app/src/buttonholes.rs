@@ -3,6 +3,7 @@
 //! line, in a shape and in the size of a standard button. With buttonholes
 //! selected, the window changes them in their places.
 
+use crate::workspace::Length;
 use eframe::egui;
 use emb_geom::Point;
 use emb_model::buttonhole::{
@@ -234,7 +235,7 @@ fn mm_slider(ui: &mut egui::Ui, label: &str, v: &mut f64, range: std::ops::Range
         ui.add(
             crate::workspace::slider(v, range)
                 .clamping(egui::SliderClamping::Edits)
-                .suffix(" mm")
+                .length()
                 .fixed_decimals(1),
         )
         .changed()

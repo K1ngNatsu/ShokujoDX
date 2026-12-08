@@ -10,6 +10,25 @@ Dieses Thema listet die Änderungen jeder Version, die neueste zuerst.
 **Hilfe > Was ist neu** öffnet es. Nach einem Update hat die Startseite
 einen Link dazu.
 
+## Version 0.7.1
+
+**Längen in Ihren Einheiten.** Wenn die Einheiten Zoll sind (Optionen
+oder die Registerkarte Ansicht), folgt das ganze Programm: die
+Objekteigenschaften, die Fenster, die Meldungen, die Warnungen der
+Designinfo, die gedruckten Blätter und die Linie der
+Bildschirmkalibrierung. Fadenlängen stehen in m oder Yards. Ein
+Längenfeld nimmt einen Wert mit seiner eigenen Einheit: Geben Sie `3in`
+in ein Feld in mm ein, oder `20 mm` in ein Feld in Zoll. Ein gedrucktes
+Blatt gibt die Größe eines Designs in beiden Einheiten.
+
+**Korrekturen.** Eine Schrift des Programms, die Sie früher aus einem
+Schriftpaket einer älteren Version importiert haben: Das Programm
+benutzt seine eigene, neuere Version davon. Ein Stift auf einem
+Windows-Touchscreen schaltet das Programm nicht auf die Bedienung mit
+den Fingern um: Das macht nur ein Finger. Wenn zwei Finger die
+Arbeitsfläche verlassen, klicken sie nicht. Ein Fenster, das schmal und
+dann wieder breit wird, behält Ihre Anordnung der Bereiche.
+
 ## Version 0.7.0
 
 **Vierzig weitere Schriften.** Das Programm hat 108 Stickschriften.

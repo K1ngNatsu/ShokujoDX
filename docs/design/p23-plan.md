@@ -2,7 +2,8 @@
 
 Date: 2026-12-07 · Status: Accepted (owner, 2026-12-07: "Yes, plan and
 build"). Done in software: the four milestones and the audit ("Audit of
-P23" in the roadmap); the owner's sew-out of the kit is open.
+P23" in the roadmap); the owner's sew-out of the kit is open. Released
+in v0.7.0 (2026-12-07).
 
 ## Goal
 

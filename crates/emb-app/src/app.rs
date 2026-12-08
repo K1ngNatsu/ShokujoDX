@@ -189,7 +189,12 @@ pub struct AppState {
     /// The stitch cursor that the Stitch list scrolled to last.
     pub stitch_list_shown: Option<usize>,
     /// Design information for a document state and hoop margin.
-    pub info_cache: Option<(u64, f64, std::sync::Arc<crate::info::DesignInfo>)>,
+    pub info_cache: Option<(
+        u64,
+        f64,
+        crate::workspace::Units,
+        std::sync::Arc<crate::info::DesignInfo>,
+    )>,
     /// Set by commands; the dock shows the Design info tab.
     pub focus_info: bool,
     pub player: crate::player::Player,
@@ -212,26 +217,32 @@ pub struct AppState {
     pub focus_styles: bool,
     /// Set by commands; the dock shows the Design (canvas) tab or the Library tab.
     pub focus_canvas: bool,
-    /// Two fingers touch the canvas: they pan and zoom, and the tools take
-    /// no input until all fingers are up (P15 step 3).
-    pub touch_gesture: bool,
-    /// A touch screen was used (egui saw a touch): larger handles, the
-    /// touch bar of the draw tools, and tools that go back to Select.
-    pub touch_seen: bool,
-    /// The user hid the side panels with the button at the edge of the
-    /// canvas (P15 step 3).
-    pub side_hidden: bool,
-    /// The side panels are under the canvas (a tall narrow screen: a phone
-    /// held upright), not at its right.
-    pub panels_below: bool,
+    pub focus_library: bool,
+    pub focus_clipart: bool,
     /// Options > Reset the Panels: the next frame puts the dock back to
     /// `default_dock` and opens the closed panels.
     pub reset_panels: bool,
     /// On a short screen the ribbon shows only its tabs; a tap on a tab
     /// shows its panels over the canvas until a command runs.
     pub ribbon_peek: Option<crate::ribbon::RibbonTab>,
-    pub focus_library: bool,
-    pub focus_clipart: bool,
+    /// Two fingers touch the canvas: they pan and zoom, and the tools take
+    /// no input until all fingers are up (ADR 0186).
+    pub touch_gesture: bool,
+    /// The touches that the canvas follows: the fingers that are down and
+    /// the pens (ADR 0186).
+    pub touches: crate::canvas::Touches,
+    /// A touch screen was used (egui saw a touch): larger targets and
+    /// handles, the touch bars, and tools that go back to Select (ADR 0186).
+    pub touch_seen: bool,
+    /// The side panels are under the canvas (a tall narrow screen), not at
+    /// its right (ADR 0186).
+    pub panels_below: bool,
+    /// The canvas draws a view that is not the canvas tab (the split view,
+    /// View > New View): it has no button for the side panels.
+    pub other_view: bool,
+    /// The user hid the side panels with the button at the edge of the
+    /// canvas (ADR 0186).
+    pub side_hidden: bool,
     /// A panel to show in front (View > Panels).
     pub focus_tab: Option<Tab>,
     /// The tab that shows in each group of the dock (set before the dock
@@ -450,6 +461,9 @@ pub struct EmbApp {
     /// The dock with the side panels, kept while they are hidden (the
     /// Start page shows, or the user hid them; P15 step 3).
     saved_dock: Option<DockState<Tab>>,
+    /// The dock of the other orientation of the screen (the side panels at
+    /// the right or under the canvas), kept until the screen turns back.
+    other_dock: Option<DockState<Tab>>,
 }
 
 /// Loads a data file from `data/` next to the executable or in the working
@@ -591,6 +605,7 @@ impl EmbApp {
             frames: 2,
             last_size: egui::Vec2::ZERO,
             saved_dock: None,
+            other_dock: None,
         }
     }
 
@@ -734,6 +749,7 @@ impl EmbApp {
             frames: 0,
             last_size: egui::Vec2::ZERO,
             saved_dock: None,
+            other_dock: None,
         }
     }
 }
@@ -856,7 +872,9 @@ impl AppState {
             focus_styles: false,
             focus_canvas: false,
             touch_gesture: false,
+            touches: Default::default(),
             touch_seen: false,
+            other_view: false,
             side_hidden: false,
             panels_below: false,
             reset_panels: false,
@@ -1075,12 +1093,12 @@ impl AppState {
             Ok::<(), ()>(())
         });
         self.message = crate::i18n::fill(
-            "Shortest order: {} trims and {} mm of moves (before: {} and {} mm).",
+            "Shortest order: {} trims and {} of moves (before: {} and {}).",
             &[
                 &after.0,
-                &format!("{:.0}", after.1),
+                &crate::workspace::units().fmt_dec(after.1, 0),
                 &before.0,
-                &format!("{:.0}", before.1),
+                &crate::workspace::units().fmt_dec(before.1, 0),
             ],
         );
     }
@@ -1846,11 +1864,29 @@ impl TabViewer for AppState {
 impl eframe::App for EmbApp {
     /// On a touch screen in the browser, egui knows the touch screen from
     /// the first frame (`web::touch_hint`), and a palm on the screen is not
-    /// input while a pen is in use (`web::pen_filter`).
-    #[cfg(target_arch = "wasm32")]
-    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
-        crate::web::touch_hint(raw_input);
-        crate::web::pen_filter(ctx, raw_input);
+    /// input while a pen is in use (`web::pen_filter`). A window that loses
+    /// the focus gets no end of its touches: they end here, so egui does
+    /// not keep them and a gesture of two fingers ends (the audit of
+    /// 2026-12-08).
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            if crate::web::touch_hint(raw) {
+                self.state.touch_seen = true;
+            }
+            crate::web::pen_filter(ctx, raw);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = ctx;
+        if raw
+            .events
+            .iter()
+            .any(|e| matches!(e, egui::Event::WindowFocused(false)))
+        {
+            let ends = self.state.touches.cancel_all();
+            raw.events.extend(ends);
+            self.state.touch_gesture = false;
+        }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -1878,6 +1914,16 @@ impl EmbApp {
     /// draw the whole program with no window (`pictures.rs`).
     pub(crate) fn draw(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
+        // The length fields and the texts of lengths use the units of the
+        // settings (ADR 0187).
+        crate::workspace::set_units(self.state.settings.units);
+        // The first touch of a finger makes the program a touch screen, also
+        // when no canvas shows (ADR 0186). The canvas notes them too, for the
+        // tests that draw only a canvas; each pass notes them one time.
+        let pass = ctx.cumulative_pass_nr();
+        if ctx.input(|i| self.state.touches.note(pass, &i.events, i.time)) {
+            self.state.touch_seen = true;
+        }
         self.state.show_refused_change();
         // Ctrl+Plus, Ctrl+Minus and Ctrl+0: the text size of the settings
         // (egui's own keyboard zoom is off, so the setting keeps it).
@@ -2049,9 +2095,11 @@ impl EmbApp {
         // (a design shows them again) and while the user hid them with the
         // button at the edge of the canvas. The dock with them is kept and
         // comes back with the tab that shows then.
-        // A tall narrow screen (a phone held upright) has the side panels
-        // under the canvas; when the screen turns, the default layout of
-        // the other side comes, with the tabs that were in front.
+        // A tall narrow screen (a phone, a tablet or a narrow window held
+        // upright) has the side panels under the canvas; when the screen
+        // turns, the layout of the other side comes (the default layout the
+        // first time), with the tabs that were in front (ADR 0186). The
+        // layout of this side is kept for when the screen turns back.
         let screen = ctx.content_rect();
         let below = screen.width() < screen.height() && screen.width() < PANELS_BELOW_WIDTH;
         let mut fronts = Vec::new();
@@ -2068,10 +2116,12 @@ impl EmbApp {
                     .rev()
                     .filter_map(|t| front_tab(full, t)),
             );
-            match &mut self.saved_dock {
-                Some(saved) => *saved = default_dock_for(below),
-                None => self.dock = default_dock_for(below),
-            }
+            let next = self.other_dock.take().unwrap_or_else(|| default_dock_for(below));
+            let this = match &mut self.saved_dock {
+                Some(saved) => std::mem::replace(saved, next),
+                None => std::mem::replace(&mut self.dock, next),
+            };
+            self.other_dock = Some(this);
         }
         let start_showing = self.dock.find_tab(&Tab::Start).is_some_and(|p| {
             self.dock[p.surface][p.node]
@@ -2082,6 +2132,7 @@ impl EmbApp {
         if std::mem::take(&mut st.reset_panels) {
             self.dock = default_dock_for(st.panels_below);
             self.saved_dock = None;
+            self.other_dock = None;
             st.side_hidden = false;
             let mut s = st.settings.clone();
             s.hidden_panels.clear();
@@ -2305,6 +2356,20 @@ mod dock_tests {
         // A wide tablet held upright keeps them at the right.
         frame_of(&ctx, &mut app, egui::vec2(820.0, 1180.0));
         assert!(!app.state.panels_below);
+        // The layout of each side stays: a window made narrow and wide again
+        // (a window snapped to half of a screen) keeps the user's layout.
+        fn canvas_part(dock: &mut DockState<Tab>) -> Option<&mut f32> {
+            match &mut dock.main_surface_mut()[NodeIndex::root()] {
+                egui_dock::Node::Horizontal(s) => Some(&mut s.fraction),
+                _ => None,
+            }
+        }
+        *canvas_part(&mut app.dock).unwrap() = 0.5;
+        frame_of(&ctx, &mut app, egui::vec2(600.0, 900.0));
+        assert!(app.state.panels_below && side_below(&app.dock));
+        frame_of(&ctx, &mut app, egui::vec2(900.0, 600.0));
+        assert!(!app.state.panels_below && !side_below(&app.dock));
+        assert_eq!(canvas_part(&mut app.dock).copied(), Some(0.5), "the user's layout");
     }
 
     /// The button at the edge of the canvas hides the side panels and

@@ -353,8 +353,11 @@ fn touch_device() -> bool {
 /// On a touch device, the first frame gets a touch that stops at once:
 /// egui then knows the touch screen before the first real touch, so a
 /// finger drags each scroll area from the start (egui scrolls with a drag
-/// only on a touch screen), and the sizes for fingers apply.
-pub fn touch_hint(raw: &mut eframe::egui::RawInput) {
+/// only on a touch screen), and the sizes for fingers apply. It gives
+/// `true` in that frame: the program is a touch screen from the start
+/// (`AppState::touch_seen`; the touch that stops at once is not a finger
+/// for `canvas::Touches`).
+pub fn touch_hint(raw: &mut eframe::egui::RawInput) -> bool {
     use eframe::egui::{Event, Pos2, TouchDeviceId, TouchId, TouchPhase};
     static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if !DONE.swap(true, std::sync::atomic::Ordering::Relaxed) && touch_device() {
@@ -365,7 +368,9 @@ pub fn touch_hint(raw: &mut eframe::egui::RawInput) {
             pos: Pos2::ZERO,
             force: None,
         });
+        return true;
     }
+    false
 }
 
 /// A pen (an Apple Pencil, a stylus) and the palm (the owner, 2026-11-23).

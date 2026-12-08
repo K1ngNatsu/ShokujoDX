@@ -8,6 +8,7 @@
 //! Export writes one machine with the user's hoops that it uses to a file;
 //! Import reads such a file (from a friend, for example).
 
+use crate::workspace::Length;
 use std::path::PathBuf;
 
 use eframe::egui;
@@ -434,7 +435,7 @@ fn machine_form(ui: &mut egui::Ui, st: &mut AppState) {
                 .range(1.0..=12.7)
                 .speed(0.1)
                 .clamp_existing_to_range(false)
-                .suffix(" mm"),
+                .length(),
         );
         ui.end_row();
     });
@@ -445,7 +446,11 @@ fn machine_form(ui: &mut egui::Ui, st: &mut AppState) {
         .show(ui, |ui| {
             for h in &st.hoops.hoops {
                 let mut on = m.hoops.contains(&h.id);
-                let text = format!("{}  ({} × {} mm)", h.name, h.width_mm, h.height_mm);
+                let text = format!(
+                    "{}  ({})",
+                    h.name,
+                    crate::workspace::units().fmt_size_plain(h.width_mm, h.height_mm)
+                );
                 if ui.checkbox(&mut on, text).changed() {
                     if on {
                         m.hoops.push(h.id.clone());

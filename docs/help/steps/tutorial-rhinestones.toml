@@ -31,11 +31,11 @@ test_only = true
 tab = "Edit"
 
 [[step]]
-choose = ["Stone", "SS16 (3.9 mm)"]
+choose = ["Stone", "SS16"]
 
 [[step]]
 item = ["Stones on the outline", 4]
-set = ["Gap", "1"]
+set = ["Gap", "1 mm"]
 
 [[step]]
 picture = "rhinestones-heart"

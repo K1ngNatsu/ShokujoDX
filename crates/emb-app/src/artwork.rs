@@ -5,6 +5,7 @@
 //! request). The engine work is in `emb_model::arrange`,
 //! `emb_model::shaping` and `emb_model::trace`.
 
+use crate::workspace::Length;
 use eframe::egui;
 use emb_geom::region::Join;
 use emb_model::{
@@ -75,7 +76,7 @@ pub(crate) fn number(ui: &mut egui::Ui, label: &str, help: &str, v: &mut f64, ra
                 .clamp_existing_to_range(false)
                 .speed(0.1)
                 .fixed_decimals(1)
-                .suffix(" mm"),
+                .length(),
         );
     });
 }

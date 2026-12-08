@@ -1,6 +1,7 @@
 //! The backdrop bitmap: import, texture, drawing and the Backdrop panel.
 //! See `docs/design/p2-plan.md` (Milestone 1 decisions).
 
+use crate::workspace::Length;
 use std::sync::Arc;
 
 use eframe::egui::{self, Color32, Mesh, Pos2, Rect, TextureHandle, TextureOptions};
@@ -288,12 +289,16 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
                         .range(MIN_WIDTH_MM..=2000.0)
                         .clamp_existing_to_range(false)
                         .speed(0.5)
-                        .suffix(" mm"),
+                        .length(),
                 )
             });
             ui.weak(crate::i18n::fill(
-                "Height {} mm ({} × {} px)",
-                &[&format!("{:.1}", b.height_mm()), &b.pixels.0, &b.pixels.1],
+                "Height {} ({} × {} px)",
+                &[
+                    &crate::workspace::units().fmt_dec(b.height_mm(), 1),
+                    &b.pixels.0,
+                    &b.pixels.1,
+                ],
             ));
             crate::picture::panel(ui, st);
             if r.inner.changed() {
@@ -306,9 +311,9 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
             let (mut x, mut y) = (c.x, c.y);
             let r = ui.horizontal(|ui| {
                 ui.label(tr("Center X"));
-                let a = ui.add(crate::workspace::drag(&mut x).speed(0.5).suffix(" mm"));
+                let a = ui.add(crate::workspace::drag(&mut x).speed(0.5).length());
                 ui.label(tr("Y"));
-                let b = ui.add(crate::workspace::drag(&mut y).speed(0.5).suffix(" mm"));
+                let b = ui.add(crate::workspace::drag(&mut y).speed(0.5).length());
                 a | b
             });
             if r.inner.changed() {

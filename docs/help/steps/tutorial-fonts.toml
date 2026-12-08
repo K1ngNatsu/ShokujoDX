@@ -57,7 +57,7 @@ choose = ["Font", "Pacifico"]
 
 [[step]]
 item = ["Make lettering in the size range", 4]
-set = ["Height", "20"]
+set = ["Height", "20 mm"]
 
 [[step]]
 button = "OK"
@@ -93,7 +93,7 @@ choose = ["Stitch type", "Automatic"]
 # Text that is too small.
 [[step]]
 item = ["Text that is too small", 1]
-set = ["Height", "6"]
+set = ["Height", "6 mm"]
 expect = { warnings = 1 }
 
 [[step]]

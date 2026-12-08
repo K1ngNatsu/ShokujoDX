@@ -10,6 +10,23 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
+## Version 0.7.1
+
+**Lengths in your units.** When the units are inches (Options, or the
+View tab), the whole program follows: Object Properties, the windows,
+the messages, the warnings of Design Info, the printed sheets and the
+line of the screen calibration. Thread lengths show in m or yards. A
+length field takes a value with its own unit: type `3in` in a field in
+mm, or `20 mm` in a field in inches. A printed sheet gives the size of a
+design in both units.
+
+**Fixes.** A font of the program that you imported before from a font
+package of an earlier version: the program uses its own, newer version
+of it. A pen on a Windows touch screen does not change the program to
+the touch layout: only a finger does. When two fingers leave the
+canvas, they do not click. A window that becomes narrow and then wide
+again keeps your layout of the panels.
+
 ## Version 0.7.0
 
 **Forty more fonts.** The program has 108 embroidery fonts. Forty fonts

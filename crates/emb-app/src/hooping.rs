@@ -638,7 +638,7 @@ pub fn options(ui: &mut egui::Ui, st: &mut AppState) {
                     ui.selectable_value(
                         &mut l.hoop,
                         h.id.clone(),
-                        crate::i18n::fill("{} ({} × {} mm)", &[&h.name, &h.width_mm, &h.height_mm]),
+                        crate::i18n::fill("{} ({})", &[&h.name, &crate::workspace::units().fmt_size_plain(h.width_mm, h.height_mm)]),
                     );
                 }
             });

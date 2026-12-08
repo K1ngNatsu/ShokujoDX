@@ -8,6 +8,7 @@
 //! starts with the bundled fonts and adds the others when the scan is done.
 
 use crate::clock::{Duration, Instant};
+use crate::workspace::Length;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -234,18 +235,8 @@ fn name_tip(sample: bool) -> &'static str {
 
 impl Default for FontLibrary {
     fn default() -> Self {
-        let mut entries: Vec<FontEntry> = emb_letter::bundled::EMBROIDERY
-            .iter()
-            .enumerate()
-            .map(|(i, (family, _))| FontEntry {
-                font: FontRef::embroidery(family, ""),
-                source: FontSource::EmbBundled(i),
-                tuned: emb_letter::bundled::TUNED
-                    .iter()
-                    .any(|t| t.eq_ignore_ascii_case(family)),
-                fill: i >= emb_letter::bundled::P17_EMBROIDERY,
-                score: emb_letter::bundled::quality(family).map(|q| q.score),
-            })
+        let mut entries: Vec<FontEntry> = (0..emb_letter::bundled::EMBROIDERY.len())
+            .filter_map(bundled_entry)
             .collect();
         entries.extend(
             emb_letter::bundled::FILES
@@ -283,6 +274,21 @@ impl Default for FontLibrary {
         lib.sort();
         lib
     }
+}
+
+/// The list entry of the bundled embroidery font `i` of
+/// `emb_letter::bundled::EMBROIDERY`.
+fn bundled_entry(i: usize) -> Option<FontEntry> {
+    let (family, _) = emb_letter::bundled::EMBROIDERY.get(i)?;
+    Some(FontEntry {
+        font: FontRef::embroidery(family, ""),
+        source: FontSource::EmbBundled(i),
+        tuned: emb_letter::bundled::TUNED
+            .iter()
+            .any(|t| t.eq_ignore_ascii_case(family)),
+        fill: i >= emb_letter::bundled::P17_EMBROIDERY,
+        score: emb_letter::bundled::quality(family).map(|q| q.score),
+    })
 }
 
 /// The route store of the fonts of the computer (ADR 0179): the folder
@@ -386,7 +392,10 @@ impl FontLibrary {
         }
     }
 
-    /// Adds one embroidery font file. A font with the same name is replaced.
+    /// Adds one embroidery font file. A font with the same name is replaced,
+    /// but not a font of the program that was in a font package of an
+    /// earlier version (ADR 0185): a converted font with its name is a copy
+    /// from that package, and the program has the newer version.
     /// A large file (a Japanese font with its kanji, P20 Milestone 6) is
     /// read in full only when the font is used: the list gets its names.
     pub fn add_user_font(&mut self, path: &Path) -> Result<FontRef, String> {
@@ -403,6 +412,17 @@ impl FontLibrary {
         } else {
             let f = correct(EmbFont::load(path)?, self.corrections_dir.as_deref());
             let r = FontRef::embroidery(&f.family, &f.style);
+            let package_copy = f.style.is_empty()
+                && f.notes.starts_with("Converted from")
+                && emb_letter::bundled::was_in_package(&f.family);
+            if package_copy
+                && self
+                    .entries
+                    .iter()
+                    .any(|e| e.font.same(&r) && matches!(e.source, FontSource::EmbBundled(_)))
+            {
+                return Ok(r);
+            }
             (r, f.tuned, f.fill, f.quality.map(|q| q.score), Some(f))
         };
         self.entries.retain(|e| !e.font.same(&r));
@@ -449,10 +469,19 @@ impl FontLibrary {
         self.samples.remove(&(r.family.to_lowercase(), r.kind));
     }
 
-    /// Removes a font (a deleted or renamed alphabet) from the lists.
+    /// Removes a font (a deleted or renamed alphabet) from the lists. A font
+    /// of the program with the name comes back in its place.
     pub fn forget(&mut self, r: &FontRef) {
         self.entries.retain(|e| !e.font.same(r));
         self.loaded.retain(|k, _| !k.same(r));
+        self.samples.remove(&(r.family.to_lowercase(), r.kind));
+        let bundled = (0..emb_letter::bundled::EMBROIDERY.len())
+            .filter_map(bundled_entry)
+            .find(|e| e.font.same(r));
+        if let Some(e) = bundled {
+            self.entries.push(e);
+            self.sort();
+        }
     }
 
     /// The font, read when it is first used. `None` if the computer does
@@ -1174,7 +1203,7 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
                     .range(2.0..=300.0)
                     .clamp_existing_to_range(false)
                     .speed(0.2)
-                    .suffix(" mm"),
+                    .length(),
             );
         });
         ui.weak(tr(
@@ -1204,8 +1233,8 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
         }
         if let Some((_, _, _, Some(from))) = &d.missing {
             let text = crate::i18n::fill(
-                "The characters of this text sew well from a height of {} mm.",
-                &[&format!("{from:.1}")],
+                "The characters of this text sew well from a height of {}.",
+                &[&crate::workspace::units().fmt_dec(*from, 1)],
             );
             if d.height_mm < from - 1e-6 {
                 ui.colored_label(ui.visuals().warn_fg_color, text);
@@ -1509,7 +1538,7 @@ fn baseline_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) -> bool {
                     .range(emb_model::baseline::MIN_RADIUS_MM..=2000.0)
                     .clamp_existing_to_range(false)
                     .speed(0.2)
-                    .suffix(" mm"),
+                    .length(),
             );
             *drag |= r.dragged();
             changed |= r.changed();
@@ -1533,7 +1562,7 @@ fn letter_ui(ui: &mut egui::Ui, n: &mut Lettering, letter: usize, drag: &mut boo
     let mut value = |ui: &mut egui::Ui, label: &str, help: &str, v: &mut f64, speed: f64, suffix: &str| {
         ui.horizontal(|ui| {
             ui.label(label).on_hover_text(help);
-            let r = ui.add(crate::workspace::drag(v).speed(speed).suffix(suffix).max_decimals(2));
+            let r = ui.add(crate::workspace::drag(v).speed(speed).unit(suffix).max_decimals(2));
             *drag |= r.dragged();
         });
     };
@@ -1757,7 +1786,7 @@ fn order_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) {
                 .range(0.0..=20.0)
                 .clamp_existing_to_range(false)
                 .speed(0.05)
-                .suffix(" mm"),
+                .length(),
         );
         *drag |= r.dragged();
     });
@@ -1849,7 +1878,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             let r = ui.add(
                 crate::workspace::slider(v, range)
                     .clamping(egui::SliderClamping::Edits)
-                    .suffix(suffix)
+                    .unit(suffix)
                     .fixed_decimals(2),
             );
             drag |= r.dragged();
@@ -1861,12 +1890,12 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
         tr("The height of the capital letters, or of the Japanese, Chinese or Korean characters of the text."),
         &mut n.height_mm,
         2.0..=150.0,
-        tr(" mm"),
+        crate::workspace::MM,
     );
     if let Some((lo, hi)) = l.range_mm {
         let text = crate::i18n::fill(
-            "Size range of the font: {}–{} mm",
-            &[&format!("{lo:.0}"), &format!("{hi:.0}")],
+            "Size range of the font: {}",
+            &[&crate::workspace::units().fmt_range(lo, hi, 0)],
         );
         if l.size_warning().is_some() {
             ui.colored_label(ui.visuals().warn_fg_color, text);
@@ -1884,7 +1913,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             tr("Extra space after each letter."),
             &mut n.letter_spacing_mm,
             -5.0..=20.0,
-            tr(" mm"),
+            crate::workspace::MM,
         );
     }
     if !shapes && n.text.contains('\n') {
@@ -1971,7 +2000,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
                 let r = ui.add(
                     crate::workspace::slider(v, range)
                         .clamping(egui::SliderClamping::Edits)
-                        .suffix(" mm")
+                        .length()
                         .fixed_decimals(2),
                 );
                 ui.weak(format!("({})", (word.0)(*v)));
@@ -2002,7 +2031,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             let r = ui.add(
                 crate::workspace::slider(&mut n.fill.spacing_mm, 0.2..=1.0)
                     .clamping(egui::SliderClamping::Edits)
-                    .suffix(" mm")
+                    .length()
                     .fixed_decimals(2),
             );
             ui.weak(format!("({})", words::density(n.fill.spacing_mm)));
@@ -2109,7 +2138,7 @@ fn knockout_ui(ui: &mut egui::Ui, n: &mut Lettering, overlap_mm: f64, drag: &mut
         let r = ui.add(
             crate::workspace::slider(&mut k.overlap_mm, 0.0..=2.0)
                 .clamping(egui::SliderClamping::Edits)
-                .suffix(" mm")
+                .length()
                 .fixed_decimals(2),
         );
         *drag |= r.dragged();
@@ -2208,7 +2237,7 @@ fn style_ui(ui: &mut egui::Ui, st: &AppState, n: &mut Lettering, drag: &mut bool
             let r = ui.add(
                 crate::workspace::slider(&mut u.gap_mm, 0.0..=10.0)
                     .clamping(egui::SliderClamping::Edits)
-                    .suffix(" mm")
+                    .length()
                     .fixed_decimals(1),
             );
             *drag |= r.dragged();
@@ -2218,7 +2247,7 @@ fn style_ui(ui: &mut egui::Ui, st: &AppState, n: &mut Lettering, drag: &mut bool
             let r = ui.add(
                 crate::workspace::slider(&mut u.thickness_mm, 0.5..=10.0)
                     .clamping(egui::SliderClamping::Edits)
-                    .suffix(" mm")
+                    .length()
                     .fixed_decimals(1),
             );
             *drag |= r.dragged();
@@ -2230,13 +2259,21 @@ fn style_ui(ui: &mut egui::Ui, st: &AppState, n: &mut Lettering, drag: &mut bool
 pub fn summary(l: &Lettering) -> String {
     // Lettering from shapes has no text and no font (ADR 0182).
     if l.from_shapes() {
-        return format!("{} · {:.0} mm", l.font_label(), l.height_mm);
+        return format!(
+            "{} · {}",
+            l.font_label(),
+            crate::workspace::units().fmt_dec(l.height_mm, 0)
+        );
     }
     let mut text: String = l.text.replace('\n', " ").chars().take(24).collect();
     if l.text.chars().count() > 24 {
         text.push('…');
     }
-    format!("{} · {:.0} mm · {text}", l.font.label(), l.height_mm)
+    format!(
+        "{} · {} · {text}",
+        l.font.label(),
+        crate::workspace::units().fmt_dec(l.height_mm, 0)
+    )
 }
 
 #[cfg(test)]
@@ -2272,6 +2309,42 @@ mod tests {
         let found = scan(std::slice::from_ref(&dir));
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].font.family, "Pacifico");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_package_copy_of_a_program_font_does_not_replace_it() {
+        let dir = std::env::temp_dir().join(format!("emb-package-copy-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let i = emb_letter::bundled::P23_EMBROIDERY;
+        let family = emb_letter::bundled::EMBROIDERY[i].0;
+        let r = FontRef::embroidery(family, "");
+        let sources = |lib: &FontLibrary| -> Vec<FontSource> {
+            lib.entries
+                .iter()
+                .filter(|e| e.font.same(&r))
+                .map(|e| e.source.clone())
+                .collect()
+        };
+        // A copy from a font package of an earlier version: an older font.
+        let mut old = emb_letter::bundled::embroidery(family).unwrap();
+        old.letters.remove(&'A');
+        let copy = dir.join("copy.embfont");
+        old.save(&copy).unwrap();
+        let mut lib = FontLibrary::default();
+        assert_eq!(lib.add_user_font(&copy).unwrap(), r);
+        assert_eq!(sources(&lib), [FontSource::EmbBundled(i)]);
+        // An alphabet of the user with the name replaces it...
+        let mut own = EmbFont::empty(family, "");
+        own.notes = "Made with the alphabet creator.".into();
+        let own_path = dir.join("own.embfont");
+        own.save(&own_path).unwrap();
+        lib.add_user_font(&own_path).unwrap();
+        assert_eq!(sources(&lib), [FontSource::EmbFile(own_path)]);
+        // ...and the font of the program comes back when it goes.
+        lib.forget(&r);
+        assert_eq!(sources(&lib), [FontSource::EmbBundled(i)]);
+        assert!(lib.get(&r).is_some());
         std::fs::remove_dir_all(dir).ok();
     }
 

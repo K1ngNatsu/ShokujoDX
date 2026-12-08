@@ -31,7 +31,7 @@ choose = ["Button", "18 mm (28L)"]
 
 [[step]]
 item = ["Place the buttonholes", 5]
-set = ["Button thickness", "3"]
+set = ["Button thickness", "3 mm"]
 
 [[step]]
 item = ["Place the buttonholes", 6]

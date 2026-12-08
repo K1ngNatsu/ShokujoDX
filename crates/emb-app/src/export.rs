@@ -168,11 +168,11 @@ impl AppState {
                     if let Some((i, rec)) = first_out {
                         r.errors.push(Issue {
                             text: crate::i18n::fill(
-                                "Record {} at ({}, {}) mm from the hoop center is outside the {} field.",
+                                "Record {} at ({}, {}) from the hoop center is outside the {} field.",
                                 &[
                                     &(i + 1),
-                                    &format!("{:.1}", rec.pos.x),
-                                    &format!("{:.1}", rec.pos.y),
+                                    &crate::workspace::units().fmt_dec(rec.pos.x, 1),
+                                    &crate::workspace::units().fmt_dec(rec.pos.y, 1),
                                     &h.name,
                                 ],
                             ),
@@ -199,8 +199,8 @@ impl AppState {
                     if !fits {
                         r.warnings.push(Issue {
                             text: crate::i18n::fill(
-                                "{} × {} mm is larger than every hoop of {}.",
-                                &[&format!("{w:.0}"), &format!("{h:.0}"), &m.name],
+                                "{} is larger than every hoop of {}.",
+                                &[&crate::workspace::units().fmt_size(w, h, 0), &m.name],
                             ),
                             at: None,
                         });
@@ -383,7 +383,7 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
                 ui.label(
                     report
                         .size
-                        .map(|(w, h)| format!("{w:.1} × {h:.1} mm"))
+                        .map(|(w, h)| crate::workspace::units().fmt_size(w, h, 1))
                         .unwrap_or_else(|| "—".into()),
                 );
                 ui.end_row();

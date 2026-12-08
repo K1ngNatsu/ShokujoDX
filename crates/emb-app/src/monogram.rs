@@ -6,6 +6,7 @@
 //! Templates: the built-in ones, and the user's in the `monograms` folder
 //! next to the settings file (`.monogram`, JSON).
 
+use crate::workspace::Length;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -326,7 +327,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     .range(5.0..=200.0)
                     .clamp_existing_to_range(false)
                     .speed(0.2)
-                    .suffix(" mm"),
+                    .length(),
             );
         });
         ui.separator();
@@ -356,7 +357,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                             .range(0.8..=10.0)
                             .clamp_existing_to_range(false)
                             .speed(0.05)
-                            .suffix(" mm"),
+                            .length(),
                     );
                 }
                 ui.label(tr("Space"))
@@ -366,7 +367,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                         .range(0.0..=30.0)
                         .clamp_existing_to_range(false)
                         .speed(0.1)
-                        .suffix(" mm"),
+                        .length(),
                 );
             });
         }
@@ -395,7 +396,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                         .range(1.0..=60.0)
                         .clamp_existing_to_range(false)
                         .speed(0.1)
-                        .suffix(" mm"),
+                        .length(),
                 );
             });
         }

@@ -52,8 +52,8 @@ fn photo_ui(ui: &mut egui::Ui, st: &mut AppState, v: &ProductView, p: &ProductPi
         ui.horizontal_wrapped(|ui| {
             for q in &p.placements {
                 let tip = crate::i18n::fill(
-                    "Usual largest design here: {} × {} mm",
-                    &[&format!("{:.0}", q.max.0), &format!("{:.0}", q.max.1)],
+                    "Usual largest design here: {}",
+                    &[&crate::workspace::units().fmt_size(q.max.0, q.max.1, 0)],
                 );
                 if ui
                     .selectable_label(on.as_deref() == Some(q.name.as_str()), &q.name)
@@ -939,8 +939,8 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
         ui.horizontal_wrapped(|ui| {
             for (i, p) in v.kind.placements().iter().enumerate() {
                 let tip = crate::i18n::fill(
-                    "Usual largest design here: {} × {} mm",
-                    &[&format!("{:.0}", p.max.0), &format!("{:.0}", p.max.1)],
+                    "Usual largest design here: {}",
+                    &[&crate::workspace::units().fmt_size(p.max.0, p.max.1, 0)],
                 );
                 if ui
                     .selectable_label(on == Some(p.name), tr(p.name))
@@ -960,13 +960,11 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
             ui.colored_label(
                 ui.visuals().warn_fg_color,
                 crate::i18n::fill(
-                    "The design ({} × {} mm) is larger than the usual size for {} ({} × {} mm).",
+                    "The design ({}) is larger than the usual size for {} ({}).",
                     &[
-                        &format!("{w:.0}"),
-                        &format!("{h:.0}"),
+                        &crate::workspace::units().fmt_size(w, h, 0),
                         &tr(p.name).to_lowercase(),
-                        &format!("{:.0}", p.max.0),
-                        &format!("{:.0}", p.max.1),
+                        &crate::workspace::units().fmt_size(p.max.0, p.max.1, 0),
                     ],
                 ),
             );
@@ -1096,14 +1094,12 @@ fn extras(ui: &mut egui::Ui, st: &mut AppState, v: &ProductView) {
             ui.colored_label(
                 ui.visuals().warn_fg_color,
                 crate::i18n::fill(
-                    "{} ({} × {} mm) is larger than the usual size for {} ({} × {} mm).",
+                    "{} ({}) is larger than the usual size for {} ({}).",
                     &[
                         &e.name,
-                        &format!("{w:.0}"),
-                        &format!("{h:.0}"),
+                        &crate::workspace::units().fmt_size(w, h, 0),
                         &tr(p.name).to_lowercase(),
-                        &format!("{:.0}", p.max.0),
-                        &format!("{:.0}", p.max.1),
+                        &crate::workspace::units().fmt_size(p.max.0, p.max.1, 0),
                     ],
                 ),
             );

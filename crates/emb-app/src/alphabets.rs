@@ -12,6 +12,7 @@
 //!   `corrections` folder of the fonts folder; the font library applies
 //!   them when it reads the font.
 
+use crate::workspace::Length;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -619,10 +620,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     .range(5.0..=200.0)
                     .clamp_existing_to_range(false)
                     .speed(0.2)
-                    .suffix(" mm"),
+                    .length(),
             );
             ui.label(tr("Baseline at"));
-            ui.add(crate::workspace::drag(&mut w.baseline_y).speed(0.2).suffix(" mm"));
+            ui.add(crate::workspace::drag(&mut w.baseline_y).speed(0.2).length());
             if ui.button(tr("Add guides")).clicked() {
                 act = Act::Guides;
             }

@@ -16,8 +16,6 @@ use crate::page::{Op, Page, Paper, text_width_mm};
 
 const MARGIN_MM: f64 = 10.0;
 const HEADER_MM: f64 = 14.0;
-/// The length of the scale test line, in mm.
-pub const SCALE_MM: f64 = 50.0;
 const INK: Rgb = Rgb(0, 0, 0);
 const GRAY: Rgb = Rgb(150, 150, 150);
 
@@ -69,11 +67,9 @@ fn key(t: &StoneTemplate, spec: &StoneSheetSpec) -> Page {
     y += 7.0;
     let counts = t.counts();
     let total: usize = counts.iter().map(|(_, n)| n).sum();
+    let units = emb_geom::units::current();
     let size = t.bbox().map_or(String::new(), |b| {
-        text::fill(
-            ", {} × {} mm with the marks",
-            &[&format!("{:.0}", b.width()), &format!("{:.0}", b.height())],
-        )
+        text::fill(", {} with the marks", &[&units.fmt_size(b.width(), b.height(), 0)])
     });
     p.text(x, y, 10.0, false, text::fill("{} stones{}", &[&total, &size]));
     y += 10.0;
@@ -97,13 +93,13 @@ fn key(t: &StoneTemplate, spec: &StoneSheetSpec) -> Page {
             stone.color,
         );
         p.text(cols[1], y, 9.5, false, stone.label());
-        p.text(cols[2], y, 9.5, false, format!("{:.1} mm", stone.diameter_mm()));
+        p.text(cols[2], y, 9.5, false, units.fmt_dec(stone.diameter_mm(), 1));
         p.text(
             cols[3],
             y,
             9.5,
             false,
-            format!("{:.2} mm", stone.diameter_mm() + spec.clearance_mm),
+            units.fmt_dec(stone.diameter_mm() + spec.clearance_mm, 2),
         );
         p.text(cols[4], y, 9.5, false, n.to_string());
     }
@@ -193,17 +189,14 @@ pub fn pages(t: &StoneTemplate, spec: &StoneSheetSpec) -> Vec<Page> {
                 y + 5.0,
                 8.0,
                 text::fill(
-                    "Full size; holes {} mm larger than the stones{}",
-                    &[&format!("{:.2}", spec.clearance_mm), &sheet],
+                    "Full size; holes {} larger than the stones{}",
+                    &[&emb_geom::units::current().fmt_dec(spec.clearance_mm, 2), &sheet],
                 ),
             );
             if r == 0 && c == 0 {
-                let note = text::fill(
-                    "This line is {} mm. Print at 100 % (no fit to page).",
-                    &[&format!("{:.0}", SCALE_MM)],
-                );
+                let (scale, note) = crate::template::scale_line();
                 let x1 = w - MARGIN_MM;
-                let x0 = x1 - SCALE_MM;
+                let x0 = x1 - scale;
                 page.line(Point::new(x0, y), Point::new(x1, y), 0.5, INK);
                 page.line(Point::new(x0, y - 1.5), Point::new(x0, y + 1.5), 0.5, INK);
                 page.line(Point::new(x1, y - 1.5), Point::new(x1, y + 1.5), 0.5, INK);

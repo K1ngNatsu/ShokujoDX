@@ -757,8 +757,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             });
             let area = p.differ.len() as f64 * p.cell_mm * p.cell_mm;
             ui.label(fill(
-                "Stitches: {} in the file, {} as objects. Places that differ (red): {} mm².",
-                &[&file_count, &object_count, &format!("{area:.0}")],
+                "Stitches: {} in the file, {} as objects. Places that differ (red): {}.",
+                &[
+                    &file_count,
+                    &object_count,
+                    &crate::workspace::units().fmt_area_dec(area, 0),
+                ],
             ));
         }
         ui.horizontal_wrapped(|ui| {

@@ -37,7 +37,7 @@ choose = ["Font", "Noto Sans JP"]
 
 [[step]]
 item = ["Make the lettering", 5]
-set = ["Height", "15"]
+set = ["Height", "15 mm"]
 
 [[step]]
 picture = "japanese-window"
@@ -70,5 +70,5 @@ command = "Edit > Select > Select All"
 expect = { selected = 1 }
 
 [[step]]
-set = ["Height", "5"]
+set = ["Height", "5 mm"]
 expect = { warnings = 1 }

@@ -11,6 +11,7 @@
 //! The window sets the detail size. The canvas shows the result while the
 //! values change; OK keeps it as one undo step, Cancel goes back.
 
+use crate::workspace::Length;
 use eframe::egui;
 use emb_geom::cleanup::{Cleanup, clean_polylines, cleaned, curves};
 use emb_geom::region::{self, Region};
@@ -178,7 +179,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     crate::workspace::slider(&mut s.detail_mm, 0.1..=5.0)
                         .clamping(egui::SliderClamping::Edits)
                         .logarithmic(true)
-                        .suffix(" mm")
+                        .length()
                         .fixed_decimals(2),
                 );
                 ui.end_row();

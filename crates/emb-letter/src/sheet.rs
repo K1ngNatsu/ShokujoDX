@@ -120,10 +120,10 @@ pub fn sizes(range: Option<(f64, f64)>) -> [f64; 3] {
     }
 }
 
-/// A size as text: `7 mm`, `7.5 mm`.
+/// A size as text in the units of the program (ADR 0187): `7 mm`,
+/// `7.5 mm`, `0.28 in`.
 pub fn size_text(mm: f64) -> String {
-    let s = format!("{mm:.1}");
-    format!("{} mm", s.strip_suffix(".0").unwrap_or(&s))
+    emb_geom::units::current().fmt_trim(mm, 1)
 }
 
 /// What a test sheet has.

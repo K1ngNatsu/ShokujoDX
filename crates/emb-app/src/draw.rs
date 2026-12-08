@@ -987,10 +987,13 @@ impl AppState {
             return false;
         }
         self.draw = DrawState::default();
+        let state = self.doc.state_id();
         f(self, &pts);
         // A touch screen has no Esc key: the tool goes back to Select (as
-        // after an object), so a tap does not start the next one.
-        if self.touch_seen {
+        // after an object), so a tap does not start the next one. An action
+        // that did nothing (a tap of Click to Stitch next to an area) keeps
+        // the tool for the next tap.
+        if self.touch_seen && self.doc.state_id() != state {
             self.set_tool(Tool::Select);
         }
         true

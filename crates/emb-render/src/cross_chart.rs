@@ -434,15 +434,8 @@ pub fn chart(colors: &[ChartColor], spec: &ChartSpec) -> Vec<Page> {
     );
     y += 7.0;
     // The size on the machine and on Aida fabric.
-    let size = |cell: f64| {
-        format!(
-            "{:.0} × {:.0} mm ({:.1} × {:.1} in)",
-            f64::from(e.cols) * cell,
-            f64::from(e.rows) * cell,
-            f64::from(e.cols) * cell / 25.4,
-            f64::from(e.rows) * cell / 25.4
-        )
-    };
+    let units = emb_geom::units::current();
+    let size = |cell: f64| units.fmt_size_both(f64::from(e.cols) * cell, f64::from(e.rows) * cell, 0, 1);
     first.text(x, y, 9.0, true, text::tr("Size"));
     y += 5.0;
     first.text(
@@ -451,8 +444,8 @@ pub fn chart(colors: &[ChartColor], spec: &ChartSpec) -> Vec<Page> {
         9.0,
         false,
         text::fill(
-            "Machine ({} mm cells): {}",
-            &[&format!("{:.2}", spec.cell_mm), &(size(spec.cell_mm))],
+            "Machine ({} cells): {}",
+            &[&units.fmt_dec(spec.cell_mm, 2), &(size(spec.cell_mm))],
         ),
     );
     for n in AIDA_COUNTS {

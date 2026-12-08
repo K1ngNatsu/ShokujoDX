@@ -19,6 +19,7 @@ pub mod spine;
 pub mod text;
 pub mod threads;
 pub mod transform;
+pub mod units;
 
 pub use bbox::BBox;
 pub use path::{Path, PathCmd, Polyline};

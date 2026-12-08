@@ -6,6 +6,7 @@
 //! and after; the canvas shows the result and its travel while the values
 //! change. OK keeps it as one undo step, Cancel goes back (as Clean Up).
 
+use crate::workspace::Length;
 use std::collections::HashMap;
 
 use eframe::egui;
@@ -148,7 +149,7 @@ fn optional(
         crate::workspace::slider(&mut v, range)
             .clamping(egui::SliderClamping::Edits)
             .fixed_decimals(1)
-            .suffix(suffix),
+            .unit(suffix),
     );
     ui.end_row();
     *value = on.then_some(v);

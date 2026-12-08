@@ -16,6 +16,26 @@ const HEADER_MM: f64 = 14.0;
 /// The length of the scale test line, in mm.
 pub const SCALE_MM: f64 = 50.0;
 
+/// The scale test line of a sheet in the units of the program (ADR 0187):
+/// its length in mm (50 mm, or 2 in) and the note under it.
+pub(crate) fn scale_line() -> (f64, String) {
+    let units = emb_geom::units::current();
+    let length = units.whole(SCALE_MM);
+    let note = text::fill(
+        "This line is {}. Print at 100 % (no fit to page).",
+        &[&units.fmt_trim(length, 0)],
+    );
+    (length, note)
+}
+
+/// The step of the marks on the center lines: 10 mm, or half an inch.
+fn tick_mm() -> f64 {
+    match emb_geom::units::current() {
+        emb_geom::units::Units::Mm => 10.0,
+        emb_geom::units::Units::Inch => emb_geom::units::MM_PER_INCH / 2.0,
+    }
+}
+
 const INK: Rgb = Rgb(0, 0, 0);
 const GRAY: Rgb = Rgb(150, 150, 150);
 
@@ -116,14 +136,16 @@ pub fn hoop_template(spec: &TemplateSpec) -> Vec<Page> {
                     }
                 }
             }
-            // The center lines across the field, with a mark each 10 mm.
+            // The center lines across the field, with a mark each 10 mm
+            // (each half inch in inches).
             if let Some(f) = BBox::from_points(spec.field.iter().flatten().copied()) {
                 line(&mut page, Point::new(f.min.x, 0.0), Point::new(f.max.x, 0.0), 0.2, GRAY);
                 line(&mut page, Point::new(0.0, f.min.y), Point::new(0.0, f.max.y), 0.2, GRAY);
+                let step = tick_mm();
                 let ticks = |lo: f64, hi: f64| {
-                    let first = (lo / 10.0).ceil() as i64;
-                    let last = (hi / 10.0).floor() as i64;
-                    (first..=last).filter(|k| *k != 0).map(|k| k as f64 * 10.0)
+                    let first = (lo / step).ceil() as i64;
+                    let last = (hi / step).floor() as i64;
+                    (first..=last).filter(|k| *k != 0).map(move |k| k as f64 * step)
                 };
                 for x in ticks(f.min.x, f.max.x) {
                     line(&mut page, Point::new(x, -1.5), Point::new(x, 1.5), 0.2, GRAY);
@@ -162,12 +184,9 @@ pub fn hoop_template(spec: &TemplateSpec) -> Vec<Page> {
             page.gray_text(x, y + 5.0, 8.0, format!("{}{sheet}", spec.hoop_name));
             if r == 0 && c == 0 {
                 // The scale test: the user measures this line.
-                let note = text::fill(
-                    "This line is {} mm. Print at 100 % (no fit to page).",
-                    &[&format!("{:.0}", SCALE_MM)],
-                );
+                let (scale, note) = scale_line();
                 let x1 = w - MARGIN_MM;
-                let x0 = x1 - SCALE_MM;
+                let x0 = x1 - scale;
                 page.line(Point::new(x0, y), Point::new(x1, y), 0.5, INK);
                 page.line(Point::new(x0, y - 1.5), Point::new(x0, y + 1.5), 0.5, INK);
                 page.line(Point::new(x1, y - 1.5), Point::new(x1, y + 1.5), 0.5, INK);
@@ -276,6 +295,44 @@ mod tests {
                 .iter()
                 .any(|(a, b)| (a.distance(*b) - SCALE_MM).abs() < 1e-9)
         );
+    }
+
+    /// In inches, the scale line is 2 in and the marks on the center lines
+    /// are half an inch apart (ADR 0187).
+    #[test]
+    fn the_scale_line_in_inches() {
+        let spec = TemplateSpec {
+            field: vec![rect(100.0, 100.0)],
+            paper: Paper::Letter,
+            ..Default::default()
+        };
+        emb_geom::units::set_current(emb_geom::units::Units::Inch);
+        let pages = hoop_template(&spec);
+        emb_geom::units::set_current(emb_geom::units::Units::Mm);
+        let two_inches = 2.0 * emb_geom::units::MM_PER_INCH;
+        assert!(
+            lines(&pages[0])
+                .iter()
+                .any(|(a, b)| (a.distance(*b) - two_inches).abs() < 1e-9)
+        );
+        let texts: Vec<&str> = pages[0]
+            .ops
+            .iter()
+            .filter_map(|o| match o {
+                Op::Text { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(texts.iter().any(|t| t.starts_with("This line is 2 in.")), "{texts:?}");
+        // The marks on the center line across are half an inch apart.
+        let mut marks: Vec<f64> = lines(&pages[0])
+            .iter()
+            .filter(|(a, b)| (a.x - b.x).abs() < 1e-9 && (a.distance(*b) - 3.0).abs() < 1e-9)
+            .map(|(a, _)| a.x)
+            .collect();
+        marks.sort_by(f64::total_cmp);
+        assert!(marks.len() > 2, "{marks:?}");
+        assert!((marks[1] - marks[0] - two_inches / 4.0).abs() < 1e-9, "{marks:?}");
     }
 
     #[test]

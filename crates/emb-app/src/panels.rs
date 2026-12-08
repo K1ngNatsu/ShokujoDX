@@ -1,5 +1,6 @@
 //! Object Properties panel.
 
+use crate::workspace::Length;
 use std::ops::RangeInclusive;
 
 use eframe::egui::{self, Sense, Vec2};
@@ -47,11 +48,10 @@ fn param_slider(
         let resp = ui.add(
             crate::workspace::slider(&mut v, range)
                 .clamping(egui::SliderClamping::Edits)
-                .suffix(" mm")
                 .fixed_decimals(2)
-                // A typed value can have a decimal comma (German,
-                // Spanish) and a unit, as the other length fields.
-                .custom_parser(|s| crate::workspace::parse_length(s, crate::workspace::Units::Mm)),
+                // In the units of the program; a typed value can have a
+                // decimal comma (German, Spanish) and a unit.
+                .length(),
         );
         ui.weak(format!("({})", word(v)));
         if resp.changed() {
@@ -464,7 +464,7 @@ fn ripple_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, r: &emb_mo
                 "Where the lines get smaller to, measured from the middle of the line (right, down).",
             ));
             for v in [&mut x, &mut y] {
-                let resp = ui.add(crate::workspace::drag(v).speed(0.2).suffix(" mm").fixed_decimals(1));
+                let resp = ui.add(crate::workspace::drag(v).speed(0.2).length().fixed_decimals(1));
                 changed |= resp.changed();
                 stop |= resp.drag_stopped() || resp.lost_focus();
             }
@@ -1059,7 +1059,7 @@ fn transform_section(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
                         .range(min..=10_000.0)
                         // A straight line has no height: show 0, do not change it.
                         .clamp_existing_to_range(false)
-                        .suffix(" mm")
+                        .length()
                         .fixed_decimals(1),
                 );
                 if r.changed() {
@@ -1915,7 +1915,7 @@ fn stamps_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &FillPa
                 let resp = ui.add(
                     crate::workspace::slider(&mut v, range)
                         .clamping(egui::SliderClamping::Edits)
-                        .suffix(suffix)
+                        .unit(suffix)
                         .fixed_decimals(1),
                 );
                 if resp.changed() {
@@ -2039,7 +2039,7 @@ fn radial_center_ui(
     ui.horizontal(|ui| {
         ui.label(tr("Center")).on_hover_text(tr(words::CENTER_HELP));
         for v in [&mut x, &mut y] {
-            let r = ui.add(crate::workspace::drag(v).speed(0.2).suffix(" mm").fixed_decimals(1));
+            let r = ui.add(crate::workspace::drag(v).speed(0.2).length().fixed_decimals(1));
             changed |= r.changed();
             stop |= r.drag_stopped() || r.lost_focus();
         }
@@ -2089,7 +2089,7 @@ fn fill_slider(
         ui.label(label);
         let mut slider = crate::workspace::slider(&mut v, range)
             .clamping(egui::SliderClamping::Edits)
-            .suffix(suffix);
+            .unit(suffix);
         slider = if whole {
             slider.step_by(1.0).fixed_decimals(0)
         } else {

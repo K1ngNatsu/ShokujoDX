@@ -68,8 +68,8 @@ und ohne Fadenschnitt dorthin. Im Assistenten:
   gestickt wird. **Die Randfarbe entfernen** funktioniert nur bei einem
   einfarbigen Hintergrund gut.
 - **Vereinfachen:** Machen Sie die Flecken größer (**Flecken entfernen
-  unter**), benutzen Sie weniger Detail (ein größeres **Detail (mm je
-  Pixel)**), oder benutzen Sie mehr **Ausgleichen**.
+  unter**), benutzen Sie weniger Detail (ein größeres **Detail (Größe
+  eines Pixels)**), oder benutzen Sie mehr **Ausgleichen**.
 - **Fertig:** Die Prüfungen zeigen die Fadenschnitte und die sehr kleinen
   Objekte, und eine Schaltfläche ändert die Einstellungen für Sie.
 

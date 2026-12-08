@@ -79,7 +79,7 @@ All four milestones are done in the software. Tests:
 `the_side_panels_hide_and_come_back` and
 `ribbon::tests::a_swipe_scrolls_the_tabs_of_a_narrow_window`. The help
 has the section "Touch screens" in the canvas topic. The exit (below) is
-the owner's check.
+the owner's check. Released in v0.7.0 (2026-12-07).
 
 ## Not in this plan
 

@@ -525,23 +525,17 @@ pub mod bundled {
     ];
 
     /// The text (JSON) of the bundled embroidery font `i` of [`EMBROIDERY`].
+    /// Each call decompresses it: the program does not keep the text, so
+    /// the font list, which reads each font to draw its name, does not keep
+    /// the text of all fonts (193 MB for 108 fonts).
     pub fn embroidery_text(i: usize) -> Option<std::sync::Arc<str>> {
         use std::io::Read;
-        use std::sync::{Arc, OnceLock};
-        static TEXTS: OnceLock<Vec<OnceLock<Arc<str>>>> = OnceLock::new();
-        let texts = TEXTS.get_or_init(|| EMBROIDERY.iter().map(|_| OnceLock::new()).collect());
         let (_, z) = EMBROIDERY.get(i)?;
-        Some(
-            texts[i]
-                .get_or_init(|| {
-                    let mut s = String::new();
-                    flate2::read::DeflateDecoder::new(*z)
-                        .read_to_string(&mut s)
-                        .expect("a bundled font decompresses (tested)");
-                    Arc::from(s)
-                })
-                .clone(),
-        )
+        let mut s = String::new();
+        flate2::read::DeflateDecoder::new(*z)
+            .read_to_string(&mut s)
+            .expect("a bundled font decompresses (tested)");
+        Some(std::sync::Arc::from(s))
     }
 
     /// The number of bundled embroidery fonts before P10 (the corpus design
@@ -597,6 +591,17 @@ pub mod bundled {
             .iter()
             .position(|(f, _)| f.eq_ignore_ascii_case(family))
             .is_some_and(|i| i >= P17_EMBROIDERY)
+    }
+
+    /// `true` for a bundled embroidery font that was in a font package of
+    /// an earlier version (the fonts from [`P21_EMBROIDERY`] to
+    /// [`P17_EMBROIDERY`]). A copy of it that the user imported from such a
+    /// package is an older version of it.
+    pub fn was_in_package(family: &str) -> bool {
+        EMBROIDERY
+            .iter()
+            .position(|(f, _)| f.eq_ignore_ascii_case(family))
+            .is_some_and(|i| (P21_EMBROIDERY..P17_EMBROIDERY).contains(&i))
     }
 
     /// The quality of a bundled embroidery font, with no read of the font.
