@@ -235,18 +235,8 @@ fn name_tip(sample: bool) -> &'static str {
 
 impl Default for FontLibrary {
     fn default() -> Self {
-        let mut entries: Vec<FontEntry> = emb_letter::bundled::EMBROIDERY
-            .iter()
-            .enumerate()
-            .map(|(i, (family, _))| FontEntry {
-                font: FontRef::embroidery(family, ""),
-                source: FontSource::EmbBundled(i),
-                tuned: emb_letter::bundled::TUNED
-                    .iter()
-                    .any(|t| t.eq_ignore_ascii_case(family)),
-                fill: i >= emb_letter::bundled::P17_EMBROIDERY,
-                score: emb_letter::bundled::quality(family).map(|q| q.score),
-            })
+        let mut entries: Vec<FontEntry> = (0..emb_letter::bundled::EMBROIDERY.len())
+            .filter_map(bundled_entry)
             .collect();
         entries.extend(
             emb_letter::bundled::FILES
@@ -284,6 +274,21 @@ impl Default for FontLibrary {
         lib.sort();
         lib
     }
+}
+
+/// The list entry of the bundled embroidery font `i` of
+/// `emb_letter::bundled::EMBROIDERY`.
+fn bundled_entry(i: usize) -> Option<FontEntry> {
+    let (family, _) = emb_letter::bundled::EMBROIDERY.get(i)?;
+    Some(FontEntry {
+        font: FontRef::embroidery(family, ""),
+        source: FontSource::EmbBundled(i),
+        tuned: emb_letter::bundled::TUNED
+            .iter()
+            .any(|t| t.eq_ignore_ascii_case(family)),
+        fill: i >= emb_letter::bundled::P17_EMBROIDERY,
+        score: emb_letter::bundled::quality(family).map(|q| q.score),
+    })
 }
 
 /// The route store of the fonts of the computer (ADR 0179): the folder
@@ -387,7 +392,10 @@ impl FontLibrary {
         }
     }
 
-    /// Adds one embroidery font file. A font with the same name is replaced.
+    /// Adds one embroidery font file. A font with the same name is replaced,
+    /// but not a font of the program that was in a font package of an
+    /// earlier version (ADR 0185): a converted font with its name is a copy
+    /// from that package, and the program has the newer version.
     /// A large file (a Japanese font with its kanji, P20 Milestone 6) is
     /// read in full only when the font is used: the list gets its names.
     pub fn add_user_font(&mut self, path: &Path) -> Result<FontRef, String> {
@@ -404,6 +412,17 @@ impl FontLibrary {
         } else {
             let f = correct(EmbFont::load(path)?, self.corrections_dir.as_deref());
             let r = FontRef::embroidery(&f.family, &f.style);
+            let package_copy = f.style.is_empty()
+                && f.notes.starts_with("Converted from")
+                && emb_letter::bundled::was_in_package(&f.family);
+            if package_copy
+                && self
+                    .entries
+                    .iter()
+                    .any(|e| e.font.same(&r) && matches!(e.source, FontSource::EmbBundled(_)))
+            {
+                return Ok(r);
+            }
             (r, f.tuned, f.fill, f.quality.map(|q| q.score), Some(f))
         };
         self.entries.retain(|e| !e.font.same(&r));
@@ -450,10 +469,19 @@ impl FontLibrary {
         self.samples.remove(&(r.family.to_lowercase(), r.kind));
     }
 
-    /// Removes a font (a deleted or renamed alphabet) from the lists.
+    /// Removes a font (a deleted or renamed alphabet) from the lists. A font
+    /// of the program with the name comes back in its place.
     pub fn forget(&mut self, r: &FontRef) {
         self.entries.retain(|e| !e.font.same(r));
         self.loaded.retain(|k, _| !k.same(r));
+        self.samples.remove(&(r.family.to_lowercase(), r.kind));
+        let bundled = (0..emb_letter::bundled::EMBROIDERY.len())
+            .filter_map(bundled_entry)
+            .find(|e| e.font.same(r));
+        if let Some(e) = bundled {
+            self.entries.push(e);
+            self.sort();
+        }
     }
 
     /// The font, read when it is first used. `None` if the computer does
@@ -2275,6 +2303,42 @@ mod tests {
         let found = scan(std::slice::from_ref(&dir));
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].font.family, "Pacifico");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_package_copy_of_a_program_font_does_not_replace_it() {
+        let dir = std::env::temp_dir().join(format!("emb-package-copy-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let i = emb_letter::bundled::P23_EMBROIDERY;
+        let family = emb_letter::bundled::EMBROIDERY[i].0;
+        let r = FontRef::embroidery(family, "");
+        let sources = |lib: &FontLibrary| -> Vec<FontSource> {
+            lib.entries
+                .iter()
+                .filter(|e| e.font.same(&r))
+                .map(|e| e.source.clone())
+                .collect()
+        };
+        // A copy from a font package of an earlier version: an older font.
+        let mut old = emb_letter::bundled::embroidery(family).unwrap();
+        old.letters.remove(&'A');
+        let copy = dir.join("copy.embfont");
+        old.save(&copy).unwrap();
+        let mut lib = FontLibrary::default();
+        assert_eq!(lib.add_user_font(&copy).unwrap(), r);
+        assert_eq!(sources(&lib), [FontSource::EmbBundled(i)]);
+        // An alphabet of the user with the name replaces it...
+        let mut own = EmbFont::empty(family, "");
+        own.notes = "Made with the alphabet creator.".into();
+        let own_path = dir.join("own.embfont");
+        own.save(&own_path).unwrap();
+        lib.add_user_font(&own_path).unwrap();
+        assert_eq!(sources(&lib), [FontSource::EmbFile(own_path)]);
+        // ...and the font of the program comes back when it goes.
+        lib.forget(&r);
+        assert_eq!(sources(&lib), [FontSource::EmbBundled(i)]);
+        assert!(lib.get(&r).is_some());
         std::fs::remove_dir_all(dir).ok();
     }
 

@@ -36,7 +36,7 @@ button = "Hearts"
 
 [[step]]
 item = ["Add a border", 4]
-set = ["Space round the objects", "3"]
+set = ["Space round the objects", "3 mm"]
 
 [[step]]
 picture = "borders-window"

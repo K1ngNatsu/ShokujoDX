@@ -26,10 +26,13 @@ pub fn touch(id: u64, phase: egui::TouchPhase, pos: Pos2) -> Event {
     }
 }
 
-/// The events of a frame that tell egui that the screen is a touch screen
-/// (a touch that stops at once).
+/// The events of a frame that tell the program that the screen is a touch
+/// screen (a finger that touches and stops at once).
 pub fn touch_screen() -> Vec<Event> {
-    vec![touch(0, egui::TouchPhase::Cancel, Pos2::ZERO)]
+    vec![
+        touch(0, egui::TouchPhase::Start, Pos2::ZERO),
+        touch(0, egui::TouchPhase::Cancel, Pos2::ZERO),
+    ]
 }
 
 /// The names (or values) and places of the widgets for a screen reader in

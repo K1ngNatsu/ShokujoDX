@@ -155,8 +155,10 @@ Get the file for your system from the
 The packages have no code signature yet, so the system can warn you the
 first time. On Windows, click **More info**, then **Run anyway**. On
 macOS, open **System Settings > Privacy & Security** and click **Open
-Anyway**. The Windows packages will get a free signature through the
-SignPath Foundation: see the [code signing policy](#code-signing-policy).
+Anyway**. The SignPath Foundation did not accept the first application
+for a free signature of the Windows packages (2026-12-07); the project
+will apply again when it has more users: see the
+[code signing policy](#code-signing-policy).
 
 ### Your first design
 
@@ -334,8 +336,10 @@ people asked her for skill in weaving and needlework. DX is for deluxe.
 Free code signing provided by [SignPath.io](https://about.signpath.io),
 certificate by [SignPath Foundation](https://signpath.org).
 
-The project has applied to the SignPath Foundation. From the first
-release after it accepts the project, the Windows files are signed: the
+The project applied to the SignPath Foundation, which did not accept the
+first application (2026-12-07): it accepts projects that have more
+users. The project will apply again. From the first release after it
+accepts the project, the Windows files are signed: the
 program, the command-line tool `emb-cli`, the thumbnail handler and the
 installer. Until then, they have no signature. GitHub Actions builds
 each signed file from the source code in this repository

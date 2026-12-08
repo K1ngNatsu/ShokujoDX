@@ -26,7 +26,7 @@ type = "Anna"
 
 [[step]]
 item = ["Add the lettering", 6]
-set = ["Height", "25"]
+set = ["Height", "25 mm"]
 
 [[step]]
 picture = "lettering-window"
@@ -44,7 +44,7 @@ choose = ["Baseline", "Arc over"]
 
 [[step]]
 item = ["Put the name on an arc", 2]
-set = ["Radius", "80"]
+set = ["Radius", "80 mm"]
 
 [[step]]
 item = ["Put the name on an arc", 3]

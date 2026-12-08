@@ -127,18 +127,21 @@ impl AppState {
         fits.into_iter().take(4).map(|f| f.name.clone()).collect()
     }
 
-    /// The design information of the stitch plan that shows (cached).
+    /// The design information of the stitch plan that shows (cached; its
+    /// texts are in the units of the program).
     pub fn design_info(&mut self) -> Arc<DesignInfo> {
         let state = self.shown_plan().state;
         let margin = self.margin_mm;
-        if let Some((s, m, info)) = &self.info_cache
+        let units = crate::workspace::units();
+        if let Some((s, m, u, info)) = &self.info_cache
             && *s == state
             && *m == margin
+            && *u == units
         {
             return info.clone();
         }
         let info = Arc::new(self.compute_info());
-        self.info_cache = Some((state, margin, info.clone()));
+        self.info_cache = Some((state, margin, units, info.clone()));
         info
     }
 

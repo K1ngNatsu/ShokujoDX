@@ -40,7 +40,7 @@ command = "Edit > Select > Select All"
 
 [[step]]
 item = ["Change the size", 2]
-set = ["W", "80"]
+set = ["W", "80 mm"]
 expect = { size = [80.0, 79.9], warnings = 0 }
 
 [[step]]

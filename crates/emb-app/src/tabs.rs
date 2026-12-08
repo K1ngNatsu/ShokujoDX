@@ -33,7 +33,12 @@ pub struct DocSlot {
     pub backdrop_tex: Option<crate::backdrop::BackdropTexture>,
     pub view_filter: crate::viewing::ViewFilter,
     pub cursor: Option<usize>,
-    pub info_cache: Option<(u64, f64, std::sync::Arc<crate::info::DesignInfo>)>,
+    pub info_cache: Option<(
+        u64,
+        f64,
+        crate::workspace::Units,
+        std::sync::Arc<crate::info::DesignInfo>,
+    )>,
     /// The id of the design for its backup file.
     pub doc_id: u64,
 }
@@ -284,7 +289,9 @@ pub fn canvas_with(ui: &mut egui::Ui, st: &mut AppState, v: &mut SplitView) {
             "This view has the place and the zoom of the canvas, and moves with it.",
         ));
     });
+    st.other_view = true;
     crate::canvas::show(ui, st);
+    st.other_view = false;
     swap(st, v);
     v.follow = follow;
     if v.follow {

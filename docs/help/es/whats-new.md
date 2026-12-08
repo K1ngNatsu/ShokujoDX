@@ -10,6 +10,24 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
+## Próxima versión
+
+**Longitudes en sus unidades.** Cuando las unidades son pulgadas
+(Opciones, o la pestaña Ver), todo el programa las sigue: las
+Propiedades del objeto, las ventanas, los mensajes, los avisos de la
+Información del diseño, las hojas impresas y la línea de la calibración
+de pantalla. Las longitudes de hilo se muestran en m o en yardas. Un
+campo de longitud acepta un valor con su propia unidad: escriba `3in` en
+un campo en mm, o `20 mm` en un campo en pulgadas. Una hoja impresa da
+el tamaño de un diseño en las dos unidades.
+
+**Correcciones.** Una fuente del programa que importó antes de un
+paquete de fuentes de una versión anterior: el programa usa su propia
+versión, más nueva. Un lápiz en una pantalla táctil de Windows no pone
+el programa en el modo táctil: solo un dedo lo hace. Cuando dos dedos
+dejan el lienzo, no hacen clic. Una ventana que se hace estrecha y luego
+ancha otra vez conserva su disposición de los paneles.
+
 ## Versión 0.7.0
 
 **Cuarenta fuentes más.** El programa tiene 108 fuentes de bordado.

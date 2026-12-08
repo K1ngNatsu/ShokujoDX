@@ -37,10 +37,10 @@ expect = { window = "Quilting" }
 
 [[step]]
 item = ["Echo lines", 3]
-set = ["Distance", "3"]
+set = ["Distance", "3 mm"]
 
 [[step]]
-set = ["Spacing", "5"]
+set = ["Spacing", "5 mm"]
 
 [[step]]
 set = ["Lines", "3"]
@@ -66,7 +66,7 @@ button = "Background"
 
 [[step]]
 item = ["A background", 3]
-set = ["Gap", "16"]
+set = ["Gap", "16 mm"]
 
 [[step]]
 item = ["A background", 4]
@@ -85,10 +85,10 @@ button = "Quilt block"
 
 [[step]]
 item = ["A quilt block", 3]
-set = ["Width", "110"]
+set = ["Width", "110 mm"]
 
 [[step]]
-set = ["Height", "50"]
+set = ["Height", "50 mm"]
 
 [[step]]
 item = ["A quilt block", 4]

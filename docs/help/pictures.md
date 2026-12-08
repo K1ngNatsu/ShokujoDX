@@ -102,7 +102,7 @@ Remove the parts that must not sew:
 
 ### Simplify
 
-- **Detail** (mm a pixel): smaller gives more detail; larger gives
+- **Detail** (the size of a pixel): smaller gives more detail; larger gives
   simpler shapes and fewer small areas.
 - **Remove specks under**: areas smaller than this take the color round
   them.

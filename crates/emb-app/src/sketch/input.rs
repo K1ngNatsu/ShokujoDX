@@ -762,6 +762,14 @@ pub fn touch_bar(ui: &egui::Ui, rect: Rect, st: &mut AppState) {
             }
         }
         Do::Done => end_chain(st),
-        Do::Cancel => st.sketch_clear_work(),
+        Do::Cancel => {
+            // A tool that works on picked parts (Move, Copy) has nothing to
+            // work on after Cancel: it ends, as with Esc.
+            let picked = st.sketch.as_ref().is_some_and(|e| !e.source.is_empty());
+            st.sketch_clear_work();
+            if picked {
+                st.sketch_escape();
+            }
+        }
     }
 }

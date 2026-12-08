@@ -72,4 +72,6 @@ it check for the runtimes and drivers.
 - The software renderer is slow on large designs. The notice tells the
   user to install the driver.
 - `start.log` and `diagnose.txt` have no design data.
+- The program starts on the PC of the owner's friends where v0.2.1 did
+  not start (the test of the owner, 2026-12-08).
 - The upgrade test needs a published release with a Windows installer.

@@ -54,5 +54,11 @@ only.
 - The forty fonts are in no sew-out kit yet. The owner checks fonts in the
   3D view, which matches the sew-outs.
 - A font of the program that a user also has in the folder of the user's
-  fonts shows one time: the file of the user replaces the bundled font in
-  the list (`FontLibrary::add_user_font`).
+  fonts shows one time. A converted font with the name of one of these
+  fonts (or of the three of `P21_EMBROIDERY`) is a copy from a font
+  package of an earlier version, and the font of the program stays: the
+  files of the packages of v0.4.0 have other letters (the audit of
+  2026-12-08; `bundled::was_in_package`). Another file of the user with
+  the name of a font of the program (an alphabet) replaces it in the list
+  (`FontLibrary::add_user_font`), and the font of the program comes back
+  when that file goes (`FontLibrary::forget`).

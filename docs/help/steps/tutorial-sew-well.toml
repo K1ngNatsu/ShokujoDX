@@ -44,7 +44,7 @@ expect = { selected = 1 }
 # (With a decimal comma: the field takes both.)
 [[step]]
 item = ["Set the density", 2]
-set = ["Density", "0,4"]
+set = ["Density", "0,4 mm"]
 expect = { warnings = 0 }
 
 # The pull compensation of the stem.

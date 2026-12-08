@@ -74,3 +74,14 @@ their texts said "{} mm". A field of Object Properties took a typed unit
   (`i18n::set_active`: the jobs, the Picture to design wizard) takes the
   units too; other threads get mm.
 - In mm, the fields, texts and sheets are the same as before.
+- The audit of 2026-12-08: a length field takes each typed character, so
+  it takes no `m` and no `'` (the start of `mm` and `''`;
+  `parse_length` of the sketch and the draw tools still takes them).
+  egui parses the text of a field again when it loses the focus, so the
+  parser of a field gives back the exact value of the text that the field
+  showed (`same_when_shown`): a value in inches does not change with a
+  click. Commas between groups of three digits are thousands in English
+  and Japanese, as in the other fields. The caches of texts (Design
+  Info, the checks of Picture to Design, the font test sheet) have the
+  units in their key. A length in a step file of a tutorial has its unit
+  ("20 mm"), so a lesson works in each unit.

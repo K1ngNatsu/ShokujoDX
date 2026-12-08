@@ -66,7 +66,7 @@ el asistente:
 - **Fondo:** use **Recortar el motivo**, para que solo se borde el motivo.
   **Quitar el color del borde** funciona bien solo con un fondo liso.
 - **Simplificar:** haga las motas más grandes (**Quitar motas menores
-  que**), use menos detalle (un **Detalle (mm por píxel)** mayor), o use
+  que**), use menos detalle (un **Detalle (tamaño de un píxel)** mayor), o use
   más **Igualar**.
 - **Terminar:** las comprobaciones muestran los cortes y los objetos muy
   pequeños, y un botón cambia los ajustes por usted.

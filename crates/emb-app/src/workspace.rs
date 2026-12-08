@@ -130,21 +130,21 @@ impl Length for egui::DragValue<'_> {
 
     fn length(self) -> Self {
         let u = units();
-        self.custom_formatter(move |v, d| field_text(u, v, d))
-            .custom_parser(move |s| parse_length(s, u))
+        let (f, p) = same_when_shown(move |v, d| field_text(u, v, d), move |s| parse_length_field(s, u));
+        self.custom_formatter(f).custom_parser(p)
     }
 
     fn area(self) -> Self {
         let u = units();
-        self.custom_formatter(move |v, d| area_field_text(u, v, d))
-            .custom_parser(move |s| parse_area(s, u))
+        let (f, p) = same_when_shown(move |v, d| area_field_text(u, v, d), move |s| parse_area(s, u));
+        self.custom_formatter(f).custom_parser(p)
     }
 
     fn spool(self) -> Self {
         let u = units();
         // Whole m or yards: the lengths on the labels of spools.
-        self.custom_formatter(move |v, _| spool_text(u, v, 0..=0))
-            .custom_parser(move |s| parse_spool(s, u))
+        let (f, p) = same_when_shown(move |v, _| spool_text(u, v, 0..=0), move |s| parse_spool(s, u));
+        self.custom_formatter(f).custom_parser(p)
     }
 }
 
@@ -159,35 +159,68 @@ impl Length for egui::Slider<'_> {
 
     fn length(self) -> Self {
         let u = units();
-        self.custom_formatter(move |v, d| field_text(u, v, d))
-            .custom_parser(move |s| parse_length(s, u))
+        let (f, p) = same_when_shown(move |v, d| field_text(u, v, d), move |s| parse_length_field(s, u));
+        self.custom_formatter(f).custom_parser(p)
     }
 
     fn area(self) -> Self {
         let u = units();
-        self.custom_formatter(move |v, d| area_field_text(u, v, d))
-            .custom_parser(move |s| parse_area(s, u))
+        let (f, p) = same_when_shown(move |v, d| area_field_text(u, v, d), move |s| parse_area(s, u));
+        self.custom_formatter(f).custom_parser(p)
     }
 
     fn spool(self) -> Self {
         let u = units();
         // Whole m or yards: the lengths on the labels of spools.
-        self.custom_formatter(move |v, _| spool_text(u, v, 0..=0))
-            .custom_parser(move |s| parse_spool(s, u))
+        let (f, p) = same_when_shown(move |v, _| spool_text(u, v, 0..=0), move |s| parse_spool(s, u));
+        self.custom_formatter(f).custom_parser(p)
     }
 }
+
+/// A formatter and a parser of a field that share the text that the field
+/// shows: the parser gives back the exact value of that text. egui parses
+/// the text of a field again when it loses focus, also with no typing, and
+/// the text of a value in inches or yards is rounded, so a click into the
+/// field and out again changed the value (the audit of 2026-12-08).
+fn same_when_shown(
+    format: impl Fn(f64, std::ops::RangeInclusive<usize>) -> String + 'static,
+    parse: impl Fn(&str) -> Option<f64> + 'static,
+) -> (FieldFormat, FieldParse) {
+    let shown = std::rc::Rc::new(std::cell::RefCell::new(None::<(String, f64)>));
+    let seen = shown.clone();
+    (
+        Box::new(move |v, d| {
+            let t = format(v, d);
+            *shown.borrow_mut() = Some((t.clone(), v));
+            t
+        }),
+        Box::new(move |s: &str| match &*seen.borrow() {
+            Some((t, v)) if t.trim() == s.trim() => Some(*v),
+            _ => parse(s),
+        }),
+    )
+}
+
+/// The formatter of a number field (see [`same_when_shown`]).
+type FieldFormat = Box<dyn Fn(f64, std::ops::RangeInclusive<usize>) -> String>;
+/// The parser of a number field (see [`same_when_shown`]).
+type FieldParse = Box<dyn Fn(&str) -> Option<f64>>;
 
 /// A drag value for a length in mm, shown and typed in `units`.
 pub fn length_value(ui: &mut egui::Ui, mm: &mut f64, units: Units, min_mm: f64, max_mm: f64) -> egui::Response {
     let d = units.decimals();
     let sfx = units.suffix();
+    let (f, p) = same_when_shown(
+        move |v, _| format!("{:.*} {sfx}", d, units.of_mm(v)),
+        move |s| parse_length_field(s, units),
+    );
     ui.add(
         drag(mm)
             .range(min_mm..=max_mm)
             .clamp_existing_to_range(false)
             .speed(units.to_mm(if units == Units::Mm { 0.1 } else { 0.005 }))
-            .custom_formatter(move |v, _| format!("{:.*} {sfx}", d, units.of_mm(v)))
-            .custom_parser(move |s| parse_length(s, units)),
+            .custom_formatter(f)
+            .custom_parser(p),
     )
 }
 
@@ -212,6 +245,10 @@ fn unit_mm(unit: &str) -> Option<f64> {
     })
 }
 
+/// The most parentheses and signs in one another that a typed value can
+/// have (the parser calls itself for each).
+const MAX_NESTING: usize = 64;
+
 /// A parser of typed values: numbers with optional units, `+ - * /` (also
 /// `x`) and parentheses.
 struct TypedParser<'a> {
@@ -219,6 +256,13 @@ struct TypedParser<'a> {
     i: usize,
     /// The units of a number with no unit in a sum with a length.
     units: Units,
+    /// A field that takes each typed character (an egui number field): no
+    /// unit that is the start of another unit while the user types it (`m`
+    /// of `mm` is metres, `'` of `''` is feet), so a value does not change
+    /// by 1000 times for a moment.
+    field: bool,
+    /// The parentheses and signs that the parser is in now.
+    depth: usize,
 }
 
 impl TypedParser<'_> {
@@ -277,6 +321,16 @@ impl TypedParser<'_> {
     }
 
     fn factor(&mut self) -> Option<Typed> {
+        if self.depth >= MAX_NESTING {
+            return None;
+        }
+        self.depth += 1;
+        let v = self.factor_in();
+        self.depth -= 1;
+        v
+    }
+
+    fn factor_in(&mut self) -> Option<Typed> {
         match self.peek()? {
             b'-' => {
                 self.i += 1;
@@ -370,6 +424,9 @@ impl TypedParser<'_> {
         if unit.is_empty() {
             return Some(v);
         }
+        if self.field && (unit == "m" || unit == "'") {
+            return None;
+        }
         let k = unit_mm(&unit)?;
         match v {
             Typed::Number(n) => Some(Typed::Length(n * k)),
@@ -378,8 +435,16 @@ impl TypedParser<'_> {
     }
 }
 
-fn parse_typed(text: &str, units: Units) -> Option<Typed> {
-    let t = narrow(text)
+fn parse_typed(text: &str, units: Units, field: bool) -> Option<Typed> {
+    let t = narrow(text);
+    // English and Japanese group thousands with commas (`1,200 mm`), as
+    // [`parse_field`] does.
+    let t = if crate::i18n::decimal_comma() {
+        t
+    } else {
+        without_thousands_commas(&t)
+    };
+    let t = t
         .trim()
         .replace(',', ".")
         .replace('×', "x")
@@ -389,6 +454,8 @@ fn parse_typed(text: &str, units: Units) -> Option<Typed> {
         s: t.as_bytes(),
         i: 0,
         units,
+        field,
+        depth: 0,
     };
     let v = p.sum()?;
     p.space();
@@ -401,10 +468,52 @@ fn parse_typed(text: &str, units: Units) -> Option<Typed> {
 /// with its own unit (`2 in`, `50mm`, `1 1/2"`, `3 cm`), with `+ - * /`
 /// (`2 in + 3 mm`, `120/4`).
 pub fn parse_length(text: &str, units: Units) -> Option<f64> {
-    match parse_typed(text, units)? {
+    match parse_typed(text, units, false)? {
         Typed::Length(mm) => Some(mm),
         Typed::Number(n) => Some(units.to_mm(n)),
     }
+}
+
+/// A length in a number field that takes each typed character, as
+/// [`parse_length`] but with no `m` (metres) and no `'` (feet): they are
+/// the start of `mm` and `''`.
+fn parse_length_field(text: &str, units: Units) -> Option<f64> {
+    match parse_typed(text, units, true)? {
+        Typed::Length(mm) => Some(mm),
+        Typed::Number(n) => Some(units.to_mm(n)),
+    }
+}
+
+/// `text` with no commas between groups of three digits of a whole number
+/// (`1,200.5 mm` is `1200.5 mm`). Other commas stay (`1,5` is a decimal
+/// comma).
+fn without_thousands_commas(text: &str) -> String {
+    let c: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < c.len() {
+        let starts = c[i].is_ascii_digit() && (i == 0 || !(c[i - 1].is_ascii_digit() || c[i - 1] == '.'));
+        if !starts {
+            out.push(c[i]);
+            i += 1;
+            continue;
+        }
+        let mut end = i;
+        while end < c.len() && (c[end].is_ascii_digit() || c[end] == ',') {
+            end += 1;
+        }
+        let run: String = c[i..end].iter().collect();
+        let groups: Vec<&str> = run.split(',').collect();
+        let grouped =
+            groups.len() > 1 && (1..=3).contains(&groups[0].len()) && groups[1..].iter().all(|g| g.len() == 3);
+        if grouped {
+            out.push_str(&groups.concat());
+        } else {
+            out.push_str(&run);
+        }
+        i = end;
+    }
+    out
 }
 
 /// A number or an angle in degrees that the user types (`°` or `deg` may
@@ -412,7 +521,7 @@ pub fn parse_length(text: &str, units: Units) -> Option<f64> {
 pub fn parse_number(text: &str) -> Option<f64> {
     let t = text.trim();
     let t = t.strip_suffix('°').or_else(|| t.strip_suffix("deg")).unwrap_or(t);
-    match parse_typed(t, Units::Mm)? {
+    match parse_typed(t, Units::Mm, false)? {
         Typed::Number(n) => Some(n),
         Typed::Length(_) => None,
     }
@@ -1965,6 +2074,22 @@ mod tests {
         assert!(near(parse_number("45°"), 45.0));
         assert!(near(parse_number("90/2"), 45.0));
         assert_eq!(parse_number("2 in"), None);
+        // A field takes each typed character: no metres and no feet, the
+        // start of "mm" and "''" (the audit of 2026-12-08: a Backspace in
+        // "50.0 mm" made the value 50 m for a moment).
+        assert_eq!(parse_length_field("50.0 m", mm), None);
+        assert_eq!(parse_length_field("2'", mm), None);
+        assert!(near(parse_length_field("2''", mm), 50.8));
+        assert!(near(parse_length_field("50.0 mm", inch), 50.0));
+        assert!(near(parse_length("50.0 m", mm), 50_000.0));
+        // Thousands in groups of three digits (English and Japanese), as in
+        // the other number fields.
+        assert!(near(parse_length_field("1,200 mm", mm), 1200.0));
+        assert!(near(parse_length("1,234.5", mm), 1234.5));
+        assert!(near(parse_length("1,5 in", mm), 38.1));
+        // Deep nesting: no overflow of the stack.
+        assert_eq!(parse_length(&"(".repeat(100_000), mm), None);
+        assert_eq!(parse_length(&"-".repeat(100_000), mm), None);
     }
 
     #[test]
@@ -2181,6 +2306,25 @@ mod tests {
             frame(vec![enter.clone()], &mut v);
             frame(Vec::new(), &mut v);
             assert!((v - want_mm).abs() < 1e-9, "{units:?} {typed}: {v}");
+        }
+        // A click into the field and out again with no typing keeps the
+        // value, also when its text in inches is rounded (3 mm is
+        // "0.118 in", which is 2.9972 mm).
+        for units in [Units::Mm, Units::Inch] {
+            set_units(units);
+            let mut v = 3.0;
+            let at = frame(Vec::new(), &mut v).0.center();
+            let button = |pressed| egui::Event::PointerButton {
+                pos: at,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            frame(vec![egui::Event::PointerMoved(at), button(true)], &mut v);
+            frame(vec![button(false)], &mut v);
+            frame(vec![enter.clone()], &mut v);
+            frame(Vec::new(), &mut v);
+            assert_eq!(v, 3.0, "{units:?}");
         }
         set_units(Units::Mm);
     }

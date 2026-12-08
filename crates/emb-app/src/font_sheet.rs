@@ -113,11 +113,17 @@ impl Default for FontSheetWindow {
 }
 
 impl FontSheetWindow {
-    /// The settings as a text: the sheet is made again when it changes.
+    /// The settings as a text: the sheet is made again when it changes
+    /// (also the units: the labels of the sizes are in them).
     fn key(&self) -> String {
         format!(
-            "{:?}|{:?}|{:?}|{}|{}",
-            self.font, self.sizes, self.set, self.text, self.width_mm
+            "{:?}|{:?}|{:?}|{}|{}|{:?}",
+            self.font,
+            self.sizes,
+            self.set,
+            self.text,
+            self.width_mm,
+            crate::workspace::units()
         )
     }
 }

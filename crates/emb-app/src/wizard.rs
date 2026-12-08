@@ -1163,6 +1163,12 @@ impl Work {
         ))
     }
 
+    /// The key of the checks: the objects and the units of the program (the
+    /// texts of the checks are in them).
+    fn checks_key(&self, current: &CurrentProperties) -> u64 {
+        hash((self.objects_key(current), crate::workspace::units()))
+    }
+
     /// The color-area objects (made again when a setting changes).
     pub fn objects(&mut self, current: &CurrentProperties) -> Arc<Vec<SmartObject>> {
         // New colors reset the choices first.
@@ -1292,7 +1298,7 @@ impl Work {
                 }
                 let (picture, stitches) = self.stitch_picture(&objs)?;
                 if self.make == Make::Areas {
-                    let key = self.objects_key(current);
+                    let key = self.checks_key(current);
                     let checks = self.checks_of(&objs, &stitches);
                     self.checks = Some((key, Arc::new(checks)));
                 }
@@ -1376,7 +1382,7 @@ impl Work {
     /// settings as they are.
     pub fn ready_checks(&self, current: &CurrentProperties) -> Option<Arc<Vec<Check>>> {
         match self.make {
-            Make::Areas => ready(&self.checks, self.objects_key(current)),
+            Make::Areas => ready(&self.checks, self.checks_key(current)),
             Make::Photo | Make::Cross => None,
         }
     }
