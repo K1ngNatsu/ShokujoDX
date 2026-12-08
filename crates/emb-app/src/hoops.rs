@@ -271,8 +271,8 @@ impl AppState {
         }
         let Some((hoop, k)) = best else {
             self.message = crate::i18n::fill(
-                "The design ({} × {} mm) is larger than all hoops that Auto hoop can use.",
-                &[&format!("{:.0}", sizes[0].0), &format!("{:.0}", sizes[0].1)],
+                "The design ({}) is larger than all hoops that Auto hoop can use.",
+                &[&crate::workspace::units().fmt_size(sizes[0].0, sizes[0].1, 0)],
             );
             return;
         };
@@ -317,7 +317,11 @@ impl AppState {
         };
         let spec = emb_render::template::TemplateSpec {
             name,
-            hoop_name: format!("{} ({} × {} mm)", hoop.name, hoop.width_mm, hoop.height_mm),
+            hoop_name: format!(
+                "{} ({})",
+                hoop.name,
+                crate::workspace::units().fmt_size_plain(hoop.width_mm, hoop.height_mm)
+            ),
             field: rings(0.0),
             safe: rings(self.margin_mm),
             segments: emb_render::segments(&self.plan_view().plan.stitches),
@@ -500,7 +504,7 @@ fn my_hoops_window(ctx: &egui::Context, st: &mut AppState) {
                         toggle = Some(h.id.clone());
                     }
                     ui.label(&h.name);
-                    ui.label(crate::i18n::fill("{} × {} mm", &[&h.width_mm, &h.height_mm]));
+                    ui.label(crate::workspace::units().fmt_size_plain(h.width_mm, h.height_mm));
                     ui.label(shape_name(h.shape));
                     if st.user_hoops.get(&h.id).is_some() {
                         ui.horizontal(|ui| {

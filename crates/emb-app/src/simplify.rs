@@ -8,6 +8,7 @@
 //! Lettering and stitch objects are not changed (lettering: reshape one
 //! letter; stitch objects have no nodes).
 
+use crate::workspace::Length;
 use eframe::egui;
 use emb_geom::simplify::{Simplify, node_count, simplified};
 use emb_model::{DesignObject, MergeKey, ObjectKind};
@@ -131,7 +132,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     crate::workspace::slider(&mut s.tolerance_mm, 0.02..=3.0)
                         .clamping(egui::SliderClamping::Edits)
                         .logarithmic(true)
-                        .suffix(" mm")
+                        .length()
                         .fixed_decimals(2),
                 );
                 ui.end_row();

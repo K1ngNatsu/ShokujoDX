@@ -230,8 +230,10 @@ impl AppState {
             }
             let (tx, rx) = mpsc::channel();
             let lang = crate::i18n::active();
+            let units = crate::workspace::units();
             std::thread::spawn(move || {
                 crate::i18n::set_active(lang);
+                crate::workspace::set_units(units);
                 let _ = tx.send(work());
             });
             self.jobs.running = Some((id, rx));

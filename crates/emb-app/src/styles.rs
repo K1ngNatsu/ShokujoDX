@@ -100,7 +100,11 @@ pub fn change_text(from: &Fabric, to: &Fabric) -> String {
     }
     let p = to.pull_mm - from.pull_mm;
     if p.abs() > 1e-6 {
-        v.push(crate::i18n::fill("pull compensation {} mm", &[&format!("{p:+.2}")]));
+        let sign = if p > 0.0 { "+" } else { "" };
+        v.push(crate::i18n::fill(
+            "pull compensation {}",
+            &[&format!("{sign}{}", crate::workspace::units().fmt_dec(p, 2))],
+        ));
     }
     if to.underlay != from.underlay {
         v.push(crate::i18n::fill(

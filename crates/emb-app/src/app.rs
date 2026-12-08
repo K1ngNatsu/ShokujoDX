@@ -1065,12 +1065,12 @@ impl AppState {
             Ok::<(), ()>(())
         });
         self.message = crate::i18n::fill(
-            "Shortest order: {} trims and {} mm of moves (before: {} and {} mm).",
+            "Shortest order: {} trims and {} of moves (before: {} and {}).",
             &[
                 &after.0,
-                &format!("{:.0}", after.1),
+                &crate::workspace::units().fmt_dec(after.1, 0),
                 &before.0,
-                &format!("{:.0}", before.1),
+                &crate::workspace::units().fmt_dec(before.1, 0),
             ],
         );
     }
@@ -1853,6 +1853,9 @@ impl EmbApp {
     /// draw the whole program with no window (`pictures.rs`).
     pub(crate) fn draw(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
+        // The length fields and the texts of lengths use the units of the
+        // settings (ADR 0187).
+        crate::workspace::set_units(self.state.settings.units);
         self.state.show_refused_change();
         // Ctrl+Plus, Ctrl+Minus and Ctrl+0: the text size of the settings
         // (egui's own keyboard zoom is off, so the setting keeps it).

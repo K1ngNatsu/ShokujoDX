@@ -23,7 +23,11 @@ Los cambios se aplican enseguida y se conservan para el siguiente inicio.
 
 ## Unidades, cuadrícula y guías
 
-- **Unidades**: **Milímetros** o **Pulgadas**.
+- **Unidades**: **Milímetros** o **Pulgadas**. Todas las longitudes del
+  programa se muestran en estas unidades: los campos, los mensajes y las
+  hojas impresas. Las longitudes de hilo se muestran en m o en yardas. En
+  un campo de longitud también puede escribir un valor en otras unidades,
+  por ejemplo 3 in o 20 mm.
 - **Cuadrícula**: **Mostrar** y **Ajustar a la cuadrícula**; la
   **Separación de la cuadrícula** y la **Línea principal cada**.
 - **Reglas y guías**: **Mostrar reglas** y **Ajustar a las guías**; la
@@ -77,8 +81,8 @@ si no, se muestra el color del tema.
 ## Calibración de pantalla
 
 Ponga una regla contra la pantalla. Cambie la **Escala** hasta que la
-línea mida 100 mm, o escriba la longitud que mide en **Medido** y haga
-clic en **Aplicar**. Entonces **Zoom 100 %** muestra el tamaño real.
+línea mida 100 mm (4 in cuando las unidades son pulgadas), o escriba la
+longitud que mide en **Medido** y haga clic en **Aplicar**. Entonces **Zoom 100 %** muestra el tamaño real.
 **Restablecer** vuelve a poner el valor del sistema operativo.
 
 ## Versiones nuevas

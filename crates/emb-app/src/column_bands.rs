@@ -7,6 +7,7 @@
 //! the underlay of the whole column. This is the same plan as the tartan
 //! and the gradient fills (ADR 0047).
 
+use crate::workspace::Length;
 use eframe::egui;
 use emb_model::{ColumnBand, ObjectId, ObjectKind, SatinParams, ThreadId};
 
@@ -271,7 +272,7 @@ fn bands_ui(
         ui.add(
             crate::workspace::slider(&mut w.overlap_mm, 0.0..=1.0)
                 .clamping(egui::SliderClamping::Edits)
-                .suffix(" mm")
+                .length()
                 .fixed_decimals(2),
         );
     });

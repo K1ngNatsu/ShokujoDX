@@ -20,6 +20,7 @@
 //! keeps the results of each step, so a change makes only the later steps
 //! again.
 
+use crate::workspace::Length;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -91,12 +92,14 @@ impl Fix {
     /// The text of its button.
     pub fn label(self) -> String {
         match self {
-            Fix::Specks(v) => crate::i18n::fill("Remove specks under {} mm²", &[&format!("{v:.1}")]),
-            Fix::Detail(v) => crate::i18n::fill("Less detail ({} mm a pixel)", &[&format!("{v:.2}")]),
+            Fix::Specks(v) => crate::i18n::fill("Remove specks under {}", &[&crate::workspace::units().fmt_area(v)]),
+            Fix::Detail(v) => {
+                crate::i18n::fill("Less detail ({} a pixel)", &[&crate::workspace::units().fmt_dec(v, 2)])
+            }
             Fix::Merge(..) => tr("Merge them").into(),
-            Fix::Overlap(v) => crate::i18n::fill("Overlap {} mm", &[&format!("{v:.2}")]),
+            Fix::Overlap(v) => crate::i18n::fill("Overlap {}", &[&crate::workspace::units().fmt_dec(v, 2)]),
             Fix::NoLayers => tr("No details on top").into(),
-            Fix::SatinMax(v) => crate::i18n::fill("Auto satin up to {} mm", &[&format!("{v:.0}")]),
+            Fix::SatinMax(v) => crate::i18n::fill("Auto satin up to {}", &[&crate::workspace::units().fmt_dec(v, 0)]),
         }
     }
 }
@@ -565,6 +568,7 @@ impl Wizard {
     ) {
         let (tx, rx) = mpsc::channel();
         let lang = crate::i18n::active();
+        let units = crate::workspace::units();
         let make = Arc::new(std::sync::Mutex::new(Some(make)));
         let job = make.clone();
         let thread = std::thread::Builder::new()
@@ -572,6 +576,7 @@ impl Wizard {
             .stack_size(crate::resources::JOB_STACK);
         let started = thread.spawn(move || {
             crate::i18n::set_active(lang);
+            crate::workspace::set_units(units);
             let make = job.lock().ok().and_then(|mut m| m.take());
             if let Some(make) = make {
                 let _ = tx.send(make());
@@ -894,8 +899,10 @@ impl Wizard {
         work.stop = Some(stop.clone());
         let (step, cur) = (self.step, current.clone());
         let lang = crate::i18n::active();
+        let units = crate::workspace::units();
         let job = move || {
             crate::i18n::set_active(lang);
+            crate::workspace::set_units(units);
             let picture = work.preview(step, &cur);
             let key = work.preview_key(step, &cur);
             work.stop = None;
@@ -1442,8 +1449,8 @@ impl Work {
         if tiny > 0 {
             out.push(Check {
                 text: crate::i18n::fill(
-                    "{} objects smaller than {} mm: they sew as knots.",
-                    &[&tiny, &format!("{TINY_MM:.0}")],
+                    "{} objects smaller than {}: they sew as knots.",
+                    &[&tiny, &crate::workspace::units().fmt_dec(TINY_MM, 0)],
                 ),
                 fix: Some(Fix::Specks((self.speck_mm2 * 2.0).max(2.0))),
             });
@@ -1458,8 +1465,8 @@ impl Work {
             let satins = self.choices.iter().any(|c| c.stitch == SmartStitch::Satin);
             out.push(Check {
                 text: crate::i18n::fill(
-                    "{} stitches longer than {} mm: they can catch.",
-                    &[&long, &format!("{LONG_MM:.0}")],
+                    "{} stitches longer than {}: they can catch.",
+                    &[&long, &crate::workspace::units().fmt_dec(LONG_MM, 0)],
                 ),
                 fix: (satins || self.spec.satin_max_mm > 5.0).then_some(Fix::SatinMax(5.0)),
             });
@@ -1882,7 +1889,7 @@ fn width_row(ui: &mut egui::Ui, w: &mut Wizard) {
                     .clamp_existing_to_range(false)
                     .speed(0.5)
                     .fixed_decimals(1)
-                    .suffix(" mm"),
+                    .length(),
             )
             .changed()
         {
@@ -1891,10 +1898,10 @@ fn width_row(ui: &mut egui::Ui, w: &mut Wizard) {
     });
     let (cw, ch) = w.content().0.dimensions();
     ui.weak(crate::i18n::fill(
-        "Height {} mm. As on the backdrop: {} mm.",
+        "Height {}. As on the backdrop: {}.",
         &[
-            &format!("{:.1}", width * f64::from(ch) / f64::from(cw.max(1))),
-            &format!("{:.1}", natural),
+            &crate::workspace::units().fmt_dec(width * f64::from(ch) / f64::from(cw.max(1)), 1),
+            &crate::workspace::units().fmt_dec(natural, 1),
         ],
     ));
 }
@@ -1918,8 +1925,8 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
             let (pw, ph) = w.source.dimensions();
             let width = w.mm_per_px * f64::from(pw);
             ui.label(crate::i18n::fill(
-                "Picture: {} × {} px, {} mm wide.",
-                &[&pw, &ph, &format!("{:.0}", width)],
+                "Picture: {} × {} px, {} wide.",
+                &[&pw, &ph, &crate::workspace::units().fmt_dec(width, 0)],
             ));
             if ui.button(tr("Choose another picture…")).clicked() {
                 st.import_bitmap_dialog();
@@ -1978,7 +1985,11 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                     } else {
                         "Paint a line over background that stayed. Remove marks go."
                     });
-                    ui.add(slider(&mut w.brush_mm, 0.5..=40.0, tr("Brush (mm)")).logarithmic(true));
+                    ui.add(
+                        slider(&mut w.brush_mm, 0.5..=40.0, tr("Brush"))
+                            .logarithmic(true)
+                            .length(),
+                    );
                 }
                 BgTool::Box | BgTool::Lasso => {
                     ui.label(if w.tool == BgTool::Box {
@@ -2005,7 +2016,11 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                     } else {
                         "Paint over the parts to bring back from the picture."
                     });
-                    ui.add(slider(&mut w.brush_mm, 0.5..=40.0, tr("Brush (mm)")).logarithmic(true));
+                    ui.add(
+                        slider(&mut w.brush_mm, 0.5..=40.0, tr("Brush"))
+                            .logarithmic(true)
+                            .length(),
+                    );
                 }
             }
             if ui
@@ -2057,7 +2072,7 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                         .clamp_existing_to_range(false)
                         .speed(0.2)
                         .fixed_decimals(1)
-                        .suffix(" mm²"),
+                        .area(),
                 )
                 .on_hover_text(tr(
                     "Removes small bits of background that stay, and fills small holes in the subject.",
@@ -2077,9 +2092,10 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
         Step::Simplify => {
             width_row(ui, w);
             ui.add(
-                slider(&mut w.pixel_mm, 0.1..=3.0, tr("Detail (mm a pixel)"))
+                slider(&mut w.pixel_mm, 0.1..=3.0, tr("Detail (the size of a pixel)"))
                     .logarithmic(true)
-                    .fixed_decimals(2),
+                    .fixed_decimals(2)
+                    .length(),
             )
             .on_hover_text(tr("Smaller: more detail. Larger: simpler shapes, fewer small areas."));
             let (px, py) = w.detail_px();
@@ -2103,7 +2119,7 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                         .clamp_existing_to_range(false)
                         .speed(0.1)
                         .fixed_decimals(1)
-                        .suffix(" mm²"),
+                        .area(),
                 );
             });
             ui.horizontal(|ui| {
@@ -2230,19 +2246,27 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
             }
             ui.separator();
             let s = &mut w.spec;
-            ui.add(slider(&mut s.overlap_mm, 0.0..=1.5, tr("Overlap (mm)")).fixed_decimals(2))
-                .on_hover_text(tr(
-                    "Fills grow by half of this, so colors that touch overlap and no fabric shows between them.",
-                ));
-            ui.add(slider(&mut s.satin_max_mm, 1.0..=10.0, tr("Auto satin up to (mm)")).fixed_decimals(1))
-                .on_hover_text(tr(
-                    "Auto makes a satin of a long area narrower than this; other areas get a fill.",
-                ));
-            ui.add(slider(&mut s.layer_max_mm2, 0.0..=200.0, tr("Details on top up to (mm²)")).fixed_decimals(0))
+            ui.add(
+                slider(&mut s.overlap_mm, 0.0..=1.5, tr("Overlap"))
+                    .fixed_decimals(2)
+                    .length(),
+            )
+            .on_hover_text(tr(
+                "Fills grow by half of this, so colors that touch overlap and no fabric shows between them.",
+            ));
+            ui.add(
+                slider(&mut s.satin_max_mm, 1.0..=10.0, tr("Auto satin up to"))
+                    .fixed_decimals(1)
+                    .length(),
+            )
+            .on_hover_text(tr(
+                "Auto makes a satin of a long area narrower than this; other areas get a fill.",
+            ));
+            ui.add(slider(&mut s.layer_max_mm2, 0.0..=200.0, tr("Details on top up to")).fixed_decimals(0).area())
                 .on_hover_text(tr(
                     "A detail inside an area up to this size sews on top of the area, and the area has no hole there. 0: each detail is a hole.",
                 ));
-            ui.add(slider(&mut s.small_mm2, 0.0..=20.0, tr("Small areas under (mm²)")).fixed_decimals(1))
+            ui.add(slider(&mut s.small_mm2, 0.0..=20.0, tr("Small areas under")).fixed_decimals(1).area())
                 .on_hover_text(tr(
                     "Auto makes an area smaller than this a satin, or a run if it is very narrow; a fill this small has no underlay.",
                 ));
@@ -2264,11 +2288,11 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                     }
                 });
             let spacing = if p.style == PhotoStyle::Scribble {
-                tr("Point spacing (mm)")
+                tr("Point spacing")
             } else {
-                tr("Row spacing (mm)")
+                tr("Row spacing")
             };
-            ui.add(slider(&mut p.row_mm, 0.5..=4.0, spacing).fixed_decimals(2))
+            ui.add(slider(&mut p.row_mm, 0.5..=4.0, spacing).fixed_decimals(2).length())
                 .on_hover_text(tr("Smaller: more detail and more stitches."));
             if p.style != PhotoStyle::Scribble {
                 ui.add(slider(&mut p.angle_deg, -90.0..=90.0, tr("Row angle (°)")).fixed_decimals(0));
@@ -2333,7 +2357,7 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                             .speed(0.05)
                             .max_decimals(2)
                             .clamp_existing_to_range(false)
-                            .suffix(" mm"),
+                            .length(),
                     )
                     .changed();
                 if (changed | crate::cross::cell_menu(ui, &mut mm)) && (mm - w.cross_grid.cell_mm()).abs() > 1e-9 {

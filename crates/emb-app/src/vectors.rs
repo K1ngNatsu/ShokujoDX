@@ -3,6 +3,7 @@
 //! back), import of SVG paths as vectors, and the export of the object
 //! outlines as SVG.
 
+use crate::workspace::Length;
 use eframe::egui::{self, Pos2, Rect, Shape, Stroke};
 use emb_geom::Path;
 use emb_model::vector::{from_vector, rebuild, to_vector};
@@ -90,7 +91,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, path: &Pat
                     .range(0.05..=10.0)
                     .clamp_existing_to_range(false)
                     .speed(0.02)
-                    .suffix(" mm"),
+                    .length(),
             )
             .on_hover_text(tr("The width of the line."));
         }

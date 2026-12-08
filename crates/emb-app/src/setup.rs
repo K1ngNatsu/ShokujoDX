@@ -3,6 +3,7 @@
 //! calibration (so that 100 % zoom shows the real size). See
 //! `docs/design/p3-plan.md` (Milestone 8).
 
+use crate::workspace::Length;
 use std::collections::BTreeMap;
 
 use eframe::egui::{self, Color32, Sense, Stroke, Vec2};
@@ -209,7 +210,7 @@ pub fn sew_time_window(ctx: &egui::Context, st: &mut AppState) {
                             .clamp_existing_to_range(false)
                             .speed(0.1)
                             .fixed_decimals(1)
-                            .suffix(" mm"),
+                            .length(),
                     )
                     .changed()
                 {
@@ -232,14 +233,24 @@ pub fn sew_time_window(ctx: &egui::Context, st: &mut AppState) {
     }
 }
 
+/// The length of the calibration line in mm: 100 mm, or 4 in when the
+/// units of the program are inches (ADR 0187).
+pub fn calibration_line_mm() -> f64 {
+    crate::workspace::units().whole(100.0)
+}
+
 /// The screen calibration part of the Options window: a line that must be
-/// 100 mm long on the screen.
+/// 100 mm (or 4 in) long on the screen.
 pub fn calibration_ui(ui: &mut egui::Ui, s: &mut Settings) {
+    let units = crate::workspace::units();
+    let line_mm = calibration_line_mm();
+    let line_text = units.fmt_trim(line_mm, 0);
     ui.strong(tr("Screen calibration"));
-    ui.label(tr(
-        "Hold a ruler to the screen. Change the value until the line is 100 mm long, or type the length you measure.",
+    ui.label(crate::i18n::fill(
+        "Hold a ruler to the screen. Change the value until the line is {} long, or type the length you measure.",
+        &[&line_text],
     ));
-    let points = 100.0 * crate::canvas::POINTS_PER_MM * s.screen_calibration;
+    let points = line_mm * crate::canvas::POINTS_PER_MM * s.screen_calibration;
     let (rect, _) = ui.allocate_exact_size(Vec2::new(points as f32 + 2.0, 18.0), Sense::hover());
     let y = rect.center().y;
     let color = ui.visuals().text_color();
@@ -255,7 +266,7 @@ pub fn calibration_ui(ui: &mut egui::Ui, s: &mut Settings) {
     ui.painter().text(
         rect.center() - Vec2::new(0.0, 2.0),
         egui::Align2::CENTER_BOTTOM,
-        "100 mm",
+        line_text,
         egui::FontId::proportional(11.0),
         Color32::GRAY,
     );
@@ -268,19 +279,20 @@ pub fn calibration_ui(ui: &mut egui::Ui, s: &mut Settings) {
                 .speed(0.002)
                 .fixed_decimals(3),
         );
-        let id = ui.id().with("measured");
-        let mut measured: f64 = ui.data_mut(|d| *d.get_temp_mut_or(id, 100.0));
+        // A measure of each line (the units change the line).
+        let id = ui.id().with(("measured", units));
+        let mut measured: f64 = ui.data_mut(|d| *d.get_temp_mut_or(id, line_mm));
         ui.label(tr("Measured"));
         ui.add(
             crate::workspace::drag(&mut measured)
                 .range(20.0..=400.0)
                 .clamp_existing_to_range(false)
-                .suffix(" mm"),
+                .length(),
         );
         ui.data_mut(|d| d.insert_temp(id, measured));
         if ui.button(tr("Apply")).clicked() {
-            s.screen_calibration = calibrated(s.screen_calibration, measured);
-            ui.data_mut(|d| d.insert_temp(id, 100.0));
+            s.screen_calibration = calibrated(s.screen_calibration, measured, line_mm);
+            ui.data_mut(|d| d.insert_temp(id, line_mm));
         }
         if ui.button(tr("Reset")).clicked() {
             s.screen_calibration = 1.0;
@@ -288,9 +300,9 @@ pub fn calibration_ui(ui: &mut egui::Ui, s: &mut Settings) {
     });
 }
 
-/// The new scale when the 100 mm line measures `measured` mm.
-pub fn calibrated(scale: f64, measured: f64) -> f64 {
-    (scale * 100.0 / measured.max(1.0)).clamp(0.5, 2.0)
+/// The new scale when the line of `line_mm` measures `measured` mm.
+pub fn calibrated(scale: f64, measured: f64, line_mm: f64) -> f64 {
+    (scale * line_mm / measured.max(1.0)).clamp(0.5, 2.0)
 }
 
 #[cfg(test)]
@@ -322,8 +334,17 @@ mod tests {
 
     #[test]
     fn calibration() {
-        assert!((calibrated(1.0, 90.0) - 100.0 / 90.0).abs() < 1e-12);
-        assert_eq!(calibrated(1.0, 10.0), 2.0);
+        assert!((calibrated(1.0, 90.0, 100.0) - 100.0 / 90.0).abs() < 1e-12);
+        assert_eq!(calibrated(1.0, 10.0, 100.0), 2.0);
+        // The line is 4 in when the units are inches, and a measure in
+        // inches makes the same scale.
+        assert_eq!(calibration_line_mm(), 100.0);
+        crate::workspace::set_units(crate::workspace::Units::Inch);
+        let line = calibration_line_mm();
+        crate::workspace::set_units(crate::workspace::Units::Mm);
+        assert!((line - 101.6).abs() < 1e-9);
+        let measured = crate::workspace::parse_length("3.9 in", crate::workspace::Units::Mm).unwrap();
+        assert!((calibrated(1.0, measured, line) - 4.0 / 3.9).abs() < 1e-12);
         crate::canvas::set_calibration(1.25);
         let v = crate::canvas::CanvasView::default();
         assert!((v.scale() - 1.25 * crate::canvas::POINTS_PER_MM).abs() < 1e-12);

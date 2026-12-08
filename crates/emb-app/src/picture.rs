@@ -282,8 +282,8 @@ impl AppState {
         );
         if widest > WIDE_SATIN_MM {
             self.message += &crate::i18n::fill(
-                " The satin is up to {} mm wide: a fill sews better.",
-                &[&format!("{widest:.1}")],
+                " The satin is up to {} wide: a fill sews better.",
+                &[&crate::workspace::units().fmt_dec(widest, 1)],
             );
         }
         self.selection.set_all(ids);

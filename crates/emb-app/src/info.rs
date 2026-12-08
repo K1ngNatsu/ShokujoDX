@@ -272,8 +272,8 @@ impl AppState {
                     issue(
                         Severity::Warning,
                         crate::i18n::fill(
-                            "Stitches outside the {} mm safety margin",
-                            &[&format!("{:.0}", self.margin_mm)],
+                            "Stitches outside the {} safety margin",
+                            &[&crate::workspace::units().fmt_dec(self.margin_mm, 0)],
                         ),
                         Some(back.apply(p.pos)),
                     );
@@ -292,8 +292,8 @@ impl AppState {
                 issue(
                     Severity::Warning,
                     crate::i18n::fill(
-                        "Stitches shorter than {} mm: {} (thread breaks)",
-                        &[&format!("{:.1}", opts.min_stitch_mm), &short.len()],
+                        "Stitches shorter than {}: {} (thread breaks)",
+                        &[&crate::workspace::units().fmt_dec(opts.min_stitch_mm, 1), &short.len()],
                     ),
                     Some(back.apply(p)),
                 );
@@ -327,20 +327,24 @@ impl AppState {
                 issue(Severity::Warning, text, r.first().map(|x| back.apply(x.pos)));
             }
             let dense = d.object(id).and_then(|o| match &o.kind {
-                ObjectKind::Fill { params, .. } => Some((
-                    tr("Density too high: rows {} mm apart (normal 0.40 mm)"),
-                    params.spacing_mm,
-                )),
-                ObjectKind::Satin { params, .. } => Some((
-                    tr("Density too high: stitches {} mm apart (normal 0.40 mm)"),
-                    params.spacing_mm,
-                )),
+                ObjectKind::Fill { params, .. } => {
+                    Some((tr("Density too high: rows {} apart (normal {})"), params.spacing_mm))
+                }
+                ObjectKind::Satin { params, .. } => {
+                    Some((tr("Density too high: stitches {} apart (normal {})"), params.spacing_mm))
+                }
                 _ => None,
             });
             if let Some((what, spacing)) = dense.filter(|(_, s)| *s < DENSE_MM) {
                 issue(
                     Severity::Warning,
-                    crate::i18n::fill(what, &[&format!("{spacing:.2}")]),
+                    crate::i18n::fill(
+                        what,
+                        &[
+                            &crate::workspace::units().fmt_dec(spacing, 2),
+                            &crate::workspace::units().fmt_dec(0.4, 2),
+                        ],
+                    ),
                     r.first().map(|x| back.apply(x.pos)),
                 );
             }
@@ -365,8 +369,8 @@ impl AppState {
                         severity: Severity::Warning,
                         object: Some(id),
                         text: fill(
-                            "Travel shows on top of sewn stitches: {} mm; View > Travel That Shows marks it",
-                            &[&format!("{on_stitches:.0}")],
+                            "Travel shows on top of sewn stitches: {}; View > Travel That Shows marks it",
+                            &[&crate::workspace::units().fmt_dec(on_stitches, 0)],
                         ),
                         at: longest(Shows::OnStitches).and_then(at),
                     });
@@ -376,8 +380,8 @@ impl AppState {
                         severity: Severity::Warning,
                         object: Some(id),
                         text: fill(
-                            "Travel shows on the fabric: {} mm in one piece; View > Travel That Shows marks it",
-                            &[&format!("{:.0}", p.length())],
+                            "Travel shows on the fabric: {} in one piece; View > Travel That Shows marks it",
+                            &[&crate::workspace::units().fmt_dec(p.length(), 0)],
                         ),
                         at: at(p),
                     });
@@ -419,8 +423,8 @@ impl AppState {
                     severity: Severity::Warning,
                     object: Some(part.object),
                     text: crate::i18n::fill(
-                        "Loose lace part: {} mm of thread that touches no other part; it falls off when the stabilizer washes away",
-                        &[&format!("{:.0}", part.length_mm)],
+                        "Loose lace part: {} of thread that touches no other part; it falls off when the stabilizer washes away",
+                        &[&crate::workspace::units().fmt_dec(part.length_mm, 0)],
                     ),
                     at: Some(part.center),
                 });
@@ -455,10 +459,10 @@ impl AppState {
                     severity: Severity::Warning,
                     object: None,
                     text: crate::i18n::fill(
-                        "Thread builds up: {} layers on {} mm² (limit {}); View > Density Map shows it",
+                        "Thread builds up: {} layers on {} (limit {}); View > Density Map shows it",
                         &[
                             &format!("{:.1}", spot.max_layers),
-                            &format!("{:.0}", spot.area_mm2),
+                            &crate::workspace::units().fmt_area_dec(spot.area_mm2, 0),
                             &format!("{limit:.1}"),
                         ],
                     ),
@@ -513,13 +517,13 @@ fn stitch_object_issues(
         for ((id, kind), (n, length, at)) in groups {
             let text = match kind {
                 0 => fill(
-                    "Stitches longer than {} mm: {} (Edit > Fix Stitches splits them)",
-                    &[&format!("{:.1}", opts.max_stitch_mm), &n],
+                    "Stitches longer than {}: {} (Edit > Fix Stitches splits them)",
+                    &[&crate::workspace::units().fmt_dec(opts.max_stitch_mm, 1), &n],
                 ),
                 1 => tr("A color change to the same thread (Edit > Fix Stitches joins the blocks)").into(),
                 2 => fill(
-                    "Jumps longer than {} mm with no trim: {} (Edit > Fix Stitches trims them)",
-                    &[&format!("{:.1}", opts.trim_mm), &n],
+                    "Jumps longer than {} with no trim: {} (Edit > Fix Stitches trims them)",
+                    &[&crate::workspace::units().fmt_dec(opts.trim_mm, 1), &n],
                 ),
                 3 => fill(
                     "Pieces too short for the trimmer: {} (the stitches can pull out)",
@@ -532,8 +536,8 @@ fn stitch_object_issues(
                 // Each travel run that the check finds (`file_check::SHOWS_MM`
                 // or more): Fix Stitches lists the same.
                 _ => fill(
-                    "Travel in the stitches of the file shows on top of sewn stitches: {} mm",
-                    &[&format!("{length:.0}")],
+                    "Travel in the stitches of the file shows on top of sewn stitches: {}",
+                    &[&crate::workspace::units().fmt_dec(length, 0)],
                 ),
             };
             info.issues.push(Issue {
@@ -718,8 +722,8 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
                         ui.painter().rect_filled(rect, 2.0, color32(c.color));
                         ui.label(format!("{}. {}", i + 1, c.name));
                         ui.label(c.stitches.to_string());
-                        ui.label(if c.length_mm >= 1000.0 {
-                            format!("{:.1} m", c.length_mm / 1000.0)
+                        ui.label(if c.length_mm >= u.long_mm() {
+                            u.fmt_long(c.length_mm)
                         } else {
                             u.fmt(c.length_mm)
                         });

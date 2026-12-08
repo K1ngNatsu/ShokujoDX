@@ -1,6 +1,7 @@
 //! Rhinestones in the app (P9 Milestone 3, ADR 0039): the stone tools,
 //! the stones on the canvas, Object Properties and Convert to rhinestones.
 
+use crate::workspace::Length;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -243,11 +244,19 @@ pub const MAX_MY_STONES: usize = 24;
 pub fn stone_ui(ui: &mut egui::Ui, salt: &str, stone: &mut Stone, mine: &mut Vec<Stone>) -> bool {
     let mut changed = false;
     egui::ComboBox::from_id_salt((salt, "size"))
-        .selected_text(format!("SS{} ({:.1} mm)", stone.ss, stone.diameter_mm()))
+        .selected_text(format!(
+            "SS{} ({})",
+            stone.ss,
+            crate::workspace::units().fmt_dec(stone.diameter_mm(), 1)
+        ))
         .show_ui(ui, |ui| {
             for (ss, mm) in STONE_SIZES {
                 changed |= ui
-                    .selectable_value(&mut stone.ss, ss, format!("SS{ss} ({mm:.1} mm)"))
+                    .selectable_value(
+                        &mut stone.ss,
+                        ss,
+                        format!("SS{ss} ({})", crate::workspace::units().fmt_dec(mm, 1)),
+                    )
                     .changed();
             }
         })
@@ -336,7 +345,7 @@ fn gap_ui(ui: &mut egui::Ui, gap: &mut f64) -> bool {
             .speed(0.05)
             .max_decimals(2)
             .clamp_existing_to_range(false)
-            .suffix(" mm"),
+            .length(),
     )
     .on_hover_text(tr("The space between the edges of two stones next to each other"))
     .changed()
@@ -378,7 +387,7 @@ pub fn clearance_ui(ui: &mut egui::Ui, mm: &mut f64) -> bool {
             .speed(0.01)
             .max_decimals(2)
             .clamp_existing_to_range(false)
-            .suffix(" mm"),
+            .length(),
     )
     .on_hover_text(tr(
         "How much larger a hole of the template is than its stone. Thick or soft template \
@@ -429,8 +438,12 @@ impl AppState {
         match self.write_stone_template(&t, &p) {
             Ok(()) => {
                 self.message = crate::i18n::fill(
-                    "Wrote the template ({} holes, {} mm larger than the stones) to {}",
-                    &[&(t.holes.len()), &format!("{:.2}", clearance), &(p.display())],
+                    "Wrote the template ({} holes, {} larger than the stones) to {}",
+                    &[
+                        &(t.holes.len()),
+                        &crate::workspace::units().fmt_dec(clearance, 2),
+                        &(p.display()),
+                    ],
                 )
             }
             Err(e) => {

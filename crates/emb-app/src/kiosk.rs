@@ -15,6 +15,7 @@
 //! with the normal commands. Exit kiosk goes back to the normal window with
 //! the design.
 
+use crate::workspace::Length;
 use eframe::egui::{self, Color32, RichText, Vec2};
 use emb_model::product::{ProductKind, ProductView};
 use emb_model::{Design, FontKind, FontRef, Justify, Lettering, MergeKey, ObjectKind, Rgb, ThreadLook};
@@ -413,7 +414,7 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
                     ui.add(
                         crate::workspace::slider(&mut c.height_mm, 6.0..=80.0)
                             .clamping(egui::SliderClamping::Edits)
-                            .suffix(" mm")
+                            .length()
                             .fixed_decimals(0),
                     );
                 });
@@ -459,10 +460,9 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
                 Some(b) => {
                     let pv = st.shown_plan();
                     crate::i18n::fill(
-                        "{} × {} mm · {} stitches",
+                        "{} · {} stitches",
                         &[
-                            &b.width().round(),
-                            &b.height().round(),
+                            &crate::workspace::units().fmt_size(b.width(), b.height(), 0),
                             &pv.plan.stitches.stitch_count(),
                         ],
                     )
@@ -480,8 +480,8 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
                     ui.visuals().warn_fg_color,
                     big(
                         &crate::i18n::fill(
-                            "The name is larger than the place ({} × {} mm). Make it smaller.",
-                            &[&p.max.0, &p.max.1],
+                            "The name is larger than the place ({}). Make it smaller.",
+                            &[&crate::workspace::units().fmt_size_plain(p.max.0, p.max.1)],
                         ),
                         16.0,
                     ),

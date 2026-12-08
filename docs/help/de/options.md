@@ -24,7 +24,11 @@ Optionen. Änderungen gelten sofort und bleiben für den nächsten Start.
 
 ## Einheiten, Raster und Hilfslinien
 
-- **Einheiten**: **Millimeter** oder **Zoll**.
+- **Einheiten**: **Millimeter** oder **Zoll**. Alle Längen des Programms
+  zeigen sich in diesen Einheiten: die Felder, die Meldungen und die
+  gedruckten Blätter. Fadenlängen zeigen sich in m oder in Yards. In ein
+  Längenfeld können Sie auch einen Wert in anderen Einheiten eingeben, zum
+  Beispiel 3 in oder 20 mm.
 - **Raster**: **Zeigen** und **Am Raster einrasten**; der
   **Rasterabstand** und **Hauptlinie alle**.
 - **Lineale und Hilfslinien**: **Lineale zeigen** und **An Hilfslinien
@@ -79,8 +83,8 @@ Farbe zu wählen; sonst erscheint die Farbe des Designs.
 ## Bildschirmkalibrierung
 
 Halten Sie ein Lineal an den Bildschirm. Ändern Sie **Skalieren**, bis die
-Linie 100 mm lang ist, oder tippen Sie die gemessene Länge in **Gemessen**
-ein und klicken Sie auf **Anwenden**. Dann zeigt **Zoom 100 %** die echte
+Linie 100 mm lang ist (4 in, wenn die Einheiten Zoll sind), oder tippen Sie
+die gemessene Länge in **Gemessen** ein und klicken Sie auf **Anwenden**. Dann zeigt **Zoom 100 %** die echte
 Größe. **Zurücksetzen** setzt wieder den Wert des Betriebssystems.
 
 ## Neue Versionen

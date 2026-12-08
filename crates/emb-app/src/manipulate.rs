@@ -679,12 +679,14 @@ pub fn draw_overlay(painter: &egui::Painter, map: &ViewMap, st: &AppState, accen
             match (start, st.doc.design().bbox_of(&ids)) {
                 (Some(s), Some(n)) => {
                     let d = n.center() - s.center();
-                    format!("Δ {:+.1}, {:+.1} mm", d.x, d.y)
+                    let u = crate::workspace::units();
+                    let n = u.decimals();
+                    format!("Δ {:+.n$}, {:+.n$} {}", u.of_mm(d.x), u.of_mm(d.y), u.suffix())
                 }
                 _ => String::new(),
             }
         }
-        _ => format!("{:.1} × {:.1} mm", b.width(), b.height()),
+        _ => crate::workspace::units().fmt_size(b.width(), b.height(), 1),
     };
     if !text.is_empty() {
         let galley = painter.layout_no_wrap(text, FontId::proportional(12.0), accent);

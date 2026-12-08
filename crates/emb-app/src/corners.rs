@@ -259,8 +259,8 @@ impl AppState {
         let holes: Vec<Path> = inner.iter().map(|r| Path::polygon(&r.outer)).collect();
         if holes.is_empty() {
             self.message = crate::i18n::fill(
-                "The outline is too small for a hole {} mm inside it.",
-                &[&format!("{:.1}", d)],
+                "The outline is too small for a hole {} inside it.",
+                &[&crate::workspace::units().fmt_dec(d, 1)],
             );
             return false;
         }

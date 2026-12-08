@@ -11,6 +11,7 @@ use emb_model::{Rgb, ThreadLook};
 
 use crate::app::AppState;
 use crate::i18n::{fill, tr};
+use crate::workspace::Length;
 
 /// The state of the Thread Stock window.
 #[derive(Debug, Clone, Default)]
@@ -382,9 +383,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                                 1 => tr("1 spool").to_string(),
                                 n => fill("{} spools", &[&n]),
                             });
+                            let units = crate::workspace::units();
                             ui.weak(fill(
-                                "{}: needs {} m, has {} m",
-                                &[&tr(b.reason.label()), &format!("{:.0}", b.need_m), &format!("{:.0}", b.have_m)],
+                                "{}: needs {}, has {}",
+                                &[&tr(b.reason.label()), &units.fmt_spool(b.need_m), &units.fmt_spool(b.have_m)],
                             ));
                             ui.end_row();
                         }
@@ -420,8 +422,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     ui.weak(tr("Thread"));
                     ui.weak(tr("Spools"));
                     ui.weak(tr("Spool length")).on_hover_text(fill(
-                        "0: the length of the thread prices in Options ({} m).",
-                        &[&format!("{default_m:.0}")],
+                        "0: the length of the thread prices in Options ({}).",
+                        &[&crate::workspace::units().fmt_spool(default_m)],
                     ));
                     ui.weak(tr("Lowest"))
                         .on_hover_text(tr("The lowest number of spools to keep."));
@@ -438,7 +440,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                         ui.add(crate::workspace::drag(&mut t.spools).range(0..=MAX_SPOOLS));
                         let mut m = t.spool_m.unwrap_or(0.0);
                         if ui
-                            .add(crate::workspace::drag(&mut m).range(0.0..=MAX_SPOOL_M).speed(10.0).suffix(" m"))
+                            .add(crate::workspace::drag(&mut m).range(0.0..=MAX_SPOOL_M).speed(10.0).spool())
                             .changed()
                         {
                             t.spool_m = (m > 0.0).then_some(m);

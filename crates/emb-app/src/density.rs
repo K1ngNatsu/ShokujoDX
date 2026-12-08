@@ -10,6 +10,7 @@ use emb_geom::Point;
 use emb_render::density::DensityMap;
 
 use crate::app::AppState;
+use crate::workspace::Length;
 
 /// The density map of a plan, and its picture for one limit.
 pub struct DensityCache {
@@ -82,11 +83,7 @@ pub fn options_ui(ui: &mut egui::Ui, s: &mut crate::workspace::Settings) {
         let p = &mut s.thread_prices;
         ui.label(tr("Top thread spool"));
         ui.horizontal(|ui| {
-            ui.add(
-                crate::workspace::drag(&mut p.spool_m)
-                    .range(10.0..=50_000.0)
-                    .suffix(" m"),
-            );
+            ui.add(crate::workspace::drag(&mut p.spool_m).range(10.0..=50_000.0).spool());
             ui.label(tr("price"));
             ui.add(
                 crate::workspace::drag(&mut p.spool_price)
@@ -98,11 +95,7 @@ pub fn options_ui(ui: &mut egui::Ui, s: &mut crate::workspace::Settings) {
         ui.end_row();
         ui.label(tr("Bobbin"));
         ui.horizontal(|ui| {
-            ui.add(
-                crate::workspace::drag(&mut p.bobbin_m)
-                    .range(1.0..=10_000.0)
-                    .suffix(" m"),
-            );
+            ui.add(crate::workspace::drag(&mut p.bobbin_m).range(1.0..=10_000.0).spool());
             ui.label(tr("price"));
             ui.add(
                 crate::workspace::drag(&mut p.bobbin_price)

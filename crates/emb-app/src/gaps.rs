@@ -9,6 +9,7 @@
 //! - The window sets the gap. The canvas shows the result while the value
 //!   changes; OK keeps it as one undo step, Cancel goes back.
 
+use crate::workspace::Length;
 use eframe::egui;
 use emb_geom::Path;
 use emb_geom::gaps::{GapResult, Gaps, close_gaps, suggested_gap};
@@ -259,7 +260,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     crate::workspace::slider(&mut s.gap_mm, 0.1..=20.0)
                         .clamping(egui::SliderClamping::Edits)
                         .logarithmic(true)
-                        .suffix(" mm")
+                        .length()
                         .fixed_decimals(1),
                 );
                 ui.end_row();

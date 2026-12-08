@@ -245,8 +245,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             ui,
             &mut w.fixes.short,
             fill(
-                "Remove stitches shorter than {} mm ({})",
-                &[&format!("{:.1}", opts.min_stitch_mm), &count(Fault::Short)],
+                "Remove stitches shorter than {} ({})",
+                &[&crate::workspace::units().fmt_dec(opts.min_stitch_mm, 1), &count(Fault::Short)],
             ),
             count(Fault::Short),
             tr("Short stitches break the thread. The next stitch starts at the needle point before."),
@@ -255,8 +255,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             ui,
             &mut w.fixes.long,
             fill(
-                "Split stitches longer than {} mm ({})",
-                &[&format!("{:.1}", opts.max_stitch_mm), &count(Fault::Long)],
+                "Split stitches longer than {} ({})",
+                &[&crate::workspace::units().fmt_dec(opts.max_stitch_mm, 1), &count(Fault::Long)],
             ),
             count(Fault::Long),
             tr("The machine cannot sew a stitch this long. It becomes equal stitches on the same line."),
@@ -265,8 +265,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             ui,
             &mut w.fixes.jumps,
             fill(
-                "Trim jumps longer than {} mm ({})",
-                &[&format!("{:.1}", opts.trim_mm), &count(Fault::LongJump)],
+                "Trim jumps longer than {} ({})",
+                &[&crate::workspace::units().fmt_dec(opts.trim_mm, 1), &count(Fault::LongJump)],
             ),
             count(Fault::LongJump),
             tr("A long jump with no trim leaves a thread across the design."),
@@ -294,8 +294,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             }
             if travel > 0.0 {
                 ui.weak(fill(
-                    "Travel that shows on top of sewn stitches: {} mm",
-                    &[&format!("{travel:.0}")],
+                    "Travel that shows on top of sewn stitches: {}",
+                    &[&crate::workspace::units().fmt_dec(travel, 0)],
                 ));
             }
         }

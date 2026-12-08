@@ -616,13 +616,11 @@ impl AppState {
             && !h.fits(b.width(), b.height(), 0.0)
         {
             lines.push(crate::i18n::fill(
-                "The artwork is {} × {} mm, larger than the hoop ({} × {} mm). \
+                "The artwork is {}, larger than the hoop ({}). \
                  Use the handles or Object Properties to resize it.",
                 &[
-                    &format!("{:.0}", b.width()),
-                    &format!("{:.0}", b.height()),
-                    &h.width_mm,
-                    &h.height_mm,
+                    &crate::workspace::units().fmt_size(b.width(), b.height(), 0),
+                    &crate::workspace::units().fmt_size_plain(h.width_mm, h.height_mm),
                 ],
             ));
         }

@@ -7,6 +7,7 @@
 //! of the property bar; else a new grid with a cell corner at the hoop
 //! center.
 
+use crate::workspace::Length;
 use eframe::egui::{self, Color32, Pos2, Shape, Stroke};
 use emb_geom::Point;
 use emb_model::cross::{CrossOrder, CrossStitch, MAX_CELL_MM, MIN_CELL_MM, Part, aida_cell_mm};
@@ -177,12 +178,12 @@ impl AppState {
             tr("The shapes are smaller than one cell: no cross stitch. Use a smaller cell size.").into()
         } else {
             crate::i18n::fill(
-                "{} cells in {} cross-stitch object{} ({} mm cells).",
+                "{} cells in {} cross-stitch object{} ({} cells).",
                 &[
                     &cells,
                     &made.len(),
                     &(if made.len() == 1 { "" } else { "s" }),
-                    &format!("{:.1}", grid.cell_mm()),
+                    &crate::workspace::units().fmt_dec(grid.cell_mm(), 1),
                 ],
             )
         };
@@ -424,8 +425,8 @@ pub fn bar(ui: &mut egui::Ui, cross: &mut CrossUi, cell_mm: &mut f64, tool: Tool
     match selected {
         Some(mm) => {
             ui.label(crate::i18n::fill(
-                "Grid of the selected object: {} mm cells",
-                &[&format!("{:.2}", mm)],
+                "Grid of the selected object: {} cells",
+                &[&crate::workspace::units().fmt_dec(mm, 2)],
             ))
             .on_hover_text(tr(
                 "Click an empty place first to use the cell size of the property bar.",
@@ -439,7 +440,7 @@ pub fn bar(ui: &mut egui::Ui, cross: &mut CrossUi, cell_mm: &mut f64, tool: Tool
                     .speed(0.05)
                     .max_decimals(2)
                     .clamp_existing_to_range(false)
-                    .suffix(" mm"),
+                    .length(),
             )
             .on_hover_text(tr("A new cell size starts a new grid."));
             cell_menu(ui, cell_mm);
@@ -458,10 +459,7 @@ pub(crate) fn cell_menu(ui: &mut egui::Ui, cell_mm: &mut f64) -> bool {
     let mut changed = false;
     ui.menu_button(egui_phosphor::regular::CARET_DOWN, |ui| {
         for mm in MACHINE_CELLS_MM {
-            if ui
-                .button(crate::i18n::fill("{} mm", &[&format!("{:.1}", mm)]))
-                .clicked()
-            {
+            if ui.button(crate::workspace::units().fmt_dec(mm, 1)).clicked() {
                 *cell_mm = mm;
                 changed = true;
             }
@@ -470,8 +468,8 @@ pub(crate) fn cell_menu(ui: &mut egui::Ui, cell_mm: &mut f64) -> bool {
         for n in AIDA_COUNTS {
             if ui
                 .button(crate::i18n::fill(
-                    "Aida {} ({} mm)",
-                    &[&n, &format!("{:.2}", aida_cell_mm(n))],
+                    "Aida {} ({})",
+                    &[&n, &crate::workspace::units().fmt_dec(aida_cell_mm(n), 2)],
                 ))
                 .clicked()
             {
@@ -512,7 +510,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, x: &CrossS
                     .speed(0.05)
                     .max_decimals(2)
                     .clamp_existing_to_range(false)
-                    .suffix(" mm"),
+                    .length(),
             )
             .on_hover_text(tr(
                 "The size of the cells of the grid. All cross-stitch objects on this grid change.",
@@ -573,10 +571,10 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, x: &CrossS
 /// A short description for the Sequence panel.
 pub fn detail(x: &CrossStitch) -> String {
     crate::i18n::fill(
-        "Cross stitch · {} cells · {} mm{}",
+        "Cross stitch · {} cells · {}{}",
         &[
             &x.cells.len(),
-            &format!("{:.1}", x.cell_mm()),
+            &crate::workspace::units().fmt_dec(x.cell_mm(), 1),
             &(if x.lines.is_empty() {
                 String::new()
             } else {

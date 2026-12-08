@@ -261,8 +261,8 @@ impl AppState {
             self.hoopings_ui.mode = true;
         }
         self.message = crate::i18n::fill(
-            "Quilt block of {} × {} mm in {} hoopings.",
-            &[&format!("{:.0}", w.block_w_mm), &format!("{:.0}", w.block_h_mm), &n],
+            "Quilt block of {} in {} hoopings.",
+            &[&crate::workspace::units().fmt_size(w.block_w_mm, w.block_h_mm, 0), &n],
         );
         true
     }

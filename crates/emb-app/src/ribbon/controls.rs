@@ -2,6 +2,7 @@
 //! lists, pickers and small forms).
 
 use super::*;
+use crate::workspace::Length;
 
 // ---- Custom controls ----
 
@@ -148,7 +149,7 @@ pub(super) fn shaping_options(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo
                     .clamp_existing_to_range(false)
                     .speed(0.05)
                     .fixed_decimals(1)
-                    .suffix(" mm"),
+                    .length(),
             );
         });
     });
@@ -540,7 +541,11 @@ pub(super) fn machine_hoop(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
                         }
                         for h in list {
                             let sel = HoopSelection::Preset { id: h.id.clone() };
-                            let mut text = format!("{}  ({} × {} mm)", h.name, h.width_mm, h.height_mm);
+                            let mut text = format!(
+                                "{}  ({})",
+                                h.name,
+                                crate::workspace::units().fmt_size_plain(h.width_mm, h.height_mm)
+                            );
                             if !st.hoop_fits_machine(&h.id) {
                                 text.push_str(&format!("  ⚠ {}", tr("not for this machine")));
                             }

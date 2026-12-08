@@ -12,7 +12,7 @@
 //!   picture, the numbers of the design, the lines of the price, the total,
 //!   and lines to sign.
 
-use emb_geom::{BBox, Point, text};
+use emb_geom::{BBox, Point, text, units};
 use emb_model::Rgb;
 
 use crate::Segment;
@@ -100,18 +100,19 @@ impl HoopLayout {
 
     /// The shape of the hoop as the operator puts it on the machine.
     pub fn hoop_text(&self) -> String {
-        let (w, h) = (format!("{:.0}", self.width_mm), format!("{:.0}", self.height_mm));
+        let units = units::current();
+        let (w, h) = (units.fmt_dec(self.width_mm, 0), units.fmt_dec(self.height_mm, 0));
         match self.width_mm - self.height_mm {
             d if d > 0.5 => text::fill(
-                "Landscape: {} mm from left to right, {} mm from the back to the front",
+                "Landscape: {} from left to right, {} from the back to the front",
                 &[&w, &h],
             ),
             d if d < -0.5 => text::fill(
-                "Portrait: {} mm from left to right, {} mm from the back to the front",
+                "Portrait: {} from left to right, {} from the back to the front",
                 &[&w, &h],
             ),
             _ => text::fill(
-                "Square: {} mm from left to right, {} mm from the back to the front",
+                "Square: {} from left to right, {} from the back to the front",
                 &[&w, &h],
             ),
         }
@@ -143,13 +144,13 @@ impl HoopLayout {
             } else {
                 Some(text::place(
                     if v > 0.0 { plus } else { minus },
-                    &[&format!("{:.0}", v.abs())],
+                    &[&units::current().fmt_dec(v.abs(), 0)],
                 ))
             }
         };
         let off: Vec<String> = [
-            side(c.x, text::tr("{} mm right"), text::tr("{} mm left")),
-            side(c.y, text::tr("{} mm down"), text::tr("{} mm up")),
+            side(c.x, text::tr("{} right"), text::tr("{} left")),
+            side(c.y, text::tr("{} down"), text::tr("{} up")),
         ]
         .into_iter()
         .flatten()
@@ -562,7 +563,7 @@ fn time_text(minutes: f64) -> String {
 }
 
 fn size_text(size: Option<(f64, f64)>) -> String {
-    size.map(|(w, h)| format!("{w:.1} × {h:.1} mm ({:.2} × {:.2} in)", w / 25.4, h / 25.4))
+    size.map(|(w, h)| units::current().fmt_size_both(w, h, 1, 2))
         .unwrap_or_else(|| "—".into())
 }
 
@@ -902,7 +903,7 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
         (
             text::tr("Size"),
             d.size
-                .map(|(a, b)| format!("{a:.1} × {b:.1} mm"))
+                .map(|(a, b)| units::current().fmt_size(a, b, 1))
                 .unwrap_or_else(|| "—".into()),
         ),
         (text::tr("Stitches"), d.stitches.to_string()),
@@ -1445,6 +1446,36 @@ mod tests {
             }
         }
         assert!(pages[0].ops.iter().any(|o| matches!(o, Op::Stitches { .. })));
+    }
+
+    /// The worksheet in inches: the lengths in inches, the size in both
+    /// units, the thread in inches or yards (ADR 0187).
+    #[test]
+    fn the_worksheet_in_inches() {
+        let mut d = data(2);
+        d.hoop_layout = Some(HoopLayout {
+            width_mm: 260.0,
+            height_mm: 200.0,
+            design: BBox::new(Point::new(-26.0, -45.0), Point::new(46.0, 5.0)),
+            rotation_deg: 0,
+            hoop_angle_deg: 0.0,
+        });
+        units::set_current(units::Units::Inch);
+        let pages = production(&d, Paper::Letter);
+        let approval = approval(&d, Paper::Letter);
+        units::set_current(units::Units::Mm);
+        let t = texts(&pages[0]).join(" ");
+        for want in [
+            "Landscape: 10.24 in from left to right, 7.87 in from the back to the front",
+            "0.39 in right and 0.79 in up",
+            "2.835 × 1.969 in",
+            "2.6 yd",
+        ] {
+            assert!(t.contains(want), "{want} in {t}");
+        }
+        assert!(!t.contains(" mm "), "{t}");
+        let t = texts(&approval).join(" ");
+        assert!(t.contains("2.83 × 1.97 in (72.0 × 50.0 mm)"), "{t}");
     }
 
     #[test]

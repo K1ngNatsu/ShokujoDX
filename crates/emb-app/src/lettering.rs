@@ -7,6 +7,7 @@
 //! The fonts of the computer are found in a background thread, so the app
 //! starts with the bundled fonts and adds the others when the scan is done.
 
+use crate::workspace::Length;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -1170,7 +1171,7 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
                     .range(2.0..=300.0)
                     .clamp_existing_to_range(false)
                     .speed(0.2)
-                    .suffix(" mm"),
+                    .length(),
             );
         });
         ui.weak(tr(
@@ -1200,8 +1201,8 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
         }
         if let Some((_, _, _, Some(from))) = &d.missing {
             let text = crate::i18n::fill(
-                "The characters of this text sew well from a height of {} mm.",
-                &[&format!("{from:.1}")],
+                "The characters of this text sew well from a height of {}.",
+                &[&crate::workspace::units().fmt_dec(*from, 1)],
             );
             if d.height_mm < from - 1e-6 {
                 ui.colored_label(ui.visuals().warn_fg_color, text);
@@ -1505,7 +1506,7 @@ fn baseline_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) -> bool {
                     .range(emb_model::baseline::MIN_RADIUS_MM..=2000.0)
                     .clamp_existing_to_range(false)
                     .speed(0.2)
-                    .suffix(" mm"),
+                    .length(),
             );
             *drag |= r.dragged();
             changed |= r.changed();
@@ -1529,7 +1530,7 @@ fn letter_ui(ui: &mut egui::Ui, n: &mut Lettering, letter: usize, drag: &mut boo
     let mut value = |ui: &mut egui::Ui, label: &str, help: &str, v: &mut f64, speed: f64, suffix: &str| {
         ui.horizontal(|ui| {
             ui.label(label).on_hover_text(help);
-            let r = ui.add(crate::workspace::drag(v).speed(speed).suffix(suffix).max_decimals(2));
+            let r = ui.add(crate::workspace::drag(v).speed(speed).unit(suffix).max_decimals(2));
             *drag |= r.dragged();
         });
     };
@@ -1753,7 +1754,7 @@ fn order_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) {
                 .range(0.0..=20.0)
                 .clamp_existing_to_range(false)
                 .speed(0.05)
-                .suffix(" mm"),
+                .length(),
         );
         *drag |= r.dragged();
     });
@@ -1843,7 +1844,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             let r = ui.add(
                 crate::workspace::slider(v, range)
                     .clamping(egui::SliderClamping::Edits)
-                    .suffix(suffix)
+                    .unit(suffix)
                     .fixed_decimals(2),
             );
             drag |= r.dragged();
@@ -1855,12 +1856,12 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
         tr("The height of the capital letters, or of the Japanese, Chinese or Korean characters of the text."),
         &mut n.height_mm,
         2.0..=150.0,
-        tr(" mm"),
+        crate::workspace::MM,
     );
     if let Some((lo, hi)) = l.range_mm {
         let text = crate::i18n::fill(
-            "Size range of the font: {}–{} mm",
-            &[&format!("{lo:.0}"), &format!("{hi:.0}")],
+            "Size range of the font: {}",
+            &[&crate::workspace::units().fmt_range(lo, hi, 0)],
         );
         if l.size_warning().is_some() {
             ui.colored_label(ui.visuals().warn_fg_color, text);
@@ -1878,7 +1879,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             tr("Extra space after each letter."),
             &mut n.letter_spacing_mm,
             -5.0..=20.0,
-            tr(" mm"),
+            crate::workspace::MM,
         );
     }
     if !shapes && n.text.contains('\n') {
@@ -1965,7 +1966,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
                 let r = ui.add(
                     crate::workspace::slider(v, range)
                         .clamping(egui::SliderClamping::Edits)
-                        .suffix(" mm")
+                        .length()
                         .fixed_decimals(2),
                 );
                 ui.weak(format!("({})", (word.0)(*v)));
@@ -1996,7 +1997,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             let r = ui.add(
                 crate::workspace::slider(&mut n.fill.spacing_mm, 0.2..=1.0)
                     .clamping(egui::SliderClamping::Edits)
-                    .suffix(" mm")
+                    .length()
                     .fixed_decimals(2),
             );
             ui.weak(format!("({})", words::density(n.fill.spacing_mm)));
@@ -2103,7 +2104,7 @@ fn knockout_ui(ui: &mut egui::Ui, n: &mut Lettering, overlap_mm: f64, drag: &mut
         let r = ui.add(
             crate::workspace::slider(&mut k.overlap_mm, 0.0..=2.0)
                 .clamping(egui::SliderClamping::Edits)
-                .suffix(" mm")
+                .length()
                 .fixed_decimals(2),
         );
         *drag |= r.dragged();
@@ -2202,7 +2203,7 @@ fn style_ui(ui: &mut egui::Ui, st: &AppState, n: &mut Lettering, drag: &mut bool
             let r = ui.add(
                 crate::workspace::slider(&mut u.gap_mm, 0.0..=10.0)
                     .clamping(egui::SliderClamping::Edits)
-                    .suffix(" mm")
+                    .length()
                     .fixed_decimals(1),
             );
             *drag |= r.dragged();
@@ -2212,7 +2213,7 @@ fn style_ui(ui: &mut egui::Ui, st: &AppState, n: &mut Lettering, drag: &mut bool
             let r = ui.add(
                 crate::workspace::slider(&mut u.thickness_mm, 0.5..=10.0)
                     .clamping(egui::SliderClamping::Edits)
-                    .suffix(" mm")
+                    .length()
                     .fixed_decimals(1),
             );
             *drag |= r.dragged();
@@ -2224,13 +2225,21 @@ fn style_ui(ui: &mut egui::Ui, st: &AppState, n: &mut Lettering, drag: &mut bool
 pub fn summary(l: &Lettering) -> String {
     // Lettering from shapes has no text and no font (ADR 0182).
     if l.from_shapes() {
-        return format!("{} · {:.0} mm", l.font_label(), l.height_mm);
+        return format!(
+            "{} · {}",
+            l.font_label(),
+            crate::workspace::units().fmt_dec(l.height_mm, 0)
+        );
     }
     let mut text: String = l.text.replace('\n', " ").chars().take(24).collect();
     if l.text.chars().count() > 24 {
         text.push('…');
     }
-    format!("{} · {:.0} mm · {text}", l.font.label(), l.height_mm)
+    format!(
+        "{} · {} · {text}",
+        l.font.label(),
+        crate::workspace::units().fmt_dec(l.height_mm, 0)
+    )
 }
 
 #[cfg(test)]

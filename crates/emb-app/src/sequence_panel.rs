@@ -433,27 +433,27 @@ fn stitch_detail(obj: &DesignObject) -> String {
 /// Sequence panel shows them.
 pub(crate) fn kind_detail(kind: &ObjectKind) -> String {
     use crate::i18n::fill;
-    let mm1 = |v: f64| format!("{v:.1}");
+    let mm1 = |v: f64| crate::workspace::units().fmt_dec(v, 1);
     match kind {
         ObjectKind::Running { params, .. } => match (&params.border, &params.motif) {
-            (Some(b), _) => fill(
-                "{} line · {} mm wide",
-                &[&tr(b.column.pattern.name()), &mm1(b.width_mm)],
-            ),
+            (Some(b), _) => fill("{} line · {} wide", &[&tr(b.column.pattern.name()), &mm1(b.width_mm)]),
             (None, Some(_)) => tr("Motif run").into(),
-            (None, None) if params.cut => fill("Cut line · {} mm", &[&mm1(params.stitch_length_mm)]),
+            (None, None) if params.cut => fill("Cut line · {}", &[&mm1(params.stitch_length_mm)]),
             (None, None) => {
                 let kind = if params.repeats >= 3 {
                     tr("Bean stitch")
                 } else {
                     tr("Running")
                 };
-                fill("{} · {} mm", &[&kind, &mm1(params.stitch_length_mm)])
+                fill("{} · {}", &[&kind, &mm1(params.stitch_length_mm)])
             }
         },
         ObjectKind::Satin { params, .. } => fill(
-            "{} column · {} mm spacing",
-            &[&tr(params.pattern.name()), &format!("{:.2}", params.spacing_mm)],
+            "{} column · {} spacing",
+            &[
+                &tr(params.pattern.name()),
+                &crate::workspace::units().fmt_dec(params.spacing_mm, 2),
+            ],
         ),
         ObjectKind::Lettering(l) => fill("Lettering · {}", &[&crate::lettering::summary(l)]),
         ObjectKind::CrossStitch(x) => crate::cross::detail(x),

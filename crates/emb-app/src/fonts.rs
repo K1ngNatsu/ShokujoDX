@@ -662,15 +662,15 @@ fn details(ui: &mut egui::Ui, st: &mut AppState) {
     }
     if let Some((lo, hi)) = p.range {
         ui.label(crate::i18n::fill(
-            "Size range: {}–{} mm (capital height)",
-            &[&format!("{:.0}", lo), &format!("{:.0}", hi)],
+            "Size range: {} (capital height)",
+            &[&crate::workspace::units().fmt_range(lo, hi, 0)],
         ));
     }
     if let Some(from) = p.fills_from {
         ui.add(
             egui::Label::new(crate::i18n::fill(
-                "Up to {} mm the letters sew as satin columns, above it as fills.",
-                &[&format!("{:.0}", from)],
+                "Up to {} the letters sew as satin columns, above it as fills.",
+                &[&crate::workspace::units().fmt_dec(from, 0)],
             ))
             .wrap(),
         );

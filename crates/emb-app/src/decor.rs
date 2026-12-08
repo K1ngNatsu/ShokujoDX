@@ -2,6 +2,7 @@
 //! blend layers) and Borders (decorative frames round the selection or the
 //! design). The Buttonholes window is in `buttonholes`.
 
+use crate::workspace::Length;
 use eframe::egui;
 use emb_geom::BBox;
 use emb_model::decor::{blend_densities, blend_profile, frame_objects, frames};
@@ -464,7 +465,7 @@ fn borders_window(ctx: &egui::Context, st: &mut AppState) {
             ui.add(
                 crate::workspace::slider(&mut w.frame_margin_mm, 0.0..=20.0)
                     .clamping(egui::SliderClamping::Edits)
-                    .suffix(" mm"),
+                    .length(),
             );
         });
         add = ui

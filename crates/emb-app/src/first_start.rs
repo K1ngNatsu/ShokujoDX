@@ -101,7 +101,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 let hoop_name = |id: &str| {
                     st.hoops
                         .get(id)
-                        .map_or_else(|| id.to_string(), |h| format!("{}  ({} × {} mm)", h.name, h.width_mm, h.height_mm))
+                        .map_or_else(|| id.to_string(), |h| format!("{}  ({})", h.name, crate::workspace::units().fmt_size_plain(h.width_mm, h.height_mm)))
                 };
                 egui::ComboBox::from_id_salt("first_start_hoop")
                     .selected_text(step.hoop.as_deref().map(hoop_name).unwrap_or_default())

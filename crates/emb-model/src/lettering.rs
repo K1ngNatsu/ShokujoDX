@@ -901,21 +901,22 @@ impl Lettering {
     }
 
     /// A text for the design checks if the height is outside the
-    /// recommended range of the font.
+    /// recommended range of the font, in the units of the program
+    /// (`emb_geom::units`, ADR 0187).
     pub fn size_warning(&self) -> Option<String> {
         let (lo, hi) = self.range_mm?;
         let template = if self.height_mm < lo - 1e-6 {
-            text::tr("Lettering {} mm is smaller than the size range of {} ({}–{} mm)")
+            text::tr("Lettering {} is smaller than the size range of {} ({})")
         } else if self.height_mm > hi + 1e-6 {
-            text::tr("Lettering {} mm is larger than the size range of {} ({}–{} mm)")
+            text::tr("Lettering {} is larger than the size range of {} ({})")
         } else {
             return None;
         };
-        let values: [&dyn std::fmt::Display; 4] = [
-            &format!("{:.1}", self.height_mm),
+        let units = emb_geom::units::current();
+        let values: [&dyn std::fmt::Display; 3] = [
+            &units.fmt_dec(self.height_mm, 1),
             &self.font_label(),
-            &format!("{lo:.0}"),
-            &format!("{hi:.0}"),
+            &units.fmt_range(lo, hi, 0),
         ];
         Some(text::place(template, &values))
     }
@@ -1045,6 +1046,14 @@ mod tests {
         assert_eq!(
             l.size_warning().as_deref(),
             Some("Lettering 6.0 mm is smaller than the size range of Lato Bold (8–40 mm)")
+        );
+        // In the units of the program (ADR 0187).
+        emb_geom::units::set_current(emb_geom::units::Units::Inch);
+        let inch = l.size_warning();
+        emb_geom::units::set_current(emb_geom::units::Units::Mm);
+        assert_eq!(
+            inch.as_deref(),
+            Some("Lettering 0.236 in is smaller than the size range of Lato Bold (0.31–1.57 in)")
         );
     }
 

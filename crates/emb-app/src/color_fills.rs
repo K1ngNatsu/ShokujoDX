@@ -5,6 +5,7 @@
 //! fills with the same shape, one for each color; each fill sews the rows
 //! of its color (`FillPattern::Tartan`, `FillPattern::Gradient`).
 
+use crate::workspace::Length;
 use eframe::egui;
 use emb_model::tartan::{Sett, code_color, gradient_layers, tartan_layers};
 use emb_model::{FillParams, FillPattern, ObjectId, ObjectKind, ThreadId};
@@ -298,7 +299,7 @@ fn tartan_ui(ui: &mut egui::Ui, st: &mut AppState, can: bool) {
         ui.add(
             crate::workspace::slider(&mut w.count_mm, 0.1..=3.0)
                 .clamping(egui::SliderClamping::Edits)
-                .suffix(" mm")
+                .length()
                 .fixed_decimals(2),
         );
     });
@@ -314,8 +315,8 @@ fn tartan_ui(ui: &mut egui::Ui, st: &mut AppState, can: bool) {
                 }
             });
             ui.weak(crate::i18n::fill(
-                "{} colors; one repeat is {} mm wide.",
-                &[&s.colors.len(), &format!("{:.0}", s.width_mm())],
+                "{} colors; one repeat is {} wide.",
+                &[&s.colors.len(), &crate::workspace::units().fmt_dec(s.width_mm(), 0)],
             ));
         }
         Err(e) => {
