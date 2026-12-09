@@ -301,7 +301,16 @@ impl AppState {
 
     /// Compare 3D: the stitch view on the canvas and the 3D look in the
     /// split view, at the same place and zoom.
+    /// Compare 3D: the stitches on the canvas and the 3D look in the split
+    /// view. A second click closes it (`close_split`).
     pub fn compare_3d(&mut self) {
+        if self.comparing_3d() {
+            self.close_split();
+            return;
+        }
+        if self.split.compare_from.is_none() {
+            self.split.compare_from = Some(self.show_thread_look);
+        }
         let mut s = self.settings.clone();
         s.look.three_d = true;
         s.look.surface = true;
@@ -312,6 +321,23 @@ impl AppState {
         self.split.thread_look = true;
         self.split.follow = true;
         self.split.view = self.view;
+    }
+
+    /// `true` while the split view of Compare 3D shows.
+    pub fn comparing_3d(&self) -> bool {
+        self.show_split && self.split.compare_from.is_some()
+    }
+
+    /// Closes the split view (its ×, View > Views > Split View, or Compare
+    /// 3D again). After Compare 3D, the canvas gets back its thread look and
+    /// the split view its own place. (A tester could not close the split
+    /// view of Compare 3D: it had no ×, and Compare 3D only opened it.)
+    pub fn close_split(&mut self) {
+        self.show_split = false;
+        if let Some(look) = self.split.compare_from.take() {
+            self.show_thread_look = look;
+            self.split.follow = false;
+        }
     }
 }
 
@@ -425,6 +451,7 @@ pub fn same_place(view: &mut CanvasView, main: &CanvasView) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ribbon::{Cmd, Flag};
     use crate::test_util::Harness;
 
     #[test]
@@ -496,6 +523,31 @@ mod tests {
         h.frame(Vec::new());
         h.frame(Vec::new());
         assert_eq!(h.st.split.view, h.st.view);
+    }
+
+    /// A second click of Compare 3D closes the split view, and the canvas
+    /// gets its thread look back (a tester could not close it).
+    #[test]
+    fn compare_3d_closes_with_a_second_click() {
+        let mut h = Harness::new();
+        h.st.show_thread_look = true;
+        h.st.run(Cmd::Compare3d, &h.ctx);
+        assert!(h.st.is_on(Cmd::Compare3d));
+        assert!(h.st.show_split && !h.st.show_thread_look);
+        h.frame(Vec::new());
+        h.st.run(Cmd::Compare3d, &h.ctx);
+        assert!(!h.st.is_on(Cmd::Compare3d));
+        assert!(!h.st.show_split && !h.st.split.follow);
+        assert!(h.st.show_thread_look, "the look of the canvas comes back");
+        // View > Views > Split View closes it the same way.
+        h.st.run(Cmd::Compare3d, &h.ctx);
+        h.st.run(Cmd::Toggle(Flag::SplitView), &h.ctx);
+        assert!(!h.st.show_split && h.st.show_thread_look);
+        // A split view of its own keeps the look of the canvas.
+        h.st.show_thread_look = false;
+        h.st.run(Cmd::Toggle(Flag::SplitView), &h.ctx);
+        h.st.run(Cmd::Toggle(Flag::SplitView), &h.ctx);
+        assert!(!h.st.show_split && !h.st.show_thread_look);
     }
 
     #[test]

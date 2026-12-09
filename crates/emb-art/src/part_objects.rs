@@ -33,6 +33,11 @@
 //!   setting.
 //!
 //! A part that does not become an object stays stitches: no stitch is lost.
+//! But where its needle points are all in the area of an object of its
+//! thread (within [`NEAR_MM`]) that sews after it and covers it, or it has
+//! [`FEW_STITCHES`] or fewer, that object sews them again and they go with
+//! it (P24 Milestone 5: fewer stitch objects). Stitches on top of an
+//! object stay (the star of a knot over a column).
 
 use std::ops::Range;
 
@@ -77,10 +82,21 @@ const SHORT_MIN_MM: f64 = 0.12;
 /// Needle points on one side nearer than this get short stitches (as
 /// `emb_stitch::satin::SHORT_DIST_MM`), mm.
 const CROWDED_MM: f64 = 0.25;
+/// The needle points of a part that stays stitches are at most this far
+/// out of the area of an object of its thread to go with it, mm.
+const NEAR_MM: f64 = 0.5;
+/// A part of this many stitches or fewer (a lock, a tie-in) goes with an
+/// object that sews before it, if it is in its area.
+const FEW_STITCHES: usize = 8;
 /// A stitch across is at least this part of the median stitch across, and
 /// at most this many times as long (not the travel into the column).
 const ACROSS: f64 = 0.3;
 const ACROSS_MAX: f64 = 4.0;
+/// The longest stitch across is also [`ACROSS_MAX`] times the median of
+/// the legs this many legs before and after it: one part can have columns
+/// of very different widths (the wide tip of a spear and the thin line
+/// after it, P24 Milestone 5).
+const NEAR_LEGS: usize = 8;
 /// A needle point at an end of a pass that is this many times the median
 /// step from the needle point before it on its side, and `END_JUMP_MM`, is
 /// not a part of the column.
@@ -88,6 +104,22 @@ const END_JUMP: f64 = 4.0;
 const END_JUMP_MM: f64 = 1.0;
 /// A column has at least this many stitches across, and is this long, mm.
 const MIN_ACROSS: usize = 4;
+/// A pass is a fan, not a column, when the needle points of one side are
+/// near one place: their median distance from their middle is less than
+/// this, mm ...
+const FAN_MM: f64 = 1.0;
+/// ... and less than this part of that of the other side: a star of
+/// stitches round one place (the knot of a tassel), which has one rail
+/// only. Its stitches stay as they are. Both rails of a column go along
+/// it, so the two sides of a column have about the same size.
+const FAN_PART: f64 = 0.3;
+/// A fan has this many stitches across or more (fewer: the pointed end of a
+/// column).
+const FAN_ACROSS: usize = 8;
+/// ... and the needle points of its wide side go this far round the middle
+/// of its narrow side, radians (the audit of P24: a wedge satin, a petal
+/// with a narrow inner end, is not a star).
+const FAN_TURN: f64 = 2.0 * std::f64::consts::FRAC_PI_3;
 const MIN_COLUMN_MM: f64 = 0.6;
 /// An underlay run covers this part of the length of the column, an
 /// underlay pass this part.
@@ -95,6 +127,10 @@ const COVER: f64 = 0.6;
 const PASS_COVER: f64 = 0.5;
 /// This part of the points of an underlay is inside the column.
 const INSIDE: f64 = 0.9;
+/// A lighter pass with less than this part of its points in the column is
+/// out of it (the audit of P24: one turn out of a short pass of underlay
+/// made it a column of its own).
+const OUT: f64 = 0.5;
 /// A center walk is this near to the middle (a part of the width), or
 /// `CENTER_MIN_MM`.
 const CENTER_OFF: f64 = 0.15;
@@ -278,7 +314,77 @@ pub fn objects(s: &StitchDesign, parts: &[Part]) -> Vec<Made> {
         }
     }
     close(&mut group, &mut runs, &mut items);
+    with_objects(s, &mut items);
     finish(s, items)
+}
+
+/// The stitches whose needle points are all in the area of an object of
+/// their thread ([`NEAR_MM`] out) go with that object (the first one in
+/// sew order), if the object sews after them or they are a few stitches
+/// ([`FEW_STITCHES`]).
+fn with_objects(s: &StitchDesign, items: &mut Vec<Item>) {
+    // The areas of the objects, made when a part of stitches asks for them.
+    let mut areas: Vec<Option<Option<Vec<emb_geom::Region>>>> = vec![None; items.len()];
+    let mut moved: Vec<(usize, usize)> = Vec::new();
+    for i in 0..items.len() {
+        let Item::Stitches(thread, r) = &items[i] else { continue };
+        let pts: Vec<Point> = s.records[r.clone()].iter().map(|x| x.pos).collect();
+        let Some(bb) = emb_geom::BBox::from_points(pts.iter().copied()) else {
+            continue;
+        };
+        let few = r.len() <= FEW_STITCHES;
+        let found = (0..items.len()).find(|&k| {
+            let Item::Object(kind, t, records) = &items[k] else {
+                return false;
+            };
+            let after = records
+                .iter()
+                .map(|q| q.start)
+                .min()
+                .is_some_and(|start| start >= r.end);
+            // A few stitches next to the object in the file (a lock or a
+            // tie at its start or end), not a small knot sewn later on top
+            // (the audit of P24).
+            let next = few && records.iter().any(|q| q.start == r.end || q.end == r.start);
+            if t != thread || !(after || next) {
+                return false;
+            }
+            // The box first: the area is made only for an object near the
+            // stitches (the audit of P24: an area for each object of the
+            // thread, for each part of stitches).
+            if !kind
+                .control_bbox()
+                .is_some_and(|b| b.expand(2.0 * NEAR_MM).intersects(&bb))
+            {
+                return false;
+            }
+            let area = areas[k].get_or_insert_with(|| {
+                emb_model::shaping::area_of(kind)
+                    .map(|a| emb_geom::region::offset(&a, NEAR_MM, emb_geom::region::Join::Round))
+            });
+            area.as_ref().is_some_and(|a| {
+                a.iter().any(|g| g.bbox().is_some_and(|b| b.intersects(&bb)))
+                    && pts.iter().all(|p| a.iter().any(|g| g.contains(*p)))
+            })
+        });
+        if let Some(k) = found {
+            moved.push((i, k));
+        }
+    }
+    for &(i, k) in &moved {
+        let Item::Stitches(_, r) = &items[i] else { continue };
+        let r = r.clone();
+        if let Item::Object(_, _, records) = &mut items[k] {
+            records.push(r);
+            records.sort_by_key(|r| r.start);
+        }
+    }
+    let gone: std::collections::HashSet<usize> = moved.iter().map(|m| m.0).collect();
+    let mut i = 0;
+    items.retain(|_| {
+        i += 1;
+        !gone.contains(&(i - 1))
+    });
 }
 
 /// A running object of a run part, or its stitches.
@@ -308,7 +414,10 @@ fn finish(s: &StitchDesign, items: Vec<Item>) -> Vec<Made> {
     let mut out: Vec<Made> = Vec::new();
     let mut open: Option<(usize, Vec<Range<usize>>)> = None;
     let close = |open: &mut Option<(usize, Vec<Range<usize>>)>, out: &mut Vec<Made>| {
-        if let Some((thread, records)) = open.take() {
+        if let Some((thread, mut records)) = open.take() {
+            // In the order of the file (a fan of a column part comes before
+            // the underlay of the part that waited for a top pass).
+            records.sort_by_key(|r| r.start);
             out.push(Made {
                 kind: stitches_kind(s, &records),
                 thread,
@@ -522,10 +631,19 @@ pub fn passes(points: &[Point]) -> Vec<Pass> {
     if legs.len() < 3 {
         return Vec::new();
     }
-    let mut lens: Vec<f64> = legs.iter().map(Leg::len).collect();
-    lens.sort_by(f64::total_cmp);
-    let median = lens[lens.len() / 2];
-    let long = |k: usize| (ACROSS * median..=ACROSS_MAX * median).contains(&legs[k].len());
+    let median_of = |legs: &[Leg]| {
+        let mut lens: Vec<f64> = legs.iter().map(Leg::len).collect();
+        lens.sort_by(f64::total_cmp);
+        lens[lens.len() / 2]
+    };
+    let median = median_of(&legs);
+    let near: Vec<f64> = (0..legs.len())
+        .map(|k| median_of(&legs[k.saturating_sub(NEAR_LEGS)..(k + NEAR_LEGS + 1).min(legs.len())]))
+        .collect();
+    // The bounds follow the legs near each leg too: a wide end of a thin
+    // column, and a thin end of a wide one (a hairline after a stem; the
+    // audit of P24: its stitches were in no pass and were lost).
+    let long = |k: usize| (ACROSS * median.min(near[k])..=ACROSS_MAX * median.max(near[k])).contains(&legs[k].len());
     let back = |a: usize, b: usize| dot(legs[a].dir(), legs[b].dir()) < BACK;
     let mut out = Vec::new();
     let mut k = 0;
@@ -706,12 +824,61 @@ fn trim_ends(turns: &[Point]) -> Vec<Point> {
     t
 }
 
+/// `true` if the turns `t` of a pass are a fan: [`FAN_ACROSS`] stitches
+/// across or more, and the needle points of one side are near one place
+/// ([`FAN_MM`], [`FAN_PART`]). The size of a side
+/// is the median distance of its needle points from their middle (the
+/// median of the x and of the y), so a needle point of travel at an end
+/// does not count.
+fn is_fan(t: &[Point]) -> bool {
+    if t.len() < FAN_ACROSS + 1 {
+        return false;
+    }
+    let side = |first: usize| -> Vec<Point> { t.iter().skip(first).step_by(2).copied().collect() };
+    let middle = |side: &[Point]| {
+        Point::new(
+            median(side.iter().map(|p| p.x).collect()),
+            median(side.iter().map(|p| p.y).collect()),
+        )
+    };
+    let size = |side: &[Point]| {
+        if side.is_empty() {
+            return 0.0;
+        }
+        let m = middle(side);
+        median(side.iter().map(|p| p.distance(m)).collect())
+    };
+    let (sa, sb) = (side(0), side(1));
+    let (a, b) = (size(&sa), size(&sb));
+    let (narrow, wide, lo, hi) = if a <= b { (&sa, &sb, a, b) } else { (&sb, &sa, b, a) };
+    if !(lo < FAN_MM && lo < FAN_PART * hi) {
+        return false;
+    }
+    // A star goes round its middle; a wedge (a petal, a ray) does not.
+    let m = middle(narrow);
+    let mut angles: Vec<f64> = wide
+        .iter()
+        .filter(|p| p.distance(m) > 1e-6)
+        .map(|p| emb_geom::math::atan2(p.y - m.y, p.x - m.x))
+        .collect();
+    if angles.len() < 2 {
+        return false;
+    }
+    angles.sort_by(f64::total_cmp);
+    let tau = std::f64::consts::TAU;
+    let gap = angles
+        .windows(2)
+        .map(|w| w[1] - w[0])
+        .fold(angles[0] + tau - angles[angles.len() - 1], f64::max);
+    tau - gap >= FAN_TURN
+}
+
 /// The shape of a column from the needle points of a top pass (see the
 /// module text).
 pub fn column_shape(pass: &Pass) -> Option<ColumnShape> {
     let t = &trim_ends(&pass.turns);
     let n = t.len().checked_sub(1)?;
-    if n < MIN_ACROSS {
+    if n < MIN_ACROSS || is_fan(t) {
         return None;
     }
     // Short stitches: a needle point in from the line between the needle
@@ -916,16 +1083,15 @@ fn round2(v: f64) -> f64 {
 /// The underlay layers of a column from its underlay, and the numbers of
 /// the runs (in `under`) that are not a layer (travel).
 fn layers(g: &SatinGeometry, under: &[UnderPoints]) -> (Vec<UnderlayLayer>, Vec<usize>) {
-    let runs = || {
-        under
+    // With no column, the runs are travel and the passes stay with it.
+    let Some(col) = emb_stitch::satin::Column::new(g) else {
+        let runs = under
             .iter()
             .enumerate()
             .filter(|(_, u)| matches!(u, UnderPoints::Run(_)))
             .map(|(k, _)| k)
-            .collect()
-    };
-    let Some(col) = emb_stitch::satin::Column::new(g) else {
-        return (Vec::new(), runs());
+            .collect();
+        return (Vec::new(), runs);
     };
     let pairs = col.pairs(0.5);
     let np = pairs.len().max(2);
@@ -991,6 +1157,14 @@ fn layers(g: &SatinGeometry, under: &[UnderPoints]) -> (Vec<UnderlayLayer>, Vec<
             UnderPoints::Pass(p) => {
                 let inside: Vec<(usize, f64, f64)> = locate(&pairs, &p.turns).into_iter().flatten().collect();
                 let js: Vec<usize> = inside.iter().map(|x| x.0).collect();
+                // A pass mostly out of the column is not under it (the end
+                // of a rib with stitches a little farther apart than the
+                // rib): a column of its own. A pass a little out of it is
+                // not a layer, and it stays with the column.
+                if (inside.len() as f64) < OUT * p.turns.len() as f64 {
+                    travel.push(k);
+                    continue;
+                }
                 if (inside.len() as f64) < INSIDE * p.turns.len() as f64 || cover(&js) < PASS_COVER {
                     continue;
                 }
@@ -1048,7 +1222,8 @@ fn underlay_setting(found: Vec<UnderlayLayer>, w: f64) -> Underlay {
 }
 
 /// A satin object of a top pass and its underlay (in sew order), and the
-/// numbers of the runs of the underlay that are not a layer (travel).
+/// numbers of the underlay that are not a layer: runs that are travel, and
+/// passes that are not in the column.
 pub fn column_object(top: &Pass, under: &[UnderPoints]) -> Option<(ObjectKind, Vec<usize>)> {
     let shape = column_shape(top)?;
     let zigzag = shape.spacing_mm >= ZIGZAG_FROM_MM;
@@ -1087,78 +1262,113 @@ fn column_items(s: &StitchDesign, parts: &[Part], i: usize, under: &[usize], ite
         items.push(Item::Stitches(part.thread, part.records.clone()));
         return;
     }
-    let base = part.records.start;
-    // The records of each pass: from its first stitch to the first stitch
-    // of the next pass (the first pass from the start of the part).
-    let ranges: Vec<Range<usize>> = (0..ps.len())
-        .map(|k| {
-            let start = if k == 0 { base } else { base + ps[k].stitches.start };
-            let end = match ps.get(k + 1) {
-                Some(next) => base + next.stitches.start,
-                None => part.records.end,
-            };
-            start..end.max(start)
-        })
-        .collect();
-    // Only a pass with enough stitches across can be a column.
-    let full = |p: &Pass| p.across.len() >= MIN_ACROSS;
-    let densest = ps
-        .iter()
-        .filter(|p| full(p))
-        .map(Pass::spacing)
+    let ranges = pass_ranges(&part.records, &ps);
+    // Only a pass with enough stitches across can be a column; a fan is
+    // not a column and not underlay.
+    let fan: Vec<bool> = ps.iter().map(|p| is_fan(&trim_ends(&p.turns))).collect();
+    let full = |k: usize| ps[k].across.len() >= MIN_ACROSS && !fan[k];
+    let densest = (0..ps.len())
+        .filter(|&k| full(k))
+        .map(|k| ps[k].spacing())
         .fold(f64::INFINITY, f64::min);
-    let dense: Vec<bool> = ps.iter().map(|p| full(p) && p.spacing() <= DENSE * densest).collect();
-    // The underlay that waits for its top pass: the needle points, the part
-    // of each run, and the records.
-    let mut wait: Vec<(Option<usize>, UnderPoints)> = Vec::new();
-    let mut wait_records: Vec<Range<usize>> = Vec::new();
+    let dense: Vec<bool> = (0..ps.len())
+        .map(|k| full(k) && ps[k].spacing() <= DENSE * densest)
+        .collect();
+    // The underlay that waits for its top pass: the part of a run, the
+    // needle points and the records (of each pass of a column part), and
+    // the records of a column part with no pass.
+    let mut wait: Vec<(Option<usize>, UnderPoints, Range<usize>)> = Vec::new();
+    let mut plain: Vec<Range<usize>> = Vec::new();
     for &u in under {
         let pts = points_of(s, &parts[u].records);
         if parts[u].kind == PartKind::Column {
-            wait.extend(passes(&pts).into_iter().map(|p| (None, UnderPoints::Pass(p))));
+            let ups = passes(&pts);
+            if ups.is_empty() {
+                plain.push(parts[u].records.clone());
+            }
+            let rs = pass_ranges(&parts[u].records, &ups);
+            wait.extend(ups.into_iter().zip(rs).map(|(p, r)| (None, UnderPoints::Pass(p), r)));
         } else {
-            wait.push((Some(u), UnderPoints::Run(pts)));
+            wait.push((Some(u), UnderPoints::Run(pts), parts[u].records.clone()));
         }
-        wait_records.push(parts[u].records.clone());
     }
+    let stitches = |rs: Vec<Range<usize>>, items: &mut Vec<Item>| {
+        let mut rs: Vec<Range<usize>> = rs.into_iter().filter(|r| !r.is_empty()).collect();
+        rs.sort_by_key(|r| r.start);
+        items.extend(rs.into_iter().map(|r| Item::Stitches(part.thread, r)));
+    };
     for (k, p) in ps.into_iter().enumerate() {
-        if !dense[k] {
-            wait.push((None, UnderPoints::Pass(p)));
-            wait_records.push(ranges[k].clone());
+        // A fan keeps its stitches at their place in the sew order; the
+        // underlay waits for the next top pass.
+        if fan[k] {
+            stitches(vec![ranges[k].clone()], items);
             continue;
         }
-        let (of, points): (Vec<Option<usize>>, Vec<UnderPoints>) = std::mem::take(&mut wait).into_iter().unzip();
-        let records = std::mem::take(&mut wait_records);
+        if !dense[k] {
+            wait.push((None, UnderPoints::Pass(p), ranges[k].clone()));
+            continue;
+        }
+        let mut meta = Vec::new();
+        let mut points = Vec::new();
+        for (of, pts, r) in std::mem::take(&mut wait) {
+            meta.push((of, r));
+            points.push(pts);
+        }
         match column_object(&p, &points) {
-            Some((kind, travel)) => {
-                // Travel under the column: runs of their own, before it.
-                let travel: Vec<usize> = travel.into_iter().filter_map(|k| of[k]).collect();
-                for &u in &travel {
-                    run_item(s, &parts[u], items);
+            Some((kind, not_layers)) => {
+                let mut own = std::mem::take(&mut plain);
+                for (j, (of, r)) in meta.into_iter().enumerate() {
+                    if !not_layers.contains(&j) {
+                        own.push(r);
+                        continue;
+                    }
+                    // Travel under the column: a run of its own. A pass out
+                    // of the column: a column of its own, or its stitches.
+                    match (of, &points[j]) {
+                        (Some(u), _) => run_item(s, &parts[u], items),
+                        (None, UnderPoints::Pass(lp)) => match column_object(lp, &[]) {
+                            Some((lk, _)) if lp.across.len() >= MIN_ACROSS => {
+                                items.push(Item::Object(Box::new(lk), part.thread, vec![r]));
+                            }
+                            _ => stitches(vec![r], items),
+                        },
+                        (None, UnderPoints::Run(_)) => stitches(vec![r], items),
+                    }
                 }
-                let mut own: Vec<Range<usize>> = records
-                    .into_iter()
-                    .filter(|r| !travel.iter().any(|&u| parts[u].records == *r))
-                    .collect();
                 own.push(ranges[k].clone());
                 own.retain(|r| !r.is_empty());
+                own.sort_by_key(|r| r.start);
                 items.push(Item::Object(Box::new(kind), part.thread, own));
             }
             None => {
-                for r in records.into_iter().chain(std::iter::once(ranges[k].clone())) {
-                    if !r.is_empty() {
-                        items.push(Item::Stitches(part.thread, r));
-                    }
-                }
+                let mut rs = std::mem::take(&mut plain);
+                rs.extend(meta.into_iter().map(|(_, r)| r));
+                rs.push(ranges[k].clone());
+                stitches(rs, items);
             }
         }
     }
     // Lighter passes after the last top pass.
-    for r in wait_records {
-        if !r.is_empty() {
-            items.push(Item::Stitches(part.thread, r));
-        }
-    }
+    let mut rs = plain;
+    rs.extend(wait.into_iter().map(|(_, _, r)| r));
+    stitches(rs, items);
+}
+
+/// The records of each pass `ps` of the part of the records `records`: from
+/// its first stitch to the first stitch of the next pass (the first pass
+/// from the start of the part).
+fn pass_ranges(records: &Range<usize>, ps: &[Pass]) -> Vec<Range<usize>> {
+    let base = records.start;
+    (0..ps.len())
+        .map(|k| {
+            let start = if k == 0 { base } else { base + ps[k].stitches.start };
+            let end = match ps.get(k + 1) {
+                Some(next) => base + next.stitches.start,
+                None => records.end,
+            };
+            start..end.max(start)
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -1281,6 +1491,223 @@ mod tests {
         let (l, _) = run_line(&locked).unwrap();
         assert_eq!(l[0], line[0]);
         assert!(l.windows(2).all(|w| w[1].x > w[0].x), "{l:?}");
+    }
+
+    #[test]
+    fn a_wide_end_of_a_thin_column_is_in_its_pass() {
+        // The tip of a spear (stitches 6.5 to 8 mm long), then a thin line
+        // 1.6 mm wide in the same part: the median of all the legs (1.6 mm)
+        // does not cut the widest stitches of the tip (P24 Milestone 5).
+        let mut pts = Vec::new();
+        for k in 0..14 {
+            let w = 6.5 + 1.5 * (std::f64::consts::PI * k as f64 / 13.0).sin();
+            pts.push(Point::new(0.4 * k as f64, if k % 2 == 0 { 0.0 } else { w }));
+        }
+        for k in 14..110 {
+            pts.push(Point::new(0.4 * k as f64, if k % 2 == 0 { 3.2 } else { 4.8 }));
+        }
+        let longest = passes(&pts)
+            .iter()
+            .flat_map(|p| p.across.iter().map(|a| a.0))
+            .fold(0.0, f64::max);
+        assert!(longest > 7.5, "{longest}");
+    }
+
+    #[test]
+    fn stitches_in_the_area_of_an_object_go_with_it() {
+        let p = SatinParams {
+            underlay: Underlay::None,
+            ..Default::default()
+        };
+        let (g, mut pts) = engine_satin(4.0, &p);
+        let n = pts.len();
+        // A few stitches in the middle of the column (no part of a kind),
+        // and a few far from it.
+        pts.extend([(22.0, 0.4), (23.0, -0.4), (22.5, 0.3), (22.2, -0.2)].map(|(x, y)| Point::new(x, y)));
+        pts.extend([(22.0, 10.4), (23.0, 9.6), (22.5, 10.3), (22.2, 9.8)].map(|(x, y)| Point::new(x, y)));
+        let s = design(&pts);
+        let satin = ObjectKind::Satin { geometry: g, params: p };
+        let mut items = vec![
+            Item::Object(Box::new(satin), 0, std::iter::once(0..n).collect()),
+            Item::Stitches(0, n..n + 4),
+            Item::Stitches(0, n + 4..n + 8),
+        ];
+        with_objects(&s, &mut items);
+        assert_eq!(items.len(), 2);
+        assert!(matches!(&items[0], Item::Object(_, _, r) if *r == vec![0..n, n..n + 4]));
+        assert!(matches!(&items[1], Item::Stitches(0, r) if *r == (n + 4..n + 8)));
+    }
+
+    #[test]
+    fn many_stitches_on_top_of_an_object_stay() {
+        // The star of a knot over the end of a column (the testers of P24):
+        // stitches that sew after an object and are more than a few stay,
+        // as they show on top of it; stitches before an object that covers
+        // them go with it.
+        let p = SatinParams {
+            underlay: Underlay::None,
+            ..Default::default()
+        };
+        let (g, mut pts) = engine_satin(4.0, &p);
+        let n = pts.len();
+        let star: Vec<Point> = (0..12)
+            .map(|k| Point::new(22.0 + 0.3 * f64::from(k % 3), if k % 2 == 0 { 0.8 } else { -0.8 }))
+            .collect();
+        pts.extend(&star);
+        let s = design(&pts);
+        let satin = ObjectKind::Satin { geometry: g, params: p };
+        let mut after = vec![
+            Item::Object(Box::new(satin.clone()), 0, std::iter::once(0..n).collect()),
+            Item::Stitches(0, n..n + 12),
+        ];
+        with_objects(&s, &mut after);
+        assert_eq!(after.len(), 2, "the stitches on top stay");
+        // The same stitches sewn before the column.
+        let first: Vec<Point> = star.iter().chain(&pts[..n]).copied().collect();
+        let s = design(&first);
+        let mut before = vec![
+            Item::Stitches(0, 0..12),
+            Item::Object(Box::new(satin), 0, std::iter::once(12..12 + n).collect()),
+        ];
+        with_objects(&s, &mut before);
+        assert_eq!(before.len(), 1, "the object covers the stitches under it");
+        // A few stitches go with the object only next to it in the file (a
+        // tie): a small knot sewn later on top stays (the audit of P24).
+        let (g, mut pts) = engine_satin(
+            4.0,
+            &SatinParams {
+                underlay: Underlay::None,
+                ..Default::default()
+            },
+        );
+        let n = pts.len();
+        pts.extend(&star[..6]);
+        pts.extend([Point::new(60.0, 20.0), Point::new(61.0, 20.0)]);
+        pts.extend(&star[..6]);
+        let s = design(&pts);
+        let satin = ObjectKind::Satin {
+            geometry: g,
+            params: SatinParams::default(),
+        };
+        let mut few = vec![
+            Item::Object(Box::new(satin), 0, std::iter::once(0..n).collect()),
+            Item::Stitches(0, n..n + 6),
+            Item::Stitches(0, n + 6..n + 8),
+            Item::Stitches(0, n + 8..n + 14),
+        ];
+        with_objects(&s, &mut few);
+        assert_eq!(few.len(), 3, "the tie goes with the column, the knot stays");
+        assert!(matches!(&few[0], Item::Object(_, _, r) if *r == vec![0..n, n..n + 6]));
+        assert!(matches!(&few[2], Item::Stitches(0, r) if *r == (n + 8..n + 14)));
+    }
+
+    #[test]
+    fn a_pass_out_of_the_column_after_it_is_a_column_of_its_own() {
+        // The end of a rib (the testers of P24): a short wide column with
+        // stitches a little farther apart, then a long column beside it.
+        // The short one is not the underlay of the long one.
+        let mut pts = Vec::new();
+        for k in 0..16 {
+            pts.push(Point::new(0.25 * f64::from(k), if k % 2 == 0 { 0.0 } else { 3.0 }));
+        }
+        // The long column goes on at a right angle.
+        for k in 0..60 {
+            pts.push(Point::new(
+                if k % 2 == 0 { 5.0 } else { 7.0 },
+                4.0 + 0.15 * f64::from(k),
+            ));
+        }
+        let s = design(&pts);
+        let made = objects(&s, &parts(&s));
+        let satins: Vec<&Made> = made
+            .iter()
+            .filter(|m| matches!(m.kind, ObjectKind::Satin { .. }))
+            .collect();
+        assert_eq!(
+            satins.len(),
+            2,
+            "{:?}",
+            made.iter()
+                .map(|m| (m.kind.type_name(), m.records.clone()))
+                .collect::<Vec<_>>()
+        );
+        // The short column has its own stitches only.
+        assert!(satins[0].records.iter().all(|r| r.end <= 17), "{:?}", satins[0].records);
+    }
+
+    #[test]
+    fn a_hairline_after_a_stem_is_a_column_of_its_own() {
+        // The audit of P24: a stem 8 mm wide, then a hairline 2 mm wide in
+        // the same part. The stitches of the hairline were in no pass and
+        // went with the satin of the stem, which does not sew them.
+        let mut pts = Vec::new();
+        for k in 0..100 {
+            pts.push(Point::new(0.4 * f64::from(k), if k % 2 == 0 { 0.0 } else { 8.0 }));
+        }
+        for k in 0..40 {
+            pts.push(Point::new(
+                40.0 + 0.4 * f64::from(k),
+                if k % 2 == 0 { 3.0 } else { 5.0 },
+            ));
+        }
+        let s = design(&pts);
+        let made = objects(&s, &parts(&s));
+        // Each satin with stitches of the hairline sews as far as they go.
+        for m in &made {
+            if !matches!(m.kind, ObjectKind::Satin { .. }) {
+                continue;
+            }
+            let far = m
+                .records
+                .iter()
+                .flat_map(Clone::clone)
+                .map(|i| pts[i].x)
+                .fold(f64::MIN, f64::max);
+            let reach = m.kind.control_bbox().map_or(f64::MIN, |b| b.max.x);
+            assert!(
+                reach >= far - 1.0,
+                "a satin to x = {reach:.1} has stitches to x = {far:.1}"
+            );
+        }
+        let kept: usize = made.iter().map(Made::stitch_count).sum();
+        assert_eq!(kept, pts.len());
+    }
+
+    #[test]
+    fn a_fan_of_stitches_stays_stitches() {
+        // The knot of a tassel: stitches out from near one place and back,
+        // round it. It has one side only: no satin.
+        let mut pts = Vec::new();
+        for k in 0..24 {
+            let a = std::f64::consts::PI * 1.6 * f64::from(k) / 23.0;
+            let jitter = 0.2 * f64::from(k % 3) - 0.2;
+            pts.push(Point::new(jitter, 0.1 * f64::from(k % 2)));
+            pts.push(Point::new(3.5 * a.cos(), 3.5 * a.sin()));
+        }
+        let s = design(&pts);
+        let made = objects(&s, &parts(&s));
+        assert!(
+            made.iter().all(|m| !matches!(m.kind, ObjectKind::Satin { .. })),
+            "{:?}",
+            made.iter().map(|m| m.kind.type_name()).collect::<Vec<_>>()
+        );
+        let kept: usize = made.iter().map(Made::stitch_count).sum();
+        assert_eq!(kept, pts.len());
+        // A wedge (a petal: an inner end of 2.5 mm, an outer end of 10 mm)
+        // is a satin: its wide side does not go round (the audit of P24).
+        let mut wedge = Vec::new();
+        for k in 0..30 {
+            let a = 0.785 * f64::from(k) / 29.0;
+            let r = if k % 2 == 0 { 3.2 } else { 12.7 };
+            wedge.push(Point::new(r * a.cos(), r * a.sin()));
+        }
+        let s = design(&wedge);
+        let made = objects(&s, &parts(&s));
+        assert!(
+            made.iter().any(|m| matches!(m.kind, ObjectKind::Satin { .. })),
+            "{:?}",
+            made.iter().map(|m| m.kind.type_name()).collect::<Vec<_>>()
+        );
     }
 
     #[test]

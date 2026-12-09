@@ -14,13 +14,21 @@ und die Miniaturbilder im Dateimanager), haben die gleiche Ansicht.
 ## Was sie zeigt
 
 - **Höhe**: Garn auf Garn ist höher. Eine Satinsäule ist quer rund,
-  Unterlage hebt die Stiche darauf an, und Puff steht hoch.
+  Unterlage hebt die Stiche darauf an, und Puff steht hoch. Eine erhöhte
+  Fläche ist oben flach und an ihren runden Seiten dunkler, so zeigt ein
+  breiter Satin mit Unterlage seine Form.
 - **Glanz**: Eine Fläche ist heller oder dunkler nach der Richtung ihrer
   Stiche zum Licht. So sieht ein Satin wie ein Satin aus, und das Muster
   einer Füllung ist zu sehen.
 - **Schatten und Lücken**: Ein hoher Teil wirft einen Schatten auf den
   Stoff und auf tiefere Stiche, und die Lücken zwischen den Stichen sind
   dunkler.
+- **Die Probestickerei**: Jeder Faden ist rund und endet an seinem
+  Einstich, und ein Stich biegt sich über die Fäden unter ihm. Der Stoff
+  zieht die Stiche von Satins und Füllungen ein wenig ein, wie beim
+  Sticken, darum sieht ein Design mit zu wenig Zugausgleich schmal aus
+  (die Maschinendatei ändert sich nicht). Steppstiche und Bohnenstiche
+  bleiben auf ihren Linien.
 - **Der Stoff**: die Webart, die Schlingen eines Handtuchs oder die
   Narbung von Leder in echter Größe, mit einer Delle an jedem Einstich
   (siehe [Stoffe, Stile und Vorlagen](fabrics-and-styles)).
@@ -32,7 +40,7 @@ und die Miniaturbilder im Dateimanager), haben die gleiche Ansicht.
 Jedes Garn hat eine **Art** und eine **Stärke** (das Garnfeld, siehe
 [Farben und Garne](colors-and-threads)). Rayon glänzt mehr als
 Polyester, Baumwolle und Wolle sind matt, Metallgarn hat beim
-Hineinzoomen kleine Glanzpunkte, und nachtleuchtendes Garn ist mit
+Hineinzoomen Glanzpunkte entlang der Drehung des Garns, und nachtleuchtendes Garn ist mit
 **Licht aus** in seinem eigenen Licht zu sehen. Ein Garn der Stärke 60
 ist dünner als ein Garn der Stärke 40.
 

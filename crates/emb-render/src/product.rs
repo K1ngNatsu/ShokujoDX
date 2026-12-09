@@ -420,7 +420,7 @@ fn light_factors_with(
     // fabric (the light of the product is a part of it too).
     let weave = weave(view.kind);
     let shade = Fabric::shared(weave, weave.default_mm()).shade(lighting);
-    let flat = |l: &Lighting| crate::sheen::diffuse_in([0.0, 0.0, 1.0], &l.lights());
+    let flat = |l: &Lighting| crate::sheen::fabric_diffuse_in([0.0, 0.0, 1.0], &l.lights());
     let relative = 1.0 + (flat(&Lighting::default()) / flat(lighting) - 1.0) * strength;
     let step = 2.0 / px_per_mm;
     let height_at = |x: usize, y: usize| f64::from(if mask[y * w + x] { hf[y * w + x] } else { 0.0 });

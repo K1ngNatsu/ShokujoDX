@@ -53,8 +53,10 @@ Seleccione vectores, y después:
 - **A relleno**: cada forma cerrada pasa a ser un relleno, con sus
   agujeros.
 - **A satén**: cada forma cerrada pasa a ser un satén. Una forma larga
-  recibe una columna giratoria por su centro, el anillo de una O recibe
-  una columna en anillo, y las demás formas reciben un relleno con el tipo
+  recibe una columna giratoria por su centro, y el anillo de una O recibe
+  una columna en anillo. Una forma de varios trazos (una cinta con un
+  lazo, un trazo con un gancho) recibe una columna para cada trazo, en un
+  orden con pocos cortes. Las demás formas reciben un relleno con el tipo
   de puntada satén. Ninguna puntada sale de la forma ni pasa sobre otra
   parte de ella. Una línea pasa a ser una columna de satén a lo largo de
   ella.
@@ -85,10 +87,14 @@ Otros comandos del panel:
   pasan a ser objetos de puntada recta, columnas de satén y rellenos, con
   los ajustes que muestran sus puntadas (espaciado, ángulo, largo de
   puntada, base). Una ventana muestra las puntadas del archivo y los
-  objetos uno al lado del otro, con el número de puntadas. El rojo marca
-  los lugares donde los dos son diferentes. En la lista, desmarque la
+  objetos uno al lado del otro, con el número de puntadas. Cada puntada
+  tiene el color del tipo de objeto en que se convierte (azul puntada
+  recta, naranja satén, verde relleno, gris puntadas), así ve las zonas
+  del archivo antes de aceptar. El rojo marca los lugares donde los dos
+  son diferentes. En la lista, desmarque la
   casilla de un objeto para mantener sus puntadas como están.
-  **Aceptar** hace el cambio; un deshacer lo quita. Para hacerlo cada vez
+  **Aceptar** hace el cambio; un deshacer lo quita. El menú contextual de
+  un objeto de puntadas también tiene este comando. Para hacerlo cada vez
   que abre un archivo de máquina, active **Reconocer objetos al abrir un
   archivo** en las opciones. Con **Contornos…**, abra los contornos del
   mismo diseño (un archivo vectorial que guardó el otro programa). Los

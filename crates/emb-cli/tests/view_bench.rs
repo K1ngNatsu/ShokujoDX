@@ -241,3 +241,130 @@ fn thin_stitches_sink_into_a_towel_with_no_topping() {
         laid.surface_on(b, 8.0, &Default::default(), Some(&plain))
     );
 }
+
+#[test]
+fn a_column_with_the_base_settings_shows_on_its_outline() {
+    // P24 Milestone 2: the fabric pulls the stitches in by the pull
+    // compensation of the base settings, so a satin column (Convert to
+    // Satin on a shape of 3 mm × 20 mm) shows its thread to its outline
+    // and not past it.
+    use emb_geom::{BBox, Point};
+    let d = columns(&[emb_model::Rgb(200, 30, 30)]);
+    let l = view::lay_design(&d);
+    let out = d.output_transform();
+    let strip = |y0: f64, y1: f64| {
+        let (a, b) = (out.apply(Point::new(-8.0, y0)), out.apply(Point::new(8.0, y1)));
+        BBox::new(
+            Point::new(a.x.min(b.x), a.y.min(b.y)),
+            Point::new(a.x.max(b.x), a.y.max(b.y)),
+        )
+    };
+    for side in [-1.0, 1.0] {
+        let inside = l.max_height_in(strip(side * 1.3, side * 1.45));
+        let outside = l.max_height_in(strip(side * 1.6, side * 1.85));
+        assert!(inside > 0.05, "side {side}: no thread inside the outline ({inside})");
+        assert_eq!(outside, 0.0, "side {side}: thread past the outline");
+    }
+}
+
+/// A design with one satin column for each thread of `colors` (Convert to
+/// Satin on a shape of 3 mm × 20 mm, the base settings), the column `k`
+/// with its middle at y = 10 k mm.
+fn columns(colors: &[emb_model::Rgb]) -> emb_model::Design {
+    use emb_geom::{BBox, Path, Point};
+    use emb_model::vector::{ConvertTo, rebuild};
+    let mut d = emb_model::Design::new("columns");
+    for (k, c) in colors.iter().enumerate() {
+        let thread = d.add_thread(format!("thread {k}"), *c);
+        let y = 10.0 * k as f64;
+        let fill = emb_model::ObjectKind::Fill {
+            outer: Path::rect(BBox::new(Point::new(-10.0, y - 1.5), Point::new(10.0, y + 1.5))),
+            holes: Vec::new(),
+            params: Default::default(),
+        };
+        let made = rebuild(&fill, ConvertTo::Satin, &Default::default()).expect("a column");
+        assert!(made.iter().all(|k| matches!(k, emb_model::ObjectKind::Satin { .. })));
+        for kind in made {
+            d.add_object(thread, kind);
+        }
+    }
+    d
+}
+
+/// The luminance (linear light, before the tone curve) of the pixels of the
+/// middle of the column `k` of [`columns`] at `ppm` pixels for each mm,
+/// in the default light.
+fn column_light(d: &emb_model::Design, laid: &emb_render::surface::Laid, k: usize, ppm: f64) -> Vec<f64> {
+    use emb_geom::{BBox, Point};
+    let out = d.output_transform();
+    let y = 10.0 * k as f64;
+    let (a, b) = (
+        out.apply(Point::new(-8.0, y - 1.0)),
+        out.apply(Point::new(8.0, y + 1.0)),
+    );
+    let area = BBox::new(
+        Point::new(a.x.min(b.x), a.y.min(b.y)),
+        Point::new(a.x.max(b.x), a.y.max(b.y)),
+    );
+    let s = laid.surface(area, ppm);
+    let l = emb_render::sheen::light_values(&s, &Default::default(), None);
+    l.rgba
+        .iter()
+        .filter(|p| p[3] > 0.99)
+        .map(|p| 0.2126 * f64::from(p[0]) + 0.7152 * f64::from(p[1]) + 0.0722 * f64::from(p[2]))
+        .collect()
+}
+
+#[test]
+fn round_threads_show_and_a_dark_thread_stays_dark() {
+    // P24 Milestone 3: each thread is round, with a light band on its top
+    // and dark sides, so a satin column shows each stitch; a black thread
+    // shows black with a light line on each stitch (it was a mid gray: the
+    // highlight lay on all of each thread). These columns have their
+    // stitches in the direction that shines most. Before the milestone: the
+    // black column 0.164, the white spread 0.195; after it 0.096 and 0.294.
+    let d = columns(&[emb_model::Rgb(10, 10, 10), emb_model::Rgb(245, 245, 245)]);
+    let laid = view::lay_design(&d);
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+    let spread = |v: &[f64]| {
+        let m = mean(v);
+        (v.iter().map(|x| (x - m) * (x - m)).sum::<f64>() / v.len() as f64).sqrt() / m
+    };
+    let black = column_light(&d, &laid, 0, 8.0);
+    let mut fine = column_light(&d, &laid, 0, 16.0);
+    fine.sort_by(f64::total_cmp);
+    let band = fine[fine.len() * 95 / 100];
+    let white = column_light(&d, &laid, 1, 16.0);
+    assert!(mean(&black) < 0.12, "the black column: {}", mean(&black));
+    assert!(band > 2.5 * mean(&black), "the light band on black: {band}");
+    assert!(spread(&white) > 0.25, "the white column: {}", spread(&white));
+}
+
+/// The round sides of a raised area (the report of 2026-12-09): a wide
+/// satin with underlay is flat on top and darker at its round sides, as in
+/// a sew-out; a satin with no underlay is flat to its edges, so its sides
+/// are less dark.
+#[test]
+fn a_satin_with_underlay_is_darker_at_its_round_sides() {
+    use emb_geom::{BBox, Point};
+    let d = emb_cli::corpus::build("view-underlay").unwrap();
+    let laid = view::lay_design(&d);
+    let out = d.output_transform();
+    let fabric = d.background.zip(emb_cli::picture_look(&d, false).fabric);
+    // How much darker the sides of the column at `x` (6 mm wide) are than
+    // its middle: the mean light 2.4 to 2.9 mm from the middle line on
+    // each side, against the mean light 0.5 mm or less from it.
+    let side_dark = |x: f64| {
+        let area = BBox::from_center_size(out.apply(Point::new(x, 0.0)), 8.0, 20.0);
+        let l = emb_render::sheen::light_values(&laid.surface(area, 16.0), &Default::default(), fabric);
+        let px = |mm: f64| ((mm + 4.0) * 16.0).round() as u32;
+        let strip = |a: f64, b: f64| l.mean(px(a), 0, px(b), l.height);
+        let sides = (strip(-2.9, -2.4) + strip(2.4, 2.9)) / 2.0;
+        let middle = strip(-0.5, 0.5);
+        println!("column at {x}: sides {sides:.4}, middle {middle:.4}");
+        1.0 - sides / middle
+    };
+    let (none, double) = (side_dark(-40.0), side_dark(-25.0));
+    assert!(double > 0.15, "with underlay {double:.3}");
+    assert!(double > none + 0.1, "with underlay {double:.3}, with none {none:.3}");
+}

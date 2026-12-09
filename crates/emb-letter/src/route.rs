@@ -1213,12 +1213,14 @@ pub fn route_in(letter: &EmbLetter, cap_mm: f64, outline: Option<&[Vec<Point>]>)
     if n == 0 || !supported {
         return (letter.clone(), Routed::default());
     }
-    let Some(mut r) = Router::new(&letter.parts, cap_mm, outline) else {
-        return (letter.clone(), Routed::default());
-    };
+    // Before the router: it keeps maps of the size of the grid for each
+    // part (the audit of P24: a shape of many parts asked for gigabytes).
     if n > MOST_PARTS {
         return keep(n - 1);
     }
+    let Some(mut r) = Router::new(&letter.parts, cap_mm, outline) else {
+        return (letter.clone(), Routed::default());
+    };
     let modes = r.modes();
     // The sets of parts are bits of a u64 (MOST_PARTS is 64 at most). With
     // a u32, the parts after the 32nd were the same bits as the first ones,

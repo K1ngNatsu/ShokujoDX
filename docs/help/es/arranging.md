@@ -84,7 +84,8 @@ cuesta tiempo.
 
 - **Menos cambios de color** une bloques de un color donde ningún objeto
   superpuesto estorba. Lo que está encima sigue encima. El panel Secuencia
-  tiene el mismo comando (**Unir colores**).
+  tiene el mismo comando (**Fusionar colores**), con el número de cambios
+  de color que quita.
 - **Agrupar por color**: el mínimo de cambios de color. Puede poner un
   objeto debajo de otro que lo cubría, así que compruebe el diseño
   después.

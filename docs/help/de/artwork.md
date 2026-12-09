@@ -52,9 +52,11 @@ Wählen Sie Vektoren aus, dann:
 - **Zu Füllung**: Jede geschlossene Form wird zu einer Füllung, mit ihren
   Löchern.
 - **Zu Satin**: Jede geschlossene Form wird zu einem Satin. Eine lange Form
-  bekommt eine drehende Säule entlang ihrer Mitte, der Ring eines O
-  bekommt eine Ringsäule, und andere Formen bekommen eine Füllung mit der
-  Stichart Satin. Kein Stich geht aus der Form hinaus oder über einen
+  bekommt eine drehende Säule entlang ihrer Mitte, und der Ring eines O
+  bekommt eine Ringsäule. Eine Form aus mehreren Strichen (ein Band mit
+  einer Schleife, ein Strich mit einem Haken) bekommt eine Säule für jeden
+  Strich, in einer Reihenfolge mit wenigen Fadenschnitten. Andere Formen
+  bekommen eine Füllung mit der Stichart Satin. Kein Stich geht aus der Form hinaus oder über einen
   anderen Teil von ihr. Eine Linie wird zu einer Satinsäule entlang der
   Linie.
 - **Zu Umriss**: Alle Pfade werden zu einer Steppstichlinie.
@@ -82,10 +84,13 @@ Andere Befehle des Bereichs:
   Steppstichobjekten, Satinsäulen und Füllungen mit den Einstellungen,
   die ihre Stiche zeigen (Abstand, Winkel, Stichlänge, Unterlage). Ein
   Fenster zeigt die Stiche der Datei und die Objekte nebeneinander, mit
-  der Zahl der Stiche. Rot zeigt die Stellen, an denen die beiden
-  verschieden sind. Entfernen Sie in der Liste den Haken eines Objekts,
+  der Zahl der Stiche. Jeder Stich hat die Farbe der Objektart, zu der er
+  wird (blau Steppstich, orange Satin, grün Füllung, grau Stiche), so
+  sehen Sie die Bereiche der Datei, bevor Sie übernehmen. Rot zeigt die
+  Stellen, an denen die beiden verschieden sind. Entfernen Sie in der Liste den Haken eines Objekts,
   damit seine Stiche bleiben, wie sie sind. **Übernehmen** macht die
-  Änderung; ein Rückgängig nimmt sie zurück. Um es bei jeder
+  Änderung; ein Rückgängig nimmt sie zurück. Das Kontextmenü eines
+  Stichobjekts hat diesen Befehl auch. Um es bei jeder
   Maschinendatei zu tun, die Sie öffnen, wählen Sie in den Optionen
   **Objekte beim Öffnen einer Datei erkennen**. Mit **Umrisse…** öffnen
   Sie die Umrisse desselben Designs (eine Vektordatei, die das andere

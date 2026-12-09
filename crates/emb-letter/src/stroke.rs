@@ -1345,8 +1345,21 @@ pub(crate) fn strokes_split_soft(
     split: Split,
     with: Optional,
 ) -> (Strokes, Optional) {
+    let (strokes, used, _) = strokes_split_wide(rings, cap_height, split, with, false);
+    (strokes, used)
+}
+
+/// [`strokes_split_soft`], with `wide` also the wide bridges of shapes that
+/// are not letters (`split::split_with`), and `true` if the split has one.
+pub(crate) fn strokes_split_wide(
+    rings: &[Vec<Point>],
+    cap_height: f64,
+    split: Split,
+    with: Optional,
+    wide: bool,
+) -> (Strokes, Optional, bool) {
     if split != Split::Off
-        && let Some(s) = crate::split::split(rings, cap_height, split == Split::Notches, with)
+        && let Some(s) = crate::split::split_with(rings, cap_height, split == Split::Notches, with, wide)
     {
         let parts: Vec<(Strokes, f64)> = s
             .pieces
@@ -1360,6 +1373,7 @@ pub(crate) fn strokes_split_soft(
                 elbows: s.elbows,
                 along: s.along,
             },
+            s.wide,
         );
     }
     (
@@ -1369,6 +1383,7 @@ pub(crate) fn strokes_split_soft(
             elbows: false,
             along: false,
         },
+        false,
     )
 }
 

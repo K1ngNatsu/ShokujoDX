@@ -4,7 +4,9 @@
 //!
 //! The window shows the stitches of the file and the objects sewn again
 //! next to each other, with the stitch counts and the places where the two
-//! differ (red). The list has each object that the stitches become: the
+//! differ (red). Both pictures have the color of the kind of object that
+//! the stitches become, so the areas of the file show before Accept (P24
+//! Milestone 5). The list has each object that the stitches become: the
 //! user keeps single objects as stitches. Accept makes the change as one
 //! undo step; stitches kept one after the other are one stitch object.
 //! With Options > Recognize objects when a machine file opens, Open does it
@@ -43,9 +45,8 @@ const DIFF_CELLS: f64 = 80.0;
 /// part of it.
 const DIFF_MIN: f64 = 0.8;
 const DIFF_PART: f64 = 0.4;
-/// The colors of the pictures: the stitches of the file, kept stitches,
-/// runs, satins, fills, the places that differ, the background.
-const FILE: Rgb = Rgb(70, 70, 70);
+/// The colors of the pictures: kept stitches, runs, satins, fills, the
+/// places that differ, the background.
 const KEPT: Rgb = Rgb(150, 150, 150);
 const RUN: Rgb = Rgb(40, 110, 235);
 const SATIN: Rgb = Rgb(240, 140, 20);
@@ -61,6 +62,8 @@ const BACKGROUND: Rgb = Rgb(250, 250, 250);
 
 /// A stitch: from a needle point to the next, mm.
 type Stitch = (Point, Point);
+/// A stitch with the color of the kind of object that it becomes.
+type Colored = (Stitch, Rgb);
 
 /// A stitch object and the objects that its stitches become.
 pub struct Target {
@@ -170,6 +173,7 @@ fn kinds_of(t: &Target) -> Vec<ObjectKind> {
     for (m, &make) in t.made.iter().zip(&t.make) {
         if make && m.recognized() {
             if !kept.is_empty() {
+                kept.sort_by_key(|r| r.start);
                 out.push(stitches_of(&t.s, &std::mem::take(&mut kept)));
             }
             out.push(m.kind.clone());
@@ -177,7 +181,10 @@ fn kinds_of(t: &Target) -> Vec<ObjectKind> {
             kept.extend(m.records.iter().cloned());
         }
     }
+    // The stitches that stay sew in the order of the file (the audit of
+    // P24: a fan before the passes of its column sewed after them).
     if !kept.is_empty() {
+        kept.sort_by_key(|r| r.start);
         out.push(stitches_of(&t.s, &kept));
     }
     out
@@ -333,9 +340,9 @@ impl RecognizeDialog {
         }
     }
 
-    /// The stitches of the file, and the stitches of the objects for the
-    /// choice (with their colors).
-    fn stitches(&self) -> (Vec<Stitch>, Vec<(Stitch, Rgb)>) {
+    /// The stitches of the file and the stitches of the objects for the
+    /// choice, with the colors of the kinds that they become.
+    fn stitches(&self) -> (Vec<Colored>, Vec<Colored>) {
         let mut file = Vec::new();
         let mut objects = Vec::new();
         for t in &self.targets {
@@ -344,10 +351,11 @@ impl RecognizeDialog {
                 if t.make[k] && m.recognized() {
                     let c = kind_color(&m.kind);
                     objects.extend(t.sewn[k].iter().map(|s| (*s, c)));
+                    file.extend(own.iter().map(|s| (*s, c)));
                 } else {
                     objects.extend(own.iter().map(|s| (*s, KEPT)));
+                    file.extend(own.iter().map(|s| (*s, KEPT)));
                 }
-                file.extend(own);
             }
         }
         (file, objects)
@@ -373,12 +381,7 @@ impl RecognizeDialog {
     /// Makes the pictures for the choice.
     fn pictures(&self, ctx: &egui::Context) -> Option<Pictures> {
         let (file, objects) = self.stitches();
-        let bbox = BBox::from_points(
-            file.iter()
-                .chain(objects.iter().map(|(s, _)| s))
-                .flat_map(|(a, b)| [*a, *b]),
-        )?
-        .expand(1.0);
+        let bbox = BBox::from_points(file.iter().chain(objects.iter()).flat_map(|((a, b), _)| [*a, *b]))?.expand(1.0);
         let ppp = f64::from(ctx.pixels_per_point());
         let points_per_mm = (f64::from(PICTURE.x) / bbox.width()).min(f64::from(PICTURE.y) / bbox.height());
         let px_per_mm = points_per_mm * ppp;
@@ -396,12 +399,13 @@ impl RecognizeDialog {
             ctx.load_texture(name, img, egui::TextureOptions::LINEAR)
         };
         let cell_mm = DIFF_CELL_MM.max(bbox.width().max(bbox.height()) / DIFF_CELLS);
+        let file_segs: Vec<(Point, Point)> = file.iter().map(|(s, _)| *s).collect();
         let object_segs: Vec<(Point, Point)> = objects.iter().map(|(s, _)| *s).collect();
-        let differ = differ(&file, &object_segs, cell_mm);
+        let differ = differ(&file_segs, &object_segs, cell_mm);
         Some(Pictures {
             choice: self.choice(),
             version: self.version(),
-            file: texture("recognize-file", file.into_iter().map(|s| seg(s, FILE)).collect()),
+            file: texture("recognize-file", file.into_iter().map(|(s, c)| seg(s, c)).collect()),
             objects: texture(
                 "recognize-objects",
                 objects.into_iter().map(|(s, c)| seg(s, c)).collect(),
@@ -865,6 +869,56 @@ mod tests {
         (h, id)
     }
 
+    /// The object menu has Recognize Objects for a stitch object, and not
+    /// for an object that it cannot change (the owner's request of
+    /// 2026-12-09).
+    #[test]
+    fn the_object_menu_has_recognize_objects_for_stitch_objects() {
+        use egui::PointerButton;
+        let (mut h, id) = stitch_harness();
+        let path =
+            h.st.doc
+                .design()
+                .object(id)
+                .unwrap()
+                .kind
+                .paths()
+                .next()
+                .unwrap()
+                .clone();
+        let pts: Vec<Point> = path.flatten(0.1).into_iter().flat_map(|l| l.points).collect();
+        let on = pts[pts.len() / 2];
+        h.st.zoom_to = Some(BBox::new(on - Point::new(15.0, 15.0), on + Point::new(15.0, 15.0)));
+        h.frame(vec![]);
+        assert!(
+            h.widget("Recognize Objects").is_none(),
+            "not on the ribbon tab that shows"
+        );
+        let at = h.screen(on);
+        h.click(PointerButton::Secondary, at);
+        assert_eq!(h.st.selection.single(), Some(id));
+        let item = h
+            .widget("Recognize Objects")
+            .expect("Recognize Objects in the object menu");
+        h.click(PointerButton::Primary, item.center());
+        assert!(h.st.recognize_dialog.is_some(), "the window opens");
+        // An object of a stitch type: no such item.
+        let mut h = Harness::new();
+        let o = h.st.doc.design().objects()[0].clone();
+        let on = h.center_of(o.id);
+        h.st.zoom_to = Some(BBox::new(on - Point::new(30.0, 30.0), on + Point::new(30.0, 30.0)));
+        h.frame(vec![]);
+        let at = h.screen(on);
+        h.click(PointerButton::Secondary, at);
+        assert_eq!(h.st.selection.single(), Some(o.id), "a {}", o.kind.type_name());
+        assert!(h.widget("Rotate and Mirror").is_some(), "the menu is open");
+        assert!(
+            h.widget("Recognize Objects").is_none(),
+            "no Recognize Objects for a {}",
+            o.kind.type_name()
+        );
+    }
+
     #[test]
     fn recognize_objects_makes_the_objects_in_one_undo_step() {
         let (mut h, id) = stitch_harness();
@@ -908,9 +962,24 @@ mod tests {
         h.st.selection.set(id);
         h.st.open_recognize_objects();
         let mut d = h.st.recognize_dialog.take().expect("the window");
+        // The stitches of the file have the color of the kind that they
+        // become (P24 Milestone 5), and the gray of stitches where they stay.
+        let kinds = |d: &RecognizeDialog| {
+            let (file, _) = d.stitches();
+            let mut c: Vec<Rgb> = file.iter().map(|(_, c)| *c).collect();
+            c.sort_by_key(|c| (c.0, c.1, c.2));
+            c.dedup();
+            c
+        };
+        assert!(
+            kinds(&d).iter().any(|c| [RUN, SATIN, FILL].contains(c)),
+            "{:?}",
+            kinds(&d)
+        );
         for t in &mut d.targets {
             t.make.iter_mut().for_each(|m| *m = false);
         }
+        assert_eq!(kinds(&d), vec![KEPT]);
         // Kept all: the counts are the counts of the file, and nothing
         // differs.
         let (file, objects) = d.counts();

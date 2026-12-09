@@ -33,9 +33,8 @@ Schwarz ist.
 1. Klicken Sie auf **Bearbeiten > Auswählen > Alles auswählen**.
 2. Klicken Sie auf **Grafik > Umwandeln > Objekte erkennen**. Das Fenster
    zeigt die Datei und die Objekte, die das Programm in ihren Stichen
-   gefunden hat: die Füllung des Blatts (mit ihrem Loch), den Satin des
-   Stiels, den Steppstich der Ader und die Teile der Unterlage der
-   Füllung.
+   gefunden hat: die Füllung des Blatts (mit ihrem Loch und ihrer
+   Unterlage), den Satin des Stiels und den Steppstich der Ader.
 
 ![Das Fenster Objekte erkennen](customer-recognize)
 
@@ -44,7 +43,7 @@ Schwarz ist.
    Stiche bleiben, wie sie sind.
 4. Klicken Sie auf **Übernehmen**. Die Objekte ersetzen die Stichobjekte,
    in einem Rückgängig-Schritt. Die Statuszeile sagt, was das Programm
-   erstellt hat: 6 Objekte, 5 mit einer Stichart und 1, das Stiche bleibt.
+   erstellt hat: 3 Objekte, jedes mit einer Stichart.
 
 Wenn der Kunde auch die Grafik geschickt hat (SVG, PDF, AI, EPS, EMF oder
 WMF), klicken Sie vor **Übernehmen** auf **Umrisse…**: Die Objekte

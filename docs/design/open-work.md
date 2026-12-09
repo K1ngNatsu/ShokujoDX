@@ -1,6 +1,6 @@
 # Open work
 
-Date: 2026-12-08 (made current by the audit of 2026-12-08) · Status:
+Date: 2026-12-09 (made current by the audit of P24) · Status:
 Reference. One list of the work that is not finished: from the roadmap,
 the plans of the phases, the audits and the inventory
 (`docs/design/feature-inventory.md`). Work that is done is not in this
@@ -10,11 +10,12 @@ audits). The owner selects the work. Each audit makes this list current.
 ## Where the project is
 
 The program is done in software for phases P1 to P14, P16, P17 (not
-Milestone 3), P18 and P20 to P23, for Part 2 of P19 (the tutorials and
-lessons) and for touch in the desktop program (ADR 0186). All of it is in
-the release v0.7.0 (2026-12-07). After v0.7.0, all lengths show in the
-units of the program (ADR 0187), with the fixes of the audit of
-2026-12-08; this work is on the main branch for the next release.
+Milestone 3), P18 and P20 to P24, for Part 2 of P19 (the tutorials and
+lessons) and for touch in the desktop program (ADR 0186). All of it to
+P23 is in the release v0.7.1 (2026-12-09), with all lengths in the units
+of the program (ADR 0187) and the fixes of the audit of 2026-12-08. P24
+(the reports of 2026-12-09) and its audit are on the main branch, not in
+a release yet.
 
 What is open is mostly proof: the checks of the owner, tests with users,
 and tests on other machines and systems. The owner checks the stitches
@@ -26,7 +27,6 @@ a sew-out is extra proof: it does not stop other work.
 | What | What to do | Where |
 | --- | --- | --- |
 | Touch in the desktop program | The next work. On a Windows touch screen, with fingers only: lettering, a drawn shape, pan and zoom, handles, a side panel, the machine file. Also the keyboard of the screen, a pen (since the audit of 2026-12-08, a pen does not change the program to the touch layout) and the pinch of a touchpad | `docs/design/touch-plan.md`, ADR 0186 |
-| The next release | The units of the program (ADR 0187) and the fixes of the audit of 2026-12-08 are not in a release yet. What is new has their section ("Next version"); give it the number of the version at the release | `docs/help/whats-new.md` |
 | Agents through MCP | A test of `emb-cli mcp` with an agent of the owner (the four agent tests of P22 Milestone 9 are done) | ADR 0176, `docs/design/p22-plan.md` |
 | P16: the product view | The eight exit tests: the cloth look, several placements, front and back, the approval PDF printed on A4 and Letter, each product, two-tone products, a photo of a shirt as a template, the turntable with the software renderer | "Audit of P16" in the roadmap |
 | P18 part 2: the 3D view | Milestones 4 and 6: compare the view with photos. Milestone 8: check a design with the low light, the tilt view and a check view | "Audit of P18"; `docs/design/p18-view-m*-report.md` |
@@ -84,11 +84,13 @@ tests below are still open.
 
 | Feature | State | Where |
 | --- | --- | --- |
+| The reports of 2026-12-09: the 3D view shows the sew-out (the outline and the heights), Convert to Satin with more than one column, Recognize Objects for machine files | Accepted (2026-12-09): Milestones 1 to 5 are done in software (the question after each save; the outline and the heights in the 3D view, ADR 0188; Convert to Satin with more columns, ADR 0189; Recognize Objects for machine files, ADR 0190); the reports of the first test are done (smooth shading, fans kept as stitches, Recognize Objects in the object menu, Merge Colors by areas, ADR 0191); the audit is done ("Audit of P24"); the testers compare the same files again | P24, `docs/design/p24-plan.md` |
+| Convert to Satin as a background job with a stop button (it runs on the screen thread; the limits of the audit of P24 keep one shape under 0.1 s) | Not made | P24, ADR 0189 |
 | Help and tutorials, Part 1: pictures in the help, Show Me, guided lessons, the sew-out doctor, samples and Try It, ways to start, the help on the web and as a manual, moving pictures, better answers | Proposed (2026-11-18): nine milestones | P19, `docs/design/p19-plan.md` |
 | Tutorials, after Part 2: lessons of users and shops, and a few topics that can say their steps better (the list in the plan) | Not made | P19 Part 2, `docs/design/p19-plan.md` |
 | Lettering from shapes: make the letters again from the kept outlines after a change of the engine; the split for kana and kanji on shapes; a tool of the MCP server | Not made (later; ADR 0182) | P23, `docs/design/p23-plan.md` |
 | Letter shapes: the split of the outline into strokes (ADR 0152) for the scripts that it does not take yet (punctuation, Hangul, Arabic, Devanagari, Greek, Cyrillic) | Not made: each script needs a measure with the split first | P21, `docs/design/p21-plan.md` |
-| Browser version, step 2: the web version for computers | Not started. Step 1 (a trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.7.0, about 55 MB to download) | P15 in the roadmap, `docs/design/p15-trial-report.md` on the branch |
+| Browser version, step 2: the web version for computers | Not started. Step 1 (a trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.7.1, about 55 MB to download) | P15 in the roadmap, `docs/design/p15-trial-report.md` on the branch |
 | A smaller download: a help package, or the browser version loads the embroidery fonts and the help pictures when it first needs them; help pictures with a palette of their colors (0.7 MB less) | Not made. Measured on 2026-11-27: link-time optimization is not worth its build time (5 % smaller with fat LTO, builds three times slower) | ADR 0162 |
 | A bundled Ink/Stitch font | Needs a font with a license that permits it (the owner chose a test only) | P18 Milestone 6 |
 | Send to the Brother Skitch PP1 over Bluetooth (see "Ideas from zigzag" below) | Only when a tester has a Skitch | — |
@@ -193,6 +195,17 @@ the roadmap.
 - A second finger after a drag of one finger keeps the move of the drag.
 - The sewn labels of the font test sheet follow the units, as the
   printed sheets do (`emb-cli font-sheet` gives mm).
+
+### The reports of 2026-12-09 (the audit of P24)
+
+- Convert to Satin makes a narrow stroke a narrow satin, not a run (the
+  user asked for satin), and its travel runs are plain running objects.
+- The 3D view: a satin of few stitches shows its steps; the quick
+  pictures have a little more highlight than the tiles; the pictures of
+  the file manager have no pull of the fabric.
+- Recognize Objects can read the satins of a split pattern as rows.
+- A file on a FAT32 stick has times in steps of 2 s: the contents decide
+  if it changed.
 
 ## 6. Not planned
 

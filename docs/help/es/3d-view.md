@@ -15,13 +15,20 @@ y las miniaturas del explorador de archivos) tienen el mismo aspecto.
 
 - **Altura**: el hilo sobre el hilo es más alto. Una columna de satén es
   redonda a lo ancho, el refuerzo levanta las puntadas que van encima y
-  el puff sobresale.
+  el puff sobresale. Una zona elevada es plana arriba y más oscura en sus
+  lados redondos, así que un satén ancho con refuerzo muestra su forma.
 - **Brillo**: una zona es más clara o más oscura según la dirección de
   sus puntadas respecto a la luz. Así un satén parece un satén y se ve
   el dibujo de un relleno.
 - **Sombras y huecos**: una parte alta proyecta una sombra sobre la tela
   y sobre las puntadas más bajas, y los huecos entre las puntadas son
   más oscuros.
+- **El bordado real**: cada hilo es redondo y termina en su penetración
+  de la aguja, y una puntada se curva sobre los hilos que tiene debajo.
+  La tela tira un poco hacia dentro de las puntadas de satenes y
+  rellenos, como al bordar, así que un diseño con poca compensación de
+  tiro se ve estrecho (el archivo de máquina no cambia). Las puntadas
+  rectas y las puntadas triples quedan sobre sus líneas.
 - **La tela**: el tejido, los bucles de una toalla o el grano del cuero a
   tamaño real, con una marca en cada penetración de la aguja (consulte
   [Telas, estilos y plantillas](fabrics-and-styles)).
@@ -33,7 +40,7 @@ y las miniaturas del explorador de archivos) tienen el mismo aspecto.
 Cada hilo tiene un **Tipo** y un **Grosor** (el panel Hilos, consulte
 [Colores e hilos](colors-and-threads)). El rayón brilla más que el
 poliéster, el algodón y la lana son mates, el hilo metálico tiene
-pequeños destellos al acercar el zoom y el hilo fosforescente se ve con
+destellos a lo largo de la torsión del hilo al acercar el zoom y el hilo fosforescente se ve con
 su propia luz con **Luces apagadas**. Un hilo del 60 es más fino que un
 hilo del 40.
 

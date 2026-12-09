@@ -488,6 +488,89 @@ impl Ring {
 /// The most pairs of [`SatinGeometry::pairs`] (about).
 const MAX_PAIRS: f64 = 20_000.0;
 
+/// [`SatinGeometry::from_outline_to_ends`]: where the outline goes on more
+/// than this (mm) beyond the first or the last angle line, the column goes
+/// on to the end of the shape.
+const END_GAP_MM: f64 = 0.5;
+/// Out along a side to the end of a shape, the column ends on that side
+/// where the outline turns more than 60° from the way out (a corner of a
+/// flat or a slanted end).
+const END_TURN_COS: f64 = 0.5;
+/// Where the two sides meet at one point (a pointed or a round end), the
+/// last line is this far (mm) in from it.
+const END_TIP_MM: f64 = 0.05;
+
+/// The line at the end of the shape `ring` beyond the angle line `line`
+/// (`next` is the angle line after it), from the side of `line.0` to the
+/// side of `line.1`. `None` if the outline goes on less than
+/// [`END_GAP_MM`] beyond `line`.
+fn end_line(ring: &Ring, line: (Point, Point), next: (Point, Point)) -> Option<(Point, Point)> {
+    let l = ring.len();
+    let (sa, sb, sn) = (ring.project(line.0), ring.project(line.1), ring.project(next.0));
+    // The end: the part of the ring from `line.0` to `line.1` that does not
+    // hold the next line.
+    let forward = (sn - sa).rem_euclid(l) >= (sb - sa).rem_euclid(l);
+    let end = ring.arc(sa, sb, forward);
+    if end.len() < 3 {
+        return None;
+    }
+    let back: Vec<Point> = end.iter().rev().copied().collect();
+    // The way out of the column: along its two sides into the end, over
+    // half the width of the line.
+    let reach = 0.5 * line.0.distance(line.1);
+    let into = |pts: &[Point]| -> Point {
+        let mut left = reach;
+        for w in pts.windows(2) {
+            let d = w[0].distance(w[1]);
+            if left <= d && d > 0.0 {
+                return w[0].lerp(w[1], left / d) - pts[0];
+            }
+            left -= d;
+        }
+        pts[pts.len() - 1] - pts[0]
+    };
+    let mid = line.0.midpoint(line.1);
+    let toward_end = end.iter().fold(Point::new(0.0, 0.0), |s, &p| s + (p - mid));
+    let out = (into(&end).normalized().unwrap_or_default() + into(&back).normalized().unwrap_or_default())
+        .normalized()
+        .or_else(|| {
+            let n = (line.1 - line.0).perp().normalized()?;
+            Some(if n.dot(toward_end) < 0.0 { -n } else { n })
+        })?;
+    let h = |p: Point| (p - mid).dot(out);
+    let (far_at, far) = end
+        .iter()
+        .enumerate()
+        .map(|(i, &p)| (i, h(p)))
+        .max_by(|a, b| a.1.total_cmp(&b.1))?;
+    if far < END_GAP_MM {
+        return None;
+    }
+    // Out along each side to its corner.
+    let corner = |pts: &[Point]| -> usize {
+        pts.windows(2)
+            .position(|w| (w[1] - w[0]).normalized().is_some_and(|u| u.dot(out) < END_TURN_COS))
+            .unwrap_or(pts.len() - 1)
+    };
+    let (ia, ib) = (corner(&end), end.len() - 1 - corner(&back));
+    if ia < ib {
+        // (Both sides turn at once: a blunt end, which stays as it is.)
+        return (ia > 0 || ib < end.len() - 1).then(|| (end[ia], end[ib]));
+    }
+    // The sides meet: on each side, the point `END_TIP_MM` in from the far
+    // point.
+    let level = far - END_TIP_MM;
+    let down = |pts: &[Point]| -> Option<Point> {
+        pts.windows(2).find_map(|w| {
+            let (h0, h1) = (h(w[0]), h(w[1]));
+            (h0 >= level && h1 < level).then(|| w[0].lerp(w[1], (h0 - level) / (h0 - h1)))
+        })
+    };
+    let before: Vec<Point> = end[..=far_at].iter().rev().copied().collect();
+    let (pa, pb) = (down(&before)?, down(&end[far_at..])?);
+    (pa.distance(pb) > 1e-9).then_some((pa, pb))
+}
+
 fn polyline_path(pts: &[Point]) -> Path {
     pts[1..]
         .iter()
@@ -530,6 +613,32 @@ impl SatinGeometry {
             rail_b: polyline_path(&rail_b),
             rungs: angle_lines.to_vec(),
         })
+    }
+
+    /// [`SatinGeometry::from_outline`] for a column made from a shape
+    /// (Convert to Satin): where the outline goes on more than
+    /// [`END_GAP_MM`] beyond the first or the last angle line, the column
+    /// goes on to the end of the shape. Its new first or last line is the
+    /// edge of a flat or a slanted end (between the corners where the
+    /// outline turns from the way out, [`END_TURN_COS`]), or a line
+    /// [`END_TIP_MM`] in from the point of a pointed or a round end. (A
+    /// tester's wavy line lost both ends: its spine stopped on a side,
+    /// 1.5 mm from the end.)
+    pub fn from_outline_to_ends(outline: &Path, angle_lines: &[(Point, Point)]) -> Option<SatinGeometry> {
+        let line = outline.flatten(CENTERLINE_TOL_MM).into_iter().next()?;
+        let ring = Ring::new(line.points);
+        let n = angle_lines.len();
+        if ring.pts.len() < 3 || n < 2 || ring.len() <= 0.0 {
+            return None;
+        }
+        let mut lines = angle_lines.to_vec();
+        if let Some(first) = end_line(&ring, angle_lines[0], angle_lines[1]) {
+            lines.insert(0, first);
+        }
+        if let Some(last) = end_line(&ring, angle_lines[n - 1], angle_lines[n - 2]) {
+            lines.push(last);
+        }
+        SatinGeometry::from_outline(outline, &lines)
     }
 
     /// The column with new stitch angle lines from a direction line: lines
@@ -1837,6 +1946,68 @@ mod tests {
             SatinGeometry::from_centerline(&Path::new(), 3.0),
             SatinGeometry::default()
         );
+    }
+
+    /// A column made from a shape goes on to the ends of the shape beyond
+    /// its first and last angle lines: to the corners of a flat end, to the
+    /// corners of a slanted end, and to near the point of a pointed end.
+    /// An end less than `END_GAP_MM` beyond a line stays as it is.
+    #[test]
+    fn a_column_from_a_shape_goes_on_to_its_ends() {
+        let rails = |g: &SatinGeometry| {
+            let a: Vec<Point> = g.rail_a.points().collect();
+            let b: Vec<Point> = g.rail_b.points().collect();
+            (a, b)
+        };
+        let ends = |g: &SatinGeometry| {
+            let (a, b) = rails(g);
+            [(a[0], b[0]), (a[a.len() - 1], b[b.len() - 1])]
+        };
+        let lines = |xs: &[f64], h: f64| -> Vec<(Point, Point)> {
+            xs.iter().map(|&x| (Point::new(x, 0.0), Point::new(x, h))).collect()
+        };
+        // A bar 40 x 2: the column goes on to the corners of both ends.
+        let bar = Path::rect(BBox::new(Point::new(0.0, 0.0), Point::new(40.0, 2.0)));
+        let g = SatinGeometry::from_outline_to_ends(&bar, &lines(&[5.0, 20.0, 35.0], 2.0)).unwrap();
+        let [(a0, b0), (a1, b1)] = ends(&g);
+        assert_eq!((a0, b0), (Point::new(0.0, 0.0), Point::new(0.0, 2.0)));
+        assert_eq!((a1, b1), (Point::new(40.0, 0.0), Point::new(40.0, 2.0)));
+        assert_eq!(g.rungs.len(), 5);
+        // The user's lines of the turning tool stay the ends.
+        let user = SatinGeometry::from_outline(&bar, &lines(&[5.0, 20.0, 35.0], 2.0)).unwrap();
+        assert_eq!(ends(&user)[0].0, Point::new(5.0, 0.0));
+        // Ends 0.3 mm beyond the lines stay as they are.
+        let near = SatinGeometry::from_outline_to_ends(&bar, &lines(&[0.3, 20.0, 39.7], 2.0)).unwrap();
+        assert_eq!(
+            near,
+            SatinGeometry::from_outline(&bar, &lines(&[0.3, 20.0, 39.7], 2.0)).unwrap()
+        );
+        // A slanted end (20° from square): the column ends on its corners.
+        let slant = Path::polygon(&[
+            Point::new(0.0, 0.0),
+            Point::new(40.0, 0.0),
+            Point::new(40.0 - 2.0 * 0.364, 2.0),
+            Point::new(0.0, 2.0),
+        ]);
+        let g = SatinGeometry::from_outline_to_ends(&slant, &lines(&[5.0, 20.0, 35.0], 2.0)).unwrap();
+        let (a1, b1) = ends(&g)[1];
+        assert!(a1.distance(Point::new(40.0, 0.0)) < 1e-9, "{a1:?}");
+        assert!(b1.distance(Point::new(40.0 - 2.0 * 0.364, 2.0)) < 1e-9, "{b1:?}");
+        // A pointed end 3 mm long: the column ends `END_TIP_MM` from the point.
+        let point = Path::polygon(&[
+            Point::new(0.0, 0.0),
+            Point::new(30.0, 0.0),
+            Point::new(33.0, 1.0),
+            Point::new(30.0, 2.0),
+            Point::new(0.0, 2.0),
+        ]);
+        let g = SatinGeometry::from_outline_to_ends(&point, &lines(&[0.2, 15.0, 29.0], 2.0)).unwrap();
+        let (a1, b1) = ends(&g)[1];
+        let tip = Point::new(33.0, 1.0);
+        for e in [a1, b1] {
+            assert!((tip.x - e.x - END_TIP_MM).abs() < 1e-6, "{e:?}");
+        }
+        assert!(a1.distance(b1) > 0.0);
     }
 
     #[test]

@@ -9,11 +9,19 @@
 //! [`pieces`] gives what is not thread (ADR 0128): appliqué fabric,
 //! rhinestones, the padding of trapunto fills and the holes of the cut
 //! lines of cutting needles. The cut lines are not thread ([`Marks::cuts`]).
+//!
+//! The fabric pulls the stitches in (P24 Milestone 2, [`Marks::pulls`]):
+//! along each line of stitches, the needle points move in by the pull of
+//! the fabric. The pull compensation of an object puts its needle points
+//! out by about that much, so the view shows the stitches where the
+//! sew-out has them: on the outline. The stitch file does not change.
 
 use std::ops::Range;
 
 use emb_geom::{Path, Point};
-use emb_model::{Design, ObjectId, ObjectKind, Rgb, StitchDesign, StitchKind, ThreadKind};
+use emb_model::{
+    Design, FabricCatalog, ObjectId, ObjectKind, Rgb, SatinParams, StitchDesign, StitchKind, StitchRecord, ThreadKind,
+};
 
 use crate::FALLBACK_COLOR;
 use crate::surface::{Piece, PieceKind};
@@ -35,7 +43,45 @@ pub struct Marks {
     /// The record ranges of cut lines (cutting needles, ADR 0051): they are
     /// not thread, they cut holes ([`pieces`]).
     pub cuts: Vec<Range<usize>>,
+    /// The record ranges that the fabric pulls in, with the pull
+    /// ([`pull_points`]).
+    pub pulls: Vec<(Range<usize>, Pull)>,
 }
+
+/// The pull of the fabric on a line of stitches, at each end of the line,
+/// mm (P24 Milestone 2). A line is stitches that go on in one direction:
+/// a stitch of a satin column is a line of one stitch, a row of a fill is
+/// a line of more stitches.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pull {
+    /// A line of one stitch.
+    pub single_mm: f64,
+    /// A line of more stitches.
+    pub line_mm: f64,
+}
+
+/// Stitches go on in one line when the angle between each of them and the
+/// first stitch of the line is less than 30° (its cosine): a curve is more
+/// lines.
+const LINE_COS: f64 = 0.866;
+/// The pull of the base fabric (woven cotton) on a row of a fill, mm. It is
+/// less than on a satin stitch: the stitches of a row are short, and the
+/// rows next to it hold it (the needle points of a tatami are offset). The
+/// base settings of a fill have no pull compensation, so a fill shows a
+/// little inside its outline, as it sews.
+pub const FILL_PULL_MM: f64 = 0.1;
+/// A line moves in at each end by at most this part of its length.
+const PULL_MAX_PART: f64 = 0.25;
+/// Two lines go back and forth when the cosine of the angle between them
+/// is less than this (they go back).
+const BACK_COS: f64 = -0.5;
+/// ... and the free ends of two lines next to each other are this near, mm
+/// (the stitches of a satin, the rows of an open zigzag), or the line
+/// between two rows is this short (the step of a fill along its edge).
+const ZIG_MM: f64 = 4.0;
+/// A line that comes back into the needle holes of the line before it
+/// (a bean stitch, a lock) is a run: its ends are this near, mm.
+const SAME_HOLE_MM: f64 = 0.05;
 
 /// One stitch on the fabric.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -58,6 +104,10 @@ pub struct Strand {
 /// thread.
 pub fn strands(design: &StitchDesign, marks: &Marks) -> Vec<Strand> {
     let lifts = &marks.lifts;
+    let mut pos: Vec<Point> = design.records.iter().map(|r| r.pos).collect();
+    for (range, pull) in &marks.pulls {
+        pull_points(&design.records, range.clone(), *pull, &mut pos);
+    }
     let mut out = Vec::with_capacity(design.records.len());
     let mut thread_index = 0usize;
     let mut last: Option<Point> = None;
@@ -66,8 +116,9 @@ pub fn strands(design: &StitchDesign, marks: &Marks) -> Vec<Strand> {
     for (i, r) in design.records.iter().enumerate() {
         match r.kind {
             StitchKind::Stitch | StitchKind::Jump => {
+                let p = pos[i];
                 if let Some(a) = last
-                    && a != r.pos
+                    && a != p
                     && r.kind == StitchKind::Stitch
                     && !cut
                     && !marks.cuts.iter().any(|c| c.contains(&i))
@@ -75,7 +126,7 @@ pub fn strands(design: &StitchDesign, marks: &Marks) -> Vec<Strand> {
                     let t = thread(thread_index);
                     out.push(Strand {
                         a,
-                        b: r.pos,
+                        b: p,
                         color: t.map_or(FALLBACK_COLOR, |t| t.color),
                         kind: t.map_or(ThreadKind::default(), |t| t.kind),
                         weight: t.map_or(emb_model::thread::DEFAULT_WEIGHT, |t| t.weight),
@@ -86,7 +137,7 @@ pub fn strands(design: &StitchDesign, marks: &Marks) -> Vec<Strand> {
                 if r.kind == StitchKind::Stitch {
                     cut = false;
                 }
-                last = Some(r.pos);
+                last = Some(p);
             }
             StitchKind::Trim => cut = true,
             StitchKind::ColorChange => {
@@ -100,19 +151,202 @@ pub fn strands(design: &StitchDesign, marks: &Marks) -> Vec<Strand> {
 }
 
 /// The marks of the objects of `design`: the foam under puff columns and
-/// puff lettering, and the cut lines. `spans` are the objects of the stitch
-/// plan and their records.
+/// puff lettering, the cut lines and the pull of the fabric. `spans` are
+/// the objects of the stitch plan and their records.
+///
+/// The pull of the fabric (P24 Milestone 2) is the pull compensation that
+/// the base settings give a satin column (on woven cotton, the base
+/// fabric) or [`FILL_PULL_MM`] for a fill, and the `pull_mm` of the fabric
+/// of the design: the fabric pulls a column with the base settings back to
+/// its outline. The pull is a pull of the stitches: a line of one stitch
+/// (a satin stitch, a row of a fill in a narrow place) gets the pull of
+/// satin. A longer line gets the pull of a fill (a row of a fill), but in a
+/// satin column and in appliqué the pull of satin (the split stitches of a
+/// wide column). Only lines that go back and forth are pulled
+/// ([`pull_points`]): runs, steps along an edge and bean stitches are not,
+/// also in lettering and stitch objects. Running and cross-stitch objects
+/// and the bands of a column (`SatinParams::band`: the bands pull on the
+/// same line from the two sides, so they get no pull; the audit of P24)
+/// get no pull. The fabric is the fabric of the design in the built-in
+/// catalog (a fabric that is not in it pulls as woven cotton).
 pub fn marks(design: &Design, spans: impl IntoIterator<Item = (ObjectId, Range<usize>)>) -> Marks {
     let mut m = Marks::default();
+    static FABRICS: std::sync::LazyLock<FabricCatalog> = std::sync::LazyLock::new(FabricCatalog::builtin);
+    let fabric = FABRICS.of(design).pull_mm;
+    let satin = (SatinParams::default().pull_compensation_mm + fabric).max(0.0);
+    let fill = (FILL_PULL_MM + fabric).max(0.0);
     for (id, r) in spans {
-        match design.object(id).map(|o| &o.kind) {
-            Some(ObjectKind::Satin { params, .. }) if params.puff => m.lifts.push((r, FOAM_MM)),
-            Some(ObjectKind::Lettering(l)) if l.satin.puff => m.lifts.push((r, FOAM_MM)),
-            Some(ObjectKind::Running { params, .. }) if params.cut => m.cuts.push(r),
+        let kind = design.object(id).map(|o| &o.kind);
+        match kind {
+            Some(ObjectKind::Satin { params, .. }) if params.puff => m.lifts.push((r.clone(), FOAM_MM)),
+            Some(ObjectKind::Lettering(l)) if l.satin.puff => m.lifts.push((r.clone(), FOAM_MM)),
+            Some(ObjectKind::Running { params, .. }) if params.cut => m.cuts.push(r.clone()),
             _ => {}
+        }
+        let pull = match kind {
+            Some(ObjectKind::Satin { params, .. }) if params.active_band().is_some() => None,
+            Some(ObjectKind::Satin { .. } | ObjectKind::Applique { .. }) => Some((satin, satin)),
+            Some(ObjectKind::Fill { .. } | ObjectKind::Lettering(_) | ObjectKind::Stitches { .. }) => {
+                Some((satin, fill))
+            }
+            _ => None,
+        };
+        if let Some((single_mm, line_mm)) = pull
+            && (single_mm > 0.0 || line_mm > 0.0)
+        {
+            m.pulls.push((r, Pull { single_mm, line_mm }));
         }
     }
     m
+}
+
+/// Moves the needle points of the records `range` of `records` in by the
+/// pull of the fabric (P24 Milestone 2): along each line of stitches (see
+/// [`Pull`]) that goes back and forth with the lines next to it, the points
+/// go toward the middle of the line, so its ends move in by the pull (at
+/// most [`PULL_MAX_PART`] of its length) and the points between them in
+/// proportion. A line goes back and forth when a line next to it goes back
+/// with its free end [`ZIG_MM`] or nearer (a satin), or the line after the
+/// next goes back over a line of [`ZIG_MM`] or shorter (the rows of a fill
+/// and their step); not when the line next to it comes back into the same
+/// needle holes (a bean stitch). A needle point at the end of two
+/// lines (the turn of a satin stitch, the end of a row) moves as the line
+/// that moves it more. `pos` are the needle points of all records.
+pub fn pull_points(records: &[StitchRecord], range: Range<usize>, pull: Pull, pos: &mut [Point]) {
+    let end = range.end.min(records.len()).min(pos.len());
+    let start = range.start.min(end);
+    if end - start < 2 {
+        return;
+    }
+    // The stitch that ends at record k goes from k - 1 to k.
+    let stitch = |k: usize| {
+        k > start
+            && records[k].kind == StitchKind::Stitch
+            && matches!(records[k - 1].kind, StitchKind::Stitch | StitchKind::Jump)
+            && records[k].pos != records[k - 1].pos
+    };
+    let dir = |k: usize| {
+        let (a, b) = (records[k - 1].pos, records[k].pos);
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let l = (dx * dx + dy * dy).sqrt();
+        (dx / l, dy / l)
+    };
+    // The lines: the stitches that go on in the direction of the first.
+    // `joined`: the line starts where the line before it ends.
+    struct Line {
+        first: usize,
+        last: usize,
+        a: Point,
+        b: Point,
+        len: f64,
+        dir: (f64, f64),
+        joined: bool,
+    }
+    let mut lines: Vec<Line> = Vec::new();
+    let mut k = start + 1;
+    while k < end {
+        if !stitch(k) {
+            k += 1;
+            continue;
+        }
+        let first = k - 1;
+        let mut last = k;
+        let d0 = dir(k);
+        while last + 1 < end && stitch(last + 1) {
+            let d1 = dir(last + 1);
+            if d0.0 * d1.0 + d0.1 * d1.1 < LINE_COS {
+                break;
+            }
+            last += 1;
+        }
+        let (a, b) = (records[first].pos, records[last].pos);
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let len = (dx * dx + dy * dy).sqrt();
+        let joined = lines.last().is_some_and(|l| l.last == first);
+        lines.push(Line {
+            first,
+            last,
+            a,
+            b,
+            len,
+            dir: if len > 1e-9 { (dx / len, dy / len) } else { (0.0, 0.0) },
+            joined,
+        });
+        k = last + 1;
+    }
+    // A line is pulled where it goes back and forth with the lines next to
+    // it (the stitches of a satin, the rows of a fill): a line next to it
+    // goes back with its free end near, or the line after the next goes
+    // back over a short line between (the step of a fill along its edge).
+    // A step, a run and a stitch back into the same holes (a bean stitch,
+    // a lock) are not pulled (the audit of P24: the steps of a fill moved
+    // the ends of its rows along the edge, and bean stitches lost their
+    // holes).
+    let back = |i: usize, j: usize| {
+        let (p, q) = (&lines[i], &lines[j]);
+        p.dir.0 * q.dir.0 + p.dir.1 * q.dir.1 < BACK_COS
+    };
+    // `pt` is in a needle hole of `line`.
+    let in_hole =
+        |line: &Line, pt: Point| (line.first..=line.last).any(|r| records[r].pos.distance(pt) <= SAME_HOLE_MM);
+    let zig = |i: usize| {
+        let n = lines.len();
+        let near = |j: usize| {
+            // `p` and the line `q` after it, joined to it.
+            let (p, q) = (&lines[i.min(j)], &lines[i.max(j)]);
+            q.joined && back(i, j) && p.a.distance(q.b) <= ZIG_MM && !in_hole(p, q.b) && !in_hole(q, p.a)
+        };
+        let over = |j: usize| {
+            let m = (i + j) / 2;
+            lines[m].joined && lines[m.max(i).max(j)].joined && lines[m].len <= ZIG_MM && back(i, j)
+        };
+        (i > 0 && near(i - 1))
+            || (i + 1 < n && near(i + 1))
+            || (i > 1 && lines[i].joined && over(i - 2))
+            || (i + 2 < n && lines[i + 1].joined && over(i + 2))
+    };
+    // The move of each record and its length (squared).
+    let mut moves: Vec<(f64, f64, f64)> = vec![(0.0, 0.0, 0.0); end - start];
+    for (i, line) in lines.iter().enumerate() {
+        if !zig(i) {
+            continue;
+        }
+        let Line {
+            first,
+            last,
+            a,
+            len,
+            dir: (ux, uy),
+            ..
+        } = *line;
+        let p = if last - first == 1 {
+            pull.single_mm
+        } else {
+            pull.line_mm
+        };
+        let e = p.min(PULL_MAX_PART * len);
+        if len > 1e-6 && e > 0.0 {
+            // Each point goes toward the middle: the length becomes
+            // `len - 2e`.
+            let scale = 2.0 * e / len;
+            for j in first..=last {
+                let q = records[j].pos;
+                let t = ((q.x - a.x) * ux + (q.y - a.y) * uy).clamp(0.0, len);
+                let m = (len / 2.0 - t) * scale;
+                let (mx, my) = (ux * m, uy * m);
+                let size = mx * mx + my * my;
+                let slot = &mut moves[j - start];
+                if size > slot.2 {
+                    *slot = (mx, my, size);
+                }
+            }
+        }
+    }
+    for (j, (mx, my, _)) in moves.into_iter().enumerate() {
+        let q = &mut pos[start + j];
+        q.x += mx;
+        q.y += my;
+    }
 }
 
 /// The rings of `paths` in output coordinates (`to_out`).
@@ -290,7 +524,7 @@ mod tests {
         };
         let marks = Marks {
             lifts: vec![(6..8, 2.0)],
-            cuts: Vec::new(),
+            ..Default::default()
         };
         let s = strands(&design, &marks);
         // The jump after the trim and the movement after the color change
@@ -304,5 +538,108 @@ mod tests {
         assert_eq!((s[2].color, s[2].lift_mm), (Rgb(9, 9, 9), 2.0));
         assert_eq!(s[0].lift_mm, 0.0);
         assert_eq!((s[0].record, s[1].record, s[2].record), (1, 2, 7));
+    }
+
+    /// The needle points `points` (all stitches) after the pull.
+    fn pulled(points: &[(f64, f64)], single_mm: f64, line_mm: f64) -> Vec<Point> {
+        let records: Vec<StitchRecord> = points
+            .iter()
+            .map(|&(x, y)| StitchRecord::new(Point::new(x, y), StitchKind::Stitch))
+            .collect();
+        let mut pos: Vec<Point> = records.iter().map(|r| r.pos).collect();
+        pull_points(&records, 0..records.len(), Pull { single_mm, line_mm }, &mut pos);
+        pos
+    }
+
+    #[test]
+    fn the_fabric_pulls_the_stitches_in() {
+        // The stitches of a satin column 2 mm wide: each side moves in by
+        // the pull of one stitch.
+        let p = pulled(&[(0.0, 0.0), (2.0, 0.4), (0.0, 0.8), (2.0, 1.2), (0.0, 1.6)], 0.2, 0.1);
+        for q in &p {
+            let want = if q.x < 1.0 { 0.2 } else { 1.8 };
+            assert!((q.x - want).abs() < 0.01, "{q:?}");
+        }
+        // A row of a fill (a line of four stitches), a step and the next
+        // row back: the ends of a row move in by the pull of a line, the
+        // points between in proportion.
+        let p = pulled(
+            &[
+                (0.0, 0.0),
+                (1.0, 0.0),
+                (2.0, 0.0),
+                (3.0, 0.0),
+                (4.0, 0.0),
+                (4.0, 0.4),
+                (2.0, 0.4),
+                (0.0, 0.4),
+            ],
+            0.2,
+            0.1,
+        );
+        let xs: Vec<f64> = p[..5].iter().map(|q| (q.x * 1000.0).round() / 1000.0).collect();
+        assert_eq!(xs, vec![0.1, 1.05, 2.0, 2.95, 3.9]);
+        // A short satin (a narrow end) moves in by a part of its length only.
+        let p = pulled(&[(0.0, 0.0), (0.2, 0.1), (0.0, 0.2)], 0.2, 0.1);
+        assert!(p[1].x - p[0].x > 0.09, "{p:?}");
+    }
+
+    /// The audit of P24: the rows of a fill on a slanted edge move in along
+    /// the rows, not along the edge (the steps between them are not
+    /// pulled); runs and bean stitches keep their needle holes.
+    #[test]
+    fn steps_runs_and_bean_stitches_keep_their_places() {
+        // Rows 0.4 mm apart that end on an edge at 45°.
+        let mut pts = Vec::new();
+        for row in 0..6 {
+            let y = 0.4 * f64::from(row);
+            let (l, r) = (0.0, 10.0 + y);
+            if row % 2 == 0 {
+                pts.extend([(l, y), (r / 2.0, y), (r, y)]);
+            } else {
+                pts.extend([(r, y), (r / 2.0, y), (l, y)]);
+            }
+        }
+        let p = pulled(&pts, 0.2, 0.1);
+        for (q, &(_, y)) in p.iter().zip(&pts) {
+            assert!((q.y - y).abs() < 1e-9, "a row end moved along the edge: {q:?}");
+        }
+        // A run and a bean stitch (A B A B C, as each pass goes back into
+        // the same holes): no move.
+        for points in [
+            vec![(0.0, 0.0), (2.5, 0.0), (5.0, 0.5), (7.5, 2.0)],
+            vec![
+                (0.0, 0.0),
+                (2.5, 0.0),
+                (0.0, 0.0),
+                (2.5, 0.0),
+                (5.0, 0.0),
+                (2.5, 0.0),
+                (5.0, 0.0),
+            ],
+        ] {
+            let p = pulled(&points, 0.2, 0.1);
+            for (q, &(x, y)) in p.iter().zip(&points) {
+                assert!((q.x - x).abs() < 1e-9 && (q.y - y).abs() < 1e-9, "{q:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_curve_is_more_lines() {
+        // A circle of 64 stitches: each line turns by less than 30°, so no
+        // point moves more than the pull (one line round the circle would
+        // move the points far).
+        let points: Vec<(f64, f64)> = (0..=64)
+            .map(|i| {
+                let a = emb_geom::math::to_radians(f64::from(i) * 360.0 / 64.0);
+                (10.0 * emb_geom::math::cos(a), 10.0 * emb_geom::math::sin(a))
+            })
+            .collect();
+        let p = pulled(&points, 0.2, 0.1);
+        for (q, &(x, y)) in p.iter().zip(&points) {
+            let moved = ((q.x - x).powi(2) + (q.y - y).powi(2)).sqrt();
+            assert!(moved <= 0.1 + 1e-9, "{moved}");
+        }
     }
 }

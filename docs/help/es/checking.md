@@ -108,7 +108,8 @@ propia superficie: la tela de aplique con su trama y un borde cortado, los
 diamantes de imitación con facetas que reciben la luz, los agujeros del
 calado, ninguna tela bajo el encaje, el relleno bajo un relleno trapunto
 y, en un acolchado, la guata entre las líneas de puntadas. El hilo
-metálico tiene pequeños destellos con mucho zoom. **Luces apagadas**
+metálico tiene destellos a lo largo de la torsión del hilo con mucho
+zoom. **Luces apagadas**
 muestra una habitación oscura: solo se ve el hilo fosforescente, con su
 propia luz. El programa hace
 la superficie por partes mientras trabaja; una parte que aún no está
@@ -137,7 +138,9 @@ comprobar un diseño antes de bordarlo.
   redonda en el puntero.
 - **Comparar 3D** muestra las puntadas en el lienzo y el aspecto 3D en
   la vista dividida, en el mismo lugar y con el mismo zoom (**Mismo
-  lugar** en la vista dividida).
+  lugar** en la vista dividida). Para cerrar la vista dividida, haga clic
+  de nuevo en **Comparar 3D** o en la × de su pestaña: el lienzo recupera
+  su aspecto.
 - **Antes y después** conserva las puntadas tal como están ahora. Cambie
   un ajuste y luego arrastre la línea en el lienzo: el lado izquierdo
   muestra las puntadas de antes; el derecho, las de ahora.

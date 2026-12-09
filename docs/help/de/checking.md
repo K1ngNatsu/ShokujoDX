@@ -113,7 +113,8 @@ Was kein Garn ist, hat seine eigene Oberfläche: Applikationsstoff mit
 seiner Webart und einer Schnittkante, Strasssteine mit Facetten, die das
 Licht fangen, die Löcher von Cutwork, kein Stoff unter Spitze, Polster
 unter einer Trapunto-Füllung und auf einem Quilt das Vlies zwischen den
-Stichlinien. Metallgarn hat bei großem Zoom kleine Glanzpunkte. **Licht
+Stichlinien. Metallgarn hat bei großem Zoom Glanzpunkte entlang der
+Drehung des Garns. **Licht
 aus** zeigt einen dunklen Raum: Nur nachtleuchtendes Garn ist zu sehen,
 in seinem eigenen Licht.
 Das Programm macht die Oberfläche in
@@ -145,7 +146,10 @@ Design zu prüfen, bevor Sie es sticken.
   Fenster am Zeiger.
 - **3D vergleichen** zeigt die Stiche auf der Arbeitsfläche und die
   3D-Ansicht in der geteilten Ansicht, an der gleichen Stelle und mit dem
-  gleichen Zoom (**Gleiche Stelle** in der geteilten Ansicht).
+  gleichen Zoom (**Gleiche Stelle** in der geteilten Ansicht). Um die
+  geteilte Ansicht zu schließen, klicken Sie noch einmal auf **3D
+  vergleichen** oder auf das × ihres Tabs: Die Arbeitsfläche bekommt ihre
+  Ansicht zurück.
 - **Vorher und nachher** behält die Stiche so, wie sie jetzt sind.
   Ändern Sie eine Einstellung und ziehen Sie dann die Linie auf der
   Arbeitsfläche: Die linke Seite zeigt die Stiche vorher, die rechte

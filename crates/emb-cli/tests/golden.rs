@@ -958,3 +958,11 @@ fn an_svg_logo_becomes_a_sketch_that_solves() {
         .unwrap();
     assert!(s.solve().converged);
 }
+
+/// Convert to Satin on shapes that one column does not sew well (P24
+/// Milestone 4): a column for each stroke of the letters T, F and Y as
+/// shapes, and one column for a bar.
+#[test]
+fn convert_strokes() {
+    golden("convert-strokes");
+}

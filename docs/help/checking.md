@@ -105,7 +105,7 @@ is not thread has its own surface: appliqué fabric with its weave and a
 cut edge, rhinestones with facets that take the light, the holes of
 cutwork, no fabric under lace, padding under a trapunto fill, and on a
 quilt the batting between the lines of stitches. Metallic thread has
-small glints at a large zoom. **Lights off** shows a dark room: only
+glints along the twist of the thread at a large zoom. **Lights off** shows a dark room: only
 glow-in-the-dark thread shows, in its own light. The
 program makes the surface in parts while you
 work; a part that is not ready yet shows the faster look for a moment.
@@ -133,7 +133,8 @@ you sew it.
   window at the pointer.
 - **Compare 3D** shows the stitches on the canvas and the 3D look in the
   split view, at the same place and zoom (**Same Place** in the split
-  view).
+  view). To close the split view, click **Compare 3D** again or click the
+  × of its tab: the canvas gets its look back.
 - **Before and After** keeps the stitches as they are now. Change a
   setting, then drag the line on the canvas: the left side shows the
   stitches before, the right side the stitches now.

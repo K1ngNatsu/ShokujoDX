@@ -231,6 +231,7 @@ impl AppState {
             Cmd::Sketch(SketchCmd::RelaxMode) => self.sketch.as_ref().is_some_and(|e| e.relax_mode),
             Cmd::Sketch(SketchCmd::Parameters) => self.sketch.as_ref().is_some_and(|e| e.params.open),
             Cmd::DrawSplit => self.hoopings_ui.drawing.is_some(),
+            Cmd::Compare3d => self.comparing_3d(),
             Cmd::PreviewHoopings => self.hoopings_ui.preview,
             _ => false,
         }
@@ -337,8 +338,12 @@ impl AppState {
                 None => self.open_repeats(),
             },
             Flag::SplitView => {
-                self.show_split = !self.show_split;
-                self.split.fit_requested = true;
+                if self.show_split {
+                    self.close_split();
+                } else {
+                    self.show_split = true;
+                    self.split.fit_requested = true;
+                }
             }
             Flag::Tilt => {
                 self.tilt.on_canvas = !self.tilt.on_canvas;

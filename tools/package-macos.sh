@@ -101,5 +101,18 @@ cp docs/testing/FEEDBACK.md "$stage/FEEDBACK FORM.txt"
 ln -s /Applications "$stage/Applications"
 dmg="dist/$name-macos.dmg"
 rm -f "$dmg"
-hdiutil create -volname "ShokujoDX" -srcfolder "$stage" -ov -format UDZO "$dmg"
+# hdiutil on the macOS runners of CI can stop with "Resource busy" (the
+# disk image service of the system is busy): try again a few times.
+for try in 1 2 3 4 5; do
+    if hdiutil create -volname "ShokujoDX" -srcfolder "$stage" -ov -format UDZO "$dmg"; then
+        break
+    fi
+    if [ "$try" = 5 ]; then
+        echo "hdiutil create failed 5 times" >&2
+        exit 1
+    fi
+    echo "hdiutil create failed (try $try); again in $((try * 10)) s" >&2
+    rm -f "$dmg"
+    sleep $((try * 10))
+done
 echo "Wrote $dmg ($(du -h "$dmg" | cut -f1))"

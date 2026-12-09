@@ -14,12 +14,19 @@ library and the thumbnails of the file manager) have the same look.
 ## What it shows
 
 - **Height**: thread on thread is higher. A satin column is round
-  across, underlay lifts the stitches on it, and puff stands up.
+  across, underlay lifts the stitches on it, and puff stands up. A raised
+  area is flat on top and darker at its round sides, so a wide satin with
+  underlay shows its shape.
 - **Sheen**: an area is lighter or darker by the direction of its
   stitches to the light. This shows a satin as a satin and the pattern
   of a fill.
 - **Shadows and gaps**: a high part puts a shadow on the fabric and on
   lower stitches, and the gaps between stitches are darker.
+- **The sew-out**: each thread is round and ends at its needle point, and
+  a stitch bends over the threads under it. The fabric pulls the
+  stitches of satins and fills in a little, as in a sew-out, so a design
+  with too little pull compensation shows thin (the machine file does
+  not change). Runs and bean stitches stay on their lines.
 - **The fabric**: the weave, the loops of a towel or the grain of
   leather at its real size, with a dent at each needle point (see
   [Fabrics, styles and templates](fabrics-and-styles)).
@@ -30,8 +37,8 @@ library and the thumbnails of the file manager) have the same look.
 
 Each thread has a **Kind** and a **Weight** (the Threads panel, see
 [Colors and threads](colors-and-threads)). Rayon shines more than
-polyester, cotton and wool are matte, metallic thread has small glints
-when you zoom in, and glow-in-the-dark thread shows in its own light
+polyester, cotton and wool are matte, metallic thread has glints along
+the twist of the thread when you zoom in, and glow-in-the-dark thread shows in its own light
 with **Lights off**. A 60 weight thread is thinner than a 40 weight
 thread.
 

@@ -7,7 +7,7 @@
 //!   changes stay the same. Objects that sew nothing (vectors, rhinestones)
 //!   stay where they are and end a block.
 //! - Sew order is stacking order: an object never moves before an object
-//!   that it overlaps (by boxes, as `Design::optimize_color_changes`), so
+//!   that it overlaps (by boxes), so
 //!   what is on top stays on top.
 //! - The needle starts at the start point of the design, or else at the
 //!   hoop center. The next object is the one, of those that can go next,

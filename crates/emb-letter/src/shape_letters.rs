@@ -67,12 +67,12 @@ const OFF_LESS: f64 = 1.0;
 const MIN_ADVANCE: f64 = 0.5;
 /// The last letter of a line: its advance is its width and this part of the
 /// capital height (no tail into a next letter).
-const LAST_GAP: f64 = 0.1;
+pub(crate) const LAST_GAP: f64 = 0.1;
 /// The capital height of the units that the stroke finder works in: the
 /// numbers of the outline of a font (its limits are for such numbers).
 const UNITS_CAP: f64 = 1000.0;
 /// Rings with less area than this are left out, in mm².
-const MIN_AREA_MM2: f64 = 0.01;
+pub(crate) const MIN_AREA_MM2: f64 = 0.01;
 
 /// A letter that [`find_letters`] found: its rings in the letter frame
 /// (the origin at the bottom left corner of its box, Y down) and the
@@ -404,11 +404,32 @@ fn overlap(letter: &[Vec<Point>], mark: &Region) -> Option<Vec<Vec<Point>>> {
 const OVERLAP_PART: f64 = 0.001;
 
 /// `ring` with a positive signed area (`outer`) or a negative one.
-fn turned(mut ring: Vec<Point>, outer: bool) -> Vec<Point> {
+pub(crate) fn turned(mut ring: Vec<Point>, outer: bool) -> Vec<Point> {
     if (region::ring_signed_area(&ring) > 0.0) != outer {
         ring.reverse();
     }
     ring
+}
+
+/// `rings` (even-odd) for the stroke finder, which reads the nonzero rule:
+/// as they are if each hole goes the other way from its outer ring, else
+/// each outer ring counterclockwise and each hole clockwise (the audit of
+/// P24: a hole drawn in the direction of its outer ring got columns across
+/// it).
+pub(crate) fn nonzero(rings: &[Vec<Point>]) -> Vec<Vec<Point>> {
+    let regions = crate::glyph::regions(rings);
+    let sign = |r: &[Point]| region::ring_signed_area(r) > 0.0;
+    let first = regions.first().map(|(o, _)| sign(o));
+    let right = regions
+        .iter()
+        .all(|(o, hs)| Some(sign(o)) == first && hs.iter().all(|h| sign(h) != sign(o)));
+    if right {
+        return rings.to_vec();
+    }
+    regions
+        .into_iter()
+        .flat_map(|(o, hs)| std::iter::once(turned(o, true)).chain(hs.into_iter().map(|h| turned(h, false))))
+        .collect()
 }
 
 /// The area of rings by the even-odd rule.
@@ -591,27 +612,37 @@ pub fn letters_from_shapes(shapes: &[Vec<Vec<Point>>]) -> Vec<(Point, ShapeLette
 /// corners of the outline, and the route with the outline, at the capital
 /// height of the embroidery fonts. Also the typical width of its columns
 /// (0: none).
-fn make_letter(found: &FoundLetter, cap: f64) -> (ShapeLetter, f64) {
+pub(crate) fn make_letter(found: &FoundLetter, cap: f64) -> (ShapeLetter, f64) {
     make_letter_in(found, cap, None)
 }
 
-/// [`make_letter`] with the split `split`, or with the choice of
-/// [`make_letter`] for `None`.
-fn make_letter_in(found: &FoundLetter, cap: f64, split: Option<Split>) -> (ShapeLetter, f64) {
-    let rings = &found.rings;
+/// The strokes of a letter in the units of a font: the shapes of the
+/// stroke finder, the rings in units, and the scale of units for each mm.
+struct InUnits {
+    shapes: GlyphShapes,
+    rings: Vec<Vec<Point>>,
+    u: f64,
+}
+
+/// The strokes of `found` at the capital height `cap`, mm: the stroke
+/// finder with the split `split`, or with the choice of [`make_letter`] for
+/// `None`.
+fn strokes_of(found: &FoundLetter, cap: f64, split: Option<Split>) -> InUnits {
     // The stroke finder works in the units of a font: the rings at a
     // capital height of UNITS_CAP (its limits are for such numbers), with
     // the baseline at Y = 0 (the route starts a letter there).
     let u = UNITS_CAP / cap.max(1e-9);
     let base = Point::new(0.0, found.baseline);
-    let in_units: Vec<Vec<Point>> = rings
+    let in_units: Vec<Vec<Point>> = nonzero(&found.rings)
         .iter()
         .map(|r| r.iter().map(|&p| (p - base) * u).collect())
         .collect();
+    // Shapes are not letters: a wide stroke can end on a thin one (the
+    // wide bridges of the split, kept if no worse).
     let shapes = match split {
-        Some(split) => GlyphShapes::with_split(&in_units, UNITS_CAP, split),
+        Some(split) => GlyphShapes::with_split_wide(&in_units, UNITS_CAP, split, true),
         None => {
-            let notches = GlyphShapes::with_split(&in_units, UNITS_CAP, Split::Notches);
+            let notches = GlyphShapes::with_split_wide(&in_units, UNITS_CAP, Split::Notches, true);
             let off = GlyphShapes::with_split(&in_units, UNITS_CAP, Split::Off);
             let (with, without) = (notches.faults(UNITS_CAP), off.faults(UNITS_CAP));
             if without < OFF_PART * with && without + OFF_LESS <= with {
@@ -621,17 +652,57 @@ fn make_letter_in(found: &FoundLetter, cap: f64, split: Option<Split>) -> (Shape
             }
         }
     };
-    let letter = |columns: Vec<ObjectKind>| ShapeLetter {
+    InUnits {
+        shapes,
+        rings: in_units,
+        u,
+    }
+}
+
+/// [`make_letter`] with the split `split`, or with the choice of
+/// [`make_letter`] for `None`.
+fn make_letter_in(found: &FoundLetter, cap: f64, split: Option<Split>) -> (ShapeLetter, f64) {
+    let strokes = strokes_of(found, cap, split);
+    let columns = if strokes.shapes.strokes.satins.is_empty() {
+        Vec::new()
+    } else {
+        columns_in(found, cap, &strokes)
+    };
+    let width = if strokes.shapes.strokes.satins.is_empty() {
+        0.0
+    } else {
+        strokes.shapes.strokes.typical_width / strokes.u
+    };
+    let letter = ShapeLetter {
         at: found.at,
-        outline: rings.clone(),
+        outline: found.rings.clone(),
         baseline: found.baseline,
         routed: !columns.is_empty(),
-        columns_cover: shapes.columns_cover(),
+        columns_cover: strokes.shapes.columns_cover(),
         columns,
     };
-    if shapes.strokes.satins.is_empty() {
-        return (letter(Vec::new()), 0.0);
+    (letter, width)
+}
+
+/// The columns of `found` for Convert to Satin (P24 Milestone 4, ADR 0189):
+/// `None` if they cover less than `min_cover` of it or are more than
+/// `most` (the stroke finder only: the ends and the route, which take the
+/// most time and memory, come after the check; the audit of P24).
+pub(crate) fn convert_columns(found: &FoundLetter, cap: f64, min_cover: f64, most: usize) -> Option<Vec<ObjectKind>> {
+    let strokes = strokes_of(found, cap, None);
+    let s = &strokes.shapes.strokes;
+    if s.satins.is_empty() || s.coverage < min_cover || s.satins.len() > most {
+        return None;
     }
+    let columns = columns_in(found, cap, &strokes);
+    (!columns.is_empty()).then_some(columns)
+}
+
+/// The columns of the strokes `strokes` of `found`: the ends to the corners
+/// of the outline and the route, in mm in the letter frame.
+fn columns_in(found: &FoundLetter, cap: f64, strokes: &InUnits) -> Vec<ObjectKind> {
+    let (shapes, in_units, u) = (&strokes.shapes, &strokes.rings, strokes.u);
+    let base = Point::new(0.0, found.baseline);
     // The ends and the route at the capital height of the embroidery fonts.
     let s = DESIGN_CAP_MM / UNITS_CAP;
     let up = Transform::scale(s, s);
@@ -663,7 +734,7 @@ fn make_letter_in(found: &FoundLetter, cap: f64, split: Option<Split>) -> (Shape
     for p in &mut columns {
         p.transform(&down);
     }
-    (letter(columns), shapes.strokes.typical_width / u)
+    columns
 }
 
 /// The letters of lettering from shapes for the layout

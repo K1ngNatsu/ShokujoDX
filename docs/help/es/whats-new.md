@@ -10,6 +10,57 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
+## Próxima versión
+
+**La vista 3D muestra el bordado cosido.** Una puntada termina en su
+agujero de la aguja, y la vista muestra el tiro de la tela, así que una
+columna con la compensación de tiro normal queda en su contorno. Cada
+hilo es redondo: una banda clara arriba y lados oscuros, así que se ven
+las puntadas y las partes altas, y el hilo negro queda negro.
+
+**Sombreado suave en la vista 3D.** Una puntada se curva sobre los hilos
+que tiene debajo, como un hilo real. La luz cambia suavemente a lo ancho
+de un satén, sin una línea donde empieza la sombra. Una zona elevada es
+plana arriba y más oscura en sus lados redondos: un satén ancho con
+refuerzo muestra su forma, y más refuerzo da lados más redondos.
+
+**A satén para formas de varios trazos.** Una forma que una sola columna
+no cose bien (una cinta con un lazo, un trazo con un gancho) se convierte
+en una columna para cada uno de sus trazos, en un orden con pocos cortes.
+Antes, quedaba como relleno.
+
+**Reconocer objetos encuentra más rellenos.** En un archivo de máquina,
+las filas cortas de un relleno (una o dos puntadas cada una, como un
+satén) pasan a ser un relleno cuando sus puntos de aguja están en la
+cuadrícula del relleno. El extremo ancho de una columna fina queda en su
+satén, y unas puntadas dentro de un objeto van con él. La ventana muestra
+las puntadas del archivo en el color del tipo en que se convierten. Una
+estrella de puntadas alrededor de un punto (el nudo de una borla) queda
+como puntadas, y una columna corta al final de otra columna es una
+columna propia. El menú contextual de un objeto de puntadas tiene
+**Reconocer objetos**.
+
+**Correcciones.** En una unidad de red o en una carpeta que un servicio
+en la nube sincroniza, cada vez que guardaba, el programa preguntaba si
+otro programa había guardado el archivo. Ahora el programa compara el
+contenido del archivo. **Fusionar colores** en el panel Secuencia no
+hacía nada en un diseño de muchas formas, porque comparaba los
+rectángulos de los objetos. Ahora compara sus áreas, y su número es el
+número de cambios de color que quita. Deja un objeto debajo del borde de
+una línea, de la cubierta de un aplique y de una línea de corte.
+**A satén** conserva los agujeros de una forma, convierte cada
+parte separada de una forma, y una pieza vinculada en la selección ya no
+lo detiene. Una parte ancha sobre una línea fina (la punta de un paraguas
+sobre su arco) se convierte en una columna sobre una columna, también en
+**Letras desde formas**; antes, sus puntadas iban en abanico y la línea se
+cortaba debajo. Una línea ondulada fina se convierte en una columna de
+extremo a extremo; antes, sus extremos no tenían puntadas y las puntadas
+se cruzaban en una curva cerrada. **Guardar como** no escribe sobre el archivo de otra
+pestaña. La vista dividida de **Comparar 3D** se cierra con la × de su
+pestaña o con un segundo clic en **Comparar 3D**, y el lienzo recupera su
+aspecto. En la vista 3D, los destellos del hilo metálico siguen la torsión
+del hilo. Antes, con mucho zoom eran pequeños cuadrados blancos.
+
 ## Versión 0.7.1
 
 **Longitudes en sus unidades.** Cuando las unidades son pulgadas

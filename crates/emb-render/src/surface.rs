@@ -70,6 +70,25 @@ const MAX_CELLS: f64 = 16.0e6;
 pub const THICKNESS: f64 = 0.55;
 /// How far a thread goes from its needle point to its full height, mm.
 pub const RISE_MM: f64 = 0.35;
+/// The round sides of a raised area (the report of 2026-12-09: a wide
+/// satin is flat on top and darker at its round sides, more with more
+/// underlay). The slope of the area is the slope of the mean heights in
+/// this radius, mm (so the round top of each thread is not in it); a
+/// thread gets less of the light where it tilts: a part `1 - ROOM_DARK ×
+/// (1 - z)` of its light (`z` the vertical part of the normal of that
+/// slope), [`ROOM_MIN`] or more.
+const ROOM_RADIUS_MM: f64 = 1.0;
+const ROOM_DARK: f64 = 12.0;
+const ROOM_MIN: f64 = 0.5;
+/// A thread under tension bends round what it lies on: the taut line of a
+/// stitch is rounded with two means of the heights this far on each side,
+/// mm ([`bend`]). A thread is not a string with no stiffness: a fold in
+/// the taut line made a line of light along a column (the testers of
+/// P24).
+pub const BEND_MM: f64 = 0.3;
+/// A rounded stitch can press into the threads under it by this part of
+/// its thickness; where it would go deeper, it is lifted (with no corner).
+pub const SINK: f64 = 0.5;
 /// The foam of puff is under a stitch from this far after its needle
 /// points (the needle cuts the foam at the edge of the column), mm.
 pub const FOAM_EDGE_MM: f64 = 0.3;
@@ -120,7 +139,7 @@ const MAX_DETAIL_PIXELS: u64 = 8_000_000;
 /// heights this far from it (its shadow, its gaps and its slope, and the
 /// threads that press a pile; [`apron_for`]).
 pub const APRON_MM: f64 = SHADOW_MAX_MM + PILE_RADIUS_MM + 0.2;
-const _: () = assert!(PILE_RADIUS_MM >= GAP_RADIUS_MM);
+const _: () = assert!(PILE_RADIUS_MM >= GAP_RADIUS_MM && PILE_RADIUS_MM >= ROOM_RADIUS_MM);
 /// The longest side of a block that is made with its detail in one piece,
 /// pixels of the detail (a larger block is made in parts).
 const MAX_BLOCK_SIDE: u32 = 768;
@@ -144,7 +163,7 @@ const MAX_CHANGE_SQUARES: usize = 1_000_000;
 const VARY_WIDTH: f64 = 0.06;
 const VARY_BRIGHTNESS: f64 = 0.04;
 /// The length of one turn of the plies along a thread, mm.
-const PLY_PITCH_MM: f64 = 0.35;
+pub(crate) const PLY_PITCH_MM: f64 = 0.35;
 /// The gaps: a pixel lower than the mean of the heights round it (in this
 /// radius, mm) is darker, up to `GAP_DARK` at `GAP_DEPTH_MM` lower.
 const GAP_RADIUS_MM: f64 = 0.3;
@@ -375,6 +394,59 @@ fn taut(t: &[f64], under: &[f64], out: &mut Vec<f64>) {
             under[a] + (under[b] - under[a]) * (t[k] - t[a]) / (t[b] - t[a])
         };
         out.push(v);
+    }
+}
+
+/// Two means of each height of `v` and the heights `r` places or less
+/// from it, with fewer places near the ends, so the first and the last
+/// height stay and a straight part stays straight.
+fn means(v: &mut [f64], r: usize, sums: &mut Vec<f64>) {
+    let n = v.len();
+    for _ in 0..2 {
+        sums.clear();
+        sums.push(0.0);
+        for (k, x) in v.iter().enumerate() {
+            let last = sums[k];
+            sums.push(last + x);
+        }
+        for (k, x) in v.iter_mut().enumerate() {
+            let w = r.min(k).min(n - 1 - k);
+            *x = (sums[k + w + 1] - sums[k - w]) / (2 * w + 1) as f64;
+        }
+    }
+}
+
+/// Rounds the taut line `line` of a stitch over `under` (heights at equal
+/// steps, the needle points first and last) with [`means`] over `r`
+/// steps. A mean of a taut line is lower at its corners: where the stitch
+/// would then press into what is under it by more than `sink` mm, the
+/// difference is made wider (the highest of it `2 r` steps or less from
+/// each place), rounded with [`means`] and added: the lift is not less
+/// than the difference at any place (each mean is of values that are not
+/// less), and the stitch is lifted with no corner. The needle points stay at 0.
+fn bend(line: &mut [f64], under: &[f64], r: usize, sink: f64, lift: &mut Vec<f64>, sums: &mut Vec<f64>) {
+    let n = line.len();
+    if r == 0 || n < 3 {
+        return;
+    }
+    means(line, r, sums);
+    lift.clear();
+    lift.extend(line.iter().zip(under).map(|(l, u)| (u - sink - l).max(0.0)));
+    if lift.iter().all(|d| *d == 0.0) {
+        return;
+    }
+    // The lack made wider (in `sums`, no new vector for each stitch).
+    sums.clear();
+    sums.extend((0..n).map(|k| {
+        lift[k.saturating_sub(2 * r)..(k + 2 * r + 1).min(n)]
+            .iter()
+            .copied()
+            .fold(0.0, f64::max)
+    }));
+    lift.copy_from_slice(&sums[..n]);
+    means(lift, r, sums);
+    for (l, d) in line[1..n - 1].iter_mut().zip(&lift[1..n - 1]) {
+        *l += d;
     }
 }
 
@@ -1061,6 +1133,9 @@ struct Scratch {
     under: Vec<f64>,
     ts: Vec<f64>,
     line: Vec<f64>,
+    /// The work of [`bend`].
+    lift: Vec<f64>,
+    sums: Vec<f64>,
     /// The heights of the middle line of the strand that was laid last.
     z: Vec<f32>,
 }
@@ -1107,6 +1182,16 @@ fn lay_one(
     }
     // Thread under tension: a taut line over what is under it.
     taut(&sc.ts, &sc.under, &mut sc.line);
+    // A thread has some stiffness: no fold in the line (the testers of P24).
+    let r = ((BEND_MM / step).round() as usize).max(1);
+    bend(
+        &mut sc.line,
+        &sc.under,
+        r,
+        SINK * THICKNESS * width,
+        &mut sc.lift,
+        &mut sc.sums,
+    );
     let thick = THICKNESS * width / (1.0 + PRESS * f64::from(layers));
     sc.z.clear();
     for (k, u) in sc.line.iter().enumerate() {
@@ -2040,6 +2125,13 @@ impl Laid {
             // A pixel has a part of the thread if its center is nearer to
             // the middle line than this, mm.
             let reach = (r_px + 0.5) / ppm;
+            // The thread goes down into the fabric at its needle points: its
+            // round ends stop at them (P24 Milestone 2: a round end past the
+            // needle point made each stitch look half a thread longer). The
+            // middle line of the round part is `cap` mm shorter at each end;
+            // a stitch shorter than the thread is wide (a lock) is a round
+            // spot of the width of the thread.
+            let cap = half.min(s.len / 2.0);
             for py in py0..py1 {
                 // The pixels of the row that can be that near (the stitch,
                 // longer and wider by `reach`, meets the row there), and one
@@ -2058,16 +2150,16 @@ impl Laid {
                     let q = center(x0 + px, y0 + py);
                     let (rx, ry) = (q.x - s.a.x, q.y - s.a.y);
                     let along = rx * s.dir.0 + ry * s.dir.1;
-                    let tc = along.clamp(0.0, s.len);
+                    let tc = along.clamp(cap, s.len - cap);
                     let (ex, ey) = (rx - s.dir.0 * tc, ry - s.dir.1 * tc);
-                    let d_px = (ex * ex + ey * ey).sqrt() * ppm;
-                    let cover = (r_px + 0.5 - d_px).clamp(0.0, 1.0);
+                    let d = (ex * ex + ey * ey).sqrt();
+                    let cover = (r_px + 0.5 - d * ppm).clamp(0.0, 1.0);
                     if cover <= 0.0 {
                         continue;
                     }
                     let side = (ry * s.dir.0 - rx * s.dir.1) / half;
-                    let across = side.abs().min(1.0);
-                    let zc = s.middle(z, along);
+                    let across = (d / half).min(1.0);
+                    let zc = s.middle(z, along.clamp(0.0, s.len));
                     let k = (py * w + px) as usize;
                     // Round across the thread, down to what is under it
                     // (the pieces and the padding: `floor`).
@@ -2191,7 +2283,8 @@ pub fn apron_for(lighting: &Lighting, top: f64, ground: Option<&Ground>) -> f64 
         PILE_RADIUS_MM
     } else {
         GAP_RADIUS_MM
-    };
+    }
+    .max(ROOM_RADIUS_MM);
     shadow_reach(lighting, top) + reach + 0.2
 }
 
@@ -2431,9 +2524,16 @@ pub struct Tile {
     /// The shadow at the pixel in the light of the surface, 0 (in the
     /// light) to 255 (in full shadow).
     pub shadow: Vec<u8>,
-    /// The diffuse light at the pixel in the light of the surface, as a
-    /// factor from 0 (0) to 2 (255).
+    /// The diffuse light at the pixel in the light of the surface, with its
+    /// gaps and its shadow (their product: a zoom level keeps the mean
+    /// light), as a factor from 0 (0) to 2 (255).
     pub diffuse: Vec<u8>,
+    /// How much of the highlight of the fibers the slope at the pixel lets
+    /// the eye see in the light of the surface, 0 to 1 (0 to 255;
+    /// [`crate::sheen::gloss_in`], P24 Milestone 3), with the gaps and the
+    /// shadow (as `diffuse`): the highlight is a band on the top of each
+    /// thread, a little toward the light.
+    pub gloss: Vec<u8>,
     /// The light of the fabric in the light of the surface (its gaps and
     /// its shadow), 0 to 255. At a small zoom it is the mean over the part
     /// that the threads do not cover; the values above are the means over
@@ -2449,8 +2549,10 @@ impl Tile {
     /// [`Surface::finish`] makes it).
     fn flat(x0: u32, y0: u32, w: u32, h: u32, lighting: &Lighting) -> Tile {
         let mut t = Tile::new(x0, y0, w, h);
-        let lit = crate::sheen::diffuse_in([0.0, 0.0, 1.0], &lighting.lights());
+        let lit = crate::sheen::fabric_diffuse_in([0.0, 0.0, 1.0], &lighting.lights());
         t.diffuse.fill((lit / 2.0 * 255.0).round().clamp(0.0, 255.0) as u8);
+        let gloss = crate::sheen::gloss_in([0.0, 0.0, 1.0], &lighting.lights());
+        t.gloss.fill((gloss * 255.0).round().clamp(0.0, 255.0) as u8);
         t
     }
 
@@ -2466,6 +2568,7 @@ impl Tile {
         self.ply[k] = src.ply[i];
         self.shadow[k] = src.shadow[i];
         self.diffuse[k] = src.diffuse[i];
+        self.gloss[k] = src.gloss[i];
         self.fabric_shade[k] = src.fabric_shade[i];
         self.behind[k] = src.behind[i];
     }
@@ -2487,6 +2590,7 @@ impl Tile {
             ply: vec![0; n],
             shadow: vec![0; n],
             diffuse: vec![128; n],
+            gloss: vec![0; n],
             fabric_shade: vec![255; n],
             behind: vec![0; n],
         }
@@ -2669,8 +2773,16 @@ impl Surface {
         }
         let r = ((GAP_RADIUS_MM * self.px_per_mm).round() as usize).max(1);
         let around = box_mean(&flat, w, h, r);
+        // Two means of half the radius: a mean that is less far from the
+        // pixel is more of it (one mean of all the radius made a dark line
+        // one radius in from the edge of a column).
+        let half = ((ROOM_RADIUS_MM / 2.0 * self.px_per_mm).round() as usize).max(1);
+        let wide = box_mean(&box_mean(&flat, w, h, half), w, h, half);
         let d = 2.0 / self.px_per_mm;
-        let (flat, around) = (&flat, &around);
+        let (flat, around, wide) = (&flat, &around, &wide);
+        let wide_at = move |x: i64, y: i64| {
+            f64::from(wide[y.clamp(0, h as i64 - 1) as usize * w + x.clamp(0, w as i64 - 1) as usize])
+        };
         let at = move |x: i64, y: i64| {
             f64::from(flat[y.clamp(0, h as i64 - 1) as usize * w + x.clamp(0, w as i64 - 1) as usize])
         };
@@ -2714,7 +2826,7 @@ impl Surface {
             }
         }
         let bare = &bare;
-        let flat_light = crate::sheen::diffuse_in([0.0, 0.0, 1.0], &self.light.lights());
+        let flat_light = crate::sheen::fabric_diffuse_in([0.0, 0.0, 1.0], &self.light.lights());
         // The directions of the lights, one time (not for each pixel).
         let lv = light.lights();
         let work = move |chunk: &mut [Tile]| {
@@ -2761,6 +2873,16 @@ impl Surface {
                         }
                         t.shadow[k] = (dark * 255.0).round() as u8;
                         let mut shade = open * (1.0 - crate::sheen::SHADOW_DARK * dark);
+                        // The threads get the gaps and the shadow in their
+                        // diffuse light and their highlight (the product,
+                        // made here: `Tile::diffuse`).
+                        // The round sides of a raised area get less light.
+                        let (sx, sy) = (
+                            (wide_at(x + 1, y) - wide_at(x - 1, y)) / d,
+                            (wide_at(x, y + 1) - wide_at(x, y - 1)) / d,
+                        );
+                        let z = 1.0 / (sx * sx + sy * sy + 1.0).sqrt();
+                        let on_thread = shade * (1.0 - ROOM_DARK * (1.0 - z)).max(ROOM_MIN);
                         // The slope of the fabric: from the heights of the
                         // fabric round it only (not of the threads).
                         let i = y as usize * w + x as usize;
@@ -2777,7 +2899,7 @@ impl Surface {
                             let gy = (g(x, y + 1) - g(x, y - 1)) / d;
                             if gx != 0.0 || gy != 0.0 {
                                 let len = (gx * gx + gy * gy + 1.0).sqrt();
-                                let lit = crate::sheen::diffuse_in([-gx / len, -gy / len, 1.0 / len], &lv);
+                                let lit = crate::sheen::fabric_diffuse_in([-gx / len, -gy / len, 1.0 / len], &lv);
                                 shade *= (lit / flat_light).min(1.0);
                             }
                         }
@@ -2787,8 +2909,11 @@ impl Surface {
                         }
                         t.fabric_shade[k] = (shade * 255.0).round() as u8;
                         let n = [-dzdx / len, -dzdy / len, 1.0 / len];
-                        let lit = crate::sheen::diffuse_in(n, &lv);
-                        t.diffuse[k] = (lit / 2.0 * 255.0).round().clamp(0.0, 255.0) as u8;
+                        let lit = crate::sheen::diffuse_of(t.material[k], n, &lv);
+                        t.diffuse[k] = (lit * on_thread / 2.0 * 255.0).round().clamp(0.0, 255.0) as u8;
+                        t.gloss[k] = (crate::sheen::gloss_in(n, &lv) * on_thread * 255.0)
+                            .round()
+                            .clamp(0.0, 255.0) as u8;
                     }
                 }
             }
@@ -2831,6 +2956,7 @@ impl Surface {
                     // they cover; the light of the fabric over the rest.
                     let (mut hs, mut cov, mut open, mut ply, mut dark) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
                     let (mut lit, mut bare, mut fabric) = (0.0f64, 0.0f64, 0.0f64);
+                    let (mut gloss, mut plain_gloss) = (0.0f64, 0.0f64);
                     let mut plain = [0.0f64; 5];
                     let mut normal = [0.0f64; 3];
                     let mut lin = [0.0f64; 3];
@@ -2850,6 +2976,8 @@ impl Surface {
                         open += c * values[0];
                         dark += c * values[1];
                         lit += c * values[2];
+                        gloss += c * f64::from(s.gloss[i]);
+                        plain_gloss += f64::from(s.gloss[i]);
                         ply += c * f64::from(s.ply[i]);
                         bare += 1.0 - c;
                         fabric += (1.0 - c) * values[3];
@@ -2877,11 +3005,13 @@ impl Surface {
                         t.open[i] = (open / cov).round() as u8;
                         t.shadow[i] = (dark / cov).round() as u8;
                         t.diffuse[i] = (lit / cov).round() as u8;
+                        t.gloss[i] = (gloss / cov).round() as u8;
                         t.ply[i] = (ply / cov).round() as i8;
                     } else {
                         t.open[i] = (plain[0] / n).round() as u8;
                         t.shadow[i] = (plain[1] / n).round() as u8;
                         t.diffuse[i] = (plain[2] / n).round() as u8;
+                        t.gloss[i] = (plain_gloss / n).round() as u8;
                         t.ply[i] = (plain[4] / n).round() as i8;
                     }
                     t.fabric_shade[i] = if bare > 0.0 { fabric / bare } else { plain[3] / n }.round() as u8;
@@ -2985,6 +3115,34 @@ mod tests {
     }
 
     #[test]
+    fn a_thread_ends_at_its_needle_points() {
+        // P24 Milestone 2: the thread goes down into the fabric at its
+        // needle points, so no part of it is past them.
+        let laid = lay(&[strand((0.0, 0.0), (5.0, 0.0))], &[]);
+        let ppm = 20.0;
+        let area = BBox::new(Point::new(-1.0, -1.0), Point::new(6.0, 1.0));
+        let s = laid.surface(area, ppm);
+        let cover = |x: f64| {
+            let px = ((x + 1.0) * ppm) as u32;
+            s.at(px, (1.0 * ppm) as u32).0.cover[s.at(px, (1.0 * ppm) as u32).1]
+        };
+        assert_eq!(cover(2.5), 255);
+        assert_eq!(cover(-0.08), 0, "before the first needle point");
+        assert_eq!(cover(5.08), 0, "after the second needle point");
+        // The end is round: near the needle point the thread is narrower.
+        let width_at = |x: f64| {
+            let px = ((x + 1.0) * ppm) as u32;
+            (0..s.height)
+                .filter(|&py| {
+                    let (t, i) = s.at(px, py);
+                    t.cover[i] > 127
+                })
+                .count()
+        };
+        assert!(width_at(4.98) < width_at(2.5), "{} {}", width_at(4.98), width_at(2.5));
+    }
+
+    #[test]
     fn a_stitch_lies_on_what_is_under_it() {
         // A stitch across the first one, and a third that is not the one
         // just before.
@@ -3023,6 +3181,54 @@ mod tests {
         let (down_h, up_h) = (lay(&zig, &[]).max_height_in(b), lay(&up, &[]).max_height_in(b));
         assert!(down_h < 1.3 * top(), "{down_h}");
         assert!((down_h - up_h).abs() < 0.02, "{down_h} {up_h}");
+    }
+
+    /// The largest change of the slope of the middle line of the strand `i`
+    /// of `laid` from one cell to the next, more than `margin` mm from its
+    /// needle points.
+    fn largest_bend(laid: &Laid, i: usize, margin: f64) -> f64 {
+        let s = &laid.strands[i];
+        let z = &laid.z[s.start..s.start + s.n];
+        let m = (margin / s.step).ceil() as usize + 1;
+        (m..s.n - m)
+            .map(|k| {
+                let (a, b, c) = (f64::from(z[k - 1]), f64::from(z[k]), f64::from(z[k + 1]));
+                ((c - b) - (b - a)).abs() / s.step
+            })
+            .fold(0.0, f64::max)
+    }
+
+    #[test]
+    fn a_stitch_bends_round_a_run_under_it() {
+        // The testers of P24: a satin over a run had a fold on the run, and
+        // the folds of all its stitches made a line of light along the
+        // column. A run along the middle, then top stitches across it.
+        let mut s = vec![strand((-5.0, 0.0), (5.0, 0.0))];
+        for k in 0..20 {
+            let x = -2.0 + 0.2 * f64::from(k);
+            let (y0, y1) = if k % 2 == 0 { (-1.5, 1.5) } else { (1.5, -1.5) };
+            s.push(strand((x, y0), (x + 0.1, y1)));
+        }
+        let laid = lay(&s, &[]);
+        // The slope of a stitch goes from 0.14 to -0.14 on the run: in two
+        // cells with no bend (the largest change 0.15 for each mm in a
+        // cell), in about ten with it (0.04).
+        let bend = largest_bend(&laid, 10, RISE_MM);
+        assert!(bend < 0.07, "{bend}");
+        // The stitch presses into the run by half a thread or less: it is
+        // higher than the run at each place.
+        let st = &laid.strands[10];
+        let run = &laid.strands[0];
+        let (zr, zs) = (
+            &laid.z[run.start..run.start + run.n],
+            &laid.z[st.start..st.start + st.n],
+        );
+        let peak = zr.iter().copied().fold(0.0f32, f32::max);
+        let middle = zs[st.n / 2];
+        assert!(middle > peak + 0.4 * st.thick as f32, "{middle} on {peak}");
+        // A stitch on the fabric only is flat between its rises.
+        let flat = lay(&[strand((0.0, 0.0), (3.0, 0.0))], &[]);
+        assert!(largest_bend(&flat, 0, RISE_MM) < 1e-6);
     }
 
     #[test]
@@ -3245,7 +3451,7 @@ mod tests {
                 t.shadow[i],
                 t.diffuse[i],
                 t.fabric_shade[i],
-                0,
+                t.gloss[i],
             ],
         )
     }

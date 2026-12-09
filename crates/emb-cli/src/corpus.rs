@@ -13,7 +13,7 @@ use emb_model::{
     SatinGeometry, SatinParams, ThreadId,
 };
 
-pub const NAMES: [&str; 92] = [
+pub const NAMES: [&str; 93] = [
     "circle-fill",
     "satin-column",
     "s-curve",
@@ -106,6 +106,7 @@ pub const NAMES: [&str; 92] = [
     "view-cross-stitch",
     "view-quilting",
     "lettering-from-shapes",
+    "convert-strokes",
 ];
 
 const MACHINE: &str = "husqvarna_topaz20";
@@ -214,6 +215,7 @@ pub fn build(name: &str) -> Option<Design> {
         "view-cross-stitch" => view_cross_stitch(),
         "view-quilting" => view_quilting(),
         "lettering-from-shapes" => lettering_from_shapes(),
+        "convert-strokes" => convert_strokes(),
         _ => return None,
     };
     d.name = name.to_string();
@@ -922,6 +924,90 @@ fn shaped_text() -> Design {
         l.justify = Justify::Center;
         emb_letter::relayout(&mut l, &font);
         d.add_object(navy, ObjectKind::Lettering(Box::new(l)));
+    }
+    d
+}
+
+/// P24 Milestone 4: Convert to Satin on shapes that one column does not
+/// sew well (the letters T, F and Y as shapes with strokes 4 mm wide): each
+/// becomes a column for each of its strokes, in the order of their route
+/// (`emb_letter::satin_columns`). A bar that one column sews stays one
+/// column.
+fn convert_strokes() -> Design {
+    use emb_model::{ConvertTo, CurrentProperties};
+    let mut d = Design::new("");
+    let navy = d.add_thread("Navy", Rgb(25, 40, 100));
+    let red = d.add_thread("Red", Rgb(200, 30, 40));
+    let current = CurrentProperties::default();
+    let shape =
+        |at: (f64, f64), v: &[(f64, f64)]| -> Vec<Point> { v.iter().map(|&(x, y)| p(at.0 + x, at.1 + y)).collect() };
+    let shapes = [
+        (
+            navy,
+            shape(
+                (-45.0, -30.0),
+                &[
+                    (0.0, 0.0),
+                    (24.0, 0.0),
+                    (24.0, 4.0),
+                    (14.0, 4.0),
+                    (14.0, 24.0),
+                    (10.0, 24.0),
+                    (10.0, 4.0),
+                    (0.0, 4.0),
+                ],
+            ),
+        ),
+        (
+            red,
+            shape(
+                (-12.0, -30.0),
+                &[
+                    (0.0, 0.0),
+                    (16.0, 0.0),
+                    (16.0, 4.0),
+                    (4.0, 4.0),
+                    (4.0, 10.0),
+                    (12.0, 10.0),
+                    (12.0, 14.0),
+                    (4.0, 14.0),
+                    (4.0, 24.0),
+                    (0.0, 24.0),
+                ],
+            ),
+        ),
+        (
+            navy,
+            shape(
+                (14.0, -30.0),
+                &[
+                    (0.0, 0.0),
+                    (4.6, 0.0),
+                    (10.0, 8.0),
+                    (15.4, 0.0),
+                    (20.0, 0.0),
+                    (12.0, 12.0),
+                    (12.0, 24.0),
+                    (8.0, 24.0),
+                    (8.0, 12.0),
+                ],
+            ),
+        ),
+        (
+            red,
+            shape((-45.0, 5.0), &[(0.0, 0.0), (79.0, 0.0), (79.0, 4.0), (0.0, 4.0)]),
+        ),
+    ];
+    for (thread, points) in shapes {
+        let fill = ObjectKind::Fill {
+            outer: Path::polygon(&points),
+            holes: Vec::new(),
+            params: current.fill.clone(),
+        };
+        let made = emb_letter::satin_columns::convert(&fill, ConvertTo::Satin, &current, 0.0).expect("columns");
+        for kind in made {
+            d.add_object(thread, kind);
+        }
     }
     d
 }
@@ -3950,6 +4036,18 @@ mod tests {
             assert!(emb_stitch::lace::is_lace(&d, &emb_model::FabricCatalog::builtin()));
             assert_eq!(emb_stitch::lace::loose_parts(&d, &plan), Vec::new(), "{name}");
         }
+    }
+
+    #[test]
+    fn convert_strokes_has_more_columns_for_each_letter_shape() {
+        let d = build("convert-strokes").unwrap();
+        let satins = d
+            .objects()
+            .iter()
+            .filter(|o| matches!(o.kind, ObjectKind::Satin { .. }))
+            .count();
+        // Two or more columns for each of T, F and Y, and one for the bar.
+        assert!(satins >= 7, "{satins}");
     }
 
     #[test]

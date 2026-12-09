@@ -77,7 +77,7 @@ const MAX_CELLS: f64 = 3.0e6;
 const ON_ROW: f64 = 0.35;
 /// A gap across the rows of the area of at most this many row spacings is
 /// closed (a row that went with another part).
-const SLIT: f64 = 1.2;
+const SLIT: f64 = 1.6;
 /// Areas smaller than this are left out, mm².
 const MIN_AREA_MM2: f64 = 1.0;
 /// An edge walk is this near to the outline (median), mm, and at least this
@@ -249,6 +249,40 @@ pub fn rows_of(points: &[Point]) -> Vec<Vec<Point>> {
     row_layers(points).into_iter().flat_map(|l| l.rows).collect()
 }
 
+/// The most common length of the stitches inside rows: the stitches
+/// between two needle points of the grid all have the stitch length, and
+/// the parts of a stitch at the end of a row (also a row with a turn in
+/// its leg) have any length. Where the rows are short, most stitches are
+/// such parts, and their median is too short (P24 Milestone 5). Lengths
+/// in steps of 0.1 mm, each with the steps next to it (a file rounds
+/// needle points); the mean of the lengths in the best step and the steps
+/// next to it.
+fn most_common(lens: &[f64]) -> Option<f64> {
+    let mut count: std::collections::BTreeMap<i64, (usize, f64)> = std::collections::BTreeMap::new();
+    for &l in lens {
+        let e = count.entry((l * 10.0).round() as i64).or_insert((0, 0.0));
+        e.0 += 1;
+        e.1 += l;
+    }
+    let near = |k: i64| {
+        (k - 1..=k + 1)
+            .filter_map(|j| count.get(&j))
+            .fold((0, 0.0), |a, c| (a.0 + c.0, a.1 + c.1))
+    };
+    let best = count.keys().copied().max_by_key(|&k| (near(k).0, k))?;
+    let (n, sum) = near(best);
+    // Lengths with no clear peak (a fill of random stitch lengths): the
+    // median (the audit of P24: the peak of noise was near the top).
+    if (n as f64) < PEAK_PART * lens.len() as f64 {
+        return median(lens.to_vec());
+    }
+    Some(sum / n as f64)
+}
+
+/// The most common stitch length (with the steps next to it) holds at least
+/// this part of the stitches, else the median counts.
+const PEAK_PART: f64 = 0.2;
+
 fn median(mut v: Vec<f64>) -> Option<f64> {
     if v.is_empty() {
         return None;
@@ -296,7 +330,7 @@ pub fn rows_shape(rows: &[Vec<Point>]) -> Option<RowsShape> {
         .iter()
         .flat_map(|r| r.windows(2).map(|w| w[0].distance(w[1])))
         .collect();
-    let length = median(inner).or_else(|| median(all))?;
+    let length = most_common(&inner).or_else(|| median(all))?;
     let stitch_length_mm = ((length * 10.0).round() / 10.0).max(0.5);
     let staggers = staggers(rows, &vs, &to_rows, spacing_mm, stitch_length_mm);
     Some(RowsShape {
@@ -341,6 +375,9 @@ fn staggers(rows: &[Vec<Point>], vs: &[f64], to_rows: &Transform, spacing: f64, 
 /// Two rows of one line whose ends are not farther apart than this are the
 /// same row for the area, mm.
 const SAME_ROW_MM: f64 = 1e-6;
+/// A row whose needle points are this near the line between its ends is
+/// straight ([`straight`]), mm.
+const STRAIGHT_MM: f64 = 0.1;
 
 /// The area of rows at `angle_deg` and `spacing` (see the module text): the
 /// outline and the holes of each part of it, in the coordinates of the
@@ -355,8 +392,13 @@ pub fn rows_area(rows: &[Vec<Point>], angle_deg: f64, spacing: f64) -> Vec<(Path
             let t: Vec<Point> = r.iter().map(|p| to_rows.apply(*p)).collect();
             let v = row_line(&t);
             // The points on the line of the row (not a turn that the leg
-            // has at its end, where the edge is almost along the rows).
-            let on: Vec<&Point> = t.iter().filter(|p| (p.y - v).abs() <= ON_ROW * spacing).collect();
+            // has at its end, where the edge is almost along the rows); all
+            // the points of a straight row.
+            let on: Vec<&Point> = if straight(&t) {
+                t.iter().collect()
+            } else {
+                t.iter().filter(|p| (p.y - v).abs() <= ON_ROW * spacing).collect()
+            };
             let on = if on.len() >= 2 { on } else { t.iter().collect() };
             let u0 = on.iter().map(|p| p.x).fold(f64::INFINITY, f64::min);
             let u1 = on.iter().map(|p| p.x).fold(f64::NEG_INFINITY, f64::max);
@@ -510,9 +552,29 @@ pub fn rows_area(rows: &[Vec<Point>], angle_deg: f64, spacing: f64) -> Vec<(Path
 }
 
 /// The line of a row in the frame of the rows: the median of its needle
-/// points (a turn at the end of the leg does not move it).
+/// points (a turn at the end of the leg does not move it). A row of one
+/// stitch or two is the middle of its ends: short rows of a fill with no
+/// turn stitch go from the line of one row to the next, and the needle
+/// point between two stitches can be at any place between (P24
+/// Milestone 5).
 fn row_line(t: &[Point]) -> f64 {
-    median(t.iter().map(|p| p.y).collect()).unwrap_or(0.0)
+    match t {
+        [a, .., b] if t.len() <= 3 => (a.y + b.y) / 2.0,
+        _ => median(t.iter().map(|p| p.y).collect()).unwrap_or(0.0),
+    }
+}
+
+/// The needle points of a row are at most [`STRAIGHT_MM`] from the line
+/// between its ends (a row with a turn at its end is not straight): all
+/// its points are on the row, also where they are on a slope.
+fn straight(t: &[Point]) -> bool {
+    let (Some(&a), Some(&b)) = (t.first(), t.last()) else {
+        return false;
+    };
+    let len = a.distance(b);
+    len > 0.0
+        && t.iter()
+            .all(|p| ((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)).abs() / len <= STRAIGHT_MM)
 }
 
 /// `p` is inside the polygon `q` (even-odd).
@@ -1055,6 +1117,71 @@ mod tests {
         assert_eq!(q.pattern, FillPattern::Square, "{q:?}");
         assert_eq!(q.angle_deg, -60.0);
         assert_eq!(q.underlay, Underlay::None, "{q:?}");
+    }
+
+    /// A fill with short rows and no turn stitch (P24 Milestone 5): each
+    /// row goes from the end of the row before it to the other edge of a
+    /// shape 2 to 9 mm wide, rows 0.25 mm apart, with a needle point where
+    /// it crosses the grid of the fill (3.5 mm, a quarter on from row to
+    /// row).
+    fn zigzag_rows(n: usize) -> Vec<Point> {
+        let edge = |k: usize| {
+            let w = 2.0 + 7.0 * (std::f64::consts::PI * k as f64 / n as f64).sin();
+            Point::new(if k.is_multiple_of(2) { -w / 2.0 } else { w / 2.0 }, 0.25 * k as f64)
+        };
+        let mut out = vec![edge(0)];
+        for k in 1..n {
+            let (from, to) = (edge(k - 1), edge(k));
+            let off = 3.5 * (k % 4) as f64 / 4.0;
+            let (lo, hi) = (from.x.min(to.x), from.x.max(to.x));
+            let mut xs = Vec::new();
+            let mut g = ((lo - off) / 3.5).ceil() * 3.5 + off;
+            while g < hi {
+                if g - lo > 0.3 && hi - g > 0.3 {
+                    xs.push(g);
+                }
+                g += 3.5;
+            }
+            if from.x > to.x {
+                xs.reverse();
+            }
+            out.extend(xs.into_iter().map(|x| from.lerp(to, (x - from.x) / (to.x - from.x))));
+            out.push(to);
+        }
+        out
+    }
+
+    #[test]
+    fn short_rows_give_the_spacing_the_stitch_length_and_one_area() {
+        let rows = rows_of(&zigzag_rows(120));
+        let shape = rows_shape(&rows).expect("a shape");
+        // Within 10 % (the measure of `tests/parts.rs`): the line of a row of
+        // three stitches or more is the median of its needle points.
+        assert!((shape.spacing_mm / 0.25 - 1.0).abs() <= 0.1, "{shape:?}");
+        assert!((shape.stitch_length_mm - 3.5).abs() <= 0.1, "{shape:?}");
+        let areas = rows_area(&rows, shape.angle_deg, shape.spacing_mm);
+        assert_eq!(areas.len(), 1, "{}", areas.len());
+        // The area of the shape: the mean width (2 + 7 · 2/π mm) over 30 mm.
+        let (outer, holes) = &areas[0];
+        let rings = rings(outer, holes);
+        let area = area_of_rings(&rings);
+        let expected = (2.0 + 7.0 * 2.0 / std::f64::consts::PI) * 30.0;
+        assert!((area / expected - 1.0).abs() < 0.1, "{area} for {expected}");
+    }
+
+    #[test]
+    fn the_stitch_length_is_the_most_common_inner_stitch() {
+        // Few full stitches and many parts at the ends of short rows.
+        let lens = [3.5, 1.2, 3.45, 2.1, 0.9, 3.55, 2.6, 1.7, 3.5, 2.9, 0.6];
+        assert!((most_common(&lens).unwrap() - 3.5).abs() < 0.03);
+        assert_eq!(most_common(&[]), None);
+        // Random lengths from 2 to 5 mm: the median, near the middle.
+        let random: Vec<f64> = (0..300).map(|k| 2.0 + f64::from((k * 37) % 300) / 100.0).collect();
+        assert!(
+            (most_common(&random).unwrap() - 3.5).abs() < 0.1,
+            "{:?}",
+            most_common(&random)
+        );
     }
 
     #[test]

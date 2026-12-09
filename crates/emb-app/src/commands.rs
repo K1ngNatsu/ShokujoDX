@@ -383,6 +383,22 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
         }
         ui.separator();
     }
+    // Stitch objects (from a machine file): Recognize Objects (the owner's
+    // request of 2026-12-09). Only where it can be used.
+    // (What the selection is, one time for the menu: the audit of P24.)
+    let s = crate::ribbon::SelInfo::of(st);
+    let recognize = crate::ribbon::Cmd::RecognizeObjects;
+    if st.can(recognize, &s) {
+        if ui
+            .button(recognize.meta().1)
+            .on_hover_text(recognize.meta().2)
+            .clicked()
+        {
+            st.run(recognize, &ctx);
+            ui.close();
+        }
+        ui.separator();
+    }
     // A sketch, or an object made from one (ADR 0076).
     if let Some(sketch) = st.selection.single().and_then(|id| st.doc.design().sketch_for(id)) {
         if item(ui, true, tr("Edit Sketch"), tr("Double-click")) {
@@ -391,7 +407,6 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
         ui.separator();
     }
     // Vectors to embroidery, and embroidery to vectors (ADR 0024).
-    let s = crate::ribbon::SelInfo::of(st);
     if s.vectors > 0 || s.n > 0 {
         ui.menu_button(tr("Convert"), |ui| {
             for to in emb_model::ConvertTo::ALL {

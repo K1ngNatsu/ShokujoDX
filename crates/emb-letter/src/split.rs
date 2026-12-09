@@ -24,6 +24,22 @@ const CORNER_SPAN: f64 = 0.02;
 /// where a stroke meets two more (under the bar of 木 in 林), and the
 /// piece under it had a junction at its end, with an open area.
 const BRIDGE_MAX: f64 = 1.3;
+/// A wide bridge (shapes that are not letters, [`split_with`]) is at most
+/// this many times the typical width long: a wide stroke that ends on a
+/// thin one (the cone of a finial on a thin arc, the audit of P24).
+const WIDE_MAX: f64 = 4.0;
+/// ... and the stroke that ends on it is about as wide as the bridge: at
+/// [`WIDE_DEPTH`] of the length of the bridge into the stroke, the shape
+/// along the bridge is at least [`WIDE_PART`] of its length (not a place
+/// where strokes meet: under the bar of 木 in 林 a long bridge went across
+/// the gap between two strokes).
+const WIDE_DEPTH: f64 = 0.5;
+const WIDE_PART: f64 = 0.8;
+/// The directions of the outline at the ends of a wide bridge are
+/// measured over this part of the typical width: over [`CORNER_SPAN`] of
+/// the capital height they are the directions of the rounding of a corner
+/// (the corners of the cone were 43° off the edge of the arc).
+const WIDE_SPAN: f64 = 0.5;
 /// At each end, a bridge is at most this angle (degrees) off the direction
 /// of the outline that it continues.
 const ALIGN_MAX_DEG: f64 = 35.0;
@@ -139,6 +155,8 @@ pub(crate) struct Split {
     pub elbows: bool,
     /// Some cuts from notches go along a stroke.
     pub along: bool,
+    /// Some bridges are wide bridges ([`WIDE_MAX`]).
+    pub wide: bool,
 }
 
 /// A concave corner: the vertex (ring, index), and the directions of the
@@ -315,6 +333,59 @@ fn bridge_cost_max(a: &Concave, b: &Concave, rings: &[Vec<Point>], width: f64, m
     Some(l / width + (align_a + align_b) / ALIGN_MAX_DEG)
 }
 
+/// The cost of a wide bridge from `a` to `b` ([`WIDE_MAX`]): a bridge too
+/// long for [`bridge_cost`], where the stroke that ends on it is about as
+/// wide as it.
+fn wide_bridge_cost(a: &Concave, b: &Concave, rings: &[Vec<Point>], width: f64) -> Option<f64> {
+    let span = WIDE_SPAN * width;
+    let far = |c: &Concave| -> Option<Concave> {
+        let (d_in, d_out) = directions(&rings[c.ring], c.at, span, span)?;
+        Some(Concave { d_in, d_out, ..*c })
+    };
+    let (a, b) = (far(a)?, far(b)?);
+    let cost = bridge_cost_max(&a, &b, rings, width, WIDE_MAX)?;
+    wide_end(a.p, b.p, rings).then_some(cost)
+}
+
+/// `true` if the shape on the right of the bridge `a`-`b` (the stroke that
+/// ends on it, [`bridge_cost_max`]) is about as wide as the bridge
+/// ([`WIDE_DEPTH`], [`WIDE_PART`]).
+fn wide_end(a: Point, b: Point, rings: &[Vec<Point>]) -> bool {
+    let l = a.distance(b);
+    let Some(u) = (b - a).normalized() else {
+        return false;
+    };
+    let right = Point::new(u.y, -u.x);
+    let m = a.midpoint(b) + right * (WIDE_DEPTH * l);
+    if winding(rings, m) == 0 {
+        return false;
+    }
+    // The nearest crossings of the line through `m` along the bridge with
+    // the outline, on each side of `m`.
+    let (mut before, mut after) = (f64::MAX, f64::MAX);
+    for r in rings {
+        for k in 0..r.len() {
+            let (p, q) = (r[k], r[(k + 1) % r.len()]);
+            let d = q - p;
+            let den = u.cross(d);
+            if den.abs() < 1e-12 {
+                continue;
+            }
+            // m + t u = p + s d.
+            let t = (p - m).cross(d) / den;
+            let s = (p - m).cross(u) / den;
+            if (0.0..=1.0).contains(&s) {
+                if t >= 0.0 {
+                    after = after.min(t);
+                } else {
+                    before = before.min(-t);
+                }
+            }
+        }
+    }
+    before + after >= WIDE_PART * l
+}
+
 /// The best soft bridge of the concave corner `c` on each side: a bridge to
 /// a vertex of the outline where the outline turns into the shape over a
 /// curve (the bracket of a serif, the inside of the shoulder of an "n"),
@@ -456,7 +527,20 @@ fn clear_inside(a: Point, b: Point, rings: &[Vec<Point>], width: f64) -> bool {
 /// a cut too (with `with.along` also a cut that goes along a stroke), with
 /// `with.elbows` also the corner of an elbow, and with `with.soft` also a
 /// bridge to a curve and the cut of a ball.
+#[cfg(test)]
 pub(crate) fn split(rings: &[Vec<Point>], cap_height: f64, notches: bool, with: Optional) -> Option<Split> {
+    split_with(rings, cap_height, notches, with, false)
+}
+
+/// [`split`], with `wide` also the wide bridges ([`WIDE_MAX`]): for shapes
+/// that are not letters, where a wide stroke can end on a thin one.
+pub(crate) fn split_with(
+    rings: &[Vec<Point>],
+    cap_height: f64,
+    notches: bool,
+    with: Optional,
+    wide: bool,
+) -> Option<Split> {
     let Optional { soft, elbows, along } = with;
     let rings = inside_left(rings, 1e-4 * cap_height.max(1e-9));
     let area: f64 = rings
@@ -479,7 +563,10 @@ pub(crate) fn split(rings: &[Vec<Point>], cap_height: f64, notches: bool, with: 
     for i in 0..corners.len() {
         for j in 0..corners.len() {
             if i != j
-                && let Some(c) = bridge_cost(&corners[i], &corners[j], &rings, width)
+                && let Some(c) = bridge_cost(&corners[i], &corners[j], &rings, width).or_else(|| {
+                    wide.then(|| wide_bridge_cost(&corners[i], &corners[j], &rings, width))
+                        .flatten()
+                })
             {
                 candidates.push((c, i, j));
             }
@@ -643,6 +730,9 @@ pub(crate) fn split(rings: &[Vec<Point>], cap_height: f64, notches: bool, with: 
                     soft: links.iter().any(|l| l.soft),
                     elbows: links.iter().any(|l| l.elbow),
                     along: links.iter().any(|l| l.along),
+                    wide: links
+                        .iter()
+                        .any(|l| !l.cut && !l.soft && l.pa.distance(l.pb) > BRIDGE_MAX * width),
                 });
             }
             Err(slits) => {
@@ -1205,6 +1295,53 @@ mod tests {
 
     fn poly(pts: &[(f64, f64)]) -> Vec<Point> {
         pts.iter().map(|&(x, y)| Point::new(x, y)).collect()
+    }
+
+    /// The finial of a tester's umbrella (the audit of P24): a cone with a
+    /// base 3.6 mm wide on an arc 1.2 mm wide. The bridge across the base
+    /// is too long for a letter; a shape gets it, as the cone is as wide
+    /// as its base. The corners at the base are round, so the directions
+    /// of the outline there are measured over half a width.
+    #[test]
+    fn a_wide_stroke_on_a_thin_one_gets_a_wide_bridge() {
+        let ring = crate::satin_columns::tests::finial();
+        // In font units, as Convert to Satin has them.
+        let area = emb_geom::region::ring_signed_area(&ring).abs();
+        let edge: f64 = (0..ring.len())
+            .map(|k| ring[k].distance(ring[(k + 1) % ring.len()]))
+            .sum();
+        let cap = 2.0 * area / edge / 0.15;
+        let rings = vec![ring.iter().map(|&p| p * (1000.0 / cap)).collect::<Vec<_>>()];
+        let cap = 1000.0;
+        assert!(split(&rings, cap, true, Optional::ALL).is_none_or(|s| !s.wide && s.pieces.len() != 2));
+        let s = split_with(&rings, cap, true, Optional::ALL, true).expect("a wide bridge");
+        assert!(s.wide);
+        assert_eq!(s.pieces.len(), 2, "the cone and the arc");
+        // A bridge of the same length where the shape beside it is narrow
+        // (two strokes that meet) is not a wide bridge.
+        let fork = vec![poly(
+            &[
+                (0.0, 0.0),
+                (18.0, 0.0),
+                (18.0, -6.0),
+                (19.0, -6.0),
+                (19.0, -0.1),
+                (20.7, -0.1),
+                (20.7, -6.0),
+                (21.7, -6.0),
+                (21.7, 0.0),
+                (40.0, 0.0),
+                (40.0, 1.6),
+                (0.0, 1.6),
+            ]
+            .iter()
+            .map(|&(x, y)| (x * 100.0, y * 100.0))
+            .collect::<Vec<_>>(),
+        )];
+        assert!(
+            split_with(&fork, 1000.0, true, Optional::ALL, true).is_none_or(|s| !s.wide),
+            "two strokes are not one wide stroke"
+        );
     }
 
     /// A stroke that ends in a ball (the terminal of an "r" in a serif

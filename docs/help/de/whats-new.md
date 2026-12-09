@@ -10,6 +10,58 @@ Dieses Thema listet die Änderungen jeder Version, die neueste zuerst.
 **Hilfe > Was ist neu** öffnet es. Nach einem Update hat die Startseite
 einen Link dazu.
 
+## Nächste Version
+
+**Die 3D-Ansicht zeigt das Stickergebnis.** Ein Stich endet an seinem
+Nadelloch, und die Ansicht zeigt den Zug des Stoffes. So liegt eine
+Säule mit der üblichen Zugkompensation auf ihrem Umriss. Jeder Faden ist
+rund: ein helles Band oben und dunkle Seiten. So zeigen sich die Stiche
+und die hohen Teile, und schwarzes Garn bleibt schwarz.
+
+**Weiche Schattierung in der 3D-Ansicht.** Ein Stich biegt sich um die
+Fäden unter ihm, wie ein echter Faden. Das Licht ändert sich weich über
+einen Satin, ohne Linie, wo der Schatten beginnt. Eine erhöhte Fläche ist
+oben flach und an ihren runden Seiten dunkler: Ein breiter Satin mit
+Unterlage zeigt seine Form, und mehr Unterlage gibt rundere Seiten.
+
+**Zu Satin für Formen aus mehreren Strichen.** Eine Form, die eine Säule
+nicht gut stickt (ein Band mit einer Schleife, ein Strich mit einem
+Haken), wird eine Säule für jeden ihrer Striche, in einer Reihenfolge
+mit wenigen Fadenschnitten. Vorher blieb sie eine Füllung.
+
+**Objekte erkennen findet mehr Füllungen.** In einer Maschinendatei
+werden die kurzen Reihen einer Füllung (je ein oder zwei Stiche, wie bei
+einem Satin) eine Füllung, wenn ihre Einstichpunkte auf dem Raster der
+Füllung liegen. Das breite Ende einer schmalen Säule bleibt in ihrem
+Satin, und einige Stiche in einem Objekt gehen zu ihm. Das Fenster zeigt
+die Stiche der Datei in der Farbe der Art, zu der sie werden. Ein Stern
+aus Stichen um einen Punkt (der Knoten einer Quaste) bleibt Stiche, und
+eine kurze Säule am Ende einer anderen Säule ist eine eigene Säule. Das
+Kontextmenü eines Stichobjekts hat **Objekte erkennen**.
+
+**Korrekturen.** Auf einem Netzlaufwerk oder in einem Ordner, den ein
+Cloud-Dienst abgleicht, fragte jedes Speichern, ob ein anderes Programm
+die Datei gespeichert hat. Das Programm vergleicht jetzt den Inhalt der
+Datei. **Farben zusammenführen** im Bereich Reihenfolge tat in einem
+Design aus vielen Formen nichts, da es die umgebenden Rechtecke der
+Objekte verglich. Jetzt vergleicht es ihre Flächen, und seine Zahl ist
+die Zahl der Farbwechsel, die es entfernt. Es lässt ein Objekt unter dem
+Rand einer Linie, der Abdeckung einer Applikation und einer Schnittlinie.
+**Zu Satin** behält die Löcher einer Form, wandelt jeden
+getrennten Teil einer Form um, und ein verknüpftes Teil in der Auswahl
+hält es nicht mehr an. Ein breiter Teil auf einer dünnen Linie (die
+Spitze eines Schirms auf seinem Bogen) wird eine Säule auf einer Säule,
+auch in **Schrift aus Formen**; vorher gingen seine Stiche in einem
+Fächer, und die Linie brach unter ihm. Eine dünne Wellenlinie wird eine
+Säule von Ende zu Ende; vorher hatten ihre Enden keine Stiche, und die
+Stiche kreuzten sich an einer scharfen Biegung. **Speichern unter** schreibt nicht
+über die Datei eines anderen Tabs. Die geteilte Ansicht von **3D
+vergleichen** schließt mit dem × ihres Tabs oder einem zweiten Klick auf
+**3D vergleichen**, und die Arbeitsfläche bekommt ihre Ansicht zurück.
+In der 3D-Ansicht liegen die Glanzpunkte von Metallgarn entlang der
+Drehung des Garns. Vorher waren sie bei großem Zoom kleine weiße
+Quadrate.
+
 ## Version 0.7.1
 
 **Längen in Ihren Einheiten.** Wenn die Einheiten Zoll sind (Optionen

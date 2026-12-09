@@ -10,6 +10,54 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
+## Next version
+
+**The 3D view shows the sew-out.** A stitch ends at its needle hole, and
+the view shows the pull of the fabric, so a column with the usual pull
+compensation shows on its outline. Each thread is round: a light band on
+its top and dark sides, so the stitches and the high parts show, and
+black thread stays black.
+
+**Smooth shading in the 3D view.** A stitch bends round the threads under
+it, as a real thread does. The light changes smoothly across a satin, with
+no line where the shade starts. A raised area is flat on top and darker
+at its round sides: a wide satin with underlay shows its shape, and more
+underlay gives rounder sides.
+
+**Convert to Satin for shapes of more strokes.** A shape that one column
+does not sew well (a ribbon with a bow, a stroke with a hook) becomes a
+column for each of its strokes, in an order with few trims. Before, it
+stayed a fill.
+
+**Recognize Objects finds more fills.** In a machine file, the short rows
+of a fill (one or two stitches each, as a satin has) become a fill when
+their needle points are on the grid of the fill. The wide end of a thin
+column stays in its satin, and a few stitches in an object go with it.
+The window shows the stitches of the file in the color of the kind that
+they become. A star of stitches round one place (the knot of a tassel)
+stays stitches, and a short column at the end of another column is a
+column of its own. The right-click menu of a stitch object has
+**Recognize Objects**.
+
+**Fixes.** On a network drive or in a folder that a cloud service keeps
+in step, each save asked if another program saved the file. The
+program now compares the contents of the file. **Merge colors** in the
+Sequence panel did nothing in a design of many shapes, as it compared the
+boxes of the objects. It now compares their areas, and its number is the
+number of color changes that it removes. It keeps an object under the
+border of a line, the cover of appliqué and a cut line. **Convert to
+Satin** keeps the holes of a shape, converts each separate part of a
+shape, and a linked piece in the selection does not stop it. A wide part
+on a thin line (the tip of an umbrella on its arc) becomes a column on a
+column, also in **Lettering from Shapes**; before, its stitches went in a
+fan and the line broke under it. A thin wavy line becomes one column from
+end to end; before, its ends had no stitches and the stitches crossed at
+a sharp bend. **Save As** does not write over the file
+of another tab. The split view of **Compare 3D** closes with the × of
+its tab or a second click of **Compare 3D**, and the canvas gets its look
+back. In the 3D view, the glints of metallic thread are along the twist
+of the thread. Before, at a large zoom they were small white squares.
+
 ## Version 0.7.1
 
 **Lengths in your units.** When the units are inches (Options, or the

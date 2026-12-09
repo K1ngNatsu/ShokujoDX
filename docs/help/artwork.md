@@ -50,10 +50,12 @@ Select vectors, then:
 
 - **To Fill**: each closed shape becomes a fill, with its holes.
 - **To Satin**: each closed shape becomes a satin. A long shape gets a
-  turning column along its middle, the ring of an O gets a ring column,
-  and other shapes get a fill with the satin stitch type. No stitch goes
-  outside the shape or over another part of it. A line becomes a satin
-  column along it.
+  turning column along its middle, and the ring of an O gets a ring
+  column. A shape of more strokes (a ribbon with a bow, a stroke with a
+  hook) gets a column for each stroke, in an order with few trims. Other
+  shapes get a fill with the satin stitch type. No stitch goes outside
+  the shape or over another part of it. A line becomes a satin column
+  along it.
 - **To Outline**: all paths become one running-stitch line.
 
 The three commands also make a fill, a satin column or a line again from
@@ -78,9 +80,13 @@ Other commands of the panel:
   running objects, satin columns and fills, with the settings that their
   stitches show (spacing, angle, stitch length, underlay). A window shows
   the stitches of the file and the objects next to each other, with the
-  stitch counts. Red marks the places where the two are different. In
+  stitch counts. Each stitch has the color of the kind of object that it
+  becomes (blue runs, orange satins, green fills, gray stitches), so you
+  see the areas of the file before you accept. Red marks the places where
+  the two are different. In
   the list, clear the box of an object to keep its stitches as they are.
-  **Accept** makes the change; one undo takes it back. To do it each time
+  **Accept** makes the change; one undo takes it back. The right-click
+  menu of a stitch object also has this command. To do it each time
   that you open a machine file, set **Recognize objects when a file
   opens** in Options. With **Outlines…**, open the outlines of the same
   design (a vector file that the other program saved). The outlines go on
