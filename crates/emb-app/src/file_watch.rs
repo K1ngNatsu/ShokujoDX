@@ -3,11 +3,16 @@
 //! design through `emb-cli mcp` and saves it. The program asks to open the
 //! file again, or to keep the design of the tab.
 //!
-//! The program knows the modification time of each file that it opens or
-//! saves (`file_known`). Each second it compares the time on the disk of
-//! the file of the tab in front with it (`poll_file_changes`).
+//! The program knows the modification time and the contents of each file
+//! that it opens or saves (`file_known`). Each second it compares the time
+//! on the disk of the file of the tab in front with it
+//! (`poll_file_changes`). When the time is not the same, it compares the
+//! contents: a network drive, a folder that a cloud service keeps in step
+//! or a USB stick can give a file a time a little after the save, and each
+//! save got the question on such a computer (a tester, 2026-12-09).
 
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -22,8 +27,9 @@ pub const CHECK_EVERY: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Default)]
 pub struct FileWatch {
-    /// The modification time of each file that the program opened or saved.
-    known: HashMap<PathBuf, SystemTime>,
+    /// The modification time and the hash of the contents of each file that
+    /// the program opened or saved.
+    known: HashMap<PathBuf, (SystemTime, Option<u64>)>,
     last: Option<Instant>,
     /// The file that another program saved, while the question shows.
     pub changed: Option<PathBuf>,
@@ -33,11 +39,19 @@ fn modified(path: &Path) -> Option<SystemTime> {
     std::fs::metadata(path).and_then(|m| m.modified()).ok()
 }
 
+/// A hash of the contents of a file (in this process only).
+fn contents(path: &Path) -> Option<u64> {
+    let bytes = std::fs::read(path).ok()?;
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut h);
+    Some(h.finish())
+}
+
 impl AppState {
     /// The program opened or saved `path`: the time on the disk is its own.
     pub fn file_known(&mut self, path: &Path) {
         if let Some(t) = modified(path) {
-            self.file_watch.known.insert(path.to_path_buf(), t);
+            self.file_watch.known.insert(path.to_path_buf(), (t, contents(path)));
         }
     }
 
@@ -65,13 +79,23 @@ impl AppState {
         w.last = Some(now);
         let Some(path) = self.file_path.clone() else { return };
         let Some(t) = modified(&path) else { return };
-        match self.file_watch.known.get(&path) {
-            Some(k) if *k != t => self.file_watch.changed = Some(path),
+        match self.file_watch.known.get_mut(&path) {
+            Some((known, hash)) if *known != t => {
+                // Only the time changed: the file is still the file of the
+                // program, and its new time is the known one.
+                let now = contents(&path);
+                if now.is_some() && now == *hash {
+                    *known = t;
+                } else {
+                    self.file_watch.changed = Some(path);
+                }
+            }
             Some(_) => {}
             // A file that the program did not open itself (a tab that came
             // back): its time now is the known one.
             None => {
-                self.file_watch.known.insert(path, t);
+                let hash = contents(&path);
+                self.file_watch.known.insert(path, (t, hash));
             }
         }
     }
@@ -234,6 +258,39 @@ mod tests {
         assert!(h.st.doc.is_modified(), "the kept design is not the file");
         h.st.poll_file_changes(t0 + Duration::from_secs(8));
         assert!(h.st.file_watch.changed.is_none(), "no second question");
+        std::fs::remove_file(&path).ok();
+    }
+
+    /// A save of the program on a disk that gives the file a later time
+    /// (a network drive, a folder of a cloud service): the contents are the
+    /// same, so no question (a tester, 2026-12-09). A change of the
+    /// contents still gets the question.
+    #[test]
+    fn a_new_time_with_the_same_contents_gets_no_question() {
+        let path = file("later time.embproj");
+        project::save(&design(2), &path).unwrap();
+        let mut h = Harness::empty();
+        h.st.open_path(&path);
+        let t0 = Instant::now();
+        assert!(h.st.save_to(&path));
+        let set_time = |s: u64| {
+            std::fs::File::options()
+                .write(true)
+                .open(&path)
+                .unwrap()
+                .set_modified(SystemTime::now() + std::time::Duration::from_secs(s))
+                .unwrap();
+        };
+        set_time(3);
+        for k in 1..4 {
+            h.st.poll_file_changes(t0 + Duration::from_secs(2 * k));
+            assert!(h.st.file_watch.changed.is_none(), "the same contents");
+        }
+        // Another program changes the contents: the question.
+        project::save(&design(4), &path).unwrap();
+        set_time(9);
+        h.st.poll_file_changes(t0 + Duration::from_secs(10));
+        assert_eq!(h.st.file_watch.changed.as_deref(), Some(path.as_path()));
         std::fs::remove_file(&path).ok();
     }
 

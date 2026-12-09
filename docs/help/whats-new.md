@@ -10,6 +10,12 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
+## Next version
+
+**Fixes.** On a network drive or in a folder that a cloud service keeps
+in step, each save asked if another program saved the file. The
+program now compares the contents of the file.
+
 ## Version 0.7.1
 
 **Lengths in your units.** When the units are inches (Options, or the

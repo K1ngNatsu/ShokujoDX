@@ -114,6 +114,10 @@ use the program, with no AI in the program.
 - **A file that another program saves.** The program knows the time of
   each file that it opened or saved (`file_watch.rs`, `file_known`). Each
   second it compares the file of the tab in front (`poll_file_changes`).
+  It also keeps a hash of the contents: a new time with the same contents
+  is not a change (P24 Milestone 1: on a network drive or in a folder of a
+  cloud service, the file gets a time a little after the save, and each
+  save got the question).
   A file that changed gets the question File Changed: Open Again puts the
   design of the file in the tab with a new history and a new id
   (`AppState::replace_tab_design`), and Keep This Version keeps the tab

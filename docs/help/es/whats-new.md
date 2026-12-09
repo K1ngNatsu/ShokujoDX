@@ -10,6 +10,13 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
+## Próxima versión
+
+**Correcciones.** En una unidad de red o en una carpeta que un servicio
+en la nube sincroniza, cada vez que guardaba, el programa preguntaba si
+otro programa había guardado el archivo. Ahora el programa compara el
+contenido del archivo.
+
 ## Versión 0.7.1
 
 **Longitudes en sus unidades.** Cuando las unidades son pulgadas
