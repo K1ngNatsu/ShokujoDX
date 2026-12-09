@@ -53,8 +53,10 @@ Seleccione vectores, y después:
 - **A relleno**: cada forma cerrada pasa a ser un relleno, con sus
   agujeros.
 - **A satén**: cada forma cerrada pasa a ser un satén. Una forma larga
-  recibe una columna giratoria por su centro, el anillo de una O recibe
-  una columna en anillo, y las demás formas reciben un relleno con el tipo
+  recibe una columna giratoria por su centro, y el anillo de una O recibe
+  una columna en anillo. Una forma de varios trazos (una cinta con un
+  lazo, un trazo con un gancho) recibe una columna para cada trazo, en un
+  orden con pocos cortes. Las demás formas reciben un relleno con el tipo
   de puntada satén. Ninguna puntada sale de la forma ni pasa sobre otra
   parte de ella. Una línea pasa a ser una columna de satén a lo largo de
   ella.

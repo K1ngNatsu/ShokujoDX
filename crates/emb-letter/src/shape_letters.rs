@@ -591,7 +591,7 @@ pub fn letters_from_shapes(shapes: &[Vec<Vec<Point>>]) -> Vec<(Point, ShapeLette
 /// corners of the outline, and the route with the outline, at the capital
 /// height of the embroidery fonts. Also the typical width of its columns
 /// (0: none).
-fn make_letter(found: &FoundLetter, cap: f64) -> (ShapeLetter, f64) {
+pub(crate) fn make_letter(found: &FoundLetter, cap: f64) -> (ShapeLetter, f64) {
     make_letter_in(found, cap, None)
 }
 

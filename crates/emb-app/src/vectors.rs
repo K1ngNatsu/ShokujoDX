@@ -6,7 +6,8 @@
 use crate::workspace::Length;
 use eframe::egui::{self, Pos2, Rect, Shape, Stroke};
 use emb_geom::Path;
-use emb_model::vector::{from_vector, rebuild, to_vector};
+use emb_letter::satin_columns::convert;
+use emb_model::vector::to_vector;
 use emb_model::{ConvertTo, ObjectId, ObjectKind, Rgb, VectorStyle};
 
 use crate::app::AppState;
@@ -132,7 +133,7 @@ pub fn convert_help(to: ConvertTo) -> &'static str {
             "Each closed shape becomes a fill, with its holes. A selected satin column or line is made again as a fill of its shape. A selected sketch: each closed region becomes a fill that follows the sketch.",
         ),
         ConvertTo::Satin => tr(
-            "Each line becomes a satin column along it; each closed shape becomes a turning column along its length, and a shape with one hole a ring column. A selected fill is made again from its shape in the same way. A selected sketch: each closed region becomes a satin that follows the sketch.",
+            "Each line becomes a satin column along it; each closed shape becomes a turning column along its length, and a shape with one hole a ring column. A shape that one column does not sew well becomes a column for each of its strokes. A selected fill is made again from its shape in the same way. A selected sketch: each closed region becomes a satin that follows the sketch.",
         ),
         ConvertTo::Outline => tr(
             "All paths become one running-stitch line. A selected fill or satin column becomes a line round its shape. A selected sketch: a run along each of its curves, which follows the sketch.",
@@ -156,7 +157,9 @@ impl AppState {
     /// in the sew order. The new objects take the thread nearest to the
     /// vector color. Selected fills, satin columns and lines are made again
     /// from their shapes as the new kind, in their thread
-    /// (`emb_model::vector::rebuild`). One undo step.
+    /// (`emb_model::vector::rebuild`). For Satin, a shape that one column
+    /// does not sew well becomes a column for each of its strokes
+    /// (`emb_letter::satin_columns`, P24 Milestone 4). One undo step.
     pub fn convert_vectors(&mut self, to: ConvertTo) {
         let ids = self.sel();
         // Selected sketches make embroidery of their regions or curves,
@@ -169,13 +172,13 @@ impl AppState {
             .into_iter()
             .filter_map(|id| design.object(id))
             .filter_map(|o| match &o.kind {
-                ObjectKind::Vector { path, style } => {
-                    Some((o.id, from_vector(path, to, &current, width), to.color(style)))
+                ObjectKind::Vector { style, .. } => {
+                    convert(&o.kind, to, &current, width).map(|kinds| (o.id, kinds, to.color(style)))
                 }
                 // The objects made from a sketch follow it (ADR 0076), and
                 // a selected sketch makes its own objects above.
                 _ if sketches > 0 || design.sketch_for(o.id).is_some() => None,
-                k => rebuild(k, to, &current).map(|kinds| (o.id, kinds, None)),
+                k => convert(k, to, &current, width).map(|kinds| (o.id, kinds, None)),
             })
             .filter(|(_, kinds, _)| !kinds.is_empty())
             .collect();
@@ -199,10 +202,7 @@ impl AppState {
         // A linked object changes in place, so its link stays (one object
         // for one; see `Design::convert_linked`).
         let one = move |k: &ObjectKind| {
-            let mut v = match k {
-                ObjectKind::Vector { path, .. } => from_vector(path, to, &current, width),
-                k => rebuild(k, to, &current)?,
-            };
+            let mut v = convert(k, to, &current, width)?;
             (v.len() == 1).then(|| v.remove(0))
         };
         let linked: Vec<ObjectId> = work.iter().map(|w| w.0).filter(|id| design.is_linked(*id)).collect();
@@ -524,6 +524,58 @@ mod tests {
         h.st.convert_vectors(ConvertTo::Satin);
         assert_eq!(h.st.doc.undo_len(), steps + 1);
         assert!(h.st.message.contains("Select vectors or fills"), "{}", h.st.message);
+    }
+
+    #[test]
+    fn a_fill_of_more_strokes_converts_to_a_column_for_each_stroke() {
+        // P24 Milestone 4: a T that one column does not sew well becomes a
+        // column for each of its strokes, in its thread and its place, as
+        // one undo step (it stayed a fill before).
+        let mut h = Harness::empty();
+        let t_shape = h.st.doc.edit("Add", |d| {
+            let t = d.add_thread("Red", Rgb(200, 0, 0));
+            let points: Vec<Point> = [
+                (0.0, 0.0),
+                (24.0, 0.0),
+                (24.0, 4.0),
+                (14.0, 4.0),
+                (14.0, 24.0),
+                (10.0, 24.0),
+                (10.0, 4.0),
+                (0.0, 4.0),
+            ]
+            .iter()
+            .map(|&(x, y)| Point::new(x, y))
+            .collect();
+            d.add_object(
+                t,
+                ObjectKind::Fill {
+                    outer: Path::polygon(&points),
+                    holes: Vec::new(),
+                    params: Default::default(),
+                },
+            )
+        });
+        let start = h.st.doc.design().clone();
+        h.st.selection.set(t_shape);
+        h.st.convert_vectors(ConvertTo::Satin);
+        let d = h.st.doc.design();
+        let made = h.st.selection.ids();
+        let columns = made
+            .iter()
+            .filter(|id| matches!(d.object(**id).map(|o| &o.kind), Some(ObjectKind::Satin { .. })))
+            .count();
+        assert!(columns >= 2, "{columns} columns: {}", h.st.message);
+        assert!(
+            made.iter()
+                .all(|id| d.thread(d.object(*id).unwrap().thread).unwrap().color == Rgb(200, 0, 0))
+        );
+        assert!(
+            !d.objects().iter().any(|o| matches!(o.kind, ObjectKind::Fill { .. })),
+            "the fill is replaced"
+        );
+        h.st.undo();
+        assert!(h.st.doc.design().same_content(&start));
     }
 
     #[test]

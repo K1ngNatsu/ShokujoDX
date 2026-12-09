@@ -50,10 +50,12 @@ Select vectors, then:
 
 - **To Fill**: each closed shape becomes a fill, with its holes.
 - **To Satin**: each closed shape becomes a satin. A long shape gets a
-  turning column along its middle, the ring of an O gets a ring column,
-  and other shapes get a fill with the satin stitch type. No stitch goes
-  outside the shape or over another part of it. A line becomes a satin
-  column along it.
+  turning column along its middle, and the ring of an O gets a ring
+  column. A shape of more strokes (a ribbon with a bow, a stroke with a
+  hook) gets a column for each stroke, in an order with few trims. Other
+  shapes get a fill with the satin stitch type. No stitch goes outside
+  the shape or over another part of it. A line becomes a satin column
+  along it.
 - **To Outline**: all paths become one running-stitch line.
 
 The three commands also make a fill, a satin column or a line again from

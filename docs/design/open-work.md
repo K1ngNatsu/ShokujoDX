@@ -82,7 +82,7 @@ tests below are still open.
 
 | Feature | State | Where |
 | --- | --- | --- |
-| The reports of 2026-12-09: the 3D view shows the sew-out (the outline and the heights), Convert to Satin with more than one column, Recognize Objects for machine files | Accepted (2026-12-09): Milestones 4 and 5; Milestones 1 to 3 (the question after each save, the outline and the heights in the 3D view, ADR 0188) are done | P24, `docs/design/p24-plan.md` |
+| The reports of 2026-12-09: the 3D view shows the sew-out (the outline and the heights), Convert to Satin with more than one column, Recognize Objects for machine files | Accepted (2026-12-09): Milestone 5; Milestones 1 to 4 (the question after each save, the outline and the heights in the 3D view, ADR 0188; Convert to Satin with more columns, ADR 0189) are done | P24, `docs/design/p24-plan.md` |
 | Help and tutorials, Part 1: pictures in the help, Show Me, guided lessons, the sew-out doctor, samples and Try It, ways to start, the help on the web and as a manual, moving pictures, better answers | Proposed (2026-11-18): nine milestones | P19, `docs/design/p19-plan.md` |
 | Tutorials, after Part 2: lessons of users and shops, and a few topics that can say their steps better (the list in the plan) | Not made | P19 Part 2, `docs/design/p19-plan.md` |
 | Lettering from shapes: make the letters again from the kept outlines after a change of the engine; the split for kana and kanji on shapes; a tool of the MCP server | Not made (later; ADR 0182) | P23, `docs/design/p23-plan.md` |

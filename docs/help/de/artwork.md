@@ -52,9 +52,11 @@ Wählen Sie Vektoren aus, dann:
 - **Zu Füllung**: Jede geschlossene Form wird zu einer Füllung, mit ihren
   Löchern.
 - **Zu Satin**: Jede geschlossene Form wird zu einem Satin. Eine lange Form
-  bekommt eine drehende Säule entlang ihrer Mitte, der Ring eines O
-  bekommt eine Ringsäule, und andere Formen bekommen eine Füllung mit der
-  Stichart Satin. Kein Stich geht aus der Form hinaus oder über einen
+  bekommt eine drehende Säule entlang ihrer Mitte, und der Ring eines O
+  bekommt eine Ringsäule. Eine Form aus mehreren Strichen (ein Band mit
+  einer Schleife, ein Strich mit einem Haken) bekommt eine Säule für jeden
+  Strich, in einer Reihenfolge mit wenigen Fadenschnitten. Andere Formen
+  bekommen eine Füllung mit der Stichart Satin. Kein Stich geht aus der Form hinaus oder über einen
   anderen Teil von ihr. Eine Linie wird zu einer Satinsäule entlang der
   Linie.
 - **Zu Umriss**: Alle Pfade werden zu einer Steppstichlinie.

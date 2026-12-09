@@ -18,6 +18,11 @@ Säule mit der üblichen Zugkompensation auf ihrem Umriss. Jeder Faden ist
 rund: ein helles Band oben und dunkle Seiten. So zeigen sich die Stiche
 und die hohen Teile, und schwarzes Garn bleibt schwarz.
 
+**Zu Satin für Formen aus mehreren Strichen.** Eine Form, die eine Säule
+nicht gut stickt (ein Band mit einer Schleife, ein Strich mit einem
+Haken), wird eine Säule für jeden ihrer Striche, in einer Reihenfolge
+mit wenigen Fadenschnitten. Vorher blieb sie eine Füllung.
+
 **Korrekturen.** Auf einem Netzlaufwerk oder in einem Ordner, den ein
 Cloud-Dienst abgleicht, fragte jedes Speichern, ob ein anderes Programm
 die Datei gespeichert hat. Das Programm vergleicht jetzt den Inhalt der

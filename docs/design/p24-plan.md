@@ -1,7 +1,7 @@
 # Plan: the reports of 2026-12-09 (phase P24)
 
 Date: 2026-12-09 · Status: Accepted by the owner on 2026-12-09, in the
-order of this plan. Milestones 1 to 3 are done in software.
+order of this plan. Milestones 1 to 4 are done in software.
 
 ## Goal
 
@@ -175,6 +175,25 @@ shape becomes satin (now 25), the columns cover at least 95 % of each
 shape, and no stitch is more than the pull compensation outside it.
 The corpus gets a design with such shapes (a ribbon with a bow, a
 stroke with a hook) made in the program.
+
+**Result (2026-12-09, ADR 0189).** `emb_letter::satin_columns` gives a
+shape that one column does not sew well the steps of lettering from
+shapes as one letter; the Convert command calls its `convert`. The
+probe on the tester's SVG at 100 mm:
+
+| | Before | Now |
+| --- | --- | --- |
+| Shapes with one column | 25 | 25 |
+| Shapes with more columns (1 to 14 each) | 0 | 26 |
+| Shapes that stay fills | 26 | 0 |
+| Cover of the 26 shapes by their columns | — | 97.3 % to 100 % |
+| Thread more than 0.1 mm outside the outlines (3D view) | — | 0.45 % |
+
+The 25 shapes with one column cover 93.8 % or more of their shapes (the
+check of `sews_well`, not changed). The corpus design `convert-strokes`
+has the letters T, F and Y as shapes (a column for each stroke) and a bar
+(one column); its golden snapshot is new. The travel snapshot has its
+line (2 mm of travel, none shows).
 
 ## Milestone 5: Recognize Objects for machine files
 

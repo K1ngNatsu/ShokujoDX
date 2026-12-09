@@ -18,6 +18,11 @@ compensation shows on its outline. Each thread is round: a light band on
 its top and dark sides, so the stitches and the high parts show, and
 black thread stays black.
 
+**Convert to Satin for shapes of more strokes.** A shape that one column
+does not sew well (a ribbon with a bow, a stroke with a hook) becomes a
+column for each of its strokes, in an order with few trims. Before, it
+stayed a fill.
+
 **Fixes.** On a network drive or in a folder that a cloud service keeps
 in step, each save asked if another program saved the file. The
 program now compares the contents of the file.

@@ -31,6 +31,7 @@ pub mod layout;
 pub mod monogram;
 pub mod quality;
 pub mod route;
+pub mod satin_columns;
 pub mod shape;
 pub mod shape_letters;
 pub mod sheet;

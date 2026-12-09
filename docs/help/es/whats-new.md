@@ -18,6 +18,11 @@ columna con la compensación de tiro normal queda en su contorno. Cada
 hilo es redondo: una banda clara arriba y lados oscuros, así que se ven
 las puntadas y las partes altas, y el hilo negro queda negro.
 
+**A satén para formas de varios trazos.** Una forma que una sola columna
+no cose bien (una cinta con un lazo, un trazo con un gancho) se convierte
+en una columna para cada uno de sus trazos, en un orden con pocos cortes.
+Antes, quedaba como relleno.
+
 **Correcciones.** En una unidad de red o en una carpeta que un servicio
 en la nube sincroniza, cada vez que guardaba, el programa preguntaba si
 otro programa había guardado el archivo. Ahora el programa compara el
