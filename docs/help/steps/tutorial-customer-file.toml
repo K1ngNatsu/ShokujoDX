@@ -31,7 +31,7 @@ area = "windows"
 [[step]]
 item = ["Recognize Objects", 4]
 button = "Accept"
-expect = { kinds = ["Fill", "Stitches", "Running", "Fill", "Satin", "Running"], colors = 3 }
+expect = { kinds = ["Fill", "Satin", "Running"], colors = 3 }
 
 # Change the size.
 [[step]]

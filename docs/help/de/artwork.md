@@ -84,8 +84,10 @@ Andere Befehle des Bereichs:
   Steppstichobjekten, Satinsäulen und Füllungen mit den Einstellungen,
   die ihre Stiche zeigen (Abstand, Winkel, Stichlänge, Unterlage). Ein
   Fenster zeigt die Stiche der Datei und die Objekte nebeneinander, mit
-  der Zahl der Stiche. Rot zeigt die Stellen, an denen die beiden
-  verschieden sind. Entfernen Sie in der Liste den Haken eines Objekts,
+  der Zahl der Stiche. Jeder Stich hat die Farbe der Objektart, zu der er
+  wird (blau Steppstich, orange Satin, grün Füllung, grau Stiche), so
+  sehen Sie die Bereiche der Datei, bevor Sie übernehmen. Rot zeigt die
+  Stellen, an denen die beiden verschieden sind. Entfernen Sie in der Liste den Haken eines Objekts,
   damit seine Stiche bleiben, wie sie sind. **Übernehmen** macht die
   Änderung; ein Rückgängig nimmt sie zurück. Um es bei jeder
   Maschinendatei zu tun, die Sie öffnen, wählen Sie in den Optionen

@@ -33,6 +33,9 @@
 //!   setting.
 //!
 //! A part that does not become an object stays stitches: no stitch is lost.
+//! But where its needle points are all in the area of an object of its
+//! thread (within [`NEAR_MM`]), that object sews them again and they go
+//! with it (P24 Milestone 5: fewer stitch objects).
 
 use std::ops::Range;
 
@@ -77,10 +80,18 @@ const SHORT_MIN_MM: f64 = 0.12;
 /// Needle points on one side nearer than this get short stitches (as
 /// `emb_stitch::satin::SHORT_DIST_MM`), mm.
 const CROWDED_MM: f64 = 0.25;
+/// The needle points of a part that stays stitches are at most this far
+/// out of the area of an object of its thread to go with it, mm.
+const NEAR_MM: f64 = 0.5;
 /// A stitch across is at least this part of the median stitch across, and
 /// at most this many times as long (not the travel into the column).
 const ACROSS: f64 = 0.3;
 const ACROSS_MAX: f64 = 4.0;
+/// The longest stitch across is also [`ACROSS_MAX`] times the median of
+/// the legs this many legs before and after it: one part can have columns
+/// of very different widths (the wide tip of a spear and the thin line
+/// after it, P24 Milestone 5).
+const NEAR_LEGS: usize = 8;
 /// A needle point at an end of a pass that is this many times the median
 /// step from the needle point before it on its side, and `END_JUMP_MM`, is
 /// not a part of the column.
@@ -278,7 +289,57 @@ pub fn objects(s: &StitchDesign, parts: &[Part]) -> Vec<Made> {
         }
     }
     close(&mut group, &mut runs, &mut items);
+    with_objects(s, &mut items);
     finish(s, items)
+}
+
+/// The stitches whose needle points are all in the area of an object of
+/// their thread ([`NEAR_MM`] out) go with that object (the first one in
+/// sew order).
+fn with_objects(s: &StitchDesign, items: &mut Vec<Item>) {
+    // The areas of the objects, made when a part of stitches asks for them.
+    let mut areas: Vec<Option<Option<Vec<emb_geom::Region>>>> = vec![None; items.len()];
+    let mut moved: Vec<(usize, usize)> = Vec::new();
+    for i in 0..items.len() {
+        let Item::Stitches(thread, r) = &items[i] else { continue };
+        let pts: Vec<Point> = s.records[r.clone()].iter().map(|x| x.pos).collect();
+        let Some(bb) = emb_geom::BBox::from_points(pts.iter().copied()) else {
+            continue;
+        };
+        let found = (0..items.len()).find(|&k| {
+            let Item::Object(kind, t, _) = &items[k] else {
+                return false;
+            };
+            if t != thread {
+                return false;
+            }
+            let area = areas[k].get_or_insert_with(|| {
+                emb_model::shaping::area_of(kind)
+                    .map(|a| emb_geom::region::offset(&a, NEAR_MM, emb_geom::region::Join::Round))
+            });
+            area.as_ref().is_some_and(|a| {
+                a.iter().any(|g| g.bbox().is_some_and(|b| b.intersects(&bb)))
+                    && pts.iter().all(|p| a.iter().any(|g| g.contains(*p)))
+            })
+        });
+        if let Some(k) = found {
+            moved.push((i, k));
+        }
+    }
+    for &(i, k) in &moved {
+        let Item::Stitches(_, r) = &items[i] else { continue };
+        let r = r.clone();
+        if let Item::Object(_, _, records) = &mut items[k] {
+            records.push(r);
+            records.sort_by_key(|r| r.start);
+        }
+    }
+    let gone: std::collections::HashSet<usize> = moved.iter().map(|m| m.0).collect();
+    let mut i = 0;
+    items.retain(|_| {
+        i += 1;
+        !gone.contains(&(i - 1))
+    });
 }
 
 /// A running object of a run part, or its stitches.
@@ -522,10 +583,21 @@ pub fn passes(points: &[Point]) -> Vec<Pass> {
     if legs.len() < 3 {
         return Vec::new();
     }
-    let mut lens: Vec<f64> = legs.iter().map(Leg::len).collect();
-    lens.sort_by(f64::total_cmp);
-    let median = lens[lens.len() / 2];
-    let long = |k: usize| (ACROSS * median..=ACROSS_MAX * median).contains(&legs[k].len());
+    let median_of = |legs: &[Leg]| {
+        let mut lens: Vec<f64> = legs.iter().map(Leg::len).collect();
+        lens.sort_by(f64::total_cmp);
+        lens[lens.len() / 2]
+    };
+    let median = median_of(&legs);
+    let longest: Vec<f64> = (0..legs.len())
+        .map(|k| {
+            ACROSS_MAX
+                * median.max(median_of(
+                    &legs[k.saturating_sub(NEAR_LEGS)..(k + NEAR_LEGS + 1).min(legs.len())],
+                ))
+        })
+        .collect();
+    let long = |k: usize| (ACROSS * median..=longest[k]).contains(&legs[k].len());
     let back = |a: usize, b: usize| dot(legs[a].dir(), legs[b].dir()) < BACK;
     let mut out = Vec::new();
     let mut k = 0;
@@ -1281,6 +1353,51 @@ mod tests {
         let (l, _) = run_line(&locked).unwrap();
         assert_eq!(l[0], line[0]);
         assert!(l.windows(2).all(|w| w[1].x > w[0].x), "{l:?}");
+    }
+
+    #[test]
+    fn a_wide_end_of_a_thin_column_is_in_its_pass() {
+        // The tip of a spear (stitches 6.5 to 8 mm long), then a thin line
+        // 1.6 mm wide in the same part: the median of all the legs (1.6 mm)
+        // does not cut the widest stitches of the tip (P24 Milestone 5).
+        let mut pts = Vec::new();
+        for k in 0..14 {
+            let w = 6.5 + 1.5 * (std::f64::consts::PI * k as f64 / 13.0).sin();
+            pts.push(Point::new(0.4 * k as f64, if k % 2 == 0 { 0.0 } else { w }));
+        }
+        for k in 14..110 {
+            pts.push(Point::new(0.4 * k as f64, if k % 2 == 0 { 3.2 } else { 4.8 }));
+        }
+        let longest = passes(&pts)
+            .iter()
+            .flat_map(|p| p.across.iter().map(|a| a.0))
+            .fold(0.0, f64::max);
+        assert!(longest > 7.5, "{longest}");
+    }
+
+    #[test]
+    fn stitches_in_the_area_of_an_object_go_with_it() {
+        let p = SatinParams {
+            underlay: Underlay::None,
+            ..Default::default()
+        };
+        let (g, mut pts) = engine_satin(4.0, &p);
+        let n = pts.len();
+        // A few stitches in the middle of the column (no part of a kind),
+        // and a few far from it.
+        pts.extend([(22.0, 0.4), (23.0, -0.4), (22.5, 0.3), (22.2, -0.2)].map(|(x, y)| Point::new(x, y)));
+        pts.extend([(22.0, 10.4), (23.0, 9.6), (22.5, 10.3), (22.2, 9.8)].map(|(x, y)| Point::new(x, y)));
+        let s = design(&pts);
+        let satin = ObjectKind::Satin { geometry: g, params: p };
+        let mut items = vec![
+            Item::Object(Box::new(satin), 0, std::iter::once(0..n).collect()),
+            Item::Stitches(0, n..n + 4),
+            Item::Stitches(0, n + 4..n + 8),
+        ];
+        with_objects(&s, &mut items);
+        assert_eq!(items.len(), 2);
+        assert!(matches!(&items[0], Item::Object(_, _, r) if *r == vec![0..n, n..n + 4]));
+        assert!(matches!(&items[1], Item::Stitches(0, r) if *r == (n + 4..n + 8)));
     }
 
     #[test]

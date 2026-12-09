@@ -23,6 +23,13 @@ does not sew well (a ribbon with a bow, a stroke with a hook) becomes a
 column for each of its strokes, in an order with few trims. Before, it
 stayed a fill.
 
+**Recognize Objects finds more fills.** In a machine file, the short rows
+of a fill (one or two stitches each, as a satin has) become a fill when
+their needle points are on the grid of the fill. The wide end of a thin
+column stays in its satin, and a few stitches in an object go with it.
+The window shows the stitches of the file in the color of the kind that
+they become.
+
 **Fixes.** On a network drive or in a folder that a cloud service keeps
 in step, each save asked if another program saved the file. The
 program now compares the contents of the file.

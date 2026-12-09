@@ -13,7 +13,8 @@
 //!    along the one before it (a short turn leg between them can be there)
 //!    is a **column** (stitches from side to side: one stitch, or a few, to
 //!    cross) or **rows** (long parallel lines of several stitches each, at
-//!    one angle). Legs that go back on the same line into their needle
+//!    one angle, or short rows with needle points on the grid of a fill:
+//!    [`GRID_SPLIT`]). Legs that go back on the same line into their needle
 //!    holes (a bean stitch) are a run. The other legs are a **run** (stitches along a line). A short
 //!    piece of a chain that is none of these is **other**.
 //! 4. **Underlay**: a part that a later part of the same color covers (the
@@ -70,6 +71,25 @@ const TURNED: f64 = 0.5;
 /// for this part of their length.
 const ROW_SPREAD_DEG: f64 = 12.0;
 const ROW_OFF: f64 = 0.15;
+/// Short rows of a tatami fill have one stitch or two, as a column has
+/// (P24 Milestone 5). The needle points of a fill are on its grid, so a
+/// row has a needle point where a point of the grid is: its stitches are
+/// not of one length, and a short row can have more stitches than a longer
+/// row. A program splits a stitch of a wide column because it is long, in
+/// parts of about one length. The legs are rows if at least this part of
+/// them has two stitches or more, ...
+const SPLIT_LEGS: f64 = 0.3;
+/// ... the median of the shortest stitch over the longest stitch of those
+/// legs is at most this (the auto split of a satin of this program gives
+/// 0.6, and 0.6 is in the grid only if the next test also finds it), ...
+const GRID_SPLIT: f64 = 0.6;
+/// ... at least this part of those legs is shorter than the legs with one
+/// stitch fewer (their 90th percentile), ...
+const GRID_SHORT: f64 = 0.1;
+/// ... and the legs are at the angle of their mean as rows are, but for
+/// this part of their length (a row that turns into the edge at its end
+/// bends its leg).
+const GRID_OFF: f64 = 0.3;
 /// Two legs that go back on the same line (a bean stitch) are at most this
 /// far from each other, mm.
 const SAME_LINE_MM: f64 = 0.12;
@@ -321,7 +341,7 @@ fn chain_parts(points: &[Point]) -> Vec<(PartKind, Range<usize>)> {
             }
         }
         if seq.len() >= MIN_LEGS {
-            let k = back_and_forth(&legs, &seq, turned);
+            let k = back_and_forth(&legs, &seq, turned, points);
             for leg in kind.iter_mut().take(j + 1).skip(i) {
                 *leg = Some(k);
             }
@@ -355,8 +375,9 @@ fn chain_parts(points: &[Point]) -> Vec<(PartKind, Range<usize>)> {
 /// forth on one line). Rows have a turn between most rows (a stitch along
 /// the edge), a column goes back from the needle point where it came (a
 /// wide satin can cross in a few stitches); rows with no turns have three
-/// stitches or more each.
-fn back_and_forth(legs: &[Leg], seq: &[usize], turned: usize) -> PartKind {
+/// stitches or more each, or needle points on the grid of a fill
+/// ([`GRID_SPLIT`]).
+fn back_and_forth(legs: &[Leg], seq: &[usize], turned: usize, points: &[Point]) -> PartKind {
     // Back on the same line (a bean stitch): a leg ends where the leg
     // before it started, or the legs are not side by side.
     let mut across: Vec<f64> = seq
@@ -426,11 +447,53 @@ fn back_and_forth(legs: &[Leg], seq: &[usize], turned: usize) -> PartKind {
         }
     }
     let turns = turned as f64 >= TURNED * (seq.len() - 1) as f64;
-    if (turns || per_leg >= ROW_STITCHES) && off <= ROW_OFF * all {
+    let rows = (turns || per_leg >= ROW_STITCHES) && off <= ROW_OFF * all;
+    if rows || (off <= GRID_OFF * all && on_grid(legs, seq, points)) {
         PartKind::Rows
     } else {
         PartKind::Column
     }
+}
+
+/// The legs have needle points on the grid of a fill: [`SPLIT_LEGS`] of
+/// them have more than one stitch, their stitches are not of one length
+/// ([`GRID_SPLIT`]), and the number of stitches does not follow the length
+/// ([`GRID_SHORT`]).
+fn on_grid(legs: &[Leg], seq: &[usize], points: &[Point]) -> bool {
+    let split: Vec<&Leg> = seq.iter().map(|&k| &legs[k]).filter(|l| l.stitches() >= 2).collect();
+    if split.is_empty() || (split.len() as f64) < SPLIT_LEGS * seq.len() as f64 {
+        return false;
+    }
+    let mut parts: Vec<f64> = split
+        .iter()
+        .map(|l| {
+            let lens = (l.start..l.end).map(|t| points[t].distance(points[t + 1]));
+            let (short, long) = lens.fold((f64::MAX, 0.0_f64), |(s, g), d| (s.min(d), g.max(d)));
+            short / long.max(1e-9)
+        })
+        .collect();
+    parts.sort_by(f64::total_cmp);
+    if parts[parts.len() / 2] > GRID_SPLIT {
+        return false;
+    }
+    // The 90th percentile of the length of the legs with each number of
+    // stitches.
+    let mut by_count: HashMap<usize, Vec<f64>> = HashMap::new();
+    for &k in seq {
+        by_count.entry(legs[k].stitches()).or_default().push(legs[k].len());
+    }
+    let p90: HashMap<usize, f64> = by_count
+        .into_iter()
+        .map(|(c, mut v)| {
+            v.sort_by(f64::total_cmp);
+            (c, v[v.len() * 9 / 10])
+        })
+        .collect();
+    let shorter = split
+        .iter()
+        .filter(|l| p90.get(&(l.stitches() - 1)).is_some_and(|&p| l.len() < p))
+        .count();
+    shorter as f64 >= GRID_SHORT * split.len() as f64
 }
 
 /// A run of at most two stitches between two parts of one kind goes with
@@ -625,6 +688,84 @@ mod tests {
         let p = parts(&r);
         assert_eq!(p.len(), 1, "{p:?}");
         assert_eq!(p[0].kind, PartKind::Rows);
+    }
+
+    /// Short rows of a tatami fill with no turn stitch (P24 Milestone 5):
+    /// each row goes from the end of the row before it to the other edge of
+    /// a shape 1.5 to 6 mm wide, rows 0.2 mm apart, with a needle point
+    /// where it crosses the grid of the fill (3.5 mm, a quarter on from row
+    /// to row).
+    fn short_rows(n: usize) -> Vec<(f64, f64)> {
+        let edge = |k: usize| {
+            let w = 1.5 + 4.5 * (std::f64::consts::PI * k as f64 / n as f64).sin();
+            (if k.is_multiple_of(2) { -w / 2.0 } else { w / 2.0 }, 0.2 * k as f64)
+        };
+        let mut out = vec![edge(0)];
+        for k in 1..n {
+            let (from, to) = (edge(k - 1), edge(k));
+            let off = 3.5 * (k % 4) as f64 / 4.0;
+            let (lo, hi) = (from.0.min(to.0), from.0.max(to.0));
+            let mut xs = Vec::new();
+            let mut g = ((lo - off) / 3.5).ceil() * 3.5 + off;
+            while g < hi {
+                if g - lo > 0.3 && hi - g > 0.3 {
+                    xs.push(g);
+                }
+                g += 3.5;
+            }
+            if from.0 > to.0 {
+                xs.reverse();
+            }
+            for x in xs {
+                let t = (x - from.0) / (to.0 - from.0);
+                out.push((x, from.1 + t * (to.1 - from.1)));
+            }
+            out.push(to);
+        }
+        out
+    }
+
+    #[test]
+    fn short_rows_on_the_grid_of_a_fill_are_rows() {
+        let pts = short_rows(80);
+        let p = parts(&design(&pts));
+        let rows: usize = p
+            .iter()
+            .filter(|p| p.kind == PartKind::Rows)
+            .map(|p| p.records.len())
+            .sum();
+        assert!(rows as f64 >= 0.9 * pts.len() as f64, "{p:?}");
+    }
+
+    #[test]
+    fn a_wide_satin_with_split_stitches_is_a_column() {
+        // A straight column from 5 to 9.5 mm wide: the auto split of the
+        // program (7 mm) cuts the stitches longer than that in two parts of
+        // different lengths, so only the length of a stitch decides it.
+        let geometry = emb_model::SatinGeometry {
+            rail_a: emb_geom::Path::new()
+                .move_to(Point::new(0.0, 0.0))
+                .line_to(Point::new(30.0, 0.0)),
+            rail_b: emb_geom::Path::new()
+                .move_to(Point::new(0.0, 5.0))
+                .line_to(Point::new(30.0, 9.5)),
+            rungs: Vec::new(),
+        };
+        let params = emb_model::SatinParams {
+            underlay: emb_model::Underlay::None,
+            ..Default::default()
+        };
+        let pts = emb_stitch::satin::satin(&geometry, &params, Point::new(0.0, 0.0), None).expect("a satin");
+        let s = design(&pts.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>());
+        let p = parts(&s);
+        let column: usize = p
+            .iter()
+            .filter(|p| p.kind == PartKind::Column)
+            .map(|p| p.records.len())
+            .sum();
+        assert!(column as f64 >= 0.9 * pts.len() as f64, "{p:?}");
+        // The stitches over 7 mm are split, in parts of different lengths.
+        assert!(pts.windows(2).all(|w| w[0].distance(w[1]) <= 7.0 + 1e-9));
     }
 
     #[test]

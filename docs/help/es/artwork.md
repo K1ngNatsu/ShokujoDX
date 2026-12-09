@@ -87,8 +87,11 @@ Otros comandos del panel:
   pasan a ser objetos de puntada recta, columnas de satén y rellenos, con
   los ajustes que muestran sus puntadas (espaciado, ángulo, largo de
   puntada, base). Una ventana muestra las puntadas del archivo y los
-  objetos uno al lado del otro, con el número de puntadas. El rojo marca
-  los lugares donde los dos son diferentes. En la lista, desmarque la
+  objetos uno al lado del otro, con el número de puntadas. Cada puntada
+  tiene el color del tipo de objeto en que se convierte (azul puntada
+  recta, naranja satén, verde relleno, gris puntadas), así ve las zonas
+  del archivo antes de aceptar. El rojo marca los lugares donde los dos
+  son diferentes. En la lista, desmarque la
   casilla de un objeto para mantener sus puntadas como están.
   **Aceptar** hace el cambio; un deshacer lo quita. Para hacerlo cada vez
   que abre un archivo de máquina, active **Reconocer objetos al abrir un

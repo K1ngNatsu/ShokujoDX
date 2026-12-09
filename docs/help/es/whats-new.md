@@ -23,6 +23,13 @@ no cose bien (una cinta con un lazo, un trazo con un gancho) se convierte
 en una columna para cada uno de sus trazos, en un orden con pocos cortes.
 Antes, quedaba como relleno.
 
+**Reconocer objetos encuentra más rellenos.** En un archivo de máquina,
+las filas cortas de un relleno (una o dos puntadas cada una, como un
+satén) pasan a ser un relleno cuando sus puntos de aguja están en la
+cuadrícula del relleno. El extremo ancho de una columna fina queda en su
+satén, y unas puntadas dentro de un objeto van con él. La ventana muestra
+las puntadas del archivo en el color del tipo en que se convierten.
+
 **Correcciones.** En una unidad de red o en una carpeta que un servicio
 en la nube sincroniza, cada vez que guardaba, el programa preguntaba si
 otro programa había guardado el archivo. Ahora el programa compara el

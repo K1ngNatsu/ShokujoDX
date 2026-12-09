@@ -1,7 +1,7 @@
 # Plan: the reports of 2026-12-09 (phase P24)
 
 Date: 2026-12-09 · Status: Accepted by the owner on 2026-12-09, in the
-order of this plan. Milestones 1 to 4 are done in software.
+order of this plan. Milestones 1 to 5 are done in software.
 
 ## Goal
 
@@ -213,6 +213,38 @@ line (2 mm of travel, none shows).
 DST: the canopy is a fill, the ribbons, the handle and the kanji are
 columns, and the recognized objects, sewn again, cover the area of the
 file with less than 5 % difference.
+
+**Result (2026-12-09, ADR 0190).** Short rows on the grid of a fill are
+rows (`parts::on_grid`); the line of a short row is the middle of its
+ends, and the stitch length is the most common inner stitch; the widest
+stitches of a column count the legs near them; stitches in an object go
+with it; the window colors the file by the kind that each stitch
+becomes. The probe on the tester's DST (10,112 stitches):
+
+| | Before | Now |
+| --- | --- | --- |
+| Stitches in parts of rows | 603 | 2,678 |
+| Fills (objects, stitches) | 5, 979 | 8, 2,692 |
+| Satin columns | 132, 6,329 | 115, 5,445 |
+| Runs | 95, 1,952 | 76, 1,569 |
+| Stitch objects | 22, 770 | 8, 324 |
+| Area sewn again (file: 2,971 mm²) | 2,845 mm² | 2,902 mm² |
+| Cells (0.25 mm) that differ | 8.0 % | 6.3 % |
+| Cells that differ by more than one cell | 1.2 % | 0.5 % |
+
+The canopy is fills (the scalloped bands too), the ribbons, the handle,
+the rim and the kanji are columns, and the spear tip is one satin again
+(its widest stitches were lost). The area sewn again is 2.3 % less than
+the area of the file; cell by cell, 6.3 % of the cells differ, nearly
+all in a fringe of one cell at the edges (0.5 % with a tolerance of one
+cell). `tests/parts.rs` keeps its numbers: 97.5 % of the stitches in
+parts of their kind (97.4 %), 99.3 % of the stitches of fills in a fill
+(98.9 %), the type and stitch length of 96.5 % of the fills (95.2 %);
+the underlay setting of 75.0 % of the fills (76.3 %), because the fills
+of the corpus group a little differently. The leaf of the tutorial "A
+file from a customer" now becomes the three objects of its source (a
+fill, a satin and a run; before: six, one of them stitches), so the
+topic, its translations, its steps and its pictures changed.
 
 ## Later
 

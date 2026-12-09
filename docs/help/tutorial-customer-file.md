@@ -36,16 +36,16 @@ black.
 1. Click **Edit > Select > Select All**.
 2. Click **Artwork > Convert > Recognize Objects**. The window shows the
    file and the objects that the program found in its stitches: the
-   fill of the leaf (with its hole), the satin of the stem, the running
-   stitch of the vein, and the parts of the underlay of the fill.
+   fill of the leaf (with its hole and its underlay), the satin of the
+   stem and the running stitch of the vein.
 
 ![The Recognize Objects window](customer-recognize)
 
 3. Look at the list. A part that the program does not recognize stays
    stitches. Clear a part to keep its stitches as they are.
 4. Click **Accept**. The objects replace the stitch objects, in one undo
-   step. The status line says what the program made: 6 objects, 5 with a
-   stitch type and 1 that stays stitches.
+   step. The status line says what the program made: 3 objects, each
+   with a stitch type.
 
 If the customer also sent the artwork (SVG, PDF, AI, EPS, EMF or WMF),
 click **Outlines…** before **Accept**: the objects get the shapes of the

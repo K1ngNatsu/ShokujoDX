@@ -23,6 +23,13 @@ nicht gut stickt (ein Band mit einer Schleife, ein Strich mit einem
 Haken), wird eine Säule für jeden ihrer Striche, in einer Reihenfolge
 mit wenigen Fadenschnitten. Vorher blieb sie eine Füllung.
 
+**Objekte erkennen findet mehr Füllungen.** In einer Maschinendatei
+werden die kurzen Reihen einer Füllung (je ein oder zwei Stiche, wie bei
+einem Satin) eine Füllung, wenn ihre Einstichpunkte auf dem Raster der
+Füllung liegen. Das breite Ende einer schmalen Säule bleibt in ihrem
+Satin, und einige Stiche in einem Objekt gehen zu ihm. Das Fenster zeigt
+die Stiche der Datei in der Farbe der Art, zu der sie werden.
+
 **Korrekturen.** Auf einem Netzlaufwerk oder in einem Ordner, den ein
 Cloud-Dienst abgleicht, fragte jedes Speichern, ob ein anderes Programm
 die Datei gespeichert hat. Das Programm vergleicht jetzt den Inhalt der
