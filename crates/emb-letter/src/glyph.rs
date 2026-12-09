@@ -79,6 +79,20 @@ impl GlyphShapes {
     /// short hook at the end of a stroke, the stem of a heavy "n" beside its
     /// narrow counter) the pieces sew worse.
     pub fn with_split(rings: &[Vec<Point>], cap_height: f64, split: crate::stroke::Split) -> GlyphShapes {
+        GlyphShapes::with_split_wide(rings, cap_height, split, false)
+    }
+
+    /// [`GlyphShapes::with_split`], with `wide` also the wide bridges of
+    /// shapes that are not letters (a wide stroke that ends on a thin one:
+    /// Convert to Satin and lettering from shapes, the audit of P24). The
+    /// shapes keep them only if their columns sew no worse, as the other
+    /// optional links.
+    pub fn with_split_wide(
+        rings: &[Vec<Point>],
+        cap_height: f64,
+        split: crate::stroke::Split,
+        wide: bool,
+    ) -> GlyphShapes {
         use crate::stroke::{Optional, Split};
         let fills = regions(rings);
         // A glyph much larger than its capital height (a damaged font) is
@@ -93,16 +107,30 @@ impl GlyphShapes {
         } else {
             split
         };
-        let make = |with: Optional| {
-            let (mut strokes, used) = crate::stroke::strokes_split_soft(rings, cap_height, split, with);
+        let make = |with: Optional, wide: bool| {
+            let (mut strokes, used, wide_used) =
+                crate::stroke::strokes_split_wide(rings, cap_height, split, with, wide);
             add_missed_strokes(&fills, &mut strokes, cap_height);
             tune_ends(&fills, &mut strokes, cap_height);
             untangle(&mut strokes, cap_height);
-            (strokes, used)
+            (strokes, used, wide_used)
         };
         let mut with = Optional::ALL;
-        let (mut strokes, used) = make(with);
+        let (mut strokes, mut used, wide_used) = make(with, wide);
         let faults = |s: &Strokes| split_faults(s, &fills, cap_height);
+        let mut wide = wide;
+        if wide_used {
+            let (without, used_without, _) = make(with, false);
+            if faults(&without) < faults(&strokes) {
+                strokes = without;
+                used = used_without;
+                wide = false;
+            }
+        }
+        let make = |with: Optional| {
+            let (s, used, _) = make(with, wide);
+            (s, used)
+        };
         if used.elbows {
             let (without, _) = make(Optional { elbows: false, ..with });
             if faults(&without) < faults(&strokes) {

@@ -45,8 +45,11 @@ boxes of the objects. It now compares their areas, and its number is the
 number of color changes that it removes. It keeps an object under the
 border of a line, the cover of appliqué and a cut line. **Convert to
 Satin** keeps the holes of a shape, converts each separate part of a
-shape, and a linked piece in the selection does not stop it. **Save As**
-does not write over the file of another tab.
+shape, and a linked piece in the selection does not stop it. A wide part
+on a thin line (the tip of an umbrella on its arc) becomes a column on a
+column, also in **Lettering from Shapes**; before, its stitches went in a
+fan and the line broke under it. **Save As** does not write over the file
+of another tab.
 
 ## Version 0.7.1
 

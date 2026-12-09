@@ -123,3 +123,7 @@ the Auto stitch all work on the outline.
     its letters, so in a word where most letters have descenders ("egg")
     it is the line of the descenders and the capital height is too large;
     a comma under the line can be a line of its own (one more trim).
+  - Shapes are not letters: a wide stroke can end on a thin one. The
+    split of shapes also has wide bridges (ADR 0189, "Wide bridges"),
+    kept only if the columns sew no worse; the letters of the shapes
+    bench do not change.

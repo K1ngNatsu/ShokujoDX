@@ -47,8 +47,11 @@ die Zahl der Farbwechsel, die es entfernt. Es lässt ein Objekt unter dem
 Rand einer Linie, der Abdeckung einer Applikation und einer Schnittlinie.
 **Zu Satin** behält die Löcher einer Form, wandelt jeden
 getrennten Teil einer Form um, und ein verknüpftes Teil in der Auswahl
-hält es nicht mehr an. **Speichern unter** schreibt nicht über die Datei
-eines anderen Tabs.
+hält es nicht mehr an. Ein breiter Teil auf einer dünnen Linie (die
+Spitze eines Schirms auf seinem Bogen) wird eine Säule auf einer Säule,
+auch in **Schrift aus Formen**; vorher gingen seine Stiche in einem
+Fächer, und die Linie brach unter ihm. **Speichern unter** schreibt nicht
+über die Datei eines anderen Tabs.
 
 ## Version 0.7.1
 

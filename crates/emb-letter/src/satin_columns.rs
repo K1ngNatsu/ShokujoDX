@@ -182,7 +182,7 @@ fn rings_of<'a>(paths: impl IntoIterator<Item = &'a emb_geom::Path>) -> Vec<Vec<
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use emb_geom::Path;
 
     use super::*;
@@ -279,6 +279,84 @@ mod tests {
     /// a hole (the stroke finder reads the nonzero rule), each region of a
     /// fill gets its own columns, and line art that is many strokes across
     /// stays a fill at once.
+    /// The finial of a tester's umbrella (the audit of P24), in mm: a cone
+    /// with a base 3.6 mm wide and round corners, on an arc 1.2 mm wide
+    /// (radius 36.5 mm, from 10° to 170°).
+    pub(crate) fn finial() -> Vec<Point> {
+        use emb_geom::math::{cos, sin, to_radians};
+        let (r_out, r_in, half) = (36.5, 35.3, 1.78);
+        let on = |deg: f64, r: f64| Point::new(r * cos(to_radians(deg)), -r * sin(to_radians(deg)));
+        let t0 = to_radians(60.0);
+        let (u, v) = (Point::new(sin(t0), cos(t0)), Point::new(cos(t0), -sin(t0)));
+        let base = on(60.0, r_out) - u * half + v * 0.1;
+        let cone = [
+            (-0.22, -0.10),
+            (-0.06, -0.08),
+            (0.0, 0.0),
+            (-0.03, 0.155),
+            (-0.17, 0.41),
+            (-1.72, 2.98),
+            (-1.24, 5.01),
+            (0.16, 8.71),
+            (1.75, 11.94),
+            (2.32, 11.64),
+            (3.89, 7.54),
+            (5.37, 3.55),
+            (4.94, 2.32),
+            (3.97, 0.73),
+            (3.57, 0.05),
+            (3.566, 0.0),
+            (3.598, -0.038),
+            (3.785, -0.103),
+        ];
+        let side = (half + 0.4) / r_out * 180.0 / std::f64::consts::PI;
+        let arc = |from: f64, to: f64, r: f64| (0..=40).map(move |k| on(from + (to - from) * k as f64 / 40.0, r));
+        let mut ring: Vec<Point> = arc(170.0, 60.0 + side, r_out).collect();
+        ring.extend(cone.iter().map(|&(x, y)| base + u * x + v * y));
+        ring.extend(arc(60.0 - side, 10.0, r_out));
+        ring.extend(arc(10.0, 170.0, r_in));
+        ring
+    }
+
+    /// The finial of a tester's umbrella (the audit of P24): the cone became
+    /// a column with its last stitches in a fan to one corner, and the arc
+    /// under it two columns that went into the cone. Now the arc is one
+    /// column under the cone, and the stitches of the cone do not fan.
+    #[test]
+    fn a_cone_on_a_thin_arc_is_a_column_on_a_column() {
+        let kind = ObjectKind::Fill {
+            outer: Path::polygon(&finial()),
+            holes: Vec::new(),
+            params: Default::default(),
+        };
+        let made = convert(&kind, ConvertTo::Satin, &CurrentProperties::default(), 0.0).expect("columns");
+        let satins: Vec<&emb_model::SatinGeometry> = made
+            .iter()
+            .filter_map(|k| match k {
+                ObjectKind::Satin { geometry, .. } => Some(geometry),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(satins.len(), 2, "{made:?}");
+        // One column goes the length of the arc (72 mm).
+        let long = satins
+            .iter()
+            .filter_map(|g| g.rail_a.control_bbox().zip(g.rail_b.control_bbox()))
+            .map(|(a, b)| a.union(b).width())
+            .fold(0.0, f64::max);
+        assert!(long > 70.0, "{long}");
+        // No pairs across a column cross.
+        for g in &satins {
+            let c = emb_stitch::satin::Column::new(g).unwrap();
+            let pairs = c.pairs(0.3);
+            let crossing = pairs
+                .windows(2)
+                .filter(|w| emb_stitch::satin::pairs_cross(w[0], w[1]))
+                .count();
+            assert_eq!(crossing, 0);
+        }
+    }
+
     #[test]
     fn holes_regions_and_line_art() {
         let current = CurrentProperties::default();

@@ -637,10 +637,12 @@ fn strokes_of(found: &FoundLetter, cap: f64, split: Option<Split>) -> InUnits {
         .iter()
         .map(|r| r.iter().map(|&p| (p - base) * u).collect())
         .collect();
+    // Shapes are not letters: a wide stroke can end on a thin one (the
+    // wide bridges of the split, kept if no worse).
     let shapes = match split {
-        Some(split) => GlyphShapes::with_split(&in_units, UNITS_CAP, split),
+        Some(split) => GlyphShapes::with_split_wide(&in_units, UNITS_CAP, split, true),
         None => {
-            let notches = GlyphShapes::with_split(&in_units, UNITS_CAP, Split::Notches);
+            let notches = GlyphShapes::with_split_wide(&in_units, UNITS_CAP, Split::Notches, true);
             let off = GlyphShapes::with_split(&in_units, UNITS_CAP, Split::Off);
             let (with, without) = (notches.faults(UNITS_CAP), off.faults(UNITS_CAP));
             if without < OFF_PART * with && without + OFF_LESS <= with {

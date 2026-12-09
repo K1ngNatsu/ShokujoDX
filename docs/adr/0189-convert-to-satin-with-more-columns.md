@@ -98,3 +98,38 @@ ADR 0145). The travel runs of the route are plain running objects with
 the trim settings of the design. The command runs on the screen thread;
 the limits keep it short (the probe: no case over 1 s). A background job
 is open work.
+
+## Wide bridges (2026-12-09, a report of the tester)
+
+The tip of an umbrella (a cone with a base 3.6 mm wide on an arc 1.5 mm
+wide) became three columns: the cone with its last stitches in a fan to
+one corner of its base, and the two halves of the arc, which went into
+the triangle under the cone. Lettering from shapes made the same. The
+bridge across the base of the cone is the cut that it needs, but a
+bridge of a letter is at most `BRIDGE_MAX` (1.3) typical widths long,
+and the base is 2.4 widths.
+
+**Decision.** Shapes that are not letters get wide bridges
+(`split::split_with` with `wide`, `stroke::strokes_split_wide`,
+`GlyphShapes::with_split_wide`; `shape_letters::strokes_of` asks for
+them for Convert to Satin and for lettering from shapes):
+
+- A wide bridge is at most `WIDE_MAX` (4) typical widths long.
+- The stroke that ends on it is about as wide as it (`wide_end`: half
+  the length of the bridge into the stroke, the shape along the bridge
+  is at least `WIDE_PART` of its length). Where two strokes meet, the
+  gap between them is not a wide stroke.
+- The directions of the outline at its ends are measured over half a
+  typical width (`WIDE_SPAN`), not over the span of the corners of
+  letters: the corners at the base of the cone are round, and over a
+  short span they were 43° off the edge of the arc.
+- As the other optional links, the shapes keep a wide bridge only if
+  `glyph::split_faults` is no worse with it.
+
+Fonts do not get wide bridges, so the fonts of the program and the
+letter benches do not change. The shapes bench (`emb-cli letter-faults
+--shapes`) gives the numbers of P23 again, and of the 51 shapes of the
+tester's design, only the umbrella tip changes: two columns, 99.9 %
+cover in place of 98.8 %
+(`a_cone_on_a_thin_arc_is_a_column_on_a_column`,
+`a_wide_stroke_on_a_thin_one_gets_a_wide_bridge`).
