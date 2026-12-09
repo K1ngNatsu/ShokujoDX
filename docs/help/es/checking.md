@@ -108,7 +108,8 @@ propia superficie: la tela de aplique con su trama y un borde cortado, los
 diamantes de imitación con facetas que reciben la luz, los agujeros del
 calado, ninguna tela bajo el encaje, el relleno bajo un relleno trapunto
 y, en un acolchado, la guata entre las líneas de puntadas. El hilo
-metálico tiene pequeños destellos con mucho zoom. **Luces apagadas**
+metálico tiene destellos a lo largo de la torsión del hilo con mucho
+zoom. **Luces apagadas**
 muestra una habitación oscura: solo se ve el hilo fosforescente, con su
 propia luz. El programa hace
 la superficie por partes mientras trabaja; una parte que aún no está

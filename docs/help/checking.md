@@ -105,7 +105,7 @@ is not thread has its own surface: appliqué fabric with its weave and a
 cut edge, rhinestones with facets that take the light, the holes of
 cutwork, no fabric under lace, padding under a trapunto fill, and on a
 quilt the batting between the lines of stitches. Metallic thread has
-small glints at a large zoom. **Lights off** shows a dark room: only
+glints along the twist of the thread at a large zoom. **Lights off** shows a dark room: only
 glow-in-the-dark thread shows, in its own light. The
 program makes the surface in parts while you
 work; a part that is not ready yet shows the faster look for a moment.

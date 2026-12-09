@@ -58,9 +58,18 @@ The plan asks for each of these to look as it does on a sew-out.
 - **Puff**: the foam under a stitch rises round from `FOAM_EDGE_MM` after
   each needle point in 0.8 mm, so a column is round across; the cap
   stitches (ADR 0050) are short and close the ends lower.
-- **Metallic thread**: at 6 pixels for each mm and more, small glints of
-  the foil (a place each 0.12 mm, about half of them, each turned at
-  random up to ±34°), so they change with the light.
+- **Metallic thread**: glints of the foil on the crests of the twist
+  (the plies of the surface: the crest to the power 6, in a lobe round
+  the direction of the foil, on the band of the highlight), so they are
+  narrow bands slanted across the thread and change with the light. A
+  zoom level under 8 pixels for each mm has the mean of the plies, so its
+  glints are even, with the mean of the crest (0.170); the crests show
+  from 8 and fully from 16 pixels for each mm, so the mean light does not
+  change with the zoom (test
+  `the_glints_of_metallic_thread_keep_the_mean_light`). Changed on
+  2026-12-09 (a report of a tester): the glints were on a fixed grid of
+  squares of 0.12 mm, each on or off, so at a large zoom they were
+  squares of white pixels over the stitches.
 - **Lights off** (`Lighting::lights_off`, View > Thread Look > Lights
   off): the light of a dark room (4 %) on all but glow thread, which shows
   in its own color as its own light. The fabric of the canvas is dark too.

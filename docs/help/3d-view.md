@@ -35,8 +35,8 @@ library and the thumbnails of the file manager) have the same look.
 
 Each thread has a **Kind** and a **Weight** (the Threads panel, see
 [Colors and threads](colors-and-threads)). Rayon shines more than
-polyester, cotton and wool are matte, metallic thread has small glints
-when you zoom in, and glow-in-the-dark thread shows in its own light
+polyester, cotton and wool are matte, metallic thread has glints along
+the twist of the thread when you zoom in, and glow-in-the-dark thread shows in its own light
 with **Lights off**. A 60 weight thread is thinner than a 40 weight
 thread.
 

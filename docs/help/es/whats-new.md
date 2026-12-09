@@ -56,7 +56,8 @@ extremo a extremo; antes, sus extremos no tenían puntadas y las puntadas
 se cruzaban en una curva cerrada. **Guardar como** no escribe sobre el archivo de otra
 pestaña. La vista dividida de **Comparar 3D** se cierra con la × de su
 pestaña o con un segundo clic en **Comparar 3D**, y el lienzo recupera su
-aspecto.
+aspecto. En la vista 3D, los destellos del hilo metálico siguen la torsión
+del hilo. Antes, con mucho zoom eran pequeños cuadrados blancos.
 
 ## Versión 0.7.1
 

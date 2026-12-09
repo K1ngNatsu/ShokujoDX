@@ -56,6 +56,9 @@ Stiche kreuzten sich an einer scharfen Biegung. **Speichern unter** schreibt nic
 über die Datei eines anderen Tabs. Die geteilte Ansicht von **3D
 vergleichen** schließt mit dem × ihres Tabs oder einem zweiten Klick auf
 **3D vergleichen**, und die Arbeitsfläche bekommt ihre Ansicht zurück.
+In der 3D-Ansicht liegen die Glanzpunkte von Metallgarn entlang der
+Drehung des Garns. Vorher waren sie bei großem Zoom kleine weiße
+Quadrate.
 
 ## Version 0.7.1
 

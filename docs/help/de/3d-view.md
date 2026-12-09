@@ -38,7 +38,7 @@ und die Miniaturbilder im Dateimanager), haben die gleiche Ansicht.
 Jedes Garn hat eine **Art** und eine **Stärke** (das Garnfeld, siehe
 [Farben und Garne](colors-and-threads)). Rayon glänzt mehr als
 Polyester, Baumwolle und Wolle sind matt, Metallgarn hat beim
-Hineinzoomen kleine Glanzpunkte, und nachtleuchtendes Garn ist mit
+Hineinzoomen Glanzpunkte entlang der Drehung des Garns, und nachtleuchtendes Garn ist mit
 **Licht aus** in seinem eigenen Licht zu sehen. Ein Garn der Stärke 60
 ist dünner als ein Garn der Stärke 40.
 

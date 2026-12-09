@@ -53,7 +53,8 @@ end to end; before, its ends had no stitches and the stitches crossed at
 a sharp bend. **Save As** does not write over the file
 of another tab. The split view of **Compare 3D** closes with the × of
 its tab or a second click of **Compare 3D**, and the canvas gets its look
-back.
+back. In the 3D view, the glints of metallic thread are along the twist
+of the thread. Before, at a large zoom they were small white squares.
 
 ## Version 0.7.1
 

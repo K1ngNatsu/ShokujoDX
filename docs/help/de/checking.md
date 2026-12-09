@@ -113,7 +113,8 @@ Was kein Garn ist, hat seine eigene Oberfläche: Applikationsstoff mit
 seiner Webart und einer Schnittkante, Strasssteine mit Facetten, die das
 Licht fangen, die Löcher von Cutwork, kein Stoff unter Spitze, Polster
 unter einer Trapunto-Füllung und auf einem Quilt das Vlies zwischen den
-Stichlinien. Metallgarn hat bei großem Zoom kleine Glanzpunkte. **Licht
+Stichlinien. Metallgarn hat bei großem Zoom Glanzpunkte entlang der
+Drehung des Garns. **Licht
 aus** zeigt einen dunklen Raum: Nur nachtleuchtendes Garn ist zu sehen,
 in seinem eigenen Licht.
 Das Programm macht die Oberfläche in

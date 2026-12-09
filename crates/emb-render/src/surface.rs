@@ -153,7 +153,7 @@ const MAX_CHANGE_SQUARES: usize = 1_000_000;
 const VARY_WIDTH: f64 = 0.06;
 const VARY_BRIGHTNESS: f64 = 0.04;
 /// The length of one turn of the plies along a thread, mm.
-const PLY_PITCH_MM: f64 = 0.35;
+pub(crate) const PLY_PITCH_MM: f64 = 0.35;
 /// The gaps: a pixel lower than the mean of the heights round it (in this
 /// radius, mm) is darker, up to `GAP_DARK` at `GAP_DEPTH_MM` lower.
 const GAP_RADIUS_MM: f64 = 0.3;

@@ -39,7 +39,7 @@ y las miniaturas del explorador de archivos) tienen el mismo aspecto.
 Cada hilo tiene un **Tipo** y un **Grosor** (el panel Hilos, consulte
 [Colores e hilos](colors-and-threads)). El rayón brilla más que el
 poliéster, el algodón y la lana son mates, el hilo metálico tiene
-pequeños destellos al acercar el zoom y el hilo fosforescente se ve con
+destellos a lo largo de la torsión del hilo al acercar el zoom y el hilo fosforescente se ve con
 su propia luz con **Luces apagadas**. Un hilo del 60 es más fino que un
 hilo del 40.
 
