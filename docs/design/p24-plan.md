@@ -1,0 +1,161 @@
+# Plan: the reports of 2026-12-09 (phase P24)
+
+Date: 2026-12-09 · Status: Proposed (the owner decides). Milestone 1
+(the bug) is done in software.
+
+## Goal
+
+On 2026-12-09 the owner and a friend compared ShokujoDX with the
+consumer reference product (the friend has it) on one logo: an SVG file
+of an umbrella with ribbons and three kanji, and the DST file that the
+reference product made from it. A second friend tested the program at
+home. They reported five points:
+
+1. **Heights in the 3D view.** The pictures of the reference product
+   show clearly where the stitches are high, with no tilt view. (The
+   tilt view needs more work too; the owner put it for later.)
+2. **Stitches outside the outline in the 3D view.** After Convert, the
+   3D view shows the stitches past the outline of the SVG shapes. The
+   sew-out is nearer to the outline, and its stitches rise a little.
+   The view must show the heights and the outlines as they sew.
+3. **Convert to Satin for shapes that are not one smooth column**, as
+   the ribbons at the top of the umbrella.
+4. **A bug:** the question "File Changed" came after each save.
+5. **Machine files:** Recognize Objects must find the areas and the
+   stitch types of a DST file better. The tester's DST opened as a
+   mess, but it showed what the stitches do.
+
+The files of the testers are not in the repository: the design is the
+design of a tester, and the DST file is an output of a closed-source
+program (rule 3). The probe of this phase reads them from a folder (see
+"Measures").
+
+## Measures of 2026-12-09
+
+The SVG scaled to 100 mm (the size of the DST), with the current
+settings, and the DST as it is.
+
+- **Convert to Satin.** The SVG has 51 shapes. Convert to Satin makes a
+  column for 25 and nothing for 26: they stay fills. The 26 are the red
+  ribbons with their bows, the parts of the canopy and most strokes of
+  the kanji. Each is more than one column (a ribbon with a bow, a
+  stroke with a hook), so the check of the one column fails
+  (`vector::sews_well`), and `vector::rebuild` keeps the fill.
+- **The outline in the 3D view.** On the columns, the ends of the
+  stitches show as round beads up to about 0.4 mm outside the outline.
+  Two causes: the pull compensation of satin (0.2 mm by default), and
+  the end of a stitch in the view, which is round and goes half the
+  width of the thread past the needle point. On the fabric, the thread
+  goes down into the needle hole, and the fabric pulls the column in
+  (the pull compensation is there to cancel that pull). Thus the
+  sew-out is near the outline.
+- **Heights.** In the 3D pictures, black thread shows as a mid gray, and
+  a satin column and a fill show almost the same height. The pictures
+  of the reference product show each satin stitch round, with a light
+  top and dark edges, and a dark line between the stitches.
+- **The DST.** 10,112 records in 250 parts: 9,332 stitches in columns,
+  603 in rows, 95 in runs. The reference product shows the black canopy
+  as a tatami fill, but the parts finder calls most of it columns: the
+  rows of a fill in a narrow place have one stitch each, as the stitches
+  of a column. Recognize Objects makes 132 satin columns, 5 fills, 95
+  runs and 22 stitch objects; sewn again, they have gaps and wrong
+  shapes (the point at the top of the umbrella, the parts of the
+  canopy).
+
+## Milestone 1: the question after each save (done 2026-12-09)
+
+**Cause.** The program keeps the modification time of the file that it
+opens or saves, and asks when the time on the disk is not the same. On
+a network drive, in a folder that a cloud service keeps in step, or on
+some USB sticks, the system gives the file a time a little after the
+save. Each save of the program then looked like the save of another
+program.
+
+**Fix.** The program also keeps a hash of the contents of the file
+(`file_watch::contents`). When the time changes and the contents are the
+same, the new time is the known one, with no question.
+
+**Exit test.** `a_new_time_with_the_same_contents_gets_no_question`; the
+tester saves on his computer with no question.
+
+## Milestone 2: the 3D view shows the sew-out
+
+- The end of a stitch is at its needle point: the thread goes down into
+  the hole, so it has no round end past the needle point.
+- The pull of the fabric: across the stitches of a column and of the
+  rows of a fill, the needle points move in by the pull of the fabric
+  of the design (a value for each fabric preset). The pull compensation
+  of the object cancels it, so a column with the right pull
+  compensation shows on its outline. The needle points of the stitch
+  file do not change; only the view and the pictures move the thread.
+  View > Needle Points still shows the needle points of the file.
+- A column rises at its middle and goes down at its sides, as a sewn
+  column does.
+
+**Exit test.** The probe: the tester's SVG converted at 100 mm. The area
+of thread more than 0.1 mm outside the outlines goes down by most of
+its value now (the number of now is the first number of the milestone).
+The view bench (`tests/view_bench.rs`) gets new pictures, with a note in
+the commit message. The owner compares the view with the picture of the
+friend and with a sew-out.
+
+## Milestone 3: heights that show
+
+- A thread is round: its top is light and its sides are dark, at each
+  zoom, so a satin column shows each stitch.
+- The lines between the stitches and the edges of a raised area get
+  more shade (the light that the threads next to them stop).
+- Dark threads keep their color: black shows black, with light only on
+  the top of each thread.
+- A satin column on top of a fill shows higher than the fill.
+
+**Exit test.** Numbers of the view bench: the difference of brightness
+between the top and the side of a satin stitch, the brightness of a
+black thread, the shade at the edge of a column on a fill. The owner
+compares the tester's design with the pictures of the friend.
+
+## Milestone 4: Convert to Satin with more than one column
+
+Convert to Satin cuts a shape that is not one column into strokes with
+the stroke finder of lettering (the split of ADR 0152, the stroke
+finder, the ends of ADR 0154), as Lettering from Shapes does (ADR 0182).
+Each stroke becomes a satin column (or a run where it is narrow, or a
+satin fill where it is too wide for a column), and the route of
+ADR 0144 gives the columns an order with few trims. A shape that one
+column sews well stays one column.
+
+**Exit test.** The probe: of the 51 shapes of the tester's SVG, each
+shape becomes satin (now 25), the columns cover at least 95 % of each
+shape, and no stitch is more than the pull compensation outside it.
+The corpus gets a design with such shapes (a ribbon with a bow, a
+stroke with a hook) made in the program.
+
+## Milestone 5: Recognize Objects for machine files
+
+- Rows and columns: a part with one stitch for each row is rows (a
+  fill) when the rows go on in the same direction into the rows of a
+  wider place, or when the needle points make the steps of a tatami
+  (the ends of the stitches of rows next to each other are offset).
+  Else it is a column.
+- The areas of a fill: the rows of one area are one fill, with its
+  holes, also when the fill goes round a column.
+- Fewer stitch objects: a part that is not a run, a column or rows
+  becomes stitches only when no object sews it near enough.
+- The Recognize Objects window shows each area in the color of its kind
+  before Accept.
+
+**Exit test.** The test `tests/parts.rs` keeps its numbers. The tester's
+DST: the canopy is a fill, the ribbons, the handle and the kanji are
+columns, and the recognized objects, sewn again, cover the area of the
+file with less than 5 % difference.
+
+## Later
+
+The tilt view (the owner: later).
+
+## The order
+
+Milestone 1 is done. Then Milestone 2 and Milestone 3 (the same part of
+the program: the surface and its light), so the friend can compare the
+same files again; then Milestone 4; then Milestone 5. Each milestone
+ends with the pictures of the probe for the owner.
