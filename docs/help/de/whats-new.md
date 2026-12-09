@@ -50,7 +50,9 @@ getrennten Teil einer Form um, und ein verknüpftes Teil in der Auswahl
 hält es nicht mehr an. Ein breiter Teil auf einer dünnen Linie (die
 Spitze eines Schirms auf seinem Bogen) wird eine Säule auf einer Säule,
 auch in **Schrift aus Formen**; vorher gingen seine Stiche in einem
-Fächer, und die Linie brach unter ihm. **Speichern unter** schreibt nicht
+Fächer, und die Linie brach unter ihm. Eine dünne Wellenlinie wird eine
+Säule von Ende zu Ende; vorher hatten ihre Enden keine Stiche, und die
+Stiche kreuzten sich an einer scharfen Biegung. **Speichern unter** schreibt nicht
 über die Datei eines anderen Tabs.
 
 ## Version 0.7.1

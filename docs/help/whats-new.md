@@ -48,7 +48,9 @@ Satin** keeps the holes of a shape, converts each separate part of a
 shape, and a linked piece in the selection does not stop it. A wide part
 on a thin line (the tip of an umbrella on its arc) becomes a column on a
 column, also in **Lettering from Shapes**; before, its stitches went in a
-fan and the line broke under it. **Save As** does not write over the file
+fan and the line broke under it. A thin wavy line becomes one column from
+end to end; before, its ends had no stitches and the stitches crossed at
+a sharp bend. **Save As** does not write over the file
 of another tab.
 
 ## Version 0.7.1

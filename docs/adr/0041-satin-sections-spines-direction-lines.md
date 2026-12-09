@@ -93,3 +93,8 @@ nine dots) found the causes:
   stitches outside, a width ratio of 3, 90 % cover). A sew-out on the
   reference machine must confirm the result; the fill with the satin
   stitch type is the safe choice when a column fails the test.
+- 2026-12-09 (a report of a tester, ADR 0189 "One column of a thin wavy
+  line"): the points of the first line of middles are at most half the
+  typical width of the shape apart (not 1 mm), so the moving mean of the
+  spine stays in a thin shape; a pair of the quality test that lies along
+  the outline (the edge of a flat end) is not outside.

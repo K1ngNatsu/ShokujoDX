@@ -133,3 +133,37 @@ tester's design, only the umbrella tip changes: two columns, 99.9 %
 cover in place of 98.8 %
 (`a_cone_on_a_thin_arc_is_a_column_on_a_column`,
 `a_wide_stroke_on_a_thin_one_gets_a_wide_bridge`).
+
+## One column of a thin wavy line (2026-12-09, a report of the tester)
+
+A wavy line 0.66 mm wide (the scalloped edge under a ribbon) became one
+column with no stitches at its two ends (1.5 mm and 0.8 mm), and the
+stitches crossed at a sharp bend. The one column comes from
+`vector::turning_column`: the rails are the outline between the first and
+the last line across the spine (`spine::cross_lines`). The spine had a
+point for each mm and a moving mean over five points: over waves 5 mm
+long, the mean went across the waves, the spine left the shape, and its
+ends were on a side of the line, not at its ends.
+
+**Decision.**
+
+- The points of the spine are at most half the typical width
+  (2 area / edge) apart (`spine::middles`), so the mean stays in the shape.
+  Only Convert uses `spine::spine`.
+- A column made from a shape goes on to the ends of the shape
+  (`SatinGeometry::from_outline_to_ends`): where the outline goes on more
+  than `END_GAP_MM` (0.5 mm) beyond the first or the last line, a new line
+  is the edge of a flat or a slanted end (between the corners where the
+  outline turns more than 60° from the way out, `END_TURN_COS`), or a line
+  `END_TIP_MM` (0.05 mm) in from the point of a pointed or a round end.
+  `turning_column` uses it if the column sews well, else the column of
+  before. The turning tool of the user keeps `from_outline`: the user's
+  first and last lines are the ends.
+- `sews_well` does not count a pair along the outline (the edge of a flat
+  end) as outside.
+
+Of the 51 shapes of the tester's design, the wavy line now sews from end
+to end, and the lowest cover of a converted shape went from 93.8 % to
+96.5 % (`the_spine_of_a_thin_wavy_band_follows_its_waves`,
+`a_column_from_a_shape_goes_on_to_its_ends`,
+`a_thin_wavy_band_is_one_column_from_point_to_point`).

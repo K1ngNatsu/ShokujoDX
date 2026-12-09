@@ -226,9 +226,16 @@ fn turning_column(outline: &Path, ring: &[Point]) -> Option<SatinGeometry> {
     if lines.len() < 2 {
         return None;
     }
-    let g = SatinGeometry::from_outline(outline, &lines)?;
     let shape = region::ring_signed_area(ring).abs();
-    sews_well(&g, &rings, Some(shape)).then_some(g)
+    // The column goes on to the ends of the shape; else (if that does not
+    // sew well) it ends at the first and the last line.
+    [
+        SatinGeometry::from_outline_to_ends(outline, &lines),
+        SatinGeometry::from_outline(outline, &lines),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|g| sews_well(g, &rings, Some(shape)))
 }
 
 /// A ring column round the hole of a shape with one hole: rail A is the
@@ -346,7 +353,13 @@ fn sews_well(g: &SatinGeometry, rings: &[Vec<Point>], area: Option<f64>) -> bool
         }
     }
     rungs.push((la, lb));
-    let inside = |p: Point| rings.iter().filter(|r| region::ring_contains(r, p)).count() % 2 == 1;
+    // A pair along the outline (the edge of a flat end) is not outside.
+    let on_outline = |p: Point| {
+        rings
+            .iter()
+            .any(|r| (0..r.len()).any(|i| p.distance_to_segment(r[i], r[(i + 1) % r.len()]) < 1e-6))
+    };
+    let inside = |p: Point| rings.iter().filter(|r| region::ring_contains(r, p)).count() % 2 == 1 || on_outline(p);
     let crosses_edge = |p: Point, q: Point| {
         rings
             .iter()
@@ -525,6 +538,55 @@ mod tests {
 
     fn p(x: f64, y: f64) -> Point {
         Point::new(x, y)
+    }
+
+    /// A wavy band (a tester's thin line, the audit of P24): the middle line
+    /// y = 1.5 sin(2 pi x / 5) for x from 0 to 20, 0.66 mm wide, with a point
+    /// 1.5 mm out at each end (at (-1.5, 0) and (21.5, 0)).
+    fn wave_band() -> Vec<Point> {
+        use std::f64::consts::PI;
+        let n: usize = 240;
+        let mid = |k: usize| {
+            let x = 20.0 * k as f64 / n as f64;
+            Point::new(x, 1.5 * emb_geom::math::sin(2.0 * PI * x / 5.0))
+        };
+        let side = |s: f64| -> Vec<Point> {
+            (0..=n)
+                .map(|k| {
+                    let (a, b) = (mid(k.saturating_sub(1)), mid((k + 1).min(n)));
+                    let d = (b - a).normalized().unwrap();
+                    mid(k) + Point::new(-d.y, d.x) * (0.33 * s)
+                })
+                .collect()
+        };
+        let mut ring = vec![Point::new(-1.5, 0.0)];
+        ring.extend(side(1.0));
+        ring.push(Point::new(21.5, 0.0));
+        ring.extend(side(-1.0).into_iter().rev());
+        ring
+    }
+
+    /// Convert to Satin of a thin wavy band: one column from point to point.
+    /// (A tester's wavy line lost both ends: the column stopped 1.6 mm from
+    /// each point.)
+    #[test]
+    fn a_thin_wavy_band_is_one_column_from_point_to_point() {
+        let fill = ObjectKind::Fill {
+            outer: Path::polygon(&wave_band()),
+            holes: Vec::new(),
+            params: crate::FillParams::default(),
+        };
+        let made = rebuild(&fill, ConvertTo::Satin, &CurrentProperties::default()).unwrap();
+        let [ObjectKind::Satin { geometry, .. }] = made.as_slice() else {
+            panic!("{made:?}")
+        };
+        let rail = |p: &Path| p.flatten(0.05).into_iter().next().unwrap().points;
+        let (a, b) = (rail(&geometry.rail_a), rail(&geometry.rail_b));
+        let ends = [a[0], a[a.len() - 1], b[0], b[b.len() - 1]];
+        for tip in [p(-1.5, 0.0), p(21.5, 0.0)] {
+            let near = ends.iter().map(|e| e.distance(tip)).fold(f64::INFINITY, f64::min);
+            assert!(near < 0.4, "the column ends {near:.2} mm from {tip:?}");
+        }
     }
 
     fn ring() -> Path {

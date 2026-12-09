@@ -431,8 +431,18 @@ fn middles(ring: &[Point], ia: usize, ib: usize) -> Option<Vec<(Point, f64)>> {
     if l1 <= 0.0 || l2 <= 0.0 {
         return None;
     }
-    // About one point for each mm of the longer side.
-    let count = (l1.max(l2).round() as usize).clamp(16, MAX_POINTS);
+    // About one point for each mm of the longer side, or for each half of
+    // the typical width (2 area / edge) of a narrower shape: the moving mean
+    // of [`smooth`] (five points) stays in the shape. (A tester's wavy line
+    // 0.66 mm wide lost its waves: the mean of 5 mm went across them, and
+    // the spine stopped on a side, 1.5 mm from the end.)
+    let width = 2.0 * crate::region::ring_signed_area(ring).abs() / (l1 + l2);
+    let step = (0.5 * width).min(1.0);
+    let count = if step > 0.0 {
+        ((l1.max(l2) / step).round() as usize).clamp(16, MAX_POINTS)
+    } else {
+        16
+    };
     let at = |s: &[Point], l: f64, f: f64| -> Point {
         let mut left = l * f;
         for w in s.windows(2) {
@@ -493,6 +503,57 @@ mod tests {
         let mut ring = arc(30.0, 40.0, 320.0);
         ring.extend(arc(20.0, 320.0, 40.0));
         ring
+    }
+
+    /// A wavy band (a tester's thin line, the audit of P24): the middle line
+    /// y = 1.5 sin(2 pi x / 5) for x from 0 to 20, 0.66 mm wide, with a point
+    /// 1.5 mm out at each end (at (-1.5, 0) and (21.5, 0)).
+    fn wave_band() -> Vec<Point> {
+        use std::f64::consts::PI;
+        let n: usize = 240;
+        let mid = |k: usize| {
+            let x = 20.0 * k as f64 / n as f64;
+            Point::new(x, 1.5 * crate::math::sin(2.0 * PI * x / 5.0))
+        };
+        let side = |s: f64| -> Vec<Point> {
+            (0..=n)
+                .map(|k| {
+                    let (a, b) = (mid(k.saturating_sub(1)), mid((k + 1).min(n)));
+                    let d = (b - a).normalized().unwrap();
+                    mid(k) + Point::new(-d.y, d.x) * (0.33 * s)
+                })
+                .collect()
+        };
+        let mut ring = vec![Point::new(-1.5, 0.0)];
+        ring.extend(side(1.0));
+        ring.push(Point::new(21.5, 0.0));
+        ring.extend(side(-1.0).into_iter().rev());
+        ring
+    }
+
+    /// The spine of a thin wavy band follows its waves and goes from point
+    /// to point. (With a point for each mm, the moving mean went across the
+    /// waves: the spine left the band and stopped 1.6 mm from each point.)
+    #[test]
+    fn the_spine_of_a_thin_wavy_band_follows_its_waves() {
+        let ring = wave_band();
+        let s = spine(&ring).unwrap();
+        let ends = [s[0], s[s.len() - 1]];
+        assert!(ends.iter().any(|p| p.distance(Point::new(-1.5, 0.0)) < 0.2), "{ends:?}");
+        assert!(ends.iter().any(|p| p.distance(Point::new(21.5, 0.0)) < 0.2), "{ends:?}");
+        // Each point is in the band, or on its outline (the ends).
+        let edge = |p: Point| {
+            (0..ring.len())
+                .map(|i| p.distance_to_segment(ring[i], ring[(i + 1) % ring.len()]))
+                .fold(f64::INFINITY, f64::min)
+        };
+        let rings = [ring.clone()];
+        let out: Vec<(Point, f64)> = s
+            .iter()
+            .filter(|&&p| !rings_contain(&rings, p))
+            .map(|&p| (p, edge(p)))
+            .collect();
+        assert!(out.iter().all(|o| o.1 < 0.05), "{out:?}");
     }
 
     #[test]

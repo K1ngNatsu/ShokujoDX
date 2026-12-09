@@ -51,7 +51,9 @@ parte separada de una forma, y una pieza vinculada en la selección ya no
 lo detiene. Una parte ancha sobre una línea fina (la punta de un paraguas
 sobre su arco) se convierte en una columna sobre una columna, también en
 **Letras desde formas**; antes, sus puntadas iban en abanico y la línea se
-cortaba debajo. **Guardar como** no escribe sobre el archivo de otra
+cortaba debajo. Una línea ondulada fina se convierte en una columna de
+extremo a extremo; antes, sus extremos no tenían puntadas y las puntadas
+se cruzaban en una curva cerrada. **Guardar como** no escribe sobre el archivo de otra
 pestaña.
 
 ## Versión 0.7.1
