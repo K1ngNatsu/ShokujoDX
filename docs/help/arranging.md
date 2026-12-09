@@ -80,7 +80,8 @@ trim takes time.
 
 - **Fewer Color Changes** merges blocks of one color where no overlapping
   object is in the way. What is on top stays on top. The Sequence panel
-  has the same command (**Merge colors**).
+  has the same command (**Merge colors**), with the number of color
+  changes that it removes.
 - **Group by Color**: the fewest color changes. It can put an object
   below one that covered it, so check the design after.
 - **Shortest Order** sews the objects of each color nearest first, so the

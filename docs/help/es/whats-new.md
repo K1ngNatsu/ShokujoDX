@@ -18,6 +18,10 @@ columna con la compensación de tiro normal queda en su contorno. Cada
 hilo es redondo: una banda clara arriba y lados oscuros, así que se ven
 las puntadas y las partes altas, y el hilo negro queda negro.
 
+**Sombreado suave en la vista 3D.** Una puntada se curva sobre los hilos
+que tiene debajo, como un hilo real. La luz cambia suavemente a lo ancho
+de un satén, sin una línea donde empieza la sombra.
+
 **A satén para formas de varios trazos.** Una forma que una sola columna
 no cose bien (una cinta con un lazo, un trazo con un gancho) se convierte
 en una columna para cada uno de sus trazos, en un orden con pocos cortes.
@@ -28,12 +32,19 @@ las filas cortas de un relleno (una o dos puntadas cada una, como un
 satén) pasan a ser un relleno cuando sus puntos de aguja están en la
 cuadrícula del relleno. El extremo ancho de una columna fina queda en su
 satén, y unas puntadas dentro de un objeto van con él. La ventana muestra
-las puntadas del archivo en el color del tipo en que se convierten.
+las puntadas del archivo en el color del tipo en que se convierten. Una
+estrella de puntadas alrededor de un punto (el nudo de una borla) queda
+como puntadas, y una columna corta al final de otra columna es una
+columna propia. El menú contextual de un objeto de puntadas tiene
+**Reconocer objetos**.
 
 **Correcciones.** En una unidad de red o en una carpeta que un servicio
 en la nube sincroniza, cada vez que guardaba, el programa preguntaba si
 otro programa había guardado el archivo. Ahora el programa compara el
-contenido del archivo.
+contenido del archivo. **Fusionar colores** en el panel de secuencia no
+hacía nada en un diseño de muchas formas, porque comparaba los cuadros de
+los objetos. Ahora compara sus áreas, y su número es el número de cambios
+de color que quita.
 
 ## Versión 0.7.1
 

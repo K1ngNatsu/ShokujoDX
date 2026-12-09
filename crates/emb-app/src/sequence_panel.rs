@@ -122,7 +122,14 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
 
 fn toolbar(ui: &mut egui::Ui, st: &mut AppState, design: &Design) {
     let blocks = design.color_blocks().len();
-    let avoidable = design.avoidable_color_changes();
+    // The color changes that Merge Colors removes (the testers of P24: the
+    // button counted color changes that it could not remove). It is made
+    // again after a change, not during a drag.
+    let state = st.doc.state_id();
+    if st.mergeable.is_none_or(|(s, _)| s != state) && !ui.input(|i| i.pointer.any_down()) {
+        st.mergeable = Some((state, design.mergeable_color_changes()));
+    }
+    let avoidable = st.mergeable.map_or(0, |(_, n)| n);
     ui.horizontal_wrapped(|ui| {
         ui.label(crate::i18n::fill(
             "{} objects · {} color change{}",
@@ -769,6 +776,67 @@ mod tests {
         assert_eq!(st.doc.undo_label(), Some("Change sew order"));
         st.undo();
         assert_eq!(order(&st), before);
+    }
+
+    /// Merge Colors shows the color changes that it removes, and removes
+    /// them (the testers of P24: it showed a number and did nothing, as the
+    /// boxes of the shapes met).
+    #[test]
+    fn merge_colors_removes_the_color_changes_that_it_shows() {
+        use emb_geom::{BBox, Path, Point};
+        use emb_model::ObjectKind;
+        let mut st = state();
+        let square = |x: f64, y: f64, r: f64, hole: bool| ObjectKind::Fill {
+            outer: Path::rect(BBox::new(Point::new(x - r, y - r), Point::new(x + r, y + r))),
+            holes: if hole {
+                vec![Path::rect(BBox::new(
+                    Point::new(x - r + 2.0, y - r + 2.0),
+                    Point::new(x + r - 2.0, y + r - 2.0),
+                ))]
+            } else {
+                Vec::new()
+            },
+            params: Default::default(),
+        };
+        st.doc = emb_model::Document::new(Design::new("rings"));
+        st.doc.edit("Add", |d| {
+            let red = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+            let blue = d.add_thread("Blue", emb_model::Rgb(0, 0, 200));
+            // A red ring, a blue dot in its hole, a red ring round it; a
+            // blue dot in the hole of a red ring on top of the second ring.
+            d.add_object(red, square(0.0, 0.0, 5.0, true));
+            d.add_object(blue, square(0.0, 0.0, 1.0, false));
+            d.add_object(red, square(0.0, 0.0, 10.0, true));
+            d.add_object(blue, square(30.0, 0.0, 1.0, false));
+            d.add_object(red, square(30.0, 0.0, 1.5, false));
+        });
+        assert_eq!(st.doc.design().color_blocks().len(), 5);
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let input = |events| RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(420.0, 900.0))),
+            events,
+            ..Default::default()
+        };
+        frame(&ctx, &mut st, vec![]);
+        let mut out = ctx.run_ui(input(vec![]), |ui| {
+            egui::CentralPanel::default().show(ui, |ui| show(ui, &mut st));
+        });
+        out.textures_delta.clear();
+        let nodes = crate::test_util::reader_nodes(&out);
+        let merge: Vec<&(String, Rect)> = nodes
+            .iter()
+            .filter(|(name, _)| name.starts_with("Merge colors"))
+            .collect();
+        // Three color changes could go with no layers; one blue dot lies
+        // under a red patch, so two go.
+        assert_eq!(merge.len(), 1, "{nodes:?}");
+        assert_eq!(merge[0].0, "Merge colors (2)");
+        let p = merge[0].1.center();
+        frame(&ctx, &mut st, vec![Event::PointerMoved(p), button(p, true)]);
+        frame(&ctx, &mut st, vec![button(p, false)]);
+        assert_eq!(st.doc.design().color_blocks().len(), 3);
+        assert_eq!(st.doc.design().mergeable_color_changes(), 0);
     }
 
     /// A click on the eye of a hidden object shows it again, and does not

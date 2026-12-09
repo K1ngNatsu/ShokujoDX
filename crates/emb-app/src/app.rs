@@ -135,6 +135,9 @@ pub struct AppState {
     /// The tiles of the 3D thread look of all open designs (P18 view,
     /// Milestone 5, ADR 0126).
     pub stitch_tiles: crate::stitch_tiles::TileCache,
+    /// The number of color changes that Merge Colors removes, for the state
+    /// of the design (`Document::state_id`) where it was counted.
+    pub mergeable: Option<(u64, usize)>,
     /// The plan is older than the design (a slow plan during a drag): the
     /// canvas asks for another frame soon.
     pub plan_waits: bool,
@@ -819,6 +822,7 @@ impl AppState {
             stitch_cache: emb_stitch::StitchCache::default(),
             plan_view: None,
             stitch_tiles: Default::default(),
+            mergeable: None,
             plan_waits: false,
             plan_change: (0, std::time::Instant::now()),
             show_plan: true,

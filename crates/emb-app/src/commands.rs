@@ -383,6 +383,20 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
         }
         ui.separator();
     }
+    // Stitch objects (from a machine file): Recognize Objects (the owner's
+    // request of 2026-12-09). Only where it can be used.
+    let recognize = crate::ribbon::Cmd::RecognizeObjects;
+    if st.can(recognize, &crate::ribbon::SelInfo::of(st)) {
+        if ui
+            .button(recognize.meta().1)
+            .on_hover_text(recognize.meta().2)
+            .clicked()
+        {
+            st.run(recognize, &ctx);
+            ui.close();
+        }
+        ui.separator();
+    }
     // A sketch, or an object made from one (ADR 0076).
     if let Some(sketch) = st.selection.single().and_then(|id| st.doc.design().sketch_for(id)) {
         if item(ui, true, tr("Edit Sketch"), tr("Double-click")) {

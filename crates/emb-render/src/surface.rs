@@ -70,6 +70,15 @@ const MAX_CELLS: f64 = 16.0e6;
 pub const THICKNESS: f64 = 0.55;
 /// How far a thread goes from its needle point to its full height, mm.
 pub const RISE_MM: f64 = 0.35;
+/// A thread under tension bends round what it lies on: the taut line of a
+/// stitch is rounded with two means of the heights this far on each side,
+/// mm ([`bend`]). A thread is not a string with no stiffness: a fold in
+/// the taut line made a line of light along a column (the testers of
+/// P24).
+pub const BEND_MM: f64 = 0.3;
+/// A rounded stitch can press into the threads under it by this part of
+/// its thickness; where it would go deeper, it is lifted (with no corner).
+pub const SINK: f64 = 0.5;
 /// The foam of puff is under a stitch from this far after its needle
 /// points (the needle cuts the foam at the edge of the column), mm.
 pub const FOAM_EDGE_MM: f64 = 0.3;
@@ -375,6 +384,59 @@ fn taut(t: &[f64], under: &[f64], out: &mut Vec<f64>) {
             under[a] + (under[b] - under[a]) * (t[k] - t[a]) / (t[b] - t[a])
         };
         out.push(v);
+    }
+}
+
+/// Two means of each height of `v` and the heights `r` places or less
+/// from it, with fewer places near the ends, so the first and the last
+/// height stay and a straight part stays straight.
+fn means(v: &mut [f64], r: usize, sums: &mut Vec<f64>) {
+    let n = v.len();
+    for _ in 0..2 {
+        sums.clear();
+        sums.push(0.0);
+        for (k, x) in v.iter().enumerate() {
+            let last = sums[k];
+            sums.push(last + x);
+        }
+        for (k, x) in v.iter_mut().enumerate() {
+            let w = r.min(k).min(n - 1 - k);
+            *x = (sums[k + w + 1] - sums[k - w]) / (2 * w + 1) as f64;
+        }
+    }
+}
+
+/// Rounds the taut line `line` of a stitch over `under` (heights at equal
+/// steps, the needle points first and last) with [`means`] over `r`
+/// steps. A mean of a taut line is lower at its corners: where the stitch
+/// would then press into what is under it by more than `sink` mm, the
+/// difference is made wider (the highest of it `2 r` steps or less from
+/// each place), rounded with [`means`] and added: the lift is not less
+/// than the difference at any place (each mean is of values that are not
+/// less), and the stitch is lifted with no corner. The needle points stay at 0.
+fn bend(line: &mut [f64], under: &[f64], r: usize, sink: f64, lift: &mut Vec<f64>, sums: &mut Vec<f64>) {
+    let n = line.len();
+    if r == 0 || n < 3 {
+        return;
+    }
+    means(line, r, sums);
+    lift.clear();
+    lift.extend(line.iter().zip(under).map(|(l, u)| (u - sink - l).max(0.0)));
+    if lift.iter().all(|d| *d == 0.0) {
+        return;
+    }
+    let deep: Vec<f64> = (0..n)
+        .map(|k| {
+            lift[k.saturating_sub(2 * r)..(k + 2 * r + 1).min(n)]
+                .iter()
+                .copied()
+                .fold(0.0, f64::max)
+        })
+        .collect();
+    lift.copy_from_slice(&deep);
+    means(lift, r, sums);
+    for (l, d) in line[1..n - 1].iter_mut().zip(&lift[1..n - 1]) {
+        *l += d;
     }
 }
 
@@ -1061,6 +1123,9 @@ struct Scratch {
     under: Vec<f64>,
     ts: Vec<f64>,
     line: Vec<f64>,
+    /// The work of [`bend`].
+    lift: Vec<f64>,
+    sums: Vec<f64>,
     /// The heights of the middle line of the strand that was laid last.
     z: Vec<f32>,
 }
@@ -1107,6 +1172,16 @@ fn lay_one(
     }
     // Thread under tension: a taut line over what is under it.
     taut(&sc.ts, &sc.under, &mut sc.line);
+    // A thread has some stiffness: no fold in the line (the testers of P24).
+    let r = ((BEND_MM / step).round() as usize).max(1);
+    bend(
+        &mut sc.line,
+        &sc.under,
+        r,
+        SINK * THICKNESS * width,
+        &mut sc.lift,
+        &mut sc.sums,
+    );
     let thick = THICKNESS * width / (1.0 + PRESS * f64::from(layers));
     sc.z.clear();
     for (k, u) in sc.line.iter().enumerate() {
@@ -2986,6 +3061,54 @@ mod tests {
         let (down_h, up_h) = (lay(&zig, &[]).max_height_in(b), lay(&up, &[]).max_height_in(b));
         assert!(down_h < 1.3 * top(), "{down_h}");
         assert!((down_h - up_h).abs() < 0.02, "{down_h} {up_h}");
+    }
+
+    /// The largest change of the slope of the middle line of the strand `i`
+    /// of `laid` from one cell to the next, more than `margin` mm from its
+    /// needle points.
+    fn largest_bend(laid: &Laid, i: usize, margin: f64) -> f64 {
+        let s = &laid.strands[i];
+        let z = &laid.z[s.start..s.start + s.n];
+        let m = (margin / s.step).ceil() as usize + 1;
+        (m..s.n - m)
+            .map(|k| {
+                let (a, b, c) = (f64::from(z[k - 1]), f64::from(z[k]), f64::from(z[k + 1]));
+                ((c - b) - (b - a)).abs() / s.step
+            })
+            .fold(0.0, f64::max)
+    }
+
+    #[test]
+    fn a_stitch_bends_round_a_run_under_it() {
+        // The testers of P24: a satin over a run had a fold on the run, and
+        // the folds of all its stitches made a line of light along the
+        // column. A run along the middle, then top stitches across it.
+        let mut s = vec![strand((-5.0, 0.0), (5.0, 0.0))];
+        for k in 0..20 {
+            let x = -2.0 + 0.2 * f64::from(k);
+            let (y0, y1) = if k % 2 == 0 { (-1.5, 1.5) } else { (1.5, -1.5) };
+            s.push(strand((x, y0), (x + 0.1, y1)));
+        }
+        let laid = lay(&s, &[]);
+        // The slope of a stitch goes from 0.14 to -0.14 on the run: in two
+        // cells with no bend (the largest change 0.15 for each mm in a
+        // cell), in about ten with it (0.04).
+        let bend = largest_bend(&laid, 10, RISE_MM);
+        assert!(bend < 0.07, "{bend}");
+        // The stitch presses into the run by half a thread or less: it is
+        // higher than the run at each place.
+        let st = &laid.strands[10];
+        let run = &laid.strands[0];
+        let (zr, zs) = (
+            &laid.z[run.start..run.start + run.n],
+            &laid.z[st.start..st.start + st.n],
+        );
+        let peak = zr.iter().copied().fold(0.0f32, f32::max);
+        let middle = zs[st.n / 2];
+        assert!(middle > peak + 0.4 * st.thick as f32, "{middle} on {peak}");
+        // A stitch on the fabric only is flat between its rises.
+        let flat = lay(&[strand((0.0, 0.0), (3.0, 0.0))], &[]);
+        assert!(largest_bend(&flat, 0, RISE_MM) < 1e-6);
     }
 
     #[test]

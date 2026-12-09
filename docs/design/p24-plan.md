@@ -246,6 +246,38 @@ file from a customer" now becomes the three objects of its source (a
 fill, a satin and a run; before: six, one of them stitches), so the
 topic, its translations, its steps and its pictures changed.
 
+## Reports after the first test (2026-12-09, ADR 0191)
+
+The owner tested the build of Milestone 5 with the tester's files:
+
+- **A line where the shade starts** on a satin in the 3D view. The taut
+  line of a stitch (the upper hull of the heights under it) had folds.
+  Now a thread bends (`surface::bend`: two means of `BEND_MM`, and a
+  smooth lift where it would go into the threads under it by more than
+  `SINK` of its thickness). The largest fold over a run is 0.04 mm (0.15
+  mm before).
+- **The top of the umbrella lost a corner.** The star of stitches under
+  the finial was a satin or the underlay of the next column. A fan (one
+  side of its needle points near one place, `part_objects::is_fan`) now
+  stays stitches at its place; a lighter pass out of the next column is a
+  column of its own; more than 8 stitches on top of an object stay.
+- **Recognize Objects in the right-click menu** of stitch objects.
+- **Merge Colors did nothing:** it compared boxes, and the boxes of the
+  shapes of a logo all meet. It now compares areas, and its number is the
+  number of color changes that it removes.
+
+| The tester's DST | Milestone 5 | Now |
+| --- | --- | --- |
+| Stitch objects | 8, 324 | 11, 402 |
+| Satin columns | 115, 5,445 | 142, 5,367 |
+| Area sewn again (file: 2,971 mm²) | 2,902 mm² | 2,937 mm² |
+| Cells (0.25 mm) that differ | 6.3 % | 5.5 % |
+| Cells that differ by more than one cell | 0.5 % | 0.3 % |
+
+`tests/parts.rs`: 96.4 % of the stitches of columns are in a satin
+(96.2 %). The design from the tester's SVG: Merge Colors goes from 6 to 4
+color blocks (6 before).
+
 ## Later
 
 The tilt view (the owner: later).

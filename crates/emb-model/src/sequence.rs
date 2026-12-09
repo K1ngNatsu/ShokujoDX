@@ -8,7 +8,7 @@
 
 use std::collections::BTreeSet;
 
-use emb_geom::BBox;
+use emb_geom::{BBox, Region};
 
 use crate::{Design, ObjectId, ThreadId};
 
@@ -118,29 +118,44 @@ impl Design {
     }
 
     /// Number of color changes that a perfect grouping by color could remove:
-    /// color blocks minus distinct threads.
+    /// color blocks minus distinct threads. Some of them can be in the way of
+    /// what is on top: [`Design::mergeable_color_changes`] is the number
+    /// that [`Design::optimize_color_changes`] removes.
     pub fn avoidable_color_changes(&self) -> usize {
         let blocks = self.color_blocks();
         let distinct: BTreeSet<ThreadId> = blocks.iter().map(|(t, _)| *t).collect();
         blocks.len() - distinct.len()
     }
 
+    /// The number of color changes that [`Design::optimize_color_changes`]
+    /// removes (it works on a copy).
+    pub fn mergeable_color_changes(&self) -> usize {
+        let mut copy = self.clone();
+        copy.optimize_color_changes();
+        self.color_blocks().len().saturating_sub(copy.color_blocks().len())
+    }
+
     /// Reduces color changes without changing what is on top of what.
     ///
     /// Each object moves back to join the last earlier block of the same
-    /// thread, but only if its bounding box does not overlap any object that
-    /// it would move under. Overlapping objects keep their layer order.
-    /// The test uses bounding boxes, so it is conservative: it can keep a
-    /// color change that is not necessary, but it never puts an object below
-    /// one that it overlaps.
+    /// thread, but only if it does not overlap any object that it would move
+    /// under. Overlapping objects keep their layer order. Two objects
+    /// overlap if their boxes meet and their areas ([`cover_of`]) meet; an
+    /// object with no area (a sketch, a cross-stitch object) overlaps all
+    /// that its box meets. It never puts an object below one that it
+    /// overlaps. (Boxes only kept almost all the color changes of a design
+    /// of many shapes: the testers of P24.)
     pub fn optimize_color_changes(&mut self) -> bool {
         let old = self.order();
         let items: Vec<_> = std::mem::take(&mut self.objects);
         let mut out: Vec<std::sync::Arc<crate::DesignObject>> = Vec::with_capacity(items.len());
         let mut boxes: Vec<Option<BBox>> = Vec::with_capacity(items.len());
+        // The areas, made when two boxes meet.
+        let mut covers: Vec<Option<Option<Vec<Region>>>> = Vec::with_capacity(items.len());
 
         for obj in items {
             let bb = obj.control_bbox();
+            let mut cover: Option<Option<Vec<Region>>> = None;
             // Walk back from the end. Stop at the first overlap; join the
             // nearest same-thread object found before that.
             let mut insert_at = None;
@@ -149,7 +164,19 @@ impl Design {
                     insert_at = Some(j + 1);
                     break;
                 }
-                let overlaps = matches!((&bb, &boxes[j]), (Some(a), Some(b)) if a.intersects(b));
+                let boxes_meet = match (&bb, &boxes[j]) {
+                    (Some(a), Some(b)) => a.intersects(b),
+                    _ => false,
+                };
+                if !boxes_meet {
+                    continue;
+                }
+                let a = cover.get_or_insert_with(|| cover_of(&obj));
+                let b = covers[j].get_or_insert_with(|| cover_of(&out[j]));
+                let overlaps = match (a, b) {
+                    (Some(a), Some(b)) => crate::shaping::overlaps(a, b),
+                    _ => true,
+                };
                 if overlaps {
                     break;
                 }
@@ -158,10 +185,12 @@ impl Design {
                 Some(i) if i < out.len() => {
                     out.insert(i, obj);
                     boxes.insert(i, bb);
+                    covers.insert(i, cover);
                 }
                 _ => {
                     out.push(obj);
                     boxes.push(bb);
+                    covers.push(cover);
                 }
             }
         }
@@ -186,6 +215,32 @@ impl Design {
         self.order() != old
     }
 }
+
+/// The area that an object covers, for the order of colors: its area or
+/// the area of its letters, or a band [`LINE_MM`] wide along the stitches of
+/// a run or of a stitch object, made larger by [`NEAR_MM`] / 2. `None` for
+/// another kind (its box counts).
+fn cover_of(o: &crate::DesignObject) -> Option<Vec<Region>> {
+    use emb_geom::region::{self, Join};
+
+    use crate::ObjectKind;
+    let grow = NEAR_MM / 2.0;
+    let cover = match &o.kind {
+        ObjectKind::Running { path, .. } | ObjectKind::Stitches { path, .. } => {
+            region::offset_lines(&path.flatten(0.05), LINE_MM / 2.0 + grow, Join::Round)
+        }
+        kind => region::offset(&crate::shaping::cut_area_of(kind)?, grow, Join::Round),
+    };
+    (!cover.is_empty()).then_some(cover)
+}
+
+/// The width of the band of a run or of a stitch object in [`cover_of`]
+/// (a thread and a little more), mm.
+const LINE_MM: f64 = 0.6;
+/// Two objects nearer than this overlap for the order of colors, mm: the
+/// pull compensation of an object sews out of its shape, and an object
+/// that touches an area sews over its edge.
+const NEAR_MM: f64 = 0.5;
 
 #[cfg(test)]
 mod tests {
@@ -281,6 +336,47 @@ mod tests {
         assert!(d.optimize_color_changes());
         assert_eq!(threads(&d), vec![0, 0, 1, 1]);
         assert_eq!(d.avoidable_color_changes(), 0);
+    }
+
+    #[test]
+    fn optimize_merges_blocks_whose_boxes_meet_but_not_their_areas() {
+        // The testers of P24: Merge Colors counted color changes and did
+        // nothing, as the boxes of the shapes of a logo all meet. A red
+        // ring, a blue dot in its hole, a red ring round the first.
+        let ring = |r: f64| {
+            let c = BBox::new(Point::new(-r, -r), Point::new(r, r));
+            let h = BBox::new(Point::new(2.0 - r, 2.0 - r), Point::new(r - 2.0, r - 2.0));
+            ObjectKind::Fill {
+                outer: Path::rect(c),
+                holes: vec![Path::rect(h)],
+                params: Default::default(),
+            }
+        };
+        let dot = ObjectKind::Fill {
+            outer: Path::rect(BBox::new(Point::new(-1.0, -1.0), Point::new(1.0, 1.0))),
+            holes: Vec::new(),
+            params: Default::default(),
+        };
+        let mut d = Design::new("t");
+        d.add_object(ThreadId(0), ring(5.0));
+        d.add_object(ThreadId(1), dot.clone());
+        d.add_object(ThreadId(0), ring(10.0));
+        assert_eq!(d.mergeable_color_changes(), 1);
+        assert!(d.optimize_color_changes());
+        assert_eq!(threads(&d), vec![0, 0, 1]);
+        // A red patch on top of the dot stays on top.
+        let patch = ObjectKind::Fill {
+            outer: Path::rect(BBox::new(Point::new(-2.0, -2.0), Point::new(2.0, 2.0))),
+            holes: Vec::new(),
+            params: Default::default(),
+        };
+        let mut d = Design::new("t");
+        d.add_object(ThreadId(0), ring(5.0));
+        d.add_object(ThreadId(1), dot);
+        d.add_object(ThreadId(0), patch);
+        assert_eq!(d.avoidable_color_changes(), 1);
+        assert_eq!(d.mergeable_color_changes(), 0);
+        assert!(!d.optimize_color_changes());
     }
 
     #[test]

@@ -89,7 +89,8 @@ Andere Befehle des Bereichs:
   sehen Sie die Bereiche der Datei, bevor Sie übernehmen. Rot zeigt die
   Stellen, an denen die beiden verschieden sind. Entfernen Sie in der Liste den Haken eines Objekts,
   damit seine Stiche bleiben, wie sie sind. **Übernehmen** macht die
-  Änderung; ein Rückgängig nimmt sie zurück. Um es bei jeder
+  Änderung; ein Rückgängig nimmt sie zurück. Das Kontextmenü eines
+  Stichobjekts hat diesen Befehl auch. Um es bei jeder
   Maschinendatei zu tun, die Sie öffnen, wählen Sie in den Optionen
   **Objekte beim Öffnen einer Datei erkennen**. Mit **Umrisse…** öffnen
   Sie die Umrisse desselben Designs (eine Vektordatei, die das andere

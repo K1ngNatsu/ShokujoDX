@@ -87,7 +87,8 @@ jeder Fadenschnitt kostet Zeit.
 
 - **Weniger Farbwechsel** verbindet Blöcke einer Farbe, wo kein
   überlappendes Objekt im Weg ist. Was oben ist, bleibt oben. Der Bereich
-  Reihenfolge hat denselben Befehl (**Farben zusammenführen**).
+  Reihenfolge hat denselben Befehl (**Farben zusammenführen**), mit der
+  Zahl der Farbwechsel, die er entfernt.
 - **Nach Farbe gruppieren**: die wenigsten Farbwechsel. Es kann ein Objekt
   unter eines setzen, das es bedeckt hat, darum prüfen Sie das Design
   danach.

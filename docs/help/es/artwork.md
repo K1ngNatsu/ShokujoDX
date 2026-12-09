@@ -93,7 +93,8 @@ Otros comandos del panel:
   del archivo antes de aceptar. El rojo marca los lugares donde los dos
   son diferentes. En la lista, desmarque la
   casilla de un objeto para mantener sus puntadas como están.
-  **Aceptar** hace el cambio; un deshacer lo quita. Para hacerlo cada vez
+  **Aceptar** hace el cambio; un deshacer lo quita. El menú contextual de
+  un objeto de puntadas también tiene este comando. Para hacerlo cada vez
   que abre un archivo de máquina, active **Reconocer objetos al abrir un
   archivo** en las opciones. Con **Contornos…**, abra los contornos del
   mismo diseño (un archivo vectorial que guardó el otro programa). Los

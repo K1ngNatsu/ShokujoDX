@@ -85,7 +85,8 @@ Other commands of the panel:
   see the areas of the file before you accept. Red marks the places where
   the two are different. In
   the list, clear the box of an object to keep its stitches as they are.
-  **Accept** makes the change; one undo takes it back. To do it each time
+  **Accept** makes the change; one undo takes it back. The right-click
+  menu of a stitch object also has this command. To do it each time
   that you open a machine file, set **Recognize objects when a file
   opens** in Options. With **Outlines…**, open the outlines of the same
   design (a vector file that the other program saved). The outlines go on

@@ -18,6 +18,10 @@ Säule mit der üblichen Zugkompensation auf ihrem Umriss. Jeder Faden ist
 rund: ein helles Band oben und dunkle Seiten. So zeigen sich die Stiche
 und die hohen Teile, und schwarzes Garn bleibt schwarz.
 
+**Weiche Schattierung in der 3D-Ansicht.** Ein Stich biegt sich um die
+Fäden unter ihm, wie ein echter Faden. Das Licht ändert sich weich über
+einen Satin, ohne Linie, wo der Schatten beginnt.
+
 **Zu Satin für Formen aus mehreren Strichen.** Eine Form, die eine Säule
 nicht gut stickt (ein Band mit einer Schleife, ein Strich mit einem
 Haken), wird eine Säule für jeden ihrer Striche, in einer Reihenfolge
@@ -28,12 +32,18 @@ werden die kurzen Reihen einer Füllung (je ein oder zwei Stiche, wie bei
 einem Satin) eine Füllung, wenn ihre Einstichpunkte auf dem Raster der
 Füllung liegen. Das breite Ende einer schmalen Säule bleibt in ihrem
 Satin, und einige Stiche in einem Objekt gehen zu ihm. Das Fenster zeigt
-die Stiche der Datei in der Farbe der Art, zu der sie werden.
+die Stiche der Datei in der Farbe der Art, zu der sie werden. Ein Stern
+aus Stichen um einen Punkt (der Knoten einer Quaste) bleibt Stiche, und
+eine kurze Säule am Ende einer anderen Säule ist eine eigene Säule. Das
+Kontextmenü eines Stichobjekts hat **Objekte erkennen**.
 
 **Korrekturen.** Auf einem Netzlaufwerk oder in einem Ordner, den ein
 Cloud-Dienst abgleicht, fragte jedes Speichern, ob ein anderes Programm
 die Datei gespeichert hat. Das Programm vergleicht jetzt den Inhalt der
-Datei.
+Datei. **Farben zusammenführen** im Bereich Reihenfolge tat in einem
+Design aus vielen Formen nichts, da es die Rahmen der Objekte verglich.
+Jetzt vergleicht es ihre Flächen, und seine Zahl ist die Zahl der
+Farbwechsel, die es entfernt.
 
 ## Version 0.7.1
 

@@ -18,6 +18,10 @@ compensation shows on its outline. Each thread is round: a light band on
 its top and dark sides, so the stitches and the high parts show, and
 black thread stays black.
 
+**Smooth shading in the 3D view.** A stitch bends round the threads under
+it, as a real thread does. The light changes smoothly across a satin, with
+no line where the shade starts.
+
 **Convert to Satin for shapes of more strokes.** A shape that one column
 does not sew well (a ribbon with a bow, a stroke with a hook) becomes a
 column for each of its strokes, in an order with few trims. Before, it
@@ -28,11 +32,17 @@ of a fill (one or two stitches each, as a satin has) become a fill when
 their needle points are on the grid of the fill. The wide end of a thin
 column stays in its satin, and a few stitches in an object go with it.
 The window shows the stitches of the file in the color of the kind that
-they become.
+they become. A star of stitches round one place (the knot of a tassel)
+stays stitches, and a short column at the end of another column is a
+column of its own. The right-click menu of a stitch object has
+**Recognize Objects**.
 
 **Fixes.** On a network drive or in a folder that a cloud service keeps
 in step, each save asked if another program saved the file. The
-program now compares the contents of the file.
+program now compares the contents of the file. **Merge colors** in the
+Sequence panel did nothing in a design of many shapes, as it compared the
+boxes of the objects. It now compares their areas, and its number is the
+number of color changes that it removes.
 
 ## Version 0.7.1
 

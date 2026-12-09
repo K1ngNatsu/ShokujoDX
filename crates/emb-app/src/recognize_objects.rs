@@ -848,6 +848,56 @@ mod tests {
         (h, id)
     }
 
+    /// The object menu has Recognize Objects for a stitch object, and not
+    /// for an object that it cannot change (the owner's request of
+    /// 2026-12-09).
+    #[test]
+    fn the_object_menu_has_recognize_objects_for_stitch_objects() {
+        use egui::PointerButton;
+        let (mut h, id) = stitch_harness();
+        let path =
+            h.st.doc
+                .design()
+                .object(id)
+                .unwrap()
+                .kind
+                .paths()
+                .next()
+                .unwrap()
+                .clone();
+        let pts: Vec<Point> = path.flatten(0.1).into_iter().flat_map(|l| l.points).collect();
+        let on = pts[pts.len() / 2];
+        h.st.zoom_to = Some(BBox::new(on - Point::new(15.0, 15.0), on + Point::new(15.0, 15.0)));
+        h.frame(vec![]);
+        assert!(
+            h.widget("Recognize Objects").is_none(),
+            "not on the ribbon tab that shows"
+        );
+        let at = h.screen(on);
+        h.click(PointerButton::Secondary, at);
+        assert_eq!(h.st.selection.single(), Some(id));
+        let item = h
+            .widget("Recognize Objects")
+            .expect("Recognize Objects in the object menu");
+        h.click(PointerButton::Primary, item.center());
+        assert!(h.st.recognize_dialog.is_some(), "the window opens");
+        // An object of a stitch type: no such item.
+        let mut h = Harness::new();
+        let o = h.st.doc.design().objects()[0].clone();
+        let on = h.center_of(o.id);
+        h.st.zoom_to = Some(BBox::new(on - Point::new(30.0, 30.0), on + Point::new(30.0, 30.0)));
+        h.frame(vec![]);
+        let at = h.screen(on);
+        h.click(PointerButton::Secondary, at);
+        assert_eq!(h.st.selection.single(), Some(o.id), "a {}", o.kind.type_name());
+        assert!(h.widget("Rotate and Mirror").is_some(), "the menu is open");
+        assert!(
+            h.widget("Recognize Objects").is_none(),
+            "no Recognize Objects for a {}",
+            o.kind.type_name()
+        );
+    }
+
     #[test]
     fn recognize_objects_makes_the_objects_in_one_undo_step() {
         let (mut h, id) = stitch_harness();
