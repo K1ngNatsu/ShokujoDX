@@ -1,6 +1,6 @@
 # Open work
 
-Date: 2026-12-08 (made current by the audit of 2026-12-08) · Status:
+Date: 2026-12-09 (made current by the audit of P24) · Status:
 Reference. One list of the work that is not finished: from the roadmap,
 the plans of the phases, the audits and the inventory
 (`docs/design/feature-inventory.md`). Work that is done is not in this
@@ -10,10 +10,12 @@ audits). The owner selects the work. Each audit makes this list current.
 ## Where the project is
 
 The program is done in software for phases P1 to P14, P16, P17 (not
-Milestone 3), P18 and P20 to P23, for Part 2 of P19 (the tutorials and
-lessons) and for touch in the desktop program (ADR 0186). All of it is in
-the release v0.7.1 (2026-12-09), with all lengths in the units of the
-program (ADR 0187) and the fixes of the audit of 2026-12-08.
+Milestone 3), P18 and P20 to P24, for Part 2 of P19 (the tutorials and
+lessons) and for touch in the desktop program (ADR 0186). All of it to
+P23 is in the release v0.7.1 (2026-12-09), with all lengths in the units
+of the program (ADR 0187) and the fixes of the audit of 2026-12-08. P24
+(the reports of 2026-12-09) and its audit are on the main branch, not in
+a release yet.
 
 What is open is mostly proof: the checks of the owner, tests with users,
 and tests on other machines and systems. The owner checks the stitches
@@ -82,7 +84,8 @@ tests below are still open.
 
 | Feature | State | Where |
 | --- | --- | --- |
-| The reports of 2026-12-09: the 3D view shows the sew-out (the outline and the heights), Convert to Satin with more than one column, Recognize Objects for machine files | Accepted (2026-12-09): Milestones 1 to 5 are done in software (the question after each save; the outline and the heights in the 3D view, ADR 0188; Convert to Satin with more columns, ADR 0189; Recognize Objects for machine files, ADR 0190); the reports of the first test are done (smooth shading, fans kept as stitches, Recognize Objects in the object menu, Merge Colors by areas, ADR 0191); the testers compare the same files again | P24, `docs/design/p24-plan.md` |
+| The reports of 2026-12-09: the 3D view shows the sew-out (the outline and the heights), Convert to Satin with more than one column, Recognize Objects for machine files | Accepted (2026-12-09): Milestones 1 to 5 are done in software (the question after each save; the outline and the heights in the 3D view, ADR 0188; Convert to Satin with more columns, ADR 0189; Recognize Objects for machine files, ADR 0190); the reports of the first test are done (smooth shading, fans kept as stitches, Recognize Objects in the object menu, Merge Colors by areas, ADR 0191); the audit is done ("Audit of P24"); the testers compare the same files again | P24, `docs/design/p24-plan.md` |
+| Convert to Satin as a background job with a stop button (it runs on the screen thread; the limits of the audit of P24 keep one shape under 0.1 s) | Not made | P24, ADR 0189 |
 | Help and tutorials, Part 1: pictures in the help, Show Me, guided lessons, the sew-out doctor, samples and Try It, ways to start, the help on the web and as a manual, moving pictures, better answers | Proposed (2026-11-18): nine milestones | P19, `docs/design/p19-plan.md` |
 | Tutorials, after Part 2: lessons of users and shops, and a few topics that can say their steps better (the list in the plan) | Not made | P19 Part 2, `docs/design/p19-plan.md` |
 | Lettering from shapes: make the letters again from the kept outlines after a change of the engine; the split for kana and kanji on shapes; a tool of the MCP server | Not made (later; ADR 0182) | P23, `docs/design/p23-plan.md` |
@@ -192,6 +195,17 @@ the roadmap.
 - A second finger after a drag of one finger keeps the move of the drag.
 - The sewn labels of the font test sheet follow the units, as the
   printed sheets do (`emb-cli font-sheet` gives mm).
+
+### The reports of 2026-12-09 (the audit of P24)
+
+- Convert to Satin makes a narrow stroke a narrow satin, not a run (the
+  user asked for satin), and its travel runs are plain running objects.
+- The 3D view: a satin of few stitches shows its steps; the quick
+  pictures have a little more highlight than the tiles; the pictures of
+  the file manager have no pull of the fabric.
+- Recognize Objects can read the satins of a split pattern as rows.
+- A file on a FAT32 stick has times in steps of 2 s: the contents decide
+  if it changed.
 
 ## 6. Not planned
 

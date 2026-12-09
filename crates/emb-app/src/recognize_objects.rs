@@ -173,6 +173,7 @@ fn kinds_of(t: &Target) -> Vec<ObjectKind> {
     for (m, &make) in t.made.iter().zip(&t.make) {
         if make && m.recognized() {
             if !kept.is_empty() {
+                kept.sort_by_key(|r| r.start);
                 out.push(stitches_of(&t.s, &std::mem::take(&mut kept)));
             }
             out.push(m.kind.clone());
@@ -180,7 +181,10 @@ fn kinds_of(t: &Target) -> Vec<ObjectKind> {
             kept.extend(m.records.iter().cloned());
         }
     }
+    // The stitches that stay sew in the order of the file (the audit of
+    // P24: a fan before the passes of its column sewed after them).
     if !kept.is_empty() {
+        kept.sort_by_key(|r| r.start);
         out.push(stitches_of(&t.s, &kept));
     }
     out

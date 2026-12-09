@@ -21,6 +21,12 @@ und die Miniaturbilder im Dateimanager), haben die gleiche Ansicht.
 - **Schatten und Lücken**: Ein hoher Teil wirft einen Schatten auf den
   Stoff und auf tiefere Stiche, und die Lücken zwischen den Stichen sind
   dunkler.
+- **Die Probestickerei**: Jeder Faden ist rund und endet an seinem
+  Einstich, und ein Stich biegt sich über die Fäden unter ihm. Der Stoff
+  zieht die Stiche von Satins und Füllungen ein wenig ein, wie beim
+  Sticken, darum sieht ein Design mit zu wenig Zugausgleich schmal aus
+  (die Maschinendatei ändert sich nicht). Steppstiche und Bohnenstiche
+  bleiben auf ihren Linien.
 - **Der Stoff**: die Webart, die Schlingen eines Handtuchs oder die
   Narbung von Leder in echter Größe, mit einer Delle an jedem Einstich
   (siehe [Stoffe, Stile und Vorlagen](fabrics-and-styles)).

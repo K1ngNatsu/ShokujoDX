@@ -42,7 +42,11 @@ in step, each save asked if another program saved the file. The
 program now compares the contents of the file. **Merge colors** in the
 Sequence panel did nothing in a design of many shapes, as it compared the
 boxes of the objects. It now compares their areas, and its number is the
-number of color changes that it removes.
+number of color changes that it removes. It keeps an object under the
+border of a line, the cover of appliqué and a cut line. **Convert to
+Satin** keeps the holes of a shape, converts each separate part of a
+shape, and a linked piece in the selection does not stop it. **Save As**
+does not write over the file of another tab.
 
 ## Version 0.7.1
 

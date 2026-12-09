@@ -117,7 +117,11 @@ use the program, with no AI in the program.
   It also keeps a hash of the contents: a new time with the same contents
   is not a change (P24 Milestone 1: on a network drive or in a folder of a
   cloud service, the file gets a time a little after the save, and each
-  save got the question).
+  save got the question). It compares the size first and reads the file
+  only when the size is the same; a file that it cannot read (another
+  program writes it now) gets no question until it can read it. A save
+  (Save As, Export) does not write over the file of another tab (the
+  audit of P24).
   A file that changed gets the question File Changed: Open Again puts the
   design of the file in the tab with a new history and a new id
   (`AppState::replace_tab_design`), and Keep This Version keeps the tab

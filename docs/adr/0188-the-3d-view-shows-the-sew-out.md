@@ -96,5 +96,30 @@ on all of each thread, so a black thread showed as a mid gray.
 
 The test `round_threads_show_and_a_dark_thread_stays_dark` keeps the
 result; the tests of the zoom levels and of the eight satin angles keep
-theirs. The snapshot `view_bench__pictures` changed again. A tile has 22
-bytes for each pixel (21 before).
+theirs. The snapshot `view_bench__pictures` changed again. A tile has 21
+bytes for each pixel (20 before; the audit of P24 corrected the count).
+
+## The audit of P24 (2026-12-09)
+
+The pull moved points that do not pull in a sew-out: the step of a fill
+along its edge (the ends of its rows slid along the edge), runs, bean
+stitches (they left their needle holes), the runs of lettering and the
+outlines of stitch objects. The bands of a column (ADR 0171) pull on one
+line from two sides, so they got gaps.
+
+1. `strand::pull_points` first finds the lines, then pulls only a line
+   that goes back and forth with the lines next to it: a line next to
+   it goes back (`BACK_COS`) with its free end `ZIG_MM` (4 mm) or nearer
+   (the stitches of a satin, the rows of an open zigzag), or the line
+   after the next goes back over a line of `ZIG_MM` or shorter (the rows
+   of a fill and their step). A line that comes back into a needle hole
+   of the line before it (`SAME_HOLE_MM`: a bean stitch, a lock) is not
+   pulled. The step itself is not pulled.
+2. A satin with an active band (`SatinParams::active_band`) gets no pull.
+3. The bend of a stitch uses the vectors of its scratch (no new vector for
+   each stitch). `Surface::bytes` counts 21 bytes for each pixel.
+
+The test `steps_runs_and_bean_stitches_keep_their_places` keeps the
+result (rows on a slant edge, a run, a bean stitch). The hashes of the
+view bench changed (the runs, the steps and the bands of the reference
+designs).

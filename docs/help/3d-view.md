@@ -20,6 +20,11 @@ library and the thumbnails of the file manager) have the same look.
   of a fill.
 - **Shadows and gaps**: a high part puts a shadow on the fabric and on
   lower stitches, and the gaps between stitches are darker.
+- **The sew-out**: each thread is round and ends at its needle point, and
+  a stitch bends over the threads under it. The fabric pulls the
+  stitches of satins and fills in a little, as in a sew-out, so a design
+  with too little pull compensation shows thin (the machine file does
+  not change). Runs and bean stitches stay on their lines.
 - **The fabric**: the weave, the loops of a towel or the grain of
   leather at its real size, with a dent at each needle point (see
   [Fabrics, styles and templates](fabrics-and-styles)).

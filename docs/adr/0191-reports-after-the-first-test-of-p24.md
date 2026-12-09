@@ -84,3 +84,41 @@ DST of an umbrella and the SVG of the same design). The reports:
   threads): Merge Colors removes 2 color changes (none before). The third
   is a blue shape under a red one.
 - Shortest Order (`emb_stitch::order`) still compares boxes.
+
+## The audit of P24 (2026-12-09)
+
+**Recognize Objects.**
+
+- A wedge satin (a petal: a narrow inner end and a wide outer end) was a
+  fan and stayed stitches. A fan now also has the needle points of its
+  wide side `FAN_TURN` (120°) or more round the middle of its narrow side
+  (`part_objects::is_fan`); a star goes round, a wedge does not. On the
+  tester's DST the knot of the finial is still a fan (211° and 212°),
+  and two places of 88° and 110° are columns again.
+- A short pass of underlay with one turn out of its column (less than
+  `INSIDE`, 90 %, in it) became a satin of its own. A pass is out of the
+  column only with less than `OUT` (50 %) of its turns in it; between
+  the two it stays with the column and is not a layer. With no column
+  (`Column::new` fails), only the runs go out of it, as before ADR 0191.
+- A few stitches (`FEW_STITCHES`) went with an object anywhere in the
+  file. They go with it only next to it in the file (a tie at its start
+  or its end), so a small knot sewn later on top stays. The box of the
+  object is compared first, before its area is made.
+- The stitches that stay sew in the order of the file (the window sorts
+  the records of its stitch objects).
+
+**Merge Colors.** A run with a border, a motif or cording, the cover of
+appliqué and the pull compensation of fills and satins sew out of the
+paths, and a merge could put an object under them. Each part of a cover
+now reaches out by its stitches (`sequence::out_of_shape`) and half of
+`NEAR_MM` (0.25 mm); the boxes that are compared first are the boxes of
+the stitches (`sew_box`, with the guide of a ripple). A ripple and a cut
+line have no cover: they overlap all that their box meets (a cut keeps
+its place among them). Each part of lettering is an area of its own (two
+parts that cross were out of the letter by the even-odd rule; no polygon
+operation). A design with no color change to remove is not compared
+(`avoidable_color_changes`). The test is
+`covers_have_the_stitches_out_of_the_paths`.
+
+A new object kind, or a setting that sews out of the paths of an object,
+needs its reach in `out_of_shape`.

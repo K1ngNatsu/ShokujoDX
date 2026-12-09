@@ -8,7 +8,7 @@
 
 use std::collections::BTreeSet;
 
-use emb_geom::{BBox, Region};
+use emb_geom::{BBox, Point};
 
 use crate::{Design, ObjectId, ThreadId};
 
@@ -130,6 +130,9 @@ impl Design {
     /// The number of color changes that [`Design::optimize_color_changes`]
     /// removes (it works on a copy).
     pub fn mergeable_color_changes(&self) -> usize {
+        if self.avoidable_color_changes() == 0 {
+            return 0;
+        }
         let mut copy = self.clone();
         copy.optimize_color_changes();
         self.color_blocks().len().saturating_sub(copy.color_blocks().len())
@@ -140,26 +143,36 @@ impl Design {
     /// Each object moves back to join the last earlier block of the same
     /// thread, but only if it does not overlap any object that it would move
     /// under. Overlapping objects keep their layer order. Two objects
-    /// overlap if their boxes meet and their areas ([`cover_of`]) meet; an
-    /// object with no area (a sketch, a cross-stitch object) overlaps all
-    /// that its box meets. It never puts an object below one that it
-    /// overlaps. (Boxes only kept almost all the color changes of a design
-    /// of many shapes: the testers of P24.)
+    /// overlap if the boxes of their stitches meet ([`sew_box`]) and their
+    /// covers ([`Cover`]) are nearer than [`NEAR_MM`]; an object with no
+    /// known cover (a sketch, a cross-stitch object, a ripple, a cut line)
+    /// overlaps all that its box meets. It never puts an object
+    /// below one that it overlaps. (Boxes only kept almost all the color
+    /// changes of a design of many shapes: the testers of P24.)
     pub fn optimize_color_changes(&mut self) -> bool {
+        if self.avoidable_color_changes() == 0 {
+            return false;
+        }
         let old = self.order();
         let items: Vec<_> = std::mem::take(&mut self.objects);
         let mut out: Vec<std::sync::Arc<crate::DesignObject>> = Vec::with_capacity(items.len());
         let mut boxes: Vec<Option<BBox>> = Vec::with_capacity(items.len());
-        // The areas, made when two boxes meet.
-        let mut covers: Vec<Option<Option<Vec<Region>>>> = Vec::with_capacity(items.len());
+        // The covers, made when two boxes meet.
+        let mut covers: Vec<Option<Option<Cover>>> = Vec::with_capacity(items.len());
+        let mut seen: BTreeSet<ThreadId> = BTreeSet::new();
 
         for obj in items {
-            let bb = obj.control_bbox();
-            let mut cover: Option<Option<Vec<Region>>> = None;
+            let bb = sew_box(&obj.kind);
+            let mut cover: Option<Option<Cover>> = None;
             // Walk back from the end. Stop at the first overlap; join the
-            // nearest same-thread object found before that.
+            // nearest same-thread object found before that. A thread that
+            // sews for the first time has nothing to join.
             let mut insert_at = None;
+            let first = seen.insert(obj.thread);
             for j in (0..out.len()).rev() {
+                if first {
+                    break;
+                }
                 if out[j].thread == obj.thread {
                     insert_at = Some(j + 1);
                     break;
@@ -171,10 +184,10 @@ impl Design {
                 if !boxes_meet {
                     continue;
                 }
-                let a = cover.get_or_insert_with(|| cover_of(&obj));
-                let b = covers[j].get_or_insert_with(|| cover_of(&out[j]));
+                let a = cover.get_or_insert_with(|| Cover::of(&obj));
+                let b = covers[j].get_or_insert_with(|| Cover::of(&out[j]));
                 let overlaps = match (a, b) {
-                    (Some(a), Some(b)) => crate::shaping::overlaps(a, b),
+                    (Some(a), Some(b)) => a.near(b),
                     _ => true,
                 };
                 if overlaps {
@@ -216,27 +229,279 @@ impl Design {
     }
 }
 
-/// The area that an object covers, for the order of colors: its area or
-/// the area of its letters, or a band [`LINE_MM`] wide along the stitches of
-/// a run or of a stitch object, made larger by [`NEAR_MM`] / 2. `None` for
-/// another kind (its box counts).
-fn cover_of(o: &crate::DesignObject) -> Option<Vec<Region>> {
-    use emb_geom::region::{self, Join};
-
-    use crate::ObjectKind;
-    let grow = NEAR_MM / 2.0;
-    let cover = match &o.kind {
-        ObjectKind::Running { path, .. } | ObjectKind::Stitches { path, .. } => {
-            region::offset_lines(&path.flatten(0.05), LINE_MM / 2.0 + grow, Join::Round)
-        }
-        kind => region::offset(&crate::shaping::cut_area_of(kind)?, grow, Join::Round),
-    };
-    (!cover.is_empty()).then_some(cover)
+/// What an object covers, for the order of colors: the rings of its area
+/// (or of each part of its letters), or the lines of the stitches of a run
+/// or a stitch object, each with the reach of its stitches out of it
+/// ([`out_of_shape`] and half of [`NEAR_MM`]). Two covers overlap when
+/// their edges and lines are nearer than their reaches together, or when
+/// one is inside the other ([`Cover::near`]).
+/// No polygon operation: a design of 2,000 shapes is counted in a fraction
+/// of a second (the audit of P24).
+struct Cover {
+    /// The box of the cover, with the reach of its segments.
+    bbox: BBox,
+    /// The areas, each a set of rings by the even-odd rule (the parts of
+    /// lettering can overlap, so each part is an area of its own).
+    areas: Vec<Vec<Vec<Point>>>,
+    /// The segments of the rings and the lines, by their least x.
+    segs: Vec<Seg>,
+    /// The longest extent of a segment along x.
+    longest: f64,
+    /// The largest reach of a segment.
+    reach: f64,
+    /// One point of each ring and line.
+    probes: Vec<Point>,
 }
 
-/// The width of the band of a run or of a stitch object in [`cover_of`]
-/// (a thread and a little more), mm.
+/// A segment of a cover and the distance that it reaches, mm.
+struct Seg {
+    a: Point,
+    b: Point,
+    reach: f64,
+    lo: f64,
+    hi: f64,
+}
+
+impl Cover {
+    /// The cover of `o`; `None` if it is not known (a kind with no area and
+    /// no stitch lines, a ripple, a cut line: the box counts).
+    fn of(o: &crate::DesignObject) -> Option<Cover> {
+        let mut pieces = Vec::new();
+        cover_pieces(&o.kind, &mut pieces)?;
+        let mut bbox: Option<BBox> = None;
+        let (mut segs, mut areas, mut probes) = (Vec::new(), Vec::new(), Vec::new());
+        for Piece { area, rings, reach } in pieces {
+            let rings: Vec<Vec<Point>> = rings.into_iter().filter(|r| !r.is_empty()).collect();
+            for r in &rings {
+                probes.push(r[0]);
+                let n = r.len();
+                let pairs = if area { n } else { n.saturating_sub(1) };
+                for k in 0..pairs.max(1) {
+                    let (a, b) = (r[k], r[(k + 1) % n]);
+                    segs.push(Seg {
+                        a,
+                        b,
+                        reach,
+                        lo: a.x.min(b.x),
+                        hi: a.x.max(b.x),
+                    });
+                }
+                if let Some(b) = BBox::from_points(r.iter().copied()) {
+                    let b = b.expand(reach);
+                    bbox = Some(bbox.map_or(b, |x| x.union(b)));
+                }
+            }
+            if area && !rings.is_empty() {
+                areas.push(rings);
+            }
+        }
+        segs.sort_by(|p, q| p.lo.total_cmp(&q.lo));
+        let longest = segs.iter().map(|g| g.hi - g.lo).fold(0.0, f64::max);
+        let reach = segs.iter().map(|g| g.reach).fold(0.0, f64::max);
+        Some(Cover {
+            bbox: bbox?,
+            areas,
+            segs,
+            longest,
+            reach,
+            probes,
+        })
+    }
+
+    /// `true` if the covers overlap: two segments are nearer than their
+    /// reaches, or a ring or line of one is in the area of the other. (If
+    /// no edges are near, each ring and line of one is all inside or all
+    /// outside the other, so one point of each tells.)
+    fn near(&self, other: &Cover) -> bool {
+        if !self.bbox.intersects(&other.bbox) {
+            return false;
+        }
+        let (small, large) = if self.segs.len() <= other.segs.len() {
+            (self, other)
+        } else {
+            (other, self)
+        };
+        for g in &small.segs {
+            if g.hi + g.reach < large.bbox.min.x || g.lo - g.reach > large.bbox.max.x {
+                continue;
+            }
+            // The segments of `large` whose least x can be near `g`.
+            let reach = g.reach + large.reach;
+            let from = large.segs.partition_point(|h| h.lo < g.lo - large.longest - reach);
+            for h in &large.segs[from..] {
+                if h.lo > g.hi + reach {
+                    break;
+                }
+                let r = g.reach + h.reach;
+                if h.hi < g.lo - r || h.lo > g.hi + r {
+                    continue;
+                }
+                if g.a.y.min(g.b.y) > h.a.y.max(h.b.y) + r || h.a.y.min(h.b.y) > g.a.y.max(g.b.y) + r {
+                    continue;
+                }
+                if segment_distance(g.a, g.b, h.a, h.b) < r {
+                    return true;
+                }
+            }
+        }
+        let inside = |p: &[Point], areas: &[Vec<Vec<Point>>]| {
+            p.iter()
+                .any(|&q| areas.iter().any(|rings| emb_geom::region::rings_contain(rings, q)))
+        };
+        inside(&self.probes, &other.areas) || inside(&other.probes, &self.areas)
+    }
+}
+
+/// A part of a [`Cover`]: the rings of an area or the lines of a run, and
+/// the distance that its segments reach, mm.
+struct Piece {
+    area: bool,
+    rings: Vec<Vec<Point>>,
+    reach: f64,
+}
+
+/// Adds the pieces of the cover of `kind` to `out`; `None` if the cover is
+/// not known.
+fn cover_pieces(kind: &crate::ObjectKind, out: &mut Vec<Piece>) -> Option<()> {
+    use crate::ObjectKind;
+    let lines = |path: &emb_geom::Path| path.flatten(0.05).into_iter().map(|l| l.points).collect();
+    let reach = out_of_shape(kind) + NEAR_MM / 2.0;
+    match kind {
+        ObjectKind::Running { path, params } => {
+            if params.cut || params.ripple.is_some() {
+                return None;
+            }
+            out.push(Piece {
+                area: false,
+                rings: lines(path),
+                reach,
+            });
+        }
+        ObjectKind::Stitches { path, .. } => out.push(Piece {
+            area: false,
+            rings: lines(path),
+            reach,
+        }),
+        ObjectKind::Lettering(l) => {
+            for part in l.parts() {
+                cover_pieces(part, out)?;
+            }
+        }
+        kind => out.push(Piece {
+            area: true,
+            rings: area_rings(kind)?,
+            reach,
+        }),
+    }
+    Some(())
+}
+
+/// How far the stitches of `kind` go out of its paths, mm: half the line of
+/// a run, the width of a border or a motif along it, the pull compensation
+/// of an area, the cover of appliqué out of its outline (the audit of
+/// P24: a border along a line and the cover of appliqué were not in the
+/// cover, so a merge could put an object under them).
+fn out_of_shape(kind: &crate::ObjectKind) -> f64 {
+    use crate::ObjectKind;
+    match kind {
+        ObjectKind::Running { params, .. } => {
+            let mut r = LINE_MM / 2.0;
+            if params.cording {
+                r = r.max(CORD_MM);
+            }
+            if let Some(b) = &params.border {
+                // The full width: the outer point of a mitre corner.
+                r = r.max(b.width_mm.max(0.0) + b.column.pull_compensation_mm.max(0.0));
+            }
+            if let Some(m) = &params.motif {
+                r = r.max(m.height_mm.max(0.0));
+            }
+            r + params.hand_mm.max(0.0)
+        }
+        ObjectKind::Stitches { .. } => LINE_MM / 2.0,
+        ObjectKind::Fill { params, .. } => params.pull_compensation_mm.max(0.0),
+        ObjectKind::Satin { params, .. } => params
+            .pull_compensation_mm
+            .max(params.pull_b_mm.unwrap_or(0.0))
+            .max(0.0),
+        ObjectKind::Applique { params, .. } => {
+            let cover = if params.cover {
+                params.cover_outside_mm.max(0.0) + params.cover_satin.pull_compensation_mm.max(0.0)
+            } else {
+                0.0
+            };
+            cover.max(LINE_MM / 2.0)
+        }
+        ObjectKind::Lettering(l) => l.parts().map(out_of_shape).fold(0.0, f64::max),
+        _ => 0.0,
+    }
+}
+
+/// The box of the stitches of `kind` with half of [`NEAR_MM`] round it: two
+/// objects whose boxes do not meet do not overlap.
+fn sew_box(kind: &crate::ObjectKind) -> Option<BBox> {
+    let bb = kind.control_bbox()?;
+    let out = out_of_shape(kind) + NEAR_MM / 2.0;
+    if let crate::ObjectKind::Running { params, .. } = kind
+        && let Some(r) = &params.ripple
+    {
+        // The copies of a ripple move along its guide or round its target.
+        let size = bb.width().max(bb.height());
+        let far = BBox::from_points(r.guide.iter().chain(&r.target).copied()).map_or(bb, |g| bb.union(g.expand(size)));
+        return Some(far.expand(out));
+    }
+    Some(bb.expand(out))
+}
+
+/// The rings of the area of `kind` by the even-odd rule: the flattened
+/// paths of a fill, a satin or a vector (no polygon operation), and the
+/// area of the other kinds (appliqué: the union of its pieces).
+fn area_rings(kind: &crate::ObjectKind) -> Option<Vec<Vec<Point>>> {
+    use crate::ObjectKind;
+    let rings = |paths: &mut dyn Iterator<Item = &emb_geom::Path>| -> Vec<Vec<Point>> {
+        paths
+            .flat_map(|p| p.flatten(0.05))
+            .map(|l| l.points)
+            .filter(|r| r.len() >= 3)
+            .collect()
+    };
+    let out = match kind {
+        ObjectKind::Fill { outer, holes, .. } => rings(&mut std::iter::once(outer).chain(holes)),
+        ObjectKind::Satin { .. } => rings(&mut std::iter::once(&crate::vector::area_outline(kind))),
+        ObjectKind::Vector { path, style } => {
+            if style.fill.is_none() && !path.subpaths().iter().any(emb_geom::Path::is_closed) {
+                return None;
+            }
+            rings(&mut std::iter::once(path))
+        }
+        kind => crate::shaping::area_of(kind)?
+            .into_iter()
+            .flat_map(|r| std::iter::once(r.outer).chain(r.holes))
+            .collect(),
+    };
+    (!out.is_empty()).then_some(out)
+}
+
+/// The distance between the segments `a`-`b` and `c`-`d`, mm.
+fn segment_distance(a: Point, b: Point, c: Point, d: Point) -> f64 {
+    let side = |p: Point, q: Point, r: Point| (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    let (d1, d2) = (side(a, b, c), side(a, b, d));
+    let (d3, d4) = (side(c, d, a), side(c, d, b));
+    if ((d1 > 0.0 && d2 < 0.0) || (d1 < 0.0 && d2 > 0.0)) && ((d3 > 0.0 && d4 < 0.0) || (d3 < 0.0 && d4 > 0.0)) {
+        return 0.0;
+    }
+    c.distance_to_segment(a, b)
+        .min(d.distance_to_segment(a, b))
+        .min(a.distance_to_segment(c, d))
+        .min(b.distance_to_segment(c, d))
+}
+
+/// The width of the line of a run or of a stitch object in a [`Cover`] (a
+/// thread and a little more), mm.
 const LINE_MM: f64 = 0.6;
+/// How far the zigzag over a cord goes from its line, mm (the width of the
+/// zigzag, `emb_stitch::effects::CORD_ZIGZAG_MM`, as its side is not known).
+const CORD_MM: f64 = 2.0;
 /// Two objects nearer than this overlap for the order of colors, mm: the
 /// pull compensation of an object sews out of its shape, and an object
 /// that touches an area sews over its edge.
@@ -377,6 +642,125 @@ mod tests {
         assert_eq!(d.avoidable_color_changes(), 1);
         assert_eq!(d.mergeable_color_changes(), 0);
         assert!(!d.optimize_color_changes());
+    }
+
+    /// The covers of runs and areas: a run in the hole of a ring does not
+    /// overlap it, a run across its edge and a run inside it do; two runs
+    /// overlap where they cross or come near.
+    #[test]
+    fn covers_of_runs_and_areas() {
+        let mut d = Design::new("t");
+        let ring = ObjectKind::Fill {
+            outer: Path::rect(BBox::new(Point::new(-5.0, -5.0), Point::new(5.0, 5.0))),
+            holes: vec![Path::rect(BBox::new(Point::new(-3.0, -3.0), Point::new(3.0, 3.0)))],
+            params: Default::default(),
+        };
+        let run = |a: (f64, f64), b: (f64, f64)| ObjectKind::Running {
+            path: Path::new().move_to(Point::new(a.0, a.1)).line_to(Point::new(b.0, b.1)),
+            params: RunningParams::default(),
+        };
+        let ids = [
+            d.add_object(ThreadId(0), ring),
+            d.add_object(ThreadId(1), run((-2.0, 0.0), (2.0, 0.0))),
+            d.add_object(ThreadId(1), run((-2.0, 0.0), (8.0, 0.0))),
+            d.add_object(ThreadId(1), run((-4.0, -4.5), (4.0, -4.5))),
+            d.add_object(ThreadId(1), run((0.0, -2.0), (0.0, 2.0))),
+            d.add_object(ThreadId(1), run((1.5, -2.0), (1.5, 2.0))),
+        ];
+        let cover = |i: usize| Cover::of(d.object(ids[i]).unwrap()).unwrap();
+        assert!(!cover(0).near(&cover(1)), "a run in the hole");
+        assert!(cover(0).near(&cover(2)), "a run across the edge");
+        assert!(cover(0).near(&cover(3)), "a run inside the ring");
+        assert!(cover(1).near(&cover(4)), "runs that cross");
+        assert!(cover(1).near(&cover(5)), "runs that cross");
+        assert!(!cover(4).near(&cover(5)), "runs 1.5 mm apart");
+    }
+
+    /// The audit of P24: the stitches of a border, of the cover of appliqué
+    /// and of a cut line go out of their paths, so a merge must not put an
+    /// object under them.
+    #[test]
+    fn covers_have_the_stitches_out_of_the_paths() {
+        let square = |x: f64, y: f64, s: f64| Path::rect(BBox::new(Point::new(x, y), Point::new(x + s, y + s)));
+        let dot = |x: f64, y: f64| ObjectKind::Fill {
+            outer: square(x - 0.5, y - 0.5, 1.0),
+            holes: Vec::new(),
+            params: Default::default(),
+        };
+        let line = || Path::new().move_to(Point::new(0.0, 0.0)).line_to(Point::new(20.0, 0.0));
+        // A blue dot far away, a red line with a border 4 mm wide, then a
+        // blue dot 2 mm from the line: it must not move back under the
+        // border.
+        let border = ObjectKind::Running {
+            path: line(),
+            params: RunningParams {
+                border: Some(crate::LineBorder::new(4.0, crate::ColumnPattern::Satin)),
+                ..Default::default()
+            },
+        };
+        let plain = ObjectKind::Running {
+            path: line(),
+            params: RunningParams::default(),
+        };
+        // A cut line keeps its place among all that its box meets.
+        let slant = || {
+            Path::new()
+                .move_to(Point::new(0.0, 0.0))
+                .line_to(Point::new(20.0, 20.0))
+        };
+        let cut = ObjectKind::Running {
+            path: slant(),
+            params: RunningParams {
+                cut: true,
+                ..Default::default()
+            },
+        };
+        let applique = ObjectKind::Applique {
+            pieces: vec![crate::AppliquePiece::new(square(-5.0, -5.0, 10.0), Vec::new())],
+            params: Default::default(),
+        };
+        let merges = |between: ObjectKind, x: f64, y: f64| {
+            let mut d = Design::new("t");
+            d.add_object(ThreadId(1), dot(60.0, 60.0));
+            d.add_object(ThreadId(0), between);
+            d.add_object(ThreadId(1), dot(x, y));
+            d.optimize_color_changes()
+        };
+        assert!(merges(plain.clone(), 10.0, 2.0), "a plain run does not cover 2 mm out");
+        assert!(!merges(border, 10.0, 2.0), "the border covers the dot");
+        let slanted = ObjectKind::Running {
+            path: slant(),
+            params: RunningParams::default(),
+        };
+        assert!(merges(slanted, 15.0, 5.0), "far from a slanted run");
+        assert!(!merges(cut, 15.0, 5.0), "a cut line keeps its place");
+        assert!(
+            !merges(applique.clone(), 6.6, 0.0),
+            "the cover of appliqué goes out of its piece"
+        );
+        assert!(merges(applique, 8.0, 0.0), "far from the cover");
+        // Two parts of a letter that cross: a dot where they cross is in the
+        // letter (by the even-odd rule over both, it was out of it).
+        let column = |a: (f64, f64), b: (f64, f64)| ObjectKind::Satin {
+            geometry: crate::SatinGeometry::from_centerline(
+                &Path::new().move_to(Point::new(a.0, a.1)).line_to(Point::new(b.0, b.1)),
+                4.0,
+            ),
+            params: Default::default(),
+        };
+        let mut l = crate::Lettering::new("X", crate::FontRef::default(), 20.0, Point::ZERO);
+        l.letters = vec![crate::Letter {
+            text: "X".into(),
+            parts: vec![
+                column((-10.0, -10.0), (10.0, 10.0)),
+                column((-10.0, 10.0), (10.0, -10.0)),
+            ],
+            ..Default::default()
+        }];
+        assert!(
+            !merges(ObjectKind::Lettering(Box::new(l)), 0.0, 0.0),
+            "the dot is under the letter"
+        );
     }
 
     #[test]

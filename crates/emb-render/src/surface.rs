@@ -425,15 +425,15 @@ fn bend(line: &mut [f64], under: &[f64], r: usize, sink: f64, lift: &mut Vec<f64
     if lift.iter().all(|d| *d == 0.0) {
         return;
     }
-    let deep: Vec<f64> = (0..n)
-        .map(|k| {
-            lift[k.saturating_sub(2 * r)..(k + 2 * r + 1).min(n)]
-                .iter()
-                .copied()
-                .fold(0.0, f64::max)
-        })
-        .collect();
-    lift.copy_from_slice(&deep);
+    // The lack made wider (in `sums`, no new vector for each stitch).
+    sums.clear();
+    sums.extend((0..n).map(|k| {
+        lift[k.saturating_sub(2 * r)..(k + 2 * r + 1).min(n)]
+            .iter()
+            .copied()
+            .fold(0.0, f64::max)
+    }));
+    lift.copy_from_slice(&sums[..n]);
     means(lift, r, sums);
     for (l, d) in line[1..n - 1].iter_mut().zip(&lift[1..n - 1]) {
         *l += d;
@@ -2650,7 +2650,7 @@ impl Surface {
 
     /// The size of the data, bytes (21 for each pixel).
     pub fn bytes(&self) -> usize {
-        self.tiles.iter().map(|t| t.height.len() * 22).sum()
+        self.tiles.iter().map(|t| t.height.len() * 21).sum()
     }
 
     /// The normals, the gaps and the shadows, from the heights (after the
@@ -3179,7 +3179,7 @@ mod tests {
         }
         // The same again: the same bytes.
         assert_eq!(big, laid.surface(big.area, 20.0));
-        assert!(big.bytes() == 600 * 240 * 22);
+        assert!(big.bytes() == 600 * 240 * 21);
     }
 
     #[test]
@@ -3331,7 +3331,7 @@ mod tests {
                 t.shadow[i],
                 t.diffuse[i],
                 t.fabric_shade[i],
-                0,
+                t.gloss[i],
             ],
         )
     }

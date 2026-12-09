@@ -59,3 +59,42 @@ them.
 - A wide area (the canopy of the umbrella) becomes wide columns with
   split stitches. A fill can be better there; Convert to Satin does what
   the user asks for.
+
+## The audit of P24 (2026-12-09)
+
+A probe with hard shapes (`crates/emb-cli/tests/p24_probe.rs`) and a
+review found these faults. All are fixed:
+
+1. **Time and memory.** A box with 196 holes took 2.4 s on the screen
+   thread, and the route made a map for each part before it counted the
+   parts. `columns_of` refuses an area with more than `MAX_RINGS` (12)
+   rings, an area longer than `MAX_CAPS` (8) capital heights (line art:
+   a long thin stroke) and a result with more than `MAX_COLUMNS` (24)
+   satins; it checks the coverage and the count before the tuning and
+   the route (`shape_letters::convert_columns`). The route counts its
+   parts before it makes its maps (`route::MOST_PARTS`). A refused area
+   stays as `rebuild` makes it (a fill).
+2. **Holes.** A shape whose hole goes the same way as its outline lost
+   the hole: the stroke finder reads outlines with the nonzero rule.
+   `shape_letters::nonzero` turns such rings first (also for lettering
+   from shapes, ADR 0182).
+3. **Separate parts.** All the regions of a fill were one letter, so two
+   separate strokes far apart were one route with long travel. `convert`
+   makes the columns of each region apart; a region that does not give
+   good columns stays a fill.
+4. **Coverage.** The limit is `MIN_COVER` (95 %), not the limit of the
+   stitch type Auto of lettering (85 %): the user asked for satin, and a
+   shape with 10 % of it open is not what the user asked for.
+5. **The last stroke.** The advance of the letter left no room after the
+   right edge (`shape_letters::LAST_GAP`).
+6. **Linked objects.** A linked piece (ADR 0025, 0026) in the selection
+   stopped the whole command ("unlink it first"): a linked piece converts
+   one object for one (`from_vector` or `rebuild`), and the others get
+   their columns (`a_linked_piece_converts_one_for_one_with_the_others`).
+
+**Left as it is.** A narrow stroke becomes a narrow satin, not a run, as
+the user asked for satin (lettering makes runs of columns under 0.8 mm,
+ADR 0145). The travel runs of the route are plain running objects with
+the trim settings of the design. The command runs on the screen thread;
+the limits keep it short (the probe: no case over 1 s). A background job
+is open work.

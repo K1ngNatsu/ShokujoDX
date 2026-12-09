@@ -41,10 +41,14 @@ columna propia. El menú contextual de un objeto de puntadas tiene
 **Correcciones.** En una unidad de red o en una carpeta que un servicio
 en la nube sincroniza, cada vez que guardaba, el programa preguntaba si
 otro programa había guardado el archivo. Ahora el programa compara el
-contenido del archivo. **Fusionar colores** en el panel de secuencia no
-hacía nada en un diseño de muchas formas, porque comparaba los cuadros de
-los objetos. Ahora compara sus áreas, y su número es el número de cambios
-de color que quita.
+contenido del archivo. **Fusionar colores** en el panel Secuencia no
+hacía nada en un diseño de muchas formas, porque comparaba los
+rectángulos de los objetos. Ahora compara sus áreas, y su número es el
+número de cambios de color que quita. Deja un objeto debajo del borde de
+una línea, de la cubierta de un aplique y de una línea de corte.
+**A satén** conserva los agujeros de una forma, convierte cada
+parte separada de una forma, y una pieza vinculada en la selección ya no
+lo detiene. **Guardar como** no escribe sobre el archivo de otra pestaña.
 
 ## Versión 0.7.1
 

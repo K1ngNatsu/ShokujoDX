@@ -41,9 +41,14 @@ Kontextmenü eines Stichobjekts hat **Objekte erkennen**.
 Cloud-Dienst abgleicht, fragte jedes Speichern, ob ein anderes Programm
 die Datei gespeichert hat. Das Programm vergleicht jetzt den Inhalt der
 Datei. **Farben zusammenführen** im Bereich Reihenfolge tat in einem
-Design aus vielen Formen nichts, da es die Rahmen der Objekte verglich.
-Jetzt vergleicht es ihre Flächen, und seine Zahl ist die Zahl der
-Farbwechsel, die es entfernt.
+Design aus vielen Formen nichts, da es die umgebenden Rechtecke der
+Objekte verglich. Jetzt vergleicht es ihre Flächen, und seine Zahl ist
+die Zahl der Farbwechsel, die es entfernt. Es lässt ein Objekt unter dem
+Rand einer Linie, der Abdeckung einer Applikation und einer Schnittlinie.
+**Zu Satin** behält die Löcher einer Form, wandelt jeden
+getrennten Teil einer Form um, und ein verknüpftes Teil in der Auswahl
+hält es nicht mehr an. **Speichern unter** schreibt nicht über die Datei
+eines anderen Tabs.
 
 ## Version 0.7.1
 

@@ -504,8 +504,20 @@ impl AppState {
         }
     }
 
-    /// Writes the project file. The design name follows the file name.
+    /// Writes the project file. The design name follows the file name. The
+    /// file of another tab is not written over (the audit of P24: that tab
+    /// then asked about a file that another program saved).
     pub fn save_to(&mut self, path: &Path) -> bool {
+        if self.tab_of_file(path).is_some_and(|i| i != self.active_tab) {
+            self.notice = Some(Notice {
+                title: "Cannot save design".into(),
+                lines: vec![
+                    path.display().to_string(),
+                    tr("The file is open in another tab. Close that tab, or save with another name.").to_string(),
+                ],
+            });
+            return false;
+        }
         if let Some(stem) = path.file_stem().map(|s| s.to_string_lossy().into_owned())
             && stem != self.doc.design().name
         {

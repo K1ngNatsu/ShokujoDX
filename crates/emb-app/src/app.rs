@@ -138,6 +138,10 @@ pub struct AppState {
     /// The number of color changes that Merge Colors removes, for the state
     /// of the design (`Document::state_id`) where it was counted.
     pub mergeable: Option<(u64, usize)>,
+    /// The count of a design of more than `sequence_panel::MERGE_INLINE`
+    /// objects, made on a thread, and the state that it counts (the audit
+    /// of P24: 2,000 objects whose boxes meet take 2 s).
+    pub mergeable_job: Option<(u64, std::thread::JoinHandle<usize>)>,
     /// The plan is older than the design (a slow plan during a drag): the
     /// canvas asks for another frame soon.
     pub plan_waits: bool,
@@ -823,6 +827,7 @@ impl AppState {
             plan_view: None,
             stitch_tiles: Default::default(),
             mergeable: None,
+            mergeable_job: None,
             plan_waits: false,
             plan_change: (0, std::time::Instant::now()),
             show_plan: true,

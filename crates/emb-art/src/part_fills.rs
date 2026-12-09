@@ -271,8 +271,17 @@ fn most_common(lens: &[f64]) -> Option<f64> {
     };
     let best = count.keys().copied().max_by_key(|&k| (near(k).0, k))?;
     let (n, sum) = near(best);
+    // Lengths with no clear peak (a fill of random stitch lengths): the
+    // median (the audit of P24: the peak of noise was near the top).
+    if (n as f64) < PEAK_PART * lens.len() as f64 {
+        return median(lens.to_vec());
+    }
     Some(sum / n as f64)
 }
+
+/// The most common stitch length (with the steps next to it) holds at least
+/// this part of the stitches, else the median counts.
+const PEAK_PART: f64 = 0.2;
 
 fn median(mut v: Vec<f64>) -> Option<f64> {
     if v.is_empty() {
@@ -1166,6 +1175,13 @@ mod tests {
         let lens = [3.5, 1.2, 3.45, 2.1, 0.9, 3.55, 2.6, 1.7, 3.5, 2.9, 0.6];
         assert!((most_common(&lens).unwrap() - 3.5).abs() < 0.03);
         assert_eq!(most_common(&[]), None);
+        // Random lengths from 2 to 5 mm: the median, near the middle.
+        let random: Vec<f64> = (0..300).map(|k| 2.0 + f64::from((k * 37) % 300) / 100.0).collect();
+        assert!(
+            (most_common(&random).unwrap() - 3.5).abs() < 0.1,
+            "{:?}",
+            most_common(&random)
+        );
     }
 
     #[test]

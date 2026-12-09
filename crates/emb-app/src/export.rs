@@ -287,8 +287,17 @@ impl AppState {
                     &[&native.display()],
                 ));
             }
+        } else if self.tab_of_file(&native).is_some() {
+            // The file of another tab is not written over.
+            self.message = crate::i18n::fill(
+                "Exported {} (the project file {} is open in another tab, so it was not written)",
+                &[&(path.display()), &(native.display())],
+            );
+            return Ok(());
         } else {
             project::save(self.doc.design(), &native).map_err(|e| e.to_string())?;
+            // A file that the program knows: the time on the disk is its own.
+            self.files_written(std::slice::from_ref(&native));
         }
         self.message = crate::i18n::fill("Exported {} (and {})", &[&(path.display()), &(native.display())]);
         Ok(())

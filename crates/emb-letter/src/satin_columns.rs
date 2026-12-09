@@ -14,7 +14,7 @@ use emb_geom::{BBox, Point, Transform, region};
 use emb_model::vector::{ConvertTo, from_vector, rebuild};
 use emb_model::{ColumnPattern, CurrentProperties, FillPattern, ObjectKind};
 
-use crate::shape_letters::{FoundLetter, make_letter};
+use crate::shape_letters::{FoundLetter, LAST_GAP, MIN_AREA_MM2, convert_columns};
 
 /// The stroke finder sees a shape as a letter whose capital height is the
 /// typical width of its strokes (two times its area over the length of its
@@ -22,6 +22,19 @@ use crate::shape_letters::{FoundLetter, make_letter};
 const STROKE_PART: f64 = 0.15;
 /// The outlines of a fill are lines this near to their curves, mm.
 const FLATTEN_MM: f64 = 0.05;
+/// The columns must cover this part of the shape (the exit test of P24
+/// Milestone 4: 95 %; lettering takes 85 %, `glyph::AUTO_MIN_COVERAGE`).
+const MIN_COVER: f64 = 0.95;
+/// A shape is at most this many capital heights across (its longer side
+/// over the capital height of [`STROKE_PART`]), has at most this many
+/// rings and this many columns; else it stays a satin fill. The grids of
+/// the stroke finder and the route grow with the capital heights, and the
+/// route keeps a map of its grid for each part (the audit of P24: line art
+/// 20 capital heights across asked for gigabytes; a box with 196 holes
+/// took 2.4 s). A letter is 1 to 2 capital heights across.
+const MAX_CAPS: f64 = 8.0;
+const MAX_RINGS: usize = 12;
+const MAX_COLUMNS: usize = 24;
 
 /// The columns of the area `rings` (outer rings and their holes, even-odd,
 /// design coordinates): satin columns with the satin settings of
@@ -29,9 +42,19 @@ const FLATTEN_MM: f64 = 0.05;
 /// route. `None` if the stroke finder finds no columns, or if they do not
 /// cover enough of the area (`GlyphShapes::columns_cover`).
 pub fn columns_of(rings: &[Vec<Point>], current: &CurrentProperties) -> Option<Vec<ObjectKind>> {
-    let rings: Vec<Vec<Point>> = rings.iter().filter(|r| r.len() >= 3).cloned().collect();
+    let rings: Vec<Vec<Point>> = rings
+        .iter()
+        .filter(|r| r.len() >= 3 && r.iter().all(|p| p.x.is_finite() && p.y.is_finite()))
+        .cloned()
+        .collect();
+    // (The stroke finder turns holes that go the way of their outer ring:
+    // `shape_letters::nonzero`.)
+    let regions = crate::glyph::regions(&rings);
+    if rings.is_empty() || rings.len() > MAX_RINGS {
+        return None;
+    }
     let bb = BBox::from_points(rings.iter().flatten().copied())?;
-    let area: f64 = crate::glyph::regions(&rings)
+    let area: f64 = regions
         .iter()
         .map(|(outer, holes)| {
             region::ring_signed_area(outer).abs() - holes.iter().map(|h| region::ring_signed_area(h).abs()).sum::<f64>()
@@ -46,26 +69,27 @@ pub fn columns_of(rings: &[Vec<Point>], current: &CurrentProperties) -> Option<V
         })
         .sum();
     let width = 2.0 * area / edge;
-    if !(width.is_finite() && width > 0.0) {
+    if !(width.is_finite() && width > 0.0 && area >= MIN_AREA_MM2) {
+        return None;
+    }
+    let cap = width / STROKE_PART;
+    if bb.width().max(bb.height()) > MAX_CAPS * cap {
         return None;
     }
     // The letter frame: the origin at the bottom left corner of the box,
-    // the baseline at the bottom.
+    // the baseline at the bottom. The advance has a gap after the shape, so
+    // a column that ends at its right side is not a tail into a next letter.
     let corner = Point::new(bb.min.x, bb.max.y);
     let found = FoundLetter {
         at: Point::new(0.0, 0.0),
         rings: rings.iter().map(|r| r.iter().map(|&p| p - corner).collect()).collect(),
         baseline: 0.0,
-        advance: bb.width(),
+        advance: bb.width() + LAST_GAP * cap,
     };
-    let (letter, _) = make_letter(&found, width / STROKE_PART);
-    if !letter.columns_cover || letter.columns.is_empty() {
-        return None;
-    }
+    let columns = convert_columns(&found, cap, MIN_COVER, MAX_COLUMNS)?;
     let back = Transform::translate(corner.x, corner.y);
     Some(
-        letter
-            .columns
+        columns
             .into_iter()
             .map(|mut k| {
                 k.transform(&back);
@@ -99,10 +123,28 @@ pub fn convert(
     }
     let made = match (made, kind) {
         (Some(m), _) => m,
-        // A fill that no column sews well: its shape as a satin fill.
-        (None, ObjectKind::Fill { outer, holes, .. }) => {
+        // A fill that no column sews well: the columns of each of its
+        // regions; a region that has none stays a fill (the audit of P24:
+        // all regions were one shape, and the columns all or nothing).
+        (None, ObjectKind::Fill { outer, holes, params }) => {
             let rings = rings_of(std::iter::once(outer).chain(holes));
-            return columns_of(&rings, current);
+            let mut out = Vec::new();
+            let mut any = false;
+            for (o, hs) in crate::glyph::regions(&rings) {
+                let region: Vec<Vec<Point>> = std::iter::once(o.clone()).chain(hs.iter().cloned()).collect();
+                match columns_of(&region, current) {
+                    Some(columns) => {
+                        any = true;
+                        out.extend(columns);
+                    }
+                    None => out.push(ObjectKind::Fill {
+                        outer: emb_geom::Path::polygon(&o),
+                        holes: hs.iter().map(|h| emb_geom::Path::polygon(h)).collect(),
+                        params: params.clone(),
+                    }),
+                }
+            }
+            return any.then_some(out);
         }
         (None, _) => return None,
     };
@@ -231,6 +273,67 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The audit of P24: a hole drawn in the direction of its outer ring is
+    /// a hole (the stroke finder reads the nonzero rule), each region of a
+    /// fill gets its own columns, and line art that is many strokes across
+    /// stays a fill at once.
+    #[test]
+    fn holes_regions_and_line_art() {
+        let current = CurrentProperties::default();
+        // A "P": a stem and a bowl with a hole.
+        let p: Vec<Point> = [
+            (0.0, 0.0),
+            (14.0, 0.0),
+            (14.0, 12.0),
+            (4.0, 12.0),
+            (4.0, 24.0),
+            (0.0, 24.0),
+        ]
+        .map(|(x, y)| Point::new(x, y))
+        .to_vec();
+        let hole: Vec<Point> = [(4.0, 4.0), (10.0, 4.0), (10.0, 8.0), (4.0, 8.0)]
+            .map(|(x, y)| Point::new(x, y))
+            .to_vec();
+        let same = |h: &[Point]| region::ring_signed_area(h).signum() == region::ring_signed_area(&p).signum();
+        let (mut with, mut against) = (hole.clone(), hole.clone());
+        if !same(&with) {
+            with.reverse();
+        } else {
+            against.reverse();
+        }
+        let a = columns_of(&[p.clone(), with], &current);
+        let b = columns_of(&[p.clone(), against], &current);
+        assert!(a.is_some());
+        assert_eq!(a, b, "a hole is a hole in each direction");
+        // Two shapes far apart in one fill: each region gets its columns.
+        let shapes = stroke_shapes();
+        let t = &shapes[0].1;
+        let f: Vec<Point> = shapes[1].1.iter().map(|&q| q + Point::new(200.0, 0.0)).collect();
+        let both = ObjectKind::Fill {
+            outer: Path::joined([&Path::polygon(t), &Path::polygon(&f)]),
+            holes: Vec::new(),
+            params: Default::default(),
+        };
+        assert!(rebuild(&both, ConvertTo::Satin, &current).is_none());
+        let made = convert(&both, ConvertTo::Satin, &current, 0.0).expect("columns");
+        let satins: Vec<&ObjectKind> = made.iter().filter(|k| matches!(k, ObjectKind::Satin { .. })).collect();
+        let left = satins
+            .iter()
+            .filter(|k| k.control_bbox().is_some_and(|b| b.max.x < 100.0))
+            .count();
+        assert!(left >= 2 && satins.len() - left >= 2, "{left} of {}", satins.len());
+        // A zigzag line 1 mm wide and 150 mm across: about 22 capital
+        // heights. No stroke finder: a satin fill at once.
+        let line: Vec<Point> = (0..=60)
+            .map(|k| Point::new(k as f64 * 2.5, if k % 2 == 0 { 0.0 } else { 6.0 }))
+            .collect();
+        let mut band: Vec<Point> = line.clone();
+        band.extend(line.iter().rev().map(|&q| q + Point::new(0.0, 1.0)));
+        let t = std::time::Instant::now();
+        assert!(columns_of(&[band], &current).is_none());
+        assert!(t.elapsed() < std::time::Duration::from_millis(500), "{:?}", t.elapsed());
     }
 
     #[test]

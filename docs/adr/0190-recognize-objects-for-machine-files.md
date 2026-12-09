@@ -81,3 +81,17 @@ same file:
   stitch) is still a column: nothing in the stitches tells it from a
   satin. It goes with a fill of the same angle and spacing that sews just
   before it (the rule of ADR 0133).
+
+## The audit of P24 (2026-12-09)
+
+1. **A thin column after a wide one.** The legs of a pass were at least
+   `ACROSS` of the median leg of the whole part, so a hairline 2 mm wide
+   after a stem 8 mm wide was in no pass, and Accept lost its stitches
+   (they went with the satin of the stem). The lower bound is now
+   `ACROSS` of the smaller of the median of the part and the median of
+   the `NEAR_LEGS` legs round each leg, as the upper bound
+   (`a_hairline_after_a_stem_is_a_column_of_its_own`).
+2. **Random stitch lengths.** With no clear peak of the inner stitch
+   lengths (fewer than `PEAK_PART`, 20 %, of the stitches at the most
+   common length and the steps next to it), the stitch length of a fill
+   is the median (`part_fills::most_common`).

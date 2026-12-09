@@ -7,9 +7,11 @@
 //! that it opens or saves (`file_known`). Each second it compares the time
 //! on the disk of the file of the tab in front with it
 //! (`poll_file_changes`). When the time is not the same, it compares the
-//! contents: a network drive, a folder that a cloud service keeps in step
-//! or a USB stick can give a file a time a little after the save, and each
-//! save got the question on such a computer (a tester, 2026-12-09).
+//! size and then the contents: a network drive, a folder that a cloud
+//! service keeps in step or a USB stick can give a file a time a little
+//! after the save, and each save got the question on such a computer (a
+//! tester, 2026-12-09). A file that it cannot read (another program writes
+//! it now) gets no question until it can read it.
 
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
@@ -27,16 +29,26 @@ pub const CHECK_EVERY: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Default)]
 pub struct FileWatch {
-    /// The modification time and the hash of the contents of each file that
-    /// the program opened or saved.
-    known: HashMap<PathBuf, (SystemTime, Option<u64>)>,
+    /// Each file that the program opened or saved.
+    known: HashMap<PathBuf, Known>,
     last: Option<Instant>,
     /// The file that another program saved, while the question shows.
     pub changed: Option<PathBuf>,
 }
 
-fn modified(path: &Path) -> Option<SystemTime> {
-    std::fs::metadata(path).and_then(|m| m.modified()).ok()
+/// What the program knows of a file: its modification time, its size and
+/// a hash of its contents.
+#[derive(Debug, Clone, Copy)]
+struct Known {
+    time: SystemTime,
+    len: u64,
+    hash: Option<u64>,
+}
+
+/// The modification time and the size of a file.
+fn modified(path: &Path) -> Option<(SystemTime, u64)> {
+    let m = std::fs::metadata(path).ok()?;
+    Some((m.modified().ok()?, m.len()))
 }
 
 /// A hash of the contents of a file (in this process only).
@@ -50,8 +62,11 @@ fn contents(path: &Path) -> Option<u64> {
 impl AppState {
     /// The program opened or saved `path`: the time on the disk is its own.
     pub fn file_known(&mut self, path: &Path) {
-        if let Some(t) = modified(path) {
-            self.file_watch.known.insert(path.to_path_buf(), (t, contents(path)));
+        if let Some((time, len)) = modified(path) {
+            let hash = contents(path);
+            self.file_watch
+                .known
+                .insert(path.to_path_buf(), Known { time, len, hash });
         }
     }
 
@@ -78,24 +93,31 @@ impl AppState {
         }
         w.last = Some(now);
         let Some(path) = self.file_path.clone() else { return };
-        let Some(t) = modified(&path) else { return };
+        let Some((time, len)) = modified(&path) else { return };
         match self.file_watch.known.get_mut(&path) {
-            Some((known, hash)) if *known != t => {
-                // Only the time changed: the file is still the file of the
-                // program, and its new time is the known one.
-                let now = contents(&path);
-                if now.is_some() && now == *hash {
-                    *known = t;
-                } else {
+            Some(k) if k.time != time => {
+                if k.len != len {
+                    // Another size: another file (no read).
                     self.file_watch.changed = Some(path);
+                    return;
+                }
+                match contents(&path) {
+                    // Only the time changed: the file is still the file of
+                    // the program, and its new time is the known one.
+                    Some(h) if Some(h) == k.hash => k.time = time,
+                    Some(_) => self.file_watch.changed = Some(path),
+                    // It cannot be read now (another program writes it):
+                    // the next look tells (the audit of P24: a question
+                    // for a file that did not change).
+                    None => {}
                 }
             }
             Some(_) => {}
             // A file that the program did not open itself (a tab that came
-            // back): its time now is the known one.
+            // back): it is known as it is now.
             None => {
                 let hash = contents(&path);
-                self.file_watch.known.insert(path, (t, hash));
+                self.file_watch.known.insert(path, Known { time, len, hash });
             }
         }
     }
@@ -291,6 +313,56 @@ mod tests {
         set_time(9);
         h.st.poll_file_changes(t0 + Duration::from_secs(10));
         assert_eq!(h.st.file_watch.changed.as_deref(), Some(path.as_path()));
+        std::fs::remove_file(&path).ok();
+    }
+
+    /// The audit of P24: a file with a new time that the program cannot
+    /// read (here a folder in its place) gets no question; when it can
+    /// read it, it compares.
+    #[test]
+    fn a_file_that_cannot_be_read_gets_no_question() {
+        let path = file("cannot read.embproj");
+        project::save(&design(2), &path).unwrap();
+        let mut h = Harness::empty();
+        h.st.open_path(&path);
+        let t0 = Instant::now();
+        // The same size, so that the program reads it.
+        let len = std::fs::metadata(&path).unwrap().len();
+        let mut k = *h.st.file_watch.known.get(&path).unwrap();
+        k.time = SystemTime::UNIX_EPOCH;
+        h.st.file_watch.known.insert(path.clone(), k);
+        std::fs::remove_file(&path).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        h.st.file_watch.known.get_mut(&path).unwrap().len = std::fs::metadata(&path).unwrap().len();
+        h.st.poll_file_changes(t0);
+        assert!(h.st.file_watch.changed.is_none(), "it cannot be read");
+        // The file again, as the program saved it: the same contents.
+        std::fs::remove_dir(&path).unwrap();
+        project::save(&design(2), &path).unwrap();
+        h.st.file_watch.known.get_mut(&path).unwrap().len = len;
+        h.st.poll_file_changes(t0 + Duration::from_secs(2));
+        assert!(h.st.file_watch.changed.is_none(), "the same contents");
+        std::fs::remove_file(&path).ok();
+    }
+
+    /// The audit of P24: Save As onto the file of another tab does not
+    /// write over it (that tab asked about it, and its design was lost on
+    /// the disk).
+    #[test]
+    fn a_save_does_not_write_over_the_file_of_another_tab() {
+        let path = file("two tabs.embproj");
+        project::save(&design(2), &path).unwrap();
+        let mut h = Harness::empty();
+        h.st.open_path(&path);
+        h.st.open_tab();
+        h.st.add_sample_objects();
+        assert!(!h.st.save_to(&path));
+        assert!(h.st.notice.is_some());
+        assert_eq!(project::load(&path).unwrap().objects().len(), 2, "the file stays");
+        let tab = h.st.tab_of_file(&path).unwrap();
+        assert_ne!(tab, h.st.active_tab);
+        h.st.switch_tab(tab);
+        assert!(h.st.save_to(&path), "the tab of the file saves it");
         std::fs::remove_file(&path).ok();
     }
 

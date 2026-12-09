@@ -278,6 +278,22 @@ The owner tested the build of Milestone 5 with the tester's files:
 (96.2 %). The design from the tester's SVG: Merge Colors goes from 6 to 4
 color blocks (6 before).
 
+## The audit
+
+"Audit of P24" in the roadmap: the probe `crates/emb-cli/tests/p24_probe.rs`
+and four reviews of the code. The fixes are in ADR 0176, 0188, 0189, 0190
+and 0191 (each has a section "The audit of P24").
+
+| The tester's DST | Reports | After the audit |
+| --- | --- | --- |
+| Stitch objects | 11, 402 | 10, 378 |
+| Satin columns | 142, 5,367 | 135, 5,399 |
+| Area sewn again (file: 2,971 mm²) | 2,937 mm² | 2,935 mm² |
+| Cells (0.25 mm) that differ | 5.5 % | 5.5 % |
+| Cells that differ by more than one cell | 0.3 % | 0.2 % |
+
+`tests/parts.rs`: 96.7 % of the stitches of columns are in a satin.
+
 ## Later
 
 The tilt view (the owner: later).

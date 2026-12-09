@@ -120,16 +120,49 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     handle_drop(ui, st, scroll.inner_rect, &slots);
 }
 
+/// A design with more objects than this counts the color changes that Merge
+/// Colors removes on a thread.
+pub const MERGE_INLINE: usize = 100;
+
+/// The number of color changes that Merge Colors removes in `design` (the
+/// testers of P24: the button counted color changes that it could not
+/// remove). It is counted again after a change, not during a drag; a large
+/// design is counted on a thread, and the button waits for its count.
+fn mergeable(ui: &egui::Ui, st: &mut AppState, design: &Design) -> usize {
+    if st.mergeable_job.as_ref().is_some_and(|(_, job)| job.is_finished())
+        && let Some((state, job)) = st.mergeable_job.take()
+    {
+        st.mergeable = Some((state, job.join().unwrap_or(0)));
+    }
+    let state = st.doc.state_id();
+    let drag = ui.input(|i| i.pointer.any_down());
+    if st.mergeable.is_none_or(|(s, _)| s != state) && st.mergeable_job.is_none() && !drag {
+        if design.objects().len() <= MERGE_INLINE {
+            st.mergeable = Some((state, design.mergeable_color_changes()));
+        } else {
+            let d = design.clone();
+            let ctx = ui.ctx().clone();
+            let work = move || {
+                let n = d.mergeable_color_changes();
+                ctx.request_repaint();
+                n
+            };
+            st.mergeable_job = std::thread::Builder::new()
+                .name("merge-count".into())
+                .stack_size(crate::resources::JOB_STACK)
+                .spawn(work)
+                .ok()
+                .map(|job| (state, job));
+        }
+    }
+    // During a drag the count of before shows; else only the count of the
+    // design as it is.
+    st.mergeable.filter(|(s, _)| *s == state || drag).map_or(0, |(_, n)| n)
+}
+
 fn toolbar(ui: &mut egui::Ui, st: &mut AppState, design: &Design) {
     let blocks = design.color_blocks().len();
-    // The color changes that Merge Colors removes (the testers of P24: the
-    // button counted color changes that it could not remove). It is made
-    // again after a change, not during a drag.
-    let state = st.doc.state_id();
-    if st.mergeable.is_none_or(|(s, _)| s != state) && !ui.input(|i| i.pointer.any_down()) {
-        st.mergeable = Some((state, design.mergeable_color_changes()));
-    }
-    let avoidable = st.mergeable.map_or(0, |(_, n)| n);
+    let avoidable = mergeable(ui, st, design);
     ui.horizontal_wrapped(|ui| {
         ui.label(crate::i18n::fill(
             "{} objects · {} color change{}",
@@ -837,6 +870,40 @@ mod tests {
         frame(&ctx, &mut st, vec![button(p, false)]);
         assert_eq!(st.doc.design().color_blocks().len(), 3);
         assert_eq!(st.doc.design().mergeable_color_changes(), 0);
+    }
+
+    /// A large design counts the color changes on a thread; the button
+    /// shows when the count is there (the audit of P24).
+    #[test]
+    fn a_large_design_counts_its_color_changes_on_a_thread() {
+        use emb_geom::{BBox, Path, Point};
+        use emb_model::ObjectKind;
+        let mut st = state();
+        st.doc = emb_model::Document::new(Design::new("squares"));
+        let n = MERGE_INLINE + 50;
+        st.doc.edit("Add", |d| {
+            let red = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+            let blue = d.add_thread("Blue", emb_model::Rgb(0, 0, 200));
+            for k in 0..n {
+                let x = k as f64 * 4.0;
+                let kind = ObjectKind::Fill {
+                    outer: Path::rect(BBox::new(Point::new(x, 0.0), Point::new(x + 2.0, 2.0))),
+                    holes: Vec::new(),
+                    params: Default::default(),
+                };
+                d.add_object(if k % 2 == 0 { red } else { blue }, kind);
+            }
+        });
+        let ctx = egui::Context::default();
+        let start = std::time::Instant::now();
+        frame(&ctx, &mut st, vec![]);
+        assert!(st.mergeable_job.is_some(), "a thread counts");
+        while st.mergeable_job.is_some() && start.elapsed() < std::time::Duration::from_secs(20) {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            frame(&ctx, &mut st, vec![]);
+        }
+        let state = st.doc.state_id();
+        assert_eq!(st.mergeable, Some((state, n - 2)));
     }
 
     /// A click on the eye of a hidden object shows it again, and does not

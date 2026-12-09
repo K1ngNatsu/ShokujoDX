@@ -22,6 +22,12 @@ y las miniaturas del explorador de archivos) tienen el mismo aspecto.
 - **Sombras y huecos**: una parte alta proyecta una sombra sobre la tela
   y sobre las puntadas más bajas, y los huecos entre las puntadas son
   más oscuros.
+- **El bordado real**: cada hilo es redondo y termina en su penetración
+  de la aguja, y una puntada se curva sobre los hilos que tiene debajo.
+  La tela tira un poco hacia dentro de las puntadas de satenes y
+  rellenos, como al bordar, así que un diseño con poca compensación de
+  tiro se ve estrecho (el archivo de máquina no cambia). Las puntadas
+  rectas y las puntadas triples quedan sobre sus líneas.
 - **La tela**: el tejido, los bucles de una toalla o el grano del cuero a
   tamaño real, con una marca en cada penetración de la aguja (consulte
   [Telas, estilos y plantillas](fabrics-and-styles)).

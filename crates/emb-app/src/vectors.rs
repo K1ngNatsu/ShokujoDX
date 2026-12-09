@@ -7,7 +7,7 @@ use crate::workspace::Length;
 use eframe::egui::{self, Pos2, Rect, Shape, Stroke};
 use emb_geom::Path;
 use emb_letter::satin_columns::convert;
-use emb_model::vector::to_vector;
+use emb_model::vector::{from_vector, rebuild, to_vector};
 use emb_model::{ConvertTo, ObjectId, ObjectKind, Rgb, VectorStyle};
 
 use crate::app::AppState;
@@ -168,17 +168,33 @@ impl AppState {
         let design = self.doc.design();
         let current = design.current.clone();
         let width = self.settings.defaults.column_width_mm;
+        // A linked object changes in place, so its link stays: one object
+        // for one, with no columns of strokes (`Design::convert_linked`; the
+        // audit of P24: more columns stopped the whole command).
+        let one_current = current.clone();
+        let one = move |k: &ObjectKind| {
+            let mut v = match k {
+                ObjectKind::Vector { path, .. } => from_vector(path, to, &one_current, width),
+                k => rebuild(k, to, &one_current)?,
+            };
+            (v.len() == 1).then(|| v.remove(0))
+        };
+        let kinds_of = |o: &emb_model::DesignObject| {
+            if design.is_linked(o.id) {
+                one(&o.kind).map(|k| vec![k])
+            } else {
+                convert(&o.kind, to, &current, width)
+            }
+        };
         let work: Vec<(ObjectId, Vec<ObjectKind>, Option<Rgb>)> = ids
             .into_iter()
             .filter_map(|id| design.object(id))
             .filter_map(|o| match &o.kind {
-                ObjectKind::Vector { style, .. } => {
-                    convert(&o.kind, to, &current, width).map(|kinds| (o.id, kinds, to.color(style)))
-                }
+                ObjectKind::Vector { style, .. } => kinds_of(o).map(|kinds| (o.id, kinds, to.color(style))),
                 // The objects made from a sketch follow it (ADR 0076), and
                 // a selected sketch makes its own objects above.
                 _ if sketches > 0 || design.sketch_for(o.id).is_some() => None,
-                k => convert(k, to, &current, width).map(|kinds| (o.id, kinds, None)),
+                _ => kinds_of(o).map(|kinds| (o.id, kinds, None)),
             })
             .filter(|(_, kinds, _)| !kinds.is_empty())
             .collect();
@@ -199,12 +215,6 @@ impl AppState {
             }
             return;
         }
-        // A linked object changes in place, so its link stays (one object
-        // for one; see `Design::convert_linked`).
-        let one = move |k: &ObjectKind| {
-            let mut v = convert(k, to, &current, width)?;
-            (v.len() == 1).then(|| v.remove(0))
-        };
         let linked: Vec<ObjectId> = work.iter().map(|w| w.0).filter(|id| design.is_linked(*id)).collect();
         let new = self.doc.try_edit(
             crate::i18n::fill("Convert to {}", &[&crate::i18n::in_sentence(tr(to.name()))]),
@@ -576,6 +586,64 @@ mod tests {
         );
         h.st.undo();
         assert!(h.st.doc.design().same_content(&start));
+    }
+
+    /// The audit of P24: a linked piece in the selection converts one object
+    /// for one and keeps its link; the other objects get their columns (the
+    /// whole command stopped before).
+    #[test]
+    fn a_linked_piece_converts_one_for_one_with_the_others() {
+        let mut h = Harness::empty();
+        let t: Vec<Point> = [
+            (0.0, 0.0),
+            (24.0, 0.0),
+            (24.0, 4.0),
+            (14.0, 4.0),
+            (14.0, 24.0),
+            (10.0, 24.0),
+            (10.0, 4.0),
+            (0.0, 4.0),
+        ]
+        .iter()
+        .map(|&(x, y)| Point::new(x, y))
+        .collect();
+        let (piece, other) = h.st.doc.edit("Add", |d| {
+            let red = d.add_thread("Red", Rgb(200, 0, 0));
+            let vector = |pts: &[Point]| ObjectKind::Vector {
+                path: Path::polygon(pts),
+                style: emb_model::VectorStyle::filled(Rgb(200, 0, 0)),
+            };
+            let back = d.add_object(red, vector(&t));
+            let square: Vec<Point> = [(20.0, -2.0), (26.0, -2.0), (26.0, 2.0), (20.0, 2.0)]
+                .iter()
+                .map(|&(x, y)| Point::new(x, y))
+                .collect();
+            let front = d.add_object(red, vector(&square));
+            let options = emb_model::ShapeOptions {
+                linked: true,
+                ..Default::default()
+            };
+            let new = d.shape(&[back, front], emb_model::ShapeOp::Flatten, options).unwrap();
+            let moved: Vec<Point> = t.iter().map(|&q| q + Point::new(60.0, 0.0)).collect();
+            (new[0], d.add_object(red, vector(&moved)))
+        });
+        assert!(h.st.doc.design().is_linked(piece));
+        h.st.selection.set_all(vec![piece, other]);
+        h.st.convert_vectors(ConvertTo::Satin);
+        let d = h.st.doc.design();
+        assert!(d.is_linked(piece), "{}", h.st.message);
+        assert!(
+            !matches!(d.object(piece).unwrap().kind, ObjectKind::Vector { .. }),
+            "the piece converts"
+        );
+        let columns = d
+            .objects()
+            .iter()
+            .filter(|o| {
+                matches!(o.kind, ObjectKind::Satin { .. }) && o.kind.control_bbox().is_some_and(|b| b.min.x > 50.0)
+            })
+            .count();
+        assert!(columns >= 2, "{columns} columns: {}", h.st.message);
     }
 
     #[test]
