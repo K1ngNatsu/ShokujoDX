@@ -123,3 +123,39 @@ The test `steps_runs_and_bean_stitches_keep_their_places` keeps the
 result (rows on a slant edge, a run, a bean stitch). The hashes of the
 view bench changed (the runs, the steps and the bands of the reference
 designs).
+
+## Part 3: the round sides of a raised area (2026-12-09)
+
+The owner compared the pictures of the reference product: a wide satin
+is flat on top and darker at its round sides, more with more underlay.
+In the 3D view the light across a satin was almost even. The heights
+had the shape (a measure across a 6 mm satin: with no underlay flat at
+0.2 mm, with an edge walk and a zigzag flat at about 0.45 mm with a
+round side about 0.8 mm wide, with two zigzag layers a dome of 0.6 mm),
+but the slopes of the round sides are small next to the round top of
+each thread, so the light did not show them.
+
+1. **The light of the room on a raised area.** `Surface::finish` makes
+   the mean of the heights in `ROOM_RADIUS_MM` (1 mm; two means of half
+   the radius, so a nearer height counts more) and its slope at each
+   pixel. A thread gets the part `1 - ROOM_DARK × (1 - z)` of its light
+   (`ROOM_DARK` 12, `z` the vertical part of the normal of that slope,
+   at least `ROOM_MIN`, 0.5). The round top of each thread is not in the
+   mean, so only the shape of the area shows: the sides of a satin with
+   underlay are about 38 % darker than its middle, of a satin with no
+   underlay about 22 %. It goes into the `diffuse` and `gloss` channels
+   at the detail (with the gaps and the shadow), so the zoom levels keep
+   their mean light. The apron of a block has the radius
+   (`apron_for`).
+2. **Tried and not kept.** A round side made again from the distance to
+   the edge of the area changed the heights little: the heights had the
+   round side already. A highlight of the fibers that goes as a fiber
+   dips (round a side, into a needle hole) made only the side away from
+   the light darker, and it was made at each zoom level, so the mean
+   light of a dark design changed by 7 % between the levels.
+
+The test `a_satin_with_underlay_is_darker_at_its_round_sides` keeps the
+result (it fails with the light before). The snapshot
+`view_bench__pictures` changed for all designs of the reference set. The
+tile tests (`every_corpus_design_has_all_its_tiles`, `tile_budgets`) pass
+with the larger apron.

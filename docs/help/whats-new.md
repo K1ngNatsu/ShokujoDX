@@ -20,7 +20,9 @@ black thread stays black.
 
 **Smooth shading in the 3D view.** A stitch bends round the threads under
 it, as a real thread does. The light changes smoothly across a satin, with
-no line where the shade starts.
+no line where the shade starts. A raised area is flat on top and darker
+at its round sides: a wide satin with underlay shows its shape, and more
+underlay gives rounder sides.
 
 **Convert to Satin for shapes of more strokes.** A shape that one column
 does not sew well (a ribbon with a bow, a stroke with a hook) becomes a

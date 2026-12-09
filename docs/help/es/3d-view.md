@@ -15,7 +15,8 @@ y las miniaturas del explorador de archivos) tienen el mismo aspecto.
 
 - **Altura**: el hilo sobre el hilo es más alto. Una columna de satén es
   redonda a lo ancho, el refuerzo levanta las puntadas que van encima y
-  el puff sobresale.
+  el puff sobresale. Una zona elevada es plana arriba y más oscura en sus
+  lados redondos, así que un satén ancho con refuerzo muestra su forma.
 - **Brillo**: una zona es más clara o más oscura según la dirección de
   sus puntadas respecto a la luz. Así un satén parece un satén y se ve
   el dibujo de un relleno.

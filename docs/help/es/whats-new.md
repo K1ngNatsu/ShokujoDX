@@ -20,7 +20,9 @@ las puntadas y las partes altas, y el hilo negro queda negro.
 
 **Sombreado suave en la vista 3D.** Una puntada se curva sobre los hilos
 que tiene debajo, como un hilo real. La luz cambia suavemente a lo ancho
-de un satén, sin una línea donde empieza la sombra.
+de un satén, sin una línea donde empieza la sombra. Una zona elevada es
+plana arriba y más oscura en sus lados redondos: un satén ancho con
+refuerzo muestra su forma, y más refuerzo da lados más redondos.
 
 **A satén para formas de varios trazos.** Una forma que una sola columna
 no cose bien (una cinta con un lazo, un trazo con un gancho) se convierte

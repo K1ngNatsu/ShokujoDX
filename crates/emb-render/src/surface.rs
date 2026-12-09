@@ -70,6 +70,16 @@ const MAX_CELLS: f64 = 16.0e6;
 pub const THICKNESS: f64 = 0.55;
 /// How far a thread goes from its needle point to its full height, mm.
 pub const RISE_MM: f64 = 0.35;
+/// The round sides of a raised area (the report of 2026-12-09: a wide
+/// satin is flat on top and darker at its round sides, more with more
+/// underlay). The slope of the area is the slope of the mean heights in
+/// this radius, mm (so the round top of each thread is not in it); a
+/// thread gets less of the light where it tilts: a part `1 - ROOM_DARK ×
+/// (1 - z)` of its light (`z` the vertical part of the normal of that
+/// slope), [`ROOM_MIN`] or more.
+const ROOM_RADIUS_MM: f64 = 1.0;
+const ROOM_DARK: f64 = 12.0;
+const ROOM_MIN: f64 = 0.5;
 /// A thread under tension bends round what it lies on: the taut line of a
 /// stitch is rounded with two means of the heights this far on each side,
 /// mm ([`bend`]). A thread is not a string with no stiffness: a fold in
@@ -129,7 +139,7 @@ const MAX_DETAIL_PIXELS: u64 = 8_000_000;
 /// heights this far from it (its shadow, its gaps and its slope, and the
 /// threads that press a pile; [`apron_for`]).
 pub const APRON_MM: f64 = SHADOW_MAX_MM + PILE_RADIUS_MM + 0.2;
-const _: () = assert!(PILE_RADIUS_MM >= GAP_RADIUS_MM);
+const _: () = assert!(PILE_RADIUS_MM >= GAP_RADIUS_MM && PILE_RADIUS_MM >= ROOM_RADIUS_MM);
 /// The longest side of a block that is made with its detail in one piece,
 /// pixels of the detail (a larger block is made in parts).
 const MAX_BLOCK_SIDE: u32 = 768;
@@ -2206,7 +2216,8 @@ pub fn apron_for(lighting: &Lighting, top: f64, ground: Option<&Ground>) -> f64 
         PILE_RADIUS_MM
     } else {
         GAP_RADIUS_MM
-    };
+    }
+    .max(ROOM_RADIUS_MM);
     shadow_reach(lighting, top) + reach + 0.2
 }
 
@@ -2695,8 +2706,16 @@ impl Surface {
         }
         let r = ((GAP_RADIUS_MM * self.px_per_mm).round() as usize).max(1);
         let around = box_mean(&flat, w, h, r);
+        // Two means of half the radius: a mean that is less far from the
+        // pixel is more of it (one mean of all the radius made a dark line
+        // one radius in from the edge of a column).
+        let half = ((ROOM_RADIUS_MM / 2.0 * self.px_per_mm).round() as usize).max(1);
+        let wide = box_mean(&box_mean(&flat, w, h, half), w, h, half);
         let d = 2.0 / self.px_per_mm;
-        let (flat, around) = (&flat, &around);
+        let (flat, around, wide) = (&flat, &around, &wide);
+        let wide_at = move |x: i64, y: i64| {
+            f64::from(wide[y.clamp(0, h as i64 - 1) as usize * w + x.clamp(0, w as i64 - 1) as usize])
+        };
         let at = move |x: i64, y: i64| {
             f64::from(flat[y.clamp(0, h as i64 - 1) as usize * w + x.clamp(0, w as i64 - 1) as usize])
         };
@@ -2790,7 +2809,13 @@ impl Surface {
                         // The threads get the gaps and the shadow in their
                         // diffuse light and their highlight (the product,
                         // made here: `Tile::diffuse`).
-                        let on_thread = shade;
+                        // The round sides of a raised area get less light.
+                        let (sx, sy) = (
+                            (wide_at(x + 1, y) - wide_at(x - 1, y)) / d,
+                            (wide_at(x, y + 1) - wide_at(x, y - 1)) / d,
+                        );
+                        let z = 1.0 / (sx * sx + sy * sy + 1.0).sqrt();
+                        let on_thread = shade * (1.0 - ROOM_DARK * (1.0 - z)).max(ROOM_MIN);
                         // The slope of the fabric: from the heights of the
                         // fabric round it only (not of the threads).
                         let i = y as usize * w + x as usize;

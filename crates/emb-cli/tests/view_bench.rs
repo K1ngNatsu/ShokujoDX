@@ -339,3 +339,32 @@ fn round_threads_show_and_a_dark_thread_stays_dark() {
     assert!(band > 2.5 * mean(&black), "the light band on black: {band}");
     assert!(spread(&white) > 0.25, "the white column: {}", spread(&white));
 }
+
+/// The round sides of a raised area (the report of 2026-12-09): a wide
+/// satin with underlay is flat on top and darker at its round sides, as in
+/// a sew-out; a satin with no underlay is flat to its edges, so its sides
+/// are less dark.
+#[test]
+fn a_satin_with_underlay_is_darker_at_its_round_sides() {
+    use emb_geom::{BBox, Point};
+    let d = emb_cli::corpus::build("view-underlay").unwrap();
+    let laid = view::lay_design(&d);
+    let out = d.output_transform();
+    let fabric = d.background.zip(emb_cli::picture_look(&d, false).fabric);
+    // How much darker the sides of the column at `x` (6 mm wide) are than
+    // its middle: the mean light 2.4 to 2.9 mm from the middle line on
+    // each side, against the mean light 0.5 mm or less from it.
+    let side_dark = |x: f64| {
+        let area = BBox::from_center_size(out.apply(Point::new(x, 0.0)), 8.0, 20.0);
+        let l = emb_render::sheen::light_values(&laid.surface(area, 16.0), &Default::default(), fabric);
+        let px = |mm: f64| ((mm + 4.0) * 16.0).round() as u32;
+        let strip = |a: f64, b: f64| l.mean(px(a), 0, px(b), l.height);
+        let sides = (strip(-2.9, -2.4) + strip(2.4, 2.9)) / 2.0;
+        let middle = strip(-0.5, 0.5);
+        println!("column at {x}: sides {sides:.4}, middle {middle:.4}");
+        1.0 - sides / middle
+    };
+    let (none, double) = (side_dark(-40.0), side_dark(-25.0));
+    assert!(double > 0.15, "with underlay {double:.3}");
+    assert!(double > none + 0.1, "with underlay {double:.3}, with none {none:.3}");
+}

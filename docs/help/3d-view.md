@@ -14,7 +14,9 @@ library and the thumbnails of the file manager) have the same look.
 ## What it shows
 
 - **Height**: thread on thread is higher. A satin column is round
-  across, underlay lifts the stitches on it, and puff stands up.
+  across, underlay lifts the stitches on it, and puff stands up. A raised
+  area is flat on top and darker at its round sides, so a wide satin with
+  underlay shows its shape.
 - **Sheen**: an area is lighter or darker by the direction of its
   stitches to the light. This shows a satin as a satin and the pattern
   of a fill.

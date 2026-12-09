@@ -14,7 +14,9 @@ und die Miniaturbilder im Dateimanager), haben die gleiche Ansicht.
 ## Was sie zeigt
 
 - **Höhe**: Garn auf Garn ist höher. Eine Satinsäule ist quer rund,
-  Unterlage hebt die Stiche darauf an, und Puff steht hoch.
+  Unterlage hebt die Stiche darauf an, und Puff steht hoch. Eine erhöhte
+  Fläche ist oben flach und an ihren runden Seiten dunkler, so zeigt ein
+  breiter Satin mit Unterlage seine Form.
 - **Glanz**: Eine Fläche ist heller oder dunkler nach der Richtung ihrer
   Stiche zum Licht. So sieht ein Satin wie ein Satin aus, und das Muster
   einer Füllung ist zu sehen.

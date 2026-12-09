@@ -20,7 +20,9 @@ und die hohen Teile, und schwarzes Garn bleibt schwarz.
 
 **Weiche Schattierung in der 3D-Ansicht.** Ein Stich biegt sich um die
 Fäden unter ihm, wie ein echter Faden. Das Licht ändert sich weich über
-einen Satin, ohne Linie, wo der Schatten beginnt.
+einen Satin, ohne Linie, wo der Schatten beginnt. Eine erhöhte Fläche ist
+oben flach und an ihren runden Seiten dunkler: Ein breiter Satin mit
+Unterlage zeigt seine Form, und mehr Unterlage gibt rundere Seiten.
 
 **Zu Satin für Formen aus mehreren Strichen.** Eine Form, die eine Säule
 nicht gut stickt (ein Band mit einer Schleife, ein Strich mit einem
