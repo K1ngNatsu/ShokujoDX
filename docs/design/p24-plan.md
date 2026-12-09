@@ -1,8 +1,7 @@
 # Plan: the reports of 2026-12-09 (phase P24)
 
 Date: 2026-12-09 · Status: Accepted by the owner on 2026-12-09, in the
-order of this plan. Milestone 1 (the bug) and Milestone 2 are done in
-software.
+order of this plan. Milestones 1 to 3 are done in software.
 
 ## Goal
 
@@ -136,6 +135,30 @@ makes it show. New tests:
 between the top and the side of a satin stitch, the brightness of a
 black thread, the shade at the edge of a column on a fill. The owner
 compares the tester's design with the pictures of the friend.
+
+**Result (2026-12-09, ADR 0188, part 2).** The light of the room on a
+thread is less (0.45 in place of 0.62), and a slope gets less of it (a
+vertical side half), so the sides of each thread are dark. The highlight
+of the fibers is a band on the top of each thread (`sheen::gloss_in`,
+sharpness 8, 1.5 times the highlight of the kind), not on all of it. The
+fabric, appliqué fabric and stones keep the light of P18. The
+light and the band are made with the gaps and the shadow at the detail,
+so each zoom level keeps the mean light. The probe (the tester's design,
+the converted shapes, mean luminance of the thread, linear light):
+
+| Thread | Before | Now |
+| --- | --- | --- |
+| Black, 4 px/mm | 0.066 (sRGB 72) | 0.028 (sRGB 47) |
+| Red, 4 px/mm | 0.245 (pinker: the highlight was white on all of it) | 0.188 |
+| White, spread at 16 px/mm | 0.155 | 0.222 |
+
+The test `round_threads_show_and_a_dark_thread_stays_dark`: a black
+satin in the direction that shines most, 0.164 before and 0.096 now; the
+light band on it stays (0.28); the spread of a white satin 0.195 before
+and 0.294 now. The edge of a column on a fill: the lower light of the
+room on the sides and the gaps give it (the reference design
+`view-fill-border`); no new term. The test of the eight satin angles
+keeps its order and its margins.
 
 ## Milestone 4: Convert to Satin with more than one column
 

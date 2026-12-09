@@ -12,6 +12,12 @@ einen Link dazu.
 
 ## Nächste Version
 
+**Die 3D-Ansicht zeigt das Stickergebnis.** Ein Stich endet an seinem
+Nadelloch, und die Ansicht zeigt den Zug des Stoffes. So liegt eine
+Säule mit der üblichen Zugkompensation auf ihrem Umriss. Jeder Faden ist
+rund: ein helles Band oben und dunkle Seiten. So zeigen sich die Stiche
+und die hohen Teile, und schwarzes Garn bleibt schwarz.
+
 **Korrekturen.** Auf einem Netzlaufwerk oder in einem Ordner, den ein
 Cloud-Dienst abgleicht, fragte jedes Speichern, ob ein anderes Programm
 die Datei gespeichert hat. Das Programm vergleicht jetzt den Inhalt der

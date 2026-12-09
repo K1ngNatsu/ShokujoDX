@@ -64,3 +64,37 @@ Two things made the difference:
   stitches).
 - The pull is a model with two values. A measure of sew-outs on more
   fabrics can change them.
+
+## Part 2: heights that show (P24 Milestone 3)
+
+The testers saw the heights of the stitches in the pictures of the
+reference product with no tilt view. In the 3D view a thread was almost
+as light on its sides as on its top, and the highlight of the fibers lay
+on all of each thread, so a black thread showed as a mid gray.
+
+1. **The light of the room on a thread** is less (`sheen::AMBIENT` 0.45,
+   `DIFFUSE` 0.778: a flat top in the default light keeps the color of
+   its thread), and it comes from the sky over the surface: a slope gets
+   the part `(1 + n.z) / 2` (`sheen::diffuse_in`; linear in the normal).
+   So the sides of each thread are dark, and a column with its round
+   stitches shows higher than a fill.
+2. **The band of the highlight.** The highlight of the fibers
+   (`sheen_of`) is multiplied by `sheen::gloss_in`: how much the slope
+   faces the half vector of the light and the eye (a power of 8; 1 where
+   it faces it). It is a band on the top of each thread, a little toward
+   the light, at 1.5 times the highlight of the kind (`GLOSS_GAIN`). A
+   dark thread stays dark, with a light line on each stitch.
+3. **What is not thread** (the fabric, appliqué fabric, stones) keeps the
+   light of P18 (`sheen::fabric_diffuse_in`): the fabrics were compared
+   with photos (ADR 0127), and with more contrast the tone curve made a
+   white fabric darker at a large zoom than at a small one.
+4. **The zoom levels.** The tile channel `diffuse` holds the diffuse
+   light times the gaps and the shadow, and the new channel `gloss` the
+   band times them, both made at the detail (`Surface::finish`), so a
+   zoom level has the mean of the light of its pixels (the mean of a
+   product is not the product of the means).
+
+The test `round_threads_show_and_a_dark_thread_stays_dark` keeps the
+result; the tests of the zoom levels and of the eight satin angles keep
+theirs. The snapshot `view_bench__pictures` changed again. A tile has 22
+bytes for each pixel (21 before).

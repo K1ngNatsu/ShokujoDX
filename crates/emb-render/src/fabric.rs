@@ -615,7 +615,7 @@ impl Fabric {
     fn light(&self, t: &Texel, l: &Lighting) -> f64 {
         let lights = l.lights();
         let n = t.normal.map(f64::from);
-        let mut f = f64::from(t.open) * crate::sheen::diffuse_in(n, &lights);
+        let mut f = f64::from(t.open) * crate::sheen::fabric_diffuse_in(n, &lights);
         let gloss = params(self.weave).gloss;
         if gloss > 0.0 {
             for (v, w) in lights {

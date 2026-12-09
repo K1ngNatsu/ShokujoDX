@@ -12,6 +12,12 @@ link to it.
 
 ## Next version
 
+**The 3D view shows the sew-out.** A stitch ends at its needle hole, and
+the view shows the pull of the fabric, so a column with the usual pull
+compensation shows on its outline. Each thread is round: a light band on
+its top and dark sides, so the stitches and the high parts show, and
+black thread stays black.
+
 **Fixes.** On a network drive or in a folder that a cloud service keeps
 in step, each save asked if another program saved the file. The
 program now compares the contents of the file.

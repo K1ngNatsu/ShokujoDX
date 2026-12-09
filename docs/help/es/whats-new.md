@@ -12,6 +12,12 @@ de inicio tiene un enlace a él.
 
 ## Próxima versión
 
+**La vista 3D muestra el bordado cosido.** Una puntada termina en su
+agujero de la aguja, y la vista muestra el tiro de la tela, así que una
+columna con la compensación de tiro normal queda en su contorno. Cada
+hilo es redondo: una banda clara arriba y lados oscuros, así que se ven
+las puntadas y las partes altas, y el hilo negro queda negro.
+
 **Correcciones.** En una unidad de red o en una carpeta que un servicio
 en la nube sincroniza, cada vez que guardaba, el programa preguntaba si
 otro programa había guardado el archivo. Ahora el programa compara el

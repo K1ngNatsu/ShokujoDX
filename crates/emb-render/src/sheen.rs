@@ -47,11 +47,29 @@ use crate::thread3d::Lighting;
 pub const TWIST_DEG: f64 = 35.0;
 /// How much darker a pixel in full shadow is.
 pub const SHADOW_DARK: f64 = 0.45;
-/// The light of a part of a thread that faces away from the light, and the
-/// diffuse light: a flat top in the default light (45° high) has the color
-/// of its thread (0.62 + 0.54 × sin 45° = 1).
-const AMBIENT: f64 = 0.62;
-const DIFFUSE: f64 = 0.537;
+/// The light of the room (on a flat top; a slope gets less of it, a
+/// vertical side half: [`diffuse_in`]) and the diffuse light: a flat top in
+/// the default light (45° high) has the color of its thread
+/// (0.45 + 0.778 × sin 45° = 1). P24 Milestone 3: less light of the room
+/// (it was 0.62 on each slope) makes the sides of each thread darker, so
+/// the round threads and the heights show.
+const AMBIENT: f64 = 0.45;
+const DIFFUSE: f64 = 0.778;
+/// The light of the room and the diffuse light of what is not thread (the
+/// fabric, appliqué fabric, rhinestones): the light of P18, with which the
+/// fabrics were compared with photos (ADR 0127). A flat top in the default
+/// light has its color (0.62 + 0.537 × sin 45° = 1).
+const FLAT_AMBIENT: f64 = 0.62;
+const FLAT_DIFFUSE: f64 = 0.537;
+/// The sharpness of the band of the highlight across a thread (a power of
+/// the cosine of the angle between the slope and the half vector of the
+/// light and the eye; [`gloss_in`]).
+const GLOSS_SHARP: f64 = 8.0;
+/// The highlight on the band is this many times the highlight of the kind
+/// of thread ([`sheen_of`]): the band is a part of the thread, so the
+/// highlight of a thread in the mean is less than before the band, and a
+/// dark thread stays darker (P24 Milestone 3).
+const GLOSS_GAIN: f64 = 1.5;
 /// How much the plies change the brightness of a thread.
 const PLY_LIGHT: f64 = 0.07;
 /// From this brightness the tone curve makes the light grow more slowly.
@@ -94,14 +112,62 @@ fn hash(x: i64, y: i64, seed: u64) -> f64 {
 }
 
 /// The diffuse light of a surface with the normal `n` in the lights
-/// `lights` (`Lighting::lights`): a factor of the color of its thread.
+/// `lights` (`Lighting::lights`): a factor of the color of its thread. The
+/// light of the room comes from the sky over the surface: a vertical side
+/// gets half of it (the part `(1 + n.z) / 2`; linear in the normal, so the
+/// mean light of a zoom level stays the same).
 pub(crate) fn diffuse_in(n: [f64; 3], lights: &[([f64; 3], f64); 2]) -> f64 {
-    AMBIENT
+    AMBIENT * (1.0 + n[2]) / 2.0
         + DIFFUSE
             * lights
                 .iter()
                 .map(|(l, w)| w * (n[0] * l[0] + n[1] * l[1] + n[2] * l[2]).max(0.0))
                 .sum::<f64>()
+}
+
+/// The diffuse light of what is not thread with the normal `n` in the
+/// lights `lights` (see [`FLAT_AMBIENT`]).
+pub(crate) fn fabric_diffuse_in(n: [f64; 3], lights: &[([f64; 3], f64); 2]) -> f64 {
+    FLAT_AMBIENT
+        + FLAT_DIFFUSE
+            * lights
+                .iter()
+                .map(|(l, w)| w * (n[0] * l[0] + n[1] * l[1] + n[2] * l[2]).max(0.0))
+                .sum::<f64>()
+}
+
+/// The diffuse light of a pixel of `material` (thread: [`diffuse_in`],
+/// else [`fabric_diffuse_in`]).
+pub(crate) fn diffuse_of(material: u8, n: [f64; 3], lights: &[([f64; 3], f64); 2]) -> f64 {
+    if kind_of(material).is_some() {
+        diffuse_in(n, lights)
+    } else {
+        fabric_diffuse_in(n, lights)
+    }
+}
+
+/// How much of the highlight of the fibers a surface with the normal `n`
+/// shows in the lights `lights` (P24 Milestone 3), 0 to 1: 1 where the
+/// surface faces the half vector of a light and the eye, less where it
+/// turns away (a flat top: 0.45 in the default light). On a round thread
+/// the highlight is a band on the top, a little toward the light, and the
+/// sides are dark: so a dark thread stays dark, with a light line on each
+/// stitch.
+pub fn gloss_in(n: [f64; 3], lights: &[([f64; 3], f64); 2]) -> f64 {
+    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    if len <= 1e-9 {
+        return 0.0;
+    }
+    lights
+        .iter()
+        .filter(|(_, w)| *w > 0.0)
+        .map(|(l, w)| {
+            let h = half_vector(*l);
+            let nh = ((n[0] * h[0] + n[1] * h[1] + n[2] * h[2]) / len).max(0.0);
+            w * math::pow(nh, GLOSS_SHARP)
+        })
+        .sum::<f64>()
+        .min(1.0)
 }
 
 /// The half vector of the light `l` and the eye (straight above).
@@ -506,18 +572,21 @@ impl<'a> Lit<'a> {
                 behind,
             };
         }
-        // Diffuse light from the mean normal, the plies, the gaps and the
-        // shadow.
+        // Diffuse light from the mean normal, with the gaps and the shadow,
+        // and the plies. In the light of the surface the product is made at
+        // the detail (`Tile::diffuse`, P24 Milestone 3), so a zoom level has
+        // the mean of the light of its pixels (the mean of a product is not
+        // the product of the means).
         let ply = f64::from(t.ply[i]) / 127.0;
+        let shaded = open * (1.0 - SHADOW_DARK * dark);
         let lit = if self.same_light {
             f64::from(t.diffuse[i]) / 255.0 * 2.0
         } else {
-            diffuse_in(t.normal[i].map(|v| f64::from(v) / 127.0), lights)
+            diffuse_of(t.material[i], t.normal[i].map(|v| f64::from(v) / 127.0), lights) * shaded
         };
-        let factor = lit * (1.0 + PLY_LIGHT * ply);
-        let factor = 1.0 + (factor - 1.0) * k;
+        let factor = 1.0 + (lit * (1.0 + PLY_LIGHT * ply) - 1.0) * k;
         let base = t.color[i].map(to_linear);
-        let mut c = base.map(|v| v * factor * shade);
+        let mut c = base.map(|v| v * factor);
         // A rhinestone: glass, with a sharp highlight on each facet that
         // faces the light.
         if t.material[i] == crate::surface::material::STONE {
@@ -538,7 +607,7 @@ impl<'a> Lit<'a> {
                 sparkle += w * (math::pow(nh, STONE_SHARP) + FOIL_SHINE * math::pow(bh, STONE_SHARP));
             }
             let shine = STONE_SHINE * sparkle * shade * k;
-            c = base.map(|v| v * (STONE_DIFFUSE + (1.0 - STONE_DIFFUSE) * factor) * shade + shine);
+            c = base.map(|v| v * (STONE_DIFFUSE * shade + (1.0 - STONE_DIFFUSE) * factor) + shine);
         }
         // The sheen of the fibers (a piece of fabric has the diffuse light
         // only).
@@ -554,7 +623,14 @@ impl<'a> Lit<'a> {
                 .filter(|((_, w), _)| *w > 0.0)
                 .map(|((l, w), mean)| w * (one * lobe(angle, *l, sharp) + (1.0 - one) * mean))
                 .sum();
-            let mut hl = strength * hl * (0.6 + 0.4 * ply) * shade * k;
+            // The band of the highlight, with the gaps and the shadow (as
+            // the diffuse light).
+            let gloss = if self.same_light {
+                f64::from(t.gloss[i]) / 255.0
+            } else {
+                gloss_in(t.normal[i].map(|v| f64::from(v) / 127.0), lights) * shaded
+            };
+            let mut hl = strength * GLOSS_GAIN * hl * gloss * (0.6 + 0.4 * ply) * k;
             // Metallic thread: glints of its foil, each at a place along the
             // thread and turned a little, so they change with the light.
             if kind == ThreadKind::Metallic && s.px_per_mm >= GLINT_FROM_PX {

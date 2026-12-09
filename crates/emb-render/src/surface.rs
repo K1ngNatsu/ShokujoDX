@@ -2371,9 +2371,16 @@ pub struct Tile {
     /// The shadow at the pixel in the light of the surface, 0 (in the
     /// light) to 255 (in full shadow).
     pub shadow: Vec<u8>,
-    /// The diffuse light at the pixel in the light of the surface, as a
-    /// factor from 0 (0) to 2 (255).
+    /// The diffuse light at the pixel in the light of the surface, with its
+    /// gaps and its shadow (their product: a zoom level keeps the mean
+    /// light), as a factor from 0 (0) to 2 (255).
     pub diffuse: Vec<u8>,
+    /// How much of the highlight of the fibers the slope at the pixel lets
+    /// the eye see in the light of the surface, 0 to 1 (0 to 255;
+    /// [`crate::sheen::gloss_in`], P24 Milestone 3), with the gaps and the
+    /// shadow (as `diffuse`): the highlight is a band on the top of each
+    /// thread, a little toward the light.
+    pub gloss: Vec<u8>,
     /// The light of the fabric in the light of the surface (its gaps and
     /// its shadow), 0 to 255. At a small zoom it is the mean over the part
     /// that the threads do not cover; the values above are the means over
@@ -2389,8 +2396,10 @@ impl Tile {
     /// [`Surface::finish`] makes it).
     fn flat(x0: u32, y0: u32, w: u32, h: u32, lighting: &Lighting) -> Tile {
         let mut t = Tile::new(x0, y0, w, h);
-        let lit = crate::sheen::diffuse_in([0.0, 0.0, 1.0], &lighting.lights());
+        let lit = crate::sheen::fabric_diffuse_in([0.0, 0.0, 1.0], &lighting.lights());
         t.diffuse.fill((lit / 2.0 * 255.0).round().clamp(0.0, 255.0) as u8);
+        let gloss = crate::sheen::gloss_in([0.0, 0.0, 1.0], &lighting.lights());
+        t.gloss.fill((gloss * 255.0).round().clamp(0.0, 255.0) as u8);
         t
     }
 
@@ -2406,6 +2415,7 @@ impl Tile {
         self.ply[k] = src.ply[i];
         self.shadow[k] = src.shadow[i];
         self.diffuse[k] = src.diffuse[i];
+        self.gloss[k] = src.gloss[i];
         self.fabric_shade[k] = src.fabric_shade[i];
         self.behind[k] = src.behind[i];
     }
@@ -2427,6 +2437,7 @@ impl Tile {
             ply: vec![0; n],
             shadow: vec![0; n],
             diffuse: vec![128; n],
+            gloss: vec![0; n],
             fabric_shade: vec![255; n],
             behind: vec![0; n],
         }
@@ -2564,7 +2575,7 @@ impl Surface {
 
     /// The size of the data, bytes (21 for each pixel).
     pub fn bytes(&self) -> usize {
-        self.tiles.iter().map(|t| t.height.len() * 21).sum()
+        self.tiles.iter().map(|t| t.height.len() * 22).sum()
     }
 
     /// The normals, the gaps and the shadows, from the heights (after the
@@ -2654,7 +2665,7 @@ impl Surface {
             }
         }
         let bare = &bare;
-        let flat_light = crate::sheen::diffuse_in([0.0, 0.0, 1.0], &self.light.lights());
+        let flat_light = crate::sheen::fabric_diffuse_in([0.0, 0.0, 1.0], &self.light.lights());
         // The directions of the lights, one time (not for each pixel).
         let lv = light.lights();
         let work = move |chunk: &mut [Tile]| {
@@ -2701,6 +2712,10 @@ impl Surface {
                         }
                         t.shadow[k] = (dark * 255.0).round() as u8;
                         let mut shade = open * (1.0 - crate::sheen::SHADOW_DARK * dark);
+                        // The threads get the gaps and the shadow in their
+                        // diffuse light and their highlight (the product,
+                        // made here: `Tile::diffuse`).
+                        let on_thread = shade;
                         // The slope of the fabric: from the heights of the
                         // fabric round it only (not of the threads).
                         let i = y as usize * w + x as usize;
@@ -2717,7 +2732,7 @@ impl Surface {
                             let gy = (g(x, y + 1) - g(x, y - 1)) / d;
                             if gx != 0.0 || gy != 0.0 {
                                 let len = (gx * gx + gy * gy + 1.0).sqrt();
-                                let lit = crate::sheen::diffuse_in([-gx / len, -gy / len, 1.0 / len], &lv);
+                                let lit = crate::sheen::fabric_diffuse_in([-gx / len, -gy / len, 1.0 / len], &lv);
                                 shade *= (lit / flat_light).min(1.0);
                             }
                         }
@@ -2727,8 +2742,11 @@ impl Surface {
                         }
                         t.fabric_shade[k] = (shade * 255.0).round() as u8;
                         let n = [-dzdx / len, -dzdy / len, 1.0 / len];
-                        let lit = crate::sheen::diffuse_in(n, &lv);
-                        t.diffuse[k] = (lit / 2.0 * 255.0).round().clamp(0.0, 255.0) as u8;
+                        let lit = crate::sheen::diffuse_of(t.material[k], n, &lv);
+                        t.diffuse[k] = (lit * on_thread / 2.0 * 255.0).round().clamp(0.0, 255.0) as u8;
+                        t.gloss[k] = (crate::sheen::gloss_in(n, &lv) * on_thread * 255.0)
+                            .round()
+                            .clamp(0.0, 255.0) as u8;
                     }
                 }
             }
@@ -2771,6 +2789,7 @@ impl Surface {
                     // they cover; the light of the fabric over the rest.
                     let (mut hs, mut cov, mut open, mut ply, mut dark) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
                     let (mut lit, mut bare, mut fabric) = (0.0f64, 0.0f64, 0.0f64);
+                    let (mut gloss, mut plain_gloss) = (0.0f64, 0.0f64);
                     let mut plain = [0.0f64; 5];
                     let mut normal = [0.0f64; 3];
                     let mut lin = [0.0f64; 3];
@@ -2790,6 +2809,8 @@ impl Surface {
                         open += c * values[0];
                         dark += c * values[1];
                         lit += c * values[2];
+                        gloss += c * f64::from(s.gloss[i]);
+                        plain_gloss += f64::from(s.gloss[i]);
                         ply += c * f64::from(s.ply[i]);
                         bare += 1.0 - c;
                         fabric += (1.0 - c) * values[3];
@@ -2817,11 +2838,13 @@ impl Surface {
                         t.open[i] = (open / cov).round() as u8;
                         t.shadow[i] = (dark / cov).round() as u8;
                         t.diffuse[i] = (lit / cov).round() as u8;
+                        t.gloss[i] = (gloss / cov).round() as u8;
                         t.ply[i] = (ply / cov).round() as i8;
                     } else {
                         t.open[i] = (plain[0] / n).round() as u8;
                         t.shadow[i] = (plain[1] / n).round() as u8;
                         t.diffuse[i] = (plain[2] / n).round() as u8;
+                        t.gloss[i] = (plain_gloss / n).round() as u8;
                         t.ply[i] = (plain[4] / n).round() as i8;
                     }
                     t.fabric_shade[i] = if bare > 0.0 { fabric / bare } else { plain[3] / n }.round() as u8;
@@ -3033,7 +3056,7 @@ mod tests {
         }
         // The same again: the same bytes.
         assert_eq!(big, laid.surface(big.area, 20.0));
-        assert!(big.bytes() == 600 * 240 * 21);
+        assert!(big.bytes() == 600 * 240 * 22);
     }
 
     #[test]
