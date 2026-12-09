@@ -241,3 +241,40 @@ fn thin_stitches_sink_into_a_towel_with_no_topping() {
         laid.surface_on(b, 8.0, &Default::default(), Some(&plain))
     );
 }
+
+#[test]
+fn a_column_with_the_base_settings_shows_on_its_outline() {
+    // P24 Milestone 2: the fabric pulls the stitches in by the pull
+    // compensation of the base settings, so a satin column (Convert to
+    // Satin on a shape of 3 mm × 20 mm) shows its thread to its outline
+    // and not past it.
+    use emb_geom::{BBox, Path, Point};
+    use emb_model::vector::{ConvertTo, rebuild};
+    let mut d = emb_model::Design::new("column");
+    let thread = d.add_thread("red", emb_model::Rgb(200, 30, 30));
+    let fill = emb_model::ObjectKind::Fill {
+        outer: Path::rect(BBox::new(Point::new(-10.0, -1.5), Point::new(10.0, 1.5))),
+        holes: Vec::new(),
+        params: Default::default(),
+    };
+    let made = rebuild(&fill, ConvertTo::Satin, &Default::default()).expect("a column");
+    assert!(made.iter().all(|k| matches!(k, emb_model::ObjectKind::Satin { .. })));
+    for k in made {
+        d.add_object(thread, k);
+    }
+    let l = view::lay_design(&d);
+    let out = d.output_transform();
+    let strip = |y0: f64, y1: f64| {
+        let (a, b) = (out.apply(Point::new(-8.0, y0)), out.apply(Point::new(8.0, y1)));
+        BBox::new(
+            Point::new(a.x.min(b.x), a.y.min(b.y)),
+            Point::new(a.x.max(b.x), a.y.max(b.y)),
+        )
+    };
+    for side in [-1.0, 1.0] {
+        let inside = l.max_height_in(strip(side * 1.3, side * 1.45));
+        let outside = l.max_height_in(strip(side * 1.6, side * 1.85));
+        assert!(inside > 0.05, "side {side}: no thread inside the outline ({inside})");
+        assert_eq!(outside, 0.0, "side {side}: thread past the outline");
+    }
+}

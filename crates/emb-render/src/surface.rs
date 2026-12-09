@@ -1973,6 +1973,13 @@ impl Laid {
             // A pixel has a part of the thread if its center is nearer to
             // the middle line than this, mm.
             let reach = (r_px + 0.5) / ppm;
+            // The thread goes down into the fabric at its needle points: its
+            // round ends stop at them (P24 Milestone 2: a round end past the
+            // needle point made each stitch look half a thread longer). The
+            // middle line of the round part is `cap` mm shorter at each end;
+            // a stitch shorter than the thread is wide (a lock) is a round
+            // spot of the width of the thread.
+            let cap = half.min(s.len / 2.0);
             for py in py0..py1 {
                 // The pixels of the row that can be that near (the stitch,
                 // longer and wider by `reach`, meets the row there), and one
@@ -1991,16 +1998,16 @@ impl Laid {
                     let q = center(x0 + px, y0 + py);
                     let (rx, ry) = (q.x - s.a.x, q.y - s.a.y);
                     let along = rx * s.dir.0 + ry * s.dir.1;
-                    let tc = along.clamp(0.0, s.len);
+                    let tc = along.clamp(cap, s.len - cap);
                     let (ex, ey) = (rx - s.dir.0 * tc, ry - s.dir.1 * tc);
-                    let d_px = (ex * ex + ey * ey).sqrt() * ppm;
-                    let cover = (r_px + 0.5 - d_px).clamp(0.0, 1.0);
+                    let d = (ex * ex + ey * ey).sqrt();
+                    let cover = (r_px + 0.5 - d * ppm).clamp(0.0, 1.0);
                     if cover <= 0.0 {
                         continue;
                     }
                     let side = (ry * s.dir.0 - rx * s.dir.1) / half;
-                    let across = side.abs().min(1.0);
-                    let zc = s.middle(z, along);
+                    let across = (d / half).min(1.0);
+                    let zc = s.middle(z, along.clamp(0.0, s.len));
                     let k = (py * w + px) as usize;
                     // Round across the thread, down to what is under it
                     // (the pieces and the padding: `floor`).
@@ -2887,6 +2894,34 @@ mod tests {
             &[],
         );
         assert!(fine.height_at(Point::new(2.5, 0.0)) < 0.85 * top());
+    }
+
+    #[test]
+    fn a_thread_ends_at_its_needle_points() {
+        // P24 Milestone 2: the thread goes down into the fabric at its
+        // needle points, so no part of it is past them.
+        let laid = lay(&[strand((0.0, 0.0), (5.0, 0.0))], &[]);
+        let ppm = 20.0;
+        let area = BBox::new(Point::new(-1.0, -1.0), Point::new(6.0, 1.0));
+        let s = laid.surface(area, ppm);
+        let cover = |x: f64| {
+            let px = ((x + 1.0) * ppm) as u32;
+            s.at(px, (1.0 * ppm) as u32).0.cover[s.at(px, (1.0 * ppm) as u32).1]
+        };
+        assert_eq!(cover(2.5), 255);
+        assert_eq!(cover(-0.08), 0, "before the first needle point");
+        assert_eq!(cover(5.08), 0, "after the second needle point");
+        // The end is round: near the needle point the thread is narrower.
+        let width_at = |x: f64| {
+            let px = ((x + 1.0) * ppm) as u32;
+            (0..s.height)
+                .filter(|&py| {
+                    let (t, i) = s.at(px, py);
+                    t.cover[i] > 127
+                })
+                .count()
+        };
+        assert!(width_at(4.98) < width_at(2.5), "{} {}", width_at(4.98), width_at(2.5));
     }
 
     #[test]

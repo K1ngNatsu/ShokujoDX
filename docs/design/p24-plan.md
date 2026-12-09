@@ -1,7 +1,8 @@
 # Plan: the reports of 2026-12-09 (phase P24)
 
-Date: 2026-12-09 · Status: Proposed (the owner decides). Milestone 1
-(the bug) is done in software.
+Date: 2026-12-09 · Status: Accepted by the owner on 2026-12-09, in the
+order of this plan. Milestone 1 (the bug) and Milestone 2 are done in
+software.
 
 ## Goal
 
@@ -98,6 +99,28 @@ its value now (the number of now is the first number of the milestone).
 The view bench (`tests/view_bench.rs`) gets new pictures, with a note in
 the commit message. The owner compares the view with the picture of the
 friend and with a sew-out.
+
+**Result (2026-12-09, ADR 0188).** The round end of a thread stops at
+its needle point. `strand::pull_points` moves the needle points in along
+each line of stitches: a line of one stitch by the pull of satin (the
+pull compensation of the base settings, 0.2 mm, and `pull_mm` of the
+fabric), a longer line by the pull of a fill (`FILL_PULL_MM`, 0.1 mm; in
+a satin column the pull of satin). A curve is more lines (each stitch
+within 30° of the first of its line). The probe, thread more than 0.1 mm
+outside the outlines (the area of thread):
+
+| Objects | Before | Now |
+| --- | --- | --- |
+| The 25 shapes that Convert makes satin | 15.8 % | 0.8 % |
+| All 51 shapes as fills | 4.2 % | 1.1 % |
+
+A fill in a narrow place shows a little inside its outline (its rows are
+one stitch, and a fill has no pull compensation by default), as it sews.
+The column rose at its middle before (the underlay under it); Milestone 3
+makes it show. New tests:
+`a_column_with_the_base_settings_shows_on_its_outline`,
+`the_fabric_pulls_the_stitches_in`, `a_curve_is_more_lines`,
+`a_thread_ends_at_its_needle_points`.
 
 ## Milestone 3: heights that show
 
