@@ -145,7 +145,10 @@ Design zu prüfen, bevor Sie es sticken.
   Fenster am Zeiger.
 - **3D vergleichen** zeigt die Stiche auf der Arbeitsfläche und die
   3D-Ansicht in der geteilten Ansicht, an der gleichen Stelle und mit dem
-  gleichen Zoom (**Gleiche Stelle** in der geteilten Ansicht).
+  gleichen Zoom (**Gleiche Stelle** in der geteilten Ansicht). Um die
+  geteilte Ansicht zu schließen, klicken Sie noch einmal auf **3D
+  vergleichen** oder auf das × ihres Tabs: Die Arbeitsfläche bekommt ihre
+  Ansicht zurück.
 - **Vorher und nachher** behält die Stiche so, wie sie jetzt sind.
   Ändern Sie eine Einstellung und ziehen Sie dann die Linie auf der
   Arbeitsfläche: Die linke Seite zeigt die Stiche vorher, die rechte

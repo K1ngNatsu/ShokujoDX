@@ -51,7 +51,9 @@ column, also in **Lettering from Shapes**; before, its stitches went in a
 fan and the line broke under it. A thin wavy line becomes one column from
 end to end; before, its ends had no stitches and the stitches crossed at
 a sharp bend. **Save As** does not write over the file
-of another tab.
+of another tab. The split view of **Compare 3D** closes with the × of
+its tab or a second click of **Compare 3D**, and the canvas gets its look
+back.
 
 ## Version 0.7.1
 

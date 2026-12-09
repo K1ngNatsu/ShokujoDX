@@ -1829,9 +1829,10 @@ impl TabViewer for AppState {
 
     /// The panels close with their × button; View > Panels opens them again.
     /// A side panel has its × only when it is the open tab of its group, so
-    /// that the titles of a group fit its tab bar.
+    /// that the titles of a group fit its tab bar. The split view closes
+    /// with its × too (`close_split`).
     fn is_closeable(&self, tab: &Tab) -> bool {
-        matches!(tab, Tab::Start | Tab::View(_) | Tab::Other)
+        matches!(tab, Tab::Start | Tab::View(_) | Tab::Other | Tab::Split)
             || (crate::viewtools::PANELS.iter().any(|(t, _)| t == tab) && self.open_tabs.contains(tab))
     }
 
@@ -1844,6 +1845,7 @@ impl TabViewer for AppState {
                 }
             }
             Tab::Other => self.other_design = None,
+            Tab::Split => self.close_split(),
             _ => self.set_panel_shown(*tab, false),
         }
         egui_dock::widgets::tab_viewer::OnCloseResponse::Close
@@ -2246,6 +2248,32 @@ mod dock_tests {
         assert_eq!(open.len(), 3, "{open:?}");
         assert!(open.contains(&Tab::Properties) && open.contains(&Tab::Sequence));
         assert!(app.state().is_closeable(&Tab::Properties) && !app.state().is_closeable(&Tab::Threads));
+    }
+
+    /// The split view of Compare 3D closes with the × of its tab: the tab
+    /// goes and does not come back in the next frame (a tester could not
+    /// close it).
+    #[test]
+    fn the_split_view_closes_with_its_tab() {
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        st.save_settings = false;
+        st.show_start = false;
+        st.add_sample_objects();
+        let mut app = EmbApp::for_test(st);
+        let ctx = crate::test_util::ready_context();
+        app.state().show_thread_look = true;
+        app.state().compare_3d();
+        frame(&ctx, &mut app);
+        assert!(app.dock.find_tab(&Tab::Split).is_some());
+        assert!(app.state().is_closeable(&Tab::Split));
+        // The × of the tab: egui_dock calls `on_close`, then removes the tab.
+        let _ = app.state().on_close(&mut Tab::Split);
+        let p = app.dock.find_tab(&Tab::Split).unwrap();
+        app.dock.remove_tab(p);
+        frame(&ctx, &mut app);
+        frame(&ctx, &mut app);
+        assert!(app.dock.find_tab(&Tab::Split).is_none(), "the split view stays closed");
+        assert!(!app.state().show_split && app.state().show_thread_look);
     }
 
     /// The titles of each group of side panels fit its tab bar on a screen

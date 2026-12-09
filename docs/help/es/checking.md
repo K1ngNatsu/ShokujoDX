@@ -137,7 +137,9 @@ comprobar un diseño antes de bordarlo.
   redonda en el puntero.
 - **Comparar 3D** muestra las puntadas en el lienzo y el aspecto 3D en
   la vista dividida, en el mismo lugar y con el mismo zoom (**Mismo
-  lugar** en la vista dividida).
+  lugar** en la vista dividida). Para cerrar la vista dividida, haga clic
+  de nuevo en **Comparar 3D** o en la × de su pestaña: el lienzo recupera
+  su aspecto.
 - **Antes y después** conserva las puntadas tal como están ahora. Cambie
   un ajuste y luego arrastre la línea en el lienzo: el lado izquierdo
   muestra las puntadas de antes; el derecho, las de ahora.

@@ -54,7 +54,9 @@ sobre su arco) se convierte en una columna sobre una columna, también en
 cortaba debajo. Una línea ondulada fina se convierte en una columna de
 extremo a extremo; antes, sus extremos no tenían puntadas y las puntadas
 se cruzaban en una curva cerrada. **Guardar como** no escribe sobre el archivo de otra
-pestaña.
+pestaña. La vista dividida de **Comparar 3D** se cierra con la × de su
+pestaña o con un segundo clic en **Comparar 3D**, y el lienzo recupera su
+aspecto.
 
 ## Versión 0.7.1
 

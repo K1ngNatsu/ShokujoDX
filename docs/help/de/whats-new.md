@@ -53,7 +53,9 @@ auch in **Schrift aus Formen**; vorher gingen seine Stiche in einem
 Fächer, und die Linie brach unter ihm. Eine dünne Wellenlinie wird eine
 Säule von Ende zu Ende; vorher hatten ihre Enden keine Stiche, und die
 Stiche kreuzten sich an einer scharfen Biegung. **Speichern unter** schreibt nicht
-über die Datei eines anderen Tabs.
+über die Datei eines anderen Tabs. Die geteilte Ansicht von **3D
+vergleichen** schließt mit dem × ihres Tabs oder einem zweiten Klick auf
+**3D vergleichen**, und die Arbeitsfläche bekommt ihre Ansicht zurück.
 
 ## Version 0.7.1
 

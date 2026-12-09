@@ -101,3 +101,22 @@ the product view with the same surface and light.
   a place where the fabric shows through, and closes it with the density
   (the plan's exit test; the program's part of it is the test
   `checks::tests::a_place_where_the_fabric_shows_closes_with_more_density`).
+
+## Closing Compare 3D (2026-12-09, a report of a tester)
+
+A tester could not close the split view of Compare 3D: the Split View tab
+had no ×, Compare 3D only opened it, and the one way out was View >
+Views > Split View. Now:
+
+- The Split View tab has a × (`is_closeable`), and its `on_close` calls
+  `AppState::close_split` (the dock adds the tab again while
+  `show_split` is on, so a × with no `on_close` came back in the next
+  frame).
+- Compare 3D is a toggle (`AppState::comparing_3d`): a second click
+  closes the split view, and the ribbon button shows that it is on.
+- Compare 3D keeps the thread look of the canvas before it
+  (`SplitView::compare_from`); `close_split` (the ×, Compare 3D, View >
+  Views > Split View) gives it back and stops Same Place. A split view
+  that the user opened keeps the look of the canvas.
+- Tests: `compare_3d_closes_with_a_second_click`,
+  `the_split_view_closes_with_its_tab`.

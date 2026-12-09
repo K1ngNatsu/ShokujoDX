@@ -1817,7 +1817,9 @@ impl Cmd {
             Cmd::Compare3d => (
                 g(ph::CUBE),
                 tr("Compare 3D"),
-                tr("The stitches on the canvas and the 3D look in the split view, at the same place and zoom."),
+                tr(
+                    "The stitches on the canvas and the 3D look in the split view, at the same place and zoom. Click again to close the split view.",
+                ),
             ),
             Cmd::TurnProduct => (
                 g(ph::ARROW_U_DOWN_RIGHT),

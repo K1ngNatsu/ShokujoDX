@@ -133,7 +133,8 @@ you sew it.
   window at the pointer.
 - **Compare 3D** shows the stitches on the canvas and the 3D look in the
   split view, at the same place and zoom (**Same Place** in the split
-  view).
+  view). To close the split view, click **Compare 3D** again or click the
+  × of its tab: the canvas gets its look back.
 - **Before and After** keeps the stitches as they are now. Change a
   setting, then drag the line on the canvas: the left side shows the
   stitches before, the right side the stitches now.

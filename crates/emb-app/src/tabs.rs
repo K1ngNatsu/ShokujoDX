@@ -54,6 +54,9 @@ pub struct SplitView {
     /// Same Place: the view has the place and the zoom of the canvas (ADR
     /// 0129: compare the stitch view and the 3D look).
     pub follow: bool,
+    /// After Compare 3D: the thread look of the canvas before it, which
+    /// comes back when the split view closes.
+    pub compare_from: Option<bool>,
 }
 
 impl Default for SplitView {
@@ -64,6 +67,7 @@ impl Default for SplitView {
             thread_look: true,
             canvas_rect: None,
             follow: false,
+            compare_from: None,
         }
     }
 }
