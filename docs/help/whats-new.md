@@ -84,7 +84,10 @@ it.
 the colors and the areas of a logo, and the edges of its shapes and
 stitches now come from the picture, as in **Trace Picture**. Before, the
 edges followed the pixels of the detail (0.15 to 0.4 mm), so letters got
-notches and cut corners.
+notches and cut corners. The small holes of letters (in an R, a P or an
+A) also come from the picture. Before, the detail lost them, so those
+letters were not found as text, a line of text broke into parts, and an
+A sewed as a solid shape.
 
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They

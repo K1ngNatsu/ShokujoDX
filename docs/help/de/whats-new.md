@@ -88,7 +88,11 @@ Hintergrund und ließen die ganze Grafik aus, die ihn berührte.
 bestimmt die Farben und die Flächen eines Logos, und die Kanten seiner
 Formen und Stiche kommen jetzt aus dem Bild, wie bei **Bild
 nachzeichnen**. Vorher folgten die Kanten den Pixeln des Details (0,15 bis
-0,4 mm), so bekamen Buchstaben Kerben und abgeschnittene Ecken.
+0,4 mm), so bekamen Buchstaben Kerben und abgeschnittene Ecken. Auch die
+kleinen Löcher der Buchstaben (in einem R, einem P oder einem A) kommen aus
+dem Bild. Vorher verlor das Detail sie, so wurden diese Buchstaben nicht
+als Text erkannt, eine Textzeile zerfiel in Teile, und ein A wurde als
+volle Form gestickt.
 
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen

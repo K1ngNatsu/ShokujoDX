@@ -187,7 +187,9 @@ Reihenfolge. Die Einstellungen:
   Buchstaben einer Farbe Schrift aus Formen (siehe
   [Schrift aus Formen](lettering-from-shapes)): Satinsäulen entlang der
   Striche jedes Buchstabens, mit wenigen Fadenschnitten. Sie können sie
-  danach als Schrift ändern.
+  danach als Schrift ändern. Die kleinen Löcher der Buchstaben (in einem R,
+  einem P oder einem A) kommen aus dem Bild, auch wenn sie kleiner als das
+  Detail sind.
 
 Mit **Auto** werden dünne, lange, dunkle Flächen (die Umrisse einer
 Zeichnung) zuletzt gestickt, als Steppstiche oder schmale Satins. Die

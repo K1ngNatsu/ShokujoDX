@@ -587,16 +587,176 @@ pub fn with_edges(
             }
         }
     }
+    // The small holes that the picture shows and the grid of the detail
+    // lost (the counters of small letters) get labels of their own: the
+    // palette a second time after the colors (ADR 0198).
+    let n = r.palette.len();
+    let holes = lost_holes(&fine, &labels, w, &r.palette, &labs, mm_per_px / f64::from(k));
+    let mut palette = r.palette.clone();
+    let mut spec = *spec;
+    if !holes.is_empty() && 2 * n + 1 < usize::from(NONE) {
+        // The palette a second time, and one color for the holes of no
+        // palette color (clear, or a color that the Simplify step left out).
+        palette.extend_from_within(..n);
+        palette.push(Rgb(255, 255, 255));
+        for (pixels, color) in holes {
+            let label = n as u16 + color.unwrap_or(n as u16);
+            for p in pixels {
+                labels[p] = label;
+            }
+        }
+        spec.counters_from = Some(n as u16);
+    }
     let r_fine = Reduced {
         width: w,
         height: h,
-        palette: r.palette.clone(),
+        palette,
         labels,
     };
     let f = 1.0 / f64::from(k);
-    let mut spec = *spec;
     spec.trace.min_area_px = spec.trace.min_area_px.saturating_mul((k * k) as usize);
     (r_fine, Transform::scale(f, f).then(*to_mm), spec)
+}
+
+/// A hole that [`with_edges`] gives back is at least this large, mm²...
+const COUNTER_MIN_MM2: f64 = 0.04;
+/// ...and at least this wide (two times its area over its edge), mm.
+const COUNTER_MIN_WIDTH_MM: f64 = 0.08;
+/// A pixel whose color is this near to the color of its label in each
+/// channel (0 to 255) has the color of its label (the noise of flat art)...
+const COUNTER_NEAR_RGB: i32 = 16;
+/// ...and so has a pixel nearer than this (ΔE).
+const COUNTER_DELTA_E: f64 = 20.0;
+
+/// A hole that the picture shows and the labels do not have: its pixels,
+/// and its nearest palette color if that is not the color round it
+/// (`None`: no palette color, or clear).
+type LostHole = (Vec<usize>, Option<u16>);
+
+/// The holes that the picture `img` shows on the fine grid `labels` (`w`
+/// pixels wide, colors from `palette` with the CIELAB colors `labs`,
+/// `px_mm` mm a pixel), and that the labels do not have (ADR 0198). A
+/// hole is a connected part (pixel sides) of the pixels that are clear or
+/// whose color is far from the color of their label
+/// ([`COUNTER_NEAR_RGB`], [`COUNTER_DELTA_E`]), if all the pixels round it
+/// have one label (not clear) and it does not touch the edge of the grid.
+/// Its pixels are those that are more than half as far from that color as
+/// its farthest pixel (the middle of a soft edge), at least
+/// [`COUNTER_MIN_MM2`] and [`COUNTER_MIN_WIDTH_MM`] (not a pixel of noise
+/// or a thin line).
+fn lost_holes(
+    img: &RgbaImage,
+    labels: &[u16],
+    w: u32,
+    palette: &[Rgb],
+    labs: &[emb_model::Lab],
+    px_mm: f64,
+) -> Vec<LostHole> {
+    let n = labels.len();
+    let w = w as usize;
+    // How far the color of each pixel is from the color of its label (ΔE;
+    // clear is farther than all colors); 0 if near.
+    const CLEAR: f32 = 1000.0;
+    let mut far = vec![0.0f32; n];
+    for (k, p) in img.pixels().enumerate().take(n) {
+        let own = labels[k];
+        if own == NONE {
+            continue;
+        }
+        if p[3] < 128 {
+            far[k] = CLEAR;
+            continue;
+        }
+        let c = palette[own as usize];
+        let rgb_far = [(p[0], c.0), (p[1], c.1), (p[2], c.2)]
+            .iter()
+            .any(|&(a, b)| (i32::from(a) - i32::from(b)).abs() > COUNTER_NEAR_RGB);
+        if rgb_far {
+            let d = emb_model::Lab::of(Rgb(p[0], p[1], p[2])).distance(labs[own as usize]);
+            if d > COUNTER_DELTA_E {
+                far[k] = d as f32;
+            }
+        }
+    }
+    let mut seen = vec![false; n];
+    // The pixels of the hole that is checked: the number of the hole + 1.
+    let mut mark = vec![0u32; n];
+    let mut out = Vec::new();
+    let mut stack = Vec::new();
+    let mut number = 0u32;
+    let sides = |k: usize| -> [Option<usize>; 4] {
+        let (x, y) = (k % w, k / w);
+        [
+            (x > 0).then(|| k - 1),
+            (x + 1 < w).then(|| k + 1),
+            (y > 0).then(|| k - w),
+            (k + w < n).then(|| k + w),
+        ]
+    };
+    for start in 0..n {
+        if far[start] == 0.0 || seen[start] {
+            continue;
+        }
+        seen[start] = true;
+        stack.push(start);
+        let (mut part, mut around, mut closed) = (Vec::new(), None, true);
+        while let Some(k) = stack.pop() {
+            part.push(k);
+            for side in sides(k) {
+                let Some(j) = side else {
+                    closed = false;
+                    continue;
+                };
+                if far[j] > 0.0 {
+                    if !seen[j] {
+                        seen[j] = true;
+                        stack.push(j);
+                    }
+                    continue;
+                }
+                match around {
+                    None => around = Some(labels[j]),
+                    Some(a) if a != labels[j] => closed = false,
+                    _ => {}
+                }
+            }
+        }
+        let Some(own) = around.filter(|&a| closed && a != NONE) else {
+            continue;
+        };
+        // The pixels past the middle of the soft edge.
+        let Some(&top) = part.iter().max_by(|&&a, &&b| far[a].total_cmp(&far[b])) else {
+            continue;
+        };
+        let half = far[top] / 2.0;
+        number += 1;
+        let pixels: Vec<usize> = part.into_iter().filter(|&k| far[k] > half).collect();
+        for &k in &pixels {
+            mark[k] = number;
+        }
+        let edge = pixels
+            .iter()
+            .map(|&k| sides(k).iter().filter(|j| j.is_none_or(|j| mark[j] != number)).count())
+            .sum::<usize>();
+        let area = pixels.len() as f64 * px_mm * px_mm;
+        let width = 2.0 * pixels.len() as f64 / edge.max(1) as f64 * px_mm;
+        if area < COUNTER_MIN_MM2 || width < COUNTER_MIN_WIDTH_MM {
+            continue;
+        }
+        // Its color: the nearest palette color to its farthest pixel.
+        let color = if far[top] == CLEAR {
+            None
+        } else {
+            let p = img.get_pixel((top % w) as u32, (top / w) as u32);
+            let lab = emb_model::Lab::of(Rgb(p[0], p[1], p[2]));
+            (0..labs.len())
+                .min_by(|&a, &b| labs[a].distance(lab).total_cmp(&labs[b].distance(lab)))
+                .map(|b| b as u16)
+                .filter(|&b| b != own)
+        };
+        out.push((pixels, color));
+    }
+    out
 }
 
 /// The most main colors that [`with_edges`] looks for: more is not flat art.
@@ -713,6 +873,11 @@ pub struct SmartSpec {
     pub line_art: bool,
     /// Auto sews lines of letters as lettering from shapes (ADR 0195).
     pub text: bool,
+    /// The palette colors from this index on are the holes that
+    /// [`with_edges`] gave back (the colors before it a second time): they
+    /// stay holes in letters of lines of text and in artwork, and take the
+    /// color round them elsewhere (ADR 0198). `None`: no such holes.
+    pub counters_from: Option<u16>,
 }
 
 impl Default for SmartSpec {
@@ -726,6 +891,7 @@ impl Default for SmartSpec {
             fill_angles: true,
             line_art: true,
             text: true,
+            counters_from: None,
         }
     }
 }
@@ -773,13 +939,13 @@ pub fn digitize_until(
     current: &CurrentProperties,
     stop: &dyn Fn() -> bool,
 ) -> Option<Vec<SmartObject>> {
-    let merged = merge_colors(r, choices);
-    let (map, traced) = autotrace::trace_map(&merged, &spec.trace);
+    let mut merged = merge_colors(r, choices);
+    let (mut map, traced) = autotrace::trace_map(&merged, &spec.trace);
     if stop() {
         return None;
     }
     let mm_per_px = to_mm.apply_vector(Point::new(1.0, 0.0)).distance(Point::ZERO);
-    let areas: Vec<Area> = traced.iter().map(|a| a.transformed(to_mm)).collect();
+    let mut areas: Vec<Area> = traced.iter().map(|a| a.transformed(to_mm)).collect();
     let rank: HashMap<u16, usize> = order.iter().enumerate().map(|(i, &c)| (c, i)).collect();
     let color_of = |c: u16| r.palette.get(c as usize).copied().unwrap_or(Rgb(0, 0, 0));
     let auto = |a: &Area| {
@@ -789,12 +955,36 @@ pub fn digitize_until(
     };
     // Lines of letters of a color with Auto: lettering from shapes, and no
     // line art (ADR 0195).
-    let text = if spec.text {
-        let eligible: Vec<bool> = areas.iter().map(&auto).collect();
-        text_lines(&areas, &eligible, mm_per_px)
-    } else {
-        vec![None; areas.len()]
+    let find_text = |areas: &[Area]| {
+        if spec.text {
+            let eligible: Vec<bool> = areas.iter().map(&auto).collect();
+            text_lines(areas, &eligible, mm_per_px)
+        } else {
+            vec![None; areas.len()]
+        }
     };
+    let mut text = find_text(&areas);
+    // The holes that the edges gave back stay in letters and artwork; the
+    // others take the color round them, and the picture is traced again
+    // (ADR 0198).
+    if let Some(from) = spec.counters_from {
+        let fill = counters_to_fill(&map, &areas, &text, choices, from);
+        if !fill.is_empty() {
+            let w = merged.width.max(1) as usize;
+            for (k, l) in merged.labels.iter_mut().enumerate() {
+                if let Some(c) = map.at((k % w) as u32, (k / w) as u32).and_then(|a| fill.get(&a)) {
+                    *l = *c;
+                }
+            }
+            let (m, traced) = autotrace::trace_map(&merged, &spec.trace);
+            if stop() {
+                return None;
+            }
+            map = m;
+            areas = traced.iter().map(|a| a.transformed(to_mm)).collect();
+            text = find_text(&areas);
+        }
+    }
     let line: Vec<bool> = areas
         .iter()
         .zip(&text)
@@ -910,6 +1100,54 @@ pub fn digitize_until(
     }
     out.extend(lines);
     Some(out)
+}
+
+/// The areas of `map` with a hole that [`with_edges`] gave back (a palette
+/// color from `from` on, ADR 0198) that take the color round them, each
+/// with that color: all but the holes in an area that is a letter of a
+/// line of text (`text` of the traced areas `areas`) or artwork, whose own
+/// color does not go into that area by the `choices`.
+fn counters_to_fill(
+    map: &autotrace::AreaMap,
+    areas: &[Area],
+    text: &[Option<usize>],
+    choices: &[ColorChoice],
+    from: u16,
+) -> HashMap<usize, u16> {
+    let to = final_colors(choices);
+    let keep: std::collections::HashSet<usize> = areas
+        .iter()
+        .zip(text)
+        .filter(|(a, t)| {
+            t.is_some()
+                || choices
+                    .get(a.color as usize)
+                    .is_some_and(|c| c.stitch == SmartStitch::Artwork)
+        })
+        .map(|(a, _)| a.index)
+        .collect();
+    let mut round: HashMap<usize, Vec<usize>> = HashMap::new();
+    for (a, b) in map.touching() {
+        round.entry(a).or_default().push(b);
+        round.entry(b).or_default().push(a);
+    }
+    let mut out = HashMap::new();
+    for i in 0..map.len() {
+        let c = map.color(i);
+        if c < from || c == NONE {
+            continue;
+        }
+        let Some(&e) = round.get(&i).and_then(|r| r.first()) else {
+            continue;
+        };
+        let outside = map.color(e);
+        let merged_in = to.get(usize::from(c - from)).copied().flatten() == Some(outside);
+        if round[&i].len() == 1 && keep.contains(&e) && !merged_in {
+            continue;
+        }
+        out.insert(i, outside);
+    }
+    out
 }
 
 /// A letter of text is at least this high, mm: smaller text is below the
@@ -1653,6 +1891,84 @@ mod tests {
     }
 
     #[test]
+    fn the_counters_of_small_letters_come_back_in_letters_only() {
+        // Four letters 6 mm high (a "P": a stem and a bowl with a counter
+        // of 0.7 × 1.2 mm) on a line, and a block with a hole of the same
+        // size under them, on a clear picture at 0.05 mm a pixel. At 0.3 mm
+        // a pixel the Simplify step loses the holes (ADR 0198).
+        let counter = |x: f64, y: f64, x0: f64, y0: f64| (x0..x0 + 0.7).contains(&x) && (y0..y0 + 1.2).contains(&y);
+        let letter = |fx: f64, fy: f64, x0: f64| {
+            let (x, y) = (fx - x0, fy - 2.0);
+            (0.0..3.6).contains(&x) && (0.0..6.0).contains(&y) && (x < 1.4 || y < 3.6) && !counter(x, y, 2.15, 1.2)
+        };
+        let block =
+            |fx: f64, fy: f64| (4.0..14.0).contains(&fx) && (10.0..15.0).contains(&fy) && !counter(fx, fy, 8.6, 12.0);
+        let img = art(800, 320, |x, y| {
+            let (fx, fy) = ((f64::from(x) + 0.5) / 20.0, (f64::from(y) + 0.5) / 20.0);
+            let on = [2.0, 7.0, 12.0, 17.0].iter().any(|&x0| letter(fx, fy, x0)) || block(fx, fy);
+            on.then_some([20, 20, 20])
+        });
+        let spec = SimplifySpec {
+            pixel_mm: 0.3,
+            colors: 1,
+            speck_mm2: SPECK_PX * 0.09,
+            clean_edges: true,
+            denoise: 0,
+            smooth: 1,
+        };
+        let r = simplify(&img, 40.0, &spec, None);
+        let k = 40.0 / f64::from(r.width);
+        let to_mm = Transform::scale(k, k);
+        let (fine, fine_mm, fine_spec) = with_edges(&img, &r, &to_mm, &SmartSpec::default());
+        // The palette a second time and one color for the clear holes.
+        assert_eq!(fine_spec.counters_from, Some(1));
+        assert_eq!(fine.palette.len(), 3);
+        let px_mm = k * f64::from(r.width) / f64::from(fine.width);
+        let holes_mm2 = fine.labels.iter().filter(|&&l| l == 2).count() as f64 * px_mm * px_mm;
+        assert!((holes_mm2 - 5.0 * 0.84).abs() < 0.2 * 5.0 * 0.84, "{holes_mm2}");
+        let current = CurrentProperties::default();
+        let outlines = |objs: &[SmartObject]| -> (Vec<usize>, Vec<usize>) {
+            let mut letters = Vec::new();
+            let mut fill_holes = Vec::new();
+            for o in objs {
+                match &o.kind {
+                    ObjectKind::Lettering(l) => {
+                        letters.extend(l.shapes.iter().flat_map(|s| s.letters.iter().map(|l| l.outline.len())));
+                    }
+                    ObjectKind::Fill { holes, .. } => fill_holes.push(holes.len()),
+                    _ => {}
+                }
+            }
+            (letters, fill_holes)
+        };
+        // The letters have their counters; the block has no hole.
+        let objs = digitize(&fine, &fine_mm, &[ColorChoice::default()], &[0], &fine_spec, &current);
+        let (letters, fill_holes) = outlines(&objs);
+        assert_eq!(letters, vec![2; 4], "{objs:?}");
+        assert!(fill_holes.iter().all(|&h| h == 0), "{fill_holes:?}");
+        // The grid of the detail has no counters.
+        let objs = digitize(
+            &r,
+            &to_mm,
+            &[ColorChoice::default()],
+            &[0],
+            &SmartSpec::default(),
+            &current,
+        );
+        assert!(outlines(&objs).0.iter().all(|&n| n == 1));
+        // A speck of 0.01 mm² is not a hole that comes back.
+        let speck = art(800, 320, |x, y| {
+            let (fx, fy) = ((f64::from(x) + 0.5) / 20.0, (f64::from(y) + 0.5) / 20.0);
+            let solid = (4.0..14.0).contains(&fx) && (10.0..15.0).contains(&fy);
+            let hole = (10.0..10.1).contains(&fx) && (11.0..11.1).contains(&fy);
+            (solid && !hole).then_some([20, 20, 20])
+        });
+        let r = simplify(&speck, 40.0, &spec, None);
+        let (_, _, s) = with_edges(&speck, &r, &Transform::scale(k, k), &SmartSpec::default());
+        assert_eq!(s.counters_from, None);
+    }
+
+    #[test]
     fn the_edges_of_flat_art_come_from_the_picture() {
         // A black triangle 60 mm wide (0.1 mm a pixel) with corners at
         // (10, 25), (30, 5) and (50, 25) mm, and a red speck of 0.1 mm² on
@@ -1680,7 +1996,8 @@ mod tests {
         let to_mm = Transform::scale(k, k);
         let (fine, fine_mm, fine_spec) = with_edges(&img, &r, &to_mm, &SmartSpec::default());
         assert_eq!((fine.width, fine.height), (4 * r.width, 4 * r.height));
-        assert_eq!(fine.palette, r.palette);
+        // The colors stay; the hole labels come after them (ADR 0198).
+        assert_eq!(fine.palette[..r.palette.len()], r.palette[..]);
         assert_eq!(fine_spec.trace.min_area_px, 16 * SmartSpec::default().trace.min_area_px);
         // The largest distance of the outline of the black area from the
         // sides of the triangle, in mm.

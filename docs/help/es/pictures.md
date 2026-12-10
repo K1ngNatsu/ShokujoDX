@@ -179,7 +179,9 @@ ajustes:
   un color pasa a ser letras desde formas (vea
   [Letras desde formas](lettering-from-shapes)): columnas de satén a lo
   largo de los trazos de cada letra, con pocos cortes. Después puede
-  cambiarla como letras.
+  cambiarla como letras. Los agujeros pequeños de las letras (en una R,
+  una P o una A) vienen de la imagen, también cuando son más pequeños que
+  el detalle.
 
 Con **Auto**, las áreas finas, largas y oscuras (los contornos de un
 dibujo) se bordan al final, como rectas o satenes estrechos. Las letras de

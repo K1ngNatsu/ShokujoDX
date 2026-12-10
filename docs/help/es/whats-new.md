@@ -88,7 +88,10 @@ todo el arte que lo tocaba.
 decide los colores y las áreas de un logotipo, y los bordes de sus formas
 y puntadas vienen ahora de la imagen, como en **Calcar imagen**. Antes,
 los bordes seguían los píxeles del detalle (de 0,15 a 0,4 mm), así las
-letras tenían muescas y esquinas cortadas.
+letras tenían muescas y esquinas cortadas. Los agujeros pequeños de las
+letras (en una R, una P o una A) también vienen de la imagen. Antes, el
+detalle los perdía, así esas letras no se encontraban como texto, una
+línea de texto se partía y una A se bordaba como una forma llena.
 
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También

@@ -167,7 +167,8 @@ select the stitch: **Auto (satin if narrow)**, **Fill**, **Satin**,
   one color becomes lettering from shapes (see
   [Lettering from shapes](lettering-from-shapes)): satin columns along the
   strokes of each letter, with few trims. You can then change it as
-  lettering.
+  lettering. The small holes of the letters (in an R, a P or an A) come
+  from the picture, also when they are smaller than the detail.
 
 With **Auto**, thin, long, dark areas (the outlines of a drawing) sew
 last, as runs or narrow satins. The letters of a line of text are not
