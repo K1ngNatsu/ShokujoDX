@@ -107,6 +107,14 @@ una forma demasiado ancha para ser una letra. Un nombre así se bordaba
 en abanicos; ahora se borda como letras. Las letras con trazos más
 anchos que **Satén automático hasta** siguen siendo rellenos, como antes.
 
+**Una comprobación para el hilo del color de la tela.** El paso
+**Terminar** de **Imagen a diseño** avisa cuando un hilo es casi del
+color de la tela (**Color > Color de la tela**), o casi blanco cuando el
+diseño no tiene color de tela: ese hilo se ve poco. Su botón omite el
+color, para que allí se vea la tela (una cara blanca en una camisa
+blanca). La imagen del resultado muestra las puntadas sobre el color de
+la tela.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.

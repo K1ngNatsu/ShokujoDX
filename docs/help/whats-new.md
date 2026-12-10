@@ -102,6 +102,13 @@ two letters next to a line of text of its color, and letters that touch
 letter. Such a name sewed as fans; now it sews as lettering. Letters with
 strokes wider than **Auto satin up to** stay fills, as before.
 
+**A check for thread of the fabric color.** The **Finish** step of
+**Picture to Design** says when a thread is almost the color of the
+fabric (**Color > Fabric Color**), or almost white when the design has
+no fabric color: such a thread shows little. Its button leaves the color
+out, so the fabric shows there (a white face on a white shirt). The
+picture of the result shows the stitches on the fabric color.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.

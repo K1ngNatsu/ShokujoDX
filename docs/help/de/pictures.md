@@ -215,7 +215,11 @@ Sie das Zählmuster mit **Spezial > Kreuzstich > Zählmuster**.
 
 Der Schritt zeigt die Zahlen des Ergebnisses und die **Prüfungen**: viele
 Fadenschnitte, sehr kleine Objekte, lange Stiche, Garn, das sich
-anhäuft, und zwei Farben, die fast gleich sind. Eine Prüfung kann eine
+anhäuft, zwei Farben, die fast gleich sind, und ein Garn, das fast die
+Farbe des Stoffs hat (**Farbe > Stofffarbe**; ohne Stofffarbe: fast
+weiß). Ein solches Garn ist wenig zu sehen; seine Schaltfläche lässt die
+Farbe weg, sodass dort der Stoff zu sehen ist. Das Bild des Ergebnisses
+zeigt die Stiche auf der Stofffarbe. Eine Prüfung kann eine
 Schaltfläche haben, die die Einstellungen ändert, um das Problem zu
 beheben. Bei vielen Fadenschnitten entfernt die Schaltfläche die kleinen
 Flächen (kleiner als **Kleine Flächen unter**), wenn es viele gibt: Jede

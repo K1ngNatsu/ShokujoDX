@@ -67,6 +67,9 @@ const TINY_MM: f64 = 1.0;
 const LONG_MM: f64 = 7.0;
 /// Two kept colors nearer than this (ΔE) are almost the same.
 const NEAR_DE: f64 = 8.0;
+/// The fabric of the checks and of the picture of the result when the
+/// design has no fabric color.
+const WHITE: Rgb = Rgb(255, 255, 255);
 
 /// A check of the result on the Finish step, with its fix if one exists
 /// (P12 Milestone 2).
@@ -91,6 +94,8 @@ pub enum Fix {
     NoLayers,
     /// Auto satin up to this width, mm, and Auto for the satin colors.
     SatinMax(f64),
+    /// The color (a palette index) is left out: the fabric shows there.
+    LeaveOut(u16),
 }
 
 impl Fix {
@@ -105,6 +110,7 @@ impl Fix {
             Fix::Overlap(v) => crate::i18n::fill("Overlap {}", &[&crate::workspace::units().fmt_dec(v, 2)]),
             Fix::NoLayers => tr("No details on top").into(),
             Fix::SatinMax(v) => crate::i18n::fill("Auto satin up to {}", &[&crate::workspace::units().fmt_dec(v, 0)]),
+            Fix::LeaveOut(_) => tr("Leave it out").into(),
         }
     }
 }
@@ -321,6 +327,9 @@ pub struct Work {
     checks: Option<(u64, Arc<Vec<Check>>)>,
     /// The density limit of the Options (layers of thread), for the checks.
     pub density_limit: f64,
+    /// The fabric color of the design (`None`: not set), for the checks
+    /// and the picture of the result (ADR 0201).
+    pub fabric: Option<Rgb>,
     /// The stop flag of the job that has this work state (`None` in the
     /// window): when it is set, the work stops at the next stop point.
     stop: Option<Arc<AtomicBool>>,
@@ -472,6 +481,7 @@ impl Wizard {
                 cross_result: None,
                 checks: None,
                 density_limit: emb_render::density::DEFAULT_LIMIT,
+                fabric: d.background,
                 stop: None,
             },
         };
@@ -1482,6 +1492,11 @@ impl Work {
                     c.merge_into = Some(b);
                 }
             }
+            Fix::LeaveOut(a) => {
+                if let Some(c) = self.choices.get_mut(a as usize) {
+                    c.keep = false;
+                }
+            }
             Fix::Overlap(v) => self.spec.overlap_mm = v,
             Fix::NoLayers => self.spec.layer_max_mm2 = 0.0,
             Fix::SatinMax(v) => {
@@ -1610,6 +1625,31 @@ impl Work {
                 }
             }
         }
+        // A thread of almost the color of the fabric shows little: the
+        // fabric can show there (ADR 0201). With no fabric color, white
+        // (most garments, and the picture of the result).
+        let fabric = self.fabric.unwrap_or(WHITE);
+        for &a in kept.iter().filter(|_| kept.len() > 1) {
+            let c = r.palette[a as usize];
+            if Lab::of(c).distance(Lab::of(fabric)) < NEAR_DE {
+                let hex = c.to_hex();
+                let text = if self.fabric.is_some() {
+                    crate::i18n::fill(
+                        "The thread {} is almost the color of the fabric: it shows little.",
+                        &[&hex],
+                    )
+                } else {
+                    crate::i18n::fill(
+                        "The thread {} is almost white: on a white fabric it shows little.",
+                        &[&hex],
+                    )
+                };
+                out.push(Check {
+                    text,
+                    fix: Some(Fix::LeaveOut(a)),
+                });
+            }
+        }
         out
     }
 
@@ -1651,7 +1691,7 @@ impl Work {
             b,
             px_per_mm,
             &emb_render::raster::Look::three_d(None),
-            Some(Rgb(255, 255, 255)),
+            Some(self.fabric.unwrap_or(WHITE)),
             emb_render::picture::FULL_DETAIL,
             &|_| true,
         );
@@ -3121,6 +3161,62 @@ mod tests {
         assert_eq!(w.history.len(), 1, "{}", w.note);
         w.undo();
         assert!(w.history.is_empty());
+    }
+
+    #[test]
+    fn a_thread_of_the_color_of_the_fabric_can_be_left_out() {
+        // ADR 0201: a white face in a navy ring, and a navy block, on a
+        // clear picture (0.1 mm a pixel).
+        let navy = Rgba([20, 30, 90, 255]);
+        let img = RgbaImage::from_fn(400, 200, |x, y| {
+            let r = (f64::from(x) - 100.0).hypot(f64::from(y) - 100.0);
+            if r < 60.0 {
+                Rgba([255, 255, 255, 255])
+            } else if r < 80.0 || ((240..360).contains(&x) && (40..160).contains(&y)) {
+                navy
+            } else {
+                Rgba([0, 0, 0, 0])
+            }
+        });
+        let mut h = with_backdrop(emb_art::encode_png(&img).unwrap(), (400, 200), 40.0);
+        h.st.open_wizard();
+        let mut w = h.st.wizard.take().unwrap();
+        assert_eq!(w.fabric, None);
+        let current = CurrentProperties::default();
+        w.step = Step::Finish;
+        let fabric_check = |w: &mut Wizard| {
+            w.work.preview(Step::Finish, &current);
+            let checks = w.ready_checks(&current).expect("made with the stitch picture");
+            let found: Vec<(String, Fix)> = checks
+                .iter()
+                .filter_map(|c| match c.fix {
+                    Some(Fix::LeaveOut(a)) => Some((c.text.clone(), Fix::LeaveOut(a))),
+                    _ => None,
+                })
+                .collect();
+            found
+        };
+        // No fabric color: the white thread is almost white.
+        let found = fabric_check(&mut w);
+        assert_eq!(found.len(), 1, "{found:?}");
+        let (text, fix) = found[0].clone();
+        let Fix::LeaveOut(white) = fix else { unreachable!() };
+        let wc = w.reduced().palette[white as usize];
+        assert!(Lab::of(wc).distance(Lab::of(WHITE)) < NEAR_DE, "{wc:?}");
+        assert!(text.contains(&wc.to_hex()) && text.contains("almost white"), "{text}");
+        // The fix leaves it out: the result has no white, and no check.
+        w.apply(fix);
+        assert!(fabric_check(&mut w).is_empty());
+        assert!(w.result(&current).iter().all(|(c, _)| *c != wc));
+        // On a navy fabric, the navy thread shows little, and the white
+        // shows well.
+        w.choices[white as usize].keep = true;
+        w.fabric = Some(Rgb(20, 30, 90));
+        let found = fabric_check(&mut w);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].0.contains("color of the fabric"), "{}", found[0].0);
+        let Fix::LeaveOut(a) = found[0].1 else { unreachable!() };
+        assert_ne!(a, white);
     }
 
     #[test]

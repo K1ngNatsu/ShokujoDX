@@ -109,6 +109,14 @@ waren, zu breit für einen Buchstaben. Ein solcher Name wurde als Fächer
 gestickt; jetzt wird er als Schrift gestickt. Buchstaben mit Strichen,
 die breiter als **Auto-Satin bis** sind, bleiben Füllungen, wie vorher.
 
+**Eine Prüfung für Garn in der Stofffarbe.** Der Schritt **Fertig** von
+**Bild zu Design** meldet, wenn ein Garn fast die Farbe des Stoffs hat
+(**Farbe > Stofffarbe**), oder fast weiß ist, wenn das Design keine
+Stofffarbe hat: Ein solches Garn ist wenig zu sehen. Seine Schaltfläche
+lässt die Farbe weg, sodass dort der Stoff zu sehen ist (ein weißes
+Gesicht auf einem weißen Hemd). Das Bild des Ergebnisses zeigt die Stiche
+auf der Stofffarbe.
+
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
 Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten

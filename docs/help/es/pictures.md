@@ -205,8 +205,12 @@ esquema con **Especial > Punto de cruz > Gráfico**.
 ### Terminar
 
 El paso muestra los números del resultado y las **Comprobaciones**:
-muchos cortes, objetos muy pequeños, puntadas largas, hilo que se acumula
-y dos colores casi iguales. Una comprobación puede tener un botón que
+muchos cortes, objetos muy pequeños, puntadas largas, hilo que se
+acumula, dos colores casi iguales y un hilo casi del color de la tela
+(**Color > Color de la tela**; sin color de tela, casi blanco). Ese hilo
+se ve poco; su botón omite el color, para que allí se vea la tela. La
+imagen del resultado muestra las puntadas sobre el color de la tela. Una
+comprobación puede tener un botón que
 cambia los ajustes para corregirla. Con muchos cortes, el botón quita las
 áreas pequeñas (menores que **Áreas pequeñas de menos de**) si hay muchas:
 cada área pequeña se borda aparte, con sus cortes. En una imagen con
