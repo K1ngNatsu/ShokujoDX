@@ -48,6 +48,9 @@ left out. **Trace Picture** traces all of such a logo, in its main
 colors; before, it gave a few thin lines. The shades at the soft edges
 of a logo make no thin areas of their own. The wizard starts with the
 number of main colors of a logo, and the number of colors can be 1.
+Two colors that are clearly different (an orange sky and brown hills)
+get two threads of the chart, also when one thread is the nearest to
+both.
 **Click to Stitch** takes the area under the pointer, also when the
 grid or the guides snap and when the design is turned 90°.
 

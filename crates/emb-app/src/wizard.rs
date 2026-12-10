@@ -1616,12 +1616,28 @@ impl AppState {
         }
         let chart: Option<ThreadChart> = self.charts.get(self.chart_index).cloned();
         let (group, hide, areas) = (w.group, w.hide_backdrop, w.make == Make::Areas);
+        // The areas take the threads that the Colors step shows: two
+        // different colors get two threads (ADR 0193).
+        let picked: std::collections::HashMap<Rgb, usize> = match (&chart, areas) {
+            (Some(c), true) => {
+                let palette = w.reduced().palette.clone();
+                let m = match_threads(&palette, c);
+                palette.into_iter().zip(m).filter_map(|(p, k)| Some((p, k?))).collect()
+            }
+            _ => Default::default(),
+        };
         let ids: Vec<ObjectId> = self.doc.edit(tr("Picture to Design"), |d| {
             let mut threads = std::collections::HashMap::new();
             let mut ids = Vec::new();
             for (color, kind) in objs {
                 let t = *threads.entry(color).or_insert_with(|| {
-                    let look = chart.as_ref().and_then(|c| c.nearest(color).map(|k| chart_look(c, k)));
+                    let look = chart.as_ref().and_then(|c| {
+                        picked
+                            .get(&color)
+                            .copied()
+                            .or_else(|| c.nearest(color))
+                            .map(|k| chart_look(c, k))
+                    });
                     match look {
                         Some(look) => match d.threads.iter().find(|t| t.color == look.color) {
                             Some(t) => t.id,
@@ -3457,6 +3473,54 @@ mod tests {
             .collect();
         assert!(yellow.iter().any(|b| (b.width() - 70.0).abs() < 3.0), "{yellow:?}");
         assert!(yellow.iter().any(|b| b.width() > 94.0), "{yellow:?}");
+    }
+
+    #[test]
+    fn two_colors_near_one_thread_get_two_threads() {
+        use crate::test_util::logos;
+        // The owner's badge of 2026-12-10: the orange sky and the brown
+        // hills took one brown thread of the Brother chart (ADR 0193). Here
+        // the center of the badge is orange at the top and brown at the
+        // bottom.
+        let (orange, brown) = (emb_model::Rgb(199, 110, 58), emb_model::Rgb(153, 84, 44));
+        let mut img = logos::badge();
+        for (_, y, p) in img.enumerate_pixels_mut() {
+            if p.0 == [255, 255, 255, 255] {
+                let c = if y < 100 { orange } else { brown };
+                *p = image::Rgba([c.0, c.1, c.2, 255]);
+            }
+        }
+        let mut h = logos::harness(&img);
+        h.st.chart_index = h.st.charts.iter().position(|c| c.name == "Brother PEC").unwrap();
+        let chart = h.st.charts[h.st.chart_index].clone();
+        assert_eq!(chart.nearest(orange), chart.nearest(brown));
+        h.st.open_wizard();
+        let mut w = h.st.wizard.take().unwrap();
+        assert_eq!(w.colors, 4);
+        assert!(h.st.finish_wizard(&mut w) >= 4, "{}", h.st.message);
+        // The two halves of the center (31 mm high, the badge is 100 mm
+        // wide) have two threads.
+        let d = h.st.doc.design();
+        let halves: Vec<(f64, emb_model::Rgb)> = d
+            .objects()
+            .iter()
+            .filter_map(|o| Some((o.control_bbox()?, d.thread(o.thread)?.color)))
+            .filter(|(b, _)| b.width() < 65.0 && (b.height() - 31.0).abs() < 3.0)
+            .map(|(b, c)| (b.center().y, c))
+            .collect();
+        let top = halves.iter().find(|(y, _)| *y < 50.0).expect("the top half");
+        let bottom = halves.iter().find(|(y, _)| *y > 50.0).expect("the bottom half");
+        assert_ne!(top.1, bottom.1, "{halves:?}");
+        // The threads that the Colors step shows (`reduce::match_threads`).
+        let palette = w.reduced().palette.clone();
+        let shown = match_threads(&palette, &chart);
+        let thread_of = |c: emb_model::Rgb| {
+            let i = palette
+                .iter()
+                .position(|p| emb_model::Lab::of(*p).distance(emb_model::Lab::of(c)) < 6.0)?;
+            shown[i].map(|k| chart.threads[k].color)
+        };
+        assert_eq!((Some(top.1), Some(bottom.1)), (thread_of(orange), thread_of(brown)));
     }
 
     #[test]

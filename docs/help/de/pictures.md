@@ -142,7 +142,10 @@ Legen Sie die Zahl der Farben fest (1 oder mehr). Am Anfang hat ein Logo
 die Zahl seiner Hauptfarben, und die Zahl ändert sich, wenn sich der
 Hintergrund ändert, bis Sie sie festlegen. Entfernen Sie das Häkchen bei
 einer Farbe, um sie wegzulassen (keine Stiche), oder benutzen Sie
-**Zusammenführen in**, um sie mit einer anderen Farbe zu verbinden.
+**Zusammenführen in**, um sie mit einer anderen Farbe zu verbinden. Jede
+Farbe zeigt ihr Garn der Karte des Bereichs Garne. Zwei Farben, die
+deutlich verschieden sind, bekommen zwei Garne, auch wenn ein Garn das
+nächste zu beiden ist.
 
 ### Stiche
 

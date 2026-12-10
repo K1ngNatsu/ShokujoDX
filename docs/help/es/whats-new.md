@@ -49,7 +49,10 @@ de una insignia (el color de su anillo exterior). **Calcar imagen** calca
 todo ese logotipo, en sus colores principales; antes daba solo unas
 líneas finas. Los tonos de los bordes suaves de un logotipo no forman
 áreas finas propias. El asistente empieza con el número de colores
-principales de un logotipo, y el número de colores puede ser 1. **Clic
+principales de un logotipo, y el número de colores puede ser 1. Dos
+colores claramente distintos (un cielo naranja y colinas marrones)
+reciben dos hilos de la carta, también cuando un hilo es el más cercano
+a los dos. **Clic
 para bordar** toma el área bajo el puntero, también cuando la cuadrícula
 o las guías se ajustan y cuando el diseño está girado 90°.
 

@@ -47,6 +47,11 @@ The causes:
   another area of the picture.
 - **One color.** The Colors field had the range 2 to 16, and the color
   reduction made at least 2 colors.
+- **One thread for two colors.** After these fixes, the wizard kept the
+  orange sky and the brown hills of the badge as two colors, but the
+  design sewed them in one thread: each color took the nearest thread of
+  the chart, and one brown thread of the Brother chart (64 threads) is
+  the nearest to both.
 
 ## Decision
 
@@ -82,6 +87,18 @@ The causes:
   `backdrop_to_design`, `Work::content_to_mm`).
 - **Click to Stitch does not snap.** It takes the point under the
   pointer (`map.to_design`).
+- **Two colors, two threads.** In `reduce::match_threads`, two colors
+  `MAIN_APART` or more apart do not share a thread; two shades of one
+  color can. The colors get their threads one by one: next is the color
+  that loses the most if it does not get its nearest free thread now
+  (from that thread to its second nearest free thread). On the Brother
+  chart, the brown hills keep the brown thread (their second thread is
+  a light khaki, ΔE 33), and the orange sky takes a reddish brown
+  (ΔE 22). With "the most common color first", the hills were khaki,
+  lighter than the sky. The Colors step of the wizard shows these
+  threads, and Finish gives them to the areas (photos and cross stitch
+  keep the nearest thread for each color). Prepare colors and Threads
+  from picture use the same match.
 
 ## Consequences
 

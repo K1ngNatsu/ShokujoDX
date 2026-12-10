@@ -134,9 +134,61 @@ pub fn exact(img: &RgbaImage, max_colors: usize) -> Option<Reduced> {
     })
 }
 
-/// The nearest thread of `chart` to each color.
+/// A thread of `chart` for each color of `palette`. Two colors
+/// [`MAIN_APART`] or more apart get two threads, also when one thread is
+/// the nearest to both (the orange sky and the brown hills of a badge took
+/// one brown thread of a small chart, ADR 0193); two colors nearer than
+/// that can share a thread. The colors get their threads one by one: next
+/// is the color that loses the most if it does not get its nearest free
+/// thread now (the most from its nearest free thread to its second
+/// nearest), so a color with no good second thread keeps the thread. If
+/// the chart has no free thread for a color, its nearest thread.
 pub fn match_threads(palette: &[Rgb], chart: &ThreadChart) -> Vec<Option<usize>> {
-    palette.iter().map(|c| chart.nearest(*c)).collect()
+    let threads: Vec<Lab> = chart.threads.iter().map(|t| Lab::of(t.color)).collect();
+    let colors: Vec<Lab> = palette.iter().map(|c| Lab::of(*c)).collect();
+    let n = palette.len();
+    // The nearest threads of each color, the nearest first. Other colors
+    // take at most n - 1 threads, so the two nearest free threads are in
+    // the n + 1 nearest.
+    let keep = (n + 1).min(threads.len());
+    let by = |a: &(f64, usize), b: &(f64, usize)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
+    let near: Vec<Vec<(f64, usize)>> = colors
+        .iter()
+        .map(|c| {
+            let mut v: Vec<(f64, usize)> = threads.iter().enumerate().map(|(k, t)| (c.distance(*t), k)).collect();
+            if keep < v.len() {
+                v.select_nth_unstable_by(keep, by);
+                v.truncate(keep);
+            }
+            v.sort_by(by);
+            v
+        })
+        .collect();
+    let mut out: Vec<Option<usize>> = vec![None; n];
+    let mut done = vec![false; n];
+    for _ in 0..n {
+        // The color that loses the most if it waits: (color, its nearest
+        // free thread, the loss).
+        let mut next: Option<(usize, Option<usize>, f64)> = None;
+        for i in (0..n).filter(|&i| !done[i]) {
+            let taken: Vec<usize> = (0..n)
+                .filter(|&j| done[j] && colors[j].distance(colors[i]) >= MAIN_APART)
+                .filter_map(|j| out[j])
+                .collect();
+            let mut free = near[i].iter().filter(|(_, k)| !taken.contains(k));
+            let best = free.next().copied();
+            let second = free.next().map_or(f64::INFINITY, |s| s.0);
+            // A color with only one free thread loses all if it waits.
+            let loss = best.map_or(0.0, |b| second - b.0);
+            if next.is_none_or(|(_, _, l)| loss > l) {
+                next = Some((i, best.map(|b| b.1), loss));
+            }
+        }
+        let Some((i, pick, _)) = next else { break };
+        out[i] = pick.or_else(|| chart.nearest(palette[i]));
+        done[i] = true;
+    }
+    out
 }
 
 /// One histogram bin: the sum of its colors and its count.
@@ -535,6 +587,44 @@ mod tests {
         // A chart thread for each color.
         let chart = &ThreadChart::builtin()[0];
         assert!(match_threads(&a.palette, chart).iter().all(Option::is_some));
+    }
+
+    #[test]
+    fn different_colors_get_different_threads() {
+        // The orange sky and the brown hills of a badge: one brown thread
+        // of the Brother chart is the nearest to both (ADR 0193).
+        let chart = ThreadChart::builtin()
+            .into_iter()
+            .find(|c| c.name == "Brother PEC")
+            .unwrap();
+        let (orange, brown) = (Rgb(199, 110, 58), Rgb(153, 84, 44));
+        let both = chart.nearest(orange);
+        assert_eq!(both, chart.nearest(brown));
+        let m = match_threads(&[orange, brown], &chart);
+        assert_ne!(m[0], m[1]);
+        // The chart has a second thread near the orange (ΔE 22), but the
+        // second nearest thread of the brown is a light khaki (ΔE 33): the
+        // brown keeps the thread, and the orange takes its second thread.
+        assert_eq!(m[1], both, "{}", chart.threads[m[1].unwrap()].name);
+        let distance = |c: Rgb, k: Option<usize>| Lab::of(c).distance(Lab::of(chart.threads[k.unwrap()].color));
+        assert!(distance(orange, m[0]) < 25.0, "{}", chart.threads[m[0].unwrap()].name);
+        let nearer = (0..chart.threads.len())
+            .filter(|&k| Some(k) != both && distance(orange, Some(k)) < distance(orange, m[0]))
+            .count();
+        assert_eq!(nearer, 0, "the second nearest thread of the orange");
+        // The order of the colors does not change the threads.
+        let r = match_threads(&[brown, orange], &chart);
+        assert_eq!((r[0], r[1]), (m[1], m[0]));
+        // Two shades of one color can share a thread.
+        let shade = Rgb(196, 108, 57);
+        let m = match_threads(&[orange, shade], &chart);
+        assert_eq!(m[0], m[1]);
+        // More colors than threads: each color still gets a thread.
+        let one = ThreadChart {
+            threads: chart.threads[..1].to_vec(),
+            ..chart.clone()
+        };
+        assert_eq!(match_threads(&[orange, brown], &one), vec![Some(0), Some(0)]);
     }
 
     #[test]

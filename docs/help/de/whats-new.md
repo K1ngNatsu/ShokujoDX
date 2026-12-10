@@ -48,7 +48,10 @@ Farbe seines äußeren Rings) fehlte. **Bild nachzeichnen** zeichnet ein
 solches Logo ganz nach, in seinen Hauptfarben; vorher gab es nur einige
 dünne Linien. Die Schattierungen an den weichen Kanten eines Logos
 bilden keine eigenen dünnen Flächen. Der Assistent beginnt mit der Zahl
-der Hauptfarben eines Logos, und die Zahl der Farben kann 1 sein.
+der Hauptfarben eines Logos, und die Zahl der Farben kann 1 sein. Zwei
+Farben, die deutlich verschieden sind (ein oranger Himmel und braune
+Hügel), bekommen zwei Garne der Garnkarte, auch wenn ein Garn das
+nächste zu beiden ist.
 **Klicken und sticken** nimmt die Fläche unter dem Zeiger, auch wenn
 Raster oder Hilfslinien einrasten und wenn das Design um 90° gedreht
 ist.

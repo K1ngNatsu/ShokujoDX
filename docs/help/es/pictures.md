@@ -136,6 +136,9 @@ Defina el número de colores (1 o más). Al principio, un logotipo tiene
 el número de sus colores principales, y el número cambia cuando cambia
 el fondo, hasta que usted lo defina. Desmarque un color para dejarlo
 fuera (sin puntadas), o use **Fusionar en** para unirlo con otro color.
+Cada color muestra su hilo de la carta del panel Hilos. Dos colores
+claramente distintos reciben dos hilos, también cuando un hilo es el más
+cercano a los dos.
 
 ### Puntadas
 

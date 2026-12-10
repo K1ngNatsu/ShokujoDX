@@ -126,7 +126,10 @@ Remove the parts that must not sew:
 Set the number of colors (1 or more). At the start, a logo has the
 number of its main colors, and the number changes when the background
 changes, until you set it. Clear a color to leave it out (no stitches),
-or use **Merge into** to join it with another color.
+or use **Merge into** to join it with another color. Each color shows
+its thread of the chart of the Threads panel. Two colors that are
+clearly different get two threads, also when one thread is the nearest
+to both.
 
 ### Stitches
 
