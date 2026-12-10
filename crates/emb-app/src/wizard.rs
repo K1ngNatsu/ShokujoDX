@@ -248,6 +248,10 @@ pub struct Wizard {
     /// Finish was clicked while a job ran: finish when it ends.
     finish: bool,
     pub note: String,
+    /// The thin parts of the picture after the background step, for the
+    /// detail that follows it (`Work::auto_detail`), with the key of that
+    /// picture; `None` in the slot: not flat art.
+    thin: Option<(u64, Option<smart::ThinParts>)>,
     work: Work,
 }
 
@@ -272,6 +276,9 @@ pub struct Work {
     pub width_mm: Option<f64>,
     /// The detail: the size of one pixel of the simplified picture, in mm.
     pub pixel_mm: f64,
+    /// The detail and the speck size follow the picture (`Wizard::follow_detail`)
+    /// until the user sets one of them (ADR 0195).
+    pub auto_detail: bool,
     pub colors: usize,
     /// The number of colors follows the picture: the main colors of flat
     /// art (`reduce::main_colors`) after each change of the background,
@@ -427,6 +434,7 @@ impl Wizard {
             edit: None,
             finish: false,
             note: String::new(),
+            thin: None,
             work: Work {
                 make: Make::Areas,
                 cut: source.clone(),
@@ -436,10 +444,11 @@ impl Wizard {
                 bits_mm2: 0.0,
                 trim: true,
                 width_mm: None,
-                pixel_mm: 0.4,
+                pixel_mm: smart::AUTO_DETAIL_MAX_MM,
+                auto_detail: true,
                 colors: 4,
                 auto_colors: true,
-                speck_mm2: 2.0,
+                speck_mm2: smart::SPECK_PX * smart::AUTO_DETAIL_MAX_MM * smart::AUTO_DETAIL_MAX_MM,
                 clean_edges: true,
                 denoise: 0,
                 smooth: 1,
@@ -464,6 +473,7 @@ impl Wizard {
             },
         };
         w.follow_colors();
+        w.follow_detail();
         Ok(w)
     }
 
@@ -495,6 +505,36 @@ impl Wizard {
         self.remember((before, self.subject.clone()));
         self.work.rev += 1;
         self.follow_colors();
+        self.follow_detail();
+    }
+
+    /// With `auto_detail`: the detail and the speck size follow the picture
+    /// after the background step at the design width: for flat art, as fine
+    /// as its thin parts need (`smart::ThinParts::detail`, ADR 0195); for a
+    /// photo, [`smart::AUTO_DETAIL_MAX_MM`]. Quick when only the width
+    /// changes: the thin parts of the picture are kept.
+    pub fn follow_detail(&mut self) {
+        if !self.work.auto_detail {
+            return;
+        }
+        let key = self.work.content_key();
+        if self.thin.as_ref().is_none_or(|(k, _)| *k != key) {
+            let content = self.work.content();
+            let parts = emb_art::reduce::main_colors(&content.0, MAX_COLORS)
+                .map(|colors| smart::ThinParts::of(&content.0, &colors));
+            self.thin = Some((key, parts));
+        }
+        let cw = self.work.content().0.width().max(1);
+        let mm_per_px = self.work.design_width_mm() / f64::from(cw);
+        let (d, speck) = match self.thin.as_mut().and_then(|(_, p)| p.as_mut()) {
+            Some(parts) => parts.detail(mm_per_px),
+            None => (
+                smart::AUTO_DETAIL_MAX_MM,
+                smart::SPECK_PX * smart::AUTO_DETAIL_MAX_MM * smart::AUTO_DETAIL_MAX_MM,
+            ),
+        };
+        self.work.pixel_mm = d;
+        self.work.speck_mm2 = speck;
     }
 
     /// Adds an undo step; the oldest go when there are too many.
@@ -1418,8 +1458,14 @@ impl Work {
     /// Changes the settings as `fix` says.
     pub fn apply(&mut self, fix: Fix) {
         match fix {
-            Fix::Specks(v) => self.speck_mm2 = v,
-            Fix::Detail(v) => self.pixel_mm = v,
+            Fix::Specks(v) => {
+                self.speck_mm2 = v;
+                self.auto_detail = false;
+            }
+            Fix::Detail(v) => {
+                self.pixel_mm = v;
+                self.auto_detail = false;
+            }
             Fix::Merge(a, b) => {
                 if let Some(c) = self.choices.get_mut(a as usize) {
                     c.merge_into = Some(b);
@@ -1628,6 +1674,21 @@ impl AppState {
             }
             _ => Default::default(),
         };
+        // New lettering suits the fabric of the design, as Lettering from
+        // Shapes makes it (ADR 0163, 0195).
+        let change = self.doc.design().fabric_change(&self.fabrics);
+        let objs: Vec<(Rgb, ObjectKind)> = objs
+            .into_iter()
+            .map(|(color, kind)| match kind {
+                ObjectKind::Lettering(mut l) => {
+                    change.satin(&mut l.satin);
+                    change.fill(&mut l.fill);
+                    emb_letter::relayout_shapes(&mut l);
+                    (color, ObjectKind::Lettering(l))
+                }
+                k => (color, k),
+            })
+            .collect();
         let ids: Vec<ObjectId> = self.doc.edit(tr("Picture to Design"), |d| {
             let mut threads = std::collections::HashMap::new();
             let mut ids = Vec::new();
@@ -2147,13 +2208,24 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
         }
         Step::Simplify => {
             width_row(ui, w);
-            ui.add(
-                slider(&mut w.pixel_mm, 0.1..=3.0, tr("Detail (the size of a pixel)"))
-                    .logarithmic(true)
-                    .fixed_decimals(2)
-                    .length(),
-            )
-            .on_hover_text(tr("Smaller: more detail. Larger: simpler shapes, fewer small areas."));
+            w.follow_detail();
+            if ui
+                .add(
+                    slider(&mut w.pixel_mm, 0.1..=3.0, tr("Detail (the size of a pixel)"))
+                        .logarithmic(true)
+                        .fixed_decimals(2)
+                        .length(),
+                )
+                .on_hover_text(tr("Smaller: more detail. Larger: simpler shapes, fewer small areas."))
+                .changed()
+            {
+                w.auto_detail = false;
+            }
+            if w.auto_detail {
+                ui.weak(tr(
+                    "Auto: the detail of the thin parts of the picture (small letters and the gaps between them).",
+                ));
+            }
             let (px, py) = w.detail_px();
             ui.weak(crate::i18n::fill(
                 "The picture is {} × {} pixels at this detail.",
@@ -2174,14 +2246,19 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
             });
             ui.horizontal(|ui| {
                 ui.label(tr("Remove specks under"));
-                ui.add(
-                    crate::workspace::drag(&mut w.speck_mm2)
-                        .range(0.0..=100.0)
-                        .clamp_existing_to_range(false)
-                        .speed(0.1)
-                        .fixed_decimals(1)
-                        .area(),
-                );
+                if ui
+                    .add(
+                        crate::workspace::drag(&mut w.speck_mm2)
+                            .range(0.0..=100.0)
+                            .clamp_existing_to_range(false)
+                            .speed(0.1)
+                            .fixed_decimals(1)
+                            .area(),
+                    )
+                    .changed()
+                {
+                    w.auto_detail = false;
+                }
             });
             ui.horizontal(|ui| {
                 ui.label(tr("Smooth noise"));
@@ -2335,6 +2412,9 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                 .on_hover_text(tr(
                     "Each fill sews along the long side of its area, and fills that touch get angles 30° or more apart. Off: the fill angle of the current settings.",
                 ));
+            ui.checkbox(&mut s.text, tr("Text as lettering")).on_hover_text(tr(
+                "A line of letters of a color with Auto becomes lettering from shapes: satin columns along the strokes of each letter, with few trims. Off: each letter is an area.",
+            ));
             ui.add(slider(&mut s.trace.tolerance_px, 0.2..=3.0, tr("Smoothing (px)")));
             ui.add(slider(&mut s.trace.corner_deg, 20.0..=150.0, tr("Corners (°)")));
         }
@@ -3527,6 +3607,42 @@ mod tests {
             shown[i].map(|k| chart.threads[k].color)
         };
         assert_eq!((Some(top.1), Some(bottom.1)), (thread_of(orange), thread_of(brown)));
+    }
+
+    #[test]
+    fn the_detail_follows_small_text_and_the_design_width() {
+        use crate::test_util::logos;
+        // ADR 0195: bars 1 mm wide with gaps of 0.4 mm (the letters of
+        // small text) on a backdrop 100 mm wide. The detail follows the
+        // picture until the user sets it.
+        let img = image::RgbaImage::from_fn(500, 150, |x, y| {
+            if (50..100).contains(&y) && (20..480).contains(&x) && x % 7 < 5 {
+                image::Rgba([10, 10, 10, 255])
+            } else {
+                image::Rgba([0, 0, 0, 0])
+            }
+        });
+        let mut h = logos::harness(&img);
+        h.st.open_wizard();
+        let w = h.st.wizard.as_mut().unwrap();
+        assert!(w.auto_detail);
+        assert!(w.pixel_mm < smart::AUTO_DETAIL_MAX_MM, "{}", w.pixel_mm);
+        assert_eq!(w.speck_mm2, smart::SPECK_PX * w.pixel_mm * w.pixel_mm);
+        // Three times as wide: the gaps are 1.2 mm, the detail of before
+        // keeps them.
+        w.width_mm = Some(3.0 * w.design_width_mm());
+        w.follow_detail();
+        assert_eq!((w.pixel_mm, w.speck_mm2), (smart::AUTO_DETAIL_MAX_MM, 2.0));
+        // The user sets the detail: it stays.
+        w.apply(Fix::Detail(0.6));
+        w.width_mm = None;
+        w.follow_detail();
+        assert_eq!((w.pixel_mm, w.auto_detail), (0.6, false));
+        // A logo of large shapes keeps the detail of before.
+        let mut h = logos::harness(&logos::badge());
+        h.st.open_wizard();
+        let w = h.st.wizard.as_ref().unwrap();
+        assert_eq!((w.pixel_mm, w.speck_mm2), (smart::AUTO_DETAIL_MAX_MM, 2.0));
     }
 
     #[test]

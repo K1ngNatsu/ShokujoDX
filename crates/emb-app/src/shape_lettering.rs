@@ -1,6 +1,9 @@
 //! Lettering from Shapes (P23 Milestone 3, ADR 0182): the selected fills
 //! and vector shapes (the text of a logo that has no font) become lettering
 //! objects whose letters are the shapes (`emb_letter::shape_letters`).
+//! Selected satin columns of a thread (the columns that Convert to Satin
+//! or Picture to Design made of letters) are one area together, and the
+//! selected runs in that area (their travel) go with them (ADR 0195).
 //!
 //! The letters are made on threads in the background. A window shows the
 //! progress and a Stop button. The shapes of each thread (or of each color
@@ -37,7 +40,14 @@ enum Color {
 struct Part {
     color: Color,
     objects: Vec<Arc<DesignObject>>,
+    /// The selected runs in the area of the satin columns of the part (the
+    /// travel of their route): they go with the columns.
+    riders: Vec<Arc<DesignObject>>,
 }
+
+/// A selected run of a thread with satin columns goes with them if each
+/// of its points is in their area or this near to it, mm.
+const RIDER_MM: f64 = 0.3;
 
 /// What the thread of a job gives: for each part, the origin and the
 /// letters of each of its lettering objects. `None`: the user stopped it.
@@ -56,10 +66,17 @@ pub struct ShapesJob {
     result: Receiver<Made>,
 }
 
-/// The rings of a fill or of a vector with closed subpaths, in mm.
-/// `None` for another object.
+/// The rings of a fill, of a vector with closed subpaths or of a satin
+/// column (the ring between its rails), in mm. `None` for another object.
 fn rings_of(kind: &ObjectKind) -> Option<Vec<Vec<Point>>> {
     let paths: Vec<Path> = match kind {
+        ObjectKind::Satin { geometry, .. } => {
+            let points =
+                |p: &Path| -> Vec<Point> { p.flatten(FLATTEN_TOL_MM).into_iter().flat_map(|l| l.points).collect() };
+            let mut ring = points(&geometry.rail_a);
+            ring.extend(points(&geometry.rail_b).into_iter().rev());
+            return (ring.len() >= 3).then(|| vec![ring]);
+        }
         ObjectKind::Fill { outer, holes, .. } => std::iter::once(outer)
             .chain(holes)
             .flat_map(Path::subpaths)
@@ -109,17 +126,27 @@ impl AppState {
                 None => parts.push(Part {
                     color,
                     objects: vec![o.clone()],
+                    riders: Vec::new(),
                 }),
             }
         }
         if parts.is_empty() {
-            self.message = tr("Select the fills or vector shapes of the letters first.").into();
+            self.message = tr("Select the fills, satin columns or vector shapes of the letters first.").into();
             return;
         }
-        let shapes: Vec<Vec<Vec<Vec<Point>>>> = parts
-            .iter()
-            .map(|p| p.objects.iter().filter_map(|o| rings_of(&o.kind)).collect())
-            .collect();
+        let shapes: Vec<Vec<Vec<Vec<Point>>>> = parts.iter().map(shapes_of).collect();
+        // The runs in the area of the columns of a part go with them.
+        for (part, shapes) in parts.iter_mut().zip(&shapes) {
+            let Color::Thread(thread) = part.color else { continue };
+            if !part.objects.iter().any(|o| matches!(o.kind, ObjectKind::Satin { .. })) {
+                continue;
+            }
+            for o in d.objects() {
+                if selected.contains(&o.id) && o.thread == thread && is_rider(&o.kind, shapes) {
+                    part.riders.push(o.clone());
+                }
+            }
+        }
         let (tx, rx) = channel();
         let (total, done, stop) = (
             Arc::new(AtomicUsize::new(0)),
@@ -186,7 +213,7 @@ impl AppState {
         let d = self.doc.design();
         let same = parts
             .iter()
-            .flat_map(|p| &p.objects)
+            .flat_map(|p| p.objects.iter().chain(&p.riders))
             .all(|o| d.objects().iter().any(|x| Arc::ptr_eq(x, o)));
         if !same {
             self.message =
@@ -226,7 +253,7 @@ impl AppState {
                     Color::Rgb(c) => Some(crate::vectors::nearest_thread(d, c)),
                     Color::Thread(_) | Color::None => None,
                 };
-                for o in &part.objects[1..] {
+                for o in part.objects[1..].iter().chain(&part.riders) {
                     d.remove_object(o.id);
                 }
                 let ids = crate::actions::replace_with(d, part.objects[0].id, kinds);
@@ -242,6 +269,56 @@ impl AppState {
         self.message = fill("{} lettering objects made from the shapes.", &[&new.len()]);
         self.selection.set_all(new);
     }
+}
+
+/// The shapes of the letters of `part`: the rings of each fill and vector,
+/// and the area of all its satin columns as one (the columns of a letter
+/// overlap at its joints), each region a shape.
+fn shapes_of(part: &Part) -> Vec<Vec<Vec<Point>>> {
+    let mut shapes = Vec::new();
+    let mut columns = Vec::new();
+    for o in &part.objects {
+        let Some(mut rings) = rings_of(&o.kind) else { continue };
+        if matches!(o.kind, ObjectKind::Satin { .. }) {
+            // All the same way round, so the nonzero rule joins them.
+            for r in &mut rings {
+                if emb_geom::region::ring_signed_area(r) < 0.0 {
+                    r.reverse();
+                }
+            }
+            columns.extend(rings);
+        } else {
+            shapes.push(rings);
+        }
+    }
+    shapes.extend(
+        emb_geom::region::fill_nonzero(&columns)
+            .into_iter()
+            .map(|r| std::iter::once(r.outer).chain(r.holes).collect()),
+    );
+    shapes
+}
+
+/// `true` if `kind` is a run whose points are all in the `shapes` (each
+/// its rings, even-odd) or within [`RIDER_MM`] of them.
+fn is_rider(kind: &ObjectKind, shapes: &[Vec<Vec<Point>>]) -> bool {
+    let ObjectKind::Running { path, .. } = kind else {
+        return false;
+    };
+    let near = |q: Point| {
+        shapes.iter().any(|rings| {
+            emb_geom::region::rings_contain(rings, q)
+                || rings
+                    .iter()
+                    .any(|r| (0..r.len()).any(|i| q.distance_to_segment(r[i], r[(i + 1) % r.len()]) < RIDER_MM))
+        })
+    };
+    let points: Vec<Point> = path
+        .flatten(FLATTEN_TOL_MM)
+        .into_iter()
+        .flat_map(|l| l.points)
+        .collect();
+    !points.is_empty() && points.into_iter().all(near)
 }
 
 /// The work of the thread of a job: the letters of the shapes of each part
@@ -439,5 +516,58 @@ mod tests {
         assert!(!st.can(crate::ribbon::Cmd::LetteringFromShapes, &s));
         st.start_lettering_from_shapes();
         assert!(st.shapes_job.is_none());
+    }
+
+    /// The owner's request of 2026-12-10 (ADR 0195): the satin columns that
+    /// Convert to Satin (or Picture to Design) made of letters, with the
+    /// travel runs of their route, become lettering. The columns of a letter
+    /// are one area, so each letter is one letter; a selected run away from
+    /// them stays.
+    #[test]
+    fn satin_columns_and_their_travel_become_lettering() {
+        let mut st = state();
+        let ids = letters(&mut st, "HT", Point::new(-20.0, 10.0), false);
+        let current = st.doc.design().current.clone();
+        let made: Vec<Vec<ObjectKind>> = ids
+            .iter()
+            .map(|id| {
+                let kind = &st.doc.design().object(*id).unwrap().kind;
+                emb_letter::satin_columns::convert(kind, emb_model::ConvertTo::Satin, &current, 0.0).unwrap()
+            })
+            .collect();
+        assert!(
+            made.iter()
+                .all(|m| m.iter().filter(|k| matches!(k, ObjectKind::Satin { .. })).count() >= 2)
+        );
+        assert!(
+            made.iter().flatten().any(|k| matches!(k, ObjectKind::Running { .. })),
+            "a travel run"
+        );
+        let away = ObjectKind::Running {
+            path: Path::new()
+                .move_to(Point::new(60.0, 60.0))
+                .line_to(Point::new(80.0, 60.0)),
+            params: Default::default(),
+        };
+        st.doc.edit("convert", |d| {
+            for (id, kinds) in ids.iter().zip(made) {
+                crate::actions::replace_with(d, *id, kinds);
+            }
+            d.add_object(ThreadId(0), away.clone());
+        });
+        let all: Vec<ObjectId> = st.doc.design().objects().iter().map(|o| o.id).collect();
+        st.selection.set_all(all);
+        let s = crate::ribbon::SelInfo::of(&st);
+        assert!(st.can(crate::ribbon::Cmd::LetteringFromShapes, &s));
+        st.start_lettering_from_shapes();
+        st.poll_shapes_job(true);
+        let d = st.doc.design();
+        let kinds: Vec<&ObjectKind> = d.objects().iter().map(|o| &o.kind).collect();
+        assert_eq!(kinds.len(), 2, "{kinds:?}");
+        let ObjectKind::Lettering(l) = kinds[0] else {
+            panic!("{:?}", kinds[0]);
+        };
+        assert_eq!(l.shapes.as_ref().unwrap().letters.len(), 2);
+        assert_eq!(*kinds[1], away);
     }
 }

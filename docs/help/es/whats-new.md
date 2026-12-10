@@ -66,6 +66,16 @@ toscas. Las columnas de **A satén** también se bordan en el orden de su
 recorrido; antes, la primera columna podía bordarse en el otro sentido,
 con un salto y un corte en la forma.
 
+**Texto pequeño en logotipos.** **Imagen a diseño** encuentra las líneas
+de letras de un logotipo y hace de cada línea letras desde formas, con
+las columnas del motor de letras (**Texto como letras**). Antes, las
+letras pequeñas y oscuras pasaban a ser rectas a lo largo de su centro.
+Para un logotipo, el detalle sigue las partes finas de la imagen (las
+letras pequeñas y los espacios entre ellas), así que las letras que se
+tocaban con el detalle de antes quedan separadas. **Letras desde formas**
+también toma columnas de satén: las columnas de una letra (con los
+desplazamientos entre ellas) pasan a ser una letra.
+
 **Correcciones.** En una unidad de red o en una carpeta que un servicio
 en la nube sincroniza, cada vez que guardaba, el programa preguntaba si
 otro programa había guardado el archivo. Ahora el programa compara el

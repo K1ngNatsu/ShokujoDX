@@ -111,7 +111,10 @@ Remove the parts that must not sew:
 ### Simplify
 
 - **Detail** (the size of a pixel): smaller gives more detail; larger gives
-  simpler shapes and fewer small areas.
+  simpler shapes and fewer small areas. For a logo (flat colors), the
+  wizard chooses the detail that its thin parts need (small letters and
+  the gaps between them), from 0.15 to 0.4 mm, and **Remove specks
+  under** with it. When you set one of them, both stay as you set them.
 - **Remove specks under**: areas smaller than this take the color round
   them.
 - **Smooth noise** removes grain. **Even out** makes flat areas even
@@ -152,9 +155,15 @@ select the stitch: **Auto (satin if narrow)**, **Fill**, **Satin**,
   it is very narrow.
 - **Fill along each area**: each fill sews along the long side of its
   area, and fills that touch get angles 30° or more apart.
+- **Text as lettering**: with **Auto**, a line of three or more letters of
+  one color becomes lettering from shapes (see
+  [Lettering from shapes](lettering-from-shapes)): satin columns along the
+  strokes of each letter, with few trims. You can then change it as
+  lettering.
 
 With **Auto**, thin, long, dark areas (the outlines of a drawing) sew
-last, as runs or narrow satins.
+last, as runs or narrow satins. The letters of a line of text are not
+outlines.
 
 ### Photo stitch
 

@@ -16,8 +16,8 @@ strokes, and finds a sew order with few trims.
 
 1. Import the logo (**File > Import Artwork**), or draw the letters as
    fills.
-2. Select the fills or vector shapes of the text. Do not select the other
-   parts of the logo.
+2. Select the fills, satin columns or vector shapes of the text. Do not
+   select the other parts of the logo.
 3. Click **Lettering > Lettering from Shapes** (also in **Artwork >
    Convert**). A small window shows the progress. Click **Stop** to keep the shapes as they are.
 4. The shapes become lettering objects. Each lettering object sews in the
@@ -35,6 +35,10 @@ strokes, and finds a sew order with few trims.
   becomes a second lettering object.
 - Shapes of different threads or colors become different lettering
   objects.
+- The satin columns of a thread are one area together, so the columns
+  that **To Satin** or **Picture to Design** made of a letter are one
+  letter. The selected runs in that area (the travel between the
+  columns) go with them.
 - A shape with no area (a line) is not a letter. It stays as it is.
 - The height of the lettering is the height of its capitals (or of its
   tall letters) over the baseline.

@@ -125,7 +125,11 @@ Entfernen Sie die Teile, die nicht gestickt werden dürfen:
 ### Vereinfachen
 
 - **Detail (Größe eines Pixels)**: kleiner gibt mehr Detail; größer gibt
-  einfachere Formen und weniger kleine Flächen.
+  einfachere Formen und weniger kleine Flächen. Für ein Logo (flache
+  Farben) wählt der Assistent das Detail, das seine dünnen Teile brauchen
+  (kleine Buchstaben und die Lücken zwischen ihnen), von 0,15 bis 0,4 mm,
+  und **Flecken entfernen unter** dazu. Wenn Sie einen der beiden Werte
+  einstellen, bleiben beide, wie Sie sie eingestellt haben.
 - **Flecken entfernen unter**: Flächen, die kleiner sind, nehmen die Farbe
   um sie herum an.
 - **Rauschen glätten** entfernt Körnung. **Ausgleichen** macht flache
@@ -171,9 +175,15 @@ Reihenfolge. Die Einstellungen:
 - **Füllung entlang jeder Fläche**: Jede Füllung wird entlang der langen
   Seite ihrer Fläche gestickt, und Füllungen, die sich berühren, bekommen
   Winkel, die 30° oder mehr auseinanderliegen.
+- **Text als Schrift**: Mit **Auto** wird eine Zeile von drei oder mehr
+  Buchstaben einer Farbe Schrift aus Formen (siehe
+  [Schrift aus Formen](lettering-from-shapes)): Satinsäulen entlang der
+  Striche jedes Buchstabens, mit wenigen Fadenschnitten. Sie können sie
+  danach als Schrift ändern.
 
 Mit **Auto** werden dünne, lange, dunkle Flächen (die Umrisse einer
-Zeichnung) zuletzt gestickt, als Steppstiche oder schmale Satins.
+Zeichnung) zuletzt gestickt, als Steppstiche oder schmale Satins. Die
+Buchstaben einer Textzeile sind keine Umrisse.
 
 ### Fotostich
 

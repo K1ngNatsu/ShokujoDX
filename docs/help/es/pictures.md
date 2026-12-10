@@ -119,7 +119,11 @@ Quite las partes que no deben bordarse:
 ### Simplificar
 
 - **Detalle (tamaño de un píxel)**: más pequeño da más detalle; más grande da
-  formas más simples y menos áreas pequeñas.
+  formas más simples y menos áreas pequeñas. Para un logotipo (colores
+  planos), el asistente elige el detalle que necesitan sus partes finas
+  (las letras pequeñas y los espacios entre ellas), de 0,15 a 0,4 mm, y
+  **Quitar motas menores que** con él. Cuando usted ajusta uno de los dos,
+  ambos se quedan como usted los ajustó.
 - **Quitar motas menores que**: las áreas más pequeñas toman el color de
   alrededor.
 - **Suavizar ruido** quita el grano. **Igualar** hace uniformes las áreas
@@ -163,9 +167,15 @@ ajustes:
 - **Relleno a lo largo de cada área**: cada relleno se borda a lo largo
   del lado largo de su área, y los rellenos que se tocan reciben ángulos
   separados 30° o más.
+- **Texto como letras**: con **Auto**, una línea de tres o más letras de
+  un color pasa a ser letras desde formas (vea
+  [Letras desde formas](lettering-from-shapes)): columnas de satén a lo
+  largo de los trazos de cada letra, con pocos cortes. Después puede
+  cambiarla como letras.
 
 Con **Auto**, las áreas finas, largas y oscuras (los contornos de un
-dibujo) se bordan al final, como rectas o satenes estrechos.
+dibujo) se bordan al final, como rectas o satenes estrechos. Las letras de
+una línea de texto no son contornos.
 
 ### Puntada fotográfica
 

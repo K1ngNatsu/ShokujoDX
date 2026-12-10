@@ -122,7 +122,10 @@ impl AppState {
             Cmd::FixStitches => d.objects().iter().any(|o| matches!(o.kind, ObjectKind::Stitches { .. })),
             Cmd::RippleGuide => s.n == 2 && s.lines == 2,
             Cmd::Redwork | Cmd::Branching => s.lines > 0,
-            Cmd::LetteringFromShapes => self.shapes_job.is_none() && s.fills + s.vectors > 0,
+            Cmd::LetteringFromShapes => {
+                self.shapes_job.is_none()
+                    && (s.fills + s.vectors > 0 || self.selected_count(|k| matches!(k, ObjectKind::Satin { .. })) > 0)
+            }
             Cmd::LetteringOnLine => {
                 (s.n == 2 && s.lines == 1 && s.letterings == 1) || (s.n == 1 && (s.lines == 1 || s.letterings == 1))
             }

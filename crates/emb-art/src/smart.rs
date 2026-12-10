@@ -44,6 +44,12 @@
 //! the area. The objects of an area are in the order of their route; add
 //! them with the start points of `satin_columns::route_starts`, so the
 //! first column sews in the direction of its route.
+//!
+//! ADR 0195: **small text.** [`ThinParts`] measures the thin parts of flat
+//! art, and the wizard takes its detail from them ([`ThinParts::detail`]),
+//! so the letters of small text and the gaps between them stay apart. With
+//! Auto, the lines of letters of a color (`text_lines`) sew as lettering
+//! from shapes, and they are not line art.
 
 use std::collections::HashMap;
 
@@ -158,6 +164,240 @@ pub fn detail_px(w: u32, h: u32, width_mm: f64, pixel_mm: f64) -> (u32, u32) {
     let px = target.clamp(8.min(w), w.max(1));
     let ph = ((f64::from(h) * f64::from(px) / f64::from(w.max(1))).round() as u32).max(1);
     (px, ph)
+}
+
+/// The finest detail that the wizard chooses for flat art, mm (ADR 0195).
+pub const AUTO_DETAIL_MIN_MM: f64 = 0.15;
+/// The detail of the wizard when the user has not set it, and the
+/// coarsest detail that it chooses for flat art, mm.
+pub const AUTO_DETAIL_MAX_MM: f64 = 0.4;
+/// The details that [`auto_detail`] tries, coarse to fine, mm.
+const AUTO_DETAILS: [f64; 5] = [AUTO_DETAIL_MAX_MM, 0.3, 0.25, 0.2, AUTO_DETAIL_MIN_MM];
+/// A part of flat art is thin at a detail if it is narrower than this many
+/// pixels of the detail: the simplified picture loses its shape, or joins
+/// it to its neighbor (letters and the gaps between them).
+pub const THIN_PART_PX: f64 = 2.5;
+/// [`auto_detail`] takes the coarsest detail at which the thin parts are
+/// at most this part of the art (see [`ThinParts::share`]).
+pub const THIN_SHARE: f64 = 0.03;
+/// A picture with more than this part in parts one pixel wide (see
+/// [`ThinParts::noise`]) is noisy (grain, a gradient, a busy photo that
+/// has few colors): its thin parts are noise, and [`auto_detail`] keeps
+/// [`AUTO_DETAIL_MAX_MM`].
+pub const NOISE_SHARE: f64 = 0.01;
+/// A pixel this far from each main color (CIELAB ΔE) is on a soft edge
+/// between two colors (see [`ThinParts`]).
+const EDGE_DELTA_E: f64 = 15.0;
+/// Specks of this many pixels of the simplified picture go: the speck size
+/// that goes with a detail (2 mm² at 0.4 mm).
+pub const SPECK_PX: f64 = 12.5;
+
+/// The detail and the speck size that the wizard chooses for flat art
+/// `img` with the main colors `colors` (`reduce::main_colors`), `mm_per_px`
+/// mm a pixel: see [`ThinParts::detail`].
+pub fn auto_detail(img: &RgbaImage, colors: &[Rgb], mm_per_px: f64) -> (f64, f64) {
+    ThinParts::of(img, colors).detail(mm_per_px)
+}
+
+/// The part of `img` (flat art with the main colors `colors`) that is in
+/// parts narrower than `width_px` pixels: see [`ThinParts::share`].
+pub fn thin_share(img: &RgbaImage, colors: &[Rgb], width_px: f64) -> f64 {
+    ThinParts::of(img, colors).share(width_px)
+}
+
+/// The thin parts of flat art (ADR 0195), made once for a picture: the
+/// wizard keeps them while the design width changes. Each opaque pixel is
+/// of its nearest main color, or on a soft edge if it is far from each
+/// ([`EDGE_DELTA_E`]); each clear pixel is clear. The width of the part at
+/// a pixel is the shorter of its runs of pixels of its label in its row and
+/// in its column (a stroke at 45° is √2 times as wide as it is). The
+/// strokes of small letters and the gaps between them are thin; the
+/// corners of a large shape are not.
+pub struct ThinParts {
+    /// The width at each pixel that is not on a soft edge, in pixels, from
+    /// the thinnest.
+    widths: Vec<f32>,
+    /// The number of pixels of the art (not clear, not on a soft edge): the
+    /// shares are parts of it, so a clear margin round the art does not
+    /// change them.
+    art: usize,
+    /// The part of these pixels that are one pixel wide in their row or
+    /// column ([`ThinParts::noise`]).
+    noise: f64,
+}
+
+/// A clear pixel and a pixel on a soft edge, in the labels of
+/// [`ThinParts`].
+const CLEAR: u8 = u8::MAX;
+const EDGE: u8 = u8::MAX - 1;
+
+impl ThinParts {
+    /// The parts of `img` with the main colors `colors`.
+    pub fn of(img: &RgbaImage, colors: &[Rgb]) -> ThinParts {
+        let (w, h) = (img.width() as usize, img.height() as usize);
+        let raw = labels(img, colors);
+        let noise = noise_share(&raw, w, h);
+        let label = settle_edges(&raw, w, h);
+        let mut widths: Vec<f32> = vec![f32::MAX; w * h];
+        // The lines of each direction (a start pixel, a step and a length),
+        // each cut into runs of one label: the length of a run at each of
+        // its pixels.
+        let (wi, hi) = (w as isize, h as isize);
+        let rows = (0..hi).map(|y| (0, y, 1, 0));
+        let columns = (0..wi).map(|x| (x, 0, 0, 1));
+        let mut line: Vec<usize> = Vec::new();
+        for (x0, y0, dx, dy) in rows.chain(columns) {
+            line.clear();
+            let (mut x, mut y) = (x0, y0);
+            while (0..wi).contains(&x) && (0..hi).contains(&y) {
+                line.push(y as usize * w + x as usize);
+                (x, y) = (x + dx, y + dy);
+            }
+            let mut a = 0;
+            while a < line.len() {
+                let l = label[line[a]];
+                let b = (a..line.len()).find(|&i| label[line[i]] != l).unwrap_or(line.len());
+                let len = (b - a) as f32;
+                for &q in &line[a..b] {
+                    widths[q] = widths[q].min(len);
+                }
+                a = b;
+            }
+        }
+        let art = label.iter().filter(|&&l| l != EDGE && l != CLEAR).count();
+        let mut widths: Vec<f32> = widths
+            .into_iter()
+            .zip(&label)
+            .filter(|(_, l)| **l != EDGE)
+            .map(|(v, _)| v)
+            .collect();
+        widths.sort_by(f32::total_cmp);
+        ThinParts { widths, art, noise }
+    }
+
+    /// The pixels in parts narrower than `width_px` pixels (of a color or
+    /// clear, not on a soft edge), as a part of the pixels of the art.
+    pub fn share(&self, width_px: f64) -> f64 {
+        if self.art == 0 {
+            return 0.0;
+        }
+        let thin = self.widths.partition_point(|&v| f64::from(v) < width_px);
+        thin as f64 / self.art as f64
+    }
+
+    /// The part of the pixels (not on a soft edge) that are one pixel wide:
+    /// both neighbors across, in a row or in a column, have another label (a
+    /// stripe one pixel wide, a pixel alone). A neighbor on a soft edge does
+    /// not count.
+    pub fn noise(&self) -> f64 {
+        self.noise
+    }
+
+    /// The detail and the speck size for the picture at `mm_per_px` mm a
+    /// pixel: the coarsest of [`AUTO_DETAILS`] at which the parts narrower
+    /// than [`THIN_PART_PX`] pixels of the detail are at most [`THIN_SHARE`]
+    /// of the art, and specks of [`SPECK_PX`] pixels of it. A logo with small text gets a finer detail, so that its
+    /// letters and the gaps between them stay apart; a logo of large shapes
+    /// and a noisy picture ([`NOISE_SHARE`]) keep [`AUTO_DETAIL_MAX_MM`].
+    pub fn detail(&self, mm_per_px: f64) -> (f64, f64) {
+        let d = if self.noise > NOISE_SHARE {
+            AUTO_DETAIL_MAX_MM
+        } else {
+            AUTO_DETAILS
+                .into_iter()
+                .find(|&d| self.share(THIN_PART_PX * d / mm_per_px.max(1e-9)) <= THIN_SHARE)
+                .unwrap_or(AUTO_DETAIL_MIN_MM)
+        };
+        (d, SPECK_PX * d * d)
+    }
+}
+
+/// The label of each pixel of `img`: the index of its nearest main color
+/// in `colors`, [`EDGE`] if that is [`EDGE_DELTA_E`] or farther, [`CLEAR`]
+/// for a clear pixel.
+fn labels(img: &RgbaImage, colors: &[Rgb]) -> Vec<u8> {
+    let mut label = vec![CLEAR; (img.width() * img.height()) as usize];
+    if colors.is_empty() || colors.len() >= usize::from(EDGE) {
+        return label;
+    }
+    let labs: Vec<emb_model::Lab> = colors.iter().map(|&c| emb_model::Lab::of(c)).collect();
+    // The label of each color, by a key of 5 bits a channel.
+    let mut nearest = vec![CLEAR; 1 << 15];
+    for (k, p) in img.pixels().enumerate() {
+        if p[3] < 128 {
+            continue;
+        }
+        let key = (usize::from(p[0] >> 3) << 10) | (usize::from(p[1] >> 3) << 5) | usize::from(p[2] >> 3);
+        if nearest[key] == CLEAR {
+            let lab = emb_model::Lab::of(Rgb(p[0] & 0xf8 | 4, p[1] & 0xf8 | 4, p[2] & 0xf8 | 4));
+            nearest[key] = (0..labs.len())
+                .min_by(|&a, &b| labs[a].distance(lab).total_cmp(&labs[b].distance(lab)))
+                .filter(|&i| labs[i].distance(lab) < EDGE_DELTA_E)
+                .map_or(EDGE, |i| i as u8);
+        }
+        label[k] = nearest[key];
+    }
+    label
+}
+
+/// See [`ThinParts::noise`].
+fn noise_share(label: &[u8], w: usize, h: usize) -> f64 {
+    let (mut all, mut thin) = (0usize, 0usize);
+    for y in 0..h {
+        for x in 0..w {
+            let k = y * w + x;
+            if label[k] == EDGE {
+                continue;
+            }
+            all += 1;
+            let other = |q: Option<usize>| q.is_some_and(|q| label[q] != label[k] && label[q] != EDGE);
+            let across_x = other((x > 0).then(|| k - 1)) && other((x + 1 < w).then(|| k + 1));
+            let across_y = other((y > 0).then(|| k - w)) && other((y + 1 < h).then(|| k + w));
+            if across_x || across_y {
+                thin += 1;
+            }
+        }
+    }
+    if all == 0 { 0.0 } else { thin as f64 / all as f64 }
+}
+
+/// The labels with the soft edges settled: each pixel takes the label that
+/// five or more of the nine pixels round it have (a sliver one pixel wide
+/// of a third color between two colors goes), and a pixel on a soft edge
+/// with no such label takes the most common label round it, so that the
+/// widths of the parts count their soft edges. Labels on a soft edge do
+/// not vote.
+fn settle_edges(label: &[u8], w: usize, h: usize) -> Vec<u8> {
+    let mut out = label.to_vec();
+    // The labels round a pixel and their counts (at most nine).
+    let mut count: Vec<(u8, u8)> = Vec::with_capacity(9);
+    for y in 0..h {
+        for x in 0..w {
+            count.clear();
+            for yy in y.saturating_sub(1)..(y + 2).min(h) {
+                for xx in x.saturating_sub(1)..(x + 2).min(w) {
+                    let l = label[yy * w + xx];
+                    if l == EDGE {
+                        continue;
+                    }
+                    match count.iter_mut().find(|(c, _)| *c == l) {
+                        Some((_, n)) => *n += 1,
+                        None => count.push((l, 1)),
+                    }
+                }
+            }
+            let (best, n) = count
+                .iter()
+                .copied()
+                .max_by_key(|&(l, n)| (n, std::cmp::Reverse(l)))
+                .unwrap_or((EDGE, 0));
+            let k = y * w + x;
+            if n >= 5 || (label[k] == EDGE && n > 0) {
+                out[k] = best;
+            }
+        }
+    }
+    out
 }
 
 /// The Simplify step: the picture after the background step (`content`,
@@ -325,6 +565,8 @@ pub struct SmartSpec {
     pub fill_angles: bool,
     /// Auto sews thin, long, dark areas (outlines) as lines, last.
     pub line_art: bool,
+    /// Auto sews lines of letters as lettering from shapes (ADR 0195).
+    pub text: bool,
 }
 
 impl Default for SmartSpec {
@@ -337,6 +579,7 @@ impl Default for SmartSpec {
             small_mm2: 4.0,
             fill_angles: true,
             line_art: true,
+            text: true,
         }
     }
 }
@@ -393,15 +636,23 @@ pub fn digitize_until(
     let areas: Vec<Area> = traced.iter().map(|a| a.transformed(to_mm)).collect();
     let rank: HashMap<u16, usize> = order.iter().enumerate().map(|(i, &c)| (c, i)).collect();
     let color_of = |c: u16| r.palette.get(c as usize).copied().unwrap_or(Rgb(0, 0, 0));
+    let auto = |a: &Area| {
+        choices
+            .get(a.color as usize)
+            .is_some_and(|c| c.stitch == SmartStitch::Auto)
+    };
+    // Lines of letters of a color with Auto: lettering from shapes, and no
+    // line art (ADR 0195).
+    let text = if spec.text {
+        let eligible: Vec<bool> = areas.iter().map(&auto).collect();
+        text_lines(&areas, &eligible, mm_per_px)
+    } else {
+        vec![None; areas.len()]
+    };
     let line: Vec<bool> = areas
         .iter()
-        .map(|a| {
-            spec.line_art
-                && choices
-                    .get(a.color as usize)
-                    .is_some_and(|c| c.stitch == SmartStitch::Auto)
-                && is_line(a, color_of(a.color), mm_per_px)
-        })
+        .zip(&text)
+        .map(|(a, t)| spec.line_art && t.is_none() && auto(a) && is_line(a, color_of(a.color), mm_per_px))
         .collect();
     // The place of each area in the sew order: lines after all colors.
     let area_rank: Vec<Option<usize>> = areas
@@ -420,6 +671,21 @@ pub fn digitize_until(
     let mut out = Vec::new();
     let mut lines = Vec::new();
     let mut pen: Option<Point> = None;
+    // The lines of text that gave no letters.
+    let mut no_letters: Vec<usize> = Vec::new();
+    // The area `i` with the holes that details on top fill sewn over.
+    let kept = |i: usize| {
+        let mut a = areas[i].clone();
+        let keep: Vec<(Path, f64)> = std::mem::take(&mut a.holes)
+            .into_iter()
+            .zip(std::mem::take(&mut a.hole_px))
+            .zip(&over[i])
+            .filter(|(_, over)| !**over)
+            .map(|(h, _)| h)
+            .collect();
+        (a.holes, a.hole_px) = keep.into_iter().unzip();
+        a
+    };
     for &c in order {
         let Some(choice) = choices.get(c as usize) else {
             continue;
@@ -441,16 +707,24 @@ pub fn digitize_until(
             });
             let (i, center) = todo.remove(k);
             pen = Some(center);
-            let mut a = areas[i].clone();
-            // The holes that details on top fill are sewn over.
-            let keep: Vec<(Path, f64)> = std::mem::take(&mut a.holes)
-                .into_iter()
-                .zip(std::mem::take(&mut a.hole_px))
-                .zip(&over[i])
-                .filter(|(_, over)| !**over)
-                .map(|(h, _)| h)
-                .collect();
-            (a.holes, a.hole_px) = keep.into_iter().unzip();
+            // A line of letters sews as lettering where its first letter
+            // comes; its other letters are done with it.
+            if let Some(t) = text[i].filter(|t| !no_letters.contains(t)) {
+                let members: Vec<usize> = (0..areas.len()).filter(|&j| text[j] == Some(t)).collect();
+                match text_lettering(&members.iter().map(|&j| kept(j)).collect::<Vec<_>>()) {
+                    Some(kinds) => {
+                        todo.retain(|(j, _)| text[*j] != Some(t));
+                        if let Some(last) = members.last().and_then(|&j| areas[j].outer.control_bbox()) {
+                            pen = Some(last.center());
+                        }
+                        out.extend(kinds.into_iter().map(|kind| SmartObject { color: c, kind }));
+                        continue;
+                    }
+                    // Its letters sew as areas.
+                    None => no_letters.push(t),
+                }
+            }
+            let a = kept(i);
             let color = color_of(c);
             if line[i] {
                 let kinds = if a.width_px * mm_per_px < LINE_RUN_MAX_MM {
@@ -490,6 +764,171 @@ pub fn digitize_until(
     }
     out.extend(lines);
     Some(out)
+}
+
+/// A letter of text is at least this high, mm: smaller text is below the
+/// detail of a picture.
+const TEXT_MIN_MM: f64 = 2.0;
+/// ...at most this high, mm...
+const TEXT_MAX_MM: f64 = 60.0;
+/// ...its strokes are at most this part of its height (a letter is strokes,
+/// a round blob is not)...
+const TEXT_STROKE_MAX: f64 = 0.35;
+/// ...and it is at most this many times as wide as high (one letter, or two
+/// that touch).
+const TEXT_WIDE_MAX: f64 = 2.0;
+/// Two letters of a line overlap in height by at least this part of the
+/// lower one...
+const TEXT_OVERLAP: f64 = 0.5;
+/// ...their heights are at most this many times apart...
+const TEXT_HEIGHT_RATIO: f64 = 2.0;
+/// ...their strokes too...
+const TEXT_STROKE_RATIO: f64 = 1.8;
+/// ...and the gap between them is at most this part of the higher one (the
+/// space between two words).
+const TEXT_GAP: f64 = 0.8;
+/// A line of text has at least this many letters.
+const TEXT_MIN_LETTERS: usize = 3;
+/// The letters of a line are on average at least this part of their height
+/// wide: parallel strokes (hatching) are not text.
+const TEXT_WIDE_MIN: f64 = 0.3;
+/// A mark (the dot of an i, an accent) is at most this part of the height
+/// of the letters of its line, and it is over or under one of them.
+const TEXT_MARK: f64 = 0.6;
+
+/// The lines of text in `areas` (in mm; only the `eligible` areas): for
+/// each area, the number of its line, or `None` if it is not a letter of a
+/// line (ADR 0195). A letter is an area of strokes ([`TEXT_MIN_MM`] to
+/// [`TEXT_MAX_MM`] high, [`TEXT_STROKE_MAX`], [`TEXT_WIDE_MAX`]); two
+/// letters of one color are neighbors on a line if their heights overlap
+/// ([`TEXT_OVERLAP`]), their sizes are near ([`TEXT_HEIGHT_RATIO`],
+/// [`TEXT_STROKE_RATIO`]) and the gap between them is small ([`TEXT_GAP`]);
+/// a chain of neighbors is a line if it has [`TEXT_MIN_LETTERS`] letters or
+/// more that are wide enough ([`TEXT_WIDE_MIN`]). Small areas over or
+/// under a letter of a line are its marks ([`TEXT_MARK`]). A line can
+/// curve (the text round a badge): each pair of neighbors is checked.
+fn text_lines(areas: &[Area], eligible: &[bool], mm_per_px: f64) -> Vec<Option<usize>> {
+    struct Cand {
+        i: usize,
+        b: BBox,
+        stroke: f64,
+    }
+    let boxes: Vec<Option<BBox>> = areas.iter().map(|a| a.outer.control_bbox()).collect();
+    let cands: Vec<Cand> = (0..areas.len())
+        .filter(|&i| eligible[i] && areas[i].holes.len() <= SATIN_MAX_HOLES)
+        .filter_map(|i| {
+            let b = boxes[i]?;
+            let (w, h) = (b.width(), b.height());
+            let stroke = areas[i].width_px * mm_per_px;
+            ((TEXT_MIN_MM..=TEXT_MAX_MM).contains(&h) && stroke <= TEXT_STROKE_MAX * h && w <= TEXT_WIDE_MAX * h)
+                .then_some(Cand { i, b, stroke })
+        })
+        .collect();
+    let near = |a: &Cand, b: &Cand| {
+        let (ha, hb) = (a.b.height(), b.b.height());
+        let overlap = a.b.max.y.min(b.b.max.y) - a.b.min.y.max(b.b.min.y);
+        let gap = (b.b.min.x - a.b.max.x).max(a.b.min.x - b.b.max.x);
+        areas[a.i].color == areas[b.i].color
+            && overlap >= TEXT_OVERLAP * ha.min(hb)
+            && ha.max(hb) <= TEXT_HEIGHT_RATIO * ha.min(hb)
+            && a.stroke.max(b.stroke) <= TEXT_STROKE_RATIO * a.stroke.min(b.stroke).max(1e-9)
+            && gap <= TEXT_GAP * ha.max(hb)
+    };
+    // Chains of neighbors (union-find, with no recursion).
+    let mut parent: Vec<usize> = (0..cands.len()).collect();
+    fn root(parent: &mut [usize], mut k: usize) -> usize {
+        while parent[k] != k {
+            parent[k] = parent[parent[k]];
+            k = parent[k];
+        }
+        k
+    }
+    for a in 0..cands.len() {
+        for b in a + 1..cands.len() {
+            if near(&cands[a], &cands[b]) {
+                let (ra, rb) = (root(&mut parent, a), root(&mut parent, b));
+                parent[ra] = rb;
+            }
+        }
+    }
+    let mut chains: HashMap<usize, Vec<usize>> = HashMap::new();
+    for k in 0..cands.len() {
+        let r = root(&mut parent, k);
+        chains.entry(r).or_default().push(k);
+    }
+    let mut chains: Vec<Vec<usize>> = chains.into_values().filter(|c| c.len() >= TEXT_MIN_LETTERS).collect();
+    chains.sort_by_key(|c| cands[c[0]].i);
+    let mut out = vec![None; areas.len()];
+    let mut n = 0;
+    for chain in chains {
+        let wide = chain
+            .iter()
+            .map(|&k| cands[k].b.width() / cands[k].b.height())
+            .sum::<f64>()
+            / chain.len() as f64;
+        if wide < TEXT_WIDE_MIN {
+            continue;
+        }
+        for &k in &chain {
+            out[cands[k].i] = Some(n);
+        }
+        // The marks: small areas of the color over or under a letter.
+        let mut heights: Vec<f64> = chain.iter().map(|&k| cands[k].b.height()).collect();
+        heights.sort_by(f64::total_cmp);
+        let h = heights[heights.len() / 2];
+        let color = areas[cands[chain[0]].i].color;
+        for (j, a) in areas.iter().enumerate() {
+            let Some(m) = boxes[j] else { continue };
+            if out[j].is_some() || !eligible[j] || a.color != color || m.width().max(m.height()) > TEXT_MARK * h {
+                continue;
+            }
+            let c = m.center();
+            let on = chain.iter().any(|&k| {
+                let b = &cands[k].b;
+                c.x >= b.min.x - 0.2 * h && c.x <= b.max.x + 0.2 * h && c.y >= b.min.y - h && c.y <= b.max.y + 0.5 * h
+            });
+            if on {
+                out[j] = Some(n);
+            }
+        }
+        n += 1;
+    }
+    out
+}
+
+/// The lettering from shapes of the areas of a line of text (in mm, ADR
+/// 0195): the steps of Lettering from Shapes (`emb_letter::shape_letters`:
+/// the letters with their marks, the split into strokes, the stroke finder,
+/// the ends and the route). `None` if no letter is made.
+fn text_lettering(areas: &[Area]) -> Option<Vec<ObjectKind>> {
+    let shapes: Vec<Vec<Vec<Point>>> = areas
+        .iter()
+        .map(|a| {
+            std::iter::once(&a.outer)
+                .chain(&a.holes)
+                .flat_map(|p| p.flatten(FLATTEN_MM))
+                .map(|l| l.points)
+                .filter(|r| r.len() >= 3)
+                .collect()
+        })
+        .collect();
+    let groups = emb_letter::shape_letters::find_letters(&shapes);
+    let made = emb_letter::shape_letters::make_letters(
+        &groups,
+        &std::sync::atomic::AtomicBool::new(false),
+        &std::sync::atomic::AtomicUsize::new(0),
+    )?;
+    let kinds: Vec<ObjectKind> = groups
+        .iter()
+        .zip(made)
+        .filter(|(_, letters)| !letters.letters.is_empty())
+        .map(|(g, letters)| {
+            let mut l = emb_model::Lettering::of_shapes(letters, g.origin);
+            emb_letter::relayout_shapes(&mut l);
+            ObjectKind::Lettering(Box::new(l))
+        })
+        .collect();
+    (!kinds.is_empty()).then_some(kinds)
 }
 
 /// A run along the middle of an area: a triple (bean) run if the area is
@@ -1057,6 +1496,159 @@ mod tests {
         assert_eq!(choose_angle(10.0, &[0.0]), 40.0);
         assert_eq!(normal_deg(-90.0), 90.0);
         assert_eq!(normal_deg(135.0), -45.0);
+    }
+
+    /// The picture of `f` (a color or clear), as a picture file.
+    fn art(w: u32, h: u32, f: impl Fn(u32, u32) -> Option<[u8; 3]>) -> RgbaImage {
+        RgbaImage::from_fn(w, h, |x, y| match f(x, y) {
+            Some(c) => Rgba([c[0], c[1], c[2], 255]),
+            None => Rgba([0, 0, 0, 0]),
+        })
+    }
+
+    /// The areas of `img` (`width_mm` wide) at the detail and speck size `d`.
+    fn areas_at(img: &RgbaImage, width_mm: f64, d: (f64, f64)) -> usize {
+        let spec = SimplifySpec {
+            pixel_mm: d.0,
+            colors: 2,
+            speck_mm2: d.1,
+            clean_edges: true,
+            denoise: 0,
+            smooth: 0,
+        };
+        let r = simplify(img, width_mm, &spec, None);
+        autotrace::trace_map(&r, &TraceSettings::default()).1.len()
+    }
+
+    #[test]
+    fn the_detail_follows_the_thin_parts_of_flat_art() {
+        // ADR 0195: twenty bars 1 mm wide and 6 mm high with gaps of
+        // 0.4 mm (the letters of small text), at 0.1 mm a pixel. At the
+        // detail of before (0.4 mm) the gaps go and the bars are one area;
+        // the wizard chooses a finer detail, at which each bar is an area.
+        let black = [10, 10, 10];
+        let bars = art(300, 80, |x, y| {
+            ((10..70).contains(&y) && x < 280 && x % 14 < 10).then_some(black)
+        });
+        let colors = crate::reduce::main_colors(&bars, 16).unwrap();
+        let d = auto_detail(&bars, &colors, 0.1);
+        assert!(d.0 < AUTO_DETAIL_MAX_MM, "{d:?}");
+        assert_eq!(d.1, SPECK_PX * d.0 * d.0);
+        assert_eq!(areas_at(&bars, 30.0, d), 20);
+        assert!(areas_at(&bars, 30.0, (AUTO_DETAIL_MAX_MM, 2.0)) < 20);
+        // Large shapes keep the detail of before.
+        let blocks = art(300, 200, |x, y| {
+            if x < 140 {
+                Some([200, 30, 40])
+            } else if y > 60 {
+                Some([30, 60, 160])
+            } else {
+                None
+            }
+        });
+        let colors = crate::reduce::main_colors(&blocks, 16).unwrap();
+        assert_eq!(auto_detail(&blocks, &colors, 0.1), (AUTO_DETAIL_MAX_MM, 2.0));
+        // A band of one-pixel stripes is noise, not detail: the same.
+        let noisy = art(300, 200, |x, y| {
+            let red = if (130..170).contains(&x) && y > 20 {
+                x % 2 == 0
+            } else {
+                x < 150
+            };
+            Some(if red { [200, 30, 40] } else { [30, 60, 160] })
+        });
+        let colors = crate::reduce::main_colors(&noisy, 16).unwrap();
+        assert!(ThinParts::of(&noisy, &colors).noise() > NOISE_SHARE);
+        assert_eq!(auto_detail(&noisy, &colors, 0.1), (AUTO_DETAIL_MAX_MM, 2.0));
+    }
+
+    /// Block letters E, H, L, T, F side by side (each 16 × 24 pixels,
+    /// strokes of 4 pixels, gaps of 8), from `x0`, `y0`: `Some` on a letter.
+    fn block_letters(x: u32, y: u32, x0: u32, y0: u32) -> bool {
+        let (Some(x), Some(y)) = (x.checked_sub(x0), y.checked_sub(y0)) else {
+            return false;
+        };
+        let (k, lx) = (x / 24, x % 24);
+        if k >= 5 || lx >= 16 || y >= 24 {
+            return false;
+        }
+        let left = lx < 4;
+        let (top, middle, bottom) = (y < 4, (10..14).contains(&y), y >= 20);
+        match k {
+            0 => left || top || middle || bottom,
+            1 => left || lx >= 12 || middle,
+            2 => left || bottom,
+            3 => top || (6..10).contains(&lx),
+            _ => left || top || middle,
+        }
+    }
+
+    #[test]
+    fn a_line_of_letters_sews_as_lettering() {
+        // ADR 0195: five letters 6 mm high with strokes of 1 mm (0.25 mm a
+        // pixel) in black are thin, long and dark: line art made each a run
+        // along its middle. They are a line of text now: one lettering
+        // object from the shapes, with a letter for each.
+        let r = flat(140, 40, |x, y| block_letters(x, y, 10, 8).then_some([10, 10, 10]));
+        let to_mm = Transform::scale(0.25, 0.25);
+        let choices = vec![ColorChoice::default(); r.palette.len()];
+        let order: Vec<u16> = (0..r.palette.len() as u16).collect();
+        let current = CurrentProperties::default();
+        let objs = digitize(&r, &to_mm, &choices, &order, &SmartSpec::default(), &current);
+        let letterings: Vec<&emb_model::Lettering> = objs
+            .iter()
+            .filter_map(|o| match &o.kind {
+                ObjectKind::Lettering(l) => Some(&**l),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(letterings.len(), 1, "{objs:?}");
+        assert_eq!(objs.len(), 1);
+        let l = letterings[0];
+        assert!(l.from_shapes());
+        assert_eq!(l.shapes.as_ref().unwrap().letters.len(), 5);
+        // It sews, inside the letters (their box, with the pull).
+        let mut d = emb_model::Design::new("");
+        let t = d.add_thread("t", r.palette[0]);
+        d.add_object(t, objs[0].kind.clone());
+        let plan = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default());
+        let b = plan.stitches.extents().unwrap();
+        assert!(
+            b.min.x > 2.0 && b.max.x < 31.0 && b.min.y > 1.5 && b.max.y < 8.5,
+            "{b:?}"
+        );
+        // Off: the letters are areas, as before.
+        let off = SmartSpec {
+            text: false,
+            ..SmartSpec::default()
+        };
+        let objs = digitize(&r, &to_mm, &choices, &order, &off, &current);
+        assert!(objs.len() >= 5 && objs.iter().all(|o| !matches!(o.kind, ObjectKind::Lettering(_))));
+    }
+
+    #[test]
+    fn parallel_strokes_are_not_text() {
+        // Hatching: ten strokes 1 mm wide and 10 mm high in a row. They
+        // are narrow (not letters), so they stay line art.
+        let r = flat(160, 60, |x, y| {
+            ((10..50).contains(&y) && (10..150).contains(&x) && x % 14 < 4).then_some([10, 10, 10])
+        });
+        let to_mm = Transform::scale(0.25, 0.25);
+        let choices = vec![ColorChoice::default(); r.palette.len()];
+        let order: Vec<u16> = (0..r.palette.len() as u16).collect();
+        let objs = digitize(
+            &r,
+            &to_mm,
+            &choices,
+            &order,
+            &SmartSpec::default(),
+            &CurrentProperties::default(),
+        );
+        assert!(!objs.is_empty());
+        assert!(
+            objs.iter().all(|o| !matches!(o.kind, ObjectKind::Lettering(_))),
+            "{objs:?}"
+        );
     }
 
     #[test]

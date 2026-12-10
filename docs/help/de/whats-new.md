@@ -66,6 +66,16 @@ und grobe Verbindungen. Die Säulen von **Zu Satin** sticken auch in der
 Reihenfolge ihres Wegs; vorher konnte die erste Säule in die andere
 Richtung sticken, mit einem Sprung und einem Fadenschnitt in der Form.
 
+**Kleiner Text in Logos.** **Bild zu Design** findet die Zeilen von
+Buchstaben eines Logos und macht aus jeder Zeile Schrift aus Formen, mit
+den Säulen der Schrift-Engine (**Text als Schrift**). Vorher wurden
+kleine dunkle Buchstaben Steppstiche entlang ihrer Mitte. Für ein Logo
+folgt das Detail den dünnen Teilen des Bildes (kleine Buchstaben und die
+Lücken zwischen ihnen), so bleiben Buchstaben getrennt, die sich beim
+Detail von vorher berührten. **Schrift aus Formen** nimmt auch
+Satinsäulen: Die Säulen eines Buchstabens (mit den Verbindungen
+zwischen ihnen) werden ein Buchstabe.
+
 **Korrekturen.** Auf einem Netzlaufwerk oder in einem Ordner, den ein
 Cloud-Dienst abgleicht, fragte jedes Speichern, ob ein anderes Programm
 die Datei gespeichert hat. Das Programm vergleicht jetzt den Inhalt der

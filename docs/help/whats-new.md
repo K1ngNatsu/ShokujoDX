@@ -63,6 +63,15 @@ and rough joints. The columns of **To Satin** also sew in the order of
 their route; before, the first column could sew the other way, with a
 jump and a trim in the shape.
 
+**Small text in logos.** **Picture to Design** finds the lines of letters
+of a logo and makes each line lettering from shapes, with the columns of
+the lettering engine (**Text as lettering**). Before, small dark letters
+became runs along their middles. For a logo, the detail follows the thin
+parts of the picture (small letters and the gaps between them), so
+letters that touched at the detail of before stay apart. **Lettering
+from Shapes** also takes satin columns: the columns of a letter (with the
+travel between them) become one letter.
+
 **Fixes.** On a network drive or in a folder that a cloud service keeps
 in step, each save asked if another program saved the file. The
 program now compares the contents of the file. **Merge colors** in the
