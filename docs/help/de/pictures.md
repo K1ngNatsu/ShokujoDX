@@ -59,13 +59,19 @@ Das Hintergrundbild wird nicht gestickt.
   legt fest, wie weit die Kurven von den Pixelkanten abweichen können;
   **Ecken** legt fest, welche Wendungen scharf bleiben; **Flächen
   auslassen unter** überspringt kleine Flächen. Benutzen Sie dann **Grafik
-  > Umwandeln**, um aus den Formen Stickerei zu machen.
+  > Umwandeln**, um aus den Formen Stickerei zu machen. Ein Bild mit einem
+  freien Hintergrund (ein PNG-Logo) hat keine Hintergrundfarbe: Seine
+  ganze Grafik wird nachgezeichnet, auch ein Teil, der den Rand berührt.
+  Ein Logo hat seine Hauptfarben: Die Schattierungen an den weichen
+  Kanten seiner Formen gehen in die Farbe daneben ein.
 - **Klicken und sticken**: Klicken Sie auf eine Farbfläche des Bilds. Sie
   wird zu einer **Klick: Füllung** (mit ihren Löchern), einer **Füllung
   ohne Löcher**, einem **Klick: Satin** (Satinsäulen entlang ihrer Mitte),
   einer **Mittellinie** (eine Steppstichlinie entlang ihrer Mitte) oder
   einem **Klick: Umriss** (eine Steppstichlinie um sie herum). Wählen Sie
-  mit den Schaltflächen neben dem Werkzeug.
+  mit den Schaltflächen neben dem Werkzeug. Das Werkzeug nimmt die Fläche
+  unter dem Zeiger: Es rastet nicht am Raster, an den Hilfslinien oder an
+  den Objekten ein.
 
 ## Bild zu Design
 
@@ -97,12 +103,15 @@ Entfernen Sie die Teile, die nicht gestickt werden dürfen:
   Motiv, mit etwas Hintergrund ringsum. Malen Sie dann mit **Als behalten
   markieren** über Teile des Motivs, die weggefallen sind, und mit **Als
   entfernen markieren** über Hintergrund, der geblieben ist. Jede
-  Markierung schneidet neu.
+  Markierung schneidet neu. Bei einem Bild mit freiem Hintergrund behält
+  der Rahmen das ganze Bild darin, und **Als entfernen markieren**
+  entfernt die Farben, die Sie markieren.
 - **Nach Farbe**: Klicken Sie auf eine Farbe, um sie zu entfernen, **Nur
   die Fläche, die ich klicke** oder **Diese Farbe überall**, mit einer
   **Toleranz**. **Die Randfarbe entfernen** entfernt die häufigste Farbe an
   den Rändern des Bilds: Es funktioniert nur bei einem einfarbigen
-  Hintergrund gut.
+  Hintergrund gut. Wenn die Hälfte des Rands oder mehr frei ist, entfernt
+  es nichts.
 - **Von Hand**: der **Radierpinsel** und der **Wiederherstellungspinsel**,
   oder ein **Rechteck** oder **Lasso** mit **Innen löschen**, **Nur innen
   behalten** und **Innen wiederherstellen**.
@@ -129,8 +138,10 @@ Entfernen Sie die Teile, die nicht gestickt werden dürfen:
 
 ### Farben
 
-Legen Sie die Zahl der Farben fest. Entfernen Sie das Häkchen bei einer
-Farbe, um sie wegzulassen (keine Stiche), oder benutzen Sie
+Legen Sie die Zahl der Farben fest (1 oder mehr). Am Anfang hat ein Logo
+die Zahl seiner Hauptfarben, und die Zahl ändert sich, wenn sich der
+Hintergrund ändert, bis Sie sie festlegen. Entfernen Sie das Häkchen bei
+einer Farbe, um sie wegzulassen (keine Stiche), oder benutzen Sie
 **Zusammenführen in**, um sie mit einer anderen Farbe zu verbinden.
 
 ### Stiche

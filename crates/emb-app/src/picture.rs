@@ -147,8 +147,9 @@ impl AppState {
     }
 
     /// The colors of the backdrop for tracing: its own colors if it has
-    /// [`TRACE_MAX_COLORS`] or fewer (a prepared picture), else a color
-    /// reduction with the Prepare colors settings (`true`).
+    /// [`TRACE_MAX_COLORS`] or fewer (a prepared picture); else its main
+    /// colors if it is flat art (a logo whose edges have shades, ADR 0193);
+    /// else a color reduction with the Prepare colors settings (`true`).
     fn backdrop_colors(&mut self) -> Option<(Arc<Reduced>, bool)> {
         let data = self.doc.design().backdrop.as_ref().filter(|b| b.visible)?.data.clone();
         if let Some((d, r)) = &self.picture.colors
@@ -159,7 +160,10 @@ impl AppState {
         let img = self.backdrop_image(TOOL_PX)?;
         let (r, reduced) = match emb_art::reduce::exact(&img, TRACE_MAX_COLORS) {
             Some(r) => (r, false),
-            None => (reduce(&img, &self.picture.reduce), true),
+            None => match emb_art::reduce::reduce_flat(&img, &self.picture.reduce, TRACE_MAX_COLORS) {
+                Some(r) => (r, false),
+                None => (reduce(&img, &self.picture.reduce), true),
+            },
         };
         let r = Arc::new(r);
         self.picture.colors = Some((data, r.clone()));
@@ -380,7 +384,7 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
                 ui.label(tr("Colors"));
                 ui.add(
                     crate::workspace::drag(&mut r.colors)
-                        .range(2..=32)
+                        .range(1..=32)
                         .clamp_existing_to_range(false),
                 );
             });
@@ -671,5 +675,59 @@ mod tests {
             (h.st.tool, h.st.picture.click),
             (Tool::ClickStitch, ClickStitch::FillNoHoles)
         );
+    }
+
+    /// The vector paths of the design.
+    fn vector_paths(d: &emb_model::Design) -> Vec<emb_geom::Path> {
+        d.objects()
+            .iter()
+            .filter_map(|o| match &o.kind {
+                ObjectKind::Vector { path, .. } => Some(path.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The box of a path from its points on the curves.
+    fn flat_box(p: &emb_geom::Path) -> BBox {
+        BBox::from_points(p.flatten(0.05).into_iter().flat_map(|pl| pl.points)).unwrap()
+    }
+
+    #[test]
+    fn trace_and_click_on_a_logo_with_a_clear_background() {
+        use crate::test_util::logos;
+        // The owner's report of 2026-12-10: Trace Picture gave a few thin
+        // lines for a black logo on a clear background (the black that
+        // touches the edge was taken as the background, and the shades of
+        // the soft edges were colors of their own).
+        let mut h = logos::harness(&logos::black());
+        h.st.trace_backdrop();
+        let paths = vector_paths(h.st.doc.design());
+        assert_eq!(paths.len(), 2, "{}", h.st.message);
+        // The ring with its hole, 40 mm wide (0.5 mm a pixel), and the bar
+        // to the right edge.
+        let ring = paths.iter().find(|p| p.subpaths().len() == 2).expect("the ring");
+        let bb = flat_box(ring);
+        assert!(
+            (bb.width() - 40.0).abs() < 1.0 && (bb.min.x - 5.0).abs() < 0.6,
+            "{bb:?}"
+        );
+        let bar = paths.iter().find(|p| p.subpaths().len() == 1).expect("the bar");
+        let bb = flat_box(bar);
+        assert!(
+            (bb.max.x - 100.0).abs() < 0.6 && (bb.height() - 8.0).abs() < 0.6,
+            "{bb:?}"
+        );
+        // A click on the ring: a fill of the ring, with its hole.
+        h.st.undo();
+        h.st.picture.click = ClickStitch::Fill;
+        h.st.click_stitch(Point::new(9.0, 25.0));
+        let d = h.st.doc.design();
+        let [o] = d.objects() else { panic!("{}", h.st.message) };
+        let ObjectKind::Fill { outer, holes, .. } = &o.kind else {
+            panic!("{:?}", o.kind)
+        };
+        assert_eq!(holes.len(), 1);
+        assert!((flat_box(outer).width() - 40.0).abs() < 1.0);
     }
 }

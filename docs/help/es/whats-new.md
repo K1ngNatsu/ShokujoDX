@@ -40,6 +40,19 @@ como puntadas, y una columna corta al final de otra columna es una
 columna propia. El menú contextual de un objeto de puntadas tiene
 **Reconocer objetos**.
 
+**Herramientas de imagen para logotipos.** Un logotipo con un fondo
+transparente (un archivo PNG) pasa por **Imagen a diseño**: el cuadro de
+**Recortar el motivo** conserva todo el arte que contiene, y **Quitar el
+color del borde** no quita nada cuando los bordes son transparentes.
+Antes, un logotipo negro se quitaba entero, y faltaba el anillo interior
+de una insignia (el color de su anillo exterior). **Calcar imagen** calca
+todo ese logotipo, en sus colores principales; antes daba solo unas
+líneas finas. Los tonos de los bordes suaves de un logotipo no forman
+áreas finas propias. El asistente empieza con el número de colores
+principales de un logotipo, y el número de colores puede ser 1. **Clic
+para bordar** toma el área bajo el puntero, también cuando la cuadrícula
+o las guías se ajustan y cuando el diseño está girado 90°.
+
 **Correcciones.** En una unidad de red o en una carpeta que un servicio
 en la nube sincroniza, cada vez que guardaba, el programa preguntaba si
 otro programa había guardado el archivo. Ahora el programa compara el

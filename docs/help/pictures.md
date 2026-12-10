@@ -54,12 +54,17 @@ The backdrop does not sew.
   shape in its color (not the background). **Smoothing** sets how far
   the curves can go from the pixel edges; **Corners** sets which turns
   stay sharp; **Leave out areas under** skips small areas. Then use
-  **Artwork > Convert** to make embroidery of the shapes.
+  **Artwork > Convert** to make embroidery of the shapes. A picture with
+  a clear background (a PNG logo) has no background color: all of its
+  art traces, also a part that touches the edge. A logo has its main
+  colors: the shades at the soft edges of its shapes go into the color
+  next to them.
 - **Click to Stitch**: click a color area of the picture. It becomes a
   **Click Fill** (with its holes), a **Fill, No Holes**, a **Click Satin**
   (satin columns along its middle), a **Center Line** (a running line
   along its middle) or a **Click Outline** (a running line round it).
-  Choose with the buttons next to the tool.
+  Choose with the buttons next to the tool. The tool takes the area under
+  the pointer: it does not snap to the grid, the guides or the objects.
 
 ## Picture to design
 
@@ -86,11 +91,14 @@ Remove the parts that must not sew:
 - **Smart > Cut out subject**: drag a box round the subject, with a
   little background all round it. Then paint with **Mark keep** over
   parts of the subject that went, and with **Mark remove** over
-  background that stayed. Each mark cuts again.
+  background that stayed. Each mark cuts again. On a picture with a
+  clear background, the box keeps all of the picture in it, and **Mark
+  remove** removes the colors that you mark.
 - **By Color**: click a color to remove it, **Only the area I click** or
   **This color everywhere**, with a **Tolerance**. **Remove the edge
   color** removes the most common color at the edges of the picture: it
-  works well on a plain background only.
+  works well on a plain background only. If half of the edge or more is
+  clear, it removes nothing.
 - **By hand**: the **Erase brush** and the **Restore brush**, or a
   **Box** or **Lasso** with **Erase inside**, **Keep only inside** and
   **Restore inside**.
@@ -115,8 +123,10 @@ Remove the parts that must not sew:
 
 ### Colors
 
-Set the number of colors. Clear a color to leave it out (no stitches), or
-use **Merge into** to join it with another color.
+Set the number of colors (1 or more). At the start, a logo has the
+number of its main colors, and the number changes when the background
+changes, until you set it. Clear a color to leave it out (no stitches),
+or use **Merge into** to join it with another color.
 
 ### Stitches
 

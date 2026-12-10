@@ -233,44 +233,73 @@ pub fn remove_at(img: &mut RgbaImage, x: u32, y: u32, tolerance: f64, connected:
     n
 }
 
+/// The pixels at the edge of the picture.
+fn edge_pixels(w: u32, h: u32) -> Vec<(u32, u32)> {
+    (0..w)
+        .flat_map(|x| [(x, 0), (x, h - 1)])
+        .chain((0..h).flat_map(|y| [(0, y), (w - 1, y)]))
+        .collect()
+}
+
+/// The most common color at the edge of the picture (4 bits for each
+/// channel, so grain does not split a color), as the mean of its pixels;
+/// the top counts 4, the sides 2, the bottom 1. `None` if the picture has
+/// no opaque pixel at the edge, or if half of the edge or more is clear:
+/// the background is clear already, and an opaque color that touches the
+/// edge is a part of the subject (a logo with a clear background; the
+/// owner's report of 2026-12-10).
+fn edge_color(img: &RgbaImage) -> Option<Lab> {
+    let (w, h) = img.dimensions();
+    let mut bins: BTreeMap<u16, ([u64; 3], u64)> = BTreeMap::new();
+    let mut clear = 0;
+    for (x, y) in edge_pixels(w, h) {
+        let p = img.get_pixel(x, y);
+        let weight = if y == 0 {
+            4
+        } else if y == h - 1 {
+            1
+        } else {
+            2
+        };
+        if !opaque(p) {
+            clear += weight;
+            continue;
+        }
+        let key = (u16::from(p[0] >> 4) << 8) | (u16::from(p[1] >> 4) << 4) | u16::from(p[2] >> 4);
+        let b = bins.entry(key).or_default();
+        for c in 0..3 {
+            b.0[c] += weight * u64::from(p[c]);
+        }
+        b.1 += weight;
+    }
+    let opaque_weight: u64 = bins.values().map(|b| b.1).sum();
+    if opaque_weight <= clear {
+        return None;
+    }
+    let (sum, count) = bins.values().max_by_key(|b| b.1).copied()?;
+    let mean = |c: usize| (sum[c] / count) as u8;
+    Some(Lab::of(Rgb(mean(0), mean(1), mean(2))))
+}
+
+/// `true` if half of the edge of the picture or more is clear: it has no
+/// background color to remove (see [`remove_edges`]).
+pub fn edges_are_clear(img: &RgbaImage) -> bool {
+    let (w, h) = img.dimensions();
+    w > 0 && h > 0 && edge_color(img).is_none() && edge_pixels(w, h).iter().any(|&(x, y)| !opaque(img.get_pixel(x, y)))
+}
+
 /// Removes the most common color at the edge of the picture, within
 /// `tolerance`, in the areas that touch the edge. Returns the number of
-/// pixels removed.
+/// pixels removed: 0 if the edge is clear already (see [`edge_color`]).
 pub fn remove_edges(img: &mut RgbaImage, tolerance: f64) -> usize {
     let (w, h) = img.dimensions();
     if w == 0 || h == 0 {
         return 0;
     }
-    let edge: Vec<(u32, u32)> = (0..w)
-        .flat_map(|x| [(x, 0), (x, h - 1)])
-        .chain((0..h).flat_map(|y| [(0, y), (w - 1, y)]))
-        .collect();
-    // The most common edge color (4 bits for each channel, so grain does
-    // not split a color), as the mean of its pixels. Top 4, sides 2, bottom 1.
-    let mut bins: BTreeMap<u16, ([u64; 3], u64)> = BTreeMap::new();
-    for &(x, y) in &edge {
-        let p = img.get_pixel(x, y);
-        if opaque(p) {
-            let weight = if y == 0 {
-                4
-            } else if y == h - 1 {
-                1
-            } else {
-                2
-            };
-            let key = (u16::from(p[0] >> 4) << 8) | (u16::from(p[1] >> 4) << 4) | u16::from(p[2] >> 4);
-            let b = bins.entry(key).or_default();
-            for c in 0..3 {
-                b.0[c] += weight * u64::from(p[c]);
-            }
-            b.1 += weight;
-        }
-    }
-    let Some((sum, count)) = bins.values().max_by_key(|b| b.1).copied() else {
+    let Some(color) = edge_color(img) else {
         return 0;
     };
-    let mean = |c: usize| (sum[c] / count) as u8;
-    flood(img, &edge, Lab::of(Rgb(mean(0), mean(1), mean(2))), tolerance)
+    flood(img, &edge_pixels(w, h), color, tolerance)
 }
 
 /// Brush: clears the pixels within `radius` of `(x, y)` (pixels), or with
@@ -669,5 +698,30 @@ mod tests {
         assert_eq!(remove_at(&mut img, 0, 0, DEFAULT_TOLERANCE, true), 0);
         assert_eq!(remove_at(&mut img, 99, 0, DEFAULT_TOLERANCE, true), 0);
         assert!(trim(&RgbaImage::new(3, 3)).is_none());
+    }
+
+    #[test]
+    fn the_art_of_a_picture_with_clear_edges_stays() {
+        use crate::test_pictures::{badge, black_logo};
+        // The bar of the black logo touches the right edge, and the color
+        // under the clear is black too: nothing is removed.
+        for mut img in [black_logo(160, 80), badge(120)] {
+            let before = img.clone();
+            assert!(edges_are_clear(&img));
+            assert_eq!(remove_edges(&mut img, DEFAULT_TOLERANCE), 0);
+            assert_eq!(img, before);
+        }
+        // An opaque edge is not clear, and its color goes.
+        let mut img = picture();
+        assert!(!edges_are_clear(&img));
+        assert!(remove_edges(&mut img, DEFAULT_TOLERANCE) > 0);
+        // A gray wall at the edge with a clear part smaller than half: the
+        // wall goes.
+        let mut img = picture();
+        for x in 0..10 {
+            img.get_pixel_mut(x, 0)[3] = 0;
+        }
+        assert!(!edges_are_clear(&img));
+        assert!(remove_edges(&mut img, DEFAULT_TOLERANCE) > 0);
     }
 }

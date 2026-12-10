@@ -371,22 +371,31 @@ pub fn trace_at(r: &Reduced, x: u32, y: u32, s: &TraceSettings) -> Option<Area> 
 }
 
 /// The most common color on the edge of the picture: usually the
-/// background, which is not stitched.
+/// background, which is not stitched. `None` if half of the edge or more
+/// is clear: the background is clear already (a logo with a clear
+/// background), and a color that touches the edge is a part of the art
+/// (the owner's report of 2026-12-10: the art of a black logo on a clear
+/// background was left out).
 pub fn background(r: &Reduced) -> Option<u16> {
     let (w, h) = (i64::from(r.width), i64::from(r.height));
     let mut count: HashMap<u16, usize> = HashMap::new();
+    let mut clear = 0;
     let edge = (0..w)
         .flat_map(|x| [(x, 0), (x, h - 1)])
         .chain((0..h).flat_map(|y| [(0, y), (w - 1, y)]));
     for (x, y) in edge {
         let l = label(r, x, y);
-        if l != NONE {
+        if l == NONE {
+            clear += 1;
+        } else {
             *count.entry(l).or_default() += 1;
         }
     }
+    let total: usize = count.values().sum();
     count
         .into_iter()
         .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
+        .filter(|_| total > clear)
         .map(|(l, _)| l)
 }
 
@@ -965,5 +974,35 @@ mod tests {
             ]
         );
         assert_eq!(r.reversed().cmds, c.cmds);
+    }
+
+    #[test]
+    fn a_picture_with_clear_edges_has_no_background_color() {
+        use crate::reduce::{ReduceSpec, reduce_flat};
+        use crate::test_pictures::{badge, black_logo};
+        // A black logo on a clear background: the bar touches the right
+        // edge, but the art is not the background (the owner's report of
+        // 2026-12-10: Trace Picture gave a few thin slivers only).
+        let r = reduce_flat(&black_logo(160, 80), &ReduceSpec::default(), 32).unwrap();
+        assert_eq!(background(&r), None);
+        let areas = trace(&r, &TraceSettings::default());
+        assert_eq!(areas.len(), 2, "the ring and the bar");
+        let ring = areas
+            .iter()
+            .find(|a| a.holes.len() == 1)
+            .expect("the ring has its hole");
+        let bb = emb_geom::BBox::from_points(ring.outer.flatten(0.1).into_iter().flat_map(|p| p.points)).unwrap();
+        assert!((bb.width() - 60.0).abs() < 2.0, "{bb:?}");
+        // A badge whose outer ring touches the four edges: the rings stay.
+        let r = crate::reduce::exact(&badge(120), 32).unwrap();
+        assert_eq!(background(&r), None);
+        // An opaque white edge is the background.
+        let white = picture(40, 30, |x, y| {
+            Some(u16::from((10..30).contains(&x) && (10..20).contains(&y)))
+        });
+        assert_eq!(background(&white), Some(0));
+        // Clear at half of the edge: no background color.
+        let half = picture(40, 30, |x, _| (x >= 20).then_some(0));
+        assert_eq!(background(&half), None);
     }
 }

@@ -57,13 +57,17 @@ La imagen de fondo no se borda.
   cuánto pueden alejarse las curvas de los bordes de los píxeles;
   **Esquinas** define qué giros quedan agudos; **Omitir zonas bajo** salta
   las áreas pequeñas. Después use **Arte > Convertir** para crear bordado
-  con las formas.
+  con las formas. Una imagen con un fondo transparente (un logotipo PNG)
+  no tiene color de fondo: se calca todo su arte, también una parte que
+  toca el borde. Un logotipo tiene sus colores principales: los tonos de
+  los bordes suaves de sus formas pasan al color que tienen al lado.
 - **Clic para bordar**: haga clic en un área de color de la imagen. Pasa a
   ser un **Clic: relleno** (con sus agujeros), un **Relleno sin
   agujeros**, un **Clic: satén** (columnas de satén por su centro), una
   **Línea central** (una línea recta por su centro) o un **Clic:
   contorno** (una línea recta a su alrededor). Elija con los botones junto
-  a la herramienta.
+  a la herramienta. La herramienta toma el área bajo el puntero: no se
+  ajusta a la cuadrícula, a las guías ni a los objetos.
 
 ## Imagen a diseño
 
@@ -94,12 +98,14 @@ Quite las partes que no deben bordarse:
   motivo, con un poco de fondo alrededor. Después pinte con **Marcar
   conservar** sobre las partes del motivo que se perdieron, y con
   **Marcar quitar** sobre el fondo que se quedó. Cada marca vuelve a
-  recortar.
+  recortar. En una imagen con un fondo transparente, el cuadro conserva
+  toda la imagen que contiene, y **Marcar quitar** quita los colores que
+  marque.
 - **Por color**: haga clic en un color para quitarlo, **Solo la zona en la
   que hago clic** o **Este color en todas partes**, con una
   **Tolerancia**. **Quitar el color del borde** quita el color más
   frecuente en los bordes de la imagen: funciona bien solo con un fondo
-  liso.
+  liso. Si la mitad del borde o más es transparente, no quita nada.
 - **A mano**: el **Pincel borrador** y el **Pincel de restaurar**, o una
   **Caja** o un **Lazo** con **Borrar dentro**, **Conservar solo dentro** y
   **Restaurar dentro**.
@@ -126,8 +132,10 @@ Quite las partes que no deben bordarse:
 
 ### Colores
 
-Defina el número de colores. Desmarque un color para dejarlo fuera (sin
-puntadas), o use **Fusionar en** para unirlo con otro color.
+Defina el número de colores (1 o más). Al principio, un logotipo tiene
+el número de sus colores principales, y el número cambia cuando cambia
+el fondo, hasta que usted lo defina. Desmarque un color para dejarlo
+fuera (sin puntadas), o use **Fusionar en** para unirlo con otro color.
 
 ### Puntadas
 

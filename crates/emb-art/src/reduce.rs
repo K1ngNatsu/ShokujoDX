@@ -14,6 +14,16 @@
 //! 4. Clean edges: a pixel with six or more neighbors of one other color
 //!    takes that color.
 //!
+//! [`main_colors`] finds the colors of flat art (a logo, a drawing): the
+//! colors of the inside of its shapes (pixels with three or four
+//! neighbors of a similar color), with a part of the picture, and far
+//! enough apart to look different in thread. The shades that a picture
+//! program makes at the edges of a shape (antialiasing: a band of one
+//! pixel) and the noise of a JPEG file are no main colors; a line two
+//! pixels wide has a main color. [`reduce_flat`] reduces flat art to its main colors,
+//! so each shade goes to the nearest main color and makes no thin area of
+//! its own along an edge (the owner's report of 2026-12-10; ADR 0193).
+//!
 //! Transparent pixels (alpha < 128) have no color ([`NONE`]).
 
 use std::collections::BTreeMap;
@@ -25,10 +35,22 @@ use image::{Rgba, RgbaImage};
 pub const NONE: u16 = u16::MAX;
 /// K-means stops after this many rounds.
 const MAX_ROUNDS: usize = 30;
+/// Two colors nearer than this (Lab distance) are one main color: in
+/// thread they look the same.
+pub const MAIN_APART: f64 = 12.0;
+/// A main color has at least this part of the opaque pixels as inner
+/// pixels (see [`main_colors`]).
+pub const MAIN_SHARE: f64 = 0.002;
+/// Two pixels nearer than this (Lab distance) have a similar color, for
+/// the inner pixels of [`main_colors`].
+const SIMILAR: f64 = MAIN_APART / 2.0;
+/// Flat art: at least this part of the opaque pixels is nearer than
+/// [`MAIN_APART`] to a main color.
+pub const FLAT_SHARE: f64 = 0.85;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ReduceSpec {
-    /// The number of colors, 2 to 32.
+    /// The number of colors, 1 to 32.
     pub colors: usize,
     /// Areas of one color with fewer pixels than this take the color round
     /// them (clear counts as a color, but a clear area at the edge stays).
@@ -140,12 +162,8 @@ pub fn reduce(img: &RgbaImage, spec: &ReduceSpec) -> Reduced {
     reduce_with(img, spec, None)
 }
 
-/// As [`reduce`]; with `chart` (the colors of a thread chart), the colors
-/// are threads of the chart.
-pub fn reduce_with(img: &RgbaImage, spec: &ReduceSpec, chart: Option<&[Rgb]>) -> Reduced {
-    let (w, h) = img.dimensions();
-    let k = spec.colors.clamp(2, 32);
-    // 1. Histogram.
+/// The histogram of the opaque pixels of `img` (5 bits for each channel).
+fn histogram(img: &RgbaImage) -> BTreeMap<u16, Bin> {
     let mut hist: BTreeMap<u16, Bin> = BTreeMap::new();
     for p in img.pixels().filter(|p| p[3] >= 128) {
         let b = hist.entry(key(p)).or_default();
@@ -154,15 +172,117 @@ pub fn reduce_with(img: &RgbaImage, spec: &ReduceSpec, chart: Option<&[Rgb]>) ->
         }
         b.count += 1.0;
     }
+    hist
+}
+
+/// The main colors of `img` if it is flat art, the most common first (see
+/// the module notes): the colors of the histogram with inner pixels (an
+/// opaque pixel with three or four neighbors nearer than [`SIMILAR`] to
+/// its color) for at least [`MAIN_SHARE`] of the opaque pixels, each at
+/// least [`MAIN_APART`] from the colors before it. `None` if the picture
+/// is not flat art (less than [`FLAT_SHARE`] of its opaque pixels near a
+/// main color: a photo), if it has more than `max` main colors, or if it
+/// has no opaque pixel.
+pub fn main_colors(img: &RgbaImage, max: usize) -> Option<Vec<Rgb>> {
+    let hist = histogram(img);
+    let total: f64 = hist.values().map(|b| b.count).sum();
+    if total <= 0.0 {
+        return None;
+    }
+    let keys: Vec<u16> = hist.keys().copied().collect();
+    let bins: Vec<Bin> = hist.values().copied().collect();
+    let labs: Vec<Lab> = bins.iter().map(|b| Lab::of(b.rgb())).collect();
+    // The bin of each pixel (`u32::MAX`: clear), and the inner pixels of each bin.
+    let mut index = vec![u32::MAX; 1 << 15];
+    for (i, &k) in keys.iter().enumerate() {
+        index[k as usize] = i as u32;
+    }
+    let (w, h) = (img.width() as usize, img.height() as usize);
+    let bin: Vec<u32> = img
+        .pixels()
+        .map(|p| if p[3] >= 128 { index[key(p) as usize] } else { u32::MAX })
+        .collect();
+    let mut inner = vec![0.0f64; bins.len()];
+    for y in 0..h {
+        for x in 0..w {
+            let i = bin[y * w + x];
+            if i == u32::MAX {
+                continue;
+            }
+            let near = [
+                (x > 0).then(|| y * w + x - 1),
+                (x + 1 < w).then(|| y * w + x + 1),
+                (y > 0).then(|| (y - 1) * w + x),
+                (y + 1 < h).then(|| (y + 1) * w + x),
+            ]
+            .into_iter()
+            .flatten()
+            .filter(|&q| bin[q] != u32::MAX && labs[bin[q] as usize].distance(labs[i as usize]) < SIMILAR)
+            .count();
+            if near >= 3 {
+                inner[i as usize] += 1.0;
+            }
+        }
+    }
+    let mut order: Vec<usize> = (0..bins.len()).collect();
+    order.sort_by(|&a, &b| {
+        inner[b]
+            .total_cmp(&inner[a])
+            .then(bins[b].count.total_cmp(&bins[a].count))
+            .then(keys[a].cmp(&keys[b]))
+    });
+    let mut mains: Vec<usize> = Vec::new();
+    for i in order {
+        if inner[i] < MAIN_SHARE * total {
+            break;
+        }
+        if mains.iter().all(|&m| labs[m].distance(labs[i]) >= MAIN_APART) {
+            if mains.len() == max {
+                return None;
+            }
+            mains.push(i);
+        }
+    }
+    let near: f64 = (0..bins.len())
+        .filter(|&i| mains.iter().any(|&m| labs[m].distance(labs[i]) < MAIN_APART))
+        .map(|i| bins[i].count)
+        .sum();
+    (!mains.is_empty() && near >= FLAT_SHARE * total).then(|| mains.iter().map(|&m| bins[m].rgb()).collect())
+}
+
+/// Reduces flat art to its main colors ([`main_colors`], at most `max`),
+/// with the speck and edge settings of `spec` (its number of colors is not
+/// used). `None` if the picture is not flat art.
+pub fn reduce_flat(img: &RgbaImage, spec: &ReduceSpec, max: usize) -> Option<Reduced> {
+    let mains = main_colors(img, max)?;
+    Some(reduce_from(img, spec, None, Some(&mains)))
+}
+
+/// As [`reduce`]; with `chart` (the colors of a thread chart), the colors
+/// are threads of the chart.
+pub fn reduce_with(img: &RgbaImage, spec: &ReduceSpec, chart: Option<&[Rgb]>) -> Reduced {
+    reduce_from(img, spec, chart, None)
+}
+
+/// As [`reduce_with`]; with `seeds`, k-means starts from these colors (one
+/// color for each seed) in place of the colors that it chooses.
+fn reduce_from(img: &RgbaImage, spec: &ReduceSpec, chart: Option<&[Rgb]>, seeds: Option<&[Rgb]>) -> Reduced {
+    let (w, h) = img.dimensions();
+    let k = spec.colors.clamp(1, 32);
+    // 1. Histogram.
+    let hist = histogram(img);
     let keys: Vec<u16> = hist.keys().copied().collect();
     let bins: Vec<Bin> = hist.values().copied().collect();
     let labs: Vec<Lab> = bins.iter().map(|b| Lab::of(b.rgb())).collect();
     // 2. K-means on the bins.
     let mut centers: Vec<Lab> = Vec::new();
-    if let Some(first) = (0..bins.len()).max_by(|&a, &b| bins[a].count.total_cmp(&bins[b].count).then(b.cmp(&a))) {
+    if let Some(seeds) = seeds.filter(|s| !s.is_empty() && !bins.is_empty()) {
+        centers.extend(seeds.iter().map(|c| Lab::of(*c)));
+    } else if let Some(first) = (0..bins.len()).max_by(|&a, &b| bins[a].count.total_cmp(&bins[b].count).then(b.cmp(&a)))
+    {
         centers.push(labs[first]);
     }
-    while centers.len() < k.min(bins.len()) {
+    while seeds.is_none() && centers.len() < k.min(bins.len()) {
         let score = |i: usize| {
             let d = centers
                 .iter()
@@ -485,5 +605,46 @@ mod tests {
         assert_ne!(r.labels[5 * 20 + 5], NONE, "the hole fills");
         assert_eq!(r.labels[5 * 20 + 15], NONE, "the speck goes");
         assert_eq!(r.labels[19], NONE, "the clear background stays");
+    }
+
+    #[test]
+    fn one_color() {
+        let r = reduce(
+            &picture(),
+            &ReduceSpec {
+                colors: 1,
+                min_speck_px: 0,
+                clean_edges: false,
+            },
+        );
+        assert_eq!(r.palette.len(), 1);
+        assert!(r.labels.iter().all(|&l| l == 0 || l == NONE));
+    }
+
+    #[test]
+    fn flat_art_has_its_main_colors_and_no_thin_areas_of_edge_shades() {
+        use crate::test_pictures::{GREEN, WHITE, YELLOW, badge, black_logo};
+        // The soft edges of the black logo have 41 shades: they are no
+        // main colors (the owner's report of 2026-12-10: four colors gave
+        // thin areas of dark gray along the edges).
+        let logo = black_logo(160, 80);
+        assert!(exact(&logo, 32).is_none());
+        assert_eq!(main_colors(&logo, 32), Some(vec![Rgb(0, 0, 0)]));
+        let r = reduce_flat(&logo, &ReduceSpec::default(), 32).unwrap();
+        assert_eq!(r.palette.len(), 1);
+        assert!(r.labels.iter().all(|&l| l == 0 || l == NONE));
+        // The badge: its three colors, the most common first.
+        let colors = main_colors(&badge(120), 32).unwrap();
+        let rgb = |c: [u8; 3]| Rgb(c[0], c[1], c[2]);
+        assert_eq!(colors.len(), 3, "{colors:?}");
+        for c in [GREEN, YELLOW, WHITE] {
+            assert!(colors.contains(&rgb(c)), "{colors:?}");
+        }
+        assert_eq!(main_colors(&badge(120), 2), None, "more main colors than asked");
+        // A photo (a smooth gradient of many colors) is not flat art.
+        let photo = RgbaImage::from_fn(120, 120, |x, y| Rgba([(2 * x) as u8, (2 * y) as u8, 120, 255]));
+        assert_eq!(main_colors(&photo, 32), None);
+        assert!(reduce_flat(&photo, &ReduceSpec::default(), 32).is_none());
+        assert_eq!(main_colors(&RgbaImage::new(4, 4), 32), None, "all clear");
     }
 }

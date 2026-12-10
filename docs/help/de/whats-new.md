@@ -39,6 +39,20 @@ aus Stichen um einen Punkt (der Knoten einer Quaste) bleibt Stiche, und
 eine kurze Säule am Ende einer anderen Säule ist eine eigene Säule. Das
 Kontextmenü eines Stichobjekts hat **Objekte erkennen**.
 
+**Bildwerkzeuge für Logos.** Ein Logo mit freiem Hintergrund (eine
+PNG-Datei) geht durch **Bild zu Design**: Der Rahmen von **Motiv
+freistellen** behält die ganze Grafik darin, und **Die Randfarbe
+entfernen** entfernt nichts, wenn die Ränder frei sind. Vorher wurde ein
+schwarzes Logo ganz entfernt, und der innere Ring eines Abzeichens (die
+Farbe seines äußeren Rings) fehlte. **Bild nachzeichnen** zeichnet ein
+solches Logo ganz nach, in seinen Hauptfarben; vorher gab es nur einige
+dünne Linien. Die Schattierungen an den weichen Kanten eines Logos
+bilden keine eigenen dünnen Flächen. Der Assistent beginnt mit der Zahl
+der Hauptfarben eines Logos, und die Zahl der Farben kann 1 sein.
+**Klicken und sticken** nimmt die Fläche unter dem Zeiger, auch wenn
+Raster oder Hilfslinien einrasten und wenn das Design um 90° gedreht
+ist.
+
 **Korrekturen.** Auf einem Netzlaufwerk oder in einem Ordner, den ein
 Cloud-Dienst abgleicht, fragte jedes Speichern, ob ein anderes Programm
 die Datei gespeichert hat. Das Programm vergleicht jetzt den Inhalt der

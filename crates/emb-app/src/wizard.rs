@@ -53,6 +53,8 @@ const RESULT_PX: f64 = 700.0;
 const RESULT_MAX_PIXELS: f64 = 4.0e6;
 /// Undo steps of the Background step (each keeps a copy of the picture).
 const HISTORY_MAX: usize = 40;
+/// The most colors of the Simplify step.
+const MAX_COLORS: usize = 16;
 /// Checks of the Finish step (P12 Milestone 2): more trims than this in
 /// the design are slow to sew.
 const MANY_TRIMS: usize = 30;
@@ -271,6 +273,10 @@ pub struct Work {
     /// The detail: the size of one pixel of the simplified picture, in mm.
     pub pixel_mm: f64,
     pub colors: usize,
+    /// The number of colors follows the picture: the main colors of flat
+    /// art (`reduce::main_colors`) after each change of the background,
+    /// until the user sets the number (ADR 0193).
+    pub auto_colors: bool,
     /// Specks smaller than this take the color round them, in mm².
     pub speck_mm2: f64,
     pub clean_edges: bool,
@@ -394,7 +400,7 @@ impl Wizard {
             )
         })?;
         let mm_per_px = b.width_mm / f64::from(source.width().max(1));
-        Ok(Wizard {
+        let mut w = Wizard {
             step: Step::Picture,
             data: b.data.clone(),
             history: Vec::new(),
@@ -432,6 +438,7 @@ impl Wizard {
                 width_mm: None,
                 pixel_mm: 0.4,
                 colors: 4,
+                auto_colors: true,
                 speck_mm2: 2.0,
                 clean_edges: true,
                 denoise: 0,
@@ -456,7 +463,20 @@ impl Wizard {
                 density_limit: emb_render::density::DEFAULT_LIMIT,
                 stop: None,
             },
-        })
+        };
+        w.follow_colors();
+        Ok(w)
+    }
+
+    /// With `auto_colors`: the number of colors is the number of main
+    /// colors of the picture as it is now (flat art), at most
+    /// [`MAX_COLORS`]; a photo keeps the number.
+    fn follow_colors(&mut self) {
+        if self.work.auto_colors
+            && let Some(m) = emb_art::reduce::main_colors(&self.work.cut, MAX_COLORS)
+        {
+            self.work.colors = m.len().max(1);
+        }
     }
 
     /// The steps for what the wizard makes.
@@ -475,6 +495,7 @@ impl Wizard {
     fn changed(&mut self, before: RgbaImage) {
         self.remember((before, self.subject.clone()));
         self.work.rev += 1;
+        self.follow_colors();
     }
 
     /// Adds an undo step; the oldest go when there are too many.
@@ -636,6 +657,7 @@ impl Wizard {
         self.remember(job.before);
         self.work.cut = cut;
         self.work.rev += 1;
+        self.follow_colors();
         if job.cutout
             && let Some(s) = self.subject.as_mut()
         {
@@ -736,11 +758,17 @@ impl Wizard {
         let tolerance = self.tolerance;
         let before = (self.work.cut.clone(), self.subject.clone());
         self.start_edit(before, false, move || {
+            let clear = background::edges_are_clear(&img);
             let n = background::remove_edges(&mut img, tolerance);
             if n == 0 {
                 EditDone {
                     cut: None,
-                    note: tr("No background found at the edges.").into(),
+                    note: if clear {
+                        tr("The edges of the picture are clear already: it has no background color to remove.")
+                    } else {
+                        tr("No background found at the edges.")
+                    }
+                    .into(),
                 }
             } else {
                 EditDone {
@@ -803,6 +831,7 @@ impl Wizard {
             if let Some(s) = self.subject.as_mut() {
                 s.rev = self.work.rev;
             }
+            self.follow_colors();
             self.note = tr("Last change undone.").into();
         }
     }
@@ -815,6 +844,7 @@ impl Wizard {
         self.subject = None;
         self.work.cut = (*self.work.source).clone();
         self.work.rev += 1;
+        self.follow_colors();
         self.note = tr("Back to the full picture.").into();
     }
 
@@ -2111,11 +2141,16 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
             ));
             ui.horizontal(|ui| {
                 ui.label(tr("Colors"));
-                ui.add(
-                    crate::workspace::drag(&mut w.colors)
-                        .range(2..=16)
-                        .clamp_existing_to_range(false),
-                );
+                if ui
+                    .add(
+                        crate::workspace::drag(&mut w.colors)
+                            .range(1..=MAX_COLORS)
+                            .clamp_existing_to_range(false),
+                    )
+                    .changed()
+                {
+                    w.auto_colors = false;
+                }
             });
             ui.horizontal(|ui| {
                 ui.label(tr("Remove specks under"));
@@ -3339,5 +3374,159 @@ mod tests {
         h.st.open_wizard();
         guarded(&mut h.st, |_| {});
         assert!(h.st.wizard.is_some());
+    }
+
+    /// The opaque pixels of a picture.
+    fn opaque(img: &RgbaImage) -> usize {
+        img.pixels().filter(|p| p[3] >= 128).count()
+    }
+
+    #[test]
+    fn a_logo_with_a_clear_background_goes_through_the_wizard() {
+        use crate::test_util::logos;
+        // The owner's report of 2026-12-10: the box of Cut out subject kept
+        // nothing of a black logo on a clear background (the color under
+        // the clear is black too), and the wizard made no design.
+        let img = logos::black();
+        let mut h = logos::harness(&img);
+        h.st.open_wizard();
+        let mut w = h.st.wizard.take().unwrap();
+        assert_eq!(
+            w.colors, 1,
+            "one main color: the shades of the soft edges are no colors"
+        );
+        // The edges are clear: Remove the edge color keeps the art.
+        let art = opaque(&w.cut);
+        w.remove_edges();
+        w.wait_for_edit();
+        assert_eq!(opaque(&w.cut), art);
+        assert!(w.note.contains("clear already"), "{}", w.note);
+        // A box round the logo keeps all of the art in it.
+        w.cut_out([2.0, 2.0, 198.0, 98.0]);
+        w.wait_for_edit();
+        let in_box = (2..198u32)
+            .flat_map(|x| (2..98u32).map(move |y| (x, y)))
+            .filter(|&(x, y)| img.get_pixel(x, y)[3] >= 128)
+            .count();
+        assert_eq!(opaque(&w.cut), in_box, "{}", w.note);
+        assert_eq!(w.reduced().palette.len(), 1);
+        assert!(h.st.finish_wizard(&mut w) >= 2, "{}", h.st.message);
+        // The ring and the bar sew where the picture has them (0.5 mm a pixel).
+        let d = h.st.doc.design();
+        let plan = emb_stitch::build_plan(d, &Default::default(), &mut Default::default());
+        let b = emb_geom::BBox::from_points(plan.stitches.records.iter().map(|r| r.pos)).unwrap();
+        assert!(
+            (b.min.x - 5.0).abs() < 1.0
+                && (b.min.y - 5.0).abs() < 1.0
+                && b.max.x > 97.0
+                && (b.max.y - 45.0).abs() < 1.0,
+            "{b:?}"
+        );
+    }
+
+    #[test]
+    fn a_box_round_a_badge_keeps_its_inner_ring() {
+        use crate::test_util::logos;
+        // The owner's report of 2026-12-10: the inner ring of a badge (the
+        // color of the outer ring, which touches the edges) was left out.
+        let mut h = logos::harness(&logos::badge());
+        h.st.open_wizard();
+        let mut w = h.st.wizard.take().unwrap();
+        assert_eq!(w.colors, 3);
+        w.cut_out([3.0, 3.0, 197.0, 197.0]);
+        w.wait_for_edit();
+        assert_eq!(w.cut.get_pixel(166, 100)[3], 255, "the inner ring");
+        assert_eq!(w.cut.get_pixel(194, 100)[3], 255, "the outer ring");
+        assert!(h.st.finish_wizard(&mut w) >= 4, "{}", h.st.message);
+        // A yellow-green object round the inner ring: 70 mm wide (the
+        // badge is 100 mm wide), and one round the outer ring. The threads
+        // are the nearest threads of the chart.
+        let d = h.st.doc.design();
+        let nearest = |c: emb_model::Rgb| {
+            [logos::YELLOW, logos::GREEN, emb_model::Rgb(255, 255, 255)]
+                .into_iter()
+                .min_by(|a, b| {
+                    let (l, la, lb) = (emb_model::Lab::of(c), emb_model::Lab::of(*a), emb_model::Lab::of(*b));
+                    l.distance(la).total_cmp(&l.distance(lb))
+                })
+                .unwrap()
+        };
+        let yellow: Vec<emb_geom::BBox> = d
+            .objects()
+            .iter()
+            .filter(|o| d.thread(o.thread).is_some_and(|t| nearest(t.color) == logos::YELLOW))
+            .filter_map(|o| o.control_bbox())
+            .collect();
+        assert!(yellow.iter().any(|b| (b.width() - 70.0).abs() < 3.0), "{yellow:?}");
+        assert!(yellow.iter().any(|b| b.width() > 94.0), "{yellow:?}");
+    }
+
+    #[test]
+    fn the_colors_field_takes_one_color_and_the_number_follows_the_picture() {
+        use crate::test_util::logos;
+        let mut h = logos::harness(&logos::badge());
+        h.st.open_wizard();
+        // The number of colors follows the picture until the user sets it:
+        // the badge has three colors, and two when the white goes.
+        let w = h.st.wizard.as_mut().unwrap();
+        assert_eq!((w.colors, w.auto_colors), (3, true));
+        w.connected = false;
+        w.remove_at(100, 100);
+        assert_eq!(w.colors, 2);
+        w.undo();
+        assert_eq!(w.colors, 3);
+        w.colors = 7;
+        w.step = Step::Simplify;
+        // The owner's report of 2026-12-10: the field did not take 1.
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let frame = |st: &mut AppState, events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1400.0, 900.0))),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| window(ui.ctx(), st));
+            out.textures_delta.clear();
+            out
+        };
+        frame(&mut h.st, vec![]);
+        let out = frame(&mut h.st, vec![]);
+        let update = out.platform_output.accesskit_update.expect("the screen reader tree");
+        let field = update
+            .nodes
+            .iter()
+            .find(|(_, n)| n.numeric_value() == Some(7.0))
+            .map(|(_, n)| n)
+            .expect("the Colors field");
+        assert_eq!(field.min_numeric_value(), Some(1.0));
+        let b = field.bounds().unwrap();
+        let at = pos2(((b.x0 + b.x1) / 2.0) as f32, ((b.y0 + b.y1) / 2.0) as f32);
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frame(&mut h.st, vec![egui::Event::PointerMoved(at), button(true)]);
+        frame(&mut h.st, vec![button(false)]);
+        frame(&mut h.st, vec![egui::Event::Text("1".into())]);
+        frame(
+            &mut h.st,
+            vec![egui::Event::Key {
+                key: egui::Key::Enter,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        );
+        frame(&mut h.st, vec![]);
+        let w = h.st.wizard.as_mut().unwrap();
+        assert_eq!((w.colors, w.auto_colors), (1, false));
+        assert_eq!(w.reduced().palette.len(), 1);
+        // A number that the user set stays when the picture changes.
+        w.remove_at(100, 100);
+        assert_eq!(w.colors, 1);
     }
 }

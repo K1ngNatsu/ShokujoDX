@@ -39,6 +39,18 @@ stays stitches, and a short column at the end of another column is a
 column of its own. The right-click menu of a stitch object has
 **Recognize Objects**.
 
+**Picture tools for logos.** A logo with a clear background (a PNG
+file) goes through **Picture to Design**: the box of **Cut out
+subject** keeps all of the art in it, and **Remove the edge color**
+removes nothing when the edges are clear. Before, a black logo was all
+removed, and the inner ring of a badge (the color of its outer ring) was
+left out. **Trace Picture** traces all of such a logo, in its main
+colors; before, it gave a few thin lines. The shades at the soft edges
+of a logo make no thin areas of their own. The wizard starts with the
+number of main colors of a logo, and the number of colors can be 1.
+**Click to Stitch** takes the area under the pointer, also when the
+grid or the guides snap and when the design is turned 90°.
+
 **Fixes.** On a network drive or in a folder that a cloud service keeps
 in step, each save asked if another program saved the file. The
 program now compares the contents of the file. **Merge colors** in the
