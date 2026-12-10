@@ -618,7 +618,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 match a.as_str() {
                     "--width" => bench.width_mm = v.max(5.0),
                     "--detail" => s.pixel_mm = v.max(0.05),
-                    "--colors" => s.colors = (v as usize).clamp(2, 32),
+                    "--colors" => s.colors = (v as usize).clamp(1, 32),
                     "--specks" => s.speck_mm2 = v,
                     "--smooth" => s.smooth = v as u32,
                     _ => s.denoise = v as u32,

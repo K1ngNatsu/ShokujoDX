@@ -476,10 +476,14 @@ pub fn run(p: &BenchPicture) -> Metrics {
     let mut colors: Vec<u16> = objs.iter().map(|o| o.color).collect();
     colors.sort_unstable();
     colors.dedup();
-    for o in objs {
+    // As the wizard adds them: the columns of a shape keep the direction
+    // of their route (ADR 0194).
+    let starts = emb_letter::satin_columns::route_starts(objs.iter().map(|o| &o.kind));
+    for (o, start) in objs.into_iter().zip(starts) {
         let id = d.add_object(threads[o.color as usize], o.kind);
         if let Some(o) = d.object_mut(id) {
             o.functions = smart::functions();
+            o.start = start;
         }
     }
     let plan = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default());

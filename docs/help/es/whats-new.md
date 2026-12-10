@@ -56,6 +56,16 @@ a los dos. **Clic
 para bordar** toma el área bajo el puntero, también cuando la cuadrícula
 o las guías se ajustan y cuando el diseño está girado 90°.
 
+**Imagen a diseño borda los satenes como A satén.** Un área de satén del
+asistente (una letra, una banda, una rama) es una columna para cada uno
+de sus trazos, en un orden con pocos cortes y con desplazamientos bajo
+las columnas, como **A satén** las hace de una forma. Antes, el
+asistente encontraba las columnas de una manera más antigua: más cortes
+(el logotipo negro de una prueba tenía 102, ahora 57) y uniones
+toscas. Las columnas de **A satén** también se bordan en el orden de su
+recorrido; antes, la primera columna podía bordarse en el otro sentido,
+con un salto y un corte en la forma.
+
 **Correcciones.** En una unidad de red o en una carpeta que un servicio
 en la nube sincroniza, cada vez que guardaba, el programa preguntaba si
 otro programa había guardado el archivo. Ahora el programa compara el

@@ -141,7 +141,11 @@ select the stitch: **Auto (satin if narrow)**, **Fill**, **Satin**,
 - **Overlap**: fills grow by half of this, so colors that touch overlap
   and no fabric shows between them.
 - **Auto satin up to**: Auto makes a satin of a long area narrower than
-  this.
+  this. A satin area sews as **To Satin** (**Artwork > Convert**) sews a
+  shape: one column
+  if one column sews it well, else a column for each stroke, in an order
+  with few trims and with travel under the columns. If the columns do not
+  cover the area, it is a fill.
 - **Details on top up to**: a small detail inside an area sews on top of
   it, and the area has no hole there.
 - **Small areas under**: Auto makes a smaller area a satin, or a run if

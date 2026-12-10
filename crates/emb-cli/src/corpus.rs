@@ -1005,8 +1005,14 @@ fn convert_strokes() -> Design {
             params: current.fill.clone(),
         };
         let made = emb_letter::satin_columns::convert(&fill, ConvertTo::Satin, &current, 0.0).expect("columns");
-        for kind in made {
-            d.add_object(thread, kind);
+        // The columns keep the direction of their route, as Convert gives
+        // them (ADR 0194).
+        let starts = emb_letter::satin_columns::route_starts(&made);
+        for (kind, start) in made.into_iter().zip(starts) {
+            let id = d.add_object(thread, kind);
+            if let Some(o) = d.object_mut(id) {
+                o.start = start;
+            }
         }
     }
     d

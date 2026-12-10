@@ -36,12 +36,20 @@
 //! satin, with any number of holes. The lines sew after all areas, on top
 //! of them; for the layers, they count as the last color. A long area of
 //! any color narrower than [`LINE_RUN_MAX_MM`] is a run too, in its place.
+//!
+//! ADR 0194: a satin area sews as Convert to Satin sews a shape
+//! (`emb_letter::satin_columns::convert`): one column if one column sews it
+//! well, else a column for each stroke with the steps of lettering from
+//! shapes (the split, the ends, the route with travel runs), if they cover
+//! the area. The objects of an area are in the order of their route; add
+//! them with the start points of `satin_columns::route_starts`, so the
+//! first column sews in the direction of its route.
 
 use std::collections::HashMap;
 
 use emb_geom::region::{self, Join, Region};
 use emb_geom::{BBox, Path, Point, Transform, math};
-use emb_model::{CurrentProperties, Functions, ObjectKind, Rgb, TrimMode, Underlay, VectorStyle};
+use emb_model::{ConvertTo, CurrentProperties, Functions, ObjectKind, Rgb, TrimMode, Underlay, VectorStyle};
 use image::{Rgba, RgbaImage, imageops::FilterType};
 
 use crate::autotrace::{self, Area, TraceSettings};
@@ -448,7 +456,12 @@ pub fn digitize_until(
                 let kinds = if a.width_px * mm_per_px < LINE_RUN_MAX_MM {
                     center_run(&a, mm_per_px, current)
                 } else {
-                    click::objects(&a.outer, &a.holes, ClickStitch::Satin, current)
+                    let c = columns(&a, current);
+                    if c.is_empty() {
+                        click::objects(&a.outer, &a.holes, ClickStitch::Satin, current)
+                    } else {
+                        c
+                    }
                 };
                 if !kinds.is_empty() {
                     lines.extend(kinds.into_iter().map(|kind| SmartObject { color: c, kind }));
@@ -664,7 +677,7 @@ fn area_objects(
     mm_per_px: f64,
     current: &CurrentProperties,
 ) -> Vec<ObjectKind> {
-    let satin = || click::objects(&a.outer, &a.holes, ClickStitch::Satin, current);
+    let satin = || columns(a, current);
     let small = a.pixels as f64 * mm_per_px * mm_per_px < spec.small_mm2;
     // A thin, long line of any color: a satin this narrow sews wider than
     // the line, so a run along its middle.
@@ -705,7 +718,7 @@ fn area_kinds(
     mm_per_px: f64,
     current: &CurrentProperties,
 ) -> Vec<ObjectKind> {
-    let satin = || click::objects(&a.outer, &a.holes, ClickStitch::Satin, current);
+    let satin = || columns(a, current);
     match how {
         SmartStitch::Artwork => vec![ObjectKind::Vector {
             path: a.path(),
@@ -734,6 +747,24 @@ fn area_kinds(
                 s
             }
         }
+    }
+}
+
+/// The satin columns of an area as Convert to Satin makes them (ADR 0189):
+/// one column if one sews the area well, else the columns of its strokes
+/// with the steps of lettering from shapes (the split, the ends, the route
+/// with travel runs), if they cover the area. Empty if no column sews it.
+fn columns(a: &Area, current: &CurrentProperties) -> Vec<ObjectKind> {
+    let fill = ObjectKind::Fill {
+        outer: a.outer.clone(),
+        holes: a.holes.clone(),
+        params: current.fill.clone(),
+    };
+    match emb_letter::satin_columns::convert(&fill, ConvertTo::Satin, current, 0.0) {
+        // An area is one region: a fill in the result is a region with no
+        // columns.
+        Some(made) if !made.iter().any(|k| matches!(k, ObjectKind::Fill { .. })) => made,
+        _ => Vec::new(),
     }
 }
 
@@ -1026,6 +1057,73 @@ mod tests {
         assert_eq!(choose_angle(10.0, &[0.0]), 40.0);
         assert_eq!(normal_deg(-90.0), 90.0);
         assert_eq!(normal_deg(135.0), -45.0);
+    }
+
+    #[test]
+    fn a_shape_of_strokes_sews_as_columns_with_no_trim() {
+        // The owner's request of 2026-12-10: the satins of the wizard come
+        // from the engine of Convert to Satin (ADR 0194). A T of strokes
+        // 3 mm wide (0.25 mm a pixel) is one area: its columns sew in the
+        // order of their route, with travel under the columns, and no trim.
+        let t = Transform::scale(0.25, 0.25);
+        let current = CurrentProperties::default();
+        let r = flat(120, 100, |x, y| {
+            let bar = (10..106).contains(&x) && (10..22).contains(&y);
+            let stem = (52..64).contains(&x) && (10..90).contains(&y);
+            (bar || stem).then_some([20, 40, 200])
+        });
+        let objs = digitize(&r, &t, &[ColorChoice::default()], &[0], &SmartSpec::default(), &current);
+        let satins = objs
+            .iter()
+            .filter(|o| matches!(o.kind, ObjectKind::Satin { .. }))
+            .count();
+        assert!(satins >= 2, "{objs:?}");
+        // A travel run of the route, under the column that sews after it.
+        assert!(
+            objs.iter().any(|o| matches!(o.kind, ObjectKind::Running { .. })),
+            "{objs:?}"
+        );
+        assert!(
+            objs.iter()
+                .all(|o| matches!(o.kind, ObjectKind::Satin { .. } | ObjectKind::Running { .. })),
+            "{objs:?}"
+        );
+        // Added as the wizard adds them: with the start points of the
+        // route and hidden travel.
+        let kinds: Vec<ObjectKind> = objs.iter().map(|o| o.kind.clone()).collect();
+        let starts = emb_letter::satin_columns::route_starts(&kinds);
+        let mut d = emb_model::Design::new("");
+        let thread = d.add_thread("t", r.palette[0]);
+        for (k, s) in kinds.into_iter().zip(starts) {
+            let id = d.add_object(thread, k);
+            let o = d.object_mut(id).unwrap();
+            o.start = s;
+            o.functions = functions();
+        }
+        let plan = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default());
+        let recs = &plan.stitches.records;
+        let stitch = |r: &emb_model::StitchRecord| r.kind == emb_model::StitchKind::Stitch;
+        let (first, last) = (
+            recs.iter().position(stitch).unwrap(),
+            recs.iter().rposition(stitch).unwrap(),
+        );
+        let trims = recs[first..last]
+            .iter()
+            .filter(|r| r.kind == emb_model::StitchKind::Trim)
+            .count();
+        assert_eq!(trims, 0);
+        // The columns stay in the T.
+        for o in &objs {
+            if let ObjectKind::Satin { geometry, .. } = &o.kind {
+                for p in geometry.rail_a.points().chain(geometry.rail_b.points()) {
+                    let (x, y) = (p.x / 0.25, p.y / 0.25);
+                    let near = |a: f64, b: f64, v: f64| v > a - 1.0 && v < b + 1.0;
+                    let in_bar = near(10.0, 106.0, x) && near(10.0, 22.0, y);
+                    let in_stem = near(52.0, 64.0, x) && near(10.0, 90.0, y);
+                    assert!(in_bar || in_stem, "{p:?}");
+                }
+            }
+        }
     }
 
     #[test]

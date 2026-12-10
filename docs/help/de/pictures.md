@@ -159,7 +159,11 @@ Reihenfolge. Die Einstellungen:
   Farben, die sich berühren, überlappen und kein Stoff dazwischen zu sehen
   ist.
 - **Auto-Satin bis**: Automatisch macht aus einer langen Fläche, die
-  schmaler ist, einen Satin.
+  schmaler ist, einen Satin. Eine Satinfläche wird so gestickt, wie
+  **Zu Satin** (**Grafik > Umwandeln**) eine Form stickt: eine Säule, wenn eine Säule sie
+  gut stickt, sonst eine Säule für jeden Strich, in einer Reihenfolge mit
+  wenigen Fadenschnitten und mit Verbindungsstichen unter den Säulen.
+  Wenn die Säulen die Fläche nicht bedecken, wird sie eine Füllung.
 - **Details oben bis**: Ein kleines Detail in einer Fläche wird
   obendrauf gestickt, und die Fläche hat dort kein Loch.
 - **Kleine Flächen unter**: Automatisch macht aus einer kleineren

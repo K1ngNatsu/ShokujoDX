@@ -1535,13 +1535,15 @@ impl Work {
     /// Also gives the stitches. `None` if the job stopped.
     fn stitch_picture(&mut self, objs: &[(Rgb, ObjectKind)]) -> Option<(RgbaImage, emb_model::StitchDesign)> {
         let mut d = Design::new("");
-        for (color, kind) in objs {
+        let starts = emb_letter::satin_columns::route_starts(objs.iter().map(|(_, k)| k));
+        for ((color, kind), start) in objs.iter().zip(starts) {
             let t = d.thread_for_color(*color);
             let id = d.add_object(t, kind.clone());
             if self.make == Make::Areas
                 && let Some(o) = d.object_mut(id)
             {
                 o.functions = smart::functions();
+                o.start = start;
             }
         }
         let stop = self.stop.clone();
@@ -1629,7 +1631,10 @@ impl AppState {
         let ids: Vec<ObjectId> = self.doc.edit(tr("Picture to Design"), |d| {
             let mut threads = std::collections::HashMap::new();
             let mut ids = Vec::new();
-            for (color, kind) in objs {
+            // The columns of a shape keep the direction of their route
+            // (ADR 0194).
+            let starts = emb_letter::satin_columns::route_starts(objs.iter().map(|(_, k)| k));
+            for ((color, kind), start) in objs.into_iter().zip(starts) {
                 let t = *threads.entry(color).or_insert_with(|| {
                     let look = chart.as_ref().and_then(|c| {
                         picked
@@ -1658,6 +1663,7 @@ impl AppState {
                 let id = d.add_object(t, kind);
                 if areas && let Some(o) = d.object_mut(id) {
                     o.functions = smart::functions();
+                    o.start = start;
                 }
                 ids.push(id);
             }

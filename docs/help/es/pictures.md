@@ -151,7 +151,11 @@ ajustes:
 - **Superposición**: los rellenos crecen la mitad de esto, para que los
   colores que se tocan se superpongan y no se vea tela entre ellos.
 - **Satén automático hasta**: Automático hace un satén de un área
-  larga más estrecha que esto.
+  larga más estrecha que esto. Un área de satén se borda como
+  **A satén** (**Arte > Convertir**) borda una forma: una columna si una columna la
+  borda bien, si no, una columna para cada trazo, en un orden con pocos
+  cortes y con desplazamientos bajo las columnas. Si las columnas no
+  cubren el área, es un relleno.
 - **Detalles encima hasta**: un detalle pequeño dentro de un área se
   borda encima, y el área no tiene agujero allí.
 - **Áreas pequeñas de menos de**: Automático hace de un área más

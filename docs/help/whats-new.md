@@ -54,6 +54,15 @@ both.
 **Click to Stitch** takes the area under the pointer, also when the
 grid or the guides snap and when the design is turned 90°.
 
+**Picture to Design sews satins as To Satin does.** A satin area of the
+wizard (a letter, a band, a branch) is a column for each of its strokes,
+in an order with few trims and with travel under the columns, as **To
+Satin** makes them from a shape. Before, the wizard used an older way to
+find the columns: more trims (the black logo of a test had 102, now 57)
+and rough joints. The columns of **To Satin** also sew in the order of
+their route; before, the first column could sew the other way, with a
+jump and a trim in the shape.
+
 **Fixes.** On a network drive or in a folder that a cloud service keeps
 in step, each save asked if another program saved the file. The
 program now compares the contents of the file. **Merge colors** in the
