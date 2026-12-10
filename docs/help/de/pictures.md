@@ -213,7 +213,12 @@ Der Schritt zeigt die Zahlen des Ergebnisses und die **Prüfungen**: viele
 Fadenschnitte, sehr kleine Objekte, lange Stiche, Garn, das sich
 anhäuft, und zwei Farben, die fast gleich sind. Eine Prüfung kann eine
 Schaltfläche haben, die die Einstellungen ändert, um das Problem zu
-beheben. Klicken Sie dann auf **Fertig**: Die Objekte kommen in das
+beheben. Bei vielen Fadenschnitten entfernt die Schaltfläche die kleinen
+Flächen (kleiner als **Kleine Flächen unter**), wenn es viele gibt: Jede
+kleine Fläche wird einzeln gestickt, mit ihren Fadenschnitten. Bei einem
+Bild mit Text bietet der Assistent nicht weniger Detail an, weil die
+kleinen Buchstaben das Detail brauchen. Klicken Sie dann auf **Fertig**:
+Die Objekte kommen in das
 Design. **Die Objekte gruppieren** und **Das Hintergrundbild ausblenden**
 sind Optionen. Rückgängig nimmt alle Objekte zurück.
 

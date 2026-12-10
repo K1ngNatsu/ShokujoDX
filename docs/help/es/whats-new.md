@@ -93,6 +93,13 @@ letras (en una R, una P o una A) también vienen de la imagen. Antes, el
 detalle los perdía, así esas letras no se encontraban como texto, una
 línea de texto se partía y una A se bordaba como una forma llena.
 
+**Menos cortes en imágenes llenas.** Cuando **Imagen a diseño** hace
+muchos cortes y muchas áreas pequeñas, la comprobación del paso
+**Terminar** ofrece quitar las áreas pequeñas: cada una se borda aparte,
+con sus cortes. En un dibujo de diez colores, son un tercio menos de
+cortes. Antes, la comprobación ofrecía menos detalle, que hacía más áreas
+pequeñas y más cortes, y perdía las letras pequeñas de un logotipo.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.

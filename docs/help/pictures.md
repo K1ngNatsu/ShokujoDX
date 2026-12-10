@@ -191,7 +191,11 @@ Print the chart with **Specialty > Cross Stitch > Chart**.
 The step shows the numbers of the result and the **Checks**: many trims,
 very small objects, long stitches, thread that builds up, and two colors
 that are almost the same. A check can have a button that changes the
-settings to fix it. Then click **Finish**: the objects go into the
+settings to fix it. For many trims, the button removes the small areas
+(smaller than **Small areas under**) if there are many: each small area
+sews apart, with its trims. For a picture with text, the wizard does not
+offer less detail, because the small letters need the detail. Then
+click **Finish**: the objects go into the
 design. **Group the objects** and **Hide the backdrop picture** are
 options. Undo takes all the objects back.
 

@@ -58,6 +58,9 @@ const MAX_COLORS: usize = 16;
 /// Checks of the Finish step (P12 Milestone 2): more trims than this in
 /// the design are slow to sew.
 const MANY_TRIMS: usize = 30;
+/// For many trims, the Finish step offers to remove the small areas (under
+/// **Small areas under**) if there are at least this many (ADR 0199).
+const SMALL_AREAS: usize = 10;
 /// An object smaller than this on each side sews as a knot, mm.
 const TINY_MM: f64 = 1.0;
 /// A stitch longer than this can catch, mm.
@@ -1467,7 +1470,11 @@ impl Work {
                 self.auto_detail = false;
             }
             Fix::Detail(v) => {
+                // Specks grow with the pixels: with the specks of before, a
+                // coarser picture has more small areas and more trims (ADR
+                // 0199).
                 self.pixel_mm = v;
+                self.speck_mm2 = self.speck_mm2.max(smart::SPECK_PX * v * v);
                 self.auto_detail = false;
             }
             Fix::Merge(a, b) => {
@@ -1514,10 +1521,35 @@ impl Work {
         }
         let trims = s.trim_count();
         if trims > MANY_TRIMS {
+            // Small areas sew apart, each with its trims: the fix removes
+            // them, and keeps the detail of the thin parts. Less detail is
+            // for a picture with no small areas and no text, whose small
+            // letters it would lose (ADR 0199).
+            let specks = self.spec.small_mm2;
+            let small = objs
+                .iter()
+                .filter(|(_, k)| area_mm2(k).is_some_and(|a| a < specks))
+                .count();
+            let text = objs.iter().any(|(_, k)| matches!(k, ObjectKind::Lettering(_)));
             let coarser = self.pixel_mm * 1.5;
-            out.push(Check {
-                text: crate::i18n::fill("{} trims: slow to sew. Less detail makes fewer areas.", &[&trims]),
-                fix: (coarser <= 3.0).then_some(Fix::Detail(coarser)),
+            out.push(if specks > self.speck_mm2 && small >= SMALL_AREAS {
+                Check {
+                    text: crate::i18n::fill(
+                        "{} trims: slow to sew. {} small areas sew apart; without them there are fewer trims.",
+                        &[&trims, &small],
+                    ),
+                    fix: Some(Fix::Specks(specks)),
+                }
+            } else if !text && coarser <= 3.0 {
+                Check {
+                    text: crate::i18n::fill("{} trims: slow to sew. Less detail makes fewer areas.", &[&trims]),
+                    fix: Some(Fix::Detail(coarser)),
+                }
+            } else {
+                Check {
+                    text: crate::i18n::fill("{} trims: slow to sew.", &[&trims]),
+                    fix: None,
+                }
             });
         }
         let mut d = Design::new("");
@@ -1799,6 +1831,32 @@ fn stamp_marks(marks: &mut [Mark], w: u32, h: u32, st: &MarkStroke) {
             let t = i as f64 / n as f64;
             stamp(ax + (bx - ax) * t, ay + (by - ay) * t);
         }
+    }
+}
+
+/// The area of a fill or a satin column, mm² (`None` for other objects).
+fn area_mm2(kind: &ObjectKind) -> Option<f64> {
+    let ring_area = |pts: &[Point]| emb_geom::region::ring_signed_area(pts).abs();
+    let rings = |p: &emb_geom::Path| -> f64 { p.flatten(0.05).iter().map(|l| ring_area(&l.points)).sum() };
+    match kind {
+        ObjectKind::Fill { outer, holes, .. } => Some(rings(outer) - holes.iter().map(rings).sum::<f64>()),
+        ObjectKind::Satin { geometry, .. } => {
+            let a: Vec<Point> = geometry
+                .rail_a
+                .flatten(0.05)
+                .into_iter()
+                .flat_map(|l| l.points)
+                .collect();
+            let b: Vec<Point> = geometry
+                .rail_b
+                .flatten(0.05)
+                .into_iter()
+                .flat_map(|l| l.points)
+                .collect();
+            let ring: Vec<Point> = a.into_iter().chain(b.into_iter().rev()).collect();
+            Some(ring_area(&ring))
+        }
+        _ => None,
     }
 }
 
@@ -3066,6 +3124,43 @@ mod tests {
     }
 
     #[test]
+    fn many_small_areas_that_sew_apart_get_the_fix_of_fewer_specks() {
+        // 48 dots of 3.1 mm², 8 mm apart, on a clear picture: each sews
+        // apart, with a trim (ADR 0199).
+        let img = RgbaImage::from_fn(640, 480, |x, y| {
+            let (fx, fy) = ((f64::from(x) + 0.5) * 0.1, (f64::from(y) + 0.5) * 0.1);
+            let (cx, cy) = ((fx / 8.0).floor() * 8.0 + 4.0, (fy / 8.0).floor() * 8.0 + 4.0);
+            if (fx - cx).hypot(fy - cy) < 1.0 {
+                Rgba([30, 30, 160, 255])
+            } else {
+                Rgba([0, 0, 0, 0])
+            }
+        });
+        let mut h = with_backdrop(emb_art::encode_png(&img).unwrap(), (640, 480), 64.0);
+        h.st.open_wizard();
+        let mut w = h.st.wizard.take().unwrap();
+        let current = CurrentProperties::default();
+        w.step = Step::Finish;
+        w.work.preview(Step::Finish, &current);
+        let checks = w.ready_checks(&current).expect("made with the stitch picture");
+        let trims = checks
+            .iter()
+            .find(|c| c.text.contains("trims: slow to sew"))
+            .unwrap_or_else(|| panic!("{checks:?}"));
+        // Larger specks, not less detail: the dots are larger than the
+        // specks of now and smaller than the specks of the fix.
+        let Some(Fix::Specks(v)) = trims.fix else {
+            panic!("{trims:?}");
+        };
+        assert!(
+            w.speck_mm2 < 3.1 && v == w.spec.small_mm2 && v > 3.2,
+            "{} {v}",
+            w.speck_mm2
+        );
+        assert!(trims.text.contains("48 small areas"), "{}", trims.text);
+    }
+
+    #[test]
     fn the_finish_step_checks_the_result_and_fixes_it() {
         let mut h = with_photo();
         h.st.open_wizard();
@@ -3100,12 +3195,17 @@ mod tests {
         );
         // The other fixes change their settings.
         w.apply(Fix::Specks(3.0));
+        assert_eq!(w.speck_mm2, 3.0);
+        // Less detail makes the specks larger with the pixels (ADR 0199).
         w.apply(Fix::Detail(0.6));
         w.apply(Fix::Overlap(0.1));
         w.apply(Fix::NoLayers);
         w.choices[0].stitch = SmartStitch::Satin;
         w.apply(Fix::SatinMax(5.0));
-        assert_eq!((w.speck_mm2, w.pixel_mm, w.spec.overlap_mm), (3.0, 0.6, 0.1));
+        assert_eq!(
+            (w.speck_mm2, w.pixel_mm, w.spec.overlap_mm),
+            (smart::SPECK_PX * 0.36, 0.6, 0.1)
+        );
         assert_eq!(w.spec.layer_max_mm2, 0.0);
         assert_eq!(w.choices[0].stitch, SmartStitch::Auto);
         // Photo stitch has no checks.

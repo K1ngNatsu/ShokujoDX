@@ -89,6 +89,13 @@ A) also come from the picture. Before, the detail lost them, so those
 letters were not found as text, a line of text broke into parts, and an
 A sewed as a solid shape.
 
+**Fewer trims in busy pictures.** When **Picture to Design** makes many
+trims and many small areas, the check on the **Finish** step offers to
+remove the small areas: each one sews apart, with its trims. On a
+drawing with ten colors, that is a third fewer trims. Before, the check
+offered less detail, which made more small areas and more trims, and
+lost the small letters of a logo.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.

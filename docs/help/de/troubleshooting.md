@@ -69,7 +69,9 @@ und ohne Fadenschnitt dorthin. Im Assistenten:
   einfarbigen Hintergrund gut.
 - **Vereinfachen:** Machen Sie die Flecken größer (**Flecken entfernen
   unter**), benutzen Sie weniger Detail (ein größeres **Detail (Größe
-  eines Pixels)**), oder benutzen Sie mehr **Ausgleichen**.
+  eines Pixels)**), oder benutzen Sie mehr **Ausgleichen**. Größere
+  Flecken helfen am meisten: Weniger Detail mit denselben Flecken kann
+  mehr kleine Flächen machen.
 - **Fertig:** Die Prüfungen zeigen die Fadenschnitte und die sehr kleinen
   Objekte, und eine Schaltfläche ändert die Einstellungen für Sie.
 

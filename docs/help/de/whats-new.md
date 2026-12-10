@@ -94,6 +94,14 @@ dem Bild. Vorher verlor das Detail sie, so wurden diese Buchstaben nicht
 als Text erkannt, eine Textzeile zerfiel in Teile, und ein A wurde als
 volle Form gestickt.
 
+**Weniger Fadenschnitte in vollen Bildern.** Wenn **Bild zu Design**
+viele Fadenschnitte und viele kleine Flächen macht, bietet die Prüfung im
+Schritt **Fertig** an, die kleinen Flächen zu entfernen: Jede wird
+einzeln gestickt, mit ihren Fadenschnitten. Bei einer Zeichnung mit zehn
+Farben ist das ein Drittel weniger Fadenschnitte. Vorher bot die Prüfung
+weniger Detail an, das mehr kleine Flächen und mehr Fadenschnitte machte
+und die kleinen Buchstaben eines Logos verlor.
+
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
 Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten

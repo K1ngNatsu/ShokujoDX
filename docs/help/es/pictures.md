@@ -204,7 +204,11 @@ esquema con **Especial > Punto de cruz > Gráfico**.
 El paso muestra los números del resultado y las **Comprobaciones**:
 muchos cortes, objetos muy pequeños, puntadas largas, hilo que se acumula
 y dos colores casi iguales. Una comprobación puede tener un botón que
-cambia los ajustes para corregirla. Después haga clic en **Terminar**: los
+cambia los ajustes para corregirla. Con muchos cortes, el botón quita las
+áreas pequeñas (menores que **Áreas pequeñas de menos de**) si hay muchas:
+cada área pequeña se borda aparte, con sus cortes. En una imagen con
+texto, el asistente no ofrece menos detalle, porque las letras pequeñas
+necesitan el detalle. Después haga clic en **Terminar**: los
 objetos entran en el diseño. **Agrupar los objetos** y **Ocultar la
 imagen de fondo** son opciones. Deshacer quita todos los objetos.
 
