@@ -72,6 +72,14 @@ letters that touched at the detail of before stay apart. **Lettering
 from Shapes** also takes satin columns: the columns of a letter (with the
 travel between them) become one letter.
 
+**Trace on small pictures.** **Trace Picture** keeps the shapes at a high
+**Smoothing**: a thin wall between two colors keeps its width, and a long
+straight side stays straight. Before, on a small icon, the walls became
+wavy and the sides curved. A badge or an icon with four clear corners
+keeps its frame or its plate: before, **Trace Picture** and **Picture to
+Design** took it as the background and left out all the art that touched
+it.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.

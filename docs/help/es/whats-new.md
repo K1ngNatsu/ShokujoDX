@@ -76,6 +76,14 @@ tocaban con el detalle de antes quedan separadas. **Letras desde formas**
 también toma columnas de satén: las columnas de una letra (con los
 desplazamientos entre ellas) pasan a ser una letra.
 
+**Calcar imágenes pequeñas.** **Calcar imagen** conserva las formas con un
+**Suavizado** alto: una pared fina entre dos colores conserva su ancho, y
+un lado recto largo sigue recto. Antes, en un icono pequeño, las paredes
+se ondulaban y los lados se curvaban. Una insignia o un icono con las
+cuatro esquinas transparentes conserva su marco o su placa: antes,
+**Calcar imagen** e **Imagen a diseño** lo tomaban como fondo y omitían
+todo el arte que lo tocaba.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.

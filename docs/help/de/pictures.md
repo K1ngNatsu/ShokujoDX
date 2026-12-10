@@ -58,10 +58,15 @@ Das Hintergrundbild wird nicht gestickt.
   einer Vektorform in ihrer Farbe (nicht der Hintergrund). **Glättung**
   legt fest, wie weit die Kurven von den Pixelkanten abweichen können;
   **Ecken** legt fest, welche Wendungen scharf bleiben; **Flächen
-  auslassen unter** überspringt kleine Flächen. Benutzen Sie dann **Grafik
-  > Umwandeln**, um aus den Formen Stickerei zu machen. Ein Bild mit einem
-  freien Hintergrund (ein PNG-Logo) hat keine Hintergrundfarbe: Seine
-  ganze Grafik wird nachgezeichnet, auch ein Teil, der den Rand berührt.
+  auslassen unter** überspringt kleine Flächen. Die Glättung behält die
+  Formen: Eine dünne Fläche (eine Linie oder eine Wand zwischen zwei
+  Farben) behält ihre Breite, und eine lange gerade Seite bleibt gerade.
+  Benutzen Sie dann **Grafik > Umwandeln**, um aus den Formen Stickerei zu
+  machen. Ein Bild mit einem freien Hintergrund (ein PNG-Logo) hat keine
+  Hintergrundfarbe: Seine ganze Grafik wird nachgezeichnet, auch ein Teil,
+  der den Rand berührt. Ein Abzeichen oder ein Symbol mit vier freien Ecken
+  (runde Ecken) hat auch keine Hintergrundfarbe: Sein Rahmen oder seine
+  Platte ist ein Teil der Grafik.
   Ein Logo hat seine Hauptfarben: Die Schattierungen an den weichen
   Kanten seiner Formen gehen in die Farbe daneben ein.
 - **Klicken und sticken**: Klicken Sie auf eine Farbfläche des Bilds. Sie
@@ -110,8 +115,8 @@ Entfernen Sie die Teile, die nicht gestickt werden dürfen:
   die Fläche, die ich klicke** oder **Diese Farbe überall**, mit einer
   **Toleranz**. **Die Randfarbe entfernen** entfernt die häufigste Farbe an
   den Rändern des Bilds: Es funktioniert nur bei einem einfarbigen
-  Hintergrund gut. Wenn die Hälfte des Rands oder mehr frei ist, entfernt
-  es nichts.
+  Hintergrund gut. Wenn die vier Ecken frei sind oder die Hälfte des
+  Rands oder mehr frei ist, entfernt es nichts.
 - **Von Hand**: der **Radierpinsel** und der **Wiederherstellungspinsel**,
   oder ein **Rechteck** oder **Lasso** mit **Innen löschen**, **Nur innen
   behalten** und **Innen wiederherstellen**.

@@ -53,10 +53,14 @@ The backdrop does not sew.
 - **Trace Picture**: each color area of the backdrop becomes a vector
   shape in its color (not the background). **Smoothing** sets how far
   the curves can go from the pixel edges; **Corners** sets which turns
-  stay sharp; **Leave out areas under** skips small areas. Then use
+  stay sharp; **Leave out areas under** skips small areas. The smoothing
+  keeps the shapes: a thin area (a line, or a wall between two colors)
+  keeps its width, and a long straight side stays straight. Then use
   **Artwork > Convert** to make embroidery of the shapes. A picture with
   a clear background (a PNG logo) has no background color: all of its
-  art traces, also a part that touches the edge. A logo has its main
+  art traces, also a part that touches the edge. A badge or an icon with
+  four clear corners (round corners) also has no background color: its
+  frame or its plate is a part of the art. A logo has its main
   colors: the shades at the soft edges of its shapes go into the color
   next to them.
 - **Click to Stitch**: click a color area of the picture. It becomes a
@@ -97,7 +101,8 @@ Remove the parts that must not sew:
 - **By Color**: click a color to remove it, **Only the area I click** or
   **This color everywhere**, with a **Tolerance**. **Remove the edge
   color** removes the most common color at the edges of the picture: it
-  works well on a plain background only. If half of the edge or more is
+  works well on a plain background only. If the four corners are clear,
+  or half of the edge or more is
   clear, it removes nothing.
 - **By hand**: the **Erase brush** and the **Restore brush**, or a
   **Box** or **Lasso** with **Erase inside**, **Keep only inside** and

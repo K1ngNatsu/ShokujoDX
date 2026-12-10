@@ -186,11 +186,18 @@ fn end_tangent(seq: &[Point], tol: f64, end: bool) -> Point {
 /// tangents come from the points near each end. Auto-trace (`emb_art`)
 /// uses this for the parts of an edge between two corners.
 pub fn fit_points(seq: &[Point], tol: f64, path: &mut Path) {
+    fit_points_with(seq, None, None, tol, path);
+}
+
+/// As [`fit_points`], with the unit tangent at the start (`start`) and the
+/// unit tangent back from the end (`end`) where they are given: a curve
+/// that continues a straight line in the direction of the line.
+pub fn fit_points_with(seq: &[Point], start: Option<Point>, end: Option<Point>, tol: f64, path: &mut Path) {
     if seq.len() < 2 {
         return;
     }
-    let t1 = end_tangent(seq, tol, false);
-    let t2 = end_tangent(seq, tol, true);
+    let t1 = start.unwrap_or_else(|| end_tangent(seq, tol, false));
+    let t2 = end.unwrap_or_else(|| end_tangent(seq, tol, true));
     fit(seq, t1, t2, tol, path);
 }
 

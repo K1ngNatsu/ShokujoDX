@@ -56,10 +56,14 @@ La imagen de fondo no se borda.
   una forma vectorial de su color (no el fondo). **Suavizado** define
   cuánto pueden alejarse las curvas de los bordes de los píxeles;
   **Esquinas** define qué giros quedan agudos; **Omitir zonas bajo** salta
-  las áreas pequeñas. Después use **Arte > Convertir** para crear bordado
+  las áreas pequeñas. El suavizado conserva las formas: un área fina (una
+  línea, o una pared entre dos colores) conserva su ancho, y un lado recto
+  largo sigue recto. Después use **Arte > Convertir** para crear bordado
   con las formas. Una imagen con un fondo transparente (un logotipo PNG)
   no tiene color de fondo: se calca todo su arte, también una parte que
-  toca el borde. Un logotipo tiene sus colores principales: los tonos de
+  toca el borde. Una insignia o un icono con las cuatro esquinas
+  transparentes (esquinas redondas) tampoco tiene color de fondo: su marco
+  o su placa es parte del arte. Un logotipo tiene sus colores principales: los tonos de
   los bordes suaves de sus formas pasan al color que tienen al lado.
 - **Clic para bordar**: haga clic en un área de color de la imagen. Pasa a
   ser un **Clic: relleno** (con sus agujeros), un **Relleno sin
@@ -105,7 +109,8 @@ Quite las partes que no deben bordarse:
   que hago clic** o **Este color en todas partes**, con una
   **Tolerancia**. **Quitar el color del borde** quita el color más
   frecuente en los bordes de la imagen: funciona bien solo con un fondo
-  liso. Si la mitad del borde o más es transparente, no quita nada.
+  liso. Si las cuatro esquinas son transparentes, o la mitad del borde o
+  más es transparente, no quita nada.
 - **A mano**: el **Pincel borrador** y el **Pincel de restaurar**, o una
   **Caja** o un **Lazo** con **Borrar dentro**, **Conservar solo dentro** y
   **Restaurar dentro**.

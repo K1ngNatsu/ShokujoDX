@@ -244,12 +244,16 @@ fn edge_pixels(w: u32, h: u32) -> Vec<(u32, u32)> {
 /// The most common color at the edge of the picture (4 bits for each
 /// channel, so grain does not split a color), as the mean of its pixels;
 /// the top counts 4, the sides 2, the bottom 1. `None` if the picture has
-/// no opaque pixel at the edge, or if half of the edge or more is clear:
-/// the background is clear already, and an opaque color that touches the
-/// edge is a part of the subject (a logo with a clear background; the
-/// owner's report of 2026-12-10).
+/// no opaque pixel at the edge, if half of the edge or more is clear, or if
+/// the four corner pixels are clear ([`round_corners`]): the background is
+/// clear already, and an opaque color that touches the edge is a part of
+/// the subject (a logo with a clear background, a badge or an icon with
+/// round corners; the owner's reports of 2026-12-10, ADR 0196).
 fn edge_color(img: &RgbaImage) -> Option<Lab> {
     let (w, h) = img.dimensions();
+    if round_corners(img) {
+        return None;
+    }
     let mut bins: BTreeMap<u16, ([u64; 3], u64)> = BTreeMap::new();
     let mut clear = 0;
     for (x, y) in edge_pixels(w, h) {
@@ -281,8 +285,21 @@ fn edge_color(img: &RgbaImage) -> Option<Lab> {
     Some(Lab::of(Rgb(mean(0), mean(1), mean(2))))
 }
 
-/// `true` if half of the edge of the picture or more is clear: it has no
-/// background color to remove (see [`remove_edges`]).
+/// `true` if the four corner pixels of the picture are clear: the art goes
+/// to the edge and has round corners (a badge in a frame, an icon on a
+/// plate), so the color at the edge is a part of it.
+fn round_corners(img: &RgbaImage) -> bool {
+    let (w, h) = img.dimensions();
+    w > 0
+        && h > 0
+        && [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]
+            .iter()
+            .all(|&(x, y)| !opaque(img.get_pixel(x, y)))
+}
+
+/// `true` if half of the edge of the picture or more is clear, or its four
+/// corners are: it has no background color to remove (see
+/// [`remove_edges`]).
 pub fn edges_are_clear(img: &RgbaImage) -> bool {
     let (w, h) = img.dimensions();
     w > 0 && h > 0 && edge_color(img).is_none() && edge_pixels(w, h).iter().any(|&(x, y)| !opaque(img.get_pixel(x, y)))
@@ -723,5 +740,20 @@ mod tests {
         }
         assert!(!edges_are_clear(&img));
         assert!(remove_edges(&mut img, DEFAULT_TOLERANCE) > 0);
+        // The same wall with four round corners is the plate of an icon or
+        // the frame of a badge (ADR 0196): it stays.
+        let mut img = picture();
+        let (w, h) = img.dimensions();
+        for (right, bottom) in [(false, false), (true, false), (false, true), (true, true)] {
+            for (x, y) in [(0, 0), (1, 0), (2, 0), (0, 1), (0, 2), (1, 1)] {
+                let x = if right { w - 1 - x } else { x };
+                let y = if bottom { h - 1 - y } else { y };
+                img.get_pixel_mut(x, y)[3] = 0;
+            }
+        }
+        let before = img.clone();
+        assert!(edges_are_clear(&img));
+        assert_eq!(remove_edges(&mut img, DEFAULT_TOLERANCE), 0);
+        assert_eq!(img, before);
     }
 }

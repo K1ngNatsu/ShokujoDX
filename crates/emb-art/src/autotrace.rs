@@ -11,11 +11,17 @@
 //!    node to the next are a chain; an edge loop with no node is a closed
 //!    chain.
 //! 3. **Smoothing.** Each chain is smoothed once. A turn of more than
-//!    `corner_deg` over a few pixels stays a sharp corner. Between two
-//!    corners, the middle points of the pixel sides are averaged over a few
-//!    pixels (this removes the steps of a slanted edge), and then the
-//!    fewest cubic curves that stay within `tolerance_px` of them are fitted
-//!    (the curve fit of `emb_geom::simplify`); a straight part becomes a line.
+//!    `corner_deg` over a few pixels stays a sharp corner. A long run of
+//!    pixel sides in one direction (a side of a square, the top of a large
+//!    letter) is a straight side: it stays a line, and the curves next to
+//!    it start in its direction (ADR 0196). Between these, the middle
+//!    points of the pixel sides are averaged over a few pixels (this
+//!    removes the steps of a slanted edge), and then the fewest cubic
+//!    curves that stay within the tolerance of the chain are fitted (the
+//!    curve fit of `emb_geom::simplify`); a straight part becomes a line.
+//!    The tolerance of a chain is `tolerance_px`, but at most a part of the
+//!    width of the narrower area beside it ([`WALL_SHARE`]): a thin area (a
+//!    wall between two areas, a line) keeps its width (ADR 0196).
 //! 4. **Rings.** Each area gets its outline and its holes from the smoothed
 //!    chains. Two areas that touch use the same chain (in opposite
 //!    directions), so traced areas have no gap and no overlap.
@@ -25,7 +31,7 @@
 
 use std::collections::HashMap;
 
-use emb_geom::simplify::{fit_loop, fit_points};
+use emb_geom::simplify::{fit_loop, fit_points_with};
 use emb_geom::{Path, PathCmd, Point, Transform, math};
 
 use crate::reduce::{NONE, Reduced};
@@ -38,6 +44,21 @@ const SMOOTH_REACH: usize = 4;
 const SMOOTH_PASSES: usize = 2;
 /// The area of a pixel that is in no area.
 const NO_AREA: u32 = u32::MAX;
+/// The tolerance of a chain is at most this part of the width of the
+/// narrower area beside it (the median of the widths of its pixels next to
+/// the chain, [`run_widths`]), so the two sides of a thin area move by at
+/// most this part of its width each...
+const WALL_SHARE: f64 = 0.15;
+/// ...but not less than this, in pixels.
+const MIN_TOLERANCE_PX: f64 = 0.2;
+/// A run of pixel sides in one direction is a straight side if it has this
+/// many sides or more...
+const FLAT_MIN: usize = 8;
+/// ...and this many times as many as the runs in the same direction next
+/// to it (the steps of a slanted edge are runs of about the same length)...
+const FLAT_RATIO: usize = 2;
+/// ...where a run next to it is after a step of at most this many sides.
+const STEP_MAX: usize = 2;
 
 /// Settings of [`trace`].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -372,10 +393,12 @@ pub fn trace_at(r: &Reduced, x: u32, y: u32, s: &TraceSettings) -> Option<Area> 
 
 /// The most common color on the edge of the picture: usually the
 /// background, which is not stitched. `None` if half of the edge or more
-/// is clear: the background is clear already (a logo with a clear
-/// background), and a color that touches the edge is a part of the art
-/// (the owner's report of 2026-12-10: the art of a black logo on a clear
-/// background was left out).
+/// is clear, or the four corner pixels are clear (the round corners of a
+/// badge or an icon whose art goes to the edge): the background is clear
+/// already, and a color that touches the edge is a part of the art (the
+/// owner's reports of 2026-12-10: the art of a black logo on a clear
+/// background was left out, and so was all the art of a badge in a black
+/// frame with round corners; ADR 0196).
 pub fn background(r: &Reduced) -> Option<u16> {
     let (w, h) = (i64::from(r.width), i64::from(r.height));
     let mut count: HashMap<u16, usize> = HashMap::new();
@@ -392,10 +415,13 @@ pub fn background(r: &Reduced) -> Option<u16> {
         }
     }
     let total: usize = count.values().sum();
+    let round = [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]
+        .iter()
+        .all(|&(x, y)| label(r, x, y) == NONE);
     count
         .into_iter()
         .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
-        .filter(|_| total > clear)
+        .filter(|_| total > clear && !round)
         .map(|(l, _)| l)
 }
 
@@ -455,6 +481,8 @@ struct Tracer<'a> {
     s: &'a TraceSettings,
     /// The smoothed chains by the key of their own direction.
     chains: HashMap<(u64, u64), Chain>,
+    /// The width at each pixel ([`run_widths`]).
+    widths: Vec<f32>,
 }
 
 impl<'a> Tracer<'a> {
@@ -464,7 +492,49 @@ impl<'a> Tracer<'a> {
             map,
             s,
             chains: HashMap::new(),
+            widths: run_widths(r),
         }
+    }
+
+    /// The tolerance of the chain through the lattice points `pts` (closed:
+    /// the last point goes back to the first): the tolerance of the
+    /// settings, but at most [`WALL_SHARE`] of the width of the narrower
+    /// area beside it.
+    fn tolerance(&self, pts: &[V], closed: bool) -> f64 {
+        let n = pts.len();
+        let steps = if closed { n } else { n.saturating_sub(1) };
+        let (w, h) = (i64::from(self.r.width), i64::from(self.r.height));
+        let width_at = |x: i64, y: i64| -> Option<f32> {
+            ((0..w).contains(&x) && (0..h).contains(&y))
+                .then(|| self.widths[(y * w + x) as usize])
+                .filter(|v| v.is_finite())
+        };
+        let (mut left, mut right) = (Vec::new(), Vec::new());
+        for i in 0..steps {
+            let (a, b) = (pts[i], pts[(i + 1) % n]);
+            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            // The pixel on the left of the step a→b (Y goes down) and the
+            // pixel on its right.
+            let (x0, y0) = (a.0.min(b.0), a.1.min(b.1));
+            let (l, r) = match (dx, dy) {
+                (1, 0) => ((x0, y0 - 1), (x0, y0)),
+                (-1, 0) => ((x0, y0), (x0, y0 - 1)),
+                (0, 1) => ((x0, y0), (x0 - 1, y0)),
+                _ => ((x0 - 1, y0), (x0, y0)),
+            };
+            left.extend(width_at(l.0, l.1));
+            right.extend(width_at(r.0, r.1));
+        }
+        let narrow = [left, right]
+            .into_iter()
+            .filter_map(|mut v| {
+                v.sort_by(f32::total_cmp);
+                v.get(v.len() / 2).copied()
+            })
+            .fold(f32::INFINITY, f32::min);
+        self.s
+            .tolerance_px
+            .min((WALL_SHARE * f64::from(narrow)).max(MIN_TOLERANCE_PX))
     }
 
     fn key(&self, v: V) -> u64 {
@@ -661,12 +731,15 @@ impl<'a> Tracer<'a> {
                 (pts.to_vec(), fwd)
             }
         };
-        let s = *self.s;
-        let chain = self
-            .chains
-            .entry(key)
-            .or_insert_with(|| smooth(&canon, closed, &s))
-            .clone();
+        let chain = match self.chains.get(&key) {
+            Some(c) => c.clone(),
+            None => {
+                let tol = self.tolerance(&canon, closed);
+                let c = smooth(&canon, closed, tol, self.s.corner_deg);
+                self.chains.insert(key, c.clone());
+                c
+            }
+        };
         // Same direction as the stored chain?
         let same = if closed {
             n <= 2
@@ -748,16 +821,32 @@ fn average(seq: &mut [Point], closed: bool) {
     }
 }
 
-/// Smooths a chain of lattice points (step 3 of the module notes).
-fn smooth(pts: &[V], closed: bool, s: &TraceSettings) -> Chain {
+/// Smooths a chain of lattice points (step 3 of the module notes) with the
+/// tolerance `tol` (pixels) and the corner angle `corner_deg`.
+fn smooth(pts: &[V], closed: bool, tol: f64, corner_deg: f64) -> Chain {
     let p: Vec<Point> = pts.iter().map(|&v| pt(v)).collect();
     let n = p.len();
-    let tol = s.tolerance_px.max(0.05);
-    let mid = |k: usize| p[k % n].lerp(p[(k + 1) % n], 0.5);
-    let mut fixed = corners(&p, closed, s.corner_deg);
+    let tol = tol.max(0.05);
+    let mut fixed = corners(&p, closed, corner_deg);
     let mut path = Path::new();
     if closed && fixed.is_empty() {
-        // A smooth loop through the middle points of all sides.
+        // A loop with a straight side starts at the start of its longest
+        // run of sides, so its straight sides are found as in an open
+        // piece; else it is a smooth loop through the middle points of all
+        // sides.
+        let longest = runs(&p, true).into_iter().max_by_key(|r| (r.1, std::cmp::Reverse(r.0)));
+        if let Some((start, _)) = longest {
+            let mut ring: Vec<Point> = (0..=n).map(|k| p[(start + k) % n]).collect();
+            if !flats(&ring).is_empty() {
+                ring[n] = ring[0];
+                piece(&ring, tol, &mut path);
+                return Chain {
+                    start: ring[0],
+                    cmds: path.cmds,
+                };
+            }
+        }
+        let mid = |k: usize| p[k % n].lerp(p[(k + 1) % n], 0.5);
         let mut seq: Vec<Point> = (0..n).map(mid).collect();
         average(&mut seq, true);
         seq.push(seq[0]);
@@ -778,22 +867,133 @@ fn smooth(pts: &[V], closed: bool, s: &TraceSettings) -> Chain {
         }
     }
     for w in fixed.windows(2) {
-        let (a, b) = (w[0], w[1]);
-        let mut seq = vec![p[a % n]];
-        seq.extend((a..b).map(mid));
-        seq.push(p[b % n]);
-        average(&mut seq, false);
-        let (s0, s1) = (seq[0], seq[seq.len() - 1]);
-        if seq.iter().all(|q| q.distance_to_segment(s0, s1) <= tol) {
-            path.cmds.push(PathCmd::LineTo(s1));
-        } else {
-            fit_points(&seq, tol, &mut path);
-        }
+        let part: Vec<Point> = (w[0]..=w[1]).map(|k| p[k % n]).collect();
+        piece(&part, tol, &mut path);
     }
     Chain {
         start: p[fixed[0] % n],
         cmds: path.cmds,
     }
+}
+
+/// The runs of sides in one direction of the lattice points `p` (closed:
+/// the last point goes back to the first): the index of the first point of
+/// each run and its number of sides. In a closed chain, a run over the
+/// first point is one run if the first run does not start there.
+fn runs(p: &[Point], closed: bool) -> Vec<(usize, usize)> {
+    let n = p.len();
+    let sides = if closed { n } else { n.saturating_sub(1) };
+    let dir = |k: usize| p[(k + 1) % n] - p[k];
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    for k in 0..sides {
+        match out.last_mut() {
+            Some(r) if dir(k) == dir(r.0) => r.1 += 1,
+            _ => out.push((k, 1)),
+        }
+    }
+    if closed && out.len() > 1 && dir(0) == dir(sides - 1) {
+        let first = out.remove(0);
+        if let Some(last) = out.last_mut() {
+            last.1 += first.1;
+        }
+    }
+    out
+}
+
+/// The straight sides of an open piece of lattice points `p`: the runs of
+/// [`FLAT_MIN`] sides or more that are [`FLAT_RATIO`] times as long as the
+/// runs in the same direction next to them (across a step of at most
+/// [`STEP_MAX`] sides; a run with no such run next to it ends at a turn).
+/// The index of the first and the last point of each, in order.
+fn flats(p: &[Point]) -> Vec<(usize, usize)> {
+    let r = runs(p, false);
+    let dir = |k: usize| p[k + 1] - p[k];
+    let near = |i: usize, back: bool| -> usize {
+        let (step, other) = if back {
+            (i.checked_sub(1), i.checked_sub(2))
+        } else {
+            (
+                Some(i + 1).filter(|&j| j < r.len()),
+                Some(i + 2).filter(|&j| j < r.len()),
+            )
+        };
+        match (step, other) {
+            (Some(s), Some(o)) if r[s].1 <= STEP_MAX && dir(r[o].0) == dir(r[i].0) => r[o].1,
+            _ => 0,
+        }
+    };
+    r.iter()
+        .enumerate()
+        .filter(|&(i, &(_, len))| len >= FLAT_MIN && len >= FLAT_RATIO * near(i, true).max(near(i, false)))
+        .map(|(_, &(start, len))| (start, start + len))
+        .collect()
+}
+
+/// Adds the curves of an open piece of lattice points `p` (between two
+/// corners, or a loop from the start of a straight side) to `path`: each
+/// straight side ([`flats`]) as a line, the parts between as smoothed
+/// curves that start and end in the direction of the straight sides next
+/// to them.
+fn piece(p: &[Point], tol: f64, path: &mut Path) {
+    let last = p.len() - 1;
+    let mut from = 0;
+    let mut along: Option<Point> = None;
+    for (a, b) in flats(p) {
+        let dir = (p[b] - p[a]).normalized();
+        if a > from {
+            curve(p, from, a, along, dir.map(|d| -d), tol, path);
+        }
+        path.cmds.push(PathCmd::LineTo(p[b]));
+        (from, along) = (b, dir);
+    }
+    if from < last {
+        curve(p, from, last, along, None, tol, path);
+    }
+}
+
+/// Adds the smoothed curve of the lattice points `p[a..=b]` to `path`
+/// (its pen is at `p[a]`): through the middle points of the sides between,
+/// averaged; one line if it stays within `tol` of it, else curves with
+/// the unit tangents `start` (at `p[a]`) and `end` (back from `p[b]`) where
+/// they are given.
+fn curve(p: &[Point], a: usize, b: usize, start: Option<Point>, end: Option<Point>, tol: f64, path: &mut Path) {
+    let mut seq = vec![p[a]];
+    seq.extend((a..b).map(|k| p[k].lerp(p[k + 1], 0.5)));
+    seq.push(p[b]);
+    average(&mut seq, false);
+    let (s0, s1) = (seq[0], seq[seq.len() - 1]);
+    if seq.iter().all(|q| q.distance_to_segment(s0, s1) <= tol) {
+        path.cmds.push(PathCmd::LineTo(s1));
+    } else {
+        fit_points_with(&seq, start, end, tol, path);
+    }
+}
+
+/// The width of the part of its color at each pixel: the shorter of its
+/// runs of pixels of its color in its row and in its column (a line at 45°
+/// is √2 times as wide as it is). A clear pixel has no width (infinite).
+fn run_widths(r: &Reduced) -> Vec<f32> {
+    let (w, h) = (r.width as usize, r.height as usize);
+    let mut out = vec![f32::INFINITY; w * h];
+    let mut line: Vec<usize> = Vec::new();
+    let rows = (0..h).map(|y| (y * w, 1, w));
+    let columns = (0..w).map(|x| (x, w, h));
+    for (first, step, len) in rows.chain(columns) {
+        line.clear();
+        line.extend((0..len).map(|i| first + i * step));
+        let mut a = 0;
+        while a < line.len() {
+            let l = r.labels[line[a]];
+            let b = (a..line.len()).find(|&i| r.labels[line[i]] != l).unwrap_or(line.len());
+            if l != NONE {
+                for &k in &line[a..b] {
+                    out[k] = out[k].min((b - a) as f32);
+                }
+            }
+            a = b;
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -855,6 +1055,69 @@ mod tests {
         let areas = trace(&r, &TraceSettings::default());
         let traced = areas.iter().find(|a| a.color == 2).unwrap();
         assert_eq!(traced.width_px, w);
+    }
+
+    /// An icon 120 px wide (the owner's test icons of 2026-12-10, ADR
+    /// 0196): a red plate with round corners (clear outside them), a white
+    /// wall 6 px wide with round corners in it, and red inside the wall.
+    fn icon() -> Reduced {
+        // In the rounded square from `inset` to 120 - `inset` with corners
+        // of `radius`.
+        let inside = |x: u32, y: u32, inset: f64, radius: f64| {
+            let (x, y) = (f64::from(x) + 0.5, f64::from(y) + 0.5);
+            let (lo, hi) = (inset + radius, 120.0 - inset - radius);
+            let (dx, dy) = ((lo - x).max(x - hi).max(0.0), (lo - y).max(y - hi).max(0.0));
+            x > inset && x < 120.0 - inset && y > inset && y < 120.0 - inset && dx * dx + dy * dy < radius * radius
+        };
+        picture(120, 120, |x, y| {
+            if !inside(x, y, 0.0, 18.0) {
+                None
+            } else if inside(x, y, 12.0, 12.0) && !inside(x, y, 18.0, 6.0) {
+                Some(0)
+            } else {
+                Some(1)
+            }
+        })
+    }
+
+    /// The largest distance of the points of `ring` near the middle of its
+    /// top side (x from 30 to 90, y under 60) from the line y = `y`.
+    fn top_off(ring: &Path, y: f64) -> f64 {
+        ring.flatten(0.01)
+            .iter()
+            .flat_map(|pl| pl.points.clone())
+            .filter(|p| (30.0..90.0).contains(&p.x) && p.y < 60.0)
+            .map(|p| (p.y - y).abs())
+            .fold(0.0, f64::max)
+    }
+
+    #[test]
+    fn high_smoothing_keeps_straight_sides_and_walls() {
+        let r = icon();
+        // The four corners are clear: the plate is the art, not the
+        // background.
+        assert_eq!(background(&r), None);
+        let s = TraceSettings {
+            tolerance_px: 3.0,
+            ..TraceSettings::default()
+        };
+        let areas = trace(&r, &s);
+        let plate = areas
+            .iter()
+            .find(|a| a.color == 1 && a.pixels > 5000)
+            .expect("the plate");
+        let wall = areas.iter().find(|a| a.color == 0).expect("the wall");
+        // The sides stay straight (they bowed by up to 3 px), and the wall
+        // keeps its width of 6 px.
+        assert!(top_off(&plate.outer, 0.0) < 0.3, "{}", top_off(&plate.outer, 0.0));
+        assert!(top_off(&wall.outer, 12.0) < 0.3, "{}", top_off(&wall.outer, 12.0));
+        assert_eq!(wall.holes.len(), 1);
+        assert!(top_off(&wall.holes[0], 18.0) < 0.3, "{}", top_off(&wall.holes[0], 18.0));
+        // The round corners stay curves.
+        assert!(wall.outer.cmds.iter().any(|c| matches!(c, PathCmd::CubicTo(..))));
+        // The wall is as large as its pixels.
+        let e = (area(wall) - wall.pixels as f64).abs() / wall.pixels as f64;
+        assert!(e < 0.03, "{e}");
     }
 
     #[test]

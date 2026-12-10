@@ -76,6 +76,14 @@ Detail von vorher berührten. **Schrift aus Formen** nimmt auch
 Satinsäulen: Die Säulen eines Buchstabens (mit den Verbindungen
 zwischen ihnen) werden ein Buchstabe.
 
+**Nachzeichnen kleiner Bilder.** **Bild nachzeichnen** behält die Formen
+bei einer hohen **Glättung**: Eine dünne Wand zwischen zwei Farben behält
+ihre Breite, und eine lange gerade Seite bleibt gerade. Vorher wurden bei
+einem kleinen Symbol die Wände wellig und die Seiten krumm. Ein Abzeichen
+oder ein Symbol mit vier freien Ecken behält seinen Rahmen oder seine
+Platte: Vorher nahmen **Bild nachzeichnen** und **Bild zu Design** ihn als
+Hintergrund und ließen die ganze Grafik aus, die ihn berührte.
+
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
 Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten
