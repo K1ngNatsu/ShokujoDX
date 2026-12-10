@@ -54,13 +54,23 @@ where they must be, and 274 stitches that crossed the stitch before them.
    stitches turned in a short length, with a clear line where the turn
    started). Round a corner, the outside rail is longer than the inside
    rail by about the width times the tangent of half the turn (at most
-   `MAX_MITER`). The turn starts where the inside rail is `TURN_SPREAD`
+   `MAX_MITER`). The turn starts where the inside rail is `corner_turn`
    (1.5) times that length from the corner, on each side of it. Along the
    turn, the outside rail goes at most 1 + 1 / 1.5 times as far as the
    inside rail, at the same rate all along, so the density stays almost
    the same. At a right angle of a 3 mm border, the turn starts 4.5 mm
    from the inside corner. A longer turn (2 or 3 times) was tried: the
    stitches lean along most of a side, as before this ADR.
+
+   The value is a setting of each border (the owner's request of
+   2026-12-10): `LineBorder::corner_turn`, from 0 to `MAX_TURN` (4),
+   with `DEFAULT_TURN` (1.5). The properties of a line with a width show
+   it as the **Corner turn** slider under **Corners**, for mitre corners
+   only. With 0 the stitches turn at the corner (several rungs go into
+   the inside corner). A file does not keep the default, so the files of
+   earlier versions read as before. The Ink/Stitch writer warns for a
+   value that is not the default (Ink/Stitch turns the stitches of a
+   column in its own way).
 5. **Order.** The rungs are put in order along rail A, and the longest
    chain of them that goes on along rail B is kept (a rung round the
    start of the rings goes back, and one bad rung does not stop the

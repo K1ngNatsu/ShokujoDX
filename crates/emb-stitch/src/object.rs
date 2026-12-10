@@ -555,7 +555,7 @@ fn border_runs(lines: &[Polyline], border: &LineBorder, entry: Point, exit: Opti
         // A closed line with mitre corners (a border round a shape) has
         // rails at exactly half the width from it (ADR 0192).
         let band = (border.corner == emb_model::Corner::Mitre)
-            .then(|| SatinGeometry::from_closed_centerline(path, border.width_mm))
+            .then(|| SatinGeometry::from_closed_centerline(path, border.width_mm, border.corner_turn))
             .flatten();
         let geometry = match band {
             Some(g) => g,
@@ -2049,6 +2049,45 @@ mod tests {
         }
         assert!(worst < 0.05, "a needle point {worst:.2} mm off the edge");
         assert_eq!(crossings, 0);
+    }
+
+    /// The corner turn of a border changes where its stitches turn before
+    /// a corner (ADR 0192), and no stitch crosses at any value.
+    #[test]
+    fn the_corner_turn_of_a_border_changes_its_stitches() {
+        let p = Point::new;
+        let square = vec![p(0.0, 0.0), p(30.0, 0.0), p(30.0, 30.0), p(0.0, 30.0)];
+        let sew = |turn: f64| -> Vec<Point> {
+            let mut border = LineBorder::new(4.0, emb_model::ColumnPattern::Satin);
+            border.column.pull_compensation_mm = 0.0;
+            border.column.underlay = emb_model::Underlay::None;
+            border.column.short_stitches = false;
+            border.corner_turn = turn;
+            let mut d = Design::new("t");
+            let t = d.add_thread("Black", emb_model::Rgb(0, 0, 0));
+            let id = d.add_object(
+                t,
+                ObjectKind::Running {
+                    path: emb_geom::Path::polygon(&square),
+                    params: RunningParams {
+                        border: Some(border),
+                        ..RunningParams::default()
+                    },
+                },
+            );
+            let s = stitch_object(d.object(id).unwrap(), square[0]).unwrap();
+            s.runs.iter().flat_map(|r| r.points.iter().copied()).collect()
+        };
+        let (soon, late) = (sew(3.0), sew(0.5));
+        assert_ne!(soon, late);
+        assert_eq!(sew(LineBorder::DEFAULT_TURN), sew(LineBorder::DEFAULT_TURN));
+        for points in [soon, late] {
+            let crossings = points
+                .windows(4)
+                .filter(|w| crate::satin::pairs_cross((w[0], w[1]), (w[2], w[3])))
+                .count();
+            assert_eq!(crossings, 0);
+        }
     }
 
     #[test]

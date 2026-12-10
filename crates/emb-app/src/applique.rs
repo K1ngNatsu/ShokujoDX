@@ -569,6 +569,7 @@ mod tests {
                             width_mm: 3.0,
                             column: Default::default(),
                             corner: Default::default(),
+                            corner_turn: emb_model::LineBorder::DEFAULT_TURN,
                         }),
                         ..Default::default()
                     },

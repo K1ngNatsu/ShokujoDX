@@ -61,7 +61,8 @@ column border of **Border Trace** keeps its width all the way round and
 follows the edge of the objects, also the small steps of a shape traced
 from a picture; before, its edges were rough and its stitches crossed.
 The same is true for a border of **Offsets** and for a closed line with
-a column outline.
+a column outline. Its stitches turn a little at a time before each
+corner, and its **Corner turn** setting sets where the turn starts.
 
 ## Version 0.7.1
 

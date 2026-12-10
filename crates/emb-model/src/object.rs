@@ -399,10 +399,6 @@ const CAP_COS: f64 = 0.707;
 /// [`SatinGeometry::from_centerline`] puts a rung at least this often, so
 /// the rails stay paired on curves.
 const RUNG_STEP_MM: f64 = 2.0;
-/// Round a corner of [`SatinGeometry::from_closed_centerline`], the
-/// stitches start to turn where the inside rail is this many times the
-/// extra length of the outside rail from the corner.
-const TURN_SPREAD: f64 = 1.5;
 /// [`SatinGeometry::from_closed_centerline`] puts a rung at each corner of a rail that turns
 /// more than this (the cosine of the turn, about 18°).
 const BAND_CORNER_COS: f64 = 0.95;
@@ -802,7 +798,7 @@ fn longest_chain(places: &[(f64, f64)]) -> Vec<(f64, f64)> {
 /// all go into the corner. The column has a pair of needle points at each
 /// rung, so only one rail has the steps: else a pattern with a large
 /// spacing (E stitch) gets its stitches nearer together.
-fn band_rungs(a: &RailPoints, b: &RailPoints, width: f64) -> Vec<(f64, f64)> {
+fn band_rungs(a: &RailPoints, b: &RailPoints, width: f64, turn: f64) -> Vec<(f64, f64)> {
     let (ca, cb) = (a.corners(width / 2.0), b.corners(width / 2.0));
     let mut rungs = Vec::new();
     // The rungs of the corners, with the length of the turn round each.
@@ -826,12 +822,12 @@ fn band_rungs(a: &RailPoints, b: &RailPoints, width: f64) -> Vec<(f64, f64)> {
             let rung = if a_first { (from.at[i], s) } else { (s, from.at[i]) };
             // Round a corner, the outside rail is longer than the inside
             // rail by about the width times the tangent of half the turn.
-            // The turn starts where the inside rail is `TURN_SPREAD` times
+            // The turn starts where the inside rail is `turn` times
             // that length from the corner, so along the turn the outside
-            // goes at most 1 + 1 / TURN_SPREAD times as far as the inside.
+            // goes at most 1 + 1 / turn times as far as the inside.
             let c = d0.zip(d1).map_or(1.0, |(d0, d1)| d0.dot(d1));
             let half_turn = ((1.0 - c) / (1.0 + c).max(1e-9)).sqrt().min(MAX_MITER);
-            turns.push((rung.0, rung.1, TURN_SPREAD * width * half_turn));
+            turns.push((rung.0, rung.1, turn * width * half_turn));
             rungs.push(rung);
         }
     }
@@ -1043,7 +1039,11 @@ impl SatinGeometry {
     /// `None` if the line is not one closed line with an area, or the area
     /// between the rails is not one ring (the line crosses itself, or the
     /// line moved in splits into parts, or moved out closes round a hole).
-    pub fn from_closed_centerline(center: &Path, width: f64) -> Option<SatinGeometry> {
+    ///
+    /// `turn` is [`LineBorder::corner_turn`]: the stitches start to turn
+    /// where the inside rail is `turn` times the extra length of the
+    /// outside rail from a corner (0: at the corner).
+    pub fn from_closed_centerline(center: &Path, width: f64, turn: f64) -> Option<SatinGeometry> {
         use emb_geom::region::{self, Join, Region};
         let lines = center.flatten(CENTERLINE_TOL_MM);
         let [line] = lines.as_slice() else {
@@ -1094,7 +1094,12 @@ impl SatinGeometry {
         let b = ring_from(&b, a[0]);
         let closed = |r: &[Point]| -> Vec<Point> { r.iter().chain(r.first()).copied().collect() };
         let (ra, rb) = (RailPoints::new(closed(&a)), RailPoints::new(closed(&b)));
-        let mut places = band_rungs(&ra, &rb, width.abs());
+        let turn = if turn.is_finite() {
+            turn.clamp(0.0, LineBorder::MAX_TURN)
+        } else {
+            LineBorder::DEFAULT_TURN
+        };
+        let mut places = band_rungs(&ra, &rb, width.abs(), turn);
         places.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.total_cmp(&y.1)));
         // A rung from corner to corner comes from each rail: one is used.
         places.dedup_by(|x, y| (x.0 - y.0).abs() < 1e-6 && (x.1 - y.1).abs() < 1e-6);
@@ -1288,6 +1293,16 @@ pub struct LineBorder {
     /// How the column goes round sharp corners of the line.
     #[serde(default, skip_serializing_if = "Corner::is_mitre")]
     pub corner: Corner,
+    /// Where the stitches start to turn before a mitre corner of a closed
+    /// line (ADR 0192): where the inside edge is this many times the extra
+    /// length of the outside edge from the corner. 0 turns the stitches at
+    /// the corner; a larger value starts the turn sooner and keeps the
+    /// density more even.
+    #[serde(
+        default = "LineBorder::default_turn",
+        skip_serializing_if = "LineBorder::is_default_turn"
+    )]
+    pub corner_turn: f64,
 }
 
 /// How a column of fixed width goes round a sharp corner of its line.
@@ -1310,13 +1325,30 @@ impl Corner {
 }
 
 impl LineBorder {
+    /// The default of [`LineBorder::corner_turn`]: along the turn, the
+    /// outside edge goes at most 1 + 1 / 1.5 times as far as the inside
+    /// edge. With 1 the stitches crowd into the inside corner; from 2 they
+    /// lean along most of a side (ADR 0192).
+    pub const DEFAULT_TURN: f64 = 1.5;
+    /// The largest [`LineBorder::corner_turn`].
+    pub const MAX_TURN: f64 = 4.0;
+
     /// A border of `width_mm` with the column type `pattern` and its default spacing.
     pub fn new(width_mm: f64, pattern: ColumnPattern) -> LineBorder {
         LineBorder {
             width_mm,
             column: SatinParams::with_pattern(pattern),
             corner: Corner::Mitre,
+            corner_turn: LineBorder::DEFAULT_TURN,
         }
+    }
+
+    fn default_turn() -> f64 {
+        LineBorder::DEFAULT_TURN
+    }
+
+    fn is_default_turn(turn: &f64) -> bool {
+        *turn == LineBorder::DEFAULT_TURN
     }
 }
 
@@ -2354,7 +2386,7 @@ mod tests {
     fn a_closed_line_has_rails_at_half_the_width_from_it() {
         let ring = stepped_ring();
         let line = Path::polygon(&ring);
-        let g = SatinGeometry::from_closed_centerline(&line, 3.0).expect("one ring each way");
+        let g = SatinGeometry::from_closed_centerline(&line, 3.0, LineBorder::DEFAULT_TURN).expect("one ring each way");
         for rail in [&g.rail_a, &g.rail_b] {
             for q in rail.points() {
                 let d = distance_to_ring(&ring, q);
@@ -2397,7 +2429,7 @@ mod tests {
             vec![p(0.0, 0.0), p(0.0, 20.0), p(20.0, 20.0), p(20.0, 0.0)],
         ] {
             let line = Path::polygon(&square);
-            let g = SatinGeometry::from_closed_centerline(&line, 4.0).unwrap();
+            let g = SatinGeometry::from_closed_centerline(&line, 4.0, LineBorder::DEFAULT_TURN).unwrap();
             let old = SatinGeometry::from_centerline(&line, 4.0);
             let (a, oa) = (g.rail_a.points().next().unwrap(), old.rail_a.points().next().unwrap());
             assert!(a.distance(oa) < 2.01, "{a:?} {oa:?}");
@@ -2434,26 +2466,45 @@ mod tests {
 
     /// Before a corner, the stitches start to turn a length of the side
     /// away (the owner's request of 2026-12-10): the rung before the rung
-    /// of the corner is `TURN_SPREAD` times the extra length of the outside
-    /// rail from the inside corner, so along the turn the outside goes at
-    /// most 1 + 1 / TURN_SPREAD times as far as the inside.
+    /// of the corner is `turn` times the extra length of the outside rail
+    /// from the inside corner, so along the turn the outside goes at most
+    /// 1 + 1 / `turn` times as far as the inside. With 0, the stitches turn
+    /// at the corner: more than one rung goes into the inside corner.
     #[test]
     fn a_closed_line_turns_its_stitches_before_a_corner() {
         let p = Point::new;
         let line = Path::polygon(&[p(0.0, 0.0), p(30.0, 0.0), p(30.0, 30.0), p(0.0, 30.0)]);
-        let g = SatinGeometry::from_closed_centerline(&line, 4.0).unwrap();
         let (inside, outside) = (p(28.0, 28.0), p(32.0, 32.0));
         let near = |q: Point| q.distance(inside) < q.distance(outside);
         let at = |r: &(Point, Point), q: Point| r.0.distance(q) < 0.01 || r.1.distance(q) < 0.01;
-        let k = g.rungs.iter().position(|r| at(r, inside) && at(r, outside)).unwrap();
-        // At a right angle, the outside rail is longer by the width.
-        let spread = TURN_SPREAD * 4.0;
-        for r in [&g.rungs[k - 1], &g.rungs[k + 1]] {
-            let (i, o) = if near(r.0) { (r.0, r.1) } else { (r.1, r.0) };
-            let (di, d_o) = (i.distance(inside), o.distance(outside));
-            assert!(di > spread - 0.01, "{r:?}");
-            assert!(d_o / di < 1.0 + 1.0 / TURN_SPREAD + 0.01, "{r:?}");
+        for turn in [0.5, LineBorder::DEFAULT_TURN, 3.0] {
+            let g = SatinGeometry::from_closed_centerline(&line, 4.0, turn).unwrap();
+            let k = g.rungs.iter().position(|r| at(r, inside) && at(r, outside)).unwrap();
+            // At a right angle, the outside rail is longer by the width.
+            let spread = turn * 4.0;
+            for r in [&g.rungs[k - 1], &g.rungs[k + 1]] {
+                let (i, o) = if near(r.0) { (r.0, r.1) } else { (r.1, r.0) };
+                let (di, d_o) = (i.distance(inside), o.distance(outside));
+                assert!(di > spread - 0.01, "{turn}: {r:?}");
+                assert!(d_o / di < 1.0 + 1.0 / turn + 0.01, "{turn}: {r:?}");
+            }
         }
+        let g = SatinGeometry::from_closed_centerline(&line, 4.0, 0.0).unwrap();
+        assert!(g.rungs.iter().filter(|r| at(r, inside)).count() > 1);
+    }
+
+    /// A border keeps its corner turn in a file; a border with the default
+    /// does not write it, and a border of an older file gets the default.
+    #[test]
+    fn a_border_keeps_its_corner_turn() {
+        let mut b = LineBorder::new(3.0, ColumnPattern::Satin);
+        let text = serde_json::to_string(&b).unwrap();
+        assert!(!text.contains("corner_turn"), "{text}");
+        let old: LineBorder = serde_json::from_str(r#"{"width_mm": 3.0}"#).unwrap();
+        assert_eq!(old.corner_turn, LineBorder::DEFAULT_TURN);
+        b.corner_turn = 2.5;
+        let back: LineBorder = serde_json::from_str(&serde_json::to_string(&b).unwrap()).unwrap();
+        assert_eq!(back.corner_turn, 2.5);
     }
 
     #[test]
@@ -2464,13 +2515,13 @@ mod tests {
             .move_to(p(0.0, 0.0))
             .line_to(p(20.0, 0.0))
             .line_to(p(20.0, 20.0));
-        assert!(SatinGeometry::from_closed_centerline(&open, 3.0).is_none());
+        assert!(SatinGeometry::from_closed_centerline(&open, 3.0, LineBorder::DEFAULT_TURN).is_none());
         // A line that crosses itself (a figure eight).
         let eight = Path::polygon(&[p(0.0, 0.0), p(20.0, 20.0), p(20.0, 0.0), p(0.0, 20.0)]);
-        assert!(SatinGeometry::from_closed_centerline(&eight, 3.0).is_none());
+        assert!(SatinGeometry::from_closed_centerline(&eight, 3.0, LineBorder::DEFAULT_TURN).is_none());
         // Too narrow: moved in, there is nothing left.
         let thin = Path::polygon(&[p(0.0, 0.0), p(30.0, 0.0), p(30.0, 2.0), p(0.0, 2.0)]);
-        assert!(SatinGeometry::from_closed_centerline(&thin, 3.0).is_none());
+        assert!(SatinGeometry::from_closed_centerline(&thin, 3.0, LineBorder::DEFAULT_TURN).is_none());
         // Moved in, a waist splits it in two.
         let waist = Path::polygon(&[
             p(0.0, 0.0),
@@ -2486,7 +2537,7 @@ mod tests {
             p(20.0, 20.0),
             p(0.0, 20.0),
         ]);
-        assert!(SatinGeometry::from_closed_centerline(&waist, 3.0).is_none());
+        assert!(SatinGeometry::from_closed_centerline(&waist, 3.0, LineBorder::DEFAULT_TURN).is_none());
     }
 
     /// A column made from a shape goes on to the ends of the shape beyond

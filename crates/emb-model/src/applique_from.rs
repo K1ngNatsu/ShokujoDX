@@ -440,6 +440,7 @@ mod tests {
                         width_mm: width,
                         column: Default::default(),
                         corner: Default::default(),
+                        corner_turn: LineBorder::DEFAULT_TURN,
                     }),
                     ..RunningParams::default()
                 },

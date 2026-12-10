@@ -106,6 +106,10 @@ gestickt wird:
 - **Ecken**: **Gehrung** (die Außenkante läuft in eine Spitze aus),
   **Gerade** (die Außenkante ist gerade abgeschnitten) oder **Überlappen**
   (die Säule endet, und eine neue beginnt über der Ecke).
+- **Eckendrehung** (Gehrungsecken einer geschlossenen Linie, zum Beispiel
+  einer Randkontur): wo die Stiche vor einer Ecke zu drehen beginnen. Mit
+  0 drehen sie an der Ecke; ein größerer Wert beginnt die Drehung früher
+  und hält die Dichte gleichmäßiger. Der Standardwert ist 1,5.
 - **Automatischer Sprung**: keine zusätzlichen Einstichpunkte in langen
   Stichen; Stiche, die länger sind, als die Maschine erlaubt, gehen als
   Sprünge.

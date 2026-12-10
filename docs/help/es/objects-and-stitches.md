@@ -105,6 +105,10 @@ columna de satén:
 - **Esquinas**: **Inglete** (el borde exterior acaba en punta), **Recto**
   (el borde exterior se corta recto) o **Solapar** (la columna termina y
   una nueva empieza sobre la esquina).
+- **Giro en esquinas** (esquinas en inglete de una línea cerrada, como un
+  trazado de borde): dónde empiezan a girar las puntadas antes de una
+  esquina. Con 0 giran en la esquina; un valor mayor empieza el giro antes
+  y mantiene la densidad más uniforme. El valor por defecto es 1,5.
 - **Salto automático**: sin puntos de aguja extra en las puntadas largas;
   las puntadas más largas de lo que permite la máquina van como saltos.
 - **Espaciado medido en**: en qué lugar a lo ancho de la columna se mide

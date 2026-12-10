@@ -65,6 +65,8 @@ und folgt der Kante der Objekte, auch den kleinen Stufen einer Form, die
 aus einem Bild nachgezeichnet wurde; vorher waren seine Kanten rau, und
 seine Stiche kreuzten sich. Dasselbe gilt für einen Rand von
 **Konturen** und für eine geschlossene Linie mit einer Säulenkontur.
+Seine Stiche drehen sich vor jeder Ecke nach und nach, und seine
+Einstellung **Eckendrehung** legt fest, wo die Drehung beginnt.
 
 ## Version 0.7.1
 

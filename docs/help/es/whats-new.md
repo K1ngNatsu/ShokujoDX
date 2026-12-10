@@ -64,7 +64,9 @@ de columna de **Trazado de borde** mantiene su ancho en todo el contorno y
 sigue el filo de los objetos, también los escalones pequeños de una forma
 trazada desde una imagen; antes, sus filos eran ásperos y sus puntadas se
 cruzaban. Lo mismo vale para un borde de **Desplazamientos** y para una
-línea cerrada con un contorno de columna.
+línea cerrada con un contorno de columna. Sus puntadas giran poco a poco
+antes de cada esquina, y su ajuste **Giro en esquinas** fija dónde empieza
+el giro.
 
 ## Versión 0.7.1
 

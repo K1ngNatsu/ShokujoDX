@@ -840,6 +840,10 @@ impl Writer<'_> {
             }
             if b.corner != emb_model::Corner::Mitre {
                 self.warn(Warning::Setting(text::tr("Corners")));
+            } else if b.corner_turn != emb_model::LineBorder::DEFAULT_TURN {
+                // Ink/Stitch turns the stitches of a column at corners in
+                // its own way.
+                self.warn(Warning::Setting(text::tr("Corner turn")));
             }
         } else {
             if p.motif.is_some() {

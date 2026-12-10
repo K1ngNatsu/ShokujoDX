@@ -597,6 +597,26 @@ fn scenes() -> Vec<Scene> {
         }
         st.focus_tab = Some(Tab::Properties);
     }));
+    // A closed line with a satin border: the corners and the corner turn
+    // (ADR 0192).
+    v.push(Scene::new("object properties border", View::Screen, |st, _| {
+        let thread = st.doc.design().threads[0].id;
+        let id = st.doc.edit("Border", |d| {
+            let p = emb_geom::Point::new;
+            d.add_object(
+                thread,
+                emb_model::ObjectKind::Running {
+                    path: emb_geom::Path::polygon(&[p(-30.0, 40.0), p(30.0, 40.0), p(30.0, 80.0), p(-30.0, 80.0)]),
+                    params: emb_model::RunningParams {
+                        border: Some(emb_model::LineBorder::new(4.0, emb_model::ColumnPattern::Satin)),
+                        ..Default::default()
+                    },
+                },
+            )
+        });
+        st.selection.set(id);
+        st.focus_tab = Some(Tab::Properties);
+    }));
     // A band of a column of bands, with a lean (ADR 0171).
     v.push(Scene::new("object properties band", View::Screen, |st, _| {
         let threads: Vec<_> = st.doc.design().threads.iter().take(2).map(|t| t.id).collect();
