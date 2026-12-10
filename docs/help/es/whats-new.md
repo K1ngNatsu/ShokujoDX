@@ -61,7 +61,7 @@ asistente (una letra, una banda, una rama) es una columna para cada uno
 de sus trazos, en un orden con pocos cortes y con desplazamientos bajo
 las columnas, como **A satén** las hace de una forma. Antes, el
 asistente encontraba las columnas de una manera más antigua: más cortes
-(el logotipo negro de una prueba tenía 102, ahora 57) y uniones
+(el logotipo negro de una prueba tenía 102, ahora 52) y uniones
 toscas. Las columnas de **A satén** también se bordan en el orden de su
 recorrido; antes, la primera columna podía bordarse en el otro sentido,
 con un salto y un corte en la forma.

@@ -58,7 +58,7 @@ grid or the guides snap and when the design is turned 90°.
 wizard (a letter, a band, a branch) is a column for each of its strokes,
 in an order with few trims and with travel under the columns, as **To
 Satin** makes them from a shape. Before, the wizard used an older way to
-find the columns: more trims (the black logo of a test had 102, now 57)
+find the columns: more trims (the black logo of a test had 102, now 52)
 and rough joints. The columns of **To Satin** also sew in the order of
 their route; before, the first column could sew the other way, with a
 jump and a trim in the shape.

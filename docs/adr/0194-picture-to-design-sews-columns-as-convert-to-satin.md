@@ -30,6 +30,9 @@ A probe on the two logos of the owner's test, at the default detail
 | Black logo (letters) | 102 → 57 | 98.2 → 98.5 % | 30.4 → 30.5 % | 38 ms → 2.5 s |
 | Round badge | 81 → 66 | 100 → 100 % | 1.4 → 1.5 % | 49 → 193 ms |
 
+With the start points of the decision below, the trims are 52 and 60
+(`emb-cli bench`, the same settings).
+
 The joints of the letters are cleaner (one column through the R, smooth
 curves in the a and the c).
 

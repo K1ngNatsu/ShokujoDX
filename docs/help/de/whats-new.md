@@ -61,7 +61,7 @@ Assistenten (ein Buchstabe, ein Band, ein Ast) wird eine Säule für jeden
 ihrer Striche, in einer Reihenfolge mit wenigen Fadenschnitten und mit
 Verbindungsstichen unter den Säulen, so wie **Zu Satin** sie aus einer
 Form macht. Vorher fand der Assistent die Säulen auf eine ältere Art:
-mehr Fadenschnitte (das schwarze Logo eines Tests hatte 102, jetzt 57)
+mehr Fadenschnitte (das schwarze Logo eines Tests hatte 102, jetzt 52)
 und grobe Verbindungen. Die Säulen von **Zu Satin** sticken auch in der
 Reihenfolge ihres Wegs; vorher konnte die erste Säule in die andere
 Richtung sticken, mit einem Sprung und einem Fadenschnitt in der Form.
