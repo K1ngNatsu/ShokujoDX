@@ -96,6 +96,12 @@ drawing with ten colors, that is a third fewer trims. Before, the check
 offered less detail, which made more small areas and more trims, and
 lost the small letters of a logo.
 
+**More text in logos.** **Picture to Design** finds more text: a word of
+two letters next to a line of text of its color, and letters that touch
+(as "mm" in a bold name), which before were one shape too wide to be a
+letter. Such a name sewed as fans; now it sews as lettering. Letters with
+strokes wider than **Auto satin up to** stay fills, as before.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.

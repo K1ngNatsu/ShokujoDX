@@ -958,7 +958,7 @@ pub fn digitize_until(
     let find_text = |areas: &[Area]| {
         if spec.text {
             let eligible: Vec<bool> = areas.iter().map(&auto).collect();
-            text_lines(areas, &eligible, mm_per_px)
+            text_lines(areas, &eligible, mm_per_px, spec.satin_max_mm)
         } else {
             vec![None; areas.len()]
         }
@@ -1159,8 +1159,8 @@ const TEXT_MAX_MM: f64 = 60.0;
 /// a round blob is not)...
 const TEXT_STROKE_MAX: f64 = 0.35;
 /// ...and it is at most this many times as wide as high (one letter, or two
-/// that touch).
-const TEXT_WIDE_MAX: f64 = 2.0;
+/// that touch: two wide letters, as "mm", are almost three; ADR 0200).
+const TEXT_WIDE_MAX: f64 = 3.0;
 /// Two letters of a line overlap in height by at least this part of the
 /// lower one...
 const TEXT_OVERLAP: f64 = 0.5;
@@ -1171,8 +1171,17 @@ const TEXT_STROKE_RATIO: f64 = 1.8;
 /// ...and the gap between them is at most this part of the higher one (the
 /// space between two words).
 const TEXT_GAP: f64 = 0.8;
-/// A line of text has at least this many letters.
+/// A line of text has at least this many letters...
 const TEXT_MIN_LETTERS: usize = 3;
+/// ...or it is a word of this many letters (ADR 0200) in the color of a
+/// line of text of the picture...
+const TEXT_PAIR: usize = 2;
+/// ...whose bottoms are at most this part of the higher letter apart (on
+/// one baseline)...
+const TEXT_PAIR_BASELINE: f64 = 0.1;
+/// ...and whose strokes are at least this part of their height (not the
+/// thin lines of a drawing).
+const TEXT_PAIR_STROKE_MIN: f64 = 0.1;
 /// The letters of a line are on average at least this part of their height
 /// wide: parallel strokes (hatching) are not text.
 const TEXT_WIDE_MIN: f64 = 0.3;
@@ -1182,16 +1191,19 @@ const TEXT_MARK: f64 = 0.6;
 
 /// The lines of text in `areas` (in mm; only the `eligible` areas): for
 /// each area, the number of its line, or `None` if it is not a letter of a
-/// line (ADR 0195). A letter is an area of strokes ([`TEXT_MIN_MM`] to
-/// [`TEXT_MAX_MM`] high, [`TEXT_STROKE_MAX`], [`TEXT_WIDE_MAX`]); two
+/// line (ADR 0195, 0200). A letter is an area of strokes ([`TEXT_MIN_MM`]
+/// to [`TEXT_MAX_MM`] high, [`TEXT_STROKE_MAX`], [`TEXT_WIDE_MAX`]) at most
+/// `stroke_max_mm` wide (the widest satin: wider letters sew as fills); two
 /// letters of one color are neighbors on a line if their heights overlap
 /// ([`TEXT_OVERLAP`]), their sizes are near ([`TEXT_HEIGHT_RATIO`],
 /// [`TEXT_STROKE_RATIO`]) and the gap between them is small ([`TEXT_GAP`]);
 /// a chain of neighbors is a line if it has [`TEXT_MIN_LETTERS`] letters or
-/// more that are wide enough ([`TEXT_WIDE_MIN`]). Small areas over or
+/// more that are wide enough ([`TEXT_WIDE_MIN`]), or if it is a pair on one
+/// baseline in the color of such a line ([`TEXT_PAIR_BASELINE`],
+/// [`TEXT_PAIR_STROKE_MIN`]). Small areas over or
 /// under a letter of a line are its marks ([`TEXT_MARK`]). A line can
 /// curve (the text round a badge): each pair of neighbors is checked.
-fn text_lines(areas: &[Area], eligible: &[bool], mm_per_px: f64) -> Vec<Option<usize>> {
+fn text_lines(areas: &[Area], eligible: &[bool], mm_per_px: f64, stroke_max_mm: f64) -> Vec<Option<usize>> {
     struct Cand {
         i: usize,
         b: BBox,
@@ -1204,7 +1216,10 @@ fn text_lines(areas: &[Area], eligible: &[bool], mm_per_px: f64) -> Vec<Option<u
             let b = boxes[i]?;
             let (w, h) = (b.width(), b.height());
             let stroke = areas[i].width_px * mm_per_px;
-            ((TEXT_MIN_MM..=TEXT_MAX_MM).contains(&h) && stroke <= TEXT_STROKE_MAX * h && w <= TEXT_WIDE_MAX * h)
+            ((TEXT_MIN_MM..=TEXT_MAX_MM).contains(&h)
+                && stroke <= TEXT_STROKE_MAX * h
+                && stroke <= stroke_max_mm
+                && w <= TEXT_WIDE_MAX * h)
                 .then_some(Cand { i, b, stroke })
         })
         .collect();
@@ -1240,19 +1255,37 @@ fn text_lines(areas: &[Area], eligible: &[bool], mm_per_px: f64) -> Vec<Option<u
         let r = root(&mut parent, k);
         chains.entry(r).or_default().push(k);
     }
-    let mut chains: Vec<Vec<usize>> = chains.into_values().filter(|c| c.len() >= TEXT_MIN_LETTERS).collect();
-    chains.sort_by_key(|c| cands[c[0]].i);
-    let mut out = vec![None; areas.len()];
-    let mut n = 0;
-    for chain in chains {
-        let wide = chain
+    let wide_enough = |chain: &[usize]| {
+        chain
             .iter()
             .map(|&k| cands[k].b.width() / cands[k].b.height())
             .sum::<f64>()
-            / chain.len() as f64;
-        if wide < TEXT_WIDE_MIN {
-            continue;
-        }
+            / chain.len() as f64
+            >= TEXT_WIDE_MIN
+    };
+    let mut chains: Vec<Vec<usize>> = chains
+        .into_values()
+        .filter(|c| c.len() >= TEXT_PAIR && wide_enough(c))
+        .collect();
+    chains.sort_by_key(|c| cands[c[0]].i);
+    // A pair is a word only on the baseline, with the strokes of letters,
+    // and in the color of a line of text.
+    let line_colors: Vec<u16> = chains
+        .iter()
+        .filter(|c| c.len() >= TEXT_MIN_LETTERS)
+        .map(|c| areas[cands[c[0]].i].color)
+        .collect();
+    chains.retain(|c| {
+        let [a, b] = c[..] else { return true };
+        let (a, b) = (&cands[a], &cands[b]);
+        let h = a.b.height().max(b.b.height());
+        (a.b.max.y - b.b.max.y).abs() <= TEXT_PAIR_BASELINE * h
+            && [a, b].iter().all(|c| c.stroke >= TEXT_PAIR_STROKE_MIN * c.b.height())
+            && line_colors.contains(&areas[a.i].color)
+    });
+    let mut out = vec![None; areas.len()];
+    let mut n = 0;
+    for chain in chains {
         for &k in &chain {
             out[cands[k].i] = Some(n);
         }
@@ -2159,6 +2192,66 @@ mod tests {
         };
         let objs = digitize(&r, &to_mm, &choices, &order, &off, &current);
         assert!(objs.len() >= 5 && objs.iter().all(|o| !matches!(o.kind, ObjectKind::Lettering(_))));
+    }
+
+    /// The numbers of letters of the lettering objects of `digitize` with
+    /// the default choices, 0.25 mm a pixel, from the fewest.
+    fn letters_of(r: &Reduced, spec: &SmartSpec) -> Vec<usize> {
+        let choices = vec![ColorChoice::default(); r.palette.len()];
+        let order: Vec<u16> = (0..r.palette.len() as u16).collect();
+        let to_mm = Transform::scale(0.25, 0.25);
+        let mut counts: Vec<usize> = digitize(r, &to_mm, &choices, &order, spec, &CurrentProperties::default())
+            .iter()
+            .filter_map(|o| match &o.kind {
+                ObjectKind::Lettering(l) => Some(l.shapes.as_ref().map_or(0, |s| s.letters.len())),
+                _ => None,
+            })
+            .collect();
+        counts.sort_unstable();
+        counts
+    }
+
+    #[test]
+    fn short_words_and_wide_letters_are_text() {
+        // ADR 0200. Letters 6 mm high with strokes of 1 mm.
+        let black = [10, 10, 10];
+        let spec = SmartSpec::default();
+        // Two letters that touch ("mm": a comb of five stems, 2.5 times as
+        // wide as high) between an E and an L: a line of three letters.
+        // Before, the wide letter was not a letter, and the E and the L
+        // had no neighbor.
+        let comb = |x: u32, y: u32| (34..94).contains(&x) && (8..32).contains(&y) && (y < 12 || (x - 34) % 14 < 4);
+        let r = flat(140, 40, |x, y| {
+            let e = block_letters(x, y, 10, 8) && x < 26;
+            let l = (102..118).contains(&x) && block_letters(x - 44, y, 10, 8);
+            (e || comb(x, y) || l).then_some(black)
+        });
+        assert_eq!(letters_of(&r, &spec), [3]);
+        // A word of two letters (H, L) on the baseline of nothing else: not
+        // text, as the strokes of a drawing can be two such areas.
+        let pair = |x: u32, y: u32, drop: u32| {
+            (34..82).contains(&x) && block_letters(x, y.wrapping_sub(drop * u32::from(x >= 58)), 10, 50)
+        };
+        let r = flat(140, 90, |x, y| pair(x, y, 0).then_some(black));
+        assert!(letters_of(&r, &spec).is_empty());
+        // With a line of text of its color, it is a word.
+        let r = flat(140, 90, |x, y| {
+            (block_letters(x, y, 10, 8) || pair(x, y, 0)).then_some(black)
+        });
+        assert_eq!(letters_of(&r, &spec), [2, 5]);
+        // Not on one baseline (the L 2 mm lower): not a word.
+        let r = flat(140, 90, |x, y| {
+            (block_letters(x, y, 10, 8) || pair(x, y, 8)).then_some(black)
+        });
+        assert_eq!(letters_of(&r, &spec), [5]);
+        // Strokes wider than the widest satin sew as fills, not as lettering.
+        let narrow = SmartSpec {
+            satin_max_mm: 0.5,
+            ..spec
+        };
+        let r = flat(140, 40, |x, y| block_letters(x, y, 10, 8).then_some(black));
+        assert_eq!(letters_of(&r, &spec), [5]);
+        assert!(letters_of(&r, &narrow).is_empty());
     }
 
     #[test]

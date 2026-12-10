@@ -181,7 +181,10 @@ ajustes:
   largo de los trazos de cada letra, con pocos cortes. Después puede
   cambiarla como letras. Los agujeros pequeños de las letras (en una R,
   una P o una A) vienen de la imagen, también cuando son más pequeños que
-  el detalle.
+  el detalle. Una palabra de dos letras sobre una línea base también pasa
+  a ser letras, si la imagen tiene una línea de texto de su color. Dos
+  letras que se tocan (como «mm») son una letra. Las letras con trazos más
+  anchos que **Satén automático hasta** se bordan como rellenos.
 
 Con **Auto**, las áreas finas, largas y oscuras (los contornos de un
 dibujo) se bordan al final, como rectas o satenes estrechos. Las letras de

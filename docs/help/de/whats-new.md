@@ -102,6 +102,13 @@ Farben ist das ein Drittel weniger Fadenschnitte. Vorher bot die Prüfung
 weniger Detail an, das mehr kleine Flächen und mehr Fadenschnitte machte
 und die kleinen Buchstaben eines Logos verlor.
 
+**Mehr Text in Logos.** **Bild zu Design** findet mehr Text: ein Wort aus
+zwei Buchstaben neben einer Textzeile seiner Farbe, und Buchstaben, die
+sich berühren (wie „mm“ in einem fetten Namen), die vorher eine Form
+waren, zu breit für einen Buchstaben. Ein solcher Name wurde als Fächer
+gestickt; jetzt wird er als Schrift gestickt. Buchstaben mit Strichen,
+die breiter als **Auto-Satin bis** sind, bleiben Füllungen, wie vorher.
+
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
 Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten

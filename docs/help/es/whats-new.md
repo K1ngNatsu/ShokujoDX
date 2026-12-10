@@ -100,6 +100,13 @@ con sus cortes. En un dibujo de diez colores, son un tercio menos de
 cortes. Antes, la comprobación ofrecía menos detalle, que hacía más áreas
 pequeñas y más cortes, y perdía las letras pequeñas de un logotipo.
 
+**Más texto en los logotipos.** **Imagen a diseño** encuentra más texto:
+una palabra de dos letras junto a una línea de texto de su color, y
+letras que se tocan (como «mm» en un nombre en negrita), que antes eran
+una forma demasiado ancha para ser una letra. Un nombre así se bordaba
+en abanicos; ahora se borda como letras. Las letras con trazos más
+anchos que **Satén automático hasta** siguen siendo rellenos, como antes.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.

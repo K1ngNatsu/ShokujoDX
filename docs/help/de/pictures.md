@@ -189,7 +189,11 @@ Reihenfolge. Die Einstellungen:
   Striche jedes Buchstabens, mit wenigen Fadenschnitten. Sie können sie
   danach als Schrift ändern. Die kleinen Löcher der Buchstaben (in einem R,
   einem P oder einem A) kommen aus dem Bild, auch wenn sie kleiner als das
-  Detail sind.
+  Detail sind. Ein Wort aus zwei Buchstaben auf einer Grundlinie wird
+  auch Schrift, wenn das Bild eine Textzeile seiner Farbe hat. Zwei
+  Buchstaben, die sich berühren (wie „mm“), sind ein Buchstabe. Buchstaben
+  mit Strichen, die breiter als **Auto-Satin bis** sind, werden als
+  Füllungen gestickt.
 
 Mit **Auto** werden dünne, lange, dunkle Flächen (die Umrisse einer
 Zeichnung) zuletzt gestickt, als Steppstiche oder schmale Satins. Die
