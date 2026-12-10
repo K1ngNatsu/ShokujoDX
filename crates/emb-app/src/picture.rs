@@ -85,11 +85,13 @@ impl AppState {
     }
 
     /// A point in design mm as a pixel position of the backdrop picture.
+    /// The backdrop is in design coordinates, as the objects are: the canvas
+    /// turns both with the design rotation, so the rotation is not applied
+    /// here (ADR 0193).
     fn to_backdrop_px(&self, p: Point) -> Option<Point> {
         let b = self.doc.design().backdrop.as_ref()?;
         let s = f64::from(b.pixels.0) / b.width_mm;
-        let local = self.doc.design().rotation_transform().inverse()?.apply(p) - b.origin;
-        Some(local * s)
+        Some((p - b.origin) * s)
     }
 
     /// Crops the backdrop to the shape that the crop tool clicked (design
@@ -171,16 +173,11 @@ impl AppState {
     }
 
     /// The transform from pixels of the backdrop picture (`width` pixels
-    /// wide) to design mm.
+    /// wide) to design mm (with no design rotation, as [`Self::to_backdrop_px`]).
     fn backdrop_to_design(&self, width: u32) -> Option<Transform> {
-        let d = self.doc.design();
-        let b = d.backdrop.as_ref()?;
+        let b = self.doc.design().backdrop.as_ref()?;
         let s = b.width_mm / f64::from(width.max(1));
-        Some(
-            Transform::scale(s, s)
-                .then(Transform::translate(b.origin.x, b.origin.y))
-                .then(d.rotation_transform()),
-        )
+        Some(Transform::scale(s, s).then(Transform::translate(b.origin.x, b.origin.y)))
     }
 
     /// Auto-trace: each color area of the backdrop becomes a vector shape
@@ -729,5 +726,60 @@ mod tests {
         };
         assert_eq!(holes.len(), 1);
         assert!((flat_box(outer).width() - 40.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn the_picture_tools_follow_a_turned_design() {
+        // The canvas turns the backdrop with the design, as it turns the
+        // objects (ADR 0193): a click on the bar stitches the bar, the traced
+        // shapes lie on the picture, and a crop cuts the pixels it shows.
+        let mut h = with_logo();
+        h.st.doc.edit("Turn", |d| d.rotation = emb_model::Rotation::Deg90);
+        h.st.picture.click = ClickStitch::Satin;
+        h.st.click_stitch(Point::new(40.0, 15.0));
+        let d = h.st.doc.design();
+        let [o] = d.objects() else { panic!("{}", h.st.message) };
+        assert_eq!(d.thread(o.thread).unwrap().color, Rgb(0, 0, 200));
+        let bb = o.control_bbox().unwrap();
+        assert!(
+            bb.min.y > 12.5 && bb.max.y < 17.5 && bb.min.x < 27.0 && bb.max.x > 55.0,
+            "{bb:?}"
+        );
+        h.st.undo();
+        h.st.trace_backdrop();
+        let ring = vector_paths(h.st.doc.design())
+            .into_iter()
+            .find(|p| p.subpaths().len() == 2)
+            .expect("the ring");
+        let bb = flat_box(&ring);
+        assert!((bb.min.x - 2.5).abs() < 0.3 && (bb.min.y - 5.0).abs() < 0.3, "{bb:?}");
+        h.st.undo();
+        h.st.crop_backdrop(Tool::CropRect, &[Point::new(10.0, 5.0), Point::new(40.0, 25.0)]);
+        let b = h.st.doc.design().backdrop.clone().unwrap();
+        assert_eq!(b.pixels, (60, 40));
+        assert!(b.origin.distance(Point::new(10.0, 5.0)) < 1e-9, "{b:?}");
+    }
+
+    #[test]
+    fn click_to_stitch_takes_the_pixel_under_the_pointer() {
+        // With the snap to the grid on, a click on the bar stitches the bar:
+        // the point does not snap off it (ADR 0193).
+        let mut h = with_logo();
+        h.st.settings.snap_grid = true;
+        h.st.settings.grid_mm = 10.0;
+        h.st.picture.click = ClickStitch::Satin;
+        h.st.set_tool(Tool::ClickStitch);
+        h.frame(vec![]);
+        let p = Point::new(41.3, 16.4);
+        let at = h.screen(p);
+        let snapped = h.st.draw_target(&h.map(), at, false).at;
+        assert!(
+            !(13.0..17.0).contains(&snapped.y),
+            "the snap moves the point off the bar: {snapped:?}"
+        );
+        h.click(eframe::egui::PointerButton::Primary, at);
+        let d = h.st.doc.design();
+        let [o] = d.objects() else { panic!("{}", h.st.message) };
+        assert_eq!(d.thread(o.thread).unwrap().color, Rgb(0, 0, 200));
     }
 }

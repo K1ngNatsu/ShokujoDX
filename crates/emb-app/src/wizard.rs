@@ -296,11 +296,11 @@ pub struct Work {
     pub cross: CrossSpec,
     /// The grid of the cross stitch (its cells are not used).
     pub cross_grid: CrossStitch,
-    /// Where the backdrop is: its top-left corner, mm per work pixel, and
-    /// the design rotation.
+    /// Where the backdrop is: its top-left corner and mm per work pixel.
+    /// The design rotation is not applied: the backdrop and the objects are
+    /// both in design coordinates (ADR 0193).
     origin: Point,
     mm_per_px: f64,
-    rotation: Transform,
     cleaned: Option<(u64, Arc<RgbaImage>)>,
     content: Option<(u64, Arc<Content>)>,
     reduced: Option<(u64, Arc<Reduced>)>,
@@ -452,7 +452,6 @@ impl Wizard {
                 cross_grid: CrossStitch::new(d.hoop.center, emb_model::cross::DEFAULT_CELL_MM),
                 origin: b.origin,
                 mm_per_px,
-                rotation: d.rotation_transform(),
                 cleaned: None,
                 content: None,
                 reduced: None,
@@ -1172,7 +1171,6 @@ impl Work {
             .then(Transform::translate(self.origin.x - center.x, self.origin.y - center.y))
             .then(Transform::scale(f, f))
             .then(Transform::translate(center.x, center.y))
-            .then(self.rotation)
     }
 
     /// From pixels of the simplified picture to design mm.
