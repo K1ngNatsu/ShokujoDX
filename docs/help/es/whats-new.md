@@ -59,7 +59,12 @@ se cruzaban en una curva cerrada. **Guardar como** no escribe sobre el archivo d
 pestaña. La vista dividida de **Comparar 3D** se cierra con la × de su
 pestaña o con un segundo clic en **Comparar 3D**, y el lienzo recupera su
 aspecto. En la vista 3D, los destellos del hilo metálico siguen la torsión
-del hilo. Antes, con mucho zoom eran pequeños cuadrados blancos.
+del hilo. Antes, con mucho zoom eran pequeños cuadrados blancos. Un borde
+de columna de **Trazado de borde** mantiene su ancho en todo el contorno y
+sigue el filo de los objetos, también los escalones pequeños de una forma
+trazada desde una imagen; antes, sus filos eran ásperos y sus puntadas se
+cruzaban. Lo mismo vale para un borde de **Desplazamientos** y para una
+línea cerrada con un contorno de columna.
 
 ## Versión 0.7.1
 

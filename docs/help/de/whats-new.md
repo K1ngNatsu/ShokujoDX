@@ -60,7 +60,11 @@ vergleichen** schließt mit dem × ihres Tabs oder einem zweiten Klick auf
 **3D vergleichen**, und die Arbeitsfläche bekommt ihre Ansicht zurück.
 In der 3D-Ansicht liegen die Glanzpunkte von Metallgarn entlang der
 Drehung des Garns. Vorher waren sie bei großem Zoom kleine weiße
-Quadrate.
+Quadrate. Ein Säulenrand von **Randkontur** behält seine Breite rundherum
+und folgt der Kante der Objekte, auch den kleinen Stufen einer Form, die
+aus einem Bild nachgezeichnet wurde; vorher waren seine Kanten rau, und
+seine Stiche kreuzten sich. Dasselbe gilt für einen Rand von
+**Konturen** und für eine geschlossene Linie mit einer Säulenkontur.
 
 ## Version 0.7.1
 

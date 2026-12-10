@@ -56,7 +56,12 @@ a sharp bend. **Save As** does not write over the file
 of another tab. The split view of **Compare 3D** closes with the × of
 its tab or a second click of **Compare 3D**, and the canvas gets its look
 back. In the 3D view, the glints of metallic thread are along the twist
-of the thread. Before, at a large zoom they were small white squares.
+of the thread. Before, at a large zoom they were small white squares. A
+column border of **Border Trace** keeps its width all the way round and
+follows the edge of the objects, also the small steps of a shape traced
+from a picture; before, its edges were rough and its stitches crossed.
+The same is true for a border of **Offsets** and for a closed line with
+a column outline.
 
 ## Version 0.7.1
 

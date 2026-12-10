@@ -552,10 +552,15 @@ fn border_runs(lines: &[Polyline], border: &LineBorder, entry: Point, exit: Opti
     let mut needle = entry;
     let mut runs = Vec::new();
     for (i, path) in parts.iter().enumerate() {
-        let geometry = if cap {
-            SatinGeometry::from_centerline_capped(path, border.width_mm)
-        } else {
-            SatinGeometry::from_centerline(path, border.width_mm)
+        // A closed line with mitre corners (a border round a shape) has
+        // rails at exactly half the width from it (ADR 0192).
+        let band = (border.corner == emb_model::Corner::Mitre)
+            .then(|| SatinGeometry::from_closed_centerline(path, border.width_mm))
+            .flatten();
+        let geometry = match band {
+            Some(g) => g,
+            None if cap => SatinGeometry::from_centerline_capped(path, border.width_mm),
+            None => SatinGeometry::from_centerline(path, border.width_mm),
         };
         let last = i + 1 == parts.len();
         if let Some(points) = satin::satin(&geometry, &border.column, needle, if last { exit } else { None })
@@ -1979,6 +1984,71 @@ mod tests {
             .iter()
             .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), q| (a.min(q.y), b.max(q.y)));
         assert!(lo < -1.4 && hi > 1.4 && lo > -1.8 && hi < 1.8, "{lo} {hi}");
+    }
+
+    /// The report of 2026-12-09: the satin of a border trace round a logo
+    /// had rough edges. A closed line in small steps (the edge of a shape
+    /// traced from a picture) with a border of 3 mm: each needle point is
+    /// on an edge of the border, 1.5 mm from the line (before: up to 1.4 mm
+    /// off it), and no stitch crosses the stitch before it.
+    #[test]
+    fn a_closed_line_with_a_border_follows_it() {
+        let mut ring: Vec<Point> = Vec::new();
+        for i in 0..720 {
+            let t = f64::from(i) / 720.0 * std::f64::consts::TAU;
+            let r = 21.0 + 3.0 * (5.0 * t).sin() + 1.5 * (11.0 * t).cos();
+            let q = Point::new((r * t.cos() / 0.25).round() * 0.25, (r * t.sin() / 0.25).round() * 0.25);
+            if ring.last() != Some(&q) {
+                ring.push(q);
+            }
+        }
+        let mut border = LineBorder::new(3.0, emb_model::ColumnPattern::Satin);
+        border.column.pull_compensation_mm = 0.0;
+        border.column.underlay = emb_model::Underlay::None;
+        border.column.short_stitches = false;
+        let mut d = Design::new("t");
+        let t = d.add_thread("Black", emb_model::Rgb(0, 0, 0));
+        let id = d.add_object(
+            t,
+            ObjectKind::Running {
+                path: emb_geom::Path::polygon(&ring),
+                params: RunningParams {
+                    border: Some(border),
+                    ..RunningParams::default()
+                },
+            },
+        );
+        let s = stitch_object(d.object(id).unwrap(), ring[0]).unwrap();
+        let line: Vec<emb_geom::Polyline> = vec![Polyline {
+            points: ring.clone(),
+            closed: true,
+        }];
+        let from_line = |q: Point| -> f64 {
+            line[0]
+                .points
+                .iter()
+                .zip(line[0].points.iter().cycle().skip(1))
+                .map(|(a, b)| {
+                    let ab = *b - *a;
+                    let t = ((q - *a).dot(ab) / ab.length_sq().max(1e-12)).clamp(0.0, 1.0);
+                    q.distance(*a + ab * t)
+                })
+                .fold(f64::INFINITY, f64::min)
+        };
+        let mut worst: f64 = 0.0;
+        let mut crossings = 0;
+        for r in &s.runs {
+            for q in &r.points {
+                worst = worst.max((from_line(*q) - 1.5).abs());
+            }
+            for w in r.points.windows(4) {
+                if crate::satin::pairs_cross((w[0], w[1]), (w[2], w[3])) {
+                    crossings += 1;
+                }
+            }
+        }
+        assert!(worst < 0.05, "a needle point {worst:.2} mm off the edge");
+        assert_eq!(crossings, 0);
     }
 
     #[test]
