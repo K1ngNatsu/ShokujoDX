@@ -76,6 +76,11 @@ Detail von vorher berührten. **Schrift aus Formen** nimmt auch
 Satinsäulen: Die Säulen eines Buchstabens (mit den Verbindungen
 zwischen ihnen) werden ein Buchstabe.
 
+**Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
+Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
+Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten
+Design und Farbe.
+
 **Korrekturen.** Auf einem Netzlaufwerk oder in einem Ordner, den ein
 Cloud-Dienst abgleicht, fragte jedes Speichern, ob ein anderes Programm
 die Datei gespeichert hat. Das Programm vergleicht jetzt den Inhalt der

@@ -73,3 +73,20 @@ the translation files.
   `f1_over_a_window_opens_its_topic` checks that each topic exists.
 - A new label in a list needs `tr("…")` at the literal, or a line in
   `engine_texts` for a constant.
+
+## Amendment of 2026-12-10: a command on a second tab
+
+The owner looks for the fabric on the View tab first, when they change
+the background color. The View tab has a **Fabric** panel with the
+**Fabric** command and the **Background** color. They stay on Design >
+Fabric and Styles and on Color > Fabric Color, so the tutorials and the
+help keep their places. The panel is one column (the Fabric button, the
+Background color, No Background), because the View tab is wide: at 1920
+points in English, Filter stays open as before. A folded panel with no
+button shows the icon of the first command of its controls
+(`widgets::panel_icon`).
+
+- A command can be on a second tab where users look for it. Keep this
+  rare: the help of each tab lists the command again.
+- F1 over a command opens the help of the open tab when that tab has the
+  command, else of the first tab with it (`ribbon::tab_of`).

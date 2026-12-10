@@ -72,6 +72,10 @@ letters that touched at the detail of before stay apart. **Lettering
 from Shapes** also takes satin columns: the columns of a letter (with the
 travel between them) become one letter.
 
+**Fabric on the View tab.** **View > Fabric** has the **Fabric** command
+and the **Background** color, next to the other controls of the view. They
+stay on the Design and Color tabs too.
+
 **Fixes.** On a network drive or in a folder that a cloud service keeps
 in step, each save asked if another program saved the file. The
 program now compares the contents of the file. **Merge colors** in the

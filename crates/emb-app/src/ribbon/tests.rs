@@ -123,7 +123,7 @@ fn simple_mode_has_fewer_tabs_and_large_buttons() {
         for p in tab.panels_in(true) {
             for item in p.items {
                 match item {
-                    Large(c) => assert!(tab_of(*c).is_some(), "{c:?}"),
+                    Large(c) => assert!(tab_of(*c, tab).is_some(), "{c:?}"),
                     // The Help tab is the same in both modes.
                     Small(cs) if tab != RibbonTab::Help => panic!("small buttons in simple mode: {cs:?}"),
                     Small(_) => {}

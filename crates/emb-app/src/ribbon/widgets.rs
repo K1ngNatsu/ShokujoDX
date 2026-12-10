@@ -374,27 +374,36 @@ pub fn help_panels(tab: RibbonTab, ctx: &egui::Context) -> Vec<HelpPanel> {
         .collect()
 }
 
-/// The ribbon tab that has the command.
-pub fn tab_of(cmd: Cmd) -> Option<RibbonTab> {
-    RibbonTab::ALL.into_iter().find(|t| {
+/// The ribbon tab that has the command: `open` if it has it (a command can
+/// be on two tabs), else the first tab with it.
+pub fn tab_of(cmd: Cmd, open: RibbonTab) -> Option<RibbonTab> {
+    let has = |t: &RibbonTab| {
         t.panels().iter().any(|p| {
             p.items.iter().any(|item| match item {
                 Large(c) => *c == cmd,
                 Small(cs) | Custom(_, cs) => cs.contains(&cmd),
             })
         })
-    })
+    };
+    if has(&open) {
+        return Some(open);
+    }
+    RibbonTab::ALL.into_iter().find(has)
 }
 
-/// The icon of a panel: the icon of its first command.
+/// The icon of a panel: the icon of its first button, else of the first
+/// command of its other controls.
 pub(super) fn panel_icon(p: &Panel) -> Icon {
-    p.items
-        .iter()
-        .find_map(|item| match item {
-            Large(c) => Some(c.meta().0),
-            Small(cs) => cs.first().map(|c| c.meta().0),
-            Custom(..) => None,
+    let first = |custom: bool| {
+        p.items.iter().find_map(|item| match item {
+            Large(c) if !custom => Some(c.meta().0),
+            Small(cs) if !custom => cs.first().map(|c| c.meta().0),
+            Custom(_, cs) if custom => cs.first().map(|c| c.meta().0),
+            _ => None,
         })
+    };
+    first(false)
+        .or_else(|| first(true))
         .unwrap_or(Icon::Glyph(ph::DOTS_THREE))
 }
 

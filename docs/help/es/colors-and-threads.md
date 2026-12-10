@@ -76,7 +76,8 @@ muestran la tela en ese color. **Sin fondo** lo quita. El aspecto del hilo
 en 3D muestra la superficie de la tela del diseño (Diseño > Tela) en ese
 color. **Segundo color** (en el panel Hilos, bajo **Fondo**) da a la tela
 dos colores: los hilos claros de un denim, o la segunda fibra de una tela
-jaspeada. **Ninguno** le devuelve un solo color.
+jaspeada. **Ninguno** le devuelve un solo color. **Ver > Tela** también
+tiene el **Fondo**, con el comando **Tela**.
 
 ## La rueda de colores
 

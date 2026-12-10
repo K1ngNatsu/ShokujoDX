@@ -78,7 +78,8 @@ Stoff in dieser Farbe. **Kein Hintergrund** entfernt sie. Die 3D-Garnansicht
 zeigt die Oberfläche des Stoffs des Designs (Design > Stoff) in der Farbe.
 **Zweite Farbe** (im Bereich Garne, unter **Hintergrund**) gibt dem Stoff
 zwei Farben: die hellen Fäden eines Denims oder die zweite Faser eines
-Melange-Stoffs. **Keine** gibt ihm wieder eine Farbe.
+Melange-Stoffs. **Keine** gibt ihm wieder eine Farbe. **Ansicht > Stoff**
+hat auch den **Hintergrund**, mit dem Befehl **Stoff**.
 
 ## Der Farbkreis
 

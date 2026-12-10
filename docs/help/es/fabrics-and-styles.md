@@ -8,7 +8,7 @@ keywords: tela, entretela, recubrimiento, refuerzo, punto, camiseta, polo, forro
 
 ## La tela
 
-**Diseño > Tela** define la tela del diseño. La tela define la densidad,
+**Diseño > Tela** (también **Ver > Tela**) define la tela del diseño. La tela define la densidad,
 la compensación de tiro y la base de las puntadas de satén y de relleno, y
 la entretela y el recubrimiento de la hoja de trabajo. En el aspecto de
 hilo 3D, la tela muestra su superficie (su tejido, sus rizos o su grano a

@@ -76,6 +76,10 @@ tocaban con el detalle de antes quedan separadas. **Letras desde formas**
 también toma columnas de satén: las columnas de una letra (con los
 desplazamientos entre ellas) pasan a ser una letra.
 
+**Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
+el color de **Fondo**, junto a los otros controles de la vista. También
+siguen en las pestañas Diseño y Color.
+
 **Correcciones.** En una unidad de red o en una carpeta que un servicio
 en la nube sincroniza, cada vez que guardaba, el programa preguntaba si
 otro programa había guardado el archivo. Ahora el programa compara el
