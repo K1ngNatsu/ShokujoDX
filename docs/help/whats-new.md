@@ -109,6 +109,11 @@ no fabric color: such a thread shows little. Its button leaves the color
 out, so the fabric shows there (a white face on a white shirt). The
 picture of the result shows the stitches on the fabric color.
 
+**Round corners in Trace.** **Trace Picture** and **Picture to Design**
+keep a small round corner between two straight sides round: the plate of
+an icon, the corners of bold letters. Before, it became a short cut at
+45°.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.

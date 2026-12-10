@@ -14,7 +14,9 @@
 //!    `corner_deg` over a few pixels stays a sharp corner. A long run of
 //!    pixel sides in one direction (a side of a square, the top of a large
 //!    letter) is a straight side: it stays a line, and the curves next to
-//!    it start in its direction (ADR 0196). Between these, the middle
+//!    it start in its direction (ADR 0196). A short staircase between two
+//!    straight sides at a right angle is a round corner (ADR 0202). Between
+//!    these, the middle
 //!    points of the pixel sides are averaged over a few pixels (this
 //!    removes the steps of a slanted edge), and then the fewest cubic
 //!    curves that stay within the tolerance of the chain are fitted (the
@@ -59,6 +61,20 @@ const FLAT_MIN: usize = 8;
 const FLAT_RATIO: usize = 2;
 /// ...where a run next to it is after a step of at most this many sides.
 const STEP_MAX: usize = 2;
+/// A round corner between two straight sides is at most this many pixels
+/// from their corner on each side (a larger one is a curve of its own;
+/// ADR 0202)...
+const ROUND_MAX_PX: f64 = 8.0;
+/// ...and within the tolerance of the chain, but at least this many
+/// pixels...
+const ROUND_FIT_MIN: f64 = 0.5;
+/// ...and at most this many, from the middle of each side of its pixels.
+const ROUND_FIT_MAX: f64 = 0.8;
+/// The control points of a quarter circle are this part of its radius from
+/// its ends: 4/3 (√2 - 1).
+const ROUND_HANDLE: f64 = 0.552_284_749_830_793_4;
+/// Points on a round corner for the check of the fit.
+const ROUND_SAMPLES: usize = 16;
 
 /// Settings of [`trace`].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -839,11 +855,8 @@ fn smooth(pts: &[V], closed: bool, tol: f64, corner_deg: f64) -> Chain {
             let mut ring: Vec<Point> = (0..=n).map(|k| p[(start + k) % n]).collect();
             if !flats(&ring).is_empty() {
                 ring[n] = ring[0];
-                piece(&ring, tol, &mut path);
-                return Chain {
-                    start: ring[0],
-                    cmds: path.cmds,
-                };
+                let start = piece(&ring, true, tol, &mut path);
+                return Chain { start, cmds: path.cmds };
             }
         }
         let mid = |k: usize| p[k % n].lerp(p[(k + 1) % n], 0.5);
@@ -868,7 +881,7 @@ fn smooth(pts: &[V], closed: bool, tol: f64, corner_deg: f64) -> Chain {
     }
     for w in fixed.windows(2) {
         let part: Vec<Point> = (w[0]..=w[1]).map(|k| p[k % n]).collect();
-        piece(&part, tol, &mut path);
+        piece(&part, false, tol, &mut path);
     }
     Chain {
         start: p[fixed[0] % n],
@@ -930,25 +943,125 @@ fn flats(p: &[Point]) -> Vec<(usize, usize)> {
 }
 
 /// Adds the curves of an open piece of lattice points `p` (between two
-/// corners, or a loop from the start of a straight side) to `path`: each
-/// straight side ([`flats`]) as a line, the parts between as smoothed
-/// curves that start and end in the direction of the straight sides next
-/// to them.
-fn piece(p: &[Point], tol: f64, path: &mut Path) {
+/// corners, or a `loop` from the start of a straight side, which ends at
+/// its start) to `path`: each straight side ([`flats`]) as a line, a short
+/// staircase between two straight sides at a right angle as a round corner
+/// ([`round_corner`]), and the other parts between as smoothed curves that
+/// start and end in the direction of the straight sides next to them.
+/// Gives the start point: `p[0]`, or in a loop the end of its last round
+/// corner (its pen goes there first).
+fn piece(p: &[Point], ring: bool, tol: f64, path: &mut Path) -> Point {
     let last = p.len() - 1;
+    let flat = flats(p);
+    let m = flat.len();
+    let dirs: Vec<Option<Point>> = flat.iter().map(|&(a, b)| (p[b] - p[a]).normalized()).collect();
+    // The round corner after each straight side: to the next one, and in
+    // a loop from the last to the first. Each end of a side gives at most
+    // half of its length to its corner.
+    let ring = ring && m >= 2 && flat[0].0 == 0;
+    let mut round: Vec<Option<Round>> = vec![None; m];
+    for k in 0..m {
+        let j = k + 1;
+        let (to, next) = if j < m {
+            (flat[j].0, j)
+        } else if ring {
+            (last, 0)
+        } else {
+            break;
+        };
+        let room = |(a, b): (usize, usize)| (b - a) as f64 / 2.0;
+        if let (Some(d1), Some(d2)) = (dirs[k], dirs[next]) {
+            round[k] = round_corner(p, flat[k].1, to, (d1, d2), (room(flat[k]), room(flat[next])), tol);
+        }
+    }
+    let start = match round.last() {
+        Some(Some(r)) if ring => r.to,
+        _ => p[0],
+    };
     let mut from = 0;
     let mut along: Option<Point> = None;
-    for (a, b) in flats(p) {
-        let dir = (p[b] - p[a]).normalized();
-        if a > from {
-            curve(p, from, a, along, dir.map(|d| -d), tol, path);
+    for (k, &(a, b)) in flat.iter().enumerate() {
+        let after_round = k > 0 && round[k - 1].is_some();
+        if a > from && !after_round {
+            curve(p, from, a, along, dirs[k].map(|d| -d), tol, path);
         }
-        path.cmds.push(PathCmd::LineTo(p[b]));
-        (from, along) = (b, dir);
+        match round[k] {
+            Some(r) => {
+                path.cmds.push(PathCmd::LineTo(r.from));
+                path.cmds.push(PathCmd::CubicTo(r.c1, r.c2, r.to));
+                from = flat.get(k + 1).map_or(last, |f| f.0);
+            }
+            None => {
+                path.cmds.push(PathCmd::LineTo(p[b]));
+                from = b;
+            }
+        }
+        along = dirs[k];
     }
     if from < last {
         curve(p, from, last, along, None, tol, path);
     }
+    start
+}
+
+/// A round corner: a cubic curve from `from` to `to` with the control
+/// points `c1` and `c2`.
+#[derive(Debug, Clone, Copy)]
+struct Round {
+    from: Point,
+    c1: Point,
+    c2: Point,
+    to: Point,
+}
+
+/// The round corner between two straight sides at a right angle (ADR
+/// 0202): the first ends at `p[a]` and goes in the direction `d.0`, the
+/// second starts at `p[b]` and goes in the direction `d.1`. The lattice
+/// points between them must be a staircase that goes only along the two
+/// sides, at most [`ROUND_MAX_PX`] on each side of the corner of the two
+/// sides. A straight side of a round corner of radius `r` goes on about
+/// `√r` pixels into the curve (the pixel row does not change there), so
+/// the curve starts that much back on each side (at most `room`: half of
+/// the side), as a quarter circle; else the short staircase becomes a
+/// line, and the corner a 45° cut. `None` if the curve is farther than
+/// the tolerance `tol` ([`ROUND_FIT_MIN`] to [`ROUND_FIT_MAX`]) from the
+/// middle of a side of the staircase.
+fn round_corner(p: &[Point], a: usize, b: usize, d: (Point, Point), room: (f64, f64), tol: f64) -> Option<Round> {
+    let (d1, d2) = d;
+    if d1.dot(d2).abs() > 1e-9 || b <= a + 1 || !(a..b).all(|k| p[k + 1] - p[k] == d1 || p[k + 1] - p[k] == d2) {
+        return None;
+    }
+    let (w1, w2) = ((p[b] - p[a]).dot(d1), (p[b] - p[a]).dot(d2));
+    if !(1.0..=ROUND_MAX_PX).contains(&w1) || !(1.0..=ROUND_MAX_PX).contains(&w2) {
+        return None;
+    }
+    let corner = p[a] + d1 * w1;
+    // The radius `r` with r - √r = w (the staircase), at most w + room.
+    let reach = |w: f64, room: f64| {
+        let root = (1.0 + (1.0 + 4.0 * w).sqrt()) / 2.0;
+        w + (root * root - w).min(room)
+    };
+    let (l1, l2) = (reach(w1, room.0), reach(w2, room.1));
+    let (from, to) = (corner - d1 * l1, corner + d2 * l2);
+    let r = Round {
+        from,
+        c1: from + d1 * (ROUND_HANDLE * l1),
+        c2: to - d2 * (ROUND_HANDLE * l2),
+        to,
+    };
+    let at = |t: f64| {
+        let u = 1.0 - t;
+        r.from * (u * u * u) + r.c1 * (3.0 * u * u * t) + r.c2 * (3.0 * u * t * t) + r.to * (t * t * t)
+    };
+    let line: Vec<Point> = (0..=ROUND_SAMPLES)
+        .map(|i| at(i as f64 / ROUND_SAMPLES as f64))
+        .collect();
+    let limit = tol.clamp(ROUND_FIT_MIN, ROUND_FIT_MAX);
+    let fits = (a..b).all(|k| {
+        let q = p[k].lerp(p[k + 1], 0.5);
+        line.windows(2).any(|s| q.distance_to_segment(s[0], s[1]) <= limit)
+    });
+    fits.then_some(r)
 }
 
 /// Adds the smoothed curve of the lattice points `p[a..=b]` to `path`
@@ -1140,6 +1253,102 @@ mod tests {
         }
         assert!(red.outer.cmds.iter().all(|c| !matches!(c, PathCmd::CubicTo(..))));
         assert!((area(&red) - 364.0).abs() < 1e-6, "{}", area(&red));
+    }
+
+    /// The largest turn at a join of two commands of `ring` (one closed
+    /// outline), in degrees: 0 where the outline goes on smoothly.
+    fn largest_kink(ring: &Path) -> f64 {
+        let mut pen = Point::ZERO;
+        let mut first = Point::ZERO;
+        // The direction at the start and at the end of each command.
+        let mut dirs: Vec<(Point, Point)> = Vec::new();
+        for c in &ring.cmds {
+            match *c {
+                PathCmd::MoveTo(p) => (pen, first) = (p, p),
+                PathCmd::LineTo(p) => {
+                    if p != pen {
+                        dirs.push((p - pen, p - pen));
+                    }
+                    pen = p;
+                }
+                PathCmd::CubicTo(c1, c2, p) => {
+                    let start = if c1 == pen { c2 - pen } else { c1 - pen };
+                    let end = if c2 == p { p - c1 } else { p - c2 };
+                    dirs.push((start, end));
+                    pen = p;
+                }
+                PathCmd::Close => {
+                    if first != pen {
+                        dirs.push((first - pen, first - pen));
+                    }
+                }
+            }
+        }
+        let n = dirs.len();
+        (0..n)
+            .map(|i| {
+                let (u, v) = (dirs[i].1, dirs[(i + 1) % n].0);
+                math::to_degrees(math::atan2(u.cross(v), u.dot(v))).abs()
+            })
+            .fold(0.0, f64::max)
+    }
+
+    #[test]
+    fn small_round_corners_stay_round() {
+        // ADR 0202: a square 40 pixels wide with round corners of 4 to 8
+        // pixels. The straight sides go on into the curve while its pixel
+        // row is the same, and the short staircase between them became a
+        // 45° cut, with a kink of 45° at each end.
+        for radius in [4.0, 5.0, 6.0, 8.0] {
+            let inside = |x: u32, y: u32| {
+                let (x, y) = (f64::from(x) + 0.5 - 10.0, f64::from(y) + 0.5 - 10.0);
+                let (cx, cy) = (x.clamp(radius, 40.0 - radius), y.clamp(radius, 40.0 - radius));
+                (0.0..40.0).contains(&x) && (0.0..40.0).contains(&y) && (x - cx).hypot(y - cy) < radius
+            };
+            let r = picture(60, 60, |x, y| Some(u16::from(inside(x, y))));
+            let plate = trace_at(&r, 30, 30, &TraceSettings::default()).expect("the plate");
+            assert!(
+                largest_kink(&plate.outer) < 5.0,
+                "{radius}: {}",
+                largest_kink(&plate.outer)
+            );
+            // It follows the round square (the middle of the pixel edges).
+            let off = plate
+                .outer
+                .flatten(0.01)
+                .iter()
+                .flat_map(|pl| pl.points.clone())
+                .map(|p| {
+                    let (x, y) = (p.x - 10.0, p.y - 10.0);
+                    let (cx, cy) = (x.clamp(radius, 40.0 - radius), y.clamp(radius, 40.0 - radius));
+                    ((x - cx).hypot(y - cy) - radius).abs()
+                })
+                .fold(0.0, f64::max);
+            assert!(off < 0.6, "{radius}: {off}");
+        }
+        // A long 45° cut (12 pixels on each side) is a straight side.
+        let r = picture(60, 60, |x, y| {
+            let (x, y) = (f64::from(x) + 0.5, f64::from(y) + 0.5);
+            Some(u16::from(
+                (10.0..50.0).contains(&x) && (10.0..50.0).contains(&y) && x + y > 32.0,
+            ))
+        });
+        let plate = trace_at(&r, 30, 30, &TraceSettings::default()).expect("the plate");
+        let mut pen = Point::ZERO;
+        let mut cut = false;
+        for c in &plate.outer.cmds {
+            match *c {
+                PathCmd::MoveTo(p) => pen = p,
+                PathCmd::LineTo(p) => {
+                    let d = p - pen;
+                    cut |= d.x.abs() > 10.0 && (d.x.abs() - d.y.abs()).abs() < 0.5;
+                    pen = p;
+                }
+                PathCmd::CubicTo(_, _, p) => pen = p,
+                PathCmd::Close => {}
+            }
+        }
+        assert!(cut, "{:?}", plate.outer.cmds);
     }
 
     #[test]

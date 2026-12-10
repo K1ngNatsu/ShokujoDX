@@ -115,6 +115,11 @@ color, para que allí se vea la tela (una cara blanca en una camisa
 blanca). La imagen del resultado muestra las puntadas sobre el color de
 la tela.
 
+**Esquinas redondeadas al calcar.** **Calcar imagen** e **Imagen a
+diseño** conservan redondeada una esquina pequeña entre dos lados rectos:
+la placa de un icono, las esquinas de letras en negrita. Antes era un
+corte corto a 45°.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.

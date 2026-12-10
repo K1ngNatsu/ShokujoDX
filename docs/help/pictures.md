@@ -55,7 +55,8 @@ The backdrop does not sew.
   the curves can go from the pixel edges; **Corners** sets which turns
   stay sharp; **Leave out areas under** skips small areas. The smoothing
   keeps the shapes: a thin area (a line, or a wall between two colors)
-  keeps its width, and a long straight side stays straight. Then use
+  keeps its width, and a long straight side stays straight. A small
+  round corner between two straight sides stays round. Then use
   **Artwork > Convert** to make embroidery of the shapes. A picture with
   a clear background (a PNG logo) has no background color: all of its
   art traces, also a part that touches the edge. A badge or an icon with
