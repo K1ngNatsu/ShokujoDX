@@ -1249,9 +1249,13 @@ impl Work {
         }
         let order = self.final_order();
         let t = self.pixels_to_mm();
+        // The edges of flat art from the picture, not from the pixels of
+        // the detail (ADR 0197).
+        let content = self.content();
+        let (r, t, spec) = smart::with_edges(&content.0, &r, &t, &self.spec);
         let stop = self.stop.clone();
         let stopped = move || stop.as_ref().is_some_and(|s| s.load(Ordering::Relaxed));
-        let Some(objs) = smart::digitize_until(&r, &t, &self.choices, &order, &self.spec, current, &stopped) else {
+        let Some(objs) = smart::digitize_until(&r, &t, &self.choices, &order, &spec, current, &stopped) else {
             // The job stopped: no result is kept.
             return Arc::new(Vec::new());
         };

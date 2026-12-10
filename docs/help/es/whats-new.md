@@ -84,6 +84,12 @@ cuatro esquinas transparentes conserva su marco o su placa: antes,
 **Calcar imagen** e **Imagen a diseño** lo tomaban como fondo y omitían
 todo el arte que lo tocaba.
 
+**Bordes nítidos en Imagen a diseño.** El **Detalle** del asistente
+decide los colores y las áreas de un logotipo, y los bordes de sus formas
+y puntadas vienen ahora de la imagen, como en **Calcar imagen**. Antes,
+los bordes seguían los píxeles del detalle (de 0,15 a 0,4 mm), así las
+letras tenían muescas y esquinas cortadas.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.

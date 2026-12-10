@@ -120,6 +120,9 @@ Remove the parts that must not sew:
   wizard chooses the detail that its thin parts need (small letters and
   the gaps between them), from 0.15 to 0.4 mm, and **Remove specks
   under** with it. When you set one of them, both stay as you set them.
+  For a logo, the detail sets the colors and the areas; the edges of the
+  shapes and of the stitches come from the picture, so the straight sides
+  and the corners of letters stay as in the picture.
 - **Remove specks under**: areas smaller than this take the color round
   them.
 - **Smooth noise** removes grain. **Even out** makes flat areas even

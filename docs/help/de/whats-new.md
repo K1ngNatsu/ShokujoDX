@@ -84,6 +84,12 @@ oder ein Symbol mit vier freien Ecken behält seinen Rahmen oder seine
 Platte: Vorher nahmen **Bild nachzeichnen** und **Bild zu Design** ihn als
 Hintergrund und ließen die ganze Grafik aus, die ihn berührte.
 
+**Scharfe Kanten aus Bild zu Design.** Das **Detail** des Assistenten
+bestimmt die Farben und die Flächen eines Logos, und die Kanten seiner
+Formen und Stiche kommen jetzt aus dem Bild, wie bei **Bild
+nachzeichnen**. Vorher folgten die Kanten den Pixeln des Details (0,15 bis
+0,4 mm), so bekamen Buchstaben Kerben und abgeschnittene Ecken.
+
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
 Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten

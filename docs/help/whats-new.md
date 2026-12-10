@@ -80,6 +80,12 @@ keeps its frame or its plate: before, **Trace Picture** and **Picture to
 Design** took it as the background and left out all the art that touched
 it.
 
+**Sharp edges from Picture to Design.** The **Detail** of the wizard sets
+the colors and the areas of a logo, and the edges of its shapes and
+stitches now come from the picture, as in **Trace Picture**. Before, the
+edges followed the pixels of the detail (0.15 to 0.4 mm), so letters got
+notches and cut corners.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.

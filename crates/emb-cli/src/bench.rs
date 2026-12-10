@@ -457,14 +457,9 @@ pub fn run(p: &BenchPicture) -> Metrics {
     let choices = vec![ColorChoice::default(); r.palette.len()];
     let order: Vec<u16> = (0..r.palette.len() as u16).collect();
     let k = width_mm / f64::from(r.width.max(1));
-    let objs = smart::digitize(
-        &r,
-        &Transform::scale(k, k),
-        &choices,
-        &order,
-        &SmartSpec::default(),
-        &CurrentProperties::default(),
-    );
+    // The edges of flat art from the picture, as the wizard (ADR 0197).
+    let (fine, to_mm, spec) = smart::with_edges(&content, &r, &Transform::scale(k, k), &SmartSpec::default());
+    let objs = smart::digitize(&fine, &to_mm, &choices, &order, &spec, &CurrentProperties::default());
     lap("stitches", &mut times);
     let mut d = Design::new("");
     let threads: Vec<_> = r.palette.iter().map(|c| d.add_thread(c.to_hex(), *c)).collect();

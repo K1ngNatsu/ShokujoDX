@@ -128,7 +128,10 @@ Quite las partes que no deben bordarse:
   planos), el asistente elige el detalle que necesitan sus partes finas
   (las letras pequeñas y los espacios entre ellas), de 0,15 a 0,4 mm, y
   **Quitar motas menores que** con él. Cuando usted ajusta uno de los dos,
-  ambos se quedan como usted los ajustó.
+  ambos se quedan como usted los ajustó. En un logotipo, el detalle decide
+  los colores y las áreas; los bordes de las formas y de las puntadas vienen
+  de la imagen, así los lados rectos y las esquinas de las letras quedan
+  como en la imagen.
 - **Quitar motas menores que**: las áreas más pequeñas toman el color de
   alrededor.
 - **Suavizar ruido** quita el grano. **Igualar** hace uniformes las áreas

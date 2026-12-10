@@ -430,6 +430,15 @@ pub fn resample(img: &RgbaImage, width_px: u32) -> RgbaImage {
         return img.clone();
     }
     let height_px = ((f64::from(h) * f64::from(width_px) / f64::from(w)).round() as u32).max(1);
+    resample_to(img, width_px, height_px)
+}
+
+/// As [`resample`], to `width_px` × `height_px` pixels.
+fn resample_to(img: &RgbaImage, width_px: u32, height_px: u32) -> RgbaImage {
+    let (w, h) = img.dimensions();
+    if w == 0 || h == 0 || width_px == 0 || height_px == 0 || (width_px, height_px) == (w, h) {
+        return img.clone();
+    }
     let filter = if width_px < w {
         FilterType::Triangle
     } else {
@@ -455,6 +464,143 @@ pub fn resample(img: &RgbaImage, width_px: u32) -> RgbaImage {
     }
     out
 }
+
+/// The stitch step traces the edges of flat art on a grid of this many mm a
+/// pixel (ADR 0197), or on the pixels of the picture if they are larger...
+pub const EDGE_MM: f64 = 0.05;
+/// ...with at most this many pixels.
+const EDGE_MAX_PIXELS: u64 = 16_000_000;
+
+/// The picture, the transform to mm and the settings that [`digitize`]
+/// takes for the simplified picture `r` (from [`simplify`] of `content`,
+/// pixels of `r` to mm by `to_mm`), ADR 0197. For flat art (a picture with
+/// main colors, `reduce::main_colors`), `r` on a finer grid of `content`:
+/// [`EDGE_MM`] a pixel or the pixels of the picture. Each pixel of the fine
+/// grid takes one of the colors of `r` round it (its own pixel of `r` and
+/// the ones next to it): the nearest to its color in the picture. So `r`
+/// decides the colors and the areas (the specks and the noise that the
+/// Simplify step removed stay out), and the picture decides where their
+/// edges are. Else (a photo, or a picture no finer than `r`): `r` as it is.
+pub fn with_edges(
+    content: &RgbaImage,
+    r: &Reduced,
+    to_mm: &Transform,
+    spec: &SmartSpec,
+) -> (Reduced, Transform, SmartSpec) {
+    let same = || (r.clone(), *to_mm, *spec);
+    let (rw, rh) = (r.width, r.height);
+    if rw == 0 || rh == 0 || content.width() < 2 * rw {
+        return same();
+    }
+    let mm_per_px = to_mm.apply_vector(Point::new(1.0, 0.0)).distance(Point::ZERO);
+    let budget = ((EDGE_MAX_PIXELS as f64 / (f64::from(rw) * f64::from(rh)))
+        .sqrt()
+        .floor())
+    .max(1.0);
+    let k = (mm_per_px / EDGE_MM)
+        .round()
+        .min(f64::from(content.width() / rw))
+        .min(budget)
+        .max(1.0) as u32;
+    if k < 2 {
+        return same();
+    }
+    if crate::reduce::main_colors(content, MAIN_COLORS_MAX).is_none() {
+        return same();
+    }
+    let (w, h) = (rw * k, rh * k);
+    let fine = resample_to(content, w, h);
+    let labs: Vec<emb_model::Lab> = r.palette.iter().map(|&c| emb_model::Lab::of(c)).collect();
+    let coarse = |x: i64, y: i64| -> Option<u16> {
+        ((0..i64::from(rw)).contains(&x) && (0..i64::from(rh)).contains(&y))
+            .then(|| r.labels[(y * i64::from(rw) + x) as usize])
+    };
+    let mut labels = vec![NONE; (w * h) as usize];
+    // Pixels with more than one color round them: the edges.
+    let mut edge = vec![false; labels.len()];
+    let mut near: Vec<u16> = Vec::with_capacity(9);
+    for (k_px, p) in fine.pixels().enumerate() {
+        let (x, y) = ((k_px as u32 % w) / k, (k_px as u32 / w) / k);
+        near.clear();
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                if let Some(l) = coarse(i64::from(x) + dx, i64::from(y) + dy)
+                    && !near.contains(&l)
+                {
+                    near.push(l);
+                }
+            }
+        }
+        let own = r.labels[(y * rw + x) as usize];
+        labels[k_px] = if near.len() < 2 {
+            own
+        } else {
+            edge[k_px] = true;
+            if p[3] < 128 {
+                if near.contains(&NONE) { NONE } else { own }
+            } else {
+                let lab = emb_model::Lab::of(Rgb(p[0], p[1], p[2]));
+                near.iter()
+                    .copied()
+                    .filter(|&l| l != NONE)
+                    .min_by(|&a, &b| {
+                        labs[a as usize]
+                            .distance(lab)
+                            .total_cmp(&labs[b as usize].distance(lab))
+                    })
+                    .unwrap_or(own)
+            }
+        };
+    }
+    // A pixel at an edge that two or fewer of its eight neighbors share
+    // (a sliver of a third color between two colors, a pixel of noise)
+    // takes the most common color round it.
+    let before = labels.clone();
+    for y in 1..h.saturating_sub(1) {
+        for x in 1..w.saturating_sub(1) {
+            let k_px = (y * w + x) as usize;
+            if !edge[k_px] {
+                continue;
+            }
+            let mut count: Vec<(u16, u8)> = Vec::with_capacity(8);
+            for (dx, dy) in [
+                (-1i64, -1i64),
+                (0, -1),
+                (1, -1),
+                (-1, 0),
+                (1, 0),
+                (-1, 1),
+                (0, 1),
+                (1, 1),
+            ] {
+                let l = before[((i64::from(y) + dy) * i64::from(w) + i64::from(x) + dx) as usize];
+                match count.iter_mut().find(|(c, _)| *c == l) {
+                    Some((_, n)) => *n += 1,
+                    None => count.push((l, 1)),
+                }
+            }
+            let own = count.iter().find(|(c, _)| *c == before[k_px]).map_or(0, |c| c.1);
+            if own <= 2
+                && let Some(&(l, _)) = count.iter().max_by_key(|&&(l, n)| (n, std::cmp::Reverse(l)))
+            {
+                labels[k_px] = l;
+            }
+        }
+    }
+    let r_fine = Reduced {
+        width: w,
+        height: h,
+        palette: r.palette.clone(),
+        labels,
+    };
+    let f = 1.0 / f64::from(k);
+    let mut spec = *spec;
+    spec.trace.min_area_px = spec.trace.min_area_px.saturating_mul((k * k) as usize);
+    (r_fine, Transform::scale(f, f).then(*to_mm), spec)
+}
+
+/// The most main colors that [`with_edges`] looks for: more is not flat art.
+const MAIN_COLORS_MAX: usize = 16;
 
 /// What a color of the picture becomes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -1504,6 +1650,78 @@ mod tests {
             Some(c) => Rgba([c[0], c[1], c[2], 255]),
             None => Rgba([0, 0, 0, 0]),
         })
+    }
+
+    #[test]
+    fn the_edges_of_flat_art_come_from_the_picture() {
+        // A black triangle 60 mm wide (0.1 mm a pixel) with corners at
+        // (10, 25), (30, 5) and (50, 25) mm, and a red speck of 0.1 mm² on
+        // the white, simplified at 0.4 mm a pixel (ADR 0197).
+        let img = art(600, 300, |x, y| {
+            let (fx, fy) = (f64::from(x) + 0.5, f64::from(y) + 0.5);
+            if (300..303).contains(&x) && (270..273).contains(&y) {
+                Some([220, 20, 20])
+            } else if fy < 250.0 && fy > 250.0 - (200.0 - (fx - 300.0).abs()) {
+                Some([10, 10, 10])
+            } else {
+                Some([255, 255, 255])
+            }
+        });
+        let spec = SimplifySpec {
+            pixel_mm: 0.4,
+            colors: 3,
+            speck_mm2: 2.0,
+            clean_edges: true,
+            denoise: 0,
+            smooth: 1,
+        };
+        let r = simplify(&img, 60.0, &spec, None);
+        let k = 60.0 / f64::from(r.width);
+        let to_mm = Transform::scale(k, k);
+        let (fine, fine_mm, fine_spec) = with_edges(&img, &r, &to_mm, &SmartSpec::default());
+        assert_eq!((fine.width, fine.height), (4 * r.width, 4 * r.height));
+        assert_eq!(fine.palette, r.palette);
+        assert_eq!(fine_spec.trace.min_area_px, 16 * SmartSpec::default().trace.min_area_px);
+        // The largest distance of the outline of the black area from the
+        // sides of the triangle, in mm.
+        let corners = [Point::new(10.0, 25.0), Point::new(30.0, 5.0), Point::new(50.0, 25.0)];
+        let off = |r: &Reduced, t: &Transform| -> f64 {
+            let black = autotrace::trace(r, &TraceSettings::default())
+                .into_iter()
+                .find(|a| r.palette[a.color as usize].0 < 100)
+                .expect("the triangle");
+            black
+                .transformed(t)
+                .outer
+                .flatten(0.01)
+                .iter()
+                .flat_map(|pl| pl.points.clone())
+                .map(|p| {
+                    (0..3)
+                        .map(|i| p.distance_to_segment(corners[i], corners[(i + 1) % 3]))
+                        .fold(f64::MAX, f64::min)
+                })
+                .fold(0.0, f64::max)
+        };
+        let (coarse_off, fine_off) = (off(&r, &to_mm), off(&fine, &fine_mm));
+        assert!(fine_off < 0.2, "{fine_off}");
+        assert!(fine_off < 0.5 * coarse_off, "{fine_off} {coarse_off}");
+        // The speck that Simplify removed does not come back.
+        assert!(
+            !r.labels
+                .iter()
+                .any(|&l| r.palette[l as usize].0 > 150 && r.palette[l as usize].1 < 100)
+        );
+        assert!(
+            !fine
+                .labels
+                .iter()
+                .any(|&l| fine.palette[l as usize].0 > 150 && fine.palette[l as usize].1 < 100)
+        );
+        // A picture as fine as its simplified picture stays as it is.
+        let small = resample(&img, r.width);
+        let (same, same_mm, _) = with_edges(&small, &r, &to_mm, &SmartSpec::default());
+        assert_eq!((same.labels, same_mm), (r.labels.clone(), to_mm));
     }
 
     /// The areas of `img` (`width_mm` wide) at the detail and speck size `d`.

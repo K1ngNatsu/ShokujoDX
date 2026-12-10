@@ -134,7 +134,10 @@ Entfernen Sie die Teile, die nicht gestickt werden dürfen:
   Farben) wählt der Assistent das Detail, das seine dünnen Teile brauchen
   (kleine Buchstaben und die Lücken zwischen ihnen), von 0,15 bis 0,4 mm,
   und **Flecken entfernen unter** dazu. Wenn Sie einen der beiden Werte
-  einstellen, bleiben beide, wie Sie sie eingestellt haben.
+  einstellen, bleiben beide, wie Sie sie eingestellt haben. Bei einem Logo
+  bestimmt das Detail die Farben und die Flächen; die Kanten der Formen und
+  der Stiche kommen aus dem Bild, so bleiben die geraden Seiten und die
+  Ecken von Buchstaben wie im Bild.
 - **Flecken entfernen unter**: Flächen, die kleiner sind, nehmen die Farbe
   um sie herum an.
 - **Rauschen glätten** entfernt Körnung. **Ausgleichen** macht flache
