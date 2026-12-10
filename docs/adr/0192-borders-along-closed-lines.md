@@ -43,19 +43,30 @@ where they must be, and 274 stitches that crossed the stitch before them.
    other rail: from corner to corner at a mitre, and to the middle of the
    curve round a sharp point. Between the corners, the outside rail (the
    longer one) has rungs at even steps of at most 2 mm to the nearest
-   point of the other rail. A step rung to a corner of the other rail is
-   not used: the stitches turn a little at a time up to the rung of the
-   corner, and do not all go into that one point (a fan of many needle
-   points in one place, and with pull compensation a star of stitches
-   past it). Only one rail has the steps, because the column has a pair
-   of needle points at each rung: else a pattern with a large spacing (E
-   stitch) gets its stitches nearer together.
-4. **Order.** The rungs are put in order along rail A, and the longest
+   point of the other rail, but not along the turn before a corner: the
+   column goes from the last step rung to the rung of the corner, so the
+   stitches turn a little at a time and do not all go into one point (a
+   fan of many needle points in one place, and with pull compensation a
+   star of stitches past it). Only one rail has the steps, because the
+   column has a pair of needle points at each rung: else a pattern with
+   a large spacing (E stitch) gets its stitches nearer together.
+4. **The turn before a corner** (the owner's request of 2026-12-10: the
+   stitches turned in a short length, with a clear line where the turn
+   started). Round a corner, the outside rail is longer than the inside
+   rail by about the width times the tangent of half the turn (at most
+   `MAX_MITER`). The turn starts where the inside rail is `TURN_SPREAD`
+   (1.5) times that length from the corner, on each side of it. Along the
+   turn, the outside rail goes at most 1 + 1 / 1.5 times as far as the
+   inside rail, at the same rate all along, so the density stays almost
+   the same. At a right angle of a 3 mm border, the turn starts 4.5 mm
+   from the inside corner. A longer turn (2 or 3 times) was tried: the
+   stitches lean along most of a side, as before this ADR.
+5. **Order.** The rungs are put in order along rail A, and the longest
    chain of them that goes on along rail B is kept (a rung round the
    start of the rings goes back, and one bad rung does not stop the
    others). Rungs to one point go on by 0.001 mm from it, so the column
    (which takes a rung only if it goes on along both rails) keeps them.
-5. **Where.** `border_runs` (a line with a width) uses it for each closed
+6. **Where.** `border_runs` (a line with a width) uses it for each closed
    subpath with mitre corners: the borders of Border Trace, of Offsets,
    and a closed line with a column outline. Cap and lap corners, open
    lines, and a closed line whose band is not one ring (the line crosses

@@ -155,10 +155,11 @@ the fabric shows.
 
 A column border keeps its width all the way round. Its edges stay at the
 same distance from the edge of the objects, also at small steps and tight
-curves (the edge of a shape that was traced from a picture). At a corner,
-the stitches turn round the inner point of the corner. A bay that is
-narrower than the border is filled, and the outer edge comes to a point
-there.
+curves (the edge of a shape that was traced from a picture). The
+stitches start to turn some distance before a corner and turn a little
+at a time, so that the density stays almost the same round the corner.
+A bay that is narrower than the border is filled, and the outer edge
+comes to a point there.
 
 The trace stays linked: it is cut again when its objects move. Change it
 in the window while its objects are selected. **Remove border trace**

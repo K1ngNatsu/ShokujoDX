@@ -399,6 +399,10 @@ const CAP_COS: f64 = 0.707;
 /// [`SatinGeometry::from_centerline`] puts a rung at least this often, so
 /// the rails stay paired on curves.
 const RUNG_STEP_MM: f64 = 2.0;
+/// Round a corner of [`SatinGeometry::from_closed_centerline`], the
+/// stitches start to turn where the inside rail is this many times the
+/// extra length of the outside rail from the corner.
+const TURN_SPREAD: f64 = 1.5;
 /// [`SatinGeometry::from_closed_centerline`] puts a rung at each corner of a rail that turns
 /// more than this (the cosine of the turn, about 18°).
 const BAND_CORNER_COS: f64 = 0.95;
@@ -792,15 +796,17 @@ fn longest_chain(places: &[(f64, f64)]) -> Vec<(f64, f64)> {
 /// to the other rail: corner to corner at a mitre, to the middle of the
 /// curve round a sharp point. Between the corners, the outside (longer)
 /// rail has rungs at even steps of at most `RUNG_STEP_MM` to the nearest
-/// point of the other rail; a step rung to a corner of the other rail is
-/// not used, so the stitches turn a little at a time up to the rung of the
-/// corner and do not all go into that one point. The column has a pair of
-/// needle points at each rung, so only one rail has the steps: else a
-/// pattern with a large spacing (E stitch) gets its stitches nearer
-/// together.
+/// point of the other rail, but not near a corner: there the column goes
+/// from the last of these rungs to the rung of the corner, so the
+/// stitches turn a little at a time over a length of the side and do not
+/// all go into the corner. The column has a pair of needle points at each
+/// rung, so only one rail has the steps: else a pattern with a large
+/// spacing (E stitch) gets its stitches nearer together.
 fn band_rungs(a: &RailPoints, b: &RailPoints, width: f64) -> Vec<(f64, f64)> {
     let (ca, cb) = (a.corners(width / 2.0), b.corners(width / 2.0));
     let mut rungs = Vec::new();
+    // The rungs of the corners, with the length of the turn round each.
+    let mut turns: Vec<(f64, f64, f64)> = Vec::new();
     // Rungs along the bisectors of the corners.
     for (from, corners, to, a_first) in [(a, &ca, b, true), (b, &cb, a, false)] {
         for &i in corners {
@@ -817,12 +823,28 @@ fn band_rungs(a: &RailPoints, b: &RailPoints, width: f64) -> Vec<(f64, f64)> {
             let Some((s, _)) = hit else {
                 continue;
             };
-            rungs.push(if a_first { (from.at[i], s) } else { (s, from.at[i]) });
+            let rung = if a_first { (from.at[i], s) } else { (s, from.at[i]) };
+            // Round a corner, the outside rail is longer than the inside
+            // rail by about the width times the tangent of half the turn.
+            // The turn starts where the inside rail is `TURN_SPREAD` times
+            // that length from the corner, so along the turn the outside
+            // goes at most 1 + 1 / TURN_SPREAD times as far as the inside.
+            let c = d0.zip(d1).map_or(1.0, |(d0, d1)| d0.dot(d1));
+            let half_turn = ((1.0 - c) / (1.0 + c).max(1e-9)).sqrt().min(MAX_MITER);
+            turns.push((rung.0, rung.1, TURN_SPREAD * width * half_turn));
+            rungs.push(rung);
         }
     }
     // Rungs at even steps of the outside rail.
     let a_out = a.len() >= b.len();
-    let (from, to, to_corners) = if a_out { (a, b, &cb) } else { (b, a, &ca) };
+    let (from, to) = if a_out { (a, b) } else { (b, a) };
+    // The distance along a closed rail of length `l`.
+    let apart = |x: f64, y: f64, l: f64| (x - y).abs().min(l - (x - y).abs());
+    let in_turn = |(sa, sb): (f64, f64)| {
+        turns
+            .iter()
+            .any(|&(ta, tb, z)| apart(sa, ta, a.len()) < z || apart(sb, tb, b.len()) < z)
+    };
     let mut ends: Vec<f64> = (if a_out { &ca } else { &cb }).iter().map(|&i| from.at[i]).collect();
     ends.insert(0, 0.0);
     ends.push(from.len());
@@ -831,11 +853,10 @@ fn band_rungs(a: &RailPoints, b: &RailPoints, width: f64) -> Vec<(f64, f64)> {
         for k in 1..n as usize {
             let s = w[0] + (w[1] - w[0]) * k as f64 / n;
             let t = to.project(from.at(s));
-            let q = to.at(t);
-            if to_corners.iter().any(|&c| to.pts[c].distance(q) < 1e-6) {
-                continue;
+            let rung = if a_out { (s, t) } else { (t, s) };
+            if !in_turn(rung) {
+                rungs.push(rung);
             }
-            rungs.push(if a_out { (s, t) } else { (t, s) });
         }
     }
     rungs
@@ -2409,6 +2430,30 @@ mod tests {
     fn region_area(path: &Path) -> f64 {
         let pts: Vec<Point> = path.points().collect();
         emb_geom::region::ring_signed_area(&pts).abs()
+    }
+
+    /// Before a corner, the stitches start to turn a length of the side
+    /// away (the owner's request of 2026-12-10): the rung before the rung
+    /// of the corner is `TURN_SPREAD` times the extra length of the outside
+    /// rail from the inside corner, so along the turn the outside goes at
+    /// most 1 + 1 / TURN_SPREAD times as far as the inside.
+    #[test]
+    fn a_closed_line_turns_its_stitches_before_a_corner() {
+        let p = Point::new;
+        let line = Path::polygon(&[p(0.0, 0.0), p(30.0, 0.0), p(30.0, 30.0), p(0.0, 30.0)]);
+        let g = SatinGeometry::from_closed_centerline(&line, 4.0).unwrap();
+        let (inside, outside) = (p(28.0, 28.0), p(32.0, 32.0));
+        let near = |q: Point| q.distance(inside) < q.distance(outside);
+        let at = |r: &(Point, Point), q: Point| r.0.distance(q) < 0.01 || r.1.distance(q) < 0.01;
+        let k = g.rungs.iter().position(|r| at(r, inside) && at(r, outside)).unwrap();
+        // At a right angle, the outside rail is longer by the width.
+        let spread = TURN_SPREAD * 4.0;
+        for r in [&g.rungs[k - 1], &g.rungs[k + 1]] {
+            let (i, o) = if near(r.0) { (r.0, r.1) } else { (r.1, r.0) };
+            let (di, d_o) = (i.distance(inside), o.distance(outside));
+            assert!(di > spread - 0.01, "{r:?}");
+            assert!(d_o / di < 1.0 + 1.0 / TURN_SPREAD + 0.01, "{r:?}");
+        }
     }
 
     #[test]

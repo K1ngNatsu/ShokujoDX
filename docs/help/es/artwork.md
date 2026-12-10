@@ -167,8 +167,9 @@ objetos que tienen debajo. En el hueco se ve la tela.
 Un borde de columna mantiene su ancho en todo el contorno. Sus filos
 quedan a la misma distancia del filo de los objetos, también en escalones
 pequeños y curvas cerradas (el filo de una forma trazada desde una
-imagen). En una esquina, las puntadas giran alrededor del punto interior
-de la esquina. Una entrante más estrecha que el borde se rellena, y el
+imagen). Las puntadas empiezan a girar a cierta distancia antes de una
+esquina y giran poco a poco, para que la densidad sea casi la misma
+alrededor de la esquina. Una entrante más estrecha que el borde se rellena, y el
 filo exterior termina allí en punta.
 
 El trazado sigue vinculado: se vuelve a cortar cuando sus objetos se
