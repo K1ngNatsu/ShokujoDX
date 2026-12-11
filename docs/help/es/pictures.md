@@ -59,7 +59,7 @@ La imagen de fondo no se borda.
   las áreas pequeñas. El suavizado conserva las formas: un área fina (una
   línea, o una pared entre dos colores) conserva su ancho, y un lado recto
   largo sigue recto. Una esquina redondeada pequeña entre dos lados rectos
-  sigue redondeada. Después use **Arte > Convertir** para crear bordado
+  sigue redondeada; una esquina de un píxel sigue en punta. Después use **Arte > Convertir** para crear bordado
   con las formas. Una imagen con un fondo transparente (un logotipo PNG)
   no tiene color de fondo: se calca todo su arte, también una parte que
   toca el borde. Una insignia o un icono con las cuatro esquinas

@@ -61,7 +61,8 @@ Das Hintergrundbild wird nicht gestickt.
   auslassen unter** überspringt kleine Flächen. Die Glättung behält die
   Formen: Eine dünne Fläche (eine Linie oder eine Wand zwischen zwei
   Farben) behält ihre Breite, und eine lange gerade Seite bleibt gerade.
-  Eine kleine runde Ecke zwischen zwei geraden Seiten bleibt rund.
+  Eine kleine runde Ecke zwischen zwei geraden Seiten bleibt rund; eine
+  Ecke mit einem Pixel bleibt spitz.
   Benutzen Sie dann **Grafik > Umwandeln**, um aus den Formen Stickerei zu
   machen. Ein Bild mit einem freien Hintergrund (ein PNG-Logo) hat keine
   Hintergrundfarbe: Seine ganze Grafik wird nachgezeichnet, auch ein Teil,

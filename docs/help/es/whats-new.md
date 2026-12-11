@@ -131,6 +131,12 @@ resultado muestra las puntadas sobre él, la comprobación del hilo del
 color de la tela lo usa, y **Terminar** lo da al diseño. Un área blanca
 para una camisa oscura ya no recibe la comprobación de tela blanca.
 
+**Esquinas redondeadas de cada tamaño.** **Calcar imagen** e **Imagen a
+diseño** conservan redondeadas las esquinas de 5 a 10 píxeles en cada
+lugar de la cuadrícula de píxeles, también con un escalón de suavizado
+cerca de la esquina. Una esquina de un píxel sigue en punta, y un corte a
+45° de 6 píxeles o más sigue recto.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.

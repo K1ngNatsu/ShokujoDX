@@ -63,18 +63,31 @@ const FLAT_RATIO: usize = 2;
 const STEP_MAX: usize = 2;
 /// A round corner between two straight sides is at most this many pixels
 /// from their corner on each side (a larger one is a curve of its own;
-/// ADR 0202)...
-const ROUND_MAX_PX: f64 = 8.0;
-/// ...and within the tolerance of the chain, but at least this many
-/// pixels...
+/// ADR 0202, 0205)...
+const ROUND_MAX_PX: f64 = 12.0;
+/// ...and within the tolerance of the chain and this many pixels more (the
+/// middle of a side of the pixels is up to half a pixel from the curve, and
+/// a side of a picture has steps of anti-aliasing; ADR 0205), but at least
+/// this many pixels...
+const ROUND_FIT_MORE: f64 = 0.25;
+/// ...this many...
 const ROUND_FIT_MIN: f64 = 0.5;
 /// ...and at most this many, from the middle of each side of its pixels.
-const ROUND_FIT_MAX: f64 = 0.8;
+const ROUND_FIT_MAX: f64 = 1.05;
 /// The control points of a quarter circle are this part of its radius from
 /// its ends: 4/3 (√2 - 1).
 const ROUND_HANDLE: f64 = 0.552_284_749_830_793_4;
 /// Points on a round corner for the check of the fit.
 const ROUND_SAMPLES: usize = 16;
+/// A corner that the corner finder marks stays sharp if the staircase of
+/// its round corner is less than this many pixels on a side: a sharp corner
+/// with one pixel of anti-aliasing has a step of one pixel (ADR 0205).
+const ROUND_DROP_MIN_PX: f64 = 2.0;
+/// A staircase with more runs of one side in a row than this is a 45° cut
+/// (a line), not a round corner (ADR 0205). At each place on the pixel
+/// grid, a round corner of up to 9 pixels has at most 8 such runs, and a
+/// cut of 6 pixels or more has at least 10.
+const ROUND_SINGLE_RUNS_MAX: usize = 8;
 
 /// Settings of [`trace`].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -844,6 +857,7 @@ fn smooth(pts: &[V], closed: bool, tol: f64, corner_deg: f64) -> Chain {
     let n = p.len();
     let tol = tol.max(0.05);
     let mut fixed = corners(&p, closed, corner_deg);
+    drop_round_corners(&p, closed, tol, &mut fixed);
     let mut path = Path::new();
     if closed && fixed.is_empty() {
         // A loop with a straight side starts at the start of its longest
@@ -887,6 +901,65 @@ fn smooth(pts: &[V], closed: bool, tol: f64, corner_deg: f64) -> Chain {
         start: p[fixed[0] % n],
         cmds: path.cmds,
     }
+}
+
+/// Takes out of `fixed` (the corners of the lattice points `p`) the
+/// corners in the staircase of a round corner (ADR 0205): between two
+/// straight sides at a right angle whose round corner fits within `tol`,
+/// with a staircase of at least [`ROUND_DROP_MIN_PX`] on each side.
+/// The turn over [`CORNER_REACH`] sides at a small round corner is almost
+/// a right angle, so the corner finder marks some of them as sharp
+/// corners, as the place of the curve on the pixel grid decides.
+fn drop_round_corners(p: &[Point], closed: bool, tol: f64, fixed: &mut Vec<usize>) {
+    let n = p.len();
+    if fixed.is_empty() || n < 3 {
+        return;
+    }
+    // An open piece of points: from the start of the longest run of a
+    // closed chain, round to it again.
+    let start = if closed {
+        runs(p, true)
+            .into_iter()
+            .max_by_key(|r| (r.1, std::cmp::Reverse(r.0)))
+            .map_or(0, |r| r.0)
+    } else {
+        0
+    };
+    let piece: Vec<Point> = if closed {
+        (0..=n).map(|k| p[(start + k) % n]).collect()
+    } else {
+        p.to_vec()
+    };
+    let flat = flats(&piece);
+    let dir = |(a, b): (usize, usize)| (piece[b] - piece[a]).normalized();
+    let room = |(a, b): (usize, usize)| (b - a) as f64 / 2.0;
+    // The places in `piece` between two straight sides with a round
+    // corner.
+    let mut rounds: Vec<(usize, usize)> = Vec::new();
+    let m = flat.len();
+    for k in 0..m {
+        let next = if k + 1 < m {
+            k + 1
+        } else if closed && m >= 2 && flat[0].0 == 0 {
+            0
+        } else {
+            break;
+        };
+        let (a, b) = (flat[k].1, if next == 0 { piece.len() - 1 } else { flat[next].0 });
+        if let (Some(d1), Some(d2)) = (dir(flat[k]), dir(flat[next]))
+            && (piece[b] - piece[a]).dot(d1) >= ROUND_DROP_MIN_PX
+            && (piece[b] - piece[a]).dot(d2) >= ROUND_DROP_MIN_PX
+            && round_corner(&piece, a, b, (d1, d2), (room(flat[k]), room(flat[next])), tol).is_some()
+        {
+            rounds.push((a, b));
+        }
+    }
+    fixed.retain(|&i| {
+        let at = if closed { (i + n - start) % n } else { i };
+        !rounds
+            .iter()
+            .any(|&(a, b)| (a..=b).contains(&at) || (closed && b == n && at == 0))
+    });
 }
 
 /// The runs of sides in one direction of the lattice points `p` (closed:
@@ -1023,9 +1096,10 @@ struct Round {
 /// `√r` pixels into the curve (the pixel row does not change there), so
 /// the curve starts that much back on each side (at most `room`: half of
 /// the side), as a quarter circle; else the short staircase becomes a
-/// line, and the corner a 45° cut. `None` if the curve is farther than
-/// the tolerance `tol` ([`ROUND_FIT_MIN`] to [`ROUND_FIT_MAX`]) from the
-/// middle of a side of the staircase.
+/// line, and the corner a 45° cut. `None` if the staircase is a 45° cut
+/// ([`ROUND_SINGLE_RUNS_MAX`]), or if the curve is farther than the
+/// tolerance `tol` and [`ROUND_FIT_MORE`] ([`ROUND_FIT_MIN`] to
+/// [`ROUND_FIT_MAX`]) from the middle of a side of the staircase.
 fn round_corner(p: &[Point], a: usize, b: usize, d: (Point, Point), room: (f64, f64), tol: f64) -> Option<Round> {
     let (d1, d2) = d;
     if d1.dot(d2).abs() > 1e-9 || b <= a + 1 || !(a..b).all(|k| p[k + 1] - p[k] == d1 || p[k + 1] - p[k] == d2) {
@@ -1033,6 +1107,21 @@ fn round_corner(p: &[Point], a: usize, b: usize, d: (Point, Point), room: (f64, 
     }
     let (w1, w2) = ((p[b] - p[a]).dot(d1), (p[b] - p[a]).dot(d2));
     if !(1.0..=ROUND_MAX_PX).contains(&w1) || !(1.0..=ROUND_MAX_PX).contains(&w2) {
+        return None;
+    }
+    // The runs of one side in a row of the staircase.
+    let (mut single, mut most, mut k) = (0, 0, a);
+    while k < b {
+        let d = p[k + 1] - p[k];
+        let mut j = k + 1;
+        while j < b && p[j + 1] - p[j] == d {
+            j += 1;
+        }
+        single = if j - k == 1 { single + 1 } else { 0 };
+        most = most.max(single);
+        k = j;
+    }
+    if most > ROUND_SINGLE_RUNS_MAX {
         return None;
     }
     let corner = p[a] + d1 * w1;
@@ -1056,7 +1145,7 @@ fn round_corner(p: &[Point], a: usize, b: usize, d: (Point, Point), room: (f64, 
     let line: Vec<Point> = (0..=ROUND_SAMPLES)
         .map(|i| at(i as f64 / ROUND_SAMPLES as f64))
         .collect();
-    let limit = tol.clamp(ROUND_FIT_MIN, ROUND_FIT_MAX);
+    let limit = (tol + ROUND_FIT_MORE).clamp(ROUND_FIT_MIN, ROUND_FIT_MAX);
     let fits = (a..b).all(|k| {
         let q = p[k].lerp(p[k + 1], 0.5);
         line.windows(2).any(|s| q.distance_to_segment(s[0], s[1]) <= limit)
@@ -1299,7 +1388,7 @@ mod tests {
         // pixels. The straight sides go on into the curve while its pixel
         // row is the same, and the short staircase between them became a
         // 45° cut, with a kink of 45° at each end.
-        for radius in [4.0, 5.0, 6.0, 8.0] {
+        for radius in [4.0, 5.0, 6.0, 7.0, 8.0] {
             let inside = |x: u32, y: u32| {
                 let (x, y) = (f64::from(x) + 0.5 - 10.0, f64::from(y) + 0.5 - 10.0);
                 let (cx, cy) = (x.clamp(radius, 40.0 - radius), y.clamp(radius, 40.0 - radius));
@@ -1326,29 +1415,82 @@ mod tests {
                 .fold(0.0, f64::max);
             assert!(off < 0.6, "{radius}: {off}");
         }
-        // A long 45° cut (12 pixels on each side) is a straight side.
-        let r = picture(60, 60, |x, y| {
-            let (x, y) = (f64::from(x) + 0.5, f64::from(y) + 0.5);
-            Some(u16::from(
-                (10.0..50.0).contains(&x) && (10.0..50.0).contains(&y) && x + y > 32.0,
-            ))
-        });
-        let plate = trace_at(&r, 30, 30, &TraceSettings::default()).expect("the plate");
-        let mut pen = Point::ZERO;
-        let mut cut = false;
-        for c in &plate.outer.cmds {
-            match *c {
-                PathCmd::MoveTo(p) => pen = p,
-                PathCmd::LineTo(p) => {
-                    let d = p - pen;
-                    cut |= d.x.abs() > 10.0 && (d.x.abs() - d.y.abs()).abs() < 0.5;
-                    pen = p;
+        // A 45° cut of 5 pixels or more on each side is a straight side. A
+        // longer cut is too far from a quarter circle; at 5 pixels the
+        // staircase here has more runs of one side in a row than a round
+        // corner has (ADR 0205; with no such limit it was round).
+        for w in [5.0, 6.0, 8.0, 12.0] {
+            let r = picture(60, 60, |x, y| {
+                let (x, y) = (f64::from(x) + 0.5, f64::from(y) + 0.5);
+                Some(u16::from(
+                    (10.0..50.0).contains(&x) && (10.0..50.0).contains(&y) && x + y > 20.0 + w,
+                ))
+            });
+            let plate = trace_at(&r, 30, 30, &TraceSettings::default()).expect("the plate");
+            let mut pen = Point::ZERO;
+            let mut cut = false;
+            for c in &plate.outer.cmds {
+                match *c {
+                    PathCmd::MoveTo(p) => pen = p,
+                    PathCmd::LineTo(p) => {
+                        let d = p - pen;
+                        cut |= d.x.abs() > w - 2.0 && (d.x.abs() - d.y.abs()).abs() < 0.5;
+                        pen = p;
+                    }
+                    PathCmd::CubicTo(_, _, p) => pen = p,
+                    PathCmd::Close => {}
                 }
-                PathCmd::CubicTo(_, _, p) => pen = p,
-                PathCmd::Close => {}
+            }
+            assert!(cut, "{w}: {:?}", plate.outer.cmds);
+        }
+    }
+
+    #[test]
+    fn round_corners_are_round_at_each_place_on_the_grid() {
+        // ADR 0205: the round square of `small_round_corners_stay_round`
+        // and a square with sharp corners at 16 places on the pixel grid
+        // (steps of a quarter pixel). The corner finder marked some small
+        // round corners as sharp corners (radius 5: 8 of 16 were round),
+        // and a corner of 12 pixels was a curve of its own with a kink (7
+        // of 16).
+        let places: Vec<(f64, f64)> = (0..16)
+            .map(|k| (f64::from(k % 4) / 4.0, f64::from(k / 4) / 4.0))
+            .collect();
+        for radius in [5.0, 6.0, 8.0, 10.0] {
+            for &(px, py) in &places {
+                let inside = |x: u32, y: u32| {
+                    let (x, y) = (f64::from(x) + 0.5 - 10.0 - px, f64::from(y) + 0.5 - 10.0 - py);
+                    let (cx, cy) = (x.clamp(radius, 40.0 - radius), y.clamp(radius, 40.0 - radius));
+                    (0.0..40.0).contains(&x) && (0.0..40.0).contains(&y) && (x - cx).hypot(y - cy) < radius
+                };
+                let r = picture(60, 60, |x, y| Some(u16::from(inside(x, y))));
+                let plate = trace_at(&r, 30, 30, &TraceSettings::default()).expect("the plate");
+                let kink = largest_kink(&plate.outer);
+                assert!(kink < 10.0, "radius {radius} at {px}, {py}: a kink of {kink:.0}°");
             }
         }
-        assert!(cut, "{:?}", plate.outer.cmds);
+        // A sharp corner (one pixel of anti-aliasing is a step of one
+        // pixel) stays sharp: the outline goes near the corner.
+        for &(px, py) in &places {
+            let r = picture(60, 60, |x, y| {
+                let (x, y) = (f64::from(x) + 0.5 - px, f64::from(y) + 0.5 - py);
+                Some(u16::from((10.0..50.0).contains(&x) && (10.0..50.0).contains(&y)))
+            });
+            let plate = trace_at(&r, 30, 30, &TraceSettings::default()).expect("the square");
+            let corner = Point::new(10.0 + px, 10.0 + py);
+            let off = plate
+                .outer
+                .flatten(0.01)
+                .iter()
+                .flat_map(|pl| {
+                    pl.points
+                        .windows(2)
+                        .map(|w| corner.distance_to_segment(w[0], w[1]))
+                        .collect::<Vec<_>>()
+                })
+                .fold(f64::INFINITY, f64::min);
+            assert!(off < 0.75, "the sharp corner at {px}, {py} is {off:.2} pixels away");
+        }
     }
 
     #[test]

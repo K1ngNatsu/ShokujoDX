@@ -133,6 +133,12 @@ Stiche darauf, die Prüfung für Garn in der Stofffarbe verwendet sie, und
 **Fertig** gibt sie dem Design. Eine weiße Fläche für ein dunkles Hemd
 bekommt die Prüfung für weißen Stoff nicht mehr.
 
+**Runde Ecken in jeder Größe.** **Bild nachzeichnen** und **Bild zu
+Design** lassen runde Ecken von 5 bis 10 Pixeln an jeder Stelle des
+Pixelrasters rund, auch bei einer Seite mit einer Kantenglättungsstufe
+nahe der Ecke. Eine Ecke mit einem Pixel bleibt spitz, und ein Schnitt in
+45° von 6 Pixeln oder mehr bleibt gerade.
+
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
 Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten

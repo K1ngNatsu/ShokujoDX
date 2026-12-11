@@ -125,6 +125,12 @@ shows the stitches on it, the check for thread of the fabric color uses
 it, and **Finish** gives it to the design. A white area for a dark shirt
 no longer gets the check for white fabric.
 
+**Round corners at each size.** **Trace Picture** and **Picture to
+Design** keep round corners of 5 to 10 pixels round at each place on the
+pixel grid, and a side with a step of anti-aliasing near its corner. A
+corner of one pixel stays sharp, and a 45° cut of 6 pixels or more stays
+straight.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.
