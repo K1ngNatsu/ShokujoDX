@@ -79,3 +79,31 @@ The palette order stays. The program does not change.
 - The cover with 0.25 mm round each point (on the branch) is not in the
   program: in the palette order it shows no less travel on the tester
   pictures and costs 2 trims.
+
+## Measured again (2026-12-11)
+
+The first two next ideas are done: the travel of a tatami fill goes
+round its sewn rows (ADR 0210), and hair is not text (ADR 0209). The
+line art of the drawing sews as one network (ADR 0213), and a run of a
+satin area can go along a sewn edge (ADR 0214). The drawing has 93
+trims in the palette order. The trial was applied again on this code,
+with the nearest area of a color next (the order of the program; the
+hidden ways first gave 100 trims):
+
+| Order | Drawing | Badge | Other tester pictures |
+| --- | --- | --- | --- |
+| Palette (the program) | 93 | 55 | — |
+| Trial, letters and satin areas keep their holes | 81 | 55 | 13 to 7 on one (with 11.6 mm of travel on the fabric) and 7 to 6 on one, the others the same |
+| Trial, each detail stays on top | 92 | 55 | 7 to 6 on one, the others the same |
+
+- The 12 trims less of the second row come from one change: the skin
+  sews last. The eyes, the mouth and the shades of the face sew before
+  it, and the skin has holes for them. The details are not on top of
+  the skin any more (ADR 0053), and the skin covers a part of the
+  white of an eye.
+- With each detail on top, the order removes one trim.
+
+So the third idea (a Finish check that makes the design again in
+another order) is not made: for one trim it costs a second stitch step,
+about 5 s on the drawing. The palette order stays. The other trims of
+the drawing have no hidden way in the picture.
