@@ -178,7 +178,9 @@ inches: before, 1 in became 25 mm. The other sliders of lengths also keep
 a typed inch. The closed **Machine** box shows the brand of the machine,
 as its list does. On a touch screen, a pinch that starts with a small move
 of one finger does not move an object: the second finger takes the move
-back.
+back. **To Satin** of a fill whose hole goes out of it (a moon drawn as a
+circle with a hole) sews the areas that the fill sews; before, it made
+two satins, one over the other.
 
 ## Version 0.7.1
 

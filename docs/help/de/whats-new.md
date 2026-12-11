@@ -194,7 +194,9 @@ Längen behalten einen eingegebenen Zoll auch. Das geschlossene Feld
 **Maschine** zeigt die Marke der Maschine, wie seine Liste. Auf einem
 Touchscreen verschiebt ein Zusammenziehen, das mit einer kleinen Bewegung
 eines Fingers beginnt, kein Objekt: der zweite Finger nimmt die Bewegung
-zurück.
+zurück. **Zu Satin** einer Füllung, deren Loch aus ihr hinausgeht (ein
+Mond, als Kreis mit einem Loch gezeichnet), stickt die Flächen, die die
+Füllung stickt; vorher machte es zwei Satins übereinander.
 
 ## Version 0.7.1
 

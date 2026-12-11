@@ -179,8 +179,6 @@ the roadmap.
   the line of the descenders and the capital height is too large; a
   comma under the line can be a line of its own (one more trim). Both
   come from the measure of the baseline (ADR 0182).
-- To Satin of a fill whose hole crosses or is out of its outer ring
-  gives two satins that overlap (ADR 0184).
 
 ### Lessons and the Clipart search (the audit of 2026-11-26)
 

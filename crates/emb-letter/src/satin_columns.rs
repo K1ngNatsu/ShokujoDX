@@ -128,9 +128,15 @@ pub fn convert(
         // all regions were one shape, and the columns all or nothing).
         (None, ObjectKind::Fill { outer, holes, params }) => {
             let rings = rings_of(std::iter::once(outer).chain(holes));
+            // A hole that goes out of its outer ring: the areas that the
+            // fill sews, which do not overlap (ADR 0184).
+            let regions = match emb_geom::region::even_odd_crossings(&rings) {
+                Some(rs) => rs.into_iter().map(|r| (r.outer, r.holes)).collect(),
+                None => crate::glyph::regions(&rings),
+            };
             let mut out = Vec::new();
             let mut any = false;
-            for (o, hs) in crate::glyph::regions(&rings) {
+            for (o, hs) in regions {
                 let region: Vec<Vec<Point>> = std::iter::once(o.clone()).chain(hs.iter().cloned()).collect();
                 match columns_of(&region, current) {
                     Some(columns) => {
@@ -528,6 +534,65 @@ pub(crate) mod tests {
         let t = std::time::Instant::now();
         assert!(columns_of(&[band], &current).is_none());
         assert!(t.elapsed() < std::time::Duration::from_millis(500), "{:?}", t.elapsed());
+    }
+
+    /// A fill whose hole goes out of its outer ring (ADR 0184): the objects
+    /// of Convert to Satin do not overlap, and the part of the hole out of
+    /// the ring is sewn, as the fill sews it.
+    #[test]
+    fn a_hole_out_of_its_ring_converts_with_no_overlap() {
+        let current = CurrentProperties::default();
+        let shapes = stroke_shapes();
+        let f = &shapes[1].1;
+        // A box across the right side of the stem of the F, half out of it.
+        let hole = [(2.0, 18.0), (8.0, 18.0), (8.0, 22.0), (2.0, 22.0)].map(|(x, y)| Point::new(x, y));
+        let kind = ObjectKind::Fill {
+            outer: Path::polygon(f),
+            holes: vec![Path::polygon(&hole)],
+            params: Default::default(),
+        };
+        let made = convert(&kind, ConvertTo::Satin, &current, 0.0).expect("columns");
+        let first = |p: &Path| p.flatten(0.05).into_iter().next().map(|l| l.points).unwrap_or_default();
+        let area_of = |k: &ObjectKind| -> Vec<region::Region> {
+            match k {
+                ObjectKind::Satin { geometry, .. } => {
+                    let (a, b) = (first(&geometry.rail_a), first(&geometry.rail_b));
+                    if geometry.rail_a.is_closed() && geometry.rail_b.is_closed() {
+                        region::fill_nonzero(&[a, b.into_iter().rev().collect()])
+                    } else {
+                        region::fill_nonzero(&[a.into_iter().chain(b.into_iter().rev()).collect()])
+                    }
+                }
+                ObjectKind::Fill { outer, holes, .. } => {
+                    vec![region::Region::new(first(outer), holes.iter().map(first).collect())]
+                }
+                _ => Vec::new(),
+            }
+        };
+        let size = |rs: &[region::Region]| -> f64 {
+            rs.iter()
+                .map(|r| {
+                    region::ring_signed_area(&r.outer).abs()
+                        - r.holes.iter().map(|h| region::ring_signed_area(h).abs()).sum::<f64>()
+                })
+                .sum()
+        };
+        let areas: Vec<Vec<region::Region>> = made.iter().map(area_of).collect();
+        // The part of the box out of the stem (x 4 to 8) is sewn, by an
+        // object of its own that no other object covers (the columns of the
+        // strokes of the F lie into each other at the joints, by design).
+        let out = made
+            .iter()
+            .position(|k| {
+                k.control_bbox()
+                    .is_some_and(|b| b.min.x > 3.9 && b.max.x > 7.0 && b.min.y > 15.0)
+            })
+            .unwrap_or_else(|| panic!("the part out of the stem is not sewn: {made:?}"));
+        assert!(size(&areas[out]) > 12.0, "{}", size(&areas[out]));
+        for (i, other) in areas.iter().enumerate().filter(|(i, _)| *i != out) {
+            let both = size(&region::intersection(&areas[out], other));
+            assert!(both < 0.5, "{both} mm² of objects {out} and {i} overlap");
+        }
     }
 
     #[test]

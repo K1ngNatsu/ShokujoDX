@@ -188,6 +188,9 @@ deslizadores de longitudes también mantienen una pulgada escrita. La
 casilla cerrada **Máquina** muestra la marca de la máquina, como su lista.
 En una pantalla táctil, un pellizco que empieza con un pequeño movimiento
 de un dedo no mueve un objeto: el segundo dedo deshace el movimiento.
+**A satén** de un relleno cuyo agujero sale de él (una luna dibujada como
+un círculo con un agujero) borda las áreas que borda el relleno; antes,
+hacía dos satenes, uno sobre otro.
 
 ## Versión 0.7.1
 
