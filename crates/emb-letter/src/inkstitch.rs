@@ -175,12 +175,13 @@ pub fn convert_inkstitch_font(dir: &Path) -> Result<Converted, String> {
                 ObjectKind::Satin { params, .. } => PartTuning {
                     underlay: Some(params.underlay.clone()),
                     pull_mm: params.pull_compensation_mm - satin.pull_compensation_mm,
-                    angle_deg: 0.0,
+                    ..Default::default()
                 },
                 ObjectKind::Fill { params, .. } => PartTuning {
                     underlay: Some(params.underlay.clone()),
                     pull_mm: params.pull_compensation_mm - fill.pull_compensation_mm,
                     angle_deg: params.angle_deg - fill.angle_deg,
+                    ..Default::default()
                 },
                 ObjectKind::Running { .. } => PartTuning::default(),
                 _ => continue,

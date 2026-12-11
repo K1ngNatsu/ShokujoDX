@@ -166,6 +166,12 @@ Ahora las rodea, bajo filas que aún no están cosidas o por el borde. Un
 relleno de una imagen tenía 8 mm de esos traslados; ahora no tiene
 ninguno.
 
+**Los trazos finos de las letras no son desplazamientos.** En letras
+pequeñas, un trazo de menos de 0,8 mm se cose como pespunte.
+**Información del diseño** y **Ver > Desplazamiento visible** tomaban
+esos trazos como desplazamientos visibles, y daban un aviso para una
+línea de texto sin fallo. Ahora solo muestran los desplazamientos.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.

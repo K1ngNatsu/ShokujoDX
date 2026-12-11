@@ -170,6 +170,13 @@ unter Reihen, die noch nicht genäht sind, oder am Rand entlang. Eine
 Füllung eines Bildes hatte 8 mm solcher Verbindungsstiche; jetzt hat sie
 keine.
 
+**Dünne Buchstabenstriche sind keine Verbindungsstiche.** In kleiner
+Schrift wird ein Strich, der schmaler als 0,8 mm ist, als Steppstich
+genäht. **Designinfo** und **Ansicht > Sichtbare Verbindungsstiche**
+nahmen solche Striche als sichtbare Verbindungsstiche und warnten bei
+einer Textzeile ohne Fehler. Jetzt zeigen sie nur die
+Verbindungsstiche.
+
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
 Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten

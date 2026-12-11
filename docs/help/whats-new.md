@@ -157,6 +157,11 @@ across rows sewn before it, where it showed on top. Now it goes round
 them, under rows that are not sewn yet or along the edge. A fill of a
 picture had 8 mm of such travel; now it has none.
 
+**Thin letter strokes are not travel.** In small lettering, a stroke
+narrower than 0.8 mm sews as a run. **Design info** and **View > Travel
+That Shows** took such strokes for travel that shows, and gave a warning
+for a line of text with no fault. Now they show only the travel.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.

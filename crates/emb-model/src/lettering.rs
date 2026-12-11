@@ -243,6 +243,11 @@ pub struct PartTuning {
     /// Added to the fill angle of the object, in degrees (fill parts).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub angle_deg: f64,
+    /// A run part that is a stroke of the letter (a thin column that the
+    /// layout sews as a run), not a travel run of its route: the stitch
+    /// engine does not mark it as travel (ADR 0211).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stroke: bool,
 }
 
 impl PartTuning {
