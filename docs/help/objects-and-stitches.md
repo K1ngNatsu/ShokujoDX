@@ -100,6 +100,10 @@ sews:
 - **Corners**: **Mitre** (the outer edge comes to a point), **Cap** (the
   outer edge is cut off straight) or **Lap** (the column stops and a new
   one starts over the corner).
+- **Corner turn** (mitre corners of a closed line, such as a border
+  trace): where the stitches start to turn before a corner. With 0 they
+  turn at the corner; a larger value starts the turn sooner and keeps the
+  density more even. The default is 1.5.
 - **Auto jump**: no extra needle points in long stitches; stitches longer
   than the machine allows go as jumps.
 - **Spacing measured at**: where across the column the spacing is

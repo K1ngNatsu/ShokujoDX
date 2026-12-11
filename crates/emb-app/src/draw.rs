@@ -1302,7 +1302,13 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
                 st.finish_drawing();
                 return;
             }
-            let p = st.draw_target(map, pos, mods.shift).at;
+            // Click to Stitch takes the pixel under the pointer: a snap would
+            // take another area of the picture (ADR 0193).
+            let p = if st.tool == Tool::ClickStitch {
+                map.to_design(pos)
+            } else {
+                st.draw_target(map, pos, mods.shift).at
+            };
             // Ignore a second click on the same place (for example a double click).
             if st.draw.points.last().is_none_or(|(q, _)| q.distance(p) > 1e-6) {
                 st.draw.points.push((p, right));

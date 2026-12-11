@@ -270,26 +270,8 @@ pub fn auto_stitches(parts: &mut [&mut ObjectKind], thin: bool) {
 /// is narrower than): its middle line, a bean stitch if it is at least
 /// [`AUTO_BEAN_MM`] long. `None` for a wider column.
 fn thin_run(g: &emb_model::SatinGeometry) -> Option<ObjectKind> {
-    // At most `THIN_MAX_PAIRS` pairs: the time for lettering much larger
-    // than a design can be went up with its height (the audit of P21).
-    let long: f64 = crate::quality::column_widths(g, f64::INFINITY)
-        .iter()
-        .map(|(_, l)| l)
-        .sum();
-    let pairs = crate::quality::column_pairs(g, THIN_STEP_MM.max(long / THIN_MAX_PAIRS));
-    let mut widths: Vec<(f64, f64)> = pairs
-        .iter()
-        .map(|(a, b, l)| (a.distance(*b), *l))
-        .filter(|(w, l)| w.is_finite() && *l > 0.0)
-        .collect();
-    widths.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let half = widths.iter().map(|(_, l)| l).sum::<f64>() / 2.0;
-    let mut sum = 0.0;
-    let middle = widths.iter().find(|(_, l)| {
-        sum += l;
-        sum >= half
-    })?;
-    if middle.0 >= AUTO_MIN_SATIN_MM {
+    let pairs = thin_pairs(g);
+    if middle_of(&pairs)? >= AUTO_MIN_SATIN_MM {
         return None;
     }
     let line: Vec<Point> = pairs.iter().map(|(a, b, _)| a.lerp(*b, 0.5)).collect();
@@ -307,6 +289,44 @@ fn thin_run(g: &emb_model::SatinGeometry) -> Option<ObjectKind> {
             ..Default::default()
         },
     })
+}
+
+/// The width of a column in its middle, as [`thin_run`] measures it: the
+/// width that half of its length is narrower than. The layout makes a
+/// column of the stitch type Auto narrower than [`AUTO_MIN_SATIN_MM`] (in
+/// mm) a run along its middle line.
+pub(crate) fn middle_width(g: &emb_model::SatinGeometry) -> Option<f64> {
+    middle_of(&thin_pairs(g))
+}
+
+/// The pairs across a column at which [`thin_run`] measures it.
+fn thin_pairs(g: &emb_model::SatinGeometry) -> Vec<(Point, Point, f64)> {
+    // At most `THIN_MAX_PAIRS` pairs: the time for lettering much larger
+    // than a design can be went up with its height (the audit of P21).
+    let long: f64 = crate::quality::column_widths(g, f64::INFINITY)
+        .iter()
+        .map(|(_, l)| l)
+        .sum();
+    crate::quality::column_pairs(g, THIN_STEP_MM.max(long / THIN_MAX_PAIRS))
+}
+
+/// The width that half of the length of the pairs is narrower than.
+fn middle_of(pairs: &[(Point, Point, f64)]) -> Option<f64> {
+    let mut widths: Vec<(f64, f64)> = pairs
+        .iter()
+        .map(|(a, b, l)| (a.distance(*b), *l))
+        .filter(|(w, l)| w.is_finite() && *l > 0.0)
+        .collect();
+    widths.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let half = widths.iter().map(|(_, l)| l).sum::<f64>() / 2.0;
+    let mut sum = 0.0;
+    widths
+        .iter()
+        .find(|(_, l)| {
+            sum += l;
+            sum >= half
+        })
+        .map(|w| w.0)
 }
 
 /// The width of a column ([`column_width`]) and its length along its

@@ -66,6 +66,13 @@ const NOTCH_MAX: f64 = 2.5;
 /// The cut from a notch meets the outline across at this angle (degrees)
 /// or more.
 const CUT_END_MIN_DEG: f64 = 45.0;
+/// The end of a slot (shapes, ADR 0206): two concave corners at most this
+/// part of the typical width apart along the outline...
+const SLOT_MAX: f64 = 0.25;
+/// ...where the side that comes to the first and the side that goes from
+/// the second turn at least this much (degrees): the two sides of a
+/// narrow slot.
+const SLOT_TURN_DEG: f64 = 150.0;
 /// A concave corner with no bridge where two strokes meet at a corner and
 /// both end (an elbow) turns at least this much (degrees), less than a
 /// notch.
@@ -634,6 +641,48 @@ pub(crate) fn split_with(
         used[i] = true;
         links.push(link);
     }
+    // Shapes (ADR 0206): the end of a narrow slot between two strokes that
+    // go on to one edge of the shape is two concave corners near each
+    // other, with no bridge and no cut. Together they are a notch: a butt
+    // cut there, as at an elbow (an optional link). Fonts do not have it.
+    if notches && elbows && wide {
+        let cos_slot = emb_geom::math::cos(emb_geom::math::to_radians(SLOT_TURN_DEG));
+        for i in 0..corners.len() {
+            let a = &corners[i];
+            let Some(j) = (0..corners.len()).find(|&j| {
+                let b = &corners[j];
+                j != i && b.ring == a.ring && {
+                    let ring = &rings[a.ring];
+                    let n = ring.len();
+                    let steps = (b.at + n - a.at) % n;
+                    steps > 0
+                        && (0..steps)
+                            .map(|s| ring[(a.at + s) % n].distance(ring[(a.at + s + 1) % n]))
+                            .sum::<f64>()
+                            <= SLOT_MAX * width
+                }
+            }) else {
+                continue;
+            };
+            let b = &corners[j];
+            if used[i] || used[j] || a.d_in.dot(b.d_out) > cos_slot {
+                continue;
+            }
+            let Some(link) = slot_cut(a, b, &rings, width) else {
+                continue;
+            };
+            if winding(&rings, link.pa.midpoint(link.pb)) == 0
+                || links
+                    .iter()
+                    .any(|l| crosses(link.pa, link.pb, l.pa, l.pb, 1e-9) || crosses(l.pa, l.pb, link.pa, link.pb, 1e-9))
+            {
+                continue;
+            }
+            used[i] = true;
+            used[j] = true;
+            links.push(link);
+        }
+    }
     // In a font with serifs, a stroke often meets another at a sharp corner
     // on one side and over a curve on the other (a bracket of a serif, the
     // shoulder of an "n"): a concave corner with no bridge and no cut gets
@@ -874,66 +923,91 @@ fn elbow_cut(c: &Concave, rings: &[Vec<Point>], width: f64, span: f64) -> Option
     if !outer {
         return None;
     }
+    [c.d_in, c.d_out * -1.0]
+        .into_iter()
+        .filter_map(|d| butt_cut(c, d, rings, width, reach))
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|b| b.1)
+}
+
+/// A butt cut from the concave corner `c` in the direction `d` (a side at
+/// `c`, which goes on) to the outline across, at most `reach` long: its
+/// length and the link (an elbow, so an optional link). `None` if it meets
+/// the outline at a small angle (it goes along a stroke) or goes out of
+/// the shape.
+fn butt_cut(c: &Concave, d: Point, rings: &[Vec<Point>], width: f64, reach: f64) -> Option<(f64, Link)> {
     let tol = BRIDGE_CLEAR * width;
-    let mut best: Option<(f64, Link)> = None;
-    for d in [c.d_in, c.d_out * -1.0] {
-        let far = c.p + d * reach;
-        let mut hit: Option<(f64, usize, usize, f64)> = None;
-        for (r, ring) in rings.iter().enumerate() {
-            let n = ring.len();
-            for k in 0..n {
-                if r == c.ring && (k == c.at || (k + 1) % n == c.at) {
-                    continue;
-                }
-                if let Some((u, v)) = Point::crossing(c.p, far, ring[k], ring[(k + 1) % n])
-                    && u * reach > tol
-                    && hit.is_none_or(|h| u < h.0)
-                {
-                    hit = Some((u, r, k, v));
-                }
+    let far = c.p + d * reach;
+    let mut hit: Option<(f64, usize, usize, f64)> = None;
+    for (r, ring) in rings.iter().enumerate() {
+        let n = ring.len();
+        for k in 0..n {
+            if r == c.ring && (k == c.at || (k + 1) % n == c.at) {
+                continue;
+            }
+            if let Some((u, v)) = Point::crossing(c.p, far, ring[k], ring[(k + 1) % n])
+                && u * reach > tol
+                && hit.is_none_or(|h| u < h.0)
+            {
+                hit = Some((u, r, k, v));
             }
         }
-        let Some((u, r, k, v)) = hit else { continue };
-        let n = rings[r].len();
-        let (p0, p1) = (rings[r][k], rings[r][(k + 1) % n]);
-        let along = (p1 - p0).normalized().map_or(0.0, |e| angle(d, e));
-        if along.min(180.0 - along) < CUT_END_MIN_DEG {
-            continue;
-        }
-        let seg = p0.distance(p1);
-        let spot = if v * seg < tol {
-            Spot::Vertex(k)
-        } else if (1.0 - v) * seg < tol {
-            Spot::Vertex((k + 1) % n)
-        } else {
-            Spot::On(k, v)
-        };
-        let end = match spot {
-            Spot::Vertex(q) => rings[r][q],
-            Spot::On(..) => c.p.lerp(far, u),
-        };
-        if !clear_inside(c.p, end, rings, width) {
-            continue;
-        }
-        let l = c.p.distance(end);
-        if best.as_ref().is_none_or(|b| l < b.0) {
-            best = Some((
-                l,
-                Link {
-                    a: (c.ring, Spot::Vertex(c.at)),
-                    b: (r, spot),
-                    pa: c.p,
-                    pb: end,
-                    cut: true,
-                    soft: false,
-                    elbow: true,
-                    along: false,
-                    axis: None,
-                },
-            ));
-        }
     }
-    best.map(|b| b.1)
+    let (u, r, k, v) = hit?;
+    let n = rings[r].len();
+    let (p0, p1) = (rings[r][k], rings[r][(k + 1) % n]);
+    let along = (p1 - p0).normalized().map_or(0.0, |e| angle(d, e));
+    if along.min(180.0 - along) < CUT_END_MIN_DEG {
+        return None;
+    }
+    let seg = p0.distance(p1);
+    let spot = if v * seg < tol {
+        Spot::Vertex(k)
+    } else if (1.0 - v) * seg < tol {
+        Spot::Vertex((k + 1) % n)
+    } else {
+        Spot::On(k, v)
+    };
+    let end = match spot {
+        Spot::Vertex(q) => rings[r][q],
+        Spot::On(..) => c.p.lerp(far, u),
+    };
+    if !clear_inside(c.p, end, rings, width) {
+        return None;
+    }
+    Some((
+        c.p.distance(end),
+        Link {
+            a: (c.ring, Spot::Vertex(c.at)),
+            b: (r, spot),
+            pa: c.p,
+            pb: end,
+            cut: true,
+            soft: false,
+            elbow: true,
+            along: false,
+            axis: None,
+        },
+    ))
+}
+
+/// The cut at the end of a slot (ADR 0206): the concave corners `a` and
+/// `b` (in the order of the ring) are the two corners of the short edge at
+/// the end of a narrow slot between two strokes that both go on to the
+/// same edge of the shape (the stem and the diagonal of the M of a
+/// condensed logo). One stroke goes on to the outline across: from `a`
+/// along the side that comes to it, or from `b` back along the side that
+/// goes from it, the shorter cut (a butt joint, as at an elbow).
+fn slot_cut(a: &Concave, b: &Concave, rings: &[Vec<Point>], width: f64) -> Option<Link> {
+    let reach = ELBOW_MAX * width;
+    [
+        butt_cut(a, a.d_in, rings, width, reach),
+        butt_cut(b, b.d_out * -1.0, rings, width, reach),
+    ]
+    .into_iter()
+    .flatten()
+    .min_by(|x, y| x.0.total_cmp(&y.0))
+    .map(|x| x.1)
 }
 
 /// The cut of a ball at the concave corner `c` (see [`BALL_MIN_DEG`]): from
@@ -1736,6 +1810,77 @@ mod tests {
                 .iter()
                 .any(|r| (areas[0] - r[0]).abs() < 1.0 && (areas[1] - r[1]).abs() < 1.0),
             "{s:?}"
+        );
+    }
+
+    /// The M of a condensed logo (ADR 0206, font units, the Y axis down):
+    /// the stem and the diagonal both go on to the top edge, with a narrow
+    /// slot between them that ends 324 units under it. A shape gets a butt
+    /// cut from the end of the slot to the top edge, so the stem goes on to
+    /// the top and the diagonal starts at the cut; with no cut, the columns
+    /// left an open corner at the top. Fonts do not get it.
+    #[test]
+    fn the_end_of_a_slot_gets_a_butt_cut_in_shapes() {
+        let m = vec![poly(&[
+            (0.0, -1000.0),
+            (382.0, -1000.0),
+            (427.0, -765.0),
+            (427.0, -574.0),
+            (456.0, -515.0),
+            (500.0, -691.0),
+            (500.0, -868.0),
+            (544.0, -1000.0),
+            (897.0, -1000.0),
+            (897.0, 0.0),
+            (647.0, 0.0),
+            (647.0, -647.0),
+            (632.0, -647.0),
+            (574.0, -382.0),
+            (574.0, -206.0),
+            (529.0, 0.0),
+            (368.0, 0.0),
+            (353.0, -44.0),
+            (353.0, -206.0),
+            (279.0, -529.0),
+            (279.0, -676.0),
+            (250.0, -676.0),
+            (250.0, 0.0),
+            (0.0, 0.0),
+        ])];
+        let from_slot = |s: &Split| {
+            s.bridges.iter().copied().find_map(|(a, b)| {
+                let end = |p: Point| (p.y + 676.0).abs() < 1e-6 && (250.0..=279.0).contains(&p.x);
+                if end(a) {
+                    Some(b)
+                } else if end(b) {
+                    Some(a)
+                } else {
+                    None
+                }
+            })
+        };
+        let s = split_with(&m, 1000.0, true, Optional::ALL, true).expect("a split");
+        let to = from_slot(&s).expect("a cut from the end of the slot");
+        assert!(
+            (to.y + 1000.0).abs() < 1e-6 && (250.0..=279.0).contains(&to.x),
+            "{to:?}"
+        );
+        assert!(s.elbows, "a butt cut is an optional link");
+        let font = split_with(&m, 1000.0, true, Optional::ALL, false);
+        assert!(
+            font.is_none_or(|s| from_slot(&s).is_none()),
+            "fonts have no cut at a slot"
+        );
+        // The columns cover the top corner between the stem and the
+        // diagonal.
+        let with = crate::glyph::GlyphShapes::with_split_wide(&m, 1000.0, crate::stroke::Split::Notches, true);
+        let without = crate::glyph::GlyphShapes::with_split_wide(&m, 1000.0, crate::stroke::Split::Notches, false);
+        assert!(with.strokes.coverage > 0.99, "{}", with.strokes.coverage);
+        assert!(
+            with.strokes.coverage > without.strokes.coverage + 0.02,
+            "{} {}",
+            with.strokes.coverage,
+            without.strokes.coverage
         );
     }
 

@@ -171,6 +171,65 @@ pub fn convert(
     (!out.is_empty()).then_some(out)
 }
 
+/// The start points that keep the route of the objects of [`columns_of`]
+/// or [`convert`], in their order: for each satin column that the object
+/// before it ends on (on the rung at the start of the column: a travel run
+/// of the route, or a column that joins it), or that the object after it
+/// starts on (on the rung at its end), the middle of that start rung;
+/// `None` for the other objects. The stitch engine starts a satin column at
+/// its end nearer to the needle (or at its start point), so with no start
+/// point the first column of a route could sew the other way, and its
+/// travel run then starts at the far end: a jump and a trim in the shape
+/// (ADR 0194).
+pub fn route_starts<'a>(kinds: impl IntoIterator<Item = &'a ObjectKind>) -> Vec<Option<Point>> {
+    let kinds: Vec<&ObjectKind> = kinds.into_iter().collect();
+    let first = |p: &emb_geom::Path| p.points().next();
+    let last = |p: &emb_geom::Path| p.points().last();
+    // The rungs at the start and at the end of a column.
+    let rungs = |k: &ObjectKind| match k {
+        ObjectKind::Satin { geometry, .. } => Some((
+            (first(&geometry.rail_a)?, first(&geometry.rail_b)?),
+            (last(&geometry.rail_a)?, last(&geometry.rail_b)?),
+        )),
+        _ => None,
+    };
+    // Where an object starts and ends: a run along its path, a column at
+    // its rungs.
+    let start_of = |k: &ObjectKind| -> Vec<Point> {
+        match k {
+            ObjectKind::Running { path, .. } => first(path).into_iter().collect(),
+            k => rungs(k).map_or(Vec::new(), |(s, _)| vec![s.0, s.1]),
+        }
+    };
+    let end_of = |k: &ObjectKind| -> Vec<Point> {
+        match k {
+            ObjectKind::Running { path, .. } => last(path).into_iter().collect(),
+            k => rungs(k).map_or(Vec::new(), |(_, e)| vec![e.0, e.1]),
+        }
+    };
+    let on = |points: Vec<Point>, rung: (Point, Point)| {
+        points.iter().any(|p| p.distance_to_segment(rung.0, rung.1) < JOIN_MM)
+    };
+    kinds
+        .iter()
+        .enumerate()
+        .map(|(i, k)| {
+            let (start, end) = rungs(k)?;
+            let before = i
+                .checked_sub(1)
+                .and_then(|j| kinds.get(j))
+                .is_some_and(|b| on(end_of(b), start));
+            let after = kinds.get(i + 1).is_some_and(|a| on(start_of(a), end));
+            (before || after).then(|| start.0.midpoint(start.1))
+        })
+        .collect()
+}
+
+/// An object of a route ends on the rung at the start of the next column
+/// (or starts on the rung at the end of the column before it) at this
+/// distance or nearer, in mm.
+const JOIN_MM: f64 = 1e-3;
+
 /// The rings of the closed subpaths of `paths`.
 fn rings_of<'a>(paths: impl IntoIterator<Item = &'a emb_geom::Path>) -> Vec<Vec<Point>> {
     paths
@@ -273,6 +332,63 @@ pub(crate) mod tests {
                 }
             }
         }
+    }
+
+    /// The longest move from a needle point to the next in the plan of
+    /// `kinds` (one thread, in this order) with the start points `starts`,
+    /// in mm: a stitch, or a jump between two objects.
+    fn longest_move(kinds: &[ObjectKind], starts: &[Option<Point>]) -> f64 {
+        let mut d = emb_model::Design::new("");
+        let t = d.add_thread("t", emb_model::Rgb(0, 0, 0));
+        for (k, s) in kinds.iter().zip(starts) {
+            let id = d.add_object(t, k.clone());
+            d.object_mut(id).unwrap().start = *s;
+        }
+        let plan = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default());
+        let needle: Vec<Point> = plan
+            .stitches
+            .records
+            .iter()
+            .filter(|r| r.kind == emb_model::StitchKind::Stitch)
+            .map(|r| r.pos)
+            .collect();
+        needle.windows(2).map(|w| w[0].distance(w[1])).fold(0.0, f64::max)
+    }
+
+    #[test]
+    fn routed_columns_keep_the_direction_of_their_route() {
+        // The owner's request of 2026-12-10 (ADR 0194): the first column of
+        // a route sewed from the end nearer to the needle, and its travel
+        // run then started at the far end of it: a jump across the shape.
+        // With the start points, no move is longer than one and a half
+        // strokes (the strokes are 4 mm wide; the corner of the F is 5.3 mm).
+        // With none, the T jumped 20 mm.
+        let current = CurrentProperties::default();
+        let mut longest_with_none: f64 = 0.0;
+        for (name, points) in stroke_shapes() {
+            let made = convert(&fill(&points), ConvertTo::Satin, &current, 0.0).expect(name);
+            let starts = route_starts(&made);
+            assert_eq!(starts.len(), made.len());
+            for (k, s) in made.iter().zip(&starts) {
+                assert_eq!(s.is_some(), matches!(k, ObjectKind::Satin { .. }), "{name}: {k:?}");
+            }
+            let longest = longest_move(&made, &starts);
+            assert!(longest < 6.0, "{name}: {longest}");
+            longest_with_none = longest_with_none.max(longest_move(&made, &vec![None; made.len()]));
+        }
+        assert!(
+            longest_with_none > 10.0,
+            "the shapes show the fault with no start points"
+        );
+        // A single column is not a route: no start point.
+        let bar = fill(&[
+            Point::new(0.0, 0.0),
+            Point::new(20.0, 0.0),
+            Point::new(20.0, 3.0),
+            Point::new(0.0, 3.0),
+        ]);
+        let one = convert(&bar, ConvertTo::Satin, &current, 0.0).unwrap();
+        assert_eq!(route_starts(&one), vec![None; one.len()]);
     }
 
     /// The audit of P24: a hole drawn in the direction of its outer ring is

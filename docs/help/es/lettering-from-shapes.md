@@ -16,8 +16,8 @@ de los trazos y busca un orden de bordado con pocos cortes.
 
 1. Importe el logotipo (**Archivo > Importar arte**) o dibuje las letras
    como rellenos.
-2. Seleccione los rellenos o las formas vectoriales del texto. No
-   seleccione las otras partes del logotipo.
+2. Seleccione los rellenos, las columnas de satén o las formas
+   vectoriales del texto. No seleccione las otras partes del logotipo.
 3. Haga clic en **Letras > Letras desde formas** (también en **Arte >
    Convertir**). Una ventana pequeña muestra el progreso. Haga clic en **Parada** para dejar las formas
    como están.
@@ -38,6 +38,10 @@ de los trazos y busca un orden de bordado con pocos cortes.
   se convierte en un segundo objeto de letras.
 - Las formas de hilos o colores diferentes se convierten en objetos de
   letras diferentes.
+- Las columnas de satén de un hilo son juntas un área, así que las
+  columnas que **A satén** o **Imagen a diseño** hicieron de una letra son
+  una letra. Las puntadas rectas seleccionadas en esa área (los
+  desplazamientos entre las columnas) van con ellas.
 - Una forma sin área (una línea) no es una letra. Se queda como está.
 - La altura de las letras es la altura de sus mayúsculas (o de sus letras
   altas) sobre la línea base.

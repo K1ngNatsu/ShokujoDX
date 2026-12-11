@@ -406,3 +406,54 @@ fn shapes_lettering_saves_and_opens_the_same() {
     assert_eq!(again.letters, ours.letters);
     assert_eq!(sew(l).0, sew(&ours).0);
 }
+
+/// ADR 0207: small letters near each other join with no trim. Lato Bold
+/// "nnnn" at a capital height of 8 mm, each letter 0.9 mm nearer to the
+/// one before (gaps of about 0.4 mm): each letter ends at its right stem,
+/// and the next starts there. At 4 mm the stems are narrower than a satin
+/// and sew as runs along their middle lines, which are 1 mm or more apart:
+/// no join, so no letter changes its route for one.
+#[test]
+fn near_letters_join_with_no_trim() {
+    let make = |cap: f64, nearer: f64| {
+        let shapes: Vec<Vec<Vec<Point>>> = outlines("Lato", "Bold", "nnnn", cap, Point::ZERO)
+            .into_iter()
+            .enumerate()
+            .map(|(k, rings)| {
+                let dx = -nearer * k as f64;
+                rings
+                    .into_iter()
+                    .map(|r| r.into_iter().map(|p| p + Point::new(dx, 0.0)).collect())
+                    .collect()
+            })
+            .collect();
+        let groups = find_letters(&shapes);
+        assert_eq!(groups.len(), 1);
+        let made = make_letters(&groups, &AtomicBool::new(false), &AtomicUsize::new(0)).unwrap();
+        assert_eq!(made[0].letters.len(), 4);
+        (groups, made)
+    };
+    let (groups, made) = make(8.0, 0.9);
+    let letters = &made[0].letters;
+    for k in 0..3 {
+        assert!(
+            joined(&letters[k], &letters[k + 1]),
+            "{k}: {:?}",
+            letter_jump(&letters[k], &letters[k + 1])
+        );
+    }
+    let mut l = Lettering::of_shapes(made[0].clone(), groups[0].origin);
+    crate::relayout_shapes(&mut l);
+    let (_, trims, _) = sew(&l);
+    assert_eq!(trims, 0);
+    let (groups, made) = make(4.0, 0.0);
+    assert!(line_joins(&groups[0]).iter().any(|j| j.target.is_some()));
+    let letters = &made[0].letters;
+    for k in 0..3 {
+        assert!(
+            !joined(&letters[k], &letters[k + 1]),
+            "{k}: {:?}",
+            letter_jump(&letters[k], &letters[k + 1])
+        );
+    }
+}

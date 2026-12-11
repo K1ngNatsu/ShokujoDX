@@ -58,14 +58,27 @@ Das Hintergrundbild wird nicht gestickt.
   einer Vektorform in ihrer Farbe (nicht der Hintergrund). **Glättung**
   legt fest, wie weit die Kurven von den Pixelkanten abweichen können;
   **Ecken** legt fest, welche Wendungen scharf bleiben; **Flächen
-  auslassen unter** überspringt kleine Flächen. Benutzen Sie dann **Grafik
-  > Umwandeln**, um aus den Formen Stickerei zu machen.
+  auslassen unter** überspringt kleine Flächen. Die Glättung behält die
+  Formen: Eine dünne Fläche (eine Linie oder eine Wand zwischen zwei
+  Farben) behält ihre Breite, und eine lange gerade Seite bleibt gerade.
+  Eine kleine runde Ecke zwischen zwei geraden Seiten bleibt rund; eine
+  Ecke mit einem Pixel bleibt spitz.
+  Benutzen Sie dann **Grafik > Umwandeln**, um aus den Formen Stickerei zu
+  machen. Ein Bild mit einem freien Hintergrund (ein PNG-Logo) hat keine
+  Hintergrundfarbe: Seine ganze Grafik wird nachgezeichnet, auch ein Teil,
+  der den Rand berührt. Ein Abzeichen oder ein Symbol mit vier freien Ecken
+  (runde Ecken) hat auch keine Hintergrundfarbe: Sein Rahmen oder seine
+  Platte ist ein Teil der Grafik.
+  Ein Logo hat seine Hauptfarben: Die Schattierungen an den weichen
+  Kanten seiner Formen gehen in die Farbe daneben ein.
 - **Klicken und sticken**: Klicken Sie auf eine Farbfläche des Bilds. Sie
   wird zu einer **Klick: Füllung** (mit ihren Löchern), einer **Füllung
   ohne Löcher**, einem **Klick: Satin** (Satinsäulen entlang ihrer Mitte),
   einer **Mittellinie** (eine Steppstichlinie entlang ihrer Mitte) oder
   einem **Klick: Umriss** (eine Steppstichlinie um sie herum). Wählen Sie
-  mit den Schaltflächen neben dem Werkzeug.
+  mit den Schaltflächen neben dem Werkzeug. Das Werkzeug nimmt die Fläche
+  unter dem Zeiger: Es rastet nicht am Raster, an den Hilfslinien oder an
+  den Objekten ein.
 
 ## Bild zu Design
 
@@ -97,12 +110,15 @@ Entfernen Sie die Teile, die nicht gestickt werden dürfen:
   Motiv, mit etwas Hintergrund ringsum. Malen Sie dann mit **Als behalten
   markieren** über Teile des Motivs, die weggefallen sind, und mit **Als
   entfernen markieren** über Hintergrund, der geblieben ist. Jede
-  Markierung schneidet neu.
+  Markierung schneidet neu. Bei einem Bild mit freiem Hintergrund behält
+  der Rahmen das ganze Bild darin, und **Als entfernen markieren**
+  entfernt die Farben, die Sie markieren.
 - **Nach Farbe**: Klicken Sie auf eine Farbe, um sie zu entfernen, **Nur
   die Fläche, die ich klicke** oder **Diese Farbe überall**, mit einer
   **Toleranz**. **Die Randfarbe entfernen** entfernt die häufigste Farbe an
   den Rändern des Bilds: Es funktioniert nur bei einem einfarbigen
-  Hintergrund gut.
+  Hintergrund gut. Wenn die vier Ecken frei sind oder die Hälfte des
+  Rands oder mehr frei ist, entfernt es nichts.
 - **Von Hand**: der **Radierpinsel** und der **Wiederherstellungspinsel**,
   oder ein **Rechteck** oder **Lasso** mit **Innen löschen**, **Nur innen
   behalten** und **Innen wiederherstellen**.
@@ -116,7 +132,14 @@ Entfernen Sie die Teile, die nicht gestickt werden dürfen:
 ### Vereinfachen
 
 - **Detail (Größe eines Pixels)**: kleiner gibt mehr Detail; größer gibt
-  einfachere Formen und weniger kleine Flächen.
+  einfachere Formen und weniger kleine Flächen. Für ein Logo (flache
+  Farben) wählt der Assistent das Detail, das seine dünnen Teile brauchen
+  (kleine Buchstaben und die Lücken zwischen ihnen), von 0,15 bis 0,4 mm,
+  und **Flecken entfernen unter** dazu. Wenn Sie einen der beiden Werte
+  einstellen, bleiben beide, wie Sie sie eingestellt haben. Bei einem Logo
+  bestimmt das Detail die Farben und die Flächen; die Kanten der Formen und
+  der Stiche kommen aus dem Bild, so bleiben die geraden Seiten und die
+  Ecken von Buchstaben wie im Bild.
 - **Flecken entfernen unter**: Flächen, die kleiner sind, nehmen die Farbe
   um sie herum an.
 - **Rauschen glätten** entfernt Körnung. **Ausgleichen** macht flache
@@ -129,9 +152,14 @@ Entfernen Sie die Teile, die nicht gestickt werden dürfen:
 
 ### Farben
 
-Legen Sie die Zahl der Farben fest. Entfernen Sie das Häkchen bei einer
-Farbe, um sie wegzulassen (keine Stiche), oder benutzen Sie
-**Zusammenführen in**, um sie mit einer anderen Farbe zu verbinden.
+Legen Sie die Zahl der Farben fest (1 oder mehr). Am Anfang hat ein Logo
+die Zahl seiner Hauptfarben, und die Zahl ändert sich, wenn sich der
+Hintergrund ändert, bis Sie sie festlegen. Entfernen Sie das Häkchen bei
+einer Farbe, um sie wegzulassen (keine Stiche), oder benutzen Sie
+**Zusammenführen in**, um sie mit einer anderen Farbe zu verbinden. Jede
+Farbe zeigt ihr Garn der Karte des Bereichs Garne. Zwei Farben, die
+deutlich verschieden sind, bekommen zwei Garne, auch wenn ein Garn das
+nächste zu beiden ist.
 
 ### Stiche
 
@@ -145,7 +173,11 @@ Reihenfolge. Die Einstellungen:
   Farben, die sich berühren, überlappen und kein Stoff dazwischen zu sehen
   ist.
 - **Auto-Satin bis**: Automatisch macht aus einer langen Fläche, die
-  schmaler ist, einen Satin.
+  schmaler ist, einen Satin. Eine Satinfläche wird so gestickt, wie
+  **Zu Satin** (**Grafik > Umwandeln**) eine Form stickt: eine Säule, wenn eine Säule sie
+  gut stickt, sonst eine Säule für jeden Strich, in einer Reihenfolge mit
+  wenigen Fadenschnitten und mit Verbindungsstichen unter den Säulen.
+  Wenn die Säulen die Fläche nicht bedecken, wird sie eine Füllung.
 - **Details oben bis**: Ein kleines Detail in einer Fläche wird
   obendrauf gestickt, und die Fläche hat dort kein Loch.
 - **Kleine Flächen unter**: Automatisch macht aus einer kleineren
@@ -153,9 +185,22 @@ Reihenfolge. Die Einstellungen:
 - **Füllung entlang jeder Fläche**: Jede Füllung wird entlang der langen
   Seite ihrer Fläche gestickt, und Füllungen, die sich berühren, bekommen
   Winkel, die 30° oder mehr auseinanderliegen.
+- **Text als Schrift**: Mit **Auto** wird eine Zeile von drei oder mehr
+  Buchstaben einer Farbe Schrift aus Formen (siehe
+  [Schrift aus Formen](lettering-from-shapes)): Satinsäulen entlang der
+  Striche jedes Buchstabens, mit wenigen Fadenschnitten. Sie können sie
+  danach als Schrift ändern. Die kleinen Löcher der Buchstaben (in einem R,
+  einem P oder einem A) kommen aus dem Bild, auch wenn sie kleiner als das
+  Detail sind. Ein Wort aus zwei Buchstaben auf einer Grundlinie wird
+  auch Schrift, wenn das Bild eine Textzeile seiner Farbe hat. Zwei
+  Buchstaben, die sich berühren (wie „mm“), sind ein Buchstabe. Buchstaben
+  mit Strichen, die breiter als **Auto-Satin bis** sind, werden als
+  Füllungen gestickt. Eine Textzeile mit einer Neigung bis 45° wird auch
+  Schrift.
 
 Mit **Auto** werden dünne, lange, dunkle Flächen (die Umrisse einer
-Zeichnung) zuletzt gestickt, als Steppstiche oder schmale Satins.
+Zeichnung) zuletzt gestickt, als Steppstiche oder schmale Satins. Die
+Buchstaben einer Textzeile sind keine Umrisse.
 
 ### Fotostich
 
@@ -173,9 +218,21 @@ Sie das Zählmuster mit **Spezial > Kreuzstich > Zählmuster**.
 
 Der Schritt zeigt die Zahlen des Ergebnisses und die **Prüfungen**: viele
 Fadenschnitte, sehr kleine Objekte, lange Stiche, Garn, das sich
-anhäuft, und zwei Farben, die fast gleich sind. Eine Prüfung kann eine
+anhäuft, zwei Farben, die fast gleich sind, und ein Garn, das fast die
+Farbe des Stoffs hat (**Farbe > Stofffarbe**; ohne Stofffarbe: fast
+weiß). Ein solches Garn ist wenig zu sehen; seine Schaltfläche lässt die
+Farbe weg, sodass dort der Stoff zu sehen ist. Das Bild des Ergebnisses
+zeigt die Stiche auf der Stofffarbe. Legen Sie hier die **Stofffarbe**
+für das Kleidungsstück des Designs fest (ein dunkles Hemd): Das Bild und
+die Prüfungen verwenden sie, und **Fertig** gibt sie dem Design. **Nicht
+festgelegt** geht zurück zu keiner Stofffarbe. Eine Prüfung kann eine
 Schaltfläche haben, die die Einstellungen ändert, um das Problem zu
-beheben. Klicken Sie dann auf **Fertig**: Die Objekte kommen in das
+beheben. Bei vielen Fadenschnitten entfernt die Schaltfläche die kleinen
+Flächen (kleiner als **Kleine Flächen unter**), wenn es viele gibt: Jede
+kleine Fläche wird einzeln gestickt, mit ihren Fadenschnitten. Bei einem
+Bild mit Text bietet der Assistent nicht weniger Detail an, weil die
+kleinen Buchstaben das Detail brauchen. Klicken Sie dann auf **Fertig**:
+Die Objekte kommen in das
 Design. **Die Objekte gruppieren** und **Das Hintergrundbild ausblenden**
 sind Optionen. Rückgängig nimmt alle Objekte zurück.
 

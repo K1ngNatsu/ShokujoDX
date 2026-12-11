@@ -597,6 +597,26 @@ fn scenes() -> Vec<Scene> {
         }
         st.focus_tab = Some(Tab::Properties);
     }));
+    // A closed line with a satin border: the corners and the corner turn
+    // (ADR 0192).
+    v.push(Scene::new("object properties border", View::Screen, |st, _| {
+        let thread = st.doc.design().threads[0].id;
+        let id = st.doc.edit("Border", |d| {
+            let p = emb_geom::Point::new;
+            d.add_object(
+                thread,
+                emb_model::ObjectKind::Running {
+                    path: emb_geom::Path::polygon(&[p(-30.0, 40.0), p(30.0, 40.0), p(30.0, 80.0), p(-30.0, 80.0)]),
+                    params: emb_model::RunningParams {
+                        border: Some(emb_model::LineBorder::new(4.0, emb_model::ColumnPattern::Satin)),
+                        ..Default::default()
+                    },
+                },
+            )
+        });
+        st.selection.set(id);
+        st.focus_tab = Some(Tab::Properties);
+    }));
     // A band of a column of bands, with a lean (ADR 0171).
     v.push(Scene::new("object properties band", View::Screen, |st, _| {
         let threads: Vec<_> = st.doc.design().threads.iter().take(2).map(|t| t.id).collect();
@@ -688,6 +708,24 @@ fn scenes() -> Vec<Scene> {
             ));
         });
         st.open_wizard();
+    }));
+    // The Finish step, with the fabric color (ADR 0204).
+    v.push(Scene::new("picture to design finish", View::Windows, |st, _| {
+        let data = crate::product_photo::tests::shirt_png();
+        let size = image::load_from_memory(&data).map_or((1, 1), |i| (i.width(), i.height()));
+        st.doc.edit("Add backdrop", |d| {
+            d.backdrop = Some(emb_model::Backdrop::new(
+                "picture",
+                data,
+                size,
+                emb_geom::Point::ZERO,
+                80.0,
+            ));
+        });
+        st.open_wizard();
+        if let Some(w) = st.wizard.as_mut() {
+            w.step = crate::wizard::Step::Finish;
+        }
     }));
     v.push(Scene::new("lettering window", View::Windows, |st, _| {
         let font = st.letter_font.clone();

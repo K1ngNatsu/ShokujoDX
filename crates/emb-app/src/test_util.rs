@@ -262,3 +262,72 @@ impl Harness {
         self.frame(vec![ev(false)]);
     }
 }
+
+/// Logos as a picture program saves them, for the picture tools (ADR
+/// 0193): a clear background whose color under the clear is black, and
+/// soft edges (an edge pixel has the alpha of the part that the shape
+/// covers).
+pub mod logos {
+    use image::{Rgba, RgbaImage};
+
+    pub const YELLOW: emb_model::Rgb = emb_model::Rgb(207, 196, 0);
+    pub const GREEN: emb_model::Rgb = emb_model::Rgb(47, 75, 33);
+
+    fn cover(d: f64) -> f64 {
+        (0.5 - d).clamp(0.0, 1.0)
+    }
+
+    /// A black logo, 200 × 100 px: a ring (radius 40 px, hole radius 24 px)
+    /// with its center at (50, 50), and a bar 16 px high from x = 110 to the
+    /// right edge. An edge pixel has a gray shade from 0 to 40 (more than 32
+    /// colors, as an exported logo has).
+    pub fn black() -> RgbaImage {
+        RgbaImage::from_fn(200, 100, |x, y| {
+            let (fx, fy) = (f64::from(x) + 0.5, f64::from(y) + 0.5);
+            let r = (fx - 50.0).hypot(fy - 50.0);
+            let ring = (r - 40.0).max(24.0 - r);
+            let bar = (110.0 - fx).max((fy - 50.0).abs() - 8.0);
+            let c = cover(ring.min(bar));
+            if c <= 0.0 {
+                return Rgba([0, 0, 0, 0]);
+            }
+            let shade = if c < 1.0 { ((x * 7 + y * 13) % 41) as u8 } else { 0 };
+            Rgba([shade, shade, shade, (c * 255.0).round() as u8])
+        })
+    }
+
+    /// A round badge, 200 × 200 px: clear corners, a yellow-green outer
+    /// ring (90 % to 100 % of the radius) that touches the four edges, a
+    /// dark green band (70 % to 90 %), a yellow-green inner ring (62 % to
+    /// 70 %) and a white center. The outer edge is soft.
+    pub fn badge() -> RgbaImage {
+        RgbaImage::from_fn(200, 200, |x, y| {
+            let r = (f64::from(x) + 0.5 - 100.0).hypot(f64::from(y) + 0.5 - 100.0) / 100.0;
+            let alpha = cover((r - 1.0) * 100.0);
+            if alpha <= 0.0 {
+                return Rgba([0, 0, 0, 0]);
+            }
+            let c = match r {
+                r if r > 0.9 => YELLOW,
+                r if r > 0.7 => GREEN,
+                r if r > 0.62 => YELLOW,
+                _ => emb_model::Rgb(255, 255, 255),
+            };
+            Rgba([c.0, c.1, c.2, (alpha * 255.0).round() as u8])
+        })
+    }
+
+    /// A harness with `img` as the backdrop, 100 mm wide, its top-left
+    /// corner at (0, 0), and no design rotation.
+    pub fn harness(img: &RgbaImage) -> super::Harness {
+        let mut h = super::Harness::empty();
+        let png = emb_art::encode_png(img).unwrap();
+        h.st.doc.edit("Add backdrop", |d| {
+            let mut b = emb_model::Backdrop::new("logo.png", png, img.dimensions(), emb_geom::Point::ZERO, 100.0);
+            b.origin = emb_geom::Point::ZERO;
+            d.backdrop = Some(b);
+            d.rotation = Default::default();
+        });
+        h
+    }
+}

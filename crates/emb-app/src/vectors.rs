@@ -227,10 +227,18 @@ impl AppState {
                         new.push(id);
                         continue;
                     }
+                    // The columns of strokes keep the direction of their
+                    // route (ADR 0194).
+                    let starts = emb_letter::satin_columns::route_starts(&kinds);
                     let ids = crate::actions::replace_with(d, id, kinds);
-                    for nid in &ids {
-                        if let (Some(t), Some(o)) = (thread, d.object_mut(*nid)) {
-                            o.thread = t;
+                    for (nid, start) in ids.iter().zip(starts) {
+                        if let Some(o) = d.object_mut(*nid) {
+                            if let Some(t) = thread {
+                                o.thread = t;
+                            }
+                            if start.is_some() {
+                                o.start = start;
+                            }
                         }
                     }
                     new.extend(ids);

@@ -53,15 +53,23 @@ const RESULT_PX: f64 = 700.0;
 const RESULT_MAX_PIXELS: f64 = 4.0e6;
 /// Undo steps of the Background step (each keeps a copy of the picture).
 const HISTORY_MAX: usize = 40;
+/// The most colors of the Simplify step.
+const MAX_COLORS: usize = 16;
 /// Checks of the Finish step (P12 Milestone 2): more trims than this in
 /// the design are slow to sew.
 const MANY_TRIMS: usize = 30;
+/// For many trims, the Finish step offers to remove the small areas (under
+/// **Small areas under**) if there are at least this many (ADR 0199).
+const SMALL_AREAS: usize = 10;
 /// An object smaller than this on each side sews as a knot, mm.
 const TINY_MM: f64 = 1.0;
 /// A stitch longer than this can catch, mm.
 const LONG_MM: f64 = 7.0;
 /// Two kept colors nearer than this (ΔE) are almost the same.
 const NEAR_DE: f64 = 8.0;
+/// The fabric of the checks and of the picture of the result when the
+/// design has no fabric color.
+const WHITE: Rgb = Rgb(255, 255, 255);
 
 /// A check of the result on the Finish step, with its fix if one exists
 /// (P12 Milestone 2).
@@ -86,6 +94,8 @@ pub enum Fix {
     NoLayers,
     /// Auto satin up to this width, mm, and Auto for the satin colors.
     SatinMax(f64),
+    /// The color (a palette index) is left out: the fabric shows there.
+    LeaveOut(u16),
 }
 
 impl Fix {
@@ -100,6 +110,7 @@ impl Fix {
             Fix::Overlap(v) => crate::i18n::fill("Overlap {}", &[&crate::workspace::units().fmt_dec(v, 2)]),
             Fix::NoLayers => tr("No details on top").into(),
             Fix::SatinMax(v) => crate::i18n::fill("Auto satin up to {}", &[&crate::workspace::units().fmt_dec(v, 0)]),
+            Fix::LeaveOut(_) => tr("Leave it out").into(),
         }
     }
 }
@@ -246,6 +257,10 @@ pub struct Wizard {
     /// Finish was clicked while a job ran: finish when it ends.
     finish: bool,
     pub note: String,
+    /// The thin parts of the picture after the background step, for the
+    /// detail that follows it (`Work::auto_detail`), with the key of that
+    /// picture; `None` in the slot: not flat art.
+    thin: Option<(u64, Option<smart::ThinParts>)>,
     work: Work,
 }
 
@@ -270,7 +285,14 @@ pub struct Work {
     pub width_mm: Option<f64>,
     /// The detail: the size of one pixel of the simplified picture, in mm.
     pub pixel_mm: f64,
+    /// The detail and the speck size follow the picture (`Wizard::follow_detail`)
+    /// until the user sets one of them (ADR 0195).
+    pub auto_detail: bool,
     pub colors: usize,
+    /// The number of colors follows the picture: the main colors of flat
+    /// art (`reduce::main_colors`) after each change of the background,
+    /// until the user sets the number (ADR 0193).
+    pub auto_colors: bool,
     /// Specks smaller than this take the color round them, in mm².
     pub speck_mm2: f64,
     pub clean_edges: bool,
@@ -290,11 +312,11 @@ pub struct Work {
     pub cross: CrossSpec,
     /// The grid of the cross stitch (its cells are not used).
     pub cross_grid: CrossStitch,
-    /// Where the backdrop is: its top-left corner, mm per work pixel, and
-    /// the design rotation.
+    /// Where the backdrop is: its top-left corner and mm per work pixel.
+    /// The design rotation is not applied: the backdrop and the objects are
+    /// both in design coordinates (ADR 0193).
     origin: Point,
     mm_per_px: f64,
-    rotation: Transform,
     cleaned: Option<(u64, Arc<RgbaImage>)>,
     content: Option<(u64, Arc<Content>)>,
     reduced: Option<(u64, Arc<Reduced>)>,
@@ -305,6 +327,9 @@ pub struct Work {
     checks: Option<(u64, Arc<Vec<Check>>)>,
     /// The density limit of the Options (layers of thread), for the checks.
     pub density_limit: f64,
+    /// The fabric color of the design (`None`: not set), for the checks
+    /// and the picture of the result (ADR 0201).
+    pub fabric: Option<Rgb>,
     /// The stop flag of the job that has this work state (`None` in the
     /// window): when it is set, the work stops at the next stop point.
     stop: Option<Arc<AtomicBool>>,
@@ -394,7 +419,7 @@ impl Wizard {
             )
         })?;
         let mm_per_px = b.width_mm / f64::from(source.width().max(1));
-        Ok(Wizard {
+        let mut w = Wizard {
             step: Step::Picture,
             data: b.data.clone(),
             history: Vec::new(),
@@ -421,6 +446,7 @@ impl Wizard {
             edit: None,
             finish: false,
             note: String::new(),
+            thin: None,
             work: Work {
                 make: Make::Areas,
                 cut: source.clone(),
@@ -430,9 +456,11 @@ impl Wizard {
                 bits_mm2: 0.0,
                 trim: true,
                 width_mm: None,
-                pixel_mm: 0.4,
+                pixel_mm: smart::AUTO_DETAIL_MAX_MM,
+                auto_detail: true,
                 colors: 4,
-                speck_mm2: 2.0,
+                auto_colors: true,
+                speck_mm2: smart::SPECK_PX * smart::AUTO_DETAIL_MAX_MM * smart::AUTO_DETAIL_MAX_MM,
                 clean_edges: true,
                 denoise: 0,
                 smooth: 1,
@@ -445,7 +473,6 @@ impl Wizard {
                 cross_grid: CrossStitch::new(d.hoop.center, emb_model::cross::DEFAULT_CELL_MM),
                 origin: b.origin,
                 mm_per_px,
-                rotation: d.rotation_transform(),
                 cleaned: None,
                 content: None,
                 reduced: None,
@@ -454,9 +481,24 @@ impl Wizard {
                 cross_result: None,
                 checks: None,
                 density_limit: emb_render::density::DEFAULT_LIMIT,
+                fabric: d.background,
                 stop: None,
             },
-        })
+        };
+        w.follow_colors();
+        w.follow_detail();
+        Ok(w)
+    }
+
+    /// With `auto_colors`: the number of colors is the number of main
+    /// colors of the picture as it is now (flat art), at most
+    /// [`MAX_COLORS`]; a photo keeps the number.
+    fn follow_colors(&mut self) {
+        if self.work.auto_colors
+            && let Some(m) = emb_art::reduce::main_colors(&self.work.cut, MAX_COLORS)
+        {
+            self.work.colors = m.len().max(1);
+        }
     }
 
     /// The steps for what the wizard makes.
@@ -475,6 +517,37 @@ impl Wizard {
     fn changed(&mut self, before: RgbaImage) {
         self.remember((before, self.subject.clone()));
         self.work.rev += 1;
+        self.follow_colors();
+        self.follow_detail();
+    }
+
+    /// With `auto_detail`: the detail and the speck size follow the picture
+    /// after the background step at the design width: for flat art, as fine
+    /// as its thin parts need (`smart::ThinParts::detail`, ADR 0195); for a
+    /// photo, [`smart::AUTO_DETAIL_MAX_MM`]. Quick when only the width
+    /// changes: the thin parts of the picture are kept.
+    pub fn follow_detail(&mut self) {
+        if !self.work.auto_detail {
+            return;
+        }
+        let key = self.work.content_key();
+        if self.thin.as_ref().is_none_or(|(k, _)| *k != key) {
+            let content = self.work.content();
+            let parts = emb_art::reduce::main_colors(&content.0, MAX_COLORS)
+                .map(|colors| smart::ThinParts::of(&content.0, &colors));
+            self.thin = Some((key, parts));
+        }
+        let cw = self.work.content().0.width().max(1);
+        let mm_per_px = self.work.design_width_mm() / f64::from(cw);
+        let (d, speck) = match self.thin.as_mut().and_then(|(_, p)| p.as_mut()) {
+            Some(parts) => parts.detail(mm_per_px),
+            None => (
+                smart::AUTO_DETAIL_MAX_MM,
+                smart::SPECK_PX * smart::AUTO_DETAIL_MAX_MM * smart::AUTO_DETAIL_MAX_MM,
+            ),
+        };
+        self.work.pixel_mm = d;
+        self.work.speck_mm2 = speck;
     }
 
     /// Adds an undo step; the oldest go when there are too many.
@@ -636,6 +709,7 @@ impl Wizard {
         self.remember(job.before);
         self.work.cut = cut;
         self.work.rev += 1;
+        self.follow_colors();
         if job.cutout
             && let Some(s) = self.subject.as_mut()
         {
@@ -736,11 +810,17 @@ impl Wizard {
         let tolerance = self.tolerance;
         let before = (self.work.cut.clone(), self.subject.clone());
         self.start_edit(before, false, move || {
+            let clear = background::edges_are_clear(&img);
             let n = background::remove_edges(&mut img, tolerance);
             if n == 0 {
                 EditDone {
                     cut: None,
-                    note: tr("No background found at the edges.").into(),
+                    note: if clear {
+                        tr("The edges of the picture are clear already: it has no background color to remove.")
+                    } else {
+                        tr("No background found at the edges.")
+                    }
+                    .into(),
                 }
             } else {
                 EditDone {
@@ -803,6 +883,7 @@ impl Wizard {
             if let Some(s) = self.subject.as_mut() {
                 s.rev = self.work.rev;
             }
+            self.follow_colors();
             self.note = tr("Last change undone.").into();
         }
     }
@@ -815,6 +896,7 @@ impl Wizard {
         self.subject = None;
         self.work.cut = (*self.work.source).clone();
         self.work.rev += 1;
+        self.follow_colors();
         self.note = tr("Back to the full picture.").into();
     }
 
@@ -1142,7 +1224,6 @@ impl Work {
             .then(Transform::translate(self.origin.x - center.x, self.origin.y - center.y))
             .then(Transform::scale(f, f))
             .then(Transform::translate(center.x, center.y))
-            .then(self.rotation)
     }
 
     /// From pixels of the simplified picture to design mm.
@@ -1163,10 +1244,10 @@ impl Work {
         ))
     }
 
-    /// The key of the checks: the objects and the units of the program (the
-    /// texts of the checks are in them).
+    /// The key of the checks: the objects, the fabric color and the units
+    /// of the program (the texts of the checks are in them).
     fn checks_key(&self, current: &CurrentProperties) -> u64 {
-        hash((self.objects_key(current), crate::workspace::units()))
+        hash((self.objects_key(current), self.fabric, crate::workspace::units()))
     }
 
     /// The color-area objects (made again when a setting changes).
@@ -1181,9 +1262,13 @@ impl Work {
         }
         let order = self.final_order();
         let t = self.pixels_to_mm();
+        // The edges of flat art from the picture, not from the pixels of
+        // the detail (ADR 0197).
+        let content = self.content();
+        let (r, t, spec) = smart::with_edges(&content.0, &r, &t, &self.spec);
         let stop = self.stop.clone();
         let stopped = move || stop.as_ref().is_some_and(|s| s.load(Ordering::Relaxed));
-        let Some(objs) = smart::digitize_until(&r, &t, &self.choices, &order, &self.spec, current, &stopped) else {
+        let Some(objs) = smart::digitize_until(&r, &t, &self.choices, &order, &spec, current, &stopped) else {
             // The job stopped: no result is kept.
             return Arc::new(Vec::new());
         };
@@ -1266,10 +1351,11 @@ impl Work {
         match step {
             Step::Simplify => hash(("reduced", self.reduce_key())),
             Step::Colors | Step::Stitches => hash(("merged", self.reduce_key(), format!("{:?}", self.choices))),
+            // The stitches show on the fabric color.
             _ => match self.make {
-                Make::Areas => hash(("result", self.objects_key(current))),
-                Make::Photo => hash(("result", self.photo_key())),
-                Make::Cross => hash(("result", self.cross_key())),
+                Make::Areas => hash(("result", self.objects_key(current), self.fabric)),
+                Make::Photo => hash(("result", self.photo_key(), self.fabric)),
+                Make::Cross => hash(("result", self.cross_key(), self.fabric)),
             },
         }
     }
@@ -1390,11 +1476,26 @@ impl Work {
     /// Changes the settings as `fix` says.
     pub fn apply(&mut self, fix: Fix) {
         match fix {
-            Fix::Specks(v) => self.speck_mm2 = v,
-            Fix::Detail(v) => self.pixel_mm = v,
+            Fix::Specks(v) => {
+                self.speck_mm2 = v;
+                self.auto_detail = false;
+            }
+            Fix::Detail(v) => {
+                // Specks grow with the pixels: with the specks of before, a
+                // coarser picture has more small areas and more trims (ADR
+                // 0199).
+                self.pixel_mm = v;
+                self.speck_mm2 = self.speck_mm2.max(smart::SPECK_PX * v * v);
+                self.auto_detail = false;
+            }
             Fix::Merge(a, b) => {
                 if let Some(c) = self.choices.get_mut(a as usize) {
                     c.merge_into = Some(b);
+                }
+            }
+            Fix::LeaveOut(a) => {
+                if let Some(c) = self.choices.get_mut(a as usize) {
+                    c.keep = false;
                 }
             }
             Fix::Overlap(v) => self.spec.overlap_mm = v,
@@ -1436,10 +1537,35 @@ impl Work {
         }
         let trims = s.trim_count();
         if trims > MANY_TRIMS {
+            // Small areas sew apart, each with its trims: the fix removes
+            // them, and keeps the detail of the thin parts. Less detail is
+            // for a picture with no small areas and no text, whose small
+            // letters it would lose (ADR 0199).
+            let specks = self.spec.small_mm2;
+            let small = objs
+                .iter()
+                .filter(|(_, k)| area_mm2(k).is_some_and(|a| a < specks))
+                .count();
+            let text = objs.iter().any(|(_, k)| matches!(k, ObjectKind::Lettering(_)));
             let coarser = self.pixel_mm * 1.5;
-            out.push(Check {
-                text: crate::i18n::fill("{} trims: slow to sew. Less detail makes fewer areas.", &[&trims]),
-                fix: (coarser <= 3.0).then_some(Fix::Detail(coarser)),
+            out.push(if specks > self.speck_mm2 && small >= SMALL_AREAS {
+                Check {
+                    text: crate::i18n::fill(
+                        "{} trims: slow to sew. {} small areas sew apart; without them there are fewer trims.",
+                        &[&trims, &small],
+                    ),
+                    fix: Some(Fix::Specks(specks)),
+                }
+            } else if !text && coarser <= 3.0 {
+                Check {
+                    text: crate::i18n::fill("{} trims: slow to sew. Less detail makes fewer areas.", &[&trims]),
+                    fix: Some(Fix::Detail(coarser)),
+                }
+            } else {
+                Check {
+                    text: crate::i18n::fill("{} trims: slow to sew.", &[&trims]),
+                    fix: None,
+                }
             });
         }
         let mut d = Design::new("");
@@ -1500,6 +1626,31 @@ impl Work {
                 }
             }
         }
+        // A thread of almost the color of the fabric shows little: the
+        // fabric can show there (ADR 0201). With no fabric color, white
+        // (most garments, and the picture of the result).
+        let fabric = self.fabric.unwrap_or(WHITE);
+        for &a in kept.iter().filter(|_| kept.len() > 1) {
+            let c = r.palette[a as usize];
+            if Lab::of(c).distance(Lab::of(fabric)) < NEAR_DE {
+                let hex = c.to_hex();
+                let text = if self.fabric.is_some() {
+                    crate::i18n::fill(
+                        "The thread {} is almost the color of the fabric: it shows little.",
+                        &[&hex],
+                    )
+                } else {
+                    crate::i18n::fill(
+                        "The thread {} is almost white: on a white fabric it shows little.",
+                        &[&hex],
+                    )
+                };
+                out.push(Check {
+                    text,
+                    fix: Some(Fix::LeaveOut(a)),
+                });
+            }
+        }
         out
     }
 
@@ -1507,13 +1658,15 @@ impl Work {
     /// Also gives the stitches. `None` if the job stopped.
     fn stitch_picture(&mut self, objs: &[(Rgb, ObjectKind)]) -> Option<(RgbaImage, emb_model::StitchDesign)> {
         let mut d = Design::new("");
-        for (color, kind) in objs {
+        let starts = emb_letter::satin_columns::route_starts(objs.iter().map(|(_, k)| k));
+        for ((color, kind), start) in objs.iter().zip(starts) {
             let t = d.thread_for_color(*color);
             let id = d.add_object(t, kind.clone());
             if self.make == Make::Areas
                 && let Some(o) = d.object_mut(id)
             {
                 o.functions = smart::functions();
+                o.start = start;
             }
         }
         let stop = self.stop.clone();
@@ -1539,7 +1692,7 @@ impl Work {
             b,
             px_per_mm,
             &emb_render::raster::Look::three_d(None),
-            Some(Rgb(255, 255, 255)),
+            Some(self.fabric.unwrap_or(WHITE)),
             emb_render::picture::FULL_DETAIL,
             &|_| true,
         );
@@ -1594,13 +1747,47 @@ impl AppState {
             return 0;
         }
         let chart: Option<ThreadChart> = self.charts.get(self.chart_index).cloned();
-        let (group, hide, areas) = (w.group, w.hide_backdrop, w.make == Make::Areas);
+        let (group, hide, areas, fabric) = (w.group, w.hide_backdrop, w.make == Make::Areas, w.fabric);
+        // The areas take the threads that the Colors step shows: two
+        // different colors get two threads (ADR 0193).
+        let picked: std::collections::HashMap<Rgb, usize> = match (&chart, areas) {
+            (Some(c), true) => {
+                let palette = w.reduced().palette.clone();
+                let m = match_threads(&palette, c);
+                palette.into_iter().zip(m).filter_map(|(p, k)| Some((p, k?))).collect()
+            }
+            _ => Default::default(),
+        };
+        // New lettering suits the fabric of the design, as Lettering from
+        // Shapes makes it (ADR 0163, 0195).
+        let change = self.doc.design().fabric_change(&self.fabrics);
+        let objs: Vec<(Rgb, ObjectKind)> = objs
+            .into_iter()
+            .map(|(color, kind)| match kind {
+                ObjectKind::Lettering(mut l) => {
+                    change.satin(&mut l.satin);
+                    change.fill(&mut l.fill);
+                    emb_letter::relayout_shapes(&mut l);
+                    (color, ObjectKind::Lettering(l))
+                }
+                k => (color, k),
+            })
+            .collect();
         let ids: Vec<ObjectId> = self.doc.edit(tr("Picture to Design"), |d| {
             let mut threads = std::collections::HashMap::new();
             let mut ids = Vec::new();
-            for (color, kind) in objs {
+            // The columns of a shape keep the direction of their route
+            // (ADR 0194).
+            let starts = emb_letter::satin_columns::route_starts(objs.iter().map(|(_, k)| k));
+            for ((color, kind), start) in objs.into_iter().zip(starts) {
                 let t = *threads.entry(color).or_insert_with(|| {
-                    let look = chart.as_ref().and_then(|c| c.nearest(color).map(|k| chart_look(c, k)));
+                    let look = chart.as_ref().and_then(|c| {
+                        picked
+                            .get(&color)
+                            .copied()
+                            .or_else(|| c.nearest(color))
+                            .map(|k| chart_look(c, k))
+                    });
                     match look {
                         Some(look) => match d.threads.iter().find(|t| t.color == look.color) {
                             Some(t) => t.id,
@@ -1621,6 +1808,7 @@ impl AppState {
                 let id = d.add_object(t, kind);
                 if areas && let Some(o) = d.object_mut(id) {
                     o.functions = smart::functions();
+                    o.start = start;
                 }
                 ids.push(id);
             }
@@ -1635,6 +1823,8 @@ impl AppState {
             if hide && let Some(b) = d.backdrop.as_mut() {
                 b.visible = false;
             }
+            // The fabric color of the Finish step (ADR 0204).
+            d.background = fabric;
             ids
         });
         self.show_vectors = true;
@@ -1691,6 +1881,32 @@ fn stamp_marks(marks: &mut [Mark], w: u32, h: u32, st: &MarkStroke) {
             let t = i as f64 / n as f64;
             stamp(ax + (bx - ax) * t, ay + (by - ay) * t);
         }
+    }
+}
+
+/// The area of a fill or a satin column, mm² (`None` for other objects).
+fn area_mm2(kind: &ObjectKind) -> Option<f64> {
+    let ring_area = |pts: &[Point]| emb_geom::region::ring_signed_area(pts).abs();
+    let rings = |p: &emb_geom::Path| -> f64 { p.flatten(0.05).iter().map(|l| ring_area(&l.points)).sum() };
+    match kind {
+        ObjectKind::Fill { outer, holes, .. } => Some(rings(outer) - holes.iter().map(rings).sum::<f64>()),
+        ObjectKind::Satin { geometry, .. } => {
+            let a: Vec<Point> = geometry
+                .rail_a
+                .flatten(0.05)
+                .into_iter()
+                .flat_map(|l| l.points)
+                .collect();
+            let b: Vec<Point> = geometry
+                .rail_b
+                .flatten(0.05)
+                .into_iter()
+                .flat_map(|l| l.points)
+                .collect();
+            let ring: Vec<Point> = a.into_iter().chain(b.into_iter().rev()).collect();
+            Some(ring_area(&ring))
+        }
+        _ => None,
     }
 }
 
@@ -2104,13 +2320,24 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
         }
         Step::Simplify => {
             width_row(ui, w);
-            ui.add(
-                slider(&mut w.pixel_mm, 0.1..=3.0, tr("Detail (the size of a pixel)"))
-                    .logarithmic(true)
-                    .fixed_decimals(2)
-                    .length(),
-            )
-            .on_hover_text(tr("Smaller: more detail. Larger: simpler shapes, fewer small areas."));
+            w.follow_detail();
+            if ui
+                .add(
+                    slider(&mut w.pixel_mm, 0.1..=3.0, tr("Detail (the size of a pixel)"))
+                        .logarithmic(true)
+                        .fixed_decimals(2)
+                        .length(),
+                )
+                .on_hover_text(tr("Smaller: more detail. Larger: simpler shapes, fewer small areas."))
+                .changed()
+            {
+                w.auto_detail = false;
+            }
+            if w.auto_detail {
+                ui.weak(tr(
+                    "Auto: the detail of the thin parts of the picture (small letters and the gaps between them).",
+                ));
+            }
             let (px, py) = w.detail_px();
             ui.weak(crate::i18n::fill(
                 "The picture is {} × {} pixels at this detail.",
@@ -2118,22 +2345,32 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
             ));
             ui.horizontal(|ui| {
                 ui.label(tr("Colors"));
-                ui.add(
-                    crate::workspace::drag(&mut w.colors)
-                        .range(2..=16)
-                        .clamp_existing_to_range(false),
-                );
+                if ui
+                    .add(
+                        crate::workspace::drag(&mut w.colors)
+                            .range(1..=MAX_COLORS)
+                            .clamp_existing_to_range(false),
+                    )
+                    .changed()
+                {
+                    w.auto_colors = false;
+                }
             });
             ui.horizontal(|ui| {
                 ui.label(tr("Remove specks under"));
-                ui.add(
-                    crate::workspace::drag(&mut w.speck_mm2)
-                        .range(0.0..=100.0)
-                        .clamp_existing_to_range(false)
-                        .speed(0.1)
-                        .fixed_decimals(1)
-                        .area(),
-                );
+                if ui
+                    .add(
+                        crate::workspace::drag(&mut w.speck_mm2)
+                            .range(0.0..=100.0)
+                            .clamp_existing_to_range(false)
+                            .speed(0.1)
+                            .fixed_decimals(1)
+                            .area(),
+                    )
+                    .changed()
+                {
+                    w.auto_detail = false;
+                }
             });
             ui.horizontal(|ui| {
                 ui.label(tr("Smooth noise"));
@@ -2287,6 +2524,9 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                 .on_hover_text(tr(
                     "Each fill sews along the long side of its area, and fills that touch get angles 30° or more apart. Off: the fill angle of the current settings.",
                 ));
+            ui.checkbox(&mut s.text, tr("Text as lettering")).on_hover_text(tr(
+                "A line of letters of a color with Auto becomes lettering from shapes: satin columns along the strokes of each letter, with few trims. Off: each letter is an area.",
+            ));
             ui.add(slider(&mut s.trace.tolerance_px, 0.2..=3.0, tr("Smoothing (px)")));
             ui.add(slider(&mut s.trace.corner_deg, 20.0..=150.0, tr("Corners (°)")));
         }
@@ -2428,6 +2668,29 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                 }
             }
             ui.weak(tr("The picture shows the stitches. Go back to change a step."));
+            // The fabric color of the design (ADR 0204): the picture shows
+            // the stitches on it, the checks use it, and Finish gives it to
+            // the design.
+            ui.horizontal(|ui| {
+                ui.label(tr("Fabric color"));
+                let f = w.fabric.unwrap_or(WHITE);
+                let mut c = [f.0, f.1, f.2];
+                let resp = ui.color_edit_button_srgb(&mut c).on_hover_text(tr(
+                    "The color of the garment: the picture shows the stitches on it, and the checks find threads of almost this color. Finish gives it to the design.",
+                ));
+                if crate::a11y::named(resp, tr("Fabric color")).changed() {
+                    w.fabric = Some(Rgb(c[0], c[1], c[2]));
+                }
+                if w.fabric.is_none() {
+                    ui.weak(tr("Not set: white"));
+                } else if ui
+                    .small_button(tr("Not set"))
+                    .on_hover_text(tr("The design has no fabric color, as before."))
+                    .clicked()
+                {
+                    w.fabric = None;
+                }
+            });
             if let Some(checks) = w.ready_checks(current) {
                 ui.add_space(6.0);
                 if checks.is_empty() {
@@ -2934,6 +3197,108 @@ mod tests {
     }
 
     #[test]
+    fn a_thread_of_the_color_of_the_fabric_can_be_left_out() {
+        // ADR 0201: a white face in a navy ring, and a navy block, on a
+        // clear picture (0.1 mm a pixel).
+        let navy = Rgba([20, 30, 90, 255]);
+        let img = RgbaImage::from_fn(400, 200, |x, y| {
+            let r = (f64::from(x) - 100.0).hypot(f64::from(y) - 100.0);
+            if r < 60.0 {
+                Rgba([255, 255, 255, 255])
+            } else if r < 80.0 || ((240..360).contains(&x) && (40..160).contains(&y)) {
+                navy
+            } else {
+                Rgba([0, 0, 0, 0])
+            }
+        });
+        let mut h = with_backdrop(emb_art::encode_png(&img).unwrap(), (400, 200), 40.0);
+        h.st.open_wizard();
+        let mut w = h.st.wizard.take().unwrap();
+        assert_eq!(w.fabric, None);
+        let current = CurrentProperties::default();
+        w.step = Step::Finish;
+        let fabric_check = |w: &mut Wizard| {
+            w.work.preview(Step::Finish, &current);
+            let checks = w.ready_checks(&current).expect("made with the stitch picture");
+            let found: Vec<(String, Fix)> = checks
+                .iter()
+                .filter_map(|c| match c.fix {
+                    Some(Fix::LeaveOut(a)) => Some((c.text.clone(), Fix::LeaveOut(a))),
+                    _ => None,
+                })
+                .collect();
+            found
+        };
+        // No fabric color: the white thread is almost white.
+        let found = fabric_check(&mut w);
+        assert_eq!(found.len(), 1, "{found:?}");
+        let (text, fix) = found[0].clone();
+        let Fix::LeaveOut(white) = fix else { unreachable!() };
+        let wc = w.reduced().palette[white as usize];
+        assert!(Lab::of(wc).distance(Lab::of(WHITE)) < NEAR_DE, "{wc:?}");
+        assert!(text.contains(&wc.to_hex()) && text.contains("almost white"), "{text}");
+        // The fix leaves it out: the result has no white, and no check.
+        w.apply(fix);
+        assert!(fabric_check(&mut w).is_empty());
+        assert!(w.result(&current).iter().all(|(c, _)| *c != wc));
+        // On a navy fabric, the navy thread shows little, and the white
+        // shows well.
+        w.choices[white as usize].keep = true;
+        w.fabric = Some(Rgb(20, 30, 90));
+        let found = fabric_check(&mut w);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].0.contains("color of the fabric"), "{}", found[0].0);
+        let Fix::LeaveOut(a) = found[0].1 else { unreachable!() };
+        assert_ne!(a, white);
+        // A fabric color of the Finish step alone makes the checks again
+        // (ADR 0204), and Finish gives it to the design.
+        w.fabric = Some(Rgb(250, 250, 250));
+        let found = fabric_check(&mut w);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].1, Fix::LeaveOut(white));
+        assert!(found[0].0.contains("color of the fabric"), "{}", found[0].0);
+        assert!(h.st.finish_wizard(&mut w) > 0);
+        assert_eq!(h.st.doc.design().background, Some(Rgb(250, 250, 250)));
+    }
+
+    #[test]
+    fn many_small_areas_that_sew_apart_get_the_fix_of_fewer_specks() {
+        // 48 dots of 3.1 mm², 8 mm apart, on a clear picture: each sews
+        // apart, with a trim (ADR 0199).
+        let img = RgbaImage::from_fn(640, 480, |x, y| {
+            let (fx, fy) = ((f64::from(x) + 0.5) * 0.1, (f64::from(y) + 0.5) * 0.1);
+            let (cx, cy) = ((fx / 8.0).floor() * 8.0 + 4.0, (fy / 8.0).floor() * 8.0 + 4.0);
+            if (fx - cx).hypot(fy - cy) < 1.0 {
+                Rgba([30, 30, 160, 255])
+            } else {
+                Rgba([0, 0, 0, 0])
+            }
+        });
+        let mut h = with_backdrop(emb_art::encode_png(&img).unwrap(), (640, 480), 64.0);
+        h.st.open_wizard();
+        let mut w = h.st.wizard.take().unwrap();
+        let current = CurrentProperties::default();
+        w.step = Step::Finish;
+        w.work.preview(Step::Finish, &current);
+        let checks = w.ready_checks(&current).expect("made with the stitch picture");
+        let trims = checks
+            .iter()
+            .find(|c| c.text.contains("trims: slow to sew"))
+            .unwrap_or_else(|| panic!("{checks:?}"));
+        // Larger specks, not less detail: the dots are larger than the
+        // specks of now and smaller than the specks of the fix.
+        let Some(Fix::Specks(v)) = trims.fix else {
+            panic!("{trims:?}");
+        };
+        assert!(
+            w.speck_mm2 < 3.1 && v == w.spec.small_mm2 && v > 3.2,
+            "{} {v}",
+            w.speck_mm2
+        );
+        assert!(trims.text.contains("48 small areas"), "{}", trims.text);
+    }
+
+    #[test]
     fn the_finish_step_checks_the_result_and_fixes_it() {
         let mut h = with_photo();
         h.st.open_wizard();
@@ -2968,12 +3333,17 @@ mod tests {
         );
         // The other fixes change their settings.
         w.apply(Fix::Specks(3.0));
+        assert_eq!(w.speck_mm2, 3.0);
+        // Less detail makes the specks larger with the pixels (ADR 0199).
         w.apply(Fix::Detail(0.6));
         w.apply(Fix::Overlap(0.1));
         w.apply(Fix::NoLayers);
         w.choices[0].stitch = SmartStitch::Satin;
         w.apply(Fix::SatinMax(5.0));
-        assert_eq!((w.speck_mm2, w.pixel_mm, w.spec.overlap_mm), (3.0, 0.6, 0.1));
+        assert_eq!(
+            (w.speck_mm2, w.pixel_mm, w.spec.overlap_mm),
+            (smart::SPECK_PX * 0.36, 0.6, 0.1)
+        );
         assert_eq!(w.spec.layer_max_mm2, 0.0);
         assert_eq!(w.choices[0].stitch, SmartStitch::Auto);
         // Photo stitch has no checks.
@@ -3346,5 +3716,243 @@ mod tests {
         h.st.open_wizard();
         guarded(&mut h.st, |_| {});
         assert!(h.st.wizard.is_some());
+    }
+
+    /// The opaque pixels of a picture.
+    fn opaque(img: &RgbaImage) -> usize {
+        img.pixels().filter(|p| p[3] >= 128).count()
+    }
+
+    #[test]
+    fn a_logo_with_a_clear_background_goes_through_the_wizard() {
+        use crate::test_util::logos;
+        // The owner's report of 2026-12-10: the box of Cut out subject kept
+        // nothing of a black logo on a clear background (the color under
+        // the clear is black too), and the wizard made no design.
+        let img = logos::black();
+        let mut h = logos::harness(&img);
+        h.st.open_wizard();
+        let mut w = h.st.wizard.take().unwrap();
+        assert_eq!(
+            w.colors, 1,
+            "one main color: the shades of the soft edges are no colors"
+        );
+        // The edges are clear: Remove the edge color keeps the art.
+        let art = opaque(&w.cut);
+        w.remove_edges();
+        w.wait_for_edit();
+        assert_eq!(opaque(&w.cut), art);
+        assert!(w.note.contains("clear already"), "{}", w.note);
+        // A box round the logo keeps all of the art in it.
+        w.cut_out([2.0, 2.0, 198.0, 98.0]);
+        w.wait_for_edit();
+        let in_box = (2..198u32)
+            .flat_map(|x| (2..98u32).map(move |y| (x, y)))
+            .filter(|&(x, y)| img.get_pixel(x, y)[3] >= 128)
+            .count();
+        assert_eq!(opaque(&w.cut), in_box, "{}", w.note);
+        assert_eq!(w.reduced().palette.len(), 1);
+        assert!(h.st.finish_wizard(&mut w) >= 2, "{}", h.st.message);
+        // The ring and the bar sew where the picture has them (0.5 mm a pixel).
+        let d = h.st.doc.design();
+        let plan = emb_stitch::build_plan(d, &Default::default(), &mut Default::default());
+        let b = emb_geom::BBox::from_points(plan.stitches.records.iter().map(|r| r.pos)).unwrap();
+        assert!(
+            (b.min.x - 5.0).abs() < 1.0
+                && (b.min.y - 5.0).abs() < 1.0
+                && b.max.x > 97.0
+                && (b.max.y - 45.0).abs() < 1.0,
+            "{b:?}"
+        );
+    }
+
+    #[test]
+    fn a_box_round_a_badge_keeps_its_inner_ring() {
+        use crate::test_util::logos;
+        // The owner's report of 2026-12-10: the inner ring of a badge (the
+        // color of the outer ring, which touches the edges) was left out.
+        let mut h = logos::harness(&logos::badge());
+        h.st.open_wizard();
+        let mut w = h.st.wizard.take().unwrap();
+        assert_eq!(w.colors, 3);
+        w.cut_out([3.0, 3.0, 197.0, 197.0]);
+        w.wait_for_edit();
+        assert_eq!(w.cut.get_pixel(166, 100)[3], 255, "the inner ring");
+        assert_eq!(w.cut.get_pixel(194, 100)[3], 255, "the outer ring");
+        assert!(h.st.finish_wizard(&mut w) >= 4, "{}", h.st.message);
+        // A yellow-green object round the inner ring: 70 mm wide (the
+        // badge is 100 mm wide), and one round the outer ring. The threads
+        // are the nearest threads of the chart.
+        let d = h.st.doc.design();
+        let nearest = |c: emb_model::Rgb| {
+            [logos::YELLOW, logos::GREEN, emb_model::Rgb(255, 255, 255)]
+                .into_iter()
+                .min_by(|a, b| {
+                    let (l, la, lb) = (emb_model::Lab::of(c), emb_model::Lab::of(*a), emb_model::Lab::of(*b));
+                    l.distance(la).total_cmp(&l.distance(lb))
+                })
+                .unwrap()
+        };
+        let yellow: Vec<emb_geom::BBox> = d
+            .objects()
+            .iter()
+            .filter(|o| d.thread(o.thread).is_some_and(|t| nearest(t.color) == logos::YELLOW))
+            .filter_map(|o| o.control_bbox())
+            .collect();
+        assert!(yellow.iter().any(|b| (b.width() - 70.0).abs() < 3.0), "{yellow:?}");
+        assert!(yellow.iter().any(|b| b.width() > 94.0), "{yellow:?}");
+    }
+
+    #[test]
+    fn two_colors_near_one_thread_get_two_threads() {
+        use crate::test_util::logos;
+        // The owner's badge of 2026-12-10: the orange sky and the brown
+        // hills took one brown thread of the Brother chart (ADR 0193). Here
+        // the center of the badge is orange at the top and brown at the
+        // bottom.
+        let (orange, brown) = (emb_model::Rgb(199, 110, 58), emb_model::Rgb(153, 84, 44));
+        let mut img = logos::badge();
+        for (_, y, p) in img.enumerate_pixels_mut() {
+            if p.0 == [255, 255, 255, 255] {
+                let c = if y < 100 { orange } else { brown };
+                *p = image::Rgba([c.0, c.1, c.2, 255]);
+            }
+        }
+        let mut h = logos::harness(&img);
+        h.st.chart_index = h.st.charts.iter().position(|c| c.name == "Brother PEC").unwrap();
+        let chart = h.st.charts[h.st.chart_index].clone();
+        assert_eq!(chart.nearest(orange), chart.nearest(brown));
+        h.st.open_wizard();
+        let mut w = h.st.wizard.take().unwrap();
+        assert_eq!(w.colors, 4);
+        assert!(h.st.finish_wizard(&mut w) >= 4, "{}", h.st.message);
+        // The two halves of the center (31 mm high, the badge is 100 mm
+        // wide) have two threads.
+        let d = h.st.doc.design();
+        let halves: Vec<(f64, emb_model::Rgb)> = d
+            .objects()
+            .iter()
+            .filter_map(|o| Some((o.control_bbox()?, d.thread(o.thread)?.color)))
+            .filter(|(b, _)| b.width() < 65.0 && (b.height() - 31.0).abs() < 3.0)
+            .map(|(b, c)| (b.center().y, c))
+            .collect();
+        let top = halves.iter().find(|(y, _)| *y < 50.0).expect("the top half");
+        let bottom = halves.iter().find(|(y, _)| *y > 50.0).expect("the bottom half");
+        assert_ne!(top.1, bottom.1, "{halves:?}");
+        // The threads that the Colors step shows (`reduce::match_threads`).
+        let palette = w.reduced().palette.clone();
+        let shown = match_threads(&palette, &chart);
+        let thread_of = |c: emb_model::Rgb| {
+            let i = palette
+                .iter()
+                .position(|p| emb_model::Lab::of(*p).distance(emb_model::Lab::of(c)) < 6.0)?;
+            shown[i].map(|k| chart.threads[k].color)
+        };
+        assert_eq!((Some(top.1), Some(bottom.1)), (thread_of(orange), thread_of(brown)));
+    }
+
+    #[test]
+    fn the_detail_follows_small_text_and_the_design_width() {
+        use crate::test_util::logos;
+        // ADR 0195: bars 1 mm wide with gaps of 0.4 mm (the letters of
+        // small text) on a backdrop 100 mm wide. The detail follows the
+        // picture until the user sets it.
+        let img = image::RgbaImage::from_fn(500, 150, |x, y| {
+            if (50..100).contains(&y) && (20..480).contains(&x) && x % 7 < 5 {
+                image::Rgba([10, 10, 10, 255])
+            } else {
+                image::Rgba([0, 0, 0, 0])
+            }
+        });
+        let mut h = logos::harness(&img);
+        h.st.open_wizard();
+        let w = h.st.wizard.as_mut().unwrap();
+        assert!(w.auto_detail);
+        assert!(w.pixel_mm < smart::AUTO_DETAIL_MAX_MM, "{}", w.pixel_mm);
+        assert_eq!(w.speck_mm2, smart::SPECK_PX * w.pixel_mm * w.pixel_mm);
+        // Three times as wide: the gaps are 1.2 mm, the detail of before
+        // keeps them.
+        w.width_mm = Some(3.0 * w.design_width_mm());
+        w.follow_detail();
+        assert_eq!((w.pixel_mm, w.speck_mm2), (smart::AUTO_DETAIL_MAX_MM, 2.0));
+        // The user sets the detail: it stays.
+        w.apply(Fix::Detail(0.6));
+        w.width_mm = None;
+        w.follow_detail();
+        assert_eq!((w.pixel_mm, w.auto_detail), (0.6, false));
+        // A logo of large shapes keeps the detail of before.
+        let mut h = logos::harness(&logos::badge());
+        h.st.open_wizard();
+        let w = h.st.wizard.as_ref().unwrap();
+        assert_eq!((w.pixel_mm, w.speck_mm2), (smart::AUTO_DETAIL_MAX_MM, 2.0));
+    }
+
+    #[test]
+    fn the_colors_field_takes_one_color_and_the_number_follows_the_picture() {
+        use crate::test_util::logos;
+        let mut h = logos::harness(&logos::badge());
+        h.st.open_wizard();
+        // The number of colors follows the picture until the user sets it:
+        // the badge has three colors, and two when the white goes.
+        let w = h.st.wizard.as_mut().unwrap();
+        assert_eq!((w.colors, w.auto_colors), (3, true));
+        w.connected = false;
+        w.remove_at(100, 100);
+        assert_eq!(w.colors, 2);
+        w.undo();
+        assert_eq!(w.colors, 3);
+        w.colors = 7;
+        w.step = Step::Simplify;
+        // The owner's report of 2026-12-10: the field did not take 1.
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let frame = |st: &mut AppState, events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1400.0, 900.0))),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| window(ui.ctx(), st));
+            out.textures_delta.clear();
+            out
+        };
+        frame(&mut h.st, vec![]);
+        let out = frame(&mut h.st, vec![]);
+        let update = out.platform_output.accesskit_update.expect("the screen reader tree");
+        let field = update
+            .nodes
+            .iter()
+            .find(|(_, n)| n.numeric_value() == Some(7.0))
+            .map(|(_, n)| n)
+            .expect("the Colors field");
+        assert_eq!(field.min_numeric_value(), Some(1.0));
+        let b = field.bounds().unwrap();
+        let at = pos2(((b.x0 + b.x1) / 2.0) as f32, ((b.y0 + b.y1) / 2.0) as f32);
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frame(&mut h.st, vec![egui::Event::PointerMoved(at), button(true)]);
+        frame(&mut h.st, vec![button(false)]);
+        frame(&mut h.st, vec![egui::Event::Text("1".into())]);
+        frame(
+            &mut h.st,
+            vec![egui::Event::Key {
+                key: egui::Key::Enter,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        );
+        frame(&mut h.st, vec![]);
+        let w = h.st.wizard.as_mut().unwrap();
+        assert_eq!((w.colors, w.auto_colors), (1, false));
+        assert_eq!(w.reduced().palette.len(), 1);
+        // A number that the user set stays when the picture changes.
+        w.remove_at(100, 100);
+        assert_eq!(w.colors, 1);
     }
 }

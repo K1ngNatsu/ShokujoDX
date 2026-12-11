@@ -161,6 +161,14 @@ darunter. In der Lücke ist der Stoff zu sehen.
 - **Lückenbreite**: der Raum um den Rand (oder um die Objekte, ohne Rand),
   in dem der Stoff zu sehen ist.
 
+Ein Säulenrand behält seine Breite rundherum. Seine Kanten bleiben im
+gleichen Abstand von der Kante der Objekte, auch an kleinen Stufen und
+engen Kurven (die Kante einer Form, die aus einem Bild nachgezeichnet
+wurde). Die Stiche beginnen schon ein Stück vor einer Ecke zu drehen und
+drehen sich nach und nach, sodass die Dichte um die Ecke fast gleich
+bleibt. Eine Bucht, die schmaler als der Rand ist, wird gefüllt, und die
+äußere Kante läuft dort zu einer Spitze zusammen.
+
 Die Kontur bleibt verknüpft: Sie wird neu geschnitten, wenn sich ihre
 Objekte bewegen. Ändern Sie sie im Fenster, während ihre Objekte
 ausgewählt sind. **Randkontur entfernen** bringt die geschnittenen Objekte

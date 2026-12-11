@@ -17,8 +17,8 @@ Stickreihenfolge mit wenigen Fadenschnitten.
 
 1. Importieren Sie das Logo (**Datei > Grafik importieren**) oder zeichnen
    Sie die Buchstaben als Füllungen.
-2. Wählen Sie die Füllungen oder Vektorformen des Textes aus. Wählen Sie
-   die anderen Teile des Logos nicht aus.
+2. Wählen Sie die Füllungen, Satinsäulen oder Vektorformen des Textes
+   aus. Wählen Sie die anderen Teile des Logos nicht aus.
 3. Klicken Sie auf **Schrift > Schrift aus Formen** (auch in **Grafik >
    Umwandeln**). Ein kleines Fenster zeigt den Fortschritt. Klicken Sie auf **Stopp**, um die Formen so zu
    lassen, wie sie sind.
@@ -38,6 +38,10 @@ Stickreihenfolge mit wenigen Fadenschnitten.
   Namen) wird ein zweites Schriftobjekt.
 - Formen mit verschiedenen Fäden oder Farben werden verschiedene
   Schriftobjekte.
+- Die Satinsäulen eines Fadens sind zusammen eine Fläche, so sind die
+  Säulen, die **Zu Satin** oder **Bild zu Design** aus einem Buchstaben
+  gemacht hat, ein Buchstabe. Die ausgewählten Steppstiche in dieser
+  Fläche (die Verbindungen zwischen den Säulen) gehen mit ihnen.
 - Eine Form ohne Fläche (eine Linie) ist kein Buchstabe. Sie bleibt, wie
   sie ist.
 - Die Höhe der Schrift ist die Höhe ihrer Großbuchstaben (oder ihrer

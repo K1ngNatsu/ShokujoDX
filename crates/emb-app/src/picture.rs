@@ -85,11 +85,13 @@ impl AppState {
     }
 
     /// A point in design mm as a pixel position of the backdrop picture.
+    /// The backdrop is in design coordinates, as the objects are: the canvas
+    /// turns both with the design rotation, so the rotation is not applied
+    /// here (ADR 0193).
     fn to_backdrop_px(&self, p: Point) -> Option<Point> {
         let b = self.doc.design().backdrop.as_ref()?;
         let s = f64::from(b.pixels.0) / b.width_mm;
-        let local = self.doc.design().rotation_transform().inverse()?.apply(p) - b.origin;
-        Some(local * s)
+        Some((p - b.origin) * s)
     }
 
     /// Crops the backdrop to the shape that the crop tool clicked (design
@@ -147,8 +149,9 @@ impl AppState {
     }
 
     /// The colors of the backdrop for tracing: its own colors if it has
-    /// [`TRACE_MAX_COLORS`] or fewer (a prepared picture), else a color
-    /// reduction with the Prepare colors settings (`true`).
+    /// [`TRACE_MAX_COLORS`] or fewer (a prepared picture); else its main
+    /// colors if it is flat art (a logo whose edges have shades, ADR 0193);
+    /// else a color reduction with the Prepare colors settings (`true`).
     fn backdrop_colors(&mut self) -> Option<(Arc<Reduced>, bool)> {
         let data = self.doc.design().backdrop.as_ref().filter(|b| b.visible)?.data.clone();
         if let Some((d, r)) = &self.picture.colors
@@ -159,7 +162,10 @@ impl AppState {
         let img = self.backdrop_image(TOOL_PX)?;
         let (r, reduced) = match emb_art::reduce::exact(&img, TRACE_MAX_COLORS) {
             Some(r) => (r, false),
-            None => (reduce(&img, &self.picture.reduce), true),
+            None => match emb_art::reduce::reduce_flat(&img, &self.picture.reduce, TRACE_MAX_COLORS) {
+                Some(r) => (r, false),
+                None => (reduce(&img, &self.picture.reduce), true),
+            },
         };
         let r = Arc::new(r);
         self.picture.colors = Some((data, r.clone()));
@@ -167,16 +173,11 @@ impl AppState {
     }
 
     /// The transform from pixels of the backdrop picture (`width` pixels
-    /// wide) to design mm.
+    /// wide) to design mm (with no design rotation, as [`Self::to_backdrop_px`]).
     fn backdrop_to_design(&self, width: u32) -> Option<Transform> {
-        let d = self.doc.design();
-        let b = d.backdrop.as_ref()?;
+        let b = self.doc.design().backdrop.as_ref()?;
         let s = b.width_mm / f64::from(width.max(1));
-        Some(
-            Transform::scale(s, s)
-                .then(Transform::translate(b.origin.x, b.origin.y))
-                .then(d.rotation_transform()),
-        )
+        Some(Transform::scale(s, s).then(Transform::translate(b.origin.x, b.origin.y)))
     }
 
     /// Auto-trace: each color area of the backdrop becomes a vector shape
@@ -380,7 +381,7 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
                 ui.label(tr("Colors"));
                 ui.add(
                     crate::workspace::drag(&mut r.colors)
-                        .range(2..=32)
+                        .range(1..=32)
                         .clamp_existing_to_range(false),
                 );
             });
@@ -671,5 +672,114 @@ mod tests {
             (h.st.tool, h.st.picture.click),
             (Tool::ClickStitch, ClickStitch::FillNoHoles)
         );
+    }
+
+    /// The vector paths of the design.
+    fn vector_paths(d: &emb_model::Design) -> Vec<emb_geom::Path> {
+        d.objects()
+            .iter()
+            .filter_map(|o| match &o.kind {
+                ObjectKind::Vector { path, .. } => Some(path.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The box of a path from its points on the curves.
+    fn flat_box(p: &emb_geom::Path) -> BBox {
+        BBox::from_points(p.flatten(0.05).into_iter().flat_map(|pl| pl.points)).unwrap()
+    }
+
+    #[test]
+    fn trace_and_click_on_a_logo_with_a_clear_background() {
+        use crate::test_util::logos;
+        // The owner's report of 2026-12-10: Trace Picture gave a few thin
+        // lines for a black logo on a clear background (the black that
+        // touches the edge was taken as the background, and the shades of
+        // the soft edges were colors of their own).
+        let mut h = logos::harness(&logos::black());
+        h.st.trace_backdrop();
+        let paths = vector_paths(h.st.doc.design());
+        assert_eq!(paths.len(), 2, "{}", h.st.message);
+        // The ring with its hole, 40 mm wide (0.5 mm a pixel), and the bar
+        // to the right edge.
+        let ring = paths.iter().find(|p| p.subpaths().len() == 2).expect("the ring");
+        let bb = flat_box(ring);
+        assert!(
+            (bb.width() - 40.0).abs() < 1.0 && (bb.min.x - 5.0).abs() < 0.6,
+            "{bb:?}"
+        );
+        let bar = paths.iter().find(|p| p.subpaths().len() == 1).expect("the bar");
+        let bb = flat_box(bar);
+        assert!(
+            (bb.max.x - 100.0).abs() < 0.6 && (bb.height() - 8.0).abs() < 0.6,
+            "{bb:?}"
+        );
+        // A click on the ring: a fill of the ring, with its hole.
+        h.st.undo();
+        h.st.picture.click = ClickStitch::Fill;
+        h.st.click_stitch(Point::new(9.0, 25.0));
+        let d = h.st.doc.design();
+        let [o] = d.objects() else { panic!("{}", h.st.message) };
+        let ObjectKind::Fill { outer, holes, .. } = &o.kind else {
+            panic!("{:?}", o.kind)
+        };
+        assert_eq!(holes.len(), 1);
+        assert!((flat_box(outer).width() - 40.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn the_picture_tools_follow_a_turned_design() {
+        // The canvas turns the backdrop with the design, as it turns the
+        // objects (ADR 0193): a click on the bar stitches the bar, the traced
+        // shapes lie on the picture, and a crop cuts the pixels it shows.
+        let mut h = with_logo();
+        h.st.doc.edit("Turn", |d| d.rotation = emb_model::Rotation::Deg90);
+        h.st.picture.click = ClickStitch::Satin;
+        h.st.click_stitch(Point::new(40.0, 15.0));
+        let d = h.st.doc.design();
+        let [o] = d.objects() else { panic!("{}", h.st.message) };
+        assert_eq!(d.thread(o.thread).unwrap().color, Rgb(0, 0, 200));
+        let bb = o.control_bbox().unwrap();
+        assert!(
+            bb.min.y > 12.5 && bb.max.y < 17.5 && bb.min.x < 27.0 && bb.max.x > 55.0,
+            "{bb:?}"
+        );
+        h.st.undo();
+        h.st.trace_backdrop();
+        let ring = vector_paths(h.st.doc.design())
+            .into_iter()
+            .find(|p| p.subpaths().len() == 2)
+            .expect("the ring");
+        let bb = flat_box(&ring);
+        assert!((bb.min.x - 2.5).abs() < 0.3 && (bb.min.y - 5.0).abs() < 0.3, "{bb:?}");
+        h.st.undo();
+        h.st.crop_backdrop(Tool::CropRect, &[Point::new(10.0, 5.0), Point::new(40.0, 25.0)]);
+        let b = h.st.doc.design().backdrop.clone().unwrap();
+        assert_eq!(b.pixels, (60, 40));
+        assert!(b.origin.distance(Point::new(10.0, 5.0)) < 1e-9, "{b:?}");
+    }
+
+    #[test]
+    fn click_to_stitch_takes_the_pixel_under_the_pointer() {
+        // With the snap to the grid on, a click on the bar stitches the bar:
+        // the point does not snap off it (ADR 0193).
+        let mut h = with_logo();
+        h.st.settings.snap_grid = true;
+        h.st.settings.grid_mm = 10.0;
+        h.st.picture.click = ClickStitch::Satin;
+        h.st.set_tool(Tool::ClickStitch);
+        h.frame(vec![]);
+        let p = Point::new(41.3, 16.4);
+        let at = h.screen(p);
+        let snapped = h.st.draw_target(&h.map(), at, false).at;
+        assert!(
+            !(13.0..17.0).contains(&snapped.y),
+            "the snap moves the point off the bar: {snapped:?}"
+        );
+        h.click(eframe::egui::PointerButton::Primary, at);
+        let d = h.st.doc.design();
+        let [o] = d.objects() else { panic!("{}", h.st.message) };
+        assert_eq!(d.thread(o.thread).unwrap().color, Rgb(0, 0, 200));
     }
 }

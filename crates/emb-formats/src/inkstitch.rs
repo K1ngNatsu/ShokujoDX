@@ -1821,6 +1821,7 @@ impl Ctx<'_> {
                     width_mm: stroke.width_mm,
                     column,
                     corner: Corner::Mitre,
+                    corner_turn: LineBorder::DEFAULT_TURN,
                 });
             }
             "ripple_stitch" => {

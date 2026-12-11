@@ -198,6 +198,7 @@ pub const STAMP_HELP: &str =
 pub const HAND_HELP: &str = "Needle points move a little at random, so the stitches look sewn by hand. 0: off.";
 pub const CORDING_HELP: &str = "A line, then a stop to lay a cord on it, then an open zigzag that holds the cord down.";
 pub const CORNER_HELP: &str = "Mitre: the outer edge comes to a point. Cap: the outer edge is cut off straight. Lap: the column stops and a new one starts over the corner.";
+pub const CORNER_TURN_HELP: &str = "Where the stitches start to turn before a corner of a closed border: this many times the extra length of the outside edge at the corner. 0 turns the stitches at the corner. A larger value starts the turn sooner and keeps the density more even. The default is 1.5.";
 pub const AUTO_JUMP_HELP: &str = "No extra needle points in long stitches. Stitches longer than the machine allows go as jumps, so the thread lies long.";
 pub const FRACTIONAL_HELP: &str =
     "Where across the column the spacing is measured on curves: 0 at rail A, 0.5 in the middle, 1 at rail B.";

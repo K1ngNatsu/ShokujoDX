@@ -272,7 +272,8 @@ pub fn running_effects(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, p: &R
         });
 }
 
-/// The corner type of a line with a width.
+/// The corner type of a line with a width, and for mitre corners where the
+/// stitches start to turn before a corner (ADR 0192).
 pub fn corner_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &LineBorder) {
     let mut c = b.corner;
     let mut changed = false;
@@ -294,6 +295,26 @@ pub fn corner_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &LineBor
                 b.corner = c;
             }
         });
+    }
+    if b.corner == Corner::Mitre {
+        slider(
+            ui,
+            st,
+            id,
+            Effect {
+                key: "turn",
+                label: tr("Corner turn"),
+                help: tr(words::CORNER_TURN_HELP),
+                range: 0.0..=LineBorder::MAX_TURN,
+                suffix: "×",
+            },
+            b.corner_turn,
+            |k, v| {
+                if let Some(b) = run_params(k).and_then(|r| r.border.as_mut()) {
+                    b.corner_turn = v;
+                }
+            },
+        );
     }
 }
 

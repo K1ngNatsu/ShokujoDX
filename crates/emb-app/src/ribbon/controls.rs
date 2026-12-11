@@ -408,11 +408,23 @@ pub(super) fn colorway_pick(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) 
         });
 }
 
+/// View > Fabric: the Fabric command over the background color, in one
+/// column (the View tab is wide already).
+pub(super) fn fabric_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
+    cmd_button(ui, st, s, Cmd::Fabric, false);
+    background_pick(ui, st, s);
+}
+
+/// The background color (the fabric color) and No Background.
 pub(super) fn background_pick(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
     let bg = st.doc.design().background;
-    ui.label(tr("Background"));
     let mut c = bg.map(crate::canvas::color32).unwrap_or(Color32::WHITE);
-    let r = egui::color_picker::color_edit_button_srgba(ui, &mut c, egui::color_picker::Alpha::Opaque)
+    let r = ui
+        .horizontal(|ui| {
+            ui.label(tr("Background"));
+            egui::color_picker::color_edit_button_srgba(ui, &mut c, egui::color_picker::Alpha::Opaque)
+        })
+        .inner
         .on_hover_text(tr("The fabric color inside the hoop. It changes with the colorway."));
     if r.changed() {
         let rgb = emb_model::Rgb(c.r(), c.g(), c.b());

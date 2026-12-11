@@ -48,6 +48,8 @@ pub mod photo;
 pub mod recognize;
 pub mod reduce;
 pub mod smart;
+#[cfg(test)]
+mod test_pictures;
 
 pub use image::{Rgba, RgbaImage};
 

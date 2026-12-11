@@ -338,6 +338,7 @@ impl Design {
                                 ..self.current.satin.clone()
                             },
                             corner: Default::default(),
+                            corner_turn: LineBorder::DEFAULT_TURN,
                         }),
                         ..self.current.running.clone()
                     },

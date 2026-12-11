@@ -11,7 +11,7 @@ full-field: travel 244 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 applique-patch: travel 0 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 lettering-names: travel 64 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 embroidery-fonts: travel 269 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
-embroidery-fonts-2: travel 387 mm, shows on stitches 0.0 mm, on the fabric 0.4 mm
+embroidery-fonts-2: travel 388 mm, shows on stitches 0.0 mm, on the fabric 0.4 mm
 embroidery-fonts-3: travel 513 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 embroidery-fonts-4: travel 688 mm, shows on stitches 0.0 mm, on the fabric 0.5 mm
 embroidery-fonts-5: travel 401 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
@@ -27,7 +27,7 @@ lettering-circle: travel 103 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 lettering-bridge: travel 91 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 monogram: travel 36 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 monogram-templates: travel 117 mm, shows on stitches 0.0 mm, on the fabric 0.4 mm
-team-names: travel 227 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
+team-names: travel 228 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 keyboard-designs: travel 3 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 custom-alphabet: travel 27 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 sewout-towel: travel 241 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
@@ -47,8 +47,8 @@ vectors: travel 92 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 shaping: travel 453 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 arrangements: travel 136 mm, shows on stitches 0.0 mm, on the fabric 0.8 mm
 border-trace: travel 607 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
-autotrace: travel 179 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
-smart-logo: travel 129 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
+autotrace: travel 149 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
+smart-logo: travel 107 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 photo: travel 0 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 hoop-placement: travel 1 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 multi-hoop: travel 1052 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
@@ -93,5 +93,5 @@ view-cutwork: travel 0 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 view-lace: travel 52 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 view-cross-stitch: travel 0 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
 view-quilting: travel 18 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm
-lettering-from-shapes: travel 78 mm, shows on stitches 0.0 mm, on the fabric 1.4 mm
+lettering-from-shapes: travel 79 mm, shows on stitches 0.0 mm, on the fabric 1.4 mm
 convert-strokes: travel 2 mm, shows on stitches 0.0 mm, on the fabric 0.0 mm

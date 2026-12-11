@@ -53,13 +53,24 @@ The backdrop does not sew.
 - **Trace Picture**: each color area of the backdrop becomes a vector
   shape in its color (not the background). **Smoothing** sets how far
   the curves can go from the pixel edges; **Corners** sets which turns
-  stay sharp; **Leave out areas under** skips small areas. Then use
-  **Artwork > Convert** to make embroidery of the shapes.
+  stay sharp; **Leave out areas under** skips small areas. The smoothing
+  keeps the shapes: a thin area (a line, or a wall between two colors)
+  keeps its width, and a long straight side stays straight. A small
+  round corner between two straight sides stays round; a corner of one
+  pixel stays sharp. Then use
+  **Artwork > Convert** to make embroidery of the shapes. A picture with
+  a clear background (a PNG logo) has no background color: all of its
+  art traces, also a part that touches the edge. A badge or an icon with
+  four clear corners (round corners) also has no background color: its
+  frame or its plate is a part of the art. A logo has its main
+  colors: the shades at the soft edges of its shapes go into the color
+  next to them.
 - **Click to Stitch**: click a color area of the picture. It becomes a
   **Click Fill** (with its holes), a **Fill, No Holes**, a **Click Satin**
   (satin columns along its middle), a **Center Line** (a running line
   along its middle) or a **Click Outline** (a running line round it).
-  Choose with the buttons next to the tool.
+  Choose with the buttons next to the tool. The tool takes the area under
+  the pointer: it does not snap to the grid, the guides or the objects.
 
 ## Picture to design
 
@@ -86,11 +97,15 @@ Remove the parts that must not sew:
 - **Smart > Cut out subject**: drag a box round the subject, with a
   little background all round it. Then paint with **Mark keep** over
   parts of the subject that went, and with **Mark remove** over
-  background that stayed. Each mark cuts again.
+  background that stayed. Each mark cuts again. On a picture with a
+  clear background, the box keeps all of the picture in it, and **Mark
+  remove** removes the colors that you mark.
 - **By Color**: click a color to remove it, **Only the area I click** or
   **This color everywhere**, with a **Tolerance**. **Remove the edge
   color** removes the most common color at the edges of the picture: it
-  works well on a plain background only.
+  works well on a plain background only. If the four corners are clear,
+  or half of the edge or more is
+  clear, it removes nothing.
 - **By hand**: the **Erase brush** and the **Restore brush**, or a
   **Box** or **Lasso** with **Erase inside**, **Keep only inside** and
   **Restore inside**.
@@ -103,7 +118,13 @@ Remove the parts that must not sew:
 ### Simplify
 
 - **Detail** (the size of a pixel): smaller gives more detail; larger gives
-  simpler shapes and fewer small areas.
+  simpler shapes and fewer small areas. For a logo (flat colors), the
+  wizard chooses the detail that its thin parts need (small letters and
+  the gaps between them), from 0.15 to 0.4 mm, and **Remove specks
+  under** with it. When you set one of them, both stay as you set them.
+  For a logo, the detail sets the colors and the areas; the edges of the
+  shapes and of the stitches come from the picture, so the straight sides
+  and the corners of letters stay as in the picture.
 - **Remove specks under**: areas smaller than this take the color round
   them.
 - **Smooth noise** removes grain. **Even out** makes flat areas even
@@ -115,8 +136,13 @@ Remove the parts that must not sew:
 
 ### Colors
 
-Set the number of colors. Clear a color to leave it out (no stitches), or
-use **Merge into** to join it with another color.
+Set the number of colors (1 or more). At the start, a logo has the
+number of its main colors, and the number changes when the background
+changes, until you set it. Clear a color to leave it out (no stitches),
+or use **Merge into** to join it with another color. Each color shows
+its thread of the chart of the Threads panel. Two colors that are
+clearly different get two threads, also when one thread is the nearest
+to both.
 
 ### Stitches
 
@@ -128,16 +154,31 @@ select the stitch: **Auto (satin if narrow)**, **Fill**, **Satin**,
 - **Overlap**: fills grow by half of this, so colors that touch overlap
   and no fabric shows between them.
 - **Auto satin up to**: Auto makes a satin of a long area narrower than
-  this.
+  this. A satin area sews as **To Satin** (**Artwork > Convert**) sews a
+  shape: one column
+  if one column sews it well, else a column for each stroke, in an order
+  with few trims and with travel under the columns. If the columns do not
+  cover the area, it is a fill.
 - **Details on top up to**: a small detail inside an area sews on top of
   it, and the area has no hole there.
 - **Small areas under**: Auto makes a smaller area a satin, or a run if
   it is very narrow.
 - **Fill along each area**: each fill sews along the long side of its
   area, and fills that touch get angles 30° or more apart.
+- **Text as lettering**: with **Auto**, a line of three or more letters of
+  one color becomes lettering from shapes (see
+  [Lettering from shapes](lettering-from-shapes)): satin columns along the
+  strokes of each letter, with few trims. You can then change it as
+  lettering. The small holes of the letters (in an R, a P or an A) come
+  from the picture, also when they are smaller than the detail. A word of
+  two letters on one baseline is lettering too, if the picture has a line
+  of text of its color. Two letters that touch (as "mm") are one letter.
+  Letters with strokes wider than **Auto satin up to** sew as fills. A
+  line of text at a slant of up to 45° is lettering too.
 
 With **Auto**, thin, long, dark areas (the outlines of a drawing) sew
-last, as runs or narrow satins.
+last, as runs or narrow satins. The letters of a line of text are not
+outlines.
 
 ### Photo stitch
 
@@ -154,9 +195,20 @@ Print the chart with **Specialty > Cross Stitch > Chart**.
 ### Finish
 
 The step shows the numbers of the result and the **Checks**: many trims,
-very small objects, long stitches, thread that builds up, and two colors
-that are almost the same. A check can have a button that changes the
-settings to fix it. Then click **Finish**: the objects go into the
+very small objects, long stitches, thread that builds up, two colors
+that are almost the same, and a thread of almost the color of the
+fabric (**Color > Fabric Color**; with no fabric color, almost white).
+Such a thread shows little; its button leaves the color out, so the
+fabric shows there. The picture of the result shows the stitches on the
+fabric color. Set **Fabric color** here for the garment of the design (a
+dark shirt): the picture and the checks use it, and **Finish** gives it
+to the design. **Not set** goes back to no fabric color. A check can
+have a button that changes the
+settings to fix it. For many trims, the button removes the small areas
+(smaller than **Small areas under**) if there are many: each small area
+sews apart, with its trims. For a picture with text, the wizard does not
+offer less detail, because the small letters need the detail. Then
+click **Finish**: the objects go into the
 design. **Group the objects** and **Hide the backdrop picture** are
 options. Undo takes all the objects back.
 

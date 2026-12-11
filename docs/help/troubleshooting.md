@@ -62,7 +62,9 @@ there with travel stitches and no trim. In the wizard:
 - **Background:** use **Cut out subject**, so only the subject sews.
   **Remove the edge color** works well only on a plain background.
 - **Simplify:** make the specks larger (**Remove specks under**), use
-  less detail (a larger **Detail**), or use more **Even out**.
+  less detail (a larger **Detail**), or use more **Even out**. Larger
+  specks help most: less detail with the same specks can make more small
+  areas.
 - **Finish:** the checks show the trims and the very small objects, and a
   button changes the settings for you.
 

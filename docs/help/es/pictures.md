@@ -56,14 +56,23 @@ La imagen de fondo no se borda.
   una forma vectorial de su color (no el fondo). **Suavizado** define
   cuánto pueden alejarse las curvas de los bordes de los píxeles;
   **Esquinas** define qué giros quedan agudos; **Omitir zonas bajo** salta
-  las áreas pequeñas. Después use **Arte > Convertir** para crear bordado
-  con las formas.
+  las áreas pequeñas. El suavizado conserva las formas: un área fina (una
+  línea, o una pared entre dos colores) conserva su ancho, y un lado recto
+  largo sigue recto. Una esquina redondeada pequeña entre dos lados rectos
+  sigue redondeada; una esquina de un píxel sigue en punta. Después use **Arte > Convertir** para crear bordado
+  con las formas. Una imagen con un fondo transparente (un logotipo PNG)
+  no tiene color de fondo: se calca todo su arte, también una parte que
+  toca el borde. Una insignia o un icono con las cuatro esquinas
+  transparentes (esquinas redondas) tampoco tiene color de fondo: su marco
+  o su placa es parte del arte. Un logotipo tiene sus colores principales: los tonos de
+  los bordes suaves de sus formas pasan al color que tienen al lado.
 - **Clic para bordar**: haga clic en un área de color de la imagen. Pasa a
   ser un **Clic: relleno** (con sus agujeros), un **Relleno sin
   agujeros**, un **Clic: satén** (columnas de satén por su centro), una
   **Línea central** (una línea recta por su centro) o un **Clic:
   contorno** (una línea recta a su alrededor). Elija con los botones junto
-  a la herramienta.
+  a la herramienta. La herramienta toma el área bajo el puntero: no se
+  ajusta a la cuadrícula, a las guías ni a los objetos.
 
 ## Imagen a diseño
 
@@ -94,12 +103,15 @@ Quite las partes que no deben bordarse:
   motivo, con un poco de fondo alrededor. Después pinte con **Marcar
   conservar** sobre las partes del motivo que se perdieron, y con
   **Marcar quitar** sobre el fondo que se quedó. Cada marca vuelve a
-  recortar.
+  recortar. En una imagen con un fondo transparente, el cuadro conserva
+  toda la imagen que contiene, y **Marcar quitar** quita los colores que
+  marque.
 - **Por color**: haga clic en un color para quitarlo, **Solo la zona en la
   que hago clic** o **Este color en todas partes**, con una
   **Tolerancia**. **Quitar el color del borde** quita el color más
   frecuente en los bordes de la imagen: funciona bien solo con un fondo
-  liso.
+  liso. Si las cuatro esquinas son transparentes, o la mitad del borde o
+  más es transparente, no quita nada.
 - **A mano**: el **Pincel borrador** y el **Pincel de restaurar**, o una
   **Caja** o un **Lazo** con **Borrar dentro**, **Conservar solo dentro** y
   **Restaurar dentro**.
@@ -113,7 +125,14 @@ Quite las partes que no deben bordarse:
 ### Simplificar
 
 - **Detalle (tamaño de un píxel)**: más pequeño da más detalle; más grande da
-  formas más simples y menos áreas pequeñas.
+  formas más simples y menos áreas pequeñas. Para un logotipo (colores
+  planos), el asistente elige el detalle que necesitan sus partes finas
+  (las letras pequeñas y los espacios entre ellas), de 0,15 a 0,4 mm, y
+  **Quitar motas menores que** con él. Cuando usted ajusta uno de los dos,
+  ambos se quedan como usted los ajustó. En un logotipo, el detalle decide
+  los colores y las áreas; los bordes de las formas y de las puntadas vienen
+  de la imagen, así los lados rectos y las esquinas de las letras quedan
+  como en la imagen.
 - **Quitar motas menores que**: las áreas más pequeñas toman el color de
   alrededor.
 - **Suavizar ruido** quita el grano. **Igualar** hace uniformes las áreas
@@ -126,8 +145,13 @@ Quite las partes que no deben bordarse:
 
 ### Colores
 
-Defina el número de colores. Desmarque un color para dejarlo fuera (sin
-puntadas), o use **Fusionar en** para unirlo con otro color.
+Defina el número de colores (1 o más). Al principio, un logotipo tiene
+el número de sus colores principales, y el número cambia cuando cambia
+el fondo, hasta que usted lo defina. Desmarque un color para dejarlo
+fuera (sin puntadas), o use **Fusionar en** para unirlo con otro color.
+Cada color muestra su hilo de la carta del panel Hilos. Dos colores
+claramente distintos reciben dos hilos, también cuando un hilo es el más
+cercano a los dos.
 
 ### Puntadas
 
@@ -140,7 +164,11 @@ ajustes:
 - **Superposición**: los rellenos crecen la mitad de esto, para que los
   colores que se tocan se superpongan y no se vea tela entre ellos.
 - **Satén automático hasta**: Automático hace un satén de un área
-  larga más estrecha que esto.
+  larga más estrecha que esto. Un área de satén se borda como
+  **A satén** (**Arte > Convertir**) borda una forma: una columna si una columna la
+  borda bien, si no, una columna para cada trazo, en un orden con pocos
+  cortes y con desplazamientos bajo las columnas. Si las columnas no
+  cubren el área, es un relleno.
 - **Detalles encima hasta**: un detalle pequeño dentro de un área se
   borda encima, y el área no tiene agujero allí.
 - **Áreas pequeñas de menos de**: Automático hace de un área más
@@ -148,9 +176,21 @@ ajustes:
 - **Relleno a lo largo de cada área**: cada relleno se borda a lo largo
   del lado largo de su área, y los rellenos que se tocan reciben ángulos
   separados 30° o más.
+- **Texto como letras**: con **Auto**, una línea de tres o más letras de
+  un color pasa a ser letras desde formas (vea
+  [Letras desde formas](lettering-from-shapes)): columnas de satén a lo
+  largo de los trazos de cada letra, con pocos cortes. Después puede
+  cambiarla como letras. Los agujeros pequeños de las letras (en una R,
+  una P o una A) vienen de la imagen, también cuando son más pequeños que
+  el detalle. Una palabra de dos letras sobre una línea base también pasa
+  a ser letras, si la imagen tiene una línea de texto de su color. Dos
+  letras que se tocan (como «mm») son una letra. Las letras con trazos más
+  anchos que **Satén automático hasta** se bordan como rellenos. Una línea
+  de texto inclinada hasta 45° también pasa a ser letras.
 
 Con **Auto**, las áreas finas, largas y oscuras (los contornos de un
-dibujo) se bordan al final, como rectas o satenes estrechos.
+dibujo) se bordan al final, como rectas o satenes estrechos. Las letras de
+una línea de texto no son contornos.
 
 ### Puntada fotográfica
 
@@ -167,9 +207,20 @@ esquema con **Especial > Punto de cruz > Gráfico**.
 ### Terminar
 
 El paso muestra los números del resultado y las **Comprobaciones**:
-muchos cortes, objetos muy pequeños, puntadas largas, hilo que se acumula
-y dos colores casi iguales. Una comprobación puede tener un botón que
-cambia los ajustes para corregirla. Después haga clic en **Terminar**: los
+muchos cortes, objetos muy pequeños, puntadas largas, hilo que se
+acumula, dos colores casi iguales y un hilo casi del color de la tela
+(**Color > Color de la tela**; sin color de tela, casi blanco). Ese hilo
+se ve poco; su botón omite el color, para que allí se vea la tela. La
+imagen del resultado muestra las puntadas sobre el color de la tela.
+Defina aquí el **Color de la tela** de la prenda del diseño (una camisa
+oscura): la imagen y las comprobaciones lo usan, y **Terminar** lo da al
+diseño. **Sin definir** vuelve a no tener color de tela. Una
+comprobación puede tener un botón que
+cambia los ajustes para corregirla. Con muchos cortes, el botón quita las
+áreas pequeñas (menores que **Áreas pequeñas de menos de**) si hay muchas:
+cada área pequeña se borda aparte, con sus cortes. En una imagen con
+texto, el asistente no ofrece menos detalle, porque las letras pequeñas
+necesitan el detalle. Después haga clic en **Terminar**: los
 objetos entran en el diseño. **Agrupar los objetos** y **Ocultar la
 imagen de fondo** son opciones. Deshacer quita todos los objetos.
 

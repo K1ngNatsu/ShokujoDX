@@ -574,6 +574,12 @@ pub(super) const VIEW: &[Panel] = &[
             Small(&[f(Flag::Density), f(Flag::Parts)]),
         ],
     },
+    // Also on the View tab: the user looks here first to change the
+    // fabric under the design (owner request of 2026-12-10).
+    Panel {
+        title: "Fabric",
+        items: &[Custom(fabric_column, &[Cmd::Fabric])],
+    },
     Panel {
         title: "Check",
         items: &[

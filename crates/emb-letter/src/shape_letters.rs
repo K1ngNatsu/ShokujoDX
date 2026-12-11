@@ -73,6 +73,21 @@ pub(crate) const LAST_GAP: f64 = 0.1;
 const UNITS_CAP: f64 = 1000.0;
 /// Rings with less area than this are left out, in mm².
 pub(crate) const MIN_AREA_MM2: f64 = 0.01;
+/// Two letters of a line join with no trim (ADR 0207) if the needle can go
+/// from the end of one to the start of the next in the default **Trim
+/// over** less this, in mm: the needle is at the end of a satin stitch,
+/// which pull compensation makes longer than the column.
+const JOIN_MARGIN_MM: f64 = 0.15;
+/// Two letters are joined if the gap between the end of one and the start
+/// of the next ([`letter_jump`]) is at most the default **Trim over** less
+/// this, in mm.
+const JOIN_SLACK_MM: f64 = 0.05;
+/// The next letter of a letter is on its line if their baselines are at
+/// most this part of the capital height apart.
+const SAME_LINE: f64 = 0.25;
+/// The leads of the letters are set again from the ends of the letters
+/// before them, and the letters are routed again, at most this many times.
+const JOIN_PASSES: usize = 3;
 
 /// A letter that [`find_letters`] found: its rings in the letter frame
 /// (the origin at the bottom left corner of its box, Y down) and the
@@ -543,45 +558,86 @@ fn group(members: &[&Letter], small: &dyn Fn(&Letter) -> bool) -> Option<FoundGr
 /// for each group, in the same order). The letters are made on threads
 /// (`route::threads`); `done` counts the letters that are made. `None` if
 /// `stop` is set before all are made.
+///
+/// Two letters of a line that are near each other join with no trim (ADR
+/// 0207): the letter before ends near the next letter (its route has a
+/// target), and the next letter starts there (its route has a lead from the
+/// end of the letter before, a run under its columns to its first part).
+/// The letters are routed again where a lead changes, at most
+/// [`JOIN_PASSES`] times; then the joins that are not made go.
 pub fn make_letters(groups: &[FoundGroup], stop: &AtomicBool, done: &AtomicUsize) -> Option<Vec<ShapeLetters>> {
     let work: Vec<(usize, usize)> = groups
         .iter()
         .enumerate()
         .flat_map(|(g, x)| (0..x.letters.len()).map(move |i| (g, i)))
         .collect();
-    let next = AtomicUsize::new(0);
-    let made: Mutex<Vec<Option<(ShapeLetter, f64)>>> = Mutex::new(vec![None; work.len()]);
-    let threads = crate::route::threads().min(work.len()).max(1);
-    emb_geom::threads::scope(|s| {
-        for _ in 0..threads {
-            s.spawn(|| {
-                loop {
-                    if stop.load(Ordering::Relaxed) {
-                        return;
-                    }
-                    let k = next.fetch_add(1, Ordering::Relaxed);
-                    let Some(&(g, i)) = work.get(k) else { return };
-                    let found = &groups[g].letters[i];
-                    let letter = make_letter(found, groups[g].height_mm);
-                    if let Ok(mut m) = made.lock() {
-                        m[k] = Some(letter);
-                    }
-                    done.fetch_add(1, Ordering::Relaxed);
-                }
-            });
+    // The joins of each letter of `work`, in its letter frame.
+    let mut joins: Vec<Joins> = groups.iter().flat_map(line_joins).collect();
+    let letter_of = |k: usize| &groups[work[k].0].letters[work[k].1];
+    let cap_of = |k: usize| groups[work[k].0].height_mm;
+    let mut made: Vec<Made> = on_threads(work.len(), stop, Some(done), |k| {
+        make_letter(letter_of(k), cap_of(k), &joins[k])
+    })?;
+    // A change of the joins of a letter routes its strokes again.
+    let redo = |made: &mut [Made], joins: &[Joins], again: &[bool]| -> Option<bool> {
+        let which: Vec<usize> = (0..work.len()).filter(|&k| again[k]).collect();
+        if which.is_empty() {
+            return Some(false);
         }
-    });
-    if stop.load(Ordering::Relaxed) {
-        return None;
+        let kept: &[Made] = made;
+        let letters = on_threads(which.len(), stop, None, |w| {
+            let k = which[w];
+            letter_from(letter_of(k), cap_of(k), &kept[k].strokes, &joins[k])
+        })?;
+        for (k, letter) in which.into_iter().zip(letters) {
+            made[k].letter = letter;
+        }
+        Some(true)
+    };
+    for _ in 0..JOIN_PASSES {
+        // Where the letter before ends near the next letter, the next
+        // letter starts there.
+        let mut again = vec![false; work.len()];
+        for k in 0..work.len().saturating_sub(1) {
+            if joins[k].target.is_none() || joined(&made[k].letter, &made[k + 1].letter) {
+                continue;
+            }
+            let lead = lead_after(&made[k].letter, letter_of(k + 1));
+            if lead.is_some() && joins[k + 1].lead != lead {
+                joins[k + 1].lead = lead;
+                again[k + 1] = true;
+            }
+        }
+        if !redo(&mut made, &joins, &again)? {
+            break;
+        }
     }
-    let mut made = made.into_inner().ok()?.into_iter();
+    // The joins that are not made go: those letters are routed again with
+    // no such join. A new route can lose the join on its other side, so
+    // again until all the joins that stay are made.
+    for _ in 0..work.len() {
+        let mut again = vec![false; work.len()];
+        for k in 0..work.len().saturating_sub(1) {
+            if joins[k].target.is_some() && !joined(&made[k].letter, &made[k + 1].letter) {
+                joins[k].target = None;
+                again[k] = true;
+                if joins[k + 1].lead.take().is_some() {
+                    again[k + 1] = true;
+                }
+            }
+        }
+        if !redo(&mut made, &joins, &again)? {
+            break;
+        }
+    }
+    let mut made = made.into_iter().map(Some);
     groups
         .iter()
         .map(|g| {
             let mut letters = Vec::with_capacity(g.letters.len());
             let mut widths = Vec::new();
             for _ in 0..g.letters.len() {
-                let (letter, width) = made.next()??;
+                let Made { letter, width, .. } = made.next()??;
                 if width > 0.0 {
                     widths.push(width);
                 }
@@ -595,6 +651,177 @@ pub fn make_letters(groups: &[FoundGroup], stop: &AtomicBool, done: &AtomicUsize
             })
         })
         .collect()
+}
+
+/// The joins of a letter with the letters before and after it on its line,
+/// in its letter frame.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Joins {
+    /// Where the letter starts (the place of its outline nearest the end of
+    /// the letter before).
+    lead: Option<Point>,
+    /// The outline of the next letter: the letter ends near it.
+    target: Option<Vec<Vec<Point>>>,
+}
+
+/// The joins of the letters of `group`, in its order (ADR 0207): two
+/// letters of a line join where the gap between them is at most the
+/// default **Trim over** less [`JOIN_MARGIN_MM`].
+fn line_joins(group: &FoundGroup) -> Vec<Joins> {
+    let letters = &group.letters;
+    let mut out = vec![Joins::default(); letters.len()];
+    let reach = emb_model::lettering::TRIM_OVER_MM - JOIN_MARGIN_MM;
+    for k in 0..letters.len().saturating_sub(1) {
+        let (a, b) = (&letters[k], &letters[k + 1]);
+        let line = |l: &FoundLetter| l.at.y + l.baseline;
+        if b.at.x <= a.at.x || (line(a) - line(b)).abs() > SAME_LINE * group.height_mm {
+            continue;
+        }
+        let ring_a: Vec<Vec<Point>> = a.rings.iter().map(|r| r.iter().map(|&p| p + a.at).collect()).collect();
+        let ring_b: Vec<Vec<Point>> = b.rings.iter().map(|r| r.iter().map(|&p| p + b.at).collect()).collect();
+        if nearest_between(&ring_a, &ring_b).is_some_and(|(gap, _)| gap <= reach) {
+            out[k].target = Some(
+                b.rings
+                    .iter()
+                    .map(|r| r.iter().map(|&p| p + b.at - a.at).collect())
+                    .collect(),
+            );
+        }
+    }
+    out
+}
+
+/// The gap between the end edge of the last column of `a` and the start
+/// edge of the first part of the next letter `b` (in lettering space): the
+/// stitch engine goes along the two edges to their nearest points, on the
+/// end stitches, and sews a travel stitch between them if it is at most the
+/// **Trim over** of the lettering (ADR 0207). `None` if one of them has no
+/// columns.
+fn letter_jump(a: &ShapeLetter, b: &ShapeLetter) -> Option<f64> {
+    let [e0, e1] = part_edge(a.columns.last()?, true)?.map(|p| p + a.at);
+    let [s0, s1] = part_edge(b.columns.first()?, false)?.map(|p| p + b.at);
+    Some(
+        e0.distance_to_segment(s0, s1)
+            .min(e1.distance_to_segment(s0, s1))
+            .min(s0.distance_to_segment(e0, e1))
+            .min(s1.distance_to_segment(e0, e1)),
+    )
+}
+
+/// The end edge (`last`) or the start edge of a part of a letter, in its
+/// letter frame. A column that the layout makes a run along its middle
+/// line (the stitch type Auto) ends at the middle of its edge.
+fn part_edge(k: &ObjectKind, last: bool) -> Option<[Point; 2]> {
+    let end = |p: &Path| if last { p.points().last() } else { p.points().next() };
+    match k {
+        ObjectKind::Satin { geometry, .. }
+            if crate::glyph::middle_width(geometry).is_some_and(|w| w < crate::glyph::AUTO_MIN_SATIN_MM) =>
+        {
+            let c = end(&geometry.rail_a)?.midpoint(end(&geometry.rail_b)?);
+            Some([c, c])
+        }
+        ObjectKind::Satin { geometry, .. } => Some([end(&geometry.rail_a)?, end(&geometry.rail_b)?]),
+        ObjectKind::Running { path, .. } => end(path).map(|p| [p, p]),
+        _ => None,
+    }
+}
+
+/// The letters `a` and `b` (the next one) join: the needle goes from the
+/// end of `a` to the start of `b` with no trim.
+fn joined(a: &ShapeLetter, b: &ShapeLetter) -> bool {
+    letter_jump(a, b).is_some_and(|j| j <= emb_model::lettering::TRIM_OVER_MM - JOIN_SLACK_MM)
+}
+
+/// The lead of the letter `next` after the letter `a` (made): the place of
+/// its outline nearest the end of `a`, in its letter frame, if it is in
+/// reach.
+fn lead_after(a: &ShapeLetter, next: &FoundLetter) -> Option<Point> {
+    let end: Vec<Point> = part_edge(a.columns.last()?, true)?.map(|p| p + a.at).to_vec();
+    let rings: Vec<Vec<Point>> = next
+        .rings
+        .iter()
+        .map(|r| r.iter().map(|&p| p + next.at).collect())
+        .collect();
+    let reach = emb_model::lettering::TRIM_OVER_MM - JOIN_MARGIN_MM;
+    let (gap, q) = nearest_between(&[end], &rings)?;
+    (gap <= reach).then(|| q - next.at)
+}
+
+/// The point of `b` nearest `a` and its distance from `a` (rings as
+/// closed polygons; the nearest pair has a corner of one of them).
+fn nearest_between(a: &[Vec<Point>], b: &[Vec<Point>]) -> Option<(f64, Point)> {
+    let on = |p: Point, s: Point, e: Point| {
+        let d = e - s;
+        let len = d.dot(d);
+        if len <= 0.0 {
+            return s;
+        }
+        s + d * ((p - s).dot(d) / len).clamp(0.0, 1.0)
+    };
+    let mut best: Option<(f64, Point)> = None;
+    let mut take = |d: f64, q: Point| {
+        if best.is_none_or(|(b, _)| d < b) {
+            best = Some((d, q));
+        }
+    };
+    for (from, to, from_a) in [(a, b, true), (b, a, false)] {
+        for r in from {
+            for &p in r {
+                for t in to {
+                    for i in 0..t.len() {
+                        let q = on(p, t[i], t[(i + 1) % t.len()]);
+                        // The point on `b`: `q` from a corner of `a`, or the corner
+                        // of `b`.
+                        if from_a {
+                            take(p.distance(q), q);
+                        } else {
+                            take(p.distance(q), p);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    best
+}
+
+/// `f` of each index below `n`, on threads. `done` counts the results.
+/// `None` if `stop` is set before all are made.
+fn on_threads<T: Send>(
+    n: usize,
+    stop: &AtomicBool,
+    done: Option<&AtomicUsize>,
+    f: impl Fn(usize) -> T + Sync,
+) -> Option<Vec<T>> {
+    let next = AtomicUsize::new(0);
+    let made: Mutex<Vec<Option<T>>> = Mutex::new((0..n).map(|_| None).collect());
+    let threads = crate::route::threads().min(n).max(1);
+    emb_geom::threads::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| {
+                loop {
+                    if stop.load(Ordering::Relaxed) {
+                        return;
+                    }
+                    let k = next.fetch_add(1, Ordering::Relaxed);
+                    if k >= n {
+                        return;
+                    }
+                    let one = f(k);
+                    if let Ok(mut m) = made.lock() {
+                        m[k] = Some(one);
+                    }
+                    if let Some(done) = done {
+                        done.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+            });
+        }
+    });
+    if stop.load(Ordering::Relaxed) {
+        return None;
+    }
+    made.into_inner().ok()?.into_iter().collect()
 }
 
 /// [`find_letters`] and [`make_letters`] with no stop: each group as the
@@ -612,8 +839,27 @@ pub fn letters_from_shapes(shapes: &[Vec<Vec<Point>>]) -> Vec<(Point, ShapeLette
 /// corners of the outline, and the route with the outline, at the capital
 /// height of the embroidery fonts. Also the typical width of its columns
 /// (0: none).
-pub(crate) fn make_letter(found: &FoundLetter, cap: f64) -> (ShapeLetter, f64) {
-    make_letter_in(found, cap, None)
+///
+/// The route has the joins `joins` to the letters before and after (ADR
+/// 0207).
+fn make_letter(found: &FoundLetter, cap: f64, joins: &Joins) -> Made {
+    let strokes = strokes_of(found, cap, None);
+    let width = if strokes.shapes.strokes.satins.is_empty() {
+        0.0
+    } else {
+        strokes.shapes.strokes.typical_width / strokes.u
+    };
+    let letter = letter_from(found, cap, &strokes, joins);
+    Made { strokes, letter, width }
+}
+
+/// A letter of shapes as [`make_letter`] makes it: its strokes (a change of
+/// its joins routes them again), the letter and the typical width of its
+/// columns (0: none).
+struct Made {
+    strokes: InUnits,
+    letter: ShapeLetter,
+    width: f64,
 }
 
 /// The strokes of a letter in the units of a font: the shapes of the
@@ -659,29 +905,21 @@ fn strokes_of(found: &FoundLetter, cap: f64, split: Option<Split>) -> InUnits {
     }
 }
 
-/// [`make_letter`] with the split `split`, or with the choice of
-/// [`make_letter`] for `None`.
-fn make_letter_in(found: &FoundLetter, cap: f64, split: Option<Split>) -> (ShapeLetter, f64) {
-    let strokes = strokes_of(found, cap, split);
+/// The letter `found` from its strokes, with the joins `joins`.
+fn letter_from(found: &FoundLetter, cap: f64, strokes: &InUnits, joins: &Joins) -> ShapeLetter {
     let columns = if strokes.shapes.strokes.satins.is_empty() {
         Vec::new()
     } else {
-        columns_in(found, cap, &strokes)
+        columns_in(found, cap, strokes, joins)
     };
-    let width = if strokes.shapes.strokes.satins.is_empty() {
-        0.0
-    } else {
-        strokes.shapes.strokes.typical_width / strokes.u
-    };
-    let letter = ShapeLetter {
+    ShapeLetter {
         at: found.at,
         outline: found.rings.clone(),
         baseline: found.baseline,
         routed: !columns.is_empty(),
         columns_cover: strokes.shapes.columns_cover(),
         columns,
-    };
-    (letter, width)
+    }
 }
 
 /// The columns of `found` for Convert to Satin (P24 Milestone 4, ADR 0189):
@@ -694,13 +932,14 @@ pub(crate) fn convert_columns(found: &FoundLetter, cap: f64, min_cover: f64, mos
     if s.satins.is_empty() || s.coverage < min_cover || s.satins.len() > most {
         return None;
     }
-    let columns = columns_in(found, cap, &strokes);
+    let columns = columns_in(found, cap, &strokes, &Joins::default());
     (!columns.is_empty()).then_some(columns)
 }
 
 /// The columns of the strokes `strokes` of `found`: the ends to the corners
-/// of the outline and the route, in mm in the letter frame.
-fn columns_in(found: &FoundLetter, cap: f64, strokes: &InUnits) -> Vec<ObjectKind> {
+/// of the outline and the route with the joins `joins` (in the letter
+/// frame), in mm in the letter frame.
+fn columns_in(found: &FoundLetter, cap: f64, strokes: &InUnits, joins: &Joins) -> Vec<ObjectKind> {
     let (shapes, in_units, u) = (&strokes.shapes, &strokes.rings, strokes.u);
     let base = Point::new(0.0, found.baseline);
     // The ends and the route at the capital height of the embroidery fonts.
@@ -726,7 +965,26 @@ fn columns_in(found: &FoundLetter, cap: f64, strokes: &InUnits) -> Vec<ObjectKin
         fill_parts: Vec::new(),
     };
     let outline: Vec<Vec<Point>> = in_units.iter().map(scale).collect();
-    let (routed, _) = crate::route::route_with_splits_dir(&emb, DESIGN_CAP_MM, Some(&outline), false, 1);
+    // The joins in the coordinates of the route: at the capital height of
+    // the embroidery fonts, with the baseline at Y = 0.
+    let to_route = DESIGN_CAP_MM / cap.max(1e-9);
+    let at = |p: Point| (p - base) * to_route;
+    let reach = (emb_model::lettering::TRIM_OVER_MM - JOIN_MARGIN_MM) * to_route;
+    let letter_joins = crate::route::LetterJoins {
+        lead: joins.lead.map(at),
+        target: joins.target.as_ref().map(|rings| {
+            (
+                rings.iter().map(|r| r.iter().map(|&p| at(p)).collect()).collect(),
+                reach,
+            )
+        }),
+        thin: crate::glyph::AUTO_MIN_SATIN_MM * to_route,
+    };
+    // The cuts of the letter on threads too: the letters are on threads,
+    // but a letter of many parts can be the last one, alone (ADR 0207).
+    let threads = crate::route::threads();
+    let (routed, _) =
+        crate::route::route_with_splits_joined(&emb, DESIGN_CAP_MM, Some(&outline), threads, &letter_joins);
     // Back to mm, in the letter frame.
     let k = cap / DESIGN_CAP_MM;
     let down = Transform::scale(k, k).then(Transform::translate(base.x, base.y));

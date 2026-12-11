@@ -8,7 +8,7 @@ keywords: stoff, stickvlies, deckvlies, unterlage, strickstoff, t-shirt, polo, f
 
 ## Der Stoff
 
-**Design > Stoff** legt den Stoff des Designs fest. Der Stoff legt die
+**Design > Stoff** (auch **Ansicht > Stoff**) legt den Stoff des Designs fest. Der Stoff legt die
 Dichte, den Zugausgleich und die Unterlage von Satin- und Füllstichen fest,
 und das Stickvlies und das Deckvlies auf dem Arbeitsblatt. In der
 3D-Garnansicht zeigt der Stoff seine Oberfläche (sein Gewebe, seine

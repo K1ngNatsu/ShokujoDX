@@ -39,6 +39,115 @@ stays stitches, and a short column at the end of another column is a
 column of its own. The right-click menu of a stitch object has
 **Recognize Objects**.
 
+**Picture tools for logos.** A logo with a clear background (a PNG
+file) goes through **Picture to Design**: the box of **Cut out
+subject** keeps all of the art in it, and **Remove the edge color**
+removes nothing when the edges are clear. Before, a black logo was all
+removed, and the inner ring of a badge (the color of its outer ring) was
+left out. **Trace Picture** traces all of such a logo, in its main
+colors; before, it gave a few thin lines. The shades at the soft edges
+of a logo make no thin areas of their own. The wizard starts with the
+number of main colors of a logo, and the number of colors can be 1.
+Two colors that are clearly different (an orange sky and brown hills)
+get two threads of the chart, also when one thread is the nearest to
+both.
+**Click to Stitch** takes the area under the pointer, also when the
+grid or the guides snap and when the design is turned 90°.
+
+**Picture to Design sews satins as To Satin does.** A satin area of the
+wizard (a letter, a band, a branch) is a column for each of its strokes,
+in an order with few trims and with travel under the columns, as **To
+Satin** makes them from a shape. Before, the wizard used an older way to
+find the columns: more trims (the black logo of a test had 102, now 52)
+and rough joints. The columns of **To Satin** also sew in the order of
+their route; before, the first column could sew the other way, with a
+jump and a trim in the shape.
+
+**Small text in logos.** **Picture to Design** finds the lines of letters
+of a logo and makes each line lettering from shapes, with the columns of
+the lettering engine (**Text as lettering**). Before, small dark letters
+became runs along their middles. For a logo, the detail follows the thin
+parts of the picture (small letters and the gaps between them), so
+letters that touched at the detail of before stay apart. **Lettering
+from Shapes** also takes satin columns: the columns of a letter (with the
+travel between them) become one letter.
+
+**Trace on small pictures.** **Trace Picture** keeps the shapes at a high
+**Smoothing**: a thin wall between two colors keeps its width, and a long
+straight side stays straight. Before, on a small icon, the walls became
+wavy and the sides curved. A badge or an icon with four clear corners
+keeps its frame or its plate: before, **Trace Picture** and **Picture to
+Design** took it as the background and left out all the art that touched
+it.
+
+**Sharp edges from Picture to Design.** The **Detail** of the wizard sets
+the colors and the areas of a logo, and the edges of its shapes and
+stitches now come from the picture, as in **Trace Picture**. Before, the
+edges followed the pixels of the detail (0.15 to 0.4 mm), so letters got
+notches and cut corners. The small holes of letters (in an R, a P or an
+A) also come from the picture. Before, the detail lost them, so those
+letters were not found as text, a line of text broke into parts, and an
+A sewed as a solid shape.
+
+**Fewer trims in busy pictures.** When **Picture to Design** makes many
+trims and many small areas, the check on the **Finish** step offers to
+remove the small areas: each one sews apart, with its trims. On a
+drawing with ten colors, that is a third fewer trims. Before, the check
+offered less detail, which made more small areas and more trims, and
+lost the small letters of a logo.
+
+**More text in logos.** **Picture to Design** finds more text: a word of
+two letters next to a line of text of its color, and letters that touch
+(as "mm" in a bold name), which before were one shape too wide to be a
+letter. Such a name sewed as fans; now it sews as lettering. Letters with
+strokes wider than **Auto satin up to** stay fills, as before.
+
+**A check for thread of the fabric color.** The **Finish** step of
+**Picture to Design** says when a thread is almost the color of the
+fabric (**Color > Fabric Color**), or almost white when the design has
+no fabric color: such a thread shows little. Its button leaves the color
+out, so the fabric shows there (a white face on a white shirt). The
+picture of the result shows the stitches on the fabric color.
+
+**Round corners in Trace.** **Trace Picture** and **Picture to Design**
+keep a small round corner between two straight sides round: the plate of
+an icon, the corners of bold letters. Before, it became a short cut at
+45°.
+
+**Text at a slant.** **Picture to Design** finds a line of text at a
+slant of up to 45° (a banner that goes up or down) and sews it as
+lettering. Hatching at a slant (parallel strokes) stays line art; before,
+it could become lettering.
+
+**The fabric color in Picture to Design.** The **Finish** step of
+**Picture to Design** has a **Fabric color**: the picture of the result
+shows the stitches on it, the check for thread of the fabric color uses
+it, and **Finish** gives it to the design. A white area for a dark shirt
+no longer gets the check for white fabric.
+
+**Round corners at each size.** **Trace Picture** and **Picture to
+Design** keep round corners of 5 to 10 pixels round at each place on the
+pixel grid, and a side with a step of anti-aliasing near its corner. A
+corner of one pixel stays sharp, and a 45° cut of 6 pixels or more stays
+straight.
+
+**The top of an M.** Where two strokes of a shape go on to one edge with
+a narrow slot between them (the stem and the diagonal of the M of a
+condensed logo), **Picture to Design**, **Lettering from Shapes** and
+**To Satin** cut the shape at the end of the slot: the stem goes on to
+the edge, and the corner between the strokes is not open. The fonts do
+not change.
+
+**Fewer trims between small letters.** In **Picture to Design** and
+**Lettering from Shapes**, a letter that is near the next letter ends on
+the side of the next letter, and the next letter starts there. Where the
+gap is shorter than **Trim gaps longer than**, the needle goes on with no
+trim. At some joints, the end of a column is on top of another column.
+
+**Fabric on the View tab.** **View > Fabric** has the **Fabric** command
+and the **Background** color, next to the other controls of the view. They
+stay on the Design and Color tabs too.
+
 **Fixes.** On a network drive or in a folder that a cloud service keeps
 in step, each save asked if another program saved the file. The
 program now compares the contents of the file. **Merge colors** in the
@@ -56,7 +165,13 @@ a sharp bend. **Save As** does not write over the file
 of another tab. The split view of **Compare 3D** closes with the × of
 its tab or a second click of **Compare 3D**, and the canvas gets its look
 back. In the 3D view, the glints of metallic thread are along the twist
-of the thread. Before, at a large zoom they were small white squares.
+of the thread. Before, at a large zoom they were small white squares. A
+column border of **Border Trace** keeps its width all the way round and
+follows the edge of the objects, also the small steps of a shape traced
+from a picture; before, its edges were rough and its stitches crossed.
+The same is true for a border of **Offsets** and for a closed line with
+a column outline. Its stitches turn a little at a time before each
+corner, and its **Corner turn** setting sets where the turn starts.
 
 ## Version 0.7.1
 

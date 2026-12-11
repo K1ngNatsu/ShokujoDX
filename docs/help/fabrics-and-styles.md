@@ -8,7 +8,7 @@ keywords: fabric, backing, topping, stabilizer, knit, t-shirt, polo, fleece, tow
 
 ## The fabric
 
-**Design > Fabric** sets the fabric of the design. The fabric sets the
+**Design > Fabric** (also **View > Fabric**) sets the fabric of the design. The fabric sets the
 density, the pull compensation and the underlay of satin and fill
 stitches, and the backing and topping on the worksheet. In the 3D thread
 look, the fabric shows its surface (its weave, loops or grain at their

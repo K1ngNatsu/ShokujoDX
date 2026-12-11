@@ -457,14 +457,9 @@ pub fn run(p: &BenchPicture) -> Metrics {
     let choices = vec![ColorChoice::default(); r.palette.len()];
     let order: Vec<u16> = (0..r.palette.len() as u16).collect();
     let k = width_mm / f64::from(r.width.max(1));
-    let objs = smart::digitize(
-        &r,
-        &Transform::scale(k, k),
-        &choices,
-        &order,
-        &SmartSpec::default(),
-        &CurrentProperties::default(),
-    );
+    // The edges of flat art from the picture, as the wizard (ADR 0197).
+    let (fine, to_mm, spec) = smart::with_edges(&content, &r, &Transform::scale(k, k), &SmartSpec::default());
+    let objs = smart::digitize(&fine, &to_mm, &choices, &order, &spec, &CurrentProperties::default());
     lap("stitches", &mut times);
     let mut d = Design::new("");
     let threads: Vec<_> = r.palette.iter().map(|c| d.add_thread(c.to_hex(), *c)).collect();
@@ -476,10 +471,14 @@ pub fn run(p: &BenchPicture) -> Metrics {
     let mut colors: Vec<u16> = objs.iter().map(|o| o.color).collect();
     colors.sort_unstable();
     colors.dedup();
-    for o in objs {
+    // As the wizard adds them: the columns of a shape keep the direction
+    // of their route (ADR 0194).
+    let starts = emb_letter::satin_columns::route_starts(objs.iter().map(|o| &o.kind));
+    for (o, start) in objs.into_iter().zip(starts) {
         let id = d.add_object(threads[o.color as usize], o.kind);
         if let Some(o) = d.object_mut(id) {
             o.functions = smart::functions();
+            o.start = start;
         }
     }
     let plan = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default());

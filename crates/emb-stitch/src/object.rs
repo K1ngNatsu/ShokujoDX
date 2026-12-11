@@ -552,10 +552,15 @@ fn border_runs(lines: &[Polyline], border: &LineBorder, entry: Point, exit: Opti
     let mut needle = entry;
     let mut runs = Vec::new();
     for (i, path) in parts.iter().enumerate() {
-        let geometry = if cap {
-            SatinGeometry::from_centerline_capped(path, border.width_mm)
-        } else {
-            SatinGeometry::from_centerline(path, border.width_mm)
+        // A closed line with mitre corners (a border round a shape) has
+        // rails at exactly half the width from it (ADR 0192).
+        let band = (border.corner == emb_model::Corner::Mitre)
+            .then(|| SatinGeometry::from_closed_centerline(path, border.width_mm, border.corner_turn))
+            .flatten();
+        let geometry = match band {
+            Some(g) => g,
+            None if cap => SatinGeometry::from_centerline_capped(path, border.width_mm),
+            None => SatinGeometry::from_centerline(path, border.width_mm),
         };
         let last = i + 1 == parts.len();
         if let Some(points) = satin::satin(&geometry, &border.column, needle, if last { exit } else { None })
@@ -1157,6 +1162,9 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
         parts: Vec::new(),
     };
     let seq = letter_sequence(l, entry);
+    // The end edge of the last part of the letter before, if it is a fixed
+    // letter: a fixed letter joins it as it joins its own parts (ADR 0207).
+    let mut before: Option<Edge> = None;
     for (n, &li) in seq.iter().enumerate() {
         let letter = &l.letters[li];
         w.start_letter(letter);
@@ -1174,9 +1182,9 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
             // end. A part with no ends starts near the needle and ends
             // near the start of the next part.
             let last = letter.parts.len().saturating_sub(1);
-            // The end edge of the part before in this letter, if it has
-            // ends.
-            let mut anchor: Option<(Point, Point)> = None;
+            // The end edge of the part before (in this letter, or the last
+            // part of the letter before), if it has ends.
+            let mut anchor: Option<(Point, Point)> = before.take();
             for (k, part) in letter.parts.iter().enumerate() {
                 let ends = part_ends(part);
                 let from = ends.map_or(w.needle, |(a, _)| a);
@@ -1208,8 +1216,10 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
                 w.sew(part, from, to, &unsewn, true, Some(join));
                 anchor = edges.map(|(_, b)| b);
             }
+            before = anchor;
             continue;
         }
+        before = None;
         if smart {
             let plan = plan_letter(&letter.parts, w.needle, target, l.trim_over_mm, w.runs.is_empty());
             let last = plan.len().saturating_sub(1);
@@ -1650,6 +1660,42 @@ mod tests {
         assert_eq!(trims(&l), 1);
     }
 
+    /// ADR 0207: a fixed letter joins the letter before it as it joins its
+    /// own parts. The column of the first letter ends at the top, 0.2 mm
+    /// from the top of the column of the next letter, which starts there:
+    /// the needle goes along the two edges, with no trim. 3 mm apart, a
+    /// trim.
+    #[test]
+    fn a_fixed_letter_joins_the_letter_before_along_their_edges() {
+        let column = |x: f64, from: f64, to: f64| ObjectKind::Satin {
+            geometry: emb_model::SatinGeometry::from_centerline(
+                &Path::new().move_to(Point::new(x, from)).line_to(Point::new(x, to)),
+                3.0,
+            ),
+            params: Default::default(),
+        };
+        let two = |gap: f64| {
+            let mut l = emb_model::Lettering::new("II", Default::default(), 10.0, Point::ZERO);
+            let letter = |part: ObjectKind| emb_model::Letter {
+                text: "I".into(),
+                parts: vec![part],
+                fixed: true,
+                ..Default::default()
+            };
+            l.letters = vec![letter(column(0.0, 0.0, -10.0)), letter(column(3.0 + gap, -10.0, 0.0))];
+            l
+        };
+        let trims = |l: &emb_model::Lettering| {
+            lettering_runs(l, Point::ZERO, None)
+                .iter()
+                .skip(1)
+                .filter(|r| r.link == RunLink::Trim)
+                .count()
+        };
+        assert_eq!(trims(&two(0.2)), 0);
+        assert_eq!(trims(&two(3.0)), 1);
+    }
+
     #[test]
     fn a_fixed_letter_goes_along_the_edges_where_two_columns_meet() {
         let rails = |a: [(f64, f64); 2], b: [(f64, f64); 2]| {
@@ -1979,6 +2025,110 @@ mod tests {
             .iter()
             .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), q| (a.min(q.y), b.max(q.y)));
         assert!(lo < -1.4 && hi > 1.4 && lo > -1.8 && hi < 1.8, "{lo} {hi}");
+    }
+
+    /// The report of 2026-12-09: the satin of a border trace round a logo
+    /// had rough edges. A closed line in small steps (the edge of a shape
+    /// traced from a picture) with a border of 3 mm: each needle point is
+    /// on an edge of the border, 1.5 mm from the line (before: up to 1.4 mm
+    /// off it), and no stitch crosses the stitch before it.
+    #[test]
+    fn a_closed_line_with_a_border_follows_it() {
+        let mut ring: Vec<Point> = Vec::new();
+        for i in 0..720 {
+            let t = f64::from(i) / 720.0 * std::f64::consts::TAU;
+            let r = 21.0 + 3.0 * (5.0 * t).sin() + 1.5 * (11.0 * t).cos();
+            let q = Point::new((r * t.cos() / 0.25).round() * 0.25, (r * t.sin() / 0.25).round() * 0.25);
+            if ring.last() != Some(&q) {
+                ring.push(q);
+            }
+        }
+        let mut border = LineBorder::new(3.0, emb_model::ColumnPattern::Satin);
+        border.column.pull_compensation_mm = 0.0;
+        border.column.underlay = emb_model::Underlay::None;
+        border.column.short_stitches = false;
+        let mut d = Design::new("t");
+        let t = d.add_thread("Black", emb_model::Rgb(0, 0, 0));
+        let id = d.add_object(
+            t,
+            ObjectKind::Running {
+                path: emb_geom::Path::polygon(&ring),
+                params: RunningParams {
+                    border: Some(border),
+                    ..RunningParams::default()
+                },
+            },
+        );
+        let s = stitch_object(d.object(id).unwrap(), ring[0]).unwrap();
+        let line: Vec<emb_geom::Polyline> = vec![Polyline {
+            points: ring.clone(),
+            closed: true,
+        }];
+        let from_line = |q: Point| -> f64 {
+            line[0]
+                .points
+                .iter()
+                .zip(line[0].points.iter().cycle().skip(1))
+                .map(|(a, b)| {
+                    let ab = *b - *a;
+                    let t = ((q - *a).dot(ab) / ab.length_sq().max(1e-12)).clamp(0.0, 1.0);
+                    q.distance(*a + ab * t)
+                })
+                .fold(f64::INFINITY, f64::min)
+        };
+        let mut worst: f64 = 0.0;
+        let mut crossings = 0;
+        for r in &s.runs {
+            for q in &r.points {
+                worst = worst.max((from_line(*q) - 1.5).abs());
+            }
+            for w in r.points.windows(4) {
+                if crate::satin::pairs_cross((w[0], w[1]), (w[2], w[3])) {
+                    crossings += 1;
+                }
+            }
+        }
+        assert!(worst < 0.05, "a needle point {worst:.2} mm off the edge");
+        assert_eq!(crossings, 0);
+    }
+
+    /// The corner turn of a border changes where its stitches turn before
+    /// a corner (ADR 0192), and no stitch crosses at any value.
+    #[test]
+    fn the_corner_turn_of_a_border_changes_its_stitches() {
+        let p = Point::new;
+        let square = vec![p(0.0, 0.0), p(30.0, 0.0), p(30.0, 30.0), p(0.0, 30.0)];
+        let sew = |turn: f64| -> Vec<Point> {
+            let mut border = LineBorder::new(4.0, emb_model::ColumnPattern::Satin);
+            border.column.pull_compensation_mm = 0.0;
+            border.column.underlay = emb_model::Underlay::None;
+            border.column.short_stitches = false;
+            border.corner_turn = turn;
+            let mut d = Design::new("t");
+            let t = d.add_thread("Black", emb_model::Rgb(0, 0, 0));
+            let id = d.add_object(
+                t,
+                ObjectKind::Running {
+                    path: emb_geom::Path::polygon(&square),
+                    params: RunningParams {
+                        border: Some(border),
+                        ..RunningParams::default()
+                    },
+                },
+            );
+            let s = stitch_object(d.object(id).unwrap(), square[0]).unwrap();
+            s.runs.iter().flat_map(|r| r.points.iter().copied()).collect()
+        };
+        let (soon, late) = (sew(3.0), sew(0.5));
+        assert_ne!(soon, late);
+        assert_eq!(sew(LineBorder::DEFAULT_TURN), sew(LineBorder::DEFAULT_TURN));
+        for points in [soon, late] {
+            let crossings = points
+                .windows(4)
+                .filter(|w| crate::satin::pairs_cross((w[0], w[1]), (w[2], w[3])))
+                .count();
+            assert_eq!(crossings, 0);
+        }
     }
 
     #[test]

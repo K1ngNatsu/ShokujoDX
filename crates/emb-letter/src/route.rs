@@ -84,6 +84,58 @@ pub struct Routed {
     /// The columns that end on top of a column sewn before them (P21
     /// Milestone 5).
     pub on_top: usize,
+    /// The joins of [`LetterJoins`] that the route does not make: with the
+    /// letter before (its lead) and with the next letter (its target).
+    pub apart: [bool; 2],
+}
+
+impl Routed {
+    /// The trims of the letter and the joins that it does not make.
+    fn breaks(&self) -> usize {
+        self.trims + self.apart.iter().filter(|&&a| a).count()
+    }
+}
+
+/// The joins of a letter with the letters before and after it on its line,
+/// in the coordinates of the route (lettering from shapes, ADR 0207). Where
+/// two letters are near, the needle goes from the end of one to the start
+/// of the next with no trim (the gap is at most the **Trim over** of the
+/// lettering).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LetterJoins {
+    /// The letter starts here (the place of it nearest the end of the
+    /// letter before): a run goes from it to the first part, under the
+    /// letter.
+    pub lead: Option<Point>,
+    /// The letter ends with the needle at most `.1` from the outline `.0`
+    /// of the next letter (its rings).
+    pub target: Option<(Vec<Vec<Point>>, f64)>,
+    /// A column narrower than this in its middle sews as a run along its
+    /// middle line (the stitch type Auto, `glyph::middle_width`): it ends
+    /// at the middle of its end edge. 0: no such column.
+    pub thin: f64,
+}
+
+impl LetterJoins {
+    /// `true` if the edge `e` comes within the reach of the target to its
+    /// outline (`true` with no target): the stitch engine goes along the end
+    /// edge of a letter to the start edge of the next one, on the end
+    /// stitches, as between the parts of a letter.
+    fn reaches(&self, e: Edge) -> bool {
+        let Some((rings, reach)) = &self.target else {
+            return true;
+        };
+        rings.iter().any(|r| {
+            (0..r.len()).any(|k| {
+                let (c, d) = (r[k], r[(k + 1) % r.len()]);
+                e.0.distance_to_segment(c, d)
+                    .min(e.1.distance_to_segment(c, d))
+                    .min(c.distance_to_segment(e.0, e.1))
+                    .min(d.distance_to_segment(e.0, e.1))
+                    <= *reach
+            })
+        })
+    }
 }
 
 /// The start or the end of a column: the ends of its two rails there. A
@@ -659,6 +711,12 @@ impl Router {
     /// The middle of the cell in a part of `unsewn` that is nearest `p`,
     /// within [`SNAP`].
     fn nearest_covered(&self, p: Point, unsewn: u64) -> Option<Point> {
+        self.nearest_covered_if(p, unsewn, false)
+    }
+
+    /// [`Router::nearest_covered`]; with `in_letter`, only a cell in the
+    /// outline of the letter (a run that starts there stays in it).
+    fn nearest_covered_if(&self, p: Point, unsewn: u64, in_letter: bool) -> Option<Point> {
         let r = SNAP * self.cap;
         let n = (r / self.grid.cell).ceil() as isize;
         let (ci, cj) = self.grid.cell_of(p)?;
@@ -672,7 +730,11 @@ impl Router {
                 let idx = self.grid.idx(i as usize, j as usize);
                 let c = self.grid.center_of(idx);
                 let d = c.distance(p);
-                if d <= r && self.covered(idx, unsewn) && best.is_none_or(|(b, _)| d < b) {
+                if d <= r
+                    && self.covered(idx, unsewn)
+                    && (!in_letter || self.in_letter(idx))
+                    && best.is_none_or(|(b, _)| d < b)
+                {
                     best = Some((d, c));
                 }
             }
@@ -1192,6 +1254,20 @@ pub fn route(letter: &EmbLetter, cap_mm: f64) -> (EmbLetter, Routed) {
 /// [`route`] with the outline of the letter (its rings, even-odd), if it
 /// is known: the travel runs stay in it.
 pub fn route_in(letter: &EmbLetter, cap_mm: f64, outline: Option<&[Vec<Point>]>) -> (EmbLetter, Routed) {
+    route_in_joined(letter, cap_mm, outline, &LetterJoins::default())
+}
+
+/// [`route_in`] with the joins `joins` to the letters before and after
+/// (ADR 0207). A join that the route does not make counts as a trim: a
+/// route that makes it is better than a route with fewer columns that end
+/// on top of others. A letter with joins has no tail (a script letter
+/// into the next letter): the joins do what the tail does.
+pub fn route_in_joined(
+    letter: &EmbLetter,
+    cap_mm: f64,
+    outline: Option<&[Vec<Point>]>,
+    joins: &LetterJoins,
+) -> (EmbLetter, Routed) {
     let n = letter.parts.len();
     let keep = |trims: usize| {
         let mut l = letter.clone();
@@ -1236,9 +1312,13 @@ pub fn route_in(letter: &EmbLetter, cap_mm: f64, outline: Option<&[Vec<Point>]>)
     // height. The letter starts there (`lead`): a run goes from that place
     // to the first part, under the letter. And the letter ends at the end
     // of its tail, where the next letter starts.
+    // A letter with joins (lettering from shapes, ADR 0207) has no tail:
+    // the joins go to the next letter (block letters whose boxes touch
+    // have strokes after the start of the next letter).
     let tail = r
         .pieces
         .iter()
+        .filter(|_| joins.lead.is_none() && joins.target.is_none())
         .filter_map(|p| p.ends)
         .flat_map(|(a, b)| [a, b])
         .max_by(|a, b| a.x.total_cmp(&b.x))
@@ -1249,6 +1329,42 @@ pub fn route_in(letter: &EmbLetter, cap_mm: f64, outline: Option<&[Vec<Point>]>)
         // its place were taken as a tail).
         .filter(|p| p.x >= letter.advance_mm);
     let lead = tail.and_then(|p| r.nearest_covered(Point::new(p.x - letter.advance_mm, p.y), all));
+    // The joins with the letters before and after. The lead is a place in
+    // a part, so a run can start there.
+    let join_lead = joins.lead.and_then(|p| r.nearest_covered_if(p, all, true));
+    let target = joins.target.is_some();
+    // The columns that sew as runs along their middle lines end at the
+    // middles of their end edges.
+    let thin_parts: u64 = if target && joins.thin > 0.0 {
+        letter
+            .parts
+            .iter()
+            .take(64)
+            .enumerate()
+            .fold(0, |mask, (i, p)| match p {
+                ObjectKind::Satin { geometry, params }
+                    if params.pattern.is_satin()
+                        && crate::glyph::middle_width(geometry).is_some_and(|w| w < joins.thin) =>
+                {
+                    mask | 1 << i
+                }
+                _ => mask,
+            })
+    } else {
+        0
+    };
+    let reaches = |m: Mode, e: Edge| {
+        if thin_parts & (1 << m.0) != 0 {
+            let c = e.0.midpoint(e.1);
+            joins.reaches((c, c))
+        } else {
+            joins.reaches(e)
+        }
+    };
+    let lead = lead.or(join_lead);
+    // The run from the lead of the join to the start of the mode: a trim
+    // if no part hides the way.
+    let lead_link = |r: &Router, m: Mode| join_lead.map(|q| r.link((q, q), r.start_edge(m, q), all));
     let (order, trims, on_top): (Vec<usize>, usize, usize) = if n > MAX_PARTS {
         // Too many parts for the search of all orders.
         r.beam(&modes, all, lead.unwrap_or(entry))
@@ -1261,11 +1377,13 @@ pub fn route_in(letter: &EmbLetter, cap_mm: f64, outline: Option<&[Vec<Point>]>)
         for (j, m) in modes.iter().enumerate() {
             let start = r.start(*m, lead.unwrap_or(entry));
             // With a lead, the run from it to the first part is travel.
-            let cost = match lead {
-                Some(p) => p.distance(start),
-                None => FLOW * (start.x - entry.x),
+            // The lead of a join counts a trim where no part hides the run.
+            let (trim, cost) = match (lead_link(&r, *m), lead) {
+                (Some(link), _) => (u32::from(link.trim), link.length),
+                (None, Some(p)) => (0, p.distance(start)),
+                (None, None) => (0, FLOW * (start.x - entry.x)),
             };
-            best[1 << m.0][j] = Some((0, 0, cost + r.pen(*m), usize::MAX, start));
+            best[1 << m.0][j] = Some((trim, 0, cost + r.pen(*m), usize::MAX, start));
         }
         for mask in 1..size {
             for i in 0..modes.len() {
@@ -1316,12 +1434,23 @@ pub fn route_in(letter: &EmbLetter, cap_mm: f64, outline: Option<&[Vec<Point>]>)
                 }
             })
         };
+        // A route that does not end near the target of the join has a trim
+        // there.
+        let miss = |j: usize| {
+            u32::from(
+                target && best[size - 1][j].is_some_and(|(_, _, _, _, s)| !reaches(modes[j], r.end_edge(modes[j], s))),
+            )
+        };
         let Some(mut j) = (0..modes.len())
             .filter(|&j| best[size - 1][j].is_some())
             .min_by(|&a, &b| {
                 let (ta, la, da, ..) = best[size - 1][a].unwrap_or((u32::MAX, u32::MAX, 0.0, 0, entry));
                 let (tb, lb, db, ..) = best[size - 1][b].unwrap_or((u32::MAX, u32::MAX, 0.0, 0, entry));
-                ta.cmp(&tb)
+                // A join is not made with a trim in the letter: as many
+                // trims, and the letter keeps its own route.
+                (ta.saturating_add(miss(a)))
+                    .cmp(&tb.saturating_add(miss(b)))
+                    .then(ta.cmp(&tb))
                     .then(la.cmp(&lb))
                     .then((da + flow(a)).total_cmp(&(db + flow(b))))
             })
@@ -1342,8 +1471,17 @@ pub fn route_in(letter: &EmbLetter, cap_mm: f64, outline: Option<&[Vec<Point>]>)
             j = prev;
         }
         order.reverse();
-        (order, trims, on_top)
+        // The trim at the lead of the join is not a trim of the letter.
+        let lead_trim = order
+            .first()
+            .and_then(|&k| lead_link(&r, modes[k]))
+            .is_some_and(|l| l.trim);
+        (order, trims.saturating_sub(usize::from(lead_trim)), on_top)
     };
+    let lead_apart = order
+        .first()
+        .and_then(|&k| lead_link(&r, modes[k]))
+        .is_some_and(|l| l.trim);
     // The parts in the order of the route, with the runs between them.
     let tuned = letter.tuning.len() == n;
     let mut parts = Vec::new();
@@ -1384,6 +1522,11 @@ pub fn route_in(letter: &EmbLetter, cap_mm: f64, outline: Option<&[Vec<Point>]>)
     if tuning.iter().all(PartTuning::is_empty) {
         tuning.clear();
     }
+    let target_apart = target
+        && order
+            .last()
+            .zip(needle)
+            .is_none_or(|(&j, (_, e))| !reaches(modes[j], e));
     (
         EmbLetter {
             advance_mm: letter.advance_mm,
@@ -1397,6 +1540,7 @@ pub fn route_in(letter: &EmbLetter, cap_mm: f64, outline: Option<&[Vec<Point>]>)
             runs,
             splits: 0,
             on_top,
+            apart: [lead_apart, target_apart],
         },
     )
 }
@@ -1490,10 +1634,14 @@ fn routes_of(
     cap: f64,
     outline: Option<&[Vec<Point>]>,
     threads: usize,
+    joins: &LetterJoins,
 ) -> Vec<Option<(EmbLetter, Routed)>> {
     use std::sync::atomic::{AtomicUsize, Ordering};
     let one = |letter: &EmbLetter| {
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| route_in(letter, cap, outline))).ok()
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            route_in_joined(letter, cap, outline, joins)
+        }))
+        .ok()
     };
     let threads = threads.min(letters.len());
     if threads <= 1 {
@@ -1595,10 +1743,23 @@ pub fn route_with_splits_on(
     outline: Option<&[Vec<Point>]>,
     threads: usize,
 ) -> (EmbLetter, Routed) {
+    route_with_splits_joined(letter, cap_mm, outline, threads, &LetterJoins::default())
+}
+
+/// [`route_with_splits_on`] with the joins `joins` to the letters before
+/// and after ([`route_in_joined`], ADR 0207): a cut is better if it gives
+/// fewer trims and joins not made, or as many and fewer columns on top.
+pub fn route_with_splits_joined(
+    letter: &EmbLetter,
+    cap_mm: f64,
+    outline: Option<&[Vec<Point>]>,
+    threads: usize,
+    joins: &LetterJoins,
+) -> (EmbLetter, Routed) {
     let mut source = letter.clone();
-    let (mut best, mut found) = route_in(&source, cap_mm, outline);
+    let (mut best, mut found) = route_in_joined(&source, cap_mm, outline, joins);
     for _ in 0..MAX_SPLITS {
-        if (found.trims == 0 && found.on_top == 0) || source.parts.len() >= MAX_PARTS {
+        if (found.breaks() == 0 && found.on_top == 0) || source.parts.len() >= MAX_PARTS {
             break;
         }
         let mut better: Option<(EmbLetter, EmbLetter, Routed)> = None;
@@ -1606,14 +1767,16 @@ pub fn route_with_splits_on(
             .into_iter()
             .filter_map(|(part, at)| with_split(&source, part, at, cap_mm))
             .collect();
-        let routes = routes_of(&cuts, cap_mm, outline, threads);
+        let routes = routes_of(&cuts, cap_mm, outline, threads, joins);
         for (cut, route) in cuts.into_iter().zip(routes) {
             // A cut whose route stopped with a fault is not used.
             let Some((routed, f)) = route else { continue };
             let now = better
                 .as_ref()
-                .map_or((found.trims, found.on_top), |b| (b.2.trims, b.2.on_top));
-            if (f.trims, f.on_top) < now {
+                .map_or((found.breaks(), found.trims, found.on_top), |b| {
+                    (b.2.breaks(), b.2.trims, b.2.on_top)
+                });
+            if (f.breaks(), f.trims, f.on_top) < now {
                 better = Some((cut, routed, f));
             }
         }
@@ -1742,6 +1905,54 @@ mod tests {
             (last.0 - 2.0).abs() < 1e-6 && (last.1 - 2.0).abs() < 1e-6,
             "{columns:?}"
         );
+    }
+
+    /// ADR 0207: with a target (the outline of the next letter, to the
+    /// right of the "E"), the route ends at the right end of an arm, with
+    /// one column end on top of the stem, and makes the join; with a lead
+    /// (the end of the letter before, near the top arm), the letter starts
+    /// there with no trim.
+    #[test]
+    fn a_letter_with_joins_ends_and_starts_near_its_neighbours() {
+        let next = vec![vec![
+            Point::new(16.0, -25.0),
+            Point::new(20.0, -25.0),
+            Point::new(20.0, 0.0),
+            Point::new(16.0, 0.0),
+        ]];
+        let target = LetterJoins {
+            lead: None,
+            target: Some((next, 1.5)),
+            thin: 0.0,
+        };
+        let (after, found) = route_in_joined(&e(), 25.0, None, &target);
+        assert_eq!(found.apart, [false, false], "{found:?}");
+        assert_eq!((found.trims, found.on_top), (0, 1), "{found:?}");
+        let last = after.parts.iter().filter_map(middle_x).next_back().unwrap();
+        assert!(last.1 > 14.0, "{last:?}");
+        // With no join, the stem sews last (the end on the left).
+        let (_, alone) = route_in(&e(), 25.0, None);
+        assert_eq!(alone.on_top, 0);
+        let lead = LetterJoins {
+            lead: Some(Point::new(14.5, -23.0)),
+            target: None,
+            thin: 0.0,
+        };
+        let (after, found) = route_in_joined(&e(), 25.0, None, &lead);
+        assert_eq!(found.apart, [false, false], "{found:?}");
+        assert_eq!(found.trims, 0, "{found:?}");
+        let first = match &after.parts[0] {
+            ObjectKind::Running { path, .. } => path.points().next(),
+            ObjectKind::Satin { geometry, .. } => geometry
+                .rail_a
+                .points()
+                .next()
+                .zip(geometry.rail_b.points().next())
+                .map(|(a, b)| a.midpoint(b)),
+            _ => None,
+        }
+        .unwrap();
+        assert!(first.distance(Point::new(14.5, -23.0)) < 1.5, "{first:?}");
     }
 
     #[test]

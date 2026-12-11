@@ -745,6 +745,7 @@ impl EmbFont {
                 runs: a.runs + b.runs,
                 splits: a.splits + b.splits,
                 on_top: a.on_top + b.on_top,
+                apart: [false; 2],
             })
     }
 

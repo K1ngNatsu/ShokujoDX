@@ -1169,7 +1169,8 @@ impl AppState {
         let cmd = self
             .hover_cmd
             .or_else(|| (self.tool != Tool::Select).then_some(Cmd::Tool(self.tool)));
-        match cmd.and_then(|c| crate::ribbon::tab_of(c).map(|t| (c, t))) {
+        let open = self.settings.ribbon_tab;
+        match cmd.and_then(|c| crate::ribbon::tab_of(c, open).map(|t| (c, t))) {
             Some((c, tab)) => {
                 let label = c.meta().1;
                 self.open_help(&ribbon_id(tab), Some(label));
@@ -1985,6 +1986,16 @@ mod tests {
         assert!(h.st.help.open);
         assert_eq!(h.st.help.current, "ribbon-edit");
         assert_eq!(h.st.help.find.as_deref(), Some("Paste"));
+        // A command on two tabs (Fabric: Design and View): the open tab.
+        h.st.hover_cmd = Some(Cmd::Fabric);
+        for (tab, id) in [(RibbonTab::View, "ribbon-view"), (RibbonTab::Design, "ribbon-design")] {
+            h.st.settings.ribbon_tab = tab;
+            h.st.help_f1(None);
+            assert_eq!(h.st.help.current, id);
+        }
+        h.st.settings.ribbon_tab = RibbonTab::Edit;
+        h.st.help_f1(None);
+        assert_eq!(h.st.help.current, "ribbon-view", "the first tab with it");
         // No command: the active tool.
         h.st.hover_cmd = None;
         h.st.set_tool(Tool::Column);

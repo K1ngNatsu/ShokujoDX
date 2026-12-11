@@ -40,6 +40,121 @@ como puntadas, y una columna corta al final de otra columna es una
 columna propia. El menú contextual de un objeto de puntadas tiene
 **Reconocer objetos**.
 
+**Herramientas de imagen para logotipos.** Un logotipo con un fondo
+transparente (un archivo PNG) pasa por **Imagen a diseño**: el cuadro de
+**Recortar el motivo** conserva todo el arte que contiene, y **Quitar el
+color del borde** no quita nada cuando los bordes son transparentes.
+Antes, un logotipo negro se quitaba entero, y faltaba el anillo interior
+de una insignia (el color de su anillo exterior). **Calcar imagen** calca
+todo ese logotipo, en sus colores principales; antes daba solo unas
+líneas finas. Los tonos de los bordes suaves de un logotipo no forman
+áreas finas propias. El asistente empieza con el número de colores
+principales de un logotipo, y el número de colores puede ser 1. Dos
+colores claramente distintos (un cielo naranja y colinas marrones)
+reciben dos hilos de la carta, también cuando un hilo es el más cercano
+a los dos. **Clic
+para bordar** toma el área bajo el puntero, también cuando la cuadrícula
+o las guías se ajustan y cuando el diseño está girado 90°.
+
+**Imagen a diseño borda los satenes como A satén.** Un área de satén del
+asistente (una letra, una banda, una rama) es una columna para cada uno
+de sus trazos, en un orden con pocos cortes y con desplazamientos bajo
+las columnas, como **A satén** las hace de una forma. Antes, el
+asistente encontraba las columnas de una manera más antigua: más cortes
+(el logotipo negro de una prueba tenía 102, ahora 52) y uniones
+toscas. Las columnas de **A satén** también se bordan en el orden de su
+recorrido; antes, la primera columna podía bordarse en el otro sentido,
+con un salto y un corte en la forma.
+
+**Texto pequeño en logotipos.** **Imagen a diseño** encuentra las líneas
+de letras de un logotipo y hace de cada línea letras desde formas, con
+las columnas del motor de letras (**Texto como letras**). Antes, las
+letras pequeñas y oscuras pasaban a ser rectas a lo largo de su centro.
+Para un logotipo, el detalle sigue las partes finas de la imagen (las
+letras pequeñas y los espacios entre ellas), así que las letras que se
+tocaban con el detalle de antes quedan separadas. **Letras desde formas**
+también toma columnas de satén: las columnas de una letra (con los
+desplazamientos entre ellas) pasan a ser una letra.
+
+**Calcar imágenes pequeñas.** **Calcar imagen** conserva las formas con un
+**Suavizado** alto: una pared fina entre dos colores conserva su ancho, y
+un lado recto largo sigue recto. Antes, en un icono pequeño, las paredes
+se ondulaban y los lados se curvaban. Una insignia o un icono con las
+cuatro esquinas transparentes conserva su marco o su placa: antes,
+**Calcar imagen** e **Imagen a diseño** lo tomaban como fondo y omitían
+todo el arte que lo tocaba.
+
+**Bordes nítidos en Imagen a diseño.** El **Detalle** del asistente
+decide los colores y las áreas de un logotipo, y los bordes de sus formas
+y puntadas vienen ahora de la imagen, como en **Calcar imagen**. Antes,
+los bordes seguían los píxeles del detalle (de 0,15 a 0,4 mm), así las
+letras tenían muescas y esquinas cortadas. Los agujeros pequeños de las
+letras (en una R, una P o una A) también vienen de la imagen. Antes, el
+detalle los perdía, así esas letras no se encontraban como texto, una
+línea de texto se partía y una A se bordaba como una forma llena.
+
+**Menos cortes en imágenes llenas.** Cuando **Imagen a diseño** hace
+muchos cortes y muchas áreas pequeñas, la comprobación del paso
+**Terminar** ofrece quitar las áreas pequeñas: cada una se borda aparte,
+con sus cortes. En un dibujo de diez colores, son un tercio menos de
+cortes. Antes, la comprobación ofrecía menos detalle, que hacía más áreas
+pequeñas y más cortes, y perdía las letras pequeñas de un logotipo.
+
+**Más texto en los logotipos.** **Imagen a diseño** encuentra más texto:
+una palabra de dos letras junto a una línea de texto de su color, y
+letras que se tocan (como «mm» en un nombre en negrita), que antes eran
+una forma demasiado ancha para ser una letra. Un nombre así se bordaba
+en abanicos; ahora se borda como letras. Las letras con trazos más
+anchos que **Satén automático hasta** siguen siendo rellenos, como antes.
+
+**Una comprobación para el hilo del color de la tela.** El paso
+**Terminar** de **Imagen a diseño** avisa cuando un hilo es casi del
+color de la tela (**Color > Color de la tela**), o casi blanco cuando el
+diseño no tiene color de tela: ese hilo se ve poco. Su botón omite el
+color, para que allí se vea la tela (una cara blanca en una camisa
+blanca). La imagen del resultado muestra las puntadas sobre el color de
+la tela.
+
+**Esquinas redondeadas al calcar.** **Calcar imagen** e **Imagen a
+diseño** conservan redondeada una esquina pequeña entre dos lados rectos:
+la placa de un icono, las esquinas de letras en negrita. Antes era un
+corte corto a 45°.
+
+**Texto inclinado.** **Imagen a diseño** encuentra una línea de texto
+inclinada hasta 45° (una banda que sube o baja) y la borda como letras.
+Un rayado inclinado (trazos paralelos) sigue siendo dibujo de líneas;
+antes podía pasar a ser letras.
+
+**El color de la tela en Imagen a diseño.** El paso **Terminar** de
+**Imagen a diseño** tiene un **Color de la tela**: la imagen del
+resultado muestra las puntadas sobre él, la comprobación del hilo del
+color de la tela lo usa, y **Terminar** lo da al diseño. Un área blanca
+para una camisa oscura ya no recibe la comprobación de tela blanca.
+
+**Esquinas redondeadas de cada tamaño.** **Calcar imagen** e **Imagen a
+diseño** conservan redondeadas las esquinas de 5 a 10 píxeles en cada
+lugar de la cuadrícula de píxeles, también con un escalón de suavizado
+cerca de la esquina. Una esquina de un píxel sigue en punta, y un corte a
+45° de 6 píxeles o más sigue recto.
+
+**La parte de arriba de una M.** Donde dos trazos de una forma siguen
+hasta un borde con una ranura estrecha entre ellos (el fuste y la
+diagonal de la M de un logotipo estrecho), **Imagen a diseño**, **Letras
+desde formas** y **A satén** cortan la forma al final de la ranura: el
+fuste sigue hasta el borde, y la esquina entre los trazos no queda
+abierta. Las fuentes no cambian.
+
+**Menos cortes entre letras pequeñas.** En **Imagen a diseño** y
+**Letras desde formas**, una letra que está cerca de la letra siguiente
+termina del lado de la letra siguiente, y la letra siguiente empieza
+allí. Donde el hueco es más corto que **Cortar huecos de más de**, la
+aguja sigue sin corte. En algunas uniones, el final de una columna queda
+encima de otra columna.
+
+**Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
+el color de **Fondo**, junto a los otros controles de la vista. También
+siguen en las pestañas Diseño y Color.
+
 **Correcciones.** En una unidad de red o en una carpeta que un servicio
 en la nube sincroniza, cada vez que guardaba, el programa preguntaba si
 otro programa había guardado el archivo. Ahora el programa compara el
@@ -59,7 +174,14 @@ se cruzaban en una curva cerrada. **Guardar como** no escribe sobre el archivo d
 pestaña. La vista dividida de **Comparar 3D** se cierra con la × de su
 pestaña o con un segundo clic en **Comparar 3D**, y el lienzo recupera su
 aspecto. En la vista 3D, los destellos del hilo metálico siguen la torsión
-del hilo. Antes, con mucho zoom eran pequeños cuadrados blancos.
+del hilo. Antes, con mucho zoom eran pequeños cuadrados blancos. Un borde
+de columna de **Trazado de borde** mantiene su ancho en todo el contorno y
+sigue el filo de los objetos, también los escalones pequeños de una forma
+trazada desde una imagen; antes, sus filos eran ásperos y sus puntadas se
+cruzaban. Lo mismo vale para un borde de **Desplazamientos** y para una
+línea cerrada con un contorno de columna. Sus puntadas giran poco a poco
+antes de cada esquina, y su ajuste **Giro en esquinas** fija dónde empieza
+el giro.
 
 ## Versión 0.7.1
 

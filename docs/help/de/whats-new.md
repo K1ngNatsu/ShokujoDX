@@ -39,6 +39,125 @@ aus Stichen um einen Punkt (der Knoten einer Quaste) bleibt Stiche, und
 eine kurze Säule am Ende einer anderen Säule ist eine eigene Säule. Das
 Kontextmenü eines Stichobjekts hat **Objekte erkennen**.
 
+**Bildwerkzeuge für Logos.** Ein Logo mit freiem Hintergrund (eine
+PNG-Datei) geht durch **Bild zu Design**: Der Rahmen von **Motiv
+freistellen** behält die ganze Grafik darin, und **Die Randfarbe
+entfernen** entfernt nichts, wenn die Ränder frei sind. Vorher wurde ein
+schwarzes Logo ganz entfernt, und der innere Ring eines Abzeichens (die
+Farbe seines äußeren Rings) fehlte. **Bild nachzeichnen** zeichnet ein
+solches Logo ganz nach, in seinen Hauptfarben; vorher gab es nur einige
+dünne Linien. Die Schattierungen an den weichen Kanten eines Logos
+bilden keine eigenen dünnen Flächen. Der Assistent beginnt mit der Zahl
+der Hauptfarben eines Logos, und die Zahl der Farben kann 1 sein. Zwei
+Farben, die deutlich verschieden sind (ein oranger Himmel und braune
+Hügel), bekommen zwei Garne der Garnkarte, auch wenn ein Garn das
+nächste zu beiden ist.
+**Klicken und sticken** nimmt die Fläche unter dem Zeiger, auch wenn
+Raster oder Hilfslinien einrasten und wenn das Design um 90° gedreht
+ist.
+
+**Bild zu Design stickt Satins wie Zu Satin.** Eine Satinfläche des
+Assistenten (ein Buchstabe, ein Band, ein Ast) wird eine Säule für jeden
+ihrer Striche, in einer Reihenfolge mit wenigen Fadenschnitten und mit
+Verbindungsstichen unter den Säulen, so wie **Zu Satin** sie aus einer
+Form macht. Vorher fand der Assistent die Säulen auf eine ältere Art:
+mehr Fadenschnitte (das schwarze Logo eines Tests hatte 102, jetzt 52)
+und grobe Verbindungen. Die Säulen von **Zu Satin** sticken auch in der
+Reihenfolge ihres Wegs; vorher konnte die erste Säule in die andere
+Richtung sticken, mit einem Sprung und einem Fadenschnitt in der Form.
+
+**Kleiner Text in Logos.** **Bild zu Design** findet die Zeilen von
+Buchstaben eines Logos und macht aus jeder Zeile Schrift aus Formen, mit
+den Säulen der Schrift-Engine (**Text als Schrift**). Vorher wurden
+kleine dunkle Buchstaben Steppstiche entlang ihrer Mitte. Für ein Logo
+folgt das Detail den dünnen Teilen des Bildes (kleine Buchstaben und die
+Lücken zwischen ihnen), so bleiben Buchstaben getrennt, die sich beim
+Detail von vorher berührten. **Schrift aus Formen** nimmt auch
+Satinsäulen: Die Säulen eines Buchstabens (mit den Verbindungen
+zwischen ihnen) werden ein Buchstabe.
+
+**Nachzeichnen kleiner Bilder.** **Bild nachzeichnen** behält die Formen
+bei einer hohen **Glättung**: Eine dünne Wand zwischen zwei Farben behält
+ihre Breite, und eine lange gerade Seite bleibt gerade. Vorher wurden bei
+einem kleinen Symbol die Wände wellig und die Seiten krumm. Ein Abzeichen
+oder ein Symbol mit vier freien Ecken behält seinen Rahmen oder seine
+Platte: Vorher nahmen **Bild nachzeichnen** und **Bild zu Design** ihn als
+Hintergrund und ließen die ganze Grafik aus, die ihn berührte.
+
+**Scharfe Kanten aus Bild zu Design.** Das **Detail** des Assistenten
+bestimmt die Farben und die Flächen eines Logos, und die Kanten seiner
+Formen und Stiche kommen jetzt aus dem Bild, wie bei **Bild
+nachzeichnen**. Vorher folgten die Kanten den Pixeln des Details (0,15 bis
+0,4 mm), so bekamen Buchstaben Kerben und abgeschnittene Ecken. Auch die
+kleinen Löcher der Buchstaben (in einem R, einem P oder einem A) kommen aus
+dem Bild. Vorher verlor das Detail sie, so wurden diese Buchstaben nicht
+als Text erkannt, eine Textzeile zerfiel in Teile, und ein A wurde als
+volle Form gestickt.
+
+**Weniger Fadenschnitte in vollen Bildern.** Wenn **Bild zu Design**
+viele Fadenschnitte und viele kleine Flächen macht, bietet die Prüfung im
+Schritt **Fertig** an, die kleinen Flächen zu entfernen: Jede wird
+einzeln gestickt, mit ihren Fadenschnitten. Bei einer Zeichnung mit zehn
+Farben ist das ein Drittel weniger Fadenschnitte. Vorher bot die Prüfung
+weniger Detail an, das mehr kleine Flächen und mehr Fadenschnitte machte
+und die kleinen Buchstaben eines Logos verlor.
+
+**Mehr Text in Logos.** **Bild zu Design** findet mehr Text: ein Wort aus
+zwei Buchstaben neben einer Textzeile seiner Farbe, und Buchstaben, die
+sich berühren (wie „mm“ in einem fetten Namen), die vorher eine Form
+waren, zu breit für einen Buchstaben. Ein solcher Name wurde als Fächer
+gestickt; jetzt wird er als Schrift gestickt. Buchstaben mit Strichen,
+die breiter als **Auto-Satin bis** sind, bleiben Füllungen, wie vorher.
+
+**Eine Prüfung für Garn in der Stofffarbe.** Der Schritt **Fertig** von
+**Bild zu Design** meldet, wenn ein Garn fast die Farbe des Stoffs hat
+(**Farbe > Stofffarbe**), oder fast weiß ist, wenn das Design keine
+Stofffarbe hat: Ein solches Garn ist wenig zu sehen. Seine Schaltfläche
+lässt die Farbe weg, sodass dort der Stoff zu sehen ist (ein weißes
+Gesicht auf einem weißen Hemd). Das Bild des Ergebnisses zeigt die Stiche
+auf der Stofffarbe.
+
+**Runde Ecken beim Nachzeichnen.** **Bild nachzeichnen** und **Bild zu
+Design** lassen eine kleine runde Ecke zwischen zwei geraden Seiten rund:
+die Platte eines Symbols, die Ecken fetter Buchstaben. Vorher wurde sie
+ein kurzer Schnitt in 45°.
+
+**Text mit Neigung.** **Bild zu Design** findet eine Textzeile mit einer
+Neigung bis 45° (ein Banner, das nach oben oder unten geht) und stickt
+sie als Schrift. Schraffuren mit Neigung (parallele Striche) bleiben
+Strichzeichnung; vorher konnten sie Schrift werden.
+
+**Die Stofffarbe in Bild zu Design.** Der Schritt **Fertig** von **Bild
+zu Design** hat eine **Stofffarbe**: Das Bild des Ergebnisses zeigt die
+Stiche darauf, die Prüfung für Garn in der Stofffarbe verwendet sie, und
+**Fertig** gibt sie dem Design. Eine weiße Fläche für ein dunkles Hemd
+bekommt die Prüfung für weißen Stoff nicht mehr.
+
+**Runde Ecken in jeder Größe.** **Bild nachzeichnen** und **Bild zu
+Design** lassen runde Ecken von 5 bis 10 Pixeln an jeder Stelle des
+Pixelrasters rund, auch bei einer Seite mit einer Kantenglättungsstufe
+nahe der Ecke. Eine Ecke mit einem Pixel bleibt spitz, und ein Schnitt in
+45° von 6 Pixeln oder mehr bleibt gerade.
+
+**Die Spitze eines M.** Wo zwei Striche einer Form bis zu einer Kante
+gehen, mit einem schmalen Schlitz zwischen ihnen (der Stamm und die
+Diagonale des M eines schmalen Logos), schneiden **Bild zu Design**,
+**Schrift aus Formen** und **Zu Satin** die Form am Ende des Schlitzes:
+der Stamm geht bis zur Kante, und die Ecke zwischen den Strichen ist nicht
+offen. Die Schriften ändern sich nicht.
+
+**Weniger Fadenschnitte zwischen kleinen Buchstaben.** In **Bild zu
+Design** und **Schrift aus Formen** endet ein Buchstabe, der nahe am
+nächsten Buchstaben ist, auf der Seite des nächsten Buchstabens, und der
+nächste Buchstabe beginnt dort. Wo die Lücke kürzer ist als **Lücken
+schneiden länger als**, geht die Nadel ohne Fadenschnitt weiter. An
+einigen Verbindungen liegt das Ende einer Säule auf einer anderen Säule.
+
+**Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
+Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
+Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten
+Design und Farbe.
+
 **Korrekturen.** Auf einem Netzlaufwerk oder in einem Ordner, den ein
 Cloud-Dienst abgleicht, fragte jedes Speichern, ob ein anderes Programm
 die Datei gespeichert hat. Das Programm vergleicht jetzt den Inhalt der
@@ -60,7 +179,13 @@ vergleichen** schließt mit dem × ihres Tabs oder einem zweiten Klick auf
 **3D vergleichen**, und die Arbeitsfläche bekommt ihre Ansicht zurück.
 In der 3D-Ansicht liegen die Glanzpunkte von Metallgarn entlang der
 Drehung des Garns. Vorher waren sie bei großem Zoom kleine weiße
-Quadrate.
+Quadrate. Ein Säulenrand von **Randkontur** behält seine Breite rundherum
+und folgt der Kante der Objekte, auch den kleinen Stufen einer Form, die
+aus einem Bild nachgezeichnet wurde; vorher waren seine Kanten rau, und
+seine Stiche kreuzten sich. Dasselbe gilt für einen Rand von
+**Konturen** und für eine geschlossene Linie mit einer Säulenkontur.
+Seine Stiche drehen sich vor jeder Ecke nach und nach, und seine
+Einstellung **Eckendrehung** legt fest, wo die Drehung beginnt.
 
 ## Version 0.7.1
 

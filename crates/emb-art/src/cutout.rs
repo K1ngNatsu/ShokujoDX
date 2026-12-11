@@ -20,6 +20,15 @@
 //! side, so it stays fast; then at the full size, the pixels near the edge
 //! of the result are decided by the color models one by one. Small
 //! islands and holes are cleaned up. Deterministic (ADR 0003).
+//!
+//! A clear pixel has no color: it is not in a color model, and a clear
+//! pixel and an opaque pixel next to it have no smoothness link (the edge
+//! between them is the edge of the subject). A picture whose background is
+//! clear already (half of its edge or more is clear: a logo with a clear
+//! background) has no background color: the opaque pixels outside the box
+//! are parts of the subject that the box cuts, not samples of a
+//! background. With no remove mark, the subject is then the opaque pixels
+//! in the box; remove marks give the background its colors (ADR 0193).
 
 use emb_geom::math;
 use image::RgbaImage;
@@ -264,6 +273,22 @@ pub fn cutout(img: &RgbaImage, rect: Option<[f64; 4]>, marks: &[Mark]) -> Option
     if !fg.iter().any(|&v| v) || fg.iter().all(|&v| v) {
         return None;
     }
+    // A clear background: half of the cells at the edge or more are clear.
+    let border: Vec<usize> = (0..n)
+        .filter(|&k| {
+            let (x, y) = (k as u32 % sw, k as u32 / sw);
+            x == 0 || y == 0 || x + 1 == sw || y + 1 == sh
+        })
+        .collect();
+    let clear_cells = border.iter().filter(|&&k| sum[k][3] == 0.0).count();
+    let clear_background = 2 * clear_cells >= border.len();
+    // The cells whose colors go into the models.
+    let sample: Vec<bool> = (0..n)
+        .map(|k| sum[k][3] > 0.0 && (!clear_background || in_rect(k) || remove[k] || keep[k]))
+        .collect();
+    if clear_background && !(0..n).any(|k| remove[k] && sum[k][3] > 0.0) {
+        return clear_cut(img, rect, &mark);
+    }
 
     // The edge weights between neighbors (right, down and both diagonals).
     let mut pairs: Vec<(usize, usize, f64)> = Vec::new();
@@ -283,15 +308,25 @@ pub fn cutout(img: &RgbaImage, rect: Option<[f64; 4]>, marks: &[Mark]) -> Option
         }
     }
     let d2 = |a: [f64; 3], b: [f64; 3]| (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>();
-    let mean_d2 = pairs.iter().map(|&(a, b, _)| d2(z[a], z[b])).sum::<f64>() / pairs.len().max(1) as f64;
+    // A clear cell has no color: no link to its neighbors.
+    let colored = |&&(a, b, _): &&(usize, usize, f64)| sum[a][3] > 0.0 && sum[b][3] > 0.0;
+    let linked: Vec<&(usize, usize, f64)> = pairs.iter().filter(colored).collect();
+    let mean_d2 = linked.iter().map(|&&(a, b, _)| d2(z[a], z[b])).sum::<f64>() / linked.len().max(1) as f64;
     let beta = if mean_d2 > 0.0 { 1.0 / (2.0 * mean_d2) } else { 0.0 };
     let weights: Vec<f64> = pairs
         .iter()
-        .map(|&(a, b, dist)| GAMMA * math::exp(-beta * d2(z[a], z[b])) / dist)
+        .map(|pair| {
+            let &(a, b, dist) = pair;
+            if colored(&pair) {
+                GAMMA * math::exp(-beta * d2(z[a], z[b])) / dist
+            } else {
+                0.0
+            }
+        })
         .collect();
 
     let split = |fg: &[bool], side: bool| -> (Vec<usize>, Vec<[f64; 3]>) {
-        let idx: Vec<usize> = (0..n).filter(|&k| fg[k] == side && sum[k][3] > 0.0).collect();
+        let idx: Vec<usize> = (0..n).filter(|&k| fg[k] == side && sample[k]).collect();
         let pts = idx.iter().map(|&k| z[k]).collect();
         (idx, pts)
     };
@@ -394,6 +429,26 @@ pub fn cutout(img: &RgbaImage, rect: Option<[f64; 4]>, marks: &[Mark]) -> Option
     Some(out)
 }
 
+/// The cut of a picture whose background is clear already and that has no
+/// remove mark: the opaque pixels in the box, and the keep marks. `None` if
+/// the box has no opaque pixel.
+fn clear_cut(img: &RgbaImage, rect: [f64; 4], mark: &dyn Fn(u32, u32) -> Mark) -> Option<Vec<bool>> {
+    let (w, h) = img.dimensions();
+    let mut out = vec![false; (w * h) as usize];
+    for y in 0..h {
+        for x in 0..w {
+            let (fx, fy) = (f64::from(x) + 0.5, f64::from(y) + 0.5);
+            let inside = fx >= rect[0] && fx <= rect[2] && fy >= rect[1] && fy <= rect[3];
+            out[(y * w + x) as usize] = match mark(x, y) {
+                Mark::Keep => true,
+                Mark::Remove => false,
+                Mark::None => inside && img.get_pixel(x, y)[3] >= 128,
+            };
+        }
+    }
+    out.iter().any(|&v| v).then_some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -479,5 +534,54 @@ mod tests {
             .filter(|&(x, y)| mask[(y * 560 + x) as usize] == truth(x / 4, y / 4))
             .count();
         assert!(ok as f64 / (560.0 * 440.0) > 0.98, "{}", ok as f64 / (560.0 * 440.0));
+    }
+
+    #[test]
+    fn a_box_round_a_logo_with_a_clear_background_keeps_all_of_it() {
+        use crate::test_pictures::{GREEN, WHITE, YELLOW, badge, black_logo, color_at};
+        // The owner's report of 2026-12-10: the cut of a black logo on a
+        // clear background kept nothing, and the cut of a badge lost its
+        // inner ring (the color of its outer ring, which the box cuts).
+        let img = badge(160);
+        let mask = cutout(&img, Some([3.0, 3.0, 157.0, 157.0]), &[]).unwrap();
+        let kept = |x: u32, y: u32| mask[(y * 160 + x) as usize];
+        // The inner ring (66 % of the radius), the band, the center, and
+        // the outer ring in the box.
+        assert_eq!(color_at(&img, 80 + 53, 80), Some(YELLOW));
+        assert!(kept(80 + 53, 80) && kept(80, 80 - 53), "the inner ring");
+        assert_eq!(color_at(&img, 80 + 64, 80), Some(GREEN));
+        assert!(kept(80 + 64, 80) && kept(80, 80), "the band and the center");
+        assert!(kept(80 + 76, 80) && kept(80, 80 + 76), "the outer ring");
+        // Each opaque pixel in the box is kept, and no clear pixel.
+        for y in 0..160 {
+            for x in 0..160 {
+                let inside = (3..157).contains(&x) && (3..157).contains(&y);
+                assert_eq!(kept(x, y), inside && color_at(&img, x, y).is_some(), "{x} {y}");
+            }
+        }
+        // The black logo: all of the art in the box.
+        let logo = black_logo(160, 80);
+        let mask = cutout(&logo, Some([2.0, 2.0, 150.0, 78.0]), &[]).unwrap();
+        let opaque_in_box = (0..80u32)
+            .flat_map(|y| (2..150u32).map(move |x| (x, y)))
+            .filter(|&(x, y)| color_at(&logo, x, y).is_some())
+            .count();
+        assert_eq!(mask.iter().filter(|&&v| v).count(), opaque_in_box);
+        // Remove marks give the background its color: the white center
+        // goes, and the rings stay.
+        let mut marks = vec![Mark::None; 160 * 160];
+        for y in 70..90 {
+            for x in 70..90 {
+                marks[y * 160 + x] = Mark::Remove;
+            }
+        }
+        let mask = cutout(&img, Some([3.0, 3.0, 157.0, 157.0]), &marks).unwrap();
+        let kept = |x: u32, y: u32| mask[(y * 160 + x) as usize];
+        assert_eq!(color_at(&img, 80, 80 + 40), Some(WHITE));
+        assert!(!kept(80, 80 + 40), "the white center goes");
+        assert!(
+            kept(80 + 53, 80) && kept(80 + 64, 80),
+            "the inner ring and the band stay"
+        );
     }
 }
