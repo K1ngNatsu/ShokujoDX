@@ -167,6 +167,15 @@ where the part before it ends sewed its first stitch one time, and the
 travel next to it showed. Now the first stitch is a part of the stroke,
 and a bean stroke sews it three times, as its other stitches.
 
+**Line art with branches sews in one.** A center line of an area with
+branches (Click to Stitch, and the line art of **Picture to Design**)
+sewed the middle line of each stroke apart, with a trim between them. Now
+the lines meet at the joints and corners and sew as one network
+(**Branching**), with the fewest lines sewn two times. A busy drawing has
+17 fewer trims. A **Branching** line sews a ring one time round, and a
+**Branching** or **Redwork** line with a bean stitch now sews the bean
+stitch.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.

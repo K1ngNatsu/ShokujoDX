@@ -6,7 +6,10 @@
 //! - **Satin**: satin columns along the middle lines of the area, from the
 //!   stroke finder of the satin letters (`emb_letter::stroke`), so narrow
 //!   areas and letters share one method.
-//! - **Center line**: a running line along the same middle lines.
+//! - **Center line**: a running line along the same middle lines. The
+//!   middle lines of an area with branches meet: they sew as one network
+//!   (`RunPass::Branch`), out along each branch and back, so the needle
+//!   does not jump from branch to branch (ADR 0213).
 //! - **Outline**: a running line round the outline and the holes.
 
 use emb_geom::{BBox, Path, Point};
@@ -89,12 +92,26 @@ pub fn objects(outer: &Path, holes: &[Path], how: ClickStitch, current: &Current
             })
             .collect(),
         ClickStitch::CenterLine => {
-            let lines: Vec<Path> = satins(outer, holes)
-                .iter()
+            let strokes: Vec<emb_model::SatinGeometry> = satins(outer, holes)
+                .into_iter()
                 .filter(|g| g.rungs.len() >= 2)
+                .collect();
+            let mids: Vec<Vec<Point>> = strokes
+                .iter()
                 .map(|g| {
                     let mid: Vec<Point> = g.rungs.iter().map(|(a, b)| a.lerp(*b, 0.5)).collect();
-                    let mid = emb_geom::path::simplify(&mid, FLATTEN_MM);
+                    emb_geom::path::simplify(&mid, FLATTEN_MM)
+                })
+                .collect();
+            let rings: Vec<Vec<Point>> = ring(outer, true)
+                .into_iter()
+                .chain(holes.iter().filter_map(|h| ring(h, false)))
+                .collect();
+            let mids = joined_ends(&strokes, mids, &rings);
+            let lines: Vec<Path> = strokes
+                .iter()
+                .zip(&mids)
+                .map(|(g, mid)| {
                     let mut p = Path::new().move_to(mid[0]);
                     for q in &mid[1..] {
                         p = p.line_to(*q);
@@ -105,12 +122,152 @@ pub fn objects(outer: &Path, holes: &[Path], how: ClickStitch, current: &Current
             if lines.is_empty() {
                 return Vec::new();
             }
+            let mut params = current.running.clone();
+            if lines.len() > 1 {
+                params.pass = emb_model::RunPass::Branch;
+            }
             vec![ObjectKind::Running {
                 path: Path::joined(&lines),
-                params: current.running.clone(),
+                params,
             }]
         }
     }
+}
+
+/// An open end of a middle line goes on to the middle line of another
+/// stroke at most this many widths of its stroke away (the width of the
+/// rung at the end), mm per mm.
+const JOIN_WIDTHS: f64 = 1.0;
+/// Or it makes a corner with the end of another middle line at most this
+/// many widths away (two strokes that end there); the lines go on to where
+/// they cross if that is at most this many widths from each end, mm per mm.
+const CORNER_WIDTHS: f64 = 1.5;
+/// The step of the points on a join that must be in the area, mm.
+const JOIN_STEP_MM: f64 = 0.2;
+
+/// The middle lines of `strokes`, each open end that stops at the edge of
+/// a junction taken on to the nearest point of the middle line of another
+/// stroke ([`JOIN_WIDTHS`]); else, with the nearest end of another middle
+/// line ([`CORNER_WIDTHS`]), a corner: both lines go on to the point where
+/// they cross, or this end goes to the other end. Each join is in the area
+/// (`rings`, even-odd). The stroke finder ends a stroke where it meets
+/// another, about half a width from the middle line of the other, and two
+/// strokes that make a corner both end before it; with the ends joined, the
+/// lines of the area touch, and a network walk sews them in one (ADR 0213).
+fn joined_ends(strokes: &[emb_model::SatinGeometry], mids: Vec<Vec<Point>>, rings: &[Vec<Point>]) -> Vec<Vec<Point>> {
+    let inside = |p: Point, q: Point| {
+        let n = (p.distance(q) / JOIN_STEP_MM).ceil().max(1.0) as usize;
+        (0..=n).all(|k| emb_geom::region::rings_contain(rings, p.lerp(q, k as f64 / n as f64)))
+    };
+    let open = |j: usize| !strokes[j].rail_a.is_closed() && mids[j].len() >= 2;
+    // The nearest point to `p` on the middle line of another stroke, and
+    // that line.
+    let on_line = |p: Point, skip: usize| -> Option<(usize, Point)> {
+        (0..mids.len())
+            .filter(|&j| j != skip && mids[j].len() >= 2)
+            .flat_map(|j| mids[j].windows(2).map(move |w| (j, p.nearest_on_segment(w[0], w[1]))))
+            .min_by(|a, b| a.1.distance(p).total_cmp(&b.1.distance(p)))
+    };
+    // The end of another middle line nearest to `p`: the line, its side
+    // (0: the first point) and the point.
+    let at_end = |p: Point, skip: usize| -> Option<(usize, usize, Point)> {
+        (0..mids.len())
+            .filter(|&j| j != skip && open(j))
+            .flat_map(|j| [(j, 0, mids[j][0]), (j, 1, mids[j][mids[j].len() - 1])])
+            .min_by(|a, b| a.2.distance(p).total_cmp(&b.2.distance(p)))
+    };
+    let width = |i: usize, side: usize| {
+        let r = if side == 0 {
+            strokes[i].rungs.first()
+        } else {
+            strokes[i].rungs.last()
+        };
+        r.map_or(0.0, |(a, b)| a.distance(*b))
+    };
+    // The direction of a middle line out of its end.
+    let out_of = |i: usize, side: usize| {
+        let m = &mids[i];
+        let (end, before) = if side == 0 {
+            (m[0], m[1])
+        } else {
+            (m[m.len() - 1], m[m.len() - 2])
+        };
+        (end - before).normalized()
+    };
+    // Where two ends of a corner meet: the point where the lines go on to
+    // cross, if it is near both ends and the way to it is in the area; else
+    // the other end.
+    let corner = |(i, si, p): (usize, usize, Point), (j, sj, q): (usize, usize, Point)| -> Point {
+        let crossing = out_of(i, si).zip(out_of(j, sj)).and_then(|(u, v)| {
+            let den = u.cross(v);
+            if den.abs() < 1e-9 {
+                return None;
+            }
+            let t = (q - p).cross(v) / den;
+            let s = (q - p).cross(u) / den;
+            let c = p + u * t;
+            (t >= 0.0
+                && s >= 0.0
+                && t <= CORNER_WIDTHS * width(i, si)
+                && s <= CORNER_WIDTHS * width(j, sj)
+                && inside(p, c)
+                && inside(q, c))
+            .then_some(c)
+        });
+        crossing.unwrap_or(q)
+    };
+    // Each end in turn: on to the middle line of another stroke, else to
+    // a corner with the nearest end of another line. An end of a corner
+    // that is joined stays out of the turns after it.
+    let mut ends: Vec<[Option<Point>; 2]> = vec![[None, None]; mids.len()];
+    let mut taken: Vec<(usize, usize)> = Vec::new();
+    for i in 0..mids.len() {
+        if !open(i) {
+            continue;
+        }
+        for side in 0..2 {
+            if taken.contains(&(i, side)) {
+                continue;
+            }
+            let m = &mids[i];
+            let p = if side == 0 { m[0] } else { m[m.len() - 1] };
+            let w = width(i, side);
+            let near = |q: Point, widths: f64| q.distance(p) > 1e-6 && q.distance(p) <= widths * w && inside(p, q);
+            // The nearest point of a line that is not its end: a junction.
+            // At its end, it is a corner.
+            let is_end = |(j, q): (usize, Point)| {
+                open(j) && (q.distance(mids[j][0]) < 1e-6 || q.distance(mids[j][mids[j].len() - 1]) < 1e-6)
+            };
+            if let Some((_, q)) = on_line(p, i).filter(|&(j, q)| near(q, JOIN_WIDTHS) && !is_end((j, q))) {
+                ends[i][side] = Some(q);
+                continue;
+            }
+            let Some((j, sj, q)) = at_end(p, i).filter(|e| near(e.2, CORNER_WIDTHS)) else {
+                continue;
+            };
+            if taken.contains(&(j, sj)) {
+                continue;
+            }
+            let c = corner((i, side, p), (j, sj, q));
+            ends[i][side] = Some(c);
+            if c.distance(q) > 1e-6 {
+                ends[j][sj] = Some(c);
+            }
+            taken.push((j, sj));
+        }
+    }
+    mids.into_iter()
+        .zip(ends)
+        .map(|(mut m, [first, last])| {
+            if let Some(q) = first {
+                m.insert(0, q);
+            }
+            if let Some(q) = last {
+                m.push(q);
+            }
+            m
+        })
+        .collect()
 }
 
 /// Satin columns along the middle lines of the area.
@@ -265,6 +422,71 @@ mod tests {
         assert!(pts.iter().all(|p| (p.y - 2.0).abs() < 0.3), "{pts:?}");
         let len = pts[0].distance(pts[pts.len() - 1]);
         assert!(len > 30.0, "{len}");
+    }
+
+    /// ADR 0213: the center line of an area with branches (an E: a stem
+    /// and three arms) sews as one network, with no trim between the
+    /// middle lines of the strokes.
+    #[test]
+    fn a_center_line_with_branches_sews_with_no_trim() {
+        let pts = [
+            (0.0, 0.0),
+            (30.0, 0.0),
+            (30.0, 4.0),
+            (4.0, 4.0),
+            (4.0, 18.0),
+            (24.0, 18.0),
+            (24.0, 22.0),
+            (4.0, 22.0),
+            (4.0, 36.0),
+            (30.0, 36.0),
+            (30.0, 40.0),
+            (0.0, 40.0),
+        ];
+        let outer = Path::polygon(&pts.map(|(x, y)| Point::new(x, y)));
+        let kinds = objects(&outer, &[], ClickStitch::CenterLine, &CurrentProperties::default());
+        let [ObjectKind::Running { path, params }] = &kinds[..] else {
+            panic!("{kinds:?}");
+        };
+        assert!(path.subpaths().len() > 1, "{path:?}");
+        assert_eq!(params.pass, emb_model::RunPass::Branch);
+        // The lines of a corner go on to where they cross: the corners of
+        // the E are sharp.
+        for corner in [Point::new(2.0, 2.0), Point::new(2.0, 38.0)] {
+            assert!(path.points().any(|q| q.distance(corner) < 0.1), "{corner:?} {path:?}");
+        }
+        let mut d = emb_model::Design::new("E");
+        let t = d.add_thread("t", emb_model::Rgb(0, 0, 0));
+        d.add_object(t, kinds[0].clone());
+        let p = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default());
+        // No trim between the first and the last stitch.
+        let recs = &p.stitches.records;
+        let last = recs
+            .iter()
+            .rposition(|r| r.kind == emb_model::StitchKind::Stitch)
+            .unwrap();
+        let trims = recs[..last]
+            .iter()
+            .filter(|r| r.kind == emb_model::StitchKind::Trim)
+            .count();
+        assert_eq!(trims, 0);
+        // A corner is joined one time: no segment is in two lines.
+        let segments: Vec<(Point, Point)> = path
+            .subpaths()
+            .iter()
+            .flat_map(|sp| {
+                let v: Vec<Point> = sp.points().collect();
+                v.windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>()
+            })
+            .collect();
+        for (k, (a, b)) in segments.iter().enumerate() {
+            assert!(
+                !segments[k + 1..]
+                    .iter()
+                    .any(|(c, d)| (a, b) == (c, d) || (a, b) == (d, c)),
+                "{segments:?}"
+            );
+        }
     }
 
     #[test]

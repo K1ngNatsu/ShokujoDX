@@ -72,7 +72,10 @@ La imagen de fondo no se borda.
   **Línea central** (una línea recta por su centro) o un **Clic:
   contorno** (una línea recta a su alrededor). Elija con los botones junto
   a la herramienta. La herramienta toma el área bajo el puntero: no se
-  ajusta a la cuadrícula, a las guías ni a los objetos.
+  ajusta a la cuadrícula, a las guías ni a los objetos. La línea central
+  de un área con ramas se cose como una red (**Ramificación**), sin corte
+  entre las ramas. El arte lineal de Imagen a diseño se cose de la misma
+  manera.
 
 ## Imagen a diseño
 

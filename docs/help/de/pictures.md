@@ -78,7 +78,9 @@ Das Hintergrundbild wird nicht gestickt.
   einem **Klick: Umriss** (eine Steppstichlinie um sie herum). Wählen Sie
   mit den Schaltflächen neben dem Werkzeug. Das Werkzeug nimmt die Fläche
   unter dem Zeiger: Es rastet nicht am Raster, an den Hilfslinien oder an
-  den Objekten ein.
+  den Objekten ein. Die Mittellinie einer Fläche mit Zweigen wird als ein
+  Netz genäht (**Verzweigung**), ohne Fadenschnitt zwischen den Zweigen.
+  Die Linien von Bild zu Design werden genauso genäht.
 
 ## Bild zu Design
 

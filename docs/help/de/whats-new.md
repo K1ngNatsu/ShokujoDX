@@ -183,6 +183,16 @@ Stich nur einmal, und der Verbindungsstich daneben war sichtbar. Jetzt
 gehört der erste Stich zum Strich, und ein Bohnenstich näht ihn dreimal,
 wie seine anderen Stiche.
 
+**Linien mit Zweigen werden in einem genäht.** Eine Mittellinie einer
+Fläche mit Zweigen (Klicken und sticken und die Linien von **Bild zu
+Design**) nähte die Mittellinie jedes Strichs für sich, mit einem
+Fadenschnitt dazwischen. Jetzt treffen sich die Linien an den Gelenken
+und Ecken und werden als ein Netz genäht (**Verzweigung**), mit so
+wenigen zweimal genähten Linien wie möglich. Eine volle Zeichnung hat 17
+Fadenschnitte weniger. Eine Linie mit **Verzweigung** näht einen Ring
+einmal herum, und eine Linie mit **Verzweigung** oder **Redwork** und
+Bohnenstich näht jetzt den Bohnenstich.
+
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
 Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten

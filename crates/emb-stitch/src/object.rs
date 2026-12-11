@@ -346,7 +346,7 @@ fn stitch_kind(kind: &ObjectKind, entry: Point, exit: Option<Point>) -> Result<O
                 border_runs(&lines, border, entry, exit)
             } else if matches!(params.pass, RunPass::Redwork | RunPass::Branch) {
                 let branch = params.pass == RunPass::Branch;
-                network::network_runs(&lines, entry, params.stitch_length_mm, branch)
+                network::network_runs(&lines, entry, params.stitch_length_mm, params.repeats, branch)
                     .into_iter()
                     .map(Run::new)
                     .collect()

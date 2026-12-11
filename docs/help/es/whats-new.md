@@ -178,6 +178,16 @@ puntada una sola vez, y el desplazamiento junto a él se veía. Ahora la
 primera puntada es parte del trazo, y un trazo en puntada triple la
 cose tres veces, como sus otras puntadas.
 
+**El arte lineal con ramas se cose de una vez.** Una línea central de un
+área con ramas (Clic para bordar y el arte lineal de **Imagen a diseño**)
+cosía la línea central de cada trazo por separado, con un corte entre
+ellas. Ahora las líneas se unen en las juntas y las esquinas y se cosen
+como una red (**Ramificación**), con las menos líneas cosidas dos veces.
+Un dibujo con muchos detalles tiene 17 cortes menos. Una línea en
+**Ramificación** cose un anillo una sola vez, y una línea en
+**Ramificación** o **Redwork** con puntada triple ahora cose la puntada
+triple.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.

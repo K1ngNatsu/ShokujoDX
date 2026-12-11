@@ -71,6 +71,9 @@ The backdrop does not sew.
   along its middle) or a **Click Outline** (a running line round it).
   Choose with the buttons next to the tool. The tool takes the area under
   the pointer: it does not snap to the grid, the guides or the objects.
+  The Center Line of an area with branches sews as one network
+  (**Branching**), with no trim between the branches. The line art of
+  Picture to Design sews in the same way.
 
 ## Picture to design
 
