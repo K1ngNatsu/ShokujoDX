@@ -172,6 +172,12 @@ pequeñas, un trazo de menos de 0,8 mm se cose como pespunte.
 esos trazos como desplazamientos visibles, y daban un aviso para una
 línea de texto sin fallo. Ahora solo muestran los desplazamientos.
 
+**Los trazos finos de las letras se cosen desde su inicio.** Un trazo
+fino que empieza donde termina la parte anterior cosía su primera
+puntada una sola vez, y el desplazamiento junto a él se veía. Ahora la
+primera puntada es parte del trazo, y un trazo en puntada triple la
+cose tres veces, como sus otras puntadas.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.

@@ -162,6 +162,11 @@ narrower than 0.8 mm sews as a run. **Design info** and **View > Travel
 That Shows** took such strokes for travel that shows, and gave a warning
 for a line of text with no fault. Now they show only the travel.
 
+**Thin letter strokes sew from their start.** A thin stroke that starts
+where the part before it ends sewed its first stitch one time, and the
+travel next to it showed. Now the first stitch is a part of the stroke,
+and a bean stroke sews it three times, as its other stitches.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.

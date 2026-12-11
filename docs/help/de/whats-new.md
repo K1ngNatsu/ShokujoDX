@@ -177,6 +177,12 @@ nahmen solche Striche als sichtbare Verbindungsstiche und warnten bei
 einer Textzeile ohne Fehler. Jetzt zeigen sie nur die
 Verbindungsstiche.
 
+**Dünne Buchstabenstriche werden ab ihrem Anfang genäht.** Ein dünner
+Strich, der dort beginnt, wo der Teil davor endet, nähte seinen ersten
+Stich nur einmal, und der Verbindungsstich daneben war sichtbar. Jetzt
+gehört der erste Stich zum Strich, und ein Bohnenstich näht ihn dreimal,
+wie seine anderen Stiche.
+
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
 Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten
