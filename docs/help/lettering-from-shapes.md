@@ -41,7 +41,10 @@ strokes, and finds a sew order with few trims.
   columns) go with them.
 - A shape with no area (a line) is not a letter. It stays as it is.
 - The height of the lettering is the height of its capitals (or of its
-  tall letters) over the baseline.
+  tall letters) over the baseline. The baseline is the line that the
+  letters sit on: the tails of g, p and y go under it, also in a word
+  where most letters have tails. A comma under the line is a letter of
+  the line.
 
 ## Change the lettering
 

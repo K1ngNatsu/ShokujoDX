@@ -190,7 +190,12 @@ En una pantalla táctil, un pellizco que empieza con un pequeño movimiento
 de un dedo no mueve un objeto: el segundo dedo deshace el movimiento.
 **A satén** de un relleno cuyo agujero sale de él (una luna dibujada como
 un círculo con un agujero) borda las áreas que borda el relleno; antes,
-hacía dos satenes, uno sobre otro.
+hacía dos satenes, uno sobre otro. En **Letras desde formas**, la línea
+base de una palabra en la que la mayoría de las letras tienen rasgos
+descendentes («egg») es la línea sobre la que están las letras, y una
+coma con un rasgo largo es una letra de su línea. Antes, la línea de los
+rasgos descendentes era la línea base, así que la altura era demasiado
+grande, y la coma era una línea propia, con un corte más.
 
 ## Versión 0.7.1
 

@@ -119,11 +119,36 @@ the Auto stitch all work on the outline.
   - `emb-cli mcp` lays such lettering out with `relayout_shapes` after a
     change of its settings, refuses a text or a font for it, and does not
     show its shapes, text or font as settings.
-  - Known limits: the baseline of a line is the middle of the bottoms of
-    its letters, so in a word where most letters have descenders ("egg")
-    it is the line of the descenders and the capital height is too large;
-    a comma under the line can be a line of its own (one more trim).
+  - The baseline of a line and a comma under it: see the amendment of
+    2026-12-11.
   - Shapes are not letters: a wide stroke can end on a thin one. The
     split of shapes also has wide bridges (ADR 0189, "Wide bridges"),
     kept only if the columns sew no worse; the letters of the shapes
     bench do not change.
+
+## Amendment of 2026-12-11: the baseline and the comma
+
+The audit of 2026-12-07 found two faults of the measure of lines:
+
+- The baseline of a line was the middle of the bottoms of its letters.
+  In a word where most letters have descenders ("egg") it was the line of
+  the descenders, and the capital height was too large. Now
+  `baseline_of` puts the bottoms in steps (a new step where a bottom is
+  lower by more than `BOTTOM_STEP`, 0.08, of the middle height of the
+  letters). If there are two steps, the middle bottom is in the lower
+  one, the steps are `DESCENDER` (0.15 of the middle height) apart or
+  more, and each letter of the lower step starts no lower than the
+  lowest top of the upper step, the lower step is the line of the
+  descenders, and the baseline is the middle bottom of the upper step.
+  A letter that is lower on an arc or in bouncing text is lower at its
+  top too, so such text keeps the middle bottom. In other text the
+  middle bottom is in the upper step, so the baseline does not change.
+- A comma whose tail is longer than its head was a line of its own (one
+  more trim): its height overlaps the line by less than `LINE_OVERLAP`.
+  Now a small letter that is on no line by the overlap and starts in the
+  height of a line is on that line.
+
+Known limit: a word of only capitals and letters with descenders ("Egg")
+keeps the middle bottom. In many fonts a "g" is as high as an "E" and
+lower by its descender, so the boxes of the letters do not show which
+line is right.

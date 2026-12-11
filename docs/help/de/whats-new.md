@@ -196,7 +196,13 @@ Touchscreen verschiebt ein Zusammenziehen, das mit einer kleinen Bewegung
 eines Fingers beginnt, kein Objekt: der zweite Finger nimmt die Bewegung
 zurück. **Zu Satin** einer Füllung, deren Loch aus ihr hinausgeht (ein
 Mond, als Kreis mit einem Loch gezeichnet), stickt die Flächen, die die
-Füllung stickt; vorher machte es zwei Satins übereinander.
+Füllung stickt; vorher machte es zwei Satins übereinander. In **Schrift
+aus Formen** ist die Grundlinie eines Wortes, in dem die meisten
+Buchstaben Unterlängen haben („egg“), die Linie, auf der die Buchstaben
+stehen, und ein Komma mit einer langen Unterlänge ist ein Buchstabe
+seiner Zeile. Vorher war die Linie der Unterlängen die Grundlinie, so
+war die Höhe zu groß, und das Komma war eine Zeile für sich, mit einem
+Fadenschnitt mehr.
 
 ## Version 0.7.1
 

@@ -175,10 +175,9 @@ the roadmap.
 
 ### Lettering from shapes and Convert (the audit of 2026-12-07)
 
-- In a word where most letters have descenders ("egg"), the baseline is
-  the line of the descenders and the capital height is too large; a
-  comma under the line can be a line of its own (one more trim). Both
-  come from the measure of the baseline (ADR 0182).
+- A word of only capitals and letters with descenders ("Egg") keeps the
+  line of the descenders as its baseline: the boxes of its letters do not
+  show which line is right (ADR 0182, amendment of 2026-12-11).
 
 ### Lessons and the Clipart search (the audit of 2026-11-26)
 

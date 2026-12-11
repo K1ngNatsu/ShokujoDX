@@ -180,7 +180,11 @@ as its list does. On a touch screen, a pinch that starts with a small move
 of one finger does not move an object: the second finger takes the move
 back. **To Satin** of a fill whose hole goes out of it (a moon drawn as a
 circle with a hole) sews the areas that the fill sews; before, it made
-two satins, one over the other.
+two satins, one over the other. In **Lettering from Shapes**, the
+baseline of a word where most letters have tails ("egg") is the line
+that the letters sit on, and a comma with a long tail is a letter of its
+line. Before, the line of the tails was the baseline, so the height was
+too large, and the comma was a line of its own, with one more trim.
 
 ## Version 0.7.1
 
