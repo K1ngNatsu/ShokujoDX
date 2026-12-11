@@ -151,6 +151,12 @@ between them. Now the strokes of a line of text are wide for the height
 of its letters, and a strand of hair is thin for its length: the hair
 sews as satins of its areas. A drawing with much hair has fewer trims.
 
+**Travel in fills stays under the rows.** In a fill with holes or
+notches, the travel from one part of the fill to the next went straight
+across rows sewn before it, where it showed on top. Now it goes round
+them, under rows that are not sewn yet or along the edge. A fill of a
+picture had 8 mm of such travel; now it has none.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.

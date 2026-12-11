@@ -159,6 +159,13 @@ de texto son anchos para la altura de sus letras, y un mechón de cabello
 es delgado para su longitud: el cabello se cose como satenes de sus
 áreas. Un dibujo con mucho cabello tiene menos cortes.
 
+**Los traslados en los rellenos quedan bajo las filas.** En un relleno
+con agujeros o muescas, el traslado de una parte del relleno a la
+siguiente cruzaba en línea recta filas cosidas antes, y se veía encima.
+Ahora las rodea, bajo filas que aún no están cosidas o por el borde. Un
+relleno de una imagen tenía 8 mm de esos traslados; ahora no tiene
+ninguno.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.

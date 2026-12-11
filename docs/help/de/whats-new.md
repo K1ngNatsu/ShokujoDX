@@ -162,6 +162,14 @@ breit für die Höhe ihrer Buchstaben, und eine Haarsträhne ist dünn für
 ihre Länge: die Haare werden als Satins ihrer Flächen genäht. Eine
 Zeichnung mit viel Haar hat weniger Fadenschnitte.
 
+**Verbindungsstiche in Füllungen bleiben unter den Reihen.** In einer
+Füllung mit Löchern oder Kerben gingen die Verbindungsstiche von einem
+Teil der Füllung zum nächsten gerade über Reihen, die vorher genäht
+wurden, und waren oben sichtbar. Jetzt gehen sie um diese Reihen herum,
+unter Reihen, die noch nicht genäht sind, oder am Rand entlang. Eine
+Füllung eines Bildes hatte 8 mm solcher Verbindungsstiche; jetzt hat sie
+keine.
+
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
 Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten

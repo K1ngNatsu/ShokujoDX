@@ -1458,6 +1458,10 @@ fn fill_runs(shape: &Shape, p: &FillParams, entry: Point, exit: Option<Point>) -
         }
     }
     if let Some(split) = split {
+        // The travel between the sections of the top rows goes round the
+        // rows that are sewn where it would cross them (ADR 0210: it went
+        // straight across them, on top).
+        sewer.track_sewn();
         let top = Tatami {
             spacing_mm: p.spacing_mm,
             angle_deg: p.angle_deg,
