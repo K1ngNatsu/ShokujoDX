@@ -146,6 +146,13 @@ Diagonale des M eines schmalen Logos), schneiden **Bild zu Design**,
 der Stamm geht bis zur Kante, und die Ecke zwischen den Strichen ist nicht
 offen. Die Schriften ändern sich nicht.
 
+**Weniger Fadenschnitte zwischen kleinen Buchstaben.** In **Bild zu
+Design** und **Schrift aus Formen** endet ein Buchstabe, der nahe am
+nächsten Buchstaben ist, auf der Seite des nächsten Buchstabens, und der
+nächste Buchstabe beginnt dort. Wo die Lücke kürzer ist als **Lücken
+schneiden länger als**, geht die Nadel ohne Fadenschnitt weiter. An
+einigen Verbindungen liegt das Ende einer Säule auf einer anderen Säule.
+
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
 Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten

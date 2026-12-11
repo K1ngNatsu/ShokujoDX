@@ -1162,6 +1162,9 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
         parts: Vec::new(),
     };
     let seq = letter_sequence(l, entry);
+    // The end edge of the last part of the letter before, if it is a fixed
+    // letter: a fixed letter joins it as it joins its own parts (ADR 0207).
+    let mut before: Option<Edge> = None;
     for (n, &li) in seq.iter().enumerate() {
         let letter = &l.letters[li];
         w.start_letter(letter);
@@ -1179,9 +1182,9 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
             // end. A part with no ends starts near the needle and ends
             // near the start of the next part.
             let last = letter.parts.len().saturating_sub(1);
-            // The end edge of the part before in this letter, if it has
-            // ends.
-            let mut anchor: Option<(Point, Point)> = None;
+            // The end edge of the part before (in this letter, or the last
+            // part of the letter before), if it has ends.
+            let mut anchor: Option<(Point, Point)> = before.take();
             for (k, part) in letter.parts.iter().enumerate() {
                 let ends = part_ends(part);
                 let from = ends.map_or(w.needle, |(a, _)| a);
@@ -1213,8 +1216,10 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
                 w.sew(part, from, to, &unsewn, true, Some(join));
                 anchor = edges.map(|(_, b)| b);
             }
+            before = anchor;
             continue;
         }
+        before = None;
         if smart {
             let plan = plan_letter(&letter.parts, w.needle, target, l.trim_over_mm, w.runs.is_empty());
             let last = plan.len().saturating_sub(1);
@@ -1653,6 +1658,42 @@ mod tests {
                 .line_to(Point::new(12.0, -23.0));
         }
         assert_eq!(trims(&l), 1);
+    }
+
+    /// ADR 0207: a fixed letter joins the letter before it as it joins its
+    /// own parts. The column of the first letter ends at the top, 0.2 mm
+    /// from the top of the column of the next letter, which starts there:
+    /// the needle goes along the two edges, with no trim. 3 mm apart, a
+    /// trim.
+    #[test]
+    fn a_fixed_letter_joins_the_letter_before_along_their_edges() {
+        let column = |x: f64, from: f64, to: f64| ObjectKind::Satin {
+            geometry: emb_model::SatinGeometry::from_centerline(
+                &Path::new().move_to(Point::new(x, from)).line_to(Point::new(x, to)),
+                3.0,
+            ),
+            params: Default::default(),
+        };
+        let two = |gap: f64| {
+            let mut l = emb_model::Lettering::new("II", Default::default(), 10.0, Point::ZERO);
+            let letter = |part: ObjectKind| emb_model::Letter {
+                text: "I".into(),
+                parts: vec![part],
+                fixed: true,
+                ..Default::default()
+            };
+            l.letters = vec![letter(column(0.0, 0.0, -10.0)), letter(column(3.0 + gap, -10.0, 0.0))];
+            l
+        };
+        let trims = |l: &emb_model::Lettering| {
+            lettering_runs(l, Point::ZERO, None)
+                .iter()
+                .skip(1)
+                .filter(|r| r.link == RunLink::Trim)
+                .count()
+        };
+        assert_eq!(trims(&two(0.2)), 0);
+        assert_eq!(trims(&two(3.0)), 1);
     }
 
     #[test]

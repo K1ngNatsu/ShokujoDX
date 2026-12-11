@@ -144,6 +144,13 @@ desde formas** y **A satén** cortan la forma al final de la ranura: el
 fuste sigue hasta el borde, y la esquina entre los trazos no queda
 abierta. Las fuentes no cambian.
 
+**Menos cortes entre letras pequeñas.** En **Imagen a diseño** y
+**Letras desde formas**, una letra que está cerca de la letra siguiente
+termina del lado de la letra siguiente, y la letra siguiente empieza
+allí. Donde el hueco es más corto que **Cortar huecos de más de**, la
+aguja sigue sin corte. En algunas uniones, el final de una columna queda
+encima de otra columna.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.

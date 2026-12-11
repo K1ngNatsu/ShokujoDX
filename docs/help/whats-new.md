@@ -138,6 +138,12 @@ condensed logo), **Picture to Design**, **Lettering from Shapes** and
 the edge, and the corner between the strokes is not open. The fonts do
 not change.
 
+**Fewer trims between small letters.** In **Picture to Design** and
+**Lettering from Shapes**, a letter that is near the next letter ends on
+the side of the next letter, and the next letter starts there. Where the
+gap is shorter than **Trim gaps longer than**, the needle goes on with no
+trim. At some joints, the end of a column is on top of another column.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.
