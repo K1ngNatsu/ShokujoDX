@@ -194,7 +194,8 @@ Reihenfolge. Die Einstellungen:
   auch Schrift, wenn das Bild eine Textzeile seiner Farbe hat. Zwei
   Buchstaben, die sich berühren (wie „mm“), sind ein Buchstabe. Buchstaben
   mit Strichen, die breiter als **Auto-Satin bis** sind, werden als
-  Füllungen gestickt.
+  Füllungen gestickt. Eine Textzeile mit einer Neigung bis 45° wird auch
+  Schrift.
 
 Mit **Auto** werden dünne, lange, dunkle Flächen (die Umrisse einer
 Zeichnung) zuletzt gestickt, als Steppstiche oder schmale Satins. Die

@@ -122,6 +122,11 @@ Design** lassen eine kleine runde Ecke zwischen zwei geraden Seiten rund:
 die Platte eines Symbols, die Ecken fetter Buchstaben. Vorher wurde sie
 ein kurzer Schnitt in 45°.
 
+**Text mit Neigung.** **Bild zu Design** findet eine Textzeile mit einer
+Neigung bis 45° (ein Banner, das nach oben oder unten geht) und stickt
+sie als Schrift. Schraffuren mit Neigung (parallele Striche) bleiben
+Strichzeichnung; vorher konnten sie Schrift werden.
+
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
 Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten

@@ -120,6 +120,11 @@ diseño** conservan redondeada una esquina pequeña entre dos lados rectos:
 la placa de un icono, las esquinas de letras en negrita. Antes era un
 corte corto a 45°.
 
+**Texto inclinado.** **Imagen a diseño** encuentra una línea de texto
+inclinada hasta 45° (una banda que sube o baja) y la borda como letras.
+Un rayado inclinado (trazos paralelos) sigue siendo dibujo de líneas;
+antes podía pasar a ser letras.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.

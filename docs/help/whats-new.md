@@ -114,6 +114,11 @@ keep a small round corner between two straight sides round: the plate of
 an icon, the corners of bold letters. Before, it became a short cut at
 45°.
 
+**Text at a slant.** **Picture to Design** finds a line of text at a
+slant of up to 45° (a banner that goes up or down) and sews it as
+lettering. Hatching at a slant (parallel strokes) stays line art; before,
+it could become lettering.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.

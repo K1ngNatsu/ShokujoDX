@@ -172,7 +172,8 @@ select the stitch: **Auto (satin if narrow)**, **Fill**, **Satin**,
   from the picture, also when they are smaller than the detail. A word of
   two letters on one baseline is lettering too, if the picture has a line
   of text of its color. Two letters that touch (as "mm") are one letter.
-  Letters with strokes wider than **Auto satin up to** sew as fills.
+  Letters with strokes wider than **Auto satin up to** sew as fills. A
+  line of text at a slant of up to 45° is lettering too.
 
 With **Auto**, thin, long, dark areas (the outlines of a drawing) sew
 last, as runs or narrow satins. The letters of a line of text are not

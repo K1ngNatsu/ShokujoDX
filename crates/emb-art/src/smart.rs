@@ -1182,6 +1182,16 @@ const TEXT_PAIR_BASELINE: f64 = 0.1;
 /// ...and whose strokes are at least this part of their height (not the
 /// thin lines of a drawing).
 const TEXT_PAIR_STROKE_MIN: f64 = 0.1;
+/// Lines at a slant of at most this many degrees are found (ADR 0203)...
+const TEXT_SLANT: f64 = 45.0;
+/// ...in frames turned in steps of this many degrees...
+const TEXT_SLANT_STEP: f64 = 5.0;
+/// ...and a chain of them is a line at a slant if it has at least this many
+/// letters...
+const TEXT_SLANT_LETTERS: usize = 4;
+/// ...whose centers are at most this part of their height from one
+/// straight line.
+const TEXT_SLANT_FIT: f64 = 0.25;
 /// The letters of a line are on average at least this part of their height
 /// wide: parallel strokes (hatching) are not text.
 const TEXT_WIDE_MIN: f64 = 0.3;
@@ -1255,18 +1265,70 @@ fn text_lines(areas: &[Area], eligible: &[bool], mm_per_px: f64, stroke_max_mm: 
         let r = root(&mut parent, k);
         chains.entry(r).or_default().push(k);
     }
+    let rings: Vec<Vec<Point>> = cands
+        .iter()
+        .map(|c| {
+            areas[c.i]
+                .outer
+                .flatten(FLATTEN_MM)
+                .into_iter()
+                .flat_map(|l| l.points)
+                .collect()
+        })
+        .collect();
+    // The letters are wide enough along the line through their centers
+    // (ADR 0203: hatching at a slant has boxes as wide as letters).
     let wide_enough = |chain: &[usize]| {
+        let centers: Vec<Point> = chain.iter().map(|&k| cands[k].b.center()).collect();
+        let u = line_direction(&centers);
+        let v = Point::new(-u.y, u.x);
         chain
             .iter()
-            .map(|&k| cands[k].b.width() / cands[k].b.height())
+            .map(|&k| {
+                let span = |d: Point| {
+                    let (lo, hi) = rings[k]
+                        .iter()
+                        .map(|p| p.dot(d))
+                        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), x| (lo.min(x), hi.max(x)));
+                    hi - lo
+                };
+                span(u) / span(v).max(1e-9)
+            })
             .sum::<f64>()
             / chain.len() as f64
             >= TEXT_WIDE_MIN
     };
-    let mut chains: Vec<Vec<usize>> = chains
+    let chains: Vec<Vec<usize>> = chains
         .into_values()
         .filter(|c| c.len() >= TEXT_PAIR && wide_enough(c))
         .collect();
+    // Lines at a slant (ADR 0203). A line at a slant takes its letters from
+    // the lines and pairs above if it is longer than each of them (a line
+    // at a small slant is the same line).
+    let info: Vec<(u16, f64)> = cands.iter().map(|c| (areas[c.i].color, c.stroke)).collect();
+    let mut chain_of = vec![usize::MAX; cands.len()];
+    for (n, c) in chains.iter().enumerate() {
+        for &k in c {
+            chain_of[k] = n;
+        }
+    }
+    let mut lost = vec![false; chains.len()];
+    let mut slanted = Vec::new();
+    for s in slanted_lines(&rings, &info) {
+        let touched: Vec<usize> = s.iter().map(|&k| chain_of[k]).filter(|&n| n != usize::MAX).collect();
+        if touched.iter().all(|&n| chains[n].len() < s.len()) {
+            for n in touched {
+                lost[n] = true;
+            }
+            slanted.push(s);
+        }
+    }
+    let mut chains: Vec<Vec<usize>> = chains
+        .into_iter()
+        .zip(lost)
+        .filter_map(|(c, lost)| (!lost).then_some(c))
+        .collect();
+    chains.extend(slanted);
     chains.sort_by_key(|c| cands[c[0]].i);
     // A pair is a word only on the baseline, with the strokes of letters,
     // and in the color of a line of text.
@@ -1309,6 +1371,155 @@ fn text_lines(areas: &[Area], eligible: &[bool], mm_per_px: f64, stroke_max_mm: 
             }
         }
         n += 1;
+    }
+    out
+}
+
+/// The direction of the straight line of least squares through `points` (a
+/// unit vector to the right; along the X axis for one point or a cluster).
+fn line_direction(points: &[Point]) -> Point {
+    let m = points.iter().fold(Point::ZERO, |s, &p| s + p) * (1.0 / points.len().max(1) as f64);
+    let (mut sxx, mut sxy, mut syy) = (0.0, 0.0, 0.0);
+    for p in points {
+        let d = *p - m;
+        (sxx, sxy, syy) = (sxx + d.x * d.x, sxy + d.x * d.y, syy + d.y * d.y);
+    }
+    let half = (sxx - syy) / 2.0;
+    let most = (sxx + syy) / 2.0 + (half * half + sxy * sxy).sqrt();
+    let dir = if sxy.abs() > 1e-12 {
+        Point::new(sxy, most - sxx)
+    } else if sxx >= syy {
+        Point::new(1.0, 0.0)
+    } else {
+        Point::new(0.0, 1.0)
+    };
+    let u = dir.normalized().unwrap_or(Point::new(1.0, 0.0));
+    if u.x < 0.0 { -u } else { u }
+}
+
+/// The lines at a slant (ADR 0203) of the letters with the outlines `rings`
+/// (in mm) and the color and stroke width of each, `info`: the chains of
+/// letters as indexes. In frames turned in steps of [`TEXT_SLANT_STEP`] up
+/// to [`TEXT_SLANT`], the letters are compared as in a line (their extents
+/// along the frame and across it). A chain of one frame is a line if it has
+/// [`TEXT_SLANT_LETTERS`] or more letters that are wide enough
+/// ([`TEXT_WIDE_MIN`]) and whose centers are at most [`TEXT_SLANT_FIT`] of
+/// their height from one straight line, which is at most one step from the
+/// frame. The longer chains (then the smaller
+/// slants) are taken first, and a letter is in one line only.
+fn slanted_lines(rings: &[Vec<Point>], info: &[(u16, f64)]) -> Vec<Vec<usize>> {
+    let n = rings.len();
+    let steps = (TEXT_SLANT / TEXT_SLANT_STEP).round() as i32;
+    // (letters, slant in steps, fit) of each chain that is a line.
+    let mut found: Vec<(Vec<usize>, i32, f64)> = Vec::new();
+    for step in (-steps..=steps).filter(|&s| s != 0) {
+        let deg = f64::from(step) * TEXT_SLANT_STEP;
+        let u = Point::new(math::cos(deg.to_radians()), math::sin(deg.to_radians()));
+        let v = Point::new(-u.y, u.x);
+        // The extents of each letter along u and v.
+        let ext: Vec<[(f64, f64); 2]> = rings
+            .iter()
+            .map(|r| {
+                let span = |d: Point| {
+                    r.iter()
+                        .map(|p| p.dot(d))
+                        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), x| (lo.min(x), hi.max(x)))
+                };
+                [span(u), span(v)]
+            })
+            .collect();
+        let len = |e: (f64, f64)| e.1 - e.0;
+        let letter = |k: usize| {
+            let [w, h] = [len(ext[k][0]), len(ext[k][1])];
+            rings[k].len() >= 3 && info[k].1 <= TEXT_STROKE_MAX * h && w <= TEXT_WIDE_MAX * h
+        };
+        let near = |a: usize, b: usize| {
+            let ((ca, sa), (cb, sb)) = (info[a], info[b]);
+            let ([ua, va], [ub, vb]) = (ext[a], ext[b]);
+            let (ha, hb) = (len(va), len(vb));
+            let overlap = va.1.min(vb.1) - va.0.max(vb.0);
+            let gap = (ub.0 - ua.1).max(ua.0 - ub.1);
+            ca == cb
+                && sa.max(sb) <= TEXT_STROKE_RATIO * sa.min(sb).max(1e-9)
+                && overlap >= TEXT_OVERLAP * ha.min(hb)
+                && ha.max(hb) <= TEXT_HEIGHT_RATIO * ha.min(hb)
+                && gap <= TEXT_GAP * ha.max(hb)
+        };
+        let live: Vec<usize> = (0..n).filter(|&k| letter(k)).collect();
+        let mut parent: Vec<usize> = (0..n).collect();
+        let root = |parent: &mut Vec<usize>, mut k: usize| {
+            while parent[k] != k {
+                parent[k] = parent[parent[k]];
+                k = parent[k];
+            }
+            k
+        };
+        for (x, &a) in live.iter().enumerate() {
+            for &b in &live[x + 1..] {
+                if near(a, b) {
+                    let (ra, rb) = (root(&mut parent, a), root(&mut parent, b));
+                    parent[ra] = rb;
+                }
+            }
+        }
+        let mut groups: HashMap<usize, Vec<usize>> = HashMap::new();
+        for &k in &live {
+            let r = root(&mut parent, k);
+            groups.entry(r).or_default().push(k);
+        }
+        for mut chain in groups.into_values().filter(|c| c.len() >= TEXT_SLANT_LETTERS) {
+            let wide = chain
+                .iter()
+                .map(|&k| len(ext[k][0]) / len(ext[k][1]).max(1e-9))
+                .sum::<f64>()
+                / chain.len() as f64;
+            if wide < TEXT_WIDE_MIN {
+                continue;
+            }
+            // The centers in the frame, and the straight line of least
+            // squares through them.
+            let cs: Vec<(f64, f64)> = chain
+                .iter()
+                .map(|&k| ((ext[k][0].0 + ext[k][0].1) / 2.0, (ext[k][1].0 + ext[k][1].1) / 2.0))
+                .collect();
+            let m = cs.len() as f64;
+            let (mx, my) = cs.iter().fold((0.0, 0.0), |(x, y), c| (x + c.0 / m, y + c.1 / m));
+            let (sxx, sxy) = cs.iter().fold((0.0, 0.0), |(a, b), c| {
+                (a + (c.0 - mx) * (c.0 - mx), b + (c.0 - mx) * (c.1 - my))
+            });
+            let slope = if sxx > 1e-12 { sxy / sxx } else { 0.0 };
+            let mut hs: Vec<f64> = chain.iter().map(|&k| len(ext[k][1])).collect();
+            hs.sort_by(f64::total_cmp);
+            let h = hs[hs.len() / 2];
+            let fit = cs
+                .iter()
+                .map(|c| (c.1 - my - slope * (c.0 - mx)).abs())
+                .fold(0.0, f64::max)
+                / h;
+            // The line goes along the frame (hatching across it is in
+            // a line too, at the turn of a frame).
+            if fit <= TEXT_SLANT_FIT && slope.abs() <= math::tan(TEXT_SLANT_STEP.to_radians()) {
+                chain.sort_unstable();
+                found.push((chain, step.abs(), fit));
+            }
+        }
+    }
+    found.sort_by(|a, b| {
+        b.0.len()
+            .cmp(&a.0.len())
+            .then(a.1.cmp(&b.1))
+            .then(a.2.total_cmp(&b.2))
+            .then(a.0.cmp(&b.0))
+    });
+    let mut used = vec![false; n];
+    let mut out = Vec::new();
+    for (chain, ..) in found {
+        if chain.iter().all(|&k| !used[k]) {
+            for &k in &chain {
+                used[k] = true;
+            }
+            out.push(chain);
+        }
     }
     out
 }
@@ -2252,6 +2463,32 @@ mod tests {
         let r = flat(140, 40, |x, y| block_letters(x, y, 10, 8).then_some(black));
         assert_eq!(letters_of(&r, &spec), [5]);
         assert!(letters_of(&r, &narrow).is_empty());
+    }
+
+    #[test]
+    fn a_line_at_a_slant_is_text() {
+        // ADR 0203. The five block letters on a line 35° up to the right:
+        // the boxes of two neighbors overlap too little in height for a
+        // line, and they were runs of line art.
+        let black = [10, 10, 10];
+        let spec = SmartSpec::default();
+        let turned = |deg: f64, f: &dyn Fn(u32, u32) -> bool| {
+            let (s, c) = (deg.to_radians().sin(), deg.to_radians().cos());
+            flat(180, 140, |x, y| {
+                // The point in the frame of the letters (turned back about
+                // the middle of the picture).
+                let (dx, dy) = (f64::from(x) - 90.0, f64::from(y) - 70.0);
+                let (u, v) = (c * dx - s * dy + 70.0, s * dx + c * dy + 20.0);
+                (u >= 0.0 && v >= 0.0 && f(u as u32, v as u32)).then_some(black)
+            })
+        };
+        let letters = |x: u32, y: u32| block_letters(x, y, 10, 8);
+        assert_eq!(letters_of(&turned(35.0, &letters), &spec), [5]);
+        // Hatching at the same slant: narrow strokes, not letters.
+        let hatch = |x: u32, y: u32| (8..32).contains(&y) && (10..130).contains(&x) && x % 14 < 4;
+        assert!(letters_of(&turned(35.0, &hatch), &spec).is_empty());
+        // A slope steeper than 45° is not a line of text.
+        assert!(letters_of(&turned(60.0, &letters), &spec).is_empty());
     }
 
     #[test]
