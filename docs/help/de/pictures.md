@@ -221,7 +221,10 @@ anhäuft, zwei Farben, die fast gleich sind, und ein Garn, das fast die
 Farbe des Stoffs hat (**Farbe > Stofffarbe**; ohne Stofffarbe: fast
 weiß). Ein solches Garn ist wenig zu sehen; seine Schaltfläche lässt die
 Farbe weg, sodass dort der Stoff zu sehen ist. Das Bild des Ergebnisses
-zeigt die Stiche auf der Stofffarbe. Eine Prüfung kann eine
+zeigt die Stiche auf der Stofffarbe. Legen Sie hier die **Stofffarbe**
+für das Kleidungsstück des Designs fest (ein dunkles Hemd): Das Bild und
+die Prüfungen verwenden sie, und **Fertig** gibt sie dem Design. **Nicht
+festgelegt** geht zurück zu keiner Stofffarbe. Eine Prüfung kann eine
 Schaltfläche haben, die die Einstellungen ändert, um das Problem zu
 beheben. Bei vielen Fadenschnitten entfernt die Schaltfläche die kleinen
 Flächen (kleiner als **Kleine Flächen unter**), wenn es viele gibt: Jede

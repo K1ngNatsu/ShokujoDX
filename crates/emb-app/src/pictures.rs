@@ -709,6 +709,24 @@ fn scenes() -> Vec<Scene> {
         });
         st.open_wizard();
     }));
+    // The Finish step, with the fabric color (ADR 0204).
+    v.push(Scene::new("picture to design finish", View::Windows, |st, _| {
+        let data = crate::product_photo::tests::shirt_png();
+        let size = image::load_from_memory(&data).map_or((1, 1), |i| (i.width(), i.height()));
+        st.doc.edit("Add backdrop", |d| {
+            d.backdrop = Some(emb_model::Backdrop::new(
+                "picture",
+                data,
+                size,
+                emb_geom::Point::ZERO,
+                80.0,
+            ));
+        });
+        st.open_wizard();
+        if let Some(w) = st.wizard.as_mut() {
+            w.step = crate::wizard::Step::Finish;
+        }
+    }));
     v.push(Scene::new("lettering window", View::Windows, |st, _| {
         let font = st.letter_font.clone();
         let dialog = crate::lettering::LetteringDialog::new(emb_geom::Point::ZERO, "Name", font, 12.0);

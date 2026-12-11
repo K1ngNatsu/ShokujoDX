@@ -1244,10 +1244,10 @@ impl Work {
         ))
     }
 
-    /// The key of the checks: the objects and the units of the program (the
-    /// texts of the checks are in them).
+    /// The key of the checks: the objects, the fabric color and the units
+    /// of the program (the texts of the checks are in them).
     fn checks_key(&self, current: &CurrentProperties) -> u64 {
-        hash((self.objects_key(current), crate::workspace::units()))
+        hash((self.objects_key(current), self.fabric, crate::workspace::units()))
     }
 
     /// The color-area objects (made again when a setting changes).
@@ -1351,10 +1351,11 @@ impl Work {
         match step {
             Step::Simplify => hash(("reduced", self.reduce_key())),
             Step::Colors | Step::Stitches => hash(("merged", self.reduce_key(), format!("{:?}", self.choices))),
+            // The stitches show on the fabric color.
             _ => match self.make {
-                Make::Areas => hash(("result", self.objects_key(current))),
-                Make::Photo => hash(("result", self.photo_key())),
-                Make::Cross => hash(("result", self.cross_key())),
+                Make::Areas => hash(("result", self.objects_key(current), self.fabric)),
+                Make::Photo => hash(("result", self.photo_key(), self.fabric)),
+                Make::Cross => hash(("result", self.cross_key(), self.fabric)),
             },
         }
     }
@@ -1739,7 +1740,7 @@ impl AppState {
             return 0;
         }
         let chart: Option<ThreadChart> = self.charts.get(self.chart_index).cloned();
-        let (group, hide, areas) = (w.group, w.hide_backdrop, w.make == Make::Areas);
+        let (group, hide, areas, fabric) = (w.group, w.hide_backdrop, w.make == Make::Areas, w.fabric);
         // The areas take the threads that the Colors step shows: two
         // different colors get two threads (ADR 0193).
         let picked: std::collections::HashMap<Rgb, usize> = match (&chart, areas) {
@@ -1815,6 +1816,8 @@ impl AppState {
             if hide && let Some(b) = d.backdrop.as_mut() {
                 b.visible = false;
             }
+            // The fabric color of the Finish step (ADR 0204).
+            d.background = fabric;
             ids
         });
         self.show_vectors = true;
@@ -2658,6 +2661,29 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                 }
             }
             ui.weak(tr("The picture shows the stitches. Go back to change a step."));
+            // The fabric color of the design (ADR 0204): the picture shows
+            // the stitches on it, the checks use it, and Finish gives it to
+            // the design.
+            ui.horizontal(|ui| {
+                ui.label(tr("Fabric color"));
+                let f = w.fabric.unwrap_or(WHITE);
+                let mut c = [f.0, f.1, f.2];
+                let resp = ui.color_edit_button_srgb(&mut c).on_hover_text(tr(
+                    "The color of the garment: the picture shows the stitches on it, and the checks find threads of almost this color. Finish gives it to the design.",
+                ));
+                if crate::a11y::named(resp, tr("Fabric color")).changed() {
+                    w.fabric = Some(Rgb(c[0], c[1], c[2]));
+                }
+                if w.fabric.is_none() {
+                    ui.weak(tr("Not set: white"));
+                } else if ui
+                    .small_button(tr("Not set"))
+                    .on_hover_text(tr("The design has no fabric color, as before."))
+                    .clicked()
+                {
+                    w.fabric = None;
+                }
+            });
             if let Some(checks) = w.ready_checks(current) {
                 ui.add_space(6.0);
                 if checks.is_empty() {
@@ -3217,6 +3243,15 @@ mod tests {
         assert!(found[0].0.contains("color of the fabric"), "{}", found[0].0);
         let Fix::LeaveOut(a) = found[0].1 else { unreachable!() };
         assert_ne!(a, white);
+        // A fabric color of the Finish step alone makes the checks again
+        // (ADR 0204), and Finish gives it to the design.
+        w.fabric = Some(Rgb(250, 250, 250));
+        let found = fabric_check(&mut w);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].1, Fix::LeaveOut(white));
+        assert!(found[0].0.contains("color of the fabric"), "{}", found[0].0);
+        assert!(h.st.finish_wizard(&mut w) > 0);
+        assert_eq!(h.st.doc.design().background, Some(Rgb(250, 250, 250)));
     }
 
     #[test]

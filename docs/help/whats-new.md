@@ -119,6 +119,12 @@ slant of up to 45° (a banner that goes up or down) and sews it as
 lettering. Hatching at a slant (parallel strokes) stays line art; before,
 it could become lettering.
 
+**The fabric color in Picture to Design.** The **Finish** step of
+**Picture to Design** has a **Fabric color**: the picture of the result
+shows the stitches on it, the check for thread of the fabric color uses
+it, and **Finish** gives it to the design. A white area for a dark shirt
+no longer gets the check for white fabric.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.

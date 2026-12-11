@@ -127,6 +127,12 @@ Neigung bis 45° (ein Banner, das nach oben oder unten geht) und stickt
 sie als Schrift. Schraffuren mit Neigung (parallele Striche) bleiben
 Strichzeichnung; vorher konnten sie Schrift werden.
 
+**Die Stofffarbe in Bild zu Design.** Der Schritt **Fertig** von **Bild
+zu Design** hat eine **Stofffarbe**: Das Bild des Ergebnisses zeigt die
+Stiche darauf, die Prüfung für Garn in der Stofffarbe verwendet sie, und
+**Fertig** gibt sie dem Design. Eine weiße Fläche für ein dunkles Hemd
+bekommt die Prüfung für weißen Stoff nicht mehr.
+
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
 Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten

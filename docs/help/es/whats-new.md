@@ -125,6 +125,12 @@ inclinada hasta 45° (una banda que sube o baja) y la borda como letras.
 Un rayado inclinado (trazos paralelos) sigue siendo dibujo de líneas;
 antes podía pasar a ser letras.
 
+**El color de la tela en Imagen a diseño.** El paso **Terminar** de
+**Imagen a diseño** tiene un **Color de la tela**: la imagen del
+resultado muestra las puntadas sobre él, la comprobación del hilo del
+color de la tela lo usa, y **Terminar** lo da al diseño. Un área blanca
+para una camisa oscura ya no recibe la comprobación de tela blanca.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.

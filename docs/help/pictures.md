@@ -199,7 +199,10 @@ that are almost the same, and a thread of almost the color of the
 fabric (**Color > Fabric Color**; with no fabric color, almost white).
 Such a thread shows little; its button leaves the color out, so the
 fabric shows there. The picture of the result shows the stitches on the
-fabric color. A check can have a button that changes the
+fabric color. Set **Fabric color** here for the garment of the design (a
+dark shirt): the picture and the checks use it, and **Finish** gives it
+to the design. **Not set** goes back to no fabric color. A check can
+have a button that changes the
 settings to fix it. For many trims, the button removes the small areas
 (smaller than **Small areas under**) if there are many: each small area
 sews apart, with its trims. For a picture with text, the wizard does not
