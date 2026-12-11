@@ -176,6 +176,13 @@ the lines meet at the joints and corners and sew as one network
 **Branching** or **Redwork** line with a bean stitch now sews the bean
 stitch.
 
+**Fewer trims in large satin areas.** **Convert to Satin** (and the
+satin areas of **Picture to Design**) sews the columns of a shape with the
+travel under the columns that sew later. Where no such column is on the
+way, the needle now goes along the edge of a column sewn before it, 0.3 mm
+in from the edge, where its stitches turn. Before, it made a trim. A busy
+drawing has 8 fewer trims, and a logo with large areas 9 fewer.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.

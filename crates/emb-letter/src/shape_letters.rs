@@ -954,7 +954,7 @@ fn letter_from(found: &FoundLetter, cap: f64, strokes: &InUnits, joins: &Joins) 
     let columns = if strokes.shapes.strokes.satins.is_empty() {
         Vec::new()
     } else {
-        columns_in(found, cap, strokes, joins)
+        columns_in(found, cap, strokes, joins, 0.0).0
     };
     ShapeLetter {
         at: found.at,
@@ -976,14 +976,30 @@ pub(crate) fn convert_columns(found: &FoundLetter, cap: f64, min_cover: f64, mos
     if s.satins.is_empty() || s.coverage < min_cover || s.satins.len() > most {
         return None;
     }
-    let columns = columns_in(found, cap, &strokes, &Joins::default());
+    // A shape of many strokes (the hair of a drawing) can have no way
+    // under the parts that are not sewn: where the route has a trim, a run
+    // along the edges of the sewn columns (ADR 0214).
+    let (columns, _) = columns_in(found, cap, &strokes, &Joins::default(), SEWN_EDGE_MM);
     (!columns.is_empty()).then_some(columns)
 }
 
+/// A travel run of Convert to Satin can go along the edge of a column
+/// sewn before it, at most this far in from the edge, mm (ADR 0214): where
+/// the satin stitches turn.
+const SEWN_EDGE_MM: f64 = 0.3;
+
 /// The columns of the strokes `strokes` of `found`: the ends to the corners
 /// of the outline and the route with the joins `joins` (in the letter
-/// frame), in mm in the letter frame.
-fn columns_in(found: &FoundLetter, cap: f64, strokes: &InUnits, joins: &Joins) -> Vec<ObjectKind> {
+/// frame), in mm in the letter frame, and the trims of the route. With
+/// `sewn_edge_mm`, a travel run can go along the edge of a sewn column
+/// (`route::LetterJoins::sewn_edge`).
+fn columns_in(
+    found: &FoundLetter,
+    cap: f64,
+    strokes: &InUnits,
+    joins: &Joins,
+    sewn_edge_mm: f64,
+) -> (Vec<ObjectKind>, usize) {
     let (shapes, in_units, u) = (&strokes.shapes, &strokes.rings, strokes.u);
     let base = Point::new(0.0, found.baseline);
     // The ends and the route at the capital height of the embroidery fonts.
@@ -1023,11 +1039,12 @@ fn columns_in(found: &FoundLetter, cap: f64, strokes: &InUnits, joins: &Joins) -
             )
         }),
         thin: crate::glyph::AUTO_MIN_SATIN_MM * to_route,
+        sewn_edge: sewn_edge_mm * to_route,
     };
     // The cuts of the letter on threads too: the letters are on threads,
     // but a letter of many parts can be the last one, alone (ADR 0207).
     let threads = crate::route::threads();
-    let (routed, _) =
+    let (routed, found_route) =
         crate::route::route_with_splits_joined(&emb, DESIGN_CAP_MM, Some(&outline), threads, &letter_joins);
     // Back to mm, in the letter frame.
     let k = cap / DESIGN_CAP_MM;
@@ -1036,7 +1053,7 @@ fn columns_in(found: &FoundLetter, cap: f64, strokes: &InUnits, joins: &Joins) -
     for p in &mut columns {
         p.transform(&down);
     }
-    columns
+    (columns, found_route.trims)
 }
 
 /// The letters of lettering from shapes for the layout

@@ -193,6 +193,15 @@ Fadenschnitte weniger. Eine Linie mit **Verzweigung** näht einen Ring
 einmal herum, und eine Linie mit **Verzweigung** oder **Redwork** und
 Bohnenstich näht jetzt den Bohnenstich.
 
+**Weniger Fadenschnitte in großen Satinflächen.** **In Satin
+umwandeln** (und die Satinflächen von **Bild zu Design**) näht die Säulen
+einer Form mit den Verbindungsstichen unter den Säulen, die später genäht
+werden. Wo keine solche Säule auf dem Weg liegt, geht die Nadel jetzt am
+Rand einer Säule entlang, die vorher genäht wurde, 0,3 mm innen, wo ihre
+Stiche wenden. Vorher gab es dort einen Fadenschnitt. Eine volle
+Zeichnung hat 8 Fadenschnitte weniger, ein Logo mit großen Flächen 9
+weniger.
+
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
 Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten

@@ -188,6 +188,14 @@ Un dibujo con muchos detalles tiene 17 cortes menos. Una línea en
 **Ramificación** o **Redwork** con puntada triple ahora cose la puntada
 triple.
 
+**Menos cortes en las áreas grandes de satén.** **Convertir en satén**
+(y las áreas de satén de **Imagen a diseño**) cose las columnas de una
+forma con el desplazamiento bajo las columnas que se cosen después. Donde
+no hay tal columna en el camino, la aguja ahora va por el borde de una
+columna cosida antes, 0,3 mm hacia dentro, donde sus puntadas giran.
+Antes hacía un corte. Un dibujo con muchos detalles tiene 8 cortes menos,
+y un logotipo con áreas grandes 9 menos.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.
