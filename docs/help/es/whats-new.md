@@ -27,7 +27,8 @@ refuerzo muestra su forma, y más refuerzo da lados más redondos.
 **A satén para formas de varios trazos.** Una forma que una sola columna
 no cose bien (una cinta con un lazo, un trazo con un gancho) se convierte
 en una columna para cada uno de sus trazos, en un orden con pocos cortes.
-Antes, quedaba como relleno.
+Antes, quedaba como relleno. Trabaja en segundo plano: cuando tarda más de
+un momento, una ventana muestra el progreso, con un botón **Parada**.
 
 **Reconocer objetos encuentra más rellenos.** En un archivo de máquina,
 las filas cortas de un relleno (una o dos puntadas cada una, como un

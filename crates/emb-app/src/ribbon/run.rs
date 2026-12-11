@@ -80,6 +80,8 @@ impl AppState {
             Cmd::SelectAtCursor | Cmd::CenterAtCursor => self.cursor.is_some(),
             Cmd::RemoveHoles | Cmd::FillHoles => s.holes,
             Cmd::ContinueLine => s.single_line,
+            // One Convert to Satin at a time (it runs on a thread).
+            Cmd::Convert(_) if self.convert_job.is_some() => false,
             Cmd::Convert(to) => {
                 // Fills, satin columns and lines are made again from their
                 // shapes (`emb_model::vector::rebuild`).

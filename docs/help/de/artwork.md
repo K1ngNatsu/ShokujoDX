@@ -58,7 +58,9 @@ Wählen Sie Vektoren aus, dann:
   Strich, in einer Reihenfolge mit wenigen Fadenschnitten. Andere Formen
   bekommen eine Füllung mit der Stichart Satin. Kein Stich geht aus der Form hinaus oder über einen
   anderen Teil von ihr. Eine Linie wird zu einer Satinsäule entlang der
-  Linie.
+  Linie. Wenn es länger als einen Moment dauert, zeigt ein Fenster den
+  Fortschritt, mit einer Schaltfläche **Stopp**, die die Objekte so lässt,
+  wie sie sind.
 - **Zu Umriss**: Alle Pfade werden zu einer Steppstichlinie.
 
 Die drei Befehle machen auch eine Füllung, eine Satinsäule oder eine

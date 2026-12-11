@@ -59,7 +59,8 @@ Seleccione vectores, y después:
   orden con pocos cortes. Las demás formas reciben un relleno con el tipo
   de puntada satén. Ninguna puntada sale de la forma ni pasa sobre otra
   parte de ella. Una línea pasa a ser una columna de satén a lo largo de
-  ella.
+  ella. Cuando tarda más de un momento, una ventana muestra el progreso,
+  con un botón **Parada** que deja los objetos como están.
 - **A contorno**: todos los trazados pasan a ser una línea de puntada
   recta.
 

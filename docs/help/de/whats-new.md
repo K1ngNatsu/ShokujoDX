@@ -27,7 +27,9 @@ Unterlage zeigt seine Form, und mehr Unterlage gibt rundere Seiten.
 **Zu Satin für Formen aus mehreren Strichen.** Eine Form, die eine Säule
 nicht gut stickt (ein Band mit einer Schleife, ein Strich mit einem
 Haken), wird eine Säule für jeden ihrer Striche, in einer Reihenfolge
-mit wenigen Fadenschnitten. Vorher blieb sie eine Füllung.
+mit wenigen Fadenschnitten. Vorher blieb sie eine Füllung. Es arbeitet
+im Hintergrund: Wenn es länger als einen Moment dauert, zeigt ein Fenster
+den Fortschritt, mit einer Schaltfläche **Stopp**.
 
 **Objekte erkennen findet mehr Füllungen.** In einer Maschinendatei
 werden die kurzen Reihen einer Füllung (je ein oder zwei Stiche, wie bei

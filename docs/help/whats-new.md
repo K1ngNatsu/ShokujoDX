@@ -27,7 +27,8 @@ underlay gives rounder sides.
 **Convert to Satin for shapes of more strokes.** A shape that one column
 does not sew well (a ribbon with a bow, a stroke with a hook) becomes a
 column for each of its strokes, in an order with few trims. Before, it
-stayed a fill.
+stayed a fill. It works in the background: when it takes more than a
+moment, a window shows how far it is, with a **Stop** button.
 
 **Recognize Objects finds more fills.** In a machine file, the short rows
 of a fill (one or two stitches each, as a satin has) become a fill when

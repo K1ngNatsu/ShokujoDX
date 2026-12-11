@@ -3,20 +3,28 @@
 //! back), import of SVG paths as vectors, and the export of the object
 //! outlines as SVG.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+
 use crate::workspace::Length;
 use eframe::egui::{self, Pos2, Rect, Shape, Stroke};
 use emb_geom::Path;
 use emb_letter::satin_columns::convert;
 use emb_model::vector::{from_vector, rebuild, to_vector};
-use emb_model::{ConvertTo, ObjectId, ObjectKind, Rgb, VectorStyle};
+use emb_model::{ConvertTo, CurrentProperties, DesignObject, ObjectId, ObjectKind, Rgb, VectorStyle};
 
 use crate::app::AppState;
 use crate::canvas::color32;
 use crate::file::Notice;
-use crate::i18n::tr;
+use crate::i18n::{fill, tr};
 
 /// How strong dimmed vectors show (View > Dim vectors).
 const DIM: f32 = 0.35;
+
+/// The window of a Convert to Satin that runs shows after this time, in
+/// seconds: a short conversion shows no window.
+const JOB_WINDOW_AFTER_S: f64 = 0.3;
 
 /// Draws the vector objects under the stitches: the fill (even-odd) and
 /// the stroke at its real width.
@@ -152,6 +160,82 @@ pub enum ArtworkImport {
     Vectors,
 }
 
+/// The new kinds of `kind` for Convert to `to` (`None`: it stays). A linked
+/// object changes in place, so its link stays: one object for one, with no
+/// columns of strokes (`Design::convert_linked`; the audit of P24: more
+/// columns stopped the whole command).
+fn converted(
+    kind: &ObjectKind,
+    linked: bool,
+    to: ConvertTo,
+    current: &CurrentProperties,
+    width: f64,
+) -> Option<Vec<ObjectKind>> {
+    if linked {
+        one_for_one(kind, to, current, width).map(|k| vec![k])
+    } else {
+        convert(kind, to, current, width)
+    }
+}
+
+/// The one new kind of `kind` for Convert to `to`, or `None` if Convert
+/// makes more than one or none.
+fn one_for_one(kind: &ObjectKind, to: ConvertTo, current: &CurrentProperties, width: f64) -> Option<ObjectKind> {
+    let mut v = match kind {
+        ObjectKind::Vector { path, .. } => from_vector(path, to, current, width),
+        k => rebuild(k, to, current)?,
+    };
+    (v.len() == 1).then(|| v.remove(0))
+}
+
+/// An object that Convert changes: the object as it was when Convert
+/// started, whether it is linked, and the color of a vector.
+#[derive(Clone)]
+struct Todo {
+    object: Arc<DesignObject>,
+    linked: bool,
+    color: Option<Rgb>,
+}
+
+/// What Convert gives for each object, in the order of its list: the new
+/// kinds (`None`: the object stays).
+type Made = Vec<Option<Vec<ObjectKind>>>;
+
+/// The settings of a Convert, from when it started.
+struct Setup {
+    to: ConvertTo,
+    current: CurrentProperties,
+    width: f64,
+    /// The selected sketches that made their own objects.
+    sketches: usize,
+    /// The selection had fills (for the message when nothing is made).
+    fills: bool,
+}
+
+/// A Convert to Satin that runs on a thread (ADR 0189, amendment of
+/// 2026-12-11). The columns of the strokes of a shape take up to 0.1 s,
+/// so many shapes stopped the screen; a window shows the progress and a
+/// Stop button.
+pub struct ConvertJob {
+    /// The design (tab) of the objects: the result goes only there.
+    doc_id: u64,
+    setup: Setup,
+    todo: Vec<Todo>,
+    /// The objects that are done.
+    done: Arc<AtomicUsize>,
+    stop: Arc<AtomicBool>,
+    /// The time (egui) from which the window shows.
+    window_from: Option<f64>,
+    result: Receiver<Option<Made>>,
+}
+
+impl ConvertJob {
+    /// Stops the job: the objects stay as they are.
+    pub fn stop(&self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
 impl AppState {
     /// Makes embroidery objects from the selected vectors, in their place
     /// in the sew order. The new objects take the thread nearest to the
@@ -159,47 +243,151 @@ impl AppState {
     /// from their shapes as the new kind, in their thread
     /// (`emb_model::vector::rebuild`). For Satin, a shape that one column
     /// does not sew well becomes a column for each of its strokes
-    /// (`emb_letter::satin_columns`, P24 Milestone 4). One undo step.
+    /// (`emb_letter::satin_columns`, P24 Milestone 4): that runs on a thread
+    /// (`ConvertJob`, `poll_convert_job`). One undo step.
     pub fn convert_vectors(&mut self, to: ConvertTo) {
+        if let Some(job) = &self.convert_job {
+            if job.doc_id == self.doc_id {
+                self.message = tr("Convert to Satin is working. Wait for it, or click Stop.").into();
+            } else {
+                self.message = tr("Convert to Satin is working on another design tab.").into();
+            }
+            return;
+        }
         let ids = self.sel();
         // Selected sketches make embroidery of their regions or curves,
         // linked to them (as in sketch mode; v0.3 plan, sketch updates).
         let sketches = self.convert_sketches(to);
+        let fills = self.selected_count(|k| matches!(k, ObjectKind::Fill { .. })) > 0;
         let design = self.doc.design();
-        let current = design.current.clone();
-        let width = self.settings.defaults.column_width_mm;
-        // A linked object changes in place, so its link stays: one object
-        // for one, with no columns of strokes (`Design::convert_linked`; the
-        // audit of P24: more columns stopped the whole command).
-        let one_current = current.clone();
-        let one = move |k: &ObjectKind| {
-            let mut v = match k {
-                ObjectKind::Vector { path, .. } => from_vector(path, to, &one_current, width),
-                k => rebuild(k, to, &one_current)?,
-            };
-            (v.len() == 1).then(|| v.remove(0))
+        let todo: Vec<Todo> = ids
+            .into_iter()
+            .filter_map(|id| design.objects().iter().find(|o| o.id == id))
+            .filter_map(|o| {
+                let color = match &o.kind {
+                    ObjectKind::Vector { style, .. } => to.color(style),
+                    // The objects made from a sketch follow it (ADR 0076),
+                    // and a selected sketch makes its own objects above.
+                    _ if sketches > 0 || design.sketch_for(o.id).is_some() => return None,
+                    _ => None,
+                };
+                Some(Todo {
+                    object: o.clone(),
+                    linked: design.is_linked(o.id),
+                    color,
+                })
+            })
+            .collect();
+        let setup = Setup {
+            to,
+            current: design.current.clone(),
+            width: self.settings.defaults.column_width_mm,
+            sketches,
+            fills,
         };
-        let kinds_of = |o: &emb_model::DesignObject| {
-            if design.is_linked(o.id) {
-                one(&o.kind).map(|k| vec![k])
-            } else {
-                convert(&o.kind, to, &current, width)
+        if to == ConvertTo::Satin && !todo.is_empty() {
+            // The columns of strokes take time: on a thread, with Stop.
+            let (tx, rx) = channel();
+            let done = Arc::new(AtomicUsize::new(0));
+            let stop = Arc::new(AtomicBool::new(false));
+            let (work, current, width) = (todo.clone(), setup.current.clone(), setup.width);
+            let (n, s) = (done.clone(), stop.clone());
+            std::thread::spawn(move || {
+                let mut made = Vec::with_capacity(work.len());
+                for t in &work {
+                    if s.load(Ordering::Relaxed) {
+                        tx.send(None).ok();
+                        return;
+                    }
+                    made.push(converted(&t.object.kind, t.linked, to, &current, width));
+                    n.fetch_add(1, Ordering::Relaxed);
+                }
+                tx.send(Some(made)).ok();
+            });
+            self.convert_job = Some(ConvertJob {
+                doc_id: self.doc_id,
+                setup,
+                todo,
+                done,
+                stop,
+                window_from: None,
+                result: rx,
+            });
+            return;
+        }
+        let made = todo
+            .iter()
+            .map(|t| converted(&t.object.kind, t.linked, to, &setup.current, setup.width))
+            .collect();
+        self.finish_convert(setup, todo, made);
+    }
+
+    /// Takes the result of a Convert to Satin that runs when it is there
+    /// (with `wait`, waits for it). Returns `true` while it runs.
+    pub fn poll_convert_job(&mut self, wait: bool) -> bool {
+        let Some(job) = &self.convert_job else {
+            return false;
+        };
+        // The job of another tab waits for its tab; the job of a closed tab
+        // stops.
+        if job.doc_id != self.doc_id {
+            if !self.tabs.iter().flatten().any(|s| s.doc_id == job.doc_id) {
+                job.stop();
+                self.convert_job = None;
+            }
+            return false;
+        }
+        // The Lettering window changes the design as one merged step while
+        // it is open: the result waits, so Cancel can still take it back.
+        if self.lettering_dialog.is_some() && !wait {
+            return true;
+        }
+        let made = if wait {
+            job.result.recv().ok()
+        } else {
+            match job.result.try_recv() {
+                Ok(m) => Some(m),
+                Err(TryRecvError::Empty) => return true,
+                Err(TryRecvError::Disconnected) => None,
             }
         };
-        let work: Vec<(ObjectId, Vec<ObjectKind>, Option<Rgb>)> = ids
+        let Some(job) = self.convert_job.take() else {
+            return false;
+        };
+        let Some(made) = made.flatten() else {
+            self.message = tr("Convert to Satin stopped. The objects did not change.").into();
+            return false;
+        };
+        // The objects must be as they were when the job started.
+        let d = self.doc.design();
+        if !job
+            .todo
+            .iter()
+            .all(|t| d.objects().iter().any(|o| Arc::ptr_eq(o, &t.object)))
+        {
+            self.message = tr("The objects changed while Convert to Satin worked. Use it again.").into();
+            return false;
+        }
+        self.finish_convert(job.setup, job.todo, made);
+        false
+    }
+
+    /// Puts the new kinds of Convert in the places of their objects, as one
+    /// undo step.
+    fn finish_convert(&mut self, setup: Setup, todo: Vec<Todo>, made: Made) {
+        let Setup {
+            to,
+            current,
+            width,
+            sketches,
+            fills,
+        } = setup;
+        let work: Vec<(Todo, Vec<ObjectKind>)> = todo
             .into_iter()
-            .filter_map(|id| design.object(id))
-            .filter_map(|o| match &o.kind {
-                ObjectKind::Vector { style, .. } => kinds_of(o).map(|kinds| (o.id, kinds, to.color(style))),
-                // The objects made from a sketch follow it (ADR 0076), and
-                // a selected sketch makes its own objects above.
-                _ if sketches > 0 || design.sketch_for(o.id).is_some() => None,
-                _ => kinds_of(o).map(|kinds| (o.id, kinds, None)),
-            })
-            .filter(|(_, kinds, _)| !kinds.is_empty())
+            .zip(made)
+            .filter_map(|(t, kinds)| kinds.filter(|k| !k.is_empty()).map(|k| (t, k)))
             .collect();
         if work.is_empty() {
-            let fills = self.selected_count(|k| matches!(k, ObjectKind::Fill { .. })) > 0;
             if sketches == 0 && to == ConvertTo::Satin && fills {
                 self.message = tr(
                     "No satin column sews the selected fills well, so they stay as they are. The satin stitch type of a fill sews it at one angle.",
@@ -215,14 +403,15 @@ impl AppState {
             }
             return;
         }
-        let linked: Vec<ObjectId> = work.iter().map(|w| w.0).filter(|id| design.is_linked(*id)).collect();
+        let one = move |k: &ObjectKind| one_for_one(k, to, &current, width);
         let new = self.doc.try_edit(
-            crate::i18n::fill("Convert to {}", &[&crate::i18n::in_sentence(tr(to.name()))]),
+            fill("Convert to {}", &[&crate::i18n::in_sentence(tr(to.name()))]),
             |d| {
                 let mut new = Vec::new();
-                for (id, kinds, color) in work {
-                    let thread = color.map(|c| nearest_thread(d, c));
-                    if linked.contains(&id) {
+                for (t, kinds) in work {
+                    let id = t.object.id;
+                    let thread = t.color.map(|c| nearest_thread(d, c));
+                    if t.linked {
                         d.convert_linked(id, thread, &one)?;
                         new.push(id);
                         continue;
@@ -433,6 +622,47 @@ pub(crate) fn nearest_thread(d: &mut emb_model::Design, c: Rgb) -> emb_model::Th
     }
 }
 
+/// The window of a Convert to Satin that runs: the progress and Stop. It
+/// shows when the job takes more than [`JOB_WINDOW_AFTER_S`].
+pub fn convert_window(ctx: &egui::Context, st: &mut AppState) {
+    if !st.poll_convert_job(false) {
+        return;
+    }
+    let Some(job) = &mut st.convert_job else {
+        return;
+    };
+    ctx.request_repaint_after(std::time::Duration::from_millis(100));
+    let now = ctx.input(|i| i.time);
+    if now < *job.window_from.get_or_insert(now + JOB_WINDOW_AFTER_S) {
+        return;
+    }
+    let (done, total) = (job.done.load(Ordering::Relaxed), job.todo.len());
+    let id = egui::Id::new("Convert to Satin");
+    let mut stop = false;
+    crate::dock::docked(
+        egui::Window::new(tr("Convert to Satin")).id(id),
+        ctx,
+        id,
+        st.canvas_rect,
+    )
+    .collapsible(false)
+    .resizable(false)
+    .show(ctx, |ui| {
+        ui.label(fill(
+            "Making the columns: {} of {} objects",
+            &[&done.min(total), &total],
+        ));
+        ui.add(egui::ProgressBar::new(done as f32 / total.max(1) as f32));
+        stop = ui
+            .button(tr("Stop"))
+            .on_hover_text(tr("Stop and keep the objects as they are."))
+            .clicked();
+    });
+    if stop {
+        job.stop();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -484,6 +714,7 @@ mod tests {
         // The line to a satin column, in the blue thread.
         h.st.selection.set(ids[1]);
         h.st.convert_vectors(ConvertTo::Satin);
+        assert!(!h.st.poll_convert_job(true));
         let d = h.st.doc.design();
         let col = d.object(h.st.selection.ids()[0]).unwrap();
         assert!(matches!(col.kind, ObjectKind::Satin { .. }));
@@ -531,6 +762,7 @@ mod tests {
         assert!(!h.st.can(crate::ribbon::Cmd::Convert(ConvertTo::Fill), &s));
         let steps = h.st.doc.undo_len();
         h.st.convert_vectors(ConvertTo::Satin);
+        assert!(!h.st.poll_convert_job(true));
         assert_eq!(h.st.doc.undo_len(), steps + 1);
         let d = h.st.doc.design();
         let col = d.object(h.st.selection.ids()[0]).unwrap();
@@ -540,6 +772,7 @@ mod tests {
         // A line does not become a satin (its outline type does that).
         h.st.selection.set(line);
         h.st.convert_vectors(ConvertTo::Satin);
+        assert!(!h.st.poll_convert_job(true));
         assert_eq!(h.st.doc.undo_len(), steps + 1);
         assert!(h.st.message.contains("Select vectors or fills"), "{}", h.st.message);
     }
@@ -577,6 +810,7 @@ mod tests {
         let start = h.st.doc.design().clone();
         h.st.selection.set(t_shape);
         h.st.convert_vectors(ConvertTo::Satin);
+        assert!(!h.st.poll_convert_job(true));
         let d = h.st.doc.design();
         let made = h.st.selection.ids();
         let columns = made
@@ -594,6 +828,76 @@ mod tests {
         );
         h.st.undo();
         assert!(h.st.doc.design().same_content(&start));
+    }
+
+    /// Convert to Satin runs on a thread (the audit of P24): Stop leaves the
+    /// objects as they are, a second Convert waits for the first, and a
+    /// result for objects that changed meanwhile is not used.
+    #[test]
+    fn convert_to_satin_runs_on_a_thread_and_stops() {
+        let mut h = Harness::empty();
+        // 30 shapes of a T: each one becomes the columns of its strokes.
+        let ts = h.st.doc.edit("Add", |d| {
+            let t = d.add_thread("Red", Rgb(200, 0, 0));
+            (0..30)
+                .map(|i| {
+                    let x = f64::from(i % 6) * 30.0;
+                    let y = f64::from(i / 6) * 30.0;
+                    let points: Vec<Point> = [
+                        (0.0, 0.0),
+                        (24.0, 0.0),
+                        (24.0, 4.0),
+                        (14.0, 4.0),
+                        (14.0, 24.0),
+                        (10.0, 24.0),
+                        (10.0, 4.0),
+                        (0.0, 4.0),
+                    ]
+                    .iter()
+                    .map(|&(px, py)| Point::new(x + px, y + py))
+                    .collect();
+                    d.add_object(
+                        t,
+                        ObjectKind::Fill {
+                            outer: Path::polygon(&points),
+                            holes: Vec::new(),
+                            params: Default::default(),
+                        },
+                    )
+                })
+                .collect::<Vec<_>>()
+        });
+        let start = h.st.doc.design().clone();
+        let steps = h.st.doc.undo_len();
+        h.st.selection.set_all(ts.clone());
+        h.st.convert_vectors(ConvertTo::Satin);
+        assert!(h.st.convert_job.is_some());
+        let s = crate::ribbon::SelInfo::of(&h.st);
+        assert!(
+            !h.st.can(crate::ribbon::Cmd::Convert(ConvertTo::Satin), &s),
+            "one at a time"
+        );
+        h.st.convert_job.as_ref().unwrap().stop();
+        assert!(!h.st.poll_convert_job(true));
+        assert!(h.st.convert_job.is_none());
+        assert!(h.st.message.contains("stopped"), "{}", h.st.message);
+        assert!(h.st.doc.design().same_content(&start));
+        assert_eq!(h.st.doc.undo_len(), steps, "no undo step");
+        // A change of the objects while it runs: the result is not used.
+        h.st.convert_vectors(ConvertTo::Satin);
+        h.st.doc.edit("Move", |d| {
+            d.transform_objects(&ts[..1], &emb_geom::Transform::translate(1.0, 0.0))
+        });
+        let moved = h.st.doc.design().clone();
+        assert!(!h.st.poll_convert_job(true));
+        assert!(h.st.message.contains("changed"), "{}", h.st.message);
+        assert!(h.st.doc.design().same_content(&moved));
+        // With no change, it ends as one undo step.
+        h.st.convert_vectors(ConvertTo::Satin);
+        assert!(!h.st.poll_convert_job(true));
+        let d = h.st.doc.design();
+        assert!(!d.objects().iter().any(|o| matches!(o.kind, ObjectKind::Fill { .. })));
+        assert_eq!(h.st.doc.undo_len(), steps + 2, "the move and the convert");
     }
 
     /// The audit of P24: a linked piece in the selection converts one object
@@ -638,6 +942,7 @@ mod tests {
         assert!(h.st.doc.design().is_linked(piece));
         h.st.selection.set_all(vec![piece, other]);
         h.st.convert_vectors(ConvertTo::Satin);
+        assert!(!h.st.poll_convert_job(true));
         let d = h.st.doc.design();
         assert!(d.is_linked(piece), "{}", h.st.message);
         assert!(
