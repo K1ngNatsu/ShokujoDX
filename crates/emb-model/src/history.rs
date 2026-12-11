@@ -192,6 +192,24 @@ impl Document {
         self.merge_key.as_ref() == Some(key)
     }
 
+    /// Takes back the edits with `key` while they merge: the design and its
+    /// state are as before the first of them, and the undo and redo steps
+    /// do not have them. For a drag that the user did not mean (one finger
+    /// that moved before a pinch, the audit of 2026-12-08). Returns `false`
+    /// and changes nothing if the last step is not theirs.
+    pub fn cancel_merge(&mut self, key: &MergeKey) -> bool {
+        if self.merge_key.as_ref() != Some(key) {
+            return false;
+        }
+        let Some(entry) = self.undo.pop() else {
+            return false;
+        };
+        self.merge_key = None;
+        self.design = entry.design;
+        self.state = entry.state;
+        true
+    }
+
     /// Stops merging only if the current merge has `key`. A panel uses this,
     /// so that it does not split a drag on the canvas into many steps.
     pub fn end_merge_of(&mut self, key: &MergeKey) {
@@ -468,6 +486,28 @@ mod tests {
         doc.undo();
         assert_eq!(stitch_len(&doc, id), 2.5);
         assert_eq!(doc.undo_label(), Some("Add line"));
+    }
+
+    #[test]
+    fn a_cancelled_merge_leaves_no_step() {
+        let (mut doc, id) = doc_with_object();
+        let (state, steps) = (doc.state_id(), doc.undo_len());
+        let key = MergeKey::new("drag");
+        // Not merging: nothing to take back.
+        assert!(!doc.cancel_merge(&key));
+        for v in [2.6, 2.8] {
+            doc.edit_merged("Stitch length", key.clone(), |d| set_stitch_len(d, id, v));
+        }
+        // Another key does not take back this merge.
+        assert!(!doc.cancel_merge(&MergeKey::new("other")));
+        assert!(doc.cancel_merge(&key));
+        assert_eq!(stitch_len(&doc, id), 2.5);
+        assert_eq!((doc.state_id(), doc.undo_len()), (state, steps));
+        assert!(!doc.can_redo(), "a redo does not bring the drag back");
+        assert_eq!(doc.undo_label(), Some("Add line"));
+        // The merge has stopped.
+        assert!(!doc.cancel_merge(&key));
+        assert_eq!(doc.undo_len(), steps);
     }
 
     #[test]

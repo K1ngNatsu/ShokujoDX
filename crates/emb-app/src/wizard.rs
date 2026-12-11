@@ -2318,8 +2318,7 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                 .add(
                     slider(&mut w.pixel_mm, 0.1..=3.0, tr("Detail (the size of a pixel)"))
                         .logarithmic(true)
-                        .fixed_decimals(2)
-                        .length(),
+                        .length_decimals(2),
                 )
                 .on_hover_text(tr("Smaller: more detail. Larger: simpler shapes, fewer small areas."))
                 .changed()
@@ -2489,22 +2488,14 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
             }
             ui.separator();
             let s = &mut w.spec;
-            ui.add(
-                slider(&mut s.overlap_mm, 0.0..=1.5, tr("Overlap"))
-                    .fixed_decimals(2)
-                    .length(),
-            )
-            .on_hover_text(tr(
-                "Fills grow by half of this, so colors that touch overlap and no fabric shows between them.",
-            ));
-            ui.add(
-                slider(&mut s.satin_max_mm, 1.0..=10.0, tr("Auto satin up to"))
-                    .fixed_decimals(1)
-                    .length(),
-            )
-            .on_hover_text(tr(
-                "Auto makes a satin of a long area narrower than this; other areas get a fill.",
-            ));
+            ui.add(slider(&mut s.overlap_mm, 0.0..=1.5, tr("Overlap")).length_decimals(2))
+                .on_hover_text(tr(
+                    "Fills grow by half of this, so colors that touch overlap and no fabric shows between them.",
+                ));
+            ui.add(slider(&mut s.satin_max_mm, 1.0..=10.0, tr("Auto satin up to")).length_decimals(1))
+                .on_hover_text(tr(
+                    "Auto makes a satin of a long area narrower than this; other areas get a fill.",
+                ));
             ui.add(slider(&mut s.layer_max_mm2, 0.0..=200.0, tr("Details on top up to")).fixed_decimals(0).area())
                 .on_hover_text(tr(
                     "A detail inside an area up to this size sews on top of the area, and the area has no hole there. 0: each detail is a hole.",
@@ -2538,7 +2529,7 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
             } else {
                 tr("Row spacing")
             };
-            ui.add(slider(&mut p.row_mm, 0.5..=4.0, spacing).fixed_decimals(2).length())
+            ui.add(slider(&mut p.row_mm, 0.5..=4.0, spacing).length_decimals(2))
                 .on_hover_text(tr("Smaller: more detail and more stitches."));
             if p.style != PhotoStyle::Scribble {
                 ui.add(slider(&mut p.angle_deg, -90.0..=90.0, tr("Row angle (°)")).fixed_decimals(0));

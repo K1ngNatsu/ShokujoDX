@@ -198,8 +198,7 @@ pub fn properties(
                 let r = ui.add(
                     crate::workspace::slider(v, range)
                         .clamping(egui::SliderClamping::Edits)
-                        .length()
-                        .fixed_decimals(2),
+                        .length_decimals(2),
                 );
                 if let Some((w, _)) = word {
                     ui.weak(format!("({})", w(*v)));

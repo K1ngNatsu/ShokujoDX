@@ -48,8 +48,7 @@ fn slider(
         let resp = ui.add(
             crate::workspace::slider(&mut v, range)
                 .clamping(egui::SliderClamping::Edits)
-                .unit(suffix)
-                .fixed_decimals(2),
+                .unit_decimals(suffix, 2),
         );
         if resp.changed() {
             st.doc.edit_merged(

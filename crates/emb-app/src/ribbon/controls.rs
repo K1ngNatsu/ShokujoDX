@@ -499,10 +499,12 @@ pub(super) fn machine_hoop(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
     let design = st.doc.design();
     let machine = design.machine.clone();
     let hoop = design.hoop.selection.clone();
+    // "Brand · name", as in the list (the audit of 2026-12-08: the closed
+    // box had no brand).
     let machine_name = machine
         .as_deref()
         .and_then(|id| st.machines.get(id))
-        .map(|m| m.name.clone())
+        .map(crate::my_machines::machine_label)
         .unwrap_or_else(|| tr("None").into());
     let hoop_name = match &hoop {
         HoopSelection::OpenField => tr("Open field").to_string(),
@@ -514,23 +516,31 @@ pub(super) fn machine_hoop(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
         .spacing([6.0, 4.0])
         .show(ui, |ui| {
             ui.label(tr("Machine"));
-            egui::ComboBox::from_id_salt("machine")
-                .selected_text(machine_name)
-                .width(220.0)
-                .show_ui(ui, |ui| {
-                    // In the order of brands and names, with the brand.
-                    for m in crate::my_machines::machine_menu(&st.machines) {
-                        if ui
-                            .selectable_label(
-                                machine.as_deref() == Some(m.id.as_str()),
-                                crate::my_machines::machine_label(m),
-                            )
-                            .clicked()
-                        {
-                            new_machine = Some(m.id.clone());
+            // The box stays 220 points wide: a longer text ends in "…",
+            // and the tooltip has all of it.
+            let inner = 220.0 - 2.0 * ui.spacing().button_padding.x;
+            ui.allocate_ui(egui::vec2(inner, ui.spacing().interact_size.y), |ui| {
+                egui::ComboBox::from_id_salt("machine")
+                    .selected_text(machine_name.clone())
+                    .width(220.0)
+                    .truncate()
+                    .show_ui(ui, |ui| {
+                        // In the order of brands and names, with the brand.
+                        for m in crate::my_machines::machine_menu(&st.machines) {
+                            if ui
+                                .selectable_label(
+                                    machine.as_deref() == Some(m.id.as_str()),
+                                    crate::my_machines::machine_label(m),
+                                )
+                                .clicked()
+                            {
+                                new_machine = Some(m.id.clone());
+                            }
                         }
-                    }
-                });
+                    })
+                    .response
+                    .on_hover_text(machine_name);
+            });
             ui.end_row();
             ui.label(tr("Hoop"));
             egui::ComboBox::from_id_salt("hoop")

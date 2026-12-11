@@ -212,11 +212,9 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         Some(t) => {
             if !st.touch_gesture {
                 st.touch_gesture = true;
-                // A drag of one finger before the second one: it ends here.
-                if st.drag.is_some() {
-                    let map = ViewMap::new(rect, st.view, st.doc.design());
-                    manipulate::end_drag(st, &map);
-                }
+                // A drag of one finger before the second one was the start
+                // of the pinch: take it back.
+                manipulate::cancel_drag(st);
             }
             st.view.pan_by(t.translation_delta);
             if t.zoom_delta != 1.0 {
@@ -1360,6 +1358,53 @@ mod tests {
         assert_eq!(h.center_of(id), object, "the object did not move");
         assert_eq!(h.st.doc.undo_len(), steps, "no undo step");
         assert!(h.st.drag.is_none() && !h.st.touch_gesture && h.st.touch_seen);
+    }
+
+    /// One finger moves an object, then a second finger comes: the move was
+    /// the start of a pinch, so the object goes back and no undo step stays
+    /// (the audit of 2026-12-08: the move stayed).
+    #[test]
+    fn a_second_finger_takes_back_the_drag_of_the_first() {
+        use crate::test_util::touch;
+        use egui::TouchPhase::{End, Move, Start};
+        let mut h = crate::test_util::Harness::new();
+        let id = h.id(0);
+        let object = h.center_of(id);
+        let steps = h.st.doc.undo_len();
+        let a = h.screen(object);
+        let button = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        h.frame(vec![egui::Event::PointerMoved(a), button(a, true), touch(0, Start, a)]);
+        // The first finger drags the object.
+        let mut p = a;
+        for _ in 0..6 {
+            p += Vec2::new(8.0, 0.0);
+            h.frame(vec![egui::Event::PointerMoved(p), touch(0, Move, p)]);
+        }
+        assert_ne!(h.center_of(id), object, "the drag moves the object");
+        assert!(h.st.drag.is_some());
+        // The second finger: egui starts the gesture in the frame after.
+        let b = p + Vec2::new(120.0, 0.0);
+        h.frame(vec![touch(0, Move, p), touch(1, Start, b)]);
+        h.frame(vec![touch(0, Move, p), touch(1, Move, b)]);
+        h.frame(vec![
+            egui::Event::PointerMoved(p + Vec2::new(0.0, 4.0)),
+            touch(0, Move, p + Vec2::new(0.0, 4.0)),
+            touch(1, Move, b + Vec2::new(0.0, 4.0)),
+        ]);
+        assert!(h.st.touch_gesture);
+        assert_eq!(h.center_of(id), object, "the object is back");
+        assert_eq!(h.st.doc.undo_len(), steps, "no undo step");
+        assert!(!h.st.doc.can_redo(), "a redo does not bring the move back");
+        h.frame(vec![touch(1, End, b)]);
+        h.frame(vec![button(p, false), touch(0, End, p), egui::Event::PointerGone]);
+        h.frame(vec![]);
+        assert_eq!(h.center_of(id), object);
+        assert_eq!(h.st.doc.undo_len(), steps);
     }
 
     #[test]

@@ -179,8 +179,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     crate::workspace::slider(&mut s.detail_mm, 0.1..=5.0)
                         .clamping(egui::SliderClamping::Edits)
                         .logarithmic(true)
-                        .length()
-                        .fixed_decimals(2),
+                        .length_decimals(2),
                 );
                 ui.end_row();
             });

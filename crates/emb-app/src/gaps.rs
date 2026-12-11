@@ -260,8 +260,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     crate::workspace::slider(&mut s.gap_mm, 0.1..=20.0)
                         .clamping(egui::SliderClamping::Edits)
                         .logarithmic(true)
-                        .length()
-                        .fixed_decimals(1),
+                        .length_decimals(1),
                 );
                 ui.end_row();
             });

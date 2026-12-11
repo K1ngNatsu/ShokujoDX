@@ -186,6 +186,13 @@ seine Stiche kreuzten sich. Dasselbe gilt für einen Rand von
 **Konturen** und für eine geschlossene Linie mit einer Säulenkontur.
 Seine Stiche drehen sich vor jeder Ecke nach und nach, und seine
 Einstellung **Eckendrehung** legt fest, wo die Drehung beginnt.
+Die **Größe** im **Schrift-Kiosk** behält eine Größe, die Sie in Zoll
+eingeben: vorher wurde 1 in zu 25 mm. Die anderen Schieberegler für
+Längen behalten einen eingegebenen Zoll auch. Das geschlossene Feld
+**Maschine** zeigt die Marke der Maschine, wie seine Liste. Auf einem
+Touchscreen verschiebt ein Zusammenziehen, das mit einer kleinen Bewegung
+eines Fingers beginnt, kein Objekt: der zweite Finger nimmt die Bewegung
+zurück.
 
 ## Version 0.7.1
 

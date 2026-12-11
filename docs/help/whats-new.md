@@ -172,6 +172,12 @@ from a picture; before, its edges were rough and its stitches crossed.
 The same is true for a border of **Offsets** and for a closed line with
 a column outline. Its stitches turn a little at a time before each
 corner, and its **Corner turn** setting sets where the turn starts.
+The **Size** of the **Lettering Kiosk** keeps a size that you type in
+inches: before, 1 in became 25 mm. The other sliders of lengths also keep
+a typed inch. The closed **Machine** box shows the brand of the machine,
+as its list does. On a touch screen, a pinch that starts with a small move
+of one finger does not move an object: the second finger takes the move
+back.
 
 ## Version 0.7.1
 

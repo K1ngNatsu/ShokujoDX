@@ -1915,8 +1915,7 @@ fn stamps_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &FillPa
                 let resp = ui.add(
                     crate::workspace::slider(&mut v, range)
                         .clamping(egui::SliderClamping::Edits)
-                        .unit(suffix)
-                        .fixed_decimals(1),
+                        .unit_decimals(suffix, 1),
                 );
                 if resp.changed() {
                     st.doc.edit_merged(
@@ -2087,13 +2086,11 @@ fn fill_slider(
     let whole = suffix.is_empty();
     ui.horizontal(|ui| {
         ui.label(label);
-        let mut slider = crate::workspace::slider(&mut v, range)
-            .clamping(egui::SliderClamping::Edits)
-            .unit(suffix);
-        slider = if whole {
+        let slider = crate::workspace::slider(&mut v, range).clamping(egui::SliderClamping::Edits);
+        let slider = if whole {
             slider.step_by(1.0).fixed_decimals(0)
         } else {
-            slider.fixed_decimals(1)
+            slider.unit_decimals(suffix, 1)
         };
         let resp = ui.add(slider);
         if resp.changed() {

@@ -132,8 +132,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     crate::workspace::slider(&mut s.tolerance_mm, 0.02..=3.0)
                         .clamping(egui::SliderClamping::Edits)
                         .logarithmic(true)
-                        .length()
-                        .fixed_decimals(2),
+                        .length_decimals(2),
                 );
                 ui.end_row();
                 ui.label(tr("Corners"))

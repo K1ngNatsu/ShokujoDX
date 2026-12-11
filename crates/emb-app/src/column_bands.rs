@@ -272,8 +272,7 @@ fn bands_ui(
         ui.add(
             crate::workspace::slider(&mut w.overlap_mm, 0.0..=1.0)
                 .clamping(egui::SliderClamping::Edits)
-                .length()
-                .fixed_decimals(2),
+                .length_decimals(2),
         );
     });
     ui.weak(tr(

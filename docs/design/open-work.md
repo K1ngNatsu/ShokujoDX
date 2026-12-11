@@ -192,11 +192,6 @@ the roadmap.
 
 ### Units, touch and the Machine list (the audit of 2026-12-08)
 
-- The closed Machine box shows the name of the machine with no brand
-  (its list shows "Brand · name"; the box is narrow).
-- A slider in whole mm (the size in the kiosk) cannot take a whole inch:
-  1 in becomes 25 mm.
-- A second finger after a drag of one finger keeps the move of the drag.
 - The sewn labels of the font test sheet follow the units, as the
   printed sheets do (`emb-cli font-sheet` gives mm).
 

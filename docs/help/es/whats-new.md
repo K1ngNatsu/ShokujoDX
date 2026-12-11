@@ -181,7 +181,12 @@ trazada desde una imagen; antes, sus filos eran ásperos y sus puntadas se
 cruzaban. Lo mismo vale para un borde de **Desplazamientos** y para una
 línea cerrada con un contorno de columna. Sus puntadas giran poco a poco
 antes de cada esquina, y su ajuste **Giro en esquinas** fija dónde empieza
-el giro.
+el giro. El **Tamaño** del **Quiosco de letras** mantiene un tamaño que
+usted escribe en pulgadas: antes, 1 in se convertía en 25 mm. Los otros
+deslizadores de longitudes también mantienen una pulgada escrita. La
+casilla cerrada **Máquina** muestra la marca de la máquina, como su lista.
+En una pantalla táctil, un pellizco que empieza con un pequeño movimiento
+de un dedo no mueve un objeto: el segundo dedo deshace el movimiento.
 
 ## Versión 0.7.1
 

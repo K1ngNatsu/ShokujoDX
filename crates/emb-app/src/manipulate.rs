@@ -475,6 +475,38 @@ pub fn update_drag(st: &mut AppState, map: &ViewMap, pos: Pos2, mods: Modifiers)
     st.drag = Some(op);
 }
 
+impl DragOp {
+    /// The merge key of the undo step of the drag (a box selection has
+    /// none).
+    fn key(&self) -> Option<&MergeKey> {
+        match self {
+            DragOp::Move { key, .. }
+            | DragOp::Scale { key, .. }
+            | DragOp::Rotate { key, .. }
+            | DragOp::Backdrop { key, .. }
+            | DragOp::ReshapeNode { key, .. }
+            | DragOp::Guide { key, .. }
+            | DragOp::ReshapeRung { key, .. }
+            | DragOp::ReshapeMarker { key, .. }
+            | DragOp::Letter { key, .. }
+            | DragOp::Baseline { key, .. } => Some(key),
+            DragOp::Marquee { .. } => None,
+        }
+    }
+}
+
+/// Takes back the drag: the design is as before it, and it leaves no undo
+/// step. A second finger after a drag of one finger is a pinch, and the
+/// drag of the first finger was not meant (the audit of 2026-12-08: the
+/// move stayed).
+pub fn cancel_drag(st: &mut AppState) {
+    let Some(op) = st.drag.take() else { return };
+    if let Some(key) = op.key() {
+        st.doc.cancel_merge(key);
+    }
+    st.drag_step = None;
+}
+
 /// Ends the drag.
 pub fn end_drag(st: &mut AppState, map: &ViewMap) {
     let Some(op) = st.drag.take() else { return };
