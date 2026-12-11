@@ -145,6 +145,12 @@ the side of the next letter, and the next letter starts there. Where the
 gap is shorter than **Trim gaps longer than**, the needle goes on with no
 trim. At some joints, the end of a column is on top of another column.
 
+**Hair is not text.** **Picture to Design** took large areas of hair side
+by side as a line of text, and sewed them as lettering with long travel
+between them. Now the strokes of a line of text are wide for the height
+of its letters, and a strand of hair is thin for its length: the hair
+sews as satins of its areas. A drawing with much hair has fewer trims.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.

@@ -186,7 +186,9 @@ ajustes:
   a ser letras, si la imagen tiene una línea de texto de su color. Dos
   letras que se tocan (como «mm») son una letra. Las letras con trazos más
   anchos que **Satén automático hasta** se bordan como rellenos. Una línea
-  de texto inclinada hasta 45° también pasa a ser letras.
+  de texto inclinada hasta 45° también pasa a ser letras. Las áreas
+  largas con trazos delgados para su altura (los mechones de cabello de
+  un dibujo) no son letras.
 
 Con **Auto**, las áreas finas, largas y oscuras (los contornos de un
 dibujo) se bordan al final, como rectas o satenes estrechos. Las letras de

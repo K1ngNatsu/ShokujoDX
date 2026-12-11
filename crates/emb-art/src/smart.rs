@@ -1177,11 +1177,12 @@ const TEXT_MIN_LETTERS: usize = 3;
 /// line of text of the picture...
 const TEXT_PAIR: usize = 2;
 /// ...whose bottoms are at most this part of the higher letter apart (on
-/// one baseline)...
+/// one baseline).
 const TEXT_PAIR_BASELINE: f64 = 0.1;
-/// ...and whose strokes are at least this part of their height (not the
-/// thin lines of a drawing).
-const TEXT_PAIR_STROKE_MIN: f64 = 0.1;
+/// The strokes of each letter of a pair, and of the letters of a line on
+/// average, are at least this part of their height: the thin lines of a
+/// drawing and the long areas of its hair are not letters (ADR 0209).
+const TEXT_STROKE_MIN: f64 = 0.1;
 /// Lines at a slant of at most this many degrees are found (ADR 0203)...
 const TEXT_SLANT: f64 = 45.0;
 /// ...in frames turned in steps of this many degrees...
@@ -1208,9 +1209,9 @@ const TEXT_MARK: f64 = 0.6;
 /// ([`TEXT_OVERLAP`]), their sizes are near ([`TEXT_HEIGHT_RATIO`],
 /// [`TEXT_STROKE_RATIO`]) and the gap between them is small ([`TEXT_GAP`]);
 /// a chain of neighbors is a line if it has [`TEXT_MIN_LETTERS`] letters or
-/// more that are wide enough ([`TEXT_WIDE_MIN`]), or if it is a pair on one
-/// baseline in the color of such a line ([`TEXT_PAIR_BASELINE`],
-/// [`TEXT_PAIR_STROKE_MIN`]). Small areas over or
+/// more that are wide enough ([`TEXT_WIDE_MIN`]) and have strokes wide
+/// enough ([`TEXT_STROKE_MIN`]), or if it is a pair on one baseline in the
+/// color of such a line ([`TEXT_PAIR_BASELINE`]). Small areas over or
 /// under a letter of a line are its marks ([`TEXT_MARK`]). A line can
 /// curve (the text round a badge): each pair of neighbors is checked.
 fn text_lines(areas: &[Area], eligible: &[bool], mm_per_px: f64, stroke_max_mm: f64) -> Vec<Option<usize>> {
@@ -1298,9 +1299,20 @@ fn text_lines(areas: &[Area], eligible: &[bool], mm_per_px: f64, stroke_max_mm: 
             / chain.len() as f64
             >= TEXT_WIDE_MIN
     };
+    // The strokes of the letters are on average wide enough for their
+    // height (ADR 0209: large areas of hair, side by side, passed all the
+    // other checks).
+    let strokes_enough = |chain: &[usize]| {
+        chain
+            .iter()
+            .map(|&k| cands[k].stroke / cands[k].b.height().max(1e-9))
+            .sum::<f64>()
+            / chain.len() as f64
+            >= TEXT_STROKE_MIN
+    };
     let chains: Vec<Vec<usize>> = chains
         .into_values()
-        .filter(|c| c.len() >= TEXT_PAIR && wide_enough(c))
+        .filter(|c| c.len() >= TEXT_PAIR && wide_enough(c) && strokes_enough(c))
         .collect();
     // Lines at a slant (ADR 0203). A line at a slant takes its letters from
     // the lines and pairs above if it is longer than each of them (a line
@@ -1314,7 +1326,7 @@ fn text_lines(areas: &[Area], eligible: &[bool], mm_per_px: f64, stroke_max_mm: 
     }
     let mut lost = vec![false; chains.len()];
     let mut slanted = Vec::new();
-    for s in slanted_lines(&rings, &info) {
+    for s in slanted_lines(&rings, &info).into_iter().filter(|s| strokes_enough(s)) {
         let touched: Vec<usize> = s.iter().map(|&k| chain_of[k]).filter(|&n| n != usize::MAX).collect();
         if touched.iter().all(|&n| chains[n].len() < s.len()) {
             for n in touched {
@@ -1342,7 +1354,7 @@ fn text_lines(areas: &[Area], eligible: &[bool], mm_per_px: f64, stroke_max_mm: 
         let (a, b) = (&cands[a], &cands[b]);
         let h = a.b.height().max(b.b.height());
         (a.b.max.y - b.b.max.y).abs() <= TEXT_PAIR_BASELINE * h
-            && [a, b].iter().all(|c| c.stroke >= TEXT_PAIR_STROKE_MIN * c.b.height())
+            && [a, b].iter().all(|c| c.stroke >= TEXT_STROKE_MIN * c.b.height())
             && line_colors.contains(&areas[a.i].color)
     });
     let mut out = vec![None; areas.len()];
@@ -2514,6 +2526,24 @@ mod tests {
             objs.iter().all(|o| !matches!(o.kind, ObjectKind::Lettering(_))),
             "{objs:?}"
         );
+    }
+
+    #[test]
+    fn long_strands_of_hair_are_not_text() {
+        // ADR 0209: in a drawing, large areas of hair side by side passed
+        // all the checks of a line of text (boxes as wide as letters, near
+        // heights and strokes, small gaps) and sewed as lettering. Three
+        // pink strands 25 mm high at a slant, with strokes of 2 mm: the
+        // strokes of letters are wider for their height.
+        let r = flat(280, 120, |x, y| {
+            let (x, y) = (f64::from(x), f64::from(y));
+            let near = (0..3).any(|k| {
+                let a = Point::new(20.0 + 80.0 * f64::from(k), 10.0);
+                emb_geom::Point::new(x, y).distance_to_segment(a, a + Point::new(56.0, 100.0)) < 4.0
+            });
+            near.then_some([240, 120, 180])
+        });
+        assert!(letters_of(&r, &SmartSpec::default()).is_empty());
     }
 
     #[test]

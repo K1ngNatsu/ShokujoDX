@@ -152,6 +152,13 @@ allí. Donde el hueco es más corto que **Cortar huecos de más de**, la
 aguja sigue sin corte. En algunas uniones, el final de una columna queda
 encima de otra columna.
 
+**El cabello no es texto.** **Imagen a diseño** tomaba áreas grandes de
+cabello, una junto a otra, como una línea de texto, y las cosía como
+letras, con traslados largos entre ellas. Ahora los trazos de una línea
+de texto son anchos para la altura de sus letras, y un mechón de cabello
+es delgado para su longitud: el cabello se cose como satenes de sus
+áreas. Un dibujo con mucho cabello tiene menos cortes.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.

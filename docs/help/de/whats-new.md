@@ -155,6 +155,13 @@ nächste Buchstabe beginnt dort. Wo die Lücke kürzer ist als **Lücken
 schneiden länger als**, geht die Nadel ohne Fadenschnitt weiter. An
 einigen Verbindungen liegt das Ende einer Säule auf einer anderen Säule.
 
+**Haare sind kein Text.** **Bild zu Design** nahm große Haarflächen
+nebeneinander als eine Textzeile und nähte sie als Schrift, mit langen
+Verbindungsstichen dazwischen. Jetzt sind die Striche einer Textzeile
+breit für die Höhe ihrer Buchstaben, und eine Haarsträhne ist dünn für
+ihre Länge: die Haare werden als Satins ihrer Flächen genäht. Eine
+Zeichnung mit viel Haar hat weniger Fadenschnitte.
+
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
 Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten
