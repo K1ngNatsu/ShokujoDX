@@ -139,6 +139,13 @@ Pixelrasters rund, auch bei einer Seite mit einer Kantenglättungsstufe
 nahe der Ecke. Eine Ecke mit einem Pixel bleibt spitz, und ein Schnitt in
 45° von 6 Pixeln oder mehr bleibt gerade.
 
+**Die Spitze eines M.** Wo zwei Striche einer Form bis zu einer Kante
+gehen, mit einem schmalen Schlitz zwischen ihnen (der Stamm und die
+Diagonale des M eines schmalen Logos), schneiden **Bild zu Design**,
+**Schrift aus Formen** und **Zu Satin** die Form am Ende des Schlitzes:
+der Stamm geht bis zur Kante, und die Ecke zwischen den Strichen ist nicht
+offen. Die Schriften ändern sich nicht.
+
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
 Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten

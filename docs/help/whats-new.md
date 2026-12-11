@@ -131,6 +131,13 @@ pixel grid, and a side with a step of anti-aliasing near its corner. A
 corner of one pixel stays sharp, and a 45° cut of 6 pixels or more stays
 straight.
 
+**The top of an M.** Where two strokes of a shape go on to one edge with
+a narrow slot between them (the stem and the diagonal of the M of a
+condensed logo), **Picture to Design**, **Lettering from Shapes** and
+**To Satin** cut the shape at the end of the slot: the stem goes on to
+the edge, and the corner between the strokes is not open. The fonts do
+not change.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.

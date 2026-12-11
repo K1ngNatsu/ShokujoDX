@@ -137,6 +137,13 @@ lugar de la cuadrícula de píxeles, también con un escalón de suavizado
 cerca de la esquina. Una esquina de un píxel sigue en punta, y un corte a
 45° de 6 píxeles o más sigue recto.
 
+**La parte de arriba de una M.** Donde dos trazos de una forma siguen
+hasta un borde con una ranura estrecha entre ellos (el fuste y la
+diagonal de la M de un logotipo estrecho), **Imagen a diseño**, **Letras
+desde formas** y **A satén** cortan la forma al final de la ranura: el
+fuste sigue hasta el borde, y la esquina entre los trazos no queda
+abierta. Las fuentes no cambian.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.
