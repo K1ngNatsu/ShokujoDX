@@ -10,6 +10,14 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
+## Next version
+
+**Fixes.** On a narrow screen (a phone held upright), the **File** menu
+has one column: the groups, then the commands of the group that you tap,
+with a row at the top that goes back to the groups. Before, the commands
+went past the right edge of the screen. On a tablet held upright, the
+commands take the width that is left.
+
 ## Version 0.8.0
 
 **The 3D view shows the sew-out.** A stitch ends at its needle hole, and

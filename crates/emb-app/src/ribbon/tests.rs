@@ -605,6 +605,63 @@ fn the_file_menu_shows_the_commands_of_a_group() {
     assert!(has("File > Close"), "the menu is open");
 }
 
+/// The File menu fits the screen (the owner's phone, 2026-12-12: the
+/// commands went past the right edge). On a tablet held upright the
+/// commands take the width that is left; on a phone the menu has one
+/// column: the groups, then the commands of a group with a row that goes
+/// back to the groups.
+#[test]
+fn the_file_menu_fits_a_narrow_screen() {
+    let has = |label: &str| RECTS.with(|x| x.borrow().iter().any(|(l, _)| l == label));
+    let right_of_menu = || {
+        RECTS.with(|x| {
+            x.borrow()
+                .iter()
+                .filter(|(l, _)| l.starts_with("File > ") || l.ends_with('…'))
+                .map(|(_, r)| r.right())
+                .fold(0.0_f32, f32::max)
+        })
+    };
+    for width in [390.0, 600.0] {
+        let mut r = Rib::new();
+        r.st.save_settings = false;
+        r.wide = false;
+        r.width = width;
+        r.frame(vec![]);
+        r.click("File");
+        r.frame(vec![]);
+        let tap = |r: &mut Rib, label: &str| {
+            let at = r.rect(label).center();
+            let button = |pressed| Event::PointerButton {
+                pos: at,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            r.frame(vec![Event::PointerMoved(at), button(true)]);
+            r.frame(vec![button(false), Event::PointerGone]);
+            r.frame(vec![]);
+        };
+        tap(&mut r, "File > Import");
+        assert!(has("Import Artwork (SVG)…"), "the commands of Import show at {width}");
+        assert!(
+            right_of_menu() <= width,
+            "the menu goes past the right edge at {width}: {}",
+            right_of_menu()
+        );
+        if width < 400.0 {
+            // One column: the groups do not show beside the commands.
+            assert!(!has("File > Export") && has("File > Back"));
+            tap(&mut r, "File > Back");
+            assert!(has("File > Export") && !has("Import Artwork (SVG)…"));
+            tap(&mut r, "File > Export");
+            assert!(has("Export Machine File…"));
+        } else {
+            assert!(has("File > Export") && !has("File > Back"));
+        }
+    }
+}
+
 /// A swipe of one finger from `from` to `to` (as eframe sends a touch).
 fn swipe(r: &mut Rib, from: Pos2, to: Pos2) {
     use egui::TouchPhase;

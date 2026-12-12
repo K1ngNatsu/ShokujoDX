@@ -40,11 +40,22 @@ read the whole list to find a command.
    (`PopupCloseBehavior::CloseOnClickOutside`); a command closes it.
 6. The two sides are at least 420 points high, so the menu does not
    change its size from group to group; a longer page scrolls.
+7. The menu fits the screen (the owner's phone, 2026-12-12: the commands
+   went past the right edge of the browser version). The commands take
+   the width from the groups to the right edge of the screen (at most 390
+   points), and both sides scroll on a low screen. With less than 260
+   points for the commands (a phone held upright), the menu has one
+   column: first the groups, then a tap on a group shows its commands
+   under a row with an arrow and the name of the group, which goes back
+   to the groups (`file_menu::one_column`). A tap on New, Open, Save or
+   Close there shows the commands; it does not do the main command.
 
 ## Consequences
 
 - Each command of the old list is in exactly one group (a test checks
   it: `ribbon::tests::the_file_menu_shows_the_commands_of_a_group`).
+- `ribbon::tests::the_file_menu_fits_a_narrow_screen` checks the menu at
+  390 and 600 points wide.
 - The tutorial test reads the items of each group
   (`tutorial_steps::Runner::file_menu`), so the places "File > Item" of
   the help are still checked.

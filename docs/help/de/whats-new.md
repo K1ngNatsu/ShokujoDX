@@ -10,6 +10,15 @@ Dieses Thema listet die Änderungen jeder Version, die neueste zuerst.
 **Hilfe > Was ist neu** öffnet es. Nach einem Update hat die Startseite
 einen Link dazu.
 
+## Nächste Version
+
+**Korrekturen.** Auf einem schmalen Bildschirm (ein Telefon im
+Hochformat) hat das Menü **Datei** eine Spalte: die Gruppen, dann die
+Befehle der Gruppe, die Sie antippen, mit einer Zeile oben, die zu den
+Gruppen zurückführt. Vorher gingen die Befehle über den rechten Rand des
+Bildschirms hinaus. Auf einem Tablet im Hochformat nehmen die Befehle die
+Breite, die übrig ist.
+
 ## Version 0.8.0
 
 **Die 3D-Ansicht zeigt das Stickergebnis.** Ein Stich endet an seinem
