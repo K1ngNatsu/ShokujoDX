@@ -10,7 +10,7 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
-## Next version
+## Version 0.8.0
 
 **The 3D view shows the sew-out.** A stitch ends at its needle hole, and
 the view shows the pull of the fabric, so a column with the usual pull

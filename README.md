@@ -71,7 +71,8 @@ ShokujoDX makes the stitches and writes the file for your machine.
 
 **Pictures and artwork**
 - **Picture to design:** a wizard that removes the background, finds the
-  colors and makes the stitches; also photo stitch and cross stitch.
+  colors and makes the stitches (small text in a logo sews as lettering);
+  also photo stitch and cross stitch.
 - Trace pictures, and import SVG, PDF, AI, EPS, EMF and WMF artwork.
 - **Designs of other programs:** Recognize Objects makes the stitches of a
   machine file into runs, satin columns and fills again (also with the
@@ -205,10 +206,12 @@ Phases 1 to 14 of the roadmap are done, and their sew-out tests passed on
 the reference machine, a Husqvarna Viking Topaz 20. Phases 16 to 18 and
 20 to 22 (the product view, better lettering, designs of other programs,
 the 3D stitch view, Japanese lettering, letter shapes, and checks,
-swatches and agents), 23 (lettering from shapes), the tutorials and
-lessons of phase 19, touch screens in the desktop program and lengths in
-the units of the program are done in software and are in version 0.7.1; their tests on fabric and with users
-are open. Also open: tests with new users, and tests on cap frames,
+swatches and agents), 23 (lettering from shapes), 24 (the 3D view shows
+the sew-out, Convert to Satin with more columns, Recognize Objects for
+machine files), the tutorials and lessons of phase 19, touch screens in
+the desktop program, lengths in the units of the program and the picture
+tools for logos are done in software and are in version 0.8.0; their
+tests on fabric and with users are open. Also open: tests with new users, and tests on cap frames,
 cutwork machines and other machines that the owner does not have. Sew-out
 results from **your** machine help a lot:
 see [CONTRIBUTING.md](CONTRIBUTING.md).

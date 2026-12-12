@@ -10,7 +10,7 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
-## Próxima versión
+## Versión 0.8.0
 
 **La vista 3D muestra el bordado cosido.** Una puntada termina en su
 agujero de la aguja, y la vista muestra el tiro de la tela, así que una

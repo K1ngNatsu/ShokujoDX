@@ -10,7 +10,7 @@ Dieses Thema listet die Änderungen jeder Version, die neueste zuerst.
 **Hilfe > Was ist neu** öffnet es. Nach einem Update hat die Startseite
 einen Link dazu.
 
-## Nächste Version
+## Version 0.8.0
 
 **Die 3D-Ansicht zeigt das Stickergebnis.** Ein Stich endet an seinem
 Nadelloch, und die Ansicht zeigt den Zug des Stoffes. So liegt eine
