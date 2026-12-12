@@ -245,7 +245,14 @@ fn joined_ends(strokes: &[emb_model::SatinGeometry], mids: Vec<Vec<Point>>, ring
             let Some((j, sj, q)) = at_end(p, i).filter(|e| near(e.2, CORNER_WIDTHS)) else {
                 continue;
             };
-            if taken.contains(&(j, sj)) {
+            // An end that is joined already (a junction of three strokes
+            // that all end there): this end goes to its join, and the join
+            // does not change.
+            let joined = ends[j][sj].or_else(|| taken.contains(&(j, sj)).then_some(q));
+            if let Some(c) = joined {
+                if near(c, CORNER_WIDTHS) {
+                    ends[i][side] = Some(c);
+                }
                 continue;
             }
             let c = corner((i, side, p), (j, sj, q));
@@ -486,6 +493,56 @@ mod tests {
                     .any(|(c, d)| (a, b) == (c, d) || (a, b) == (d, c)),
                 "{segments:?}"
             );
+        }
+    }
+
+    /// The trims between the first and the last stitch of the center line
+    /// of `outer`.
+    fn center_line_trims(outer: &Path) -> usize {
+        let kinds = objects(outer, &[], ClickStitch::CenterLine, &CurrentProperties::default());
+        let mut d = emb_model::Design::new("lines");
+        let t = d.add_thread("t", emb_model::Rgb(0, 0, 0));
+        for k in kinds {
+            d.add_object(t, k);
+        }
+        let p = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default());
+        let recs = &p.stitches.records;
+        let last = recs
+            .iter()
+            .rposition(|r| r.kind == emb_model::StitchKind::Stitch)
+            .unwrap();
+        recs[..last]
+            .iter()
+            .filter(|r| r.kind == emb_model::StitchKind::Trim)
+            .count()
+    }
+
+    /// The audit of 2026-12-11: where three strokes all end at one
+    /// junction (a Y), the third end goes to the join of the other two, so
+    /// the network has one part and no trim. (A star of seven arms 3 mm
+    /// wide still has one trim: its middle is wider than the arms, and one
+    /// arm ends farther than a width from the other lines.)
+    #[test]
+    fn three_strokes_that_end_at_one_junction_sew_with_no_trim() {
+        for (arms, width) in [(3, 3.0), (3, 5.0), (4, 3.0)] {
+            let half = width / 2.0;
+            let dir = |k: usize| {
+                let a = std::f64::consts::TAU * k as f64 / arms as f64;
+                Point::new(emb_geom::math::cos(a), emb_geom::math::sin(a))
+            };
+            let mut pts = Vec::new();
+            for k in 0..arms {
+                let (d, e) = (dir(k), dir((k + 1) % arms));
+                let n = Point::new(-d.y, d.x);
+                pts.push(d * 20.0 - n * half);
+                pts.push(d * 20.0 + n * half);
+                // Where the side of this arm meets the side of the next.
+                let b = (d + e).normalized().unwrap();
+                let turn = std::f64::consts::PI / arms as f64;
+                pts.push(b * (half / emb_geom::math::sin(turn)));
+            }
+            let outer = Path::polygon(&pts);
+            assert_eq!(center_line_trims(&outer), 0, "{arms} arms, {width} mm");
         }
     }
 

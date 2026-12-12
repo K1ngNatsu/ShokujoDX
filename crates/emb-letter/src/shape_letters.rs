@@ -723,6 +723,21 @@ fn line_joins(group: &FoundGroup) -> Vec<Joins> {
         }
         let ring_a: Vec<Vec<Point>> = a.rings.iter().map(|r| r.iter().map(|&p| p + a.at).collect()).collect();
         let ring_b: Vec<Vec<Point>> = b.rings.iter().map(|r| r.iter().map(|&p| p + b.at).collect()).collect();
+        // Letters whose boxes are farther apart than the reach do not join:
+        // the search of the nearest points (each point of one letter with
+        // each side of the other) is not needed (the audit of 2026-12-11:
+        // 3.8 s for 12 letters of 6000 points each).
+        let (Some(box_a), Some(box_b)) = (
+            BBox::from_points(ring_a.iter().flatten().copied()),
+            BBox::from_points(ring_b.iter().flatten().copied()),
+        ) else {
+            continue;
+        };
+        let gap_x = (box_b.min.x - box_a.max.x).max(box_a.min.x - box_b.max.x);
+        let gap_y = (box_b.min.y - box_a.max.y).max(box_a.min.y - box_b.max.y);
+        if gap_x.max(gap_y) > reach {
+            continue;
+        }
         if nearest_between(&ring_a, &ring_b).is_some_and(|(gap, _)| gap <= reach) {
             out[k].target = Some(
                 b.rings
@@ -954,7 +969,7 @@ fn letter_from(found: &FoundLetter, cap: f64, strokes: &InUnits, joins: &Joins) 
     let columns = if strokes.shapes.strokes.satins.is_empty() {
         Vec::new()
     } else {
-        columns_in(found, cap, strokes, joins, 0.0).0
+        columns_in(found, cap, strokes, joins, 0.0, crate::route::threads()).0
     };
     ShapeLetter {
         at: found.at,
@@ -979,7 +994,10 @@ pub(crate) fn convert_columns(found: &FoundLetter, cap: f64, min_cover: f64, mos
     // A shape of many strokes (the hair of a drawing) can have no way
     // under the parts that are not sewn: where the route has a trim, a run
     // along the edges of the sewn columns (ADR 0214).
-    let (columns, _) = columns_in(found, cap, &strokes, &Joins::default(), SEWN_EDGE_MM);
+    // One thread for the cuts: Convert works on one shape at a time, and a
+    // router for each cut on each processor took up to 0.7 GB at the size
+    // limits (the audit of 2026-12-11).
+    let (columns, _) = columns_in(found, cap, &strokes, &Joins::default(), SEWN_EDGE_MM, 1);
     (!columns.is_empty()).then_some(columns)
 }
 
@@ -999,6 +1017,7 @@ fn columns_in(
     strokes: &InUnits,
     joins: &Joins,
     sewn_edge_mm: f64,
+    threads: usize,
 ) -> (Vec<ObjectKind>, usize) {
     let (shapes, in_units, u) = (&strokes.shapes, &strokes.rings, strokes.u);
     let base = Point::new(0.0, found.baseline);
@@ -1041,9 +1060,9 @@ fn columns_in(
         thin: crate::glyph::AUTO_MIN_SATIN_MM * to_route,
         sewn_edge: sewn_edge_mm * to_route,
     };
-    // The cuts of the letter on threads too: the letters are on threads,
-    // but a letter of many parts can be the last one, alone (ADR 0207).
-    let threads = crate::route::threads();
+    // The cuts of the letter on `threads` threads: for lettering, the
+    // letters are on threads too, but a letter of many parts can be the
+    // last one, alone (ADR 0207).
     let (routed, found_route) =
         crate::route::route_with_splits_joined(&emb, DESIGN_CAP_MM, Some(&outline), threads, &letter_joins);
     // Back to mm, in the letter frame.

@@ -223,6 +223,15 @@ baseline of a word where most letters have tails ("egg") is the line
 that the letters sit on, and a comma with a long tail is a letter of its
 line. Before, the line of the tails was the baseline, so the height was
 too large, and the comma was a line of its own, with one more trim.
+The center line of line art where three strokes end at one place (a Y)
+sews with no trim. In **Picture to Design**, a brush stroke of the
+**Background** step changes the number of colors when the stroke ends,
+and **Finish** keeps a fabric color that you set on the ribbon while the
+wizard is open. A closed line with a column outline and a narrow tab or
+slot sews as a column along the line, with no long stitches across the
+tab. **Convert to Satin** on one design tab does not stop it on another
+tab. A pinch that takes back the move of one finger keeps the steps of
+**Redo**.
 
 ## Version 0.7.1
 

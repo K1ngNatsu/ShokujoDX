@@ -182,9 +182,10 @@ impl AppState {
             }
             return false;
         }
-        // The Lettering window changes the design as one merged step while
-        // it is open: the result waits, so Cancel can still take it back.
-        if self.lettering_dialog.is_some() && !wait {
+        // A window that previews its result as one merged step (the
+        // Lettering window, Clean Up and others): the result waits, so its
+        // Cancel can still take that step back.
+        if self.previewing() && !wait {
             return true;
         }
         let made = if wait {

@@ -285,10 +285,10 @@ impl ThinParts {
         thin as f64 / self.art as f64
     }
 
-    /// The part of the pixels (not on a soft edge) that are one pixel wide:
-    /// both neighbors across, in a row or in a column, have another label (a
-    /// stripe one pixel wide, a pixel alone). A neighbor on a soft edge does
-    /// not count.
+    /// The pixels (not on a soft edge) that are one pixel wide, as a part of
+    /// the pixels of the art: both neighbors across, in a row or in a
+    /// column, have another label (a stripe one pixel wide, a pixel alone).
+    /// A neighbor on a soft edge does not count.
     pub fn noise(&self) -> f64 {
         self.noise
     }
@@ -340,7 +340,9 @@ fn labels(img: &RgbaImage, colors: &[Rgb]) -> Vec<u8> {
     label
 }
 
-/// See [`ThinParts::noise`].
+/// See [`ThinParts::noise`]: a part of the pixels of the art (not clear,
+/// not on a soft edge), as [`ThinParts::share`], so a clear margin round
+/// the art does not change it.
 fn noise_share(label: &[u8], w: usize, h: usize) -> f64 {
     let (mut all, mut thin) = (0usize, 0usize);
     for y in 0..h {
@@ -349,7 +351,9 @@ fn noise_share(label: &[u8], w: usize, h: usize) -> f64 {
             if label[k] == EDGE {
                 continue;
             }
-            all += 1;
+            if label[k] != CLEAR {
+                all += 1;
+            }
             let other = |q: Option<usize>| q.is_some_and(|q| label[q] != label[k] && label[q] != EDGE);
             let across_x = other((x > 0).then(|| k - 1)) && other((x + 1 < w).then(|| k + 1));
             let across_y = other((y > 0).then(|| k - w)) && other((y + 1 < h).then(|| k + w));
@@ -2351,6 +2355,19 @@ mod tests {
         let colors = crate::reduce::main_colors(&noisy, 16).unwrap();
         assert!(ThinParts::of(&noisy, &colors).noise() > NOISE_SHARE);
         assert_eq!(auto_detail(&noisy, &colors, 0.1), (AUTO_DETAIL_MAX_MM, 2.0));
+        // Also with a clear margin of 300 pixels round it (the audit of
+        // 2026-12-11: the clear pixels made the noise a smaller part).
+        let margin = 300;
+        let framed = RgbaImage::from_fn(300 + 2 * margin, 200 + 2 * margin, |x, y| {
+            match (x.checked_sub(margin), y.checked_sub(margin)) {
+                (Some(x), Some(y)) if x < 300 && y < 200 => *noisy.get_pixel(x, y),
+                _ => Rgba([0, 0, 0, 0]),
+            }
+        });
+        let noise = ThinParts::of(&noisy, &colors).noise();
+        let framed_noise = ThinParts::of(&framed, &colors).noise();
+        assert!((framed_noise - noise).abs() < 1e-3, "{framed_noise} {noise}");
+        assert_eq!(auto_detail(&framed, &colors, 0.1), (AUTO_DETAIL_MAX_MM, 2.0));
     }
 
     /// Block letters E, H, L, T, F side by side (each 16 × 24 pixels,

@@ -239,7 +239,17 @@ base de una palabra en la que la mayoría de las letras tienen rasgos
 descendentes («egg») es la línea sobre la que están las letras, y una
 coma con un rasgo largo es una letra de su línea. Antes, la línea de los
 rasgos descendentes era la línea base, así que la altura era demasiado
-grande, y la coma era una línea propia, con un corte más.
+grande, y la coma era una línea propia, con un corte más. La línea
+central del arte lineal donde tres trazos terminan en un lugar (una Y)
+se borda sin corte. En **Imagen a diseño**, un trazo de pincel del paso
+**Fondo** cambia el número de colores cuando el trazo termina, y
+**Terminar** mantiene un color de tela que usted pone en la cinta
+mientras el asistente está abierto. Una línea cerrada con un contorno de
+columna y una lengüeta o una ranura estrecha se borda como una columna a
+lo largo de la línea, sin puntadas largas a través de la lengüeta.
+**Convertir en satén** en una pestaña de diseño no lo detiene en otra
+pestaña. Un pellizco que deshace el movimiento de un dedo mantiene los
+pasos de **Rehacer**.
 
 ## Versión 0.7.1
 

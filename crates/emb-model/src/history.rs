@@ -49,6 +49,9 @@ pub struct Document {
     redo: Vec<Entry>,
     limit: usize,
     merge_key: Option<MergeKey>,
+    /// The redo steps that the first edit of the open merge cleared:
+    /// `cancel_merge` puts them back.
+    merge_redo: Vec<Entry>,
     /// Identifies the current design state. Each edit gives a new value.
     state: u64,
     saved_state: Option<u64>,
@@ -72,6 +75,7 @@ impl Document {
             redo: Vec::new(),
             limit: DEFAULT_UNDO_LIMIT,
             merge_key: None,
+            merge_redo: Vec::new(),
             state,
             saved_state: Some(state),
             refused: None,
@@ -92,7 +96,7 @@ impl Document {
     /// Applies a change as one undo step with the given label. A change
     /// that puts the design out of range is not made (`take_refused`).
     pub fn edit<R>(&mut self, label: impl Into<String>, f: impl FnOnce(&mut Design) -> R) -> R {
-        self.merge_key = None;
+        self.end_merge_state();
         let before = self.design.clone();
         let r = f(&mut self.design);
         if let Some(before) = self.settle(before) {
@@ -141,7 +145,7 @@ impl Document {
             self.refused = Some(why);
             return Ok(r);
         }
-        self.merge_key = None;
+        self.end_merge_state();
         let before = std::mem::replace(&mut self.design, work);
         self.push_snapshot(label.into(), before);
         Ok(r)
@@ -157,8 +161,10 @@ impl Document {
             return r;
         };
         if self.merge_key.as_ref() != Some(&key) || self.undo.is_empty() {
+            let redo = std::mem::take(&mut self.redo);
             self.push_snapshot(label.into(), before);
             self.merge_key = Some(key);
+            self.merge_redo = redo;
         } else {
             // Same continuous edit: keep the snapshot from before the first part.
             self.state = self.new_state();
@@ -183,7 +189,7 @@ impl Document {
 
     /// Stops merging. The next `edit_merged` call makes a new undo step.
     pub fn end_merge(&mut self) {
-        self.merge_key = None;
+        self.end_merge_state();
     }
 
     /// `true` while the edits with `key` make one undo step: the last undo
@@ -204,17 +210,25 @@ impl Document {
         let Some(entry) = self.undo.pop() else {
             return false;
         };
-        self.merge_key = None;
+        let redo = std::mem::take(&mut self.merge_redo);
+        self.end_merge_state();
+        self.redo = redo;
         self.design = entry.design;
         self.state = entry.state;
         true
+    }
+
+    /// No merge is open: the next `edit_merged` makes a new undo step.
+    fn end_merge_state(&mut self) {
+        self.merge_key = None;
+        self.merge_redo.clear();
     }
 
     /// Stops merging only if the current merge has `key`. A panel uses this,
     /// so that it does not split a drag on the canvas into many steps.
     pub fn end_merge_of(&mut self, key: &MergeKey) {
         if self.merge_key.as_ref() == Some(key) {
-            self.merge_key = None;
+            self.end_merge_state();
         }
     }
 
@@ -239,7 +253,7 @@ impl Document {
     /// Reverts the last step. Returns its label, or `None` if there is nothing to undo.
     pub fn undo(&mut self) -> Option<String> {
         let entry = self.undo.pop()?;
-        self.merge_key = None;
+        self.end_merge_state();
         let current = Entry {
             label: entry.label.clone(),
             design: std::mem::replace(&mut self.design, entry.design),
@@ -253,7 +267,7 @@ impl Document {
     /// Applies the last undone step again. Returns its label, or `None` if there is nothing to redo.
     pub fn redo(&mut self) -> Option<String> {
         let entry = self.redo.pop()?;
-        self.merge_key = None;
+        self.end_merge_state();
         let current = Entry {
             label: entry.label.clone(),
             design: std::mem::replace(&mut self.design, entry.design),
@@ -508,6 +522,19 @@ mod tests {
         // The merge has stopped.
         assert!(!doc.cancel_merge(&key));
         assert_eq!(doc.undo_len(), steps);
+        // The redo steps that the drag cleared come back with the cancel
+        // (the audit of 2026-12-11), and a merge that ends drops them.
+        doc.edit("Rename", |d| d.object_mut(id).unwrap().name = Some("a".into()));
+        doc.undo();
+        assert_eq!(doc.redo_label(), Some("Rename"));
+        doc.edit_merged("Stitch length", key.clone(), |d| set_stitch_len(d, id, 2.6));
+        assert!(!doc.can_redo());
+        assert!(doc.cancel_merge(&key));
+        assert_eq!(doc.redo_label(), Some("Rename"));
+        doc.edit_merged("Stitch length", key.clone(), |d| set_stitch_len(d, id, 2.6));
+        doc.end_merge();
+        assert!(!doc.cancel_merge(&key));
+        assert!(!doc.can_redo());
     }
 
     #[test]

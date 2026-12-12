@@ -244,7 +244,9 @@ fn edge_pixels(w: u32, h: u32) -> Vec<(u32, u32)> {
 /// The most common color at the edge of the picture (4 bits for each
 /// channel, so grain does not split a color), as the mean of its pixels;
 /// the top counts 4, the sides 2, the bottom 1. `None` if the picture has
-/// no opaque pixel at the edge, if half of the edge or more is clear, or if
+/// no opaque pixel at the edge, if half of the pixels of the edge or more
+/// are clear (each pixel counts one, as in `autotrace::background` and the
+/// cut-out), or if
 /// the four corner pixels are clear ([`round_corners`]): the background is
 /// clear already, and an opaque color that touches the edge is a part of
 /// the subject (a logo with a clear background, a badge or an icon with
@@ -255,7 +257,7 @@ fn edge_color(img: &RgbaImage) -> Option<Lab> {
         return None;
     }
     let mut bins: BTreeMap<u16, ([u64; 3], u64)> = BTreeMap::new();
-    let mut clear = 0;
+    let (mut clear, mut opaque_count) = (0usize, 0usize);
     for (x, y) in edge_pixels(w, h) {
         let p = img.get_pixel(x, y);
         let weight = if y == 0 {
@@ -266,9 +268,10 @@ fn edge_color(img: &RgbaImage) -> Option<Lab> {
             2
         };
         if !opaque(p) {
-            clear += weight;
+            clear += 1;
             continue;
         }
+        opaque_count += 1;
         let key = (u16::from(p[0] >> 4) << 8) | (u16::from(p[1] >> 4) << 4) | u16::from(p[2] >> 4);
         let b = bins.entry(key).or_default();
         for c in 0..3 {
@@ -276,8 +279,7 @@ fn edge_color(img: &RgbaImage) -> Option<Lab> {
         }
         b.1 += weight;
     }
-    let opaque_weight: u64 = bins.values().map(|b| b.1).sum();
-    if opaque_weight <= clear {
+    if opaque_count <= clear {
         return None;
     }
     let (sum, count) = bins.values().max_by_key(|b| b.1).copied()?;
@@ -739,6 +741,26 @@ mod tests {
             img.get_pixel_mut(x, 0)[3] = 0;
         }
         assert!(!edges_are_clear(&img));
+        assert!(remove_edges(&mut img, DEFAULT_TOLERANCE) > 0);
+        // A wide picture whose top row is clear (40 % of the edge): it has a
+        // background color, as for Trace (the audit of 2026-12-11: the top
+        // counted 4 times, so its clear row was more than half).
+        let mut img = RgbaImage::from_fn(400, 100, |x, y| {
+            if y == 0 {
+                image::Rgba([0, 0, 0, 0])
+            } else if (150..250).contains(&x) && (30..70).contains(&y) {
+                image::Rgba([200, 30, 40, 255])
+            } else {
+                image::Rgba([255, 255, 255, 255])
+            }
+        });
+        assert!(!edges_are_clear(&img));
+        let spec = crate::reduce::ReduceSpec {
+            colors: 2,
+            ..Default::default()
+        };
+        let reduced = crate::reduce::reduce(&img, &spec);
+        assert!(crate::autotrace::background(&reduced).is_some());
         assert!(remove_edges(&mut img, DEFAULT_TOLERANCE) > 0);
         // The same wall with four round corners is the plate of an icon or
         // the frame of a badge (ADR 0196): it stays.

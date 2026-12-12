@@ -249,7 +249,16 @@ Buchstaben Unterlängen haben („egg“), die Linie, auf der die Buchstaben
 stehen, und ein Komma mit einer langen Unterlänge ist ein Buchstabe
 seiner Zeile. Vorher war die Linie der Unterlängen die Grundlinie, so
 war die Höhe zu groß, und das Komma war eine Zeile für sich, mit einem
-Fadenschnitt mehr.
+Fadenschnitt mehr. Die Mittellinie einer Strichzeichnung, bei der drei
+Striche an einer Stelle enden (ein Y), stickt ohne Fadenschnitt. In
+**Bild zu Design** ändert ein Pinselstrich im Schritt **Hintergrund** die
+Zahl der Farben am Ende des Strichs, und **Fertig** behält eine
+Stofffarbe, die Sie im Menüband einstellen, während der Assistent offen
+ist. Eine geschlossene Linie mit einer Säulenkontur und einer schmalen
+Lasche oder einem Schlitz stickt als Säule entlang der Linie, ohne lange
+Stiche über die Lasche. **In Satin umwandeln** auf einem Design-Tab hält
+es auf einem anderen Tab nicht an. Ein Zusammenziehen, das die Bewegung
+eines Fingers zurücknimmt, behält die Schritte von **Wiederherstellen**.
 
 ## Version 0.7.1
 

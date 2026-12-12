@@ -271,8 +271,9 @@ pub fn running_effects(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, p: &R
         });
 }
 
-/// The corner type of a line with a width, and for mitre corners where the
-/// stitches start to turn before a corner (ADR 0192).
+/// The corner type of a line with a width, and for mitre corners of a
+/// closed line where the stitches start to turn before a corner (ADR 0192;
+/// an open line does not use it).
 pub fn corner_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &LineBorder) {
     let mut c = b.corner;
     let mut changed = false;
@@ -295,7 +296,11 @@ pub fn corner_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &LineBor
             }
         });
     }
-    if b.corner == Corner::Mitre {
+    let closed = st.doc.design().object(id).is_some_and(|o| match &o.kind {
+        ObjectKind::Running { path, .. } => path.subpaths().len() == 1 && path.is_closed(),
+        _ => false,
+    });
+    if b.corner == Corner::Mitre && closed {
         slider(
             ui,
             st,

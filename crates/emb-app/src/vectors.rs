@@ -223,7 +223,7 @@ pub struct ConvertJob {
     todo: Vec<Todo>,
     /// The objects that are done.
     done: Arc<AtomicUsize>,
-    stop: Arc<AtomicBool>,
+    stop: StopFlag,
     /// The time (egui) from which the window shows.
     window_from: Option<f64>,
     result: Receiver<Option<Made>>,
@@ -232,7 +232,17 @@ pub struct ConvertJob {
 impl ConvertJob {
     /// Stops the job: the objects stay as they are.
     pub fn stop(&self) {
-        self.stop.store(true, Ordering::Relaxed);
+        self.stop.0.store(true, Ordering::Relaxed);
+    }
+}
+
+/// The stop flag of a job: a job that goes (its tab closed, its design
+/// replaced) stops its thread.
+struct StopFlag(Arc<AtomicBool>);
+
+impl Drop for StopFlag {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
     }
 }
 
@@ -246,12 +256,8 @@ impl AppState {
     /// (`emb_letter::satin_columns`, P24 Milestone 4): that runs on a thread
     /// (`ConvertJob`, `poll_convert_job`). One undo step.
     pub fn convert_vectors(&mut self, to: ConvertTo) {
-        if let Some(job) = &self.convert_job {
-            if job.doc_id == self.doc_id {
-                self.message = tr("Convert to Satin is working. Wait for it, or click Stop.").into();
-            } else {
-                self.message = tr("Convert to Satin is working on another design tab.").into();
-            }
+        if self.convert_job.is_some() {
+            self.message = tr("Convert to Satin is working. Wait for it, or click Stop.").into();
             return;
         }
         let ids = self.sel();
@@ -292,24 +298,36 @@ impl AppState {
             let stop = Arc::new(AtomicBool::new(false));
             let (work, current, width) = (todo.clone(), setup.current.clone(), setup.width);
             let (n, s) = (done.clone(), stop.clone());
-            std::thread::spawn(move || {
-                let mut made = Vec::with_capacity(work.len());
-                for t in &work {
-                    if s.load(Ordering::Relaxed) {
-                        tx.send(None).ok();
-                        return;
+            let started = std::thread::Builder::new()
+                .name("convert to satin".into())
+                .spawn(move || {
+                    let mut made = Vec::with_capacity(work.len());
+                    for t in &work {
+                        if s.load(Ordering::Relaxed) {
+                            tx.send(None).ok();
+                            return;
+                        }
+                        made.push(converted(&t.object.kind, t.linked, to, &current, width));
+                        n.fetch_add(1, Ordering::Relaxed);
                     }
-                    made.push(converted(&t.object.kind, t.linked, to, &current, width));
-                    n.fetch_add(1, Ordering::Relaxed);
-                }
-                tx.send(Some(made)).ok();
-            });
+                    tx.send(Some(made)).ok();
+                });
+            // With no thread (the system has none to give), it converts
+            // here.
+            if started.is_err() {
+                let made = todo
+                    .iter()
+                    .map(|t| converted(&t.object.kind, t.linked, to, &setup.current, setup.width))
+                    .collect();
+                self.finish_convert(setup, todo, made);
+                return;
+            }
             self.convert_job = Some(ConvertJob {
                 doc_id: self.doc_id,
                 setup,
                 todo,
                 done,
-                stop,
+                stop: StopFlag(stop),
                 window_from: None,
                 result: rx,
             });
@@ -328,18 +346,16 @@ impl AppState {
         let Some(job) = &self.convert_job else {
             return false;
         };
-        // The job of another tab waits for its tab; the job of a closed tab
-        // stops.
+        // Each tab keeps its job (`DocSlot::convert_job`), so the job here
+        // is of this design; a design put in its place stops it.
         if job.doc_id != self.doc_id {
-            if !self.tabs.iter().flatten().any(|s| s.doc_id == job.doc_id) {
-                job.stop();
-                self.convert_job = None;
-            }
+            self.convert_job = None;
             return false;
         }
-        // The Lettering window changes the design as one merged step while
-        // it is open: the result waits, so Cancel can still take it back.
-        if self.lettering_dialog.is_some() && !wait {
+        // A window that previews its result as one merged step (the
+        // Lettering window, Clean Up and others): the result waits, so its
+        // Cancel can still take that step back.
+        if self.previewing() && !wait {
             return true;
         }
         let made = if wait {
@@ -354,7 +370,12 @@ impl AppState {
         let Some(job) = self.convert_job.take() else {
             return false;
         };
-        let Some(made) = made.flatten() else {
+        // No result: the thread stopped with an error (not the Stop button).
+        let Some(made) = made else {
+            self.message = tr("Convert to Satin failed. The objects did not change.").into();
+            return false;
+        };
+        let Some(made) = made else {
             self.message = tr("Convert to Satin stopped. The objects did not change.").into();
             return false;
         };
@@ -898,6 +919,40 @@ mod tests {
         let d = h.st.doc.design();
         assert!(!d.objects().iter().any(|o| matches!(o.kind, ObjectKind::Fill { .. })));
         assert_eq!(h.st.doc.undo_len(), steps + 2, "the move and the convert");
+
+        // The audit of 2026-12-11. A window that previews its result as one
+        // merged step (Quicker to Sew): the result waits until the window
+        // closes, so its Cancel takes back only its own step.
+        h.st.undo();
+        h.st.selection.set_all(ts.clone());
+        h.st.convert_vectors(ConvertTo::Satin);
+        h.st.open_quicker();
+        assert!(h.st.previewing());
+        let until = std::time::Instant::now() + std::time::Duration::from_millis(1500);
+        while std::time::Instant::now() < until {
+            assert!(h.st.poll_convert_job(false), "the result waits");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let d = h.st.quicker_dialog.take().unwrap();
+        h.st.close_quicker(d, false);
+        assert!(!h.st.poll_convert_job(true));
+        let d = h.st.doc.design();
+        assert!(!d.objects().iter().any(|o| matches!(o.kind, ObjectKind::Fill { .. })));
+        assert!(h.st.doc.undo_label().is_some_and(|l| l.starts_with("Convert to")));
+
+        // Each design tab keeps its job: another tab can convert.
+        h.st.undo();
+        h.st.selection.set_all(ts.clone());
+        h.st.convert_vectors(ConvertTo::Satin);
+        assert!(h.st.convert_job.is_some());
+        let tab = h.st.active_tab;
+        h.st.open_tab();
+        assert!(h.st.convert_job.is_none(), "the new tab has no job");
+        h.st.switch_tab(tab);
+        assert!(h.st.convert_job.is_some());
+        assert!(!h.st.poll_convert_job(true));
+        let d = h.st.doc.design();
+        assert!(!d.objects().iter().any(|o| matches!(o.kind, ObjectKind::Fill { .. })));
     }
 
     /// The audit of P24: a linked piece in the selection converts one object

@@ -787,6 +787,54 @@ fn longest_chain(places: &[(f64, f64)]) -> Vec<(f64, f64)> {
     chain
 }
 
+/// `true` if, between two rungs (`chain`: lengths along `a` and `b`, the
+/// last one to the first round the rings), a point of one rail is farther
+/// from the other rail than [`FAN_REACH`] times the longer of the two rungs
+/// (and a quarter of the width): the rails do not go side by side there.
+fn fans(a: &RailPoints, b: &RailPoints, chain: &[(f64, f64)], width: f64) -> bool {
+    // The points of `r` from `s0` to `s1` (`s1` can be past the end: round
+    // the ring again).
+    let arc = |r: &RailPoints, s0: f64, s1: f64| -> Vec<Point> {
+        let len = r.len();
+        let mut out = vec![r.at(s0)];
+        for lap in [0.0, len] {
+            for (i, &s) in r.at.iter().enumerate() {
+                if s + lap > s0 && s + lap < s1 {
+                    out.push(r.pts[i]);
+                }
+            }
+        }
+        out.push(r.at(if s1 > len { s1 - len } else { s1 }));
+        out
+    };
+    // At most about 400 points of a long arc are measured.
+    let far = |from: &[Point], to: &[Point], limit: f64| {
+        from.iter().step_by(from.len() / 400 + 1).any(|&p| {
+            to.windows(2)
+                .map(|w| p.distance_to_segment(w[0], w[1]))
+                .fold(f64::INFINITY, f64::min)
+                > limit
+        })
+    };
+    let n = chain.len();
+    (0..n).any(|k| {
+        let (a0, b0) = chain[k];
+        let (a1, b1) = if k + 1 < n {
+            chain[k + 1]
+        } else {
+            (chain[0].0 + a.len(), chain[0].1 + b.len())
+        };
+        let rung = |s: f64, t: f64| a.at(s % a.len()).distance(b.at(t % b.len()));
+        let limit = FAN_REACH * rung(a0, b0).max(rung(a1, b1)) + width / 4.0;
+        let (pa, pb) = (arc(a, a0, a1), arc(b, b0, b1));
+        far(&pa, &pb, limit) || far(&pb, &pa, limit)
+    })
+}
+
+/// See [`fans`]: between two rungs, the rails of a closed border are at
+/// most this many times the longer rung apart.
+const FAN_REACH: f64 = 1.5;
+
 /// The rungs of [`SatinGeometry::from_closed_centerline`] as lengths along
 /// rails `a` and `b`. Each corner of a rail has a rung along its bisector
 /// to the other rail: corner to corner at a mitre, to the middle of the
@@ -1109,13 +1157,22 @@ impl SatinGeometry {
         // of a rail, they go on by a very small step from that point.
         let mut last = (0.0, 0.0);
         let mut rungs = Vec::new();
+        let mut chain = Vec::new();
         for (sa, sb) in longest_chain(&places) {
             let (sa, sb) = (sa.max(last.0 + FAN_STEP_MM), sb.max(last.1 + FAN_STEP_MM));
             if sa >= ra.len() - FAN_STEP_MM || sb >= rb.len() - FAN_STEP_MM {
                 continue;
             }
             rungs.push((ra.at(sa), rb.at(sb)));
+            chain.push((sa, sb));
             last = (sa, sb);
+        }
+        // A part of the line narrower than the width (a tab, a slot, a
+        // spike): one rail goes round it and the other does not, so the
+        // stitches would fan across it. The column along the line
+        // (`from_centerline`) sews it (the audit of 2026-12-11).
+        if fans(&ra, &rb, &chain, width.abs()) {
+            return None;
         }
         Some(SatinGeometry {
             rail_a: polyline_path(&ra.pts),
@@ -2491,6 +2548,63 @@ mod tests {
         }
         let g = SatinGeometry::from_closed_centerline(&line, 4.0, 0.0).unwrap();
         assert!(g.rungs.iter().filter(|r| at(r, inside)).count() > 1);
+    }
+
+    /// The audit of 2026-12-11: a part of a closed line narrower than the
+    /// width (a tab out, a slot in, a spike) has one rail round it and not
+    /// the other, so the stitches fanned across it (9 to 12 mm). Such a
+    /// line gets no band of rails: the column along the line sews it.
+    #[test]
+    fn a_closed_line_with_a_narrow_tab_is_not_a_band() {
+        let p = Point::new;
+        let tab_out = vec![
+            p(0.0, 0.0),
+            p(9.8, 0.0),
+            p(9.8, -6.0),
+            p(10.2, -6.0),
+            p(10.2, 0.0),
+            p(20.0, 0.0),
+            p(20.0, 20.0),
+            p(0.0, 20.0),
+        ];
+        let slot_in = vec![
+            p(0.0, 0.0),
+            p(9.8, 0.0),
+            p(9.8, 6.0),
+            p(10.2, 6.0),
+            p(10.2, 0.0),
+            p(20.0, 0.0),
+            p(20.0, 20.0),
+            p(0.0, 20.0),
+        ];
+        let spike = vec![
+            p(0.0, 0.0),
+            p(10.0, 0.0),
+            p(10.0, -10.0),
+            p(10.0, 0.0),
+            p(20.0, 0.0),
+            p(20.0, 20.0),
+            p(0.0, 20.0),
+        ];
+        for (name, ring, width) in [("tab", tab_out, 3.0), ("slot", slot_in, 3.0), ("spike", spike, 2.0)] {
+            let line = Path::polygon(&ring);
+            assert!(
+                SatinGeometry::from_closed_centerline(&line, width, LineBorder::DEFAULT_TURN).is_none(),
+                "{name}"
+            );
+        }
+        // A wide tab (6 mm, twice the width) keeps its band.
+        let wide = vec![
+            p(0.0, 0.0),
+            p(7.0, 0.0),
+            p(7.0, -6.0),
+            p(13.0, -6.0),
+            p(13.0, 0.0),
+            p(20.0, 0.0),
+            p(20.0, 20.0),
+            p(0.0, 20.0),
+        ];
+        assert!(SatinGeometry::from_closed_centerline(&Path::polygon(&wide), 3.0, LineBorder::DEFAULT_TURN).is_some());
     }
 
     /// A border keeps its corner turn in a file; a border with the default

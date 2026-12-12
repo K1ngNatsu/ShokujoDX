@@ -1000,6 +1000,19 @@ impl AppState {
         }
     }
 
+    /// `true` while a window shows its result on the design as one merged
+    /// step (Lettering, Clean Up, Quicker to Sew, Simplify, Envelope, Close
+    /// Gaps): its Cancel takes that step back, so the result of a background
+    /// job waits until the window closes (the audit of 2026-12-11).
+    pub fn previewing(&self) -> bool {
+        self.lettering_dialog.is_some()
+            || self.cleanup_dialog.is_some()
+            || self.quicker_dialog.is_some()
+            || self.simplify_dialog.is_some()
+            || self.envelope_dialog.is_some()
+            || self.gaps_dialog.is_some()
+    }
+
     pub fn undo(&mut self) {
         if let Some(label) = self.doc.undo() {
             self.message = crate::i18n::fill("Undo: {}", &[&label]);
