@@ -555,6 +555,9 @@ fn a_list_in_a_folded_panel_opens_and_picks() {
     r.wide = false;
     r.width = 390.0;
     r.st.settings.ribbon_tab = RibbonTab::Design;
+    // A machine with a brand: the closed box shows "Brand · name", as its
+    // list (the audit of 2026-12-08: the box had no brand).
+    r.st.start_on_machine("husqvarna_topaz20", None);
     r.frame(vec![]);
     r.frame(vec![]);
     let folded = RECTS.with(|x| {
@@ -568,8 +571,9 @@ fn a_list_in_a_folded_panel_opens_and_picks() {
     let current =
         r.st.machines
             .get(r.st.doc.design().machine.as_deref().unwrap_or(""))
-            .map(|m| m.name.clone());
+            .map(crate::my_machines::machine_label);
     let current = current.unwrap_or_else(|| tr("None").to_string());
+    assert!(current.contains(" · "), "{current}");
     let nodes = reader_nodes(&mut r);
     let combo = nodes
         .iter()
@@ -592,6 +596,9 @@ fn a_list_in_a_folded_panel_opens_and_picks() {
         .unwrap_or_else(|| panic!("the list of machines opens: {nodes:?}"));
     r.click_at(item.center());
     assert_eq!(r.st.doc.design().machine.as_deref(), Some(other.0.as_str()));
+    // The closed box shows the new machine.
+    let nodes = reader_nodes(&mut r);
+    assert!(nodes.iter().any(|(l, _)| *l == other.1), "{nodes:?}");
     // A click on the ribbon outside the popups closes the panel.
     r.click("Digitize");
     assert!(reader_nodes(&mut r).iter().all(|(l, _)| *l != other.1));

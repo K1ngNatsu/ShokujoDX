@@ -256,6 +256,11 @@ pub struct Wizard {
     edit: Option<EditJob>,
     /// Finish was clicked while a job ran: finish when it ends.
     finish: bool,
+    /// The user set the fabric color in the Finish step: Finish gives it to
+    /// the design. Until then it follows the design (the window does not
+    /// stop a change of the background on the ribbon; the audit of
+    /// 2026-12-11).
+    pub fabric_set: bool,
     pub note: String,
     /// The thin parts of the picture after the background step, for the
     /// detail that follows it (`Work::auto_detail`), with the key of that
@@ -444,6 +449,7 @@ impl Wizard {
             failed: None,
             halted: None,
             edit: None,
+            fabric_set: false,
             finish: false,
             note: String::new(),
             thin: None,
@@ -517,6 +523,13 @@ impl Wizard {
     fn changed(&mut self, before: RgbaImage) {
         self.remember((before, self.subject.clone()));
         self.work.rev += 1;
+        self.follow_picture();
+    }
+
+    /// The automatic number of colors and detail follow the picture as it
+    /// is now (after each change of it, also at the end of a brush stroke
+    /// and after an edit job: the audit of 2026-12-11).
+    fn follow_picture(&mut self) {
         self.follow_colors();
         self.follow_detail();
     }
@@ -709,7 +722,7 @@ impl Wizard {
         self.remember(job.before);
         self.work.cut = cut;
         self.work.rev += 1;
-        self.follow_colors();
+        self.follow_picture();
         if job.cutout
             && let Some(s) = self.subject.as_mut()
         {
@@ -867,6 +880,7 @@ impl Wizard {
     /// Ends a brush stroke.
     pub fn end_stroke(&mut self) {
         if self.stroke.take().is_some() {
+            self.follow_picture();
             self.note = tr("Brush stroke done (Undo takes it back).").into();
         }
     }
@@ -883,7 +897,7 @@ impl Wizard {
             if let Some(s) = self.subject.as_mut() {
                 s.rev = self.work.rev;
             }
-            self.follow_colors();
+            self.follow_picture();
             self.note = tr("Last change undone.").into();
         }
     }
@@ -896,7 +910,7 @@ impl Wizard {
         self.subject = None;
         self.work.cut = (*self.work.source).clone();
         self.work.rev += 1;
-        self.follow_colors();
+        self.follow_picture();
         self.note = tr("Back to the full picture.").into();
     }
 
@@ -1747,7 +1761,8 @@ impl AppState {
             return 0;
         }
         let chart: Option<ThreadChart> = self.charts.get(self.chart_index).cloned();
-        let (group, hide, areas, fabric) = (w.group, w.hide_backdrop, w.make == Make::Areas, w.fabric);
+        let (group, hide, areas) = (w.group, w.hide_backdrop, w.make == Make::Areas);
+        let fabric = w.fabric_set.then_some(w.fabric);
         // The areas take the threads that the Colors step shows: two
         // different colors get two threads (ADR 0193).
         let picked: std::collections::HashMap<Rgb, usize> = match (&chart, areas) {
@@ -1823,8 +1838,11 @@ impl AppState {
             if hide && let Some(b) = d.backdrop.as_mut() {
                 b.visible = false;
             }
-            // The fabric color of the Finish step (ADR 0204).
-            d.background = fabric;
+            // The fabric color of the Finish step, if the user set it (ADR
+            // 0204).
+            if let Some(f) = fabric {
+                d.background = f;
+            }
             ids
         });
         self.show_vectors = true;
@@ -1989,6 +2007,10 @@ fn show_window(ctx: &egui::Context, st: &mut AppState) {
         }
     }
     w.follow_chart(st.charts.get(st.chart_index));
+    // The fabric color follows the design until the user sets it here.
+    if !w.fabric_set {
+        w.fabric = st.doc.design().background;
+    }
     let current = st.doc.design().current.clone();
     let mut open = true;
     let mut done = Done::No;
@@ -2325,8 +2347,7 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                 .add(
                     slider(&mut w.pixel_mm, 0.1..=3.0, tr("Detail (the size of a pixel)"))
                         .logarithmic(true)
-                        .fixed_decimals(2)
-                        .length(),
+                        .length_decimals(2),
                 )
                 .on_hover_text(tr("Smaller: more detail. Larger: simpler shapes, fewer small areas."))
                 .changed()
@@ -2496,22 +2517,14 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
             }
             ui.separator();
             let s = &mut w.spec;
-            ui.add(
-                slider(&mut s.overlap_mm, 0.0..=1.5, tr("Overlap"))
-                    .fixed_decimals(2)
-                    .length(),
-            )
-            .on_hover_text(tr(
-                "Fills grow by half of this, so colors that touch overlap and no fabric shows between them.",
-            ));
-            ui.add(
-                slider(&mut s.satin_max_mm, 1.0..=10.0, tr("Auto satin up to"))
-                    .fixed_decimals(1)
-                    .length(),
-            )
-            .on_hover_text(tr(
-                "Auto makes a satin of a long area narrower than this; other areas get a fill.",
-            ));
+            ui.add(slider(&mut s.overlap_mm, 0.0..=1.5, tr("Overlap")).length_decimals(2))
+                .on_hover_text(tr(
+                    "Fills grow by half of this, so colors that touch overlap and no fabric shows between them.",
+                ));
+            ui.add(slider(&mut s.satin_max_mm, 1.0..=10.0, tr("Auto satin up to")).length_decimals(1))
+                .on_hover_text(tr(
+                    "Auto makes a satin of a long area narrower than this; other areas get a fill.",
+                ));
             ui.add(slider(&mut s.layer_max_mm2, 0.0..=200.0, tr("Details on top up to")).fixed_decimals(0).area())
                 .on_hover_text(tr(
                     "A detail inside an area up to this size sews on top of the area, and the area has no hole there. 0: each detail is a hole.",
@@ -2545,7 +2558,7 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
             } else {
                 tr("Row spacing")
             };
-            ui.add(slider(&mut p.row_mm, 0.5..=4.0, spacing).fixed_decimals(2).length())
+            ui.add(slider(&mut p.row_mm, 0.5..=4.0, spacing).length_decimals(2))
                 .on_hover_text(tr("Smaller: more detail and more stitches."));
             if p.style != PhotoStyle::Scribble {
                 ui.add(slider(&mut p.angle_deg, -90.0..=90.0, tr("Row angle (°)")).fixed_decimals(0));
@@ -2680,6 +2693,7 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                 ));
                 if crate::a11y::named(resp, tr("Fabric color")).changed() {
                     w.fabric = Some(Rgb(c[0], c[1], c[2]));
+                    w.fabric_set = true;
                 }
                 if w.fabric.is_none() {
                     ui.weak(tr("Not set: white"));
@@ -2689,6 +2703,7 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                     .clicked()
                 {
                     w.fabric = None;
+                    w.fabric_set = true;
                 }
             });
             if let Some(checks) = w.ready_checks(current) {
@@ -3253,12 +3268,20 @@ mod tests {
         // A fabric color of the Finish step alone makes the checks again
         // (ADR 0204), and Finish gives it to the design.
         w.fabric = Some(Rgb(250, 250, 250));
+        w.fabric_set = true;
         let found = fabric_check(&mut w);
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0].1, Fix::LeaveOut(white));
         assert!(found[0].0.contains("color of the fabric"), "{}", found[0].0);
         assert!(h.st.finish_wizard(&mut w) > 0);
         assert_eq!(h.st.doc.design().background, Some(Rgb(250, 250, 250)));
+        // A fabric color that the user did not set in the wizard: Finish
+        // keeps the fabric of the design, also one set on the ribbon while
+        // the wizard was open (the audit of 2026-12-11).
+        h.st.doc.edit("Background", |d| d.background = Some(Rgb(10, 20, 30)));
+        w.fabric_set = false;
+        assert!(h.st.finish_wizard(&mut w) > 0);
+        assert_eq!(h.st.doc.design().background, Some(Rgb(10, 20, 30)));
     }
 
     #[test]
@@ -3900,6 +3923,16 @@ mod tests {
         w.remove_at(100, 100);
         assert_eq!(w.colors, 2);
         w.undo();
+        assert_eq!(w.colors, 3);
+        // A brush stroke: the number follows the picture at the end of the
+        // stroke (the audit of 2026-12-11: it took the picture of before
+        // the stroke).
+        w.remove_at(100, 100);
+        assert_eq!(w.colors, 2);
+        w.tool = BgTool::Restore;
+        w.brush_mm = 1000.0;
+        w.brush_to(100.0, 100.0);
+        w.end_stroke();
         assert_eq!(w.colors, 3);
         w.colors = 7;
         w.step = Step::Simplify;

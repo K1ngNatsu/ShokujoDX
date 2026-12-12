@@ -327,6 +327,55 @@ pub fn fill_nonzero(rings: &[Vec<Point>]) -> Vec<Region> {
         .collect()
 }
 
+/// The area that the rings `rings` fill with the even-odd rule (the rule of
+/// the fills of the program), as regions that do not overlap, if a ring
+/// crosses another ring: a hole that goes out of its outer ring (a
+/// crescent drawn as a circle with a hole) gives the parts that only one of
+/// the two covers. `None` if no ring crosses another: then the nesting of
+/// [`nest`] gives the same area, with the points as they are.
+pub fn even_odd_crossings(rings: &[Vec<Point>]) -> Option<Vec<Region>> {
+    use i_overlay::core::fill_rule::FillRule;
+    use i_overlay::float::simplify::SimplifyShape;
+    let rings: Vec<&Vec<Point>> = rings
+        .iter()
+        .filter(|r| r.len() >= 3 && r.iter().all(|p| p.x.is_finite() && p.y.is_finite()))
+        .collect();
+    if rings.len() < 2 {
+        return None;
+    }
+    // The area by nesting: a ring inside an odd number of larger rings is a
+    // hole (as `nest` finds it, with its first point).
+    let areas: Vec<f64> = rings.iter().map(|r| ring_signed_area(r).abs()).collect();
+    let nested: f64 = (0..rings.len())
+        .map(|i| {
+            let depth = (0..rings.len())
+                .filter(|&j| j != i && areas[j] > areas[i] && ring_contains(rings[j], rings[i][0]))
+                .count();
+            if depth.is_multiple_of(2) { areas[i] } else { -areas[i] }
+        })
+        .sum();
+    let paths: Vec<Vec<[f64; 2]>> = rings.iter().map(|r| r.iter().map(|p| [p.x, p.y]).collect()).collect();
+    let shapes = paths.simplify_shape(FillRule::EvenOdd);
+    let regions: Vec<Region> = shapes
+        .into_iter()
+        .filter_map(|shape| {
+            let mut contours = shape
+                .into_iter()
+                .map(|c| c.into_iter().map(|q| Point::new(q[0], q[1])).collect::<Vec<Point>>())
+                .filter(|c| c.len() >= 3);
+            let outer = contours.next()?;
+            Some(Region::new(outer, contours.collect()))
+        })
+        .collect();
+    let even_odd: f64 = regions
+        .iter()
+        .map(|r| ring_signed_area(&r.outer).abs() - r.holes.iter().map(|h| ring_signed_area(h).abs()).sum::<f64>())
+        .sum();
+    // With no crossing both give the same area (the numbers of the overlay
+    // library are snapped to a grid: a small difference is noise).
+    ((nested - even_odd).abs() > 1e-6 * even_odd.abs().max(1e-12)).then_some(regions)
+}
+
 /// The closed ring `ring` with no point that is nearer than `tol` to the
 /// line between the points that stay (`path::simplify` from its first point
 /// to the point farthest from it, and back).
@@ -585,6 +634,35 @@ mod tests {
             Point::new(x1, y1),
             Point::new(x0, y1),
         ]
+    }
+
+    /// A hole that goes out of its outer ring: the even-odd areas, which do
+    /// not overlap. Rings that nest give `None` (their points stay).
+    #[test]
+    fn crossing_rings_give_their_even_odd_areas() {
+        let area = |rs: &[Region]| -> f64 {
+            rs.iter()
+                .map(|r| {
+                    ring_signed_area(&r.outer).abs() - r.holes.iter().map(|h| ring_signed_area(h).abs()).sum::<f64>()
+                })
+                .sum()
+        };
+        // A square 10 × 10 with a "hole" 6 × 6 of which 2 × 6 is out of it.
+        let rings = [ring(0.0, 0.0, 10.0, 10.0), ring(6.0, 2.0, 12.0, 8.0)];
+        let out = even_odd_crossings(&rings).expect("the rings cross");
+        // 100 - 24 inside, and 12 out of the square.
+        assert!((area(&out) - (76.0 + 12.0)).abs() < 1e-6, "{}", area(&out));
+        assert_eq!(out.len(), 2, "{out:?}");
+        for (i, a) in out.iter().enumerate() {
+            for b in &out[i + 1..] {
+                let both = intersection(std::slice::from_ref(a), std::slice::from_ref(b));
+                assert!(area(&both) < 1e-6, "no overlap");
+            }
+        }
+        // A hole inside its ring, and two rings apart: no crossing.
+        assert!(even_odd_crossings(&[ring(0.0, 0.0, 10.0, 10.0), ring(2.0, 2.0, 8.0, 8.0)]).is_none());
+        assert!(even_odd_crossings(&[ring(0.0, 0.0, 4.0, 4.0), ring(6.0, 0.0, 9.0, 4.0)]).is_none());
+        assert!(even_odd_crossings(&[ring(0.0, 0.0, 4.0, 4.0)]).is_none());
     }
 
     #[test]

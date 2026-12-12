@@ -2876,13 +2876,19 @@ impl Surface {
                         // The threads get the gaps and the shadow in their
                         // diffuse light and their highlight (the product,
                         // made here: `Tile::diffuse`).
-                        // The round sides of a raised area get less light.
-                        let (sx, sy) = (
-                            (wide_at(x + 1, y) - wide_at(x - 1, y)) / d,
-                            (wide_at(x, y + 1) - wide_at(x, y - 1)) / d,
-                        );
-                        let z = 1.0 / (sx * sx + sy * sy + 1.0).sqrt();
-                        let on_thread = shade * (1.0 - ROOM_DARK * (1.0 - z)).max(ROOM_MIN);
+                        // The round sides of a raised area of thread get less
+                        // light; a stone and appliqué fabric do not (ADR
+                        // 0188; the audit of 2026-12-11).
+                        let on_thread = if kind_of(t.material[k]).is_some() {
+                            let (sx, sy) = (
+                                (wide_at(x + 1, y) - wide_at(x - 1, y)) / d,
+                                (wide_at(x, y + 1) - wide_at(x, y - 1)) / d,
+                            );
+                            let z = 1.0 / (sx * sx + sy * sy + 1.0).sqrt();
+                            shade * (1.0 - ROOM_DARK * (1.0 - z)).max(ROOM_MIN)
+                        } else {
+                            shade
+                        };
                         // The slope of the fabric: from the heights of the
                         // fabric round it only (not of the threads).
                         let i = y as usize * w + x as usize;

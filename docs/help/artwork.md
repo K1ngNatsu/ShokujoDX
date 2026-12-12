@@ -55,7 +55,8 @@ Select vectors, then:
   hook) gets a column for each stroke, in an order with few trims. Other
   shapes get a fill with the satin stitch type. No stitch goes outside
   the shape or over another part of it. A line becomes a satin column
-  along it.
+  along it. When it takes more than a moment, a window shows how far it
+  is, with a **Stop** button that keeps the objects as they are.
 - **To Outline**: all paths become one running-stitch line.
 
 The three commands also make a fill, a satin column or a line again from

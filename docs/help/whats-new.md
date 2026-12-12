@@ -10,7 +10,7 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
-## Next version
+## Version 0.8.0
 
 **The 3D view shows the sew-out.** A stitch ends at its needle hole, and
 the view shows the pull of the fabric, so a column with the usual pull
@@ -27,7 +27,8 @@ underlay gives rounder sides.
 **Convert to Satin for shapes of more strokes.** A shape that one column
 does not sew well (a ribbon with a bow, a stroke with a hook) becomes a
 column for each of its strokes, in an order with few trims. Before, it
-stayed a fill.
+stayed a fill. It works in the background: when it takes more than a
+moment, a window shows how far it is, with a **Stop** button.
 
 **Recognize Objects finds more fills.** In a machine file, the short rows
 of a fill (one or two stitches each, as a satin has) become a fill when
@@ -144,6 +145,44 @@ the side of the next letter, and the next letter starts there. Where the
 gap is shorter than **Trim gaps longer than**, the needle goes on with no
 trim. At some joints, the end of a column is on top of another column.
 
+**Hair is not text.** **Picture to Design** took large areas of hair side
+by side as a line of text, and sewed them as lettering with long travel
+between them. Now the strokes of a line of text are wide for the height
+of its letters, and a strand of hair is thin for its length: the hair
+sews as satins of its areas. A drawing with much hair has fewer trims.
+
+**Travel in fills stays under the rows.** In a fill with holes or
+notches, the travel from one part of the fill to the next went straight
+across rows sewn before it, where it showed on top. Now it goes round
+them, under rows that are not sewn yet or along the edge. A fill of a
+picture had 8 mm of such travel; now it has none.
+
+**Thin letter strokes are not travel.** In small lettering, a stroke
+narrower than 0.8 mm sews as a run. **Design info** and **View > Travel
+That Shows** took such strokes for travel that shows, and gave a warning
+for a line of text with no fault. Now they show only the travel.
+
+**Thin letter strokes sew from their start.** A thin stroke that starts
+where the part before it ends sewed its first stitch one time, and the
+travel next to it showed. Now the first stitch is a part of the stroke,
+and a bean stroke sews it three times, as its other stitches.
+
+**Line art with branches sews in one.** A center line of an area with
+branches (Click to Stitch, and the line art of **Picture to Design**)
+sewed the middle line of each stroke apart, with a trim between them. Now
+the lines meet at the joints and corners and sew as one network
+(**Branching**), with the fewest lines sewn two times. A busy drawing has
+17 fewer trims. A **Branching** line sews a ring one time round, and a
+**Branching** or **Redwork** line with a bean stitch now sews the bean
+stitch.
+
+**Fewer trims in large satin areas.** **Convert to Satin** (and the
+satin areas of **Picture to Design**) sews the columns of a shape with the
+travel under the columns that sew later. Where no such column is on the
+way, the needle now goes along the edge of a column sewn before it, 0.3 mm
+in from the edge, where its stitches turn. Before, it made a trim. A busy
+drawing has 8 fewer trims, and a logo with large areas 9 fewer.
+
 **Fabric on the View tab.** **View > Fabric** has the **Fabric** command
 and the **Background** color, next to the other controls of the view. They
 stay on the Design and Color tabs too.
@@ -172,6 +211,27 @@ from a picture; before, its edges were rough and its stitches crossed.
 The same is true for a border of **Offsets** and for a closed line with
 a column outline. Its stitches turn a little at a time before each
 corner, and its **Corner turn** setting sets where the turn starts.
+The **Size** of the **Lettering Kiosk** keeps a size that you type in
+inches: before, 1 in became 25 mm. The other sliders of lengths also keep
+a typed inch. The closed **Machine** box shows the brand of the machine,
+as its list does. On a touch screen, a pinch that starts with a small move
+of one finger does not move an object: the second finger takes the move
+back. **To Satin** of a fill whose hole goes out of it (a moon drawn as a
+circle with a hole) sews the areas that the fill sews; before, it made
+two satins, one over the other. In **Lettering from Shapes**, the
+baseline of a word where most letters have tails ("egg") is the line
+that the letters sit on, and a comma with a long tail is a letter of its
+line. Before, the line of the tails was the baseline, so the height was
+too large, and the comma was a line of its own, with one more trim.
+The center line of line art where three strokes end at one place (a Y)
+sews with no trim. In **Picture to Design**, a brush stroke of the
+**Background** step changes the number of colors when the stroke ends,
+and **Finish** keeps a fabric color that you set on the ribbon while the
+wizard is open. A closed line with a column outline and a narrow tab or
+slot sews as a column along the line, with no long stitches across the
+tab. **Convert to Satin** on one design tab does not stop it on another
+tab. A pinch that takes back the move of one finger keeps the steps of
+**Redo**.
 
 ## Version 0.7.1
 

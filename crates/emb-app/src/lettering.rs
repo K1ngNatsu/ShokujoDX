@@ -1878,8 +1878,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             let r = ui.add(
                 crate::workspace::slider(v, range)
                     .clamping(egui::SliderClamping::Edits)
-                    .unit(suffix)
-                    .fixed_decimals(2),
+                    .unit_decimals(suffix, 2),
             );
             drag |= r.dragged();
         });
@@ -2000,8 +1999,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
                 let r = ui.add(
                     crate::workspace::slider(v, range)
                         .clamping(egui::SliderClamping::Edits)
-                        .length()
-                        .fixed_decimals(2),
+                        .length_decimals(2),
                 );
                 ui.weak(format!("({})", (word.0)(*v)));
                 drag |= r.dragged();
@@ -2031,8 +2029,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             let r = ui.add(
                 crate::workspace::slider(&mut n.fill.spacing_mm, 0.2..=1.0)
                     .clamping(egui::SliderClamping::Edits)
-                    .length()
-                    .fixed_decimals(2),
+                    .length_decimals(2),
             );
             ui.weak(format!("({})", words::density(n.fill.spacing_mm)));
             drag |= r.dragged();
@@ -2138,8 +2135,7 @@ fn knockout_ui(ui: &mut egui::Ui, n: &mut Lettering, overlap_mm: f64, drag: &mut
         let r = ui.add(
             crate::workspace::slider(&mut k.overlap_mm, 0.0..=2.0)
                 .clamping(egui::SliderClamping::Edits)
-                .length()
-                .fixed_decimals(2),
+                .length_decimals(2),
         );
         *drag |= r.dragged();
     });
@@ -2237,8 +2233,7 @@ fn style_ui(ui: &mut egui::Ui, st: &AppState, n: &mut Lettering, drag: &mut bool
             let r = ui.add(
                 crate::workspace::slider(&mut u.gap_mm, 0.0..=10.0)
                     .clamping(egui::SliderClamping::Edits)
-                    .length()
-                    .fixed_decimals(1),
+                    .length_decimals(1),
             );
             *drag |= r.dragged();
         });
@@ -2247,8 +2242,7 @@ fn style_ui(ui: &mut egui::Ui, st: &AppState, n: &mut Lettering, drag: &mut bool
             let r = ui.add(
                 crate::workspace::slider(&mut u.thickness_mm, 0.5..=10.0)
                     .clamping(egui::SliderClamping::Edits)
-                    .length()
-                    .fixed_decimals(1),
+                    .length_decimals(1),
             );
             *drag |= r.dragged();
         });

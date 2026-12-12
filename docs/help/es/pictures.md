@@ -72,7 +72,10 @@ La imagen de fondo no se borda.
   **Línea central** (una línea recta por su centro) o un **Clic:
   contorno** (una línea recta a su alrededor). Elija con los botones junto
   a la herramienta. La herramienta toma el área bajo el puntero: no se
-  ajusta a la cuadrícula, a las guías ni a los objetos.
+  ajusta a la cuadrícula, a las guías ni a los objetos. La línea central
+  de un área con ramas se cose como una red (**Ramificación**), sin corte
+  entre las ramas. El arte lineal de Imagen a diseño se cose de la misma
+  manera.
 
 ## Imagen a diseño
 
@@ -186,7 +189,9 @@ ajustes:
   a ser letras, si la imagen tiene una línea de texto de su color. Dos
   letras que se tocan (como «mm») son una letra. Las letras con trazos más
   anchos que **Satén automático hasta** se bordan como rellenos. Una línea
-  de texto inclinada hasta 45° también pasa a ser letras.
+  de texto inclinada hasta 45° también pasa a ser letras. Las áreas
+  largas con trazos delgados para su altura (los mechones de cabello de
+  un dibujo) no son letras.
 
 Con **Auto**, las áreas finas, largas y oscuras (los contornos de un
 dibujo) se bordan al final, como rectas o satenes estrechos. Las letras de

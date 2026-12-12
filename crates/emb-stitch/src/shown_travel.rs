@@ -728,6 +728,48 @@ mod tests {
         assert!(s.on_stitches_mm() < 1.0, "{:?}", s.pieces);
     }
 
+    /// A tatami fill with a slot from one side and a hole (the corners of a
+    /// fill of Picture to Design): the travel from the end of the part over
+    /// the slot to the next part went straight across the rows of a part
+    /// sewn before it, 8 mm on top. It goes round them now (ADR 0210), with
+    /// no new trim.
+    #[test]
+    fn tatami_travel_goes_round_its_sewn_rows() {
+        let corners = |v: &[(f64, f64)]| v.iter().map(|&(x, y)| Point::new(x, y)).collect::<Vec<_>>();
+        let outer = corners(&[
+            (21.0, 62.0),
+            (21.0, 34.0),
+            (43.0, 34.0),
+            (43.0, 17.0),
+            (53.0, 17.0),
+            (53.0, 22.0),
+            (81.0, 22.0),
+            (81.0, 31.0),
+            (53.0, 31.0),
+            (53.0, 34.0),
+            (80.0, 34.0),
+            (80.0, 62.0),
+        ]);
+        let hole = corners(&[(31.0, 43.0), (31.0, 53.0), (69.0, 53.0), (69.0, 43.0)]);
+        let mut d = Design::new("slot");
+        let t = d.add_thread("Ivory", Rgb(240, 230, 210));
+        d.add_object(
+            t,
+            ObjectKind::Fill {
+                outer: Path::polygon(&outer),
+                holes: vec![Path::polygon(&hole)],
+                params: FillParams {
+                    angle_deg: -43.5,
+                    ..FillParams::default()
+                },
+            },
+        );
+        let p = build_plan(&d, &PlanOptions::default(), &mut StitchCache::default());
+        let s = shown_travel(&p);
+        assert!(s.on_stitches_mm() < 1.0, "{:?}", s.pieces);
+        assert_eq!(p.stitches.trim_count(), 1);
+    }
+
     /// Hidden travel (ADR 0082) between two objects, under an object that
     /// sews after it: it does not show. With a trim at a long gap there is
     /// no travel.

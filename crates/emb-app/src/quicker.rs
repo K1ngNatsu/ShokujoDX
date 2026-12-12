@@ -148,8 +148,7 @@ fn optional(
         on,
         crate::workspace::slider(&mut v, range)
             .clamping(egui::SliderClamping::Edits)
-            .fixed_decimals(1)
-            .unit(suffix),
+            .unit_decimals(suffix, 1),
     );
     ui.end_row();
     *value = on.then_some(v);

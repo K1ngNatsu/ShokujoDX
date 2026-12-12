@@ -167,3 +167,26 @@ to end, and the lowest cover of a converted shape went from 93.8 % to
 96.5 % (`the_spine_of_a_thin_wavy_band_follows_its_waves`,
 `a_column_from_a_shape_goes_on_to_its_ends`,
 `a_thin_wavy_band_is_one_column_from_point_to_point`).
+
+## Amendment of 2026-12-11: Convert to Satin runs on a thread
+
+The limits of the audit of P24 keep the columns of one shape under 0.1 s,
+but many selected shapes still stopped the screen for seconds, with no
+way to stop. Convert to Satin now runs on a thread (`vectors::ConvertJob`):
+the command takes the objects as they are (their `Arc`s), the thread
+makes the new kinds of each object (`vectors::converted`) and looks at a
+stop flag between objects, and the frame takes the result
+(`AppState::poll_convert_job`). A window shows the progress and a Stop
+button when it takes more than 0.3 s, so a short conversion shows no
+window.
+
+- The result goes into the design as one undo step only if each object is
+  as it was when the job started; else a message says to use it again.
+- One Convert to Satin at a time: the Convert commands cannot be used
+  while it runs. The job of another tab waits for its tab, and the job of
+  a closed tab stops. While the Lettering window is open, the result
+  waits, as the result of Lettering from Shapes does.
+- To Fill and To Outline are quick and stay on the screen thread, and the
+  selected sketches convert before the job starts.
+- Tests call `poll_convert_job(true)` after Convert to Satin; the
+  tutorial steps wait for the job.

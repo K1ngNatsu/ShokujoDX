@@ -51,3 +51,13 @@ does not pass the mouse messages that Windows makes from them.
   back.
 - The owner checks the program on a Windows touch screen (the exit of
   the plan); the computer of the development has no touch screen.
+
+## Amendment of 2026-12-11: a second finger takes back the drag
+
+A pinch often starts with one finger that moves a little before the
+second finger touches. The drag of that first finger moved the object,
+and the move stayed (the audit of 2026-12-08). When the second finger
+comes, the drag is taken back now (`manipulate::cancel_drag`): the design
+is as before it, and it leaves no undo or redo step
+(`Document::cancel_merge`, which takes back a merged edit while it
+merges).

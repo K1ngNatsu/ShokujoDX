@@ -51,7 +51,18 @@ go across the ring.
 - The settings of the old object (for example its fill angle) do not go
   to the new kind; the new object has the current settings, as after a
   conversion of a vector.
-- Known limit (the audit of 2026-12-07): a fill whose hole crosses its
-  outer ring (a crescent drawn as a circle with a hole that goes out of
-  it) or is out of it becomes two satins that overlap, as a vector of
-  that shape does.
+- A fill whose hole crosses its outer ring (a crescent drawn as a circle
+  with a hole that goes out of it) or is out of it: see the amendment.
+
+## Amendment of 2026-12-11: a hole that goes out of its ring
+
+The audit of 2026-12-07 found that such a fill became two satins that
+overlap, as a vector of that shape did: `region::nest` makes each ring
+that is not inside another ring an outer shape. A fill sews by the
+even-odd rule, so it sews the parts that only one of the two rings
+covers. Convert to Satin now takes these areas
+(`region::even_odd_crossings`: `None` if no ring crosses another, so the
+other shapes keep their points; `vector::areas_of` and the fill regions
+of `satin_columns::convert`). Each area becomes a column, the columns of
+its strokes or a satin fill, as other shapes do, and the areas do not
+overlap.

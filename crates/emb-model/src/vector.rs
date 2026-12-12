@@ -148,11 +148,37 @@ pub fn from_vector(path: &Path, to: ConvertTo, current: &CurrentProperties, widt
                     params: current.satin.clone(),
                 })
                 .collect();
-            for (outer, holes) in region::nest(&closed) {
+            for (outer, holes) in areas_of(&closed) {
                 out.extend(satin_area(&outer, &holes, current));
             }
             nearest_first(out)
         }
+    }
+}
+
+/// The closed shapes `closed` as outer shapes with their holes, by the
+/// even-odd rule (as a fill sews them). Where a ring crosses another (a
+/// hole that goes out of its outer ring), the areas that only one of them
+/// covers (`region::even_odd_crossings`): `region::nest` made each ring an
+/// outer shape, and the satins of the two overlapped (the audit of
+/// 2026-12-07).
+fn areas_of(closed: &[Path]) -> Vec<(Path, Vec<Path>)> {
+    let rings: Vec<Vec<Point>> = closed
+        .iter()
+        .flat_map(|p| p.flatten(FLATTEN_TOL_MM))
+        .map(|l| l.points)
+        .collect();
+    match region::even_odd_crossings(&rings) {
+        Some(regions) => regions
+            .into_iter()
+            .map(|r| {
+                (
+                    Path::polygon(&r.outer),
+                    r.holes.iter().map(|h| Path::polygon(h)).collect(),
+                )
+            })
+            .collect(),
+        None => region::nest(closed),
     }
 }
 
@@ -788,6 +814,64 @@ mod tests {
             rebuild(&line, ConvertTo::Fill, &c).as_deref(),
             Some([ObjectKind::Fill { .. }])
         ));
+    }
+
+    /// A fill whose hole goes out of its outer ring (a crescent drawn as a
+    /// circle with a hole): its satins cover the area that the fill sews,
+    /// and they do not overlap (two satins, one over the other, before).
+    #[test]
+    fn a_hole_out_of_its_ring_makes_satins_that_do_not_overlap() {
+        let circle = |cx: f64, r: f64| {
+            let pts: Vec<Point> = (0..72)
+                .map(|i| {
+                    let a = (5.0 * f64::from(i)).to_radians();
+                    p(cx + r * emb_geom::math::cos(a), r * emb_geom::math::sin(a))
+                })
+                .collect();
+            Path::polygon(&pts)
+        };
+        let c = CurrentProperties::default();
+        let fill = ObjectKind::Fill {
+            outer: circle(0.0, 20.0),
+            holes: vec![circle(8.0, 18.0)],
+            params: c.fill.clone(),
+        };
+        let made = rebuild(&fill, ConvertTo::Satin, &c).expect("satins");
+        let regions: Vec<Vec<region::Region>> = made
+            .iter()
+            .map(|k| {
+                let rings: Vec<Vec<Point>> = area_outline(k)
+                    .flatten(FLATTEN_TOL_MM)
+                    .into_iter()
+                    .map(|l| l.points)
+                    .collect();
+                region::fill_nonzero(&rings)
+            })
+            .collect();
+        let area = |rs: &[region::Region]| -> f64 {
+            rs.iter()
+                .map(|r| {
+                    region::ring_signed_area(&r.outer).abs()
+                        - r.holes.iter().map(|h| region::ring_signed_area(h).abs()).sum::<f64>()
+                })
+                .sum()
+        };
+        for (i, a) in regions.iter().enumerate() {
+            for b in &regions[i + 1..] {
+                let both = area(&region::intersection(a, b));
+                assert!(both < 1.0, "{both} mm² of two satins overlap");
+            }
+        }
+        // The crescent on the left and the part of the hole out of the
+        // circle on the right, as the fill sews them.
+        let rings: Vec<Vec<Point>> = area_outline(&fill)
+            .flatten(FLATTEN_TOL_MM)
+            .into_iter()
+            .map(|l| l.points)
+            .collect();
+        let sewn = area(&region::even_odd_crossings(&rings).expect("the rings cross"));
+        let covered: f64 = regions.iter().map(|r| area(r)).sum();
+        assert!((covered - sewn).abs() < 0.02 * sewn, "{covered} of {sewn} mm²");
     }
 
     #[test]

@@ -1,25 +1,40 @@
 //! Sewing a network of lines in one piece: redwork and branching.
 //!
-//! Not a port. The method is a depth-first walk of a graph, which is
-//! common knowledge:
+//! Not a port. The methods are a depth-first walk of a graph, and an Euler
+//! path (Hierholzer's method) with shortest ways (Dijkstra's method), which
+//! are common knowledge:
 //!
 //! 1. Lines are cut where they cross each other and where an end of one line
 //!    touches another line ([`TOUCH_MM`]). Ends nearer than that are one node.
 //! 2. Redwork: from the node nearest to the needle, each line is sewn out and
 //!    later back, depth first. Each line is sewn two times, and the needle
 //!    ends where it started.
-//! 3. Branching: the same walk, but the path to the node farthest from the
-//!    start (along the lines) is sewn last and only one time. So the
-//!    longest branch is not sewn back.
+//! 3. Branching: each line one time, and the fewest lines two times, so
+//!    the walk is one path (an Euler path, ADR 0213). The nodes where an
+//!    odd number of lines meet are the ends of the branches: the walk
+//!    starts at the one nearest to the needle, and the shortest paths (along
+//!    the lines) between pairs of the others, nearest pairs first, are sewn
+//!    two times; the one that stays is the end. A ring sews one time round.
+//!    A part with more than [`MAX_PAIRED`] such nodes takes the walk of
+//!    redwork, with the path to the node farthest from the start sewn last
+//!    and one time.
 //! 4. Lines that do not touch are separate needle paths; the stitch plan
 //!    connects them with a travel stitch or a trim.
+//! 5. A bean stitch (`repeats`) sews the first pass of each line; the pass
+//!    back along a line is one time (ADR 0213).
+//!
+//! The walk uses a stack, not recursion: the lines of a picture can make a
+//! deep tree (ADR 0077).
 
-use emb_geom::{Point, Polyline};
+use emb_geom::{BBox, Point, Polyline};
 
 use crate::running;
 
 /// Ends and crossings nearer than this are connected, in mm.
 pub const TOUCH_MM: f64 = 0.5;
+/// A branching walk pairs at most this many nodes where an odd number of
+/// lines meet (the pairs take a search from each node).
+pub const MAX_PAIRED: usize = 400;
 
 /// A piece of a line between two nodes.
 #[derive(Debug, Clone)]
@@ -47,9 +62,15 @@ fn cross_t(p: Point, q: Point, a: Point, b: Point) -> Option<(f64, f64)> {
 fn split_lines(lines: &[Vec<Point>]) -> Vec<Vec<Point>> {
     // For each line: cut parameters as (segment index, t).
     let mut cuts: Vec<Vec<(usize, f64)>> = vec![Vec::new(); lines.len()];
+    // Lines whose boxes (with the touch distance) do not meet do not cross
+    // or touch: the many lines of a picture are not all compared.
+    let boxes: Vec<Option<BBox>> = lines
+        .iter()
+        .map(|l| BBox::from_points(l.iter().copied()).map(|b| b.expand(TOUCH_MM)))
+        .collect();
     for i in 0..lines.len() {
         for j in 0..lines.len() {
-            if i == j {
+            if i == j || !matches!((&boxes[i], &boxes[j]), (Some(a), Some(b)) if a.intersects(b)) {
                 continue;
             }
             // Crossings (each pair once, both lines get the cut).
@@ -129,8 +150,9 @@ fn graph(pieces: Vec<Vec<Point>>) -> (Vec<Point>, Vec<Edge>) {
     (nodes, edges)
 }
 
-/// Sews edge `e` from node `from` to the other node.
-fn sew_edge(e: &Edge, from: usize, stitch_len: f64, out: &mut Vec<Point>) {
+/// Sews edge `e` from node `from` to the other node, each stitch `repeats`
+/// times (a bean stitch: forward, back, forward).
+fn sew_edge(e: &Edge, from: usize, stitch_len: f64, repeats: u32, out: &mut Vec<Point>) {
     let mut pts = e.pts.clone();
     if e.a != from {
         pts.reverse();
@@ -139,7 +161,7 @@ fn sew_edge(e: &Edge, from: usize, stitch_len: f64, out: &mut Vec<Point>) {
         points: pts,
         closed: false,
     };
-    let sewn = running::running_points(&line, stitch_len);
+    let sewn = running::bean(&running::running_points(&line, stitch_len), repeats);
     for p in sewn {
         if out.last().is_none_or(|q| q.distance(p) > 1e-9) {
             out.push(p);
@@ -148,8 +170,9 @@ fn sew_edge(e: &Edge, from: usize, stitch_len: f64, out: &mut Vec<Point>) {
 }
 
 /// Needle paths for a network of lines (see the module comment).
-/// `branch` makes a branching walk, else a redwork walk.
-pub fn network_runs(lines: &[Polyline], entry: Point, stitch_len: f64, branch: bool) -> Vec<Vec<Point>> {
+/// `branch` makes a branching walk, else a redwork walk. `repeats` is the
+/// bean stitch of the first pass of each line.
+pub fn network_runs(lines: &[Polyline], entry: Point, stitch_len: f64, repeats: u32, branch: bool) -> Vec<Vec<Point>> {
     let lines: Vec<Vec<Point>> = lines
         .iter()
         .map(|l| {
@@ -197,7 +220,22 @@ pub fn network_runs(lines: &[Polyline], entry: Point, stitch_len: f64, branch: b
                 }
             }
         }
-        // Branching: the tree edges to the farthest node are sewn last, one time.
+        if branch && let Some((start, walk)) = branch_walk(&nodes, &edges, &adj, &order, needle) {
+            let mut out = vec![nodes[start]];
+            let mut sewn = vec![false; edges.len()];
+            for (k, from) in walk {
+                let times = if sewn[k] { 1 } else { repeats };
+                sewn[k] = true;
+                sew_edge(&edges[k], from, stitch_len, times, &mut out);
+            }
+            needle = *out.last().unwrap_or(&needle);
+            if out.len() >= 2 {
+                runs.push(out);
+            }
+            continue;
+        }
+        // Branching with many ends: the tree edges to the farthest node are
+        // sewn last, one time.
         let mut last_path = vec![false; edges.len()];
         if branch {
             let far = order
@@ -218,6 +256,7 @@ pub fn network_runs(lines: &[Polyline], entry: Point, stitch_len: f64, branch: b
             parent: &parent,
             last_path: &last_path,
             stitch_len,
+            repeats,
         };
         tree.walk(root, &mut edge_done, &mut out);
         needle = *out.last().unwrap_or(&needle);
@@ -226,6 +265,136 @@ pub fn network_runs(lines: &[Polyline], entry: Point, stitch_len: f64, branch: b
         }
     }
     runs
+}
+
+/// A node of a search along the lines: its distance from the start.
+#[derive(PartialEq)]
+struct Near(f64, usize);
+
+impl Eq for Near {}
+
+impl PartialOrd for Near {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Near {
+    /// The nearer node first (a max-heap).
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        other.0.total_cmp(&self.0).then(other.1.cmp(&self.1))
+    }
+}
+
+/// The distance along the lines from node `from` to each node, and the
+/// edge to each node on a shortest way.
+fn shortest(nodes: usize, edges: &[Edge], adj: &[Vec<usize>], from: usize) -> (Vec<f64>, Vec<Option<usize>>) {
+    let mut dist = vec![f64::INFINITY; nodes];
+    let mut via = vec![None; nodes];
+    let mut heap = std::collections::BinaryHeap::new();
+    dist[from] = 0.0;
+    heap.push(Near(0.0, from));
+    while let Some(Near(d, n)) = heap.pop() {
+        if d > dist[n] {
+            continue;
+        }
+        for &k in &adj[n] {
+            let m = if edges[k].a == n { edges[k].b } else { edges[k].a };
+            let dm = d + edges[k].len;
+            if dm < dist[m] {
+                dist[m] = dm;
+                via[m] = Some(k);
+                heap.push(Near(dm, m));
+            }
+        }
+    }
+    (dist, via)
+}
+
+/// The branching walk of one connected part (`part`: its nodes; see the
+/// module comment): the start node and the edges in the order sewn, each
+/// with the node that it starts from. `None` if the part has more than
+/// [`MAX_PAIRED`] nodes to pair.
+fn branch_walk(
+    nodes: &[Point],
+    edges: &[Edge],
+    adj: &[Vec<usize>],
+    part: &[usize],
+    near: Point,
+) -> Option<(usize, Vec<(usize, usize)>)> {
+    let other = |k: usize, n: usize| if edges[k].a == n { edges[k].b } else { edges[k].a };
+    let degree = |n: usize| -> usize {
+        adj[n]
+            .iter()
+            .map(|&k| if edges[k].a == edges[k].b { 2 } else { 1 })
+            .sum()
+    };
+    let odd: Vec<usize> = part.iter().copied().filter(|&n| degree(n) % 2 == 1).collect();
+    let nearest = |c: &[usize]| {
+        c.iter()
+            .copied()
+            .min_by(|&i, &j| nodes[i].distance(near).total_cmp(&nodes[j].distance(near)))
+    };
+    let start = nearest(&odd).or_else(|| nearest(part))?;
+    let rest: Vec<usize> = odd.into_iter().filter(|&n| n != start).collect();
+    if rest.len() > MAX_PAIRED {
+        return None;
+    }
+    // How many times each edge is sewn: one, and one more on the way
+    // between each pair.
+    let mut times = vec![0u32; edges.len()];
+    for &n in part {
+        for &k in &adj[n] {
+            times[k] = 1;
+        }
+    }
+    if rest.len() > 1 {
+        let ways: Vec<(Vec<f64>, Vec<Option<usize>>)> =
+            rest.iter().map(|&n| shortest(nodes.len(), edges, adj, n)).collect();
+        let mut pairs: Vec<(f64, usize, usize)> = (0..rest.len())
+            .flat_map(|i| (i + 1..rest.len()).map(move |j| (i, j)))
+            .map(|(i, j)| (ways[i].0[rest[j]], i, j))
+            .collect();
+        pairs.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2)));
+        let mut paired = vec![false; rest.len()];
+        let mut left = rest.len();
+        for (_, i, j) in pairs {
+            if left <= 1 {
+                break;
+            }
+            if paired[i] || paired[j] {
+                continue;
+            }
+            paired[i] = true;
+            paired[j] = true;
+            left -= 2;
+            let mut n = rest[j];
+            while n != rest[i] {
+                let k = ways[i].1[n]?;
+                times[k] += 1;
+                n = other(k, n);
+            }
+        }
+    }
+    // An Euler path from the start (Hierholzer's method, with a stack).
+    let mut next = vec![0usize; nodes.len()];
+    let mut stack: Vec<(usize, Option<usize>)> = vec![(start, None)];
+    let mut path: Vec<(usize, Option<usize>)> = Vec::new();
+    while let Some(&(n, _)) = stack.last() {
+        while next[n] < adj[n].len() && times[adj[n][next[n]]] == 0 {
+            next[n] += 1;
+        }
+        match adj[n].get(next[n]) {
+            Some(&k) => {
+                times[k] -= 1;
+                stack.push((other(k, n), Some(k)));
+            }
+            None => path.extend(stack.pop()),
+        }
+    }
+    path.reverse();
+    let walk = path.windows(2).filter_map(|w| Some((w[1].1?, w[0].0))).collect();
+    Some((start, walk))
 }
 
 /// The depth-first tree of one connected part of the network: the edges,
@@ -237,29 +406,66 @@ struct Tree<'a> {
     parent: &'a [Option<usize>],
     last_path: &'a [bool],
     stitch_len: f64,
+    repeats: u32,
+}
+
+/// A node of the walk: the edges at it to sew (the last-path edge last),
+/// the next of them, and the tree edge from its parent (sewn back when the
+/// node is done, unless it is on the last path).
+struct Frame {
+    node: usize,
+    edges: Vec<usize>,
+    next: usize,
+    from: Option<usize>,
 }
 
 impl Tree<'_> {
-    /// Sews all edges below node `n`. Edges on the last path are sewn last
-    /// and not back; all others go out and back.
-    fn walk(&self, n: usize, done: &mut [bool], out: &mut Vec<Point>) {
-        let edges = self.edges;
-        let other = |k: usize| if edges[k].a == n { edges[k].b } else { edges[k].a };
+    /// The edges at node `n` that are not sewn, the last-path edge last.
+    fn edges_at(&self, n: usize, done: &[bool]) -> Vec<usize> {
         let mut ks: Vec<usize> = self.adj[n].iter().copied().filter(|&k| !done[k]).collect();
-        // The last-path edge goes last.
         ks.sort_by_key(|&k| self.last_path[k]);
-        for k in ks {
+        ks
+    }
+
+    /// Sews all edges below node `root`, depth first. Edges on the last
+    /// path are sewn last and not back; all others go out and back.
+    fn walk(&self, root: usize, done: &mut [bool], out: &mut Vec<Point>) {
+        let edges = self.edges;
+        let other = |k: usize, n: usize| if edges[k].a == n { edges[k].b } else { edges[k].a };
+        let mut stack = vec![Frame {
+            node: root,
+            edges: self.edges_at(root, done),
+            next: 0,
+            from: None,
+        }];
+        while let Some(f) = stack.last_mut() {
+            let n = f.node;
+            let Some(&k) = f.edges.get(f.next) else {
+                // The node is done: back along the edge from its parent.
+                if let Some(k) = f.from
+                    && !self.last_path[k]
+                {
+                    sew_edge(&edges[k], n, self.stitch_len, 1, out);
+                }
+                stack.pop();
+                continue;
+            };
+            f.next += 1;
             if done[k] {
                 continue;
             }
             done[k] = true;
-            let m = other(k);
-            sew_edge(&edges[k], n, self.stitch_len, out);
+            let m = other(k, n);
+            sew_edge(&edges[k], n, self.stitch_len, self.repeats, out);
             if self.parent[m] == Some(k) {
-                self.walk(m, done, out);
-            }
-            if !self.last_path[k] {
-                sew_edge(&edges[k], m, self.stitch_len, out);
+                stack.push(Frame {
+                    node: m,
+                    edges: self.edges_at(m, done),
+                    next: 0,
+                    from: Some(k),
+                });
+            } else if !self.last_path[k] {
+                sew_edge(&edges[k], m, self.stitch_len, 1, out);
             }
         }
     }
@@ -287,7 +493,7 @@ mod tests {
 
     #[test]
     fn redwork_sews_each_line_twice_and_returns() {
-        let runs = network_runs(&plus(), Point::new(-12.0, 0.0), 2.5, false);
+        let runs = network_runs(&plus(), Point::new(-12.0, 0.0), 2.5, 1, false);
         assert_eq!(runs.len(), 1, "one needle path");
         let r = &runs[0];
         assert_eq!(r[0], Point::new(-10.0, 0.0));
@@ -298,11 +504,53 @@ mod tests {
 
     #[test]
     fn branching_does_not_return_on_the_longest_branch() {
-        let runs = network_runs(&plus(), Point::new(-12.0, 0.0), 2.5, true);
+        let runs = network_runs(&plus(), Point::new(-12.0, 0.0), 2.5, 1, true);
         let r = &runs[0];
         // Start arm (10) + one arm out and back (20) + one arm out and back (20) + last arm (10).
         assert!((length(r) - 60.0).abs() < 1e-6, "{}", length(r));
         assert!(r.last().unwrap().distance(Point::new(-10.0, 0.0)) > 9.0);
+    }
+
+    /// ADR 0213: a bean stitch sews the first pass of each line three times;
+    /// the pass back is one time.
+    #[test]
+    fn a_bean_stitch_sews_the_first_pass_of_each_line() {
+        let entry = Point::new(-12.0, 0.0);
+        let once = network_runs(&plus(), entry, 2.5, 1, true);
+        let bean = network_runs(&plus(), entry, 2.5, 3, true);
+        // Branching: four arms of 10 mm, two of them out and back. With the
+        // bean: each arm two more times (40 mm more).
+        assert!((length(&once[0]) - 60.0).abs() < 1e-6, "{}", length(&once[0]));
+        assert!((length(&bean[0]) - 140.0).abs() < 1e-6, "{}", length(&bean[0]));
+        // Redwork: each arm out (three times) and back (one time).
+        let red = network_runs(&plus(), entry, 2.5, 3, false);
+        assert!((length(&red[0]) - 160.0).abs() < 1e-6, "{}", length(&red[0]));
+        assert_eq!(red[0][0], *red[0].last().unwrap(), "ends where it starts");
+    }
+
+    /// ADR 0213: branching sews a ring one time round, and a ring with a
+    /// branch: the ring one time, the branch one time.
+    #[test]
+    fn branching_sews_a_ring_one_time() {
+        let square = vec![
+            line(&[(0.0, 0.0), (10.0, 0.0)]),
+            line(&[(10.0, 0.0), (10.0, 10.0)]),
+            line(&[(10.0, 10.0), (0.0, 10.0)]),
+            line(&[(0.0, 10.0), (0.0, 0.0)]),
+        ];
+        let runs = network_runs(&square, Point::new(-1.0, -1.0), 2.5, 1, true);
+        assert_eq!(runs.len(), 1);
+        assert!((length(&runs[0]) - 40.0).abs() < 1e-6, "{}", length(&runs[0]));
+        assert_eq!(runs[0][0], *runs[0].last().unwrap());
+        // A tail on a corner: it starts at the end of the tail (the node
+        // nearer to the needle with an odd number of lines), goes round and
+        // ends at the corner.
+        let mut tailed = square.clone();
+        tailed.push(line(&[(0.0, 0.0), (-5.0, -5.0)]));
+        let runs = network_runs(&tailed, Point::new(-6.0, -6.0), 2.5, 1, true);
+        let tail = 50f64.sqrt();
+        assert!((length(&runs[0]) - (40.0 + tail)).abs() < 1e-6, "{}", length(&runs[0]));
+        assert_eq!(runs[0][0], Point::new(-5.0, -5.0));
     }
 
     #[test]
@@ -313,7 +561,7 @@ mod tests {
             line(&[(0.0, 0.2), (0.0, 10.0)]),
             line(&[(50.0, 0.0), (60.0, 0.0)]),
         ];
-        let runs = network_runs(&lines, Point::ZERO, 3.0, false);
+        let runs = network_runs(&lines, Point::ZERO, 3.0, 1, false);
         assert_eq!(runs.len(), 2);
         assert!((length(&runs[0]) - 2.0 * 29.8).abs() < 0.5, "{}", length(&runs[0]));
     }

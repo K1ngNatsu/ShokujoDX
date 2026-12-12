@@ -105,11 +105,20 @@ pub fn parse_spool(text: &str, units: Units) -> Option<f64> {
 pub trait Length: Sized {
     /// The value is a length in mm.
     fn length(self) -> Self;
+    /// The value is a length in mm with `decimals` decimals of mm, or two
+    /// decimals more in inches. Use it in place of `.length()` with
+    /// `.fixed_decimals(n)`: a slider rounds its value to its decimals in
+    /// mm, so with whole mm a typed 1 in became 25 mm (the audit of
+    /// 2026-12-08). Here the value keeps 0.01 mm in inches.
+    fn length_decimals(self, decimals: usize) -> Self;
     /// The value is an area in mm².
     fn area(self) -> Self;
     /// The unit after the value: [`MM`] makes a length field
     /// ([`Length::length`]); another unit shows as it is.
     fn unit(self, suffix: &str) -> Self;
+    /// [`Length::unit`] with `decimals` decimals: [`MM`] makes a length
+    /// field with [`Length::length_decimals`].
+    fn unit_decimals(self, suffix: &str, decimals: usize) -> Self;
     /// The value is a length of thread on a spool in m: m, or yards when
     /// the units are inches ([`spool_text`], [`parse_spool`]).
     fn spool(self) -> Self;
@@ -128,10 +137,29 @@ impl Length for egui::DragValue<'_> {
         }
     }
 
+    fn unit_decimals(self, suffix: &str, decimals: usize) -> Self {
+        if suffix == MM {
+            self.length_decimals(decimals)
+        } else {
+            self.suffix(suffix.to_string()).fixed_decimals(decimals)
+        }
+    }
+
     fn length(self) -> Self {
         let u = units();
         let (f, p) = same_when_shown(move |v, d| field_text(u, v, d), move |s| parse_length_field(s, u));
         self.custom_formatter(f).custom_parser(p)
+    }
+
+    fn length_decimals(self, decimals: usize) -> Self {
+        let u = units();
+        let (f, p) = same_when_shown(
+            move |v, _| field_text(u, v, decimals..=decimals),
+            move |s| parse_length_field(s, u),
+        );
+        self.fixed_decimals(decimals + u.more_decimals())
+            .custom_formatter(f)
+            .custom_parser(p)
     }
 
     fn area(self) -> Self {
@@ -157,10 +185,29 @@ impl Length for egui::Slider<'_> {
         }
     }
 
+    fn unit_decimals(self, suffix: &str, decimals: usize) -> Self {
+        if suffix == MM {
+            self.length_decimals(decimals)
+        } else {
+            self.suffix(suffix.to_string()).fixed_decimals(decimals)
+        }
+    }
+
     fn length(self) -> Self {
         let u = units();
         let (f, p) = same_when_shown(move |v, d| field_text(u, v, d), move |s| parse_length_field(s, u));
         self.custom_formatter(f).custom_parser(p)
+    }
+
+    fn length_decimals(self, decimals: usize) -> Self {
+        let u = units();
+        let (f, p) = same_when_shown(
+            move |v, _| field_text(u, v, decimals..=decimals),
+            move |s| parse_length_field(s, u),
+        );
+        self.fixed_decimals(decimals + u.more_decimals())
+            .custom_formatter(f)
+            .custom_parser(p)
     }
 
     fn area(self) -> Self {
@@ -2226,6 +2273,110 @@ mod tests {
             }
         }
         assert!(found.is_empty(), "use workspace::drag or workspace::slider: {found:?}");
+    }
+
+    /// A slider of a length gets its decimals from `length_decimals` or
+    /// `unit_decimals`, not from `fixed_decimals` or `max_decimals`: a
+    /// slider rounds its value to those decimals in mm, so a typed 1 in
+    /// became 25 mm (the audit of 2026-12-08).
+    #[test]
+    fn length_sliders_round_in_the_shown_units() {
+        fn files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for e in std::fs::read_dir(dir).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    files(&p, out);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    out.push(p);
+                }
+            }
+        }
+        let mut all = Vec::new();
+        files(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut all);
+        let mut found = Vec::new();
+        for f in &all {
+            let text = std::fs::read_to_string(f).unwrap();
+            for (at, _) in text.match_indices(concat!("slider", "(")) {
+                // The statement of the slider: to the next semicolon.
+                let rest = &text[at..];
+                let statement = &rest[..rest.find(';').unwrap_or(rest.len())];
+                let length = statement.contains(concat!(".length", "()")) || statement.contains(concat!(".unit", "("));
+                let rounds = statement.contains(concat!("fixed_decimals", "("))
+                    || statement.contains(concat!("max_decimals", "("));
+                if length && rounds {
+                    let line = text[..at].lines().count();
+                    found.push(format!("{}:{line}", f.display()));
+                }
+            }
+        }
+        assert!(found.is_empty(), "use length_decimals or unit_decimals: {found:?}");
+    }
+
+    /// A length slider takes a typed length and rounds it in the units
+    /// that it shows: whole mm in mm, 0.01 mm in inches, so 1 in stays
+    /// 25.4 mm (the audit of 2026-12-08: it became 25 mm). A click into its
+    /// field and out again keeps the value.
+    #[test]
+    fn a_length_slider_keeps_a_typed_inch() {
+        let ctx = crate::test_util::ready_context();
+        // One frame of a slider of `v` (mm); gives the place of its text.
+        let frame = |events: Vec<egui::Event>, v: &mut f64| {
+            let raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(raw, |ui| {
+                ui.add(
+                    slider(v, 6.0..=80.0)
+                        .clamping(egui::SliderClamping::Edits)
+                        .length_decimals(0),
+                );
+            });
+            out.textures_delta.clear();
+            out.shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    egui::Shape::Text(t) => Some(t.galley.rect.translate(t.pos.to_vec2())),
+                    _ => None,
+                })
+                .unwrap_or(egui::Rect::NOTHING)
+        };
+        let enter = egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        for (units, typed, want_mm) in [
+            (Units::Mm, "25.4", 25.0),
+            (Units::Mm, "1 in", 25.0),
+            (Units::Inch, "1", 25.4),
+            (Units::Inch, "1.25", 31.75),
+        ] {
+            set_units(units);
+            let mut v = 10.0;
+            // Type the value, then click into the field and out again.
+            for text in [Some(typed), None] {
+                let at = frame(Vec::new(), &mut v).center();
+                let button = |pressed| egui::Event::PointerButton {
+                    pos: at,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                };
+                frame(vec![egui::Event::PointerMoved(at), button(true)], &mut v);
+                frame(vec![button(false)], &mut v);
+                if let Some(text) = text {
+                    frame(vec![egui::Event::Text(text.into())], &mut v);
+                }
+                frame(vec![enter.clone()], &mut v);
+                frame(Vec::new(), &mut v);
+                assert!((v - want_mm).abs() < 1e-9, "{units:?} {typed}: {v}");
+            }
+        }
+        set_units(Units::Mm);
     }
 
     /// The texts of lengths in the two units: mm as before, inches with two

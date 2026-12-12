@@ -252,13 +252,25 @@ pub const ACROSS_ROWS_COST: f64 = 6.0;
 /// In a fill whose rows are curves (circular, guided, contour...), how much
 /// more each mm of a step across the inside costs where it lies on rows
 /// that are sewn (P22 Milestone 1): the travel goes round them, along the
-/// edge or under rows that are not sewn yet.
+/// edge or under rows that are not sewn yet. In a fill with straight rows
+/// (tatami), the cost goes with the sine of the angle to the rows, from
+/// [`CROSS_ROWS_DEG`]: a step nearer to the direction of the rows lies
+/// between two rows (ADR 0210).
 pub const OVER_SEWN_COST: f64 = 9.0;
+
+/// In a fill with straight rows, a step at this angle to the rows or more
+/// crosses them, degrees: on rows that are sewn, it shows (as
+/// `shown_travel::CROSS_DEG`).
+const CROSS_ROWS_DEG: f64 = 20.0;
 
 /// Travel that would lie on rows that are sewn for more than this, away
 /// from the edge, is not made: the needle path starts again at the next
 /// part (the plan trims there, or makes a short travel stitch), mm.
 pub const MAX_OVER_SEWN_MM: f64 = 2.0;
+/// In a fill with straight rows, travel along the rows that crosses rows
+/// that are sewn for at most this, away from the edge, stays as it is; a
+/// way round them is looked for only where it crosses more (ADR 0210), mm.
+const KEEP_OVER_SEWN_MM: f64 = 1.0;
 /// Travel nearer than this to the edge lies in the turns of the rows, mm.
 const EDGE_BAND_MM: f64 = 1.0;
 
@@ -454,11 +466,23 @@ impl Travel {
         self.search(a, b, INTERIOR_COST, None, Some(sewn))
     }
 
+    /// As [`Travel::edge_path_rows`], with a step across the rows costing
+    /// more where it lies on stitches that are sewn ([`OVER_SEWN_COST`],
+    /// by the sine of its angle to the rows; ADR 0210).
+    pub(crate) fn edge_path_rows_sewn(&self, a: Point, b: Point, rows: Point, sewn: &Sewn) -> Option<Vec<Point>> {
+        self.search(a, b, INTERIOR_COST, Some(rows), Some(sewn))
+    }
+
     /// The length of `path` that lies on the stitches of `sewn` and farther
-    /// than [`EDGE_BAND_MM`] from the edge, mm.
-    pub(crate) fn over_sewn(&self, path: &[Point], sewn: &Sewn) -> f64 {
+    /// than [`EDGE_BAND_MM`] from the edge, mm. With `rows` (a fill with
+    /// straight rows), only the steps that cross the rows count
+    /// ([`CROSS_ROWS_DEG`]): a step along them lies between two rows.
+    pub(crate) fn over_sewn(&self, path: &[Point], sewn: &Sewn, rows: Option<Point>) -> f64 {
         let mut total = 0.0;
         for w in path.windows(2) {
+            if rows.is_some_and(|d| crossing_sin(w[1] - w[0], d) == 0.0) {
+                continue;
+            }
             let n = (w[0].distance(w[1]) / (Sewn::CELL / 2.0)).ceil().max(1.0) as usize;
             let step = w[0].distance(w[1]) / n as f64;
             for k in 0..n {
@@ -605,12 +629,7 @@ impl Travel {
         };
         // The cost of a step across the inside, for its length.
         let inside = |i: usize, j: usize| match rows {
-            Some(d) => {
-                let v = pts[j] - pts[i];
-                let len = v.length();
-                let sin = if len > EPS { (v.cross(d) / len).abs() } else { 0.0 };
-                1.0 + (ACROSS_ROWS_COST - 1.0) * sin
-            }
+            Some(d) => 1.0 + (ACROSS_ROWS_COST - 1.0) * sin_to(pts[j] - pts[i], d),
             None => interior_cost,
         };
         let mut dist = vec![f64::INFINITY; n];
@@ -648,7 +667,10 @@ impl Travel {
                     continue;
                 }
                 if let Some(s) = sewn.filter(|_| !edge) {
-                    d += OVER_SEWN_COST * s.over(pts[node], pts[j]);
+                    let across = rows.map_or(1.0, |r| crossing_sin(pts[j] - pts[node], r));
+                    if across > 0.0 {
+                        d += OVER_SEWN_COST * across * s.over(pts[node], pts[j]);
+                    }
                 }
                 if d + EPS < dist[j] && self.visible_nodes(&pts, nodes, node, j) {
                     dist[j] = d;
@@ -671,6 +693,24 @@ impl Travel {
         }
         path.reverse();
         Some(path)
+    }
+}
+
+/// The sine of the angle between `v` and the unit vector `d` (0 for a
+/// step of no length).
+fn sin_to(v: Point, d: Point) -> f64 {
+    let len = v.length();
+    if len > EPS { (v.cross(d) / len).abs() } else { 0.0 }
+}
+
+/// [`sin_to`] if a step `v` crosses rows in the direction `d`
+/// ([`CROSS_ROWS_DEG`] or more), else 0: it lies between two rows.
+fn crossing_sin(v: Point, d: Point) -> f64 {
+    let sin = sin_to(v, d);
+    if sin >= emb_geom::math::sin_cos_deg(CROSS_ROWS_DEG).0 {
+        sin
+    } else {
+        0.0
     }
 }
 
@@ -817,9 +857,9 @@ impl<'a> Sewer<'a> {
     }
 
     /// From now on, travel between the parts goes round the stitches that
-    /// are sewn ([`Travel::edge_path_sewn`]), where the rows have no one
-    /// direction ([`Sewer::rows`] is not set). For the top rows of a fill
-    /// with curved rows: its underlay is under them.
+    /// are sewn ([`Travel::edge_path_sewn`]; with [`Sewer::rows`], round
+    /// the sewn rows that it would cross, [`Travel::edge_path_rows_sewn`]).
+    /// For the top rows of a fill: its underlay is under them.
     pub fn track_sewn(&mut self) {
         let bbox = emb_geom::BBox::from_points(self.travel.rings.iter().flatten().copied());
         self.sewn = bbox.map(Sewn::new);
@@ -862,12 +902,27 @@ impl<'a> Sewer<'a> {
         }
         let path = if along_edge {
             match (self.rows, &self.sewn) {
+                (Some(d), Some(s)) if mark => self.travel.edge_path_rows(cur, p, d).and_then(|short| {
+                    // The way along the rows, else round the rows that are
+                    // sewn where it would cross them (ADR 0210); with no
+                    // way round them, start again at `p`.
+                    let over = self.travel.over_sewn(&short, s, Some(d));
+                    if over <= KEEP_OVER_SEWN_MM {
+                        return Some(short);
+                    }
+                    let round = self.travel.edge_path_rows_sewn(cur, p, d, s);
+                    let (path, over) = match round.map(|r| (self.travel.over_sewn(&r, s, Some(d)), r)) {
+                        Some((o, r)) if o < over => (r, o),
+                        _ => (short, over),
+                    };
+                    (over <= MAX_OVER_SEWN_MM).then_some(path)
+                }),
                 (Some(d), _) => self.travel.edge_path_rows(cur, p, d),
                 (None, Some(s)) if mark => self
                     .travel
                     .edge_path_sewn(cur, p, s)
                     // No way round the sewn rows: start again at `p`.
-                    .filter(|path| self.travel.over_sewn(path, s) <= MAX_OVER_SEWN_MM),
+                    .filter(|path| self.travel.over_sewn(path, s, None) <= MAX_OVER_SEWN_MM),
                 (None, _) => self.travel.edge_path(cur, p),
             }
         } else {

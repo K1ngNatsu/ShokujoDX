@@ -78,7 +78,9 @@ Das Hintergrundbild wird nicht gestickt.
   einem **Klick: Umriss** (eine Steppstichlinie um sie herum). Wählen Sie
   mit den Schaltflächen neben dem Werkzeug. Das Werkzeug nimmt die Fläche
   unter dem Zeiger: Es rastet nicht am Raster, an den Hilfslinien oder an
-  den Objekten ein.
+  den Objekten ein. Die Mittellinie einer Fläche mit Zweigen wird als ein
+  Netz genäht (**Verzweigung**), ohne Fadenschnitt zwischen den Zweigen.
+  Die Linien von Bild zu Design werden genauso genäht.
 
 ## Bild zu Design
 
@@ -196,7 +198,8 @@ Reihenfolge. Die Einstellungen:
   Buchstaben, die sich berühren (wie „mm“), sind ein Buchstabe. Buchstaben
   mit Strichen, die breiter als **Auto-Satin bis** sind, werden als
   Füllungen gestickt. Eine Textzeile mit einer Neigung bis 45° wird auch
-  Schrift.
+  Schrift. Lange Flächen mit Strichen, die für ihre Höhe dünn sind (die
+  Haarsträhnen einer Zeichnung), sind keine Buchstaben.
 
 Mit **Auto** werden dünne, lange, dunkle Flächen (die Umrisse einer
 Zeichnung) zuletzt gestickt, als Steppstiche oder schmale Satins. Die

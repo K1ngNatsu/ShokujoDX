@@ -153,6 +153,88 @@ fn text_of_another_size_is_another_group() {
     assert!(ys[0] < ys[2], "{ys:?}");
 }
 
+/// The baseline of a line is the line that its letters sit on, also when
+/// most letters have descenders (the audit of 2026-12-07: in "egg" it was
+/// the line of the descenders, and the capital height was too large), and
+/// a comma under the line is a letter of the line (it was a line of its
+/// own).
+#[test]
+fn the_baseline_is_where_the_letters_sit() {
+    let base = 50.0;
+    for (text, cap) in [
+        ("egg", (13.0, 16.5)),
+        ("Eggs", (19.5, 21.0)),
+        ("gypsy", (13.0, 16.5)),
+        ("Shapes", (19.5, 21.0)),
+    ] {
+        let groups = find_letters(&outlines("Lato", "Bold", text, 20.0, Point::new(0.0, base)));
+        assert_eq!(groups.len(), 1, "{text}");
+        let g = &groups[0];
+        for y in lines_of(g) {
+            assert!((y - base).abs() < 0.5, "{text}: a baseline at {y}, not {base}");
+        }
+        // With no capital, the capital height is the height of the letters
+        // over the baseline (the x-height of Lato is about 0.72 of its
+        // capital height).
+        assert!(g.height_mm > cap.0 && g.height_mm < cap.1, "{text}: {}", g.height_mm);
+    }
+    // Words on an arc keep the middle bottom as the baseline: no letter
+    // gets a baseline far from its bottom.
+    let mut arc = Vec::new();
+    for (i, c) in "ARCHES".chars().enumerate() {
+        let dy = [6.0, 3.0, 1.0, 1.0, 3.0, 6.0][i];
+        arc.extend(outlines(
+            "Lato",
+            "Bold",
+            &c.to_string(),
+            10.0,
+            Point::new(9.0 * i as f64, base + dy),
+        ));
+    }
+    let groups = find_letters(&arc);
+    let g = &groups[0];
+    assert_eq!(g.letters.len(), 6);
+    let lines = lines_of(g);
+    assert!(
+        lines.iter().all(|&y| (y - lines[0]).abs() < 1e-9),
+        "one line: {lines:?}"
+    );
+    assert!((lines[0] - (base + 3.0)).abs() < 0.6, "{lines:?}");
+    // A comma under the line is a letter of the line: a comma with a long
+    // tail (as in a serif font), whose head is less than half of it.
+    let mut words = outlines("Lato", "Bold", "word", 20.0, Point::new(0.0, base));
+    let end = BBox::from_points(words.iter().flatten().flatten().copied())
+        .unwrap()
+        .max
+        .x;
+    let x = end + 1.0;
+    let comma: Vec<Point> = [
+        (0.0, -1.6),
+        (1.6, -1.6),
+        (1.6, 0.6),
+        (0.3, 4.5),
+        (-0.1, 4.2),
+        (0.5, 0.4),
+        (0.0, 0.4),
+    ]
+    .iter()
+    .map(|&(dx, dy)| Point::new(x + dx, base + dy))
+    .collect();
+    words.push(vec![comma]);
+    words.extend(outlines("Lato", "Bold", "word", 20.0, Point::new(x + 6.0, base)));
+    let groups = find_letters(&words);
+    assert_eq!(groups.len(), 1);
+    let g = &groups[0];
+    assert_eq!(g.letters.len(), 9);
+    for y in lines_of(g) {
+        assert!((y - base).abs() < 0.5, "a baseline at {y}, not {base}");
+    }
+}
+
+fn lines_of(g: &FoundGroup) -> Vec<f64> {
+    g.letters.iter().map(|l| g.origin.y + l.at.y + l.baseline).collect()
+}
+
 /// The letters of a word from shapes are the letters of the font: the same
 /// columns and travel runs in most letters (the exit test of Milestone 1).
 #[test]

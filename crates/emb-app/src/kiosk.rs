@@ -416,8 +416,7 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
                     ui.add(
                         crate::workspace::slider(&mut c.height_mm, 6.0..=80.0)
                             .clamping(egui::SliderClamping::Edits)
-                            .length()
-                            .fixed_decimals(0),
+                            .length_decimals(0),
                     );
                 });
                 ui.horizontal(|ui| {

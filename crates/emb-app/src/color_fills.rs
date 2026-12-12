@@ -299,8 +299,7 @@ fn tartan_ui(ui: &mut egui::Ui, st: &mut AppState, can: bool) {
         ui.add(
             crate::workspace::slider(&mut w.count_mm, 0.1..=3.0)
                 .clamping(egui::SliderClamping::Edits)
-                .length()
-                .fixed_decimals(2),
+                .length_decimals(2),
         );
     });
     let sett = Sett::parse(&w.sett_text, w.count_mm, w.mirror);

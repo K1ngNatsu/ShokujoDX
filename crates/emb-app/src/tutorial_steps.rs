@@ -154,8 +154,8 @@ impl Runner {
             }
         }
         // The background work of the Picture to Design wizard (at most two
-        // minutes, as its tests), and the search for the fonts of the
-        // computer (the font lists change when it ends).
+        // minutes, as its tests), the search for the fonts of the computer
+        // (the font lists change when it ends) and Convert to Satin.
         let start = std::time::Instant::now();
         while (self
             .app
@@ -163,7 +163,8 @@ impl Runner {
             .wizard
             .as_ref()
             .is_some_and(|w| w.working() || w.editing())
-            || self.app.state().fonts.scanning())
+            || self.app.state().fonts.scanning()
+            || self.app.state().convert_job.is_some())
             && start.elapsed() < std::time::Duration::from_secs(120)
         {
             std::thread::sleep(std::time::Duration::from_millis(20));

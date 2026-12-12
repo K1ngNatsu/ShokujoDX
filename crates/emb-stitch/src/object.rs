@@ -346,7 +346,7 @@ fn stitch_kind(kind: &ObjectKind, entry: Point, exit: Option<Point>) -> Result<O
                 border_runs(&lines, border, entry, exit)
             } else if matches!(params.pass, RunPass::Redwork | RunPass::Branch) {
                 let branch = params.pass == RunPass::Branch;
-                network::network_runs(&lines, entry, params.stitch_length_mm, branch)
+                network::network_runs(&lines, entry, params.stitch_length_mm, params.repeats, branch)
                     .into_iter()
                     .map(Run::new)
                     .collect()
@@ -1023,7 +1023,9 @@ impl LetterSewer<'_> {
     /// Sews `part` from `from` (to `exit`). `unsewn` are the parts that sew
     /// from now on, `part` too: with `smart`, their stitches can cover a
     /// connection. `fixed`: a part of a fixed letter, and how it joins the
-    /// part before it.
+    /// part before it. `stroke`: a run of a fixed letter that is a stroke
+    /// of the letter, not a travel run ([`emb_model::PartTuning::stroke`]).
+    #[allow(clippy::too_many_arguments)]
     fn sew(
         &mut self,
         part: &ObjectKind,
@@ -1032,6 +1034,7 @@ impl LetterSewer<'_> {
         unsewn: &[&ObjectKind],
         smart: bool,
         fixed: Option<FixedJoin>,
+        stroke: bool,
     ) {
         let others: Vec<Vec<Vec<Point>>> = self
             .parts
@@ -1094,13 +1097,21 @@ impl LetterSewer<'_> {
                 self.long_gap
             };
             // In a fixed letter, a part starts where the part before it
-            // ends: the first needle point is the same place again.
+            // ends: the first needle point is the same place again. A
+            // stroke starts at the needle: its first stitch stays a stitch
+            // of the stroke, so a bean stroke sews it three times (ADR 0212;
+            // as the link from the needle it was one travel stitch). A
+            // travel run keeps its way along the edges (below).
             if fixed
                 && first.link == RunLink::Travel
                 && p.distance(self.needle) < MIN_TRAVEL_MM
                 && first.points.len() > 1
             {
-                first.points.remove(0);
+                if stroke {
+                    first.points[0] = self.needle;
+                } else {
+                    first.points.remove(0);
+                }
             }
             // The font joins the two parts at their edges: the needle goes
             // along the end edge of the part before (on its end stitches)
@@ -1120,10 +1131,14 @@ impl LetterSewer<'_> {
         // plan must not turn it round. As the first run of a lettering the
         // plan turned it to the needle, and a straight travel stitch of up to
         // 27 mm went back over the fabric to the next part (P22 Milestone 1).
+        // A stroke of the letter (a thin column sewn as a run) is not travel:
+        // it shows, as it must (ADR 0211).
         if fixed && matches!(part, ObjectKind::Running { .. }) {
             for run in &mut st.runs {
-                let all = 0..run.points.len().saturating_sub(1);
-                run.travel = Vec::from([all]);
+                if !stroke {
+                    let all = 0..run.points.len().saturating_sub(1);
+                    run.travel = Vec::from([all]);
+                }
                 run.fixed = true;
             }
         }
@@ -1213,7 +1228,8 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
                         }
                     })
                     .map_or(FixedJoin::Apart, |((p, q), edges)| FixedJoin::Near(p, q, edges));
-                w.sew(part, from, to, &unsewn, true, Some(join));
+                let stroke = letter.tuning.get(k).is_some_and(|t| t.stroke);
+                w.sew(part, from, to, &unsewn, true, Some(join), stroke);
                 anchor = edges.map(|(_, b)| b);
             }
             before = anchor;
@@ -1226,7 +1242,7 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
             for (k, &(pi, from, end)) in plan.iter().enumerate() {
                 let unsewn: Vec<&ObjectKind> = plan[k..].iter().map(|&(i, _, _)| &letter.parts[i]).collect();
                 let to = if k == last { end.or(target) } else { end };
-                w.sew(&letter.parts[pi], from, to, &unsewn, true, None);
+                w.sew(&letter.parts[pi], from, to, &unsewn, true, None, false);
             }
             continue;
         }
@@ -1242,7 +1258,7 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
                 .unwrap_or(0);
             let part = left.remove(i);
             let last = left.is_empty() && n + 1 == seq.len();
-            w.sew(part, needle, if last { exit } else { None }, &[], false, None);
+            w.sew(part, needle, if last { exit } else { None }, &[], false, None, false);
         }
     }
     w.runs
@@ -1458,6 +1474,10 @@ fn fill_runs(shape: &Shape, p: &FillParams, entry: Point, exit: Option<Point>) -
         }
     }
     if let Some(split) = split {
+        // The travel between the sections of the top rows goes round the
+        // rows that are sewn where it would cross them (ADR 0210: it went
+        // straight across them, on top).
+        sewer.track_sewn();
         let top = Tatami {
             spacing_mm: p.spacing_mm,
             angle_deg: p.angle_deg,
@@ -1584,6 +1604,112 @@ mod tests {
             ..Default::default()
         }];
         l
+    }
+
+    /// ADR 0211: a run of a fixed letter is a travel run of its route, but
+    /// a run that is a stroke of the letter (a thin column that the layout
+    /// sews as a run) is not travel: it shows, as it must.
+    #[test]
+    fn a_stroke_of_a_fixed_letter_is_not_travel() {
+        let run = |a: Point, b: Point| ObjectKind::Running {
+            path: Path::new().move_to(a).line_to(b),
+            params: RunningParams::default(),
+        };
+        let letter = |stroke: bool| {
+            let mut l = emb_model::Lettering::new("L", Default::default(), 10.0, Point::ZERO);
+            l.letters = vec![emb_model::Letter {
+                text: "L".into(),
+                parts: vec![
+                    run(Point::new(0.0, -2.0), Point::new(0.0, -8.0)),
+                    ObjectKind::Satin {
+                        geometry: emb_model::SatinGeometry::from_centerline(
+                            &Path::new().move_to(Point::new(0.0, -10.0)).line_to(Point::ZERO),
+                            2.0,
+                        ),
+                        params: Default::default(),
+                    },
+                    run(Point::new(1.0, 0.0), Point::new(9.0, 0.0)),
+                ],
+                fixed: true,
+                tuning: vec![
+                    Default::default(),
+                    Default::default(),
+                    emb_model::PartTuning {
+                        stroke,
+                        ..Default::default()
+                    },
+                ],
+                ..Default::default()
+            }];
+            l
+        };
+        let runs = lettering_runs(&letter(true), Point::new(0.0, -2.0), None);
+        assert_eq!(runs.len(), 3);
+        assert!(!runs[0].travel.is_empty(), "the run of the route is travel");
+        assert!(runs[2].travel.is_empty(), "the stroke is not: {:?}", runs[2].travel);
+        assert!(runs[2].fixed, "it keeps its direction");
+        let runs = lettering_runs(&letter(false), Point::new(0.0, -2.0), None);
+        assert!(!runs[2].travel.is_empty(), "with no mark, a run is travel");
+    }
+
+    /// ADR 0212: a bean stroke of a fixed letter that starts where the part
+    /// before it ends sews its first stitch three times, as its other
+    /// stitches. The first needle point was taken out (it is the needle),
+    /// and the first stitch was the link to the run: one travel stitch, with
+    /// a gap in the stroke.
+    #[test]
+    fn a_bean_stroke_from_the_needle_sews_its_first_stitch_three_times() {
+        let (a, b, c) = (Point::new(0.0, 0.0), Point::new(0.0, -5.0), Point::new(4.0, -9.0));
+        let mut l = emb_model::Lettering::new("L", Default::default(), 10.0, Point::ZERO);
+        l.letters = vec![emb_model::Letter {
+            text: "L".into(),
+            parts: vec![
+                ObjectKind::Running {
+                    path: Path::new().move_to(a).line_to(b),
+                    params: RunningParams::default(),
+                },
+                ObjectKind::Running {
+                    path: Path::new().move_to(b + Point::new(0.1, 0.0)).line_to(c),
+                    params: RunningParams {
+                        stitch_length_mm: 1.8,
+                        repeats: 3,
+                        ..Default::default()
+                    },
+                },
+            ],
+            fixed: true,
+            tuning: vec![
+                Default::default(),
+                emb_model::PartTuning {
+                    stroke: true,
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        }];
+        let mut d = Design::new("bean");
+        let t = d.add_thread("t", emb_model::Rgb(0, 0, 0));
+        d.add_object(t, ObjectKind::Lettering(Box::new(l)));
+        let p = crate::build_plan(&d, &Default::default(), &mut Default::default());
+        let pts: Vec<Point> = p
+            .stitches
+            .records
+            .iter()
+            .filter(|r| r.kind == emb_model::StitchKind::Stitch)
+            .map(|r| r.pos)
+            .collect();
+        // The stitches of the first segment of the stroke: from the needle
+        // at `b` to its next needle point and back.
+        let near = |p: Point, q: Point| p.distance(q) < 0.05;
+        let first = pts
+            .windows(2)
+            .position(|w| near(w[0], b) && w[1].distance(c) < b.distance(c) - 0.5);
+        let next = pts[first.expect("the stroke starts at the needle") + 1];
+        let times = pts
+            .windows(2)
+            .filter(|w| (near(w[0], b) && near(w[1], next)) || (near(w[0], next) && near(w[1], b)))
+            .count();
+        assert_eq!(times, 3, "{pts:?}");
     }
 
     #[test]

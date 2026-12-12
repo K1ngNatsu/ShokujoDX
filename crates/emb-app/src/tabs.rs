@@ -41,6 +41,10 @@ pub struct DocSlot {
     )>,
     /// The id of the design for its backup file.
     pub doc_id: u64,
+    /// A Convert to Satin that runs for this design: each tab keeps its
+    /// own, so a job of one tab does not stop Convert on another (the audit
+    /// of 2026-12-11).
+    pub convert_job: Option<crate::vectors::ConvertJob>,
 }
 
 /// A view of the design next to the main one (View > Split view), with its
@@ -97,6 +101,7 @@ impl AppState {
             cursor: self.cursor.take(),
             info_cache: self.info_cache.take(),
             doc_id: std::mem::replace(&mut self.doc_id, fresh_doc_id()),
+            convert_job: self.convert_job.take(),
         }
     }
 
@@ -129,6 +134,7 @@ impl AppState {
         self.cursor = s.cursor;
         self.info_cache = s.info_cache;
         self.doc_id = s.doc_id;
+        self.convert_job = s.convert_job;
         self.reset_transient();
         // Lettering of this design can be laid out before its routes came.
         self.fonts.recheck_routes();

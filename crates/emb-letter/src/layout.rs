@@ -305,8 +305,15 @@ fn shapes_layout(l: &Lettering, src: &ShapesSource) -> (Vec<Letter>, Option<BBox
 
 /// The stitch of the columns of the letters with the stitch type Auto, one
 /// for the whole text ([`crate::glyph::auto_stitches`]). The letters of an
-/// edit with its own shape and the underline keep theirs.
+/// edit with its own shape and the underline keep theirs. A column that
+/// becomes a run is a stroke of its letter ([`PartTuning::stroke`]): in a
+/// letter with a route, the stitch engine marks the other runs as travel
+/// (ADR 0211).
 fn auto_stitches(l: &Lettering, src: &(impl LetterSource + ?Sized), letters: &mut [Letter]) {
+    let columns: Vec<Vec<bool>> = letters
+        .iter()
+        .map(|x| x.parts.iter().map(|p| matches!(p, ObjectKind::Satin { .. })).collect())
+        .collect();
     let mut parts: Vec<&mut ObjectKind> = letters
         .iter_mut()
         .filter(|x| {
@@ -320,6 +327,18 @@ fn auto_stitches(l: &Lettering, src: &(impl LetterSource + ?Sized), letters: &mu
     // Thin columns become runs in the letters of a TrueType font.
     let thin = src.font_ref().kind == emb_model::FontKind::TrueType;
     crate::glyph::auto_stitches(&mut parts, thin);
+    for (x, was) in letters.iter_mut().zip(columns) {
+        let strokes: Vec<usize> = (0..x.parts.len())
+            .filter(|&k| was[k] && matches!(x.parts[k], ObjectKind::Running { .. }))
+            .collect();
+        if strokes.is_empty() {
+            continue;
+        }
+        x.tuning.resize(x.parts.len(), PartTuning::default());
+        for k in strokes {
+            x.tuning[k].stroke = true;
+        }
+    }
 }
 
 /// The parts of one letter in letter space (the baseline at y = 0, scaled
@@ -586,6 +605,29 @@ mod tests {
 
     fn lettering(text: &str) -> Lettering {
         Lettering::new(text, FontRef::new("Lato", "Bold"), 20.0, Point::new(0.0, 0.0))
+    }
+
+    /// ADR 0211: at a small size the thin columns of a TrueType font sew as
+    /// runs (P20 Milestone 5). Each one is a stroke of its letter, so the
+    /// stitch engine does not take it for a travel run of the route.
+    #[test]
+    fn a_thin_column_that_sews_as_a_run_is_a_stroke() {
+        let f = bundled::font("Lato", "Regular").unwrap();
+        let strokes = |height: f64| {
+            let l = Lettering::new("Hil", FontRef::new("Lato", "Regular"), height, Point::ZERO);
+            let mut n = 0;
+            for x in layout(&l, &f) {
+                for (k, t) in x.tuning.iter().enumerate() {
+                    if t.stroke {
+                        assert!(matches!(x.parts[k], ObjectKind::Running { .. }), "{:?}", x.parts[k]);
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        assert!(strokes(4.0) >= 3, "{}", strokes(4.0));
+        assert_eq!(strokes(30.0), 0);
     }
 
     #[test]

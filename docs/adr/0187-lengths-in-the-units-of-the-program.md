@@ -85,3 +85,16 @@ their texts said "{} mm". A field of Object Properties took a typed unit
   Info, the checks of Picture to Design, the font test sheet) have the
   units in their key. A length in a step file of a tutorial has its unit
   ("20 mm"), so a lesson works in each unit.
+
+## Amendment of 2026-12-11: sliders round in the units that they show
+
+An egui slider rounds its value to its decimals, in the unit of the value
+(mm). The size slider of the kiosk had whole mm, so a typed 1 in became
+25 mm (the audit of 2026-12-08); a slider with 0.1 mm made a typed 0.1 in
+2.5 mm ("0.098 in"). A length slider now gets its decimals from
+`Length::length_decimals(n)` or `Length::unit_decimals(suffix, n)`: `n`
+decimals of mm in mm, and two decimals more in inches (0.01 mm), with the
+text of the field at the decimals of the unit. A test finds a length
+slider with `fixed_decimals` or `max_decimals`
+(`length_sliders_round_in_the_shown_units`). A number field does not round
+a typed value, so its decimals stay as they are.

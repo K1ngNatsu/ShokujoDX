@@ -10,7 +10,7 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
-## Próxima versión
+## Versión 0.8.0
 
 **La vista 3D muestra el bordado cosido.** Una puntada termina en su
 agujero de la aguja, y la vista muestra el tiro de la tela, así que una
@@ -27,7 +27,8 @@ refuerzo muestra su forma, y más refuerzo da lados más redondos.
 **A satén para formas de varios trazos.** Una forma que una sola columna
 no cose bien (una cinta con un lazo, un trazo con un gancho) se convierte
 en una columna para cada uno de sus trazos, en un orden con pocos cortes.
-Antes, quedaba como relleno.
+Antes, quedaba como relleno. Trabaja en segundo plano: cuando tarda más de
+un momento, una ventana muestra el progreso, con un botón **Parada**.
 
 **Reconocer objetos encuentra más rellenos.** En un archivo de máquina,
 las filas cortas de un relleno (una o dos puntadas cada una, como un
@@ -151,6 +152,50 @@ allí. Donde el hueco es más corto que **Cortar huecos de más de**, la
 aguja sigue sin corte. En algunas uniones, el final de una columna queda
 encima de otra columna.
 
+**El cabello no es texto.** **Imagen a diseño** tomaba áreas grandes de
+cabello, una junto a otra, como una línea de texto, y las cosía como
+letras, con traslados largos entre ellas. Ahora los trazos de una línea
+de texto son anchos para la altura de sus letras, y un mechón de cabello
+es delgado para su longitud: el cabello se cose como satenes de sus
+áreas. Un dibujo con mucho cabello tiene menos cortes.
+
+**Los traslados en los rellenos quedan bajo las filas.** En un relleno
+con agujeros o muescas, el traslado de una parte del relleno a la
+siguiente cruzaba en línea recta filas cosidas antes, y se veía encima.
+Ahora las rodea, bajo filas que aún no están cosidas o por el borde. Un
+relleno de una imagen tenía 8 mm de esos traslados; ahora no tiene
+ninguno.
+
+**Los trazos finos de las letras no son desplazamientos.** En letras
+pequeñas, un trazo de menos de 0,8 mm se cose como pespunte.
+**Información del diseño** y **Ver > Desplazamiento visible** tomaban
+esos trazos como desplazamientos visibles, y daban un aviso para una
+línea de texto sin fallo. Ahora solo muestran los desplazamientos.
+
+**Los trazos finos de las letras se cosen desde su inicio.** Un trazo
+fino que empieza donde termina la parte anterior cosía su primera
+puntada una sola vez, y el desplazamiento junto a él se veía. Ahora la
+primera puntada es parte del trazo, y un trazo en puntada triple la
+cose tres veces, como sus otras puntadas.
+
+**El arte lineal con ramas se cose de una vez.** Una línea central de un
+área con ramas (Clic para bordar y el arte lineal de **Imagen a diseño**)
+cosía la línea central de cada trazo por separado, con un corte entre
+ellas. Ahora las líneas se unen en las juntas y las esquinas y se cosen
+como una red (**Ramificación**), con las menos líneas cosidas dos veces.
+Un dibujo con muchos detalles tiene 17 cortes menos. Una línea en
+**Ramificación** cose un anillo una sola vez, y una línea en
+**Ramificación** o **Redwork** con puntada triple ahora cose la puntada
+triple.
+
+**Menos cortes en las áreas grandes de satén.** **Convertir en satén**
+(y las áreas de satén de **Imagen a diseño**) cose las columnas de una
+forma con el desplazamiento bajo las columnas que se cosen después. Donde
+no hay tal columna en el camino, la aguja ahora va por el borde de una
+columna cosida antes, 0,3 mm hacia dentro, donde sus puntadas giran.
+Antes hacía un corte. Un dibujo con muchos detalles tiene 8 cortes menos,
+y un logotipo con áreas grandes 9 menos.
+
 **Tela en la pestaña Ver.** **Ver > Tela** tiene el comando **Tela** y
 el color de **Fondo**, junto a los otros controles de la vista. También
 siguen en las pestañas Diseño y Color.
@@ -181,7 +226,30 @@ trazada desde una imagen; antes, sus filos eran ásperos y sus puntadas se
 cruzaban. Lo mismo vale para un borde de **Desplazamientos** y para una
 línea cerrada con un contorno de columna. Sus puntadas giran poco a poco
 antes de cada esquina, y su ajuste **Giro en esquinas** fija dónde empieza
-el giro.
+el giro. El **Tamaño** del **Quiosco de letras** mantiene un tamaño que
+usted escribe en pulgadas: antes, 1 in se convertía en 25 mm. Los otros
+deslizadores de longitudes también mantienen una pulgada escrita. La
+casilla cerrada **Máquina** muestra la marca de la máquina, como su lista.
+En una pantalla táctil, un pellizco que empieza con un pequeño movimiento
+de un dedo no mueve un objeto: el segundo dedo deshace el movimiento.
+**A satén** de un relleno cuyo agujero sale de él (una luna dibujada como
+un círculo con un agujero) borda las áreas que borda el relleno; antes,
+hacía dos satenes, uno sobre otro. En **Letras desde formas**, la línea
+base de una palabra en la que la mayoría de las letras tienen rasgos
+descendentes («egg») es la línea sobre la que están las letras, y una
+coma con un rasgo largo es una letra de su línea. Antes, la línea de los
+rasgos descendentes era la línea base, así que la altura era demasiado
+grande, y la coma era una línea propia, con un corte más. La línea
+central del arte lineal donde tres trazos terminan en un lugar (una Y)
+se borda sin corte. En **Imagen a diseño**, un trazo de pincel del paso
+**Fondo** cambia el número de colores cuando el trazo termina, y
+**Terminar** mantiene un color de tela que usted pone en la cinta
+mientras el asistente está abierto. Una línea cerrada con un contorno de
+columna y una lengüeta o una ranura estrecha se borda como una columna a
+lo largo de la línea, sin puntadas largas a través de la lengüeta.
+**Convertir en satén** en una pestaña de diseño no lo detiene en otra
+pestaña. Un pellizco que deshace el movimiento de un dedo mantiene los
+pasos de **Rehacer**.
 
 ## Versión 0.7.1
 

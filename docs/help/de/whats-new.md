@@ -10,7 +10,7 @@ Dieses Thema listet die Änderungen jeder Version, die neueste zuerst.
 **Hilfe > Was ist neu** öffnet es. Nach einem Update hat die Startseite
 einen Link dazu.
 
-## Nächste Version
+## Version 0.8.0
 
 **Die 3D-Ansicht zeigt das Stickergebnis.** Ein Stich endet an seinem
 Nadelloch, und die Ansicht zeigt den Zug des Stoffes. So liegt eine
@@ -27,7 +27,9 @@ Unterlage zeigt seine Form, und mehr Unterlage gibt rundere Seiten.
 **Zu Satin für Formen aus mehreren Strichen.** Eine Form, die eine Säule
 nicht gut stickt (ein Band mit einer Schleife, ein Strich mit einem
 Haken), wird eine Säule für jeden ihrer Striche, in einer Reihenfolge
-mit wenigen Fadenschnitten. Vorher blieb sie eine Füllung.
+mit wenigen Fadenschnitten. Vorher blieb sie eine Füllung. Es arbeitet
+im Hintergrund: Wenn es länger als einen Moment dauert, zeigt ein Fenster
+den Fortschritt, mit einer Schaltfläche **Stopp**.
 
 **Objekte erkennen findet mehr Füllungen.** In einer Maschinendatei
 werden die kurzen Reihen einer Füllung (je ein oder zwei Stiche, wie bei
@@ -153,6 +155,53 @@ nächste Buchstabe beginnt dort. Wo die Lücke kürzer ist als **Lücken
 schneiden länger als**, geht die Nadel ohne Fadenschnitt weiter. An
 einigen Verbindungen liegt das Ende einer Säule auf einer anderen Säule.
 
+**Haare sind kein Text.** **Bild zu Design** nahm große Haarflächen
+nebeneinander als eine Textzeile und nähte sie als Schrift, mit langen
+Verbindungsstichen dazwischen. Jetzt sind die Striche einer Textzeile
+breit für die Höhe ihrer Buchstaben, und eine Haarsträhne ist dünn für
+ihre Länge: die Haare werden als Satins ihrer Flächen genäht. Eine
+Zeichnung mit viel Haar hat weniger Fadenschnitte.
+
+**Verbindungsstiche in Füllungen bleiben unter den Reihen.** In einer
+Füllung mit Löchern oder Kerben gingen die Verbindungsstiche von einem
+Teil der Füllung zum nächsten gerade über Reihen, die vorher genäht
+wurden, und waren oben sichtbar. Jetzt gehen sie um diese Reihen herum,
+unter Reihen, die noch nicht genäht sind, oder am Rand entlang. Eine
+Füllung eines Bildes hatte 8 mm solcher Verbindungsstiche; jetzt hat sie
+keine.
+
+**Dünne Buchstabenstriche sind keine Verbindungsstiche.** In kleiner
+Schrift wird ein Strich, der schmaler als 0,8 mm ist, als Steppstich
+genäht. **Designinfo** und **Ansicht > Sichtbare Verbindungsstiche**
+nahmen solche Striche als sichtbare Verbindungsstiche und warnten bei
+einer Textzeile ohne Fehler. Jetzt zeigen sie nur die
+Verbindungsstiche.
+
+**Dünne Buchstabenstriche werden ab ihrem Anfang genäht.** Ein dünner
+Strich, der dort beginnt, wo der Teil davor endet, nähte seinen ersten
+Stich nur einmal, und der Verbindungsstich daneben war sichtbar. Jetzt
+gehört der erste Stich zum Strich, und ein Bohnenstich näht ihn dreimal,
+wie seine anderen Stiche.
+
+**Linien mit Zweigen werden in einem genäht.** Eine Mittellinie einer
+Fläche mit Zweigen (Klicken und sticken und die Linien von **Bild zu
+Design**) nähte die Mittellinie jedes Strichs für sich, mit einem
+Fadenschnitt dazwischen. Jetzt treffen sich die Linien an den Gelenken
+und Ecken und werden als ein Netz genäht (**Verzweigung**), mit so
+wenigen zweimal genähten Linien wie möglich. Eine volle Zeichnung hat 17
+Fadenschnitte weniger. Eine Linie mit **Verzweigung** näht einen Ring
+einmal herum, und eine Linie mit **Verzweigung** oder **Redwork** und
+Bohnenstich näht jetzt den Bohnenstich.
+
+**Weniger Fadenschnitte in großen Satinflächen.** **In Satin
+umwandeln** (und die Satinflächen von **Bild zu Design**) näht die Säulen
+einer Form mit den Verbindungsstichen unter den Säulen, die später genäht
+werden. Wo keine solche Säule auf dem Weg liegt, geht die Nadel jetzt am
+Rand einer Säule entlang, die vorher genäht wurde, 0,3 mm innen, wo ihre
+Stiche wenden. Vorher gab es dort einen Fadenschnitt. Eine volle
+Zeichnung hat 8 Fadenschnitte weniger, ein Logo mit großen Flächen 9
+weniger.
+
 **Stoff auf der Registerkarte Ansicht.** **Ansicht > Stoff** hat den
 Befehl **Stoff** und die Farbe **Hintergrund**, neben den anderen
 Steuerelementen der Ansicht. Sie bleiben auch auf den Registerkarten
@@ -186,6 +235,30 @@ seine Stiche kreuzten sich. Dasselbe gilt für einen Rand von
 **Konturen** und für eine geschlossene Linie mit einer Säulenkontur.
 Seine Stiche drehen sich vor jeder Ecke nach und nach, und seine
 Einstellung **Eckendrehung** legt fest, wo die Drehung beginnt.
+Die **Größe** im **Schrift-Kiosk** behält eine Größe, die Sie in Zoll
+eingeben: vorher wurde 1 in zu 25 mm. Die anderen Schieberegler für
+Längen behalten einen eingegebenen Zoll auch. Das geschlossene Feld
+**Maschine** zeigt die Marke der Maschine, wie seine Liste. Auf einem
+Touchscreen verschiebt ein Zusammenziehen, das mit einer kleinen Bewegung
+eines Fingers beginnt, kein Objekt: der zweite Finger nimmt die Bewegung
+zurück. **Zu Satin** einer Füllung, deren Loch aus ihr hinausgeht (ein
+Mond, als Kreis mit einem Loch gezeichnet), stickt die Flächen, die die
+Füllung stickt; vorher machte es zwei Satins übereinander. In **Schrift
+aus Formen** ist die Grundlinie eines Wortes, in dem die meisten
+Buchstaben Unterlängen haben („egg“), die Linie, auf der die Buchstaben
+stehen, und ein Komma mit einer langen Unterlänge ist ein Buchstabe
+seiner Zeile. Vorher war die Linie der Unterlängen die Grundlinie, so
+war die Höhe zu groß, und das Komma war eine Zeile für sich, mit einem
+Fadenschnitt mehr. Die Mittellinie einer Strichzeichnung, bei der drei
+Striche an einer Stelle enden (ein Y), stickt ohne Fadenschnitt. In
+**Bild zu Design** ändert ein Pinselstrich im Schritt **Hintergrund** die
+Zahl der Farben am Ende des Strichs, und **Fertig** behält eine
+Stofffarbe, die Sie im Menüband einstellen, während der Assistent offen
+ist. Eine geschlossene Linie mit einer Säulenkontur und einer schmalen
+Lasche oder einem Schlitz stickt als Säule entlang der Linie, ohne lange
+Stiche über die Lasche. **In Satin umwandeln** auf einem Design-Tab hält
+es auf einem anderen Tab nicht an. Ein Zusammenziehen, das die Bewegung
+eines Fingers zurücknimmt, behält die Schritte von **Wiederherstellen**.
 
 ## Version 0.7.1
 

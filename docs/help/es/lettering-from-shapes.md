@@ -44,7 +44,10 @@ de los trazos y busca un orden de bordado con pocos cortes.
   desplazamientos entre las columnas) van con ellas.
 - Una forma sin área (una línea) no es una letra. Se queda como está.
 - La altura de las letras es la altura de sus mayúsculas (o de sus letras
-  altas) sobre la línea base.
+  altas) sobre la línea base. La línea base es la línea sobre la que
+  están las letras: los rasgos descendentes de g, p e y van debajo de
+  ella, también en una palabra en la que la mayoría de las letras los
+  tiene. Una coma debajo de la línea es una letra de la línea.
 
 ## Cambiar las letras
 

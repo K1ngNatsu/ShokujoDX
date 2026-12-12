@@ -71,6 +71,9 @@ The backdrop does not sew.
   along its middle) or a **Click Outline** (a running line round it).
   Choose with the buttons next to the tool. The tool takes the area under
   the pointer: it does not snap to the grid, the guides or the objects.
+  The Center Line of an area with branches sews as one network
+  (**Branching**), with no trim between the branches. The line art of
+  Picture to Design sews in the same way.
 
 ## Picture to design
 
@@ -174,7 +177,9 @@ select the stitch: **Auto (satin if narrow)**, **Fill**, **Satin**,
   two letters on one baseline is lettering too, if the picture has a line
   of text of its color. Two letters that touch (as "mm") are one letter.
   Letters with strokes wider than **Auto satin up to** sew as fills. A
-  line of text at a slant of up to 45° is lettering too.
+  line of text at a slant of up to 45° is lettering too. Long areas with
+  thin strokes for their height (the strands of hair in a drawing) are
+  not letters.
 
 With **Auto**, thin, long, dark areas (the outlines of a drawing) sew
 last, as runs or narrow satins. The letters of a line of text are not

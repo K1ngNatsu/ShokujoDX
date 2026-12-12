@@ -907,12 +907,13 @@ pub fn tuning_of(parts: &[ObjectKind]) -> Vec<PartTuning> {
             ObjectKind::Satin { params, .. } => PartTuning {
                 underlay: own(&params.underlay, &satin.underlay),
                 pull_mm: round(params.pull_compensation_mm - satin.pull_compensation_mm),
-                angle_deg: 0.0,
+                ..Default::default()
             },
             ObjectKind::Fill { params, .. } => PartTuning {
                 underlay: own(&params.underlay, &fill.underlay),
                 pull_mm: round(params.pull_compensation_mm - fill.pull_compensation_mm),
                 angle_deg: round((params.angle_deg - fill.angle_deg).rem_euclid(180.0)),
+                ..Default::default()
             },
             _ => PartTuning::default(),
         })

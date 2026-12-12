@@ -235,8 +235,7 @@ fn mm_slider(ui: &mut egui::Ui, label: &str, v: &mut f64, range: std::ops::Range
         ui.add(
             crate::workspace::slider(v, range)
                 .clamping(egui::SliderClamping::Edits)
-                .length()
-                .fixed_decimals(1),
+                .length_decimals(1),
         )
         .changed()
     })

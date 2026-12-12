@@ -61,3 +61,20 @@ not made again.
   M of the logo in font units: a cut from the end of the slot to the top
   edge in shapes, none in fonts; 99 % or more covered, and 2 % more than
   with no cut). It fails with the code of before.
+
+## Fonts measured (2026-12-11)
+
+Do fonts need the cut? A survey of the split of fonts with the slot cut
+added (a temporary probe, not in the program):
+
+- 327 fonts with Latin letters (the fonts of a Windows computer and the
+  source fonts of the program): 20,265 letters and digits. 5 of them
+  have such a slot: the digits 2, 3, 5, 6 and 9 of one font of math
+  symbols. The cut makes 3 of them at most 1.1 % more covered, and 2 do
+  not change.
+- Impact (a condensed font): no slot.
+- Bahnschrift (a variable font) at the condensed width (75) with the
+  weights 300, 400 and 700, and at the width 87.5 with the weight 700:
+  no slot.
+
+So fonts keep the split with no slot cut. The fonts are not made again.

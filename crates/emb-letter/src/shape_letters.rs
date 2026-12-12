@@ -52,8 +52,17 @@ const GROUP_RATIO: f64 = 1.6;
 /// in the group of the nearest letter.
 const SMALL: f64 = 0.2;
 /// Two letters are on one line if their heights overlap by this part of
-/// the lower one at least.
+/// the lower one at least. A small letter that starts in the height of a
+/// line (a comma, whose tail goes under the line) is on it too.
 const LINE_OVERLAP: f64 = 0.5;
+/// The bottoms of the letters of a line are in steps: a new step where the
+/// next bottom is lower by more than this part of the middle height of the
+/// letters. Round letters go a few percent under the line of the others.
+const BOTTOM_STEP: f64 = 0.08;
+/// A step of bottoms is the line of the descenders if it is lower than the
+/// step over it by this part of the middle height of the letters at least
+/// (a descender goes about 0.3 of it under the baseline).
+const DESCENDER: f64 = 0.15;
 /// The columns with no split replace the columns with the split of Latin
 /// letters only if they have less than this part of their faults, and at
 /// least [`OFF_LESS`] fewer: the split of Latin letters is the choice of
@@ -394,6 +403,44 @@ fn capital_height(lines: &[(f64, Vec<&Letter>)], small: &dyn Fn(&Letter) -> bool
     tall.get(tall.len() / 2).copied().unwrap_or(middle)
 }
 
+/// The baseline of a line of letters: the bottom of most letters (not of
+/// the small ones). If the letters at that bottom have descenders (most
+/// letters of "egg", the audit of 2026-12-07), it is the bottom of the
+/// letters over them: the bottoms are in two steps ([`BOTTOM_STEP`]), the
+/// middle bottom is in the lower step, the steps are [`DESCENDER`] apart or
+/// more, and no letter of the lower step starts lower than each letter of
+/// the upper step (a descender hangs from the line of the other letters;
+/// a letter that is lower on an arc or in bouncing text is lower at its
+/// top too). A word of only descenders and capitals ("Egg") keeps the
+/// middle bottom: the boxes of its letters do not show which is right.
+fn baseline_of(line: &[&Letter], small: &dyn Fn(&Letter) -> bool) -> f64 {
+    let mut sitters: Vec<&Letter> = line.iter().copied().filter(|l| !small(l)).collect();
+    if sitters.is_empty() {
+        sitters = line.to_vec();
+    }
+    sitters.sort_by(|a, b| a.main.max.y.total_cmp(&b.main.max.y));
+    let bottom = |l: &Letter| l.main.max.y;
+    let middle = bottom(sitters[sitters.len() / 2]);
+    let mut heights: Vec<f64> = sitters.iter().map(|l| l.main.height()).collect();
+    heights.sort_by(f64::total_cmp);
+    let h = heights[heights.len() / 2];
+    // The first letter of the lower step (Y down: lower is larger).
+    let steps: Vec<usize> = (1..sitters.len())
+        .filter(|&i| bottom(sitters[i]) - bottom(sitters[i - 1]) > BOTTOM_STEP * h)
+        .collect();
+    let [split] = steps[..] else {
+        return middle;
+    };
+    let (upper, lower) = sitters.split_at(split);
+    let gap = bottom(lower[0]) - bottom(upper[upper.len() - 1]);
+    let upper_top = upper.iter().map(|l| l.main.min.y).fold(f64::NEG_INFINITY, f64::max);
+    let hangs = lower.iter().all(|l| l.main.min.y <= upper_top + BOTTOM_STEP * h);
+    if sitters.len() / 2 < split || gap < DESCENDER * h || !hangs {
+        return middle;
+    }
+    bottom(upper[upper.len() / 2])
+}
+
 /// The rings of `letter` and of the region `mark` as one area, if they
 /// overlap (a cedilla drawn into its letter, the audit of 2026-12-07: by
 /// the even-odd rule the overlap was a hole, and the part of the mark out
@@ -493,11 +540,15 @@ fn group(members: &[&Letter], small: &dyn Fn(&Letter) -> bool) -> Option<FoundGr
     let mut lines: Vec<(f64, f64, Vec<&Letter>)> = Vec::new();
     for l in by_top {
         let (top, bottom) = (l.main.min.y, l.main.max.y);
-        let line = lines.iter_mut().find(|(t, b, _)| {
+        let on = |(t, b, _): &(f64, f64, Vec<&Letter>)| {
             let overlap = bottom.min(*b) - top.max(*t);
             overlap >= LINE_OVERLAP * (bottom - top).min(*b - *t)
-        });
-        match line {
+        };
+        // A comma: its tail goes under the line (the audit of 2026-12-07:
+        // it was a line of its own, with one more trim).
+        let starts_in = |(t, b, _): &(f64, f64, Vec<&Letter>)| small(l) && top >= *t && top <= *b;
+        let i = lines.iter().position(on).or_else(|| lines.iter().position(starts_in));
+        match i.map(|i| &mut lines[i]) {
             Some((t, b, v)) => {
                 *t = t.min(top);
                 *b = b.max(bottom);
@@ -513,14 +564,7 @@ fn group(members: &[&Letter], small: &dyn Fn(&Letter) -> bool) -> Option<FoundGr
             // By the middle of the area: the long tail of a script letter
             // moves the middle of its box (ADR 0182).
             line.sort_by(|a, b| a.middle.x.total_cmp(&b.middle.x));
-            // The baseline: the bottom of most letters (not of the letters
-            // with descenders, and not of the small ones).
-            let mut bottoms: Vec<f64> = line.iter().filter(|l| !small(l)).map(|l| l.main.max.y).collect();
-            if bottoms.is_empty() {
-                bottoms = line.iter().map(|l| l.main.max.y).collect();
-            }
-            bottoms.sort_by(f64::total_cmp);
-            (bottoms[bottoms.len() / 2], line)
+            (baseline_of(&line, small), line)
         })
         .collect();
     let height_mm = capital_height(&lines, small);
@@ -679,6 +723,21 @@ fn line_joins(group: &FoundGroup) -> Vec<Joins> {
         }
         let ring_a: Vec<Vec<Point>> = a.rings.iter().map(|r| r.iter().map(|&p| p + a.at).collect()).collect();
         let ring_b: Vec<Vec<Point>> = b.rings.iter().map(|r| r.iter().map(|&p| p + b.at).collect()).collect();
+        // Letters whose boxes are farther apart than the reach do not join:
+        // the search of the nearest points (each point of one letter with
+        // each side of the other) is not needed (the audit of 2026-12-11:
+        // 3.8 s for 12 letters of 6000 points each).
+        let (Some(box_a), Some(box_b)) = (
+            BBox::from_points(ring_a.iter().flatten().copied()),
+            BBox::from_points(ring_b.iter().flatten().copied()),
+        ) else {
+            continue;
+        };
+        let gap_x = (box_b.min.x - box_a.max.x).max(box_a.min.x - box_b.max.x);
+        let gap_y = (box_b.min.y - box_a.max.y).max(box_a.min.y - box_b.max.y);
+        if gap_x.max(gap_y) > reach {
+            continue;
+        }
         if nearest_between(&ring_a, &ring_b).is_some_and(|(gap, _)| gap <= reach) {
             out[k].target = Some(
                 b.rings
@@ -910,7 +969,7 @@ fn letter_from(found: &FoundLetter, cap: f64, strokes: &InUnits, joins: &Joins) 
     let columns = if strokes.shapes.strokes.satins.is_empty() {
         Vec::new()
     } else {
-        columns_in(found, cap, strokes, joins)
+        columns_in(found, cap, strokes, joins, 0.0, crate::route::threads()).0
     };
     ShapeLetter {
         at: found.at,
@@ -932,14 +991,34 @@ pub(crate) fn convert_columns(found: &FoundLetter, cap: f64, min_cover: f64, mos
     if s.satins.is_empty() || s.coverage < min_cover || s.satins.len() > most {
         return None;
     }
-    let columns = columns_in(found, cap, &strokes, &Joins::default());
+    // A shape of many strokes (the hair of a drawing) can have no way
+    // under the parts that are not sewn: where the route has a trim, a run
+    // along the edges of the sewn columns (ADR 0214).
+    // One thread for the cuts: Convert works on one shape at a time, and a
+    // router for each cut on each processor took up to 0.7 GB at the size
+    // limits (the audit of 2026-12-11).
+    let (columns, _) = columns_in(found, cap, &strokes, &Joins::default(), SEWN_EDGE_MM, 1);
     (!columns.is_empty()).then_some(columns)
 }
 
+/// A travel run of Convert to Satin can go along the edge of a column
+/// sewn before it, at most this far in from the edge, mm (ADR 0214): where
+/// the satin stitches turn.
+const SEWN_EDGE_MM: f64 = 0.3;
+
 /// The columns of the strokes `strokes` of `found`: the ends to the corners
 /// of the outline and the route with the joins `joins` (in the letter
-/// frame), in mm in the letter frame.
-fn columns_in(found: &FoundLetter, cap: f64, strokes: &InUnits, joins: &Joins) -> Vec<ObjectKind> {
+/// frame), in mm in the letter frame, and the trims of the route. With
+/// `sewn_edge_mm`, a travel run can go along the edge of a sewn column
+/// (`route::LetterJoins::sewn_edge`).
+fn columns_in(
+    found: &FoundLetter,
+    cap: f64,
+    strokes: &InUnits,
+    joins: &Joins,
+    sewn_edge_mm: f64,
+    threads: usize,
+) -> (Vec<ObjectKind>, usize) {
     let (shapes, in_units, u) = (&strokes.shapes, &strokes.rings, strokes.u);
     let base = Point::new(0.0, found.baseline);
     // The ends and the route at the capital height of the embroidery fonts.
@@ -979,11 +1058,12 @@ fn columns_in(found: &FoundLetter, cap: f64, strokes: &InUnits, joins: &Joins) -
             )
         }),
         thin: crate::glyph::AUTO_MIN_SATIN_MM * to_route,
+        sewn_edge: sewn_edge_mm * to_route,
     };
-    // The cuts of the letter on threads too: the letters are on threads,
-    // but a letter of many parts can be the last one, alone (ADR 0207).
-    let threads = crate::route::threads();
-    let (routed, _) =
+    // The cuts of the letter on `threads` threads: for lettering, the
+    // letters are on threads too, but a letter of many parts can be the
+    // last one, alone (ADR 0207).
+    let (routed, found_route) =
         crate::route::route_with_splits_joined(&emb, DESIGN_CAP_MM, Some(&outline), threads, &letter_joins);
     // Back to mm, in the letter frame.
     let k = cap / DESIGN_CAP_MM;
@@ -992,7 +1072,7 @@ fn columns_in(found: &FoundLetter, cap: f64, strokes: &InUnits, joins: &Joins) -
     for p in &mut columns {
         p.transform(&down);
     }
-    columns
+    (columns, found_route.trims)
 }
 
 /// The letters of lettering from shapes for the layout

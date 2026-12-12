@@ -254,6 +254,7 @@ pub const WINDOW_HELP: &[(&str, &str)] = &[
     ("FixStitches", "checking"),
     ("Quilting", "quilting"),
     ("Lettering from Shapes", "lettering-from-shapes"),
+    ("Convert to Satin", "artwork"),
     ("Cutwork", "cutwork"),
     ("Fabric", "fabrics-and-styles"),
     ("Template", "fabrics-and-styles"),

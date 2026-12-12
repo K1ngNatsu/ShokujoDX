@@ -39,6 +39,15 @@ const EDGE: f64 = 0.012;
 const SNAP: f64 = 0.12;
 /// The stitch length of a travel run, in mm (at each size).
 pub const RUN_STITCH_MM: f64 = 1.5;
+/// A run along the edge of a sewn part ([`LetterJoins::sewn_edge`]) stays
+/// in this part of the half width of the part from its edge.
+const SEWN_EDGE_PART: f64 = 0.35;
+/// A step of a run along the edge of a sewn part costs this many times the
+/// step: the route goes under the parts that are not sewn where it can.
+const SEWN_COST: f64 = 10.0;
+/// The value of the passable cell of [`Router::passable`] at the edge of a
+/// sewn part (more than 1: not a place in a part that is not sewn).
+const ON_SEWN: f64 = 2.0;
 
 /// The settings of a travel run of a route.
 pub(crate) fn run_params() -> RunningParams {
@@ -114,6 +123,12 @@ pub struct LetterJoins {
     /// middle line (the stitch type Auto, `glyph::middle_width`): it ends
     /// at the middle of its end edge. 0: no such column.
     pub thin: f64,
+    /// A run can also go along the edge of a part that is sewn, at most
+    /// this far in from its edge (and [`SEWN_EDGE_PART`] of its half
+    /// width), where its stitches turn: Convert to Satin, where a shape of
+    /// many strokes has no way under the parts that are not sewn
+    /// (ADR 0214). Such a cell costs [`SEWN_COST`] times as much. 0: no.
+    pub sewn_edge: f64,
 }
 
 impl LetterJoins {
@@ -348,11 +363,16 @@ struct Router {
     /// or a fan over an opening, does not hide a run there).
     letter: Option<Vec<bool>>,
     cap: f64,
+    /// See [`LetterJoins::sewn_edge`]: on only for the links of the route
+    /// that are trims without it (the search of the order does not take
+    /// these runs: with them, the stitch step of a drawing took 1.5 times
+    /// as long for two trims less).
+    sewn_edge: std::cell::Cell<f64>,
     /// The parts near each edge (see [`Router::near`]).
     near: RefCell<HashMap<EdgeKey, u64>>,
     /// The joins of each edge for each set of the parts near it that are
     /// not sewn.
-    joins: RefCell<HashMap<(EdgeKey, u64), Rc<Joins>>>,
+    joins: RefCell<HashMap<(EdgeKey, u64, bool), Rc<Joins>>>,
     links: HashMap<(usize, usize, usize, u64), Link>,
     /// The map of the passable cells (see [`Router::passage`]).
     passage: RefCell<Passage>,
@@ -366,9 +386,9 @@ struct Router {
 /// for the 62 letters and digits of Georgia).
 #[derive(Default)]
 struct Search {
-    /// The edge and the set of parts that are not sewn of the search of
-    /// now.
-    from: Option<(EdgeKey, u64)>,
+    /// The edge, the set of parts that are not sewn and the switch of
+    /// [`Router::sewn_edge`] of the search of now.
+    from: Option<(EdgeKey, u64, bool)>,
     n: u32,
     stamp: Vec<u32>,
     best: Vec<f64>,
@@ -415,9 +435,10 @@ impl Search {
         self.heap.clear();
     }
 
-    /// The search from `starts` (the key: their edge and the parts that are
-    /// not sewn). The search of now goes on if it has the same key.
-    fn begin(&mut self, key: (EdgeKey, u64), size: usize, starts: &Joins) {
+    /// The search from `starts` (the key: their edge, the parts that are
+    /// not sewn and if the runs can go along the edges of the sewn parts).
+    /// The search of now goes on if it has the same key.
+    fn begin(&mut self, key: (EdgeKey, u64, bool), size: usize, starts: &Joins) {
         if self.from == Some(key) && self.stamp.len() == size {
             return;
         }
@@ -494,6 +515,9 @@ impl Search {
 /// two times as long).
 struct Passage {
     unsewn: u64,
+    /// The map has the cells at the edges of the sewn parts
+    /// ([`LetterJoins::sewn_edge`]).
+    sewn_edge: bool,
     set: u32,
     stamp: Vec<u32>,
     mid: Vec<f64>,
@@ -564,11 +588,13 @@ impl Router {
             lies_in,
             letter,
             cap,
+            sewn_edge: std::cell::Cell::new(0.0),
             near: RefCell::new(HashMap::new()),
             joins: RefCell::new(HashMap::new()),
             links: HashMap::new(),
             passage: RefCell::new(Passage {
                 unsewn: 0,
+                sewn_edge: false,
                 set: 0,
                 stamp: Vec::new(),
                 mid: Vec::new(),
@@ -744,7 +770,8 @@ impl Router {
 
     /// A run can go through the cell: it is far enough from the edge of a
     /// part of `unsewn`. Returns how near the middle of that part it is
-    /// (0: at the limit, 1: in the middle).
+    /// (0: at the limit, 1: in the middle), or [`ON_SEWN`] for a cell at
+    /// the edge of a sewn part ([`LetterJoins::sewn_edge`]).
     fn passable(&self, idx: usize, unsewn: u64) -> Option<f64> {
         if !self.in_letter(idx) {
             return None;
@@ -758,6 +785,18 @@ impl Router {
             .reduce(f64::max);
         if inside.is_some() {
             return inside;
+        }
+        let sewn_edge = self.sewn_edge.get();
+        if sewn_edge > 0.0 {
+            let mut sewn = self.cover[idx] & !unsewn;
+            while sewn != 0 {
+                let p = &self.pieces[sewn.trailing_zeros() as usize];
+                sewn &= sewn - 1;
+                let d = p.dist[idx];
+                if d > 0.0 && d <= sewn_edge.min(SEWN_EDGE_PART * p.half) {
+                    return Some(ON_SEWN);
+                }
+            }
         }
         // Where two parts that are not sewn touch (the two sides of a
         // bridge of the split, ADR 0156), the cell is near the edge of
@@ -795,8 +834,10 @@ impl Router {
             p.mid = vec![0.0; size];
             p.group = vec![u32::MAX; size];
         }
-        if p.set == 0 || p.unsewn != unsewn {
+        let sewn_edge = self.sewn_edge.get() > 0.0;
+        if p.set == 0 || p.unsewn != unsewn || p.sewn_edge != sewn_edge {
             p.unsewn = unsewn;
+            p.sewn_edge = sewn_edge;
             p.groups = 0;
             p.reached = None;
             p.set = p.set.wrapping_add(1);
@@ -898,7 +939,7 @@ impl Router {
     /// [`SNAP`] with a hidden line to the point.
     fn joins(&self, e: Edge, unsewn: u64) -> Rc<Joins> {
         // Only the parts near the edge change its joins.
-        let key = (edge_key(e), unsewn & self.near(e));
+        let key = (edge_key(e), unsewn & self.near(e), self.sewn_edge.get() > 0.0);
         if let Some(j) = self.joins.borrow().get(&key) {
             return j.clone();
         }
@@ -1005,8 +1046,8 @@ impl Router {
             length: gap,
         };
         // With no part near the first edge that sews later, nothing hides
-        // the way from it.
-        if unsewn & self.near(from) == 0 {
+        // the way from it (but the edge of the part sewn last).
+        if unsewn & self.near(from) == 0 && self.sewn_edge.get() <= 0.0 {
             return trim;
         }
         // A short straight run is the best one.
@@ -1043,7 +1084,11 @@ impl Router {
         // search: each link reads the cells in the order of the search, and
         // the search goes on when a link needs more cells (see [`Search`]).
         let mut search = self.search.borrow_mut();
-        search.begin((edge_key(from), unsewn), self.grid.w * self.grid.h, &starts);
+        search.begin(
+            (edge_key(from), unsewn, self.sewn_edge.get() > 0.0),
+            self.grid.w * self.grid.h,
+            &starts,
+        );
         search.mark_goals(&goals);
         let mut found: Option<(f64, usize)> = None;
         // Before the first goal cell that the search took, nothing changes
@@ -1111,7 +1156,12 @@ impl Router {
                     continue;
                 }
                 let step = here.distance(self.grid.center_of(next));
-                let c = cost + step * (1.0 + 4.0 * (1.0 - mid) * (1.0 - mid));
+                let f = if mid > 1.0 {
+                    SEWN_COST
+                } else {
+                    1.0 + 4.0 * (1.0 - mid) * (1.0 - mid)
+                };
+                let c = cost + step * f;
                 if c < search.best(next) {
                     search.set(next, c, idx);
                     search.heap.push(Reverse((cost_key(c), next)));
@@ -1489,12 +1539,30 @@ pub fn route_in_joined(
     let mut runs = 0;
     let mut sewn: u64 = 0;
     let mut needle: Option<(Point, Edge)> = lead.map(|p| (p, (p, p)));
+    // A link of the route that is a trim tries a run along the edges of
+    // the sewn parts too (`LetterJoins::sewn_edge`).
+    let mut kept = 0;
     for &j in &order {
         let m = modes[j];
         let start = r.start(m, needle.map_or(entry, |n| n.0));
-        if let Some((from, edge)) = needle
-            && let Some(run) = r.link(edge, r.start_edge(m, from), all & !sewn).run
-        {
+        let link = needle.map(|(from, edge)| {
+            let to = r.start_edge(m, from);
+            let unsewn = all & !sewn;
+            let link = r.link(edge, to, unsewn);
+            if !link.trim || joins.sewn_edge <= 0.0 {
+                return link;
+            }
+            r.sewn_edge.set(joins.sewn_edge);
+            let along = r.link(edge, to, unsewn);
+            r.sewn_edge.set(0.0);
+            if along.trim {
+                link
+            } else {
+                kept += 1;
+                along
+            }
+        });
+        if let Some(run) = link.and_then(|l| l.run) {
             let mut path = Path::new().move_to(run[0]);
             for p in &run[1..] {
                 path = path.line_to(*p);
@@ -1536,7 +1604,7 @@ pub fn route_in_joined(
             fill_parts: letter.fill_parts.clone(),
         },
         Routed {
-            trims,
+            trims: trims.saturating_sub(kept),
             runs,
             splits: 0,
             on_top,
@@ -1923,7 +1991,7 @@ mod tests {
         let target = LetterJoins {
             lead: None,
             target: Some((next, 1.5)),
-            thin: 0.0,
+            ..Default::default()
         };
         let (after, found) = route_in_joined(&e(), 25.0, None, &target);
         assert_eq!(found.apart, [false, false], "{found:?}");
@@ -1935,8 +2003,7 @@ mod tests {
         assert_eq!(alone.on_top, 0);
         let lead = LetterJoins {
             lead: Some(Point::new(14.5, -23.0)),
-            target: None,
-            thin: 0.0,
+            ..Default::default()
         };
         let (after, found) = route_in_joined(&e(), 25.0, None, &lead);
         assert_eq!(found.apart, [false, false], "{found:?}");
@@ -2145,6 +2212,66 @@ mod tests {
         assert!(run.iter().any(|p| p.x > 18.0), "{run:?}");
     }
 
+    /// A "#" whose four columns go 6 mm past the crossings: the needle
+    /// is at a free end after each column, with no part that is not sewn
+    /// near it. Convert to Satin (ADR 0214): a run along the edge of the
+    /// column sewn last goes to the next crossing.
+    #[test]
+    fn a_run_goes_along_the_edge_of_a_sewn_column_in_place_of_a_trim() {
+        let hash = letter(vec![
+            column((0.0, -8.0), (26.0, -8.0), 3.0),
+            column((0.0, -18.0), (26.0, -18.0), 3.0),
+            column((8.0, 0.0), (8.0, -26.0), 3.0),
+            column((18.0, 0.0), (18.0, -26.0), 3.0),
+        ]);
+        let edges = LetterJoins {
+            sewn_edge: 0.3,
+            ..Default::default()
+        };
+        let (_, alone) = route_in(&hash, 25.0, None);
+        assert_eq!(alone.trims, 3, "{alone:?}");
+        let (after, along) = route_in_joined(&hash, 25.0, None, &edges);
+        assert_eq!((along.trims, along.runs), (0, 4), "{along:?}");
+        // Each point of a run is in a column that sews after it, or at
+        // most 0.3 mm (and a cell of the grid) in from the edge of a
+        // column sewn before it.
+        let cell = 25.0 / CELLS;
+        let mut sewn: Vec<(Point, Point)> = Vec::new();
+        for part in &after.parts {
+            match part {
+                ObjectKind::Running { path, .. } => {
+                    let pts: Vec<Point> = path.points().collect();
+                    for w in pts.windows(2) {
+                        for k in 0..=20 {
+                            let p = w[0].lerp(w[1], f64::from(k) / 20.0);
+                            let later = after
+                                .parts
+                                .iter()
+                                .skip_while(|q| *q != part)
+                                .filter_map(middle_line)
+                                .any(|(a, b)| p.distance_to_segment(a, b) <= 1.5 + cell);
+                            let at_edge = sewn
+                                .iter()
+                                .any(|&(a, b)| (p.distance_to_segment(a, b) - 1.5).abs() <= 0.3 + cell);
+                            assert!(later || at_edge, "{p:?} of {pts:?}");
+                        }
+                    }
+                }
+                _ => sewn.extend(middle_line(part)),
+            }
+        }
+        // With no edge runs, the same route as before.
+        let none = route_in_joined(&hash, 25.0, None, &LetterJoins::default());
+        assert_eq!(none, route_in(&hash, 25.0, None));
+    }
+
+    /// The middle line of a straight test column (not of a run).
+    fn middle_line(part: &ObjectKind) -> Option<(Point, Point)> {
+        matches!(part, ObjectKind::Satin { .. })
+            .then(|| part_ends(part))
+            .flatten()
+    }
+
     #[test]
     fn the_settings_of_the_parts_go_with_them() {
         let mut l = e();
@@ -2273,6 +2400,7 @@ mod tests {
         }
         let map = || Passage {
             unsewn: 0,
+            sewn_edge: false,
             set: 1,
             stamp: vec![1; size],
             mid: mid.clone(),

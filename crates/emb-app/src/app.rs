@@ -403,6 +403,8 @@ pub struct AppState {
     pub quicker_dialog: Option<crate::quicker::QuickerDialog>,
     /// Lettering from Shapes while it runs (ADR 0182).
     pub shapes_job: Option<crate::shape_lettering::ShapesJob>,
+    /// Convert to Satin while it runs (ADR 0189).
+    pub convert_job: Option<crate::vectors::ConvertJob>,
     pub quicker_settings: emb_model::quicker::QuickerToSew,
     /// The Test Swatches window (P22 Milestone 3).
     pub swatch_window: crate::test_swatches::SwatchWindow,
@@ -973,6 +975,7 @@ impl AppState {
             cleanup_dialog: None,
             quicker_dialog: None,
             shapes_job: None,
+            convert_job: None,
             quicker_settings: emb_model::quicker::QuickerToSew::STANDARD,
             swatch_window: Default::default(),
             recognize_dialog: None,
@@ -1005,6 +1008,19 @@ impl AppState {
             font_sheet_window: Default::default(),
             alphabets_dir_override: None,
         }
+    }
+
+    /// `true` while a window shows its result on the design as one merged
+    /// step (Lettering, Clean Up, Quicker to Sew, Simplify, Envelope, Close
+    /// Gaps): its Cancel takes that step back, so the result of a background
+    /// job waits until the window closes (the audit of 2026-12-11).
+    pub fn previewing(&self) -> bool {
+        self.lettering_dialog.is_some()
+            || self.cleanup_dialog.is_some()
+            || self.quicker_dialog.is_some()
+            || self.simplify_dialog.is_some()
+            || self.envelope_dialog.is_some()
+            || self.gaps_dialog.is_some()
     }
 
     pub fn undo(&mut self) {
@@ -2055,6 +2071,7 @@ impl EmbApp {
         crate::cleanup::window(&ctx, st);
         crate::quicker::window(&ctx, st);
         crate::shape_lettering::window(&ctx, st);
+        crate::vectors::convert_window(&ctx, st);
         crate::test_swatches::window(&ctx, st);
         crate::recognize_objects::window(&ctx, st);
         crate::drawing_aids::envelope_window(&ctx, st);

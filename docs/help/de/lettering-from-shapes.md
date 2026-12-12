@@ -45,7 +45,10 @@ Stickreihenfolge mit wenigen Fadenschnitten.
 - Eine Form ohne Fläche (eine Linie) ist kein Buchstabe. Sie bleibt, wie
   sie ist.
 - Die Höhe der Schrift ist die Höhe ihrer Großbuchstaben (oder ihrer
-  hohen Buchstaben) über der Grundlinie.
+  hohen Buchstaben) über der Grundlinie. Die Grundlinie ist die Linie, auf
+  der die Buchstaben stehen: Die Unterlängen von g, p und y gehen unter
+  sie, auch in einem Wort, in dem die meisten Buchstaben Unterlängen
+  haben. Ein Komma unter der Zeile ist ein Buchstabe der Zeile.
 
 ## Die Schrift ändern
 
