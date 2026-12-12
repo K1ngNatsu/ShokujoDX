@@ -11,12 +11,10 @@ audits). The owner selects the work. Each audit makes this list current.
 
 The program is done in software for phases P1 to P14, P16, P17 (not
 Milestone 3), P18 and P20 to P24, for Part 2 of P19 (the tutorials and
-lessons) and for touch in the desktop program (ADR 0186). All of it to
-P23 is in the release v0.7.1 (2026-12-09), with all lengths in the units
-of the program (ADR 0187) and the fixes of the audit of 2026-12-08. P24
-(the reports of 2026-12-09) with its audit, and the work after it
-(Border Trace, picture tools on logos, travel; ADR 0192 to 0214) with
-its audit, are on the main branch, not in a release yet.
+lessons) and for touch in the desktop program (ADR 0186). All of it is
+in the release v0.8.0 (2026-12-11): P24 (the reports of 2026-12-09) with
+its audit, and the work after it (Border Trace, picture tools on logos,
+travel; ADR 0192 to 0214) with its audit.
 
 What is open is mostly proof: the checks of the owner, tests with users,
 and tests on other machines and systems. The owner checks the stitches
