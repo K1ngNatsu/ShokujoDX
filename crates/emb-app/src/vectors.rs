@@ -298,20 +298,25 @@ impl AppState {
             let stop = Arc::new(AtomicBool::new(false));
             let (work, current, width) = (todo.clone(), setup.current.clone(), setup.width);
             let (n, s) = (done.clone(), stop.clone());
-            let started = std::thread::Builder::new()
-                .name("convert to satin".into())
-                .spawn(move || {
-                    let mut made = Vec::with_capacity(work.len());
-                    for t in &work {
-                        if s.load(Ordering::Relaxed) {
-                            tx.send(None).ok();
-                            return;
+            // A browser cannot start a thread: there it converts at once.
+            let started = if cfg!(target_arch = "wasm32") {
+                Err(std::io::ErrorKind::Unsupported.into())
+            } else {
+                std::thread::Builder::new()
+                    .name("convert to satin".into())
+                    .spawn(move || {
+                        let mut made = Vec::with_capacity(work.len());
+                        for t in &work {
+                            if s.load(Ordering::Relaxed) {
+                                tx.send(None).ok();
+                                return;
+                            }
+                            made.push(converted(&t.object.kind, t.linked, to, &current, width));
+                            n.fetch_add(1, Ordering::Relaxed);
                         }
-                        made.push(converted(&t.object.kind, t.linked, to, &current, width));
-                        n.fetch_add(1, Ordering::Relaxed);
-                    }
-                    tx.send(Some(made)).ok();
-                });
+                        tx.send(Some(made)).ok();
+                    })
+            };
             // With no thread (the system has none to give), it converts
             // here.
             if started.is_err() {
