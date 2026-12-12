@@ -10,6 +10,14 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
+## Próxima versión
+
+**Correcciones.** En una pantalla estrecha (un teléfono en vertical), el
+menú **Archivo** tiene una columna: los grupos, y luego los comandos del
+grupo que usted toca, con una fila arriba que vuelve a los grupos. Antes,
+los comandos pasaban el borde derecho de la pantalla. En una tableta en
+vertical, los comandos toman el ancho que queda.
+
 ## Versión 0.8.0
 
 **La vista 3D muestra el bordado cosido.** Una puntada termina en su
