@@ -1017,3 +1017,76 @@ fn a_tangent_off_its_arc_is_found() {
     .unwrap();
     assert!(s.off_arc_tangents().is_empty());
 }
+
+// ---------------------------------------------------------------------
+// Milestone 5 of the robustness plan: the analysis at turning points
+// (ADR 0228).
+// ---------------------------------------------------------------------
+
+#[test]
+fn a_line_at_a_turning_point_is_not_shown_fixed() {
+    // Case g of the plan: a line turns round its fixed end a; a point on
+    // it is 10 mm from a fixed point q, at the foot of the perpendicular.
+    // The line can turn (one way): its free end is not fixed.
+    let mut s = Sketch::new();
+    let a = s.add_point(p(-20.0, 0.0));
+    let b = s.add_point(p(20.0, 0.0));
+    let l = s.add_line_between(a, b).unwrap();
+    s.add_constraint(Constraint::Fix {
+        point: a,
+        at: p(-20.0, 0.0),
+    })
+    .unwrap();
+    s.add_constraint(Constraint::Length { line: l, mm: 40.0 }).unwrap();
+    let q = s.add_point(p(0.0, -10.0));
+    s.add_constraint(Constraint::Fix {
+        point: q,
+        at: p(0.0, -10.0),
+    })
+    .unwrap();
+    let foot = s.add_point(p(0.0, 0.0));
+    s.add_constraint(Constraint::OnCurve { point: foot, curve: l }).unwrap();
+    s.add_constraint(Constraint::Distance {
+        a: q,
+        b: foot,
+        mm: 10.0,
+    })
+    .unwrap();
+    assert!(s.solve().ok());
+    let an = s.analyze();
+    assert!(!an.fixed_points.contains(&b), "{an:?}");
+    assert!(!an.fixed_curves.contains(&l), "{an:?}");
+    assert!(an.fixed_points.contains(&a) && an.fixed_points.contains(&q), "{an:?}");
+    assert_eq!(an.free, 1, "{an:?}");
+    // And the end can move: a drag turns the line down.
+    let r = s.drag(b, p(19.0, -5.0));
+    assert!(r.ok(), "{r:?}");
+    assert!(s.point(b).unwrap().y < -1e-3, "{:?}", s.point(b));
+}
+
+#[test]
+fn a_half_circle_takes_a_new_radius() {
+    // Case a of the plan: a half circle with its ends fixed. Its radius
+    // is not repeated, and it goes from 10 to 15 mm: the center goes
+    // 11.18 mm off the chord, away from the arc.
+    let mut s = Sketch::new();
+    let c0 = s.add_point(p(0.0, 0.0));
+    let st = s.add_point(p(10.0, 0.0));
+    let en = s.add_point(p(-10.0, 0.0));
+    let a = s.add_arc_between(c0, st, en, 10.0).unwrap();
+    for (q, at) in [(st, p(10.0, 0.0)), (en, p(-10.0, 0.0))] {
+        s.add_constraint(Constraint::Fix { point: q, at }).unwrap();
+    }
+    let rd = s.add_constraint(Constraint::Radius { curve: a, mm: 10.0 }).unwrap();
+    assert!(s.solve().ok());
+    let an = s.analyze();
+    assert!(!an.redundant.contains(&rd), "{an:?}");
+    assert_eq!(an.free, 0, "{an:?}");
+    let before = s.clone();
+    s.set_value(rd, 15.0).unwrap();
+    let r = s.solve_change(&before);
+    assert!(r.is_ok(), "{r:?}");
+    assert!((s.radius(a).unwrap() - 15.0).abs() < 1e-9);
+    let c = s.point(c0).unwrap();
+    assert!((c.y + 125f64.sqrt()).abs() < 1e-6 && c.x.abs() < 1e-6, "{c:?}");
+}

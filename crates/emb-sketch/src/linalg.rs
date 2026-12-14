@@ -163,6 +163,19 @@ impl RowBasis {
         true
     }
 
+    /// Takes the part of `v` in the span of the basis out of it: what
+    /// stays is square to all the rows (in the null space of the rows).
+    pub fn remove_span(&self, v: &mut [f64]) {
+        for _ in 0..2 {
+            for b in &self.rows {
+                let d: f64 = v.iter().zip(b).map(|(a, b)| a * b).sum();
+                for (x, bx) in v.iter_mut().zip(b) {
+                    *x -= d * bx;
+                }
+            }
+        }
+    }
+
     /// The part of unit vector `e_j` in the span of the basis (1: all of
     /// it).
     pub fn in_span(&self, j: usize) -> f64 {

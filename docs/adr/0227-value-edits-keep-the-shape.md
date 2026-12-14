@@ -78,6 +78,10 @@ length jumped from 360° to 0°.
 - A value edit that the first solve does well costs the same as
   before. One that needs steps costs at most about 2,000 Newton steps
   and 30 whole solves.
+- A value that cannot be is the slowest: the first solve, the
+  sub-steps and the whole steps all fail before the refusal. In the
+  probe (sketches of up to 24 curves) a refused value took up to about
+  1 s, and a parameter that changes many values 1.5 s (release build).
 - Scale, drags and the edits are not value edits: Milestone 6 gives the
   drags the same checks.
 - An edit of a value through a state that folds (a fillet that grows

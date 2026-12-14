@@ -87,6 +87,45 @@ fn is_untrue(v: f64) -> bool {
     v.is_nan() || v.abs() > CONFLICT
 }
 
+/// The variables of a group that are fixed a short step along its free
+/// motions, back on its equations (ADR 0228; see `nearby.rs`). `None` if
+/// the step does not solve back, or the rank there is not the same.
+fn nearby(eqs: &[Equation], eq_ids: &[usize], vars: &[usize], x: &[f64], basis: &RowBasis) -> Option<Vec<bool>> {
+    // A direction in the null space: a vector of weights less its part in
+    // the rows.
+    let mut dir: Vec<f64> = (0..vars.len()).map(crate::nearby::weight).collect();
+    basis.remove_span(&mut dir);
+    let peak = dir.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+    if peak.is_nan() || peak <= 1e-9 {
+        return None;
+    }
+    let size = vars.iter().fold(1.0_f64, |m, v| m.max(x[*v].abs()));
+    let step = crate::nearby::NEARBY_STEP * size / peak;
+    let mut y = x.to_vec();
+    for (v, d) in vars.iter().zip(&dir) {
+        y[*v] += step * d;
+    }
+    let group: Vec<&Equation> = eq_ids.iter().map(|k| &eqs[*k]).collect();
+    let (ok, _, _) = solve_group(&group, vars, &mut y, &|_| 1.0, STALL);
+    if !ok {
+        return None;
+    }
+    let local: BTreeMap<usize, usize> = vars.iter().enumerate().map(|(i, v)| (*v, i)).collect();
+    let mut near = RowBasis::new();
+    for &k in eq_ids {
+        let mut row = vec![0.0; vars.len()];
+        for (v, d) in gradient(&eqs[k], &mut y) {
+            row[local[&v]] = d;
+        }
+        near.add(row);
+    }
+    (near.rank() == basis.rank()).then(|| {
+        (0..vars.len())
+            .map(|j| near.in_span(j) > 1.0 - crate::nearby::NEARBY_FREE)
+            .collect()
+    })
+}
+
 /// What made a solve fail although its equations can be true.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Collapse {
@@ -423,6 +462,7 @@ impl Sketch {
         let was: BTreeSet<ConstraintId> = before.untrue().into_iter().collect();
         // A new value keeps the orientations of the sketch (ADR 0227): one
         // solve, else the values go there in steps.
+        let mut first_solve = None;
         if let Some(values) = crate::orient::value_edit(before, self) {
             let kept = crate::orient::Kept::of(before);
             let mut first = self.clone();
@@ -443,8 +483,16 @@ impl Sketch {
                 *self = before.clone();
                 return Err(crate::orient::fold(&first, &flipped));
             }
+            first_solve = Some((first, r));
         }
-        let r = self.solve();
+        // The solve of the change (that of a value edit is done).
+        let r = match first_solve {
+            Some((first, r)) => {
+                *self = first;
+                r
+            }
+            None => self.solve(),
+        };
         if let Some(c) = r.collapse {
             *self = before.clone();
             return Err(Refusal::Collapse(c));
@@ -552,6 +600,10 @@ impl Sketch {
         let eqs = equations(self, &layout);
         let start = layout.x.clone();
         let mut x = start.clone();
+        // A half circle whose radius dimension asks for another radius
+        // starts with its center a little off its chord (ADR 0228).
+        let arcs = crate::nearby::chord_arcs(self, true);
+        crate::nearby::lift(&layout, &mut x, &arcs);
         let heavy_vars: Vec<usize> = heavy
             .iter()
             .filter_map(|p| layout.point(*p))
@@ -662,14 +714,19 @@ impl Sketch {
     pub fn analyze(&self) -> Analysis {
         let layout = Layout::of(self);
         let eqs = equations(self, &layout);
+        // The rank of a half circle with a radius dimension is read with
+        // its center a little off its chord (ADR 0228): on the chord its
+        // radius is at a turning point.
+        let arcs = crate::nearby::chord_arcs(self, false);
         let mut x = layout.x.clone();
+        crate::nearby::lift(&layout, &mut x, &arcs);
         let mut out = Analysis::default();
         let mut fixed_vars = vec![false; x.len()];
         let mut rank = 0;
         for (eq_ids, vars) in groups(&eqs, x.len()) {
             let local: BTreeMap<usize, usize> = vars.iter().enumerate().map(|(i, v)| (*v, i)).collect();
             let mut basis = RowBasis::new();
-            for k in eq_ids {
+            for &k in &eq_ids {
                 let e = &eqs[k];
                 let mut row = vec![0.0; vars.len()];
                 for (v, d) in gradient(e, &mut x) {
@@ -678,7 +735,7 @@ impl Sketch {
                 if !basis.add(row)
                     && let Some(id) = e.owner
                 {
-                    let list = if (e.f)(&x).abs() > CONFLICT {
+                    let list = if (e.f)(&layout.x).abs() > CONFLICT {
                         &mut out.conflicting
                     } else {
                         &mut out.redundant
@@ -688,9 +745,21 @@ impl Sketch {
                     }
                 }
             }
+            let mut fixed: Vec<bool> = (0..vars.len()).map(|j| basis.in_span(j) > 1.0 - 1e-6).collect();
+            // A short step along the free motions shows the parts that a
+            // turning point hides (ADR 0228).
+            if basis.rank() < vars.len()
+                && fixed.iter().any(|f| *f)
+                && vars.len() <= crate::nearby::MAX_VARS
+                && let Some(near) = nearby(&eqs, &eq_ids, &vars, &x, &basis)
+            {
+                for (f, n) in fixed.iter_mut().zip(near) {
+                    *f = *f && n;
+                }
+            }
             rank += basis.rank();
             for (j, v) in vars.iter().enumerate() {
-                fixed_vars[*v] = basis.in_span(j) > 1.0 - 1e-6;
+                fixed_vars[*v] = fixed[j];
             }
         }
         out.free = x.len() - rank;

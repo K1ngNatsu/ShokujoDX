@@ -140,6 +140,20 @@ one group) takes about 3 ms (release build); the worst case, a chain of
 32 lines where each of the 32 lengths is a part of the set, about
 130 ms (ADR 0226).
 
+Milestone 4: the probe of then solved each step before
+`Sketch::solve_change`, so a new value did not go through the steps of
+ADR 0227 (157 value edits turned an orientation over, and no fold was
+refused). Milestone 5 fixes the probe: each step solves as the app
+does. The value edits of the families also go through `solve_change`
+now: none refused, none turned over. A slot keeps round ends with a
+length from 0.2 to 3 times its width.
+
+Milestone 5: case g shows the free end and the line free (blue), and
+case a takes the radius of 15 mm (the center 11.18 mm off the chord;
+the radius is not repeated). The analysis of the chain of 200 lines
+does not change (402 variables, more than the limit of the step); a
+chain of 190 lines takes 31 ms in place of 15 ms.
+
 ## Risks
 
 - **Slower value edits.** Steps cost time only when the first solve

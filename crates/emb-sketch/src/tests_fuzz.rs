@@ -435,6 +435,8 @@ pub(crate) struct Step {
     /// The change did not solve, and the sketch is as before the step
     /// (`Sketch::solve_change`, as the app does it; ADR 0225).
     pub refusal: Option<Refusal>,
+    /// The time of `solve_change`, ms.
+    pub ms: f64,
 }
 
 /// True if each constraint of `a` is in `b`.
@@ -464,22 +466,34 @@ pub(crate) fn step(s: &mut Sketch, r: &mut Rng) -> Step {
         );
     }
     let before_solve = s.clone();
-    let report = s.solve();
-    // Nor does a solve: a group that fails gets back its values.
+    // Nor does a plain solve (on a copy): a group that fails gets back its
+    // values.
+    let mut plain = s.clone();
+    let plain_report = plain.solve();
     assert!(
-        subset(&untrue(s, 1e-6), &untrue(&before_solve, 1e-6)),
-        "a solve made a constraint untrue: {report:?}"
+        subset(&untrue(&plain, 1e-6), &untrue(&before_solve, 1e-6)),
+        "a solve made a constraint untrue: {plain_report:?}"
     );
-    let refusal = s.solve_change(&before).err();
-    if refusal.is_some() {
-        assert_eq!(*s, before, "a refused change gives back the sketch");
-    }
+    // The change as the app makes it: from the sketch before the step,
+    // with the edited sketch not yet solved (a new value goes through the
+    // steps of ADR 0227).
+    let t = Instant::now();
+    let result = s.solve_change(&before);
+    let ms = t.elapsed().as_secs_f64() * 1000.0;
+    let (report, refusal) = match result {
+        Ok(r) => (r, None),
+        Err(e) => {
+            assert_eq!(*s, before, "a refused change gives back the sketch");
+            (plain_report, Some(e))
+        }
+    };
     Step {
         cmd,
         refused: !ok,
         report,
         before_solve,
         refusal,
+        ms,
     }
 }
 
@@ -680,7 +694,7 @@ fn check_step(s: &Sketch, st: &Step, seed: u64, k: usize) -> bool {
     assert_eq!(&back, s, "a round trip changed the sketch: {}", at());
     let a = s.analyze();
     assert!(a.free <= Layout::of(s).x.len(), "{}", at());
-    !st.report.converged || max_residual(s) < 1e-8
+    st.refusal.is_some() || !st.report.converged || max_residual(s) < 1e-8
 }
 
 /// The turn of each corner of two lines that share an end: (the corner,
@@ -794,6 +808,8 @@ pub(crate) struct Counts {
     /// For each command: how many times it ran, and its time in ms (the
     /// command with its solve, and the checks).
     pub time: std::collections::BTreeMap<Cmd, (usize, f64, f64)>,
+    /// For each command: the longest `solve_change`, ms.
+    pub slowest: std::collections::BTreeMap<Cmd, f64>,
 }
 
 /// A point that the analysis shows fixed and a small drag moves.
@@ -849,6 +865,8 @@ pub(crate) fn run_seed(seed: u64, steps: usize, probe: bool, counts: &mut Counts
         e.0 += 1;
         e.1 += (t1 - t0).as_secs_f64() * 1000.0;
         e.2 += t1.elapsed().as_secs_f64() * 1000.0;
+        let m = counts.slowest.entry(st.cmd).or_default();
+        *m = m.max(st.ms);
         counts.steps += 1;
         if st.refused {
             counts.refused += 1;
@@ -1037,12 +1055,17 @@ type Family = fn(&mut Rng) -> (Sketch, Vec<(ConstraintId, f64, f64)>);
 /// The counts of the families: (edits, unsolved, corner flips).
 pub(crate) fn run_families(seeds: u64) -> (usize, usize, usize) {
     let (mut edits, mut unsolved, mut flips) = (0, 0, 0);
-    let mut tally = |before: &Sketch, s: &Sketch, rep: SolveReport| {
+    // Each edit as the app makes it (ADR 0225, 0227): a refusal is "not
+    // solved"; an accepted edit must keep the turns of the corners and
+    // the orientations.
+    let mut tally = |before: &Sketch, s: &mut Sketch| {
         edits += 1;
-        if !rep.converged {
-            unsolved += 1;
-        } else if corner_flips(before, s) > 0 {
-            flips += 1;
+        match s.solve_change(before) {
+            Err(_) => unsolved += 1,
+            Ok(_) if corner_flips(before, s) > 0 || !crate::orient::Kept::of(before).flipped(s).is_empty() => {
+                flips += 1
+            }
+            Ok(_) => {}
         }
     };
     for seed in 1..=seeds {
@@ -1053,8 +1076,7 @@ pub(crate) fn run_families(seeds: u64) -> (usize, usize, usize) {
                 let (id, lo, hi) = list[r.below(list.len())];
                 let before = s.clone();
                 s.set_value(id, r.f(lo, hi)).unwrap();
-                let rep = s.solve();
-                tally(&before, &s, rep);
+                tally(&before, &mut s);
             }
         }
         let (mut s, da, db, base) = distance_triangle(&mut r);
@@ -1065,11 +1087,52 @@ pub(crate) fn run_families(seeds: u64) -> (usize, usize, usize) {
             let before = s.clone();
             s.set_value(da, a).unwrap();
             s.set_value(db, b).unwrap();
-            let rep = s.solve();
-            tally(&before, &s, rep);
+            tally(&before, &mut s);
         }
     }
     (edits, unsolved, flips)
+}
+
+#[test]
+fn a_slot_keeps_round_ends() {
+    // A slot 6 mm wide: lengths from 0.2 to 3 times its width keep both
+    // ends half circles that bulge out (ADR 0227).
+    let mut s = Sketch::with_origin();
+    draw_slot(&mut s, p(0.0, 0.0), p(20.0, 0.0), 3.0).unwrap();
+    let axis = s.curves.iter().find(|c| c.construction).unwrap().id;
+    let Geometry::Line { a: ca, b: cb } = s.curve(axis).unwrap().geometry else {
+        unreachable!()
+    };
+    let o = s.origin.unwrap();
+    s.add_constraint(Constraint::Coincident { a: o, b: ca }).unwrap();
+    s.add_constraint(Constraint::Horizontal { line: axis }).unwrap();
+    let ld = s
+        .add_constraint(Constraint::Distance { a: ca, b: cb, mm: 20.0 })
+        .unwrap();
+    s.add_constraint(Constraint::Radius {
+        curve: arcs(&s)[0],
+        mm: 3.0,
+    })
+    .unwrap();
+    assert!(s.solve().ok());
+    let start = s.clone();
+    let kept = crate::orient::Kept::of(&start);
+    for times in [3.0, 1.0, 0.5, 0.2, 2.0] {
+        let before = s.clone();
+        s.set_value(ld, times * 6.0).unwrap();
+        assert!(s.solve_change(&before).is_ok(), "× {times}");
+        assert!(kept.flipped(&s).is_empty(), "× {times}");
+        assert_eq!(corner_flips(&start, &s), 0, "× {times}");
+        for arc in arcs(&s) {
+            let Geometry::Arc { center, start, end, .. } = s.curve(arc).unwrap().geometry else {
+                unreachable!()
+            };
+            let (m, a, b) = (s.point(center).unwrap(), s.point(start).unwrap(), s.point(end).unwrap());
+            let (u, v) = (a - m, b - m);
+            let sweep = emb_geom::math::atan2(u.cross(v), u.dot(v)).rem_euclid(std::f64::consts::TAU);
+            assert!((sweep - std::f64::consts::PI).abs() < 1e-6, "× {times}: {sweep}");
+        }
+    }
 }
 
 #[test]
@@ -1077,6 +1140,7 @@ fn value_edits_of_the_families_solve() {
     let (edits, unsolved, flips) = run_families(8);
     eprintln!("families: {edits} edits, {unsolved} not solved, {flips} turned over");
     assert_eq!(unsolved, 0);
+    assert_eq!(flips, 0);
 }
 
 // ---------------------------------------------------------------------
