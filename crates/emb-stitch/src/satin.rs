@@ -58,6 +58,16 @@ pub const AUTO_WIDE_MM: f64 = 2.0;
 /// `Auto` underlay: columns narrower than this get no underlay.
 pub const AUTO_MIN_MM: f64 = 1.0;
 const AUTO_INSET_MM: f64 = 0.4;
+/// [`Column::sewn_pairs`]: an interval between two rungs shorter than this
+/// many steps has no needle point of its own at its rungs (one stitch
+/// spacing, as the top stitches have a pair at each half of it).
+pub const SEWN_MERGE_STEPS: f64 = 2.0;
+
+/// [`Column::sewn_pairs`]: an interval between two rungs in which one side
+/// goes on less than this part of the other side is a pivot, and its rungs
+/// keep their needle points.
+pub const PIVOT_PART: f64 = 0.1;
+
 /// [`Column::untangled_rungs`] makes at most this number of pairs between
 /// two rungs.
 const UNTANGLE_MAX_PAIRS: f64 = 20_000.0;
@@ -212,6 +222,66 @@ impl Column {
             for q in 1..=n {
                 let f = q as f64 / n as f64;
                 out.push((self.a.at(w[0].0 + f * la), self.b.at(w[0].1 + f * lb)));
+            }
+        }
+        out
+    }
+
+    /// As [`Column::pairs`], for the stitches of the column: a rung is a
+    /// needle point only at the ends of an interval between rungs of
+    /// [`SEWN_MERGE_STEPS`] steps or more, or of a pivot (one side goes on
+    /// less than [`PIVOT_PART`] of the other: the untangled rungs of a
+    /// turn). Other intervals in a row are one part with pairs at even
+    /// steps of its middle length, on the lines between its rungs (the
+    /// pairing of the rails stays). Rungs much closer than the stitches
+    /// (the 40 rungs of a short column cut back at a joint, the many points
+    /// of a small letter) then do not make the column dense (ADR 0219). A
+    /// column whose rungs are all far apart gets the pairs of
+    /// [`Column::pairs`].
+    pub fn sewn_pairs(&self, step: f64) -> Vec<(Point, Point)> {
+        if self.even {
+            return self.even_pairs(step);
+        }
+        let step = step.max(0.05);
+        let r = &self.rungs;
+        let m = r.len();
+        let mid = |i: usize| ((r[i + 1].0 - r[i].0) + (r[i + 1].1 - r[i].1)) / 2.0;
+        let long = |i: usize| {
+            let (la, lb) = (r[i + 1].0 - r[i].0, r[i + 1].1 - r[i].1);
+            mid(i) >= SEWN_MERGE_STEPS * step || la.min(lb) <= PIVOT_PART * la.max(lb)
+        };
+        // The rungs that keep a needle point: the ends of the column and
+        // the ends of each long interval and pivot.
+        let kept: Vec<usize> = (0..m)
+            .filter(|&i| i == 0 || i + 1 == m || long(i - 1) || long(i))
+            .collect();
+        let mut out = vec![(self.a.at(0.0), self.b.at(0.0))];
+        for w in kept.windows(2) {
+            let (s, e) = (w[0], w[1]);
+            if e == s + 1 {
+                // One interval: the pairs of `Column::pairs`, to the bit.
+                let (la, lb) = (r[e].0 - r[s].0, r[e].1 - r[s].1);
+                let n = ((la + lb) / 2.0 / step).round().max(1.0) as usize;
+                for q in 1..=n {
+                    let f = q as f64 / n as f64;
+                    out.push((self.a.at(r[s].0 + f * la), self.b.at(r[s].1 + f * lb)));
+                }
+                continue;
+            }
+            // The middle length at each rung of the part.
+            let mut at = vec![0.0];
+            for i in s..e {
+                at.push(at[at.len() - 1] + mid(i));
+            }
+            let total = at[at.len() - 1];
+            let n = (total / step).round().max(1.0) as usize;
+            for q in 1..=n {
+                let l = total * q as f64 / n as f64;
+                let j = at.partition_point(|&x| x <= l).clamp(1, at.len() - 1);
+                let seg = at[j] - at[j - 1];
+                let f = if seg > 0.0 { (l - at[j - 1]) / seg } else { 1.0 };
+                let (r0, r1) = (r[s + j - 1], r[s + j]);
+                out.push((self.a.at(r0.0 + f * (r1.0 - r0.0)), self.b.at(r0.1 + f * (r1.1 - r0.1))));
             }
         }
         out
@@ -1034,6 +1104,91 @@ mod tests {
         }
     }
 
+    /// A straight column 1.32 mm long with 42 rungs (the middle bar of a
+    /// small E, cut back at its joint: ADR 0219). The top stitches have the
+    /// spacing of the setting, not a needle point at each rung.
+    #[test]
+    fn rungs_closer_than_the_stitches_do_not_make_the_column_dense() {
+        let line = |a: (f64, f64), b: (f64, f64)| {
+            emb_geom::Path::new()
+                .move_to(Point::new(a.0, a.1))
+                .line_to(Point::new(b.0, b.1))
+        };
+        let x = |i: usize| 1.32 * (i + 1) as f64 / 43.0;
+        let g = SatinGeometry {
+            rail_a: line((0.0, 0.0), (1.32, 0.0)),
+            rail_b: line((0.0, 1.08), (1.32, 1.08)),
+            rungs: (0..42)
+                .map(|i| (Point::new(x(i), 0.0), Point::new(x(i), 1.08)))
+                .collect(),
+        };
+        let col = Column::new(&g).unwrap();
+        assert_eq!(col.pairs(0.2).len(), 44, "a pair at each rung (a measure)");
+        let sewn = col.sewn_pairs(0.2);
+        assert_eq!(sewn.len(), 8, "{sewn:?}");
+        let p = SatinParams {
+            short_stitches: false,
+            ..SatinParams::default()
+        };
+        let top = crate::column::top(&col, &p);
+        let side: Vec<f64> = top.iter().filter(|q| q.y < 0.5).map(|q| q.x).collect();
+        for w in side.windows(2) {
+            let d = (w[1] - w[0]).abs();
+            assert!(d > 0.3 && d < 0.5, "needle points {d:.3} apart: {side:?}");
+        }
+    }
+
+    /// Rungs farther apart than the stitches: the sewn pairs are the pairs
+    /// of before, with a needle point at each rung. Where rungs come close
+    /// at a pivot (one side stays), the pairs of the part keep its point.
+    #[test]
+    fn rungs_far_apart_and_pivots_keep_their_needle_points() {
+        let line = |pts: &[(f64, f64)]| {
+            let mut p = emb_geom::Path::new().move_to(Point::new(pts[0].0, pts[0].1));
+            for &(x, y) in &pts[1..] {
+                p = p.line_to(Point::new(x, y));
+            }
+            p
+        };
+        let g = SatinGeometry {
+            rail_a: line(&[(0.0, 0.0), (10.0, 0.0)]),
+            rail_b: line(&[(0.0, 2.0), (10.0, 2.0)]),
+            rungs: [2.0, 4.5, 7.0]
+                .iter()
+                .map(|&x| (Point::new(x, 0.0), Point::new(x + 0.3, 2.0)))
+                .collect(),
+        };
+        let col = Column::new(&g).unwrap();
+        let (sewn, before) = (col.sewn_pairs(0.2), col.pairs(0.2));
+        assert_eq!(sewn.len(), before.len());
+        for (p, q) in sewn.iter().zip(&before) {
+            assert!(p.0.distance(q.0) < 1e-9 && p.1.distance(q.1) < 1e-9);
+        }
+        // Rail A stays at (5, 0) for ten rungs close together.
+        let g = SatinGeometry {
+            rail_a: line(&[(0.0, 0.0), (10.0, 0.0)]),
+            rail_b: line(&[(0.0, 2.0), (10.0, 2.0)]),
+            rungs: (0..10)
+                .map(|i| {
+                    (
+                        Point::new(5.0 + 1e-6 * i as f64, 0.0),
+                        Point::new(4.0 + 0.05 * i as f64, 2.0),
+                    )
+                })
+                .collect(),
+        };
+        let col = Column::new(&g).unwrap();
+        let sewn = col.sewn_pairs(0.2);
+        let fan = sewn.iter().filter(|p| p.1.x > 4.05 && p.1.x < 4.4).count();
+        assert!(fan >= 1, "{sewn:?}");
+        assert!(
+            sewn.iter()
+                .filter(|p| p.1.x > 4.05 && p.1.x < 4.4)
+                .all(|p| (p.0.x - 5.0).abs() < 1e-3)
+        );
+        assert_eq!(sewn.windows(2).filter(|w| pairs_cross(w[0], w[1])).count(), 0);
+    }
+
     /// A rail that goes back for a bit (the inside of a fast turn): pairs
     /// across the column cross; with the untangled rungs, none does, and
     /// the column still goes from end to end.
@@ -1048,7 +1203,9 @@ mod tests {
         };
         let crossings = |c: &Column| {
             let pairs = c.pairs(0.2);
+            let sewn = c.sewn_pairs(0.2);
             pairs.windows(2).filter(|w| pairs_cross(w[0], w[1])).count()
+                + sewn.windows(2).filter(|w| pairs_cross(w[0], w[1])).count()
         };
         let mut g = SatinGeometry {
             rail_a: line(&[(0.0, 0.0), (10.0, 0.0)]),
@@ -1240,9 +1397,12 @@ mod tests {
             underlay(&plain_g),
             "the same underlay with close rungs"
         );
-        assert!(
-            count(&ruled, &none) > count(&plain_g, &none),
-            "the top stitches keep the rungs"
+        // Rungs closer than the stitches are not each a needle point of the
+        // top stitches (ADR 0219; ADR 0163 kept them).
+        assert_eq!(
+            count(&ruled, &none),
+            count(&plain_g, &none),
+            "the top stitches have their spacing"
         );
     }
 

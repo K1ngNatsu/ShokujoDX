@@ -28,6 +28,12 @@ with a row at the top that goes back to the groups. Before, the commands
 went past the right edge of the screen. On a tablet held upright, the
 commands take the width that is left.
 
+Satin columns sew with their spacing where their stitch angle lines are
+closer than the stitches. Before, each angle line was a needle point:
+the short bars of letters (the middle bar of an E, the bar of an A) and
+small lettering sewed too dense. Letters 5 mm high now have about a
+fifth fewer stitches in their columns.
+
 ## Version 0.8.0
 
 **The 3D view shows the sew-out.** A stitch ends at its needle hole, and

@@ -28,6 +28,13 @@ grupo que usted toca, con una fila arriba que vuelve a los grupos. Antes,
 los comandos pasaban el borde derecho de la pantalla. En una tableta en
 vertical, los comandos toman el ancho que queda.
 
+Las columnas de satén cosen con su espaciado donde sus líneas de ángulo
+de puntada están más cerca que las puntadas. Antes, cada línea de ángulo
+era un punto de aguja: las barras cortas de las letras (la barra del
+medio de una E, la barra de una A) y las letras pequeñas se cosían
+demasiado densas. Las letras de 5 mm de alto tienen ahora alrededor de
+una quinta parte menos de puntadas en sus columnas.
+
 ## Versión 0.8.0
 
 **La vista 3D muestra el bordado cosido.** Una puntada termina en su

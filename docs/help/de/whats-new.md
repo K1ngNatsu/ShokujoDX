@@ -30,6 +30,13 @@ Gruppen zurückführt. Vorher gingen die Befehle über den rechten Rand des
 Bildschirms hinaus. Auf einem Tablet im Hochformat nehmen die Befehle die
 Breite, die übrig ist.
 
+Satinsäulen nähen mit ihrem Abstand, wo ihre Stichwinkellinien näher
+sind als die Stiche. Vorher war jede Stichwinkellinie ein Einstichpunkt:
+Die kurzen Balken von Buchstaben (der mittlere Balken eines E, der
+Balken eines A) und kleine Schrift wurden zu dicht genäht. Buchstaben
+von 5 mm Höhe haben jetzt etwa ein Fünftel weniger Stiche in ihren
+Säulen.
+
 ## Version 0.8.0
 
 **Die 3D-Ansicht zeigt das Stickergebnis.** Ein Stich endet an seinem
