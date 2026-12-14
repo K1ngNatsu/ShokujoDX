@@ -45,6 +45,12 @@ bajo una línea que termina a la derecha se cose de derecha a izquierda.
 Use **Hacer las letras de nuevo** para dar el nuevo orden a las letras
 de una versión anterior.
 
+Donde una parte de una letra está sobre otra, la base de la otra parte
+la cruza con una puntada de paseo. En el interior de una curva (el
+trazo vertical de una E) ese paseo salía de su columna y se veía sobre
+los huecos entre las barras. Ahora va por el centro de la columna, bajo
+las puntadas superiores.
+
 ## Versión 0.8.0
 
 **La vista 3D muestra el bordado cosido.** Una puntada termina en su

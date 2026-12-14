@@ -53,6 +53,9 @@ const LIQUID_STEP_MM: f64 = 0.5;
 const JAGGED_SEED: u64 = 0x4A47;
 /// Stitch length of center walk and edge walk underlay.
 pub const WALK_LEN_MM: f64 = 2.0;
+/// The step of the middle line and of the test of a straight line in a
+/// column for [`Column::way_in`], mm.
+const MIDDLE_STEP_MM: f64 = 0.25;
 /// `Auto` underlay: columns wider than this get edge walk and zigzag, narrower ones a center walk.
 pub const AUTO_WIDE_MM: f64 = 2.0;
 /// `Auto` underlay: columns narrower than this get no underlay.
@@ -210,6 +213,35 @@ impl Column {
 
     /// Point pairs across the column, about `step` apart along the middle,
     /// from the start to the end. The first and last pairs are the rail ends.
+    /// A way from `p` to `q` (points in the column) that stays in the
+    /// column, under its top stitches: the straight line if it stays in the
+    /// column, else from `p` to the middle line, along it, and from it to
+    /// `q` (ADR 0222). On the inside of a bend, the straight line between
+    /// two points of the underlay goes out of the column (the walk across a
+    /// joint at the stem of an "E" went over the gaps between its bars).
+    pub fn way_in(&self, p: Point, q: Point) -> Vec<Point> {
+        let pairs = self.pairs(MIDDLE_STEP_MM);
+        let quads: Vec<[Point; 4]> = pairs.windows(2).map(|w| [w[0].0, w[1].0, w[1].1, w[0].1]).collect();
+        let in_column = |x: Point| quads.iter().any(|r| emb_geom::region::ring_contains(r, x));
+        let n = (p.distance(q) / MIDDLE_STEP_MM).ceil().max(1.0) as usize;
+        if (1..n).all(|k| in_column(p.lerp(q, k as f64 / n as f64))) {
+            return vec![p, q];
+        }
+        let middle: Vec<Point> = pairs.iter().map(|(a, b)| a.midpoint(*b)).collect();
+        let nearest = |x: Point| {
+            (0..middle.len())
+                .min_by(|&i, &j| middle[i].distance(x).total_cmp(&middle[j].distance(x)))
+                .unwrap_or(0)
+        };
+        let (i, j) = (nearest(p), nearest(q));
+        let along: Vec<Point> = if i <= j {
+            middle[i..=j].to_vec()
+        } else {
+            middle[j..=i].iter().rev().copied().collect()
+        };
+        std::iter::once(p).chain(along).chain(std::iter::once(q)).collect()
+    }
+
     pub fn pairs(&self, step: f64) -> Vec<(Point, Point)> {
         if self.even {
             return self.even_pairs(step);
@@ -858,8 +890,9 @@ fn walk_to(out: &mut Vec<Point>, to: Option<&Point>) {
 }
 
 /// The points of an underlay with the points in `sewn` left out: the
-/// points before and after such a place are joined by a walk.
-fn underlay_off(points: Vec<Point>, sewn: &[Vec<Vec<Point>>]) -> Vec<Point> {
+/// points before and after such a place are joined by a walk in the column
+/// `col` ([`Column::way_in`]).
+fn underlay_off(points: Vec<Point>, sewn: &[Vec<Vec<Point>>], col: &Column) -> Vec<Point> {
     let inside = |q: Point| in_parts(q, sewn);
     let mut out: Vec<Point> = Vec::with_capacity(points.len());
     let mut skipped = false;
@@ -869,7 +902,7 @@ fn underlay_off(points: Vec<Point>, sewn: &[Vec<Vec<Point>>]) -> Vec<Point> {
             continue;
         }
         if skipped && let Some(&last) = out.last() {
-            out.extend(walk(vec![last, q]).into_iter().skip(1));
+            out.extend(walk(col.way_in(last, q)).into_iter().skip(1));
         } else {
             out.push(q);
         }
@@ -936,7 +969,7 @@ pub(crate) fn satin_with(
             {
                 out.push(start);
             }
-            underlay_off(points, sewn)
+            underlay_off(points, sewn, &col)
         };
         walk_to(&mut out, points.first());
         out.extend(points);
@@ -1406,7 +1439,89 @@ mod tests {
         );
     }
 
+    /// ADR 0222: the walk across a part of a letter stays in the column.
+    /// A column round three sides (as the "C" of an "E": the top bar, the
+    /// stem and the bottom bar, with round inside corners) with a bar on
+    /// the inside of its stem: the edge walk is left out at the bar and goes
+    /// round the corners in the column. A straight walk went over the gaps
+    /// between the bars.
+    #[test]
+    fn the_walk_across_a_joint_stays_in_the_column() {
+        let path = |pts: &[(f64, f64)]| {
+            let mut p = Path::new().move_to(Point::new(pts[0].0, pts[0].1));
+            for &(x, y) in &pts[1..] {
+                p = p.line_to(Point::new(x, y));
+            }
+            p
+        };
+        let g = SatinGeometry {
+            rail_a: path(&[(10.0, 0.0), (0.0, 0.0), (0.0, 7.0), (10.0, 7.0)]),
+            rail_b: path(&[(10.0, 2.0), (3.0, 2.0), (2.0, 3.0), (2.0, 4.0), (3.0, 5.0), (10.0, 5.0)]),
+            rungs: vec![
+                (Point::new(0.0, 0.0), Point::new(2.5, 2.5)),
+                (Point::new(0.0, 7.0), Point::new(2.5, 4.5)),
+            ],
+        };
+        let p = SatinParams {
+            underlay: Underlay::Custom(vec![UnderlayLayer::EdgeWalk { inset_mm: 0.4 }]),
+            ..plain(0.4)
+        };
+        // The bar: from the inside of the stem to the right, with gaps of
+        // 1 mm over and under it (the whole inside of the stem is in the
+        // joint margin).
+        let bar = vec![vec![
+            Point::new(1.5, 3.0),
+            Point::new(9.0, 3.0),
+            Point::new(9.0, 4.0),
+            Point::new(1.5, 4.0),
+        ]];
+        let col = Column::new(&g).unwrap();
+        let under = |pts: Vec<Point>| -> Vec<Point> {
+            let top = satin(&g, &plain(0.4), Point::new(10.0, 0.0), None).unwrap().len();
+            pts[..pts.len() - top].to_vec()
+        };
+        let on = under(satin_on(&g, &p, Point::new(10.0, 0.0), None, std::slice::from_ref(&bar), &[]).unwrap());
+        // The underlay is left out on the bar.
+        assert!(
+            on.iter().all(|&q| !emb_geom::region::ring_contains(&bar[0], q)),
+            "{on:?}"
+        );
+        // Each stitch of the underlay is in the column (the area to 0.1 mm
+        // past its ends: the edge walk turns there): not over the gaps
+        // between the bars, nor over the bar.
+        let area: Vec<Point> = [
+            (10.1, 0.0),
+            (0.0, 0.0),
+            (0.0, 7.0),
+            (10.1, 7.0),
+            (10.1, 5.0),
+            (3.0, 5.0),
+            (2.0, 4.0),
+            (2.0, 3.0),
+            (3.0, 2.0),
+            (10.1, 2.0),
+        ]
+        .iter()
+        .map(|&(x, y)| Point::new(x, y))
+        .collect();
+        for w in on.windows(2) {
+            for k in 1..10 {
+                let x = w[0].lerp(w[1], k as f64 / 10.0);
+                assert!(
+                    emb_geom::region::ring_contains(&area, x),
+                    "a stitch out of the column: {:?} -> {:?}",
+                    w[0],
+                    w[1]
+                );
+            }
+        }
+        // A straight line in the column stays straight.
+        assert_eq!(col.way_in(Point::new(1.0, 1.0), Point::new(1.0, 6.0)).len(), 2);
+        assert!(col.way_in(Point::new(3.0, 1.6), Point::new(3.0, 5.4)).len() > 2);
+    }
+
     /// On another part of a letter, the underlay is left out (with the
+    /// joint margin) and crossed with a walk; the top stitches stay.    /// On another part of a letter, the underlay is left out (with the
     /// joint margin) and crossed with a walk; the top stitches stay.
     #[test]
     fn the_underlay_stops_on_another_part() {

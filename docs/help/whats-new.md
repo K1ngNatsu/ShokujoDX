@@ -43,6 +43,12 @@ The lines of lettering from shapes sew back and forth: a line under a
 line that ends at the right sews from right to left. Use **Make Letters
 Again** to give lettering of an earlier version the new order.
 
+Where one part of a letter lies on another, the underlay of the other
+part goes across it with a walk. On the inside of a bend (the stem of an
+E) the walk went out of its column and showed over the gaps between the
+bars. Now it goes along the middle of the column, under the top
+stitches.
+
 ## Version 0.8.0
 
 **The 3D view shows the sew-out.** A stitch ends at its needle hole, and

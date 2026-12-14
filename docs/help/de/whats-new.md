@@ -47,6 +47,12 @@ unter einer Zeile, die rechts endet, wird von rechts nach links genäht.
 Mit **Buchstaben neu machen** bekommt Schrift einer früheren Version die
 neue Reihenfolge.
 
+Wo ein Teil eines Buchstabens auf einem anderen liegt, geht die
+Unterlage des anderen Teils mit einem Laufstich darüber. Innen an einer
+Biegung (am Stamm eines E) verließ dieser Laufstich seine Säule und war
+über den Lücken zwischen den Balken sichtbar. Jetzt geht er entlang der
+Mitte der Säule, unter den Deckstichen.
+
 ## Version 0.8.0
 
 **Die 3D-Ansicht zeigt das Stickergebnis.** Ein Stich endet an seinem
