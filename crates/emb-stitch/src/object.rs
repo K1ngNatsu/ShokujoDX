@@ -596,17 +596,20 @@ fn nearest_in(b: &emb_geom::BBox, p: Point) -> Point {
 const FLIP_GAIN_MM: f64 = 1.0;
 
 /// `true` if `k` sews the same the other way: a satin column or a run
-/// with no setting that has a direction (a lean, bands, an accordion
-/// profile, a pattern along the column, puff ends, an omitted last stitch,
-/// a motif, a border, a ripple, cording or a cut line).
+/// with ends (not a ring) and no setting that has a direction (a lean,
+/// bands, an accordion profile, a pattern along the column, puff ends, an
+/// omitted last stitch, a motif, a border, a ripple, cording, a cut line or
+/// stem stitch, whose stitches lie to one side of the direction).
 fn flips_freely(k: &ObjectKind) -> bool {
-    use emb_model::ColumnPattern;
+    use emb_model::{ColumnPattern, RunStyle};
     match k {
-        ObjectKind::Satin { params: p, .. } => {
-            matches!(
-                p.pattern,
-                ColumnPattern::Satin | ColumnPattern::Zigzag | ColumnPattern::Tatami { .. }
-            ) && p.lean_deg == 0.0
+        ObjectKind::Satin { geometry, params: p } => {
+            !geometry.rail_a.is_closed()
+                && matches!(
+                    p.pattern,
+                    ColumnPattern::Satin | ColumnPattern::Zigzag | ColumnPattern::Tatami { .. }
+                )
+                && p.lean_deg == 0.0
                 && p.band.is_none()
                 && p.accordion.is_none()
                 && !p.puff
@@ -614,8 +617,14 @@ fn flips_freely(k: &ObjectKind) -> bool {
                 && p.motif.is_none()
                 && p.split_pattern.is_none()
         }
-        ObjectKind::Running { params: p, .. } => {
-            p.motif.is_none() && p.border.is_none() && p.ripple.is_none() && !p.cording && !p.cut
+        ObjectKind::Running { path, params: p } => {
+            !path.is_closed()
+                && p.style != RunStyle::Stemstitch
+                && p.motif.is_none()
+                && p.border.is_none()
+                && p.ripple.is_none()
+                && !p.cording
+                && !p.cut
         }
         _ => false,
     }
@@ -624,8 +633,10 @@ fn flips_freely(k: &ObjectKind) -> bool {
 /// The letters of `l` that sew the other way, in the order of `letters`
 /// (ADR 0220): a fixed letter of one part that flips freely (a bar, an
 /// "I"), when the way from the needle to its start and from its end to
-/// the next letter in `seq` (or to `exit` after the last letter) is
-/// [`FLIP_GAIN_MM`] shorter the other way. A fixed letter of more parts
+/// the next letter in `seq` (or to `exit` after the last letter) has fewer
+/// trims the other way (a step longer than the **Trim over** of the
+/// lettering is a trim; the audit of 2026-12-14: a flip that saved 1.9 mm
+/// cost a trim), or the same trims and is [`FLIP_GAIN_MM`] shorter. A fixed letter of more parts
 /// keeps its route: its travel runs lie under the parts that sew after
 /// them. The next letter starts at the start of its first part (either
 /// end, if it is a letter of one part that flips freely), else at its box.
@@ -671,9 +682,14 @@ fn flipped_letters(
             _ => None,
         };
         if let Some((part, (start, end))) = one {
-            let keep = needle.distance(start) + ahead(end);
-            let other = needle.distance(end) + ahead(start);
-            if other + FLIP_GAIN_MM <= keep {
+            // The trims and the length of the way, each way.
+            let way = |from: f64, to: f64| {
+                let trims = usize::from(from > l.trim_over_mm) + usize::from(to > l.trim_over_mm);
+                (trims, from + to)
+            };
+            let keep = way(needle.distance(start), ahead(end));
+            let other = way(needle.distance(end), ahead(start));
+            if other.0 < keep.0 || (other.0 == keep.0 && other.1 + FLIP_GAIN_MM <= keep.1) {
                 let mut k = part.clone();
                 emb_model::editing::reverse_kind(&mut k);
                 out[li] = Some(k);
@@ -1814,6 +1830,51 @@ mod tests {
         assert!(on_rule[0].x > 30.0, "from the right: {s:?}");
         // The letters of two parts start at the top of their stems.
         assert!(s.iter().any(|p| (p.x - 30.0).abs() < 0.6 && p.y < -9.0), "{s:?}");
+        // The audit of 2026-12-14: a flip that is shorter but has more
+        // trims does not happen. The letter before ends 1 mm from the start
+        // of the rule (no trim), and the next letter starts 5 mm to the
+        // left of it: the other way both steps are trims.
+        let mut l = emb_model::Lettering::new("x", Default::default(), 10.0, Point::ZERO);
+        l.letters = vec![
+            emb_model::Letter {
+                text: "-".into(),
+                parts: vec![column(Point::new(0.0, 0.0), Point::new(10.0, 0.0))],
+                fixed: true,
+                ..Default::default()
+            },
+            emb_model::Letter {
+                text: "L".into(),
+                parts: vec![
+                    column(Point::new(-5.0, 0.0), Point::new(-5.0, 6.0)),
+                    column(Point::new(-4.5, 6.0), Point::new(-1.0, 6.0)),
+                ],
+                fixed: true,
+                ..Default::default()
+            },
+        ];
+        assert!(l.trim_over_mm >= 1.0);
+        let flipped = flipped_letters(&l, &[0, 1], Point::new(0.6, 0.8), None);
+        assert!(flipped[0].is_none(), "the rule keeps its route");
+        // A ring (an "O") has no ends to change, and stem stitch lies to one
+        // side of its direction: they do not flip.
+        let ring = ObjectKind::Satin {
+            geometry: emb_model::SatinGeometry {
+                rail_a: Path::ellipse(Point::ZERO, 5.0, 5.0),
+                rail_b: Path::ellipse(Point::ZERO, 4.0, 4.0),
+                rungs: Vec::new(),
+            },
+            params: Default::default(),
+        };
+        assert!(!flips_freely(&ring));
+        let stem = |style| ObjectKind::Running {
+            path: Path::new().move_to(Point::ZERO).line_to(Point::new(10.0, 0.0)),
+            params: RunningParams {
+                style,
+                ..Default::default()
+            },
+        };
+        assert!(flips_freely(&stem(emb_model::RunStyle::Run)));
+        assert!(!flips_freely(&stem(emb_model::RunStyle::Stemstitch)));
         // The line ends at the left, the next starts at the right: the rule
         // keeps its route.
         let s = starts(vec![

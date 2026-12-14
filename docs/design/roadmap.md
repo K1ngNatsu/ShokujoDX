@@ -49,7 +49,7 @@ Sizes are relative effort: S (days), M (one to two weeks), L (a month), XL (seve
 | 20. Japanese lettering | Accepted (owner, 2026-11-20, before v0.4.0); Milestone 1 (the Japanese reference set and the lettering bench, a test font from Noto Sans JP, and font outlines with the nonzero rule) done (ADR 0141); Milestone 2 (the stitch of each column in Auto: satin to 12 mm with split stitches, tatami columns above, the width of a column between its sides) done (ADR 0142). Milestone 3 (one stitch for the text, crossings cut, no bulges, ends cut back in other columns, stroke ends to their corners; two layers 6.3 % to 1.4 %, each character covered 95 % or more) made, the sew-out of the owner is open (ADR 0143, `tools/make-sewout-kit-p20.py`). Milestone 4 (routes for the letters of TrueType fonts, made in the background in the app; 刺繍東京 at 20 mm 48 to 23 trims) done (ADR 0144). Milestone 5 (the height of Japanese text is the height of its characters, thin strokes sew as runs, the smallest size of a text in the Lettering window) done (ADR 0145). Milestone 6 (two Japanese embroidery fonts with the 2,136 jōyō kanji in a font package, scores 89 and 88) made, its sew-out is open (ADR 0146). Audit in "Audit of P20" (2026-11-20): the route of letters with 32 to 64 parts, a size limit for the grids of the stroke finder, layouts while routes come; the fonts and the sew-out kit made again. The open work of the whole project is `docs/design/open-work.md`. Six milestones (a Japanese reference set and its measure, the stitch of each column, crossings and junctions, routes for the fonts of the computer, sizes and thin strokes, a Japanese embroidery font); the owner accepts them. The measures of 2026-11-20 (the fonts of the owner's computer): a character becomes all tatami when one column is wider than 8 mm (128 of 149 characters in Yu Gothic Bold at 50 mm), crossings have two layers on 10 % to 16 % of a kanji, and the letters of a font of the computer have no route (twice the trims). See `docs/design/p20-plan.md`. |
 | 21. Letter shapes | Done in software (2026-11-24), the sew-out is open (audit: "Audit of P21"). Accepted by the owner on 2026-11-23: the causes of spikes, bulges, a bad sew order, open areas and open corners in the letters of the stroke finder. Six milestones in the owner's order (the outline is the edge of a column, one way to end a column, the middle line, the needle points decide, the sew order at joints, one way for all letters and new fonts). The measure is the letter fault bench (`emb-cli letter-faults`). Milestone 1 (the outline is the edge of a column) made (ADR 0147): no rail point out of the outline in the middle of a column, fewer spikes and open corners; the faults at the ends of columns go to Milestone 2. Milestone 2 (free ends along the outline, mitres at corners) made (ADR 0148): spikes 33 % to 83 % of before P21, open area down by 14 % to 54 %; its exit test is met in part (sharp joints and short arms are left for Milestones 3 and 5). Milestone 3 (the middle line: side branches by the width of their stroke, shorter held ends) made (ADR 0149): open area 0.47 % to 1.66 %; its exit test is met in part. Milestone 4 (the needle points in the letter score, the fault bench in CI) done (ADR 0150). Milestone 7 (a middle line from a Voronoi diagram, a trial before Milestone 6) added by the owner (2026-11-23) and made: better on round strokes (Pacifico), worse at square ends and sharp corners, so the grid stays (ADR 0151; the code is on the branch `trial/voronoi-middle-line`). Milestone 8 (strokes from a split of the outline at its concave corners, a trial) added by the owner (2026-11-23) and made first: Latin letters get the split (spikes 17 to 2, 44 to 23, 37 to 25, 15 to 0; open corners less in each font); kana and kanji have 19 to 4 characters over 3 % with two layers but up to 2 more trims in the eight words. The owner chose the split for both (ADR 0152); Milestones 5 and 6 are updated for it. Milestone 5 (the sew order at joints) made (ADR 0153): columns on top 16 to 5, 29 to 11, 19 to 10, 85 to 51; runs out of the outline 0.2 mm or less; the trims of the Japanese words back; Arabic letters routed from the right; its exit test is met in part (columns on top over 5 %). Milestone 6 (one way for all letters, the fonts made again) made (ADR 0154): the mean score of the fonts of the program 78.9 to 85.5 (the score of today); the embroidery fonts as good as lettering; the sew-out of the kit (`tools/make-sewout-kit-p21.py`) is open. Milestone 9 (the joints of serif fonts, the owner's request) made (ADR 0155): bridges to curves; Friendly Serif "MNVXYn" with no spikes and the same joints on the two sides; the fonts made again (mean score 85.5 to 84.8, the narrow point of a fork). Milestone 10 (the work areas of the font packages, the owner's request) made (ADR 0156): corrections for 17 characters of seven fonts of the packages, a run of the route across columns that touch (266 fewer trims in the fonts), the pointed ends of columns not in the narrow measure of the score (mean score of the fonts of the program 84.8 to 94.2; 58 fonts of the packages with 85 or more, 18 before); longer bridges and a step for balls were tried and left out. Milestone 11 (column ends on the outline, and balls; the owner's request) made (ADR 0157): the middle line ends on the outline (spikes in the fault bench Anton 16 to 3, Pacifico 28 to 3), balls are cut from their strokes and sew on in the direction of the stroke, five corrections go; the size range keeps the pointed ends. Milestone 12 (the largest faults of Latin letters, ranked by a survey of 127 fonts; the owner's request) made (ADR 0158): rails follow a side that swells (open area 39 % less) and the columns have no crossing stitches (82 % fewer crossing pairs). Milestone 13 (cuts at elbows; the owner's request) made (ADR 0159): where two strokes meet at a corner and both end there, the split cuts a butt joint if the columns sew no worse (open area 12 % less, two layers 8 % less). Milestone 14 (cuts that stay in the letter; the owner's request) made (ADR 0160): a cut along a stroke is optional, and the pieces of a split stay in the letter (80 % fewer needle points out of the outline, 12 % less area with two layers). Made (2026-11-24): fourteen milestones; released in v0.5.0 (2026-11-24); the sew-out kit (`tools/make-sewout-kit-p21.py`) made again with the fonts of Milestone 14, with a group for Milestones 11 to 14; its sew-out is open. See `docs/design/p21-plan.md`. |
 | 22. Checks, swatches and agents | Accepted (owner, 2026-11-25); Milestone 1 (travel that shows: the plan marks its travel, a measure, warnings in Design info and View > Check > Travel That Shows, a corpus snapshot) made (ADR 0167), and the travel faults that it found fixed (ADR 0168); Milestone 2 (the trim distance of a design, Quicker to Sew with the numbers before and after) made (ADR 0169); Milestone 3 (test swatches: the window, `emb-cli swatch`) made in the software, its sew-out open (ADR 0170); Milestone 4 (satin lean, bands of threads across a column) made in the software, its sew-out open (ADR 0171); Milestone 5 (machine files: check, Fix Stitches, `emb-cli check` and `fix`, the cross-check with pyembroidery: 870 files the same) made (ADR 0172); Milestone 6 (letter measures against the eye: a judged set of 496 letters, the open patch measure, 100 % agreement; the owner agrees with 50 of the letters) made (ADR 0173); Milestone 7 (overlapped strokes, a trial) measured and not adopted, the owner's choice (ADR 0174; branch `trial/overlapped-strokes`); Milestone 8 (the open tabs come back, one program through an inbox folder) made (ADR 0175); Milestones 1 to 8 audited ("Audit of P22"); Milestone 9 (agents through MCP: `emb-cli mcp`, 26 tools, `show`, the File Changed question; tried by four agents) made in the software (ADR 0176), the owner's test with an agent open: the ideas of the comparison with zigzag, an open-source embroidery program, that are worth adding. Nine milestones, in an order where each uses the work before it: travel that shows; live numbers and Quicker to Sew; test swatches; satin lean and bands of threads; machine files: check, fix and cross-check; letter measures against the eye; overlapped strokes (a trial); the open tabs come back and one program; agents through MCP (`emb-cli mcp`, no network code). Released in v0.6.0 (2026-11-26). See `docs/design/p22-plan.md`. |
-| 23. Lettering from shapes | Accepted (owner, 2026-12-07: "Yes, plan and build"). The text of a logo that is shapes with no font sews with the lettering engine (ADR 0182): Milestones 1 (the engine: letters, marks, groups, baseline and capital height, the steps of a TrueType letter), 2 (the lettering object keeps the shapes and their columns; the settings of lettering), 3 (Lettering > Lettering from Shapes, a background job, the help topic) and 4 (the corpus design, the letter fault bench, `emb-cli shapes-sheet`, the sew-out kit) done in software; audited ("Audit of P23"). The owner's check (2026-12-07): the letters from shapes look as good as the fonts in the 3D view, and sewn designs match the view (only small hooping errors, not faults of the program); a sew-out of `out/p23-sewout` is extra proof. Released in v0.7.0 (2026-12-07). See `docs/design/p23-plan.md`. |
+| 23. Lettering from shapes | Accepted (owner, 2026-12-07: "Yes, plan and build"). The text of a logo that is shapes with no font sews with the lettering engine (ADR 0182): Milestones 1 (the engine: letters, marks, groups, baseline and capital height, the steps of a TrueType letter), 2 (the lettering object keeps the shapes and their columns; the settings of lettering), 3 (Lettering > Lettering from Shapes, a background job, the help topic) and 4 (the corpus design, the letter fault bench, `emb-cli shapes-sheet`, the sew-out kit) done in software; audited ("Audit of P23"). The owner's check (2026-12-07): the letters from shapes look as good as the fonts in the 3D view, and sewn designs match the view (only small hooping errors, not faults of the program); a sew-out of `out/p23-sewout` is extra proof. Released in v0.7.0 (2026-12-07). After v0.8.0: Make Letters Again, the tools for agents, Japanese text and lines that sew back and forth (ADR 0215 to 0218, 0221; "The work after v0.8.0"). See `docs/design/p23-plan.md`. |
 | 24. The reports of 2026-12-09 | Accepted (2026-12-09; Milestones 1 to 5 and the reports of the first test done in software, ADR 0188 to 0191; audit: "Audit of P24"): the owner and a friend compared the program with the consumer reference product on one logo, and a second friend found a bug. Five milestones: the question File Changed after each save (done in software), the 3D view shows the sew-out (stitch ends at the needle hole, the pull of the fabric), heights that show, Convert to Satin with more than one column, Recognize Objects for machine files. The work after it (Border Trace, picture tools on logos, travel; ADR 0192 to 0214) is in "The work after P24". Released in v0.8.0 (2026-12-11). See `docs/design/p24-plan.md`. |
 | 15. Browser version | A trial (owner decision, 2026-11-16: after the first feedback of users on the desktop program). Step 1 (the trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.8.0). The touch support of step 3 is also in the desktop program (ADR 0186, v0.7.0). Step 2 (the web version for computers) is not started. See "P15. Browser version" below. |
 
@@ -167,6 +167,94 @@ The audit of Stages 1 to 6 and the IP review of the release (the rules of the re
 - Docs: the README has the v0.3 features, the upgrade and start notes and a repaired install table; the spec has the machine library and a roadmap row for this work.
 - Passed (owner, 2026-11-16): endless pan with a real mouse, the My Machines window. Passed (owner, 2026-12-08): the start test on the PC of the owner's friends. The installer removes the older version before it asks to close a running ShokujoDX, so a Cancel at that question leaves no version installed (install again to fix).
 
+
+## Audit of the work after v0.8.0 (2026-12-14)
+
+A check of the work after v0.8.0 (9af442e to 5329269, "The work after
+v0.8.0"): three reviews of the code with probes of hard inputs (the
+stitch engine; the engine and the model of lettering from shapes with
+the MCP tools; the app), the pictures of the windows (no error, no
+window too large for a screen of 1366 × 768; three new scenes), the
+rules of the spec and the documents.
+
+**Fixed.**
+
+- **Satin columns** (ADR 0219): a fan of untangled rungs at a turn (one
+  side stays) had a needle point at each rung, 0.06 mm apart on the
+  outside; pivots in a row on one side are one part now. A part whose
+  pairs cross sews the pairs of each interval, so the stitches cross no
+  more than the measures of the score and the benches count.
+- **Letters of one column** (ADR 0220): the choice of the direction
+  counts the trims first (a rule that saved 1.9 mm got a second trim). A
+  ring and a run of stem stitch keep their direction.
+- **The lines of lettering from shapes** (ADR 0221): the two dots of a
+  colon have the same middle, and a rounding split "10:30" under a line
+  in two lines; the lines are found by their baselines only now. A group
+  with a line from right to left is also made in reading order and keeps
+  the order with fewer trims: two lines of "minimum" in a script font
+  got 14 trims in place of 11.
+- **The walks of the underlay** (ADR 0222): the walk from the start of a
+  column and the walk to the top stitches also stay in the column (they
+  were straight lines, 3 mm out of an L); on a ring the walk goes the
+  short way (it went round the whole ring, 24 mm); each walk tests only
+  the quads near it (a column of 2.5 m with 600 joints took 3.6 s).
+- **Make Letters Again and Reshape** (ADR 0215, 0221): Reshape keeps its
+  letter by its index in the text, so Undo, Redo and Make Letters Again
+  keep the same letter (a Size change went to another letter), and a
+  node of a changed lettering goes. The message says when only the order
+  of the lines changed (it said "0 of 6 letters changed" with an undo
+  step), and so does the MCP tool (`order_changed`); the message of a
+  lettering that changed during the job names the command that started
+  it; the Stop tooltip and the letter number fit Make Letters Again; the
+  disabled **Japanese text** box says why.
+- **Lettering from shapes in Reshape:** it has no **Kerning** field (its
+  letters stay at their places), and Shift+drag moves a letter. The
+  status bar text of Reshape on lettering is translated (it was English
+  in each language since v0.1.0).
+
+**Clean.** No panic, no number that is not a real number and no
+difference between two runs on the hard inputs of the probes: 30,000
+columns with rings, rungs at one place and steps of 0, NaN, −1 and
+infinity; walks round bends of 1 to 2 mm; flipped copies of letters;
+640 letters in 20 lines (1.0 s, 65 MB). The sew order is saved and
+read again, comes back with Undo and Redo, and an order that does not
+have each letter one time is not used. Make Letters Again on designs of
+v0.8.0, the mirrored routes and the MCP tools (wrong ids and flags are
+refused) work as the ADRs say. The new texts are in the four languages;
+no names of closed-source programs.
+
+**Left as they are (known limits).** A group of lines of lettering from
+shapes is compared as a whole with its reading order, not line by line,
+and is made two times (up to twice the time). The walk of an underlay
+can still go over the part that is left out where the middle line of its
+column goes over it (it is under the top stitches of its own column).
+
+## The work after v0.8.0 (2026-12-12 to 2026-12-14)
+
+The reports of the owner after v0.8.0. All of it is done in software and
+on the main branch, not yet in a release; What is new has it for the
+users.
+
+- **Make Letters Again** (ADR 0215): lettering from shapes keeps the
+  letters of the version that made it; the command makes them with the
+  engine of this version and keeps their places, settings and the
+  changes of single letters.
+- **Lettering from shapes in the engine and for agents** (ADR 0216):
+  `emb_letter::shape_objects` has the steps on the objects of a design,
+  and `emb-cli mcp` has the tools `lettering_from_shapes` and
+  `make_letters_again`.
+- **Japanese text** (ADR 0217, 0218): kana and kanji as shapes were
+  measured; the check box **Japanese text** makes the letters with no
+  tuning of the ends.
+- **The File menu on a narrow screen** (ADR 0183, amendment): one
+  column, the groups and then the commands of a group.
+- **Satin columns at close rungs** (ADR 0219): the stitches keep their
+  spacing where the rungs are closer than the stitches (the short bars of
+  letters and small lettering sewed too dense).
+- **Sew order** (ADR 0220, 0221): a letter of one column sews from its
+  nearer end, and the lines of lettering from shapes sew back and forth.
+- **The walk across a joint** (ADR 0222) goes along the middle of its
+  column, not over the gaps between the bars of an E.
 
 ## Audit of the work after P24 (2026-12-11)
 

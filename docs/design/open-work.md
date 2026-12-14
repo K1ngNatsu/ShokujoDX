@@ -1,6 +1,6 @@
 # Open work
 
-Date: 2026-12-11 (made current by the audit of the work after P24) · Status:
+Date: 2026-12-14 (made current by the audit of the work after v0.8.0) · Status:
 Reference. One list of the work that is not finished: from the roadmap,
 the plans of the phases, the audits and the inventory
 (`docs/design/feature-inventory.md`). Work that is done is not in this
@@ -14,7 +14,11 @@ Milestone 3), P18 and P20 to P24, for Part 2 of P19 (the tutorials and
 lessons) and for touch in the desktop program (ADR 0186). All of it is
 in the release v0.8.0 (2026-12-11): P24 (the reports of 2026-12-09) with
 its audit, and the work after it (Border Trace, picture tools on logos,
-travel; ADR 0192 to 0214) with its audit.
+travel; ADR 0192 to 0214) with its audit. The work after v0.8.0 (Make
+Letters Again, lettering from shapes for agents and for Japanese text,
+the File menu on a narrow screen, the spacing of satin columns at close
+rungs and the sew order of letters; ADR 0183 amendment, 0215 to 0222)
+with its audit is on the main branch, not yet in a release.
 
 What is open is mostly proof: the checks of the owner, tests with users,
 and tests on other machines and systems. The owner checks the stitches
@@ -217,10 +221,22 @@ the roadmap.
 - A branching line keeps arrays for all the nodes of the object while it
   pairs its odd nodes (388 MB for 20,000 short lines with a star of 400
   arms).
-- The progress windows of Convert to Satin and of Lettering from Shapes
-  have no scene in the pictures of the windows. A Stop of Convert to
-  Satin keeps the objects that the selected sketches made before the
-  job.
+- The progress window of Convert to Satin has no scene in the pictures
+  of the windows (Lettering from Shapes and Make Letters Again have one
+  since the audit of 2026-12-14). A Stop of Convert to Satin keeps the
+  objects that the selected sketches made before the job.
+
+### The work after v0.8.0 (the audit of 2026-12-14)
+
+- The lines of lettering from shapes: a group with a line from right to
+  left is compared with the whole group in reading order, not line by
+  line, so one line with more trims keeps all its lines from left to
+  right. Such a group is made two times (Make Letters Again takes up to
+  twice the time).
+- The walk of an underlay across a joint can still go over the part that
+  is left out where the middle line of its column goes over it (two
+  columns that cross): it is under the top stitches of its own column
+  there (ADR 0222).
 
 ## 6. Not planned
 

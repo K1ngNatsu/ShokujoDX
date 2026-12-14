@@ -73,7 +73,8 @@ the object menu).
   of single letters.
 - A small window shows the progress. Click **Stop** to keep the letters
   as they are.
-- If no letter changes, the design does not change.
+- If no letter changes and the lines sew in the same order, the design
+  does not change.
 
 **Undo** gives the letters of before back.
 

@@ -77,7 +77,8 @@ las letras de nuevo** (también en el menú contextual del objeto).
   letras sueltas.
 - Una ventana pequeña muestra el progreso. Haga clic en **Parada** para
   dejar las letras como están.
-- Si ninguna letra cambia, el diseño no cambia.
+- Si ninguna letra cambia y las líneas se cosen en el mismo orden, el
+  diseño no cambia.
 
 **Deshacer** devuelve las letras de antes.
 

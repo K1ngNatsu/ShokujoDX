@@ -686,7 +686,7 @@ static TOOLS: [Tool; 28] = [
     Tool {
         name: "make_letters_again",
         title: "Make letters again",
-        about: "Makes the letters of lettering from shapes again from its kept shapes, with the lettering engine of this version (a design keeps the letters of the version that made them, ADR 0215). The letters, their places, the settings and the changes of single letters stay. With japanese, the letters are made as Japanese text or not (ADR 0218), and the lettering keeps the choice. Gives the number of letters that changed; no undo step if nothing changed.",
+        about: "Makes the letters of lettering from shapes again from its kept shapes, with the lettering engine of this version (a design keeps the letters of the version that made them, ADR 0215). The letters, their places, the settings and the changes of single letters stay. With japanese, the letters are made as Japanese text or not (ADR 0218), and the lettering keeps the choice. Gives the number of letters that changed and if the order in which they sew changed (the lines of an older version can sew in a new order, ADR 0221); no undo step if nothing changed.",
         params: &[
             p("ids", Kind::Ids, true, "Lettering from shapes (list_objects)."),
             p(
@@ -1305,13 +1305,14 @@ fn make_letters_again(s: &mut Session, a: &Args) -> Result<Out, String> {
     )
     .ok_or("the letters were not made")?;
     let again = shape_objects::again(&objects, made);
-    let (changed, letters, step) = (again.changed, again.letters, !again.new.is_empty());
+    let (changed, letters, order, step) = (again.changed, again.letters, again.order_changed, !again.new.is_empty());
     if step {
         s.change("Make letters again", |d| shape_objects::set_again(d, again.new))?;
     }
     out(json!({
         "letters": letters,
         "changed_letters": changed,
+        "order_changed": order,
         "changed": step,
     }))
 }
@@ -2395,6 +2396,7 @@ mod tests {
         let steps = s.doc.undo_len();
         let again = call(&mut s, "make_letters_again", json!({"ids": [id.0]}));
         assert_eq!(again["changed_letters"], 1, "{again}");
+        assert_eq!(again["order_changed"], false, "{again}");
         assert_eq!(again["changed"], true, "{again}");
         assert_eq!(s.doc.undo_len(), steps + 1);
         // As Japanese text (ADR 0218): the lettering keeps the choice, and

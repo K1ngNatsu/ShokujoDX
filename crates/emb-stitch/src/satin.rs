@@ -211,37 +211,14 @@ impl Column {
         })
     }
 
-    /// Point pairs across the column, about `step` apart along the middle,
-    /// from the start to the end. The first and last pairs are the rail ends.
     /// A way from `p` to `q` (points in the column) that stays in the
-    /// column, under its top stitches: the straight line if it stays in the
-    /// column, else from `p` to the middle line, along it, and from it to
-    /// `q` (ADR 0222). On the inside of a bend, the straight line between
-    /// two points of the underlay goes out of the column (the walk across a
-    /// joint at the stem of an "E" went over the gaps between its bars).
+    /// column (ADR 0222): [`Way::between`].
     pub fn way_in(&self, p: Point, q: Point) -> Vec<Point> {
-        let pairs = self.pairs(MIDDLE_STEP_MM);
-        let quads: Vec<[Point; 4]> = pairs.windows(2).map(|w| [w[0].0, w[1].0, w[1].1, w[0].1]).collect();
-        let in_column = |x: Point| quads.iter().any(|r| emb_geom::region::ring_contains(r, x));
-        let n = (p.distance(q) / MIDDLE_STEP_MM).ceil().max(1.0) as usize;
-        if (1..n).all(|k| in_column(p.lerp(q, k as f64 / n as f64))) {
-            return vec![p, q];
-        }
-        let middle: Vec<Point> = pairs.iter().map(|(a, b)| a.midpoint(*b)).collect();
-        let nearest = |x: Point| {
-            (0..middle.len())
-                .min_by(|&i, &j| middle[i].distance(x).total_cmp(&middle[j].distance(x)))
-                .unwrap_or(0)
-        };
-        let (i, j) = (nearest(p), nearest(q));
-        let along: Vec<Point> = if i <= j {
-            middle[i..=j].to_vec()
-        } else {
-            middle[j..=i].iter().rev().copied().collect()
-        };
-        std::iter::once(p).chain(along).chain(std::iter::once(q)).collect()
+        Way::new(self).between(p, q)
     }
 
+    /// Point pairs across the column, about `step` apart along the middle,
+    /// from the start to the end. The first and last pairs are the rail ends.
     pub fn pairs(&self, step: f64) -> Vec<(Point, Point)> {
         if self.even {
             return self.even_pairs(step);
@@ -261,13 +238,16 @@ impl Column {
 
     /// As [`Column::pairs`], for the stitches of the column: a rung is a
     /// needle point only at the ends of an interval between rungs of
-    /// [`SEWN_MERGE_STEPS`] steps or more, or of a pivot (one side goes on
-    /// less than [`PIVOT_PART`] of the other: the untangled rungs of a
-    /// turn). Other intervals in a row are one part with pairs at even
-    /// steps of its middle length, on the lines between its rungs (the
-    /// pairing of the rails stays). Rungs much closer than the stitches
-    /// (the 40 rungs of a short column cut back at a joint, the many points
-    /// of a small letter) then do not make the column dense (ADR 0219). A
+    /// [`SEWN_MERGE_STEPS`] steps or more, and where pivots start or end (one
+    /// side goes on less than [`PIVOT_PART`] of the other: the untangled
+    /// rungs of a turn). Other intervals in a row, and pivots in a row on
+    /// the same side (a fan), are one part with pairs at even steps of its
+    /// middle length, on the lines between its rungs (the pairing of the
+    /// rails stays). Rungs much closer than the stitches (the 40 rungs of a
+    /// short column cut back at a joint, the many points of a small letter,
+    /// the rungs of a fan) then do not make the column dense (ADR 0219). A
+    /// part whose pairs would cross gets the pairs of [`Column::pairs`], so
+    /// the stitches have no crossing that the measures do not count. A
     /// column whose rungs are all far apart gets the pairs of
     /// [`Column::pairs`].
     pub fn sewn_pairs(&self, step: f64) -> Vec<(Point, Point)> {
@@ -278,35 +258,44 @@ impl Column {
         let r = &self.rungs;
         let m = r.len();
         let mid = |i: usize| ((r[i + 1].0 - r[i].0) + (r[i + 1].1 - r[i].1)) / 2.0;
-        let long = |i: usize| {
+        let big = |i: usize| mid(i) >= SEWN_MERGE_STEPS * step;
+        // A pivot and its side: rail A (`Some(true)`) or rail B stays.
+        let pivot = |i: usize| {
             let (la, lb) = (r[i + 1].0 - r[i].0, r[i + 1].1 - r[i].1);
-            mid(i) >= SEWN_MERGE_STEPS * step || la.min(lb) <= PIVOT_PART * la.max(lb)
+            (la.min(lb) <= PIVOT_PART * la.max(lb)).then_some(la <= lb)
         };
-        // The rungs that keep a needle point: the ends of the column and
-        // the ends of each long interval and pivot.
+        // The rungs that keep a needle point: the ends of the column, the
+        // ends of each long interval, and where pivots start or end.
         let kept: Vec<usize> = (0..m)
-            .filter(|&i| i == 0 || i + 1 == m || long(i - 1) || long(i))
+            .filter(|&i| i == 0 || i + 1 == m || big(i - 1) || big(i) || pivot(i - 1) != pivot(i))
             .collect();
+        // The pairs of one interval: those of `Column::pairs`, to the bit.
+        let interval = |out: &mut Vec<(Point, Point)>, s: usize| {
+            let (la, lb) = (r[s + 1].0 - r[s].0, r[s + 1].1 - r[s].1);
+            let n = ((la + lb) / 2.0 / step).round().max(1.0) as usize;
+            for q in 1..=n {
+                let f = q as f64 / n as f64;
+                out.push((self.a.at(r[s].0 + f * la), self.b.at(r[s].1 + f * lb)));
+            }
+        };
         let mut out = vec![(self.a.at(0.0), self.b.at(0.0))];
         for w in kept.windows(2) {
             let (s, e) = (w[0], w[1]);
             if e == s + 1 {
-                // One interval: the pairs of `Column::pairs`, to the bit.
-                let (la, lb) = (r[e].0 - r[s].0, r[e].1 - r[s].1);
-                let n = ((la + lb) / 2.0 / step).round().max(1.0) as usize;
-                for q in 1..=n {
-                    let f = q as f64 / n as f64;
-                    out.push((self.a.at(r[s].0 + f * la), self.b.at(r[s].1 + f * lb)));
-                }
+                interval(&mut out, s);
                 continue;
             }
-            // The middle length at each rung of the part.
+            // The middle length at each rung of the part (also of a fan:
+            // spaced on the side that moves, the travel of a letter showed
+            // on its stitches, and the pivot got two times the needle
+            // points).
             let mut at = vec![0.0];
             for i in s..e {
                 at.push(at[at.len() - 1] + mid(i));
             }
             let total = at[at.len() - 1];
             let n = (total / step).round().max(1.0) as usize;
+            let first = out.len() - 1;
             for q in 1..=n {
                 let l = total * q as f64 / n as f64;
                 let j = at.partition_point(|&x| x <= l).clamp(1, at.len() - 1);
@@ -314,6 +303,14 @@ impl Column {
                 let f = if seg > 0.0 { (l - at[j - 1]) / seg } else { 1.0 };
                 let (r0, r1) = (r[s + j - 1], r[s + j]);
                 out.push((self.a.at(r0.0 + f * (r1.0 - r0.0)), self.b.at(r0.1 + f * (r1.1 - r0.1))));
+            }
+            // A part whose pairs cross (the audit of 2026-12-14: 18 of 274
+            // random tangled columns) sews the pairs of each interval.
+            if out[first..].windows(2).any(|w| pairs_cross(w[0], w[1])) {
+                out.truncate(first + 1);
+                for i in s..e {
+                    interval(&mut out, i);
+                }
             }
         }
         out
@@ -877,22 +874,134 @@ fn in_parts(q: Point, parts: &[Vec<Vec<Point>>]) -> bool {
     })
 }
 
+/// The middle line of a column and the quads between its pairs, for walks
+/// that stay in the column, under its top stitches (ADR 0222). It is made
+/// once for a column, when a walk needs it.
+pub struct Way {
+    pairs: Vec<(Point, Point)>,
+    /// A ring column (its last pair is its first): a walk goes the short way
+    /// round.
+    ring: bool,
+}
+
+/// The straight line between two points is tested against the quads of the
+/// part of the column between them and this many quads before and after it.
+const WAY_MARGIN: usize = 4;
+
+impl Way {
+    pub fn new(col: &Column) -> Way {
+        let pairs = col.pairs(MIDDLE_STEP_MM);
+        let ring = pairs.len() > 2
+            && pairs
+                .first()
+                .zip(pairs.last())
+                .is_some_and(|(f, l)| f.0.distance(l.0) < 1e-6 && f.1.distance(l.1) < 1e-6);
+        Way { pairs, ring }
+    }
+
+    fn middle(&self, k: usize) -> Point {
+        self.pairs[k].0.midpoint(self.pairs[k].1)
+    }
+
+    /// The pairs from `i` to `j`, in order: the short way round a ring (the
+    /// audit of 2026-12-14: the seam of a ring is pair 0 and the last pair,
+    /// and a walk to it went round the whole ring).
+    fn along(&self, i: usize, j: usize) -> Vec<usize> {
+        if !self.ring {
+            return if i <= j {
+                (i..=j).collect()
+            } else {
+                (j..=i).rev().collect()
+            };
+        }
+        let m = self.pairs.len() - 1;
+        let (i, j) = (i % m, j % m);
+        let ahead = (j + m - i) % m;
+        if ahead <= m - ahead {
+            (0..=ahead).map(|k| (i + k) % m).collect()
+        } else {
+            (0..=m - ahead).map(|k| (i + m - k) % m).collect()
+        }
+    }
+
+    /// The quads round the pairs `along` (quad `k` is between pair `k` and
+    /// pair `k + 1`), with [`WAY_MARGIN`].
+    fn quads(&self, along: &[usize]) -> Vec<[Point; 4]> {
+        let count = self.pairs.len() - 1;
+        let mut ks: Vec<usize> = Vec::new();
+        for &k in along {
+            for t in 0..=2 * WAY_MARGIN {
+                let q = k as isize + t as isize - WAY_MARGIN as isize;
+                let q = if self.ring {
+                    Some(q.rem_euclid(count as isize) as usize)
+                } else {
+                    (0..count as isize).contains(&q).then_some(q as usize)
+                };
+                ks.extend(q);
+            }
+        }
+        ks.sort_unstable();
+        ks.dedup();
+        ks.into_iter()
+            .map(|k| {
+                let (a, b) = (self.pairs[k], self.pairs[k + 1]);
+                [a.0, b.0, b.1, a.1]
+            })
+            .collect()
+    }
+
+    /// A way from `p` to `q` (points in the column) that stays in the
+    /// column: the straight line if it stays in the column, else from `p` to
+    /// the middle line, along it, and from it to `q`. On the inside of a
+    /// bend, the straight line between two points of the underlay goes out
+    /// of the column (the walk across a joint at the stem of an "E" went
+    /// over the gaps between its bars).
+    pub fn between(&self, p: Point, q: Point) -> Vec<Point> {
+        let nearest = |x: Point| {
+            (0..self.pairs.len())
+                .min_by(|&i, &j| self.middle(i).distance(x).total_cmp(&self.middle(j).distance(x)))
+                .unwrap_or(0)
+        };
+        let along = self.along(nearest(p), nearest(q));
+        let quads = self.quads(&along);
+        let in_column = |x: Point| quads.iter().any(|r| emb_geom::region::ring_contains(r, x));
+        let n = (p.distance(q) / MIDDLE_STEP_MM).ceil().max(1.0) as usize;
+        if (1..n).all(|k| in_column(p.lerp(q, k as f64 / n as f64))) {
+            return vec![p, q];
+        }
+        // The points of the middle line, with none nearer than half a step
+        // to the point before it or to `q`: the turns of a walk are needle
+        // points, so a walk that starts on the middle line (after a center
+        // walk) must not make a stitch of almost no length there.
+        let near = MIDDLE_STEP_MM / 2.0;
+        let mut out = vec![p];
+        for m in along.iter().map(|&k| self.middle(k)) {
+            if out.last().is_some_and(|l| l.distance(m) >= near) && m.distance(q) >= near {
+                out.push(m);
+            }
+        }
+        out.push(q);
+        out
+    }
+}
+
 /// A walk from the last point of `out` to `to` where the step is longer
 /// than a walk stitch (an underlay with its ends left out), so no long
-/// stitch goes there.
-fn walk_to(out: &mut Vec<Point>, to: Option<&Point>) {
+/// stitch goes there. It stays in the column ([`Way::between`], made by
+/// `way`).
+fn walk_to<'w>(out: &mut Vec<Point>, to: Option<&Point>, way: impl FnOnce() -> &'w Way) {
     if let (Some(&from), Some(&to)) = (out.last(), to)
         && from.distance(to) > WALK_LEN_MM
     {
-        out.extend(walk(vec![from, to]).into_iter().skip(1));
+        out.extend(walk(way().between(from, to)).into_iter().skip(1));
         out.pop();
     }
 }
 
 /// The points of an underlay with the points in `sewn` left out: the
 /// points before and after such a place are joined by a walk in the column
-/// `col` ([`Column::way_in`]).
-fn underlay_off(points: Vec<Point>, sewn: &[Vec<Vec<Point>>], col: &Column) -> Vec<Point> {
+/// ([`Way::between`], made by `way`).
+fn underlay_off<'w>(points: Vec<Point>, sewn: &[Vec<Vec<Point>>], way: impl Fn() -> &'w Way) -> Vec<Point> {
     let inside = |q: Point| in_parts(q, sewn);
     let mut out: Vec<Point> = Vec::with_capacity(points.len());
     let mut skipped = false;
@@ -902,7 +1011,7 @@ fn underlay_off(points: Vec<Point>, sewn: &[Vec<Vec<Point>>], col: &Column) -> V
             continue;
         }
         if skipped && let Some(&last) = out.last() {
-            out.extend(walk(col.way_in(last, q)).into_iter().skip(1));
+            out.extend(walk(way().between(last, q)).into_iter().skip(1));
         } else {
             out.push(q);
         }
@@ -953,6 +1062,9 @@ pub(crate) fn satin_with(
         _ => underlay_layers(&p.underlay, col.mean_width()),
     };
     let mut out: Vec<Point> = Vec::new();
+    // The walks in the column (ADR 0222): made when a walk needs them.
+    let way_cell = std::cell::OnceCell::new();
+    let way = || way_cell.get_or_init(|| Way::new(&col));
     for layer in &layers {
         // Puff: no rows across the column, they press the foam flat.
         if p.puff && !matches!(layer, UnderlayLayer::CenterWalk | UnderlayLayer::EdgeWalk { .. }) {
@@ -969,9 +1081,9 @@ pub(crate) fn satin_with(
             {
                 out.push(start);
             }
-            underlay_off(points, sewn, &col)
+            underlay_off(points, sewn, way)
         };
-        walk_to(&mut out, points.first());
+        walk_to(&mut out, points.first(), way);
         out.extend(points);
     }
     // Puff: no end stitches at an end that a part sewn before covers.
@@ -1024,7 +1136,7 @@ pub(crate) fn satin_with(
     let top = crate::column::top(top_col, p);
     // An underlay with its ends left out (on another part of a letter)
     // ends away from the start of the top stitches: a walk goes there.
-    walk_to(&mut out, top.first());
+    walk_to(&mut out, top.first(), way);
     // Omit last stitch: the column ends on the rail before the last one.
     let keep = if p.omit_last && p.pattern.is_satin() && top.len() > 3 {
         top.len() - 1
@@ -1173,7 +1285,9 @@ mod tests {
 
     /// Rungs farther apart than the stitches: the sewn pairs are the pairs
     /// of before, with a needle point at each rung. Where rungs come close
-    /// at a pivot (one side stays), the pairs of the part keep its point.
+    /// at a pivot (one side stays), the pairs of the part keep its point,
+    /// at the stitch spacing (the audit of 2026-12-14: a fan of pivots had
+    /// a pair at each rung, 0.06 mm apart on the outside).
     #[test]
     fn rungs_far_apart_and_pivots_keep_their_needle_points() {
         let line = |pts: &[(f64, f64)]| {
@@ -1197,29 +1311,74 @@ mod tests {
         for (p, q) in sewn.iter().zip(&before) {
             assert!(p.0.distance(q.0) < 1e-9 && p.1.distance(q.1) < 1e-9);
         }
-        // Rail A stays at (5, 0) for ten rungs close together.
+        // Rail A stays at (5, 0) for thirty rungs close together, and rail
+        // B goes on 0.04 mm at each (a fan at a corner).
         let g = SatinGeometry {
             rail_a: line(&[(0.0, 0.0), (10.0, 0.0)]),
             rail_b: line(&[(0.0, 2.0), (10.0, 2.0)]),
-            rungs: (0..10)
+            rungs: (0..30)
                 .map(|i| {
                     (
-                        Point::new(5.0 + 1e-6 * i as f64, 0.0),
-                        Point::new(4.0 + 0.05 * i as f64, 2.0),
+                        Point::new(5.0 + 1e-3 * i as f64, 0.0),
+                        Point::new(4.0 + 0.04 * i as f64, 2.0),
                     )
                 })
                 .collect(),
         };
         let col = Column::new(&g).unwrap();
         let sewn = col.sewn_pairs(0.2);
-        let fan = sewn.iter().filter(|p| p.1.x > 4.05 && p.1.x < 4.4).count();
-        assert!(fan >= 1, "{sewn:?}");
-        assert!(
-            sewn.iter()
-                .filter(|p| p.1.x > 4.05 && p.1.x < 4.4)
-                .all(|p| (p.0.x - 5.0).abs() < 1e-3)
-        );
+        let in_fan = |p: &&(Point, Point)| p.1.x > 4.05 && p.1.x < 5.1;
+        // The needle points are about one step apart on the middle line,
+        // not 0.02 mm.
+        let fan = sewn.iter().filter(in_fan).count();
+        assert!((1..=3).contains(&fan), "{fan}: {sewn:?}");
+        assert!(col.pairs(0.2).iter().filter(in_fan).count() > 10);
+        assert!(sewn.iter().filter(in_fan).all(|p| (p.0.x - 5.0).abs() < 0.05));
         assert_eq!(sewn.windows(2).filter(|w| pairs_cross(w[0], w[1])).count(), 0);
+    }
+
+    /// The audit of 2026-12-14: the sewn pairs cross no more than the pairs
+    /// of the column (the measure of the score, the split and the letter
+    /// faults), also with the many close rungs of untangled columns.
+    #[test]
+    fn sewn_pairs_cross_no_more_than_the_pairs() {
+        fn random(seed: &mut u64) -> f64 {
+            *seed ^= *seed << 13;
+            *seed ^= *seed >> 7;
+            *seed ^= *seed << 17;
+            (*seed >> 11) as f64 / (1u64 << 53) as f64
+        }
+        let rail = |y: f64, seed: &mut u64| {
+            let mut x = 0.0;
+            let mut p = Path::new().move_to(Point::new(0.0, y));
+            for _ in 0..6 {
+                x += random(seed) * 3.0 - 0.8;
+                p = p.line_to(Point::new(x, y + random(seed) - 0.5));
+            }
+            p
+        };
+        let crossings = |p: &[(Point, Point)]| p.windows(2).filter(|w| pairs_cross(w[0], w[1])).count();
+        let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+        let mut untangled = 0;
+        for _ in 0..400 {
+            let mut g = SatinGeometry {
+                rail_a: rail(0.0, &mut seed),
+                rail_b: rail(2.0, &mut seed),
+                rungs: Vec::new(),
+            };
+            let Some(col) = Column::new(&g) else { continue };
+            let Some(rungs) = col.untangled_rungs(0.2) else {
+                continue;
+            };
+            g.rungs = rungs;
+            let Some(col) = Column::new(&g) else { continue };
+            untangled += 1;
+            for step in [0.2, 0.3, 0.5] {
+                let (sewn, pairs) = (col.sewn_pairs(step), col.pairs(step));
+                assert!(crossings(&sewn) <= crossings(&pairs), "{g:?} at {step}");
+            }
+        }
+        assert!(untangled > 50, "{untangled}");
     }
 
     /// A rail that goes back for a bit (the inside of a fast turn): pairs
@@ -1520,8 +1679,93 @@ mod tests {
         assert!(col.way_in(Point::new(3.0, 1.6), Point::new(3.0, 5.4)).len() > 2);
     }
 
+    /// The audit of 2026-12-14: on a ring column (an "O"), a walk to the
+    /// seam (pair 0 and the last pair) goes the short way, not round the
+    /// whole ring.
+    #[test]
+    fn a_walk_on_a_ring_goes_the_short_way() {
+        let circle = |r: f64| {
+            let pts: Vec<Point> = (0..64)
+                .map(|k| {
+                    let t = k as f64 / 64.0 * std::f64::consts::TAU;
+                    Point::new(r * emb_geom::math::cos(t), r * emb_geom::math::sin(t))
+                })
+                .collect();
+            Path::polygon(&pts)
+        };
+        let g = SatinGeometry {
+            rail_a: circle(5.0),
+            rail_b: circle(4.0),
+            rungs: Vec::new(),
+        };
+        let col = Column::new(&g).unwrap();
+        let at = |deg: f64| {
+            let t = deg.to_radians();
+            Point::new(4.4 * emb_geom::math::cos(t), 4.4 * emb_geom::math::sin(t))
+        };
+        let length = |w: &[Point]| w.windows(2).map(|x| x[0].distance(x[1])).sum::<f64>();
+        for (from, to) in [(-60.0, 0.0), (0.0, -60.0), (60.0, 0.0), (0.0, 60.0)] {
+            let w = col.way_in(at(from), at(to));
+            assert!(w.len() > 2, "the straight line leaves the column");
+            assert!(length(&w) < 8.0, "{from} to {to}: {:.2} mm", length(&w));
+        }
+    }
+
+    /// The audit of 2026-12-14: the walk from the start of a column that lies
+    /// in another part to the first point that the underlay keeps stays in
+    /// the column too (an L that starts in the other part, on its stem).
+    #[test]
+    fn the_walk_from_the_start_stays_in_the_column() {
+        let path = |pts: &[(f64, f64)]| {
+            let mut p = Path::new().move_to(Point::new(pts[0].0, pts[0].1));
+            for &(x, y) in &pts[1..] {
+                p = p.line_to(Point::new(x, y));
+            }
+            p
+        };
+        let g = SatinGeometry {
+            rail_a: path(&[(2.0, 8.0), (2.0, 2.0), (10.0, 2.0)]),
+            rail_b: path(&[(0.0, 8.0), (0.0, 0.0), (10.0, 0.0)]),
+            rungs: vec![(Point::new(2.0, 2.0), Point::new(0.0, 0.0))],
+        };
+        let p = SatinParams {
+            underlay: Underlay::Custom(vec![UnderlayLayer::EdgeWalk { inset_mm: 0.4 }]),
+            ..plain(0.4)
+        };
+        let part = vec![vec![
+            Point::new(-0.5, 2.5),
+            Point::new(2.5, 2.5),
+            Point::new(2.5, 8.5),
+            Point::new(-0.5, 8.5),
+        ]];
+        let top = satin(&g, &plain(0.4), Point::new(1.0, 8.0), None).unwrap().len();
+        let all = satin_on(&g, &p, Point::new(1.0, 8.0), None, std::slice::from_ref(&part), &[]).unwrap();
+        let under = &all[..all.len() - top];
+        let column: Vec<Point> = [
+            (-0.1, 8.1),
+            (-0.1, -0.1),
+            (10.1, -0.1),
+            (10.1, 2.0),
+            (2.0, 2.0),
+            (2.0, 8.1),
+        ]
+        .iter()
+        .map(|&(x, y)| Point::new(x, y))
+        .collect();
+        for w in under.windows(2) {
+            for k in 1..10 {
+                let x = w[0].lerp(w[1], k as f64 / 10.0);
+                assert!(
+                    emb_geom::region::ring_contains(&column, x) || emb_geom::region::ring_contains(&part[0], x),
+                    "a stitch out of the column and the part: {:?} -> {:?}",
+                    w[0],
+                    w[1]
+                );
+            }
+        }
+    }
+
     /// On another part of a letter, the underlay is left out (with the
-    /// joint margin) and crossed with a walk; the top stitches stay.    /// On another part of a letter, the underlay is left out (with the
     /// joint margin) and crossed with a walk; the top stitches stay.
     #[test]
     fn the_underlay_stops_on_another_part() {

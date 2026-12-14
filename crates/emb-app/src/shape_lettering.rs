@@ -131,7 +131,7 @@ impl AppState {
         let groups = shape_objects::found_again(&objects, japanese);
         self.start_shapes_job(What::Again { objects, japanese }, move |t, n, s| {
             t.store(
-                groups.iter().map(|g| g.letters.len()).sum::<usize>().max(1),
+                emb_letter::shape_letters::letters_to_make(&groups).max(1),
                 Ordering::Relaxed,
             );
             let made = emb_letter::shape_letters::make_letters(&groups, s, n)?;
@@ -231,8 +231,10 @@ impl AppState {
     fn finish_letters_again(&mut self, objects: Vec<Arc<DesignObject>>, made: Vec<ShapeLetters>, label: &str) {
         let d = self.doc.design();
         if !objects.iter().all(|o| d.objects().iter().any(|x| Arc::ptr_eq(x, o))) {
-            self.message =
-                tr("The lettering changed while its letters were made. Click Make Letters Again once more.").into();
+            self.message = fill(
+                "The lettering changed while its letters were made. Use {} once more.",
+                &[&label],
+            );
             return;
         }
         let again = shape_objects::again(&objects, made);
@@ -240,8 +242,24 @@ impl AppState {
             self.message = tr("The letters did not change: they are the letters of this version.").into();
             return;
         }
+        let changed: Vec<emb_model::ObjectId> = again.new.iter().map(|(id, _)| *id).collect();
+        let letter = self.reshape_letter_key();
         self.doc.edit(label, |d| shape_objects::set_again(d, again.new));
-        self.message = fill("{} of {} letters changed.", &[&again.changed, &again.letters]);
+        // The letters of a changed lettering can be in another order and
+        // have other parts: the letter that Reshape selected stays the same
+        // letter (at its new place), and the node (a place in the paths)
+        // goes.
+        self.set_reshape_letter_key(letter);
+        if changed.iter().any(|&id| self.selection.contains(id)) {
+            self.reshape.node = None;
+        }
+        self.message = if again.changed > 0 {
+            fill("{} of {} letters changed.", &[&again.changed, &again.letters])
+        } else if again.order_changed {
+            tr("No letter changed. The lines sew in a new order.").into()
+        } else {
+            tr("No letter changed. The lettering keeps the new choice.").into()
+        };
     }
 
     /// Puts the lettering made from the shapes of `parts` in their place,
@@ -264,6 +282,34 @@ impl AppState {
             .edit(tr("Lettering from Shapes"), |d| shape_objects::place(d, &parts, kinds));
         self.message = fill("{} lettering objects made from the shapes.", &[&new.len()]);
         self.selection.set_all(new);
+    }
+}
+
+#[cfg(test)]
+impl AppState {
+    /// A job that does not end, with `done` of `total` letters made (the
+    /// pictures of the windows): of Make Letters Again with `again`, else
+    /// of Lettering from Shapes.
+    pub(crate) fn show_letters_job(&mut self, again: bool, total: usize, done: usize) {
+        let (tx, rx) = channel();
+        // The job ends when the sender goes: it stays to the end of the test.
+        std::mem::forget(tx);
+        let what = if again {
+            What::Again {
+                objects: Vec::new(),
+                japanese: None,
+            }
+        } else {
+            What::Shapes(Vec::new())
+        };
+        self.shapes_job = Some(ShapesJob {
+            doc_id: self.doc_id,
+            what,
+            total: Arc::new(AtomicUsize::new(total)),
+            done: Arc::new(AtomicUsize::new(done)),
+            stop: Arc::new(AtomicBool::new(false)),
+            result: rx,
+        });
     }
 }
 
@@ -294,10 +340,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             ui.label(fill("Making the letters: {} of {}", &[&done.min(total), &total]));
             ui.add(egui::ProgressBar::new(done as f32 / total as f32));
         }
-        stop = ui
-            .button(tr("Stop"))
-            .on_hover_text(tr("Stop and keep the shapes as they are."))
-            .clicked();
+        let keep = match job.what {
+            What::Shapes(_) => tr("Stop and keep the shapes as they are."),
+            What::Again { .. } => tr("Stop and keep the letters as they are."),
+        };
+        stop = ui.button(tr("Stop")).on_hover_text(keep).clicked();
     });
     if stop {
         job.stop.store(true, Ordering::Relaxed);
@@ -494,6 +541,49 @@ mod tests {
         assert!(japanese(&st));
         st.doc.undo();
         assert!(!japanese(&st));
+    }
+
+    /// The audit of 2026-12-14: Make Letters Again of lettering of two
+    /// lines from an earlier version gives the second line its order from
+    /// right to left (ADR 0221). That moves the places of the letters: the
+    /// letter that Reshape selected stays the same letter, at its new place,
+    /// also after an undo and a redo, and the node goes (a Delete took a
+    /// node of another letter). With no change of a letter, the message
+    /// says that the order changed.
+    #[test]
+    fn make_letters_again_keeps_the_reshape_letter() {
+        let mut st = state();
+        let mut ids = letters(&mut st, "lll", Point::new(-20.0, 10.0), false);
+        ids.extend(letters(&mut st, "lll", Point::new(-20.0, 40.0), false));
+        st.selection.set_all(ids);
+        st.start_lettering_from_shapes();
+        st.poll_shapes_job(true);
+        let id = st.selection.single().unwrap();
+        let order: Vec<usize> = lettering_of(&st, id).letters.iter().map(|l| l.index).collect();
+        assert_eq!(order, vec![0, 1, 2, 5, 4, 3]);
+        // As a design of v0.8.0: no sew order.
+        st.doc.edit("older", |d| {
+            let ObjectKind::Lettering(l) = &mut d.object_mut(id).unwrap().kind else {
+                panic!()
+            };
+            l.shapes.as_mut().unwrap().sew_order.clear();
+            emb_letter::relayout_shapes(l);
+        });
+        st.reshape.letter = Some((id, 3));
+        st.reshape.node = Some((20, emb_geom::nodes::NodeId { sub: 0, idx: 0 }));
+        let steps = st.doc.undo_len();
+        st.start_make_letters_again();
+        assert!(!st.poll_shapes_job(true));
+        assert_eq!(st.doc.undo_len(), steps + 1, "{}", st.message);
+        let order: Vec<usize> = lettering_of(&st, id).letters.iter().map(|l| l.index).collect();
+        assert_eq!(order, vec![0, 1, 2, 5, 4, 3]);
+        assert_eq!(st.reshape.letter, Some((id, 5)));
+        assert_eq!(st.reshape.node, None);
+        assert_eq!(st.message, tr("No letter changed. The lines sew in a new order."));
+        st.undo();
+        assert_eq!(st.reshape.letter, Some((id, 3)));
+        st.redo();
+        assert_eq!(st.reshape.letter, Some((id, 5)));
     }
 
     /// A selected shape with no area (a line) is not a letter: it stays as

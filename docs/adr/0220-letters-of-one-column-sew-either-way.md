@@ -55,3 +55,15 @@ the other way is the same letter.
 - The order of the lines does not change: each line sews from its left
   end. A line that sews back from the right (and the letters of more
   parts routed for it) is open work (`docs/design/open-work.md`).
+
+## Audit of 2026-12-14
+
+- The choice counts the trims first: a step from the needle to the
+  letter, or from the letter to the next letter, that is longer than the
+  **Trim over** of the lettering is a trim. The letter sews the other way
+  if that gives fewer trims, or the same trims and a way
+  `FLIP_GAIN_MM` shorter. A rule that saved 1.9 mm got a second trim.
+- A ring (closed rails or a closed run) does not change its direction:
+  its first and last needle points are at the same place. A run of stem
+  stitch does not change its direction: its stitches lie to one side of
+  its direction.

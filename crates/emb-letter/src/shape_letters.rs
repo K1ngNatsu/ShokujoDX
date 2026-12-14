@@ -616,17 +616,103 @@ pub fn make_letters(groups: &[FoundGroup], stop: &AtomicBool, done: &AtomicUsize
     // The letters of each group in the order in which they sew: a line can
     // sew from right to left (ADR 0221).
     let sewings: Vec<Sewing> = groups.iter().map(sewing).collect();
+    let mut made = make_sewn(groups, &sewings, stop, done)?;
+    let mut sewings = sewings;
+    // A group with a line from right to left is made in reading order too,
+    // and keeps the order with fewer trims (the audit of 2026-12-14: the
+    // letters of a script font join to the right, and two lines of
+    // "minimum" got three more trims from right to left).
+    let back: Vec<usize> = (0..groups.len()).filter(|&g| sewings[g].is_back()).collect();
+    if !back.is_empty() {
+        let again: Vec<FoundGroup> = back.iter().map(|&g| groups[g].clone()).collect();
+        let plain: Vec<Sewing> = again.iter().map(Sewing::reading).collect();
+        let other = make_sewn(&again, &plain, stop, done)?;
+        for ((g, plain), other) in back.into_iter().zip(plain).zip(other) {
+            if trims(&other, &plain.order) < trims(&made[g], &sewings[g].order) {
+                made[g] = other;
+                sewings[g] = plain;
+            }
+        }
+    }
+    Some(
+        groups
+            .iter()
+            .zip(made)
+            .zip(sewings)
+            .map(|((g, made), sewn)| shape_letters_of(g, made, sewn))
+            .collect(),
+    )
+}
+
+/// The letters of `group` (made, in reading order) that sew in the order
+/// of `sewn`, as [`ShapeLetters`].
+fn shape_letters_of(group: &FoundGroup, made: Vec<Made>, sewn: Sewing) -> ShapeLetters {
+    let mut letters = Vec::with_capacity(made.len());
+    let mut widths = Vec::new();
+    for Made { letter, width, .. } in made {
+        if width > 0.0 {
+            widths.push(width);
+        }
+        letters.push(letter);
+    }
+    widths.sort_by(f64::total_cmp);
+    let in_reading_order = sewn.order.iter().enumerate().all(|(k, &i)| k == i);
+    ShapeLetters {
+        height_mm: group.height_mm,
+        japanese: group.japanese,
+        stroke_mm: widths.get(widths.len() / 2).copied().unwrap_or(0.0),
+        letters,
+        sew_order: if in_reading_order { Vec::new() } else { sewn.order },
+    }
+}
+
+/// The number of letters that [`make_letters`] makes for `groups`, for its
+/// count `done`: a group with a line from right to left is made two times.
+pub fn letters_to_make(groups: &[FoundGroup]) -> usize {
+    groups
+        .iter()
+        .map(|g| g.letters.len() * if sewing(g).is_back() { 2 } else { 1 })
+        .sum()
+}
+
+/// The trims of the letters `made` (in reading order) that sew in the
+/// order `order`: in a letter, where a part ends farther from the start of
+/// the next part than the default **Trim over**, and between letters that
+/// do not join.
+fn trims(made: &[Made], order: &[usize]) -> usize {
+    let reach = emb_model::lettering::TRIM_OVER_MM - JOIN_SLACK_MM;
+    let inside: usize = made
+        .iter()
+        .map(|m| {
+            m.letter
+                .columns
+                .windows(2)
+                .filter(|w| part_gap(&w[0], &w[1]).is_none_or(|g| g > reach))
+                .count()
+        })
+        .sum();
+    let between = order
+        .windows(2)
+        .filter(|w| !joined(&made[w[0]].letter, &made[w[1]].letter))
+        .count();
+    inside + between
+}
+
+/// The letters of `groups` with their columns, made in the order of
+/// `sewings` with the joins of each line, in reading order.
+fn make_sewn(
+    groups: &[FoundGroup],
+    sewings: &[Sewing],
+    stop: &AtomicBool,
+    done: &AtomicUsize,
+) -> Option<Vec<Vec<Made>>> {
     let work: Vec<(usize, usize)> = sewings
         .iter()
         .enumerate()
         .flat_map(|(g, x)| x.order.iter().map(move |&i| (g, i)))
         .collect();
     // The joins of each letter of `work`, in its letter frame.
-    let mut joins: Vec<Joins> = groups
-        .iter()
-        .zip(&sewings)
-        .flat_map(|(g, x)| line_joins(g, x))
-        .collect();
+    let mut joins: Vec<Joins> = groups.iter().zip(sewings).flat_map(|(g, x)| line_joins(g, x)).collect();
     let letter_of = |k: usize| &groups[work[k].0].letters[work[k].1];
     let cap_of = |k: usize| groups[work[k].0].height_mm;
     let japanese_of = |k: usize| groups[work[k].0].japanese;
@@ -702,31 +788,7 @@ pub fn make_letters(groups: &[FoundGroup], stop: &AtomicBool, done: &AtomicUsize
     for (&(g, i), m) in work.iter().zip(made) {
         slots[g][i] = Some(m);
     }
-    groups
-        .iter()
-        .zip(slots)
-        .zip(sewings)
-        .map(|((g, slots), sewn)| {
-            let mut letters = Vec::with_capacity(g.letters.len());
-            let mut widths = Vec::new();
-            for m in slots {
-                let Made { letter, width, .. } = m?;
-                if width > 0.0 {
-                    widths.push(width);
-                }
-                letters.push(letter);
-            }
-            widths.sort_by(f64::total_cmp);
-            let in_reading_order = sewn.order.iter().enumerate().all(|(k, &i)| k == i);
-            Some(ShapeLetters {
-                height_mm: g.height_mm,
-                japanese: g.japanese,
-                stroke_mm: widths.get(widths.len() / 2).copied().unwrap_or(0.0),
-                letters,
-                sew_order: if in_reading_order { Vec::new() } else { sewn.order },
-            })
-        })
-        .collect()
+    slots.into_iter().map(|g| g.into_iter().collect()).collect()
 }
 
 /// The order in which the letters of a group sew (ADR 0221).
@@ -744,6 +806,22 @@ struct Sewing {
     back: Vec<Option<f64>>,
 }
 
+impl Sewing {
+    /// The letters of `group` in reading order, each line from left to
+    /// right.
+    fn reading(group: &FoundGroup) -> Sewing {
+        let mut sewn = sewing(group);
+        sewn.order = (0..group.letters.len()).collect();
+        sewn.back = vec![None; group.letters.len()];
+        sewn
+    }
+
+    /// A line sews from right to left.
+    fn is_back(&self) -> bool {
+        self.back.iter().any(Option::is_some)
+    }
+}
+
 /// A line sews from right to left only if its right end is at least this
 /// much nearer the end of the line before than its left end, in mm.
 const BACK_GAIN_MM: f64 = 1.0;
@@ -755,22 +833,19 @@ const BACK_GAIN_MM: f64 = 1.0;
 /// a line under it sews from right to left, and the needle does not go
 /// back across the design. A letter is on the line of the letter before it
 /// (in reading order) if their baselines are at most [`SAME_LINE`] of the
-/// capital height apart and the middle of its area is not to the left.
+/// capital height apart, as in [`found_again`] (the lines of [`group`] are
+/// in reading order and each has one baseline; the audit of 2026-12-14:
+/// a test of the middles split a line at the two dots of a colon, whose
+/// middles were a rounding apart).
 fn sewing(group: &FoundGroup) -> Sewing {
     let letters = &group.letters;
     let n = letters.len();
     let bbox = |l: &FoundLetter| BBox::from_points(l.rings.iter().flatten().map(|&p| p + l.at));
-    let middle = |l: &FoundLetter| {
-        centroid(&l.rings)
-            .map(|c| c + l.at)
-            .or_else(|| bbox(l).map(|b| b.center()))
-            .unwrap_or(l.at)
-    };
     let base = |l: &FoundLetter| l.at.y + l.baseline;
     let mut line = vec![0; n];
     for i in 1..n {
         let (a, b) = (&letters[i - 1], &letters[i]);
-        let same = (base(b) - base(a)).abs() <= SAME_LINE * group.height_mm && middle(b).x >= middle(a).x;
+        let same = (base(b) - base(a)).abs() <= SAME_LINE * group.height_mm;
         line[i] = line[i - 1] + usize::from(!same);
     }
     let mut order = Vec::with_capacity(n);
@@ -871,8 +946,20 @@ fn line_joins(group: &FoundGroup, sewn: &Sewing) -> Vec<Joins> {
 /// **Trim over** of the lettering (ADR 0207). `None` if one of them has no
 /// columns.
 fn letter_jump(a: &ShapeLetter, b: &ShapeLetter) -> Option<f64> {
-    let [e0, e1] = part_edge(a.columns.last()?, true)?.map(|p| p + a.at);
-    let [s0, s1] = part_edge(b.columns.first()?, false)?.map(|p| p + b.at);
+    edge_gap(
+        part_edge(a.columns.last()?, true)?.map(|p| p + a.at),
+        part_edge(b.columns.first()?, false)?.map(|p| p + b.at),
+    )
+}
+
+/// As [`letter_jump`], for two parts of one letter: from the end of `a` to
+/// the start of `b`.
+fn part_gap(a: &ObjectKind, b: &ObjectKind) -> Option<f64> {
+    edge_gap(part_edge(a, true)?, part_edge(b, false)?)
+}
+
+/// The distance between an end edge and a start edge.
+fn edge_gap([e0, e1]: [Point; 2], [s0, s1]: [Point; 2]) -> Option<f64> {
     Some(
         e0.distance_to_segment(s0, s1)
             .min(e1.distance_to_segment(s0, s1))

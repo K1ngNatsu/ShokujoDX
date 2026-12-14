@@ -33,15 +33,19 @@ de puntada están más cerca que las puntadas. Antes, cada línea de ángulo
 era un punto de aguja: las barras cortas de las letras (la barra del
 medio de una E, la barra de una A) y las letras pequeñas se cosían
 demasiado densas. Las letras de 5 mm de alto tienen ahora alrededor de
-una quinta parte menos de puntadas en sus columnas.
+una quinta parte menos de puntadas en sus columnas. Las líneas de ángulo
+que giran alrededor de un punto (un abanico en una esquina) también
+cosen con el espaciado.
 
 Una letra de una columna (una línea bajo el texto, una I, un guion) se
-cose desde su extremo más cercano. Antes, una línea bajo una línea de
+cose desde su extremo más cercano, si eso no da más cortes. Antes, una línea bajo una línea de
 texto se cosía desde su extremo izquierdo: después de una línea que
 termina a la derecha, la aguja cruzaba el diseño y volvía.
 
 Las líneas de letras desde formas se cosen de ida y vuelta: una línea
-bajo una línea que termina a la derecha se cose de derecha a izquierda.
+bajo una línea que termina a la derecha se cose de derecha a izquierda,
+si eso no da más cortes (las letras de una fuente manuscrita se unen
+hacia la derecha, así que sus líneas se cosen de izquierda a derecha).
 Use **Hacer las letras de nuevo** para dar el nuevo orden a las letras
 de una versión anterior.
 
@@ -49,7 +53,16 @@ Donde una parte de una letra está sobre otra, la base de la otra parte
 la cruza con una puntada de paseo. En el interior de una curva (el
 trazo vertical de una E) ese paseo salía de su columna y se veía sobre
 los huecos entre las barras. Ahora va por el centro de la columna, bajo
-las puntadas superiores.
+las puntadas superiores, y por el camino corto alrededor de un anillo
+(una O).
+
+Con **Remodelar**, la letra seleccionada de las letras desde formas
+sigue siendo la misma letra después de **Deshacer**, **Rehacer** y
+**Hacer las letras de nuevo**. Antes, un cambio del orden de las letras
+podía seleccionar otra letra. Las letras desde formas no tienen el campo
+**Interletraje** (sus letras se quedan en sus lugares), y Mayús+arrastrar
+mueve una letra. El texto de la barra de estado de **Remodelar** sobre
+letras se muestra en el idioma del programa.
 
 ## Versión 0.8.0
 

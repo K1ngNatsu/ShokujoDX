@@ -2,11 +2,11 @@
 source: crates/emb-cli/tests/golden.rs
 expression: summary(&s)
 ---
-stitches: 3171
+stitches: 3178
 jumps: 19
 trims: 19
 colors: 2
 extents: x -67.0 .. 67.1, y -16.7 .. 14.3 (size 134.1 x 30.9 mm)
 longest stitch: 4.10 mm
 threads: #19235a #aa1e28
-fingerprint: 1b966a705b6e933e
+fingerprint: 8805723b97ef27a4

@@ -1014,19 +1014,47 @@ impl AppState {
     }
 
     pub fn undo(&mut self) {
+        let letter = self.reshape_letter_key();
         if let Some(label) = self.doc.undo() {
             self.message = crate::i18n::fill("Undo: {}", &[&label]);
             self.fix_selection();
+            self.set_reshape_letter_key(letter);
             self.fonts.recheck_routes();
         }
     }
 
     pub fn redo(&mut self) {
+        let letter = self.reshape_letter_key();
         if let Some(label) = self.doc.redo() {
             self.message = crate::i18n::fill("Redo: {}", &[&label]);
             self.fix_selection();
+            self.set_reshape_letter_key(letter);
             self.fonts.recheck_routes();
         }
+    }
+
+    /// The letter that Reshape selected, by its index in the text
+    /// (`Letter::index`) and not by its place in `Lettering::letters`: the
+    /// letters of lettering from shapes are in the order in which they sew,
+    /// and an undo, a redo or Make Letters Again can change that order (ADR
+    /// 0221; the audit of 2026-12-14: a Size change went to another letter).
+    pub(crate) fn reshape_letter_key(&self) -> Option<(ObjectId, usize)> {
+        let (id, place) = self.reshape.letter?;
+        let ObjectKind::Lettering(l) = &self.doc.design().object(id)?.kind else {
+            return None;
+        };
+        Some((id, l.letters.get(place)?.index))
+    }
+
+    /// Selects the letter `key` of [`AppState::reshape_letter_key`] again,
+    /// at its place now; none if it is not there.
+    pub(crate) fn set_reshape_letter_key(&mut self, key: Option<(ObjectId, usize)>) {
+        self.reshape.letter = key.and_then(|(id, index)| {
+            let ObjectKind::Lettering(l) = &self.doc.design().object(id)?.kind else {
+                return None;
+            };
+            Some((id, l.letters.iter().position(|x| x.index == index)?))
+        });
     }
 
     /// Removes deleted objects from the selection.

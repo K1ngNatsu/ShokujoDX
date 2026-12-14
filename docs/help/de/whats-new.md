@@ -35,23 +35,36 @@ sind als die Stiche. Vorher war jede Stichwinkellinie ein Einstichpunkt:
 Die kurzen Balken von Buchstaben (der mittlere Balken eines E, der
 Balken eines A) und kleine Schrift wurden zu dicht genäht. Buchstaben
 von 5 mm Höhe haben jetzt etwa ein Fünftel weniger Stiche in ihren
-Säulen.
+Säulen. Stichwinkellinien, die sich um einen Punkt drehen (ein Fächer an
+einer Ecke), nähen auch mit dem Abstand.
 
 Ein Buchstabe aus einer Säule (eine Linie unter dem Text, ein I, ein
-Strich) wird von seinem näheren Ende genäht. Vorher wurde eine Linie
+Strich) wird von seinem näheren Ende genäht, wenn das nicht mehr
+Fadenschnitte gibt. Vorher wurde eine Linie
 unter einer Textzeile von ihrem linken Ende genäht: Nach einer Zeile,
 die rechts endet, ging die Nadel über das Design und zurück.
 
 Die Zeilen von Schrift aus Formen werden hin und her genäht: Eine Zeile
-unter einer Zeile, die rechts endet, wird von rechts nach links genäht.
-Mit **Buchstaben neu machen** bekommt Schrift einer früheren Version die
-neue Reihenfolge.
+unter einer Zeile, die rechts endet, wird von rechts nach links genäht,
+wenn das nicht mehr Fadenschnitte gibt (die Buchstaben einer
+Schreibschrift verbinden sich nach rechts, darum werden ihre Zeilen von
+links nach rechts genäht). Mit **Buchstaben neu machen** bekommt Schrift
+einer früheren Version die neue Reihenfolge.
 
 Wo ein Teil eines Buchstabens auf einem anderen liegt, geht die
 Unterlage des anderen Teils mit einem Laufstich darüber. Innen an einer
 Biegung (am Stamm eines E) verließ dieser Laufstich seine Säule und war
 über den Lücken zwischen den Balken sichtbar. Jetzt geht er entlang der
-Mitte der Säule, unter den Deckstichen.
+Mitte der Säule, unter den Deckstichen, und auf dem kurzen Weg um einen
+Ring (ein O).
+
+Mit **Umformen** bleibt der gewählte Buchstabe von Schrift aus Formen
+nach **Rückgängig**, **Wiederherstellen** und **Buchstaben neu machen**
+derselbe Buchstabe. Vorher konnte eine neue Reihenfolge der Buchstaben
+einen anderen Buchstaben wählen. Schrift aus Formen hat kein Feld
+**Unterschneidung** (ihre Buchstaben bleiben an ihren Stellen), und
+Umschalt+Ziehen verschiebt einen Buchstaben. Der Text der Statusleiste
+von **Umformen** auf Schrift ist in der Sprache des Programms.
 
 ## Version 0.8.0
 

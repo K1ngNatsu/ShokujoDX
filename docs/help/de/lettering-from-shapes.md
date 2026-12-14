@@ -78,7 +78,8 @@ Sie auf **Schrift > Buchstaben neu machen** (auch im Objektmenü).
   Änderungen einzelner Buchstaben.
 - Ein kleines Fenster zeigt den Fortschritt. Klicken Sie auf **Stopp**, um
   die Buchstaben so zu lassen, wie sie sind.
-- Wenn sich kein Buchstabe ändert, ändert sich das Design nicht.
+- Wenn sich kein Buchstabe ändert und die Zeilen in derselben
+  Reihenfolge genäht werden, ändert sich das Design nicht.
 
 **Rückgängig** bringt die Buchstaben von vorher zurück.
 

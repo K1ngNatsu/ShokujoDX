@@ -1551,9 +1551,15 @@ fn letter_ui(ui: &mut egui::Ui, n: &mut Lettering, letter: usize, drag: &mut boo
     let old = n.edit(l.index).cloned().unwrap_or(LetterEdit::new(l.index));
     let mut e = old.clone();
     ui.separator();
+    // The number of the letter: lettering from shapes lays its letters out
+    // in the order in which they sew (ADR 0221), so it counts by index.
+    let (number, count) = match &n.shapes {
+        Some(s) => (l.index + 1, s.letters.len()),
+        None => (letter + 1, n.letters.len()),
+    };
     ui.strong(crate::i18n::fill(
         "Letter \u{201c}{}\u{201d} ({} of {})",
-        &[&l.text, &(letter + 1), &n.letters.len()],
+        &[&l.text, &number, &count],
     ));
     let mut value = |ui: &mut egui::Ui, label: &str, help: &str, v: &mut f64, speed: f64, suffix: &str| {
         ui.horizontal(|ui| {
@@ -1562,14 +1568,18 @@ fn letter_ui(ui: &mut egui::Ui, n: &mut Lettering, letter: usize, drag: &mut boo
             *drag |= r.dragged();
         });
     };
-    value(
-        ui,
-        tr("Kerning"),
-        tr("Extra space before the letter. The letters after it on the line move too."),
-        &mut e.kern_mm,
-        0.05,
-        " mm",
-    );
+    // Lettering from shapes has no kerning: its letters stay at their
+    // places (ADR 0182).
+    if n.shapes.is_none() {
+        value(
+            ui,
+            tr("Kerning"),
+            tr("Extra space before the letter. The letters after it on the line move too."),
+            &mut e.kern_mm,
+            0.05,
+            " mm",
+        );
+    }
     value(
         ui,
         tr("Move along"),
@@ -1837,7 +1847,8 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             .add_enabled(free, egui::Checkbox::new(&mut japanese, tr("Japanese text")))
             .on_hover_text(tr(
                 "The text is Japanese (kana and kanji). The program makes the letters again with the steps of Japanese letters: the ends of the strokes stay in the shapes.",
-            ));
+            ))
+            .on_disabled_hover_text(tr("Letters are made now. Wait until they are done."));
         if check.changed() {
             st.start_japanese_text(id, japanese);
         }

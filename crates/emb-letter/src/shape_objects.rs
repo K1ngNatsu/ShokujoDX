@@ -195,11 +195,8 @@ pub fn make(
     for g in found.iter_mut().flatten() {
         g.japanese = japanese;
     }
-    total.store(
-        found.iter().flatten().map(|g| g.letters.len()).sum::<usize>().max(1),
-        Ordering::Relaxed,
-    );
     let all: Vec<FoundGroup> = found.iter().flatten().cloned().collect();
+    total.store(shape_letters::letters_to_make(&all).max(1), Ordering::Relaxed);
     let mut made = shape_letters::make_letters(&all, stop, done)?.into_iter();
     Some(
         found
@@ -298,6 +295,9 @@ pub struct Again {
     /// The letters that change, and all the letters.
     pub changed: usize,
     pub letters: usize,
+    /// The order in which the letters sew changes (ADR 0221): with no
+    /// change of a letter, the lines can sew in a new order.
+    pub order_changed: bool,
 }
 
 /// The changes of the letters `made` (from [`found_again`] of `objects`)
@@ -308,6 +308,7 @@ pub fn again(objects: &[Arc<DesignObject>], made: Vec<ShapeLetters>) -> Again {
     for ((id, old), m) in kept.zip(made) {
         out.letters += m.letters.len();
         out.changed += old.letters.iter().zip(&m.letters).filter(|(a, b)| a != b).count();
+        out.order_changed |= old.sewing_order() != m.sewing_order();
         if *old != m {
             out.new.push((id, m));
         }

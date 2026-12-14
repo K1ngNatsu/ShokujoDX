@@ -54,3 +54,24 @@ routes of the font file, from left to right.
   lettering from shapes that sews from the right.
 - The lettering of fonts keeps one direction: its letters have the
   routes of the font file. That is open work.
+
+## Audit of 2026-12-14
+
+- A letter is on the line of the letter before it if their baselines are
+  at most `SAME_LINE` of the capital height apart, as in `found_again`.
+  The middles of the letters are not compared: the two dots of a colon
+  have the same middle, and a rounding put the lower dot to the left, so
+  "10:30" under a line sewed as two lines (155 mm of moves in place of
+  131 mm). That middle also took the marks of a letter as holes.
+- A group with a line from right to left is made in reading order too,
+  and keeps the order with fewer trims (`trims`: in a letter, a part that
+  ends farther from the next part than the default **Trim over**; between
+  letters, no join). The letters of a script font join to the right: two
+  lines of "minimum" in Pacifico got 14 trims from right to left and 11
+  in reading order. `letters_to_make` gives the number of letters that
+  are made, for the progress.
+- Make Letters Again says when only the order of the lines changed (the
+  app message, `order_changed` of the MCP tool `make_letters_again`).
+  Reshape keeps its letter by its index in the text
+  (`AppState::reshape_letter_key`), so Undo, Redo and Make Letters Again
+  keep the same letter at its new place.

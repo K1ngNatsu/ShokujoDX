@@ -661,3 +661,71 @@ fn the_kept_letters_are_made_again() {
     crate::relayout_shapes(&mut l);
     assert_eq!(sew(&l).1, 0);
 }
+
+/// The audit of 2026-12-14: the letters of a line are on one line also
+/// where the middle of a letter is a rounding to the left of the middle of
+/// the letter before (the two dots of a colon). The test of the middles
+/// split "10:30" under a line in two lines, one from right to left and one
+/// from left to right.
+#[test]
+fn the_dots_of_a_colon_are_on_one_line() {
+    let letter = |x: f64, y: f64, w: f64, h: f64, baseline: f64| FoundLetter {
+        at: Point::new(x, y),
+        rings: vec![vec![
+            Point::new(0.0, -h),
+            Point::new(w, -h),
+            Point::new(w, 0.0),
+            Point::new(0.0, 0.0),
+        ]],
+        baseline,
+        advance: w + 1.0,
+    };
+    let group = FoundGroup {
+        origin: Point::ZERO,
+        height_mm: 10.0,
+        letters: vec![
+            letter(0.0, 0.0, 5.0, 10.0, 0.0),
+            letter(6.0, 0.0, 5.0, 10.0, 0.0),
+            letter(12.0, 0.0, 5.0, 10.0, 0.0),
+            letter(0.0, 20.0, 5.0, 10.0, 0.0),
+            // The dots of the colon: the lower one a rounding to the left.
+            letter(6.0, 16.0, 1.5, 1.5, 4.0),
+            letter(6.0 - 1e-12, 20.0, 1.5, 1.5, 0.0),
+            letter(9.0, 20.0, 5.0, 10.0, 0.0),
+        ],
+        japanese: false,
+    };
+    let sewn = sewing(&group);
+    assert_eq!(sewn.line, vec![0, 0, 0, 1, 1, 1, 1]);
+    assert_eq!(sewn.order, vec![0, 1, 2, 6, 5, 4, 3]);
+}
+
+/// The audit of 2026-12-14: the letters of a script font join to the right,
+/// so two lines of "minimum" in Pacifico got three more trims when the
+/// second line sewed from right to left. A line sews from right to left
+/// only if that gives no more trims.
+#[test]
+fn a_line_from_right_to_left_has_no_more_trims() {
+    let shapes: Vec<Vec<Vec<Point>>> = outlines("Pacifico", "Regular", "minimum", 10.0, Point::ZERO)
+        .into_iter()
+        .chain(outlines("Pacifico", "Regular", "minimum", 10.0, Point::new(0.0, 25.0)))
+        .collect();
+    let groups = find_letters(&shapes);
+    assert_eq!(groups.len(), 1);
+    let done = AtomicUsize::new(0);
+    let made = make_letters(&groups, &AtomicBool::new(false), &done).unwrap();
+    assert_eq!(
+        done.load(std::sync::atomic::Ordering::Relaxed),
+        letters_to_make(&groups)
+    );
+    let plain = Sewing::reading(&groups[0]);
+    let other = make_sewn(&groups, std::slice::from_ref(&plain), &AtomicBool::new(false), &done).unwrap();
+    let plain = shape_letters_of(&groups[0], other.into_iter().next().unwrap(), plain);
+    let trims_of = |s: &ShapeLetters| {
+        let mut l = Lettering::of_shapes(s.clone(), groups[0].origin);
+        crate::relayout_shapes(&mut l);
+        sew(&l).1
+    };
+    let (chosen, reading) = (trims_of(&made[0]), trims_of(&plain));
+    assert!(chosen <= reading, "{chosen} trims against {reading} in reading order");
+}

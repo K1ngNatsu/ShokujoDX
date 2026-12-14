@@ -32,22 +32,32 @@ Satin columns sew with their spacing where their stitch angle lines are
 closer than the stitches. Before, each angle line was a needle point:
 the short bars of letters (the middle bar of an E, the bar of an A) and
 small lettering sewed too dense. Letters 5 mm high now have about a
-fifth fewer stitches in their columns.
+fifth fewer stitches in their columns. Angle lines that turn round one
+point (a fan at a corner) also sew with the spacing.
 
 A letter of one column (a rule under the text, an I, a dash) sews from
-its nearer end. Before, a rule under a line of text sewed from its left
+its nearer end, if that gives no more trims. Before, a rule under a line of text sewed from its left
 end: after a line that ends at the right, the needle went across the
 design and back.
 
 The lines of lettering from shapes sew back and forth: a line under a
-line that ends at the right sews from right to left. Use **Make Letters
-Again** to give lettering of an earlier version the new order.
+line that ends at the right sews from right to left, if that gives no
+more trims (the letters of a script font join to the right, so their
+lines sew from left to right). Use **Make Letters Again** to give
+lettering of an earlier version the new order.
 
 Where one part of a letter lies on another, the underlay of the other
 part goes across it with a walk. On the inside of a bend (the stem of an
 E) the walk went out of its column and showed over the gaps between the
 bars. Now it goes along the middle of the column, under the top
-stitches.
+stitches, and the short way round a ring (an O).
+
+In **Reshape**, the selected letter of lettering from shapes stays the
+same letter after **Undo**, **Redo** and **Make Letters Again**. Before,
+a change of the order of the letters could select another letter.
+Lettering from shapes has no **Kerning** field (its letters stay at their
+places), and Shift+drag moves a letter. The status bar text of
+**Reshape** on lettering shows in the language of the program.
 
 ## Version 0.8.0
 

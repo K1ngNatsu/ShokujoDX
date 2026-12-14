@@ -44,3 +44,30 @@ the longest 8.3 mm in one walk. They were in the lettering of fonts too.
 - The walk can still go over the part that is left out where the middle
   line goes over it (two columns that cross): it is under the top
   stitches of its own column there.
+
+## Audit of 2026-12-14
+
+- All the walks of the underlay are `satin::Way` (made once for a
+  column, when a walk needs it): also the walk from the start of the
+  column to the first point that the underlay keeps, and the walk from
+  the end of the underlay to the start of the top stitches. Both were
+  straight lines: 3 mm of stitches out of an L that starts in another
+  part.
+- On a ring (an O), the seam is the first pair and the last pair: a walk
+  to it went round the whole ring (24 mm in place of 4 mm). It goes the
+  short way.
+- The straight line is tested on the quads of the column between the two
+  points (`WAY_MARGIN` quads more on each side), not on all the quads: a
+  column of 2.5 m with 600 joints took 3.6 s. A walk leaves out the
+  points of the middle line nearer than half a step to the point before
+  them or to its end, so it makes no stitch of almost no length.
+- The walk to the top stitches also comes after a zigzag that ends at the
+  far end of a wide column: it went back in a straight line, out of a
+  curved column (the bowl of a "5"). The corpus (with the other fixes of
+  the audit): 30 designs have 1 to 95 more stitches, one has one fewer,
+  and one has the same number at other places; the trims, the jumps and
+  the travel that shows are the same. The tuning of the ends and
+  the choice of a split sew the columns with their underlay, so some of
+  their choices change: in the letter fault bench, the open area of Anton
+  is 0.54 % in place of 0.52 % (13 open corners of 163 in place of 11)
+  and of Pacifico 0.25 % in place of 0.23 %; the spikes do not change.

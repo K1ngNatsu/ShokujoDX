@@ -512,6 +512,38 @@ fn run_command(st: &mut AppState, ctx: &egui::Context, cmd: Cmd) {
 
 /// All scenes: the ribbon tabs, the panels, the object kinds in Object
 /// Properties, the screens, and each command that can open a window.
+/// Lettering from shapes of the outlines of "Logo" in Lato Bold, added to
+/// the design of `st`.
+fn shapes_lettering(st: &mut AppState) -> Option<emb_model::ObjectId> {
+    let font = emb_letter::bundled::font("Lato", "Bold")?;
+    let s = 20.0 / font.cap_height;
+    let mut x = -25.0;
+    let mut shapes = Vec::new();
+    for c in "Logo".chars() {
+        let g = font.glyph(c)?;
+        let rings: Vec<Vec<emb_geom::Point>> = font
+            .contours(g)
+            .into_iter()
+            .map(|r| {
+                r.iter()
+                    .map(|p| emb_geom::Point::new(x + p.x * s, 70.0 + p.y * s))
+                    .collect()
+            })
+            .collect();
+        shapes.push(rings);
+        x += font.advance(g) * s;
+    }
+    let (origin, letters) = emb_letter::shape_letters::letters_from_shapes(&shapes)
+        .into_iter()
+        .next()?;
+    let mut l = emb_model::Lettering::of_shapes(letters, origin);
+    emb_letter::relayout_shapes(&mut l);
+    let thread = st.doc.design().threads.first()?.id;
+    Some(st.doc.edit("Lettering from Shapes", |d| {
+        d.add_object(thread, emb_model::ObjectKind::Lettering(Box::new(l)))
+    }))
+}
+
 fn scenes() -> Vec<Scene> {
     let mut v = Vec::new();
     for &tab in RibbonTab::visible(false) {
@@ -574,6 +606,29 @@ fn scenes() -> Vec<Scene> {
             let id = st.doc.design().objects()[i].id;
             st.selection.set(id);
             st.focus_tab = Some(Tab::Properties);
+        }));
+    }
+    // Lettering from shapes: the note and the check box Japanese text (ADR
+    // 0218).
+    v.push(Scene::new(
+        "object properties lettering from shapes",
+        View::Screen,
+        |st, _| {
+            let Some(id) = shapes_lettering(st) else { return };
+            st.selection.set(id);
+            st.focus_tab = Some(Tab::Properties);
+        },
+    ));
+    // The progress window of the letters (Lettering from Shapes and Make
+    // Letters Again, ADR 0182, 0215): a job that does not end.
+    for again in [false, true] {
+        let name = if again {
+            "letters job make letters again"
+        } else {
+            "letters job lettering from shapes"
+        };
+        v.push(Scene::new(name, View::Screen, move |st, _| {
+            st.show_letters_job(again, 12, 5);
         }));
     }
     // An appliqué object (its fabric color and fabric surface, ADR 0128).

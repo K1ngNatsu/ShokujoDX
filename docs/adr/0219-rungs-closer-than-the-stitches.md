@@ -82,3 +82,21 @@ At 5 mm, the letters had 23 % more pairs than their spacing gives
   spacing.
 - The rails of a column cut back still have 80 points; a stroke finder
   that gives it fewer is possible later, with the fonts made again.
+
+## Audit of 2026-12-14
+
+- Pivots in a row on the same side (a fan of untangled rungs at a turn)
+  are one part too: a rung keeps a needle point only where pivots start
+  or end, and the pairs of the fan are one step apart on its middle line,
+  as in the rest of the column. A fan of 40 rungs had a pair at each rung
+  (the needle points of the outside 0.06 mm apart, and all in one hole on
+  the inside). Pairs one step apart on the side that moves were tried:
+  they put two times the needle points in the hole of the pivot, the
+  letter fault bench did not change, and 0.4 mm of travel of a letter of
+  `embroidery-fonts-4` showed on its stitches.
+- A part whose pairs cross sews the pairs of each of its intervals (the
+  pairs of `Column::pairs`). So the sewn pairs cross no more than the
+  pairs that the score, the choice of a split and the letter fault bench
+  measure (before: 18 of 274 random untangled columns had a crossing that
+  the measures did not see; the test
+  `sewn_pairs_cross_no_more_than_the_pairs`).
