@@ -37,7 +37,8 @@ methods; we write our own in Rust and port no code.
    Cuthill-McKee order (envelope storage) solves it. A step that does not
    make the error smaller after three halvings raises λ (as
    Levenberg-Marquardt). The solver stops when each equation is under
-   10⁻¹⁰ mm, or after 100 steps. (Dense solutions and conjugate gradients
+   10⁻¹⁰ mm, or after 500 steps (100 at first; a shape near to a
+   degenerate one needs about 160). (Dense solutions and conjugate gradients
    were tried: the first was too slow at 300 equations, the second
    converged too slowly.)
 5. **Drag.** The dragged point goes to the pointer and the sketch is

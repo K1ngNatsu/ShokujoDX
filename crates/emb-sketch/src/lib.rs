@@ -1099,3 +1099,5 @@ pub fn arc_path(c: Point, r: f64, a0: f64, a1: f64) -> Path {
 mod tests;
 #[cfg(test)]
 mod tests_edit;
+#[cfg(test)]
+mod tests_fuzz;
