@@ -18,6 +18,9 @@ makes them with the engine of this version (fewer trims between letters
 that are near each other, better joints), and keeps their places, their
 settings and the changes of single letters. Agents can do both through
 `emb-cli mcp` (the tools lettering_from_shapes and make_letters_again).
+For a Japanese logo, select **Japanese text** in Object Properties: the
+letters get the steps of Japanese letters, and the ends of the strokes
+stay in the shapes.
 
 **Fixes.** On a narrow screen (a phone held upright), the **File** menu
 has one column: the groups, then the commands of the group that you tap,

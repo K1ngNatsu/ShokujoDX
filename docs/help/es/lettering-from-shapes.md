@@ -76,6 +76,15 @@ las letras de nuevo** (también en el menú contextual del objeto).
 
 **Deshacer** devuelve las letras de antes.
 
+## Texto japonés
+
+El programa no sabe qué caracteres son las formas. Si el texto es
+japonés (kana y kanji), seleccione las letras y marque **Texto japonés**
+en Propiedades del objeto. El programa hace las letras de nuevo con los
+pasos de las letras japonesas: los extremos de los trazos se quedan
+dentro de las formas. Desmárquelo para volver a los pasos de las letras
+latinas. **Hacer las letras de nuevo** conserva la elección.
+
 ## Consejos
 
 - En **Automático**, los trazos muy estrechos se bordan como pespuntes y

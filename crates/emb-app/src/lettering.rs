@@ -1829,6 +1829,18 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             )
             .wrap(),
         );
+        // Japanese text: the letters are made again with the steps of kana
+        // and kanji (ADR 0218), on a job with its progress window.
+        let mut japanese = l.shapes.as_ref().is_some_and(|s| s.japanese);
+        let free = st.shapes_job.is_none();
+        let check = ui
+            .add_enabled(free, egui::Checkbox::new(&mut japanese, tr("Japanese text")))
+            .on_hover_text(tr(
+                "The text is Japanese (kana and kanji). The program makes the letters again with the steps of Japanese letters: the ends of the strokes stay in the shapes.",
+            ));
+        if check.changed() {
+            st.start_japanese_text(id, japanese);
+        }
         false
     } else {
         ui.label(tr("Text"));

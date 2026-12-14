@@ -18,7 +18,10 @@ machen** macht sie mit der Engine dieser Version (weniger Fadenschnitte
 zwischen Buchstaben, die nahe beieinander sind, bessere Verbindungen) und
 behält ihre Stellen, ihre Einstellungen und die Änderungen einzelner
 Buchstaben. Agenten können beides über `emb-cli mcp` tun (die Werkzeuge
-lettering_from_shapes und make_letters_again).
+lettering_from_shapes und make_letters_again). Für ein japanisches Logo
+aktivieren Sie **Japanischer Text** in den Objekteigenschaften: Die
+Buchstaben bekommen die Schritte japanischer Buchstaben, und die Enden
+der Striche bleiben in den Formen.
 
 **Korrekturen.** Auf einem schmalen Bildschirm (ein Telefon im
 Hochformat) hat das Menü **Datei** eine Spalte: die Gruppen, dann die

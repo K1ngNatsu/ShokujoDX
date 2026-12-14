@@ -2067,6 +2067,7 @@ mod tests {
             let shapes = emb_model::ShapeLetters {
                 height_mm: height,
                 stroke_mm: 0.1 * height,
+                japanese: false,
                 letters: vec![],
             };
             let mut l = emb_model::Lettering::of_shapes(shapes, Point::ZERO);

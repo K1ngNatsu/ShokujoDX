@@ -670,7 +670,15 @@ static TOOLS: [Tool; 28] = [
         name: "lettering_from_shapes",
         title: "Lettering from shapes",
         about: "Makes lettering from fills, satin columns and vector shapes that are the text of a logo with no font (ADR 0182): the lettering engine sews each shape as a letter, with satin columns along its strokes and few trims. A small shape over or under a letter (a dot, an accent) is a part of it. The shapes of each thread (of vectors: each color) become lettering objects of that thread, in the place of the first of them in the sew order; the given runs in the area of the satin columns (their travel) go with them. The other objects and shapes with no area stay as they are. The lettering has the settings of lettering, with no text and no font.",
-        params: &[p("ids", Kind::Ids, true, "The shapes of the letters (list_objects).")],
+        params: &[
+            p("ids", Kind::Ids, true, "The shapes of the letters (list_objects)."),
+            p(
+                "japanese",
+                Kind::Flag,
+                false,
+                "The text is Japanese (kana and kanji): the letters get the steps of Japanese letters, so the ends of the strokes stay in the shapes (false if not given).",
+            ),
+        ],
         reads: false,
         destroys: true,
         run: lettering_from_shapes,
@@ -678,8 +686,16 @@ static TOOLS: [Tool; 28] = [
     Tool {
         name: "make_letters_again",
         title: "Make letters again",
-        about: "Makes the letters of lettering from shapes again from its kept shapes, with the lettering engine of this version (a design keeps the letters of the version that made them, ADR 0215). The letters, their places, the settings and the changes of single letters stay. Gives the number of letters that changed; no undo step if none changed.",
-        params: &[p("ids", Kind::Ids, true, "Lettering from shapes (list_objects).")],
+        about: "Makes the letters of lettering from shapes again from its kept shapes, with the lettering engine of this version (a design keeps the letters of the version that made them, ADR 0215). The letters, their places, the settings and the changes of single letters stay. With japanese, the letters are made as Japanese text or not (ADR 0218), and the lettering keeps the choice. Gives the number of letters that changed; no undo step if nothing changed.",
+        params: &[
+            p("ids", Kind::Ids, true, "Lettering from shapes (list_objects)."),
+            p(
+                "japanese",
+                Kind::Flag,
+                false,
+                "Make the letters as Japanese text (true) or not (false). If not given, each lettering keeps its choice.",
+            ),
+        ],
         reads: false,
         destroys: false,
         run: make_letters_again,
@@ -1240,10 +1256,17 @@ fn lettering_from_shapes(s: &mut Session, a: &Args) -> Result<Out, String> {
     if parts.is_empty() {
         return Err("none of the objects is a fill, satin column or vector shape with an area".into());
     }
+    let japanese = a.flag("japanese")?.unwrap_or(false);
     let shapes: Vec<_> = parts.iter_mut().map(|p| std::mem::take(&mut p.shapes)).collect();
     let none = || std::sync::atomic::AtomicUsize::new(0);
-    let made = shape_objects::make(&shapes, &none(), &none(), &std::sync::atomic::AtomicBool::new(false))
-        .ok_or("the letters were not made")?;
+    let made = shape_objects::make(
+        &shapes,
+        japanese,
+        &none(),
+        &none(),
+        &std::sync::atomic::AtomicBool::new(false),
+    )
+    .ok_or("the letters were not made")?;
     let change = s.design().fabric_change(&emb_model::FabricCatalog::builtin());
     let kinds = shape_objects::lettering(made, &change);
     if kinds.iter().all(Vec::is_empty) {
@@ -1274,7 +1297,7 @@ fn make_letters_again(s: &mut Session, a: &Args) -> Result<Out, String> {
             o.id.0
         ));
     }
-    let groups = shape_objects::found_again(&objects);
+    let groups = shape_objects::found_again(&objects, a.flag("japanese")?);
     let made = emb_letter::shape_letters::make_letters(
         &groups,
         &std::sync::atomic::AtomicBool::new(false),
@@ -2374,6 +2397,19 @@ mod tests {
         assert_eq!(again["changed_letters"], 1, "{again}");
         assert_eq!(again["changed"], true, "{again}");
         assert_eq!(s.doc.undo_len(), steps + 1);
+        // As Japanese text (ADR 0218): the lettering keeps the choice, and
+        // made again with no choice it stays.
+        let japanese = |s: &Session| match &s.doc.design().object(id).unwrap().kind {
+            ObjectKind::Lettering(l) => l.shapes.as_ref().unwrap().japanese,
+            _ => unreachable!(),
+        };
+        let again = call(&mut s, "make_letters_again", json!({"ids": [id.0], "japanese": true}));
+        assert_eq!(again["changed"], true, "{again}");
+        assert!(japanese(&s));
+        let again = call(&mut s, "make_letters_again", json!({"ids": [id.0]}));
+        assert_eq!(again["changed"], false, "{again}");
+        assert!(japanese(&s));
+        assert_eq!(s.doc.undo_len(), steps + 2);
     }
 
     /// The path text keeps its coordinates, also below 0.

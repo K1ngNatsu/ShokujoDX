@@ -180,11 +180,21 @@ fn is_rider(kind: &ObjectKind, shapes: &[Vec<Vec<Point>>]) -> bool {
     !points.is_empty() && points.into_iter().all(near)
 }
 
-/// The letters of the shapes of each part (the [`Part::shapes`]): `total`
-/// when they are found, `done` for each letter that is made. `None` if
-/// `stop` is set before all are made.
-pub fn make(shapes: &[Vec<Vec<Vec<Point>>>], total: &AtomicUsize, done: &AtomicUsize, stop: &AtomicBool) -> Made {
-    let found: Vec<Vec<FoundGroup>> = shapes.iter().map(|s| shape_letters::find_letters(s)).collect();
+/// The letters of the shapes of each part (the [`Part::shapes`]), of
+/// `japanese` text or not (ADR 0218): `total` when they are found, `done`
+/// for each letter that is made. `None` if `stop` is set before all are
+/// made.
+pub fn make(
+    shapes: &[Vec<Vec<Vec<Point>>>],
+    japanese: bool,
+    total: &AtomicUsize,
+    done: &AtomicUsize,
+    stop: &AtomicBool,
+) -> Made {
+    let mut found: Vec<Vec<FoundGroup>> = shapes.iter().map(|s| shape_letters::find_letters(s)).collect();
+    for g in found.iter_mut().flatten() {
+        g.japanese = japanese;
+    }
     total.store(
         found.iter().flatten().map(|g| g.letters.len()).sum::<usize>().max(1),
         Ordering::Relaxed,
@@ -266,12 +276,17 @@ pub fn kept_shapes(kind: &ObjectKind) -> Option<&ShapeLetters> {
 }
 
 /// The kept letters of each lettering from shapes of `objects` as found
-/// groups (`shape_letters::found_again`), for `shape_letters::make_letters`.
-pub fn found_again(objects: &[Arc<DesignObject>]) -> Vec<FoundGroup> {
+/// groups (`shape_letters::found_again`), for `shape_letters::make_letters`:
+/// of Japanese text as they were, or as `japanese` says (ADR 0218).
+pub fn found_again(objects: &[Arc<DesignObject>], japanese: Option<bool>) -> Vec<FoundGroup> {
     objects
         .iter()
         .filter_map(|o| kept_shapes(&o.kind))
-        .map(shape_letters::found_again)
+        .map(|k| {
+            let mut g = shape_letters::found_again(k);
+            g.japanese = japanese.unwrap_or(g.japanese);
+            g
+        })
         .collect()
 }
 

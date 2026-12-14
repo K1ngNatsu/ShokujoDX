@@ -78,6 +78,16 @@ Sie auf **Schrift > Buchstaben neu machen** (auch im Objektmenü).
 
 **Rückgängig** bringt die Buchstaben von vorher zurück.
 
+## Japanischer Text
+
+Das Programm weiß nicht, welche Zeichen die Formen sind. Wenn der Text
+Japanisch ist (Kana und Kanji), wählen Sie die Schrift aus und aktivieren
+Sie **Japanischer Text** in den Objekteigenschaften. Das Programm macht
+die Buchstaben mit den Schritten japanischer Buchstaben neu: Die Enden
+der Striche bleiben in den Formen. Deaktivieren Sie es, um zu den
+Schritten lateinischer Buchstaben zurückzukehren. **Buchstaben neu
+machen** behält die Wahl.
+
 ## Tipps
 
 - Mit **Automatisch** sticken sehr schmale Striche als Laufstiche und sehr

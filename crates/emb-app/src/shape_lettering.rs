@@ -30,16 +30,23 @@ enum What {
     /// Lettering from the shapes of each part.
     Shapes(Vec<Part>),
     /// The letters of each lettering from shapes again, from its kept
-    /// shapes (Make Letters Again, ADR 0215). Each gives one group.
-    Again(Vec<Arc<DesignObject>>),
+    /// shapes (Make Letters Again, ADR 0215), of Japanese text or not if
+    /// `japanese` says (the check box Japanese text, ADR 0218). Each gives
+    /// one group.
+    Again {
+        objects: Vec<Arc<DesignObject>>,
+        japanese: Option<bool>,
+    },
 }
 
 impl What {
-    /// The name of the command, for the window and the messages.
+    /// The name of the command (translated), for the window, the messages
+    /// and the undo step.
     fn command(&self) -> &'static str {
         match self {
-            What::Shapes(_) => "Lettering from Shapes",
-            What::Again(_) => "Make Letters Again",
+            What::Shapes(_) => tr("Lettering from Shapes"),
+            What::Again { japanese: None, .. } => tr("Make Letters Again"),
+            What::Again { japanese: Some(_), .. } => tr("Japanese Text"),
         }
     }
 }
@@ -71,7 +78,7 @@ impl AppState {
         }
         let shapes: Vec<Vec<Vec<Vec<Point>>>> = parts.iter_mut().map(|p| std::mem::take(&mut p.shapes)).collect();
         self.start_shapes_job(What::Shapes(parts), move |t, n, s| {
-            shape_objects::make(&shapes, t, n, s)
+            shape_objects::make(&shapes, false, t, n, s)
         });
     }
 
@@ -95,8 +102,34 @@ impl AppState {
             self.message = tr("Select lettering from shapes first.").into();
             return;
         }
-        let groups = shape_objects::found_again(&objects);
-        self.start_shapes_job(What::Again(objects), move |t, n, s| {
+        self.start_letters_again(objects, None);
+    }
+
+    /// Makes the letters of the lettering from shapes `id` again as letters
+    /// of Japanese text, or not (the check box Japanese text of Object
+    /// Properties, ADR 0218).
+    pub fn start_japanese_text(&mut self, id: emb_model::ObjectId, japanese: bool) {
+        if self.shapes_job_busy() {
+            return;
+        }
+        let objects: Vec<Arc<DesignObject>> = self
+            .doc
+            .design()
+            .objects()
+            .iter()
+            .filter(|o| o.id == id && shape_objects::kept_shapes(&o.kind).is_some())
+            .cloned()
+            .collect();
+        if !objects.is_empty() {
+            self.start_letters_again(objects, Some(japanese));
+        }
+    }
+
+    /// Starts the job that makes the letters of `objects` again (with
+    /// `japanese`, of Japanese text or not).
+    fn start_letters_again(&mut self, objects: Vec<Arc<DesignObject>>, japanese: Option<bool>) {
+        let groups = shape_objects::found_again(&objects, japanese);
+        self.start_shapes_job(What::Again { objects, japanese }, move |t, n, s| {
             t.store(
                 groups.iter().map(|g| g.letters.len()).sum::<usize>().max(1),
                 Ordering::Relaxed,
@@ -112,7 +145,7 @@ impl AppState {
             return false;
         };
         if job.doc_id != self.doc_id {
-            self.message = fill("{} is working on another design tab.", &[&tr(job.what.command())]);
+            self.message = fill("{} is working on another design tab.", &[&job.what.command()]);
         }
         true
     }
@@ -179,17 +212,23 @@ impl AppState {
         };
         match (job.what, made.flatten()) {
             (What::Shapes(parts), Some(made)) => self.finish_lettering_from_shapes(parts, made),
-            (What::Again(objects), Some(made)) => {
-                self.finish_letters_again(objects, made.into_iter().flatten().map(|(_, m)| m).collect())
+            (What::Again { objects, japanese }, Some(made)) => {
+                let label = What::Again {
+                    objects: Vec::new(),
+                    japanese,
+                }
+                .command();
+                self.finish_letters_again(objects, made.into_iter().flatten().map(|(_, m)| m).collect(), label)
             }
-            (what, None) => self.message = fill("{} stopped. The design did not change.", &[&tr(what.command())]),
+            (what, None) => self.message = fill("{} stopped. The design did not change.", &[&what.command()]),
         }
         false
     }
 
     /// Puts the letters made again in the lettering `objects`, as one undo
-    /// step. No step if no letter changes.
-    fn finish_letters_again(&mut self, objects: Vec<Arc<DesignObject>>, made: Vec<ShapeLetters>) {
+    /// step with the name of the command `label`. No step if nothing
+    /// changes.
+    fn finish_letters_again(&mut self, objects: Vec<Arc<DesignObject>>, made: Vec<ShapeLetters>, label: &str) {
         let d = self.doc.design();
         if !objects.iter().all(|o| d.objects().iter().any(|x| Arc::ptr_eq(x, o))) {
             self.message =
@@ -201,8 +240,7 @@ impl AppState {
             self.message = tr("The letters did not change: they are the letters of this version.").into();
             return;
         }
-        self.doc
-            .edit(tr("Make Letters Again"), |d| shape_objects::set_again(d, again.new));
+        self.doc.edit(label, |d| shape_objects::set_again(d, again.new));
         self.message = fill("{} of {} letters changed.", &[&again.changed, &again.letters]);
     }
 
@@ -241,7 +279,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut stop = false;
     // One window id for both commands (the help of F1 and the place).
     crate::dock::docked(
-        egui::Window::new(tr(job.what.command())).id(egui::Id::new("Lettering from Shapes")),
+        egui::Window::new(job.what.command()).id(egui::Id::new("Lettering from Shapes")),
         ctx,
         egui::Id::new("Lettering from Shapes"),
         st.canvas_rect,
@@ -429,6 +467,33 @@ mod tests {
         st.selection.set_all(vec![other]);
         let s = crate::ribbon::SelInfo::of(&st);
         assert!(!st.can(crate::ribbon::Cmd::MakeLettersAgain, &s));
+    }
+
+    /// The check box Japanese text (ADR 0218): the letters are made again
+    /// as letters of Japanese text in one undo step, and the lettering keeps
+    /// the choice: Make Letters Again keeps it, and Undo takes it back.
+    #[test]
+    fn japanese_text_makes_the_letters_again() {
+        let mut st = state();
+        let ids = letters(&mut st, "Rab", Point::new(-20.0, 10.0), false);
+        st.selection.set_all(ids);
+        st.start_lettering_from_shapes();
+        st.poll_shapes_job(true);
+        let id = st.selection.single().unwrap();
+        let japanese = |st: &AppState| lettering_of(st, id).shapes.unwrap().japanese;
+        assert!(!japanese(&st));
+        let steps = st.doc.undo_len();
+        st.start_japanese_text(id, true);
+        assert!(!st.poll_shapes_job(true));
+        assert_eq!(st.doc.undo_len(), steps + 1, "{}", st.message);
+        assert!(japanese(&st));
+        st.selection.set_all(vec![id]);
+        st.start_make_letters_again();
+        assert!(!st.poll_shapes_job(true));
+        assert_eq!(st.doc.undo_len(), steps + 1, "{}", st.message);
+        assert!(japanese(&st));
+        st.doc.undo();
+        assert!(!japanese(&st));
     }
 
     /// A selected shape with no area (a line) is not a letter: it stays as

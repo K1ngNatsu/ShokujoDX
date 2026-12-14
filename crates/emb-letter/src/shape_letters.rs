@@ -124,6 +124,8 @@ pub struct FoundGroup {
     pub height_mm: f64,
     /// The letters in reading order.
     pub letters: Vec<FoundLetter>,
+    /// The text is Japanese ([`ShapeLetters::japanese`], ADR 0218).
+    pub japanese: bool,
 }
 
 impl FoundGroup {
@@ -595,6 +597,7 @@ fn group(members: &[&Letter], small: &dyn Fn(&Letter) -> bool) -> Option<FoundGr
         origin,
         height_mm,
         letters,
+        japanese: false,
     })
 }
 
@@ -619,8 +622,9 @@ pub fn make_letters(groups: &[FoundGroup], stop: &AtomicBool, done: &AtomicUsize
     let mut joins: Vec<Joins> = groups.iter().flat_map(line_joins).collect();
     let letter_of = |k: usize| &groups[work[k].0].letters[work[k].1];
     let cap_of = |k: usize| groups[work[k].0].height_mm;
+    let japanese_of = |k: usize| groups[work[k].0].japanese;
     let mut made: Vec<Made> = on_threads(work.len(), stop, Some(done), |k| {
-        make_letter(letter_of(k), cap_of(k), &joins[k])
+        make_letter(letter_of(k), cap_of(k), &joins[k], japanese_of(k))
     })?;
     // A change of the joins of a letter routes its strokes again.
     let redo = |made: &mut [Made], joins: &[Joins], again: &[bool]| -> Option<bool> {
@@ -631,7 +635,7 @@ pub fn make_letters(groups: &[FoundGroup], stop: &AtomicBool, done: &AtomicUsize
         let kept: &[Made] = made;
         let letters = on_threads(which.len(), stop, None, |w| {
             let k = which[w];
-            letter_from(letter_of(k), cap_of(k), &kept[k].strokes, &joins[k])
+            letter_from(letter_of(k), cap_of(k), &kept[k].strokes, &joins[k], japanese_of(k))
         })?;
         for (k, letter) in which.into_iter().zip(letters) {
             made[k].letter = letter;
@@ -690,6 +694,7 @@ pub fn make_letters(groups: &[FoundGroup], stop: &AtomicBool, done: &AtomicUsize
             widths.sort_by(f64::total_cmp);
             Some(ShapeLetters {
                 height_mm: g.height_mm,
+                japanese: g.japanese,
                 stroke_mm: widths.get(widths.len() / 2).copied().unwrap_or(0.0),
                 letters,
             })
@@ -926,6 +931,7 @@ pub fn found_again(shapes: &ShapeLetters) -> FoundGroup {
         origin: Point::ZERO,
         height_mm: cap,
         letters: found,
+        japanese: shapes.japanese,
     }
 }
 
@@ -938,15 +944,16 @@ pub fn found_again(shapes: &ShapeLetters) -> FoundGroup {
 /// (0: none).
 ///
 /// The route has the joins `joins` to the letters before and after (ADR
-/// 0207).
-fn make_letter(found: &FoundLetter, cap: f64, joins: &Joins) -> Made {
-    let strokes = strokes_of(found, cap, None);
+/// 0207). A letter of `japanese` text has the choice of the split with
+/// bridges and no tuning of the ends (ADR 0218).
+fn make_letter(found: &FoundLetter, cap: f64, joins: &Joins, japanese: bool) -> Made {
+    let strokes = strokes_of(found, cap, None, japanese);
     let width = if strokes.shapes.strokes.satins.is_empty() {
         0.0
     } else {
         strokes.shapes.strokes.typical_width / strokes.u
     };
-    let letter = letter_from(found, cap, &strokes, joins);
+    let letter = letter_from(found, cap, &strokes, joins, japanese);
     Made { strokes, letter, width }
 }
 
@@ -969,8 +976,10 @@ struct InUnits {
 
 /// The strokes of `found` at the capital height `cap`, mm: the stroke
 /// finder with the split `split`, or with the choice of [`make_letter`] for
-/// `None`.
-fn strokes_of(found: &FoundLetter, cap: f64, split: Option<Split>) -> InUnits {
+/// `None`. For a letter of `japanese` text, the choice also has the split
+/// with bridges (the split of kana and kanji, `Split::for_char`): it
+/// replaces the other if it has fewer faults (ADR 0218).
+fn strokes_of(found: &FoundLetter, cap: f64, split: Option<Split>, japanese: bool) -> InUnits {
     // The stroke finder works in the units of a font: the rings at a
     // capital height of UNITS_CAP (its limits are for such numbers), with
     // the baseline at Y = 0 (the route starts a letter there).
@@ -988,11 +997,22 @@ fn strokes_of(found: &FoundLetter, cap: f64, split: Option<Split>) -> InUnits {
             let notches = GlyphShapes::with_split_wide(&in_units, UNITS_CAP, Split::Notches, true);
             let off = GlyphShapes::with_split(&in_units, UNITS_CAP, Split::Off);
             let (with, without) = (notches.faults(UNITS_CAP), off.faults(UNITS_CAP));
-            if without < OFF_PART * with && without + OFF_LESS <= with {
-                off
+            let (chosen, faults) = if without < OFF_PART * with && without + OFF_LESS <= with {
+                (off, without)
             } else {
-                notches
+                (notches, with)
+            };
+            if japanese {
+                let bridges = GlyphShapes::with_split_wide(&in_units, UNITS_CAP, Split::Bridges, true);
+                if bridges.faults(UNITS_CAP) < faults {
+                    return InUnits {
+                        shapes: bridges,
+                        rings: in_units,
+                        u,
+                    };
+                }
             }
+            chosen
         }
     };
     InUnits {
@@ -1002,12 +1022,14 @@ fn strokes_of(found: &FoundLetter, cap: f64, split: Option<Split>) -> InUnits {
     }
 }
 
-/// The letter `found` from its strokes, with the joins `joins`.
-fn letter_from(found: &FoundLetter, cap: f64, strokes: &InUnits, joins: &Joins) -> ShapeLetter {
+/// The letter `found` from its strokes, with the joins `joins`; the ends of
+/// the columns of a letter of `japanese` text stay as they are.
+fn letter_from(found: &FoundLetter, cap: f64, strokes: &InUnits, joins: &Joins, japanese: bool) -> ShapeLetter {
     let columns = if strokes.shapes.strokes.satins.is_empty() {
         Vec::new()
     } else {
-        columns_in(found, cap, strokes, joins, 0.0, crate::route::threads()).0
+        let tune = !japanese;
+        columns_in(found, cap, strokes, joins, tune, 0.0, crate::route::threads()).0
     };
     ShapeLetter {
         at: found.at,
@@ -1024,7 +1046,7 @@ fn letter_from(found: &FoundLetter, cap: f64, strokes: &InUnits, joins: &Joins) 
 /// `most` (the stroke finder only: the ends and the route, which take the
 /// most time and memory, come after the check; the audit of P24).
 pub(crate) fn convert_columns(found: &FoundLetter, cap: f64, min_cover: f64, most: usize) -> Option<Vec<ObjectKind>> {
-    let strokes = strokes_of(found, cap, None);
+    let strokes = strokes_of(found, cap, None, false);
     let s = &strokes.shapes.strokes;
     if s.satins.is_empty() || s.coverage < min_cover || s.satins.len() > most {
         return None;
@@ -1035,7 +1057,7 @@ pub(crate) fn convert_columns(found: &FoundLetter, cap: f64, min_cover: f64, mos
     // One thread for the cuts: Convert works on one shape at a time, and a
     // router for each cut on each processor took up to 0.7 GB at the size
     // limits (the audit of 2026-12-11).
-    let (columns, _) = columns_in(found, cap, &strokes, &Joins::default(), SEWN_EDGE_MM, 1);
+    let (columns, _) = columns_in(found, cap, &strokes, &Joins::default(), true, SEWN_EDGE_MM, 1);
     (!columns.is_empty()).then_some(columns)
 }
 
@@ -1044,16 +1066,18 @@ pub(crate) fn convert_columns(found: &FoundLetter, cap: f64, min_cover: f64, mos
 /// the satin stitches turn.
 const SEWN_EDGE_MM: f64 = 0.3;
 
-/// The columns of the strokes `strokes` of `found`: the ends to the corners
-/// of the outline and the route with the joins `joins` (in the letter
-/// frame), in mm in the letter frame, and the trims of the route. With
-/// `sewn_edge_mm`, a travel run can go along the edge of a sewn column
+/// The columns of the strokes `strokes` of `found`: with `tune`, the ends to
+/// the corners of the outline (`tune::round_parts`, `tune::extend_ends`);
+/// the route with the joins `joins` (in the letter frame); in mm in the
+/// letter frame, and the trims of the route. With `sewn_edge_mm`, a travel
+/// run can go along the edge of a sewn column
 /// (`route::LetterJoins::sewn_edge`).
 fn columns_in(
     found: &FoundLetter,
     cap: f64,
     strokes: &InUnits,
     joins: &Joins,
+    tune: bool,
     sewn_edge_mm: f64,
     threads: usize,
 ) -> (Vec<ObjectKind>, usize) {
@@ -1072,8 +1096,13 @@ fn columns_in(
         .iter()
         .map(|(outer, holes)| (scale(outer), holes.iter().map(scale).collect()))
         .collect();
-    crate::tune::round_parts(&mut parts, &fills, DESIGN_CAP_MM);
-    crate::tune::extend_ends(&mut parts, &fills, DESIGN_CAP_MM);
+    // Not for Japanese text: the route of kana and kanji with tuned ends
+    // puts needle points out of the outline (ADR 0217, 0218), as in a
+    // font (ADR 0154).
+    if tune {
+        crate::tune::round_parts(&mut parts, &fills, DESIGN_CAP_MM);
+        crate::tune::extend_ends(&mut parts, &fills, DESIGN_CAP_MM);
+    }
     let emb = EmbLetter {
         advance_mm: found.advance * u * s,
         parts,

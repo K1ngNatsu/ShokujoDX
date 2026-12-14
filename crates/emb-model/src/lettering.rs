@@ -357,6 +357,12 @@ pub struct ShapeLetters {
     /// size range).
     #[serde(default)]
     pub stroke_mm: f64,
+    /// The text is Japanese (ADR 0218): the engine makes the letters with
+    /// no tuning of the ends (as for the kana and kanji of a font, ADR
+    /// 0154) and with the split of bridges where it has fewer faults. The
+    /// user says it: shapes have no character.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub japanese: bool,
     pub letters: Vec<ShapeLetter>,
 }
 

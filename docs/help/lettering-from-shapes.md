@@ -73,6 +73,15 @@ the object menu).
 
 **Undo** gives the letters of before back.
 
+## Japanese text
+
+The program does not know which characters the shapes are. If the text
+is Japanese (kana and kanji), select the lettering and select **Japanese
+text** in Object Properties. The program makes the letters again with
+the steps of Japanese letters: the ends of the strokes stay in the
+shapes. Clear it to go back to the steps of Latin letters.
+**Make Letters Again** keeps the choice.
+
 ## Tips
 
 - In **Automatic**, very narrow strokes sew as runs and very wide strokes

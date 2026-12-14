@@ -2,7 +2,8 @@
 
 Date: 2026-12-14 · Status: Not adopted (a measure; the owner's choice of
 2026-12-14: the follow-ups of lettering from shapes). Adds to ADR 0182
-(lettering from shapes).
+(lettering from shapes). The choice "Japanese text" that it proposes is
+ADR 0218 (the owner's choice of the same day).
 
 ## Context
 
