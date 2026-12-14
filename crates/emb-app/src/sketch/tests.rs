@@ -1609,3 +1609,39 @@ fn a_value_that_turns_the_shape_over_is_refused() {
     assert_eq!(h.st.doc.undo_len(), undo + 1);
     assert!(h.st.refused_constraints().is_empty());
 }
+
+#[test]
+fn a_drag_out_of_reach_stops_at_the_edge() {
+    // An arm of two lines of 30 mm from a fixed point: its hand, dragged
+    // past its reach, stops 60 mm from the fixed point, and the message
+    // says so (ADR 0229).
+    use eframe::egui::{Modifiers, PointerButton};
+    let mut h = sketching();
+    let hand =
+        h.st.edit_sketch("Arm", None, |sk| {
+            let a = sk.add_point(Point::new(0.0, 0.0));
+            let b = sk.add_point(Point::new(21.2, -21.2));
+            let c = sk.add_point(Point::new(42.4, 0.0));
+            let l1 = sk.add_line_between(a, b).unwrap();
+            let l2 = sk.add_line_between(b, c).unwrap();
+            sk.add_constraint(Constraint::Fix {
+                point: a,
+                at: Point::new(0.0, 0.0),
+            })
+            .unwrap();
+            sk.add_constraint(Constraint::Length { line: l1, mm: 30.0 }).unwrap();
+            sk.add_constraint(Constraint::Length { line: l2, mm: 30.0 }).unwrap();
+            c
+        })
+        .unwrap();
+    h.st.set_sketch_tool(SketchTool::Select);
+    let at = sk(&h).point(hand).unwrap();
+    let from = h.screen(at);
+    let to = h.screen(Point::new(80.0, 0.0));
+    h.drag(PointerButton::Primary, from, to, Modifiers::NONE);
+    let s = sk(&h);
+    let end = s.point(hand).unwrap();
+    assert!((end.length() - 60.0).abs() < 0.01, "{end:?}");
+    assert!(s.untrue().is_empty());
+    assert_eq!(h.st.message, "The constraints do not let it go further.");
+}

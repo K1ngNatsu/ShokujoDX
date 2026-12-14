@@ -437,4 +437,7 @@ Objekte in einem Schritt zurück.
 Ziehen Sie mit **Auswählen** einen Punkt oder eine Linie: Die Skizze
 bewegt sich mit, und die Bedingungen bleiben erfüllt. Ziehen Sie den Rand
 eines Kreises, um seine Größe zu ändern. Wo die Bedingungen den Teil nicht
-weiter lassen, bleibt er stehen, und die Meldung sagt es.
+weiter lassen, bleibt er am Rand stehen, so nahe am Zeiger, wie sie es
+zulassen, und die Meldung sagt es. Ein Ziehen klappt die Form nicht um:
+Eine Rundung bleibt in ihrer Ecke, und ein Dreieck wird nicht zu seinem
+Spiegelbild.

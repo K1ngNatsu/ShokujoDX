@@ -799,6 +799,9 @@ pub(crate) struct Counts {
     /// Accepted value edits that turned an orientation of ADR 0227 over
     /// (none: the test asserts it).
     pub orient_flips: usize,
+    /// Drags that turned an orientation over or took an arc round through
+    /// its start (none: the test asserts it; ADR 0229).
+    pub drag_jumps: usize,
     /// Points that the analysis shows fixed (not held by Fix) that a drag
     /// of 0.5 mm moves.
     pub false_fixed: usize,
@@ -911,6 +914,14 @@ pub(crate) fn run_seed(seed: u64, steps: usize, probe: bool, counts: &mut Counts
         {
             counts.orient_flips += 1;
             assert!(probe, "a value edit turned the shape over: seed {seed}, step {k}");
+        }
+        // A drag does not jump (ADR 0229).
+        if matches!(st.cmd, Cmd::DragNear | Cmd::DragFar | Cmd::DragLine)
+            && before.untrue().is_empty()
+            && crate::drag::DragChecks::of(&before).turned(&s)
+        {
+            counts.drag_jumps += 1;
+            assert!(probe, "a drag turned the shape over: seed {seed}, step {k}");
         }
         if probe && k % 5 == 4 && max_residual(&s) < 1e-8 {
             counts.false_fixed += false_fixed(&s, &mut r);

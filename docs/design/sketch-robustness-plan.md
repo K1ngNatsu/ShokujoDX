@@ -154,6 +154,16 @@ the radius is not repeated). The analysis of the chain of 200 lines
 does not change (402 variables, more than the limit of the step); a
 chain of 190 lines takes 31 ms in place of 15 ms.
 
+Milestone 6: case f stops the hand 60 mm from the fixed point, toward
+the pointer, with exact lengths, and the elbow stays on its side; a
+filleted rectangle dragged by a corner over its fixed corner keeps its
+fillets; a circle that touches a line, dragged across it, stays on its
+side (the measure of Milestone 4 that needs drags). The chain of 200
+lines drags in 9 ms (one solve). The fuzz test asserts that no drag
+turns an orientation over or takes an arc round through its start. A
+drag in the fuzz test takes 1 to 11 ms on average, at most about
+120 ms (ADR 0229).
+
 ## Risks
 
 - **Slower value edits.** Steps cost time only when the first solve

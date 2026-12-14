@@ -111,7 +111,9 @@ PORTED = [
         "files": [
             "crates/sketch/src/solver.rs",
             "crates/sketch/src/redundancy.rs",
+            "crates/sketch/src/cursor.rs",
             "crates/engine/src/cmd/sketch.rs",
+            "crates/engine/src/cmd/sketch_drag.rs",
             "crates/engine/tests/unit/cmd/sketch_fuzz_tests.rs",
         ],
         "into": "crates/emb-sketch (the layers round the sketch solver; ADR 0224 and later)",

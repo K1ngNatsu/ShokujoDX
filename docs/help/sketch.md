@@ -384,5 +384,7 @@ back the change and the new objects in one step.
 
 With **Select**, drag a point or a line: the sketch moves with it and the
 constraints stay true. Drag the edge of a circle to change its size.
-Where the constraints do not let the part go further, it stops, and the
-message says so.
+Where the constraints do not let the part go further, it stops at the
+edge, as near to the pointer as they let it be, and the message says
+so. A drag does not turn the shape over: a fillet stays in its corner,
+and a triangle does not become its mirror image.

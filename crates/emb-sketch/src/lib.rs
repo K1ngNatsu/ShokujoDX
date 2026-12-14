@@ -21,6 +21,7 @@
 #![forbid(unsafe_code)]
 
 mod conflict;
+mod drag;
 pub mod edit;
 mod equations;
 pub mod expr;

@@ -416,4 +416,7 @@ bordado. Deshacer quita el cambio y los objetos nuevos en un paso.
 Con **Seleccionar**, arrastre un punto o una línea: el boceto se mueve con
 él y las restricciones se siguen cumpliendo. Arrastre el borde de un
 círculo para cambiar su tamaño. Donde las restricciones no dejan ir más
-lejos la parte, se detiene, y el mensaje lo dice.
+lejos la parte, se detiene en el borde, tan cerca del puntero como lo
+permiten, y el mensaje lo dice. Arrastrar no da la vuelta a la forma: un
+redondeo se queda en su esquina, y un triángulo no se convierte en su
+imagen simétrica.

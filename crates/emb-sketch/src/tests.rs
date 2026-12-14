@@ -1090,3 +1090,115 @@ fn a_half_circle_takes_a_new_radius() {
     let c = s.point(c0).unwrap();
     assert!((c.y + 125f64.sqrt()).abs() < 1e-6 && c.x.abs() < 1e-6, "{c:?}");
 }
+
+// ---------------------------------------------------------------------
+// Milestone 6 of the robustness plan: drags that do not jump (ADR 0229).
+// ---------------------------------------------------------------------
+
+/// Case f of the plan: an arm of two lines of 30 mm from a fixed point,
+/// its elbow below the line to its hand.
+fn arm() -> (Sketch, PointId, PointId) {
+    let mut s = Sketch::new();
+    let a = s.add_point(p(0.0, 0.0));
+    let b = s.add_point(p(21.213, -21.213));
+    let c = s.add_point(p(42.426, 0.0));
+    let l1 = s.add_line_between(a, b).unwrap();
+    let l2 = s.add_line_between(b, c).unwrap();
+    s.add_constraint(Constraint::Fix {
+        point: a,
+        at: p(0.0, 0.0),
+    })
+    .unwrap();
+    s.add_constraint(Constraint::Length { line: l1, mm: 30.0 }).unwrap();
+    s.add_constraint(Constraint::Length { line: l2, mm: 30.0 }).unwrap();
+    assert!(s.solve().ok());
+    (s, b, c)
+}
+
+#[test]
+fn a_hand_dragged_out_of_reach_stops_at_the_edge() {
+    let (mut s, elbow, hand) = arm();
+    let r = s.drag(hand, p(200.0, 0.0));
+    assert!(r.ok() && r.stopped, "{r:?}");
+    let at = s.point(hand).unwrap();
+    assert!((at.length() - 60.0).abs() < 1e-3, "{at:?}");
+    assert!(at.y.abs() < 0.5, "toward the pointer: {at:?}");
+    assert!(s.untrue().is_empty(), "the lengths stay exact");
+    // The elbow stays on its side.
+    let r = s.drag(hand, p(42.0, 0.0));
+    assert!(r.ok() && !r.stopped, "{r:?}");
+    assert!(s.point(elbow).unwrap().y < 0.0, "{:?}", s.point(elbow));
+}
+
+#[test]
+fn a_filleted_rectangle_dragged_by_a_corner_keeps_its_fillets() {
+    // A rectangle of 40 × 20 mm with its sides horizontal and vertical,
+    // its first corner fixed, and a fillet of 4 mm at each of the other
+    // three corners. The far corner is dragged over the fixed corner.
+    let mut s = Sketch::new();
+    let c = [p(0.0, 0.0), p(40.0, 0.0), p(40.0, 20.0), p(0.0, 20.0)].map(|q| s.add_point(q));
+    let l = [0, 1, 2, 3].map(|i| s.add_line_between(c[i], c[(i + 1) % 4]).unwrap());
+    s.add_constraint(Constraint::Fix {
+        point: c[0],
+        at: Point::ZERO,
+    })
+    .unwrap();
+    for i in [0, 2] {
+        s.add_constraint(Constraint::Horizontal { line: l[i] }).unwrap();
+    }
+    for i in [1, 3] {
+        s.add_constraint(Constraint::Vertical { line: l[i] }).unwrap();
+    }
+    assert!(s.solve().ok());
+    for k in [1, 2, 3] {
+        s.fillet(c[k], 4.0).unwrap();
+        assert!(s.solve().ok());
+    }
+    let arcs: Vec<CurveId> = s
+        .curves
+        .iter()
+        .filter(|k| matches!(k.geometry, Geometry::Arc { .. }))
+        .map(|k| k.id)
+        .collect();
+    assert_eq!(arcs.len(), 3);
+    let kept = crate::orient::Kept::of(&s);
+    // The top right corner of the rectangle is now the center of its
+    // fillet plus the radius: drag the end of the top line.
+    let Geometry::Line { a: top_end, .. } = s.curve(l[2]).unwrap().geometry else {
+        unreachable!()
+    };
+    let r = s.drag(top_end, p(-30.0, -15.0));
+    assert!(r.ok(), "{r:?}");
+    assert!(kept.flipped(&s).is_empty(), "a fillet turned over");
+    assert!(s.untrue().is_empty());
+}
+
+#[test]
+fn a_circle_dragged_across_its_line_stays_on_its_side() {
+    // A fixed line and a circle of 5 mm on it: a drag of the center far
+    // under the line moves it along the line, toward the pointer.
+    let mut s = Sketch::new();
+    let a = s.add_point(p(-30.0, 0.0));
+    let b = s.add_point(p(30.0, 0.0));
+    let l = s.add_line_between(a, b).unwrap();
+    for q in [a, b] {
+        let at = s.point(q).unwrap();
+        s.add_constraint(Constraint::Fix { point: q, at }).unwrap();
+    }
+    let center = s.add_point(p(0.0, 6.0));
+    let c = s.add_circle_on(center, 5.0).unwrap();
+    s.add_constraint(Constraint::Radius { curve: c, mm: 5.0 }).unwrap();
+    s.add_constraint(Constraint::Tangent {
+        a: l,
+        b: c,
+        inside: false,
+    })
+    .unwrap();
+    assert!(s.solve().ok());
+    let r = s.drag(center, p(4.0, -20.0));
+    assert!(r.ok(), "{r:?}");
+    let at = s.point(center).unwrap();
+    assert!((at.y - 5.0).abs() < 1e-9, "{at:?}");
+    assert!((at.x - 4.0).abs() < 0.01, "{at:?}");
+    assert!(s.untrue().is_empty());
+}

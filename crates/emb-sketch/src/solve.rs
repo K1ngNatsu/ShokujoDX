@@ -52,12 +52,15 @@ const STALL_ERROR: f64 = 1e-4;
 pub(crate) struct Stall {
     steps: usize,
     decrease: f64,
+    /// The most steps of the solve.
+    max: usize,
 }
 
 /// The stall test of each solve.
 const STALL: Stall = Stall {
     steps: STALL_STEPS,
     decrease: STALL_DECREASE,
+    max: MAX_STEPS,
 };
 
 /// The stall test of the solves that only ask if a set of constraints can
@@ -67,6 +70,16 @@ const STALL: Stall = Stall {
 pub(crate) const QUICK_STALL: Stall = Stall {
     steps: 50,
     decrease: 0.05,
+    max: MAX_STEPS,
+};
+
+/// The solve of a step of a drag (ADR 0229): a short move from a solved
+/// sketch takes a few steps when it can be; one that needs more is
+/// halved.
+const DRAG_STEP: Stall = Stall {
+    steps: 50,
+    decrease: 0.05,
+    max: 64,
 };
 
 // A solve that makes a line or a radius of `SHRINK_FROM` mm or more less
@@ -126,6 +139,19 @@ fn nearby(eqs: &[Equation], eq_ids: &[usize], vars: &[usize], x: &[f64], basis: 
     })
 }
 
+/// Solves `s` with the points `moves` held at their places (a fix for
+/// each, for this solve only), from the sketch as it is.
+fn held_solve(s: &mut Sketch, moves: &[(PointId, Point)], stall: Stall) -> SolveReport {
+    let (n, next) = (s.constraints.len(), s.next_id);
+    for &(point, to) in moves {
+        let _ = s.add_constraint(crate::Constraint::Fix { point, at: to });
+    }
+    let r = s.solve_from(&[], moves, stall);
+    s.constraints.truncate(n);
+    s.next_id = next;
+    r
+}
+
 /// What made a solve fail although its equations can be true.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Collapse {
@@ -155,10 +181,13 @@ pub struct SolveReport {
     pub restored: bool,
     /// The solve made a curve a point or moved points very far.
     pub collapse: Option<Collapse>,
+    /// A drag stopped before the pointer: the constraints do not let the
+    /// points go further (ADR 0229).
+    pub stopped: bool,
 }
 
 impl SolveReport {
-    fn solved() -> SolveReport {
+    pub(crate) fn solved() -> SolveReport {
         SolveReport {
             converged: true,
             max_error: 0.0,
@@ -166,6 +195,7 @@ impl SolveReport {
             failing: Vec::new(),
             restored: false,
             collapse: None,
+            stopped: false,
         }
     }
 
@@ -296,7 +326,7 @@ fn solve_group(
     let mut lambda = 1e-12;
     // The sum of squares at each step, for the stall test.
     let mut costs: Vec<f64> = Vec::new();
-    for step in 0..MAX_STEPS {
+    for step in 0..stall.max {
         let err = max_abs(&f);
         if err < TOLERANCE {
             return (true, err, step);
@@ -388,7 +418,7 @@ fn solve_group(
         }
     }
     let err = max_abs(&f);
-    (err < TOLERANCE, err, MAX_STEPS)
+    (err < TOLERANCE, err, stall.max)
 }
 
 /// The first curve that the solve from `start` to `x` made a point, or a
@@ -570,32 +600,40 @@ impl Sketch {
             return self.solve();
         }
         let start = self.clone();
-        let mut held = self.clone();
-        let n = held.constraints.len();
-        for &(point, to) in &moves {
-            held.set_point(point, to);
-            let _ = held.add_constraint(crate::Constraint::Fix { point, at: to });
-        }
-        let r = held.solve();
-        if r.ok() {
-            held.constraints.truncate(n);
-            held.next_id = self.next_id;
-            *self = held;
+        // The whole move in one solve, with the points held there; it is
+        // kept if it solves and turns nothing over (ADR 0229).
+        let checks = crate::drag::DragChecks::of(&start);
+        let mut whole = start.clone();
+        let r = held_solve(&mut whole, &moves, STALL);
+        if checks.hold(&whole, &r) {
+            *self = whole;
             return r;
         }
-        for &(point, to) in &moves {
-            self.set_point(point, to);
-        }
-        let heavy: Vec<PointId> = moves.iter().map(|(p, _)| *p).collect();
-        let mut r = self.solve_weighted(&heavy, STALL);
-        if !r.ok() {
-            *self = start;
+        // Else in steps along the move, then toward the pointer.
+        // A step that cannot be stops sooner (ADR 0229).
+        let step = |s: &mut Sketch, m: &[(PointId, Point)]| held_solve(s, m, DRAG_STEP);
+        let (s, mut r, reached) = crate::drag::in_steps(&start, &moves, &checks, &step, &|s, m| {
+            let heavy: Vec<PointId> = m.iter().map(|(p, _)| *p).collect();
+            s.solve_from(&heavy, m, DRAG_STEP)
+        });
+        r.stopped = !reached;
+        if s == start && !reached {
             r.restored = true;
         }
+        *self = s;
         r
     }
 
     fn solve_weighted(&mut self, heavy: &[PointId], stall: Stall) -> SolveReport {
+        self.solve_from(heavy, &[], stall)
+    }
+
+    /// As `solve_weighted`, with the points `to` moved there at the start
+    /// of the solve. The equations are made from the sketch as it is, so
+    /// an equation that keeps a side (ADR 0227) keeps the side of the
+    /// sketch before the move (ADR 0229); a group that fails gets back the
+    /// values from before the move.
+    fn solve_from(&mut self, heavy: &[PointId], to: &[(PointId, Point)], stall: Stall) -> SolveReport {
         let layout = Layout::of(self);
         let eqs = equations(self, &layout);
         let start = layout.x.clone();
@@ -604,6 +642,12 @@ impl Sketch {
         // starts with its center a little off its chord (ADR 0228).
         let arcs = crate::nearby::chord_arcs(self, true);
         crate::nearby::lift(&layout, &mut x, &arcs);
+        for (p, q) in to {
+            if let Some(i) = layout.point(*p) {
+                x[i] = q.x;
+                x[i + 1] = q.y;
+            }
+        }
         let heavy_vars: Vec<usize> = heavy
             .iter()
             .filter_map(|p| layout.point(*p))

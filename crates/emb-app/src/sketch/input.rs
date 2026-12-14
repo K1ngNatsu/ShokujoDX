@@ -316,8 +316,9 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
                         restore_dims(sk, &dims);
                         r
                     });
-                    // The drag stays at the last place that solved (ADR 0225).
-                    if r.is_some_and(|r| !r.ok()) {
+                    // The drag stops at the last place that solved and
+                    // turned nothing over (ADR 0225, 0229).
+                    if r.is_some_and(|r| r.stopped || !r.ok()) {
                         st.message = tr("The constraints do not let it go further.").into();
                     }
                 }
