@@ -12,6 +12,12 @@ de inicio tiene un enlace a él.
 
 ## Próxima versión
 
+**Hacer de nuevo las letras de un logotipo.** Las letras desde formas
+conservan las letras de la versión que las hizo. **Letras > Hacer las
+letras de nuevo** las hace con el motor de esta versión (menos cortes
+entre letras que están cerca, mejores uniones) y conserva sus lugares, sus
+ajustes y los cambios de letras sueltas.
+
 **Correcciones.** En una pantalla estrecha (un teléfono en vertical), el
 menú **Archivo** tiene una columna: los grupos, y luego los comandos del
 grupo que usted toca, con una fila arriba que vuelve a los grupos. Antes,

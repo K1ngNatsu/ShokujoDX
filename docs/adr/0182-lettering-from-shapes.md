@@ -100,7 +100,7 @@ the Auto stitch all work on the outline.
   columns.
 - A new version of the engine does not change the letters of a saved
   design. To get the letters of the new engine, convert the shapes again
-  (a later command can do it from the kept outlines).
+  (**Make Letters Again** does it from the kept outlines, ADR 0215).
 - A new place that lays out lettering needs no change. A new place that
   shows the text or the font of lettering uses `Lettering::from_shapes`.
 - A new part of `ShapeLetters` with coordinates needs its check in

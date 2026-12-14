@@ -539,3 +539,54 @@ fn near_letters_join_with_no_trim() {
         );
     }
 }
+
+/// Make Letters Again (ADR 0215): the kept letters as found letters give
+/// the letters of the engine again. With the same engine they are the same
+/// letters (two lines: the last letter of a line has no next letter); a
+/// letter with no columns (as an older version could make it) gets its
+/// columns and its joins again, so the word sews with no trim.
+#[test]
+fn the_kept_letters_are_made_again() {
+    let (stop, done) = (AtomicBool::new(false), AtomicUsize::new(0));
+    let mut shapes = outlines("Lato", "Bold", "Hab", 15.0, Point::ZERO);
+    shapes.extend(outlines("Lato", "Bold", "ny", 15.0, Point::new(0.0, 30.0)));
+    let groups = find_letters(&shapes);
+    assert_eq!(groups.len(), 1);
+    let made = make_letters(&groups, &stop, &done).unwrap();
+    let found = found_again(&made[0]);
+    assert_eq!(found.height_mm, groups[0].height_mm);
+    assert_eq!(found.letters.len(), 5);
+    for (a, b) in found.letters.iter().zip(&groups[0].letters) {
+        assert_eq!((a.at, &a.rings, a.baseline), (b.at, &b.rings, b.baseline));
+        assert!((a.advance - b.advance).abs() < 1e-9, "{} {}", a.advance, b.advance);
+    }
+    assert_eq!(make_letters(&[found], &stop, &done).unwrap(), made);
+
+    // "nnnn" with gaps of about 0.4 mm: the letters join (ADR 0207).
+    let shapes: Vec<Vec<Vec<Point>>> = outlines("Lato", "Bold", "nnnn", 8.0, Point::ZERO)
+        .into_iter()
+        .enumerate()
+        .map(|(k, rings)| {
+            let dx = -0.9 * k as f64;
+            rings
+                .into_iter()
+                .map(|r| r.into_iter().map(|p| p + Point::new(dx, 0.0)).collect())
+                .collect()
+        })
+        .collect();
+    let groups = find_letters(&shapes);
+    let made = make_letters(&groups, &stop, &done).unwrap();
+    let mut older = made[0].clone();
+    let second = &mut older.letters[1];
+    second.columns.clear();
+    second.routed = false;
+    second.columns_cover = false;
+    let mut l = Lettering::of_shapes(older.clone(), groups[0].origin);
+    crate::relayout_shapes(&mut l);
+    assert!(sew(&l).1 > 0);
+    let again = make_letters(&[found_again(&older)], &stop, &done).unwrap();
+    assert_eq!(again[0], made[0]);
+    let mut l = Lettering::of_shapes(again[0].clone(), groups[0].origin);
+    crate::relayout_shapes(&mut l);
+    assert_eq!(sew(&l).1, 0);
+}

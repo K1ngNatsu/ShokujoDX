@@ -62,6 +62,22 @@ Sie hat keinen Text und keine Schriftart. Sie können also nicht darin
 tippen und ihre Schriftart nicht ändern. Die Objektliste zeigt „Schrift
 aus Formen“.
 
+## Die Buchstaben neu machen
+
+Ein Design behält die Buchstaben der Programmversion, die sie gemacht hat.
+So stickt es nach einem Update gleich. Eine neuere Version kann bessere
+Buchstaben machen (zum Beispiel weniger Fadenschnitte zwischen den
+Buchstaben). Um sie zu bekommen, wählen Sie die Schrift aus und klicken
+Sie auf **Schrift > Buchstaben neu machen** (auch im Objektmenü).
+
+- Die Buchstaben bleiben an ihrer Stelle, mit ihren Einstellungen und den
+  Änderungen einzelner Buchstaben.
+- Ein kleines Fenster zeigt den Fortschritt. Klicken Sie auf **Stopp**, um
+  die Buchstaben so zu lassen, wie sie sind.
+- Wenn sich kein Buchstabe ändert, ändert sich das Design nicht.
+
+**Rückgängig** bringt die Buchstaben von vorher zurück.
+
 ## Tipps
 
 - Mit **Automatisch** sticken sehr schmale Striche als Laufstiche und sehr

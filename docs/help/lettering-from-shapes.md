@@ -57,6 +57,22 @@ where they are in the logo.
 It has no text and no font, so you cannot type in it or change its font.
 The object list shows "Lettering from shapes".
 
+## Make the letters again
+
+A design keeps the letters of the version of the program that made them,
+so it sews the same after an update. A newer version can make better
+letters (for example, fewer trims between the letters). To get them,
+select the lettering and click **Lettering > Make Letters Again** (also in
+the object menu).
+
+- The letters stay where they are, with their settings and the changes
+  of single letters.
+- A small window shows the progress. Click **Stop** to keep the letters
+  as they are.
+- If no letter changes, the design does not change.
+
+**Undo** gives the letters of before back.
+
 ## Tips
 
 - In **Automatic**, very narrow strokes sew as runs and very wide strokes

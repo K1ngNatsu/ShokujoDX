@@ -12,6 +12,12 @@ link to it.
 
 ## Next version
 
+**Make the letters of a logo again.** Lettering from shapes keeps the
+letters of the version that made it. **Lettering > Make Letters Again**
+makes them with the engine of this version (fewer trims between letters
+that are near each other, better joints), and keeps their places, their
+settings and the changes of single letters.
+
 **Fixes.** On a narrow screen (a phone held upright), the **File** menu
 has one column: the groups, then the commands of the group that you tap,
 with a row at the top that goes back to the groups. Before, the commands

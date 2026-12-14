@@ -615,6 +615,9 @@ pub enum Cmd {
     FontTestSheet,
     /// Lettering from Shapes (P23, ADR 0182).
     LetteringFromShapes,
+    /// The letters of lettering from shapes again, from the kept outlines
+    /// (ADR 0215).
+    MakeLettersAgain,
     KeyboardDesigns,
     QuickSimplify,
     CopyProperties,
@@ -2194,6 +2197,13 @@ impl Cmd {
                 tr("Lettering from Shapes"),
                 tr(
                     "Make lettering from the selected fills, satin columns or vector shapes (the text of a logo with no font). The lettering engine sews each shape as a letter: satin columns along its strokes, with few trims.",
+                ),
+            ),
+            Cmd::MakeLettersAgain => (
+                g(ph::ARROWS_CLOCKWISE),
+                tr("Make Letters Again"),
+                tr(
+                    "Make the letters of the selected lettering from shapes again from its shapes, with the lettering engine of this version (a design keeps the letters of the version that made them). The settings and the changes of single letters stay.",
                 ),
             ),
             Cmd::FontTestSheet => (

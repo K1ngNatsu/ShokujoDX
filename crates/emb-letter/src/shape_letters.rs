@@ -891,6 +891,44 @@ pub fn letters_from_shapes(shapes: &[Vec<Vec<Point>>]) -> Vec<(Point, ShapeLette
     groups.iter().map(|g| g.origin).zip(made).collect()
 }
 
+/// The kept letters of lettering from shapes as a group that
+/// [`find_letters`] found (Make Letters Again, ADR 0215): the same outlines,
+/// places and baselines at the same capital height, in lettering space
+/// (the origin is 0). [`make_letters`] makes their columns, joins and route
+/// again with the engine of this version; the letters stay the same
+/// letters, in the same order.
+pub fn found_again(shapes: &ShapeLetters) -> FoundGroup {
+    let cap = shapes.height_mm;
+    let letters = &shapes.letters;
+    let line = |l: &ShapeLetter| l.at.y + l.baseline;
+    let found = letters
+        .iter()
+        .enumerate()
+        .map(|(i, l)| {
+            // As [`group`] gives it: to the left of the next letter on the
+            // line, else the width and a gap.
+            let width = l.bbox().map_or(0.0, |b| b.width());
+            let advance = match letters.get(i + 1) {
+                Some(next) if (line(next) - line(l)).abs() <= SAME_LINE * cap => {
+                    (next.at.x - l.at.x).max(MIN_ADVANCE * width)
+                }
+                _ => width + LAST_GAP * cap,
+            };
+            FoundLetter {
+                at: l.at,
+                rings: l.outline.clone(),
+                baseline: l.baseline,
+                advance,
+            }
+        })
+        .collect();
+    FoundGroup {
+        origin: Point::ZERO,
+        height_mm: cap,
+        letters: found,
+    }
+}
+
 /// One letter, as a letter of a TrueType font is made (`Font::make_route`):
 /// the stroke finder with the split of Latin letters, or with no split if
 /// that has much fewer faults ([`OFF_PART`]; a shape that is not a Latin

@@ -12,6 +12,13 @@ einen Link dazu.
 
 ## Nächste Version
 
+**Die Buchstaben eines Logos neu machen.** Schrift aus Formen behält die
+Buchstaben der Version, die sie gemacht hat. **Schrift > Buchstaben neu
+machen** macht sie mit der Engine dieser Version (weniger Fadenschnitte
+zwischen Buchstaben, die nahe beieinander sind, bessere Verbindungen) und
+behält ihre Stellen, ihre Einstellungen und die Änderungen einzelner
+Buchstaben.
+
 **Korrekturen.** Auf einem schmalen Bildschirm (ein Telefon im
 Hochformat) hat das Menü **Datei** eine Spalte: die Gruppen, dann die
 Befehle der Gruppe, die Sie antippen, mit einer Zeile oben, die zu den

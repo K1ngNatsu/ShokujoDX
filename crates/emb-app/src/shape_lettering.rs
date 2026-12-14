@@ -53,11 +53,30 @@ const RIDER_MM: f64 = 0.3;
 /// letters of each of its lettering objects. `None`: the user stopped it.
 type Made = Option<Vec<Vec<(Point, ShapeLetters)>>>;
 
+/// What a job makes.
+enum What {
+    /// Lettering from the shapes of each part.
+    Shapes(Vec<Part>),
+    /// The letters of each lettering from shapes again, from its kept
+    /// shapes (Make Letters Again, ADR 0215). Each gives one group.
+    Again(Vec<Arc<DesignObject>>),
+}
+
+impl What {
+    /// The name of the command, for the window and the messages.
+    fn command(&self) -> &'static str {
+        match self {
+            What::Shapes(_) => "Lettering from Shapes",
+            What::Again(_) => "Make Letters Again",
+        }
+    }
+}
+
 /// A conversion that runs.
 pub struct ShapesJob {
     /// The design (tab) of the shapes: the result goes only there.
     doc_id: u64,
-    parts: Vec<Part>,
+    what: What,
     /// The letters that the engine found (0 while it looks for them), and
     /// the letters that are made.
     total: Arc<AtomicUsize>,
@@ -105,10 +124,7 @@ fn color_of(o: &DesignObject) -> Color {
 impl AppState {
     /// Starts Lettering from Shapes on the selected fills and vectors.
     pub fn start_lettering_from_shapes(&mut self) {
-        if let Some(job) = &self.shapes_job {
-            if job.doc_id != self.doc_id {
-                self.message = tr("Lettering from Shapes is working on another design tab.").into();
-            }
+        if self.shapes_job_busy() {
             return;
         }
         let d = self.doc.design();
@@ -147,6 +163,61 @@ impl AppState {
                 }
             }
         }
+        self.start_shapes_job(What::Shapes(parts), move |t, n, s| make(&shapes, t, n, s));
+    }
+
+    /// Starts Make Letters Again on the selected lettering from shapes (ADR
+    /// 0215): the engine makes the columns, the joins and the route of the
+    /// kept letters again.
+    pub fn start_make_letters_again(&mut self) {
+        if self.shapes_job_busy() {
+            return;
+        }
+        let d = self.doc.design();
+        let selected = self.selection.ids();
+        let objects: Vec<Arc<DesignObject>> = d
+            .objects()
+            .iter()
+            .filter(|o| selected.contains(&o.id) && kept_shapes(&o.kind).is_some())
+            .cloned()
+            .collect();
+        if objects.is_empty() {
+            self.message = tr("Select lettering from shapes first.").into();
+            return;
+        }
+        let groups: Vec<shape_letters::FoundGroup> = objects
+            .iter()
+            .filter_map(|o| kept_shapes(&o.kind))
+            .map(shape_letters::found_again)
+            .collect();
+        self.start_shapes_job(What::Again(objects), move |t, n, s| {
+            t.store(
+                groups.iter().map(|g| g.letters.len()).sum::<usize>().max(1),
+                Ordering::Relaxed,
+            );
+            let made = shape_letters::make_letters(&groups, s, n)?;
+            Some(made.into_iter().map(|m| vec![(Point::ZERO, m)]).collect())
+        });
+    }
+
+    /// `true` if a job runs; it says so if it runs on another design tab.
+    fn shapes_job_busy(&mut self) -> bool {
+        let Some(job) = &self.shapes_job else {
+            return false;
+        };
+        if job.doc_id != self.doc_id {
+            self.message = fill("{} is working on another design tab.", &[&tr(job.what.command())]);
+        }
+        true
+    }
+
+    /// Starts the thread of a job that makes `what` with `work` (with the
+    /// counts of the letters and the stop flag).
+    fn start_shapes_job(
+        &mut self,
+        what: What,
+        work: impl FnOnce(&AtomicUsize, &AtomicUsize, &AtomicBool) -> Made + Send + 'static,
+    ) {
         let (tx, rx) = channel();
         let (total, done, stop) = (
             Arc::new(AtomicUsize::new(0)),
@@ -155,11 +226,11 @@ impl AppState {
         );
         let (t, n, s) = (total.clone(), done.clone(), stop.clone());
         std::thread::spawn(move || {
-            tx.send(make(&shapes, &t, &n, &s)).ok();
+            tx.send(work(&t, &n, &s)).ok();
         });
         self.shapes_job = Some(ShapesJob {
             doc_id: self.doc_id,
-            parts,
+            what,
             total,
             done,
             stop,
@@ -200,11 +271,51 @@ impl AppState {
         let Some(job) = self.shapes_job.take() else {
             return false;
         };
-        match made.flatten() {
-            Some(made) => self.finish_lettering_from_shapes(job.parts, made),
-            None => self.message = tr("Lettering from Shapes stopped. The design did not change.").into(),
+        match (job.what, made.flatten()) {
+            (What::Shapes(parts), Some(made)) => self.finish_lettering_from_shapes(parts, made),
+            (What::Again(objects), Some(made)) => {
+                self.finish_letters_again(objects, made.into_iter().flatten().map(|(_, m)| m).collect())
+            }
+            (what, None) => self.message = fill("{} stopped. The design did not change.", &[&tr(what.command())]),
         }
         false
+    }
+
+    /// Puts the letters made again in the lettering `objects`, as one undo
+    /// step. No step if no letter changes.
+    fn finish_letters_again(&mut self, objects: Vec<Arc<DesignObject>>, made: Vec<ShapeLetters>) {
+        let d = self.doc.design();
+        if !objects.iter().all(|o| d.objects().iter().any(|x| Arc::ptr_eq(x, o))) {
+            self.message =
+                tr("The lettering changed while its letters were made. Click Make Letters Again once more.").into();
+            return;
+        }
+        let (mut changed, mut letters) = (0, 0);
+        let mut new = Vec::new();
+        for (o, m) in objects.iter().zip(made) {
+            let Some(old) = kept_shapes(&o.kind) else { continue };
+            letters += m.letters.len();
+            let n = old.letters.iter().zip(&m.letters).filter(|(a, b)| a != b).count();
+            changed += n;
+            if *old != m {
+                new.push((o.id, m));
+            }
+        }
+        if new.is_empty() {
+            self.message = tr("The letters did not change: they are the letters of this version.").into();
+            return;
+        }
+        self.doc.edit(tr("Make Letters Again"), |d| {
+            for (id, m) in new {
+                if let Some(o) = d.object_mut(id)
+                    && let ObjectKind::Lettering(l) = &mut o.kind
+                {
+                    l.shapes = Some(Box::new(m));
+                    emb_letter::relayout_shapes(l);
+                }
+            }
+        });
+        self.message = fill("{} of {} letters changed.", &[&changed, &letters]);
     }
 
     /// Puts the lettering made from the shapes of `parts` in their place,
@@ -340,6 +451,14 @@ fn make(shapes: &[Vec<Vec<Vec<Point>>>], total: &AtomicUsize, done: &AtomicUsize
     )
 }
 
+/// The kept shapes of lettering from shapes.
+fn kept_shapes(kind: &ObjectKind) -> Option<&ShapeLetters> {
+    match kind {
+        ObjectKind::Lettering(l) => l.shapes.as_deref(),
+        _ => None,
+    }
+}
+
 /// The window of a job: the progress and Stop.
 pub fn window(ctx: &egui::Context, st: &mut AppState) {
     if !st.poll_shapes_job(false) {
@@ -350,8 +469,9 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     };
     let (total, done) = (job.total.load(Ordering::Relaxed), job.done.load(Ordering::Relaxed));
     let mut stop = false;
+    // One window id for both commands (the help of F1 and the place).
     crate::dock::docked(
-        egui::Window::new(tr("Lettering from Shapes")).id(egui::Id::new("Lettering from Shapes")),
+        egui::Window::new(tr(job.what.command())).id(egui::Id::new("Lettering from Shapes")),
         ctx,
         egui::Id::new("Lettering from Shapes"),
         st.canvas_rect,
@@ -481,6 +601,61 @@ mod tests {
         assert!(!st.poll_shapes_job(true));
         assert_eq!(objects(st.doc.design()), objects(&before));
         assert_eq!(st.doc.undo_len(), steps);
+    }
+
+    /// The lettering object `id`.
+    fn lettering_of(st: &AppState, id: ObjectId) -> Lettering {
+        match &st.doc.design().object(id).unwrap().kind {
+            ObjectKind::Lettering(l) => (**l).clone(),
+            k => panic!("{k:?}"),
+        }
+    }
+
+    /// Make Letters Again (ADR 0215): lettering from shapes with a letter
+    /// that an older version made (no columns) gets the letters of this
+    /// version in one undo step, and the change of a single letter stays.
+    /// A second time changes nothing and makes no undo step.
+    #[test]
+    fn make_letters_again_gives_the_letters_of_this_version() {
+        let mut st = state();
+        let ids = letters(&mut st, "Rab", Point::new(-20.0, 10.0), false);
+        st.selection.set_all(ids);
+        st.start_lettering_from_shapes();
+        st.poll_shapes_job(true);
+        let id = st.selection.single().unwrap();
+        let made = lettering_of(&st, id);
+        st.doc.edit("older", |d| {
+            let ObjectKind::Lettering(l) = &mut d.object_mut(id).unwrap().kind else {
+                panic!()
+            };
+            let second = &mut l.shapes.as_mut().unwrap().letters[1];
+            second.columns.clear();
+            second.routed = false;
+            second.columns_cover = false;
+            l.edit_mut(0).rotate_deg = 10.0;
+            emb_letter::relayout_shapes(l);
+        });
+        let older = lettering_of(&st, id);
+        let steps = st.doc.undo_len();
+        let s = crate::ribbon::SelInfo::of(&st);
+        assert!(st.can(crate::ribbon::Cmd::MakeLettersAgain, &s));
+        st.start_make_letters_again();
+        assert!(!st.poll_shapes_job(true));
+        assert_eq!(st.doc.undo_len(), steps + 1, "{}", st.message);
+        let again = lettering_of(&st, id);
+        assert_eq!(again.shapes, made.shapes);
+        assert_eq!(again.edit(0).map(|e| e.rotate_deg), Some(10.0));
+        assert_ne!(again.letters, older.letters);
+        st.start_make_letters_again();
+        assert!(!st.poll_shapes_job(true));
+        assert_eq!(st.doc.undo_len(), steps + 1, "{}", st.message);
+        st.doc.undo();
+        assert_eq!(lettering_of(&st, id), older);
+        // Not for other objects.
+        let other = letters(&mut st, "x", Point::new(40.0, 10.0), false)[0];
+        st.selection.set_all(vec![other]);
+        let s = crate::ribbon::SelInfo::of(&st);
+        assert!(!st.can(crate::ribbon::Cmd::MakeLettersAgain, &s));
     }
 
     /// A selected shape with no area (a line) is not a letter: it stays as
