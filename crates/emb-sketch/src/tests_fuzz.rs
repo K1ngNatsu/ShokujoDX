@@ -1250,18 +1250,26 @@ pub(crate) fn plan_cases() -> Vec<(&'static str, String)> {
         s.solve();
         let before = s.clone();
         s.set_value(h, 4.0).unwrap();
-        let rep = s.solve();
+        // A plain solve, then the change as the app makes it (ADR 0227).
+        let mut plain = s.clone();
+        let rep = plain.solve();
         // The right side goes up from its corner at (40, 0) to the fillet.
-        let folded = match s.shape(l[1]) {
+        let folded = match plain.shape(l[1]) {
             Some(Shape::Line { a, b }) => a.y.max(b.y) < 1e-6,
             _ => true,
+        };
+        let change = match s.solve_change(&before) {
+            Ok(_) => "accepted".to_string(),
+            Err(Refusal::Fold(list)) => format!("refused as a fold of {} constraints", list.len()),
+            Err(e) => format!("refused: {e:?}"),
         };
         out.push((
             "e",
             format!(
-                "solved: {}; the right side folded back past its corner: {folded}; corner flips {}",
+                "a plain solve: solved: {}; the right side folded back past its corner: {folded}; \
+                 corner flips {}; the change: {change}",
                 rep.converged,
-                corner_flips(&before, &s)
+                corner_flips(&before, &plain)
             ),
         ));
     }

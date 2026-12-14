@@ -1,7 +1,9 @@
 # Plan: a robustness pass of the sketch engine
 
 Date: 2026-12-14 · Status: Accepted by the owner on 2026-12-14, with
-decision A (a change that does not solve is refused).
+decision A (a change that does not solve is refused). Done on
+2026-12-14: ADR 0224 to 0229, one commit for each milestone; the counts
+are in "Counts of the probe".
 
 ## Goal
 
@@ -118,6 +120,8 @@ with an equation that is not true. The chain drag is the test
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Milestone 1 | 6,845 | 5,997 | 830 | 898 | 366 | 3 | 8.2 |
 | Milestone 2 | 5,570 refused | 3 | 837 | 369 refused | 571 | 0 | 10.8 |
+| Milestone 5 | 5,448 refused | 0 | 767 (145 refused) | 356 refused | 439 | 0 | — |
+| Milestone 6 | 5,323 refused | 4 | 599 (248 refused) | 374 refused | 420 | 0 | 9 |
 
 Milestone 1: the engine refused 36,119 commands (an error, no change);
 the probe took 840 s. The families made 2,304 value edits: all solved,
@@ -163,6 +167,23 @@ lines drags in 9 ms (one solve). The fuzz test asserts that no drag
 turns an orientation over or takes an arc round through its start. A
 drag in the fuzz test takes 1 to 11 ms on average, at most about
 120 ms (ADR 0229).
+
+Milestone 7 (the audit): the probe after Milestone 6 (1,000 seeds,
+1,587 s; each step now has a plain solve for the checks and the change
+as the app makes it) has no fault: no value edit turned an orientation
+of ADR 0227 over, no drag jumped, no converged solve left an equation
+that is not true, and the 2,304 value edits of the families all solved
+with no turn. The folds that stay (599) are corners that no constraint
+holds: free parts that go through a straight angle as a value changes;
+248 value edits were refused as folds. The 4 changes in "Shape changed"
+are steps where a constraint that was not true before stays not true
+and the other groups solve. The cases: a takes the radius of 15 mm; c
+keeps its shape and names the two lengths; e is refused as a fold (a
+plain solve still folds it); f stops the hand at (60, 0) with exact
+lengths; g shows the free end free. Case d stays a known limit
+(`docs/design/open-work.md`). The longest changes in the probe were
+refusals (the time of `solve_change`): a constraint 2.2 s, a value
+1.8 s, a parameter 1.2 s, an extend 1.0 s.
 
 ## Risks
 

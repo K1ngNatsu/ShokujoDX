@@ -91,6 +91,10 @@ done, ◐ part, ✗ open (with the milestone or batch that takes it).
 | Show | Constraints on and off (F8, F9); the colors of the state; free motions | ✓ |
 | Show | The constraints of a part when the pointer is on it, the parts of a constraint | ✓ (ADR 0073) |
 | Show | Relax mode (a drag that changes the dimensions) | ✓ (ADR 0073); Relax of conflicts ✓ |
+| Show | A change that the constraints cannot have is refused, with the names of the constraints that it conflicts with (red until the next change); a repeated constraint says what it repeats | ✓ (ADR 0225, 0226) |
+| Show | Free parts at a turning point show free; a tangent off its arc shows violet | ✓ (ADR 0228, 0227) |
+| Modify | A new value keeps the shape (no mirror image, no fillet turned over); a value that only turns it over is refused | ✓ (ADR 0227) |
+| Modify | A drag does not jump to another shape, and stops at the edge of its reach | ✓ (ADR 0229) |
 | Format | Construction curves, driven dimensions | ✓ |
 | Format | Centerline (for diameter dimensions), center point | ✓ (ADR 0073, 0074) |
 | Use | Esc, Delete, right-click menus, double-click to change a value, box selection, hover light | ✓ (ADR 0071) |

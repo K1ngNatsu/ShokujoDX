@@ -62,7 +62,8 @@ Rust under MIT OR Apache-2.0; each port has a header with its source.)
   fixed point, as in CAD programs: else it can still move as a whole.
 - Tangency is distance from a center equal to the radius; it does not
   check that the touch point is on the arc. Milestone 3 adds constraints
-  that the drawing tools need.
+  that the drawing tools need. (Since ADR 0227, a tangent whose touch
+  point is not on its arc shows violet.)
 - The analysis is dense and slower than a drag; the app makes it again
   when the sketch changes, not at each pointer move.
 - A sketch that is far from its constraints (for example a long chain of
@@ -70,3 +71,10 @@ Rust under MIT OR Apache-2.0; each port has a header with its source.)
   each constraint comes from the drawing, which is near to it, and a drag
   starts from a solved sketch; then the solver needs a few steps. A test
   chain of 200 lines (302 equations) drags in about 6 ms (release build).
+- The sketch robustness pass (2026-12-14, ADR 0224 to 0229) puts layers
+  round this solver: a fuzz test and a probe (0224); a change that does
+  not solve is refused and changes nothing (0225); the refusal names the
+  constraints that the change conflicts with (0226); a new value keeps
+  the shape (0227); the analysis reads a short step away from a turning
+  point (0228); a drag goes in steps and stops at the edge of its reach
+  (0229).

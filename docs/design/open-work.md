@@ -18,7 +18,9 @@ travel; ADR 0192 to 0214) with its audit. The work after v0.8.0 (Make
 Letters Again, lettering from shapes for agents and for Japanese text,
 the File menu on a narrow screen, the spacing of satin columns at close
 rungs and the sew order of letters; ADR 0183 amendment, 0215 to 0222)
-with its audit is on the main branch, not yet in a release.
+with its audit is on the main branch, not yet in a release, and so is
+the robustness pass of the sketch engine (ADR 0224 to 0229,
+`docs/design/sketch-robustness-plan.md`).
 
 What is open is mostly proof: the checks of the owner, tests with users,
 and tests on other machines and systems. The owner checks the stitches
@@ -237,6 +239,29 @@ the roadmap.
   is left out where the middle line of its column goes over it (two
   columns that cross): it is under the top stitches of its own column
   there (ADR 0222).
+
+### The sketch robustness pass (2026-12-14)
+
+- A point at the foot of a perpendicular, where the constraints allow
+  one place only (case d of `docs/design/sketch-robustness-plan.md`),
+  is a single solution at a turning point: the analysis gives 1 free
+  motion and calls the distance repeated (ADR 0228).
+- Trim can leave a line shorter than 0.00001 mm when it cuts at a
+  crossing very near the end of the line (the probe counted 8 in
+  150,000 steps); the solve does not make it, so no refusal stops it.
+- The conflict set of a large conflict takes one solve for each of its
+  parts: about 130 ms for a chain of 32 lengths (ADR 0226). A group
+  with more than 64 candidates gets the constraints that are not true,
+  not the smallest set.
+- The "Ported code" part of `data/licenses/THIRD-PARTY.txt` names
+  SolidCraft only; the ports from pyembroidery and Ink/Stitch name their
+  sources in their headers.
+- A refused change is the slowest: the solves, the sub-steps of a value
+  (ADR 0227) and the search for the conflict set (ADR 0226) all fail
+  first. In the probe (sketches of up to 24 curves) a refused constraint
+  took up to 2.2 s, a value 1.8 s and a parameter 1.2 s (release
+  build). A drag that needs steps took up to about 120 ms in the fuzz
+  test (ADR 0229).
 
 ## 6. Not planned
 
