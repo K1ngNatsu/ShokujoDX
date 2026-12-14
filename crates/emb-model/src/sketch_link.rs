@@ -180,7 +180,8 @@ impl Design {
     /// Gives parameter `name` of sketch `sketch` the expression `text`
     /// (ADR 0078), solves the sketch and makes its linked objects again.
     /// Returns the number of objects whose source is gone now. On an error
-    /// the design does not change.
+    /// the design does not change; a value with which the sketch does not
+    /// solve is an error (`ExprError::NoSolution`, ADR 0225).
     pub fn set_sketch_parameter(
         &mut self,
         sketch: ObjectId,
@@ -192,9 +193,11 @@ impl Design {
         };
         let mut s = s.clone();
         s.edit(|sk| {
+            let before = sk.clone();
             sk.set_parameter(name, text)?;
-            sk.solve();
-            Ok::<_, emb_sketch::ExprError>(())
+            sk.solve_change(&before)
+                .map(|_| ())
+                .map_err(|_| emb_sketch::ExprError::NoSolution)
         })?;
         if let Some(o) = self.object_mut(sketch) {
             o.kind = ObjectKind::Sketch(s);

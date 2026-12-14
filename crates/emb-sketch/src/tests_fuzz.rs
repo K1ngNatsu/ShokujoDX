@@ -432,6 +432,14 @@ pub(crate) struct Step {
     pub report: SolveReport,
     /// The sketch after the command, before the last solve.
     pub before_solve: Sketch,
+    /// The change did not solve, and the sketch is as before the step
+    /// (`Sketch::solve_change`, as the app does it; ADR 0225).
+    pub refusal: Option<Refusal>,
+}
+
+/// True if each constraint of `a` is in `b`.
+fn subset(a: &BTreeSet<ConstraintId>, b: &BTreeSet<ConstraintId>) -> bool {
+    a.iter().all(|c| b.contains(c))
 }
 
 /// Runs one random command on `s` and solves, as the app does.
@@ -446,15 +454,32 @@ pub(crate) fn step(s: &mut Sketch, r: &mut Rng) -> Step {
     };
     let ok = run(s, cmd, r).is_some();
     if !ok {
-        *s = before;
+        *s = before.clone();
+    }
+    // A drag never makes a true constraint untrue (ADR 0225).
+    if matches!(cmd, Cmd::DragNear | Cmd::DragFar | Cmd::DragLine) {
+        assert!(
+            subset(&untrue(s, 1e-6), &untrue(&before, 1e-6)),
+            "a drag made a constraint untrue"
+        );
     }
     let before_solve = s.clone();
     let report = s.solve();
+    // Nor does a solve: a group that fails gets back its values.
+    assert!(
+        subset(&untrue(s, 1e-6), &untrue(&before_solve, 1e-6)),
+        "a solve made a constraint untrue: {report:?}"
+    );
+    let refusal = s.solve_change(&before).err();
+    if refusal.is_some() {
+        assert_eq!(*s, before, "a refused change gives back the sketch");
+    }
     Step {
         cmd,
         refused: !ok,
         report,
         before_solve,
+        refusal,
     }
 }
 
@@ -742,14 +767,19 @@ pub(crate) struct Counts {
     pub steps: usize,
     pub refused: usize,
     /// Steps after which a constraint that was true (or is new) is not
-    /// true: the app must refuse these (decision A).
+    /// true: the app refuses these (decision A, ADR 0225).
     pub unsolved: usize,
-    /// Of those, the steps whose failed solve moved the geometry.
+    /// Steps whose failed solve moved the geometry (Milestone 1; none
+    /// since ADR 0225).
     pub moved_on_fail: usize,
     /// Value edits that solved and turned a corner of two lines over.
     pub folds: usize,
-    /// Steps that shrank a line or a radius to a point, or flung points.
+    /// Steps that shrank a line or a radius to a point, or flung points
+    /// (refused since ADR 0225).
     pub collapses: usize,
+    /// Edits (not solves) that made a curve of 0.001 mm or more shorter
+    /// than 0.00001 mm.
+    pub edit_collapses: usize,
     /// Points that the analysis shows fixed (not held by Fix) that a drag
     /// of 0.5 mm moves.
     pub false_fixed: usize,
@@ -819,26 +849,33 @@ pub(crate) fn run_seed(seed: u64, steps: usize, probe: bool, counts: &mut Counts
             counts.refused += 1;
             continue;
         }
-        let was = untrue(&before, 1e-6);
-        let now = untrue(&s, 1e-6);
-        let collapse = collapsed(&before, &s);
-        if collapse {
-            counts.collapses += 1;
-        }
-        if now.iter().any(|c| !was.contains(c)) {
-            counts.unsolved += 1;
-            if !st.report.converged && !same_geometry(&st.before_solve, &s) {
-                counts.moved_on_fail += 1;
+        match &st.refusal {
+            Some(Refusal::Conflict(_)) => {
+                counts.unsolved += 1;
+                continue;
             }
+            Some(Refusal::Collapse(_)) => {
+                counts.collapses += 1;
+                continue;
+            }
+            None => {}
         }
-        if st.cmd.is_value_edit() && st.report.converged && corner_flips(&before, &s) > 0 {
+        // An accepted change: no new untrue constraint, and the solve
+        // collapsed nothing. (An edit can make a curve very short by
+        // itself: a trim at a crossing near an end. The probe counts it.)
+        assert!(
+            subset(&untrue(&s, 1e-6), &untrue(&before, 1e-6)),
+            "seed {seed}, step {k}"
+        );
+        assert!(!collapsed(&st.before_solve, &s), "seed {seed}, step {k}");
+        if collapsed(&before, &st.before_solve) {
+            counts.edit_collapses += 1;
+        }
+        if !st.report.converged && !same_geometry(&st.before_solve, &s) && max_residual(&s) > 1e-6 {
+            counts.moved_on_fail += 1;
+        }
+        if st.cmd.is_value_edit() && corner_flips(&before, &s) > 0 {
             counts.folds += 1;
-        }
-        if collapse || now.iter().any(|c| !was.contains(c)) {
-            // The app refuses such a change (decision A of the plan): the
-            // sketch goes back.
-            s = before;
-            continue;
         }
         if probe && k % 5 == 4 && max_residual(&s) < 1e-8 {
             counts.false_fixed += false_fixed(&s, &mut r);

@@ -39,6 +39,76 @@ fn sk(h: &Harness) -> Sketch {
     h.st.sketch_obj().unwrap().sketch().clone()
 }
 
+/// Adds constraint `c` to the open sketch with no solve and no check, as a
+/// sketch of an older file can have it.
+fn put_conflict(h: &mut Harness, c: Constraint) {
+    let id = h.st.sketch.as_ref().unwrap().object;
+    h.st.doc.edit("Old file", |d| {
+        if let Some(ObjectKind::Sketch(s)) = d.object_mut(id).map(|o| &mut o.kind) {
+            s.edit(|sk| sk.add_constraint(c).unwrap());
+        }
+    });
+}
+
+#[test]
+fn a_change_that_does_not_solve_is_refused() {
+    // Lengths of 10, 10 and 30 mm cannot make a triangle (ADR 0225).
+    let mut h = sketching();
+    h.st.edit_sketch("Triangle", None, |sk| {
+        let c = [Point::new(0.0, 0.0), Point::new(10.0, 0.0), Point::new(5.0, -8.0)].map(|q| sk.add_point(q));
+        for i in 0..3 {
+            sk.add_line_between(c[i], c[(i + 1) % 3]).unwrap();
+        }
+        sk.add_constraint(Constraint::Fix {
+            point: c[0],
+            at: Point::new(0.0, 0.0),
+        })
+        .unwrap();
+    });
+    let lines: Vec<CurveId> = sk(&h).curves.iter().map(|c| c.id).collect();
+    assert_eq!(lines.len(), 3);
+    for l in &lines[..2] {
+        let r = h.st.edit_sketch("Length", None, |sk| {
+            sk.add_constraint(Constraint::Length { line: *l, mm: 10.0 })
+        });
+        assert!(r.unwrap().is_ok());
+    }
+    let before = sk(&h);
+    let undo = h.st.doc.undo_len();
+    let r = h.st.edit_sketch("Length", None, |sk| {
+        sk.add_constraint(Constraint::Length {
+            line: lines[2],
+            mm: 30.0,
+        })
+    });
+    assert!(r.is_none(), "refused");
+    assert_eq!(sk(&h), before, "nothing changed");
+    assert_eq!(h.st.doc.undo_len(), undo, "no undo step");
+    assert!(h.st.message.starts_with("Not changed"), "{}", h.st.message);
+    assert!(h.st.message.contains("30"), "{}", h.st.message);
+    // A third length that can be, then a value that cannot be through the
+    // value box: refused in the same way.
+    let len =
+        h.st.edit_sketch("Length", None, |sk| {
+            sk.add_constraint(Constraint::Length {
+                line: lines[2],
+                mm: 12.0,
+            })
+        })
+        .unwrap()
+        .unwrap();
+    let before = sk(&h);
+    let undo = h.st.doc.undo_len();
+    h.st.set_dimension_text(len, "40");
+    assert_eq!(sk(&h), before);
+    assert_eq!(h.st.doc.undo_len(), undo);
+    assert!(h.st.message.starts_with("Not changed"), "{}", h.st.message);
+    // A value that can be changes the sketch in one step.
+    h.st.set_dimension_text(len, "15");
+    assert_eq!(h.st.doc.undo_len(), undo + 1);
+    assert!(sk(&h).untrue().is_empty());
+}
+
 #[test]
 fn start_draw_and_finish() {
     let mut h = sketching();
@@ -131,12 +201,14 @@ fn dimensions_change_the_shape_and_conflicts_show() {
     };
     assert!((s.point(a).unwrap().distance(s.point(b).unwrap()) - 80.0).abs() < 1e-6);
     // The top line 50 mm long: a conflict with the bottom line (80 mm).
+    // The program refuses it (ADR 0225).
     let top = s.curves[2].id;
     let c = Constraint::Length { line: top, mm: 50.0 };
-    let bad =
-        h.st.edit_sketch("Dimension", None, |sk| sk.add_constraint(c))
-            .unwrap()
-            .unwrap();
+    assert!(h.st.edit_sketch("Dimension", None, |sk| sk.add_constraint(c)).is_none());
+    assert!(h.st.message.starts_with("Not changed"), "{}", h.st.message);
+    // A sketch of an older file can have it: it shows as a conflict.
+    put_conflict(&mut h, c);
+    let bad = sk(&h).constraints.last().unwrap().id;
     let a = h.st.sketch_analysis().unwrap();
     assert_eq!(a.conflicting, vec![bad]);
     let (_, state) = h.st.sketch_status().unwrap();
@@ -384,15 +456,14 @@ fn mirror_offset_patterns_and_relax() {
     let n = sk(&h).curves.len();
     h.st.edit_click(SketchTool::CircularPattern, Point::new(100.0, 100.0), 0.5);
     assert_eq!(sk(&h).curves.len(), n + 5);
-    // Relax: a length that conflicts goes.
+    // Relax: a length that conflicts goes. The program refuses such a
+    // length (ADR 0225), so the conflict comes as from an older file.
     let s = sk(&h);
     let a = h.st.edit_sketch("Dimension", None, |sk| {
         sk.add_constraint(Constraint::Length { line: l, mm: 10.0 })
     });
     assert!(a.unwrap().is_ok());
-    h.st.edit_sketch("Dimension", None, |sk| {
-        sk.add_constraint(Constraint::Length { line: l, mm: 20.0 })
-    });
+    put_conflict(&mut h, Constraint::Length { line: l, mm: 20.0 });
     assert!(!h.st.sketch_analysis().unwrap().conflicting.is_empty());
     h.st.relax_sketch();
     assert!(h.st.sketch_analysis().unwrap().conflicting.is_empty());

@@ -14,8 +14,10 @@
 //! - [`params`] and [`expr`]: named parameters and dimensions with
 //!   expressions (P14 Milestone 6).
 //!
-//! The methods are textbook numerical methods in our own code (no port of
-//! another solver). This crate has no UI dependency.
+//! The methods are textbook numerical methods in our own code. Some checks
+//! round the solver are ports from SolidCraft (MIT OR Apache-2.0; ADR 0225
+//! and later), each with a header that names its source. This crate has no
+//! UI dependency.
 #![forbid(unsafe_code)]
 
 pub mod edit;
@@ -37,7 +39,7 @@ pub use expr::{ExprError, Units};
 pub use params::Parameter;
 pub use regions::{RegionKey, SketchRegion};
 pub use shape::Shape;
-pub use solve::{Analysis, SolveReport};
+pub use solve::{Analysis, Collapse, Refusal, SolveReport};
 
 /// The id of a point of a sketch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

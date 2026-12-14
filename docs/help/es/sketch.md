@@ -152,6 +152,10 @@ hacer clic.
 Una marca junto a la parte muestra cada restricción (H, V, //, ⊥, T, =, ◎,
 M, O, S, F). Seleccione una marca y pulse Supr para quitar la restricción.
 
+Si una restricción nueva no puede cumplirse con las demás, el programa no
+la añade: el boceto no cambia, y el mensaje lista las restricciones que no
+pueden cumplirse todas. Lo mismo vale para todos los cambios del boceto.
+
 ## Cotas
 
 Haga clic en **Cota**. La cota que crea su clic siguiente aparece como una
@@ -189,6 +193,10 @@ está en las unidades del programa, que define en Opciones o en el panel
 Propiedades del boceto (mm o in). Un doble clic en una cota la cambia de
 nuevo. El panel Propiedades lista todas las restricciones y cotas, con
 **Cambiar** para un valor y ✕ para quitar.
+
+Si el boceto no puede tener el valor nuevo, el valor no cambia, y el
+mensaje lista las restricciones que no pueden cumplirse todas. Cambie
+primero una de ellas, o quítela.
 
 ## Parámetros
 
@@ -236,8 +244,8 @@ el boceto y sus objetos a ese tamaño.
 
 - **Azul**: la parte todavía se puede mover.
 - **Verde**: la parte está fija: nada puede moverla.
-- **Rojo**: una restricción está en conflicto con las demás. Quítela, o
-  cambie un valor.
+- **Rojo**: una restricción está en conflicto con las demás (un boceto de
+  una versión anterior puede tenerlo). Quítela, o use Relajar.
 - Marcas **grises**: restricciones que repiten otras.
 
 La línea de estado da el número de movimientos libres. Un boceto está
@@ -314,7 +322,8 @@ ellas, pero sus lugares son libres.
 
 ## Relajar
 
-Cuando hay restricciones en conflicto (rojo), **Relajar** las quita,
+Cuando hay restricciones en conflicto (rojo, en un boceto de una versión
+anterior), **Relajar** las quita,
 primero las cotas, hasta que no queda conflicto. El mensaje y el panel
 Propiedades listan lo que quitó. Deshacer las devuelve.
 
@@ -391,4 +400,5 @@ bordado. Deshacer quita el cambio y los objetos nuevos en un paso.
 
 Con **Seleccionar**, arrastre un punto o una línea: el boceto se mueve con
 él y las restricciones se siguen cumpliendo. Arrastre el borde de un
-círculo para cambiar su tamaño.
+círculo para cambiar su tamaño. Donde las restricciones no dejan ir más
+lejos la parte, se detiene, y el mensaje lo dice.

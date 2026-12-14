@@ -310,11 +310,16 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
                     });
                 } else {
                     let moves: Vec<(PointId, Point)> = d.points.iter().map(|(p, at)| (*p, *at + delta)).collect();
-                    st.edit_sketch(tr("Drag in Sketch"), key, |sk| {
+                    let r = st.edit_sketch(tr("Drag in Sketch"), key, |sk| {
                         let dims = relax_dims(sk, relax);
-                        sk.drag_points(&moves);
+                        let r = sk.drag_points(&moves);
                         restore_dims(sk, &dims);
+                        r
                     });
+                    // The drag stays at the last place that solved (ADR 0225).
+                    if r.is_some_and(|r| !r.ok()) {
+                        st.message = tr("The constraints do not let it go further.").into();
+                    }
                 }
             }
             if response.drag_stopped_by(egui::PointerButton::Primary)

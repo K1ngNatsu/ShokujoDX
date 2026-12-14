@@ -91,6 +91,7 @@ fn a_repeated_constraint_is_redundant() {
 #[test]
 fn a_conflict_is_named() {
     let (mut s, l, _) = rectangle();
+    assert!(s.solve().ok());
     let bad = s.add_constraint(Constraint::Length { line: l[2], mm: 75.0 }).unwrap();
     let r = s.solve();
     assert!(!r.converged);
@@ -485,4 +486,144 @@ fn the_origin_is_fixed_and_stays() {
     assert_eq!(back.origin, Some(o));
     let old: Sketch = serde_json::from_str(&serde_json::to_string(&Sketch::new()).unwrap()).unwrap();
     assert_eq!(old.origin, None);
+}
+
+// ---------------------------------------------------------------------
+// A failed solve changes nothing (sketch robustness plan, Milestone 2,
+// ADR 0225).
+// ---------------------------------------------------------------------
+
+/// A triangle with a fixed corner, a horizontal side and two sides of
+/// 10 mm. Returns the sketch and its three sides.
+fn triangle_of_tens() -> (Sketch, [CurveId; 3]) {
+    let mut s = Sketch::new();
+    let c = [p(0.0, 0.0), p(10.0, 0.0), p(5.0, -8.0)].map(|q| s.add_point(q));
+    let l = [0, 1, 2].map(|i| s.add_line_between(c[i], c[(i + 1) % 3]).unwrap());
+    s.add_constraint(Constraint::Fix {
+        point: c[0],
+        at: p(0.0, 0.0),
+    })
+    .unwrap();
+    s.add_constraint(Constraint::Horizontal { line: l[0] }).unwrap();
+    s.add_constraint(Constraint::Length { line: l[0], mm: 10.0 }).unwrap();
+    s.add_constraint(Constraint::Length { line: l[1], mm: 10.0 }).unwrap();
+    assert!(s.solve().ok());
+    (s, l)
+}
+
+#[test]
+fn a_solve_that_fails_changes_nothing() {
+    // Case c of the plan: lengths of 10, 10 and 30 mm cannot make a
+    // triangle. The triangle stayed flat before.
+    let (mut s, l) = triangle_of_tens();
+    let shape: Vec<Point> = s.points.iter().map(|q| q.pos).collect();
+    let id = s.add_constraint(Constraint::Length { line: l[2], mm: 30.0 }).unwrap();
+    let r = s.solve();
+    assert!(!r.converged && r.restored, "{r:?}");
+    assert!(r.failing.contains(&id), "{r:?}");
+    assert_eq!(s.points.iter().map(|q| q.pos).collect::<Vec<_>>(), shape);
+    // A solve that stalls far from a solution stops early.
+    assert!(r.steps < 100, "{} steps", r.steps);
+    // Only the new length is not true; Relax removes it.
+    assert_eq!(s.untrue(), vec![id]);
+    let removed = s.relax();
+    assert_eq!(removed, vec![Constraint::Length { line: l[2], mm: 30.0 }]);
+    assert!(s.solve().ok());
+}
+
+#[test]
+fn a_change_that_does_not_solve_is_refused() {
+    let (s, l) = triangle_of_tens();
+    let before = s.clone();
+    let mut work = s.clone();
+    let id = work
+        .add_constraint(Constraint::Length { line: l[2], mm: 30.0 })
+        .unwrap();
+    match work.solve_change(&before) {
+        Err(Refusal::Conflict(list)) => {
+            assert_eq!(list[0].0, id, "the new length first: {list:?}");
+            assert!(matches!(list[0].1, Constraint::Length { mm, .. } if mm == 30.0));
+        }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(work, before, "the sketch is as before");
+    // A value that solves is not refused.
+    let mut work = s.clone();
+    let id = work
+        .add_constraint(Constraint::Length { line: l[2], mm: 12.0 })
+        .unwrap();
+    assert!(work.solve_change(&before).is_ok());
+    assert!(work.constraint(id).is_some());
+    assert!(work.untrue().is_empty());
+}
+
+#[test]
+fn a_solve_that_makes_a_line_a_point_fails() {
+    let mut s = Sketch::new();
+    let l = s.add_line(p(0.0, 0.0), p(10.0, 0.0));
+    let Geometry::Line { a, b } = s.curve(l).unwrap().geometry else {
+        unreachable!()
+    };
+    let before = s.clone();
+    s.add_constraint(Constraint::Coincident { a, b }).unwrap();
+    match s.solve_change(&before) {
+        Err(Refusal::Collapse(Collapse::Shrunk(c))) => assert_eq!(c, l),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(s, before);
+    // The plain solve reports it and keeps the line.
+    s.add_constraint(Constraint::Coincident { a, b }).unwrap();
+    let r = s.solve();
+    assert_eq!(r.collapse, Some(Collapse::Shrunk(l)));
+    assert!(r.restored && !r.ok());
+    assert!(s.point(a).unwrap().distance(s.point(b).unwrap()) > 9.9);
+}
+
+#[test]
+fn a_drag_out_of_reach_keeps_the_lengths() {
+    // Case f of the plan: an arm of two lines of 30 mm. A drag to 200 mm
+    // failed and left the lengths 45 mm wrong.
+    let mut s = Sketch::new();
+    let a = s.add_point(p(0.0, 0.0));
+    let b = s.add_point(p(21.213, -21.213));
+    let c = s.add_point(p(42.426, 0.0));
+    let l1 = s.add_line_between(a, b).unwrap();
+    let l2 = s.add_line_between(b, c).unwrap();
+    s.add_constraint(Constraint::Fix {
+        point: a,
+        at: p(0.0, 0.0),
+    })
+    .unwrap();
+    s.add_constraint(Constraint::Length { line: l1, mm: 30.0 }).unwrap();
+    s.add_constraint(Constraint::Length { line: l2, mm: 30.0 }).unwrap();
+    assert!(s.solve().ok());
+    let before = s.clone();
+    let r = s.drag(c, p(200.0, 0.0));
+    assert!(s.untrue().is_empty(), "the lengths stay true: {r:?}");
+    if !r.ok() {
+        assert!(r.restored);
+        assert_eq!(s, before, "a drag that does not solve changes nothing");
+    }
+    // The next drag keeps the elbow on its side.
+    assert!(s.drag(c, p(42.0, 0.0)).ok());
+    assert!(s.point(b).unwrap().y < 0.0);
+}
+
+#[test]
+fn an_old_conflict_does_not_refuse_other_changes() {
+    // A sketch from a file with a conflict (lengths of 10, 10 and 30 mm),
+    // and a free line apart from it.
+    let (mut s, l) = triangle_of_tens();
+    let id = s.add_constraint(Constraint::Length { line: l[2], mm: 30.0 }).unwrap();
+    let other = s.add_line(p(50.0, 0.0), p(60.0, 3.0));
+    let before = s.clone();
+    let mut work = s.clone();
+    work.add_constraint(Constraint::Horizontal { line: other }).unwrap();
+    let r = work.solve_change(&before).expect("the free line can be horizontal");
+    assert!(!r.converged, "the old conflict stays");
+    assert_eq!(work.untrue(), vec![id]);
+    let Some(Shape::Line { a, b }) = work.shape(other) else {
+        unreachable!()
+    };
+    assert!((a.y - b.y).abs() < 1e-9);
 }

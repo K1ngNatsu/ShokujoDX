@@ -92,7 +92,10 @@ impl AppState {
     }
 
     /// Changes the open sketch and solves it: one undo step (with `merge`,
-    /// the changes of one drag are one step).
+    /// the changes of one drag are one step). A change that does not
+    /// solve is refused (ADR 0225): the sketch does not change, the
+    /// history gets no step, the message says why, and the result is
+    /// `None`.
     pub fn edit_sketch<R>(
         &mut self,
         label: &str,
@@ -100,18 +103,19 @@ impl AppState {
         f: impl FnOnce(&mut Sketch) -> R,
     ) -> Option<R> {
         let id = self.sketch.as_ref()?.object;
-        self.sketch_of(id)?;
-        let mut out = None;
+        let before = self.sketch_of(id)?.sketch().clone();
+        let mut work = before.clone();
+        let out = f(&mut work);
+        if let Err(why) = work.solve_change(&before) {
+            self.refuse_sketch_change(&why);
+            return None;
+        }
         let mut lost = 0;
         let run = |d: &mut emb_model::Design| {
             if let Some(o) = d.object_mut(id)
                 && let ObjectKind::Sketch(s) = &mut o.kind
             {
-                out = Some(s.edit(|sk| {
-                    let r = f(sk);
-                    sk.solve();
-                    r
-                }));
+                s.edit(|sk| *sk = work);
             }
             // The objects made from the sketch follow it (ADR 0076).
             lost = d.refresh_sketch_links(id);
@@ -121,7 +125,13 @@ impl AppState {
             None => self.doc.edit(label, run),
         }
         self.warn_lost(lost);
-        out
+        Some(out)
+    }
+
+    /// The message of a change of the sketch that the program refused
+    /// (ADR 0225).
+    pub(super) fn refuse_sketch_change(&mut self, why: &emb_sketch::Refusal) {
+        self.message = refusal_text(self.settings.units, why);
     }
 
     /// The message after a change of the sketch that took the region or
@@ -143,7 +153,16 @@ impl AppState {
         {
             return Some(a);
         }
-        let a = self.sketch_obj()?.sketch().analyze();
+        let sk = self.sketch_obj()?.sketch();
+        let mut a = sk.analyze();
+        // The sketch is as its last solve left it: a constraint that is
+        // not true is in conflict, also where its row adds rank (a sketch
+        // of an older file; ADR 0225).
+        for id in sk.untrue() {
+            if !a.conflicting.contains(&id) {
+                a.conflicting.push(id);
+            }
+        }
         if let Some(e) = &mut self.sketch {
             e.analysis = Some((state, a.clone()));
         }

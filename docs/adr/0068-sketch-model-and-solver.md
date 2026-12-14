@@ -8,7 +8,9 @@ Sketch mode (P14) needs lines, arcs and circles that keep geometric
 constraints and dimensions while the user drags them and changes values.
 Open-source solvers (the solvers of FreeCAD and SolveSpace) are C++, so
 the program cannot call them (rule 9). The methods are textbook numerical
-methods; we write our own in Rust and port no code.
+methods; we write our own in Rust and port no code. (Since ADR 0225,
+some checks round the solver are ports from SolidCraft, a CAD program in
+Rust under MIT OR Apache-2.0; each port has a header with its source.)
 
 ## Decision
 

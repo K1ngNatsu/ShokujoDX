@@ -142,6 +142,10 @@ says what to click.
 A mark next to the part shows each constraint (H, V, //, ⊥, T, =, ◎, M,
 O, S, F). Select a mark and push Delete to remove the constraint.
 
+If a new constraint cannot be true with the others, the program does not
+add it: the sketch does not change, and the message lists the constraints
+that cannot all be true. The same applies to all changes of the sketch.
+
 ## Dimensions
 
 Click **Dimension**. The dimension that your next click makes shows as a
@@ -177,6 +181,10 @@ is in the units of the program, which you set in Options or in the
 Properties panel of the sketch (mm or in). A double-click on a dimension
 changes it again. The Properties panel lists all constraints and dimensions, with
 **Change** for a value and ✕ to remove.
+
+If the sketch cannot have the new value, the value does not change, and
+the message lists the constraints that cannot all be true. Change one of
+them first, or remove it.
 
 ## Parameters
 
@@ -222,8 +230,8 @@ sketch and its objects at that size.
 
 - **Blue**: the part can still move.
 - **Green**: the part is fixed: nothing can move it.
-- **Red**: a constraint conflicts with the others. Remove it, or change a
-  value.
+- **Red**: a constraint conflicts with the others (a sketch of an older
+  version can have it). Remove it, or use Relax.
 - **Gray** marks: constraints that repeat others.
 
 The status line gives the number of free motions. A sketch is fully
@@ -293,8 +301,8 @@ but their places are free.
 
 ## Relax
 
-When constraints conflict (red), **Relax** removes them, dimensions
-first, until no conflict is left. The message and the Properties panel
+When constraints conflict (red, in a sketch of an older version),
+**Relax** removes them, dimensions first, until no conflict is left. The message and the Properties panel
 list what it removed. Undo brings them back.
 
 ## Automatic dimensions
@@ -364,3 +372,5 @@ back the change and the new objects in one step.
 
 With **Select**, drag a point or a line: the sketch moves with it and the
 constraints stay true. Drag the edge of a circle to change its size.
+Where the constraints do not let the part go further, it stops, and the
+message says so.

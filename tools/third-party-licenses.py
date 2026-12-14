@@ -6,7 +6,8 @@
 # For each crate: its name, version, license and authors, and the license
 # files of the crate (the same text is written only once). The crates that
 # have no license file of their own use the standard text at the end.
-# The end also has the bundled data: the embroidery fonts and the thread
+# The end also has the code that the program ports from other projects
+# (`PORTED`), and the bundled data: the embroidery fonts and the thread
 # color charts, with their sources.
 #
 # Use:  python tools/third-party-licenses.py   (after a change of Cargo.lock;
@@ -97,6 +98,64 @@ def bundled_data_lines():
     return lines
 
 
+# Code that the program ports from other open-source projects, with its
+# license notice (rule 4 of the spec: each ported function also has a
+# header with its source file and commit). Ink/Stitch (GPL-3.0) and
+# pyembroidery (MIT) are named in the headers of their ports.
+PORTED = [
+    {
+        "name": "SolidCraft",
+        "url": "https://github.com/tangency-labs/solidcraft",
+        "commit": "614710fde88ceef857150bfd9dd4f3b49eb6ce0f",
+        "license": "MIT OR Apache-2.0 (used under the MIT License)",
+        "files": [
+            "crates/sketch/src/solver.rs",
+            "crates/engine/src/cmd/sketch.rs",
+            "crates/engine/tests/unit/cmd/sketch_fuzz_tests.rs",
+        ],
+        "into": "crates/emb-sketch (the layers round the sketch solver; ADR 0224 and later)",
+        "notice": """MIT License
+
+Copyright (c) 2026 SolidCraft contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.""",
+    },
+]
+
+
+def ported_code_lines():
+    lines = ["Ported code", "===========", ""]
+    lines.append("Parts of the program are ports of functions of these projects. The")
+    lines.append("ported code is in our own words and has a header with its source file")
+    lines.append("and commit.")
+    for p in PORTED:
+        lines.append("")
+        lines.append(f"{p['name']}, {p['url']}")
+        lines.append(f"Commit: {p['commit']}")
+        lines.append(f"License: {p['license']}")
+        lines.append(f"Into: {p['into']}")
+        lines.append("Source files: " + ", ".join(p["files"]))
+        lines.append("")
+        lines.append(p["notice"])
+    return lines
+
+
 def main():
     meta = json.loads(subprocess.run(["cargo", "metadata", "--format-version", "1", "--locked"],
                                      cwd=ROOT, capture_output=True, check=True).stdout)
@@ -131,6 +190,8 @@ def main():
                 o.write("\n\n" + "-" * 72 + "\n")
                 o.write(f"Standard text of {spdx}, for the crates with no license file of their own\n\n")
                 o.write(t + "\n")
+        o.write("\n\n" + "-" * 72 + "\n\n")
+        o.write("\n".join(ported_code_lines()) + "\n")
         o.write("\n\n" + "-" * 72 + "\n\n")
         o.write("\n".join(bundled_data_lines()) + "\n")
     print(f"wrote {OUT}: {len(pkgs)} crates, {len(texts)} license texts")

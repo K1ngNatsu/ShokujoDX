@@ -1465,18 +1465,26 @@ impl Sketch {
     pub fn relax(&mut self) -> Vec<Constraint> {
         let mut removed = Vec::new();
         for _ in 0..64 {
-            self.solve();
-            let a = self.analyze();
-            if a.conflicting.is_empty() {
+            let r = self.solve();
+            let mut conflicting = self.analyze().conflicting;
+            // After a solve that failed, the constraints that are not true
+            // conflict too, also where their rows add rank (ADR 0225).
+            if !r.ok() {
+                for id in self.untrue() {
+                    if !conflicting.contains(&id) {
+                        conflicting.push(id);
+                    }
+                }
+            }
+            if conflicting.is_empty() {
                 break;
             }
-            let dims: Vec<ConstraintId> = a
-                .conflicting
+            let dims: Vec<ConstraintId> = conflicting
                 .iter()
                 .copied()
                 .filter(|id| self.constraint(*id).is_some_and(|c| c.is_dimension()))
                 .collect();
-            let take = if dims.is_empty() { a.conflicting } else { dims };
+            let take = if dims.is_empty() { conflicting } else { dims };
             for id in take {
                 if let Some(c) = self.constraint(id).copied() {
                     removed.push(c);

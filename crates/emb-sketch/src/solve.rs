@@ -6,8 +6,13 @@
 //! line search; λ goes up when a step does not make the error smaller. The smallest step keeps
 //! a sketch with free motions near to where it is; a large weight keeps a
 //! dragged point near to the pointer.
+//!
+//! A group that does not solve gets back its values from before the
+//! solve, and so does a group that the solve makes a curve a point in or
+//! moves very far (ADR 0225). [`Sketch::solve_change`] refuses a change
+//! that makes a true constraint untrue.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use emb_geom::Point;
 
@@ -24,19 +29,99 @@ const MAX_STEPS: usize = 500;
 /// The weight of the variables of a dragged point.
 const DRAG_WEIGHT: f64 = 1e4;
 /// A constraint whose equation is larger than this after the solution is
-/// in conflict.
-const CONFLICT: f64 = 1e-6;
+/// in conflict (it is not true).
+pub const CONFLICT: f64 = 1e-6;
+
+// A group stops when it stalls far from a solution: over the last
+// `STALL_STEPS` steps its sum of squares went down by at most
+// `STALL_DECREASE` of itself, and its largest equation is more than
+// `STALL_ERROR` (mm). Such a group is in a valley of constraints that
+// conflict, and it would go on to `MAX_STEPS`. Ported from SolidCraft
+// (MIT OR Apache-2.0), `crates/sketch/src/solver.rs` (`STALL_ITERS`,
+// `STALL_DECREASE`, `STALL_RESIDUAL` and their use in `lm_run_with`), at
+// commit 614710fde88ceef857150bfd9dd4f3b49eb6ce0f. Changed: it applies to
+// each solve (a solve that fails changes nothing here, so its last values
+// are not kept), and it counts the Newton steps of our solver.
+const STALL_STEPS: usize = 20;
+const STALL_DECREASE: f64 = 1e-5;
+const STALL_ERROR: f64 = 1e-4;
+
+// A solve that makes a line or a radius of `SHRINK_FROM` mm or more less
+// than `SHRINK_TO` mm made a curve a point; one that moves a point more
+// than `FLUNG` times the size of the sketch (with its largest value) threw
+// it to a far solution. Both fail. Ported from SolidCraft (MIT OR Apache-2.0),
+// `crates/engine/src/cmd/sketch.rs` (`shrank_to_point`, `shrunk`, `FLUNG`,
+// `flung`), at commit 614710fde88ceef857150bfd9dd4f3b49eb6ce0f. Changed:
+// the check is for each group of the solve, and the groups that it finds
+// get back their values.
+const SHRINK_FROM: f64 = 1e-3;
+const SHRINK_TO: f64 = 1e-5;
+const FLUNG: f64 = 1000.0;
+
+/// True if an equation of value `v` is not true (larger than
+/// [`CONFLICT`], or not a number).
+fn is_untrue(v: f64) -> bool {
+    v.is_nan() || v.abs() > CONFLICT
+}
+
+/// What made a solve fail although its equations can be true.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Collapse {
+    /// The solve made this line, circle or arc a point.
+    Shrunk(CurveId),
+    /// The solve moved points more than 1,000 times the size of the sketch.
+    Flung,
+}
 
 /// The result of a solution.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SolveReport {
     /// True if all the equations are true.
     pub converged: bool,
-    /// The largest equation after the solution, in mm (or radians for an
-    /// angle, or the sine of an angle for parallel and perpendicular).
+    /// The largest equation where the solution stopped, in mm (or radians
+    /// for an angle, or the sine of an angle for parallel and
+    /// perpendicular).
     pub max_error: f64,
     /// The most Newton steps of a group.
     pub steps: usize,
+    /// The constraints that were not true where a group that did not
+    /// solve stopped (before its values went back).
+    pub failing: Vec<ConstraintId>,
+    /// True if a group got back its values from before the solve: it did
+    /// not solve, or the solve made a curve a point or moved points very
+    /// far.
+    pub restored: bool,
+    /// The solve made a curve a point or moved points very far.
+    pub collapse: Option<Collapse>,
+}
+
+impl SolveReport {
+    fn solved() -> SolveReport {
+        SolveReport {
+            converged: true,
+            max_error: 0.0,
+            steps: 0,
+            failing: Vec::new(),
+            restored: false,
+            collapse: None,
+        }
+    }
+
+    /// True if all the equations are true and nothing collapsed.
+    pub fn ok(&self) -> bool {
+        self.converged && self.collapse.is_none()
+    }
+}
+
+/// Why the program refuses a change of a sketch (ADR 0225).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Refusal {
+    /// These constraints cannot all be true: the constraints that the
+    /// change made untrue, then the others that were not true where the
+    /// solve stopped. Some can be new (not in the sketch before).
+    Conflict(Vec<(ConstraintId, crate::Constraint)>),
+    /// The solve made a curve a point or moved points very far.
+    Collapse(Collapse),
 }
 
 /// The free motions of a sketch and its bad constraints.
@@ -131,11 +216,21 @@ fn solve_group(eqs: &[&Equation], vars: &[usize], x: &mut [f64], weight: &dyn Fn
     let eval = |x: &[f64]| -> Vec<f64> { eqs.iter().map(|e| (e.f)(x)).collect() };
     let mut f = eval(x);
     let mut lambda = 1e-12;
+    // The sum of squares at each step, for the stall test.
+    let mut costs: Vec<f64> = Vec::new();
     for step in 0..MAX_STEPS {
         let err = max_abs(&f);
         if err < TOLERANCE {
             return (true, err, step);
         }
+        let cost = sum_sq(&f);
+        if let Some(&earlier) = step.checked_sub(STALL_STEPS).and_then(|k| costs.get(k))
+            && err > STALL_ERROR
+            && earlier - cost <= STALL_DECREASE * earlier
+        {
+            return (false, err, step);
+        }
+        costs.push(cost);
         // The sparse Jacobian, with local variable numbers.
         let jac: Vec<Vec<(usize, f64)>> = eqs
             .iter()
@@ -218,11 +313,106 @@ fn solve_group(eqs: &[&Equation], vars: &[usize], x: &mut [f64], weight: &dyn Fn
     (err < TOLERANCE, err, MAX_STEPS)
 }
 
+/// The first curve that the solve from `start` to `x` made a point, or a
+/// point that it moved very far (see `SHRINK_FROM` and `FLUNG`), with the
+/// variables of that curve or point.
+fn collapse(sk: &Sketch, layout: &Layout, start: &[f64], x: &[f64]) -> Option<(Collapse, Vec<usize>)> {
+    let pos = |v: &[f64], p: PointId| layout.point(p).map(|i| (Point::new(v[i], v[i + 1]), i));
+    for c in &sk.curves {
+        let (before, after, vars) = match c.geometry {
+            crate::Geometry::Line { a, b } => {
+                let (Some((a0, ia)), Some((b0, ib)), Some((a1, _)), Some((b1, _))) =
+                    (pos(start, a), pos(start, b), pos(x, a), pos(x, b))
+                else {
+                    continue;
+                };
+                (a0.distance(b0), a1.distance(b1), vec![ia, ia + 1, ib, ib + 1])
+            }
+            crate::Geometry::Circle { .. } | crate::Geometry::Arc { .. } => {
+                let Some(i) = layout.radius_var(c.id) else { continue };
+                (start[i].abs(), x[i].abs(), vec![i])
+            }
+            crate::Geometry::Bezier { .. } => continue,
+        };
+        if before >= SHRINK_FROM && (after < SHRINK_TO || after.is_nan()) {
+            return Some((Collapse::Shrunk(c.id), vars));
+        }
+    }
+    let bbox = emb_geom::BBox::from_points(sk.points.iter().filter_map(|p| pos(start, p.id).map(|(q, _)| q)));
+    let extent = bbox.map_or(0.0, |b| b.min.distance(b.max));
+    let longest = sk
+        .constraints
+        .iter()
+        .filter(|c| !c.driven)
+        .filter_map(|c| c.constraint.value())
+        .map(f64::abs)
+        .filter(|v| v.is_finite())
+        .fold(0.0, f64::max);
+    let reach = FLUNG * (extent + longest).max(1.0);
+    for p in &sk.points {
+        if let (Some((a, i)), Some((b, _))) = (pos(start, p.id), pos(x, p.id))
+            && (a.distance(b) > reach || a.distance(b).is_nan())
+        {
+            return Some((Collapse::Flung, vec![i, i + 1]));
+        }
+    }
+    None
+}
+
 impl Sketch {
     /// Moves the points and radii so that the constraints are true, with
-    /// the smallest change.
+    /// the smallest change. A group of constraints that does not solve, or
+    /// that the solve makes a curve a point in or moves very far, gets back
+    /// its values (see [`SolveReport`]).
     pub fn solve(&mut self) -> SolveReport {
         self.solve_weighted(&[])
+    }
+
+    /// Solves the sketch after a change from `before` (ADR 0225). The
+    /// change is refused if the solve makes a curve a point or moves
+    /// points very far, or if a constraint is not true after it that was
+    /// true in `before` (or is new): then the sketch is `before` again, and
+    /// the result says why. Constraints that were not true in `before` (a
+    /// sketch of an older file with a conflict) do not refuse a change.
+    pub fn solve_change(&mut self, before: &Sketch) -> Result<SolveReport, Refusal> {
+        let was: BTreeSet<ConstraintId> = before.untrue().into_iter().collect();
+        let r = self.solve();
+        if let Some(c) = r.collapse {
+            *self = before.clone();
+            return Err(Refusal::Collapse(c));
+        }
+        let mut names: Vec<ConstraintId> = self.untrue().into_iter().filter(|c| !was.contains(c)).collect();
+        if names.is_empty() {
+            return Ok(r);
+        }
+        for c in &r.failing {
+            if !names.contains(c) && !was.contains(c) {
+                names.push(*c);
+            }
+        }
+        let list = names
+            .iter()
+            .filter_map(|id| self.constraint(*id).map(|c| (*id, *c)))
+            .collect();
+        *self = before.clone();
+        Err(Refusal::Conflict(list))
+    }
+
+    /// The constraints that are not true where the sketch is now: an
+    /// equation larger than [`CONFLICT`]. Driven dimensions are not
+    /// equations.
+    pub fn untrue(&self) -> Vec<ConstraintId> {
+        let layout = Layout::of(self);
+        let mut out: Vec<ConstraintId> = Vec::new();
+        for e in equations(self, &layout) {
+            if let Some(id) = e.owner
+                && is_untrue((e.f)(&layout.x))
+                && !out.contains(&id)
+            {
+                out.push(id);
+            }
+        }
+        out
     }
 
     /// Moves point `point` to `to` and solves, with the point as near to
@@ -234,7 +424,8 @@ impl Sketch {
     }
 
     /// As [`Sketch::drag`] for more points at a time (for example the two
-    /// ends of a line that moves).
+    /// ends of a line that moves). If no solve succeeds, the sketch stays
+    /// as it was (`restored`).
     pub fn drag_points(&mut self, moves: &[(PointId, Point)]) -> SolveReport {
         let moves: Vec<(PointId, Point)> = moves
             .iter()
@@ -244,6 +435,7 @@ impl Sketch {
         if moves.is_empty() {
             return self.solve();
         }
+        let start = self.clone();
         let mut held = self.clone();
         let n = held.constraints.len();
         for &(point, to) in &moves {
@@ -251,7 +443,7 @@ impl Sketch {
             let _ = held.add_constraint(crate::Constraint::Fix { point, at: to });
         }
         let r = held.solve();
-        if r.converged {
+        if r.ok() {
             held.constraints.truncate(n);
             held.next_id = self.next_id;
             *self = held;
@@ -261,37 +453,88 @@ impl Sketch {
             self.set_point(point, to);
         }
         let heavy: Vec<PointId> = moves.iter().map(|(p, _)| *p).collect();
-        self.solve_weighted(&heavy)
+        let mut r = self.solve_weighted(&heavy);
+        if !r.ok() {
+            *self = start;
+            r.restored = true;
+        }
+        r
     }
 
     fn solve_weighted(&mut self, heavy: &[PointId]) -> SolveReport {
         let layout = Layout::of(self);
         let eqs = equations(self, &layout);
-        let mut x = layout.x.clone();
+        let start = layout.x.clone();
+        let mut x = start.clone();
         let heavy_vars: Vec<usize> = heavy
             .iter()
             .filter_map(|p| layout.point(*p))
             .flat_map(|i| [i, i + 1])
             .collect();
         let weight = |v: usize| if heavy_vars.contains(&v) { DRAG_WEIGHT } else { 1.0 };
-        let mut report = SolveReport {
-            converged: true,
-            max_error: 0.0,
-            steps: 0,
-        };
-        for (eq_ids, vars) in groups(&eqs, x.len()) {
+        let mut report = SolveReport::solved();
+        let all = groups(&eqs, x.len());
+        let is_radius = |v: usize| matches!(layout.vars[v], Var::Radius(_));
+        for (eq_ids, vars) in &all {
             let group: Vec<&Equation> = eq_ids.iter().map(|k| &eqs[*k]).collect();
-            let (ok, err, steps) = solve_group(&group, &vars, &mut x, &weight);
-            report.converged &= ok;
-            report.max_error = report.max_error.max(err);
+            let (mut ok, mut err, mut steps) = solve_group(&group, vars, &mut x, &weight);
+            // A radius below 0 solves the equations, but not the sketch (a
+            // circle with a radius of −1 mm that touches another is inside
+            // it). From the radius above 0 the group solves again once,
+            // else it did not solve (ADR 0225).
+            let negative: Vec<usize> = vars.iter().copied().filter(|v| is_radius(*v) && x[*v] < 0.0).collect();
+            if ok && !negative.is_empty() {
+                for v in &negative {
+                    x[*v] = -x[*v];
+                }
+                let (ok2, err2, steps2) = solve_group(&group, vars, &mut x, &weight);
+                ok = ok2 && vars.iter().all(|v| !is_radius(*v) || x[*v] > 0.0);
+                err = err2;
+                steps += steps2;
+            }
+            let finite = vars.iter().all(|v| x[*v].is_finite());
             report.steps = report.steps.max(steps);
-        }
-        if x.iter().all(|v| v.is_finite()) {
-            layout.write_back(&x, self);
-            self.update_driven();
-        } else {
+            report.max_error = report.max_error.max(if finite { err } else { f64::INFINITY });
+            if ok && finite {
+                continue;
+            }
+            // The group did not solve: the constraints that are not true
+            // where it stopped, then its values go back.
             report.converged = false;
+            for k in eq_ids {
+                let e = &eqs[*k];
+                if let Some(id) = e.owner
+                    && is_untrue((e.f)(&x))
+                    && !report.failing.contains(&id)
+                {
+                    report.failing.push(id);
+                }
+            }
+            for v in vars {
+                x[*v] = start[*v];
+            }
+            report.restored = true;
         }
+        // A group that made a curve a point or moved points very far gets
+        // back its values too (a few times at most: each time one group).
+        for _ in 0..8 {
+            let Some((c, bad)) = collapse(self, &layout, &start, &x) else {
+                break;
+            };
+            report.collapse.get_or_insert(c);
+            report.converged = false;
+            report.restored = true;
+            for (_, vars) in all.iter().filter(|(_, vars)| vars.iter().any(|v| bad.contains(v))) {
+                for v in vars {
+                    x[*v] = start[*v];
+                }
+            }
+            for v in bad {
+                x[v] = start[v];
+            }
+        }
+        layout.write_back(&x, self);
+        self.update_driven();
         report
     }
 

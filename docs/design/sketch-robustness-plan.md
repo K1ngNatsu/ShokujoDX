@@ -117,11 +117,22 @@ with an equation that is not true. The chain drag is the test
 | After | Not solved | Shape changed | Folds not refused | Flung or shrunk | Parts shown fixed that move | Converged, not true | Chain drag (ms) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Milestone 1 | 6,845 | 5,997 | 830 | 898 | 366 | 3 | 8.2 |
+| Milestone 2 | 5,570 refused | 3 | 837 | 369 refused | 571 | 0 | 10.8 |
 
 Milestone 1: the engine refused 36,119 commands (an error, no change);
 the probe took 840 s. The families made 2,304 value edits: all solved,
 none turned over. The cases: a, c, e, f and g as in the table of
 measures.
+
+Milestone 2: the probe took 473 s (a failed solve stops when it
+stalls). The steps that do not solve are refused, and the sketch stays
+as it was; the 3 left in "Shape changed" are steps where a constraint
+that was not true before stays not true and the other groups solve. 8
+edits (not solves) made a curve shorter than 0.00001 mm: a trim at a
+crossing very near the end of a line (an open point). More parts show
+fixed that move (571) because more steps are kept. Case c: the shape is
+kept; case f: the lengths stay exact and the hand stays where it was
+(Milestone 6 moves it to the edge of its reach).
 
 ## Risks
 

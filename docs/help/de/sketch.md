@@ -160,6 +160,11 @@ Eine Markierung neben dem Teil zeigt jede Bedingung (H, V, //, ⊥, T, =, ◎,
 M, O, S, F). Wählen Sie eine Markierung aus und drücken Sie Entf, um die
 Bedingung zu entfernen.
 
+Wenn eine neue Bedingung mit den anderen nicht erfüllt sein kann, fügt das
+Programm sie nicht hinzu: Die Skizze ändert sich nicht, und die Meldung
+listet die Bedingungen auf, die nicht alle erfüllt sein können. Dasselbe
+gilt für alle Änderungen der Skizze.
+
 ## Maße
 
 Klicken Sie auf **Maß**. Das Maß, das Ihr nächster Klick erstellt, zeigt
@@ -200,6 +205,10 @@ oder im Bereich Eigenschaften der Skizze festlegen (mm oder in). Ein
 Doppelklick auf ein Maß ändert es wieder. Der Bereich Eigenschaften listet
 alle Bedingungen und Maße auf, mit **Ändern** für einen Wert und ✕ zum
 Entfernen.
+
+Wenn die Skizze den neuen Wert nicht haben kann, ändert sich der Wert
+nicht, und die Meldung listet die Bedingungen auf, die nicht alle erfüllt
+sein können. Ändern Sie zuerst eine von ihnen, oder entfernen Sie sie.
 
 ## Parameter
 
@@ -248,8 +257,9 @@ dann die Skizze und ihre Objekte in dieser Größe.
 
 - **Blau**: Der Teil kann sich noch bewegen.
 - **Grün**: Der Teil ist fest: Nichts kann ihn bewegen.
-- **Rot**: Eine Bedingung steht im Konflikt mit den anderen. Entfernen Sie
-  sie, oder ändern Sie einen Wert.
+- **Rot**: Eine Bedingung steht im Konflikt mit den anderen (eine Skizze
+  einer älteren Version kann das haben). Entfernen Sie sie, oder verwenden
+  Sie Entspannen.
 - **Graue** Markierungen: Bedingungen, die andere wiederholen.
 
 Die Statuszeile gibt die Zahl der freien Bewegungen an. Eine Skizze ist
@@ -327,7 +337,8 @@ aber ihre Stellen sind frei.
 
 ## Entspannen
 
-Wenn Bedingungen im Konflikt stehen (rot), entfernt **Entspannen** sie,
+Wenn Bedingungen im Konflikt stehen (rot, in einer Skizze einer älteren
+Version), entfernt **Entspannen** sie,
 Maße zuerst, bis kein Konflikt übrig ist. Die Meldung und der Bereich
 Eigenschaften listen auf, was es entfernt hat. Rückgängig bringt sie
 zurück.
@@ -411,4 +422,5 @@ Objekte in einem Schritt zurück.
 
 Ziehen Sie mit **Auswählen** einen Punkt oder eine Linie: Die Skizze
 bewegt sich mit, und die Bedingungen bleiben erfüllt. Ziehen Sie den Rand
-eines Kreises, um seine Größe zu ändern.
+eines Kreises, um seine Größe zu ändern. Wo die Bedingungen den Teil nicht
+weiter lassen, bleibt er stehen, und die Meldung sagt es.

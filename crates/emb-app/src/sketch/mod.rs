@@ -303,6 +303,29 @@ impl Default for EditValues {
 }
 
 /// The text of a refused edit, for the message line.
+/// The message of a change of the sketch that the program refused
+/// (ADR 0225).
+pub(super) fn refusal_text(units: crate::workspace::Units, why: &emb_sketch::Refusal) -> String {
+    match why {
+        emb_sketch::Refusal::Conflict(list) => {
+            let mut names: Vec<String> = list.iter().take(6).map(|(_, c)| constraint_text(units, c)).collect();
+            if list.len() > 6 {
+                names.push(fill("{} more", &[&(list.len() - 6)]));
+            }
+            fill(
+                "Not changed: these constraints cannot all be true: {}.",
+                &[&names.join(", ")],
+            )
+        }
+        emb_sketch::Refusal::Collapse(emb_sketch::Collapse::Shrunk(_)) => {
+            tr("Not changed: the constraints would make a curve a point.").to_string()
+        }
+        emb_sketch::Refusal::Collapse(emb_sketch::Collapse::Flung) => {
+            tr("Not changed: the constraints have no solution near this shape.").to_string()
+        }
+    }
+}
+
 fn edit_message(e: &EditError) -> String {
     match e {
         EditError::Refused(why) => tr(why).to_string(),

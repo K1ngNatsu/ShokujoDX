@@ -6,33 +6,34 @@ use super::*;
 
 impl AppState {
     /// Changes the open sketch with an edit that can be refused: one undo
-    /// step if it is done, none if it is refused.
+    /// step if it is done, none if it is refused. An edit that does not
+    /// solve is refused too (ADR 0225): the message says why, and the
+    /// result is `None`.
     pub(super) fn try_edit_sketch<R>(
         &mut self,
         label: &str,
         f: impl FnOnce(&mut Sketch) -> Result<R, EditError>,
     ) -> Option<Result<R, EditError>> {
         let id = self.sketch.as_ref()?.object;
-        self.sketch_of(id)?;
+        let before = self.sketch_of(id)?.sketch().clone();
+        let mut work = before.clone();
+        let out = match f(&mut work) {
+            Ok(v) => v,
+            Err(e) => return Some(Err(e)),
+        };
+        if let Err(why) = work.solve_change(&before) {
+            self.refuse_sketch_change(&why);
+            return None;
+        }
         let mut lost = 0;
-        let out = self.doc.try_edit(label, |d| {
-            let Some(ObjectKind::Sketch(s)) = d.object_mut(id).map(|o| &mut o.kind) else {
-                return Err(EditError::Missing);
-            };
-            let r = s.edit(|sk| {
-                let r = f(sk);
-                if r.is_ok() {
-                    sk.solve();
-                }
-                r
-            });
-            if r.is_ok() {
-                lost = d.refresh_sketch_links(id);
+        self.doc.edit(label, |d| {
+            if let Some(ObjectKind::Sketch(s)) = d.object_mut(id).map(|o| &mut o.kind) {
+                s.edit(|sk| *sk = work);
             }
-            r
+            lost = d.refresh_sketch_links(id);
         });
         self.warn_lost(lost);
-        Some(out)
+        Some(Ok(out))
     }
 
     /// Offset of `curves` at the distance of the panel: one undo step.
@@ -540,7 +541,7 @@ impl AppState {
                 sk.set_dimension_expr(id, text)
             });
             if let Err(e) = r {
-                self.message = expr_message(&e);
+                self.message = e;
             }
             return;
         }
@@ -567,15 +568,8 @@ impl AppState {
             sk.clear_dimension_expr(id);
             sk.set_value(id, v)
         });
-        match r {
-            Some(Err(e)) => self.message = e.to_string(),
-            _ => {
-                if let Some(a) = self.sketch_analysis()
-                    && a.conflicting.contains(&id)
-                {
-                    self.message = tr("This value conflicts with other constraints (red).").into();
-                }
-            }
+        if let Some(Err(e)) = r {
+            self.message = e.to_string();
         }
     }
 }

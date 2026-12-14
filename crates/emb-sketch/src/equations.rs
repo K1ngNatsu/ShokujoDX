@@ -52,6 +52,11 @@ impl Layout {
         self.point.get(&p).copied()
     }
 
+    /// The index of the radius of circle or arc `c`.
+    pub fn radius_var(&self, c: CurveId) -> Option<usize> {
+        self.radius.get(&c).copied()
+    }
+
     /// Writes the variables `x` back to the sketch. A radius stays positive.
     pub fn write_back(&self, x: &[f64], s: &mut Sketch) {
         for p in &mut s.points {
