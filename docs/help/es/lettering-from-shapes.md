@@ -48,6 +48,11 @@ de los trazos y busca un orden de bordado con pocos cortes.
   están las letras: los rasgos descendentes de g, p e y van debajo de
   ella, también en una palabra en la que la mayoría de las letras los
   tiene. Una coma debajo de la línea es una letra de la línea.
+- Las líneas se cosen una después de otra, desde arriba. Cada línea
+  después de la primera se cose desde su extremo más cercano al final de
+  la línea anterior. Así, una línea bajo una línea que termina a la
+  derecha se cose de derecha a izquierda, y la aguja no vuelve a cruzar
+  el logotipo.
 
 ## Cambiar las letras
 
@@ -59,6 +64,32 @@ sueltas. Las letras se quedan en su lugar en el logotipo.
 
 No tienen texto ni fuente, así que no puede escribir en ellas ni cambiar
 su fuente. La lista de objetos muestra «Letras desde formas».
+
+## Hacer las letras de nuevo
+
+Un diseño conserva las letras de la versión del programa que las hizo,
+así que borda igual después de una actualización. Una versión más nueva
+puede hacer mejores letras (por ejemplo, menos cortes entre las letras).
+Para obtenerlas, seleccione las letras y haga clic en **Letras > Hacer
+las letras de nuevo** (también en el menú contextual del objeto).
+
+- Las letras se quedan en su lugar, con sus ajustes y los cambios de
+  letras sueltas.
+- Una ventana pequeña muestra el progreso. Haga clic en **Parada** para
+  dejar las letras como están.
+- Si ninguna letra cambia y las líneas se cosen en el mismo orden, el
+  diseño no cambia.
+
+**Deshacer** devuelve las letras de antes.
+
+## Texto japonés
+
+El programa no sabe qué caracteres son las formas. Si el texto es
+japonés (kana y kanji), seleccione las letras y marque **Texto japonés**
+en Propiedades del objeto. El programa hace las letras de nuevo con los
+pasos de las letras japonesas: los extremos de los trazos se quedan
+dentro de las formas. Desmárquelo para volver a los pasos de las letras
+latinas. **Hacer las letras de nuevo** conserva la elección.
 
 ## Consejos
 

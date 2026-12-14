@@ -255,7 +255,10 @@ fn shapes_layout(l: &Lettering, src: &ShapesSource) -> (Vec<Letter>, Option<BBox
     let mut span: Option<BBox> = None;
     // The first and the last baseline.
     let mut lines: Option<(f64, f64)> = None;
-    for (i, shape) in shapes.letters.iter().enumerate() {
+    // In the order in which they sew: a line can sew from right to left
+    // (ADR 0221). Each letter keeps its index.
+    for i in shapes.sewing_order() {
+        let shape = &shapes.letters[i];
         let Some(b) = shape.bbox() else { continue };
         let edit = l.edit(i);
         let (mut parts, fixed, tuning) = letter_parts(l, src, &[(i as u32, 0.0, 0.0)], &text, edit, k);

@@ -45,6 +45,10 @@ strokes, and finds a sew order with few trims.
   letters sit on: the tails of g, p and y go under it, also in a word
   where most letters have tails. A comma under the line is a letter of
   the line.
+- The lines sew one after the other, from the top. Each line after the
+  first sews from its end that is nearer the end of the line before it.
+  Thus a line under a line that ends at the right sews from right to
+  left, and the needle does not go back across the logo.
 
 ## Change the lettering
 
@@ -56,6 +60,32 @@ where they are in the logo.
 
 It has no text and no font, so you cannot type in it or change its font.
 The object list shows "Lettering from shapes".
+
+## Make the letters again
+
+A design keeps the letters of the version of the program that made them,
+so it sews the same after an update. A newer version can make better
+letters (for example, fewer trims between the letters). To get them,
+select the lettering and click **Lettering > Make Letters Again** (also in
+the object menu).
+
+- The letters stay where they are, with their settings and the changes
+  of single letters.
+- A small window shows the progress. Click **Stop** to keep the letters
+  as they are.
+- If no letter changes and the lines sew in the same order, the design
+  does not change.
+
+**Undo** gives the letters of before back.
+
+## Japanese text
+
+The program does not know which characters the shapes are. If the text
+is Japanese (kana and kanji), select the lettering and select **Japanese
+text** in Object Properties. The program makes the letters again with
+the steps of Japanese letters: the ends of the strokes stay in the
+shapes. Clear it to go back to the steps of Latin letters.
+**Make Letters Again** keeps the choice.
 
 ## Tips
 

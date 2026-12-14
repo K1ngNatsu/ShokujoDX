@@ -357,7 +357,21 @@ pub struct ShapeLetters {
     /// size range).
     #[serde(default)]
     pub stroke_mm: f64,
+    /// The text is Japanese (ADR 0218): the engine makes the letters with
+    /// no tuning of the ends (as for the kana and kanji of a font, ADR
+    /// 0154) and with the split of bridges where it has fewer faults. The
+    /// user says it: shapes have no character.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub japanese: bool,
     pub letters: Vec<ShapeLetter>,
+    /// The order in which the letters sew, as indexes into `letters` (ADR
+    /// 0221): the lines in reading order, and each line after the first
+    /// from its end that is nearer the end of the line before, so a line
+    /// can sew from right to left (its letters are routed for it). Empty:
+    /// the order of `letters` (one line, or lettering of an earlier
+    /// version).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sew_order: Vec<usize>,
 }
 
 /// One letter of lettering from shapes, at the capital height of its
@@ -390,6 +404,24 @@ pub struct ShapeLetter {
 }
 
 impl ShapeLetters {
+    /// The letters in the order in which they sew (indexes into
+    /// `letters`): `sew_order` if it has each letter one time, else the
+    /// order of `letters`.
+    pub fn sewing_order(&self) -> Vec<usize> {
+        let n = self.letters.len();
+        let mut seen = vec![false; n];
+        let each_once = self.sew_order.len() == n
+            && self
+                .sew_order
+                .iter()
+                .all(|&i| i < n && !std::mem::replace(&mut seen[i], true));
+        if each_once {
+            self.sew_order.clone()
+        } else {
+            (0..n).collect()
+        }
+    }
+
     /// The points that a project file keeps (`project::out_of_range`): the
     /// place of each letter, the points of its outline and the corners of
     /// the box of its columns.
@@ -978,6 +1010,32 @@ mod tests {
     use emb_geom::Path;
 
     use super::*;
+
+    /// ADR 0221: the layout takes the sew order of lettering from shapes
+    /// only if it has each letter one time (a file can have any numbers).
+    #[test]
+    fn a_sew_order_with_each_letter_once_is_used() {
+        let letter = ShapeLetter {
+            at: Point::ZERO,
+            outline: Vec::new(),
+            baseline: 0.0,
+            columns: Vec::new(),
+            routed: false,
+            columns_cover: false,
+        };
+        let mut s = ShapeLetters {
+            height_mm: 10.0,
+            stroke_mm: 1.0,
+            japanese: false,
+            letters: vec![letter; 3],
+            sew_order: vec![0, 2, 1],
+        };
+        assert_eq!(s.sewing_order(), vec![0, 2, 1]);
+        for bad in [vec![], vec![0, 1], vec![0, 0, 1], vec![0, 1, 3]] {
+            s.sew_order = bad;
+            assert_eq!(s.sewing_order(), vec![0, 1, 2]);
+        }
+    }
     use crate::SatinGeometry;
 
     fn square(at: f64) -> ObjectKind {

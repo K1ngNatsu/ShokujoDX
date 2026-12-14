@@ -124,6 +124,8 @@ pub struct FoundGroup {
     pub height_mm: f64,
     /// The letters in reading order.
     pub letters: Vec<FoundLetter>,
+    /// The text is Japanese ([`ShapeLetters::japanese`], ADR 0218).
+    pub japanese: bool,
 }
 
 impl FoundGroup {
@@ -595,6 +597,7 @@ fn group(members: &[&Letter], small: &dyn Fn(&Letter) -> bool) -> Option<FoundGr
         origin,
         height_mm,
         letters,
+        japanese: false,
     })
 }
 
@@ -610,17 +613,112 @@ fn group(members: &[&Letter], small: &dyn Fn(&Letter) -> bool) -> Option<FoundGr
 /// The letters are routed again where a lead changes, at most
 /// [`JOIN_PASSES`] times; then the joins that are not made go.
 pub fn make_letters(groups: &[FoundGroup], stop: &AtomicBool, done: &AtomicUsize) -> Option<Vec<ShapeLetters>> {
-    let work: Vec<(usize, usize)> = groups
+    // The letters of each group in the order in which they sew: a line can
+    // sew from right to left (ADR 0221).
+    let sewings: Vec<Sewing> = groups.iter().map(sewing).collect();
+    let mut made = make_sewn(groups, &sewings, stop, done)?;
+    let mut sewings = sewings;
+    // A group with a line from right to left is made in reading order too,
+    // and keeps the order with fewer trims (the audit of 2026-12-14: the
+    // letters of a script font join to the right, and two lines of
+    // "minimum" got three more trims from right to left).
+    let back: Vec<usize> = (0..groups.len()).filter(|&g| sewings[g].is_back()).collect();
+    if !back.is_empty() {
+        let again: Vec<FoundGroup> = back.iter().map(|&g| groups[g].clone()).collect();
+        let plain: Vec<Sewing> = again.iter().map(Sewing::reading).collect();
+        let other = make_sewn(&again, &plain, stop, done)?;
+        for ((g, plain), other) in back.into_iter().zip(plain).zip(other) {
+            if trims(&other, &plain.order) < trims(&made[g], &sewings[g].order) {
+                made[g] = other;
+                sewings[g] = plain;
+            }
+        }
+    }
+    Some(
+        groups
+            .iter()
+            .zip(made)
+            .zip(sewings)
+            .map(|((g, made), sewn)| shape_letters_of(g, made, sewn))
+            .collect(),
+    )
+}
+
+/// The letters of `group` (made, in reading order) that sew in the order
+/// of `sewn`, as [`ShapeLetters`].
+fn shape_letters_of(group: &FoundGroup, made: Vec<Made>, sewn: Sewing) -> ShapeLetters {
+    let mut letters = Vec::with_capacity(made.len());
+    let mut widths = Vec::new();
+    for Made { letter, width, .. } in made {
+        if width > 0.0 {
+            widths.push(width);
+        }
+        letters.push(letter);
+    }
+    widths.sort_by(f64::total_cmp);
+    let in_reading_order = sewn.order.iter().enumerate().all(|(k, &i)| k == i);
+    ShapeLetters {
+        height_mm: group.height_mm,
+        japanese: group.japanese,
+        stroke_mm: widths.get(widths.len() / 2).copied().unwrap_or(0.0),
+        letters,
+        sew_order: if in_reading_order { Vec::new() } else { sewn.order },
+    }
+}
+
+/// The number of letters that [`make_letters`] makes for `groups`, for its
+/// count `done`: a group with a line from right to left is made two times.
+pub fn letters_to_make(groups: &[FoundGroup]) -> usize {
+    groups
+        .iter()
+        .map(|g| g.letters.len() * if sewing(g).is_back() { 2 } else { 1 })
+        .sum()
+}
+
+/// The trims of the letters `made` (in reading order) that sew in the
+/// order `order`: in a letter, where a part ends farther from the start of
+/// the next part than the default **Trim over**, and between letters that
+/// do not join.
+fn trims(made: &[Made], order: &[usize]) -> usize {
+    let reach = emb_model::lettering::TRIM_OVER_MM - JOIN_SLACK_MM;
+    let inside: usize = made
+        .iter()
+        .map(|m| {
+            m.letter
+                .columns
+                .windows(2)
+                .filter(|w| part_gap(&w[0], &w[1]).is_none_or(|g| g > reach))
+                .count()
+        })
+        .sum();
+    let between = order
+        .windows(2)
+        .filter(|w| !joined(&made[w[0]].letter, &made[w[1]].letter))
+        .count();
+    inside + between
+}
+
+/// The letters of `groups` with their columns, made in the order of
+/// `sewings` with the joins of each line, in reading order.
+fn make_sewn(
+    groups: &[FoundGroup],
+    sewings: &[Sewing],
+    stop: &AtomicBool,
+    done: &AtomicUsize,
+) -> Option<Vec<Vec<Made>>> {
+    let work: Vec<(usize, usize)> = sewings
         .iter()
         .enumerate()
-        .flat_map(|(g, x)| (0..x.letters.len()).map(move |i| (g, i)))
+        .flat_map(|(g, x)| x.order.iter().map(move |&i| (g, i)))
         .collect();
     // The joins of each letter of `work`, in its letter frame.
-    let mut joins: Vec<Joins> = groups.iter().flat_map(line_joins).collect();
+    let mut joins: Vec<Joins> = groups.iter().zip(sewings).flat_map(|(g, x)| line_joins(g, x)).collect();
     let letter_of = |k: usize| &groups[work[k].0].letters[work[k].1];
     let cap_of = |k: usize| groups[work[k].0].height_mm;
+    let japanese_of = |k: usize| groups[work[k].0].japanese;
+    let back_of = |k: usize| sewings[work[k].0].back[work[k].1];
     let mut made: Vec<Made> = on_threads(work.len(), stop, Some(done), |k| {
-        make_letter(letter_of(k), cap_of(k), &joins[k])
+        make_letter(letter_of(k), cap_of(k), &joins[k], japanese_of(k), back_of(k))
     })?;
     // A change of the joins of a letter routes its strokes again.
     let redo = |made: &mut [Made], joins: &[Joins], again: &[bool]| -> Option<bool> {
@@ -631,7 +729,14 @@ pub fn make_letters(groups: &[FoundGroup], stop: &AtomicBool, done: &AtomicUsize
         let kept: &[Made] = made;
         let letters = on_threads(which.len(), stop, None, |w| {
             let k = which[w];
-            letter_from(letter_of(k), cap_of(k), &kept[k].strokes, &joins[k])
+            letter_from(
+                letter_of(k),
+                cap_of(k),
+                &kept[k].strokes,
+                &joins[k],
+                japanese_of(k),
+                back_of(k),
+            )
         })?;
         for (k, letter) in which.into_iter().zip(letters) {
             made[k].letter = letter;
@@ -674,27 +779,110 @@ pub fn make_letters(groups: &[FoundGroup], stop: &AtomicBool, done: &AtomicUsize
             break;
         }
     }
-    let mut made = made.into_iter().map(Some);
-    groups
+    // Back in reading order: letter `i` of each group is letter `i` of its
+    // lettering.
+    let mut slots: Vec<Vec<Option<Made>>> = groups
         .iter()
-        .map(|g| {
-            let mut letters = Vec::with_capacity(g.letters.len());
-            let mut widths = Vec::new();
-            for _ in 0..g.letters.len() {
-                let Made { letter, width, .. } = made.next()??;
-                if width > 0.0 {
-                    widths.push(width);
-                }
-                letters.push(letter);
+        .map(|g| g.letters.iter().map(|_| None).collect())
+        .collect();
+    for (&(g, i), m) in work.iter().zip(made) {
+        slots[g][i] = Some(m);
+    }
+    slots.into_iter().map(|g| g.into_iter().collect()).collect()
+}
+
+/// The order in which the letters of a group sew (ADR 0221).
+#[derive(Debug, Clone, PartialEq)]
+struct Sewing {
+    /// The letters (indexes into `FoundGroup::letters`) in the order in
+    /// which they sew.
+    order: Vec<usize>,
+    /// The line of each letter (in reading order).
+    line: Vec<usize>,
+    /// For each letter of a line that sews from right to left, the advance
+    /// of its mirror image, in mm: from its right edge to the right edge of
+    /// the letter that sews after it on its line (`FoundLetter::advance`
+    /// mirrored). `None` for a line from left to right.
+    back: Vec<Option<f64>>,
+}
+
+impl Sewing {
+    /// The letters of `group` in reading order, each line from left to
+    /// right.
+    fn reading(group: &FoundGroup) -> Sewing {
+        let mut sewn = sewing(group);
+        sewn.order = (0..group.letters.len()).collect();
+        sewn.back = vec![None; group.letters.len()];
+        sewn
+    }
+
+    /// A line sews from right to left.
+    fn is_back(&self) -> bool {
+        self.back.iter().any(Option::is_some)
+    }
+}
+
+/// A line sews from right to left only if its right end is at least this
+/// much nearer the end of the line before than its left end, in mm.
+const BACK_GAIN_MM: f64 = 1.0;
+
+/// The order in which the letters of `group` sew (ADR 0221). The lines sew
+/// in reading order: the first line from left to right, and each next line
+/// from its end that is nearer the end of the line before (the right end
+/// by [`BACK_GAIN_MM`] at least). So after a line that ends at the right,
+/// a line under it sews from right to left, and the needle does not go
+/// back across the design. A letter is on the line of the letter before it
+/// (in reading order) if their baselines are at most [`SAME_LINE`] of the
+/// capital height apart, as in [`found_again`] (the lines of [`group`] are
+/// in reading order and each has one baseline; the audit of 2026-12-14:
+/// a test of the middles split a line at the two dots of a colon, whose
+/// middles were a rounding apart).
+fn sewing(group: &FoundGroup) -> Sewing {
+    let letters = &group.letters;
+    let n = letters.len();
+    let bbox = |l: &FoundLetter| BBox::from_points(l.rings.iter().flatten().map(|&p| p + l.at));
+    let base = |l: &FoundLetter| l.at.y + l.baseline;
+    let mut line = vec![0; n];
+    for i in 1..n {
+        let (a, b) = (&letters[i - 1], &letters[i]);
+        let same = (base(b) - base(a)).abs() <= SAME_LINE * group.height_mm;
+        line[i] = line[i - 1] + usize::from(!same);
+    }
+    let mut order = Vec::with_capacity(n);
+    let mut back = vec![None; n];
+    let mut needle: Option<Point> = None;
+    let mut start = 0;
+    while start < n {
+        let end = (start..n).find(|&i| line[i] != line[start]).unwrap_or(n);
+        let boxes: Vec<BBox> = letters[start..end].iter().filter_map(bbox).collect();
+        let Some(all) = boxes.iter().copied().reduce(BBox::union) else {
+            order.extend(start..end);
+            start = end;
+            continue;
+        };
+        let y = base(&letters[start]);
+        let (left, right) = (Point::new(all.min.x, y), Point::new(all.max.x, y));
+        let rtl = needle.is_some_and(|p| p.distance(right) + BACK_GAIN_MM <= p.distance(left));
+        if rtl {
+            order.extend((start..end).rev());
+            for i in start..end {
+                let Some(b) = bbox(&letters[i]) else { continue };
+                // As `group` gives the advance, mirrored: to the right edge
+                // of the letter on its left, else the width and a gap.
+                let advance = match (i > start).then(|| bbox(&letters[i - 1])).flatten() {
+                    Some(next) => (b.max.x - next.max.x).max(MIN_ADVANCE * b.width()),
+                    None => b.width() + LAST_GAP * group.height_mm,
+                };
+                back[i] = Some(advance);
             }
-            widths.sort_by(f64::total_cmp);
-            Some(ShapeLetters {
-                height_mm: g.height_mm,
-                stroke_mm: widths.get(widths.len() / 2).copied().unwrap_or(0.0),
-                letters,
-            })
-        })
-        .collect()
+            needle = Some(left);
+        } else {
+            order.extend(start..end);
+            needle = Some(right);
+        }
+        start = end;
+    }
+    Sewing { order, line, back }
 }
 
 /// The joins of a letter with the letters before and after it on its line,
@@ -708,19 +896,20 @@ struct Joins {
     target: Option<Vec<Vec<Point>>>,
 }
 
-/// The joins of the letters of `group`, in its order (ADR 0207): two
-/// letters of a line join where the gap between them is at most the
-/// default **Trim over** less [`JOIN_MARGIN_MM`].
-fn line_joins(group: &FoundGroup) -> Vec<Joins> {
+/// The joins of the letters of `group`, in the order in which they sew
+/// (`sewn`, ADR 0207 and 0221): two letters of a line join where the gap
+/// between them is at most the default **Trim over** less
+/// [`JOIN_MARGIN_MM`].
+fn line_joins(group: &FoundGroup, sewn: &Sewing) -> Vec<Joins> {
     let letters = &group.letters;
-    let mut out = vec![Joins::default(); letters.len()];
+    let mut out = vec![Joins::default(); sewn.order.len()];
     let reach = emb_model::lettering::TRIM_OVER_MM - JOIN_MARGIN_MM;
-    for k in 0..letters.len().saturating_sub(1) {
-        let (a, b) = (&letters[k], &letters[k + 1]);
-        let line = |l: &FoundLetter| l.at.y + l.baseline;
-        if b.at.x <= a.at.x || (line(a) - line(b)).abs() > SAME_LINE * group.height_mm {
+    for (k, pair) in sewn.order.windows(2).enumerate() {
+        let (ia, ib) = (pair[0], pair[1]);
+        if sewn.line[ia] != sewn.line[ib] {
             continue;
         }
+        let (a, b) = (&letters[ia], &letters[ib]);
         let ring_a: Vec<Vec<Point>> = a.rings.iter().map(|r| r.iter().map(|&p| p + a.at).collect()).collect();
         let ring_b: Vec<Vec<Point>> = b.rings.iter().map(|r| r.iter().map(|&p| p + b.at).collect()).collect();
         // Letters whose boxes are farther apart than the reach do not join:
@@ -757,8 +946,20 @@ fn line_joins(group: &FoundGroup) -> Vec<Joins> {
 /// **Trim over** of the lettering (ADR 0207). `None` if one of them has no
 /// columns.
 fn letter_jump(a: &ShapeLetter, b: &ShapeLetter) -> Option<f64> {
-    let [e0, e1] = part_edge(a.columns.last()?, true)?.map(|p| p + a.at);
-    let [s0, s1] = part_edge(b.columns.first()?, false)?.map(|p| p + b.at);
+    edge_gap(
+        part_edge(a.columns.last()?, true)?.map(|p| p + a.at),
+        part_edge(b.columns.first()?, false)?.map(|p| p + b.at),
+    )
+}
+
+/// As [`letter_jump`], for two parts of one letter: from the end of `a` to
+/// the start of `b`.
+fn part_gap(a: &ObjectKind, b: &ObjectKind) -> Option<f64> {
+    edge_gap(part_edge(a, true)?, part_edge(b, false)?)
+}
+
+/// The distance between an end edge and a start edge.
+fn edge_gap([e0, e1]: [Point; 2], [s0, s1]: [Point; 2]) -> Option<f64> {
     Some(
         e0.distance_to_segment(s0, s1)
             .min(e1.distance_to_segment(s0, s1))
@@ -891,6 +1092,45 @@ pub fn letters_from_shapes(shapes: &[Vec<Vec<Point>>]) -> Vec<(Point, ShapeLette
     groups.iter().map(|g| g.origin).zip(made).collect()
 }
 
+/// The kept letters of lettering from shapes as a group that
+/// [`find_letters`] found (Make Letters Again, ADR 0215): the same outlines,
+/// places and baselines at the same capital height, in lettering space
+/// (the origin is 0). [`make_letters`] makes their columns, joins and route
+/// again with the engine of this version; the letters stay the same
+/// letters, in the same order.
+pub fn found_again(shapes: &ShapeLetters) -> FoundGroup {
+    let cap = shapes.height_mm;
+    let letters = &shapes.letters;
+    let line = |l: &ShapeLetter| l.at.y + l.baseline;
+    let found = letters
+        .iter()
+        .enumerate()
+        .map(|(i, l)| {
+            // As [`group`] gives it: to the left of the next letter on the
+            // line, else the width and a gap.
+            let width = l.bbox().map_or(0.0, |b| b.width());
+            let advance = match letters.get(i + 1) {
+                Some(next) if (line(next) - line(l)).abs() <= SAME_LINE * cap => {
+                    (next.at.x - l.at.x).max(MIN_ADVANCE * width)
+                }
+                _ => width + LAST_GAP * cap,
+            };
+            FoundLetter {
+                at: l.at,
+                rings: l.outline.clone(),
+                baseline: l.baseline,
+                advance,
+            }
+        })
+        .collect();
+    FoundGroup {
+        origin: Point::ZERO,
+        height_mm: cap,
+        letters: found,
+        japanese: shapes.japanese,
+    }
+}
+
 /// One letter, as a letter of a TrueType font is made (`Font::make_route`):
 /// the stroke finder with the split of Latin letters, or with no split if
 /// that has much fewer faults ([`OFF_PART`]; a shape that is not a Latin
@@ -900,15 +1140,18 @@ pub fn letters_from_shapes(shapes: &[Vec<Vec<Point>>]) -> Vec<(Point, ShapeLette
 /// (0: none).
 ///
 /// The route has the joins `joins` to the letters before and after (ADR
-/// 0207).
-fn make_letter(found: &FoundLetter, cap: f64, joins: &Joins) -> Made {
-    let strokes = strokes_of(found, cap, None);
+/// 0207). A letter of `japanese` text has the choice of the split with
+/// bridges and no tuning of the ends (ADR 0218). A letter with `back` (the
+/// advance of its mirror image) is in a line that sews from right to left:
+/// its route goes from right to left (ADR 0221).
+fn make_letter(found: &FoundLetter, cap: f64, joins: &Joins, japanese: bool, back: Option<f64>) -> Made {
+    let strokes = strokes_of(found, cap, None, japanese);
     let width = if strokes.shapes.strokes.satins.is_empty() {
         0.0
     } else {
         strokes.shapes.strokes.typical_width / strokes.u
     };
-    let letter = letter_from(found, cap, &strokes, joins);
+    let letter = letter_from(found, cap, &strokes, joins, japanese, back);
     Made { strokes, letter, width }
 }
 
@@ -931,8 +1174,10 @@ struct InUnits {
 
 /// The strokes of `found` at the capital height `cap`, mm: the stroke
 /// finder with the split `split`, or with the choice of [`make_letter`] for
-/// `None`.
-fn strokes_of(found: &FoundLetter, cap: f64, split: Option<Split>) -> InUnits {
+/// `None`. For a letter of `japanese` text, the choice also has the split
+/// with bridges (the split of kana and kanji, `Split::for_char`): it
+/// replaces the other if it has fewer faults (ADR 0218).
+fn strokes_of(found: &FoundLetter, cap: f64, split: Option<Split>, japanese: bool) -> InUnits {
     // The stroke finder works in the units of a font: the rings at a
     // capital height of UNITS_CAP (its limits are for such numbers), with
     // the baseline at Y = 0 (the route starts a letter there).
@@ -950,11 +1195,22 @@ fn strokes_of(found: &FoundLetter, cap: f64, split: Option<Split>) -> InUnits {
             let notches = GlyphShapes::with_split_wide(&in_units, UNITS_CAP, Split::Notches, true);
             let off = GlyphShapes::with_split(&in_units, UNITS_CAP, Split::Off);
             let (with, without) = (notches.faults(UNITS_CAP), off.faults(UNITS_CAP));
-            if without < OFF_PART * with && without + OFF_LESS <= with {
-                off
+            let (chosen, faults) = if without < OFF_PART * with && without + OFF_LESS <= with {
+                (off, without)
             } else {
-                notches
+                (notches, with)
+            };
+            if japanese {
+                let bridges = GlyphShapes::with_split_wide(&in_units, UNITS_CAP, Split::Bridges, true);
+                if bridges.faults(UNITS_CAP) < faults {
+                    return InUnits {
+                        shapes: bridges,
+                        rings: in_units,
+                        u,
+                    };
+                }
             }
+            chosen
         }
     };
     InUnits {
@@ -964,12 +1220,22 @@ fn strokes_of(found: &FoundLetter, cap: f64, split: Option<Split>) -> InUnits {
     }
 }
 
-/// The letter `found` from its strokes, with the joins `joins`.
-fn letter_from(found: &FoundLetter, cap: f64, strokes: &InUnits, joins: &Joins) -> ShapeLetter {
+/// The letter `found` from its strokes, with the joins `joins`; the ends of
+/// the columns of a letter of `japanese` text stay as they are. With
+/// `back`, the route goes from right to left (see [`make_letter`]).
+fn letter_from(
+    found: &FoundLetter,
+    cap: f64,
+    strokes: &InUnits,
+    joins: &Joins,
+    japanese: bool,
+    back: Option<f64>,
+) -> ShapeLetter {
     let columns = if strokes.shapes.strokes.satins.is_empty() {
         Vec::new()
     } else {
-        columns_in(found, cap, strokes, joins, 0.0, crate::route::threads()).0
+        let tune = !japanese;
+        columns_in(found, cap, strokes, joins, tune, back, 0.0, crate::route::threads()).0
     };
     ShapeLetter {
         at: found.at,
@@ -986,7 +1252,7 @@ fn letter_from(found: &FoundLetter, cap: f64, strokes: &InUnits, joins: &Joins) 
 /// `most` (the stroke finder only: the ends and the route, which take the
 /// most time and memory, come after the check; the audit of P24).
 pub(crate) fn convert_columns(found: &FoundLetter, cap: f64, min_cover: f64, most: usize) -> Option<Vec<ObjectKind>> {
-    let strokes = strokes_of(found, cap, None);
+    let strokes = strokes_of(found, cap, None, false);
     let s = &strokes.shapes.strokes;
     if s.satins.is_empty() || s.coverage < min_cover || s.satins.len() > most {
         return None;
@@ -997,7 +1263,7 @@ pub(crate) fn convert_columns(found: &FoundLetter, cap: f64, min_cover: f64, mos
     // One thread for the cuts: Convert works on one shape at a time, and a
     // router for each cut on each processor took up to 0.7 GB at the size
     // limits (the audit of 2026-12-11).
-    let (columns, _) = columns_in(found, cap, &strokes, &Joins::default(), SEWN_EDGE_MM, 1);
+    let (columns, _) = columns_in(found, cap, &strokes, &Joins::default(), true, None, SEWN_EDGE_MM, 1);
     (!columns.is_empty()).then_some(columns)
 }
 
@@ -1006,16 +1272,23 @@ pub(crate) fn convert_columns(found: &FoundLetter, cap: f64, min_cover: f64, mos
 /// the satin stitches turn.
 const SEWN_EDGE_MM: f64 = 0.3;
 
-/// The columns of the strokes `strokes` of `found`: the ends to the corners
-/// of the outline and the route with the joins `joins` (in the letter
-/// frame), in mm in the letter frame, and the trims of the route. With
-/// `sewn_edge_mm`, a travel run can go along the edge of a sewn column
+/// The columns of the strokes `strokes` of `found`: with `tune`, the ends to
+/// the corners of the outline (`tune::round_parts`, `tune::extend_ends`);
+/// the route with the joins `joins` (in the letter frame); in mm in the
+/// letter frame, and the trims of the route. With `back` (the advance of
+/// the mirror image, mm), the route goes from right to left: the letter is
+/// routed as its mirror image (ADR 0221, as a letter of a script from
+/// right to left, `route::route_with_splits_dir`). With `sewn_edge_mm`, a
+/// travel run can go along the edge of a sewn column
 /// (`route::LetterJoins::sewn_edge`).
+#[allow(clippy::too_many_arguments)]
 fn columns_in(
     found: &FoundLetter,
     cap: f64,
     strokes: &InUnits,
     joins: &Joins,
+    tune: bool,
+    back: Option<f64>,
     sewn_edge_mm: f64,
     threads: usize,
 ) -> (Vec<ObjectKind>, usize) {
@@ -1034,22 +1307,27 @@ fn columns_in(
         .iter()
         .map(|(outer, holes)| (scale(outer), holes.iter().map(scale).collect()))
         .collect();
-    crate::tune::round_parts(&mut parts, &fills, DESIGN_CAP_MM);
-    crate::tune::extend_ends(&mut parts, &fills, DESIGN_CAP_MM);
-    let emb = EmbLetter {
+    // Not for Japanese text: the route of kana and kanji with tuned ends
+    // puts needle points out of the outline (ADR 0217, 0218), as in a
+    // font (ADR 0154).
+    if tune {
+        crate::tune::round_parts(&mut parts, &fills, DESIGN_CAP_MM);
+        crate::tune::extend_ends(&mut parts, &fills, DESIGN_CAP_MM);
+    }
+    let mut emb = EmbLetter {
         advance_mm: found.advance * u * s,
         parts,
         fixed: false,
         tuning: Vec::new(),
         fill_parts: Vec::new(),
     };
-    let outline: Vec<Vec<Point>> = in_units.iter().map(scale).collect();
+    let mut outline: Vec<Vec<Point>> = in_units.iter().map(scale).collect();
     // The joins in the coordinates of the route: at the capital height of
     // the embroidery fonts, with the baseline at Y = 0.
     let to_route = DESIGN_CAP_MM / cap.max(1e-9);
     let at = |p: Point| (p - base) * to_route;
     let reach = (emb_model::lettering::TRIM_OVER_MM - JOIN_MARGIN_MM) * to_route;
-    let letter_joins = crate::route::LetterJoins {
+    let mut letter_joins = crate::route::LetterJoins {
         lead: joins.lead.map(at),
         target: joins.target.as_ref().map(|rings| {
             (
@@ -1063,8 +1341,37 @@ fn columns_in(
     // The cuts of the letter on `threads` threads: for lettering, the
     // letters are on threads too, but a letter of many parts can be the
     // last one, alone (ADR 0207).
-    let (routed, found_route) =
+    // From right to left: the mirror image about the middle of the box of
+    // the letter, so the letter stays where it is.
+    let mirror = back
+        .zip(BBox::from_points(outline.iter().flatten().copied()))
+        .map(|(advance, b)| {
+            emb.advance_mm = advance * u * s;
+            Transform::scale(-1.0, 1.0).then(Transform::translate(b.min.x + b.max.x, 0.0))
+        });
+    if let Some(m) = &mirror {
+        for p in &mut emb.parts {
+            p.transform(m);
+        }
+        for q in outline.iter_mut().flatten() {
+            *q = m.apply(*q);
+        }
+        letter_joins.lead = letter_joins.lead.map(|q| m.apply(q));
+        for q in letter_joins
+            .target
+            .iter_mut()
+            .flat_map(|(rings, _)| rings.iter_mut().flatten())
+        {
+            *q = m.apply(*q);
+        }
+    }
+    let (mut routed, found_route) =
         crate::route::route_with_splits_joined(&emb, DESIGN_CAP_MM, Some(&outline), threads, &letter_joins);
+    if let Some(m) = &mirror {
+        for p in &mut routed.parts {
+            p.transform(m);
+        }
+    }
     // Back to mm, in the letter frame.
     let k = cap / DESIGN_CAP_MM;
     let down = Transform::scale(k, k).then(Transform::translate(base.x, base.y));

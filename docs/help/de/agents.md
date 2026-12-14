@@ -48,6 +48,9 @@ Der Server hält ein Design. Seine Werkzeuge:
 - die Objekte auflisten, Formen aus SVG-Pfadtext hinzufügen (Linien,
   Füllungen, Satinsäulen und Vektorformen) und Schriftzüge in den
   Stickschriften des Programms hinzufügen;
+- Schrift aus Formen machen (der Text eines Logos ohne Schriftart, siehe
+  [Schrift aus Formen](lettering-from-shapes)) und ihre Buchstaben mit
+  der Engine dieser Version neu machen;
 - die Einstellungen und das Garn von Objekten ändern, sie verschieben,
   skalieren, drehen und löschen und ein Skript ausführen (siehe
   [Skripte](scripts));

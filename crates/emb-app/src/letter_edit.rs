@@ -22,6 +22,7 @@ use emb_model::baseline::MIN_RADIUS_MM;
 use emb_model::{Baseline, LetterEdit, Lettering, MergeKey, ObjectId, ObjectKind};
 
 use crate::app::AppState;
+use crate::i18n::tr;
 use crate::manipulate::{DragOp, ViewMap};
 
 /// Hit distance for the handles, in screen points.
@@ -70,14 +71,22 @@ pub fn prompt(st: &AppState) -> Option<&'static str> {
     if st.tool != crate::draw::Tool::Reshape {
         return None;
     }
-    with_target(st, |_, _| {
-        if selected_letter(st).is_some() {
+    // Lettering from shapes has no kerning: its letters stay at their
+    // places (ADR 0182).
+    with_target(st, |_, l| match (selected_letter(st).is_some(), l.shapes.is_some()) {
+        (true, false) => tr(
             "Drag the circle to turn the letter, the square to scale it, its nodes to change its \
-             shape. Diamonds: drag to move a letter, Shift+drag to kern."
-        } else {
+             shape. Diamonds: drag to move a letter, Shift+drag to kern.",
+        ),
+        (false, false) => tr(
             "Click a diamond to select a letter. Drag it to move the letter, Shift+drag to kern \
-             (the letters after it move too)."
-        }
+             (the letters after it move too).",
+        ),
+        (true, true) => tr(
+            "Drag the circle to turn the letter, the square to scale it, its nodes to change its \
+             shape. Diamonds: drag to move a letter.",
+        ),
+        (false, true) => tr("Click a diamond to select a letter. Drag it to move the letter."),
     })
 }
 
@@ -180,7 +189,9 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
             Hit::Letter(i) => {
                 st.reshape.letter = Some((id, i));
                 st.reshape.node = None;
-                letter(i, if mods.shift { LetterDrag::Kern } else { LetterDrag::Move })
+                // Lettering from shapes has no kerning: Shift+drag moves.
+                let kern = mods.shift && original.shapes.is_none();
+                letter(i, if kern { LetterDrag::Kern } else { LetterDrag::Move })
             }
             Hit::Turn(i) => letter(i, LetterDrag::Turn),
             Hit::Size(i) => letter(i, LetterDrag::Size),
@@ -484,6 +495,53 @@ mod tests {
             assert!((dx - k).abs() < 1e-6, "{i} {dx} {k}");
         }
         assert!(letter_center(&after, 1).distance(letter_center(&before, 1)) < 1e-6);
+    }
+
+    /// The audit of 2026-12-14: lettering from shapes has no kerning (its
+    /// letters stay at their places), so Shift+drag moves only the letter,
+    /// as a drag does.
+    #[test]
+    fn shift_drag_moves_a_letter_of_shapes() {
+        let mut h = Harness::empty();
+        let f = emb_letter::bundled::font("Lato", "Bold").unwrap();
+        let s = 15.0 / f.cap_height;
+        let mut x = -20.0;
+        let mut shapes: Vec<Vec<Vec<Point>>> = Vec::new();
+        for c in "Anna".chars() {
+            let g = f.glyph(c).unwrap();
+            let rings = f.contours(g).into_iter();
+            shapes.push(
+                rings
+                    .map(|r| r.into_iter().map(|p| Point::new(x + p.x * s, p.y * s)).collect())
+                    .collect(),
+            );
+            x += f.advance(g) * s;
+        }
+        let groups = emb_letter::shape_letters::find_letters(&shapes);
+        let stop = std::sync::atomic::AtomicBool::new(false);
+        let made = emb_letter::shape_letters::make_letters(&groups, &stop, &Default::default()).unwrap();
+        let mut l = Lettering::of_shapes(made[0].clone(), groups[0].origin);
+        emb_letter::relayout_shapes(&mut l);
+        let id = h.st.doc.edit("add", |d| {
+            d.add_object(emb_model::ThreadId(0), ObjectKind::Lettering(Box::new(l)))
+        });
+        h.st.zoom_to = Some(BBox::new(Point::new(-40.0, -20.0), Point::new(40.0, 20.0)));
+        h.frame(vec![]);
+        h.st.set_tool(Tool::Reshape);
+        h.st.selection.set(id);
+        h.frame(vec![]);
+        let before = lettering(&h, id);
+        let from = h.screen(anchor(&before, 2).unwrap());
+        h.drag(
+            PointerButton::Primary,
+            from,
+            from + Vec2::new(40.0, 0.0),
+            Modifiers::SHIFT,
+        );
+        let after = lettering(&h, id);
+        assert!(after.edits.iter().all(|e| e.kern_mm == 0.0), "{:?}", after.edits);
+        assert!(letter_center(&after, 2).x > letter_center(&before, 2).x + 3.0);
+        assert!(letter_center(&after, 3).distance(letter_center(&before, 3)) < 1e-6);
     }
 
     #[test]

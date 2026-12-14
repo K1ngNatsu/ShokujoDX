@@ -129,6 +129,10 @@ impl AppState {
                 self.shapes_job.is_none()
                     && (s.fills + s.vectors > 0 || self.selected_count(|k| matches!(k, ObjectKind::Satin { .. })) > 0)
             }
+            Cmd::MakeLettersAgain => {
+                self.shapes_job.is_none()
+                    && self.selected_count(|k| matches!(k, ObjectKind::Lettering(l) if l.from_shapes())) > 0
+            }
             Cmd::LetteringOnLine => {
                 (s.n == 2 && s.lines == 1 && s.letterings == 1) || (s.n == 1 && (s.lines == 1 || s.letterings == 1))
             }
@@ -671,6 +675,7 @@ impl AppState {
             Cmd::Alphabets => self.alphabets_window.open = true,
             Cmd::FontTestSheet => self.open_font_sheet(None),
             Cmd::LetteringFromShapes => self.start_lettering_from_shapes(),
+            Cmd::MakeLettersAgain => self.start_make_letters_again(),
             Cmd::KeyboardDesigns => self.keyboard_window.open = true,
             Cmd::QuickSimplify => self.quick_simplify(),
             Cmd::ExportSvg => self.export_svg_dialog(),

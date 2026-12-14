@@ -46,6 +46,9 @@ El servidor guarda un diseño. Sus herramientas:
 - listar los objetos, añadir formas con texto de trazado SVG (líneas,
   rellenos, columnas de satén y formas vectoriales) y añadir letras en
   las fuentes de bordado del programa;
+- hacer letras desde formas (el texto de un logotipo sin fuente, vea
+  [Letras desde formas](lettering-from-shapes)) y hacer sus letras de
+  nuevo con el motor de esta versión;
 - cambiar los ajustes y el hilo de los objetos, moverlos, escalarlos,
   girarlos y borrarlos, y ejecutar un script (vea [Scripts](scripts));
 - comprobar el diseño, hacer una imagen con el aspecto 3D del hilo y

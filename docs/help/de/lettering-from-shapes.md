@@ -49,6 +49,10 @@ Stickreihenfolge mit wenigen Fadenschnitten.
   der die Buchstaben stehen: Die Unterlängen von g, p und y gehen unter
   sie, auch in einem Wort, in dem die meisten Buchstaben Unterlängen
   haben. Ein Komma unter der Zeile ist ein Buchstabe der Zeile.
+- Die Zeilen werden nacheinander genäht, von oben. Jede Zeile nach der
+  ersten wird von ihrem Ende genäht, das dem Ende der Zeile davor näher
+  ist. So wird eine Zeile unter einer Zeile, die rechts endet, von rechts
+  nach links genäht, und die Nadel geht nicht über das Logo zurück.
 
 ## Die Schrift ändern
 
@@ -61,6 +65,33 @@ skalieren. Die Buchstaben bleiben an ihrer Stelle im Logo.
 Sie hat keinen Text und keine Schriftart. Sie können also nicht darin
 tippen und ihre Schriftart nicht ändern. Die Objektliste zeigt „Schrift
 aus Formen“.
+
+## Die Buchstaben neu machen
+
+Ein Design behält die Buchstaben der Programmversion, die sie gemacht hat.
+So stickt es nach einem Update gleich. Eine neuere Version kann bessere
+Buchstaben machen (zum Beispiel weniger Fadenschnitte zwischen den
+Buchstaben). Um sie zu bekommen, wählen Sie die Schrift aus und klicken
+Sie auf **Schrift > Buchstaben neu machen** (auch im Objektmenü).
+
+- Die Buchstaben bleiben an ihrer Stelle, mit ihren Einstellungen und den
+  Änderungen einzelner Buchstaben.
+- Ein kleines Fenster zeigt den Fortschritt. Klicken Sie auf **Stopp**, um
+  die Buchstaben so zu lassen, wie sie sind.
+- Wenn sich kein Buchstabe ändert und die Zeilen in derselben
+  Reihenfolge genäht werden, ändert sich das Design nicht.
+
+**Rückgängig** bringt die Buchstaben von vorher zurück.
+
+## Japanischer Text
+
+Das Programm weiß nicht, welche Zeichen die Formen sind. Wenn der Text
+Japanisch ist (Kana und Kanji), wählen Sie die Schrift aus und aktivieren
+Sie **Japanischer Text** in den Objekteigenschaften. Das Programm macht
+die Buchstaben mit den Schritten japanischer Buchstaben neu: Die Enden
+der Striche bleiben in den Formen. Deaktivieren Sie es, um zu den
+Schritten lateinischer Buchstaben zurückzukehren. **Buchstaben neu
+machen** behält die Wahl.
 
 ## Tipps
 

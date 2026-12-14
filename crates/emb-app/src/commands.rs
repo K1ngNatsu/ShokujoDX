@@ -387,17 +387,19 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
     // request of 2026-12-09). Only where it can be used.
     // (What the selection is, one time for the menu: the audit of P24.)
     let s = crate::ribbon::SelInfo::of(st);
-    let recognize = crate::ribbon::Cmd::RecognizeObjects;
-    if st.can(recognize, &s) {
-        if ui
-            .button(recognize.meta().1)
-            .on_hover_text(recognize.meta().2)
-            .clicked()
-        {
-            st.run(recognize, &ctx);
-            ui.close();
+    // Lettering from shapes: Make Letters Again (ADR 0215), also only where
+    // it can be used.
+    for cmd in [
+        crate::ribbon::Cmd::RecognizeObjects,
+        crate::ribbon::Cmd::MakeLettersAgain,
+    ] {
+        if st.can(cmd, &s) {
+            if ui.button(cmd.meta().1).on_hover_text(cmd.meta().2).clicked() {
+                st.run(cmd, &ctx);
+                ui.close();
+            }
+            ui.separator();
         }
-        ui.separator();
     }
     // A sketch, or an object made from one (ADR 0076).
     if let Some(sketch) = st.selection.single().and_then(|id| st.doc.design().sketch_for(id)) {

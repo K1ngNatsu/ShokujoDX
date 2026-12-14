@@ -1,6 +1,6 @@
 # Open work
 
-Date: 2026-12-11 (made current by the audit of the work after P24) · Status:
+Date: 2026-12-14 (made current by the audit of the work after v0.8.0) · Status:
 Reference. One list of the work that is not finished: from the roadmap,
 the plans of the phases, the audits and the inventory
 (`docs/design/feature-inventory.md`). Work that is done is not in this
@@ -14,7 +14,11 @@ Milestone 3), P18 and P20 to P24, for Part 2 of P19 (the tutorials and
 lessons) and for touch in the desktop program (ADR 0186). All of it is
 in the release v0.8.0 (2026-12-11): P24 (the reports of 2026-12-09) with
 its audit, and the work after it (Border Trace, picture tools on logos,
-travel; ADR 0192 to 0214) with its audit.
+travel; ADR 0192 to 0214) with its audit. The work after v0.8.0 (Make
+Letters Again, lettering from shapes for agents and for Japanese text,
+the File menu on a narrow screen, the spacing of satin columns at close
+rungs and the sew order of letters; ADR 0183 amendment, 0215 to 0222)
+with its audit is on the main branch, not yet in a release.
 
 What is open is mostly proof: the checks of the owner, tests with users,
 and tests on other machines and systems. The owner checks the stitches
@@ -86,10 +90,11 @@ tests below are still open.
 | The reports of 2026-12-09: the 3D view shows the sew-out (the outline and the heights), Convert to Satin with more than one column, Recognize Objects for machine files | Accepted (2026-12-09): Milestones 1 to 5 are done in software (the question after each save; the outline and the heights in the 3D view, ADR 0188; Convert to Satin with more columns, ADR 0189; Recognize Objects for machine files, ADR 0190); the reports of the first test are done (smooth shading, fans kept as stitches, Recognize Objects in the object menu, Merge Colors by areas, ADR 0191); the audit is done ("Audit of P24"); the testers compare the same files again | P24, `docs/design/p24-plan.md` |
 | Help and tutorials, Part 1: pictures in the help, Show Me, guided lessons, the sew-out doctor, samples and Try It, ways to start, the help on the web and as a manual, moving pictures, better answers | Proposed (2026-11-18): nine milestones | P19, `docs/design/p19-plan.md` |
 | Tutorials, after Part 2: lessons of users and shops, and a few topics that can say their steps better (the list in the plan) | Not made | P19 Part 2, `docs/design/p19-plan.md` |
-| Lettering from shapes: make the letters again from the kept outlines after a change of the engine; the split for kana and kanji on shapes; a tool of the MCP server | Not made (later; ADR 0182) | P23, `docs/design/p23-plan.md` |
+| Lettering from shapes: make the letters again from the kept outlines after a change of the engine; the split for kana and kanji on shapes; a tool of the MCP server | Started (the owner's choice of 2026-12-14): Make Letters Again is done (Lettering tab and object menu, ADR 0215); the MCP server has the tools `lettering_from_shapes` and `make_letters_again` (the steps are in `emb_letter::shape_objects`, ADR 0216). Kana and kanji as shapes are measured (ADR 0217): the split changes little; the tuning of the ends makes 45 needle points out in 243 letters, and shapes have no character to leave it out; so the user says it: the check box **Japanese text** in Object Properties (and the flag `japanese` of the MCP tools) makes the letters with no tuning of the ends and the split with bridges where it has fewer faults (ADR 0218). Done in software | P23, `docs/design/p23-plan.md` |
 | Letter shapes: the split of the outline into strokes (ADR 0152) for the scripts that it does not take yet (punctuation, Hangul, Arabic, Devanagari, Greek, Cyrillic) | Not made: each script needs a measure with the split first | P21, `docs/design/p21-plan.md` |
 | Letter shapes in fonts: two strokes that go on to one edge with a narrow slot between them (the top of the M of a condensed font) leave an open corner. Shapes get a butt cut at the end of the slot (ADR 0206); the split of fonts does not | Not made: no font needs it. No font of the letter fault bench has such a slot (its M letters are clean to the eye). A survey on 2026-12-11 of 327 fonts with Latin letters (the fonts of a Windows computer and the source fonts of the program: 20,265 letters and digits, with Impact, and Bahnschrift also at its condensed widths) found 5 such slots, all in the digits of one font of math symbols (at most 1.1 % more covered with the cut). A change of the split of fonts makes all fonts again | ADR 0198, 0206 |
 | Lettering: a trim between letters of small text whose gap is wider than **Trim gaps longer than** (1 mm; most gaps of the tester logos are 0.9 to 1.9 mm). Letters of shapes within 0.85 mm join the next letter with no trim (ADR 0207: 345 trims on the tester pictures, before 366) | Not made: a longer **Trim gaps longer than** for small text gives connectors that show (not the owner's choice on 2026-12-10) | ADR 0153, 0207 |
+| Lettering of more than one line in a font: each line sews from its left end, so after a line the needle goes back across the design. A letter of one column sews the nearer way (ADR 0220), and the lines of lettering from shapes go back and forth (ADR 0221); a line of a font from the right needs the letters routed for that way (the font files have the routes from left to right) | Done for lettering from shapes; not made for fonts | ADR 0220, 0221 |
 | Picture to Design: a word of one or two letters with no line of text of its color is not lettering (a monogram alone) | Not made: two hair strands of a drawing pass the same tests; the word sews as satins or a fill. Joined script is not lettering either, but it sews as routed columns of Convert to Satin, the same steps (ADR 0194) | ADR 0203 |
 | Picture to Design: trims between the pieces of one color in a busy drawing (anime drawing of the testers: 77 of 93 trims, now that its line art sews as one network, ADR 0213, and a run of the route of a satin area can go along the edge of a sewn column, ADR 0214). Of the 67 trims between two areas of one color, only 3 have another area that could start within the trim distance of where the needle stops: an order of the areas does not help (a nearest-neighbor order of the areas gave 119 trims). Inside the routes of the satin areas, 11 of the 25 links that were trims have no way under the columns that sew later or along the edges of the sewn columns either (a wider beam search of the order gave at most 3 fewer in an area). A color order for hidden travel gave 124 of 130 trims with the look kept; fewer only where details or letters are not on top any more. Measured again with the tatami travel of ADR 0210: the order of the trial gives 81 of 93 trims only because the skin sews last and the eyes, the mouth and the shades of the face are holes in it; with each detail kept on top, 92 of 93 (on the other tester pictures, at most one trim fewer) | Not adopted (a trial on the branch `trial/travel-order`). A Finish check that compares the plan of another order is not made: one trim fewer is not worth a second stitch step (about 5 s on the drawing). No next idea: the other trims have no hidden way in the picture; fewer small areas or less detail (the Finish check of many trims) give fewer trims. Measured on 2026-12-11 | ADR 0082, 0199, 0208, 0209, 0213, 0214 |
 | Browser version, step 2: the web version for computers | Not started. Step 1 (a trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.8.0, about 55 MB to download) | P15 in the roadmap, `docs/design/p15-trial-report.md` on the branch |
@@ -216,10 +221,22 @@ the roadmap.
 - A branching line keeps arrays for all the nodes of the object while it
   pairs its odd nodes (388 MB for 20,000 short lines with a star of 400
   arms).
-- The progress windows of Convert to Satin and of Lettering from Shapes
-  have no scene in the pictures of the windows. A Stop of Convert to
-  Satin keeps the objects that the selected sketches made before the
-  job.
+- The progress window of Convert to Satin has no scene in the pictures
+  of the windows (Lettering from Shapes and Make Letters Again have one
+  since the audit of 2026-12-14). A Stop of Convert to Satin keeps the
+  objects that the selected sketches made before the job.
+
+### The work after v0.8.0 (the audit of 2026-12-14)
+
+- The lines of lettering from shapes: a group with a line from right to
+  left is compared with the whole group in reading order, not line by
+  line, so one line with more trims keeps all its lines from left to
+  right. Such a group is made two times (Make Letters Again takes up to
+  twice the time).
+- The walk of an underlay across a joint can still go over the part that
+  is left out where the middle line of its column goes over it (two
+  columns that cross): it is under the top stitches of its own column
+  there (ADR 0222).
 
 ## 6. Not planned
 

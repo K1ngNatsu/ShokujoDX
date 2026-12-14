@@ -529,7 +529,11 @@ fn near_letters_join_with_no_trim() {
     let (_, trims, _) = sew(&l);
     assert_eq!(trims, 0);
     let (groups, made) = make(4.0, 0.0);
-    assert!(line_joins(&groups[0]).iter().any(|j| j.target.is_some()));
+    assert!(
+        line_joins(&groups[0], &sewing(&groups[0]))
+            .iter()
+            .any(|j| j.target.is_some())
+    );
     let letters = &made[0].letters;
     for k in 0..3 {
         assert!(
@@ -538,4 +542,190 @@ fn near_letters_join_with_no_trim() {
             letter_jump(&letters[k], &letters[k + 1])
         );
     }
+}
+
+/// Make Letters Again (ADR 0215): the kept letters as found letters give
+/// the letters of the engine again. With the same engine they are the same
+/// letters (two lines: the last letter of a line has no next letter); a
+/// letter with no columns (as an older version could make it) gets its
+/// columns and its joins again, so the word sews with no trim.
+/// ADR 0221: a line under a line that ends at the right sews from right to
+/// left. The letters are laid out in that order, the route of each letter
+/// goes from right to left, the near letters join as on a line from left to
+/// right, and the needle goes a short way from one line to the next. A line
+/// whose left end is nearer the end of the line before sews from left to
+/// right.
+#[test]
+fn a_line_under_a_line_sews_from_right_to_left() {
+    let line = |y: f64, dx: f64| -> Vec<Vec<Vec<Point>>> {
+        outlines("Lato", "Bold", "nnnn", 8.0, Point::new(dx, y))
+            .into_iter()
+            .enumerate()
+            .map(|(k, rings)| {
+                let shift = Point::new(-0.9 * k as f64, 0.0);
+                rings
+                    .into_iter()
+                    .map(|r| r.into_iter().map(|p| p + shift).collect())
+                    .collect()
+            })
+            .collect()
+    };
+    let make = |second: f64| {
+        let shapes: Vec<Vec<Vec<Point>>> = line(0.0, 0.0).into_iter().chain(line(20.0, second)).collect();
+        let groups = find_letters(&shapes);
+        assert_eq!(groups.len(), 1);
+        let made = make_letters(&groups, &AtomicBool::new(false), &AtomicUsize::new(0)).unwrap();
+        assert_eq!(made[0].letters.len(), 8);
+        (groups, made)
+    };
+    let (groups, made) = make(0.0);
+    assert_eq!(made[0].sew_order, vec![0, 1, 2, 3, 7, 6, 5, 4]);
+    let letters = &made[0].letters;
+    for (a, b) in [(0, 1), (1, 2), (2, 3), (7, 6), (6, 5), (5, 4)] {
+        assert!(
+            joined(&letters[a], &letters[b]),
+            "{a} {b}: {:?}",
+            letter_jump(&letters[a], &letters[b])
+        );
+    }
+    // Where the route of each letter starts and ends.
+    let x = |k: &ObjectKind, last: bool| part_edge(k, last).map(|[a, b]| a.midpoint(b).x).unwrap();
+    for (i, l) in letters.iter().enumerate() {
+        let (start, end) = (x(l.columns.first().unwrap(), false), x(l.columns.last().unwrap(), true));
+        assert_eq!(start > end, i >= 4, "{i}: from {start:.2} to {end:.2}");
+    }
+    let mut l = Lettering::of_shapes(made[0].clone(), groups[0].origin);
+    crate::relayout_shapes(&mut l);
+    let order: Vec<usize> = l.letters.iter().map(|x| x.index).collect();
+    assert_eq!(order, made[0].sew_order);
+    let mut d = emb_model::Design::new("t");
+    let id = d.add_object(emb_model::ThreadId(0), ObjectKind::Lettering(Box::new(l)));
+    let st = emb_stitch::stitch_object(d.object(id).unwrap(), Point::ZERO).unwrap();
+    let moves: Vec<f64> = st
+        .runs
+        .windows(2)
+        .filter(|w| w[1].link != emb_stitch::RunLink::Travel)
+        .filter_map(|w| Some(w[0].points.last()?.distance(*w[1].points.first()?)))
+        .collect();
+    // One trim, from the end of the first line to the right end of the
+    // second (20 mm under it; its left end is about 30 mm away).
+    assert_eq!(moves.len(), 1, "{moves:?}");
+    assert!(moves[0] < 22.0, "{moves:?}");
+    // The second line 40 mm to the right: its left end is nearer.
+    let (_, made) = make(40.0);
+    assert!(made[0].sew_order.is_empty(), "{:?}", made[0].sew_order);
+}
+
+#[test]
+fn the_kept_letters_are_made_again() {
+    let (stop, done) = (AtomicBool::new(false), AtomicUsize::new(0));
+    let mut shapes = outlines("Lato", "Bold", "Hab", 15.0, Point::ZERO);
+    shapes.extend(outlines("Lato", "Bold", "ny", 15.0, Point::new(0.0, 30.0)));
+    let groups = find_letters(&shapes);
+    assert_eq!(groups.len(), 1);
+    let made = make_letters(&groups, &stop, &done).unwrap();
+    let found = found_again(&made[0]);
+    assert_eq!(found.height_mm, groups[0].height_mm);
+    assert_eq!(found.letters.len(), 5);
+    for (a, b) in found.letters.iter().zip(&groups[0].letters) {
+        assert_eq!((a.at, &a.rings, a.baseline), (b.at, &b.rings, b.baseline));
+        assert!((a.advance - b.advance).abs() < 1e-9, "{} {}", a.advance, b.advance);
+    }
+    assert_eq!(make_letters(&[found], &stop, &done).unwrap(), made);
+
+    // "nnnn" with gaps of about 0.4 mm: the letters join (ADR 0207).
+    let shapes: Vec<Vec<Vec<Point>>> = outlines("Lato", "Bold", "nnnn", 8.0, Point::ZERO)
+        .into_iter()
+        .enumerate()
+        .map(|(k, rings)| {
+            let dx = -0.9 * k as f64;
+            rings
+                .into_iter()
+                .map(|r| r.into_iter().map(|p| p + Point::new(dx, 0.0)).collect())
+                .collect()
+        })
+        .collect();
+    let groups = find_letters(&shapes);
+    let made = make_letters(&groups, &stop, &done).unwrap();
+    let mut older = made[0].clone();
+    let second = &mut older.letters[1];
+    second.columns.clear();
+    second.routed = false;
+    second.columns_cover = false;
+    let mut l = Lettering::of_shapes(older.clone(), groups[0].origin);
+    crate::relayout_shapes(&mut l);
+    assert!(sew(&l).1 > 0);
+    let again = make_letters(&[found_again(&older)], &stop, &done).unwrap();
+    assert_eq!(again[0], made[0]);
+    let mut l = Lettering::of_shapes(again[0].clone(), groups[0].origin);
+    crate::relayout_shapes(&mut l);
+    assert_eq!(sew(&l).1, 0);
+}
+
+/// The audit of 2026-12-14: the letters of a line are on one line also
+/// where the middle of a letter is a rounding to the left of the middle of
+/// the letter before (the two dots of a colon). The test of the middles
+/// split "10:30" under a line in two lines, one from right to left and one
+/// from left to right.
+#[test]
+fn the_dots_of_a_colon_are_on_one_line() {
+    let letter = |x: f64, y: f64, w: f64, h: f64, baseline: f64| FoundLetter {
+        at: Point::new(x, y),
+        rings: vec![vec![
+            Point::new(0.0, -h),
+            Point::new(w, -h),
+            Point::new(w, 0.0),
+            Point::new(0.0, 0.0),
+        ]],
+        baseline,
+        advance: w + 1.0,
+    };
+    let group = FoundGroup {
+        origin: Point::ZERO,
+        height_mm: 10.0,
+        letters: vec![
+            letter(0.0, 0.0, 5.0, 10.0, 0.0),
+            letter(6.0, 0.0, 5.0, 10.0, 0.0),
+            letter(12.0, 0.0, 5.0, 10.0, 0.0),
+            letter(0.0, 20.0, 5.0, 10.0, 0.0),
+            // The dots of the colon: the lower one a rounding to the left.
+            letter(6.0, 16.0, 1.5, 1.5, 4.0),
+            letter(6.0 - 1e-12, 20.0, 1.5, 1.5, 0.0),
+            letter(9.0, 20.0, 5.0, 10.0, 0.0),
+        ],
+        japanese: false,
+    };
+    let sewn = sewing(&group);
+    assert_eq!(sewn.line, vec![0, 0, 0, 1, 1, 1, 1]);
+    assert_eq!(sewn.order, vec![0, 1, 2, 6, 5, 4, 3]);
+}
+
+/// The audit of 2026-12-14: the letters of a script font join to the right,
+/// so two lines of "minimum" in Pacifico got three more trims when the
+/// second line sewed from right to left. A line sews from right to left
+/// only if that gives no more trims.
+#[test]
+fn a_line_from_right_to_left_has_no_more_trims() {
+    let shapes: Vec<Vec<Vec<Point>>> = outlines("Pacifico", "Regular", "minimum", 10.0, Point::ZERO)
+        .into_iter()
+        .chain(outlines("Pacifico", "Regular", "minimum", 10.0, Point::new(0.0, 25.0)))
+        .collect();
+    let groups = find_letters(&shapes);
+    assert_eq!(groups.len(), 1);
+    let done = AtomicUsize::new(0);
+    let made = make_letters(&groups, &AtomicBool::new(false), &done).unwrap();
+    assert_eq!(
+        done.load(std::sync::atomic::Ordering::Relaxed),
+        letters_to_make(&groups)
+    );
+    let plain = Sewing::reading(&groups[0]);
+    let other = make_sewn(&groups, std::slice::from_ref(&plain), &AtomicBool::new(false), &done).unwrap();
+    let plain = shape_letters_of(&groups[0], other.into_iter().next().unwrap(), plain);
+    let trims_of = |s: &ShapeLetters| {
+        let mut l = Lettering::of_shapes(s.clone(), groups[0].origin);
+        crate::relayout_shapes(&mut l);
+        sew(&l).1
+    };
+    let (chosen, reading) = (trims_of(&made[0]), trims_of(&plain));
+    assert!(chosen <= reading, "{chosen} trims against {reading} in reading order");
 }

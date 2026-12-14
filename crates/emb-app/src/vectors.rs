@@ -633,19 +633,9 @@ pub fn outlines_emf(design: &emb_model::Design) -> Vec<u8> {
 }
 
 /// The thread of the design with the color nearest to `c`; a new thread
-/// if none is near.
+/// if none is near ([`emb_model::Design::nearest_thread`]).
 pub(crate) fn nearest_thread(d: &mut emb_model::Design, c: Rgb) -> emb_model::ThreadId {
-    const NEAR: f64 = 12.0;
-    let lab = emb_model::Lab::of(c);
-    let best = d
-        .threads
-        .iter()
-        .map(|t| (t.id, emb_model::Lab::of(t.color).distance(lab)))
-        .min_by(|a, b| a.1.total_cmp(&b.1));
-    match best {
-        Some((id, dist)) if dist <= NEAR => id,
-        _ => d.thread_for_color(c),
-    }
+    d.nearest_thread(c)
 }
 
 /// The window of a Convert to Satin that runs: the progress and Stop. It

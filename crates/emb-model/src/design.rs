@@ -6,6 +6,9 @@ use serde::{Deserialize, Serialize};
 use crate::object::fresh_revision;
 use crate::{Backdrop, Colorway, CurrentProperties, DesignObject, ObjectId, ObjectKind, Rgb, Style, Thread, ThreadId};
 
+/// Two colors this near (CIE ΔE) are one thread ([`Design::nearest_thread`]).
+const NEAR_THREAD_DE: f64 = 12.0;
+
 /// One embroidery design.
 ///
 /// `Design` is cheap to clone: objects are shared with `Arc` and an edit
@@ -427,6 +430,30 @@ impl Design {
         id
     }
 
+    /// Puts objects of `kinds` in the place of object `id` in the sew order.
+    /// They keep its thread, group and machine functions; only the last one
+    /// keeps a stop. Returns the new ids (none if there is no object `id`).
+    pub fn replace_with(&mut self, id: ObjectId, kinds: Vec<ObjectKind>) -> Vec<ObjectId> {
+        let Some(i) = self.index_of(id) else { return Vec::new() };
+        let Some(old) = self.remove_object(id) else {
+            return Vec::new();
+        };
+        let n = kinds.len();
+        kinds
+            .into_iter()
+            .enumerate()
+            .map(|(k, kind)| {
+                let new = self.insert_object(i + k, old.thread, kind);
+                if let Some(o) = self.object_mut(new) {
+                    o.group = old.group;
+                    o.functions = old.functions;
+                    o.functions.stop = old.functions.stop && k + 1 == n;
+                }
+                new
+            })
+            .collect()
+    }
+
     /// Returns the object for a change, and gives it a new revision.
     ///
     /// If an undo snapshot shares the object, this clones it first (copy on write),
@@ -469,6 +496,22 @@ impl Design {
         }
         let n = self.threads.len() + 1;
         self.add_thread(format!("Thread {n} ({})", color.to_hex()), color)
+    }
+
+    /// The thread with the color nearest to `color` if it is near (ΔE 12 or
+    /// less), else [`Design::thread_for_color`]: the thread of shapes of a
+    /// color.
+    pub fn nearest_thread(&mut self, color: Rgb) -> ThreadId {
+        let lab = crate::Lab::of(color);
+        let best = self
+            .threads
+            .iter()
+            .map(|t| (t.id, crate::Lab::of(t.color).distance(lab)))
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        match best {
+            Some((id, dist)) if dist <= NEAR_THREAD_DE => id,
+            _ => self.thread_for_color(color),
+        }
     }
 
     pub fn add_thread(&mut self, name: impl Into<String>, color: Rgb) -> ThreadId {

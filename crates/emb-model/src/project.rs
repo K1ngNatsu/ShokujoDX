@@ -605,6 +605,7 @@ mod tests {
         let shapes = |at: Point, height_mm: f64| ShapeLetters {
             height_mm,
             stroke_mm: 2.0,
+            japanese: false,
             letters: vec![ShapeLetter {
                 at,
                 outline: vec![vec![Point::ZERO, Point::new(5.0, 0.0), Point::new(5.0, -10.0)]],
@@ -613,6 +614,7 @@ mod tests {
                 routed: false,
                 columns_cover: false,
             }],
+            sew_order: Vec::new(),
         };
         let with = |s: ShapeLetters| {
             let mut d = Design::new("t");
