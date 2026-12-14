@@ -35,6 +35,11 @@ medio de una E, la barra de una A) y las letras pequeñas se cosían
 demasiado densas. Las letras de 5 mm de alto tienen ahora alrededor de
 una quinta parte menos de puntadas en sus columnas.
 
+Una letra de una columna (una línea bajo el texto, una I, un guion) se
+cose desde su extremo más cercano. Antes, una línea bajo una línea de
+texto se cosía desde su extremo izquierdo: después de una línea que
+termina a la derecha, la aguja cruzaba el diseño y volvía.
+
 ## Versión 0.8.0
 
 **La vista 3D muestra el bordado cosido.** Una puntada termina en su

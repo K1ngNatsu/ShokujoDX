@@ -34,6 +34,11 @@ the short bars of letters (the middle bar of an E, the bar of an A) and
 small lettering sewed too dense. Letters 5 mm high now have about a
 fifth fewer stitches in their columns.
 
+A letter of one column (a rule under the text, an I, a dash) sews from
+its nearer end. Before, a rule under a line of text sewed from its left
+end: after a line that ends at the right, the needle went across the
+design and back.
+
 ## Version 0.8.0
 
 **The 3D view shows the sew-out.** A stitch ends at its needle hole, and

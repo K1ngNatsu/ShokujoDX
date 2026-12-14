@@ -589,6 +589,112 @@ fn nearest_in(b: &emb_geom::BBox, p: Point) -> Point {
     Point::new(p.x.clamp(b.min.x, b.max.x), p.y.clamp(b.min.y, b.max.y))
 }
 
+/// A fixed letter that sews the other way must save at least this much of
+/// the way from the needle to it and from it to the next letter, in mm, so
+/// that a letter keeps the direction of its route where both ways are
+/// about the same (ADR 0220).
+const FLIP_GAIN_MM: f64 = 1.0;
+
+/// `true` if `k` sews the same the other way: a satin column or a run
+/// with no setting that has a direction (a lean, bands, an accordion
+/// profile, a pattern along the column, puff ends, an omitted last stitch,
+/// a motif, a border, a ripple, cording or a cut line).
+fn flips_freely(k: &ObjectKind) -> bool {
+    use emb_model::ColumnPattern;
+    match k {
+        ObjectKind::Satin { params: p, .. } => {
+            matches!(
+                p.pattern,
+                ColumnPattern::Satin | ColumnPattern::Zigzag | ColumnPattern::Tatami { .. }
+            ) && p.lean_deg == 0.0
+                && p.band.is_none()
+                && p.accordion.is_none()
+                && !p.puff
+                && !p.omit_last
+                && p.motif.is_none()
+                && p.split_pattern.is_none()
+        }
+        ObjectKind::Running { params: p, .. } => {
+            p.motif.is_none() && p.border.is_none() && p.ripple.is_none() && !p.cording && !p.cut
+        }
+        _ => false,
+    }
+}
+
+/// The letters of `l` that sew the other way, in the order of `letters`
+/// (ADR 0220): a fixed letter of one part that flips freely (a bar, an
+/// "I"), when the way from the needle to its start and from its end to
+/// the next letter in `seq` (or to `exit` after the last letter) is
+/// [`FLIP_GAIN_MM`] shorter the other way. A fixed letter of more parts
+/// keeps its route: its travel runs lie under the parts that sew after
+/// them. The next letter starts at the start of its first part (either
+/// end, if it is a letter of one part that flips freely), else at its box.
+/// The needle after a letter is the end of its last part with ends, or the
+/// middle of its box.
+fn flipped_letters(
+    l: &emb_model::Lettering,
+    seq: &[usize],
+    entry: Point,
+    exit: Option<Point>,
+) -> Vec<Option<ObjectKind>> {
+    let mut out = vec![None; l.letters.len()];
+    let mut needle = entry;
+    for (n, &li) in seq.iter().enumerate() {
+        let letter = &l.letters[li];
+        let next = seq.get(n + 1).map(|&k| &l.letters[k]);
+        let starts: Vec<Point> = match next.map(|nl| (nl, nl.parts.as_slice())) {
+            Some((nl, [part])) if nl.fixed && flips_freely(part) => {
+                part_ends(part).map(|(a, b)| vec![a, b]).unwrap_or_default()
+            }
+            Some((nl, parts)) if nl.fixed => parts
+                .first()
+                .and_then(part_ends)
+                .map(|(a, _)| vec![a])
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        let next_box = next.and_then(letter_box);
+        let last = n + 1 == seq.len();
+        let ahead = |p: Point| {
+            if !starts.is_empty() {
+                starts.iter().map(|s| s.distance(p)).fold(f64::MAX, f64::min)
+            } else if let Some(b) = next_box {
+                nearest_in(&b, p).distance(p)
+            } else if let (Some(x), true) = (exit, last) {
+                x.distance(p)
+            } else {
+                0.0
+            }
+        };
+        let one = match letter.parts.as_slice() {
+            [part] if letter.fixed && flips_freely(part) => part_ends(part).map(|e| (part, e)),
+            _ => None,
+        };
+        if let Some((part, (start, end))) = one {
+            let keep = needle.distance(start) + ahead(end);
+            let other = needle.distance(end) + ahead(start);
+            if other + FLIP_GAIN_MM <= keep {
+                let mut k = part.clone();
+                emb_model::editing::reverse_kind(&mut k);
+                out[li] = Some(k);
+                needle = start;
+            } else {
+                needle = end;
+            }
+            continue;
+        }
+        needle = letter
+            .parts
+            .iter()
+            .rev()
+            .find_map(part_ends)
+            .map(|(_, e)| e)
+            .or_else(|| letter_box(letter).map(|b| b.center()))
+            .unwrap_or(needle);
+    }
+    out
+}
+
 /// The letters (indexes into `letters`) in the sew order of the object.
 fn letter_sequence(l: &emb_model::Lettering, entry: Point) -> Vec<usize> {
     use emb_model::LetterOrder;
@@ -1007,10 +1113,10 @@ struct LetterSewer<'a> {
 }
 
 impl<'a> LetterSewer<'a> {
-    /// The parts of `letter` that a satin does not sew its underlay on.
-    fn start_letter(&mut self, letter: &'a emb_model::Letter) {
-        self.parts = letter
-            .parts
+    /// The parts of a letter (`parts`, as it sews them) that a satin does
+    /// not sew its underlay on.
+    fn start_letter(&mut self, parts: &'a [ObjectKind]) {
+        self.parts = parts
             .iter()
             .filter(|p| matches!(p, ObjectKind::Satin { .. } | ObjectKind::Fill { .. }))
             .map(|p| (p, part_area(p), false))
@@ -1166,6 +1272,9 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
     let cut = crate::knockout::knocked_out(l);
     let l = cut.as_ref().unwrap_or(l);
     let smart = l.order != LetterOrder::Text;
+    let seq = letter_sequence(l, entry);
+    // A letter of one column can sew the other way (ADR 0220).
+    let flipped = flipped_letters(l, &seq, entry, exit);
     let mut w = LetterSewer {
         l,
         runs: Vec::new(),
@@ -1176,13 +1285,18 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
         },
         parts: Vec::new(),
     };
-    let seq = letter_sequence(l, entry);
     // The end edge of the last part of the letter before, if it is a fixed
     // letter: a fixed letter joins it as it joins its own parts (ADR 0207).
     let mut before: Option<Edge> = None;
     for (n, &li) in seq.iter().enumerate() {
         let letter = &l.letters[li];
-        w.start_letter(letter);
+        // The parts as the letter sews them: a letter that sews the other
+        // way is its reversed copy.
+        let parts: &[ObjectKind] = match &flipped[li] {
+            Some(k) => std::slice::from_ref(k),
+            None => &letter.parts,
+        };
+        w.start_letter(parts);
         // Where this letter should end: near the next letter.
         let target = match seq.get(n + 1) {
             None => exit,
@@ -1196,20 +1310,20 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
             // in the order of the font, each column from its start to its
             // end. A part with no ends starts near the needle and ends
             // near the start of the next part.
-            let last = letter.parts.len().saturating_sub(1);
+            let last = parts.len().saturating_sub(1);
             // The end edge of the part before (in this letter, or the last
             // part of the letter before), if it has ends.
             let mut anchor: Option<(Point, Point)> = before.take();
-            for (k, part) in letter.parts.iter().enumerate() {
+            for (k, part) in parts.iter().enumerate() {
                 let ends = part_ends(part);
                 let from = ends.map_or(w.needle, |(a, _)| a);
-                let next = letter.parts.get(k + 1).and_then(part_ends).map(|(a, _)| a);
+                let next = parts.get(k + 1).and_then(part_ends).map(|(a, _)| a);
                 let to = ends.map(|(_, b)| b).or(next).or(if k == last {
                     target.or(exit.filter(|_| n + 1 == seq.len()))
                 } else {
                     None
                 });
-                let unsewn: Vec<&ObjectKind> = letter.parts[k..].iter().collect();
+                let unsewn: Vec<&ObjectKind> = parts[k..].iter().collect();
                 // The font joins the end of the part before with the start
                 // of this part: the two edges are near, or the parts that
                 // sew from now on cover the way between them. The needle
@@ -1650,6 +1764,66 @@ mod tests {
         assert!(runs[2].fixed, "it keeps its direction");
         let runs = lettering_runs(&letter(false), Point::new(0.0, -2.0), None);
         assert!(!runs[2].travel.is_empty(), "with no mark, a run is travel");
+    }
+
+    /// ADR 0220: a rule under a line of text (a letter of one column, its
+    /// route from left to right) sews from its right end when the line
+    /// before it ends at the right and the next line starts at the left,
+    /// and from its left end when the line before it ends at the left and
+    /// the next line starts at the right. A fixed letter of two parts keeps
+    /// its route.
+    #[test]
+    fn a_letter_of_one_column_sews_the_nearer_way() {
+        let column = |a: Point, b: Point| ObjectKind::Satin {
+            geometry: emb_model::SatinGeometry::from_centerline(&Path::new().move_to(a).line_to(b), 1.0),
+            params: Default::default(),
+        };
+        // A letter of two columns at `x`: down its stem, then along its foot.
+        let letter_at = |x: f64, y: f64| emb_model::Letter {
+            text: "L".into(),
+            parts: vec![
+                column(Point::new(x, y - 10.0), Point::new(x, y)),
+                column(Point::new(x + 0.5, y), Point::new(x + 5.0, y)),
+            ],
+            fixed: true,
+            ..Default::default()
+        };
+        let rule = emb_model::Letter {
+            text: "-".into(),
+            parts: vec![column(Point::new(0.0, 3.0), Point::new(35.0, 3.0))],
+            fixed: true,
+            ..Default::default()
+        };
+        let starts = |letters: Vec<emb_model::Letter>| -> Vec<Point> {
+            let mut l = emb_model::Lettering::new("x", Default::default(), 10.0, Point::ZERO);
+            l.letters = letters;
+            lettering_runs(&l, Point::new(0.0, -10.0), None)
+                .iter()
+                .filter_map(|r| r.points.first().copied())
+                .collect()
+        };
+        // The line ends at the right: the rule sews from its right end.
+        let s = starts(vec![
+            letter_at(0.0, 0.0),
+            letter_at(30.0, 0.0),
+            rule.clone(),
+            letter_at(0.0, 16.0),
+        ]);
+        let on_rule: Vec<&Point> = s.iter().filter(|p| (p.y - 3.0).abs() < 1.0).collect();
+        assert_eq!(on_rule.len(), 1, "{s:?}");
+        assert!(on_rule[0].x > 30.0, "from the right: {s:?}");
+        // The letters of two parts start at the top of their stems.
+        assert!(s.iter().any(|p| (p.x - 30.0).abs() < 0.6 && p.y < -9.0), "{s:?}");
+        // The line ends at the left, the next starts at the right: the rule
+        // keeps its route.
+        let s = starts(vec![
+            letter_at(30.0, 0.0),
+            letter_at(0.0, 0.0),
+            rule,
+            letter_at(30.0, 16.0),
+        ]);
+        let on_rule: Vec<&Point> = s.iter().filter(|p| (p.y - 3.0).abs() < 1.0).collect();
+        assert!(on_rule[0].x < 5.0, "from the left: {s:?}");
     }
 
     /// ADR 0212: a bean stroke of a fixed letter that starts where the part

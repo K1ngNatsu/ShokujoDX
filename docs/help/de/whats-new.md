@@ -37,6 +37,11 @@ Balken eines A) und kleine Schrift wurden zu dicht genäht. Buchstaben
 von 5 mm Höhe haben jetzt etwa ein Fünftel weniger Stiche in ihren
 Säulen.
 
+Ein Buchstabe aus einer Säule (eine Linie unter dem Text, ein I, ein
+Strich) wird von seinem näheren Ende genäht. Vorher wurde eine Linie
+unter einer Textzeile von ihrem linken Ende genäht: Nach einer Zeile,
+die rechts endet, ging die Nadel über das Design und zurück.
+
 ## Version 0.8.0
 
 **Die 3D-Ansicht zeigt das Stickergebnis.** Ein Stich endet an seinem
