@@ -40,6 +40,11 @@ cose desde su extremo más cercano. Antes, una línea bajo una línea de
 texto se cosía desde su extremo izquierdo: después de una línea que
 termina a la derecha, la aguja cruzaba el diseño y volvía.
 
+Las líneas de letras desde formas se cosen de ida y vuelta: una línea
+bajo una línea que termina a la derecha se cose de derecha a izquierda.
+Use **Hacer las letras de nuevo** para dar el nuevo orden a las letras
+de una versión anterior.
+
 ## Versión 0.8.0
 
 **La vista 3D muestra el bordado cosido.** Una puntada termina en su

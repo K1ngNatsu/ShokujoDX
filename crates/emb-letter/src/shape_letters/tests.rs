@@ -529,7 +529,11 @@ fn near_letters_join_with_no_trim() {
     let (_, trims, _) = sew(&l);
     assert_eq!(trims, 0);
     let (groups, made) = make(4.0, 0.0);
-    assert!(line_joins(&groups[0]).iter().any(|j| j.target.is_some()));
+    assert!(
+        line_joins(&groups[0], &sewing(&groups[0]))
+            .iter()
+            .any(|j| j.target.is_some())
+    );
     let letters = &made[0].letters;
     for k in 0..3 {
         assert!(
@@ -545,6 +549,73 @@ fn near_letters_join_with_no_trim() {
 /// letters (two lines: the last letter of a line has no next letter); a
 /// letter with no columns (as an older version could make it) gets its
 /// columns and its joins again, so the word sews with no trim.
+/// ADR 0221: a line under a line that ends at the right sews from right to
+/// left. The letters are laid out in that order, the route of each letter
+/// goes from right to left, the near letters join as on a line from left to
+/// right, and the needle goes a short way from one line to the next. A line
+/// whose left end is nearer the end of the line before sews from left to
+/// right.
+#[test]
+fn a_line_under_a_line_sews_from_right_to_left() {
+    let line = |y: f64, dx: f64| -> Vec<Vec<Vec<Point>>> {
+        outlines("Lato", "Bold", "nnnn", 8.0, Point::new(dx, y))
+            .into_iter()
+            .enumerate()
+            .map(|(k, rings)| {
+                let shift = Point::new(-0.9 * k as f64, 0.0);
+                rings
+                    .into_iter()
+                    .map(|r| r.into_iter().map(|p| p + shift).collect())
+                    .collect()
+            })
+            .collect()
+    };
+    let make = |second: f64| {
+        let shapes: Vec<Vec<Vec<Point>>> = line(0.0, 0.0).into_iter().chain(line(20.0, second)).collect();
+        let groups = find_letters(&shapes);
+        assert_eq!(groups.len(), 1);
+        let made = make_letters(&groups, &AtomicBool::new(false), &AtomicUsize::new(0)).unwrap();
+        assert_eq!(made[0].letters.len(), 8);
+        (groups, made)
+    };
+    let (groups, made) = make(0.0);
+    assert_eq!(made[0].sew_order, vec![0, 1, 2, 3, 7, 6, 5, 4]);
+    let letters = &made[0].letters;
+    for (a, b) in [(0, 1), (1, 2), (2, 3), (7, 6), (6, 5), (5, 4)] {
+        assert!(
+            joined(&letters[a], &letters[b]),
+            "{a} {b}: {:?}",
+            letter_jump(&letters[a], &letters[b])
+        );
+    }
+    // Where the route of each letter starts and ends.
+    let x = |k: &ObjectKind, last: bool| part_edge(k, last).map(|[a, b]| a.midpoint(b).x).unwrap();
+    for (i, l) in letters.iter().enumerate() {
+        let (start, end) = (x(l.columns.first().unwrap(), false), x(l.columns.last().unwrap(), true));
+        assert_eq!(start > end, i >= 4, "{i}: from {start:.2} to {end:.2}");
+    }
+    let mut l = Lettering::of_shapes(made[0].clone(), groups[0].origin);
+    crate::relayout_shapes(&mut l);
+    let order: Vec<usize> = l.letters.iter().map(|x| x.index).collect();
+    assert_eq!(order, made[0].sew_order);
+    let mut d = emb_model::Design::new("t");
+    let id = d.add_object(emb_model::ThreadId(0), ObjectKind::Lettering(Box::new(l)));
+    let st = emb_stitch::stitch_object(d.object(id).unwrap(), Point::ZERO).unwrap();
+    let moves: Vec<f64> = st
+        .runs
+        .windows(2)
+        .filter(|w| w[1].link != emb_stitch::RunLink::Travel)
+        .filter_map(|w| Some(w[0].points.last()?.distance(*w[1].points.first()?)))
+        .collect();
+    // One trim, from the end of the first line to the right end of the
+    // second (20 mm under it; its left end is about 30 mm away).
+    assert_eq!(moves.len(), 1, "{moves:?}");
+    assert!(moves[0] < 22.0, "{moves:?}");
+    // The second line 40 mm to the right: its left end is nearer.
+    let (_, made) = make(40.0);
+    assert!(made[0].sew_order.is_empty(), "{:?}", made[0].sew_order);
+}
+
 #[test]
 fn the_kept_letters_are_made_again() {
     let (stop, done) = (AtomicBool::new(false), AtomicUsize::new(0));

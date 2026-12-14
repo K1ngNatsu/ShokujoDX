@@ -614,6 +614,7 @@ mod tests {
                 routed: false,
                 columns_cover: false,
             }],
+            sew_order: Vec::new(),
         };
         let with = |s: ShapeLetters| {
             let mut d = Design::new("t");

@@ -2243,6 +2243,7 @@ mod tests {
                 stroke_mm: 0.1 * height,
                 japanese: false,
                 letters: vec![],
+                sew_order: Vec::new(),
             };
             let mut l = emb_model::Lettering::of_shapes(shapes, Point::ZERO);
             l.letters.push(emb_model::Letter {

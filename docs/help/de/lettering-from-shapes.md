@@ -49,6 +49,10 @@ Stickreihenfolge mit wenigen Fadenschnitten.
   der die Buchstaben stehen: Die Unterlängen von g, p und y gehen unter
   sie, auch in einem Wort, in dem die meisten Buchstaben Unterlängen
   haben. Ein Komma unter der Zeile ist ein Buchstabe der Zeile.
+- Die Zeilen werden nacheinander genäht, von oben. Jede Zeile nach der
+  ersten wird von ihrem Ende genäht, das dem Ende der Zeile davor näher
+  ist. So wird eine Zeile unter einer Zeile, die rechts endet, von rechts
+  nach links genäht, und die Nadel geht nicht über das Logo zurück.
 
 ## Die Schrift ändern
 

@@ -48,6 +48,11 @@ de los trazos y busca un orden de bordado con pocos cortes.
   están las letras: los rasgos descendentes de g, p e y van debajo de
   ella, también en una palabra en la que la mayoría de las letras los
   tiene. Una coma debajo de la línea es una letra de la línea.
+- Las líneas se cosen una después de otra, desde arriba. Cada línea
+  después de la primera se cose desde su extremo más cercano al final de
+  la línea anterior. Así, una línea bajo una línea que termina a la
+  derecha se cose de derecha a izquierda, y la aguja no vuelve a cruzar
+  el logotipo.
 
 ## Cambiar las letras
 

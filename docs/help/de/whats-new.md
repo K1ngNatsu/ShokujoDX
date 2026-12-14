@@ -42,6 +42,11 @@ Strich) wird von seinem näheren Ende genäht. Vorher wurde eine Linie
 unter einer Textzeile von ihrem linken Ende genäht: Nach einer Zeile,
 die rechts endet, ging die Nadel über das Design und zurück.
 
+Die Zeilen von Schrift aus Formen werden hin und her genäht: Eine Zeile
+unter einer Zeile, die rechts endet, wird von rechts nach links genäht.
+Mit **Buchstaben neu machen** bekommt Schrift einer früheren Version die
+neue Reihenfolge.
+
 ## Version 0.8.0
 
 **Die 3D-Ansicht zeigt das Stickergebnis.** Ein Stich endet an seinem

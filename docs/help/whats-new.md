@@ -39,6 +39,10 @@ its nearer end. Before, a rule under a line of text sewed from its left
 end: after a line that ends at the right, the needle went across the
 design and back.
 
+The lines of lettering from shapes sew back and forth: a line under a
+line that ends at the right sews from right to left. Use **Make Letters
+Again** to give lettering of an earlier version the new order.
+
 ## Version 0.8.0
 
 **The 3D view shows the sew-out.** A stitch ends at its needle hole, and

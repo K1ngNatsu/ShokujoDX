@@ -45,6 +45,10 @@ strokes, and finds a sew order with few trims.
   letters sit on: the tails of g, p and y go under it, also in a word
   where most letters have tails. A comma under the line is a letter of
   the line.
+- The lines sew one after the other, from the top. Each line after the
+  first sews from its end that is nearer the end of the line before it.
+  Thus a line under a line that ends at the right sews from right to
+  left, and the needle does not go back across the logo.
 
 ## Change the lettering
 
