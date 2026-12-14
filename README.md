@@ -18,8 +18,15 @@ ShokujoDX makes the stitches and writes the file for your machine.
 [**Try it in your browser**](https://k1ngnatsu.github.io/ShokujoDX/) ·
 [Features](#features) ·
 [Get started](#get-started) ·
+[What's new](docs/help/whats-new.md) ·
 [Help](docs/help/) ·
-[Contribute](CONTRIBUTING.md)
+[Questions](https://github.com/K1ngNatsu/ShokujoDX/discussions)
+
+<br>
+
+<img src="docs/readme/program.png" alt="The ShokujoDX window: a round club patch with lettering on arcs in the 3D stitch view, with the Object Properties of the selected lettering and the Sequence panel" width="100%">
+
+<sub>A club patch in the 3D stitch view. The program made this picture and the pictures under "A closer look" itself.</sub>
 
 </div>
 
@@ -27,6 +34,8 @@ ShokujoDX makes the stitches and writes the file for your machine.
 
 ## Why ShokujoDX
 
+- **For home embroiderers and small shops,** with a single-needle home
+  machine or a multi-needle machine.
 - **Professional tools, no price tag.** The full workflow of a commercial
   digitizer: all the stitch types, lettering, Picture to design,
   multi-hoop layouts, production sheets and shop tools.
@@ -36,27 +45,41 @@ ShokujoDX makes the stitches and writes the file for your machine.
 - **Tested on real fabric.** The test designs of the first 14 roadmap
   phases sew correctly on a Husqvarna Viking Topaz 20.
 - **Your files stay yours.** No account and no subscription. The program
-  uses the network for one thing only, and only if you permit it: it can
-  ask GitHub if a new version is available (no data about you or your
-  designs is sent, and nothing is downloaded or installed). The
-  project file keeps every object editable, and the program writes the
-  formats of all the large machine brands.
+  uses the network only to ask GitHub for a new version, and only if you
+  permit it (see [privacy](#code-signing-policy)). The project file keeps
+  every object editable, and the program writes the formats of all the
+  large machine brands.
+
+## A closer look
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="docs/readme/picture-to-design.png" alt="The Picture to Design window at its Finish step: a flat logo of a mountain, a sun and a hill in a gold ring, sewn on khaki fabric" width="100%"><br><b>Picture to Design.</b> A logo or a photo becomes stitches in six steps. The checks find threads that do not show on the fabric.</td>
+<td width="33%" valign="top"><img src="docs/readme/close-up.png" alt="A close view of the 3D stitch view: white satin letters and a gold satin ring on a navy fill" width="100%"><br><b>The 3D stitch view.</b> Each thread with its height, its sheen and its shadow, on the weave of the fabric.</td>
+<td width="33%" valign="top"><img src="docs/readme/lettering.png" alt="Sewn lettering: a word in a script font, a word in a varsity font, and words in Arabic and Devanagari" width="100%"><br><b>Lettering.</b> 108 embroidery fonts and the fonts of your computer, also joined scripts, Arabic and Devanagari.</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="docs/readme/product.png" alt="The club patch on the left chest of a gray T-shirt" width="100%"><br><b>On the product.</b> See the design on a shirt, a cap, a bag or a photo of your own product before you sew.</td>
+<td width="33%" valign="top"><img src="docs/readme/sketch.png" alt="Sketch mode: a badge sketch with its dimensions and constraints" width="100%"><br><b>Parametric sketch.</b> Draw with exact sizes, constraints and dimensions, as in a CAD program.</td>
+<td width="33%" valign="top"><img src="docs/readme/sew-out.gif" alt="An animation of the club patch as it sews, from the underlay to the gold ring" width="100%"><br><b>The sew-out.</b> See the design sew, stitch by stitch, before the machine does.</td>
+</tr>
+</table>
 
 ## Features
 
-**Digitize**
+**[Digitize](docs/help/digitizing.md)**
 - Running, satin and fill stitches, drawn point by point, by hand, or as
   rectangles, ellipses, stars and rings.
 - Satin columns, turning fills, stitch angles, appliqué with cutter files,
   and a full set of reshape and sew-order tools.
 
-**Stitch types and effects**
+**[Stitch types and effects](docs/help/stitch-types.md)**
 - More than 25 fill types (contour, spiral, radial, motif, stipple,
   meander, tartan, gradient, lace mesh and more) and many column types.
 - Effects such as raised satin, trapunto, cording, color blends,
   buttonholes and decorative borders.
 
-**Lettering**
+**[Lettering](docs/help/lettering.md)**
 - 108 embroidery fonts, each with a quality score, and more in font
   packages; plus the TrueType and OpenType fonts of your computer.
 - Text shaping: ligatures, the joined letters of script fonts, Arabic and
@@ -70,7 +93,7 @@ ShokujoDX makes the stitches and writes the file for your machine.
   sews as lettering, with satin columns and few trims (also Japanese
   text).
 
-**Pictures and artwork**
+**[Pictures and artwork](docs/help/pictures.md)**
 - **Picture to design:** a wizard that removes the background, finds the
   colors and makes the stitches (small text in a logo sews as lettering);
   also photo stitch and cross stitch.
@@ -80,12 +103,12 @@ ShokujoDX makes the stitches and writes the file for your machine.
   outlines of the design); read and write Ink/Stitch files, and convert its
   fonts.
 
-**Parametric sketch**
+**[Parametric sketch](docs/help/sketch.md)**
 - Draw with exact sizes, as in a CAD program: constraints, dimensions and
   parameters (`width = 60 mm`).
 - The regions of a sketch become fills and satins that change with it.
 
-**See it before you sew**
+**[See it before you sew](docs/help/3d-view.md)**
 - A 3D stitch view: the thread with its height, its sheen and its shadows
   on the weave of the fabric; a view from an angle, a magnifier, and
   checks for fabric that shows through and for thread that is too high.
@@ -93,7 +116,7 @@ ShokujoDX makes the stitches and writes the file for your machine.
   your own product): front and back, two colors, a turntable, and a page
   on the approval sheet.
 
-**Production and shop**
+**[Production and shop](docs/help/files-and-output.md)**
 - A machine library of 41 profiles, your own machines, and the standard
   hoops; designs larger than the hoop in hoopings with registration marks.
 - Thread charts of 75 brands, a stitch player, a density map and design
@@ -106,7 +129,7 @@ ShokujoDX makes the stitches and writes the file for your machine.
   (MCP) to make, check, export and show designs. The program has no AI in
   it and no network code (help topic "Agents").
 
-**Specialty**
+**[Specialty](docs/help/specialty.md)**
 - Free-standing lace, quilting, puff (3D foam), cross stitch, rhinestones,
   cutwork and towel designs.
 
@@ -157,9 +180,8 @@ Get the file for your system from the
 The packages have no code signature yet, so the system can warn you the
 first time. On Windows, click **More info**, then **Run anyway**. On
 macOS, open **System Settings > Privacy & Security** and click **Open
-Anyway**. The SignPath Foundation did not accept the first application
-for a free signature of the Windows packages (2026-12-07); the project
-will apply again when it has more users: see the
+Anyway**. The project applies to the SignPath Foundation for free code
+signing of the Windows files: see the
 [code signing policy](#code-signing-policy).
 
 ### Your first design
@@ -201,25 +223,62 @@ first.
 
 </details>
 
+<details>
+<summary><b>Questions people ask</b></summary>
+
+- **Is it really free?** Yes. It is open source under the GPL, with no
+  account, no subscription, no advertisements and no paid version.
+- **Can it open the files of my other embroidery program?** It reads the
+  machine files that all programs write (DST, PES, JEF, VP3 and more),
+  and **Recognize Objects** makes their stitches into objects that you
+  can edit again. It cannot open the project files of closed-source
+  programs: their formats are not public.
+- **Does it work with my machine?** Yes, if your machine reads one of the
+  formats in the table above. The first start asks for your machine and
+  your hoop. If your machine is not in the list, use the generic profile
+  of its format, or add the machine.
+- **What computer do I need?** A 64-bit computer with Windows 10 or 11,
+  macOS 10.15 or later, or Linux. A graphics card makes the 3D view
+  faster; with no graphics card, the program uses a software renderer.
+- **Who makes it?** One owner, who sets the scope, makes the decisions
+  and sews the tests on a real machine, with Claude, which writes most of
+  the code (see [Contributors](#contributors)).
+
+</details>
+
 ## Project status
 
-Phases 1 to 14 of the roadmap are done, and their sew-out tests passed on
-the reference machine, a Husqvarna Viking Topaz 20. Phases 16 to 18 and
-20 to 22 (the product view, better lettering, designs of other programs,
-the 3D stitch view, Japanese lettering, letter shapes, and checks,
-swatches and agents), 23 (lettering from shapes), 24 (the 3D view shows
-the sew-out, Convert to Satin with more columns, Recognize Objects for
-machine files), the tutorials and lessons of phase 19, touch screens in
-the desktop program, lengths in the units of the program and the picture
-tools for logos are done in software and are in version 0.8.1; their
-tests on fabric and with users are open. Also open: tests with new users, and tests on cap frames,
-cutwork machines and other machines that the owner does not have. Sew-out
-results from **your** machine help a lot:
-see [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Sewn and checked:** the test designs of the first 14 phases of the
+  roadmap sew correctly on a Husqvarna Viking Topaz 20: the stitch types,
+  lettering, Picture to Design, hooping and output, the shop tools and
+  sketch mode.
+- **Done in the program, tests on fabric open:** the later work, all of
+  it in version 0.8.1: the product view, the 3D stitch view, Japanese
+  lettering and letter shapes, designs of other programs, test swatches,
+  lettering from shapes, Picture to Design for logos, and touch screens.
+- **Not tested yet:** cap frames, cutwork machines and other machines
+  that the owner does not have, and tests with new users.
 
-The phases and the open tests are in the [roadmap](docs/design/roadmap.md),
-and all the open work is in one list:
+Sew-out results from **your** machine help a lot: see
+[Questions and feedback](#questions-and-feedback). The phases are in the
+[roadmap](docs/design/roadmap.md), and all the open work is in one list:
 [open work](docs/design/open-work.md).
+
+## Questions and feedback
+
+- **A question, an idea or a design to show:**
+  [Discussions](https://github.com/K1ngNatsu/ShokujoDX/discussions).
+- **A bug:** [report it](https://github.com/K1ngNatsu/ShokujoDX/issues/new?template=1-bug-report.yml),
+  with the build information (**File > About**, then **Copy build
+  information**).
+- **A sew-out:** [share the result](https://github.com/K1ngNatsu/ShokujoDX/issues/new?template=2-sew-out-result.yml),
+  good or bad.
+- **A machine that is not in the list:**
+  [send its data](https://github.com/K1ngNatsu/ShokujoDX/issues/new?template=3-machine-data.yml).
+- **A feature:** [ask for it](https://github.com/K1ngNatsu/ShokujoDX/issues/new?template=4-feature-request.yml).
+
+If ShokujoDX helps you, give the repository a star and tell other
+embroiderers about it. That helps more people find the program.
 
 ## For developers
 
@@ -337,14 +396,15 @@ people asked her for skill in weaving and needlework. DX is for deluxe.
 
 ## Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io),
-certificate by [SignPath Foundation](https://signpath.org).
+**Now, the Windows files of the releases have no signature.** The
+project applied to the SignPath Foundation for free code signing. The
+Foundation did not accept the first application (2026-12-07): it
+accepts projects that have more users. The project will apply again.
 
-The project applied to the SignPath Foundation, which did not accept the
-first application (2026-12-07): it accepts projects that have more
-users. The project will apply again. From the first release after it
-accepts the project, the Windows files are signed: the
-program, the command-line tool `emb-cli`, the thumbnail handler and the
+When the Foundation accepts the project: free code signing provided by
+[SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org). From the first release
+after that, the Windows files are signed: the program, the command-line tool `emb-cli`, the thumbnail handler and the
 installer. Until then, they have no signature. GitHub Actions builds
 each signed file from the source code in this repository
 (`.github/workflows/release.yml`), and each release is signed only after
