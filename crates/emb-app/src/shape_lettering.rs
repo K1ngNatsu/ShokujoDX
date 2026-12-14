@@ -4,6 +4,9 @@
 //! Selected satin columns of a thread (the columns that Convert to Satin
 //! or Picture to Design made of letters) are one area together, and the
 //! selected runs in that area (their travel) go with them (ADR 0195).
+//! Make Letters Again makes the kept letters of lettering from shapes again
+//! with the engine of this version (ADR 0215). The steps are in
+//! `emb_letter::shape_objects` (ADR 0216), which `emb-cli mcp` uses too.
 //!
 //! The letters are made on threads in the background. A window shows the
 //! progress and a Stop button. The shapes of each thread (or of each color
@@ -15,43 +18,12 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use eframe::egui;
-use emb_geom::{Path, Point};
-use emb_letter::shape_letters;
-use emb_model::{DesignObject, Lettering, ObjectKind, Rgb, ShapeLetters, ThreadId};
+use emb_geom::Point;
+use emb_letter::shape_objects::{self, Made, Part};
+use emb_model::{DesignObject, ShapeLetters};
 
 use crate::app::AppState;
 use crate::i18n::{fill, tr};
-
-/// The tolerance of the rings of the shapes, in mm.
-const FLATTEN_TOL_MM: f64 = 0.02;
-
-/// The thread of the new lettering of a part.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Color {
-    /// The thread of the fills.
-    Thread(ThreadId),
-    /// A thread for the color of the vectors (`vectors::nearest_thread`).
-    Rgb(Rgb),
-    /// Vectors with no color: the thread of the first shape.
-    None,
-}
-
-/// The shapes of one thread, in sew order.
-struct Part {
-    color: Color,
-    objects: Vec<Arc<DesignObject>>,
-    /// The selected runs in the area of the satin columns of the part (the
-    /// travel of their route): they go with the columns.
-    riders: Vec<Arc<DesignObject>>,
-}
-
-/// A selected run of a thread with satin columns goes with them if each
-/// of its points is in their area or this near to it, mm.
-const RIDER_MM: f64 = 0.3;
-
-/// What the thread of a job gives: for each part, the origin and the
-/// letters of each of its lettering objects. `None`: the user stopped it.
-type Made = Option<Vec<Vec<(Point, ShapeLetters)>>>;
 
 /// What a job makes.
 enum What {
@@ -85,85 +57,22 @@ pub struct ShapesJob {
     result: Receiver<Made>,
 }
 
-/// The rings of a fill, of a vector with closed subpaths or of a satin
-/// column (the ring between its rails), in mm. `None` for another object.
-fn rings_of(kind: &ObjectKind) -> Option<Vec<Vec<Point>>> {
-    let paths: Vec<Path> = match kind {
-        ObjectKind::Satin { geometry, .. } => {
-            let points =
-                |p: &Path| -> Vec<Point> { p.flatten(FLATTEN_TOL_MM).into_iter().flat_map(|l| l.points).collect() };
-            let mut ring = points(&geometry.rail_a);
-            ring.extend(points(&geometry.rail_b).into_iter().rev());
-            return (ring.len() >= 3).then(|| vec![ring]);
-        }
-        ObjectKind::Fill { outer, holes, .. } => std::iter::once(outer)
-            .chain(holes)
-            .flat_map(Path::subpaths)
-            .map(Path::closed)
-            .collect(),
-        ObjectKind::Vector { path, .. } => path.subpaths().into_iter().map(Path::closed).collect(),
-        _ => return None,
-    };
-    let rings: Vec<Vec<Point>> = paths
-        .iter()
-        .flat_map(|p| p.flatten(FLATTEN_TOL_MM))
-        .map(|l| l.points)
-        .filter(|r| r.len() >= 3)
-        .collect();
-    (!rings.is_empty()).then_some(rings)
-}
-
-/// The thread of the lettering made from `o`.
-fn color_of(o: &DesignObject) -> Color {
-    match &o.kind {
-        ObjectKind::Vector { style, .. } => emb_model::ConvertTo::Fill.color(style).map_or(Color::None, Color::Rgb),
-        _ => Color::Thread(o.thread),
-    }
-}
-
 impl AppState {
     /// Starts Lettering from Shapes on the selected fills and vectors.
     pub fn start_lettering_from_shapes(&mut self) {
         if self.shapes_job_busy() {
             return;
         }
-        let d = self.doc.design();
         let selected = self.selection.ids();
-        // The shapes in sew order, in parts by thread.
-        let mut parts: Vec<Part> = Vec::new();
-        for o in d.objects() {
-            // A shape with no area stays as it is.
-            if !selected.contains(&o.id) || !rings_of(&o.kind).is_some_and(|r| shape_letters::usable(&r)) {
-                continue;
-            }
-            let color = color_of(o);
-            match parts.iter_mut().find(|p| p.color == color) {
-                Some(p) => p.objects.push(o.clone()),
-                None => parts.push(Part {
-                    color,
-                    objects: vec![o.clone()],
-                    riders: Vec::new(),
-                }),
-            }
-        }
+        let mut parts = shape_objects::parts(self.doc.design(), |id| selected.contains(&id));
         if parts.is_empty() {
             self.message = tr("Select the fills, satin columns or vector shapes of the letters first.").into();
             return;
         }
-        let shapes: Vec<Vec<Vec<Vec<Point>>>> = parts.iter().map(shapes_of).collect();
-        // The runs in the area of the columns of a part go with them.
-        for (part, shapes) in parts.iter_mut().zip(&shapes) {
-            let Color::Thread(thread) = part.color else { continue };
-            if !part.objects.iter().any(|o| matches!(o.kind, ObjectKind::Satin { .. })) {
-                continue;
-            }
-            for o in d.objects() {
-                if selected.contains(&o.id) && o.thread == thread && is_rider(&o.kind, shapes) {
-                    part.riders.push(o.clone());
-                }
-            }
-        }
-        self.start_shapes_job(What::Shapes(parts), move |t, n, s| make(&shapes, t, n, s));
+        let shapes: Vec<Vec<Vec<Vec<Point>>>> = parts.iter_mut().map(|p| std::mem::take(&mut p.shapes)).collect();
+        self.start_shapes_job(What::Shapes(parts), move |t, n, s| {
+            shape_objects::make(&shapes, t, n, s)
+        });
     }
 
     /// Starts Make Letters Again on the selected lettering from shapes (ADR
@@ -173,29 +82,26 @@ impl AppState {
         if self.shapes_job_busy() {
             return;
         }
-        let d = self.doc.design();
         let selected = self.selection.ids();
-        let objects: Vec<Arc<DesignObject>> = d
+        let objects: Vec<Arc<DesignObject>> = self
+            .doc
+            .design()
             .objects()
             .iter()
-            .filter(|o| selected.contains(&o.id) && kept_shapes(&o.kind).is_some())
+            .filter(|o| selected.contains(&o.id) && shape_objects::kept_shapes(&o.kind).is_some())
             .cloned()
             .collect();
         if objects.is_empty() {
             self.message = tr("Select lettering from shapes first.").into();
             return;
         }
-        let groups: Vec<shape_letters::FoundGroup> = objects
-            .iter()
-            .filter_map(|o| kept_shapes(&o.kind))
-            .map(shape_letters::found_again)
-            .collect();
+        let groups = shape_objects::found_again(&objects);
         self.start_shapes_job(What::Again(objects), move |t, n, s| {
             t.store(
                 groups.iter().map(|g| g.letters.len()).sum::<usize>().max(1),
                 Ordering::Relaxed,
             );
-            let made = shape_letters::make_letters(&groups, s, n)?;
+            let made = emb_letter::shape_letters::make_letters(&groups, s, n)?;
             Some(made.into_iter().map(|m| vec![(Point::ZERO, m)]).collect())
         });
     }
@@ -290,32 +196,14 @@ impl AppState {
                 tr("The lettering changed while its letters were made. Click Make Letters Again once more.").into();
             return;
         }
-        let (mut changed, mut letters) = (0, 0);
-        let mut new = Vec::new();
-        for (o, m) in objects.iter().zip(made) {
-            let Some(old) = kept_shapes(&o.kind) else { continue };
-            letters += m.letters.len();
-            let n = old.letters.iter().zip(&m.letters).filter(|(a, b)| a != b).count();
-            changed += n;
-            if *old != m {
-                new.push((o.id, m));
-            }
-        }
-        if new.is_empty() {
+        let again = shape_objects::again(&objects, made);
+        if again.new.is_empty() {
             self.message = tr("The letters did not change: they are the letters of this version.").into();
             return;
         }
-        self.doc.edit(tr("Make Letters Again"), |d| {
-            for (id, m) in new {
-                if let Some(o) = d.object_mut(id)
-                    && let ObjectKind::Lettering(l) = &mut o.kind
-                {
-                    l.shapes = Some(Box::new(m));
-                    emb_letter::relayout_shapes(l);
-                }
-            }
-        });
-        self.message = fill("{} of {} letters changed.", &[&changed, &letters]);
+        self.doc
+            .edit(tr("Make Letters Again"), |d| shape_objects::set_again(d, again.new));
+        self.message = fill("{} of {} letters changed.", &[&again.changed, &again.letters]);
     }
 
     /// Puts the lettering made from the shapes of `parts` in their place,
@@ -323,139 +211,21 @@ impl AppState {
     fn finish_lettering_from_shapes(&mut self, parts: Vec<Part>, made: Vec<Vec<(Point, ShapeLetters)>>) {
         // The shapes must be as they were when the job started.
         let d = self.doc.design();
-        let same = parts
-            .iter()
-            .flat_map(|p| p.objects.iter().chain(&p.riders))
-            .all(|o| d.objects().iter().any(|x| Arc::ptr_eq(x, o)));
-        if !same {
+        if !shape_objects::same(d, &parts) {
             self.message =
                 tr("The shapes changed while the letters were made. Use Lettering from Shapes again.").into();
             return;
         }
-        let change = d.fabric_change(&self.fabrics);
-        let kinds: Vec<Vec<ObjectKind>> = made
-            .into_iter()
-            .map(|groups| {
-                groups
-                    .into_iter()
-                    .map(|(origin, letters)| {
-                        let mut l = Lettering::of_shapes(letters, origin);
-                        // New lettering suits the fabric of the design (ADR 0163).
-                        change.satin(&mut l.satin);
-                        change.fill(&mut l.fill);
-                        emb_letter::relayout_shapes(&mut l);
-                        ObjectKind::Lettering(Box::new(l))
-                    })
-                    .collect()
-            })
-            .collect();
-        let letters: usize = kinds.iter().map(Vec::len).sum();
-        if letters == 0 {
+        let kinds = shape_objects::lettering(made, &d.fabric_change(&self.fabrics));
+        if kinds.iter().all(Vec::is_empty) {
             self.message = tr("No letters were found in the selected shapes.").into();
             return;
         }
-        let new = self.doc.edit(tr("Lettering from Shapes"), |d| {
-            let mut new = Vec::new();
-            for (part, kinds) in parts.iter().zip(kinds) {
-                // A part with no letters stays as it is.
-                if kinds.is_empty() {
-                    continue;
-                }
-                let thread = match part.color {
-                    Color::Rgb(c) => Some(crate::vectors::nearest_thread(d, c)),
-                    Color::Thread(_) | Color::None => None,
-                };
-                for o in part.objects[1..].iter().chain(&part.riders) {
-                    d.remove_object(o.id);
-                }
-                let ids = crate::actions::replace_with(d, part.objects[0].id, kinds);
-                for id in &ids {
-                    if let (Some(t), Some(o)) = (thread, d.object_mut(*id)) {
-                        o.thread = t;
-                    }
-                }
-                new.extend(ids);
-            }
-            new
-        });
+        let new = self
+            .doc
+            .edit(tr("Lettering from Shapes"), |d| shape_objects::place(d, &parts, kinds));
         self.message = fill("{} lettering objects made from the shapes.", &[&new.len()]);
         self.selection.set_all(new);
-    }
-}
-
-/// The shapes of the letters of `part`: the rings of each fill and vector,
-/// and the area of all its satin columns as one (the columns of a letter
-/// overlap at its joints), each region a shape.
-fn shapes_of(part: &Part) -> Vec<Vec<Vec<Point>>> {
-    let mut shapes = Vec::new();
-    let mut columns = Vec::new();
-    for o in &part.objects {
-        let Some(mut rings) = rings_of(&o.kind) else { continue };
-        if matches!(o.kind, ObjectKind::Satin { .. }) {
-            // All the same way round, so the nonzero rule joins them.
-            for r in &mut rings {
-                if emb_geom::region::ring_signed_area(r) < 0.0 {
-                    r.reverse();
-                }
-            }
-            columns.extend(rings);
-        } else {
-            shapes.push(rings);
-        }
-    }
-    shapes.extend(
-        emb_geom::region::fill_nonzero(&columns)
-            .into_iter()
-            .map(|r| std::iter::once(r.outer).chain(r.holes).collect()),
-    );
-    shapes
-}
-
-/// `true` if `kind` is a run whose points are all in the `shapes` (each
-/// its rings, even-odd) or within [`RIDER_MM`] of them.
-fn is_rider(kind: &ObjectKind, shapes: &[Vec<Vec<Point>>]) -> bool {
-    let ObjectKind::Running { path, .. } = kind else {
-        return false;
-    };
-    let near = |q: Point| {
-        shapes.iter().any(|rings| {
-            emb_geom::region::rings_contain(rings, q)
-                || rings
-                    .iter()
-                    .any(|r| (0..r.len()).any(|i| q.distance_to_segment(r[i], r[(i + 1) % r.len()]) < RIDER_MM))
-        })
-    };
-    let points: Vec<Point> = path
-        .flatten(FLATTEN_TOL_MM)
-        .into_iter()
-        .flat_map(|l| l.points)
-        .collect();
-    !points.is_empty() && points.into_iter().all(near)
-}
-
-/// The work of the thread of a job: the letters of the shapes of each part
-/// (`total` when they are found, `done` for each letter that is made).
-fn make(shapes: &[Vec<Vec<Vec<Point>>>], total: &AtomicUsize, done: &AtomicUsize, stop: &AtomicBool) -> Made {
-    let found: Vec<Vec<shape_letters::FoundGroup>> = shapes.iter().map(|s| shape_letters::find_letters(s)).collect();
-    total.store(
-        found.iter().flatten().map(|g| g.letters.len()).sum::<usize>().max(1),
-        Ordering::Relaxed,
-    );
-    let all: Vec<shape_letters::FoundGroup> = found.iter().flatten().cloned().collect();
-    let mut made = shape_letters::make_letters(&all, stop, done)?.into_iter();
-    Some(
-        found
-            .iter()
-            .map(|groups| groups.iter().zip(made.by_ref()).map(|(g, s)| (g.origin, s)).collect())
-            .collect(),
-    )
-}
-
-/// The kept shapes of lettering from shapes.
-fn kept_shapes(kind: &ObjectKind) -> Option<&ShapeLetters> {
-    match kind {
-        ObjectKind::Lettering(l) => l.shapes.as_deref(),
-        _ => None,
     }
 }
 
@@ -499,7 +269,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
 
 #[cfg(test)]
 mod tests {
-    use emb_model::{FillParams, HoopCatalog, MachineCatalog, ObjectId, VectorStyle};
+    use emb_geom::Path;
+    use emb_model::{
+        FillParams, HoopCatalog, Lettering, MachineCatalog, ObjectId, ObjectKind, Rgb, ThreadId, VectorStyle,
+    };
 
     use super::*;
 

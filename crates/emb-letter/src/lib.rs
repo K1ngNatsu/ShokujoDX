@@ -34,6 +34,7 @@ pub mod route;
 pub mod satin_columns;
 pub mod shape;
 pub mod shape_letters;
+pub mod shape_objects;
 pub mod sheet;
 pub mod source;
 mod split;

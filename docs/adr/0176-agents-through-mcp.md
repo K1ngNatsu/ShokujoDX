@@ -43,7 +43,8 @@ use the program, with no AI in the program.
   unless `discard_changes` is true (a design with no objects goes). A
   move of 0 or a scale of 1 is no change (no undo step), and an id that
   a call gives two times is one object.
-- **26 tools:** `new_design`, `set_design` (name, machine, hoop and
+- **26 tools** (28 since ADR 0216 added `lettering_from_shapes` and
+  `make_letters_again`): `new_design`, `set_design` (name, machine, hoop and
   fabric), `open_design`, `save_design`, `design_info`, `list_objects`, `add_shape`, `add_lettering`,
   `set_settings`, `set_thread`, `move_objects`, `scale_objects`,
   `rotate_objects`, `delete_objects`, `undo`, `redo`, `run_script`,

@@ -197,28 +197,9 @@ pub(crate) fn stitches_path(subs: &[Vec<Point>]) -> Path {
     path
 }
 
-/// Replaces object `id` by `parts` at the same place in the sew order. Returns the new ids.
-/// Puts `parts` in the place of object `id`. The parts keep its thread, group
-/// and machine functions; only the last part keeps a stop.
+/// Puts `parts` in the place of object `id` ([`Design::replace_with`]).
 pub(crate) fn replace_with(d: &mut Design, id: ObjectId, parts: Vec<ObjectKind>) -> Vec<ObjectId> {
-    let Some(i) = d.index_of(id) else { return Vec::new() };
-    let Some(old) = d.remove_object(id) else {
-        return Vec::new();
-    };
-    let n = parts.len();
-    parts
-        .into_iter()
-        .enumerate()
-        .map(|(k, kind)| {
-            let new = d.insert_object(i + k, old.thread, kind);
-            if let Some(o) = d.object_mut(new) {
-                o.group = old.group;
-                o.functions = old.functions;
-                o.functions.stop = old.functions.stop && k + 1 == n;
-            }
-            new
-        })
-        .collect()
+    d.replace_with(id, parts)
 }
 
 fn segments_cross(p: Point, q: Point, a: Point, b: Point) -> bool {

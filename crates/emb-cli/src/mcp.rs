@@ -492,7 +492,7 @@ fn objects_of(s: &Session, a: &Args) -> Result<Vec<ObjectId>, String> {
     Ok(ids)
 }
 
-static TOOLS: [Tool; 26] = [
+static TOOLS: [Tool; 28] = [
     Tool {
         name: "new_design",
         title: "New design",
@@ -665,6 +665,24 @@ static TOOLS: [Tool; 26] = [
         reads: false,
         destroys: false,
         run: add_lettering,
+    },
+    Tool {
+        name: "lettering_from_shapes",
+        title: "Lettering from shapes",
+        about: "Makes lettering from fills, satin columns and vector shapes that are the text of a logo with no font (ADR 0182): the lettering engine sews each shape as a letter, with satin columns along its strokes and few trims. A small shape over or under a letter (a dot, an accent) is a part of it. The shapes of each thread (of vectors: each color) become lettering objects of that thread, in the place of the first of them in the sew order; the given runs in the area of the satin columns (their travel) go with them. The other objects and shapes with no area stay as they are. The lettering has the settings of lettering, with no text and no font.",
+        params: &[p("ids", Kind::Ids, true, "The shapes of the letters (list_objects).")],
+        reads: false,
+        destroys: true,
+        run: lettering_from_shapes,
+    },
+    Tool {
+        name: "make_letters_again",
+        title: "Make letters again",
+        about: "Makes the letters of lettering from shapes again from its kept shapes, with the lettering engine of this version (a design keeps the letters of the version that made them, ADR 0215). The letters, their places, the settings and the changes of single letters stay. Gives the number of letters that changed; no undo step if none changed.",
+        params: &[p("ids", Kind::Ids, true, "Lettering from shapes (list_objects).")],
+        reads: false,
+        destroys: false,
+        run: make_letters_again,
     },
     Tool {
         name: "set_settings",
@@ -1213,6 +1231,66 @@ fn add_lettering(s: &mut Session, a: &Args) -> Result<Out, String> {
         d.add_object(t, kind)
     })?;
     out(json!({"added": id.0, "object": object_value(s.design(), id)}))
+}
+
+fn lettering_from_shapes(s: &mut Session, a: &Args) -> Result<Out, String> {
+    use emb_letter::shape_objects;
+    let ids = objects_of(s, a)?;
+    let mut parts = shape_objects::parts(s.design(), |id| ids.contains(&id));
+    if parts.is_empty() {
+        return Err("none of the objects is a fill, satin column or vector shape with an area".into());
+    }
+    let shapes: Vec<_> = parts.iter_mut().map(|p| std::mem::take(&mut p.shapes)).collect();
+    let none = || std::sync::atomic::AtomicUsize::new(0);
+    let made = shape_objects::make(&shapes, &none(), &none(), &std::sync::atomic::AtomicBool::new(false))
+        .ok_or("the letters were not made")?;
+    let change = s.design().fabric_change(&emb_model::FabricCatalog::builtin());
+    let kinds = shape_objects::lettering(made, &change);
+    if kinds.iter().all(Vec::is_empty) {
+        return Err("no letters were found in the shapes".into());
+    }
+    let new = s.change("Lettering from shapes", |d| shape_objects::place(d, &parts, kinds))?;
+    let d = s.design();
+    out(json!({
+        "made": new.iter().map(|id| id.0).collect::<Vec<_>>(),
+        "letters": new.iter().filter_map(|id| d.object(*id)).filter_map(|o| shape_objects::kept_shapes(&o.kind)).map(|k| k.letters.len()).sum::<usize>(),
+        "objects": new.iter().map(|id| object_value(d, *id)).collect::<Vec<_>>(),
+    }))
+}
+
+fn make_letters_again(s: &mut Session, a: &Args) -> Result<Out, String> {
+    use emb_letter::shape_objects;
+    let ids = objects_of(s, a)?;
+    let objects: Vec<_> = s
+        .design()
+        .objects()
+        .iter()
+        .filter(|o| ids.contains(&o.id))
+        .cloned()
+        .collect();
+    if let Some(o) = objects.iter().find(|o| shape_objects::kept_shapes(&o.kind).is_none()) {
+        return Err(format!(
+            "object {} is not lettering from shapes (lettering_from_shapes makes it)",
+            o.id.0
+        ));
+    }
+    let groups = shape_objects::found_again(&objects);
+    let made = emb_letter::shape_letters::make_letters(
+        &groups,
+        &std::sync::atomic::AtomicBool::new(false),
+        &std::sync::atomic::AtomicUsize::new(0),
+    )
+    .ok_or("the letters were not made")?;
+    let again = shape_objects::again(&objects, made);
+    let (changed, letters, step) = (again.changed, again.letters, !again.new.is_empty());
+    if step {
+        s.change("Make letters again", |d| shape_objects::set_again(d, again.new))?;
+    }
+    out(json!({
+        "letters": letters,
+        "changed_letters": changed,
+        "changed": step,
+    }))
 }
 
 fn set_settings(s: &mut Session, a: &Args) -> Result<Out, String> {
@@ -2256,6 +2334,46 @@ mod tests {
         assert_eq!(base64(b"fo"), "Zm8=");
         assert_eq!(base64(b"foo"), "Zm9v");
         assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+    }
+
+    /// make_letters_again (ADR 0215, 0216): lettering from shapes with a
+    /// letter that an older version made (no columns) gets its columns
+    /// again, in one undo step.
+    #[test]
+    fn letters_of_an_older_version_are_made_again() {
+        let mut s = Session::new();
+        let call = |s: &mut Session, name: &str, args: Value| -> Value {
+            let m =
+                json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}});
+            let reply = s.handle(&m).unwrap();
+            assert_eq!(reply["result"]["isError"], false, "{reply}");
+            reply["result"]["structuredContent"].clone()
+        };
+        let ids: Vec<Value> = [
+            "M -14 36 L -10 36 L -10 46 L -4 46 L -4 50 L -14 50 Z",
+            "M -2 36 L 10 36 L 10 40 L 6 40 L 6 50 L 2 50 L 2 40 L -2 40 Z",
+        ]
+        .into_iter()
+        .map(|path| call(&mut s, "add_shape", json!({"svg_path": path, "stitch": "fill"}))["added"].clone())
+        .collect();
+        let made = call(&mut s, "lettering_from_shapes", json!({"ids": ids}));
+        let id = ObjectId(made["made"][0].as_u64().unwrap());
+        s.doc.edit("older", |d| {
+            let ObjectKind::Lettering(l) = &mut d.object_mut(id).unwrap().kind else {
+                panic!()
+            };
+            let first = &mut l.shapes.as_mut().unwrap().letters[0];
+            assert!(!first.columns.is_empty());
+            first.columns.clear();
+            first.routed = false;
+            first.columns_cover = false;
+            emb_letter::relayout_shapes(l);
+        });
+        let steps = s.doc.undo_len();
+        let again = call(&mut s, "make_letters_again", json!({"ids": [id.0]}));
+        assert_eq!(again["changed_letters"], 1, "{again}");
+        assert_eq!(again["changed"], true, "{again}");
+        assert_eq!(s.doc.undo_len(), steps + 1);
     }
 
     /// The path text keeps its coordinates, also below 0.

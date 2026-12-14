@@ -16,7 +16,9 @@ de inicio tiene un enlace a él.
 conservan las letras de la versión que las hizo. **Letras > Hacer las
 letras de nuevo** las hace con el motor de esta versión (menos cortes
 entre letras que están cerca, mejores uniones) y conserva sus lugares, sus
-ajustes y los cambios de letras sueltas.
+ajustes y los cambios de letras sueltas. Los agentes pueden hacer ambas
+cosas con `emb-cli mcp` (las herramientas lettering_from_shapes y
+make_letters_again).
 
 **Correcciones.** En una pantalla estrecha (un teléfono en vertical), el
 menú **Archivo** tiene una columna: los grupos, y luego los comandos del

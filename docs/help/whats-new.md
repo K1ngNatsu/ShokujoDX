@@ -16,7 +16,8 @@ link to it.
 letters of the version that made it. **Lettering > Make Letters Again**
 makes them with the engine of this version (fewer trims between letters
 that are near each other, better joints), and keeps their places, their
-settings and the changes of single letters.
+settings and the changes of single letters. Agents can do both through
+`emb-cli mcp` (the tools lettering_from_shapes and make_letters_again).
 
 **Fixes.** On a narrow screen (a phone held upright), the **File** menu
 has one column: the groups, then the commands of the group that you tap,

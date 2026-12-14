@@ -45,6 +45,9 @@ The server keeps one design. Its tools:
 - list the objects, add shapes from SVG path text (runs, fills, satin
   columns and vector shapes) and add lettering in the embroidery fonts of
   the program;
+- make lettering from shapes (the text of a logo with no font, see
+  [Lettering from shapes](lettering-from-shapes)), and make its letters
+  again with the engine of this version;
 - change the settings and the thread of objects, move, scale, rotate and
   delete them, and run a script (see [Scripts](scripts));
 - check the design, make a picture of it with the 3D thread look, and

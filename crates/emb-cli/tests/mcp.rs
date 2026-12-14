@@ -144,7 +144,7 @@ fn an_agent_makes_a_badge_through_the_mcp_server() {
     let list = c.request("tools/list", json!({}));
     let tools = list["result"]["tools"].as_array().unwrap().clone();
     let names: BTreeSet<String> = tools.iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
-    assert_eq!(names.len(), 26);
+    assert_eq!(names.len(), 28);
     for t in &tools {
         assert_eq!(t["inputSchema"]["type"], "object", "{t}");
         assert_eq!(t["inputSchema"]["additionalProperties"], false, "{t}");
@@ -170,6 +170,7 @@ fn an_agent_makes_a_badge_through_the_mcp_server() {
             "export",
             "test_swatches",
             "quicker_to_sew",
+            "lettering_from_shapes",
             "fix_machine_file",
         ];
         let destroys = t["annotations"]["destructiveHint"].as_bool().unwrap();
@@ -387,6 +388,35 @@ fn an_agent_makes_a_badge_through_the_mcp_server() {
     assert!(e.contains("not saved"), "{e}");
     c.ok("open_design", json!({"path": s(&project), "discard_changes": true}));
     assert_eq!(c.ok("design_info", json!({}))["objects"], 3);
+
+    // Lettering from shapes: the text of a logo as shapes (ADR 0182, 0216).
+    // The lettering of a font that is given too stays as it is.
+    let mut shape = |path: &str| {
+        c.ok(
+            "add_shape",
+            json!({"svg_path": path, "stitch": "fill", "color": "#202020"}),
+        )["added"]
+            .as_u64()
+            .unwrap()
+    };
+    let l = shape("M -14 36 L -10 36 L -10 46 L -4 46 L -4 50 L -14 50 Z");
+    let t = shape("M -2 36 L 10 36 L 10 40 L 6 40 L 6 50 L 2 50 L 2 40 L -2 40 Z");
+    let steps = c.undo_steps();
+    let e = c.refused("make_letters_again", json!({"ids": [l]}));
+    assert!(e.contains("not lettering from shapes"), "{e}");
+    let made = c.ok("lettering_from_shapes", json!({"ids": [l, t, text]}));
+    assert_eq!(made["letters"], 2, "{made}");
+    assert_eq!(made["made"].as_array().unwrap().len(), 1, "{made}");
+    assert_eq!(made["objects"][0]["kind"], "Lettering", "{made}");
+    let lettering = made["made"][0].as_u64().unwrap();
+    assert_eq!(c.undo_steps(), steps + 1);
+    assert_eq!(c.ok("design_info", json!({}))["objects"], 4);
+    // Made again with this version: no change, no undo step.
+    let again = c.ok("make_letters_again", json!({"ids": [lettering]}));
+    assert_eq!(again["letters"], 2, "{again}");
+    assert_eq!(again["changed_letters"], 0, "{again}");
+    assert_eq!(again["changed"], false, "{again}");
+    assert_eq!(c.undo_steps(), steps + 1);
 
     // Each tool was called.
     assert_eq!(c.called, names, "each tool once at least");
