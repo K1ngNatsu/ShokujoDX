@@ -46,6 +46,29 @@ const STALL_STEPS: usize = 20;
 const STALL_DECREASE: f64 = 1e-5;
 const STALL_ERROR: f64 = 1e-4;
 
+/// When a solve stops because it stalls: after `steps` steps in which its
+/// sum of squares went down by at most `decrease` of itself.
+#[derive(Clone, Copy)]
+pub(crate) struct Stall {
+    steps: usize,
+    decrease: f64,
+}
+
+/// The stall test of each solve.
+const STALL: Stall = Stall {
+    steps: STALL_STEPS,
+    decrease: STALL_DECREASE,
+};
+
+/// The stall test of the solves that only ask if a set of constraints can
+/// be true (the conflict set, ADR 0226): a solve that goes down less than
+/// 5 % in 50 steps does not get to 0. A conflict then stops after about
+/// 100 steps, not 500; the set that it finds gets a full solve.
+pub(crate) const QUICK_STALL: Stall = Stall {
+    steps: 50,
+    decrease: 0.05,
+};
+
 // A solve that makes a line or a radius of `SHRINK_FROM` mm or more less
 // than `SHRINK_TO` mm made a curve a point; one that moves a point more
 // than `FLUNG` times the size of the sketch (with its largest value) threw
@@ -113,13 +136,20 @@ impl SolveReport {
     }
 }
 
-/// Why the program refuses a change of a sketch (ADR 0225).
+/// Why the program refuses a change of a sketch (ADR 0225, 0226).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Refusal {
     /// These constraints cannot all be true: the constraints that the
     /// change made untrue, then the others that were not true where the
     /// solve stopped. Some can be new (not in the sketch before).
     Conflict(Vec<(ConstraintId, crate::Constraint)>),
+    /// The constraints that the change adds or gives a new value
+    /// (`new`) cannot be true with the constraints `with` of the sketch:
+    /// the smallest such set ([`Sketch::conflict_set`]).
+    ConflictsWith {
+        new: Vec<(ConstraintId, crate::Constraint)>,
+        with: Vec<(ConstraintId, crate::Constraint)>,
+    },
     /// The solve made a curve a point or moved points very far.
     Collapse(Collapse),
 }
@@ -148,7 +178,7 @@ impl Analysis {
 
 /// The groups of equations that share variables: the equations and the
 /// variables of each.
-fn groups(eqs: &[Equation], n: usize) -> Vec<(Vec<usize>, Vec<usize>)> {
+pub(crate) fn groups(eqs: &[Equation], n: usize) -> Vec<(Vec<usize>, Vec<usize>)> {
     let mut parent: Vec<usize> = (0..n).collect();
     fn find(p: &mut [usize], mut i: usize) -> usize {
         while p[i] != i {
@@ -183,7 +213,7 @@ fn groups(eqs: &[Equation], n: usize) -> Vec<(Vec<usize>, Vec<usize>)> {
 
 /// The derivatives of equation `e` at `x`, by central differences:
 /// (variable, derivative).
-fn gradient(e: &Equation, x: &mut [f64]) -> Vec<(usize, f64)> {
+pub(crate) fn gradient(e: &Equation, x: &mut [f64]) -> Vec<(usize, f64)> {
     e.vars
         .iter()
         .map(|&v| {
@@ -209,7 +239,13 @@ fn sum_sq(f: &[f64]) -> f64 {
 
 /// Solves one group. `weight(v)` is the weight of variable `v`. Returns
 /// (converged, max error, steps).
-fn solve_group(eqs: &[&Equation], vars: &[usize], x: &mut [f64], weight: &dyn Fn(usize) -> f64) -> (bool, f64, usize) {
+fn solve_group(
+    eqs: &[&Equation],
+    vars: &[usize],
+    x: &mut [f64],
+    weight: &dyn Fn(usize) -> f64,
+    stall: Stall,
+) -> (bool, f64, usize) {
     let m = eqs.len();
     let local: BTreeMap<usize, usize> = vars.iter().enumerate().map(|(i, v)| (*v, i)).collect();
     let inv_w: Vec<f64> = vars.iter().map(|v| 1.0 / weight(*v)).collect();
@@ -224,9 +260,9 @@ fn solve_group(eqs: &[&Equation], vars: &[usize], x: &mut [f64], weight: &dyn Fn
             return (true, err, step);
         }
         let cost = sum_sq(&f);
-        if let Some(&earlier) = step.checked_sub(STALL_STEPS).and_then(|k| costs.get(k))
+        if let Some(&earlier) = step.checked_sub(stall.steps).and_then(|k| costs.get(k))
             && err > STALL_ERROR
-            && earlier - cost <= STALL_DECREASE * earlier
+            && earlier - cost <= stall.decrease * earlier
         {
             return (false, err, step);
         }
@@ -365,7 +401,13 @@ impl Sketch {
     /// that the solve makes a curve a point in or moves very far, gets back
     /// its values (see [`SolveReport`]).
     pub fn solve(&mut self) -> SolveReport {
-        self.solve_weighted(&[])
+        self.solve_weighted(&[], STALL)
+    }
+
+    /// A solve that only asks if the constraints can be true: it stops
+    /// sooner when it stalls ([`QUICK_STALL`]).
+    pub(crate) fn solve_quick(&mut self) -> SolveReport {
+        self.solve_weighted(&[], QUICK_STALL)
     }
 
     /// Solves the sketch after a change from `before` (ADR 0225). The
@@ -390,12 +432,30 @@ impl Sketch {
                 names.push(*c);
             }
         }
-        let list = names
+        // The smallest set of the other constraints that the new ones
+        // cannot be true with (ADR 0226).
+        let changed: Vec<ConstraintId> = self
+            .constraints
             .iter()
-            .filter_map(|id| self.constraint(*id).map(|c| (*id, *c)))
+            .filter(|c| before.constraints.iter().find(|b| b.id == c.id) != Some(*c) && !c.driven)
+            .map(|c| c.id)
             .collect();
+        let pair = |s: &Sketch, id: &ConstraintId| s.constraint(*id).map(|c| (*id, *c));
+        let with = if changed.is_empty() {
+            Vec::new()
+        } else {
+            self.conflict_set(&changed)
+        };
+        let refusal = if with.is_empty() {
+            Refusal::Conflict(names.iter().filter_map(|id| pair(self, id)).collect())
+        } else {
+            Refusal::ConflictsWith {
+                new: changed.iter().filter_map(|id| pair(self, id)).collect(),
+                with: with.iter().filter_map(|id| pair(self, id)).collect(),
+            }
+        };
         *self = before.clone();
-        Err(Refusal::Conflict(list))
+        Err(refusal)
     }
 
     /// The constraints that are not true where the sketch is now: an
@@ -453,7 +513,7 @@ impl Sketch {
             self.set_point(point, to);
         }
         let heavy: Vec<PointId> = moves.iter().map(|(p, _)| *p).collect();
-        let mut r = self.solve_weighted(&heavy);
+        let mut r = self.solve_weighted(&heavy, STALL);
         if !r.ok() {
             *self = start;
             r.restored = true;
@@ -461,7 +521,7 @@ impl Sketch {
         r
     }
 
-    fn solve_weighted(&mut self, heavy: &[PointId]) -> SolveReport {
+    fn solve_weighted(&mut self, heavy: &[PointId], stall: Stall) -> SolveReport {
         let layout = Layout::of(self);
         let eqs = equations(self, &layout);
         let start = layout.x.clone();
@@ -477,7 +537,7 @@ impl Sketch {
         let is_radius = |v: usize| matches!(layout.vars[v], Var::Radius(_));
         for (eq_ids, vars) in &all {
             let group: Vec<&Equation> = eq_ids.iter().map(|k| &eqs[*k]).collect();
-            let (mut ok, mut err, mut steps) = solve_group(&group, vars, &mut x, &weight);
+            let (mut ok, mut err, mut steps) = solve_group(&group, vars, &mut x, &weight, stall);
             // A radius below 0 solves the equations, but not the sketch (a
             // circle with a radius of −1 mm that touches another is inside
             // it). From the radius above 0 the group solves again once,
@@ -487,7 +547,7 @@ impl Sketch {
                 for v in &negative {
                     x[*v] = -x[*v];
                 }
-                let (ok2, err2, steps2) = solve_group(&group, vars, &mut x, &weight);
+                let (ok2, err2, steps2) = solve_group(&group, vars, &mut x, &weight, stall);
                 ok = ok2 && vars.iter().all(|v| !is_radius(*v) || x[*v] > 0.0);
                 err = err2;
                 steps += steps2;

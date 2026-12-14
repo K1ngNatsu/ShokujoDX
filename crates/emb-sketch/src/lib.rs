@@ -20,6 +20,7 @@
 //! UI dependency.
 #![forbid(unsafe_code)]
 
+mod conflict;
 pub mod edit;
 mod equations;
 pub mod expr;
@@ -34,6 +35,7 @@ pub mod solve;
 use emb_geom::{Path, Point, math, text};
 use serde::{Deserialize, Serialize};
 
+pub use conflict::CONFLICT_SET_MAX;
 pub use edit::EditError;
 pub use expr::{ExprError, Units};
 pub use params::Parameter;

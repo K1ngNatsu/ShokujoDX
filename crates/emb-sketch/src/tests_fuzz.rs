@@ -850,12 +850,12 @@ pub(crate) fn run_seed(seed: u64, steps: usize, probe: bool, counts: &mut Counts
             continue;
         }
         match &st.refusal {
-            Some(Refusal::Conflict(_)) => {
-                counts.unsolved += 1;
-                continue;
-            }
             Some(Refusal::Collapse(_)) => {
                 counts.collapses += 1;
+                continue;
+            }
+            Some(_) => {
+                counts.unsolved += 1;
                 continue;
             }
             None => {}

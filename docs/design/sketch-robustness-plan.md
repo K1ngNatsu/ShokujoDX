@@ -134,6 +134,12 @@ fixed that move (571) because more steps are kept. Case c: the shape is
 kept; case f: the lengths stay exact and the hand stays where it was
 (Milestone 6 moves it to the edge of its reach).
 
+Milestone 3 changes no count: it names the conflicts. Case c names the
+two lengths of 10 mm. The set of a strip of 12 cells (51 constraints,
+one group) takes about 3 ms (release build); the worst case, a chain of
+32 lines where each of the 32 lengths is a part of the set, about
+130 ms (ADR 0226).
+
 ## Risks
 
 - **Slower value edits.** Steps cost time only when the first solve

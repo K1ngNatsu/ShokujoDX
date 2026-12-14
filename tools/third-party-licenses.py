@@ -110,6 +110,7 @@ PORTED = [
         "license": "MIT OR Apache-2.0 (used under the MIT License)",
         "files": [
             "crates/sketch/src/solver.rs",
+            "crates/sketch/src/redundancy.rs",
             "crates/engine/src/cmd/sketch.rs",
             "crates/engine/tests/unit/cmd/sketch_fuzz_tests.rs",
         ],

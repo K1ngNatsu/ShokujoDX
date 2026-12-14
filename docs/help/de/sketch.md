@@ -162,8 +162,9 @@ Bedingung zu entfernen.
 
 Wenn eine neue Bedingung mit den anderen nicht erfüllt sein kann, fügt das
 Programm sie nicht hinzu: Die Skizze ändert sich nicht, und die Meldung
-listet die Bedingungen auf, die nicht alle erfüllt sein können. Dasselbe
-gilt für alle Änderungen der Skizze.
+nennt die Bedingungen, mit denen sie nicht erfüllt sein kann. Diese sind
+bis zur nächsten Änderung rot. Dasselbe gilt für alle Änderungen der
+Skizze.
 
 ## Maße
 
@@ -260,7 +261,9 @@ dann die Skizze und ihre Objekte in dieser Größe.
 - **Rot**: Eine Bedingung steht im Konflikt mit den anderen (eine Skizze
   einer älteren Version kann das haben). Entfernen Sie sie, oder verwenden
   Sie Entspannen.
-- **Graue** Markierungen: Bedingungen, die andere wiederholen.
+- **Graue** Markierungen: Bedingungen, die andere wiederholen. Zeigen Sie
+  auf eine graue Markierung (oder auf die Bedingung im Bereich
+  Eigenschaften), um zu sehen, was sie wiederholt.
 
 Die Statuszeile gibt die Zahl der freien Bewegungen an. Eine Skizze ist
 vollständig bestimmt, wenn sie 0 hat: Sie braucht dann einen fixierten

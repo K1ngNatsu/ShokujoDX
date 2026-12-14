@@ -200,10 +200,18 @@ pub fn edit_panel(ui: &mut egui::Ui, st: &mut AppState) {
     let mut remove = None;
     let mut select = None;
     let mut edit = None;
+    // Red: in conflict, or a constraint that a refused change conflicts
+    // with; gray: it repeats others, which its tooltip names (ADR 0226).
+    let refused = st.refused_constraints();
+    let repeats: std::collections::BTreeMap<ConstraintId, String> = a
+        .redundant
+        .iter()
+        .filter_map(|id| st.repeats_text(*id).map(|t| (*id, t)))
+        .collect();
     egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
         for c in &s.constraints {
             ui.horizontal(|ui| {
-                let color = if a.conflicting.contains(&c.id) {
+                let color = if a.conflicting.contains(&c.id) || refused.contains(&c.id) {
                     Color32::from_rgb(230, 60, 50)
                 } else if a.redundant.contains(&c.id) {
                     Color32::from_gray(150)
@@ -211,10 +219,11 @@ pub fn edit_panel(ui: &mut egui::Ui, st: &mut AppState) {
                     ui.visuals().text_color()
                 };
                 let text = constraint_text(st.settings.units, &c.constraint);
-                if ui
-                    .selectable_label(false, egui::RichText::new(text).color(color))
-                    .clicked()
-                {
+                let mut r = ui.selectable_label(false, egui::RichText::new(text).color(color));
+                if let Some(t) = repeats.get(&c.id) {
+                    r = r.on_hover_text(t);
+                }
+                if r.clicked() {
                     select = Some(c.id);
                 }
                 if c.constraint.is_dimension() && ui.small_button(tr("Change")).clicked() {

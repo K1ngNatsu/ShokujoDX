@@ -143,8 +143,9 @@ A mark next to the part shows each constraint (H, V, //, ⊥, T, =, ◎, M,
 O, S, F). Select a mark and push Delete to remove the constraint.
 
 If a new constraint cannot be true with the others, the program does not
-add it: the sketch does not change, and the message lists the constraints
-that cannot all be true. The same applies to all changes of the sketch.
+add it: the sketch does not change, and the message names the constraints
+that it cannot be true with. These show red until the next change. The
+same applies to all changes of the sketch.
 
 ## Dimensions
 
@@ -232,7 +233,9 @@ sketch and its objects at that size.
 - **Green**: the part is fixed: nothing can move it.
 - **Red**: a constraint conflicts with the others (a sketch of an older
   version can have it). Remove it, or use Relax.
-- **Gray** marks: constraints that repeat others.
+- **Gray** marks: constraints that repeat others. Put the pointer on a
+  gray mark (or on the constraint in the Properties panel) to see what it
+  repeats.
 
 The status line gives the number of free motions. A sketch is fully
 constrained when it has 0: it then needs a fixed point (Fix) or

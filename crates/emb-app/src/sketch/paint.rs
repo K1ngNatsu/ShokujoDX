@@ -93,7 +93,14 @@ pub fn draw_overlay(painter: &egui::Painter, ui: &egui::Ui, map: &ViewMap, st: &
         return;
     };
     let ObjectKind::Sketch(obj) = &shared.kind else { return };
-    let Some(a) = st.sketch_analysis() else { return };
+    let Some(mut a) = st.sketch_analysis() else { return };
+    // The constraints that a refused change conflicts with show red until
+    // the next change (ADR 0226).
+    for id in st.refused_constraints() {
+        if !a.conflicting.contains(&id) {
+            a.conflicting.push(id);
+        }
+    }
     let dark = ui.visuals().dark_mode;
     let bg = if dark {
         Color32::from_rgba_unmultiplied(32, 32, 32, 150)
@@ -170,6 +177,20 @@ pub fn draw_overlay(painter: &egui::Painter, ui: &egui::Ui, map: &ViewMap, st: &
                 painter.add(Shape::line(pts, Stroke::new(3.0, accent.gamma_multiply(0.8))));
             }
         }
+    }
+    // A gray mark under the pointer names what it repeats (ADR 0226).
+    if let Some(Pick::Constraint(c)) = hovered
+        && a.redundant.contains(&c)
+        && !a.conflicting.contains(&c)
+        && let Some(text) = st.repeats_text(c)
+    {
+        egui::Tooltip::always_open(
+            ui.ctx().clone(),
+            ui.layer_id(),
+            egui::Id::new("sketch-repeats"),
+            egui::PopupAnchor::Pointer,
+        )
+        .show(|ui| ui.label(text));
     }
     // The constraints of the part under the pointer (they show also when
     // the marks are off), and the parts of the constraint under it.

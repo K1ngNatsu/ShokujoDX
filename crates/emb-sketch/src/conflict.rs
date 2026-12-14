@@ -1,0 +1,244 @@
+//! The names of conflicts (sketch robustness plan, Milestone 3,
+//! ADR 0226): the constraints that a repeated constraint repeats
+//! ([`Sketch::repeats`]), and the smallest set of constraints that a
+//! refused change conflicts with ([`Sketch::conflict_set`]).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::equations::{Layout, equations};
+use crate::linalg::sparse_cholesky_solve;
+use crate::solve::{gradient, groups};
+use crate::{ConstraintId, Sketch};
+
+/// A group with more variables than this does not get the names of what
+/// a constraint repeats: the test is dense (rows × rank × variables).
+/// The value of SolidCraft (`MAX_REDUNDANCY_VARS`).
+const MAX_VARS: usize = 400;
+
+/// A row that keeps less than this part of its length after the
+/// projection on the rows before it is a combination of them.
+const DEPENDENT: f64 = 1e-6;
+
+/// A sketch with more constraints in the groups of a refused change than
+/// this does not get the smallest set (each part of the set needs a
+/// solve). The value of SolidCraft (`CONFLICT_PROBE_MAX`).
+pub const CONFLICT_SET_MAX: usize = 64;
+
+/// How far the conflict search moves each point before its solves, mm
+/// (times a weight from 0.5 to 1.5 for each coordinate).
+const NUDGE_MM: f64 = 0.01;
+
+/// Weights that no simple relation ties together (the golden ratio),
+/// from 0.5 to 1.5.
+fn weight(k: usize) -> f64 {
+    0.5 + ((k as f64 + 1.0) * 0.618_033_988_749_895).fract()
+}
+
+fn dot(a: &[f64], b: &[f64]) -> f64 {
+    a.iter().zip(b).map(|(x, y)| x * y).sum()
+}
+
+impl Sketch {
+    /// The constraints that already set what constraint `id` asks for,
+    /// where the sketch is now: the constraints whose rows its rows are a
+    /// combination of. Empty when `id` adds a row of its own (it is not
+    /// repeated), or when its group is too large to test.
+    ///
+    /// Ported from SolidCraft (MIT OR Apache-2.0), `determined_by` and
+    /// `classify_rows` in `crates/sketch/src/redundancy.rs`, at commit
+    /// 614710fde88ceef857150bfd9dd4f3b49eb6ce0f. Changed: the rows are the
+    /// rows of our equations (the equations of the arcs first, then the
+    /// constraints in their order, `id` last), and the combination comes
+    /// from a Cholesky solution of the Gram matrix of the rows.
+    pub fn repeats(&self, id: ConstraintId) -> Vec<ConstraintId> {
+        let layout = Layout::of(self);
+        let eqs = equations(self, &layout);
+        let mut x = layout.x.clone();
+        let Some((eq_ids, vars)) = groups(&eqs, x.len())
+            .into_iter()
+            .find(|(ids, _)| ids.iter().any(|k| eqs[*k].owner == Some(id)))
+        else {
+            return Vec::new();
+        };
+        if vars.len() > MAX_VARS {
+            return Vec::new();
+        }
+        let local: BTreeMap<usize, usize> = vars.iter().enumerate().map(|(i, v)| (*v, i)).collect();
+        let row_of = |k: usize, x: &mut [f64]| {
+            let mut row = vec![0.0; vars.len()];
+            for (v, d) in gradient(&eqs[k], x) {
+                row[local[&v]] = d;
+            }
+            row
+        };
+        // The rows of the others in order, then the rows of `id`.
+        let (mine, others): (Vec<usize>, Vec<usize>) = eq_ids.iter().partition(|k| eqs[**k].owner == Some(id));
+        // Orthonormal directions of the independent rows, and those rows
+        // with their constraints.
+        let mut q: Vec<Vec<f64>> = Vec::new();
+        let mut basis: Vec<(Vec<f64>, Option<ConstraintId>)> = Vec::new();
+        let mut targets: Vec<Vec<f64>> = Vec::new();
+        for (k, last) in others
+            .iter()
+            .map(|k| (*k, false))
+            .chain(mine.iter().map(|k| (*k, true)))
+        {
+            let v = row_of(k, &mut x);
+            let norm = dot(&v, &v).sqrt();
+            let mut w = v.clone();
+            if norm.is_finite() && norm > 0.0 {
+                for _ in 0..2 {
+                    for d in &q {
+                        let p = dot(d, &w);
+                        for (wk, dk) in w.iter_mut().zip(d) {
+                            *wk -= p * dk;
+                        }
+                    }
+                }
+            }
+            let left = dot(&w, &w).sqrt();
+            if norm.is_finite() && left.is_finite() && norm > 0.0 && left > DEPENDENT * norm {
+                if last {
+                    // A row of `id` that adds rank: it is not repeated.
+                    return Vec::new();
+                }
+                q.push(w.iter().map(|wk| wk / left).collect());
+                basis.push((v, eqs[k].owner));
+            } else if last && norm > 0.0 {
+                targets.push(v);
+            }
+        }
+        if targets.is_empty() || basis.is_empty() {
+            return Vec::new();
+        }
+        // The combination of the independent rows that gives each row of
+        // `id`: the least-squares solution of Bᵀa = v, from (B Bᵀ) a = B v.
+        let m = basis.len();
+        let mut gram = BTreeMap::new();
+        for r in 0..m {
+            for c in 0..=r {
+                let g = dot(&basis[r].0, &basis[c].0);
+                if g != 0.0 {
+                    gram.insert((r, c), g);
+                }
+            }
+        }
+        let mut by: BTreeSet<ConstraintId> = BTreeSet::new();
+        for v in &targets {
+            let rhs: Vec<f64> = basis.iter().map(|(b, _)| dot(b, v)).collect();
+            let Some(a) = sparse_cholesky_solve(m, &gram, &rhs) else {
+                continue;
+            };
+            let big = a.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+            for (ak, (_, owner)) in a.iter().zip(&basis) {
+                if ak.abs() > 1e-6 * big
+                    && let Some(o) = owner
+                {
+                    by.insert(*o);
+                }
+            }
+        }
+        // In the order of the sketch.
+        self.constraints
+            .iter()
+            .map(|c| c.id)
+            .filter(|c| by.contains(c))
+            .collect()
+    }
+
+    /// The smallest set of the other constraints with which the
+    /// constraints `new` cannot all be true, where the sketch is now: each
+    /// constraint whose removal lets the sketch solve stays; each other
+    /// constraint goes (in chunks that get smaller, so a small set in a
+    /// large sketch needs few solves). In the order of the sketch. Empty
+    /// when the sketch solves, when it does not solve also with only `new`
+    /// (the new constraints ask for what cannot be), when the set that it
+    /// finds solves, or when the groups of `new` have more than
+    /// [`CONFLICT_SET_MAX`] constraints.
+    ///
+    /// Ported from SolidCraft (MIT OR Apache-2.0), `conflict_probe` in
+    /// `crates/engine/src/cmd/sketch.rs`, at commit
+    /// 614710fde88ceef857150bfd9dd4f3b49eb6ce0f. Changed: only the
+    /// constraints of the groups of `new` are tried (a constraint of
+    /// another group cannot be a part of it); chunks in place of one
+    /// constraint at a time; quick solves from a shape moved a little,
+    /// with a full solve of the set at the end; a solve holds when its
+    /// report is `ok` (no collapse, ADR 0225).
+    pub fn conflict_set(&self, new: &[ConstraintId]) -> Vec<ConstraintId> {
+        let candidates = self.group_constraints(new);
+        if candidates.len() > CONFLICT_SET_MAX {
+            return Vec::new();
+        }
+        // The sketch with only the candidates `keep` (the other constraints
+        // stay), its points moved a little: a solve from a shape at a
+        // turning point (a line at its longest across) does not find the
+        // way off it.
+        let moved = {
+            let mut t = self.clone();
+            for (k, q) in t.points.iter_mut().enumerate() {
+                q.pos += emb_geom::Point::new(NUDGE_MM * weight(2 * k), NUDGE_MM * weight(2 * k + 1));
+            }
+            t
+        };
+        let with = |keep: &[ConstraintId]| {
+            let mut t = moved.clone();
+            t.constraints
+                .retain(|c| !candidates.contains(&c.id) || keep.contains(&c.id));
+            t
+        };
+        let quick = |keep: &[ConstraintId]| with(keep).solve_quick().ok();
+        let full = |keep: &[ConstraintId]| with(keep).solve().ok();
+        // With no candidates the sketch must solve, and with all it must
+        // not; else the set is not the cause.
+        if full(&candidates) || !quick(&[]) {
+            return Vec::new();
+        }
+        // Take out chunks of candidates while the rest still does not
+        // solve; the chunks get smaller down to one constraint. A
+        // constraint without which the sketch solves stays: it is a part
+        // of the set (it stays one with fewer constraints too).
+        let mut keep = candidates.clone();
+        let mut chunk = keep.len().div_ceil(2).max(1);
+        loop {
+            let mut i = 0;
+            while i < keep.len() {
+                let end = (i + chunk).min(keep.len());
+                let trial: Vec<ConstraintId> = keep[..i].iter().chain(&keep[end..]).copied().collect();
+                if quick(&trial) {
+                    i = end;
+                } else {
+                    keep = trial;
+                }
+            }
+            if chunk == 1 {
+                break;
+            }
+            chunk = chunk.div_ceil(2);
+        }
+        // A quick solve can stop before a slow solution: the set must not
+        // solve with all the steps of a solve.
+        if keep.is_empty() || full(&keep) {
+            return Vec::new();
+        }
+        keep
+    }
+
+    /// The constraints (not `new`, not driven) whose equations share a
+    /// group of variables with the equations of `new`, in the order of the
+    /// sketch.
+    fn group_constraints(&self, new: &[ConstraintId]) -> Vec<ConstraintId> {
+        let layout = Layout::of(self);
+        let eqs = equations(self, &layout);
+        let mut found: BTreeSet<ConstraintId> = BTreeSet::new();
+        for (ids, _) in groups(&eqs, layout.x.len()) {
+            if ids.iter().any(|k| eqs[*k].owner.is_some_and(|o| new.contains(&o))) {
+                found.extend(ids.iter().filter_map(|k| eqs[*k].owner));
+            }
+        }
+        self.constraints
+            .iter()
+            .filter(|c| !c.driven && !new.contains(&c.id) && found.contains(&c.id))
+            .map(|c| c.id)
+            .collect()
+    }
+}

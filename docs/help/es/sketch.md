@@ -153,8 +153,9 @@ Una marca junto a la parte muestra cada restricción (H, V, //, ⊥, T, =, ◎,
 M, O, S, F). Seleccione una marca y pulse Supr para quitar la restricción.
 
 Si una restricción nueva no puede cumplirse con las demás, el programa no
-la añade: el boceto no cambia, y el mensaje lista las restricciones que no
-pueden cumplirse todas. Lo mismo vale para todos los cambios del boceto.
+la añade: el boceto no cambia, y el mensaje nombra las restricciones con
+las que no puede cumplirse. Estas se muestran en rojo hasta el cambio
+siguiente. Lo mismo vale para todos los cambios del boceto.
 
 ## Cotas
 
@@ -246,7 +247,9 @@ el boceto y sus objetos a ese tamaño.
 - **Verde**: la parte está fija: nada puede moverla.
 - **Rojo**: una restricción está en conflicto con las demás (un boceto de
   una versión anterior puede tenerlo). Quítela, o use Relajar.
-- Marcas **grises**: restricciones que repiten otras.
+- Marcas **grises**: restricciones que repiten otras. Ponga el puntero
+  sobre una marca gris (o sobre la restricción en el panel Propiedades)
+  para ver qué repite.
 
 La línea de estado da el número de movimientos libres. Un boceto está
 totalmente restringido cuando tiene 0: entonces necesita un punto fijo

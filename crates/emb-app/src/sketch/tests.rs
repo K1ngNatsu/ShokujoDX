@@ -86,6 +86,18 @@ fn a_change_that_does_not_solve_is_refused() {
     assert_eq!(h.st.doc.undo_len(), undo, "no undo step");
     assert!(h.st.message.starts_with("Not changed"), "{}", h.st.message);
     assert!(h.st.message.contains("30"), "{}", h.st.message);
+    // The message names the two lengths of 10 mm, and they show red
+    // until the next change (ADR 0226).
+    let tens: Vec<ConstraintId> = before
+        .constraints
+        .iter()
+        .filter(|c| matches!(c.constraint, Constraint::Length { .. }))
+        .map(|c| c.id)
+        .collect();
+    assert_eq!(tens.len(), 2);
+    assert!(h.st.message.contains("cannot be true with"), "{}", h.st.message);
+    let red = h.st.refused_constraints();
+    assert!(tens.iter().all(|id| red.contains(id)), "{red:?}");
     // A third length that can be, then a value that cannot be through the
     // value box: refused in the same way.
     let len =
@@ -97,6 +109,7 @@ fn a_change_that_does_not_solve_is_refused() {
         })
         .unwrap()
         .unwrap();
+    assert!(h.st.refused_constraints().is_empty(), "a change ends the red");
     let before = sk(&h);
     let undo = h.st.doc.undo_len();
     h.st.set_dimension_text(len, "40");
@@ -1512,4 +1525,34 @@ fn on_a_touch_screen_the_bar_makes_a_dimension_and_picks_are_wider() {
     h.click(PointerButton::Primary, add.center());
     assert_eq!(sk(&h).constraints.len(), n + 1);
     assert!(h.st.sketch.as_ref().unwrap().pending_dim.is_none());
+}
+
+#[test]
+fn a_gray_constraint_names_what_it_repeats() {
+    // Two vertical sides and a parallel between them: the parallel
+    // repeats the verticals (ADR 0226).
+    let mut h = sketching();
+    let (par, v) =
+        h.st.edit_sketch("Shape", None, |sk| {
+            let c = [
+                Point::new(0.0, 0.0),
+                Point::new(40.0, 0.0),
+                Point::new(40.0, 20.0),
+                Point::new(0.0, 20.0),
+            ]
+            .map(|q| sk.add_point(q));
+            let l: Vec<CurveId> = (0..4)
+                .map(|i| sk.add_line_between(c[i], c[(i + 1) % 4]).unwrap())
+                .collect();
+            let v = [1, 3].map(|i| sk.add_constraint(Constraint::Vertical { line: l[i] }).unwrap());
+            let par = sk.add_constraint(Constraint::Parallel { a: l[1], b: l[3] }).unwrap();
+            (par, v)
+        })
+        .unwrap();
+    let a = h.st.sketch_analysis().unwrap();
+    assert!(a.redundant.contains(&par), "{a:?}");
+    assert_eq!(h.st.sketch_repeats(par), v.to_vec());
+    let text = h.st.repeats_text(par).unwrap();
+    assert!(text.starts_with("It repeats: "), "{text}");
+    assert!(h.st.repeats_text(v[0]).is_some());
 }

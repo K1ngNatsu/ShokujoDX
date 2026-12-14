@@ -306,16 +306,20 @@ impl Default for EditValues {
 /// The message of a change of the sketch that the program refused
 /// (ADR 0225).
 pub(super) fn refusal_text(units: crate::workspace::Units, why: &emb_sketch::Refusal) -> String {
+    let names = |list: &[(ConstraintId, Constraint)]| {
+        let mut names: Vec<String> = list.iter().take(6).map(|(_, c)| constraint_text(units, c)).collect();
+        if list.len() > 6 {
+            names.push(fill("{} more", &[&(list.len() - 6)]));
+        }
+        names.join(", ")
+    };
     match why {
-        emb_sketch::Refusal::Conflict(list) => {
-            let mut names: Vec<String> = list.iter().take(6).map(|(_, c)| constraint_text(units, c)).collect();
-            if list.len() > 6 {
-                names.push(fill("{} more", &[&(list.len() - 6)]));
-            }
-            fill(
-                "Not changed: these constraints cannot all be true: {}.",
-                &[&names.join(", ")],
-            )
+        emb_sketch::Refusal::Conflict(list) => fill(
+            "Not changed: these constraints cannot all be true: {}.",
+            &[&names(list)],
+        ),
+        emb_sketch::Refusal::ConflictsWith { new, with } => {
+            fill("Not changed: {} cannot be true with {}.", &[&names(new), &names(with)])
         }
         emb_sketch::Refusal::Collapse(emb_sketch::Collapse::Shrunk(_)) => {
             tr("Not changed: the constraints would make a curve a point.").to_string()
@@ -415,6 +419,13 @@ pub struct SketchEdit {
     /// tolerance in mm.
     menu_at: Option<(Point, f64)>,
     analysis: Option<(u64, Analysis)>,
+    /// The constraints that a refused change conflicts with, and the state
+    /// of the design when it was refused: they show red until the next
+    /// change (ADR 0226).
+    refused: Option<(u64, Vec<ConstraintId>)>,
+    /// What each repeated constraint repeats, for the state of the design
+    /// (ADR 0226).
+    repeats: Option<(u64, std::collections::BTreeMap<ConstraintId, Vec<ConstraintId>>)>,
     tab_before: RibbonTab,
     /// The Parameters window (ADR 0078).
     pub params: ParamsUi,
@@ -474,6 +485,8 @@ impl SketchEdit {
             reference: None,
             menu_at: None,
             analysis: None,
+            refused: None,
+            repeats: None,
             tab_before,
             params: ParamsUi::default(),
         }

@@ -540,9 +540,10 @@ fn a_change_that_does_not_solve_is_refused() {
         .add_constraint(Constraint::Length { line: l[2], mm: 30.0 })
         .unwrap();
     match work.solve_change(&before) {
-        Err(Refusal::Conflict(list)) => {
-            assert_eq!(list[0].0, id, "the new length first: {list:?}");
-            assert!(matches!(list[0].1, Constraint::Length { mm, .. } if mm == 30.0));
+        // The names of the conflict: ADR 0226.
+        Err(Refusal::ConflictsWith { new, .. }) => {
+            assert_eq!(new[0].0, id, "the new length first: {new:?}");
+            assert!(matches!(new[0].1, Constraint::Length { mm, .. } if mm == 30.0));
         }
         other => panic!("{other:?}"),
     }
@@ -626,4 +627,200 @@ fn an_old_conflict_does_not_refuse_other_changes() {
         unreachable!()
     };
     assert!((a.y - b.y).abs() < 1e-9);
+}
+
+// ---------------------------------------------------------------------
+// Milestone 3 of the robustness plan: conflicts with names (ADR 0226).
+// ---------------------------------------------------------------------
+
+/// The constraints of a refusal that conflicts with others.
+fn conflicts_with(r: Result<SolveReport, Refusal>) -> (Vec<Constraint>, Vec<Constraint>) {
+    match r {
+        Err(Refusal::ConflictsWith { new, with }) => (
+            new.into_iter().map(|(_, c)| c).collect(),
+            with.into_iter().map(|(_, c)| c).collect(),
+        ),
+        other => panic!("not a conflict with names: {other:?}"),
+    }
+}
+
+#[test]
+fn a_third_length_names_the_two_lengths() {
+    // Case c of the plan: the triangle of 10 and 10 mm and a third side
+    // of 30 mm. The set is the two lengths, and nothing more.
+    let (before, l) = triangle_of_tens();
+    let mut s = before.clone();
+    s.add_constraint(Constraint::Length { line: l[2], mm: 30.0 }).unwrap();
+    let (new, with) = conflicts_with(s.solve_change(&before));
+    assert_eq!(new, vec![Constraint::Length { line: l[2], mm: 30.0 }]);
+    assert_eq!(
+        with,
+        vec![
+            Constraint::Length { line: l[0], mm: 10.0 },
+            Constraint::Length { line: l[1], mm: 10.0 }
+        ]
+    );
+    assert_eq!(s, before);
+}
+
+#[test]
+fn a_second_width_names_the_first_width() {
+    let (mut before, l, _) = rectangle();
+    assert!(before.solve().ok());
+    let mut s = before.clone();
+    s.add_constraint(Constraint::Length { line: l[2], mm: 50.0 }).unwrap();
+    let (_, with) = conflicts_with(s.solve_change(&before));
+    assert!(with.contains(&Constraint::Length { line: l[0], mm: 60.0 }), "{with:?}");
+    // Not the height, not the fixed corner.
+    assert!(!with.contains(&Constraint::Length { line: l[1], mm: 40.0 }), "{with:?}");
+    assert!(!with.iter().any(|c| matches!(c, Constraint::Fix { .. })), "{with:?}");
+    // A new value of a dimension names the others in the same way.
+    let mut s = before.clone();
+    s.add_constraint(Constraint::Length { line: l[2], mm: 60.0 }).unwrap();
+    s.solve();
+    let before = s.clone();
+    let width = before
+        .constraints
+        .iter()
+        .find(|c| c.constraint == Constraint::Length { line: l[0], mm: 60.0 })
+        .unwrap()
+        .id;
+    s.set_value(width, 70.0).unwrap();
+    let (new, with) = conflicts_with(s.solve_change(&before));
+    assert_eq!(new, vec![Constraint::Length { line: l[0], mm: 70.0 }]);
+    assert!(with.contains(&Constraint::Length { line: l[2], mm: 60.0 }), "{with:?}");
+}
+
+#[test]
+fn a_repeated_constraint_names_what_it_repeats() {
+    let (mut s, l, _) = rectangle();
+    let par = s.add_constraint(Constraint::Parallel { a: l[1], b: l[3] }).unwrap();
+    assert!(s.solve().ok());
+    let a = s.analyze();
+    assert!(a.redundant.contains(&par), "{a:?}");
+    let v: Vec<Constraint> = s.repeats(par).iter().map(|id| *s.constraint(*id).unwrap()).collect();
+    assert_eq!(
+        v,
+        vec![Constraint::Vertical { line: l[1] }, Constraint::Vertical { line: l[3] }]
+    );
+    // Each of the three is a combination of the other two.
+    let v1 = s
+        .constraints
+        .iter()
+        .find(|c| c.constraint == Constraint::Vertical { line: l[1] })
+        .unwrap()
+        .id;
+    let v: Vec<Constraint> = s.repeats(v1).iter().map(|id| *s.constraint(*id).unwrap()).collect();
+    assert_eq!(
+        v,
+        vec![
+            Constraint::Vertical { line: l[3] },
+            Constraint::Parallel { a: l[1], b: l[3] }
+        ]
+    );
+    // A second vertical on a side names the vertical that it repeats.
+    let again = s.add_constraint(Constraint::Vertical { line: l[3] }).unwrap();
+    let v: Vec<Constraint> = s.repeats(again).iter().map(|id| *s.constraint(*id).unwrap()).collect();
+    assert_eq!(v, vec![Constraint::Vertical { line: l[3] }]);
+    // A constraint that adds a row of its own repeats nothing.
+    let width = s
+        .constraints
+        .iter()
+        .find(|c| matches!(c.constraint, Constraint::Length { .. }))
+        .unwrap()
+        .id;
+    assert!(s.repeats(width).is_empty());
+}
+
+#[test]
+fn the_conflict_set_of_a_chain_names_each_length() {
+    // A chain of 32 lines (32 lengths, 16 horizontals, a fix: 49
+    // constraints) and a distance from its start to its end that is too
+    // long: the set is the 32 lengths, and each must be shown (a worst
+    // case: about 130 ms in a release build).
+    let (before, last) = chain(32);
+    let first = before.points[0].id;
+    let mut s = before.clone();
+    s.add_constraint(Constraint::Distance {
+        a: first,
+        b: last,
+        mm: 400.0,
+    })
+    .unwrap();
+    let (_, with) = conflicts_with(s.solve_change(&before));
+    assert!(with.iter().all(|c| matches!(c, Constraint::Length { .. })), "{with:?}");
+    assert_eq!(with.len(), 32);
+}
+
+/// A strip of `n` cells of 10 × 10 mm: horizontal and vertical sides, a
+/// width for each cell, the height and a fixed corner. Returns the sketch
+/// and the top lines.
+fn strip(n: usize) -> (Sketch, Vec<CurveId>) {
+    let mut s = Sketch::new();
+    let low: Vec<PointId> = (0..=n).map(|i| s.add_point(p(10.0 * i as f64, 0.0))).collect();
+    let high: Vec<PointId> = (0..=n).map(|i| s.add_point(p(10.0 * i as f64, 10.0))).collect();
+    let mut tops = Vec::new();
+    for i in 0..=n {
+        let v = s.add_line_between(low[i], high[i]).unwrap();
+        s.add_constraint(Constraint::Vertical { line: v }).unwrap();
+    }
+    for i in 0..n {
+        let b = s.add_line_between(low[i], low[i + 1]).unwrap();
+        let t = s.add_line_between(high[i], high[i + 1]).unwrap();
+        s.add_constraint(Constraint::Horizontal { line: b }).unwrap();
+        s.add_constraint(Constraint::Horizontal { line: t }).unwrap();
+        s.add_constraint(Constraint::Length { line: b, mm: 10.0 }).unwrap();
+        tops.push(t);
+    }
+    s.add_constraint(Constraint::VerticalDistance {
+        a: low[0],
+        b: high[0],
+        mm: 10.0,
+    })
+    .unwrap();
+    s.add_constraint(Constraint::Fix {
+        point: low[0],
+        at: Point::ZERO,
+    })
+    .unwrap();
+    assert!(s.solve().ok());
+    (s, tops)
+}
+
+#[test]
+fn the_conflict_set_of_64_constraints_is_fast() {
+    // 12 cells: 13 verticals, 24 horizontals, 12 widths, the height and
+    // the fix (51 constraints, one group), and a top line of 12 mm in the
+    // middle cell: the set is its width, its two sides and its bottom.
+    let (before, tops) = strip(12);
+    let n = before.constraints.len();
+    assert!(n <= crate::CONFLICT_SET_MAX, "{n}");
+    let mut s = before.clone();
+    s.add_constraint(Constraint::Length {
+        line: tops[6],
+        mm: 12.0,
+    })
+    .unwrap();
+    let t = std::time::Instant::now();
+    let (_, with) = conflicts_with(s.solve_change(&before));
+    let ms = t.elapsed().as_secs_f64() * 1000.0;
+    eprintln!("the conflict set of {n} constraints: {ms:.1} ms: {with:?}");
+    assert_eq!(with.len(), 4, "{with:?}");
+    assert_eq!(
+        with.iter()
+            .filter(|c| matches!(c, Constraint::Horizontal { .. }))
+            .count(),
+        1
+    );
+    assert_eq!(
+        with.iter().filter(|c| matches!(c, Constraint::Vertical { .. })).count(),
+        2
+    );
+    assert_eq!(
+        with.iter().filter(|c| matches!(c, Constraint::Length { .. })).count(),
+        1
+    );
+    // The exit test of the milestone: under 50 ms (release build).
+    let limit = if cfg!(debug_assertions) { 5000.0 } else { 50.0 };
+    assert!(ms < limit, "{ms:.1} ms");
 }

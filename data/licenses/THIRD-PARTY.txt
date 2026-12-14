@@ -15216,7 +15216,7 @@ SolidCraft, https://github.com/tangency-labs/solidcraft
 Commit: 614710fde88ceef857150bfd9dd4f3b49eb6ce0f
 License: MIT OR Apache-2.0 (used under the MIT License)
 Into: crates/emb-sketch (the layers round the sketch solver; ADR 0224 and later)
-Source files: crates/sketch/src/solver.rs, crates/engine/src/cmd/sketch.rs, crates/engine/tests/unit/cmd/sketch_fuzz_tests.rs
+Source files: crates/sketch/src/solver.rs, crates/sketch/src/redundancy.rs, crates/engine/src/cmd/sketch.rs, crates/engine/tests/unit/cmd/sketch_fuzz_tests.rs
 
 MIT License
 

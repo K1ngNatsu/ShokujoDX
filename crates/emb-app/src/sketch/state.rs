@@ -132,6 +132,65 @@ impl AppState {
     /// (ADR 0225).
     pub(super) fn refuse_sketch_change(&mut self, why: &emb_sketch::Refusal) {
         self.message = refusal_text(self.settings.units, why);
+        // The constraints of the sketch that the refused change conflicts
+        // with show red until the next change (ADR 0226).
+        let ids: Vec<ConstraintId> = match why {
+            emb_sketch::Refusal::Conflict(list) => list.iter().map(|(id, _)| *id).collect(),
+            emb_sketch::Refusal::ConflictsWith { new, with } => {
+                with.iter().chain(new.iter()).map(|(id, _)| *id).collect()
+            }
+            emb_sketch::Refusal::Collapse(_) => Vec::new(),
+        };
+        let state = self.doc.state_id();
+        if let Some(e) = &mut self.sketch {
+            e.refused = Some((state, ids));
+        }
+    }
+
+    /// The constraints of the open sketch that the last refused change
+    /// conflicts with, until the next change of the design.
+    pub fn refused_constraints(&self) -> Vec<ConstraintId> {
+        match self.sketch.as_ref().and_then(|e| e.refused.as_ref()) {
+            Some((state, ids)) if *state == self.doc.state_id() => ids.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The constraints that constraint `id` repeats (it is gray), for the
+    /// sketch as it is now (ADR 0226).
+    pub fn sketch_repeats(&mut self, id: ConstraintId) -> Vec<ConstraintId> {
+        let state = self.doc.state_id();
+        if let Some((s, map)) = self.sketch.as_ref().and_then(|e| e.repeats.as_ref())
+            && *s == state
+            && let Some(v) = map.get(&id)
+        {
+            return v.clone();
+        }
+        let Some(sk) = self.sketch_obj().map(|o| o.sketch().clone()) else {
+            return Vec::new();
+        };
+        let found = sk.repeats(id);
+        if let Some(e) = &mut self.sketch {
+            if e.repeats.as_ref().is_none_or(|(s, _)| *s != state) {
+                e.repeats = Some((state, Default::default()));
+            }
+            if let Some((_, map)) = &mut e.repeats {
+                map.insert(id, found.clone());
+            }
+        }
+        found
+    }
+
+    /// The text that names what constraint `id` repeats.
+    pub(super) fn repeats_text(&mut self, id: ConstraintId) -> Option<String> {
+        let ids = self.sketch_repeats(id);
+        let sk = self.sketch_obj()?.sketch();
+        let names: Vec<String> = ids
+            .iter()
+            .filter_map(|c| sk.constraint(*c))
+            .map(|c| constraint_text(self.settings.units, c))
+            .collect();
+        (!names.is_empty()).then(|| fill("It repeats: {}.", &[&names.join(", ")]))
     }
 
     /// The message after a change of the sketch that took the region or
