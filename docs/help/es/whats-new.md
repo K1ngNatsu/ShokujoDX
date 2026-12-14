@@ -10,7 +10,7 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
-## Próxima versión
+## Versión 0.8.1
 
 **Hacer de nuevo las letras de un logotipo.** Las letras desde formas
 conservan las letras de la versión que las hizo. **Letras > Hacer las

@@ -10,7 +10,7 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
-## Next version
+## Version 0.8.1
 
 **Make the letters of a logo again.** Lettering from shapes keeps the
 letters of the version that made it. **Lettering > Make Letters Again**
