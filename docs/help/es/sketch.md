@@ -199,6 +199,13 @@ Si el boceto no puede tener el valor nuevo, el valor no cambia, y el
 mensaje lista las restricciones que no pueden cumplirse todas. Cambie
 primero una de ellas, o quítela.
 
+Un valor nuevo conserva la forma. Donde las restricciones permiten una
+forma en dos lados (un triángulo y su imagen simétrica, un círculo a un
+lado u otro de una línea, un redondeo), la forma se queda en su lado. Si
+un valor solo da la vuelta a la forma (por ejemplo un lado más corto que
+el redondeo que sostiene), el programa lo rechaza y nombra las
+restricciones.
+
 ## Parámetros
 
 Un parámetro es un valor con nombre, por ejemplo `width = 80 mm`, o una
@@ -219,7 +226,9 @@ pueden usar unidades, `+ - * / ^`, paréntesis, `pi` y las funciones
 `sqrt`, `abs`, `min`, `max`, `sin`, `cos` y `tan` (grados). Un número sin
 unidad en una suma con una longitud está en las unidades que muestra la
 ventana (mm o in). Un parámetro que se usa a sí mismo, directamente o a
-través de otros parámetros, es un bucle: el programa lo rechaza.
+través de otros parámetros, es un bucle: el programa lo rechaza. Un
+valor que el boceto no puede tener, o que da la vuelta a la forma, se
+rechaza como en las cotas.
 
 **Plantillas**: guarde un diseño con un boceto que tiene parámetros como
 plantilla (**Guardar como plantilla**, con sus objetos). Un diseño nuevo a
@@ -247,6 +256,9 @@ el boceto y sus objetos a ese tamaño.
 - **Verde**: la parte está fija: nada puede moverla.
 - **Rojo**: una restricción está en conflicto con las demás (un boceto de
   una versión anterior puede tenerlo). Quítela, o use Relajar.
+- Marcas **violetas**: una tangente que toca el círculo de un arco, no
+  el arco. Mueva las partes hasta que el punto de contacto esté en el
+  arco.
 - Marcas **grises**: restricciones que repiten otras. Ponga el puntero
   sobre una marca gris (o sobre la restricción en el panel Propiedades)
   para ver qué repite.

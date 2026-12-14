@@ -187,6 +187,12 @@ If the sketch cannot have the new value, the value does not change, and
 the message lists the constraints that cannot all be true. Change one of
 them first, or remove it.
 
+A new value keeps the shape. Where the constraints let a shape be on two
+sides (a triangle and its mirror image, a circle on either side of a
+line, a fillet), the shape stays on its side. If a value only turns the
+shape over (for example a side shorter than the fillet that it holds),
+the program refuses it and names the constraints.
+
 ## Parameters
 
 A parameter is a named value, for example `width = 80 mm`, or an
@@ -207,7 +213,8 @@ units, `+ - * / ^`, parentheses, `pi` and the functions `sqrt`, `abs`,
 `min`, `max`, `sin`, `cos` and `tan` (degrees). A number with no unit in a
 sum with a length is in the units that the window shows (mm or in). A
 parameter that uses itself, directly or through other parameters, is a
-loop: the program refuses it.
+loop: the program refuses it. A value that the sketch cannot have, or
+that turns the shape over, is refused as in Dimensions.
 
 **Templates**: save a design with a sketch that has parameters as a
 template (**Save as Template**, with its objects). A new design from
@@ -233,6 +240,8 @@ sketch and its objects at that size.
 - **Green**: the part is fixed: nothing can move it.
 - **Red**: a constraint conflicts with the others (a sketch of an older
   version can have it). Remove it, or use Relax.
+- **Violet** marks: a tangent that touches the circle of an arc, not the
+  arc. Move the parts until the touch point is on the arc.
 - **Gray** marks: constraints that repeat others. Put the pointer on a
   gray mark (or on the constraint in the Properties panel) to see what it
   repeats.

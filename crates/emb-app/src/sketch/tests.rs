@@ -1556,3 +1556,56 @@ fn a_gray_constraint_names_what_it_repeats() {
     assert!(text.starts_with("It repeats: "), "{text}");
     assert!(h.st.repeats_text(v[0]).is_some());
 }
+
+#[test]
+fn a_value_that_turns_the_shape_over_is_refused() {
+    // A rectangle of 40 × 20 mm with a fillet of 5 mm at a corner: a
+    // height of 4 mm turns the fillet over (ADR 0227).
+    let mut h = sketching();
+    let height =
+        h.st.edit_sketch("Shape", None, |sk| {
+            let c = [
+                Point::new(0.0, 0.0),
+                Point::new(40.0, 0.0),
+                Point::new(40.0, 20.0),
+                Point::new(0.0, 20.0),
+            ]
+            .map(|q| sk.add_point(q));
+            let l: Vec<CurveId> = (0..4)
+                .map(|i| sk.add_line_between(c[i], c[(i + 1) % 4]).unwrap())
+                .collect();
+            sk.add_constraint(Constraint::Fix {
+                point: c[0],
+                at: Point::new(0.0, 0.0),
+            })
+            .unwrap();
+            for i in [0, 2] {
+                sk.add_constraint(Constraint::Horizontal { line: l[i] }).unwrap();
+            }
+            for i in [1, 3] {
+                sk.add_constraint(Constraint::Vertical { line: l[i] }).unwrap();
+            }
+            sk.add_constraint(Constraint::Length { line: l[0], mm: 40.0 }).unwrap();
+            let height = sk
+                .add_constraint(Constraint::VerticalDistance {
+                    a: c[0],
+                    b: c[3],
+                    mm: 20.0,
+                })
+                .unwrap();
+            assert!(sk.solve().ok());
+            sk.fillet(c[2], 5.0).unwrap();
+            height
+        })
+        .unwrap();
+    let before = sk(&h);
+    let undo = h.st.doc.undo_len();
+    h.st.set_dimension_text(height, "4");
+    assert_eq!(sk(&h), before, "nothing changed");
+    assert_eq!(h.st.doc.undo_len(), undo, "no undo step");
+    assert!(h.st.message.contains("turns the shape over"), "{}", h.st.message);
+    assert!(!h.st.refused_constraints().is_empty());
+    h.st.set_dimension_text(height, "6");
+    assert_eq!(h.st.doc.undo_len(), undo + 1);
+    assert!(h.st.refused_constraints().is_empty());
+}

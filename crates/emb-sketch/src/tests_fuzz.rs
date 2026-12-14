@@ -780,6 +780,11 @@ pub(crate) struct Counts {
     /// Edits (not solves) that made a curve of 0.001 mm or more shorter
     /// than 0.00001 mm.
     pub edit_collapses: usize,
+    /// Value edits refused because they turn the shape over (ADR 0227).
+    pub folds_refused: usize,
+    /// Accepted value edits that turned an orientation of ADR 0227 over
+    /// (none: the test asserts it).
+    pub orient_flips: usize,
     /// Points that the analysis shows fixed (not held by Fix) that a drag
     /// of 0.5 mm moves.
     pub false_fixed: usize,
@@ -854,6 +859,10 @@ pub(crate) fn run_seed(seed: u64, steps: usize, probe: bool, counts: &mut Counts
                 counts.collapses += 1;
                 continue;
             }
+            Some(Refusal::Fold(_)) => {
+                counts.folds_refused += 1;
+                continue;
+            }
             Some(_) => {
                 counts.unsolved += 1;
                 continue;
@@ -876,6 +885,14 @@ pub(crate) fn run_seed(seed: u64, steps: usize, probe: bool, counts: &mut Counts
         }
         if st.cmd.is_value_edit() && corner_flips(&before, &s) > 0 {
             counts.folds += 1;
+        }
+        // A value edit keeps the orientations of the sketch (ADR 0227).
+        if matches!(st.cmd, Cmd::Value | Cmd::Parameter)
+            && before.untrue().is_empty()
+            && !crate::orient::Kept::of(&before).flipped(&s).is_empty()
+        {
+            counts.orient_flips += 1;
+            assert!(probe, "a value edit turned the shape over: seed {seed}, step {k}");
         }
         if probe && k % 5 == 4 && max_residual(&s) < 1e-8 {
             counts.false_fixed += false_fixed(&s, &mut r);

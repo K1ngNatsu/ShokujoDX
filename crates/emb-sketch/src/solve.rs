@@ -25,7 +25,7 @@ pub const TOLERANCE: f64 = 1e-10;
 /// The most Newton steps for each group. A group that solves stops early,
 /// and so does one that cannot come nearer (a conflict). A shape near to a
 /// degenerate one (a triangle with angles of 0.3°) needs about 160 steps.
-const MAX_STEPS: usize = 500;
+pub(crate) const MAX_STEPS: usize = 500;
 /// The weight of the variables of a dragged point.
 const DRAG_WEIGHT: f64 = 1e4;
 /// A constraint whose equation is larger than this after the solution is
@@ -152,6 +152,9 @@ pub enum Refusal {
     },
     /// The solve made a curve a point or moved points very far.
     Collapse(Collapse),
+    /// The new value only turns the shape over: these constraints set
+    /// the orientations that it turns (ADR 0227).
+    Fold(Vec<(ConstraintId, crate::Constraint)>),
 }
 
 /// The free motions of a sketch and its bad constraints.
@@ -418,6 +421,29 @@ impl Sketch {
     /// sketch of an older file with a conflict) do not refuse a change.
     pub fn solve_change(&mut self, before: &Sketch) -> Result<SolveReport, Refusal> {
         let was: BTreeSet<ConstraintId> = before.untrue().into_iter().collect();
+        // A new value keeps the orientations of the sketch (ADR 0227): one
+        // solve, else the values go there in steps.
+        if let Some(values) = crate::orient::value_edit(before, self) {
+            let kept = crate::orient::Kept::of(before);
+            let mut first = self.clone();
+            let r = first.solve();
+            let solved = r.ok() && first.untrue().iter().all(|c| was.contains(c));
+            let flipped = kept.flipped(&first);
+            if solved && flipped.is_empty() {
+                *self = first;
+                return Ok(r);
+            }
+            if was.is_empty()
+                && let Some((s, r)) = crate::orient::solve_in_steps(before, &values, &kept, &was)
+            {
+                *self = s;
+                return Ok(r);
+            }
+            if solved {
+                *self = before.clone();
+                return Err(crate::orient::fold(&first, &flipped));
+            }
+        }
         let r = self.solve();
         if let Some(c) = r.collapse {
             *self = before.clone();
@@ -574,6 +600,39 @@ impl Sketch {
                 x[*v] = start[*v];
             }
             report.restored = true;
+        }
+        // The equations made again at the result must be true too: an
+        // equation that keeps the side or the sweep of the start of the
+        // solve (ADR 0227) can be true where the sketch is not (an arc
+        // length past a whole turn). Such a group gets back its values.
+        let mut again = self.clone();
+        layout.write_back(&x, &mut again);
+        let at = Layout::of(&again);
+        let fresh = equations(&again, &at);
+        if at.vars == layout.vars && fresh.len() == eqs.len() && fresh.iter().zip(&eqs).all(|(a, b)| a.owner == b.owner)
+        {
+            for (eq_ids, vars) in &all {
+                let wrong: Vec<usize> = eq_ids
+                    .iter()
+                    .copied()
+                    .filter(|k| is_untrue((fresh[*k].f)(&x)) && !is_untrue((eqs[*k].f)(&x)))
+                    .collect();
+                if wrong.is_empty() {
+                    continue;
+                }
+                report.converged = false;
+                report.restored = true;
+                for k in wrong {
+                    if let Some(id) = fresh[k].owner
+                        && !report.failing.contains(&id)
+                    {
+                        report.failing.push(id);
+                    }
+                }
+                for v in vars {
+                    x[*v] = start[*v];
+                }
+            }
         }
         // A group that made a curve a point or moved points very far gets
         // back its values too (a few times at most: each time one group).

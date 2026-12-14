@@ -139,6 +139,7 @@ impl AppState {
             emb_sketch::Refusal::ConflictsWith { new, with } => {
                 with.iter().chain(new.iter()).map(|(id, _)| *id).collect()
             }
+            emb_sketch::Refusal::Fold(list) => list.iter().map(|(id, _)| *id).collect(),
             emb_sketch::Refusal::Collapse(_) => Vec::new(),
         };
         let state = self.doc.state_id();
@@ -529,6 +530,16 @@ impl AppState {
             tr("fully constrained").to_string()
         } else {
             fill("{} free motions", &[&a.free])
+        };
+        // A tangent whose touch point is not on its arc (ADR 0227).
+        let off = self.sketch_obj()?.sketch().off_arc_tangents().len();
+        let state = if off > 0 {
+            format!(
+                "{state} · {}",
+                fill("{} tangents touch the circle of an arc, not the arc (violet)", &[&off])
+            )
+        } else {
+            state
         };
         Some((prompt, state))
     }

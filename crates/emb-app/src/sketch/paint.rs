@@ -20,6 +20,10 @@ fn colors(dark: bool) -> (Color32, Color32, Color32, Color32) {
     (free, fixed, conflict, construction)
 }
 
+/// The color of the mark of a tangent whose touch point is not on its
+/// arc (ADR 0227).
+pub(super) const OFF_ARC: Color32 = Color32::from_rgb(170, 80, 210);
+
 /// Draws the sketch objects that are not open (thin lines; construction
 /// curves dashed).
 pub fn draw_objects(painter: &egui::Painter, map: &ViewMap, st: &AppState) {
@@ -320,12 +324,15 @@ pub fn draw_overlay(painter: &egui::Painter, ui: &egui::Ui, map: &ViewMap, st: &
     }
     // Marks and dimensions.
     let text_bg = ui.visuals().extreme_bg_color.gamma_multiply(0.9);
+    let off_arc = s.off_arc_tangents();
     for l in labels_with(obj, map, st.settings.units, true) {
         if !(e.show_marks || l.dimension || related.contains(&l.id)) {
             continue;
         }
         let color = if a.conflicting.contains(&l.id) {
             conflict
+        } else if off_arc.contains(&l.id) {
+            OFF_ARC
         } else if a.redundant.contains(&l.id) || s.is_driven(l.id) {
             Color32::from_gray(150)
         } else if l.dimension {

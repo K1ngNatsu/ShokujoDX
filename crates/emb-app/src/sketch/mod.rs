@@ -302,7 +302,6 @@ impl Default for EditValues {
     }
 }
 
-/// The text of a refused edit, for the message line.
 /// The message of a change of the sketch that the program refused
 /// (ADR 0225).
 pub(super) fn refusal_text(units: crate::workspace::Units, why: &emb_sketch::Refusal) -> String {
@@ -327,9 +326,14 @@ pub(super) fn refusal_text(units: crate::workspace::Units, why: &emb_sketch::Ref
         emb_sketch::Refusal::Collapse(emb_sketch::Collapse::Flung) => {
             tr("Not changed: the constraints have no solution near this shape.").to_string()
         }
+        emb_sketch::Refusal::Fold(list) => fill(
+            "Not changed: the new value turns the shape over at {}.",
+            &[&names(list)],
+        ),
     }
 }
 
+/// The text of a refused edit, for the message line.
 fn edit_message(e: &EditError) -> String {
     match e {
         EditError::Refused(why) => tr(why).to_string(),

@@ -211,6 +211,13 @@ Wenn die Skizze den neuen Wert nicht haben kann, ändert sich der Wert
 nicht, und die Meldung listet die Bedingungen auf, die nicht alle erfüllt
 sein können. Ändern Sie zuerst eine von ihnen, oder entfernen Sie sie.
 
+Ein neuer Wert behält die Form. Wo die Bedingungen eine Form auf zwei
+Seiten zulassen (ein Dreieck und sein Spiegelbild, ein Kreis auf einer
+der beiden Seiten einer Linie, eine Rundung), bleibt die Form auf ihrer
+Seite. Wenn ein Wert die Form nur umklappt (zum Beispiel eine Seite, die
+kürzer ist als die Rundung, die sie hält), lehnt das Programm ihn ab und
+nennt die Bedingungen.
+
 ## Parameter
 
 Ein Parameter ist ein benannter Wert, zum Beispiel `width = 80 mm`, oder
@@ -232,7 +239,8 @@ Ausdrücke können Einheiten, `+ - * / ^`, Klammern, `pi` und die Funktionen
 Zahl ohne Einheit in einer Summe mit einer Länge ist in den Einheiten, die
 das Fenster zeigt (mm oder in). Ein Parameter, der sich selbst benutzt,
 direkt oder über andere Parameter, ist eine Schleife: Das Programm lehnt
-ihn ab.
+ihn ab. Ein Wert, den die Skizze nicht haben kann oder der die Form
+umklappt, wird wie bei den Maßen abgelehnt.
 
 **Vorlagen**: Speichern Sie ein Design mit einer Skizze, die Parameter hat,
 als Vorlage (**Als Vorlage speichern**, mit ihren Objekten). Ein neues
@@ -261,6 +269,9 @@ dann die Skizze und ihre Objekte in dieser Größe.
 - **Rot**: Eine Bedingung steht im Konflikt mit den anderen (eine Skizze
   einer älteren Version kann das haben). Entfernen Sie sie, oder verwenden
   Sie Entspannen.
+- **Violette** Markierungen: eine Tangente, die den Kreis eines Bogens
+  berührt, nicht den Bogen. Verschieben Sie die Teile, bis der
+  Berührpunkt auf dem Bogen liegt.
 - **Graue** Markierungen: Bedingungen, die andere wiederholen. Zeigen Sie
   auf eine graue Markierung (oder auf die Bedingung im Bereich
   Eigenschaften), um zu sehen, was sie wiederholt.

@@ -824,3 +824,196 @@ fn the_conflict_set_of_64_constraints_is_fast() {
     let limit = if cfg!(debug_assertions) { 5000.0 } else { 50.0 };
     assert!(ms < limit, "{ms:.1} ms");
 }
+
+// ---------------------------------------------------------------------
+// Milestone 4 of the robustness plan: value edits keep the shape, and
+// equations keep their side (ADR 0227).
+// ---------------------------------------------------------------------
+
+/// Case e of the plan: a rectangle of 40 × 20 mm, fixed at its first
+/// corner, with a fillet of 5 mm at its top right corner. Returns the
+/// sketch, the height dimension and the four lines.
+fn filleted_corner() -> (Sketch, ConstraintId, [CurveId; 4]) {
+    let mut s = Sketch::new();
+    let c = [p(0.0, 0.0), p(40.0, 0.0), p(40.0, 20.0), p(0.0, 20.0)].map(|q| s.add_point(q));
+    let l = [0, 1, 2, 3].map(|i| s.add_line_between(c[i], c[(i + 1) % 4]).unwrap());
+    s.add_constraint(Constraint::Fix {
+        point: c[0],
+        at: Point::ZERO,
+    })
+    .unwrap();
+    for i in [0, 2] {
+        s.add_constraint(Constraint::Horizontal { line: l[i] }).unwrap();
+    }
+    for i in [1, 3] {
+        s.add_constraint(Constraint::Vertical { line: l[i] }).unwrap();
+    }
+    s.add_constraint(Constraint::Length { line: l[0], mm: 40.0 }).unwrap();
+    let h = s
+        .add_constraint(Constraint::VerticalDistance {
+            a: c[0],
+            b: c[3],
+            mm: 20.0,
+        })
+        .unwrap();
+    assert!(s.solve().ok());
+    s.fillet(c[2], 5.0).unwrap();
+    assert!(s.solve().ok());
+    (s, h, l)
+}
+
+#[test]
+fn a_height_that_folds_the_fillet_is_refused() {
+    let (before, h, l) = filleted_corner();
+    for v in [4.0, 2.0] {
+        let mut s = before.clone();
+        s.set_value(h, v).unwrap();
+        match s.solve_change(&before) {
+            Err(Refusal::Fold(list)) => {
+                let names: Vec<Constraint> = list.iter().map(|(_, c)| *c).collect();
+                assert!(
+                    names.iter().any(|c| matches!(c, Constraint::Tangent { .. })),
+                    "{names:?}"
+                );
+                assert!(
+                    names
+                        .iter()
+                        .any(|c| matches!(c, Constraint::Radius { mm, .. } if (*mm - 5.0).abs() < 1e-9)),
+                    "{names:?}"
+                );
+            }
+            other => panic!("{v} mm: {other:?}"),
+        }
+        assert_eq!(s, before, "{v} mm");
+    }
+    for v in [6.0, 20.0, 45.0] {
+        let mut s = before.clone();
+        s.set_value(h, v).unwrap();
+        assert!(s.solve_change(&before).is_ok(), "{v} mm");
+        // The right side goes up from its corner at (40, 0).
+        let Some(Shape::Line { a, b }) = s.shape(l[1]) else {
+            panic!("a line")
+        };
+        assert!((a.y.max(b.y) - (v - 5.0)).abs() < 1e-6, "{v} mm: {a:?} {b:?}");
+    }
+}
+
+#[test]
+fn a_circle_that_touches_a_line_stays_on_its_side() {
+    // A fixed line, a circle of 5 mm on it, and a distance from its center
+    // to a fixed point 10 mm under the line. A distance of 12 mm puts the
+    // circle under the line only: refused, and the circle stays above.
+    let mut s = Sketch::new();
+    let a = s.add_point(p(-30.0, 0.0));
+    let b = s.add_point(p(30.0, 0.0));
+    let l = s.add_line_between(a, b).unwrap();
+    let below = s.add_point(p(0.0, -10.0));
+    for q in [a, b, below] {
+        let at = s.point(q).unwrap();
+        s.add_constraint(Constraint::Fix { point: q, at }).unwrap();
+    }
+    let center = s.add_point(p(8.0, 6.0));
+    let c = s.add_circle_on(center, 5.0).unwrap();
+    s.add_constraint(Constraint::Radius { curve: c, mm: 5.0 }).unwrap();
+    s.add_constraint(Constraint::Tangent {
+        a: l,
+        b: c,
+        inside: false,
+    })
+    .unwrap();
+    let d = s
+        .add_constraint(Constraint::Distance {
+            a: center,
+            b: below,
+            mm: 17.0,
+        })
+        .unwrap();
+    assert!(s.solve().ok());
+    assert!((s.point(center).unwrap().y - 5.0).abs() < 1e-9);
+    let before = s.clone();
+    s.set_value(d, 12.0).unwrap();
+    assert!(s.solve_change(&before).is_err());
+    assert_eq!(s, before);
+    // 20 mm is above: accepted.
+    s.set_value(d, 20.0).unwrap();
+    assert!(s.solve_change(&before).is_ok());
+    let at = s.point(center).unwrap();
+    assert!(
+        (at.y - 5.0).abs() < 1e-9 && (at.x.hypot(15.0) - 20.0).abs() < 1e-6,
+        "{at:?}"
+    );
+}
+
+#[test]
+fn an_arc_length_near_a_whole_turn_changes_with_no_jump() {
+    let mut s = Sketch::new();
+    let arc = s.add_arc(Point::ZERO, p(10.0, 0.0), p(0.0, 10.0)).unwrap();
+    let Geometry::Arc { center, start, .. } = s.curve(arc).unwrap().geometry else {
+        unreachable!()
+    };
+    s.add_constraint(Constraint::Fix {
+        point: center,
+        at: Point::ZERO,
+    })
+    .unwrap();
+    s.add_constraint(Constraint::Radius { curve: arc, mm: 10.0 }).unwrap();
+    s.add_constraint(Constraint::Fix {
+        point: start,
+        at: p(10.0, 0.0),
+    })
+    .unwrap();
+    let len = s
+        .add_constraint(Constraint::ArcLength {
+            curve: arc,
+            mm: 10.0 * std::f64::consts::FRAC_PI_2,
+        })
+        .unwrap();
+    assert!(s.solve().ok());
+    let sweep = |s: &Sketch| match s.curve(arc).unwrap().geometry {
+        Geometry::Arc { center, start, end, .. } => {
+            let (c, u, v) = (s.point(center).unwrap(), s.point(start).unwrap(), s.point(end).unwrap());
+            let t = emb_geom::math::atan2((u - c).cross(v - c), (u - c).dot(v - c));
+            if t <= 0.0 { t + std::f64::consts::TAU } else { t }
+        }
+        _ => unreachable!(),
+    };
+    for mm in [40.0, 60.0, 62.0, 62.5, 62.8, 30.0, 5.0, 1.0, 0.5] {
+        let before = s.clone();
+        s.set_value(len, mm).unwrap();
+        assert!(s.solve_change(&before).is_ok(), "{mm} mm");
+        assert!((sweep(&s) * 10.0 - mm).abs() < 1e-6, "{mm} mm: sweep {}", sweep(&s));
+    }
+}
+
+#[test]
+fn a_tangent_off_its_arc_is_found() {
+    // A quarter arc from 0° to 90° and a line under its circle: the touch
+    // point is at 270°, not on the arc (ADR 0227).
+    let mut s = Sketch::new();
+    let arc = s.add_arc(Point::ZERO, p(10.0, 0.0), p(0.0, 10.0)).unwrap();
+    let a = s.add_point(p(-20.0, -10.0));
+    let b = s.add_point(p(20.0, -10.0));
+    let under = s.add_line_between(a, b).unwrap();
+    let t = s
+        .add_constraint(Constraint::Tangent {
+            a: under,
+            b: arc,
+            inside: false,
+        })
+        .unwrap();
+    assert_eq!(s.off_arc_tangents(), vec![t]);
+    // A line that touches the circle at 45° touches the arc.
+    let mut s = Sketch::new();
+    let arc = s.add_arc(Point::ZERO, p(10.0, 0.0), p(0.0, 10.0)).unwrap();
+    let k = 10.0 / 2.0_f64.sqrt();
+    let a = s.add_point(p(k + 10.0, k - 10.0));
+    let b = s.add_point(p(k - 10.0, k + 10.0));
+    let line = s.add_line_between(a, b).unwrap();
+    s.add_constraint(Constraint::Tangent {
+        a: line,
+        b: arc,
+        inside: false,
+    })
+    .unwrap();
+    assert!(s.off_arc_tangents().is_empty());
+}

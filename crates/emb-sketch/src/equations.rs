@@ -335,26 +335,34 @@ pub(crate) fn equations(s: &Sketch, l: &Layout) -> Vec<Equation> {
                 (Some(ln), _, _, Some(r)) | (_, Some(ln), Some(r), _) => {
                     let mut vars = [pv(ln.0), pv(ln.1), pv(r.0)].concat();
                     vars.push(r.1);
+                    // The center keeps the side of the line that it has at
+                    // the start of the solve (ADR 0227): no flip, and the
+                    // equation is smooth where the center crosses the line.
+                    let side = |x: &[f64]| ln.dir(x).cross(pt(x, r.0) - pt(x, ln.0));
+                    let sign = if side(&l.x) < 0.0 { -1.0 } else { 1.0 };
                     push(
                         o,
                         vars,
                         Box::new(move |x| {
                             let d = ln.dir(x);
                             let len = d.length().max(TINY);
-                            (d.cross(pt(x, r.0) - pt(x, ln.0)) / len).abs() - x[r.1]
+                            sign * d.cross(pt(x, r.0) - pt(x, ln.0)) / len - x[r.1]
                         }),
                     );
                 }
                 (_, _, Some(ra), Some(rb)) => {
                     let mut vars = [pv(ra.0), pv(rb.0)].concat();
                     vars.extend([ra.1, rb.1]);
+                    // Which of two nested circles is inside stays as it is
+                    // at the start of the solve (ADR 0227).
+                    let order = if l.x[ra.1] < l.x[rb.1] { -1.0 } else { 1.0 };
                     push(
                         o,
                         vars,
                         Box::new(move |x| {
                             let d = pt(x, ra.0).distance(pt(x, rb.0));
                             if inside {
-                                d - (x[ra.1] - x[rb.1]).abs()
+                                d - order * (x[ra.1] - x[rb.1])
                             } else {
                                 d - (x[ra.1] + x[rb.1])
                             }
@@ -511,17 +519,23 @@ pub(crate) fn equations(s: &Sketch, l: &Layout) -> Vec<Equation> {
                 };
                 let mut vars = [pv(r.0), pv(sv), pv(ev)].concat();
                 vars.push(r.1);
+                let start_sweep = {
+                    let c = pt(&l.x, r.0);
+                    let (u, v) = (pt(&l.x, sv) - c, pt(&l.x, ev) - c);
+                    let t = math::atan2(u.cross(v), u.dot(v));
+                    if t <= 0.0 { t + std::f64::consts::TAU } else { t }
+                };
                 push(
                     o,
                     vars,
                     Box::new(move |x| {
                         let c = pt(x, r.0);
                         let (u, v) = (pt(x, sv) - c, pt(x, ev) - c);
-                        let mut sweep = math::atan2(u.cross(v), u.dot(v));
-                        if sweep <= 0.0 {
-                            sweep += std::f64::consts::TAU;
-                        }
-                        x[r.1] * sweep - mm
+                        // The sweep nearest to the sweep at the start of
+                        // the solve (ADR 0227): no jump at 0° and 360°.
+                        let raw = math::atan2(u.cross(v), u.dot(v));
+                        let turns = ((start_sweep - raw) / std::f64::consts::TAU).round();
+                        x[r.1] * (raw + turns * std::f64::consts::TAU) - mm
                     }),
                 );
             }

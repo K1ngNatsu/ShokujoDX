@@ -27,6 +27,7 @@ pub mod expr;
 pub mod import;
 pub mod infer;
 mod linalg;
+mod orient;
 pub mod params;
 pub mod regions;
 pub mod shape;
