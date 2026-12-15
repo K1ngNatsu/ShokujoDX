@@ -1388,6 +1388,53 @@ fn objects_made_from_a_sketch_follow_its_changes() {
     assert!(!h.st.doc.design().is_linked(fill));
 }
 
+/// ADR 0234: a border trace of a fill made from a sketch keeps the link
+/// to the sketch, follows a change of the sketch in the same undo step,
+/// and Break Apart refuses the traced fill.
+#[test]
+fn a_border_trace_of_a_sketch_fill_follows_the_sketch() {
+    let mut h = sketching();
+    click_tool(
+        &mut h,
+        SketchTool::Rectangle,
+        &[Point::new(0.0, 0.0), Point::new(60.0, 40.0)],
+    );
+    let sketch = h.st.sketch.as_ref().unwrap().object;
+    let bottom = sk(&h).curves[0].id;
+    h.st.make_picked_regions(RegionTo::Fill);
+    let fill = h.st.doc.design().objects().last().unwrap().id;
+    h.st.finish_sketch();
+    h.st.selection.set(fill);
+    let spec = h.st.trace_spec();
+    h.st.add_border_trace(spec);
+    let d = h.st.doc.design();
+    assert_eq!(d.border_traces.len(), 1, "{}", h.st.message);
+    assert_eq!(d.sketch_for(fill), Some(sketch), "the fill follows its sketch");
+    let border = d.border_traces[0].border.expect("a border");
+    let width = |h: &Harness, id| h.st.doc.design().bbox_of(&[id]).unwrap().width();
+    let first = width(&h, border);
+    // Break Apart refuses the traced fill and changes nothing.
+    let steps = h.st.doc.undo_len();
+    h.st.selection.set(fill);
+    h.st.break_apart();
+    assert_eq!(h.st.doc.undo_len(), steps);
+    assert_eq!(h.st.message, emb_model::ShapeError::AlreadyLinked.to_string());
+    // A length of 80 mm: the fill and its border grow, in one undo step.
+    h.st.open_sketch(sketch);
+    h.st.edit_sketch("Dimension", None, |s| {
+        s.add_constraint(Constraint::Length { line: bottom, mm: 80.0 }).unwrap();
+    });
+    assert_eq!(h.st.doc.undo_len(), steps + 1);
+    assert!((width(&h, fill) - 80.0).abs() < 1e-3, "{}", width(&h, fill));
+    assert!(
+        (width(&h, border) - first - 20.0).abs() < 0.01,
+        "{first} {}",
+        width(&h, border)
+    );
+    h.st.doc.undo();
+    assert!((width(&h, border) - first).abs() < 1e-9);
+}
+
 #[test]
 fn a_sketch_and_its_fill_stay_together_until_break_apart() {
     let mut h = sketching_with_origin();

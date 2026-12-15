@@ -130,6 +130,10 @@ pub struct Design {
     /// that cut it at the last `settle_knockouts` (ADR 0093). Not saved.
     #[serde(skip)]
     pub(crate) knockout_seen: crate::knockout::Seen,
+    /// For each border trace and linked shape, a key of the area of the
+    /// objects that it reads, when it was made last (ADR 0234). Not saved.
+    #[serde(skip)]
+    pub(crate) links_seen: crate::link::Seen,
 }
 
 /// A guide line across the canvas. `vertical` guides are at `x = pos`,
@@ -382,6 +386,7 @@ impl Design {
             order: None,
             trim_gap_mm: None,
             knockout_seen: Default::default(),
+            links_seen: Default::default(),
         }
     }
 

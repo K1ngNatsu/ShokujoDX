@@ -273,6 +273,18 @@ the roadmap.
   halfway check of a drag is not made where a line has no length
   halfway.
 
+### Links that follow each edit (2026-12-15)
+
+- A border trace does not cut linked objects under its traced objects
+  (objects made from a sketch, pieces of linked shapes): it skips them,
+  so its border or gap lies over them (ADR 0234). To cut them, the trace
+  must write into the record of the other link.
+- The outlines of Offsets are plain objects: they do not follow a change
+  of their objects.
+- A change of the sew order does not make a trace or a linked shape
+  again (the objects under a trace and the objects that cut in front of
+  a piece depend on it); the next change of their area or move does.
+
 ## 6. Not planned
 
 These have no public description, or the owner decided against them.

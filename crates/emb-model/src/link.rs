@@ -12,8 +12,14 @@
 //! A change of the stitch settings or the thread of the first piece goes
 //! back to its original. A change of the shape of a piece by hand does
 //! not stay: unlink first.
+//!
+//! The objects that cut (Remove overlaps, the lettering of Flatten) stay
+//! as they are, and a change of their area makes the cut again after
+//! each edit, as for the traced objects of a border trace
+//! ([`Design::settle_links`], ADR 0234).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use emb_geom::Transform;
@@ -56,6 +62,44 @@ pub struct ShapeLink {
     pub cutters: Vec<ObjectId>,
     pub cuts: Vec<TraceCut>,
 }
+
+/// A record that reads objects of the design: a border trace or a
+/// linked shape, by its id.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Record {
+    Trace(u32),
+    Shape(u32),
+}
+
+/// For each record, the key of the area of the objects that it reads when
+/// it was made last (ADR 0234).
+pub(crate) type Seen = BTreeMap<Record, u64>;
+
+/// The key of an area (see [`hash_area`]).
+pub(crate) fn area_key(area: &[Region]) -> u64 {
+    let mut h = std::hash::DefaultHasher::new();
+    hash_area(area, &mut h);
+    h.finish()
+}
+
+/// Hashes an area: the bits of its points, ring by ring.
+pub(crate) fn hash_area(area: &[Region], h: &mut impl Hasher) {
+    area.len().hash(h);
+    for r in area {
+        for ring in std::iter::once(&r.outer).chain(&r.holes) {
+            ring.len().hash(h);
+            for p in ring {
+                p.x.to_bits().hash(h);
+                p.y.to_bits().hash(h);
+            }
+        }
+        r.holes.len().hash(h);
+    }
+}
+
+/// The most times that [`Design::settle_links`] goes through the records:
+/// a record made again can change the objects that a later record reads.
+const SETTLE_PASSES: usize = 8;
 
 impl ShapeLink {
     /// Returns `true` if object `id` is part of the link.
@@ -255,6 +299,8 @@ impl Design {
         if cuts.iter().all(|c| c.pieces.is_empty()) {
             return Err(ShapeError::NothingLeft);
         }
+        let key = self.cutters_key(&link.cutters);
+        self.links_seen.insert(Record::Shape(link.id), key);
         Ok(cuts)
     }
 
@@ -387,6 +433,127 @@ impl Design {
             let _ = self.update_border_trace(id, spec);
         }
     }
+
+    /// Makes each border trace and linked shape again whose objects that it
+    /// reads (the traced objects, the objects that cut) have another area
+    /// than when it was made last: after a change of a sketch, a node edit,
+    /// a conversion or a delete (ADR 0234). `before` is the design before
+    /// the edit; `Document` calls this after each edit. A move made the
+    /// record again already, so the area is the same and nothing more is
+    /// done. A trace whose traced objects are all gone ends: its border
+    /// goes and the cut objects come back.
+    pub fn settle_links(&mut self, before: &Design) {
+        if self.border_traces.is_empty() && self.shape_links.is_empty() {
+            self.links_seen.clear();
+            return;
+        }
+        let revisions = |d: &Design, ids: &[ObjectId]| -> Vec<Option<u64>> {
+            ids.iter().map(|id| d.object(*id).map(|o| o.revision)).collect()
+        };
+        // The revisions of the sources of each record when its area was
+        // compared last, and the records made again in this settle.
+        let mut checked: BTreeMap<Record, Vec<Option<u64>>> = BTreeMap::new();
+        let mut remade: BTreeSet<Record> = BTreeSet::new();
+        for _ in 0..SETTLE_PASSES {
+            let mut again = false;
+            for r in self.records() {
+                if remade.contains(&r) {
+                    continue;
+                }
+                let Some(sources) = self.record_sources(r) else {
+                    continue;
+                };
+                let now = revisions(self, &sources);
+                let last = match checked.get(&r) {
+                    Some(v) => v.clone(),
+                    None => revisions(before, &sources),
+                };
+                if now == last {
+                    continue;
+                }
+                checked.insert(r, now);
+                let Some(key) = self.record_key(r) else {
+                    continue;
+                };
+                // A design from a file has no keys yet: the area of before.
+                let seen = self.links_seen.get(&r).copied().or_else(|| before.record_key(r));
+                if seen == Some(key) {
+                    self.links_seen.insert(r, key);
+                    continue;
+                }
+                self.remake(r, &sources);
+                remade.insert(r);
+                again = true;
+            }
+            if !again {
+                break;
+            }
+        }
+        let live: BTreeSet<Record> = self.records().into_iter().collect();
+        self.links_seen.retain(|r, _| live.contains(r));
+    }
+
+    /// The records that read objects: each border trace, and each linked
+    /// shape with objects that cut.
+    fn records(&self) -> Vec<Record> {
+        let traces = self.border_traces.iter().map(|t| Record::Trace(t.id));
+        let shapes = self
+            .shape_links
+            .iter()
+            .filter(|l| !l.cutters.is_empty())
+            .map(|l| Record::Shape(l.id));
+        traces.chain(shapes).collect()
+    }
+
+    /// The objects that record `r` reads: the traced objects of a trace,
+    /// the objects that cut in a linked shape. `None` if the design does
+    /// not have the record.
+    fn record_sources(&self, r: Record) -> Option<Vec<ObjectId>> {
+        match r {
+            Record::Trace(id) => self
+                .border_traces
+                .iter()
+                .find(|t| t.id == id)
+                .map(|t| t.objects.clone()),
+            Record::Shape(id) => self.shape_links.iter().find(|l| l.id == id).map(|l| l.cutters.clone()),
+        }
+    }
+
+    /// The key of the area of the objects that record `r` reads now.
+    fn record_key(&self, r: Record) -> Option<u64> {
+        let sources = self.record_sources(r)?;
+        Some(match r {
+            Record::Trace(_) => area_key(&self.traced_area(&sources)),
+            Record::Shape(_) => self.cutters_key(&sources),
+        })
+    }
+
+    /// The key of the areas of the objects that cut in a linked shape.
+    fn cutters_key(&self, cutters: &[ObjectId]) -> u64 {
+        let mut h = std::hash::DefaultHasher::new();
+        for id in cutters {
+            id.hash(&mut h);
+            match self.object(*id).and_then(|o| cut_area_of(&o.kind)) {
+                Some(a) => hash_area(&a, &mut h),
+                None => u64::MAX.hash(&mut h),
+            }
+        }
+        h.finish()
+    }
+
+    /// Makes record `r` again from its objects `sources`.
+    fn remake(&mut self, r: Record, sources: &[ObjectId]) {
+        match r {
+            Record::Trace(id) => {
+                if sources.iter().all(|o| self.object(*o).is_none()) {
+                    self.remove_border_trace(id);
+                } else if let Some(spec) = self.border_traces.iter().find(|t| t.id == id).map(|t| t.spec) {
+                    let _ = self.update_border_trace(id, spec);
+                }
+            }
+            Record::Shape(id) => self.refresh_link(id),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -469,6 +636,43 @@ mod tests {
         // A new object never takes the id of a kept original.
         let n = d.add_object(t, square(100.0, 100.0, 5.0));
         assert_ne!(n, under);
+    }
+
+    /// ADR 0234: a change of the area of an object that cuts that is not a
+    /// move (a node edit) cuts again after the edit; a change of its
+    /// settings does not.
+    #[test]
+    fn remove_overlaps_follows_a_change_of_the_shape_of_the_cutter() {
+        let mut d = Design::new("r");
+        let t = d.add_thread("Red", Rgb(200, 0, 0));
+        d.add_object(t, square(0.0, 0.0, 20.0));
+        let top = d.add_object(t, square(15.0, 15.0, 10.0));
+        let new = d.remove_overlaps(&[top], 0.0, true).unwrap();
+        let mut doc = crate::Document::new(d);
+        doc.edit("Reshape", |d| {
+            if let Some(o) = d.object_mut(top) {
+                o.kind = square(10.0, 10.0, 10.0);
+            }
+        });
+        assert!(
+            (area(doc.design(), &new) - 300.0).abs() < 0.01,
+            "{}",
+            area(doc.design(), &new)
+        );
+        let revision = doc.design().object(new[0]).unwrap().revision;
+        doc.edit("Spacing", |d| {
+            if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(top).map(|o| &mut o.kind) {
+                params.spacing_mm = 0.3;
+            }
+        });
+        assert_eq!(doc.design().object(new[0]).unwrap().revision, revision);
+        // A delete of the object that cuts gives back the whole object.
+        doc.edit("Delete", |d| d.remove_object(top));
+        assert!(
+            (area(doc.design(), &new) - 400.0).abs() < 0.01,
+            "{}",
+            area(doc.design(), &new)
+        );
     }
 
     #[test]

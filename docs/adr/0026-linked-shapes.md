@@ -34,7 +34,8 @@ need.
   ("Keep linked" in the Shaping panel). The other shaping commands make
   one result from several objects, which cannot follow a move of one of
   them; they stay plain. Border traces are always linked.
-- **An object is in one record at most.** Shaping commands refuse linked
+- **An object is in one record at most.** (Changed by ADR 0234: a border
+  trace reads objects of other links.) Shaping commands refuse linked
   objects ("unlink them first"). So do the commands that replace objects
   with new ones (Join, Break apart, the knife, Split at needle), because
   the record would lose them.
@@ -57,6 +58,7 @@ need.
 - Each drag frame of a linked object makes the cut again; this is a few
   boolean operations, fast for normal designs.
 - Changes that are not moves (Reshape of a linked object) do not make
-  the cut again; the next move does.
+  the cut again; the next move does. (Changed by ADR 0234: a change of
+  the area of an object that cuts makes the cut again after the edit.)
 - The project format gets the `shape_links` list; designs without links
   do not write it.

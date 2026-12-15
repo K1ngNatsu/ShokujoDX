@@ -249,7 +249,9 @@ impl Design {
                         }
                         keep_settings(k, &old[i.min(old.len() - 1)].kind);
                     }
-                    l.objects = self.replace_linked(&old, kinds);
+                    let objects = self.replace_linked(&old, kinds);
+                    self.traced_objects_replaced(&l.objects, &objects);
+                    l.objects = objects;
                     l.source = source;
                     l.lost = false;
                 }
@@ -661,5 +663,38 @@ mod tests {
             d.shape(&[fill, border[0]], ShapeOp::Flatten, ShapeOptions::default()),
             Err(ShapeError::AlreadyLinked)
         );
+    }
+
+    /// ADR 0234: an object made from a sketch takes a border trace and
+    /// stays linked to its sketch; the trace follows a change of the sketch
+    /// in the same undo step.
+    #[test]
+    fn a_border_trace_follows_the_sketch_of_its_object() {
+        let (mut d, sk, fill, _, w) = design();
+        let black = d.add_thread("Black", Rgb(0, 0, 0));
+        let mut doc = Document::new(d);
+        let spec = crate::TraceSpec {
+            border_mm: 3.0,
+            gap_mm: 0.0,
+            stitch: Default::default(),
+            thread: black,
+            order: Default::default(),
+            place: Default::default(),
+        };
+        doc.try_edit("Border Trace", |d| d.add_border_trace(&[fill], spec))
+            .unwrap();
+        let d = doc.design();
+        assert!(d.sketch_link_of(fill).is_some(), "the fill follows its sketch");
+        let border = d.border_traces[0].border.unwrap();
+        let first = bbox(d, border).width();
+        doc.edit("Width", |d| change(d, sk, |s| s.set_value(w, 75.0).unwrap()));
+        let d = doc.design();
+        assert!(
+            (bbox(d, border).width() - first - 15.0).abs() < 0.01,
+            "{first} {}",
+            bbox(d, border).width()
+        );
+        doc.undo();
+        assert!((bbox(doc.design(), border).width() - first).abs() < 1e-9);
     }
 }

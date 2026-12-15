@@ -56,7 +56,8 @@ of ADR 0026 follow their originals.
    of the selected objects, or of all objects of a selected sketch.
 7. **Other commands.** Made objects are linked (`Design::is_linked`), so
    shaping and the commands that replace objects refuse them ("unlink
-   first"), as for ADR 0026. A conversion (To fill, To satin, To vector)
+   first"), as for ADR 0026. (Changed by ADR 0234: Border Trace takes
+   them, and the trace follows the sketch.) A conversion (To fill, To satin, To vector)
    keeps the link and changes how the record makes the objects
    (`LinkSource::converted`). A deleted object leaves its record; a
    deleted sketch ends its records (`Design::remove_object`).

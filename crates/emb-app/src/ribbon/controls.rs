@@ -136,7 +136,8 @@ pub(super) fn shaping_options(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo
         ui.checkbox(&mut st.shaping.keep_originals, tr("Keep originals"))
             .on_hover_text(tr("The selected objects stay; the result comes after them."));
         ui.checkbox(&mut st.shaping.linked, tr("Keep linked")).on_hover_text(tr(
-            "Flatten, Divide and Remove overlaps are cut again when their objects move. Unlink ends it.",
+            "Flatten, Divide and Remove overlaps are cut again when their objects move or the objects that cut \
+             change shape. Unlink ends it.",
         ));
         ui.horizontal(|ui| {
             ui.label(tr("Overlap")).on_hover_text(tr(
