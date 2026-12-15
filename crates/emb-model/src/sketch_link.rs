@@ -181,7 +181,9 @@ impl Design {
     /// (ADR 0078), solves the sketch and makes its linked objects again.
     /// Returns the number of objects whose source is gone now. On an error
     /// the design does not change; a value with which the sketch does not
-    /// solve is an error (`ExprError::NoSolution`, ADR 0225).
+    /// solve is an error (`ExprError::NoSolution`, ADR 0225), and so is a
+    /// value that only turns the shape over (`ExprError::TurnsOver`, ADR
+    /// 0227).
     pub fn set_sketch_parameter(
         &mut self,
         sketch: ObjectId,
@@ -195,9 +197,10 @@ impl Design {
         s.edit(|sk| {
             let before = sk.clone();
             sk.set_parameter(name, text)?;
-            sk.solve_change(&before)
-                .map(|_| ())
-                .map_err(|_| emb_sketch::ExprError::NoSolution)
+            sk.solve_change(&before).map(|_| ()).map_err(|e| match e {
+                emb_sketch::Refusal::Fold(_) => emb_sketch::ExprError::TurnsOver,
+                _ => emb_sketch::ExprError::NoSolution,
+            })
         })?;
         if let Some(o) = self.object_mut(sketch) {
             o.kind = ObjectKind::Sketch(s);
@@ -444,6 +447,53 @@ mod tests {
             });
         }
         d.refresh_sketch_links(sk)
+    }
+
+    #[test]
+    fn a_template_value_that_turns_the_shape_over_is_refused() {
+        // A rectangle of 40 × 20 mm with a fillet of 5 mm at a corner and
+        // its height in a parameter: 4 mm turns the fillet over (ADR 0227).
+        let mut s = Sketch::new();
+        let c = [p(0.0, 0.0), p(40.0, 0.0), p(40.0, 20.0), p(0.0, 20.0)].map(|q| s.add_point(q));
+        let l = [0, 1, 2, 3].map(|i| s.add_line_between(c[i], c[(i + 1) % 4]).unwrap());
+        s.add_constraint(Constraint::Fix {
+            point: c[0],
+            at: p(0.0, 0.0),
+        })
+        .unwrap();
+        for i in [0, 2] {
+            s.add_constraint(Constraint::Horizontal { line: l[i] }).unwrap();
+        }
+        for i in [1, 3] {
+            s.add_constraint(Constraint::Vertical { line: l[i] }).unwrap();
+        }
+        s.add_constraint(Constraint::Length { line: l[0], mm: 40.0 }).unwrap();
+        let h = s
+            .add_constraint(Constraint::VerticalDistance {
+                a: c[0],
+                b: c[3],
+                mm: 20.0,
+            })
+            .unwrap();
+        assert!(s.solve().ok());
+        s.fillet(c[2], 5.0).unwrap();
+        s.set_parameter("h", "20").unwrap();
+        s.set_dimension_expr(h, "h").unwrap();
+        assert!(s.solve().ok());
+        let mut d = Design::new("corner");
+        let t = d.add_thread("Red", Rgb(200, 0, 0));
+        let sk = d.add_object(t, ObjectKind::Sketch(Box::new(SketchObject::new(s))));
+        let sketch_of = |d: &Design| match &d.object(sk).unwrap().kind {
+            ObjectKind::Sketch(s) => s.sketch().clone(),
+            _ => unreachable!(),
+        };
+        let was = sketch_of(&d);
+        assert_eq!(
+            d.set_sketch_parameter(sk, "h", "4"),
+            Err(emb_sketch::ExprError::TurnsOver)
+        );
+        assert_eq!(sketch_of(&d), was);
+        assert_eq!(d.set_sketch_parameter(sk, "h", "30"), Ok(0));
     }
 
     #[test]

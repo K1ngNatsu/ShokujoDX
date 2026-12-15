@@ -1608,6 +1608,54 @@ fn a_value_that_turns_the_shape_over_is_refused() {
     h.st.set_dimension_text(height, "6");
     assert_eq!(h.st.doc.undo_len(), undo + 1);
     assert!(h.st.refused_constraints().is_empty());
+    // The red ends at the next change: an undo back to the state of the
+    // refusal does not bring it back (the frame reads the analysis).
+    h.st.set_dimension_text(height, "4");
+    assert!(!h.st.refused_constraints().is_empty());
+    h.st.edit_sketch("Point", None, |sk| sk.add_point(Point::new(90.0, 90.0)));
+    h.st.sketch_analysis();
+    h.st.undo();
+    h.st.sketch_analysis();
+    assert!(h.st.refused_constraints().is_empty());
+}
+
+#[test]
+fn a_parameter_that_goes_in_steps_keeps_its_text() {
+    // An arc of 10 mm round a fixed center from a fixed start, its length
+    // in a parameter: near a whole turn the values go in steps (ADR
+    // 0227), and the parameter keeps its new text.
+    let mut h = sketching();
+    let len =
+        h.st.edit_sketch("Arc", None, |sk| {
+            let [center, start, end] =
+                [Point::ZERO, Point::new(10.0, 0.0), Point::new(0.0, 10.0)].map(|q| sk.add_point(q));
+            let arc = sk.add_arc_between(center, start, end, 10.0).unwrap();
+            sk.add_constraint(Constraint::Fix {
+                point: center,
+                at: Point::ZERO,
+            })
+            .unwrap();
+            sk.add_constraint(Constraint::Radius { curve: arc, mm: 10.0 }).unwrap();
+            sk.add_constraint(Constraint::Fix {
+                point: start,
+                at: Point::new(10.0, 0.0),
+            })
+            .unwrap();
+            sk.add_constraint(Constraint::ArcLength { curve: arc, mm: 15.7 })
+                .unwrap()
+        })
+        .unwrap();
+    h.st.param_action(ParamAction::Set("al".into(), "15.7".into()));
+    h.st.set_dimension_text(len, "al");
+    for v in ["40", "60", "62", "62.5", "62.8", "30"] {
+        h.st.param_action(ParamAction::Set("al".into(), v.into()));
+        assert_eq!(sk(&h).parameter("al").map(|p| p.expr.as_str()), Some(v));
+        let mm: f64 = v.parse().unwrap();
+        assert!(
+            (sk(&h).constraint(len).unwrap().value().unwrap() - mm).abs() < 1e-9,
+            "{v}"
+        );
+    }
 }
 
 #[test]

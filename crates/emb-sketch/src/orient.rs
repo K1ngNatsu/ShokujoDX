@@ -35,9 +35,9 @@ pub(crate) enum Orient {
     /// Which way along line `l` the point `q` is from `p` (a distance
     /// between two points on the line).
     Along(PointId, PointId, CurveId),
-    /// Which side of line `l` the center `c` of a circle or an arc that
-    /// touches it is on.
-    OfLine(PointId, CurveId),
+    /// Which side of line `l` the center `c` of the circle or arc
+    /// `round` that touches it is on.
+    OfLine(PointId, CurveId, CurveId),
     /// A line that touches an arc at the end `p` of the arc: it goes on in
     /// the direction of the arc (+), or back over it (−).
     Sense { arc: CurveId, line: CurveId, end: PointId },
@@ -80,10 +80,47 @@ fn round_of(s: &Sketch, c: CurveId) -> Option<(PointId, f64)> {
     }
 }
 
+/// The direction of each line (from its first end to its second).
+pub(crate) type Senses = BTreeMap<CurveId, Point>;
+
+/// The directions of the lines of `s`.
+pub(crate) fn senses(s: &Sketch) -> Senses {
+    s.curves
+        .iter()
+        .filter_map(|c| {
+            let (a, b) = line_ends(s, c.id)?;
+            Some((c.id, s.point(b)? - s.point(a)?))
+        })
+        .collect()
+}
+
+/// The directions of the lines of `now`, each turned to agree with its
+/// direction in `was` (a line that went back through its other end keeps
+/// its sense); a line of no length keeps the one of `was`.
+pub(crate) fn senses_after(was: &Senses, now: &Sketch) -> Senses {
+    senses(now)
+        .into_iter()
+        .map(|(l, d)| match was.get(&l) {
+            Some(w) if d.length() <= 0.0 => (l, *w),
+            Some(w) if d.dot(*w) < 0.0 => (l, -d),
+            _ => (l, d),
+        })
+        .collect()
+}
+
 /// The signed offset of an orientation and the size that it is measured
-/// against.
+/// against. With `sense`, a line whose direction goes against its sense
+/// is measured in its sense (a drag, ADR 0229).
 fn offset(s: &Sketch, o: Orient) -> Option<(f64, f64)> {
+    offset_in(s, o, None)
+}
+
+fn offset_in(s: &Sketch, o: Orient, sense: Option<&Senses>) -> Option<(f64, f64)> {
     let p = |id: PointId| s.point(id);
+    let along = |l: CurveId, d: Point| match sense.and_then(|m| m.get(&l)) {
+        Some(w) if d.dot(*w) < 0.0 => -d,
+        _ => d,
+    };
     match o {
         Orient::Turn([a, b, c]) => {
             let (pa, pb, pc) = (p(a)?, p(b)?, p(c)?);
@@ -94,20 +131,16 @@ fn offset(s: &Sketch, o: Orient) -> Option<(f64, f64)> {
         }
         Orient::Along(a, b, l) => {
             let (la, lb) = line_ends(s, l)?;
-            let d = p(lb)? - p(la)?;
+            let d = along(l, p(lb)? - p(la)?);
             let len = d.length();
             let v = p(b)? - p(a)?;
             (len > 0.0).then(|| (d.dot(v) / len, v.length()))
         }
-        Orient::OfLine(c, l) => {
+        Orient::OfLine(c, l, round) => {
             let (la, lb) = line_ends(s, l)?;
-            let (a, d) = (p(la)?, p(lb)? - p(la)?);
+            let (a, d) = (p(la)?, along(l, p(lb)? - p(la)?));
             let len = d.length();
-            let r = s
-                .curves
-                .iter()
-                .find_map(|k| round_of(s, k.id).filter(|(cc, _)| *cc == c).map(|(_, r)| r))
-                .unwrap_or(len);
+            let r = round_of(s, round).map_or(len, |(_, r)| r);
             let pc = p(c)?;
             (len > 0.0).then(|| (d.cross(pc - a) / len, r))
         }
@@ -155,8 +188,8 @@ fn reference(s: &Sketch, o: Orient) -> Option<f64> {
 }
 
 /// The sign of an orientation now; `None` where it is too near to 0.
-fn sign_now(s: &Sketch, o: Orient) -> Option<f64> {
-    offset(s, o)
+fn sign_now(s: &Sketch, o: Orient, sense: Option<&Senses>) -> Option<f64> {
+    offset_in(s, o, sense)
         .filter(|(d, size)| d.abs() > 1e-9 * size.max(1.0))
         .map(|(d, _)| d.signum())
 }
@@ -218,7 +251,7 @@ pub(crate) fn orients(s: &Sketch) -> Vec<(Orient, Vec<ConstraintId>)> {
                     continue;
                 }
                 let Some((center, _)) = round_of(s, r) else { continue };
-                out.push((Orient::OfLine(center, l), vec![c.id]));
+                out.push((Orient::OfLine(center, l, r), vec![c.id]));
                 // A line that touches an arc at an end of the arc.
                 if let Some(k) = s.curve(r)
                     && let Geometry::Arc { start, end, .. } = k.geometry
@@ -317,9 +350,16 @@ impl Kept {
 
     /// The constraints that set an orientation that `now` turns over.
     pub(crate) fn flipped(&self, now: &Sketch) -> Vec<ConstraintId> {
+        self.flipped_in(now, None)
+    }
+
+    /// As `flipped`, with the lines measured in their senses `sense` (a
+    /// drag: a line that went back through its other end is the same
+    /// line, ADR 0229).
+    pub(crate) fn flipped_in(&self, now: &Sketch, sense: Option<&Senses>) -> Vec<ConstraintId> {
         let mut out: Vec<ConstraintId> = Vec::new();
         for (o, cs, r) in &self.orients {
-            if sign_now(now, *o).is_some_and(|n| n != *r) {
+            if sign_now(now, *o, sense).is_some_and(|n| n != *r) {
                 for c in cs {
                     if !out.contains(c) {
                         out.push(*c);
@@ -480,7 +520,12 @@ impl Sketch {
             };
             let angle = |v: Point| math::atan2(v.y, v.x);
             let turn = |t: f64| t.rem_euclid(std::f64::consts::TAU);
-            let sweep = turn(angle(b - m) - angle(a - m));
+            // An arc whose ends are at one place is a whole turn (as for
+            // the solver and the equations).
+            let sweep = match turn(angle(b - m) - angle(a - m)) {
+                t if t <= 0.0 => std::f64::consts::TAU,
+                t => t,
+            };
             let at = turn(angle(d) - angle(a - m));
             let tol = 1e-6;
             at <= sweep + tol || at >= std::f64::consts::TAU - tol

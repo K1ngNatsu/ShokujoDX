@@ -64,3 +64,40 @@ past its reach (case f of the plan).
   the frame before, so most frames are short moves.
 - The orientations are those of the sketch where the drag starts; a
   drag of many frames starts each frame from the frame before.
+
+## Audit (2026-12-14)
+
+- **No jump to another solution.** A point that no motion can move (at
+  a distance from two fixed points) went to its mirror place when it was
+  dragged toward it: the held solve found the other solution, and such
+  a shape has no orientation of ADR 0227. A move is now kept only if the
+  sketch halfway (each value at the middle of the move) solves back near
+  the middle, with the dragged points at their middles (our own check,
+  `DragChecks::continuous`). Along a free motion the middle is near the
+  way; between two separate solutions it is not. The check is not made
+  where a line has no length halfway (a line that turns round through
+  its end).
+- **Lines that turn round.** The side of a line that a circle touches,
+  and which way a point is along a line, were read along the direction
+  of the line. A line turned by a half turn, or with an end dragged past
+  its other end, has the other direction: the circle jumped to the other
+  side, or the drag stopped with a line of 5 µm. A solve of a drag now
+  keeps the side of the circle as it was for a line that the move turns
+  round (`Layout::flip`), and the checks read each line in its sense of
+  the last good step (`orient::senses_after`).
+- **Arcs.** The check of an arc through its start compared the sweep
+  with the start of the drag, so an arc whose sweep changes by more than
+  half a turn in many steps stopped the drag. It now compares with the
+  last good step, as SolidCraft does (`sweep_wrapped`): a change of half
+  a turn less 10⁻⁶ or more (`SWEEP_EPS`), or a sweep that gets to 0 or
+  to a whole turn.
+- A held solve that does not solve leaves the dragged points where they
+  were: a step is kept only with the points at their places.
+- The edge of a circle is a drag too (`Sketch::drag_radius`): it does not
+  turn the shape over, it stops where the constraints do not let the
+  radius go, and the message says so.
+- A drag in which no step was good reports the sketch as it is (it said
+  "converged" also with a group that does not solve).
+- The cost: the check halfway is one more solve for each kept move. The
+  drag of the chain of 200 lines took about 7 ms (release build), and
+  the longest drag of the probe 48 ms.

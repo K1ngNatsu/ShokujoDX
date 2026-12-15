@@ -85,6 +85,8 @@ pub enum ExprError {
     Driven,
     #[error("with this value the constraints of the sketch cannot all be true")]
     NoSolution,
+    #[error("this value only turns the shape over")]
+    TurnsOver,
 }
 
 impl ExprError {
@@ -106,11 +108,12 @@ impl ExprError {
             ExprError::InUse(t) => ("other values use the parameter {}", s(t)),
             ExprError::Driven => ("a driven dimension follows the sketch: it takes no expression", None),
             ExprError::NoSolution => ("with this value the constraints of the sketch cannot all be true", None),
+            ExprError::TurnsOver => ("this value only turns the shape over", None),
         }
     }
 
     /// All message texts (for the translations).
-    pub const MESSAGES: [&'static str; 14] = [
+    pub const MESSAGES: [&'static str; 15] = [
         "type a value, for example 80 mm or width / 2",
         "the expression is not complete or has a wrong sign: {}",
         "there is no parameter with the name {}",
@@ -125,6 +128,7 @@ impl ExprError {
         "other values use the parameter {}",
         "a driven dimension follows the sketch: it takes no expression",
         "with this value the constraints of the sketch cannot all be true",
+        "this value only turns the shape over",
     ];
 }
 

@@ -85,3 +85,16 @@ sketch keeps radii above 0.
   untrue, and that a refused change gives back the sketch as it was.
 - Milestone 3 gives the refusal the smallest set of constraints that
   conflict, and shows them on the canvas.
+
+## Audit (2026-12-14)
+
+- A group of an older file that does not solve made each report "not
+  converged". So a drag anywhere in such a sketch stopped, and the fold
+  check and the steps of a value edit (ADR 0227) did not run. These
+  checks now ask only that the solve collapsed nothing and made no
+  constraint untrue that was not untrue before (`solve::holds_with`).
+- The loop that gives back the groups that made a curve a point
+  stopped after 8 groups: a ninth such group kept its point. It now
+  runs until no such group is left.
+- The fixes that hold the points of a drag are not constraints of the
+  sketch: they are not in `SolveReport::failing`.

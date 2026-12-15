@@ -18,7 +18,7 @@ use emb_geom::Point;
 
 use crate::equations::{Equation, Layout, Var, equations};
 use crate::linalg::{RowBasis, sparse_cholesky_solve};
-use crate::{ConstraintId, CurveId, PointId, Sketch};
+use crate::{ConstraintId, CurveId, Geometry, PointId, Sketch};
 
 /// An equation is true when it is smaller than this, in mm.
 pub const TOLERANCE: f64 = 1e-10;
@@ -101,8 +101,11 @@ fn is_untrue(v: f64) -> bool {
 }
 
 /// The variables of a group that are fixed a short step along its free
-/// motions, back on its equations (ADR 0228; see `nearby.rs`). `None` if
-/// the step does not solve back, or the rank there is not the same.
+/// motions, back on its equations (ADR 0228). `None` if the step does not
+/// solve back, or the rank there is not the same. Ported from SolidCraft
+/// (MIT OR Apache-2.0), `Nearby::determined` in
+/// `crates/sketch/src/solver.rs`, at commit
+/// 614710fde88ceef857150bfd9dd4f3b49eb6ce0f; see `nearby.rs`.
 fn nearby(eqs: &[Equation], eq_ids: &[usize], vars: &[usize], x: &[f64], basis: &RowBasis) -> Option<Vec<bool>> {
     // A direction in the null space: a vector of weights less its part in
     // the rows.
@@ -146,10 +149,20 @@ fn held_solve(s: &mut Sketch, moves: &[(PointId, Point)], stall: Stall) -> Solve
     for &(point, to) in moves {
         let _ = s.add_constraint(crate::Constraint::Fix { point, at: to });
     }
-    let r = s.solve_from(&[], moves, stall);
+    let mut r = s.solve_from(&[], moves, stall);
     s.constraints.truncate(n);
     s.next_id = next;
+    // The fixes of the hold are not constraints of the sketch.
+    r.failing.retain(|c| s.constraint(*c).is_some());
     r
+}
+
+/// True if a solve with report `r` gave `s` with no collapse and no
+/// constraint untrue that is not in `was` (the constraints that were not
+/// true before: a group of an older file that does not solve gets back its
+/// values, ADR 0225).
+pub(crate) fn holds_with(s: &Sketch, r: &SolveReport, was: &BTreeSet<ConstraintId>) -> bool {
+    r.collapse.is_none() && (r.converged || s.untrue().iter().all(|c| was.contains(c)))
 }
 
 /// What made a solve fail although its equations can be true.
@@ -497,16 +510,21 @@ impl Sketch {
             let kept = crate::orient::Kept::of(before);
             let mut first = self.clone();
             let r = first.solve();
-            let solved = r.ok() && first.untrue().iter().all(|c| was.contains(c));
+            // A group of an older file that does not solve gets back its
+            // values; it does not stop the fold check and the steps.
+            let solved = holds_with(&first, &r, &was);
             let flipped = kept.flipped(&first);
             if solved && flipped.is_empty() {
                 *self = first;
                 return Ok(r);
             }
-            if was.is_empty()
-                && let Some((s, r)) = crate::orient::solve_in_steps(before, &values, &kept, &was)
-            {
-                *self = s;
+            if let Some((s, r)) = crate::orient::solve_in_steps(before, &values, &kept, &was) {
+                // The steps change only the values and the shape: the
+                // other changes of the edit stay (the text of a
+                // parameter, an expression, the units, a label place).
+                self.points = s.points;
+                self.curves = s.curves;
+                self.update_driven();
                 return Ok(r);
             }
             if solved {
@@ -523,18 +541,19 @@ impl Sketch {
             }
             None => self.solve(),
         };
-        if let Some(c) = r.collapse {
+        // A group of an older file that collapses also without the change
+        // gets back its values and does not refuse it (a group that the
+        // change makes collapse gets back the values of the change, and
+        // its new constraints are not true there).
+        if let Some(c) = r.collapse
+            && before.clone().solve().collapse != Some(c)
+        {
             *self = before.clone();
             return Err(Refusal::Collapse(c));
         }
         let mut names: Vec<ConstraintId> = self.untrue().into_iter().filter(|c| !was.contains(c)).collect();
         if names.is_empty() {
             return Ok(r);
-        }
-        for c in &r.failing {
-            if !names.contains(c) && !was.contains(c) {
-                names.push(*c);
-            }
         }
         // The smallest set of the other constraints that the new ones
         // cannot be true with (ADR 0226).
@@ -544,6 +563,20 @@ impl Sketch {
             .filter(|c| before.constraints.iter().find(|b| b.id == c.id) != Some(*c) && !c.driven)
             .map(|c| c.id)
             .collect();
+        // The other constraints that were not true where the solve
+        // stopped, in the groups of the change and of the names (not
+        // those of a group of an older file that has nothing to do with
+        // it).
+        let near: BTreeSet<ConstraintId> = {
+            let mut of: Vec<ConstraintId> = changed.clone();
+            of.extend(names.iter().copied());
+            self.group_constraints(&of).into_iter().chain(of).collect()
+        };
+        for c in &r.failing {
+            if !names.contains(c) && !was.contains(c) && near.contains(c) {
+                names.push(*c);
+            }
+        }
         let pair = |s: &Sketch, id: &ConstraintId| s.constraint(*id).map(|c| (*id, *c));
         let with = if changed.is_empty() {
             Vec::new()
@@ -602,17 +635,21 @@ impl Sketch {
         let start = self.clone();
         // The whole move in one solve, with the points held there; it is
         // kept if it solves and turns nothing over (ADR 0229).
-        let checks = crate::drag::DragChecks::of(&start);
+        let mut checks = crate::drag::DragChecks::of(&start);
         let mut whole = start.clone();
         let r = held_solve(&mut whole, &moves, STALL);
-        if checks.hold(&whole, &r) {
+        let held_at = |s: &mut Sketch, m: &[(PointId, Point)]| held_solve(s, m, DRAG_STEP);
+        if checks.hold(&whole, &r)
+            && crate::drag::at_places(&whole, &moves)
+            && checks.continuous(&start, &whole, &moves, &held_at, true)
+        {
             *self = whole;
             return r;
         }
         // Else in steps along the move, then toward the pointer.
         // A step that cannot be stops sooner (ADR 0229).
         let step = |s: &mut Sketch, m: &[(PointId, Point)]| held_solve(s, m, DRAG_STEP);
-        let (s, mut r, reached) = crate::drag::in_steps(&start, &moves, &checks, &step, &|s, m| {
+        let (s, mut r, reached) = crate::drag::in_steps(&start, &moves, &mut checks, &step, &|s, m| {
             let heavy: Vec<PointId> = m.iter().map(|(p, _)| *p).collect();
             s.solve_from(&heavy, m, DRAG_STEP)
         });
@@ -622,6 +659,49 @@ impl Sketch {
         }
         *self = s;
         r
+    }
+
+    /// Gives circle `curve` the radius `radius` and solves: the drag of
+    /// its edge (ADR 0229). A result that does not solve or that turns the
+    /// shape over is not kept (the sketch stays as it is). Where the
+    /// constraints do not let the circle have that radius, the report
+    /// says `stopped`.
+    pub fn drag_radius(&mut self, curve: CurveId, radius: f64) -> SolveReport {
+        let stopped = SolveReport {
+            stopped: true,
+            ..SolveReport::solved()
+        };
+        let start = self.clone();
+        let mut s = start.clone();
+        let Some(r) = s
+            .curves
+            .iter_mut()
+            .find(|c| c.id == curve)
+            .and_then(|c| match &mut c.geometry {
+                crate::Geometry::Circle { radius, .. } => Some(radius),
+                _ => None,
+            })
+        else {
+            return stopped;
+        };
+        if !(radius.is_finite() && radius > 0.0) {
+            return stopped;
+        }
+        *r = radius;
+        let checks = crate::drag::DragChecks::of(&start);
+        let mut report = s.solve();
+        if !checks.hold(&s, &report) {
+            report.restored = true;
+            report.stopped = true;
+            return report;
+        }
+        let now = s.curve(curve).and_then(|c| match c.geometry {
+            crate::Geometry::Circle { radius, .. } => Some(radius),
+            _ => None,
+        });
+        report.stopped = now.is_none_or(|v| (v - radius).abs() > 1e-3);
+        *self = s;
+        report
     }
 
     fn solve_weighted(&mut self, heavy: &[PointId], stall: Stall) -> SolveReport {
@@ -634,8 +714,7 @@ impl Sketch {
     /// sketch before the move (ADR 0229); a group that fails gets back the
     /// values from before the move.
     fn solve_from(&mut self, heavy: &[PointId], to: &[(PointId, Point)], stall: Stall) -> SolveReport {
-        let layout = Layout::of(self);
-        let eqs = equations(self, &layout);
+        let mut layout = Layout::of(self);
         let start = layout.x.clone();
         let mut x = start.clone();
         // A half circle whose radius dimension asks for another radius
@@ -648,6 +727,21 @@ impl Sketch {
                 x[i + 1] = q.y;
             }
         }
+        // A line that the move turns round (an end dragged past the other
+        // end, a part turned by a half turn): a circle that touches it
+        // keeps its side of the line as it was (ADR 0229).
+        for c in &self.curves {
+            if let Geometry::Line { a, b } = c.geometry
+                && let (Some(i), Some(j)) = (layout.point(a), layout.point(b))
+            {
+                let was = Point::new(start[j] - start[i], start[j + 1] - start[i + 1]);
+                let now = Point::new(x[j] - x[i], x[j + 1] - x[i + 1]);
+                if was.dot(now) < 0.0 {
+                    layout.flip.insert(c.id);
+                }
+            }
+        }
+        let eqs = equations(self, &layout);
         let heavy_vars: Vec<usize> = heavy
             .iter()
             .filter_map(|p| layout.point(*p))
@@ -731,8 +825,9 @@ impl Sketch {
             }
         }
         // A group that made a curve a point or moved points very far gets
-        // back its values too (a few times at most: each time one group).
-        for _ in 0..8 {
+        // back its values too (each time at least one group, so the loop
+        // ends).
+        for _ in 0..=all.len() {
             let Some((c, bad)) = collapse(self, &layout, &start, &x) else {
                 break;
             };

@@ -239,7 +239,9 @@ sketch and its objects at that size.
 - **Blue**: the part can still move.
 - **Green**: the part is fixed: nothing can move it.
 - **Red**: a constraint conflicts with the others (a sketch of an older
-  version can have it). Remove it, or use Relax.
+  version can have it): remove it, or use Relax. Red also shows the
+  constraints that a refused change cannot be true with, until the next
+  change.
 - **Violet** marks: a tangent that touches the circle of an arc, not the
   arc. Move the parts until the touch point is on the arc.
 - **Gray** marks: constraints that repeat others. Put the pointer on a

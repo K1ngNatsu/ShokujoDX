@@ -1202,3 +1202,327 @@ fn a_circle_dragged_across_its_line_stays_on_its_side() {
     assert!((at.x - 4.0).abs() < 0.01, "{at:?}");
     assert!(s.untrue().is_empty());
 }
+
+#[test]
+fn a_rigid_point_does_not_jump_to_another_solution() {
+    // A point 10.05 mm from two fixed points 20 mm apart: two solutions,
+    // (10, 1.0) and (10, -1.0). The point cannot move. A drag toward the
+    // other solution must not jump there.
+    let mut s = Sketch::new();
+    let a = s.add_point(p(0.0, 0.0));
+    let b = s.add_point(p(20.0, 0.0));
+    for (q, at) in [(a, p(0.0, 0.0)), (b, p(20.0, 0.0))] {
+        s.add_constraint(Constraint::Fix { point: q, at }).unwrap();
+    }
+    let y = (10.05f64 * 10.05 - 100.0).sqrt();
+    let c = s.add_point(p(10.0, y));
+    s.add_constraint(Constraint::Distance { a, b: c, mm: 10.05 }).unwrap();
+    s.add_constraint(Constraint::Distance { a: b, b: c, mm: 10.05 })
+        .unwrap();
+    assert!(s.solve().ok());
+    assert!(s.analyze().fixed_points.contains(&c));
+    let r = s.drag(c, p(10.0, -3.0));
+    let at = s.point(c).unwrap();
+    assert!(at.y > 0.9, "the point jumped to {at:?} ({r:?})");
+}
+
+/// A quarter arc of 10 mm round a fixed center from a fixed start, with an
+/// arc length dimension.
+fn arc_with_length() -> (Sketch, ConstraintId, CurveId) {
+    let mut s = Sketch::new();
+    let arc = s.add_arc(Point::ZERO, p(10.0, 0.0), p(0.0, 10.0)).unwrap();
+    let Geometry::Arc { center, start, .. } = s.curve(arc).unwrap().geometry else {
+        unreachable!()
+    };
+    s.add_constraint(Constraint::Fix {
+        point: center,
+        at: Point::ZERO,
+    })
+    .unwrap();
+    s.add_constraint(Constraint::Radius { curve: arc, mm: 10.0 }).unwrap();
+    s.add_constraint(Constraint::Fix {
+        point: start,
+        at: p(10.0, 0.0),
+    })
+    .unwrap();
+    let len = s
+        .add_constraint(Constraint::ArcLength {
+            curve: arc,
+            mm: 10.0 * std::f64::consts::FRAC_PI_2,
+        })
+        .unwrap();
+    assert!(s.solve().ok());
+    (s, len, arc)
+}
+
+#[test]
+fn a_parameter_that_needs_steps_keeps_its_text() {
+    // Near a whole turn the values go in steps (ADR 0227); the new text of
+    // the parameter and the expressions must stay with the new values.
+    let (mut s, len, arc) = arc_with_length();
+    s.set_parameter("al", "15.7").unwrap();
+    s.set_dimension_expr(len, "al").unwrap();
+    assert!(s.solve().ok());
+    let length = |s: &Sketch| match s.shape(arc) {
+        Some(Shape::Arc { sweep, r, .. }) => sweep.abs() * r,
+        other => panic!("{other:?}"),
+    };
+    for v in ["40", "60", "62", "62.5", "62.8", "30", "50", "3", "61"] {
+        let before = s.clone();
+        s.set_parameter("al", v).unwrap();
+        assert!(s.solve_change(&before).is_ok(), "{v}");
+        assert_eq!(s.parameter("al").map(|p| p.expr.as_str()), Some(v));
+        assert_eq!(s.dimension_expr(len), Some("al"), "{v}");
+        let mm: f64 = v.parse().unwrap();
+        assert!((length(&s) - mm).abs() < 1e-6, "{v}: {}", length(&s));
+    }
+    // A typed number takes the place of the expression.
+    let before = s.clone();
+    s.set_value(len, 30.0).unwrap();
+    s.clear_dimension_expr(len);
+    assert!(s.solve_change(&before).is_ok());
+    assert_eq!(s.dimension_expr(len), None);
+    assert!((length(&s) - 30.0).abs() < 1e-6);
+}
+
+/// Adds a triangle of distances 10, 10 and 30 mm at `at`: a conflict, as
+/// in a sketch of an older file. Returns its three distances.
+fn old_conflict(s: &mut Sketch, at: Point) -> [ConstraintId; 3] {
+    let q = [p(0.0, 0.0), p(10.0, 0.0), p(5.0, 8.0)].map(|v| s.add_point(at + v));
+    let mut d = |a: usize, b: usize, mm: f64| s.add_constraint(Constraint::Distance { a: q[a], b: q[b], mm }).unwrap();
+    let ids = [d(0, 1, 10.0), d(1, 2, 10.0), d(0, 2, 30.0)];
+    s.solve();
+    assert!(!s.untrue().is_empty());
+    ids
+}
+
+#[test]
+fn an_old_conflict_does_not_stop_a_drag_elsewhere() {
+    let mut s = Sketch::new();
+    old_conflict(&mut s, p(100.0, 100.0));
+    let a = s.add_point(p(0.0, 0.0));
+    let b = s.add_point(p(60.0, 3.0));
+    s.add_line_between(a, b).unwrap();
+    let r = s.drag(b, p(70.0, 10.0));
+    assert!(!r.stopped, "{r:?}");
+    assert!(s.point(b).unwrap().distance(p(70.0, 10.0)) < 1e-6);
+    // Scale (a drag of all the points of the parts) works too.
+    let line: Vec<CurveId> = s.curves.iter().map(|c| c.id).collect();
+    let last = *line.last().unwrap();
+    s.transform_parts(&[last], &[], &|q| q * 2.0, 2.0, false, false)
+        .unwrap();
+    assert!(s.point(b).unwrap().distance(p(140.0, 20.0)) < 1e-6);
+    // A drag shorter than the shortest step: the report says that the
+    // sketch does not solve (the old conflict stays).
+    let at = s.point(b).unwrap();
+    let r = s.drag(b, at + p(5e-7, 0.0));
+    assert!(!r.converged, "{r:?}");
+}
+
+#[test]
+fn an_old_conflict_does_not_stop_the_fold_check() {
+    let (mut before, h, _) = filleted_corner();
+    old_conflict(&mut before, p(100.0, 100.0));
+    let mut s = before.clone();
+    s.set_value(h, 4.0).unwrap();
+    assert!(matches!(s.solve_change(&before), Err(Refusal::Fold(_))));
+    assert_eq!(s, before);
+    // A height that keeps the fillet is accepted.
+    s.set_value(h, 30.0).unwrap();
+    assert!(s.solve_change(&before).is_ok());
+}
+
+#[test]
+fn an_old_conflict_is_not_named_in_a_new_one() {
+    let mut s = Sketch::new();
+    let old = old_conflict(&mut s, p(100.0, 100.0));
+    let q = [p(0.0, 0.0), p(10.0, 0.0), p(5.0, 8.0)].map(|v| s.add_point(v));
+    let ab = s
+        .add_constraint(Constraint::Distance {
+            a: q[0],
+            b: q[1],
+            mm: 10.0,
+        })
+        .unwrap();
+    let bc = s
+        .add_constraint(Constraint::Distance {
+            a: q[1],
+            b: q[2],
+            mm: 10.0,
+        })
+        .unwrap();
+    s.solve();
+    let before = s.clone();
+    let ac = s
+        .add_constraint(Constraint::Distance {
+            a: q[0],
+            b: q[2],
+            mm: 30.0,
+        })
+        .unwrap();
+    match s.solve_change(&before) {
+        Err(Refusal::ConflictsWith { new, with }) => {
+            assert_eq!(new.iter().map(|(id, _)| *id).collect::<Vec<_>>(), vec![ac]);
+            assert_eq!(with.iter().map(|(id, _)| *id).collect::<Vec<_>>(), vec![ab, bc]);
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(old.iter().all(|id| before.constraint(*id).is_some()));
+}
+
+#[test]
+fn a_solve_makes_no_curve_a_point_in_many_groups() {
+    // Ten lines, each with its ends on one place: each group would make
+    // its line a point, so each gets back its values.
+    let mut s = Sketch::new();
+    for k in 0..10 {
+        let y = 20.0 * k as f64;
+        let a = s.add_point(p(0.0, y));
+        let b = s.add_point(p(10.0, y));
+        s.add_line_between(a, b).unwrap();
+        s.add_constraint(Constraint::Coincident { a, b }).unwrap();
+    }
+    let r = s.solve();
+    assert!(r.collapse.is_some());
+    for c in &s.curves {
+        let Some(Shape::Line { a, b }) = s.shape(c.id) else {
+            panic!("a line")
+        };
+        assert!((a.distance(b) - 10.0).abs() < 1e-9);
+    }
+}
+
+#[test]
+fn a_drag_of_a_circle_edge_stops_at_its_radius() {
+    let mut s = Sketch::new();
+    let center = s.add_point(Point::ZERO);
+    let free = s.add_circle_on(center, 5.0).unwrap();
+    let other = s.add_point(p(50.0, 0.0));
+    let held = s.add_circle_on(other, 5.0).unwrap();
+    s.add_constraint(Constraint::Radius { curve: held, mm: 5.0 }).unwrap();
+    let radius = |s: &Sketch, c: CurveId| match s.curve(c).unwrap().geometry {
+        Geometry::Circle { radius, .. } => radius,
+        _ => unreachable!(),
+    };
+    let r = s.drag_radius(free, 8.0);
+    assert!(!r.stopped && (radius(&s, free) - 8.0).abs() < 1e-9, "{r:?}");
+    let r = s.drag_radius(held, 8.0);
+    assert!(r.stopped && (radius(&s, held) - 5.0).abs() < 1e-9, "{r:?}");
+}
+
+#[test]
+fn an_arc_center_dragged_far_goes_with_the_pointer() {
+    // The ends of an arc are fixed; its center goes from under the chord
+    // to over it. The sweep goes from 23° through 180° to 337° in steps:
+    // no step goes through the start of the arc (ADR 0229).
+    let mut s = Sketch::new();
+    let arc = s.add_arc(p(0.0, -50.0), p(10.0, 0.0), p(-10.0, 0.0)).unwrap();
+    let Geometry::Arc { center, start, end, .. } = s.curve(arc).unwrap().geometry else {
+        unreachable!()
+    };
+    for (q, at) in [(start, p(10.0, 0.0)), (end, p(-10.0, 0.0))] {
+        s.add_constraint(Constraint::Fix { point: q, at }).unwrap();
+    }
+    let r = s.drag(center, p(0.0, 50.0));
+    assert!(!r.stopped, "{r:?}");
+    assert!(s.point(center).unwrap().distance(p(0.0, 50.0)) < 1e-6);
+}
+
+/// A line from (-30, 0) to (30, 0) (or from a fixed point at (0, 0)) and
+/// a circle of 5 mm on it at x = `cx`.
+fn line_and_circle(fixed: bool, cx: f64) -> (Sketch, PointId, PointId, PointId, CurveId) {
+    let mut s = Sketch::new();
+    let a = s.add_point(p(if fixed { 0.0 } else { -30.0 }, 0.0));
+    let b = s.add_point(p(30.0, 0.0));
+    let l = s.add_line_between(a, b).unwrap();
+    if fixed {
+        s.add_constraint(Constraint::Fix {
+            point: a,
+            at: Point::ZERO,
+        })
+        .unwrap();
+    }
+    let center = s.add_point(p(cx, 5.0));
+    let c = s.add_circle_on(center, 5.0).unwrap();
+    s.add_constraint(Constraint::Radius { curve: c, mm: 5.0 }).unwrap();
+    s.add_constraint(Constraint::Tangent {
+        a: l,
+        b: c,
+        inside: false,
+    })
+    .unwrap();
+    assert!(s.solve().ok());
+    (s, a, b, center, l)
+}
+
+#[test]
+fn a_line_turned_round_keeps_the_side_of_its_circle() {
+    // The line turned by a half turn: the circle stays where it is (it
+    // still touches the line), it does not jump to the other side.
+    let (before, a, b, center, l) = line_and_circle(false, 0.0);
+    let mut s = before.clone();
+    s.transform_parts(&[l], &[], &|q| p(-q.x, -q.y), 1.0, false, false)
+        .unwrap();
+    assert!(s.solve_change(&before).is_ok());
+    assert!(s.point(a).unwrap().distance(p(30.0, 0.0)) < 1e-6);
+    assert!(s.point(b).unwrap().distance(p(-30.0, 0.0)) < 1e-6);
+    assert!(
+        s.point(center).unwrap().distance(p(0.0, 5.0)) < 1e-6,
+        "{:?}",
+        s.point(center)
+    );
+    // The end of a line dragged past its fixed start: the same.
+    let (mut s, _, b, center, _) = line_and_circle(true, 10.0);
+    let r = s.drag(b, p(-30.0, 0.0));
+    assert!(!r.stopped, "{r:?}");
+    assert!(s.point(b).unwrap().distance(p(-30.0, 0.0)) < 1e-6);
+    assert!(
+        s.point(center).unwrap().distance(p(10.0, 5.0)) < 1e-6,
+        "{:?}",
+        s.point(center)
+    );
+}
+
+#[test]
+fn a_line_end_goes_past_the_other_end() {
+    // A point 5 mm along a line from its fixed start: a drag of the other
+    // end past the start turns the line round, and the point stays.
+    let mut s = Sketch::new();
+    let a = s.add_point(Point::ZERO);
+    let b = s.add_point(p(20.0, 0.0));
+    let l = s.add_line_between(a, b).unwrap();
+    s.add_constraint(Constraint::Fix {
+        point: a,
+        at: Point::ZERO,
+    })
+    .unwrap();
+    let q = s.add_point(p(5.0, 0.0));
+    s.add_constraint(Constraint::OnCurve { point: q, curve: l }).unwrap();
+    s.add_constraint(Constraint::Distance { a, b: q, mm: 5.0 }).unwrap();
+    assert!(s.solve().ok());
+    let r = s.drag(b, p(-20.0, 0.0));
+    assert!(!r.stopped, "{r:?}");
+    assert!(s.point(b).unwrap().distance(p(-20.0, 0.0)) < 1e-6);
+    assert!(s.point(q).unwrap().distance(p(5.0, 0.0)) < 1e-6);
+}
+
+#[test]
+fn an_old_collapse_does_not_refuse_a_change_elsewhere() {
+    // A line whose two ends must be at one place (a sketch of an older
+    // file): its solve collapses, so it keeps its values. A change of
+    // another part is not refused for it.
+    let mut s = Sketch::new();
+    let a = s.add_point(Point::ZERO);
+    let b = s.add_point(p(10.0, 0.0));
+    s.add_line_between(a, b).unwrap();
+    s.add_constraint(Constraint::Coincident { a, b }).unwrap();
+    let c = s.add_point(p(0.0, 20.0));
+    let d = s.add_point(p(30.0, 25.0));
+    let other = s.add_line_between(c, d).unwrap();
+    assert!(s.clone().solve().collapse.is_some());
+    let before = s.clone();
+    s.add_constraint(Constraint::Horizontal { line: other }).unwrap();
+    assert!(s.solve_change(&before).is_ok());
+    assert!((s.point(c).unwrap().y - s.point(d).unwrap().y).abs() < 1e-9);
+    assert!((s.point(a).unwrap().distance(s.point(b).unwrap()) - 10.0).abs() < 1e-9);
+}

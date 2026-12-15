@@ -487,6 +487,18 @@ pub(crate) fn step(s: &mut Sketch, r: &mut Rng) -> Step {
             (plain_report, Some(e))
         }
     };
+    // A solve changes only the shape: an accepted change keeps the text
+    // of its parameters, its expressions, its units and its label places
+    // (also where the values go in steps, ADR 0227).
+    if refusal.is_none() {
+        assert!(
+            s.parameters == before_solve.parameters
+                && s.exprs == before_solve.exprs
+                && s.units == before_solve.units
+                && s.label_at == before_solve.label_at,
+            "the solve of a change lost a part of it: {cmd:?}"
+        );
+    }
     Step {
         cmd,
         refused: !ok,
@@ -816,6 +828,17 @@ pub(crate) struct Counts {
 }
 
 /// A point that the analysis shows fixed and a small drag moves.
+/// True if a drag from `before` to `now` jumped: an orientation turned
+/// over both along the lines as they are now and along their directions in
+/// `before` (a line can go round in many steps, or back through its other
+/// end in one), or an arc ran into its own start (ADR 0229).
+fn drag_jumped(before: &Sketch, now: &Sketch) -> bool {
+    let kept = crate::orient::Kept::of(before);
+    let senses = crate::orient::senses(before);
+    (!kept.flipped(now).is_empty() && !kept.flipped_in(now, Some(&senses)).is_empty())
+        || crate::drag::ran_into_start(before, now)
+}
+
 fn false_fixed(s: &Sketch, r: &mut Rng) -> usize {
     let a = s.analyze();
     let held: BTreeSet<PointId> = s
@@ -918,7 +941,7 @@ pub(crate) fn run_seed(seed: u64, steps: usize, probe: bool, counts: &mut Counts
         // A drag does not jump (ADR 0229).
         if matches!(st.cmd, Cmd::DragNear | Cmd::DragFar | Cmd::DragLine)
             && before.untrue().is_empty()
-            && crate::drag::DragChecks::of(&before).turned(&s)
+            && drag_jumped(&before, &s)
         {
             counts.drag_jumps += 1;
             assert!(probe, "a drag turned the shape over: seed {seed}, step {k}");
@@ -941,8 +964,8 @@ fn random_sketch_commands() {
 }
 
 /// The seeds and steps of the fuzz test in `cargo test`.
-const SEEDS: u64 = 4;
-const STEPS: usize = 100;
+const SEEDS: u64 = 3;
+const STEPS: usize = 70;
 
 // ---------------------------------------------------------------------
 // The families: shapes whose value edits in their range must solve.

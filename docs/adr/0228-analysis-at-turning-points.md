@@ -60,3 +60,15 @@ that motion does not change it to first order. Two cases of the plan:
   where the constraints allow one place only, is a single solution at a
   turning point. A first-order analysis does not see it: the analysis
   gives 1 free motion and calls the distance repeated.
+
+## Audit (2026-12-14)
+
+The probe still counts points that the analysis shows fixed and that a
+drag of 0.5 mm moves (435 in 1,000 seeds). In the sketch that the audit
+looked at, the analysis is right to first order: a held move of such a
+point does not solve. But a second exact solution is 0.34 mm away, and
+the equations stay below 10⁻⁶ mm on the way to it. The sketch is almost
+singular: the rank test (10⁻⁷ of the length of a row) counts a very
+small singular value as rank. With a test of 10⁻⁵ the sketch has 2 more
+free motions. A looser test would change the colors of all sketches, so
+it is left for later (`docs/design/open-work.md`).

@@ -22,6 +22,10 @@ pub(crate) struct Layout {
     pub vars: Vec<Var>,
     point: BTreeMap<PointId, usize>,
     radius: BTreeMap<CurveId, usize>,
+    /// The lines that the move of a drag turns round (its direction goes
+    /// back): a circle that touches one keeps its side of the line as it
+    /// was, not its side along the direction (ADR 0229).
+    pub flip: std::collections::BTreeSet<CurveId>,
 }
 
 impl Layout {
@@ -31,6 +35,7 @@ impl Layout {
             vars: Vec::new(),
             point: BTreeMap::new(),
             radius: BTreeMap::new(),
+            flip: Default::default(),
         };
         for p in &s.points {
             l.point.insert(p.id, l.x.len());
@@ -339,7 +344,8 @@ pub(crate) fn equations(s: &Sketch, l: &Layout) -> Vec<Equation> {
                     // the start of the solve (ADR 0227): no flip, and the
                     // equation is smooth where the center crosses the line.
                     let side = |x: &[f64]| ln.dir(x).cross(pt(x, r.0) - pt(x, ln.0));
-                    let sign = if side(&l.x) < 0.0 { -1.0 } else { 1.0 };
+                    let turned = l.flip.contains(&if line(a).is_some() { a } else { b });
+                    let sign = if (side(&l.x) < 0.0) != turned { -1.0 } else { 1.0 };
                     push(
                         o,
                         vars,

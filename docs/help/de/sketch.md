@@ -267,8 +267,9 @@ dann die Skizze und ihre Objekte in dieser Größe.
 - **Blau**: Der Teil kann sich noch bewegen.
 - **Grün**: Der Teil ist fest: Nichts kann ihn bewegen.
 - **Rot**: Eine Bedingung steht im Konflikt mit den anderen (eine Skizze
-  einer älteren Version kann das haben). Entfernen Sie sie, oder verwenden
-  Sie Entspannen.
+  einer älteren Version kann das haben): Entfernen Sie sie, oder verwenden
+  Sie Entspannen. Rot zeigt auch die Bedingungen, mit denen eine
+  abgelehnte Änderung nicht erfüllt sein kann, bis zur nächsten Änderung.
 - **Violette** Markierungen: eine Tangente, die den Kreis eines Bogens
   berührt, nicht den Bogen. Verschieben Sie die Teile, bis der
   Berührpunkt auf dem Bogen liegt.

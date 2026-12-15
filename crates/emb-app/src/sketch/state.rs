@@ -208,6 +208,13 @@ impl AppState {
     /// The analysis of the open sketch (made again when it changes).
     pub fn sketch_analysis(&mut self) -> Option<Analysis> {
         let state = self.doc.state_id();
+        // The red of a refused change ends at the next change of the
+        // design (an undo back to that state does not bring it back).
+        if let Some(e) = &mut self.sketch
+            && e.refused.as_ref().is_some_and(|(s, _)| *s != state)
+        {
+            e.refused = None;
+        }
         if let Some((s, a)) = self.sketch.as_ref().and_then(|e| e.analysis.clone())
             && s == state
         {

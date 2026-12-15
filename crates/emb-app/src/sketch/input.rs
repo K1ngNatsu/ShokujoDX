@@ -292,34 +292,36 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
                 let delta = now - d.start;
                 let key = Some(format!("sketch-drag-{}", d.key));
                 let relax = st.sketch.as_ref().is_some_and(|e| e.relax_mode);
-                if let Some(c) = d.radius {
+                let r = if let Some(c) = d.radius {
                     st.edit_sketch(tr("Drag in Sketch"), key, |sk| {
                         let dims = relax_dims(sk, relax);
                         let center = match sk.curve(c).map(|c| c.geometry) {
                             Some(Geometry::Circle { center, .. }) => sk.point(center),
                             _ => None,
                         };
-                        if let Some(cp) = center
-                            && let Some(x) = sk.curves.iter_mut().find(|x| x.id == c)
-                            && let Geometry::Circle { radius, .. } = &mut x.geometry
-                        {
-                            *radius = cp.distance(now).max(0.05);
-                        }
-                        sk.solve();
+                        let r = center.map(|cp| sk.drag_radius(c, cp.distance(now).max(0.05)));
                         restore_dims(sk, &dims);
-                    });
+                        r
+                    })
+                    .flatten()
                 } else {
                     let moves: Vec<(PointId, Point)> = d.points.iter().map(|(p, at)| (*p, *at + delta)).collect();
-                    let r = st.edit_sketch(tr("Drag in Sketch"), key, |sk| {
+                    st.edit_sketch(tr("Drag in Sketch"), key, |sk| {
                         let dims = relax_dims(sk, relax);
                         let r = sk.drag_points(&moves);
                         restore_dims(sk, &dims);
                         r
-                    });
-                    // The drag stops at the last place that solved and
-                    // turned nothing over (ADR 0225, 0229).
-                    if r.is_some_and(|r| r.stopped || !r.ok()) {
-                        st.message = tr("The constraints do not let it go further.").into();
+                    })
+                };
+                // The drag stops at the last place that solved and turned
+                // nothing over (ADR 0225, 0229); the message goes when the
+                // part gets to the pointer again.
+                let stop = tr("The constraints do not let it go further.");
+                if let Some(r) = r {
+                    if r.stopped || r.collapse.is_some() {
+                        st.message = stop.into();
+                    } else if st.message == stop {
+                        st.message.clear();
                     }
                 }
             }

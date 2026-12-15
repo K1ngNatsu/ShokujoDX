@@ -87,3 +87,20 @@ length jumped from 360° to 0°.
 - An edit of a value through a state that folds (a fillet that grows
   past its side and back) is refused, also when the end state is good;
   the user changes the other value first.
+
+## Audit (2026-12-14)
+
+- The steps started from the sketch before the change and set only the
+  new values: the other parts of the change (the text of a parameter, an
+  expression, the units, a label place) were lost, and the next change
+  of a parameter put the old values back (4 of 929 value edits in 60
+  seeds of the probe). The result of the steps now gives only its points
+  and curves to the changed sketch.
+- A template value that only turns the shape over gives
+  `ExprError::TurnsOver` ("this value only turns the shape over"), not
+  the text of a value that cannot be.
+- The sub-steps use at most 2,000 Newton steps, and the whole steps
+  after them stop at about 4,000 in all (point 2 said 2,000 in all).
+- Scale is not a value edit (Milestone 4 of the plan listed it): its
+  dimensions and points change together, and its drag has the checks of
+  ADR 0229.

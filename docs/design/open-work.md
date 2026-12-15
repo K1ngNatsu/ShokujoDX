@@ -258,10 +258,19 @@ the roadmap.
   sources in their headers.
 - A refused change is the slowest: the solves, the sub-steps of a value
   (ADR 0227) and the search for the conflict set (ADR 0226) all fail
-  first. In the probe (sketches of up to 24 curves) a refused constraint
-  took up to 2.2 s, a value 1.8 s and a parameter 1.2 s (release
-  build). A drag that needs steps took up to about 120 ms in the fuzz
-  test (ADR 0229).
+  first. In the probe after the audit (sketches of up to 24 curves) a
+  value took up to 1.6 s, a constraint 1.1 s, Scale 1.1 s and a
+  parameter 1.0 s (release build). A drag took up to 48 ms (ADR 0229).
+- The analysis can show a point fixed that a drag of less than 1 mm
+  moves, in a sketch that is almost singular: the rank test (10⁻⁷ of
+  the length of a row) counts a very small singular value as rank, and
+  a second exact solution is near (435 in 1,000 seeds of the probe; ADR
+  0228, audit). A looser test changes the colors of all sketches: it
+  needs its own measure.
+- A drag that takes a line through almost no length (its ends pass each
+  other) keeps the line as the same line turned round (ADR 0229). The
+  halfway check of a drag is not made where a line has no length
+  halfway.
 
 ## 6. Not planned
 

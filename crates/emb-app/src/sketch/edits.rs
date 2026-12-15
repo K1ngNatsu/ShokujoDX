@@ -253,7 +253,10 @@ impl AppState {
             return;
         }
         let units = self.settings.units;
-        let removed = self.edit_sketch(tr("Relax"), None, |sk| sk.relax()).unwrap_or_default();
+        // A refused change keeps its own message.
+        let Some(removed) = self.edit_sketch(tr("Relax"), None, |sk| sk.relax()) else {
+            return;
+        };
         let list: Vec<String> = removed.iter().map(|c| constraint_text(units, c)).collect();
         self.message = fill("Relax removed {} constraints: {}.", &[&list.len(), &list.join(", ")]);
         if let Some(e) = &mut self.sketch {
@@ -299,7 +302,7 @@ impl AppState {
             self.message = tr("Select the parts to delete first.").into();
             return;
         }
-        self.edit_sketch(tr("Delete in Sketch"), None, |sk| {
+        let done = self.edit_sketch(tr("Delete in Sketch"), None, |sk| {
             for p in &sel {
                 match *p {
                     Pick::Constraint(c) => {
@@ -329,6 +332,10 @@ impl AppState {
                 }
             }
         });
+        // A refused change keeps its own message and the selection.
+        if done.is_none() {
+            return;
+        }
         if let Some(e) = &mut self.sketch {
             e.selection.clear();
         }
@@ -398,15 +405,17 @@ impl AppState {
                 })
                 .collect(),
         );
-        let n = self.edit_sketch(tr("Delete Constraints"), None, |sk| {
+        let Some(n) = self.edit_sketch(tr("Delete Constraints"), None, |sk| {
             let before = sk.constraints.len();
             sk.constraints.retain(|c| {
                 !c.constraint.points().iter().any(|p| points.contains(p))
                     && !c.constraint.curves().iter().any(|x| curves.contains(x))
             });
             before - sk.constraints.len()
-        });
-        self.message = fill("Removed {} constraints.", &[&n.unwrap_or(0)]);
+        }) else {
+            return;
+        };
+        self.message = fill("Removed {} constraints.", &[&n]);
     }
 
     /// Selects all points, curves and constraints of the open sketch.

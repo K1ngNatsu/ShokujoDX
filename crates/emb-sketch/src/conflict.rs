@@ -169,14 +169,28 @@ impl Sketch {
         if candidates.len() > CONFLICT_SET_MAX {
             return Vec::new();
         }
-        // The sketch with only the candidates `keep` (the other constraints
-        // stay), its points moved a little: a solve from a shape at a
+        // The sketch with only the candidates `keep` and `new`, the points
+        // of their constraints moved a little: a solve from a shape at a
         // turning point (a line at its longest across) does not find the
-        // way off it.
+        // way off it. The constraints of the other groups share no
+        // variable with them: without them a group of an older file that
+        // does not solve does not stop the search, and the solves do not
+        // get slower with the size of the sketch.
         let moved = {
             let mut t = self.clone();
+            let ours: BTreeSet<ConstraintId> = candidates.iter().chain(new).copied().collect();
+            t.constraints.retain(|c| ours.contains(&c.id));
+            let mut points: BTreeSet<crate::PointId> = BTreeSet::new();
+            for c in &t.constraints {
+                points.extend(c.constraint.points());
+                for k in c.constraint.curves() {
+                    points.extend(self.curve(k).map(|x| x.points()).unwrap_or_default());
+                }
+            }
             for (k, q) in t.points.iter_mut().enumerate() {
-                q.pos += emb_geom::Point::new(NUDGE_MM * weight(2 * k), NUDGE_MM * weight(2 * k + 1));
+                if points.contains(&q.id) {
+                    q.pos += emb_geom::Point::new(NUDGE_MM * weight(2 * k), NUDGE_MM * weight(2 * k + 1));
+                }
             }
             t
         };
@@ -226,7 +240,7 @@ impl Sketch {
     /// The constraints (not `new`, not driven) whose equations share a
     /// group of variables with the equations of `new`, in the order of the
     /// sketch.
-    fn group_constraints(&self, new: &[ConstraintId]) -> Vec<ConstraintId> {
+    pub(crate) fn group_constraints(&self, new: &[ConstraintId]) -> Vec<ConstraintId> {
         let layout = Layout::of(self);
         let eqs = equations(self, &layout);
         let mut found: BTreeSet<ConstraintId> = BTreeSet::new();

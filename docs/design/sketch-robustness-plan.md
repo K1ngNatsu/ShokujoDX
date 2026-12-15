@@ -122,6 +122,7 @@ with an equation that is not true. The chain drag is the test
 | Milestone 2 | 5,570 refused | 3 | 837 | 369 refused | 571 | 0 | 10.8 |
 | Milestone 5 | 5,448 refused | 0 | 767 (145 refused) | 356 refused | 439 | 0 | — |
 | Milestone 6 | 5,323 refused | 4 | 599 (248 refused) | 374 refused | 420 | 0 | 9 |
+| Audit | 5,457 refused | 2 | 591 (223 refused) | 362 refused | 435 | 0 | 7 |
 
 Milestone 1: the engine refused 36,119 commands (an error, no change);
 the probe took 840 s. The families made 2,304 value edits: all solved,
@@ -185,11 +186,64 @@ lengths; g shows the free end free. Case d stays a known limit
 refusals (the time of `solve_change`): a constraint 2.2 s, a value
 1.8 s, a parameter 1.2 s, an extend 1.0 s.
 
+## Second audit (2026-12-14)
+
+Three reviews of the code (the solver and the conflict sets; the
+orientations, the analysis and the drags; the app and the texts) and a
+check of the measures of this plan found the faults below. Each has a
+test now.
+
+| Fault | Fix |
+| --- | --- |
+| The steps of a value edit started from the sketch before the change and set only the new values: the text of a parameter, an expression, the units or a label place of the change were lost, and the next change of a parameter put the old values back (4 of 929 value edits in 60 seeds). | The steps give only their points and curves to the changed sketch (ADR 0227). The fuzz test checks it. |
+| A group of an older file that does not solve stopped each drag in the sketch, the fold check and the steps of a value edit. | The checks ask for no collapse and no new constraint that is not true (`solve::holds_with`, ADR 0225). |
+| The same group stopped the search for the conflict set and was named in a new refusal; the search got slower with the size of the sketch (64 ms with 400 other lines). | The search solves only the groups of the change, and a refusal names only them (ADR 0226). |
+| In an older file with a group that collapses, each change was refused. | A collapse that the sketch has also without the change does not refuse it. |
+| The loop that gives back the groups that collapse stopped after 8 groups. | It runs until none is left. |
+| A point that no motion can move (at a distance from two fixed points) went to its mirror place when it was dragged toward it. | A move is kept only if the sketch halfway solves back near the middle (our own check, ADR 0229). |
+| A line turned round (a half turn, or an end dragged past the other end) made a circle that touches it jump to the other side, or stopped the drag with a line of 5 µm. | The checks read each line in its sense of the last good step, and the solve keeps the side of the circle as it was (ADR 0229). |
+| An arc whose sweep changes by more than half a turn in many steps stopped the drag. | The sweeps of the last good step, with `SWEEP_EPS` (a port; the header named it, the code did not have it). |
+| The edge of a circle had a plain solve: no checks and no message. | `Sketch::drag_radius`. |
+| A drag in which no step was good said "converged". | It reports the sketch as it is. |
+| App: the red of a refused change came back after an undo; the messages of Relax, Delete and the removal of constraints hid a refusal; the panel found what each gray row repeats at each frame of a drag; the message of a drag that stops stayed after the part got to the pointer. | Fixed in `emb-app/src/sketch/`. |
+| The help said "Remove it, or use Relax" for each red constraint. | The help of the colors also names the red of a refused change (four languages). |
+| A template value that only turns the shape over got the text of a value that cannot be. | `ExprError::TurnsOver` (three translations). |
+| The fuzz test took 20 s in a debug build (Milestone 1 asks for less than 10 s). | 3 seeds of 70 commands: about 6 s. |
+
+Not as the plan says: Milestone 4 (a) names Scale as a value edit. Scale
+changes the dimensions and the points together; its drag has the checks
+of ADR 0229 (ADR 0227, audit).
+
+The probe after the fixes (1,000 seeds of 150 commands, release build,
+1,702 s): 5,457 steps refused as not solved; 2 steps that changed the
+shape (a constraint that was not true before stays not true, and the
+other groups solve); 591 folds of corners that no constraint holds, and
+223 value edits refused as folds; 362 collapses refused; no value edit
+that turned an orientation over; 435 parts shown fixed that a drag
+moves; no report "converged" with an equation that is not true. The
+2,304 value edits of the families all solved with no turn, and the
+cases are as after Milestone 6. The longest changes: a value 1.6 s, a
+constraint 1.1 s, Scale 1.1 s, a parameter 1.0 s; the longest drag
+48 ms.
+
+One drag counted as a jump: on the way, a line of 2 mm went down to
+0.08 mm and its ends passed each other, so the measure reads a point on
+the line as turned over along it. Nothing moved far.
+
+The parts shown fixed that a drag moves: in the sketch that the audit
+looked at, the analysis is right to first order (a held move of the
+point does not solve), but a second exact solution is 0.34 mm away, and
+the equations stay below 10⁻⁶ mm on the way to it. The sketch is almost
+singular, and the rank test (10⁻⁷ of the length of a row) counts the
+very small singular value as rank. A looser test would change the
+colors of all sketches; it is not a part of this pass
+(`docs/design/open-work.md`).
+
 ## Risks
 
 - **Slower value edits.** Steps cost time only when the first solve
-  fails or turns the shape over: at most 64 sub-steps and 2,000 Newton
-  steps for each edit. A drag keeps its single solve when no check fails.
+  fails or turns the shape over: at most 64 sub-steps and about 4,000
+  Newton steps for each edit (with the whole steps). A drag keeps its single solve when no check fails.
 - **A value with a solution that the solver does not reach.** The
   message then has no conflict set: "The program did not find this
   shape from the shape that you have. Drag the shape nearer, then try

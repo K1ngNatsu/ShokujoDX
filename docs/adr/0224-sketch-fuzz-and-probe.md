@@ -24,7 +24,8 @@ pass needs a measure of these faults before each milestone and after it.
    edits, a parameter, drags near and far, trim, extend, split, fillet,
    chamfer, offset, mirror, patterns, move, scale, delete, relax,
    automatic dimensions and driven dimensions. After each command the
-   sketch is solved, as the app does.
+   change goes through `Sketch::solve_change`, as in the app (since
+   Milestone 5; a plain solve of a copy is checked too).
 2. **What each step asserts** (true today): no panic; each point and
    radius finite; a JSON round trip gives the same sketch; a report that
    says "converged" has each equation under 10⁻⁸ (the probe counts
@@ -60,3 +61,16 @@ pass needs a measure of these faults before each milestone and after it.
   equation of up to 0.55 mm: a circle that touches another got a radius
   below 0 (Milestone 2 fixes it). The counts are in the plan.
 - ADR 0068 says 500 solver steps (it said 100; the code had 500).
+
+## Audit (2026-12-14)
+
+- After Milestones 4 to 6 the fuzz test took 20 s in a debug build (the
+  plan asks for less than 10 s): a change can solve in steps, and a drag
+  checks more. `cargo test` runs 3 seeds of 70 commands (about 6 s).
+- Two more assertions. An accepted change keeps the text of its
+  parameters, its expressions, its units and its label places (the
+  steps of a value edit lost them, ADR 0227). A drag jumps if an
+  orientation turns over both along the lines as they are and along
+  their directions before the drag (a line can turn round in many
+  steps, or back through its other end), or if an arc runs into its own
+  start (ADR 0229).

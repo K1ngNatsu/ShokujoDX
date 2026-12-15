@@ -255,7 +255,9 @@ el boceto y sus objetos a ese tamaño.
 - **Azul**: la parte todavía se puede mover.
 - **Verde**: la parte está fija: nada puede moverla.
 - **Rojo**: una restricción está en conflicto con las demás (un boceto de
-  una versión anterior puede tenerlo). Quítela, o use Relajar.
+  una versión anterior puede tenerlo): quítela, o use Relajar. El rojo
+  también muestra las restricciones con las que un cambio rechazado no
+  puede cumplirse, hasta el cambio siguiente.
 - Marcas **violetas**: una tangente que toca el círculo de un arco, no
   el arco. Mueva las partes hasta que el punto de contacto esté en el
   arco.

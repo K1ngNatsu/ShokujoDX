@@ -85,3 +85,14 @@ repeats.
 - Where three or more constraints repeat each other (two vertical sides
   and a parallel between them), each names the others: any one of them
   is a combination of the rest.
+
+## Audit (2026-12-14)
+
+- The search for the set solved the whole sketch at each try. A group
+  of an older file that does not solve stopped the search, and the time
+  grew with the size of the sketch (64 ms for the strip of 12 rods with
+  400 other lines). The search now solves only the constraints of the
+  groups of the change and moves only their points.
+- A refusal with no set named the constraints that were not true in all
+  groups, also those of a group of an older file that has nothing to do
+  with the change. It now names only those of the groups of the change.
