@@ -217,23 +217,96 @@ impl Embroidery {
     }
 }
 
-/// The pictures `frames` as an animated GIF that plays again and again:
-/// each `frame_ms`, the last one `last_ms`.
+/// The pictures `frames` (all of one size) as an animated GIF that plays
+/// again and again: each `frame_ms`, the last one `last_ms`. After the
+/// first frame, a frame has only the box of the pixels that changed, and
+/// in the box the pixels that did not change are clear (they show the frame
+/// before). Thus an animation of stitches that come one after the other
+/// stays small. A pixel that changes to clear keeps its color (the frames
+/// of a sew-out have a background).
 pub fn gif(frames: &[Picture], frame_ms: u32, last_ms: u32) -> Result<Vec<u8>, String> {
-    use image::codecs::gif::{GifEncoder, Repeat};
+    let first = frames
+        .first()
+        .ok_or_else(|| "an animation with no frames".to_string())?;
+    let side = |v: u32| u16::try_from(v).map_err(|_| "a frame too large for a GIF".to_string());
+    let (w, h) = (side(first.width)?, side(first.height)?);
     let mut out = Vec::new();
     {
-        let mut enc = GifEncoder::new_with_speed(&mut out, 10);
-        enc.set_repeat(Repeat::Infinite).map_err(|e| e.to_string())?;
+        let mut enc = gif::Encoder::new(&mut out, w, h, &[]).map_err(|e| e.to_string())?;
+        enc.set_repeat(gif::Repeat::Infinite).map_err(|e| e.to_string())?;
+        let mut before = None;
         for (i, f) in frames.iter().enumerate() {
-            let img = image::RgbaImage::from_raw(f.width, f.height, f.rgba.clone())
-                .ok_or_else(|| "a frame of the wrong size".to_string())?;
+            if (f.width, f.height) != (first.width, first.height) {
+                return Err("a frame of the wrong size".to_string());
+            }
+            let mut frame = gif_frame(before, f);
             let ms = if i + 1 == frames.len() { last_ms } else { frame_ms };
-            let frame = image::Frame::from_parts(img, 0, 0, image::Delay::from_numer_denom_ms(ms, 1));
-            enc.encode_frame(frame).map_err(|e| e.to_string())?;
+            frame.delay = u16::try_from(ms / 10).unwrap_or(u16::MAX);
+            frame.dispose = gif::DisposalMethod::Keep;
+            enc.write_frame(&frame).map_err(|e| e.to_string())?;
+            before = Some(f);
         }
     }
     Ok(out)
+}
+
+/// The GIF frame of `now` after the frame `before` (see [`gif`]): the box
+/// of the pixels that changed (all of `now` if it is the first), in a
+/// palette of the colors of the changed pixels (at most 255) and one more
+/// index that is clear, so no color is clear by error.
+fn gif_frame(before: Option<&Picture>, now: &Picture) -> gif::Frame<'static> {
+    let w = now.width as usize;
+    let at = |p: &Picture, i: usize| [p.rgba[4 * i], p.rgba[4 * i + 1], p.rgba[4 * i + 2], p.rgba[4 * i + 3]];
+    // The color that pixel `i` gets, or `None` if it stays as it was.
+    let new_color = |i: usize| {
+        let c = at(now, i);
+        (c[3] != 0 && before.is_none_or(|b| at(b, i) != c)).then_some([c[0], c[1], c[2]])
+    };
+    let (mut x0, mut y0, mut x1, mut y1) = (usize::MAX, usize::MAX, 0, 0);
+    for i in 0..now.rgba.len() / 4 {
+        if new_color(i).is_some() {
+            let (x, y) = (i % w, i / w);
+            (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1));
+        }
+    }
+    if x0 >= x1 {
+        // Nothing changed: one clear pixel.
+        return gif::Frame::from_palette_pixels(1, 1, vec![0], vec![0, 0, 0], Some(0));
+    }
+    let pixels: Vec<Option<[u8; 3]>> = (y0..y1)
+        .flat_map(|y| (x0..x1).map(move |x| y * w + x))
+        .map(new_color)
+        .collect();
+    let mut colors: Vec<[u8; 3]> = pixels.iter().flatten().copied().collect();
+    colors.sort_unstable();
+    colors.dedup();
+    let (mut palette, indices): (Vec<u8>, Vec<u8>) = if colors.len() <= 255 {
+        // All the colors: the frame is exact.
+        let clear = colors.len() as u8;
+        let index = |c: &[u8; 3]| colors.binary_search(c).map_or(0, |k| k as u8);
+        (
+            colors.concat(),
+            pixels.iter().map(|p| p.as_ref().map_or(clear, index)).collect(),
+        )
+    } else {
+        // The colors of NeuQuant (as the GIF encoder of `image`, at its
+        // speed 10).
+        let rgba: Vec<u8> = pixels.iter().flatten().flat_map(|c| [c[0], c[1], c[2], 255]).collect();
+        let nq = color_quant::NeuQuant::new(10, 255, &rgba);
+        (
+            nq.color_map_rgb(),
+            pixels
+                .iter()
+                .map(|p| p.map_or(255, |c| nq.index_of(&[c[0], c[1], c[2], 255]) as u8))
+                .collect(),
+        )
+    };
+    // The clear index is the one after the colors.
+    let clear = (palette.len() / 3) as u8;
+    palette.extend([0, 0, 0]);
+    let mut frame = gif::Frame::from_palette_pixels((x1 - x0) as u16, (y1 - y0) as u16, indices, palette, Some(clear));
+    (frame.left, frame.top) = (x0 as u16, y0 as u16);
+    frame
 }
 
 /// The sew-out animation of a design (ADR 0130): the GIF of
@@ -411,6 +484,80 @@ mod tests {
         assert!(px(&half, 10, 8) < 150, "the first stitches show");
         assert!(px(&half, 10, 48) > 200, "the stitches after the step do not");
         assert!(px(&full, 10, 48) < 150);
+    }
+
+    #[test]
+    fn a_gif_shows_each_frame_and_writes_only_what_changes() {
+        let (w, h) = (60u32, 40u32);
+        let paint = |f: &mut Picture, xs: Range<u32>, ys: Range<u32>, c: &dyn Fn(u32, u32) -> [u8; 3]| {
+            for y in ys {
+                for x in xs.clone() {
+                    let i = 4 * (y * w + x) as usize;
+                    f.rgba[i..i + 3].copy_from_slice(&c(x, y));
+                }
+            }
+        };
+        // The fabric, then a block that grows (few colors: exact).
+        let mut frames = vec![Picture {
+            width: w,
+            height: h,
+            rgba: [240, 238, 230, 255].repeat((w * h) as usize),
+        }];
+        for k in 1..=3u32 {
+            let mut f = frames[frames.len() - 1].clone();
+            paint(&mut f, 5..5 + 10 * k, 5..5 + 4 * k, &|_, _| [20 * k as u8, 60, 160]);
+            frames.push(f);
+        }
+        // A band of more than 255 colors (NeuQuant), then no change.
+        let mut f = frames[frames.len() - 1].clone();
+        paint(&mut f, 0..w, 20..h, &|x, y| [(x * 4) as u8, (y * 6) as u8, 100]);
+        frames.push(f);
+        frames.push(frames[frames.len() - 1].clone());
+        let bytes = gif(&frames, 100, 2000).unwrap();
+
+        // Each frame shows its picture: exact with few colors, near with
+        // NeuQuant (the band), and the pixels that do not change stay exact.
+        use image::AnimationDecoder;
+        let shown = image::codecs::gif::GifDecoder::new(std::io::Cursor::new(&bytes))
+            .unwrap()
+            .into_frames()
+            .collect_frames()
+            .unwrap();
+        assert_eq!(shown.len(), frames.len());
+        for (k, (s, f)) in shown.iter().zip(&frames).enumerate() {
+            let ms = if k + 1 == frames.len() { 2000 } else { 100 };
+            assert_eq!(s.delay().numer_denom_ms(), (ms, 1), "frame {k}");
+            let px = s.buffer().as_raw();
+            let top = (4 * w * 20) as usize;
+            assert_eq!(px[..top], f.rgba[..top], "frame {k}: the rows over the band");
+            let off: Vec<u8> = px[top..]
+                .iter()
+                .zip(&f.rgba[top..])
+                .map(|(a, b)| a.abs_diff(*b))
+                .collect();
+            let mean = off.iter().map(|&v| f64::from(v)).sum::<f64>() / off.len() as f64;
+            assert!(if k >= 4 { mean < 8.0 } else { mean == 0.0 }, "frame {k}: {mean}");
+        }
+
+        // Each frame after the first has only the box of what changed.
+        let mut d = gif::DecodeOptions::new()
+            .read_info(std::io::Cursor::new(&bytes))
+            .unwrap();
+        let mut boxes = Vec::new();
+        while let Some(f) = d.read_next_frame().unwrap() {
+            boxes.push((f.left, f.top, f.width, f.height));
+        }
+        assert_eq!(
+            boxes,
+            [
+                (0, 0, 60, 40),
+                (5, 5, 10, 4),
+                (5, 5, 20, 8),
+                (5, 5, 30, 12),
+                (0, 20, 60, 20),
+                (0, 0, 1, 1)
+            ]
+        );
     }
 
     /// The budget of the plan: a design picture of 4000 × 4000 pixels of a

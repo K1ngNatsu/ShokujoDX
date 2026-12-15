@@ -1354,9 +1354,11 @@ dependencies = [
 name = "emb-render"
 version = "0.8.1"
 dependencies = [
+ "color_quant",
  "emb-geom",
  "emb-model",
  "flate2",
+ "gif",
  "image",
  "serde",
 ]

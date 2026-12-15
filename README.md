@@ -24,7 +24,7 @@ ShokujoDX makes the stitches and writes the file for your machine.
 
 <br>
 
-<img src="docs/readme/program.png" alt="The ShokujoDX window: a round club patch with lettering on arcs in the 3D stitch view, with the Object Properties of the selected lettering and the Sequence panel" width="100%">
+<img src="docs/readme/program.png" alt="The ShokujoDX window: the top of a round club patch in the 3D stitch view, with satin lettering on an arc, a tree and a gold ring, and the Object Properties of the selected lettering and the Sequence panel" width="100%">
 
 <sub>A club patch in the 3D stitch view. The program made this picture and the pictures under "A closer look" itself.</sub>
 

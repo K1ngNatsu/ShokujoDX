@@ -68,3 +68,29 @@ picture from other software and no AI picture: the program sews it.
 - Before the next application to the SignPath Foundation, check that it
   accepts the policy with the state first
   (`docs/design/code-signing-steps.md`).
+
+## Amendment (2026-12-14): the window in the Best look, a longer sew-out
+
+The owner asked for the first picture with the best thread look, at a
+zoom where it renders well, and for a sew-out that is slower or longer
+if the file size permits it.
+
+- `program.png` showed the stitches as lines: the tests of the program
+  start with the thread look off (`AppState::show_thread_look`). The
+  picture now has the thread look on, at the quality Best
+  (`Quality::Best`: the surface with its shadows), no object outlines
+  (View > Artwork off, `AppState::show_artwork`: the owner's choice), and
+  the zoom 250 % on the top half of the patch (`PROGRAM_ZOOM`,
+  `PROGRAM_CENTER`). At the zoom that fits the whole patch (159 %), the
+  threads are too small to see in the README.
+- `emb_render::picture::gif` writes each frame after the first as the
+  box of the pixels that changed, with the other pixels in the box clear
+  (disposal "keep"). A frame has its own palette of the colors that
+  changed (exact if they are 255 or fewer, else NeuQuant, as the GIF
+  encoder of `image`) and one more index that is clear. It uses the
+  crates `gif` and `color_quant` (pure Rust; `image` used them before).
+  The sew-out of the README with 20 frames went from 1,029 KB to 177 KB.
+- `sew-out.gif` now has 48 frames of 120 ms (about 6 s of sewing, then
+  2.5 s of the finished patch): 221 KB. The sew-out animation of the
+  program (`sewout_gif`, the Output window and `emb-cli output
+  --sewout-gif`) has the same frames as before and is smaller.

@@ -52,6 +52,10 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 # Zip packages (send by email, the asset packages; P10 Milestone 6). Pure
 # Rust (miniz_oxide).
 flate2 = "1.1"
+# The sew-out animations write only the pixels that change (the crates of
+# the GIF codec of `image`). Pure Rust.
+gif = "0.14"
+color_quant = "1.1"
 crc32fast = "1.5"
 rfd = "0.17"
 pollster = "1"

@@ -25,10 +25,20 @@ use crate::pictures::{Studio, base};
 
 /// The size of the program window in the pictures, in points.
 const WINDOW: Vec2 = Vec2::new(1600.0, 900.0);
-/// The size of the sew-out animation (pixels on its longest side) and its
-/// number of frames.
+/// The zoom of the program picture and the design point at the middle of
+/// the canvas: the top half of the patch, where the 3D look shows the
+/// threads (at the zoom that fits the patch, they are small in the
+/// README).
+const PROGRAM_ZOOM: f64 = 2.5;
+const PROGRAM_CENTER: (f64, f64) = (0.0, -16.0);
+/// The size of the sew-out animation (pixels on its longest side: a third
+/// of the width of the README), its number of frames and the time of a
+/// frame and of the last frame, ms: about 6 s of sewing in small steps
+/// (the GIF has only the pixels that change, so a frame is small).
 const GIF_PX: f64 = 280.0;
-const GIF_FRAMES: usize = 20;
+const GIF_FRAMES: usize = 48;
+const GIF_FRAME_MS: u32 = 120;
+const GIF_LAST_MS: u32 = 2500;
 /// The fabric of the stitch pictures: a natural cotton.
 const FABRIC: Rgb = Rgb(236, 230, 216);
 
@@ -203,13 +213,14 @@ fn logo_picture() -> emb_model::Backdrop {
     emb_model::Backdrop::new("logo.png", png, (size, size), Point::ZERO, max.x - min.x)
 }
 
-/// The program with `design`, the 3D look on and its tiles made at once.
+/// The program with `design`, the surface of the 3D look on (the quality
+/// Best when the thread look shows) and its tiles made at once.
 fn program_with(design: Design) -> EmbApp {
     let mut app = EmbApp::for_test(base("en"));
     let st = app.state();
     st.doc = Document::new(design);
     st.selection.clear();
-    st.settings.look.surface = true;
+    st.settings.look.set_quality(crate::viewtools::Quality::Best);
     st.stitch_tiles.sync = true;
     st.fit_requested = true;
     app
@@ -251,44 +262,9 @@ fn stitch_picture(st: &mut AppState, area: Option<BBox>, ppm: f64) -> emb_render
     }
 }
 
-fn save_png(picture: &emb_render::raster::Picture, name: &str) {
-    let path = out_dir().join(name);
-    crate::pictures::write_png(&path, picture.width, picture.height, &picture.rgba).expect("the picture is written");
-    println!("{name}: {} × {}", picture.width, picture.height);
-}
-
-#[test]
-#[ignore = "writes the files of docs/readme; run it by hand in a release build"]
-fn write_readme_pictures() {
-    std::fs::create_dir_all(out_dir()).unwrap();
-    let mut studio = Studio::new();
-
-    // The program: the patch in the 3D view, its top lettering selected.
-    let mut app = program_with(patch());
-    let top = app
-        .state()
-        .doc
-        .design()
-        .objects()
-        .iter()
-        .find(|o| matches!(o.kind, ObjectKind::Lettering(_)))
-        .map(|o| o.id);
-    if let Some(id) = top {
-        app.state().selection.set(id);
-    }
-    let shot = studio.shot(&mut app, WINDOW);
-    shot.picture.save(&out_dir().join("program.png")).unwrap();
-    println!("program.png");
-
-    // A close view of the threads: the start of the top lettering and the
-    // ring.
-    let st = app.state();
-    st.selection.clear();
-    let close = stitch_picture(st, Some(BBox::new(p(-41.0, -40.0), p(-9.0, -14.5))), 20.0);
-    save_png(&close, "close-up.png");
-
-    // The sew-out as an animation: smaller than the animation of the
-    // program (a GIF of shades is large), on the fabric color.
+/// The sew-out of the design of `st` as an animation ([`GIF_PX`],
+/// [`GIF_FRAMES`]) on the fabric color.
+fn sew_out(st: &mut AppState) -> Vec<u8> {
     let design = st.doc.design().clone();
     let plan = st.plan_view().plan.clone();
     let look = emb_render::raster::Look {
@@ -303,9 +279,56 @@ fn write_readme_pictures() {
     );
     let segments = emb_render::segments(&plan.stitches);
     let b = emb_render::picture::area_of(&segments, &emb_render::sheet::picture_areas(&design), 2.0)
-        .expect("the patch has stitches");
+        .expect("the design has stitches");
     let frames = e.sewing(b, GIF_PX / b.width().max(b.height()), &look, Some(FABRIC), GIF_FRAMES);
-    let gif = emb_render::picture::gif(&frames, 110, 2500).unwrap();
+    emb_render::picture::gif(&frames, GIF_FRAME_MS, GIF_LAST_MS).unwrap()
+}
+
+fn save_png(picture: &emb_render::raster::Picture, name: &str) {
+    let path = out_dir().join(name);
+    crate::pictures::write_png(&path, picture.width, picture.height, &picture.rgba).expect("the picture is written");
+    println!("{name}: {} × {}", picture.width, picture.height);
+}
+
+#[test]
+#[ignore = "writes the files of docs/readme; run it by hand in a release build"]
+fn write_readme_pictures() {
+    std::fs::create_dir_all(out_dir()).unwrap();
+    let mut studio = Studio::new();
+
+    // The program: the patch in the 3D view with no object outlines
+    // (View > Artwork), its top lettering selected.
+    let mut app = program_with(patch());
+    app.state().show_thread_look = true;
+    app.state().show_artwork = false;
+    let top = app
+        .state()
+        .doc
+        .design()
+        .objects()
+        .iter()
+        .find(|o| matches!(o.kind, ObjectKind::Lettering(_)))
+        .map(|o| o.id);
+    if let Some(id) = top {
+        app.state().selection.set(id);
+    }
+    // The first frame fits the view to the patch; then the zoom.
+    studio.shot(&mut app, WINDOW);
+    app.state().view.zoom = PROGRAM_ZOOM;
+    app.state().view.center = p(PROGRAM_CENTER.0, PROGRAM_CENTER.1);
+    let shot = studio.shot(&mut app, WINDOW);
+    shot.picture.save(&out_dir().join("program.png")).unwrap();
+    println!("program.png");
+
+    // A close view of the threads: the start of the top lettering and the
+    // ring.
+    let st = app.state();
+    st.selection.clear();
+    let close = stitch_picture(st, Some(BBox::new(p(-41.0, -40.0), p(-9.0, -14.5))), 20.0);
+    save_png(&close, "close-up.png");
+
+    // The sew-out as an animation.
+    let gif = sew_out(st);
     std::fs::write(out_dir().join("sew-out.gif"), &gif).unwrap();
     println!("sew-out.gif: {} KB", gif.len() / 1024);
 
