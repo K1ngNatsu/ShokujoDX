@@ -71,6 +71,7 @@ tag `v<version>` makes a draft release in CI; the owner publishes it.
 | v0.7.0 | 2026-12-07 | P23 (lettering from shapes) with its audit; forty fonts of the packages in the program (108 embroidery fonts, ADR 0185); Convert makes fills, satin columns and lines again as another kind (ADR 0184); the File menu in groups (ADR 0183); touch in the desktop program (ADR 0186); the Machine list in order of brand and name; Alt+V shows hidden objects again. The browser trial has the same work (`trial/browser`, 0faae68: about 55 MB to download). The sew-out of P23 and the owner's check of touch on a Windows touch screen are open |
 | v0.7.1 | 2026-12-09 | All lengths in the units of the program (ADR 0187); the fixes of the audit of 2026-12-08 (length fields, texts in the old units, copies of fonts from older packages, a pen and the touch layout, the dock layout of each side of the screen); the macOS package tries its disk image again when the system is busy. The browser trial has the same work (`trial/browser`, 0fb7cc2: about 55 MB to download) |
 | v0.8.0 | 2026-12-11 | P24 (the reports of 2026-12-09: the 3D view shows the sew-out, Convert to Satin with more columns, Recognize Objects for machine files, the File Changed question) with its audit; the work after it with its audit: Border Trace and closed borders (ADR 0192), the picture tools on logos (small text as lettering, sharp edges, round corners, the fabric color; ADR 0193 to 0209), less travel and fewer trims (ADR 0210 to 0214), Fabric on the View tab. The browser trial has the same work (`trial/browser`, 44c29b3: about 55 MB to download). The testers' new comparison of the same files is open |
+| v0.8.1 | 2026-12-14 | The work after v0.8.0 with its audit ("The work after v0.8.0"): Make Letters Again (ADR 0215), lettering from shapes in the engine and as MCP tools for agents (ADR 0216), Japanese text from shapes (ADR 0217, 0218), lighter satin columns at close rungs (ADR 0219), letters of one column from their nearer end and lines of lettering from shapes back and forth (ADR 0220, 0221), the underlay walks at joints (ADR 0222), the File menu on a narrow screen (ADR 0183 amendment). The browser trial has the same work (`trial/browser`, 83bba65: about 55 MB to download). The macOS build needed three tries for a runner of GitHub |
 
 ## Review of 2026-11-18 and the next phases
 
@@ -232,8 +233,7 @@ column goes over it (it is under the top stitches of its own column).
 ## The work after v0.8.0 (2026-12-12 to 2026-12-14)
 
 The reports of the owner after v0.8.0. All of it is done in software and
-on the main branch, not yet in a release; What is new has it for the
-users.
+released in v0.8.1 (2026-12-14); What is new has it for the users.
 
 - **Make Letters Again** (ADR 0215): lettering from shapes keeps the
   letters of the version that made it; the command makes them with the

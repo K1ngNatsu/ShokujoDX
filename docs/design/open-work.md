@@ -12,15 +12,16 @@ audits). The owner selects the work. Each audit makes this list current.
 The program is done in software for phases P1 to P14, P16, P17 (not
 Milestone 3), P18 and P20 to P24, for Part 2 of P19 (the tutorials and
 lessons) and for touch in the desktop program (ADR 0186). All of it is
-in the release v0.8.0 (2026-12-11): P24 (the reports of 2026-12-09) with
-its audit, and the work after it (Border Trace, picture tools on logos,
-travel; ADR 0192 to 0214) with its audit. The work after v0.8.0 (Make
-Letters Again, lettering from shapes for agents and for Japanese text,
-the File menu on a narrow screen, the spacing of satin columns at close
-rungs and the sew order of letters; ADR 0183 amendment, 0215 to 0222)
-with its audit is on the main branch, not yet in a release, and so is
-the robustness pass of the sketch engine (ADR 0224 to 0229,
-`docs/design/sketch-robustness-plan.md`).
+in the release v0.8.1 (2026-12-14): P24 (the reports of 2026-12-09) and
+the work after it (Border Trace, picture tools on logos, travel; ADR 0192
+to 0214), each with its audit, were in v0.8.0 (2026-12-11), and the work
+after v0.8.0 (Make Letters Again, lettering from shapes for agents and
+for Japanese text, the File menu on a narrow screen, the spacing of
+satin columns at close rungs and the sew order of letters; ADR 0183
+amendment, 0215 to 0222) with its audit is in v0.8.1. The robustness
+pass of the sketch engine (ADR 0224 to 0229,
+`docs/design/sketch-robustness-plan.md`) is on the main branch, not yet
+in a release.
 
 What is open is mostly proof: the checks of the owner, tests with users,
 and tests on other machines and systems. The owner checks the stitches
