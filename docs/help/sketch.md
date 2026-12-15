@@ -2,7 +2,7 @@
 id: sketch
 title: Sketches
 group: design
-keywords: sketch, parametric, constraint, dimension, cad, exact size, line, arc, circle, rectangle, polygon, tangent, parallel, perpendicular, horizontal, vertical, equal, symmetric, fix, construction, fully constrained, free motions, conflict, trim, extend, split, fillet, chamfer, offset, mirror, pattern, relax, snap
+keywords: sketch, parametric, constraint, dimension, cad, exact size, box selection, crossing, line, arc, circle, rectangle, polygon, tangent, parallel, perpendicular, horizontal, vertical, equal, symmetric, fix, construction, fully constrained, free motions, conflict, trim, extend, split, fillet, chamfer, offset, mirror, pattern, relax, snap
 ---
 # Sketches
 
@@ -46,7 +46,10 @@ Each change is one undo step; a drag is one step.
   each command the letter or digit that you want; the tooltip of a button
   shows its key.
 - With Select, a drag of a part of the selection moves all of it. Ctrl+click or Shift+click adds a part to the
-  selection; a drag on an empty place selects the parts in a box.
+  selection; a drag on an empty place selects the parts in a box. Drag
+  the box to the **right**: it selects the parts that are fully in it.
+  Drag the box to the **left** (green and dashed): it also selects the
+  curves and labels that it touches.
 - The part under the pointer lights up before you click, with its
   constraints (also when the marks are off). A constraint under the
   pointer lights up its parts.

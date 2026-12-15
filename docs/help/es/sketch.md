@@ -2,7 +2,7 @@
 id: sketch
 title: Bocetos
 group: design
-keywords: boceto, paramétrico, restricción, cota, cad, tamaño exacto, línea, arco, círculo, rectángulo, polígono, tangente, paralelo, perpendicular, horizontal, vertical, igual, simétrico, fijar, construcción, totalmente restringido, movimientos libres, conflicto, recortar, extender, dividir, redondeo, chaflán, desplazamiento, espejo, patrón, relajar, ajustar
+keywords: boceto, paramétrico, restricción, cota, cad, tamaño exacto, selección con cuadro, cruce, línea, arco, círculo, rectángulo, polígono, tangente, paralelo, perpendicular, horizontal, vertical, igual, simétrico, fijar, construcción, totalmente restringido, movimientos libres, conflicto, recortar, extender, dividir, redondeo, chaflán, desplazamiento, espejo, patrón, relajar, ajustar
 ---
 # Bocetos
 
@@ -48,7 +48,10 @@ Cada cambio es un paso de deshacer; un arrastre es un paso.
   quiera; la información sobre herramientas de un botón muestra su tecla.
 - Con Seleccionar, arrastrar una parte de la selección la mueve entera.
   Ctrl+clic o Mayús+clic añade una parte a la selección; un arrastre en un
-  lugar vacío selecciona las partes dentro de un cuadro.
+  lugar vacío selecciona las partes dentro de un cuadro. Arrastre el
+  cuadro hacia la **derecha**: selecciona las partes que están del todo
+  dentro. Arrastre el cuadro hacia la **izquierda** (verde y
+  discontinuo): también selecciona las curvas y las etiquetas que toca.
 - La parte bajo el puntero se ilumina antes del clic, con sus
   restricciones (también cuando las marcas están desactivadas). Una
   restricción bajo el puntero ilumina sus partes.

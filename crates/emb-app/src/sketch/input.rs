@@ -35,19 +35,40 @@ pub(super) fn pick_at(st: &AppState, map: &ViewMap, pos: Pos2) -> Option<Pick> {
         .map(|(id, _)| Pick::Curve(*id))
 }
 
-/// The parts of the sketch inside screen rectangle `r`: the points, the
-/// curves with all their points inside, and the labels of constraints.
-fn box_picks(obj: &SketchObject, map: &ViewMap, units: crate::workspace::Units, r: Rect) -> Vec<Pick> {
+/// The parts of the sketch in screen rectangle `r`: the points that are
+/// not on a curve, the curves and the labels of constraints. A window box
+/// (`crossing` false) takes the curves and labels that are all inside it;
+/// a crossing box (dragged to the left, `manipulate::is_crossing`) also
+/// takes those that it touches (ADR 0233).
+fn box_picks(obj: &SketchObject, map: &ViewMap, units: crate::workspace::Units, r: Rect, crossing: bool) -> Vec<Pick> {
     let s = obj.sketch();
     let to = |p: Point| map.to_screen(obj.to_design(p));
+    // The box and the curves in screen points, so a turned view is the same.
+    let screen = |p: Point| {
+        let q = map.to_screen(p);
+        Point::new(f64::from(q.x), f64::from(q.y))
+    };
+    let area = emb_geom::BBox::new(
+        Point::new(f64::from(r.min.x), f64::from(r.min.y)),
+        Point::new(f64::from(r.max.x), f64::from(r.max.y)),
+    );
     let tol = (0.25 / map.view.scale()).clamp(0.002, 0.5);
     let mut out: Vec<Pick> = Vec::new();
     for (id, path) in obj.curve_paths() {
-        let all_in = path
-            .flatten(tol)
-            .iter()
-            .all(|pl| pl.points.iter().all(|p| r.contains(map.to_screen(*p))));
-        if all_in {
+        let lines = path.flatten(tol);
+        let taken = if crossing {
+            lines.iter().any(|pl| {
+                pl.points.iter().any(|p| r.contains(map.to_screen(*p)))
+                    || pl
+                        .segments()
+                        .any(|(a, b)| crate::manipulate::segment_touches_box(screen(a), screen(b), &area))
+            })
+        } else {
+            lines
+                .iter()
+                .all(|pl| pl.points.iter().all(|p| r.contains(map.to_screen(*p))))
+        };
+        if taken {
             out.push(Pick::Curve(*id));
         }
     }
@@ -57,7 +78,12 @@ fn box_picks(obj: &SketchObject, map: &ViewMap, units: crate::workspace::Units, 
         }
     }
     for l in labels(obj, map, units) {
-        if r.contains_rect(l.rect) {
+        let taken = if crossing {
+            r.intersects(l.rect)
+        } else {
+            r.contains_rect(l.rect)
+        };
+        if taken {
             out.push(Pick::Constraint(l.id));
         }
     }
@@ -348,7 +374,8 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
                 && let Some(start) = st.sketch.as_mut().and_then(|e| e.boxsel.take())
                 && let Some(end) = response.interact_pointer_pos()
             {
-                let inside = box_picks(&obj, map, st.settings.units, Rect::from_two_pos(start, end));
+                let crossing = crate::manipulate::is_crossing(start, end);
+                let inside = box_picks(&obj, map, st.settings.units, Rect::from_two_pos(start, end), crossing);
                 let e = st.sketch.as_mut().expect("in sketch mode");
                 if !(mods.command || mods.shift) {
                     e.selection.clear();

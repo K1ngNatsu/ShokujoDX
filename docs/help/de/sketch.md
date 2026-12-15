@@ -2,7 +2,7 @@
 id: sketch
 title: Skizzen
 group: design
-keywords: skizze, parametrisch, bedingung, maß, cad, genaue größe, linie, bogen, kreis, rechteck, vieleck, tangential, parallel, rechtwinklig, waagerecht, senkrecht, gleich, symmetrisch, fixieren, konstruktion, vollständig bestimmt, freie bewegungen, konflikt, stutzen, verlängern, teilen, rundung, fase, versatz, spiegeln, muster, entspannen, einrasten
+keywords: skizze, parametrisch, bedingung, maß, cad, genaue größe, rahmenauswahl, kreuzend, linie, bogen, kreis, rechteck, vieleck, tangential, parallel, rechtwinklig, waagerecht, senkrecht, gleich, symmetrisch, fixieren, konstruktion, vollständig bestimmt, freie bewegungen, konflikt, stutzen, verlängern, teilen, rundung, fase, versatz, spiegeln, muster, entspannen, einrasten
 ---
 # Skizzen
 
@@ -53,7 +53,10 @@ Schritt.
 - Mit Auswählen verschiebt das Ziehen eines Teils der Auswahl die ganze
   Auswahl. Strg+Klick oder Umschalt+Klick fügt der Auswahl einen Teil
   hinzu; ein Ziehen an einer leeren Stelle wählt die Teile in einem
-  Rahmen aus.
+  Rahmen aus. Ziehen Sie den Rahmen nach **rechts**: Er wählt die Teile
+  aus, die ganz in ihm sind. Ziehen Sie den Rahmen nach **links** (grün
+  und gestrichelt): Er wählt auch die Kurven und Beschriftungen aus, die
+  er berührt.
 - Der Teil unter dem Zeiger leuchtet vor dem Klick auf, mit seinen
   Bedingungen (auch wenn die Markierungen aus sind). Eine Bedingung unter
   dem Zeiger lässt ihre Teile aufleuchten.

@@ -99,7 +99,7 @@ done, ◐ part, ✗ open (with the milestone or batch that takes it).
 | Modify | A drag of a shape with few constraints keeps the far parts (no line of all the sides) | ✓ (ADR 0230) |
 | Format | Construction curves, driven dimensions | ✓ |
 | Format | Centerline (for diameter dimensions), center point | ✓ (ADR 0073, 0074) |
-| Use | Esc, Delete, right-click menus, double-click to change a value, box selection, hover light | ✓ (ADR 0071) |
+| Use | Esc, Delete, right-click menus, double-click to change a value, box selection (to the left: a crossing box), hover light | ✓ (ADR 0071, 0233) |
 | Use | Keys that choose the commands only in sketch mode, which the user can change | ✓ (ADR 0232) |
 | Use | Drop-down buttons for the kinds of each tool, grouped as Create, Modify, Pattern, Constrain, Format and Exit | ✓ (ADR 0097) |
 | Use | Objects made from a sketch follow it and do not scale or change alone until Break Apart | ✓ (ADR 0097) |

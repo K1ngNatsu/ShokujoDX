@@ -607,9 +607,10 @@ pub fn draw_overlay(painter: &egui::Painter, ui: &egui::Ui, map: &ViewMap, st: &
     if let Some(start) = e.boxsel
         && let Some(now) = ui.ctx().pointer_hover_pos()
     {
-        let r = Rect::from_two_pos(start, now);
-        painter.rect_filled(r, 0.0, accent.gamma_multiply(0.08));
-        painter.rect_stroke(r, 0.0, Stroke::new(1.0, accent), egui::StrokeKind::Middle);
+        // With Select, a box to the left is a crossing box (ADR 0233);
+        // Stretch takes the points in its box in both directions.
+        let crossing = e.tool == SketchTool::Select && crate::manipulate::is_crossing(start, now);
+        crate::manipulate::draw_marquee(painter, start, now, crossing, accent);
     }
     draw_pattern_preview(painter, map, ui, st, obj);
     value_editor(ui, map, st, obj);

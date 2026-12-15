@@ -589,6 +589,73 @@ fn esc_delete_and_the_value_box_work_with_the_keys_of_the_program() {
 }
 
 #[test]
+fn a_box_to_the_left_also_selects_the_curves_that_it_touches() {
+    use eframe::egui::{Modifiers, PointerButton};
+    let mut h = sketching();
+    h.st.set_sketch_tool(SketchTool::Rectangle);
+    let (a, b) = (h.screen(Point::new(-30.0, -20.0)), h.screen(Point::new(30.0, 20.0)));
+    h.click(PointerButton::Primary, a);
+    h.click(PointerButton::Primary, b);
+    assert_eq!(sk(&h).curves.len(), 4);
+    h.st.set_sketch_tool(SketchTool::Select);
+    let curves = |h: &Harness| {
+        let s = sk(h);
+        let mut out: Vec<CurveId> =
+            h.st.sketch
+                .as_ref()
+                .unwrap()
+                .selection
+                .iter()
+                .filter_map(|p| match p {
+                    Pick::Curve(c) => Some(*c),
+                    _ => None,
+                })
+                .collect();
+        out.sort_by_key(|c| s.curves.iter().position(|x| x.id == *c));
+        out
+    };
+    // The two upright sides, left first (the clicks are not exact).
+    let sides = |h: &Harness| {
+        let s = sk(h);
+        let mut up: Vec<(f64, CurveId)> = s
+            .curves
+            .iter()
+            .filter_map(|c| match c.geometry {
+                Geometry::Line { a, b } => {
+                    let (a, b) = (s.point(a).unwrap(), s.point(b).unwrap());
+                    ((a.x - b.x).abs() < 1e-6).then_some((a.x, c.id))
+                }
+                _ => None,
+            })
+            .collect();
+        up.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(up.len(), 2);
+        (up[0].1, up[1].1)
+    };
+    let (left, right) = sides(&h);
+    // A box to the right round the right side: only that side.
+    let (from, to) = (h.screen(Point::new(10.0, -30.0)), h.screen(Point::new(40.0, 30.0)));
+    h.drag(PointerButton::Primary, from, to, Modifiers::NONE);
+    assert_eq!(curves(&h), vec![right]);
+    // The same box to the left: also the top and the bottom, which go
+    // into it; not the left side.
+    h.drag(PointerButton::Primary, to, from, Modifiers::NONE);
+    let got = curves(&h);
+    assert_eq!(got.len(), 3, "{got:?}");
+    assert!(got.contains(&right) && !got.contains(&left));
+    // A box to the left in the middle touches no curve: a curve is a line,
+    // not an area.
+    let (from, to) = (h.screen(Point::new(10.0, -10.0)), h.screen(Point::new(-10.0, 10.0)));
+    h.drag(PointerButton::Primary, from, to, Modifiers::NONE);
+    assert!(curves(&h).is_empty());
+    // Stretch takes the points in its box in both directions.
+    h.st.set_sketch_tool(SketchTool::Stretch);
+    let (from, to) = (h.screen(Point::new(40.0, 30.0)), h.screen(Point::new(10.0, -30.0)));
+    h.drag(PointerButton::Primary, from, to, Modifiers::NONE);
+    assert_eq!(h.st.sketch.as_ref().unwrap().source_points.len(), 2);
+}
+
+#[test]
 fn delete_a_point_with_its_lines_and_the_constraints_of_a_part() {
     let mut h = sketching();
     click_tool(
