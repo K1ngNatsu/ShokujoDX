@@ -706,3 +706,33 @@ fn a_swipe_scrolls_the_tabs_of_a_narrow_window() {
     // A swipe is not a tap on the tab under the finger.
     assert_eq!(r.st.settings.ribbon_tab, RibbonTab::Digitize);
 }
+
+#[test]
+fn each_command_of_the_sketch_tab_can_have_a_key() {
+    // ADR 0232: the Sketch Keys window lists each command of the Sketch
+    // tab (but itself), each id one time, and the defaults are usable.
+    use crate::sketch::keys;
+    for p in RibbonTab::Sketch.panels() {
+        for item in p.items {
+            let cs = match item {
+                Large(c) => std::slice::from_ref(c),
+                Small(cs) | Custom(_, cs) => cs,
+            };
+            for c in cs {
+                let Cmd::Sketch(c) = c else { continue };
+                if *c != SketchCmd::Keys {
+                    assert!(keys::id_of(*c).is_some(), "{c:?} has no key id");
+                }
+            }
+        }
+    }
+    let mut ids = std::collections::BTreeSet::new();
+    for (id, _) in keys::KEYED {
+        assert!(ids.insert(*id), "{id} two times");
+    }
+    for (id, k) in keys::DEFAULTS {
+        assert!(ids.contains(id), "{id}");
+        assert!(keys::parse(k).is_some(), "{k}");
+    }
+    assert!(keys::shadowed(&keys::default_map()).is_empty());
+}

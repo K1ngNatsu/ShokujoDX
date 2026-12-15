@@ -36,6 +36,15 @@ Each change is one undo step; a drag is one step.
 - **Enter** or a right click ends a chain of lines.
 - **Ctrl+A** selects all. **F8** shows the marks of the constraints and
   **F9** hides them (also **Show constraints** in the Properties panel).
+- A letter chooses a command of the Sketch tab, as its button does:
+  **L** Line, **R** Rectangle, **C** Circle, **A** Three-Point Arc,
+  **G** Polygon, **P** Point, **D** Dimension, **H** Horizontal,
+  **V** Vertical, **T** Trim, **E** Extend, **F** Fillet, **O** Offset,
+  **M** Move and **X** Construction. These keys work only in sketch mode,
+  where they come before the keys of the program (out of sketch mode, H
+  and V mirror the selection). **Sketch Keys** (Constrain panel) gives
+  each command the letter or digit that you want; the tooltip of a button
+  shows its key.
 - With Select, a drag of a part of the selection moves all of it. Ctrl+click or Shift+click adds a part to the
   selection; a drag on an empty place selects the parts in a box.
 - The part under the pointer lights up before you click, with its
@@ -300,18 +309,31 @@ other constraints let them.
 
 ## Copy
 
-Select the curves first.
+- **Mirror**: select the curves, click Mirror, then the line to mirror
+  about. Each point of the copy is symmetric to its point (a point on the
+  line is shared), so the copy follows when you change the curves.
+- **Rectangular Pattern** and **Circular Pattern** open a small window.
+  With **Geometry** on, click the curves to copy (a second click takes a
+  curve away; the selected curves are in it at the start). With
+  **Center** on, click the center of a circular pattern: a point, a
+  circle or an arc (its center), or an empty place (a new center point).
+  Then set the **Count** and the **Angle** (**Fitted**: from the first
+  place to the last, 360° all round; **Flip**: clockwise). A rectangular
+  pattern has a count, a spacing and an angle for each of its two
+  directions (**Line**: click a line, and the direction goes along it).
+- A preview shows the copies in purple while you change the values.
+  **OK** or **Enter** makes the pattern in one undo step, **Apply** makes
+  it and keeps the window open for the next one, and **Esc** or
+  **Cancel** closes the window.
 
-- **Mirror**: click Mirror, then the line to mirror about. Each point of
-  the copy is symmetric to its point (a point on the line is shared), so
-  the copy follows when you change the curves.
-- **Rectangular Pattern**: set the columns, the rows and the spacing in
-  the Properties panel, then click **Make Pattern**.
-- **Circular Pattern**: set the copies and the angle (360° all round),
-  then click the center.
-
-The copies of a pattern have the constraints of the curves between them,
-but their places are free.
+With **Associative** on (the default), the copies stay tied to the curves
+that you copied: change or drag them, and the copies follow at their
+angle or spacing. The Properties panel lists the patterns: **Edit** (also
+**Edit Pattern** in the right-click menu of a copy) opens the window
+again to change the count, the angle or the spacing, and **Delete
+Pattern** removes the copies. With Associative off, the copies are free:
+they have the constraints of the curves between them, but not their
+places.
 
 ## Relax
 
@@ -390,3 +412,10 @@ Where the constraints do not let the part go further, it stops at the
 edge, as near to the pointer as they let it be, and the message says
 so. A drag does not turn the shape over: a fillet stays in its corner,
 and a triangle does not become its mirror image.
+
+A shape with few constraints keeps its form while you drag it: the parts
+near the pointer move, and the parts farther away stay where they are
+as far as the constraints let them. A corner of a rectangle moves its two
+sides and the other two stay; a polygon turns and grows round its center;
+a slot keeps its width. So you can pull a shape near to the size that you
+want, then add the dimensions.

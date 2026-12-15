@@ -149,6 +149,12 @@ pub fn handle_keys(ctx: &egui::Context, st: &mut AppState) -> bool {
     if ctx.memory(|m| m.focused()).is_some() {
         return false;
     }
+    // The keys of the commands (ADR 0232): only in sketch mode, before the
+    // keys of the program.
+    let table = keys::table(st.settings.sketch_keys.as_ref());
+    if let Some(c) = keys::take(ctx, &table) {
+        st.run(crate::ribbon::Cmd::Sketch(c), ctx);
+    }
     let (esc, del, enter, all, show, hide) = ctx.input_mut(|i| {
         (
             i.consume_key(Modifiers::NONE, Key::Escape),
@@ -171,7 +177,14 @@ pub fn handle_keys(ctx: &egui::Context, st: &mut AppState) -> bool {
         st.delete_sketch_selection();
     }
     if enter {
-        end_chain(st);
+        // Enter is OK of the pattern window (ADR 0231).
+        if st.sketch.as_ref().is_some_and(|e| e.pattern.is_some()) {
+            if st.apply_pattern() {
+                st.close_pattern();
+            }
+        } else {
+            end_chain(st);
+        }
     }
     if all {
         st.sketch_select_all();
@@ -437,6 +450,15 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
                         }
                     }
                 }
+            }
+        }
+        SketchTool::RectPattern | SketchTool::CircularPattern
+            if st.sketch.as_ref().is_some_and(|e| e.pattern.is_some()) =>
+        {
+            if response.clicked()
+                && let Some(pos) = response.interact_pointer_pos()
+            {
+                st.pattern_click(map, pos);
             }
         }
         SketchTool::RectPattern => {}

@@ -75,7 +75,8 @@ done, ◐ part, ✗ open (with the milestone or batch that takes it).
 | Modify | Fillet; chamfer with one distance, two distances, a distance and an angle | ✓ (ADR 0074) |
 | Modify | Move by a drag (also of a selection) | ✓ (ADR 0072) |
 | Modify | Move, copy, rotate, scale with values; stretch | ✓ (ADR 0073, 0074) |
-| Pattern | Mirror (symmetric), rectangular, circular | ✓; copies that follow the spacing ✗ (a later step) |
+| Pattern | Mirror (symmetric), rectangular, circular | ✓ |
+| Pattern | Copies that follow the source; a small window that picks the curves and the center, with a preview; Edit Pattern | ✓ (ADR 0231) |
 | Constrain | Coincident, collinear, concentric, fix, parallel, perpendicular, horizontal, vertical, tangent, symmetric, equal, midpoint, on curve | ✓ (collinear ADR 0072) |
 | Constrain | Smooth (G2) | ✗ (tangent G1 joints of splines ✓, ADR 0079) |
 | Dimension | One tool for length, distance, angle, radius, diameter, point to line, with a ghost and a click to place it | ✓ (ADR 0072) |
@@ -95,9 +96,11 @@ done, ◐ part, ✗ open (with the milestone or batch that takes it).
 | Show | Free parts at a turning point show free; a tangent off its arc shows violet | ✓ (ADR 0228, 0227) |
 | Modify | A new value keeps the shape (no mirror image, no fillet turned over); a value that only turns it over is refused | ✓ (ADR 0227) |
 | Modify | A drag does not jump to another shape, and stops at the edge of its reach | ✓ (ADR 0229) |
+| Modify | A drag of a shape with few constraints keeps the far parts (no line of all the sides) | ✓ (ADR 0230) |
 | Format | Construction curves, driven dimensions | ✓ |
 | Format | Centerline (for diameter dimensions), center point | ✓ (ADR 0073, 0074) |
 | Use | Esc, Delete, right-click menus, double-click to change a value, box selection, hover light | ✓ (ADR 0071) |
+| Use | Keys that choose the commands only in sketch mode, which the user can change | ✓ (ADR 0232) |
 | Use | Drop-down buttons for the kinds of each tool, grouped as Create, Modify, Pattern, Constrain, Format and Exit | ✓ (ADR 0097) |
 | Use | Objects made from a sketch follow it and do not scale or change alone until Break Apart | ✓ (ADR 0097) |
 

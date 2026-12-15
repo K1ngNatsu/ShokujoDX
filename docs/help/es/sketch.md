@@ -37,6 +37,15 @@ Cada cambio es un paso de deshacer; un arrastre es un paso.
 - **Ctrl+A** selecciona todo. **F8** muestra las marcas de las
   restricciones y **F9** las oculta (también **Mostrar restricciones** en
   el panel Propiedades).
+- Una letra elige un comando de la pestaña Boceto, como su botón: **L**
+  Línea, **R** Rectángulo, **C** Círculo, **A** Arco por tres puntos,
+  **G** Polígono, **P** Punto, **D** Cota, **H** Horizontal, **V**
+  Vertical, **T** Recortar, **E** Extender, **F** Redondeo, **O**
+  Desplazamiento, **M** Mover y **X** Construcción. Estas teclas solo funcionan
+  en el modo boceto, donde van antes que las teclas del programa (fuera
+  del modo boceto, H y V reflejan la selección). **Teclas de boceto**
+  (panel Restringir) da a cada comando la letra o la cifra que usted
+  quiera; la información sobre herramientas de un botón muestra su tecla.
 - Con Seleccionar, arrastrar una parte de la selección la mueve entera.
   Ctrl+clic o Mayús+clic añade una parte a la selección; un arrastre en un
   lugar vacío selecciona las partes dentro de un cuadro.
@@ -323,19 +332,34 @@ tan cerca como lo permiten sus demás restricciones.
 
 ## Copiar
 
-Seleccione primero las curvas.
+- **Espejo**: seleccione las curvas, haga clic en Espejo, y después en la
+  línea respecto a la que se refleja. Cada punto de la copia es simétrico
+  a su punto (un punto sobre la línea se comparte), así la copia sigue
+  cuando cambia las curvas.
+- **Patrón rectangular** y **Patrón circular** abren una ventana pequeña.
+  Con **Geometría** activado, haga clic en las curvas que copiar (un
+  segundo clic quita una curva; las curvas seleccionadas están en ella al
+  principio). Con **Centro** activado, haga clic en el centro de un patrón
+  circular: un punto, un círculo o un arco (su centro), o un lugar vacío
+  (un punto central nuevo). Después defina la **Cantidad** y el
+  **Ángulo** (**Ajustado**: del primer lugar al último, 360° la vuelta
+  entera; **Invertir**: en sentido horario). Un patrón rectangular tiene
+  una cantidad, un espaciado y un ángulo para cada una de sus dos
+  direcciones (**Línea**: haga clic en una línea, y la dirección va a lo
+  largo de ella).
+- Una vista previa muestra las copias en violeta mientras cambia los
+  valores. **Aceptar** o **Intro** crea el patrón en un paso de deshacer,
+  **Aplicar** lo crea y deja la ventana abierta para el siguiente, y
+  **Esc** o **Cancelar** cierra la ventana.
 
-- **Espejo**: haga clic en Espejo, y después en la línea respecto a la que
-  se refleja. Cada punto de la copia es simétrico a su punto (un punto
-  sobre la línea se comparte), así la copia sigue cuando cambia las
-  curvas.
-- **Patrón rectangular**: defina las columnas, las filas y el espaciado en
-  el panel Propiedades, y después haga clic en **Crear patrón**.
-- **Patrón circular**: defina las copias y el ángulo (360° la vuelta
-  entera), y después haga clic en el centro.
-
-Las copias de un patrón tienen las restricciones de las curvas entre
-ellas, pero sus lugares son libres.
+Con **Asociativo** activado (lo predeterminado), las copias quedan unidas
+a las curvas copiadas: cámbielas o arrástrelas, y las copias las siguen
+en su ángulo o espaciado. El panel Propiedades lista los patrones:
+**Editar** (también **Editar patrón** en el menú del clic derecho de una
+copia) abre de nuevo la ventana para cambiar la cantidad, el ángulo o el
+espaciado, y **Eliminar patrón** quita las copias. Con Asociativo
+desactivado, las copias son libres: tienen las restricciones de las curvas
+entre ellas, pero no sus lugares.
 
 ## Relajar
 
@@ -422,3 +446,11 @@ lejos la parte, se detiene en el borde, tan cerca del puntero como lo
 permiten, y el mensaje lo dice. Arrastrar no da la vuelta a la forma: un
 redondeo se queda en su esquina, y un triángulo no se convierte en su
 imagen simétrica.
+
+Una forma con pocas restricciones mantiene su figura mientras la
+arrastra: las partes cerca del puntero se mueven, y las partes más
+lejanas se quedan donde están tanto como lo permiten las restricciones.
+Una esquina de un rectángulo mueve sus dos lados y los otros dos se
+quedan; un polígono gira y crece alrededor de su centro; una ranura
+mantiene su anchura. Así puede llevar una forma cerca del tamaño que
+quiere, y después añadir las cotas.

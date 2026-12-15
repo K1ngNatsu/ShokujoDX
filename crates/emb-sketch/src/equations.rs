@@ -454,6 +454,28 @@ pub(crate) fn equations(s: &Sketch, l: &Layout) -> Vec<Equation> {
                     }),
                 );
             }
+            Constraint::Rotated { a, b, center, deg } => {
+                let (Some(a), Some(b), Some(c)) = (p(a), p(b), p(center)) else {
+                    continue;
+                };
+                let (sn, cs) = math::sin_cos_deg(deg);
+                let vars = [pv(a), pv(b), pv(c)].concat();
+                push(
+                    o,
+                    vars.clone(),
+                    Box::new(move |x| x[b] - x[c] - ((x[a] - x[c]) * cs - (x[a + 1] - x[c + 1]) * sn)),
+                );
+                push(
+                    o,
+                    vars,
+                    Box::new(move |x| x[b + 1] - x[c + 1] - ((x[a] - x[c]) * sn + (x[a + 1] - x[c + 1]) * cs)),
+                );
+            }
+            Constraint::Shifted { a, b, dx, dy } => {
+                let (Some(a), Some(b)) = (p(a), p(b)) else { continue };
+                push(o, vec![a, b], Box::new(move |x| x[b] - x[a] - dx));
+                push(o, vec![a + 1, b + 1], Box::new(move |x| x[b + 1] - x[a + 1] - dy));
+            }
             Constraint::Fix { point, at } => {
                 let Some(q) = p(point) else { continue };
                 push(o, vec![q], Box::new(move |x| x[q] - at.x));

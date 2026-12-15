@@ -1374,8 +1374,9 @@ impl AppState {
             w.undo();
             return;
         }
-        // Sketch mode takes Esc, Delete, Backspace, Enter and Ctrl+A; the
-        // value box of a dimension takes all keys.
+        // Sketch mode takes Esc, Delete, Backspace, Enter, Ctrl+A and the
+        // keys of its commands (ADR 0232); the value box of a dimension takes
+        // all keys.
         if self.sketch.is_some() && crate::sketch::handle_keys(ctx, self) {
             return;
         }
@@ -1944,6 +1945,8 @@ impl EmbApp {
         // The length fields and the texts of lengths use the units of the
         // settings (ADR 0187).
         crate::workspace::set_units(self.state.settings.units);
+        // The keys of sketch mode, for the tooltips and the help (ADR 0232).
+        crate::sketch::keys::publish(&ctx, self.state.settings.sketch_keys.as_ref());
         // The first touch of a finger makes the program a touch screen, also
         // when no canvas shows (ADR 0186). The canvas notes them too, for the
         // tests that draw only a canvas; each pass notes them one time.

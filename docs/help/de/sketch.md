@@ -40,6 +40,16 @@ Schritt.
 - **Strg+A** wählt alles aus. **F8** zeigt die Markierungen der
   Bedingungen, und **F9** blendet sie aus (auch **Bedingungen anzeigen**
   im Bereich Eigenschaften).
+- Ein Buchstabe wählt einen Befehl der Registerkarte Skizze, wie seine
+  Schaltfläche: **L** Linie, **R** Rechteck, **C** Kreis, **A**
+  Dreipunktbogen, **G** Vieleck, **P** Punkt, **D** Maß, **H**
+  Waagerecht, **V** Senkrecht, **T** Stutzen, **E** Verlängern, **F**
+  Rundung, **O** Versatz, **M** Verschieben und **X** Konstruktion. Diese
+  Tasten wirken nur im Skizzenmodus, wo sie den Tasten des Programms
+  vorgehen (außerhalb des Skizzenmodus spiegeln H und V die Auswahl).
+  **Skizzentasten** (Bereich Bedingungen) gibt jedem Befehl den Buchstaben
+  oder die Ziffer, die Sie wollen; der Tooltip einer Schaltfläche zeigt
+  ihre Taste.
 - Mit Auswählen verschiebt das Ziehen eines Teils der Auswahl die ganze
   Auswahl. Strg+Klick oder Umschalt+Klick fügt der Auswahl einen Teil
   hinzu; ein Ziehen an einer leeren Stelle wählt die Teile in einem
@@ -336,19 +346,34 @@ Teile bewegen sich so weit, wie ihre anderen Bedingungen es erlauben.
 
 ## Kopieren
 
-Wählen Sie zuerst die Kurven aus.
+- **Spiegeln**: Wählen Sie die Kurven aus, klicken Sie auf Spiegeln, dann
+  auf die Linie, an der gespiegelt wird. Jeder Punkt der Kopie ist
+  symmetrisch zu seinem Punkt (ein Punkt auf der Linie wird geteilt),
+  darum folgt die Kopie, wenn Sie die Kurven ändern.
+- **Rechteckmuster** und **Kreismuster** öffnen ein kleines Fenster. Mit
+  **Geometrie** klicken Sie die Kurven zum Kopieren (ein zweiter Klick
+  nimmt eine Kurve wieder heraus; die ausgewählten Kurven sind am Anfang
+  darin). Mit **Mitte** klicken Sie die Mitte eines Kreismusters: einen
+  Punkt, einen Kreis oder einen Bogen (seine Mitte) oder eine leere Stelle
+  (ein neuer Mittelpunkt). Dann legen Sie die **Anzahl** und den
+  **Winkel** fest (**Eingepasst**: von der ersten Stelle bis zur letzten,
+  360° ringsum; **Umkehren**: im Uhrzeigersinn). Ein Rechteckmuster hat
+  eine Anzahl, einen Abstand und einen Winkel für jede seiner zwei
+  Richtungen (**Linie**: Klicken Sie eine Linie, und die Richtung geht an
+  ihr entlang).
+- Eine Vorschau zeigt die Kopien in Violett, während Sie die Werte ändern.
+  **OK** oder **Eingabe** erstellt das Muster in einem Rückgängig-Schritt,
+  **Anwenden** erstellt es und lässt das Fenster für das nächste offen,
+  und **Esc** oder **Abbrechen** schließt das Fenster.
 
-- **Spiegeln**: Klicken Sie auf Spiegeln, dann auf die Linie, an der
-  gespiegelt wird. Jeder Punkt der Kopie ist symmetrisch zu seinem Punkt
-  (ein Punkt auf der Linie wird geteilt), darum folgt die Kopie, wenn Sie
-  die Kurven ändern.
-- **Rechteckmuster**: Legen Sie die Spalten, die Zeilen und den Abstand im
-  Bereich Eigenschaften fest, dann klicken Sie auf **Muster erstellen**.
-- **Kreismuster**: Legen Sie die Kopien und den Winkel fest (360° ringsum),
-  dann klicken Sie die Mitte.
-
-Die Kopien eines Musters haben die Bedingungen der Kurven zwischen ihnen,
-aber ihre Stellen sind frei.
+Mit **Assoziativ** (Standard) bleiben die Kopien an die kopierten Kurven
+gebunden: Ändern oder ziehen Sie diese, und die Kopien folgen in ihrem
+Winkel oder Abstand. Der Bereich Eigenschaften listet die Muster auf:
+**Bearbeiten** (auch **Muster bearbeiten** im Rechtsklickmenü einer Kopie)
+öffnet das Fenster wieder, um die Anzahl, den Winkel oder den Abstand zu
+ändern, und **Muster löschen** entfernt die Kopien. Ohne Assoziativ sind
+die Kopien frei: Sie haben die Bedingungen der Kurven zwischen ihnen, aber
+nicht ihre Stellen.
 
 ## Entspannen
 
@@ -442,3 +467,11 @@ weiter lassen, bleibt er am Rand stehen, so nahe am Zeiger, wie sie es
 zulassen, und die Meldung sagt es. Ein Ziehen klappt die Form nicht um:
 Eine Rundung bleibt in ihrer Ecke, und ein Dreieck wird nicht zu seinem
 Spiegelbild.
+
+Eine Form mit wenigen Bedingungen behält ihre Gestalt, während Sie sie
+ziehen: Die Teile nahe am Zeiger bewegen sich, und die Teile weiter weg
+bleiben, wo sie sind, soweit die Bedingungen es zulassen. Eine Ecke eines
+Rechtecks bewegt ihre zwei Seiten, und die anderen zwei bleiben; ein
+Vieleck dreht sich und wächst um seine Mitte; ein Langloch behält seine
+Breite. So können Sie eine Form nahe an die gewünschte Größe ziehen und
+dann die Maße hinzufügen.

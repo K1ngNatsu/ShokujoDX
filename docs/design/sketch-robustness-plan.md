@@ -239,6 +239,22 @@ very small singular value as rank. A looser test would change the
 colors of all sketches; it is not a part of this pass
 (`docs/design/open-work.md`).
 
+## Drags that keep the far parts (2026-12-15)
+
+The owner reported that a drag of a shape with few constraints made its
+sides one line. ADR 0230 keeps the far parts of a drag first. The probe
+after it (200 seeds of 150 commands, release build, 471 s; the patterns
+of ADR 0231 not yet in it): no drag jumped, no value edit turned an
+orientation over, no converged report with an equation that is not
+true, and no failed solve that changed the shape; 131 folds of corners
+that no constraint holds, and 50 value edits refused as folds; 55
+collapses refused; 125 parts shown fixed that a drag moves (the measure
+of the rank, open in `docs/design/open-work.md`). The 2,304 value edits
+of the families all solved with no turn, and the cases are as after the
+second audit. The longest drag was 2 ms (48 ms before). The fuzz test
+takes about 9 s in a debug build (6 s before), and the chain of 200
+lines drags in 12 ms (the limit is 20 ms).
+
 ## Risks
 
 - **Slower value edits.** Steps cost time only when the first solve

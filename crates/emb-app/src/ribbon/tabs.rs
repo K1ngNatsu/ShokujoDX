@@ -294,6 +294,7 @@ pub(super) const SKETCH: &[Panel] = {
                 Small(&[
                     Cmd::Sketch(SketchCmd::AutoDimension),
                     Cmd::Sketch(SketchCmd::Parameters),
+                    Cmd::Sketch(SketchCmd::Keys),
                 ]),
                 Small(&[Cmd::Sketch(SketchCmd::Relax), Cmd::Sketch(SketchCmd::RelaxMode)]),
             ],

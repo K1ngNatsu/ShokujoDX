@@ -31,8 +31,9 @@ fn no<T>(why: &'static str) -> Result<T, EditError> {
 }
 
 /// The messages of refused edits (for the translations).
-pub const MESSAGES: [&str; 32] = [
+pub const MESSAGES: [&str; 34] = [
     "A circle has no ends to extend.",
+    "A circular pattern needs its center point.",
     "A fillet or a chamfer needs a corner of two lines.",
     "A line has no length.",
     "A line of the corner has no length.",
@@ -61,6 +62,7 @@ pub const MESSAGES: [&str; 32] = [
     "The radius is too large for these lines.",
     "The radius must be more than 0.",
     "The scale must be more than 0.",
+    "The sketch has no such pattern.",
     "The spacing must be a distance.",
     "This edit does not take splines yet.",
     "This end joins another curve.",
@@ -1235,7 +1237,7 @@ impl Sketch {
     /// A copy of `curves` with their points moved by `f`, and with the
     /// constraints between them. `turned`: the copy is turned, so the
     /// horizontal and vertical constraints are not copied.
-    fn copy_curves(&mut self, curves: &[CurveId], f: &dyn Fn(Point) -> Point, turned: bool) -> Vec<CurveId> {
+    pub(crate) fn copy_curves(&mut self, curves: &[CurveId], f: &dyn Fn(Point) -> Point, turned: bool) -> Vec<CurveId> {
         self.copy_curves_scaled(curves, f, turned, 1.0)
     }
 
@@ -1310,6 +1312,8 @@ impl Sketch {
                             | Constraint::VerticalDistance { .. }
                     ))
             })
+            // The copies of the copies of a pattern are free (ADR 0231).
+            .filter(|c| !matches!(c, Constraint::Rotated { .. } | Constraint::Shifted { .. }))
             .collect();
         for c in inside {
             let mut c = c.map_ids(|p| pmap[&p], |x| cmap[&x]);

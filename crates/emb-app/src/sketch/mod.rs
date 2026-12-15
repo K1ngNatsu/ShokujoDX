@@ -19,8 +19,9 @@
 //! of the mode, `AppState::edit_sketch`, the tools), `edits` (the edit
 //! tools and the changes of the selection), `constraints` (the constraint
 //! commands and the dimensions), `embroidery` (regions and curves to
-//! embroidery), `params` (the Parameters window), `make` (the geometry of
-//! a draw tool), `input` (keys, picks, clicks and drags), `menu` (the
+//! embroidery), `params` (the Parameters window), `pattern` (the pattern
+//! window, ADR 0231), `keys` (the keys of sketch mode, ADR 0232), `make`
+//! (the geometry of a draw tool), `input` (keys, picks, clicks and drags), `menu` (the
 //! right-click menu), `labels` and `paint` (the drawing on the canvas) and
 //! `panel` (the Properties panel). They see each other through
 //! `use super::*`; an item that more than one file uses is `pub(super)`.
@@ -42,12 +43,14 @@ mod constraints;
 mod edits;
 mod embroidery;
 mod input;
+pub mod keys;
 mod labels;
 mod make;
 mod menu;
 mod paint;
 mod panel;
 mod params;
+mod pattern;
 mod state;
 #[cfg(test)]
 mod tests;
@@ -60,6 +63,7 @@ use menu::*;
 pub use paint::*;
 pub use panel::*;
 pub use params::*;
+pub use pattern::*;
 
 /// A tool of sketch mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -433,6 +437,10 @@ pub struct SketchEdit {
     tab_before: RibbonTab,
     /// The Parameters window (ADR 0078).
     pub params: ParamsUi,
+    /// The pattern window, while it is open (ADR 0231).
+    pub pattern: Option<PatternUi>,
+    /// The Sketch Keys window (ADR 0232).
+    pub keys: keys::KeysUi,
 }
 
 /// The state of the Parameters window: the texts that the user types.
@@ -493,6 +501,8 @@ impl SketchEdit {
             repeats: None,
             tab_before,
             params: ParamsUi::default(),
+            pattern: None,
+            keys: keys::KeysUi::default(),
         }
     }
 

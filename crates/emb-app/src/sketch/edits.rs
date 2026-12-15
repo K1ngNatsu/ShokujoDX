@@ -44,7 +44,7 @@ impl AppState {
     }
 
     /// The message of an edit, and the end of its selection.
-    fn edit_done(&mut self, r: Option<Result<String, EditError>>) {
+    pub(super) fn edit_done(&mut self, r: Option<Result<String, EditError>>) {
         match r {
             Some(Ok(text)) => {
                 self.message = text;
@@ -134,14 +134,6 @@ impl AppState {
                     .map(|r| r.map(|made| fill("Mirror: {} new curves.", &[&made.len()]))),
                 None => Some(Err(EditError::Refused(tr("Click the line to mirror about.")))),
             },
-            SketchTool::CircularPattern => {
-                let center = point.and_then(|p| s.point(p)).unwrap_or(at);
-                let (n, deg) = (v.count as usize, v.angle_deg);
-                self.try_edit_sketch(tr("Circular Pattern"), |sk| {
-                    sk.circular_pattern(&source, center, n, deg)
-                })
-                .map(|r| r.map(|made| fill("Pattern: {} new curves.", &[&made.len()])))
-            }
             t if t.is_transform() => {
                 let at = infer::snap(s, at, tol, &[]).at;
                 self.transform_click(t, at);
@@ -151,9 +143,9 @@ impl AppState {
         };
         let done = matches!(r, Some(Ok(_)));
         self.edit_done(r);
-        // A mirror or a pattern is done; the other tools stay for more clicks.
+        // A mirror is done; the other tools stay for more clicks.
         if done
-            && matches!(tool, SketchTool::Mirror | SketchTool::CircularPattern)
+            && tool == SketchTool::Mirror
             && let Some(e) = &mut self.sketch
         {
             e.tool = SketchTool::Select;
@@ -219,29 +211,6 @@ impl AppState {
                 .chain(e.source_points.iter().map(|p| Pick::Point(*p)))
                 .collect();
         }
-    }
-
-    /// Make Pattern (Rectangular Pattern): the selected curves in columns
-    /// and rows.
-    pub fn rect_pattern(&mut self) {
-        let Some(e) = &self.sketch else { return };
-        let curves: Vec<CurveId> = e
-            .selection
-            .iter()
-            .filter_map(|p| match p {
-                Pick::Curve(c) => Some(*c),
-                _ => None,
-            })
-            .collect();
-        if curves.is_empty() {
-            self.message = tr("Select the curves to copy first.").into();
-            return;
-        }
-        let v = e.values.clone();
-        let r = self.try_edit_sketch(tr("Rectangular Pattern"), |sk| {
-            sk.rect_pattern(&curves, v.cols as usize, v.rows as usize, v.dx_mm, v.dy_mm)
-        });
-        self.edit_done(r.map(|r| r.map(|made| fill("Pattern: {} new curves.", &[&made.len()]))));
     }
 
     /// Relax: removes the constraints that conflict (dimensions first), in

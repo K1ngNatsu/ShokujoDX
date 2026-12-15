@@ -390,6 +390,232 @@ fn patterns_copy_the_shape_and_its_constraints() {
     assert!(s.rect_pattern(&[c], 1, 1, 10.0, 10.0).is_err());
 }
 
+/// A slot-like shape at (20, 0): a line of 10 mm from (15, 0) and a
+/// circle of radius 2 at its end, with a fixed center point at (0, 0).
+fn pattern_source() -> (Sketch, CurveId, CurveId, PointId) {
+    let mut s = Sketch::new();
+    let center = s.add_point(p(0.0, 0.0));
+    s.add_constraint(Constraint::Fix {
+        point: center,
+        at: p(0.0, 0.0),
+    })
+    .unwrap();
+    let (a, b) = (s.add_point(p(15.0, 0.0)), s.add_point(p(25.0, 0.0)));
+    let line = s.add_line_between(a, b).unwrap();
+    let circle = s.add_circle_on(b, 2.0).unwrap();
+    (s, line, circle, center)
+}
+
+fn circular(center: PointId, count: u32, angle_deg: f64) -> PatternSpec {
+    PatternSpec::Circular {
+        center,
+        count,
+        angle_deg,
+        fitted: true,
+    }
+}
+
+#[test]
+fn a_circular_pattern_keeps_its_copies_in_place() {
+    // ADR 0231: each copied point is tied to its point of the source.
+    let (mut s, line, circle, center) = pattern_source();
+    let made = s
+        .add_pattern(&[line, circle], circular(center, 4, 360.0), true)
+        .unwrap();
+    assert_eq!(made.len(), 6);
+    assert_eq!(s.patterns.len(), 1);
+    assert_eq!(s.patterns[0].copies.len(), 3);
+    assert!(s.solve().converged);
+    assert!(s.points.iter().any(|q| near(q.pos, p(0.0, 25.0))));
+    assert!(s.points.iter().any(|q| near(q.pos, p(-25.0, 0.0))));
+    // The source moves: each copy moves with it, turned.
+    let Geometry::Line { b, .. } = s.curve(line).unwrap().geometry else {
+        unreachable!()
+    };
+    s.drag(b, p(30.0, 0.0));
+    assert!(s.untrue().is_empty());
+    assert!(s.points.iter().any(|q| near(q.pos, p(0.0, 30.0))));
+    assert!(s.points.iter().any(|q| near(q.pos, p(-30.0, 0.0))));
+    // The radius of the source circle goes to each copy.
+    let r = s.add_constraint(Constraint::Radius { curve: circle, mm: 3.0 }).unwrap();
+    assert!(s.solve().converged);
+    let radii: Vec<f64> = made.iter().filter_map(|c| s.radius(*c)).collect();
+    assert_eq!(radii.len(), 3);
+    assert!(radii.iter().all(|v| (v - 3.0).abs() < 1e-9), "{radii:?}");
+    // A copy cannot move alone: a drag of a copy moves the source too.
+    let copy_end = s.patterns[0].copies[0]
+        .iter()
+        .find_map(|c| match s.curve(*c).unwrap().geometry {
+            Geometry::Line { b, .. } => Some(b),
+            _ => None,
+        })
+        .unwrap();
+    let to = s.point(copy_end).unwrap() * (35.0 / 30.0);
+    s.drag(copy_end, to);
+    assert!(s.untrue().is_empty());
+    assert!(near(s.point(b).unwrap(), p(35.0, 0.0)), "{:?}", s.point(b));
+    // The source and the fixed center set all the copies but the free
+    // motions of the source itself.
+    s.remove_constraint(r);
+    let free_alone = {
+        let mut t = Sketch::new();
+        let c = t.add_point(p(0.0, 0.0));
+        let (a, b) = (t.add_point(p(15.0, 0.0)), t.add_point(p(25.0, 0.0)));
+        t.add_line_between(a, b).unwrap();
+        t.add_circle_on(b, 2.0).unwrap();
+        t.add_constraint(Constraint::Fix {
+            point: c,
+            at: p(0.0, 0.0),
+        })
+        .unwrap();
+        t.analyze().free
+    };
+    assert_eq!(s.analyze().free, free_alone);
+    assert!(s.analyze().conflicting.is_empty());
+}
+
+#[test]
+fn a_pattern_changes_its_count_and_angle() {
+    let (mut s, line, circle, center) = pattern_source();
+    s.add_pattern(&[line, circle], circular(center, 6, 360.0), true)
+        .unwrap();
+    assert!(s.solve().converged);
+    let ties = |s: &Sketch| {
+        s.constraints
+            .iter()
+            .filter(|c| matches!(c.constraint, Constraint::Rotated { .. }))
+            .count()
+    };
+    assert_eq!(ties(&s), 5 * 2);
+    // Three places on 90°: at 0°, 45° and 90°.
+    let made = s.edit_pattern(0, circular(center, 3, 90.0)).unwrap();
+    assert_eq!(made.len(), 4);
+    assert_eq!(ties(&s), 2 * 2);
+    assert_eq!(s.patterns[0].copies.len(), 2);
+    assert!(s.solve().converged);
+    let h = 25.0 / 2f64.sqrt();
+    assert!(s.points.iter().any(|q| near(q.pos, p(h, h))));
+    assert!(s.points.iter().any(|q| near(q.pos, p(0.0, 25.0))));
+    assert!(!s.points.iter().any(|q| near(q.pos, p(-25.0, 0.0))));
+    // Not fitted: the angle is between two places next to each other.
+    s.edit_pattern(
+        0,
+        PatternSpec::Circular {
+            center,
+            count: 3,
+            angle_deg: 30.0,
+            fitted: false,
+        },
+    )
+    .unwrap();
+    assert!(s.solve().converged);
+    assert!(
+        s.points
+            .iter()
+            .any(|q| near(q.pos, p(25.0 * 0.5, 25.0 * 0.75f64.sqrt())))
+    );
+    // A refused change changes nothing.
+    let before = s.clone();
+    assert!(s.edit_pattern(0, circular(center, 1, 360.0)).is_err());
+    assert_eq!(s, before);
+    assert!(s.edit_pattern(3, circular(center, 4, 360.0)).is_err());
+}
+
+#[test]
+fn a_rectangular_pattern_goes_along_its_directions() {
+    let (mut s, line, circle, _) = pattern_source();
+    let spec = PatternSpec::Rectangular {
+        count: [3, 2],
+        spacing_mm: [40.0, 10.0],
+        dir_deg: [0.0, 90.0],
+        fitted: true,
+    };
+    let made = s.add_pattern(&[line, circle], spec, true).unwrap();
+    assert_eq!(made.len(), 2 * 5);
+    assert!(s.solve().converged);
+    // Fitted: 40 mm from the first column to the last, 20 mm apart.
+    assert!(s.points.iter().any(|q| near(q.pos, p(55.0, 10.0))));
+    assert!(s.points.iter().any(|q| near(q.pos, p(35.0, 0.0))));
+    // The pattern goes with its source.
+    let Geometry::Line { a, .. } = s.curve(line).unwrap().geometry else {
+        unreachable!()
+    };
+    s.drag(a, p(15.0, -5.0));
+    assert!(s.untrue().is_empty());
+    assert!(s.points.iter().any(|q| near(q.pos, p(55.0, 5.0))));
+    // At 30° with no fit.
+    let spec = PatternSpec::Rectangular {
+        count: [2, 1],
+        spacing_mm: [10.0, 0.0],
+        dir_deg: [30.0, 90.0],
+        fitted: false,
+    };
+    let mut t = pattern_source().0;
+    let line = t.curves[0].id;
+    t.add_pattern(&[line], spec, true).unwrap();
+    assert!(t.solve().converged);
+    let d = p(10.0 * 0.75f64.sqrt(), 5.0);
+    assert!(t.points.iter().any(|q| near(q.pos, p(15.0, 0.0) + d)));
+}
+
+#[test]
+fn the_record_of_a_pattern_follows_deletes_and_files() {
+    let (mut s, line, circle, center) = pattern_source();
+    s.add_pattern(&[line, circle], circular(center, 3, 360.0), true)
+        .unwrap();
+    assert!(s.solve().converged);
+    // Through a file.
+    let back: Sketch = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+    assert_eq!(back, s);
+    // A deleted copy curve leaves the pattern.
+    let copy = s.patterns[0].copies[0][0];
+    assert_eq!(s.pattern_of(copy), Some(0));
+    s.remove_curve(copy);
+    assert!(!s.patterns[0].curves().contains(&copy));
+    assert!(s.solve().converged);
+    // Without its source the pattern goes; its copies stay as curves.
+    let n = s.curves.len();
+    s.remove_curve(line);
+    s.remove_curve(circle);
+    assert!(s.patterns.is_empty());
+    assert_eq!(s.curves.len(), n - 2);
+    // Remove Pattern takes the copies and their ties away.
+    let (mut s, line, circle, center) = pattern_source();
+    s.add_pattern(&[line, circle], circular(center, 5, 360.0), true)
+        .unwrap();
+    assert!(s.remove_pattern(0));
+    assert_eq!(s.curves.len(), 2);
+    assert!(
+        s.constraints
+            .iter()
+            .all(|c| !matches!(c.constraint, Constraint::Rotated { .. } | Constraint::Equal { .. }))
+    );
+}
+
+#[test]
+fn a_pattern_that_does_not_keep_makes_free_copies() {
+    let (mut s, line, circle, center) = pattern_source();
+    s.add_constraint(Constraint::Length { line, mm: 10.0 }).unwrap();
+    let made = s
+        .add_pattern(&[line, circle], circular(center, 4, 360.0), false)
+        .unwrap();
+    assert_eq!(made.len(), 6);
+    assert!(s.patterns.is_empty());
+    assert!(
+        s.constraints
+            .iter()
+            .all(|c| !matches!(c.constraint, Constraint::Rotated { .. }))
+    );
+    // Each copy has the length of the source.
+    let lengths = s
+        .constraints
+        .iter()
+        .filter(|c| matches!(c.constraint, Constraint::Length { .. }))
+        .count();
+    assert_eq!(lengths, 4);
+    assert!(s.solve().converged);
+}
+
 #[test]
 fn relax_removes_the_dimensions_that_conflict() {
     let (mut s, l, _, _) = rectangle();

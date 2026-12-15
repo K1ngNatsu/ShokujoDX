@@ -1526,3 +1526,178 @@ fn an_old_collapse_does_not_refuse_a_change_elsewhere() {
     assert!((s.point(c).unwrap().y - s.point(d).unwrap().y).abs() < 1e-9);
     assert!((s.point(a).unwrap().distance(s.point(b).unwrap()) - 10.0).abs() < 1e-9);
 }
+
+// Drags of shapes that the constraints leave free (ADR 0230).
+
+/// A drag in `frames` moves of the pointer, as the program sends them.
+fn drag_in_frames(s: &mut Sketch, pts: &[PointId], delta: Point, frames: usize) {
+    let start: Vec<(PointId, Point)> = pts.iter().map(|q| (*q, s.point(*q).unwrap())).collect();
+    for f in 1..=frames {
+        let t = f as f64 / frames as f64;
+        let moves: Vec<(PointId, Point)> = start.iter().map(|(q, at)| (*q, *at + delta * t)).collect();
+        s.drag_points(&moves);
+    }
+}
+
+fn line_dir(s: &Sketch, l: CurveId) -> Point {
+    let Some(Geometry::Line { a, b }) = s.curve(l).map(|c| c.geometry) else {
+        panic!("not a line")
+    };
+    s.point(b).unwrap() - s.point(a).unwrap()
+}
+
+/// The angle between two directions, degrees.
+fn turn_deg(a: Point, b: Point) -> f64 {
+    emb_geom::math::atan2(a.cross(b), a.dot(b)).to_degrees().abs()
+}
+
+/// A rectangle at an angle with no size: perpendicular and parallel
+/// sides, as the Three-Point Rectangle tool makes it.
+fn loose_rectangle() -> (Sketch, [PointId; 4], [CurveId; 4]) {
+    let mut s = Sketch::new();
+    let c = [p(0.0, 0.0), p(40.0, 20.0), p(28.0, 44.0), p(-12.0, 24.0)].map(|q| s.add_point(q));
+    let l = [0, 1, 2, 3].map(|i| s.add_line_between(c[i], c[(i + 1) % 4]).unwrap());
+    s.add_constraint(Constraint::Perpendicular { a: l[0], b: l[1] })
+        .unwrap();
+    s.add_constraint(Constraint::Parallel { a: l[0], b: l[2] }).unwrap();
+    s.add_constraint(Constraint::Parallel { a: l[1], b: l[3] }).unwrap();
+    (s, c, l)
+}
+
+#[test]
+fn a_corner_of_a_loose_rectangle_drags_its_two_sides() {
+    // Before ADR 0230 the drag moved all the points a little: the
+    // rectangle turned and became thin (sides of 2.8 mm).
+    let (s0, c, l) = loose_rectangle();
+    for (k, delta) in [
+        (1, p(-30.0, 20.0)),
+        (2, p(-8.0, -6.0)),
+        (0, p(-8.0, 10.0)),
+        (3, p(10.0, 25.0)),
+    ] {
+        let mut s = s0.clone();
+        drag_in_frames(&mut s, &[c[k]], delta, 20);
+        let opposite = c[(k + 2) % 4];
+        assert!(
+            near(s.point(opposite).unwrap(), s0.point(opposite).unwrap()),
+            "{k}: {s:?}"
+        );
+        assert!(turn_deg(line_dir(&s0, l[0]), line_dir(&s, l[0])) < 1e-6, "{k}");
+        assert!(near(s.point(c[k]).unwrap(), s0.point(c[k]).unwrap() + delta));
+        assert!(s.untrue().is_empty());
+    }
+}
+
+#[test]
+fn a_rectangle_from_its_center_grows_round_its_center() {
+    // The Three-Point Center Rectangle: a construction diagonal with the
+    // center at its middle, and the other diagonal with no constraint.
+    let mut s = Sketch::new();
+    let (sn, cs) = (0.5_f64, 0.75_f64.sqrt());
+    let c = [p(20.0, 10.0), p(-20.0, 10.0), p(-20.0, -10.0), p(20.0, -10.0)]
+        .map(|q| s.add_point(p(q.x * cs - q.y * sn, q.x * sn + q.y * cs)));
+    let l = [0, 1, 2, 3].map(|i| s.add_line_between(c[i], c[(i + 1) % 4]).unwrap());
+    s.add_constraint(Constraint::Perpendicular { a: l[0], b: l[1] })
+        .unwrap();
+    s.add_constraint(Constraint::Parallel { a: l[0], b: l[2] }).unwrap();
+    s.add_constraint(Constraint::Parallel { a: l[1], b: l[3] }).unwrap();
+    let center = s.add_point(p(0.0, 0.0));
+    let d = s.add_line_between(c[0], c[2]).unwrap();
+    s.set_construction(d, true);
+    s.add_constraint(Constraint::Midpoint { point: center, line: d })
+        .unwrap();
+    let d2 = s.add_line_between(c[1], c[3]).unwrap();
+    s.set_construction(d2, true);
+    let s0 = s.clone();
+    drag_in_frames(&mut s, &[c[0]], p(15.0, 10.0), 20);
+    assert!(near(s.point(center).unwrap(), p(0.0, 0.0)));
+    assert!(turn_deg(line_dir(&s0, l[0]), line_dir(&s, l[0])) < 1e-6);
+    assert!(near(s.point(c[2]).unwrap(), s.point(c[0]).unwrap() * -1.0));
+    assert!(s.untrue().is_empty());
+}
+
+#[test]
+fn a_polygon_turns_and_grows_round_its_center() {
+    // Six corners on a construction circle, the sides equal (the Polygon
+    // tool). Before ADR 0230 a drag could fold the sides back and forth.
+    let mut s = Sketch::new();
+    let ids: Vec<PointId> = (0..6)
+        .map(|i| {
+            let a = std::f64::consts::TAU * i as f64 / 6.0 + 0.24;
+            s.add_point(p(20.0 * a.cos(), 20.0 * a.sin()))
+        })
+        .collect();
+    let lines: Vec<CurveId> = (0..6)
+        .map(|i| s.add_line_between(ids[i], ids[(i + 1) % 6]).unwrap())
+        .collect();
+    let center = s.add_point(p(0.0, 0.0));
+    let ring = s.add_circle_on(center, 20.0).unwrap();
+    s.set_construction(ring, true);
+    for q in &ids {
+        s.add_constraint(Constraint::OnCurve { point: *q, curve: ring })
+            .unwrap();
+    }
+    for w in lines.windows(2) {
+        s.add_constraint(Constraint::Equal { a: w[0], b: w[1] }).unwrap();
+    }
+    let s0 = s.clone();
+    for (k, delta) in [(0, p(-30.0, 20.0)), (2, p(15.0, 10.0)), (4, p(10.0, 25.0))] {
+        let mut s = s0.clone();
+        drag_in_frames(&mut s, &[ids[k]], delta, 20);
+        assert!(near(s.point(center).unwrap(), p(0.0, 0.0)), "{k}");
+        let r = s.point(ids[k]).unwrap().length();
+        for i in 0..6 {
+            // A regular hexagon: each side is the radius.
+            let (a, b) = (s.point(ids[i]).unwrap(), s.point(ids[(i + 1) % 6]).unwrap());
+            assert!((a.distance(b) - r).abs() < 1e-6, "{k}: side {i}");
+            assert!(a.cross(b) > 0.0, "{k}: side {i} turned back");
+        }
+    }
+}
+
+#[test]
+fn a_slot_dragged_at_one_end_keeps_its_width() {
+    // Two half circles of the same radius and two lines that touch them.
+    let mut s = Sketch::new();
+    let (a, b) = (s.add_point(p(0.0, 0.0)), s.add_point(p(40.0, 0.0)));
+    let q = [p(0.0, 8.0), p(40.0, 8.0), p(40.0, -8.0), p(0.0, -8.0)].map(|v| s.add_point(v));
+    let top = s.add_line_between(q[0], q[1]).unwrap();
+    let bottom = s.add_line_between(q[2], q[3]).unwrap();
+    let end_b = s.add_arc_between(b, q[2], q[1], 8.0).unwrap();
+    let end_a = s.add_arc_between(a, q[0], q[3], 8.0).unwrap();
+    for (l, arc) in [(top, end_a), (top, end_b), (bottom, end_a), (bottom, end_b)] {
+        s.add_constraint(Constraint::Tangent {
+            a: l,
+            b: arc,
+            inside: false,
+        })
+        .unwrap();
+    }
+    s.add_constraint(Constraint::Equal { a: end_a, b: end_b }).unwrap();
+    drag_in_frames(&mut s, &[b], p(-10.0, 25.0), 20);
+    let radius = |c: CurveId| match s.curve(c).unwrap().geometry {
+        Geometry::Arc { radius, .. } => radius,
+        _ => unreachable!(),
+    };
+    assert!((radius(end_a) - 8.0).abs() < 1e-6 && (radius(end_b) - 8.0).abs() < 1e-6);
+    assert!(near(s.point(a).unwrap(), p(0.0, 0.0)));
+    assert!(near(s.point(b).unwrap(), p(30.0, 25.0)));
+    assert!(s.untrue().is_empty());
+}
+
+#[test]
+fn a_free_point_moves_alone() {
+    // A triangle with no constraints: only the dragged corner moves, and a
+    // line dragged by its middle moves only its two ends.
+    let mut s = Sketch::new();
+    let c = [p(0.0, 0.0), p(40.0, 5.0), p(15.0, 35.0)].map(|q| s.add_point(q));
+    let l = [0, 1, 2].map(|i| s.add_line_between(c[i], c[(i + 1) % 3]).unwrap());
+    let s0 = s.clone();
+    drag_in_frames(&mut s, &[c[1]], p(10.0, 10.0), 10);
+    assert!(near(s.point(c[1]).unwrap(), p(50.0, 15.0)));
+    assert!(near(s.point(c[0]).unwrap(), p(0.0, 0.0)) && near(s.point(c[2]).unwrap(), p(15.0, 35.0)));
+    let mut s = s0.clone();
+    drag_in_frames(&mut s, &[c[0], c[1]], p(0.0, -10.0), 10);
+    assert!(near(s.point(c[2]).unwrap(), p(15.0, 35.0)));
+    assert_eq!(line_dir(&s, l[0]), line_dir(&s0, l[0]));
+}

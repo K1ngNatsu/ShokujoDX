@@ -21,6 +21,8 @@ pub enum SketchCmd {
     AutoDimension,
     /// The Parameters window (ADR 0078).
     Parameters,
+    /// The Sketch Keys window (ADR 0232).
+    Keys,
 }
 
 /// Icon, name and help text of a command of the Sketch tab.
@@ -68,6 +70,11 @@ pub(super) fn sketch_meta(c: SketchCmd) -> (Icon, &'static str, &'static str) {
             tr(
                 "Named values (for example width = 80 mm) and expressions (border = width / 20) that the dimensions use.",
             ),
+        ),
+        SketchCmd::Keys => (
+            g(ph::KEYBOARD),
+            tr("Sketch Keys"),
+            tr("Choose a letter or a digit for each command of sketch mode. These keys work only in sketch mode."),
         ),
         SketchCmd::AutoDimension => (
             g(ph::MAGIC_WAND),
@@ -161,12 +168,16 @@ pub(super) fn sketch_meta(c: SketchCmd) -> (Icon, &'static str, &'static str) {
             T::RectPattern => (
                 g(ph::GRID_FOUR),
                 tr("Rectangular Pattern"),
-                tr("Copy the selected curves in columns and rows (set them in the Properties panel)."),
+                tr(
+                    "Copy curves in columns and rows. A window opens: pick the curves, set the counts, spacings and directions; the preview shows the copies.",
+                ),
             ),
             T::CircularPattern => (
                 g(ph::ARROWS_CLOCKWISE),
                 tr("Circular Pattern"),
-                tr("Select the curves, click Circular Pattern, then click the center: copies round it."),
+                tr(
+                    "Copy curves round a center. A window opens: pick the curves and the center, set the count and the angle; the preview shows the copies.",
+                ),
             ),
             T::Select => (
                 g(ph::CURSOR),
@@ -2409,6 +2420,8 @@ impl Cmd {
             Cmd::SelectPrev => return Some("Shift+Tab".into()),
             Cmd::ZoomIn => return Some("+".into()),
             Cmd::ZoomOut => return Some("-".into()),
+            // Only in sketch mode (ADR 0232).
+            Cmd::Sketch(c) => return crate::sketch::keys::key_of(ctx, c).map(|k| k.name().to_string()),
             _ => return None,
         };
         Some(ctx.format_shortcut(&s))

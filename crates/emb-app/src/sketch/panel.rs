@@ -195,6 +195,7 @@ pub fn edit_panel(ui: &mut egui::Ui, st: &mut AppState) {
             e.polygon_sides = sides;
         }
     });
+    patterns_ui(ui, st, s);
     ui.separator();
     ui.strong(tr("Constraints"));
     let mut remove = None;
@@ -204,7 +205,13 @@ pub fn edit_panel(ui: &mut egui::Ui, st: &mut AppState) {
     // with; gray: it repeats others, which its tooltip names (ADR 0226).
     let refused = st.refused_constraints();
     egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
-        for c in &s.constraints {
+        // The ties of the points of a pattern are in the list of the
+        // patterns (ADR 0231).
+        for c in s
+            .constraints
+            .iter()
+            .filter(|c| !matches!(c.constraint, Constraint::Rotated { .. } | Constraint::Shifted { .. }))
+        {
             ui.horizontal(|ui| {
                 let red = a.conflicting.contains(&c.id) || refused.contains(&c.id);
                 let gray = !red && a.redundant.contains(&c.id);
@@ -251,14 +258,67 @@ pub fn edit_panel(ui: &mut egui::Ui, st: &mut AppState) {
     }
 }
 
+/// The patterns of the open sketch (ADR 0231): one row each, with Edit
+/// Pattern and Delete Pattern.
+fn patterns_ui(ui: &mut egui::Ui, st: &mut AppState, s: &Sketch) {
+    if s.patterns.is_empty() {
+        return;
+    }
+    ui.separator();
+    ui.strong(tr("Patterns"));
+    let mut edit = None;
+    let mut delete = None;
+    let mut select = None;
+    for (i, p) in s.patterns.iter().enumerate() {
+        ui.horizontal(|ui| {
+            let text = match p.spec {
+                emb_sketch::PatternSpec::Circular { count, angle_deg, .. } => fill(
+                    "Circular: {} places, {}°",
+                    &[&count, &format!("{:.1}", angle_deg.abs())],
+                ),
+                emb_sketch::PatternSpec::Rectangular { count, .. } => {
+                    fill("Rectangular: {} × {} places", &[&count[0], &count[1]])
+                }
+            };
+            if ui
+                .selectable_label(false, text)
+                .on_hover_text(tr("Click to select its curves."))
+                .clicked()
+            {
+                select = Some(i);
+            }
+            if ui.small_button(tr("Edit")).clicked() {
+                edit = Some(i);
+            }
+            if crate::a11y::named(ui.small_button(egui_phosphor::regular::X), tr("Delete Pattern"))
+                .on_hover_text(tr("Delete the copies of the pattern. The source stays."))
+                .clicked()
+            {
+                delete = Some(i);
+            }
+        });
+    }
+    if let Some(i) = select
+        && let Some(e) = &mut st.sketch
+        && let Some(p) = s.patterns.get(i)
+    {
+        e.selection = p.curves().into_iter().map(Pick::Curve).collect();
+    }
+    if let Some(i) = edit {
+        st.edit_sketch_pattern(i);
+    }
+    if let Some(i) = delete {
+        st.delete_sketch_pattern(i);
+    }
+}
+
 /// The values of the edit tool that is on (fillet radius, chamfer and
-/// offset distance, pattern).
+/// offset distance, move, rotate and scale).
 fn edit_values(ui: &mut egui::Ui, st: &mut AppState) {
     let Some(e) = &st.sketch else { return };
     let (tool, mut v) = (e.tool, e.values.clone());
     let units = st.settings.units;
     let max = emb_sketch::MAX_MM;
-    let mut make_pattern = false;
     let mut motion: Option<Motion> = None;
     let row = |ui: &mut egui::Ui, label: &str, f: &mut dyn FnMut(&mut egui::Ui)| {
         ui.horizontal(|ui| {
@@ -310,29 +370,6 @@ fn edit_values(ui: &mut egui::Ui, st: &mut AppState) {
                 "Positive: outside of a closed shape, else on the left. Negative: the other side.",
             ));
         }
-        SketchTool::RectPattern => {
-            row(ui, tr("Number of columns"), &mut |ui| {
-                ui.add(crate::workspace::drag(&mut v.cols).range(1..=100));
-            });
-            row(ui, tr("Number of rows"), &mut |ui| {
-                ui.add(crate::workspace::drag(&mut v.rows).range(1..=100));
-            });
-            row(ui, tr("Column spacing"), &mut |ui| {
-                crate::workspace::length_value(ui, &mut v.dx_mm, units, -max, max);
-            });
-            row(ui, tr("Row spacing"), &mut |ui| {
-                crate::workspace::length_value(ui, &mut v.dy_mm, units, -max, max);
-            });
-            make_pattern = ui.button(tr("Make Pattern")).clicked();
-        }
-        SketchTool::CircularPattern => {
-            row(ui, tr("Copies"), &mut |ui| {
-                ui.add(crate::workspace::drag(&mut v.count).range(2..=400));
-            });
-            row(ui, tr("Angle"), &mut |ui| {
-                ui.add(crate::workspace::drag(&mut v.angle_deg).range(1.0..=360.0).suffix("°"));
-            });
-        }
         SketchTool::Move | SketchTool::Copy => {
             ui.weak(tr("Click a base point, then where it goes. Or move by these values:"));
             row(ui, "X", &mut |ui| {
@@ -369,9 +406,6 @@ fn edit_values(ui: &mut egui::Ui, st: &mut AppState) {
     }
     if let Some(e) = &mut st.sketch {
         e.values = v;
-    }
-    if make_pattern {
-        st.rect_pattern();
     }
     if let Some(m) = motion {
         st.apply_motion(tool, m, tool == SketchTool::Copy);

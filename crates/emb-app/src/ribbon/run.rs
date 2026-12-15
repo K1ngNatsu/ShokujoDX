@@ -240,6 +240,7 @@ impl AppState {
             Cmd::Sketch(SketchCmd::Construction) => self.sketch.as_ref().is_some_and(|e| e.construction),
             Cmd::Sketch(SketchCmd::RelaxMode) => self.sketch.as_ref().is_some_and(|e| e.relax_mode),
             Cmd::Sketch(SketchCmd::Parameters) => self.sketch.as_ref().is_some_and(|e| e.params.open),
+            Cmd::Sketch(SketchCmd::Keys) => self.sketch.as_ref().is_some_and(|e| e.keys.open),
             Cmd::DrawSplit => self.hoopings_ui.drawing.is_some(),
             Cmd::Compare3d => self.comparing_3d(),
             Cmd::PreviewHoopings => self.hoopings_ui.preview,
@@ -651,6 +652,7 @@ impl AppState {
             Cmd::Sketch(SketchCmd::CenterPoint) => self.toggle_center_point(),
             Cmd::Sketch(SketchCmd::AutoDimension) => self.auto_dimension(),
             Cmd::Sketch(SketchCmd::Parameters) => self.toggle_parameters(),
+            Cmd::Sketch(SketchCmd::Keys) => self.toggle_sketch_keys(),
             Cmd::Sketch(SketchCmd::RelaxMode) => {
                 if let Some(e) = &mut self.sketch {
                     e.relax_mode = !e.relax_mode;

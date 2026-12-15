@@ -272,8 +272,14 @@ impl AppState {
                 self.offset_curves(&curves);
                 return;
             }
-            SketchTool::Mirror | SketchTool::CircularPattern if curves.is_empty() => {
+            SketchTool::Mirror if curves.is_empty() => {
                 self.message = tr("Select the curves to copy first.").into();
+                return;
+            }
+            // The pattern window (ADR 0231).
+            SketchTool::RectPattern | SketchTool::CircularPattern => {
+                self.sketch_clear_work();
+                self.open_pattern(tool == SketchTool::CircularPattern, curves);
                 return;
             }
             t if t.is_transform() && sel.iter().all(|p| matches!(p, Pick::Constraint(_))) => {
@@ -286,7 +292,8 @@ impl AppState {
             e.tool = tool;
             e.clicks.clear();
             e.picks.clear();
-            if matches!(tool, SketchTool::Mirror | SketchTool::CircularPattern) || tool.is_transform() {
+            e.pattern = None;
+            if tool == SketchTool::Mirror || tool.is_transform() {
                 e.source = curves;
                 e.source_points = sel
                     .iter()
@@ -303,6 +310,10 @@ impl AppState {
     /// Select, clears the selection.
     pub fn sketch_escape(&mut self) {
         self.sketch_clear_work();
+        if self.sketch.as_ref().is_some_and(|e| e.pattern.is_some()) {
+            self.close_pattern();
+            return;
+        }
         let Some(e) = &mut self.sketch else { return };
         if e.tool != SketchTool::Select {
             e.tool = SketchTool::Select;
@@ -500,8 +511,7 @@ impl AppState {
                 tr("Click a curve: it and the curves joined to it get a copy at the distance of the Properties panel.")
             }
             SketchTool::Mirror => tr("Click the line to mirror about."),
-            SketchTool::RectPattern => tr("Select the curves, set the columns and rows, then click Make Pattern."),
-            SketchTool::CircularPattern => tr("Click the center of the pattern."),
+            SketchTool::RectPattern | SketchTool::CircularPattern => self.pattern_prompt(),
             SketchTool::Move | SketchTool::Copy if clicks == 0 => tr("Click the base point."),
             SketchTool::Move | SketchTool::Copy => tr("Click where the base point goes."),
             SketchTool::Rotate => tr("Click the center of the turn."),

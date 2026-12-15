@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use emb_geom::Point;
 
+use crate::drag::{Keep, frozen, keep_equations};
 use crate::equations::{Equation, Layout, Var, equations};
 use crate::linalg::{RowBasis, sparse_cholesky_solve};
 use crate::{ConstraintId, CurveId, Geometry, PointId, Sketch};
@@ -145,11 +146,16 @@ fn nearby(eqs: &[Equation], eq_ids: &[usize], vars: &[usize], x: &[f64], basis: 
 /// Solves `s` with the points `moves` held at their places (a fix for
 /// each, for this solve only), from the sketch as it is.
 fn held_solve(s: &mut Sketch, moves: &[(PointId, Point)], stall: Stall) -> SolveReport {
+    held_keeping(s, moves, stall, &[])
+}
+
+/// As `held_solve`, with the parts `keep` kept (a drag, ADR 0230).
+fn held_keeping(s: &mut Sketch, moves: &[(PointId, Point)], stall: Stall, keep: &[Keep]) -> SolveReport {
     let (n, next) = (s.constraints.len(), s.next_id);
     for &(point, to) in moves {
         let _ = s.add_constraint(crate::Constraint::Fix { point, at: to });
     }
-    let mut r = s.solve_from(&[], moves, stall);
+    let mut r = s.solve_keeping(&[], moves, stall, keep);
     s.constraints.truncate(n);
     s.next_id = next;
     // The fixes of the hold are not constraints of the sketch.
@@ -634,17 +640,26 @@ impl Sketch {
         }
         let start = self.clone();
         // The whole move in one solve, with the points held there; it is
-        // kept if it solves and turns nothing over (ADR 0229).
+        // kept if it solves and turns nothing over (ADR 0229). The parts
+        // far from the moved points stay first, then fewer of them, then
+        // none (ADR 0230).
         let mut checks = crate::drag::DragChecks::of(&start);
-        let mut whole = start.clone();
-        let r = held_solve(&mut whole, &moves, STALL);
-        let held_at = |s: &mut Sketch, m: &[(PointId, Point)]| held_solve(s, m, DRAG_STEP);
-        if checks.hold(&whole, &r)
-            && crate::drag::at_places(&whole, &moves)
-            && checks.continuous(&start, &whole, &moves, &held_at, true)
-        {
-            *self = whole;
-            return r;
+        let held: Vec<PointId> = moves.iter().map(|(p, _)| *p).collect();
+        let levels = crate::drag::keep_levels(&start, &held);
+        for keep in levels.iter().map(Vec::as_slice).chain([&[][..]]) {
+            let mut whole = start.clone();
+            // A level that keeps parts is a trial: it stops soon when it
+            // does not solve.
+            let stall = if keep.is_empty() { STALL } else { DRAG_STEP };
+            let r = held_keeping(&mut whole, &moves, stall, keep);
+            let held_at = |s: &mut Sketch, m: &[(PointId, Point)]| held_keeping(s, m, DRAG_STEP, keep);
+            if checks.hold(&whole, &r)
+                && crate::drag::at_places(&whole, &moves)
+                && checks.continuous(&start, &whole, &moves, &held_at, true)
+            {
+                *self = whole;
+                return r;
+            }
         }
         // Else in steps along the move, then toward the pointer.
         // A step that cannot be stops sooner (ADR 0229).
@@ -714,6 +729,18 @@ impl Sketch {
     /// sketch before the move (ADR 0229); a group that fails gets back the
     /// values from before the move.
     fn solve_from(&mut self, heavy: &[PointId], to: &[(PointId, Point)], stall: Stall) -> SolveReport {
+        self.solve_keeping(heavy, to, stall, &[])
+    }
+
+    /// As `solve_from`, with the equations of the keeps `keep` of a drag
+    /// (ADR 0230).
+    fn solve_keeping(
+        &mut self,
+        heavy: &[PointId],
+        to: &[(PointId, Point)],
+        stall: Stall,
+        keep: &[Keep],
+    ) -> SolveReport {
         let mut layout = Layout::of(self);
         let start = layout.x.clone();
         let mut x = start.clone();
@@ -741,7 +768,36 @@ impl Sketch {
                 }
             }
         }
-        let eqs = equations(self, &layout);
+        // The variables that the keeps hold are not variables of this
+        // solve (ADR 0230): an equation of only such variables must be
+        // true, else the keeps do not let the sketch solve.
+        let held = frozen(keep, &layout);
+        for (v, at) in &held {
+            x[*v] = *at;
+        }
+        let prepared = |mut eqs: Vec<Equation>, l: &Layout, x: &[f64]| -> Option<Vec<Equation>> {
+            eqs.extend(keep_equations(keep, l));
+            if held.is_empty() {
+                return Some(eqs);
+            }
+            let mut out = Vec::with_capacity(eqs.len());
+            for mut e in eqs {
+                e.vars.retain(|v| !held.contains_key(v));
+                if !e.vars.is_empty() {
+                    out.push(e);
+                } else if is_untrue((e.f)(x)) {
+                    return None;
+                }
+            }
+            Some(out)
+        };
+        let Some(eqs) = prepared(equations(self, &layout), &layout, &x) else {
+            return SolveReport {
+                converged: false,
+                restored: true,
+                ..SolveReport::solved()
+            };
+        };
         let heavy_vars: Vec<usize> = heavy
             .iter()
             .filter_map(|p| layout.point(*p))
@@ -798,7 +854,7 @@ impl Sketch {
         let mut again = self.clone();
         layout.write_back(&x, &mut again);
         let at = Layout::of(&again);
-        let fresh = equations(&again, &at);
+        let fresh = prepared(equations(&again, &at), &at, &x).unwrap_or_default();
         if at.vars == layout.vars && fresh.len() == eqs.len() && fresh.iter().zip(&eqs).all(|(a, b)| a.owner == b.owner)
         {
             for (eq_ids, vars) in &all {

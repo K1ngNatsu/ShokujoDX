@@ -68,7 +68,7 @@ fn draw_centerline(painter: &egui::Painter, map: &ViewMap, path: &emb_geom::Path
     }
 }
 
-fn draw_path(painter: &egui::Painter, map: &ViewMap, path: &emb_geom::Path, stroke: Stroke, dashed: bool) {
+pub(super) fn draw_path(painter: &egui::Painter, map: &ViewMap, path: &emb_geom::Path, stroke: Stroke, dashed: bool) {
     let tol = (0.25 / map.view.scale()).clamp(0.002, 0.5);
     for pl in path.flatten(tol) {
         let mut pts: Vec<Pos2> = pl.points.iter().map(|p| map.to_screen(*p)).collect();
@@ -611,6 +611,9 @@ pub fn draw_overlay(painter: &egui::Painter, ui: &egui::Ui, map: &ViewMap, st: &
         painter.rect_filled(r, 0.0, accent.gamma_multiply(0.08));
         painter.rect_stroke(r, 0.0, Stroke::new(1.0, accent), egui::StrokeKind::Middle);
     }
+    draw_pattern_preview(painter, map, ui, st, obj);
     value_editor(ui, map, st, obj);
     parameters_window(ui.ctx(), st);
+    pattern_window(ui.ctx(), st);
+    keys::keys_window(ui.ctx(), st);
 }

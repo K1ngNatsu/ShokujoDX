@@ -640,10 +640,34 @@ fn run(s: &mut Sketch, cmd: Cmd, r: &mut Rng) -> Option<()> {
             if s.curves.len() + 2 * list.len() > MAX_CURVES {
                 return None;
             }
-            if r.chance(0.5) {
-                s.rect_pattern(&list, 2, 1, r.f(-30.0, 30.0), r.f(-30.0, 30.0)).ok()?;
-            } else {
-                s.circular_pattern(&list, r.pt(), 3, 360.0).ok()?;
+            match r.below(4) {
+                0 => {
+                    s.rect_pattern(&list, 2, 1, r.f(-30.0, 30.0), r.f(-30.0, 30.0)).ok()?;
+                }
+                1 => {
+                    s.circular_pattern(&list, r.pt(), 3, 360.0).ok()?;
+                }
+                // Patterns that keep their copies in place (ADR 0231).
+                2 => {
+                    let ids: Vec<PointId> = s.points.iter().map(|q| q.id).collect();
+                    let center = r.pick(&ids)?;
+                    let spec = PatternSpec::Circular {
+                        center,
+                        count: 3,
+                        angle_deg: if r.chance(0.5) { 360.0 } else { r.f(30.0, 300.0) },
+                        fitted: r.chance(0.7),
+                    };
+                    s.add_pattern(&list, spec, true).ok()?;
+                }
+                _ => {
+                    let spec = PatternSpec::Rectangular {
+                        count: [2, 1],
+                        spacing_mm: [r.f(-30.0, 30.0), 10.0],
+                        dir_deg: [r.f(0.0, 180.0), 90.0],
+                        fitted: r.chance(0.5),
+                    };
+                    s.add_pattern(&list, spec, true).ok()?;
+                }
             }
         }
         Cmd::Move | Cmd::Scale => {

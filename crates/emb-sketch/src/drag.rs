@@ -23,14 +23,14 @@
 //! each line has in the last good step (a line that goes back through its
 //! other end keeps its sense; our own addition).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use emb_geom::Point;
 
-use crate::equations::Layout;
+use crate::equations::{Equation, Layout};
 use crate::orient::{Kept, Senses, senses, senses_after};
 use crate::solve::SolveReport;
-use crate::{Constraint, ConstraintId, Geometry, PointId, Sketch};
+use crate::{Constraint, ConstraintId, CurveId, Geometry, PointId, Sketch};
 
 /// A step of a drag is at most this part of the smallest length or
 /// radius that the constraints set (`STEP_FRACTION`).
@@ -344,4 +344,304 @@ pub(crate) fn in_steps(
     let reached = left_of(&cur) <= MIN_STEP;
     let r = last.unwrap_or_else(|| none(&cur));
     (cur, r, reached)
+}
+
+/// A part that a drag keeps (ADR 0230): a point on a straight line that
+/// does not move (an end of a line whose line stays), the direction of a
+/// line, a point that does not move, or a radius that does not change.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Keep {
+    /// The point stays on the straight line through `at` square to the
+    /// unit vector `normal`.
+    OnLine { point: PointId, at: Point, normal: Point },
+    /// The line from `a` to `b` keeps the direction of the unit vector
+    /// `dir` (or the opposite one).
+    Direction { a: PointId, b: PointId, dir: Point },
+    /// The point stays at `at`.
+    At { point: PointId, at: Point },
+    /// The radius of the circle or arc stays `r`.
+    Radius { curve: CurveId, r: f64 },
+}
+
+/// The most levels of parts that a drag keeps before it keeps none
+/// (ADR 0230).
+const KEEP_LEVELS: usize = 3;
+
+/// A part of a sketch for the keeps of a drag: a curve, or a point that
+/// is on no curve.
+#[derive(Debug, Clone, Copy)]
+enum Part {
+    Curve(CurveId),
+    Point(PointId),
+}
+
+fn is_line(s: &Sketch, c: CurveId) -> bool {
+    matches!(s.curve(c).map(|c| c.geometry), Some(Geometry::Line { .. }))
+}
+
+/// How much of a part a level of a drag keeps (ADR 0230).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Hold {
+    /// All of it: a line its straight line, a circle or an arc its center
+    /// and radius.
+    All,
+    /// A line only its direction, if a constraint sets it (horizontal,
+    /// vertical, parallel, perpendicular, collinear, angle); the other
+    /// parts all.
+    Directions,
+    /// No line; the other parts all.
+    NoLines,
+    /// Only the centers of circles and arcs, and the points on no curve.
+    Centers,
+}
+
+/// The keeps of a drag of the points `moved`, level by level (ADR 0230).
+/// The parts of the sketch are its curves and the points that are on no
+/// curve; two parts are next to each other when they share a point or a
+/// constraint. A part that has a moved point is at step 0, a part next to
+/// one at step 1, and so on. The levels keep the parts at step `k` or
+/// more, for `k` from 1: first all of them (a line its straight line, so
+/// its ends can slide along it; a circle or an arc its center and radius;
+/// a spline piece and a point all their points), then only the directions
+/// of the lines whose direction a constraint sets, then no lines, then
+/// only the centers of the circles and arcs. A level that keeps the same as the one before is not given. So a
+/// corner of a rectangle dragged out moves only the two sides at the
+/// corner, a rectangle from its center grows round its center, a slot
+/// dragged at one end turns round its other end, and a polygon on a
+/// construction circle turns and grows round its center.
+pub(crate) fn keep_levels(s: &Sketch, moved: &[PointId]) -> Vec<Vec<Keep>> {
+    let mut parts: Vec<Part> = s.curves.iter().map(|c| Part::Curve(c.id)).collect();
+    let mut of_point: BTreeMap<PointId, Vec<usize>> = BTreeMap::new();
+    for (i, c) in s.curves.iter().enumerate() {
+        for p in c.points() {
+            of_point.entry(p).or_default().push(i);
+        }
+    }
+    for p in &s.points {
+        if let std::collections::btree_map::Entry::Vacant(e) = of_point.entry(p.id) {
+            e.insert(vec![parts.len()]);
+            parts.push(Part::Point(p.id));
+        }
+    }
+    let of_curve: BTreeMap<CurveId, usize> = s.curves.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
+    let mut next: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); parts.len()];
+    // The copies of a pattern are at the step of their source (ADR 0231):
+    // they move with it.
+    let mut tied: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); parts.len()];
+    for c in s.constraints.iter().filter(|c| !c.driven) {
+        if let Constraint::Rotated { a, b, .. } | Constraint::Shifted { a, b, .. } = c.constraint {
+            for &i in of_point.get(&a).into_iter().flatten() {
+                for &j in of_point.get(&b).into_iter().flatten() {
+                    tied[i].insert(j);
+                    tied[j].insert(i);
+                }
+            }
+        }
+    }
+    let mut join = |group: &[usize]| {
+        for &a in group {
+            for &b in group {
+                if a != b {
+                    next[a].insert(b);
+                }
+            }
+        }
+    };
+    for group in of_point.values() {
+        join(group);
+    }
+    for c in s.constraints.iter().filter(|c| !c.driven) {
+        let mut group: Vec<usize> = c
+            .constraint
+            .curves()
+            .iter()
+            .filter_map(|x| of_curve.get(x).copied())
+            .collect();
+        for p in c.constraint.points() {
+            group.extend(of_point.get(&p).into_iter().flatten().copied());
+        }
+        group.sort_unstable();
+        group.dedup();
+        join(&group);
+    }
+    // The steps from the parts of the moved points.
+    let mut step: Vec<Option<usize>> = vec![None; parts.len()];
+    let mut queue: VecDeque<usize> = VecDeque::new();
+    for p in moved {
+        for &i in of_point.get(p).into_iter().flatten() {
+            if step[i].is_none() {
+                step[i] = Some(0);
+                queue.push_back(i);
+            }
+        }
+    }
+    while let Some(i) = queue.pop_front() {
+        let d = step[i].unwrap_or(0);
+        for &j in &tied[i] {
+            if step[j].is_none_or(|e| e > d) {
+                step[j] = Some(d);
+                queue.push_front(j);
+            }
+        }
+        for &j in &next[i] {
+            if step[j].is_none() {
+                step[j] = Some(d + 1);
+                queue.push_back(j);
+            }
+        }
+    }
+    // The lines whose direction a constraint sets.
+    let turned: BTreeSet<CurveId> = s
+        .constraints
+        .iter()
+        .filter(|c| !c.driven)
+        .filter(|c| {
+            matches!(
+                c.constraint,
+                Constraint::Horizontal { .. }
+                    | Constraint::Vertical { .. }
+                    | Constraint::Parallel { .. }
+                    | Constraint::Perpendicular { .. }
+                    | Constraint::Collinear { .. }
+                    | Constraint::Angle { .. }
+            )
+        })
+        .flat_map(|c| c.constraint.curves())
+        .collect();
+    let mut levels: Vec<Vec<Keep>> = Vec::new();
+    for k in 1..=KEEP_LEVELS {
+        let far: Vec<Part> = (0..parts.len())
+            .filter(|i| step[*i].is_some_and(|d| d >= k))
+            .map(|i| parts[i])
+            .collect();
+        if far.is_empty() {
+            break;
+        }
+        for hold in [Hold::All, Hold::Directions, Hold::NoLines, Hold::Centers] {
+            let keeps: Vec<Keep> = far
+                .iter()
+                .filter(|p| {
+                    hold != Hold::Directions || !matches!(p, Part::Curve(c) if is_line(s, *c) && !turned.contains(c))
+                })
+                .flat_map(|p| keeps_of(s, *p, hold))
+                .collect();
+            let keeps = pinned(s, keeps);
+            if !keeps.is_empty() && levels.last() != Some(&keeps) {
+                levels.push(keeps);
+            }
+        }
+    }
+    levels
+}
+
+/// The keeps of one part as it is in `s`, as much of it as `hold` keeps.
+fn keeps_of(s: &Sketch, part: Part, hold: Hold) -> Vec<Keep> {
+    let at = |p: PointId| s.point(p).map(|q| Keep::At { point: p, at: q });
+    let id = match part {
+        Part::Point(p) => return at(p).into_iter().collect(),
+        Part::Curve(id) => id,
+    };
+    let Some(c) = s.curve(id) else { return Vec::new() };
+    match (c.geometry, hold) {
+        (Geometry::Line { .. }, Hold::NoLines | Hold::Centers) | (Geometry::Bezier { .. }, Hold::Centers) => Vec::new(),
+        (Geometry::Line { a, b }, _) => {
+            let (Some(pa), Some(pb)) = (s.point(a), s.point(b)) else {
+                return Vec::new();
+            };
+            match ((pb - pa).normalized(), hold) {
+                (Some(d), Hold::Directions) => vec![Keep::Direction { a, b, dir: d }],
+                (Some(d), _) => [a, b]
+                    .map(|point| Keep::OnLine {
+                        point,
+                        at: pa,
+                        normal: d.perp(),
+                    })
+                    .to_vec(),
+                (None, _) => [a, b].into_iter().filter_map(at).collect(),
+            }
+        }
+        (Geometry::Circle { center, radius } | Geometry::Arc { center, radius, .. }, _) => {
+            let r = (hold != Hold::Centers).then_some(Keep::Radius { curve: id, r: radius });
+            at(center).into_iter().chain(r).collect()
+        }
+        (Geometry::Bezier { start, c1, c2, end }, _) => [start, c1, c2, end].into_iter().filter_map(at).collect(),
+    }
+}
+
+/// The keeps `keeps` with each point on two kept straight lines that
+/// cross held at its place: it cannot slide.
+fn pinned(s: &Sketch, keeps: Vec<Keep>) -> Vec<Keep> {
+    let mut normals: BTreeMap<PointId, Vec<Point>> = BTreeMap::new();
+    for k in &keeps {
+        if let Keep::OnLine { point, normal, .. } = *k {
+            normals.entry(point).or_default().push(normal);
+        }
+    }
+    let pins: BTreeSet<PointId> = normals
+        .into_iter()
+        .filter(|(_, n)| n.iter().any(|a| n.iter().any(|b| a.cross(*b).abs() > 1e-6)))
+        .map(|(p, _)| p)
+        .collect();
+    let mut out: Vec<Keep> = keeps
+        .into_iter()
+        .filter(|k| !matches!(k, Keep::OnLine { point, .. } if pins.contains(point)))
+        .collect();
+    out.extend(
+        pins.iter()
+            .filter_map(|p| s.point(*p).map(|at| Keep::At { point: *p, at })),
+    );
+    out
+}
+
+/// The variables that the keeps `keeps` hold: the points kept at their
+/// places and the radii that stay. A solve does not change them (ADR 0230).
+pub(crate) fn frozen(keeps: &[Keep], l: &Layout) -> BTreeMap<usize, f64> {
+    let mut out = BTreeMap::new();
+    for k in keeps {
+        match *k {
+            Keep::At { point, at } => {
+                if let Some(i) = l.point(point) {
+                    out.insert(i, at.x);
+                    out.insert(i + 1, at.y);
+                }
+            }
+            Keep::Radius { curve, r } => {
+                if let Some(i) = l.radius_var(curve) {
+                    out.insert(i, r);
+                }
+            }
+            Keep::OnLine { .. } | Keep::Direction { .. } => {}
+        }
+    }
+    out
+}
+
+/// The equations of the keeps `keeps` that slide (no constraint owns
+/// them); the others are in [`frozen`].
+pub(crate) fn keep_equations(keeps: &[Keep], l: &Layout) -> Vec<Equation> {
+    let mut out = Vec::new();
+    for k in keeps {
+        match *k {
+            Keep::OnLine { point, at, normal } => {
+                let Some(i) = l.point(point) else { continue };
+                out.push(Equation {
+                    owner: None,
+                    vars: vec![i, i + 1],
+                    f: Box::new(move |x| normal.x * (x[i] - at.x) + normal.y * (x[i + 1] - at.y)),
+                });
+            }
+            Keep::Direction { a, b, dir } => {
+                let (Some(i), Some(j)) = (l.point(a), l.point(b)) else {
+                    continue;
+                };
+                out.push(Equation {
+                    owner: None,
+                    vars: vec![i, i + 1, j, j + 1],
+                    f: Box::new(move |x| dir.x * (x[j + 1] - x[i + 1]) - dir.y * (x[j] - x[i])),
+                });
+            }
+            Keep::At { .. } | Keep::Radius { .. } => {}
+        }
+    }
+    out
 }
