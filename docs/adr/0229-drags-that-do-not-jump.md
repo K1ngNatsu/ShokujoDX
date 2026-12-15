@@ -22,7 +22,8 @@ past its reach (case f of the plan).
    half a turn). Each solve of a drag makes its equations from the
    sketch before the move (`solve_from`), so an equation that keeps a
    side (ADR 0227) keeps the side of the sketch, not that of the
-   pointer.
+   pointer. (Changed by ADR 0230: the whole move is tried first with the
+   far parts kept, level by level, then with no part kept.)
 2. **Else in steps** along the move: each at most 1/4 of the smallest
    length, distance or radius that the constraints set (at least
    0.001 mm, at most 64 steps). Each step is solved with the points

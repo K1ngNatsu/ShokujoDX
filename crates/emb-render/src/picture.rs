@@ -225,10 +225,11 @@ impl Embroidery {
 /// stays small. A pixel that changes to clear keeps its color (the frames
 /// of a sew-out have a background).
 pub fn gif(frames: &[Picture], frame_ms: u32, last_ms: u32) -> Result<Vec<u8>, String> {
+    use emb_geom::text;
     let first = frames
         .first()
-        .ok_or_else(|| "an animation with no frames".to_string())?;
-    let side = |v: u32| u16::try_from(v).map_err(|_| "a frame too large for a GIF".to_string());
+        .ok_or_else(|| text::tr("The animation has no frames.").to_string())?;
+    let side = |v: u32| u16::try_from(v).map_err(|_| text::tr("A frame is too large for a GIF.").to_string());
     let (w, h) = (side(first.width)?, side(first.height)?);
     let mut out = Vec::new();
     {
@@ -236,8 +237,11 @@ pub fn gif(frames: &[Picture], frame_ms: u32, last_ms: u32) -> Result<Vec<u8>, S
         enc.set_repeat(gif::Repeat::Infinite).map_err(|e| e.to_string())?;
         let mut before = None;
         for (i, f) in frames.iter().enumerate() {
-            if (f.width, f.height) != (first.width, first.height) {
-                return Err("a frame of the wrong size".to_string());
+            // Each frame has the size of the first and the bytes of its size.
+            if (f.width, f.height) != (first.width, first.height)
+                || f.rgba.len() != 4 * f.width as usize * f.height as usize
+            {
+                return Err(text::tr("A frame of the animation has the wrong size.").to_string());
             }
             let mut frame = gif_frame(before, f);
             let ms = if i + 1 == frames.len() { last_ms } else { frame_ms };
@@ -558,6 +562,16 @@ mod tests {
                 (0, 0, 1, 1)
             ]
         );
+
+        // No frames, a frame of another size and a frame with too few
+        // bytes give an error, not a panic.
+        assert!(gif(&[], 100, 100).is_err());
+        let mut short = frames[1].clone();
+        short.rgba.truncate(10);
+        assert!(gif(&[frames[0].clone(), short], 100, 100).is_err());
+        let mut other = frames[1].clone();
+        other.width -= 1;
+        assert!(gif(&[frames[0].clone(), other], 100, 100).is_err());
     }
 
     /// The budget of the plan: a design picture of 4000 × 4000 pixels of a

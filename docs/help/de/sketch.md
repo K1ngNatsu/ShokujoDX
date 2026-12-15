@@ -49,7 +49,8 @@ Schritt.
   vorgehen (außerhalb des Skizzenmodus spiegeln H und V die Auswahl).
   **Skizzentasten** (Bereich Bedingungen) gibt jedem Befehl den Buchstaben
   oder die Ziffer, die Sie wollen; der Tooltip einer Schaltfläche zeigt
-  ihre Taste.
+  ihre Taste. Eine Taste mit Umschalt, Alt oder Strg ist keine
+  Skizzentaste.
 - Mit Auswählen verschiebt das Ziehen eines Teils der Auswahl die ganze
   Auswahl. Strg+Klick oder Umschalt+Klick fügt der Auswahl einen Teil
   hinzu; ein Ziehen an einer leeren Stelle wählt die Teile in einem
@@ -371,7 +372,9 @@ Teile bewegen sich so weit, wie ihre anderen Bedingungen es erlauben.
 
 Mit **Assoziativ** (Standard) bleiben die Kopien an die kopierten Kurven
 gebunden: Ändern oder ziehen Sie diese, und die Kopien folgen in ihrem
-Winkel oder Abstand. Der Bereich Eigenschaften listet die Muster auf:
+Winkel oder Abstand. Stutzen, Verlängern, Teilen, Rundung und Fase
+einer kopierten Kurve gehen auch in die Kopien; eine Kopie selbst nimmt
+diese Bearbeitungen nicht an. Der Bereich Eigenschaften listet die Muster auf:
 **Bearbeiten** (auch **Muster bearbeiten** im Rechtsklickmenü einer Kopie)
 öffnet das Fenster wieder, um die Anzahl, den Winkel oder den Abstand zu
 ändern, und **Muster löschen** entfernt die Kopien. Ohne Assoziativ sind

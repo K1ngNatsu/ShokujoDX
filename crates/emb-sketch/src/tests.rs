@@ -1588,6 +1588,29 @@ fn a_corner_of_a_loose_rectangle_drags_its_two_sides() {
     }
 }
 
+/// The audit of 2026-12-15: a side of the rectangle has a pattern (copies
+/// tied to its points). The other sides at those points are not tied to
+/// the copies, so the drag keeps the far sides as with no pattern.
+#[test]
+fn a_rectangle_with_a_pattern_of_a_side_drags_its_two_sides() {
+    let (mut s0, c, l) = loose_rectangle();
+    let spec = PatternSpec::Rectangular {
+        count: [3, 1],
+        spacing_mm: [60.0, 10.0],
+        dir_deg: [0.0, 90.0],
+        fitted: false,
+    };
+    s0.add_pattern(&[l[2]], spec, true).unwrap();
+    assert!(s0.solve().converged);
+    let delta = p(-8.0, -6.0);
+    let mut s = s0.clone();
+    drag_in_frames(&mut s, &[c[0]], delta, 20);
+    assert!(near(s.point(c[2]).unwrap(), s0.point(c[2]).unwrap()), "{s:?}");
+    assert!(turn_deg(line_dir(&s0, l[0]), line_dir(&s, l[0])) < 1e-6);
+    assert!(near(s.point(c[0]).unwrap(), s0.point(c[0]).unwrap() + delta));
+    assert!(s.untrue().is_empty());
+}
+
 #[test]
 fn a_rectangle_from_its_center_grows_round_its_center() {
     // The Three-Point Center Rectangle: a construction diagonal with the
@@ -1645,6 +1668,9 @@ fn a_polygon_turns_and_grows_round_its_center() {
         let mut s = s0.clone();
         drag_in_frames(&mut s, &[ids[k]], delta, 20);
         assert!(near(s.point(center).unwrap(), p(0.0, 0.0)), "{k}");
+        // The corner got to the pointer (the drag did not stop short).
+        assert!(near(s.point(ids[k]).unwrap(), s0.point(ids[k]).unwrap() + delta), "{k}");
+        assert!(s.untrue().is_empty(), "{k}");
         let r = s.point(ids[k]).unwrap().length();
         for i in 0..6 {
             // A regular hexagon: each side is the radius.

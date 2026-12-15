@@ -73,3 +73,43 @@ with a preview of the copies in another color.
   `the_rectangular_pattern_takes_a_direction_from_a_line`).
 - The window has the jobs of the pattern windows of CAD programs; the
   layout and the code are ours (rule 3).
+
+## Audit (2026-12-15)
+
+- A tie stays only on a point of a copy of a pattern that stays
+  (`tidy_patterns`). Before, a source point that another curve shares
+  (a side of a rectangle) kept its ties when the pattern went, and
+  nothing showed them or let the user remove them. Test:
+  `no_tie_stays_when_its_pattern_goes`.
+- Trim, Extend, Split, Fillet and Chamfer keep the patterns
+  (`Sketch::with_patterns`): an edit of a copy is refused (a copy follows
+  its source; the text is in `edit::MESSAGES`), and after an edit of a
+  source the pattern also copies the new curves of the edit that join
+  its source (the second piece of a split, the arc of a fillet) and makes
+  its copies again. Before, a trim of a source freed an end of each copy,
+  and a split or a fillet did not go into the copies. Test:
+  `edits_of_a_source_go_into_its_copies`.
+- Move, Rotate and Scale turn and scale the ties of a rectangular
+  pattern whose two points move, and the directions and spacings of a
+  pattern whose curves all move (`transform_ties`). Before, Ctrl+A and a
+  Scale or a Rotate did not move. Test:
+  `a_whole_rectangular_pattern_scales_and_turns`.
+- Relax removes the ties of patterns last.
+- The window keeps the pattern that it edits (its record), not its place
+  in the list, and finds it again by its contents. A Delete Pattern or
+  an Undo while the window was open made OK change or remove another
+  pattern. If the pattern is not there any more, OK makes a new one.
+  Test: `edit_pattern_follows_its_pattern_when_the_list_changes`.
+- The preview is kept for its sketch and window (the window and the
+  canvas asked for it in each frame), the copies that Edit Pattern takes
+  away are faint on the canvas, the center mark is the center of the
+  window, a click on a point for the center takes that point, and a
+  direction from a line of no length is refused.
+- The drag levels of ADR 0230 tie only the curves of a pattern (see
+  the audit of ADR 0230).
+- Not changed: a pattern with copies on top of each other (an angle
+  whose multiple is a whole turn with Fitted off, a spacing of 0) is not
+  refused, the ties do not copy the Coincident constraints of the source
+  (a fillet at a corner of a copy is refused in any case), and a large
+  pattern takes long to make once (each new id looks through the
+  sketch, `take_id`, which guards against a wrong `next_id` in a file).

@@ -31,9 +31,10 @@ fn no<T>(why: &'static str) -> Result<T, EditError> {
 }
 
 /// The messages of refused edits (for the translations).
-pub const MESSAGES: [&str; 34] = [
+pub const MESSAGES: [&str; 35] = [
     "A circle has no ends to extend.",
     "A circular pattern needs its center point.",
+    "A copy of a pattern follows its source. Change the source, or use Edit Pattern.",
     "A fillet or a chamfer needs a corner of two lines.",
     "A line has no length.",
     "A line of the corner has no length.",
@@ -201,6 +202,10 @@ impl Sketch {
     /// where other curves cut it. A curve that nothing cuts goes away. The
     /// new ends stay on the curves that cut them.
     pub fn trim(&mut self, id: CurveId, at: Point) -> Result<(), EditError> {
+        self.with_patterns(&[id], |s| s.trim_curve(id, at))
+    }
+
+    fn trim_curve(&mut self, id: CurveId, at: Point) -> Result<(), EditError> {
         let shape = self.shape(id).ok_or(EditError::Missing)?;
         let curve = *self.curve(id).ok_or(EditError::Missing)?;
         let t = shape.nearest(at).1;
@@ -328,6 +333,10 @@ impl Sketch {
     /// Extend: moves the end of curve `id` nearest to `at` to the nearest
     /// curve that its extension meets. The end stays on that curve.
     pub fn extend(&mut self, id: CurveId, at: Point) -> Result<(), EditError> {
+        self.with_patterns(&[id], |s| s.extend_curve(id, at))
+    }
+
+    fn extend_curve(&mut self, id: CurveId, at: Point) -> Result<(), EditError> {
         let shape = self.shape(id).ok_or(EditError::Missing)?;
         let curve = *self.curve(id).ok_or(EditError::Missing)?;
         let (end_point, from_end) = match curve.geometry {
@@ -409,6 +418,10 @@ impl Sketch {
     /// pieces share the new point and stay one curve in shape (in line, or
     /// on one circle). Returns the new piece.
     pub fn split(&mut self, id: CurveId, at: Point) -> Result<CurveId, EditError> {
+        self.with_patterns(&[id], |s| s.split_curve(id, at))
+    }
+
+    fn split_curve(&mut self, id: CurveId, at: Point) -> Result<CurveId, EditError> {
         let shape = self.shape(id).ok_or(EditError::Missing)?;
         let curve = *self.curve(id).ok_or(EditError::Missing)?;
         let (q, t) = shape.nearest(at);
@@ -570,6 +583,19 @@ impl Sketch {
     /// `radius`, tangent to both lines. Returns the arc and its radius
     /// dimension.
     pub fn fillet(&mut self, corner: PointId, radius: f64) -> Result<(CurveId, ConstraintId), EditError> {
+        let lines = self.corner_curves(corner);
+        self.with_patterns(&lines, |s| s.fillet_corner(corner, radius))
+    }
+
+    /// The lines of the corner at `corner` (none if it is not a corner of
+    /// two lines).
+    fn corner_curves(&self, corner: PointId) -> Vec<CurveId> {
+        self.corner_lines(corner)
+            .map(|l| l.map(|x| x.0).to_vec())
+            .unwrap_or_default()
+    }
+
+    fn fillet_corner(&mut self, corner: PointId, radius: f64) -> Result<(CurveId, ConstraintId), EditError> {
         if !(radius.is_finite() && radius > 0.0 && radius <= MAX_MM) {
             return no("The radius must be more than 0.");
         }
@@ -622,6 +648,11 @@ impl Sketch {
     /// Chamfer of a kind: equal distances, two distances (the first on the
     /// first line of the corner), or a distance and an angle.
     pub fn chamfer_with(&mut self, corner: PointId, kind: ChamferKind) -> Result<(CurveId, ConstraintId), EditError> {
+        let lines = self.corner_curves(corner);
+        self.with_patterns(&lines, |s| s.chamfer_corner(corner, kind))
+    }
+
+    fn chamfer_corner(&mut self, corner: PointId, kind: ChamferKind) -> Result<(CurveId, ConstraintId), EditError> {
         let ok = |mm: f64| mm.is_finite() && mm > 0.0 && mm <= MAX_MM;
         let lines = self.corner_lines(corner)?;
         let k = self.corner_angle(corner, &lines)?;
@@ -1384,9 +1415,51 @@ impl Sketch {
                 }
             }
         }
+        self.transform_ties(&list, &moved, f);
         let moves: Vec<(PointId, Point)> = moved.iter().filter_map(|p| Some((*p, f(self.point(*p)?)))).collect();
         self.drag_points(&moves);
         Ok(Vec::new())
+    }
+
+    /// The ties of rectangular patterns whose two points move with `f`:
+    /// their shift turns and scales with the points, and so do the
+    /// directions and spacings of a pattern whose curves are all in
+    /// `curves`. Before, the old shift held the copies and a Rotate or a
+    /// Scale of a whole pattern did not move (the audit of 2026-12-15).
+    fn transform_ties(&mut self, curves: &[CurveId], moved: &BTreeSet<PointId>, f: &dyn Fn(Point) -> Point) {
+        let shifts: BTreeMap<ConstraintId, Point> = self
+            .constraints
+            .iter()
+            .filter_map(|c| match c.constraint {
+                Constraint::Shifted { a, b, .. } if moved.contains(&a) && moved.contains(&b) => {
+                    Some((c.id, f(self.point(b)?) - f(self.point(a)?)))
+                }
+                _ => None,
+            })
+            .collect();
+        for c in &mut self.constraints {
+            if let (Some(d), Constraint::Shifted { dx, dy, .. }) = (shifts.get(&c.id), &mut c.constraint) {
+                (*dx, *dy) = (d.x, d.y);
+            }
+        }
+        let o = f(Point::new(0.0, 0.0));
+        for p in &mut self.patterns {
+            if let crate::PatternSpec::Rectangular {
+                spacing_mm, dir_deg, ..
+            } = &mut p.spec
+                && p.source
+                    .iter()
+                    .chain(p.copies.iter().flatten())
+                    .all(|c| curves.contains(c))
+            {
+                for i in 0..2 {
+                    let (sn, cs) = math::sin_cos_deg(dir_deg[i]);
+                    let v = f(Point::new(cs, sn)) - o;
+                    spacing_mm[i] *= v.length();
+                    dir_deg[i] = math::to_degrees(math::atan2(v.y, v.x));
+                }
+            }
+        }
     }
 
     fn pattern_curves(&self, curves: &[CurveId]) -> Result<Vec<CurveId>, EditError> {
@@ -1464,8 +1537,10 @@ impl Sketch {
         Ok(made)
     }
 
-    /// Relax: removes the constraints that conflict, dimensions first, until
-    /// no conflict is left. Returns the removed constraints.
+    /// Relax: removes the constraints that conflict, dimensions first and
+    /// the ties of patterns last (a copy with no tie could move alone in
+    /// its pattern; the audit of 2026-12-15), until no conflict is left.
+    /// Returns the removed constraints.
     pub fn relax(&mut self) -> Vec<Constraint> {
         let mut removed = Vec::new();
         for _ in 0..64 {
@@ -1483,12 +1558,23 @@ impl Sketch {
             if conflicting.is_empty() {
                 break;
             }
-            let dims: Vec<ConstraintId> = conflicting
-                .iter()
-                .copied()
-                .filter(|id| self.constraint(*id).is_some_and(|c| c.is_dimension()))
-                .collect();
-            let take = if dims.is_empty() { conflicting } else { dims };
+            let of = |f: &dyn Fn(&Constraint) -> bool| -> Vec<ConstraintId> {
+                conflicting
+                    .iter()
+                    .copied()
+                    .filter(|id| self.constraint(*id).is_some_and(f))
+                    .collect()
+            };
+            let tie = |c: &Constraint| matches!(c, Constraint::Rotated { .. } | Constraint::Shifted { .. });
+            let dims = of(&|c| c.is_dimension());
+            let others = of(&|c| !c.is_dimension() && !tie(c));
+            let take = if !dims.is_empty() {
+                dims
+            } else if !others.is_empty() {
+                others
+            } else {
+                conflicting
+            };
             for id in take {
                 if let Some(c) = self.constraint(id).copied() {
                     removed.push(c);

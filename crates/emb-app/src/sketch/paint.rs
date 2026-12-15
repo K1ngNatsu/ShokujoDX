@@ -233,6 +233,8 @@ pub fn draw_overlay(painter: &egui::Painter, ui: &egui::Ui, map: &ViewMap, st: &
         .filter(|c| a.conflicting.contains(&c.id))
         .flat_map(|c| c.constraint.points())
         .collect();
+    // The copies that an open Edit Pattern takes away are faint.
+    let going = super::pattern::pattern_going(st, s);
     for (id, path) in obj.curve_paths() {
         let c = s.curve(*id).expect("the path of a curve");
         let color = if bad.contains(id) {
@@ -243,6 +245,11 @@ pub fn draw_overlay(painter: &egui::Painter, ui: &egui::Ui, map: &ViewMap, st: &
             fixed
         } else {
             free
+        };
+        let color = if going.contains(id) {
+            color.gamma_multiply(0.25)
+        } else {
+            color
         };
         let width = if selected(Pick::Curve(*id)) { 3.0 } else { 1.8 };
         if hovered == Some(Pick::Curve(*id)) || hot_curves.contains(id) {

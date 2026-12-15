@@ -34,3 +34,10 @@ owner asked for the same two kinds in sketch mode.
 
 - The selection works in the same way in and out of sketch mode.
 - Ctrl and Shift add to the selection with both kinds of box.
+
+## Audit (2026-12-15)
+
+- A box takes the labels of constraints only when they show: with the
+  marks hidden (F9), a crossing box took them, and Delete removed
+  constraints that the user did not see. Test:
+  `a_box_to_the_left_also_selects_the_curves_that_it_touches`.

@@ -229,9 +229,27 @@ impl Design {
         let old = trace.clone();
         let group = trace.border.and_then(|b| self.object(b)).and_then(|o| o.group);
         let border = trace.border.take();
-        let kept = border.and_then(|b| self.remove_object(b));
-        let kept = kept.as_deref();
-        let reuse = self.restore_cuts(std::mem::take(&mut trace.cuts));
+        // The border of before gives its settings, thread and lock to the
+        // new one. A new stitch of the trace takes away a motif, a ripple
+        // and a cut line, which sew in its place; a new thread of the trace
+        // is the thread of the border.
+        let kept = border.and_then(|b| self.remove_object(b)).map(|o| {
+            let mut o = (*o).clone();
+            if let ObjectKind::Running { params, .. } = &mut o.kind
+                && old.spec.stitch != spec.stitch
+            {
+                params.motif = None;
+                params.ripple = None;
+                params.cut = false;
+            }
+            if old.spec.thread != spec.thread {
+                o.thread = spec.thread;
+            }
+            o
+        });
+        let kept = kept.as_ref();
+        let anchor = self.first_of(&trace.objects);
+        let reuse = self.restore_cuts(std::mem::take(&mut trace.cuts), anchor);
         trace.spec = spec;
         if let Err(e) = self.apply_trace(&mut trace, &reuse, border, kept) {
             // Put the old trace back as it was.
@@ -250,15 +268,21 @@ impl Design {
     }
 
     /// After objects `old` became objects `new` (a sketch made them again
-    /// with another number of objects): a trace of one of them traces the
-    /// new objects in their place.
+    /// with another number of objects): the first trace of one of them
+    /// traces the new objects in their place. Another trace of one of them
+    /// loses it (an object is in one trace at most); a trace with no
+    /// object left ends after the edit (`settle_links`).
     pub(crate) fn traced_objects_replaced(&mut self, old: &[ObjectId], new: &[ObjectId]) {
         if old == new {
             return;
         }
+        let mut first = true;
         for t in &mut self.border_traces {
-            if t.objects.iter().any(|id| old.contains(id)) {
-                t.objects.retain(|id| !old.contains(id));
+            if !t.objects.iter().any(|id| old.contains(id)) {
+                continue;
+            }
+            t.objects.retain(|id| !old.contains(id));
+            if std::mem::take(&mut first) {
                 t.objects.extend(
                     new.iter()
                         .filter(|id| !t.objects.contains(id))
@@ -279,7 +303,8 @@ impl Design {
         if let Some(b) = trace.border.take() {
             self.remove_object(b);
         }
-        self.restore_cuts(std::mem::take(&mut trace.cuts));
+        let anchor = self.first_of(&trace.objects);
+        self.restore_cuts(std::mem::take(&mut trace.cuts), anchor);
         true
     }
 
@@ -337,8 +362,8 @@ impl Design {
             .filter_map(|id| self.index_of(*id))
             .min()
             .ok_or(ShapeError::NoOutline)?;
-        self.links_seen
-            .insert(crate::link::Record::Trace(trace.id), crate::link::area_key(&area));
+        let key = self.sources_key(&trace.objects);
+        self.links_seen.insert(crate::link::Record::Trace(trace.id), key);
         let under: Vec<DesignObject> = self.objects[..first]
             .iter()
             .filter(|o| !o.locked && takes_part(&o.kind) && !self.is_linked(o.id))
@@ -406,11 +431,11 @@ impl Design {
                     id,
                     revision: crate::object::fresh_revision(),
                     name: kept.and_then(|o| o.name.clone()),
-                    thread: spec.thread,
+                    thread: kept.map_or(spec.thread, |o| o.thread),
                     start: None,
                     end: None,
                     group: None,
-                    locked: false,
+                    locked: kept.is_some_and(|o| o.locked),
                     functions: kept.map(|o| o.functions).unwrap_or_default(),
                     kind,
                 };
@@ -743,11 +768,14 @@ mod tests {
     #[test]
     fn the_border_keeps_its_settings_when_it_is_made_again() {
         let (mut doc, _, top, border) = traced();
+        let red = doc.design().object(top).unwrap().thread;
         doc.edit("Border", |d| {
             let o = d.object_mut(border).unwrap();
             o.name = Some("Edge".into());
+            o.thread = red;
             if let ObjectKind::Running { params, .. } = &mut o.kind {
                 params.border.as_mut().unwrap().column.spacing_mm = 0.7;
+                params.cut = true;
             }
         });
         doc.edit("Reshape", |d| {
@@ -757,13 +785,15 @@ mod tests {
         });
         let o = doc.design().object(border).unwrap();
         assert_eq!(o.name.as_deref(), Some("Edge"));
+        assert_eq!(o.thread, red, "the thread that the user gave the border");
         let ObjectKind::Running { params, .. } = &o.kind else {
             panic!("{:?}", o.kind)
         };
         let column = params.border.as_ref().unwrap();
         assert_eq!(column.column.spacing_mm, 0.7);
         assert!((column.width_mm - 4.0).abs() < 1e-9);
-        // A run border has no column; a column again takes the kept column.
+        // A run border has no column; a column again is a column (with the
+        // current column settings: the run kept none).
         let id = doc.design().border_traces[0].id;
         let s = doc.design().border_traces[0].spec;
         for stitch in [TraceStitch::Run, TraceStitch::default()] {
@@ -774,6 +804,7 @@ mod tests {
             unreachable!()
         };
         assert!(params.border.is_some());
+        assert!(!params.cut, "a new stitch of the trace takes the cut line away");
     }
 
     /// A delete of the traced objects ends the trace: the border goes and
@@ -787,6 +818,121 @@ mod tests {
         assert!(d.object(border).is_none());
         assert!((area(d, under) - 1600.0).abs() < 0.01);
         assert_eq!(d.objects().len(), 1);
+    }
+
+    /// The audit of 2026-12-15: an object all under the cut has no piece.
+    /// When the trace is made again, it goes back under the traced object
+    /// and is cut again; it went to the end of the sew order, on top.
+    #[test]
+    fn an_object_all_under_the_cut_stays_under() {
+        let (mut d, _, top, black) = design();
+        let red = d.object(top).unwrap().thread;
+        // A small square 1 mm out of the 10 mm square, in the cut (3.2 mm).
+        let small = d.insert_object(1, red, square(21.0, 12.0, 1.5));
+        let mut doc = crate::Document::new(d);
+        doc.try_edit("Border Trace", |d| {
+            d.add_border_trace(&[top], spec(4.0, 0.0, black, TraceOrder::FillThenBorder))
+        })
+        .unwrap();
+        let cut = |doc: &crate::Document| {
+            let d = doc.design();
+            d.border_traces[0]
+                .cuts
+                .iter()
+                .find(|c| c.original.id == small)
+                .map(|c| c.pieces.clone())
+        };
+        assert_eq!(cut(&doc), Some(Vec::new()), "all under the cut");
+        assert!(doc.design().object(small).is_none());
+        for step in 0..2 {
+            let s = 10.0 + f64::from(step);
+            doc.edit("Reshape", |d| {
+                if let Some(o) = d.object_mut(top) {
+                    o.kind = square(10.0, 10.0, s + 0.5);
+                }
+            });
+            assert_eq!(cut(&doc), Some(Vec::new()), "step {step}");
+            assert!(doc.design().object(small).is_none(), "step {step}");
+        }
+        // With no trace, it comes back under the traced object.
+        let id = doc.design().border_traces[0].id;
+        doc.edit("Remove", |d| d.remove_border_trace(id));
+        let d = doc.design();
+        assert!(d.index_of(small).unwrap() < d.index_of(top).unwrap());
+    }
+
+    /// The audit of 2026-12-15: when a sketch makes other objects in the
+    /// place of traced objects, the first trace takes them and another
+    /// trace of the old objects ends (an object is in one trace at most).
+    #[test]
+    fn new_objects_of_a_sketch_go_to_one_trace() {
+        let (mut d, _, top, black) = design();
+        let red = d.object(top).unwrap().thread;
+        let other = d.add_object(red, square(60.0, 0.0, 10.0));
+        let new = d.add_object(red, square(80.0, 0.0, 10.0));
+        let mut doc = crate::Document::new(d);
+        for id in [top, other] {
+            doc.try_edit("Trace", |d| {
+                d.add_border_trace(&[id], spec(2.0, 0.0, black, TraceOrder::FillThenBorder))
+            })
+            .unwrap();
+        }
+        doc.edit("Sketch", |d| d.traced_objects_replaced(&[top, other], &[new]));
+        let d = doc.design();
+        assert_eq!(d.border_traces.len(), 1);
+        assert_eq!(d.border_traces[0].objects, vec![new]);
+    }
+
+    /// The audit of 2026-12-15: a piece that the user deleted does not come
+    /// back when the trace is made again, and a new object does not take
+    /// its id.
+    #[test]
+    fn a_deleted_piece_stays_deleted() {
+        let (mut doc, under, top, _) = traced();
+        let piece = doc.design().border_traces[0].cuts[0].pieces[0];
+        doc.edit("Delete", |d| d.remove_object(piece));
+        doc.edit("Reshape", |d| {
+            if let Some(o) = d.object_mut(top) {
+                o.kind = square(8.0, 8.0, 14.0);
+            }
+        });
+        let d = doc.design();
+        assert!(d.object(piece).is_none() && d.object(under).is_none());
+        assert_eq!(d.objects().len(), 2, "the square and its border");
+        let new = doc.edit("Add", |d| {
+            d.add_object(d.object(top).unwrap().thread, square(70.0, 0.0, 5.0))
+        });
+        assert_ne!(new, piece);
+    }
+
+    /// The audit of 2026-12-15: a deleted border leaves the gap of its
+    /// trace; with no gap, the trace ends and the cut objects come back.
+    #[test]
+    fn a_deleted_border_leaves_the_gap_or_ends_the_trace() {
+        let (d, under, top, black) = design();
+        let mut doc = crate::Document::new(d);
+        doc.try_edit("Border Trace", |d| {
+            d.add_border_trace(&[top], spec(3.0, 2.0, black, TraceOrder::FillThenBorder))
+        })
+        .unwrap();
+        let border = doc.design().border_traces[0].border.unwrap();
+        doc.edit("Delete", |d| d.remove_object(border));
+        let d = doc.design();
+        assert_eq!(d.border_traces.len(), 1);
+        let t = &d.border_traces[0];
+        assert_eq!((t.spec.border_mm, t.spec.gap_mm, t.border), (0.0, 2.0, None));
+        let want = 1600.0 - rounded_square(10.0, 2.0);
+        assert!(
+            (area(d, t.cuts[0].pieces[0]) - want).abs() < 0.5,
+            "{}",
+            area(d, t.cuts[0].pieces[0])
+        );
+        // No gap: the trace ends.
+        let (mut doc, _, _, border) = traced();
+        doc.edit("Delete", |d| d.remove_object(border));
+        let d = doc.design();
+        assert!(d.border_traces.is_empty());
+        assert!((area(d, under) - 1600.0).abs() < 0.01);
     }
 
     /// An object made from a sketch or in linked shapes can be traced (the

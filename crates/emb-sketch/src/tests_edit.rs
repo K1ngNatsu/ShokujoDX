@@ -521,6 +521,139 @@ fn a_pattern_changes_its_count_and_angle() {
     assert!(s.edit_pattern(3, circular(center, 4, 360.0)).is_err());
 }
 
+/// The audit of 2026-12-15: the source of a pattern is a side of a
+/// rectangle (its corners are shared). When the side goes, the record goes
+/// and no tie stays on the corners: a tie with no record cannot be seen or
+/// removed.
+#[test]
+fn no_tie_stays_when_its_pattern_goes() {
+    let mut s = Sketch::new();
+    let c = [p(0.0, 0.0), p(40.0, 0.0), p(40.0, 20.0), p(0.0, 20.0)].map(|q| s.add_point(q));
+    let l = [0, 1, 2, 3].map(|i| s.add_line_between(c[i], c[(i + 1) % 4]).unwrap());
+    let spec = PatternSpec::Rectangular {
+        count: [3, 1],
+        spacing_mm: [60.0, 10.0],
+        dir_deg: [0.0, 90.0],
+        fitted: false,
+    };
+    s.add_pattern(&[l[2]], spec, true).unwrap();
+    let ties = |s: &Sketch| {
+        s.constraints
+            .iter()
+            .filter(|k| matches!(k.constraint, Constraint::Rotated { .. } | Constraint::Shifted { .. }))
+            .count()
+    };
+    assert_eq!(ties(&s), 4);
+    s.remove_curve(l[2]);
+    assert!(s.patterns.is_empty());
+    assert_eq!(ties(&s), 0);
+    // A copy that goes while a line of the user shares its end: its tie
+    // goes with it.
+    let mut s = Sketch::new();
+    let (a, b) = (s.add_point(p(0.0, 0.0)), s.add_point(p(10.0, 0.0)));
+    let line = s.add_line_between(a, b).unwrap();
+    s.add_pattern(&[line], spec, true).unwrap();
+    let copy = s.patterns[0].copies[0][0];
+    let Geometry::Line { b: end, .. } = s.curve(copy).unwrap().geometry else {
+        unreachable!()
+    };
+    let other = s.add_point(p(70.0, 30.0));
+    s.add_line_between(end, other).unwrap();
+    s.remove_curve(copy);
+    assert_eq!(s.patterns[0].copies.len(), 1);
+    assert_eq!(ties(&s), 2, "only the ties of the copy that stays");
+    assert!(s.solve().converged);
+}
+
+/// The audit of 2026-12-15: a split or a fillet of the source of a
+/// pattern goes into its copies; the same edit of a copy is refused (a
+/// copy follows its source) and changes nothing.
+#[test]
+fn edits_of_a_source_go_into_its_copies() {
+    let spec = PatternSpec::Rectangular {
+        count: [3, 1],
+        spacing_mm: [30.0, 10.0],
+        dir_deg: [0.0, 90.0],
+        fitted: false,
+    };
+    let mut s = Sketch::new();
+    let c = [p(0.0, 0.0), p(10.0, 0.0), p(10.0, 10.0)].map(|q| s.add_point(q));
+    let ab = s.add_line_between(c[0], c[1]).unwrap();
+    s.add_line_between(c[1], c[2]).unwrap();
+    s.add_pattern(&[ab], spec, true).unwrap();
+    // A split of the source: two pieces in each copy.
+    s.split(ab, p(5.0, 0.0)).unwrap();
+    assert_eq!(s.patterns[0].source.len(), 2);
+    assert!(s.patterns[0].copies.iter().all(|c| c.len() == 2));
+    assert!(s.solve().converged);
+    // A copy is not split.
+    let copy = s.patterns[0].copies[0][0];
+    let before = s.clone();
+    assert!(matches!(s.split(copy, p(32.0, 0.0)), Err(EditError::Refused(_))));
+    assert_eq!(s, before);
+    // A fillet at a corner of the source: the arc is in each copy.
+    let mut s = Sketch::new();
+    let c = [p(0.0, 0.0), p(10.0, 0.0), p(10.0, 10.0)].map(|q| s.add_point(q));
+    let l = [
+        s.add_line_between(c[0], c[1]).unwrap(),
+        s.add_line_between(c[1], c[2]).unwrap(),
+    ];
+    s.add_pattern(&l, spec, true).unwrap();
+    // A corner of a copy is not filleted.
+    let Geometry::Line { b, .. } = s.curve(s.patterns[0].copies[0][0]).unwrap().geometry else {
+        unreachable!()
+    };
+    let before = s.clone();
+    assert!(matches!(s.fillet(b, 1.0), Err(EditError::Refused(m)) if m.starts_with("A copy")));
+    assert_eq!(s, before);
+    s.fillet(c[1], 2.0).unwrap();
+    assert_eq!(s.patterns[0].source.len(), 3);
+    assert!(s.patterns[0].copies.iter().all(|c| c.len() == 3));
+    let arcs = s
+        .curves
+        .iter()
+        .filter(|c| matches!(c.geometry, Geometry::Arc { .. }))
+        .count();
+    assert_eq!(arcs, 3);
+    assert!(s.solve().converged);
+}
+
+/// The audit of 2026-12-15: Scale and Rotate of a whole rectangular
+/// pattern (Ctrl+A) turn and scale its shifts and its settings.
+#[test]
+fn a_whole_rectangular_pattern_scales_and_turns() {
+    let mut s = Sketch::new();
+    let (a, b) = (s.add_point(p(0.0, 0.0)), s.add_point(p(10.0, 0.0)));
+    let line = s.add_line_between(a, b).unwrap();
+    let spec = PatternSpec::Rectangular {
+        count: [3, 1],
+        spacing_mm: [30.0, 10.0],
+        dir_deg: [0.0, 90.0],
+        fitted: false,
+    };
+    s.add_pattern(&[line], spec, true).unwrap();
+    let all: Vec<CurveId> = s.curves.iter().map(|c| c.id).collect();
+    s.transform_parts(&all, &[], &|q| q * 2.0, 2.0, false, false).unwrap();
+    assert!(s.untrue().is_empty());
+    assert!(s.points.iter().any(|q| near(q.pos, p(120.0, 0.0))), "{s:?}");
+    let PatternSpec::Rectangular {
+        spacing_mm, dir_deg, ..
+    } = s.patterns[0].spec
+    else {
+        unreachable!()
+    };
+    assert!((spacing_mm[0] - 60.0).abs() < 1e-9 && dir_deg[0].abs() < 1e-9);
+    // A turn of 90°: the pattern goes up.
+    s.transform_parts(&all, &[], &|q| p(-q.y, q.x), 1.0, true, false)
+        .unwrap();
+    assert!(s.untrue().is_empty());
+    assert!(s.points.iter().any(|q| near(q.pos, p(0.0, 120.0))), "{s:?}");
+    let PatternSpec::Rectangular { dir_deg, .. } = s.patterns[0].spec else {
+        unreachable!()
+    };
+    assert!((dir_deg[0] - 90.0).abs() < 1e-9);
+}
+
 #[test]
 fn a_rectangular_pattern_goes_along_its_directions() {
     let (mut s, line, circle, _) = pattern_source();

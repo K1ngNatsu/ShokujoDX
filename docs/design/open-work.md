@@ -1,6 +1,6 @@
 # Open work
 
-Date: 2026-12-14 (made current by the audit of the work after v0.8.0) · Status:
+Date: 2026-12-15 (made current by the audit of the work after v0.8.1) · Status:
 Reference. One list of the work that is not finished: from the roadmap,
 the plans of the phases, the audits and the inventory
 (`docs/design/feature-inventory.md`). Work that is done is not in this
@@ -18,10 +18,13 @@ to 0214), each with its audit, were in v0.8.0 (2026-12-11), and the work
 after v0.8.0 (Make Letters Again, lettering from shapes for agents and
 for Japanese text, the File menu on a narrow screen, the spacing of
 satin columns at close rungs and the sew order of letters; ADR 0183
-amendment, 0215 to 0222) with its audit is in v0.8.1. The robustness
-pass of the sketch engine (ADR 0224 to 0229,
-`docs/design/sketch-robustness-plan.md`) is on the main branch, not yet
-in a release.
+amendment, 0215 to 0222) with its audit is in v0.8.1. The work after
+v0.8.1 is on the main branch, not yet in a release: the robustness pass
+of the sketch engine (ADR 0224 to 0229,
+`docs/design/sketch-robustness-plan.md`), drags that keep the far parts,
+patterns that keep their copies, the keys of sketch mode and crossing
+boxes (ADR 0230 to 0233), and border traces and linked shapes that
+follow each edit (ADR 0234), with its audit (2026-12-15).
 
 What is open is mostly proof: the checks of the owner, tests with users,
 and tests on other machines and systems. The owner checks the stitches
@@ -272,6 +275,11 @@ the roadmap.
   other) keeps the line as the same line turned round (ADR 0229). The
   halfway check of a drag is not made where a line has no length
   halfway.
+- Patterns (ADR 0231, audit): a pattern with copies on top of each other
+  (an angle whose multiple is a whole turn with Fitted off, a spacing of
+  0) is not refused; the ties do not copy the Coincident constraints of
+  the source; a large pattern (400 places of 20 curves) takes long to
+  make once, as each new id looks through the sketch (`take_id`).
 
 ### Links that follow each edit (2026-12-15)
 
@@ -281,9 +289,14 @@ the roadmap.
   must write into the record of the other link.
 - The outlines of Offsets are plain objects: they do not follow a change
   of their objects.
-- A change of the sew order does not make a trace or a linked shape
-  again (the objects under a trace and the objects that cut in front of
-  a piece depend on it); the next change of their area or move does.
+- Objects that come under a trace after it is made (a move, a change
+  of shape or of the sew order, or freed by another record) are not cut
+  until the trace is made again; the same for the objects that cut in
+  front of a piece. The next change of the area of the read objects, or
+  a move, makes it again (ADR 0234, audit).
+- A column border that became a run and then a column again takes the
+  column settings of the program, and a traced object with no area
+  leaves its trace with no border until the area comes back.
 
 ## 6. Not planned
 

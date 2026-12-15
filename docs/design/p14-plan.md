@@ -76,7 +76,7 @@ done, ◐ part, ✗ open (with the milestone or batch that takes it).
 | Modify | Move by a drag (also of a selection) | ✓ (ADR 0072) |
 | Modify | Move, copy, rotate, scale with values; stretch | ✓ (ADR 0073, 0074) |
 | Pattern | Mirror (symmetric), rectangular, circular | ✓ |
-| Pattern | Copies that follow the source; a small window that picks the curves and the center, with a preview; Edit Pattern | ✓ (ADR 0231) |
+| Pattern | Copies that follow the source; a small window that picks the curves and the center, with a preview; Edit Pattern; trim, extend, split, fillet and chamfer of the source go into the copies, and Move, Rotate and Scale of a whole pattern change its settings | ✓ (ADR 0231 and its audit) |
 | Constrain | Coincident, collinear, concentric, fix, parallel, perpendicular, horizontal, vertical, tangent, symmetric, equal, midpoint, on curve | ✓ (collinear ADR 0072) |
 | Constrain | Smooth (G2) | ✗ (tangent G1 joints of splines ✓, ADR 0079) |
 | Dimension | One tool for length, distance, angle, radius, diameter, point to line, with a ghost and a click to place it | ✓ (ADR 0072) |

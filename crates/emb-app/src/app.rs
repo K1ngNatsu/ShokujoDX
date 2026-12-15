@@ -1374,6 +1374,11 @@ impl AppState {
             w.undo();
             return;
         }
+        // A dialog that asks (save changes, a notice, Export) takes the keys,
+        // also in sketch mode.
+        if self.confirm.is_some() || self.notice.is_some() || self.export.is_some() {
+            return;
+        }
         // Sketch mode takes Esc, Delete, Backspace, Enter, Ctrl+A and the
         // keys of its commands (ADR 0232); the value box of a dimension takes
         // all keys.

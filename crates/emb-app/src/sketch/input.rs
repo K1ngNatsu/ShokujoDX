@@ -40,7 +40,14 @@ pub(super) fn pick_at(st: &AppState, map: &ViewMap, pos: Pos2) -> Option<Pick> {
 /// (`crossing` false) takes the curves and labels that are all inside it;
 /// a crossing box (dragged to the left, `manipulate::is_crossing`) also
 /// takes those that it touches (ADR 0233).
-fn box_picks(obj: &SketchObject, map: &ViewMap, units: crate::workspace::Units, r: Rect, crossing: bool) -> Vec<Pick> {
+fn box_picks(
+    obj: &SketchObject,
+    map: &ViewMap,
+    units: crate::workspace::Units,
+    r: Rect,
+    crossing: bool,
+    marks: bool,
+) -> Vec<Pick> {
     let s = obj.sketch();
     let to = |p: Point| map.to_screen(obj.to_design(p));
     // The box and the curves in screen points, so a turned view is the same.
@@ -77,7 +84,9 @@ fn box_picks(obj: &SketchObject, map: &ViewMap, units: crate::workspace::Units, 
             out.push(Pick::Point(p.id));
         }
     }
-    for l in labels(obj, map, units) {
+    // Not the marks that are hidden (F9): a crossing box took them, and
+    // Delete removed constraints that the user did not see.
+    for l in labels_with(obj, map, units, marks) {
         let taken = if crossing {
             r.intersects(l.rect)
         } else {
@@ -176,10 +185,13 @@ pub fn handle_keys(ctx: &egui::Context, st: &mut AppState) -> bool {
         return false;
     }
     // The keys of the commands (ADR 0232): only in sketch mode, before the
-    // keys of the program.
+    // keys of the program, and not while a mouse button is down (a key
+    // during a drag left the drag behind, the audit of 2026-12-15).
     let table = keys::table(st.settings.sketch_keys.as_ref());
-    if let Some(c) = keys::take(ctx, &table) {
-        st.run(crate::ribbon::Cmd::Sketch(c), ctx);
+    if !ctx.input(|i| i.pointer.any_down()) {
+        for c in keys::take(ctx, &table) {
+            st.run(crate::ribbon::Cmd::Sketch(c), ctx);
+        }
     }
     let (esc, del, enter, all, show, hide) = ctx.input_mut(|i| {
         (
@@ -375,7 +387,9 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
                 && let Some(end) = response.interact_pointer_pos()
             {
                 let crossing = crate::manipulate::is_crossing(start, end);
-                let inside = box_picks(&obj, map, st.settings.units, Rect::from_two_pos(start, end), crossing);
+                let marks = st.sketch.as_ref().is_none_or(|e| e.show_marks);
+                let rect = Rect::from_two_pos(start, end);
+                let inside = box_picks(&obj, map, st.settings.units, rect, crossing, marks);
                 let e = st.sketch.as_mut().expect("in sketch mode");
                 if !(mods.command || mods.shift) {
                     e.selection.clear();

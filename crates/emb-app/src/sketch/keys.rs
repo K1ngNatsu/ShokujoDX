@@ -160,20 +160,54 @@ pub fn publish(ctx: &egui::Context, map: Option<&BTreeMap<String, String>>) {
     ctx.data_mut(|d| d.insert_temp(keys_id(), t));
 }
 
-/// The key of the sketch command `c`, as the last [`publish`] gave it.
-pub fn key_of(ctx: &egui::Context, c: SketchCmd) -> Option<egui::Key> {
-    let t: Vec<(SketchCmd, egui::Key)> = ctx.data(|d| d.get_temp(keys_id())).unwrap_or_else(|| table(None));
-    t.into_iter().find(|(x, _)| *x == c).map(|(_, k)| k)
+/// The keys of the sketch commands, as the last [`publish`] gave them.
+pub fn published(ctx: &egui::Context) -> Vec<(SketchCmd, egui::Key)> {
+    ctx.data(|d| d.get_temp(keys_id())).unwrap_or_else(|| table(None))
 }
 
-/// The key of a sketch command that the user pressed (no Ctrl or
-/// Command), taken from the input. `None` if no key of `table` is down.
-pub(super) fn take(ctx: &egui::Context, table: &[(SketchCmd, egui::Key)]) -> Option<SketchCmd> {
+/// The key of the sketch command `c`, as the last [`publish`] gave it.
+pub fn key_of(ctx: &egui::Context, c: SketchCmd) -> Option<egui::Key> {
+    published(ctx).into_iter().find(|(x, _)| *x == c).map(|(_, k)| k)
+}
+
+/// `true` if `key` is a key of a sketch command (the settings of the
+/// frame), so in sketch mode it is not the key of another tool.
+pub fn is_sketch_key(ctx: &egui::Context, key: egui::Key) -> bool {
+    published(ctx).iter().any(|(_, k)| *k == key)
+}
+
+/// The sketch commands of the keys that the user pressed in this frame,
+/// in their order, taken from the input. A key with a modifier (Shift,
+/// Alt, Ctrl or Command) is not a sketch key: Alt+V is Hide. A key that
+/// repeats while it is held is taken and does nothing, so a key that
+/// switches a setting (X, Construction) does not switch it again and
+/// again (the audit of 2026-12-15).
+pub(super) fn take(ctx: &egui::Context, table: &[(SketchCmd, egui::Key)]) -> Vec<SketchCmd> {
     ctx.input_mut(|i| {
-        table
-            .iter()
-            .find(|(_, k)| i.consume_key(egui::Modifiers::NONE, *k))
-            .map(|(c, _)| *c)
+        let mut out = Vec::new();
+        i.events.retain(|ev| {
+            let egui::Event::Key {
+                key,
+                pressed: true,
+                repeat,
+                modifiers,
+                ..
+            } = ev
+            else {
+                return true;
+            };
+            let Some((c, _)) = table.iter().find(|(_, k)| k == key) else {
+                return true;
+            };
+            if !modifiers.is_none() {
+                return true;
+            }
+            if !repeat {
+                out.push(*c);
+            }
+            false
+        });
+        out
     })
 }
 

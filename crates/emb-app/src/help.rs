@@ -1135,20 +1135,34 @@ pub struct HelpState {
     back: Vec<String>,
     /// The language of the topics.
     lang: String,
+    /// The keys of sketch mode in the topics (the user can change them).
+    sketch_keys: Vec<(crate::ribbon::SketchCmd, egui::Key)>,
 }
 
 impl HelpState {
     /// Makes the topics and the index, once, and again when the language
-    /// changes.
+    /// or the keys of sketch mode change.
     pub fn ensure(&mut self, ctx: &egui::Context) {
         let lang = crate::i18n::current();
-        if self.topics.is_empty() || self.lang != lang {
+        let keys = crate::sketch::keys::published(ctx);
+        if self.topics.is_empty() || self.lang != lang || self.sketch_keys != keys {
+            self.sketch_keys = keys;
             self.topics = all_topics(ctx);
             self.index = Index::new(&self.topics);
             self.lang = lang.to_string();
             // The old results are in the old language.
             self.results = None;
         }
+    }
+
+    /// The body of topic `id` as the window has it (empty if none).
+    #[cfg(test)]
+    pub fn topic_body(&self, id: &str) -> String {
+        self.topics
+            .iter()
+            .find(|t| t.id == id)
+            .map(|t| t.body.clone())
+            .unwrap_or_default()
     }
 
     pub fn search(&mut self, q: &str) {

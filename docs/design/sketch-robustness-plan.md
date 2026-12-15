@@ -255,6 +255,25 @@ second audit. The longest drag was 2 ms (48 ms before). The fuzz test
 takes about 9 s in a debug build (6 s before), and the chain of 200
 lines drags in 12 ms (the limit is 20 ms).
 
+## Audit of the work after v0.8.1 (2026-12-15)
+
+The probe after the audit of ADR 0230 to 0234 (200 seeds of 150
+commands, release build, 483 s; with the patterns of ADR 0231, whose
+copies now refuse trim, extend, split, fillet and chamfer): no drag
+jumped, no value edit turned an orientation over, no converged report
+with an equation that is not true, no failed solve that changed the
+shape, and no edit that made a curve a point. 7,265 commands refused,
+1,171 changes that did not solve (refused), 125 folds of corners that
+no constraint holds and 52 value edits refused as folds, 55 collapses
+refused, 112 parts shown fixed that a drag moves. The 2,304 value edits
+of the families all solved with no turn, and the cases are as after the
+second audit (a: the radius of 15 mm; c: the shape kept; e: refused as
+a fold; f: the hand at (60, 0); g: the free end free). The longest
+changes were refusals: a constraint 2.0 s, Scale 1.2 s, a value 1.2 s,
+an extend 1.1 s, a parameter 1.0 s. The longest drag was 1.4 ms (the
+drag levels tie only the curves of a pattern now; 26 ms in the probe
+before the fix).
+
 ## Risks
 
 - **Slower value edits.** Steps cost time only when the first solve

@@ -129,7 +129,9 @@ impl PatternSpec {
                 fitted,
             } => {
                 let [n1, n2] = count.map(|c| c as usize);
-                if n1 == 0 || n2 == 0 || n1 * n2 < 2 || n1 * n2 > MAX_COPIES {
+                // No overflow on a 32-bit target with a count from a file.
+                let n = n1.saturating_mul(n2);
+                if n1 == 0 || n2 == 0 || !(2..=MAX_COPIES).contains(&n) {
                     return no("A pattern needs 2 to 400 places.");
                 }
                 if spacing_mm
@@ -355,12 +357,86 @@ impl Sketch {
         true
     }
 
+    /// Edit `f` (trim, extend, split, fillet, chamfer) of curves `edited`
+    /// with the patterns kept (the audit of 2026-12-15). An edit of a copy
+    /// is refused: a copy follows its source. After an edit of a source,
+    /// its pattern also copies the new curves of the edit that join its
+    /// source (the second piece of a split, the arc of a fillet) and makes
+    /// its copies again, so they have the edit too. A refused edit changes
+    /// nothing.
+    pub(crate) fn with_patterns<T>(
+        &mut self,
+        edited: &[CurveId],
+        f: impl FnOnce(&mut Sketch) -> Result<T, EditError>,
+    ) -> Result<T, EditError> {
+        let copy = |c: &CurveId| self.patterns.iter().any(|p| p.copies.iter().flatten().any(|x| x == c));
+        if edited.iter().any(copy) {
+            return no("A copy of a pattern follows its source. Change the source, or use Edit Pattern.");
+        }
+        let touched: Vec<SketchPattern> = self
+            .patterns
+            .iter()
+            .filter(|p| p.source.iter().any(|c| edited.contains(c)))
+            .cloned()
+            .collect();
+        if touched.is_empty() {
+            return f(self);
+        }
+        let before: std::collections::BTreeSet<CurveId> = self.curves.iter().map(|c| c.id).collect();
+        let mut work = self.clone();
+        let out = f(&mut work)?;
+        let new: Vec<CurveId> = work
+            .curves
+            .iter()
+            .map(|c| c.id)
+            .filter(|c| !before.contains(c))
+            .collect();
+        for old in touched {
+            // The copies did not change, so they find the pattern.
+            let Some(i) = work
+                .patterns
+                .iter()
+                .position(|p| p.spec == old.spec && p.copies == old.copies)
+            else {
+                continue;
+            };
+            let mut source = work.patterns[i].source.clone();
+            loop {
+                let points: std::collections::BTreeSet<PointId> = source
+                    .iter()
+                    .filter_map(|c| work.curve(*c))
+                    .flat_map(|c| c.points())
+                    .collect();
+                let joined = |c: &CurveId| {
+                    work.curve(*c)
+                        .is_some_and(|x| x.points().iter().any(|p| points.contains(p)))
+                };
+                let more: Vec<CurveId> = new
+                    .iter()
+                    .copied()
+                    .filter(|c| !source.contains(c) && joined(c))
+                    .collect();
+                if more.is_empty() {
+                    break;
+                }
+                source.extend(more);
+            }
+            work.patterns[i].source = source;
+            work.edit_pattern(i, old.spec)?;
+        }
+        *self = work;
+        Ok(out)
+    }
+
     /// Keeps the records of the patterns current after a curve or a point
     /// goes: a curve that is not in the sketch leaves its pattern, and a
     /// pattern with no source, no copy or no center point goes (its
     /// curves stay).
     pub(crate) fn tidy_patterns(&mut self) {
-        if self.patterns.is_empty() {
+        let is_tie = |k: &crate::SketchConstraint| {
+            matches!(k.constraint, Constraint::Rotated { .. } | Constraint::Shifted { .. })
+        };
+        if self.patterns.is_empty() && !self.constraints.iter().any(is_tie) {
             return;
         }
         let curves: std::collections::BTreeSet<CurveId> = self.curves.iter().map(|c| c.id).collect();
@@ -378,6 +454,21 @@ impl Sketch {
                 PatternSpec::Rectangular { .. } => true,
             };
             !p.source.is_empty() && !p.copies.is_empty() && center
+        });
+        // A tie stays only on a point of a copy of a pattern that stays. A
+        // point that another curve shares stays when its curve goes, and
+        // its tie held it with no record to show or remove it (the audit
+        // of 2026-12-15).
+        let copied: std::collections::BTreeSet<PointId> = self
+            .patterns
+            .iter()
+            .flat_map(|p| p.copies.iter().flatten())
+            .filter_map(|c| self.curve(*c).map(|c| c.points()))
+            .flatten()
+            .collect();
+        self.constraints.retain(|k| match k.constraint {
+            Constraint::Rotated { b, .. } | Constraint::Shifted { b, .. } => copied.contains(&b),
+            _ => true,
         });
     }
 }

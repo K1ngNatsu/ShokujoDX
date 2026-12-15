@@ -44,7 +44,7 @@ Each change is one undo step; a drag is one step.
   where they come before the keys of the program (out of sketch mode, H
   and V mirror the selection). **Sketch Keys** (Constrain panel) gives
   each command the letter or digit that you want; the tooltip of a button
-  shows its key.
+  shows its key. A key with Shift, Alt or Ctrl is not a sketch key.
 - With Select, a drag of a part of the selection moves all of it. Ctrl+click or Shift+click adds a part to the
   selection; a drag on an empty place selects the parts in a box. Drag
   the box to the **right**: it selects the parts that are fully in it.
@@ -331,7 +331,9 @@ other constraints let them.
 
 With **Associative** on (the default), the copies stay tied to the curves
 that you copied: change or drag them, and the copies follow at their
-angle or spacing. The Properties panel lists the patterns: **Edit** (also
+angle or spacing. Trim, Extend, Split, Fillet and Chamfer of a curve
+that you copied go into the copies too; a copy does not take these edits
+itself. The Properties panel lists the patterns: **Edit** (also
 **Edit Pattern** in the right-click menu of a copy) opens the window
 again to change the count, the angle or the spacing, and **Delete
 Pattern** removes the copies. With Associative off, the copies are free:

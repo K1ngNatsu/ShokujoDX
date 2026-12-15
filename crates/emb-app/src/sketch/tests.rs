@@ -648,6 +648,19 @@ fn a_box_to_the_left_also_selects_the_curves_that_it_touches() {
     let (from, to) = (h.screen(Point::new(10.0, -10.0)), h.screen(Point::new(-10.0, 10.0)));
     h.drag(PointerButton::Primary, from, to, Modifiers::NONE);
     assert!(curves(&h).is_empty());
+    // The audit of 2026-12-15: a box takes the marks of constraints only
+    // when they show (F9 hides them).
+    let marks = |h: &Harness| {
+        let e = h.st.sketch.as_ref().unwrap();
+        e.selection.iter().filter(|p| matches!(p, Pick::Constraint(_))).count()
+    };
+    let (from, to) = (h.screen(Point::new(40.0, 30.0)), h.screen(Point::new(10.0, -30.0)));
+    h.drag(PointerButton::Primary, from, to, Modifiers::NONE);
+    assert!(marks(&h) > 0, "the marks that show");
+    h.st.sketch.as_mut().unwrap().show_marks = false;
+    h.drag(PointerButton::Primary, from, to, Modifiers::NONE);
+    assert_eq!(marks(&h), 0, "no hidden mark");
+    h.st.sketch.as_mut().unwrap().show_marks = true;
     // Stretch takes the points in its box in both directions.
     h.st.set_sketch_tool(SketchTool::Stretch);
     let (from, to) = (h.screen(Point::new(40.0, 30.0)), h.screen(Point::new(10.0, -30.0)));
@@ -1916,8 +1929,8 @@ fn edit_pattern_changes_the_count_and_delete_pattern_keeps_the_source() {
     h.st.edit_sketch_pattern(0);
     let ui = pattern_ui(&h);
     assert_eq!(
-        (ui.count, ui.editing, ui.center),
-        (3, Some(0), Some(PatternCenter::Point(origin)))
+        (ui.count, ui.editing.as_ref(), ui.center),
+        (3, sk(&h).patterns.first(), Some(PatternCenter::Point(origin)))
     );
     assert!((ui.angle_deg - 360.0).abs() < 1e-9 && ui.fitted && !ui.flip);
     set_pattern(&mut h, |p| {
@@ -1945,6 +1958,42 @@ fn edit_pattern_changes_the_count_and_delete_pattern_keeps_the_source() {
     assert_eq!(s.curves.len(), 1);
     assert!(s.patterns.is_empty());
     assert_eq!(count(&s, |c| matches!(c, Constraint::Rotated { .. })), 0);
+}
+
+/// The audit of 2026-12-15: Edit Pattern of the first of two patterns,
+/// then Delete Pattern of it while the window is open. OK makes a new
+/// pattern and does not take the copies of the other pattern (the window
+/// kept the place in the list, which was then the other pattern).
+#[test]
+fn edit_pattern_follows_its_pattern_when_the_list_changes() {
+    let mut h = sketching_with_origin();
+    let origin = sk(&h).origin.unwrap();
+    for y in [0.0, 40.0] {
+        click_tool(&mut h, SketchTool::Line, &[Point::new(15.0, y), Point::new(25.0, y)]);
+        h.key(eframe::egui::Key::Escape);
+        let l = sk(&h).curves.last().unwrap().id;
+        h.st.sketch.as_mut().unwrap().selection = vec![Pick::Curve(l)];
+        h.st.set_sketch_tool(SketchTool::CircularPattern);
+        set_pattern(&mut h, |p| {
+            p.center = Some(PatternCenter::Point(origin));
+            p.count = 3;
+        });
+        assert!(h.st.apply_pattern());
+        h.st.close_pattern();
+    }
+    assert_eq!((sk(&h).patterns.len(), sk(&h).curves.len()), (2, 6));
+    let second = sk(&h).patterns[1].clone();
+    h.st.edit_sketch_pattern(0);
+    h.st.delete_sketch_pattern(0);
+    assert_eq!(sk(&h).patterns, vec![second.clone()]);
+    // The preview makes a new pattern and takes nothing away.
+    let (_, made, gone) = pattern_preview(&sk(&h), &pattern_ui(&h)).unwrap();
+    assert_eq!((made.len(), gone.len()), (2, 0));
+    assert!(h.st.apply_pattern());
+    let s = sk(&h);
+    assert_eq!(s.patterns.len(), 2);
+    assert!(s.patterns.contains(&second), "the other pattern stays");
+    assert_eq!(s.curves.len(), 6);
 }
 
 #[test]
@@ -2049,6 +2098,75 @@ fn the_keys_of_sketch_mode_choose_its_commands_only_in_sketch_mode() {
     h.key(Key::L);
     assert!(h.st.sketch.is_none());
     assert_eq!(h.st.tool, crate::draw::Tool::Select);
+}
+
+/// The audit of 2026-12-15: a sketch key with Shift or Alt, a key that
+/// repeats while it is held and a key while a mouse button is down run no
+/// command; the light key is not the light key when it is a sketch key;
+/// the help shows the keys after a change.
+#[test]
+fn sketch_keys_need_a_plain_key_press() {
+    use eframe::egui::{Event, Key, Modifiers, PointerButton};
+    let mut h = sketching();
+    h.st.set_sketch_tool(SketchTool::Select);
+    let tool = |h: &Harness| h.st.sketch.as_ref().unwrap().tool;
+    h.press(Modifiers::SHIFT, Key::L);
+    assert_eq!(tool(&h), SketchTool::Select, "Shift+L");
+    h.press(Modifiers::ALT, Key::L);
+    assert_eq!(tool(&h), SketchTool::Select, "Alt+L");
+    // X held: one switch, not one for each repeat.
+    let x = |pressed, repeat| Event::Key {
+        key: Key::X,
+        physical_key: None,
+        pressed,
+        repeat,
+        modifiers: Modifiers::NONE,
+    };
+    h.frame(vec![x(true, false)]);
+    for _ in 0..3 {
+        h.frame(vec![x(true, true)]);
+    }
+    h.frame(vec![x(false, false)]);
+    assert!(h.st.sketch.as_ref().unwrap().construction);
+    // A key while the button is down (a drag) runs nothing.
+    let at = h.screen(Point::new(5.0, 5.0));
+    let button = |pressed| Event::PointerButton {
+        pos: at,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    h.frame(vec![Event::PointerMoved(at), button(true)]);
+    h.key(Key::L);
+    h.frame(vec![button(false)]);
+    assert_eq!(tool(&h), SketchTool::Select);
+    // L held in sketch mode is Line, not the light key (ADR 0129).
+    h.frame(vec![Event::Key {
+        key: Key::L,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    }]);
+    assert_eq!(tool(&h), SketchTool::Line);
+    assert!(!crate::viewer::light_key_held(&h.ctx.clone(), &h.st));
+    h.frame(vec![Event::Key {
+        key: Key::L,
+        physical_key: None,
+        pressed: false,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    }]);
+    // The help follows a change of the keys.
+    let ctx = h.ctx.clone();
+    h.st.help.ensure(&ctx);
+    let mut map = std::collections::BTreeMap::new();
+    map.insert("line".to_string(), "N".to_string());
+    h.st.set_sketch_keys(Some(map));
+    // Each frame of the program gives the keys of the settings (EmbApp::draw).
+    keys::publish(&ctx, h.st.settings.sketch_keys.as_ref());
+    h.st.help.ensure(&ctx);
+    assert!(h.st.help.topic_body(crate::help::KEYBOARD_ID).contains("- **N**: Line"));
 }
 
 #[test]

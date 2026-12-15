@@ -46,6 +46,7 @@ Cada cambio es un paso de deshacer; un arrastre es un paso.
   del modo boceto, H y V reflejan la selección). **Teclas de boceto**
   (panel Restringir) da a cada comando la letra o la cifra que usted
   quiera; la información sobre herramientas de un botón muestra su tecla.
+  Una tecla con Mayús, Alt o Ctrl no es una tecla de boceto.
 - Con Seleccionar, arrastrar una parte de la selección la mueve entera.
   Ctrl+clic o Mayús+clic añade una parte a la selección; un arrastre en un
   lugar vacío selecciona las partes dentro de un cuadro. Arrastre el
@@ -357,7 +358,9 @@ tan cerca como lo permiten sus demás restricciones.
 
 Con **Asociativo** activado (lo predeterminado), las copias quedan unidas
 a las curvas copiadas: cámbielas o arrástrelas, y las copias las siguen
-en su ángulo o espaciado. El panel Propiedades lista los patrones:
+en su ángulo o espaciado. Recortar, Extender, Dividir, Redondeo y
+Chaflán de una curva copiada van también a las copias; una copia no
+acepta estas ediciones por sí misma. El panel Propiedades lista los patrones:
 **Editar** (también **Editar patrón** en el menú del clic derecho de una
 copia) abre de nuevo la ventana para cambiar la cantidad, el ángulo o el
 espaciado, y **Eliminar patrón** quita las copias. Con Asociativo

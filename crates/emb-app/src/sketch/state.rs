@@ -293,6 +293,12 @@ impl AppState {
             e.clicks.clear();
             e.picks.clear();
             e.pattern = None;
+            // A drag of the tool before ends (Space can change the tool
+            // during a drag).
+            e.drag = None;
+            e.boxsel = None;
+            e.label_drag = None;
+            e.arc_drag = None;
             if tool == SketchTool::Mirror || tool.is_transform() {
                 e.source = curves;
                 e.source_points = sel

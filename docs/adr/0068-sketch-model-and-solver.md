@@ -47,7 +47,9 @@ Rust under MIT OR Apache-2.0; each port has a header with its source.)
    solved with the point held there. If the constraints do not let it be
    there, the point gets a large weight in `W` instead, so the solver
    moves the other variables first: the point stays as near to the
-   pointer as the constraints let it.
+   pointer as the constraints let it. (Changed by ADR 0229: steps that
+   stop at the edge of the reach; and by ADR 0230: the far parts are
+   kept first.)
 6. **Free motions and conflicts.** The rows of the Jacobian at the
    solution go into an orthonormal basis one at a time (the arc equations
    first, then the constraints from the oldest). A row that adds nothing

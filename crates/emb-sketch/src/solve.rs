@@ -619,9 +619,11 @@ impl Sketch {
     }
 
     /// Moves point `point` to `to` and solves, with the point as near to
-    /// `to` as the constraints let it: first with the point held at `to`;
-    /// if the constraints do not let it be there, with a large weight on
-    /// the point.
+    /// `to` as the constraints let it: first with the point held at `to`
+    /// and the far parts of the sketch kept where they are, level by level
+    /// (ADR 0230, `drag::keep_levels`), then with no part kept; if the
+    /// constraints do not let the point be there, in steps that stop at the
+    /// edge of its reach (ADR 0229).
     pub fn drag(&mut self, point: PointId, to: Point) -> SolveReport {
         self.drag_points(&[(point, to)])
     }
@@ -648,8 +650,8 @@ impl Sketch {
         let levels = crate::drag::keep_levels(&start, &held);
         for keep in levels.iter().map(Vec::as_slice).chain([&[][..]]) {
             let mut whole = start.clone();
-            // A level that keeps parts is a trial: it stops soon when it
-            // does not solve.
+            // A level that keeps parts stops soon when it does not solve:
+            // the next level or the drag with no kept part comes after it.
             let stall = if keep.is_empty() { STALL } else { DRAG_STEP };
             let r = held_keeping(&mut whole, &moves, stall, keep);
             let held_at = |s: &mut Sketch, m: &[(PointId, Point)]| held_keeping(s, m, DRAG_STEP, keep);
@@ -854,7 +856,15 @@ impl Sketch {
         let mut again = self.clone();
         layout.write_back(&x, &mut again);
         let at = Layout::of(&again);
-        let fresh = prepared(equations(&again, &at), &at, &x).unwrap_or_default();
+        // An equation of held values only that is not true at the result:
+        // the solve fails, as at its start (the audit of 2026-12-15).
+        let Some(fresh) = prepared(equations(&again, &at), &at, &x) else {
+            return SolveReport {
+                converged: false,
+                restored: true,
+                ..SolveReport::solved()
+            };
+        };
         if at.vars == layout.vars && fresh.len() == eqs.len() && fresh.iter().zip(&eqs).all(|(a, b)| a.owner == b.owner)
         {
             for (eq_ids, vars) in &all {

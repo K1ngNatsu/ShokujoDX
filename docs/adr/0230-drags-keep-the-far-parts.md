@@ -40,8 +40,9 @@ onto one line, and a slot dragged at one end became a line with radius
    that keeps the same as the level before is not tried. Last, the drag
    keeps nothing (the drag of ADR 0229, with its steps).
 3. **A held part is not a variable.** A point that the level holds (on
-   two kept lines that cross, or a kept center) and a kept radius are
-   not variables of the solve. An equation of only such variables must
+   two kept lines that cross, a kept center, a point on no curve, a
+   point of a kept spline piece) and a kept radius are not variables of
+   the solve. An equation of only such variables must
    be true, else the level fails at once. A level that keeps parts stops
    after 64 Newton steps, or when its error goes down less than 5 % in 50
    (`DRAG_STEP`).
@@ -74,3 +75,21 @@ onto one line, and a slot dragged at one end became a line with radius
 - This is our own rule, not a port. The idea that a drag changes the
   geometry far from the pointer the least is common in CAD programs; we
   have read no code of one.
+
+## Audit (2026-12-15)
+
+- A tie of a pattern put the copies at the step of each curve at its
+  source points, so the other sides of a rectangle with a pattern of one
+  side were at step 0 with the corner, and no level kept a part. Now a
+  pattern record ties only its own curves (the source and the copies)
+  to one step. Test:
+  `a_rectangle_with_a_pattern_of_a_side_drags_its_two_sides`.
+- The steps are counted on a graph with a node for each part and a
+  node for each shared point, constraint and pattern, so a point or a
+  constraint of n parts gives n edges, not n² (a circular pattern of
+  400 spokes round a center gave 64 million).
+- The check of the equations made again at the result fails the solve
+  when an equation of held values only is not true (before, the check
+  was skipped).
+- `a_polygon_turns_and_grows_round_its_center` also checks that the
+  corner gets to the pointer and that all constraints are true.

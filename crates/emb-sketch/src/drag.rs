@@ -21,7 +21,8 @@
 //! other parts), not an explicit step in the null space. The
 //! orientations are those of `orient.rs`, measured with the sense that
 //! each line has in the last good step (a line that goes back through its
-//! other end keeps its sense; our own addition).
+//! other end keeps its sense; our own addition). The levels of parts that
+//! a drag keeps (`keep_levels`, ADR 0230) are our own work, not a port.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -363,8 +364,9 @@ pub(crate) enum Keep {
     Radius { curve: CurveId, r: f64 },
 }
 
-/// The most levels of parts that a drag keeps before it keeps none
-/// (ADR 0230).
+/// The number of steps from the dragged points at which the levels of a
+/// drag start to keep parts (ADR 0230): from step 1 to this step, each with
+/// the four kinds of [`Hold`].
 const KEEP_LEVELS: usize = 3;
 
 /// A part of a sketch for the keeps of a drag: a curve, or a point that
@@ -404,11 +406,21 @@ enum Hold {
 /// its ends can slide along it; a circle or an arc its center and radius;
 /// a spline piece and a point all their points), then only the directions
 /// of the lines whose direction a constraint sets, then no lines, then
-/// only the centers of the circles and arcs. A level that keeps the same as the one before is not given. So a
-/// corner of a rectangle dragged out moves only the two sides at the
-/// corner, a rectangle from its center grows round its center, a slot
-/// dragged at one end turns round its other end, and a polygon on a
-/// construction circle turns and grows round its center.
+/// only the centers of the circles and arcs. A level that keeps the same
+/// as the one before is not given. So a corner of a rectangle dragged out
+/// moves only the two sides at the corner, a rectangle from its center
+/// grows round its center, a slot dragged at one end turns round its other
+/// end, and a polygon on a construction circle turns and grows round its
+/// center.
+///
+/// The steps are counted on a graph with a node for each part and a node
+/// for each shared point, each constraint and each pattern: a part is next
+/// to the nodes of its points and constraints (half a step), so a point
+/// or a constraint of many parts gives as many edges, not their square
+/// (the audit of 2026-12-15). The curves of a pattern (its source and its
+/// copies, ADR 0231) are at one step: they move together. Other curves at
+/// a point of a pattern are not (the audit: a rectangle with a pattern of
+/// one side was all at step 0, and its drag kept nothing).
 pub(crate) fn keep_levels(s: &Sketch, moved: &[PointId]) -> Vec<Vec<Keep>> {
     let mut parts: Vec<Part> = s.curves.iter().map(|c| Part::Curve(c.id)).collect();
     let mut of_point: BTreeMap<PointId, Vec<usize>> = BTreeMap::new();
@@ -424,31 +436,21 @@ pub(crate) fn keep_levels(s: &Sketch, moved: &[PointId]) -> Vec<Vec<Keep>> {
         }
     }
     let of_curve: BTreeMap<CurveId, usize> = s.curves.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
-    let mut next: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); parts.len()];
-    // The copies of a pattern are at the step of their source (ADR 0231):
-    // they move with it.
-    let mut tied: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); parts.len()];
-    for c in s.constraints.iter().filter(|c| !c.driven) {
-        if let Constraint::Rotated { a, b, .. } | Constraint::Shifted { a, b, .. } = c.constraint {
-            for &i in of_point.get(&a).into_iter().flatten() {
-                for &j in of_point.get(&b).into_iter().flatten() {
-                    tied[i].insert(j);
-                    tied[j].insert(i);
-                }
-            }
-        }
-    }
-    let mut join = |group: &[usize]| {
-        for &a in group {
-            for &b in group {
-                if a != b {
-                    next[a].insert(b);
-                }
-            }
+    // The graph: the parts, then a node for each group of parts (a point,
+    // a constraint), then one for each pattern. `half` edges are half a
+    // step; `same` edges (a pattern and its curves) are no step.
+    let n = parts.len();
+    let mut half: Vec<Vec<usize>> = vec![Vec::new(); n];
+    let mut same: Vec<Vec<usize>> = vec![Vec::new(); n];
+    let hub = |half: &mut Vec<Vec<usize>>, group: &[usize]| {
+        let h = half.len();
+        half.push(group.to_vec());
+        for &i in group {
+            half[i].push(h);
         }
     };
-    for group in of_point.values() {
-        join(group);
+    for group in of_point.values().filter(|g| g.len() > 1) {
+        hub(&mut half, group);
     }
     for c in s.constraints.iter().filter(|c| !c.driven) {
         let mut group: Vec<usize> = c
@@ -462,34 +464,52 @@ pub(crate) fn keep_levels(s: &Sketch, moved: &[PointId]) -> Vec<Vec<Keep>> {
         }
         group.sort_unstable();
         group.dedup();
-        join(&group);
+        if group.len() > 1 {
+            hub(&mut half, &group);
+        }
     }
-    // The steps from the parts of the moved points.
-    let mut step: Vec<Option<usize>> = vec![None; parts.len()];
+    same.resize(half.len(), Vec::new());
+    for pattern in &s.patterns {
+        let group: Vec<usize> = pattern
+            .curves()
+            .iter()
+            .filter_map(|c| of_curve.get(c).copied())
+            .collect();
+        let h = half.len();
+        half.push(Vec::new());
+        same.push(group.clone());
+        for i in group {
+            same[i].push(h);
+        }
+    }
+    // The steps from the parts of the moved points, in half steps (a 0-1
+    // breadth-first search).
+    let mut dist: Vec<Option<usize>> = vec![None; half.len()];
     let mut queue: VecDeque<usize> = VecDeque::new();
     for p in moved {
         for &i in of_point.get(p).into_iter().flatten() {
-            if step[i].is_none() {
-                step[i] = Some(0);
+            if dist[i].is_none() {
+                dist[i] = Some(0);
                 queue.push_back(i);
             }
         }
     }
     while let Some(i) = queue.pop_front() {
-        let d = step[i].unwrap_or(0);
-        for &j in &tied[i] {
-            if step[j].is_none_or(|e| e > d) {
-                step[j] = Some(d);
+        let d = dist[i].unwrap_or(0);
+        for &j in &same[i] {
+            if dist[j].is_none_or(|e| e > d) {
+                dist[j] = Some(d);
                 queue.push_front(j);
             }
         }
-        for &j in &next[i] {
-            if step[j].is_none() {
-                step[j] = Some(d + 1);
+        for &j in &half[i] {
+            if dist[j].is_none_or(|e| e > d + 1) {
+                dist[j] = Some(d + 1);
                 queue.push_back(j);
             }
         }
     }
+    let step: Vec<Option<usize>> = dist[..n].iter().map(|d| d.map(|d| d.div_ceil(2))).collect();
     // The lines whose direction a constraint sets.
     let turned: BTreeSet<CurveId> = s
         .constraints

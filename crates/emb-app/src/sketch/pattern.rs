@@ -52,8 +52,13 @@ pub struct PatternUi {
     pub rect_fitted: bool,
     /// Associative: the copies stay tied to the source.
     pub keep: bool,
-    /// The pattern of the sketch that the window changes (Edit Pattern).
-    pub editing: Option<usize>,
+    /// The pattern of the sketch that the window changes (Edit Pattern),
+    /// as it was when the window opened. It is found again by its
+    /// contents, not by its place in the list: a Delete Pattern or an Undo
+    /// while the window is open changes the list (the audit of
+    /// 2026-12-15). If it is not there any more, the window makes a new
+    /// pattern.
+    pub editing: Option<SketchPattern>,
     /// Why there is no preview, or why the last OK was refused.
     pub error: Option<String>,
 }
@@ -94,7 +99,7 @@ impl PatternUi {
         let p: &SketchPattern = s.patterns.get(index)?;
         let mut ui = PatternUi::new(matches!(p.spec, PatternSpec::Circular { .. }), p.source.clone(), v);
         ui.pick = None;
-        ui.editing = Some(index);
+        ui.editing = Some(p.clone());
         match p.spec {
             PatternSpec::Circular {
                 center,
@@ -155,6 +160,12 @@ impl PatternUi {
     }
 }
 
+/// The place in the list of `sk` of the pattern that window `ui` changes.
+fn editing_index(sk: &Sketch, ui: &PatternUi) -> Option<usize> {
+    let kept = ui.editing.as_ref()?;
+    sk.patterns.iter().position(|p| p == kept)
+}
+
 /// The pattern of the window made in `sk`: the center point first (a new
 /// one at a place), then the copies; with `editing`, the old copies go
 /// first. Returns the new curves.
@@ -176,7 +187,7 @@ fn make_in(sk: &mut Sketch, ui: &PatternUi) -> Result<Vec<CurveId>, EditError> {
     let spec = ui
         .spec(center)
         .ok_or(EditError::Refused("A circular pattern needs its center point."))?;
-    match ui.editing {
+    match editing_index(sk, ui) {
         // The same source, still tied: the pattern changes in its place.
         Some(i) if ui.keep && sk.patterns.get(i).is_some_and(|p| p.source == ui.geometry) => sk.edit_pattern(i, spec),
         Some(i) => {
@@ -293,18 +304,24 @@ impl AppState {
         let mut ui = ui;
         match ui.pick {
             Some(PatternPick::Center) => {
+                // A point that the click snaps to is the center (not a new
+                // point at its place, which does not move with it).
+                let snapped = || {
+                    let snap = infer::snap(s, at, tol, &[]);
+                    match snap.point {
+                        Some(p) => PatternCenter::Point(p),
+                        None => PatternCenter::At(snap.at),
+                    }
+                };
                 let center = match under {
                     Some(Pick::Point(p)) => PatternCenter::Point(p),
                     Some(Pick::Curve(c)) => match s.curve(c).map(|c| c.geometry) {
                         Some(Geometry::Circle { center, .. } | Geometry::Arc { center, .. }) => {
                             PatternCenter::Point(center)
                         }
-                        _ => PatternCenter::At(infer::snap(s, at, tol, &[]).at),
+                        _ => snapped(),
                     },
-                    _ => match infer::snap(s, at, tol, &[]).point {
-                        Some(p) => PatternCenter::Point(p),
-                        None => PatternCenter::At(at),
-                    },
+                    _ => snapped(),
                 };
                 ui.center = Some(center);
                 ui.pick = ui.geometry.is_empty().then_some(PatternPick::Geometry);
@@ -323,6 +340,10 @@ impl AppState {
                 };
                 // The sketch y goes down; the angle of the window goes up.
                 let d = pb - pa;
+                if d.length() < 1e-9 {
+                    self.message = tr("A line has no length.").into();
+                    return;
+                }
                 ui.dir_deg[i] = (-math::atan2(d.y, d.x).to_degrees()).rem_euclid(360.0);
                 ui.flips[i] = false;
                 ui.pick = None;
@@ -377,17 +398,51 @@ pub fn open_pattern_for_pictures(st: &mut AppState, circular: bool, curves: Vec<
     }
 }
 
+/// The preview of a pattern: the sketch with it, the new curves and the
+/// copies that go.
+type Preview = (Sketch, Vec<CurveId>, Vec<CurveId>);
+
+thread_local! {
+    /// The last preview, for its sketch and window: the window and the
+    /// canvas ask for it in each frame, and a large pattern takes long to
+    /// make (the audit of 2026-12-15).
+    static PREVIEW: std::cell::RefCell<Option<(Sketch, PatternUi, Option<Preview>)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
 /// The curves that the open pattern window adds, as they are in a copy of
 /// the sketch, and the copies that it takes away (Edit Pattern).
-pub(super) fn pattern_preview(s: &Sketch, ui: &PatternUi) -> Option<(Sketch, Vec<CurveId>, Vec<CurveId>)> {
-    let mut g = s.clone();
-    let made = make_in(&mut g, ui).ok()?;
-    let gone: Vec<CurveId> = ui
-        .editing
-        .and_then(|i| s.patterns.get(i))
-        .map(|p| p.copies.iter().flatten().copied().collect())
-        .unwrap_or_default();
-    Some((g, made, gone))
+pub(super) fn pattern_preview(s: &Sketch, ui: &PatternUi) -> Option<Preview> {
+    PREVIEW.with_borrow_mut(|cache| {
+        if let Some((cs, cu, out)) = cache.as_ref()
+            && cs == s
+            && cu == ui
+        {
+            return out.clone();
+        }
+        let mut g = s.clone();
+        let out = make_in(&mut g, ui).ok().map(|made| {
+            let gone: Vec<CurveId> = editing_index(s, ui)
+                .and_then(|i| s.patterns.get(i))
+                .map(|p| p.copies.iter().flatten().copied().collect())
+                .unwrap_or_default();
+            (g, made, gone)
+        });
+        *cache = Some((s.clone(), ui.clone(), out.clone()));
+        out
+    })
+}
+
+/// The copies that the open Edit Pattern window takes away: the canvas
+/// draws them faint.
+pub(super) fn pattern_going(st: &AppState, s: &Sketch) -> Vec<CurveId> {
+    st.sketch
+        .as_ref()
+        .and_then(|e| e.pattern.as_ref())
+        .filter(|p| p.editing.is_some())
+        .and_then(|p| pattern_preview(s, p))
+        .map(|(_, _, gone)| gone)
+        .unwrap_or_default()
 }
 
 /// The color of the copies in the preview of a pattern.
@@ -610,10 +665,15 @@ pub(super) fn draw_pattern_preview(
             );
         }
     }
-    // The center of a circular pattern.
-    if let Some(PatternSpec::Circular { center, .. }) = g.patterns.last().map(|x| x.spec)
-        && let Some(at) = g.point(center)
-    {
+    // The center of a circular pattern: the point of the window (not the
+    // last pattern of the list, which is another pattern for Edit
+    // Pattern).
+    let center = match p.center {
+        Some(PatternCenter::Point(id)) if p.circular => g.point(id),
+        Some(PatternCenter::At(at)) if p.circular => Some(at),
+        _ => None,
+    };
+    if let Some(at) = center {
         let pos = map.to_screen(obj.to_design(at));
         let k = 6.0;
         let s = Stroke::new(1.4, color);

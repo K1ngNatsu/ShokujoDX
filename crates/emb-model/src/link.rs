@@ -75,13 +75,6 @@ pub(crate) enum Record {
 /// it was made last (ADR 0234).
 pub(crate) type Seen = BTreeMap<Record, u64>;
 
-/// The key of an area (see [`hash_area`]).
-pub(crate) fn area_key(area: &[Region]) -> u64 {
-    let mut h = std::hash::DefaultHasher::new();
-    hash_area(area, &mut h);
-    h.finish()
-}
-
 /// Hashes an area: the bits of its points, ring by ring.
 pub(crate) fn hash_area(area: &[Region], h: &mut impl Hasher) {
     area.len().hash(h);
@@ -127,8 +120,11 @@ impl Design {
         self.shape_links.len() != n
     }
 
-    /// The ids of the originals that the records keep, so a new object
-    /// never takes one of them (see `next_object_id`).
+    /// The ids that the records keep, so a new object never takes one of
+    /// them (see `next_object_id`): the originals, and the pieces, borders,
+    /// traced objects and objects that cut, also when the user deleted
+    /// them. A new object with the id of a deleted piece was a piece of
+    /// the record again (the audit of 2026-12-15).
     pub(crate) fn kept_ids(&self) -> impl Iterator<Item = ObjectId> + '_ {
         let traces = self.border_traces.iter().flat_map(|t| t.cuts.iter());
         let links = self.shape_links.iter().flat_map(|l| l.cuts.iter());
@@ -136,19 +132,42 @@ impl Design {
         let origin_cuts = origins
             .clone()
             .flat_map(|o| o.traces.iter().flat_map(|t| t.cuts.iter()));
-        traces
-            .chain(links)
-            .chain(origin_cuts)
-            .map(|c| c.original.id)
+        let cuts = traces.chain(links).chain(origin_cuts);
+        let pieces = cuts.clone().flat_map(|c| c.pieces.iter().copied());
+        let traced = self
+            .border_traces
+            .iter()
+            .flat_map(|t| t.objects.iter().copied().chain(t.border));
+        let cutters = self.shape_links.iter().flat_map(|l| l.cutters.iter().copied());
+        cuts.map(|c| c.original.id)
             .chain(origins.flat_map(|o| o.originals.iter().map(|x| x.id)))
+            .chain(pieces)
+            .chain(traced)
+            .chain(cutters)
     }
 
     /// Puts the cut objects back in the place of their first piece, with
-    /// the thread and stitch settings of that piece, and removes the
-    /// pieces. Returns the old pieces of each original, by its id.
-    pub(crate) fn restore_cuts(&mut self, cuts: Vec<TraceCut>) -> BTreeMap<ObjectId, Vec<ObjectId>> {
+    /// the thread, stitch settings, functions, group, name and lock of that
+    /// piece, and removes the pieces. Returns the old pieces of each original, by its id.
+    ///
+    /// A cut that left nothing (the object was all under the cut) has no
+    /// piece: its object goes just before the object put back after it,
+    /// else before `anchor` (the first traced object or the first object
+    /// that cuts), so it stays under and is cut again. Before the audit of
+    /// 2026-12-15 it went to the end of the sew order, on top of all. A
+    /// cut whose pieces the user deleted (all of them) does not come back.
+    /// The cuts are in sew order.
+    pub(crate) fn restore_cuts(
+        &mut self,
+        cuts: Vec<TraceCut>,
+        anchor: Option<ObjectId>,
+    ) -> BTreeMap<ObjectId, Vec<ObjectId>> {
         let mut old = BTreeMap::new();
+        let mut next = anchor;
         for cut in cuts.into_iter().rev() {
+            if !cut.pieces.is_empty() && cut.pieces.iter().all(|id| self.object(*id).is_none()) {
+                continue;
+            }
             let mut original = cut.original;
             let first = cut.pieces.iter().filter_map(|id| self.index_of(*id)).min();
             if let Some(piece) = cut.pieces.iter().find_map(|id| self.object(*id)) {
@@ -158,18 +177,34 @@ impl Design {
                 }
                 original.thread = piece.thread;
                 original.functions = piece.functions;
+                // Also what the user gave the piece: its group (a border
+                // trace of the piece puts it in a group), name and lock.
+                original.group = piece.group;
+                original.name = piece.name.clone();
+                original.locked = piece.locked;
             }
             for id in &cut.pieces {
                 self.remove_object(*id);
             }
             if self.object(original.id).is_none() {
-                let at = first.unwrap_or(self.objects.len()).min(self.objects.len());
+                let at = first
+                    .or_else(|| next.and_then(|n| self.index_of(n)))
+                    .unwrap_or(self.objects.len())
+                    .min(self.objects.len());
                 original.revision = crate::object::fresh_revision();
+                next = Some(original.id);
                 old.insert(original.id, cut.pieces);
                 self.objects.insert(at, Arc::new(original));
             }
         }
         old
+    }
+
+    /// The object of `ids` that sews first.
+    pub(crate) fn first_of(&self, ids: &[ObjectId]) -> Option<ObjectId> {
+        ids.iter()
+            .copied()
+            .min_by_key(|id| self.index_of(*id).unwrap_or(usize::MAX))
     }
 
     /// Replaces object `original` with objects of `kinds` in its place.
@@ -224,6 +259,9 @@ impl Design {
         };
         let mut link = link;
         let cuts = self.cut_link(&link, originals, &BTreeMap::new())?;
+        if cuts.iter().all(|c| c.pieces.is_empty()) {
+            return Err(ShapeError::NothingLeft);
+        }
         let new: Vec<ObjectId> = cuts.iter().flat_map(|c| c.pieces.iter().copied()).collect();
         link.cuts = cuts;
         self.shape_links.push(link);
@@ -231,7 +269,10 @@ impl Design {
     }
 
     /// Cuts the originals (which are in the design) for `link`, and puts
-    /// the pieces in their place.
+    /// the pieces in their place. A cut can leave nothing of all of them:
+    /// a new link refuses it (`make_link`), and a link made again keeps
+    /// its originals for when the objects that cut move away (the audit of
+    /// 2026-12-15: the link ended and the objects were lost).
     fn cut_link(
         &mut self,
         link: &ShapeLink,
@@ -296,10 +337,7 @@ impl Design {
             let pieces = self.replace_with_kinds(&original, kinds, reuse.get(&original.id).unwrap_or(&empty));
             cuts.push(TraceCut { original, pieces });
         }
-        if cuts.iter().all(|c| c.pieces.is_empty()) {
-            return Err(ShapeError::NothingLeft);
-        }
-        let key = self.cutters_key(&link.cutters);
+        let key = self.sources_key(&link.cutters);
         self.links_seen.insert(Record::Shape(link.id), key);
         Ok(cuts)
     }
@@ -310,7 +348,8 @@ impl Design {
             return;
         };
         let mut link = self.shape_links.remove(i);
-        let reuse = self.restore_cuts(std::mem::take(&mut link.cuts));
+        let anchor = self.first_of(&link.cutters);
+        let reuse = self.restore_cuts(std::mem::take(&mut link.cuts), anchor);
         let originals: Vec<DesignObject> = reuse.keys().filter_map(|id| self.object(*id).cloned()).collect();
         if let Ok(cuts) = self.cut_link(&link, originals, &reuse) {
             link.cuts = cuts;
@@ -441,11 +480,38 @@ impl Design {
     /// the edit; `Document` calls this after each edit. A move made the
     /// record again already, so the area is the same and nothing more is
     /// done. A trace whose traced objects are all gone ends: its border
-    /// goes and the cut objects come back.
+    /// goes and the cut objects come back. A border that the edit deleted
+    /// leaves the gap of its trace, or ends a trace with no gap.
     pub fn settle_links(&mut self, before: &Design) {
         if self.border_traces.is_empty() && self.shape_links.is_empty() {
             self.links_seen.clear();
             return;
+        }
+        let no_border: Vec<(u32, crate::TraceSpec)> = self
+            .border_traces
+            .iter()
+            .filter(|t| {
+                t.border
+                    .is_some_and(|b| self.object(b).is_none() && before.object(b).is_some())
+            })
+            .map(|t| (t.id, t.spec))
+            .collect();
+        let no_objects: Vec<u32> = self
+            .border_traces
+            .iter()
+            .filter(|t| t.objects.is_empty())
+            .map(|t| t.id)
+            .collect();
+        for id in no_objects {
+            self.remove_border_trace(id);
+        }
+        for (id, spec) in no_border {
+            if spec.gap_mm > 0.0 {
+                let spec = crate::TraceSpec { border_mm: 0.0, ..spec };
+                let _ = self.update_border_trace(id, spec);
+            } else {
+                self.remove_border_trace(id);
+            }
         }
         let revisions = |d: &Design, ids: &[ObjectId]| -> Vec<Option<u64>> {
             ids.iter().map(|id| d.object(*id).map(|o| o.revision)).collect()
@@ -493,8 +559,10 @@ impl Design {
         self.links_seen.retain(|r, _| live.contains(r));
     }
 
-    /// The records that read objects: each border trace, and each linked
-    /// shape with objects that cut.
+    /// The records that read objects: each linked shape with objects that
+    /// cut, then each border trace. The linked shapes first: a trace can
+    /// read their pieces, and a trace changes no object that a linked shape
+    /// reads (it does not cut linked objects).
     fn records(&self) -> Vec<Record> {
         let traces = self.border_traces.iter().map(|t| Record::Trace(t.id));
         let shapes = self
@@ -502,7 +570,7 @@ impl Design {
             .iter()
             .filter(|l| !l.cutters.is_empty())
             .map(|l| Record::Shape(l.id));
-        traces.chain(shapes).collect()
+        shapes.chain(traces).collect()
     }
 
     /// The objects that record `r` reads: the traced objects of a trace,
@@ -521,17 +589,14 @@ impl Design {
 
     /// The key of the area of the objects that record `r` reads now.
     fn record_key(&self, r: Record) -> Option<u64> {
-        let sources = self.record_sources(r)?;
-        Some(match r {
-            Record::Trace(_) => area_key(&self.traced_area(&sources)),
-            Record::Shape(_) => self.cutters_key(&sources),
-        })
+        Some(self.sources_key(&self.record_sources(r)?))
     }
 
-    /// The key of the areas of the objects that cut in a linked shape.
-    fn cutters_key(&self, cutters: &[ObjectId]) -> u64 {
+    /// The key of the areas of objects `ids` (the traced objects, the
+    /// objects that cut), each apart: no union of the areas.
+    pub(crate) fn sources_key(&self, ids: &[ObjectId]) -> u64 {
         let mut h = std::hash::DefaultHasher::new();
-        for id in cutters {
+        for id in ids {
             id.hash(&mut h);
             match self.object(*id).and_then(|o| cut_area_of(&o.kind)) {
                 Some(a) => hash_area(&a, &mut h),
@@ -673,6 +738,123 @@ mod tests {
             "{}",
             area(doc.design(), &new)
         );
+    }
+
+    /// The audit of 2026-12-15: a piece keeps the group, name and lock that
+    /// the user gave it when the cut is made again.
+    #[test]
+    fn a_piece_keeps_its_group_name_and_lock() {
+        let mut d = Design::new("r");
+        let t = d.add_thread("Red", Rgb(200, 0, 0));
+        d.add_object(t, square(0.0, 0.0, 20.0));
+        let top = d.add_object(t, square(15.0, 15.0, 10.0));
+        let piece = d.remove_overlaps(&[top], 0.0, true).unwrap()[0];
+        let group = d.new_group_id();
+        {
+            let o = d.object_mut(piece).unwrap();
+            o.group = Some(group);
+            o.name = Some("Back".into());
+            o.locked = true;
+        }
+        d.transform_objects(&[top], &Transform::translate(-10.0, -10.0));
+        let o = d.object(piece).unwrap();
+        assert_eq!(
+            (o.group, o.name.as_deref(), o.locked),
+            (Some(group), Some("Back"), true)
+        );
+        assert!((area(&d, &[piece]) - 300.0).abs() < 0.01, "cut again");
+    }
+
+    /// The audit of 2026-12-15: a new object does not take the id of a
+    /// piece that the user deleted while its record still has it (the
+    /// record took the new object for its piece and replaced it).
+    #[test]
+    fn a_new_object_does_not_take_the_id_of_a_deleted_piece() {
+        let mut d = Design::new("r");
+        let t = d.add_thread("Red", Rgb(200, 0, 0));
+        d.add_object(t, square(0.0, 0.0, 20.0));
+        let top = d.add_object(t, square(15.0, 15.0, 10.0));
+        let piece = d.remove_overlaps(&[top], 0.0, true).unwrap()[0];
+        assert!(
+            d.objects().iter().all(|o| o.id <= piece),
+            "the piece has the largest id"
+        );
+        let mut doc = crate::Document::new(d);
+        doc.edit("Delete", |d| d.remove_object(piece));
+        let new = doc.edit("Add", |d| d.add_object(t, square(50.0, 0.0, 5.0)));
+        assert_ne!(new, piece);
+        // A move of the object that cuts: the deleted piece stays deleted,
+        // and the new object stays as it is.
+        doc.edit("Move", |d| d.transform_objects(&[top], &Transform::translate(1.0, 0.0)));
+        let d = doc.design();
+        assert!(d.object(piece).is_none());
+        assert!((area(d, &[new]) - 25.0).abs() < 0.01);
+    }
+
+    /// The audit of 2026-12-15: an object that cuts all of the objects
+    /// under it keeps the link, and they come back when it gets smaller
+    /// (the link ended and the objects were lost).
+    #[test]
+    fn a_link_that_cuts_all_stays_and_gives_the_objects_back() {
+        let mut d = Design::new("r");
+        let t = d.add_thread("Red", Rgb(200, 0, 0));
+        let under = d.add_object(t, square(0.0, 0.0, 20.0));
+        let top = d.add_object(t, square(15.0, 15.0, 10.0));
+        d.remove_overlaps(&[top], 0.0, true).unwrap();
+        let mut doc = crate::Document::new(d);
+        let reshape = |doc: &mut crate::Document, s: f64| {
+            doc.edit("Reshape", |d| {
+                if let Some(o) = d.object_mut(top) {
+                    o.kind = square(-5.0, -5.0, s);
+                }
+            });
+        };
+        reshape(&mut doc, 30.0);
+        assert_eq!(doc.design().shape_links.len(), 1, "the link stays");
+        assert_eq!(doc.design().objects().len(), 1, "all under the object that cuts");
+        reshape(&mut doc, 15.0);
+        let d = doc.design();
+        let pieces: Vec<ObjectId> = d.shape_links[0].cuts.iter().flat_map(|c| c.pieces.clone()).collect();
+        assert_eq!(d.shape_links[0].cuts[0].original.id, under);
+        assert!((area(d, &pieces) - 300.0).abs() < 0.01, "{}", area(d, &pieces));
+    }
+
+    /// The audit of 2026-12-15: a trace round an object that cuts and the
+    /// piece under it. A change of the object that cuts makes the linked
+    /// shape again first, then the trace, from the new piece.
+    #[test]
+    fn a_trace_of_a_linked_shape_follows_its_new_piece() {
+        let mut d = Design::new("r");
+        let t = d.add_thread("Red", Rgb(200, 0, 0));
+        let black = d.add_thread("Black", Rgb(0, 0, 0));
+        d.add_object(t, square(0.0, 0.0, 20.0));
+        let top = d.add_object(t, square(15.0, 15.0, 10.0));
+        let piece = d.remove_overlaps(&[top], 0.0, true).unwrap()[0];
+        let spec = crate::TraceSpec {
+            border_mm: 2.0,
+            gap_mm: 0.0,
+            stitch: Default::default(),
+            thread: black,
+            order: Default::default(),
+            place: Default::default(),
+        };
+        let mut doc = crate::Document::new(d);
+        doc.try_edit("Trace", |d| d.add_border_trace(&[top, piece], spec))
+            .unwrap();
+        doc.edit("Reshape", |d| {
+            if let Some(o) = d.object_mut(top) {
+                o.kind = square(12.0, 12.0, 6.0);
+            }
+        });
+        let d = doc.design();
+        let mut again = d.clone();
+        let (id, spec) = (d.border_traces[0].id, d.border_traces[0].spec);
+        again.update_border_trace(id, spec).unwrap();
+        let same = |a: &Design, b: &Design| {
+            a.objects().len() == b.objects().len()
+                && a.objects().iter().zip(b.objects()).all(|(x, y)| x.same_content(y))
+        };
+        assert!(same(&again, d), "the trace is made from the new piece");
     }
 
     #[test]
