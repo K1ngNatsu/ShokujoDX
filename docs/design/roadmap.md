@@ -1895,9 +1895,9 @@ help and the numbers in the documents.
 | --- | --- | --- |
 | 1 | A build with an older version number shows the notice; with automatic checks off, the program makes no request | Passed in tests; a check with a real release is open (owner) |
 | 2 | The pictures of all windows in four languages in less than five minutes; a text that does not fit is found and corrected | Passed (588 pictures in 100 s) |
-| 3 | The kit sews correctly on the Tajima; the cap design on the cap frame; no open problem in the reports of the testers | Open (set aside by the owner) |
+| 3 | The kit sews correctly on the Tajima; the cap design on the cap frame; no open problem in the reports of the testers | The owner's Tajima TMEX-C1201 reads the files of the program as it should (owner, 2026-12-16); the cap frame and the reports of the testers are open |
 | 4 | A corrected letter stays corrected after the fonts are made again; the owner sews the test sheet of one font | The test passes; the sew-out is open (owner) |
-| 5 | The test sheet of each of the ten fonts sews correctly on the Topaz 20 and on the Tajima, at the three sizes | Open (owner). The fonts were made again after the milestone (ADR 0116), so the sheets must be made again too |
+| 5 | The test sheet of each of the ten fonts sews correctly on the Topaz 20 and on the Tajima, at the three sizes | Open (owner). The sheets were made again on 2026-12-16; the smallest size is the sew-out that is needed, and the 3D view covers the other two (`docs/design/open-work.md`, section 2) |
 | 6 | A test text in Arabic, in Devanagari and in a script font gives the glyphs of a reference; the owner sews one word of each | The test passes; the sew-out is open (owner) |
 | 7 | Each bundled font has a score above the limit; the program grows by less than 10 MB | Passed (the lowest score is 71; 8.9 MB more with the fill fonts and Milestone 8) |
 | 8 | A sew-out of five new items of each kind | Open (owner) |

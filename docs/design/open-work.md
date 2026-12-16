@@ -46,19 +46,53 @@ a sew-out is extra proof: it does not stop other work.
 ## 2. Sew-outs (extra proof)
 
 Each kit is made by its tool in the folder `out` (not in the repository).
-Make a kit again before a sew-out if its fonts changed.
+Make a kit again before a sew-out if its fonts or the stitch engine
+changed. All kits were made again on 2026-12-16, with
+`tools/make-sewout-kit-p22.py` for the swatches of P22.
 
-| Phase | What to sew | Kit |
+The owner asked which sew-outs are still needed (2026-12-16). The 3D
+view shows the faults that a sew-out shows (the owner, 2026-12-07), so a
+sew-out is needed only for what thread and fabric do and the view does
+not show: thin strokes at small sizes (thread breaks, holes, letters
+that are hard to read), long satin stitches, the pull and the puckers of
+a large fill, stitches that sink in a knit, and the choices that the
+owner makes by eye on fabric. The needed designs are in one folder,
+numbered in the order to sew them:
+`out/topaz20-sewout-2026-12-16` (VP3 for the Topaz 20, DST for the
+Tajima, a worksheet and a picture of each).
+
+### Needed
+
+| What to sew | What only thread shows | Kit |
 | --- | --- | --- |
-| P23 | The logo design `lettering-from-shapes`, and the four fonts of the letter fault bench as lettering of the font and as lettering from the same outlines, side by side at 25 mm. Also try the SVG files of `try/` (File > Import Artwork, then Lettering > Lettering from Shapes), then your own logos | `out/p23-sewout` (`tools/make-sewout-kit-p23.py`) |
-| P21 | The ten tuned fonts at three sizes, joints (with the serif joints of Friendly Serif), kanji and Arabic, and the group `late/` (elbows, balls, heavy fonts): look for spikes, bulges, open corners and column ends on top. Not in a kit yet: the forty fonts of ADR 0185 (the corpus designs `embroidery-fonts-10` to `-13`), Slab Heavy and Fat Face Serif | `out/p21-sewout` (`tools/make-sewout-kit-p21.py`) |
-| P20 Milestone 3 | The crossings and junctions at 25 mm and 50 mm, and 刺繍 and 東京 at 40 mm. Then choose the stroke that goes through at a crossing (the longer stroke, or the stroke that sews first; the split of P21 cuts the thinner stroke now, ADR 0152) | `out/p20-sewout` (`tools/make-sewout-kit-p20.py`) |
-| P20 Milestone 6 | The sheets of the two Japanese fonts at 20 mm; say which font looks better | The same kit |
-| P22 Milestone 3 | A sheet of test swatches (Design > Output > Test Swatches, or `emb-cli swatch`): the copies, the steps and the labels | ADR 0170 |
-| P22 Milestone 4 | Swatches of the lean (0° to 15°) and of the overlap of bands (0 to 0.6 mm) from the corpus design `satin-lean-bands` (`emb-cli swatch --setting lean` and `--setting band-overlap`), on a knit and on a woven fabric | ADR 0171 |
-| P18 part 1 | Milestone 4: a logo with lettering from a machine file at 150 %. Milestone 6: a corpus design written for Ink/Stitch opens there; a converted Ink/Stitch font sews at its sizes. Milestone 7: outlines with a stitch file | "Audit of P18" in the roadmap |
-| P18 part 2 | Milestone 1: the reference set of the 3D view. Milestone 7: compare the view with the sew-outs | `docs/design/p18-view-m1-report.md` |
-| P17 | Milestone 4: a font test sheet. Milestone 5: the test sheets of the ten tuned fonts at three sizes. Milestone 6: one word in Arabic, in Devanagari and in a script font. Milestone 8: five new items of each kind of content | `out/p17-sewout` (`tools/make-sewout-kit.py`) |
+| The ten tuned fonts at their smallest size (P17 Milestone 5, P21) | Thin strokes: thread breaks, holes in the fabric, letters that are hard to read. The size ranges come from pictures | `out/p21-sewout/tuned` (the sheets `small`) |
+| Satin letters at the largest size of their columns and 15 % above it, as fills (ADR 0120) | Long split satin stitches: are they loose? Is the change to fill letters at the right size? | `out/p17-sewout/large` |
+| The ten fill fonts at their smallest size, and Slab Heavy Fill at 100 mm (ADR 0117) | The rough edge of a small fill letter; the puckers of a large fill | `out/p17-sewout/fill` (`embroidery-fonts-8`, `slab-heavy-fill large`) |
+| The satin lean and the overlap of bands, on a knit and on a woven fabric (P22 Milestones 3 and 4) | Square stitches that sink in a knit; a gap or a ridge between bands. The values of the program come from pictures | `out/p22-sewout` |
+
+### When the owner wants it (a choice by eye)
+
+| What to sew | The choice | Kit |
+| --- | --- | --- |
+| Kanji crossings at 25 mm, and the two Japanese fonts at 20 mm (P20 Milestones 3 and 6) | Which stroke goes through at a crossing; which Japanese font looks better. Only if Japanese lettering is important to users | `out/p20-sewout` |
+| The content families (P17 Milestone 8) | Do the pattern fills and stamps show at arm's length? | `out/p17-sewout/content` |
+| The logo of lettering from shapes (P23) | The owner already looked at lettering from shapes in the program (2026-12-07) | `out/p23-sewout/logo` |
+| Thin lettering on a towel with no topping (P18 part 2 Milestone 6) | Is the lettering lost in the pile as the 3D view shows it? | A design of the owner |
+
+### Covered by the 3D view (no sew-out)
+
+- The tuned fonts at their middle and largest sizes (the largest size is
+  also on the sheets of `large`), the joints, the elbows, balls and
+  counters, the kanji and the shaped text of P21; the tuned, routed and
+  shaped sheets of P17 (the same sheets as P21, or the same checks); the
+  sheets of P23 that compare the two ways: spikes, bulges, open corners,
+  lumps and column ends show in the view.
+- P18 part 1 Milestone 4 (the density at 150 % is measured: 0.89 to 1.14
+  of the first size) and Milestones 6 and 7 (the round trips passed; the
+  test in Ink/Stitch is in section 3).
+- P18 part 2 Milestones 1 and 7: the owner compared the view with the
+  sew-outs (2026-12-07): no large difference.
+- P22 Milestone 3: the sheets of Milestone 4 are sheets of test swatches.
 
 ## 3. Tests that need other people, machines or systems
 
@@ -78,7 +112,7 @@ tests below are still open.
 | Users | Five test users tell a photo of a sew-out from a picture of the 3D view | P18 part 2 |
 | Testers' files | Three Ink/Stitch files of testers open with their objects, kinds and colors, and one sews | P18 Milestone 5 |
 | Testers' files | EPS and AI files of other programs | P18 Milestone 8 |
-| Machines | The test kit on the industrial machine (the owner's Tajima with 12 needles, its hoops and its cap frame) and the reports of professional testers. Set aside by the owner | P17 Milestone 3 |
+| Machines | The cap design on the cap frame of the owner's Tajima, and the reports of professional testers. The files: the owner's Tajima TMEX-C1201 (12 needles) reads the files of the program as it should (the owner, 2026-12-16) | P17 Milestone 3 |
 | Machines | Cap order on a cap frame (the Tajima above can do it); cutwork files on a cutwork machine | P11 |
 | Machines | Sequins and beads; chenille and Schiffli (see section 4) | P9 Milestones 6 and 7 |
 | Systems | The thumbnails of the file manager after an install on macOS and on Linux | P11 |

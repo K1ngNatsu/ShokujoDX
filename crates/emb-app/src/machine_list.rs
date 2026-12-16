@@ -300,12 +300,12 @@ mod tests {
         let ids = |st: &AppState| -> Vec<String> { your_machines(st).iter().map(|m| m.id.clone()).collect() };
         assert_eq!(ids(&st), vec![GENERIC_MACHINE.to_string()]);
         st.settings.machine = Some("husqvarna_topaz20".into());
-        for id in ["husqvarna_topaz20", "tajima_multi", "generic_pes"] {
-            if st.machines.get(id).is_some() {
-                remember(&mut st.settings, id);
-            }
+        for id in ["husqvarna_topaz20", "tajima_tmex_c1201", "generic_pes"] {
+            assert!(st.machines.get(id).is_some(), "{id}");
+            remember(&mut st.settings, id);
         }
         let now = ids(&st);
+        assert_eq!(now.len(), 4, "{now:?}");
         assert_eq!(now[0], GENERIC_MACHINE);
         assert_eq!(now[1], "husqvarna_topaz20", "the machine of the first start");
         assert_eq!(
