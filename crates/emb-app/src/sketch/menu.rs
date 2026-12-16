@@ -129,7 +129,7 @@ fn sketch_menu(ui: &mut egui::Ui, st: &mut AppState) {
     }
     // The edits of one curve, at the place of the click.
     if let [c] = curves.as_slice() {
-        if ui.button(tr("Trim")).clicked() {
+        if ui.button(crate::i18n::tr_as(crate::i18n::TRIM_CURVE, "Trim")).clicked() {
             st.edit_click(SketchTool::Trim, at, tol);
         }
         if ui.button(tr("Split")).clicked() {

@@ -69,7 +69,7 @@ impl AppState {
         let r: Option<Result<String, EditError>> = match tool {
             SketchTool::Trim => match curve {
                 Some(c) => self
-                    .try_edit_sketch(tr("Trim"), |sk| sk.trim(c, at))
+                    .try_edit_sketch(crate::i18n::tr_as(crate::i18n::TRIM_CURVE, "Trim"), |sk| sk.trim(c, at))
                     .map(|r| r.map(|_| tr("Trimmed.").to_string())),
                 None => Some(Err(EditError::Refused(need_curve))),
             },

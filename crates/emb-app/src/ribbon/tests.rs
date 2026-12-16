@@ -237,7 +237,7 @@ fn the_sketch_tab_buttons_take_clicks_at_every_width() {
         for _ in 0..3 {
             r.frame(vec![]);
         }
-        let label = tr("Trim");
+        let label = crate::i18n::tr_as(crate::i18n::TRIM_CURVE, "Trim");
         if RECTS.with(|x| x.borrow().iter().any(|(l, _)| l == label)) {
             r.click(label);
             assert_eq!(

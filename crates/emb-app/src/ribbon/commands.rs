@@ -130,7 +130,7 @@ pub(super) fn sketch_meta(c: SketchCmd) -> (Icon, &'static str, &'static str) {
             ),
             T::Trim => (
                 g(ph::SCISSORS),
-                tr("Trim"),
+                crate::i18n::tr_as(crate::i18n::TRIM_CURVE, "Trim"),
                 tr("Click the piece of a curve to remove, between the curves that cut it."),
             ),
             T::Extend => (

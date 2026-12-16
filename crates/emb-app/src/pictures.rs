@@ -552,6 +552,11 @@ fn scenes() -> Vec<Scene> {
         }));
     }
     v.push(Scene::new("ribbon Sketch", View::Screen, |st, _| st.start_sketch()));
+    // The Sketch Keys window shows only in sketch mode (ADR 0232).
+    v.push(Scene::new("sketch keys", View::Windows, |st, _| {
+        st.start_sketch();
+        st.toggle_sketch_keys();
+    }));
     // The pattern window of sketch mode and its preview (ADR 0231).
     for circular in [true, false] {
         let name = if circular {

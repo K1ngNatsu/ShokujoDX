@@ -141,6 +141,18 @@ pub fn tr(english: &str) -> &str {
     })
 }
 
+/// An English text that means two things, with its own translation: the
+/// translation of `key`, else `english`. The sketch tool Trim (cut a
+/// curve) and a thread trim are both "Trim" in English, but other
+/// languages have two words (German showed the thread trim on the sketch
+/// tool until 2026-12-16). The template takes `key`.
+pub fn tr_as<'a>(key: &str, english: &'a str) -> &'a str {
+    ACTIVE.with(|a| a.get().and_then(|l| l.get(key)).unwrap_or(english))
+}
+
+/// The key of the sketch tool Trim (cut a curve), for [`tr_as`].
+pub const TRIM_CURVE: &str = "Trim (cut a curve)";
+
 /// The translated `template` with each `{}` in turn replaced by a value.
 /// A translation can move the `{}` (the values stay in their order), and it
 /// can leave out the last ones. `{_}` in a translation takes a value and
@@ -327,8 +339,10 @@ pub(crate) mod tests {
                     rest = &lit[used..];
                 }
             }
-            literals_after(&s, &["tr(", "fill(", "title:"], &mut out);
+            literals_after(&s, &["tr(", "fill(", "title:", "tr_as("], &mut out);
         }
+        // The keys of `tr_as` in constants.
+        out.insert(TRIM_CURVE.to_string());
         out
     }
 
@@ -669,6 +683,23 @@ pub(crate) mod tests {
         assert_eq!(crate::ribbon::RibbonTab::Help.label(), "Hilfe");
         set_active(None);
         assert_eq!(crate::ribbon::Cmd::Open.meta().1, open);
+    }
+
+    /// The sketch tool Trim cuts a curve; it is not a thread trim
+    /// (German showed "Fadenschnitt" on it until 2026-12-16).
+    #[test]
+    fn the_sketch_trim_is_not_a_thread_trim() {
+        for (code, curve, thread) in [
+            ("de", "Stutzen", "Fadenschnitt"),
+            ("es", "Recortar", "Corte"),
+            ("ja", "トリム", "糸切り"),
+        ] {
+            set_language(code);
+            assert_eq!(tr_as(TRIM_CURVE, "Trim"), curve, "{code}");
+            assert_eq!(tr("Trim"), thread, "{code}");
+        }
+        set_language("en");
+        assert_eq!(tr_as(TRIM_CURVE, "Trim"), "Trim");
     }
 
     #[test]
