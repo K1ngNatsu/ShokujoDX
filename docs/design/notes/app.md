@@ -1,0 +1,51 @@
+# The program window
+
+This file has the notes of one area of the project. The program window: the start, the ribbon, the windows, the fields, touch screens and the tabs. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+
+## Start, settings and view
+
+- The start of the program (ADR 0094) is `emb-app/src/startup.rs`: renderer fallbacks in new processes, `start.log`, `--diagnose`; the app reads its arguments with `startup::args` (not `std::env::args`).
+- View options that stay are `Settings::view` (`viewtools::ViewOptions`, kept by `AppState::keep_view_options`); the user's machine and hoop are `Settings::machine` and `Settings::hoop`, applied by `AppState::start_on_machine`, and the first start asks for them (`first_start.rs`, ADR 0095).
+- `AppState::new` is on the Generic machine; a test about the reference machine calls `start_on_machine("husqvarna_topaz20", None)` (the test harness does).
+- Endless pan (ADR 0096) is `canvas::pan_wrap` and `canvas::take_jump` (`Settings::endless_pan`).
+
+## Ribbon and commands
+
+- Each command is on the ribbon tab of its work (ADR 0055; a second tab only where users look for it, as Fabric on View, and F1 opens the help of the open tab); the commands of one tab have different icons (a test checks it).
+- Simple mode has its own ribbon panels (`ribbon::S_*`, large buttons, each command also on the full ribbon); the lettering kiosk (`kiosk.rs`) works on the design of its tab.
+- App commands live on the ribbon (`emb-app/src/ribbon/`, ADR 0010).
+- A new command is a `Cmd` with `meta` (`commands.rs`), `can` and `run` (`run.rs`), placed in a tab panel (`tabs.rs`); `widgets.rs` draws the buttons and panels, `controls.rs` has the other controls of the panels.
+- The files see each other through `use super::*` (items that more than one file uses are `pub(super)`).
+- A command window (not a large dialog) goes through `crate::dock::docked` before `show`, so it docks at a corner of the canvas (ADR 0057).
+- Command names, panel titles and menu items are in title case (ADR 0058); tooltips and messages are sentences. egui keeps one open popup in its memory, so a list (a combo box) in an `egui::Popup::menu` closes that menu: the popup of a folded panel is `widgets::holding_popup` (panels can hold lists), and a ribbon dropdown must not hold a list.
+- The side panels start as two groups, one over the other (`app::SIDE_GROUPS`, the canvas `app::CANVAS_PART` of the width; the titles of each group fit a screen of 1366 points in each language, a test checks it), and only the open tab of a group has its × (`AppState::open_tabs`); `Cmd::ResetPanels` (Options, View > Panels) puts the dock back.
+- The canvas menus of guides, marks and rulers are one field (`AppState::guide_menu`, `guides::CanvasMenu`).
+- The File menu is `ribbon/file_menu.rs` (ADR 0183): a new File command goes in one group of `FILE_GROUPS` (its tooltip is the line under its name; a test checks that each command is in one group).
+
+## Windows
+
+- A window that is not resizable gets its contents 420 points high unless it sets `default_height` (egui): a window with a long scroll list sets it (`dock::list_height`).
+
+## Stitch plans on the screen
+
+- The screen draws the stitch plan of `AppState::shown_plan` (a thread makes it; the last plan shows while a large one is made); export, output and commands use `AppState::plan_view` (the exact plan of the design as it is now).
+
+## Fields and units
+
+- Egui sliders and number fields are made with `workspace::drag` and `workspace::slider` (a typed decimal comma, `workspace::parse_field`; a test finds the others, ADR 0178).
+- Those that show design values use `.clamping(egui::SliderClamping::Edits)` and `.clamp_existing_to_range(false)`, so drawing a panel never changes the design.
+- `emb-app/src/smoke.rs` checks this for every corpus design.
+- A length field in mm calls `.length()` (`workspace::Length`; an area: `.area()`; a slider setting with a unit text uses `workspace::MM` and `.unit(suffix)`; a length slider takes its decimals from `.length_decimals(n)` or `.unit_decimals(suffix, n)`, as a slider rounds its value to its decimals in mm, a test finds the others): it shows and takes the units of the program, which the app sets for each frame (`workspace::set_units`); a text of a length takes `workspace::units()` (`fmt_dec`, `fmt_size`, `fmt_range`, `fmt_area`) and its translated text has no unit of its own (ADR 0187; a test finds a fixed " mm" after a field).
+- `Units` and the units of a thread are `emb_geom::units` (`current`, `set_current`; mm with no setting), so the messages of the engine crates that the program shows and the printed sheets take the units too (`emb_geom::units::current()`; the size of a design on a sheet in both, `fmt_size_both`; thread in m or yards, `fmt_thread`, and a spool field `.spool()`); data in files (CSV, cut files) and the script functions stay in mm.
+- A length field takes no `m` and no `'` (the start of `mm` and `''` while the user types) and gives back the exact value of the text that it showed (`workspace::same_when_shown`); a cache of texts with lengths has the units in its key; a length in a tutorial step file has its unit (`"20 mm"`).
+
+## Touch screens
+
+- Touch screens (ADR 0186, `docs/design/touch-plan.md`; the same rules as the browser trial): `AppState::touch_seen` is the one touch signal (a finger touched the screen; a pen moves over the screen before it touches it and does not count: `canvas::Touches`, which also ends the touches when the window loses the focus); two fingers on the canvas are the view and no tool gets input (`AppState::touch_gesture`), and the second finger takes back a drag of the first (`manipulate::cancel_drag`, `Document::cancel_merge`); a new target on the canvas takes `AppState::reach` and the nearest in reach (`canvas::nearest`); after an object or one action a tool goes back to Select on a touch screen unless `Tool::stays_on_touch`, and the touch bars (`canvas::touch_buttons`) give the keys of the tools; a window that is not docked calls `.fit_screen(ctx)` (`dock::FitScreen`).
+- The button at the edge of the canvas hides the side panels (`AppState::side_hidden`, the dock is kept), and a tall narrow window has them under the canvas (`default_dock_for`).
+- Tests send touches with `test_util::touch`, `touch_screen` and `Harness::pinch`.
+
+## Tabs and one program
+
+- The open tabs come back and one program (Milestone 8, ADR 0175): a quit with `Settings::restore_tabs` keeps the session folder of the backups with `backup::Closed` (the tabs) and the next start calls `AppState::restore_tabs`; a closed session is not a crash; a start with a file gives it to a running session (`one_program::hand_over`, the `inbox` folder, `backup::running_sessions`) unless `--new-window`, and the running program reads its inbox in the frame (`read_inbox`; a start waits `one_program::TAKE_WAIT` for the program to take its file, else it opens the file itself).
+- A save does not write over the file of another tab (`AppState::save_to`).

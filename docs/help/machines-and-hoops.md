@@ -25,6 +25,16 @@ design does not go on it, the hoop changes to the smallest hoop of the
 machine that holds the design (a cap frame to a cap frame); the status
 line says which.
 
+To find a machine, type a part of its brand or name in the **Search**
+field at the top of the list, for example PE800 or Tajima. With no
+search text, the list shows **Your machines** first: the Generic
+machine, the machine of the first start, the machines that you picked
+last and your own machines. Under **All machines**, each brand has a
+section with its models. The tooltip of a machine gives its file
+formats, its largest hoop and its needles: compare them with the manual
+of your machine. The first start asks for the brand first, then the
+model.
+
 **Machine Settings** (Design > Machine and Hoop) has:
 
 - **Speed** (stitches a minute), and the time of a **Color change**, a
@@ -63,6 +73,10 @@ file format (PES, JEF, VP3, EXP or DST), or add your own machine:
 **Export…** writes the machine (with your own hoops that it uses) to a
 file. **Import…** adds the machines of such a file, for example from a
 friend with the same machine.
+
+**Copy a Library Machine…** (Design > My Machines) starts your own
+machine from a machine of the library: its formats, hoops, needles and
+speed. Change what is different on your machine, then click **Save**.
 
 ## Needles of a multi-needle machine
 

@@ -1,0 +1,51 @@
+# The stitch engine
+
+This file has the notes of one area of the project. The stitch plan: stitches, travel, trims, satin columns, fills, special stitch kinds and the sew order. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+
+## Stitches
+
+- Fill and satin stitches depend on the needle position (ADR 0007).
+
+## Plans, trims and locks
+
+- The maps of the travel measure keep only the blocks of cells with travel (`shown_travel::CellMap`); the plan, the check of stitch objects and the CLI take the trim distance of a design with `PlanOptions::for_design`; the plan and the fix of machine files make lock stitches with `emb_stitch::lock_points`; a band is `SatinParams::active_band`.
+- A stitch object larger than `emb_stitch::MAX_OBJECT_MM` (with its pull compensation and appliqué distances) is refused.
+
+## Travel
+
+- Hidden travel (ADR 0082) is `TrimMode::Hidden` (a new match on `TrimMode` needs it): the plan's grid of covered cells is `emb_stitch::hidden`, and the objects of `smart::digitize` get `smart::functions()` (wizard, bench, corpus).
+- Travel inside a tatami fill goes along its top rows where it can (`Sewer::rows`, `Travel::edge_path_rows`, the lanes between sections; ADR 0166).
+- Travel that shows (Milestone 1, ADR 0167): the plan marks its travel stitches (`Run::travel` for the segments of a run, set by `Sewer::go_to` and for the runs of fixed letters; `StitchPlan::travel` for the records, with the short travel stitch, `RunLink::Travel` and hidden travel), so a new place that makes travel marks it; `emb_stitch::shown_travel` measures what no later stitch covers (the top stitch under it and the turns of the needle path decide); Design info warns, View > Check > Travel That Shows draws it, and `crates/emb-cli/tests/travel_shows.rs` keeps the numbers of the corpus (accept with `INSTA_UPDATE=always cargo test -p emb-cli --test travel_shows` and a note).
+- The faults that it found (ADR 0168): `Travel::visible` also splits a line where it touches an edge (a line through a corner of the outline is not inside), a travel run of a fixed letter is `Run::fixed`, only fills with tatami rows (`row_split`) set `Sewer::rows`, and circular and guided fills call `Sewer::track_sewn` (travel round the sewn rows with `OVER_SEWN_COST`, else a new needle path when more than `MAX_OVER_SEWN_MM` would lie on them).
+- Where a fixed letter joins two parts with no trim, the travel goes along the end edge and the start edge (`object::along_edges`), and only the turns of the object under a travel stitch hide it at the edge of an area (ADR 0178).
+- A color order for hidden travel was tried and not adopted (ADR 0208, the branch `trial/travel-order`): the colors sew in the palette order.
+- The travel between the sections of a tatami fill goes round its sewn rows where the way along the rows crosses them for more than `KEEP_OVER_SEWN_MM` (`Sewer::track_sewn` for the top rows, `Travel::edge_path_rows_sewn`; ADR 0210).
+
+## Runs
+
+- A center line with more than one middle line is a `RunPass::Branch` run whose middle lines meet at the joints (`click::joined_ends`); the network walk (`emb_stitch::network`) uses a stack, not recursion, sews a bean stitch on the first pass of each line, and Branching is an Euler path (the shortest ways between pairs of odd nodes sewn two times; ADR 0213).
+
+## Satin columns
+
+- Where the stitches run almost along a column (a side bent toward them), the pairs that they do not need go (`satin::thin_across`, for the top stitches through `effects::spaced_pairs` and for the zigzag underlay; not in `Column::pairs`, which is a measure), and a stitch is short when its needle point is near the line of the pair two before it (ADR 0180); where a stitch is 25° or less from a side, the pair that stays is the pair nearer to one step from the last, with a carry of what the pairs before went past it, so they are one step apart on average (ADR 0181).
+- Satin lean and bands (Milestone 4, ADR 0171): `SatinParams::lean_deg` leans only the top stitches (`satin::Column::leaned`); a column of bands is a group of satins with the same rails, each with `SatinParams::band` (`ColumnBand`; rails from `SatinGeometry::band`, settings from `SatinParams::banded`: the first band sews the underlay, pull only out at the sides); the window is `column_bands.rs`, and a new place that writes or sews satin columns must take the band (the Ink/Stitch writer does).
+- A closed line with a width (the borders of Border Trace and of Offsets, a closed line with a column outline) sews with rails that are the edges of its area moved out and in (`SatinGeometry::from_closed_centerline`: round joins, a mitre only at a corner whose sides are longer than its reach; a rung along the bisector of each corner, rungs at even steps of the outside rail to the nearest point but not along the turn before a corner (`LineBorder::corner_turn` times the extra length of the outside rail, the slider Corner turn, `DEFAULT_TURN` 1.5), the longest chain of them; a line with a part narrower than the width, where the rails do not go side by side, `object::fans`, sews with `from_centerline`; ADR 0192); `from_centerline` stays for open lines, cap and lap corners, and a band that is not one ring.
+
+## Fill types
+
+- The fill types of P11 Milestone 4 (ADR 0047): a tartan or a gradient of several colors is a group of fills with the same shape, each with `FillPattern::Tartan` or `Gradient` and the number of its color, and each sews only its rows (`emb_stitch::fill::RowKeep`); `emb_model::tartan::tartan_layers` and `gradient_layers` make the settings, and the app window is `color_fills.rs`.
+- Meander, circular, guided and ripple are in `emb_stitch::meander`, `rings` and `ripple`.
+
+## Lace, quilting, puff and cutwork
+
+- Free-standing lace (ADR 0048): a design is lace if its fabric has the underlay weight `lace` (`Fabric::is_lace`) or it has a `FillPattern::Mesh`; the loose-part check is `emb_stitch::lace::loose_parts`; the lace templates are `emb_model::lace::TEMPLATES`.
+- Design info allows `info::DENSE_BY_DESIGN` more layers of build-up in lace and at puff objects (`info::build_up_limit`, ADR 0178).
+- Quilting (ADR 0049) is `emb_model::quilt` (echo, background, block lines) and the app window `quilting.rs`; quilt blocks are lines, so P7 cuts them with no overlap and the joins align.
+- Puff (ADR 0050) is `SatinParams::puff` (`emb_stitch::is_puff`); the plan puts the foam stop before the first puff object in a row; cap order is `emb_stitch::order::cap_order`, and cap frames have `HoopPreset::cap`.
+- Cutwork (ADR 0051) is `emb_model::cutwork` (`RunningParams::cut`: no locks, a trim between parts; one object and color for each needle).
+
+## Sew order and colors
+
+- Quicker to Sew (Milestone 2, ADR 0169): `Design::trim_gap_mm` is the trim distance of a design (`build_plan_until` uses it in place of `PlanOptions::trim_mm`; checked in `project::out_of_range`); `emb_model::quicker::apply` (merge similar threads, remove small objects not in groups or records, `optimize_color_changes`, the trim distance) is the engine of the window `quicker.rs` (Arrange > Sew Order), which works as Clean Up (one merged edit from the design at the open; OK, Cancel).
+- Merge Colors (`Design::optimize_color_changes`) compares the covers of objects whose stitch boxes meet (`sequence::Cover`, `sew_box`): each part reaches out by its stitches (`out_of_shape`: a new kind or a setting that sews out of its paths needs its reach there) and half of `NEAR_MM`; a ripple and a cut line overlap all that their box meets.
+- The Sequence panel shows `Design::mergeable_color_changes` (`AppState::mergeable`, by the state of the design; more than `sequence_panel::MERGE_INLINE` objects count on a thread, `AppState::mergeable_job`).

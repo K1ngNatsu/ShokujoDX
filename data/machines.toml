@@ -153,6 +153,56 @@ min_stitch_length_mm = 0.3
 stitches_per_minute = 850
 needles = 15
 
+# Single-head models whose field or needles are not those of the brand
+# profile (2026-12-16, ADR 0236). The data is from the maker's page or
+# brochure; the speed is the maximum of the maker. The fields are wide (W
+# is left to right). Melco (16 needles) and ZSK (18 needles) are not in
+# the library: a profile has at most 15 needles (ADR 0063).
+[[machine]]
+id = "tajima_sai"
+name = "SAI MDP-S0801C"
+brand = "Tajima"
+default_format = "dst"
+formats = ["dst"]
+# 8 needles; "Max speed 800 stitches / min."; "File format .dst, .tcf etc.";
+# field "D:200mm (7.8 inch) W:300mm (11.8 inch)"; optional cap frame
+# "D:75mm (2.9 inch) × W:300mm (11.8 inch)" (Tajima brochure SAI_MDP-SC_E.pdf,
+# tajima.com). The program does not write TCF.
+hoops = ["field_300x200", "square_200x200", "medium_130x180", "small_100x100", "cap_300x75"]
+max_stitch_length_mm = 12.1
+min_stitch_length_mm = 0.3
+stitches_per_minute = 800
+needles = 8
+
+[[machine]]
+id = "ricoma_em1010"
+name = "EM-1010"
+brand = "Ricoma"
+default_format = "dst"
+formats = ["dst", "dsb", "tbf"]
+# 10 needles, "12.2" x 8.3"", "1,000 SPM", DST (ricoma.com, EM-1010);
+# "31 x 21 cm" and "DST, DSB, TBF and more" (eu.ricoma.com, EM-1010).
+# UNVERIFIED: the cap frame field (not on the pages).
+hoops = ["field_310x210", "square_200x200", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.1
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+needles = 10
+
+[[machine]]
+id = "ricoma_mt1501"
+name = "MT-1501"
+brand = "Ricoma"
+default_format = "dst"
+formats = ["dst"]
+# 15 needles, "19.7" x 14.2"", "1,200 SPM", DST (ricoma.com, Marquee
+# MT-1501). UNVERIFIED: the cap frame field (not on the page).
+hoops = ["field_500x360", "extra_large_360x200", "square_300x300", "field_300x200", "square_200x200", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.1
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1200
+needles = 15
+
 # ---------------------------------------------------------------------------
 # The machine library (v0.3 plan, Stage 6, ADR 0099).
 #
@@ -212,6 +262,12 @@ min_stitch_length_mm = 0.3
 stitches_per_minute = 700
 
 # Brother. Field: brother-usa.com product pages.
+# Formats: Brother machines read .pes, .phc and .dst (the specifications of
+# a Brother operation manual on support.brother.com; the Design Database
+# Transfer page of Brother adds .phx and .pen). The program writes PES and
+# DST of them. The machines from the Skitch PP1 on were added on 2026-12-16
+# (the second part of the library); the pages give the field in inches, as
+# width x height.
 [[machine]]
 id = "brother_se700"
 name = "SE700"
@@ -254,11 +310,12 @@ name = "Stellaire XE1 / XJ1"
 brand = "Brother"
 default_format = "pes"
 formats = ["pes", "dst"]
-# 9.5 x 14 in, 240 x 360 mm (brother.com.au, Stellaire XE1).
-hoops = ["field_240x360", "large_200x300", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+# 9.5 x 14 in, 240 x 360 mm (brother.com.au, Stellaire XE1). "Embroidery
+# speeds up to 1,050 stitches per minute" (brother-usa.com/products/xe1).
+hoops = ["field_240x360", "large_200x300", "square_240x240", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
-stitches_per_minute = 850
+stitches_per_minute = 1050
 
 [[machine]]
 id = "brother_xp3"
@@ -267,7 +324,8 @@ brand = "Brother"
 default_format = "pes"
 formats = ["pes", "dst"]
 # 10 5/8 x 16 in, 272 x 408 mm (brother-usa.com/products/xp3, brother.com.au).
-hoops = ["field_272x408", "field_240x360", "large_200x300", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+# UNVERIFIED: the speed (the page gives only the sewing speed, 1050).
+hoops = ["field_272x408", "field_240x360", "large_200x300", "square_240x240", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 850
@@ -279,7 +337,367 @@ brand = "Brother"
 default_format = "pes"
 formats = ["pes", "dst"]
 # 8 x 14 in, 10 needles, 1000 stitches a minute (brother-usa.com/products/pr1055x).
+# The frame is wide: "14" x 8"" in the specifications of the page (see
+# hoops.toml); until 2026-12-16 the profile had it upright.
+hoops = ["extra_large_360x200", "field_300x200", "square_200x200", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+needles = 10
+
+[[machine]]
+id = "brother_pp1"
+name = "Skitch PP1"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 4 x 4 in, 100 x 100 mm, one needle, 400 stitches a minute
+# (brother-usa.com/products/pp1). It works with the Artspira app over
+# Bluetooth (the Skitch FAQ of brother-usa.com); the app imports PES, PHC,
+# PHX and DST files (support.brother.com, Artspira, Import External Files).
+hoops = ["small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 400
+
+[[machine]]
+id = "brother_pe535"
+name = "PE535"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 4 x 4 in (brother-usa.com/products/pe535, discontinued). UNVERIFIED: the
+# speed (as the PE545).
+hoops = ["small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 400
+
+[[machine]]
+id = "brother_pe545"
+name = "PE545"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 4 x 4 in, 400 stitches a minute (brother-usa.com/products/pe545).
+hoops = ["small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 400
+
+[[machine]]
+id = "brother_pe800"
+name = "PE800"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 5 x 7 in (brother-usa.com/products/pe800, discontinued). UNVERIFIED: the
+# speed (as the PE900).
+hoops = ["medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 650
+
+[[machine]]
+id = "brother_pe900"
+name = "PE900"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 5 x 7 in, frame 18 cm (H) x 13 cm (W), 650 stitches a minute
+# (brother-usa.com/products/pe900).
+hoops = ["medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 650
+
+[[machine]]
+id = "brother_se600"
+name = "SE600"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 4 x 4 in (brother-usa.com/products/se600, discontinued). UNVERIFIED: the
+# speed (as the SE700).
+hoops = ["small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 650
+
+[[machine]]
+id = "brother_se630"
+name = "SE630"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 4 x 4 in; "Import your own .pes embroidery design files using the built-in
+# USB port" (brother-usa.com/products/se630). UNVERIFIED: the speed.
+hoops = ["small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 650
+
+[[machine]]
+id = "brother_se725"
+name = "SE725"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 4 x 4 in (brother-usa.com/products/se725). UNVERIFIED: the speed.
+hoops = ["small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 650
+
+[[machine]]
+id = "brother_se2000"
+name = "SE2000"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 5 x 7 in, frame 18 cm (H) x 13 cm (W), 650 stitches a minute
+# (brother-usa.com/products/se2000).
+hoops = ["medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 650
+
+[[machine]]
+id = "brother_ns1750d"
+name = "Innov-is NS1750D"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 4 x 4 in (brother-usa.com/products/ns1750d). UNVERIFIED: the speed.
+hoops = ["small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 650
+
+[[machine]]
+id = "brother_ns2850d"
+name = "Innov-is NS2850D"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 5 x 7 in (brother-usa.com/products/ns2850d). The page also lists a 5 x 12
+# in hoop in the box, but gives 5 x 7 in as the largest area. UNVERIFIED:
+# the speed.
+hoops = ["medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 650
+
+[[machine]]
+id = "brother_nq1400e"
+name = "Innov-is NQ1400E"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 6 x 10 in, 850 stitches a minute (brother.ca/en/p/NQ1400E, discontinued).
+hoops = ["long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 850
+
+[[machine]]
+id = "brother_nq3550w"
+name = "Innov-is NQ3550W"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 6 x 10 in (brother-usa.com/products/nq3550w). UNVERIFIED: the speed (as
+# the NQ1400E).
+hoops = ["long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 850
+
+[[machine]]
+id = "brother_vm6200d"
+name = "DreamWeaver XE VM6200D"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 7 x 12 in (brother-usa.com/products/vm6200d, discontinued); 180 x 300 mm
+# (a Brother dealer, echidnasewing.com.au). "Up to 1,050 stitches per
+# minute" on the page. UNVERIFIED: that this is the embroidery speed.
+hoops = ["field_180x300", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1050
+
+[[machine]]
+id = "brother_bx1e"
+name = "Expedition BX1e"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 8 x 14 in (brother-usa.com/p/embroidery/BX1E); 200 x 360 mm (a Brother
+# dealer, echidnasewing.com.au). UNVERIFIED: the speed.
 hoops = ["field_200x360", "large_200x300", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 850
+
+[[machine]]
+id = "brother_xe2"
+name = "Stellaire XE2"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 9.5 x 14 in; frames 36 cm (H) x 24 cm (W) and 18 cm (H) x 13 cm (W) in
+# the box; "Sewing Speed Range (Frames) 1050" (brother-usa.com/products/xe2).
+hoops = ["field_240x360", "large_200x300", "square_240x240", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1050
+
+[[machine]]
+id = "brother_xj2"
+name = "Stellaire XJ2"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 9.5 x 14 in; frames 36 x 24, 24 x 24, 18 x 13 and 10 x 10 cm in the box;
+# "Sewing Speed Range (Frames) 1050" (brother-usa.com/products/xj2).
+hoops = ["field_240x360", "large_200x300", "square_240x240", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1050
+
+[[machine]]
+id = "brother_xv8550d"
+name = "Dream Machine 2 XV8550D"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 9.5 x 14 in (brother-usa.com/products/xv8550d, discontinued). UNVERIFIED:
+# the speed (the page gives only the sewing speed, 1050).
+hoops = ["field_240x360", "large_200x300", "square_240x240", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 850
+
+[[machine]]
+id = "brother_xp1"
+name = "Luminaire XP1"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 10 5/8 x 16 in (brother-usa.com/products/xp1, discontinued); 272 x 408 mm
+# as the XP3. UNVERIFIED: the speed.
+hoops = ["field_272x408", "field_240x360", "large_200x300", "square_240x240", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 850
+
+[[machine]]
+id = "brother_xp2"
+name = "Luminaire XP2"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 10 5/8 x 16 in (brother-usa.com/products/xp2, discontinued); 272 x 408 mm
+# as the XP3. UNVERIFIED: the speed.
+hoops = ["field_272x408", "field_240x360", "large_200x300", "square_240x240", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 850
+
+[[machine]]
+id = "brother_ev1"
+name = "Aveneer EV1"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 11 5/8 x 18 1/4 in; "Embroidery frame H 465 mm × W 297 mm"
+# (brother-usa.com/products/ev1). UNVERIFIED: the speed.
+hoops = ["field_297x465", "field_272x408", "field_240x360", "large_200x300", "square_240x240", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 850
+
+# Brother PR machines. The frames are wide (see hoops.toml).
+# UNVERIFIED: the field of the cap frames (the pages say only that a cap
+# frame can be used); add your cap frame in Design > My Hoops.
+[[machine]]
+id = "brother_prs100"
+name = "PRS100"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 8 x 8 in; one needle; "Embroidery frame (extra large) 200 mm (H) x 200 mm
+# (W)"; "Sewing Speed Range (Frames) 400-1000" (brother-usa.com/products/prs100).
+hoops = ["square_200x200", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+
+[[machine]]
+id = "brother_pr1x"
+name = "PR1X"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 8 x 12 in; one needle; "Embroidery frame (extra-large) 300 mm (W) × 200 mm
+# (H)"; "Sewing Speed Range (Frames) 400-1000" (brother-usa.com/products/pr1x).
+hoops = ["field_300x200", "square_200x200", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+
+[[machine]]
+id = "brother_pr670e"
+name = "PR670E"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 12 x 8 in, 6 needles, 1000 stitches a minute (brother-usa.com/products/pr670e,
+# discontinued).
+hoops = ["field_300x200", "square_200x200", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+needles = 6
+
+[[machine]]
+id = "brother_pr680w"
+name = "PR680W"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 12 x 8 in, 6 needles, "up to 1,000 stitches per minute"
+# (brother-usa.com/products/pr680w).
+hoops = ["field_300x200", "square_200x200", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+needles = 6
+
+[[machine]]
+id = "brother_pr1050x"
+name = "PR1050X"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 14 x 8 in, 10 needles, 1000 stitches a minute
+# (brother-usa.com/products/pr1050x, discontinued).
+hoops = ["extra_large_360x200", "field_300x200", "square_200x200", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+needles = 10
+
+[[machine]]
+id = "brother_pr1060w"
+name = "PR1060W"
+brand = "Brother"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 14 x 8 in, 10 needles (brother-usa.com/products/pr1060w). UNVERIFIED: the
+# speed (as the PR1050X and the PR1055X).
+hoops = ["extra_large_360x200", "field_300x200", "square_200x200", "medium_130x180", "small_100x100"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 1000
@@ -293,7 +711,7 @@ brand = "Baby Lock"
 default_format = "pes"
 formats = ["pes", "dst"]
 # 9.5 x 14 in (babylock.com/altair-2).
-hoops = ["field_240x360", "large_200x300", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+hoops = ["field_240x360", "large_200x300", "square_240x240", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 850
@@ -305,7 +723,7 @@ brand = "Baby Lock"
 default_format = "pes"
 formats = ["pes", "dst"]
 # 10.6 x 16 in (babylock.com/solaris-2).
-hoops = ["field_272x408", "field_240x360", "large_200x300", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+hoops = ["field_272x408", "field_240x360", "large_200x300", "square_240x240", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 850
@@ -317,7 +735,9 @@ brand = "Baby Lock"
 default_format = "pes"
 formats = ["pes", "dst"]
 # 7 7/8 x 14 in, 10 needles (babylock.com/venture). Speed 1000: Valiant spec sheet of a dealer.
-hoops = ["field_200x360", "large_200x300", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+# The frame is wide, as the Venture 2 ("360 mm (W) × 200 mm (H)" in its
+# guide); until 2026-12-16 the profile had it upright.
+hoops = ["extra_large_360x200", "field_300x200", "square_200x200", "medium_130x180", "small_100x100"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 1000
@@ -330,7 +750,305 @@ brand = "Baby Lock"
 default_format = "pes"
 formats = ["pes", "dst"]
 # 7 7/8 x 14 in, 10 needles, 1000 stitches a minute (Valiant spec sheet of a dealer).
+# The frame is wide, as the Venture.
+hoops = ["extra_large_360x200", "field_300x200", "square_200x200", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+needles = 10
+
+# Baby Lock, added 2026-12-16 (ADR 0236). The product pages
+# (babylock.com/machines/... and babylock.com/previous-model/...) give the
+# field in inches, the speed and the formats: each reads .pes, .phc and
+# .dst (some .pec and .phx too); the program writes PES and DST. The mm
+# come from the Baby Lock guides where named, else from the Brother
+# machine of the same size. The machines with one needle have the field
+# upright ("360 mm (H) x 200 mm (W)" in the guide of the Luna); the
+# multi-needle machines have it wide.
+[[machine]]
+id = "babylock_aurora"
+name = "Aurora"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 4 x 4 in ("100mm x 100mm"), 400 stitches a minute.
+hoops = ["small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 400
+
+[[machine]]
+id = "babylock_bloom"
+name = "Bloom"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 5 x 7 in, 650 stitches a minute.
+hoops = ["medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 650
+
+[[machine]]
+id = "babylock_ellure_plus"
+name = "Ellure Plus"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 5 x 7 in, 650 stitches a minute (previous model).
+hoops = ["medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 650
+
+[[machine]]
+id = "babylock_vesta"
+name = "Vesta"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 6.25 x 10.25 in, 850 stitches a minute.
+hoops = ["long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 850
+
+[[machine]]
+id = "babylock_flare"
+name = "Flare"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 6.25 x 10.25 in, 850 stitches a minute.
+hoops = ["long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 850
+
+[[machine]]
+id = "babylock_flourish2"
+name = "Flourish II"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 6.25 x 10.25 in, 850 stitches a minute (previous model).
+hoops = ["long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 850
+
+[[machine]]
+id = "babylock_alliance"
+name = "Alliance"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 8 x 8 in, one needle, 1,000 stitches a minute (previous model).
+hoops = ["square_200x200", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+
+[[machine]]
+id = "babylock_journey"
+name = "Journey"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 7 x 12 in, 1050 stitches a minute (previous model); 180 x 300 mm as the
+# Brother 7 x 12 in field.
+hoops = ["field_180x300", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1050
+
+[[machine]]
+id = "babylock_capella"
+name = "Capella"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 7-7/8 x 11-3/4 in (8 x 12 in in the comparison chart), 1000 stitches a
+# minute.
+hoops = ["large_200x300", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+
+[[machine]]
+id = "babylock_aerial"
+name = "Aerial"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 8 x 12 in, 1,050 stitches a minute (sold out).
+hoops = ["large_200x300", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1050
+
+[[machine]]
+id = "babylock_pathfinder"
+name = "Pathfinder"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 8 x 12 in, 1,050 stitches a minute (previous model).
+hoops = ["large_200x300", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1050
+
+[[machine]]
+id = "babylock_ursa"
+name = "Ursa"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 8 x 14 in, 850 stitches a minute; 200 x 360 mm as the Luna.
 hoops = ["field_200x360", "large_200x300", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 850
+
+[[machine]]
+id = "babylock_luna"
+name = "Luna"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 8 x 14 in, 850 stitches a minute; "360 mm (H) x 200 mm (W)"
+# (access.babylock.com, guide of the Luna).
+hoops = ["field_200x360", "large_200x300", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 850
+
+[[machine]]
+id = "babylock_reflection"
+name = "Reflection"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 9.5 x 14 in, 1,050 stitches a minute.
+hoops = ["field_240x360", "large_200x300", "square_240x240", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1050
+
+[[machine]]
+id = "babylock_meridian2"
+name = "Meridian 2"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 9.5 x 14 in, 1,050 stitches a minute.
+hoops = ["field_240x360", "large_200x300", "square_240x240", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1050
+
+[[machine]]
+id = "babylock_meridian"
+name = "Meridian"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 9.5 x 14 in, 1,050 stitches a minute (previous model).
+hoops = ["field_240x360", "large_200x300", "square_240x240", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1050
+
+[[machine]]
+id = "babylock_destiny2"
+name = "Destiny II"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 9.5 x 14 in, 1,050 stitches a minute (previous model).
+hoops = ["field_240x360", "large_200x300", "square_240x240", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1050
+
+[[machine]]
+id = "babylock_altair"
+name = "Altair"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 9.5 x 14 in, 1,050 stitches a minute (previous model).
+hoops = ["field_240x360", "large_200x300", "square_240x240", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1050
+
+[[machine]]
+id = "babylock_solaris"
+name = "Solaris"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 10.6 x 16 in, 1,050 stitches a minute (babylock.com/solaris, sold out);
+# 272 x 408 mm as the Solaris 2.
+hoops = ["field_272x408", "field_240x360", "large_200x300", "square_240x240", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1050
+
+[[machine]]
+id = "babylock_radiance"
+name = "Radiance"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 11 5/8 x 18 1/4 in, 1050 stitches a minute; "465 mm (H) × 297 mm (W)" and
+# ".pes .phc .phx .dst" (access.babylock.com, guide of the Radiance).
+hoops = ["field_297x465", "field_272x408", "field_240x360", "large_200x300", "square_240x240", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1050
+
+[[machine]]
+id = "babylock_array"
+name = "Array"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 6 needles; "Up to 300 mm (W) × 200 mm (H)", 1,000 spm; optional "Cap
+# frame 130 mm (W) × 60 mm (H)" (Array BMY6 instruction and reference
+# guide, babylock.com).
+hoops = ["field_300x200", "square_200x200", "medium_130x180", "small_100x100", "cap_130x60"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+needles = 6
+
+[[machine]]
+id = "babylock_intrepid"
+name = "Intrepid"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 6 needles, 7-7/8 x 11-3/4 in, 1,000 stitches a minute (previous model);
+# wide, as the Array. UNVERIFIED: the cap frame field.
+hoops = ["field_300x200", "square_200x200", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+needles = 6
+
+[[machine]]
+id = "babylock_venture2"
+name = "Venture 2"
+brand = "Baby Lock"
+default_format = "pes"
+formats = ["pes", "dst"]
+# 10 needles; "Up to 360 mm (W) × 200 mm (H)", 1,000 spm; optional cap
+# frames "Wide cap frame 360 mm (W) × 60 mm (H)" and 130 x 60 mm (Venture 2
+# BMVT10-2 instruction and reference guide, babylock.com).
+hoops = ["extra_large_360x200", "field_300x200", "square_200x200", "medium_130x180", "small_100x100", "cap_360x60", "cap_130x60"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 1000
@@ -391,13 +1109,109 @@ name = "MB-7"
 brand = "Janome"
 default_format = "jef"
 formats = ["jef", "dst"]
-# 7 needles. UNVERIFIED: the field (about 240 x 200 mm) and the speed (800)
-# come from a dealer guide, not from Janome.
-hoops = ["field_240x200", "medium_130x180", "small_100x100"]
+# 7 needles, 240 x 200 mm, 800 stitches a minute, .jef+, .jef and .dst
+# (janome.com.au, MB-7 and MB-7e; checked 2026-12-16, before from a dealer).
+hoops = ["field_240x200", "medium_130x180", "square_140x140", "small_100x100"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 800
 needles = 7
+
+# Janome, added 2026-12-16 (ADR 0236).
+[[machine]]
+id = "janome_mb4s"
+name = "MB-4S"
+brand = "Janome"
+default_format = "jef"
+formats = ["jef", "dst"]
+# 4 needles; "Maximum embroidery size: 240mm x 200mm"; "up to 800spm";
+# ".jef+, .jef, and .dst"; hoops M1 240 x 200, M2 126 x 110, M3 50 x 50 mm
+# (Janome MB-4S brochure, janome.com.au).
+hoops = ["field_240x200", "medium_130x180", "square_140x140", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 800
+needles = 4
+
+[[machine]]
+id = "janome_mc9850"
+name = "Memory Craft 9850"
+brand = "Janome"
+default_format = "jef"
+formats = ["jef"]
+# 170 x 200 mm (hoop RE20a), "up to 800 stitches per minute"
+# (janome.com.au, Memory Craft 9850). UNVERIFIED: the formats (JEF and
+# JEF+ in a search excerpt of janome.com).
+hoops = ["field_170x200", "medium_130x180", "square_140x140", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 800
+
+[[machine]]
+id = "janome_skyline_s9"
+name = "Skyline S9"
+brand = "Janome"
+default_format = "jef"
+formats = ["jef"]
+# 170 x 200 mm (hoop RE20a), "up to 800 stitches per minute"
+# (janome.com.au, Skyline S9). UNVERIFIED: DST (in a search excerpt of
+# janome.com, with JEF, JEF+ and JPX).
+hoops = ["field_170x200", "medium_130x180", "square_140x140", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 800
+
+[[machine]]
+id = "janome_mc15000"
+name = "Memory Craft 15000"
+brand = "Janome"
+default_format = "jef"
+formats = ["jef"]
+# 230 x 300 mm (hoop GR), "Embroidery Speed – 1000 stitches per minute"
+# (MC15000 Version 2 sheet, janome.com.au); "JEF, JEF+, JPX" (janome.co.nz).
+hoops = ["field_230x300", "large_200x300", "square_200x200", "field_170x200", "medium_130x180", "square_140x140", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+
+[[machine]]
+id = "janome_mc14000"
+name = "Horizon Memory Craft 14000"
+brand = "Janome"
+default_format = "jef"
+formats = ["jef"]
+# Hoop GR 230 x 300 mm, standard (the hoop list of janome.co.nz).
+# UNVERIFIED: the speed and the formats (search excerpts of janome.com).
+hoops = ["field_230x300", "large_200x300", "square_200x200", "field_170x200", "medium_130x180", "square_140x140", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+
+[[machine]]
+id = "janome_mc1000"
+name = "Memory Craft 1000"
+brand = "Janome"
+default_format = "jef"
+formats = ["jef", "dst"]
+# "MAXIMUM EMBROIDERY AREA 140 x 140mm"; "660 SPM"; ".JEF, .JEF+, JPX, and
+# DST" (janome.co.uk/mc1000).
+hoops = ["square_140x140", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 660
+
+[[machine]]
+id = "janome_mc100e"
+name = "Memory Craft 100E"
+brand = "Janome"
+default_format = "jef"
+formats = ["jef", "dst"]
+# "MAXIMUM EMBROIDERY AREA 140 x 140mm"; "660 SPM"; ".JEF, .JEF+, JPX, and
+# DST" (janome.co.uk/mc100e); hoop SQ14e (janome.com.au).
+hoops = ["square_140x140", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 660
 
 # Elna (made by Janome; JEF files). Field: Elna sell sheet and spec sheet.
 [[machine]]
@@ -424,6 +1238,87 @@ max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 800
 
+# Elna, added 2026-12-16 (ADR 0236). The Elna pages give no formats; the
+# Elna 8100 page gives "Embroidery format : .JEF". UNVERIFIED: JEF for the
+# machines below.
+[[machine]]
+id = "elna_802"
+name = "eXpressive 802"
+brand = "Elna"
+default_format = "jef"
+formats = ["jef"]
+# "Embroidery hoop SQ14e (140 x 140 mm)"; "660 stitches/min."
+# (global.elna.com, eXpressive 802).
+hoops = ["square_140x140", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 660
+
+[[machine]]
+id = "elna_850"
+name = "eXpressive 850"
+brand = "Elna"
+default_format = "jef"
+formats = ["jef"]
+# 170 x 200 mm, 800 stitches a minute (usa.elna.com, eXpressive 850).
+hoops = ["field_170x200", "medium_130x180", "square_140x140", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 800
+
+[[machine]]
+id = "elna_860"
+name = "eXpressive 860"
+brand = "Elna"
+default_format = "jef"
+formats = ["jef"]
+# Hoop RE20a 170 x 200 mm, 800 stitches a minute (global.elna.com,
+# eXpressive 860).
+hoops = ["field_170x200", "medium_130x180", "square_140x140", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 800
+
+[[machine]]
+id = "elna_900"
+name = "eXpressive 900"
+brand = "Elna"
+default_format = "jef"
+formats = ["jef"]
+# "GR: 230 x 300 mm"; "800 stitches/minute" (elna.com/en-si, eXpressive 900).
+hoops = ["field_230x300", "large_200x300", "square_200x200", "field_170x200", "medium_130x180", "square_140x140", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 800
+
+[[machine]]
+id = "elna_920"
+name = "eXpressive 920"
+brand = "Elna"
+default_format = "jef"
+formats = ["jef"]
+# "Maximum embroidery area: 9.1" x 11.8" (230 mm x 300 mm)"; "1'000 spm"
+# (elna.com/en-si, eXpressive 920). usa.elna.com gives the GR hoop as 200 x
+# 300 mm; Janome gives GR as 230 x 300 mm.
+hoops = ["field_230x300", "large_200x300", "square_200x200", "field_170x200", "medium_130x180", "square_140x140", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+
+[[machine]]
+id = "elna_970"
+name = "eXpressive 970"
+brand = "Elna"
+default_format = "jef"
+formats = ["jef"]
+# 7 needles, 240 x 200 mm, 800 stitches a minute (usa.elna.com, eXpressive
+# 970). The field is wide, as the Janome MB-7.
+hoops = ["field_240x200", "medium_130x180", "square_140x140", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 800
+needles = 7
+
 # Husqvarna Viking (VP3 files, as the Topaz 20).
 [[machine]]
 id = "husqvarna_topaz50"
@@ -448,6 +1343,82 @@ hoops = ["field_150x240", "topaz20_splendid_square", "small_100x100"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 800
+
+# Husqvarna Viking, added 2026-12-16 (ADR 0236). The machines are sold on
+# singer.com (the same maker group). The user guides of the TOPAZ 40, the
+# RUBY 90 and the BRILLIANCE 80 (svpworldwide.widen.net, from
+# help.singer.com) give the formats: ".SHV, .DHV, .VP3, .VIP, .HUS, .PEC,
+# .PES, .PCS, .XXX, .SEW, .JEF, .EXP, .10* and .DST". The program writes
+# VP3, PES, JEF, EXP, XXX and DST of them.
+[[machine]]
+id = "husqvarna_topaz40"
+name = "DESIGNER TOPAZ 40"
+brand = "Husqvarna Viking"
+default_format = "vp3"
+formats = ["vp3", "dst", "pes", "jef", "exp", "xxx"]
+# "240 x 150 mm (9 3/5" x 6")" (DESIGNER Jewel Hoop), "800 stitches /
+# minute" (singer.com, DESIGNER TOPAZ 40).
+hoops = ["field_150x240", "topaz20_splendid_square", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 800
+
+[[machine]]
+id = "husqvarna_ruby90"
+name = "DESIGNER RUBY 90"
+brand = "Husqvarna Viking"
+default_format = "vp3"
+formats = ["vp3", "dst", "pes", "jef", "exp", "xxx"]
+# 360 x 350 mm with the optional DESIGNER Majestic Hoop; DESIGNER Imperial
+# Hoop 360 x 260 mm in the box (singer.com, DESIGNER RUBY 90 and the
+# comparison of the TOPAZ line). Speed 1,000: the comparison.
+hoops = ["field_350x360", "field_260x360", "field_200x360", "topaz20_crown", "topaz20_splendid_square", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+
+[[machine]]
+id = "husqvarna_brilliance80"
+name = "DESIGNER BRILLIANCE 80"
+brand = "Husqvarna Viking"
+default_format = "vp3"
+formats = ["vp3", "dst", "pes", "jef", "exp", "xxx"]
+# "up to 360x350mm without rehooping"; Royal Hoop 360 x 200 mm in the box
+# (singer.com, DESIGNER BRILLIANCE 80, a refurbished machine). Speed 1,000.
+hoops = ["field_350x360", "field_200x360", "topaz20_crown", "topaz20_splendid_square", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+
+[[machine]]
+id = "husqvarna_sapphire85"
+name = "DESIGNER SAPPHIRE 85"
+brand = "Husqvarna Viking"
+default_format = "vp3"
+formats = ["vp3"]
+# "360 x 350 mm (14 1/4" x 13 3/4")", the largest hoop (optional); Royal
+# Hoop 360 x 200 mm in the box (singer.com, DESIGNER SAPPHIRE 85). Speed
+# 1,000: the comparison of the TOPAZ line. UNVERIFIED: the formats other
+# than VP3 (the guide was not read).
+hoops = ["field_350x360", "field_200x360", "topaz20_crown", "topaz20_splendid_square", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+
+[[machine]]
+id = "husqvarna_epic2"
+name = "DESIGNER EPIC 2"
+brand = "Husqvarna Viking"
+default_format = "vp3"
+formats = ["vp3"]
+# "Embroidery Speed up to 1,000 Stitches-Per-Minute"; DESIGNER Imperial Hoop
+# 360 x 260 mm in the box (singer.com, DESIGNER EPIC 2); the optional
+# DESIGNER Majestic Hoop 360 x 350 mm fits the DESIGNER EPIC series (its
+# page). UNVERIFIED: the formats other than VP3 (the guide was not read).
+hoops = ["field_350x360", "field_260x360", "field_200x360", "topaz20_crown", "topaz20_splendid_square", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
 
 [[machine]]
 id = "husqvarna_epic3"
@@ -488,6 +1459,21 @@ max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 800
 
+[[machine]]
+id = "pfaff_creative_30"
+name = "creative 3.0"
+brand = "Pfaff"
+default_format = "vp3"
+formats = ["vp3", "dst", "pes", "jef", "exp", "xxx"]
+# "10.2" x 7.9" (260 x 200 mm)", creative Elite Hoop (singer.com, creative
+# 3.0); the creative Master Hoop 240 x 150 mm fits it (its page); formats:
+# the user guide (svpworldwide.widen.net), as the Husqvarna Viking guides.
+# UNVERIFIED: the speed (the page gives only the sewing speed, 1,050).
+hoops = ["field_200x260", "field_150x240", "topaz20_splendid_square", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 800
+
 # Singer.
 [[machine]]
 id = "singer_se300"
@@ -511,6 +1497,20 @@ formats = ["pes", "jef", "dst"]
 # UNVERIFIED: the field (about 170 x 100 mm) and the formats come from
 # dealer guides; singer.com lists 100 x 100 and 40 x 40 mm hoops for it.
 hoops = ["field_100x170", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 600
+
+[[machine]]
+id = "singer_em200"
+name = "EM200"
+brand = "Singer"
+default_format = "xxx"
+formats = ["xxx", "dst"]
+# "Embroidery Hoop 260mm x 150mm (10 1/4" x 6")"; "Your machine can read
+# ".xxx" and ".dst" embroidery data" (the manual of the EM200,
+# svpworldwide.widen.net). UNVERIFIED: the speed (as the Legacy SE300).
+hoops = ["field_150x260", "small_100x100"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 600
@@ -553,6 +1553,99 @@ max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 1000
 
+# Bernina, added 2026-12-16 (ADR 0236), from the Bernina brochures
+# (bernina.com): the 5 Series brochure of 2024, the 7 Series brochure of
+# 2021, the 7 PRO brochure of 2025 and the 880 PLUS brochure of 2021. Each
+# gives "1,000" stitches a minute for embroidery. The brochures before the
+# PRO list "EXP, DST, PES, PEC, JEF, SEW, PCS, XXX"; the PRO brochure lists
+# "EXP, DST, PEC, JEF, PCS, SEW, XXX" (no PES).
+[[machine]]
+id = "bernina_535"
+name = "535"
+brand = "Bernina"
+default_format = "exp"
+formats = ["exp", "dst", "pes", "jef", "xxx"]
+# "Maximum embroidery field 15.7" × 5.9" (400 × 150 mm)"; the module is
+# optional with the 535 (5 Series brochure).
+hoops = ["field_150x400", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+
+[[machine]]
+id = "bernina_590"
+name = "590"
+brand = "Bernina"
+default_format = "exp"
+formats = ["exp", "dst", "pes", "jef", "xxx"]
+# 400 x 150 mm; the module is standard with the 590 (5 Series brochure).
+hoops = ["field_150x400", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+
+[[machine]]
+id = "bernina_735"
+name = "735"
+brand = "Bernina"
+default_format = "exp"
+formats = ["exp", "dst", "pes", "jef", "xxx"]
+# "Maximum embroidery field 400×210mm" (7 Series brochure; the module is
+# optional).
+hoops = ["field_210x400", "field_150x400", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+
+[[machine]]
+id = "bernina_770qe_plus"
+name = "770 QE PLUS"
+brand = "Bernina"
+default_format = "exp"
+formats = ["exp", "dst", "pes", "jef", "xxx"]
+# 400 x 210 mm (7 Series brochure; the module is optional).
+hoops = ["field_210x400", "field_150x400", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+
+[[machine]]
+id = "bernina_735_pro"
+name = "735 PRO"
+brand = "Bernina"
+default_format = "exp"
+formats = ["exp", "dst", "jef", "xxx"]
+# "Embroidery Area 15,7 x 8,3" (400 x 210 mm)" (7 PRO brochure).
+hoops = ["field_210x400", "field_150x400", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+
+[[machine]]
+id = "bernina_770qe_pro"
+name = "770 QE PRO"
+brand = "Bernina"
+default_format = "exp"
+formats = ["exp", "dst", "jef", "xxx"]
+# 400 x 210 mm (7 PRO brochure).
+hoops = ["field_210x400", "field_150x400", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+
+[[machine]]
+id = "bernina_880_plus"
+name = "880 PLUS"
+brand = "Bernina"
+default_format = "exp"
+formats = ["exp", "dst", "pes", "jef", "xxx"]
+# "Maximum embroidery field 400 × 260 mm 15.7" x 10.2"" (Jumbo Hoop) (880
+# PLUS brochure).
+hoops = ["field_260x400", "field_210x400", "field_150x400", "large_200x300", "square_200x200", "long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 1000
+
 [[machine]]
 id = "bernette_b79"
 name = "b79"
@@ -564,3 +1657,17 @@ hoops = ["long_160x260", "medium_130x180", "small_100x100"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 800
+
+[[machine]]
+id = "bernette_b70_deco"
+name = "b70 DECO"
+brand = "bernette"
+default_format = "exp"
+formats = ["exp", "dst", "pes", "jef", "vp3"]
+# "260x160mm (10.2"x6.3")"; hoop L "16.0 × 26.0 cm" (bernette.com/en-US,
+# bernette 70 DECO); "850 spm" and "VP3, VIP, PEC, HUS, DST, EXP, JEF, PES"
+# (b70 series brochure of 2024, bernette.com). Added 2026-12-16.
+hoops = ["long_160x260", "medium_130x180", "small_100x100"]
+max_stitch_length_mm = 12.0
+min_stitch_length_mm = 0.3
+stitches_per_minute = 850

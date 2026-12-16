@@ -1,0 +1,53 @@
+# Machine files and other files
+
+This file has the notes of one area of the project. The machine file formats, the check and fix of files, Recognize Objects and the readers of other files. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+
+## Formats and export
+
+- Export work (formats and stitch engine) follows `docs/design/export-plan.md`.
+- Port sources: pyembroidery commit c16d1b4.
+
+## Writing machine files
+
+- Machine files go through `emb_formats::write_machine_with` with the machine profile (`AppState::machine_for_files` adds the user's trim settings) and the needle plan (`output::Catalogs::needle_plan`).
+
+## Check and fix
+
+- Machine files (Milestone 5, ADR 0172): `emb_art::file_check` (`check`, `fix`; a new fault needs its `Fault` variant, its text in `info.rs` and, if it has a fix, its check box in `fix_stitches.rs`); stitch objects are a file through `emb_model::records_of_stitch_objects` and `objects_from_stitches`; `emb-cli check` and `fix`; `tools/check-writers.py` (pyembroidery 1.5.1, installed with the owner's permission; run it after a change of a writer).
+
+## Parts of a stitch file
+
+- The parts of a stitch file (P18 Milestone 1, ADR 0131) are `emb_art::parts` (`parts`, `shown_kind`, `kinds_of_records`; `PartKind` run, column, rows, other): chains, legs, back-and-forth sequences (rows have turns, a column does not), and the underlay that later columns or rows of the same color cover.
+- View > Stitch Parts is `emb-app/src/parts_view.rs`.
+- The exit test is `crates/emb-cli/tests/parts.rs` (the corpus as DST and back, 90 % of the stitches in a part of the kind of their source object); a change of the parts must keep it.
+
+## Recognize Objects
+
+- Recognize Objects for machine files (ADR 0190): short rows of a fill (one or two stitches, as a satin) are rows when their needle points are on the grid of the fill (`parts::on_grid`: unequal parts, and the number of stitches does not follow the length, which a split satin does); the line of a row of one or two stitches is the middle of its ends and the stitch length of rows is the most common inner stitch (`part_fills::most_common`); the longest stitch of a column pass also counts the legs near it (`part_objects::NEAR_LEGS`); stitches in the area of an object of their thread go with it (`part_objects::with_objects`); the window colors the file by the kind that each stitch becomes.
+- After the first test (ADR 0191): a fan (the needle points of one side near one place, `part_objects::is_fan`) stays stitches at its place; a lighter pass out of the column after it is not its underlay; stitches that sew after an object stay unless they are `FEW_STITCHES`; the object menu has Recognize Objects where the command can be used.
+- Objects from the parts (P18 Milestone 2, ADR 0132) are `emb_art::part_objects` (`objects` gives `Made`: the kind, the thread, the records; `run_object`, `passes`, `column_shape`, `column_object`): a run is a running object, a column a satin column (passes, rails from the needle points of each side, rungs, spacing, pull compensation 0, the underlay layers or the setting that has them); the other parts stay stitches, and no stitch is lost.
+- The second test of `tests/parts.rs` is its exit test (width within 0.2 mm, spacing within 10 % of the spacing that the source sews); `write_part_pictures` and `write_whole_picture` (ignored) draw the results.
+- Fills from the parts (P18 Milestone 3, ADR 0133) are `emb_art::part_fills` (`row_layers`, `rows_shape`, `rows_area`; `objects` groups the layers of rows of one fill): a layer of rows is a fill (angle, spacing, stitch length, tatami or square, the area from the row ends with its holes, the underlay layers or the setting that has them); the third test of `tests/parts.rs` is its exit test (angle within 5°, row spacing within 10 %).
+- `emb_art::parts` compares rows and columns under rows by their row spacing (`part_fills::part_shape`).
+- Recognize Objects (P18 Milestone 4, ADR 0134) is `emb_art::part_objects::recognize` (a stitch object as a stitch list and its objects; `stitches_of` for the parts that stay stitches) and the window `emb-app/src/recognize_objects.rs` (the file and the objects sewn again next to each other, the places that differ, a box for each object; Accept is one undo step through `actions::replace_with`); `Settings::recognize_on_open` does it at Open (`recognize_all`).
+- The fourth test of `tests/parts.rs` checks the density at 150 %.
+
+## Outlines
+
+- Outlines with a stitch file (P18 Milestone 7, ADR 0137) are `emb_art::part_outlines` (`fit_by_size`, `fit_two_points`, `split_areas`, `with_outlines`: each outline takes the made objects of the kind of the one that covers most of it, and gives them its shape) and the Outlines controls of the Recognize Objects window (`RecognizeDialog::set_outlines`, `place_outlines`, `align_click`); the exit test is `crates/emb-cli/tests/outlines.rs` (90 % of the measured objects of the corpus).
+
+## Ink/Stitch files and fonts
+
+- Ink/Stitch files (P18 Milestone 5, ADR 0135) are `emb_formats::inkstitch` (`is_inkstitch`, `import_inkstitch`; `svg::import_svg` uses it): the reader gives each element an id and puts a small shape in place of each command symbol, then finds the settings of each usvg shape by its id; the names and defaults are from the Ink/Stitch source (the commit in the module header), a setting of Ink/Stitch goes in `SETTINGS`, and a setting that changes the stitches and is not read gives a warning (`Params::not_read`).
+- `SvgImport::add_to` adds imported objects with their start and end points, functions, groups and chart threads; File > Open opens an SVG file as a new design (`AppState::open_svg_design`).
+- The automated exit test is `tests/inkstitch.rs` with `tests/data/inkstitch-badge.svg`.
+- Writing Ink/Stitch files and reading its fonts (P18 Milestone 6, ADR 0136): `emb_formats::inkstitch::write::write_inkstitch` takes the underlay layers from `emb_stitch::object::underlay_layers` (an argument: `emb-formats` does not use `emb-stitch`); a new object kind or setting needs its place in the writer or a note; the corpus round trip of `tests/inkstitch.rs` must keep the objects, kinds and colors.
+- Fonts of Ink/Stitch convert with `emb_letter::inkstitch::convert_inkstitch_font` (glyph layers through `emb_formats::inkstitch::import_inkstitch_glyphs`; `EmbFont::from_letters`); `emb-letter` uses `emb-formats`.
+- A font of Ink/Stitch is bundled only with a license that permits it, its license text and its source (none is bundled yet).
+
+## Artwork readers
+
+- EPS files (P18 Milestone 8, ADR 0138) are `emb_formats::eps`, a PostScript interpreter in pure Rust: the machine (`eps/vm.rs`: objects in tables, an execution stack with frames and no recursion, limits for steps, memory and errors), the scanner, the operators (`eps/ops.rs`, `eps/graphics.rs`; a new operator goes in `CORE` or `GRAPHICS`) and the AI script of old AI files (`eps/ai.rs`, its own operators, run after `%%EndSetup`); `artwork::import_artwork` sends PostScript in `.eps`, `.ps`, `.ai` and `.pdf` files to it, and a CDR file gives a message.
+- The exit test is `crates/emb-cli/tests/eps.rs`.
+- The probes of the audit of P18 are `emb_formats::eps::probe` (`cargo test -p emb-formats -- --ignored probe_p18_eps_operators --nocapture`; the heavy programs run one for each process with `EPS_PROBE_CASE`, as a program that is not stopped takes all the memory) and `crates/emb-cli/tests/p18_probe.rs` (stitch files, outlines, Ink/Stitch files and fonts); a new operator that paints or copies paths counts them for the memory limit.
+- All artwork readers leave out shapes farther than 1 km (`svg::drop_far`), so a new reader goes through `artwork::import_artwork`.

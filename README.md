@@ -119,7 +119,7 @@ ShokujoDX makes the stitches and writes the file for your machine.
   on the approval sheet.
 
 **[Production and shop](docs/help/files-and-output.md)**
-- A machine library of 41 profiles, your own machines, and the standard
+- A machine library of 122 profiles, your own machines, and the standard
   hoops; designs larger than the hoop in hoopings with registration marks.
 - Thread charts of 75 brands, a stitch player, a density map and design
   checks.

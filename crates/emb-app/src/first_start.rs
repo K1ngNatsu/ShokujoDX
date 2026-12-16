@@ -10,7 +10,7 @@ use eframe::egui;
 use crate::app::{AppState, GENERIC_MACHINE};
 use crate::dock::FitScreen;
 use crate::i18n::tr;
-use crate::my_machines::{machine_label, machine_menu};
+use crate::machine_list::{brand_label, brand_of, brands, details};
 
 /// The open "Which machine do you have?" step.
 #[derive(Debug, Clone, PartialEq)]
@@ -46,6 +46,7 @@ impl AppState {
         let mut s = self.settings.clone();
         s.machine = Some(step.machine.clone());
         s.hoop = step.hoop.clone();
+        crate::machine_list::remember(&mut s, &step.machine);
         if s.updates.auto.is_none() {
             s.updates.auto = Some(step.updates);
         }
@@ -76,16 +77,44 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 "ShokujoDX then writes the files that your machine reads, and shows your hoop. You can change them later in Design > Machine and Hoop.",
             ));
             ui.add_space(8.0);
+            // The brand first, then the model of the brand (ADR 0239: the
+            // library has more than 100 machines).
             egui::Grid::new("first_start_machine").num_columns(2).show(ui, |ui| {
-                ui.label(tr("Machine"));
-                let name = |id: &str| st.machines.get(id).map_or_else(|| id.to_string(), machine_label);
+                let groups = brands(&st.machines);
+                let brand = brand_of(&st.machines, &step.machine);
                 let before = step.machine.clone();
-                egui::ComboBox::from_id_salt("first_start_machine")
-                    .selected_text(name(&step.machine))
+                ui.label(tr("Brand"));
+                egui::ComboBox::from_id_salt("first_start_brand")
+                    .selected_text(brand_label(brand.as_deref()))
                     .width(260.0)
+                    .height(400.0)
                     .show_ui(ui, |ui| {
-                        for m in machine_menu(&st.machines) {
-                            ui.selectable_value(&mut step.machine, m.id.clone(), machine_label(m));
+                        for (b, ms) in &groups {
+                            // A new brand selects its first model.
+                            if ui.selectable_label(*b == brand, brand_label(b.as_deref())).clicked() && *b != brand {
+                                step.machine = ms[0].id.clone();
+                            }
+                        }
+                    });
+                ui.end_row();
+                ui.label(tr("Model"));
+                let models: Vec<_> = groups
+                    .iter()
+                    .find(|(b, _)| *b == brand)
+                    .map(|(_, ms)| ms.clone())
+                    .unwrap_or_default();
+                let model = st
+                    .machines
+                    .get(&step.machine)
+                    .map_or_else(|| step.machine.clone(), |m| m.name.clone());
+                egui::ComboBox::from_id_salt("first_start_machine")
+                    .selected_text(model)
+                    .width(260.0)
+                    .height(400.0)
+                    .show_ui(ui, |ui| {
+                        for m in models {
+                            ui.selectable_value(&mut step.machine, m.id.clone(), &m.name)
+                                .on_hover_text(details(m, &st.hoops));
                         }
                     });
                 if step.machine != before {
@@ -113,6 +142,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     });
                 ui.end_row();
             });
+            // The formats and the largest hoop, to compare with the manual.
+            if let Some(m) = st.machines.get(&step.machine) {
+                ui.label(details(m, &st.hoops));
+            }
             ui.add_space(4.0);
             ui.weak(tr(
                 "Is your machine not in the list? Use the Generic machine, or a machine of the same brand that reads the same files.",
@@ -213,6 +246,29 @@ mod tests {
         assert_eq!(busy.settings.updates.auto, Some(true));
         assert_eq!(busy.doc.design().machine.as_deref(), Some(GENERIC_MACHINE));
         assert_eq!(busy.settings.machine.as_deref(), Some("husqvarna_topaz20"));
+    }
+
+    #[test]
+    fn a_brand_has_its_models_and_the_step_keeps_the_machine_as_picked() {
+        let mut st = state();
+        let groups = brands(&st.machines);
+        let (brand, models) = groups.iter().find(|(b, _)| b.as_deref() == Some("Brother")).unwrap();
+        assert!(models.len() > 20, "the Brother models of ADR 0236");
+        assert!(models.iter().all(|m| m.brand == *brand));
+        let first = models[0].clone();
+        let step = MachineStep {
+            machine: first.id.clone(),
+            hoop: first.hoops.first().cloned(),
+            updates: false,
+        };
+        st.ask_machine = Some(step.clone());
+        st.finish_machine_step(&step);
+        assert_eq!(st.settings.machine.as_deref(), Some(first.id.as_str()));
+        assert_eq!(
+            st.settings.recent_machines.first(),
+            Some(&first.id),
+            "the first of the last machines"
+        );
     }
 
     #[test]

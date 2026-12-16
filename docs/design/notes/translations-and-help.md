@@ -1,0 +1,49 @@
+# Translations, help and lessons
+
+This file has the notes of one area of the project. Translations, the help topics, the tutorials, the lessons and the pictures of the windows. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+
+## Translations
+
+- Translations (ADR 0042): a new UI text goes through `crate::i18n::tr("…")`, or `crate::i18n::fill("… {} …", &[&v])` for values, then `UPDATE_LANG=1 cargo test -p emb-app i18n` makes `data/lang/template.toml` again; add the new texts to `data/lang/de.toml`, `es.toml` and `ja.toml` (a translation can drop a plural value with `{_}`); a label in a list gets `tr("…")` at its literal, and a name in a constant is shown with `tr(name)` and listed in `i18n::tests::engine_texts`; a button that the program paints or that has only an icon gets a screen reader name (`crate::a11y`).
+- A message of an engine crate (an error, a warning, a label of a printed sheet) is `emb_geom::text::tr("…")` or `text::fill("… {} …", &[&v])` (a `thiserror` text: `#[error("{}", text::tr("…"))]`); names that are data (saved names, type names, labels that the code compares) stay English and are translated where they show (ADR 0083).
+
+## Help topics
+
+- Help topics are Markdown files in `docs/help` (in Simplified Technical English, built into the app by `emb-app/src/help.rs`); the topics of the ribbon tabs and of the keyboard are made from the ribbon, so a new command needs a clear tooltip.
+- A new help file goes in `help::FILES`, with a `group` (start, tutorials, design, production, specialty, reference); a window with a help topic gets a row in `help::WINDOW_HELP`, so F1 over it opens the topic (ADR 0055); the name of the row is the id of the window, or its title if it has no id (a test checks it).
+- A translated topic is a file of the same name in `docs/help/<code>/` (`build.rs` lists them); it keeps the blocks, links and code of the English topic (a test checks it), and a change of an English topic needs the same change in its translations (ADR 0084).
+
+## Tutorials
+
+- Tutorials (P19 Part 2, ADR 0162): the head of a tutorial has its card (`path` of `help::PATHS`, `time`, `level`, `before`); the Help window, the contents and the topic `help::TUTORIALS_ID` show the paths.
+- A picture in the help is a line `![text](name)`: `docs/help/pictures/<name>.png` (the canvas, no text) or `docs/help/pictures/<code>/<name>.png` (a window, one for each language), built in by `build.rs`.
+- A link `[text](sample:<name>)` opens a start design of `emb-app/src/samples.rs`.
+- Each tutorial with steps has `docs/help/steps/<id>.toml`, which `tutorial_steps.rs` (test code) does in the whole program in the four languages (`each_tutorial_runs_in_each_language`: commands by their English place, buttons by their English text, checks of the design, the pictures of the topic in its order).
+- A change of a command, a button or a step changes the topic, its translations and the step file together; then make the pictures again (`cargo test --release -p emb-app -- --ignored write_tutorial_pictures`) and look at them.
+- Each bold place with " > " in a tutorial must be a tab and panel, a command or a File menu item (`the_places_in_the_tutorials_are_in_the_program`).
+- A step clicks canvas points in mm (`clicks`: `[x, y]` a corner, `[x, y, 1]` a curve point), types (`type`), sets the field after a label (`set`) or the list item after a label (`choose`, through the search field of a long list), clicks a text field by its hint (`field`) or adds a font file as a font of the computer (`font_file`); a start picture is drawn in `samples.rs` from the same points that the steps click; `EMB_TUTORIAL=<id>` runs one tutorial.
+- Steps do not write files in the folders of the user (no font conversion, no saved correction).
+- `dock::docked` stacks the windows of each egui pass, not of each frame (a frame can have two passes).
+- The tutorial steps scroll a long list with the mouse wheel (`choose`); a step must not show the Clipart tab (it writes the built-in clipart into the folder of the user).
+- A step clicks a command under the arrow of a drop-down button through `ribbon::MORE_KEY`.
+
+## Lessons
+
+- Lessons (P19 Part 2 Milestone 6, ADR 0177): each tutorial is a lesson in the program (`lesson.rs`, the **Lesson** window).
+- The step model, the checks and the search for widgets are program code in `steps.rs` (the lessons and `tutorial_steps.rs` share them); a step with `item = ["<## heading>", n]` starts a stage that shows that numbered item of the topic (0: the whole section) and the items after it; a step with only `item` is a stage to read; each numbered item before "If it does not look right" is in a stage; `test_only = true` marks a step that the topic does not ask for (an Esc that closes a menu).
+- The lesson finds widgets through the screen reader tree (the plugin `lesson::Eyes`, on while a lesson shows) and the places of the ribbon buttons (`ribbon::RECORD`, `ribbon::button_rect`), not in the lesson and Help windows; its checks leave out stitches, trims, size and warnings (`Expect::misses` with `exact` false).
+- A new step file needs its markers; `each_lesson_follows_its_steps` checks that the lesson marks what each step clicks and sees each step done.
+- The place of a stopped lesson is `Settings::lessons`; a help link `lesson:<id>` starts one.
+
+## Pictures of the windows and the help
+
+- The pictures of the help and of the windows are written with `pictures::write_png` (no alpha channel where no pixel is see-through, the best compression; `write_help_pictures_smaller` writes the help pictures again with no change of a pixel).
+- Pictures of the windows (ADR 0110): `cargo test --release -p emb-app -- --ignored write_window_pictures --nocapture` draws each ribbon tab, panel and command window in the four languages with no screen (`emb-app/src/pictures.rs`, test code only; `EmbApp::draw` is one frame of the program) and writes `target/window-pictures/index.html` and `report.txt`.
+- Run it after a change of a window or of the translations, and look at the pictures (`EMB_PICTURES_ONLY=word` makes a part of them); `changed.txt` lists the pictures that changed since the run before (the hashes of the pictures are in `hashes.txt`), so look at these first.
+- A window that no ribbon command opens needs a scene in `pictures::scenes`.
+- A name that is data (a fabric, a design with no name) shows through `tr`, and built-in names go in `i18n::tests::engine_texts`.
+
+## Japanese text on sheets
+
+- Japanese text (ADR 0111): the PDF writer (`emb_render::pdf`) prints wide characters (`page::wide`) in a standard Japanese font that is not embedded, part by part with the Latin text; `page::text_width_mm` and `page::wrap` count a wide character as two and break lines at it, so measure and wrap sheet text with them.
+- Each Japanese font of the computer (`icons::CJK_FONTS`) has a vertical correction from the pictures of the windows; a font that is not checked has 0.

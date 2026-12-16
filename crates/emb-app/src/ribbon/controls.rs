@@ -500,13 +500,6 @@ pub(super) fn machine_hoop(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
     let design = st.doc.design();
     let machine = design.machine.clone();
     let hoop = design.hoop.selection.clone();
-    // "Brand · name", as in the list (the audit of 2026-12-08: the closed
-    // box had no brand).
-    let machine_name = machine
-        .as_deref()
-        .and_then(|id| st.machines.get(id))
-        .map(crate::my_machines::machine_label)
-        .unwrap_or_else(|| tr("None").into());
     let hoop_name = match &hoop {
         HoopSelection::OpenField => tr("Open field").to_string(),
         HoopSelection::Preset { id } => st.hoops.get(id).map(|h| h.name.clone()).unwrap_or_else(|| id.clone()),
@@ -518,29 +511,13 @@ pub(super) fn machine_hoop(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
         .show(ui, |ui| {
             ui.label(tr("Machine"));
             // The box stays 220 points wide: a longer text ends in "…",
-            // and the tooltip has all of it.
+            // and the tooltip has all of it ("Brand · name", the audit of
+            // 2026-12-08, with its formats and largest hoop). The list has
+            // a search field, the user's machines and a section for each
+            // brand (ADR 0239).
             let inner = 220.0 - 2.0 * ui.spacing().button_padding.x;
             ui.allocate_ui(egui::vec2(inner, ui.spacing().interact_size.y), |ui| {
-                egui::ComboBox::from_id_salt("machine")
-                    .selected_text(machine_name.clone())
-                    .width(220.0)
-                    .truncate()
-                    .show_ui(ui, |ui| {
-                        // In the order of brands and names, with the brand.
-                        for m in crate::my_machines::machine_menu(&st.machines) {
-                            if ui
-                                .selectable_label(
-                                    machine.as_deref() == Some(m.id.as_str()),
-                                    crate::my_machines::machine_label(m),
-                                )
-                                .clicked()
-                            {
-                                new_machine = Some(m.id.clone());
-                            }
-                        }
-                    })
-                    .response
-                    .on_hover_text(machine_name);
+                new_machine = crate::machine_list::list(ui, st, "machine", machine.as_deref(), 220.0, None).1;
             });
             ui.end_row();
             ui.label(tr("Hoop"));
@@ -597,9 +574,11 @@ pub(super) fn machine_hoop(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
             );
             st.fit_requested = true;
         }
-        // The machine that the user picks is the machine of the next start.
+        // The machine that the user picks is the machine of the next start,
+        // and the first of the machines that the user picked last.
         let mut s = st.settings.clone();
         s.machine = Some(m.clone());
+        crate::machine_list::remember(&mut s, &m);
         if hoop.is_some() {
             s.hoop = hoop.clone();
         }

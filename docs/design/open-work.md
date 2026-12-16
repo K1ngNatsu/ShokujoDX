@@ -1,6 +1,6 @@
 # Open work
 
-Date: 2026-12-15 (made current by the audit of the work after v0.8.1) · Status:
+Date: 2026-12-15 (made current by the audit of the work after v0.8.1 and the release v0.8.2) · Status:
 Reference. One list of the work that is not finished: from the roadmap,
 the plans of the phases, the audits and the inventory
 (`docs/design/feature-inventory.md`). Work that is done is not in this
@@ -12,19 +12,19 @@ audits). The owner selects the work. Each audit makes this list current.
 The program is done in software for phases P1 to P14, P16, P17 (not
 Milestone 3), P18 and P20 to P24, for Part 2 of P19 (the tutorials and
 lessons) and for touch in the desktop program (ADR 0186). All of it is
-in the release v0.8.1 (2026-12-14): P24 (the reports of 2026-12-09) and
+in the release v0.8.2 (2026-12-15): P24 (the reports of 2026-12-09) and
 the work after it (Border Trace, picture tools on logos, travel; ADR 0192
-to 0214), each with its audit, were in v0.8.0 (2026-12-11), and the work
+to 0214), each with its audit, were in v0.8.0 (2026-12-11), the work
 after v0.8.0 (Make Letters Again, lettering from shapes for agents and
 for Japanese text, the File menu on a narrow screen, the spacing of
 satin columns at close rungs and the sew order of letters; ADR 0183
-amendment, 0215 to 0222) with its audit is in v0.8.1. The work after
-v0.8.1 is on the main branch, not yet in a release: the robustness pass
-of the sketch engine (ADR 0224 to 0229,
-`docs/design/sketch-robustness-plan.md`), drags that keep the far parts,
-patterns that keep their copies, the keys of sketch mode and crossing
-boxes (ADR 0230 to 0233), and border traces and linked shapes that
-follow each edit (ADR 0234), with its audit (2026-12-15).
+amendment, 0215 to 0222) with its audit was in v0.8.1 (2026-12-14), and
+the work after v0.8.1 is in v0.8.2: the robustness pass of the sketch
+engine (ADR 0224 to 0229, `docs/design/sketch-robustness-plan.md`),
+drags that keep the far parts, patterns that keep their copies, the keys
+of sketch mode and crossing boxes (ADR 0230 to 0233), border traces and
+linked shapes that follow each edit (ADR 0234) and the faster solver
+(ADR 0235), with its audit (2026-12-15).
 
 What is open is mostly proof: the checks of the owner, tests with users,
 and tests on other machines and systems. The owner checks the stitches
@@ -41,7 +41,7 @@ a sew-out is extra proof: it does not stop other work.
 | P18 part 2: the 3D view | Milestones 4 and 6: compare the view with photos. Milestone 8: check a design with the low light, the tilt view and a check view | "Audit of P18"; `docs/design/p18-view-m*-report.md` |
 | P17 Milestone 1 | The update notice with a real release (a computer with an earlier version) | "Audit of P17" |
 | Icon | The license of the logo (its maker and the owner) | ADR 0140 |
-| Code signing | The SignPath Foundation did not accept the first application (2026-12-07): it accepts projects with more attention (stars and recognition). Apply again when the project has more. The code signing policy is in the README | ADR 0062, `docs/design/code-signing-steps.md` |
+| Code signing | The SignPath Foundation did not accept the first application (2026-12-07): it accepts projects with more attention (stars and recognition). Apply again when the project has more. The code signing policy is in the README. The Microsoft Store signs its own package (ADR 0238): Milestone 1 of `docs/design/store-plan.md` is the Partner Center account of the owner | ADR 0062, 0238, `docs/design/code-signing-steps.md` |
 
 ## 2. Sew-outs (extra proof)
 
@@ -93,6 +93,7 @@ tests below are still open.
 
 | Feature | State | Where |
 | --- | --- | --- |
+| Windows: the program in the Microsoft Store (an MSIX package that the Store signs; the packages on GitHub stay as they are) | Accepted (2026-12-16): five milestones; Milestone 1 (the Partner Center account and the name) is the owner's | ADR 0238, `docs/design/store-plan.md` |
 | The reports of 2026-12-09: the 3D view shows the sew-out (the outline and the heights), Convert to Satin with more than one column, Recognize Objects for machine files | Accepted (2026-12-09): Milestones 1 to 5 are done in software (the question after each save; the outline and the heights in the 3D view, ADR 0188; Convert to Satin with more columns, ADR 0189; Recognize Objects for machine files, ADR 0190); the reports of the first test are done (smooth shading, fans kept as stitches, Recognize Objects in the object menu, Merge Colors by areas, ADR 0191); the audit is done ("Audit of P24"); the testers compare the same files again | P24, `docs/design/p24-plan.md` |
 | Help and tutorials, Part 1: pictures in the help, Show Me, guided lessons, the sew-out doctor, samples and Try It, ways to start, the help on the web and as a manual, moving pictures, better answers | Proposed (2026-11-18): nine milestones | P19, `docs/design/p19-plan.md` |
 | Tutorials, after Part 2: lessons of users and shops, and a few topics that can say their steps better (the list in the plan) | Not made | P19 Part 2, `docs/design/p19-plan.md` |
@@ -107,6 +108,7 @@ tests below are still open.
 | A smaller download: a help package, or the browser version loads the embroidery fonts and the help pictures when it first needs them; help pictures with a palette of their colors (0.7 MB less) | Not made. Measured on 2026-11-27: link-time optimization is not worth its build time (5 % smaller with fat LTO, builds three times slower) | ADR 0162 |
 | A bundled Ink/Stitch font | Needs a font with a license that permits it (the owner chose a test only) | P18 Milestone 6 |
 | Send to the Brother Skitch PP1 over Bluetooth (see "Ideas from zigzag" below) | Only when a tester has a Skitch | — |
+| A machine step that helps users find their machine in the longer Machine list (122 profiles): the brand first, a search field, a short list of the user's machines, a new machine of the user from a library machine | Done in software (2026-12-16): the Machine list has a search field, Your machines and a section for each brand; the first start asks for the brand, then the model; My Machines has Copy a Library Machine (ADR 0239). No wizard with many pages | ADR 0095, 0099, 0236, 0239 |
 
 ### Benched or shelved (the owner)
 
@@ -293,6 +295,25 @@ the roadmap.
 - A change of the shape of a piece by hand does not stay: the next make
   of its record makes the piece again from its original (ADR 0026). The
   probe of random edits finds only this (and an undo to such a design).
+
+### The machine library (2026-12-16)
+
+- Melco (16 needles) and ZSK (18 needles) have no profile: a profile has
+  at most 15 needles (the codes of U01, ADR 0063). Their pages give the
+  needles, the field, the speed and the files (Melco: EXP and DST; ZSK:
+  DST, DSB, EXP and others).
+- SWF has no profile: no page of the maker could be read.
+- The profiles of the multi-needle brands have the full field 360 x 500
+  mm upright, but Tajima gives "D 360 × W 500" and Ricoma "19.7" x 14.2""
+  (wide). The owner's Tajima can show the side. A change of that hoop
+  changes the designs saved on it, so it waits for the check.
+- The cap frames of the Brother PR machines are not in the library (the
+  pages give no field).
+- Values marked UNVERIFIED in `data/machines.toml`: most speeds of the
+  machines with no speed on the maker page, some formats (Janome Memory
+  Craft 9850, Skyline S9 and 14000, the Elna machines, the DESIGNER EPIC 2
+  and SAPPHIRE 85), the mm of the Brother 7 x 12 and 8 x 14 in fields (a
+  dealer).
 
 ## 6. Not planned
 

@@ -26,6 +26,16 @@ und der Rahmen des Designs nicht auf sie passt, wechselt der Rahmen zum
 kleinsten Rahmen der Maschine, in den das Design passt (ein
 Kappenrahmen zu einem Kappenrahmen); die Statuszeile sagt, welchen.
 
+Um eine Maschine zu finden, geben Sie einen Teil ihrer Marke oder ihres
+Namens in das Feld **Suchen** oben in der Liste ein, zum Beispiel PE800
+oder Tajima. Ohne Suchtext zeigt die Liste zuerst **Ihre Maschinen**:
+die allgemeine Maschine, die Maschine des ersten Starts, die zuletzt
+gewählten Maschinen und Ihre eigenen Maschinen. Unter **Alle Maschinen**
+hat jede Marke einen Abschnitt mit ihren Modellen. Der Tooltip einer
+Maschine zeigt ihre Dateiformate, ihren größten Rahmen und ihre Nadeln:
+Vergleichen Sie sie mit dem Handbuch Ihrer Maschine. Beim ersten Start
+wählen Sie zuerst die Marke, dann das Modell.
+
 **Maschineneinstellungen** (Design > Maschine und Rahmen) hat:
 
 - **Tempo** (Stiche pro Minute) und die Zeit eines **Farbwechsels**, eines
@@ -69,6 +79,11 @@ oder fügen Sie Ihre eigene Maschine hinzu:
 **Exportieren…** schreibt die Maschine (mit Ihren eigenen Rahmen, die sie
 benutzt) in eine Datei. **Importieren…** fügt die Maschinen einer solchen
 Datei hinzu, zum Beispiel von einer Freundin mit derselben Maschine.
+
+**Maschine aus der Bibliothek kopieren…** (Design > Meine Maschinen)
+beginnt Ihre eigene Maschine mit einer Maschine der Bibliothek: ihre
+Formate, Rahmen, Nadeln und ihr Tempo. Ändern Sie, was an Ihrer Maschine
+anders ist, und klicken Sie dann auf **Speichern**.
 
 ## Nadeln einer Mehrnadelmaschine
 

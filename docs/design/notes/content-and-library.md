@@ -1,0 +1,28 @@
+# Content, library and thumbnails
+
+This file has the notes of one area of the project. The design library, the thumbnails, the content families and the lists with pictures. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+
+## Library
+
+- The design library is the engine crate `emb-library` (ADR 0035).
+
+## Thumbnails
+
+- Thumbnails in the file manager (ADR 0046) all use `emb_library::preview`; the crate `emb-thumbnail` (the Windows COM handler) is the one crate with `unsafe` code, an exception to rule 9: keep its `unsafe` blocks small, with a `SAFETY` note.
+
+## Content families
+
+- Content families (ADR 0118): `emb_model::family` makes motifs, program-split patterns, carving stamps and clipart items from a family and the values of its parameters (`Family::item`); the description of an item is a text (`Waves: 2, 0.3`, `Family::description`, `family::from_description`; `Motif::builtin` takes one too).
+- A new built-in item is a preset of its family (a name and values), not a new list of points; a new family goes in `family/motifs.rs`, `family/tiles.rs` (patterns and stamps) or `family/clipart.rs`, with its parameters in `i18n::tests::engine_texts` (the list reads them from the families) and their translations.
+- The items that were written by hand keep their names and points (designs and borders name them).
+- The clipart items of the families go to the folder `clipart::FAMILY_FOLDER` of the user.
+- The names of the built-in motifs, split patterns, stamps, borders, clipart items and families stay English in designs and files and show through `tr(name)` (`item_pictures::cell` does it for the lists); `i18n::tests::engine_texts` reads them from the built-in lists, so a new built-in item needs its name in `data/lang/de.toml`, `es.toml` and `ja.toml`.
+- A border is `decor::Frame` (a shape and a stitch; `Frame::with` gives another shape and size).
+- The window is `families.rs` (`AppState::use_family_item`, `keep_family_item`).
+- After a change of a family or of a built-in item: make the contact sheets (`emb-cli content items.json`, then `python tools/content-sheet.py items.json <folder>`) and look at them; the corpus design `content-families` shows a change of the stitches.
+
+## Lists with pictures
+
+- The lists of the split patterns, the stamps and the borders show pictures (`item_pictures.rs`: `pattern`, `stamp`, `border`, `cell`; the stitches of a border are made one time, `FramePictures`).
+- A new list of library items uses these cells.
+- `cargo test --release -p emb-app -- --ignored write_list_pictures` writes pictures of the three lists (they open as menus, so the pictures of the windows do not show them).

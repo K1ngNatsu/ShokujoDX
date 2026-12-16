@@ -123,7 +123,7 @@ pub fn machine_label(m: &MachineProfile) -> String {
 
 /// A key that sorts names with small letters and numbers by their value:
 /// each run of digits gets zeros before it to a length of 10.
-fn order_key(text: &str) -> String {
+pub(crate) fn order_key(text: &str) -> String {
     let mut key = String::new();
     let mut digits = String::new();
     for c in text.chars().flat_map(char::to_lowercase) {
@@ -330,9 +330,28 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             }
         });
         ui.horizontal(|ui| {
-            if st.machine_window.form.is_none() && ui.button(tr("Add My Machine…")).clicked() {
-                st.machine_window.form = Some((blank_machine(), None));
-                st.machine_window.error = None;
+            if st.machine_window.form.is_none() {
+                if ui.button(tr("Add My Machine…")).clicked() {
+                    st.machine_window.form = Some((blank_machine(), None));
+                    st.machine_window.error = None;
+                }
+                // A machine of the library as the start of the user's own
+                // machine (ADR 0239).
+                let (resp, copy) = crate::machine_list::list(
+                    ui,
+                    st,
+                    "copy_machine",
+                    None,
+                    200.0,
+                    Some(tr("Copy a Library Machine…")),
+                );
+                resp.on_hover_text(tr(
+                    "Start your own machine from a machine of the library: its formats, hoops, needles and speed. Then change what is different.",
+                ));
+                if let Some(m) = copy.and_then(|id| st.machines.get(&id)) {
+                    st.machine_window.form = Some((crate::machine_list::copy_for_user(m), None));
+                    st.machine_window.error = None;
+                }
             }
             if ui.button(tr("Import…")).clicked() {
                 import = true;
@@ -553,9 +572,14 @@ mod tests {
         };
         // The DESIGNER machines are one after the other, in order.
         let designer: Vec<usize> = [
+            "DESIGNER BRILLIANCE 80",
+            "DESIGNER EPIC 2",
             "DESIGNER EPIC 3",
             "DESIGNER JADE 35",
+            "DESIGNER RUBY 90",
+            "DESIGNER SAPPHIRE 85",
             "DESIGNER TOPAZ 20",
+            "DESIGNER TOPAZ 40",
             "DESIGNER TOPAZ 50",
         ]
         .iter()

@@ -1,0 +1,11 @@
+# Scripts and agents
+
+This file has the notes of one area of the project. Rhai scripts and agents through MCP. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+
+## Scripts
+
+- Scripts (ADR 0067) are Rhai in the engine crate `emb-script` (`run` on a copy; the app applies the result with one edit); a new script function goes in `emb_script::register` and in `docs/help/scripts.md`; the sample scripts are `data/scripts` (`emb_script::SAMPLES`); the window is `scripts.rs`.
+
+## Agents through MCP
+
+- Agents through MCP (Milestone 9, ADR 0176): `emb-cli mcp` is `emb_cli::mcp` (one design in a `Document`; a new tool is a `Tool` in `TOOLS` with its `Param`s, and each change goes through `Session::change`, one undo step; nothing but messages on standard output); `show` starts the program next to `emb-cli` (`SHOKUJODX_PROGRAM` in tests); the program asks about a file of a tab that another program saved (`file_watch.rs`, `AppState::file_known` after each open and save of a project; a new time with the same contents is not a change, P24 Milestone 1); `emb-cli` is in each package.

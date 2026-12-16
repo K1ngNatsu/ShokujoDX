@@ -777,6 +777,10 @@ pub struct Settings {
     /// The user's hoop (an id of the hoop catalog), for new designs at the
     /// start. `None`: the first hoop of the machine.
     pub hoop: Option<String>,
+    /// The machines that the user picked last, the newest first (at most
+    /// `machine_list::RECENT`). The Machine list shows them with the
+    /// user's machines (ADR 0239).
+    pub recent_machines: Vec<String>,
     /// Endless pan: during a pan drag, the pointer goes to the other side
     /// of the canvas at an edge (v0.3 plan, Stage 3).
     pub endless_pan: bool,
@@ -865,6 +869,7 @@ impl Default for Settings {
             view: Default::default(),
             machine: None,
             hoop: None,
+            recent_machines: Vec::new(),
             endless_pan: true,
             recognize_on_open: false,
             updates: Default::default(),

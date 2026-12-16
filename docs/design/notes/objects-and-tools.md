@@ -1,0 +1,29 @@
+# Object commands and drawing tools
+
+This file has the notes of one area of the project. The commands that change objects (Convert, buttonholes, mitres, appliqué) and the drawing tools. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+
+## Editing helpers
+
+- The editing helpers are in `emb_model::editing` and `emb-app/src/editing.rs`.
+
+## Satin from shapes and Convert
+
+- Satin from shapes (ADR 0041): fills with a column stitch type sew in sections (`emb_stitch::textures::column_sections`, spacing across the stitches); spines and lines across a guide are in `emb_geom::spine`; Convert to satin uses a column only if `sews_well` passes, else a satin fill; Convert also makes fills, satin columns and lines again as another kind from their shapes (`emb_model::vector::rebuild`, ADR 0184: a ring fill becomes a ring column; a hole that crosses its outer ring gives the even-odd areas, `region::even_odd_crossings`); direction lines are `FillParams::direction` and `SatinGeometry::with_direction`; Shortest order (Arrange > Sew order) is `emb_stitch::order`.
+- One column from a shape (`vector::turning_column`) goes on to the ends of the shape (`SatinGeometry::from_outline_to_ends`; the user's turning tool keeps `from_outline`), and the points of `spine::middles` are at most half the typical width apart (ADR 0189).
+
+## Buttonholes, mitres and appliqué
+
+- Buttonholes (ADR 0085) are `emb_model::buttonhole` (shapes, standard sizes, `ButtonholeSpec::scaled`); each placed set has a `ButtonholeRecord` in `Design::buttonholes`, and the first object of each buttonhole is its box, from which `placement_of_box` finds its place again; the window is `buttonholes.rs`.
+- Mitre corners (ADR 0086) are `emb_model::mitre` (`join`, `close`, `join_parts`): `Lettering::mitre_corners` joins the parts of each letter in the layout, `ButtonholeSpec::mitre` makes the legs and bar tacks one ring, and Join (Ctrl+J) joins columns that meet at a corner; both settings are off by default.
+- Appliqué from a selection (ADR 0087) is `Design::applique_from` (`emb_model::applique_from`): the selected areas become one piece, and a selected border that covers an edge is its cover; the record `Design::applique_origins` keeps the replaced objects for `Design::back_to_original`.
+
+## Drawing, guides and scaling
+
+- The point tools place each point through `AppState::draw_target` (Shift for 15° steps, else `AppState::snap_hit`, which reports a `SnapKind`); a typed length is `DrawState::typed` (`draw::take_typed` takes the text before the shortcuts), and dragged curve handles are `DrawState::tangents` for `Path::through_points_with` (ADR 0088).
+- Guides have a `GuideStyle` (color, dashed, locked); construction lines and points are `Design::marks` (view coordinates, no stitches); their markers, menu, edit window, drawing and snap are `emb-app/src/guides.rs` (ADR 0089).
+- Scaling keeps `Settings::scale_from` in place (the center by default; Alt: the opposite side; ADR 0091).
+
+## Drawing aids and clean-up
+
+- Smart Fill and Trim Segment are `emb_geom::linework` (app `drawing_aids.rs`), Smart Drawing is `emb_geom::recognize`; Envelope for objects uses `Envelope::warp_kind`; Copy Properties is `Pick::PropertiesFrom`; Break at Node is `NodePath::break_at` (ADR 0092).
+- Close Gaps is `emb_geom::gaps` (app `gaps.rs`) and Clean Up is `emb_geom::cleanup` (app `cleanup.rs`).

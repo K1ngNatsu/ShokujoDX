@@ -25,6 +25,16 @@ máquina y el bastidor del diseño no es para ella, el bastidor cambia al
 bastidor más pequeño de la máquina en el que cabe el diseño (un marco de
 gorras a un marco de gorras); la línea de estado dice cuál.
 
+Para encontrar una máquina, escriba una parte de su marca o de su nombre
+en el campo **Buscar** arriba de la lista, por ejemplo PE800 o Tajima.
+Sin texto de búsqueda, la lista muestra primero **Sus máquinas**: la
+máquina genérica, la máquina del primer inicio, las máquinas que eligió
+por última vez y sus propias máquinas. En **Todas las máquinas**, cada
+marca tiene una sección con sus modelos. La información de una máquina
+da sus formatos de archivo, su bastidor más grande y sus agujas:
+compárelos con el manual de su máquina. El primer inicio pregunta
+primero por la marca y después por el modelo.
+
 **Ajustes de la máquina** (Diseño > Máquina y bastidor) tiene:
 
 - **Velocidad** (puntadas por minuto), y el tiempo de un **Cambio de
@@ -65,6 +75,11 @@ formato de archivo (PES, JEF, VP3, EXP o DST), o añada su propia máquina:
 **Exportar…** escribe la máquina (con sus propios bastidores que usa) en
 un archivo. **Importar…** añade las máquinas de un archivo así, por
 ejemplo de una amiga con la misma máquina.
+
+**Copiar una máquina de la biblioteca…** (Diseño > Mis máquinas) empieza
+su propia máquina con una máquina de la biblioteca: sus formatos,
+bastidores, agujas y velocidad. Cambie lo que sea diferente en su
+máquina y haga clic en **Guardar**.
 
 ## Agujas de una máquina de varias agujas
 
