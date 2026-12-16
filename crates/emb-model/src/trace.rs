@@ -167,6 +167,11 @@ pub struct BorderTrace {
     pub spec: TraceSpec,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cuts: Vec<TraceCut>,
+    /// The column settings of the border while it sews as a run, so a
+    /// column again gets them back (Column, Run, Column took the settings
+    /// of the program; the audit of 2026-12-15).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub column: Option<crate::LineBorder>,
 }
 
 impl BorderTrace {
@@ -199,8 +204,9 @@ impl Design {
             border: None,
             spec,
             cuts: Vec::new(),
+            column: None,
         };
-        self.apply_trace(&mut trace, &BTreeMap::new(), None, None)?;
+        self.apply_trace(&mut trace, &BTreeMap::new(), None, None, None)?;
         // The objects and their border move together.
         let group = trace
             .objects
@@ -225,10 +231,21 @@ impl Design {
         let Some(i) = self.border_traces.iter().position(|t| t.id == id) else {
             return Err(ShapeError::NoOutline);
         };
-        let mut trace = self.border_traces.remove(i);
+        // The old record stays in the list while the new one is made, so
+        // its ids (the border, the pieces, the deleted pieces) stay kept and
+        // a new piece does not take one of them (the audit of 2026-12-15).
+        let mut trace = self.border_traces[i].clone();
         let old = trace.clone();
         let group = trace.border.and_then(|b| self.object(b)).and_then(|o| o.group);
         let border = trace.border.take();
+        // The new border goes where the user has the border in the sew
+        // order (before the object after it), unless the trace gets another
+        // order of the border (the audit of 2026-12-15: a make put a moved
+        // border back).
+        let place = border
+            .and_then(|b| self.index_of(b))
+            .filter(|_| old.spec.order == spec.order)
+            .map(|i| self.objects.get(i + 1).map(|o| o.id));
         // The border of before gives its settings, thread and lock to the
         // new one. A new stitch of the trace takes away a motif, a ripple
         // and a cut line, which sew in its place; a new thread of the trace
@@ -249,21 +266,23 @@ impl Design {
         });
         let kept = kept.as_ref();
         let anchor = self.first_of(&trace.objects);
-        let reuse = self.restore_cuts(std::mem::take(&mut trace.cuts), anchor);
+        let (reuse, deleted) = self.restore_cuts(std::mem::take(&mut trace.cuts), anchor);
         trace.spec = spec;
-        if let Err(e) = self.apply_trace(&mut trace, &reuse, border, kept) {
+        if let Err(e) = self.apply_trace(&mut trace, &reuse, border, kept, place) {
             // Put the old trace back as it was.
             let mut back = old;
             back.border = None;
             back.cuts.clear();
-            let _ = self.apply_trace(&mut back, &reuse, border, kept);
-            self.border_traces.insert(i, back);
+            let _ = self.apply_trace(&mut back, &reuse, border, kept, place);
+            back.cuts.extend(deleted);
+            self.border_traces[i] = back;
             return Err(e);
         }
+        trace.cuts.extend(deleted);
         if let Some(o) = trace.border.and_then(|b| self.object_mut(b)) {
             o.group = group;
         }
-        self.border_traces.insert(i, trace);
+        self.border_traces[i] = trace;
         Ok(())
     }
 
@@ -319,13 +338,16 @@ impl Design {
     /// Makes the border and the cut of `trace` (which has none). The pieces
     /// take the ids of `reuse` for their original, the border `border_id`
     /// and the stitch settings, name and functions of `kept` (the border
-    /// of before).
+    /// of before). With `place`, the border goes before that object (the
+    /// end of the sew order for `None`), else where the order of the trace
+    /// puts it.
     fn apply_trace(
         &mut self,
         trace: &mut BorderTrace,
         reuse: &BTreeMap<ObjectId, Vec<ObjectId>>,
         border_id: Option<ObjectId>,
         kept: Option<&DesignObject>,
+        place: Option<Option<ObjectId>>,
     ) -> Result<(), ShapeError> {
         let spec = trace.spec;
         let (w, g) = (spec.border_mm.max(0.0), spec.gap_mm.max(0.0));
@@ -362,8 +384,6 @@ impl Design {
             .filter_map(|id| self.index_of(*id))
             .min()
             .ok_or(ShapeError::NoOutline)?;
-        let key = self.sources_key(&trace.objects);
-        self.links_seen.insert(crate::link::Record::Trace(trace.id), key);
         let under: Vec<DesignObject> = self.objects[..first]
             .iter()
             .filter(|o| !o.locked && takes_part(&o.kind) && !self.is_linked(o.id))
@@ -393,7 +413,17 @@ impl Design {
                     _ => None,
                 });
                 let base = before.cloned().unwrap_or_else(|| self.current.running.clone());
-                let column = before.and_then(|p| p.border.as_ref());
+                // The column of the border of before, else the column that the
+                // trace kept while its border was a run.
+                let column = before
+                    .and_then(|p| p.border.as_ref())
+                    .or(trace.column.as_ref())
+                    .cloned();
+                let column = column.as_ref();
+                trace.column = match spec.stitch {
+                    TraceStitch::Column { .. } => None,
+                    TraceStitch::Run | TraceStitch::TripleRun => column.cloned(),
+                };
                 let params = match spec.stitch {
                     TraceStitch::Column { pattern } => RunningParams {
                         border: Some(LineBorder {
@@ -420,10 +450,15 @@ impl Design {
                 };
                 let kind = ObjectKind::Running { path, params };
                 let indices: Vec<usize> = trace.objects.iter().filter_map(|id| self.index_of(*id)).collect();
-                let at = match spec.order {
+                let kept_at = match place {
+                    Some(Some(next)) => self.index_of(next),
+                    Some(None) => Some(self.objects.len()),
+                    None => None,
+                };
+                let at = kept_at.unwrap_or_else(|| match spec.order {
                     TraceOrder::FillThenBorder => indices.iter().max().map_or(self.objects.len(), |i| i + 1),
                     TraceOrder::BorderThenFill => indices.iter().min().copied().unwrap_or(0),
-                };
+                });
                 let id = border_id
                     .filter(|b| self.object(*b).is_none())
                     .unwrap_or_else(|| self.next_object_id());
@@ -444,7 +479,61 @@ impl Design {
                 trace.border = Some(id);
             }
         }
+        let key = self.trace_key(trace);
+        self.links_seen.insert(crate::link::Record::Trace(trace.id), key);
         Ok(())
+    }
+
+    /// The order of the cuts of trace `t`: for each cut that has pieces, if
+    /// they sew before its first traced object. A piece that the user
+    /// moves over the traced objects is not under them any more, so the
+    /// trace is made again (its object comes back whole).
+    pub(crate) fn trace_order(&self, t: &BorderTrace, h: &mut impl std::hash::Hasher) {
+        use std::hash::Hash;
+        let at: BTreeMap<ObjectId, usize> = self.objects.iter().enumerate().map(|(i, o)| (o.id, i)).collect();
+        let first = t.objects.iter().filter_map(|id| at.get(id)).min().copied().unwrap_or(0);
+        for c in &t.cuts {
+            if let Some(i) = c.pieces.iter().filter_map(|p| at.get(p)).min() {
+                (c.original.id, *i < first).hash(h);
+            }
+        }
+    }
+
+    /// The objects that trace `t` can cut: the free objects that sew
+    /// before its first traced object (not locked, with an area, in no
+    /// record), as `apply_trace` takes them.
+    pub(crate) fn trace_candidates<'a>(&'a self, t: &'a BorderTrace) -> impl Iterator<Item = &'a DesignObject> + 'a {
+        let first = t.objects.iter().filter_map(|id| self.index_of(*id)).min().unwrap_or(0);
+        self.objects[..first]
+            .iter()
+            .map(|o| &**o)
+            .filter(move |o| !o.locked && takes_part(&o.kind) && !t.has(o.id) && !self.is_linked(o.id))
+    }
+
+    /// The key of the area of trace `t`: the area of each traced object,
+    /// and of each object that it can cut near them. A free object that
+    /// comes under the trace after it was made (a move, a change of shape
+    /// or of the sew order, an Unlink) changes the key, so `settle_links`
+    /// makes the trace again and it cuts the object (the audit of
+    /// 2026-12-15).
+    pub(crate) fn trace_key(&self, t: &BorderTrace) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::hash::DefaultHasher::new();
+        self.sources_key(&t.objects).hash(&mut h);
+        self.trace_order(t, &mut h);
+        let reach = t.spec.border_mm.max(0.0) + t.spec.gap_mm.max(0.0) + 1.0;
+        if let Some(near) = self.bbox_of(&t.objects).map(|b| b.expand(reach)) {
+            for o in self.trace_candidates(t) {
+                if o.control_bbox().is_some_and(|b| b.intersects(&near)) {
+                    o.id.hash(&mut h);
+                    match area_of(&o.kind) {
+                        Some(a) => crate::link::hash_area(&a, &mut h),
+                        None => u64::MAX.hash(&mut h),
+                    }
+                }
+            }
+        }
+        h.finish()
     }
 }
 
@@ -792,19 +881,114 @@ mod tests {
         let column = params.border.as_ref().unwrap();
         assert_eq!(column.column.spacing_mm, 0.7);
         assert!((column.width_mm - 4.0).abs() < 1e-9);
-        // A run border has no column; a column again is a column (with the
-        // current column settings: the run kept none).
+        // A run border has no column; a column again gets the column that
+        // the trace kept, also after a make of the run border.
         let id = doc.design().border_traces[0].id;
         let s = doc.design().border_traces[0].spec;
-        for stitch in [TraceStitch::Run, TraceStitch::default()] {
-            doc.try_edit("Trace", |d| d.update_border_trace(id, TraceSpec { stitch, ..s }))
-                .unwrap();
-        }
+        doc.try_edit("Trace", |d| {
+            d.update_border_trace(
+                id,
+                TraceSpec {
+                    stitch: TraceStitch::Run,
+                    ..s
+                },
+            )
+        })
+        .unwrap();
+        let run = doc.design().border_traces[0].spec;
+        doc.try_edit("Trace", |d| d.update_border_trace(id, run)).unwrap();
+        doc.try_edit("Trace", |d| d.update_border_trace(id, s)).unwrap();
         let ObjectKind::Running { params, .. } = &doc.design().object(border).unwrap().kind else {
             unreachable!()
         };
-        assert!(params.border.is_some());
+        assert_eq!(params.border.as_ref().unwrap().column.spacing_mm, 0.7);
+        assert!(doc.design().border_traces[0].column.is_none());
         assert!(!params.cut, "a new stitch of the trace takes the cut line away");
+    }
+
+    /// A free object that comes under a trace after it was made is cut at
+    /// once: by a move, by a change of its shape and by a change of the
+    /// sew order (before, only the next change of the traced objects cut
+    /// it).
+    #[test]
+    fn an_object_that_comes_under_a_trace_is_cut() {
+        let (mut d, _, top, black) = design();
+        let red = d.object(top).unwrap().thread;
+        let moved = d.add_object(red, square(100.0, 0.0, 10.0));
+        let reshaped = d.add_object(red, square(100.0, 40.0, 10.0));
+        let reordered = d.add_object(red, square(12.0, 12.0, 4.0));
+        d.move_object(moved, 0);
+        d.move_object(reshaped, 0);
+        let mut doc = crate::Document::new(d);
+        doc.try_edit("Trace", |d| {
+            d.add_border_trace(&[top], spec(2.0, 1.0, black, TraceOrder::FillThenBorder))
+        })
+        .unwrap();
+        let cut = |doc: &crate::Document, id: ObjectId| {
+            doc.design().border_traces[0].cuts.iter().any(|c| c.original.id == id)
+        };
+        assert!(!cut(&doc, moved) && !cut(&doc, reshaped) && !cut(&doc, reordered));
+        doc.edit("Move", |d| {
+            d.transform_objects(&[moved], &Transform::translate(-95.0, 5.0))
+        });
+        assert!(cut(&doc, moved), "a move");
+        doc.edit("Reshape", |d| {
+            if let Some(o) = d.object_mut(reshaped) {
+                o.kind = square(14.0, 5.0, 10.0);
+            }
+        });
+        assert!(cut(&doc, reshaped), "a change of shape");
+        // On top of the traced object: it is not under it, so not cut.
+        assert!(!cut(&doc, reordered));
+        doc.edit("Order", |d| d.move_objects_before(&[reordered], Some(top)));
+        assert!(cut(&doc, reordered), "a change of the sew order");
+        // Each make gives what a make from the start gives.
+        let d = doc.design();
+        let mut again = d.clone();
+        let (id, spec) = (d.border_traces[0].id, d.border_traces[0].spec);
+        again.update_border_trace(id, spec).unwrap();
+        assert_eq!(again.objects().len(), d.objects().len());
+        assert!(again.objects().iter().zip(d.objects()).all(|(a, b)| a.same_content(b)));
+    }
+
+    /// The sew order that the user gives a trace stays: a border moved in
+    /// the sew order stays there when the trace is made again; a piece
+    /// moved over the traced object is not under it, so its object comes
+    /// back whole there. A piece never takes the id of its original.
+    #[test]
+    fn a_trace_keeps_the_sew_order_of_the_user() {
+        let mut d = Design::new("t");
+        let red = d.add_thread("Red", Rgb(200, 0, 0));
+        let black = d.add_thread("Black", Rgb(0, 0, 0));
+        let top = d.add_object(red, square(10.0, 10.0, 10.0));
+        // The object under it has the largest id.
+        let under = d.add_object(red, square(0.0, 0.0, 40.0));
+        d.move_object(under, 0);
+        let mut doc = crate::Document::new(d);
+        doc.try_edit("Trace", |d| {
+            d.add_border_trace(&[top], spec(2.0, 1.0, black, TraceOrder::FillThenBorder))
+        })
+        .unwrap();
+        let t = doc.design().border_traces[0].clone();
+        let pieces = t.cuts[0].pieces.clone();
+        assert!(!pieces.contains(&under), "{pieces:?}");
+        let border = t.border.unwrap();
+        doc.edit("Order", |d| d.move_objects_to_start(&[border]));
+        let reshape = |doc: &mut crate::Document, s: f64| {
+            doc.edit("Reshape", |d| {
+                if let Some(o) = d.object_mut(top) {
+                    o.kind = square(10.0, 10.0, s);
+                }
+            });
+        };
+        reshape(&mut doc, 12.0);
+        assert_eq!(doc.design().index_of(border), Some(0), "the border stays first");
+        // The piece over the traced object: its object comes back whole.
+        doc.edit("Order", |d| d.move_objects_to_end(&pieces));
+        let d = doc.design();
+        assert!(d.border_traces[0].cuts.is_empty());
+        assert!((area(d, under) - 1600.0).abs() < 0.01);
+        assert_eq!(d.index_of(under), Some(d.objects().len() - 1));
     }
 
     /// A delete of the traced objects ends the trace: the border goes and

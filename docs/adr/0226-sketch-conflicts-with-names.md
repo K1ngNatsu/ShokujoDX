@@ -96,3 +96,9 @@ repeats.
 - A refusal with no set named the constraints that were not true in all
   groups, also those of a group of an older file that has nothing to do
   with the change. It now names only those of the groups of the change.
+
+## Amendment (2026-12-15)
+
+The search runs the solves of the next chunks at one time on threads
+(ADR 0235). It uses a result only for the set of the search, so the set
+is the same with each number of threads.

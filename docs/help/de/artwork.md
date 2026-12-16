@@ -175,7 +175,11 @@ bleibt. Eine Bucht, die schmaler als der Rand ist, wird gefüllt, und die
 Die Kontur bleibt verknüpft: Sie wird neu erstellt, wenn sich ihre
 Objekte bewegen oder ihre Form ändern (mit Umformen, oder mit einer
 Änderung der Skizze eines Objekts aus einer Skizze). Ein Objekt aus einer
-Skizze bleibt mit seiner Skizze verknüpft. Ändern Sie die Kontur im
+Skizze bleibt mit seiner Skizze verknüpft. Kommt ein anderes Objekt unter
+den Rand (Sie verschieben es, ändern seine Form oder setzen es in der
+Stickreihenfolge vor die umrandeten Objekte), schneidet die Kontur es
+sofort. Ein Rand, den Sie in der Stickreihenfolge verschieben, bleibt
+dort. Ändern Sie die Kontur im
 Fenster, während ihre Objekte ausgewählt sind. **Randkontur entfernen**
 bringt die geschnittenen Objekte zurück. Wenn Sie die umrandeten Objekte
 löschen, verschwindet der Rand, und die geschnittenen Objekte kommen

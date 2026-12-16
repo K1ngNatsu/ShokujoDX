@@ -521,6 +521,76 @@ fn a_pattern_changes_its_count_and_angle() {
     assert!(s.edit_pattern(3, circular(center, 4, 360.0)).is_err());
 }
 
+/// The audit of 2026-12-15: a crossing almost at the end of a line is
+/// not a cut, so a trim leaves no line of almost no length.
+#[test]
+fn a_trim_leaves_no_line_of_almost_no_length() {
+    let mut s = Sketch::new();
+    let line = {
+        let (a, b) = (s.add_point(p(0.0, 0.0)), s.add_point(p(10.0, 0.0)));
+        s.add_line_between(a, b).unwrap()
+    };
+    for x in [0.000_005, 5.0] {
+        let (a, b) = (s.add_point(p(x, -5.0)), s.add_point(p(x, 5.0)));
+        s.add_line_between(a, b).unwrap();
+    }
+    s.trim(line, p(2.5, 0.0)).unwrap();
+    for c in &s.curves {
+        if let Geometry::Line { a, b } = c.geometry {
+            let len = s.point(a).unwrap().distance(s.point(b).unwrap());
+            assert!(len > 0.001, "{len}");
+        }
+    }
+    // The line goes from the second crossing to its end.
+    let Geometry::Line { a, b } = s.curve(line).unwrap().geometry else {
+        unreachable!()
+    };
+    assert!(near(s.point(a).unwrap(), p(5.0, 0.0)) && near(s.point(b).unwrap(), p(10.0, 0.0)));
+}
+
+/// The audit of 2026-12-15: a pattern whose copies are on top of the
+/// source or of each other is refused and changes nothing.
+#[test]
+fn copies_on_top_of_each_other_are_refused() {
+    let (mut s, line, _, center) = pattern_source();
+    let before = s.clone();
+    let on_top =
+        |r: Result<Vec<CurveId>, EditError>| matches!(r, Err(EditError::Refused(m)) if m.starts_with("The copies"));
+    // 90° four times, not fitted: the fourth copy is on the source.
+    let circular = PatternSpec::Circular {
+        center,
+        count: 5,
+        angle_deg: 90.0,
+        fitted: false,
+    };
+    assert!(on_top(s.add_pattern(&[line], circular, true)));
+    // 120° three times, not fitted: 120° and 240° are apart.
+    let fine = PatternSpec::Circular {
+        center,
+        count: 3,
+        angle_deg: 120.0,
+        fitted: false,
+    };
+    // A spacing of 0 in one direction.
+    let rect = PatternSpec::Rectangular {
+        count: [3, 1],
+        spacing_mm: [0.0, 10.0],
+        dir_deg: [0.0, 90.0],
+        fitted: false,
+    };
+    assert!(on_top(s.add_pattern(&[line], rect, true)));
+    // Two directions that are the same: places (1, 0) and (0, 1) meet.
+    let same_dir = PatternSpec::Rectangular {
+        count: [2, 2],
+        spacing_mm: [10.0, 10.0],
+        dir_deg: [0.0, 0.0],
+        fitted: false,
+    };
+    assert!(on_top(s.add_pattern(&[line], same_dir, true)));
+    assert_eq!(s, before);
+    assert!(s.add_pattern(&[line], fine, true).is_ok());
+}
+
 /// The audit of 2026-12-15: the source of a pattern is a side of a
 /// rectangle (its corners are shared). When the side goes, the record goes
 /// and no tie stays on the corners: a tie with no record cannot be seen or

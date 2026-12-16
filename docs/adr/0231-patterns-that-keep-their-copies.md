@@ -113,3 +113,11 @@ with a preview of the copies in another color.
   (a fillet at a corner of a copy is refused in any case), and a large
   pattern takes long to make once (each new id looks through the
   sketch, `take_id`, which guards against a wrong `next_id` in a file).
+
+## After the audit (2026-12-15)
+
+A pattern whose copies are on top of the source or of each other is
+refused ("The copies are on top of each other."): a turn of a whole turn,
+an angle with a multiple of a whole turn and Fitted off, a spacing of 0,
+or two directions that are the same (`pattern::apart`). Test:
+`copies_on_top_of_each_other_are_refused`.

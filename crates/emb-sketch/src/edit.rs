@@ -26,12 +26,15 @@ pub enum EditError {
     Refused(&'static str),
 }
 
+/// The shortest piece that a trim makes (mm).
+const MIN_PIECE_MM: f64 = 0.001;
+
 fn no<T>(why: &'static str) -> Result<T, EditError> {
     Err(EditError::Refused(why))
 }
 
 /// The messages of refused edits (for the translations).
-pub const MESSAGES: [&str; 35] = [
+pub const MESSAGES: [&str; 36] = [
     "A circle has no ends to extend.",
     "A circular pattern needs its center point.",
     "A copy of a pattern follows its source. Change the source, or use Edit Pattern.",
@@ -52,6 +55,7 @@ pub const MESSAGES: [&str; 35] = [
     "The angle must be more than 0° and at most 360°.",
     "The angle must be more than 0° and less than 180°.",
     "The chamfer does not meet the second line.",
+    "The copies are on top of each other.",
     "The distance is too large for these lines.",
     "The distance must be more than 0.",
     "The extension of this curve meets no other curve.",
@@ -166,7 +170,10 @@ impl Sketch {
     }
 
     /// The places where the other curves cut curve `id`, not at its ends,
-    /// in the order of the curve.
+    /// in the order of the curve. A cut nearer than `MIN_PIECE_MM` to an
+    /// end or to another cut is not a cut, so a trim or a split makes no
+    /// piece shorter than that (a cut 0.000001 mm from an end left a line
+    /// that the solver takes as a point; the audit of 2026-12-15).
     fn cuts(&self, id: CurveId, shape: &Shape) -> Vec<Cut> {
         let len = match *shape {
             Shape::Line { a, b } => a.distance(b),
@@ -174,7 +181,7 @@ impl Sketch {
             Shape::Cubic { .. } => shape.length(),
         }
         .max(EPS);
-        let tol = 1e-6 / len;
+        let tol = MIN_PIECE_MM / len;
         let end = shape.end_param();
         let closed = matches!(shape, Shape::Circle { .. });
         let mut out: Vec<Cut> = Vec::new();

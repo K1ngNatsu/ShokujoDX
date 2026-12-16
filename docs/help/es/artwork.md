@@ -177,7 +177,10 @@ filo exterior termina allí en punta.
 El trazado sigue vinculado: se vuelve a hacer cuando sus objetos se
 mueven o cambian de forma (con Remodelar, o con un cambio del boceto de un
 objeto hecho de un boceto). Un objeto hecho de un boceto sigue vinculado a
-su boceto. Cambie el trazado en la ventana mientras sus objetos están
+su boceto. Cuando otro objeto queda bajo el borde (lo mueve, cambia su
+forma o lo pone antes de los objetos trazados en el orden de bordado), el
+trazado lo corta enseguida. Un borde que mueve en el orden de bordado se
+queda allí. Cambie el trazado en la ventana mientras sus objetos están
 seleccionados. **Quitar trazado de borde** devuelve los objetos cortados.
 Cuando borra los objetos trazados, el borde se va y los objetos cortados
 vuelven.

@@ -166,7 +166,10 @@ comes to a point there.
 The trace stays linked: it is made again when its objects move or change
 their shape (with Reshape, or with a change of the sketch of an object
 made from a sketch). An object made from a sketch stays linked to its
-sketch. Change the trace in the window while its objects are selected.
+sketch. When another object comes under the border (you move it, change
+its shape or put it before the traced objects in the sew order), the
+trace cuts it at once. A border that you move in the sew order stays
+there. Change the trace in the window while its objects are selected.
 **Remove border trace** brings back the cut objects. When you delete the
 traced objects, the border goes and the cut objects come back.
 

@@ -250,9 +250,6 @@ the roadmap.
   one place only (case d of `docs/design/sketch-robustness-plan.md`),
   is a single solution at a turning point: the analysis gives 1 free
   motion and calls the distance repeated (ADR 0228).
-- Trim can leave a line shorter than 0.00001 mm when it cuts at a
-  crossing very near the end of the line (the probe counted 8 in
-  150,000 steps); the solve does not make it, so no refusal stops it.
 - The conflict set of a large conflict takes one solve for each of its
   parts: about 130 ms for a chain of 32 lengths (ADR 0226). A group
   with more than 64 candidates gets the constraints that are not true,
@@ -262,9 +259,12 @@ the roadmap.
   sources in their headers.
 - A refused change is the slowest: the solves, the sub-steps of a value
   (ADR 0227) and the search for the conflict set (ADR 0226) all fail
-  first. In the probe after the audit (sketches of up to 24 curves) a
-  value took up to 1.6 s, a constraint 1.1 s, Scale 1.1 s and a
-  parameter 1.0 s (release build). A drag took up to 48 ms (ADR 0229).
+  first. In the probe of 2026-12-15 after ADR 0235 (sketches of up to
+  about 40 curves, a computer with 32 processors), a refusal took up to
+  0.4 s (2.0 s before); with one processor the search takes about two
+  times longer. A solve far from its solution takes 250 to 430 Newton
+  steps (the line search cuts its long steps); a change of the steps
+  needs its own measure (ADR 0235).
 - The analysis can show a point fixed that a drag of less than 1 mm
   moves, in a sketch that is almost singular: the rank test (10⁻⁷ of
   the length of a row) counts a very small singular value as rank, and
@@ -275,11 +275,10 @@ the roadmap.
   other) keeps the line as the same line turned round (ADR 0229). The
   halfway check of a drag is not made where a line has no length
   halfway.
-- Patterns (ADR 0231, audit): a pattern with copies on top of each other
-  (an angle whose multiple is a whole turn with Fitted off, a spacing of
-  0) is not refused; the ties do not copy the Coincident constraints of
-  the source; a large pattern (400 places of 20 curves) takes long to
-  make once, as each new id looks through the sketch (`take_id`).
+- Patterns (ADR 0231, audit): the ties do not copy the Coincident
+  constraints of the source; a large pattern (400 places of 20 curves)
+  takes long to make once, as each new id looks through the sketch
+  (`take_id`).
 
 ### Links that follow each edit (2026-12-15)
 
@@ -289,14 +288,11 @@ the roadmap.
   must write into the record of the other link.
 - The outlines of Offsets are plain objects: they do not follow a change
   of their objects.
-- Objects that come under a trace after it is made (a move, a change
-  of shape or of the sew order, or freed by another record) are not cut
-  until the trace is made again; the same for the objects that cut in
-  front of a piece. The next change of the area of the read objects, or
-  a move, makes it again (ADR 0234, audit).
-- A column border that became a run and then a column again takes the
-  column settings of the program, and a traced object with no area
-  leaves its trace with no border until the area comes back.
+- A traced object with no area leaves its trace with no border until
+  the area comes back (ADR 0234).
+- A change of the shape of a piece by hand does not stay: the next make
+  of its record makes the piece again from its original (ADR 0026). The
+  probe of random edits finds only this (and an undo to such a design).
 
 ## 6. Not planned
 

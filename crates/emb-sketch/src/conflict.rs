@@ -24,6 +24,18 @@ const DEPENDENT: f64 = 1e-6;
 /// solve). The value of SolidCraft (`CONFLICT_PROBE_MAX`).
 pub const CONFLICT_SET_MAX: usize = 64;
 
+/// The most solves of the conflict search that run at one time (on
+/// threads; the audit of 2026-12-15).
+const MAX_LANES: usize = 8;
+
+/// The number of solves of the conflict search that run at one time: one
+/// for each processor, at most [`MAX_LANES`].
+fn lanes() -> usize {
+    std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(MAX_LANES)
+}
+
 /// How far the conflict search moves each point before its solves, mm
 /// (times a weight from 0.5 to 1.5 for each coordinate).
 const NUDGE_MM: f64 = 0.01;
@@ -163,8 +175,16 @@ impl Sketch {
     /// another group cannot be a part of it); chunks in place of one
     /// constraint at a time; quick solves from a shape moved a little,
     /// with a full solve of the set at the end; a solve holds when its
-    /// report is `ok` (no collapse, ADR 0225).
+    /// report is `ok` (no collapse, ADR 0225); the solves of the next
+    /// chunks run at one time (`lanes`), and the search uses each result
+    /// only if the set that it is for is the set of the search, so the
+    /// result does not depend on the number of processors.
     pub fn conflict_set(&self, new: &[ConstraintId]) -> Vec<ConstraintId> {
+        self.conflict_set_in(new, lanes())
+    }
+
+    /// [`Sketch::conflict_set`] with `lanes` solves at one time.
+    pub(crate) fn conflict_set_in(&self, new: &[ConstraintId], lanes: usize) -> Vec<ConstraintId> {
         let candidates = self.group_constraints(new);
         if candidates.len() > CONFLICT_SET_MAX {
             return Vec::new();
@@ -202,6 +222,20 @@ impl Sketch {
         };
         let quick = |keep: &[ConstraintId]| with(keep).solve_quick().ok();
         let full = |keep: &[ConstraintId]| with(keep).solve().ok();
+        // The quick solves of `trials`, at most `lanes` at one time.
+        let quick_all = |trials: &[Vec<ConstraintId>]| -> Vec<bool> {
+            if trials.len() < 2 {
+                return trials.iter().map(|t| quick(t)).collect();
+            }
+            std::thread::scope(|scope| {
+                let quick = &quick;
+                let others: Vec<_> = trials[1..].iter().map(|t| scope.spawn(move || quick(t))).collect();
+                let mut out = vec![quick(&trials[0])];
+                // A solve that panics is a solve that does not hold.
+                out.extend(others.into_iter().map(|h| h.join().unwrap_or(false)));
+                out
+            })
+        };
         // With no candidates the sketch must solve, and with all it must
         // not; else the set is not the cause.
         if full(&candidates) || !quick(&[]) {
@@ -213,15 +247,34 @@ impl Sketch {
         // of the set (it stays one with fewer constraints too).
         let mut keep = candidates.clone();
         let mut chunk = keep.len().div_ceil(2).max(1);
+        let lanes = lanes.max(1);
         loop {
             let mut i = 0;
             while i < keep.len() {
-                let end = (i + chunk).min(keep.len());
-                let trial: Vec<ConstraintId> = keep[..i].iter().chain(&keep[end..]).copied().collect();
-                if quick(&trial) {
-                    i = end;
-                } else {
-                    keep = trial;
+                // The trials of the next chunks, each without its chunk.
+                let starts: Vec<usize> = (0..lanes)
+                    .map(|k| i + k * chunk)
+                    .take_while(|s| *s < keep.len())
+                    .collect();
+                let trials: Vec<Vec<ConstraintId>> = starts
+                    .iter()
+                    .map(|&s| {
+                        let end = (s + chunk).min(keep.len());
+                        keep[..s].iter().chain(&keep[end..]).copied().collect()
+                    })
+                    .collect();
+                let held = quick_all(&trials);
+                // As one at a time: a chunk that holds stays; the first
+                // that does not hold goes, and the trials after it were
+                // for a set that the search no longer has.
+                for (k, &s) in starts.iter().enumerate() {
+                    if held[k] {
+                        i = (s + chunk).min(keep.len());
+                    } else {
+                        keep = trials[k].clone();
+                        i = s;
+                        break;
+                    }
                 }
             }
             if chunk == 1 {

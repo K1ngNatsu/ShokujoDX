@@ -126,3 +126,48 @@ often.
   program; a failed make (a traced object with no area) leaves the trace
   with no border until the area comes back.
 
+
+## After the audit (2026-12-15)
+
+The owner asked to fix the limits that were left.
+
+- The key of a record also has the objects under it and the sew order.
+  The key of a trace has the area of each free object that sews before
+  the first traced object and whose box meets the box of the traced
+  objects with the border, the gap and 1 mm (`Design::trace_key`,
+  `trace_candidates`), and for each cut whether a piece sews before the
+  first traced object (`trace_order`). The key of a linked shape has,
+  for each cut, which objects that cut sew after it (`link_order`). Thus
+  an object that comes under a trace (a move, a change of its shape or
+  of the sew order) is cut at once, a piece that the user moves over the
+  traced object gives its object back whole, and a linked shape follows
+  a change of the sew order.
+- `settle_links` first compares a quick watch of each record (`watch`:
+  the ids and revisions of the read objects and of the free objects
+  before the traced objects, and the order bits). It makes the key only
+  for a record whose watch changed.
+- A border that the user moved in the sew order stays there when its
+  trace is made again with the same order of fill and border.
+- A record keeps its deleted cuts (`restore_cuts` gives them back), and
+  the old record stays in the list while the new one is made. Thus a
+  new piece does not take the id of a deleted piece, of the old border
+  or of another piece. A piece never takes the id of its original:
+  before, a piece had the id of its original when the original had the
+  largest id, and the next make took the piece for the original (a cut
+  with the same piece two times).
+- A column border that becomes a run keeps its column settings in its
+  trace (`BorderTrace::column`, a new field that older versions leave
+  out), and a column again gets them back.
+- The probe of random edits (200 seeds of 60 steps): no record was left
+  not settled, but after a change of the shape of a piece by hand (90 of
+  320, ADR 0026) and after an undo to such a design (10). Before:
+  reshapes of plain objects 7, a move 1, a deleted border 1, undo 29 and
+  changes of the sew order 111.
+- Tests: `an_object_that_comes_under_a_trace_is_cut`,
+  `a_linked_shape_follows_the_sew_order`,
+  `a_trace_keeps_the_sew_order_of_the_user`, and
+  `the_border_keeps_its_settings_when_it_is_made_again`.
+- Still so: a change of the shape of a piece by hand does not stay (ADR
+  0026), a trace does not cut linked objects under it, the outlines of
+  Offsets do not follow, and a traced object with no area leaves its
+  trace with no border until the area comes back.

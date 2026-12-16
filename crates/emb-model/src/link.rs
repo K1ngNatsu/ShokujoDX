@@ -155,17 +155,22 @@ impl Design {
     /// else before `anchor` (the first traced object or the first object
     /// that cuts), so it stays under and is cut again. Before the audit of
     /// 2026-12-15 it went to the end of the sew order, on top of all. A
-    /// cut whose pieces the user deleted (all of them) does not come back.
-    /// The cuts are in sew order.
+    /// cut whose pieces the user deleted (all of them) does not come back:
+    /// it is given back as it is, and the record keeps it, so its ids stay
+    /// kept (`kept_ids`) and it stays deleted at each make. The cuts are in
+    /// sew order. Returns the originals put back with the ids of their
+    /// pieces, and the cuts that stay deleted.
     pub(crate) fn restore_cuts(
         &mut self,
         cuts: Vec<TraceCut>,
         anchor: Option<ObjectId>,
-    ) -> BTreeMap<ObjectId, Vec<ObjectId>> {
+    ) -> (BTreeMap<ObjectId, Vec<ObjectId>>, Vec<TraceCut>) {
         let mut old = BTreeMap::new();
+        let mut deleted = Vec::new();
         let mut next = anchor;
         for cut in cuts.into_iter().rev() {
             if !cut.pieces.is_empty() && cut.pieces.iter().all(|id| self.object(*id).is_none()) {
+                deleted.push(cut);
                 continue;
             }
             let mut original = cut.original;
@@ -197,7 +202,8 @@ impl Design {
                 self.objects.insert(at, Arc::new(original));
             }
         }
-        old
+        deleted.reverse();
+        (old, deleted)
     }
 
     /// The object of `ids` that sews first.
@@ -218,12 +224,20 @@ impl Design {
         reuse: &[ObjectId],
     ) -> Vec<ObjectId> {
         let at = self.index_of(original.id).unwrap_or(self.objects.len());
+        // A new id is past the id of the original, also when the original
+        // had the largest id: a piece with the id of its original was taken
+        // for the original when the record was made again.
+        let floor = self.next_object_id().max(ObjectId(original.id.0 + 1));
         self.remove_object(original.id);
-        let free_ids: Vec<ObjectId> = reuse.iter().copied().filter(|id| self.object(*id).is_none()).collect();
+        let free_ids: Vec<ObjectId> = reuse
+            .iter()
+            .copied()
+            .filter(|id| *id != original.id && self.object(*id).is_none())
+            .collect();
         let mut free = free_ids.into_iter();
         let mut new = Vec::new();
         for (k, kind) in kinds.into_iter().enumerate() {
-            let id = free.next().unwrap_or_else(|| self.next_object_id());
+            let id = free.next().unwrap_or_else(|| self.next_object_id().max(floor));
             let obj = DesignObject {
                 id,
                 revision: crate::object::fresh_revision(),
@@ -264,6 +278,8 @@ impl Design {
         }
         let new: Vec<ObjectId> = cuts.iter().flat_map(|c| c.pieces.iter().copied()).collect();
         link.cuts = cuts;
+        let key = self.link_key(&link);
+        self.links_seen.insert(Record::Shape(link.id), key);
         self.shape_links.push(link);
         Ok(new)
     }
@@ -337,8 +353,6 @@ impl Design {
             let pieces = self.replace_with_kinds(&original, kinds, reuse.get(&original.id).unwrap_or(&empty));
             cuts.push(TraceCut { original, pieces });
         }
-        let key = self.sources_key(&link.cutters);
-        self.links_seen.insert(Record::Shape(link.id), key);
         Ok(cuts)
     }
 
@@ -347,13 +361,20 @@ impl Design {
         let Some(i) = self.shape_links.iter().position(|l| l.id == id) else {
             return;
         };
-        let mut link = self.shape_links.remove(i);
+        // The old record stays in the list while the new one is made, so
+        // its ids stay kept (see `update_border_trace`).
+        let mut link = self.shape_links[i].clone();
         let anchor = self.first_of(&link.cutters);
-        let reuse = self.restore_cuts(std::mem::take(&mut link.cuts), anchor);
+        let (reuse, deleted) = self.restore_cuts(std::mem::take(&mut link.cuts), anchor);
         let originals: Vec<DesignObject> = reuse.keys().filter_map(|id| self.object(*id).cloned()).collect();
         if let Ok(cuts) = self.cut_link(&link, originals, &reuse) {
             link.cuts = cuts;
-            self.shape_links.insert(i, link);
+            link.cuts.extend(deleted);
+            let key = self.link_key(&link);
+            self.links_seen.insert(Record::Shape(link.id), key);
+            self.shape_links[i] = link;
+        } else {
+            self.shape_links.remove(i);
         }
     }
 
@@ -513,12 +534,9 @@ impl Design {
                 self.remove_border_trace(id);
             }
         }
-        let revisions = |d: &Design, ids: &[ObjectId]| -> Vec<Option<u64>> {
-            ids.iter().map(|id| d.object(*id).map(|o| o.revision)).collect()
-        };
-        // The revisions of the sources of each record when its area was
-        // compared last, and the records made again in this settle.
-        let mut checked: BTreeMap<Record, Vec<Option<u64>>> = BTreeMap::new();
+        // What each record read when its area was compared last (`watch`),
+        // and the records made again in this settle.
+        let mut checked: BTreeMap<Record, Option<u64>> = BTreeMap::new();
         let mut remade: BTreeSet<Record> = BTreeSet::new();
         for _ in 0..SETTLE_PASSES {
             let mut again = false;
@@ -529,10 +547,10 @@ impl Design {
                 let Some(sources) = self.record_sources(r) else {
                     continue;
                 };
-                let now = revisions(self, &sources);
+                let now = self.watch(r);
                 let last = match checked.get(&r) {
-                    Some(v) => v.clone(),
-                    None => revisions(before, &sources),
+                    Some(v) => *v,
+                    None => before.watch(r),
                 };
                 if now == last {
                     continue;
@@ -587,9 +605,77 @@ impl Design {
         }
     }
 
-    /// The key of the area of the objects that record `r` reads now.
+    /// The key of the area of the objects that record `r` reads now (see
+    /// `trace_key` and `link_key`).
     fn record_key(&self, r: Record) -> Option<u64> {
-        Some(self.sources_key(&self.record_sources(r)?))
+        match r {
+            Record::Trace(id) => self
+                .border_traces
+                .iter()
+                .find(|t| t.id == id)
+                .map(|t| self.trace_key(t)),
+            Record::Shape(id) => self.shape_links.iter().find(|l| l.id == id).map(|l| self.link_key(l)),
+        }
+    }
+
+    /// The order of the cuts of `link` and its objects that cut: for each
+    /// cut that has pieces, its original, and if each object that cut
+    /// sews after it. An object cuts only the objects that sew before it,
+    /// and Flatten keeps the object on top, so a change of this order
+    /// makes the link again (the audit of 2026-12-15).
+    fn link_order(&self, link: &ShapeLink, h: &mut impl Hasher) {
+        let at: BTreeMap<ObjectId, usize> = self.objects.iter().enumerate().map(|(i, o)| (o.id, i)).collect();
+        let mut cuts: Vec<(usize, ObjectId)> = link
+            .cuts
+            .iter()
+            .filter_map(|c| Some((c.pieces.iter().filter_map(|p| at.get(p)).min().copied()?, c.original.id)))
+            .collect();
+        cuts.sort_unstable();
+        for (i, original) in cuts {
+            original.hash(h);
+            for c in &link.cutters {
+                at.get(c).map(|k| *k > i).hash(h);
+            }
+        }
+    }
+
+    /// The key of linked shape `link`: the areas of its objects that cut
+    /// and the order of its cuts and its objects that cut.
+    pub(crate) fn link_key(&self, link: &ShapeLink) -> u64 {
+        let mut h = std::hash::DefaultHasher::new();
+        self.sources_key(&link.cutters).hash(&mut h);
+        self.link_order(link, &mut h);
+        h.finish()
+    }
+
+    /// What record `r` reads, by ids and revisions (no areas): the traced
+    /// objects of a trace and the objects that it can cut; the objects
+    /// that cut in a linked shape and the order of its cuts. While it stays
+    /// the same, the key (which needs the areas) is not made again.
+    fn watch(&self, r: Record) -> Option<u64> {
+        let mut h = std::hash::DefaultHasher::new();
+        let objects = |ids: &mut dyn Iterator<Item = ObjectId>, h: &mut std::hash::DefaultHasher| {
+            for id in ids {
+                id.hash(h);
+                self.object(id).map(|o| o.revision).hash(h);
+            }
+        };
+        match r {
+            Record::Trace(id) => {
+                let t = self.border_traces.iter().find(|t| t.id == id)?;
+                objects(&mut t.objects.iter().copied(), &mut h);
+                for o in self.trace_candidates(t) {
+                    (o.id, o.revision).hash(&mut h);
+                }
+                self.trace_order(t, &mut h);
+            }
+            Record::Shape(id) => {
+                let l = self.shape_links.iter().find(|l| l.id == id)?;
+                objects(&mut l.cutters.iter().copied(), &mut h);
+                self.link_order(l, &mut h);
+            }
+        }
+        Some(h.finish())
     }
 
     /// The key of the areas of objects `ids` (the traced objects, the
@@ -789,6 +875,29 @@ mod tests {
         let d = doc.design();
         assert!(d.object(piece).is_none());
         assert!((area(d, &[new]) - 25.0).abs() < 0.01);
+    }
+
+    /// An object cuts only the objects that sew before it: when it goes
+    /// before its piece in the sew order, the object under it comes back
+    /// whole, and when it goes back on top, it is cut again.
+    #[test]
+    fn a_linked_shape_follows_the_sew_order() {
+        let mut d = Design::new("r");
+        let t = d.add_thread("Red", Rgb(200, 0, 0));
+        d.add_object(t, square(0.0, 0.0, 20.0));
+        let top = d.add_object(t, square(15.0, 15.0, 10.0));
+        d.remove_overlaps(&[top], 0.0, true).unwrap();
+        let mut doc = crate::Document::new(d);
+        let under_area = |doc: &crate::Document| {
+            let d = doc.design();
+            let ids: Vec<ObjectId> = d.shape_links[0].cuts.iter().flat_map(|c| c.pieces.clone()).collect();
+            area(d, &ids)
+        };
+        assert!((under_area(&doc) - 375.0).abs() < 0.01);
+        doc.edit("Order", |d| d.move_objects_to_start(&[top]));
+        assert!((under_area(&doc) - 400.0).abs() < 0.01, "{}", under_area(&doc));
+        doc.edit("Order", |d| d.move_objects_to_end(&[top]));
+        assert!((under_area(&doc) - 375.0).abs() < 0.01, "{}", under_area(&doc));
     }
 
     /// The audit of 2026-12-15: an object that cuts all of the objects

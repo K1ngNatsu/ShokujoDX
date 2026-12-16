@@ -1382,6 +1382,53 @@ pub(crate) fn plan_cases() -> Vec<(&'static str, String)> {
 }
 
 /// The probe of the plan (release build):
+/// The hash of the bits of the points and radii after each step of the
+/// first `SKETCH_FUZZ_SEEDS` seeds (60 by default), and of each refusal:
+/// a change of the solver that must not change the numbers keeps it
+/// (ADR 0235: `d704d2a3c6ecd1d1`, 413 refusals, on 2026-12-15).
+/// `cargo test --release -p emb-sketch -- --ignored probe_sketch_bits --nocapture`.
+#[test]
+#[ignore]
+fn probe_sketch_bits() {
+    use std::hash::{Hash, Hasher};
+    let seeds: u64 = std::env::var("SKETCH_FUZZ_SEEDS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(60);
+    let t = Instant::now();
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    let mut refusals = 0usize;
+    for seed in 1..=seeds {
+        let mut r = Rng::new(seed);
+        let mut s = if r.chance(0.5) {
+            Sketch::with_origin()
+        } else {
+            Sketch::new()
+        };
+        for _ in 0..150 {
+            let st = step(&mut s, &mut r);
+            if let Some(f) = &st.refusal {
+                refusals += 1;
+                format!("{f:?}").hash(&mut h);
+            }
+            for p in &s.points {
+                p.pos.x.to_bits().hash(&mut h);
+                p.pos.y.to_bits().hash(&mut h);
+            }
+            for c in &s.curves {
+                if let Geometry::Circle { radius, .. } | Geometry::Arc { radius, .. } = c.geometry {
+                    radius.to_bits().hash(&mut h);
+                }
+            }
+        }
+    }
+    println!(
+        "bits: {:016x}, {refusals} refusals, {seeds} seeds in {:.1} s",
+        h.finish(),
+        t.elapsed().as_secs_f64()
+    );
+}
+
 /// `cargo test --release -p emb-sketch -- --ignored probe_sketch_robustness --nocapture`.
 /// `SKETCH_FUZZ_SEEDS` sets the number of seeds (1,000 by default).
 #[test]

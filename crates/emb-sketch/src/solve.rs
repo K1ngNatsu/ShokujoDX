@@ -18,7 +18,7 @@ use emb_geom::Point;
 
 use crate::drag::{Keep, frozen, keep_equations};
 use crate::equations::{Equation, Layout, Var, equations};
-use crate::linalg::{RowBasis, sparse_cholesky_solve};
+use crate::linalg::{Envelope, RowBasis};
 use crate::{ConstraintId, CurveId, Geometry, PointId, Sketch};
 
 /// An equation is true when it is smaller than this, in mm.
@@ -305,19 +305,20 @@ pub(crate) fn groups(eqs: &[Equation], n: usize) -> Vec<(Vec<usize>, Vec<usize>)
 /// The derivatives of equation `e` at `x`, by central differences:
 /// (variable, derivative).
 pub(crate) fn gradient(e: &Equation, x: &mut [f64]) -> Vec<(usize, f64)> {
-    e.vars
-        .iter()
-        .map(|&v| {
-            let x0 = x[v];
-            let h = 1e-7 * (1.0 + x0.abs());
-            x[v] = x0 + h;
-            let up = (e.f)(x);
-            x[v] = x0 - h;
-            let down = (e.f)(x);
-            x[v] = x0;
-            (v, (up - down) / (2.0 * h))
-        })
-        .collect()
+    e.vars.iter().map(|&v| (v, derivative(e, x, v))).collect()
+}
+
+/// The derivative of equation `e` by variable `v` at `x` (a central
+/// difference).
+fn derivative(e: &Equation, x: &mut [f64], v: usize) -> f64 {
+    let x0 = x[v];
+    let h = 1e-7 * (1.0 + x0.abs());
+    x[v] = x0 + h;
+    let up = (e.f)(x);
+    x[v] = x0 - h;
+    let down = (e.f)(x);
+    x[v] = x0;
+    (up - down) / (2.0 * h)
 }
 
 fn max_abs(f: &[f64]) -> f64 {
@@ -326,6 +327,85 @@ fn max_abs(f: &[f64]) -> f64 {
 
 fn sum_sq(f: &[f64]) -> f64 {
     f.iter().map(|v| v * v).sum()
+}
+
+/// The pattern of the matrices of the solve of one group, made one time
+/// (the audit of 2026-12-15: the solver made it again for each matrix).
+/// The entries of `J W⁻¹ Jᵀ` are added in the order of the variables, as
+/// before, so the solutions are the same to the last bit.
+struct Pattern {
+    /// The local variable numbers of the gradient of each equation.
+    cols: Vec<Vec<usize>>,
+    /// For each variable: the equations that have it, each with the place
+    /// of the variable in its gradient.
+    rows: Vec<Vec<(usize, usize)>>,
+    /// For each variable: the pairs of its rows (`a`, `b` in `rows`, the
+    /// equation of `a` not before that of `b`) and the slot of their entry.
+    pairs: Vec<Vec<(usize, usize, usize)>>,
+    /// The slot of each diagonal entry.
+    diagonal: Vec<usize>,
+    envelope: Envelope,
+}
+
+impl Pattern {
+    fn of(eqs: &[&Equation], local: &BTreeMap<usize, usize>) -> Pattern {
+        let m = eqs.len();
+        let cols: Vec<Vec<usize>> = eqs.iter().map(|e| e.vars.iter().map(|v| local[v]).collect()).collect();
+        let mut rows: Vec<Vec<(usize, usize)>> = vec![Vec::new(); local.len()];
+        for (i, cs) in cols.iter().enumerate() {
+            for &c in cs {
+                // The first place of the variable in the gradient.
+                let k = cs.iter().position(|d| *d == c).unwrap_or(0);
+                rows[c].push((i, k));
+            }
+        }
+        let mut keys: BTreeSet<(usize, usize)> = (0..m).map(|i| (i, i)).collect();
+        for r in &rows {
+            for &(i, _) in r {
+                for &(j, _) in r {
+                    if i >= j {
+                        keys.insert((i, j));
+                    }
+                }
+            }
+        }
+        let keys: Vec<(usize, usize)> = keys.into_iter().collect();
+        let envelope = Envelope::new(m, &keys);
+        let pairs = rows
+            .iter()
+            .map(|r| {
+                let mut out = Vec::new();
+                for (a, &(i, _)) in r.iter().enumerate() {
+                    for (b, &(j, _)) in r.iter().enumerate() {
+                        if i >= j {
+                            out.push((a, b, envelope.slot(i, j)));
+                        }
+                    }
+                }
+                out
+            })
+            .collect();
+        let diagonal = (0..m).map(|i| envelope.slot(i, i)).collect();
+        Pattern {
+            cols,
+            rows,
+            pairs,
+            diagonal,
+            envelope,
+        }
+    }
+
+    /// The values of `J W⁻¹ Jᵀ` for the Jacobian `jac`.
+    fn normal(&self, jac: &[Vec<(usize, f64)>], inv_w: &[f64]) -> Vec<f64> {
+        let mut a = vec![0.0; self.envelope.len()];
+        for ((rows, pairs), w) in self.rows.iter().zip(&self.pairs).zip(inv_w) {
+            for &(p, q, slot) in pairs {
+                let ((i, ki), (j, kj)) = (rows[p], rows[q]);
+                a[slot] += jac[i][ki].1 * jac[j][kj].1 * w;
+            }
+        }
+        a
+    }
 }
 
 /// Solves one group. `weight(v)` is the weight of variable `v`. Returns
@@ -337,10 +417,17 @@ fn solve_group(
     weight: &dyn Fn(usize) -> f64,
     stall: Stall,
 ) -> (bool, f64, usize) {
-    let m = eqs.len();
     let local: BTreeMap<usize, usize> = vars.iter().enumerate().map(|(i, v)| (*v, i)).collect();
     let inv_w: Vec<f64> = vars.iter().map(|v| 1.0 / weight(*v)).collect();
     let eval = |x: &[f64]| -> Vec<f64> { eqs.iter().map(|e| (e.f)(x)).collect() };
+    let pattern = Pattern::of(eqs, &local);
+    // The sparse Jacobian, with local variable numbers (filled at each
+    // step).
+    let mut jac: Vec<Vec<(usize, f64)>> = pattern
+        .cols
+        .iter()
+        .map(|cols| cols.iter().map(|&c| (c, 0.0)).collect())
+        .collect();
     let mut f = eval(x);
     let mut lambda = 1e-12;
     // The sum of squares at each step, for the stall test.
@@ -358,45 +445,23 @@ fn solve_group(
             return (false, err, step);
         }
         costs.push(cost);
-        // The sparse Jacobian, with local variable numbers.
-        let jac: Vec<Vec<(usize, f64)>> = eqs
-            .iter()
-            .map(|e| gradient(e, x).into_iter().map(|(v, d)| (local[&v], d)).collect())
-            .collect();
-        let before = sum_sq(&f);
-        let mut improved = false;
-        // The equations of each variable.
-        let mut by_var: Vec<Vec<usize>> = vec![Vec::new(); vars.len()];
-        for (i, row) in jac.iter().enumerate() {
-            for &(c, _) in row {
-                by_var[c].push(i);
+        for (e, row) in eqs.iter().zip(&mut jac) {
+            for (&v, entry) in e.vars.iter().zip(row.iter_mut()) {
+                entry.1 = derivative(e, x, v);
             }
         }
+        let before = sum_sq(&f);
+        let mut improved = false;
+        // J W⁻¹ Jᵀ (on and under the diagonal), from the equations of each
+        // variable; each try adds its λI.
+        let base = pattern.normal(&jac, &inv_w);
+        let scale = pattern.diagonal.iter().map(|&k| base[k]).fold(0.0, f64::max).max(1e-12);
         for _ in 0..16 {
-            // A = J W⁻¹ Jᵀ + λI (on and under the diagonal), from the
-            // equations of each variable.
-            let mut a: BTreeMap<(usize, usize), f64> = BTreeMap::new();
-            for (c, rows) in by_var.iter().enumerate() {
-                let rows: Vec<(usize, f64)> = rows
-                    .iter()
-                    .filter_map(|&i| jac[i].iter().find(|(v, _)| *v == c).map(|(_, d)| (i, *d)))
-                    .collect();
-                for &(i, di) in &rows {
-                    for &(j, dj) in &rows {
-                        if i >= j {
-                            *a.entry((i, j)).or_insert(0.0) += di * dj * inv_w[c];
-                        }
-                    }
-                }
+            let mut a = base.clone();
+            for &k in &pattern.diagonal {
+                a[k] += lambda * scale;
             }
-            let scale = (0..m)
-                .map(|i| a.get(&(i, i)).copied().unwrap_or(0.0))
-                .fold(0.0, f64::max)
-                .max(1e-12);
-            for i in 0..m {
-                *a.entry((i, i)).or_insert(0.0) += lambda * scale;
-            }
-            let Some(y) = sparse_cholesky_solve(m, &a, &f) else {
+            let Some(y) = pattern.envelope.solve(&mut a, &f) else {
                 lambda = (lambda * 100.0).max(1e-9);
                 continue;
             };

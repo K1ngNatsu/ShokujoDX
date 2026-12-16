@@ -787,6 +787,28 @@ fn strip(n: usize) -> (Sketch, Vec<CurveId>) {
     (s, tops)
 }
 
+/// The audit of 2026-12-15: the conflict search runs its solves at one
+/// time on threads, and the set does not depend on how many.
+#[test]
+fn the_conflict_set_is_the_same_with_each_number_of_threads() {
+    let (before, last) = chain(12);
+    let first = before.points[0].id;
+    let mut s = before.clone();
+    let id = s
+        .add_constraint(Constraint::Distance {
+            a: first,
+            b: last,
+            mm: 160.0,
+        })
+        .unwrap();
+    let _ = s.solve();
+    let one = s.conflict_set_in(&[id], 1);
+    assert_eq!(one.len(), 12, "{one:?}");
+    for lanes in [2, 3, 8] {
+        assert_eq!(s.conflict_set_in(&[id], lanes), one, "{lanes} lanes");
+    }
+}
+
 #[test]
 fn the_conflict_set_of_64_constraints_is_fast() {
     // 12 cells: 13 verticals, 24 horizontals, 12 widths, the height and

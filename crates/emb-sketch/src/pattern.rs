@@ -89,6 +89,32 @@ impl Place {
     }
 }
 
+/// The places `places` if no copy is on top of the source or of another
+/// copy (a turn of a whole turn, an angle with a multiple of a whole turn
+/// and Fitted off, a spacing of 0; the audit of 2026-12-15).
+fn apart(places: Vec<Place>) -> Result<Vec<Place>, EditError> {
+    let same = |a: &Place, b: &Place| match (*a, *b) {
+        (Place::Turn(_, x), Place::Turn(_, y)) => {
+            let d = (x - y).rem_euclid(360.0);
+            d < 1e-6 || 360.0 - d < 1e-6
+        }
+        (Place::Shift(x), Place::Shift(y)) => x.distance(y) < 1e-6,
+        _ => false,
+    };
+    let source = |p: &Place| match *p {
+        Place::Turn(c, _) => same(p, &Place::Turn(c, 0.0)),
+        Place::Shift(_) => same(p, &Place::Shift(Point::new(0.0, 0.0))),
+    };
+    let on_top = places
+        .iter()
+        .enumerate()
+        .any(|(i, p)| source(p) || places[..i].iter().any(|q| same(p, q)));
+    if on_top {
+        return no("The copies are on top of each other.");
+    }
+    Ok(places)
+}
+
 fn no<T>(why: &'static str) -> Result<T, EditError> {
     Err(EditError::Refused(why))
 }
@@ -120,7 +146,7 @@ impl PatternSpec {
                 } else {
                     angle_deg / (n - 1) as f64
                 };
-                Ok((1..n).map(|k| Place::Turn(c, step * k as f64)).collect())
+                apart((1..n).map(|k| Place::Turn(c, step * k as f64)).collect())
             }
             PatternSpec::Rectangular {
                 count,
@@ -159,7 +185,7 @@ impl PatternSpec {
                         }
                     }
                 }
-                Ok(out)
+                apart(out)
             }
         }
     }

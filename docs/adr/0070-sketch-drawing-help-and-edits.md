@@ -74,3 +74,11 @@ later, the result of the edit must follow.
 - Not tested in the real app on 2026-10-27: a window of the Windows text
   input kept the front of the screen. The automated tests drive the tools
   through the app state and the mouse.
+
+## Amendment (2026-12-15)
+
+A crossing nearer than 0.001 mm (`edit::MIN_PIECE_MM`) to an end of a
+curve or to another crossing is not a cut. Thus Trim and Split make no
+piece of almost no length (a cut 0.000001 mm from an end left a line
+that the solver takes as a point). Test:
+`a_trim_leaves_no_line_of_almost_no_length`.

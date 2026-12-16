@@ -274,6 +274,19 @@ an extend 1.1 s, a parameter 1.0 s. The longest drag was 1.4 ms (the
 drag levels tie only the curves of a pattern now; 26 ms in the probe
 before the fix).
 
+After the fixes of the same day (ADR 0235: the pattern of the matrices
+made one time and the conflict search on threads, with the same
+numbers; ADR 0231: copies on top of each other refused; ADR 0070: no
+trim piece shorter than 0.001 mm), 203 s: the same checks are clean
+(no drag jump, no turn, no converged report with an equation that is
+not true, no failed solve that changed the shape, no edit that made a
+curve a point); 7,275 refused, 1,163 not solved, 124 folds and 52 value
+edits refused as folds, 56 collapses, 99 parts shown fixed that a drag
+moves (the refused patterns and trims change the steps after them). The
+families and the cases are as before. The longest refusals: Scale
+385 ms, an extend 359 ms, a value 348 ms, a constraint 296 ms, a
+parameter 252 ms; the longest drag 0.7 ms.
+
 ## Risks
 
 - **Slower value edits.** Steps cost time only when the first solve

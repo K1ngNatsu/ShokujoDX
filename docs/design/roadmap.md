@@ -227,7 +227,8 @@ closed-source programs.
 **Left as they are (known limits)** are in `docs/design/open-work.md`:
 objects that come under a trace after it is made are not cut until its
 next make; patterns with copies on top of each other are not refused;
-a large pattern takes long to make once.
+a large pattern takes long to make once. The first two and the slow
+refusals were fixed after the audit ("The work after v0.8.1").
 
 ## The work after v0.8.1 (2026-12-14 to 2026-12-15)
 
@@ -253,6 +254,17 @@ not yet in a release.
   Border Trace takes objects made from a sketch and linked shapes, and a
   trace or a linked shape is made again when the area of its objects
   changes (a sketch, a node edit), not only when they move.
+- **The known limits of the audit** (2026-12-15, the owner's request:
+  "the items worth fixing next"): an object that comes under a trace
+  later (a move, a change of its shape or of the sew order) is cut at
+  once, a linked shape follows the sew order, and a border keeps its
+  place in the sew order and its column settings (ADR 0234, after the
+  audit); a pattern with copies on top of each other is refused (ADR
+  0231); Trim makes no line of almost no length (ADR 0070); a refused
+  change of a sketch is about five times faster: the solver makes the
+  pattern of its matrices one time, with the same numbers to the last
+  bit, and the search for the conflict set runs its solves on threads
+  (ADR 0235).
 
 ## Audit of the work after v0.8.0 (2026-12-14)
 
