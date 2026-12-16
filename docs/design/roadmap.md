@@ -72,6 +72,7 @@ tag `v<version>` makes a draft release in CI; the owner publishes it.
 | v0.7.1 | 2026-12-09 | All lengths in the units of the program (ADR 0187); the fixes of the audit of 2026-12-08 (length fields, texts in the old units, copies of fonts from older packages, a pen and the touch layout, the dock layout of each side of the screen); the macOS package tries its disk image again when the system is busy. The browser trial has the same work (`trial/browser`, 0fb7cc2: about 55 MB to download) |
 | v0.8.0 | 2026-12-11 | P24 (the reports of 2026-12-09: the 3D view shows the sew-out, Convert to Satin with more columns, Recognize Objects for machine files, the File Changed question) with its audit; the work after it with its audit: Border Trace and closed borders (ADR 0192), the picture tools on logos (small text as lettering, sharp edges, round corners, the fabric color; ADR 0193 to 0209), less travel and fewer trims (ADR 0210 to 0214), Fabric on the View tab. The browser trial has the same work (`trial/browser`, 44c29b3: about 55 MB to download). The testers' new comparison of the same files is open |
 | v0.8.1 | 2026-12-14 | The work after v0.8.0 with its audit ("The work after v0.8.0"): Make Letters Again (ADR 0215), lettering from shapes in the engine and as MCP tools for agents (ADR 0216), Japanese text from shapes (ADR 0217, 0218), lighter satin columns at close rungs (ADR 0219), letters of one column from their nearer end and lines of lettering from shapes back and forth (ADR 0220, 0221), the underlay walks at joints (ADR 0222), the File menu on a narrow screen (ADR 0183 amendment). The browser trial has the same work (`trial/browser`, 83bba65: about 55 MB to download). The macOS build needed three tries for a runner of GitHub |
+| v0.8.2 | 2026-12-15 | The work after v0.8.1 with its audit ("The work after v0.8.1"): the robustness pass of the sketch engine (ADR 0224 to 0229: a change that does not solve is refused and names its constraints, a value edit keeps the shape on its side, a drag stops at the edge of its reach), drags that keep the far parts (ADR 0230), patterns that keep their copies (ADR 0231), the keys of sketch mode (ADR 0232), crossing boxes (ADR 0233), border traces and linked shapes that follow each edit (ADR 0234), the faster solver (ADR 0235), and the sketch Trim with its own name in German, Spanish and Japanese. The browser trial has the same work (`trial/browser`, 3a0f43d: about 55 MB to download). The practice build and the tag build passed on all three systems on the first try. |
 
 ## Review of 2026-11-18 and the next phases
 
@@ -232,8 +233,8 @@ refusals were fixed after the audit ("The work after v0.8.1").
 
 ## The work after v0.8.1 (2026-12-14 to 2026-12-15)
 
-The reports of the owner after v0.8.1. All of it is on the main branch,
-not yet in a release.
+The reports of the owner after v0.8.1. All of it was released in v0.8.2
+(2026-12-15); What is new has it for the users.
 
 - **The robustness pass of the sketch engine** (ADR 0224 to 0229,
   `docs/design/sketch-robustness-plan.md`): a change that does not solve
