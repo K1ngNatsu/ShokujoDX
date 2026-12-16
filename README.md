@@ -107,6 +107,8 @@ ShokujoDX makes the stitches and writes the file for your machine.
 - Draw with exact sizes, as in a CAD program: constraints, dimensions and
   parameters (`width = 60 mm`).
 - The regions of a sketch become fills and satins that change with it.
+- Patterns whose copies follow, a key for each command, and borders that
+  follow the sketch.
 
 **[See it before you sew](docs/help/3d-view.md)**
 - A 3D stitch view: the thread with its height, its sheen and its shadows
@@ -253,7 +255,7 @@ first.
   lettering, Picture to Design, hooping and output, the shop tools and
   sketch mode.
 - **Done in the program, tests on fabric open:** the later work, all of
-  it in version 0.8.1: the product view, the 3D stitch view, Japanese
+  it in version 0.8.2: the product view, the 3D stitch view, Japanese
   lettering and letter shapes, designs of other programs, test swatches,
   lettering from shapes, Picture to Design for logos, and touch screens.
 - **Not tested yet:** cap frames, cutwork machines and other machines
