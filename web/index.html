@@ -26,6 +26,8 @@
     font: 16px/1.6 sans-serif; text-align: center; pointer-events: none; padding: 16px;
     background: #1e1f22; transition: opacity 0.5s ease; }
   #loading.done { opacity: 0; visibility: hidden; transition: opacity 0.5s ease, visibility 0s 0.5s; }
+  /* Reload Now: the loader is over the program and takes the clicks. */
+  #loading.busy { pointer-events: auto; }
   /* The logo fills with the download: a dim logo, and over it the bright
      hoop in a sweep from 12 o'clock round its middle (?loader=up: from the
      bottom to the top). --p is the part of the program that came. When the
@@ -146,7 +148,24 @@ that also works offline.</div>
     if (!r.ok) throw new Error("HTTP " + r.status);
     return await r.text();
   };
+  // Reload Now: the loader comes back at once with an empty hoop, the hoop
+  // fills while the service worker downloads the new version (it tells
+  // the part that came, web/sw.js), and then the page loads the new
+  // version. Before, the page showed the old program with no change until
+  // the download was done.
   window.shokujodxUpdate = async () => {
+    updating = true;
+    label = "Downloading the new version…";
+    logo.classList.remove("starting");
+    logo.style.transition = "none";
+    shown = -1;
+    show(0);
+    void logo.offsetWidth;
+    logo.style.transition = "";
+    if (!loading.isConnected) document.body.append(loading);
+    loading.classList.remove("done");
+    loading.classList.add("busy");
+    document.activeElement?.blur?.();
     try {
       const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null;
       if (reg) {
@@ -162,11 +181,23 @@ that also works offline.</div>
         }
       }
     } finally {
+      show(1);
+      status.textContent = "Starting the new version…";
+      logo.classList.add("starting");
       location.reload();
     }
   };
+  const loading = document.getElementById("loading");
   const logo = document.getElementById("logo");
   const status = document.getElementById("status");
+  let label = "Downloading ShokujoDX…";
+  let updating = false;
+  // The part of the new version that came, from the service worker (only
+  // after Reload Now).
+  navigator.serviceWorker?.addEventListener("message", (e) => {
+    if (updating && e.data?.kind === "download") show(e.data.part);
+  });
+  navigator.serviceWorker?.startMessages?.();
   if (new URLSearchParams(location.search).get("loader") === "up") logo.classList.add("up");
   // The part of the program that came (0 to 1): the logo and the status,
   // only when the percent changes.
@@ -176,7 +207,7 @@ that also works offline.</div>
     if (percent === shown) return;
     shown = percent;
     logo.style.setProperty("--p", (part >= 1 ? 102 : percent) + "%");
-    status.textContent = "Downloading ShokujoDX… " + percent + " %";
+    status.textContent = label + " " + percent + " %";
   };
   // The program as a response that counts its bytes as they come, so the
   // browser still compiles it during the download. The size is the size of
@@ -222,10 +253,10 @@ that also works offline.</div>
   // fades out, after the needle and the star are lit (1 s after Starting).
   window.shokujodxStarted = () => {
     const wait = startingAt === null ? 0 : Math.max(0, startingAt + 1000 - performance.now());
-    const loading = document.getElementById("loading");
     setTimeout(() => loading.classList.add("done"), wait);
-    // After the fade (0.5 s), the loader goes, with its animation.
-    setTimeout(() => loading.remove(), wait + 600);
+    // After the fade (0.5 s), the loader goes, with its animation (Reload
+    // Now puts it back).
+    setTimeout(() => updating || loading.remove(), wait + 600);
   };
   try {
     ready(await init({ module_or_path: fromNetwork ? await counted(program) : program }));
@@ -241,7 +272,9 @@ that also works offline.</div>
   }
   // Offline use and "Add to Home Screen": a service worker keeps the files
   // of this version (only on https, so a local test build is not kept).
-  if ("serviceWorker" in navigator && location.protocol === "https:") {
+  // ?sw=1: also on http, for a test of Reload Now on this computer.
+  const workerHere = location.protocol === "https:" || new URLSearchParams(location.search).has("sw");
+  if ("serviceWorker" in navigator && workerHere) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
 </script>

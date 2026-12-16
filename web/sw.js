@@ -8,6 +8,48 @@
 const CACHE = "shokujodx-@VERSION@";
 // The files of the page (tools/build-web.py writes the list).
 const FILES = @FILES@;
+// The size of the program after the browser unpacks it.
+const WASM_BYTES = Number("@WASM_BYTES@") || 0;
+
+// Tells the open pages which part of the program came (0 to 1). The page
+// of File > Check for Updates > Reload Now shows it in the hoop of its
+// loader while the new version downloads (web/index.html).
+const tell = async (part) => {
+  const pages = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  for (const page of pages) page.postMessage({ kind: "download", part });
+};
+
+// Keeps the program in the cache, and counts its bytes as they come.
+const keepCounted = async (cache, request) => {
+  const r = await fetch(request);
+  if (!r.ok) throw new Error("HTTP " + r.status + " for " + request.url);
+  if (!r.body || !WASM_BYTES) return cache.put(request, r);
+  const reader = r.body.getReader();
+  let got = 0;
+  let percent = -1;
+  const body = new ReadableStream({
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (done) {
+        controller.close();
+        return;
+      }
+      got += value.byteLength;
+      const now = Math.min(Math.floor((got / WASM_BYTES) * 100), 100);
+      if (now !== percent) {
+        percent = now;
+        tell(now / 100);
+      }
+      controller.enqueue(value);
+    },
+  });
+  // The body is unpacked: the headers of the packed file (its encoding and
+  // length) do not go with it.
+  const headers = new Headers(r.headers);
+  headers.delete("content-encoding");
+  headers.delete("content-length");
+  return cache.put(request, new Response(body, { status: r.status, statusText: r.statusText, headers }));
+};
 
 self.addEventListener("install", (event) => {
   // The program and its glue have the version in their address: the cache
@@ -16,10 +58,16 @@ self.addEventListener("install", (event) => {
   // network (the cache of the browser can keep the files of the version
   // before for some minutes).
   const request = (f) => new Request(f, { cache: f.includes("?v=") ? "default" : "reload" });
+  const program = (f) => f.includes("_bg.wasm");
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(FILES.map(request)))
+      .then((cache) =>
+        Promise.all([
+          cache.addAll(FILES.filter((f) => !program(f)).map(request)),
+          ...FILES.filter(program).map((f) => keepCounted(cache, request(f))),
+        ]),
+      )
       .then(() => self.skipWaiting()),
   );
 });
