@@ -355,6 +355,25 @@ mod tests {
         }
     }
 
+    /// The owner's industrial machine (2026-12-16): 12 needles, DST, the
+    /// tubular hoops of its listings and the wide cap frame, in a field
+    /// that is wide.
+    #[test]
+    fn the_tajima_tmex_c1201_has_its_needles_hoops_and_cap_frame() {
+        let c = MachineCatalog::builtin();
+        let hoops = crate::HoopCatalog::builtin();
+        let m = c.get("tajima_tmex_c1201").unwrap();
+        assert_eq!(m.brand.as_deref(), Some("Tajima"));
+        assert_eq!(m.needles, Some(12));
+        assert_eq!(m.default_format, "dst");
+        let field = hoops.get(&m.hoops[0]).unwrap();
+        assert_eq!((field.width_mm, field.height_mm), (450.0, 360.0));
+        for id in ["round_90", "round_210", "rect_240x300", "square_300x300", "cap_360x75"] {
+            assert!(m.hoops.iter().any(|h| h == id), "{id}");
+        }
+        assert!(m.hoops.iter().any(|h| hoops.get(h).is_some_and(|h| h.cap)));
+    }
+
     #[test]
     fn builtin_catalog_is_valid() {
         let cat = MachineCatalog::builtin();

@@ -112,6 +112,13 @@ shape = "rectangle"
 # these are common classes. Round tubular hoops are named by their size.
 
 [[hoop]]
+id = "round_90"
+name = "Round 90 (9 cm tubular)"
+width_mm = 90
+height_mm = 90
+shape = "circle"
+
+[[hoop]]
 id = "round_120"
 name = "Round 120 (12 cm tubular)"
 width_mm = 120
@@ -131,6 +138,20 @@ name = "Round 180 (18 cm tubular)"
 width_mm = 180
 height_mm = 180
 shape = "circle"
+
+[[hoop]]
+id = "round_210"
+name = "Round 210 (21 cm tubular)"
+width_mm = 210
+height_mm = 210
+shape = "circle"
+
+[[hoop]]
+id = "rect_240x300"
+name = "Rectangle 240 x 300 (24 x 30 cm tubular)"
+width_mm = 240
+height_mm = 300
+shape = "rectangle"
 
 [[hoop]]
 id = "square_300x300"
@@ -383,3 +404,17 @@ width_mm = 300
 height_mm = 75
 shape = "rectangle"
 cap = true
+
+# The field of the Tajima TMEX-C1201 (2026-12-16). Tajima has no page for
+# this model (made in about 1997 to 2001). The listings of dealers give
+# "360x520 field" (TMEX-C1201) and "360mm x 520mm" (TMEX-C1501), and
+# "approximately 450mm x 360mm" (TMEX-C1201); Tajima gives the depth
+# first (D x W). UNVERIFIED: the width. The program uses the smaller
+# width, so a design is never larger than the field.
+[[hoop]]
+id = "field_450x360"
+name = "Field 450 x 360 (Tajima TMEX-C1201)"
+brand = "Tajima"
+width_mm = 450
+height_mm = 360
+shape = "rectangle"
