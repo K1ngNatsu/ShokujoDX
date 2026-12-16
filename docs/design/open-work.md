@@ -41,7 +41,7 @@ a sew-out is extra proof: it does not stop other work.
 | P18 part 2: the 3D view | Milestones 4 and 6: compare the view with photos. Milestone 8: check a design with the low light, the tilt view and a check view | "Audit of P18"; `docs/design/p18-view-m*-report.md` |
 | P17 Milestone 1 | The update notice with a real release (a computer with an earlier version) | "Audit of P17" |
 | Icon | The license of the logo (its maker and the owner) | ADR 0140 |
-| Code signing | The SignPath Foundation did not accept the first application (2026-12-07): it accepts projects with more attention (stars and recognition). Apply again when the project has more. The code signing policy is in the README | ADR 0062, `docs/design/code-signing-steps.md` |
+| Code signing | The SignPath Foundation did not accept the first application (2026-12-07): it accepts projects with more attention (stars and recognition). Apply again when the project has more. The code signing policy is in the README. The Microsoft Store signs its own package (ADR 0238): Milestone 1 of `docs/design/store-plan.md` is the Partner Center account of the owner | ADR 0062, 0238, `docs/design/code-signing-steps.md` |
 
 ## 2. Sew-outs (extra proof)
 
@@ -93,6 +93,7 @@ tests below are still open.
 
 | Feature | State | Where |
 | --- | --- | --- |
+| Windows: the program in the Microsoft Store (an MSIX package that the Store signs; the packages on GitHub stay as they are) | Accepted (2026-12-16): five milestones; Milestone 1 (the Partner Center account and the name) is the owner's | ADR 0238, `docs/design/store-plan.md` |
 | The reports of 2026-12-09: the 3D view shows the sew-out (the outline and the heights), Convert to Satin with more than one column, Recognize Objects for machine files | Accepted (2026-12-09): Milestones 1 to 5 are done in software (the question after each save; the outline and the heights in the 3D view, ADR 0188; Convert to Satin with more columns, ADR 0189; Recognize Objects for machine files, ADR 0190); the reports of the first test are done (smooth shading, fans kept as stitches, Recognize Objects in the object menu, Merge Colors by areas, ADR 0191); the audit is done ("Audit of P24"); the testers compare the same files again | P24, `docs/design/p24-plan.md` |
 | Help and tutorials, Part 1: pictures in the help, Show Me, guided lessons, the sew-out doctor, samples and Try It, ways to start, the help on the web and as a manual, moving pictures, better answers | Proposed (2026-11-18): nine milestones | P19, `docs/design/p19-plan.md` |
 | Tutorials, after Part 2: lessons of users and shops, and a few topics that can say their steps better (the list in the plan) | Not made | P19 Part 2, `docs/design/p19-plan.md` |

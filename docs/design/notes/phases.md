@@ -36,5 +36,6 @@ This file has the notes of one area of the project. The plans of the phases, the
 
 ## Other plans
 
+- Work on the Windows package of the Microsoft Store follows `docs/design/store-plan.md` (ADR 0238).
 - Toolset direction (consumer reference product study, Sequence panel, navigation keys): `docs/design/toolsets.md`.
 - Describe the behavior of closed-source embroidery products in our own words only.

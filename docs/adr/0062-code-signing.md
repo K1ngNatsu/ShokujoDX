@@ -57,6 +57,9 @@ tells Mac users how to open the program.
   asks for more attention first (stars and recognition; the owner,
   2026-12-07). The releases stay unsigned until an application is
   accepted; apply again when the project has more users.
+- ADR 0238 (2026-12-16): the Windows program also goes to the
+  Microsoft Store, which signs its package. The packages on GitHub stay
+  without a signature until a signing service accepts the project.
 - Release 0.1.0 is not signed.
 - If SignPath stops the subscription, the releases after that are not
   signed; the program still works.

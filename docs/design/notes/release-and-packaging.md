@@ -6,6 +6,7 @@ This file has the notes of one area of the project. The packages, the icon, the 
 
 - Packages (ADR 0043): `tools/package-windows.ps1 -Installer`, `tools/package-macos.sh`, `tools/package-linux.sh` (files in `packaging/`; no sample designs, so a new user starts with a clean slate, ADR 0080); a tag `v<version>` makes a draft release in CI (`.github/workflows/release.yml`); `crates/emb-app/src/packaging.rs` checks that the package files agree with the program; built-in file data (`include_bytes!`, `include_str!`) in a `pub` item is a `static`, not a `const` (each crate that uses a `const` gets its own copy of the bytes: the bundled fonts were two times in each program until 2026-11-27; `packaging::built_in_files_are_statics`).
 - Windows builds use the static C runtime (`.cargo/config.toml`); the installer removes older versions in its `[Code]`.
+- The Windows program also goes to the Microsoft Store as an MSIX package that the Store signs (ADR 0238, `docs/design/store-plan.md`); its `install.ini` turns the update check off.
 
 ## Icon, README pictures and social preview
 
