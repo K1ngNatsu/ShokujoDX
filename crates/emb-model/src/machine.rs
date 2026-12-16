@@ -321,6 +321,38 @@ mod tests {
             let first = area(&m.hoops[0]);
             assert!(m.hoops.iter().all(|h| area(h) <= first), "{}", m.id);
         }
+        // Each hoop of a machine fits in its field (the first hoop).
+        for m in c.machines.iter().filter(|m| m.brand.is_some() && m.needles != Some(15)) {
+            let field = hoops.get(&m.hoops[0]).unwrap();
+            for id in &m.hoops {
+                let h = hoops.get(id).unwrap();
+                assert!(
+                    h.width_mm <= field.width_mm + 1e-9 && h.height_mm <= field.height_mm + 1e-9,
+                    "{}: {id}",
+                    m.id
+                );
+            }
+        }
+    }
+
+    /// The fields of the multi-needle models are wide: the Brother pages
+    /// give "14" x 8"", the Baby Lock guides "360 mm (W) × 200 mm (H)" and
+    /// Tajima "D:200mm W:300mm" (ADR 0236). The brand profiles with 15
+    /// needles keep their list of hoop classes.
+    #[test]
+    fn the_multi_needle_models_have_wide_fields() {
+        let c = MachineCatalog::builtin();
+        let hoops = crate::HoopCatalog::builtin();
+        let models: Vec<&MachineProfile> = c
+            .machines
+            .iter()
+            .filter(|m| m.needles.is_some_and(|n| n > 1 && n < 15) || m.id == "brother_pr1x")
+            .collect();
+        assert!(models.len() >= 15, "{}", models.len());
+        for m in models {
+            let field = hoops.get(&m.hoops[0]).unwrap();
+            assert!(field.width_mm > field.height_mm, "{}", m.id);
+        }
     }
 
     #[test]

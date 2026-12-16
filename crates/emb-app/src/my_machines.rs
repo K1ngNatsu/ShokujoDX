@@ -553,9 +553,14 @@ mod tests {
         };
         // The DESIGNER machines are one after the other, in order.
         let designer: Vec<usize> = [
+            "DESIGNER BRILLIANCE 80",
+            "DESIGNER EPIC 2",
             "DESIGNER EPIC 3",
             "DESIGNER JADE 35",
+            "DESIGNER RUBY 90",
+            "DESIGNER SAPPHIRE 85",
             "DESIGNER TOPAZ 20",
+            "DESIGNER TOPAZ 40",
             "DESIGNER TOPAZ 50",
         ]
         .iter()

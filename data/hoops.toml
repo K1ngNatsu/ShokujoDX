@@ -246,3 +246,140 @@ name = "Field 210 x 400 (8.3 x 15.7 in)"
 width_mm = 210
 height_mm = 400
 shape = "rectangle"
+
+# More fields of the machine library (the second part, 2026-12-16). The
+# sources are in machines.toml.
+#
+# Brother gives its sizes as width x height on its product pages ("5" x
+# 7"" is the frame "18 cm (H) × 13 cm (W)" in the box of the PE900 and the
+# SE2000). The frames of the PR machines are wide: the page of the PR1X
+# gives "300 mm (W) × 200 mm (H)", and the pages of the PR machines give
+# "12" x 8"" and "14" x 8"". The machines with one needle for the home have
+# their frames upright, as above.
+[[hoop]]
+id = "field_297x465"
+name = "Field 297 x 465 (11 5/8 x 18 1/4 in)"
+width_mm = 297
+height_mm = 465
+shape = "rectangle"
+
+[[hoop]]
+id = "square_240x240"
+name = "Square 240 x 240 (9.5 x 9.5 in)"
+width_mm = 240
+height_mm = 240
+shape = "rectangle"
+
+[[hoop]]
+id = "field_180x300"
+name = "Field 180 x 300 (7 x 12 in)"
+width_mm = 180
+height_mm = 300
+shape = "rectangle"
+
+# A wide frame, as the frames of the Brother PR machines (300 mm from left
+# to right).
+[[hoop]]
+id = "field_300x200"
+name = "Field 300 x 200 (12 x 8 in)"
+width_mm = 300
+height_mm = 200
+shape = "rectangle"
+
+# Bernina 880 PLUS: "Maximum embroidery field 400 × 260 mm" (Bernina 880
+# PLUS brochure). Upright, as the other Bernina fields above.
+[[hoop]]
+id = "field_260x400"
+name = "Field 260 x 400 (10.2 x 15.7 in)"
+width_mm = 260
+height_mm = 400
+shape = "rectangle"
+
+# The DESIGNER Imperial Hoop 360 x 260 mm (Husqvarna Viking names it front
+# to back x left to right, as the Crown hoop above) and the Pfaff creative
+# Elite Hoop 260 x 200 mm (singer.com).
+[[hoop]]
+id = "field_260x360"
+name = "Field 260 x 360 (10.2 x 14.2 in)"
+width_mm = 260
+height_mm = 360
+shape = "rectangle"
+
+[[hoop]]
+id = "field_200x260"
+name = "Field 200 x 260 (7.9 x 10.2 in)"
+width_mm = 200
+height_mm = 260
+shape = "rectangle"
+
+# Janome and Elna hoops: RE20a 170 x 200 mm, GR 230 x 300 mm, SQ14a and
+# SQ14e 140 x 140 mm (janome.com.au, janome.co.uk; Janome gives the hoops
+# as width x height, as RE28b 200 x 280 above).
+[[hoop]]
+id = "field_170x200"
+name = "Field 170 x 200 (6.7 x 7.9 in)"
+width_mm = 170
+height_mm = 200
+shape = "rectangle"
+
+[[hoop]]
+id = "field_230x300"
+name = "Field 230 x 300 (9.1 x 11.8 in)"
+width_mm = 230
+height_mm = 300
+shape = "rectangle"
+
+[[hoop]]
+id = "square_140x140"
+name = "Square 140 x 140 (5.5 x 5.5 in)"
+width_mm = 140
+height_mm = 140
+shape = "rectangle"
+
+# Fields of single-head multi-needle machines. Tajima gives "D" (front to
+# back) and "W" (left to right): the fields are wide.
+[[hoop]]
+id = "field_310x210"
+name = "Field 310 x 210 (12.2 x 8.3 in)"
+width_mm = 310
+height_mm = 210
+shape = "rectangle"
+
+[[hoop]]
+id = "field_500x360"
+name = "Field 500 x 360 (19.7 x 14.2 in)"
+width_mm = 500
+height_mm = 360
+shape = "rectangle"
+
+# The optional cap frames of the Baby Lock Venture 2 and Array: "Wide cap
+# frame 360 mm (W) × 60 mm (H)" and "Cap frame 130 mm (W) × 60 mm (H)"
+# (the instruction and reference guides of the Venture 2 and the Array,
+# babylock.com).
+[[hoop]]
+id = "cap_360x60"
+name = "Wide cap frame 360 x 60 (Baby Lock)"
+brand = "Baby Lock"
+width_mm = 360
+height_mm = 60
+shape = "rectangle"
+cap = true
+
+[[hoop]]
+id = "cap_130x60"
+name = "Cap frame 130 x 60 (Baby Lock)"
+brand = "Baby Lock"
+width_mm = 130
+height_mm = 60
+shape = "rectangle"
+cap = true
+
+# The optional cap frame of the Tajima SAI: "D:75mm × W:300mm".
+[[hoop]]
+id = "cap_300x75"
+name = "Cap frame 300 x 75 (Tajima SAI)"
+brand = "Tajima"
+width_mm = 300
+height_mm = 75
+shape = "rectangle"
+cap = true

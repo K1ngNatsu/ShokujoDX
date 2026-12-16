@@ -107,6 +107,7 @@ tests below are still open.
 | A smaller download: a help package, or the browser version loads the embroidery fonts and the help pictures when it first needs them; help pictures with a palette of their colors (0.7 MB less) | Not made. Measured on 2026-11-27: link-time optimization is not worth its build time (5 % smaller with fat LTO, builds three times slower) | ADR 0162 |
 | A bundled Ink/Stitch font | Needs a font with a license that permits it (the owner chose a test only) | P18 Milestone 6 |
 | Send to the Brother Skitch PP1 over Bluetooth (see "Ideas from zigzag" below) | Only when a tester has a Skitch | — |
+| A machine step that helps users find their machine in the longer Machine list (122 profiles): the brand first, a search field, a short list of the user's machines, a new machine of the user from a library machine | Proposed (2026-12-16): the owner decides | ADR 0095, 0099, 0236 |
 
 ### Benched or shelved (the owner)
 
@@ -293,6 +294,25 @@ the roadmap.
 - A change of the shape of a piece by hand does not stay: the next make
   of its record makes the piece again from its original (ADR 0026). The
   probe of random edits finds only this (and an undo to such a design).
+
+### The machine library (2026-12-16)
+
+- Melco (16 needles) and ZSK (18 needles) have no profile: a profile has
+  at most 15 needles (the codes of U01, ADR 0063). Their pages give the
+  needles, the field, the speed and the files (Melco: EXP and DST; ZSK:
+  DST, DSB, EXP and others).
+- SWF has no profile: no page of the maker could be read.
+- The profiles of the multi-needle brands have the full field 360 x 500
+  mm upright, but Tajima gives "D 360 × W 500" and Ricoma "19.7" x 14.2""
+  (wide). The owner's Tajima can show the side. A change of that hoop
+  changes the designs saved on it, so it waits for the check.
+- The cap frames of the Brother PR machines are not in the library (the
+  pages give no field).
+- Values marked UNVERIFIED in `data/machines.toml`: most speeds of the
+  machines with no speed on the maker page, some formats (Janome Memory
+  Craft 9850, Skyline S9 and 14000, the Elna machines, the DESIGNER EPIC 2
+  and SAPPHIRE 85), the mm of the Brother 7 x 12 and 8 x 14 in fields (a
+  dealer).
 
 ## 6. Not planned
 
