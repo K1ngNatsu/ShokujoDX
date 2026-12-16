@@ -537,18 +537,18 @@ pub(super) fn pattern_window(ctx: &egui::Context, st: &mut AppState) {
                     ui.strong(tr("Direction 2"));
                     ui.end_row();
                     ui.label(tr("Count"));
-                    for i in 0..2 {
-                        ui.add(crate::workspace::drag(&mut u.counts[i]).range(1..=400));
+                    for count in &mut u.counts {
+                        ui.add(crate::workspace::drag(count).range(1..=400));
                     }
                     ui.end_row();
                     ui.label(tr("Spacing"));
-                    for i in 0..2 {
-                        crate::workspace::length_value(ui, &mut u.spacing_mm[i], units, 0.0, max);
+                    for spacing in &mut u.spacing_mm {
+                        crate::workspace::length_value(ui, spacing, units, 0.0, max);
                     }
                     ui.end_row();
                     ui.label(tr("Angle"));
-                    for i in 0..2 {
-                        ui.add(crate::workspace::drag(&mut u.dir_deg[i]).range(0.0..=360.0).suffix("°"))
+                    for dir in &mut u.dir_deg {
+                        ui.add(crate::workspace::drag(dir).range(0.0..=360.0).suffix("°"))
                             .on_hover_text(tr("0°: to the right, 90°: up."));
                     }
                     ui.end_row();
