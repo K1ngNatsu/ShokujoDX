@@ -108,7 +108,7 @@ tests below are still open.
 | A smaller download: a help package, or the browser version loads the embroidery fonts and the help pictures when it first needs them; help pictures with a palette of their colors (0.7 MB less) | Not made. Measured on 2026-11-27: link-time optimization is not worth its build time (5 % smaller with fat LTO, builds three times slower) | ADR 0162 |
 | A bundled Ink/Stitch font | Needs a font with a license that permits it (the owner chose a test only) | P18 Milestone 6 |
 | Send to the Brother Skitch PP1 over Bluetooth (see "Ideas from zigzag" below) | Only when a tester has a Skitch | — |
-| A machine step that helps users find their machine in the longer Machine list (122 profiles): the brand first, a search field, a short list of the user's machines, a new machine of the user from a library machine | Proposed (2026-12-16): the owner decides | ADR 0095, 0099, 0236 |
+| A machine step that helps users find their machine in the longer Machine list (122 profiles): the brand first, a search field, a short list of the user's machines, a new machine of the user from a library machine | Done in software (2026-12-16): the Machine list has a search field, Your machines and a section for each brand; the first start asks for the brand, then the model; My Machines has Copy a Library Machine (ADR 0239). No wizard with many pages | ADR 0095, 0099, 0236, 0239 |
 
 ### Benched or shelved (the owner)
 

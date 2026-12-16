@@ -20,6 +20,7 @@ This file has the notes of one area of the project. The design, its object kinds
 - Needles of multi-needle machines (ADR 0063): `emb_model::needles::assign` gives each color block a needle; pins are `Design::needles`, the threads on each machine are `Settings::needles`; TBF and U01 write the needles and a stop at each thread change; the window is `needles.rs`.
 - The machine library is `data/machines.toml` (each value with its source, UNVERIFIED where no maker page confirms it) with generic profiles per format; the user's machines are `my_machines.rs` (`machines.toml` next to the settings, Export and Import; ADR 0099).
 - The second part of the library (ADR 0236): the fields of multi-needle models are wide (Brother gives width x height, Baby Lock and Tajima name the sides; a test checks it), and a profile has at most 15 needles (the codes of U01), so Melco and ZSK wait.
+- The Machine list is `machine_list::list` (ADR 0239): a search field, Your machines first (the Generic machine, `Settings::machine`, the machine of the design, `Settings::recent_machines` and the user's machines), then a section for each brand; the tooltip of a machine is `machine_list::details`; the first start asks for the brand, then the model; a new place that changes the user's machine calls `machine_list::remember`.
 - A new machine in the Machine list takes a hoop of the machine when the hoop of the design does not go on it (`AppState::hoop_for_machine`, one undo step with the machine).
 
 ## Range of a design
