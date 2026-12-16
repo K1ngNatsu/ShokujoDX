@@ -180,7 +180,10 @@ impl Design {
     /// Gives parameter `name` of sketch `sketch` the expression `text`
     /// (ADR 0078), solves the sketch and makes its linked objects again.
     /// Returns the number of objects whose source is gone now. On an error
-    /// the design does not change.
+    /// the design does not change; a value with which the sketch does not
+    /// solve is an error (`ExprError::NoSolution`, ADR 0225), and so is a
+    /// value that only turns the shape over (`ExprError::TurnsOver`, ADR
+    /// 0227).
     pub fn set_sketch_parameter(
         &mut self,
         sketch: ObjectId,
@@ -192,9 +195,12 @@ impl Design {
         };
         let mut s = s.clone();
         s.edit(|sk| {
+            let before = sk.clone();
             sk.set_parameter(name, text)?;
-            sk.solve();
-            Ok::<_, emb_sketch::ExprError>(())
+            sk.solve_change(&before).map(|_| ()).map_err(|e| match e {
+                emb_sketch::Refusal::Fold(_) => emb_sketch::ExprError::TurnsOver,
+                _ => emb_sketch::ExprError::NoSolution,
+            })
         })?;
         if let Some(o) = self.object_mut(sketch) {
             o.kind = ObjectKind::Sketch(s);
@@ -243,7 +249,9 @@ impl Design {
                         }
                         keep_settings(k, &old[i.min(old.len() - 1)].kind);
                     }
-                    l.objects = self.replace_linked(&old, kinds);
+                    let objects = self.replace_linked(&old, kinds);
+                    self.traced_objects_replaced(&l.objects, &objects);
+                    l.objects = objects;
                     l.source = source;
                     l.lost = false;
                 }
@@ -444,6 +452,53 @@ mod tests {
     }
 
     #[test]
+    fn a_template_value_that_turns_the_shape_over_is_refused() {
+        // A rectangle of 40 × 20 mm with a fillet of 5 mm at a corner and
+        // its height in a parameter: 4 mm turns the fillet over (ADR 0227).
+        let mut s = Sketch::new();
+        let c = [p(0.0, 0.0), p(40.0, 0.0), p(40.0, 20.0), p(0.0, 20.0)].map(|q| s.add_point(q));
+        let l = [0, 1, 2, 3].map(|i| s.add_line_between(c[i], c[(i + 1) % 4]).unwrap());
+        s.add_constraint(Constraint::Fix {
+            point: c[0],
+            at: p(0.0, 0.0),
+        })
+        .unwrap();
+        for i in [0, 2] {
+            s.add_constraint(Constraint::Horizontal { line: l[i] }).unwrap();
+        }
+        for i in [1, 3] {
+            s.add_constraint(Constraint::Vertical { line: l[i] }).unwrap();
+        }
+        s.add_constraint(Constraint::Length { line: l[0], mm: 40.0 }).unwrap();
+        let h = s
+            .add_constraint(Constraint::VerticalDistance {
+                a: c[0],
+                b: c[3],
+                mm: 20.0,
+            })
+            .unwrap();
+        assert!(s.solve().ok());
+        s.fillet(c[2], 5.0).unwrap();
+        s.set_parameter("h", "20").unwrap();
+        s.set_dimension_expr(h, "h").unwrap();
+        assert!(s.solve().ok());
+        let mut d = Design::new("corner");
+        let t = d.add_thread("Red", Rgb(200, 0, 0));
+        let sk = d.add_object(t, ObjectKind::Sketch(Box::new(SketchObject::new(s))));
+        let sketch_of = |d: &Design| match &d.object(sk).unwrap().kind {
+            ObjectKind::Sketch(s) => s.sketch().clone(),
+            _ => unreachable!(),
+        };
+        let was = sketch_of(&d);
+        assert_eq!(
+            d.set_sketch_parameter(sk, "h", "4"),
+            Err(emb_sketch::ExprError::TurnsOver)
+        );
+        assert_eq!(sketch_of(&d), was);
+        assert_eq!(d.set_sketch_parameter(sk, "h", "30"), Ok(0));
+    }
+
+    #[test]
     fn a_wider_sketch_makes_the_fill_and_the_border_again_with_their_settings() {
         let (mut d, sk, fill, border, w) = design();
         let w0 = bbox(&d, fill).width();
@@ -608,5 +663,38 @@ mod tests {
             d.shape(&[fill, border[0]], ShapeOp::Flatten, ShapeOptions::default()),
             Err(ShapeError::AlreadyLinked)
         );
+    }
+
+    /// ADR 0234: an object made from a sketch takes a border trace and
+    /// stays linked to its sketch; the trace follows a change of the sketch
+    /// in the same undo step.
+    #[test]
+    fn a_border_trace_follows_the_sketch_of_its_object() {
+        let (mut d, sk, fill, _, w) = design();
+        let black = d.add_thread("Black", Rgb(0, 0, 0));
+        let mut doc = Document::new(d);
+        let spec = crate::TraceSpec {
+            border_mm: 3.0,
+            gap_mm: 0.0,
+            stitch: Default::default(),
+            thread: black,
+            order: Default::default(),
+            place: Default::default(),
+        };
+        doc.try_edit("Border Trace", |d| d.add_border_trace(&[fill], spec))
+            .unwrap();
+        let d = doc.design();
+        assert!(d.sketch_link_of(fill).is_some(), "the fill follows its sketch");
+        let border = d.border_traces[0].border.unwrap();
+        let first = bbox(d, border).width();
+        doc.edit("Width", |d| change(d, sk, |s| s.set_value(w, 75.0).unwrap()));
+        let d = doc.design();
+        assert!(
+            (bbox(d, border).width() - first - 15.0).abs() < 0.01,
+            "{first} {}",
+            bbox(d, border).width()
+        );
+        doc.undo();
+        assert!((bbox(doc.design(), border).width() - first).abs() < 1e-9);
     }
 }

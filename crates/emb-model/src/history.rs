@@ -118,6 +118,7 @@ impl Document {
     /// put the design out of range, the design of before comes back, and
     /// the result is `None`.
     fn settle(&mut self, before: Design) -> Option<Design> {
+        self.design.settle_links(&before);
         self.design.settle_knockouts();
         self.design.settle_hoop();
         match crate::project::out_of_range(&self.design, Some(&before)) {
@@ -139,6 +140,7 @@ impl Document {
     ) -> Result<R, E> {
         let mut work = self.design.clone();
         let r = f(&mut work)?;
+        work.settle_links(&self.design);
         work.settle_knockouts();
         work.settle_hoop();
         if let Some(why) = crate::project::out_of_range(&work, Some(&self.design)) {

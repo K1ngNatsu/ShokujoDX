@@ -20,6 +20,10 @@ fn colors(dark: bool) -> (Color32, Color32, Color32, Color32) {
     (free, fixed, conflict, construction)
 }
 
+/// The color of the mark of a tangent whose touch point is not on its
+/// arc (ADR 0227).
+pub(super) const OFF_ARC: Color32 = Color32::from_rgb(170, 80, 210);
+
 /// Draws the sketch objects that are not open (thin lines; construction
 /// curves dashed).
 pub fn draw_objects(painter: &egui::Painter, map: &ViewMap, st: &AppState) {
@@ -64,7 +68,7 @@ fn draw_centerline(painter: &egui::Painter, map: &ViewMap, path: &emb_geom::Path
     }
 }
 
-fn draw_path(painter: &egui::Painter, map: &ViewMap, path: &emb_geom::Path, stroke: Stroke, dashed: bool) {
+pub(super) fn draw_path(painter: &egui::Painter, map: &ViewMap, path: &emb_geom::Path, stroke: Stroke, dashed: bool) {
     let tol = (0.25 / map.view.scale()).clamp(0.002, 0.5);
     for pl in path.flatten(tol) {
         let mut pts: Vec<Pos2> = pl.points.iter().map(|p| map.to_screen(*p)).collect();
@@ -93,7 +97,14 @@ pub fn draw_overlay(painter: &egui::Painter, ui: &egui::Ui, map: &ViewMap, st: &
         return;
     };
     let ObjectKind::Sketch(obj) = &shared.kind else { return };
-    let Some(a) = st.sketch_analysis() else { return };
+    let Some(mut a) = st.sketch_analysis() else { return };
+    // The constraints that a refused change conflicts with show red until
+    // the next change (ADR 0226).
+    for id in st.refused_constraints() {
+        if !a.conflicting.contains(&id) {
+            a.conflicting.push(id);
+        }
+    }
     let dark = ui.visuals().dark_mode;
     let bg = if dark {
         Color32::from_rgba_unmultiplied(32, 32, 32, 150)
@@ -171,6 +182,20 @@ pub fn draw_overlay(painter: &egui::Painter, ui: &egui::Ui, map: &ViewMap, st: &
             }
         }
     }
+    // A gray mark under the pointer names what it repeats (ADR 0226).
+    if let Some(Pick::Constraint(c)) = hovered
+        && a.redundant.contains(&c)
+        && !a.conflicting.contains(&c)
+        && let Some(text) = st.repeats_text(c)
+    {
+        egui::Tooltip::always_open(
+            ui.ctx().clone(),
+            ui.layer_id(),
+            egui::Id::new("sketch-repeats"),
+            egui::PopupAnchor::Pointer,
+        )
+        .show(|ui| ui.label(text));
+    }
     // The constraints of the part under the pointer (they show also when
     // the marks are off), and the parts of the constraint under it.
     let related: Vec<ConstraintId> = match hovered {
@@ -208,6 +233,8 @@ pub fn draw_overlay(painter: &egui::Painter, ui: &egui::Ui, map: &ViewMap, st: &
         .filter(|c| a.conflicting.contains(&c.id))
         .flat_map(|c| c.constraint.points())
         .collect();
+    // The copies that an open Edit Pattern takes away are faint.
+    let going = super::pattern::pattern_going(st, s);
     for (id, path) in obj.curve_paths() {
         let c = s.curve(*id).expect("the path of a curve");
         let color = if bad.contains(id) {
@@ -218,6 +245,11 @@ pub fn draw_overlay(painter: &egui::Painter, ui: &egui::Ui, map: &ViewMap, st: &
             fixed
         } else {
             free
+        };
+        let color = if going.contains(id) {
+            color.gamma_multiply(0.25)
+        } else {
+            color
         };
         let width = if selected(Pick::Curve(*id)) { 3.0 } else { 1.8 };
         if hovered == Some(Pick::Curve(*id)) || hot_curves.contains(id) {
@@ -299,12 +331,15 @@ pub fn draw_overlay(painter: &egui::Painter, ui: &egui::Ui, map: &ViewMap, st: &
     }
     // Marks and dimensions.
     let text_bg = ui.visuals().extreme_bg_color.gamma_multiply(0.9);
+    let off_arc = s.off_arc_tangents();
     for l in labels_with(obj, map, st.settings.units, true) {
         if !(e.show_marks || l.dimension || related.contains(&l.id)) {
             continue;
         }
         let color = if a.conflicting.contains(&l.id) {
             conflict
+        } else if off_arc.contains(&l.id) {
+            OFF_ARC
         } else if a.redundant.contains(&l.id) || s.is_driven(l.id) {
             Color32::from_gray(150)
         } else if l.dimension {
@@ -579,10 +614,14 @@ pub fn draw_overlay(painter: &egui::Painter, ui: &egui::Ui, map: &ViewMap, st: &
     if let Some(start) = e.boxsel
         && let Some(now) = ui.ctx().pointer_hover_pos()
     {
-        let r = Rect::from_two_pos(start, now);
-        painter.rect_filled(r, 0.0, accent.gamma_multiply(0.08));
-        painter.rect_stroke(r, 0.0, Stroke::new(1.0, accent), egui::StrokeKind::Middle);
+        // With Select, a box to the left is a crossing box (ADR 0233);
+        // Stretch takes the points in its box in both directions.
+        let crossing = e.tool == SketchTool::Select && crate::manipulate::is_crossing(start, now);
+        crate::manipulate::draw_marquee(painter, start, now, crossing, accent);
     }
+    draw_pattern_preview(painter, map, ui, st, obj);
     value_editor(ui, map, st, obj);
     parameters_window(ui.ctx(), st);
+    pattern_window(ui.ctx(), st);
+    keys::keys_window(ui.ctx(), st);
 }

@@ -136,15 +136,16 @@ impl AppState {
         subs.splice(si..=si, keep);
         let gone = subs.is_empty() && obj.kind.paths().count() == 1;
         let new_path = NodePath { subs }.to_path();
-        self.doc.edit(tr("Trim"), |dd| {
-            if gone {
-                dd.remove_object(id);
-            } else if let Some(o) = dd.object_mut(id)
-                && let Some(q) = o.kind.paths_mut().into_iter().nth(k)
-            {
-                *q = new_path;
-            }
-        });
+        self.doc
+            .edit(crate::i18n::tr_as(crate::i18n::TRIM_CURVE, "Trim"), |dd| {
+                if gone {
+                    dd.remove_object(id);
+                } else if let Some(o) = dd.object_mut(id)
+                    && let Some(q) = o.kind.paths_mut().into_iter().nth(k)
+                {
+                    *q = new_path;
+                }
+            });
         if gone {
             self.selection.clear();
         }

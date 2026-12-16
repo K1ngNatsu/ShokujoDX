@@ -35,84 +35,142 @@ fn rcm(adj: &[Vec<usize>]) -> Vec<usize> {
     order
 }
 
-/// Solves `A y = b` for a symmetric positive definite `A` of size `m`,
-/// given by its entries on and under the diagonal (`(i, j)` with `i ≥ j`;
-/// an entry that is there two times is added). `None` if `A` is not
-/// positive definite.
-pub(crate) fn sparse_cholesky_solve(m: usize, lower: &BTreeMap<(usize, usize), f64>, b: &[f64]) -> Option<Vec<f64>> {
-    let mut adj = vec![Vec::new(); m];
-    for &(i, j) in lower.keys() {
-        if i != j {
-            adj[i].push(j);
-            adj[j].push(i);
-        }
-    }
-    let order = rcm(&adj);
-    let mut pos = vec![0; m];
-    for (k, &o) in order.iter().enumerate() {
-        pos[o] = k;
-    }
-    let place = |i: usize, j: usize| {
-        let (a, b) = (pos[i], pos[j]);
-        if a >= b { (a, b) } else { (b, a) }
-    };
-    // Each row r keeps the columns first[r]..=r.
-    let mut first: Vec<usize> = (0..m).collect();
-    for &(i, j) in lower.keys() {
-        let (r, c) = place(i, j);
-        first[r] = first[r].min(c);
-    }
-    let mut rows: Vec<Vec<f64>> = (0..m).map(|r| vec![0.0; r - first[r] + 1]).collect();
-    for (&(i, j), &v) in lower {
-        let (r, c) = place(i, j);
-        rows[r][c - first[r]] += v;
-    }
-    // The factor L (A = L Lᵀ), in place.
-    for r in 0..m {
-        let (done, rest) = rows.split_at_mut(r);
-        let row = &mut rest[0];
-        let fr = first[r];
-        for c in fr..r {
-            let fc = first[c];
-            let lc = &done[c];
-            let mut s = row[c - fr];
-            for k in fr.max(fc)..c {
-                s -= row[k - fr] * lc[k - fc];
+/// The pattern of a sparse Cholesky solution: the order and the envelope
+/// of a symmetric matrix with given entries, made one time for the many
+/// matrices of a solve that have the same entries (the audit of
+/// 2026-12-15: the solver made the order again for each matrix). The
+/// values of a matrix are a slice of [`Envelope::len`] numbers, each
+/// entry at its [`Envelope::slot`].
+pub(crate) struct Envelope {
+    order: Vec<usize>,
+    pos: Vec<usize>,
+    /// Row r keeps the columns first[r]..=r.
+    first: Vec<usize>,
+    /// The index of the first value of each row, and the end.
+    start: Vec<usize>,
+}
+
+impl Envelope {
+    /// The pattern of a matrix of size `m` with the entries `lower` on
+    /// and under the diagonal (`(i, j)` with `i ≥ j`), sorted with no
+    /// entry two times. The diagonal is always in the pattern.
+    pub(crate) fn new(m: usize, lower: &[(usize, usize)]) -> Envelope {
+        let mut adj = vec![Vec::new(); m];
+        for &(i, j) in lower {
+            if i != j {
+                adj[i].push(j);
+                adj[j].push(i);
             }
-            row[c - fr] = s / lc[c - fc];
         }
-        let mut d = row[r - fr];
-        for k in fr..r {
-            d -= row[k - fr] * row[k - fr];
+        let order = rcm(&adj);
+        let mut pos = vec![0; m];
+        for (k, &o) in order.iter().enumerate() {
+            pos[o] = k;
         }
-        if d <= 0.0 || !d.is_finite() {
-            return None;
+        let mut env = Envelope {
+            order,
+            pos,
+            first: (0..m).collect(),
+            start: Vec::with_capacity(m + 1),
+        };
+        for &(i, j) in lower {
+            let (r, c) = env.place(i, j);
+            env.first[r] = env.first[r].min(c);
         }
-        row[r - fr] = d.sqrt();
+        let mut at = 0;
+        for r in 0..m {
+            env.start.push(at);
+            at += r - env.first[r] + 1;
+        }
+        env.start.push(at);
+        env
     }
-    // L z = P b, then Lᵀ y = z.
-    let mut z: Vec<f64> = order.iter().map(|&o| b[o]).collect();
-    for r in 0..m {
-        let fr = first[r];
-        let mut s = z[r];
-        for k in fr..r {
-            s -= rows[r][k - fr] * z[k];
+
+    /// The row and column of entry (i, j) in the order.
+    fn place(&self, i: usize, j: usize) -> (usize, usize) {
+        let (a, b) = (self.pos[i], self.pos[j]);
+        if a >= b { (a, b) } else { (b, a) }
+    }
+
+    /// The number of values.
+    pub(crate) fn len(&self) -> usize {
+        self.start.last().copied().unwrap_or(0)
+    }
+
+    /// The index of the value of entry (i, j) (or (j, i)), which must be
+    /// in the pattern or on the diagonal.
+    pub(crate) fn slot(&self, i: usize, j: usize) -> usize {
+        let (r, c) = self.place(i, j);
+        self.start[r] + c - self.first[r]
+    }
+
+    /// Solves `A y = b` for the symmetric positive definite matrix `A`
+    /// with `values`; the values become its factor. `None` if `A` is not
+    /// positive definite.
+    pub(crate) fn solve(&self, values: &mut [f64], b: &[f64]) -> Option<Vec<f64>> {
+        let m = self.order.len();
+        let (first, start) = (&self.first, &self.start);
+        // The factor L (A = L Lᵀ), in place.
+        for r in 0..m {
+            let (done, rest) = values.split_at_mut(start[r]);
+            let row = &mut rest[..start[r + 1] - start[r]];
+            let fr = first[r];
+            for c in fr..r {
+                let fc = first[c];
+                let lc = &done[start[c]..start[c + 1]];
+                let mut s = row[c - fr];
+                for k in fr.max(fc)..c {
+                    s -= row[k - fr] * lc[k - fc];
+                }
+                row[c - fr] = s / lc[c - fc];
+            }
+            let mut d = row[r - fr];
+            for k in fr..r {
+                d -= row[k - fr] * row[k - fr];
+            }
+            if d <= 0.0 || !d.is_finite() {
+                return None;
+            }
+            row[r - fr] = d.sqrt();
         }
-        z[r] = s / rows[r][r - fr];
-    }
-    let mut y = vec![0.0; m];
-    for r in (0..m).rev() {
-        let fr = first[r];
-        y[r] = z[r] / rows[r][r - fr];
-        for k in fr..r {
-            z[k] -= rows[r][k - fr] * y[r];
+        let row = |r: usize| &values[start[r]..start[r + 1]];
+        // L z = P b, then Lᵀ y = z.
+        let mut z: Vec<f64> = self.order.iter().map(|&o| b[o]).collect();
+        for r in 0..m {
+            let (fr, lr) = (first[r], row(r));
+            let mut s = z[r];
+            for k in fr..r {
+                s -= lr[k - fr] * z[k];
+            }
+            z[r] = s / lr[r - fr];
         }
+        let mut y = vec![0.0; m];
+        for r in (0..m).rev() {
+            let (fr, lr) = (first[r], row(r));
+            y[r] = z[r] / lr[r - fr];
+            for k in fr..r {
+                z[k] -= lr[k - fr] * y[r];
+            }
+        }
+        let mut out = vec![0.0; m];
+        for (k, &o) in self.order.iter().enumerate() {
+            out[o] = y[k];
+        }
+        Some(out)
     }
-    let mut out = vec![0.0; m];
-    for (k, &o) in order.iter().enumerate() {
-        out[o] = y[k];
+}
+
+/// Solves `A y = b` for a symmetric positive definite `A` of size `m`,
+/// given by its entries on and under the diagonal (`(i, j)` with `i ≥ j`).
+/// `None` if `A` is not positive definite.
+pub(crate) fn sparse_cholesky_solve(m: usize, lower: &BTreeMap<(usize, usize), f64>, b: &[f64]) -> Option<Vec<f64>> {
+    let keys: Vec<(usize, usize)> = lower.keys().copied().collect();
+    let env = Envelope::new(m, &keys);
+    let mut values = vec![0.0; env.len()];
+    for (&(i, j), &v) in lower {
+        values[env.slot(i, j)] += v;
     }
-    Some(out)
+    env.solve(&mut values, b)
 }
 
 /// An orthonormal basis of rows, made one row at a time (modified
@@ -161,6 +219,19 @@ impl RowBasis {
         }
         self.rows.push(row);
         true
+    }
+
+    /// Takes the part of `v` in the span of the basis out of it: what
+    /// stays is square to all the rows (in the null space of the rows).
+    pub fn remove_span(&self, v: &mut [f64]) {
+        for _ in 0..2 {
+            for b in &self.rows {
+                let d: f64 = v.iter().zip(b).map(|(a, b)| a * b).sum();
+                for (x, bx) in v.iter_mut().zip(b) {
+                    *x -= d * bx;
+                }
+            }
+        }
     }
 
     /// The part of unit vector `e_j` in the span of the basis (1: all of

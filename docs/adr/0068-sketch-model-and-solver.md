@@ -8,7 +8,9 @@ Sketch mode (P14) needs lines, arcs and circles that keep geometric
 constraints and dimensions while the user drags them and changes values.
 Open-source solvers (the solvers of FreeCAD and SolveSpace) are C++, so
 the program cannot call them (rule 9). The methods are textbook numerical
-methods; we write our own in Rust and port no code.
+methods; we write our own in Rust and port no code. (Since ADR 0225,
+some checks round the solver are ports from SolidCraft, a CAD program in
+Rust under MIT OR Apache-2.0; each port has a header with its source.)
 
 ## Decision
 
@@ -37,14 +39,17 @@ methods; we write our own in Rust and port no code.
    Cuthill-McKee order (envelope storage) solves it. A step that does not
    make the error smaller after three halvings raises λ (as
    Levenberg-Marquardt). The solver stops when each equation is under
-   10⁻¹⁰ mm, or after 100 steps. (Dense solutions and conjugate gradients
+   10⁻¹⁰ mm, or after 500 steps (100 at first; a shape near to a
+   degenerate one needs about 160). (Dense solutions and conjugate gradients
    were tried: the first was too slow at 300 equations, the second
    converged too slowly.)
 5. **Drag.** The dragged point goes to the pointer and the sketch is
    solved with the point held there. If the constraints do not let it be
    there, the point gets a large weight in `W` instead, so the solver
    moves the other variables first: the point stays as near to the
-   pointer as the constraints let it.
+   pointer as the constraints let it. (Changed by ADR 0229: steps that
+   stop at the edge of the reach; and by ADR 0230: the far parts are
+   kept first.)
 6. **Free motions and conflicts.** The rows of the Jacobian at the
    solution go into an orthonormal basis one at a time (the arc equations
    first, then the constraints from the oldest). A row that adds nothing
@@ -59,7 +64,8 @@ methods; we write our own in Rust and port no code.
   fixed point, as in CAD programs: else it can still move as a whole.
 - Tangency is distance from a center equal to the radius; it does not
   check that the touch point is on the arc. Milestone 3 adds constraints
-  that the drawing tools need.
+  that the drawing tools need. (Since ADR 0227, a tangent whose touch
+  point is not on its arc shows violet.)
 - The analysis is dense and slower than a drag; the app makes it again
   when the sketch changes, not at each pointer move.
 - A sketch that is far from its constraints (for example a long chain of
@@ -67,3 +73,10 @@ methods; we write our own in Rust and port no code.
   each constraint comes from the drawing, which is near to it, and a drag
   starts from a solved sketch; then the solver needs a few steps. A test
   chain of 200 lines (302 equations) drags in about 6 ms (release build).
+- The sketch robustness pass (2026-12-14, ADR 0224 to 0229) puts layers
+  round this solver: a fuzz test and a probe (0224); a change that does
+  not solve is refused and changes nothing (0225); the refusal names the
+  constraints that the change conflicts with (0226); a new value keeps
+  the shape (0227); the analysis reads a short step away from a turning
+  point (0228); a drag goes in steps and stops at the edge of its reach
+  (0229).

@@ -59,14 +59,18 @@ fn light_place(rect: Rect, l: &Lighting) -> Pos2 {
 }
 
 /// `true` while the light key is held and no text field takes the keys.
-pub fn light_key_held(ctx: &egui::Context) -> bool {
-    !ctx.egui_wants_keyboard_input() && ctx.input(|i| i.key_down(LIGHT_KEY))
+/// In sketch mode the key can be the key of a sketch command (L, Line):
+/// then it is not the light key (the audit of 2026-12-15).
+pub fn light_key_held(ctx: &egui::Context, st: &AppState) -> bool {
+    !ctx.egui_wants_keyboard_input()
+        && ctx.input(|i| i.key_down(LIGHT_KEY))
+        && !(st.sketch.is_some() && crate::sketch::keys::is_sketch_key(ctx, LIGHT_KEY))
 }
 
 /// The light by hand: while L is held over the view `rect`, a drag (or a
 /// click) puts the light at the pointer. `true` if it takes the pointer.
 pub fn light_drag(ui: &egui::Ui, response: &egui::Response, rect: Rect, st: &mut AppState) -> bool {
-    if !response.hovered() && !response.dragged() || !light_key_held(ui.ctx()) {
+    if !response.hovered() && !response.dragged() || !light_key_held(ui.ctx(), st) {
         return false;
     }
     ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
@@ -88,7 +92,7 @@ pub fn light_drag(ui: &egui::Ui, response: &egui::Response, rect: Rect, st: &mut
 /// While L is held over the view: the circle of the light places and the
 /// light (a sun).
 pub fn draw_light(painter: &egui::Painter, ctx: &egui::Context, rect: Rect, st: &AppState, hovered: bool) {
-    if !hovered || !light_key_held(ctx) {
+    if !hovered || !light_key_held(ctx, st) {
         return;
     }
     let radius = rect.width().min(rect.height()) / 2.0;

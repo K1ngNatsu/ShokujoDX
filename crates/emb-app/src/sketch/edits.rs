@@ -6,33 +6,34 @@ use super::*;
 
 impl AppState {
     /// Changes the open sketch with an edit that can be refused: one undo
-    /// step if it is done, none if it is refused.
+    /// step if it is done, none if it is refused. An edit that does not
+    /// solve is refused too (ADR 0225): the message says why, and the
+    /// result is `None`.
     pub(super) fn try_edit_sketch<R>(
         &mut self,
         label: &str,
         f: impl FnOnce(&mut Sketch) -> Result<R, EditError>,
     ) -> Option<Result<R, EditError>> {
         let id = self.sketch.as_ref()?.object;
-        self.sketch_of(id)?;
+        let before = self.sketch_of(id)?.sketch().clone();
+        let mut work = before.clone();
+        let out = match f(&mut work) {
+            Ok(v) => v,
+            Err(e) => return Some(Err(e)),
+        };
+        if let Err(why) = work.solve_change(&before) {
+            self.refuse_sketch_change(&why);
+            return None;
+        }
         let mut lost = 0;
-        let out = self.doc.try_edit(label, |d| {
-            let Some(ObjectKind::Sketch(s)) = d.object_mut(id).map(|o| &mut o.kind) else {
-                return Err(EditError::Missing);
-            };
-            let r = s.edit(|sk| {
-                let r = f(sk);
-                if r.is_ok() {
-                    sk.solve();
-                }
-                r
-            });
-            if r.is_ok() {
-                lost = d.refresh_sketch_links(id);
+        self.doc.edit(label, |d| {
+            if let Some(ObjectKind::Sketch(s)) = d.object_mut(id).map(|o| &mut o.kind) {
+                s.edit(|sk| *sk = work);
             }
-            r
+            lost = d.refresh_sketch_links(id);
         });
         self.warn_lost(lost);
-        Some(out)
+        Some(Ok(out))
     }
 
     /// Offset of `curves` at the distance of the panel: one undo step.
@@ -43,7 +44,7 @@ impl AppState {
     }
 
     /// The message of an edit, and the end of its selection.
-    fn edit_done(&mut self, r: Option<Result<String, EditError>>) {
+    pub(super) fn edit_done(&mut self, r: Option<Result<String, EditError>>) {
         match r {
             Some(Ok(text)) => {
                 self.message = text;
@@ -68,7 +69,7 @@ impl AppState {
         let r: Option<Result<String, EditError>> = match tool {
             SketchTool::Trim => match curve {
                 Some(c) => self
-                    .try_edit_sketch(tr("Trim"), |sk| sk.trim(c, at))
+                    .try_edit_sketch(crate::i18n::tr_as(crate::i18n::TRIM_CURVE, "Trim"), |sk| sk.trim(c, at))
                     .map(|r| r.map(|_| tr("Trimmed.").to_string())),
                 None => Some(Err(EditError::Refused(need_curve))),
             },
@@ -133,14 +134,6 @@ impl AppState {
                     .map(|r| r.map(|made| fill("Mirror: {} new curves.", &[&made.len()]))),
                 None => Some(Err(EditError::Refused(tr("Click the line to mirror about.")))),
             },
-            SketchTool::CircularPattern => {
-                let center = point.and_then(|p| s.point(p)).unwrap_or(at);
-                let (n, deg) = (v.count as usize, v.angle_deg);
-                self.try_edit_sketch(tr("Circular Pattern"), |sk| {
-                    sk.circular_pattern(&source, center, n, deg)
-                })
-                .map(|r| r.map(|made| fill("Pattern: {} new curves.", &[&made.len()])))
-            }
             t if t.is_transform() => {
                 let at = infer::snap(s, at, tol, &[]).at;
                 self.transform_click(t, at);
@@ -150,9 +143,9 @@ impl AppState {
         };
         let done = matches!(r, Some(Ok(_)));
         self.edit_done(r);
-        // A mirror or a pattern is done; the other tools stay for more clicks.
+        // A mirror is done; the other tools stay for more clicks.
         if done
-            && matches!(tool, SketchTool::Mirror | SketchTool::CircularPattern)
+            && tool == SketchTool::Mirror
             && let Some(e) = &mut self.sketch
         {
             e.tool = SketchTool::Select;
@@ -220,29 +213,6 @@ impl AppState {
         }
     }
 
-    /// Make Pattern (Rectangular Pattern): the selected curves in columns
-    /// and rows.
-    pub fn rect_pattern(&mut self) {
-        let Some(e) = &self.sketch else { return };
-        let curves: Vec<CurveId> = e
-            .selection
-            .iter()
-            .filter_map(|p| match p {
-                Pick::Curve(c) => Some(*c),
-                _ => None,
-            })
-            .collect();
-        if curves.is_empty() {
-            self.message = tr("Select the curves to copy first.").into();
-            return;
-        }
-        let v = e.values.clone();
-        let r = self.try_edit_sketch(tr("Rectangular Pattern"), |sk| {
-            sk.rect_pattern(&curves, v.cols as usize, v.rows as usize, v.dx_mm, v.dy_mm)
-        });
-        self.edit_done(r.map(|r| r.map(|made| fill("Pattern: {} new curves.", &[&made.len()]))));
-    }
-
     /// Relax: removes the constraints that conflict (dimensions first), in
     /// one undo step, and lists them.
     pub fn relax_sketch(&mut self) {
@@ -252,7 +222,10 @@ impl AppState {
             return;
         }
         let units = self.settings.units;
-        let removed = self.edit_sketch(tr("Relax"), None, |sk| sk.relax()).unwrap_or_default();
+        // A refused change keeps its own message.
+        let Some(removed) = self.edit_sketch(tr("Relax"), None, |sk| sk.relax()) else {
+            return;
+        };
         let list: Vec<String> = removed.iter().map(|c| constraint_text(units, c)).collect();
         self.message = fill("Relax removed {} constraints: {}.", &[&list.len(), &list.join(", ")]);
         if let Some(e) = &mut self.sketch {
@@ -298,7 +271,7 @@ impl AppState {
             self.message = tr("Select the parts to delete first.").into();
             return;
         }
-        self.edit_sketch(tr("Delete in Sketch"), None, |sk| {
+        let done = self.edit_sketch(tr("Delete in Sketch"), None, |sk| {
             for p in &sel {
                 match *p {
                     Pick::Constraint(c) => {
@@ -328,6 +301,10 @@ impl AppState {
                 }
             }
         });
+        // A refused change keeps its own message and the selection.
+        if done.is_none() {
+            return;
+        }
         if let Some(e) = &mut self.sketch {
             e.selection.clear();
         }
@@ -397,15 +374,17 @@ impl AppState {
                 })
                 .collect(),
         );
-        let n = self.edit_sketch(tr("Delete Constraints"), None, |sk| {
+        let Some(n) = self.edit_sketch(tr("Delete Constraints"), None, |sk| {
             let before = sk.constraints.len();
             sk.constraints.retain(|c| {
                 !c.constraint.points().iter().any(|p| points.contains(p))
                     && !c.constraint.curves().iter().any(|x| curves.contains(x))
             });
             before - sk.constraints.len()
-        });
-        self.message = fill("Removed {} constraints.", &[&n.unwrap_or(0)]);
+        }) else {
+            return;
+        };
+        self.message = fill("Removed {} constraints.", &[&n]);
     }
 
     /// Selects all points, curves and constraints of the open sketch.
@@ -540,7 +519,7 @@ impl AppState {
                 sk.set_dimension_expr(id, text)
             });
             if let Err(e) = r {
-                self.message = expr_message(&e);
+                self.message = e;
             }
             return;
         }
@@ -567,15 +546,8 @@ impl AppState {
             sk.clear_dimension_expr(id);
             sk.set_value(id, v)
         });
-        match r {
-            Some(Err(e)) => self.message = e.to_string(),
-            _ => {
-                if let Some(a) = self.sketch_analysis()
-                    && a.conflicting.contains(&id)
-                {
-                    self.message = tr("This value conflicts with other constraints (red).").into();
-                }
-            }
+        if let Some(Err(e)) = r {
+            self.message = e.to_string();
         }
     }
 }

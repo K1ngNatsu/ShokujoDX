@@ -14,17 +14,24 @@
 //! - [`params`] and [`expr`]: named parameters and dimensions with
 //!   expressions (P14 Milestone 6).
 //!
-//! The methods are textbook numerical methods in our own code (no port of
-//! another solver). This crate has no UI dependency.
+//! The methods are textbook numerical methods in our own code. Some checks
+//! round the solver are ports from SolidCraft (MIT OR Apache-2.0; ADR 0225
+//! and later), each with a header that names its source. This crate has no
+//! UI dependency.
 #![forbid(unsafe_code)]
 
+mod conflict;
+mod drag;
 pub mod edit;
 mod equations;
 pub mod expr;
 pub mod import;
 pub mod infer;
 mod linalg;
+mod nearby;
+mod orient;
 pub mod params;
+pub mod pattern;
 pub mod regions;
 pub mod shape;
 pub mod solve;
@@ -32,12 +39,14 @@ pub mod solve;
 use emb_geom::{Path, Point, math, text};
 use serde::{Deserialize, Serialize};
 
+pub use conflict::CONFLICT_SET_MAX;
 pub use edit::EditError;
 pub use expr::{ExprError, Units};
 pub use params::Parameter;
+pub use pattern::{PatternSpec, SketchPattern};
 pub use regions::{RegionKey, SketchRegion};
 pub use shape::Shape;
-pub use solve::{Analysis, SolveReport};
+pub use solve::{Analysis, Collapse, Refusal, SolveReport};
 
 /// The id of a point of a sketch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -258,6 +267,23 @@ pub enum Constraint {
         curve: CurveId,
         mm: f64,
     },
+    /// A point of a circular pattern (ADR 0231): `b` is `a` turned by
+    /// `deg` round `center` (from the x axis toward the y axis of the
+    /// sketch).
+    Rotated {
+        a: PointId,
+        b: PointId,
+        center: PointId,
+        deg: f64,
+    },
+    /// A point of a rectangular pattern (ADR 0231): `b` is `a` moved by
+    /// `dx` and `dy`.
+    Shifted {
+        a: PointId,
+        b: PointId,
+        dx: f64,
+        dy: f64,
+    },
 }
 
 impl Constraint {
@@ -300,7 +326,7 @@ impl Constraint {
     }
 
     /// The names of all kinds (for the translations).
-    pub const NAMES: [&'static str; 22] = [
+    pub const NAMES: [&'static str; 24] = [
         "Coincident",
         "Horizontal",
         "Vertical",
@@ -323,6 +349,8 @@ impl Constraint {
         "Radius",
         "Diameter",
         "Arc length",
+        "Circular pattern",
+        "Rectangular pattern",
     ];
 
     /// The name of the kind (English; the app translates it).
@@ -350,6 +378,8 @@ impl Constraint {
             Constraint::Radius { .. } => "Radius",
             Constraint::Diameter { .. } => "Diameter",
             Constraint::ArcLength { .. } => "Arc length",
+            Constraint::Rotated { .. } => "Circular pattern",
+            Constraint::Shifted { .. } => "Rectangular pattern",
         }
     }
 
@@ -366,7 +396,8 @@ impl Constraint {
             | Constraint::LineDistance { point, .. } => {
                 vec![point]
             }
-            Constraint::Symmetric { a, b, .. } => vec![a, b],
+            Constraint::Symmetric { a, b, .. } | Constraint::Shifted { a, b, .. } => vec![a, b],
+            Constraint::Rotated { a, b, center, .. } => vec![a, b, center],
             _ => Vec::new(),
         }
     }
@@ -442,6 +473,18 @@ impl Constraint {
             K::Radius { curve, mm } => K::Radius { curve: c(curve), mm },
             K::Diameter { curve, mm } => K::Diameter { curve: c(curve), mm },
             K::ArcLength { curve, mm } => K::ArcLength { curve: c(curve), mm },
+            K::Rotated { a, b, center, deg } => K::Rotated {
+                a: p(a),
+                b: p(b),
+                center: p(center),
+                deg,
+            },
+            K::Shifted { a, b, dx, dy } => K::Shifted {
+                a: p(a),
+                b: p(b),
+                dx,
+                dy,
+            },
         }
     }
 }
@@ -513,6 +556,9 @@ pub struct Sketch {
     /// plan, Stage 4). Sketches of older versions have none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<PointId>,
+    /// The patterns that keep their copies in place (ADR 0231).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub patterns: Vec<pattern::SketchPattern>,
 }
 
 fn unscaled(k: &f64) -> bool {
@@ -799,6 +845,26 @@ impl Sketch {
         {
             return Err(SketchError::WrongCurves("choose two different curves"));
         }
+        // A point of a pattern: two different points, finite values.
+        match *c {
+            Constraint::Rotated { a, b, center, deg } => {
+                if a == b || b == center {
+                    return Err(SketchError::WrongCurves("choose two different points"));
+                }
+                if !(deg.is_finite() && deg.abs() <= 1e6) {
+                    return Err(SketchError::BadValue);
+                }
+            }
+            Constraint::Shifted { a, b, dx, dy } => {
+                if a == b {
+                    return Err(SketchError::WrongCurves("choose two different points"));
+                }
+                if !(dx.is_finite() && dy.is_finite() && dx.abs() <= 1e6 && dy.abs() <= 1e6) {
+                    return Err(SketchError::BadValue);
+                }
+            }
+            _ => {}
+        }
         // A tangent to a spline piece is at an end that the two curves share.
         if let Constraint::Tangent { a, b, .. } = c
             && curves.iter().any(|c| c.is_spline())
@@ -958,6 +1024,7 @@ impl Sketch {
                 self.remove_point(p);
             }
         }
+        self.tidy_patterns();
         true
     }
 
@@ -970,6 +1037,7 @@ impl Sketch {
         let n = self.points.len();
         self.points.retain(|p| p.id != id);
         self.constraints.retain(|x| !x.constraint.points().contains(&id));
+        self.tidy_patterns();
         self.points.len() != n
     }
 
@@ -1099,3 +1167,5 @@ pub fn arc_path(c: Point, r: f64, a0: f64, a1: f64) -> Path {
 mod tests;
 #[cfg(test)]
 mod tests_edit;
+#[cfg(test)]
+mod tests_fuzz;

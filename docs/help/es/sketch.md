@@ -2,7 +2,7 @@
 id: sketch
 title: Bocetos
 group: design
-keywords: boceto, paramétrico, restricción, cota, cad, tamaño exacto, línea, arco, círculo, rectángulo, polígono, tangente, paralelo, perpendicular, horizontal, vertical, igual, simétrico, fijar, construcción, totalmente restringido, movimientos libres, conflicto, recortar, extender, dividir, redondeo, chaflán, desplazamiento, espejo, patrón, relajar, ajustar
+keywords: boceto, paramétrico, restricción, cota, cad, tamaño exacto, selección con cuadro, cruce, línea, arco, círculo, rectángulo, polígono, tangente, paralelo, perpendicular, horizontal, vertical, igual, simétrico, fijar, construcción, totalmente restringido, movimientos libres, conflicto, recortar, extender, dividir, redondeo, chaflán, desplazamiento, espejo, patrón, relajar, ajustar
 ---
 # Bocetos
 
@@ -37,9 +37,22 @@ Cada cambio es un paso de deshacer; un arrastre es un paso.
 - **Ctrl+A** selecciona todo. **F8** muestra las marcas de las
   restricciones y **F9** las oculta (también **Mostrar restricciones** en
   el panel Propiedades).
+- Una letra elige un comando de la pestaña Boceto, como su botón: **L**
+  Línea, **R** Rectángulo, **C** Círculo, **A** Arco por tres puntos,
+  **G** Polígono, **P** Punto, **D** Cota, **H** Horizontal, **V**
+  Vertical, **T** Recortar, **E** Extender, **F** Redondeo, **O**
+  Desplazamiento, **M** Mover y **X** Construcción. Estas teclas solo funcionan
+  en el modo boceto, donde van antes que las teclas del programa (fuera
+  del modo boceto, H y V reflejan la selección). **Teclas de boceto**
+  (panel Restringir) da a cada comando la letra o la cifra que usted
+  quiera; la información sobre herramientas de un botón muestra su tecla.
+  Una tecla con Mayús, Alt o Ctrl no es una tecla de boceto.
 - Con Seleccionar, arrastrar una parte de la selección la mueve entera.
   Ctrl+clic o Mayús+clic añade una parte a la selección; un arrastre en un
-  lugar vacío selecciona las partes dentro de un cuadro.
+  lugar vacío selecciona las partes dentro de un cuadro. Arrastre el
+  cuadro hacia la **derecha**: selecciona las partes que están del todo
+  dentro. Arrastre el cuadro hacia la **izquierda** (verde y
+  discontinuo): también selecciona las curvas y las etiquetas que toca.
 - La parte bajo el puntero se ilumina antes del clic, con sus
   restricciones (también cuando las marcas están desactivadas). Una
   restricción bajo el puntero ilumina sus partes.
@@ -152,6 +165,11 @@ hacer clic.
 Una marca junto a la parte muestra cada restricción (H, V, //, ⊥, T, =, ◎,
 M, O, S, F). Seleccione una marca y pulse Supr para quitar la restricción.
 
+Si una restricción nueva no puede cumplirse con las demás, el programa no
+la añade: el boceto no cambia, y el mensaje nombra las restricciones con
+las que no puede cumplirse. Estas se muestran en rojo hasta el cambio
+siguiente. Lo mismo vale para todos los cambios del boceto.
+
 ## Cotas
 
 Haga clic en **Cota**. La cota que crea su clic siguiente aparece como una
@@ -190,6 +208,17 @@ Propiedades del boceto (mm o in). Un doble clic en una cota la cambia de
 nuevo. El panel Propiedades lista todas las restricciones y cotas, con
 **Cambiar** para un valor y ✕ para quitar.
 
+Si el boceto no puede tener el valor nuevo, el valor no cambia, y el
+mensaje lista las restricciones que no pueden cumplirse todas. Cambie
+primero una de ellas, o quítela.
+
+Un valor nuevo conserva la forma. Donde las restricciones permiten una
+forma en dos lados (un triángulo y su imagen simétrica, un círculo a un
+lado u otro de una línea, un redondeo), la forma se queda en su lado. Si
+un valor solo da la vuelta a la forma (por ejemplo un lado más corto que
+el redondeo que sostiene), el programa lo rechaza y nombra las
+restricciones.
+
 ## Parámetros
 
 Un parámetro es un valor con nombre, por ejemplo `width = 80 mm`, o una
@@ -210,7 +239,9 @@ pueden usar unidades, `+ - * / ^`, paréntesis, `pi` y las funciones
 `sqrt`, `abs`, `min`, `max`, `sin`, `cos` y `tan` (grados). Un número sin
 unidad en una suma con una longitud está en las unidades que muestra la
 ventana (mm o in). Un parámetro que se usa a sí mismo, directamente o a
-través de otros parámetros, es un bucle: el programa lo rechaza.
+través de otros parámetros, es un bucle: el programa lo rechaza. Un
+valor que el boceto no puede tener, o que da la vuelta a la forma, se
+rechaza como en las cotas.
 
 **Plantillas**: guarde un diseño con un boceto que tiene parámetros como
 plantilla (**Guardar como plantilla**, con sus objetos). Un diseño nuevo a
@@ -236,9 +267,16 @@ el boceto y sus objetos a ese tamaño.
 
 - **Azul**: la parte todavía se puede mover.
 - **Verde**: la parte está fija: nada puede moverla.
-- **Rojo**: una restricción está en conflicto con las demás. Quítela, o
-  cambie un valor.
-- Marcas **grises**: restricciones que repiten otras.
+- **Rojo**: una restricción está en conflicto con las demás (un boceto de
+  una versión anterior puede tenerlo): quítela, o use Relajar. El rojo
+  también muestra las restricciones con las que un cambio rechazado no
+  puede cumplirse, hasta el cambio siguiente.
+- Marcas **violetas**: una tangente que toca el círculo de un arco, no
+  el arco. Mueva las partes hasta que el punto de contacto esté en el
+  arco.
+- Marcas **grises**: restricciones que repiten otras. Ponga el puntero
+  sobre una marca gris (o sobre la restricción en el panel Propiedades)
+  para ver qué repite.
 
 La línea de estado da el número de movimientos libres. Un boceto está
 totalmente restringido cuando tiene 0: entonces necesita un punto fijo
@@ -298,23 +336,41 @@ tan cerca como lo permiten sus demás restricciones.
 
 ## Copiar
 
-Seleccione primero las curvas.
+- **Espejo**: seleccione las curvas, haga clic en Espejo, y después en la
+  línea respecto a la que se refleja. Cada punto de la copia es simétrico
+  a su punto (un punto sobre la línea se comparte), así la copia sigue
+  cuando cambia las curvas.
+- **Patrón rectangular** y **Patrón circular** abren una ventana pequeña.
+  Con **Geometría** activado, haga clic en las curvas que copiar (un
+  segundo clic quita una curva; las curvas seleccionadas están en ella al
+  principio). Con **Centro** activado, haga clic en el centro de un patrón
+  circular: un punto, un círculo o un arco (su centro), o un lugar vacío
+  (un punto central nuevo). Después defina la **Cantidad** y el
+  **Ángulo** (**Ajustado**: del primer lugar al último, 360° la vuelta
+  entera; **Invertir**: en sentido horario). Un patrón rectangular tiene
+  una cantidad, un espaciado y un ángulo para cada una de sus dos
+  direcciones (**Línea**: haga clic en una línea, y la dirección va a lo
+  largo de ella).
+- Una vista previa muestra las copias en violeta mientras cambia los
+  valores. **Aceptar** o **Intro** crea el patrón en un paso de deshacer,
+  **Aplicar** lo crea y deja la ventana abierta para el siguiente, y
+  **Esc** o **Cancelar** cierra la ventana.
 
-- **Espejo**: haga clic en Espejo, y después en la línea respecto a la que
-  se refleja. Cada punto de la copia es simétrico a su punto (un punto
-  sobre la línea se comparte), así la copia sigue cuando cambia las
-  curvas.
-- **Patrón rectangular**: defina las columnas, las filas y el espaciado en
-  el panel Propiedades, y después haga clic en **Crear patrón**.
-- **Patrón circular**: defina las copias y el ángulo (360° la vuelta
-  entera), y después haga clic en el centro.
-
-Las copias de un patrón tienen las restricciones de las curvas entre
-ellas, pero sus lugares son libres.
+Con **Asociativo** activado (lo predeterminado), las copias quedan unidas
+a las curvas copiadas: cámbielas o arrástrelas, y las copias las siguen
+en su ángulo o espaciado. Recortar, Extender, Dividir, Redondeo y
+Chaflán de una curva copiada van también a las copias; una copia no
+acepta estas ediciones por sí misma. El panel Propiedades lista los patrones:
+**Editar** (también **Editar patrón** en el menú del clic derecho de una
+copia) abre de nuevo la ventana para cambiar la cantidad, el ángulo o el
+espaciado, y **Eliminar patrón** quita las copias. Con Asociativo
+desactivado, las copias son libres: tienen las restricciones de las curvas
+entre ellas, pero no sus lugares.
 
 ## Relajar
 
-Cuando hay restricciones en conflicto (rojo), **Relajar** las quita,
+Cuando hay restricciones en conflicto (rojo, en un boceto de una versión
+anterior), **Relajar** las quita,
 primero las cotas, hasta que no queda conflicto. El mensaje y el panel
 Propiedades listan lo que quitó. Deshacer las devuelve.
 
@@ -385,10 +441,24 @@ bordado. Deshacer quita el cambio y los objetos nuevos en un paso.
   normales.
 - Los comandos de forma no aceptan objetos vinculados. Desvincúlelos
   primero. Los nodos de un objeto vinculado no cambian con Remodelar:
-  cambie el boceto, o use Separar primero.
+  cambie el boceto, o use Separar primero. **Arte > Trazado de borde**
+  acepta objetos vinculados: siguen vinculados, y el borde sigue los
+  cambios del boceto.
 
 ## Arrastrar
 
 Con **Seleccionar**, arrastre un punto o una línea: el boceto se mueve con
 él y las restricciones se siguen cumpliendo. Arrastre el borde de un
-círculo para cambiar su tamaño.
+círculo para cambiar su tamaño. Donde las restricciones no dejan ir más
+lejos la parte, se detiene en el borde, tan cerca del puntero como lo
+permiten, y el mensaje lo dice. Arrastrar no da la vuelta a la forma: un
+redondeo se queda en su esquina, y un triángulo no se convierte en su
+imagen simétrica.
+
+Una forma con pocas restricciones mantiene su figura mientras la
+arrastra: las partes cerca del puntero se mueven, y las partes más
+lejanas se quedan donde están tanto como lo permiten las restricciones.
+Una esquina de un rectángulo mueve sus dos lados y los otros dos se
+quedan; un polígono gira y crece alrededor de su centro; una ranura
+mantiene su anchura. Así puede llevar una forma cerca del tamaño que
+quiere, y después añadir las cotas.

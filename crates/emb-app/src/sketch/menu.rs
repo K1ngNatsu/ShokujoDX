@@ -129,7 +129,7 @@ fn sketch_menu(ui: &mut egui::Ui, st: &mut AppState) {
     }
     // The edits of one curve, at the place of the click.
     if let [c] = curves.as_slice() {
-        if ui.button(tr("Trim")).clicked() {
+        if ui.button(crate::i18n::tr_as(crate::i18n::TRIM_CURVE, "Trim")).clicked() {
             st.edit_click(SketchTool::Trim, at, tol);
         }
         if ui.button(tr("Split")).clicked() {
@@ -208,6 +208,16 @@ fn sketch_menu(ui: &mut egui::Ui, st: &mut AppState) {
         }
         if ui.button(tr("Circular Pattern")).clicked() {
             st.set_sketch_tool(SketchTool::CircularPattern);
+        }
+        // The pattern of the clicked curve (ADR 0231).
+        if let Some(i) = curves.first().and_then(|c| s.pattern_of(*c)) {
+            ui.separator();
+            if ui.button(tr("Edit Pattern")).clicked() {
+                st.edit_sketch_pattern(i);
+            }
+            if ui.button(tr("Delete Pattern")).clicked() {
+                st.delete_sketch_pattern(i);
+            }
         }
     }
     if sel.iter().any(|p| matches!(p, Pick::Point(_))) && ui.button(tr("Center Point")).clicked() {

@@ -92,7 +92,10 @@ impl AppState {
     }
 
     /// Changes the open sketch and solves it: one undo step (with `merge`,
-    /// the changes of one drag are one step).
+    /// the changes of one drag are one step). A change that does not
+    /// solve is refused (ADR 0225): the sketch does not change, the
+    /// history gets no step, the message says why, and the result is
+    /// `None`.
     pub fn edit_sketch<R>(
         &mut self,
         label: &str,
@@ -100,18 +103,19 @@ impl AppState {
         f: impl FnOnce(&mut Sketch) -> R,
     ) -> Option<R> {
         let id = self.sketch.as_ref()?.object;
-        self.sketch_of(id)?;
-        let mut out = None;
+        let before = self.sketch_of(id)?.sketch().clone();
+        let mut work = before.clone();
+        let out = f(&mut work);
+        if let Err(why) = work.solve_change(&before) {
+            self.refuse_sketch_change(&why);
+            return None;
+        }
         let mut lost = 0;
         let run = |d: &mut emb_model::Design| {
             if let Some(o) = d.object_mut(id)
                 && let ObjectKind::Sketch(s) = &mut o.kind
             {
-                out = Some(s.edit(|sk| {
-                    let r = f(sk);
-                    sk.solve();
-                    r
-                }));
+                s.edit(|sk| *sk = work);
             }
             // The objects made from the sketch follow it (ADR 0076).
             lost = d.refresh_sketch_links(id);
@@ -121,7 +125,73 @@ impl AppState {
             None => self.doc.edit(label, run),
         }
         self.warn_lost(lost);
-        out
+        Some(out)
+    }
+
+    /// The message of a change of the sketch that the program refused
+    /// (ADR 0225).
+    pub(super) fn refuse_sketch_change(&mut self, why: &emb_sketch::Refusal) {
+        self.message = refusal_text(self.settings.units, why);
+        // The constraints of the sketch that the refused change conflicts
+        // with show red until the next change (ADR 0226).
+        let ids: Vec<ConstraintId> = match why {
+            emb_sketch::Refusal::Conflict(list) => list.iter().map(|(id, _)| *id).collect(),
+            emb_sketch::Refusal::ConflictsWith { new, with } => {
+                with.iter().chain(new.iter()).map(|(id, _)| *id).collect()
+            }
+            emb_sketch::Refusal::Fold(list) => list.iter().map(|(id, _)| *id).collect(),
+            emb_sketch::Refusal::Collapse(_) => Vec::new(),
+        };
+        let state = self.doc.state_id();
+        if let Some(e) = &mut self.sketch {
+            e.refused = Some((state, ids));
+        }
+    }
+
+    /// The constraints of the open sketch that the last refused change
+    /// conflicts with, until the next change of the design.
+    pub fn refused_constraints(&self) -> Vec<ConstraintId> {
+        match self.sketch.as_ref().and_then(|e| e.refused.as_ref()) {
+            Some((state, ids)) if *state == self.doc.state_id() => ids.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The constraints that constraint `id` repeats (it is gray), for the
+    /// sketch as it is now (ADR 0226).
+    pub fn sketch_repeats(&mut self, id: ConstraintId) -> Vec<ConstraintId> {
+        let state = self.doc.state_id();
+        if let Some((s, map)) = self.sketch.as_ref().and_then(|e| e.repeats.as_ref())
+            && *s == state
+            && let Some(v) = map.get(&id)
+        {
+            return v.clone();
+        }
+        let Some(sk) = self.sketch_obj().map(|o| o.sketch().clone()) else {
+            return Vec::new();
+        };
+        let found = sk.repeats(id);
+        if let Some(e) = &mut self.sketch {
+            if e.repeats.as_ref().is_none_or(|(s, _)| *s != state) {
+                e.repeats = Some((state, Default::default()));
+            }
+            if let Some((_, map)) = &mut e.repeats {
+                map.insert(id, found.clone());
+            }
+        }
+        found
+    }
+
+    /// The text that names what constraint `id` repeats.
+    pub(super) fn repeats_text(&mut self, id: ConstraintId) -> Option<String> {
+        let ids = self.sketch_repeats(id);
+        let sk = self.sketch_obj()?.sketch();
+        let names: Vec<String> = ids
+            .iter()
+            .filter_map(|c| sk.constraint(*c))
+            .map(|c| constraint_text(self.settings.units, c))
+            .collect();
+        (!names.is_empty()).then(|| fill("It repeats: {}.", &[&names.join(", ")]))
     }
 
     /// The message after a change of the sketch that took the region or
@@ -138,12 +208,28 @@ impl AppState {
     /// The analysis of the open sketch (made again when it changes).
     pub fn sketch_analysis(&mut self) -> Option<Analysis> {
         let state = self.doc.state_id();
+        // The red of a refused change ends at the next change of the
+        // design (an undo back to that state does not bring it back).
+        if let Some(e) = &mut self.sketch
+            && e.refused.as_ref().is_some_and(|(s, _)| *s != state)
+        {
+            e.refused = None;
+        }
         if let Some((s, a)) = self.sketch.as_ref().and_then(|e| e.analysis.clone())
             && s == state
         {
             return Some(a);
         }
-        let a = self.sketch_obj()?.sketch().analyze();
+        let sk = self.sketch_obj()?.sketch();
+        let mut a = sk.analyze();
+        // The sketch is as its last solve left it: a constraint that is
+        // not true is in conflict, also where its row adds rank (a sketch
+        // of an older file; ADR 0225).
+        for id in sk.untrue() {
+            if !a.conflicting.contains(&id) {
+                a.conflicting.push(id);
+            }
+        }
         if let Some(e) = &mut self.sketch {
             e.analysis = Some((state, a.clone()));
         }
@@ -186,8 +272,14 @@ impl AppState {
                 self.offset_curves(&curves);
                 return;
             }
-            SketchTool::Mirror | SketchTool::CircularPattern if curves.is_empty() => {
+            SketchTool::Mirror if curves.is_empty() => {
                 self.message = tr("Select the curves to copy first.").into();
+                return;
+            }
+            // The pattern window (ADR 0231).
+            SketchTool::RectPattern | SketchTool::CircularPattern => {
+                self.sketch_clear_work();
+                self.open_pattern(tool == SketchTool::CircularPattern, curves);
                 return;
             }
             t if t.is_transform() && sel.iter().all(|p| matches!(p, Pick::Constraint(_))) => {
@@ -200,7 +292,14 @@ impl AppState {
             e.tool = tool;
             e.clicks.clear();
             e.picks.clear();
-            if matches!(tool, SketchTool::Mirror | SketchTool::CircularPattern) || tool.is_transform() {
+            e.pattern = None;
+            // A drag of the tool before ends (Space can change the tool
+            // during a drag).
+            e.drag = None;
+            e.boxsel = None;
+            e.label_drag = None;
+            e.arc_drag = None;
+            if tool == SketchTool::Mirror || tool.is_transform() {
                 e.source = curves;
                 e.source_points = sel
                     .iter()
@@ -217,6 +316,10 @@ impl AppState {
     /// Select, clears the selection.
     pub fn sketch_escape(&mut self) {
         self.sketch_clear_work();
+        if self.sketch.as_ref().is_some_and(|e| e.pattern.is_some()) {
+            self.close_pattern();
+            return;
+        }
         let Some(e) = &mut self.sketch else { return };
         if e.tool != SketchTool::Select {
             e.tool = SketchTool::Select;
@@ -414,8 +517,7 @@ impl AppState {
                 tr("Click a curve: it and the curves joined to it get a copy at the distance of the Properties panel.")
             }
             SketchTool::Mirror => tr("Click the line to mirror about."),
-            SketchTool::RectPattern => tr("Select the curves, set the columns and rows, then click Make Pattern."),
-            SketchTool::CircularPattern => tr("Click the center of the pattern."),
+            SketchTool::RectPattern | SketchTool::CircularPattern => self.pattern_prompt(),
             SketchTool::Move | SketchTool::Copy if clicks == 0 => tr("Click the base point."),
             SketchTool::Move | SketchTool::Copy => tr("Click where the base point goes."),
             SketchTool::Rotate => tr("Click the center of the turn."),
@@ -451,6 +553,16 @@ impl AppState {
             tr("fully constrained").to_string()
         } else {
             fill("{} free motions", &[&a.free])
+        };
+        // A tangent whose touch point is not on its arc (ADR 0227).
+        let off = self.sketch_obj()?.sketch().off_arc_tangents().len();
+        let state = if off > 0 {
+            format!(
+                "{state} · {}",
+                fill("{} tangents touch the circle of an arc, not the arc (violet)", &[&off])
+            )
+        } else {
+            state
         };
         Some((prompt, state))
     }

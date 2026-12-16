@@ -10,6 +10,65 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
+## Version 0.8.2
+
+**Sketches that stay whole.** A change that the constraints of a sketch
+do not let it have changes nothing: the sketch stays as it was, and the
+message names the constraints that cannot all be true with the change.
+Before, such a change could leave the sketch half solved, make a line a
+point or move a part far away. A new value of a dimension keeps the
+shape on its side: a triangle or a fillet does not turn over, and a
+value that only turns the shape over is refused. A drag stops where the
+constraints do not let the points go further, and does not jump to
+another shape. A part that can turn is shown free also at the end of
+its turn (before, a line at that place was shown fixed).
+
+**Drags that keep the shape.** A drag of a corner of a rectangle with
+few constraints moves its two sides, and the far sides stay where they
+are: the rectangle does not turn and get thin. Lines keep their
+direction, and circles and arcs keep their center and radius, as far as
+the drag lets them.
+
+**Patterns that follow.** **Rectangular Pattern** and **Circular
+Pattern** open a window: click the curves to copy and the center (or a
+line for a direction) on the canvas, set the count, the angle or the
+spacing, and see the copies in purple before you click **OK**. With
+**Associative** on, the copies follow the curves that you copied: change
+or drag them, and the copies follow. Trim, Extend, Split, Fillet and
+Chamfer of a copied curve go into the copies too. **Edit Pattern** in
+the right-click menu of a copy (or **Edit** in the Properties panel)
+changes the count, the angle or the spacing later, and **Delete
+Pattern** removes the copies. A pattern whose copies are on top of each other is refused.
+
+**Keys and boxes in sketch mode.** In sketch mode, a letter chooses a
+command of the Sketch tab: **L** Line, **R** Rectangle, **C** Circle,
+**D** Dimension, **T** Trim and more (the tooltip of a button shows its
+key). **Sketch Keys** (Constrain panel) gives each command the letter or
+digit that you want. A box dragged to the left (green and dashed) also
+selects the parts that it touches, as out of sketch mode.
+
+**Border traces that follow.** **Artwork > Border Trace** takes objects
+made from a sketch and linked shapes, and the border follows a change of
+the dimensions of the sketch and a node edit at once. When another
+object comes under the border (you move it, change its shape or put it
+before the traced objects in the sew order), the trace cuts it at once.
+A border that you move in the sew order stays there, and a column
+border that you change to a run and back to a column gets its column
+settings back. A linked shape (Flatten, Divide and Remove overlaps with
+**Keep linked**) follows a change of the sew order.
+
+**Faster.** Sketches solve about two and a half times faster, so the
+drags of large sketches are smoother. A refused change of a large sketch
+takes less than half a second (up to two seconds before).
+
+**Fixes.** When a border trace or a linked shape was made again, a
+piece or a border that you deleted came back, an object all under the
+cut came back on top of the design, and the pieces lost their group,
+name and lock. Now they stay as you left them, and the border keeps the
+thread and the lock that you gave it. **Trim** in a sketch no longer
+leaves a line of almost no length where it cuts very near the end of a
+line.
+
 ## Version 0.8.1
 
 **Make the letters of a logo again.** Lettering from shapes keeps the

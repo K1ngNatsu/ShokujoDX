@@ -477,7 +477,8 @@ impl AppState {
     /// per subpath, fills per separate area (with their holes).
     pub fn break_apart(&mut self) {
         // Objects made from a sketch follow it until Break Apart frees them
-        // (v0.3 plan, Stage 4); other links still refuse.
+        // (v0.3 plan, Stage 4); other links still refuse, also for an object
+        // made from a sketch with a border trace (ADR 0234).
         let design = self.doc.design();
         let freed: Vec<u32> = design
             .sketch_links
@@ -488,7 +489,7 @@ impl AppState {
         let other_links: Vec<ObjectId> = self
             .sel()
             .into_iter()
-            .filter(|id| design.sketch_link_of(*id).is_none())
+            .filter(|id| design.link_of(*id).is_some() || design.trace_of(*id).is_some())
             .collect();
         if self.refuse_linked(&other_links) {
             return;

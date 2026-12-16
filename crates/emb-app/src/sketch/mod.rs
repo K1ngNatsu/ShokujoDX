@@ -19,8 +19,9 @@
 //! of the mode, `AppState::edit_sketch`, the tools), `edits` (the edit
 //! tools and the changes of the selection), `constraints` (the constraint
 //! commands and the dimensions), `embroidery` (regions and curves to
-//! embroidery), `params` (the Parameters window), `make` (the geometry of
-//! a draw tool), `input` (keys, picks, clicks and drags), `menu` (the
+//! embroidery), `params` (the Parameters window), `pattern` (the pattern
+//! window, ADR 0231), `keys` (the keys of sketch mode, ADR 0232), `make`
+//! (the geometry of a draw tool), `input` (keys, picks, clicks and drags), `menu` (the
 //! right-click menu), `labels` and `paint` (the drawing on the canvas) and
 //! `panel` (the Properties panel). They see each other through
 //! `use super::*`; an item that more than one file uses is `pub(super)`.
@@ -42,12 +43,14 @@ mod constraints;
 mod edits;
 mod embroidery;
 mod input;
+pub mod keys;
 mod labels;
 mod make;
 mod menu;
 mod paint;
 mod panel;
 mod params;
+mod pattern;
 mod state;
 #[cfg(test)]
 mod tests;
@@ -60,6 +63,7 @@ use menu::*;
 pub use paint::*;
 pub use panel::*;
 pub use params::*;
+pub use pattern::*;
 
 /// A tool of sketch mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -302,6 +306,37 @@ impl Default for EditValues {
     }
 }
 
+/// The message of a change of the sketch that the program refused
+/// (ADR 0225).
+pub(super) fn refusal_text(units: crate::workspace::Units, why: &emb_sketch::Refusal) -> String {
+    let names = |list: &[(ConstraintId, Constraint)]| {
+        let mut names: Vec<String> = list.iter().take(6).map(|(_, c)| constraint_text(units, c)).collect();
+        if list.len() > 6 {
+            names.push(fill("{} more", &[&(list.len() - 6)]));
+        }
+        names.join(", ")
+    };
+    match why {
+        emb_sketch::Refusal::Conflict(list) => fill(
+            "Not changed: these constraints cannot all be true: {}.",
+            &[&names(list)],
+        ),
+        emb_sketch::Refusal::ConflictsWith { new, with } => {
+            fill("Not changed: {} cannot be true with {}.", &[&names(new), &names(with)])
+        }
+        emb_sketch::Refusal::Collapse(emb_sketch::Collapse::Shrunk(_)) => {
+            tr("Not changed: the constraints would make a curve a point.").to_string()
+        }
+        emb_sketch::Refusal::Collapse(emb_sketch::Collapse::Flung) => {
+            tr("Not changed: the constraints have no solution near this shape.").to_string()
+        }
+        emb_sketch::Refusal::Fold(list) => fill(
+            "Not changed: the new value turns the shape over at {}.",
+            &[&names(list)],
+        ),
+    }
+}
+
 /// The text of a refused edit, for the message line.
 fn edit_message(e: &EditError) -> String {
     match e {
@@ -392,9 +427,20 @@ pub struct SketchEdit {
     /// tolerance in mm.
     menu_at: Option<(Point, f64)>,
     analysis: Option<(u64, Analysis)>,
+    /// The constraints that a refused change conflicts with, and the state
+    /// of the design when it was refused: they show red until the next
+    /// change (ADR 0226).
+    refused: Option<(u64, Vec<ConstraintId>)>,
+    /// What each repeated constraint repeats, for the state of the design
+    /// (ADR 0226).
+    repeats: Option<(u64, std::collections::BTreeMap<ConstraintId, Vec<ConstraintId>>)>,
     tab_before: RibbonTab,
     /// The Parameters window (ADR 0078).
     pub params: ParamsUi,
+    /// The pattern window, while it is open (ADR 0231).
+    pub pattern: Option<PatternUi>,
+    /// The Sketch Keys window (ADR 0232).
+    pub keys: keys::KeysUi,
 }
 
 /// The state of the Parameters window: the texts that the user types.
@@ -451,8 +497,12 @@ impl SketchEdit {
             reference: None,
             menu_at: None,
             analysis: None,
+            refused: None,
+            repeats: None,
             tab_before,
             params: ParamsUi::default(),
+            pattern: None,
+            keys: keys::KeysUi::default(),
         }
     }
 

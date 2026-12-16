@@ -1,6 +1,6 @@
 # Open work
 
-Date: 2026-12-14 (made current by the audit of the work after v0.8.0) · Status:
+Date: 2026-12-15 (made current by the audit of the work after v0.8.1) · Status:
 Reference. One list of the work that is not finished: from the roadmap,
 the plans of the phases, the audits and the inventory
 (`docs/design/feature-inventory.md`). Work that is done is not in this
@@ -12,13 +12,19 @@ audits). The owner selects the work. Each audit makes this list current.
 The program is done in software for phases P1 to P14, P16, P17 (not
 Milestone 3), P18 and P20 to P24, for Part 2 of P19 (the tutorials and
 lessons) and for touch in the desktop program (ADR 0186). All of it is
-in the release v0.8.0 (2026-12-11): P24 (the reports of 2026-12-09) with
-its audit, and the work after it (Border Trace, picture tools on logos,
-travel; ADR 0192 to 0214) with its audit. The work after v0.8.0 (Make
-Letters Again, lettering from shapes for agents and for Japanese text,
-the File menu on a narrow screen, the spacing of satin columns at close
-rungs and the sew order of letters; ADR 0183 amendment, 0215 to 0222)
-with its audit is on the main branch, not yet in a release.
+in the release v0.8.1 (2026-12-14): P24 (the reports of 2026-12-09) and
+the work after it (Border Trace, picture tools on logos, travel; ADR 0192
+to 0214), each with its audit, were in v0.8.0 (2026-12-11), and the work
+after v0.8.0 (Make Letters Again, lettering from shapes for agents and
+for Japanese text, the File menu on a narrow screen, the spacing of
+satin columns at close rungs and the sew order of letters; ADR 0183
+amendment, 0215 to 0222) with its audit is in v0.8.1. The work after
+v0.8.1 is on the main branch, not yet in a release: the robustness pass
+of the sketch engine (ADR 0224 to 0229,
+`docs/design/sketch-robustness-plan.md`), drags that keep the far parts,
+patterns that keep their copies, the keys of sketch mode and crossing
+boxes (ADR 0230 to 0233), and border traces and linked shapes that
+follow each edit (ADR 0234), with its audit (2026-12-15).
 
 What is open is mostly proof: the checks of the owner, tests with users,
 and tests on other machines and systems. The owner checks the stitches
@@ -97,7 +103,7 @@ tests below are still open.
 | Lettering of more than one line in a font: each line sews from its left end, so after a line the needle goes back across the design. A letter of one column sews the nearer way (ADR 0220), and the lines of lettering from shapes go back and forth (ADR 0221); a line of a font from the right needs the letters routed for that way (the font files have the routes from left to right) | Done for lettering from shapes; not made for fonts | ADR 0220, 0221 |
 | Picture to Design: a word of one or two letters with no line of text of its color is not lettering (a monogram alone) | Not made: two hair strands of a drawing pass the same tests; the word sews as satins or a fill. Joined script is not lettering either, but it sews as routed columns of Convert to Satin, the same steps (ADR 0194) | ADR 0203 |
 | Picture to Design: trims between the pieces of one color in a busy drawing (anime drawing of the testers: 77 of 93 trims, now that its line art sews as one network, ADR 0213, and a run of the route of a satin area can go along the edge of a sewn column, ADR 0214). Of the 67 trims between two areas of one color, only 3 have another area that could start within the trim distance of where the needle stops: an order of the areas does not help (a nearest-neighbor order of the areas gave 119 trims). Inside the routes of the satin areas, 11 of the 25 links that were trims have no way under the columns that sew later or along the edges of the sewn columns either (a wider beam search of the order gave at most 3 fewer in an area). A color order for hidden travel gave 124 of 130 trims with the look kept; fewer only where details or letters are not on top any more. Measured again with the tatami travel of ADR 0210: the order of the trial gives 81 of 93 trims only because the skin sews last and the eyes, the mouth and the shades of the face are holes in it; with each detail kept on top, 92 of 93 (on the other tester pictures, at most one trim fewer) | Not adopted (a trial on the branch `trial/travel-order`). A Finish check that compares the plan of another order is not made: one trim fewer is not worth a second stitch step (about 5 s on the drawing). No next idea: the other trims have no hidden way in the picture; fewer small areas or less detail (the Finish check of many trims) give fewer trims. Measured on 2026-12-11 | ADR 0082, 0199, 0208, 0209, 0213, 0214 |
-| Browser version, step 2: the web version for computers | Not started. Step 1 (a trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.8.1, about 55 MB to download) | P15 in the roadmap, `docs/design/p15-trial-report.md` on the branch |
+| Browser version, step 2: the web version for computers | Not started. Step 1 (a trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.8.2, about 55 MB to download) | P15 in the roadmap, `docs/design/p15-trial-report.md` on the branch |
 | A smaller download: a help package, or the browser version loads the embroidery fonts and the help pictures when it first needs them; help pictures with a palette of their colors (0.7 MB less) | Not made. Measured on 2026-11-27: link-time optimization is not worth its build time (5 % smaller with fat LTO, builds three times slower) | ADR 0162 |
 | A bundled Ink/Stitch font | Needs a font with a license that permits it (the owner chose a test only) | P18 Milestone 6 |
 | Send to the Brother Skitch PP1 over Bluetooth (see "Ideas from zigzag" below) | Only when a tester has a Skitch | — |
@@ -237,6 +243,56 @@ the roadmap.
   is left out where the middle line of its column goes over it (two
   columns that cross): it is under the top stitches of its own column
   there (ADR 0222).
+
+### The sketch robustness pass (2026-12-14)
+
+- A point at the foot of a perpendicular, where the constraints allow
+  one place only (case d of `docs/design/sketch-robustness-plan.md`),
+  is a single solution at a turning point: the analysis gives 1 free
+  motion and calls the distance repeated (ADR 0228).
+- The conflict set of a large conflict takes one solve for each of its
+  parts: about 130 ms for a chain of 32 lengths (ADR 0226). A group
+  with more than 64 candidates gets the constraints that are not true,
+  not the smallest set.
+- The "Ported code" part of `data/licenses/THIRD-PARTY.txt` names
+  SolidCraft only; the ports from pyembroidery and Ink/Stitch name their
+  sources in their headers.
+- A refused change is the slowest: the solves, the sub-steps of a value
+  (ADR 0227) and the search for the conflict set (ADR 0226) all fail
+  first. In the probe of 2026-12-15 after ADR 0235 (sketches of up to
+  about 40 curves, a computer with 32 processors), a refusal took up to
+  0.4 s (2.0 s before); with one processor the search takes about two
+  times longer. A solve far from its solution takes 250 to 430 Newton
+  steps (the line search cuts its long steps); a change of the steps
+  needs its own measure (ADR 0235).
+- The analysis can show a point fixed that a drag of less than 1 mm
+  moves, in a sketch that is almost singular: the rank test (10⁻⁷ of
+  the length of a row) counts a very small singular value as rank, and
+  a second exact solution is near (435 in 1,000 seeds of the probe; ADR
+  0228, audit). A looser test changes the colors of all sketches: it
+  needs its own measure.
+- A drag that takes a line through almost no length (its ends pass each
+  other) keeps the line as the same line turned round (ADR 0229). The
+  halfway check of a drag is not made where a line has no length
+  halfway.
+- Patterns (ADR 0231, audit): the ties do not copy the Coincident
+  constraints of the source; a large pattern (400 places of 20 curves)
+  takes long to make once, as each new id looks through the sketch
+  (`take_id`).
+
+### Links that follow each edit (2026-12-15)
+
+- A border trace does not cut linked objects under its traced objects
+  (objects made from a sketch, pieces of linked shapes): it skips them,
+  so its border or gap lies over them (ADR 0234). To cut them, the trace
+  must write into the record of the other link.
+- The outlines of Offsets are plain objects: they do not follow a change
+  of their objects.
+- A traced object with no area leaves its trace with no border until
+  the area comes back (ADR 0234).
+- A change of the shape of a piece by hand does not stay: the next make
+  of its record makes the piece again from its original (ADR 0026). The
+  probe of random edits finds only this (and an undo to such a design).
 
 ## 6. Not planned
 

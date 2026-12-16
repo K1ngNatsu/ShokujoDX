@@ -10,6 +10,70 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
+## Versión 0.8.2
+
+**Bocetos que quedan enteros.** Un cambio que las restricciones de un
+boceto no le permiten no cambia nada: el boceto queda como estaba, y el
+mensaje nombra las restricciones que no pueden cumplirse todas con el
+cambio. Antes, un cambio así podía dejar el boceto resuelto a medias,
+hacer de una línea un punto o llevar una parte muy lejos. Un nuevo
+valor de una cota mantiene la forma en su lado: un triángulo o un
+redondeo no se da la vuelta, y un valor que solo da la vuelta a la forma
+se rechaza. Un arrastre se detiene donde las restricciones no dejan ir
+más lejos a los puntos, y no salta a otra forma. Una parte que puede
+girar se muestra libre también al final de su giro (antes, una línea en
+ese lugar se mostraba fija).
+
+**Arrastres que mantienen la forma.** Arrastrar una esquina de un
+rectángulo con pocas restricciones mueve sus dos lados, y los lados
+lejanos se quedan donde están: el rectángulo no gira ni se vuelve
+delgado. Las líneas mantienen su dirección, y los círculos y los arcos
+mantienen su centro y su radio, mientras el arrastre lo permita.
+
+**Patrones que siguen.** **Patrón rectangular** y **Patrón circular**
+abren una ventana: haga clic en el lienzo en las curvas que va a copiar y
+en el centro (o en una línea para una dirección), ajuste la cantidad, el
+ángulo o el espaciado, y vea las copias en morado antes de hacer clic en
+**Aceptar**. Con **Asociativo** activado, las copias siguen a las curvas
+copiadas: cámbielas o arrástrelas, y las copias las siguen. Recortar,
+Extender, Dividir, Redondeo y Chaflán de una curva copiada van también a
+las copias. **Editar patrón** en el menú del clic derecho de una copia
+(o **Editar** en el panel Propiedades) cambia después la cantidad, el ángulo o el
+espaciado, y **Eliminar patrón** quita las copias. Un patrón cuyas
+copias quedan unas encima de otras se rechaza.
+
+**Teclas y cuadros en el modo boceto.** En el modo boceto, una letra
+elige un comando de la pestaña Boceto: **L** Línea, **R** Rectángulo,
+**C** Círculo, **D** Cota, **T** Recortar y más (la información sobre
+herramientas de un botón muestra su tecla). **Teclas de boceto** (panel
+Restringir) da a cada comando la letra o la cifra que usted quiera. Un
+cuadro arrastrado hacia la izquierda (verde y discontinuo) también
+selecciona las partes que toca, como fuera del modo boceto.
+
+**Trazados de borde que siguen.** **Arte > Trazado de borde** acepta
+objetos hechos de un boceto y formas vinculadas, y el borde sigue
+enseguida un cambio de las cotas del boceto y una edición de nodos.
+Cuando otro objeto queda bajo el borde (lo mueve, cambia su forma o lo
+pone antes de los objetos trazados en el orden de bordado), el trazado
+lo corta enseguida. Un borde que mueve en el orden de bordado se queda
+allí, y un borde de columna que cambia a una recta y de nuevo a una
+columna recupera sus ajustes de columna. Una forma vinculada (Aplanar,
+Dividir y Quitar superposiciones con **Mantener vinculado**) sigue un
+cambio del orden de bordado.
+
+**Más rápido.** Los bocetos se resuelven unas dos veces y media más
+rápido, así que los arrastres de bocetos grandes son más suaves. Un
+cambio rechazado de un boceto grande tarda menos de medio segundo
+(antes, hasta dos segundos).
+
+**Correcciones.** Cuando un trazado de borde o una forma vinculada se
+hacía de nuevo, volvía una pieza o un borde que usted había borrado, un
+objeto que estaba todo bajo el corte volvía encima del diseño, y las
+piezas perdían su grupo, su nombre y su bloqueo. Ahora se quedan como
+usted las dejó, y el borde conserva el hilo y el bloqueo que usted le
+dio. **Recortar** en un boceto ya no deja una línea de casi ninguna
+longitud donde corta muy cerca del extremo de una línea.
+
 ## Versión 0.8.1
 
 **Hacer de nuevo las letras de un logotipo.** Las letras desde formas

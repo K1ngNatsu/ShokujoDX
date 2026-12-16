@@ -22,6 +22,10 @@ pub(crate) struct Layout {
     pub vars: Vec<Var>,
     point: BTreeMap<PointId, usize>,
     radius: BTreeMap<CurveId, usize>,
+    /// The lines that the move of a drag turns round (its direction goes
+    /// back): a circle that touches one keeps its side of the line as it
+    /// was, not its side along the direction (ADR 0229).
+    pub flip: std::collections::BTreeSet<CurveId>,
 }
 
 impl Layout {
@@ -31,6 +35,7 @@ impl Layout {
             vars: Vec::new(),
             point: BTreeMap::new(),
             radius: BTreeMap::new(),
+            flip: Default::default(),
         };
         for p in &s.points {
             l.point.insert(p.id, l.x.len());
@@ -50,6 +55,11 @@ impl Layout {
     /// The index of the x of point `p` (y is the next one).
     pub fn point(&self, p: PointId) -> Option<usize> {
         self.point.get(&p).copied()
+    }
+
+    /// The index of the radius of circle or arc `c`.
+    pub fn radius_var(&self, c: CurveId) -> Option<usize> {
+        self.radius.get(&c).copied()
     }
 
     /// Writes the variables `x` back to the sketch. A radius stays positive.
@@ -330,26 +340,35 @@ pub(crate) fn equations(s: &Sketch, l: &Layout) -> Vec<Equation> {
                 (Some(ln), _, _, Some(r)) | (_, Some(ln), Some(r), _) => {
                     let mut vars = [pv(ln.0), pv(ln.1), pv(r.0)].concat();
                     vars.push(r.1);
+                    // The center keeps the side of the line that it has at
+                    // the start of the solve (ADR 0227): no flip, and the
+                    // equation is smooth where the center crosses the line.
+                    let side = |x: &[f64]| ln.dir(x).cross(pt(x, r.0) - pt(x, ln.0));
+                    let turned = l.flip.contains(&if line(a).is_some() { a } else { b });
+                    let sign = if (side(&l.x) < 0.0) != turned { -1.0 } else { 1.0 };
                     push(
                         o,
                         vars,
                         Box::new(move |x| {
                             let d = ln.dir(x);
                             let len = d.length().max(TINY);
-                            (d.cross(pt(x, r.0) - pt(x, ln.0)) / len).abs() - x[r.1]
+                            sign * d.cross(pt(x, r.0) - pt(x, ln.0)) / len - x[r.1]
                         }),
                     );
                 }
                 (_, _, Some(ra), Some(rb)) => {
                     let mut vars = [pv(ra.0), pv(rb.0)].concat();
                     vars.extend([ra.1, rb.1]);
+                    // Which of two nested circles is inside stays as it is
+                    // at the start of the solve (ADR 0227).
+                    let order = if l.x[ra.1] < l.x[rb.1] { -1.0 } else { 1.0 };
                     push(
                         o,
                         vars,
                         Box::new(move |x| {
                             let d = pt(x, ra.0).distance(pt(x, rb.0));
                             if inside {
-                                d - (x[ra.1] - x[rb.1]).abs()
+                                d - order * (x[ra.1] - x[rb.1])
                             } else {
                                 d - (x[ra.1] + x[rb.1])
                             }
@@ -435,6 +454,28 @@ pub(crate) fn equations(s: &Sketch, l: &Layout) -> Vec<Equation> {
                     }),
                 );
             }
+            Constraint::Rotated { a, b, center, deg } => {
+                let (Some(a), Some(b), Some(c)) = (p(a), p(b), p(center)) else {
+                    continue;
+                };
+                let (sn, cs) = math::sin_cos_deg(deg);
+                let vars = [pv(a), pv(b), pv(c)].concat();
+                push(
+                    o,
+                    vars.clone(),
+                    Box::new(move |x| x[b] - x[c] - ((x[a] - x[c]) * cs - (x[a + 1] - x[c + 1]) * sn)),
+                );
+                push(
+                    o,
+                    vars,
+                    Box::new(move |x| x[b + 1] - x[c + 1] - ((x[a] - x[c]) * sn + (x[a + 1] - x[c + 1]) * cs)),
+                );
+            }
+            Constraint::Shifted { a, b, dx, dy } => {
+                let (Some(a), Some(b)) = (p(a), p(b)) else { continue };
+                push(o, vec![a, b], Box::new(move |x| x[b] - x[a] - dx));
+                push(o, vec![a + 1, b + 1], Box::new(move |x| x[b + 1] - x[a + 1] - dy));
+            }
             Constraint::Fix { point, at } => {
                 let Some(q) = p(point) else { continue };
                 push(o, vec![q], Box::new(move |x| x[q] - at.x));
@@ -506,17 +547,23 @@ pub(crate) fn equations(s: &Sketch, l: &Layout) -> Vec<Equation> {
                 };
                 let mut vars = [pv(r.0), pv(sv), pv(ev)].concat();
                 vars.push(r.1);
+                let start_sweep = {
+                    let c = pt(&l.x, r.0);
+                    let (u, v) = (pt(&l.x, sv) - c, pt(&l.x, ev) - c);
+                    let t = math::atan2(u.cross(v), u.dot(v));
+                    if t <= 0.0 { t + std::f64::consts::TAU } else { t }
+                };
                 push(
                     o,
                     vars,
                     Box::new(move |x| {
                         let c = pt(x, r.0);
                         let (u, v) = (pt(x, sv) - c, pt(x, ev) - c);
-                        let mut sweep = math::atan2(u.cross(v), u.dot(v));
-                        if sweep <= 0.0 {
-                            sweep += std::f64::consts::TAU;
-                        }
-                        x[r.1] * sweep - mm
+                        // The sweep nearest to the sweep at the start of
+                        // the solve (ADR 0227): no jump at 0° and 360°.
+                        let raw = math::atan2(u.cross(v), u.dot(v));
+                        let turns = ((start_sweep - raw) / std::f64::consts::TAU).round();
+                        x[r.1] * (raw + turns * std::f64::consts::TAU) - mm
                     }),
                 );
             }

@@ -38,6 +38,13 @@ section links to it. The section has:
   check (ADR 0109), on the choice of the user; the GitHub privacy
   statement applies to it.
 
+Since 2026-12-14 (ADR 0223) the section says first that the Windows
+files have no signature, and the sentence "Free code signing provided by
+SignPath.io, certificate by SignPath Foundation" follows "When the
+Foundation accepts the project". Before the next application, check that
+the Foundation accepts this order; if not, put the sentence first again
+for the application, and keep the state of the files next to it.
+
 The terms also ask for the term "Code signing policy" on the download
 and release pages: the notes of each release end with a link to the
 section (the notes of v0.6.0 got it on 2026-11-27, before the

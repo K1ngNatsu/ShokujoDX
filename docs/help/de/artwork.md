@@ -130,9 +130,10 @@ Die Optionen des Bereichs:
 - **Originale behalten**: Die ausgewählten Objekte bleiben; das Ergebnis
   kommt danach.
 - **Verknüpft lassen**: Abflachen, Teilen und Überlappungen entfernen
-  schneiden neu, wenn sich ihre Objekte bewegen. **Verknüpfung lösen**
-  beendet die Verknüpfungen der Auswahl; die Objekte bleiben, wie sie
-  sind.
+  schneiden neu, wenn sich ihre Objekte bewegen und wenn ein schneidendes
+  Objekt seine Form ändert (zum Beispiel mit Umformen). **Verknüpfung
+  lösen** beendet die Verknüpfungen der Auswahl; die Objekte bleiben, wie
+  sie sind.
 - **Überlappung**: wie weit ein geschnittenes Stück unter die Form geht,
   die es geschnitten hat, damit zwischen den Stücken kein Stoff zu sehen
   ist. Überlappungen entfernen und das Messer benutzen sie auch.
@@ -171,9 +172,17 @@ drehen sich nach und nach, sodass die Dichte um die Ecke fast gleich
 bleibt. Eine Bucht, die schmaler als der Rand ist, wird gefüllt, und die
 äußere Kante läuft dort zu einer Spitze zusammen.
 
-Die Kontur bleibt verknüpft: Sie wird neu geschnitten, wenn sich ihre
-Objekte bewegen. Ändern Sie sie im Fenster, während ihre Objekte
-ausgewählt sind. **Randkontur entfernen** bringt die geschnittenen Objekte
+Die Kontur bleibt verknüpft: Sie wird neu erstellt, wenn sich ihre
+Objekte bewegen oder ihre Form ändern (mit Umformen, oder mit einer
+Änderung der Skizze eines Objekts aus einer Skizze). Ein Objekt aus einer
+Skizze bleibt mit seiner Skizze verknüpft. Kommt ein anderes Objekt unter
+den Rand (Sie verschieben es, ändern seine Form oder setzen es in der
+Stickreihenfolge vor die umrandeten Objekte), schneidet die Kontur es
+sofort. Ein Rand, den Sie in der Stickreihenfolge verschieben, bleibt
+dort. Ändern Sie die Kontur im
+Fenster, während ihre Objekte ausgewählt sind. **Randkontur entfernen**
+bringt die geschnittenen Objekte zurück. Wenn Sie die umrandeten Objekte
+löschen, verschwindet der Rand, und die geschnittenen Objekte kommen
 zurück.
 
 Die Objekte und ihr Rand sind eine Gruppe, darum wählt ein Klick alle aus.

@@ -283,6 +283,8 @@ pub const WINDOW_HELP: &[(&str, &str)] = &[
     ("Recover Designs", "files-and-output"),
     ("Options", "options"),
     ("Find a Command", "getting-started"),
+    ("Sketch Pattern", "sketch"),
+    ("Sketch Keys", "sketch"),
 ];
 
 /// The help topic of the window under the pointer, if it has one.
@@ -445,7 +447,8 @@ fn ribbon_topic(tab: RibbonTab, ctx: &egui::Context) -> Topic {
 fn keyboard_topic(ctx: &egui::Context) -> Topic {
     let mut body = String::from("# Keyboard shortcuts\n\n## Commands\n\n");
     let mut seen = HashSet::new();
-    for tab in RibbonTab::ALL {
+    // The keys of sketch mode have their own part (ADR 0232).
+    for tab in RibbonTab::ALL.into_iter().filter(|t| *t != RibbonTab::Sketch) {
         for p in crate::ribbon::help_panels(tab, ctx) {
             for c in p.commands {
                 if let Some(k) = c.keys
@@ -481,6 +484,27 @@ fn keyboard_topic(ctx: &egui::Context) -> Topic {
          - **Ctrl+Page Up**, **Ctrl+Page Down**: the previous or the next color\n\
          - **Shift+Page Up**, **Shift+Page Down**: the previous or the next machine function (View > Stitch Cursor > Functions)\n\
          - **Alt+Page Up**, **Alt+Page Down**: the previous or the next segment\n",
+    );
+    // Sketch mode: its keys come before the keys of the program there.
+    body.push_str(
+        "\n## Sketch mode\n\n\
+         These keys work only in sketch mode. **Sketch > Constrain > Sketch Keys** changes them.\n\n",
+    );
+    for (_, c) in crate::sketch::keys::KEYED {
+        if let Some(k) = crate::sketch::keys::key_of(ctx, *c) {
+            body.push_str(&format!(
+                "- **{}**: {}\n",
+                k.name(),
+                crate::ribbon::Cmd::Sketch(*c).meta().1
+            ));
+        }
+    }
+    body.push_str(
+        "- **Esc**: back to Select (in Select: no selection)\n\
+         - **Delete**, **Backspace**: delete the selected parts\n\
+         - **Enter**: end a chain of lines; OK of the pattern window\n\
+         - **Ctrl+A**: select all\n\
+         - **F8**, **F9**: show and hide the marks of the constraints\n",
     );
     Topic {
         id: KEYBOARD_ID.into(),
@@ -1111,20 +1135,34 @@ pub struct HelpState {
     back: Vec<String>,
     /// The language of the topics.
     lang: String,
+    /// The keys of sketch mode in the topics (the user can change them).
+    sketch_keys: Vec<(crate::ribbon::SketchCmd, egui::Key)>,
 }
 
 impl HelpState {
     /// Makes the topics and the index, once, and again when the language
-    /// changes.
+    /// or the keys of sketch mode change.
     pub fn ensure(&mut self, ctx: &egui::Context) {
         let lang = crate::i18n::current();
-        if self.topics.is_empty() || self.lang != lang {
+        let keys = crate::sketch::keys::published(ctx);
+        if self.topics.is_empty() || self.lang != lang || self.sketch_keys != keys {
+            self.sketch_keys = keys;
             self.topics = all_topics(ctx);
             self.index = Index::new(&self.topics);
             self.lang = lang.to_string();
             // The old results are in the old language.
             self.results = None;
         }
+    }
+
+    /// The body of topic `id` as the window has it (empty if none).
+    #[cfg(test)]
+    pub fn topic_body(&self, id: &str) -> String {
+        self.topics
+            .iter()
+            .find(|t| t.id == id)
+            .map(|t| t.body.clone())
+            .unwrap_or_default()
     }
 
     pub fn search(&mut self, q: &str) {

@@ -133,8 +133,9 @@ Las opciones del panel:
 - **Conservar originales**: los objetos seleccionados se quedan; el
   resultado va después de ellos.
 - **Mantener vinculado**: Aplanar, Dividir y Quitar superposiciones
-  vuelven a cortar cuando sus objetos se mueven. **Desvincular** termina
-  los vínculos de la selección; los objetos se quedan como están.
+  vuelven a cortar cuando sus objetos se mueven, y cuando un objeto que
+  corta cambia de forma (por ejemplo con Remodelar). **Desvincular**
+  termina los vínculos de la selección; los objetos se quedan como están.
 - **Superposición**: cuánto entra una pieza cortada bajo la forma que la
   cortó, para que no se vea tela entre las piezas. Quitar superposiciones
   y la cuchilla también la usan.
@@ -173,9 +174,16 @@ esquina y giran poco a poco, para que la densidad sea casi la misma
 alrededor de la esquina. Una entrante más estrecha que el borde se rellena, y el
 filo exterior termina allí en punta.
 
-El trazado sigue vinculado: se vuelve a cortar cuando sus objetos se
-mueven. Cámbielo en la ventana mientras sus objetos están seleccionados.
-**Quitar trazado de borde** devuelve los objetos cortados.
+El trazado sigue vinculado: se vuelve a hacer cuando sus objetos se
+mueven o cambian de forma (con Remodelar, o con un cambio del boceto de un
+objeto hecho de un boceto). Un objeto hecho de un boceto sigue vinculado a
+su boceto. Cuando otro objeto queda bajo el borde (lo mueve, cambia su
+forma o lo pone antes de los objetos trazados en el orden de bordado), el
+trazado lo corta enseguida. Un borde que mueve en el orden de bordado se
+queda allí. Cambie el trazado en la ventana mientras sus objetos están
+seleccionados. **Quitar trazado de borde** devuelve los objetos cortados.
+Cuando borra los objetos trazados, el borde se va y los objetos cortados
+vuelven.
 
 Los objetos y su borde son un grupo, así un clic los selecciona todos.
 Para cambiar las puntadas de uno de ellos (por ejemplo el tipo de

@@ -817,6 +817,10 @@ pub struct Settings {
     /// The stage where each lesson stopped, by the id of its tutorial
     /// (P19 Part 2 Milestone 6, ADR 0177).
     pub lessons: std::collections::BTreeMap<String, usize>,
+    /// The keys of the commands of sketch mode, by the id of the command
+    /// (`sketch::keys::KEYED`). `None`: the defaults (ADR 0232).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sketch_keys: Option<std::collections::BTreeMap<String, String>>,
 }
 
 impl Default for Settings {
@@ -877,6 +881,7 @@ impl Default for Settings {
             thread_stock: Default::default(),
             scale_from: Default::default(),
             lessons: Default::default(),
+            sketch_keys: None,
         }
     }
 }

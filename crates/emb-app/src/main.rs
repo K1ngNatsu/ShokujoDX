@@ -100,6 +100,8 @@ mod product_probe;
 mod quicker;
 mod quilting;
 mod quote;
+#[cfg(test)]
+mod readme_pictures;
 mod recognize_objects;
 mod repeats;
 mod reshape;

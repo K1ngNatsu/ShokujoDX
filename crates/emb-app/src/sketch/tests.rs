@@ -39,6 +39,89 @@ fn sk(h: &Harness) -> Sketch {
     h.st.sketch_obj().unwrap().sketch().clone()
 }
 
+/// Adds constraint `c` to the open sketch with no solve and no check, as a
+/// sketch of an older file can have it.
+fn put_conflict(h: &mut Harness, c: Constraint) {
+    let id = h.st.sketch.as_ref().unwrap().object;
+    h.st.doc.edit("Old file", |d| {
+        if let Some(ObjectKind::Sketch(s)) = d.object_mut(id).map(|o| &mut o.kind) {
+            s.edit(|sk| sk.add_constraint(c).unwrap());
+        }
+    });
+}
+
+#[test]
+fn a_change_that_does_not_solve_is_refused() {
+    // Lengths of 10, 10 and 30 mm cannot make a triangle (ADR 0225).
+    let mut h = sketching();
+    h.st.edit_sketch("Triangle", None, |sk| {
+        let c = [Point::new(0.0, 0.0), Point::new(10.0, 0.0), Point::new(5.0, -8.0)].map(|q| sk.add_point(q));
+        for i in 0..3 {
+            sk.add_line_between(c[i], c[(i + 1) % 3]).unwrap();
+        }
+        sk.add_constraint(Constraint::Fix {
+            point: c[0],
+            at: Point::new(0.0, 0.0),
+        })
+        .unwrap();
+    });
+    let lines: Vec<CurveId> = sk(&h).curves.iter().map(|c| c.id).collect();
+    assert_eq!(lines.len(), 3);
+    for l in &lines[..2] {
+        let r = h.st.edit_sketch("Length", None, |sk| {
+            sk.add_constraint(Constraint::Length { line: *l, mm: 10.0 })
+        });
+        assert!(r.unwrap().is_ok());
+    }
+    let before = sk(&h);
+    let undo = h.st.doc.undo_len();
+    let r = h.st.edit_sketch("Length", None, |sk| {
+        sk.add_constraint(Constraint::Length {
+            line: lines[2],
+            mm: 30.0,
+        })
+    });
+    assert!(r.is_none(), "refused");
+    assert_eq!(sk(&h), before, "nothing changed");
+    assert_eq!(h.st.doc.undo_len(), undo, "no undo step");
+    assert!(h.st.message.starts_with("Not changed"), "{}", h.st.message);
+    assert!(h.st.message.contains("30"), "{}", h.st.message);
+    // The message names the two lengths of 10 mm, and they show red
+    // until the next change (ADR 0226).
+    let tens: Vec<ConstraintId> = before
+        .constraints
+        .iter()
+        .filter(|c| matches!(c.constraint, Constraint::Length { .. }))
+        .map(|c| c.id)
+        .collect();
+    assert_eq!(tens.len(), 2);
+    assert!(h.st.message.contains("cannot be true with"), "{}", h.st.message);
+    let red = h.st.refused_constraints();
+    assert!(tens.iter().all(|id| red.contains(id)), "{red:?}");
+    // A third length that can be, then a value that cannot be through the
+    // value box: refused in the same way.
+    let len =
+        h.st.edit_sketch("Length", None, |sk| {
+            sk.add_constraint(Constraint::Length {
+                line: lines[2],
+                mm: 12.0,
+            })
+        })
+        .unwrap()
+        .unwrap();
+    assert!(h.st.refused_constraints().is_empty(), "a change ends the red");
+    let before = sk(&h);
+    let undo = h.st.doc.undo_len();
+    h.st.set_dimension_text(len, "40");
+    assert_eq!(sk(&h), before);
+    assert_eq!(h.st.doc.undo_len(), undo);
+    assert!(h.st.message.starts_with("Not changed"), "{}", h.st.message);
+    // A value that can be changes the sketch in one step.
+    h.st.set_dimension_text(len, "15");
+    assert_eq!(h.st.doc.undo_len(), undo + 1);
+    assert!(sk(&h).untrue().is_empty());
+}
+
 #[test]
 fn start_draw_and_finish() {
     let mut h = sketching();
@@ -131,12 +214,14 @@ fn dimensions_change_the_shape_and_conflicts_show() {
     };
     assert!((s.point(a).unwrap().distance(s.point(b).unwrap()) - 80.0).abs() < 1e-6);
     // The top line 50 mm long: a conflict with the bottom line (80 mm).
+    // The program refuses it (ADR 0225).
     let top = s.curves[2].id;
     let c = Constraint::Length { line: top, mm: 50.0 };
-    let bad =
-        h.st.edit_sketch("Dimension", None, |sk| sk.add_constraint(c))
-            .unwrap()
-            .unwrap();
+    assert!(h.st.edit_sketch("Dimension", None, |sk| sk.add_constraint(c)).is_none());
+    assert!(h.st.message.starts_with("Not changed"), "{}", h.st.message);
+    // A sketch of an older file can have it: it shows as a conflict.
+    put_conflict(&mut h, c);
+    let bad = sk(&h).constraints.last().unwrap().id;
     let a = h.st.sketch_analysis().unwrap();
     assert_eq!(a.conflicting, vec![bad]);
     let (_, state) = h.st.sketch_status().unwrap();
@@ -373,26 +458,36 @@ fn mirror_offset_patterns_and_relax() {
     h.st.sketch.as_mut().unwrap().selection = vec![Pick::Curve(l)];
     h.st.set_sketch_tool(SketchTool::Offset);
     assert_eq!(count(&sk(&h), |c| matches!(c, Constraint::LineDistance { .. })), 1);
-    // A rectangular pattern of the line: 3 places.
+    // A rectangular pattern of the line: 3 places (the pattern window).
     h.st.sketch.as_mut().unwrap().selection = vec![Pick::Curve(l)];
     let n = sk(&h).curves.len();
-    h.st.rect_pattern();
+    h.st.set_sketch_tool(SketchTool::RectPattern);
+    assert!(h.st.apply_pattern());
+    h.st.close_pattern();
     assert_eq!(sk(&h).curves.len(), n + 2);
-    // A circular pattern round the origin.
+    // A circular pattern round a place: a center point comes there.
     h.st.sketch.as_mut().unwrap().selection = vec![Pick::Curve(l)];
     h.st.set_sketch_tool(SketchTool::CircularPattern);
     let n = sk(&h).curves.len();
-    h.st.edit_click(SketchTool::CircularPattern, Point::new(100.0, 100.0), 0.5);
+    let map = h.map();
+    h.st.pattern_click(&map, h.screen(Point::new(100.0, 100.0)));
+    assert!(h.st.apply_pattern());
     assert_eq!(sk(&h).curves.len(), n + 5);
-    // Relax: a length that conflicts goes.
+    assert!(
+        sk(&h)
+            .points
+            .iter()
+            .any(|p| p.center && p.pos.distance(Point::new(100.0, 100.0)) < 0.1)
+    );
+    h.st.close_pattern();
+    // Relax: a length that conflicts goes. The program refuses such a
+    // length (ADR 0225), so the conflict comes as from an older file.
     let s = sk(&h);
     let a = h.st.edit_sketch("Dimension", None, |sk| {
         sk.add_constraint(Constraint::Length { line: l, mm: 10.0 })
     });
     assert!(a.unwrap().is_ok());
-    h.st.edit_sketch("Dimension", None, |sk| {
-        sk.add_constraint(Constraint::Length { line: l, mm: 20.0 })
-    });
+    put_conflict(&mut h, Constraint::Length { line: l, mm: 20.0 });
     assert!(!h.st.sketch_analysis().unwrap().conflicting.is_empty());
     h.st.relax_sketch();
     assert!(h.st.sketch_analysis().unwrap().conflicting.is_empty());
@@ -491,6 +586,86 @@ fn esc_delete_and_the_value_box_work_with_the_keys_of_the_program() {
     assert!(h.st.sketch.as_ref().unwrap().menu_at.is_some());
     // No undo step from all the drawing.
     assert!(h.st.sketch.is_some());
+}
+
+#[test]
+fn a_box_to_the_left_also_selects_the_curves_that_it_touches() {
+    use eframe::egui::{Modifiers, PointerButton};
+    let mut h = sketching();
+    h.st.set_sketch_tool(SketchTool::Rectangle);
+    let (a, b) = (h.screen(Point::new(-30.0, -20.0)), h.screen(Point::new(30.0, 20.0)));
+    h.click(PointerButton::Primary, a);
+    h.click(PointerButton::Primary, b);
+    assert_eq!(sk(&h).curves.len(), 4);
+    h.st.set_sketch_tool(SketchTool::Select);
+    let curves = |h: &Harness| {
+        let s = sk(h);
+        let mut out: Vec<CurveId> =
+            h.st.sketch
+                .as_ref()
+                .unwrap()
+                .selection
+                .iter()
+                .filter_map(|p| match p {
+                    Pick::Curve(c) => Some(*c),
+                    _ => None,
+                })
+                .collect();
+        out.sort_by_key(|c| s.curves.iter().position(|x| x.id == *c));
+        out
+    };
+    // The two upright sides, left first (the clicks are not exact).
+    let sides = |h: &Harness| {
+        let s = sk(h);
+        let mut up: Vec<(f64, CurveId)> = s
+            .curves
+            .iter()
+            .filter_map(|c| match c.geometry {
+                Geometry::Line { a, b } => {
+                    let (a, b) = (s.point(a).unwrap(), s.point(b).unwrap());
+                    ((a.x - b.x).abs() < 1e-6).then_some((a.x, c.id))
+                }
+                _ => None,
+            })
+            .collect();
+        up.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(up.len(), 2);
+        (up[0].1, up[1].1)
+    };
+    let (left, right) = sides(&h);
+    // A box to the right round the right side: only that side.
+    let (from, to) = (h.screen(Point::new(10.0, -30.0)), h.screen(Point::new(40.0, 30.0)));
+    h.drag(PointerButton::Primary, from, to, Modifiers::NONE);
+    assert_eq!(curves(&h), vec![right]);
+    // The same box to the left: also the top and the bottom, which go
+    // into it; not the left side.
+    h.drag(PointerButton::Primary, to, from, Modifiers::NONE);
+    let got = curves(&h);
+    assert_eq!(got.len(), 3, "{got:?}");
+    assert!(got.contains(&right) && !got.contains(&left));
+    // A box to the left in the middle touches no curve: a curve is a line,
+    // not an area.
+    let (from, to) = (h.screen(Point::new(10.0, -10.0)), h.screen(Point::new(-10.0, 10.0)));
+    h.drag(PointerButton::Primary, from, to, Modifiers::NONE);
+    assert!(curves(&h).is_empty());
+    // The audit of 2026-12-15: a box takes the marks of constraints only
+    // when they show (F9 hides them).
+    let marks = |h: &Harness| {
+        let e = h.st.sketch.as_ref().unwrap();
+        e.selection.iter().filter(|p| matches!(p, Pick::Constraint(_))).count()
+    };
+    let (from, to) = (h.screen(Point::new(40.0, 30.0)), h.screen(Point::new(10.0, -30.0)));
+    h.drag(PointerButton::Primary, from, to, Modifiers::NONE);
+    assert!(marks(&h) > 0, "the marks that show");
+    h.st.sketch.as_mut().unwrap().show_marks = false;
+    h.drag(PointerButton::Primary, from, to, Modifiers::NONE);
+    assert_eq!(marks(&h), 0, "no hidden mark");
+    h.st.sketch.as_mut().unwrap().show_marks = true;
+    // Stretch takes the points in its box in both directions.
+    h.st.set_sketch_tool(SketchTool::Stretch);
+    let (from, to) = (h.screen(Point::new(40.0, 30.0)), h.screen(Point::new(10.0, -30.0)));
+    h.drag(PointerButton::Primary, from, to, Modifiers::NONE);
+    assert_eq!(h.st.sketch.as_ref().unwrap().source_points.len(), 2);
 }
 
 #[test]
@@ -1226,6 +1401,53 @@ fn objects_made_from_a_sketch_follow_its_changes() {
     assert!(!h.st.doc.design().is_linked(fill));
 }
 
+/// ADR 0234: a border trace of a fill made from a sketch keeps the link
+/// to the sketch, follows a change of the sketch in the same undo step,
+/// and Break Apart refuses the traced fill.
+#[test]
+fn a_border_trace_of_a_sketch_fill_follows_the_sketch() {
+    let mut h = sketching();
+    click_tool(
+        &mut h,
+        SketchTool::Rectangle,
+        &[Point::new(0.0, 0.0), Point::new(60.0, 40.0)],
+    );
+    let sketch = h.st.sketch.as_ref().unwrap().object;
+    let bottom = sk(&h).curves[0].id;
+    h.st.make_picked_regions(RegionTo::Fill);
+    let fill = h.st.doc.design().objects().last().unwrap().id;
+    h.st.finish_sketch();
+    h.st.selection.set(fill);
+    let spec = h.st.trace_spec();
+    h.st.add_border_trace(spec);
+    let d = h.st.doc.design();
+    assert_eq!(d.border_traces.len(), 1, "{}", h.st.message);
+    assert_eq!(d.sketch_for(fill), Some(sketch), "the fill follows its sketch");
+    let border = d.border_traces[0].border.expect("a border");
+    let width = |h: &Harness, id| h.st.doc.design().bbox_of(&[id]).unwrap().width();
+    let first = width(&h, border);
+    // Break Apart refuses the traced fill and changes nothing.
+    let steps = h.st.doc.undo_len();
+    h.st.selection.set(fill);
+    h.st.break_apart();
+    assert_eq!(h.st.doc.undo_len(), steps);
+    assert_eq!(h.st.message, emb_model::ShapeError::AlreadyLinked.to_string());
+    // A length of 80 mm: the fill and its border grow, in one undo step.
+    h.st.open_sketch(sketch);
+    h.st.edit_sketch("Dimension", None, |s| {
+        s.add_constraint(Constraint::Length { line: bottom, mm: 80.0 }).unwrap();
+    });
+    assert_eq!(h.st.doc.undo_len(), steps + 1);
+    assert!((width(&h, fill) - 80.0).abs() < 1e-3, "{}", width(&h, fill));
+    assert!(
+        (width(&h, border) - first - 20.0).abs() < 0.01,
+        "{first} {}",
+        width(&h, border)
+    );
+    h.st.doc.undo();
+    assert!((width(&h, border) - first).abs() < 1e-9);
+}
+
 #[test]
 fn a_sketch_and_its_fill_stay_together_until_break_apart() {
     let mut h = sketching_with_origin();
@@ -1441,4 +1663,568 @@ fn on_a_touch_screen_the_bar_makes_a_dimension_and_picks_are_wider() {
     h.click(PointerButton::Primary, add.center());
     assert_eq!(sk(&h).constraints.len(), n + 1);
     assert!(h.st.sketch.as_ref().unwrap().pending_dim.is_none());
+}
+
+#[test]
+fn a_gray_constraint_names_what_it_repeats() {
+    // Two vertical sides and a parallel between them: the parallel
+    // repeats the verticals (ADR 0226).
+    let mut h = sketching();
+    let (par, v) =
+        h.st.edit_sketch("Shape", None, |sk| {
+            let c = [
+                Point::new(0.0, 0.0),
+                Point::new(40.0, 0.0),
+                Point::new(40.0, 20.0),
+                Point::new(0.0, 20.0),
+            ]
+            .map(|q| sk.add_point(q));
+            let l: Vec<CurveId> = (0..4)
+                .map(|i| sk.add_line_between(c[i], c[(i + 1) % 4]).unwrap())
+                .collect();
+            let v = [1, 3].map(|i| sk.add_constraint(Constraint::Vertical { line: l[i] }).unwrap());
+            let par = sk.add_constraint(Constraint::Parallel { a: l[1], b: l[3] }).unwrap();
+            (par, v)
+        })
+        .unwrap();
+    let a = h.st.sketch_analysis().unwrap();
+    assert!(a.redundant.contains(&par), "{a:?}");
+    assert_eq!(h.st.sketch_repeats(par), v.to_vec());
+    let text = h.st.repeats_text(par).unwrap();
+    assert!(text.starts_with("It repeats: "), "{text}");
+    assert!(h.st.repeats_text(v[0]).is_some());
+}
+
+#[test]
+fn a_value_that_turns_the_shape_over_is_refused() {
+    // A rectangle of 40 × 20 mm with a fillet of 5 mm at a corner: a
+    // height of 4 mm turns the fillet over (ADR 0227).
+    let mut h = sketching();
+    let height =
+        h.st.edit_sketch("Shape", None, |sk| {
+            let c = [
+                Point::new(0.0, 0.0),
+                Point::new(40.0, 0.0),
+                Point::new(40.0, 20.0),
+                Point::new(0.0, 20.0),
+            ]
+            .map(|q| sk.add_point(q));
+            let l: Vec<CurveId> = (0..4)
+                .map(|i| sk.add_line_between(c[i], c[(i + 1) % 4]).unwrap())
+                .collect();
+            sk.add_constraint(Constraint::Fix {
+                point: c[0],
+                at: Point::new(0.0, 0.0),
+            })
+            .unwrap();
+            for i in [0, 2] {
+                sk.add_constraint(Constraint::Horizontal { line: l[i] }).unwrap();
+            }
+            for i in [1, 3] {
+                sk.add_constraint(Constraint::Vertical { line: l[i] }).unwrap();
+            }
+            sk.add_constraint(Constraint::Length { line: l[0], mm: 40.0 }).unwrap();
+            let height = sk
+                .add_constraint(Constraint::VerticalDistance {
+                    a: c[0],
+                    b: c[3],
+                    mm: 20.0,
+                })
+                .unwrap();
+            assert!(sk.solve().ok());
+            sk.fillet(c[2], 5.0).unwrap();
+            height
+        })
+        .unwrap();
+    let before = sk(&h);
+    let undo = h.st.doc.undo_len();
+    h.st.set_dimension_text(height, "4");
+    assert_eq!(sk(&h), before, "nothing changed");
+    assert_eq!(h.st.doc.undo_len(), undo, "no undo step");
+    assert!(h.st.message.contains("turns the shape over"), "{}", h.st.message);
+    assert!(!h.st.refused_constraints().is_empty());
+    h.st.set_dimension_text(height, "6");
+    assert_eq!(h.st.doc.undo_len(), undo + 1);
+    assert!(h.st.refused_constraints().is_empty());
+    // The red ends at the next change: an undo back to the state of the
+    // refusal does not bring it back (the frame reads the analysis).
+    h.st.set_dimension_text(height, "4");
+    assert!(!h.st.refused_constraints().is_empty());
+    h.st.edit_sketch("Point", None, |sk| sk.add_point(Point::new(90.0, 90.0)));
+    h.st.sketch_analysis();
+    h.st.undo();
+    h.st.sketch_analysis();
+    assert!(h.st.refused_constraints().is_empty());
+}
+
+#[test]
+fn a_parameter_that_goes_in_steps_keeps_its_text() {
+    // An arc of 10 mm round a fixed center from a fixed start, its length
+    // in a parameter: near a whole turn the values go in steps (ADR
+    // 0227), and the parameter keeps its new text.
+    let mut h = sketching();
+    let len =
+        h.st.edit_sketch("Arc", None, |sk| {
+            let [center, start, end] =
+                [Point::ZERO, Point::new(10.0, 0.0), Point::new(0.0, 10.0)].map(|q| sk.add_point(q));
+            let arc = sk.add_arc_between(center, start, end, 10.0).unwrap();
+            sk.add_constraint(Constraint::Fix {
+                point: center,
+                at: Point::ZERO,
+            })
+            .unwrap();
+            sk.add_constraint(Constraint::Radius { curve: arc, mm: 10.0 }).unwrap();
+            sk.add_constraint(Constraint::Fix {
+                point: start,
+                at: Point::new(10.0, 0.0),
+            })
+            .unwrap();
+            sk.add_constraint(Constraint::ArcLength { curve: arc, mm: 15.7 })
+                .unwrap()
+        })
+        .unwrap();
+    h.st.param_action(ParamAction::Set("al".into(), "15.7".into()));
+    h.st.set_dimension_text(len, "al");
+    for v in ["40", "60", "62", "62.5", "62.8", "30"] {
+        h.st.param_action(ParamAction::Set("al".into(), v.into()));
+        assert_eq!(sk(&h).parameter("al").map(|p| p.expr.as_str()), Some(v));
+        let mm: f64 = v.parse().unwrap();
+        assert!(
+            (sk(&h).constraint(len).unwrap().value().unwrap() - mm).abs() < 1e-9,
+            "{v}"
+        );
+    }
+}
+
+#[test]
+fn a_drag_out_of_reach_stops_at_the_edge() {
+    // An arm of two lines of 30 mm from a fixed point: its hand, dragged
+    // past its reach, stops 60 mm from the fixed point, and the message
+    // says so (ADR 0229).
+    use eframe::egui::{Modifiers, PointerButton};
+    let mut h = sketching();
+    let hand =
+        h.st.edit_sketch("Arm", None, |sk| {
+            let a = sk.add_point(Point::new(0.0, 0.0));
+            let b = sk.add_point(Point::new(21.2, -21.2));
+            let c = sk.add_point(Point::new(42.4, 0.0));
+            let l1 = sk.add_line_between(a, b).unwrap();
+            let l2 = sk.add_line_between(b, c).unwrap();
+            sk.add_constraint(Constraint::Fix {
+                point: a,
+                at: Point::new(0.0, 0.0),
+            })
+            .unwrap();
+            sk.add_constraint(Constraint::Length { line: l1, mm: 30.0 }).unwrap();
+            sk.add_constraint(Constraint::Length { line: l2, mm: 30.0 }).unwrap();
+            c
+        })
+        .unwrap();
+    h.st.set_sketch_tool(SketchTool::Select);
+    let at = sk(&h).point(hand).unwrap();
+    let from = h.screen(at);
+    let to = h.screen(Point::new(80.0, 0.0));
+    h.drag(PointerButton::Primary, from, to, Modifiers::NONE);
+    let s = sk(&h);
+    let end = s.point(hand).unwrap();
+    assert!((end.length() - 60.0).abs() < 0.01, "{end:?}");
+    assert!(s.untrue().is_empty());
+    assert_eq!(h.st.message, "The constraints do not let it go further.");
+}
+
+fn pattern_ui(h: &Harness) -> PatternUi {
+    h.st.sketch
+        .as_ref()
+        .unwrap()
+        .pattern
+        .clone()
+        .expect("the pattern window is open")
+}
+
+fn set_pattern(h: &mut Harness, f: impl FnOnce(&mut PatternUi)) {
+    f(h.st.sketch.as_mut().unwrap().pattern.as_mut().unwrap());
+}
+
+fn line_end(s: &Sketch, l: CurveId) -> PointId {
+    match s.curve(l).unwrap().geometry {
+        Geometry::Line { b, .. } => b,
+        _ => panic!("not a line"),
+    }
+}
+
+#[test]
+fn the_pattern_window_makes_a_circular_pattern_that_follows_its_source() {
+    // ADR 0231: the window picks the curves and the center on the canvas,
+    // shows the copies, and OK makes them in one undo step; the copies
+    // follow the source.
+    use eframe::egui::PointerButton;
+    let mut h = sketching_with_origin();
+    click_tool(
+        &mut h,
+        SketchTool::Line,
+        &[Point::new(15.0, 0.0), Point::new(25.0, 0.0)],
+    );
+    h.st.set_sketch_tool(SketchTool::Select);
+    let s = sk(&h);
+    let l = s.curves[0].id;
+    let origin = s.origin.unwrap();
+    // With nothing selected, the window asks for the curves.
+    h.st.set_sketch_tool(SketchTool::CircularPattern);
+    assert_eq!(pattern_ui(&h).pick, Some(PatternPick::Geometry));
+    h.click(PointerButton::Primary, h.screen(Point::new(20.0, 0.0)));
+    assert_eq!(pattern_ui(&h).geometry, vec![l]);
+    // The Center button, then a click on the origin.
+    set_pattern(&mut h, |p| p.pick = Some(PatternPick::Center));
+    h.click(PointerButton::Primary, h.screen(Point::new(0.0, 0.0)));
+    assert_eq!(pattern_ui(&h).center, Some(PatternCenter::Point(origin)));
+    set_pattern(&mut h, |p| p.count = 4);
+    // The preview: three copies, the sketch not changed yet.
+    let (_, made, gone) = pattern_preview(&sk(&h), &pattern_ui(&h)).unwrap();
+    assert_eq!((made.len(), gone.len()), (3, 0));
+    assert_eq!(sk(&h).curves.len(), 1);
+    h.frame(vec![]);
+    let steps = h.st.doc.undo_len();
+    assert!(h.st.apply_pattern());
+    h.st.close_pattern();
+    assert_eq!(h.st.doc.undo_len(), steps + 1);
+    let s = sk(&h);
+    assert_eq!(s.curves.len(), 4);
+    assert_eq!(s.patterns.len(), 1);
+    assert_eq!(count(&s, |c| matches!(c, Constraint::Rotated { .. })), 6);
+    // Counterclockwise on the screen: the y of the sketch goes down.
+    assert!(s.points.iter().any(|p| p.pos.distance(Point::new(0.0, -25.0)) < 1e-6));
+    // The source moves: the copies follow.
+    let end = line_end(&s, l);
+    h.st.edit_sketch("Drag in Sketch", None, |sk| sk.drag(end, Point::new(30.0, 0.0)));
+    let s = sk(&h);
+    for q in [Point::new(0.0, -30.0), Point::new(-30.0, 0.0), Point::new(0.0, 30.0)] {
+        assert!(s.points.iter().any(|p| p.pos.distance(q) < 1e-6), "{q:?}");
+    }
+    // The Properties panel and the window draw.
+    h.st.edit_sketch_pattern(0);
+    h.frame(vec![]);
+    h.st.close_pattern();
+}
+
+#[test]
+fn edit_pattern_changes_the_count_and_delete_pattern_keeps_the_source() {
+    let mut h = sketching_with_origin();
+    click_tool(
+        &mut h,
+        SketchTool::Line,
+        &[Point::new(15.0, 0.0), Point::new(25.0, 0.0)],
+    );
+    let l = sk(&h).curves[0].id;
+    h.st.sketch.as_mut().unwrap().selection = vec![Pick::Curve(l)];
+    h.st.set_sketch_tool(SketchTool::CircularPattern);
+    let origin = sk(&h).origin.unwrap();
+    set_pattern(&mut h, |p| {
+        p.center = Some(PatternCenter::Point(origin));
+        p.count = 3;
+    });
+    assert!(h.st.apply_pattern());
+    h.st.close_pattern();
+    assert_eq!(sk(&h).curves.len(), 3);
+    // Edit Pattern: the window has the settings of the pattern.
+    h.st.edit_sketch_pattern(0);
+    let ui = pattern_ui(&h);
+    assert_eq!(
+        (ui.count, ui.editing.as_ref(), ui.center),
+        (3, sk(&h).patterns.first(), Some(PatternCenter::Point(origin)))
+    );
+    assert!((ui.angle_deg - 360.0).abs() < 1e-9 && ui.fitted && !ui.flip);
+    set_pattern(&mut h, |p| {
+        p.count = 6;
+        p.angle_deg = 180.0;
+    });
+    // The preview takes the old copies away.
+    let (_, made, gone) = pattern_preview(&sk(&h), &pattern_ui(&h)).unwrap();
+    assert_eq!((made.len(), gone.len()), (5, 2));
+    // Enter is OK.
+    h.press(eframe::egui::Modifiers::NONE, eframe::egui::Key::Enter);
+    assert!(h.st.sketch.as_ref().unwrap().pattern.is_none());
+    let s = sk(&h);
+    assert_eq!(s.curves.len(), 6);
+    assert_eq!(s.patterns.len(), 1);
+    assert!(matches!(
+        s.patterns[0].spec,
+        emb_sketch::PatternSpec::Circular { count: 6, .. }
+    ));
+    // 180° fitted: the last place is opposite the first.
+    assert!(s.points.iter().any(|p| p.pos.distance(Point::new(-25.0, 0.0)) < 1e-6));
+    // Delete Pattern: the copies go, the source stays.
+    h.st.delete_sketch_pattern(0);
+    let s = sk(&h);
+    assert_eq!(s.curves.len(), 1);
+    assert!(s.patterns.is_empty());
+    assert_eq!(count(&s, |c| matches!(c, Constraint::Rotated { .. })), 0);
+}
+
+/// The audit of 2026-12-15: Edit Pattern of the first of two patterns,
+/// then Delete Pattern of it while the window is open. OK makes a new
+/// pattern and does not take the copies of the other pattern (the window
+/// kept the place in the list, which was then the other pattern).
+#[test]
+fn edit_pattern_follows_its_pattern_when_the_list_changes() {
+    let mut h = sketching_with_origin();
+    let origin = sk(&h).origin.unwrap();
+    for y in [0.0, 40.0] {
+        click_tool(&mut h, SketchTool::Line, &[Point::new(15.0, y), Point::new(25.0, y)]);
+        h.key(eframe::egui::Key::Escape);
+        let l = sk(&h).curves.last().unwrap().id;
+        h.st.sketch.as_mut().unwrap().selection = vec![Pick::Curve(l)];
+        h.st.set_sketch_tool(SketchTool::CircularPattern);
+        set_pattern(&mut h, |p| {
+            p.center = Some(PatternCenter::Point(origin));
+            p.count = 3;
+        });
+        assert!(h.st.apply_pattern());
+        h.st.close_pattern();
+    }
+    assert_eq!((sk(&h).patterns.len(), sk(&h).curves.len()), (2, 6));
+    let second = sk(&h).patterns[1].clone();
+    h.st.edit_sketch_pattern(0);
+    h.st.delete_sketch_pattern(0);
+    assert_eq!(sk(&h).patterns, vec![second.clone()]);
+    // The preview makes a new pattern and takes nothing away.
+    let (_, made, gone) = pattern_preview(&sk(&h), &pattern_ui(&h)).unwrap();
+    assert_eq!((made.len(), gone.len()), (2, 0));
+    assert!(h.st.apply_pattern());
+    let s = sk(&h);
+    assert_eq!(s.patterns.len(), 2);
+    assert!(s.patterns.contains(&second), "the other pattern stays");
+    assert_eq!(s.curves.len(), 6);
+}
+
+#[test]
+fn the_rectangular_pattern_takes_a_direction_from_a_line() {
+    let mut h = sketching();
+    // A line at 30° and a short line to copy.
+    let (dir, src) =
+        h.st.edit_sketch("Lines", None, |sk| {
+            let a = sk.add_point(Point::new(0.0, 0.0));
+            let b = sk.add_point(Point::new(20.0 * 0.75f64.sqrt(), -10.0));
+            let dir = sk.add_line_between(a, b).unwrap();
+            let c = sk.add_point(Point::new(0.0, 20.0));
+            let d = sk.add_point(Point::new(5.0, 20.0));
+            (dir, sk.add_line_between(c, d).unwrap())
+        })
+        .unwrap();
+    h.st.sketch.as_mut().unwrap().selection = vec![Pick::Curve(src)];
+    h.st.set_sketch_tool(SketchTool::RectPattern);
+    assert_eq!(pattern_ui(&h).pick, None);
+    set_pattern(&mut h, |p| {
+        p.pick = Some(PatternPick::Direction(0));
+        p.counts = [3, 1];
+        p.spacing_mm = [10.0, 10.0];
+    });
+    let map = h.map();
+    let at = h.screen(Point::new(10.0 * 0.75f64.sqrt(), -5.0));
+    h.st.pattern_click(&map, at);
+    let ui = pattern_ui(&h);
+    assert!((ui.dir_deg[0] - 30.0).abs() < 1e-6, "{:?}", ui.dir_deg);
+    assert_eq!(ui.pick, None);
+    let _ = dir;
+    assert!(h.st.apply_pattern());
+    let s = sk(&h);
+    let step = Point::new(10.0 * 0.75f64.sqrt(), -5.0);
+    for k in [1.0, 2.0] {
+        let q = Point::new(0.0, 20.0) + step * k;
+        assert!(s.points.iter().any(|p| p.pos.distance(q) < 1e-6), "{q:?}");
+    }
+    // The window opens again for the next pattern with these values;
+    // Esc closes it and changes nothing.
+    h.st.close_pattern();
+    h.st.sketch.as_mut().unwrap().selection = vec![Pick::Curve(src)];
+    h.st.set_sketch_tool(SketchTool::RectPattern);
+    assert_eq!(pattern_ui(&h).counts, [3, 1]);
+    let before = sk(&h);
+    h.st.sketch_escape();
+    assert!(h.st.sketch.as_ref().unwrap().pattern.is_none());
+    assert_eq!(h.st.sketch.as_ref().unwrap().tool, SketchTool::Select);
+    assert_eq!(sk(&h), before);
+}
+
+#[test]
+fn the_keys_of_sketch_mode_choose_its_commands_only_in_sketch_mode() {
+    // ADR 0232: L is Line and H is Horizontal in a sketch; out of it, H is
+    // Mirror Left-Right as before and L does nothing.
+    use eframe::egui::Key;
+    let mut h = sketching();
+    h.key(Key::L);
+    assert_eq!(h.st.sketch.as_ref().unwrap().tool, SketchTool::Line);
+    // Space runs the last command again, as for a ribbon button.
+    assert_eq!(
+        h.st.last_cmd,
+        Some(crate::ribbon::Cmd::Sketch(crate::ribbon::SketchCmd::Tool(
+            SketchTool::Line
+        )))
+    );
+    // H with a sloped line selected: the line is horizontal, and the
+    // sketch object does not mirror.
+    let l =
+        h.st.edit_sketch("Line", None, |sk| {
+            let a = sk.add_point(Point::new(0.0, 0.0));
+            let b = sk.add_point(Point::new(20.0, 5.0));
+            sk.add_line_between(a, b).unwrap()
+        })
+        .unwrap();
+    h.key(Key::Escape);
+    h.st.sketch.as_mut().unwrap().selection = vec![Pick::Curve(l)];
+    let placement = h.st.sketch_obj().unwrap().placement();
+    h.key(Key::H);
+    let s = sk(&h);
+    assert_eq!(count(&s, |c| matches!(c, Constraint::Horizontal { .. })), 1);
+    assert_eq!(h.st.sketch_obj().unwrap().placement(), placement);
+    // X: the next curves are construction curves.
+    h.key(Key::X);
+    assert!(h.st.sketch.as_ref().unwrap().construction);
+    // The tooltips and the keyboard help show the keys.
+    let ctx = h.ctx.clone();
+    let line = crate::ribbon::Cmd::Sketch(crate::ribbon::SketchCmd::Tool(SketchTool::Line));
+    assert_eq!(line.shortcut_text(&ctx).as_deref(), Some("L"));
+    let topic = crate::help::all_topics(&ctx)
+        .into_iter()
+        .find(|t| t.id == crate::help::KEYBOARD_ID)
+        .unwrap();
+    assert!(
+        topic.body.contains("## Sketch mode") && topic.body.contains("- **L**: Line"),
+        "{}",
+        topic.body
+    );
+    // Out of sketch mode the keys do nothing in sketch mode's place.
+    h.st.finish_sketch();
+    assert!(h.st.sketch.is_none());
+    h.key(Key::L);
+    assert!(h.st.sketch.is_none());
+    assert_eq!(h.st.tool, crate::draw::Tool::Select);
+}
+
+/// The audit of 2026-12-15: a sketch key with Shift or Alt, a key that
+/// repeats while it is held and a key while a mouse button is down run no
+/// command; the light key is not the light key when it is a sketch key;
+/// the help shows the keys after a change.
+#[test]
+fn sketch_keys_need_a_plain_key_press() {
+    use eframe::egui::{Event, Key, Modifiers, PointerButton};
+    let mut h = sketching();
+    h.st.set_sketch_tool(SketchTool::Select);
+    let tool = |h: &Harness| h.st.sketch.as_ref().unwrap().tool;
+    h.press(Modifiers::SHIFT, Key::L);
+    assert_eq!(tool(&h), SketchTool::Select, "Shift+L");
+    h.press(Modifiers::ALT, Key::L);
+    assert_eq!(tool(&h), SketchTool::Select, "Alt+L");
+    // X held: one switch, not one for each repeat.
+    let x = |pressed, repeat| Event::Key {
+        key: Key::X,
+        physical_key: None,
+        pressed,
+        repeat,
+        modifiers: Modifiers::NONE,
+    };
+    h.frame(vec![x(true, false)]);
+    for _ in 0..3 {
+        h.frame(vec![x(true, true)]);
+    }
+    h.frame(vec![x(false, false)]);
+    assert!(h.st.sketch.as_ref().unwrap().construction);
+    // A key while the button is down (a drag) runs nothing.
+    let at = h.screen(Point::new(5.0, 5.0));
+    let button = |pressed| Event::PointerButton {
+        pos: at,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    h.frame(vec![Event::PointerMoved(at), button(true)]);
+    h.key(Key::L);
+    h.frame(vec![button(false)]);
+    assert_eq!(tool(&h), SketchTool::Select);
+    // L held in sketch mode is Line, not the light key (ADR 0129).
+    h.frame(vec![Event::Key {
+        key: Key::L,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    }]);
+    assert_eq!(tool(&h), SketchTool::Line);
+    assert!(!crate::viewer::light_key_held(&h.ctx.clone(), &h.st));
+    h.frame(vec![Event::Key {
+        key: Key::L,
+        physical_key: None,
+        pressed: false,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    }]);
+    // The help follows a change of the keys.
+    let ctx = h.ctx.clone();
+    h.st.help.ensure(&ctx);
+    let mut map = std::collections::BTreeMap::new();
+    map.insert("line".to_string(), "N".to_string());
+    h.st.set_sketch_keys(Some(map));
+    // Each frame of the program gives the keys of the settings (EmbApp::draw).
+    keys::publish(&ctx, h.st.settings.sketch_keys.as_ref());
+    h.st.help.ensure(&ctx);
+    assert!(h.st.help.topic_body(crate::help::KEYBOARD_ID).contains("- **N**: Line"));
+}
+
+#[test]
+fn the_user_s_keys_replace_the_defaults() {
+    use eframe::egui::Key;
+    use std::collections::BTreeMap;
+    let mut h = sketching();
+    let map: BTreeMap<String, String> = [("circle", "1"), ("line", "c"), ("trim", "C")]
+        .into_iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect();
+    // Two commands with C: the first in the window (Line) has it.
+    assert_eq!(keys::shadowed(&map), vec!["trim"]);
+    h.st.set_sketch_keys(Some(map));
+    h.key(Key::Num1);
+    assert_eq!(h.st.sketch.as_ref().unwrap().tool, SketchTool::Circle);
+    h.key(Key::C);
+    assert_eq!(h.st.sketch.as_ref().unwrap().tool, SketchTool::Line);
+    // L is not a key now.
+    h.key(Key::Escape);
+    h.key(Key::L);
+    assert_eq!(h.st.sketch.as_ref().unwrap().tool, SketchTool::Select);
+    // The defaults again: the settings keep no keys.
+    h.st.set_sketch_keys(Some(keys::default_map()));
+    assert!(h.st.settings.sketch_keys.is_none());
+    // Only letters and digits.
+    assert_eq!(keys::parse("f"), Some(Key::F));
+    assert_eq!(keys::parse("7"), Some(Key::Num7));
+    assert_eq!(keys::parse("F1"), None);
+    assert_eq!(keys::parse("?"), None);
+    assert_eq!(keys::parse(""), None);
+}
+
+#[test]
+fn the_sketch_keys_window_changes_the_keys() {
+    use eframe::egui::Key;
+    let mut h = sketching();
+    h.st.run(
+        crate::ribbon::Cmd::Sketch(crate::ribbon::SketchCmd::Keys),
+        &h.ctx.clone(),
+    );
+    assert!(h.st.sketch.as_ref().unwrap().keys.open);
+    h.frame(vec![]);
+    assert_eq!(
+        h.st.sketch.as_ref().unwrap().keys.texts.get("line").map(String::as_str),
+        Some("L")
+    );
+    // A key typed in the field of Line.
+    let e = h.st.sketch.as_mut().unwrap();
+    e.keys.texts.insert("spline", "s".into());
+    let map = e
+        .keys
+        .texts
+        .iter()
+        .filter_map(|(id, t)| keys::parse(t).map(|k| (id.to_string(), k.name().to_string())))
+        .collect();
+    h.st.set_sketch_keys(Some(map));
+    h.frame(vec![]);
+    h.key(Key::S);
+    assert_eq!(h.st.sketch.as_ref().unwrap().tool, SketchTool::Spline);
 }

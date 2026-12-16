@@ -2,7 +2,7 @@
 id: sketch
 title: Sketches
 group: design
-keywords: sketch, parametric, constraint, dimension, cad, exact size, line, arc, circle, rectangle, polygon, tangent, parallel, perpendicular, horizontal, vertical, equal, symmetric, fix, construction, fully constrained, free motions, conflict, trim, extend, split, fillet, chamfer, offset, mirror, pattern, relax, snap
+keywords: sketch, parametric, constraint, dimension, cad, exact size, box selection, crossing, line, arc, circle, rectangle, polygon, tangent, parallel, perpendicular, horizontal, vertical, equal, symmetric, fix, construction, fully constrained, free motions, conflict, trim, extend, split, fillet, chamfer, offset, mirror, pattern, relax, snap
 ---
 # Sketches
 
@@ -36,8 +36,20 @@ Each change is one undo step; a drag is one step.
 - **Enter** or a right click ends a chain of lines.
 - **Ctrl+A** selects all. **F8** shows the marks of the constraints and
   **F9** hides them (also **Show constraints** in the Properties panel).
+- A letter chooses a command of the Sketch tab, as its button does:
+  **L** Line, **R** Rectangle, **C** Circle, **A** Three-Point Arc,
+  **G** Polygon, **P** Point, **D** Dimension, **H** Horizontal,
+  **V** Vertical, **T** Trim, **E** Extend, **F** Fillet, **O** Offset,
+  **M** Move and **X** Construction. These keys work only in sketch mode,
+  where they come before the keys of the program (out of sketch mode, H
+  and V mirror the selection). **Sketch Keys** (Constrain panel) gives
+  each command the letter or digit that you want; the tooltip of a button
+  shows its key. A key with Shift, Alt or Ctrl is not a sketch key.
 - With Select, a drag of a part of the selection moves all of it. Ctrl+click or Shift+click adds a part to the
-  selection; a drag on an empty place selects the parts in a box.
+  selection; a drag on an empty place selects the parts in a box. Drag
+  the box to the **right**: it selects the parts that are fully in it.
+  Drag the box to the **left** (green and dashed): it also selects the
+  curves and labels that it touches.
 - The part under the pointer lights up before you click, with its
   constraints (also when the marks are off). A constraint under the
   pointer lights up its parts.
@@ -142,6 +154,11 @@ says what to click.
 A mark next to the part shows each constraint (H, V, //, ⊥, T, =, ◎, M,
 O, S, F). Select a mark and push Delete to remove the constraint.
 
+If a new constraint cannot be true with the others, the program does not
+add it: the sketch does not change, and the message names the constraints
+that it cannot be true with. These show red until the next change. The
+same applies to all changes of the sketch.
+
 ## Dimensions
 
 Click **Dimension**. The dimension that your next click makes shows as a
@@ -178,6 +195,16 @@ Properties panel of the sketch (mm or in). A double-click on a dimension
 changes it again. The Properties panel lists all constraints and dimensions, with
 **Change** for a value and ✕ to remove.
 
+If the sketch cannot have the new value, the value does not change, and
+the message lists the constraints that cannot all be true. Change one of
+them first, or remove it.
+
+A new value keeps the shape. Where the constraints let a shape be on two
+sides (a triangle and its mirror image, a circle on either side of a
+line, a fillet), the shape stays on its side. If a value only turns the
+shape over (for example a side shorter than the fillet that it holds),
+the program refuses it and names the constraints.
+
 ## Parameters
 
 A parameter is a named value, for example `width = 80 mm`, or an
@@ -198,7 +225,8 @@ units, `+ - * / ^`, parentheses, `pi` and the functions `sqrt`, `abs`,
 `min`, `max`, `sin`, `cos` and `tan` (degrees). A number with no unit in a
 sum with a length is in the units that the window shows (mm or in). A
 parameter that uses itself, directly or through other parameters, is a
-loop: the program refuses it.
+loop: the program refuses it. A value that the sketch cannot have, or
+that turns the shape over, is refused as in Dimensions.
 
 **Templates**: save a design with a sketch that has parameters as a
 template (**Save as Template**, with its objects). A new design from
@@ -222,9 +250,15 @@ sketch and its objects at that size.
 
 - **Blue**: the part can still move.
 - **Green**: the part is fixed: nothing can move it.
-- **Red**: a constraint conflicts with the others. Remove it, or change a
-  value.
-- **Gray** marks: constraints that repeat others.
+- **Red**: a constraint conflicts with the others (a sketch of an older
+  version can have it): remove it, or use Relax. Red also shows the
+  constraints that a refused change cannot be true with, until the next
+  change.
+- **Violet** marks: a tangent that touches the circle of an arc, not the
+  arc. Move the parts until the touch point is on the arc.
+- **Gray** marks: constraints that repeat others. Put the pointer on a
+  gray mark (or on the constraint in the Properties panel) to see what it
+  repeats.
 
 The status line gives the number of free motions. A sketch is fully
 constrained when it has 0: it then needs a fixed point (Fix) or
@@ -278,23 +312,38 @@ other constraints let them.
 
 ## Copy
 
-Select the curves first.
+- **Mirror**: select the curves, click Mirror, then the line to mirror
+  about. Each point of the copy is symmetric to its point (a point on the
+  line is shared), so the copy follows when you change the curves.
+- **Rectangular Pattern** and **Circular Pattern** open a small window.
+  With **Geometry** on, click the curves to copy (a second click takes a
+  curve away; the selected curves are in it at the start). With
+  **Center** on, click the center of a circular pattern: a point, a
+  circle or an arc (its center), or an empty place (a new center point).
+  Then set the **Count** and the **Angle** (**Fitted**: from the first
+  place to the last, 360° all round; **Flip**: clockwise). A rectangular
+  pattern has a count, a spacing and an angle for each of its two
+  directions (**Line**: click a line, and the direction goes along it).
+- A preview shows the copies in purple while you change the values.
+  **OK** or **Enter** makes the pattern in one undo step, **Apply** makes
+  it and keeps the window open for the next one, and **Esc** or
+  **Cancel** closes the window.
 
-- **Mirror**: click Mirror, then the line to mirror about. Each point of
-  the copy is symmetric to its point (a point on the line is shared), so
-  the copy follows when you change the curves.
-- **Rectangular Pattern**: set the columns, the rows and the spacing in
-  the Properties panel, then click **Make Pattern**.
-- **Circular Pattern**: set the copies and the angle (360° all round),
-  then click the center.
-
-The copies of a pattern have the constraints of the curves between them,
-but their places are free.
+With **Associative** on (the default), the copies stay tied to the curves
+that you copied: change or drag them, and the copies follow at their
+angle or spacing. Trim, Extend, Split, Fillet and Chamfer of a curve
+that you copied go into the copies too; a copy does not take these edits
+itself. The Properties panel lists the patterns: **Edit** (also
+**Edit Pattern** in the right-click menu of a copy) opens the window
+again to change the count, the angle or the spacing, and **Delete
+Pattern** removes the copies. With Associative off, the copies are free:
+they have the constraints of the curves between them, but not their
+places.
 
 ## Relax
 
-When constraints conflict (red), **Relax** removes them, dimensions
-first, until no conflict is left. The message and the Properties panel
+When constraints conflict (red, in a sketch of an older version),
+**Relax** removes them, dimensions first, until no conflict is left. The message and the Properties panel
 list what it removed. Undo brings them back.
 
 ## Automatic dimensions
@@ -358,9 +407,22 @@ back the change and the new objects in one step.
   **Unlink** to make them plain objects.
 - Shaping commands do not take linked objects. Unlink them first. The
   nodes of a linked object do not change with Reshape: change the sketch,
-  or use Break Apart first.
+  or use Break Apart first. **Artwork > Border Trace** takes linked
+  objects: they stay linked, and the border follows the changes of the
+  sketch.
 
 ## Drag
 
 With **Select**, drag a point or a line: the sketch moves with it and the
 constraints stay true. Drag the edge of a circle to change its size.
+Where the constraints do not let the part go further, it stops at the
+edge, as near to the pointer as they let it be, and the message says
+so. A drag does not turn the shape over: a fillet stays in its corner,
+and a triangle does not become its mirror image.
+
+A shape with few constraints keeps its form while you drag it: the parts
+near the pointer move, and the parts farther away stay where they are
+as far as the constraints let them. A corner of a rectangle moves its two
+sides and the other two stay; a polygon turns and grows round its center;
+a slot keeps its width. So you can pull a shape near to the size that you
+want, then add the dimensions.

@@ -35,19 +35,47 @@ pub(super) fn pick_at(st: &AppState, map: &ViewMap, pos: Pos2) -> Option<Pick> {
         .map(|(id, _)| Pick::Curve(*id))
 }
 
-/// The parts of the sketch inside screen rectangle `r`: the points, the
-/// curves with all their points inside, and the labels of constraints.
-fn box_picks(obj: &SketchObject, map: &ViewMap, units: crate::workspace::Units, r: Rect) -> Vec<Pick> {
+/// The parts of the sketch in screen rectangle `r`: the points that are
+/// not on a curve, the curves and the labels of constraints. A window box
+/// (`crossing` false) takes the curves and labels that are all inside it;
+/// a crossing box (dragged to the left, `manipulate::is_crossing`) also
+/// takes those that it touches (ADR 0233).
+fn box_picks(
+    obj: &SketchObject,
+    map: &ViewMap,
+    units: crate::workspace::Units,
+    r: Rect,
+    crossing: bool,
+    marks: bool,
+) -> Vec<Pick> {
     let s = obj.sketch();
     let to = |p: Point| map.to_screen(obj.to_design(p));
+    // The box and the curves in screen points, so a turned view is the same.
+    let screen = |p: Point| {
+        let q = map.to_screen(p);
+        Point::new(f64::from(q.x), f64::from(q.y))
+    };
+    let area = emb_geom::BBox::new(
+        Point::new(f64::from(r.min.x), f64::from(r.min.y)),
+        Point::new(f64::from(r.max.x), f64::from(r.max.y)),
+    );
     let tol = (0.25 / map.view.scale()).clamp(0.002, 0.5);
     let mut out: Vec<Pick> = Vec::new();
     for (id, path) in obj.curve_paths() {
-        let all_in = path
-            .flatten(tol)
-            .iter()
-            .all(|pl| pl.points.iter().all(|p| r.contains(map.to_screen(*p))));
-        if all_in {
+        let lines = path.flatten(tol);
+        let taken = if crossing {
+            lines.iter().any(|pl| {
+                pl.points.iter().any(|p| r.contains(map.to_screen(*p)))
+                    || pl
+                        .segments()
+                        .any(|(a, b)| crate::manipulate::segment_touches_box(screen(a), screen(b), &area))
+            })
+        } else {
+            lines
+                .iter()
+                .all(|pl| pl.points.iter().all(|p| r.contains(map.to_screen(*p))))
+        };
+        if taken {
             out.push(Pick::Curve(*id));
         }
     }
@@ -56,8 +84,15 @@ fn box_picks(obj: &SketchObject, map: &ViewMap, units: crate::workspace::Units, 
             out.push(Pick::Point(p.id));
         }
     }
-    for l in labels(obj, map, units) {
-        if r.contains_rect(l.rect) {
+    // Not the marks that are hidden (F9): a crossing box took them, and
+    // Delete removed constraints that the user did not see.
+    for l in labels_with(obj, map, units, marks) {
+        let taken = if crossing {
+            r.intersects(l.rect)
+        } else {
+            r.contains_rect(l.rect)
+        };
+        if taken {
             out.push(Pick::Constraint(l.id));
         }
     }
@@ -149,6 +184,15 @@ pub fn handle_keys(ctx: &egui::Context, st: &mut AppState) -> bool {
     if ctx.memory(|m| m.focused()).is_some() {
         return false;
     }
+    // The keys of the commands (ADR 0232): only in sketch mode, before the
+    // keys of the program, and not while a mouse button is down (a key
+    // during a drag left the drag behind, the audit of 2026-12-15).
+    let table = keys::table(st.settings.sketch_keys.as_ref());
+    if !ctx.input(|i| i.pointer.any_down()) {
+        for c in keys::take(ctx, &table) {
+            st.run(crate::ribbon::Cmd::Sketch(c), ctx);
+        }
+    }
     let (esc, del, enter, all, show, hide) = ctx.input_mut(|i| {
         (
             i.consume_key(Modifiers::NONE, Key::Escape),
@@ -171,7 +215,14 @@ pub fn handle_keys(ctx: &egui::Context, st: &mut AppState) -> bool {
         st.delete_sketch_selection();
     }
     if enter {
-        end_chain(st);
+        // Enter is OK of the pattern window (ADR 0231).
+        if st.sketch.as_ref().is_some_and(|e| e.pattern.is_some()) {
+            if st.apply_pattern() {
+                st.close_pattern();
+            }
+        } else {
+            end_chain(st);
+        }
     }
     if all {
         st.sketch_select_all();
@@ -292,29 +343,37 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
                 let delta = now - d.start;
                 let key = Some(format!("sketch-drag-{}", d.key));
                 let relax = st.sketch.as_ref().is_some_and(|e| e.relax_mode);
-                if let Some(c) = d.radius {
+                let r = if let Some(c) = d.radius {
                     st.edit_sketch(tr("Drag in Sketch"), key, |sk| {
                         let dims = relax_dims(sk, relax);
                         let center = match sk.curve(c).map(|c| c.geometry) {
                             Some(Geometry::Circle { center, .. }) => sk.point(center),
                             _ => None,
                         };
-                        if let Some(cp) = center
-                            && let Some(x) = sk.curves.iter_mut().find(|x| x.id == c)
-                            && let Geometry::Circle { radius, .. } = &mut x.geometry
-                        {
-                            *radius = cp.distance(now).max(0.05);
-                        }
-                        sk.solve();
+                        let r = center.map(|cp| sk.drag_radius(c, cp.distance(now).max(0.05)));
                         restore_dims(sk, &dims);
-                    });
+                        r
+                    })
+                    .flatten()
                 } else {
                     let moves: Vec<(PointId, Point)> = d.points.iter().map(|(p, at)| (*p, *at + delta)).collect();
                     st.edit_sketch(tr("Drag in Sketch"), key, |sk| {
                         let dims = relax_dims(sk, relax);
-                        sk.drag_points(&moves);
+                        let r = sk.drag_points(&moves);
                         restore_dims(sk, &dims);
-                    });
+                        r
+                    })
+                };
+                // The drag stops at the last place that solved and turned
+                // nothing over (ADR 0225, 0229); the message goes when the
+                // part gets to the pointer again.
+                let stop = tr("The constraints do not let it go further.");
+                if let Some(r) = r {
+                    if r.stopped || r.collapse.is_some() {
+                        st.message = stop.into();
+                    } else if st.message == stop {
+                        st.message.clear();
+                    }
                 }
             }
             if response.drag_stopped_by(egui::PointerButton::Primary)
@@ -327,7 +386,10 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
                 && let Some(start) = st.sketch.as_mut().and_then(|e| e.boxsel.take())
                 && let Some(end) = response.interact_pointer_pos()
             {
-                let inside = box_picks(&obj, map, st.settings.units, Rect::from_two_pos(start, end));
+                let crossing = crate::manipulate::is_crossing(start, end);
+                let marks = st.sketch.as_ref().is_none_or(|e| e.show_marks);
+                let rect = Rect::from_two_pos(start, end);
+                let inside = box_picks(&obj, map, st.settings.units, rect, crossing, marks);
                 let e = st.sketch.as_mut().expect("in sketch mode");
                 if !(mods.command || mods.shift) {
                     e.selection.clear();
@@ -429,6 +491,15 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
                         }
                     }
                 }
+            }
+        }
+        SketchTool::RectPattern | SketchTool::CircularPattern
+            if st.sketch.as_ref().is_some_and(|e| e.pattern.is_some()) =>
+        {
+            if response.clicked()
+                && let Some(pos) = response.interact_pointer_pos()
+            {
+                st.pattern_click(map, pos);
             }
         }
         SketchTool::RectPattern => {}

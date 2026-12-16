@@ -124,7 +124,8 @@ The options of the panel:
 - **Keep originals**: the selected objects stay; the result comes after
   them.
 - **Keep linked**: Flatten, Divide and Remove overlaps cut again when
-  their objects move. **Unlink** ends the links of the selection; the
+  their objects move, and when an object that cuts changes its shape (for
+  example with Reshape). **Unlink** ends the links of the selection; the
   objects stay as they are.
 - **Overlap**: how far a cut piece goes under the shape that cut it, so
   no fabric shows between the pieces. Remove overlaps and the knife use
@@ -162,9 +163,15 @@ at a time, so that the density stays almost the same round the corner.
 A bay that is narrower than the border is filled, and the outer edge
 comes to a point there.
 
-The trace stays linked: it is cut again when its objects move. Change it
-in the window while its objects are selected. **Remove border trace**
-brings back the cut objects.
+The trace stays linked: it is made again when its objects move or change
+their shape (with Reshape, or with a change of the sketch of an object
+made from a sketch). An object made from a sketch stays linked to its
+sketch. When another object comes under the border (you move it, change
+its shape or put it before the traced objects in the sew order), the
+trace cuts it at once. A border that you move in the sew order stays
+there. Change the trace in the window while its objects are selected.
+**Remove border trace** brings back the cut objects. When you delete the
+traced objects, the border goes and the cut objects come back.
 
 The objects and their border are one group, so a click selects all of
 them. To change the stitches of one of them (for example the fill type),

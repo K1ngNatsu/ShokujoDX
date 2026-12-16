@@ -41,7 +41,8 @@ objects back by hand.
   or just before them, and is in one group with them, so they move
   together.
 - **The trace follows moves** of its objects and of the cut pieces (ADR
-  0026).
+  0026). (Changed by ADR 0234: it also follows each change of the area of
+  its traced objects, and the traced objects can be in other links.)
 - **Only objects under the traced objects are cut**: the objects with an
   area that sew before them (as Remove overlaps). An object can be in
   one trace only.
@@ -53,4 +54,5 @@ objects back by hand.
 - A copy of each cut object is in the file twice (as the record copy and
   as its pieces). The files are a little larger; the update is exact.
 - If the user deletes a traced object or a piece, the trace still
-  updates and removes with what is left.
+  updates and removes with what is left. (ADR 0234: at once; a trace with
+  no traced objects left ends.)

@@ -552,6 +552,35 @@ fn scenes() -> Vec<Scene> {
         }));
     }
     v.push(Scene::new("ribbon Sketch", View::Screen, |st, _| st.start_sketch()));
+    // The Sketch Keys window shows only in sketch mode (ADR 0232).
+    v.push(Scene::new("sketch keys", View::Windows, |st, _| {
+        st.start_sketch();
+        st.toggle_sketch_keys();
+    }));
+    // The pattern window of sketch mode and its preview (ADR 0231).
+    for circular in [true, false] {
+        let name = if circular {
+            "sketch circular pattern"
+        } else {
+            "sketch rectangular pattern"
+        };
+        v.push(Scene::new(name, View::Screen, move |st, _| {
+            st.start_sketch();
+            st.edit_sketch("Triangle", None, |sk| {
+                let a = sk.add_point(emb_geom::Point::new(12.0, -4.0));
+                let b = sk.add_point(emb_geom::Point::new(28.0, -4.0));
+                let c = sk.add_point(emb_geom::Point::new(20.0, 6.0));
+                for (p, q) in [(a, b), (b, c), (c, a)] {
+                    let _ = sk.add_line_between(p, q);
+                }
+            });
+            let curves = st
+                .sketch_obj()
+                .map(|o| o.sketch().curves.iter().map(|c| c.id).collect())
+                .unwrap_or_default();
+            crate::sketch::open_pattern_for_pictures(st, circular, curves);
+        }));
+    }
     for page in [crate::ribbon::FilePage::Recent, crate::ribbon::FilePage::Export] {
         v.push(Scene::new(
             format!("file menu {page:?}"),

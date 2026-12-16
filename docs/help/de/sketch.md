@@ -2,7 +2,7 @@
 id: sketch
 title: Skizzen
 group: design
-keywords: skizze, parametrisch, bedingung, maß, cad, genaue größe, linie, bogen, kreis, rechteck, vieleck, tangential, parallel, rechtwinklig, waagerecht, senkrecht, gleich, symmetrisch, fixieren, konstruktion, vollständig bestimmt, freie bewegungen, konflikt, stutzen, verlängern, teilen, rundung, fase, versatz, spiegeln, muster, entspannen, einrasten
+keywords: skizze, parametrisch, bedingung, maß, cad, genaue größe, rahmenauswahl, kreuzend, linie, bogen, kreis, rechteck, vieleck, tangential, parallel, rechtwinklig, waagerecht, senkrecht, gleich, symmetrisch, fixieren, konstruktion, vollständig bestimmt, freie bewegungen, konflikt, stutzen, verlängern, teilen, rundung, fase, versatz, spiegeln, muster, entspannen, einrasten
 ---
 # Skizzen
 
@@ -40,10 +40,24 @@ Schritt.
 - **Strg+A** wählt alles aus. **F8** zeigt die Markierungen der
   Bedingungen, und **F9** blendet sie aus (auch **Bedingungen anzeigen**
   im Bereich Eigenschaften).
+- Ein Buchstabe wählt einen Befehl der Registerkarte Skizze, wie seine
+  Schaltfläche: **L** Linie, **R** Rechteck, **C** Kreis, **A**
+  Dreipunktbogen, **G** Vieleck, **P** Punkt, **D** Maß, **H**
+  Waagerecht, **V** Senkrecht, **T** Stutzen, **E** Verlängern, **F**
+  Rundung, **O** Versatz, **M** Verschieben und **X** Konstruktion. Diese
+  Tasten wirken nur im Skizzenmodus, wo sie den Tasten des Programms
+  vorgehen (außerhalb des Skizzenmodus spiegeln H und V die Auswahl).
+  **Skizzentasten** (Bereich Bedingungen) gibt jedem Befehl den Buchstaben
+  oder die Ziffer, die Sie wollen; der Tooltip einer Schaltfläche zeigt
+  ihre Taste. Eine Taste mit Umschalt, Alt oder Strg ist keine
+  Skizzentaste.
 - Mit Auswählen verschiebt das Ziehen eines Teils der Auswahl die ganze
   Auswahl. Strg+Klick oder Umschalt+Klick fügt der Auswahl einen Teil
   hinzu; ein Ziehen an einer leeren Stelle wählt die Teile in einem
-  Rahmen aus.
+  Rahmen aus. Ziehen Sie den Rahmen nach **rechts**: Er wählt die Teile
+  aus, die ganz in ihm sind. Ziehen Sie den Rahmen nach **links** (grün
+  und gestrichelt): Er wählt auch die Kurven und Beschriftungen aus, die
+  er berührt.
 - Der Teil unter dem Zeiger leuchtet vor dem Klick auf, mit seinen
   Bedingungen (auch wenn die Markierungen aus sind). Eine Bedingung unter
   dem Zeiger lässt ihre Teile aufleuchten.
@@ -160,6 +174,12 @@ Eine Markierung neben dem Teil zeigt jede Bedingung (H, V, //, ⊥, T, =, ◎,
 M, O, S, F). Wählen Sie eine Markierung aus und drücken Sie Entf, um die
 Bedingung zu entfernen.
 
+Wenn eine neue Bedingung mit den anderen nicht erfüllt sein kann, fügt das
+Programm sie nicht hinzu: Die Skizze ändert sich nicht, und die Meldung
+nennt die Bedingungen, mit denen sie nicht erfüllt sein kann. Diese sind
+bis zur nächsten Änderung rot. Dasselbe gilt für alle Änderungen der
+Skizze.
+
 ## Maße
 
 Klicken Sie auf **Maß**. Das Maß, das Ihr nächster Klick erstellt, zeigt
@@ -201,6 +221,17 @@ Doppelklick auf ein Maß ändert es wieder. Der Bereich Eigenschaften listet
 alle Bedingungen und Maße auf, mit **Ändern** für einen Wert und ✕ zum
 Entfernen.
 
+Wenn die Skizze den neuen Wert nicht haben kann, ändert sich der Wert
+nicht, und die Meldung listet die Bedingungen auf, die nicht alle erfüllt
+sein können. Ändern Sie zuerst eine von ihnen, oder entfernen Sie sie.
+
+Ein neuer Wert behält die Form. Wo die Bedingungen eine Form auf zwei
+Seiten zulassen (ein Dreieck und sein Spiegelbild, ein Kreis auf einer
+der beiden Seiten einer Linie, eine Rundung), bleibt die Form auf ihrer
+Seite. Wenn ein Wert die Form nur umklappt (zum Beispiel eine Seite, die
+kürzer ist als die Rundung, die sie hält), lehnt das Programm ihn ab und
+nennt die Bedingungen.
+
 ## Parameter
 
 Ein Parameter ist ein benannter Wert, zum Beispiel `width = 80 mm`, oder
@@ -222,7 +253,8 @@ Ausdrücke können Einheiten, `+ - * / ^`, Klammern, `pi` und die Funktionen
 Zahl ohne Einheit in einer Summe mit einer Länge ist in den Einheiten, die
 das Fenster zeigt (mm oder in). Ein Parameter, der sich selbst benutzt,
 direkt oder über andere Parameter, ist eine Schleife: Das Programm lehnt
-ihn ab.
+ihn ab. Ein Wert, den die Skizze nicht haben kann oder der die Form
+umklappt, wird wie bei den Maßen abgelehnt.
 
 **Vorlagen**: Speichern Sie ein Design mit einer Skizze, die Parameter hat,
 als Vorlage (**Als Vorlage speichern**, mit ihren Objekten). Ein neues
@@ -248,9 +280,16 @@ dann die Skizze und ihre Objekte in dieser Größe.
 
 - **Blau**: Der Teil kann sich noch bewegen.
 - **Grün**: Der Teil ist fest: Nichts kann ihn bewegen.
-- **Rot**: Eine Bedingung steht im Konflikt mit den anderen. Entfernen Sie
-  sie, oder ändern Sie einen Wert.
-- **Graue** Markierungen: Bedingungen, die andere wiederholen.
+- **Rot**: Eine Bedingung steht im Konflikt mit den anderen (eine Skizze
+  einer älteren Version kann das haben): Entfernen Sie sie, oder verwenden
+  Sie Entspannen. Rot zeigt auch die Bedingungen, mit denen eine
+  abgelehnte Änderung nicht erfüllt sein kann, bis zur nächsten Änderung.
+- **Violette** Markierungen: eine Tangente, die den Kreis eines Bogens
+  berührt, nicht den Bogen. Verschieben Sie die Teile, bis der
+  Berührpunkt auf dem Bogen liegt.
+- **Graue** Markierungen: Bedingungen, die andere wiederholen. Zeigen Sie
+  auf eine graue Markierung (oder auf die Bedingung im Bereich
+  Eigenschaften), um zu sehen, was sie wiederholt.
 
 Die Statuszeile gibt die Zahl der freien Bewegungen an. Eine Skizze ist
 vollständig bestimmt, wenn sie 0 hat: Sie braucht dann einen fixierten
@@ -311,23 +350,41 @@ Teile bewegen sich so weit, wie ihre anderen Bedingungen es erlauben.
 
 ## Kopieren
 
-Wählen Sie zuerst die Kurven aus.
+- **Spiegeln**: Wählen Sie die Kurven aus, klicken Sie auf Spiegeln, dann
+  auf die Linie, an der gespiegelt wird. Jeder Punkt der Kopie ist
+  symmetrisch zu seinem Punkt (ein Punkt auf der Linie wird geteilt),
+  darum folgt die Kopie, wenn Sie die Kurven ändern.
+- **Rechteckmuster** und **Kreismuster** öffnen ein kleines Fenster. Mit
+  **Geometrie** klicken Sie die Kurven zum Kopieren (ein zweiter Klick
+  nimmt eine Kurve wieder heraus; die ausgewählten Kurven sind am Anfang
+  darin). Mit **Mitte** klicken Sie die Mitte eines Kreismusters: einen
+  Punkt, einen Kreis oder einen Bogen (seine Mitte) oder eine leere Stelle
+  (ein neuer Mittelpunkt). Dann legen Sie die **Anzahl** und den
+  **Winkel** fest (**Eingepasst**: von der ersten Stelle bis zur letzten,
+  360° ringsum; **Umkehren**: im Uhrzeigersinn). Ein Rechteckmuster hat
+  eine Anzahl, einen Abstand und einen Winkel für jede seiner zwei
+  Richtungen (**Linie**: Klicken Sie eine Linie, und die Richtung geht an
+  ihr entlang).
+- Eine Vorschau zeigt die Kopien in Violett, während Sie die Werte ändern.
+  **OK** oder **Eingabe** erstellt das Muster in einem Rückgängig-Schritt,
+  **Anwenden** erstellt es und lässt das Fenster für das nächste offen,
+  und **Esc** oder **Abbrechen** schließt das Fenster.
 
-- **Spiegeln**: Klicken Sie auf Spiegeln, dann auf die Linie, an der
-  gespiegelt wird. Jeder Punkt der Kopie ist symmetrisch zu seinem Punkt
-  (ein Punkt auf der Linie wird geteilt), darum folgt die Kopie, wenn Sie
-  die Kurven ändern.
-- **Rechteckmuster**: Legen Sie die Spalten, die Zeilen und den Abstand im
-  Bereich Eigenschaften fest, dann klicken Sie auf **Muster erstellen**.
-- **Kreismuster**: Legen Sie die Kopien und den Winkel fest (360° ringsum),
-  dann klicken Sie die Mitte.
-
-Die Kopien eines Musters haben die Bedingungen der Kurven zwischen ihnen,
-aber ihre Stellen sind frei.
+Mit **Assoziativ** (Standard) bleiben die Kopien an die kopierten Kurven
+gebunden: Ändern oder ziehen Sie diese, und die Kopien folgen in ihrem
+Winkel oder Abstand. Stutzen, Verlängern, Teilen, Rundung und Fase
+einer kopierten Kurve gehen auch in die Kopien; eine Kopie selbst nimmt
+diese Bearbeitungen nicht an. Der Bereich Eigenschaften listet die Muster auf:
+**Bearbeiten** (auch **Muster bearbeiten** im Rechtsklickmenü einer Kopie)
+öffnet das Fenster wieder, um die Anzahl, den Winkel oder den Abstand zu
+ändern, und **Muster löschen** entfernt die Kopien. Ohne Assoziativ sind
+die Kopien frei: Sie haben die Bedingungen der Kurven zwischen ihnen, aber
+nicht ihre Stellen.
 
 ## Entspannen
 
-Wenn Bedingungen im Konflikt stehen (rot), entfernt **Entspannen** sie,
+Wenn Bedingungen im Konflikt stehen (rot, in einer Skizze einer älteren
+Version), entfernt **Entspannen** sie,
 Maße zuerst, bis kein Konflikt übrig ist. Die Meldung und der Bereich
 Eigenschaften listen auf, was es entfernt hat. Rückgängig bringt sie
 zurück.
@@ -406,9 +463,23 @@ Objekte in einem Schritt zurück.
 - Formbefehle nehmen keine verknüpften Objekte an. Lösen Sie zuerst die
   Verknüpfung. Die Knoten eines verknüpften Objekts ändern sich nicht mit
   Umformen: Ändern Sie die Skizze, oder benutzen Sie zuerst Aufteilen.
+  **Grafik > Randkontur** nimmt verknüpfte Objekte an: Sie bleiben
+  verknüpft, und der Rand folgt den Änderungen der Skizze.
 
 ## Ziehen
 
 Ziehen Sie mit **Auswählen** einen Punkt oder eine Linie: Die Skizze
 bewegt sich mit, und die Bedingungen bleiben erfüllt. Ziehen Sie den Rand
-eines Kreises, um seine Größe zu ändern.
+eines Kreises, um seine Größe zu ändern. Wo die Bedingungen den Teil nicht
+weiter lassen, bleibt er am Rand stehen, so nahe am Zeiger, wie sie es
+zulassen, und die Meldung sagt es. Ein Ziehen klappt die Form nicht um:
+Eine Rundung bleibt in ihrer Ecke, und ein Dreieck wird nicht zu seinem
+Spiegelbild.
+
+Eine Form mit wenigen Bedingungen behält ihre Gestalt, während Sie sie
+ziehen: Die Teile nahe am Zeiger bewegen sich, und die Teile weiter weg
+bleiben, wo sie sind, soweit die Bedingungen es zulassen. Eine Ecke eines
+Rechtecks bewegt ihre zwei Seiten, und die anderen zwei bleiben; ein
+Vieleck dreht sich und wächst um seine Mitte; ein Langloch behält seine
+Breite. So können Sie eine Form nahe an die gewünschte Größe ziehen und
+dann die Maße hinzufügen.

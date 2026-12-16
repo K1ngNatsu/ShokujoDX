@@ -182,7 +182,7 @@ fn trace_window(ctx: &egui::Context, st: &mut AppState) {
                 &mut spec.gap_mm,
                 0.0..=20.0,
             );
-            ui.weak(tr("The trace stays linked: it is cut again when its objects move."));
+            ui.weak(tr("The trace stays linked: it is made again when its objects move or change shape."));
             ui.separator();
             match existing {
                 // A trace of the selection changes as the values change.

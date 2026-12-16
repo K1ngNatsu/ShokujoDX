@@ -10,7 +10,7 @@ impl AppState {
         &mut self,
         label: &str,
         f: impl FnOnce(&mut Sketch) -> Result<R, emb_sketch::ExprError>,
-    ) -> Result<R, emb_sketch::ExprError> {
+    ) -> Result<R, String> {
         let mut err = None;
         let r = self.try_edit_sketch(label, |sk| {
             f(sk).map_err(|e| {
@@ -20,7 +20,9 @@ impl AppState {
         });
         match r {
             Some(Ok(v)) => Ok(v),
-            _ => Err(err.unwrap_or(emb_sketch::ExprError::BadValue)),
+            // The sketch did not solve with the new values (ADR 0225).
+            None => Err(self.message.clone()),
+            Some(Err(_)) => Err(expr_message(&err.unwrap_or(emb_sketch::ExprError::BadValue))),
         }
     }
 
@@ -46,7 +48,7 @@ impl AppState {
             }),
         };
         if let Some(e) = &mut self.sketch {
-            e.params.error = r.err().map(|e| expr_message(&e));
+            e.params.error = r.err();
             e.params.names.clear();
             e.params.exprs.clear();
         }

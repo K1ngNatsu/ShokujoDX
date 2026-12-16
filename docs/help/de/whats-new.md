@@ -10,6 +10,73 @@ Dieses Thema listet die Änderungen jeder Version, die neueste zuerst.
 **Hilfe > Was ist neu** öffnet es. Nach einem Update hat die Startseite
 einen Link dazu.
 
+## Version 0.8.2
+
+**Skizzen, die ganz bleiben.** Eine Änderung, die die Bedingungen einer
+Skizze nicht zulassen, ändert nichts: Die Skizze bleibt, wie sie war, und
+die Meldung nennt die Bedingungen, die mit der Änderung nicht alle
+gelten können. Vorher konnte eine solche Änderung die Skizze halb gelöst
+lassen, eine Linie zu einem Punkt machen oder einen Teil weit weg
+schieben. Ein neuer Wert eines Maßes behält die Form auf ihrer Seite:
+Ein Dreieck oder eine Rundung klappt nicht um, und ein Wert, der die
+Form nur umklappt, wird abgelehnt. Ein Ziehen hält dort an, wo die
+Bedingungen die Punkte nicht weiter lassen, und springt nicht zu einer
+anderen Form. Ein Teil, der sich drehen kann, wird auch am Ende seiner
+Drehung als frei gezeigt (vorher wurde eine Linie an dieser Stelle als
+fest gezeigt).
+
+**Ziehen, das die Form behält.** Das Ziehen einer Ecke eines Rechtecks
+mit wenigen Bedingungen bewegt seine zwei Seiten, und die fernen Seiten
+bleiben, wo sie sind: Das Rechteck dreht sich nicht und wird nicht
+dünn. Linien behalten ihre Richtung, und Kreise und Bögen behalten ihre
+Mitte und ihren Radius, soweit das Ziehen es zulässt.
+
+**Muster, die folgen.** **Rechteckmuster** und **Kreismuster** öffnen ein
+Fenster: Klicken Sie auf der Arbeitsfläche die zu kopierenden Kurven und
+die Mitte (oder eine Linie für eine Richtung), stellen Sie die Anzahl,
+den Winkel oder den Abstand ein, und sehen Sie die Kopien in Lila, bevor
+Sie auf **OK** klicken. Mit **Assoziativ** folgen die Kopien den
+kopierten Kurven: Ändern oder ziehen Sie diese, und die Kopien folgen.
+Stutzen, Verlängern, Teilen, Rundung und Fase einer kopierten Kurve
+gehen auch in die Kopien. **Muster bearbeiten** im Rechtsklickmenü
+einer Kopie (oder **Bearbeiten** im Bereich Eigenschaften) ändert später die Anzahl,
+den Winkel oder den Abstand, und **Muster löschen** entfernt die Kopien.
+Ein Muster, dessen Kopien übereinander liegen, wird abgelehnt.
+
+**Tasten und Rahmen im Skizzenmodus.** Im Skizzenmodus wählt ein
+Buchstabe einen Befehl der Registerkarte Skizze: **L** Linie, **R**
+Rechteck, **C** Kreis, **D** Maß, **T** Stutzen und weitere (der Tooltip
+einer Schaltfläche zeigt ihre Taste). **Skizzentasten** (Bereich
+Bedingungen) gibt jedem Befehl den Buchstaben oder die Ziffer, die Sie
+wollen. Ein nach links gezogener Rahmen (grün und gestrichelt) wählt
+auch die Teile aus, die er berührt, wie außerhalb des Skizzenmodus.
+
+**Randkonturen, die folgen.** **Grafik > Randkontur** nimmt Objekte aus
+einer Skizze und verknüpfte Formen an, und der Rand folgt sofort einer
+Änderung der Maße der Skizze und einer Bearbeitung der Knoten. Kommt
+ein anderes Objekt unter den Rand (Sie verschieben es, ändern seine Form
+oder setzen es in der Stickreihenfolge vor die umrandeten Objekte),
+schneidet die Kontur es sofort. Ein Rand, den Sie in der
+Stickreihenfolge verschieben, bleibt dort, und ein Säulenrand, den Sie
+zu einem Steppstich und wieder zu einer Säule ändern, bekommt seine
+Säuleneinstellungen zurück. Eine verknüpfte Form (Abflachen, Teilen und
+Überlappungen entfernen mit **Verknüpft lassen**) folgt einer Änderung
+der Stickreihenfolge.
+
+**Schneller.** Skizzen werden etwa zweieinhalbmal so schnell gelöst,
+sodass das Ziehen großer Skizzen flüssiger ist. Eine abgelehnte Änderung
+einer großen Skizze dauert weniger als eine halbe Sekunde (vorher bis
+zu zwei Sekunden).
+
+**Korrekturen.** Wenn eine Randkontur oder eine verknüpfte Form neu
+erstellt wurde, kam ein Teil oder ein Rand zurück, den Sie gelöscht
+hatten, ein Objekt ganz unter dem Schnitt kam oben auf das Design
+zurück, und die Teile verloren ihre Gruppe, ihren Namen und ihre Sperre.
+Jetzt bleiben sie, wie Sie sie gelassen haben, und der Rand behält den
+Faden und die Sperre, die Sie ihm gegeben haben. **Stutzen** in einer
+Skizze lässt keine Linie von fast keiner Länge mehr, wo es sehr nahe am
+Ende einer Linie schneidet.
+
 ## Version 0.8.1
 
 **Die Buchstaben eines Logos neu machen.** Schrift aus Formen behält die

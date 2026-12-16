@@ -558,8 +558,30 @@ pub fn end_drag(st: &mut AppState, map: &ViewMap) {
 }
 
 /// A selection box dragged from right to left is a crossing box.
-fn is_crossing(start: Pos2, current: Pos2) -> bool {
+pub(crate) fn is_crossing(start: Pos2, current: Pos2) -> bool {
     current.x < start.x
+}
+
+/// Draws a selection box from `start` to `current` (screen): a crossing
+/// box is green and dashed, as in CAD programs; a window box has the
+/// accent color. Sketch mode draws its box with this too.
+pub(crate) fn draw_marquee(painter: &egui::Painter, start: Pos2, current: Pos2, crossing: bool, accent: Color32) {
+    let r = Rect::from_two_pos(start, current);
+    if crossing {
+        let green = Color32::from_rgb(60, 170, 90);
+        painter.rect_filled(r, 0.0, green.gamma_multiply(0.08));
+        let pts = [
+            r.left_top(),
+            r.right_top(),
+            r.right_bottom(),
+            r.left_bottom(),
+            r.left_top(),
+        ];
+        painter.extend(egui::Shape::dashed_line(&pts, Stroke::new(1.0, green), 5.0, 3.0));
+    } else {
+        painter.rect_filled(r, 0.0, accent.gamma_multiply(0.08));
+        painter.rect_stroke(r, 0.0, Stroke::new(1.0, accent), egui::StrokeKind::Inside);
+    }
 }
 
 /// Returns `true` if the object touches the box: a line of it goes into
@@ -581,7 +603,7 @@ fn touches_box(o: &DesignObject, area: &BBox) -> bool {
 
 /// Returns `true` if the segment from `p` to `q` has a point in the box
 /// (Liang-Barsky clipping).
-fn segment_touches_box(p: Point, q: Point, b: &BBox) -> bool {
+pub(crate) fn segment_touches_box(p: Point, q: Point, b: &BBox) -> bool {
     let d = q - p;
     let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
     for (den, num) in [
@@ -640,23 +662,8 @@ pub fn hover_cursor(st: &AppState, map: &ViewMap, pos: Pos2) -> Option<CursorIco
 /// Draws the selection box, its handles, the marquee and the live values.
 pub fn draw_overlay(painter: &egui::Painter, map: &ViewMap, st: &AppState, accent: Color32, text_bg: Color32) {
     if let Some(DragOp::Marquee { start, current, .. }) = &st.drag {
-        let r = Rect::from_two_pos(*start, *current);
-        if st.tool != crate::draw::Tool::Zoom && is_crossing(*start, *current) {
-            // A crossing box: green and dashed, as in CAD programs.
-            let green = Color32::from_rgb(60, 170, 90);
-            painter.rect_filled(r, 0.0, green.gamma_multiply(0.08));
-            let pts = [
-                r.left_top(),
-                r.right_top(),
-                r.right_bottom(),
-                r.left_bottom(),
-                r.left_top(),
-            ];
-            painter.extend(egui::Shape::dashed_line(&pts, Stroke::new(1.0, green), 5.0, 3.0));
-        } else {
-            painter.rect_filled(r, 0.0, accent.gamma_multiply(0.08));
-            painter.rect_stroke(r, 0.0, Stroke::new(1.0, accent), egui::StrokeKind::Inside);
-        }
+        let crossing = st.tool != crate::draw::Tool::Zoom && is_crossing(*start, *current);
+        draw_marquee(painter, *start, *current, crossing, accent);
         return;
     }
     let Some(b) = selection_box(st) else { return };

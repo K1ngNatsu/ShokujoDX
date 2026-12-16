@@ -41,7 +41,7 @@ Sizes are relative effort: S (days), M (one to two weeks), L (a month), XL (seve
 | 11. Features of other programs | Done in software: Milestones 1 (density map and thread use, ADR 0044), 2 (brand thread charts, thirty embroidery fonts, joins of satin letters, ADR 0045), 3 (pictures of designs in the file manager, ADR 0046), 4 (tartan, gradient, meander, circular, guided fills and ripple stitch, ADR 0047), 5 (free-standing lace, ADR 0048), 6 (quilting helpers, ADR 0049), 7 (puff and cap sequencing, ADR 0050) and 8 (cutwork needles, ADR 0051); audit in "Audit of P11 and P12". The sew-outs on the Topaz 20 passed (owner, 2026-11-16). Open: the thread use against weighed spools, thumbnails after an install on macOS and Linux, a tester with a cap frame, a tester with a cutwork machine. See `docs/design/p11-plan.md`. |
 | 12. Picture to design: robust and better results | Done in software: Milestones 1 (photo orientation, previews in the background, true width for Auto, the picture bench; ADR 0052), 2 (details on top, fill angles, small areas, checks before Finish; ADR 0053) and 3 (line art, edge-preserving smoothing, colors from the thread chart; ADR 0054). The exit tests passed (a phone photo, a logo and a drawing sewn on the Topaz 20; owner, 2026-11-16); audit in "Audit of P11 and P12". See `docs/design/p12-plan.md`. |
 | 13. Shop tools | Done in software (owner request, 2026-10-27): Milestones 1 (quotes and run time on machines with more heads, ADR 0064), 2 (order details on the sheets, ADR 0065), 3 (thread stock and threads to buy, ADR 0066) and 4 (scripts, ADR 0067). Open: the exit tests with a shop tester (real orders, a printed sheet and its barcode, the spools to buy). See `docs/design/p13-plan.md`. |
-| 14. Sketch mode | Done (owner request, 2026-10-27): Milestones 1 (sketch model and constraint solver, ADR 0068), 2 (sketch mode in the app, ADR 0069), 3 (drawing help and sketch edits, ADR 0070), 4 (regions to embroidery, ADR 0075), 5 (objects that follow their sketch, ADR 0076) and 6 (parameters, splines and drawings to sketches, ADR 0078 and 0079). The owner's test in the app and the badge sew-outs on the Topaz 20 passed (owner, 2026-11-16). See `docs/design/p14-plan.md`. |
+| 14. Sketch mode | Done (owner request, 2026-10-27): Milestones 1 (sketch model and constraint solver, ADR 0068), 2 (sketch mode in the app, ADR 0069), 3 (drawing help and sketch edits, ADR 0070), 4 (regions to embroidery, ADR 0075), 5 (objects that follow their sketch, ADR 0076) and 6 (parameters, splines and drawings to sketches, ADR 0078 and 0079). The owner's test in the app and the badge sew-outs on the Topaz 20 passed (owner, 2026-11-16). After v0.8.1: the robustness pass of the sketch engine (ADR 0224 to 0229, `docs/design/sketch-robustness-plan.md`), drags that keep the far parts, patterns that keep their copies, the keys of sketch mode and crossing boxes (ADR 0230 to 0233; "The work after v0.8.1"). See `docs/design/p14-plan.md`. |
 | 16. Product view | Done in software (owner request, 2026-11-17): Milestones 1 (a realistic look, ADR 0101), 2 (other designs on the product, ADR 0102), 3 (front and back, ADR 0103), 4 (the product on the approval sheet, ADR 0104), 5 (better products, ADR 0105), 6 (two-tone products and swatches, ADR 0106), 7 (photos of the user's products, ADR 0107) and 8 (turntable view, ADR 0108); audit in "Audit of P16". Open: the exit tests of the eight milestones (owner, at the end of the phase). See `docs/design/product-plan.md`. |
 | 17. Polish and lettering | Accepted (owner, 2026-11-18); Milestones 1 (update check, ADR 0109), 2 (pictures of the windows, ADR 0110), 4 (font test sheet and letter corrections, ADR 0112), 5 (ten tuned fonts, ADR 0113), 6 (text shaping, ADR 0114) and 7 (quality score of the fonts, 55 fonts in the program and 68 in font packages, ADR 0115; then pen strokes in the stroke finder and routes for all fonts, ADR 0116, and ten fill fonts for large text, ADR 0117) and 8 (content families: 71 motifs, 48 split patterns, 39 stamps, 50 borders and 45 clipart items, ADR 0118) done in software, Milestone 3 set aside by the owner: eight milestones (update check, pictures of the windows, tests on an industrial machine, font test sheet and letter corrections, ten tuned fonts, text shaping, more fonts with a quality score, content families). See `docs/design/p17-plan.md`. |
 | 18. Designs from other programs, and the 3D stitch view | First part: accepted (owner, 2026-11-18), started 2026-11-19, Milestones 1 to 3 (the parts of a stitch file; runs and satin columns; fills) done (ADR 0131, ADR 0132, ADR 0133), Milestone 4 (Recognize Objects) done except the sew-out of the owner (ADR 0134), Milestone 5 (read Ink/Stitch files) done except the files of testers (ADR 0135), Milestone 6 (write Ink/Stitch files and read its fonts) done except the test in Ink/Stitch and the bundled fonts (ADR 0136), Milestone 7 (outlines with a stitch file) done except the test of the owner (ADR 0137), Milestone 8 (EPS files, and a message for CDR files; changed by the owner on 2026-11-20 from import helpers) done except the files of testers (ADR 0138): eight milestones (the parts of a stitch file, runs and satin columns, fills, Recognize Objects, read Ink/Stitch files, write them and read its fonts, outlines with a stitch file, EPS files). See `docs/design/p18-plan.md`. Second part (owner request, 2026-11-19): a thorough upgrade of the engine of the 3D stitch view, started first (owner, 2026-11-19); Milestone 1 (measures and a reference set) done except the sew-out (ADR 0122, `docs/design/p18-view-m1-report.md`); Milestone 2 (linear light, thread kinds and weights) done (ADR 0123); Milestone 3 (the surface with heights) done (ADR 0124); Milestone 4 (the light on the surface) done except the compare with photos (ADR 0125); Milestone 5 (the canvas on tiles) done, with a speed pass (ADR 0126); Milestone 6 (the fabric) done except the compare with photos (ADR 0127); Milestone 7 (what is not thread) done except the compare with sew-outs (ADR 0128); Milestone 8 (the viewer) done except the check of the owner (ADR 0129); Milestone 9 (all pictures, quality, audit) done except the test with users (ADR 0130): nine milestones (measures and a reference set, linear light and thread kinds, the surface with heights, the light on the surface, the canvas on tiles, the fabric, what is not thread, the viewer with tilt and light by hand, all pictures and quality settings). See `docs/design/p18-view-plan.md`. Audit of both parts in "Audit of P18" (2026-11-20). |
@@ -51,7 +51,7 @@ Sizes are relative effort: S (days), M (one to two weeks), L (a month), XL (seve
 | 22. Checks, swatches and agents | Accepted (owner, 2026-11-25); Milestone 1 (travel that shows: the plan marks its travel, a measure, warnings in Design info and View > Check > Travel That Shows, a corpus snapshot) made (ADR 0167), and the travel faults that it found fixed (ADR 0168); Milestone 2 (the trim distance of a design, Quicker to Sew with the numbers before and after) made (ADR 0169); Milestone 3 (test swatches: the window, `emb-cli swatch`) made in the software, its sew-out open (ADR 0170); Milestone 4 (satin lean, bands of threads across a column) made in the software, its sew-out open (ADR 0171); Milestone 5 (machine files: check, Fix Stitches, `emb-cli check` and `fix`, the cross-check with pyembroidery: 870 files the same) made (ADR 0172); Milestone 6 (letter measures against the eye: a judged set of 496 letters, the open patch measure, 100 % agreement; the owner agrees with 50 of the letters) made (ADR 0173); Milestone 7 (overlapped strokes, a trial) measured and not adopted, the owner's choice (ADR 0174; branch `trial/overlapped-strokes`); Milestone 8 (the open tabs come back, one program through an inbox folder) made (ADR 0175); Milestones 1 to 8 audited ("Audit of P22"); Milestone 9 (agents through MCP: `emb-cli mcp`, 26 tools, `show`, the File Changed question; tried by four agents) made in the software (ADR 0176), the owner's test with an agent open: the ideas of the comparison with zigzag, an open-source embroidery program, that are worth adding. Nine milestones, in an order where each uses the work before it: travel that shows; live numbers and Quicker to Sew; test swatches; satin lean and bands of threads; machine files: check, fix and cross-check; letter measures against the eye; overlapped strokes (a trial); the open tabs come back and one program; agents through MCP (`emb-cli mcp`, no network code). Released in v0.6.0 (2026-11-26). See `docs/design/p22-plan.md`. |
 | 23. Lettering from shapes | Accepted (owner, 2026-12-07: "Yes, plan and build"). The text of a logo that is shapes with no font sews with the lettering engine (ADR 0182): Milestones 1 (the engine: letters, marks, groups, baseline and capital height, the steps of a TrueType letter), 2 (the lettering object keeps the shapes and their columns; the settings of lettering), 3 (Lettering > Lettering from Shapes, a background job, the help topic) and 4 (the corpus design, the letter fault bench, `emb-cli shapes-sheet`, the sew-out kit) done in software; audited ("Audit of P23"). The owner's check (2026-12-07): the letters from shapes look as good as the fonts in the 3D view, and sewn designs match the view (only small hooping errors, not faults of the program); a sew-out of `out/p23-sewout` is extra proof. Released in v0.7.0 (2026-12-07). After v0.8.0: Make Letters Again, the tools for agents, Japanese text and lines that sew back and forth (ADR 0215 to 0218, 0221; "The work after v0.8.0"). See `docs/design/p23-plan.md`. |
 | 24. The reports of 2026-12-09 | Accepted (2026-12-09; Milestones 1 to 5 and the reports of the first test done in software, ADR 0188 to 0191; audit: "Audit of P24"): the owner and a friend compared the program with the consumer reference product on one logo, and a second friend found a bug. Five milestones: the question File Changed after each save (done in software), the 3D view shows the sew-out (stitch ends at the needle hole, the pull of the fabric), heights that show, Convert to Satin with more than one column, Recognize Objects for machine files. The work after it (Border Trace, picture tools on logos, travel; ADR 0192 to 0214) is in "The work after P24". Released in v0.8.0 (2026-12-11). See `docs/design/p24-plan.md`. |
-| 15. Browser version | A trial (owner decision, 2026-11-16: after the first feedback of users on the desktop program). Step 1 (the trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.8.1). The touch support of step 3 is also in the desktop program (ADR 0186, v0.7.0). Step 2 (the web version for computers) is not started. See "P15. Browser version" below. |
+| 15. Browser version | A trial (owner decision, 2026-11-16: after the first feedback of users on the desktop program). Step 1 (the trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.8.2). The touch support of step 3 is also in the desktop program (ADR 0186, v0.7.0). Step 2 (the web version for computers) is not started. See "P15. Browser version" below. |
 
 ## Releases
 
@@ -71,6 +71,7 @@ tag `v<version>` makes a draft release in CI; the owner publishes it.
 | v0.7.0 | 2026-12-07 | P23 (lettering from shapes) with its audit; forty fonts of the packages in the program (108 embroidery fonts, ADR 0185); Convert makes fills, satin columns and lines again as another kind (ADR 0184); the File menu in groups (ADR 0183); touch in the desktop program (ADR 0186); the Machine list in order of brand and name; Alt+V shows hidden objects again. The browser trial has the same work (`trial/browser`, 0faae68: about 55 MB to download). The sew-out of P23 and the owner's check of touch on a Windows touch screen are open |
 | v0.7.1 | 2026-12-09 | All lengths in the units of the program (ADR 0187); the fixes of the audit of 2026-12-08 (length fields, texts in the old units, copies of fonts from older packages, a pen and the touch layout, the dock layout of each side of the screen); the macOS package tries its disk image again when the system is busy. The browser trial has the same work (`trial/browser`, 0fb7cc2: about 55 MB to download) |
 | v0.8.0 | 2026-12-11 | P24 (the reports of 2026-12-09: the 3D view shows the sew-out, Convert to Satin with more columns, Recognize Objects for machine files, the File Changed question) with its audit; the work after it with its audit: Border Trace and closed borders (ADR 0192), the picture tools on logos (small text as lettering, sharp edges, round corners, the fabric color; ADR 0193 to 0209), less travel and fewer trims (ADR 0210 to 0214), Fabric on the View tab. The browser trial has the same work (`trial/browser`, 44c29b3: about 55 MB to download). The testers' new comparison of the same files is open |
+| v0.8.1 | 2026-12-14 | The work after v0.8.0 with its audit ("The work after v0.8.0"): Make Letters Again (ADR 0215), lettering from shapes in the engine and as MCP tools for agents (ADR 0216), Japanese text from shapes (ADR 0217, 0218), lighter satin columns at close rungs (ADR 0219), letters of one column from their nearer end and lines of lettering from shapes back and forth (ADR 0220, 0221), the underlay walks at joints (ADR 0222), the File menu on a narrow screen (ADR 0183 amendment). The browser trial has the same work (`trial/browser`, 83bba65: about 55 MB to download). The macOS build needed three tries for a runner of GitHub |
 
 ## Review of 2026-11-18 and the next phases
 
@@ -168,6 +169,103 @@ The audit of Stages 1 to 6 and the IP review of the release (the rules of the re
 - Passed (owner, 2026-11-16): endless pan with a real mouse, the My Machines window. Passed (owner, 2026-12-08): the start test on the PC of the owner's friends. The installer removes the older version before it asks to close a running ShokujoDX, so a Cancel at that question leaves no version installed (install again to fix).
 
 
+## Audit of the work after v0.8.1 (2026-12-15)
+
+A check of the work after the second audit of the sketch robustness pass
+(a1060a7 to 095d943, "The work after v0.8.1"): four reviews of the code
+(the drag levels; the patterns; the keys, boxes and the GIF writer; the
+links), a probe of random edits of designs with traces and linked shapes
+(200 seeds of 60 edits; each record, made again, must give the same
+objects), the probe of the sketch engine, and the rules of the spec and
+the documents. Each fix has a test.
+
+**Fixed.**
+
+- **Links** (ADR 0234, audit): a cut object all under the cut came back
+  on top when its record was made again; deleted pieces and deleted
+  borders came back; a new object could take the id of an object of a
+  record and was removed at the next make; pieces lost their group,
+  name and lock; a trace of an object that cuts and its piece read the
+  piece of before; a sketch with more objects gave them to two traces;
+  the border lost its thread and lock, and a motif or a cut line of the
+  border stayed after a new stitch; a linked shape whose objects that
+  cut covered all of it ended and lost its objects. The key of a record
+  needs no union of areas.
+- **Drags** (ADR 0230, audit): a rectangle with a pattern of a side was
+  all at step 0, so its drag kept nothing (it turned and got thin, the
+  fault that ADR 0230 fixes); the step graph is linear in the size of a
+  constraint or a point (400 spokes made 64 million edges).
+- **Patterns** (ADR 0231, audit): ties stayed with no record on points
+  that other curves share; trim, extend, split, fillet and chamfer of a
+  source did not go into the copies (a trim freed the end of each copy),
+  and the same edits of a copy are refused now; Scale and Rotate of a
+  whole rectangular pattern did not move; Relax took the ties first;
+  Edit Pattern changed another pattern after a Delete Pattern or an Undo
+  while its window was open; the preview was made two times in each
+  frame, did not show which copies go, and marked the center of another
+  pattern.
+- **Sketch keys** (ADR 0232, audit): Shift, Alt and Ctrl with a key, a
+  key that repeats and a key during a drag ran commands; L was also the
+  light key; the keys ran behind the dialogs; the help kept the old
+  keys. **Crossing boxes** (ADR 0233, audit) took hidden constraint
+  marks.
+- **GIF writer**: its errors are translated, and a frame with the wrong
+  number of bytes gives an error, not a panic.
+
+**Clean.** The probe of the sketch engine (200 seeds of 150 commands,
+`docs/design/sketch-robustness-plan.md`): no drag jumped, no value edit
+turned the shape over, no converged report with an equation that is not
+true; the longest drag 1.4 ms. The probe of the links: no record left
+not settled after a move or a delete of a read object, a setting, a
+redo or a new record. Undo, redo and merged edits keep the keys of the records; a
+record is made at most once in an edit; the equations of the ties match
+the places of the copies; the pattern window changes the sketch only
+with OK; the GIF palette, the boxes and the delays; the geometry of the
+crossing box; the new texts are in the four languages; no names of
+closed-source programs.
+
+**Left as they are (known limits)** are in `docs/design/open-work.md`:
+objects that come under a trace after it is made are not cut until its
+next make; patterns with copies on top of each other are not refused;
+a large pattern takes long to make once. The first two and the slow
+refusals were fixed after the audit ("The work after v0.8.1").
+
+## The work after v0.8.1 (2026-12-14 to 2026-12-15)
+
+The reports of the owner after v0.8.1. All of it is on the main branch,
+not yet in a release.
+
+- **The robustness pass of the sketch engine** (ADR 0224 to 0229,
+  `docs/design/sketch-robustness-plan.md`): a change that does not solve
+  is refused and names its constraints, a value edit does not turn the
+  shape over, the analysis reads the rank a short step away from a
+  turning point, and drags stop at the edge of their reach. Two audits
+  (2026-12-14).
+- **The pictures of the README** (ADR 0223, amendment): the window in
+  the Best look, and a longer sew-out animation from a new GIF writer.
+- **Drags that keep the far parts** (ADR 0230): a corner of a rectangle
+  drags its two sides, and the rectangle does not turn and get thin.
+- **Patterns that keep their copies** (ADR 0231): the copies of a
+  pattern follow their source; Edit Pattern and Delete Pattern.
+- **The keys of sketch mode** (ADR 0232): one letter for each command of
+  the Sketch tab, and the Sketch Keys window.
+- **Crossing boxes in sketch mode** (ADR 0233).
+- **Border traces and linked shapes that follow each edit** (ADR 0234):
+  Border Trace takes objects made from a sketch and linked shapes, and a
+  trace or a linked shape is made again when the area of its objects
+  changes (a sketch, a node edit), not only when they move.
+- **The known limits of the audit** (2026-12-15, the owner's request:
+  "the items worth fixing next"): an object that comes under a trace
+  later (a move, a change of its shape or of the sew order) is cut at
+  once, a linked shape follows the sew order, and a border keeps its
+  place in the sew order and its column settings (ADR 0234, after the
+  audit); a pattern with copies on top of each other is refused (ADR
+  0231); Trim makes no line of almost no length (ADR 0070); a refused
+  change of a sketch is about five times faster: the solver makes the
+  pattern of its matrices one time, with the same numbers to the last
+  bit, and the search for the conflict set runs its solves on threads
+  (ADR 0235).
+
 ## Audit of the work after v0.8.0 (2026-12-14)
 
 A check of the work after v0.8.0 (9af442e to 5329269, "The work after
@@ -232,8 +330,7 @@ column goes over it (it is under the top stitches of its own column).
 ## The work after v0.8.0 (2026-12-12 to 2026-12-14)
 
 The reports of the owner after v0.8.0. All of it is done in software and
-on the main branch, not yet in a release; What is new has it for the
-users.
+released in v0.8.1 (2026-12-14); What is new has it for the users.
 
 - **Make Letters Again** (ADR 0215): lettering from shapes keeps the
   letters of the version that made it; the command makes them with the
