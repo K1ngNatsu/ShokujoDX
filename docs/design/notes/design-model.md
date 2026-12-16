@@ -1,0 +1,31 @@
+# The design model
+
+This file has the notes of one area of the project. The design, its object kinds, the links between objects, the machine and the hoop, and the range of a design. The rules for all work and the index of all the notes are in `CLAUDE.md` (ADR 0237).
+
+## Object kinds
+
+- Stitch types are settings of the object kinds (ADR 0022).
+- Vector objects are an object kind with no stitches (ADR 0024).
+- Cross-stitch objects are an object kind with a cell grid and no paths (ADR 0038); rhinestone objects sew nothing and `Design::stones` places their stones with the overlap removal; the template takes its marks from the sewn marks object `Design::template_marks` (ADR 0039).
+
+## Links
+
+- Border traces and linked shapes keep records that make their cuts again when objects move (ADR 0025, 0026): moves go through `Design::transform_objects` or call `Design::linked_objects_moved`.
+- After each edit, `Design::settle_links` (run by `Document`) makes a trace or a linked shape again when its key changed: the area of the objects that it reads (the traced objects, the objects that cut), the free objects under a trace and the sew order (`Design::trace_key`, `link_key`; a quick `watch` of ids and revisions first, ADR 0234 after the audit); a border trace can take objects of other links (made from a sketch, linked shapes), and an object is in one border trace at most (ADR 0234).
+
+## Machines, hoops and needles
+
+- Machine coordinates come from `Design::output_transform` only (the design rotation and the hoop angle, ADR 0032).
+- Hoop width is left to right on the machine and the top of the canvas is the back of the machine; a turned hooping uses `hooping::TURN_DEG` (ADR 0034).
+- Needles of multi-needle machines (ADR 0063): `emb_model::needles::assign` gives each color block a needle; pins are `Design::needles`, the threads on each machine are `Settings::needles`; TBF and U01 write the needles and a stop at each thread change; the window is `needles.rs`.
+- The machine library is `data/machines.toml` (each value with its source, UNVERIFIED where no maker page confirms it) with generic profiles per format; the user's machines are `my_machines.rs` (`machines.toml` next to the settings, Export and Import; ADR 0099).
+- The second part of the library (ADR 0236): the fields of multi-needle models are wide (Brother gives width x height, Baby Lock and Tajima name the sides; a test checks it), and a profile has at most 15 needles (the codes of U01), so Melco and ZSK wait.
+- A new machine in the Machine list takes a hoop of the machine when the hoop of the design does not go on it (`AppState::hoop_for_machine`, one undo step with the machine).
+
+## Range of a design
+
+- A design stays in the range of a project file (ADR 0139): `Document::edit`, `edit_merged` and `try_edit` do not make a change that puts the hoop center, an object or the product more than 1 km from the origin (`project::MAX_COORD_MM`) or gives it a number that is not a real number.
+- The design of before comes back, the history gets no step, and `Document::take_refused` gives the reason (the app shows it: `AppState::show_refused_change`).
+- `project::save` does not write a design that the loader refuses (`project::checked_string`, `ModelError::CannotKeep`), a script that makes one gets an error, and `emb_formats::read_machine` refuses a file with a stitch that far.
+- A new part of a design with coordinates needs its check in `project::out_of_range`; a test that needs a design out of range changes a `Design`, not a `Document`.
+- The topping of a sew-out is `Fabric::topping_for` (not the field).

@@ -288,6 +288,7 @@ Put this document in the repository as `docs/SPEC.md`. Copy this section into `C
 9. Do not use `unsafe` code. Each crate has `#![forbid(unsafe_code)]`, but `emb-thumbnail` (the Windows thumbnail handler, ADR 0046). Engine crates (`emb-geom`, `emb-model`, `emb-stitch`, `emb-formats`, `emb-render`, `emb-letter`, `emb-art`, `emb-library`, `emb-script`, `emb-sketch`) must not depend on C or C++ libraries through FFI. Normal pure-Rust dependencies are permitted. The UI stack (`eframe`, `winit`, `wgpu`) uses `unsafe` internally to talk to the operating system; ADR 0001 records this. The app also uses `sysinfo` to find USB sticks (ADR 0036). Record any other exception in `docs/adr/`.
 10. Record each architecture decision as a short ADR in `docs/adr/NNNN-title.md`.
 11. Write documentation and code comments in ASD-STE100 Simplified Technical English.
+12. Keep the notes of each area in `docs/design/notes/`. `CLAUDE.md` has the rules for all work and the index of the notes (ADR 0237).
 
 **First task:** Phase 0. Create the workspace and the crate skeletons. Set up CI for three platforms. Load and validate `data/hoops.toml` and `data/machines.toml`. Build the undo/redo history and the native project format in `emb-model`. Build an egui prototype that shows a hoop outline and a pan-and-zoom canvas, and that draws a large synthetic stitch list to test speed. Write ADR 0001 with the UI framework decision.
 
