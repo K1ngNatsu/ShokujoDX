@@ -70,6 +70,8 @@ list scrolls during a drag.
 - Double-click the number of an object, type its new place in the sew
   order (for example 1 to sew it first) and push **Enter**. **Esc** keeps
   the old place.
+- **Compact rows** (the button after **Click order**) shows one line for
+  each object, with a small picture. It helps in a long list.
 
 - **To Start**, **Back One**, **Forward One** and **To End** move the
   selection in the order.

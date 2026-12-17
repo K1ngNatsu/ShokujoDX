@@ -26,6 +26,9 @@ use crate::i18n::tr;
 const HEADER_H: f32 = 26.0;
 const ROW_H: f32 = 34.0;
 const THUMB: f32 = 28.0;
+/// A row of the compact list: one line, a small picture (ADR 0246).
+const COMPACT_ROW_H: f32 = 20.0;
+const COMPACT_THUMB: f32 = 16.0;
 
 /// The objects that a drag moves, in sew order.
 #[derive(Debug, Clone)]
@@ -120,6 +123,11 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         edge_scroll(ui);
         ui.spacing_mut().item_spacing.y = 2.0;
         let width = ui.available_width();
+        let row_h = if st.settings.sequence_compact {
+            COMPACT_ROW_H
+        } else {
+            ROW_H
+        };
         let scroll_to = st.seq_scroll_to;
         for (bi, (thread_id, ids)) in blocks.iter().enumerate() {
             let first = ids[0];
@@ -154,7 +162,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
             });
             if !collapsed {
                 for id in ids {
-                    let (_, row) = ui.allocate_space(Vec2::new(width, ROW_H));
+                    let (_, row) = ui.allocate_space(Vec2::new(width, row_h));
                     if scroll_to == Some(*id) {
                         ui.scroll_to_rect(row, Some(egui::Align::Center));
                         st.seq_scroll_to = None;
@@ -263,7 +271,8 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState, design: &Design) {
             st.optimize_sew_order();
         }
     });
-    ui.horizontal(|ui| {
+    // Wrapped: the column of the Sequence panel is narrow (ADR 0246).
+    ui.horizontal_wrapped(|ui| {
         let has_sel = !st.selection.is_empty();
         let fmt = |s| ui.ctx().format_shortcut(s);
         let buttons = [
@@ -293,6 +302,19 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState, design: &Design) {
         {
             let ids = st.selection.ids().to_vec();
             st.resequence(tr("Sequence by Click Order"), |d| d.sequence_in_order(&ids));
+        }
+        // Compact rows for a long list (ADR 0246).
+        let on = st.settings.sequence_compact;
+        let r = ui
+            .add(egui::Button::selectable(on, egui_phosphor::regular::ROWS).min_size(Vec2::new(26.0, 20.0)))
+            .on_hover_text(tr(
+                "Compact rows: one line for each object, with a small picture. For long lists.",
+            ));
+        let r = crate::a11y::named_toggle(r, tr("Compact rows"), on);
+        if r.clicked() {
+            let mut s = st.settings.clone();
+            s.sequence_compact = !on;
+            st.set_settings(s);
         }
     });
 }
@@ -435,6 +457,25 @@ fn block_header(ui: &mut egui::Ui, st: &mut AppState, design: &Design, rect: Rec
     }
 }
 
+/// Paints one line of text from `at` (its left side, at the middle of its
+/// height), cut with "…" at `right`. Gives the place of the text.
+fn one_line(
+    ui: &egui::Ui,
+    p: &egui::Painter,
+    at: Pos2,
+    text: String,
+    font: FontId,
+    color: Color32,
+    right: f32,
+) -> Rect {
+    let mut job = egui::text::LayoutJob::simple_singleline(text, font, color);
+    job.wrap = egui::text::TextWrapping::truncate_at_width((right - at.x).max(8.0));
+    let galley = ui.fonts_mut(|f| f.layout_job(job));
+    let place = Align2::LEFT_CENTER.anchor_size(at, galley.size());
+    p.galley(place.min, galley, color);
+    place
+}
+
 /// Draws one object row in `rect`. Returns whether the pointer is over it.
 fn object_row(
     ui: &mut egui::Ui,
@@ -457,12 +498,14 @@ fn object_row(
         .thread(obj.thread)
         .map(|t| color32(t.color))
         .unwrap_or(Color32::GRAY);
+    let compact = st.settings.sequence_compact;
+    let size = if compact { COMPACT_THUMB } else { THUMB };
     let thumb = Rect::from_min_size(
-        Pos2::new(rect.left() + 18.0, rect.center().y - THUMB / 2.0),
-        Vec2::splat(THUMB),
+        Pos2::new(rect.left() + 18.0, rect.center().y - size / 2.0),
+        Vec2::splat(size),
     );
     p.rect_filled(thumb, 3.0, v.extreme_bg_color);
-    paint_thumbnail(&p, thumb.shrink(3.0), obj, color);
+    paint_thumbnail(&p, thumb.shrink(if compact { 2.0 } else { 3.0 }), obj, color);
 
     let text_color = if selected {
         v.selection.stroke.color
@@ -471,7 +514,12 @@ fn object_row(
     };
     // The number of the row: a double-click on it types a new place.
     let font = FontId::proportional(13.0);
-    let line_y = rect.center().y - 7.0;
+    // A compact row has one line: the stitch type comes after the name.
+    let line_y = if compact {
+        rect.center().y
+    } else {
+        rect.center().y - 7.0
+    };
     let number = format!("#{}", index + 1);
     let number_w = ui.fonts_mut(|f| f.layout_no_wrap(number.clone(), font.clone(), text_color).size().x);
     let number_rect = Rect::from_min_max(
@@ -495,19 +543,31 @@ fn object_row(
         tip.on_hover_text(tr("Double-click the number to type a new place in the sew order."));
         number_rect.right() + 4.0
     };
-    p.text(
+    // The texts end before the eye of a hidden object; a long text ends
+    // with "…" (the column of the Sequence panel is narrow, ADR 0246).
+    let right = rect.right() - if st.view_filter.shows(obj) { 6.0 } else { 30.0 };
+    let name = one_line(
+        ui,
+        &p,
         Pos2::new(name_x, line_y),
-        Align2::LEFT_CENTER,
         obj.name.clone().unwrap_or_else(|| tr(obj.type_name()).to_string()),
         font,
         text_color,
+        right,
     );
-    p.text(
-        Pos2::new(thumb.right() + 8.0, rect.center().y + 8.0),
-        Align2::LEFT_CENTER,
+    let detail_at = if compact {
+        Pos2::new(name.right() + 8.0, line_y)
+    } else {
+        Pos2::new(thumb.right() + 8.0, rect.center().y + 8.0)
+    };
+    one_line(
+        ui,
+        &p,
+        detail_at,
         detail(obj),
         FontId::proportional(11.0),
         v.weak_text_color(),
+        right,
     );
     // Hidden on screen (Alt+V, Hide others, view by color): it still sews.
     // A click on the eye shows it again; a press there does not select or
@@ -899,6 +959,30 @@ mod tests {
             y += 4.0;
         }
         panic!("row for {id:?} not found");
+    }
+
+    /// Compact rows are one line high (ADR 0246).
+    #[test]
+    fn compact_rows_are_lower() {
+        let mut st = state();
+        let ctx = egui::Context::default();
+        let block = st
+            .doc
+            .design()
+            .color_blocks()
+            .into_iter()
+            .find(|(_, ids)| ids.len() > 1)
+            .expect("a block with two objects")
+            .1;
+        let gap = |st: &mut AppState| {
+            frame(&ctx, st, vec![]);
+            find_row(&ctx, st, block[1]) - find_row(&ctx, st, block[0])
+        };
+        let normal = gap(&mut st);
+        st.settings.sequence_compact = true;
+        let compact = gap(&mut st);
+        assert!((normal - (ROW_H + 2.0)).abs() <= 4.0, "{normal}");
+        assert!((compact - (COMPACT_ROW_H + 2.0)).abs() <= 4.0, "{compact}");
     }
 
     #[test]

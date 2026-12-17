@@ -53,21 +53,22 @@ pub fn reader_nodes(out: &egui::FullOutput) -> Vec<(String, Rect)> {
         .collect()
 }
 
-/// The side panels are in their two groups of the dock
-/// (`app::SIDE_GROUPS`): each group in one place, the two in different
-/// places.
+/// The side panels in the dock are in their columns (`app::SIDE_GROUPS`,
+/// ADR 0246): the panels of each side in one place, the two sides in
+/// different places, and the panel of each column there.
 pub fn side_groups(dock: &egui_dock::DockState<crate::app::Tab>) -> bool {
     let mut places = Vec::new();
-    for group in crate::app::SIDE_GROUPS {
-        let side: Vec<_> = group.iter().filter_map(|t| dock.find_tab(t)).collect();
-        if side.len() != group.len()
-            || !side
+    for side in [crate::app::Side::Right, crate::app::Side::Left] {
+        let docked: Vec<_> = side.panels().iter().filter_map(|t| dock.find_tab(t)).collect();
+        let column = side.panels()[0];
+        if dock.find_tab(&column).is_none()
+            || !docked
                 .iter()
-                .all(|p| (p.surface, p.node) == (side[0].surface, side[0].node))
+                .all(|p| (p.surface, p.node) == (docked[0].surface, docked[0].node))
         {
             return false;
         }
-        places.push((side[0].surface, side[0].node));
+        places.push((docked[0].surface, docked[0].node));
     }
     places[0] != places[1]
 }

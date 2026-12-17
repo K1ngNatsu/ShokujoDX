@@ -6,6 +6,24 @@ use emb_model::{ColumnPattern, FillPattern, Underlay, UnderlayWeight};
 
 use crate::i18n::tr;
 
+/// The word that says what the value of a slider means, in brackets after
+/// the slider. Where its row has no room for it (a narrow panel), the
+/// tooltip of the slider has it (ADR 0246).
+pub fn after_slider(ui: &mut eframe::egui::Ui, slider: &eframe::egui::Response, word: &str) {
+    let text = format!("({word})");
+    let font = eframe::egui::TextStyle::Body.resolve(ui.style());
+    let width = ui.fonts_mut(|f| {
+        f.layout_no_wrap(text.clone(), font, eframe::egui::Color32::WHITE)
+            .size()
+            .x
+    });
+    if ui.available_size_before_wrap().x >= width {
+        ui.weak(text);
+    } else {
+        let _ = slider.clone().on_hover_text(word);
+    }
+}
+
 /// A word for a stitch spacing (satin or fill density).
 pub fn density(spacing_mm: f64) -> &'static str {
     match spacing_mm {
@@ -234,6 +252,35 @@ pub const UNDERLAY_HELP: &str = "Stitches under the top stitches. They hold the 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The word after a slider shows where its row has room; in a narrow
+    /// panel, the tooltip of the slider has it (ADR 0246).
+    #[test]
+    fn the_word_of_a_slider_goes_to_its_tooltip_in_a_narrow_panel() {
+        use eframe::egui;
+        let shown = |width: f32| {
+            let ctx = crate::test_util::ready_context();
+            let mut v = 0.4;
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 200.0))),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        let r = ui.add(crate::workspace::slider(&mut v, 0.2..=1.0));
+                        after_slider(ui, &r, density(v));
+                    });
+                });
+            });
+            out.textures_delta.clear();
+            out.shapes
+                .iter()
+                .any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == "(normal)"))
+        };
+        assert!(shown(600.0), "a wide panel");
+        assert!(!shown(150.0), "a narrow panel");
+    }
 
     #[test]
     fn words() {

@@ -52,9 +52,19 @@ puntada** vuelve a crear los objetos seleccionados como rellenos,
 columnas de satén o contornos.
 
 - **Hilo**: el hilo del objeto.
+- **Ajustes de puntada** (en las letras: **Letras**): el tipo de puntada
+  y los ajustes del tipo de objeto.
+- **Funciones de máquina**: vea [Cambiar objetos](editing).
 - **Posición y tamaño**: el lugar, el ancho y el alto, con **Mantener
   proporciones**; **Girar**, **Espejo** y **Centrar en el bastidor**.
-- **Funciones de máquina**: vea [Cambiar objetos](editing).
+  Esta parte está plegada al principio: haga clic en su título para
+  abrirla. La barra de propiedades bajo la cinta también tiene el lugar y
+  el tamaño.
+
+Haga clic en el título de una parte para plegarla o abrirla. El programa
+conserva las partes abiertas para cada tipo de objeto. En un panel
+estrecho, la palabra de un ajuste está en la información sobre
+herramientas de su control deslizante.
 
 ## Los ajustes de las puntadas
 

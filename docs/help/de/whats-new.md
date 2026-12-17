@@ -57,6 +57,16 @@ Bereich Designinfo bei seinen Warnungen. Unter Linux mit Wayland
 funktioniert das endlose Verschieben: Der Zeiger bleibt am Rand der
 Arbeitsfläche stehen, und die Ansicht bewegt sich mit der Maus weiter.
 
+**Eine neue Anordnung der Bereiche.** Reihenfolge ist eine Spalte links
+von der Arbeitsfläche und Objekteigenschaften eine Spalte rechts davon,
+beide in der ganzen Höhe. Die anderen Bereiche sind Symbole auf Leisten
+an den Rändern des Fensters: Ein Klick öffnet einen Bereich über der
+Arbeitsfläche, und seine Nadel hält ihn neben der Arbeitsfläche.
+Objekteigenschaften zeigt zuerst die Sticheinstellungen. Jeder Teil lässt
+sich zuklappen, und Position und Größe ist am Anfang zugeklappt (die
+Eigenschaftsleiste hat dieselben Felder). Der Bereich Reihenfolge hat
+kompakte Zeilen für lange Listen.
+
 ## Version 0.8.2
 
 **Skizzen, die ganz bleiben.** Eine Änderung, die die Bedingungen einer

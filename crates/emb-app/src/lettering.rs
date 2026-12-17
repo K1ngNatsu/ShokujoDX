@@ -2018,7 +2018,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
                         .clamping(egui::SliderClamping::Edits)
                         .length_decimals(2),
                 );
-                ui.weak(format!("({})", (word.0)(*v)));
+                crate::words::after_slider(ui, &r, (word.0)(*v));
                 drag |= r.dragged();
             });
         };
@@ -2048,7 +2048,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
                     .clamping(egui::SliderClamping::Edits)
                     .length_decimals(2),
             );
-            ui.weak(format!("({})", words::density(n.fill.spacing_mm)));
+            words::after_slider(ui, &r, words::density(n.fill.spacing_mm));
             drag |= r.dragged();
         });
         ui.horizontal(|ui| {

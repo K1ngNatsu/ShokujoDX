@@ -1,6 +1,6 @@
 # A new layout of the side panels (proposal)
 
-Status: proposed on 2026-12-17. The owner selects an option before work starts. When the owner selects one, write an ADR.
+Status: the owner selected option B on 2026-12-17; ADR 0246 records the decision. Option C is not planned.
 
 A tester said that the side panels are hard to use. The notes below come from the pictures of the windows (`target/window-pictures/screens/object-properties-*`, 1366 × 768 and 1920 × 1080).
 

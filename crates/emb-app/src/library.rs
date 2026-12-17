@@ -541,7 +541,7 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(150));
     }
     st.refresh_library();
-    toolbar(ui, st);
+    ui.scope(|ui| toolbar(ui, st));
     ui.separator();
     if st.settings.library_folders.is_empty() {
         ui.add_space(24.0);
@@ -562,6 +562,10 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
 }
 
 fn toolbar(ui: &mut egui::Ui, st: &mut AppState) {
+    // The buttons keep their whole text, so a button that does not fit
+    // goes to the next line (the tab is narrower with the Sequence column,
+    // ADR 0246). The caller has a scope for this style.
+    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
     ui.horizontal_wrapped(|ui| {
         ui.menu_button(format!("{}  Folders", ph::FOLDERS), |ui| {
             let folders = st.settings.library_folders.clone();
@@ -603,7 +607,7 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState) {
         let edit = ui.add(
             egui::TextEdit::singleline(&mut text)
                 .hint_text(tr("Search: words, format:vp3, colors:<4, width:<100, fits:crown"))
-                .desired_width(340.0),
+                .desired_width((ui.available_size_before_wrap().x - 330.0).clamp(160.0, 340.0)),
         );
         edit.on_hover_text(tr(
             "Each word must be in the name, file, folder, notes, threads or format.\n\

@@ -131,12 +131,17 @@ Monogram and Fabric) dock at a corner of the canvas, as in CAD programs:
 
 ## The workspace
 
+- **Sequence** is a column at the left of the canvas, and **Object
+  Properties** a column at its right. The other panels are icons on the
+  narrow bars at the left and right edges of the window. Click an icon to
+  open its panel over the canvas; click the icon again, or click on the
+  canvas, to close it. The pin at the top of the panel keeps it open as a
+  tab of the column of its side, and the × of that tab puts it back on
+  its bar. Drag the inner edge of an open panel to make it wider.
 - **View > Panels** opens and closes each panel: Object Properties,
   Styles, Design info, Clipart, Sequence, Threads, Stitch list, Exports
   and Library. **Reset the Panels** (there and in the Options) puts all
-  the panels back in their two groups at the right and opens the closed
-  ones. Only the open tab of a group has its ×: to close a panel, click
-  its tab, then its ×.
+  the panels back in their places and opens the closed ones.
 - Drag the tab of a panel to put it in another place, or next to another
   panel.
 - **View > Dark Mode** changes between light and dark panels.

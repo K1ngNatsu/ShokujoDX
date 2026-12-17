@@ -78,6 +78,9 @@ beim Ziehen weiter.
   Stelle in der Stickreihenfolge ein (zum Beispiel 1, damit es zuerst
   gestickt wird), und drücken Sie **Eingabe**. **Esc** behält die alte
   Stelle.
+- **Kompakte Zeilen** (die Schaltfläche nach **Klickreihenfolge**) zeigt
+  eine Zeile für jedes Objekt, mit einem kleinen Bild. Das hilft bei
+  einer langen Liste.
 
 - **An den Anfang**, **Eins zurück**, **Eins vor** und **Ans Ende**
   verschieben die Auswahl in der Reihenfolge.

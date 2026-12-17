@@ -50,9 +50,17 @@ selects the kind. **Stitch type** makes the selected objects again as
 fills, satin columns or outlines.
 
 - **Thread**: the thread of the object.
+- **Stitch settings** (for lettering: **Lettering**): the stitch type and
+  the settings of the kind of the object.
+- **Machine Functions**: see [Changing objects](editing).
 - **Position and size**: the place, the width and the height, with
   **Keep proportions**; **Rotate**, **Mirror** and **Center in Hoop**.
-- **Machine Functions**: see [Changing objects](editing).
+  This part is folded at the start: click its title to open it. The
+  property bar under the ribbon has the place and the size too.
+
+Click the title of a part to fold it or to open it. The program keeps the
+open parts for each kind of object. In a narrow panel, the word of a
+setting is in the tooltip of its slider.
 
 ## The settings of the stitches
 

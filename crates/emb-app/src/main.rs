@@ -110,6 +110,7 @@ mod sequence_panel;
 mod setup;
 mod shape_lettering;
 mod share;
+mod side_bars;
 mod simplify;
 mod sketch;
 #[cfg(test)]

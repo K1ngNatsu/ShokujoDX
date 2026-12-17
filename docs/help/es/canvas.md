@@ -147,13 +147,20 @@ lienzo, como en los programas de CAD:
 
 ## El espacio de trabajo
 
+- **Secuencia** es una columna a la izquierda del lienzo, y
+  **Propiedades del objeto** una columna a su derecha. Los otros paneles
+  son iconos en las barras estrechas de los bordes izquierdo y derecho de
+  la ventana. Haga clic en un icono para abrir su panel sobre el lienzo;
+  haga clic otra vez en el icono, o en el lienzo, para cerrarlo. La
+  chincheta de la parte de arriba del panel lo deja abierto como una
+  pestaña de la columna de su lado, y la × de esa pestaña lo devuelve a su
+  barra. Arrastre el borde interior de un panel abierto para hacerlo más
+  ancho.
 - **Ver > Paneles** abre y cierra cada panel: Propiedades del objeto,
   Estilos, Información del diseño, Cliparts, Secuencia, Hilos, Lista de
   puntadas, Exportaciones y Biblioteca. **Restablecer los paneles** (allí
-  y en las Opciones) pone todos los paneles de nuevo en sus dos grupos a
-  la derecha y abre los cerrados. Solo la pestaña abierta de un grupo
-  tiene su ×: para cerrar un panel, haga clic en su pestaña y después en
-  su ×.
+  y en las Opciones) pone todos los paneles de nuevo en sus lugares y
+  abre los cerrados.
 - Arrastre la pestaña de un panel para ponerlo en otro lugar, o junto a
   otro panel.
 - **Ver > Modo oscuro** cambia entre paneles claros y oscuros.

@@ -53,7 +53,7 @@ fn param_slider(
                 // decimal comma (German, Spanish) and a unit.
                 .length(),
         );
-        ui.weak(format!("({})", word(v)));
+        words::after_slider(ui, &resp, word(v));
         if resp.changed() {
             st.doc.edit_merged(
                 crate::i18n::fill("Change {}", &[&crate::i18n::in_sentence(label)]),
@@ -125,12 +125,45 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState) {
         return;
     }
     object_properties(ui, st);
-    if st.selection.len() == 1 {
-        ui.separator();
-        crate::functions::section(ui, st);
-    }
     ui.separator();
     crate::backdrop::panel(ui, st);
+}
+
+/// A part of Object Properties that folds, with a separator line over it
+/// (ADR 0246). The open parts stay for each kind of object (`kind`, in the
+/// memory of egui). Their ids do not come from the place of the panel, so
+/// a part stays open or folded when the dock changes or when the panel
+/// opens over the canvas.
+fn part<R>(
+    ui: &mut egui::Ui,
+    title: &str,
+    key: &str,
+    kind: &str,
+    open: bool,
+    add: impl FnOnce(&mut egui::Ui) -> R,
+) -> Option<R> {
+    ui.separator();
+    let size = egui::TextStyle::Body.resolve(ui.style()).size + 1.5;
+    let scope = egui::UiBuilder::new().id(egui::Id::new(("properties_part", key, kind)));
+    ui.scope_builder(scope, |ui| {
+        egui::CollapsingHeader::new(egui::RichText::new(title).strong().size(size))
+            .id_salt("part")
+            .default_open(open)
+            .show_unindented(ui, add)
+            .body_returned
+    })
+    .inner
+}
+
+/// The title of the part of Object Properties with the settings of the
+/// kind of an object.
+fn settings_title(kind: &ObjectKind) -> &'static str {
+    match kind {
+        ObjectKind::Lettering(_) => tr("Lettering"),
+        ObjectKind::Vector { .. } => tr("Artwork"),
+        ObjectKind::Sketch(_) => tr("Sketch"),
+        _ => tr("Stitch settings"),
+    }
 }
 
 /// For a selection that is one group: a button for each of its objects,
@@ -180,12 +213,17 @@ fn object_properties(ui: &mut egui::Ui, st: &mut AppState) {
         let ids = st.selection.in_sew_order(st.doc.design());
         ui.heading(crate::i18n::fill("{} objects", &[&(ids.len())]));
         thread_picker(ui, st, &ids);
-        ui.separator();
-        transform_section(ui, st, &ids);
-        ui.separator();
-        crate::functions::section(ui, st);
-        ui.separator();
-        crate::multi_props::section(ui, st, &ids);
+        // The stitch settings first; the property bar has the position
+        // and the size too (ADR 0246).
+        part(ui, tr("Stitch settings"), "settings", "several", true, |ui| {
+            crate::multi_props::section(ui, st, &ids)
+        });
+        part(ui, tr("Machine Functions"), "functions", "several", true, |ui| {
+            crate::functions::section(ui, st)
+        });
+        part(ui, tr("Position and size"), "transform", "several", false, |ui| {
+            transform_section(ui, st, &ids)
+        });
         ui.separator();
         group_members(ui, st, &ids);
         return;
@@ -213,12 +251,18 @@ fn object_properties(ui: &mut egui::Ui, st: &mut AppState) {
         }
     });
     thread_picker(ui, st, &[id]);
-    ui.separator();
-    transform_section(ui, st, &[id]);
-    ui.separator();
-    crate::multi_props::stitch_type_row(ui, st);
-    stitch_settings(ui, st, id, &obj);
-    crate::sketch::made_from_sketch_ui(ui, st, id);
+    let kind = obj.type_name();
+    part(ui, settings_title(&obj.kind), "settings", kind, true, |ui| {
+        crate::multi_props::stitch_type_row(ui, st);
+        stitch_settings(ui, st, id, &obj);
+        crate::sketch::made_from_sketch_ui(ui, st, id);
+    });
+    part(ui, tr("Machine Functions"), "functions", kind, true, |ui| {
+        crate::functions::section(ui, st)
+    });
+    part(ui, tr("Position and size"), "transform", kind, false, |ui| {
+        transform_section(ui, st, &[id])
+    });
 
     ui.separator();
     ui.weak(crate::i18n::fill(
@@ -1048,7 +1092,6 @@ fn transform_section(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
     let lock_id = ui.id().with("lock_ratio");
     let mut lock = ui.data_mut(|d| *d.get_persisted_mut_or(lock_id, true));
 
-    ui.strong(tr("Position and size"));
     let mut new_x = offset.x;
     let mut new_y = offset.y;
     let mut new_w = w;
@@ -1417,7 +1460,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
                     .suffix("°")
                     .fixed_decimals(0),
             );
-            ui.weak(format!("({})", words::angle(angle)));
+            words::after_slider(ui, &resp, words::angle(angle));
             if resp.changed() {
                 st.doc
                     .edit_merged(tr("Change angle"), MergeKey::new(format!("{}:angle", id.0)), |d| {
@@ -2200,6 +2243,42 @@ mod tests {
     use emb_geom::{Point, Transform};
 
     use super::slant_change;
+    use crate::i18n::tr;
+
+    /// Object Properties shows the stitch settings first, then the machine
+    /// functions, and Position and size folded (the property bar has the
+    /// same fields; ADR 0246).
+    #[test]
+    fn the_stitch_settings_come_first_and_the_size_is_folded() {
+        use eframe::egui;
+        let mut h = crate::test_util::Harness::new();
+        let id = h.st.doc.design().objects()[0].id;
+        h.st.selection.set_all([id]);
+        let st = &mut h.st;
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, crate::test_util::SCREEN)),
+            ..Default::default()
+        };
+        let mut out = h.ctx.run_ui(input, |ui| {
+            egui::CentralPanel::default().show(ui, |ui| super::properties(ui, st));
+        });
+        out.textures_delta.clear();
+        let y = |text: &str| {
+            out.shapes.iter().find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text() == text => Some(t.pos.y),
+                _ => None,
+            })
+        };
+        let settings = y(tr("Stitch settings")).expect("the stitch settings");
+        let functions = y(tr("Machine Functions")).expect("the machine functions");
+        let size = y(tr("Position and size")).expect("the title of the size");
+        assert!(
+            settings < functions && functions < size,
+            "{settings} {functions} {size}"
+        );
+        assert!(y(tr("Density")).is_some_and(|d| d < functions), "the settings are open");
+        assert!(y(tr("Keep proportions")).is_none(), "the size is folded");
+    }
 
     #[test]
     fn slant_moves_the_top_to_the_right_about_the_point() {

@@ -765,6 +765,12 @@ pub struct Settings {
     pub zoom_step: f64,
     /// The panels that the user closed (View > Panels opens them again).
     pub hidden_panels: Vec<crate::app::Tab>,
+    /// The side panels on the icon bars (the others are pinned in the
+    /// dock; ADR 0246).
+    pub rail_panels: Vec<crate::app::Tab>,
+    /// The Sequence panel shows one line for each object, with no picture
+    /// (ADR 0246).
+    pub sequence_compact: bool,
     /// Styles for all designs (Design > Favorites), at most
     /// `viewtools::MAX_FAVORITES`.
     pub favorite_styles: Vec<emb_model::Style>,
@@ -874,6 +880,8 @@ impl Default for Settings {
             editing: Default::default(),
             zoom_step: 1.5,
             hidden_panels: Vec::new(),
+            rail_panels: crate::app::RAIL_PANELS.to_vec(),
+            sequence_compact: false,
             favorite_styles: Vec::new(),
             display: Default::default(),
             look: Default::default(),
@@ -2575,11 +2583,12 @@ mod tests {
     #[test]
     fn object_properties_show_the_units() {
         let mut h = Harness::new();
-        let texts = |h: &mut Harness| {
+        let draw = |h: &mut Harness, events: Vec<egui::Event>| {
             let st = &mut h.st;
             let mut out = h.ctx.run_ui(
                 egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, crate::test_util::SCREEN)),
+                    events,
                     ..Default::default()
                 },
                 |ui| {
@@ -2590,16 +2599,38 @@ mod tests {
             out.shapes
                 .iter()
                 .filter_map(|s| match &s.shape {
-                    egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+                    egui::Shape::Text(t) => Some((
+                        t.galley.text().to_string(),
+                        egui::Rect::from_min_size(t.pos, t.galley.size()),
+                    )),
                     _ => None,
                 })
                 .collect::<Vec<_>>()
         };
+        let texts = |h: &mut Harness| draw(h, Vec::new()).into_iter().map(|(t, _)| t).collect::<Vec<_>>();
         let ids: Vec<_> = h.st.doc.design().objects().iter().map(|o| o.id).collect();
         assert!(ids.len() >= 3, "a fill, a satin and a line");
         for id in ids {
             let kind = h.st.doc.design().object(id).unwrap().type_name();
             h.st.selection.set_all([id]);
+            // Position and size is folded at the start (ADR 0246): a click
+            // on its title opens it.
+            let shown = draw(&mut h, Vec::new());
+            if !shown.iter().any(|(t, _)| t == tr("Keep proportions")) {
+                let (_, title) = shown
+                    .iter()
+                    .find(|(t, _)| t == tr("Position and size"))
+                    .expect("the title of the part");
+                let at = title.center();
+                let button = |pressed| egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                };
+                draw(&mut h, vec![egui::Event::PointerMoved(at), button(true)]);
+                draw(&mut h, vec![button(false)]);
+            }
             set_units(Units::Inch);
             let shown = texts(&mut h);
             set_units(Units::Mm);

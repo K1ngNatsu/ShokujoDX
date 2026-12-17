@@ -626,6 +626,11 @@ fn scenes() -> Vec<Scene> {
             }
         }));
     }
+    // The compact rows of the Sequence panel (ADR 0246).
+    v.push(Scene::new("panel sequence compact", View::Screen, |st, _| {
+        st.settings.sequence_compact = true;
+        st.select_all();
+    }));
     v.push(Scene::new("start page", View::Screen, |st, _| st.show_start_page()));
     v.push(Scene::new("lettering kiosk", View::Screen, |st, _| st.open_kiosk()));
     let design = base("en");

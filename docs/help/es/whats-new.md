@@ -57,6 +57,15 @@ panel Información del diseño en sus advertencias. En Linux con Wayland,
 el desplazamiento sin fin funciona: el puntero se detiene en el borde del
 lienzo y la vista sigue moviéndose con el ratón.
 
+**Una nueva disposición de los paneles.** Secuencia es una columna a la
+izquierda del lienzo, y Propiedades del objeto una columna a su derecha,
+las dos a toda la altura. Los otros paneles son iconos en barras de los
+bordes de la ventana: un clic abre un panel sobre el lienzo, y su
+chincheta lo deja junto al lienzo. Propiedades del objeto muestra primero
+los ajustes de puntada. Cada parte se pliega, y Posición y tamaño está
+plegada al principio (la barra de propiedades tiene los mismos campos).
+El panel Secuencia tiene filas compactas para listas largas.
+
 ## Versión 0.8.2
 
 **Bocetos que quedan enteros.** Un cambio que las restricciones de un

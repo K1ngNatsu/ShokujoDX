@@ -53,10 +53,19 @@ Art. **Stichart** erstellt die ausgewählten Objekte neu als Füllungen,
 Satinsäulen oder Umrisse.
 
 - **Garn**: das Garn des Objekts.
+- **Sticheinstellungen** (bei Schrift: **Schrift**): die Stichart und die
+  Einstellungen der Art des Objekts.
+- **Maschinenfunktionen**: siehe [Objekte ändern](editing).
 - **Position und Größe**: die Stelle, die Breite und die Höhe, mit
   **Proportionen beibehalten**; **Drehen**, **Spiegeln** und **Im Rahmen
-  zentrieren**.
-- **Maschinenfunktionen**: siehe [Objekte ändern](editing).
+  zentrieren**. Dieser Teil ist am Anfang zugeklappt: Klicken Sie auf
+  seinen Titel, um ihn zu öffnen. Die Eigenschaftsleiste unter dem
+  Menüband hat die Stelle und die Größe auch.
+
+Klicken Sie auf den Titel eines Teils, um ihn zu- oder aufzuklappen. Das
+Programm behält die offenen Teile für jede Art von Objekt. In einem
+schmalen Bereich steht das Wort einer Einstellung im Tooltip ihres
+Schiebereglers.
 
 ## Die Einstellungen der Stiche
 

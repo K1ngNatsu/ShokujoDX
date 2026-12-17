@@ -55,11 +55,13 @@ el diseño, y una imagen pasa a ser la imagen de fondo.
   Un **+** crea un diseño nuevo.
 - **El lienzo** en el centro muestra el bastidor y el diseño. Vea [El
   lienzo y la selección](canvas).
-- **Los paneles** de la derecha muestran el objeto seleccionado
-  (Propiedades del objeto), el orden de bordado (Secuencia), los hilos,
-  los estilos, la información del diseño y más. Están en dos grupos; la
-  pestaña abierta de un grupo tiene una × que cierra su panel. **Ver >
-  Paneles** lo abre de nuevo.
+- **Los paneles**: Secuencia (el orden de bordado) está a la izquierda
+  del lienzo, y Propiedades del objeto (los objetos seleccionados) a su
+  derecha. Los otros paneles (los hilos, los estilos, la información del
+  diseño y más) son iconos en las barras de los bordes de la ventana:
+  haga clic en un icono para abrir su panel sobre el lienzo. La chincheta
+  deja un panel abierto junto al lienzo. **Ver > Paneles** abre y cierra
+  los paneles.
 - **La barra de propiedades** bajo la cinta tiene los ajustes de la
   herramienta activa, por ejemplo la longitud de puntada de las líneas
   nuevas.

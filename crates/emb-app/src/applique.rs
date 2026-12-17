@@ -201,7 +201,7 @@ pub fn properties(
                         .length_decimals(2),
                 );
                 if let Some((w, _)) = word {
-                    ui.weak(format!("({})", w(*v)));
+                    crate::words::after_slider(ui, &r, w(*v));
                 }
                 drag |= r.dragged();
             });

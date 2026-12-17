@@ -151,13 +151,20 @@ CAD-Programmen:
 
 ## Der Arbeitsbereich
 
+- **Reihenfolge** ist eine Spalte links von der Arbeitsfläche und
+  **Objekteigenschaften** eine Spalte rechts davon. Die anderen Bereiche
+  sind Symbole auf den schmalen Leisten am linken und rechten Rand des
+  Fensters. Klicken Sie auf ein Symbol, um seinen Bereich über der
+  Arbeitsfläche zu öffnen; klicken Sie wieder auf das Symbol oder auf die
+  Arbeitsfläche, um ihn zu schließen. Die Nadel oben im Bereich hält ihn
+  als Tab der Spalte seiner Seite offen, und das × dieses Tabs legt ihn
+  zurück in seine Leiste. Ziehen Sie den inneren Rand eines offenen
+  Bereichs, um ihn breiter zu machen.
 - **Ansicht > Bereiche** öffnet und schließt jeden Bereich:
   Objekteigenschaften, Stile, Designinfo, Clipart, Reihenfolge, Garne,
   Stichliste, Exporte und Bibliothek. **Bereiche zurücksetzen** (dort und
-  in den Optionen) setzt alle Bereiche wieder in ihre zwei Gruppen rechts
-  und öffnet die geschlossenen. Nur der offene Tab einer Gruppe hat sein
-  ×: Um einen Bereich zu schließen, klicken Sie auf seinen Tab und dann
-  auf sein ×.
+  in den Optionen) setzt alle Bereiche wieder an ihre Stellen und öffnet
+  die geschlossenen.
 - Ziehen Sie den Tab eines Bereichs, um ihn an eine andere Stelle oder
   neben einen anderen Bereich zu setzen.
 - **Ansicht > Dunkler Modus** wechselt zwischen hellen und dunklen

@@ -223,7 +223,6 @@ pub fn stitch_type_row(ui: &mut egui::Ui, st: &mut AppState) {
 
 /// The stitch settings of several selected objects `ids` (in sew order).
 pub fn section(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
-    ui.strong(tr("Stitch settings"));
     stitch_type_row(ui, st);
     let d = st.doc.design();
     // The selected objects by kind, in sew order.

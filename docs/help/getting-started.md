@@ -51,10 +51,12 @@ picture becomes the backdrop.
   makes a new design.
 - **The canvas** in the middle shows the hoop and the design. See [The
   canvas and the selection](canvas).
-- **The panels** on the right show the selected object (Object
-  Properties), the sew order (Sequence), the threads, the styles, the
-  design info and more. They are in two groups; the open tab of a group
-  has a × that closes its panel. **View > Panels** opens it again.
+- **The panels**: Sequence (the sew order) is at the left of the
+  canvas, and Object Properties (the selected objects) at its right. The
+  other panels (the threads, the styles, the design info and more) are
+  icons on the bars at the edges of the window: click an icon to open its
+  panel over the canvas. The pin keeps a panel open next to the canvas.
+  **View > Panels** opens and closes the panels.
 - **The property bar** under the ribbon has the settings of the active
   tool, for example the stitch length of new lines.
 - **The status line** at the bottom tells you what to do next, and shows

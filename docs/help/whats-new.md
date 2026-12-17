@@ -54,6 +54,14 @@ panel at its warnings. On Linux with Wayland, the endless pan works: the
 pointer stops at the edge of the canvas, and the view keeps moving with
 the mouse.
 
+**A new layout of the panels.** Sequence is a column at the left of the
+canvas, and Object Properties a column at its right, each at the full
+height. The other panels are icons on bars at the edges of the window: a
+click opens a panel over the canvas, and its pin keeps it next to the
+canvas. Object Properties shows the stitch settings first. Each part of
+it folds, and Position and size is folded at the start (the property bar
+has the same fields). The Sequence panel has compact rows for long lists.
+
 ## Version 0.8.2
 
 **Sketches that stay whole.** A change that the constraints of a sketch
