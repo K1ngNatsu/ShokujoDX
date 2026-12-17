@@ -1,7 +1,9 @@
 //! One program (P22 Milestone 8, ADR 0175), with two processes: a second
 //! program that starts with a file gives the file to the program that
-//! runs (the inbox of its session) and stops, in less than 2 s, before it
-//! opens a window. The first program is a session folder with a new
+//! runs (the inbox of its session) and stops, in less than 5 s, before it
+//! opens a window (a program with a window does not stop). On a computer
+//! it takes much less; the Windows runner of CI took 2.03 s once (the
+//! audit of 2026-12-17). The first program is a session folder with a new
 //! heartbeat, as a program that runs writes it, and a thread that reads
 //! its inbox each second; that it opens the file in a tab is the test
 //! `one_program::tests` of the program.
@@ -74,7 +76,7 @@ fn a_second_program_gives_its_file_to_the_first_and_stops() {
         .expect("the program starts");
     let took = start.elapsed();
     assert!(status.success(), "{status:?}");
-    assert!(took < Duration::from_secs(2), "{took:?}");
+    assert!(took < Duration::from_secs(5), "{took:?}");
     // The first program got the path of the file.
     let given = reader.join().unwrap().expect("the first program took the file");
     assert_eq!(PathBuf::from(given.trim()), std::path::absolute(&file).unwrap());
