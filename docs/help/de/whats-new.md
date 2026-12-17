@@ -10,7 +10,7 @@ Dieses Thema listet die Änderungen jeder Version, die neueste zuerst.
 **Hilfe > Was ist neu** öffnet es. Nach einem Update hat die Startseite
 einen Link dazu.
 
-## Nächste Version
+## Version 0.8.3
 
 **Keine Löcher in großer Schrift aus Formen.** Schrift aus Formen und
 **In Satin umwandeln** gaben einigen Löchern zwischen zwei Säulen einer

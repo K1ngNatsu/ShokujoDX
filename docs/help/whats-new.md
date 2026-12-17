@@ -10,7 +10,7 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
-## Next version
+## Version 0.8.3
 
 **No holes in large lettering from shapes.** Lettering from shapes and
 **Convert to Satin** gave no stitches to some holes between two columns

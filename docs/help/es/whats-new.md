@@ -10,7 +10,7 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
-## Próxima versión
+## Versión 0.8.3
 
 **Sin agujeros en letras grandes desde formas.** Las letras desde formas
 y **Convertir en satén** no daban puntadas a algunos agujeros entre dos
