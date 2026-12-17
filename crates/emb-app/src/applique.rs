@@ -203,7 +203,7 @@ pub fn properties(
                 if let Some((w, _)) = word {
                     crate::words::after_slider(ui, &r, w(*v));
                 }
-                drag |= r.dragged();
+                drag |= crate::number_field::dragging(&r);
             });
         };
     ui.strong(tr("Steps"));

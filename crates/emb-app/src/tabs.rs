@@ -61,6 +61,11 @@ pub struct SplitView {
     /// After Compare 3D: the thread look of the canvas before it, which
     /// comes back when the split view closes.
     pub compare_from: Option<bool>,
+    /// The endless pan of this view (`AppState::pan_jump` and `pan_raw`):
+    /// the canvas of each view ends only its own pan (the audit of
+    /// 2026-12-17).
+    pub pan_jump: Option<(egui::Vec2, u8)>,
+    pub pan_raw: bool,
 }
 
 impl Default for SplitView {
@@ -72,6 +77,8 @@ impl Default for SplitView {
             canvas_rect: None,
             follow: false,
             compare_from: None,
+            pan_jump: None,
+            pan_raw: false,
         }
     }
 }
@@ -279,6 +286,8 @@ pub fn canvas_with(ui: &mut egui::Ui, st: &mut AppState, v: &mut SplitView) {
         std::mem::swap(&mut st.fit_requested, &mut v.fit_requested);
         std::mem::swap(&mut st.show_thread_look, &mut v.thread_look);
         std::mem::swap(&mut st.canvas_rect, &mut v.canvas_rect);
+        std::mem::swap(&mut st.pan_jump, &mut v.pan_jump);
+        std::mem::swap(&mut st.pan_raw, &mut v.pan_raw);
     };
     // Zoom commands are for the main view; the pointer position is from
     // the view under the pointer.

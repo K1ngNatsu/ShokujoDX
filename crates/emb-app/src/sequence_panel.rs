@@ -560,15 +560,19 @@ fn object_row(
     } else {
         Pos2::new(thumb.right() + 8.0, rect.center().y + 8.0)
     };
-    one_line(
-        ui,
-        &p,
-        detail_at,
-        detail(obj),
-        FontId::proportional(11.0),
-        v.weak_text_color(),
-        right,
-    );
+    // A compact row whose name fills it has no place for the detail (the
+    // audit of 2026-12-17).
+    if detail_at.x + 8.0 < right {
+        one_line(
+            ui,
+            &p,
+            detail_at,
+            detail(obj),
+            FontId::proportional(11.0),
+            v.weak_text_color(),
+            right,
+        );
+    }
     // Hidden on screen (Alt+V, Hide others, view by color): it still sews.
     // A click on the eye shows it again; a press there does not select or
     // drag the row.

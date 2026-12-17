@@ -57,17 +57,10 @@ fn set_params(kind: &mut ObjectKind, v: Value) -> bool {
 }
 
 /// The keys of the stitch settings that are places in the design (design
-/// coordinates). They stay the places of each object.
-const PLACES: [&str; 8] = [
-    "center",
-    "target",
-    "guide",
-    "guides",
-    "points",
-    "stamps",
-    "direction",
-    "rungs",
-];
+/// coordinates). They stay the places of each object. Not "points": the
+/// points of an accordion profile and of a motif are settings (the points
+/// of a direction line are in "direction"; the audit of 2026-12-17).
+const PLACES: [&str; 7] = ["center", "target", "guide", "guides", "stamps", "direction", "rungs"];
 
 /// A change of the stitch settings: the keys to the value, and the new
 /// value (`None`: the key is not there any more).
@@ -332,6 +325,41 @@ mod tests {
         assert_eq!(copy_changes(&mut d, &before, a, &[b]), 0);
     }
 
+    /// The points of an accordion profile and of a motif are settings, not
+    /// places: they go to the others (the audit of 2026-12-17).
+    #[test]
+    fn an_accordion_and_a_motif_go_to_the_others() {
+        let mut d = Design::new("t");
+        let a = fill(&mut d, 0.0, FillParams::default());
+        let b = fill(&mut d, 20.0, FillParams::default());
+        let (_, fade) = emb_model::Accordion::presets().swap_remove(0);
+        let motif = FillPattern::Motif {
+            motif: emb_model::Motif::default(),
+            length_mm: 6.0,
+            height_mm: 4.0,
+            stagger: 0.5,
+            gradient: 1.0,
+            globe: false,
+        };
+        let before = d.object(a).unwrap().kind.clone();
+        if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(a).map(|o| &mut o.kind) {
+            params.accordion = Some(fade.clone());
+            params.pattern = motif.clone();
+        }
+        assert_eq!(copy_changes(&mut d, &before, a, &[b]), 1);
+        let pb = fill_params(&d, b);
+        assert_eq!(pb.accordion.as_ref(), Some(&fade));
+        assert_eq!(pb.pattern, motif);
+        // A new profile changes only the points of the accordion.
+        let (_, fade_in) = emb_model::Accordion::presets().swap_remove(1);
+        let before = d.object(a).unwrap().kind.clone();
+        if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(a).map(|o| &mut o.kind) {
+            params.accordion = Some(fade_in.clone());
+        }
+        assert_eq!(copy_changes(&mut d, &before, a, &[b]), 1);
+        assert_eq!(fill_params(&d, b).accordion, Some(fade_in));
+    }
+
     /// A new pattern goes to the others with their own places: the center of
     /// a radial fill is not the center of the first object.
     #[test]
@@ -474,7 +502,7 @@ mod tests {
             "the change goes to the second fill"
         );
         assert_eq!(pb.angle_deg, 30.0, "the second fill keeps its angle");
-        assert_eq!(st.doc.undo_len(), steps + 1, "one undo step");
+        assert_eq!(st.doc.undo_len(), steps + 1, "one undo step for the turn");
         st.undo();
         assert_eq!(
             fill_params(st.doc.design(), b).pull_compensation_mm,

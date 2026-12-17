@@ -243,6 +243,26 @@ the roadmap.
 - The Japanese fonts keep the letters of before ADR 0245: only 5
   full-width signs of Noto Sans JP (【】Ｗｂｑ) change, and the package is
   28 MB. Take them at the next conversion of the package.
+- Lettering from shapes and Convert to Satin make the columns for holes
+  before the tuning of the ends (ADR 0240); the letters of fonts make them
+  in it (ADR 0245), because the step before the tuning gave narrow
+  columns to holes that the tuning closes (29 more trims in the fonts). A
+  shape can still get such a column, and its larger cover can make a
+  letter that was a fill into columns. Measure the shapes with the step
+  only in the tuning (the audit of 2026-12-17).
+- Lettering from shapes tunes each letter again in each join pass (the
+  columns for holes made it slower); the tuned parts do not change with
+  the joins, so they can be kept (the audit of 2026-12-17).
+
+### The work after v0.8.2 (the audit of 2026-12-17)
+
+- The test of the side tabs measures each title alone. A pinned panel
+  is a tab next to Sequence or Object Properties, and the two titles in
+  Spanish ("Secuencia" and "Información del diseño") can be cut in a
+  window 1366 points wide (not measured).
+- The tutorial of a customer file clicks the heading Position and size.
+  If the user opened that part before, the click folds it, and the next
+  step has no field.
 
 ### Lessons and the Clipart search (the audit of 2026-11-26)
 

@@ -72,7 +72,9 @@ impl Wheel<'_> {
     }
 
     /// Changes the value by `steps` steps (a tenth of a step with `fine`),
-    /// in the range. Returns `true` if the value changed.
+    /// in the range. A value out of the range (a scale on the canvas can
+    /// make one) does not jump to the end of the range: it can only go
+    /// back into the range. Returns `true` if the value changed.
     fn turn(&mut self, steps: f64, fine: bool) -> bool {
         let v = (self.get_set)(None);
         if !v.is_finite() {
@@ -93,7 +95,7 @@ impl Wheel<'_> {
         let mut new = egui::emath::round_to_decimals(v + steps * step, decimals);
         let (lo, hi) = (*self.range.start(), *self.range.end());
         if lo <= hi {
-            new = new.clamp(lo, hi);
+            new = new.clamp(lo.min(v), hi.max(v));
         }
         if new == v {
             return false;
@@ -279,6 +281,12 @@ pub fn dragging(r: &Response) -> bool {
         let log = r.ctx.data(|d| d.get_temp::<WheelLog>(log_id())).unwrap_or_default();
         log.pass == pass && log.changed == Some(r.id)
     }
+}
+
+/// `true` while a burst of the wheel on a field goes on: a panel that ends
+/// its undo step in a frame with no change keeps it open.
+pub fn in_burst(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<WheelLog>(log_id())).is_some_and(|l| l.burst)
 }
 
 /// `true` one time when a burst of the wheel on a field is over: the app
@@ -640,6 +648,19 @@ mod tests {
         field(2.0, vec![]);
         assert!(burst_over(&ctx), "the burst is over after a pause");
         assert!(!burst_over(&ctx), "one time only");
+    }
+
+    /// The audit of 2026-12-17: a value out of the range (lettering scaled
+    /// on the canvas to 200 mm, on a slider of 2 to 150 mm) does not jump to
+    /// the end of the range. It goes back into the range, not out of it.
+    #[test]
+    fn the_wheel_keeps_a_value_out_of_the_range() {
+        let mut v = 200.0;
+        let mut w = SliderField::new(&mut v, 2.0..=150.0).wheel;
+        assert!(!w.turn(1.0, false), "no step farther out of the range");
+        assert!(w.turn(-1.0, false));
+        drop(w);
+        assert!(v < 200.0 && v > 150.0, "{v}");
     }
 
     #[test]

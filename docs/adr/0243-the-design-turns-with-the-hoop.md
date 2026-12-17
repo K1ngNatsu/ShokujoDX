@@ -31,7 +31,13 @@ with its hoop.
 ## Consequences
 
 - The picture behind the design (the backdrop) and the guides do not
-  turn; Hoop Options says so.
+  turn; Hoop Options says so. The construction lines and the product
+  view do not turn either (the audit of 2026-12-17).
+- With auto centering (`HoopPlacement::auto_center`), the hoop goes to the
+  middle of the box of the turned design after the turn. The box of a
+  design that is not symmetric turns into a box with another middle, so
+  the stitches of the machine file can move a little: the design stays in
+  the middle of the hoop.
 - A turn of a large design makes all of its stitches again.
 - To fit a design on a slant, the user turns the design (Rotate) or
   sets the option off.

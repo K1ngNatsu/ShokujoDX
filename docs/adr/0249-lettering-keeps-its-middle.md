@@ -23,8 +23,9 @@ the owner asked the same for the height.
   `Lettering::keep_middle` moves the lettering after the layout.
 - This applies in Object Properties, in the **Lettering** window (a font
   that the user selects or points to in the font list, and the height;
-  the next change of the text starts from the new place) and in **Use for
-  the selected lettering** of **Lettering > Fonts**.
+  the next change of the text starts from the new place), in **Use for
+  the selected lettering** of **Lettering > Fonts** and in **Copy
+  Properties** (the audit of 2026-12-17).
 - A change of the text keeps the start of the text, as before: a typed
   letter goes at the end of the text.
 - An arc, a circle or a line is a baseline in its place in the design (for
@@ -39,7 +40,6 @@ the owner asked the same for the height.
 - The placement of the lettering changes with the font, the height or
   the spacing; a saved design does not change until the user changes
   these settings.
-- Copy Properties and a scale with the handles on the canvas do not
-  change: Copy Properties keeps the start of the text, and a handle keeps
+- A scale with the handles on the canvas does not change: a handle keeps
   the **Scale from** point of Object Properties (the middle of the box
   unless the user changes it).

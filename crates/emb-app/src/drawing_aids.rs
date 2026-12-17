@@ -211,25 +211,33 @@ impl AppState {
             self.message = tr("Click another object than the selected ones.").into();
             return;
         }
-        let mut changes: Vec<(ObjectId, Option<ObjectKind>)> = Vec::new();
+        let mut changes: Vec<(ObjectId, Option<ObjectKind>, Option<emb_geom::Point>)> = Vec::new();
         for o in &targets {
             let mut kind = copied(&from.kind, &o.kind);
-            if let Some(ObjectKind::Lettering(l)) = &mut kind
-                && !crate::lettering::relayout(self, l)
-            {
-                kind = None;
+            let mut moved = None;
+            if let Some(ObjectKind::Lettering(l)) = &mut kind {
+                if !crate::lettering::relayout(self, l) {
+                    kind = None;
+                } else if let ObjectKind::Lettering(old) = &o.kind
+                    && crate::lettering::keeps_middle(old, l)
+                {
+                    // A new font or size keeps the middle of the text in its
+                    // place, as in Object Properties (ADR 0249).
+                    moved = old.middle().and_then(|m| l.keep_middle(m));
+                }
             }
-            changes.push((o.id, kind));
+            changes.push((o.id, kind, moved));
         }
-        let settings = changes.iter().filter(|(_, k)| k.is_some()).count();
+        let settings = changes.iter().filter(|(_, k, _)| k.is_some()).count();
         let thread = from.thread;
         self.doc.edit(tr("Copy Properties"), |dd| {
-            for (id, kind) in changes {
+            for (id, kind, moved) in changes {
                 if let Some(o) = dd.object_mut(id) {
                     o.thread = thread;
                     if let Some(k) = kind {
                         o.kind = k;
                     }
+                    crate::lettering::move_ends(o, moved);
                 }
             }
         });

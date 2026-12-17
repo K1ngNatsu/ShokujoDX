@@ -347,7 +347,7 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
                     if r.changed() {
                         dlg.corners.radii.iter_mut().for_each(|x| *x = dlg.all);
                         changed = true;
-                        dragging |= r.dragged();
+                        dragging |= crate::number_field::dragging(&r);
                     }
                 });
                 ui.separator();
@@ -356,7 +356,7 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
                         ui.label(crate::i18n::fill("Corner {}", &[&(i + 1)]));
                         let r = crate::workspace::length_value(ui, &mut dlg.corners.radii[i], u, 0.0, 200.0);
                         changed |= r.changed();
-                        dragging |= r.dragged();
+                        dragging |= crate::number_field::dragging(&r);
                         if i % 2 == 1 {
                             ui.end_row();
                         }

@@ -170,6 +170,86 @@ The audit of Stages 1 to 6 and the IP review of the release (the rules of the re
 - Passed (owner, 2026-11-16): endless pan with a real mouse, the My Machines window. Passed (owner, 2026-12-08): the start test on the PC of the owner's friends. The installer removes the older version before it asks to close a running ShokujoDX, so a Cancel at that question leaves no version installed (install again to fix).
 
 
+## Audit of the work after v0.8.2 (2026-12-17)
+
+A check of the work after v0.8.2 (c8a8636 to f125361, "The work after
+v0.8.2"): three reviews of the code (the columns for holes, the borders
+and the middle of lettering in the engine; the requests of the testers,
+the double-click on the wheel and the middle of lettering in the app;
+the side panels and the Machine list, with the data of the machines and
+the hoops), clippy with the Rust version of CI (1.100), and the rules of
+the spec and the documents. Each fix has a test.
+
+**Fixed.**
+
+- **The wheel on number fields** (ADR 0241, audit): the end of a burst
+  of the wheel ended the undo step of an open window (Lettering,
+  Envelope, Clean Up, Simplify, Close Gaps and Quicker), so Cancel did
+  not take back all of its changes; a value out of the range of a slider
+  (lettering scaled to 200 mm on a slider to 150 mm) jumped to the end of
+  the range; in the settings of lettering, appliqué and Corner Radius,
+  each turn of the wheel was an undo step.
+- **Several objects at once** (ADR 0242, audit): an accordion profile
+  and a motif did not go to the other objects (their points were taken
+  for places in the design, so the settings did not read).
+- **Lettering keeps its middle** (ADR 0249, audit): Copy Properties
+  keeps the middle too.
+- **The Machine list** (ADR 0239, audit): the search field takes the
+  keys when the list opens (a typed "h" mirrored the selection, and
+  Delete deleted it); a text with no letter or digit showed all
+  machines, and a name in another script could not be found; a brand of
+  a machine of the user with other capital letters made a second
+  section with the same id.
+- **The split view and the new views** keep their own endless pan (on
+  Wayland, a pan in the split view stopped).
+- **Smaller**: the edge of a panel over the canvas is wider on a touch
+  screen; a compact row of Sequence paints no detail out of its place;
+  the names of two programs of a maker are out of `data/machines.toml`;
+  ADR 0243 says what does not turn with the hoop and that auto centering
+  can move the stitches a little; a doc comment of the stroke finder and
+  the comment of a test.
+
+**Clean.** The data: 123 machines and 45 hoops, no id two times, each
+hoop of a machine is in the hoops and each format for new files is one
+that the program writes; each hoop of a machine with fewer than 15
+needles fits in its field. The side panels: a panel never shows two
+times, also after pin, unpin, hide, a turned screen and Reset the
+Panels. Zoom to Design in the split view and the new views; Turn Hoop
+with a turned design; the place field of Sequence; the math of the
+middle of lettering; the borders round sharp points (no part of no
+length, the old path for a bisector of no length); trig through
+`emb_geom::math`; the new texts in the four languages; no names of
+closed-source programs in the changes.
+
+**Left as they are (known limits)** are in `docs/design/open-work.md`:
+lettering from shapes makes the columns for holes before the tuning of
+the ends (ADR 0240), and the letters of fonts in it (ADR 0245); the
+tuning runs again in each join pass of lettering from shapes; the title
+of a pinned panel in a narrow window; a step of a tutorial that can fold
+Position and size.
+
+## The work after v0.8.2 (2026-12-16 to 2026-12-17)
+
+The reports of the owner and of the testers after v0.8.2. What is new
+has it for the users.
+
+- **The machine library, part two** (ADR 0236): 81 more machines, then
+  the Tajima TMEX-C1201 (123 machines).
+- **The notes of each area** in `docs/design/notes` and a short
+  CLAUDE.md (ADR 0237); **the plan for the Microsoft Store** (ADR 0238).
+- **A Machine list that finds the machine** (ADR 0239).
+- **The sew-outs that are still needed**, and a kit of the P22 swatches.
+- **Columns for the holes of shapes** (ADR 0240) and **of the letters of
+  fonts** (ADR 0245).
+- **The requests of the testers** (ADR 0241 to 0244): several objects at
+  once, the mouse wheel on number fields, the design turns with the
+  hoop, endless pan with a locked pointer and the sew order.
+- **Side panels in columns and icon bars** (ADR 0246).
+- **Borders round sharp points** (ADR 0247).
+- **A double-click on the wheel shows the design** (ADR 0248).
+- **Lettering keeps its middle** (ADR 0249): the font, the height and
+  the spacing.
+
 ## Audit of the work after v0.8.1 (2026-12-15)
 
 A check of the work after the second audit of the sketch robustness pass

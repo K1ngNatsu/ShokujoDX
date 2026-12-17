@@ -231,7 +231,10 @@ pub fn flyout(ctx: &egui::Context, st: &mut AppState) {
                 Side::Right => rect.left(),
                 Side::Left => rect.right(),
             };
-            let edge = Rect::from_x_y_ranges(edge_x - 3.0..=edge_x + 3.0, rect.y_range());
+            // Wider for a finger, as the separators of the docked panels
+            // (the audit of 2026-12-17).
+            let half = if st.touch_seen { 7.0 } else { 3.0 };
+            let edge = Rect::from_x_y_ranges(edge_x - half..=edge_x + half, rect.y_range());
             let drag = ui.interact(edge, id.with("edge"), Sense::drag());
             if drag.hovered() || drag.dragged() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);

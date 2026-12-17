@@ -1555,7 +1555,7 @@ fn baseline_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) -> bool {
                     .speed(0.2)
                     .length(),
             );
-            *drag |= r.dragged();
+            *drag |= crate::number_field::dragging(&r);
             changed |= r.changed();
         });
     }
@@ -1584,7 +1584,7 @@ fn letter_ui(ui: &mut egui::Ui, n: &mut Lettering, letter: usize, drag: &mut boo
         ui.horizontal(|ui| {
             ui.label(label).on_hover_text(help);
             let r = ui.add(crate::workspace::drag(v).speed(speed).unit(suffix).max_decimals(2));
-            *drag |= r.dragged();
+            *drag |= crate::number_field::dragging(&r);
         });
     };
     // Lettering from shapes has no kerning: its letters stay at their
@@ -1758,7 +1758,7 @@ fn envelope_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) -> bool {
                 n.envelope.amount = pct / 100.0;
                 changed = true;
             }
-            *drag |= r.dragged();
+            *drag |= crate::number_field::dragging(&r);
         });
     }
     changed
@@ -1813,7 +1813,7 @@ fn order_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) {
                 .speed(0.05)
                 .length(),
         );
-        *drag |= r.dragged();
+        *drag |= crate::number_field::dragging(&r);
     });
     let mut jump = n.connection == LetterConnection::Jump;
     if ui
@@ -1916,7 +1916,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
                     .clamping(egui::SliderClamping::Edits)
                     .unit_decimals(suffix, 2),
             );
-            drag |= r.dragged();
+            drag |= crate::number_field::dragging(&r);
         });
     };
     slider(
@@ -2038,7 +2038,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
                         .length_decimals(2),
                 );
                 crate::words::after_slider(ui, &r, (word.0)(*v));
-                drag |= r.dragged();
+                drag |= crate::number_field::dragging(&r);
             });
         };
         row(
@@ -2068,7 +2068,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
                     .length_decimals(2),
             );
             words::after_slider(ui, &r, words::density(n.fill.spacing_mm));
-            drag |= r.dragged();
+            drag |= crate::number_field::dragging(&r);
         });
         ui.horizontal(|ui| {
             ui.label(tr("Angle"));
@@ -2078,12 +2078,15 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
                     .suffix("°")
                     .fixed_decimals(0),
             );
-            drag |= r.dragged();
+            drag |= crate::number_field::dragging(&r);
         });
         crate::panels::underlay_combo(ui, "letter_fill_underlay", &mut n.fill.underlay);
     }
     knockout_ui(ui, &mut n, st.shaping.overlap_mm, &mut drag);
-    change_lettering(st, id, l, n, layout, typing || drag);
+    // A burst of the wheel is one undo step (ADR 0241): the frames
+    // between its turns do not end it.
+    let burst = crate::number_field::in_burst(ui.ctx());
+    change_lettering(st, id, l, n, layout, typing || drag || burst);
 }
 
 /// Gives lettering object `id` (now `l`) the settings of the panel, `n`
@@ -2209,7 +2212,7 @@ fn knockout_ui(ui: &mut egui::Ui, n: &mut Lettering, overlap_mm: f64, drag: &mut
                 .clamping(egui::SliderClamping::Edits)
                 .length_decimals(2),
         );
-        *drag |= r.dragged();
+        *drag |= crate::number_field::dragging(&r);
     });
 }
 
@@ -2307,7 +2310,7 @@ fn style_ui(ui: &mut egui::Ui, st: &AppState, n: &mut Lettering, drag: &mut bool
                     .clamping(egui::SliderClamping::Edits)
                     .length_decimals(1),
             );
-            *drag |= r.dragged();
+            *drag |= crate::number_field::dragging(&r);
         });
         ui.horizontal(|ui| {
             ui.label(tr("Underline width"));
@@ -2316,7 +2319,7 @@ fn style_ui(ui: &mut egui::Ui, st: &AppState, n: &mut Lettering, drag: &mut bool
                     .clamping(egui::SliderClamping::Edits)
                     .length_decimals(1),
             );
-            *drag |= r.dragged();
+            *drag |= crate::number_field::dragging(&r);
         });
     }
 }
@@ -3034,6 +3037,127 @@ mod tests {
         });
         let spaced = change(&mut h.st, &|n| n.letter_spacing_mm = 6.0);
         assert_eq!(spaced.placement, arc.placement);
+    }
+
+    /// The audit of 2026-12-17: the end of a burst of the wheel does not end
+    /// the undo step of the Lettering window, so Cancel takes back all of
+    /// its changes. With no window, the burst ends its undo step.
+    #[test]
+    fn a_burst_of_the_wheel_keeps_the_undo_step_of_the_window() {
+        let mut h = crate::test_util::Harness::empty();
+        h.st.add_lettering(LetteringDialog::new(
+            Point::ZERO,
+            "Anna",
+            FontRef::embroidery("Block Sans", ""),
+            15.0,
+        ));
+        let (id, l) = only_lettering(&h.st);
+        let before = h.st.doc.undo_len();
+        let mut d = LetteringDialog::for_object(id, &l);
+        d.height_mm = 20.0;
+        h.st.preview_lettering(&mut d);
+        let key = d.key.clone();
+        h.st.lettering_dialog = Some(d);
+        h.st.end_wheel_burst();
+        assert!(h.st.doc.is_merging(&key));
+        let mut d = h.st.lettering_dialog.take().unwrap();
+        d.height_mm = 25.0;
+        h.st.preview_lettering(&mut d);
+        h.st.finish_lettering(d, false);
+        assert_eq!(only_lettering(&h.st).1, l, "Cancel takes back all");
+        assert_eq!(h.st.doc.undo_len(), before);
+        let key = MergeKey::new("panel");
+        h.st.doc.edit_merged("Name", key.clone(), |d| {
+            d.object_mut(id).unwrap().name = Some("A".into())
+        });
+        h.st.end_wheel_burst();
+        assert!(!h.st.doc.is_merging(&key));
+    }
+
+    /// ADR 0241 and the audit of 2026-12-17: two turns of the wheel on the
+    /// letter spacing are one undo step, also with a frame between them.
+    #[test]
+    fn a_burst_on_the_letter_spacing_is_one_undo_step() {
+        use eframe::egui::{Event, Modifiers, MouseWheelUnit, Pos2, RawInput, Rect, TouchPhase, Vec2};
+        let mut h = crate::test_util::Harness::empty();
+        h.st.add_lettering(LetteringDialog::new(
+            Point::ZERO,
+            "Anna",
+            FontRef::embroidery("Block Sans", ""),
+            15.0,
+        ));
+        let (id, l) = only_lettering(&h.st);
+        h.st.selection.set(id);
+        let middle = l.middle().unwrap();
+        let steps = h.st.doc.undo_len();
+        let ctx = egui::Context::default();
+        let label = tr("Letter spacing");
+        let frame = |st: &mut AppState, t: f64, events: Vec<Event>| {
+            let input = RawInput {
+                time: Some(t),
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(500.0, 3000.0))),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| crate::panels::properties(ui, st));
+            });
+            out.textures_delta.clear();
+            out.shapes.iter().find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text() == label => Some(t.pos),
+                _ => None,
+            })
+        };
+        frame(&mut h.st, 0.0, vec![]);
+        let at = frame(&mut h.st, 0.1, vec![]).expect("the letter spacing slider");
+        let on_slider = Pos2::new(at.x + 200.0, at.y + 6.0);
+        frame(&mut h.st, 0.2, vec![Event::PointerMoved(on_slider)]);
+        frame(&mut h.st, 1.0, vec![Event::PointerMoved(on_slider)]);
+        let wheel = Event::MouseWheel {
+            unit: MouseWheelUnit::Line,
+            delta: Vec2::new(0.0, 1.0),
+            phase: TouchPhase::Move,
+            modifiers: Modifiers::NONE,
+        };
+        frame(&mut h.st, 1.1, vec![wheel.clone()]);
+        frame(&mut h.st, 1.2, vec![]);
+        frame(&mut h.st, 1.3, vec![wheel]);
+        frame(&mut h.st, 1.4, vec![]);
+        let n = only_lettering(&h.st).1;
+        assert!(n.letter_spacing_mm > 0.0, "{}", n.letter_spacing_mm);
+        assert!(n.middle().unwrap().distance(middle) < 1e-6);
+        assert_eq!(h.st.doc.undo_len(), steps + 1, "one undo step");
+        // After the burst, the next change is a new step.
+        frame(&mut h.st, 3.0, vec![]);
+        assert!(crate::number_field::burst_over(&ctx));
+        h.st.end_wheel_burst();
+        h.st.undo();
+        assert_eq!(only_lettering(&h.st).1.letter_spacing_mm, 0.0);
+    }
+
+    /// ADR 0249: Copy Properties gives the font and the size of another
+    /// lettering and keeps the middle of the text in its place.
+    #[test]
+    fn copy_properties_keeps_the_middle_of_the_text() {
+        let mut h = crate::test_util::Harness::empty();
+        let fonts = [
+            (Point::ZERO, "Anna", FontRef::embroidery("Block Sans", ""), 15.0),
+            (Point::new(0.0, 60.0), "Max", FontRef::new("Lato", "Bold"), 25.0),
+        ];
+        for (at, text, font, height) in fonts {
+            h.st.add_lettering(LetteringDialog::new(at, text, font, height));
+        }
+        let ids: Vec<ObjectId> = h.st.doc.design().objects().iter().map(|o| o.id).collect();
+        let get = |st: &AppState, id: ObjectId| match &st.doc.design().object(id).unwrap().kind {
+            ObjectKind::Lettering(l) => (**l).clone(),
+            _ => unreachable!(),
+        };
+        let middle = get(&h.st, ids[0]).middle().unwrap();
+        h.st.selection.set_all([ids[0], ids[1]]);
+        h.st.copy_properties_from(ids[1]);
+        let l = get(&h.st, ids[0]);
+        assert_eq!((l.font.family.as_str(), l.height_mm), ("Lato", 25.0));
+        assert!(l.middle().unwrap().distance(middle) < 1e-6);
     }
 
     /// ADR 0249: in the Lettering window a font (also the one under the
