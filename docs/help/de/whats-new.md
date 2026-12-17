@@ -10,7 +10,7 @@ Dieses Thema listet die Änderungen jeder Version, die neueste zuerst.
 **Hilfe > Was ist neu** öffnet es. Nach einem Update hat die Startseite
 einen Link dazu.
 
-## Nächste Version
+## Version 0.8.3
 
 **Keine Löcher in großer Schrift aus Formen.** Schrift aus Formen und
 **In Satin umwandeln** gaben einigen Löchern zwischen zwei Säulen einer
@@ -55,6 +55,14 @@ auf das Mausrad zeigt das ganze Design so groß wie möglich, nicht mehr
 den Rahmen. **Pos1** zeigt weiter den Rahmen und das ganze Design.
 **Ansicht > Auf Design zoomen** macht dasselbe wie der Doppelklick.
 
+**Schriftzüge behalten ihre Mitte.** Eine Änderung der Schrift, der
+Höhe, des Buchstabenabstands, der Unterschneidung, von **Fett** oder
+**Kursiv** lässt die Mitte des Textes an ihrem Platz: Der Text wird an
+seinen beiden Enden größer oder kleiner, nicht mehr nur am rechten Ende.
+Das gilt auch für eine Schrift oder eine Höhe aus dem Fenster **Schrift**
+und für eine Schrift aus **Schrift > Schriften**. Eine Änderung des
+Textes lässt den Anfang des Textes an seinem Platz.
+
 **Das Design dreht sich mit dem Rahmen.** **Rahmen nach links drehen**
 und **Rahmen nach rechts drehen** drehen das Design mit dem Rahmen, und
 die Maschinendatei bleibt gleich. Um nur den Rahmen zu drehen (ein
@@ -64,6 +72,23 @@ schräges Design), schalten Sie **Design mit dem Rahmen drehen** in den
 **Die Stickreihenfolge.** Doppelklicken Sie im Bereich Reihenfolge auf
 die Nummer eines Objekts und geben Sie seine neue Stelle ein. Beim Ziehen
 rollt die Liste an ihrem oberen und unteren Rand.
+
+**Mehr Maschinen.** Die Maschinenbibliothek hat 123 Maschinen, 82 mehr
+als vorher: Brother, Baby Lock, Janome, Elna, Bernina, bernette,
+Husqvarna Viking, Pfaff, Singer, Tajima (die SAI und die TMEX-C1201) und
+Ricoma. Die Werte kommen von den Seiten der Hersteller. Die Stickfelder
+der Mehrnadelmaschinen sind breit, wie die Hersteller sie angeben.
+
+**Die Maschinenliste findet die Maschine.** Geben Sie einen Teil der
+Marke oder des Namens in das Feld **Suchen** oben in der Liste
+**Maschine** ein, zum Beispiel PE800. Ohne Text zeigt die Liste zuerst
+**Ihre Maschinen** (die Maschine des ersten Starts, die zuletzt gewählten
+Maschinen und Ihre eigenen Maschinen), dann einen Abschnitt für jede
+Marke. Der Tooltip einer Maschine zeigt ihre Dateiformate, ihren größten
+Rahmen und ihre Nadeln. Der erste Start fragt nach der Marke, dann nach
+dem Modell. **Maschine aus der Bibliothek kopieren…** (**Design > Meine
+Maschinen**) beginnt Ihre eigene Maschine mit einer Maschine der
+Bibliothek.
 
 **Kleinere Änderungen.** Die Warnungen in der Statusleiste öffnen den
 Bereich Designinfo bei seinen Warnungen. Unter Linux mit Wayland

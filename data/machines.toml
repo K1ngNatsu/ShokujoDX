@@ -286,8 +286,8 @@ stitches_per_minute = 700
 
 # Brother. Field: brother-usa.com product pages.
 # Formats: Brother machines read .pes, .phc and .dst (the specifications of
-# a Brother operation manual on support.brother.com; the Design Database
-# Transfer page of Brother adds .phx and .pen). The program writes PES and
+# a Brother operation manual on support.brother.com; a page of a transfer
+# program of Brother adds .phx and .pen). The program writes PES and
 # DST of them. The machines from the Skitch PP1 on were added on 2026-12-16
 # (the second part of the library); the pages give the field in inches, as
 # width x height.
@@ -375,9 +375,9 @@ brand = "Brother"
 default_format = "pes"
 formats = ["pes", "dst"]
 # 4 x 4 in, 100 x 100 mm, one needle, 400 stitches a minute
-# (brother-usa.com/products/pp1). It works with the Artspira app over
+# (brother-usa.com/products/pp1). It works with an app of Brother over
 # Bluetooth (the Skitch FAQ of brother-usa.com); the app imports PES, PHC,
-# PHX and DST files (support.brother.com, Artspira, Import External Files).
+# PHX and DST files (support.brother.com, the page Import External Files).
 hoops = ["small_100x100"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3

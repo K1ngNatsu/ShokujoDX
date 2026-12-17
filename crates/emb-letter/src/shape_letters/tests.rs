@@ -306,8 +306,9 @@ fn parts_in_design(l: &Lettering) -> (Point, Vec<Vec<ObjectKind>>) {
 ///   two letters can differ, the trims one more or less, the stitch count
 ///   within 3 %.
 /// - A letter whose font letter leaves a hole that shows gets a column more
-///   as a shape (ADR 0240: the "a" and the "r" of Anton). It does not count
-///   in the letters that differ.
+///   as a shape (ADR 0240). It does not count in the letters that differ.
+///   Since ADR 0245 the letters of fonts get columns for such holes too (the
+///   "a" and the "r" of Anton had them), so this is now rare.
 #[test]
 fn shapes_sew_as_the_lettering_of_their_font() {
     let (cap, at) = (33.0, Point::new(37.0, -12.0));

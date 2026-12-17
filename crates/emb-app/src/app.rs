@@ -842,6 +842,27 @@ impl EmbApp {
 pub const GENERIC_MACHINE: &str = "generic";
 
 impl AppState {
+    /// A window that shows its changes on the canvas and takes them back on
+    /// Cancel is open. Its changes are one undo step until it closes.
+    pub fn preview_window_open(&self) -> bool {
+        self.lettering_dialog.is_some()
+            || self.envelope_dialog.is_some()
+            || self.cleanup_dialog.is_some()
+            || self.simplify_dialog.is_some()
+            || self.gaps_dialog.is_some()
+            || self.quicker_dialog.is_some()
+    }
+
+    /// A burst of the wheel on a number field is over (ADR 0241): its
+    /// changes are one undo step, and the next change makes a new one. The
+    /// undo step of an open preview window stays open: Cancel takes back
+    /// all of its changes (the audit of 2026-12-17).
+    pub fn end_wheel_burst(&mut self) {
+        if !self.preview_window_open() {
+            self.doc.end_merge();
+        }
+    }
+
     /// Puts the current design on machine `id`, in hoop `hoop` if the
     /// catalog has it (else the first hoop of the machine), with no undo
     /// step. For the empty design at the start; nothing changes if the
@@ -2082,7 +2103,7 @@ impl EmbApp {
         // the end of the undo step of a burst of the wheel.
         crate::number_field::set_enabled(&ctx, self.state.settings.wheel_fields);
         if !ctx.input(|i| i.pointer.any_down()) && crate::number_field::burst_over(&ctx) {
-            self.state.doc.end_merge();
+            self.state.end_wheel_burst();
         }
         // The keys of sketch mode, for the tooltips and the help (ADR 0232).
         crate::sketch::keys::publish(&ctx, self.state.settings.sketch_keys.as_ref());

@@ -1407,6 +1407,14 @@ fn merged(parts: Vec<(Strokes, f64)>) -> Strokes {
     out
 }
 
+/// One column along the direction `dir` through each part of the shape,
+/// with free ends (as the column of a dot): for a short wide part that has
+/// almost no middle line (a spoke of a "¤" that the columns of a font
+/// letter do not cover, ADR 0245).
+pub(crate) fn along(rings: &[Vec<Point>], cap_height: f64, dir: Point) -> Strokes {
+    whole_with(rings, cap_height, 1.0, Some(dir))
+}
+
 /// The stroke finder on a piece of a split shape. A piece is one stroke,
 /// but where it ends on a bridge at a slant, or with the curve of a
 /// bracket of a serif, its middle line forks at the end, and the branches
@@ -1416,14 +1424,6 @@ fn merged(parts: Vec<(Strokes, f64)>) -> Strokes {
 /// ADR 0157) is one column in that direction, so its stitches lie as the
 /// last stitches of the stroke, if that covers it as well as its column
 /// of before (a ball that hangs to a side of its stroke does not).
-/// One column along the direction `dir` through each part of the shape,
-/// with free ends (as the column of a dot): for a short wide part that has
-/// almost no middle line (a spoke of a "¤" that the columns of a font
-/// letter do not cover, ADR 0245).
-pub(crate) fn along(rings: &[Vec<Point>], cap_height: f64, dir: Point) -> Strokes {
-    whole_with(rings, cap_height, 1.0, Some(dir))
-}
-
 fn piece(rings: &[Vec<Point>], cap_height: f64, axis: Option<Point>) -> Strokes {
     let s = whole_with(rings, cap_height, 1.0, None);
     if let Some(u) = axis {

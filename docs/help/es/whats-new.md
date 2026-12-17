@@ -10,7 +10,7 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
-## Próxima versión
+## Versión 0.8.3
 
 **Sin agujeros en letras grandes desde formas.** Las letras desde formas
 y **Convertir en satén** no daban puntadas a algunos agujeros entre dos
@@ -55,6 +55,14 @@ rueda del ratón muestra todo el diseño, tan grande como quepa, y ya no
 el bastidor. **Inicio** sigue mostrando el bastidor y todo el diseño.
 **Ver > Zoom al diseño** hace lo mismo que el doble clic.
 
+**Las letras conservan su centro.** Un cambio de la fuente, de la
+altura, del espaciado entre letras, del interletraje, de **Negrita** o de
+**Cursiva** deja el centro del texto en su sitio: el texto se agranda o se
+achica por sus dos extremos, y ya no solo por el derecho. También es así
+para una fuente o una altura de la ventana **Letras** y para una fuente de
+**Letras > Fuentes**. Un cambio del texto deja el comienzo del texto en su
+sitio.
+
 **El diseño gira con el bastidor.** **Girar bastidor a la izquierda** y
 **Girar bastidor a la derecha** giran el diseño con el bastidor, y el
 archivo de máquina no cambia. Para girar solo el bastidor (un diseño
@@ -64,6 +72,22 @@ de bastidor**.
 **El orden de bordado.** Haga doble clic en el número de un objeto en el
 panel Secuencia y escriba su nueva posición. Durante un arrastre, la
 lista se desplaza en sus bordes superior e inferior.
+
+**Más máquinas.** La biblioteca de máquinas tiene 123 máquinas, 82 más
+que antes: Brother, Baby Lock, Janome, Elna, Bernina, bernette, Husqvarna
+Viking, Pfaff, Singer, Tajima (la SAI y la TMEX-C1201) y Ricoma. Los
+valores vienen de las páginas de los fabricantes. Los campos de las
+máquinas de varias agujas son anchos, como los dan los fabricantes.
+
+**La lista de máquinas encuentra la máquina.** Escriba una parte de la
+marca o del nombre en el campo **Buscar** arriba de la lista **Máquina**,
+por ejemplo PE800. Sin texto, la lista muestra primero **Sus máquinas**
+(la máquina del primer inicio, las máquinas que eligió por última vez y
+sus propias máquinas), luego una sección para cada marca. La información
+de una máquina da sus formatos de archivo, su bastidor más grande y sus
+agujas. El primer inicio pregunta la marca y luego el modelo. **Copiar
+una máquina de la biblioteca…** (**Diseño > Mis máquinas**) empieza su
+propia máquina desde una máquina de la biblioteca.
 
 **Cambios menores.** Las advertencias de la barra de estado abren el
 panel Información del diseño en sus advertencias. En Linux con Wayland,

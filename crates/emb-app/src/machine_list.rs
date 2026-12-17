@@ -47,14 +47,21 @@ pub fn brands(catalog: &MachineCatalog) -> Vec<(Option<String>, Vec<&MachineProf
     // `machine_menu` puts the Generic machine first; the others of a brand
     // follow by brand and name.
     list.sort_by_cached_key(|m| (m.brand.as_deref().map(order_key), m.id != GENERIC_MACHINE));
+    // One section for each brand: "brother" of a machine of the user is
+    // in the section "Brother" (the audit of 2026-12-17).
     let mut groups: Vec<(Option<String>, Vec<&MachineProfile>)> = Vec::new();
     for m in list {
         match groups.last_mut() {
-            Some((b, ms)) if *b == m.brand => ms.push(m),
+            Some((b, ms)) if same_brand(b, &m.brand) => ms.push(m),
             _ => groups.push((m.brand.clone(), vec![m])),
         }
     }
     groups
+}
+
+/// The same brand, with no difference of capital letters.
+fn same_brand(a: &Option<String>, b: &Option<String>) -> bool {
+    a.as_deref().map(order_key) == b.as_deref().map(order_key)
 }
 
 /// The name of a brand in the lists; the machines with no brand are the
@@ -68,11 +75,12 @@ pub fn brand_of(catalog: &MachineCatalog, id: &str) -> Option<String> {
     catalog.get(id).and_then(|m| m.brand.clone())
 }
 
-/// Text in a-z and 0-9 only ("PE-800" and "pe 800" are "pe800").
+/// Text in letters and digits only, in small letters ("PE-800" and "pe
+/// 800" are "pe800"; letters of all scripts stay).
 fn compact(text: &str) -> String {
     text.chars()
         .flat_map(char::to_lowercase)
-        .filter(char::is_ascii_alphanumeric)
+        .filter(|c| c.is_alphanumeric())
         .collect()
 }
 
@@ -82,6 +90,10 @@ fn compact(text: &str) -> String {
 pub fn search<'a>(catalog: &'a MachineCatalog, text: &str) -> Vec<&'a MachineProfile> {
     let words: Vec<String> = text.split_whitespace().map(compact).filter(|w| !w.is_empty()).collect();
     let whole = compact(text);
+    // A text with no letter or digit finds no machine (it is in each name).
+    if whole.is_empty() {
+        return Vec::new();
+    }
     machine_menu(catalog)
         .into_iter()
         .filter(|m| {
@@ -174,7 +186,12 @@ pub fn list(
     );
     // Each list keeps its search text while it is open.
     let key = egui::Id::new(("machine_filter", salt));
-    let mut filter: String = ui.data(|d| d.get_temp(key)).unwrap_or_default();
+    let kept: Option<String> = ui.data(|d| d.get_temp(key));
+    // The search field takes the keys when the list opens, so a typed name
+    // is not a key of a command (H mirrors the selection, the audit of
+    // 2026-12-17).
+    let opened = kept.is_none();
+    let mut filter = kept.unwrap_or_default();
     let open_brand = shown.map(|m| m.brand.clone());
     let mut picked = None;
     let combo = egui::ComboBox::from_id_salt(("machine_list", salt))
@@ -185,11 +202,14 @@ pub fn list(
         // A click in the search field or on a brand keeps the list open.
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show_ui(ui, |ui| {
-            ui.add(
+            let search_field = ui.add(
                 egui::TextEdit::singleline(&mut filter)
                     .hint_text(tr("Search"))
                     .desired_width(width - 16.0),
             );
+            if opened {
+                search_field.request_focus();
+            }
             let row = |ui: &mut egui::Ui, m: &MachineProfile, text: String| {
                 ui.selectable_label(selected == Some(m.id.as_str()), text)
                     .on_hover_text(details(m, &st.hoops))
@@ -211,7 +231,7 @@ pub fn list(
                         for (brand, ms) in brands(&st.machines) {
                             egui::CollapsingHeader::new(format!("{}  ({})", brand_label(brand.as_deref()), ms.len()))
                                 .id_salt(("machine_brand", salt, brand.clone()))
-                                .default_open(open_brand.as_ref() == Some(&brand))
+                                .default_open(open_brand.as_ref().is_some_and(|b| same_brand(b, &brand)))
                                 .show(ui, |ui| {
                                     for m in ms {
                                         if row(ui, m, m.name.clone()) {
@@ -317,6 +337,36 @@ mod tests {
         // A machine that is not in the catalog any more does not show.
         remember(&mut st.settings, "a_machine_that_was_removed");
         assert!(!ids(&st).contains(&"a_machine_that_was_removed".to_string()));
+        // Your own machine shows once, also when you picked it last.
+        let lib = st.machines.get("husqvarna_topaz20").unwrap().clone();
+        let own = st.save_user_machine(copy_for_user(&lib), None).unwrap();
+        remember(&mut st.settings, &own);
+        let now = ids(&st);
+        assert_eq!(now.iter().filter(|id| **id == own).count(), 1, "{now:?}");
+    }
+
+    /// The audit of 2026-12-17: a text with no letter or digit finds no
+    /// machine, a name in another script can be found, and a brand with
+    /// other capital letters is in the section of its brand.
+    #[test]
+    fn search_and_brands_of_the_machines_of_the_user() {
+        let mut catalog = MachineCatalog::builtin();
+        assert!(search(&catalog, "—").is_empty());
+        assert!(search(&catalog, "ブラザー").is_empty());
+        let mut mine = catalog.get("husqvarna_topaz20").unwrap().clone();
+        mine.id = "mine".into();
+        mine.name = "刺しゅう機 PE".into();
+        mine.brand = Some("brother".into());
+        catalog.machines.push(mine);
+        let found: Vec<&str> = search(&catalog, "刺しゅう").iter().map(|m| m.id.as_str()).collect();
+        assert_eq!(found, ["mine"]);
+        let groups = brands(&catalog);
+        let brother: Vec<_> = groups
+            .iter()
+            .filter(|(b, _)| b.as_deref().is_some_and(|b| b.eq_ignore_ascii_case("brother")))
+            .collect();
+        assert_eq!(brother.len(), 1, "one section for Brother");
+        assert!(brother[0].1.iter().any(|m| m.id == "mine"));
     }
 
     #[test]

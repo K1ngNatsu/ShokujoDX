@@ -138,7 +138,7 @@ tests below are still open.
 | Lettering of more than one line in a font: each line sews from its left end, so after a line the needle goes back across the design. A letter of one column sews the nearer way (ADR 0220), and the lines of lettering from shapes go back and forth (ADR 0221); a line of a font from the right needs the letters routed for that way (the font files have the routes from left to right) | Done for lettering from shapes; not made for fonts | ADR 0220, 0221 |
 | Picture to Design: a word of one or two letters with no line of text of its color is not lettering (a monogram alone) | Not made: two hair strands of a drawing pass the same tests; the word sews as satins or a fill. Joined script is not lettering either, but it sews as routed columns of Convert to Satin, the same steps (ADR 0194) | ADR 0203 |
 | Picture to Design: trims between the pieces of one color in a busy drawing (anime drawing of the testers: 77 of 93 trims, now that its line art sews as one network, ADR 0213, and a run of the route of a satin area can go along the edge of a sewn column, ADR 0214). Of the 67 trims between two areas of one color, only 3 have another area that could start within the trim distance of where the needle stops: an order of the areas does not help (a nearest-neighbor order of the areas gave 119 trims). Inside the routes of the satin areas, 11 of the 25 links that were trims have no way under the columns that sew later or along the edges of the sewn columns either (a wider beam search of the order gave at most 3 fewer in an area). A color order for hidden travel gave 124 of 130 trims with the look kept; fewer only where details or letters are not on top any more. Measured again with the tatami travel of ADR 0210: the order of the trial gives 81 of 93 trims only because the skin sews last and the eyes, the mouth and the shades of the face are holes in it; with each detail kept on top, 92 of 93 (on the other tester pictures, at most one trim fewer) | Not adopted (a trial on the branch `trial/travel-order`). A Finish check that compares the plan of another order is not made: one trim fewer is not worth a second stitch step (about 5 s on the drawing). No next idea: the other trims have no hidden way in the picture; fewer small areas or less detail (the Finish check of many trims) give fewer trims. Measured on 2026-12-11 | ADR 0082, 0199, 0208, 0209, 0213, 0214 |
-| Browser version, step 2: the web version for computers | Not started. Step 1 (a trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.8.2, about 55 MB to download) | P15 in the roadmap, `docs/design/p15-trial-report.md` on the branch |
+| Browser version, step 2: the web version for computers | Not started. Step 1 (a trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.8.3, about 55 MB to download) | P15 in the roadmap, `docs/design/p15-trial-report.md` on the branch |
 | A smaller download: a help package, or the browser version loads the embroidery fonts and the help pictures when it first needs them; help pictures with a palette of their colors (0.7 MB less) | Not made. Measured on 2026-11-27: link-time optimization is not worth its build time (5 % smaller with fat LTO, builds three times slower) | ADR 0162 |
 | A bundled Ink/Stitch font | Needs a font with a license that permits it (the owner chose a test only) | P18 Milestone 6 |
 | Send to the Brother Skitch PP1 over Bluetooth (see "Ideas from zigzag" below) | Only when a tester has a Skitch | — |
@@ -243,6 +243,26 @@ the roadmap.
 - The Japanese fonts keep the letters of before ADR 0245: only 5
   full-width signs of Noto Sans JP (【】Ｗｂｑ) change, and the package is
   28 MB. Take them at the next conversion of the package.
+- Lettering from shapes and Convert to Satin make the columns for holes
+  before the tuning of the ends (ADR 0240); the letters of fonts make them
+  in it (ADR 0245), because the step before the tuning gave narrow
+  columns to holes that the tuning closes (29 more trims in the fonts). A
+  shape can still get such a column, and its larger cover can make a
+  letter that was a fill into columns. Measure the shapes with the step
+  only in the tuning (the audit of 2026-12-17).
+- Lettering from shapes tunes each letter again in each join pass (the
+  columns for holes made it slower); the tuned parts do not change with
+  the joins, so they can be kept (the audit of 2026-12-17).
+
+### The work after v0.8.2 (the audit of 2026-12-17)
+
+- The test of the side tabs measures each title alone. A pinned panel
+  is a tab next to Sequence or Object Properties, and the two titles in
+  Spanish ("Secuencia" and "Información del diseño") can be cut in a
+  window 1366 points wide (not measured).
+- The tutorial of a customer file clicks the heading Position and size.
+  If the user opened that part before, the click folds it, and the next
+  step has no field.
 
 ### Lessons and the Clipart search (the audit of 2026-11-26)
 

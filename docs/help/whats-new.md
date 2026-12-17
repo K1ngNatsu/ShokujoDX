@@ -10,7 +10,7 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
-## Next version
+## Version 0.8.3
 
 **No holes in large lettering from shapes.** Lettering from shapes and
 **Convert to Satin** gave no stitches to some holes between two columns
@@ -52,6 +52,13 @@ mouse wheel shows all of the design, as large as it fits, and no longer
 the hoop. **Home** still shows the hoop and all of the design.
 **View > Zoom to Design** does the same as the double-click.
 
+**Lettering keeps its middle.** A change of the font, the height, the
+letter spacing, the kerning, **Bold** or **Italic** keeps the middle of
+the text in its place: the text gets larger or smaller at its two ends,
+and no longer only at its right end. This is also so for a font or a
+height of the **Lettering** window and for a font of **Lettering >
+Fonts**. A change of the text keeps the start of the text in its place.
+
 **The design turns with the hoop.** **Turn Hoop Left** and **Turn Hoop
 Right** turn the design with the hoop, and the machine file stays the
 same. To turn the hoop alone (a design on a slant), clear **Turn the
@@ -60,6 +67,22 @@ design with the hoop** in **Hoop Options**.
 **The sew order.** Double-click the number of an object in the Sequence
 panel and type its new place. During a drag, the list scrolls at its top
 and bottom edges.
+
+**More machines.** The machine library has 123 machines, 82 more than
+before: Brother, Baby Lock, Janome, Elna, Bernina, bernette, Husqvarna
+Viking, Pfaff, Singer, Tajima (the SAI and the TMEX-C1201) and Ricoma.
+The values come from the pages of the makers. The fields of the
+multi-needle machines are wide, as the makers give them.
+
+**The Machine list finds the machine.** Type a part of the brand or the
+name in the **Search** field at the top of the **Machine** list, for
+example PE800. With no text, the list shows **Your machines** first (the
+machine of the first start, the machines that you picked last and your
+own machines), then a section for each brand. The tooltip of a machine
+gives its file formats, its largest hoop and its needles. The first
+start asks for the brand, then the model. **Copy a Library Machine…**
+(**Design > My Machines**) starts your own machine from a machine of the
+library.
 
 **Smaller changes.** The warnings in the status bar open the Design info
 panel at its warnings. On Linux with Wayland, the endless pan works: the
