@@ -52,12 +52,12 @@ mouse wheel shows all of the design, as large as it fits, and no longer
 the hoop. **Home** still shows the hoop and all of the design.
 **View > Zoom to Design** does the same as the double-click.
 
-**Lettering keeps its middle.** A change of the font, the letter
-spacing, the kerning, **Bold** or **Italic** keeps the middle of the
-text in its place: the text gets longer or shorter at its two ends, and
-no longer only at its right end. This is also so for a font of the
-**Lettering** window and of **Lettering > Fonts**. A change of the text
-or the height keeps the start of the text in its place.
+**Lettering keeps its middle.** A change of the font, the height, the
+letter spacing, the kerning, **Bold** or **Italic** keeps the middle of
+the text in its place: the text gets larger or smaller at its two ends,
+and no longer only at its right end. This is also so for a font or a
+height of the **Lettering** window and for a font of **Lettering >
+Fonts**. A change of the text keeps the start of the text in its place.
 
 **The design turns with the hoop.** **Turn Hoop Left** and **Turn Hoop
 Right** turn the design with the hoop, and the machine file stays the

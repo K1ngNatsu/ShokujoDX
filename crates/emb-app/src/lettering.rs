@@ -1014,15 +1014,12 @@ impl AppState {
         if d.applied.as_ref() == Some(&state) {
             return;
         }
-        // A new font (also the one under the pointer) keeps the middle of
-        // the text that the canvas shows (ADR 0249).
-        let new_font = d
-            .applied
-            .as_ref()
-            .is_some_and(|(t, f, h)| *t == text && *h == d.height_mm && *f != font);
+        // A new font (also the one under the pointer) or height keeps the
+        // middle of the text that the canvas shows (ADR 0249).
+        let same_text = d.applied.as_ref().is_some_and(|(t, _, _)| *t == text);
         let middle = d
             .shown
-            .filter(|_| new_font)
+            .filter(|_| same_text)
             .and_then(|id| match self.doc.design().object(id).map(|o| &o.kind) {
                 Some(ObjectKind::Lettering(l)) => l.middle(),
                 _ => None,
@@ -1070,7 +1067,7 @@ impl AppState {
             return;
         }
         let moved = middle.and_then(|m| l.keep_middle(m));
-        // The next text or height starts from the new place.
+        // The next text starts from the new place.
         if let Some(v) = moved {
             match &mut d.original {
                 Some(orig) => orig.move_by(v),
@@ -2130,8 +2127,8 @@ fn change_lettering(st: &mut AppState, id: ObjectId, l: &Lettering, mut n: Lette
         st.message = crate::i18n::fill("{} is not on this computer: choose another font.", &[&(n.font.label())]);
         return;
     }
-    // A new font or letter spacing keeps the middle of the text in its
-    // place (ADR 0249).
+    // A new font, height or letter spacing keeps the middle of the text in
+    // its place (ADR 0249).
     let moved = if shape_changed && keeps_middle(l, &n) {
         l.middle().and_then(|m| n.keep_middle(m))
     } else {
@@ -2161,12 +2158,12 @@ fn change_lettering(st: &mut AppState, id: ObjectId, l: &Lettering, mut n: Lette
 
 /// Returns `true` if the change from `l` to `n` keeps the middle of the
 /// letters in its place (ADR 0249): a change of the font (also of its face:
-/// Bold and Italic), of the letter spacing or of the kerning. A change of
-/// the text or of the height keeps the start of the text.
+/// Bold and Italic), of the height, of the letter spacing or of the
+/// kerning. A change of the text keeps the start of the text.
 pub fn keeps_middle(l: &Lettering, n: &Lettering) -> bool {
     n.text == l.text
-        && n.height_mm == l.height_mm
         && (n.font != l.font
+            || n.height_mm != l.height_mm
             || n.letter_spacing_mm != l.letter_spacing_mm
             || n.kerning != l.kerning
             || n.bold != l.bold
@@ -2966,9 +2963,9 @@ mod tests {
         assert_eq!(h.st.doc.undo_len(), before);
     }
 
-    /// ADR 0249: the letter spacing, the kerning and the font keep the
-    /// middle of the text in its place (the text gets longer at its two
-    /// ends); the height and the text keep the start of the text.
+    /// ADR 0249: the letter spacing, the kerning, the font and the height
+    /// keep the middle of the text in its place (the text gets longer at
+    /// its two ends); a new text keeps the start of the text.
     #[test]
     fn spacing_and_a_new_font_keep_the_middle_of_the_text() {
         let mut h = crate::test_util::Harness::empty();
@@ -3011,10 +3008,21 @@ mod tests {
         let lato = change(&mut h.st, &|n| n.font = FontRef::new("Lato", "Bold"));
         assert_eq!(lato.font.family, "Lato");
         assert!(near(lato.middle().unwrap(), middle));
-        // The height and the text keep the start of the text.
-        let at = lato.placement.apply(Point::ZERO);
+        // A taller text: larger at its four sides.
+        let before = bbox(&h.st);
         let tall = change(&mut h.st, &|n| n.height_mm = 20.0);
-        assert!(near(tall.placement.apply(Point::ZERO), at));
+        assert!(near(tall.middle().unwrap(), middle));
+        let b = bbox(&h.st);
+        assert!(
+            b.min.y < before.min.y - 1.0 && b.max.y > before.max.y + 1.0,
+            "{before:?} {b:?}"
+        );
+        assert!(
+            b.min.x < before.min.x - 1.0 && b.max.x > before.max.x + 1.0,
+            "{before:?} {b:?}"
+        );
+        // The text keeps the start of the text.
+        let at = tall.placement.apply(Point::ZERO);
         let longer = change(&mut h.st, &|n| n.text = "Annabel".into());
         assert!(near(longer.placement.apply(Point::ZERO), at));
         // On an arc the baseline stays in its place.
@@ -3029,8 +3037,8 @@ mod tests {
     }
 
     /// ADR 0249: in the Lettering window a font (also the one under the
-    /// pointer) keeps the middle of the text, and a text typed after it
-    /// starts from the new place.
+    /// pointer) and a height keep the middle of the text, and a text typed
+    /// after them starts from the new place.
     #[test]
     fn a_font_of_the_window_keeps_the_middle_of_the_text() {
         let mut h = crate::test_util::Harness::empty();
@@ -3061,12 +3069,17 @@ mod tests {
         h.st.preview_lettering(&mut d);
         let lato = only_lettering(&h.st).1;
         assert!(near(lato.middle().unwrap(), middle));
+        d.height_mm = 25.0;
+        h.st.preview_lettering(&mut d);
+        let tall = only_lettering(&h.st).1;
+        assert_eq!(tall.height_mm, 25.0);
+        assert!(near(tall.middle().unwrap(), middle));
         d.text = "Annabel".into();
         h.st.preview_lettering(&mut d);
         let longer = only_lettering(&h.st).1;
         assert!(near(
             longer.placement.apply(Point::ZERO),
-            lato.placement.apply(Point::ZERO)
+            tall.placement.apply(Point::ZERO)
         ));
         // Cancel: the old lettering in its old place.
         h.st.finish_lettering(d, false);

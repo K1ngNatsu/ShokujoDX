@@ -187,10 +187,11 @@ Seleccione las letras. Propiedades del objeto tiene:
   **Interlineado**: la distancia entre líneas, para texto de varias líneas.
 - **Alinear**: **Izquierda**, **Centro** o **Derecha**: dónde empieza el
   texto en la línea base.
-- Un cambio de la fuente, del **Espaciado entre letras**, del
-  **Interletraje**, de **Negrita** o de **Cursiva** deja el centro del texto
-  en su sitio: el texto se alarga o se acorta por sus dos extremos. Un cambio
-  del texto o de la **Altura** deja el comienzo del texto en su sitio. En un
+- Un cambio de la fuente, de la **Altura**, del **Espaciado entre
+  letras**, del **Interletraje**, de **Negrita** o de **Cursiva** deja el
+  centro del texto en su sitio: el texto se agranda o se achica por sus dos
+  extremos (y arriba y abajo con la altura). Un cambio del texto deja el
+  comienzo del texto en su sitio. En un
   arco, un círculo o una línea, la línea base queda en su sitio, y **Alinear**
   indica dónde empieza el texto.
 - **Línea base**: **Recto**, **Arco por encima**, **Arco por debajo**,
