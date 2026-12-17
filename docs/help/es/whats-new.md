@@ -30,6 +30,14 @@ columnas, en las fuentes de bordado del programa y de los paquetes de
 fuentes, y en las letras con fuentes TrueType. Los paquetes de fuentes de
 esta versión tienen las letras nuevas: impórtelos de nuevo.
 
+**Bordes alrededor de puntas agudas.** Un borde de satén de **Trazado de
+borde** alrededor de una forma con una punta aguda (menos de unos 30°),
+o alrededor de un triángulo, tenía sus puntadas a lo largo de los
+bordes, con picos en la punta. Ahora el borde se borda a lo ancho en
+todos los lados, y sus puntadas giran alrededor de la punta y de cada
+esquina, como los bordes de otras formas. Un borde también gira sus
+puntadas en su primera esquina, como en las demás.
+
 **Editar varios objetos a la vez.** Con más objetos seleccionados,
 Propiedades del objeto muestra los ajustes de puntada del primer objeto
 de un tipo, y un cambio se aplica a todos los objetos seleccionados de

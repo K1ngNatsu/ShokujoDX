@@ -29,6 +29,13 @@ columns, in the embroidery fonts of the program and of the font
 packages, and in lettering in TrueType fonts. The font packages of this
 version have the new letters: import them again.
 
+**Borders round sharp points.** A satin border of **Border Trace** round
+a shape with a sharp point (less than about 30°), or round a triangle,
+had its stitches along the edges, with spikes at the point. Now the
+border sews across its width on all sides, and its stitches turn round
+the point and round each corner, as the borders of other shapes. A
+border also turns its stitches at its first corner, as at the others.
+
 **Edit several objects at once.** With more objects selected, Object
 Properties shows the stitch settings of the first object of a kind, and
 a change goes to all the selected objects of that kind. Each object

@@ -30,6 +30,14 @@ diese Teile Säulen, in den Stickschriften des Programms und der
 Schriftpakete und in Schrift in TrueType-Schriftarten. Die Schriftpakete
 dieser Version haben die neuen Buchstaben: Importieren Sie sie erneut.
 
+**Ränder um spitze Ecken.** Ein Satinrand von **Randkontur** um eine
+Form mit einer spitzen Ecke (weniger als etwa 30°) oder um ein Dreieck
+hatte seine Stiche entlang der Kanten, mit Spitzen an der Ecke. Jetzt
+wird der Rand auf allen Seiten quer über seine Breite gestickt, und
+seine Stiche drehen sich um die Spitze und um jede Ecke wie bei den
+Rändern anderer Formen. Ein Rand dreht seine Stiche auch an seiner
+ersten Ecke wie an den anderen.
+
 **Mehrere Objekte zugleich bearbeiten.** Bei mehreren ausgewählten
 Objekten zeigt Objekteigenschaften die Sticheinstellungen des ersten
 Objekts einer Art, und eine Änderung gilt für alle ausgewählten Objekte
