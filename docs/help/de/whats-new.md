@@ -55,6 +55,14 @@ auf das Mausrad zeigt das ganze Design so groß wie möglich, nicht mehr
 den Rahmen. **Pos1** zeigt weiter den Rahmen und das ganze Design.
 **Ansicht > Auf Design zoomen** macht dasselbe wie der Doppelklick.
 
+**Schriftzüge behalten ihre Mitte.** Eine Änderung der Schrift, des
+Buchstabenabstands, der Unterschneidung, von **Fett** oder **Kursiv**
+lässt die Mitte des Textes an ihrem Platz: Der Text wird an seinen beiden
+Enden länger oder kürzer, nicht mehr nur am rechten Ende. Das gilt auch
+für eine Schrift aus dem Fenster **Schrift** und aus **Schrift >
+Schriften**. Eine Änderung des Textes oder der Höhe lässt den Anfang des
+Textes an seinem Platz.
+
 **Das Design dreht sich mit dem Rahmen.** **Rahmen nach links drehen**
 und **Rahmen nach rechts drehen** drehen das Design mit dem Rahmen, und
 die Maschinendatei bleibt gleich. Um nur den Rahmen zu drehen (ein

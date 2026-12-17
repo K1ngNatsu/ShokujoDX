@@ -214,10 +214,12 @@ impl AppState {
             if l.from_shapes() {
                 continue;
             }
-            let mut n = *l;
+            let mut n = (*l).clone();
             n.font = font.clone();
             if relayout(self, &mut n) {
-                changed.push((id, n));
+                // The middle of the text stays in its place (ADR 0249).
+                let moved = l.middle().and_then(|m| n.keep_middle(m));
+                changed.push((id, n, moved));
             }
         }
         if changed.is_empty() {
@@ -225,9 +227,10 @@ impl AppState {
         }
         let count = changed.len();
         self.doc.edit(tr("Change font"), |d| {
-            for (id, n) in changed {
+            for (id, n, moved) in changed {
                 if let Some(o) = d.object_mut(id) {
                     o.kind = ObjectKind::Lettering(Box::new(n));
+                    crate::lettering::move_ends(o, moved);
                 }
             }
         });
@@ -1202,6 +1205,11 @@ mod tests {
         st.add_lettering(LetteringDialog::new(Point::new(0.0, 0.0), "Max", block.clone(), 20.0));
         let id = st.doc.design().objects()[0].id;
         st.selection.set(id);
+        let middle = |st: &AppState| match &st.doc.design().objects()[0].kind {
+            ObjectKind::Lettering(l) => l.middle().unwrap(),
+            _ => unreachable!(),
+        };
+        let before = middle(&st);
         let anton = FontRef::embroidery("Anton", "");
         assert_eq!(st.use_font_for_selection(&anton), 1);
         let ObjectKind::Lettering(l) = &st.doc.design().objects()[0].kind else {
@@ -1209,6 +1217,8 @@ mod tests {
         };
         assert!(l.font.same(&anton));
         assert!(l.range_mm.is_some());
+        // The middle of the text stays in its place (ADR 0249).
+        assert!(middle(&st).distance(before) < 1e-6);
         st.doc.undo();
         let ObjectKind::Lettering(l) = &st.doc.design().objects()[0].kind else {
             panic!()

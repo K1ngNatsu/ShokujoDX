@@ -6,6 +6,8 @@ This file has the notes of one area of the project. Lettering objects: the Lette
 
 - The Lettering window changes the design while it is open (`AppState::preview_lettering`, one merged undo step; Cancel takes it back), and the font lists draw each name in its font (`FontLibrary::sample`, a few new samples per frame) (ADR 0090).
 
+- A change of the font (also Bold and Italic), of the letter spacing or of the kerning keeps the middle of the letters in its place (ADR 0249: `Lettering::middle`, `Lettering::keep_middle`; `lettering::keeps_middle` says which changes, and `lettering::move_ends` moves the start and end points). A new place that changes these settings of lettering must keep the middle too. Text and height keep the start of the text; an arc, a circle or a line does not move.
+
 ## Styles
 
 - Lettering styles (ADR 0098): `Lettering::bold`, `italic` (made styles in `emb_letter::style`; the Style buttons use a face of the family first, `lettering::styled_face`), `underline` (a `Letter` with no text) and `direction` (`TextDirection`; stacked layout in `emb_letter::layout::stacked`).

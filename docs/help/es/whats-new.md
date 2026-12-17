@@ -55,6 +55,13 @@ rueda del ratón muestra todo el diseño, tan grande como quepa, y ya no
 el bastidor. **Inicio** sigue mostrando el bastidor y todo el diseño.
 **Ver > Zoom al diseño** hace lo mismo que el doble clic.
 
+**Las letras conservan su centro.** Un cambio de la fuente, del
+espaciado entre letras, del interletraje, de **Negrita** o de **Cursiva**
+deja el centro del texto en su sitio: el texto se alarga o se acorta por
+sus dos extremos, y ya no solo por el derecho. También es así para una
+fuente de la ventana **Letras** y de **Letras > Fuentes**. Un cambio del
+texto o de la altura deja el comienzo del texto en su sitio.
+
 **El diseño gira con el bastidor.** **Girar bastidor a la izquierda** y
 **Girar bastidor a la derecha** giran el diseño con el bastidor, y el
 archivo de máquina no cambia. Para girar solo el bastidor (un diseño

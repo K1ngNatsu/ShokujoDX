@@ -196,6 +196,13 @@ Wählen Sie die Schrift aus. Die Objekteigenschaften haben:
   mehreren Zeilen.
 - **Ausrichten**: **Links**, **Mitte** oder **Rechts**: wo der Text auf der
   Grundlinie beginnt.
+- Eine Änderung der Schrift, des **Buchstabenabstands**, der
+  **Unterschneidung**, von **Fett** oder **Kursiv** lässt die Mitte des
+  Textes an ihrem Platz: Der Text wird an seinen beiden Enden länger oder
+  kürzer. Eine Änderung des Textes oder der **Höhe** lässt den Anfang des
+  Textes an seinem Platz. Auf einem Bogen, einem Kreis oder einer Linie
+  bleibt die Grundlinie an ihrem Platz, und **Ausrichten** legt fest, wo der
+  Text beginnt.
 - **Grundlinie**: **Gerade**, **Bogen oben**, **Bogen unten**, **Kreis, im
   Uhrzeigersinn**, **Kreis, gegen den Uhrzeigersinn** oder **Linie**.
   Legen Sie den **Radius** eines Bogens oder Kreises fest.

@@ -853,6 +853,44 @@ impl Lettering {
         self.apply_params();
     }
 
+    /// The middle of the box of the letters in lettering space (the box of
+    /// the text before the turn of the placement), in design coordinates.
+    /// `None` with no letters.
+    pub fn middle(&self) -> Option<Point> {
+        let inv = self.placement.inverse()?;
+        let b = BBox::from_points(
+            self.parts()
+                .flat_map(|p| p.paths())
+                .flat_map(|path| path.points())
+                .map(|q| inv.apply(q)),
+        )?;
+        Some(self.placement.apply(b.center()))
+    }
+
+    /// Moves the lettering (its place and its letters) by `v` mm.
+    pub fn move_by(&mut self, v: Point) {
+        let t = Transform::translate(v.x, v.y);
+        self.placement = self.placement.then(t);
+        for part in self.parts_mut() {
+            part.transform(&t);
+        }
+    }
+
+    /// Moves the lettering so that its middle ([`Lettering::middle`]) is at
+    /// `to` (ADR 0249): a change of the font or of the space between the
+    /// letters keeps the middle of the text in its place. Returns the move.
+    /// `None` (no move) with no letters, for lettering from shapes, or on an
+    /// arc, a circle or a line: such a baseline stays in its place, and the
+    /// alignment tells where the text gets longer or shorter.
+    pub fn keep_middle(&mut self, to: Point) -> Option<Point> {
+        if self.from_shapes() || !self.baseline.is_straight() {
+            return None;
+        }
+        let v = to - self.middle()?;
+        self.move_by(v);
+        Some(v)
+    }
+
     /// Moves the vertical scale of the placement into the lettering: the
     /// height, the spacing, the changes by hand, the baseline and the
     /// envelope box get larger or smaller, and the placement keeps only the
@@ -1296,5 +1334,45 @@ cd",
         assert!(!min.character_height);
         assert!(Lettering::new("A", FontRef::new("F", ""), 5.0, Point::ZERO).character_height);
         assert_eq!(min.lines(), ["A"]);
+    }
+
+    /// ADR 0249: the middle is the middle of the text box before the turn
+    /// of the placement, and `keep_middle` moves the lettering, not its
+    /// shape. An arc stays in its place.
+    #[test]
+    fn the_middle_of_turned_lettering_stays_in_its_place() {
+        let letter = |at: f64| Letter {
+            text: "A".into(),
+            line: 0,
+            index: 0,
+            frame: Transform::IDENTITY,
+            center: Point::ZERO,
+            parts: vec![square(at)],
+            fixed: false,
+            tuning: Vec::new(),
+        };
+        let mut l = Lettering::new("AB", FontRef::new("F", ""), 10.0, Point::ZERO);
+        l.placement = Transform::rotate_deg(30.0).then(Transform::translate(40.0, 20.0));
+        l.set_letters(vec![letter(0.0), letter(10.0)]);
+        // The text box is (0, -10) to (15, 0) in lettering space.
+        let middle = l.middle().unwrap();
+        assert!(middle.distance(l.placement.apply(Point::new(7.5, -5.0))) < 1e-9);
+        // More space between the letters: the text is longer at its end.
+        let mut wide = l.clone();
+        wide.set_letters(vec![letter(0.0), letter(20.0)]);
+        let v = wide.keep_middle(middle).unwrap();
+        assert!(wide.middle().unwrap().distance(middle) < 1e-9);
+        assert!((v.length() - 5.0).abs() < 1e-9, "half of the 10 mm more");
+        // A pure move: the turn of the placement stays.
+        let p = wide.placement.apply(Point::new(1.0, 0.0)) - wide.placement.apply(Point::ZERO);
+        assert!((p.y.atan2(p.x).to_degrees() - 30.0).abs() < 1e-9);
+        // An arc is a baseline in its place: no move.
+        let mut arc = wide.clone();
+        arc.baseline = Baseline::Arc {
+            radius_mm: 50.0,
+            clockwise: true,
+        };
+        assert_eq!(arc.keep_middle(Point::ZERO), None);
+        assert_eq!(arc.placement, wide.placement);
     }
 }

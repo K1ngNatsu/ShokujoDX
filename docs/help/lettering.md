@@ -178,6 +178,11 @@ Select the lettering. Object Properties has:
   the distance between lines, for text with more lines.
 - **Align**: **Left**, **Center** or **Right**: where the text starts on
   the baseline.
+- A change of the font, the **Letter spacing**, the **Kerning**, **Bold**
+  or **Italic** keeps the middle of the text in its place: the text gets
+  longer or shorter at its two ends. A change of the text or the **Height**
+  keeps the start of the text in its place. On an arc, a circle or a line,
+  the baseline stays in its place, and **Align** sets where the text starts.
 - **Baseline**: **Straight**, **Arc over**, **Arc under**, **Circle,
   clockwise**, **Circle, counter-clockwise** or **Line**. Set the
   **Radius** of an arc or a circle.

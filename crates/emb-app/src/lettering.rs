@@ -1014,6 +1014,19 @@ impl AppState {
         if d.applied.as_ref() == Some(&state) {
             return;
         }
+        // A new font (also the one under the pointer) keeps the middle of
+        // the text that the canvas shows (ADR 0249).
+        let new_font = d
+            .applied
+            .as_ref()
+            .is_some_and(|(t, f, h)| *t == text && *h == d.height_mm && *f != font);
+        let middle = d
+            .shown
+            .filter(|_| new_font)
+            .and_then(|id| match self.doc.design().object(id).map(|o| &o.kind) {
+                Some(ObjectKind::Lettering(l)) => l.middle(),
+                _ => None,
+            });
         d.applied = Some(state);
         if text.trim().is_empty() {
             if d.edit.is_none() {
@@ -1032,7 +1045,7 @@ impl AppState {
             self.message = crate::i18n::fill("{} is not on this computer: choose another font.", &[&(font.label())]);
             return;
         };
-        let l = match &d.original {
+        let mut l = match &d.original {
             Some(orig) => {
                 let mut n = (**orig).clone();
                 n.retarget_edits(&text);
@@ -1056,6 +1069,14 @@ impl AppState {
             self.message = crate::i18n::fill("{} has none of these characters.", &[&(font.label())]);
             return;
         }
+        let moved = middle.and_then(|m| l.keep_middle(m));
+        // The next text or height starts from the new place.
+        if let Some(v) = moved {
+            match &mut d.original {
+                Some(orig) => orig.move_by(v),
+                None => d.at += v,
+            }
+        }
         let kind = ObjectKind::Lettering(Box::new(l));
         let label = match d.edit {
             Some(_) => tr("Change lettering").to_string(),
@@ -1066,6 +1087,7 @@ impl AppState {
             Some(id) => self.doc.edit_merged(label, d.key.clone(), |dd| {
                 if let Some(o) = dd.object_mut(id) {
                     o.kind = kind;
+                    move_ends(o, moved);
                 }
             }),
             None if d.edit.is_none() => {
@@ -2064,12 +2086,18 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
         crate::panels::underlay_combo(ui, "letter_fill_underlay", &mut n.fill.underlay);
     }
     knockout_ui(ui, &mut n, st.shaping.overlap_mm, &mut drag);
+    change_lettering(st, id, l, n, layout, typing || drag);
+}
 
+/// Gives lettering object `id` (now `l`) the settings of the panel, `n`
+/// (`layout`: a change of the baseline or the envelope). The changes merge
+/// into one undo step while `merging` (the user types or drags).
+fn change_lettering(st: &mut AppState, id: ObjectId, l: &Lettering, mut n: Lettering, layout: bool, merging: bool) {
     // Only the merge of this panel ends here: a drag on the canvas (move,
     // turn, scale) keeps its one undo step.
     let key = MergeKey::new(format!("{}:lettering", id.0));
     if n == *l {
-        if !typing && !drag {
+        if !merging {
             st.doc.end_merge_of(&key);
         }
         return;
@@ -2102,6 +2130,13 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
         st.message = crate::i18n::fill("{} is not on this computer: choose another font.", &[&(n.font.label())]);
         return;
     }
+    // A new font or letter spacing keeps the middle of the text in its
+    // place (ADR 0249).
+    let moved = if shape_changed && keeps_middle(l, &n) {
+        l.middle().and_then(|m| n.keep_middle(m))
+    } else {
+        None
+    };
     if !shape_changed {
         n.apply_params();
     }
@@ -2109,18 +2144,41 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
         st.message = crate::i18n::fill("{} has none of these characters.", &[&(n.font.label())]);
     }
     // Lettering from shapes has no font: the last font of the user stays.
-    if !shapes {
+    if !l.from_shapes() {
         st.letter_font = n.font.clone();
     }
     st.letter_height = n.height_mm;
     st.doc.edit_merged(tr("Change lettering"), key.clone(), |d| {
         if let Some(o) = d.object_mut(id) {
             o.kind = ObjectKind::Lettering(Box::new(n));
+            move_ends(o, moved);
         }
     });
-    if !typing && !drag {
+    if !merging {
         st.doc.end_merge_of(&key);
     }
+}
+
+/// Returns `true` if the change from `l` to `n` keeps the middle of the
+/// letters in its place (ADR 0249): a change of the font (also of its face:
+/// Bold and Italic), of the letter spacing or of the kerning. A change of
+/// the text or of the height keeps the start of the text.
+pub fn keeps_middle(l: &Lettering, n: &Lettering) -> bool {
+    n.text == l.text
+        && n.height_mm == l.height_mm
+        && (n.font != l.font
+            || n.letter_spacing_mm != l.letter_spacing_mm
+            || n.kerning != l.kerning
+            || n.bold != l.bold
+            || n.italic != l.italic)
+}
+
+/// Moves the start and the end point of object `o` by `v` (the move of
+/// [`Lettering::keep_middle`]), if they are set.
+pub fn move_ends(o: &mut emb_model::DesignObject, v: Option<Point>) {
+    let Some(v) = v else { return };
+    o.start = o.start.map(|p| p + v);
+    o.end = o.end.map(|p| p + v);
 }
 
 /// The knockout of the lettering (ADR 0093): on or off, and the overlap.
@@ -2906,6 +2964,132 @@ mod tests {
         h.st.finish_lettering(d, false);
         assert_eq!(only_lettering(&h.st).1.text, "Anna");
         assert_eq!(h.st.doc.undo_len(), before);
+    }
+
+    /// ADR 0249: the letter spacing, the kerning and the font keep the
+    /// middle of the text in its place (the text gets longer at its two
+    /// ends); the height and the text keep the start of the text.
+    #[test]
+    fn spacing_and_a_new_font_keep_the_middle_of_the_text() {
+        let mut h = crate::test_util::Harness::empty();
+        h.st.add_lettering(LetteringDialog::new(
+            Point::new(-20.0, 10.0),
+            "Anna",
+            FontRef::embroidery("Block Sans", ""),
+            15.0,
+        ));
+        let (id, l) = only_lettering(&h.st);
+        h.st.doc.edit("start", |d| {
+            d.object_mut(id).unwrap().start = Some(Point::new(-20.0, 10.0))
+        });
+        let middle = l.middle().unwrap();
+        let near = |a: Point, b: Point| a.distance(b) < 1e-6;
+        let bbox = |st: &AppState| st.doc.design().object(id).unwrap().control_bbox().unwrap();
+        let old_box = bbox(&h.st);
+        let change = |st: &mut AppState, f: &dyn Fn(&mut Lettering)| {
+            let (_, l) = only_lettering(st);
+            let mut n = l.clone();
+            f(&mut n);
+            change_lettering(st, id, &l, n, false, false);
+            only_lettering(st).1
+        };
+        // More space between the letters: longer at the two ends.
+        let wide = change(&mut h.st, &|n| n.letter_spacing_mm = 3.0);
+        assert!(near(wide.middle().unwrap(), middle));
+        let b = bbox(&h.st);
+        assert!(
+            b.min.x < old_box.min.x - 2.0 && b.max.x > old_box.max.x + 2.0,
+            "{old_box:?} {b:?}"
+        );
+        // The start point moves with the letters.
+        let v = wide.placement.apply(Point::ZERO) - l.placement.apply(Point::ZERO);
+        let start = h.st.doc.design().object(id).unwrap().start.unwrap();
+        assert!(near(start, Point::new(-20.0, 10.0) + v));
+        // Kerning and a new font.
+        let kerned = change(&mut h.st, &|n| n.kerning = false);
+        assert!(near(kerned.middle().unwrap(), middle));
+        let lato = change(&mut h.st, &|n| n.font = FontRef::new("Lato", "Bold"));
+        assert_eq!(lato.font.family, "Lato");
+        assert!(near(lato.middle().unwrap(), middle));
+        // The height and the text keep the start of the text.
+        let at = lato.placement.apply(Point::ZERO);
+        let tall = change(&mut h.st, &|n| n.height_mm = 20.0);
+        assert!(near(tall.placement.apply(Point::ZERO), at));
+        let longer = change(&mut h.st, &|n| n.text = "Annabel".into());
+        assert!(near(longer.placement.apply(Point::ZERO), at));
+        // On an arc the baseline stays in its place.
+        let arc = change(&mut h.st, &|n| {
+            n.baseline = Baseline::Arc {
+                radius_mm: 60.0,
+                clockwise: true,
+            }
+        });
+        let spaced = change(&mut h.st, &|n| n.letter_spacing_mm = 6.0);
+        assert_eq!(spaced.placement, arc.placement);
+    }
+
+    /// ADR 0249: in the Lettering window a font (also the one under the
+    /// pointer) keeps the middle of the text, and a text typed after it
+    /// starts from the new place.
+    #[test]
+    fn a_font_of_the_window_keeps_the_middle_of_the_text() {
+        let mut h = crate::test_util::Harness::empty();
+        h.st.add_lettering(LetteringDialog::new(
+            Point::ZERO,
+            "Anna",
+            FontRef::embroidery("Block Sans", ""),
+            15.0,
+        ));
+        let (id, l) = only_lettering(&h.st);
+        let middle = l.middle().unwrap();
+        let near = |a: Point, b: Point| a.distance(b) < 1e-6;
+        let mut d = LetteringDialog::for_object(id, &l);
+        h.st.preview_lettering(&mut d);
+        d.hover = Some(FontRef::new("Lato", "Bold"));
+        h.st.preview_lettering(&mut d);
+        let hover = only_lettering(&h.st).1;
+        assert_eq!(hover.font.family, "Lato");
+        assert!(near(hover.middle().unwrap(), middle));
+        assert!(!near(hover.placement.apply(Point::ZERO), Point::ZERO));
+        // The pointer goes: the font and the place of the object again.
+        d.hover = None;
+        h.st.preview_lettering(&mut d);
+        let back = only_lettering(&h.st).1;
+        assert!(near(back.placement.apply(Point::ZERO), Point::ZERO));
+        // A new font, then a longer text: it starts where the font put it.
+        d.font = FontRef::new("Lato", "Bold");
+        h.st.preview_lettering(&mut d);
+        let lato = only_lettering(&h.st).1;
+        assert!(near(lato.middle().unwrap(), middle));
+        d.text = "Annabel".into();
+        h.st.preview_lettering(&mut d);
+        let longer = only_lettering(&h.st).1;
+        assert!(near(
+            longer.placement.apply(Point::ZERO),
+            lato.placement.apply(Point::ZERO)
+        ));
+        // Cancel: the old lettering in its old place.
+        h.st.finish_lettering(d, false);
+        assert_eq!(only_lettering(&h.st).1, l);
+        // New lettering: the font keeps the middle too.
+        let mut d = LetteringDialog::new(
+            Point::new(10.0, 0.0),
+            "Max",
+            FontRef::embroidery("Block Sans", ""),
+            15.0,
+        );
+        h.st.preview_lettering(&mut d);
+        let new_id = d.shown.unwrap();
+        let get = |st: &AppState| match &st.doc.design().object(new_id).unwrap().kind {
+            ObjectKind::Lettering(l) => (**l).clone(),
+            _ => unreachable!(),
+        };
+        let middle = get(&h.st).middle().unwrap();
+        d.font = FontRef::new("Lato", "Bold");
+        h.st.preview_lettering(&mut d);
+        assert!(near(get(&h.st).middle().unwrap(), middle));
+        h.st.finish_lettering(d, true);
+        assert!(near(get(&h.st).middle().unwrap(), middle));
     }
 
     #[test]
