@@ -73,6 +73,22 @@ de bastidor**.
 panel Secuencia y escriba su nueva posición. Durante un arrastre, la
 lista se desplaza en sus bordes superior e inferior.
 
+**Más máquinas.** La biblioteca de máquinas tiene 123 máquinas, 82 más
+que antes: Brother, Baby Lock, Janome, Elna, Bernina, bernette, Husqvarna
+Viking, Pfaff, Singer, Tajima (la SAI y la TMEX-C1201) y Ricoma. Los
+valores vienen de las páginas de los fabricantes. Los campos de las
+máquinas de varias agujas son anchos, como los dan los fabricantes.
+
+**La lista de máquinas encuentra la máquina.** Escriba una parte de la
+marca o del nombre en el campo **Buscar** arriba de la lista **Máquina**,
+por ejemplo PE800. Sin texto, la lista muestra primero **Sus máquinas**
+(la máquina del primer inicio, las máquinas que eligió por última vez y
+sus propias máquinas), luego una sección para cada marca. La información
+de una máquina da sus formatos de archivo, su bastidor más grande y sus
+agujas. El primer inicio pregunta la marca y luego el modelo. **Copiar
+una máquina de la biblioteca…** (**Diseño > Mis máquinas**) empieza su
+propia máquina desde una máquina de la biblioteca.
+
 **Cambios menores.** Las advertencias de la barra de estado abren el
 panel Información del diseño en sus advertencias. En Linux con Wayland,
 el desplazamiento sin fin funciona: el puntero se detiene en el borde del

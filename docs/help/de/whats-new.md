@@ -73,6 +73,23 @@ schräges Design), schalten Sie **Design mit dem Rahmen drehen** in den
 die Nummer eines Objekts und geben Sie seine neue Stelle ein. Beim Ziehen
 rollt die Liste an ihrem oberen und unteren Rand.
 
+**Mehr Maschinen.** Die Maschinenbibliothek hat 123 Maschinen, 82 mehr
+als vorher: Brother, Baby Lock, Janome, Elna, Bernina, bernette,
+Husqvarna Viking, Pfaff, Singer, Tajima (die SAI und die TMEX-C1201) und
+Ricoma. Die Werte kommen von den Seiten der Hersteller. Die Stickfelder
+der Mehrnadelmaschinen sind breit, wie die Hersteller sie angeben.
+
+**Die Maschinenliste findet die Maschine.** Geben Sie einen Teil der
+Marke oder des Namens in das Feld **Suchen** oben in der Liste
+**Maschine** ein, zum Beispiel PE800. Ohne Text zeigt die Liste zuerst
+**Ihre Maschinen** (die Maschine des ersten Starts, die zuletzt gewählten
+Maschinen und Ihre eigenen Maschinen), dann einen Abschnitt für jede
+Marke. Der Tooltip einer Maschine zeigt ihre Dateiformate, ihren größten
+Rahmen und ihre Nadeln. Der erste Start fragt nach der Marke, dann nach
+dem Modell. **Maschine aus der Bibliothek kopieren…** (**Design > Meine
+Maschinen**) beginnt Ihre eigene Maschine mit einer Maschine der
+Bibliothek.
+
 **Kleinere Änderungen.** Die Warnungen in der Statusleiste öffnen den
 Bereich Designinfo bei seinen Warnungen. Unter Linux mit Wayland
 funktioniert das endlose Verschieben: Der Zeiger bleibt am Rand der

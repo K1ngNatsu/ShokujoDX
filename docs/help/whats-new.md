@@ -68,6 +68,22 @@ design with the hoop** in **Hoop Options**.
 panel and type its new place. During a drag, the list scrolls at its top
 and bottom edges.
 
+**More machines.** The machine library has 123 machines, 82 more than
+before: Brother, Baby Lock, Janome, Elna, Bernina, bernette, Husqvarna
+Viking, Pfaff, Singer, Tajima (the SAI and the TMEX-C1201) and Ricoma.
+The values come from the pages of the makers. The fields of the
+multi-needle machines are wide, as the makers give them.
+
+**The Machine list finds the machine.** Type a part of the brand or the
+name in the **Search** field at the top of the **Machine** list, for
+example PE800. With no text, the list shows **Your machines** first (the
+machine of the first start, the machines that you picked last and your
+own machines), then a section for each brand. The tooltip of a machine
+gives its file formats, its largest hoop and its needles. The first
+start asks for the brand, then the model. **Copy a Library Machine…**
+(**Design > My Machines**) starts your own machine from a machine of the
+library.
+
 **Smaller changes.** The warnings in the status bar open the Design info
 panel at its warnings. On Linux with Wayland, the endless pan works: the
 pointer stops at the edge of the canvas, and the view keeps moving with
