@@ -280,6 +280,18 @@ fn sew(l: &Lettering) -> (usize, usize, Vec<(usize, usize)>) {
     (stitches, trims, letters)
 }
 
+/// The middle of the box of all the parts of the letters of `l`, and the
+/// parts of each letter.
+fn parts_in_design(l: &Lettering) -> (Point, Vec<Vec<ObjectKind>>) {
+    let points = l
+        .letters
+        .iter()
+        .flat_map(|x| x.parts.iter())
+        .flat_map(|p| p.paths().flat_map(|q| q.points().collect::<Vec<_>>()));
+    let middle = BBox::from_points(points).map_or(Point::ZERO, |b| b.center());
+    (middle, l.letters.iter().map(|x| x.parts.clone()).collect())
+}
+
 /// The exit test of P23 Milestone 1: the outlines of the letters of a font,
 /// as shapes (moved and at another size), sew as the lettering of that font.
 ///
@@ -293,6 +305,9 @@ fn sew(l: &Lettering) -> (usize, usize, Vec<(usize, usize)>) {
 ///   than its capitals), and at that height the letters sew almost the same:
 ///   two letters can differ, the trims one more or less, the stitch count
 ///   within 3 %.
+/// - A letter whose font letter leaves a hole that shows gets a column more
+///   as a shape (ADR 0240: the "a" and the "r" of Anton). It does not count
+///   in the letters that differ.
 #[test]
 fn shapes_sew_as_the_lettering_of_their_font() {
     let (cap, at) = (33.0, Point::new(37.0, -12.0));
@@ -324,7 +339,30 @@ fn shapes_sew_as_the_lettering_of_their_font() {
                 .enumerate()
                 .filter(|(_, (a, b))| a.0 != b.0)
                 .collect();
-            assert!(differ.len() <= differ_max, "{family} at {height}: {differ:?}");
+            // A letter whose font letter leaves a hole that shows gets a
+            // column more as a shape (ADR 0240).
+            let (from, font_parts) = parts_in_design(&font);
+            let shift = parts_in_design(&ours).0 - from;
+            let (mut holes, mut other) = (0, 0);
+            for (i, _) in &differ {
+                let parts: Vec<ObjectKind> = font_parts[*i]
+                    .iter()
+                    .map(|p| {
+                        let mut p = p.clone();
+                        p.transform(&emb_geom::Transform::translate(shift.x, shift.y));
+                        p
+                    })
+                    .collect();
+                if l2[*i].0 > l1[*i].0 && !holes_of(&shapes[*i], &parts).is_empty() {
+                    holes += 1;
+                } else {
+                    other += 1;
+                }
+            }
+            assert!(
+                other <= differ_max,
+                "{family} at {height}: {differ:?} ({holes} for holes)"
+            );
             assert!(t1.abs_diff(t2) <= 1, "{family} at {height}: trims {t1} {t2}");
             let change = (s2 as f64 - s1 as f64).abs() / s1 as f64;
             assert!(change < 0.03, "{family} at {height}: stitches {s1} {s2}");
@@ -728,4 +766,68 @@ fn a_line_from_right_to_left_has_no_more_trims() {
     };
     let (chosen, reading) = (trims_of(&made[0]), trims_of(&plain));
     assert!(chosen <= reading, "{chosen} trims against {reading} in reading order");
+}
+
+/// The open parts of `letter` that a circle of [`GAP_RADIUS_MM`] fits in
+/// (holes that show): the parts of its outline that its columns do not
+/// cover, their areas in mm².
+fn holes_that_show(letter: &ShapeLetter) -> Vec<f64> {
+    holes_of(&letter.outline, &letter.columns)
+}
+
+/// The parts of the outline `rings` that the satin columns of `parts` do not
+/// cover and that a circle of [`GAP_RADIUS_MM`] fits in, their areas in mm².
+fn holes_of(rings: &[Vec<Point>], parts: &[ObjectKind]) -> Vec<f64> {
+    use emb_geom::region::{self, Join, Region};
+    let glyph: Vec<Region> = crate::glyph::regions(rings)
+        .into_iter()
+        .map(|(o, h)| Region::new(o, h))
+        .collect();
+    let satins: Vec<&emb_model::SatinGeometry> = parts
+        .iter()
+        .filter_map(|c| match c {
+            ObjectKind::Satin { geometry, .. } => Some(geometry),
+            _ => None,
+        })
+        .collect();
+    // The quads between the pairs across each column, all the same way
+    // round (a column can cross itself), as the letter fault bench.
+    let mut quads: Vec<Vec<Point>> = Vec::new();
+    for g in &satins {
+        let pairs = emb_stitch::satin::Column::new(g)
+            .map(|c| c.pairs(0.05))
+            .unwrap_or_default();
+        quads.extend(pairs.windows(2).map(|w| vec![w[0].0, w[1].0, w[1].1, w[0].1]));
+    }
+    for q in &mut quads {
+        if region::ring_signed_area(q) < 0.0 {
+            q.reverse();
+        }
+    }
+    region::difference(&glyph, &region::fill_nonzero(&quads))
+        .iter()
+        .filter(|p| !region::offset(std::slice::from_ref(*p), -GAP_RADIUS_MM, Join::Miter).is_empty())
+        .map(Region::area)
+        .collect()
+}
+
+/// A hole between the columns of a shape gets a column (ADR 0240), though
+/// the columns cover enough of the letter for Auto and the hole is a small
+/// part of it. The foot of the "a" of Anton as a shape (with an "H", so
+/// that the capital height is that of the font) had no stitches: the column
+/// of the stem ends in a slanted cut, and the 16.9 mm² under it stayed open
+/// (the font letter has the same hole). A tester's logo, a word in a script
+/// whose letters touch, had such a hole of 14 mm²: the second pass of the
+/// stroke finder ran only on a letter that the columns covered less than
+/// 85 % of, and a part less than 3 % of the letter was a notch.
+#[test]
+fn a_hole_between_the_columns_of_a_shape_gets_a_column() {
+    let made = letters_from_shapes(&outlines("Anton", "Regular", "Ha", 25.0, Point::new(0.0, 0.0)));
+    let letters: Vec<&ShapeLetter> = made.iter().flat_map(|(_, s)| &s.letters).collect();
+    assert_eq!(letters.len(), 2);
+    assert!(letters[1].columns_cover, "the a sews as columns");
+    for l in letters {
+        let holes = holes_that_show(l);
+        assert!(holes.is_empty(), "holes {holes:?} mm²");
+    }
 }

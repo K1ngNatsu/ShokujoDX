@@ -38,15 +38,33 @@ ajuste, las puntadas cambian al momento.
 ## Propiedades del objeto
 
 Seleccione un objeto para ver sus ajustes en el panel **Propiedades del
-objeto**. Seleccione más objetos de un tipo para cambiarlos todos. Cada
-ajuste tiene al lado una palabra que dice qué significa el valor, por
-ejemplo «denso» o «largo». Ponga el puntero sobre el nombre de un ajuste
-para ver qué hace.
+objeto**. Cada ajuste tiene al lado una palabra que dice qué significa el
+valor, por ejemplo «denso» o «largo». Ponga el puntero sobre el nombre de
+un ajuste para ver qué hace.
+
+Seleccione más objetos para cambiarlos todos. **Ajustes de puntada**
+muestra los ajustes del primer objeto de un tipo (puntadas rectas,
+columnas de satén, rellenos o apliques), y un cambio se aplica a todos
+los objetos seleccionados de ese tipo. Cada objeto conserva sus otros
+ajustes y sus posiciones (por ejemplo el centro de un relleno radial).
+Con objetos de varios tipos, **Ajustes de** elige el tipo. **Tipo de
+puntada** vuelve a crear los objetos seleccionados como rellenos,
+columnas de satén o contornos.
 
 - **Hilo**: el hilo del objeto.
+- **Ajustes de puntada** (en las letras: **Letras**): el tipo de puntada
+  y los ajustes del tipo de objeto.
+- **Funciones de máquina**: vea [Cambiar objetos](editing).
 - **Posición y tamaño**: el lugar, el ancho y el alto, con **Mantener
   proporciones**; **Girar**, **Espejo** y **Centrar en el bastidor**.
-- **Funciones de máquina**: vea [Cambiar objetos](editing).
+  Esta parte está plegada al principio: haga clic en su título para
+  abrirla. La barra de propiedades bajo la cinta también tiene el lugar y
+  el tamaño.
+
+Haga clic en el título de una parte para plegarla o abrirla. El programa
+conserva las partes abiertas para cada tipo de objeto. En un panel
+estrecho, la palabra de un ajuste está en la información sobre
+herramientas de su control deslizante.
 
 ## Los ajustes de las puntadas
 

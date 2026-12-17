@@ -288,6 +288,15 @@ impl AppState {
         }
     }
 
+    /// Shows all of the design as large as it fits (a double-click on the
+    /// mouse wheel, ADR 0248). An empty design shows the hoop.
+    pub fn zoom_to_design(&mut self) {
+        match self.design_box() {
+            Some(b) => self.zoom_to = Some(b),
+            None => self.fit_requested = true,
+        }
+    }
+
     pub fn set_thread(&mut self, thread: emb_model::ThreadId) {
         let ids = self.selected();
         self.doc.edit(tr("Change thread"), |d| {
@@ -533,14 +542,7 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
     if item(ui, true, tr("Zoom to Selection"), "") {
         st.zoom_to_selection();
     }
-    if item(
-        ui,
-        true,
-        tr("Zoom Extents"),
-        &crate::i18n::fill("{} / double-click wheel", &[&fmt(&ZOOM_EXTENTS)]),
-    ) {
-        st.fit_requested = true;
-    }
+    zoom_items(ui, st, &fmt(&ZOOM_EXTENTS));
     if item(ui, true, tr("Properties…"), "") {
         st.focus_properties = true;
     }
@@ -587,16 +589,20 @@ pub fn canvas_menu(ui: &mut egui::Ui, st: &mut AppState) {
         });
     }
     ui.separator();
-    if item(
-        ui,
-        true,
-        tr("Zoom Extents"),
-        &crate::i18n::fill("{} / double-click wheel", &[&fmt(&ZOOM_EXTENTS)]),
-    ) {
-        st.fit_requested = true;
-    }
+    zoom_items(ui, st, &fmt(&ZOOM_EXTENTS));
     if item(ui, true, tr("Zoom 100 %"), "") {
         st.view.zoom = 1.0;
+    }
+}
+
+/// The items Zoom Extents (`home` is the text of its key) and Zoom to Design
+/// of the right-click menus.
+fn zoom_items(ui: &mut egui::Ui, st: &mut AppState, home: &str) {
+    if item(ui, true, tr("Zoom Extents"), home) {
+        st.fit_requested = true;
+    }
+    if item(ui, true, tr("Zoom to Design"), tr("double-click wheel")) {
+        st.zoom_to_design();
     }
 }
 

@@ -58,8 +58,8 @@ Mehrnadelmaschinen. Jede hat ihr Dateiformat, ihr größtes Stickfeld und
 die Standardrahmengrößen, die hineinpassen, aus den öffentlichen Daten
 des Herstellers. Einige Werte sind nicht bestätigt (zum Beispiel das
 Tempo oder die Lage eines Rahmens an der Maschine): Lesen Sie das Handbuch
-Ihrer Maschine, und drehen Sie den Rahmen, wenn Ihre Maschine ihn anders
-hält.
+Ihrer Maschine, und benutzen Sie **Design drehen**, wenn Ihre Maschine
+den Rahmen anders hält.
 
 Wenn Ihre Maschine nicht in der Liste ist, benutzen Sie eine
 **allgemeine** Maschine für ihr Dateiformat (PES, JEF, VP3, EXP oder DST),
@@ -145,10 +145,14 @@ Rahmenbreite geht an der Maschine von links nach rechts.
 - **Design drehen** dreht das ganze Design im Rahmen um 90° im
   Uhrzeigersinn.
 - **Rahmen nach links drehen** und **Rahmen nach rechts drehen** drehen den
-  Rahmen um 15°, damit ein Design schräg hineinpasst. Die Maschinendatei
-  dreht die Stiche zurück, damit das Design so gestickt wird, wie Sie es
-  sehen.
+  Rahmen um 15°. Das Design dreht sich mit dem Rahmen und behält seine
+  Stelle darin, die Maschinendatei ändert sich also nicht. Das Bild hinter
+  dem Design dreht sich nicht.
 - **Rahmenoptionen > Rahmenwinkel** legt den Winkel als Zahl fest.
+  Schalten Sie **Design mit dem Rahmen drehen** aus, um nur den Rahmen zu
+  drehen, damit ein Design schräg hineinpasst: Dann dreht die
+  Maschinendatei die Stiche zurück, damit das Design so gestickt wird,
+  wie Sie es sehen.
 
 ## Meine Rahmen
 

@@ -604,6 +604,51 @@ fn nearest_on_ring(ring: &[Point], p: Point) -> (usize, Point) {
         .unwrap_or((0, ring[0]))
 }
 
+/// The point where the ray from `p` in direction `u` first meets the
+/// closed `ring`, if it does.
+fn ring_hit(ring: &[Point], p: Point, u: Point) -> Option<Point> {
+    let n = ring.len();
+    (0..n)
+        .filter_map(|i| {
+            let (w0, w1) = (ring[i], ring[(i + 1) % n]);
+            let d = w1 - w0;
+            let den = u.x * d.y - u.y * d.x;
+            if den.abs() < 1e-12 {
+                return None;
+            }
+            let q = w0 - p;
+            let t = (q.x * d.y - q.y * d.x) / den;
+            let v = (q.x * u.y - q.y * u.x) / den;
+            (t > 1e-9 && (0.0..=1.0).contains(&v)).then_some((t, w0 + d * v))
+        })
+        .min_by(|x, y| x.0.total_cmp(&y.0))
+        .map(|(_, q)| q)
+}
+
+/// The length along a column round a corner that turns `cos` (the cosine
+/// of the turn) over which the stitches turn, for
+/// [`SatinGeometry::from_closed_centerline`]: the outside rail is longer
+/// than the inside rail by about the width times the tangent of half the
+/// turn, and the turn starts where the inside rail is `turn` times that
+/// length from the corner, so along the turn the outside goes at most
+/// 1 + 1 / `turn` times as far as the inside.
+fn turn_length(cos: f64, width: f64, turn: f64) -> f64 {
+    let half_turn = ((1.0 - cos) / (1.0 + cos).max(1e-9)).sqrt().min(MAX_MITER);
+    turn * width * half_turn
+}
+
+/// The farthest a rung along the bisector of a corner that turns `cos`
+/// can go to the other rail, for [`SatinGeometry::from_closed_centerline`]:
+/// the inside rail has its point half the width / cos(turn / 2) from the
+/// corner of the line, and the outside rail its mitre at most
+/// [`MAX_MITER`] half widths from it (with a quarter more). At a sharp
+/// point this is longer than three widths (a point of 26° and a border of
+/// 1 mm: 3.2 mm), and with no rung there the stitches fan round the point.
+fn corner_reach(cos: f64, width: f64) -> f64 {
+    let half_cos = ((1.0 + cos) / 2.0).max(0.0).sqrt().max(1e-3);
+    (3.0 * width).max(1.25 * width / 2.0 * (1.0 / half_cos + MAX_MITER))
+}
+
 /// The closed `ring` from its point nearest `p` (the ring does not repeat
 /// its first point).
 fn ring_from(ring: &[Point], p: Point) -> Vec<Point> {
@@ -846,11 +891,19 @@ const FAN_REACH: f64 = 1.5;
 /// all go into the corner. The column has a pair of needle points at each
 /// rung, so only one rail has the steps: else a pattern with a large
 /// spacing (E stitch) gets its stitches nearer together.
-fn band_rungs(a: &RailPoints, b: &RailPoints, width: f64, turn: f64) -> Vec<(f64, f64)> {
+///
+/// `start` is the cosine of the turn of the line at its start, if the line
+/// starts at a corner: the rails then start across the corner (the first
+/// and the last rung of the column), and the stitches turn round it as
+/// round the other corners.
+fn band_rungs(a: &RailPoints, b: &RailPoints, width: f64, turn: f64, start: Option<f64>) -> Vec<(f64, f64)> {
     let (ca, cb) = (a.corners(width / 2.0), b.corners(width / 2.0));
     let mut rungs = Vec::new();
     // The rungs of the corners, with the length of the turn round each.
-    let mut turns: Vec<(f64, f64, f64)> = Vec::new();
+    let mut turns: Vec<(f64, f64, f64)> = start
+        .map(|c| (0.0, 0.0, turn_length(c, width, turn)))
+        .into_iter()
+        .collect();
     // Rungs along the bisectors of the corners.
     for (from, corners, to, a_first) in [(a, &ca, b, true), (b, &cb, a, false)] {
         for &i in corners {
@@ -859,23 +912,18 @@ fn band_rungs(a: &RailPoints, b: &RailPoints, width: f64, turn: f64) -> Vec<(f64
             let Some(u) = d0.zip(d1).and_then(|(d0, d1)| (d0.perp() + d1.perp()).normalized()) else {
                 continue;
             };
+            let c = d0.zip(d1).map_or(1.0, |(d0, d1)| d0.dot(d1));
+            let reach = corner_reach(c, width);
             let hit = [u, u * -1.0]
                 .into_iter()
                 .filter_map(|u| to.hit(p[i], u))
-                .filter(|h| h.1 < 3.0 * width)
+                .filter(|h| h.1 < reach)
                 .min_by(|x, y| x.1.total_cmp(&y.1));
             let Some((s, _)) = hit else {
                 continue;
             };
             let rung = if a_first { (from.at[i], s) } else { (s, from.at[i]) };
-            // Round a corner, the outside rail is longer than the inside
-            // rail by about the width times the tangent of half the turn.
-            // The turn starts where the inside rail is `turn` times
-            // that length from the corner, so along the turn the outside
-            // goes at most 1 + 1 / turn times as far as the inside.
-            let c = d0.zip(d1).map_or(1.0, |(d0, d1)| d0.dot(d1));
-            let half_turn = ((1.0 - c) / (1.0 + c).max(1e-9)).sqrt().min(MAX_MITER);
-            turns.push((rung.0, rung.1, turn * width * half_turn));
+            turns.push((rung.0, rung.1, turn_length(c, width, turn)));
             rungs.push(rung);
         }
     }
@@ -1138,8 +1186,28 @@ impl SatinGeometry {
         // Rail B is on the left of the line (`perp`): inside a line that
         // goes round to the left (a positive area).
         let (a, b) = if area > 0.0 { (out, inside) } else { (inside, out) };
-        let a = ring_from(&a, pts[0]);
-        let b = ring_from(&b, a[0]);
+        // A line that starts at a corner: the rails start across it, along
+        // its bisector (from the point of each rail nearest the corner, the
+        // rung of the corner would go back round the start of the rails,
+        // and the column would have no rung there).
+        let n = pts.len();
+        let (d0, d1) = ((pts[0] - pts[n - 1]).normalized(), (pts[1] - pts[0]).normalized());
+        let start = d0.zip(d1).and_then(|(d0, d1)| {
+            let c = d0.dot(d1);
+            let sides = pts[0].distance(pts[n - 1]).min(pts[0].distance(pts[1]));
+            let u = (d0.perp() + d1.perp()).normalized()?;
+            // Rail B is on the side of `perp`.
+            let at = (ring_hit(&a, pts[0], u * -1.0)?, ring_hit(&b, pts[0], u)?);
+            (c < BAND_CORNER_COS && sides >= half).then_some((c, at))
+        });
+        let (a, b) = match start {
+            Some((_, (pa, pb))) => (ring_from(&a, pa), ring_from(&b, pb)),
+            None => {
+                let a = ring_from(&a, pts[0]);
+                let b = ring_from(&b, a[0]);
+                (a, b)
+            }
+        };
         let closed = |r: &[Point]| -> Vec<Point> { r.iter().chain(r.first()).copied().collect() };
         let (ra, rb) = (RailPoints::new(closed(&a)), RailPoints::new(closed(&b)));
         let turn = if turn.is_finite() {
@@ -1147,7 +1215,7 @@ impl SatinGeometry {
         } else {
             LineBorder::DEFAULT_TURN
         };
-        let mut places = band_rungs(&ra, &rb, width.abs(), turn);
+        let mut places = band_rungs(&ra, &rb, width.abs(), turn, start.map(|(c, _)| c));
         places.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.total_cmp(&y.1)));
         // A rung from corner to corner comes from each rail: one is used.
         places.dedup_by(|x, y| (x.0 - y.0).abs() < 1e-6 && (x.1 - y.1).abs() < 1e-6);
@@ -1171,6 +1239,14 @@ impl SatinGeometry {
         // spike): one rail goes round it and the other does not, so the
         // stitches would fan across it. The column along the line
         // (`from_centerline`) sews it (the audit of 2026-12-11).
+        // Across a corner at the start, the start of the rails is a rung.
+        if start.is_some()
+            && chain
+                .first()
+                .is_none_or(|&(sa, sb)| sa > FAN_STEP_MM || sb > FAN_STEP_MM)
+        {
+            chain.insert(0, (0.0, 0.0));
+        }
         if fans(&ra, &rb, &chain, width.abs()) {
             return None;
         }
@@ -2548,6 +2624,84 @@ mod tests {
         }
         let g = SatinGeometry::from_closed_centerline(&line, 4.0, 0.0).unwrap();
         assert!(g.rungs.iter().filter(|r| at(r, inside)).count() > 1);
+    }
+
+    /// The owner's report of 2026-12-17: the border inside a fill with a
+    /// point of 26.6° (a fill made from a sketch) sewed with
+    /// `from_centerline`, its stitches along the edges and spikes at the
+    /// point. The rung along the bisector of the point, from the inside
+    /// rail to the mitre of the outside rail, is 3.2 mm, longer than three
+    /// widths: with no rung there, the rails did not go side by side round
+    /// the point. Now the column goes round it, and no two rungs cross.
+    #[test]
+    fn a_closed_line_with_a_sharp_point_has_offset_rails() {
+        let p = Point::new;
+        let line = Path::polygon(&[p(-7.609, 5.75), p(-18.991, 5.75), p(4.7, -41.632), p(4.7, -18.868)]);
+        let g = SatinGeometry::from_closed_centerline(&line, 1.0, LineBorder::DEFAULT_TURN).expect("a band");
+        let corner = g
+            .rungs
+            .iter()
+            .find(|r| r.0.distance(r.1) > 3.0)
+            .expect("a rung along the bisector of the point");
+        assert!(corner.0.distance(corner.1) < 3.3, "{corner:?}");
+        for (i, r) in g.rungs.iter().enumerate() {
+            for s in &g.rungs[i + 1..] {
+                let cross = Point::crossing(r.0, r.1, s.0, s.1);
+                assert!(
+                    !cross.is_some_and(|(u, v)| (1e-6..1.0 - 1e-6).contains(&u) && (1e-6..1.0 - 1e-6).contains(&v)),
+                    "rungs cross: {r:?} {s:?}"
+                );
+            }
+        }
+        // Triangles with points from 20° to 60°.
+        for deg in [20.0, 26.6, 45.0, 60.0] {
+            let h = 10.0 / emb_geom::math::tan(emb_geom::math::to_radians(deg) / 2.0);
+            let tri = Path::polygon(&[p(-10.0, 0.0), p(10.0, 0.0), p(0.0, -h)]);
+            assert!(
+                SatinGeometry::from_closed_centerline(&tri, 1.0, LineBorder::DEFAULT_TURN).is_some(),
+                "a point of {deg}°"
+            );
+        }
+    }
+
+    /// A line that starts at a corner: the rails start across it, on its
+    /// bisector, so the corner has a rung (from the nearest points, the
+    /// rung of the corner went back round the start of the rails and was
+    /// not used: a triangle of 60° got no band). The stitches turn before
+    /// that corner as before the others.
+    #[test]
+    fn a_closed_line_that_starts_at_a_corner_starts_across_it() {
+        let p = Point::new;
+        let h = 10.0 * emb_geom::math::tan(emb_geom::math::to_radians(60.0));
+        let tri = [p(-10.0, 0.0), p(10.0, 0.0), p(0.0, -h)];
+        let g =
+            SatinGeometry::from_closed_centerline(&Path::polygon(&tri), 1.0, LineBorder::DEFAULT_TURN).expect("a band");
+        // The bisector of the first corner goes through the middle of the
+        // triangle.
+        let mid = p(0.0, -h / 3.0);
+        let off_bisector = |q: Point| {
+            let d = (mid - tri[0]).normalized().unwrap();
+            let v = q - tri[0];
+            (v.x * d.y - v.y * d.x).abs()
+        };
+        for rail in [&g.rail_a, &g.rail_b] {
+            let first = rail.points().next().unwrap();
+            assert!(off_bisector(first) < 1e-6, "{first:?}");
+            assert!(first.distance(tri[0]) < 1.1, "{first:?}");
+        }
+        // The rung after the start and the rung before the end are a
+        // length of the side away from the corner: the stitches turn.
+        let inside = |r: &(Point, Point)| {
+            if r.0.distance(mid) < r.1.distance(mid) {
+                r.0
+            } else {
+                r.1
+            }
+        };
+        let corner_in = tri[0] + (mid - tri[0]).normalized().unwrap() * 1.0;
+        for r in [&g.rungs[0], &g.rungs[g.rungs.len() - 1]] {
+            assert!(inside(r).distance(corner_in) > 1.0, "{r:?}");
+        }
     }
 
     /// The audit of 2026-12-11: a part of a closed line narrower than the

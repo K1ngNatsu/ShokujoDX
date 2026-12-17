@@ -55,11 +55,13 @@ oder PDF-Datei kommt in das Design, und ein Bild wird zum Hintergrundbild.
   **+** erstellt ein neues Design.
 - **Die Arbeitsfläche** in der Mitte zeigt den Rahmen und das Design.
   Siehe [Die Arbeitsfläche und die Auswahl](canvas).
-- **Die Bereiche** rechts zeigen das ausgewählte Objekt
-  (Objekteigenschaften), die Stickreihenfolge (Reihenfolge), die Garne,
-  die Stile, die Designinfo und mehr. Sie sind in zwei Gruppen; der offene
-  Tab einer Gruppe hat ein ×, das seinen Bereich schließt. **Ansicht >
-  Bereiche** öffnet ihn wieder.
+- **Die Bereiche**: Reihenfolge (die Stickreihenfolge) ist links von der
+  Arbeitsfläche und Objekteigenschaften (die ausgewählten Objekte) rechts
+  davon. Die anderen Bereiche (die Garne, die Stile, die Designinfo und
+  mehr) sind Symbole auf den Leisten an den Rändern des Fensters: Klicken
+  Sie auf ein Symbol, um seinen Bereich über der Arbeitsfläche zu öffnen.
+  Die Nadel hält einen Bereich neben der Arbeitsfläche offen. **Ansicht >
+  Bereiche** öffnet und schließt die Bereiche.
 - **Die Eigenschaftsleiste** unter dem Menüband hat die Einstellungen des
   aktiven Werkzeugs, zum Beispiel die Stichlänge neuer Linien.
 - **Die Statuszeile** unten sagt Ihnen, was als Nächstes zu tun ist, und
@@ -116,7 +118,10 @@ klicken Sie auf einen Tab, um es wieder zu zeigen.
 - **Sprache**: English, Deutsch, Español oder 日本語. Die Hilfethemen sind
   in derselben Sprache (ein Thema ohne Übersetzung ist auf Englisch). In
   alle Zahlenfelder können Sie einen Dezimalpunkt oder ein Dezimalkomma
-  eingeben (`0.4` oder `0,4`).
+  eingeben (`0.4` oder `0,4`). Drehen Sie das Mausrad über einem
+  Zahlenfeld oder Schieberegler, um den Wert um einen Schritt zu ändern
+  (**Umschalt**: kleinere Schritte; **Optionen > Zahlenfelder** schaltet
+  es aus).
 
 Siehe [Optionen](options) für alle Einstellungen.
 

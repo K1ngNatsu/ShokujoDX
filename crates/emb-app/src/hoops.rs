@@ -181,16 +181,20 @@ impl AppState {
         self.set_hoop_angle(a, None);
     }
 
-    /// Sets the hoop angle, from −180° to 180°. With `key`, one drag is one undo step.
+    /// Sets the hoop angle, from −180° to 180°. With `key`, one drag is one
+    /// undo step. The design turns with the hoop if the settings say so
+    /// (ADR 0243).
     pub fn set_hoop_angle(&mut self, deg: f64, key: Option<MergeKey>) {
         let mut a = deg.rem_euclid(360.0);
         if a > 180.0 {
             a -= 360.0;
         }
         let a = (a * 10.0).round() / 10.0;
+        let with_design = self.settings.hoop_turns_design;
+        let turn = |d: &mut emb_model::Design| d.turn_hoop(a, with_design);
         match key {
-            Some(k) => self.doc.edit_merged(tr("Turn hoop"), k, |d| d.hoop.angle_deg = a),
-            None => self.doc.edit(tr("Turn hoop"), |d| d.hoop.angle_deg = a),
+            Some(k) => self.doc.edit_merged(tr("Turn hoop"), k, turn),
+            None => self.doc.edit(tr("Turn hoop"), turn),
         }
         self.message = crate::i18n::fill("Hoop angle {}°", &[&a]);
     }
@@ -683,9 +687,23 @@ fn options_window(ctx: &egui::Context, st: &mut AppState) {
 
         ui.add_space(6.0);
         ui.strong(tr("Hoop angle"));
-        ui.label(tr(
-            "Turn the hoop to fit a design on a slant. The machine file turns the stitches back.",
-        ));
+        let mut with_design = st.settings.hoop_turns_design;
+        if ui
+            .checkbox(&mut with_design, tr("Turn the design with the hoop"))
+            .on_hover_text(tr(
+                "On: the design turns with the hoop and keeps its place in the hoop; the machine file does not change. Off: only the hoop turns, to fit a design on a slant; the machine file turns the stitches back.",
+            ))
+            .changed()
+        {
+            let mut s = st.settings.clone();
+            s.hoop_turns_design = with_design;
+            st.set_settings(s);
+        }
+        ui.label(if with_design {
+            tr("The hoop and the design turn together. The picture behind the design does not turn.")
+        } else {
+            tr("Turn the hoop to fit a design on a slant. The machine file turns the stitches back.")
+        });
         ui.horizontal(|ui| {
             if ui.button(format!("⟲ {HOOP_STEP_DEG}°")).clicked() {
                 st.turn_hoop(-HOOP_STEP_DEG);
@@ -925,6 +943,8 @@ mod tests {
     #[test]
     fn a_turned_hoop_checks_the_turned_field() {
         let mut h = Harness::empty();
+        // The hoop turns alone (a design on a slant).
+        h.st.settings.hoop_turns_design = false;
         add_box(&mut h, 250.0, 20.0);
         let id = h.st.doc.design().objects()[0].id;
         h.st.auto_hoop();
@@ -942,9 +962,41 @@ mod tests {
         assert_eq!(h.st.doc.design().hoop.angle_deg, -90.0);
     }
 
+    /// The design turns with the hoop (the owner's request of 2026-12-17,
+    /// ADR 0243): on the canvas it turns, in the machine file it does not,
+    /// and one undo puts both back.
+    #[test]
+    fn the_design_turns_with_the_hoop_by_default() {
+        let mut h = Harness::empty();
+        assert!(h.st.settings.hoop_turns_design);
+        add_box(&mut h, 40.0, 20.0);
+        h.st.auto_hoop();
+        let machine = h.st.plan_view().plan.stitches.extents().unwrap();
+        let on_canvas = h.st.doc.design().extents().unwrap();
+        h.st.set_hoop_angle(30.0, None);
+        let turned = h.st.plan_view().plan.stitches.extents().unwrap();
+        assert!((turned.width() - machine.width()).abs() < 0.5, "{machine:?} {turned:?}");
+        assert!(
+            (turned.height() - machine.height()).abs() < 0.5,
+            "{machine:?} {turned:?}"
+        );
+        let e = h.st.doc.design().extents().unwrap();
+        // 40 × 20 mm turned 30°: 44.6 × 37.3 mm.
+        assert!(
+            e.height() > on_canvas.height() + 10.0,
+            "the design turns on the canvas: {e:?}"
+        );
+        assert_eq!(h.st.doc.undo_label(), Some("Turn hoop"));
+        h.st.undo();
+        assert_eq!(h.st.doc.design().hoop.angle_deg, 0.0);
+        assert_eq!(h.st.doc.design().extents(), Some(on_canvas));
+    }
+
     #[test]
     fn the_stitches_on_the_canvas_follow_the_turned_hoop() {
         let mut h = Harness::empty();
+        // The hoop turns alone (a design on a slant).
+        h.st.settings.hoop_turns_design = false;
         add_box(&mut h, 40.0, 20.0);
         h.st.auto_hoop();
         let before = h.st.plan_view().segments.clone();

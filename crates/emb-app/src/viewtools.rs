@@ -507,13 +507,10 @@ pub const PANELS: [(Tab, &str); 9] = [
 /// The panels of simple mode.
 pub const SIMPLE_PANELS: [Tab; 5] = [Tab::Properties, Tab::Sequence, Tab::Threads, Tab::Library, Tab::Exports];
 
-/// The panels that go together when a closed panel opens again: its group
-/// of side panels (`app::SIDE_GROUPS`), or the canvas and the Library.
+/// The panels that go together when a closed panel opens again: the
+/// panels of its side (`app::SIDE_GROUPS`), or the canvas and the Library.
 pub fn panel_group(tab: Tab) -> &'static [Tab] {
-    crate::app::SIDE_GROUPS
-        .into_iter()
-        .find(|g| g.contains(&tab))
-        .unwrap_or(&[Tab::Canvas, Tab::Library])
+    crate::app::side_of(tab).map_or(&[Tab::Canvas, Tab::Library], crate::app::Side::panels)
 }
 
 /// The most favorite styles.
@@ -585,47 +582,52 @@ pub fn sync_panels(dock: &mut egui_dock::DockState<Tab>, st: &mut AppState, side
         let simple_hides = st.settings.simple_mode && !SIMPLE_PANELS.contains(&tab);
         // The Library is a tab next to the design, not a side panel.
         let side_hides = side_hidden && crate::app::is_side_panel(tab);
-        match (st.panel_shown(tab) && !simple_hides && !side_hides, dock.find_tab(&tab)) {
+        // A panel on an icon bar opens over the canvas (ADR 0246); under the
+        // canvas, all the panels are in the dock.
+        let on_bar = !st.panels_below && st.on_bar(tab);
+        match (
+            st.panel_shown(tab) && !simple_hides && !side_hides && !on_bar,
+            dock.find_tab(&tab),
+        ) {
             (false, Some(p)) => {
                 dock.remove_tab(p);
             }
-            (true, None) => {
-                // With its group; if all of it is closed, its group again
-                // over or under the other side panels (not in their tab
-                // bar: the titles of a group fit a small screen); else on
-                // its own right of the canvas.
-                let groups = crate::app::SIDE_GROUPS;
-                let near = panel_group(tab)
-                    .iter()
-                    .filter(|t| **t != tab)
-                    .find_map(|t| dock.find_tab(t));
-                let first = groups[0].contains(&tab);
-                let other = if first { groups[1] } else { groups[0] };
-                let side = groups.iter().any(|g| g.contains(&tab));
-                match (
-                    near,
-                    side.then(|| other.iter().find_map(|t| dock.find_tab(t))).flatten(),
-                ) {
-                    (Some(p), _) => dock[p.surface][p.node].append_tab(tab),
-                    (None, Some(p)) if st.panels_below => dock[p.surface][p.node].append_tab(tab),
-                    (None, Some(p)) if first => {
-                        dock[p.surface].split_above(p.node, 1.0 - crate::app::FIRST_GROUP_PART, vec![tab]);
-                    }
-                    (None, Some(p)) => {
-                        dock[p.surface].split_below(p.node, crate::app::FIRST_GROUP_PART, vec![tab]);
-                    }
-                    (None, None) => {
-                        if let Some(p) = dock.find_tab(&Tab::Canvas) {
-                            if st.panels_below {
-                                dock[p.surface].split_below(p.node, crate::app::CANVAS_PART_ABOVE, vec![tab]);
-                            } else {
-                                dock[p.surface].split_right(p.node, crate::app::CANVAS_PART, vec![tab]);
-                            }
-                        }
-                    }
-                }
-            }
+            (true, None) => place_panel(dock, st.panels_below, tab),
             _ => {}
+        }
+    }
+}
+
+/// Puts `tab` in the dock: with the panels of its side that are in the
+/// dock (under the canvas: with all the side panels), else in a column of
+/// its own at its side of the canvas (ADR 0246).
+fn place_panel(dock: &mut egui_dock::DockState<Tab>, below: bool, tab: Tab) {
+    use crate::app::{CANVAS_PART, CANVAS_PART_ABOVE, LEFT_CANVAS_PART, SIDE_GROUPS, Side, side_of};
+    let side = side_of(tab);
+    let mates: Vec<Tab> = match side {
+        Some(_) if below => SIDE_GROUPS.concat(),
+        _ => panel_group(tab).to_vec(),
+    };
+    if let Some(p) = mates.iter().filter(|t| **t != tab).find_map(|t| dock.find_tab(t)) {
+        dock[p.surface][p.node].append_tab(tab);
+        return;
+    }
+    let Some(p) = dock.find_tab(&Tab::Canvas) else {
+        return;
+    };
+    // A column at a side has the full height: it splits all of the dock.
+    let all = egui_dock::NodeIndex::root();
+    match side {
+        _ if below => {
+            dock[p.surface].split_below(p.node, CANVAS_PART_ABOVE, vec![tab]);
+        }
+        Some(Side::Left) => {
+            // The fraction of a split to the left is for the new node.
+            let column = (1.0 - LEFT_CANVAS_PART) * CANVAS_PART;
+            dock.main_surface_mut().split_left(all, column, vec![tab]);
+        }
+        _ => {
+            dock.main_surface_mut().split_right(all, CANVAS_PART, vec![tab]);
         }
     }
 }
@@ -653,6 +655,27 @@ impl AppState {
     /// The panel shows (it is not closed).
     pub fn panel_shown(&self, tab: Tab) -> bool {
         !self.settings.hidden_panels.contains(&tab)
+    }
+
+    /// The side panel is on its icon bar: it opens over the canvas, and it
+    /// is not in the dock (ADR 0246).
+    pub fn on_bar(&self, tab: Tab) -> bool {
+        self.settings.rail_panels.contains(&tab)
+    }
+
+    /// Pins the side panel in the dock next to the canvas (`pinned`), or
+    /// puts it on its icon bar.
+    pub fn pin_panel(&mut self, tab: Tab, pinned: bool) {
+        let mut s = self.settings.clone();
+        s.rail_panels.retain(|t| *t != tab);
+        if !pinned {
+            s.rail_panels.push(tab);
+        }
+        self.set_settings(s);
+        if pinned {
+            self.bars.open = None;
+            self.focus_tab = Some(tab);
+        }
     }
 
     /// Opens or closes a panel. Opening it also shows it in front.
@@ -999,66 +1022,69 @@ mod tests {
         let mut h = Harness::empty();
         h.st.save_settings = false;
         let mut dock = crate::app::default_dock();
-        // The side panels are in their two groups at the start, and they
-        // are the panels of View > Panels with no Library (it is next to
-        // the design).
-        assert!(crate::test_util::side_groups(&dock));
+        let same = |dock: &egui_dock::DockState<Tab>, a: Tab, b: Tab| {
+            let (p, q) = (dock.find_tab(&a).unwrap(), dock.find_tab(&b).unwrap());
+            (p.surface, p.node) == (q.surface, q.node)
+        };
+        // The side panels are the panels of View > Panels with no Library
+        // (it is next to the design).
         let mut side = crate::app::SIDE_GROUPS.concat();
         side.push(Tab::Library);
         assert!(PANELS.iter().all(|(t, _)| side.contains(t)) && side.len() == PANELS.len());
+        // At the start: the two columns, and the other side panels on
+        // their icon bars (ADR 0246).
+        sync_panels(&mut dock, &mut h.st, false);
+        assert!(crate::test_util::side_groups(&dock));
+        assert!(crate::app::RAIL_PANELS.iter().all(|t| dock.find_tab(t).is_none()));
+        // A pinned panel is a tab of the column of its side.
+        h.st.pin_panel(Tab::Threads, true);
+        assert_eq!(h.st.focus_tab, Some(Tab::Threads));
+        h.st.pin_panel(Tab::DesignInfo, true);
+        sync_panels(&mut dock, &mut h.st, false);
+        assert!(same(&dock, Tab::Threads, Tab::Properties));
+        assert!(same(&dock, Tab::DesignInfo, Tab::Sequence));
+        assert!(crate::test_util::side_groups(&dock));
+        // A closed panel goes out of the dock, and opens in its place again.
         h.st.set_panel_shown(Tab::Threads, false);
         assert!(!h.st.panel_shown(Tab::Threads));
         sync_panels(&mut dock, &mut h.st, false);
         assert!(dock.find_tab(&Tab::Threads).is_none());
         h.st.set_panel_shown(Tab::Threads, true);
-        assert_eq!(h.st.focus_tab, Some(Tab::Threads));
         sync_panels(&mut dock, &mut h.st, false);
-        // Back with its group, next to the Object Properties panel.
-        let (t, s) = (
-            dock.find_tab(&Tab::Threads).unwrap(),
-            dock.find_tab(&Tab::Properties).unwrap(),
-        );
-        assert_eq!((t.surface, t.node), (s.surface, s.node));
-        // All of the group closed: a panel of it opens as its group again,
-        // over the other side panels (not in their tab bar; the audit of
-        // 2026-11-26).
+        assert!(same(&dock, Tab::Threads, Tab::Properties));
+        // All of a column closed: a command that shows a pinned panel of
+        // its side makes the column again, at its side.
         for tab in panel_group(Tab::Properties) {
             h.st.set_panel_shown(*tab, false);
         }
         sync_panels(&mut dock, &mut h.st, false);
         assert!(dock.find_tab(&Tab::Properties).is_none());
-        // A command that shows a closed panel opens it.
-        h.st.focus_styles = true;
+        h.st.focus_threads = true;
         sync_panels(&mut dock, &mut h.st, false);
-        let (t, s) = (
-            dock.find_tab(&Tab::Styles).unwrap(),
-            dock.find_tab(&Tab::Sequence).unwrap(),
-        );
-        assert_ne!((t.surface, t.node), (s.surface, s.node));
-        assert!(h.st.panel_shown(Tab::Styles));
+        assert!(h.st.panel_shown(Tab::Threads));
+        assert!(!same(&dock, Tab::Threads, Tab::Sequence));
         for tab in panel_group(Tab::Properties) {
             h.st.set_panel_shown(*tab, true);
         }
         sync_panels(&mut dock, &mut h.st, false);
-        assert!(crate::test_util::side_groups(&dock), "the two groups again");
-        // The same for the second group.
-        for tab in panel_group(Tab::Sequence) {
-            h.st.set_panel_shown(*tab, false);
-        }
+        assert!(crate::test_util::side_groups(&dock), "the two columns again");
+        assert!(dock.find_tab(&Tab::Styles).is_none(), "Styles stays on its bar");
+        // The panel of a column can go to its bar too.
+        h.st.pin_panel(Tab::Sequence, false);
         sync_panels(&mut dock, &mut h.st, false);
-        for tab in panel_group(Tab::Sequence) {
-            h.st.set_panel_shown(*tab, true);
-        }
+        assert!(dock.find_tab(&Tab::Sequence).is_none() && dock.find_tab(&Tab::DesignInfo).is_some());
+        h.st.pin_panel(Tab::Sequence, true);
         sync_panels(&mut dock, &mut h.st, false);
-        assert!(crate::test_util::side_groups(&dock), "the two groups again");
-        // Simple mode hides the panels that it does not need, and shows them again after.
+        assert!(crate::test_util::side_groups(&dock));
+        // Simple mode hides the panels that it does not need, and shows them
+        // again after.
         h.st.settings.simple_mode = true;
         sync_panels(&mut dock, &mut h.st, false);
-        assert!(dock.find_tab(&Tab::Styles).is_none());
+        assert!(dock.find_tab(&Tab::DesignInfo).is_none());
         assert!(dock.find_tab(&Tab::Threads).is_some());
         h.st.settings.simple_mode = false;
         sync_panels(&mut dock, &mut h.st, false);
-        assert!(dock.find_tab(&Tab::Styles).is_some());
+        assert!(dock.find_tab(&Tab::DesignInfo).is_some());
     }
 
     #[test]

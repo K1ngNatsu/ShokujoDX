@@ -663,11 +663,12 @@ pub fn truetype_letter(src: &Font, c: char) -> Option<EmbLetter> {
         p.transform(&Transform::scale(s, s));
     }
     // The steps of the program (`Font::route`, P21 Milestone 6): round
-    // dots, and ends on to the corners of the outline.
+    // dots, ends on to the corners of the outline, and columns for the
+    // holes (ADR 0245).
     if shapes.columns_cover() && !emb_letter::layout::is_cjk(c) {
         let o = outline(src, c);
-        emb_letter::tune::round_parts(&mut parts, &o, CAP_MM);
-        emb_letter::tune::extend_ends(&mut parts, &o, CAP_MM);
+        let radius = emb_letter::glyph::HOLE_RADIUS_CAP * CAP_MM;
+        emb_letter::tune::tune_ends(&mut parts, &o, CAP_MM, shapes.strokes.max_width * s, radius);
     }
     let letter = EmbLetter {
         advance_mm: src.advance(g) * s,

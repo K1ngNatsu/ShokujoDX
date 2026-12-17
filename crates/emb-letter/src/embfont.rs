@@ -602,7 +602,8 @@ impl EmbFont {
     }
 
     /// Makes the ends of the columns longer where the outline of the
-    /// source font has a part with no stitches ([`crate::tune::extend_ends`]).
+    /// source font has a part with no stitches, and gives the holes that
+    /// show columns ([`crate::tune::tune_ends`], ADR 0245).
     /// `source` is the font that this font was converted from. Returns the
     /// number of ends that changed. Not for kana and kanji: their ends
     /// that stop at a crossing would be long again (ADR 0146); lettering in
@@ -621,14 +622,14 @@ impl EmbFont {
                 continue;
             }
             let Some(g) = source.glyph(*c) else { continue };
-            let outline: Vec<_> = source
-                .shapes(g)
+            let shapes = source.shapes(g);
+            let outline: Vec<_> = shapes
                 .fills
                 .iter()
                 .map(|(outer, holes)| (scale(outer), holes.iter().map(scale).collect::<Vec<_>>()))
                 .collect();
-            changed += crate::tune::round_parts(&mut letter.parts, &outline, cap)
-                + crate::tune::extend_ends(&mut letter.parts, &outline, cap);
+            let radius = crate::glyph::HOLE_RADIUS_CAP * cap;
+            changed += crate::tune::tune_ends(&mut letter.parts, &outline, cap, shapes.strokes.max_width * s, radius);
         }
         changed
     }

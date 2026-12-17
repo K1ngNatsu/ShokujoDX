@@ -23,7 +23,8 @@ const REDO_ALT: KeyboardShortcut = KeyboardShortcut::new(CTRL_SHIFT, Key::Z);
 pub const DELETE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Delete);
 pub const SELECT_ALL: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::A);
 const DESELECT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Escape);
-/// Zoom extents. Double-click the middle mouse button does the same.
+/// Zoom extents (the hoop and the design). A double-click on the middle
+/// mouse button shows the design only (ADR 0248).
 pub const ZOOM_EXTENTS: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Home);
 // Sew order = stacking order, so these follow the usual "bring forward / send backward" keys.
 pub const SEQ_BACK: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::OpenBracket);
@@ -76,6 +77,11 @@ pub struct AppState {
     pub hovered: Option<ObjectId>,
     /// Collapsed color blocks in the Sequence panel, by the id of their first object.
     pub seq_collapsed: std::collections::BTreeSet<ObjectId>,
+    /// The number of a row of the Sequence panel that the user types (a
+    /// new place in the sew order).
+    pub seq_place: Option<crate::sequence_panel::PlaceEdit>,
+    /// The Sequence panel scrolls to this object the next time it shows.
+    pub seq_scroll_to: Option<ObjectId>,
     pub margin_mm: f64,
     pub show_artwork: bool,
     pub show_jumps: bool,
@@ -102,6 +108,13 @@ pub struct AppState {
     /// not come yet, with the frames that it can still take
     /// (`canvas::pan_wrap`).
     pub pan_jump: Option<(egui::Vec2, u8)>,
+    /// The window system does not move the pointer for the endless pan (on
+    /// Wayland, or a jump did not come): at an edge, the pan locks the
+    /// pointer and follows the raw movement of the mouse (ADR 0244).
+    pub pan_no_jump: bool,
+    /// The endless pan follows the raw movement of the mouse now (see
+    /// `pan_no_jump`); the end of the pan unlocks the pointer.
+    pub pan_raw: bool,
     pub fit_requested: bool,
     pub message: String,
     /// The drag in progress on the canvas.
@@ -204,6 +217,9 @@ pub struct AppState {
     )>,
     /// Set by commands; the dock shows the Design info tab.
     pub focus_info: bool,
+    /// The Design info tab scrolls to its warnings the next time it shows
+    /// (the warnings in the status bar; the testers of 2026-12-17).
+    pub scroll_to_warnings: bool,
     pub player: crate::player::Player,
     /// Draw stitches as shaded threads (the Thread preview view).
     pub show_thread_look: bool,
@@ -255,6 +271,9 @@ pub struct AppState {
     /// The tab that shows in each group of the dock (set before the dock
     /// draws; only these panels have a × button).
     pub open_tabs: Vec<Tab>,
+    /// The icon bars of the side panels and the panel that is open over the
+    /// canvas (ADR 0246).
+    pub bars: crate::side_bars::Bars,
     /// The kind of function that Shift+Page Up and Page Down go to.
     pub function_travel: crate::viewtools::FunctionTravel,
     /// The rhinestones show on the canvas.
@@ -539,30 +558,68 @@ fn load_catalogs() -> (HoopCatalog, MachineCatalog, emb_model::FabricCatalog, St
     (hoops, machines, fabrics, notes.join(" | "))
 }
 
-/// The two groups of side panels, one over the other, in the order of
-/// their tabs (the owner's choice of 2026-11-26; one group of eight tabs
-/// did not fit its tab bar). The tabs are in the groups so that the
-/// titles of each group fit the side at 1366 points in each language
-/// (`the_side_tabs_fit_a_small_screen`).
+/// The side panels of each side, in the order of their tabs: the right
+/// side (Object Properties and the panels near it), then the left side
+/// (Sequence and the panels near it). The first panel of each side is in
+/// the dock at the start, in a column at the full height; the others are
+/// on the icon bar of their side and open over the canvas (ADR 0246; the
+/// two groups at the right of 2026-11-26 had half of the height each).
 pub const SIDE_GROUPS: [&[Tab]; 2] = [
     &[Tab::Properties, Tab::Styles, Tab::Threads, Tab::StitchList],
     &[Tab::Sequence, Tab::DesignInfo, Tab::Clipart, Tab::Exports],
 ];
 
-/// The part of the width for the canvas and the Library at the start; the
-/// side panels have the rest.
-pub const CANVAS_PART: f32 = 0.70;
+/// The panels on the icon bars at the start (ADR 0246). The user pins a
+/// panel in the dock, and the × of its tab puts it back on its bar
+/// (`Settings::rail_panels`).
+pub const RAIL_PANELS: [Tab; 6] = [
+    Tab::Styles,
+    Tab::Threads,
+    Tab::StitchList,
+    Tab::DesignInfo,
+    Tab::Clipart,
+    Tab::Exports,
+];
 
-/// The part of the height of the side for the first group at the start.
-pub const FIRST_GROUP_PART: f32 = 0.6;
-
-/// A side panel: a tab of one of the two groups (`SIDE_GROUPS`).
-pub fn is_side_panel(tab: Tab) -> bool {
-    SIDE_GROUPS.iter().any(|g| g.contains(&tab))
+/// A side of the canvas with side panels (`SIDE_GROUPS`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    Right,
+    Left,
 }
 
-/// The dock layout at the start: the canvas and the Library on the left,
-/// the two groups of side panels (`SIDE_GROUPS`) on the right.
+impl Side {
+    /// The panels of this side, the panel of its column first.
+    pub fn panels(self) -> &'static [Tab] {
+        match self {
+            Side::Right => SIDE_GROUPS[0],
+            Side::Left => SIDE_GROUPS[1],
+        }
+    }
+}
+
+/// The side of a side panel; `None` for the other tabs.
+pub fn side_of(tab: Tab) -> Option<Side> {
+    [Side::Right, Side::Left]
+        .into_iter()
+        .find(|s| s.panels().contains(&tab))
+}
+
+/// The part of the width for the canvas, the Library and the left column
+/// at the start; the right column (Object Properties) has the rest.
+pub const CANVAS_PART: f32 = 0.73;
+
+/// The part of that width for the canvas and the Library; the left column
+/// (Sequence) has the rest.
+pub const LEFT_CANVAS_PART: f32 = 0.75;
+
+/// A side panel: a panel of one of the two sides (`SIDE_GROUPS`).
+pub fn is_side_panel(tab: Tab) -> bool {
+    side_of(tab).is_some()
+}
+
+/// The dock layout at the start: Sequence at the left of the canvas and
+/// the Library, Object Properties at their right (ADR 0246).
 pub fn default_dock() -> DockState<Tab> {
     default_dock_for(false)
 }
@@ -576,22 +633,36 @@ const PANELS_BELOW_WIDTH: f32 = 700.0;
 /// under it.
 pub const CANVAS_PART_ABOVE: f32 = 0.6;
 
-/// The default dock with the side panels under the canvas (`below`, in one
-/// group) or at its right.
+/// The default dock with the side panels under the canvas (`below`, all in
+/// one group: a tall narrow screen has no icon bars) or with a column at
+/// each side of the canvas. `viewtools::sync_panels` takes out the panels
+/// that are closed or on an icon bar, and puts in the pinned ones.
 pub fn default_dock_for(below: bool) -> DockState<Tab> {
     let mut dock = DockState::new(vec![Tab::Canvas, Tab::Library]);
     let surface = dock.main_surface_mut();
     if below {
         surface.split_below(NodeIndex::root(), CANVAS_PART_ABOVE, SIDE_GROUPS.concat());
     } else {
-        let [_, side] = surface.split_right(NodeIndex::root(), CANVAS_PART, SIDE_GROUPS[0].to_vec());
-        surface.split_below(side, FIRST_GROUP_PART, SIDE_GROUPS[1].to_vec());
+        let [canvas, _] = surface.split_right(NodeIndex::root(), CANVAS_PART, vec![Tab::Properties]);
+        // A split to the left gives its fraction to the new node (the
+        // doc of egui_dock 0.21 says the old one; its code does not).
+        surface.split_left(canvas, 1.0 - LEFT_CANVAS_PART, vec![Tab::Sequence]);
     }
     // The Library tab is next to the canvas; the canvas shows first.
     if let Some(p) = dock.find_tab(&Tab::Canvas) {
         let _ = dock.set_active_tab(p);
     }
     dock
+}
+
+/// Shows `tab` in front: its tab in the dock, or a side panel on an icon
+/// bar over the canvas (ADR 0246).
+fn show_tab(dock: &mut DockState<Tab>, st: &mut AppState, tab: Tab) {
+    if let Some(path) = dock.find_tab(&tab) {
+        let _ = dock.set_active_tab(path);
+    } else if crate::side_bars::on_shown_bar(st, tab) {
+        crate::side_bars::open(st, tab);
+    }
 }
 
 /// The tab in front of the group of the dock that has `tab`.
@@ -620,6 +691,10 @@ impl EmbApp {
 
     pub(crate) fn state(&mut self) -> &mut AppState {
         &mut self.state
+    }
+
+    pub(crate) fn dock(&self) -> &DockState<Tab> {
+        &self.dock
     }
 }
 
@@ -804,6 +879,8 @@ impl AppState {
             selection: Selection::default(),
             hovered: None,
             seq_collapsed: Default::default(),
+            seq_place: None,
+            seq_scroll_to: None,
             margin_mm: DEFAULT_MARGIN_MM,
             show_artwork: true,
             show_jumps: false,
@@ -848,6 +925,8 @@ impl AppState {
             reshape_menu_hit: None,
             settings: crate::workspace::Settings::default(),
             pan_jump: None,
+            pan_no_jump: crate::canvas::on_wayland(),
+            pan_raw: false,
             ask_machine: None,
             updates: Default::default(),
             save_settings: false,
@@ -870,6 +949,7 @@ impl AppState {
             stitch_list_shown: None,
             info_cache: None,
             focus_info: false,
+            scroll_to_warnings: false,
             player: Default::default(),
             show_thread_look: false,
             show_overview: false,
@@ -894,6 +974,7 @@ impl AppState {
             focus_clipart: false,
             focus_tab: None,
             open_tabs: Vec::new(),
+            bars: Default::default(),
             function_travel: Default::default(),
             show_stones: true,
             fabric_tex: None,
@@ -1197,19 +1278,24 @@ impl AppState {
 
     /// Box for "zoom extents": the hoop field and the design (with its rotation).
     pub fn fit_box(&self) -> Option<BBox> {
-        let d = self.doc.design();
         let hoop = self.hoop_outline(0.0).and_then(|p| p.control_bbox());
-        let t = d.rotation_transform();
-        let design = d.extents().and_then(|b| {
-            BBox::from_points(
-                [b.min, b.max, Point::new(b.min.x, b.max.y), Point::new(b.max.x, b.min.y)].map(|p| t.apply(p)),
-            )
-        });
-        [hoop, design, crate::product::product_box(self)]
+        [hoop, self.design_box(), crate::product::product_box(self)]
             .into_iter()
             .flatten()
             .reduce(BBox::union)
             .or(Some(BBox::from_center_size(Point::ZERO, 100.0, 100.0)))
+    }
+
+    /// Box for "zoom to design": the objects and the stitches of the design
+    /// (with its rotation), in view coordinates. `None` for an empty design.
+    pub fn design_box(&self) -> Option<BBox> {
+        let d = self.doc.design();
+        let t = d.rotation_transform();
+        d.extents().and_then(|b| {
+            BBox::from_points(
+                [b.min, b.max, Point::new(b.min.x, b.max.y), Point::new(b.max.x, b.min.y)].map(|p| t.apply(p)),
+            )
+        })
     }
 
     /// The outline of the hoop field made smaller by `margin`, in view
@@ -1823,6 +1909,7 @@ impl AppState {
             });
         if open_info {
             self.focus_info = true;
+            self.scroll_to_warnings = true;
         }
     }
 }
@@ -1912,9 +1999,22 @@ impl TabViewer for AppState {
             }
             Tab::Other => self.other_design = None,
             Tab::Split => self.close_split(),
+            // The × of a side panel puts it back on its icon bar (ADR 0246).
+            t if is_side_panel(*t) && !self.panels_below => self.pin_panel(*t, false),
             _ => self.set_panel_shown(*tab, false),
         }
         egui_dock::widgets::tab_viewer::OnCloseResponse::Close
+    }
+
+    /// The Library and Sequence tabs have no scroll to the side, so their
+    /// rows wrap at the width of the tab: with that scroll, a row that was
+    /// wide one time kept the tab wider than the place that shows it (the
+    /// narrower tabs of ADR 0246).
+    fn scroll_bars(&self, tab: &Tab) -> [bool; 2] {
+        match tab {
+            Tab::Library | Tab::Sequence => [false, true],
+            _ => [true, true],
+        }
     }
 
     fn clear_background(&self, tab: &Tab) -> bool {
@@ -1978,6 +2078,12 @@ impl EmbApp {
         // The length fields and the texts of lengths use the units of the
         // settings (ADR 0187).
         crate::workspace::set_units(self.state.settings.units);
+        // The mouse wheel on the number fields (ADR 0241): the setting, and
+        // the end of the undo step of a burst of the wheel.
+        crate::number_field::set_enabled(&ctx, self.state.settings.wheel_fields);
+        if !ctx.input(|i| i.pointer.any_down()) && crate::number_field::burst_over(&ctx) {
+            self.state.doc.end_merge();
+        }
         // The keys of sketch mode, for the tooltips and the help (ADR 0232).
         crate::sketch::keys::publish(&ctx, self.state.settings.sketch_keys.as_ref());
         // The first touch of a finger makes the program a touch screen, also
@@ -2200,7 +2306,9 @@ impl EmbApp {
             st.side_hidden = false;
             let mut s = st.settings.clone();
             s.hidden_panels.clear();
+            s.rail_panels = RAIL_PANELS.to_vec();
             st.set_settings(s);
+            st.bars.open = None;
             st.message = tr("The panels are back in their places.").into();
         }
         let hide = st.side_hidden || start_showing;
@@ -2244,7 +2352,10 @@ impl EmbApp {
                 .iter_leaves()
                 .filter_map(|(_, leaf)| leaf.tabs.get(leaf.active.0).copied())
                 .collect();
+            // The icon bars of the side panels, at the edges (ADR 0246).
+            crate::side_bars::bars(ui, st);
             egui::CentralPanel::no_frame().show(ui, |ui| {
+                st.bars.area = ui.max_rect();
                 // A finger needs a wider place to drag the line between
                 // two panels (ADR 0186).
                 let mut style = Style::from_egui(ui.style().as_ref());
@@ -2269,31 +2380,30 @@ impl EmbApp {
             s.library_open = shown;
             st.set_settings(s);
         }
-        for (flag, tab) in [
-            (&mut st.focus_properties, Tab::Properties),
-            (&mut st.focus_threads, Tab::Threads),
-            (&mut st.focus_stitch_list, Tab::StitchList),
-            (&mut st.focus_info, Tab::DesignInfo),
-            (&mut st.focus_styles, Tab::Styles),
-            (&mut st.focus_canvas, Tab::Canvas),
-            (&mut st.focus_library, Tab::Library),
-            (&mut st.focus_clipart, Tab::Clipart),
-        ] {
-            if std::mem::take(flag)
-                && let Some(path) = self.dock.find_tab(&tab)
-            {
-                let _ = self.dock.set_active_tab(path);
-            }
+        let flags = [
+            (std::mem::take(&mut st.focus_properties), Tab::Properties),
+            (std::mem::take(&mut st.focus_threads), Tab::Threads),
+            (std::mem::take(&mut st.focus_stitch_list), Tab::StitchList),
+            (std::mem::take(&mut st.focus_info), Tab::DesignInfo),
+            (std::mem::take(&mut st.focus_styles), Tab::Styles),
+            (std::mem::take(&mut st.focus_canvas), Tab::Canvas),
+            (std::mem::take(&mut st.focus_library), Tab::Library),
+            (std::mem::take(&mut st.focus_clipart), Tab::Clipart),
+        ];
+        for (_, tab) in flags.into_iter().filter(|(on, _)| *on) {
+            show_tab(&mut self.dock, st, tab);
         }
         if std::mem::take(&mut st.focus_start)
             && let Some(path) = self.dock.find_tab(&Tab::Start)
         {
             let _ = self.dock.set_active_tab(path);
         }
-        if let Some(tab) = st.focus_tab.take()
-            && let Some(path) = self.dock.find_tab(&tab)
-        {
-            let _ = self.dock.set_active_tab(path);
+        if let Some(tab) = st.focus_tab.take() {
+            show_tab(&mut self.dock, st, tab);
+        }
+        // The side panel that is open over the canvas, over the dock.
+        if !kiosk {
+            crate::side_bars::flyout(&ctx, st);
         }
         // The lesson: its window and its marks over all the rest (the
         // canvas and the windows have their places of this frame).
@@ -2323,23 +2433,41 @@ mod dock_tests {
         let mut app = EmbApp::for_test(st);
         let ctx = crate::test_util::ready_context();
         frame(&ctx, &mut app);
-        assert!(crate::test_util::side_groups(&app.dock), "the two groups at the start");
-        // The user closes a panel and moves another one under the group.
+        assert!(crate::test_util::side_groups(&app.dock), "the two columns at the start");
+        assert!(
+            RAIL_PANELS.iter().all(|t| app.dock.find_tab(t).is_none()),
+            "the other side panels are on the icon bars"
+        );
+        // The user pins Threads, closes Styles, and moves Threads to the
+        // Sequence column.
+        app.state().pin_panel(Tab::Threads, true);
         app.state().set_panel_shown(Tab::Styles, false);
-        let p = app.dock.find_tab(&Tab::Threads).unwrap();
-        app.dock.remove_tab(p);
-        let q = app.dock.find_tab(&Tab::Properties).unwrap();
-        app.dock[q.surface].split_below(q.node, 0.5, vec![Tab::Threads]);
+        frame(&ctx, &mut app);
+        let (t, p) = (
+            app.dock.find_tab(&Tab::Threads).unwrap(),
+            app.dock.find_tab(&Tab::Properties).unwrap(),
+        );
+        assert_eq!(
+            (t.surface, t.node),
+            (p.surface, p.node),
+            "a pinned panel is a tab of its column"
+        );
+        let t = app.dock.find_tab(&Tab::Threads).unwrap();
+        app.dock.remove_tab(t);
+        let q = app.dock.find_tab(&Tab::Sequence).unwrap();
+        app.dock[q.surface][q.node].append_tab(Tab::Threads);
         frame(&ctx, &mut app);
         assert!(!crate::test_util::side_groups(&app.dock));
         app.state().reset_panels = true;
         frame(&ctx, &mut app);
         assert!(
             crate::test_util::side_groups(&app.dock),
-            "the side panels back in their groups"
+            "the side panels back in their columns"
         );
         assert!(app.state().panel_shown(Tab::Styles), "the closed panel opens");
-        // Only the open tab of each group can close.
+        assert_eq!(app.state().settings.rail_panels, RAIL_PANELS.to_vec());
+        assert!(app.dock.find_tab(&Tab::Threads).is_none(), "Threads back on its bar");
+        // The open tab of each column and of the canvas can close.
         let open = app.state().open_tabs.clone();
         assert_eq!(open.len(), 3, "{open:?}");
         assert!(open.contains(&Tab::Properties) && open.contains(&Tab::Sequence));
@@ -2372,29 +2500,30 @@ mod dock_tests {
         assert!(!app.state().show_split && app.state().show_thread_look);
     }
 
-    /// The titles of each group of side panels fit its tab bar on a screen
-    /// of 1366 points in each language: a tab is its title, 8 points at
-    /// each side, and the × of the open tab (the measure of `egui_dock`).
+    /// On a screen of 1366 points, the title of each side panel fits its
+    /// column in each language when the user pins it (a tab is its title,
+    /// 8 points at each side, and its ×), and the canvas keeps more than
+    /// half of the width (ADR 0246).
     #[test]
     fn the_side_tabs_fit_a_small_screen() {
         let ctx = crate::test_util::ready_context();
         crate::icons::install(&ctx);
         ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
         let font = egui::TextStyle::Button.resolve(&ctx.global_style());
-        let side = 1366.0 * (1.0 - CANVAS_PART) - 4.0;
+        let dock = 1366.0 - 2.0 * crate::side_bars::BAR_W;
+        let right = dock * (1.0 - CANVAS_PART) - 4.0;
+        let left = dock * CANVAS_PART * (1.0 - LEFT_CANVAS_PART) - 4.0;
+        assert!(dock - right - left > 1366.0 / 2.0, "the canvas");
         let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
         for lang in ["en", "de", "es", "ja"] {
             crate::i18n::set_language(lang);
-            for group in SIDE_GROUPS {
-                let titles: f32 = group
-                    .iter()
-                    .map(|t| {
-                        let text = st.title(&mut t.clone()).text().to_string();
-                        ctx.fonts_mut(|f| f.layout_no_wrap(text, font.clone(), egui::Color32::WHITE).size().x)
-                    })
-                    .sum();
-                let width = titles + 16.0 * group.len() as f32 + 24.0;
-                assert!(width <= side, "{lang} {group:?}: {width} of {side}");
+            for (side, column) in [(Side::Right, right), (Side::Left, left)] {
+                for t in side.panels() {
+                    let text = st.title(&mut t.clone()).text().to_string();
+                    let title = ctx.fonts_mut(|f| f.layout_no_wrap(text, font.clone(), egui::Color32::WHITE).size().x);
+                    let width = title + 16.0 + 24.0;
+                    assert!(width <= column, "{lang} {t:?}: {width} of {column}");
+                }
             }
         }
         crate::i18n::set_language("en");
@@ -2436,13 +2565,17 @@ mod dock_tests {
             side.len() == SIDE_GROUPS.concat().len() && side.iter().all(|p| p.node == side[0].node),
             "one group under the canvas"
         );
-        // The Threads panel in front; the screen turns: the panels go right,
-        // and Threads stays in front.
-        let p = app.dock.find_tab(&Tab::Threads).unwrap();
+        // No icon bars under the canvas: all the side panels are tabs there.
+        assert!(app.state.bars.open.is_none());
+        // Sequence in front; the screen turns: the panels go to their
+        // columns, the others to their bars.
+        let p = app.dock.find_tab(&Tab::Sequence).unwrap();
         let _ = app.dock.set_active_tab(p);
         frame_of(&ctx, &mut app, egui::vec2(900.0, 600.0));
         assert!(!app.state.panels_below && !side_below(&app.dock));
-        assert_eq!(front_tab(&app.dock, Tab::Threads), Some(Tab::Threads));
+        assert!(crate::test_util::side_groups(&app.dock));
+        assert!(app.dock.find_tab(&Tab::Threads).is_none(), "Threads on its bar");
+        assert_eq!(front_tab(&app.dock, Tab::Sequence), Some(Tab::Sequence));
         // A wide tablet held upright keeps them at the right.
         frame_of(&ctx, &mut app, egui::vec2(820.0, 1180.0));
         assert!(!app.state.panels_below);
@@ -2473,13 +2606,16 @@ mod dock_tests {
         let mut app = EmbApp::for_test(st);
         let ctx = crate::test_util::ready_context();
         let size = egui::vec2(1400.0, 900.0);
+        app.state.pin_panel(Tab::Threads, true);
         frame_of(&ctx, &mut app, size);
         let p = app.dock.find_tab(&Tab::Threads).unwrap();
         let _ = app.dock.set_active_tab(p);
+        crate::side_bars::open(&mut app.state, Tab::Styles);
         app.state.side_hidden = true;
         frame_of(&ctx, &mut app, size);
         assert!(SIDE_GROUPS.concat().iter().all(|t| app.dock.find_tab(t).is_none()));
         assert!(app.dock.find_tab(&Tab::Canvas).is_some());
+        assert!(app.state.bars.open.is_none(), "the bars hide too");
         app.state.side_hidden = false;
         frame_of(&ctx, &mut app, size);
         assert!(crate::test_util::side_groups(&app.dock), "the two groups again");
@@ -2491,5 +2627,10 @@ mod dock_tests {
         frame_of(&ctx, &mut app, size);
         frame_of(&ctx, &mut app, size);
         assert!(!app.state.side_hidden && app.dock.find_tab(&Tab::Threads).is_some());
+        // A command that shows a panel of a bar opens it over the canvas.
+        app.state.focus_styles = true;
+        frame_of(&ctx, &mut app, size);
+        assert_eq!(app.state.bars.open, Some(Tab::Styles));
+        assert!(app.dock.find_tab(&Tab::Styles).is_none());
     }
 }

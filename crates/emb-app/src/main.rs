@@ -72,8 +72,10 @@ mod manipulate;
 mod menus;
 mod monogram;
 mod motifs;
+mod multi_props;
 mod my_machines;
 mod needles;
+mod number_field;
 mod one_program;
 mod order;
 mod output;
@@ -116,6 +118,7 @@ mod sequence_panel;
 mod setup;
 mod shape_lettering;
 mod share;
+mod side_bars;
 mod simplify;
 mod sketch;
 #[cfg(test)]

@@ -53,6 +53,22 @@ impl Design {
         self.order() != old
     }
 
+    /// Moves the objects so that the first of them sews at `place` (from 0)
+    /// in the sew order, and the others just after it in their order. A
+    /// place past the end puts them at the end (the number of a row of the
+    /// Sequence panel that the user types; the testers of 2026-12-17).
+    ///
+    /// Returns `true` if the sew order changed.
+    pub fn move_objects_to_place(&mut self, ids: &[ObjectId], place: usize) -> bool {
+        let before = self
+            .objects
+            .iter()
+            .map(|o| o.id)
+            .filter(|id| !ids.contains(id))
+            .nth(place);
+        self.move_objects_before(ids, before)
+    }
+
     /// Moves the objects to the start of the sew order (bottom of the stack).
     pub fn move_objects_to_start(&mut self, ids: &[ObjectId]) -> bool {
         let first = self.objects.first().map(|o| o.id);
@@ -564,6 +580,24 @@ mod tests {
         // Drop 1 and 3 before 3: target is 4.
         assert!(d.move_objects_before(&[id[0], id[2]], Some(id[2])));
         assert_eq!(order(&d), vec![2, 1, 3, 4]);
+    }
+
+    #[test]
+    fn move_to_a_typed_place() {
+        let (mut d, id) = design(&[(0, 0.0), (0, 2.0), (0, 4.0), (0, 6.0), (0, 8.0)]);
+        // 4 to the second place.
+        assert!(d.move_objects_to_place(&[id[3]], 1));
+        assert_eq!(order(&d), vec![1, 4, 2, 3, 5]);
+        // 1 to the fourth place: later in the order.
+        assert!(d.move_objects_to_place(&[id[0]], 3));
+        assert_eq!(order(&d), vec![4, 2, 3, 1, 5]);
+        // Two objects: the first at the first place, the other after it.
+        assert!(d.move_objects_to_place(&[id[4], id[2]], 0));
+        assert_eq!(order(&d), vec![3, 5, 4, 2, 1]);
+        // Past the end: at the end. The same place: no change.
+        assert!(d.move_objects_to_place(&[id[2]], 99));
+        assert_eq!(order(&d), vec![5, 4, 2, 1, 3]);
+        assert!(!d.move_objects_to_place(&[id[3]], 1));
     }
 
     #[test]

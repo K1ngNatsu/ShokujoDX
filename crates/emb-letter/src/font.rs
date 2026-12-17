@@ -229,10 +229,11 @@ impl Shared {
             p.transform(&Transform::scale(s, s));
         }
         // The steps of the converter (`EmbFont::extend_ends`, P21 Milestone
-        // 6): round dots, and ends of columns on to the corners of the
-        // outline where that adds no needle point out of it. Not for kana
-        // and kanji, as in the converter (`EmbFont::extend_ends`): it makes
-        // the ends that stop at a crossing long again.
+        // 6): round dots, ends of columns on to the corners of the outline
+        // where that adds no needle point out of it, and columns for the
+        // holes (ADR 0245). Not for kana and kanji, as in the converter
+        // (`EmbFont::extend_ends`): it makes the ends that stop at a
+        // crossing long again.
         if !self.char_of(glyph).is_some_and(crate::layout::is_cjk) {
             let scale = |r: &Vec<Point>| -> Vec<Point> { r.iter().map(|p| Point::new(p.x * s, p.y * s)).collect() };
             let fills: Vec<(Vec<Point>, Vec<Vec<Point>>)> = shapes
@@ -240,8 +241,9 @@ impl Shared {
                 .iter()
                 .map(|(outer, holes)| (scale(outer), holes.iter().map(scale).collect()))
                 .collect();
-            crate::tune::round_parts(&mut parts, &fills, crate::embfont::DESIGN_CAP_MM);
-            crate::tune::extend_ends(&mut parts, &fills, crate::embfont::DESIGN_CAP_MM);
+            let cap = crate::embfont::DESIGN_CAP_MM;
+            let radius = crate::glyph::HOLE_RADIUS_CAP * cap;
+            crate::tune::tune_ends(&mut parts, &fills, cap, shapes.strokes.max_width * s, radius);
         }
         let advance = f64::from(self.face().glyph_hor_advance(GlyphId(glyph)).unwrap_or(0));
         let letter = crate::embfont::EmbLetter {
@@ -1028,5 +1030,75 @@ mod tests {
         assert!(f.kerning(a, v) < 0.0, "A V kerns closer: {}", f.kerning(a, v));
         let (h, i) = (f.glyph('H').unwrap(), f.glyph('I').unwrap());
         assert_eq!(f.kerning(h, i), 0.0);
+    }
+
+    /// A hole between the columns of a letter of a TrueType font gets a
+    /// column after the steps of the ends (ADR 0245), as a hole of a shape
+    /// (ADR 0240): the foot of the "a" of Anton under the slanted end of its
+    /// stem (16.9 mm² at a capital height of 25 mm), the crossbar of the
+    /// "A" in the "@" of Graduate, and a spoke of the "¤" of Lato Bold
+    /// (11.1 mm²), which the stroke finder covers only to 23 %: it gets one
+    /// straight column. The columns of the stroke finder keep the holes.
+    #[test]
+    fn a_hole_between_the_columns_of_a_letter_gets_a_column() {
+        for (family, style, c) in [
+            ("Anton", "Regular", 'a'),
+            ("Graduate", "Regular", '@'),
+            ("Lato", "Bold", '¤'),
+        ] {
+            let f = crate::bundled::font(family, style).unwrap();
+            let g = f.glyph(c).unwrap();
+            let radius = crate::glyph::HOLE_RADIUS_CAP * f.cap_height;
+            let shapes = f.shapes(g);
+            let before = crate::glyph::holes_that_show(&shapes.fills, &shapes.satin_parts(), f.cap_height, radius);
+            assert!(!before.is_empty(), "{family} {c}: the stroke finder leaves a hole");
+            let route = f.route(g).unwrap();
+            let holes = crate::glyph::holes_that_show(&shapes.fills, &route, f.cap_height, radius);
+            assert!(holes.is_empty(), "{family} {c}: holes {holes:?} (font units)");
+        }
+    }
+
+    /// The embroidery fonts with a source font in the program have no hole
+    /// that shows in a letter with columns (ADR 0245; at the capital height
+    /// of the font files, 25 mm): a new conversion that loses the column of
+    /// a hole fails here.
+    #[test]
+    fn the_embroidery_fonts_have_no_hole_that_shows() {
+        let pairs = [
+            ("Block Sans", "Lato", "Bold"),
+            ("Anton", "Anton", "Regular"),
+            ("Pacifico", "Pacifico", "Regular"),
+            ("Varsity", "Graduate", "Regular"),
+        ];
+        let mut found = Vec::new();
+        for (name, family, style) in pairs {
+            let emb = crate::bundled::embroidery(name).unwrap();
+            let src = crate::bundled::font(family, style).unwrap();
+            let cap = emb.cap_height_mm;
+            let s = cap / src.cap_height;
+            let scale = |r: &Vec<emb_geom::Point>| -> Vec<emb_geom::Point> {
+                r.iter().map(|p| emb_geom::Point::new(p.x * s, p.y * s)).collect()
+            };
+            for (c, letter) in &emb.letters {
+                let Some(g) = src.glyph(*c) else { continue };
+                let fills: Vec<(Vec<emb_geom::Point>, Vec<Vec<emb_geom::Point>>)> = src
+                    .shapes(g)
+                    .fills
+                    .iter()
+                    .map(|(o, h)| (scale(o), h.iter().map(scale).collect()))
+                    .collect();
+                let holes =
+                    crate::glyph::holes_that_show(&fills, &letter.parts, cap, crate::glyph::HOLE_RADIUS_CAP * cap);
+                if !holes.is_empty()
+                    && letter
+                        .parts
+                        .iter()
+                        .any(|p| matches!(p, emb_model::ObjectKind::Satin { .. }))
+                {
+                    found.push(format!("{name} {c}: {holes:?} mm²"));
+                }
+            }
+        }
+        assert!(found.is_empty(), "{found:#?}");
     }
 }

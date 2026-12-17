@@ -227,7 +227,6 @@ fn split_line(o: &emb_model::DesignObject, p: Point) -> Option<Vec<Vec<Point>>> 
 
 /// The machine functions of the selection, in the Object Properties panel.
 pub fn section(ui: &mut egui::Ui, st: &mut AppState) {
-    ui.strong(tr("Machine Functions"));
     let mut f = {
         let d = st.doc.design();
         let first = st.selection.ids().first().and_then(|id| d.object(*id));

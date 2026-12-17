@@ -225,6 +225,25 @@ the roadmap.
   line of the descenders as its baseline: the boxes of its letters do not
   show which line is right (ADR 0182, amendment of 2026-12-11).
 
+### The holes of shapes (2026-12-17)
+
+- The column that closes a hole of a shape (ADR 0240) is not tuned: its
+  ends can put rail points out of the outline (3 more in Anton on the
+  bench of shapes), and a corner that a circle of 1.5 mm does not fit in
+  stays open (2.6 mm² at the foot of the Anton "a").
+- 12 letters of the embroidery fonts keep a hole after ADR 0245 (a
+  circle of 1.5 mm fits in, at 25 mm). Smaller than before: the "W" of
+  Slab Heavy (6.3 mm²), the "F" of Candy Sans, the "<" of Poppins, the
+  "Ì" of Shrikhand, the "£" of Black Ops One, the "µ" of Bungee, the "¤"
+  of Fira Sans, Saira Stencil One and Bookish Slab. Not changed: the "¤"
+  of Round Sans (8.9 mm²) and the "µ" of Sansita (16.9 mm²), which the
+  step does not close, and the "m" of Fat Face Serif (15.5 mm²), whose
+  columns for the hole cost 4 trims (a fill with no hole is the other
+  choice).
+- The Japanese fonts keep the letters of before ADR 0245: only 5
+  full-width signs of Noto Sans JP (【】Ｗｂｑ) change, and the package is
+  28 MB. Take them at the next conversion of the package.
+
 ### Lessons and the Clipart search (the audit of 2026-11-26)
 
 - The Japanese lesson asks for the font Noto Sans JP (the font of its

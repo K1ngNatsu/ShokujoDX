@@ -10,6 +10,70 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
+## Next version
+
+**No holes in large lettering from shapes.** Lettering from shapes and
+**Convert to Satin** gave no stitches to some holes between two columns
+of a large shape, and the fabric showed. A word in a script whose
+letters touch is one shape, and the hole was a small part of it. Now
+each part that the columns do not cover and that a circle of 1.5 mm
+fits in gets its own column. To close the holes of lettering that you
+made before, select it and click **Lettering > Make Letters Again**.
+
+**No holes in letters of fonts.** Some letters of 75 embroidery fonts
+had parts with no stitches between their columns, as large lettering
+from shapes had: for example the foot of the "a" of Anton, the "W" of
+Slab Heavy, the "M" and "N" of Shrikhand and Zilla Slab, the bowl of
+the "¶" and a spoke of the "¤" of many fonts. Now these parts get
+columns, in the embroidery fonts of the program and of the font
+packages, and in lettering in TrueType fonts. The font packages of this
+version have the new letters: import them again.
+
+**Borders round sharp points.** A satin border of **Border Trace** round
+a shape with a sharp point (less than about 30°), or round a triangle,
+had its stitches along the edges, with spikes at the point. Now the
+border sews across its width on all sides, and its stitches turn round
+the point and round each corner, as the borders of other shapes. A
+border also turns its stitches at its first corner, as at the others.
+
+**Edit several objects at once.** With more objects selected, Object
+Properties shows the stitch settings of the first object of a kind, and
+a change goes to all the selected objects of that kind. Each object
+keeps its other settings. **Stitch type** makes the selected objects
+again as fills, satin columns or outlines.
+
+**The mouse wheel on number fields.** Turn the wheel on a number field
+or a slider to change it by one step (**Shift**: smaller steps). A scroll
+of a panel goes on over the fields. **Options > Number fields** turns it
+off.
+
+**A double-click on the wheel shows the design.** A double-click on the
+mouse wheel shows all of the design, as large as it fits, and no longer
+the hoop. **Home** still shows the hoop and all of the design.
+**View > Zoom to Design** does the same as the double-click.
+
+**The design turns with the hoop.** **Turn Hoop Left** and **Turn Hoop
+Right** turn the design with the hoop, and the machine file stays the
+same. To turn the hoop alone (a design on a slant), clear **Turn the
+design with the hoop** in **Hoop Options**.
+
+**The sew order.** Double-click the number of an object in the Sequence
+panel and type its new place. During a drag, the list scrolls at its top
+and bottom edges.
+
+**Smaller changes.** The warnings in the status bar open the Design info
+panel at its warnings. On Linux with Wayland, the endless pan works: the
+pointer stops at the edge of the canvas, and the view keeps moving with
+the mouse.
+
+**A new layout of the panels.** Sequence is a column at the left of the
+canvas, and Object Properties a column at its right, each at the full
+height. The other panels are icons on bars at the edges of the window: a
+click opens a panel over the canvas, and its pin keeps it next to the
+canvas. Object Properties shows the stitch settings first. Each part of
+it folds, and Position and size is folded at the start (the property bar
+has the same fields). The Sequence panel has compact rows for long lists.
+
 ## Version 0.8.2
 
 **Sketches that stay whole.** A change that the constraints of a sketch

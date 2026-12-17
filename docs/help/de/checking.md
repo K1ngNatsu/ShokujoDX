@@ -62,7 +62,9 @@ Die Gruppe **Designinfo** zeigt die Zahlen des Designs:
 - die Farben in Stickreihenfolge, mit dem Garn jeder Farbe.
 
 Unter den Zahlen sind die **Warnungen**. Klicken Sie auf eine Warnung, um
-das Objekt auszuwählen. Das Programm warnt vor:
+das Objekt auszuwählen. Die Warnungen in der Statusleiste unten im
+Fenster öffnen diesen Bereich bei seinen Warnungen. Das Programm warnt
+vor:
 
 - Stichen außerhalb des Rahmenfelds oder außerhalb des Sicherheitsrands;
 - Stichen, die kürzer als der kürzeste Stich sind (der Faden reißt);

@@ -10,6 +10,75 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
+## Próxima versión
+
+**Sin agujeros en letras grandes desde formas.** Las letras desde formas
+y **Convertir en satén** no daban puntadas a algunos agujeros entre dos
+columnas de una forma grande, y se veía la tela. Una palabra en letra
+cursiva cuyas letras se tocan es una sola forma, y el agujero era una
+parte pequeña de ella. Ahora cada parte que las columnas no cubren y en
+la que cabe un círculo de 1,5 mm tiene su propia columna. Para cerrar
+los agujeros de letras que hizo antes, selecciónelas y haga clic en
+**Letras > Hacer las letras de nuevo**.
+
+**Sin agujeros en las letras de las fuentes.** Algunas letras de 75
+fuentes de bordado tenían partes sin puntadas entre sus columnas, como
+las letras grandes desde formas: por ejemplo el pie de la «a» de Anton,
+la «W» de Slab Heavy, la «M» y la «N» de Shrikhand y Zilla Slab, el arco
+del «¶» y un rayo del «¤» de muchas fuentes. Ahora estas partes tienen
+columnas, en las fuentes de bordado del programa y de los paquetes de
+fuentes, y en las letras con fuentes TrueType. Los paquetes de fuentes de
+esta versión tienen las letras nuevas: impórtelos de nuevo.
+
+**Bordes alrededor de puntas agudas.** Un borde de satén de **Trazado de
+borde** alrededor de una forma con una punta aguda (menos de unos 30°),
+o alrededor de un triángulo, tenía sus puntadas a lo largo de los
+bordes, con picos en la punta. Ahora el borde se borda a lo ancho en
+todos los lados, y sus puntadas giran alrededor de la punta y de cada
+esquina, como los bordes de otras formas. Un borde también gira sus
+puntadas en su primera esquina, como en las demás.
+
+**Editar varios objetos a la vez.** Con más objetos seleccionados,
+Propiedades del objeto muestra los ajustes de puntada del primer objeto
+de un tipo, y un cambio se aplica a todos los objetos seleccionados de
+ese tipo. Cada objeto conserva sus otros ajustes. **Tipo de puntada**
+vuelve a crear los objetos seleccionados como rellenos, columnas de
+satén o contornos.
+
+**La rueda del ratón en los campos numéricos.** Gire la rueda sobre un
+campo numérico o un control deslizante para cambiarlo un paso
+(**Mayús**: pasos más pequeños). El desplazamiento de un panel continúa
+sobre los campos. **Opciones > Campos numéricos** lo desactiva.
+
+**Un doble clic en la rueda muestra el diseño.** Un doble clic en la
+rueda del ratón muestra todo el diseño, tan grande como quepa, y ya no
+el bastidor. **Inicio** sigue mostrando el bastidor y todo el diseño.
+**Ver > Zoom al diseño** hace lo mismo que el doble clic.
+
+**El diseño gira con el bastidor.** **Girar bastidor a la izquierda** y
+**Girar bastidor a la derecha** giran el diseño con el bastidor, y el
+archivo de máquina no cambia. Para girar solo el bastidor (un diseño
+inclinado), desactive **Girar el diseño con el bastidor** en **Opciones
+de bastidor**.
+
+**El orden de bordado.** Haga doble clic en el número de un objeto en el
+panel Secuencia y escriba su nueva posición. Durante un arrastre, la
+lista se desplaza en sus bordes superior e inferior.
+
+**Cambios menores.** Las advertencias de la barra de estado abren el
+panel Información del diseño en sus advertencias. En Linux con Wayland,
+el desplazamiento sin fin funciona: el puntero se detiene en el borde del
+lienzo y la vista sigue moviéndose con el ratón.
+
+**Una nueva disposición de los paneles.** Secuencia es una columna a la
+izquierda del lienzo, y Propiedades del objeto una columna a su derecha,
+las dos a toda la altura. Los otros paneles son iconos en barras de los
+bordes de la ventana: un clic abre un panel sobre el lienzo, y su
+chincheta lo deja junto al lienzo. Propiedades del objeto muestra primero
+los ajustes de puntada. Cada parte se pliega, y Posición y tamaño está
+plegada al principio (la barra de propiedades tiene los mismos campos).
+El panel Secuencia tiene filas compactas para listas largas.
+
 ## Versión 0.8.2
 
 **Bocetos que quedan enteros.** Un cambio que las restricciones de un

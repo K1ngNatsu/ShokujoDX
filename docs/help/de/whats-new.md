@@ -10,6 +10,76 @@ Dieses Thema listet die Änderungen jeder Version, die neueste zuerst.
 **Hilfe > Was ist neu** öffnet es. Nach einem Update hat die Startseite
 einen Link dazu.
 
+## Nächste Version
+
+**Keine Löcher in großer Schrift aus Formen.** Schrift aus Formen und
+**In Satin umwandeln** gaben einigen Löchern zwischen zwei Säulen einer
+großen Form keine Stiche, und der Stoff war zu sehen. Ein Wort in
+Schreibschrift, dessen Buchstaben sich berühren, ist eine Form, und das
+Loch war ein kleiner Teil davon. Jetzt bekommt jeder Teil, den die
+Säulen nicht bedecken und in den ein Kreis von 1,5 mm passt, eine eigene
+Säule. Um die Löcher einer früher gemachten Schrift zu schließen, wählen
+Sie sie und klicken Sie auf **Schrift > Buchstaben neu machen**.
+
+**Keine Löcher in Buchstaben von Schriftarten.** Einige Buchstaben von
+75 Stickschriften hatten zwischen ihren Säulen Teile ohne Stiche, wie
+große Schrift aus Formen: zum Beispiel der Fuß des „a“ von Anton, das „W“
+von Slab Heavy, das „M“ und „N“ von Shrikhand und Zilla Slab, der Bogen
+des „¶“ und eine Speiche des „¤“ vieler Schriftarten. Jetzt bekommen
+diese Teile Säulen, in den Stickschriften des Programms und der
+Schriftpakete und in Schrift in TrueType-Schriftarten. Die Schriftpakete
+dieser Version haben die neuen Buchstaben: Importieren Sie sie erneut.
+
+**Ränder um spitze Ecken.** Ein Satinrand von **Randkontur** um eine
+Form mit einer spitzen Ecke (weniger als etwa 30°) oder um ein Dreieck
+hatte seine Stiche entlang der Kanten, mit Spitzen an der Ecke. Jetzt
+wird der Rand auf allen Seiten quer über seine Breite gestickt, und
+seine Stiche drehen sich um die Spitze und um jede Ecke wie bei den
+Rändern anderer Formen. Ein Rand dreht seine Stiche auch an seiner
+ersten Ecke wie an den anderen.
+
+**Mehrere Objekte zugleich bearbeiten.** Bei mehreren ausgewählten
+Objekten zeigt Objekteigenschaften die Sticheinstellungen des ersten
+Objekts einer Art, und eine Änderung gilt für alle ausgewählten Objekte
+dieser Art. Jedes Objekt behält seine anderen Einstellungen. **Stichart**
+erstellt die ausgewählten Objekte neu als Füllungen, Satinsäulen oder
+Umrisse.
+
+**Das Mausrad in Zahlenfeldern.** Drehen Sie das Mausrad über einem
+Zahlenfeld oder Schieberegler, um den Wert um einen Schritt zu ändern
+(**Umschalt**: kleinere Schritte). Ein Bildlauf eines Bereichs geht über
+den Feldern weiter. **Optionen > Zahlenfelder** schaltet es aus.
+
+**Ein Doppelklick auf das Mausrad zeigt das Design.** Ein Doppelklick
+auf das Mausrad zeigt das ganze Design so groß wie möglich, nicht mehr
+den Rahmen. **Pos1** zeigt weiter den Rahmen und das ganze Design.
+**Ansicht > Auf Design zoomen** macht dasselbe wie der Doppelklick.
+
+**Das Design dreht sich mit dem Rahmen.** **Rahmen nach links drehen**
+und **Rahmen nach rechts drehen** drehen das Design mit dem Rahmen, und
+die Maschinendatei bleibt gleich. Um nur den Rahmen zu drehen (ein
+schräges Design), schalten Sie **Design mit dem Rahmen drehen** in den
+**Rahmenoptionen** aus.
+
+**Die Stickreihenfolge.** Doppelklicken Sie im Bereich Reihenfolge auf
+die Nummer eines Objekts und geben Sie seine neue Stelle ein. Beim Ziehen
+rollt die Liste an ihrem oberen und unteren Rand.
+
+**Kleinere Änderungen.** Die Warnungen in der Statusleiste öffnen den
+Bereich Designinfo bei seinen Warnungen. Unter Linux mit Wayland
+funktioniert das endlose Verschieben: Der Zeiger bleibt am Rand der
+Arbeitsfläche stehen, und die Ansicht bewegt sich mit der Maus weiter.
+
+**Eine neue Anordnung der Bereiche.** Reihenfolge ist eine Spalte links
+von der Arbeitsfläche und Objekteigenschaften eine Spalte rechts davon,
+beide in der ganzen Höhe. Die anderen Bereiche sind Symbole auf Leisten
+an den Rändern des Fensters: Ein Klick öffnet einen Bereich über der
+Arbeitsfläche, und seine Nadel hält ihn neben der Arbeitsfläche.
+Objekteigenschaften zeigt zuerst die Sticheinstellungen. Jeder Teil lässt
+sich zuklappen, und Position und Größe ist am Anfang zugeklappt (die
+Eigenschaftsleiste hat dieselben Felder). Der Bereich Reihenfolge hat
+kompakte Zeilen für lange Listen.
+
 ## Version 0.8.2
 
 **Skizzen, die ganz bleiben.** Eine Änderung, die die Bedingungen einer

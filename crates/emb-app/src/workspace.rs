@@ -636,16 +636,21 @@ fn thousands(t: &str, seps: &[char]) -> Option<f64> {
 }
 
 /// A number field (an egui drag value) that takes a typed number with
-/// [`parse_field`]. All number fields of the program go through it or
-/// [`slider`] (a test checks it); a field with its own parser (a length
-/// with its unit) sets it after this one.
-pub fn drag<Num: egui::emath::Numeric>(value: &mut Num) -> egui::DragValue<'_> {
-    egui::DragValue::new(value).custom_parser(|s| parse_field(s, Num::INTEGRAL))
+/// [`parse_field`] and that the mouse wheel changes
+/// ([`crate::number_field`]). All number fields of the program go through
+/// it or [`slider`] (a test checks it); a field with its own parser (a
+/// length with its unit) sets it after this one.
+pub fn drag<Num: egui::emath::Numeric>(value: &mut Num) -> crate::number_field::DragField<'_> {
+    crate::number_field::DragField::new(value).custom_parser(|s| parse_field(s, Num::INTEGRAL))
 }
 
-/// A slider that takes a typed number with [`parse_field`] (see [`drag`]).
-pub fn slider<Num: egui::emath::Numeric>(value: &mut Num, range: std::ops::RangeInclusive<Num>) -> egui::Slider<'_> {
-    egui::Slider::new(value, range).custom_parser(|s| parse_field(s, Num::INTEGRAL))
+/// A slider that takes a typed number with [`parse_field`] and that the
+/// mouse wheel changes (see [`drag`]).
+pub fn slider<Num: egui::emath::Numeric>(
+    value: &mut Num,
+    range: std::ops::RangeInclusive<Num>,
+) -> crate::number_field::SliderField<'_> {
+    crate::number_field::SliderField::new(value, range).custom_parser(|s| parse_field(s, Num::INTEGRAL))
 }
 
 /// Shape settings of new objects (the property bar edits them). The stitch
@@ -760,6 +765,12 @@ pub struct Settings {
     pub zoom_step: f64,
     /// The panels that the user closed (View > Panels opens them again).
     pub hidden_panels: Vec<crate::app::Tab>,
+    /// The side panels on the icon bars (the others are pinned in the
+    /// dock; ADR 0246).
+    pub rail_panels: Vec<crate::app::Tab>,
+    /// The Sequence panel shows one line for each object, with no picture
+    /// (ADR 0246).
+    pub sequence_compact: bool,
     /// Styles for all designs (Design > Favorites), at most
     /// `viewtools::MAX_FAVORITES`.
     pub favorite_styles: Vec<emb_model::Style>,
@@ -784,6 +795,12 @@ pub struct Settings {
     /// Endless pan: during a pan drag, the pointer goes to the other side
     /// of the canvas at an edge (v0.3 plan, Stage 3).
     pub endless_pan: bool,
+    /// The mouse wheel on a number field or a slider changes its value
+    /// (ADR 0241).
+    pub wheel_fields: bool,
+    /// Turn Hoop turns the design with the hoop (ADR 0243). Off: only the
+    /// hoop turns, to fit a design on a slant (ADR 0032).
+    pub hoop_turns_design: bool,
     /// Open makes objects with stitch types of the stitches of a machine
     /// file at once (Recognize Objects; P18 Milestone 4). Off by default.
     pub recognize_on_open: bool,
@@ -863,6 +880,8 @@ impl Default for Settings {
             editing: Default::default(),
             zoom_step: 1.5,
             hidden_panels: Vec::new(),
+            rail_panels: crate::app::RAIL_PANELS.to_vec(),
+            sequence_compact: false,
             favorite_styles: Vec::new(),
             display: Default::default(),
             look: Default::default(),
@@ -871,6 +890,8 @@ impl Default for Settings {
             hoop: None,
             recent_machines: Vec::new(),
             endless_pan: true,
+            wheel_fields: true,
+            hoop_turns_design: true,
             recognize_on_open: false,
             updates: Default::default(),
             start_page: true,
@@ -1803,6 +1824,12 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                             "During a pan with the middle or right button, the pointer goes to the other side of the canvas at an edge, so the pan does not stop.",
                         ));
                     ui.end_row();
+                    ui.label(tr("Number fields"));
+                    ui.checkbox(&mut s.wheel_fields, tr("Mouse wheel changes the value"))
+                        .on_hover_text(tr(
+                            "Turn the mouse wheel on a number field or a slider to change its value by one step for each notch (Shift: smaller steps). A scroll of the panel goes on over the fields.",
+                        ));
+                    ui.end_row();
                     ui.label(tr("New versions"));
                     ui.horizontal(|ui| {
                         let mut auto = s.updates.auto == Some(true);
@@ -2565,11 +2592,12 @@ mod tests {
     #[test]
     fn object_properties_show_the_units() {
         let mut h = Harness::new();
-        let texts = |h: &mut Harness| {
+        let draw = |h: &mut Harness, events: Vec<egui::Event>| {
             let st = &mut h.st;
             let mut out = h.ctx.run_ui(
                 egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, crate::test_util::SCREEN)),
+                    events,
                     ..Default::default()
                 },
                 |ui| {
@@ -2580,16 +2608,38 @@ mod tests {
             out.shapes
                 .iter()
                 .filter_map(|s| match &s.shape {
-                    egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+                    egui::Shape::Text(t) => Some((
+                        t.galley.text().to_string(),
+                        egui::Rect::from_min_size(t.pos, t.galley.size()),
+                    )),
                     _ => None,
                 })
                 .collect::<Vec<_>>()
         };
+        let texts = |h: &mut Harness| draw(h, Vec::new()).into_iter().map(|(t, _)| t).collect::<Vec<_>>();
         let ids: Vec<_> = h.st.doc.design().objects().iter().map(|o| o.id).collect();
         assert!(ids.len() >= 3, "a fill, a satin and a line");
         for id in ids {
             let kind = h.st.doc.design().object(id).unwrap().type_name();
             h.st.selection.set_all([id]);
+            // Position and size is folded at the start (ADR 0246): a click
+            // on its title opens it.
+            let shown = draw(&mut h, Vec::new());
+            if !shown.iter().any(|(t, _)| t == tr("Keep proportions")) {
+                let (_, title) = shown
+                    .iter()
+                    .find(|(t, _)| t == tr("Position and size"))
+                    .expect("the title of the part");
+                let at = title.center();
+                let button = |pressed| egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                };
+                draw(&mut h, vec![egui::Event::PointerMoved(at), button(true)]);
+                draw(&mut h, vec![button(false)]);
+            }
             set_units(Units::Inch);
             let shown = texts(&mut h);
             set_units(Units::Mm);

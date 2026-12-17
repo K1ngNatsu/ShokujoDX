@@ -54,9 +54,9 @@ artwork, which are more exact than the shapes from the stitches.
 ## Change the size
 
 1. Click **Edit > Select > Select All**.
-2. In Object Properties, under **Position and size**, keep **Keep
-   proportions**, and set **W** (the width) to 80 mm. The program makes
-   the stitches again at the new size, with the same density.
+2. In Object Properties, click **Position and size** to open it. Keep
+   **Keep proportions**, and set **W** (the width) to 80 mm. The program
+   makes the stitches again at the new size, with the same density.
 
 ![The leaf, larger](customer-larger)
 

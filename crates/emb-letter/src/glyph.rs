@@ -8,6 +8,15 @@ use crate::stroke::{Strokes, strokes};
 
 /// Satin is used in `Auto` only when the strokes cover this much of the glyph.
 pub const AUTO_MIN_COVERAGE: f64 = 0.85;
+/// A part of a letter of a font that its columns do not cover gets its own
+/// columns if a circle of this radius fits in it, as a part of the capital
+/// height (ADR 0245): 0.75 mm at 25 mm, as a hole of a shape (ADR 0240).
+pub const HOLE_RADIUS_CAP: f64 = 0.03;
+/// The directions that a column across a hole with almost no middle line
+/// can have (ADR 0245): every 22.5 degrees.
+const HOLE_DIRECTIONS: usize = 8;
+/// The share of a hole that its straight column must cover (ADR 0245).
+const HOLE_ALONG_COVER: f64 = 0.9;
 /// In `Auto`, the columns of a text with a typical width up to this (mm,
 /// [`auto_stitches`]) are satin columns, and their stitches longer than
 /// `SATIN_SPLIT_MM` (7 mm) are split. Wider: tatami columns (P20), rows
@@ -110,7 +119,7 @@ impl GlyphShapes {
         let make = |with: Optional, wide: bool| {
             let (mut strokes, used, wide_used) =
                 crate::stroke::strokes_split_wide(rings, cap_height, split, with, wide);
-            add_missed_strokes(&fills, &mut strokes, cap_height);
+            add_missed_strokes(&fills, &mut strokes, cap_height, None);
             tune_ends(&fills, &mut strokes, cap_height);
             untangle(&mut strokes, cap_height);
             (strokes, used, wide_used)
@@ -156,6 +165,49 @@ impl GlyphShapes {
 
     pub fn is_empty(&self) -> bool {
         self.fills.is_empty()
+    }
+
+    /// Columns for the holes of a shape (lettering from shapes, Convert to
+    /// Satin; ADR 0240): each part that the columns do not cover and that a
+    /// circle of radius `gap` (units) fits in gets its own columns, also if
+    /// the columns cover enough of the shape for `Auto`. The share of the
+    /// area that the second pass of a font letter uses does not find such a
+    /// part in a shape: a word in a script whose letters touch is one shape,
+    /// so a hole that shows is a small part of it. The other columns stay
+    /// as they are.
+    pub(crate) fn fill_holes(&mut self, cap_height: f64, gap: f64) {
+        let n = self.strokes.satins.len();
+        add_missed_strokes(&self.fills, &mut self.strokes, cap_height, Some(gap));
+        for g in &mut self.strokes.satins[n..] {
+            untangle_column(g, cap_height);
+        }
+    }
+
+    /// The columns for the holes of the columns `satins` in the outline of
+    /// these shapes, as [`GlyphShapes::fill_holes`] makes them: for the
+    /// columns of a route, whose ends the tuning changed (a round part gets
+    /// one column in place of more, so the column of a hole can go). The
+    /// units of `satins`, `max_width` (the widest column) and `gap` are
+    /// those of `fills` (the outline at `cap_height`).
+    pub(crate) fn hole_columns(
+        fills: &[(Vec<Point>, Vec<Vec<Point>>)],
+        satins: &[emb_model::SatinGeometry],
+        cap_height: f64,
+        max_width: f64,
+        gap: f64,
+    ) -> Vec<emb_model::SatinGeometry> {
+        let mut s = Strokes {
+            satins: satins.to_vec(),
+            coverage: 1.0,
+            max_width,
+            typical_width: max_width,
+        };
+        add_missed_strokes(fills, &mut s, cap_height, Some(gap));
+        let mut added = s.satins.split_off(satins.len());
+        for g in &mut added {
+            untangle_column(g, cap_height);
+        }
+        added
     }
 
     /// The faults of the columns in the outline, as the choice of a split
@@ -460,6 +512,57 @@ fn satin_ring(g: &emb_model::SatinGeometry) -> Vec<Point> {
     a.into_iter().chain(b.into_iter().rev()).collect()
 }
 
+/// The parts of the outline `fills` that the satin columns of `parts` do
+/// not cover and that a circle of radius `radius` fits in, their areas (in
+/// the units of `fills`): the holes that show (ADR 0240, ADR 0245).
+#[cfg(test)]
+pub(crate) fn holes_that_show(
+    fills: &[(Vec<Point>, Vec<Vec<Point>>)],
+    parts: &[ObjectKind],
+    cap_height: f64,
+    radius: f64,
+) -> Vec<f64> {
+    let glyph: Vec<Region> = fills.iter().map(|(o, h)| Region::new(o.clone(), h.clone())).collect();
+    let satins: Vec<emb_model::SatinGeometry> = parts
+        .iter()
+        .filter_map(|p| match p {
+            ObjectKind::Satin { geometry, .. } => Some(geometry.clone()),
+            _ => None,
+        })
+        .collect();
+    region::difference(&glyph, &columns_area(&satins, cap_height))
+        .iter()
+        .filter(|p| !region::offset(std::slice::from_ref(*p), -radius, Join::Miter).is_empty())
+        .map(Region::area)
+        .collect()
+}
+
+/// The area that the columns `satins` cover: the quads between the pairs
+/// across each column, all the same way round (as the letter fault bench
+/// measures it). The ring between the rails is not enough: a column that
+/// crosses itself (the ring of an "8") goes over its crossing two times,
+/// the other way round the second time, so with any fill rule the
+/// crossing is open.
+pub(crate) fn columns_area(satins: &[emb_model::SatinGeometry], cap_height: f64) -> Vec<Region> {
+    let step = cap_height / crate::stroke::GRID_CELLS;
+    let mut rings = Vec::new();
+    for g in satins {
+        let pairs = emb_stitch::satin::Column::new(g)
+            .map(|c| c.pairs(step))
+            .unwrap_or_default();
+        if pairs.len() < 2 {
+            rings.push(satin_ring(g));
+        }
+        rings.extend(pairs.windows(2).map(|w| vec![w[0].0, w[1].0, w[1].1, w[0].1]));
+    }
+    for r in &mut rings {
+        if region::ring_signed_area(r) < 0.0 {
+            r.reverse();
+        }
+    }
+    region::fill_nonzero(&rings)
+}
+
 /// The edges of a region as closed lines.
 fn edges(r: &Region) -> Vec<Polyline> {
     std::iter::once(&r.outer)
@@ -509,9 +612,13 @@ fn length(lines: &[Polyline]) -> f64 {
 ///
 /// The coverage is then the part of the area of the glyph that the strokes
 /// cover, with the slivers.
-fn add_missed_strokes(fills: &[(Vec<Point>, Vec<Vec<Point>>)], s: &mut Strokes, cap_height: f64) {
+///
+/// With `holes` ([`GlyphShapes::fill_holes`]), only the parts that a circle
+/// of that radius fits in get strokes, whatever the coverage is, and the
+/// coverage gets the area that their strokes add.
+fn add_missed_strokes(fills: &[(Vec<Point>, Vec<Vec<Point>>)], s: &mut Strokes, cap_height: f64, holes: Option<f64>) {
     // A letter that is satin already stays as it is.
-    if s.satins.is_empty() || s.coverage >= AUTO_MIN_COVERAGE || s.max_width <= 0.0 {
+    if s.satins.is_empty() || s.max_width <= 0.0 || (holes.is_none() && s.coverage >= AUTO_MIN_COVERAGE) {
         return;
     }
     let glyph: Vec<Region> = fills.iter().map(|(o, h)| Region::new(o.clone(), h.clone())).collect();
@@ -520,19 +627,36 @@ fn add_missed_strokes(fills: &[(Vec<Point>, Vec<Vec<Point>>)], s: &mut Strokes, 
         return;
     }
     let w = s.max_width;
-    let covered = region::fill_nonzero(&s.satins.iter().map(satin_ring).collect::<Vec<_>>());
+    // The area of the columns: for the holes, as the letter fault bench
+    // measures it ([`columns_area`]).
+    let area_of = |satins: &[emb_model::SatinGeometry]| match holes {
+        None => region::fill_nonzero(&satins.iter().map(satin_ring).collect::<Vec<_>>()),
+        Some(_) => columns_area(satins, cap_height),
+    };
+    let covered = area_of(&s.satins);
+    let mut parts = region::difference(&glyph, &covered);
+    let before = match holes {
+        Some(r) => {
+            parts.retain(|p| !region::offset(std::slice::from_ref(p), -r, Join::Miter).is_empty());
+            if parts.is_empty() {
+                return;
+            }
+            region::intersection(&glyph, &covered).iter().map(Region::area).sum()
+        }
+        None => 0.0,
+    };
     // The edges of the satins, a little wide, to find the edges of a part
     // that touch them.
     let near = region::offset(&covered, 0.01 * w, Join::Miter);
     let mut slivers = 0.0;
     let mut added = Vec::new();
-    for part in region::difference(&glyph, &covered) {
-        if part.area() < LEFT_MIN_PART * glyph_area {
+    for part in parts {
+        if holes.is_none() && part.area() < LEFT_MIN_PART * glyph_area {
             slivers += part.area();
             continue;
         }
         let radius = (BROAD_RADIUS * w).min(BROAD_RADIUS_CAP * cap_height);
-        let broad = !region::offset(std::slice::from_ref(&part), -radius, Join::Miter).is_empty();
+        let broad = holes.is_some() || !region::offset(std::slice::from_ref(&part), -radius, Join::Miter).is_empty();
         if !broad {
             let edge = edges(&part);
             let touch = length(&region::clip_lines(&near, &edge)) / length(&edge).max(1e-9);
@@ -552,7 +676,27 @@ fn add_missed_strokes(fills: &[(Vec<Point>, Vec<Vec<Point>>)], s: &mut Strokes, 
         );
         for g in grown {
             let rings: Vec<Vec<Point>> = std::iter::once(g.outer).chain(g.holes).collect();
-            let more = strokes(&rings, cap_height);
+            let mut more = strokes(&rings, cap_height);
+            // A hole that is a short wide part (a spoke of a "¤") has almost
+            // no middle line: one straight column along the direction that
+            // covers it best, if it covers almost all of it (ADR 0245; not a
+            // long curved band, whose straight column crosses the columns
+            // round it).
+            if holes.is_some() && more.coverage < 0.5 {
+                let best = (0..HOLE_DIRECTIONS)
+                    .map(|k| {
+                        let a = std::f64::consts::PI * k as f64 / HOLE_DIRECTIONS as f64;
+                        crate::stroke::along(
+                            &rings,
+                            cap_height,
+                            Point::new(emb_geom::math::cos(a), emb_geom::math::sin(a)),
+                        )
+                    })
+                    .max_by(|a, b| a.coverage.total_cmp(&b.coverage));
+                if let Some(best) = best.filter(|b| b.coverage >= HOLE_ALONG_COVER) {
+                    more = best;
+                }
+            }
             if more.coverage >= 0.5 {
                 let min_area = LEFT_MIN_SHARE * g_area(&rings);
                 for satin in more.satins {
@@ -568,10 +712,19 @@ fn add_missed_strokes(fills: &[(Vec<Point>, Vec<Vec<Point>>)], s: &mut Strokes, 
             }
         }
     }
+    if holes.is_some() && added.is_empty() {
+        return;
+    }
     s.satins.extend(added);
-    let areas = region::fill_nonzero(&s.satins.iter().map(satin_ring).collect::<Vec<_>>());
+    let areas = area_of(&s.satins);
     let on_glyph: f64 = region::intersection(&glyph, &areas).iter().map(Region::area).sum();
-    s.coverage = ((on_glyph + slivers) / glyph_area).clamp(0.0, 1.0);
+    s.coverage = match holes {
+        None => (on_glyph + slivers) / glyph_area,
+        // The coverage of the first pass (a grid of cells), with the area
+        // that the strokes of the holes add.
+        Some(_) => s.coverage + (on_glyph - before) / glyph_area,
+    }
+    .clamp(0.0, 1.0);
 }
 
 /// No pair across a column crosses the pair before it (P21 Milestone 12):
@@ -952,5 +1105,80 @@ mod tests {
         assert_eq!(r.len(), 2);
         assert_eq!(r[0].1.len(), 1, "the big square has one hole");
         assert!(r[1].1.is_empty(), "the island has none");
+    }
+
+    /// A band 1000 units long and 200 wide whose one column covers 90 % of
+    /// it: the end that it does not cover is a hole of 100 by 200.
+    fn band_with_a_hole() -> GlyphShapes {
+        let p = Point::new;
+        let column = emb_model::SatinGeometry {
+            rail_a: Path::new().move_to(p(0.0, 0.0)).line_to(p(900.0, 0.0)),
+            rail_b: Path::new().move_to(p(0.0, 200.0)).line_to(p(900.0, 200.0)),
+            rungs: Vec::new(),
+        };
+        GlyphShapes {
+            fills: vec![(
+                vec![p(0.0, 0.0), p(1000.0, 0.0), p(1000.0, 200.0), p(0.0, 200.0)],
+                Vec::new(),
+            )],
+            strokes: Strokes {
+                satins: vec![column],
+                coverage: 0.9,
+                max_width: 200.0,
+                typical_width: 200.0,
+            },
+        }
+    }
+
+    /// The parts of `shapes` that its columns do not cover and that a circle
+    /// of radius `r` fits in, and the area of all the parts that they do
+    /// not cover.
+    fn open(shapes: &GlyphShapes, r: f64) -> (usize, f64) {
+        let glyph: Vec<Region> = shapes
+            .fills
+            .iter()
+            .map(|(o, h)| Region::new(o.clone(), h.clone()))
+            .collect();
+        let covered = region::fill_nonzero(&shapes.strokes.satins.iter().map(satin_ring).collect::<Vec<_>>());
+        let parts = region::difference(&glyph, &covered);
+        let holes = parts
+            .iter()
+            .filter(|p| !region::offset(std::slice::from_ref(*p), -r, Join::Miter).is_empty())
+            .count();
+        (holes, parts.iter().map(Region::area).sum())
+    }
+
+    /// A hole that shows in a shape gets a column, also where the columns
+    /// cover enough of it for Auto (ADR 0240: a script word is one shape, so
+    /// a hole is a small part of it); the other columns stay as they are.
+    #[test]
+    fn a_hole_that_shows_in_a_shape_gets_a_column() {
+        let mut shapes = band_with_a_hole();
+        assert!(shapes.columns_cover());
+        // The second pass of a font letter leaves it: the letter is satin.
+        let mut font = band_with_a_hole();
+        add_missed_strokes(&font.fills, &mut font.strokes, 1000.0, None);
+        assert_eq!(font.strokes.satins, shapes.strokes.satins);
+        assert_eq!(open(&font, 30.0), (1, 20_000.0));
+        let first = shapes.strokes.satins[0].clone();
+        shapes.fill_holes(1000.0, 30.0);
+        assert!(shapes.strokes.satins.len() > 1, "a column for the hole");
+        assert_eq!(shapes.strokes.satins[0], first, "the column there stays");
+        let (holes, area) = open(&shapes, 30.0);
+        assert_eq!(holes, 0, "no hole shows");
+        assert!(area < 0.15 * 20_000.0, "{area}");
+        assert!(shapes.strokes.coverage > 0.98, "{}", shapes.strokes.coverage);
+    }
+
+    /// A part that the circle of the gap does not fit in stays open: the
+    /// band along a column that pull compensation closes.
+    #[test]
+    fn a_thin_band_gets_no_column() {
+        let mut shapes = band_with_a_hole();
+        let before = shapes.strokes.clone();
+        // The hole is 100 units wide: a circle of radius 60 does not fit.
+        shapes.fill_holes(1000.0, 60.0);
+        assert_eq!(shapes.strokes.satins, before.satins);
+        assert_eq!(shapes.strokes.coverage, before.coverage);
     }
 }

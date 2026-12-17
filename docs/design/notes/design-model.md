@@ -17,6 +17,7 @@ This file has the notes of one area of the project. The design, its object kinds
 
 - Machine coordinates come from `Design::output_transform` only (the design rotation and the hoop angle, ADR 0032).
 - Hoop width is left to right on the machine and the top of the canvas is the back of the machine; a turned hooping uses `hooping::TURN_DEG` (ADR 0034).
+- Turn Hoop turns the design with the hoop (`Design::turn_hoop(angle, true)`, `Settings::hoop_turns_design`, ADR 0243): the machine file does not change. Auto hoop, turned hoopings and hoop positions set `hoop.angle_deg` directly (the hoop turns alone). A test of a design on a slant sets `hoop_turns_design` off.
 - Needles of multi-needle machines (ADR 0063): `emb_model::needles::assign` gives each color block a needle; pins are `Design::needles`, the threads on each machine are `Settings::needles`; TBF and U01 write the needles and a stop at each thread change; the window is `needles.rs`.
 - The machine library is `data/machines.toml` (each value with its source, UNVERIFIED where no maker page confirms it) with generic profiles per format; the user's machines are `my_machines.rs` (`machines.toml` next to the settings, Export and Import; ADR 0099).
 - The second part of the library (ADR 0236): the fields of multi-needle models are wide (Brother gives width x height, Baby Lock and Tajima name the sides; a test checks it), and a profile has at most 15 needles (the codes of U01), so Melco and ZSK wait.

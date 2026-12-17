@@ -52,9 +52,10 @@ puntadas.
 ## Cambiar el tamaño
 
 1. Haga clic en **Editar > Seleccionar > Seleccionar todo**.
-2. En Propiedades del objeto, bajo **Posición y tamaño**, deje **Mantener
-   proporciones** marcado, y ponga **W** (el ancho) en 80 mm. El programa
-   crea las puntadas de nuevo en el tamaño nuevo, con la misma densidad.
+2. En Propiedades del objeto, haga clic en **Posición y tamaño** para
+   abrirlo. Deje **Mantener proporciones** marcado, y ponga **W** (el
+   ancho) en 80 mm. El programa crea las puntadas de nuevo en el tamaño
+   nuevo, con la misma densidad.
 
 ![La hoja, más grande](customer-larger)
 

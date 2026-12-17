@@ -68,7 +68,15 @@ siguen los demás.
 
 El panel **Secuencia** muestra los objetos en el orden en que se bordan.
 Un objeto que se borda después queda encima. Arrastre objetos en el
-panel, o use los botones de su parte superior.
+panel, o use los botones de su parte superior. Cerca del borde superior
+o inferior del panel, la lista se desplaza durante el arrastre.
+
+- Haga doble clic en el número de un objeto, escriba su nueva posición
+  en el orden de bordado (por ejemplo 1 para bordarlo primero) y pulse
+  **Intro**. **Esc** conserva la posición anterior.
+- **Filas compactas** (el botón después de **Orden de clic**) muestra una
+  línea para cada objeto, con una imagen pequeña. Ayuda en una lista
+  larga.
 
 - **Al inicio**, **Atrás uno**, **Adelante uno** y **Al final** mueven la
   selección en el orden.

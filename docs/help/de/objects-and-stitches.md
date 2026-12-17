@@ -39,16 +39,33 @@ oder eine Einstellung ändern, ändern sich die Stiche sofort.
 ## Objekteigenschaften
 
 Wählen Sie ein Objekt aus, um seine Einstellungen im Bereich
-**Objekteigenschaften** zu sehen. Wählen Sie mehrere Objekte einer Art
-aus, um alle zu ändern. Neben jeder Einstellung steht ein Wort, das sagt,
-was der Wert bedeutet, zum Beispiel „dicht“ oder „lang“. Halten Sie den
-Zeiger auf den Namen einer Einstellung, um zu sehen, was sie tut.
+**Objekteigenschaften** zu sehen. Neben jeder Einstellung steht ein Wort,
+das sagt, was der Wert bedeutet, zum Beispiel „dicht“ oder „lang“. Halten
+Sie den Zeiger auf den Namen einer Einstellung, um zu sehen, was sie tut.
+
+Wählen Sie mehrere Objekte aus, um alle zu ändern. **Sticheinstellungen**
+zeigt die Einstellungen des ersten Objekts einer Art (Steppstiche,
+Satinsäulen, Füllungen oder Applikationen), und eine Änderung gilt für
+alle ausgewählten Objekte dieser Art. Jedes Objekt behält seine anderen
+Einstellungen und seine Stellen (zum Beispiel die Mitte einer radialen
+Füllung). Bei Objekten mehrerer Arten wählt **Einstellungen von** die
+Art. **Stichart** erstellt die ausgewählten Objekte neu als Füllungen,
+Satinsäulen oder Umrisse.
 
 - **Garn**: das Garn des Objekts.
+- **Sticheinstellungen** (bei Schrift: **Schrift**): die Stichart und die
+  Einstellungen der Art des Objekts.
+- **Maschinenfunktionen**: siehe [Objekte ändern](editing).
 - **Position und Größe**: die Stelle, die Breite und die Höhe, mit
   **Proportionen beibehalten**; **Drehen**, **Spiegeln** und **Im Rahmen
-  zentrieren**.
-- **Maschinenfunktionen**: siehe [Objekte ändern](editing).
+  zentrieren**. Dieser Teil ist am Anfang zugeklappt: Klicken Sie auf
+  seinen Titel, um ihn zu öffnen. Die Eigenschaftsleiste unter dem
+  Menüband hat die Stelle und die Größe auch.
+
+Klicken Sie auf den Titel eines Teils, um ihn zu- oder aufzuklappen. Das
+Programm behält die offenen Teile für jede Art von Objekt. In einem
+schmalen Bereich steht das Wort einer Einstellung im Tooltip ihres
+Schiebereglers.
 
 ## Die Einstellungen der Stiche
 

@@ -7,7 +7,9 @@ This file has the notes of one area of the project. The program window: the star
 - The start of the program (ADR 0094) is `emb-app/src/startup.rs`: renderer fallbacks in new processes, `start.log`, `--diagnose`; the app reads its arguments with `startup::args` (not `std::env::args`).
 - View options that stay are `Settings::view` (`viewtools::ViewOptions`, kept by `AppState::keep_view_options`); the user's machine and hoop are `Settings::machine` and `Settings::hoop`, applied by `AppState::start_on_machine`, and the first start asks for them (`first_start.rs`, ADR 0095).
 - `AppState::new` is on the Generic machine; a test about the reference machine calls `start_on_machine("husqvarna_topaz20", None)` (the test harness does).
-- Endless pan (ADR 0096) is `canvas::pan_wrap` and `canvas::take_jump` (`Settings::endless_pan`).
+- Endless pan (ADR 0096) is `canvas::pan_wrap` and `canvas::take_jump` (`Settings::endless_pan`). On Wayland and after a jump that did not come (`AppState::pan_no_jump`), it locks the pointer at the edge and pans by the raw movement (`AppState::pan_raw`, ADR 0244); no test machine has Wayland, so the owner checks it on Linux.
+- The warnings in the status bar open the Design info tab at its warnings (`AppState::scroll_to_warnings`, taken by `info::panel`).
+- Two fits of the view (ADR 0248): **Home** and Zoom Extents set `fit_requested` (`AppState::fit_box`: the hoop, the design and the product); a double-click on the wheel, Zoom to Design and the Zoom to design button of a view call `AppState::zoom_to_design` (`design_box`, through `zoom_to`; the hoop when the design is empty).
 
 ## Ribbon and commands
 
@@ -18,9 +20,17 @@ This file has the notes of one area of the project. The program window: the star
 - The files see each other through `use super::*` (items that more than one file uses are `pub(super)`).
 - A command window (not a large dialog) goes through `crate::dock::docked` before `show`, so it docks at a corner of the canvas (ADR 0057).
 - Command names, panel titles and menu items are in title case (ADR 0058); tooltips and messages are sentences. egui keeps one open popup in its memory, so a list (a combo box) in an `egui::Popup::menu` closes that menu: the popup of a folded panel is `widgets::holding_popup` (panels can hold lists), and a ribbon dropdown must not hold a list.
-- The side panels start as two groups, one over the other (`app::SIDE_GROUPS`, the canvas `app::CANVAS_PART` of the width; the titles of each group fit a screen of 1366 points in each language, a test checks it), and only the open tab of a group has its × (`AppState::open_tabs`); `Cmd::ResetPanels` (Options, View > Panels) puts the dock back.
+- The side panels (ADR 0246): Sequence is a column at the left of the canvas and Object Properties a column at its right (`app::default_dock_for`, `CANVAS_PART`, `LEFT_CANVAS_PART`); the other side panels are icons on the bar of their side (`app::SIDE_GROUPS`, `side_bars.rs`, `Settings::rail_panels`) and open over the dock (`AppState::bars`). The pin puts a panel in the column of its side, and the × of a side tab puts it back on its bar (`AppState::pin_panel`, `TabViewer::on_close`). A focus flag or `focus_tab` goes through `app::show_tab`, which opens a panel of a bar over the canvas. Only the open tab of a column has its × (`AppState::open_tabs`); `Cmd::ResetPanels` (Options, View > Panels) puts the dock and the bars back.
+- egui_dock 0.21 gives the fraction of `split_left` and `split_above` to the new node (its doc says the old one).
+- A new egui `Area` takes clicks from its second frame: a test that opens a panel over the canvas draws two frames before a click.
 - The canvas menus of guides, marks and rulers are one field (`AppState::guide_menu`, `guides::CanvasMenu`).
 - The File menu is `ribbon/file_menu.rs` (ADR 0183): a new File command goes in one group of `FILE_GROUPS` (its tooltip is the line under its name; a test checks that each command is in one group).
+
+## Panels
+
+- Object Properties has parts that fold (`panels::part`, ADR 0246): the settings of the kind first, then Machine Functions, then Position and size (folded at the start). The ids of the parts are global (`UiBuilder::id`), so a part stays open or folded where the panel moves. The word after a slider goes through `words::after_slider`.
+- Object Properties for several objects (ADR 0242, `multi_props.rs`): the sections of one object (`panels::stitch_settings`) for the first object of a kind, and `multi_props::copy_changes` gives the changed keys of the stitch settings (JSON) to the others in the same undo step (`Document::amend`). A new key of the stitch settings that is a place in the design goes in `multi_props::PLACES`.
+- The Sequence panel: compact rows (`Settings::sequence_compact`, ADR 0246); a double-click on the number of a row types a new place (`sequence_panel::PlaceEdit`, `Design::move_objects_to_place`); during a drag of rows the list scrolls near its edges (`sequence_panel::edge_speed`); `AppState::seq_scroll_to` scrolls to a row.
 
 ## Windows
 
@@ -33,6 +43,7 @@ This file has the notes of one area of the project. The program window: the star
 ## Fields and units
 
 - Egui sliders and number fields are made with `workspace::drag` and `workspace::slider` (a typed decimal comma, `workspace::parse_field`; a test finds the others, ADR 0178).
+- They are `number_field::DragField` and `SliderField`, which the mouse wheel changes too (ADR 0241): a new builder method of egui that a field needs goes on these types. A field that ends the merge of its undo step after a change that is not a drag asks `number_field::dragging(&resp)`, not `resp.dragged()`, so a burst of the wheel is one undo step.
 - Those that show design values use `.clamping(egui::SliderClamping::Edits)` and `.clamp_existing_to_range(false)`, so drawing a panel never changes the design.
 - `emb-app/src/smoke.rs` checks this for every corpus design.
 - A length field in mm calls `.length()` (`workspace::Length`; an area: `.area()`; a slider setting with a unit text uses `workspace::MM` and `.unit(suffix)`; a length slider takes its decimals from `.length_decimals(n)` or `.unit_decimals(suffix, n)`, as a slider rounds its value to its decimals in mm, a test finds the others): it shows and takes the units of the program, which the app sets for each frame (`workspace::set_units`); a text of a length takes `workspace::units()` (`fmt_dec`, `fmt_size`, `fmt_range`, `fmt_area`) and its translated text has no unit of its own (ADR 0187; a test finds a fixed " mm" after a field).
