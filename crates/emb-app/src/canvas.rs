@@ -207,10 +207,11 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     );
 
     // Input: wheel zooms about the cursor, middle or right drag pans,
-    // double-click on the wheel zooms to extents (as in CAD programs),
-    // left click selects (Ctrl toggles, Shift selects a sew-order range).
+    // double-click on the wheel shows all of the design (ADR 0248; Home
+    // shows the hoop too), left click selects (Ctrl toggles, Shift selects
+    // a sew-order range).
     if response.hovered() && ui.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Middle)) {
-        st.fit_requested = true;
+        st.zoom_to_design();
     }
     if st.fit_requested {
         st.fit_requested = false;
@@ -2080,8 +2081,10 @@ mod tests {
         }
     }
 
+    /// A double-click on the wheel shows all of the design, not the hoop
+    /// (ADR 0248). With no design it shows the hoop.
     #[test]
-    fn double_middle_click_zooms_to_extents() {
+    fn double_middle_click_zooms_to_the_design() {
         use eframe::egui::{Event, Modifiers, PointerButton, RawInput};
         use emb_model::{HoopCatalog, MachineCatalog};
 
@@ -2115,12 +2118,46 @@ mod tests {
             pressed,
             modifiers: Modifiers::NONE,
         };
-        run(&mut st, vec![Event::PointerMoved(p)]);
-        run(&mut st, vec![click(true)]);
-        run(&mut st, vec![click(false)]);
-        run(&mut st, vec![click(true)]);
-        run(&mut st, vec![click(false)]);
+        let double_click = |st: &mut AppState| {
+            run(st, vec![Event::PointerMoved(p)]);
+            run(st, vec![click(true)]);
+            run(st, vec![click(false)]);
+            run(st, vec![click(true)]);
+            run(st, vec![click(false)]);
+        };
+        double_click(&mut st);
 
+        // The view shows the design, as large as it fits.
+        let design = st.design_box().unwrap();
+        let mut expected = fitted;
+        expected.fit(st.canvas_rect.unwrap(), design);
+        assert!(
+            (st.view.zoom - expected.zoom).abs() < 1e-9,
+            "{} vs {}",
+            st.view.zoom,
+            expected.zoom
+        );
+        assert!(st.view.center.distance(design.center()) < 1e-9);
+        // The design is smaller than the hoop field (260 mm front to back),
+        // so the view is nearer than the fit of the hoop.
+        assert!(st.fit_box().unwrap().height() >= 260.0);
+        assert!(design.height() < 200.0);
+        assert!(st.view.zoom > fitted.zoom * 1.2, "{} vs {}", st.view.zoom, fitted.zoom);
+
+        // With no objects, the double-click shows the hoop.
+        let ids: Vec<_> = st.doc.design().objects().iter().map(|o| o.id).collect();
+        st.doc.edit("Delete", |d| {
+            for id in &ids {
+                d.remove_object(*id);
+            }
+        });
+        assert!(st.design_box().is_none());
+        st.view.zoom = 7.0;
+        // Frames of 1/60 s, so the next clicks are not a triple-click.
+        for _ in 0..60 {
+            run(&mut st, vec![]);
+        }
+        double_click(&mut st);
         assert!(
             (st.view.zoom - fitted.zoom).abs() < 1e-9,
             "{} vs {}",
@@ -2128,7 +2165,5 @@ mod tests {
             fitted.zoom
         );
         assert!(st.view.center.distance(fitted.center) < 1e-9);
-        // The extents include the hoop field (260 mm front to back).
-        assert!(st.fit_box().unwrap().height() >= 260.0);
     }
 }

@@ -17,8 +17,10 @@ la parte trasera de la máquina.
   sigue moviéndose (**Desplazamiento sin fin** en Opciones). En Linux
   con Wayland, el puntero se detiene en el borde y la vista sigue
   moviéndose con el ratón.
-- Haga doble clic con la rueda del ratón, o pulse **Inicio**, para ver el
-  bastidor y todo el diseño (**Ver > Zoom a la extensión**).
+- Haga doble clic con la rueda del ratón para ver todo el diseño, tan
+  grande como quepa (**Ver > Zoom al diseño**).
+- Pulse **Inicio** para ver el bastidor y todo el diseño (**Ver > Zoom a
+  la extensión**).
 - **+** y **-** acercan y alejan (**Ver > Acercar**, **Alejar**). Opciones
   define el paso del zoom.
 - **Ver > Zoom** tiene también **Zoom 100 %** (el tamaño real; calibre la

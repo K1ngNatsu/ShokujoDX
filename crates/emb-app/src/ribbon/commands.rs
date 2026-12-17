@@ -526,6 +526,8 @@ pub enum Cmd {
     ZoomIn,
     ZoomOut,
     ZoomHoop,
+    /// All of the design as large as it fits (ADR 0248).
+    ZoomDesign,
     ZoomSelection,
     ShowSelectedColors,
     HideOthers,
@@ -1596,7 +1598,7 @@ impl Cmd {
             Cmd::ZoomExtents => (
                 g(ph::CORNERS_OUT),
                 tr("Zoom Extents"),
-                tr("Show the hoop and all of the design. Also: double-click the mouse wheel."),
+                tr("Show the hoop and all of the design."),
             ),
             Cmd::Zoom100 => (
                 g(ph::NUMBER_SQUARE_ONE),
@@ -1720,6 +1722,11 @@ impl Cmd {
                 tr("Close all designs. For each design with changes, the program asks first."),
             ),
             Cmd::ZoomHoop => (g(ph::FRAME_CORNERS), tr("Zoom to Hoop"), tr("Show all of the hoop.")),
+            Cmd::ZoomDesign => (
+                g(ph::ARROWS_OUT_SIMPLE),
+                tr("Zoom to Design"),
+                tr("Show all of the design as large as it fits. Also: double-click the mouse wheel."),
+            ),
             Cmd::ZoomSelection => (
                 g(ph::SELECTION),
                 tr("Zoom to Selection"),

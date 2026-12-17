@@ -611,6 +611,7 @@ pub(super) const VIEW: &[Panel] = &[
         title: "Zoom",
         items: &[
             Large(Cmd::ZoomExtents),
+            Large(Cmd::ZoomDesign),
             Small(&[Cmd::ZoomIn, Cmd::ZoomOut, Cmd::Zoom100]),
             Small(&[Cmd::ZoomHoop, Cmd::ZoomSelection, t(Tool::Zoom)]),
             Custom(
@@ -795,6 +796,7 @@ pub(super) const S_VIEW: &[Panel] = &[
         title: "Zoom",
         items: &[
             Large(Cmd::ZoomExtents),
+            Large(Cmd::ZoomDesign),
             Large(Cmd::ZoomHoop),
             Large(Cmd::ZoomIn),
             Large(Cmd::ZoomOut),

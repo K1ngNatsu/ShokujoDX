@@ -469,7 +469,8 @@ fn keyboard_topic(ctx: &egui::Context) -> Topic {
          \n## Canvas\n\n\
          - **Mouse wheel**: zoom at the pointer\n\
          - **Middle or right drag**: move the view\n\
-         - **Home** or a double-click on the wheel: all of the design\n\
+         - **Home**: the hoop and all of the design\n\
+         - A double-click on the wheel: all of the design, as large as it fits\n\
          - **Arrow keys**: move the selection a little (**Shift**: more)\n\
          - **Tab**, **Shift+Tab**: the next and the previous object\n\
          - **Delete**: delete the selection\n\

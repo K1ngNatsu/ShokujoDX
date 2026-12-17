@@ -212,7 +212,7 @@ The UI is the main reason for this project. A new user must be able to digitize 
 5. Support full undo and redo for all operations.
 6. Show warnings in a list with click-to-select: stitch outside the hoop, density too high, stitch too short, too many trims.
 7. Let the user import a raster image as a locked background for manual tracing.
-8. Use one keyboard shortcut set, documented in the app. Do not copy the shortcut tables of closed-source embroidery products exactly; use common conventions (Ctrl+Z, Del, arrow-key nudge). Canvas navigation follows CAD conventions: wheel zooms at the cursor, middle or right drag pans, and a double-click on the middle button (or Home) zooms to extents. The full table is in `docs/design/toolsets.md`.
+8. Use one keyboard shortcut set, documented in the app. Do not copy the shortcut tables of closed-source embroidery products exactly; use common conventions (Ctrl+Z, Del, arrow-key nudge). Canvas navigation follows CAD conventions: wheel zooms at the cursor, middle or right drag pans, Home zooms to extents (the hoop and the design), and a double-click on the middle button shows all of the design (ADR 0248). The full table is in `docs/design/toolsets.md`.
 9. Sew order is stacking order: an object that sews later lies on top. Automatic sequencing must not change what is on top of what unless the user asks for it.
 10. Objects can be changed directly on the canvas: drag to move, handles to scale and rotate, box select, arrow-key nudge. A right click opens a menu of the commands that apply to what is under the pointer. Each command is also in a main menu, so the right-click menu is a shortcut, not the only way.
 

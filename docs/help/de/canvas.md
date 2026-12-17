@@ -17,8 +17,10 @@ Arbeitsfläche ist die Rückseite der Maschine.
   andere Seite, und die Ansicht bewegt sich weiter (**Endloses
   Verschieben** in den Optionen). Unter Linux mit Wayland bleibt der
   Zeiger am Rand stehen, und die Ansicht bewegt sich mit der Maus weiter.
-- Doppelklicken Sie mit dem Mausrad oder drücken Sie **Pos1**, um den
-  Rahmen und das ganze Design zu sehen (**Ansicht > Alles zeigen**).
+- Doppelklicken Sie mit dem Mausrad, um das ganze Design so groß wie
+  möglich zu sehen (**Ansicht > Auf Design zoomen**).
+- Drücken Sie **Pos1**, um den Rahmen und das ganze Design zu sehen
+  (**Ansicht > Alles zeigen**).
 - **+** und **-** zoomen hinein und heraus (**Ansicht > Vergrößern**,
   **Verkleinern**). Die Optionen legen den Zoomschritt fest.
 - **Ansicht > Zoom** hat auch **Zoom 100 %** (die echte Größe; kalibrieren

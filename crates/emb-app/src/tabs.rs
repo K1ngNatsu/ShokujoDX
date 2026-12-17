@@ -293,7 +293,7 @@ pub fn canvas_with(ui: &mut egui::Ui, st: &mut AppState, v: &mut SplitView) {
     ui.horizontal(|ui| {
         ui.toggle_value(&mut st.show_thread_look, tr("Thread Look"));
         if ui.small_button(tr("Zoom to design")).clicked() {
-            st.fit_requested = true;
+            st.zoom_to_design();
         }
         ui.toggle_value(&mut follow, tr("Same Place")).on_hover_text(tr(
             "This view has the place and the zoom of the canvas, and moves with it.",

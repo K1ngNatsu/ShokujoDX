@@ -35,7 +35,7 @@ Clean-room rules for this document:
 6. **Context actions, not tool modes.** Commands act on the selection. Few tools stay
    active after one use.
 7. **CAD navigation.** Wheel zooms at the cursor, middle or right drag pans, and a
-   double-click on the wheel zooms to extents, as in CAD programs.
+   double-click on the wheel shows all of the design (ADR 0248).
 
 ## Toolbox map
 
@@ -100,7 +100,8 @@ use it for zoom extents, as CAD programs do.
 | --- | --- |
 | Zoom at cursor | Mouse wheel |
 | Pan | Middle drag or right drag |
-| Zoom extents (hoop, design and visible stitches) | Double-click the middle button, or Home |
+| Zoom extents (hoop, design and visible stitches) | Home |
+| Zoom to design (all of the design, as large as it fits) | Double-click the middle button |
 | Command menu for what is under the pointer | Right click (canvas or Sequence panel) |
 | Select / add or remove / range | Click / Ctrl+click / Shift+click |
 | Box select (objects fully inside) | Left drag on empty canvas; Ctrl or Shift adds |

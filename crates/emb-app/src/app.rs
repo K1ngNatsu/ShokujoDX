@@ -23,7 +23,8 @@ const REDO_ALT: KeyboardShortcut = KeyboardShortcut::new(CTRL_SHIFT, Key::Z);
 pub const DELETE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Delete);
 pub const SELECT_ALL: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::A);
 const DESELECT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Escape);
-/// Zoom extents. Double-click the middle mouse button does the same.
+/// Zoom extents (the hoop and the design). A double-click on the middle
+/// mouse button shows the design only (ADR 0248).
 pub const ZOOM_EXTENTS: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Home);
 // Sew order = stacking order, so these follow the usual "bring forward / send backward" keys.
 pub const SEQ_BACK: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::OpenBracket);
@@ -1267,19 +1268,24 @@ impl AppState {
 
     /// Box for "zoom extents": the hoop field and the design (with its rotation).
     pub fn fit_box(&self) -> Option<BBox> {
-        let d = self.doc.design();
         let hoop = self.hoop_outline(0.0).and_then(|p| p.control_bbox());
-        let t = d.rotation_transform();
-        let design = d.extents().and_then(|b| {
-            BBox::from_points(
-                [b.min, b.max, Point::new(b.min.x, b.max.y), Point::new(b.max.x, b.min.y)].map(|p| t.apply(p)),
-            )
-        });
-        [hoop, design, crate::product::product_box(self)]
+        [hoop, self.design_box(), crate::product::product_box(self)]
             .into_iter()
             .flatten()
             .reduce(BBox::union)
             .or(Some(BBox::from_center_size(Point::ZERO, 100.0, 100.0)))
+    }
+
+    /// Box for "zoom to design": the objects and the stitches of the design
+    /// (with its rotation), in view coordinates. `None` for an empty design.
+    pub fn design_box(&self) -> Option<BBox> {
+        let d = self.doc.design();
+        let t = d.rotation_transform();
+        d.extents().and_then(|b| {
+            BBox::from_points(
+                [b.min, b.max, Point::new(b.min.x, b.max.y), Point::new(b.max.x, b.min.y)].map(|p| t.apply(p)),
+            )
+        })
     }
 
     /// The outline of the hoop field made smaller by `margin`, in view

@@ -17,8 +17,10 @@ back of the machine.
   view keeps moving (**Endless pan** in Options). On Linux with Wayland
   the pointer stops at the edge, and the view keeps moving with the
   mouse.
-- Double-click the mouse wheel, or push **Home**, to see the hoop and all
-  the design (**View > Zoom Extents**).
+- Double-click the mouse wheel to see all of the design, as large as it
+  fits (**View > Zoom to Design**).
+- Push **Home** to see the hoop and all of the design (**View > Zoom
+  Extents**).
 - **+** and **-** zoom in and out (**View > Zoom In**, **Zoom Out**).
   Options sets the zoom step.
 - **View > Zoom** also has **Zoom 100 %** (the real size; calibrate the

@@ -47,6 +47,11 @@ or a slider to change it by one step (**Shift**: smaller steps). A scroll
 of a panel goes on over the fields. **Options > Number fields** turns it
 off.
 
+**A double-click on the wheel shows the design.** A double-click on the
+mouse wheel shows all of the design, as large as it fits, and no longer
+the hoop. **Home** still shows the hoop and all of the design.
+**View > Zoom to Design** does the same as the double-click.
+
 **The design turns with the hoop.** **Turn Hoop Left** and **Turn Hoop
 Right** turn the design with the hoop, and the machine file stays the
 same. To turn the hoop alone (a design on a slant), clear **Turn the

@@ -50,6 +50,11 @@ Zahlenfeld oder Schieberegler, um den Wert um einen Schritt zu ändern
 (**Umschalt**: kleinere Schritte). Ein Bildlauf eines Bereichs geht über
 den Feldern weiter. **Optionen > Zahlenfelder** schaltet es aus.
 
+**Ein Doppelklick auf das Mausrad zeigt das Design.** Ein Doppelklick
+auf das Mausrad zeigt das ganze Design so groß wie möglich, nicht mehr
+den Rahmen. **Pos1** zeigt weiter den Rahmen und das ganze Design.
+**Ansicht > Auf Design zoomen** macht dasselbe wie der Doppelklick.
+
 **Das Design dreht sich mit dem Rahmen.** **Rahmen nach links drehen**
 und **Rahmen nach rechts drehen** drehen das Design mit dem Rahmen, und
 die Maschinendatei bleibt gleich. Um nur den Rahmen zu drehen (ein

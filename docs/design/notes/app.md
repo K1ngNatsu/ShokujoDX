@@ -9,6 +9,7 @@ This file has the notes of one area of the project. The program window: the star
 - `AppState::new` is on the Generic machine; a test about the reference machine calls `start_on_machine("husqvarna_topaz20", None)` (the test harness does).
 - Endless pan (ADR 0096) is `canvas::pan_wrap` and `canvas::take_jump` (`Settings::endless_pan`). On Wayland and after a jump that did not come (`AppState::pan_no_jump`), it locks the pointer at the edge and pans by the raw movement (`AppState::pan_raw`, ADR 0244); no test machine has Wayland, so the owner checks it on Linux.
 - The warnings in the status bar open the Design info tab at its warnings (`AppState::scroll_to_warnings`, taken by `info::panel`).
+- Two fits of the view (ADR 0248): **Home** and Zoom Extents set `fit_requested` (`AppState::fit_box`: the hoop, the design and the product); a double-click on the wheel, Zoom to Design and the Zoom to design button of a view call `AppState::zoom_to_design` (`design_box`, through `zoom_to`; the hoop when the design is empty).
 
 ## Ribbon and commands
 

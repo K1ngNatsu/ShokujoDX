@@ -50,6 +50,11 @@ campo numérico o un control deslizante para cambiarlo un paso
 (**Mayús**: pasos más pequeños). El desplazamiento de un panel continúa
 sobre los campos. **Opciones > Campos numéricos** lo desactiva.
 
+**Un doble clic en la rueda muestra el diseño.** Un doble clic en la
+rueda del ratón muestra todo el diseño, tan grande como quepa, y ya no
+el bastidor. **Inicio** sigue mostrando el bastidor y todo el diseño.
+**Ver > Zoom al diseño** hace lo mismo que el doble clic.
+
 **El diseño gira con el bastidor.** **Girar bastidor a la izquierda** y
 **Girar bastidor a la derecha** giran el diseño con el bastidor, y el
 archivo de máquina no cambia. Para girar solo el bastidor (un diseño

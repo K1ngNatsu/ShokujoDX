@@ -562,6 +562,10 @@ impl AppState {
                 self.push_view();
                 self.zoom_to = self.hoop_box();
             }
+            Cmd::ZoomDesign => {
+                self.push_view();
+                self.zoom_to_design();
+            }
             Cmd::ZoomSelection => {
                 self.push_view();
                 self.zoom_to_selection();
