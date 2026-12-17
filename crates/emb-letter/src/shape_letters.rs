@@ -71,6 +71,11 @@ const DESCENDER: f64 = 0.15;
 /// font is one column).
 const OFF_PART: f64 = 0.5;
 const OFF_LESS: f64 = 1.0;
+/// A part of a shape that its columns do not cover gets its own columns if
+/// a circle of this radius fits in it, mm (ADR 0240): a hole that shows.
+/// Pull compensation and the tuning of the ends close a thinner band along
+/// a column.
+const GAP_RADIUS_MM: f64 = 0.75;
 /// The advance of a letter is at least this part of its width (a next
 /// letter that starts far to the left of it is not after it).
 const MIN_ADVANCE: f64 = 0.5;
@@ -1189,7 +1194,7 @@ fn strokes_of(found: &FoundLetter, cap: f64, split: Option<Split>, japanese: boo
         .collect();
     // Shapes are not letters: a wide stroke can end on a thin one (the
     // wide bridges of the split, kept if no worse).
-    let shapes = match split {
+    let mut shapes = match split {
         Some(split) => GlyphShapes::with_split_wide(&in_units, UNITS_CAP, split, true),
         None => {
             let notches = GlyphShapes::with_split_wide(&in_units, UNITS_CAP, Split::Notches, true);
@@ -1200,19 +1205,15 @@ fn strokes_of(found: &FoundLetter, cap: f64, split: Option<Split>, japanese: boo
             } else {
                 (notches, with)
             };
-            if japanese {
-                let bridges = GlyphShapes::with_split_wide(&in_units, UNITS_CAP, Split::Bridges, true);
-                if bridges.faults(UNITS_CAP) < faults {
-                    return InUnits {
-                        shapes: bridges,
-                        rings: in_units,
-                        u,
-                    };
-                }
+            match japanese.then(|| GlyphShapes::with_split_wide(&in_units, UNITS_CAP, Split::Bridges, true)) {
+                Some(bridges) if bridges.faults(UNITS_CAP) < faults => bridges,
+                _ => chosen,
             }
-            chosen
         }
     };
+    // The holes that show get columns: a script word is one shape, and a
+    // hole between its columns is a small part of it (ADR 0240).
+    shapes.fill_holes(UNITS_CAP, GAP_RADIUS_MM * u);
     InUnits {
         shapes,
         rings: in_units,
@@ -1313,6 +1314,26 @@ fn columns_in(
     if tune {
         crate::tune::round_parts(&mut parts, &fills, DESIGN_CAP_MM);
         crate::tune::extend_ends(&mut parts, &fills, DESIGN_CAP_MM);
+        // The tuning can take the column of a hole away: the holes get
+        // columns again (ADR 0240).
+        let satins: Vec<emb_model::SatinGeometry> = parts
+            .iter()
+            .filter_map(|p| match p {
+                ObjectKind::Satin { geometry, .. } => Some(geometry.clone()),
+                _ => None,
+            })
+            .collect();
+        let holes = GlyphShapes::hole_columns(
+            &fills,
+            &satins,
+            DESIGN_CAP_MM,
+            shapes.strokes.max_width * s,
+            GAP_RADIUS_MM * DESIGN_CAP_MM / cap.max(1e-9),
+        );
+        parts.extend(holes.into_iter().map(|geometry| ObjectKind::Satin {
+            geometry,
+            params: emb_model::SatinParams::default(),
+        }));
     }
     let mut emb = EmbLetter {
         advance_mm: found.advance * u * s,

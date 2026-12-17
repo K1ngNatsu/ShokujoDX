@@ -10,6 +10,17 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
+## Próxima versión
+
+**Sin agujeros en letras grandes desde formas.** Las letras desde formas
+y **Convertir en satén** no daban puntadas a algunos agujeros entre dos
+columnas de una forma grande, y se veía la tela. Una palabra en letra
+cursiva cuyas letras se tocan es una sola forma, y el agujero era una
+parte pequeña de ella. Ahora cada parte que las columnas no cubren y en
+la que cabe un círculo de 1,5 mm tiene su propia columna. Para cerrar
+los agujeros de letras que hizo antes, selecciónelas y haga clic en
+**Letras > Hacer las letras de nuevo**.
+
 ## Versión 0.8.2
 
 **Bocetos que quedan enteros.** Un cambio que las restricciones de un

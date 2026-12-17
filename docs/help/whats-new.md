@@ -10,6 +10,16 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
+## Next version
+
+**No holes in large lettering from shapes.** Lettering from shapes and
+**Convert to Satin** gave no stitches to some holes between two columns
+of a large shape, and the fabric showed. A word in a script whose
+letters touch is one shape, and the hole was a small part of it. Now
+each part that the columns do not cover and that a circle of 1.5 mm
+fits in gets its own column. To close the holes of lettering that you
+made before, select it and click **Lettering > Make Letters Again**.
+
 ## Version 0.8.2
 
 **Sketches that stay whole.** A change that the constraints of a sketch

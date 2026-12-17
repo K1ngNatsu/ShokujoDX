@@ -225,6 +225,16 @@ the roadmap.
   line of the descenders as its baseline: the boxes of its letters do not
   show which line is right (ADR 0182, amendment of 2026-12-11).
 
+### The holes of shapes (2026-12-17)
+
+- The column that closes a hole of a shape (ADR 0240) is not tuned: its
+  ends can put rail points out of the outline (3 more in Anton on the
+  bench of shapes), and a corner that a circle of 1.5 mm does not fit in
+  stays open (2.6 mm² at the foot of the Anton "a").
+- The letters of fonts do not get columns for their holes: the "a" of
+  Anton (TrueType) has 16.2 mm² open in its foot. A change for the fonts
+  needs the fonts made again and audited.
+
 ### Lessons and the Clipart search (the audit of 2026-11-26)
 
 - The Japanese lesson asks for the font Noto Sans JP (the font of its

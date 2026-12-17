@@ -10,6 +10,17 @@ Dieses Thema listet die Änderungen jeder Version, die neueste zuerst.
 **Hilfe > Was ist neu** öffnet es. Nach einem Update hat die Startseite
 einen Link dazu.
 
+## Nächste Version
+
+**Keine Löcher in großer Schrift aus Formen.** Schrift aus Formen und
+**In Satin umwandeln** gaben einigen Löchern zwischen zwei Säulen einer
+großen Form keine Stiche, und der Stoff war zu sehen. Ein Wort in
+Schreibschrift, dessen Buchstaben sich berühren, ist eine Form, und das
+Loch war ein kleiner Teil davon. Jetzt bekommt jeder Teil, den die
+Säulen nicht bedecken und in den ein Kreis von 1,5 mm passt, eine eigene
+Säule. Um die Löcher einer früher gemachten Schrift zu schließen, wählen
+Sie sie und klicken Sie auf **Schrift > Buchstaben neu machen**.
+
 ## Version 0.8.2
 
 **Skizzen, die ganz bleiben.** Eine Änderung, die die Bedingungen einer
