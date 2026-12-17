@@ -76,6 +76,11 @@ pub struct AppState {
     pub hovered: Option<ObjectId>,
     /// Collapsed color blocks in the Sequence panel, by the id of their first object.
     pub seq_collapsed: std::collections::BTreeSet<ObjectId>,
+    /// The number of a row of the Sequence panel that the user types (a
+    /// new place in the sew order).
+    pub seq_place: Option<crate::sequence_panel::PlaceEdit>,
+    /// The Sequence panel scrolls to this object the next time it shows.
+    pub seq_scroll_to: Option<ObjectId>,
     pub margin_mm: f64,
     pub show_artwork: bool,
     pub show_jumps: bool,
@@ -102,6 +107,13 @@ pub struct AppState {
     /// not come yet, with the frames that it can still take
     /// (`canvas::pan_wrap`).
     pub pan_jump: Option<(egui::Vec2, u8)>,
+    /// The window system does not move the pointer for the endless pan (on
+    /// Wayland, or a jump did not come): at an edge, the pan locks the
+    /// pointer and follows the raw movement of the mouse (ADR 0244).
+    pub pan_no_jump: bool,
+    /// The endless pan follows the raw movement of the mouse now (see
+    /// `pan_no_jump`); the end of the pan unlocks the pointer.
+    pub pan_raw: bool,
     pub fit_requested: bool,
     pub message: String,
     /// The drag in progress on the canvas.
@@ -204,6 +216,9 @@ pub struct AppState {
     )>,
     /// Set by commands; the dock shows the Design info tab.
     pub focus_info: bool,
+    /// The Design info tab scrolls to its warnings the next time it shows
+    /// (the warnings in the status bar; the testers of 2026-12-17).
+    pub scroll_to_warnings: bool,
     pub player: crate::player::Player,
     /// Draw stitches as shaded threads (the Thread preview view).
     pub show_thread_look: bool,
@@ -795,6 +810,8 @@ impl AppState {
             selection: Selection::default(),
             hovered: None,
             seq_collapsed: Default::default(),
+            seq_place: None,
+            seq_scroll_to: None,
             margin_mm: DEFAULT_MARGIN_MM,
             show_artwork: true,
             show_jumps: false,
@@ -839,6 +856,8 @@ impl AppState {
             reshape_menu_hit: None,
             settings: crate::workspace::Settings::default(),
             pan_jump: None,
+            pan_no_jump: crate::canvas::on_wayland(),
+            pan_raw: false,
             ask_machine: None,
             updates: Default::default(),
             save_settings: false,
@@ -861,6 +880,7 @@ impl AppState {
             stitch_list_shown: None,
             info_cache: None,
             focus_info: false,
+            scroll_to_warnings: false,
             player: Default::default(),
             show_thread_look: false,
             show_overview: false,
@@ -1807,6 +1827,7 @@ impl AppState {
         });
         if open_info {
             self.focus_info = true;
+            self.scroll_to_warnings = true;
         }
     }
 }
@@ -1950,6 +1971,12 @@ impl EmbApp {
         // The length fields and the texts of lengths use the units of the
         // settings (ADR 0187).
         crate::workspace::set_units(self.state.settings.units);
+        // The mouse wheel on the number fields (ADR 0241): the setting, and
+        // the end of the undo step of a burst of the wheel.
+        crate::number_field::set_enabled(&ctx, self.state.settings.wheel_fields);
+        if !ctx.input(|i| i.pointer.any_down()) && crate::number_field::burst_over(&ctx) {
+            self.state.doc.end_merge();
+        }
         // The keys of sketch mode, for the tooltips and the help (ADR 0232).
         crate::sketch::keys::publish(&ctx, self.state.settings.sketch_keys.as_ref());
         // The first touch of a finger makes the program a touch screen, also

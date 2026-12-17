@@ -71,7 +71,13 @@ das, nach dem sich die anderen richten.
 Der Bereich **Reihenfolge** zeigt die Objekte in der Reihenfolge, in der
 sie gestickt werden. Ein Objekt, das später gestickt wird, liegt oben.
 Ziehen Sie Objekte im Bereich, oder benutzen Sie die Schaltflächen oben
-darin.
+darin. Nahe am oberen oder unteren Rand des Bereichs rollt die Liste
+beim Ziehen weiter.
+
+- Doppelklicken Sie auf die Nummer eines Objekts, geben Sie seine neue
+  Stelle in der Stickreihenfolge ein (zum Beispiel 1, damit es zuerst
+  gestickt wird), und drücken Sie **Eingabe**. **Esc** behält die alte
+  Stelle.
 
 - **An den Anfang**, **Eins zurück**, **Eins vor** und **Ans Ende**
   verschieben die Auswahl in der Reihenfolge.

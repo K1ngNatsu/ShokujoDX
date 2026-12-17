@@ -2114,7 +2114,11 @@ fn show_window(ctx: &egui::Context, st: &mut AppState) {
 }
 
 /// A slider for a design value, as the other windows have them.
-fn slider<'a>(v: &'a mut f64, range: std::ops::RangeInclusive<f64>, text: &str) -> egui::Slider<'a> {
+fn slider<'a>(
+    v: &'a mut f64,
+    range: std::ops::RangeInclusive<f64>,
+    text: &str,
+) -> crate::number_field::SliderField<'a> {
     crate::workspace::slider(v, range)
         .clamping(egui::SliderClamping::Edits)
         .text(text)

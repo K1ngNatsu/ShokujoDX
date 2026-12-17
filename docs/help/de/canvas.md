@@ -15,7 +15,8 @@ Arbeitsfläche ist die Rückseite der Maschine.
 - Ziehen Sie mit der mittleren oder der rechten Maustaste, um die Ansicht
   zu verschieben. Am Rand der Arbeitsfläche springt der Zeiger auf die
   andere Seite, und die Ansicht bewegt sich weiter (**Endloses
-  Verschieben** in den Optionen).
+  Verschieben** in den Optionen). Unter Linux mit Wayland bleibt der
+  Zeiger am Rand stehen, und die Ansicht bewegt sich mit der Maus weiter.
 - Doppelklicken Sie mit dem Mausrad oder drücken Sie **Pos1**, um den
   Rahmen und das ganze Design zu sehen (**Ansicht > Alles zeigen**).
 - **+** und **-** zoomen hinein und heraus (**Ansicht > Vergrößern**,

@@ -62,6 +62,9 @@ Optionen. Änderungen gelten sofort und bleiben für den nächsten Start.
   ausgewählte Knoten seine Anfasser).
 - **Vergrößern und verkleinern um**: der Zoomschritt von Vergrößern und
   Verkleinern.
+- **Zahlenfelder**: Mit **Mausrad ändert den Wert** (am Anfang ein)
+  ändert das Mausrad über einem Zahlenfeld oder Schieberegler den Wert pro
+  Raste um einen Schritt.
 
 ## Anzeigefarben
 

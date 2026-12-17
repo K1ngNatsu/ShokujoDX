@@ -267,7 +267,7 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
             if r.changed() {
                 st.edit_backdrop("Dim backdrop", Some("opacity"), |b| b.opacity = opacity / 100.0);
             }
-            if r.drag_stopped() || (r.changed() && !r.dragged()) {
+            if r.drag_stopped() || (r.changed() && !crate::number_field::dragging(&r)) {
                 st.doc.end_merge();
             }
             let mut width = b.width_mm;

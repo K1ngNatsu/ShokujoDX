@@ -21,6 +21,33 @@ la que cabe un círculo de 1,5 mm tiene su propia columna. Para cerrar
 los agujeros de letras que hizo antes, selecciónelas y haga clic en
 **Letras > Hacer las letras de nuevo**.
 
+**Editar varios objetos a la vez.** Con más objetos seleccionados,
+Propiedades del objeto muestra los ajustes de puntada del primer objeto
+de un tipo, y un cambio se aplica a todos los objetos seleccionados de
+ese tipo. Cada objeto conserva sus otros ajustes. **Tipo de puntada**
+vuelve a crear los objetos seleccionados como rellenos, columnas de
+satén o contornos.
+
+**La rueda del ratón en los campos numéricos.** Gire la rueda sobre un
+campo numérico o un control deslizante para cambiarlo un paso
+(**Mayús**: pasos más pequeños). El desplazamiento de un panel continúa
+sobre los campos. **Opciones > Campos numéricos** lo desactiva.
+
+**El diseño gira con el bastidor.** **Girar bastidor a la izquierda** y
+**Girar bastidor a la derecha** giran el diseño con el bastidor, y el
+archivo de máquina no cambia. Para girar solo el bastidor (un diseño
+inclinado), desactive **Girar el diseño con el bastidor** en **Opciones
+de bastidor**.
+
+**El orden de bordado.** Haga doble clic en el número de un objeto en el
+panel Secuencia y escriba su nueva posición. Durante un arrastre, la
+lista se desplaza en sus bordes superior e inferior.
+
+**Cambios menores.** Las advertencias de la barra de estado abren el
+panel Información del diseño en sus advertencias. En Linux con Wayland,
+el desplazamiento sin fin funciona: el puntero se detiene en el borde del
+lienzo y la vista sigue moviéndose con el ratón.
+
 ## Versión 0.8.2
 
 **Bocetos que quedan enteros.** Un cambio que las restricciones de un

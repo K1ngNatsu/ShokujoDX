@@ -64,7 +64,12 @@ the others follow.
 
 The **Sequence** panel shows the objects in the order that they sew. An
 object that sews later lies on top. Drag objects in the panel, or use the
-buttons at its top.
+buttons at its top. Near the top or the bottom edge of the panel, the
+list scrolls during a drag.
+
+- Double-click the number of an object, type its new place in the sew
+  order (for example 1 to sew it first) and push **Enter**. **Esc** keeps
+  the old place.
 
 - **To Start**, **Back One**, **Forward One** and **To End** move the
   selection in the order.

@@ -738,6 +738,10 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
         ui.separator();
         crate::output::notes_ui(ui, st);
         ui.separator();
+        // The warnings in the status bar open this tab at its warnings.
+        if std::mem::take(&mut st.scroll_to_warnings) {
+            ui.scroll_to_cursor(Some(egui::Align::TOP));
+        }
         warnings_list(ui, st, &info);
     });
 }
@@ -1028,6 +1032,55 @@ mod tests {
     fn times() {
         assert_eq!(time_text(0.5), "0:30");
         assert_eq!(time_text(75.25), "1:15:15");
+    }
+
+    /// The warnings in the status bar open the tab at its warnings (the
+    /// testers of 2026-12-17: the tab opened at its top).
+    #[test]
+    fn the_status_bar_opens_the_tab_at_the_warnings() {
+        let mut st = state();
+        st.doc.edit("Add", |d| {
+            let t = d.threads[0].id;
+            d.add_object(
+                t,
+                ObjectKind::Fill {
+                    outer: Path::new().move_to(Point::new(0.0, 0.0)).line_to(Point::new(1.0, 0.0)),
+                    holes: vec![],
+                    params: FillParams::default(),
+                },
+            );
+        });
+        assert!(!st.design_info().issues.is_empty());
+        let ctx = egui::Context::default();
+        // The scroll goes to its place at once (no animation).
+        ctx.all_styles_mut(|s| s.scroll_animation = egui::style::ScrollAnimation::none());
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(300.0, 200.0));
+        let frame = |st: &mut AppState| {
+            let raw = egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(raw, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| panel(ui, st));
+            });
+            out.textures_delta.clear();
+            out.shapes.iter().find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text().starts_with("Warnings (") => Some(t.pos.y),
+                _ => None,
+            })
+        };
+        frame(&mut st);
+        // egui does not paint a text out of view.
+        assert_eq!(frame(&mut st), None, "the warnings are below the tab at first");
+        st.scroll_to_warnings = true;
+        let mut y = None;
+        for _ in 0..3 {
+            y = frame(&mut st);
+        }
+        assert!(!st.scroll_to_warnings, "the panel took the flag");
+        let y = y.expect("the heading of the warnings shows");
+        // At the top of the tab, or as high as the end of the list lets it go.
+        assert!(y < screen.bottom() - 40.0, "the warnings show: {y}");
     }
 
     #[test]

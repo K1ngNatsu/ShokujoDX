@@ -147,15 +147,39 @@ pub fn pan_wrap(rect: Rect, pos: Pos2) -> Option<Pos2> {
 /// The pan movement `delta` of this frame without the jump of the pointer
 /// that the endless pan asked for: the jump is taken out in the frame
 /// where it comes (the movement is near the jump). A jump that does not come
-/// in [`JUMP_FRAMES`] frames is forgotten.
-pub fn take_jump(delta: Vec2, jump: &mut Option<(Vec2, u8)>) -> Vec2 {
-    let Some((j, left)) = *jump else { return delta };
+/// in [`JUMP_FRAMES`] frames is forgotten: then the second value is `true`.
+pub fn take_jump(delta: Vec2, jump: &mut Option<(Vec2, u8)>) -> (Vec2, bool) {
+    let Some((j, left)) = *jump else { return (delta, false) };
     if (delta - j).length() < j.length() * 0.5 {
         *jump = None;
-        return delta - j;
+        return (delta - j, false);
     }
     *jump = left.checked_sub(1).filter(|l| *l > 0).map(|l| (j, l));
-    delta
+    (delta, jump.is_none())
+}
+
+/// The program runs on Wayland, where a program cannot move the pointer:
+/// the endless pan locks it (ADR 0244; the testers of 2026-12-17).
+pub fn on_wayland() -> bool {
+    cfg!(target_os = "linux") && std::env::var_os("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty())
+}
+
+/// The raw movement of the mouse in this frame (with the pointer locked),
+/// in points. On Wayland the window system gives it in the units of the
+/// window; on the other systems in pixels.
+fn raw_motion(ui: &egui::Ui) -> Vec2 {
+    let raw = ui.input(|i| {
+        i.events.iter().fold(Vec2::ZERO, |sum, e| match e {
+            egui::Event::MouseMoved(d) => sum + *d,
+            _ => sum,
+        })
+    });
+    let per_point = if on_wayland() {
+        ui.ctx().zoom_factor()
+    } else {
+        ui.ctx().pixels_per_point()
+    };
+    raw / per_point.max(0.01)
 }
 
 /// Shows the canvas and handles its input.
@@ -250,19 +274,43 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         st.view.fit(rect, b);
     }
     if response.dragged_by(egui::PointerButton::Middle) || response.dragged_by(egui::PointerButton::Secondary) {
-        st.view.pan_by(take_jump(response.drag_delta(), &mut st.pan_jump));
+        if st.pan_raw {
+            // The pointer is locked at the edge (or, where it cannot lock,
+            // it goes on to the edge of the screen): the raw movement pans.
+            st.view.pan_by(raw_motion(ui));
+        } else {
+            let (delta, lost) = take_jump(response.drag_delta(), &mut st.pan_jump);
+            st.view.pan_by(delta);
+            if lost {
+                // The window system did not move the pointer: lock it at
+                // the edge from now on.
+                st.pan_no_jump = true;
+            }
+        }
         // Endless pan (v0.3 plan, Stage 3): at an edge the pointer goes to
         // the other side. Touch input cannot jump.
         if st.settings.endless_pan
+            && !st.pan_raw
+            && st.pan_jump.is_none()
             && !ui.input(|i| i.any_touches())
             && let Some(pos) = response.interact_pointer_pos()
             && let Some(to) = pan_wrap(rect, pos)
         {
-            ui.ctx().send_viewport_cmd(egui::ViewportCommand::CursorPosition(to));
-            st.pan_jump = Some((to - pos, JUMP_FRAMES));
+            if st.pan_no_jump {
+                ui.ctx()
+                    .send_viewport_cmd(egui::ViewportCommand::CursorGrab(egui::CursorGrab::Locked));
+                st.pan_raw = true;
+            } else {
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::CursorPosition(to));
+                st.pan_jump = Some((to - pos, JUMP_FRAMES));
+            }
         }
     } else {
         st.pan_jump = None;
+        if std::mem::take(&mut st.pan_raw) {
+            ui.ctx()
+                .send_viewport_cmd(egui::ViewportCommand::CursorGrab(egui::CursorGrab::None));
+        }
     }
 
     let map = ViewMap::new(rect, st.view, st.doc.design());
@@ -1829,9 +1877,15 @@ mod tests {
         assert!(to.x < 120.0 && to.y > 630.0, "{to:?}");
         // The jump is taken out of the movement once; a small move stays.
         let mut jump = Some((Vec2::new(780.0, 0.0), JUMP_FRAMES));
-        assert_eq!(take_jump(Vec2::new(-4.0, 1.0), &mut jump), Vec2::new(-4.0, 1.0));
+        assert_eq!(
+            take_jump(Vec2::new(-4.0, 1.0), &mut jump),
+            (Vec2::new(-4.0, 1.0), false)
+        );
         assert!(jump.is_some());
-        assert_eq!(take_jump(Vec2::new(774.0, 1.0), &mut jump), Vec2::new(-6.0, 1.0));
+        assert_eq!(
+            take_jump(Vec2::new(774.0, 1.0), &mut jump),
+            (Vec2::new(-6.0, 1.0), false)
+        );
         assert!(jump.is_none());
         // A jump that does not come is forgotten.
         let mut jump = Some((Vec2::new(780.0, 0.0), 2));
@@ -1840,12 +1894,118 @@ mod tests {
         assert!(jump.is_none());
     }
 
+    /// Where the window system cannot move the pointer (Wayland; the testers
+    /// of 2026-12-17), the endless pan locks the pointer at the edge and
+    /// follows the raw movement of the mouse. A jump that does not come
+    /// turns this on.
+    #[test]
+    fn endless_pan_locks_the_pointer_where_it_cannot_jump() {
+        use eframe::egui::{Event, Modifiers, PointerButton, RawInput, ViewportCommand};
+        use emb_model::{HoopCatalog, MachineCatalog};
+
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        st.pan_no_jump = false;
+        let ctx = egui::Context::default();
+        let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(1000.0, 700.0));
+        // Runs a frame and returns its commands of the pointer.
+        let run = |st: &mut AppState, events: Vec<Event>| -> Vec<ViewportCommand> {
+            let input = RawInput {
+                screen_rect: Some(screen),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| show(ui, st));
+            });
+            out.textures_delta.clear();
+            out.viewport_output
+                .values()
+                .flat_map(|v| v.commands.iter())
+                .filter(|c| matches!(c, ViewportCommand::CursorPosition(_) | ViewportCommand::CursorGrab(_)))
+                .cloned()
+                .collect()
+        };
+        run(&mut st, vec![]);
+        let canvas = st.canvas_rect.unwrap();
+        let button = |pos, pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Middle,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        let start = canvas.center();
+        run(&mut st, vec![Event::PointerMoved(start)]);
+        run(&mut st, vec![button(start, true)]);
+        // To the left edge: the program asks for a jump ...
+        let mut x = start.x;
+        let mut asked = Vec::new();
+        while asked.is_empty() && x > canvas.left() - 10.0 {
+            x -= 25.0;
+            asked = run(
+                &mut st,
+                vec![Event::PointerMoved(Pos2::new(x.max(canvas.left()), start.y))],
+            );
+        }
+        assert!(matches!(asked[..], [ViewportCommand::CursorPosition(_)]), "{asked:?}");
+        // ... that does not come: the pointer stays at the edge.
+        let edge = Pos2::new(canvas.left() + 1.0, start.y);
+        let mut all = Vec::new();
+        for _ in 0..JUMP_FRAMES + 2 {
+            all.extend(run(&mut st, vec![Event::PointerMoved(edge)]));
+        }
+        assert!(st.pan_no_jump, "a jump that did not come");
+        assert!(st.pan_raw, "the pan follows the raw movement now");
+        assert!(
+            all.iter()
+                .any(|c| matches!(c, ViewportCommand::CursorGrab(egui::CursorGrab::Locked))),
+            "{all:?}"
+        );
+        assert!(
+            !all.iter().any(|c| matches!(c, ViewportCommand::CursorPosition(_))),
+            "no new jumps: {all:?}"
+        );
+        // The raw movement pans the view; the pointer stays.
+        let before = st.view.center;
+        let scale = st.view.scale();
+        for _ in 0..4 {
+            run(&mut st, vec![Event::MouseMoved(Vec2::new(-30.0, 0.0))]);
+        }
+        let panned = (st.view.center.x - before.x) * scale;
+        assert!((panned - 120.0).abs() < 1.0, "{panned}");
+        // The end of the pan unlocks the pointer.
+        let end = run(&mut st, vec![button(edge, false)]);
+        assert!(!st.pan_raw);
+        assert!(
+            end.iter()
+                .any(|c| matches!(c, ViewportCommand::CursorGrab(egui::CursorGrab::None))),
+            "{end:?}"
+        );
+        // The next pan locks at once, with no jump first.
+        run(&mut st, vec![Event::PointerMoved(start), button(start, true)]);
+        let mut x = start.x;
+        let mut asked = Vec::new();
+        while asked.is_empty() && x > canvas.left() - 10.0 {
+            x -= 25.0;
+            asked = run(
+                &mut st,
+                vec![Event::PointerMoved(Pos2::new(x.max(canvas.left()), start.y))],
+            );
+        }
+        assert!(
+            matches!(asked[..], [ViewportCommand::CursorGrab(egui::CursorGrab::Locked)]),
+            "{asked:?}"
+        );
+        run(&mut st, vec![button(edge, false)]);
+    }
+
     #[test]
     fn endless_pan_goes_on_past_the_edge() {
         use eframe::egui::{Event, Modifiers, PointerButton, RawInput, ViewportCommand};
         use emb_model::{HoopCatalog, MachineCatalog};
 
         let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        // A window system that moves the pointer (not Wayland).
+        st.pan_no_jump = false;
         let ctx = egui::Context::default();
         let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(1000.0, 700.0));
         // Runs a frame and returns the pointer jump that the frame asked for.

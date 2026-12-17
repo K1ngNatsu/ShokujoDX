@@ -636,16 +636,21 @@ fn thousands(t: &str, seps: &[char]) -> Option<f64> {
 }
 
 /// A number field (an egui drag value) that takes a typed number with
-/// [`parse_field`]. All number fields of the program go through it or
-/// [`slider`] (a test checks it); a field with its own parser (a length
-/// with its unit) sets it after this one.
-pub fn drag<Num: egui::emath::Numeric>(value: &mut Num) -> egui::DragValue<'_> {
-    egui::DragValue::new(value).custom_parser(|s| parse_field(s, Num::INTEGRAL))
+/// [`parse_field`] and that the mouse wheel changes
+/// ([`crate::number_field`]). All number fields of the program go through
+/// it or [`slider`] (a test checks it); a field with its own parser (a
+/// length with its unit) sets it after this one.
+pub fn drag<Num: egui::emath::Numeric>(value: &mut Num) -> crate::number_field::DragField<'_> {
+    crate::number_field::DragField::new(value).custom_parser(|s| parse_field(s, Num::INTEGRAL))
 }
 
-/// A slider that takes a typed number with [`parse_field`] (see [`drag`]).
-pub fn slider<Num: egui::emath::Numeric>(value: &mut Num, range: std::ops::RangeInclusive<Num>) -> egui::Slider<'_> {
-    egui::Slider::new(value, range).custom_parser(|s| parse_field(s, Num::INTEGRAL))
+/// A slider that takes a typed number with [`parse_field`] and that the
+/// mouse wheel changes (see [`drag`]).
+pub fn slider<Num: egui::emath::Numeric>(
+    value: &mut Num,
+    range: std::ops::RangeInclusive<Num>,
+) -> crate::number_field::SliderField<'_> {
+    crate::number_field::SliderField::new(value, range).custom_parser(|s| parse_field(s, Num::INTEGRAL))
 }
 
 /// Shape settings of new objects (the property bar edits them). The stitch
@@ -784,6 +789,12 @@ pub struct Settings {
     /// Endless pan: during a pan drag, the pointer goes to the other side
     /// of the canvas at an edge (v0.3 plan, Stage 3).
     pub endless_pan: bool,
+    /// The mouse wheel on a number field or a slider changes its value
+    /// (ADR 0241).
+    pub wheel_fields: bool,
+    /// Turn Hoop turns the design with the hoop (ADR 0243). Off: only the
+    /// hoop turns, to fit a design on a slant (ADR 0032).
+    pub hoop_turns_design: bool,
     /// Open makes objects with stitch types of the stitches of a machine
     /// file at once (Recognize Objects; P18 Milestone 4). Off by default.
     pub recognize_on_open: bool,
@@ -871,6 +882,8 @@ impl Default for Settings {
             hoop: None,
             recent_machines: Vec::new(),
             endless_pan: true,
+            wheel_fields: true,
+            hoop_turns_design: true,
             recognize_on_open: false,
             updates: Default::default(),
             start_page: true,
@@ -1793,6 +1806,12 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                     ui.checkbox(&mut s.endless_pan, tr("Endless pan"))
                         .on_hover_text(tr(
                             "During a pan with the middle or right button, the pointer goes to the other side of the canvas at an edge, so the pan does not stop.",
+                        ));
+                    ui.end_row();
+                    ui.label(tr("Number fields"));
+                    ui.checkbox(&mut s.wheel_fields, tr("Mouse wheel changes the value"))
+                        .on_hover_text(tr(
+                            "Turn the mouse wheel on a number field or a slider to change its value by one step for each notch (Shift: smaller steps). A scroll of the panel goes on over the fields.",
                         ));
                     ui.end_row();
                     ui.label(tr("New versions"));

@@ -992,6 +992,9 @@ struct Found {
 /// files if `out` is `None`).
 fn draw_scene(studio: &mut Studio, scene: &Scene, lang: &str, out: Option<&Path>) -> Found {
     let mut app = EmbApp::for_test(base(lang));
+    // The scenes of one language share the context: a menu that the scene
+    // before opened (the File menu) must not show in this scene.
+    egui::Popup::close_all(&studio.ctx);
     (scene.setup)(app.state(), &studio.ctx);
     let mut result = Found::default();
     let file = slug(&scene.name);

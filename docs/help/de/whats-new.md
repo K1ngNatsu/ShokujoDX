@@ -21,6 +21,33 @@ Säulen nicht bedecken und in den ein Kreis von 1,5 mm passt, eine eigene
 Säule. Um die Löcher einer früher gemachten Schrift zu schließen, wählen
 Sie sie und klicken Sie auf **Schrift > Buchstaben neu machen**.
 
+**Mehrere Objekte zugleich bearbeiten.** Bei mehreren ausgewählten
+Objekten zeigt Objekteigenschaften die Sticheinstellungen des ersten
+Objekts einer Art, und eine Änderung gilt für alle ausgewählten Objekte
+dieser Art. Jedes Objekt behält seine anderen Einstellungen. **Stichart**
+erstellt die ausgewählten Objekte neu als Füllungen, Satinsäulen oder
+Umrisse.
+
+**Das Mausrad in Zahlenfeldern.** Drehen Sie das Mausrad über einem
+Zahlenfeld oder Schieberegler, um den Wert um einen Schritt zu ändern
+(**Umschalt**: kleinere Schritte). Ein Bildlauf eines Bereichs geht über
+den Feldern weiter. **Optionen > Zahlenfelder** schaltet es aus.
+
+**Das Design dreht sich mit dem Rahmen.** **Rahmen nach links drehen**
+und **Rahmen nach rechts drehen** drehen das Design mit dem Rahmen, und
+die Maschinendatei bleibt gleich. Um nur den Rahmen zu drehen (ein
+schräges Design), schalten Sie **Design mit dem Rahmen drehen** in den
+**Rahmenoptionen** aus.
+
+**Die Stickreihenfolge.** Doppelklicken Sie im Bereich Reihenfolge auf
+die Nummer eines Objekts und geben Sie seine neue Stelle ein. Beim Ziehen
+rollt die Liste an ihrem oberen und unteren Rand.
+
+**Kleinere Änderungen.** Die Warnungen in der Statusleiste öffnen den
+Bereich Designinfo bei seinen Warnungen. Unter Linux mit Wayland
+funktioniert das endlose Verschieben: Der Zeiger bleibt am Rand der
+Arbeitsfläche stehen, und die Ansicht bewegt sich mit der Maus weiter.
+
 ## Version 0.8.2
 
 **Skizzen, die ganz bleiben.** Eine Änderung, die die Bedingungen einer

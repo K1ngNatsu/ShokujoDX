@@ -60,6 +60,9 @@ Los cambios se aplican enseguida y se conservan para el siguiente inicio.
 - **Remodelar**: **Mostrar los manejadores de todos los nodos** (si no,
   solo el nodo seleccionado muestra sus manejadores).
 - **Acercar y alejar por**: el paso de zoom de Acercar y Alejar.
+- **Campos numéricos**: con **La rueda del ratón cambia el valor**
+  (activado al principio), la rueda del ratón sobre un campo numérico o
+  un control deslizante cambia su valor un paso por cada muesca.
 
 ## Colores de pantalla
 

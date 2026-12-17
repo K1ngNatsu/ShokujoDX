@@ -37,9 +37,17 @@ setting, the stitches change at once.
 ## Object Properties
 
 Select an object to see its settings in the **Object Properties** panel.
-Select more objects of one kind to change them all. Each setting has a
-word next to it that tells what the value means, for example "dense" or
-"long". Put the pointer on the name of a setting to see what it does.
+Each setting has a word next to it that tells what the value means, for
+example "dense" or "long". Put the pointer on the name of a setting to
+see what it does.
+
+Select more objects to change them all. **Stitch settings** shows the
+settings of the first object of a kind (runs, satin columns, fills or
+appliqués), and a change goes to all the selected objects of that kind.
+Each object keeps its other settings and its places (for example the
+center of a radial fill). With objects of more kinds, **Settings of**
+selects the kind. **Stitch type** makes the selected objects again as
+fills, satin columns or outlines.
 
 - **Thread**: the thread of the object.
 - **Position and size**: the place, the width and the height, with

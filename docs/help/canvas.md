@@ -14,7 +14,9 @@ back of the machine.
 - Turn the mouse wheel to zoom at the pointer.
 - Drag with the middle or the right mouse button to move the view.
   At an edge of the canvas the pointer goes to the other side, so the
-  view keeps moving (**Endless pan** in Options).
+  view keeps moving (**Endless pan** in Options). On Linux with Wayland
+  the pointer stops at the edge, and the view keeps moving with the
+  mouse.
 - Double-click the mouse wheel, or push **Home**, to see the hoop and all
   the design (**View > Zoom Extents**).
 - **+** and **-** zoom in and out (**View > Zoom In**, **Zoom Out**).

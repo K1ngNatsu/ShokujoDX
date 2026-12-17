@@ -109,7 +109,9 @@ tab to show it again.
 - **Language**: English, Deutsch, Español or 日本語. The help topics are
   in the same language (a topic with no translation is in English). In
   all number fields you can type a decimal point or a decimal comma
-  (`0.4` or `0,4`).
+  (`0.4` or `0,4`). Turn the mouse wheel on a number field or a slider
+  to change its value by one step (**Shift**: smaller steps; **Options >
+  Number fields** turns it off).
 
 See [Options](options) for all the settings.
 

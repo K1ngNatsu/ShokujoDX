@@ -56,6 +56,9 @@ sets all options back.
 - **Reshape**: **Show the handles of all nodes** (else only the selected
   node shows its handles).
 - **Zoom in and out by**: the zoom step of Zoom in and Zoom out.
+- **Number fields**: with **Mouse wheel changes the value** (on at the
+  start), the mouse wheel on a number field or a slider changes its value
+  by one step for each notch.
 
 ## Display colors
 

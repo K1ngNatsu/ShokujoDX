@@ -60,7 +60,7 @@ fn slider(
                     }
                 },
             );
-            if !resp.dragged() {
+            if !crate::number_field::dragging(&resp) {
                 st.doc.end_merge();
             }
         }

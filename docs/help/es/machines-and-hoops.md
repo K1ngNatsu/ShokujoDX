@@ -57,8 +57,8 @@ agujas. Cada una tiene su formato de archivo, su campo de bordado más
 grande y los tamaños de bastidor estándar que caben en él, de los datos
 públicos del fabricante. Algunos valores no están confirmados (por
 ejemplo la velocidad, o el lado de un bastidor en la máquina): consulte
-el manual de su máquina, y gire el bastidor si su máquina lo sujeta al
-revés.
+el manual de su máquina, y use **Girar diseño** si su máquina sujeta el
+bastidor al revés.
 
 Cuando su máquina no está en la lista, use una máquina **genérica** de su
 formato de archivo (PES, JEF, VP3, EXP o DST), o añada su propia máquina:
@@ -140,10 +140,13 @@ del bastidor va de izquierda a derecha en la máquina.
 - **Girar diseño** gira todo el diseño 90° en sentido horario dentro del
   bastidor.
 - **Girar bastidor a la izquierda** y **Girar bastidor a la derecha** giran
-  el bastidor 15°, para que quepa un diseño inclinado. El archivo de
-  máquina gira de vuelta las puntadas, así el diseño se borda como lo ve.
+  el bastidor 15°. El diseño gira con el bastidor y conserva su posición
+  en él, así que el archivo de máquina no cambia. La imagen detrás del
+  diseño no gira.
 - **Opciones de bastidor > Ángulo del bastidor** define el ángulo como un
-  número.
+  número. Desactive **Girar el diseño con el bastidor** para girar solo
+  el bastidor, para que quepa un diseño inclinado: entonces el archivo de
+  máquina gira de vuelta las puntadas, así el diseño se borda como lo ve.
 
 ## Mis bastidores
 

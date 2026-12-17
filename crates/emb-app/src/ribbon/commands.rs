@@ -1776,14 +1776,14 @@ impl Cmd {
                 g(ph::ARROW_COUNTER_CLOCKWISE),
                 tr("Turn Hoop Left"),
                 tr(
-                    "Turn the hoop 15° counterclockwise, to fit a design on a slant. The machine file turns the stitches back.",
+                    "Turn the hoop 15° counterclockwise. The design turns with it (in Hoop Options, the hoop can turn alone to fit a design on a slant).",
                 ),
             ),
             Cmd::TurnHoopRight => (
                 g(ph::ARROW_CLOCKWISE),
                 tr("Turn Hoop Right"),
                 tr(
-                    "Turn the hoop 15° clockwise, to fit a design on a slant. The machine file turns the stitches back.",
+                    "Turn the hoop 15° clockwise. The design turns with it (in Hoop Options, the hoop can turn alone to fit a design on a slant).",
                 ),
             ),
             Cmd::HoopOptions => (

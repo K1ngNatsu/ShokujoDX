@@ -116,7 +116,10 @@ klicken Sie auf einen Tab, um es wieder zu zeigen.
 - **Sprache**: English, Deutsch, Español oder 日本語. Die Hilfethemen sind
   in derselben Sprache (ein Thema ohne Übersetzung ist auf Englisch). In
   alle Zahlenfelder können Sie einen Dezimalpunkt oder ein Dezimalkomma
-  eingeben (`0.4` oder `0,4`).
+  eingeben (`0.4` oder `0,4`). Drehen Sie das Mausrad über einem
+  Zahlenfeld oder Schieberegler, um den Wert um einen Schritt zu ändern
+  (**Umschalt**: kleinere Schritte; **Optionen > Zahlenfelder** schaltet
+  es aus).
 
 Siehe [Optionen](options) für alle Einstellungen.
 

@@ -58,7 +58,9 @@ El panel **Información del diseño** muestra los números del diseño:
 - los colores en orden de bordado, con el hilo de cada uno.
 
 Debajo de los números están las **Advertencias**. Haga clic en una
-advertencia para seleccionar el objeto. El programa avisa de:
+advertencia para seleccionar el objeto. Las advertencias de la barra de
+estado, en la parte inferior de la ventana, abren este panel en sus
+advertencias. El programa avisa de:
 
 - puntadas fuera del campo del bastidor, o fuera del margen de seguridad;
 - puntadas más cortas que la puntada más corta (el hilo se rompe);

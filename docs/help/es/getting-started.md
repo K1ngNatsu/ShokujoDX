@@ -114,7 +114,9 @@ más espacio; haga clic en una pestaña para mostrarla de nuevo.
 - **Idioma**: English, Deutsch, Español o 日本語. Los temas de ayuda están
   en el mismo idioma (un tema sin traducción está en inglés). En todos
   los campos numéricos puede escribir un punto o una coma decimal
-  (`0.4` o `0,4`).
+  (`0.4` o `0,4`). Gire la rueda del ratón sobre un campo numérico o un
+  control deslizante para cambiar su valor un paso (**Mayús**: pasos más
+  pequeños; **Opciones > Campos numéricos** lo desactiva).
 
 Vea [Opciones](options) para todos los ajustes.
 

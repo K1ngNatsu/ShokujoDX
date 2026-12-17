@@ -55,8 +55,8 @@ Husqvarna Viking, Pfaff, Singer, Bernina and bernette, and multi-needle
 machines. Each has its file format, its largest embroidery field and the
 standard hoop sizes that fit in it, from the public data of the maker.
 Some values are not confirmed (for example the speed, or the side of a
-hoop on the machine): check the manual of your machine, and turn the hoop
-if your machine holds it the other way.
+hoop on the machine): check the manual of your machine, and use
+**Rotate Design** if your machine holds the hoop the other way.
 
 When your machine is not in the list, use a **Generic** machine for its
 file format (PES, JEF, VP3, EXP or DST), or add your own machine:
@@ -135,10 +135,13 @@ from left to right on the machine.
 ## Turn the design or the hoop
 
 - **Rotate Design** turns all of the design 90° clockwise in the hoop.
-- **Turn Hoop Left** and **Turn Hoop Right** turn the hoop 15°, to fit a
-  design on a slant. The machine file turns the stitches back, so the
-  design sews as you see it.
-- **Hoop Options > Hoop angle** sets the angle as a number.
+- **Turn Hoop Left** and **Turn Hoop Right** turn the hoop 15°. The
+  design turns with the hoop and keeps its place in it, so the machine
+  file does not change. The picture behind the design does not turn.
+- **Hoop Options > Hoop angle** sets the angle as a number. Clear **Turn
+  the design with the hoop** to turn the hoop alone, to fit a design on a
+  slant: then the machine file turns the stitches back, so the design
+  sews as you see it.
 
 ## My hoops
 

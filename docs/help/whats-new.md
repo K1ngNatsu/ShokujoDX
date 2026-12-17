@@ -20,6 +20,31 @@ each part that the columns do not cover and that a circle of 1.5 mm
 fits in gets its own column. To close the holes of lettering that you
 made before, select it and click **Lettering > Make Letters Again**.
 
+**Edit several objects at once.** With more objects selected, Object
+Properties shows the stitch settings of the first object of a kind, and
+a change goes to all the selected objects of that kind. Each object
+keeps its other settings. **Stitch type** makes the selected objects
+again as fills, satin columns or outlines.
+
+**The mouse wheel on number fields.** Turn the wheel on a number field
+or a slider to change it by one step (**Shift**: smaller steps). A scroll
+of a panel goes on over the fields. **Options > Number fields** turns it
+off.
+
+**The design turns with the hoop.** **Turn Hoop Left** and **Turn Hoop
+Right** turn the design with the hoop, and the machine file stays the
+same. To turn the hoop alone (a design on a slant), clear **Turn the
+design with the hoop** in **Hoop Options**.
+
+**The sew order.** Double-click the number of an object in the Sequence
+panel and type its new place. During a drag, the list scrolls at its top
+and bottom edges.
+
+**Smaller changes.** The warnings in the status bar open the Design info
+panel at its warnings. On Linux with Wayland, the endless pan works: the
+pointer stops at the edge of the canvas, and the view keeps moving with
+the mouse.
+
 ## Version 0.8.2
 
 **Sketches that stay whole.** A change that the constraints of a sketch

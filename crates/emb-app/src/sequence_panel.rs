@@ -5,7 +5,10 @@
 //! - Click selects; Ctrl+click adds or removes; Shift+click selects a range.
 //!   Click a block header to select the full block.
 //! - Drag rows or block headers to change the sew order. A line shows where
-//!   they will go. A drag of a selected row moves the full selection.
+//!   they will go. A drag of a selected row moves the full selection. Near
+//!   the top or the bottom edge, the list scrolls ([`edge_speed`]).
+//! - A double-click on the number of a row lets the user type a new place
+//!   in the sew order (the testers of 2026-12-17: large designs).
 //! - The toolbar shows the color-change count and offers to remove the
 //!   avoidable ones without changing what is on top of what.
 //!
@@ -27,6 +30,59 @@ const THUMB: f32 = 28.0;
 /// The objects that a drag moves, in sew order.
 #[derive(Debug, Clone)]
 struct DragPayload(Vec<ObjectId>);
+
+/// The number of a row that the user types: a new place in the sew order.
+#[derive(Debug, Clone)]
+pub struct PlaceEdit {
+    /// The object of the row.
+    pub id: ObjectId,
+    text: String,
+    /// The field shows for the first time: it takes the keys, with all of
+    /// its text selected.
+    fresh: bool,
+}
+
+/// The id of the field of [`PlaceEdit`] (one at a time).
+fn place_field_id() -> egui::Id {
+    egui::Id::new("seq_place_edit")
+}
+
+/// The scroll speed of the list during a drag, in points per s, with the
+/// pointer at `y`: positive toward the top. Near an edge of the visible
+/// part `view`, faster past the edge.
+fn edge_speed(view: Rect, y: f32) -> f32 {
+    const ZONE: f32 = 36.0;
+    const SPEED: f32 = 600.0;
+    let zone = ZONE.min(view.height() / 4.0).max(1.0);
+    if y < view.top() + zone {
+        SPEED * ((view.top() + zone - y) / zone).min(5.0)
+    } else if y > view.bottom() - zone {
+        -SPEED * ((y - (view.bottom() - zone)) / zone).min(5.0)
+    } else {
+        0.0
+    }
+}
+
+/// During a drag of rows, scrolls the list when the pointer is near its top
+/// or bottom edge. In the scroll area.
+fn edge_scroll(ui: &egui::Ui) {
+    if egui::DragAndDrop::payload::<DragPayload>(ui.ctx()).is_none() {
+        return;
+    }
+    let Some(pos) = ui.ctx().pointer_latest_pos() else {
+        return;
+    };
+    let view = ui.clip_rect();
+    if pos.x < view.left() || pos.x > view.right() {
+        return;
+    }
+    let speed = edge_speed(view, pos.y);
+    if speed != 0.0 {
+        let dt = ui.input(|i| i.stable_dt).min(0.05);
+        ui.scroll_with_delta_animation(Vec2::new(0.0, speed * dt), egui::style::ScrollAnimation::none());
+        ui.ctx().request_repaint();
+    }
+}
 
 /// A place where a drop can go: the drop goes before `before` (or at the end
 /// if `None`) when the pointer is above `y_mid`.
@@ -61,14 +117,20 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     let index: std::collections::HashMap<ObjectId, usize> =
         design.objects().iter().enumerate().map(|(i, o)| (o.id, i)).collect();
     let scroll = egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+        edge_scroll(ui);
         ui.spacing_mut().item_spacing.y = 2.0;
         let width = ui.available_width();
+        let scroll_to = st.seq_scroll_to;
         for (bi, (thread_id, ids)) in blocks.iter().enumerate() {
             let first = ids[0];
             let collapsed = st.seq_collapsed.contains(&first);
             // A header or a row out of view takes its space only: a large
             // design has thousands of rows.
             let (_, header) = ui.allocate_space(Vec2::new(width, HEADER_H));
+            if collapsed && scroll_to.is_some_and(|t| ids.contains(&t)) {
+                ui.scroll_to_rect(header, Some(egui::Align::Center));
+                st.seq_scroll_to = None;
+            }
             if ui.is_rect_visible(header) {
                 // Other blocks with the same thread: a hint that a merge is possible.
                 let same_thread: Vec<usize> = thread_blocks[thread_id]
@@ -93,6 +155,10 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
             if !collapsed {
                 for id in ids {
                     let (_, row) = ui.allocate_space(Vec2::new(width, ROW_H));
+                    if scroll_to == Some(*id) {
+                        ui.scroll_to_rect(row, Some(egui::Align::Center));
+                        st.seq_scroll_to = None;
+                    }
                     if ui.is_rect_visible(row)
                         && let Some(&i) = index.get(id)
                         && object_row(ui, st, &design, row, &design.objects()[i], i)
@@ -116,6 +182,10 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         });
     });
     st.hovered = hovered_now;
+    // A typed number whose row went out of view (a scroll) is not used.
+    if st.seq_place.as_ref().is_some_and(|e| !e.fresh) && !ui.memory(|m| m.has_focus(place_field_id())) {
+        st.seq_place = None;
+    }
 
     handle_drop(ui, st, scroll.inner_rect, &slots);
 }
@@ -376,8 +446,8 @@ fn object_row(
 ) -> bool {
     let resp = ui.interact(rect, ui.id().with(("seq_row", obj.id)), Sense::click_and_drag());
     let selected = st.selection.contains(obj.id);
-    let v = ui.visuals();
-    let p = ui.painter();
+    let v = ui.visuals().clone();
+    let p = ui.painter().clone();
     if selected {
         p.rect_filled(rect, 3.0, v.selection.bg_fill);
     } else if resp.hovered() {
@@ -392,22 +462,44 @@ fn object_row(
         Vec2::splat(THUMB),
     );
     p.rect_filled(thumb, 3.0, v.extreme_bg_color);
-    paint_thumbnail(p, thumb.shrink(3.0), obj, color);
+    paint_thumbnail(&p, thumb.shrink(3.0), obj, color);
 
     let text_color = if selected {
         v.selection.stroke.color
     } else {
         v.text_color()
     };
+    // The number of the row: a double-click on it types a new place.
+    let font = FontId::proportional(13.0);
+    let line_y = rect.center().y - 7.0;
+    let number = format!("#{}", index + 1);
+    let number_w = ui.fonts_mut(|f| f.layout_no_wrap(number.clone(), font.clone(), text_color).size().x);
+    let number_rect = Rect::from_min_max(
+        Pos2::new(thumb.right() + 4.0, line_y - 9.0),
+        Pos2::new(thumb.right() + 12.0 + number_w, line_y + 9.0),
+    );
+    let editing = st.seq_place.as_ref().is_some_and(|e| e.id == obj.id);
+    let name_x = if editing {
+        let field = Rect::from_min_size(number_rect.min, Vec2::new(number_rect.width().max(56.0), 18.0));
+        place_field(ui, st, design, field);
+        field.right() + 6.0
+    } else {
+        p.text(
+            Pos2::new(thumb.right() + 8.0, line_y),
+            Align2::LEFT_CENTER,
+            &number,
+            font.clone(),
+            text_color,
+        );
+        let tip = ui.interact(number_rect, ui.id().with(("seq_number", obj.id)), Sense::hover());
+        tip.on_hover_text(tr("Double-click the number to type a new place in the sew order."));
+        number_rect.right() + 4.0
+    };
     p.text(
-        Pos2::new(thumb.right() + 8.0, rect.center().y - 7.0),
+        Pos2::new(name_x, line_y),
         Align2::LEFT_CENTER,
-        format!(
-            "#{}  {}",
-            index + 1,
-            obj.name.clone().unwrap_or_else(|| tr(obj.type_name()).to_string())
-        ),
-        FontId::proportional(13.0),
+        obj.name.clone().unwrap_or_else(|| tr(obj.type_name()).to_string()),
+        font,
         text_color,
     );
     p.text(
@@ -447,6 +539,13 @@ fn object_row(
     if resp.clicked() && !on_eye {
         click_select(ui, st, design, &[obj.id]);
     }
+    if resp.double_clicked() && resp.interact_pointer_pos().is_some_and(|p| number_rect.contains(p)) {
+        st.seq_place = Some(PlaceEdit {
+            id: obj.id,
+            text: (index + 1).to_string(),
+            fresh: true,
+        });
+    }
     if !on_eye {
         start_drag(st, design, &[obj.id], &resp);
     }
@@ -455,6 +554,56 @@ fn object_row(
     }
     resp.context_menu(|ui| crate::commands::object_menu(ui, st));
     resp.hovered()
+}
+
+/// The field of a typed number of a row ([`PlaceEdit`]) in `at`. Enter
+/// (or a click out of the field) moves the object, Escape does not.
+fn place_field(ui: &mut egui::Ui, st: &mut AppState, design: &Design, at: Rect) {
+    let Some(edit) = st.seq_place.as_mut() else { return };
+    let id = place_field_id();
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(at));
+    let out = egui::TextEdit::singleline(&mut edit.text)
+        .id(id)
+        .desired_width(at.width() - 4.0)
+        .font(FontId::proportional(13.0))
+        .margin(Vec2::new(2.0, 0.0))
+        .hint_text(tr("Place in the sew order"))
+        .show(&mut child);
+    if edit.fresh {
+        edit.fresh = false;
+        out.response.request_focus();
+        let mut state = out.state;
+        state
+            .cursor
+            .set_char_range(Some(egui::text::CCursorRange::select_all(&out.galley)));
+        state.store(ui.ctx(), id);
+        return;
+    }
+    if out.response.lost_focus() {
+        let edit = st.seq_place.take().expect("the edit");
+        if !ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            move_to_place(st, design, edit.id, &edit.text);
+        }
+    }
+}
+
+/// Moves the object of a row (with the selection, if the row is selected)
+/// to the typed place `text` (from 1) in the sew order.
+fn move_to_place(st: &mut AppState, design: &Design, id: ObjectId, text: &str) {
+    let n = design.objects().len();
+    let Some(v) = crate::workspace::parse_field(text, true).filter(|v| v.is_finite()) else {
+        st.message = tr("Type a number: the new place in the sew order.").to_string();
+        return;
+    };
+    let place = (v.round().max(1.0) as usize).min(n.max(1));
+    let ids = if st.selection.contains(id) {
+        st.selection.in_sew_order(design)
+    } else {
+        vec![id]
+    };
+    st.resequence(tr("Change sew order"), |d| d.move_objects_to_place(&ids, place - 1));
+    st.selection.set_all(ids.iter().copied());
+    st.seq_scroll_to = ids.first().copied();
 }
 
 /// A short description of the stitch settings and machine functions, for
@@ -809,6 +958,134 @@ mod tests {
         assert_eq!(st.doc.undo_label(), Some("Change sew order"));
         st.undo();
         assert_eq!(order(&st), before);
+    }
+
+    fn key(key: egui::Key) -> Event {
+        Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    /// The y of the painted text `text` (a text out of view is not painted).
+    fn text_y(ctx: &egui::Context, st: &mut AppState, size: Vec2, events: Vec<Event>, text: &str) -> Option<f32> {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            egui::CentralPanel::default().show(ui, |ui| show(ui, st));
+        });
+        out.textures_delta.clear();
+        out.shapes.iter().find_map(|s| match &s.shape {
+            egui::Shape::Text(t) if t.galley.text() == text => Some(t.pos.y),
+            _ => None,
+        })
+    }
+
+    /// A double-click on the number of a row and a typed place move the
+    /// object; Escape does not (the testers of 2026-12-17).
+    #[test]
+    fn a_typed_number_moves_the_row() {
+        let mut st = state();
+        let ctx = egui::Context::default();
+        let order = |st: &AppState| st.doc.design().objects().iter().map(|o| o.id).collect::<Vec<_>>();
+        let before = order(&st);
+        let last = *before.last().unwrap();
+        frame(&ctx, &mut st, vec![]);
+        let y = find_row(&ctx, &mut st, last);
+        let n = before.len();
+        let screen = Vec2::new(420.0, 900.0);
+        let number_y = text_y(&ctx, &mut st, screen, vec![], &format!("#{n}")).expect("the number of the row");
+        assert!(number_y > y, "{number_y} {y}");
+        let at = Pos2::new(70.0, number_y + 7.0);
+        let click = |st: &mut AppState| {
+            frame(&ctx, st, vec![Event::PointerMoved(at), button(at, true)]);
+            frame(&ctx, st, vec![button(at, false)]);
+        };
+        // Escape: no change.
+        click(&mut st);
+        click(&mut st);
+        assert!(st.seq_place.is_some(), "the double-click opens the field");
+        frame(&ctx, &mut st, vec![]);
+        frame(&ctx, &mut st, vec![Event::Text("1".into())]);
+        frame(&ctx, &mut st, vec![key(egui::Key::Escape)]);
+        frame(&ctx, &mut st, vec![]);
+        assert!(st.seq_place.is_none());
+        assert_eq!(order(&st), before);
+        // Enter: the object sews first, as one undo step. (Wait first: two
+        // double-clicks at once are a triple click.)
+        for _ in 0..30 {
+            frame(&ctx, &mut st, vec![]);
+        }
+        let undo_steps = st.doc.undo_len();
+        click(&mut st);
+        click(&mut st);
+        frame(&ctx, &mut st, vec![]);
+        frame(&ctx, &mut st, vec![Event::Text("1".into())]);
+        frame(&ctx, &mut st, vec![key(egui::Key::Enter)]);
+        frame(&ctx, &mut st, vec![]);
+        let after = order(&st);
+        assert_eq!(after[0], last, "{after:?}");
+        assert_eq!(&after[1..], &before[..n - 1]);
+        assert_eq!(st.doc.undo_len(), undo_steps + 1);
+        assert_eq!(st.selection.single(), Some(last), "the moved object is selected");
+    }
+
+    #[test]
+    fn the_list_scrolls_near_its_edges() {
+        let view = Rect::from_min_max(Pos2::new(0.0, 100.0), Pos2::new(200.0, 500.0));
+        assert!(edge_speed(view, 105.0) > 0.0, "near the top: toward the top");
+        assert_eq!(edge_speed(view, 300.0), 0.0);
+        assert!(edge_speed(view, 495.0) < 0.0, "near the bottom: toward the bottom");
+        assert!(edge_speed(view, 40.0) > edge_speed(view, 105.0), "faster past the edge");
+        assert_eq!(edge_speed(view, -1000.0), edge_speed(view, -2000.0), "to a limit");
+    }
+
+    /// A drag of a row to the bottom edge of a short panel scrolls the list,
+    /// so a row can go to the end of a long design (the testers of
+    /// 2026-12-17).
+    #[test]
+    fn a_drag_at_the_edge_scrolls_the_list() {
+        let mut st = state();
+        let ctx = egui::Context::default();
+        let screen = Vec2::new(420.0, 220.0);
+        let n = st.doc.design().objects().len();
+        let last = format!("#{n}");
+        text_y(&ctx, &mut st, screen, vec![], &last);
+        assert_eq!(
+            text_y(&ctx, &mut st, screen, vec![], &last),
+            None,
+            "the last row is out of view"
+        );
+        let first = text_y(&ctx, &mut st, screen, vec![], "#1").expect("the first row");
+        let start = Pos2::new(200.0, first + 7.0);
+        text_y(
+            &ctx,
+            &mut st,
+            screen,
+            vec![Event::PointerMoved(start), button(start, true)],
+            &last,
+        );
+        let mut y = start.y;
+        let bottom = screen.y + 10.0;
+        let mut seen = None;
+        for _ in 0..40 {
+            y = (y + 20.0).min(bottom);
+            seen = text_y(
+                &ctx,
+                &mut st,
+                screen,
+                vec![Event::PointerMoved(Pos2::new(200.0, y))],
+                &last,
+            );
+        }
+        assert!(seen.is_some(), "the list scrolled to the last row");
+        text_y(&ctx, &mut st, screen, vec![button(Pos2::new(200.0, y), false)], &last);
     }
 
     /// Merge Colors shows the color changes that it removes, and removes

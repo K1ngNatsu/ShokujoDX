@@ -277,6 +277,31 @@ impl Design {
         changed
     }
 
+    /// Sets the hoop angle to `angle_deg`. With `with_design`, the objects
+    /// and the start and end points in design coordinates turn with the
+    /// hoop about its center, so the design keeps its place in the hoop and
+    /// the machine file does not change (ADR 0243; the owner's request of
+    /// 2026-12-17). Without it, only the hoop turns: the machine file turns
+    /// the stitches back, to sew a design on a slant (ADR 0032).
+    pub fn turn_hoop(&mut self, angle_deg: f64, with_design: bool) {
+        let delta = angle_deg - self.hoop.angle_deg;
+        self.hoop.angle_deg = angle_deg;
+        if !with_design || delta == 0.0 {
+            return;
+        }
+        let t = rotate_about(self.hoop.center, delta);
+        let ids: Vec<ObjectId> = self.objects.iter().map(|o| o.id).collect();
+        self.transform_objects(&ids, &t);
+        for anchor in [&mut self.start_end.start, &mut self.start_end.end]
+            .into_iter()
+            .flatten()
+        {
+            if let crate::Anchor::Point { point } = anchor {
+                *point = t.apply(*point);
+            }
+        }
+    }
+
     /// Adds a copy of `obj` at the end of the sew order with a new id. The
     /// thread must be in the palette; see [`Design::paste_objects`] for objects
     /// from another design.
@@ -377,6 +402,62 @@ mod tests {
 
     use super::*;
     use crate::{FillParams, Rgb, ThreadId};
+
+    /// The design turns with the hoop: the machine coordinates do not
+    /// change. Without it, only the hoop turns (ADR 0243).
+    #[test]
+    fn the_design_turns_with_the_hoop() {
+        let mut d = Design::new("t");
+        d.hoop.center = Point::new(5.0, -3.0);
+        let id = d.add_object(
+            ThreadId(0),
+            ObjectKind::Fill {
+                outer: Path::rect(BBox::new(Point::new(0.0, 0.0), Point::new(30.0, 10.0))),
+                holes: Vec::new(),
+                params: FillParams::default(),
+            },
+        );
+        d.start_end.start = Some(crate::Anchor::Point {
+            point: Point::new(1.0, 1.0),
+        });
+        let machine = |d: &Design| -> Vec<Point> {
+            let t = d.output_transform();
+            let mut v: Vec<Point> = d
+                .object(id)
+                .unwrap()
+                .kind
+                .paths()
+                .flat_map(|p| p.points())
+                .map(|p| t.apply(p))
+                .collect();
+            if let Some(crate::Anchor::Point { point }) = d.start_end.start {
+                v.push(t.apply(point));
+            }
+            v
+        };
+        let fill_angle = |d: &Design| match &d.object(id).unwrap().kind {
+            ObjectKind::Fill { params, .. } => params.angle_deg,
+            _ => panic!(),
+        };
+        let before = machine(&d);
+        let angle = fill_angle(&d);
+        d.turn_hoop(30.0, true);
+        assert_eq!(d.hoop.angle_deg, 30.0);
+        for (a, b) in before.iter().zip(machine(&d)) {
+            assert!(a.distance(b) < 1e-9, "{a:?} {b:?}");
+        }
+        let turned = (fill_angle(&d) - angle - 30.0).rem_euclid(180.0);
+        assert!(turned.min(180.0 - turned) < 1e-9, "the stitches turn too: {turned}");
+        d.turn_hoop(-45.0, true);
+        for (a, b) in before.iter().zip(machine(&d)) {
+            assert!(a.distance(b) < 1e-9, "{a:?} {b:?}");
+        }
+        // Only the hoop: the design turns in the machine file.
+        let in_view = d.object(id).unwrap().control_bbox();
+        d.turn_hoop(0.0, false);
+        assert_eq!(d.object(id).unwrap().control_bbox(), in_view, "the objects stay");
+        assert!(before.iter().zip(machine(&d)).any(|(a, b)| a.distance(b) > 1.0));
+    }
 
     #[test]
     fn a_direction_line_moves_and_mirrors_with_its_fill() {

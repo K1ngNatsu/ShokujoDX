@@ -64,7 +64,7 @@ fn param_slider(
                     }
                 },
             );
-            if !resp.dragged() {
+            if !crate::number_field::dragging(&resp) {
                 // A click or a key press is one step of its own.
                 st.doc.end_merge();
             }
@@ -185,8 +185,9 @@ fn object_properties(ui: &mut egui::Ui, st: &mut AppState) {
         ui.separator();
         crate::functions::section(ui, st);
         ui.separator();
+        crate::multi_props::section(ui, st, &ids);
+        ui.separator();
         group_members(ui, st, &ids);
-        ui.weak(tr("Select one object to edit its stitch settings."));
         return;
     }
     let Some(id) = st.selection.single() else {
@@ -215,7 +216,24 @@ fn object_properties(ui: &mut egui::Ui, st: &mut AppState) {
     ui.separator();
     transform_section(ui, st, &[id]);
     ui.separator();
+    crate::multi_props::stitch_type_row(ui, st);
+    stitch_settings(ui, st, id, &obj);
+    crate::sketch::made_from_sketch_ui(ui, st, id);
 
+    ui.separator();
+    ui.weak(crate::i18n::fill(
+        "Object id {}, revision {}",
+        &[&obj.id.0, &obj.revision],
+    ))
+    .on_hover_text(tr(
+        "The stitch cache key is (id, revision). Undo restores the old revision.",
+    ));
+}
+
+/// The stitch settings of the object `id` (`obj`): the settings of its
+/// kind. For several objects, `multi_props` gives the changes to the
+/// others.
+pub(crate) fn stitch_settings(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, obj: &emb_model::DesignObject) {
     match &obj.kind {
         ObjectKind::Lettering(l) => crate::lettering::properties(ui, st, id, l),
         ObjectKind::Running { params, .. } => {
@@ -301,16 +319,6 @@ fn object_properties(ui: &mut egui::Ui, st: &mut AppState) {
         ObjectKind::Bling(b) => crate::bling::properties(ui, st, id, b),
         ObjectKind::Sketch(s) => crate::sketch::properties(ui, st, id, s),
     }
-    crate::sketch::made_from_sketch_ui(ui, st, id);
-
-    ui.separator();
-    ui.weak(crate::i18n::fill(
-        "Object id {}, revision {}",
-        &[&obj.id.0, &obj.revision],
-    ))
-    .on_hover_text(tr(
-        "The stitch cache key is (id, revision). Undo restores the old revision.",
-    ));
 }
 
 fn underlay_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current: &Underlay) {
@@ -420,7 +428,7 @@ fn ripple_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, r: &emb_mo
         let resp = ui.add(crate::workspace::slider(&mut lines, 1..=100).clamping(egui::SliderClamping::Edits));
         if resp.changed() {
             edit_ripple(st, id, "lines", "Change ripple lines", &|r| r.lines = lines);
-            if !resp.dragged() {
+            if !crate::number_field::dragging(&resp) {
                 st.doc.end_merge();
             }
         }
@@ -440,7 +448,7 @@ fn ripple_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, r: &emb_mo
         );
         if resp.changed() {
             edit_ripple(st, id, "end", "Change ripple size", &|r| r.end_percent = end);
-            if !resp.dragged() {
+            if !crate::number_field::dragging(&resp) {
                 st.doc.end_merge();
             }
         }
@@ -629,7 +637,7 @@ fn count_slider(
                     }
                 },
             );
-            if !resp.dragged() {
+            if !crate::number_field::dragging(&resp) {
                 st.doc.end_merge();
             }
         }
@@ -1383,7 +1391,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
                         }
                     },
                 );
-                if !resp.dragged() {
+                if !crate::number_field::dragging(&resp) {
                     st.doc.end_merge();
                 }
             }
@@ -1417,7 +1425,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
                             params.angle_deg = angle;
                         }
                     });
-                if !resp.dragged() {
+                if !crate::number_field::dragging(&resp) {
                     st.doc.end_merge();
                 }
             }
@@ -1873,7 +1881,7 @@ fn split_pattern_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current:
                     }
                 },
             );
-            if !resp.dragged() {
+            if !crate::number_field::dragging(&resp) {
                 st.doc.end_merge();
             }
         }
@@ -1934,7 +1942,7 @@ fn stamps_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &FillPa
                             }
                         },
                     );
-                    if !resp.dragged() {
+                    if !crate::number_field::dragging(&resp) {
                         st.doc.end_merge();
                     }
                 }
@@ -2103,7 +2111,7 @@ fn fill_slider(
                     }
                 },
             );
-            if !resp.dragged() {
+            if !crate::number_field::dragging(&resp) {
                 st.doc.end_merge();
             }
         }
@@ -2138,7 +2146,7 @@ fn lean_slider(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, value: f64) {
                         }
                     }
                 });
-            if !resp.dragged() {
+            if !crate::number_field::dragging(&resp) {
                 st.doc.end_merge();
             }
         }
@@ -2177,7 +2185,7 @@ fn fill_free_slider(
                     }
                 },
             );
-            if !resp.dragged() {
+            if !crate::number_field::dragging(&resp) {
                 st.doc.end_merge();
             }
         }

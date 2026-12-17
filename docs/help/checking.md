@@ -57,7 +57,8 @@ The **Design Info** panel shows the numbers of the design:
 - the colors in sew order, with the thread of each.
 
 Under the numbers are the **Warnings**. Click a warning to select the
-object. The program warns about:
+object. The warnings in the status bar at the bottom of the window open
+this panel at its warnings. The program warns about:
 
 - stitches outside the hoop field, or outside the safety margin;
 - stitches shorter than the shortest stitch (the thread breaks);
