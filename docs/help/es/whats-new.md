@@ -21,14 +21,14 @@ la que cabe un círculo de 1,5 mm tiene su propia columna. Para cerrar
 los agujeros de letras que hizo antes, selecciónelas y haga clic en
 **Letras > Hacer las letras de nuevo**.
 
-**Sin agujeros en algunas letras de las fuentes.** Algunas letras de las
-fuentes tenían partes sin puntadas entre sus columnas, como las letras
-grandes desde formas: el pie de la «a» de Anton y de sus letras con
-acento, la barra en la «@» de Varsity, la punta del «<» de Pacifico, el
-arco del «¶» y un rayo del «¤» de Block Sans y Varsity. Ahora estas
-partes tienen columnas, en estas fuentes de bordado y en las letras con
-fuentes TrueType. El «×» de Block Sans y Varsity se borda con columnas de
-satén, como su «X».
+**Sin agujeros en las letras de las fuentes.** Algunas letras de 75
+fuentes de bordado tenían partes sin puntadas entre sus columnas, como
+las letras grandes desde formas: por ejemplo el pie de la «a» de Anton,
+la «W» de Slab Heavy, la «M» y la «N» de Shrikhand y Zilla Slab, el arco
+del «¶» y un rayo del «¤» de muchas fuentes. Ahora estas partes tienen
+columnas, en las fuentes de bordado del programa y de los paquetes de
+fuentes, y en las letras con fuentes TrueType. Los paquetes de fuentes de
+esta versión tienen las letras nuevas: impórtelos de nuevo.
 
 **Editar varios objetos a la vez.** Con más objetos seleccionados,
 Propiedades del objeto muestra los ajustes de puntada del primer objeto

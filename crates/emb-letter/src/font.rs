@@ -208,13 +208,7 @@ impl Shared {
         let split = self
             .char_of(glyph)
             .map_or(crate::stroke::Split::Off, crate::stroke::Split::for_char);
-        let mut shapes = GlyphShapes::with_split(&self.contours(glyph), self.cap_height, split);
-        // The holes that show get columns (ADR 0245), as in shapes (ADR
-        // 0240). Not for kana and kanji, as the steps of the ends.
-        if !self.char_of(glyph).is_some_and(crate::layout::is_cjk) {
-            shapes.fill_holes(self.cap_height, crate::glyph::HOLE_RADIUS_CAP * self.cap_height);
-        }
-        let s = Arc::new(shapes);
+        let s = Arc::new(GlyphShapes::with_split(&self.contours(glyph), self.cap_height, split));
         if let Ok(mut c) = self.shapes.lock() {
             c.insert(glyph, s.clone());
         }
@@ -1036,12 +1030,12 @@ mod tests {
     }
 
     /// A hole between the columns of a letter of a TrueType font gets a
-    /// column (ADR 0245), as a hole of a shape (ADR 0240): the foot of the
-    /// "a" of Anton under the slanted end of its stem (16.9 mm² at a capital
-    /// height of 25 mm), the crossbar of the "A" in the "@" of Graduate, and
-    /// a spoke of the "¤" of Lato Bold (11.1 mm²), which the stroke finder
-    /// covers only to 23 %: it gets one straight column. The route keeps
-    /// them.
+    /// column after the steps of the ends (ADR 0245), as a hole of a shape
+    /// (ADR 0240): the foot of the "a" of Anton under the slanted end of its
+    /// stem (16.9 mm² at a capital height of 25 mm), the crossbar of the
+    /// "A" in the "@" of Graduate, and a spoke of the "¤" of Lato Bold
+    /// (11.1 mm²), which the stroke finder covers only to 23 %: it gets one
+    /// straight column. The columns of the stroke finder keep the holes.
     #[test]
     fn a_hole_between_the_columns_of_a_letter_gets_a_column() {
         for (family, style, c) in [
@@ -1053,11 +1047,11 @@ mod tests {
             let g = f.glyph(c).unwrap();
             let radius = crate::glyph::HOLE_RADIUS_CAP * f.cap_height;
             let shapes = f.shapes(g);
+            let before = crate::glyph::holes_that_show(&shapes.fills, &shapes.satin_parts(), f.cap_height, radius);
+            assert!(!before.is_empty(), "{family} {c}: the stroke finder leaves a hole");
             let route = f.route(g).unwrap();
-            for (what, parts) in [("columns", shapes.satin_parts()), ("route", route.to_vec())] {
-                let holes = crate::glyph::holes_that_show(&shapes.fills, &parts, f.cap_height, radius);
-                assert!(holes.is_empty(), "{family} {c} {what}: holes {holes:?} (font units)");
-            }
+            let holes = crate::glyph::holes_that_show(&shapes.fills, &route, f.cap_height, radius);
+            assert!(holes.is_empty(), "{family} {c}: holes {holes:?} (font units)");
         }
     }
 
