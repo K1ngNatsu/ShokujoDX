@@ -20,6 +20,15 @@ each part that the columns do not cover and that a circle of 1.5 mm
 fits in gets its own column. To close the holes of lettering that you
 made before, select it and click **Lettering > Make Letters Again**.
 
+**No holes in some letters of fonts.** Some letters of fonts had parts
+with no stitches between their columns, as large lettering from shapes
+had: the foot of the "a" of Anton and of its accented letters, the
+crossbar in the "@" of Varsity, the point of the "<" of Pacifico, the
+bowl of the "¶" and a spoke of the "¤" of Block Sans and Varsity. Now
+these parts get columns, in these embroidery fonts and in lettering in
+TrueType fonts. The "×" of Block Sans and Varsity sews as satin columns,
+as their "X".
+
 **Edit several objects at once.** With more objects selected, Object
 Properties shows the stitch settings of the first object of a kind, and
 a change goes to all the selected objects of that kind. Each object

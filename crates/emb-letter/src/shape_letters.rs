@@ -1312,28 +1312,15 @@ fn columns_in(
     // puts needle points out of the outline (ADR 0217, 0218), as in a
     // font (ADR 0154).
     if tune {
-        crate::tune::round_parts(&mut parts, &fills, DESIGN_CAP_MM);
-        crate::tune::extend_ends(&mut parts, &fills, DESIGN_CAP_MM);
         // The tuning can take the column of a hole away: the holes get
         // columns again (ADR 0240).
-        let satins: Vec<emb_model::SatinGeometry> = parts
-            .iter()
-            .filter_map(|p| match p {
-                ObjectKind::Satin { geometry, .. } => Some(geometry.clone()),
-                _ => None,
-            })
-            .collect();
-        let holes = GlyphShapes::hole_columns(
+        crate::tune::tune_ends(
+            &mut parts,
             &fills,
-            &satins,
             DESIGN_CAP_MM,
             shapes.strokes.max_width * s,
             GAP_RADIUS_MM * DESIGN_CAP_MM / cap.max(1e-9),
         );
-        parts.extend(holes.into_iter().map(|geometry| ObjectKind::Satin {
-            geometry,
-            params: emb_model::SatinParams::default(),
-        }));
     }
     let mut emb = EmbLetter {
         advance_mm: found.advance * u * s,

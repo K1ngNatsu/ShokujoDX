@@ -231,9 +231,11 @@ the roadmap.
   ends can put rail points out of the outline (3 more in Anton on the
   bench of shapes), and a corner that a circle of 1.5 mm does not fit in
   stays open (2.6 mm² at the foot of the Anton "a").
-- The letters of fonts do not get columns for their holes: the "a" of
-  Anton (TrueType) has 16.2 mm² open in its foot. A change for the fonts
-  needs the fonts made again and audited.
+- The embroidery fonts other than Block Sans, Anton, Pacifico and
+  Varsity keep the letters of before ADR 0245: a letter with a hole that
+  shows gets its columns only when the font is converted again with its
+  source font (from the google/fonts repository; take only the letters
+  that the step changes, as ADR 0245 says).
 
 ### Lessons and the Clipart search (the audit of 2026-11-26)
 

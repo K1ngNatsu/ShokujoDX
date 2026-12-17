@@ -568,6 +568,31 @@ fn sides(ring: &[Point], c: Point, u: Point, lo: f64, hi: f64) -> Option<(Vec<Po
     Some((clip(chain(true))?, clip(chain(false))?))
 }
 
+/// The steps of the ends of the columns of a letter (P21 Milestone 6, ADR
+/// 0154): round parts ([`round_parts`]), then ends on to the corners of the
+/// outline ([`extend_ends`]), then columns for the holes that the columns
+/// leave (ADR 0240, ADR 0245): a round part gets one column in place of
+/// more, so the column of a hole can go. A hole gets columns if a circle of
+/// `radius` fits in it; `max_width` is the widest column of the stroke
+/// finder. Returns the number of columns that changed or that came.
+pub fn tune_ends(parts: &mut Vec<ObjectKind>, outline: &Outline, cap: f64, max_width: f64, radius: f64) -> usize {
+    let mut changed = round_parts(parts, outline, cap) + extend_ends(parts, outline, cap);
+    let satins: Vec<emb_model::SatinGeometry> = parts
+        .iter()
+        .filter_map(|p| match p {
+            ObjectKind::Satin { geometry, .. } => Some(geometry.clone()),
+            _ => None,
+        })
+        .collect();
+    let holes = crate::glyph::GlyphShapes::hole_columns(outline, &satins, cap, max_width, radius);
+    changed += holes.len();
+    parts.extend(holes.into_iter().map(|geometry| ObjectKind::Satin {
+        geometry,
+        params: emb_model::SatinParams::default(),
+    }));
+    changed
+}
+
 /// A small round part of the outline (a dot, a comma) whose column does not
 /// cover it gets a column whose rails are the two sides of the part, so the
 /// stitches go to its edge. A part with two or more columns (the stroke

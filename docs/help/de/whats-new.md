@@ -21,6 +21,15 @@ Säulen nicht bedecken und in den ein Kreis von 1,5 mm passt, eine eigene
 Säule. Um die Löcher einer früher gemachten Schrift zu schließen, wählen
 Sie sie und klicken Sie auf **Schrift > Buchstaben neu machen**.
 
+**Keine Löcher in einigen Buchstaben von Schriftarten.** Einige
+Buchstaben von Schriftarten hatten zwischen ihren Säulen Teile ohne
+Stiche, wie große Schrift aus Formen: der Fuß des „a“ von Anton und
+seiner Buchstaben mit Akzent, der Querstrich im „@“ von Varsity, die
+Spitze des „<“ von Pacifico, der Bogen des „¶“ und eine Speiche des „¤“
+von Block Sans und Varsity. Jetzt bekommen diese Teile Säulen, in diesen
+Stickschriften und in Schrift in TrueType-Schriftarten. Das „ד von Block
+Sans und Varsity wird wie ihr „X“ mit Satinsäulen gestickt.
+
 **Mehrere Objekte zugleich bearbeiten.** Bei mehreren ausgewählten
 Objekten zeigt Objekteigenschaften die Sticheinstellungen des ersten
 Objekts einer Art, und eine Änderung gilt für alle ausgewählten Objekte

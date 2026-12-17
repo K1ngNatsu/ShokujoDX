@@ -8,6 +8,15 @@ use crate::stroke::{Strokes, strokes};
 
 /// Satin is used in `Auto` only when the strokes cover this much of the glyph.
 pub const AUTO_MIN_COVERAGE: f64 = 0.85;
+/// A part of a letter of a font that its columns do not cover gets its own
+/// columns if a circle of this radius fits in it, as a part of the capital
+/// height (ADR 0245): 0.75 mm at 25 mm, as a hole of a shape (ADR 0240).
+pub const HOLE_RADIUS_CAP: f64 = 0.03;
+/// The directions that a column across a hole with almost no middle line
+/// can have (ADR 0245): every 22.5 degrees.
+const HOLE_DIRECTIONS: usize = 8;
+/// The share of a hole that its straight column must cover (ADR 0245).
+const HOLE_ALONG_COVER: f64 = 0.9;
 /// In `Auto`, the columns of a text with a typical width up to this (mm,
 /// [`auto_stitches`]) are satin columns, and their stitches longer than
 /// `SATIN_SPLIT_MM` (7 mm) are split. Wider: tatami columns (P20), rows
@@ -503,13 +512,38 @@ fn satin_ring(g: &emb_model::SatinGeometry) -> Vec<Point> {
     a.into_iter().chain(b.into_iter().rev()).collect()
 }
 
+/// The parts of the outline `fills` that the satin columns of `parts` do
+/// not cover and that a circle of radius `radius` fits in, their areas (in
+/// the units of `fills`): the holes that show (ADR 0240, ADR 0245).
+#[cfg(test)]
+pub(crate) fn holes_that_show(
+    fills: &[(Vec<Point>, Vec<Vec<Point>>)],
+    parts: &[ObjectKind],
+    cap_height: f64,
+    radius: f64,
+) -> Vec<f64> {
+    let glyph: Vec<Region> = fills.iter().map(|(o, h)| Region::new(o.clone(), h.clone())).collect();
+    let satins: Vec<emb_model::SatinGeometry> = parts
+        .iter()
+        .filter_map(|p| match p {
+            ObjectKind::Satin { geometry, .. } => Some(geometry.clone()),
+            _ => None,
+        })
+        .collect();
+    region::difference(&glyph, &columns_area(&satins, cap_height))
+        .iter()
+        .filter(|p| !region::offset(std::slice::from_ref(*p), -radius, Join::Miter).is_empty())
+        .map(Region::area)
+        .collect()
+}
+
 /// The area that the columns `satins` cover: the quads between the pairs
 /// across each column, all the same way round (as the letter fault bench
 /// measures it). The ring between the rails is not enough: a column that
 /// crosses itself (the ring of an "8") goes over its crossing two times,
 /// the other way round the second time, so with any fill rule the
 /// crossing is open.
-fn columns_area(satins: &[emb_model::SatinGeometry], cap_height: f64) -> Vec<Region> {
+pub(crate) fn columns_area(satins: &[emb_model::SatinGeometry], cap_height: f64) -> Vec<Region> {
     let step = cap_height / crate::stroke::GRID_CELLS;
     let mut rings = Vec::new();
     for g in satins {
@@ -642,7 +676,27 @@ fn add_missed_strokes(fills: &[(Vec<Point>, Vec<Vec<Point>>)], s: &mut Strokes, 
         );
         for g in grown {
             let rings: Vec<Vec<Point>> = std::iter::once(g.outer).chain(g.holes).collect();
-            let more = strokes(&rings, cap_height);
+            let mut more = strokes(&rings, cap_height);
+            // A hole that is a short wide part (a spoke of a "¤") has almost
+            // no middle line: one straight column along the direction that
+            // covers it best, if it covers almost all of it (ADR 0245; not a
+            // long curved band, whose straight column crosses the columns
+            // round it).
+            if holes.is_some() && more.coverage < 0.5 {
+                let best = (0..HOLE_DIRECTIONS)
+                    .map(|k| {
+                        let a = std::f64::consts::PI * k as f64 / HOLE_DIRECTIONS as f64;
+                        crate::stroke::along(
+                            &rings,
+                            cap_height,
+                            Point::new(emb_geom::math::cos(a), emb_geom::math::sin(a)),
+                        )
+                    })
+                    .max_by(|a, b| a.coverage.total_cmp(&b.coverage));
+                if let Some(best) = best.filter(|b| b.coverage >= HOLE_ALONG_COVER) {
+                    more = best;
+                }
+            }
             if more.coverage >= 0.5 {
                 let min_area = LEFT_MIN_SHARE * g_area(&rings);
                 for satin in more.satins {
