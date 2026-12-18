@@ -73,6 +73,7 @@ tag `v<version>` makes a draft release in CI; the owner publishes it.
 | v0.8.0 | 2026-12-11 | P24 (the reports of 2026-12-09: the 3D view shows the sew-out, Convert to Satin with more columns, Recognize Objects for machine files, the File Changed question) with its audit; the work after it with its audit: Border Trace and closed borders (ADR 0192), the picture tools on logos (small text as lettering, sharp edges, round corners, the fabric color; ADR 0193 to 0209), less travel and fewer trims (ADR 0210 to 0214), Fabric on the View tab. The browser trial has the same work (`trial/browser`, 44c29b3: about 55 MB to download). The testers' new comparison of the same files is open |
 | v0.8.1 | 2026-12-14 | The work after v0.8.0 with its audit ("The work after v0.8.0"): Make Letters Again (ADR 0215), lettering from shapes in the engine and as MCP tools for agents (ADR 0216), Japanese text from shapes (ADR 0217, 0218), lighter satin columns at close rungs (ADR 0219), letters of one column from their nearer end and lines of lettering from shapes back and forth (ADR 0220, 0221), the underlay walks at joints (ADR 0222), the File menu on a narrow screen (ADR 0183 amendment). The browser trial has the same work (`trial/browser`, 83bba65: about 55 MB to download). The macOS build needed three tries for a runner of GitHub |
 | v0.8.2 | 2026-12-15 | The work after v0.8.1 with its audit ("The work after v0.8.1"): the robustness pass of the sketch engine (ADR 0224 to 0229: a change that does not solve is refused and names its constraints, a value edit keeps the shape on its side, a drag stops at the edge of its reach), drags that keep the far parts (ADR 0230), patterns that keep their copies (ADR 0231), the keys of sketch mode (ADR 0232), crossing boxes (ADR 0233), border traces and linked shapes that follow each edit (ADR 0234), the faster solver (ADR 0235), and the sketch Trim with its own name in German, Spanish and Japanese. The browser trial has the same work (`trial/browser`, 3a0f43d: about 55 MB to download). The practice build and the tag build passed on all three systems on the first try. |
+| v0.8.3 | 2026-12-17 | The work after v0.8.2 with its audit ("The work after v0.8.2"): side panels in columns and icon bars (ADR 0246), columns for the holes of shapes and of the letters of 75 embroidery fonts (ADR 0240, 0245; the font packages made again), borders round sharp points (ADR 0247), the requests of the testers (several objects at once, the mouse wheel on number fields, the design turns with the hoop, endless pan with a locked pointer, the sew order; ADR 0241 to 0244), a double-click on the wheel shows the design (ADR 0248), lettering keeps its middle (ADR 0249), 82 more machines (123, ADR 0236) and a Machine list that finds the machine (ADR 0239). The browser trial has the same work (`trial/browser`, 5b5a61e: about 55 MB to download). The practice build and the tag build passed on all three systems on the first try. |
 
 ## Review of 2026-11-18 and the next phases
 
@@ -230,8 +231,8 @@ Position and size.
 
 ## The work after v0.8.2 (2026-12-16 to 2026-12-17)
 
-The reports of the owner and of the testers after v0.8.2. What is new
-has it for the users.
+The reports of the owner and of the testers after v0.8.2. All of it was
+released in v0.8.3 (2026-12-17); What is new has it for the users.
 
 - **The machine library, part two** (ADR 0236): 81 more machines, then
   the Tajima TMEX-C1201 (123 machines).
