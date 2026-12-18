@@ -84,6 +84,10 @@ pub struct Step {
     /// a widget in a window whose name starts with the text and a space
     /// (a row of a list: "Graduate Regular  ·  TrueType").
     pub button: Option<String>,
+    /// Open the part with this English title (a part of Object Properties
+    /// that folds). A part that is open stays open: a click on it would
+    /// fold it.
+    pub unfold: Option<String>,
     /// Click the text field with this English hint text (a search field,
     /// a field with no label), or the text field after this English label.
     /// Then `type` types into it.
@@ -135,6 +139,7 @@ impl Step {
             || !self.clicks.is_empty()
             || self.key.is_some()
             || self.button.is_some()
+            || self.unfold.is_some()
             || self.field.is_some()
             || self.close.is_some()
             || self.text.is_some()
@@ -452,6 +457,8 @@ pub struct Node {
     pub rect: Rect,
     pub enabled: bool,
     pub role: Role,
+    /// A part that folds: open or folded (`None`: the widget does not fold).
+    pub expanded: Option<bool>,
 }
 
 /// The widgets of a screen reader tree of egui (not the runs of text in
@@ -472,6 +479,7 @@ pub fn nodes_of(update: &TreeUpdate) -> Vec<Node> {
                 rect: Rect::from_min_max(Pos2::new(b.x0 as f32, b.y0 as f32), Pos2::new(b.x1 as f32, b.y1 as f32)),
                 enabled: !n.is_disabled(),
                 role: n.role(),
+                expanded: n.is_expanded(),
             })
         })
         .collect()

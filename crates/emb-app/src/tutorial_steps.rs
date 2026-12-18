@@ -427,6 +427,15 @@ impl Runner {
             }
             self.click_at(n.rect.center(), Modifiers::NONE);
         }
+        if let Some(title) = &s.unfold {
+            let n = self.screen().button_node(tr(title))?;
+            if n.expanded != Some(true) {
+                self.click_at(n.rect.center(), Modifiers::NONE);
+            }
+            if self.screen().button_node(tr(title))?.expanded != Some(true) {
+                return Err(format!("the part \"{title}\" does not open"));
+            }
+        }
         if let Some(hint) = &s.field {
             let f = self.screen().text_field(tr(hint))?;
             self.click_select_all(&f);
@@ -898,6 +907,42 @@ mod tests {
         .expect("the steps fail");
         assert!(e.contains("0 objects, not 3"), "{e}");
         assert!(run("wrong", "[[step]]\nclik = [0.0, 0.0]\n", "en", false).is_err());
+        crate::i18n::set_language("en");
+    }
+
+    /// A part of Object Properties that is open before its step stays
+    /// open: the step does not click it, and the lesson sees the step done
+    /// with no click (the audit of 2026-12-17: a click on its title folded
+    /// it, and the next step had no field).
+    #[test]
+    fn a_part_that_is_open_stays_open() {
+        let id = "tutorial-customer-file";
+        let (_, text) = step_files().into_iter().find(|(i, _)| i == id).expect("the steps");
+        let steps = crate::steps::parse(&text).expect("the steps");
+        let at = steps
+            .step
+            .iter()
+            .position(|s| s.unfold.is_some())
+            .expect("a step unfold");
+        let stage = steps.step[..=at].iter().filter(|s| s.item.is_some()).count() - 1;
+        let mut r = Runner::new("en", false);
+        for s in &steps.step[..at] {
+            r.step(s).expect("the steps before");
+        }
+        // The user opened the part before.
+        let title = steps.step[at].unfold.clone();
+        r.step(&Step {
+            button: title.clone(),
+            ..Default::default()
+        })
+        .expect("open the part");
+        r.app.state().start_lesson(id, stage);
+        r.settle();
+        let (place, _, _) = r.lesson().expect("the lesson");
+        assert_eq!(place, (stage, 1), "the lesson sees the part open");
+        r.step(&steps.step[at]).expect("the step unfold");
+        assert!(r.clicked.is_empty(), "a click on {title:?}");
+        r.step(&steps.step[at + 1]).expect("the field of the next step");
         crate::i18n::set_language("en");
     }
 

@@ -475,6 +475,10 @@ impl Lesson {
         if s.button.is_some() || s.field.is_some() {
             done &= seen.hit;
         }
+        // Done when the part is open, also if it was open before the step.
+        if let Some(title) = &s.unfold {
+            done &= screen.button_node(tr(title)).is_ok_and(|n| n.expanded == Some(true));
+        }
         if let Some(text) = &s.text {
             // In a field, or typed where no field shows it (the value of a
             // sketch dimension).
@@ -574,7 +578,7 @@ impl Lesson {
                 .collect();
             return points.map(|p| Mark::Points(p, 0));
         }
-        if let Some(text) = &s.button {
+        if let Some(text) = s.button.as_ref().or(s.unfold.as_ref()) {
             return widget(screen.button_node(tr(text)));
         }
         if let Some(hint) = &s.field {
@@ -627,7 +631,7 @@ impl Lesson {
         } else if let Some(k) = &s.key {
             let name = if k == "Escape" { "Esc" } else { k.as_str() };
             fill("Push **{}**.", &[&name])
-        } else if let Some(b) = &s.button {
+        } else if let Some(b) = s.button.as_ref().or(s.unfold.as_ref()) {
             fill("Click **{}**.", &[&tr(b)])
         } else if let Some(f) = &s.field {
             fill("Click the field **{}**.", &[&tr(f)])

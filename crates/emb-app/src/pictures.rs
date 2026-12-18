@@ -631,6 +631,15 @@ fn scenes() -> Vec<Scene> {
         st.settings.sequence_compact = true;
         st.select_all();
     }));
+    // Panels that the user pinned: the titles of the tabs of a column fit
+    // (ADR 0246, `side_bars::fit_column`).
+    v.push(Scene::new("panels pinned", View::Screen, |st, _| {
+        st.pin_panel(Tab::DesignInfo, true);
+        st.pin_panel(Tab::Exports, true);
+        st.pin_panel(Tab::Threads, true);
+        st.pin_panel(Tab::StitchList, true);
+        st.select_all();
+    }));
     v.push(Scene::new("start page", View::Screen, |st, _| st.show_start_page()));
     v.push(Scene::new("lettering kiosk", View::Screen, |st, _| st.open_kiosk()));
     let design = base("en");

@@ -260,16 +260,6 @@ the roadmap.
   columns for holes made it slower); the tuned parts do not change with
   the joins, so they can be kept (the audit of 2026-12-17).
 
-### The work after v0.8.2 (the audit of 2026-12-17)
-
-- The test of the side tabs measures each title alone. A pinned panel
-  is a tab next to Sequence or Object Properties, and the two titles in
-  Spanish ("Secuencia" and "Información del diseño") can be cut in a
-  window 1366 points wide (not measured).
-- The tutorial of a customer file clicks the heading Position and size.
-  If the user opened that part before, the click folds it, and the next
-  step has no field.
-
 ### Lessons and the Clipart search (the audit of 2026-11-26)
 
 - The Japanese lesson asks for the font Noto Sans JP (the font of its
