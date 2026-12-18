@@ -53,10 +53,11 @@ Stichen.
 ## Die Größe ändern
 
 1. Klicken Sie auf **Bearbeiten > Auswählen > Alles auswählen**.
-2. Klicken Sie in den Objekteigenschaften auf **Position und Größe**, um
-   den Teil zu öffnen. Behalten Sie **Proportionen beibehalten**, und
-   setzen Sie **W** (die Breite) auf 80 mm. Das Programm erstellt die
-   Stiche in der neuen Größe neu, mit derselben Dichte.
+2. Öffnen Sie in den Objekteigenschaften **Position und Größe** (wenn der
+   Teil zugeklappt ist, klicken Sie auf seinen Titel). Behalten Sie
+   **Proportionen beibehalten**, und setzen Sie **W** (die Breite) auf
+   80 mm. Das Programm erstellt die Stiche in der neuen Größe neu, mit
+   derselben Dichte.
 
 ![Das Blatt, größer](customer-larger)
 

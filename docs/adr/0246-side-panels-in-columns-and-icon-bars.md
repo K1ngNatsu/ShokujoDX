@@ -60,3 +60,22 @@ users open less frequently took the same place as the others.
   and size first (`tutorial-customer-file`).
 - egui_dock 0.21 gives the fraction of a split to the left or above to
   the new node, not to the old node as its documentation says.
+
+## After the audit (2026-12-17)
+
+- **The titles of pinned panels.** A tab bar of egui_dock does not make
+  its titles shorter: a title that does not fit goes past the end of the
+  bar, and the bar scrolls. In Spanish at 1366 points, "Secuencia" and
+  "Información del diseño" need 8 points more than the column. So after a
+  pin, the column gets wide enough for the titles of its tabs, one time
+  (`side_bars::fit_column`), and the canvas keeps half of the dock. Where
+  the titles still do not fit (two pinned panels at one side), the tabs
+  that are not in front show only their icon, with the name in the
+  tooltip and for the screen reader (`side_bars::short_titles`). Tests:
+  `the_titles_of_pinned_panels_fit_their_column`, and the window
+  pictures of the scene "panels pinned".
+- **A step that opens a part.** The step of the tutorial clicked the
+  title of Position and size. A part that the user opened before then
+  folded. A part tells the screen reader if it is open, and the step
+  `unfold` opens a part only if it is folded; the lesson sees the step
+  done when the part is open (`a_part_that_is_open_stays_open`).

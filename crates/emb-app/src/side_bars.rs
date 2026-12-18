@@ -12,9 +12,16 @@
 //! A tall narrow screen has all the side panels under the canvas and no
 //! bars (ADR 0186), and the button that hides the side panels hides the
 //! bars too.
+//!
+//! A tab bar of egui_dock does not make its titles shorter: titles that do
+//! not fit go past its end, and the bar scrolls. So after a pin, the
+//! column gets wide enough for the titles of its tabs (`fit_column`), but
+//! the canvas keeps half of the dock. In a column that is still too
+//! narrow, the tabs that are not in front show only their icon
+//! (`short_titles`).
 
 use eframe::egui::{self, Id, LayerId, Order, Pos2, Rect, Sense, Vec2};
-use egui_dock::TabViewer;
+use egui_dock::{DockState, Node, TabViewer};
 use egui_phosphor::regular as ph;
 
 use crate::app::{AppState, Side, Tab, side_of};
@@ -25,6 +32,12 @@ pub const BAR_W: f32 = 36.0;
 
 /// The least width of a panel that is open over the canvas (points).
 const MIN_W: f32 = 260.0;
+
+/// The margins of the title of a tab of the dock (egui_dock 0.21).
+const TAB_MARGIN: f32 = 16.0;
+
+/// The × of a tab: only the tab in front of a column has it.
+const TAB_CLOSE: f32 = 24.0;
 
 /// The icon bars and the side panel that is open over the canvas.
 #[derive(Debug, Clone)]
@@ -39,6 +52,11 @@ pub struct Bars {
     rects: Vec<Rect>,
     /// The place of the dock in this frame: the open panel is over it.
     pub area: Rect,
+    /// The panels that the user pinned: when the dock shows them, their
+    /// columns get wide enough for the titles of their tabs (`fit_column`).
+    pub fit: Vec<Tab>,
+    /// The tabs that show only their icon (`short_titles`).
+    pub short: Vec<Tab>,
 }
 
 impl Default for Bars {
@@ -50,7 +68,109 @@ impl Default for Bars {
             raise: false,
             rects: Vec::new(),
             area: Rect::NOTHING,
+            fit: Vec::new(),
+            short: Vec::new(),
         }
+    }
+}
+
+/// The width of a title of a tab, with its margins (points).
+fn title_width(ctx: &egui::Context, title: &str) -> f32 {
+    let font = egui::TextStyle::Button.resolve(&ctx.global_style());
+    let text = ctx.fonts_mut(|f| f.layout_no_wrap(title.to_owned(), font, egui::Color32::WHITE));
+    text.size().x + TAB_MARGIN
+}
+
+/// The width of the tabs of a column with these titles: one of them is
+/// in front and has its ×.
+pub fn tabs_width<'a>(ctx: &egui::Context, titles: impl IntoIterator<Item = &'a str>) -> f32 {
+    titles.into_iter().map(|t| title_width(ctx, t)).sum::<f32>() + TAB_CLOSE
+}
+
+/// The tabs of each column of side panels whose titles do not fit (after
+/// `fit_column`, the canvas keeps half of the dock): the tabs that are not
+/// in front show only their icon in the next frame, from the last tab,
+/// until the titles fit. The tooltip and the screen reader have the name.
+pub fn short_titles(dock: &DockState<Tab>, st: &mut AppState, ctx: &egui::Context) {
+    let mut short = Vec::new();
+    if active(st) {
+        for (_, leaf) in dock.iter_leaves() {
+            let width = leaf.rect().width();
+            if width <= 0.0 || !leaf.tabs.iter().any(|t| side_of(*t).is_some()) {
+                continue;
+            }
+            let names: Vec<String> = leaf
+                .tabs
+                .iter()
+                .map(|t| st.panel_title(*t).text().to_string())
+                .collect();
+            let mut need = tabs_width(ctx, names.iter().map(String::as_str));
+            for (i, t) in leaf.tabs.iter().enumerate().rev() {
+                if need <= width {
+                    break;
+                }
+                if i != leaf.active.0 {
+                    need -= title_width(ctx, &names[i]) - title_width(ctx, icon(*t));
+                    short.push(*t);
+                }
+            }
+        }
+    }
+    st.bars.short = short;
+}
+
+/// After a pin, when the dock shows the pinned panel: makes its column
+/// wide enough for the titles of its tabs. The canvas keeps half of the
+/// width of the dock. This is done one time: the user can drag the column
+/// narrower again. One column in a frame: the next column gets the places
+/// of the frame after this change.
+pub fn fit_column(dock: &mut DockState<Tab>, st: &mut AppState, ctx: &egui::Context) {
+    if st.bars.fit.is_empty() {
+        return;
+    }
+    // A panel that is on its bar again does not wait; a panel that is not
+    // in the dock yet is there in the next frame.
+    let gone = st.panels_below || st.side_hidden;
+    let mut fit = std::mem::take(&mut st.bars.fit);
+    fit.retain(|t| !gone && !st.on_bar(*t));
+    let Some(path) = fit.iter().find_map(|t| dock.find_tab(t)) else {
+        st.bars.fit = fit;
+        return;
+    };
+    // The other panels of that column need no other change.
+    fit.retain(|t| {
+        dock.find_tab(t)
+            .is_none_or(|p| (p.surface, p.node) != (path.surface, path.node))
+    });
+    st.bars.fit = fit;
+    let Some(canvas) = dock.find_tab(&Tab::Canvas).and_then(|p| dock[p.surface][p.node].rect()) else {
+        return;
+    };
+    let tree = &dock[path.surface];
+    let (Some(leaf), Some(parent)) = (tree[path.node].get_leaf(), path.node.parent()) else {
+        return;
+    };
+    let have = leaf.rect().width();
+    let names: Vec<String> = leaf
+        .tabs()
+        .iter()
+        .map(|t| st.panel_title(*t).text().to_string())
+        .collect();
+    let need = tabs_width(ctx, names.iter().map(String::as_str));
+    // 2 points more: the dock puts its splits at whole points.
+    let grow = (need + 2.0 - have).min(canvas.width() - st.bars.area.width() / 2.0);
+    if grow <= 0.0 || have <= 0.0 {
+        return;
+    }
+    // The fraction of a split is the part of its left child.
+    let scale = (have + grow) / have;
+    if let Node::Horizontal(split) = &mut dock[path.surface][parent] {
+        split.fraction = if path.node.is_left() {
+            split.fraction * scale
+        } else {
+            1.0 - (1.0 - split.fraction) * scale
+        }
+        .clamp(0.05, 0.95);
     }
 }
 
@@ -142,7 +262,7 @@ pub fn bars(ui: &mut egui::Ui, st: &mut AppState) {
 /// The icon of one panel on its bar. A click opens or closes the panel.
 fn bar_button(ui: &mut egui::Ui, st: &mut AppState, tab: Tab) {
     let is_open = st.bars.open == Some(tab);
-    let title = TabViewer::title(st, &mut tab.clone()).text().to_string();
+    let title = st.panel_title(tab).text().to_string();
     let text = egui::RichText::new(icon(tab)).size(18.0);
     let resp = ui.add(egui::Button::selectable(is_open, text).min_size(Vec2::splat(28.0)));
     // The Exports panel: a dot while files are made.
@@ -202,7 +322,7 @@ pub fn flyout(ctx: &egui::Context, st: &mut AppState) {
                 ui.set_min_size(inner);
                 ui.set_max_size(inner);
                 ui.horizontal(|ui| {
-                    ui.strong(TabViewer::title(st, &mut tab).text().to_string());
+                    ui.strong(st.panel_title(tab).text().to_string());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let x = ui.button(ph::X).on_hover_text(tr("Close"));
                         if crate::a11y::named(x, tr("Close")).clicked() {
@@ -315,6 +435,98 @@ mod tests {
         frame(ctx, app, vec![Event::PointerMoved(at), button(true)]);
         frame(ctx, app, vec![button(false)]);
         frame(ctx, app, Vec::new())
+    }
+
+    /// After a pin, the column gets wide enough for the titles of its tabs,
+    /// and the canvas keeps half of the dock. In Spanish on a screen of
+    /// 1366 points, "Secuencia" and "Información del diseño" are wider than
+    /// the column of Sequence; with "Exportaciones" too, a tab that is not
+    /// in front shows its icon (the audit of 2026-12-17).
+    #[test]
+    fn the_titles_of_pinned_panels_fit_their_column() {
+        let (ctx, mut app) = app();
+        // A frame sets the language of the settings.
+        app.state().settings.language = "es".into();
+        let small = |ctx: &egui::Context, app: &mut EmbApp| -> Vec<crate::steps::Node> {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1366.0, 768.0))),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| app.draw(ui));
+            out.textures_delta.clear();
+            out.platform_output
+                .accesskit_update
+                .as_ref()
+                .map(crate::steps::nodes_of)
+                .unwrap_or_default()
+        };
+        let width_of = |app: &EmbApp, tab: Tab| {
+            let p = app.dock().find_tab(&tab).expect("in the dock");
+            app.dock()[p.surface][p.node].rect().expect("a leaf").width()
+        };
+        // The titles that the tabs of the column of a tab show.
+        let shown = |app: &mut EmbApp, tab: Tab| -> f32 {
+            let p = app.dock().find_tab(&tab).expect("in the dock");
+            let tabs = app.dock()[p.surface][p.node].tabs().expect("a leaf").to_vec();
+            let names: Vec<String> = tabs
+                .iter()
+                .map(|t| TabViewer::title(app.state(), &mut t.clone()).text().to_string())
+                .collect();
+            tabs_width(&ctx, names.iter().map(String::as_str))
+        };
+        small(&ctx, &mut app);
+        assert_eq!(
+            app.state().panel_title(Tab::DesignInfo).text(),
+            "Información del diseño",
+            "in Spanish"
+        );
+        let before = width_of(&app, Tab::Sequence);
+        let dock = app.state().bars.area.width();
+
+        // One pin: the column gets wider, and the titles fit.
+        app.state().pin_panel(Tab::DesignInfo, true);
+        small(&ctx, &mut app);
+        small(&ctx, &mut app);
+        let one = width_of(&app, Tab::DesignInfo);
+        assert!(one > before + 1.0, "wider: {one} of {before}");
+        assert!(shown(&mut app, Tab::DesignInfo) <= one + 0.5, "the titles fit");
+        assert!(app.state().bars.short.is_empty(), "the whole titles");
+
+        // Two pins in one frame, one at each side: the canvas keeps half,
+        // and a tab that is not in front shows its icon.
+        app.state().pin_panel(Tab::Exports, true);
+        app.state().pin_panel(Tab::Threads, true);
+        let mut nodes = Vec::new();
+        for _ in 0..5 {
+            nodes = small(&ctx, &mut app);
+        }
+        assert!(app.state().bars.fit.is_empty(), "done");
+        let canvas = width_of(&app, Tab::Canvas);
+        assert!(canvas >= dock / 2.0 - 1.0, "the canvas: {canvas} of {dock}");
+        let column = width_of(&app, Tab::Exports);
+        assert!(shown(&mut app, Tab::Exports) <= column + 0.5, "the titles fit");
+        let short = app.state().bars.short.clone();
+        assert!(!short.is_empty(), "the titles do not fit whole in {column}");
+        for t in &short {
+            let name = app.state().panel_title(*t).text().to_string();
+            assert!(nodes.iter().any(|n| n.name == name), "the screen reader has {name}");
+        }
+        assert!(
+            shown(&mut app, Tab::Threads) <= width_of(&app, Tab::Threads) + 0.5,
+            "the right column"
+        );
+
+        // The fit is one time: a column that the user makes narrower stays
+        // so.
+        let p = app.dock().find_tab(&Tab::Sequence).expect("Sequence");
+        let parent = p.node.parent().expect("a split");
+        if let Node::Horizontal(split) = &mut app.dock_mut()[p.surface][parent] {
+            split.fraction *= 0.8;
+        }
+        small(&ctx, &mut app);
+        small(&ctx, &mut app);
+        assert!(width_of(&app, Tab::Sequence) < column - 10.0, "the user's width");
+        crate::i18n::set_language("en");
     }
 
     /// The icon of a panel on its bar opens the panel over the canvas, the

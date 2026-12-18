@@ -696,6 +696,10 @@ impl EmbApp {
     pub(crate) fn dock(&self) -> &DockState<Tab> {
         &self.dock
     }
+
+    pub(crate) fn dock_mut(&mut self) -> &mut DockState<Tab> {
+        &mut self.dock
+    }
 }
 
 impl EmbApp {
@@ -1935,10 +1939,9 @@ impl AppState {
     }
 }
 
-impl TabViewer for AppState {
-    type Tab = Tab;
-
-    fn title(&mut self, tab: &mut Tab) -> egui::WidgetText {
+impl AppState {
+    /// The title of the tab of a panel.
+    pub fn panel_title(&self, tab: Tab) -> egui::WidgetText {
         match tab {
             Tab::Canvas => tr("Design"),
             Tab::Properties => tr("Object Properties"),
@@ -1951,7 +1954,7 @@ impl TabViewer for AppState {
             Tab::Library => tr("Library"),
             Tab::Clipart => tr("Clipart"),
             Tab::Start => tr("Start"),
-            Tab::View(i) => return crate::i18n::fill("View {}", &[&(*i + 3)]).into(),
+            Tab::View(i) => return crate::i18n::fill("View {}", &[&(i + 3)]).into(),
             Tab::Other => {
                 return match &self.other_design {
                     Some(o) => crate::i18n::fill("Other: {}", &[&self.tab_title(o.tab).0]).into(),
@@ -1966,6 +1969,26 @@ impl TabViewer for AppState {
             }
         }
         .into()
+    }
+}
+
+impl TabViewer for AppState {
+    type Tab = Tab;
+
+    fn title(&mut self, tab: &mut Tab) -> egui::WidgetText {
+        // A tab of a column with no room for its title shows its icon
+        // (ADR 0246, `side_bars::short_titles`).
+        if self.bars.short.contains(tab) {
+            return crate::side_bars::icon(*tab).into();
+        }
+        self.panel_title(*tab)
+    }
+
+    fn on_tab_button(&mut self, tab: &mut Tab, response: &egui::Response) {
+        if self.bars.short.contains(tab) {
+            let name = self.panel_title(*tab).text().to_string();
+            crate::a11y::named(response.clone(), &name).on_hover_text(name);
+        }
     }
 
     fn id(&mut self, tab: &mut Tab) -> egui::Id {
@@ -2389,6 +2412,8 @@ impl EmbApp {
                     .show_leaf_close_all_buttons(false)
                     .show_leaf_collapse_buttons(false)
                     .show_inside(ui, st);
+                crate::side_bars::fit_column(&mut self.dock, st, ui.ctx());
+                crate::side_bars::short_titles(&self.dock, st, ui.ctx());
             });
         }
         // The program starts with the tab (Design or Library) that showed last.
@@ -2530,19 +2555,16 @@ mod dock_tests {
         let ctx = crate::test_util::ready_context();
         crate::icons::install(&ctx);
         ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
-        let font = egui::TextStyle::Button.resolve(&ctx.global_style());
         let dock = 1366.0 - 2.0 * crate::side_bars::BAR_W;
         let right = dock * (1.0 - CANVAS_PART) - 4.0;
         let left = dock * CANVAS_PART * (1.0 - LEFT_CANVAS_PART) - 4.0;
         assert!(dock - right - left > 1366.0 / 2.0, "the canvas");
-        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        let st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
         for lang in ["en", "de", "es", "ja"] {
             crate::i18n::set_language(lang);
             for (side, column) in [(Side::Right, right), (Side::Left, left)] {
                 for t in side.panels() {
-                    let text = st.title(&mut t.clone()).text().to_string();
-                    let title = ctx.fonts_mut(|f| f.layout_no_wrap(text, font.clone(), egui::Color32::WHITE).size().x);
-                    let width = title + 16.0 + 24.0;
+                    let width = crate::side_bars::tabs_width(&ctx, [st.panel_title(*t).text()]);
                     assert!(width <= column, "{lang} {t:?}: {width} of {column}");
                 }
             }

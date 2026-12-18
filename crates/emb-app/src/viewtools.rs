@@ -674,6 +674,7 @@ impl AppState {
         self.set_settings(s);
         if pinned {
             self.bars.open = None;
+            self.bars.fit.push(tab);
             self.focus_tab = Some(tab);
         }
     }
