@@ -228,6 +228,61 @@ fn ring_path(ring: &[Point]) -> Path {
     Path::polygon(ring)
 }
 
+/// The pieces of an appliqué in `regions`: each piece keeps its layer, the
+/// color of its fabric, and the edges with no cover that are still there. A
+/// piece that the regions do not cut stays as it is. What is in no piece (a
+/// weld with another object) goes to the first piece.
+fn cut_pieces(pieces: &[AppliquePiece], regions: &[Region]) -> Vec<AppliquePiece> {
+    let area = |r: &[Region]| r.iter().map(Region::area).sum::<f64>();
+    let areas: Vec<Vec<Region>> = pieces
+        .iter()
+        .map(|p| even_odd(&Path::joined(std::iter::once(&p.outer).chain(&p.holes))))
+        .collect();
+    let all = areas.iter().fold(Vec::new(), |acc, a| region::union(&acc, a));
+    let more: Vec<Region> = region::difference(regions, &all)
+        .into_iter()
+        .filter(|r| r.area() >= MIN_AREA_MM2)
+        .collect();
+    let mut out = Vec::new();
+    for (i, (p, a)) in pieces.iter().zip(&areas).enumerate() {
+        let mut rest = region::intersection(a, regions);
+        let cut = area(a) - area(&rest) > MIN_AREA_MM2;
+        if i == 0 && !more.is_empty() {
+            rest = region::union(&rest, &more);
+        } else if !cut {
+            out.push(p.clone());
+            continue;
+        }
+        let open: Vec<Vec<Point>> = crate::applique::outline_edges(&p.outer, FLATTEN_TOL_MM)
+            .into_iter()
+            .enumerate()
+            .filter(|(e, _)| p.open_edges.contains(e))
+            .map(|(_, pts)| pts)
+            .collect();
+        for r in clean(rest) {
+            let outer = ring_path(&r.outer);
+            let on_open = |q: Point| {
+                open.iter()
+                    .flat_map(|pts| pts.windows(2))
+                    .any(|w| q.distance_to_segment(w[0], w[1]) < 0.05)
+            };
+            let open_edges = crate::applique::outline_edges(&outer, FLATTEN_TOL_MM)
+                .iter()
+                .enumerate()
+                .filter(|(_, pts)| pts.windows(2).all(|w| on_open(w[0].midpoint(w[1]))))
+                .map(|(e, _)| e)
+                .collect();
+            out.push(AppliquePiece {
+                open_edges,
+                layer: p.layer,
+                fabric: p.fabric,
+                ..AppliquePiece::new(outer, r.holes.iter().map(|h| ring_path(h)).collect())
+            });
+        }
+    }
+    out
+}
+
 /// One object of the kind of `owner` that covers `regions` (also when
 /// they are separate areas: one fill can have several outer shapes, as a
 /// join makes). A satin column becomes a fill with `fill`. Empty if there
@@ -259,13 +314,16 @@ pub(crate) fn rebuild(owner: &ObjectKind, regions: &[Region], fill: &crate::Fill
                 style: *style,
             }]
         }
-        ObjectKind::Applique { params, .. } => vec![ObjectKind::Applique {
-            pieces: regions
-                .iter()
-                .map(|r| AppliquePiece::new(ring_path(&r.outer), r.holes.iter().map(|h| ring_path(h)).collect()))
-                .collect(),
-            params: params.clone(),
-        }],
+        ObjectKind::Applique { pieces, params } => {
+            let pieces = cut_pieces(pieces, regions);
+            if pieces.is_empty() {
+                return Vec::new();
+            }
+            vec![ObjectKind::Applique {
+                pieces,
+                params: params.clone(),
+            }]
+        }
         _ => fills(fill),
     }
 }
@@ -1028,5 +1086,29 @@ mod tests {
         let delta = emb_geom::Transform::translate(25.0, 0.0);
         d.transform_objects(&[text], &delta);
         assert!((left(&d) - 100.0).abs() < 0.5, "{}", left(&d));
+    }
+
+    /// A cut keeps the layers, the fabrics and the open edges of an appliqué.
+    #[test]
+    fn a_cut_applique_keeps_its_layers() {
+        let rect = |x: f64, y: f64, w: f64, h: f64| Path::rect(emb_geom::BBox::new(p(x, y), p(x + w, y + h)));
+        let mut low = AppliquePiece::new(rect(0.0, 0.0, 40.0, 20.0), vec![]);
+        low.open_edges = vec![0];
+        let mut top = AppliquePiece::new(rect(5.0, 5.0, 10.0, 10.0), vec![]);
+        top.layer = 1;
+        top.fabric = Some(Rgb(1, 2, 3));
+        let kind = ObjectKind::Applique {
+            pieces: vec![low, top.clone()],
+            params: Default::default(),
+        };
+        let rest = region::difference(&area_of(&kind).unwrap(), &even_odd(&rect(30.0, -5.0, 20.0, 40.0)));
+        let made = rebuild(&kind, &rest, &Default::default());
+        let ObjectKind::Applique { pieces, .. } = &made[0] else {
+            panic!()
+        };
+        assert_eq!(pieces.len(), 2);
+        assert_eq!(pieces[1], top);
+        assert_eq!(pieces[0].layer, 0);
+        assert_eq!(pieces[0].open_edges.len(), 1, "the open edge is still there");
     }
 }

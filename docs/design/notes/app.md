@@ -10,6 +10,7 @@ This file has the notes of one area of the project. The program window: the star
 - Endless pan (ADR 0096) is `canvas::pan_wrap` and `canvas::take_jump` (`Settings::endless_pan`). On Wayland and after a jump that did not come (`AppState::pan_no_jump`), it locks the pointer at the edge and pans by the raw movement (`AppState::pan_raw`, ADR 0244); no test machine has Wayland, so the owner checks it on Linux.
 - The warnings in the status bar open the Design info tab at its warnings (`AppState::scroll_to_warnings`, taken by `info::panel`).
 - Two fits of the view (ADR 0248): **Home** and Zoom Extents set `fit_requested` (`AppState::fit_box`: the hoop, the design and the product); a double-click on the wheel, Zoom to Design and the Zoom to design button of a view call `AppState::zoom_to_design` (`design_box`, through `zoom_to`; the hoop when the design is empty).
+- The settings are written in `EmbApp::background` (`write_settings`), when no pointer is down, and at the end of the program: a drag of a field does not write the file in each frame. `Settings::save` merges with the file, so two windows of the program do not take the changes of the other back.
 
 ## Ribbon and commands
 
@@ -26,6 +27,7 @@ This file has the notes of one area of the project. The program window: the star
 - A new egui `Area` takes clicks from its second frame: a test that opens a panel over the canvas draws two frames before a click.
 - The canvas menus of guides, marks and rulers are one field (`AppState::guide_menu`, `guides::CanvasMenu`).
 - The File menu is `ribbon/file_menu.rs` (ADR 0183): a new File command goes in one group of `FILE_GROUPS` (its tooltip is the line under its name; a test checks that each command is in one group).
+- Select commands (Select All, Ctrl+A, by thread, by type) take only the objects that the canvas shows: `ViewFilter::shows`.
 
 ## Panels
 
@@ -65,3 +67,4 @@ This file has the notes of one area of the project. The program window: the star
 - eframe calls only `App::logic` for a minimized window. Work that must go on there (backups, the heartbeat, the inbox, jobs, the request to close) is in `EmbApp::background` (ADR 0250); it does not draw.
 - The numbers of objects, threads and groups are the same in two tabs. A window that keeps a number of an object ends when the tab changes: put its reset in `tabs.rs` `end_design_windows`. A window that shows its result on the canvas before **OK** takes it back with `AppState::take_back_preview`.
 - An output does not write over the project file of another design (`output.rs` `Project`, `is_other_project`; ADR 0250).
+- `doc_id` is the number of a design, not of a tab: `start_design` gives a new one also when a blank tab stays. A window or a job that keeps it (the kiosk, Convert, lettering from shapes) stops when it changed.

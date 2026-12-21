@@ -620,7 +620,13 @@ pub fn menu(ui: &mut egui::Ui, st: &mut AppState, target: MarkRef) {
         ui.horizontal(|ui| {
             let mut c = color_of(st, &style);
             if ui.color_edit_button_srgba(&mut c).changed() {
-                st.set_guide_style(target, tr("Guide Color"), |s| s.color = Some(Rgb(c.r(), c.g(), c.b())));
+                // The picker gives a color in each frame: one undo step.
+                let key = emb_model::MergeKey::new(format!("guide-color-{target:?}"));
+                st.doc.edit_merged(tr("Guide Color"), key, |d| {
+                    if let Some(s) = style_mut(d, target) {
+                        s.color = Some(Rgb(c.r(), c.g(), c.b()));
+                    }
+                });
             }
             ui.label(tr("Other color"));
         });

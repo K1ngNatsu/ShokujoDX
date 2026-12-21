@@ -659,6 +659,10 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     match rest.as_slice() {
         ["convert", input, output] => {
+            // First the names, so a wrong one leaves no file.
+            if machine.is_some() {
+                emb_cli::plan_options(&emb_model::Design::new(""), machine)?;
+            }
             let input = read_fabric(input, &out.fabric)?;
             let (s, warnings) = stitches(&input, machine)?;
             for w in warnings {
@@ -748,7 +752,15 @@ fn run(args: &[String]) -> Result<(), String> {
             let dir = dir.ok_or("output needs --dir <folder>")?;
             let mut lines = vec![emb_render::sheet::csv_header().to_string()];
             let mut failed = 0;
+            let mut names = std::collections::BTreeSet::new();
             for input in inputs {
+                // Two inputs with one name have the same output files.
+                let stem = Path::new(input).file_stem().map(|s| s.to_string_lossy().to_lowercase());
+                if !names.insert(stem) {
+                    eprintln!("{input}: another input has this name: give it another name or another --dir");
+                    failed += 1;
+                    continue;
+                }
                 match emb_cli::output(Path::new(input), &dir, machine, &out) {
                     Ok((files, data)) => {
                         println!("{input}: {} files", files.len());

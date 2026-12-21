@@ -187,7 +187,10 @@ fn thumbnail(args: &[String]) -> Result<(), String> {
 
 fn main() -> eframe::Result {
     // The packages run `--version` to see that the program starts.
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    // A file name can have characters that are not text.
+    let args: Vec<String> = (std::env::args_os().skip(1))
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
     if args.iter().any(|a| a == "--version") {
         println!("{}", about::build_text());
         return Ok(());

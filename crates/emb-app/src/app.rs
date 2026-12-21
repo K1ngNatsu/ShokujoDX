@@ -165,12 +165,21 @@ pub struct AppState {
     pub export: Option<crate::export::ExportDialog>,
     /// The texture of the backdrop picture.
     pub backdrop_tex: Option<crate::backdrop::BackdropTexture>,
+    /// The pointer went up in the frame before: the widgets had their last
+    /// change, so the undo step of the drag ends now.
+    pub end_drag_next: bool,
+    /// The backdrop data that could not be read.
+    pub backdrop_bad: Option<std::sync::Arc<Vec<u8>>>,
     pub reshape: crate::reshape::ReshapeState,
     /// What the last right click of the Reshape tool was on.
     pub reshape_menu_hit: Option<crate::reshape::MenuHit>,
     pub settings: crate::workspace::Settings,
     /// Save the settings file when a setting changes (off in tests).
     pub save_settings: bool,
+    /// A setting changed since the last write of the settings file.
+    pub settings_changed: bool,
+    /// The settings of the last read or write of the file.
+    pub settings_saved: crate::workspace::Settings,
     pub show_options: bool,
     /// The Measure tool line, in design coordinates.
     pub measure: Option<(Point, Point)>,
@@ -341,6 +350,8 @@ pub struct AppState {
     pub product_window: bool,
     /// The texture of the product under the design.
     pub product_tex: Option<crate::product::ProductTexture>,
+    /// The photo (its address) that could not be read.
+    pub product_bad: Option<usize>,
     /// The stitches and the canvas pictures of the other designs on the product.
     pub product_extras: crate::product::Extras,
     /// The window of the photo of the user's product (mask and places).
@@ -711,6 +722,7 @@ impl EmbApp {
 
         let mut state = AppState::new(hoops, machines, message);
         let (settings, mut unread) = crate::workspace::Settings::load_and_keep();
+        state.settings_saved = settings.clone();
         state.settings = settings;
         // The View options of the last session, and the user's machine and
         // hoop (v0.3 plan, Stage 2). The first start asks for the machine.
@@ -803,7 +815,7 @@ impl EmbApp {
         // A crash report from the last time: say where it is.
         if let Some(dir) = crate::crash::crashes_dir() {
             let reports = crate::crash::take_unseen(&dir);
-            if !reports.is_empty() && state.notice.is_none() {
+            if !reports.is_empty() {
                 let mut lines = vec![
                     tr(
                         "The program stopped because of an error the last time it ran. Your work is in the \
@@ -813,10 +825,17 @@ impl EmbApp {
                     tr("Please send this report with your feedback:").to_string(),
                 ];
                 lines.extend(reports.iter().map(|p| p.display().to_string()));
-                state.notice = Some(crate::file::Notice {
-                    title: "Crash report".into(),
-                    lines,
-                });
+                // With the notice that is there (the graphics, after a crash
+                // of the graphics): one of them went.
+                match &mut state.notice {
+                    Some(n) => n.lines.extend(lines),
+                    None => {
+                        state.notice = Some(crate::file::Notice {
+                            title: "Crash report".into(),
+                            lines,
+                        });
+                    }
+                }
             }
         }
         let (charts, errors) = crate::threads::load_charts();
@@ -827,11 +846,11 @@ impl EmbApp {
         }
         // A file name on the command line (for example from a double-click in Explorer).
         // `--kiosk`: the program starts in the lettering kiosk (for a shop).
-        // `--lang <code>` first: the language for this run (the settings keep theirs).
+        // `--lang <code>`: the language for this run (the settings keep theirs).
         let mut args: Vec<std::ffi::OsString> = crate::startup::args();
-        if args.len() >= 2 && args[0] == "--lang" {
-            state.lang_override = Some(args[1].to_string_lossy().into_owned());
-            args.drain(..2);
+        if let Some(i) = args.iter().position(|a| a == "--lang").filter(|i| i + 1 < args.len()) {
+            state.lang_override = Some(args[i + 1].to_string_lossy().into_owned());
+            args.drain(i..i + 2);
         }
         args.retain(|a| a != crate::one_program::NEW_WINDOW);
         // The tabs of the last quit come back (ADR 0175), not in a kiosk.
@@ -847,7 +866,10 @@ impl EmbApp {
             state.show_start = false;
             state.open_kiosk();
         } else if let Some(arg) = arg {
-            state.open_any(std::path::Path::new(&arg));
+            // The whole path: the recent files and the kept tabs use it from
+            // another folder too.
+            let path = std::path::PathBuf::from(&arg);
+            state.open_any(&std::path::absolute(&path).unwrap_or(path));
         }
         state.start_updates(&cc.egui_ctx);
         Self {
@@ -976,6 +998,8 @@ impl AppState {
             show_plan: true,
             export: None,
             backdrop_tex: None,
+            backdrop_bad: None,
+            end_drag_next: false,
             reshape: Default::default(),
             reshape_menu_hit: None,
             settings: crate::workspace::Settings::default(),
@@ -985,6 +1009,8 @@ impl AppState {
             ask_machine: None,
             updates: Default::default(),
             save_settings: false,
+            settings_changed: false,
+            settings_saved: crate::workspace::Settings::default(),
             show_options: false,
             measure: None,
             guide_menu: None,
@@ -1064,6 +1090,7 @@ impl AppState {
             hoopings_ui: Default::default(),
             product_window: false,
             product_tex: None,
+            product_bad: None,
             product_extras: Default::default(),
             photo_editor: Default::default(),
             turntable: Default::default(),
@@ -1607,7 +1634,7 @@ impl AppState {
         // Draw tools take Enter, Backspace and Esc first; Reshape also takes
         // Delete and B (Break at Node) while a node is selected.
         if self.tool != Tool::Select {
-            let node = self.tool == Tool::Reshape && self.reshape.node.is_some();
+            let node = self.tool == Tool::Reshape && self.selected_node().is_some();
             let keys = ctx.input_mut(|i| {
                 [Key::Enter, Key::Backspace, Key::Escape, Key::Delete, Key::B].map(|k| {
                     let take = !matches!(k, Key::Delete | Key::B) || node;
@@ -1777,8 +1804,7 @@ impl AppState {
             self.fit_requested = true;
         }
         if all {
-            let ids: Vec<ObjectId> = self.doc.design().objects().iter().map(|o| o.id).collect();
-            self.selection.set_all(ids);
+            self.select_all();
         }
         if none {
             self.selection.clear();
@@ -2126,6 +2152,10 @@ impl eframe::App for EmbApp {
         self.background(ctx);
     }
 
+    fn on_exit(&mut self) {
+        self.state.write_settings();
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         if self.frames < 2 {
@@ -2170,6 +2200,9 @@ impl EmbApp {
             show(ctx);
         }
         st.poll_jobs();
+        if st.close_now || !ctx.input(|i| i.pointer.any_down()) {
+            st.write_settings();
+        }
         ctx.request_repaint_after(crate::one_program::POLL);
     }
 
@@ -2185,6 +2218,13 @@ impl EmbApp {
         // the end of the undo step of a burst of the wheel.
         crate::number_field::set_enabled(&ctx, self.state.settings.wheel_fields);
         if !ctx.input(|i| i.pointer.any_down()) && crate::number_field::burst_over(&ctx) {
+            self.state.end_wheel_burst();
+        }
+        // The release of the pointer ends the undo step of a drag of a field
+        // or of a color. The shop kiosk is one step.
+        if ctx.input(|i| i.pointer.any_released() && !i.pointer.any_down()) && self.state.kiosk.is_none() {
+            self.state.end_drag_next = true;
+        } else if std::mem::take(&mut self.state.end_drag_next) {
             self.state.end_wheel_burst();
         }
         // The keys of sketch mode, for the tooltips and the help (ADR 0232).

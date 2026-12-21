@@ -76,7 +76,10 @@ fn set_params(
     match kind {
         ObjectKind::Running { params, .. } => set(params, running),
         ObjectKind::Satin { params, .. } => set(params, satin),
-        ObjectKind::Fill { params, .. } => set(params, fill),
+        ObjectKind::Fill { params, .. } => {
+            let fill = fill.map(|f| f.for_another(params));
+            set(params, fill.as_ref())
+        }
         ObjectKind::Applique { params, .. } => set(params, applique),
         ObjectKind::Stitches { .. }
         | ObjectKind::Lettering(_)

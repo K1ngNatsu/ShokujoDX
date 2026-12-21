@@ -61,6 +61,9 @@ impl TeamRow {
     }
 }
 
+/// The most pieces of one row. A damaged file can have a larger number.
+pub const MAX_QUANTITY: u32 = 999;
+
 /// The team names of a design.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct TeamNames {
@@ -71,7 +74,10 @@ pub struct TeamNames {
 impl TeamNames {
     /// The number of designs to sew (the sum of the quantities).
     pub fn total(&self) -> u32 {
-        self.rows.iter().map(|r| r.quantity).sum()
+        self.rows
+            .iter()
+            .map(|r| r.quantity.min(MAX_QUANTITY))
+            .fold(0, u32::saturating_add)
     }
 
     /// Adds rows from text: one row for each line; the values are separated
@@ -81,6 +87,8 @@ impl TeamNames {
     pub fn import_text(&mut self, text: &str, header: bool) -> usize {
         let n = self.columns.len().max(1);
         let before = self.rows.len();
+        // A spreadsheet on Windows puts a byte order mark first.
+        let text = text.trim_start_matches('\u{feff}');
         for line in text.lines().skip(usize::from(header)) {
             if line.trim().is_empty() {
                 continue;
@@ -156,5 +164,15 @@ mod tests {
         t.rows[0].quantity = 3;
         assert_eq!(t.total(), 6);
         assert_eq!(t.rows[0].label(), "Anna");
+    }
+
+    #[test]
+    fn import_leaves_out_the_byte_order_mark() {
+        let mut t = TeamNames {
+            columns: vec![],
+            rows: vec![],
+        };
+        t.import_text("\u{feff}Anna\nLee", false);
+        assert_eq!(t.rows[0].values[0], "Anna"); // fails
     }
 }

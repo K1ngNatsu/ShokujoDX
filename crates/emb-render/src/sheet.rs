@@ -1264,7 +1264,7 @@ pub fn quote_sheet(d: &SheetData, q: &emb_model::quote::Quote, currency: &str, p
 
 /// The design properties as CSV: a header line and one line per design.
 pub fn csv_header() -> &'static str {
-    "name,width_mm,height_mm,stitches,colors,color_changes,trims,stops,sew_minutes,machine,hoop,threads,fabric,     order,customer,garment,quantity,placement,due"
+    "name,width_mm,height_mm,stitches,colors,color_changes,trims,stops,sew_minutes,machine,hoop,threads,fabric,order,customer,garment,quantity,placement,due"
 }
 
 /// One CSV line for the design (fields with commas or quotes are quoted).
@@ -1949,5 +1949,10 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn csv_columns_have_no_spaces() {
+        assert!(csv_header().split(',').all(|c| c == c.trim()));
     }
 }

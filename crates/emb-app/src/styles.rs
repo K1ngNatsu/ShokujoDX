@@ -334,6 +334,11 @@ impl AppState {
     pub fn start_design(&mut self, mut d: emb_model::Design) {
         crate::backdrop::upright(&mut d);
         self.open_tab();
+        // A blank tab stays and gets the design: it is another design for
+        // the windows and the jobs of the old one.
+        let old = std::mem::replace(&mut self.doc_id, crate::tabs::fresh_doc_id());
+        self.backups_forget(old);
+        self.stitch_tiles.forget(old);
         self.doc = Document::new(d);
         self.file_path = None;
         self.selection.clear();

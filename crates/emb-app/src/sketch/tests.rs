@@ -2228,3 +2228,67 @@ fn the_sketch_keys_window_changes_the_keys() {
     h.key(Key::S);
     assert_eq!(h.st.sketch.as_ref().unwrap().tool, SketchTool::Spline);
 }
+
+#[test]
+fn the_parameters_window_follows_an_undo() {
+    let mut h = sketching();
+    h.st.toggle_parameters();
+    h.st.param_action(ParamAction::Set("width".into(), "80 mm".into()));
+    h.st.param_action(ParamAction::Set("width".into(), "100 mm".into()));
+    h.frame(vec![]);
+    h.st.undo();
+    h.frame(vec![]);
+    let texts = &h.st.sketch.as_ref().unwrap().params.exprs;
+    assert_eq!(texts.get("width").map(String::as_str), Some("80 mm")); // expected failure: "100 mm"
+}
+
+#[test]
+fn a_refused_value_keeps_the_expression() {
+    let mut h = sketching();
+    click_tool(
+        &mut h,
+        SketchTool::Circle,
+        &[Point::new(0.0, 0.0), Point::new(10.0, 0.0)],
+    );
+    let curve = sk(&h).curves[0].id;
+    let id =
+        h.st.edit_sketch("Radius", None, |s| {
+            s.add_constraint(Constraint::Radius { curve, mm: 10.0 }).unwrap()
+        })
+        .unwrap();
+    h.st.param_action(ParamAction::Set("border".into(), "10 mm".into()));
+    h.st.set_dimension_text(id, "border");
+    let steps = h.st.doc.undo_len();
+    h.st.set_dimension_text(id, "0");
+    assert_eq!(sk(&h).dimension_expr(id), Some("border")); // expected failure: None
+    assert_eq!(h.st.doc.undo_len(), steps); // expected failure: steps + 1
+}
+
+#[test]
+fn delete_constraints_keeps_the_origin_fixed() {
+    let mut h = sketching_with_origin();
+    let o = sk(&h).origin.unwrap();
+    h.st.sketch.as_mut().unwrap().selection = vec![Pick::Point(o)];
+    h.st.remove_sketch_constraints_of_selection();
+    assert!(
+        sk(&h)
+            .constraints
+            .iter()
+            .any(|c| matches!(c.constraint, Constraint::Fix { point, .. } if point == o))
+    ); // expected failure
+}
+
+#[test]
+fn an_unchanged_value_makes_no_step() {
+    let mut h = sketching();
+    let id =
+        h.st.edit_sketch("Distance", None, |s| {
+            let (a, b) = (s.add_point(Point::new(0.0, 0.0)), s.add_point(Point::new(-60.0, 0.0)));
+            s.add_constraint(Constraint::HorizontalDistance { a, b, mm: -60.0 })
+                .unwrap()
+        })
+        .unwrap();
+    let steps = h.st.doc.undo_len();
+    h.st.set_dimension_text(id, "60.00"); // the text that the box opens with
+    assert_eq!(h.st.doc.undo_len(), steps); // expected failure: steps + 1
+}

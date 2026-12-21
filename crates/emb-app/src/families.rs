@@ -211,6 +211,7 @@ impl AppState {
                 Ok(path)
             }
             Item::Clipart(d) => {
+                self.need_clipart();
                 let dir = self.clipart.dir.clone().ok_or(tr("There is no clipart folder."))?;
                 let plain = d.name.replace(':', "");
                 let name = crate::styles::valid_name(&plain).ok_or(tr("Type a name without / \\ : * ? \" < > |"))?;

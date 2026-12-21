@@ -79,6 +79,12 @@ impl AppState {
         self.focus_start = true;
     }
 
+    /// The picture of `path` is made again (a save changed the file). The old
+    /// one shows until then.
+    pub fn forget_thumbnail(&mut self, path: &Path) {
+        self.start.asked.remove(path);
+    }
+
     /// Asks for the pictures of `paths` that are not asked for yet (a thread makes them).
     fn ask_thumbnails(&mut self, paths: &[PathBuf]) {
         let new: Vec<PathBuf> = paths

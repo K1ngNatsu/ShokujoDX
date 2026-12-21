@@ -117,7 +117,22 @@ impl Design {
     pub fn unlink(&mut self, id: u32) -> bool {
         let n = self.shape_links.len();
         self.shape_links.retain(|l| l.id != id);
+        self.drop_lost_origins();
         self.shape_links.len() != n
+    }
+
+    /// Removes the records of the appliqués that are not in the design and
+    /// that no cut keeps.
+    pub(crate) fn drop_lost_origins(&mut self) {
+        if self.applique_origins.is_empty() {
+            return;
+        }
+        let cuts = self.border_traces.iter().flat_map(|t| t.cuts.iter());
+        let cuts = cuts.chain(self.shape_links.iter().flat_map(|l| l.cuts.iter()));
+        let there: std::collections::BTreeSet<ObjectId> = (cuts.map(|c| c.original.id))
+            .chain(self.objects.iter().map(|o| o.id))
+            .collect();
+        self.applique_origins.retain(|o| there.contains(&o.applique));
     }
 
     /// The ids that the records keep, so a new object never takes one of
@@ -144,6 +159,15 @@ impl Design {
             .chain(pieces)
             .chain(traced)
             .chain(cutters)
+            // The objects of the other records: a new line with the id of
+            // the deleted template marks became the marks.
+            .chain(self.template_marks)
+            .chain(self.buttonholes.iter().flat_map(|b| b.boxes.iter().copied()))
+            .chain(
+                self.applique_origins
+                    .iter()
+                    .flat_map(|o| o.before.iter().copied().chain([o.applique])),
+            )
     }
 
     /// Puts the cut objects back in the place of their first piece, with
@@ -228,7 +252,16 @@ impl Design {
         // had the largest id: a piece with the id of its original was taken
         // for the original when the record was made again.
         let floor = self.next_object_id().max(ObjectId(original.id.0 + 1));
+        // An appliqué made from a selection keeps its record while it is
+        // cut: it comes back with its id.
+        let origins: Vec<_> = self
+            .applique_origins
+            .iter()
+            .filter(|o| o.applique == original.id)
+            .cloned()
+            .collect();
         self.remove_object(original.id);
+        self.applique_origins.extend(origins);
         let free_ids: Vec<ObjectId> = reuse
             .iter()
             .copied()

@@ -253,7 +253,10 @@ impl AppState {
         let n = layout.as_ref().map_or(1, |l| l.hoopings.len());
         let new = self.doc.edit(tr("Quilt block"), |d| {
             let new = apply(d);
-            d.hooping = layout;
+            // A block that one hooping holds leaves the hoopings of the user.
+            if layout.is_some() {
+                d.hooping = layout;
+            }
             new
         });
         self.selection.set_all(new);

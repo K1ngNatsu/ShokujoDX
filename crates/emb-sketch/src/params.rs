@@ -125,7 +125,7 @@ impl Sketch {
         if self.is_driven(id) {
             return Err(ExprError::Driven);
         }
-        let v = self.eval(text, matches!(c, Constraint::Angle { .. }))?;
+        let v = signed(&c, self.eval(text, matches!(c, Constraint::Angle { .. }))?);
         self.set_value(id, v).map_err(|_| ExprError::BadValue)?;
         self.exprs.insert(id, text.trim().to_string());
         Ok(v)
@@ -134,6 +134,26 @@ impl Sketch {
     /// The expression of dimension `id`, if it has one.
     pub fn dimension_expr(&self, id: ConstraintId) -> Option<&str> {
         self.exprs.get(&id).map(String::as_str)
+    }
+
+    /// The value of dimension `id` was multiplied by `k` (a centerline makes
+    /// a radius a diameter; a scale of parts): its expression too, so the
+    /// next change of a parameter does not put the old size back.
+    pub(crate) fn scale_dimension_expr(&mut self, id: ConstraintId, k: f64) {
+        let Some(e) = self.exprs.get_mut(&id) else { return };
+        // `(text) * factor`: one factor for all the changes.
+        let before = e
+            .strip_prefix('(')
+            .and_then(|x| x.rsplit_once(") * "))
+            .and_then(|(x, f)| f.parse::<f64>().ok().map(|f| (x.to_string(), f)))
+            .filter(|(x, _)| crate::expr::parse(x).is_ok());
+        let (text, factor) = before.unwrap_or_else(|| (e.clone(), 1.0));
+        let factor = factor * k;
+        *e = if (factor - 1.0).abs() < 1e-9 {
+            text
+        } else {
+            format!("({text}) * {factor}")
+        };
     }
 
     /// Removes the expression of dimension `id` (its value stays).
@@ -153,10 +173,31 @@ impl Sketch {
             let Some(c) = self.constraint(id).copied() else {
                 continue;
             };
-            let v = self.eval_with(&text, matches!(c, Constraint::Angle { .. }), &values)?;
+            let v = signed(
+                &c,
+                self.eval_with(&text, matches!(c, Constraint::Angle { .. }), &values)?,
+            );
             self.set_value(id, v).map_err(|_| ExprError::BadValue)?;
         }
         Ok(())
+    }
+}
+
+/// The value `v` of an expression for dimension `c`, with the side that the
+/// dimension has now: these distances have a sign for the direction, and
+/// the screen shows them without it (as for a typed number).
+fn signed(c: &Constraint, v: f64) -> f64 {
+    match c {
+        Constraint::HorizontalDistance { .. }
+        | Constraint::VerticalDistance { .. }
+        | Constraint::LineDistance { .. } => {
+            if c.value().is_some_and(|old| old < 0.0) {
+                -v.abs()
+            } else {
+                v.abs()
+            }
+        }
+        _ => v,
     }
 }
 

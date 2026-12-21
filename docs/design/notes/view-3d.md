@@ -30,7 +30,7 @@ This file has the notes of one area of the project. The 3D thread look: the benc
 - The surface (ADR 0124): `emb_render::strand::strands` (the stitches of a plan; `strand::lifts` gives the foam of puff objects from the spans of the plan) and `emb_render::surface`: `lay` lays the strands in sew order on a grid of 0.1 mm (a stitch is a taut thread over what is under its middle line, held at the fabric at its needle points; not on the stitch just before it; thread presses thread; foam is a floor), `Laid::surface` makes tiles of 256 pixels on all processors (each pixel depends only on the laid stitches: the same bytes on each system), and `surface::light` is the first light.
 - `emb_cli::view::lay_design` lays a design; the bench writes `<design>-<zoom>-surface` pictures and the test `the_surface_has_the_heights_of_a_sew_out` reads the heights.
 - A change of the constants of the surface changes the snapshot `view_bench__pictures` (say why in the commit message).
-- The canvas uses the surface (ADR 0126); the pictures of the program do not use it yet (Milestone 9).
+- The canvas uses the surface (ADR 0126); the pictures of the program use it too (ADR 0130).
 
 ## Light on the surface
 
@@ -52,10 +52,11 @@ This file has the notes of one area of the project. The 3D thread look: the benc
 - A new value that a pixel depends on needs its reach in the apron (`shadow_reach`, `GAP_RADIUS_MM`).
 - `LookSettings::surface` (off: the quality Fast, View > Thread Look > Quality) is off in the tests of the app; a test of tiles turns it on and sets `TileCache::sync` (no threads).
 - The exit tests: `every_corpus_design_has_all_its_tiles` and `tile_budgets` (release, ignored); `write_tile_pictures` puts the tiles of three views together; `ShokujoDX --view-bench` has a surface case.
+- The tiles of a closed tab go (`drop_tiles_of_closed`); the key of the light (`light_key`) has only what changes the picture; at most `SPARE_LOOKS` (8) other looks stay. The tilt view has one job at a time.
 
 ## Fabric
 
-- The fabric (ADR 0127): `emb_render::fabric` keeps one repeat of each fabric as a relief (`Fabric::shared(weave, size)`: height, direction and second color of each texel; eight `emb_model::Weave`s at the size of the preset, `Fabric::weave_size`) and lights it (`Fabric::shade` gives a `Shade` with zoom levels; its mean in the default light is the fabric color).
+- The fabric (ADR 0127): `emb_render::fabric` keeps one repeat of each fabric as a relief (`Fabric::shared(weave, size)`: height, direction and second color of each texel; nine `emb_model::Weave`s at the size of the preset, `Fabric::weave_size`) and lights it (`Fabric::shade` gives a `Shade` with zoom levels; its mean in the default light is the fabric color).
 - The canvas (`viewtools::draw_fabric`, the level of `fabric::level_for`), the surface pictures (`sheen::light`), the 3D pictures (`raster::Look::fabric` is a `FabricLook`, from `AppState::fabric_look`) and the product view use it.
 - A new weave needs a pattern in `fabric::sample` that repeats in whole units (no math library), its `params`, and its id in `data/fabrics.toml`.
 - The surface gets the fabric as a `Ground` (an argument of `Laid::block` and `surface_on`; `AppState::ground_of`, part of the variant of the tiles): the needle holes are in `Tile::open`, and on a pile with no topping (`Ground::sinks`, `Design::no_topping`) the pile hides threads in the finish of a block (`fabric::PILE_*`; `surface::apron_for` has the ground).
@@ -72,6 +73,7 @@ This file has the notes of one area of the project. The 3D thread look: the benc
 - `Weave::Aida` and the preset `aida` are for cross stitch; `AppliqueParams::weave` is the weave of appliqué fabric.
 - `Lighting::lights_off` (View > Thread Look > Lights off) is the look for glow thread; metallic thread has glints on the crests of the plies in the light step (not linear in the plies, so they go to their mean below `sheen::GLINT_FROM_PX` and the zoom levels keep the mean light).
 - The reference designs `view-rhinestones`, `view-cutwork`, `view-lace`, `view-cross-stitch` and `view-quilting` show them.
+- A picture (backdrop, product photo) that cannot be decoded is noted (`backdrop_bad`, `product_bad`) and not decoded again in each frame.
 
 ## Viewer
 

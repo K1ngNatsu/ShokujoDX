@@ -98,6 +98,8 @@ pub struct Kiosk {
     pub choice: KioskChoice,
     /// The choice that the design has now.
     applied: Option<KioskChoice>,
+    /// The tab of the design of the kiosk.
+    doc_id: u64,
     /// The templates of the templates folder (name, file).
     templates: Vec<(String, std::path::PathBuf)>,
 }
@@ -122,6 +124,7 @@ impl AppState {
                 placement: 0,
             },
             applied: None,
+            doc_id: self.doc_id,
             templates,
         });
         self.selection.clear();
@@ -135,6 +138,7 @@ impl AppState {
         self.new_from_template(Some(path));
         if let Some(k) = &mut self.kiosk {
             k.applied = None;
+            k.doc_id = self.doc_id;
             // The text of the template (not lettering from shapes, ADR 0182).
             if let Some(l) = self.doc.design().objects().iter().find_map(|o| match &o.kind {
                 ObjectKind::Lettering(l) if !l.from_shapes() => Some(l),
@@ -152,6 +156,12 @@ impl AppState {
     /// step for all kiosk changes in a row.
     pub fn apply_kiosk(&mut self) {
         let Some(k) = &self.kiosk else { return };
+        // A file that opened from outside (a drop, a double-click) is in
+        // front: it is not a design of the kiosk.
+        if k.doc_id != self.doc_id {
+            self.close_kiosk();
+            return;
+        }
         if k.applied.as_ref() == Some(&k.choice) {
             return;
         }
@@ -582,5 +592,19 @@ mod tests {
             out.textures_delta.clear();
         }
         assert_eq!(h.st.doc.design().objects().len(), 1);
+    }
+
+    /// A file that opens while the kiosk shows is not changed by it.
+    #[test]
+    fn the_kiosk_does_not_change_another_design() {
+        let mut h = crate::test_util::Harness::empty();
+        h.st.open_kiosk();
+        // A file that opens in the blank tab of the kiosk.
+        h.st.start_design(Design::new("Other"));
+        let before = h.st.doc.state_id();
+        h.st.kiosk.as_mut().unwrap().choice.text = "Anna".into();
+        h.st.apply_kiosk();
+        assert!(h.st.kiosk.is_none());
+        assert_eq!(h.st.doc.state_id(), before);
     }
 }

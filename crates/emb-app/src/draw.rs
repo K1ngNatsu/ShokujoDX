@@ -1088,7 +1088,7 @@ impl AppState {
             return match key {
                 egui::Key::Delete | egui::Key::Backspace => self.delete_node(),
                 egui::Key::B => self.break_at_node(),
-                egui::Key::Escape if self.reshape.node.is_some() => {
+                egui::Key::Escape if self.selected_node().is_some() => {
                     self.reshape.node = None;
                     true
                 }

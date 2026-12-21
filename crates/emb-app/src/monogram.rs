@@ -355,7 +355,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                             .length(),
                     );
                 }
-                ui.label(tr("Space"))
+                ui.label(tr("Space to the border"))
                     .on_hover_text(tr("The space between the initials and the border."));
                 ui.add(
                     crate::workspace::drag(&mut w.spec.border.margin_mm)

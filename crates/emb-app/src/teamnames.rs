@@ -41,6 +41,24 @@ fn file_part(s: &str) -> String {
     if t.is_empty() { "name".into() } else { t }
 }
 
+/// The characters 0x80 to 0x9F of Windows-1252; the others are Latin-1.
+const WINDOWS_1252: &str = "€\u{81}‚ƒ„…†‡ˆ‰Š‹Œ\u{8d}Ž\u{8f}\u{90}‘’“”•–—˜™š›œ\u{9d}žŸ";
+
+/// The text of a file of a spreadsheet: UTF-8, or the letters of Windows
+/// (Western Europe) if it is not.
+fn text_of(bytes: &[u8]) -> String {
+    match std::str::from_utf8(bytes) {
+        Ok(s) => s.to_string(),
+        Err(_) => bytes
+            .iter()
+            .map(|&b| match b {
+                0x80..=0x9f => WINDOWS_1252.chars().nth(usize::from(b - 0x80)).unwrap_or(' '),
+                b => char::from(b),
+            })
+            .collect(),
+    }
+}
+
 impl AppState {
     pub fn open_team_names(&mut self) {
         self.fonts.start_scan();
@@ -410,7 +428,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             .set_directory(st.dialog_dir())
             .pick_file()
     {
-        match std::fs::read_to_string(&p) {
+        match std::fs::read(&p).map(|b| text_of(&b)) {
             Ok(text) => {
                 let mut tn = st.doc.design().team_names.clone().unwrap_or_default();
                 let n = tn.import_text(&text, st.team_window.header);
@@ -568,5 +586,12 @@ mod tests {
             panic!()
         };
         assert!((l.height_mm - 12.0).abs() < 1e-9, "{}", l.height_mm); // fails
+    }
+
+    #[test]
+    fn a_list_with_the_letters_of_windows_reads() {
+        assert_eq!(text_of(b"M\xfcller\x80"), "Müller€");
+        assert_eq!(text_of("Müller".as_bytes()), "Müller");
+        assert_eq!(WINDOWS_1252.chars().count(), 32);
     }
 }

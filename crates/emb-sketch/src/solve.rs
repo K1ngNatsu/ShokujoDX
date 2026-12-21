@@ -1054,7 +1054,7 @@ impl Sketch {
             .curves
             .iter()
             .filter(|c| {
-                c.points().iter().all(|p| out.fixed_points.contains(p)) && (c.is_line() || fixed(Var::Radius(c.id)))
+                c.points().iter().all(|p| out.fixed_points.contains(p)) && (!c.is_round() || fixed(Var::Radius(c.id)))
             })
             .map(|c| c.id)
             .collect();

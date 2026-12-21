@@ -112,7 +112,7 @@ const FONT_ROW: f32 = 26.0;
 /// Applies the letter corrections of the user in `dir` to `font`. A
 /// correction that does not apply leaves its letter as it is.
 fn correct(mut font: EmbFont, dir: Option<&Path>) -> EmbFont {
-    let file = dir.map(|d| d.join(emb_letter::correction::file_name(&font.family)));
+    let file = dir.map(|d| emb_letter::correction::file_in(d, &font.family));
     if let Some(c) = file
         .filter(|f| f.is_file())
         .and_then(|f| emb_letter::correction::Corrections::load(&f).ok())
@@ -1617,7 +1617,10 @@ fn letter_ui(ui: &mut egui::Ui, n: &mut Lettering, letter: usize, drag: &mut boo
     );
     let mut size = e.scale * 100.0;
     value(ui, tr("Size"), tr("The size of this letter."), &mut size, 0.5, " %");
-    e.scale = (size / 100.0).clamp(0.1, 10.0);
+    // Only a change: the way to percent and back is not exact.
+    if size != e.scale * 100.0 {
+        e.scale = (size / 100.0).clamp(0.1, 10.0);
+    }
     value(
         ui,
         tr("Turn"),
@@ -3291,5 +3294,34 @@ mod tests {
         assert!(h.st.lettering_dialog.is_none());
         h.st.switch_tab(1);
         assert_eq!(h.st.doc.design().objects().len(), 1, "the lettering stays");
+    }
+
+    #[test]
+    fn the_panel_of_a_letter_changes_nothing_by_itself() {
+        let mut h = crate::test_util::Harness::empty();
+        h.st.add_lettering(LetteringDialog::new(
+            emb_geom::Point::ZERO,
+            "Anna",
+            FontRef::embroidery("Block Sans", ""),
+            20.0,
+        ));
+        let id = h.id(0);
+        h.st.doc.edit("Scale", |d| {
+            if let Some(ObjectKind::Lettering(l)) = d.object_mut(id).map(|o| &mut o.kind) {
+                l.change_letter(0, |e| e.scale = 1.3790844215475617);
+            }
+        });
+        h.st.selection.set(id);
+        h.st.reshape.letter = Some((id, 0));
+        let steps = h.st.doc.undo_len();
+        let ObjectKind::Lettering(l) = h.st.doc.design().object(id).unwrap().kind.clone() else {
+            panic!()
+        };
+        let st = &mut h.st;
+        let mut out = egui::Context::default().run_ui(Default::default(), |ui| {
+            egui::CentralPanel::default().show(ui, |ui| properties(ui, st, id, &l));
+        });
+        out.textures_delta.clear();
+        assert_eq!(h.st.doc.undo_len(), steps); // fails
     }
 }

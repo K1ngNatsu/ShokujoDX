@@ -99,3 +99,30 @@ fn convert_writes_the_needles_of_the_design() {
         plan.blocks
     );
 }
+
+#[test]
+fn output_does_not_write_over_its_artwork() {
+    let dir = temp_dir("output-same-folder");
+    let svg = dir.join("logo.svg");
+    let art = include_bytes!("../../../tests/corpus/svg/two-color-patch.svg");
+    std::fs::write(&svg, art).unwrap();
+    let o = OutputOptions {
+        formats: vec!["dst".into()],
+        worksheet: false,
+        approval: false,
+        picture: false,
+        svg: true,
+        paper: emb_render::page::Paper::A4,
+        fabric: None,
+        barcode: emb_render::barcode::BarcodeKind::None,
+        stone_template: false,
+        stone_clearance_mm: emb_model::bling::DEFAULT_CLEARANCE_MM,
+        flat_picture: false,
+        picture_dpi: emb_cli::DEFAULT_DPI,
+        clear_picture: false,
+        sewout_gif: false,
+    };
+    let _ = output(&svg, &dir, None, &o);
+    // Today the file is the stitch picture.
+    assert_eq!(std::fs::read(&svg).unwrap(), art);
+}

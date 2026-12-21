@@ -105,6 +105,7 @@ This file has the notes of one area of the project. Embroidery fonts: the conver
 - The corrections of a font of the program or of a font package are `data/fonts/embroidery/corrections/<name>.json` (`emb_letter::correction`: a new shape, or the steps `order`, `reverse`, `join` on the converted letter); `tools/make-embroidery-fonts.py` applies them, so change a letter of such a font there, not in the `.embfont` file, then make the fonts again (tests check it: `Corrections::missing_in`; `packaging::the_font_packages_have_their_corrections` for the packages).
 - The corrections of the user are the same files in `fonts/corrections` (`FontLibrary::corrections_dir`; the Alphabets window writes them: `place_letter`, `save_correction`).
 - The test sheet is `emb_letter::sheet` (window `font_sheet.rs`, `emb-cli font-sheet`).
+- The file of the corrections of a font has a hash of the family in its name if the family has letters that a file name cannot have (`correction::file_name`; `file_in` also finds a file with the old name). Two families had one file.
 
 ## Benches
 

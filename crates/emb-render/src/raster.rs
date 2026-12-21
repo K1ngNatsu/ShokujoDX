@@ -151,7 +151,14 @@ pub fn picture_at_look(
     let to_px = |p: Point| ((p.x - b.min.x) * px_per_mm, (p.y - b.min.y) * px_per_mm);
     for (rings, color) in areas {
         let rings: Vec<Vec<(f64, f64)>> = rings.iter().map(|r| r.iter().map(|q| to_px(*q)).collect()).collect();
-        for py in 0..height {
+        // Only the rows that the area reaches: each rhinestone is an area.
+        let ys = || rings.iter().flatten().map(|q| q.1);
+        let (lo, hi) = (
+            ys().fold(f64::INFINITY, f64::min),
+            ys().fold(f64::NEG_INFINITY, f64::max),
+        );
+        let row = |y: f64| y.clamp(0.0, f64::from(height)) as u32;
+        for py in row(lo.floor())..row(hi.ceil()) {
             let yc = f64::from(py) + 0.5;
             let mut xs: Vec<f64> = Vec::new();
             for r in &rings {

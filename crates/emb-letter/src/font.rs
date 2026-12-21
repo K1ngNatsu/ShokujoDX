@@ -396,6 +396,9 @@ impl Shared {
             loop {
                 let next = me.todo.lock().ok().and_then(|mut t| t.pop());
                 match next {
+                    // A layout asked for the letter again while its route
+                    // was made.
+                    Some(g) if me.routes.lock().is_ok_and(|r| r.contains_key(&g)) => {}
                     Some(g) => {
                         // A fault in the route of one letter does not stop
                         // the thread: that letter keeps no route, and the

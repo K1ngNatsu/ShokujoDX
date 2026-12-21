@@ -450,6 +450,8 @@ pub struct ParamsUi {
     /// The typed names and expressions of the parameters, by name.
     names: std::collections::BTreeMap<String, String>,
     exprs: std::collections::BTreeMap<String, String>,
+    /// The state of the design that `names` and `exprs` are of.
+    state: Option<u64>,
     pub new_name: String,
     pub new_expr: String,
     pub error: Option<String>,

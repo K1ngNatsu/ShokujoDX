@@ -412,6 +412,25 @@ fn cover_pieces(kind: &crate::ObjectKind, out: &mut Vec<Piece>) -> Option<()> {
     Some(())
 }
 
+/// The largest distance from a point of a rail of `g` to the other rail, mm.
+fn widest(g: &crate::SatinGeometry) -> f64 {
+    let flat = |p: &emb_geom::Path| p.flatten(0.1);
+    let (a, b) = (flat(&g.rail_a), flat(&g.rail_b));
+    let far = |from: &[emb_geom::Polyline], to: &[emb_geom::Polyline]| {
+        from.iter()
+            .flat_map(|l| &l.points)
+            .map(|p| {
+                to.iter()
+                    .flat_map(|l| l.segments())
+                    .map(|(x, y)| p.distance_to_segment(x, y))
+                    .fold(f64::INFINITY, f64::min)
+            })
+            .filter(|d| d.is_finite())
+            .fold(0.0, f64::max)
+    };
+    far(&a, &b).max(far(&b, &a))
+}
+
 /// How far the stitches of `kind` go out of its paths, mm: half the line of
 /// a run, the width of a border or a motif along it, the pull compensation
 /// of an area, the cover of appliqué out of its outline (the audit of
@@ -436,10 +455,17 @@ fn out_of_shape(kind: &crate::ObjectKind) -> f64 {
         }
         ObjectKind::Stitches { .. } => LINE_MM / 2.0,
         ObjectKind::Fill { params, .. } => params.pull_compensation_mm.max(0.0),
-        ObjectKind::Satin { params, .. } => params
-            .pull_compensation_mm
-            .max(params.pull_b_mm.unwrap_or(0.0))
-            .max(0.0),
+        ObjectKind::Satin { geometry, params } => {
+            let mm = params
+                .pull_compensation_mm
+                .max(params.pull_b_mm.unwrap_or(0.0))
+                .max(0.0);
+            // The part of the width: from the widest place of the rails, if
+            // the setting is used.
+            let part = params.pull_percent.max(0.0);
+            let width = if part > 0.0 { widest(geometry) } else { 0.0 };
+            mm + width * part / 100.0
+        }
         ObjectKind::Applique { params, .. } => {
             let cover = if params.cover {
                 params.cover_outside_mm.max(0.0) + params.cover_satin.pull_compensation_mm.max(0.0)

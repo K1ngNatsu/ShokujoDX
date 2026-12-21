@@ -780,12 +780,17 @@ impl Sketch {
         c.construction = on || c.construction;
         // A distance to the line becomes a diameter, or a distance again.
         let k = if on { 2.0 } else { 0.5 };
+        let mut changed = Vec::new();
         for x in &mut self.constraints {
             if let Constraint::LineDistance { line, mm, .. } = &mut x.constraint
                 && *line == id
             {
                 *mm *= k;
+                changed.push(x.id);
             }
+        }
+        for x in changed {
+            self.scale_dimension_expr(x, k);
         }
     }
 
@@ -931,9 +936,15 @@ impl Sketch {
     }
 
     /// Makes a dimension driven (it only shows the size), or driving again
-    /// with the size that the sketch has now.
+    /// with the size that the sketch has now. A driven dimension has no
+    /// expression, and one with another size than its expression loses it.
     pub fn set_driven(&mut self, id: ConstraintId, on: bool) {
         let now = self.constraint(id).and_then(|c| self.measure(c));
+        let old = self.constraint(id).and_then(Constraint::value);
+        let same = now.zip(old).is_some_and(|(a, b)| (a - b).abs() < 1e-6);
+        if on || !same {
+            self.exprs.remove(&id);
+        }
         if let Some(c) = self
             .constraints
             .iter_mut()

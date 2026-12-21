@@ -160,8 +160,14 @@ impl AppState {
                 }
             }
             AssetKind::Charts => {
+                // The chart that shows stays, and the chart of the stock comes
+                // back (it is in no file).
+                let shown = self.chart().map(|c| c.name.clone());
                 self.charts = crate::threads::load_charts().0;
-                self.chart_index = self.chart_index.min(self.charts.len().saturating_sub(1));
+                self.refresh_stock_chart();
+                self.chart_index = shown
+                    .and_then(|n| self.charts.iter().position(|c| c.name == n))
+                    .unwrap_or(0);
             }
             AssetKind::Clipart => self.scan_clipart(),
             // Templates and motifs are read when their windows show; hoops
@@ -384,9 +390,9 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                         let n = dir.as_deref().map_or(0, |d| files_in(kind, d).len());
                         ui.label(kind.label());
                         ui.weak(if kind == AssetKind::Hoops {
-                            format!("{} hoops", st.user_hoops.hoops.len())
+                            crate::i18n::fill("{} hoops", &[&st.user_hoops.hoops.len()])
                         } else {
-                            format!("{n} files")
+                            crate::i18n::fill("{} files", &[&n])
                         });
                         if ui.button(tr("Import…")).clicked() {
                             import = Some(kind);

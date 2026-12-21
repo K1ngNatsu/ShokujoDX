@@ -177,7 +177,7 @@ impl AppState {
             let (name, rgb) = code_color(code);
             Pick::Color(name, rgb)
         });
-        self.make_color_fill("Tartan", picks.zip(params).collect())
+        self.make_color_fill(tr("Tartan"), picks.zip(params).collect())
     }
 
     /// Makes a gradient from the selected fill: the colors `colors`
@@ -194,7 +194,7 @@ impl AppState {
         let stops: Vec<f64> = colors.iter().map(|(_, s)| s.clamp(0.0, 1.0)).collect();
         let params = gradient_layers(&base, None, &stops);
         self.make_color_fill(
-            "Gradient",
+            tr("Gradient"),
             colors.iter().map(|(t, _)| Pick::Thread(*t)).zip(params).collect(),
         )
     }

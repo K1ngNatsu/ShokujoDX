@@ -3,6 +3,10 @@
 Date: 2026-11-25 · Status: Accepted (P22 Milestone 9,
 `docs/design/p22-plan.md`).
 
+Changed on 2026-12-21 (the review): a save does not write over a file that
+another program changed after the last open or save of the session, and an
+export not over the project of another design, but with `overwrite: true`.
+
 ## Context
 
 The AI agent of the user (an assistant program that can use tools) can

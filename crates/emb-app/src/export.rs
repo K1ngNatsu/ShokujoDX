@@ -481,13 +481,8 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
             .set_directory(st.export_dialog_dir())
             .set_file_name(name)
             .save_file();
-        if let Some(mut path) = picked {
-            if path
-                .extension()
-                .is_none_or(|e| !e.eq_ignore_ascii_case(dlg.format.ext()))
-            {
-                path.set_extension(dlg.format.ext());
-            }
+        if let Some(path) = picked {
+            let path = crate::file::with_ext(&path, dlg.format.ext());
             match st.export_to(&path, dlg.format) {
                 Ok(()) => {
                     st.export = None;

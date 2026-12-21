@@ -814,4 +814,22 @@ mod tests {
         assert_eq!(st.doc.undo_len(), n + 1);
         assert_eq!(st.doc.undo_label(), Some("Apply current properties"));
     }
+
+    #[test]
+    fn a_cursor_keeps_the_kind_and_weight_of_the_threads() {
+        use emb_model::ThreadKind;
+        let mut st = state();
+        let first = st.doc.design().threads[0].id;
+        let mut look = ThreadLook::of(st.doc.design().thread(first).unwrap());
+        look.kind = ThreadKind::Cotton;
+        look.weight = 60;
+        st.set_look(first, look, tr("Thread kind"), None);
+        let _ = st.plan_view();
+        st.cursor = Some(0);
+        let segs = crate::viewing::visible_segments(&mut st);
+        assert!(
+            segs.iter()
+                .any(|(s, _)| s.thread_kind == ThreadKind::Cotton && s.thread_weight == 60)
+        );
+    }
 }

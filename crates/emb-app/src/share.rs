@@ -220,6 +220,8 @@ pub fn unzip(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
 /// The backdrop picture that another program edits.
 #[derive(Debug, Clone)]
 pub struct OutsideEdit {
+    /// The tab of the backdrop.
+    doc_id: u64,
     pub path: PathBuf,
     modified: Option<SystemTime>,
     checked: Instant,
@@ -260,6 +262,7 @@ impl AppState {
             Ok(()) => {
                 let modified = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
                 self.outside_edit = Some(OutsideEdit {
+                    doc_id: self.doc_id,
                     path: path.clone(),
                     modified,
                     checked: Instant::now(),
@@ -283,6 +286,11 @@ impl AppState {
     /// checked, so the window keeps checking.
     pub fn poll_outside_edit(&mut self) -> bool {
         let Some(e) = &self.outside_edit else { return false };
+        // The picture goes in its own tab: it waits while another one is in
+        // front.
+        if e.doc_id != self.doc_id {
+            return true;
+        }
         if self.doc.design().backdrop.is_none() {
             self.outside_edit = None;
             return false;

@@ -137,7 +137,15 @@ fn decode_raw(data: &[u8], max_bytes: u64) -> Result<(image::DynamicImage, image
     r.limits(limits);
     let mut decoder = r.into_decoder().map_err(decode_error)?;
     // The decoders do not all keep to the limit for the pixel buffer.
-    if decoder.total_bytes() > max_bytes {
+    // A picture that is not RGB is made RGBA at its full size (`shrink`): 4
+    // bytes for each pixel.
+    let (w, h) = decoder.dimensions();
+    let rgba = u64::from(w) * u64::from(h) * 4;
+    let work = match decoder.color_type() {
+        image::ColorType::Rgb8 => 0,
+        _ => rgba,
+    };
+    if decoder.total_bytes().max(work) > max_bytes {
         return Err(TOO_LARGE.to_string());
     }
     let orientation = decoder
@@ -349,5 +357,15 @@ mod tests {
         for bad in [&b""[..], b"\x89PNG\r\n\x1a\n", &data[..data.len() / 2]] {
             assert!(decode_fit(bad, 100, DECODE_BYTES).is_err());
         }
+    }
+
+    /// A gray picture needs 4 bytes a pixel in the tools (ADR 0077).
+    #[test]
+    fn a_gray_picture_counts_as_rgba() {
+        let gray = image::GrayImage::from_pixel(400, 300, image::Luma([90]));
+        let mut png = std::io::Cursor::new(Vec::new());
+        gray.write_to(&mut png, image::ImageFormat::Png).unwrap();
+        assert!(decode_fit(png.get_ref(), 100, 130_000).is_err());
+        assert!(decode_fit(png.get_ref(), 100, 1_000_000).is_ok());
     }
 }

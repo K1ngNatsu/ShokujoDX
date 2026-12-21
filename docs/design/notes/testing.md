@@ -10,6 +10,7 @@ This file has the notes of one area of the project. The probes of the audits and
 ## Sew-out kits
 
 - The sew-out kit of P17 is `out/p17-sewout` (not in the repository); `tools/make-sewout-kit.py` makes it from the fonts and the corpus designs (`shaped-text`, `content-families`, `content-clipart`, `embroidery-fonts-8`), and test sheets at the end of the columns of a font and above it (`large/`, ADR 0120).
+- `tools/make-sewout-session.py` puts the designs of the kits that are still needed in one folder for a session, with a number in the order to sew them and a short list.
 - Make it again after a change of the fonts, and change its checklist text in the tool.
 - The kits of P20, P21, P22 and P23 are made by `tools/make-sewout-kit-p20.py`, `-p21.py`, `-p22.py` (the swatches of the satin lean and of the overlap of bands, from the corpus design `satin-lean-bands` with `emb-cli swatch`) and `-p23.py`; each kit goes to `out/p<phase>-sewout`.
 - Section 2 of `docs/design/open-work.md` says which sew-outs are needed (the owner's question of 2026-12-16): only what thread and fabric do and the 3D view does not show. The needed designs of a session go to one numbered folder (`out/topaz20-sewout-<date>`).

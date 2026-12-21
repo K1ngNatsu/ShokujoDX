@@ -527,9 +527,10 @@ fn florentine(shape: &Shape, p: &FillParams, guide: &[Point], entry: Point, sewe
     let mut flat_sewer = Sewer::new(&travel, crate::object::TRAVEL_LEN_MM);
     let angle = emb_geom::math::to_degrees(emb_geom::math::atan2(g.along.y, g.along.x));
     sew_tatami(&flat, &rows(angle), g.flat(entry), None, &mut flat_sewer);
-    for run in flat_sewer.finish() {
+    for (run, travel) in flat_sewer.finish_with_travel() {
         let pts: Vec<Point> = run.into_iter().map(|q| g.bent(q)).collect();
         sew_line(sewer, &pts);
+        sewer.mark_travel(pts.len(), &travel);
     }
 }
 

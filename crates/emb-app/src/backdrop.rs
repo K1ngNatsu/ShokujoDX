@@ -157,10 +157,15 @@ impl AppState {
         {
             return Some(t.texture.clone());
         }
+        // A picture that cannot show: one message, not one in each frame.
+        if self.backdrop_bad.as_ref().is_some_and(|d| Arc::ptr_eq(d, &data)) {
+            return None;
+        }
         let texture = match decode(&data, crate::resources::max_texture_side(ctx)) {
             Ok(img) => ctx.load_texture("backdrop", img, TextureOptions::LINEAR),
             Err(e) => {
                 self.message = crate::i18n::fill("Cannot show the backdrop: {}", &[&e]);
+                self.backdrop_bad = Some(data);
                 return None;
             }
         };

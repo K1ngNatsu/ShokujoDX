@@ -329,9 +329,15 @@ impl Design {
         ids
     }
 
-    /// A group number that no object has.
+    /// A group number that no object has, and no record of a group (a
+    /// monogram, a blend, a buttonhole): the record stays when its group
+    /// ends, and its command took the new group for its own.
     pub fn new_group_id(&self) -> u32 {
-        self.objects.iter().filter_map(|o| o.group).max().map_or(1, |g| g + 1)
+        let objects = self.objects.iter().filter_map(|o| o.group);
+        let records = (self.monograms.iter().map(|r| r.group))
+            .chain(self.blends.iter().map(|r| r.group))
+            .chain(self.buttonholes.iter().map(|r| r.group));
+        objects.chain(records).max().map_or(1, |g| g + 1)
     }
 
     /// Gives the copies `ids` new group numbers, so they do not join the groups of the originals.
@@ -643,5 +649,12 @@ mod tests {
         assert!(d.center_objects_at(&[a], Point::ZERO));
         assert!(d.bbox_of(&[a]).unwrap().center().distance(Point::ZERO) < 1e-9);
         assert!(!d.center_objects_at(&[a], Point::ZERO));
+    }
+
+    #[test]
+    fn a_new_group_does_not_take_the_number_of_a_record() {
+        let mut d = crate::Design::new("t");
+        d.blends.push(crate::BlendRecord { group: 1 });
+        assert_ne!(d.new_group_id(), 1); // expected failure: 1
     }
 }

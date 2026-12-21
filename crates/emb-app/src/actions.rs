@@ -59,6 +59,13 @@ fn cut_polyline(pts: &[Point], a: Point, d: Point) -> Vec<(Vec<Point>, bool)> {
             let x = w[0].lerp(w[1], s0 / (s0 - s1));
             cur.push(x);
             out.push(std::mem::replace(&mut cur, vec![x]));
+        } else if s0 == 0.0 && s1 != 0.0 && cur.len() >= 2 {
+            // A node on the line: the parts before and after it are apart if
+            // they are on two sides (a line that only touches does not cut).
+            let before = cur.iter().rev().map(|p| side(a, d, *p)).find(|s| *s != 0.0);
+            if before.is_some_and(|s| s * s1 < 0.0) {
+                out.push(std::mem::replace(&mut cur, vec![w[0]]));
+            }
         }
         cur.push(w[1]);
     }
@@ -66,8 +73,9 @@ fn cut_polyline(pts: &[Point], a: Point, d: Point) -> Vec<(Vec<Point>, bool)> {
     out.into_iter()
         .filter(|p| p.len() >= 2)
         .map(|p| {
-            let m = p[0].midpoint(p[1]);
-            let s = side(a, d, m);
+            let s = (p.windows(2).map(|w| side(a, d, w[0].midpoint(w[1]))))
+                .find(|s| *s != 0.0)
+                .unwrap_or(0.0);
             (p, s > 0.0)
         })
         .collect()
@@ -729,7 +737,7 @@ impl AppState {
             .design()
             .objects()
             .iter()
-            .filter(|o| o.thread == t && !o.locked)
+            .filter(|o| o.thread == t && !o.locked && self.view_filter.shows(o))
             .map(|o| o.id)
             .collect();
         self.selection.set_all(ids);
@@ -742,7 +750,7 @@ impl AppState {
             .design()
             .objects()
             .iter()
-            .filter(|o| o.type_name() == type_name && !o.locked)
+            .filter(|o| o.type_name() == type_name && !o.locked && self.view_filter.shows(o))
             .map(|o| o.id)
             .collect();
         self.selection.set_all(ids);
@@ -756,14 +764,25 @@ impl AppState {
         }
         let n = objs.len();
         let cur = self.selection.primary().and_then(|id| self.doc.design().index_of(id));
-        let i = match (cur, forward) {
+        let step = |i: usize| if forward { (i + 1) % n } else { (i + n - 1) % n };
+        let first = match (cur, forward) {
             (None, true) => 0,
             (None, false) => n - 1,
-            (Some(i), true) => (i + 1) % n,
-            (Some(i), false) => (i + n - 1) % n,
+            (Some(i), _) => step(i),
         };
-        let id = objs[i].id;
-        self.selection.set(id);
+        // Not a locked object (it cannot be selected), not a hidden one, and
+        // not another member of the group that is selected.
+        let entered = self.selection.entered_group();
+        let group = cur
+            .and_then(|i| objs[i].group)
+            .filter(|g| self.selection.ids().len() > 1 && Some(*g) != entered);
+        let next = std::iter::successors(Some(first), |i| Some(step(*i)))
+            .take(n)
+            .map(|i| &objs[i])
+            .find(|o| !o.locked && self.view_filter.shows(o) && (group.is_none() || o.group != group));
+        if let Some(id) = next.map(|o| o.id) {
+            self.selection.set(id);
+        }
     }
 
     pub fn align(&mut self, how: Align) {
@@ -945,6 +964,10 @@ impl AppState {
 
     pub fn ungroup_selection(&mut self) {
         let ids = self.sel();
+        let d = self.doc.design();
+        if !ids.iter().any(|id| d.object(*id).is_some_and(|o| o.group.is_some())) {
+            return;
+        }
         self.doc.edit(tr("Ungroup"), |d| {
             for id in &ids {
                 if let Some(o) = d.object_mut(*id) {
@@ -1514,5 +1537,41 @@ mod tests {
         h.st.step_color(false);
         let order: Vec<ObjectId> = h.st.doc.design().objects().iter().map(|o| o.id).collect();
         assert_eq!(order, [c, b, a]);
+    }
+
+    #[test]
+    fn the_knife_cuts_at_a_node() {
+        let mut h = Harness::empty();
+        let id = h.st.doc.edit("Add", |d| {
+            let t = d.thread_for_color(Rgb(200, 0, 0));
+            let path = Path::new()
+                .move_to(Point::ZERO)
+                .line_to(Point::new(10.0, 0.0))
+                .line_to(Point::new(20.0, 0.0));
+            d.add_object(
+                t,
+                ObjectKind::Running {
+                    path,
+                    params: RunningParams::default(),
+                },
+            )
+        });
+        h.st.selection.set(id);
+        h.st.knife(Point::new(10.0, -5.0), Point::new(10.0, 5.0));
+        assert_eq!(h.st.doc.design().objects().len(), 2); // now: 1
+    }
+
+    #[test]
+    fn tab_goes_past_a_locked_object() {
+        let mut h = Harness::empty();
+        let a = crate::test_util::rect_at(&mut h, 0.0);
+        let b = crate::test_util::rect_at(&mut h, 40.0);
+        h.st.doc.edit("Lock", |d| d.object_mut(a).unwrap().locked = true);
+        h.st.selection.clear();
+        for _ in 0..2 {
+            h.st.select_step(true);
+            h.st.apply_groups_and_locks();
+        }
+        assert_eq!(h.st.selection.single(), Some(b)); // now: None
     }
 }

@@ -275,7 +275,8 @@ pub fn batch_files(
     profile: &OutputProfile,
     c: Catalogs,
     machine: Option<&str>,
-) -> Vec<Result<String, String>> {
+) -> (Vec<Result<String, String>>, Vec<PathBuf>) {
+    let mut written = Vec::new();
     let mut lines = Vec::new();
     // The names in use, in lower case: Windows and Macs see no difference.
     let mut used = std::collections::BTreeSet::new();
@@ -315,6 +316,9 @@ pub fn batch_files(
             let keep = if other { Project::Leave } else { Project::Write };
             Ok((write_files(&d, &plan, c, profile, folder, &name, keep)?, other, proj))
         });
+        if let Ok((files, ..)) = &result {
+            written.extend(files.iter().cloned());
+        }
         lines.push(match result {
             Ok((files, true, proj)) => Ok(crate::i18n::fill(
                 "{}: {} files (the project file {} is another design, so it was not written)",
@@ -324,7 +328,7 @@ pub fn batch_files(
             Err(e) => Err(crate::i18n::fill("{}: not written: {}", &[&p.display(), &e])),
         });
     }
-    lines
+    (lines, written)
 }
 
 impl AppState {
@@ -634,7 +638,7 @@ impl AppState {
         else {
             return;
         };
-        let path = path.with_extension("svg");
+        let path = crate::file::with_ext(&path, "svg");
         self.message = match emb_geom::file::write(&path, self.design_svg()) {
             Ok(()) => format!("Exported {}", path.display()),
             Err(e) => format!("{}: {e}", path.display()),
@@ -659,7 +663,7 @@ impl AppState {
         else {
             return;
         };
-        self.export_inkstitch_to(&path.with_extension("svg"));
+        self.export_inkstitch_to(&crate::file::with_ext(&path, "svg"));
     }
 
     /// Writes the design as an SVG file of Ink/Stitch at `path`; the things
@@ -1503,7 +1507,7 @@ mod tests {
         std::fs::write(dir.join("c.jef"), [1, 2, 3]).unwrap();
         let out = temp("batch-out");
         let machine = st.doc.design().machine.clone();
-        let lines = batch_files(
+        let (lines, _) = batch_files(
             &[dir.join("a.embproj"), dir.join("b.dst"), dir.join("c.jef")],
             &out,
             &st.settings.output,
@@ -1612,7 +1616,7 @@ mod tests {
             std::fs::create_dir_all(d).unwrap();
             st.save_to(&d.join("rose.embproj"));
         }
-        let lines = batch_files(
+        let (lines, _) = batch_files(
             &[a.join("rose.embproj"), b.join("rose.embproj")],
             &out,
             &st.settings.output,

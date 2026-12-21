@@ -41,6 +41,8 @@ pub fn reverse_kind(kind: &mut ObjectKind) -> bool {
             if let Some(a) = &mut params.accordion {
                 a.points = a.points.iter().rev().map(|&(t, f)| (1.0 - t, f)).collect();
             }
+            // The stitches lean the same way on the fabric.
+            params.lean_deg = -params.lean_deg;
             true
         }
         ObjectKind::Bling(b) => match &mut b.layout {
@@ -105,6 +107,11 @@ impl Design {
                 *r = (r.1, r.0);
             }
             params.spacing_at = 1.0 - params.spacing_at;
+            // The lean and the band stay where they are on the fabric.
+            params.lean_deg = -params.lean_deg;
+            if let Some(b) = &mut params.band {
+                b.index = b.count.saturating_sub(1).saturating_sub(b.index);
+            }
             if let Some(b) = params.pull_b_mm {
                 params.pull_b_mm = Some(params.pull_compensation_mm);
                 params.pull_compensation_mm = b;

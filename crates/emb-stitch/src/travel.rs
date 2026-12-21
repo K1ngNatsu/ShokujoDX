@@ -1015,6 +1015,18 @@ impl<'a> Sewer<'a> {
         self.runs.into_iter().filter(|r| r.len() >= 2).collect()
     }
 
+    /// Marks the travel of a line of `n` points that was sewn last: the
+    /// ranges `marks` of its segments (ADR 0167).
+    pub(crate) fn mark_travel(&mut self, n: usize, marks: &[std::ops::Range<usize>]) {
+        let Some(run) = self.runs.last() else { return };
+        // The line is at the end of the run; its first point can be the
+        // point that was there.
+        let Some(at) = run.len().checked_sub(n) else { return };
+        let k = self.runs.len() - 1;
+        self.travel_marks
+            .extend(marks.iter().map(|r| (k, r.start + at..r.end + at)));
+    }
+
     /// As [`Sewer::finish`], with the travel of each run: the ranges of
     /// its segments that [`Sewer::go_to`] made.
     pub fn finish_with_travel(self) -> Vec<(Vec<Point>, Vec<std::ops::Range<usize>>)> {

@@ -98,6 +98,15 @@ fn server_info() -> Value {
     json!({"name": "shokujodx", "title": "ShokujoDX", "version": env!("CARGO_PKG_VERSION")})
 }
 
+/// A number for the bytes of a file (`None`: it cannot be read).
+fn hash_of_file(path: &Path) -> Option<u64> {
+    use std::hash::{Hash, Hasher};
+    let bytes = std::fs::read(path).ok()?;
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut h);
+    Some(h.finish())
+}
+
 /// The design of the agent, and its project file.
 pub struct Session {
     doc: Document,
@@ -105,6 +114,9 @@ pub struct Session {
     /// The file in the temp folder that `show` writes for a design with no
     /// file (the design stays not saved).
     shown: Option<PathBuf>,
+    /// The bytes of the file of the design after the last open or save of
+    /// this session (their hash): the user can save it in the program.
+    known: Option<(PathBuf, u64)>,
 }
 
 impl Default for Session {
@@ -119,7 +131,33 @@ impl Session {
             doc: Document::new(Design::new("Design")),
             path: None,
             shown: None,
+            known: None,
         }
+    }
+
+    /// Notes what is in the file of the design now.
+    fn note_file(&mut self, path: &Path) {
+        self.known = hash_of_file(path).map(|h| (path.to_path_buf(), h));
+    }
+
+    /// Writes the design in `path`. A file of this session that another
+    /// program changed stays: it can have work of the user.
+    fn save_to(&mut self, path: &Path, overwrite: bool) -> Result<(), String> {
+        let theirs = match &self.known {
+            Some((p, h)) if p == path => hash_of_file(path).is_some_and(|now| now != *h),
+            _ => false,
+        };
+        if theirs && !overwrite {
+            return Err(format!(
+                "{} changed since this session read or wrote it: the user saved it in another program. \
+                 Use open_design to get those changes (discard_changes: true), or save_design with \
+                 overwrite: true.",
+                path.display()
+            ));
+        }
+        project::save(self.design(), path).map_err(|e| format!("{}: {e}", path.display()))?;
+        self.note_file(path);
+        Ok(())
     }
 
     /// The reply to one message (`None` for a notification or a reply of
@@ -189,9 +227,18 @@ impl Session {
         // A fault (a panic) in a tool gives an error, and the session and
         // its design stay (the audit of 2026-11-26: a color with a letter
         // that is not ASCII stopped the server).
+        // A change is made in the design in place, so the document of before
+        // comes back (its objects are shared: the copy is small).
+        let before = (!tool.reads).then(|| self.doc.clone());
         let out = check_args(tool, args).and_then(|()| {
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (tool.run)(self, &Args(args))))
-                .unwrap_or_else(|_| Err(format!("{} stopped with a fault of the program.", tool.name)))
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (tool.run)(self, &Args(args)))).unwrap_or_else(
+                |_| {
+                    if let Some(doc) = before {
+                        self.doc = doc;
+                    }
+                    Err(format!("{} stopped with a fault of the program.", tool.name))
+                },
+            )
         });
         match out {
             Ok(out) => {
@@ -568,12 +615,20 @@ static TOOLS: [Tool; 28] = [
         name: "save_design",
         title: "Save design",
         about: "Saves the design as a project file (.embproj).",
-        params: &[p(
-            "path",
-            Kind::Text,
-            false,
-            "The project file. Not needed if the design has a file.",
-        )],
+        params: &[
+            p(
+                "path",
+                Kind::Text,
+                false,
+                "The project file. Not needed if the design has a file.",
+            ),
+            p(
+                "overwrite",
+                Kind::Flag,
+                false,
+                "true: write over changes that the user saved in the program. Ask the user first.",
+            ),
+        ],
         reads: false,
         destroys: true,
         run: save_design,
@@ -864,6 +919,12 @@ static TOOLS: [Tool; 28] = [
             p("worksheet", Kind::Flag, false, "The production worksheet (PDF)."),
             p("approval", Kind::Flag, false, "The approval sheet (PDF)."),
             p("picture", Kind::Flag, false, "The picture (PNG)."),
+            p(
+                "overwrite",
+                Kind::Flag,
+                false,
+                "true: write over a project file in the folder that is not the file of this session. Ask the user first.",
+            ),
         ],
         reads: false,
         destroys: true,
@@ -1043,6 +1104,8 @@ fn new_design(s: &mut Session, a: &Args) -> Result<Out, String> {
     }
     s.doc = Document::new(d);
     s.path = None;
+    s.shown = None;
+    s.known = None;
     out(s.summary())
 }
 
@@ -1100,6 +1163,11 @@ fn open_design(s: &mut Session, a: &Args) -> Result<Out, String> {
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case(project::FILE_EXTENSION));
     s.doc = Document::new(d);
+    s.shown = None;
+    s.known = None;
+    if is_project {
+        s.note_file(&path);
+    }
     s.path = is_project.then_some(path);
     out(s.summary())
 }
@@ -1124,7 +1192,7 @@ fn save_design(s: &mut Session, a: &Args) -> Result<Out, String> {
         }
         None => s.path.clone().ok_or("the design has no file yet: give `path`")?,
     };
-    project::save(s.design(), &path).map_err(|e| format!("{}: {e}", path.display()))?;
+    s.save_to(&path, a.flag("overwrite")?.unwrap_or(false))?;
     s.doc.mark_saved();
     s.path = Some(path.clone());
     out(json!({"saved": path.display().to_string()}))
@@ -1474,6 +1542,17 @@ fn check_design(s: &mut Session, _: &Args) -> Result<Out, String> {
     let opts = plan_options(d, None).unwrap_or_default();
     let p = plan(d, &opts);
     let mut warnings: Vec<Value> = Vec::new();
+    // My Hoops and My Machines are in the settings of the program.
+    if let HoopSelection::Preset { id } = &d.hoop.selection
+        && hoop_of(d).is_none()
+    {
+        warnings.push(json!({"object": null, "text": format!(
+            "The hoop {id} is not in the catalog (it can be one of My Hoops of the program): the field was not checked."
+        )}));
+    }
+    if let Err(e) = plan_options(d, None) {
+        warnings.push(json!({"object": null, "text": format!("{e}; the limits of a usual machine were used.")}));
+    }
     if let Some(h) = hoop_of(d) {
         for (object, at) in outside_hoop(d, &h, &p) {
             warnings.push(json!({
@@ -1522,7 +1601,7 @@ fn check_design(s: &mut Session, _: &Args) -> Result<Out, String> {
                 .push(json!({"object": object, "text": f.fault.cli_text(), "at_mm": [round(f.at.x), round(f.at.y)]}));
         }
     }
-    out(json!({"warnings": warnings, "stitches": numbers(d)}))
+    out(json!({"warnings": warnings, "stitches": numbers_of(&p)}))
 }
 
 fn picture(s: &mut Session, a: &Args) -> Result<Out, String> {
@@ -1572,11 +1651,27 @@ fn picture(s: &mut Session, a: &Args) -> Result<Out, String> {
 
 fn export(s: &mut Session, a: &Args) -> Result<Out, String> {
     let folder = PathBuf::from(a.need_text("folder")?);
-    std::fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     let d = s.design();
     let name = file_name_of(&d.name);
     let proj = folder.join(format!("{name}.{}", project::FILE_EXTENSION));
-    project::save(d, &proj).map_err(|e| format!("{}: {e}", proj.display()))?;
+    // The checks first: a wrong format or machine leaves no file.
+    plan_options(d, None)?;
+    for f in a.texts("formats")? {
+        let f = f.trim_start_matches('.').to_lowercase();
+        if !emb_formats::WRITE_EXTENSIONS.contains(&f.as_str()) {
+            return Err(format!("no format {f:?} (list_catalog formats)"));
+        }
+    }
+    let overwrite = a.flag("overwrite")?.unwrap_or(false);
+    if proj.exists() && s.path.as_ref() != Some(&proj) && !overwrite {
+        return Err(format!(
+            "{} is there already, and it is not the file of this session. Use another folder or name \
+             (set_design), or overwrite: true.",
+            proj.display()
+        ));
+    }
+    std::fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    s.save_to(&proj, overwrite)?;
     let o = crate::OutputOptions {
         formats: a
             .texts("formats")?
@@ -1603,6 +1698,7 @@ fn export(s: &mut Session, a: &Args) -> Result<Out, String> {
         files.insert(0, proj.display().to_string());
     }
     s.doc.mark_saved();
+    s.note_file(&proj);
     s.path = Some(proj);
     out(json!({"files": files}))
 }
@@ -1758,9 +1854,10 @@ fn fix_machine_file(_: &mut Session, a: &Args) -> Result<Out, String> {
 fn show(s: &mut Session, _: &Args) -> Result<Out, String> {
     let path = match (&s.path, &s.shown) {
         (Some(p), _) => {
-            project::save(s.design(), p).map_err(|e| format!("{}: {e}", p.display()))?;
+            let p = p.clone();
+            s.save_to(&p, false)?;
             s.doc.mark_saved();
-            p.clone()
+            p
         }
         // A design with no file: a file of this session in the temp folder
         // (a clean name, so it stays in the folder). The design stays not
@@ -1771,12 +1868,17 @@ fn show(s: &mut Session, _: &Args) -> Result<Out, String> {
                 None => {
                     let dir = std::env::temp_dir().join("ShokujoDX agent");
                     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-                    dir.join(format!(
-                        "{} {}.{}",
-                        file_name_of(&s.design().name),
-                        std::process::id(),
-                        project::FILE_EXTENSION
-                    ))
+                    // Each design of the session has its own file.
+                    let name = file_name_of(&s.design().name);
+                    let id = std::process::id();
+                    (1..)
+                        .map(|n| match n {
+                            1 => format!("{name} {id}"),
+                            n => format!("{name} {id}-{n}"),
+                        })
+                        .map(|n| dir.join(format!("{n}.{}", project::FILE_EXTENSION)))
+                        .find(|p| !p.exists())
+                        .unwrap_or_default()
                 }
             };
             project::save(s.design(), &p).map_err(|e| format!("{}: {e}", p.display()))?;
@@ -2067,8 +2169,12 @@ fn thread_of(d: &mut Design, color: Option<Rgb>) -> emb_model::ThreadId {
 
 /// The stitch numbers of a design.
 fn numbers(d: &Design) -> Value {
-    let p = plan(d, &plan_options(d, None).unwrap_or_default());
-    let shown = emb_stitch::shown_travel::shown_travel(&p);
+    numbers_of(&plan(d, &plan_options(d, None).unwrap_or_default()))
+}
+
+/// The stitch numbers of the plan `p`.
+fn numbers_of(p: &emb_stitch::StitchPlan) -> Value {
+    let shown = emb_stitch::shown_travel::shown_travel(p);
     json!({
         "stitches": p.stitches.stitch_count(),
         "colors": p.stitches.color_count(),
@@ -2598,5 +2704,40 @@ mod tests {
         assert_eq!(file_name_of("a/b\\..\\c"), "a_b____c");
         assert_eq!(file_name_of("../"), "___");
         assert_eq!(file_name_of(" "), "design");
+    }
+
+    #[test]
+    fn a_hoop_that_the_server_does_not_know_gives_a_warning() {
+        let mut s = Session::new();
+        s.change("hoop", |d| {
+            d.hoop.selection = HoopSelection::Preset { id: "my_hoop".into() }
+        })
+        .unwrap();
+        let r = check_design(&mut s, &Args(&Map::new())).unwrap().value;
+        // Today the list is empty: the check of the field did not run.
+        assert_ne!(r["warnings"], json!([]));
+    }
+
+    #[test]
+    fn a_fault_in_a_change_leaves_the_design_as_it_was() {
+        fn run(s: &mut Session, _: &Args) -> Result<Out, String> {
+            s.change("x", |d| {
+                d.name = "half".into();
+                assert!(d.name.is_empty(), "a fault");
+            })?;
+            out(json!({}))
+        }
+        let tool = Tool {
+            name: "t",
+            title: "t",
+            about: "t",
+            params: &[],
+            reads: false,
+            destroys: false,
+            run,
+        };
+        let mut s = Session::new();
+        assert_eq!(s.call(&tool, &Map::new())["isError"], true);
+        assert_eq!(s.design().name, "Design"); // Today: "half".
     }
 }

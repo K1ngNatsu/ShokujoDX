@@ -643,4 +643,17 @@ mod tests {
         assert_eq!(rename("width/2 + widths + 3 in", "width", "w"), "w/2 + widths + 3 in");
         assert_eq!(rename("in + 2 in", "in", "x"), "x + 2 in");
     }
+
+    /// A very long or deep text is an error, and not the end of the program.
+    #[test]
+    fn a_deep_expression_is_refused() {
+        for t in [
+            "-".repeat(1_000_000),
+            "(".repeat(100_000),
+            format!("1{}", "+1".repeat(100_000)),
+        ] {
+            assert!(parse(&t).is_err());
+        }
+        assert!(parse(&format!("1{}", "+1".repeat(100))).is_ok());
+    }
 }

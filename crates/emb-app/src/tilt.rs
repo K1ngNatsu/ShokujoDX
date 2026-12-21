@@ -49,7 +49,7 @@ pub struct TiltView {
     /// The lay that the camera was fitted to.
     fitted: Option<u64>,
     made: Option<Made>,
-    job: Option<(u64, mpsc::Receiver<Option<Made>>)>,
+    job: Option<mpsc::Receiver<Option<Made>>>,
     relief: Option<(u64, Arc<Relief>)>,
     texture: Option<(u64, TextureHandle)>,
     moved: Option<Instant>,
@@ -171,11 +171,7 @@ fn view(ui: &mut egui::Ui, st: &mut AppState, rect: Rect) {
         made.area.min.x.to_bits(),
         made.area.min.y.to_bits(),
         made.ppm.to_bits(),
-        turned.azimuth_deg.to_bits(),
-        turned.elevation_deg.to_bits(),
-        turned.strength.to_bits(),
-        turned.lights_off,
-        turned.two,
+        crate::stitch_tiles::light_key(&turned),
         format!("{fabric:?}"),
     ));
     if st.tilt.relief.as_ref().is_none_or(|(k, _)| *k != rkey) {
@@ -251,7 +247,7 @@ fn request_surface(
     light: emb_render::thread3d::Lighting,
 ) {
     let t = &mut st.tilt;
-    if let Some((_, rx)) = &t.job {
+    if let Some(rx) = &t.job {
         match rx.try_recv() {
             Ok(m) => {
                 if m.is_some() {
@@ -274,8 +270,10 @@ fn request_surface(
             && m.area.max.x >= area.max.x - 1e-6
             && m.area.max.y >= area.max.y - 1e-6
     });
-    let jkey = hash_of((key, ppm.to_bits(), area.min.x.to_bits(), area.min.y.to_bits()));
-    if fits || t.job.as_ref().is_some_and(|(k, _)| *k == jkey) {
+    // One surface at a time: a pan or a zoom wants another area in each
+    // frame, and each surface uses all processors. The newest area comes
+    // next (the end of the job asks for a frame).
+    if fits || t.job.is_some() {
         return;
     }
     // A margin, so a small move does not need a new surface.
@@ -314,9 +312,9 @@ fn request_surface(
     {
         return;
     }
-    st.tilt.job = Some((jkey, rx));
+    st.tilt.job = Some(rx);
     if st.stitch_tiles.sync
-        && let Some((_, rx)) = st.tilt.job.take()
+        && let Some(rx) = st.tilt.job.take()
         && let Ok(m) = rx.try_recv()
     {
         st.tilt.made = m;

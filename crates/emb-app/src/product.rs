@@ -609,12 +609,17 @@ impl AppState {
                     .filter(|(a, _)| *a == at)
                 {
                     Some((_, img)) => img,
+                    // A photo that cannot be read is not read again in each
+                    // frame.
+                    None if self.product_bad == Some(at) => return None,
                     None => {
+                        self.product_bad = Some(at);
                         let side = PHOTO_MAX_SIDE
                             .min(u32::try_from(crate::resources::max_texture_side(ctx)).unwrap_or(u32::MAX));
                         Arc::new(emb_art::decode_fit(&p.data, side, crate::resources::decode_budget()).ok()?)
                     }
                 };
+                self.product_bad = None;
                 photo = Some((at, img.clone()));
                 let (w, h) = img.dimensions();
                 let mut rgba = img.as_raw().clone();
@@ -664,8 +669,20 @@ pub fn draw(painter: &egui::Painter, ctx: &egui::Context, rect: Rect, st: &mut A
     };
     picture(painter, rect, st, &tex, b);
     // The other designs, over the product and under the open design.
-    let keys: Vec<u64> = v.extras.iter().map(|e| e.key).collect();
-    st.product_extras.looks.retain(|k, _| keys.contains(k));
+    // Some more stay: an undo that brings a design back, or the other tab,
+    // finds its stitches again (ADR 0102).
+    let looks = &mut st.product_extras.looks;
+    if looks.len() > v.extras.len() + SPARE_LOOKS {
+        let keys: Vec<u64> = v.extras.iter().map(|e| e.key).collect();
+        let mut spare = SPARE_LOOKS;
+        looks.retain(|k, _| {
+            keys.contains(k) || {
+                let keep = spare > 0;
+                spare = spare.saturating_sub(1);
+                keep
+            }
+        });
+    }
     for e in v.extras.iter().filter(|e| e.visible && e.side == v.side()) {
         if let Some((t, b)) = st.extra_texture(ctx, e) {
             let to = v.origin + e.at;
@@ -673,6 +690,9 @@ pub fn draw(painter: &egui::Painter, ctx: &egui::Context, rect: Rect, st: &mut A
         }
     }
 }
+
+/// The pictures of designs that are not on the product now, kept.
+const SPARE_LOOKS: usize = 8;
 
 /// The look of the pictures of the product: the 3D look of the settings,
 /// with no fabric texture (the product is under the design).

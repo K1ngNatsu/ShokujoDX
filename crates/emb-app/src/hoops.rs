@@ -426,6 +426,8 @@ impl AppState {
             None => self.hoops.hoops.push(h.clone()),
         }
         self.user_hoops = user;
+        // The checks of the design use the size of the hoop.
+        self.info_cache = None;
         let mut s = self.settings.clone();
         if !s.my_hoops.contains(&h.id) {
             s.my_hoops.push(h.id.clone());
@@ -450,6 +452,7 @@ impl AppState {
         }
         self.user_hoops.hoops.retain(|h| h.id != id);
         self.hoops.hoops.retain(|h| h.id != id);
+        self.info_cache = None;
         let mut s = self.settings.clone();
         s.my_hoops.retain(|h| h != id);
         self.set_settings(s);

@@ -6,6 +6,7 @@ This file has the notes of one area of the project. The machine file formats, th
 
 - Export work (formats and stitch engine) follows `docs/design/export-plan.md`.
 - Port sources: pyembroidery commit c16d1b4.
+- The PES part has parts of at most 60,000 points (`pes::MAX_SEGMENT`): the count has 16 bits.
 
 ## Writing machine files
 

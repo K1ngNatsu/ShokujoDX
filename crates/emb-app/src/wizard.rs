@@ -1044,6 +1044,17 @@ impl Wizard {
         }
     }
 
+    /// Takes the place and the width of the backdrop `b`.
+    fn follow_place(&mut self, b: &emb_model::Backdrop) {
+        let w = &mut self.work;
+        let mm_per_px = b.width_mm / f64::from(w.source.width().max(1));
+        if w.origin != b.origin || w.mm_per_px != mm_per_px {
+            w.origin = b.origin;
+            w.mm_per_px = mm_per_px;
+            w.rev += 1;
+        }
+    }
+
     /// "Colors from the thread chart" follows the chart of the Threads panel
     /// (`chart`): another chart or a change of the chart (the thread stock)
     /// gives its colors; with no chart, the colors of the picture.
@@ -1845,12 +1856,12 @@ impl AppState {
             &[
                 &(ids.len()),
                 &(if group && n_ids > 1 {
-                    " as a group (Break apart or Ungroup to edit them one by one)"
+                    tr(" as a group (Break apart or Ungroup to edit them one by one)")
                 } else {
                     ""
                 }),
                 &(if hide {
-                    "; the backdrop is hidden (Backdrop panel: Show)"
+                    tr("; the backdrop is hidden (Backdrop panel: Show)")
                 } else {
                     ""
                 }),
@@ -1998,6 +2009,10 @@ fn show_window(ctx: &egui::Context, st: &mut AppState) {
                 return;
             }
         }
+    }
+    // The picture can move or get another width while the window is open.
+    if let Some(b) = st.doc.design().backdrop.as_ref() {
+        w.follow_place(b);
     }
     w.follow_chart(st.charts.get(st.chart_index));
     // The fabric color follows the design until the user sets it here.
@@ -2229,9 +2244,9 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                 }
                 BgTool::MarkKeep | BgTool::MarkRemove => {
                     ui.label(if w.tool == BgTool::MarkKeep {
-                        "Paint a line over parts of the subject that went. Keep marks stay."
+                        tr("Paint a line over parts of the subject that went. Keep marks stay.")
                     } else {
-                        "Paint a line over background that stayed. Remove marks go."
+                        tr("Paint a line over background that stayed. Remove marks go.")
                     });
                     ui.add(
                         slider(&mut w.brush_mm, 0.5..=40.0, tr("Brush"))
@@ -2241,9 +2256,9 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                 }
                 BgTool::Box | BgTool::Lasso => {
                     ui.label(if w.tool == BgTool::Box {
-                        "Drag a box over the picture."
+                        tr("Drag a box over the picture.")
                     } else {
-                        "Drag round a part of the picture."
+                        tr("Drag round a part of the picture.")
                     });
                     ui.radio_value(&mut w.shape_action, ShapeAction::EraseInside, tr("Erase inside"));
                     ui.radio_value(&mut w.shape_action, ShapeAction::EraseOutside, tr("Keep only inside"));
@@ -2260,9 +2275,9 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                 }
                 BgTool::Erase | BgTool::Restore => {
                     ui.label(if w.tool == BgTool::Erase {
-                        "Paint over the parts to remove (hair edges, noise round a person)."
+                        tr("Paint over the parts to remove (hair edges, noise round a person).")
                     } else {
-                        "Paint over the parts to bring back from the picture."
+                        tr("Paint over the parts to bring back from the picture.")
                     });
                     ui.add(
                         slider(&mut w.brush_mm, 0.5..=40.0, tr("Brush"))

@@ -29,7 +29,9 @@ pub struct MonogramObjects {
 /// spaces (one for the single style).
 pub fn initials(text: &str, style: MonogramStyle) -> String {
     let max = if style == MonogramStyle::Single { 1 } else { 3 };
-    text.chars().filter(|c| !c.is_whitespace()).take(max).collect()
+    use unicode_normalization::UnicodeNormalization;
+    // A letter with its mark is one initial.
+    text.nfc().filter(|c| !c.is_whitespace()).take(max).collect()
 }
 
 /// Size of the side initials of the classic style, as a part of the middle one.
@@ -483,5 +485,10 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_letter_with_its_mark_is_one_initial() {
+        assert_eq!(initials("E\u{301}AB C", MonogramStyle::Classic), "\u{c9}AB");
     }
 }

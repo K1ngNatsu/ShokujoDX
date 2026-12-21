@@ -1135,14 +1135,36 @@ impl Settings {
         (serde_json::from_value(good.into()).unwrap_or_default(), false)
     }
 
-    pub fn save(&self) -> Result<(), String> {
+    /// Writes the settings. `base`: the settings of the last read or write of
+    /// this program. A setting that this program did not change keeps the
+    /// value in the file: a second program has its own changes there.
+    pub fn save(&self, base: &Settings) -> Result<(), String> {
         let p = settings_path().ok_or("no configuration folder")?;
         if let Some(dir) = p.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
-        let s = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
+        let ours = serde_json::to_value(self).map_err(|e| e.to_string())?;
+        let base = serde_json::to_value(base).map_err(|e| e.to_string())?;
+        let disk = std::fs::read(&p).ok().and_then(|b| serde_json::from_slice(&b).ok());
+        let s = serde_json::to_string_pretty(&merged(ours, &base, disk)).map_err(|e| e.to_string())?;
         emb_geom::file::write(&p, s).map_err(|e| format!("{}: {e}", p.display()))
     }
+}
+
+/// The settings to write: ours where we changed them (`base` is the value
+/// before), and what is on the disk for the others.
+fn merged(ours: serde_json::Value, base: &serde_json::Value, disk: Option<serde_json::Value>) -> serde_json::Value {
+    let serde_json::Value::Object(mut out) = ours else {
+        return ours;
+    };
+    if let Some(serde_json::Value::Object(disk)) = disk {
+        for (k, v) in &disk {
+            if out.get(k) == base.get(k) {
+                out.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    out.into()
 }
 
 /// What a point snapped to, for the marks while drawing.
@@ -1371,11 +1393,19 @@ impl AppState {
                 self.info_cache = None;
             }
             self.settings = s;
-            if self.save_settings
-                && let Err(e) = self.settings.save()
-            {
-                self.message = crate::i18n::fill("Settings not saved: {}", &[&e]);
-            }
+            self.settings_changed = true;
+        }
+    }
+
+    /// Writes the settings file if a setting changed: at the end of a drag,
+    /// not in each frame of it.
+    pub fn write_settings(&mut self) {
+        if !std::mem::take(&mut self.settings_changed) || !self.save_settings {
+            return;
+        }
+        match self.settings.save(&self.settings_saved) {
+            Ok(()) => self.settings_saved = self.settings.clone(),
+            Err(e) => self.message = crate::i18n::fill("Settings not saved: {}", &[&e]),
         }
     }
 }
@@ -2997,5 +3027,19 @@ mod tests {
         assert_eq!(Settings::read_and_keep(&p), (s, Vec::new()));
         assert!(!dir.join("settings.bad-3.json").exists());
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Two programs with one settings file: each keeps its own changes.
+    #[test]
+    fn a_second_program_keeps_its_settings() {
+        use serde_json::json;
+        let base = json!({"a": 1, "b": 1, "gone": 1});
+        let ours = json!({"a": 2, "b": 1});
+        let disk = json!({"a": 5, "b": 7, "gone": 1, "new": 3});
+        assert_eq!(
+            merged(ours.clone(), &base, Some(disk)),
+            json!({"a": 2, "b": 7, "new": 3})
+        );
+        assert_eq!(merged(ours.clone(), &base, None), ours);
     }
 }

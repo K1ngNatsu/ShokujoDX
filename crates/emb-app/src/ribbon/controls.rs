@@ -372,7 +372,7 @@ pub(super) fn favorites(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
 }
 
 pub(super) fn chart_pick(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
-    ui.label(tr("Chart"));
+    ui.label(tr("Thread Chart"));
     let shown = st.chart().map(|c| c.name.clone()).unwrap_or_default();
     let names: Vec<String> = st.charts.iter().map(|c| c.name.clone()).collect();
     egui::ComboBox::from_id_salt("ribbon_chart")

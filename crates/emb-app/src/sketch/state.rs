@@ -106,6 +106,11 @@ impl AppState {
         let before = self.sketch_of(id)?.sketch().clone();
         let mut work = before.clone();
         let out = f(&mut work);
+        // An edit that the engine refused, or that changed nothing, makes no
+        // undo step (ADR 0070).
+        if work == before {
+            return Some(out);
+        }
         if let Err(why) = work.solve_change(&before) {
             self.refuse_sketch_change(&why);
             return None;
@@ -416,6 +421,18 @@ impl AppState {
             "A sketch with {} curves and {} constraints that the program found.",
             &[&curves, &constraints],
         );
+        let left = emb_sketch::import::dxf_left_out(&text);
+        if !left.is_empty() {
+            let names: Vec<String> = left.iter().map(|(n, k)| format!("{n}: {k}")).collect();
+            self.notice = Some(crate::file::Notice {
+                title: tr("Parts of the drawing are missing").into(),
+                lines: vec![
+                    fill("The program does not read these parts of the drawing: {}", &[&names.join(", ")]),
+                    tr("In the program that made the drawing, change them to lines, arcs and polylines, and save it again.")
+                        .into(),
+                ],
+            });
+        }
     }
 
     /// The text for the status line in sketch mode.

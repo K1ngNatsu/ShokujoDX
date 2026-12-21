@@ -645,8 +645,20 @@ pub fn import_pdf(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
         .filter(|m| m.len() == 4)
         .unwrap_or_else(|| vec![0.0, 0.0, 612.0, 792.0]);
     let (x0, y1) = (media[0].min(media[2]), media[1].max(media[3]));
-    // Points with y up to mm with y down, from the top-left of the page.
-    let page_to_mm = Matrix([MM_PER_PT, 0.0, 0.0, -MM_PER_PT, -x0 * MM_PER_PT, y1 * MM_PER_PT]);
+    let (x1, y0) = (media[0].max(media[2]), media[1].min(media[3]));
+    let turn = inherited(&doc, page, b"Rotate")
+        .and_then(|r| r.as_i64().ok())
+        .unwrap_or(0)
+        .rem_euclid(360);
+    // Points with y up to mm with y down, from the top-left of the page as
+    // it shows: a page can be turned clockwise.
+    let m = MM_PER_PT;
+    let page_to_mm = Matrix(match turn {
+        90 => [0.0, m, m, 0.0, -y0 * m, -x0 * m],
+        180 => [-m, 0.0, 0.0, m, x1 * m, -y0 * m],
+        270 => [0.0, -m, -m, 0.0, y1 * m, x1 * m],
+        _ => [m, 0.0, 0.0, -m, -x0 * m, y1 * m],
+    });
     let resources = inherited(&doc, page, b"Resources").and_then(|r| r.as_dict().ok());
     let content = doc
         .get_page_content_with_limit(page_id, MAX_STREAM)
@@ -898,5 +910,22 @@ pub(crate) mod tests {
             rx.recv_timeout(std::time::Duration::from_secs(10)).is_ok(),
             "the import hangs"
         );
+    }
+
+    /// A page with `/Rotate 90` comes in as a viewer shows it.
+    #[test]
+    fn a_turned_page_is_upright() {
+        let mut doc = Document::load_mem(&pdf("0 0 72 36 re f")).unwrap();
+        let id = *doc.get_pages().values().next().unwrap();
+        for (turn, x, y) in [(0, 0.0, 64.0), (90, 0.0, 0.0), (180, 28.0, 0.0), (270, 64.0, 28.0)] {
+            doc.get_dictionary_mut(id).unwrap().set("Rotate", turn);
+            let mut out = Vec::new();
+            doc.save_to(&mut out).unwrap();
+            let r = import_pdf(&out, false).unwrap();
+            let b = r.objects[0].kind.control_bbox().unwrap();
+            let at = b.min * (1.0 / MM_PER_PT);
+            assert!((at.x - x).abs() < 1e-6 && (at.y - y).abs() < 1e-6, "{turn}: {at:?}");
+            assert_eq!(b.width() > b.height(), turn % 180 == 0);
+        }
     }
 }

@@ -341,6 +341,8 @@ struct Lay {
 
 /// A thread that lays the stitches of a plan.
 struct LayJob {
+    /// The state of the design that it lays.
+    state: u64,
     rx: mpsc::Receiver<LayDone>,
 }
 
@@ -596,6 +598,27 @@ impl Drop for TileCache {
     }
 }
 
+/// All that changes a picture in a light, for the keys of pictures.
+pub(crate) fn light_key(l: &emb_render::thread3d::Lighting) -> u64 {
+    // Each field by name: a new field stops the compiler here.
+    let emb_render::thread3d::Lighting {
+        azimuth_deg,
+        elevation_deg,
+        strength,
+        lights_off,
+        two,
+        shadows,
+    } = *l;
+    hash_of((
+        azimuth_deg.to_bits(),
+        elevation_deg.to_bits(),
+        strength.to_bits(),
+        lights_off,
+        two,
+        shadows,
+    ))
+}
+
 impl TileCache {
     /// The memory of the tiles now, bytes.
     pub fn bytes(&self) -> usize {
@@ -639,6 +662,7 @@ impl TileCache {
     /// Takes the tiles of design `doc` and its lay out (the design closed).
     pub fn forget(&mut self, doc: u64) {
         self.designs.remove(&doc);
+        self.drop_tiles_of_closed();
     }
 
     /// The stitches of `scene` laid (canvas coordinates) and a number for
@@ -718,12 +742,7 @@ impl TileCache {
             id: hash_of((
                 scene.doc,
                 lay.generation,
-                scene.lighting.azimuth_deg.to_bits(),
-                scene.lighting.elevation_deg.to_bits(),
-                scene.lighting.strength.to_bits(),
-                scene.lighting.lights_off,
-                scene.lighting.two,
-                scene.lighting.shadows,
+                light_key(&scene.lighting),
                 scene.ground.as_ref().map(Ground::key),
                 shown.key,
             )),
@@ -1268,6 +1287,26 @@ impl TileCache {
             .any(|d| d.shown.as_ref().is_some_and(|v| v.id == variant) || d.before_light == Some(variant))
     }
 
+    /// Takes out the tiles that no design shows (their design closed).
+    fn drop_tiles_of_closed(&mut self) {
+        let keep: HashSet<u64> = self
+            .designs
+            .values()
+            .flat_map(|d| d.shown.as_ref().map(|v| v.id).into_iter().chain(d.before_light))
+            .collect();
+        let (mut bytes, mut surfaces) = (0, 0);
+        self.tiles.retain(|k, e| {
+            let stay = keep.contains(&k.variant);
+            if !stay {
+                bytes += e.bytes;
+                surfaces += e.surface_bytes();
+            }
+            stay
+        });
+        self.bytes = self.bytes.saturating_sub(bytes);
+        self.surface_bytes = self.surface_bytes.saturating_sub(surfaces);
+    }
+
     /// Puts the tiles of a finished job in the cache. Returns `true` if it
     /// gave a picture to the screen. The tiles of a variant that no view
     /// shows any more (a step of the player slider, a light that moved on)
@@ -1415,8 +1454,9 @@ impl TileCache {
                 }
                 Err(mpsc::TryRecvError::Empty) => {}
                 Err(mpsc::TryRecvError::Disconnected) => {
+                    // The state of the job, not the one that shows now.
+                    d.failed = Some(job.state);
                     d.job = None;
-                    d.failed = Some(scene.state);
                 }
             }
         }
@@ -1796,7 +1836,7 @@ fn start_lay(d: &mut DesignLay, ctx: &egui::Context, scene: &Scene, sync: bool, 
             repaint.request_repaint();
         });
     match started {
-        Ok(_) => d.job = Some(LayJob { rx }),
+        Ok(_) => d.job = Some(LayJob { state, rx }),
         Err(_) => d.failed = Some(state),
     }
 }

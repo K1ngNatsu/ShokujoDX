@@ -375,12 +375,17 @@ impl AppState {
                 .collect(),
         );
         let Some(n) = self.edit_sketch(tr("Delete Constraints"), None, |sk| {
-            let before = sk.constraints.len();
-            sk.constraints.retain(|c| {
-                !c.constraint.points().iter().any(|p| points.contains(p))
-                    && !c.constraint.curves().iter().any(|x| curves.contains(x))
-            });
-            before - sk.constraints.len()
+            // The constraint that holds the origin stays (ADR 0097).
+            let ids: Vec<ConstraintId> = sk
+                .constraints
+                .iter()
+                .filter(|c| {
+                    c.constraint.points().iter().any(|p| points.contains(p))
+                        || c.constraint.curves().iter().any(|x| curves.contains(x))
+                })
+                .map(|c| c.id)
+                .collect();
+            ids.into_iter().filter(|id| sk.remove_constraint(*id)).count()
         }) else {
             return;
         };
@@ -395,6 +400,13 @@ impl AppState {
             .curves
             .iter()
             .map(|c| Pick::Curve(c.id))
+            // The points of no curve (the points of a curve go with it).
+            .chain(
+                s.points
+                    .iter()
+                    .filter(|p| !s.is_origin(p.id) && !s.curves.iter().any(|c| c.points().contains(&p.id)))
+                    .map(|p| Pick::Point(p.id)),
+            )
             .chain(s.constraints.iter().map(|c| Pick::Constraint(c.id)))
             .collect();
         if let Some(e) = &mut self.sketch {
@@ -511,6 +523,14 @@ impl AppState {
         let Some(old) = self.sketch_obj().and_then(|o| o.sketch().constraint(id).copied()) else {
             return;
         };
+        // The text that the box opened with: its value can have more digits
+        // than the text shows.
+        let shown = self
+            .sketch_obj()
+            .map(|o| super::params::box_text(self.settings.units, o.sketch(), id, &old));
+        if shown.as_deref() == Some(text.trim()) {
+            return;
+        }
         // An expression with the names of parameters (ADR 0078).
         if emb_sketch::expr::parse(text).is_ok_and(|e| !e.names().is_empty()) {
             let units = self.settings.units;
@@ -543,8 +563,7 @@ impl AppState {
             _ => typed.abs() * old.value().map_or(1.0, |o| if o < 0.0 { -1.0 } else { 1.0 }),
         };
         let r = self.edit_sketch(tr("Dimension"), None, |sk| {
-            sk.clear_dimension_expr(id);
-            sk.set_value(id, v)
+            sk.set_value(id, v).map(|()| sk.clear_dimension_expr(id))
         });
         if let Some(Err(e)) = r {
             self.message = e.to_string();

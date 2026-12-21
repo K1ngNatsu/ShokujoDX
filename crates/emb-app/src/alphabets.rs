@@ -273,9 +273,7 @@ impl AppState {
 
     /// The file of the letter corrections of `font`.
     pub fn corrections_file(&mut self, font: &FontRef) -> Result<PathBuf, String> {
-        Ok(self
-            .corrections_dir()?
-            .join(emb_letter::correction::file_name(&font.family)))
+        Ok(emb_letter::correction::file_in(&self.corrections_dir()?, &font.family))
     }
 
     /// The letters of `font` that have a correction of the user.
@@ -391,6 +389,7 @@ impl AppState {
         all.letters.insert(c, LetterCorrection::from_letter(&letter));
         all.save(&path)?;
         self.fonts.reload(font);
+        self.fonts_window.forget_pictures();
         self.alphabets_window.cache = None;
         Ok(())
     }
@@ -412,6 +411,7 @@ impl AppState {
             all.save(&path)?;
         }
         self.fonts.reload(font);
+        self.fonts_window.forget_pictures();
         self.alphabets_window.cache = None;
         Ok(true)
     }
@@ -743,7 +743,9 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             });
         }
     });
-    if act != Act::Delete {
+    // The second click deletes: only another command or another alphabet
+    // takes the first one back.
+    if !matches!(act, Act::None | Act::Delete) || w.selected != st.alphabets_window.selected {
         w.confirm_delete = false;
     }
     w.open = open;

@@ -147,6 +147,9 @@ pub fn find_files(roots: &[PathBuf]) -> Vec<ScanFile> {
         }
     }
     out.sort_by(|a, b| a.path.cmp(&b.path));
+    // A library folder in another one: each design one time, in the folder
+    // that is first in the list.
+    out.dedup_by(|b, a| a.path == b.path);
     out
 }
 
@@ -163,21 +166,27 @@ pub fn scan(
     mut progress: impl FnMut(usize, usize) -> bool,
 ) -> (Index, ScanReport) {
     let files = find_files(roots);
-    let same_roots = old.roots == roots;
+    // By path: a list of folders that changed does not read all files again.
+    // Only the folder of an entry is made again.
+    let before: std::collections::HashMap<&Path, &Entry> = old.entries.iter().map(|e| (e.path.as_path(), e)).collect();
     let mut report = ScanReport::default();
     let mut entries = Vec::with_capacity(files.len());
     let total = files.len();
     for (k, f) in files.iter().enumerate() {
-        let prev = same_roots.then(|| old.entry(&f.path)).flatten();
+        let prev = before.get(f.path.as_path()).copied();
+        let kept = |p: &Entry| Entry {
+            folder: folder_of(roots, f),
+            ..p.clone()
+        };
         if let Some(p) = prev.filter(|p| p.bytes == f.bytes && p.modified == f.modified) {
-            entries.push(p.clone());
+            entries.push(kept(p));
             report.kept += 1;
             continue;
         }
         if report.stopped || !progress(k, total) {
             report.stopped = true;
             if let Some(p) = prev {
-                entries.push(p.clone());
+                entries.push(kept(p));
             }
             continue;
         }
@@ -191,7 +200,8 @@ pub fn scan(
         }
         entries.push(e);
     }
-    for gone in old.entries.iter().filter(|o| !entries.iter().any(|e| e.path == o.path)) {
+    let there: std::collections::HashSet<&Path> = entries.iter().map(|e| e.path.as_path()).collect();
+    for gone in old.entries.iter().filter(|o| !there.contains(o.path.as_path())) {
         report.removed += 1;
         if let Some(dir) = thumbs {
             remove_thumb(dir, gone);
@@ -211,6 +221,20 @@ fn remove_thumb(dir: &Path, e: &Entry) {
     }
 }
 
+/// The folder of the file in its library folder, with `/`.
+fn folder_of(roots: &[PathBuf], f: &ScanFile) -> String {
+    roots
+        .get(f.root)
+        .and_then(|r| f.path.parent()?.strip_prefix(r).ok())
+        .map(|rel| {
+            rel.components()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("/")
+        })
+        .unwrap_or_default()
+}
+
 /// Reads one design file and makes its entry (and its thumbnail in
 /// `thumbs`). A project file gets its stitch plan with the machine of the
 /// project. A file that cannot be read gets an entry with the error.
@@ -226,16 +250,7 @@ pub fn read_entry(roots: &[PathBuf], f: &ScanFile, thumbs: Option<&Path>) -> Ent
         .file_stem()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let folder = roots
-        .get(f.root)
-        .and_then(|r| f.path.parent()?.strip_prefix(r).ok())
-        .map(|rel| {
-            rel.components()
-                .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                .collect::<Vec<_>>()
-                .join("/")
-        })
-        .unwrap_or_default();
+    let folder = folder_of(roots, f);
     let mut e = Entry {
         path: f.path.clone(),
         root: f.root,
@@ -580,5 +595,32 @@ pub(crate) mod tests {
         old.save(&f).unwrap();
         assert!(Index::load(&f).entries.is_empty() && Index::load(&f).version == 0);
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn a_stopped_scan_with_a_new_folder_keeps_the_old_entries() {
+        let (a, b) = (tmp("stop-a"), tmp("stop-b"));
+        for k in 0..3 {
+            write_dst(&a.join(format!("d{k}.dst")), &square(10.0, 1));
+        }
+        let (old, _) = scan(std::slice::from_ref(&a), &Index::default(), None, |_, _| true);
+        assert_eq!(old.entries.len(), 3);
+        let (new, report) = scan(&[a.clone(), b.clone()], &old, None, |_, _| false);
+        assert!(report.stopped || report.kept == 3);
+        assert_eq!(new.entries.len(), 3);
+        std::fs::remove_dir_all(&a).ok();
+        std::fs::remove_dir_all(&b).ok();
+    }
+
+    #[test]
+    fn a_folder_in_a_folder_lists_a_design_one_time() {
+        let a = tmp("nested");
+        let b = a.join("logos");
+        std::fs::create_dir_all(&b).unwrap();
+        write_dst(&b.join("d.dst"), &square(10.0, 1));
+        let (new, _) = scan(&[a.clone(), b], &Index::default(), None, |_, _| true);
+        assert_eq!(new.entries.len(), 1);
+        assert_eq!(new.entries[0].folder, "logos");
+        std::fs::remove_dir_all(&a).ok();
     }
 }

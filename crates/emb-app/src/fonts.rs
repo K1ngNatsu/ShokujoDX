@@ -164,6 +164,12 @@ pub struct FontsWindow {
 }
 
 impl FontsWindow {
+    /// The pictures of the letters are made again (the letters changed).
+    pub fn forget_pictures(&mut self) {
+        self.preview = None;
+        self.sewn = None;
+    }
+
     /// Shows the details of `font` (as a click in the list does).
     pub fn select(&mut self, font: FontRef) {
         self.selected = Some(font);
@@ -377,9 +383,16 @@ fn draw_letters(painter: &egui::Painter, rect: Rect, letters: &[Letter], color: 
 /// The Fonts window.
 pub fn window(ctx: &egui::Context, st: &mut AppState) {
     // A finished conversion.
-    if let Some(rx) = &st.fonts_window.job
-        && let Ok(result) = rx.try_recv()
-    {
+    let result = st.fonts_window.job.as_ref().and_then(|rx| match rx.try_recv() {
+        Ok(r) => Some(r),
+        Err(std::sync::mpsc::TryRecvError::Empty) => None,
+        // The thread stopped because of an error.
+        Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(Err(tr(
+            "The font could not be converted because of an error.",
+        )
+        .to_string())),
+    });
+    if let Some(result) = result {
         st.fonts_window.job = None;
         let notes = st.fonts_window.notes.take().and_then(|n| n.try_recv().ok());
         match result.and_then(|path| st.fonts.add_user_font(&path)) {
@@ -387,12 +400,13 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 st.message = crate::i18n::fill("Embroidery font {} is ready.", &[&(r.label())]);
                 if let Some(lines) = notes {
                     st.notice = Some(crate::file::Notice {
-                        title: "Ink/Stitch font converted".into(),
+                        title: tr("Ink/Stitch font converted").into(),
                         lines,
                     });
                 }
                 st.fonts_window.selected = Some(r.clone());
                 st.fonts_window.preview = None;
+                st.fonts_window.sewn = None;
                 st.fonts_window.kind = None;
             }
             Err(e) => st.message = crate::i18n::fill("The font was not converted: {}", &[&e]),

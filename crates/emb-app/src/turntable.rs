@@ -210,7 +210,14 @@ impl AppState {
     /// Takes the finished views, and starts the job again when the design
     /// changed.
     fn poll_turntable(&mut self) {
-        let state = self.doc.state_id();
+        // The design and the look: a change of the light makes the views again.
+        let look = crate::product::picture_look(&self.settings.look);
+        let state = {
+            use std::hash::{Hash, Hasher};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            (self.doc.state_id(), format!("{look:?}")).hash(&mut h);
+            h.finish()
+        };
         let first = self.turntable.state.is_none();
         let settled = self
             .turntable
@@ -231,7 +238,6 @@ impl AppState {
                 let design = self.doc.design().clone();
                 let plan = self.plan_view().plan.clone();
                 let machines = self.machines.clone();
-                let look = crate::product::picture_look(&self.settings.look);
                 let stop = Arc::new(AtomicBool::new(false));
                 let (tx, rx) = channel();
                 let flag = stop.clone();
@@ -584,17 +590,17 @@ mod tests {
         // A change of the design makes the views again when it settles;
         // the old views show until then.
         h.st.edit_product("Color", None, |v| v.color = Rgb(200, 30, 40));
-        let new = h.st.doc.state_id();
+        let old = h.st.turntable.state;
         let mut out = ctx.run_ui(Default::default(), |ui| window(ui.ctx(), &mut h.st));
         out.textures_delta.clear();
         assert_eq!(h.st.turntable.ready(), STEPS);
         let start = std::time::Instant::now();
-        while h.st.turntable.state != Some(new) && start.elapsed().as_secs() < 5 {
+        while h.st.turntable.state == old && start.elapsed().as_secs() < 5 {
             let mut out = ctx.run_ui(Default::default(), |ui| window(ui.ctx(), &mut h.st));
             out.textures_delta.clear();
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
-        assert_eq!(h.st.turntable.state, Some(new));
+        assert_ne!(h.st.turntable.state, old);
         assert!(h.st.turntable.ready() < STEPS);
     }
 }

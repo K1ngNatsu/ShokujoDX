@@ -85,7 +85,7 @@ pub fn write(design: &StitchDesign) -> Vec<u8> {
         match kind {
             Low::ColorChange | Low::Stop => out.extend([0x7f, 0x08, dx as u8, (-dy) as u8]),
             Low::End => break,
-            Low::Stitch if -124 < dx && dx < 124 && -124 < dy && dy < 124 => out.extend([dx as u8, (-dy) as u8]),
+            Low::Stitch if dx.abs() <= 124 && dy.abs() <= 124 => out.extend([dx as u8, (-dy) as u8]),
             Low::Stitch => {
                 out.push(0x7d);
                 u16le(&mut out, dx);

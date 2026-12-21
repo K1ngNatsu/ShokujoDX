@@ -324,6 +324,7 @@ impl Design {
         }
         let anchor = self.first_of(&trace.objects);
         self.restore_cuts(std::mem::take(&mut trace.cuts), anchor);
+        self.drop_lost_origins();
         true
     }
 

@@ -36,8 +36,12 @@ pub struct PictureTools {
     pub click: ClickStitch,
     /// The colors of the backdrop for tracing, with the picture data they
     /// are from (kept, so the data is not freed and its address not used again).
-    colors: Option<(Arc<Vec<u8>>, Arc<Reduced>)>,
+    colors: Option<TraceColors>,
 }
+
+/// The picture data, its reduced colors, the settings of the reduction and
+/// if the background stays.
+type TraceColors = (Arc<Vec<u8>>, Arc<Reduced>, ReduceSpec, bool);
 
 /// A picture with more colors than this is reduced before it is traced.
 const TRACE_MAX_COLORS: usize = 32;
@@ -116,7 +120,7 @@ impl AppState {
         };
         match shape.and_then(|s| emb_art::crop::crop(&img, &s)) {
             Some((out, at)) => {
-                self.replace_backdrop_image("Crop picture", &out, at, img.width());
+                self.replace_backdrop_image(tr("Crop picture"), &out, at, img.width());
                 self.message = crate::i18n::fill("Picture cropped to {} × {} px.", &[&(out.width()), &(out.height())]);
             }
             None => self.message = tr("The crop shape is not on the picture.").into(),
@@ -133,7 +137,7 @@ impl AppState {
             return;
         };
         let out = emb_art::adjust::adjust(&img, &a);
-        self.replace_backdrop_image("Adjust picture", &out, (0, 0), img.width());
+        self.replace_backdrop_image(tr("Adjust picture"), &out, (0, 0), img.width());
         self.picture.adjust = Adjust::default();
     }
 
@@ -143,7 +147,7 @@ impl AppState {
             return;
         };
         let r = reduce(&img, &self.picture.reduce);
-        self.replace_backdrop_image("Prepare colors", &r.to_image(), (0, 0), img.width());
+        self.replace_backdrop_image(tr("Prepare colors"), &r.to_image(), (0, 0), img.width());
         self.message = crate::i18n::fill("The picture has {} colors now.", &[&(r.palette.len())]);
         self.picture.palette = r.palette;
     }
@@ -154,10 +158,12 @@ impl AppState {
     /// else a color reduction with the Prepare colors settings (`true`).
     fn backdrop_colors(&mut self) -> Option<(Arc<Reduced>, bool)> {
         let data = self.doc.design().backdrop.as_ref().filter(|b| b.visible)?.data.clone();
-        if let Some((d, r)) = &self.picture.colors
+        // With other settings the colors are other ones.
+        if let Some((d, r, spec, reduced)) = &self.picture.colors
             && Arc::ptr_eq(d, &data)
+            && *spec == self.picture.reduce
         {
-            return Some((r.clone(), false));
+            return Some((r.clone(), *reduced));
         }
         let img = self.backdrop_image(TOOL_PX)?;
         let (r, reduced) = match emb_art::reduce::exact(&img, TRACE_MAX_COLORS) {
@@ -168,7 +174,7 @@ impl AppState {
             },
         };
         let r = Arc::new(r);
-        self.picture.colors = Some((data, r.clone()));
+        self.picture.colors = Some((data, r.clone(), self.picture.reduce, reduced));
         Some((r, reduced))
     }
 
@@ -781,5 +787,20 @@ mod tests {
         let d = h.st.doc.design();
         let [o] = d.objects() else { panic!("{}", h.st.message) };
         assert_eq!(d.thread(o.thread).unwrap().color, Rgb(0, 0, 200));
+    }
+
+    #[test]
+    fn trace_uses_the_new_color_settings() {
+        let mut h = with_backdrop();
+        let img = RgbaImage::from_fn(200, 100, |x, y| Rgba([x as u8, (y * 2) as u8, (x ^ y) as u8, 255]));
+        let png = emb_art::encode_png(&img).unwrap();
+        h.st.doc.edit("Picture", |d| {
+            d.backdrop = Some(emb_model::Backdrop::new("p.png", png, (200, 100), Point::ZERO, 100.0));
+        });
+        h.st.picture.reduce.colors = 2;
+        let a = h.st.backdrop_colors().unwrap().0.palette.len();
+        h.st.picture.reduce.colors = 6;
+        let b = h.st.backdrop_colors().unwrap().0.palette.len();
+        assert_ne!(a, b); // fails
     }
 }

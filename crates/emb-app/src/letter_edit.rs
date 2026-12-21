@@ -270,13 +270,13 @@ impl AppState {
                     LetterDrag::Move => {
                         let d = inv.apply_vector(p - start);
                         n.change_letter(letter, |e| e.offset = e0.offset + d);
-                        "Move letter"
+                        tr("Move letter")
                     }
                     LetterDrag::Kern => {
                         let d = inv.apply_vector(p - start);
                         n.edit_mut(l.index).kern_mm = e0.kern_mm + d.x;
                         n.prune_edits();
-                        "Kern letters"
+                        tr("Kern letters")
                     }
                     LetterDrag::Turn => {
                         let mut delta = angle(pivot, p) - angle(pivot, start);
@@ -288,7 +288,7 @@ impl AppState {
                             deg = (deg / 15.0).round() * 15.0;
                         }
                         n.change_letter(letter, |e| e.rotate_deg = deg);
-                        "Turn letter"
+                        tr("Turn letter")
                     }
                     LetterDrag::Size => {
                         let d0 = start.distance(pivot);
@@ -297,7 +297,7 @@ impl AppState {
                         }
                         let s = (e0.scale * p.distance(pivot) / d0).clamp(0.1, 10.0);
                         n.change_letter(letter, |e| e.scale = s);
-                        "Scale letter"
+                        tr("Scale letter")
                     }
                 };
                 (id, n, label, key, what == LetterDrag::Kern)
@@ -323,7 +323,7 @@ impl AppState {
                     }
                     _ => return,
                 }
-                (id, n, "Change baseline", key, true)
+                (id, n, tr("Change baseline"), key, true)
             }
             _ => return,
         };

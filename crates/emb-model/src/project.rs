@@ -37,9 +37,11 @@ pub fn in_range(p: emb_geom::Point) -> bool {
 }
 
 /// The first part of `design` that is out of the range of a project file
-/// (`in_range`): the hoop center, an object, the product or a place on it.
-/// `None` if all is in range. `before` is the design before a change: an
-/// object that the change did not touch is not checked again.
+/// (`in_range`): the hoop center, an object, a line or a point of the design
+/// or of an object (a start point, a guide, a rung), the product or a place
+/// on it. `None` if all is in range. `before` is the design before a change:
+/// an object that the change did not touch is not checked again, and the
+/// kept originals (of cuts and appliqués) are checked only in a file.
 pub fn out_of_range(design: &Design, before: Option<&Design>) -> Option<String> {
     if !in_range(design.hoop.center) {
         return Some(text::tr("the hoop center is out of range").into());
@@ -50,14 +52,20 @@ pub fn out_of_range(design: &Design, before: Option<&Design>) -> Option<String> 
     {
         return Some(text::tr("the trim distance of the design is out of range").into());
     }
+    if !lines_in_range(design) {
+        return Some(text::tr("a line or a point of the design is out of range").into());
+    }
+    if before.is_none()
+        && let Some(o) = kept_originals(design).find(|o| !points_in_range(o))
+    {
+        return Some(text::fill("object {} is out of range", &[&o.id.0]));
+    }
     let old = before.map(Design::objects).unwrap_or_default();
     for (i, o) in design.objects().iter().enumerate() {
         if old.get(i).is_some_and(|b| std::sync::Arc::ptr_eq(b, o)) {
             continue;
         }
-        if let Some(b) = o.control_bbox()
-            && !(in_range(b.min) && in_range(b.max))
-        {
+        if !points_in_range(o) {
             return Some(text::fill("object {} is out of range", &[&o.id.0]));
         }
         // The shapes of lettering from shapes (ADR 0182): the layout makes
@@ -75,8 +83,120 @@ pub fn out_of_range(design: &Design, before: Option<&Design>) -> Option<String> 
     design.product.as_ref().and_then(product_out_of_range)
 }
 
-/// The first place of a product view that is out of range.
+/// The objects that the records of the design keep to put back.
+fn kept_originals(d: &Design) -> impl Iterator<Item = &crate::DesignObject> {
+    let origins = d.applique_origins.iter();
+    let cuts = (d.border_traces.iter())
+        .chain(origins.clone().flat_map(|o| o.traces.iter()))
+        .flat_map(|t| t.cuts.iter())
+        .chain(d.shape_links.iter().flat_map(|l| l.cuts.iter()));
+    cuts.map(|c| &c.original)
+        .chain(origins.flat_map(|o| o.originals.iter()))
+}
+
+/// `true` if the lines and points of the design that are not in an object
+/// are in range: the start and the end, the guides, the construction marks,
+/// the backdrop, the hoopings, the steps of the repeats, the monograms.
+fn lines_in_range(d: &Design) -> bool {
+    use crate::{Anchor, MarkShape};
+    let size = |v: f64| v.is_finite() && v.abs() <= MAX_COORD_MM;
+    let anchor = |a: &Option<Anchor>| match a {
+        Some(Anchor::Point { point }) => in_range(*point),
+        Some(Anchor::DesignBox { x, y }) => size(*x) && size(*y),
+        _ => true,
+    };
+    size(d.hoop.angle_deg)
+        && anchor(&d.start_end.start)
+        && anchor(&d.start_end.end)
+        && d.guides.iter().all(|g| size(g.pos))
+        && d.marks.iter().all(|m| match m.shape {
+            MarkShape::Line { through, angle_deg } => in_range(through) && size(angle_deg),
+            MarkShape::Point { at } => in_range(at),
+        })
+        && d.backdrop
+            .as_ref()
+            .is_none_or(|b| in_range(b.origin) && size(b.width_mm))
+        && d.hooping.as_ref().is_none_or(|h| {
+            h.hoopings.iter().all(|x| in_range(x.center))
+                && h.splits.iter().flatten().all(|p| in_range(*p))
+                && size(h.overlap_mm)
+                && size(h.join_mm)
+                && size(h.margin_mm)
+        })
+        && d.repeat
+            .as_ref()
+            .is_none_or(|r| in_range(r.step_x) && in_range(r.step_y))
+        && d.monograms.iter().all(|m| in_range(m.center))
+}
+
+/// `true` if each point of the object is in range: its paths, its start and
+/// end, and the points of its settings (rungs, the lines of a pattern, the
+/// changes of a letter).
+fn points_in_range(o: &crate::DesignObject) -> bool {
+    use crate::ObjectKind;
+    let size = |v: f64| v.is_finite() && v.abs() <= MAX_COORD_MM;
+    if ![o.start, o.end].into_iter().flatten().all(in_range)
+        || !o.kind.paths().flat_map(emb_geom::Path::points).all(in_range)
+    {
+        return false;
+    }
+    match &o.kind {
+        ObjectKind::Satin { geometry, .. } => geometry.rungs.iter().all(|r| in_range(r.0) && in_range(r.1)),
+        ObjectKind::Fill { params, .. } => {
+            let pattern = match &params.pattern {
+                crate::FillPattern::Radial { center } => center.is_none_or(in_range),
+                crate::FillPattern::Florentine { guide } => guide.iter().all(|p| in_range(*p)),
+                crate::FillPattern::UserSplit { lines } => lines.iter().flatten().all(|p| in_range(*p)),
+                _ => true,
+            };
+            pattern
+                && params.stamps.iter().all(|s| in_range(s.center) && size(s.size_mm))
+                && params
+                    .direction
+                    .as_ref()
+                    .is_none_or(|l| l.points.iter().all(|p| in_range(*p)))
+        }
+        ObjectKind::Lettering(l) => {
+            l.edits
+                .iter()
+                .all(|e| in_range(e.offset) && size(e.kern_mm) && size(e.scale))
+                && match &l.baseline {
+                    crate::Baseline::Straight => true,
+                    crate::Baseline::Arc { radius_mm, .. } | crate::Baseline::Circle { radius_mm, .. } => {
+                        size(*radius_mm)
+                    }
+                    crate::Baseline::Path { path } => path.points().all(in_range),
+                }
+        }
+        ObjectKind::Sketch(s) => s.sketch().points.iter().all(|p| in_range(p.pos)),
+        ObjectKind::CrossStitch(_) => o.control_bbox().is_none_or(|b| in_range(b.min) && in_range(b.max)),
+        ObjectKind::Bling(b) => match &b.layout {
+            crate::BlingLayout::Stones { points } => points.iter().all(|p| in_range(*p)),
+            _ => true,
+        },
+        _ => true,
+    }
+}
+
+/// The first place of a product view that is out of range, or a photo that
+/// is too large (a product template with such a photo made a design that
+/// could not be saved).
 fn product_out_of_range(v: &crate::ProductView) -> Option<String> {
+    if let Some(p) = &v.picture {
+        if !(p.width_mm.is_finite()
+            && p.width_mm >= 1.0
+            && p.width_mm <= MAX_PRODUCT_MM
+            && p.height_mm() <= MAX_PRODUCT_MM)
+        {
+            return Some(text::tr("the photo of the product has no real width").into());
+        }
+        if let Some(m) = &p.mask
+            && (!(1..=crate::PhotoMask::MAX_SIDE).contains(&m.width)
+                || !(1..=crate::PhotoMask::MAX_SIDE).contains(&m.height))
+        {
+            return Some(text::tr("the mask of the photo is too large").into());
+        }
+    }
     if !in_range(v.origin) {
         return Some(text::tr("the product is out of range").into());
     }
@@ -250,23 +370,10 @@ fn validate_product(v: &crate::ProductView) -> Result<(), String> {
     if let Some(why) = product_out_of_range(v) {
         return Err(why);
     }
-    if let Some(p) = &v.picture {
-        if !(p.width_mm.is_finite()
-            && p.width_mm >= 1.0
-            && p.width_mm <= MAX_PRODUCT_MM
-            && p.height_mm() <= MAX_PRODUCT_MM)
-        {
-            return Err(text::tr("the photo of the product has no real width").into());
-        }
-        if let Some(m) = &p.mask
-            && (!(1..=crate::PhotoMask::MAX_SIDE).contains(&m.width)
-                || !(1..=crate::PhotoMask::MAX_SIDE).contains(&m.height))
-        {
-            return Err(text::tr("the mask of the photo is too large").into());
-        }
-        if p.placements.iter().any(|q| !size(q.max)) {
-            return Err(text::tr("a place on the photo is out of range").into());
-        }
+    if let Some(p) = &v.picture
+        && p.placements.iter().any(|q| !size(q.max))
+    {
+        return Err(text::tr("a place on the photo is out of range").into());
     }
     for e in &v.extras {
         validate(&e.design).map_err(|e| e.to_string())?;
@@ -628,5 +735,49 @@ mod tests {
         assert!(out_of_range(&with(shapes(Point::new(3.0 * MAX_COORD_MM, 4.0), 10.0)), None).is_some());
         assert!(out_of_range(&with(shapes(Point::ZERO, 0.0)), None).is_some());
         assert!(out_of_range(&with(shapes(Point::ZERO, f64::NAN)), None).is_some());
+    }
+
+    #[test]
+    fn a_far_start_point_is_out_of_range() {
+        let mut d = crate::Design::new("t");
+        d.start_end.start = Some(crate::Anchor::Point {
+            point: emb_geom::Point::new(1e12, 0.0),
+        });
+        assert!(out_of_range(&d, None).is_some()); // expected failure: None
+    }
+
+    #[test]
+    fn the_points_of_the_settings_are_in_range() {
+        let far = Point::new(1e12, 0.0);
+        let t = crate::ThreadId(0);
+        let line = |x: f64, y: f64| Path::new().move_to(Point::new(0.0, y)).line_to(Point::new(x, y));
+        let mut d = Design::new("t");
+        d.add_thread("Red", Rgb(1, 2, 3));
+        let ok = d.clone();
+        let id = d.add_object(
+            t,
+            ObjectKind::Satin {
+                geometry: SatinGeometry {
+                    rail_a: line(10.0, 0.0),
+                    rail_b: line(10.0, 4.0),
+                    rungs: vec![(Point::ZERO, far)],
+                },
+                params: Default::default(),
+            },
+        );
+        assert!(out_of_range(&d, Some(&ok)).is_some());
+        let mut one = d.object(id).unwrap().clone();
+        one.kind = ObjectKind::Running {
+            path: line(10.0, f64::NAN),
+            params: Default::default(),
+        };
+        assert!(!points_in_range(&one), "a number that is no number");
+        let mut g = ok.clone();
+        g.guides.push(crate::Guide {
+            vertical: true,
+            pos: 1e12,
+            style: Default::default(),
+        });
+        assert!(out_of_range(&g, Some(&ok)).is_some());
     }
 }

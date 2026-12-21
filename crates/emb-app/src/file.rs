@@ -49,6 +49,18 @@ pub fn shown_name(name: &str) -> String {
     }
 }
 
+/// `path` with the extension `ext`: added at the end if it has another one,
+/// so "logo v1.2" becomes "logo v1.2.dst" and not "logo v1.dst".
+pub(crate) fn with_ext(path: &Path, ext: &str) -> PathBuf {
+    if path.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext)) {
+        return path.to_path_buf();
+    }
+    let mut name = path.as_os_str().to_os_string();
+    name.push(".");
+    name.push(ext);
+    name.into()
+}
+
 impl AppState {
     /// Window title: file name, a mark if changed, and the app name.
     pub fn window_title(&self) -> String {
@@ -475,7 +487,7 @@ impl AppState {
     /// Asks for a file name and saves. Returns `true` if saved.
     pub fn save_as(&mut self) -> bool {
         let name = format!("{}.{}", self.doc.design().name, project::FILE_EXTENSION);
-        let Some(mut p) = rfd::FileDialog::new()
+        let Some(p) = rfd::FileDialog::new()
             .set_title(tr("Save design as"))
             .add_filter(tr("Embroidery project"), &[project::FILE_EXTENSION])
             .set_directory(self.dialog_dir())
@@ -484,10 +496,7 @@ impl AppState {
         else {
             return false;
         };
-        if p.extension().is_none_or(|e| e != project::FILE_EXTENSION) {
-            p.set_extension(project::FILE_EXTENSION);
-        }
-        self.save_to(&p)
+        self.save_to(&with_ext(&p, project::FILE_EXTENSION))
     }
 
     /// Shows a notice if the document did not make the last change: the
@@ -518,6 +527,12 @@ impl AppState {
             });
             return false;
         }
+        // The question about the file comes first: a save would write over
+        // the work of the other program.
+        if self.file_watch.changed.as_deref() == Some(path) {
+            self.message = tr("Another program saved this file. Choose in the File Changed window first.").into();
+            return false;
+        }
         if let Some(stem) = path.file_stem().map(|s| s.to_string_lossy().into_owned())
             && stem != self.doc.design().name
         {
@@ -529,6 +544,8 @@ impl AppState {
                 self.file_path = Some(path.to_path_buf());
                 self.file_known(path);
                 self.add_recent(path);
+                // The start page makes its picture again.
+                self.forget_thumbnail(path);
                 self.message = crate::i18n::fill("Saved {}", &[&(path.display())]);
                 true
             }
@@ -970,6 +987,13 @@ mod tests {
         let rings = d.objects()[0].kind.paths().next().unwrap().flatten(0.1);
         assert_eq!(rings.len(), 2, "the outline and the hole");
         assert!(rings.iter().all(|r| r.closed));
+    }
+
+    #[test]
+    fn a_name_with_a_dot_stays_whole() {
+        let name = |p: &str, e: &str| with_ext(Path::new(p), e).to_string_lossy().into_owned();
+        assert_eq!(name("logo v1.2", "embproj"), "logo v1.2.embproj");
+        assert_eq!(name("logo.DST", "dst"), "logo.DST");
     }
 }
 

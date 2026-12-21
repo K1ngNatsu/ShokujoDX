@@ -27,23 +27,36 @@ pub fn row_design(
             out.remove_object(col.object);
             continue;
         }
-        let f = font(&l.font).ok_or_else(|| format!("{} is not on this computer.", l.font.label()))?;
+        let f = font(&l.font).ok_or_else(|| text::fill("{} is not on this computer.", &[&l.font.label()]))?;
         let mut n = (*l).clone();
         n.retarget_edits(value);
         n.text = value.to_string();
         n.height_mm = col.full_height(n.height_mm);
         relayout(&mut n, f.source());
-        if let Some(max) = col.max_width_mm
-            && let Some(w) = n
-                .parts()
-                .filter_map(|p| p.control_bbox())
+        let width = |n: &emb_model::Lettering| {
+            (n.parts().filter_map(|p| p.control_bbox()))
                 .reduce(BBox::union)
-                .map(|b| b.width())
-            && w > max
-            && w > 0.0
-        {
-            n.height_mm *= max / w;
-            relayout(&mut n, f.source());
+                .map_or(0.0, |b| b.width())
+        };
+        if let Some(max) = col.max_width_mm.filter(|m| *m > 0.0) {
+            let (full, mut w) = (n.height_mm, width(&n));
+            let mut k = if w > max { max / w } else { 1.0 };
+            // The space between the letters does not get smaller with the
+            // height, so one step can leave the name too wide.
+            for _ in 0..6 {
+                if w <= max * (1.0 + 1e-6) {
+                    break;
+                }
+                let (h0, w0) = (n.height_mm, w);
+                n.height_mm = full * k.max(0.1);
+                relayout(&mut n, f.source());
+                w = width(&n);
+                let slope = (w0 - w) / (h0 - n.height_mm);
+                if !(slope.is_finite() && slope > 1e-9) {
+                    break;
+                }
+                k = (n.height_mm - (w - max) / slope) / full;
+            }
         }
         if let Some(o) = out.object_mut(col.object) {
             o.kind = ObjectKind::Lettering(Box::new(n));
@@ -66,7 +79,7 @@ pub fn layout_design(
     let mut copies = Vec::new();
     for row in &tn.rows {
         let rd = row_design(d, tn, row, font)?;
-        for _ in 0..row.quantity {
+        for _ in 0..row.quantity.min(emb_model::teamnames::MAX_QUANTITY) {
             copies.push(rd.clone());
         }
     }
@@ -226,5 +239,20 @@ mod tests {
                 assert!(!overlap, "{i} {j}");
             }
         }
+    }
+
+    #[test]
+    fn a_name_with_letter_spacing_keeps_the_width_limit() {
+        let (mut d, tn) = team();
+        let id = tn.columns[0].object;
+        if let Some(o) = d.object_mut(id)
+            && let ObjectKind::Lettering(l) = &mut o.kind
+        {
+            l.letter_spacing_mm = 2.0;
+        }
+        let mut font = fonts();
+        let r = row_design(&d, &tn, &tn.rows[1], &mut font).unwrap(); // Maximiliana Longname
+        let w = r.bbox_of(&[id]).unwrap().width();
+        assert!(w <= 60.5, "{w}"); // now clearly more than 60
     }
 }

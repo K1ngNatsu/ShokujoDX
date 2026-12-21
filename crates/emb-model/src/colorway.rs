@@ -151,6 +151,7 @@ impl Design {
                 }
             }
             self.background = c.background;
+            self.fabric_mix = c.fabric_mix;
         } else if i < current {
             self.colorway = current - 1;
         }
@@ -472,5 +473,15 @@ mod tests {
         assert_eq!(t.brand.as_deref(), Some("Brother PEC"));
         assert!(t.code.is_some());
         assert_eq!(d.thread(blue).unwrap().name, "Blue", "not in the list");
+    }
+
+    #[test]
+    fn remove_colorway_restores_the_second_fabric_color() {
+        let (mut d, _, _) = two_colors();
+        d.fabric_mix = Some(Rgb(1, 1, 1));
+        d.add_colorway("B");
+        d.fabric_mix = Some(Rgb(9, 9, 9));
+        assert!(d.remove_colorway(1));
+        assert_eq!(d.fabric_mix, Some(Rgb(1, 1, 1))); // expected failure: Rgb(9, 9, 9)
     }
 }

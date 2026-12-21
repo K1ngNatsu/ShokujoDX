@@ -119,10 +119,14 @@ pub fn fabric_list() -> String {
 pub fn plan_options(design: &Design, machine: Option<&str>) -> Result<PlanOptions, String> {
     let catalog = MachineCatalog::builtin();
     match machine.or(design.machine.as_deref()) {
-        Some(id) => catalog
-            .get(id)
-            .map(PlanOptions::for_machine)
-            .ok_or_else(|| format!("unknown machine {id:?}")),
+        Some(id) => catalog.get(id).map(PlanOptions::for_machine).ok_or_else(|| {
+            let own = if id.starts_with("my_") {
+                ": it is one of My Machines, which only the program knows (give --machine)"
+            } else {
+                ""
+            };
+            format!("unknown machine {id:?}{own}")
+        }),
         None => Ok(PlanOptions::default()),
     }
 }
@@ -635,6 +639,18 @@ pub fn output(
 ) -> Result<(Vec<std::path::PathBuf>, emb_render::sheet::SheetData), String> {
     use emb_render::sheet;
     let name = stem(input);
+    let source = std::fs::canonicalize(input).ok();
+    // The input stays as it is: only a project with no change can be there.
+    let free = |p: &Path| -> Result<(), String> {
+        if source.is_some() && std::fs::canonicalize(p).ok() == source {
+            return Err(format!(
+                "{}: the output would write over the input (use another folder)",
+                p.display()
+            ));
+        }
+        Ok(())
+    };
+    let changes = o.fabric.is_some() || machine.is_some();
     let mut input = match read_input(input)? {
         Input::Stitches(s, n) => Input::Design(Box::new(design_of_file(&s, &n, &name))),
         i => i,
@@ -663,10 +679,14 @@ pub fn output(
     let needles = profile.and_then(|m| emb_model::needles::plan_for(&design, &p.stitches, m, None));
     for ext in formats.iter().filter(|_| p.stitches.stitch_count() > 0) {
         let path = dir.join(format!("{name}.{ext}"));
+        free(&path)?;
         write_output_with(&p.stitches, &path, profile, needles.as_ref())?;
         files.push(path);
     }
     let proj = dir.join(format!("{name}.{}", project::FILE_EXTENSION));
+    if changes {
+        free(&proj)?;
+    }
     project::save(&design, &proj).map_err(|e| e.to_string())?;
     files.push(proj);
 
@@ -726,6 +746,7 @@ pub fn output(
         .collect();
     data.barcode = (o.barcode != emb_render::barcode::BarcodeKind::None).then(|| (o.barcode, data.barcode_text(&name)));
     let mut write = |path: std::path::PathBuf, bytes: Vec<u8>| -> Result<(), String> {
+        free(&path)?;
         std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         files.push(path);
         Ok(())

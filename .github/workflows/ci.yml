@@ -1,7 +1,7 @@
 name: CI
 
-# Windows and Ubuntu check each push and pull request. macOS minutes cost
-# the most in a private repository, so macOS checks only a tag (v*) and a
+# Windows and Ubuntu check each push and pull request. The macOS computers
+# are slow and few, so macOS checks only a tag (v*) and a
 # run by hand (Actions > CI > Run workflow); ADR 0060.
 #
 # A commit that changes only documents that the program does not build in
@@ -18,7 +18,6 @@ on:
       - 'docs/adr/**'
       - 'docs/design/**'
       - 'docs/testing/**'
-      - 'README.md'
       - 'CONTRIBUTING.md'
       - 'CLAUDE.md'
   pull_request:
@@ -27,7 +26,6 @@ on:
       - 'docs/adr/**'
       - 'docs/design/**'
       - 'docs/testing/**'
-      - 'README.md'
       - 'CONTRIBUTING.md'
       - 'CLAUDE.md'
   workflow_dispatch:
@@ -87,10 +85,12 @@ jobs:
         shell: bash
         run: |
           for c in emb-geom emb-model emb-stitch emb-formats emb-render emb-letter emb-art emb-library emb-script emb-sketch; do
-            if cargo tree -p "$c" -e normal --prefix none | grep -Eq '^(egui|eframe|winit|wgpu|egui_dock|emb-app|emb-cli) '; then
+            # On its own line: a failure of cargo tree stops the step.
+            tree="$(cargo tree -p "$c" -e normal --prefix none)"
+            if echo "$tree" | grep -Eq '^(egui|eframe|winit|wgpu|egui_dock|emb-app|emb-cli) '; then
               echo "$c depends on a UI crate or a higher crate"; exit 1
             fi
-            if cargo tree -p "$c" -e normal --prefix none | grep -Eq -- '-sys '; then
+            if echo "$tree" | grep -Eq -- '-sys '; then
               echo "$c depends on a C library"; exit 1
             fi
           done

@@ -77,6 +77,8 @@ pub fn read_bdf(text: &str) -> Result<BitmapFont, String> {
     }
     let mut font_name = String::new();
     let mut unicode = true;
+    // ISO 8859: only its part 1 has the numbers of Unicode over 127.
+    let (mut latin, mut part) = (false, String::from("1"));
     let unquote = |s: &str| s.trim().trim_matches('"').to_string();
     let int = |s: Option<&str>| s.and_then(|v| v.parse::<i32>().ok());
     while let Some(line) = lines.next() {
@@ -93,8 +95,11 @@ pub fn read_bdf(text: &str) -> Result<BitmapFont, String> {
             "CHARSET_REGISTRY" => {
                 let r = unquote(rest).to_ascii_uppercase();
                 unicode = r.starts_with("ISO10646") || r.starts_with("ISO8859");
+                latin = r.starts_with("ISO8859");
             }
+            "CHARSET_ENCODING" => part = unquote(rest),
             "STARTCHAR" => {
+                let mut bitmap = false;
                 let (mut code, mut adv, mut bbx) = (-1i32, 0i32, (0i32, 0i32, 0i32, 0i32));
                 let mut rows: Vec<Vec<bool>> = Vec::new();
                 let mut bad = false;
@@ -115,9 +120,9 @@ pub fn read_bdf(text: &str) -> Result<BitmapFont, String> {
                                 }
                             }
                         }
-                        "BITMAP" => {}
+                        "BITMAP" => bitmap = true,
                         "ENDCHAR" => break,
-                        hex if bbx.0 > 0 && rows.len() < bbx.1 as usize => {
+                        hex if bitmap && bbx.0 > 0 && rows.len() < bbx.1 as usize => {
                             let bits: Vec<bool> = (0..bbx.0 as usize)
                                 .map(|i| {
                                     let byte = hex
@@ -132,7 +137,8 @@ pub fn read_bdf(text: &str) -> Result<BitmapFont, String> {
                         _ => {}
                     }
                 }
-                let c = (code >= 0 && unicode && !bad)
+                let known = unicode && (!latin || part == "1" || code < 128);
+                let c = (code >= 0 && known && !bad)
                     .then(|| char::from_u32(code as u32))
                     .flatten();
                 if let Some(c) = c {
@@ -224,7 +230,7 @@ pub fn read_file(ext: &str, bytes: &[u8]) -> Result<Vec<BitmapFont>, String> {
     let mut faces = match ext.to_ascii_lowercase().as_str() {
         "bdf" => vec![read_bdf(&String::from_utf8_lossy(bytes))?],
         "fon" | "fnt" => read_fon(bytes)?,
-        e => return Err(format!(".{e} is not a bitmap font")),
+        e => return Err(text::fill(".{} is not a bitmap font", &[&e])),
     };
     faces.sort_by_key(|f| -(f.ascent + f.descent));
     Ok(faces)
@@ -599,5 +605,22 @@ ENDFONT
             .map(|f| f.glyphs.values().flat_map(|g| &g.rows).map(Vec::len).max().unwrap_or(0))
             .unwrap_or(0);
         assert!(widest <= 10_000, "{widest}"); // now 100000000
+    }
+
+    /// A line that the reader does not know is not a row of the glyph, and
+    /// only part 1 of ISO 8859 has the numbers of Unicode.
+    #[test]
+    fn bdf_details() {
+        let bdf = |part: &str| {
+            format!(
+                "STARTFONT 2.1\nCHARSET_REGISTRY \"ISO8859\"\nCHARSET_ENCODING \"{part}\"\nSTARTCHAR a\nENCODING 177\nDWIDTH 8 0\n\
+                 BBX 8 2 0 0\nATTRIBUTES 0000\nBITMAP\nFF\n81\nENDCHAR\nENDFONT\n"
+            )
+        };
+        let f = read_bdf(&bdf("1")).unwrap();
+        let g = &f.glyphs[&'\u{b1}'];
+        assert_eq!(g.rows.len(), 2);
+        assert!(g.rows[0].iter().all(|b| *b));
+        assert!(read_bdf(&bdf("2")).is_ok_and(|f| f.glyphs.is_empty()) || read_bdf(&bdf("2")).is_err());
     }
 }

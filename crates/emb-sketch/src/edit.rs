@@ -412,8 +412,33 @@ impl Sketch {
         let Some((_, to, by)) = best else {
             return no("The extension of this curve meets no other curve.");
         };
-        self.set_point(end_point, to);
-        self.drop_place(end_point);
+        let end_point = if self.is_origin(end_point) {
+            // The origin stays in its place: the curve gets an end of its
+            // own (ADR 0097).
+            let q = self.add_point(to);
+            let own = |p: PointId| if p == end_point { q } else { p };
+            let g = match curve.geometry {
+                Geometry::Line { a, b } => Geometry::Line { a: own(a), b: own(b) },
+                Geometry::Arc {
+                    center,
+                    start,
+                    end,
+                    radius,
+                } => Geometry::Arc {
+                    center,
+                    start: own(start),
+                    end: own(end),
+                    radius,
+                },
+                g => g,
+            };
+            self.set_geometry(id, g);
+            q
+        } else {
+            self.set_point(end_point, to);
+            self.drop_place(end_point);
+            end_point
+        };
         if curve.is_line() {
             self.drop_length(id);
         }
@@ -530,23 +555,22 @@ impl Sketch {
                 _ => Geometry::Line { a: other, b: q },
             };
             self.set_geometry(line, g);
-            // A length of the line becomes the distance to the corner.
-            let mut lengths = Vec::new();
-            self.constraints.retain(|c| match c.constraint {
-                Constraint::Length { line: l, mm } if l == line => {
-                    lengths.push(mm);
-                    false
+            // A length of the line becomes the distance to the corner. It
+            // keeps its id, so its expression, its label and a driven
+            // dimension stay.
+            for c in &mut self.constraints {
+                if let Constraint::Length { line: l, mm } = c.constraint
+                    && l == line
+                {
+                    c.constraint = Constraint::Distance {
+                        a: other,
+                        b: corner,
+                        mm,
+                    };
                 }
-                Constraint::Midpoint { line: l, .. } => l != line,
-                _ => true,
-            });
-            for mm in lengths {
-                let _ = self.add_constraint(Constraint::Distance {
-                    a: other,
-                    b: corner,
-                    mm,
-                });
             }
+            self.constraints
+                .retain(|c| !matches!(c.constraint, Constraint::Midpoint { line: l, .. } if l == line));
             ends[i] = q;
         }
         // The points at the corner that no curve uses now become one.
@@ -1403,6 +1427,7 @@ impl Sketch {
         }
         if (scale - 1.0).abs() > 1e-12 {
             let inside: BTreeSet<CurveId> = list.iter().copied().collect();
+            let mut scaled = Vec::new();
             for c in &mut self.constraints {
                 let k = &c.constraint;
                 let all_in =
@@ -1412,7 +1437,11 @@ impl Sketch {
                     && let Some(v) = k.value()
                 {
                     c.constraint = k.with_value(v * scale);
+                    scaled.push(c.id);
                 }
+            }
+            for id in scaled {
+                self.scale_dimension_expr(id, scale);
             }
             for c in &mut self.curves {
                 if inside.contains(&c.id)
