@@ -29,7 +29,7 @@ pub struct SelInfo {
 impl SelInfo {
     pub fn of(st: &AppState) -> Self {
         let d = st.doc.design();
-        let objs: Vec<&emb_model::DesignObject> = st.selection.ids().iter().filter_map(|id| d.object(*id)).collect();
+        let objs = d.objects_of(st.selection.ids());
         let count = |f: fn(&ObjectKind) -> bool| objs.iter().filter(|o| f(&o.kind)).count();
         let fills = count(|k| matches!(k, ObjectKind::Fill { .. }));
         let lines = count(|k| matches!(k, ObjectKind::Running { .. }));

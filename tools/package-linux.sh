@@ -118,6 +118,10 @@ fi
 cat > "$app/AppRun" <<'EOF'
 #!/bin/sh
 here="$(dirname "$(readlink -f "$0")")"
+# An AI agent starts the AppImage with the argument `mcp` (ADR 0176).
+if [ "$1" = "mcp" ]; then
+    exec "$here/usr/bin/emb-cli" "$@"
+fi
 exec "$here/usr/bin/shokujodx" "$@"
 EOF
 chmod 755 "$app/AppRun"

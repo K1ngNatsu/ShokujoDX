@@ -70,8 +70,6 @@ fn pdf_string(text: &str) -> String {
 /// The JPEG quality of the pictures.
 const JPEG_QUALITY: u8 = 90;
 
-/// A picture as JPEG bytes (transparent pixels on white), its width and
-/// its height. `None` if the encoder fails.
 /// The name of the Japanese font in the pages.
 const WIDE_FONT: &str = "F3";
 

@@ -21,6 +21,7 @@
 //! stitch settings when it is made again.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use emb_geom::region::{self, Join};
 use serde::{Deserialize, Serialize};
@@ -145,7 +146,7 @@ impl From<TraceSpecFile> for TraceSpec {
 /// before the cut, and the pieces that the cut made of it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TraceCut {
-    pub original: DesignObject,
+    pub original: Arc<DesignObject>,
     pub pieces: Vec<ObjectId>,
 }
 
@@ -402,7 +403,10 @@ impl Design {
             let rest = crate::shaping::clean(region::difference(&a, &cutter));
             let kinds = crate::shaping::rebuild(&o.kind, &rest, &self.current.fill);
             let pieces = self.replace_with_kinds(&o, kinds, reuse.get(&o.id).unwrap_or(&empty));
-            trace.cuts.push(TraceCut { original: o, pieces });
+            trace.cuts.push(TraceCut {
+                original: Arc::new(o),
+                pieces,
+            });
         }
         if w > 0.0 {
             let middle = outer - w / 2.0;

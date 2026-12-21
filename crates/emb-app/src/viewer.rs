@@ -299,8 +299,6 @@ impl AppState {
         self.message = tr("Before and after: change a setting, then drag the line on the canvas to compare.").into();
     }
 
-    /// Compare 3D: the stitch view on the canvas and the 3D look in the
-    /// split view, at the same place and zoom.
     /// Compare 3D: the stitches on the canvas and the 3D look in the split
     /// view. A second click closes it (`close_split`).
     pub fn compare_3d(&mut self) {

@@ -20,7 +20,16 @@ pub struct MotifsWindow {
     pub selected: usize,
     /// The name of a new motif, or the new name of the selected one.
     pub name: String,
+    /// The motifs, and when their files were read (egui time): not read in
+    /// each frame.
+    list: Option<(f64, std::sync::Arc<MotifList>)>,
 }
+
+/// Motifs, each with its file (a built-in motif has none).
+type MotifList = Vec<(Motif, Option<PathBuf>)>;
+
+/// The Motifs window reads the files again after this time, in seconds.
+const REREAD_S: f64 = 2.0;
 
 /// The folder of the user's motifs.
 pub fn motifs_dir() -> Option<PathBuf> {
@@ -257,7 +266,15 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     if !st.motifs_window.open {
         return;
     }
-    let all = library();
+    let now = ctx.input(|i| i.time);
+    let all = match &st.motifs_window.list {
+        Some((at, l)) if (0.0..REREAD_S).contains(&(now - at)) => l.clone(),
+        _ => {
+            let l = std::sync::Arc::new(library());
+            st.motifs_window.list = Some((now, l.clone()));
+            l
+        }
+    };
     let mut w = st.motifs_window.clone();
     w.selected = w.selected.min(all.len().saturating_sub(1));
     let mut open = true;

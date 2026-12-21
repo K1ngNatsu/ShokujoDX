@@ -12,7 +12,7 @@ use emb_model::{FontKind, FontRef, Letter, LetterStitch, Lettering, ObjectKind};
 
 use crate::app::AppState;
 use crate::i18n::tr;
-use crate::lettering::{kind_name, relayout};
+use crate::lettering::{FontEntry, kind_name, relayout};
 
 /// The text of the preview.
 pub const PREVIEW_TEXT: &str = "AaBbCc Gg 123";
@@ -494,47 +494,48 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
 fn list(ui: &mut egui::Ui, st: &mut AppState) {
     let filter = st.fonts_window.filter.to_lowercase();
     let kind = st.fonts_window.kind;
-    let entries: Vec<FontRef> = st
-        .fonts
-        .entries
-        .iter()
-        .map(|e| e.font.clone())
-        .filter(|f| kind.is_none_or(|k| f.kind == k))
-        .filter(|f| f.label().to_lowercase().contains(&filter))
+    let large = st.fonts_window.large_text;
+    let mut entries: Vec<FontEntry> = (st.fonts.entries.iter())
+        .filter(|e| kind.is_none_or(|k| e.font.kind == k) && (e.fill || !large))
+        .filter(|e| e.font.label().to_lowercase().contains(&filter))
+        .cloned()
         .collect();
-    let mut entries: Vec<FontRef> = if st.fonts_window.small_text {
-        entries.into_iter().filter(|f| is_small_text(st, f)).collect()
-    } else {
-        entries
-    };
-    if st.fonts_window.large_text {
-        entries.retain(|f| st.fonts.is_fill(f));
+    if st.fonts_window.small_text {
+        entries.retain(|e| is_small_text(st, &e.font));
     }
     if st.fonts_window.by_quality {
-        by_quality(&mut entries, &st.fonts);
+        by_quality(&mut entries);
     }
-    egui::ScrollArea::vertical().id_salt("font_list").show(ui, |ui| {
-        for f in entries {
-            let on = st.fonts_window.selected.as_ref().is_some_and(|s| s.same(&f));
+    // Only the rows that show, each of one line: a computer can have more
+    // than a thousand fonts.
+    let pad = ui.spacing().button_padding.y * 2.0;
+    let row = (ui.text_style_height(&egui::TextStyle::Button) + pad).max(ui.spacing().interact_size.y);
+    let area = egui::ScrollArea::vertical()
+        .id_salt("font_list")
+        .auto_shrink([false, true]);
+    area.show_rows(ui, row, entries.len(), |ui, range| {
+        for e in &entries[range] {
+            let f = &e.font;
+            let on = st.fonts_window.selected.as_ref().is_some_and(|s| s.same(f));
             let mut text = format!("{}  ·  {}", f.label(), kind_name(f.kind));
-            if st.fonts.is_tuned(&f) {
+            if e.tuned {
                 text.push_str("  ·  ");
                 text.push_str(tr("tuned"));
             }
-            if st.fonts.is_fill(&f) {
+            if e.fill {
                 text.push_str("  ·  ");
                 text.push_str(tr("fill"));
             }
-            let score = st.fonts.score(&f);
+            let score = e.score;
             if let Some(score) = score {
                 text.push_str(&format!("  ·  {score}"));
             }
-            let mut r = ui.selectable_label(on, text);
+            let mut r = ui.add(egui::Button::selectable(on, text).truncate());
             if let Some(score) = score {
                 r = r.on_hover_text(crate::i18n::fill("Quality score: {} of 100", &[&score]));
             }
             if r.clicked() {
-                st.fonts_window.select(f);
+                st.fonts_window.select(f.clone());
             }
         }
     });
@@ -545,13 +546,12 @@ fn list(ui: &mut egui::Ui, st: &mut AppState) {
 /// 0117) come after the fonts with satin letters: their score has other
 /// measures, and it is high for each of them. Fonts with the same score
 /// keep their order.
-fn by_quality(fonts: &mut [FontRef], library: &crate::lettering::FontLibrary) {
-    fonts.sort_by_key(|f| {
-        let score = library.score(f);
+fn by_quality(fonts: &mut [FontEntry]) {
+    fonts.sort_by_key(|e| {
         (
-            score.is_none(),
-            library.is_fill(f),
-            std::cmp::Reverse(score.map_or(-1, i32::from)),
+            e.score.is_none(),
+            e.fill,
+            std::cmp::Reverse(e.score.map_or(-1, i32::from)),
         )
     });
 }
@@ -957,9 +957,11 @@ mod tests {
         assert_eq!(st.fonts.score(&FontRef::new("Lato", "Bold")), None);
         assert_eq!(st.fonts.score(&FontRef::embroidery("Varsity", "")), Some(98));
         // By quality: the best first, the fonts with no score last.
-        let mut all = embroidery.clone();
-        all.insert(3, FontRef::new("Lato", "Bold"));
-        by_quality(&mut all, &st.fonts);
+        let entry = |f: &FontRef| st.fonts.entries.iter().find(|e| e.font.same(f)).unwrap().clone();
+        let mut all: Vec<FontEntry> = embroidery.iter().map(entry).collect();
+        all.insert(3, entry(&FontRef::new("Lato", "Bold")));
+        by_quality(&mut all);
+        let all: Vec<FontRef> = all.into_iter().map(|e| e.font).collect();
         let scores: Vec<Option<u8>> = all.iter().map(|f| st.fonts.score(f)).collect();
         assert!(scores.last().unwrap().is_none());
         // The fill fonts are a group of their own after the fonts with

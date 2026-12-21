@@ -474,14 +474,41 @@ pub fn detail(s: &SketchObject) -> String {
     )
 }
 
+/// What the Properties panel shows of a sketch that is not open, for one
+/// revision of the object.
+#[derive(Debug, Clone)]
+pub struct SeenSketch {
+    object: ObjectId,
+    revision: u64,
+    /// The free motions (`None`: fully constrained).
+    free: Option<usize>,
+    regions: std::sync::Arc<Vec<emb_sketch::regions::SketchRegion>>,
+}
+
 /// The Properties panel of a sketch object (not open).
 pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, s: &SketchObject) {
     ui.label(detail(s));
-    let a = s.sketch().analyze();
-    ui.weak(if a.is_fully_constrained() {
-        tr("Fully constrained.").to_string()
-    } else {
-        fill("{} free motions.", &[&a.free])
+    // The analysis and the regions of a large sketch take a part of a
+    // second: made again only when the object changed (ADR 0068).
+    let revision = st.doc.design().object(id).map_or(0, |o| o.revision);
+    let (free, regions) = match &st.sketch_seen {
+        Some(c) if c.object == id && c.revision == revision => (c.free, c.regions.clone()),
+        _ => {
+            let a = s.sketch().analyze();
+            let free = (!a.is_fully_constrained()).then_some(a.free);
+            let regions = std::sync::Arc::new(s.regions());
+            st.sketch_seen = Some(SeenSketch {
+                object: id,
+                revision,
+                free,
+                regions: regions.clone(),
+            });
+            (free, regions)
+        }
+    };
+    ui.weak(match free {
+        None => tr("Fully constrained.").to_string(),
+        Some(n) => fill("{} free motions.", &[&n]),
     });
     if ui.button(tr("Edit Sketch")).clicked() {
         st.selection.set(id);
@@ -500,7 +527,6 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, s: &Sketch
         st.open_sketch(id);
         st.toggle_parameters();
     }
-    let regions = s.regions();
     ui.separator();
     ui.label(fill("Make embroidery of all {} regions:", &[&regions.len()]));
     ui.horizontal_wrapped(|ui| {
@@ -509,7 +535,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, s: &Sketch
                 .add_enabled(!regions.is_empty(), egui::Button::new(tr(to.name())))
                 .clicked()
             {
-                st.make_regions(id, regions.clone(), to);
+                st.make_regions(id, regions.to_vec(), to);
             }
         }
     });

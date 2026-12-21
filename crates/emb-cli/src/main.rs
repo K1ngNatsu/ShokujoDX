@@ -216,7 +216,7 @@ Usage:
       program.
   emb-cli view-bench [--out <folder>] [--stress] [--sew]
       The bench of the 3D view (ADR 0122). Make the pictures of the
-      reference set (twelve small corpus designs, each for one thing that a
+      reference set (18 small corpus designs, each for one thing that a
       sew-out shows) at three zooms, in the flat and the 3D look, and print
       the time and the data of each step. --out writes the 3D pictures, a
       page that shows them (index.html), report.txt, hashes.txt and
@@ -1322,7 +1322,6 @@ fn run(args: &[String]) -> Result<(), String> {
     }
 }
 
-/// Reads an input and sets its fabric, if one is given.
 /// Applies the letter corrections of `file` to `font`. Returns a line
 /// for the user; a correction that does not apply is an error.
 fn correct(font: &mut emb_letter::EmbFont, file: &Path) -> Result<String, String> {
@@ -1351,6 +1350,7 @@ fn correct(font: &mut emb_letter::EmbFont, file: &Path) -> Result<String, String
     Ok(format!("{}: {} letters corrected", file.display(), c.letters.len()))
 }
 
+/// Reads an input and sets its fabric, if one is given.
 fn read_fabric(input: &str, fabric: &Option<String>) -> Result<emb_cli::Input, String> {
     let mut i = read_input(Path::new(input))?;
     if let Some(f) = fabric {

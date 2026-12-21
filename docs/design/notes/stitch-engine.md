@@ -23,6 +23,7 @@ This file has the notes of one area of the project. The stitch plan: stitches, t
 - The travel between the sections of a tatami fill goes round its sewn rows where the way along the rows crosses them for more than `KEEP_OVER_SEWN_MM` (`Sewer::track_sewn` for the top rows, `Travel::edge_path_rows_sewn`; ADR 0210).
 - Pull compensation puts the ends of a row outside the shape, and nothing in the shape can be seen from there: travel starts from the end of the row on the outline (`Sewer::end_row`, `go_to_row`, `step_to_row`), so a fill with pull compensation has no more trims than one without it (the review of 2026-12-21).
 - The florentine fill marks its travel in the curved rows too (`Sewer::mark_travel`), so the measure of travel that shows and Quicker to Sew see it.
+- `Travel::search` looks in a growing area round the two ends (`search_near`) before it looks in the full shape: the path is the same, and a short travel in a large fill does not read all its cells.
 
 ## Runs
 

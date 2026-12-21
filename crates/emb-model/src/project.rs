@@ -92,6 +92,7 @@ fn kept_originals(d: &Design) -> impl Iterator<Item = &crate::DesignObject> {
         .chain(d.shape_links.iter().flat_map(|l| l.cuts.iter()));
     cuts.map(|c| &c.original)
         .chain(origins.flat_map(|o| o.originals.iter()))
+        .map(|o| o.as_ref())
 }
 
 /// `true` if the lines and points of the design that are not in an object

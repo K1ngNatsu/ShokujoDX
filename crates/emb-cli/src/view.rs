@@ -1,6 +1,6 @@
 //! The bench of the 3D view (P18 view plan, Milestone 1, ADR 0122).
 //!
-//! The reference set ([`REFERENCE`]) is twelve small designs of the corpus.
+//! The reference set ([`REFERENCE`]) is 18 small designs of the corpus.
 //! Each one shows one thing that a sew-out shows and that the view must
 //! show too. [`run`] makes the pictures of a design at three zooms
 //! ([`ZOOMS`]) and measures the time and the memory of each step;

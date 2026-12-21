@@ -363,6 +363,10 @@ pub struct AppState {
     /// The picture of the design on the product for the approval sheet, and
     /// the design state that it shows.
     pub sheet_product: Option<(u64, crate::output::SheetPictures)>,
+    /// The analysis of the selected sketch that is not open.
+    pub sketch_seen: Option<crate::sketch::SeenSketch>,
+    /// The pages of Print Preview, with a hash of what they show.
+    pub preview_cache: Option<(u64, std::sync::Arc<Vec<emb_render::page::Page>>)>,
     /// The picture of the design on the approval sheet and the quote, and
     /// the state of the design that it shows (ADR 0130).
     pub sheet_picture: Option<(u64, crate::output::SheetPicture)>,
@@ -1096,6 +1100,8 @@ impl AppState {
             turntable: Default::default(),
             product_templates: None,
             sheet_product: None,
+            preview_cache: None,
+            sketch_seen: None,
             sheet_picture: None,
             fit_product: false,
             repeats_window: false,

@@ -62,7 +62,7 @@ pub enum Op {
     /// even-odd rule, so the inner rings are holes.
     Area { rings: Vec<Vec<Point>>, fill: Rgb },
     /// A picture (the design on the product) that fills `rect` (page mm).
-    /// Transparent pixels print white.
+    /// Its transparent pixels show what is under it.
     Image {
         rect: BBox,
         picture: std::sync::Arc<crate::raster::Picture>,

@@ -4,9 +4,9 @@
 //!   the other way. The start and end points change places. The direction
 //!   sets where a motif, a border or a stone run starts and which way it
 //!   points; a plain line still sews from the end that is nearer.
-//! - Swap sides: the two rails of a satin column change places, so the
+//! - Swap sides: the two rails of a satin column change places, and the
 //!   settings of each side (pull compensation, where the spacing is
-//!   measured) go to the other side.
+//!   measured) change with them: each side of the fabric keeps its own.
 //! - Close shape: open lines, vectors and stone runs get a segment from
 //!   their last point to their first point, a line or a curve.
 //! - Paste after: copies go just after an object in the sew order.

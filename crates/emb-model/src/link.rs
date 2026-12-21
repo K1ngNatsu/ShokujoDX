@@ -197,7 +197,7 @@ impl Design {
                 deleted.push(cut);
                 continue;
             }
-            let mut original = cut.original;
+            let mut original = Arc::unwrap_or_clone(cut.original);
             let first = cut.pieces.iter().filter_map(|id| self.index_of(*id)).min();
             if let Some(piece) = cut.pieces.iter().find_map(|id| self.object(*id)) {
                 let mut current = crate::CurrentProperties::default();
@@ -345,13 +345,19 @@ impl Design {
             .filter_map(|id| Some((self.index_of(*id)?, cut_area_of(&self.object(*id)?.kind)?)))
             .collect();
         // The cutters in front of part `i`, made smaller by the overlap.
+        // Most parts have the same cutters in front: one union for them.
+        let fronts: std::cell::RefCell<BTreeMap<Vec<usize>, Vec<Region>>> = Default::default();
         let front = |i: usize| -> Vec<Region> {
             let at = self.index_of(parts[i].id).unwrap_or(0);
-            let all = cutters
-                .iter()
-                .filter(|(ci, _)| *ci > at)
-                .fold(Vec::new(), |acc, (_, a)| region::union(&acc, a));
-            shrink(&all, link.overlap_mm)
+            let which: Vec<usize> = (0..cutters.len()).filter(|&k| cutters[k].0 > at).collect();
+            (fronts.borrow_mut().entry(which))
+                .or_insert_with_key(|which| {
+                    let all = which
+                        .iter()
+                        .fold(Vec::new(), |acc, &k| region::union(&acc, &cutters[k].1));
+                    shrink(&all, link.overlap_mm)
+                })
+                .clone()
         };
         let results: Vec<(usize, Vec<Region>)> = match link.op {
             LinkOp::Flatten => crate::shaping::op_results(&parts, ShapeOp::Flatten, link.overlap_mm)
@@ -384,7 +390,10 @@ impl Design {
             };
             let empty = Vec::new();
             let pieces = self.replace_with_kinds(&original, kinds, reuse.get(&original.id).unwrap_or(&empty));
-            cuts.push(TraceCut { original, pieces });
+            cuts.push(TraceCut {
+                original: Arc::new(original),
+                pieces,
+            });
         }
         Ok(cuts)
     }
@@ -451,9 +460,10 @@ impl Design {
             .chain(traces.iter_mut().flat_map(|t| t.cuts.iter_mut()))
             .filter(|c| c.pieces.contains(&id));
         for c in cuts {
-            c.original.kind = convert(&c.original.kind).ok_or(ShapeError::AlreadyLinked)?;
+            let original = Arc::make_mut(&mut c.original);
+            original.kind = convert(&original.kind).ok_or(ShapeError::AlreadyLinked)?;
             if let Some(t) = thread {
-                c.original.thread = t;
+                original.thread = t;
             }
         }
         self.shape_links = links;
@@ -488,7 +498,7 @@ impl Design {
         for o in &mut self.applique_origins {
             if ids.contains(&o.applique) {
                 for x in &mut o.originals {
-                    x.transform(delta);
+                    Arc::make_mut(x).transform(delta);
                 }
             }
         }
@@ -501,7 +511,7 @@ impl Design {
         let moved = |cuts: &mut Vec<TraceCut>| {
             for c in cuts.iter_mut() {
                 if c.pieces.iter().any(|p| ids.contains(p)) {
-                    c.original.transform(delta);
+                    Arc::make_mut(&mut c.original).transform(delta);
                 }
             }
         };

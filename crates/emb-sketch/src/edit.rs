@@ -812,17 +812,17 @@ impl Sketch {
     }
 
     /// Adds `c` if it neither repeats nor conflicts with the constraints of
-    /// the sketch. Returns true if it was added.
-    fn add_if_new(&mut self, c: Constraint) -> bool {
+    /// the sketch (`rows`). Returns true if it was added.
+    fn add_if_new(&mut self, c: Constraint, rows: &mut crate::solve::RankTest) -> bool {
         let mut test = self.clone();
         let Ok(id) = test.add_constraint(c) else {
             return false;
         };
-        let a = test.analyze();
-        if a.redundant.contains(&id) || a.conflicting.contains(&id) {
+        if !test.adds_rank(id, rows) {
             return false;
         }
-        self.add_constraint(c).is_ok()
+        *self = test;
+        true
     }
 
     /// Automatic dimensions and constraints of `curves` (all curves when it
@@ -838,6 +838,7 @@ impl Sketch {
             curves.iter().copied().filter(|c| self.curve(*c).is_some()).collect()
         };
         let (mut constraints, mut dimensions) = (0, 0);
+        let mut rows = self.rank_test();
         // Directions.
         for id in &list {
             let Some(Shape::Line { a, b }) = self.shape(*id) else {
@@ -867,7 +868,7 @@ impl Sketch {
             } else {
                 continue;
             };
-            if self.add_if_new(c) {
+            if self.add_if_new(c, &mut rows) {
                 constraints += 1;
             }
         }
@@ -883,7 +884,7 @@ impl Sketch {
                 Geometry::Bezier { .. } => continue,
             };
             let Some(v) = self.measure(&c) else { continue };
-            if v > 1e-9 && self.add_if_new(c.with_value(v)) {
+            if v > 1e-9 && self.add_if_new(c.with_value(v), &mut rows) {
                 dimensions += 1;
             }
         }
@@ -908,7 +909,7 @@ impl Sketch {
                     deg: 0.0,
                 };
                 let Some(v) = self.measure(&c) else { continue };
-                if self.add_if_new(c.with_value(v)) {
+                if self.add_if_new(c.with_value(v), &mut rows) {
                     dimensions += 1;
                 }
             }
@@ -1498,6 +1499,7 @@ impl Sketch {
         }
     }
 
+    #[cfg(test)]
     fn pattern_curves(&self, curves: &[CurveId]) -> Result<Vec<CurveId>, EditError> {
         let list: Vec<CurveId> = curves.iter().copied().filter(|c| self.curve(*c).is_some()).collect();
         if list.is_empty() {
@@ -1509,7 +1511,8 @@ impl Sketch {
     /// Rectangular pattern: `cols` × `rows` places of `curves` (the curves
     /// are the first), `dx` and `dy` mm apart. The copies have the
     /// constraints of the curves between them; their places are free.
-    pub fn rect_pattern(
+    #[cfg(test)]
+    pub(crate) fn rect_pattern(
         &mut self,
         curves: &[CurveId],
         cols: usize,
@@ -1541,7 +1544,8 @@ impl Sketch {
     /// curves are the first), on `total_deg` degrees (360: all round). The
     /// copies have the constraints of the curves between them, but not
     /// horizontal and vertical; their places are free.
-    pub fn circular_pattern(
+    #[cfg(test)]
+    pub(crate) fn circular_pattern(
         &mut self,
         curves: &[CurveId],
         center: Point,

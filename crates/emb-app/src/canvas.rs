@@ -11,7 +11,6 @@ use crate::draw::{self, Tool};
 use crate::i18n::tr;
 use crate::manipulate::{self, ViewMap};
 
-/// Screen points per mm at 100 % zoom (96 points per inch).
 /// Screen points per mm at 100 % zoom, before the calibration.
 pub const POINTS_PER_MM: f64 = 96.0 / 25.4;
 
@@ -1032,8 +1031,6 @@ pub fn stitch_mesh(rect: Rect, view: &CanvasView, segments: &[(Segment, Color32)
     let stitch_half = ((THREAD_WIDTH_MM * s) as f32 / 2.0).clamp(0.5, 12.0);
     let jump_half = 0.5f32;
     let mut mesh = Mesh::default();
-    mesh.reserve_vertices(segments.len() * 4);
-    mesh.reserve_triangles(segments.len() * 2);
     let mut drawn = 0;
 
     for (seg, color) in segments {

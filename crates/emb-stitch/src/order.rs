@@ -95,12 +95,20 @@ pub fn cap_order(design: &Design) -> Vec<ObjectId> {
             })
             .collect();
         let mut done = vec![false; block.len()];
+        // For each object, the later ones that overlap it, and the number
+        // of open objects that must sew before it.
+        let mut after: Vec<Vec<usize>> = vec![Vec::new(); block.len()];
+        let mut open = vec![0usize; block.len()];
+        for j in 0..block.len() {
+            for k in 0..j {
+                if matches!((&boxes[k], &boxes[j]), (Some(a), Some(b)) if a.intersects(b)) {
+                    after[k].push(j);
+                    open[j] += 1;
+                }
+            }
+        }
         for _ in 0..block.len() {
-            let free = (0..block.len()).filter(|&j| {
-                !done[j]
-                    && (0..j)
-                        .all(|k| done[k] || !matches!((&boxes[k], &boxes[j]), (Some(a), Some(b)) if a.intersects(b)))
-            });
+            let free = (0..block.len()).filter(|&j| !done[j] && open[j] == 0);
             let Some(j) = free.min_by(|&a, &b| {
                 keys[a]
                     .0
@@ -111,6 +119,9 @@ pub fn cap_order(design: &Design) -> Vec<ObjectId> {
                 break;
             };
             done[j] = true;
+            for &k in &after[j] {
+                open[k] -= 1;
+            }
             out.push(block[j].id);
         }
         i = end;

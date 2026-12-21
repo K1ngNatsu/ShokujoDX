@@ -10,8 +10,9 @@
 //!   next.
 //! - **Settings**: the angle is the mean direction of the rows (long rows
 //!   count more). The row spacing is the median distance between two rows
-//!   one after the other. The stitch length is the median length of the
-//!   stitches in the rows (not the first and the last of a row). The offset
+//!   one after the other. The stitch length is the most common length of
+//!   the stitches in the rows (not the first and the last of a row;
+//!   ADR 0190), or their median if no length is common. The offset
 //!   of the needle points: the stitch engine puts the needle points of row
 //!   `k` at `(n + (k mod staggers) / staggers) · length`; the number of
 //!   staggers that fits the needle points best gives a tatami fill (4) or

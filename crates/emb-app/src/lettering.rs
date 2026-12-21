@@ -87,7 +87,13 @@ pub struct FontLibrary {
     routes_seen: HashMap<FontRef, u64>,
     /// When `routes_changed` last reported fonts with new routes.
     routes_reported: Option<Instant>,
+    /// The fonts whose file could not be read, and when: a font of the
+    /// selected lettering is asked for in each frame.
+    failed: Vec<(FontRef, Instant)>,
 }
+
+/// A font whose file could not be read is tried again after this time.
+const RETRY_FONT: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// While a route thread works, the lettering is laid out again at most one
 /// time in this period: the layout of a long text takes up to 0.1 s on the
@@ -267,6 +273,7 @@ impl Default for FontLibrary {
             route_store: if cfg!(test) { Some(None) } else { None },
             routes_seen: HashMap::new(),
             routes_reported: None,
+            failed: Vec::new(),
         };
         if let Some(dir) = user_fonts_dir() {
             lib.add_user_fonts(&dir);
@@ -362,6 +369,7 @@ impl FontLibrary {
     }
 
     /// The quality score of an embroidery font (ADR 0115), if it has one.
+    #[cfg(test)]
     pub fn score(&self, font: &FontRef) -> Option<u8> {
         self.entries.iter().find(|e| e.font.same(font)).and_then(|e| e.score)
     }
@@ -472,6 +480,7 @@ impl FontLibrary {
     /// Removes a font (a deleted or renamed alphabet) from the lists. A font
     /// of the program with the name comes back in its place.
     pub fn forget(&mut self, r: &FontRef) {
+        self.failed.retain(|(k, _)| !k.same(r));
         self.entries.retain(|e| !e.font.same(r));
         self.loaded.retain(|k, _| !k.same(r));
         self.samples.remove(&(r.family.to_lowercase(), r.kind));
@@ -491,7 +500,14 @@ impl FontLibrary {
             return Some(f.clone());
         }
         let e = self.entries.iter().find(|e| e.font.same(r))?.clone();
-        let font = load(&e.source, self.corrections_dir.as_deref())?;
+        self.failed.retain(|(_, at)| at.elapsed() < RETRY_FONT);
+        if self.failed.iter().any(|(k, _)| k.same(r)) {
+            return None;
+        }
+        let Some(font) = load(&e.source, self.corrections_dir.as_deref()) else {
+            self.failed.push((e.font, Instant::now()));
+            return None;
+        };
         if let AnyFont::TrueType(f) = &font
             && self.background_routes
         {
@@ -601,16 +617,12 @@ impl FontLibrary {
 
     /// The families, embroidery fonts first, each with its kind.
     pub fn families(&self) -> Vec<(String, FontKind)> {
-        let mut v: Vec<(String, FontKind)> = Vec::new();
-        for e in &self.entries {
-            if !v
-                .iter()
-                .any(|(f, k)| *k == e.font.kind && f.eq_ignore_ascii_case(&e.font.family))
-            {
-                v.push((e.font.family.clone(), e.font.kind));
-            }
-        }
-        v
+        let mut seen = std::collections::HashSet::new();
+        self.entries
+            .iter()
+            .filter(|e| seen.insert((e.font.family.to_ascii_lowercase(), e.font.kind)))
+            .map(|e| (e.font.family.clone(), e.font.kind))
+            .collect()
     }
 
     pub fn styles(&self, family: &str, kind: FontKind) -> Vec<String> {

@@ -22,12 +22,13 @@
 //!   Milestone 2, ADR 0132).
 //! - `part_fills`: fill objects from the parts of rows (P18 Milestone 3,
 //!   ADR 0133).
+//! - `part_outlines`: outlines from the parts (ADR 0131 and later).
+//! - `file_check`: the check of a stitch file and its fixes (ADR 0172).
 //! - `smart`: picture to design (the steps of the guided wizard: detail,
 //!   colors, stitch types, sew order; ADR 0029).
 //!
 //! The functions are pure and deterministic (ADR 0003): the same picture
-//! and settings always give the same result. Later P6 milestones add
-//! auto-digitizing here.
+//! and settings always give the same result.
 
 #![forbid(unsafe_code)]
 

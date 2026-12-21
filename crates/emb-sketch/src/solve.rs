@@ -308,6 +308,21 @@ pub(crate) fn gradient(e: &Equation, x: &mut [f64]) -> Vec<(usize, f64)> {
     e.vars.iter().map(|&v| (v, derivative(e, x, v))).collect()
 }
 
+/// The gradient of `e` as a row of all the variables.
+fn full_row(e: &Equation, x: &mut [f64]) -> Vec<f64> {
+    let mut row = vec![0.0; x.len()];
+    for (v, d) in gradient(e, x) {
+        row[v] = d;
+    }
+    row
+}
+
+/// The rows of a sketch, see [`Sketch::rank_test`].
+pub(crate) struct RankTest {
+    arcs: Vec<(PointId, Point)>,
+    basis: RowBasis,
+}
+
 /// The derivative of equation `e` by variable `v` at `x` (a central
 /// difference).
 fn derivative(e: &Equation, x: &mut [f64], v: usize) -> f64 {
@@ -977,6 +992,48 @@ impl Sketch {
         layout.write_back(&x, self);
         self.update_driven();
         report
+    }
+
+    /// The rows of the equations of the sketch, for the test of one more
+    /// constraint after the other ([`Sketch::adds_rank`]).
+    pub(crate) fn rank_test(&self) -> RankTest {
+        let layout = Layout::of(self);
+        let arcs = crate::nearby::chord_arcs(self, false);
+        let mut x = layout.x.clone();
+        crate::nearby::lift(&layout, &mut x, &arcs);
+        let mut basis = RowBasis::new();
+        for e in equations(self, &layout) {
+            basis.add(full_row(&e, &mut x));
+        }
+        RankTest { arcs, basis }
+    }
+
+    /// `true` if constraint `id`, the last one of the sketch, neither
+    /// repeats nor conflicts with the others: each of its equations adds to
+    /// the rank, as [`Sketch::analyze`] reads it. `test` has the rows of the
+    /// others, and gets the ones of `id` if they add.
+    pub(crate) fn adds_rank(&self, id: ConstraintId, test: &mut RankTest) -> bool {
+        // A radius of a half circle moves its center off the chord for the
+        // rank (ADR 0228): all rows are new.
+        if crate::nearby::chord_arcs(self, false) != test.arcs {
+            let a = self.analyze();
+            if a.redundant.contains(&id) || a.conflicting.contains(&id) {
+                return false;
+            }
+            *test = self.rank_test();
+            return true;
+        }
+        let layout = Layout::of(self);
+        let mut x = layout.x.clone();
+        crate::nearby::lift(&layout, &mut x, &test.arcs);
+        let before = test.basis.rank();
+        for e in equations(self, &layout).iter().filter(|e| e.owner == Some(id)) {
+            if !test.basis.add(full_row(e, &mut x)) {
+                test.basis.truncate(before);
+                return false;
+            }
+        }
+        true
     }
 
     /// The free motions, the fixed points and curves, and the constraints

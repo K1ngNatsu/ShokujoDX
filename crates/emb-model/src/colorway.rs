@@ -6,6 +6,7 @@
 //! `docs/design/p3-plan.md`.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
@@ -224,11 +225,12 @@ impl Design {
     /// cuts, and the borders of the traces.
     fn kept_threads(&mut self) -> Vec<&mut ThreadId> {
         fn of_trace(t: &mut crate::BorderTrace) -> impl Iterator<Item = &mut ThreadId> {
-            std::iter::once(&mut t.spec.thread).chain(t.cuts.iter_mut().map(|c| &mut c.original.thread))
+            std::iter::once(&mut t.spec.thread)
+                .chain(t.cuts.iter_mut().map(|c| &mut Arc::make_mut(&mut c.original).thread))
         }
         let mut out: Vec<&mut ThreadId> = Vec::new();
         for o in &mut self.applique_origins {
-            out.extend(o.originals.iter_mut().map(|x| &mut x.thread));
+            out.extend(o.originals.iter_mut().map(|x| &mut Arc::make_mut(x).thread));
             out.extend(o.traces.iter_mut().flat_map(of_trace));
         }
         out.extend(self.border_traces.iter_mut().flat_map(of_trace));
@@ -236,7 +238,7 @@ impl Design {
             self.shape_links
                 .iter_mut()
                 .flat_map(|l| l.cuts.iter_mut())
-                .map(|c| &mut c.original.thread),
+                .map(|c| &mut Arc::make_mut(&mut c.original).thread),
         );
         out
     }

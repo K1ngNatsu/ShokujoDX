@@ -5,7 +5,7 @@ use eframe::egui::{self, Rect, Shape};
 use emb_model::{Anchor, MergeKey, RepeatSpec, StartEnd};
 
 use crate::app::AppState;
-use crate::canvas::stitch_mesh;
+use crate::canvas::{MeshLook, fitted_mesh};
 use crate::i18n::tr;
 
 impl AppState {
@@ -70,9 +70,17 @@ pub fn draw(painter: &egui::Painter, rect: Rect, st: &mut AppState) {
     let Some(spec) = st.doc.design().repeat.filter(|r| r.show) else {
         return;
     };
-    let base = st.shown_plan().segments.clone();
-    let mut segs = Vec::with_capacity(base.len() * spec.offsets().len());
+    let vis = st.view.visible(rect).expand(1.0);
+    let base = &st.shown_plan().segments;
+    let Some(bbox) = emb_geom::BBox::from_points(base.iter().flat_map(|(s, _)| [s.a, s.b])) else {
+        return;
+    };
+    let mut segs = Vec::new();
     for off in spec.offsets() {
+        // Only the copies that show.
+        if !emb_geom::BBox::new(bbox.min + off, bbox.max + off).intersects(&vis) {
+            continue;
+        }
         segs.extend(base.iter().map(|(s, c)| {
             let mut s = *s;
             s.a += off;
@@ -80,7 +88,10 @@ pub fn draw(painter: &egui::Painter, rect: Rect, st: &mut AppState) {
             (s, c.gamma_multiply(0.45))
         }));
     }
-    let (mesh, _) = stitch_mesh(rect, &st.view, &segs, false);
+    // With a limit of the size: a hundred copies of a large design make a
+    // mesh that the graphics card does not take.
+    let table = emb_render::thread3d::ShadeTable::new(st.settings.look.light);
+    let (mesh, _) = fitted_mesh(rect, &st.view, &segs, false, MeshLook::Stitches, &table);
     painter.add(Shape::mesh(mesh));
 }
 

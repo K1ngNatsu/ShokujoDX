@@ -9,7 +9,7 @@
 
 use std::f64::consts::TAU;
 
-use emb_geom::{Point, math};
+use emb_geom::{BBox, Point, math};
 
 use crate::{CurveId, Geometry, Sketch};
 
@@ -254,14 +254,23 @@ fn segments(a: Point, b: Point, c: Point, d: Point) -> Option<(f64, f64)> {
 /// The points where cubic `p` crosses the carrier of `q` (a line, a circle
 /// or another cubic).
 fn cubic_crossings(p: &[Point; 4], q: &Shape) -> Vec<Point> {
+    // Two cubics: each lies in the box of its points. Most pairs of a
+    // drawing are apart.
+    let mut other = Vec::new();
+    if let Shape::Cubic { p: r } = q {
+        let of = |c: &[Point; 4]| BBox::from_points(c.iter().copied()).map(|b| b.expand(1e-6));
+        if !matches!((of(p), of(r)), (Some(a), Some(b)) if a.intersects(&b)) {
+            return Vec::new();
+        }
+        other = cubic_polyline(r);
+    }
     let poly = cubic_polyline(p);
     let mut ts: Vec<f64> = Vec::new();
     let mut both: Vec<(f64, f64)> = Vec::new();
     for w in poly.windows(2) {
         let ((t0, a), (t1, b)) = (w[0], w[1]);
         match *q {
-            Shape::Cubic { p: r } => {
-                let other = cubic_polyline(&r);
+            Shape::Cubic { .. } => {
                 for v in other.windows(2) {
                     if let Some((s, u)) = segments(a, b, v[0].1, v[1].1) {
                         both.push((t0 + (t1 - t0) * s, v[0].0 + (v[1].0 - v[0].0) * u));

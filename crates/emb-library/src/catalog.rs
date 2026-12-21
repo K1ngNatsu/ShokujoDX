@@ -88,27 +88,31 @@ fn cell_ops(p: &mut Page, item: &Item, cell: BBox) {
                 width_mm: 0.25,
             });
         }
-        _ => p.gray_text(picture.min.x, picture.center().y, 7.0, "(no picture)"),
+        _ => p.gray_text(picture.min.x, picture.center().y, 7.0, text::tr("(no picture)")),
     }
     let x = cell.min.x + pad + 1.0;
     let width = cell.width() - 2.0 * pad - 2.0;
     let y = cell.max.y - TEXT + 3.5;
     p.text(x, y, 8.0, true, fit_text(&e.name, 8.0, width));
     let line2 = match &e.error {
-        Some(_) => format!("{} · cannot be read", e.format.to_uppercase()),
+        Some(_) => text::fill("{} · cannot be read", &[&e.format.to_uppercase()]),
         None => format!(
-            "{} · {} · {} color{}",
+            "{} · {} · {}",
             e.format.to_uppercase(),
             emb_geom::units::current().fmt_size(e.width_mm, e.height_mm, 0),
-            e.colors,
-            if e.colors == 1 { "" } else { "s" }
+            if e.colors == 1 {
+                text::tr("1 color").to_string()
+            } else {
+                text::fill("{} colors", &[&e.colors])
+            }
         ),
     };
     p.gray_text(x, y + 3.4, 6.5, fit_text(&line2, 6.5, width));
+    let stitches = text::fill("{} stitches", &[&e.stitches]);
     let line3 = if e.folder.is_empty() {
-        format!("{} stitches · {}", e.stitches, e.file)
+        format!("{stitches} · {}", e.file)
     } else {
-        format!("{} stitches · {}/{}", e.stitches, e.folder, e.file)
+        format!("{stitches} · {}/{}", e.folder, e.file)
     };
     p.gray_text(x, y + 6.6, 6.5, fit_text(&line3, 6.5, width));
 }

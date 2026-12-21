@@ -21,6 +21,7 @@ This file has the notes of one area of the project. Sketch mode (P14) and its en
 - Patterns keep their copies (ADR 0231): `Sketch::add_pattern` ties each copied point with `Constraint::Rotated` or `Shifted` and keeps a record in `Sketch::patterns` (`edit_pattern`, `remove_pattern`; a tie stays only on a point of a copy of a record, `tidy_patterns`); a new edit that changes curves in place goes through `Sketch::with_patterns` (a copy refuses it, a source takes its copies along), and a transform of tied points changes the ties (`transform_ties`); the window with its preview is `emb-app/src/sketch/pattern.rs`.
 - A fillet or a chamfer changes the length of a line to a distance with the same id (`Sketch::fillet`), so its expression, its label and a driven dimension stay. A scale changes the expressions too (`scale_dimension_expr`). An edit of a curve that ends at the origin gives it an end of its own; the origin does not move.
 - Remove constraints with `remove_constraint` (it also takes the expression and the pattern record), not with `constraints.retain`.
+- Automatic Dimensions tests each candidate against one row basis (`solve::RankTest`), not with a full analysis for each.
 
 ## Keys and boxes
 

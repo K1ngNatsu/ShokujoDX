@@ -25,6 +25,20 @@ pub struct CheckCache {
     job: Option<(u64, mpsc::Receiver<Option<CheckMap>>)>,
     /// The picture of the map for the checks that show and their limits.
     texture: Option<(u64, TextureHandle)>,
+    /// The places of the map over the limits, with the key of `texture`.
+    places: Option<(u64, Found)>,
+}
+
+/// The number of places of a check and the worst of them.
+type Count = Option<(usize, f64)>;
+
+/// The places where the fabric shows through, the places with high thread,
+/// and the highest thread: they read the full map, so not in each frame.
+#[derive(Clone, Copy)]
+struct Found {
+    through: Count,
+    high: Count,
+    max_thread: f64,
 }
 
 impl AppState {
@@ -195,40 +209,51 @@ pub fn draw(painter: &egui::Painter, ctx: &egui::Context, rect: Rect, st: &mut A
     }
     mesh.indices.extend_from_slice(&[0, 1, 2, 0, 2, 3]);
     painter.add(egui::Shape::mesh(mesh));
+    let found = match st.check_cache.places {
+        Some((k, f)) if k == tkey => f,
+        _ => {
+            let count = |v: Vec<emb_render::check::Place>| v.first().map(|p| (v.len(), p.worst));
+            let f = Found {
+                through: through.and_then(|l| count(map.show_through(l))),
+                high: high.and_then(|l| count(map.high(l))),
+                max_thread: map.max_thread(),
+            };
+            st.check_cache.places = Some((tkey, f));
+            f
+        }
+    };
     let mut lines: Vec<String> = travel.into_iter().collect();
     if let Some(limit) = through {
-        let places = map.show_through(limit);
-        lines.push(match places.first() {
+        lines.push(match found.through {
             None => fill(
                 "Fabric shows through: no place over {} %.",
                 &[&format!("{:.0}", limit * 100.0)],
             ),
-            Some(p) => fill(
+            Some((places, worst)) => fill(
                 "Fabric shows through at {} places (up to {} %; limit {} %).",
                 &[
-                    &places.len(),
-                    &format!("{:.0}", p.worst * 100.0),
+                    &places,
+                    &format!("{:.0}", worst * 100.0),
                     &format!("{:.0}", limit * 100.0),
                 ],
             ),
         });
     }
     if let Some(limit) = high {
-        let places = map.high(limit);
-        lines.push(match places.first() {
+        lines.push(match found.high {
             None => fill(
                 "High thread: no place over {} (highest {}).",
                 &[
                     &crate::workspace::units().fmt_dec(limit, 1),
-                    &crate::workspace::units().fmt_dec(map.max_thread(), 2),
+                    &crate::workspace::units().fmt_dec(found.max_thread, 2),
                 ],
             ),
-            Some(p) => fill(
+            Some((places, worst)) => fill(
                 "Thread higher than {} at {} places (up to {}).",
                 &[
                     &crate::workspace::units().fmt_dec(limit, 1),
-                    &places.len(),
-                    &crate::workspace::units().fmt_dec(p.worst, 2),
+                    &places,
+                    &crate::workspace::units().fmt_dec(worst, 2),
                 ],
             ),
         });

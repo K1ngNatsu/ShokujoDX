@@ -148,7 +148,13 @@ pub fn package_files(dirs: &[(AssetKind, PathBuf)], favorites: &PackageFavorites
 #[derive(Debug, Clone, Default)]
 pub struct AssetsWindow {
     pub open: bool,
+    /// The number of files of each kind, and when they were counted (egui
+    /// time): the folders are not read in each frame.
+    counts: Option<(f64, Vec<usize>)>,
 }
+
+/// The My Assets window counts the files again after this time, in seconds.
+const RECOUNT_S: f64 = 2.0;
 
 impl AppState {
     /// Reads the assets of a kind again after a change of its folder.
@@ -367,6 +373,18 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     if !st.assets_window.open {
         return;
     }
+    let now = ctx.input(|i| i.time);
+    let counts = match &st.assets_window.counts {
+        Some((at, c)) if (0.0..RECOUNT_S).contains(&(now - at)) => c.clone(),
+        _ => {
+            let c: Vec<usize> = AssetKind::ALL
+                .iter()
+                .map(|k| k.dir().map_or(0, |d| files_in(*k, &d).len()))
+                .collect();
+            st.assets_window.counts = Some((now, c.clone()));
+            c
+        }
+    };
     let mut open = true;
     let mut import = None;
     let mut export = None;
@@ -385,9 +403,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 .num_columns(5)
                 .spacing([10.0, 6.0])
                 .show(ui, |ui| {
-                    for kind in AssetKind::ALL {
+                    for (kind, &n) in AssetKind::ALL.into_iter().zip(&counts) {
                         let dir = kind.dir();
-                        let n = dir.as_deref().map_or(0, |d| files_in(kind, d).len());
                         ui.label(kind.label());
                         ui.weak(if kind == AssetKind::Hoops {
                             crate::i18n::fill("{} hoops", &[&st.user_hoops.hoops.len()])

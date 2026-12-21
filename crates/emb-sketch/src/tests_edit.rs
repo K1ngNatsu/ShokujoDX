@@ -1570,3 +1570,22 @@ fn an_expression_follows_a_size_that_the_program_multiplies() {
     s.set_driven(d, true);
     assert_eq!(s.dimension_expr(d), None);
 }
+
+/// Automatic Dimensions of a long chain of lines made a full analysis for
+/// each candidate.
+#[test]
+fn auto_dimension_of_a_long_chain_is_fast() {
+    let mut s = Sketch::default();
+    let at = |i: usize| p(5.0 * i as f64, if i.is_multiple_of(2) { 0.0 } else { 3.0 });
+    let pts: Vec<PointId> = (0..=120).map(|i| s.add_point(at(i))).collect();
+    for w in pts.windows(2) {
+        s.add_line_between(w[0], w[1]).unwrap();
+    }
+    let start = std::time::Instant::now();
+    let (_, dimensions) = s.auto_dimension(&[]);
+    assert!(start.elapsed().as_secs_f64() < 20.0, "{:?}", start.elapsed());
+    // Each line gets its length, and each corner its angle.
+    assert_eq!(dimensions, 120 + 119);
+    let a = s.analyze();
+    assert!(a.redundant.is_empty() && a.conflicting.is_empty());
+}

@@ -154,9 +154,11 @@ impl AppState {
         let machine = self.machine_for_files(d.machine.as_deref());
         let mut written: Vec<PathBuf> = Vec::new();
         let mut used = std::collections::HashSet::new();
+        // One cache for all the names: the other objects are the same.
+        let mut cache = emb_stitch::StitchCache::default();
         for row in &tn.rows {
             let rd = emb_letter::teamnames::row_design(&d, &tn, row, &mut self.fonts_fn())?;
-            let plan = emb_stitch::build_plan(&rd, &opts, &mut emb_stitch::StitchCache::default());
+            let plan = emb_stitch::build_plan(&rd, &opts, &mut cache);
             let mut name = format!("{base} - {}", file_part(row.label()));
             let mut n = 2;
             while !used.insert(name.to_lowercase()) {

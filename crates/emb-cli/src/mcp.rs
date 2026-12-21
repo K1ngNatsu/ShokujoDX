@@ -117,6 +117,10 @@ pub struct Session {
     /// The bytes of the file of the design after the last open or save of
     /// this session (their hash): the user can save it in the program.
     known: Option<(PathBuf, u64)>,
+    /// The stitches of the objects, for the next plans.
+    cache: std::cell::RefCell<emb_stitch::StitchCache>,
+    /// The last stitch plan and the state of the design that it is of.
+    planned: std::cell::RefCell<Option<(u64, std::sync::Arc<emb_stitch::StitchPlan>)>>,
 }
 
 impl Default for Session {
@@ -132,7 +136,29 @@ impl Session {
             path: None,
             shown: None,
             known: None,
+            cache: Default::default(),
+            planned: Default::default(),
         }
+    }
+
+    /// The stitch plan of the design, made one time for each state of it.
+    fn plan(&self) -> std::sync::Arc<emb_stitch::StitchPlan> {
+        let state = self.doc.state_id();
+        if let Some((s, p)) = &*self.planned.borrow()
+            && *s == state
+        {
+            return p.clone();
+        }
+        let d = self.design();
+        let opts = plan_options(d, None).unwrap_or_default().for_design(d);
+        let p = std::sync::Arc::new(emb_stitch::build_plan(d, &opts, &mut self.cache.borrow_mut()));
+        *self.planned.borrow_mut() = Some((state, p.clone()));
+        p
+    }
+
+    /// The stitch numbers of the design.
+    fn numbers(&self) -> Value {
+        numbers_of(&self.plan())
     }
 
     /// Notes what is in the file of the design now.
@@ -310,7 +336,7 @@ impl Session {
             "size_mm": size,
             "objects": d.objects().len(),
             "threads": d.threads.iter().map(|t| json!({"id": t.id.0, "name": t.name, "color": t.color.to_hex()})).collect::<Vec<_>>(),
-            "stitches": numbers(d),
+            "stitches": self.numbers(),
             "undo_steps": self.doc.undo_len(),
             "undo": self.doc.undo_label(),
             "redo": self.doc.redo_label(),
@@ -1183,7 +1209,7 @@ fn save_design(s: &mut Session, a: &Args) -> Result<Out, String> {
                 Some(e) if e == project::FILE_EXTENSION => {}
                 Some(e) => {
                     return Err(format!(
-                        "a project file ends in .{}; export writes .{e} files",
+                        "a project file ends in .{}, not in .{e} (export writes machine files and pictures)",
                         project::FILE_EXTENSION
                     ));
                 }
@@ -1203,7 +1229,7 @@ fn design_info(s: &mut Session, _: &Args) -> Result<Out, String> {
     let d = s.design();
     v["box_mm"] = json!(boxes(d, &d.objects().iter().map(|o| o.id).collect::<Vec<_>>()).map(box_value));
     if let Some(h) = hoop_of(d) {
-        let p = plan(d, &plan_options(d, None).unwrap_or_default());
+        let p = s.plan();
         v["fits_hoop"] = json!(outside_hoop(d, &h, &p).is_empty());
     }
     out(v)
@@ -1540,7 +1566,7 @@ fn run_script(s: &mut Session, a: &Args) -> Result<Out, String> {
 fn check_design(s: &mut Session, _: &Args) -> Result<Out, String> {
     let d = s.design();
     let opts = plan_options(d, None).unwrap_or_default();
-    let p = plan(d, &opts);
+    let p = s.plan();
     let mut warnings: Vec<Value> = Vec::new();
     // My Hoops and My Machines are in the settings of the program.
     if let HoopSelection::Preset { id } = &d.hoop.selection
@@ -1618,7 +1644,7 @@ fn picture(s: &mut Session, a: &Args) -> Result<Out, String> {
     if side * px > 2000.0 {
         px = 2000.0 / side;
     }
-    let p = plan(d, &plan_options(d, None).unwrap_or_default());
+    let p = s.plan();
     let preset = emb_model::FabricCatalog::builtin().of(d);
     let flat = a.flag("flat")?.unwrap_or(false);
     let plain = a.text("background")?.is_some();
@@ -1751,10 +1777,10 @@ fn quicker_to_sew(s: &mut Session, a: &Args) -> Result<Out, String> {
                 .clamp(0.0, emb_model::quicker::MAX_TRIM_GAP_MM),
         ),
     };
-    let before = numbers(s.design());
+    let before = s.numbers();
     // How much each thread sews: the thread that sews more stays.
     let d = s.design().clone();
-    let p = plan(&d, &plan_options(&d, None).unwrap_or_default());
+    let p = s.plan();
     let mut sews: std::collections::HashMap<emb_model::ThreadId, usize> = Default::default();
     for span in &p.spans {
         if let Some(o) = d.object(span.object) {

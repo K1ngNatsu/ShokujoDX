@@ -220,8 +220,11 @@ impl AppState {
         {
             e.refused = None;
         }
+        // In a drag, the analysis from before it stays: the free motions do
+        // not change while the parts move (ADR 0068).
+        let dragging = self.sketch.as_ref().is_some_and(|e| e.drag.is_some());
         if let Some((s, a)) = self.sketch.as_ref().and_then(|e| e.analysis.clone())
-            && s == state
+            && (s == state || dragging)
         {
             return Some(a);
         }

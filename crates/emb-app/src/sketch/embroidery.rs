@@ -7,14 +7,17 @@ use super::*;
 impl AppState {
     /// The closed regions of the open sketch in sketch coordinates (made
     /// again when the design changes).
-    pub fn sketch_regions(&mut self) -> Vec<SketchRegion> {
+    pub fn sketch_regions(&mut self) -> std::sync::Arc<Vec<SketchRegion>> {
         let state = self.doc.state_id();
+        // In a drag with no picked region, nothing shows the new regions.
+        let stays = (self.sketch.as_ref()).is_some_and(|e| e.drag.is_some() && e.picked.is_empty());
         if let Some((s, r)) = self.sketch.as_ref().and_then(|e| e.regions_cache.clone())
-            && s == state
+            && (s == state || stays)
         {
             return r;
         }
         let r = self.sketch_obj().map(|o| o.sketch().regions()).unwrap_or_default();
+        let r = std::sync::Arc::new(r);
         if let Some(e) = &mut self.sketch {
             e.regions_cache = Some((state, r.clone()));
         }
@@ -24,9 +27,10 @@ impl AppState {
     /// The smallest region at sketch point `at`.
     fn sketch_region_at(&mut self, at: Point) -> Option<SketchRegion> {
         self.sketch_regions()
-            .into_iter()
+            .iter()
             .filter(|r| r.contains(at))
             .min_by(|a, b| a.area.total_cmp(&b.area))
+            .cloned()
     }
 
     /// A click of the Regions tool: picks the region at `at`, or unpicks it.
@@ -48,7 +52,7 @@ impl AppState {
     /// The picked regions of the open sketch in design coordinates, else
     /// all its regions.
     pub(super) fn picked_regions(&mut self) -> Vec<SketchRegion> {
-        let all = self.sketch_regions();
+        let all = self.sketch_regions().to_vec();
         let picked = self.sketch.as_ref().map(|e| e.picked.clone()).unwrap_or_default();
         let Some(t) = self.sketch_obj().map(|o| o.placement()) else {
             return Vec::new();

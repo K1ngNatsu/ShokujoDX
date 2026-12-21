@@ -11,6 +11,7 @@ This file has the notes of one area of the project. The program window: the star
 - The warnings in the status bar open the Design info tab at its warnings (`AppState::scroll_to_warnings`, taken by `info::panel`).
 - Two fits of the view (ADR 0248): **Home** and Zoom Extents set `fit_requested` (`AppState::fit_box`: the hoop, the design and the product); a double-click on the wheel, Zoom to Design and the Zoom to design button of a view call `AppState::zoom_to_design` (`design_box`, through `zoom_to`; the hoop when the design is empty).
 - The settings are written in `EmbApp::background` (`write_settings`), when no pointer is down, and at the end of the program: a drag of a field does not write the file in each frame. `Settings::save` merges with the file, so two windows of the program do not take the changes of the other back.
+- The start page looks for the recent files on a thread (`start.rs`): a network drive that is off does not hold the window.
 
 ## Ribbon and commands
 
@@ -42,6 +43,7 @@ This file has the notes of one area of the project. The program window: the star
 ## Stitch plans on the screen
 
 - The screen draws the stitch plan of `AppState::shown_plan` (a thread makes it; the last plan shows while a large one is made); export, output and commands use `AppState::plan_view` (the exact plan of the design as it is now).
+- What a panel or a window shows of a large design is kept for the state that it is of, not made in each frame: the pages of Print Preview (`preview_cache`), the places of the checks (`CheckCache::places`), the analysis of a sketch that is not open (`sketch_seen`), the files of the Motifs and My Assets windows (read again after 2 s). For a test of many objects take `Selection::id_set` and `Design::objects_of`, not `contains` and `object` for each.
 
 ## Fields and units
 

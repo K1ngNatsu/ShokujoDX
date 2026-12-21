@@ -48,7 +48,7 @@ pub struct AppliqueOrigin {
     /// The appliqué object.
     pub applique: ObjectId,
     /// The replaced objects, in sew order.
-    pub originals: Vec<DesignObject>,
+    pub originals: Vec<Arc<DesignObject>>,
     /// The borders that sewed before the originals. They go back before
     /// them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -340,7 +340,7 @@ impl Design {
         }
         self.applique_origins.push(AppliqueOrigin {
             applique: id,
-            originals,
+            originals: originals.into_iter().map(Arc::new).collect(),
             before,
             traces,
         });
@@ -378,7 +378,8 @@ impl Design {
         let origin = self.applique_origins.remove(k);
         self.remove_object(id);
         let n = origin.originals.len();
-        for (j, mut o) in origin.originals.into_iter().enumerate() {
+        for (j, o) in origin.originals.into_iter().enumerate() {
+            let mut o = Arc::unwrap_or_clone(o);
             if self.object(o.id).is_some() {
                 o.id = self.next_object_id();
             }

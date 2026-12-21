@@ -5,7 +5,7 @@
 #   name                   Text that the app shows.
 #   brand                  Optional.
 #   default_format         Format that the export dialog selects first. Must be in formats.
-#   formats                Formats that the machine reads: vp3, dst, pes, exp, jef, xxx, hus, vip,
+#   formats                Formats that the machine reads: vp3, dst, pes, pec, exp, jef, xxx, hus, vip,
 #                          tbf, tap, dsb, dsz, 10o, 100, u01, dat. The default format must
 #                          be one that the app can write.
 #   hoops                  Hoop preset ids from hoops.toml that fit the machine.
@@ -28,7 +28,7 @@
 
 # Reference machine.
 # UNVERIFIED: formats, stitch length limits and speed. Measure or confirm them
-# on the machine before Phase 1 ends (see the open questions in docs/SPEC.md).
+# on the machine (see the open questions in docs/SPEC.md).
 [[machine]]
 id = "husqvarna_topaz20"
 name = "DESIGNER TOPAZ 20"

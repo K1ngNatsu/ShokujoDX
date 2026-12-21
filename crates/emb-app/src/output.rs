@@ -819,7 +819,28 @@ impl AppState {
     }
 
     /// The pages of the sheet that the preview shows.
-    fn preview_pages(&mut self, approval: bool) -> Vec<Page> {
+    fn preview_pages(&mut self, approval: bool) -> std::sync::Arc<Vec<Page>> {
+        // The pages stay while nothing that they show changes: the design,
+        // its plan, the settings and the day.
+        let key = {
+            use std::hash::{Hash, Hasher};
+            let plan = std::sync::Arc::as_ptr(&self.plan_view().plan) as usize;
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            (self.doc_id, self.doc.state_id(), plan, approval).hash(&mut h);
+            (&self.file_path, today(), format!("{:?}", self.settings)).hash(&mut h);
+            h.finish()
+        };
+        if let Some((k, pages)) = &self.preview_cache
+            && *k == key
+        {
+            return pages.clone();
+        }
+        let pages = std::sync::Arc::new(self.make_preview_pages(approval));
+        self.preview_cache = Some((key, pages.clone()));
+        pages
+    }
+
+    fn make_preview_pages(&mut self, approval: bool) -> Vec<Page> {
         let mut data = self.current_sheet_data();
         let paper = self.settings.output.paper;
         if approval {
@@ -1218,6 +1239,9 @@ fn preview_window(ctx: &egui::Context, st: &mut AppState) {
                 paint_page(ui.painter(), rect.shrink(8.0), page);
             }
         });
+    if !open {
+        st.preview_cache = None;
+    }
     st.preview = open.then_some(pv);
 }
 

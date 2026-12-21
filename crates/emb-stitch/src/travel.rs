@@ -627,6 +627,44 @@ impl Travel {
             let end = |e: usize, o: usize| e >= nodes && on_edge[e - nodes].contains(&o);
             ring || end(i, j) || end(j, i)
         };
+        // The path is at most as long as its cost. So a path that costs
+        // `reach` or less has all its points in the ellipse of `reach` round
+        // `a` and `b`, and the best path of that ellipse is the best of the
+        // shape. First a small ellipse: a fill with a hundred round holes
+        // has thousands of nodes, and most ways are short.
+        let through: Vec<f64> = pts.iter().map(|p| a.distance(*p) + p.distance(b)).collect();
+        let farthest = through.iter().copied().fold(0.0, f64::max);
+        let mut reach = FIRST_REACH * a.distance(b) + FIRST_REACH_MM;
+        loop {
+            let whole = reach.is_nan() || reach >= farthest;
+            let near: Vec<usize> = (1..n).filter(|&j| j == 1 || through[j] <= reach).collect();
+            let found = self.search_near(&pts, nodes, &near, &along_edge, interior_cost, rows, sewn);
+            match found {
+                Some((path, cost)) if whole || cost <= reach => return Some(path),
+                // Still the best way can go outside: as far as this cost.
+                Some((_, cost)) => reach = cost + EPS,
+                None if whole => return None,
+                None => reach *= 3.0,
+            }
+        }
+    }
+
+    /// The search of [`Travel::search`] in the points `near` of `pts` (the
+    /// first `nodes` are `a`, `b` and the nodes of the shape). Returns the
+    /// path and its cost.
+    #[allow(clippy::too_many_arguments)]
+    fn search_near(
+        &self,
+        pts: &[Point],
+        nodes: usize,
+        near: &[usize],
+        along_edge: &dyn Fn(usize, usize) -> bool,
+        interior_cost: f64,
+        rows: Option<Point>,
+        sewn: Option<&Sewn>,
+    ) -> Option<(Vec<Point>, f64)> {
+        let (n, b) = (pts.len(), pts[1]);
+        let to_b: Vec<f64> = pts.iter().map(|p| p.distance(b)).collect();
         // The cost of a step across the inside, for its length.
         let inside = |i: usize, j: usize| match rows {
             Some(d) => 1.0 + (ACROSS_ROWS_COST - 1.0) * sin_to(pts[j] - pts[i], d),
@@ -649,7 +687,7 @@ impl Travel {
             if node == 1 {
                 break;
             }
-            for j in 1..n {
+            for &j in near {
                 if done[j] || j == node {
                     continue;
                 }
@@ -657,7 +695,7 @@ impl Travel {
                 // A path through `j` costs at least this (each step costs
                 // its length or more). If that is more than the best path to
                 // `b` so far, `j` cannot be on the result: no test needed.
-                if dist[node] + step + pts[j].distance(b) > dist[1] + EPS {
+                if dist[node] + step + to_b[j] > dist[1] + EPS {
                     continue;
                 }
                 let edge = along_edge(node, j);
@@ -672,11 +710,11 @@ impl Travel {
                         d += OVER_SEWN_COST * across * s.over(pts[node], pts[j]);
                     }
                 }
-                if d + EPS < dist[j] && self.visible_nodes(&pts, nodes, node, j) {
+                if d + EPS < dist[j] && self.visible_nodes(pts, nodes, node, j) {
                     dist[j] = d;
                     from[j] = node;
                     heap.push(Entry {
-                        cost: d + pts[j].distance(b),
+                        cost: d + to_b[j],
                         node: j,
                     });
                 }
@@ -692,9 +730,14 @@ impl Travel {
             path.push(pts[k]);
         }
         path.reverse();
-        Some(path)
+        Some((path, dist[1]))
     }
 }
+
+/// The first ellipse of a search (see [`Travel::search`]): this many times
+/// the distance, and so many mm more.
+const FIRST_REACH: f64 = 1.5;
+const FIRST_REACH_MM: f64 = 5.0;
 
 /// The sine of the angle between `v` and the unit vector `d` (0 for a
 /// step of no length).

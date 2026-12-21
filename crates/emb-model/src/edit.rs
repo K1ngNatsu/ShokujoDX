@@ -5,6 +5,7 @@
 //! Spacing and stitch length do not scale: they are thread properties, not
 //! shape properties.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use emb_geom::{BBox, Point, Transform, math};
@@ -244,8 +245,8 @@ pub fn scale_about(anchor: Point, sx: f64, sy: f64) -> Transform {
 impl Design {
     /// Bounding box of the objects (control points included).
     pub fn bbox_of(&self, ids: &[ObjectId]) -> Option<BBox> {
-        ids.iter()
-            .filter_map(|id| self.object(*id))
+        self.objects_of(ids)
+            .into_iter()
             .filter_map(DesignObject::control_bbox)
             .reduce(BBox::union)
     }
@@ -266,11 +267,12 @@ impl Design {
             ids
         };
         let mut changed = false;
-        for id in ids {
-            if let Some(o) = self.object_mut(*id) {
-                o.transform(t);
-                changed = true;
-            }
+        let set: HashSet<ObjectId> = ids.iter().copied().collect();
+        for arc in self.objects.iter_mut().filter(|o| set.contains(&o.id)) {
+            let o = Arc::make_mut(arc);
+            o.revision = fresh_revision();
+            o.transform(t);
+            changed = true;
         }
         // Linked cuts follow (see `link`).
         self.linked_objects_moved(ids, t);
@@ -307,24 +309,35 @@ impl Design {
     /// from another design.
     pub fn add_object_copy(&mut self, obj: &DesignObject) -> ObjectId {
         let id = self.next_object_id();
-        let mut copy = obj.clone();
-        copy.id = id;
-        copy.revision = fresh_revision();
-        self.objects.push(Arc::new(copy));
+        self.push_copies(id, [obj.clone()]);
         id
+    }
+
+    /// Puts `copies` at the end of the sew order with the ids from `first`
+    /// (`next_object_id`, which reads all objects: one time for all).
+    fn push_copies(&mut self, first: ObjectId, copies: impl IntoIterator<Item = DesignObject>) -> Vec<ObjectId> {
+        let mut ids = Vec::new();
+        for (k, mut copy) in copies.into_iter().enumerate() {
+            copy.id = ObjectId(first.0 + k as u64);
+            copy.revision = fresh_revision();
+            ids.push(copy.id);
+            self.objects.push(Arc::new(copy));
+        }
+        ids
     }
 
     /// Copies the objects (in sew order) to the end of the sew order, moved
     /// by `offset`. Returns the new ids.
     pub fn duplicate_objects(&mut self, ids: &[ObjectId], offset: Point) -> Vec<ObjectId> {
         let t = Transform::translate(offset.x, offset.y);
-        let originals: Vec<DesignObject> = self
+        let ids: HashSet<ObjectId> = ids.iter().copied().collect();
+        let copies: Vec<DesignObject> = self
             .objects
             .iter()
             .filter(|o| ids.contains(&o.id))
             .map(|o| o.transformed(&t))
             .collect();
-        let ids: Vec<ObjectId> = originals.iter().map(|o| self.add_object_copy(o)).collect();
+        let ids = self.push_copies(self.next_object_id(), copies);
         self.regroup(&ids);
         ids
     }
@@ -344,15 +357,16 @@ impl Design {
     fn regroup(&mut self, ids: &[ObjectId]) {
         let mut map = std::collections::BTreeMap::new();
         let mut next = self.new_group_id();
-        for &id in ids {
-            if let Some(g) = self.object(id).and_then(|o| o.group) {
+        let ids: HashSet<ObjectId> = ids.iter().copied().collect();
+        for arc in self.objects.iter_mut().filter(|o| ids.contains(&o.id)) {
+            if let Some(g) = arc.group {
                 let new = *map.entry(g).or_insert_with(|| {
                     next += 1;
                     next - 1
                 });
-                if let Some(o) = self.object_mut(id) {
-                    o.group = Some(new);
-                }
+                let o = Arc::make_mut(arc);
+                o.group = Some(new);
+                o.revision = fresh_revision();
             }
         }
     }
@@ -360,7 +374,7 @@ impl Design {
     /// Adds copies of objects from a clipboard. Threads that are not in this
     /// palette (by id and color) are added. Returns the new ids.
     pub fn paste_objects(&mut self, objects: &[DesignObject], threads: &[crate::Thread]) -> Vec<ObjectId> {
-        let mut ids = Vec::with_capacity(objects.len());
+        let mut copies = Vec::with_capacity(objects.len());
         for obj in objects {
             let mut o = obj.clone();
             let src = threads.iter().find(|t| t.id == obj.thread);
@@ -384,8 +398,9 @@ impl Design {
                     },
                 },
             };
-            ids.push(self.add_object_copy(&o));
+            copies.push(o);
         }
+        let ids = self.push_copies(self.next_object_id(), copies);
         self.regroup(&ids);
         ids
     }

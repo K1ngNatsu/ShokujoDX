@@ -121,7 +121,8 @@ pub fn alphabets(dir: &Path) -> Vec<(PathBuf, String)> {
         .map(|e| e.path())
         .filter(|p| p.extension().and_then(|e| e.to_str()) == Some(FILE_EXTENSION))
         .filter_map(|p| {
-            let f = EmbFont::load(&p).ok()?;
+            // Only the names: a Japanese font has 28 MB of letters.
+            let f = EmbFont::load_header(&p).ok()?;
             Some((p, f.family))
         })
         .collect();

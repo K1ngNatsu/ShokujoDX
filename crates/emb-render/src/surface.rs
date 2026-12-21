@@ -132,7 +132,7 @@ pub const TILE: u32 = 256;
 /// A surface is made with at least this many pixels for each mm (a 40
 /// weight thread is 6.4 pixels wide), and halved for a smaller zoom.
 pub const DETAIL_PX_PER_MM: f64 = 16.0;
-/// The most pixels of the surface that is halved (16 bytes each): a very
+/// The most pixels of the surface that is halved (21 bytes each): a very
 /// large design at a small zoom gets less detail.
 const MAX_DETAIL_PIXELS: u64 = 8_000_000;
 /// The largest apron round a block, mm: the light of a pixel depends on the

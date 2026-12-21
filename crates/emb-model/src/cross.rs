@@ -503,7 +503,7 @@ impl CrossStitch {
             seen[start] = true;
             while let Some(i) = todo.pop() {
                 let c = self.cells[i];
-                part.set(c.col, c.row, c.part);
+                part.cells.push(c);
                 for dr in -1..=1 {
                     for dc in -1..=1 {
                         if let Ok(j) = self.find(c.col + dc, c.row + dr)
@@ -515,6 +515,7 @@ impl CrossStitch {
                     }
                 }
             }
+            part.cells.sort_by_key(|c| (c.row, c.col));
             out.push(part);
         }
         if !self.lines.is_empty() {

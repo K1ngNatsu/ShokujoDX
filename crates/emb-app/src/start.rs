@@ -43,7 +43,14 @@ pub struct StartState {
     /// the time of the check, and the files found. Not checked on each
     /// frame: a file on a network drive can be slow to find.
     recent: Option<(Vec<PathBuf>, f64, Vec<PathBuf>)>,
+    /// A check that runs on a thread: its list and the files found.
+    check: Option<(Vec<PathBuf>, std::sync::mpsc::Receiver<Vec<PathBuf>>)>,
 }
+
+/// The start page waits this long for a check of the recent files: a disk
+/// of the computer answers in this time, a network drive that is off takes
+/// seconds.
+const CHECK_WAIT: std::time::Duration = std::time::Duration::from_millis(50);
 
 impl StartState {
     /// The files of `list` that are on the disk, checked again when the
@@ -55,9 +62,31 @@ impl StartState {
         {
             return found.clone();
         }
-        let found: Vec<PathBuf> = list.iter().filter(|p| p.is_file()).cloned().collect();
-        self.recent = Some((list.to_vec(), now, found.clone()));
-        found
+        let new = self.check.as_ref().is_none_or(|(l, _)| l != list);
+        if new {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let files = list.to_vec();
+            std::thread::spawn(move || {
+                let found: Vec<PathBuf> = files.into_iter().filter(|p| p.is_file()).collect();
+                let _ = tx.send(found);
+            });
+            self.check = Some((list.to_vec(), rx));
+        }
+        // Only the first frame of a check waits.
+        let wait = if new { CHECK_WAIT } else { Default::default() };
+        let found = self.check.as_ref().map(|(_, rx)| rx.recv_timeout(wait));
+        match found {
+            Some(Ok(found)) => {
+                self.check = None;
+                self.recent = Some((list.to_vec(), now, found.clone()));
+                found
+            }
+            // The files of the last check show until the new one ends.
+            _ => match &self.recent {
+                Some((_, _, old)) => old.iter().filter(|p| list.contains(p)).cloned().collect(),
+                None => Vec::new(),
+            },
+        }
     }
 }
 
