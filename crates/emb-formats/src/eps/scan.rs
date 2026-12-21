@@ -124,6 +124,7 @@ impl Vm {
                     let start = p + if immediate { 2 } else { 1 };
                     let end = regular_end(d, start);
                     let n = self.intern(&d[start..end]);
+                    self.charge(0)?;
                     p = after_white(d, end);
                     break if immediate {
                         Tok::Immediate(n)

@@ -236,6 +236,9 @@ pub(super) const MAX_SHAPES: usize = 100_000;
 /// The memory of an element of a path, bytes (for the memory limit).
 const EL_BYTES: usize = 56;
 
+/// The most color spaces in each other (a base space in a base space).
+const MAX_SPACES: usize = 8;
+
 #[derive(Debug, Clone)]
 pub(super) struct GState {
     pub ctm: [f64; 6],
@@ -494,10 +497,15 @@ fn showpage(vm: &mut Vm) -> R {
 
 // ----- The graphics state -----
 
-/// Pushes a copy of the graphics state. The copy of the path counts for the
-/// memory limit.
+/// The bytes of a copy of the graphics state: its path and its color count
+/// for the memory limit.
+fn state_bytes(vm: &Vm) -> usize {
+    vm.g.path_len * EL_BYTES + vm.g.comps.len() * 8
+}
+
+/// Pushes a copy of the graphics state.
 pub(super) fn gsave_by(vm: &mut Vm, by_save: bool) -> R {
-    vm.charge(vm.g.path_len * EL_BYTES)?;
+    vm.charge(state_bytes(vm))?;
     vm.gstack.push(Pushed {
         g: vm.g.clone(),
         by_save,
@@ -554,7 +562,7 @@ fn initgraphics(vm: &mut Vm) -> R {
 
 fn gstate(vm: &mut Vm) -> R {
     let id = vm.gstates.len() as u32;
-    vm.charge(512)?;
+    vm.charge(512 + state_bytes(vm))?;
     vm.gstates.push(vm.g.clone());
     vm.push(Obj::GState(id))
 }
@@ -563,6 +571,7 @@ fn currentgstate(vm: &mut Vm) -> R {
     let Obj::GState(id) = vm.top(0)? else {
         return Err(PsError::TypeCheck);
     };
+    vm.charge(state_bytes(vm))?;
     vm.gstates[id as usize] = vm.g.clone();
     Ok(())
 }
@@ -781,14 +790,18 @@ fn currentcmykcolor(vm: &mut Vm) -> R {
 
 /// The base space of a color space operand (for the alternate space of a
 /// tint transform and the base of an indexed space).
-fn base_of(vm: &mut Vm, o: Obj) -> Base {
-    match parse_space(vm, o) {
+/// `depth`: a space can hold itself, so past [`MAX_SPACES`] it is RGB.
+fn base_of(vm: &mut Vm, o: Obj, depth: usize) -> Base {
+    if depth >= MAX_SPACES {
+        return Base::Rgb;
+    }
+    match parse_space(vm, o, depth + 1) {
         Ok(Space::Base(b)) => b,
         _ => Base::Rgb,
     }
 }
 
-fn parse_space(vm: &mut Vm, o: Obj) -> R<Space> {
+fn parse_space(vm: &mut Vm, o: Obj, depth: usize) -> R<Space> {
     let (name, params): (Vec<u8>, Vec<Obj>) = match o {
         Obj::Name(n, _) => (vm.name_bytes(n).to_vec(), Vec::new()),
         Obj::Arr(a, _) => {
@@ -813,7 +826,7 @@ fn parse_space(vm: &mut Vm, o: Obj) -> R<Space> {
             Space::Base(Base::of_count(n as usize))
         }
         b"Indexed" | b"I" => {
-            let base = params.first().map_or(Base::Rgb, |&b| base_of(vm, b));
+            let base = params.first().map_or(Base::Rgb, |&b| base_of(vm, b, depth));
             Space::Indexed {
                 base,
                 lookup: params.get(2).copied().unwrap_or(Obj::Null),
@@ -821,7 +834,7 @@ fn parse_space(vm: &mut Vm, o: Obj) -> R<Space> {
         }
         b"Separation" => Space::Tinted {
             inputs: 1,
-            alt: params.get(1).map_or(Base::Gray, |&b| base_of(vm, b)),
+            alt: params.get(1).map_or(Base::Gray, |&b| base_of(vm, b, depth)),
             tint: params.get(2).copied().unwrap_or(Obj::Null),
         },
         b"DeviceN" => {
@@ -831,7 +844,7 @@ fn parse_space(vm: &mut Vm, o: Obj) -> R<Space> {
             };
             Space::Tinted {
                 inputs: inputs.max(1),
-                alt: params.get(1).map_or(Base::Gray, |&b| base_of(vm, b)),
+                alt: params.get(1).map_or(Base::Gray, |&b| base_of(vm, b, depth)),
                 tint: params.get(2).copied().unwrap_or(Obj::Null),
             }
         }
@@ -905,7 +918,7 @@ fn apply_color(vm: &mut Vm, v: Vec<f64>) -> R {
 
 fn setcolorspace(vm: &mut Vm) -> R {
     let o = vm.top(0)?;
-    let space = parse_space(vm, o)?;
+    let space = parse_space(vm, o, 0)?;
     vm.pop()?;
     vm.g.space = space;
     vm.g.space_obj = o;
@@ -1243,14 +1256,11 @@ fn rcurveto(vm: &mut Vm) -> R {
 /// Adds an arc of a circle (user space) as curves of 90° or less: a line
 /// to its start if there is a current point.
 fn add_arc(vm: &mut Vm, x: f64, y: f64, r: f64, a1: f64, mut a2: f64, clockwise: bool) -> R {
-    if clockwise {
-        while a2 > a1 {
-            a2 -= 360.0;
-        }
-    } else {
-        while a2 < a1 {
-            a2 += 360.0;
-        }
+    // Whole turns, with no loop: an angle of 1e30 is a number of the file.
+    let over = if clockwise { a2 - a1 } else { a1 - a2 };
+    if over > 0.0 {
+        let turns = 360.0 * (over / 360.0).ceil();
+        a2 += if clockwise { -turns } else { turns };
     }
     let at = |deg: f64| {
         let (s, c) = math::sin_cos_deg(deg);
@@ -1320,6 +1330,12 @@ fn add_arct(vm: &mut Vm, v: [f64; 5]) -> R<[f64; 4]> {
     // The center is on the line that halves the angle.
     let (bx, by) = (ux + wx, uy + wy);
     let lb = math::hypot(bx, by);
+    if lb < 1e-9 {
+        // The two lines go on straight: there is no corner to round.
+        let p = user(vm, x1, y1);
+        add_device(vm, El::Line(p), p)?;
+        return Ok([x1, y1, x1, y1]);
+    }
     let dist = r / math::sin(half);
     let (cx, cy) = (x1 + bx / lb * dist, y1 + by / lb * dist);
     let a1 = math::to_degrees(math::atan2(t1[1] - cy, t1[0] - cx));

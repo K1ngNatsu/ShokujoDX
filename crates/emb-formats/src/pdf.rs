@@ -19,6 +19,9 @@ use crate::svg::{Painted, SvgError, SvgImport, add_painted};
 const MM_PER_PT: f64 = 25.4 / 72.0;
 /// Form XObjects can draw other forms; stop at this depth.
 const MAX_FORM_DEPTH: usize = 12;
+/// The most forms that one page draws, and the most bytes of one stream.
+const MAX_FORMS: usize = 100_000;
+const MAX_STREAM: usize = 256 << 20;
 
 /// A 2D affine transform as in PDF: [a b c d e f].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -133,6 +136,9 @@ struct Reader<'a> {
     spots: usize,
     /// The color spaces of the page; the first one is `Space::Device`.
     spaces: Vec<Space>,
+    /// The forms that run now, and the number of all form runs.
+    open: Vec<&'a lopdf::Stream>,
+    forms: usize,
 }
 
 fn num(o: &Object) -> f64 {
@@ -177,9 +183,9 @@ fn by_count(v: &[f64]) -> Option<Rgb> {
     }
 }
 
-impl Reader<'_> {
+impl<'a> Reader<'a> {
     /// The color space object `o`: a name, or a list with the name first.
-    fn space(&self, o: &Object, resources: Option<&Dictionary>, depth: usize) -> Space {
+    fn space(&self, o: &Object, resources: Option<&'a Dictionary>, depth: usize) -> Space {
         let doc = self.doc;
         let o = doc.dereference(o).map_or(o, |(_, o)| o);
         if depth > 4 {
@@ -216,7 +222,9 @@ impl Reader<'_> {
                     .and_then(|l| doc.dereference(l).ok())
                     .map(|(_, l)| match l {
                         Object::String(b, _) => b.clone(),
-                        Object::Stream(s) => s.decompressed_content().unwrap_or_else(|_| s.content.clone()),
+                        Object::Stream(s) => s
+                            .decompressed_content_with_limit(MAX_STREAM)
+                            .unwrap_or_else(|_| s.content.clone()),
                         _ => Vec::new(),
                     })
                     .unwrap_or_default(),
@@ -226,7 +234,7 @@ impl Reader<'_> {
     }
 
     /// The number of values of a color in the base space `o`.
-    fn values(&self, o: &Object, resources: Option<&Dictionary>) -> usize {
+    fn values(&self, o: &Object, resources: Option<&'a Dictionary>) -> usize {
         let doc = self.doc;
         let o = doc.dereference(o).map_or(o, |(_, o)| o);
         let (name, list) = match o {
@@ -282,7 +290,9 @@ impl Reader<'_> {
                 let range = list(b"Decode").or_else(|| list(b"Range"))?;
                 let outputs = range.len() / 2;
                 let s = stream?;
-                let data = s.decompressed_content().unwrap_or_else(|_| s.content.clone());
+                let data = s
+                    .decompressed_content_with_limit(MAX_STREAM)
+                    .unwrap_or_else(|_| s.content.clone());
                 if outputs == 0 {
                     return None;
                 }
@@ -334,7 +344,7 @@ impl Reader<'_> {
     }
 
     /// Sets the color space `o` (`cs`), and its first color.
-    fn set_space(&mut self, o: &Object, resources: Option<&Dictionary>) -> (usize, Rgb) {
+    fn set_space(&mut self, o: &Object, resources: Option<&'a Dictionary>) -> (usize, Rgb) {
         let space = self.space(o, resources, 0);
         let first = match &space {
             Space::Tint { function: Some(f), .. } => by_count(&f.of(1.0)),
@@ -378,7 +388,13 @@ impl Reader<'_> {
     }
 
     /// Runs the operators of a content stream with `resources`.
-    fn run(&mut self, data: &[u8], resources: Option<&Dictionary>, g0: GState, depth: usize) -> Result<(), SvgError> {
+    fn run(
+        &mut self,
+        data: &[u8],
+        resources: Option<&'a Dictionary>,
+        g0: GState,
+        depth: usize,
+    ) -> Result<(), SvgError> {
         let content = Content::decode(data).map_err(|e| SvgError::Parse(text::fill("PDF content: {}", &[&e])))?;
         let mut g = g0;
         let mut stack: Vec<GState> = Vec::new();
@@ -528,7 +544,7 @@ impl Reader<'_> {
     fn x_object(
         &mut self,
         name: &[u8],
-        resources: Option<&Dictionary>,
+        resources: Option<&'a Dictionary>,
         g: &GState,
         depth: usize,
     ) -> Result<(), SvgError> {
@@ -549,6 +565,15 @@ impl Reader<'_> {
         if subtype != b"Form" || depth >= MAX_FORM_DEPTH {
             return Ok(());
         }
+        // A form that draws itself has no end, and forms in forms can be
+        // too many.
+        if self.open.iter().any(|s| std::ptr::eq(*s, stream)) {
+            return Ok(());
+        }
+        self.forms += 1;
+        if self.forms > MAX_FORMS {
+            return Ok(());
+        }
         let m = stream
             .dict
             .get(b"Matrix")
@@ -567,11 +592,16 @@ impl Reader<'_> {
             .ok()
             .and_then(|r| r.as_dict().ok())
             .or(resources);
-        let data = stream.decompressed_content().unwrap_or_else(|_| stream.content.clone());
+        let data = stream
+            .decompressed_content_with_limit(MAX_STREAM)
+            .unwrap_or_else(|_| stream.content.clone());
         // Paths are not shared across a form.
         self.end_sub();
         self.subs.clear();
-        self.run(&data, res, inner, depth + 1)
+        self.open.push(stream);
+        let r = self.run(&data, res, inner, depth + 1);
+        self.open.pop();
+        r
     }
 }
 
@@ -599,7 +629,8 @@ pub fn import_pdf(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
         }
         return Err(SvgError::Parse(text::tr("not a PDF file").into()));
     }
-    let doc = Document::load_mem(data).map_err(|e| SvgError::Parse(format!("PDF: {e}")))?;
+    let doc = Document::load_mem_with_options(data, lopdf::LoadOptions::with_max_decompressed_size(MAX_STREAM))
+        .map_err(|e| SvgError::Parse(format!("PDF: {e}")))?;
     let pages = doc.get_pages();
     let (_, &page_id) = pages
         .iter()
@@ -617,7 +648,9 @@ pub fn import_pdf(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
     // Points with y up to mm with y down, from the top-left of the page.
     let page_to_mm = Matrix([MM_PER_PT, 0.0, 0.0, -MM_PER_PT, -x0 * MM_PER_PT, y1 * MM_PER_PT]);
     let resources = inherited(&doc, page, b"Resources").and_then(|r| r.as_dict().ok());
-    let content = doc.get_page_content(page_id);
+    let content = doc
+        .get_page_content_with_limit(page_id, MAX_STREAM)
+        .map_err(|e| SvgError::Parse(format!("PDF: {e}")))?;
     let mut r = Reader {
         doc: &doc,
         page: page_to_mm,
@@ -633,6 +666,8 @@ pub fn import_pdf(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
         patterns: 0,
         spots: 0,
         spaces: vec![Space::Device],
+        open: Vec::new(),
+        forms: 0,
     };
     let g = GState {
         ctm: Matrix::IDENTITY,
@@ -656,6 +691,10 @@ pub fn import_pdf(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
     }
     if r.images > 0 {
         out.warnings.push(text::fill("{} image(s) not imported.", &[&r.images]));
+    }
+    if r.forms > MAX_FORMS {
+        out.warnings
+            .push(text::tr("The drawing has too many parts in each other: some of them are not imported.").into());
     }
     if r.spots > 0 {
         out.warnings.push(text::fill(
@@ -845,5 +884,19 @@ pub(crate) mod tests {
         .unwrap();
         assert_eq!(r.objects[0].color, Rgb(0, 0, 255));
         assert_eq!(r.objects[1].color, Rgb(255, 255, 255));
+    }
+
+    #[test]
+    fn a_form_that_draws_itself_ends() {
+        let data = pdf_with("/F Do", dictionary! {}, Some(&"/F Do ".repeat(10)));
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = import_pdf(&data, false);
+            let _ = tx.send(());
+        });
+        assert!(
+            rx.recv_timeout(std::time::Duration::from_secs(10)).is_ok(),
+            "the import hangs"
+        );
     }
 }

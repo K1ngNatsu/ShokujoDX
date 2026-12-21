@@ -107,6 +107,8 @@ Mensajes y errores:
 
 - `print(text)`: un mensaje en la ventana.
 - `throw "text"`: detenerse con un error; el diseño no cambia.
+- Un script no puede esperar (`sleep`), usar `curry` ni cargar otro script
+  (`import`). Un script que no termina se detiene, y el diseño no cambia.
 
 ## Desde la línea de comandos
 

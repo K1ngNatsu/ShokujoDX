@@ -58,7 +58,7 @@ impl FPattern {
 
 /// A needle change: a color change after the first stitch.
 fn needle(p: &mut Pattern) {
-    if p.recs.iter().any(|r| r.0 == Low::Stitch) {
+    if p.stitched {
         p.here(Low::ColorChange);
     }
 }
@@ -464,8 +464,12 @@ pub fn read_zhs(bytes: &[u8]) -> StitchDesign {
             if let Some(d) = parts.get(1).filter(|d| !d.is_empty()) {
                 t.name = (*d).to_string();
             }
-            if let Some(code) = parts.get(2).filter(|c| c.len() > 3) {
-                t.code = Some(code[..code.len() - 2].to_string());
+            // The last two characters are not of the code.
+            if let Some(code) = parts.get(2) {
+                let n = code.chars().count();
+                if n > 3 {
+                    t.code = Some(code.chars().take(n - 2).collect());
+                }
             }
         }
     }
@@ -695,5 +699,18 @@ mod tests {
         ];
         let d = read_zxy(&b);
         assert_eq!(kinds(&d), [Stitch, Jump, ColorChange, Stitch, End]);
+    }
+
+    // crates/emb-formats/src/minor.rs, mod tests (or public: read_machine("zhs", &b))
+    #[test]
+    fn zhs_text_that_is_not_utf8() {
+        let text = b"&$c&#d&#abc\xff";
+        let mut b = vec![0u8; 0x17];
+        b[0x0f..0x13].copy_from_slice(&0x17i32.to_le_bytes());
+        b[0x13..0x17].copy_from_slice(&0x17i32.to_le_bytes());
+        b.extend([1, 10, 20, 30]); // one thread and its color
+        b.extend((text.len() as u16).to_le_bytes());
+        b.extend_from_slice(text);
+        let _ = read_zhs(&b); // today: panic, index 4 is not a char boundary
     }
 }

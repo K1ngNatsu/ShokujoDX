@@ -103,6 +103,9 @@ Messages and errors:
 
 - `print(text)`: a message in the window.
 - `throw "text"`: stop with an error; the design does not change.
+- A script cannot wait (`sleep`), use `curry` or load another script
+  (`import`). A script that never ends is stopped, and the design does not
+  change.
 
 ## From the command line
 

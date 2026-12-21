@@ -213,7 +213,17 @@ struct Ctx {
     message_bytes: usize,
     changed: bool,
     machine: Option<MachineProfile>,
+    /// The end of the time of the script.
+    end: Instant,
+    /// The bytes of the names and notes that the script gave.
+    text_bytes: usize,
+    max_objects: usize,
 }
+
+/// The most threads of a design after a script, and the most bytes of the
+/// names and notes that a script gives.
+const MAX_THREADS: usize = 10_000;
+const MAX_TEXT_BYTES: usize = 16 << 20;
 
 /// The most bytes of the messages of a script (`print`, `debug`; each
 /// message counts one byte more): a script that printed a long text in a
@@ -221,6 +231,33 @@ struct Ctx {
 pub const MAX_MESSAGE_BYTES: usize = 1 << 20;
 
 impl Ctx {
+    /// The script changed the design. An error if the design is now too
+    /// large: the script would fill the memory before its end.
+    fn change(&mut self) -> Res<()> {
+        self.changed = true;
+        let n = self.design.objects().len();
+        if n > self.max_objects {
+            return Err(text::fill(
+                "the design would have {} objects, more than {}",
+                &[&n, &self.max_objects],
+            )
+            .into());
+        }
+        if self.design.threads.len() > MAX_THREADS {
+            return Err(text::fill("the design would have more than {} threads", &[&MAX_THREADS]).into());
+        }
+        Ok(())
+    }
+
+    /// A text that goes into the design.
+    fn text(&mut self, s: &str) -> Res<String> {
+        self.text_bytes += s.len();
+        if self.text_bytes > MAX_TEXT_BYTES {
+            return Err(text::tr("the names and notes of the script are too long").into());
+        }
+        Ok(s.to_string())
+    }
+
     /// Keeps a message while the messages have less than
     /// [`MAX_MESSAGE_BYTES`]; then one message says that the others are
     /// not kept.
@@ -403,18 +440,18 @@ fn register(engine: &mut Engine, ctx: &Shared) {
     let c = ctx.clone();
     engine.register_fn("design_name", move || c.borrow().design.name.clone());
     let c = ctx.clone();
-    engine.register_fn("set_design_name", move |s: &str| {
+    engine.register_fn("set_design_name", move |s: &str| -> Res<()> {
         let mut x = c.borrow_mut();
-        x.design.name = s.to_string();
-        x.changed = true;
+        x.design.name = x.text(s)?;
+        x.change()
     });
     let c = ctx.clone();
     engine.register_fn("notes", move || c.borrow().design.notes.clone());
     let c = ctx.clone();
-    engine.register_fn("set_notes", move |s: &str| {
+    engine.register_fn("set_notes", move |s: &str| -> Res<()> {
         let mut x = c.borrow_mut();
-        x.design.notes = s.to_string();
-        x.changed = true;
+        x.design.notes = x.text(s)?;
+        x.change()
     });
 
     // One object.
@@ -439,10 +476,10 @@ fn register(engine: &mut Engine, ctx: &Shared) {
     engine.register_fn("set_name", move |id: i64, s: &str| -> Res<()> {
         let id = oid(id)?;
         let mut x = c.borrow_mut();
+        let s = x.text(s)?;
         let o = x.design.object_mut(id).ok_or(text::tr("there is no such object"))?;
-        o.name = (!s.trim().is_empty()).then(|| s.to_string());
-        x.changed = true;
-        Ok(())
+        o.name = (!s.trim().is_empty()).then_some(s);
+        x.change()
     });
     let c = ctx.clone();
     engine.register_fn("thread", move |id: i64| -> Res<i64> {
@@ -579,8 +616,10 @@ fn register(engine: &mut Engine, ctx: &Shared) {
     engine.register_fn("add_thread", move |name: &str, hex: &str| -> Res<i64> {
         let rgb = color(hex)?;
         let mut x = c.borrow_mut();
-        x.changed = true;
-        Ok(i64::from(x.design.add_thread(name, rgb).0))
+        let name = x.text(name)?;
+        let id = x.design.add_thread(&name, rgb);
+        x.change()?;
+        Ok(i64::from(id.0))
     });
     let look = |c: &Shared, t: i64, f: &dyn Fn(&mut emb_model::ThreadLook)| -> Res<()> {
         let t = tid(t)?;
@@ -594,6 +633,7 @@ fn register(engine: &mut Engine, ctx: &Shared) {
     };
     let c = ctx.clone();
     engine.register_fn("set_thread_name", move |t: i64, s: &str| -> Res<()> {
+        c.borrow_mut().text(s)?;
         look(&c, t, &|l| l.name = s.to_string())
     });
     let c = ctx.clone();
@@ -603,6 +643,8 @@ fn register(engine: &mut Engine, ctx: &Shared) {
     });
     let c = ctx.clone();
     engine.register_fn("set_thread_code", move |t: i64, brand: &str, code: &str| -> Res<()> {
+        c.borrow_mut().text(brand)?;
+        c.borrow_mut().text(code)?;
         look(&c, t, &|l| {
             l.brand = Some(brand.to_string()).filter(|s| !s.trim().is_empty());
             l.code = Some(code.to_string()).filter(|s| !s.trim().is_empty());
@@ -614,7 +656,7 @@ fn register(engine: &mut Engine, ctx: &Shared) {
         let ids = ids_of(a)?;
         let mut x = c.borrow_mut();
         let new = x.design.add_offsets(&ids, &spec).map_err(|e| e.to_string())?;
-        x.changed = true;
+        x.change()?;
         Ok(id_array(new))
     };
     with_number!(engine, "add_outline", ctx, |c, a: Array, d| {
@@ -661,20 +703,24 @@ fn register(engine: &mut Engine, ctx: &Shared) {
             .design
             .shape(&ids, op, ShapeOptions::default())
             .map_err(|e| e.to_string())?;
-        x.changed = true;
+        x.change()?;
         Ok(id_array(new))
     });
 
     // The numbers of the stitch plan.
     let c = ctx.clone();
-    engine.register_fn("info", move || -> Map {
+    engine.register_fn("info", move || -> Res<Map> {
         let x = c.borrow();
         let opts = x
             .machine
             .as_ref()
             .map(emb_stitch::PlanOptions::for_machine)
             .unwrap_or_default();
-        let plan = emb_stitch::build_plan(&x.design, &opts, &mut emb_stitch::StitchCache::default());
+        let end = x.end;
+        let mut cache = emb_stitch::StitchCache::default();
+        let Some(plan) = emb_stitch::build_plan_until(&x.design, &opts, &mut cache, &|| Instant::now() > end) else {
+            return Err(EvalAltResult::ErrorTerminated(Dynamic::from("time"), rhai::Position::NONE).into());
+        };
         let s = &plan.stitches;
         let mut m = Map::new();
         let int = |v: usize| Dynamic::from_int(v as i64);
@@ -687,22 +733,30 @@ fn register(engine: &mut Engine, ctx: &Shared) {
         m.insert("width_mm".into(), Dynamic::from_float(w));
         m.insert("height_mm".into(), Dynamic::from_float(h));
         m.insert("warnings".into(), int(plan.warnings.len()));
-        m
+        Ok(m)
     });
 }
 
 /// The engine with the limits and the functions of a script.
 fn engine(ctx: &Shared, limits: &Limits) -> Engine {
     let mut e = Engine::new();
+    // Rhai reads modules from files and waits in `sleep` with no look at
+    // the time: a script can do neither (ADR 0067).
+    e.set_module_resolver(rhai::module_resolvers::DummyModuleResolver::new());
+    let no_sleep = || -> Res<()> { Err(text::tr("a script cannot wait").into()) };
+    e.register_fn("sleep", move |_: i64| no_sleep());
+    e.register_fn("sleep", move |_: f64| no_sleep());
+    // Each `curry` can double the size of a function, and the limits do not
+    // count it. Closures do not need the word.
+    e.disable_symbol("curry");
     e.set_max_operations(limits.operations);
     e.set_max_call_levels(64);
     e.set_max_expr_depths(64, 32);
     e.set_max_string_size(1 << 20);
     e.set_max_array_size(100_000);
     e.set_max_map_size(10_000);
-    let start = Instant::now();
-    let time = limits.time;
-    e.on_progress(move |_| (start.elapsed() > time).then(|| Dynamic::from("time")));
+    let end = ctx.borrow().end;
+    e.on_progress(move |_| (Instant::now() > end).then(|| Dynamic::from("time")));
     let c = ctx.clone();
     e.on_print(move |s| c.borrow_mut().message(s));
     let c = ctx.clone();
@@ -745,6 +799,9 @@ pub fn check(src: &str) -> Result<(), ScriptError> {
         message_bytes: 0,
         changed: false,
         machine: None,
+        end: Instant::now() + Limits::default().time,
+        text_bytes: 0,
+        max_objects: Limits::default().max_objects,
     }));
     engine(&ctx, &Limits::default())
         .compile(src)
@@ -756,10 +813,34 @@ pub fn check(src: &str) -> Result<(), ScriptError> {
         })
 }
 
+/// The stack of the thread of a script. Lists in lists go as deep as the
+/// script makes them, and Rhai looks at them with the stack: on the stack of
+/// a window (1 MB on Windows) the program ended.
+const STACK: usize = 256 << 20;
+
 /// Runs the script `src` on a copy of `design`, with the selected objects
 /// `selection`, the input values `inputs` (the defaults of the script for
 /// the ones not given) and the machine of the design for `info()`.
 pub fn run(
+    src: &str,
+    design: &Design,
+    selection: &[ObjectId],
+    inputs: &BTreeMap<String, InputValue>,
+    machine: Option<&MachineProfile>,
+    limits: &Limits,
+) -> Result<Outcome, ScriptError> {
+    let work = || run_here(src, design, selection, inputs, machine, limits);
+    std::thread::scope(|s| {
+        match std::thread::Builder::new().stack_size(STACK).spawn_scoped(s, work) {
+            Ok(h) => h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)),
+            // A computer with no place for the thread.
+            Err(_) => work(),
+        }
+    })
+}
+
+/// [`run`] on this thread.
+fn run_here(
     src: &str,
     design: &Design,
     selection: &[ObjectId],
@@ -774,6 +855,9 @@ pub fn run(
         message_bytes: 0,
         changed: false,
         machine: machine.cloned(),
+        end: Instant::now() + limits.time,
+        text_bytes: 0,
+        max_objects: limits.max_objects.max(design.objects().len()),
     }));
     let eng = engine(&ctx, limits);
     let ast = eng.compile(src).map_err(|e| ScriptError {

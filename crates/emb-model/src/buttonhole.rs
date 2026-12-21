@@ -340,7 +340,9 @@ impl Frame {
 
     /// The radius of the hole of the eye of a keyhole, and the middle of the eye.
     fn eye(&self, spec: &ButtonholeSpec) -> (f64, Point) {
-        let r = (spec.eye_mm / 2.0).clamp(self.edge - self.leg + 0.2, self.h * 0.8);
+        // A record of a file can have a gap that is too wide for its length.
+        let most = self.h * 0.8;
+        let r = (spec.eye_mm / 2.0).clamp((self.edge - self.leg + 0.2).min(most), most);
         (r, Point::new(self.h - r, 0.0))
     }
 
@@ -1011,5 +1013,16 @@ mod tests {
         assert!((p[3].0.y - 90.0).abs() < 1e-9);
         assert_eq!(string_every(&line, 25.0, true).len(), 5, "the last one at the end");
         assert!(string_every(&line, 0.0, true).is_empty());
+    }
+
+    #[test]
+    fn a_keyhole_with_a_wide_gap_does_not_panic() {
+        let spec = ButtonholeSpec {
+            shape: ButtonholeShape::Keyhole,
+            length_mm: 5.0,
+            gap_mm: 4.0,
+            ..Default::default()
+        };
+        buttonhole(&spec, emb_geom::Point::ZERO, 0.0); // expected failure: panic in f64::clamp (2.2 > 2.0)
     }
 }

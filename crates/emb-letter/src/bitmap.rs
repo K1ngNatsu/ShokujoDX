@@ -58,6 +58,9 @@ impl BitmapFont {
     }
 }
 
+/// The most pixels of a character on one side.
+const MAX_PIXELS: i32 = 1024;
+
 /// Reads a BDF font.
 pub fn read_bdf(text: &str) -> Result<BitmapFont, String> {
     let mut f = BitmapFont {
@@ -94,6 +97,7 @@ pub fn read_bdf(text: &str) -> Result<BitmapFont, String> {
             "STARTCHAR" => {
                 let (mut code, mut adv, mut bbx) = (-1i32, 0i32, (0i32, 0i32, 0i32, 0i32));
                 let mut rows: Vec<Vec<bool>> = Vec::new();
+                let mut bad = false;
                 for l in lines.by_ref() {
                     let mut w = l.split_whitespace();
                     match w.next().unwrap_or("") {
@@ -103,6 +107,12 @@ pub fn read_bdf(text: &str) -> Result<BitmapFont, String> {
                             let v: Vec<i32> = w.filter_map(|x| x.parse().ok()).collect();
                             if v.len() == 4 {
                                 bbx = (v[0], v[1], v[2], v[3]);
+                                // A box that is too large is of a damaged file.
+                                let far = i32::from(i16::MAX);
+                                if v[0].max(v[1]) > MAX_PIXELS || v.iter().any(|x| !(-far..=far).contains(x)) {
+                                    bbx = (0, 0, 0, 0);
+                                    bad = true;
+                                }
                             }
                         }
                         "BITMAP" => {}
@@ -122,7 +132,9 @@ pub fn read_bdf(text: &str) -> Result<BitmapFont, String> {
                         _ => {}
                     }
                 }
-                let c = (code >= 0 && unicode).then(|| char::from_u32(code as u32)).flatten();
+                let c = (code >= 0 && unicode && !bad)
+                    .then(|| char::from_u32(code as u32))
+                    .flatten();
                 if let Some(c) = c {
                     let (_, h, xoff, yoff) = bbx;
                     f.glyphs.insert(
@@ -262,7 +274,10 @@ fn read_fnt(b: &[u8]) -> Option<BitmapFont> {
             continue;
         }
         // Columns of 8 pixels, each column `height` bytes from the top.
-        let cols = width.div_ceil(8);
+        // A character that is not all in the file is of a damaged font.
+        if width.max(height) > MAX_PIXELS as usize || off + width.div_ceil(8) * height > b.len() {
+            continue;
+        }
         let rows: Vec<Vec<bool>> = (0..height)
             .map(|r| {
                 (0..width)
@@ -273,7 +288,6 @@ fn read_fnt(b: &[u8]) -> Option<BitmapFont> {
                     .collect()
             })
             .collect();
-        let _ = cols;
         glyphs.insert(
             c,
             BitmapGlyph {
@@ -575,5 +589,15 @@ ENDFONT
         let e = to_embfont(f, "Pix Stitch", LetterStitch::Fill);
         assert!(matches!(e.letters[&'I'].parts[0], emb_model::ObjectKind::Fill { .. }));
         assert!(read_fon(b"MZ").is_err());
+    }
+
+    #[test]
+    fn a_bdf_with_a_huge_box_is_refused_or_small() {
+        let t =
+            "STARTFONT 2.1\nSTARTCHAR A\nENCODING 65\nDWIDTH 8 0\nBBX 100000000 1 0 0\nBITMAP\nFF\nENDCHAR\nENDFONT\n";
+        let widest = read_bdf(t)
+            .map(|f| f.glyphs.values().flat_map(|g| &g.rows).map(Vec::len).max().unwrap_or(0))
+            .unwrap_or(0);
+        assert!(widest <= 10_000, "{widest}"); // now 100000000
     }
 }

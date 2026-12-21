@@ -125,7 +125,11 @@ impl AppState {
         let overlap = old.as_ref().map_or(DEFAULT_OVERLAP_MM, |l| l.overlap_mm);
         let margin = old.as_ref().map_or(self.margin_mm, |l| l.margin_mm);
         let Some(mut layout) = HoopingLayout::auto(self.doc.design(), &hoop, overlap, margin) else {
-            self.message = tr("The design has no stitches to put in hoopings.").into();
+            self.message = if self.doc.design().view_extents().is_none() {
+                tr("The design has no stitches to put in hoopings.").into()
+            } else {
+                tr("The overlap or the margin is too large for this hoop.").into()
+            };
             return;
         };
         if let Some(o) = old {

@@ -99,7 +99,12 @@ pub fn import_wmf(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
         if let (Some(l), Some(t), Some(r), Some(bt)) = (l, t, r, bt)
             && inch > 0
         {
-            w.frame = Some((f64::from(l), f64::from(t), f64::from(r - l), f64::from(bt - t)));
+            w.frame = Some((
+                f64::from(l),
+                f64::from(t),
+                f64::from(r) - f64::from(l),
+                f64::from(bt) - f64::from(t),
+            ));
             w.mm = 25.4 / f64::from(inch);
         }
         b.pos = 22;
@@ -307,5 +312,21 @@ mod tests {
         };
         assert_eq!(holes.len(), 1);
         assert!(import_wmf(b"not a wmf file at all", false).is_err());
+    }
+
+    #[test]
+    fn a_frame_wider_than_an_i16_keeps_its_size() {
+        let mut b = Vec::new();
+        b.extend_from_slice(&0x9AC6_CDD7u32.to_le_bytes());
+        let w = |b: &mut Vec<u8>, v: &[i16]| v.iter().for_each(|x| b.extend_from_slice(&x.to_le_bytes()));
+        w(&mut b, &[0, -20000, -20000, 20000, 20000, 1000, 0, 0, 0]); // to byte 22
+        w(&mut b, &[1, 9, 0x300, 0, 0, 0, 0, 0, 0]);
+        w(&mut b, &[5, 0, 0x020B, 0, 0]); // window origin
+        w(&mut b, &[5, 0, 0x020C, 1000, 1000]); // window size
+        w(&mut b, &[12, 0, 0x0324, 4, 0, 0, 1000, 0, 1000, 1000, 0, 1000]);
+        w(&mut b, &[3, 0, 0]);
+        let r = import_wmf(&b, true).unwrap();
+        let width = r.bbox().unwrap().width();
+        assert!((width - 1016.0).abs() < 5.0, "{width}");
     }
 }

@@ -5,6 +5,7 @@ This file has the notes of one area of the project. Rhai scripts and agents thro
 ## Scripts
 
 - Scripts (ADR 0067) are Rhai in the engine crate `emb-script` (`run` on a copy; the app applies the result with one edit); a new script function goes in `emb_script::register` and in `docs/help/scripts.md`; the sample scripts are `data/scripts` (`emb_script::SAMPLES`); the window is `scripts.rs`.
+- Limits of a script (ADR 0251): it runs in a thread with a stack of 256 MB (Rhai can use more than the stack of the app before its own limit of the depth), with no modules, no `sleep` and no `curry`. `Limits` has the number of operations. The checks of the size are after each command that adds threads, names or notes.
 
 ## Agents through MCP
 

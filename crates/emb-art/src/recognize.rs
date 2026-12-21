@@ -17,6 +17,8 @@ use crate::reduce::{NONE, Reduced};
 pub const CELL_MM: f64 = 0.2;
 /// The width of a thread, in mm.
 const THREAD_MM: f64 = 0.4;
+/// The most cells of the grid (1 m by 1 m at `CELL_MM`).
+const MAX_CELLS: f64 = 25.0e6;
 /// Areas smaller than this are left out, in mm².
 const MIN_AREA_MM2: f64 = 1.0;
 
@@ -25,20 +27,23 @@ pub fn outlines(stitches: &[(Point, Point)]) -> Vec<Area> {
     let Some(bb) = BBox::from_points(stitches.iter().flat_map(|(a, b)| [*a, *b])) else {
         return Vec::new();
     };
-    let margin = 4.0 * CELL_MM;
+    // Stitches that are far apart (a damaged file) get larger cells.
+    let cell = CELL_MM.max((bb.width() * bb.height() / MAX_CELLS).sqrt());
+    let cell = cell.max(bb.width().max(bb.height()) / MAX_CELLS);
+    let margin = 4.0 * cell;
     let origin = Point::new(bb.min.x - margin, bb.min.y - margin);
-    let w = ((bb.width() + 2.0 * margin) / CELL_MM).ceil() as usize + 1;
-    let h = ((bb.height() + 2.0 * margin) / CELL_MM).ceil() as usize + 1;
+    let w = ((bb.width() + 2.0 * margin) / cell).ceil() as usize + 1;
+    let h = ((bb.height() + 2.0 * margin) / cell).ceil() as usize + 1;
     let mut on = vec![false; w * h];
-    let r = THREAD_MM / 2.0;
+    let r = (THREAD_MM / 2.0).max(cell * 0.75);
     for &(a, b) in stitches {
-        let lo = |v: f64, o: f64| (((v - r - o) / CELL_MM).floor().max(0.0)) as usize;
-        let hi = |v: f64, o: f64, n: usize| ((((v + r - o) / CELL_MM).ceil()) as usize).min(n);
+        let lo = |v: f64, o: f64| (((v - r - o) / cell).floor().max(0.0)) as usize;
+        let hi = |v: f64, o: f64, n: usize| ((((v + r - o) / cell).ceil()) as usize).min(n);
         let (x0, x1) = (lo(a.x.min(b.x), origin.x), hi(a.x.max(b.x), origin.x, w));
         let (y0, y1) = (lo(a.y.min(b.y), origin.y), hi(a.y.max(b.y), origin.y, h));
         for y in y0..y1 {
             for x in x0..x1 {
-                let c = origin + Point::new((x as f64 + 0.5) * CELL_MM, (y as f64 + 0.5) * CELL_MM);
+                let c = origin + Point::new((x as f64 + 0.5) * cell, (y as f64 + 0.5) * cell);
                 if c.distance_to_segment(a, b) <= r {
                     on[y * w + x] = true;
                 }
@@ -87,10 +92,10 @@ pub fn outlines(stitches: &[(Point, Point)]) -> Vec<Area> {
         labels: closed.iter().map(|&c| if c { 0 } else { NONE }).collect(),
     };
     let s = TraceSettings {
-        min_area_px: (MIN_AREA_MM2 / (CELL_MM * CELL_MM)) as usize,
+        min_area_px: (MIN_AREA_MM2 / (cell * cell)) as usize,
         ..TraceSettings::default()
     };
-    let to_mm = Transform::scale(CELL_MM, CELL_MM).then(Transform::translate(origin.x, origin.y));
+    let to_mm = Transform::scale(cell, cell).then(Transform::translate(origin.x, origin.y));
     autotrace::trace(&r, &s).iter().map(|a| a.transformed(&to_mm)).collect()
 }
 
@@ -118,5 +123,15 @@ mod tests {
         );
         assert!(areas.iter().all(|a| a.holes.is_empty()));
         assert!(outlines(&[]).is_empty());
+    }
+
+    /// Two stitches 20 m apart (a damaged file) took 10 GB.
+    #[test]
+    fn stitches_far_apart_do_not_fill_the_memory() {
+        let st = [
+            (Point::new(0.0, 0.0), Point::new(5.0, 0.0)),
+            (Point::new(20_000.0, 20_000.0), Point::new(20_005.0, 20_000.0)),
+        ];
+        outlines(&st);
     }
 }

@@ -1167,6 +1167,7 @@ fn cvn(vm: &mut Vm) -> R {
         Obj::Str(s, x) => {
             let b = vm.sbytes(s).to_vec();
             let n = vm.intern(&b);
+            vm.charge(0)?;
             vm.pop()?;
             vm.push(Obj::Name(n, x))
         }

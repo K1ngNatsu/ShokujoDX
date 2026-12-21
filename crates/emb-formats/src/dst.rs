@@ -381,15 +381,15 @@ pub(crate) fn read_body(bytes: &[u8]) -> StitchDesign {
     }
 }
 
-/// Port of `EmbPattern.interpolate_trims(3, None, clipping=True)`.
-fn interpolate_trims(mut s: Vec<(Low, i32, i32)>) -> Vec<(Low, i32, i32)> {
+/// Port of `EmbPattern.interpolate_trims(3, None, clipping=True)`. Deviation:
+/// after jumps with no net move, the next jump starts a new set.
+fn interpolate_trims(s: Vec<(Low, i32, i32)>) -> Vec<(Low, i32, i32)> {
+    let mut out: Vec<(Low, i32, i32)> = Vec::with_capacity(s.len());
     let (mut x, mut y) = (0, 0);
-    let (mut jump_count, mut jump_start, mut jump_dx, mut jump_dy) = (0usize, 0usize, 0, 0);
+    let (mut count, mut start, mut move_x, mut move_y) = (0usize, 0usize, 0, 0);
     let mut jumping = false;
     let mut trimmed = true;
-    let mut i = 0usize;
-    while i < s.len() {
-        let (cmd, sx, sy) = s[i];
+    for (cmd, sx, sy) in s {
         let (dx, dy) = (sx - x, sy - y);
         (x, y) = (sx, sy);
         match cmd {
@@ -403,37 +403,31 @@ fn interpolate_trims(mut s: Vec<(Low, i32, i32)>) -> Vec<(Low, i32, i32)> {
             }
             _ => {}
         }
-        if cmd == Low::Jump {
-            if !jumping {
-                (jump_dx, jump_dy, jump_count, jump_start) = (0, 0, 0, i);
-                jumping = true;
-            }
-            jump_count += 1;
-            jump_dx += dx;
-            jump_dy += dy;
-            if !trimmed && jump_count == TRIM_JUMPS {
-                // The trim goes where the jumps start (the needle position before them).
-                let at = if jump_start > 0 {
-                    (s[jump_start - 1].1, s[jump_start - 1].2)
-                } else {
-                    (0, 0)
-                };
-                s.insert(jump_start, (Low::Trim, at.0, at.1));
-                jump_start += 1;
-                i += 1;
-                trimmed = true;
-            }
-            if jump_dx == 0 && jump_dy == 0 {
-                // No net movement: remove the jumps (the trim, if any, stays).
-                s.drain(jump_start..=i);
-                i = jump_start;
-                jumping = false;
-                continue;
-            }
+        if cmd == Low::Jump && !jumping {
+            (count, start, move_x, move_y) = (0, out.len(), 0, 0);
+            jumping = true;
         }
-        i += 1;
+        out.push((cmd, sx, sy));
+        if cmd != Low::Jump {
+            continue;
+        }
+        count += 1;
+        move_x += dx;
+        move_y += dy;
+        if !trimmed && count == TRIM_JUMPS {
+            // The trim goes where the jumps start (the needle position before them).
+            let at = start.checked_sub(1).map_or((0, 0), |i| (out[i].1, out[i].2));
+            out.insert(start, (Low::Trim, at.0, at.1));
+            start += 1;
+            trimmed = true;
+        }
+        if move_x == 0 && move_y == 0 {
+            // No net movement: remove the jumps (the trim, if any, stays).
+            out.truncate(start);
+            jumping = false;
+        }
     }
-    s
+    out
 }
 
 #[cfg(test)]
@@ -613,5 +607,22 @@ mod tests {
             prop_assert_eq!(s(&d), s(&back));
             prop_assert_eq!(back.trim_count(), d.trim_count());
         }
+    }
+
+    /// A damaged file with a million records of no move, and trims between
+    /// stitches, reads in a moment (the review of 2026-12-21: hours).
+    #[test]
+    fn many_jumps_with_no_move_read_fast() {
+        let one = [0u8, 0, 0x03];
+        let jump = [0u8, 0, 0x83];
+        let mut b = vec![0u8; 512];
+        for _ in 0..300_000 {
+            b.extend(one);
+            b.extend(jump);
+        }
+        let start = std::time::Instant::now();
+        let d = read(&b).unwrap().design;
+        assert_eq!(d.stitch_count(), 300_000);
+        assert!(start.elapsed() < std::time::Duration::from_secs(5));
     }
 }
