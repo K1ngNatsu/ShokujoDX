@@ -138,7 +138,7 @@ impl Queue {
             let _ = std::fs::create_dir_all(dir);
         }
         if let Ok(b) = serde_json::to_vec_pretty(&ended) {
-            let _ = std::fs::write(f, b);
+            let _ = emb_geom::file::write(f, b);
         }
     }
 

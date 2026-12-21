@@ -102,6 +102,10 @@ impl AppState {
             self.message = tr("Select one fill or satin column to blend.").into();
             return false;
         };
+        if d.thread(second).is_none() {
+            self.message = tr("Choose the second color.").into();
+            return false;
+        }
         let ids = self.doc.edit(tr("Color blend"), |d| {
             let g = d.new_group_id();
             let i = d.index_of(o.id).unwrap_or(d.objects().len());
@@ -178,14 +182,19 @@ fn blends_window(ctx: &egui::Context, st: &mut AppState) {
         let Some((g, layers)) = blend else {
             ui.label(tr("Select one fill or satin column to blend two colors."))
                 .on_hover_text(tr(crate::words::BLEND_HELP));
-            let mut second = st.decor.blend_thread.or_else(|| threads.get(1).map(|t| t.id));
+            // A thread of another design, or one that went, is no choice.
+            let mut second = st
+                .decor
+                .blend_thread
+                .filter(|id| threads.iter().any(|t| t.id == *id))
+                .or_else(|| threads.get(1).map(|t| t.id));
             ui.horizontal(|ui| {
                 ui.label(tr("Second color"));
                 egui::ComboBox::from_id_salt("blend_second")
                     .selected_text(
                         second
                             .and_then(|id| threads.iter().find(|t| t.id == id))
-                            .map_or("(choose)".to_string(), |t| t.name.clone()),
+                            .map_or(tr("(choose)").to_string(), |t| t.name.clone()),
                     )
                     .show_ui(ui, |ui| {
                         for t in &threads {
@@ -611,5 +620,15 @@ mod tests {
         let run = params.motif.as_ref().unwrap();
         assert_eq!(run.motif.name, "Key");
         assert!((run.length_mm - 9.0).abs() < 1e-9 && (run.height_mm - 4.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_blend_uses_a_thread_of_the_design() {
+        let mut h = Harness::empty();
+        let id = crate::test_util::rect_at(&mut h, 0.0);
+        h.st.selection.set(id);
+        // The window keeps such an id after a tab change and leaves the button on.
+        h.st.make_blend(emb_model::ThreadId(999));
+        assert!(emb_model::project::checked_string(h.st.doc.design()).is_ok()); // now: Err(CannotKeep)
     }
 }

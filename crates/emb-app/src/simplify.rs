@@ -205,8 +205,7 @@ impl AppState {
             self.preview_simplify(&mut d);
             self.doc.end_merge();
         } else if d.applied.is_some() {
-            self.doc.end_merge();
-            self.undo();
+            self.take_back_preview(&d.key);
         }
     }
 }

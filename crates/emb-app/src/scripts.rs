@@ -165,7 +165,7 @@ impl AppState {
                     "the file is there already",
                 ))
             } else {
-                std::fs::write(&path, &s.source)
+                emb_geom::file::write(&path, &s.source)
             }
         });
         match r {

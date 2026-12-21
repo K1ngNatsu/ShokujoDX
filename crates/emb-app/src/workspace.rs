@@ -1062,13 +1062,77 @@ pub fn settings_path() -> Option<std::path::PathBuf> {
     Some(program_folder(&base).join("settings.json"))
 }
 
+/// Keeps a copy of a file of the user that the program cannot read, before
+/// the program writes the file again: `settings.bad.json`, then
+/// `settings.bad-2.json`, … Returns the copy.
+pub fn keep_bad_file(path: &std::path::Path) -> Option<std::path::PathBuf> {
+    let stem = path.file_stem()?.to_string_lossy().into_owned();
+    let ext = path.extension()?.to_string_lossy().into_owned();
+    let copy = (1..)
+        .map(|n| match n {
+            1 => format!("{stem}.bad.{ext}"),
+            n => format!("{stem}.bad-{n}.{ext}"),
+        })
+        .map(|name| path.with_file_name(name))
+        .find(|p| !p.exists())?;
+    std::fs::copy(path, &copy).ok()?;
+    Some(copy)
+}
+
 impl Settings {
-    /// Reads the settings file. A missing or bad file gives the defaults.
+    /// Reads the settings file. A missing file gives the defaults, and so
+    /// does each part of the file that the program cannot read.
     pub fn load() -> Settings {
         settings_path()
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default()
+            .and_then(|p| std::fs::read(p).ok())
+            .map_or_else(Settings::default, |b| Settings::from_bytes(&b).0)
+    }
+
+    /// Reads the settings file at the start of the program. If a part of it
+    /// cannot be read, a copy of the file stays, and the second value is
+    /// the text for the user (the review of 2026-12-21: one unknown value
+    /// put all settings back, and the start wrote them at once).
+    pub fn load_and_keep() -> (Settings, Vec<String>) {
+        settings_path().map_or_else(Default::default, |p| Settings::read_and_keep(&p))
+    }
+
+    fn read_and_keep(p: &std::path::Path) -> (Settings, Vec<String>) {
+        let Ok(bytes) = std::fs::read(p) else {
+            return Default::default();
+        };
+        let (s, all) = Settings::from_bytes(&bytes);
+        if all {
+            return (s, Vec::new());
+        }
+        let mut lines =
+            vec![tr("A part of your settings could not be read. That part has its start values again.").to_string()];
+        if let Some(copy) = keep_bad_file(p) {
+            lines.push(crate::i18n::fill(
+                "The file of before is kept as {}.",
+                &[&copy.display()],
+            ));
+        }
+        (s, lines)
+    }
+
+    /// The settings in the bytes of a file, and if all of them were read.
+    /// A part (a value at the top) that is not right gets its start value,
+    /// and the other parts stay.
+    fn from_bytes(bytes: &[u8]) -> (Settings, bool) {
+        if let Ok(s) = serde_json::from_slice(bytes) {
+            return (s, true);
+        }
+        let Ok(serde_json::Value::Object(parts)) = serde_json::from_slice(bytes) else {
+            return (Settings::default(), false);
+        };
+        let good: serde_json::Map<String, serde_json::Value> = parts
+            .into_iter()
+            .filter(|(k, v)| {
+                let one = serde_json::Map::from_iter([(k.clone(), v.clone())]);
+                serde_json::from_value::<Settings>(one.into()).is_ok()
+            })
+            .collect();
+        (serde_json::from_value(good.into()).unwrap_or_default(), false)
     }
 
     pub fn save(&self) -> Result<(), String> {
@@ -1077,7 +1141,7 @@ impl Settings {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
         let s = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        std::fs::write(&p, s).map_err(|e| format!("{}: {e}", p.display()))
+        emb_geom::file::write(&p, s).map_err(|e| format!("{}: {e}", p.display()))
     }
 }
 
@@ -2905,5 +2969,33 @@ mod tests {
         let z1 = h.st.view.zoom;
         h.click(PointerButton::Primary, Pos2::new(450.0, 330.0));
         assert!((h.st.view.zoom - (z1 * 2.0).min(crate::canvas::MAX_ZOOM)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_bad_part_of_the_settings_keeps_the_rest_and_a_copy() {
+        let dir = std::env::temp_dir().join(format!("emb-app-bad-settings-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("settings.json");
+        let s = Settings {
+            machine: Some("tajima".into()),
+            ..Settings::default()
+        };
+        let mut v = serde_json::to_value(&s).unwrap();
+        v["units"] = "Parsecs".into();
+        std::fs::write(&p, v.to_string()).unwrap();
+        let (back, lines) = Settings::read_and_keep(&p);
+        assert_eq!(back.machine.as_deref(), Some("tajima"));
+        assert_eq!(back.units, Settings::default().units);
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        assert!(dir.join("settings.bad.json").is_file());
+        // A cut file: the defaults, and one more copy.
+        std::fs::write(&p, "{\"mach").unwrap();
+        assert_eq!(Settings::read_and_keep(&p).0, Settings::default());
+        assert!(dir.join("settings.bad-2.json").is_file());
+        // A good file has no copy and no text.
+        std::fs::write(&p, serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(Settings::read_and_keep(&p), (s, Vec::new()));
+        assert!(!dir.join("settings.bad-3.json").exists());
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

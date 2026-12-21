@@ -91,6 +91,33 @@ pub fn fresh_doc_id() -> u64 {
 }
 
 impl AppState {
+    /// Ends the windows that change the design in front, before another
+    /// design comes in its place: they keep ids and copies of its objects,
+    /// and the ids of two designs are the same numbers. What a window shows
+    /// on the canvas stays as one undo step (the review of 2026-12-21: a
+    /// slider of Quicker to Sew wrote the design of one tab in another).
+    pub(crate) fn end_design_windows(&mut self) {
+        if let Some(d) = self.lettering_dialog.take() {
+            self.finish_lettering(d, true);
+        }
+        self.quicker_dialog = None;
+        self.cleanup_dialog = None;
+        self.simplify_dialog = None;
+        self.envelope_dialog = None;
+        self.gaps_dialog = None;
+        self.recognize_dialog = None;
+        self.corner_dialog = None;
+        self.hole_dialog = None;
+        self.guide_edit = None;
+        self.guide_menu = None;
+        self.pick = None;
+        self.monogram_window.open = false;
+        self.monogram_window.replace = None;
+        // The Picture to Design wizard is for the picture of this tab.
+        self.wizard = None;
+        self.doc.end_merge();
+    }
+
     /// Moves the state of the active design out, and leaves an empty one.
     fn take_slot(&mut self) -> DocSlot {
         DocSlot {
@@ -117,6 +144,7 @@ impl AppState {
     /// new id (no lay, tiles or backup of the design before), the same file
     /// and view.
     pub fn replace_tab_design(&mut self, d: Design) {
+        self.end_design_windows();
         let old = self.take_slot();
         self.backups_forget(old.doc_id);
         self.stitch_tiles.forget(old.doc_id);
@@ -179,8 +207,7 @@ impl AppState {
         if i == self.active_tab || i >= self.tabs.len() {
             return;
         }
-        // The Picture to design wizard is for the picture of this tab.
-        self.wizard = None;
+        self.end_design_windows();
         let cur = self.take_slot();
         self.tabs[self.active_tab] = Some(cur);
         if let Some(s) = self.tabs[i].take() {
@@ -193,6 +220,7 @@ impl AppState {
     /// Opens an empty tab after the others and makes it active. A blank
     /// active design is used again instead.
     pub fn open_tab(&mut self) {
+        self.end_design_windows();
         if self.is_blank() {
             return;
         }
@@ -208,6 +236,7 @@ impl AppState {
     /// Closes the active tab with no question (see `Pending::CloseTab`).
     /// The last tab gets a new empty design.
     pub fn close_tab(&mut self) {
+        self.end_design_windows();
         self.backups_forget(self.doc_id);
         // The lay and the tiles of its 3D thread look go.
         self.stitch_tiles.forget(self.doc_id);

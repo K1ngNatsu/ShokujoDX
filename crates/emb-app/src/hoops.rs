@@ -381,7 +381,7 @@ impl AppState {
         let r = p
             .parent()
             .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|_| std::fs::write(&p, text));
+            .and_then(|_| emb_geom::file::write(&p, text));
         if let Err(e) = r {
             self.message = format!("{}: {e}", p.display());
         }
@@ -436,8 +436,18 @@ impl AppState {
         Ok(())
     }
 
-    /// Deletes a hoop of the user. A design that uses it shows no hoop.
+    /// Deletes a hoop of the user. A design that uses it shows no hoop. A
+    /// hoop of one of the user's machines stays: the machine would not load
+    /// at the next start (the review of 2026-12-21).
     pub fn delete_user_hoop(&mut self, id: &str) {
+        let uses = |m: &&emb_model::MachineProfile| m.hoops.iter().any(|h| h == id);
+        if let Some(m) = self.user_machines.machines.iter().find(uses) {
+            self.message = crate::i18n::fill(
+                "Your machine {} uses this hoop. Take the hoop out of the machine first (Design > My Machines).",
+                &[&m.name],
+            );
+            return;
+        }
         self.user_hoops.hoops.retain(|h| h.id != id);
         self.hoops.hoops.retain(|h| h.id != id);
         let mut s = self.settings.clone();

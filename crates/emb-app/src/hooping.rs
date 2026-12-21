@@ -307,7 +307,15 @@ impl AppState {
         });
         for (k, v) in views.iter().enumerate() {
             let file = format!("{name}_{}", k + 1);
-            let files = crate::output::write_files(&v.out.design, &v.plan, self.catalogs(), &profile, folder, &file)?;
+            let files = crate::output::write_files(
+                &v.out.design,
+                &v.plan,
+                self.catalogs(),
+                &profile,
+                folder,
+                &file,
+                crate::output::Project::Write,
+            )?;
             let machine: Vec<String> = files
                 .iter()
                 .filter(|p| {

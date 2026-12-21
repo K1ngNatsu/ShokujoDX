@@ -144,8 +144,7 @@ impl AppState {
             self.preview_cleanup(&mut d);
             self.doc.end_merge();
         } else if d.applied.is_some() {
-            self.doc.end_merge();
-            self.undo();
+            self.take_back_preview(&d.key);
         }
     }
 }
@@ -305,5 +304,18 @@ mod tests {
         h.st.preview_cleanup(&mut d);
         h.st.close_cleanup(d, false);
         assert_eq!(h.st.doc.design().object(ids[0]).unwrap().kind, line);
+    }
+
+    #[test]
+    fn cancel_takes_back_only_the_clean_up() {
+        let mut h = Harness::empty();
+        let a = crate::test_util::rect_at(&mut h, 0.0);
+        h.st.selection.set(a);
+        h.st.open_cleanup();
+        let mut d = h.st.cleanup_dialog.take().expect("open");
+        h.st.preview_cleanup(&mut d);
+        let b = crate::test_util::rect_at(&mut h, 40.0);
+        h.st.close_cleanup(d, false);
+        assert!(h.st.doc.design().object(b).is_some()); // now: b is gone
     }
 }

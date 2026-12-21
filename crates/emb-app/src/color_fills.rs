@@ -187,6 +187,10 @@ impl AppState {
             self.message = tr("Select one fill.").into();
             return false;
         };
+        if colors.iter().any(|(t, _)| self.doc.design().thread(*t).is_none()) {
+            self.message = tr("Select one fill, and a thread for each color.").into();
+            return false;
+        }
         let stops: Vec<f64> = colors.iter().map(|(_, s)| s.clamp(0.0, 1.0)).collect();
         let params = gradient_layers(&base, None, &stops);
         self.make_color_fill(
@@ -346,6 +350,10 @@ fn gradient_ui(ui: &mut egui::Ui, st: &mut AppState, threads: &[emb_model::Threa
         .and_then(|id| st.doc.design().object(id))
         .map(|o| o.thread);
     let w = &mut st.color_fills;
+    // A thread of another design, or one that went, is no choice.
+    for (t, _) in &mut w.colors {
+        *t = t.filter(|id| threads.iter().any(|x| x.id == *id));
+    }
     // Colors with no thread yet get the thread of the fill, then the next threads.
     for (i, (t, _)) in w.colors.iter_mut().enumerate() {
         if t.is_none() {
@@ -364,7 +372,7 @@ fn gradient_ui(ui: &mut egui::Ui, st: &mut AppState, threads: &[emb_model::Threa
             egui::ComboBox::from_id_salt(("gradient_thread", i))
                 .selected_text(
                     t.and_then(|id| threads.iter().find(|x| x.id == id))
-                        .map_or("(choose)".to_string(), |x| x.name.clone()),
+                        .map_or(tr("(choose)").to_string(), |x| x.name.clone()),
                 )
                 .show_ui(ui, |ui| {
                     for x in threads {
@@ -501,5 +509,28 @@ mod tests {
         for (name, text, mirror) in SETTS {
             assert!(Sett::parse(text, 0.5, *mirror).is_ok(), "{name}");
         }
+    }
+
+    #[test]
+    fn a_gradient_with_an_unknown_thread_is_not_made() {
+        let mut h = crate::test_util::Harness::empty();
+        let id = h.st.doc.edit("Fill", |d| {
+            let t = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+            d.add_object(
+                t,
+                ObjectKind::Fill {
+                    outer: emb_geom::Path::rect(emb_geom::BBox::new(
+                        emb_geom::Point::ZERO,
+                        emb_geom::Point::new(30.0, 30.0),
+                    )),
+                    holes: vec![],
+                    params: Default::default(),
+                },
+            )
+        });
+        h.st.selection.set(id);
+        let first = h.st.doc.design().threads[0].id;
+        h.st.make_gradient(&[(first, 0.0), (ThreadId(99), 1.0)]);
+        assert!(emb_model::project::checked_string(h.st.doc.design()).is_ok()); // fails
     }
 }

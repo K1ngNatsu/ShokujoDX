@@ -229,6 +229,10 @@ pub struct AppState {
     pub canvas_rect: Option<egui::Rect>,
     /// The open Output design dialog.
     pub output: Option<crate::output::OutputDialog>,
+    /// The copies of the project that Export wrote beside a machine file,
+    /// with the design (`doc_id`) of each: a second export can replace its
+    /// own copy.
+    pub project_copies: std::collections::BTreeMap<std::path::PathBuf, u64>,
     /// The open print preview.
     pub preview: Option<crate::output::Preview>,
     pub fabrics: emb_model::FabricCatalog,
@@ -706,7 +710,8 @@ impl EmbApp {
         let dock = default_dock();
 
         let mut state = AppState::new(hoops, machines, message);
-        state.settings = crate::workspace::Settings::load();
+        let (settings, mut unread) = crate::workspace::Settings::load_and_keep();
+        state.settings = settings;
         // The View options of the last session, and the user's machine and
         // hoop (v0.3 plan, Stage 2). The first start asks for the machine.
         state.apply_view_options(state.settings.view);
@@ -715,13 +720,33 @@ impl EmbApp {
         if let Some(p) = crate::hoops::user_hoops_path().filter(|p| p.is_file()) {
             match HoopCatalog::load(&p) {
                 Ok(user) => state.add_user_hoops(user),
-                Err(e) => state.message = crate::i18n::fill("{}; your own hoops are not loaded", &[&e]),
+                Err(e) => unread.extend(unread_lines(
+                    crate::i18n::fill("{}; your own hoops are not loaded", &[&e]),
+                    &p,
+                )),
             }
         }
         if let Some(p) = crate::my_machines::user_machines_path().filter(|p| p.is_file()) {
-            match MachineCatalog::load(&p).and_then(|m| m.validate_hoops(&state.hoops).map(|_| m)) {
-                Ok(user) => state.add_user_machines(user),
-                Err(e) => state.message = crate::i18n::fill("{}; your own machines are not loaded", &[&e]),
+            match MachineCatalog::load(&p) {
+                Ok(mut user) => {
+                    // A machine with a hoop that is not there loads without
+                    // that hoop: the other machines do not go with it.
+                    let changed = user.drop_missing_hoops(&state.hoops);
+                    if !changed.is_empty() {
+                        unread.extend(unread_lines(
+                            crate::i18n::fill(
+                                "These machines of yours have a hoop that is not in the list any more: {}. They are loaded without it.",
+                                &[&changed.join(", ")],
+                            ),
+                            &p,
+                        ));
+                    }
+                    state.add_user_machines(user);
+                }
+                Err(e) => unread.extend(unread_lines(
+                    crate::i18n::fill("{}; your own machines are not loaded", &[&e]),
+                    &p,
+                )),
             }
         }
         let machine = state.settings.machine.clone().unwrap_or_else(|| GENERIC_MACHINE.into());
@@ -764,7 +789,12 @@ impl EmbApp {
             s.look.choose_quality(crate::startup::is_software(adapter.as_ref()));
             state.set_settings(s);
         }
-        if let Some(lines) = crate::startup::graphics_notice(adapter.as_ref()) {
+        if !unread.is_empty() {
+            state.notice = Some(crate::file::Notice {
+                title: "Files not read".into(),
+                lines: unread,
+            });
+        } else if let Some(lines) = crate::startup::graphics_notice(adapter.as_ref()) {
             state.notice = Some(crate::file::Notice {
                 title: "Graphics".into(),
                 lines,
@@ -831,6 +861,15 @@ impl EmbApp {
             other_dock: None,
         }
     }
+}
+
+/// The lines for the user about a file of theirs that did not load, with
+/// the copy that is kept of it: the next change writes the file again.
+fn unread_lines(why: String, path: &std::path::Path) -> Vec<String> {
+    let copy = crate::workspace::keep_bad_file(path);
+    std::iter::once(why)
+        .chain(copy.map(|c| crate::i18n::fill("The file of before is kept as {}.", &[&c.display()])))
+        .collect()
 }
 
 /// The machine of a new install (v0.3 plan, Stage 2).
@@ -971,6 +1010,7 @@ impl AppState {
             show_overview: false,
             canvas_rect: None,
             output: None,
+            project_copies: Default::default(),
             preview: None,
             fabrics: emb_model::FabricCatalog::builtin(),
             fabric_dialog: None,
@@ -1126,6 +1166,18 @@ impl AppState {
             self.fix_selection();
             self.set_reshape_letter_key(letter);
             self.fonts.recheck_routes();
+        }
+    }
+
+    /// Cancel of a window that shows its result on the canvas: takes back
+    /// the edits with `key`, if they are the last undo step. If the user
+    /// changed the design after them, nothing changes (the review of
+    /// 2026-12-21: Cancel took back that other change).
+    pub(crate) fn take_back_preview(&mut self, key: &emb_model::MergeKey) {
+        if self.doc.is_merging(key) {
+            self.undo();
+        } else {
+            self.message = tr("You changed the design after this change, so it stays. Undo takes it back.").into();
         }
     }
 
@@ -2066,6 +2118,14 @@ impl eframe::App for EmbApp {
         }
     }
 
+    /// The work that goes on while the window is minimized or covered:
+    /// eframe calls `ui` only for a window that shows, and `logic` always.
+    /// Without this, a window that was minimized closed with no question,
+    /// and it made no backups (the review of 2026-12-21).
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.background(ctx);
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         if self.frames < 2 {
@@ -2086,6 +2146,33 @@ impl eframe::App for EmbApp {
 }
 
 impl EmbApp {
+    /// The steps of each frame that need no window: the request to close
+    /// it, the backups and the heartbeat, the files from another process,
+    /// and the jobs. They do not draw (`eframe::App::logic`).
+    pub(crate) fn background(&mut self, ctx: &egui::Context) {
+        let st = &mut self.state;
+        let show = |ctx: &egui::Context| {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        };
+        // Closing the window with unsaved changes asks first.
+        if ctx.input(|i| i.viewport().close_requested()) && !st.close_now {
+            st.request(Pending::Quit);
+            if !st.close_now {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                show(ctx);
+            }
+        }
+        st.backups_tick(std::time::Instant::now());
+        // A file from another process (one program, ADR 0175): it opens in
+        // a tab, and the window comes to the front.
+        if !st.close_now && st.read_inbox(std::time::Instant::now()) {
+            show(ctx);
+        }
+        st.poll_jobs();
+        ctx.request_repaint_after(crate::one_program::POLL);
+    }
+
     /// One frame of the program: the keys, the panels and all windows. The
     /// steps that need the window of the system are in `ui`, so a test can
     /// draw the whole program with no window (`pictures.rs`).
@@ -2146,11 +2233,6 @@ impl EmbApp {
                 self.state.fit_requested = true;
             }
         }
-        // Closing the window with unsaved changes asks first.
-        if ctx.input(|i| i.viewport().close_requested()) && !self.state.close_now {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.state.request(Pending::Quit);
-        }
         if self.state.close_now {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
@@ -2164,14 +2246,6 @@ impl EmbApp {
         for f in ctx.input(|i| i.raw.dropped_files.clone()) {
             self.state.open_any(f.path());
         }
-        self.state.backups_tick(std::time::Instant::now());
-        // A file from another process (one program, ADR 0175): it opens in
-        // a tab, and the window comes to the front.
-        if self.state.read_inbox(std::time::Instant::now()) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
-            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-        }
-        ctx.request_repaint_after(crate::one_program::POLL);
         crate::backup::recovery_window(&ctx, &mut self.state);
         crate::file::dialogs(&ctx, &mut self.state);
         crate::export::dialog(&ctx, &mut self.state);

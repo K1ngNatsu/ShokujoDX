@@ -154,7 +154,7 @@ impl Backups {
 fn write_session_file(dir: &Path, s: &SessionFile) -> Result<(), String> {
     let json = serde_json::to_string_pretty(s).map_err(|e| e.to_string())?;
     let path = dir.join(SESSION_FILE);
-    std::fs::write(&path, json).map_err(|e| format!("{}: {e}", path.display()))
+    emb_geom::file::write(&path, json).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// The session folders in `root` (other than `own`) that have a session
@@ -218,6 +218,30 @@ pub fn running_sessions(root: &Path, now: u64) -> Vec<PathBuf> {
     out.into_iter().map(|(_, d)| d).collect()
 }
 
+/// Leaves in the closed session of the folder `dir` only the tabs whose
+/// backup does not open, and deletes the other backups.
+fn keep_unread(dir: &Path, closed: &Closed) {
+    let file = |id: u64| dir.join(format!("{id}.{}", project::FILE_EXTENSION));
+    let (stay, go): (Vec<TabEntry>, Vec<TabEntry>) = closed.tabs.iter().cloned().partition(|t| {
+        t.backup
+            .is_some_and(|id| file(id).exists() && project::load(&file(id)).is_err())
+    });
+    let s = SessionFile {
+        heartbeat: closed.at,
+        docs: Vec::new(),
+        closed: Some(Closed {
+            at: closed.at,
+            tabs: stay,
+            front: 0,
+        }),
+    };
+    if write_session_file(dir, &s).is_ok() {
+        for id in go.iter().filter_map(|t| t.backup) {
+            std::fs::remove_file(file(id)).ok();
+        }
+    }
+}
+
 /// Deletes a crashed session folder when no design in it waits for recovery.
 fn remove_if_done(dir: &Path) {
     let waiting = std::fs::read_dir(dir)
@@ -232,8 +256,10 @@ fn remove_if_done(dir: &Path) {
 
 impl AppState {
     /// Writes the backups and the heartbeat when they are due. Call each frame.
+    /// After the quit there are none: a heartbeat wrote over the list of the
+    /// tabs that the quit kept (the review of 2026-12-21).
     pub fn backups_tick(&mut self, now: Instant) {
-        if self.backups.root.is_none() {
+        if self.backups.root.is_none() || self.close_now {
             return;
         }
         let minutes = self.settings.backup_minutes;
@@ -404,7 +430,9 @@ impl AppState {
         let mut front = None;
         let mut count = 0;
         let mut missing = Vec::new();
+        let mut old = Vec::new();
         for (dir, closed) in find_closed(&root, own.as_deref()) {
+            let mut keep = false;
             for (k, t) in closed.tabs.iter().enumerate() {
                 let opened = match (t.backup, &t.file) {
                     (Some(id), file) => match project::load(&dir.join(format!("{id}.{}", project::FILE_EXTENSION))) {
@@ -416,7 +444,11 @@ impl AppState {
                             }
                             true
                         }
-                        Err(_) => false,
+                        // The backup can be the only copy of the design.
+                        Err(_) => {
+                            keep = true;
+                            false
+                        }
                     },
                     (None, Some(file)) if file.is_file() => {
                         self.open_path(file);
@@ -445,10 +477,24 @@ impl AppState {
                     front = Some(self.active_tab);
                 }
             }
-            std::fs::remove_dir_all(&dir).ok();
+            // A design that did not open keeps its folder, but not in the
+            // list of the tabs: the next start tries only that tab again.
+            if keep {
+                keep_unread(&dir, &closed);
+            } else {
+                old.push(dir);
+            }
         }
         if let Some(i) = front {
             self.switch_tab(i);
+        }
+        // The backups of this session first, then the folders of before go:
+        // there is a copy on the disk at each moment, also with the
+        // automatic backup off.
+        if old.is_empty() || self.write_backups(unix_now()).is_ok() {
+            for dir in old {
+                std::fs::remove_dir_all(&dir).ok();
+            }
         }
         if count > 0 {
             self.message = crate::i18n::fill("The tabs of the last time are open again: {}", &[&count]);
@@ -810,5 +856,38 @@ mod tests {
             .run_ui(Default::default(), |ui| recovery_window(&ui.ctx().clone(), st));
         out.textures_delta.clear();
         assert_eq!(h.st.recovery.len(), 1);
+    }
+
+    #[test]
+    fn a_tick_after_the_quit_keeps_the_tabs() {
+        let r = root("quit-tick");
+        let mut h = blank_with_backups(&r);
+        h.st.add_sample_objects();
+        let t = Instant::now();
+        h.st.backups_tick(t); // the backup
+        h.st.backups_tick(t); // the heartbeat
+        h.st.request(crate::file::Pending::Quit);
+        assert!(h.st.close_now);
+        assert_eq!(find_closed(&r, None).len(), 1);
+        h.st.backups_tick(t + HEARTBEAT);
+        assert_eq!(find_closed(&r, None).len(), 1, "the tabs are still kept");
+        std::fs::remove_dir_all(&r).ok();
+    }
+
+    #[test]
+    fn a_kept_design_that_does_not_load_stays_on_the_disk() {
+        let r = root("kept-bad");
+        let d = r.join("old");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("7.embproj"), "{ not json").unwrap();
+        std::fs::write(
+            d.join(SESSION_FILE),
+            r#"{"heartbeat":1,"docs":[],"closed":{"at":1,"tabs":[{"name":"T","file":null,"backup":7,"changed":true,"view":[0.0,0.0,1.0]}],"front":0}}"#,
+        )
+        .unwrap();
+        let mut h = blank_with_backups(&r);
+        h.st.restore_tabs();
+        assert!(d.join("7.embproj").exists(), "the only copy stays");
+        std::fs::remove_dir_all(&r).ok();
     }
 }

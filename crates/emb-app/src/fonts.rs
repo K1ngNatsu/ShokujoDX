@@ -183,13 +183,33 @@ impl FontsWindow {
     }
 }
 
-/// A file name from a font name: letters, digits, '-' and '_' only.
+/// A file in `dir` for the embroidery font `family` `style`: the name of
+/// the font, with a number if the file of another font has that name. A font
+/// that is converted again gets its file again.
+fn font_file(dir: &std::path::Path, family: &str, style: &str) -> PathBuf {
+    let stem = file_name(family);
+    let mut n = 1;
+    loop {
+        let name = if n == 1 { stem.clone() } else { format!("{stem}-{n}") };
+        let path = dir.join(format!("{name}.{}", emb_letter::embfont::FILE_EXTENSION));
+        let taken = path.exists()
+            && emb_letter::embfont::EmbFont::load(&path).map_or(true, |f| f.family != family || f.style != style);
+        if !taken {
+            return path;
+        }
+        n += 1;
+    }
+}
+
+/// A file name from a font name: letters (of each script), digits, '-' and
+/// '_' only.
 pub fn file_name(name: &str) -> String {
     let s: String = name
         .trim()
         .chars()
         .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+            // Two names in Japanese were one file (the review of 2026-12-21).
+            if c.is_alphanumeric() || c == '-' || c == '_' {
                 c.to_ascii_lowercase()
             } else {
                 '-'
@@ -840,11 +860,7 @@ pub fn start_inkstitch_convert(st: &mut AppState, folder: PathBuf) {
         let run = || -> Result<PathBuf, String> {
             let c = emb_letter::inkstitch::convert_inkstitch_font(&folder)?;
             std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-            let path = dir.join(format!(
-                "{}.{}",
-                file_name(&c.font.family),
-                emb_letter::embfont::FILE_EXTENSION
-            ));
+            let path = font_file(&dir, &c.font.family, &c.font.style);
             c.font.save(&path)?;
             let mut lines = vec![crate::i18n::fill("License: {}", &[&c.license])];
             lines.extend(c.warnings);
@@ -877,7 +893,7 @@ fn start_convert(st: &mut AppState, form: ConvertForm, dir: PathBuf) {
                 &emb_letter::embfont::default_chars(),
                 &progress,
             )?;
-            let path = dir.join(format!("{}.{}", file_name(name), emb_letter::embfont::FILE_EXTENSION));
+            let path = font_file(&dir, &f.family, &f.style);
             f.save(&path)?;
             Ok(path)
         };
@@ -1186,7 +1202,7 @@ mod tests {
     #[test]
     fn file_names() {
         assert_eq!(file_name("Block Sans"), "block-sans");
-        assert_eq!(file_name("  é/x "), "x");
+        assert_eq!(file_name("  é/x "), "é-x");
         assert_eq!(file_name("***"), "font");
     }
 
@@ -1260,5 +1276,10 @@ mod tests {
         let any = lib.get(&r).unwrap();
         assert!(any.source().letter('A').is_some() && any.source().letter('z').is_none());
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn two_fonts_do_not_have_one_file_name() {
+        assert_ne!(file_name("メイリオ Regular"), file_name("游ゴシック Regular")); // fails
     }
 }

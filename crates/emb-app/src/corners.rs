@@ -178,6 +178,10 @@ pub struct CornerDialog {
     pub id: ObjectId,
     pub corners: Corners,
     pub all: f64,
+    /// The outline that `corners` are of. When the outline of the object is
+    /// another one (a move, a reshape, an undo), the window reads the
+    /// corners again.
+    seen: Path,
 }
 
 /// The open "Hole Inside the Outline" dialog.
@@ -202,12 +206,33 @@ impl AppState {
         {
             Some(corners) => {
                 let all = corners.radii.first().copied().unwrap_or(0.0);
-                self.corner_dialog = Some(CornerDialog { id, corners, all });
+                let seen = self.outline_of(id).unwrap_or_default();
+                self.corner_dialog = Some(CornerDialog { id, corners, all, seen });
             }
             None => {
                 self.message = tr("Corner radius is for outlines with straight sides (and rounded corners).").into()
             }
         }
+    }
+
+    /// The outline of the object `id` whose corners the window can change.
+    fn outline_of(&self, id: ObjectId) -> Option<Path> {
+        self.doc.design().object(id).and_then(|o| outline(&o.kind)).cloned()
+    }
+
+    /// Reads the corners of the window again if the object changed after
+    /// them. The window closes when the object has no such outline any more.
+    fn follow_corners(&mut self) {
+        let Some(mut dlg) = self.corner_dialog.take() else {
+            return;
+        };
+        let Some(now) = self.outline_of(dlg.id) else { return };
+        if now != dlg.seen {
+            let Some(corners) = Corners::of(&now) else { return };
+            dlg.corners = corners;
+            dlg.seen = now;
+        }
+        self.corner_dialog = Some(dlg);
     }
 
     /// Gives the object the corners. A drag in the dialog is one undo step.
@@ -331,6 +356,7 @@ pub fn zoom_combo(ui: &mut egui::Ui, st: &mut AppState) {
 
 /// The corner radius and hole dialogs.
 pub fn windows(ctx: &egui::Context, st: &mut AppState) {
+    st.follow_corners();
     if let Some(mut dlg) = st.corner_dialog.clone() {
         let mut open = true;
         let mut changed = false;
@@ -366,6 +392,9 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
             });
         if changed {
             st.set_corners(dlg.id, &dlg.corners, dragging);
+            // The radii that the user typed stay, also where a side is too
+            // short for them.
+            dlg.seen = st.outline_of(dlg.id).unwrap_or_default();
         }
         st.corner_dialog = open.then_some(dlg);
     }
@@ -511,5 +540,29 @@ mod tests {
         assert_eq!(h.st.view, v0);
         h.st.previous_view();
         assert_eq!(h.st.view, v0, "no more history");
+    }
+
+    #[test]
+    fn corner_radius_keeps_a_move() {
+        let mut h = Harness::empty();
+        let id = crate::test_util::rect_at(&mut h, 0.0);
+        h.st.selection.set(id);
+        h.st.open_corner_dialog();
+        h.st.doc.edit("Move", |d| {
+            d.transform_objects(&[id], &emb_geom::Transform::translate(50.0, 0.0))
+        });
+        // As the window does in its next frame with a changed radius.
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, crate::test_util::SCREEN)),
+            ..Default::default()
+        };
+        let st = &mut h.st;
+        let mut out = h.ctx.run_ui(input, |ui| windows(&ui.ctx().clone(), st));
+        out.textures_delta.clear();
+        let mut dlg = h.st.corner_dialog.clone().expect("open");
+        dlg.corners.radii.iter_mut().for_each(|r| *r = 2.0);
+        h.st.set_corners(id, &dlg.corners, false);
+        let b = h.st.doc.design().bbox_of(&[id]).unwrap();
+        assert!((b.min.x - 50.0).abs() < 0.5, "{b:?}"); // now: min.x is about 0
     }
 }

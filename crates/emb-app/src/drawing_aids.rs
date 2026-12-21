@@ -387,9 +387,8 @@ impl AppState {
         if keep {
             self.preview_envelope(&mut d);
             self.doc.end_merge();
-        } else if d.applied.is_some() && self.doc.is_merging(&d.key) {
-            self.doc.end_merge();
-            self.undo();
+        } else if d.applied.is_some() {
+            self.take_back_preview(&d.key);
         }
     }
 }

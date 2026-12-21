@@ -181,7 +181,7 @@ impl AppState {
             name,
             spec: self.monogram_window.spec.clone(),
         };
-        std::fs::write(&path, t.to_json()).map_err(|e| e.to_string())?;
+        emb_geom::file::write(&path, t.to_json()).map_err(|e| e.to_string())?;
         self.monogram_window.templates = None;
         Ok(path)
     }

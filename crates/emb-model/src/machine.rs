@@ -256,6 +256,20 @@ impl MachineCatalog {
         Ok(())
     }
 
+    /// Takes the hoops that are not in the hoop catalog out of the
+    /// machines. Returns the names of the machines that changed.
+    pub fn drop_missing_hoops(&mut self, hoops: &HoopCatalog) -> Vec<String> {
+        let mut changed = Vec::new();
+        for m in &mut self.machines {
+            let before = m.hoops.len();
+            m.hoops.retain(|h| hoops.get(h).is_some());
+            if m.hoops.len() != before {
+                changed.push(m.name.clone());
+            }
+        }
+        changed
+    }
+
     pub fn get(&self, id: &str) -> Option<&MachineProfile> {
         self.machines.iter().find(|m| m.id == id)
     }

@@ -99,6 +99,10 @@ impl AppState {
         if threads.len() < 2 {
             return false;
         }
+        if threads.iter().any(|t| self.doc.design().thread(*t).is_none()) {
+            self.message = tr("Select one satin column, and a thread for each band.").into();
+            return false;
+        }
         let old = self.band_layers(id);
         let Some(o) = self.doc.design().object(id).cloned() else {
             return false;
@@ -229,6 +233,10 @@ fn bands_ui(
         .and_then(|(id, _)| st.doc.design().object(*id))
         .map(|o| o.thread);
     let w = &mut st.column_bands;
+    // A thread of another design, or one that went, is no choice.
+    for t in &mut w.threads {
+        *t = t.filter(|id| threads.iter().any(|x| x.id == *id));
+    }
     // Bands with no thread yet get the thread of the column, then the next threads.
     for (i, t) in w.threads.iter_mut().enumerate() {
         if t.is_none() {

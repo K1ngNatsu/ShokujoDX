@@ -713,6 +713,7 @@ mod tests {
             &crate::output::OutputProfile::default(),
             &dir,
             "mixed",
+            crate::output::Project::Write,
         )
         .unwrap();
         let names: Vec<String> = files

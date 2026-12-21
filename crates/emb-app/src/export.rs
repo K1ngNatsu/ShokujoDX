@@ -275,11 +275,19 @@ impl AppState {
             needles.as_ref(),
         )
         .ok_or_else(|| crate::i18n::fill("{} cannot be written", &[&format.label()]))?;
-        std::fs::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
 
         // The native file next to the export (spec). If the design has no
         // project file yet, this becomes it.
         let native = path.with_extension(project::FILE_EXTENSION);
+        // The dialog of the system asked only about the machine file.
+        if self.tab_of_file(&native).is_none() && self.is_other_project(&native) {
+            self.message = crate::i18n::fill(
+                "Exported {} (the project file {} is another design, so it was not written)",
+                &[&(path.display()), &(native.display())],
+            );
+            return Ok(());
+        }
         if self.file_path.is_none() || self.file_path.as_deref() == Some(native.as_path()) {
             if !self.save_to(&native) {
                 return Err(crate::i18n::fill(
@@ -296,6 +304,7 @@ impl AppState {
             return Ok(());
         } else {
             project::save(self.doc.design(), &native).map_err(|e| e.to_string())?;
+            self.project_copies.insert(native.clone(), self.doc_id);
             // A file that the program knows: the time on the disk is its own.
             self.files_written(std::slice::from_ref(&native));
         }

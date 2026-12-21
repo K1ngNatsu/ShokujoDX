@@ -6,6 +6,7 @@
 
 pub mod bbox;
 pub mod cleanup;
+pub mod file;
 pub mod gaps;
 pub mod linework;
 pub mod math;

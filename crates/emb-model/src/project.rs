@@ -161,9 +161,10 @@ pub fn checked_string(design: &Design) -> Result<String, ModelError> {
 }
 
 /// Writes a project file. A design that the program cannot open again is
-/// not written (`checked_string`), so the file that is there stays.
+/// not written (`checked_string`), and a write that fails leaves the file
+/// that is there (`emb_geom::file::write`).
 pub fn save(design: &Design, path: &std::path::Path) -> Result<(), ModelError> {
-    std::fs::write(path, checked_string(design)?).map_err(|source| ModelError::Io {
+    emb_geom::file::write(path, checked_string(design)?).map_err(|source| ModelError::Io {
         path: path.display().to_string(),
         source,
     })

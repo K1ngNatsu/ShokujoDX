@@ -595,4 +595,16 @@ mod tests {
         let bb = d.object(f).unwrap().control_bbox().unwrap();
         assert!((bb.min.x - 0.0).abs() < 1e-9, "moved with the appliqué: {:?}", bb);
     }
+
+    #[test]
+    fn back_to_original_after_remove_unused_threads_saves() {
+        let mut d = Design::new("");
+        let a = fill(&mut d, square(0.0, 10.0));
+        let b = fill(&mut d, square(8.0, 10.0));
+        let id = d.applique_from(&[a, b], &AppliqueParams::default()).unwrap();
+        d.remove_unused_threads();
+        assert!(d.back_to_original(id));
+        let back = crate::project::from_str(&crate::project::to_string(&d));
+        assert!(back.is_ok(), "{:?}", back.err()); // expected failure: thread not in the palette
+    }
 }

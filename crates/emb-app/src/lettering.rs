@@ -3278,4 +3278,18 @@ mod tests {
         assert!(meshes >= 4 && texts == 0, "one mesh for each letter: {meshes}, {texts}");
         assert_eq!(count(None), (0, 1), "no sample: the name as text");
     }
+
+    #[test]
+    fn a_change_of_the_tab_ends_the_lettering_window() {
+        let mut h = crate::test_util::Harness::new(); // tab 0 has the sample objects
+        h.st.new_design(); // tab 1
+        let font = FontRef::embroidery("Block Sans", "");
+        let mut d = LetteringDialog::new(emb_geom::Point::ZERO, "Anna", font, 20.0);
+        h.st.preview_lettering(&mut d);
+        h.st.lettering_dialog = Some(d);
+        h.st.switch_tab(0);
+        assert!(h.st.lettering_dialog.is_none());
+        h.st.switch_tab(1);
+        assert_eq!(h.st.doc.design().objects().len(), 1, "the lettering stays");
+    }
 }
