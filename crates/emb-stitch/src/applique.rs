@@ -181,6 +181,8 @@ pub fn applique_runs(pieces: &[AppliquePiece], p: &AppliqueParams, entry: Point)
     };
     // The runs where a new step starts on the rings of the step before.
     let mut steps = Vec::new();
+    // The runs that get the stop for the fabric of a layer with no tack-down.
+    let mut fabric_at: Vec<usize> = Vec::new();
     for (li, &layer) in layers.iter().enumerate() {
         let layer_start = runs.len();
         let of_layer = || rings.iter().zip(&starts).filter(move |((_, _, l), _)| *l == layer);
@@ -200,8 +202,10 @@ pub fn applique_runs(pieces: &[AppliquePiece], p: &AppliqueParams, entry: Point)
         }
         // The fabric goes on after the placement line, or at the start of
         // the layer if there is no placement line.
-        if let Some(r) = runs.get_mut(tack_start) {
-            r.stop = Some(StopReason::PlaceFabric);
+        // With no tack-down, the next run is of the next layer or the cover.
+        match runs.get_mut(tack_start) {
+            Some(r) => r.stop = Some(StopReason::PlaceFabric),
+            None => fabric_at.push(tack_start),
         }
         // The fabric of the layer before is cut before this layer starts.
         if li > 0
@@ -236,6 +240,13 @@ pub fn applique_runs(pieces: &[AppliquePiece], p: &AppliqueParams, entry: Point)
             && let Some(r) = runs.get_mut(cover_start)
         {
             r.stop = Some(StopReason::TrimFabric);
+        }
+    }
+    // A run has one stop: the new fabric is more important than the cut of
+    // the fabric before.
+    for k in fabric_at {
+        if let Some(r) = runs.get_mut(k) {
+            r.stop = Some(StopReason::PlaceFabric);
         }
     }
     // From one step to the next on the same ring the gap is short and the
@@ -387,5 +398,15 @@ mod tests {
         assert_eq!(runs.len(), 4, "two cover parts");
         assert_eq!(runs[2].stop, Some(StopReason::TrimFabric));
         assert_eq!(runs[3].stop, None);
+    }
+
+    #[test]
+    fn an_applique_with_no_tack_down_stops_for_the_fabric() {
+        let p = AppliqueParams {
+            tack_down: TackDown::None,
+            ..Default::default()
+        };
+        let runs = applique_runs(&[square(40.0)], &p, Point::ZERO);
+        assert!(runs.iter().any(|r| r.stop == Some(StopReason::PlaceFabric)));
     }
 }

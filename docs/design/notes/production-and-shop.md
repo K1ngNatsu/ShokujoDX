@@ -10,6 +10,7 @@ This file has the notes of one area of the project. Production numbers, quotes, 
 
 - Quotes and run times (ADR 0064) are `emb_model::quote` (`quote`, `run_time`; money in cents with `cents` and `money_text`); price lists are `Settings::price_lists`, the heads and hooping times are in `SewTimes`; the window is `quote.rs`.
 - Order details (ADR 0065) are `Design::order` (`emb_model::order::OrderInfo`); change them with `AppState::set_order` (one undo step for each field); the window is `order.rs`; the sheets show `SheetData::order`, and the barcode uses `SheetData::barcode_text`.
+- The lists and the notes of a sheet go on to a next page with `emb_render::page::Flow` (`line` for each line, `room` for a part that stays together): `approval`, `quote_sheet`, `hooping_sheet::overview` and the key of the cross stitch chart return all their pages, and the lines to sign are on the last one. Do not cut a list at the end of a page.
 - Thread stock (ADR 0066) is `Settings::thread_stock` (`emb_model::stock`); the threads in stock are also the chart `stock::STOCK_CHART`, last in `AppState::charts` (`refresh_stock_chart` after a change of the stock), so color matching takes the chart that shows (`AppState::chart`); the window is `stock.rs`.
 
 ## Test swatches

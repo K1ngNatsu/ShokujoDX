@@ -1373,6 +1373,7 @@ fn team_names() -> Design {
                 object: *id,
                 title: title.into(),
                 max_width_mm: Some(55.0),
+                shown_height_mm: None,
             })
             .collect(),
         rows: vec![],

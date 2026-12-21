@@ -479,7 +479,7 @@ pub fn write_files(
     let mut written = Vec::new();
     let date = local_stamp();
     let write = |path: PathBuf, bytes: &[u8], written: &mut Vec<PathBuf>| -> Result<(), String> {
-        std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        emb_geom::file::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         written.push(path);
         Ok(())
     };
@@ -547,7 +547,7 @@ pub fn write_files(
         // The picture of the design with the surface of the 3D look (ADR 0130).
         let e = emb_render::picture::Embroidery::of_design(design, stitches, spans_of(plan), ground.clone());
         data.set_picture(&e, &sheet_look(design, c.fabrics, false));
-        let mut pages = vec![sheet::approval(&data, profile.paper)];
+        let mut pages = sheet::approval(&data, profile.paper);
         if profile.approval_product
             && let Some(page) = product_page(design, plan, c.machines, &data, profile.paper)
         {
@@ -635,7 +635,7 @@ impl AppState {
             return;
         };
         let path = path.with_extension("svg");
-        self.message = match std::fs::write(&path, self.design_svg()) {
+        self.message = match emb_geom::file::write(&path, self.design_svg()) {
             Ok(()) => format!("Exported {}", path.display()),
             Err(e) => format!("{}: {e}", path.display()),
         };
@@ -820,7 +820,7 @@ impl AppState {
         let paper = self.settings.output.paper;
         if approval {
             self.sheet_picture(&mut data);
-            let mut pages = vec![sheet::approval(&data, paper)];
+            let mut pages = sheet::approval(&data, paper);
             if self.settings.output.approval_product
                 && let Some(v) = self.doc.design().product.clone()
             {
@@ -1201,7 +1201,7 @@ fn preview_window(ctx: &egui::Context, st: &mut AppState) {
                         .save_file()
                     {
                         let pdf = emb_render::pdf::write(&pages, &st.doc.design().name);
-                        st.message = match std::fs::write(&path, pdf) {
+                        st.message = match emb_geom::file::write(&path, pdf) {
                             Ok(()) => crate::i18n::fill("Saved {}", &[&path.display()]),
                             Err(e) => crate::i18n::fill("Not saved: {}", &[&e]),
                         };

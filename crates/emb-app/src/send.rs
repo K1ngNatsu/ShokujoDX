@@ -324,11 +324,23 @@ impl AppState {
                     name = format!("{} ({k}).{ext}", file_name(&stem));
                     k += 1;
                 }
-                // A library design has no pins: the needles of the open
-                // design's machine.
+                // The needles that a TBF or U01 file has, else the needles
+                // of the open design's machine.
                 let needles = machine.as_ref().and_then(|m| {
                     let setup = self.settings.needles.get(&m.id);
-                    emb_model::needles::plan_for(&emb_model::Design::new(""), &s, m, setup)
+                    let count = emb_model::NeedleSetup::count_for(setup, m);
+                    let from = p
+                        .extension()
+                        .map(|e| e.to_string_lossy().to_lowercase())
+                        .unwrap_or_default();
+                    let of_file = (matches!(from.as_str(), "tbf" | "u01"))
+                        .then(|| std::fs::read(p).ok())
+                        .flatten()
+                        .map(|b| emb_formats::read_needles(&from, &b));
+                    of_file
+                        .and_then(|n| emb_model::needles::needles_of_file(&s, &n, &s))
+                        .and_then(|blocks| emb_model::NeedlePlan::of_blocks(blocks, count))
+                        .or_else(|| emb_model::needles::plan_for(&emb_model::Design::new(""), &s, m, setup))
                 });
                 SendFile::of(&s, &name, &ext, machine.as_ref(), needles.as_ref())
             })

@@ -111,6 +111,74 @@ impl Page {
     }
 }
 
+/// Lines on pages: a line that has no place on the page goes on the next
+/// page, under its head (the review of 2026-12-21: long notes went over the
+/// edge of the paper).
+pub(crate) struct Flow<'a> {
+    pages: Vec<Page>,
+    pub page: Page,
+    /// The place of the next line (its baseline), in mm.
+    pub y: f64,
+    /// The last baseline on a page, from the bottom edge.
+    foot_mm: f64,
+    paper: Paper,
+    /// Draws the head of a next page and returns the place of its first line.
+    head: &'a dyn Fn(&mut Page) -> f64,
+}
+
+impl<'a> Flow<'a> {
+    /// Goes on at `y` of `page`, after the pages `pages`.
+    pub fn new(
+        pages: Vec<Page>,
+        page: Page,
+        y: f64,
+        foot_mm: f64,
+        paper: Paper,
+        head: &'a dyn Fn(&mut Page) -> f64,
+    ) -> Flow<'a> {
+        Flow {
+            pages,
+            page,
+            y,
+            foot_mm,
+            paper,
+            head,
+        }
+    }
+
+    /// The height from the next line to the last one of the page.
+    pub fn left(&self) -> f64 {
+        self.page.height_mm - self.foot_mm - self.y
+    }
+
+    /// Starts a page if a part `height` mm high has no place under the
+    /// next line. A part higher than a page starts where it is.
+    pub fn room(&mut self, height: f64) {
+        if self.left() < height {
+            let full = self.page.height_mm - self.foot_mm;
+            let mut page = Page::new(self.paper);
+            let y = (self.head)(&mut page);
+            if height <= full - y || self.left() < 0.0 {
+                self.pages.push(std::mem::replace(&mut self.page, page));
+                self.y = y;
+            }
+        }
+    }
+
+    /// The place of a line, and `step` mm down to the next one.
+    pub fn line(&mut self, step: f64) -> f64 {
+        self.room(0.0);
+        let y = self.y;
+        self.y += step;
+        y
+    }
+
+    pub fn done(mut self) -> Vec<Page> {
+        self.pages.push(self.page);
+        self.pages
+    }
+}
+
 /// True for a character of Chinese, Japanese or Korean writing, and for
 /// the full-width forms: it is as wide as it is high, and a line can
 /// break before or after it. The PDF shows it in its own font.

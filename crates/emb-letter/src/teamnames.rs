@@ -31,6 +31,7 @@ pub fn row_design(
         let mut n = (*l).clone();
         n.retarget_edits(value);
         n.text = value.to_string();
+        n.height_mm = col.full_height(n.height_mm);
         relayout(&mut n, f.source());
         if let Some(max) = col.max_width_mm
             && let Some(w) = n
@@ -159,11 +160,13 @@ mod tests {
                     object: a,
                     title: "Name".into(),
                     max_width_mm: Some(60.0),
+                    shown_height_mm: None,
                 },
                 TeamColumn {
                     object: b,
                     title: "Number".into(),
                     max_width_mm: None,
+                    shown_height_mm: None,
                 },
             ],
             rows: vec![],

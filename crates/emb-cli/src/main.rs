@@ -659,12 +659,12 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     match rest.as_slice() {
         ["convert", input, output] => {
-            let (s, warnings) = stitches(&read_fabric(input, &out.fabric)?, machine)?;
+            let input = read_fabric(input, &out.fabric)?;
+            let (s, warnings) = stitches(&input, machine)?;
             for w in warnings {
                 eprintln!("warning: {w}");
             }
-            let catalog = emb_model::MachineCatalog::builtin();
-            emb_cli::write_output_for(&s, Path::new(output), machine.and_then(|m| catalog.get(m)))?;
+            emb_cli::write_output_for(&input, &s, Path::new(output), machine)?;
             println!(
                 "wrote {output}: {} stitches, {} colors",
                 s.stitch_count(),
@@ -1007,8 +1007,7 @@ fn run(args: &[String]) -> Result<(), String> {
             let s = emb_cli::file_stitches(&input)?;
             let opts = emb_cli::file_check_options(&input, machine)?;
             let (fixed, n) = emb_art::file_check::fix(&s, &opts, fixes);
-            let catalog = emb_model::MachineCatalog::builtin();
-            emb_cli::write_output_for(&fixed, Path::new(output), machine.and_then(|m| catalog.get(m)))?;
+            emb_cli::write_output_for(&input, &fixed, Path::new(output), machine)?;
             println!(
                 "wrote {output}: {} color changes joined, {} short stitches removed, {} long stitches split, {} long jumps trimmed, {} lock stitches added",
                 n.joined, n.removed, n.split, n.trimmed, n.locked
@@ -1159,7 +1158,7 @@ fn run(args: &[String]) -> Result<(), String> {
             if let Some(f) = &sheet {
                 let name = match &input {
                     emb_cli::Input::Design(d) => d.name.clone(),
-                    emb_cli::Input::Stitches(_) => "design".into(),
+                    emb_cli::Input::Stitches(..) => "design".into(),
                 };
                 let mut data = emb_render::sheet::SheetData::from_stitches(&name, &s);
                 data.date = chrono::Local::now().format("%Y-%m-%d").to_string();
@@ -1168,8 +1167,8 @@ fn run(args: &[String]) -> Result<(), String> {
                     data.order = d.order.clone();
                     data.background = d.background;
                 }
-                let page = emb_render::sheet::quote_sheet(&data, &q, &quote.currency, out.paper);
-                std::fs::write(f, emb_render::pdf::write(&[page], &format!("{name} quote")))
+                let pages = emb_render::sheet::quote_sheet(&data, &q, &quote.currency, out.paper);
+                std::fs::write(f, emb_render::pdf::write(&pages, &format!("{name} quote")))
                     .map_err(|e| format!("{}: {e}", f.display()))?;
                 println!("wrote {}", f.display());
             }

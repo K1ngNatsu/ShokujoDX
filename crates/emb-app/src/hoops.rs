@@ -351,7 +351,7 @@ impl AppState {
             return;
         };
         let n = pages.len();
-        match std::fs::write(&p, emb_render::pdf::write(&pages, &title)) {
+        match emb_geom::file::write(&p, emb_render::pdf::write(&pages, &title)) {
             Ok(()) => {
                 self.message = crate::i18n::fill(
                     "Hoop template written to {} ({} sheet{}). Print it at 100 %.",

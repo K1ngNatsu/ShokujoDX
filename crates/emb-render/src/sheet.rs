@@ -16,7 +16,7 @@ use emb_geom::{BBox, Point, text, units};
 use emb_model::Rgb;
 
 use crate::Segment;
-use crate::page::{Op, Page, Paper, fit_segments, wrap};
+use crate::page::{Flow, Op, Page, Paper, fit_segments, wrap};
 
 const MARGIN: f64 = 15.0;
 const BLACK: Rgb = Rgb(0, 0, 0);
@@ -732,17 +732,31 @@ fn rows(p: &mut Page, x: f64, mut y: f64, rows: &[(&str, String)]) -> f64 {
     y
 }
 
-fn notes(p: &mut Page, notes: &str, y: f64, chars: usize) -> f64 {
-    if notes.trim().is_empty() {
-        return y;
+/// A list with a heading; its lines go on the next page where they have no
+/// place. `items`: the lines of each item (the ones after the first are a
+/// little to the right).
+fn list(f: &mut Flow, title: String, items: impl IntoIterator<Item = Vec<String>>) {
+    f.room(5.5);
+    let y = f.line(5.5);
+    f.page.text(MARGIN, y, 10.0, true, title);
+    for lines in items {
+        for (k, line) in lines.into_iter().enumerate() {
+            let y = f.line(4.8);
+            f.page
+                .text(MARGIN + if k == 0 { 0.0 } else { 4.0 }, y, 9.5, false, line);
+        }
     }
-    p.text(MARGIN, y, 10.0, true, text::tr("Notes"));
-    let mut y = y + 5.5;
-    for line in wrap(notes, chars) {
-        p.text(MARGIN, y, 9.5, false, line);
-        y += 4.8;
+}
+
+/// The notes of the design.
+fn notes(f: &mut Flow, notes: &str, chars: usize) {
+    if !notes.trim().is_empty() {
+        list(
+            f,
+            text::tr("Notes").into(),
+            wrap(notes, chars).into_iter().map(|l| vec![l]),
+        );
     }
-    y
 }
 
 /// The height of [`needle_list`] in mm.
@@ -761,10 +775,13 @@ fn needle_list_height(d: &SheetData) -> f64 {
 /// The needles of a multi-needle machine (ADR 0063): the thread for each
 /// needle at the start (two columns), the needle sequence, and the thread
 /// changes.
-fn needle_list(p: &mut Page, d: &SheetData, y: f64) -> f64 {
+fn needle_list(f: &mut Flow, d: &SheetData) {
     if d.needles.is_empty() {
-        return y;
+        return;
     }
+    // The needles stay together (15 at most).
+    f.room(8.5 + 5.5 * d.needles.len().div_ceil(2) as f64 + 9.6);
+    let (p, y) = (&mut f.page, f.y);
     p.text(MARGIN, y, 10.0, true, text::tr("Needles at the start"));
     let mut y = y + 5.5;
     let col_w = (p.width_mm - 2.0 * MARGIN) / 2.0;
@@ -798,91 +815,73 @@ fn needle_list(p: &mut Page, d: &SheetData, y: f64) -> f64 {
         8.5,
         text::tr("Type this sequence on the machine for DST, TAP and EXP files. TBF and U01 files have the needles."),
     );
-    y += 4.8;
+    f.y = y + 4.8;
     if !d.thread_changes.is_empty() {
-        y += 1.0;
-        p.text(MARGIN, y, 10.0, true, text::tr("Thread changes (*)"));
-        y += 5.5;
-        for s in &d.thread_changes {
-            p.text(MARGIN, y, 9.5, false, s.chars().take(110).collect::<String>());
-            y += 4.8;
-        }
+        f.y += 1.0;
+        list(
+            f,
+            text::tr("Thread changes (*)").into(),
+            d.thread_changes.iter().map(|s| vec![s.chars().take(110).collect()]),
+        );
     }
-    y + 3.0
+    f.y += 3.0;
 }
 
-/// The list of stops with what to do at each. Returns the y under it.
-fn stop_list(p: &mut Page, stops: &[String], y: f64) -> f64 {
-    if stops.is_empty() {
-        return y;
+/// The list of stops with what to do at each.
+fn stop_list(f: &mut Flow, stops: &[String]) {
+    numbered(f, text::tr("Stops"), stops);
+}
+
+/// A list with a number before each item.
+fn numbered(f: &mut Flow, title: &str, items: &[String]) {
+    if !items.is_empty() {
+        let lines = items
+            .iter()
+            .enumerate()
+            .map(|(i, s)| wrap(&format!("{}. {s}", i + 1), 100));
+        list(f, title.into(), lines);
+        f.y += 3.0;
     }
-    p.text(MARGIN, y, 10.0, true, text::tr("Stops"));
-    let mut y = y + 5.5;
-    for (i, s) in stops.iter().enumerate() {
-        for (k, line) in wrap(&format!("{}. {s}", i + 1), 100).into_iter().enumerate() {
-            p.text(MARGIN + if k == 0 { 0.0 } else { 4.0 }, y, 9.5, false, line);
-            y += 4.8;
-        }
-    }
-    y + 3.0
 }
 
 /// The threads to buy for the order.
-fn buy_list(p: &mut Page, lines: &[String], y: f64) -> f64 {
-    if lines.is_empty() {
-        return y;
+fn buy_list(f: &mut Flow, lines: &[String]) {
+    if !lines.is_empty() {
+        list(f, text::tr("Threads to buy").into(), lines.iter().map(|l| wrap(l, 100)));
+        f.y += 3.0;
     }
-    p.text(MARGIN, y, 10.0, true, text::tr("Threads to buy"));
-    let mut y = y + 5.5;
-    for l in lines {
-        for (k, line) in wrap(l, 100).into_iter().enumerate() {
-            p.text(MARGIN + if k == 0 { 0.0 } else { 4.0 }, y, 9.5, false, line);
-            y += 4.8;
-        }
-    }
-    y + 3.0
 }
 
 /// The order of work, when the design has more than one process.
-fn step_list(p: &mut Page, steps: &[String], y: f64) -> f64 {
-    if steps.is_empty() {
-        return y;
-    }
-    p.text(MARGIN, y, 10.0, true, text::tr("Order of work"));
-    let mut y = y + 5.5;
-    for (i, s) in steps.iter().enumerate() {
-        for (k, line) in wrap(&format!("{}. {s}", i + 1), 100).into_iter().enumerate() {
-            p.text(MARGIN + if k == 0 { 0.0 } else { 4.0 }, y, 9.5, false, line);
-            y += 4.8;
-        }
-    }
-    y + 3.0
+fn step_list(f: &mut Flow, steps: &[String]) {
+    numbered(f, text::tr("Order of work"), steps);
 }
 
 /// The rhinestones of the design: each kind of stone and its number.
-fn stone_list(p: &mut Page, counts: &[(String, Rgb, usize)], y: f64) -> f64 {
+fn stone_list(f: &mut Flow, counts: &[(String, Rgb, usize)]) {
     if counts.is_empty() {
-        return y;
+        return;
     }
     let total: usize = counts.iter().map(|c| c.2).sum();
-    p.text(
+    f.room(5.5);
+    let y = f.line(5.5);
+    f.page.text(
         MARGIN,
         y,
         10.0,
         true,
         text::fill("Rhinestones ({}, not sewn: use the template)", &[&total]),
     );
-    let mut y = y + 5.5;
     for (label, color, n) in counts {
-        p.ops.push(Op::Rect {
+        let y = f.line(4.8);
+        f.page.ops.push(Op::Rect {
             rect: BBox::new(Point::new(MARGIN, y - 3.4), Point::new(MARGIN + 4.0, y + 0.6)),
             fill: Some(*color),
             stroke: Some((0.15, BLACK)),
         });
-        p.text(MARGIN + 7.0, y, 9.5, false, format!("{label}: {n}"));
-        y += 4.8;
+        f.page.text(MARGIN + 7.0, y, 9.5, false, format!("{label}: {n}"));
     }
-    y + 3.0
+    f.y += 3.0;
 }
 
 /// The production worksheet: one page, and more pages if the color table
@@ -1054,13 +1053,15 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
         pages.push(std::mem::replace(&mut p, Page::new(paper)));
         y = header(&mut p, d, text::tr("Production worksheet (continued)")) + 4.0;
     }
-    let y = needle_list(&mut p, d, y);
-    let y = stop_list(&mut p, &d.stop_notes, y);
-    let y = buy_list(&mut p, &d.to_buy, y);
-    let y = stone_list(&mut p, &d.stone_counts, y);
-    let y = step_list(&mut p, &d.process_steps, y);
-    notes(&mut p, &notes_text, y, 95);
-    pages.push(p);
+    let head = |p: &mut Page| header(p, d, text::tr("Production worksheet (continued)")) + 4.0;
+    let mut f = Flow::new(pages, p, y, MARGIN, paper, &head);
+    needle_list(&mut f, d);
+    stop_list(&mut f, &d.stop_notes);
+    buy_list(&mut f, &d.to_buy);
+    stone_list(&mut f, &d.stone_counts);
+    step_list(&mut f, &d.process_steps);
+    notes(&mut f, &notes_text, 95);
+    let mut pages = f.done();
     let n = pages.len();
     if n > 1 {
         for (i, pg) in pages.iter_mut().enumerate() {
@@ -1077,7 +1078,7 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
 }
 
 /// The approval sheet: one page.
-pub fn approval(d: &SheetData, paper: Paper) -> Page {
+pub fn approval(d: &SheetData, paper: Paper) -> Vec<Page> {
     let mut p = Page::new(paper);
     let w = p.width_mm;
     let top = header(&mut p, d, text::tr("Design approval"));
@@ -1085,11 +1086,15 @@ pub fn approval(d: &SheetData, paper: Paper) -> Page {
     let mut y = picture(&mut p, d, pic, true) + 10.0;
     p.text(MARGIN, y, 10.0, true, text::tr("Colors"));
     y += 6.0;
+    // All of it stays over the lines to sign, and goes on the next page.
+    let head = |p: &mut Page| header(p, d, text::tr("Design approval (continued)")) + 4.0;
+    let mut f = Flow::new(Vec::new(), p, y, MARGIN + 14.0, paper, &head);
     let col_w = (w - 2.0 * MARGIN) / 2.0;
     for (i, c) in d.colors.iter().enumerate() {
+        // Two colors on each line.
+        let yy = if i % 2 == 0 { f.line(6.0) } else { f.y - 6.0 };
         let x = MARGIN + col_w * (i % 2) as f64;
-        let yy = y + 6.0 * (i / 2) as f64;
-        p.ops.push(Op::Rect {
+        f.page.ops.push(Op::Rect {
             rect: BBox::new(Point::new(x, yy - 3.6), Point::new(x + 9.0, yy + 1.0)),
             fill: Some(c.color),
             stroke: Some((0.15, BLACK)),
@@ -1098,22 +1103,26 @@ pub fn approval(d: &SheetData, paper: Paper) -> Page {
         if let Some(code) = &c.code {
             t.push_str(&format!(" ({code})"));
         }
-        p.text(x + 12.0, yy, 9.5, false, t.chars().take(44).collect::<String>());
+        f.page
+            .text(x + 12.0, yy, 9.5, false, t.chars().take(44).collect::<String>());
     }
-    y += 6.0 * d.colors.len().div_ceil(2) as f64 + 6.0;
-    if let Some(f) = &d.fabric {
-        p.text(MARGIN, y, 10.0, true, text::tr("Fabric"));
-        p.text(MARGIN + 22.0, y, 10.0, false, f.clone());
-        y += 9.0;
+    f.y += 6.0;
+    if let Some(fabric) = &d.fabric {
+        let y = f.line(9.0);
+        f.page.text(MARGIN, y, 10.0, true, text::tr("Fabric"));
+        f.page.text(MARGIN + 22.0, y, 10.0, false, fabric.clone());
     }
     let mut order = d.order_rows(None);
     if let Some(price) = &d.price {
         order.push((text::tr("Price"), price.clone()));
     }
     if !order.is_empty() {
-        y = rows(&mut p, MARGIN, y, &order) + 3.0;
+        f.room(6.0 * order.len() as f64);
+        f.y = rows(&mut f.page, MARGIN, f.y, &order) + 3.0;
     }
-    notes(&mut p, &d.notes_text(), y, 95);
+    notes(&mut f, &d.notes_text(), 95);
+    let mut pages = f.done();
+    let p = pages.last_mut().expect("one page at least");
 
     // Lines to sign at the bottom.
     let h = p.height_mm;
@@ -1127,7 +1136,7 @@ pub fn approval(d: &SheetData, paper: Paper) -> Page {
     );
     p.gray_text(MARGIN, sy + 4.5, 9.0, text::tr("Approved by"));
     p.gray_text(w - MARGIN - 60.0, sy + 4.5, 9.0, text::tr("Date"));
-    p
+    pages
 }
 
 /// The page of the approval sheet with the design on the product (P16
@@ -1164,9 +1173,9 @@ pub fn product_page(
     p
 }
 
-/// The quote sheet: one page with the picture, the lines of the quote
+/// The quote sheet: a page with the picture, the lines of the quote
 /// `q` (money with the currency text `currency`) and lines to sign.
-pub fn quote_sheet(d: &SheetData, q: &emb_model::quote::Quote, currency: &str, paper: Paper) -> Page {
+pub fn quote_sheet(d: &SheetData, q: &emb_model::quote::Quote, currency: &str, paper: Paper) -> Vec<Page> {
     use crate::page::text_width_mm;
     use emb_model::quote::money_text;
     let mut p = Page::new(paper);
@@ -1233,7 +1242,11 @@ pub fn quote_sheet(d: &SheetData, q: &emb_model::quote::Quote, currency: &str, p
         ),
     );
     y += 10.0;
-    notes(&mut p, &d.notes_text(), y, 95);
+    let head = |p: &mut Page| header(p, d, text::tr("Quote (continued)")) + 4.0;
+    let mut f = Flow::new(Vec::new(), p, y, MARGIN + 14.0, paper, &head);
+    notes(&mut f, &d.notes_text(), 95);
+    let mut pages = f.done();
+    let p = pages.last_mut().expect("one page at least");
 
     let h = p.height_mm;
     let sy = h - MARGIN - 6.0;
@@ -1246,7 +1259,7 @@ pub fn quote_sheet(d: &SheetData, q: &emb_model::quote::Quote, currency: &str, p
     );
     p.gray_text(MARGIN, sy + 4.5, 9.0, text::tr("Accepted by"));
     p.gray_text(w - MARGIN - 60.0, sy + 4.5, 9.0, text::tr("Date"));
-    p
+    pages
 }
 
 /// The design properties as CSV: a header line and one line per design.
@@ -1370,7 +1383,7 @@ mod tests {
                 ..Order::default()
             },
         );
-        let page = quote_sheet(&data(3), &q, "$", Paper::Letter);
+        let page = quote_sheet(&data(3), &q, "$", Paper::Letter).remove(0);
         let t = texts(&page);
         for want in [
             "Quote · 2026-10-21",
@@ -1389,7 +1402,8 @@ mod tests {
             &quote(&PriceList::default(), Piece::default(), &Order::default()),
             "",
             Paper::A4,
-        );
+        )
+        .remove(0);
         assert!(texts(&empty).iter().any(|x| x == "No prices are set."));
     }
 
@@ -1462,7 +1476,7 @@ mod tests {
         });
         units::set_current(units::Units::Inch);
         let pages = production(&d, Paper::Letter);
-        let approval = approval(&d, Paper::Letter);
+        let approval = approval(&d, Paper::Letter).remove(0);
         units::set_current(units::Units::Mm);
         let t = texts(&pages[0]).join(" ");
         for want in [
@@ -1678,7 +1692,7 @@ mod tests {
             .fold(0.0, f64::max);
         assert!(head_y(&pages[0]) > last_file_y, "the table is below the files");
         assert!(head_y(&pages[0]) >= head_y(&base[0]));
-        assert!(texts(&approval(&d, Paper::A4)).iter().any(|x| x == "Towel (terry)"));
+        assert!(texts(&approval(&d, Paper::A4)[0]).iter().any(|x| x == "Towel (terry)"));
         assert!(csv_line(&d).ends_with(",Towel (terry),,,,,,"));
     }
 
@@ -1788,7 +1802,7 @@ mod tests {
 
     #[test]
     fn approval_sheet_and_csv() {
-        let p = approval(&data(3), Paper::A4);
+        let p = approval(&data(3), Paper::A4).remove(0);
         let t = texts(&p);
         assert!(t.iter().any(|x| x == "Approved by"));
         assert!(t.iter().any(|x| x.contains("72.0 × 50.0 mm")));
@@ -1845,7 +1859,7 @@ mod tests {
         let work: Vec<String> = production(&with_buy, Paper::A4).iter().flat_map(texts).collect();
         assert!(work.iter().any(|x| x == "Threads to buy"));
         assert!(work.iter().any(|x| x == "Red (Madeira 1747): 2 spools, not in stock"));
-        let appr = texts(&approval(&d, Paper::A4));
+        let appr = texts(&approval(&d, Paper::A4)[0]);
         for want in [
             "A-1042",
             "Price",
@@ -1890,5 +1904,50 @@ mod tests {
         assert!(texts(&pages[0]).iter().any(|t| t == "rose-patch"));
         let none = production(&data(2), Paper::Letter);
         assert!(!texts(&none[0]).iter().any(|t| t == "rose-patch"));
+    }
+
+    #[test]
+    fn long_notes_stay_on_the_pages() {
+        let d = SheetData {
+            name: "A".into(),
+            notes: (1..=60).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n"),
+            ..Default::default()
+        };
+        for p in production(&d, Paper::A4) {
+            for op in &p.ops {
+                if let Op::Text { at, text, .. } = op {
+                    assert!(at.y <= p.height_mm, "{text:?} at {} mm", at.y);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn many_colors_and_notes_stay_over_the_lines_to_sign() {
+        let mut d = data(60);
+        d.notes = (1..=60).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+        let pages = approval(&d, Paper::Letter);
+        assert!(pages.len() > 1);
+        let all: Vec<String> = pages.iter().flat_map(texts).collect();
+        for want in ["60. Color 59", "line 60", "Approved by"] {
+            assert!(all.iter().any(|t| t.starts_with(want)), "{want}");
+        }
+        let last = pages.last().unwrap();
+        let sign = last
+            .ops
+            .iter()
+            .find_map(|o| match o {
+                Op::Text { at, text, .. } if text == "Approved by" => Some(at.y),
+                _ => None,
+            })
+            .unwrap();
+        for p in &pages {
+            for op in &p.ops {
+                if let Op::Text { at, text, .. } = op {
+                    let signs = text == "Approved by" || text == "Date";
+                    assert!(signs || at.y < sign - 6.0, "{text:?} at {} mm", at.y);
+                }
+            }
+        }
     }
 }

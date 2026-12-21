@@ -206,7 +206,7 @@ impl AppState {
                 let dir = crate::motifs::motifs_dir().ok_or(tr("No folder for motifs."))?;
                 std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
                 let path = dir.join(crate::motifs::file_name(&m.name));
-                std::fs::write(&path, serde_json::to_string_pretty(&m).map_err(|e| e.to_string())?)
+                emb_geom::file::write(&path, serde_json::to_string_pretty(&m).map_err(|e| e.to_string())?)
                     .map_err(|e| e.to_string())?;
                 Ok(path)
             }

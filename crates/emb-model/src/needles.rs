@@ -263,6 +263,53 @@ pub fn block_threads(s: &StitchDesign) -> Vec<Option<&Thread>> {
     (0..s.color_count()).map(|i| s.threads.get(i)).collect()
 }
 
+/// The needles of a machine file (TBF or U01, one for each color block of
+/// `file`) for the blocks of `s`, which are the stitches of that file, also
+/// after a fix that joined blocks. `None`: the file has no needles, or a
+/// block is not a block of the file.
+pub fn needles_of_file(file: &StitchDesign, needles: &[u8], s: &StitchDesign) -> Option<Vec<u8>> {
+    if needles.is_empty() {
+        return None;
+    }
+    let blocks = s.color_count();
+    if blocks == file.color_count() {
+        return (needles.len() >= blocks).then(|| needles[..blocks].to_vec());
+    }
+    block_threads(s)
+        .into_iter()
+        .map(|t| {
+            let id = t?.id;
+            let mut same = file.threads.iter().enumerate().filter(|(_, x)| x.id == id);
+            let (i, _) = same.next()?;
+            if same.next().is_some() {
+                return None;
+            }
+            needles.get(i).copied()
+        })
+        .collect()
+}
+
+impl NeedlePlan {
+    /// The plan with the needles `blocks` as they are, for a machine with
+    /// `count` needles (`None`: not known). `None` if a needle is not one of
+    /// the machine.
+    pub fn of_blocks(blocks: Vec<u8>, count: Option<u8>) -> Option<NeedlePlan> {
+        let most = blocks.iter().copied().max()?;
+        let count = count.unwrap_or(most);
+        if most > count.min(MAX_NEEDLES) || blocks.contains(&0) {
+            return None;
+        }
+        let start = (1..=count).map(|n| blocks.iter().position(|b| *b == n)).collect();
+        Some(NeedlePlan {
+            count,
+            blocks,
+            changes: Vec::new(),
+            start,
+            loads: Vec::new(),
+        })
+    }
+}
+
 /// The needle plan of `design` with the stitches `s` for `machine`, or
 /// `None` if the machine has one needle or nothing sews.
 pub fn plan_for(

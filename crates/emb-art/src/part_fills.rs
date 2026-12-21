@@ -965,9 +965,36 @@ pub(crate) fn fill_items(s: &StitchDesign, parts: &[Part], g: &FillGroup, items:
     let mut records: Vec<Vec<Range<usize>>> = vec![Vec::new(); areas.len()];
     let mut under_pts: Vec<Vec<(Range<usize>, Vec<Point>)>> = vec![Vec::new(); areas.len()];
     for m in &g.members {
-        let k = m.rows.first().map_or(0, |r| area_of(r[0].midpoint(r[r.len() - 1])));
-        records[k].extend(m.records.iter().cloned());
-        under_pts[k].extend(m.under.iter().cloned());
+        let mut of_rows: Vec<usize> = m.rows.iter().map(|r| area_of(r[0].midpoint(r[r.len() - 1]))).collect();
+        let first = of_rows.first().copied().unwrap_or(0);
+        of_rows.dedup();
+        if of_rows.len() <= 1 {
+            records[first].extend(m.records.iter().cloned());
+            under_pts[first].extend(m.under.iter().cloned());
+            continue;
+        }
+        // The rows of one part are in more areas (a stitch goes from one to
+        // the next with no trim): each area gets its stitches.
+        for r in &m.records {
+            let mut from = r.start;
+            let mut now: Option<usize> = None;
+            for i in r
+                .clone()
+                .filter(|&i| s.records[i].kind == emb_model::StitchKind::Stitch)
+            {
+                let k = area_of(s.records[i].pos);
+                if let Some(was) = now.filter(|&was| was != k) {
+                    records[was].push(from..i);
+                    from = i;
+                }
+                now = Some(k);
+            }
+            records[now.unwrap_or(first)].push(from..r.end);
+        }
+        for (r, pts) in &m.under {
+            let k = pts.get(pts.len() / 2).map_or(first, |p| area_of(*p));
+            under_pts[k].push((r.clone(), pts.clone()));
+        }
     }
     for &t in &g.travel {
         let pts = points_of(s, &parts[t].records);
@@ -1207,5 +1234,32 @@ mod tests {
             })
             .collect();
         assert_eq!(angles, vec![45.0, -45.0], "{made:?}");
+    }
+
+    #[test]
+    fn two_areas_joined_by_a_short_stitch_are_two_fills() {
+        let mut pts = Vec::new();
+        let mut left = true;
+        for y0 in [0.0, 12.0] {
+            for k in 0..=25 {
+                let y = y0 + 0.4 * f64::from(k);
+                let mut xs = [0.0, 2.5, 5.0, 7.5, 10.0];
+                if !left {
+                    xs.reverse();
+                }
+                pts.extend(xs.map(|x| Point::new(x, y)));
+                left = !left;
+            }
+        }
+        let s = design(&pts);
+        let made = objects(&s, &parts(&s));
+        let area: f64 = made
+            .iter()
+            .filter_map(|m| match &m.kind {
+                ObjectKind::Fill { outer, holes, .. } => Some(area_of(outer, holes)),
+                _ => None,
+            })
+            .sum();
+        assert!(area > 180.0, "about 200 mm² is sewn, the fills have {area}");
     }
 }

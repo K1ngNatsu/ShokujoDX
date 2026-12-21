@@ -96,9 +96,19 @@ pub fn knocked_out(l: &Lettering) -> Option<Lettering> {
         .letters
         .iter()
         .filter_map(|letter| {
-            let parts: Vec<ObjectKind> = letter.parts.iter().flat_map(|p| cut_part(p, &cut)).collect();
+            // One part can become no part or more parts: each keeps the
+            // tuning of the part that it comes from.
+            let (mut parts, mut tuning) = (Vec::new(), Vec::new());
+            for (k, p) in letter.parts.iter().enumerate() {
+                let rest = cut_part(p, &cut);
+                if let Some(t) = letter.tuning.get(k) {
+                    tuning.extend(rest.iter().map(|_| t.clone()));
+                }
+                parts.extend(rest);
+            }
             (!parts.is_empty()).then(|| Letter {
                 parts,
+                tuning,
                 ..letter.clone()
             })
         })

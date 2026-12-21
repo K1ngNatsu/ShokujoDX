@@ -419,7 +419,7 @@ impl AppState {
         let pic = self
             .decoration_picture()
             .ok_or(tr("Choose a product first (Design > Product)."))?;
-        std::fs::write(path, pic.png()).map_err(|e| format!("{}: {e}", path.display()))
+        emb_geom::file::write(path, pic.png()).map_err(|e| format!("{}: {e}", path.display()))
     }
 
     pub fn save_decoration_dialog(&mut self) {

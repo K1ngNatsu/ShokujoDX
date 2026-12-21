@@ -19,6 +19,23 @@ pub struct TeamColumn {
     /// (mm). `None`: no limit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_width_mm: Option<f64>,
+    /// Show made the text smaller for `max_width_mm`: the height of the
+    /// lettering object without that, and the height that it has now (mm).
+    /// The other rows start from the first one. A height that the user
+    /// gives the object after that is the new height for all rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown_height_mm: Option<(f64, f64)>,
+}
+
+impl TeamColumn {
+    /// The height of the text of the column with no limit of the width,
+    /// for a lettering object that is `now` mm high.
+    pub fn full_height(&self, now: f64) -> f64 {
+        match self.shown_height_mm {
+            Some((full, shown)) if (shown - now).abs() < 1e-9 && full >= now && full.is_finite() => full,
+            _ => now,
+        }
+    }
 }
 
 /// One row: a value for each column, and how many to sew.
@@ -118,11 +135,13 @@ mod tests {
                     object: ObjectId(1),
                     title: "Name".into(),
                     max_width_mm: None,
+                    shown_height_mm: None,
                 },
                 TeamColumn {
                     object: ObjectId(2),
                     title: "Number".into(),
                     max_width_mm: None,
+                    shown_height_mm: None,
                 },
             ],
             rows: vec![],

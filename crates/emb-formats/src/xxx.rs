@@ -38,12 +38,28 @@ pub fn write(design: &StitchDesign) -> Vec<u8> {
         bottom = bottom.max(y);
     }
     let last = recs.last().map_or((0, 0), |r| (r.1, r.2));
+    // A stop has the code of a color change, so the block after it needs a
+    // color of its own in the list: the color of before again.
+    let mut colors: Vec<Rgb> = Vec::new();
+    let mut thread = 0;
+    let color = |i: usize| design.threads.get(i).map(|t| t.color);
+    colors.extend(color(0));
+    for &(kind, _, _) in &recs {
+        match kind {
+            Low::ColorChange => thread += 1,
+            Low::Stop => {}
+            _ => continue,
+        }
+        colors.extend(color(thread));
+    }
+    // The threads that sew nothing stay in the list.
+    colors.extend(design.threads.iter().skip(thread + 1).map(|t| t.color));
 
     let mut out = Vec::new();
     zeros(&mut out, 0x17);
     u32le(&mut out, recs.len() as i32 - 1);
     zeros(&mut out, 0x0c);
-    u32le(&mut out, design.threads.len() as i32);
+    u32le(&mut out, colors.len() as i32);
     u16le(&mut out, 0);
     u16le(&mut out, right - left);
     u16le(&mut out, bottom - top);
@@ -85,10 +101,10 @@ pub fn write(design: &StitchDesign) -> Vec<u8> {
     out.extend([0x7f, 0x7f, 0x02, 0x14]);
 
     out.extend([0, 0]);
-    for t in &design.threads {
-        out.extend([0, t.color.0, t.color.1, t.color.2]);
+    for c in &colors {
+        out.extend([0, c.0, c.1, c.2]);
     }
-    for _ in design.threads.len()..21 {
+    for _ in colors.len()..21 {
         u32le(&mut out, 0);
     }
     u32le(&mut out, 0xffff_ff00_u32 as i32);
@@ -175,5 +191,25 @@ mod tests {
             back.threads.iter().map(|t| t.color).collect::<Vec<_>>(),
             [Rgb(200, 30, 40), Rgb(10, 20, 250)]
         );
+    }
+
+    // crates/emb-formats/src/xxx.rs, mod tests
+    #[test]
+    fn a_stop_keeps_the_colors_of_the_blocks() {
+        let mut d = sample();
+        let stop = emb_model::StitchRecord::new(emb_geom::Point::new(0.0, -5.0), StitchKind::Stop);
+        d.records.insert(4, stop);
+        let back = read(&write(&d));
+        let at = back
+            .records
+            .iter()
+            .position(|r| r.kind == StitchKind::Stitch && r.pos == emb_geom::Point::new(10.0, 10.0))
+            .unwrap();
+        let block = back.records[..at]
+            .iter()
+            .filter(|r| r.kind == StitchKind::ColorChange)
+            .count();
+        // Today: block 2 of a list of 2 threads -> None.
+        assert_eq!(back.threads.get(block).map(|t| t.color), Some(Rgb(10, 20, 250)));
     }
 }

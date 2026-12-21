@@ -355,9 +355,9 @@ impl AppState {
             rows,
             warnings: views.iter().flat_map(|v| v.out.warnings.clone()).collect(),
         };
-        let pdf = emb_render::pdf::write(&[emb_render::hooping_sheet::overview(&sheet, profile.paper)], name);
+        let pdf = emb_render::pdf::write(&emb_render::hooping_sheet::overview(&sheet, profile.paper), name);
         let p = folder.join(format!("{name} hoopings.pdf"));
-        std::fs::write(&p, pdf).map_err(|e| format!("{}: {e}", p.display()))?;
+        emb_geom::file::write(&p, pdf).map_err(|e| format!("{}: {e}", p.display()))?;
         written.push(p);
         Ok(written)
     }

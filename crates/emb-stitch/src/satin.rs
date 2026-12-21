@@ -1035,7 +1035,10 @@ pub(crate) fn satin_with(
     let mut col = Column::new(g)?;
     let (s, e) = (col.start(), col.end());
     let (ms, me) = (s.0.midpoint(s.1), e.0.midpoint(e.1));
+    // A ring starts and ends at one place: rounding does not choose its way.
+    let ring = s.0.distance(e.0) < 1e-6 && s.1.distance(e.1) < 1e-6;
     let reverse = match exit {
+        _ if ring => false,
         Some(x) => x.distance(ms) < x.distance(me),
         None => entry.distance(me) < entry.distance(ms),
     };
@@ -1206,11 +1209,13 @@ pub fn pairs_cross(a: (Point, Point), b: (Point, Point)) -> bool {
 
 /// The path from its end to its start, flattened.
 fn reverse_path(path: &Path) -> Path {
-    let mut pts: Vec<Point> = path
-        .flatten(FLATTEN_TOL_MM)
-        .into_iter()
-        .flat_map(|l| l.points)
-        .collect();
+    let mut pts: Vec<Point> = Vec::new();
+    for l in path.flatten(FLATTEN_TOL_MM) {
+        let start = l.points.first().copied().filter(|_| l.closed);
+        pts.extend(l.points);
+        // A closed rail also has its closing side (the review of 2026-12-21).
+        pts.extend(start.filter(|s| pts.last() != Some(s)));
+    }
     pts.reverse();
     let mut it = pts.into_iter();
     let Some(first) = it.next() else { return Path::new() };

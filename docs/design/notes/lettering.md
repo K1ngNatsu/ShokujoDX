@@ -44,3 +44,4 @@ This file has the notes of one area of the project. Lettering objects: the Lette
 ## Monograms and envelopes
 
 - The oval envelope uses the middle `envelope::OVAL_ARC` of an ellipse (no vertical ends), and the oval and diamond monogram styles make the text smaller so that the middle initial is `MonogramSpec::height_mm` high (`monogram::fit_envelope`, ADR 0164).
+- Team names (`emb_letter::teamnames`): a name over the width limit is made smaller from the full height of its column (`TeamColumn::shown_height_mm`, `full_height`), so a short name after a long one has the full height again.

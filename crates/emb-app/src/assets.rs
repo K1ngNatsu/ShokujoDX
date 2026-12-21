@@ -211,7 +211,7 @@ impl AppState {
             };
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
             let to = dir.join(file);
-            std::fs::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
+            emb_geom::file::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
             n += 1;
         }
         self.reload_assets(kind);
@@ -317,7 +317,7 @@ impl AppState {
         else {
             return;
         };
-        match std::fs::write(&p, crate::share::zip(&files)) {
+        match emb_geom::file::write(&p, crate::share::zip(&files)) {
             Ok(()) => self.message = crate::i18n::fill("Wrote {} ({} files)", &[&(p.display()), &(files.len())]),
             Err(e) => {
                 self.notice = Some(Notice {
@@ -463,8 +463,8 @@ mod tests {
             match k {
                 AssetKind::Motifs => std::fs::write(d.join("leaf.embmotif"), "{}").unwrap(),
                 AssetKind::Charts => std::fs::write(d.join("mine.gpl"), "GIMP Palette\n0 0 0 Black\n").unwrap(),
-                AssetKind::Hoops => std::fs::write(
-                    d.join("hoops.toml"),
+                AssetKind::Hoops => emb_geom::file::write(
+                    &d.join("hoops.toml"),
                     "[[hoop]]\nid = \"my_150\"\nname = \"My 150\"\nshape = \"rectangle\"\nwidth_mm = 150.0\nheight_mm = 150.0\n",
                 )
                 .unwrap(),

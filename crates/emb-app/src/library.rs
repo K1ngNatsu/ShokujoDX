@@ -361,7 +361,7 @@ impl AppState {
             return;
         };
         let text = emb_library::csv::design_list(&self.library.index, &self.library.shown());
-        self.message = match std::fs::write(&path, text) {
+        self.message = match emb_geom::file::write(&path, text) {
             Ok(()) => crate::i18n::fill("Wrote {}", &[&path.display()]),
             Err(e) => crate::i18n::fill("Cannot write {}: {}", &[&path.display(), &e]),
         };
@@ -450,7 +450,7 @@ pub fn write_catalog(
         .collect();
     let pages = emb_library::catalog::pages(title, &items, paper);
     let pdf = emb_render::pdf::write(&pages, title);
-    std::fs::write(path, pdf).map_err(|e| format!("{}: {e}", path.display()))
+    emb_geom::file::write(path, pdf).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Opens the folder of `path` in the file manager, with the file selected

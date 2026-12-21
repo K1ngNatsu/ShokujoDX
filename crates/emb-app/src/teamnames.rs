@@ -87,6 +87,7 @@ impl AppState {
             object: id,
             title: title.into(),
             max_width_mm: None,
+            shown_height_mm: None,
         });
         tn.fit_rows();
         self.set_team_names(tn, None);
@@ -210,11 +211,19 @@ impl AppState {
         };
         let rd = emb_letter::teamnames::row_design(&d, &tn, &filled, &mut self.fonts_fn())?;
         self.doc.edit(tr("Show name"), |dd| {
-            for c in &tn.columns {
+            let mut tn = tn;
+            for c in &mut tn.columns {
                 if let (Some(o), Some(n)) = (rd.object(c.object), dd.object_mut(c.object)) {
+                    // The text of a long name is smaller: the other names
+                    // start from the height of before.
+                    if let (ObjectKind::Lettering(old), ObjectKind::Lettering(new)) = (&n.kind, &o.kind) {
+                        let full = c.full_height(old.height_mm);
+                        c.shown_height_mm = (new.height_mm < full).then_some((full, new.height_mm));
+                    }
                     n.kind = o.kind.clone();
                 }
             }
+            dd.team_names = Some(tn);
         });
         Ok(())
     }
@@ -542,5 +551,22 @@ mod tests {
             20,
             "drawing changes nothing"
         );
+    }
+
+    #[test]
+    fn show_of_a_long_name_does_not_shrink_the_next_names() {
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        team(&mut st);
+        let mut tn = st.doc.design().team_names.clone().unwrap();
+        tn.columns[0].max_width_mm = Some(30.0);
+        tn.rows[0].values[0] = "Maximiliana Longname".into();
+        tn.rows[1].values[0] = "Al".into();
+        st.set_team_names(tn, None);
+        st.team_show_row(0).unwrap();
+        st.team_show_row(1).unwrap();
+        let ObjectKind::Lettering(l) = &st.doc.design().objects()[0].kind else {
+            panic!()
+        };
+        assert!((l.height_mm - 12.0).abs() < 1e-9, "{}", l.height_mm); // fails
     }
 }

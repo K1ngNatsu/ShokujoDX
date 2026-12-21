@@ -1094,7 +1094,7 @@ fn open_design(s: &mut Session, a: &Args) -> Result<Out, String> {
     let path = PathBuf::from(a.need_text("path")?);
     let d = match read_input(&path)? {
         Input::Design(d) => *d,
-        Input::Stitches(st) => emb_model::design_from_stitches(&st, &crate::stem(&path)),
+        Input::Stitches(st, n) => crate::design_of_file(&st, &n, &crate::stem(&path)),
     };
     let is_project = path
         .extension()
@@ -1744,8 +1744,7 @@ fn fix_machine_file(_: &mut Session, a: &Args) -> Result<Out, String> {
     };
     let (fixed, n) = emb_art::file_check::fix(&st, &opts, which);
     let out_path = a.need_text("out")?;
-    let catalog = MachineCatalog::builtin();
-    crate::write_output_for(&fixed, Path::new(out_path), machine.and_then(|m| catalog.get(m)))?;
+    crate::write_output_for(&input, &fixed, Path::new(out_path), machine)?;
     out(json!({
         "file": out_path,
         "joined": n.joined,

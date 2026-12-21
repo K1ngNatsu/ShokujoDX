@@ -67,7 +67,35 @@ fn output_with_a_fabric() {
 
 #[test]
 fn fabric_on_a_machine_file_is_an_error() {
-    let mut i = Input::Stitches(emb_model::StitchDesign::default());
+    let mut i = Input::Stitches(emb_model::StitchDesign::default(), Vec::new());
     assert!(set_fabric(&mut i, "towel").is_err());
     assert!(emb_cli::fabric_list().contains("towel"));
+}
+
+#[test]
+fn convert_writes_the_needles_of_the_design() {
+    let mut d = corpus::build("two-color-patch").unwrap();
+    d.machine = Some("barudan".into());
+    let ids: Vec<_> = d.threads.iter().map(|t| t.id).collect();
+    for (i, t) in ids.into_iter().enumerate() {
+        d.set_needle_pin(t, Some(9 + i as u8));
+    }
+    let dir = temp_dir("convert-needles");
+    let (proj, file) = (dir.join("a.embproj"), dir.join("a.u01"));
+    project::save(&d, &proj).unwrap();
+    let (s, _) = emb_cli::stitches(&Input::Design(Box::new(d.clone())), None).unwrap();
+    let machines = emb_model::MachineCatalog::builtin();
+    let plan = emb_model::needles::plan_for(&d, &s, machines.get("barudan").unwrap(), None).unwrap();
+    let done = std::process::Command::new(env!("CARGO_BIN_EXE_emb-cli"))
+        .arg("convert")
+        .arg(&proj)
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
+    // Today the file has the default needles 1, 2.
+    assert_eq!(
+        emb_formats::read_needles("u01", &std::fs::read(&file).unwrap()),
+        plan.blocks
+    );
 }

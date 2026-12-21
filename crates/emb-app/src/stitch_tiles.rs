@@ -1468,6 +1468,11 @@ impl TileCache {
             return;
         }
         d.before_light = None;
+        // Another fabric changes each pixel of its texture, pile and shadows
+        // (the review of 2026-12-21: the tiles of the old fabric stayed).
+        if old.ground.as_ref().map(Ground::key) != v.ground.as_ref().map(Ground::key) {
+            return;
+        }
         // A step forward of the stitch player: the tiles that it reaches keep
         // their pictures until the new ones are there.
         let forward = old.generation == v.generation && v.shown.adds_to(&old.shown);
@@ -1713,7 +1718,10 @@ pub fn paint(
 
 /// Takes in a finished lay.
 fn adopt(d: &mut DesignLay, done: LayDone, stats: &mut Stats) {
-    let generation = d.lay.as_ref().map_or(0, |l| l.generation + 1);
+    // A design that is laid again after its lay went out gets a number that
+    // it did not have before (the count of all lays is higher than each
+    // number): the tiles of before are of other stitches.
+    let generation = d.lay.as_ref().map_or(stats.lays as u64, |l| l.generation + 1);
     let top = d.lay.as_ref().map_or(0.0, |l| l.laid.top());
     d.changes.push_back((generation, done.changes, top));
     while d.changes.len() > KEEP_CHANGES {
@@ -3166,5 +3174,37 @@ mod tests {
         assert_eq!((c.tiles.len(), c.bytes(), c.stats.discarded), (entries, bytes, 1));
         assert!(c.take(&ctx, done(live), 0));
         assert_eq!(c.tiles.len(), entries + 1);
+    }
+
+    #[test]
+    fn a_change_of_the_fabric_makes_the_tiles_again() {
+        let mut h = harness(1.0);
+        h.st.doc.edit("Towel", |d| {
+            d.background = Some(Rgb(200, 200, 200));
+            d.fabric = Some("towel".into());
+        });
+        frame(&mut h);
+        assert!(frame(&mut h).complete);
+        let made = h.st.stitch_tiles.stats.tiles;
+        h.st.doc.edit("No topping", |d| d.no_topping = true);
+        frame(&mut h);
+        assert!(frame(&mut h).complete);
+        assert!(h.st.stitch_tiles.stats.tiles > made, "the pile hides thin stitches now");
+    }
+
+    #[test]
+    fn a_design_laid_again_has_a_new_variant() {
+        let mut h = harness(1.0);
+        frame(&mut h);
+        let doc = h.st.doc_id;
+        let first = h.st.stitch_tiles.designs[&doc].shown.as_ref().expect("a variant").id;
+        let id = h.st.doc.design().objects()[0].id;
+        h.st.doc
+            .edit("Move", |d| d.transform_objects(&[id], &Transform::translate(3.0, 0.0)));
+        frame(&mut h);
+        h.st.stitch_tiles.forget(doc); // as forget_old does after 60 s
+        frame(&mut h);
+        let again = h.st.stitch_tiles.designs[&doc].shown.as_ref().expect("a variant").id;
+        assert_ne!(first, again, "other stitches need another variant");
     }
 }

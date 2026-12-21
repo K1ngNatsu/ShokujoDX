@@ -10,6 +10,7 @@ This file has the notes of one area of the project. The machine file formats, th
 ## Writing machine files
 
 - Machine files go through `emb_formats::write_machine_with` with the machine profile (`AppState::machine_for_files` adds the user's trim settings) and the needle plan (`output::Catalogs::needle_plan`).
+- The needle plan of a file with stitches only (`emb-cli convert`, the library, a stitch file that is sent) comes from its own color blocks (`emb_model::needles::needles_of_file`, `NeedlePlan::of_blocks`), so a TBF or a U01 file has the needles of the file that was read. Each writer of a user file uses `emb_geom::file::write` (ADR 0250).
 
 ## Check and fix
 
@@ -51,3 +52,4 @@ This file has the notes of one area of the project. The machine file formats, th
 - The exit test is `crates/emb-cli/tests/eps.rs`.
 - The probes of the audit of P18 are `emb_formats::eps::probe` (`cargo test -p emb-formats -- --ignored probe_p18_eps_operators --nocapture`; the heavy programs run one for each process with `EPS_PROBE_CASE`, as a program that is not stopped takes all the memory) and `crates/emb-cli/tests/p18_probe.rs` (stitch files, outlines, Ink/Stitch files and fonts); a new operator that paints or copies paths counts them for the memory limit.
 - All artwork readers leave out shapes farther than 1 km (`svg::drop_far`), so a new reader goes through `artwork::import_artwork`.
+- A PDF color goes through its color space (`pdf.rs` `Space`, `Tint`: Separation, DeviceN, ICCBased, Indexed): a spot color that the reader cannot calculate is gray, and a warning gives the count.

@@ -522,7 +522,7 @@ fn export_dialog(st: &mut AppState, id: &str) {
     else {
         return;
     };
-    st.message = match std::fs::write(&p, text) {
+    st.message = match emb_geom::file::write(&p, text) {
         Ok(()) => fill("Machine written to {}.", &[&p.display()]),
         Err(e) => format!("{}: {e}", p.display()),
     };

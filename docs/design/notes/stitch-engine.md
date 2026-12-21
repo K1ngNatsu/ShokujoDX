@@ -14,12 +14,14 @@ This file has the notes of one area of the project. The stitch plan: stitches, t
 ## Travel
 
 - Hidden travel (ADR 0082) is `TrimMode::Hidden` (a new match on `TrimMode` needs it): the plan's grid of covered cells is `emb_stitch::hidden`, and the objects of `smart::digitize` get `smart::functions()` (wizard, bench, corpus).
+- The span of an object starts at `Builder::run_at`: after the lock stitches, the trim, the jump and the speed record before it, and not after a jump between its stitches (a satin with auto jump).
 - Travel inside a tatami fill goes along its top rows where it can (`Sewer::rows`, `Travel::edge_path_rows`, the lanes between sections; ADR 0166).
 - Travel that shows (Milestone 1, ADR 0167): the plan marks its travel stitches (`Run::travel` for the segments of a run, set by `Sewer::go_to` and for the runs of fixed letters; `StitchPlan::travel` for the records, with the short travel stitch, `RunLink::Travel` and hidden travel), so a new place that makes travel marks it; `emb_stitch::shown_travel` measures what no later stitch covers (the top stitch under it and the turns of the needle path decide); Design info warns, View > Check > Travel That Shows draws it, and `crates/emb-cli/tests/travel_shows.rs` keeps the numbers of the corpus (accept with `INSTA_UPDATE=always cargo test -p emb-cli --test travel_shows` and a note).
 - The faults that it found (ADR 0168): `Travel::visible` also splits a line where it touches an edge (a line through a corner of the outline is not inside), a travel run of a fixed letter is `Run::fixed`, only fills with tatami rows (`row_split`) set `Sewer::rows`, and circular and guided fills call `Sewer::track_sewn` (travel round the sewn rows with `OVER_SEWN_COST`, else a new needle path when more than `MAX_OVER_SEWN_MM` would lie on them).
 - Where a fixed letter joins two parts with no trim, the travel goes along the end edge and the start edge (`object::along_edges`), and only the turns of the object under a travel stitch hide it at the edge of an area (ADR 0178).
 - A color order for hidden travel was tried and not adopted (ADR 0208, the branch `trial/travel-order`): the colors sew in the palette order.
 - The travel between the sections of a tatami fill goes round its sewn rows where the way along the rows crosses them for more than `KEEP_OVER_SEWN_MM` (`Sewer::track_sewn` for the top rows, `Travel::edge_path_rows_sewn`; ADR 0210).
+- Pull compensation puts the ends of a row outside the shape, and nothing in the shape can be seen from there: travel starts from the end of the row on the outline (`Sewer::end_row`, `go_to_row`, `step_to_row`), so a fill with pull compensation has no more trims than one without it (the review of 2026-12-21).
 
 ## Runs
 
