@@ -41,7 +41,9 @@ not help the pictures, which must not need a GPU.
 
 - The canvas, the PNG design picture, the decoration picture and
   `emb-cli output` show the same light. The SVG picture, the worksheets,
-  the library thumbnails and the wizard preview keep the flat look.
+  the library thumbnails and the wizard preview keep the flat look. (Changed
+  by ADR 0126 and ADR 0130: the canvas and all the pictures use the surface
+  of the threads; the look of this ADR is the quality Fast.)
 - The 3D mesh has about 1.7 times the triangles of the 2D mesh; at 4:1
   zoom it builds in 1.5 to 1.8 times the time of the 2D mesh (1.7 ms for
   100 000 stitches, release build). At small zoom both looks draw thin

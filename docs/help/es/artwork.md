@@ -13,7 +13,7 @@ como guía, o los convierte en bordado.
 ## Importar arte
 
 El panel **Arte > Importar** lee archivos SVG, PDF, AI, EPS, PostScript,
-EMF y WMF:
+EMF y WMF (un dibujo DXF se abre como un [boceto](sketch)):
 
 - **Importar como vectores**: los trazados pasan a ser gráficos
   vectoriales. Conviértalos después.

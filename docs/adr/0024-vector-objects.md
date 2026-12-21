@@ -61,4 +61,6 @@ would still carry fill settings that do nothing.
 - A closed shape converted to a satin column becomes a turning column
   along its long axis (the two outline points farthest apart), with stitch
   angle lines across it every 2.5 mm. This suits bars, leaves and letter
-  strokes; a branching shape needs click-to-satin (Milestone 6).
+  strokes; a branching shape needs click-to-satin (Milestone 6). (Changed by
+  ADR 0041, ADR 0184 and ADR 0189: the column follows the middle of the
+  shape, and a branching shape gets more columns.)

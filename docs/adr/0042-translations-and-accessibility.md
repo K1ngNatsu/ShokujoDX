@@ -36,7 +36,7 @@ had no name.
 3. The active language is kept **for each thread** (the program draws on
    one thread), so tests that run in parallel do not change each other.
    Options > Language sets it; `workspace::apply_theme` applies it each
-   frame.
+   frame. (Now `workspace::apply_theme_in`.)
 4. The texts were marked with scripts (widgets, tooltips, messages, the
    ribbon table, the helper functions that take a label). Texts inside the
    engine crates stay English (the engine has no UI dependency, rule 5);

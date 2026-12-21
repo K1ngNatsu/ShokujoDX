@@ -41,7 +41,7 @@ A table of each letter and digit of the 127 fonts (`emb-cli font-quality
 - **Trims.** A count of the trims from the parts of a letter gave 11,846
   for the fonts; the stitch engine makes 683 (it hides short moves under
   the stitches). Only the stitch engine can count them, and `emb-letter`
-  does not use it.
+  does not use it. (Since ADR 0150 `emb-letter` uses `emb-stitch`.)
 - **Fill letters.** With a fill letter at a score of at most 0.5, about
   140 letters of 35 fonts had a better fill letter. Most of them are in
   heavy fonts (Slab Heavy, Giant Round, Poster Heavy) with a size range
@@ -61,7 +61,7 @@ A table of each letter and digit of the 127 fonts (`emb-cli font-quality
   score of a letter, and 20 % more takes all of it (`OUTSIDE_FREE`,
   `OUTSIDE_ALL`). Up to 20 % with two layers takes nothing, and 50 % more
   takes all of it (`OVERLAP_FREE`, `OVERLAP_ALL`). The limits of a font
-  (65 and 85) stay.
+  (65 and 85) stay. (ADR 0150 added two: `spikes` and `crossing`.)
 - **The trims are not in the score.** The route of a letter (ADR 0113)
   leaves few of them, and the audit counts them with the stitch engine.
 - **A fill letter has the measures of a fill** in each font, not only in

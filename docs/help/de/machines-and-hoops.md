@@ -90,9 +90,9 @@ anders ist, und klicken Sie dann auf **Speichern**.
 Eine Mehrnadelmaschine hat auf jeder Nadel ein Garn und geht von selbst zur
 Nadel der nächsten Farbe. **Nadeln** (Design > Maschine und Rahmen) zeigt:
 
-- **Nadeln der Maschine**: die Zahl der Nadeln. Die Mehrnadelmaschinen
-  haben 15; legen Sie die Zahl Ihrer Maschine fest. **Zurücksetzen**
-  benutzt die Zahl des Maschinenprofils. Eine Maschine mit einer Nadel hat
+- **Nadeln der Maschine**: die Zahl der Nadeln. Das Profil der
+  Maschine legt sie fest; ändern Sie sie, wenn Ihre Maschine eine andere
+  Zahl hat. **Zurücksetzen** benutzt wieder die Zahl des Profils. Eine Maschine mit einer Nadel hat
   keinen Nadelplan.
 - **Farben in Stickreihenfolge**: die Nadel jeder Farbe. **Auto** lässt ein
   Garn auf der Nadel, die es hat (eine Farbe, die zweimal gestickt wird,

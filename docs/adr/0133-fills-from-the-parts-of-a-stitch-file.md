@@ -32,14 +32,16 @@ closed-source programs stay out of scope (rule 3).
   `k` at `(n + (k mod staggers) / staggers) · length`; the number of
   staggers (1 to 6) that fits the needle points best gives a square fill
   (1) or a tatami fill (the others). The pull compensation is 0: the row
-  ends have it already.
+  ends have it already. (Changed by ADR 0190: the most common length; the
+  median only if no length is clear.)
 - **Area** (`rows_area`): in the frame of the rows, the area goes from the
   ends of each row to the ends of the row next to it, and half a row
   spacing out at a row with no row next to it. It is drawn in cells of
   0.1 mm (at most 3 million cells) and traced as Recognize Outlines does
   (ADR 0030), so the outline goes through the ends of the rows. A gap
   across the rows of at most 1.2 row spacings is closed (a row that went
-  with another part). Each traced area is one fill object.
+  with another part). Each traced area is one fill object. (Changed by ADR
+  0190: 1.6.)
 - **Groups**: layers of rows of one thread with angles within 3° and row
   spacings within 10 %, one after the other, are one fill (the sections
   of a fill). A run of at most 40 stitches between them is travel; its

@@ -200,7 +200,7 @@ ihnen. Klicken Sie mit der rechten Maustaste, während das Maß wartet, um
 die Art selbst zu wählen: Ausgerichtet, Waagerecht oder Senkrecht; bei
 einem Bogen Radius, Durchmesser oder Bogenlänge.
 
-Eine **Mittellinie** (Bereich Zeichnen; wählen Sie zuerst Linien aus) ist
+Eine **Mittellinie** (Bereich Format; wählen Sie zuerst Linien aus) ist
 eine Konstruktionslinie mit langen und kurzen Strichen. Ein Maß von einem
 Punkt zu einer Mittellinie ist ein Durchmesser (⌀), wie bei einem Teil,
 das sich um die Linie dreht. Ziehen Sie mit Auswählen ein Maß, um es zu
@@ -237,7 +237,7 @@ nennt die Bedingungen.
 Ein Parameter ist ein benannter Wert, zum Beispiel `width = 80 mm`, oder
 ein Ausdruck aus anderen Parametern, zum Beispiel `border = width / 20`.
 
-1. Klicken Sie auf **Parameter** (Tab Skizze, Bereich Maß).
+1. Klicken Sie auf **Parameter** (Tab Skizze, Bereich Bedingungen).
 2. Tippen Sie einen Namen und einen Wert oder einen Ausdruck, dann klicken
    Sie auf **Hinzufügen**. Ändern Sie einen Ausdruck oder einen Namen in
    der Liste; ✕ entfernt einen Parameter, den kein Wert benutzt.
@@ -274,7 +274,9 @@ dann die Skizze und ihre Objekte in dieser Größe.
   **Als Vektoren importieren**, dann benutzen Sie Vektor zu Skizze.
 - Eine **DXF**-Zeichnung (Grafik importieren, oder die Datei auf das
   Fenster ziehen) öffnet sich als neue Skizze in der Mitte des Rahmens, in
-  den Einheiten der Zeichnung.
+  den Einheiten der Zeichnung. Das Programm liest Linien, Bögen, Kreise,
+  Polylinien und Punkte. Wenn die Zeichnung andere Teile hat (Splines,
+  Ellipsen, Blöcke), nennt eine Meldung sie.
 
 ## Farben und freie Bewegungen
 
@@ -391,7 +393,7 @@ zurück.
 
 ## Automatische Maße
 
-**Automatische Maße** (Bereich Maß) fügt hinzu, was die ausgewählten
+**Automatische Maße** (Bereich Bedingungen) fügt hinzu, was die ausgewählten
 Kurven (oder alle Kurven) brauchen: waagerecht und senkrecht für Linien,
 die es fast sind, dann Längen, Durchmesser, Radien und Winkel, mit den
 jetzigen Größen. Es fügt nichts hinzu, was sich wiederholt oder im
@@ -401,12 +403,12 @@ ein **Fixieren** hinzu, um sie festzulegen.
 ## Mittelpunkte
 
 Wählen Sie Punkte aus und klicken Sie auf **Mittelpunkt** (Bereich
-Zeichnen), um sie als Kreuz zu zeigen, zum Beispiel die Stelle eines
+Format), um sie als Kreuz zu zeigen, zum Beispiel die Stelle eines
 Lochs.
 
 ## Entspannungsmodus
 
-**Entspannungsmodus** (Bereich Maß) ist ein oder aus. Während er ein ist,
+**Entspannungsmodus** (Bereich Bedingungen) ist ein oder aus. Während er ein ist,
 ändert ein Ziehen die Maße, die die Teile halten: Sie nehmen die neuen
 Größen an. Die anderen Bedingungen (waagerecht, tangential und so weiter)
 bleiben.

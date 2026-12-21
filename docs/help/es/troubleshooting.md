@@ -178,7 +178,10 @@ simple (Ver > Modo simple).
 
 ## Un panel ha desaparecido
 
-La × de un panel lo cierra. **Ver > Paneles** lo abre de nuevo.
+La × de un panel lateral lo devuelve como icono a la barra estrecha del
+borde de la ventana: haga clic en el icono para abrirlo. Si el icono
+tampoco está, o si el panel está en otro lugar, haga clic en su nombre en
+**Ver > Paneles**.
 **Restablecer los paneles** (en Ver > Paneles y en las Opciones) pone
 todos los paneles de nuevo en su sitio.
 

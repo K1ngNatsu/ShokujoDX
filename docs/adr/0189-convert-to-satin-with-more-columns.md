@@ -1,7 +1,8 @@
 # ADR 0189: Convert to Satin with more columns
 
 Date: 2026-12-09 · Status: Accepted (the owner, 2026-12-09: P24, "auto
-satin for odd shapes that are not exactly smooth lines and curves").
+satin for odd shapes that are not exactly smooth lines and curves"). Changed
+by ADR 0214 (the route).
 
 ## Context
 

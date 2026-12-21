@@ -44,7 +44,8 @@ graphics card, a help topic and an audit of the part.
   no background (`clear_picture`, `--clear-picture`), and the sew-out
   animation (`sewout_gif`, `--sewout-gif`): 40 pictures of the design
   with the stitches up to each step (`Embroidery::sewing`, the records
-  that `show` keeps), a GIF of 480 pixels at most.
+  that `show` keeps), a GIF of 480 pixels at most. (Corrected 2026-12-21: 36
+  pictures and 400 pixels; `picture::SEWOUT_FRAMES`, `SEWOUT_PX`.)
 - **Quality** (`viewtools::Quality`): **Fast** is the look of the
   stitches one by one (no tiles, `LookSettings::surface` off), **Good**
   is the surface with no shadows from the heights

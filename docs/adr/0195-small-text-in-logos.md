@@ -3,6 +3,9 @@
 Date: 2026-12-10 · Status: Accepted (the owner's request of 2026-12-10,
 after ADR 0194: "work on the small text in logos").
 
+Changed by ADR 0200: a letter can be 3 times as wide as high, and two letters
+can be a text.
+
 ## Context
 
 After ADR 0194, the satins of Picture to Design come from the engine of

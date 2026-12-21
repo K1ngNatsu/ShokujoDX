@@ -2,7 +2,8 @@
 
 Date: 2026-11-24 · Status: Accepted (the owner's choice after the audit of
 P21, "Audit of P21" in `docs/design/roadmap.md`). Changes how ADR 0144
-and ADR 0153 find a route, not the route that they find.
+and ADR 0153 find a route, not the route that they find. Changed by ADR 0179
+(how it finds the route).
 
 ## Context
 

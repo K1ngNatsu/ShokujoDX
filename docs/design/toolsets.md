@@ -78,9 +78,9 @@ What we do instead:
   the same thread as another block shows a ↻ mark. When a merge is possible, a
   "Merge colors (N)" button appears.
 - **Merge colors is layer-safe.** An object moves back to join an earlier block of its
-  thread only if it does not overlap any object that it would pass. The test uses
-  bounding boxes, so it never puts an object below one it covered. "Group all by color"
-  (in the Sequence menu) ignores layers, for users who know that nothing overlaps.
+  thread only if it does not overlap any object that it would pass. The test compares
+  the areas that the stitches cover, so it never puts an object below one it covered.
+  "Group all by color" (on the Arrange tab) ignores layers, for users who know that nothing overlaps.
 - **Keyboard:** Ctrl+[ and Ctrl+] move the selection back and forward one place;
   Ctrl+Shift+[ and Ctrl+Shift+] move it to the start and the end. These are the usual
   "send backward / bring forward" keys, which match because sew order is stack order.
@@ -100,14 +100,14 @@ use it for zoom extents, as CAD programs do.
 | --- | --- |
 | Zoom at cursor | Mouse wheel |
 | Pan | Middle drag or right drag |
-| Zoom extents (hoop, design and visible stitches) | Home |
+| Zoom extents (the hoop, the design and the product) | Home |
 | Zoom to design (all of the design, as large as it fits) | Double-click the middle button |
 | Command menu for what is under the pointer | Right click (canvas or Sequence panel) |
 | Select / add or remove / range | Click / Ctrl+click / Shift+click |
-| Box select (objects fully inside) | Left drag on empty canvas; Ctrl or Shift adds |
+| Box select | Left drag on empty canvas: to the right takes the objects fully inside, to the left also those that it touches; Ctrl or Shift adds |
 | Move | Left drag an object; Shift keeps it horizontal or vertical |
 | Nudge | Arrow keys 0.5 mm; Shift+arrow 5 mm (repeated nudges are one undo step) |
-| Scale | Drag a corner handle (in proportion; Shift for free) or a side handle; Alt scales about the center |
+| Scale | Drag a corner handle (in proportion; Shift for free) or a side handle; the center stays (ADR 0091), and with Alt the opposite side stays |
 | Rotate | Drag the round handle above the box; Shift snaps to 15° |
 | Rotate 90° clockwise / counterclockwise | Ctrl+R / Ctrl+Shift+R |
 | Mirror left-right / up-down | H / V |
@@ -121,6 +121,10 @@ use it for zoom extents, as CAD programs do.
 | Undo / redo | Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z |
 | Sew order: back one / forward one | Ctrl+[ / Ctrl+] |
 | Sew order: to start / to end | Ctrl+Shift+[ / Ctrl+Shift+] |
+
+The table has the main keys. The full list is the topic Keyboard Shortcuts of the
+help: the program makes it from the ribbon, so it has all the keys (also Space, Tab,
+F1, F6, the stitch cursor and the keys of a sketch).
 
 The clipboard holds objects and their threads as JSON, so a paste works between two
 windows of the app. Threads that the target design does not have are added.
@@ -147,7 +151,7 @@ What we do:
   step name, cut, copy, paste, duplicate, delete, rotate and mirror, center in hoop,
   sew order, thread, zoom to selection, zoom extents and Properties. On empty canvas:
   undo, redo, paste, select all, center design in hoop, rotate design in hoop, zoom.
-  The same commands are in the Object menu.
+  The same commands are on the ribbon.
 
 ## Preview polish
 

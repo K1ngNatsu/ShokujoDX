@@ -17,7 +17,8 @@ header fields; copy the behavior of pyembroidery.
   Toyota, Ricoma, BAI and Highland. A brand makes many models; the formats
   that they read are the same in public format lists and dealer
   documentation. The profiles are marked UNVERIFIED
-  until a user confirms them on a machine.
+  until a user confirms them on a machine. (Changed by ADR 0099 and ADR
+  0236: the file has a profile for each model.)
 - **Formats only where pyembroidery has the code.**
   - TBF (Tajima): read and write, a port of `TbfWriter` and `TbfReader`.
   - TAP (Happy): read and write. pyembroidery reads TAP as DST records with

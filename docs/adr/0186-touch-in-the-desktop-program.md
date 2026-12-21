@@ -22,7 +22,8 @@ does not pass the mouse messages that Windows makes from them.
    touch (`InputState::has_touch_screen`). Larger targets, the touch
    bars, the wider line between panels and the tools that go back to
    Select depend on it. A computer that never gets a touch does not
-   change.
+   change. (Corrected 2026-12-21: the program notes the touch itself,
+   `canvas::Touches::note`, and a pen does not count.)
 3. **Two fingers are the view.** Two fingers on the canvas pan and zoom
    about their middle; while they are down, no tool gets input.
 4. **The nearest target in reach.** On a touch screen a point or a line

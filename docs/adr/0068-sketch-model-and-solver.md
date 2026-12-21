@@ -1,6 +1,10 @@
 # ADR 0068: The sketch model and the constraint solver
 
-Date: 2026-10-27 · Status: Accepted (P14 Milestone 1)
+Date: 2026-10-27 · Status: Accepted (P14 Milestone 1). Changed by ADR 0225,
+ADR 0228 and ADR 0229 (the solver).
+
+Note of 2026-12-21 (the review): during a drag the panel shows the analysis
+from before the drag; it is made again when the drag ends.
 
 ## Context
 

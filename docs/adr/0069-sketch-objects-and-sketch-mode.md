@@ -24,17 +24,21 @@ user goes into a sketch, draws and constrains it, and goes out again.
    the placement. A scale scales the sketch itself, its radii, its fixed
    places and its dimensions (not its angles), so a dimension stays real
    mm. A scale that is not the same in x and y stays in the placement.
+   (Changed by ADR 0097: a scale of the objects of a sketch leaves the
+   sketch and its dimensions as they are.)
 3. **Sketch mode is app state** (`AppState::sketch`, `emb-app/src/sketch.rs`):
    the open sketch object, the tool, the clicks, the picks of a constraint
    command, the selection of points, curves and constraints, and the
    cached analysis. Start Sketch (Digitize > Shapes) opens the selected
    sketch or makes a new one; a double-click opens a sketch. The Sketch
    ribbon tab shows only in sketch mode. The other objects are dim and take
-   no clicks. Finish Sketch closes it; an empty sketch is removed.
+   no clicks. Finish Sketch closes it; an empty sketch is removed. (Now the
+   folder `emb-app/src/sketch/`.)
 4. **Each change is one undo step.** `AppState::edit_sketch` changes the
    sketch through `Document::edit` and solves it; a drag uses
    `edit_merged`, so one drag is one step. An undo that removes the open
-   sketch ends sketch mode.
+   sketch ends sketch mode. (Changed by ADR 0225: a change that does not
+   solve is refused.)
 5. **Commands.** Draw tools: a chain of lines (a click on the first point
    closes it), rectangle (with horizontal and vertical sides), circle,
    polygon (corners on a construction circle, equal sides), three-point,

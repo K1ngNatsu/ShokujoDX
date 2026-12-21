@@ -117,7 +117,8 @@ the 30 fonts of the program, 141 fonts were measured.
   earlier versions that pass the limit, and these 29.
 - **In font packages:** the 68 new fonts with a score from 65 to 84, in
   five packages by kind: sans (23), display (19), serif and slab (6),
-  script (12) and hand (8).
+  script (12) and hand (8). (Changed by ADR 0185: 40 of these fonts are in
+  the program, and there is no package of hand fonts now.)
 - **Not included:** 14 fonts with a score below 65.
 
 A font whose license has a Reserved Font Name has a new name (52 of the 97
@@ -174,4 +175,5 @@ show the score, one sentence about what it says, and the three measures.
   `embroidery-fonts-9`), so `bundled::P17_EMBROIDERY` is 58. Great Vibes
   stays in the package "Fonts of earlier versions" (`bundled::EARLIER`).
   Fat Face Serif has very thin strokes: its columns are from 42.5 mm,
-  and its fill letters from 43 mm.
+  and its fill letters from 43 mm. (Since ADR 0185: 108 fonts, and
+  `P17_EMBROIDERY` is 98.)

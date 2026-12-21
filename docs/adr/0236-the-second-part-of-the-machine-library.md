@@ -61,7 +61,7 @@ each machine.
 - The Machine list is about three times as long. It stays in the order
   of brands and names (`my_machines::machine_menu`). A step that helps
   users find their machine is an open proposal for the owner
-  (`docs/design/open-work.md`).
+  (`docs/design/open-work.md`). (Done by ADR 0239.)
 - A design that was saved on the PR1055X, the Venture or the Valiant keeps
   its hoop. A change to one of these machines now picks a wide hoop.
 - The cap frames of the Brother PR machines are not in the library: the

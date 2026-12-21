@@ -62,7 +62,8 @@ The view makes a **surface** of the embroidery one time and lights it.
   of the surface, with the highlight of the kind of thread, over the
   fabric of today in linear light. No shadows yet: Milestone 4 gives the
   light of the surface (sheen by direction, shadows from the heights,
-  zoom levels).
+  zoom levels). (Since ADR 0125 the light is in `emb_render::sheen`;
+  `shade_normal` is gone.)
 - **The bench** (ADR 0122) makes a second picture of each reference
   design at each zoom, `<design>-<zoom>-surface`, and measures the lay,
   the tiles and the light; `--stress` measures them at 10 pixels for each

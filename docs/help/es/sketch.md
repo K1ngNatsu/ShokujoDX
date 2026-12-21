@@ -189,7 +189,7 @@ Haga clic derecho mientras la cota espera para elegir el tipo usted mismo:
 Alineada, Horizontal o Vertical; para un arco Radio, Diámetro o Longitud
 de arco.
 
-Una **Línea de centro** (panel Dibujar; seleccione primero líneas) es una
+Una **Línea de centro** (panel Formato; seleccione primero líneas) es una
 línea de construcción con trazos largos y cortos. Una cota de un punto a
 una línea de centro es un diámetro (⌀), como para una pieza que gira
 alrededor de la línea. Con Seleccionar, arrastre una cota para moverla;
@@ -224,7 +224,7 @@ restricciones.
 Un parámetro es un valor con nombre, por ejemplo `width = 80 mm`, o una
 expresión de otros parámetros, por ejemplo `border = width / 20`.
 
-1. Haga clic en **Parámetros** (pestaña Boceto, panel Cota).
+1. Haga clic en **Parámetros** (pestaña Boceto, panel Restringir).
 2. Escriba un nombre y un valor o una expresión, y después haga clic en
    **Añadir**. Cambie una expresión o un nombre en la lista; ✕ quita un
    parámetro que ningún valor usa.
@@ -261,7 +261,9 @@ el boceto y sus objetos a ese tamaño.
   vectores**, y después use Vector a boceto.
 - Un dibujo **DXF** (Importar arte, o suelte el archivo en la ventana) se
   abre como un boceto nuevo en el centro del bastidor, en las unidades del
-  dibujo.
+  dibujo. El programa lee líneas, arcos, círculos, polilíneas y puntos. Si
+  el dibujo tiene otras partes (splines, elipses, bloques), un mensaje las
+  nombra.
 
 ## Colores y movimientos libres
 
@@ -376,7 +378,7 @@ Propiedades listan lo que quitó. Deshacer las devuelve.
 
 ## Cotas automáticas
 
-**Cotas automáticas** (panel Cota) añade lo que necesitan las curvas
+**Cotas automáticas** (panel Restringir) añade lo que necesitan las curvas
 seleccionadas (o todas las curvas): horizontal y vertical para las líneas
 que casi lo son, y después longitudes, diámetros, radios y ángulos, con
 los tamaños actuales. No añade nada que repita o entre en conflicto. El
@@ -385,12 +387,12 @@ situarlo.
 
 ## Puntos centrales
 
-Seleccione puntos y haga clic en **Punto central** (panel Dibujar) para
+Seleccione puntos y haga clic en **Punto central** (panel Formato) para
 mostrarlos como una cruz, por ejemplo el lugar de un agujero.
 
 ## Modo relajado
 
-**Modo relajado** (panel Cota) se activa o desactiva. Mientras está
+**Modo relajado** (panel Restringir) se activa o desactiva. Mientras está
 activo, un arrastre cambia las cotas que sujetan las partes: toman los
 tamaños nuevos. Las demás restricciones (horizontal, tangente, etc.) se
 quedan.
@@ -411,7 +413,7 @@ allí.
 
 Para las curvas (también las de construcción): selecciónelas, y después
 **Recta**, **Línea de satén** (el ancho está al lado) o, para dos curvas,
-**Satén entre** (una columna de satén con las dos curvas como lados).
+**Satén entre curvas** (una columna de satén con las dos curvas como lados).
 
 Los objetos nuevos toman las propiedades actuales y el hilo actual, y van
 al final del orden de bordado. Cuando el boceto está cerrado, su panel

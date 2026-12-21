@@ -30,7 +30,8 @@ Two facts of the program made a correction of a letter empty:
   trim (or a jump), as for other letters. The letter order of the object
   (text, center out, closest) still sets the order of the letters. The
   corner option of the object does not join the columns of a fixed
-  letter: the font sets its joins.
+  letter: the font sets its joins. (Changed by ADR 0178 and ADR 0220: a
+  column can sew from its end to its start.)
 - **A part can have its own settings** (`PartTuning` in `EmbLetter::tuning`
   and `Letter::tuning`): an underlay, a value added to the pull
   compensation of the object, and a value added to the fill angle of the

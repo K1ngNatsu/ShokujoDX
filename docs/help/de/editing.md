@@ -69,7 +69,7 @@ Siehe [Die Designbibliothek und Clipart](library).
   sich, wenn ihre beiden Enden nahe sind. Linien verbinden sich nur mit
   Linien derselben Farbe. Die Arbeitsfläche zeigt das Ergebnis, während
   Sie die Lücke ändern; **OK** behält es. Um eine geschlossene Form als
-  Füllung zu sticken, benutzen Sie **Konvertieren**.
+  Füllung zu sticken, benutzen Sie **Umwandeln**.
 - **Abschnitt kürzen**: Klicken Sie auf einen Teil einer Linie zwischen
   zwei Kreuzungen oder auf ein Ende nach der letzten Kreuzung: Dieser
   Teil wird entfernt. Die Kreuzungen sind mit anderen Linien, den

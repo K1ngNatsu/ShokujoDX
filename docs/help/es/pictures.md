@@ -89,7 +89,7 @@ central para desplazar.
 
 Elija la imagen, el **Ancho del diseño** y qué **Crear**:
 
-- **Áreas de color** (un logotipo, un dibujo): rellenos, satenes y
+- **Zonas de color** (un logotipo, un dibujo): rellenos, satenes y
   contornos.
 - **Puntada fotográfica** (un retrato, una foto): filas o garabatos cuya
   densidad sigue las luces y sombras de la imagen.

@@ -13,7 +13,7 @@ convert it to embroidery.
 ## Import artwork
 
 The **Artwork > Import** panel reads SVG, PDF, AI, EPS, PostScript, EMF
-and WMF files:
+and WMF files (a DXF drawing opens as a [sketch](sketch)):
 
 - **Import as Vectors**: the paths become vector artwork. Convert them
   later.

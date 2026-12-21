@@ -31,8 +31,9 @@ sets all options back.
   **Major line every**.
 - **Rulers and guides**: **Show rulers** and **Snap to Guides**; the
   **Snap distance**.
-- **Panels**: **Reset the Panels** puts all the panels back in their two
-  groups at the right and opens the closed ones.
+- **Panels**: **Reset the Panels** puts all the panels back in their
+  places (Sequence at the left, Object Properties at the right, the
+  others as icons on the bars) and opens the closed ones.
 - **Arrow key nudge** and **Shift + arrow nudge**: how far the arrow keys
   move the selection.
 
@@ -59,6 +60,11 @@ sets all options back.
 - **Number fields**: with **Mouse wheel changes the value** (on at the
   start), the mouse wheel on a number field or a slider changes its value
   by one step for each notch.
+- **Pan**: with **Endless pan** (on at the start), the pointer goes to the
+  other side of the canvas when a pan comes to an edge.
+- **Machine files**: with **Recognize objects when a file opens** (off at
+  the start), a machine file opens as running objects, satin columns and
+  fills, not as stitch objects.
 
 ## Display colors
 
@@ -72,6 +78,9 @@ the color of the theme shows.
   and Design info allow (5 at the start). Design info allows 3 layers
   more in free-standing lace and at puff objects: they are dense by
   design.
+- **Fabric shows through** and **Thread height limit**: the limits of the
+  two checks of [Checking](checking) with the same names (25 % and 1.2 mm
+  at the start).
 - **Top thread spool** and **Bobbin**: the length and the **price** of
   one, and the **Currency** (the text before the cost, for example $ or
   €). Design info and the worksheet then show the thread cost. A price of

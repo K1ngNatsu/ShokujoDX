@@ -3,7 +3,7 @@
 Date: 2026-12-14 · Status: Accepted (the sketch robustness plan,
 Milestone 2, with decision A of the owner;
 `docs/design/sketch-robustness-plan.md`). Changes ADR 0068 (solver) and
-ADR 0069 (sketch mode).
+ADR 0069 (sketch mode). Changed by ADR 0226 and ADR 0229.
 
 ## Context
 

@@ -33,7 +33,8 @@ Los cambios se aplican enseguida y se conservan para el siguiente inicio.
 - **Reglas y guías**: **Mostrar reglas** y **Ajustar a las guías**; la
   **Distancia de ajuste**.
 - **Paneles**: **Restablecer los paneles** pone todos los paneles de
-  nuevo en sus dos grupos a la derecha y abre los cerrados.
+  nuevo en su sitio (Secuencia a la izquierda, Propiedades del objeto a la
+  derecha, los demás como iconos en las barras) y abre los cerrados.
 - **Desplazamiento con flechas** y **Desplazamiento con Mayús + flecha**:
   cuánto mueven la selección las teclas de flecha.
 
@@ -63,6 +64,12 @@ Los cambios se aplican enseguida y se conservan para el siguiente inicio.
 - **Campos numéricos**: con **La rueda del ratón cambia el valor**
   (activado al principio), la rueda del ratón sobre un campo numérico o
   un control deslizante cambia su valor un paso por cada muesca.
+- **Desplazar**: con **Desplazamiento sin fin** (activado al principio), el
+  puntero pasa al otro lado del lienzo cuando el desplazamiento llega a un
+  borde.
+- **Archivos de máquina**: con **Reconocer objetos al abrir un archivo**
+  (desactivado al principio), un archivo de máquina se abre como puntadas
+  corridas, columnas de satén y rellenos, no como objetos de puntadas.
 
 ## Colores de pantalla
 
@@ -76,6 +83,8 @@ si no, se muestra el color del tema.
   de densidad y la información del diseño (5 al principio). La
   información del diseño permite 3 capas más en el encaje independiente y
   en los objetos en relieve: son densos por su naturaleza.
+- **La tela se ve** y **Límite de altura del hilo**: los límites de las dos
+  comprobaciones de [Comprobar un diseño](checking) (25 % y 1,2 mm al principio).
 - **Carrete de hilo superior** y **Bobina**: la longitud y el **precio** de
   uno, y la **Moneda** (el texto delante del costo, por ejemplo $ o €). La
   información del diseño y la hoja de trabajo muestran entonces el costo

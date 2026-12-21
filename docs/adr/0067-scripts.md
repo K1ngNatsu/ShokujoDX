@@ -1,6 +1,7 @@
 # ADR 0067: Scripts
 
-Date: 2026-10-27 · Status: Accepted (owner request, P13 Milestone 4)
+Date: 2026-10-27 · Status: Accepted (owner request, P13 Milestone 4). ADR
+0251 adds limits.
 
 ## Context
 

@@ -95,7 +95,8 @@ in the route, and a table of pen strokes for each letter (templates).
   Barlow, Rubik Mono One, Neucha, Machine Sans, Barlow Semi Condensed,
   Khand, Humanist Sans, Game Sans, Wide Heavy, Shadows Into Light, Cabin
   Condensed), and Fat Face Serif (a font of earlier versions) is at the
-  limit of 65. They keep their places; the owner decides if they move.
+  limit of 65. They keep their places; the owner decides if they move. (ADR
+  0185 moved 40 fonts into the program.)
 - **A join under the strokes** can be one long stitch (9.8 mm in the
   corpus design `embroidery-fonts-6`). The parts that sew later cover it.
 - **Picture to design** uses the stroke finder for narrow areas

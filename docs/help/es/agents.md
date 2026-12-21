@@ -18,18 +18,20 @@ Añada un servidor en los ajustes MCP de su agente, con este comando (la
 carpeta de ShokujoDX, y después `emb-cli mcp`):
 
 ```text
-"C:\Program Files\ShokujoDX\emb-cli.exe" mcp
+"%LOCALAPPDATA%\Programs\ShokujoDX\emb-cli.exe" mcp
 ```
 
-En un Mac la herramienta está dentro del programa:
+Esta es la carpeta del instalador (NAME en el archivo de abajo es su nombre en el equipo); si
+instaló el programa para todos los usuarios, es
+`C:\Program Files\ShokujoDX`. En un Mac la herramienta está dentro del programa:
 `ShokujoDX.app/Contents/MacOS/emb-cli`. En Linux es `emb-cli` junto a
-`shokujodx`. Muchos agentes guardan sus servidores en un archivo JSON:
+`shokujodx`; el AppImage lo inicia él mismo con el argumento `mcp`. Muchos agentes guardan sus servidores en un archivo JSON:
 
 ```json
 {
   "mcpServers": {
     "shokujodx": {
-      "command": "C:\\Program Files\\ShokujoDX\\emb-cli.exe",
+      "command": "C:\\Users\\NAME\\AppData\\Local\\Programs\\ShokujoDX\\emb-cli.exe",
       "args": ["mcp"]
     }
   }

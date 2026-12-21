@@ -26,7 +26,8 @@ in the app and the engine did these two steps themselves.
   stitches back, so in the machine file the hoop is straight. The fill
   and satin stitches do not change (their angles are relative to the
   objects); only the entry and exit points can change, because they come
-  from the needle position (ADR 0007).
+  from the needle position (ADR 0007). (Changed by ADR 0243: by default the
+  design turns with the hoop; Turn Hoop has a choice for the hoop only.)
 - **Auto centering is a placement setting.** With `HoopPlacement::auto_center`,
   each edit of the design (`Document::edit` and the other edit functions)
   puts the hoop center at the center of the design extents, in the same

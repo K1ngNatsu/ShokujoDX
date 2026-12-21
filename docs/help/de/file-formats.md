@@ -81,9 +81,9 @@ um: siehe [Schrift](lettering).
 | PDF | ja | ja | Vektorgrafik hinein; Arbeitsblätter, Zählmuster und Vorlagen hinaus. |
 | AI, EPS, PS, EMF, WMF | ja | EMF | Vektorgrafik. |
 | CDR | nein | nein | Keine öffentliche Beschreibung: Speichern Sie die Datei als SVG, PDF oder EPS. |
-| PNG, JPEG, BMP, TIFF, GIF | ja | PNG | Hintergrundbilder hinein; Designbilder hinaus. |
-| DXF | nein | ja | Schneideplotter-Dateien für Applikationen und Strassvorlagen. |
-| CSV | ja | ja | Garnkarten und Teamnamen hinein; Designeigenschaften und die Designliste hinaus. |
+| PNG, JPEG, BMP, TIFF, GIF | ja | PNG, GIF | Hintergrundbilder hinein; Designbilder und animierte GIF-Bilder hinaus. |
+| DXF | ja | ja | Zeichnungen hinein, als Skizze; Schneideplotter-Dateien für Applikationen und Strassvorlagen hinaus. |
+| CSV | ja | ja | Garnkarten, Teamnamen und das Fadenlager hinein; Designeigenschaften, die Designliste, das Fadenlager und die Fäden zum Kaufen hinaus. |
 | GPL | ja | nein | Garnkarten (GIMP-Paletten). |
 | EMBFONT, BDF, FON | ja | EMBFONT | Stickschriften und Alphabete; Bitmap-Schriften. |
 | TTF, OTF | ja | nein | TrueType- und OpenType-Schriften des Computers. |

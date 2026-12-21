@@ -1,6 +1,7 @@
 # ADR 0192: Borders along closed lines
 
-Date: 2026-12-09 · Status: Accepted (the owner's report of 2026-12-09)
+Date: 2026-12-09 · Status: Accepted (the owner's report of 2026-12-09).
+Changed by ADR 0247 (the rung of a corner and the start of the rails).
 
 ## Context
 
