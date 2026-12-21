@@ -531,6 +531,6 @@ mod tests {
         h.st.selection.set(id);
         let first = h.st.doc.design().threads[0].id;
         h.st.make_gradient(&[(first, 0.0), (ThreadId(99), 1.0)]);
-        assert!(emb_model::project::checked_string(h.st.doc.design()).is_ok()); // fails
+        assert!(emb_model::project::checked_string(h.st.doc.design()).is_ok());
     }
 }

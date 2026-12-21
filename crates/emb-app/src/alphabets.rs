@@ -1142,6 +1142,6 @@ mod tests {
             .iter()
             .any(|e| e.font.same(&FontRef::embroidery("Foo", "")));
         std::fs::remove_dir_all(dir).ok();
-        assert!(there); // fails
+        assert!(there);
     }
 }

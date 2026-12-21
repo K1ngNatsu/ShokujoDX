@@ -296,7 +296,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         ui.horizontal_wrapped(|ui| {
             for t in templates.iter() {
                 if ui
-                    .button(&t.name)
+                    .button(tr(&t.name))
                     .on_hover_text(tr("Use the style, border, ornaments and colors of this template."))
                     .clicked()
                 {

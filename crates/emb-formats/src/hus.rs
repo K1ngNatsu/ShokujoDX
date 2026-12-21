@@ -395,7 +395,6 @@ mod tests {
         assert!(read(&[0; 10]).is_err());
     }
 
-    // crates/emb-formats/src/hus.rs, mod tests (or public: emb_formats::hus::expand)
     #[test]
     fn a_small_stream_does_not_expand_without_limit() {
         // Two blocks of 65,535 tokens with 0-bit codes: value 128, then 511

@@ -606,6 +606,6 @@ mod tests {
         d.remove_unused_threads();
         assert!(d.back_to_original(id));
         let back = crate::project::from_str(&crate::project::to_string(&d));
-        assert!(back.is_ok(), "{:?}", back.err()); // expected failure: thread not in the palette
+        assert!(back.is_ok(), "{:?}", back.err());
     }
 }

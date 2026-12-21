@@ -683,6 +683,6 @@ mod tests {
         let b = crate::test_util::rect_at(&mut h, 40.0);
         h.st.view_filter.hidden.insert(a);
         h.press(egui::Modifiers::COMMAND, egui::Key::A);
-        assert_eq!(h.st.selection.ids(), &[b]); // now: both
+        assert_eq!(h.st.selection.ids(), &[b]);
     }
 }

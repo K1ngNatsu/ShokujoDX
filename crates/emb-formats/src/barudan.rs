@@ -323,7 +323,6 @@ mod tests {
         assert_eq!(d.records[1].pos, Point::new(0.5, -1.0));
     }
 
-    // crates/emb-formats/src/barudan.rs, mod tests
     #[test]
     fn slow_before_a_stitch_with_no_move() {
         let mut d = sample();

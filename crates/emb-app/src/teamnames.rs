@@ -587,7 +587,7 @@ mod tests {
         let ObjectKind::Lettering(l) = &st.doc.design().objects()[0].kind else {
             panic!()
         };
-        assert!((l.height_mm - 12.0).abs() < 1e-9, "{}", l.height_mm); // fails
+        assert!((l.height_mm - 12.0).abs() < 1e-9, "{}", l.height_mm);
     }
 
     #[test]

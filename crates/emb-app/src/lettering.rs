@@ -3334,6 +3334,6 @@ mod tests {
             egui::CentralPanel::default().show(ui, |ui| properties(ui, st, id, &l));
         });
         out.textures_delta.clear();
-        assert_eq!(h.st.doc.undo_len(), steps); // fails
+        assert_eq!(h.st.doc.undo_len(), steps);
     }
 }

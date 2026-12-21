@@ -669,7 +669,6 @@ pub(crate) mod tests {
         assert!(import_emf(&d, false).is_err(), "a record that is cut off");
     }
 
-    // crates/emb-formats/src/emf.rs, mod tests
     #[test]
     fn a_huge_object_index_is_refused() {
         let mut d = vec![0u8; 88];
@@ -679,7 +678,6 @@ pub(crate) mod tests {
         for v in [39u32, 24, 0xFFFF_FFFE, 0, 0, 0, 14, 20, 0, 16, 20] {
             d.extend_from_slice(&v.to_le_bytes());
         }
-        // Today: "memory allocation of N bytes failed", the process aborts.
         let _ = import_emf(&d, false);
     }
 }

@@ -456,7 +456,6 @@ pub(crate) mod tests {
         assert_eq!(signed16(0x8000), -32768);
     }
 
-    // crates/emb-formats/src/common.rs, mod tests
     #[test]
     fn a_stop_between_jumps_stays() {
         let r = vec![

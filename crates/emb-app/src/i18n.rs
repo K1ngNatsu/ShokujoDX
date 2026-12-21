@@ -488,6 +488,9 @@ pub(crate) mod tests {
             out.insert(f.name.to_string());
             out.extend(f.preset_values().into_iter().map(|(name, _)| name.to_string()));
         }
+        let font = emb_model::FontRef::new("", "");
+        let templates = emb_model::MonogramTemplate::builtin(&font);
+        out.extend(templates.into_iter().map(|t| t.name));
         out
     }
 

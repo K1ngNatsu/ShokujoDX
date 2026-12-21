@@ -744,7 +744,7 @@ mod tests {
         d.start_end.start = Some(crate::Anchor::Point {
             point: emb_geom::Point::new(1e12, 0.0),
         });
-        assert!(out_of_range(&d, None).is_some()); // expected failure: None
+        assert!(out_of_range(&d, None).is_some());
     }
 
     #[test]

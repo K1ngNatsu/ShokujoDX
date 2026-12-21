@@ -1023,6 +1023,6 @@ mod tests {
             gap_mm: 4.0,
             ..Default::default()
         };
-        buttonhole(&spec, emb_geom::Point::ZERO, 0.0); // expected failure: panic in f64::clamp (2.2 > 2.0)
+        buttonhole(&spec, emb_geom::Point::ZERO, 0.0);
     }
 }

@@ -2748,6 +2748,6 @@ mod tests {
         c[0].merge_into = Some(1);
         c[1].merge_into = Some(0);
         let to = final_colors(&c);
-        assert!((0..2).any(|i| to[i] == Some(i as u16)), "{to:?}"); // fails: [Some(1), Some(0), Some(2)]
+        assert!((0..2).any(|i| to[i] == Some(i as u16)), "{to:?}");
     }
 }

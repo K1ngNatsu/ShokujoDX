@@ -484,6 +484,6 @@ mod tests {
         d.add_colorway("B");
         d.fabric_mix = Some(Rgb(9, 9, 9));
         assert!(d.remove_colorway(1));
-        assert_eq!(d.fabric_mix, Some(Rgb(1, 1, 1))); // expected failure: Rgb(9, 9, 9)
+        assert_eq!(d.fabric_mix, Some(Rgb(1, 1, 1)));
     }
 }

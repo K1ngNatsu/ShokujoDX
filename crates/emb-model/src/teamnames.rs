@@ -173,6 +173,6 @@ mod tests {
             rows: vec![],
         };
         t.import_text("\u{feff}Anna\nLee", false);
-        assert_eq!(t.rows[0].values[0], "Anna"); // fails
+        assert_eq!(t.rows[0].values[0], "Anna");
     }
 }

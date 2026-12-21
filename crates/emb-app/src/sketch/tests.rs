@@ -2239,7 +2239,7 @@ fn the_parameters_window_follows_an_undo() {
     h.st.undo();
     h.frame(vec![]);
     let texts = &h.st.sketch.as_ref().unwrap().params.exprs;
-    assert_eq!(texts.get("width").map(String::as_str), Some("80 mm")); // expected failure: "100 mm"
+    assert_eq!(texts.get("width").map(String::as_str), Some("80 mm"));
 }
 
 #[test]
@@ -2260,8 +2260,8 @@ fn a_refused_value_keeps_the_expression() {
     h.st.set_dimension_text(id, "border");
     let steps = h.st.doc.undo_len();
     h.st.set_dimension_text(id, "0");
-    assert_eq!(sk(&h).dimension_expr(id), Some("border")); // expected failure: None
-    assert_eq!(h.st.doc.undo_len(), steps); // expected failure: steps + 1
+    assert_eq!(sk(&h).dimension_expr(id), Some("border"));
+    assert_eq!(h.st.doc.undo_len(), steps);
 }
 
 #[test]
@@ -2275,7 +2275,7 @@ fn delete_constraints_keeps_the_origin_fixed() {
             .constraints
             .iter()
             .any(|c| matches!(c.constraint, Constraint::Fix { point, .. } if point == o))
-    ); // expected failure
+    );
 }
 
 #[test]
@@ -2290,5 +2290,5 @@ fn an_unchanged_value_makes_no_step() {
         .unwrap();
     let steps = h.st.doc.undo_len();
     h.st.set_dimension_text(id, "60.00"); // the text that the box opens with
-    assert_eq!(h.st.doc.undo_len(), steps); // expected failure: steps + 1
+    assert_eq!(h.st.doc.undo_len(), steps);
 }

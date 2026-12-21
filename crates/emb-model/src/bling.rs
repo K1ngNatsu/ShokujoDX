@@ -868,6 +868,6 @@ mod tests {
                 params: crate::RunningParams::default(),
             },
         );
-        assert_ne!(d.template_marks, Some(line)); // expected failure: equal
+        assert_ne!(d.template_marks, Some(line));
     }
 }

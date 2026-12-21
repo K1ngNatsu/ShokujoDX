@@ -215,15 +215,19 @@ the roadmap.
 - Not in the phase: vertical text with the vertical forms of punctuation
   (the OpenType feature `vert`; stacked text exists), furigana, the
   stroke order of calligraphy, and tests with Chinese and Korean text.
+- The jōyō kanji 籠 is in the set of the converter since 2026-12-21, but not
+  yet in the two Japanese fonts of the package: put it in when they are made
+  again for another reason (28 MB).
 
 ### Monograms
 
 - At large sizes (the probe `probe_monogram_warnings` in
   `crates/emb-app/src/monogram.rs`, 64 cases, ADR 0180 and 0181), one
   case has build-up: the joint of the arm and the stem of "K" (JMK,
-  Classic at 60 mm, towel: 6.1 layers on 4 mm², two satin columns on
-  each other). Also a travel of 4 mm on the sewn rows of the fill letter
-  "M" (JMK, Oval at 60 mm, cotton).
+  Classic at 60 mm, towel: 6.0 layers on 4 mm², two satin columns on
+  each other). The travel of 4 mm on the sewn rows of the fill letter "M"
+  (JMK, Oval at 60 mm, cotton) is gone since ADR 0210 (run again on
+  2026-12-21).
 
 ### Lettering from shapes and Convert (the audit of 2026-12-07)
 

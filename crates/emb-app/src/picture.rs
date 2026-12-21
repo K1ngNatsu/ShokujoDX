@@ -801,6 +801,6 @@ mod tests {
         let a = h.st.backdrop_colors().unwrap().0.palette.len();
         h.st.picture.reduce.colors = 6;
         let b = h.st.backdrop_colors().unwrap().0.palette.len();
-        assert_ne!(a, b); // fails
+        assert_ne!(a, b);
     }
 }

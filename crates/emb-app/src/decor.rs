@@ -629,6 +629,6 @@ mod tests {
         h.st.selection.set(id);
         // The window keeps such an id after a tab change and leaves the button on.
         h.st.make_blend(emb_model::ThreadId(999));
-        assert!(emb_model::project::checked_string(h.st.doc.design()).is_ok()); // now: Err(CannotKeep)
+        assert!(emb_model::project::checked_string(h.st.doc.design()).is_ok());
     }
 }

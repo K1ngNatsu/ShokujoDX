@@ -94,6 +94,7 @@ This file has the notes of one area of the project. Embroidery fonts: the conver
 - `emb-cli font-audit <font> --source <ttf>` measures a font (coverage of the outline, trims in the letters and in a sentence); `--proof` with `tools/font-proof.py` draws each letter.
 - After a change of the stroke finder, of `tune` or of `route`: make all fonts again, audit them, and look at the proof pictures of the basic letters of the tuned fonts.
 - A test that needs a font with no route converts a bundled TrueType font (`emb_letter::embfont::convert`): the sew order of the stitch engine does not change a routed letter, and the Mitre Corners setting joins only two columns of it that sew one after the other (`mitre::join_in_order`, ADR 0121; `mitre::join_parts` is for letters with no set order).
+- The links of the search of a route had a wrong key for two parts with no ends (rings, fills), corrected on 2026-12-21 (`the_links_from_two_parts_with_no_ends_are_apart`). All fonts made again with it were not better (trims at the middle size 12,855 and 12,869, letters with more trims 32 and with fewer 18, the same scores), so the font files stay; the fonts of the computer take the new routes.
 
 ## Japanese fonts
 

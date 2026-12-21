@@ -2740,7 +2740,6 @@ mod tests {
         })
         .unwrap();
         let r = check_design(&mut s, &Args(&Map::new())).unwrap().value;
-        // Today the list is empty: the check of the field did not run.
         assert_ne!(r["warnings"], json!([]));
     }
 
@@ -2764,6 +2763,6 @@ mod tests {
         };
         let mut s = Session::new();
         assert_eq!(s.call(&tool, &Map::new())["isError"], true);
-        assert_eq!(s.design().name, "Design"); // Today: "half".
+        assert_eq!(s.design().name, "Design");
     }
 }

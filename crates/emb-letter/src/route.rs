@@ -2477,7 +2477,6 @@ mod tests {
         let (after, found) = route(&l, 25.0);
         assert_eq!(found.trims, 1);
         let first = after.parts[0].control_bbox().unwrap();
-        // Now the near dot is first: near dot, far dot, bar has two trims.
         assert!(first.max.y < -10.0, "{first:?}");
     }
 }

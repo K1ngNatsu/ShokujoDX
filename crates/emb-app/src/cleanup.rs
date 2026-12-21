@@ -322,6 +322,6 @@ mod tests {
         h.st.preview_cleanup(&mut d);
         let b = crate::test_util::rect_at(&mut h, 40.0);
         h.st.close_cleanup(d, false);
-        assert!(h.st.doc.design().object(b).is_some()); // now: b is gone
+        assert!(h.st.doc.design().object(b).is_some());
     }
 }

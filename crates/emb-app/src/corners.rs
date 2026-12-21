@@ -563,6 +563,6 @@ mod tests {
         dlg.corners.radii.iter_mut().for_each(|r| *r = 2.0);
         h.st.set_corners(id, &dlg.corners, false);
         let b = h.st.doc.design().bbox_of(&[id]).unwrap();
-        assert!((b.min.x - 50.0).abs() < 0.5, "{b:?}"); // now: min.x is about 0
+        assert!((b.min.x - 50.0).abs() < 0.5, "{b:?}");
     }
 }

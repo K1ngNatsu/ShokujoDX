@@ -1465,7 +1465,7 @@ fn extend_keeps_the_origin() {
     s.add_line(p(-5.0, -5.0), p(-5.0, 5.0));
     s.extend(l, p(0.5, 0.0)).unwrap();
     s.solve();
-    assert_eq!(s.point(o), Some(Point::ZERO)); // expected failure: (-5, 0)
+    assert_eq!(s.point(o), Some(Point::ZERO));
 }
 
 #[test]
@@ -1484,7 +1484,7 @@ fn an_expression_keeps_the_side_of_a_distance() {
     let before = s.clone();
     s.set_dimension_expr(d, "width").unwrap();
     assert!(s.solve_change(&before).is_ok());
-    assert!((s.point(b).unwrap().x + 80.0).abs() < 1e-6); // expected failure: x is +80
+    assert!((s.point(b).unwrap().x + 80.0).abs() < 1e-6);
 }
 
 #[test]
@@ -1500,7 +1500,7 @@ fn a_centerline_keeps_the_geometry_with_an_expression() {
     s.set_centerline(line, true);
     assert_eq!(s.constraint(d).unwrap().value(), Some(20.0));
     s.set_parameter("other", "1 mm").unwrap(); // has nothing to do with d
-    assert_eq!(s.constraint(d).unwrap().value(), Some(20.0)); // expected failure: 10 (a radius of 5)
+    assert_eq!(s.constraint(d).unwrap().value(), Some(20.0));
 }
 
 #[test]
@@ -1534,7 +1534,7 @@ fn an_edit_of_a_source_keeps_a_pattern_of_its_copy() {
     s.add_pattern(&[copy], spec([1, 2]), true).unwrap();
     assert_eq!(s.patterns.len(), 2);
     s.split(l, p(5.0, 0.0)).unwrap();
-    assert_eq!(s.patterns.len(), 2); // expected failure: 1
+    assert_eq!(s.patterns.len(), 2);
 }
 
 #[test]
@@ -1548,7 +1548,7 @@ fn a_fixed_spline_piece_is_fixed() {
     }
     let a = s.analyze();
     assert_eq!(a.free, 0);
-    assert!(a.fixed_curves.contains(&c)); // expected failure
+    assert!(a.fixed_curves.contains(&c));
 }
 
 /// The expression follows a centerline on and off, and a scale.

@@ -701,7 +701,6 @@ mod tests {
         assert_eq!(kinds(&d), [Stitch, Jump, ColorChange, Stitch, End]);
     }
 
-    // crates/emb-formats/src/minor.rs, mod tests (or public: read_machine("zhs", &b))
     #[test]
     fn zhs_text_that_is_not_utf8() {
         let text = b"&$c&#d&#abc\xff";

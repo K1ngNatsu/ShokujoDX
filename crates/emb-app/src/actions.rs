@@ -1558,7 +1558,7 @@ mod tests {
         });
         h.st.selection.set(id);
         h.st.knife(Point::new(10.0, -5.0), Point::new(10.0, 5.0));
-        assert_eq!(h.st.doc.design().objects().len(), 2); // now: 1
+        assert_eq!(h.st.doc.design().objects().len(), 2);
     }
 
     #[test]
@@ -1572,6 +1572,6 @@ mod tests {
             h.st.select_step(true);
             h.st.apply_groups_and_locks();
         }
-        assert_eq!(h.st.selection.single(), Some(b)); // now: None
+        assert_eq!(h.st.selection.single(), Some(b));
     }
 }

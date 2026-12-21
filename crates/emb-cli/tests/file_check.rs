@@ -129,6 +129,5 @@ fn fix_keeps_the_needles_of_a_u01_file() {
         .output()
         .unwrap();
     assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
-    // Today: [1, 2] and not [7, 8].
     assert_eq!(emb_formats::read_needles("u01", &std::fs::read(&b).unwrap()), needles);
 }

@@ -1296,6 +1296,6 @@ mod tests {
 
     #[test]
     fn two_fonts_do_not_have_one_file_name() {
-        assert_ne!(file_name("メイリオ Regular"), file_name("游ゴシック Regular")); // fails
+        assert_ne!(file_name("メイリオ Regular"), file_name("游ゴシック Regular"));
     }
 }

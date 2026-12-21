@@ -953,6 +953,6 @@ mod tests {
         h.frame(vec![]);
         let before = h.st.doc.design().object(b).unwrap().kind.clone();
         h.st.delete_node();
-        assert!(h.st.doc.design().object(b).unwrap().kind == before); // now: b has 3 nodes
+        assert!(h.st.doc.design().object(b).unwrap().kind == before);
     }
 }

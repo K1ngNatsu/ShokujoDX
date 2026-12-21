@@ -193,7 +193,6 @@ mod tests {
         );
     }
 
-    // crates/emb-formats/src/xxx.rs, mod tests
     #[test]
     fn a_stop_keeps_the_colors_of_the_blocks() {
         let mut d = sample();
@@ -209,7 +208,6 @@ mod tests {
             .iter()
             .filter(|r| r.kind == StitchKind::ColorChange)
             .count();
-        // Today: block 2 of a list of 2 threads -> None.
         assert_eq!(back.threads.get(block).map(|t| t.color), Some(Rgb(10, 20, 250)));
     }
 }

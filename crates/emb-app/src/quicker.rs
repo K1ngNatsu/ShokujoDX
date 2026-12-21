@@ -376,6 +376,6 @@ mod tests {
             d.settings.gap_mm = Some(7.5);
             h.st.preview_quicker(&mut d);
         }
-        assert_eq!(h.st.doc.design().objects().len(), 1); // now: 2 (the design of tab A)
+        assert_eq!(h.st.doc.design().objects().len(), 1);
     }
 }

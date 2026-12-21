@@ -431,7 +431,7 @@ fn a_new_design_is_shown_in_its_own_file() {
     let a = c.ok("show", json!({}));
     c.ok("new_design", json!({"name": "Tulip", "discard_changes": true}));
     let b = c.ok("show", json!({}));
-    assert_ne!(a["shown"], b["shown"]); // Today they are equal.
+    assert_ne!(a["shown"], b["shown"]);
 }
 
 /// The work that the user saved in the program stays (ADR 0176).

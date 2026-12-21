@@ -670,6 +670,6 @@ mod tests {
     fn a_new_group_does_not_take_the_number_of_a_record() {
         let mut d = crate::Design::new("t");
         d.blends.push(crate::BlendRecord { group: 1 });
-        assert_ne!(d.new_group_id(), 1); // expected failure: 1
+        assert_ne!(d.new_group_id(), 1);
     }
 }

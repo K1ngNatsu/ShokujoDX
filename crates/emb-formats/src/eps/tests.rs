@@ -381,7 +381,6 @@ fn damaged_programs_do_not_crash() {
 // crates/emb-formats/src/eps/tests.rs (uses `import` of that file)
 #[test]
 fn a_color_space_in_itself_stops() {
-    // Today: "thread ... has overflowed its stack", the process aborts.
     let _ = import("/a [/Indexed null 1 ()] def a 1 a put a setcolorspace 0 0 10 10 rectfill");
 }
 
@@ -393,7 +392,6 @@ fn an_arc_with_a_huge_angle_ends() {
         let _ = import("newpath 0 0 10 0 1e30 arcn stroke");
         let _ = tx.send(());
     });
-    // Today: a timeout (the thread runs until the process ends).
     rx.recv_timeout(std::time::Duration::from_secs(5))
         .expect("the arc must end");
 }

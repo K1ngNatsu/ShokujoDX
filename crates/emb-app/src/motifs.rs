@@ -532,7 +532,7 @@ mod tests {
         let (a, b) = (make("A", 1.0), make("B", 3.0));
         let b_text = std::fs::read_to_string(&b).unwrap();
         let _ = rename(&a, "B");
-        assert_eq!(std::fs::read_to_string(&b).unwrap(), b_text); // now: the text of A
+        assert_eq!(std::fs::read_to_string(&b).unwrap(), b_text);
         let s = make("star", 2.0);
         let new = rename(&s, "Star").unwrap();
         assert!(new.exists()); // now, on Windows: the file is gone

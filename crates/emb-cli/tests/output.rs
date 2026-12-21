@@ -93,7 +93,6 @@ fn convert_writes_the_needles_of_the_design() {
         .output()
         .unwrap();
     assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
-    // Today the file has the default needles 1, 2.
     assert_eq!(
         emb_formats::read_needles("u01", &std::fs::read(&file).unwrap()),
         plan.blocks
@@ -123,6 +122,5 @@ fn output_does_not_write_over_its_artwork() {
         sewout_gif: false,
     };
     let _ = output(&svg, &dir, None, &o);
-    // Today the file is the stitch picture.
     assert_eq!(std::fs::read(&svg).unwrap(), art);
 }

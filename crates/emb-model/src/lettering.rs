@@ -1387,6 +1387,6 @@ cd",
         l.placement = l.placement.then(Transform::scale(2.0, 2.0));
         l.scale_into_height();
         assert!((l.height_mm - 40.0).abs() < 1e-9);
-        assert!((l.underline.unwrap().thickness_mm - 4.0).abs() < 1e-9); // expected failure: 2.0
+        assert!((l.underline.unwrap().thickness_mm - 4.0).abs() < 1e-9);
     }
 }
