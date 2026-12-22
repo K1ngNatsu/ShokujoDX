@@ -1,6 +1,6 @@
 # Open work
 
-Date: 2026-12-22 (made current by the review of 2026-12-21 and the preparation of v0.8.4) · Status:
+Date: 2026-12-22 (made current by the review of 2026-12-21 and the release v0.8.4) · Status:
 Reference. One list of the work that is not finished: from the roadmap,
 the plans of the phases, the audits and the inventory
 (`docs/design/feature-inventory.md`). Work that is done is not in this
@@ -12,7 +12,7 @@ audits). The owner selects the work. Each audit makes this list current.
 The program is done in software for phases P1 to P14, P16, P17 (not
 Milestone 3), P18 and P20 to P24, for Part 2 of P19 (the tutorials and
 lessons) and for touch in the desktop program (ADR 0186). All of it is
-in the release v0.8.3 (2026-12-17): P24 (the reports of 2026-12-09) and
+in the release v0.8.4 (2026-12-22): P24 (the reports of 2026-12-09) and
 the work after it (Border Trace, picture tools on logos, travel; ADR 0192
 to 0214), each with its audit, were in v0.8.0 (2026-12-11), the work
 after v0.8.0 (Make Letters Again, lettering from shapes for agents and
@@ -25,14 +25,14 @@ of the sketch engine (ADR 0224 to 0229,
 patterns that keep their copies, the keys of sketch mode and crossing
 boxes (ADR 0230 to 0233), border traces and linked shapes that follow
 each edit (ADR 0234) and the faster solver (ADR 0235), with its audit.
-The work after v0.8.2 is in v0.8.3: the machine library and the Machine
+The work after v0.8.2 was in v0.8.3 (2026-12-17): the machine library and the Machine
 list (ADR 0236, 0239), columns for holes (ADR 0240, 0245), the requests
 of the testers (ADR 0241 to 0244), side panels in columns and icon bars
 (ADR 0246), borders round sharp points (ADR 0247), the double-click on
 the wheel (ADR 0248) and lettering that keeps its middle (ADR 0249), with
 its audit (2026-12-17).
 The work after v0.8.3 is the review of the whole project of 2026-12-21
-(ADR 0250, 0251; "The work after v0.8.3" in the roadmap). It is for
+(ADR 0250, 0251; "The work after v0.8.3" in the roadmap). It is in
 v0.8.4.
 
 What is open is mostly proof: the checks of the owner, tests with users,
