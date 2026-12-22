@@ -1222,7 +1222,7 @@ dependencies = [
 
 [[package]]
 name = "emb-app"
-version = "0.8.3"
+version = "0.8.4"
 dependencies = [
  "chrono",
  "crc32fast",
@@ -1253,7 +1253,7 @@ dependencies = [
 
 [[package]]
 name = "emb-art"
-version = "0.8.3"
+version = "0.8.4"
 dependencies = [
  "emb-geom",
  "emb-letter",
@@ -1264,7 +1264,7 @@ dependencies = [
 
 [[package]]
 name = "emb-cli"
-version = "0.8.3"
+version = "0.8.4"
 dependencies = [
  "chrono",
  "emb-art",
@@ -1283,7 +1283,7 @@ dependencies = [
 
 [[package]]
 name = "emb-formats"
-version = "0.8.3"
+version = "0.8.4"
 dependencies = [
  "emb-geom",
  "emb-model",
@@ -1296,7 +1296,7 @@ dependencies = [
 
 [[package]]
 name = "emb-geom"
-version = "0.8.3"
+version = "0.8.4"
 dependencies = [
  "geo",
  "i_overlay",
@@ -1308,7 +1308,7 @@ dependencies = [
 
 [[package]]
 name = "emb-letter"
-version = "0.8.3"
+version = "0.8.4"
 dependencies = [
  "emb-formats",
  "emb-geom",
@@ -1326,7 +1326,7 @@ dependencies = [
 
 [[package]]
 name = "emb-library"
-version = "0.8.3"
+version = "0.8.4"
 dependencies = [
  "emb-formats",
  "emb-geom",
@@ -1340,7 +1340,7 @@ dependencies = [
 
 [[package]]
 name = "emb-model"
-version = "0.8.3"
+version = "0.8.4"
 dependencies = [
  "base64",
  "emb-geom",
@@ -1353,7 +1353,7 @@ dependencies = [
 
 [[package]]
 name = "emb-render"
-version = "0.8.3"
+version = "0.8.4"
 dependencies = [
  "color_quant",
  "emb-geom",
@@ -1366,7 +1366,7 @@ dependencies = [
 
 [[package]]
 name = "emb-script"
-version = "0.8.3"
+version = "0.8.4"
 dependencies = [
  "emb-geom",
  "emb-model",
@@ -1378,7 +1378,7 @@ dependencies = [
 
 [[package]]
 name = "emb-sketch"
-version = "0.8.3"
+version = "0.8.4"
 dependencies = [
  "emb-geom",
  "proptest",
@@ -1389,7 +1389,7 @@ dependencies = [
 
 [[package]]
 name = "emb-stitch"
-version = "0.8.3"
+version = "0.8.4"
 dependencies = [
  "emb-geom",
  "emb-model",
@@ -1400,7 +1400,7 @@ dependencies = [
 
 [[package]]
 name = "emb-thumbnail"
-version = "0.8.3"
+version = "0.8.4"
 dependencies = [
  "emb-library",
  "emb-model",

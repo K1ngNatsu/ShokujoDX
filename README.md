@@ -255,7 +255,7 @@ first.
   lettering, Picture to Design, hooping and output, the shop tools and
   sketch mode.
 - **Done in the program, tests on fabric open:** the later work, all of
-  it in version 0.8.3: the product view, the 3D stitch view, Japanese
+  it in version 0.8.4: the product view, the 3D stitch view, Japanese
   lettering and letter shapes, designs of other programs, test swatches,
   lettering from shapes, Picture to Design for logos, and touch screens.
 - **Not tested yet:** cap frames, cutwork machines and other machines

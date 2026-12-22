@@ -10,6 +10,69 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
+## Version 0.8.4
+
+This version has no large new function. It has the fixes of a review of
+the whole program: work that stays, stitches that are right, and files
+that open.
+
+**Your work stays.** A save writes a new file first and then puts it in
+the place of the old one: a full disk or a power cut in the middle of a
+save no longer leaves a cut project. A minimized window makes its
+backups too, and when you close it, your changes that are not saved
+stay. If the program cannot read a settings, hoop or machine file, it
+keeps a copy of the file and tells you, and the parts of the settings
+that are right stay.
+
+**No design over another design.** **Output Design** no longer writes a
+project file over the project file of another design with the same name:
+the window tells you, and **Replace that design** permits it. The batch
+output gives such a file a name with "(2)". A window that was open when
+you changed to another design tab no longer changes an object of that
+design.
+
+**Stitches.** A fill with **Pull compensation** could get a trim after
+each row; now its rows go on with no trim. A closed satin column sews
+all its sides, a satin with **Auto jump** has all its stitches, and an
+appliqué with no tack-down stops for its fabric. The machine files that
+you made before do not change: open the design and output it again.
+
+**Sheets with long lists.** The approval sheet, the quote, the hooping
+sheet, the worksheet and the key of the cross stitch chart go on to more
+pages. Before, a long list ran over the lines to sign or off the page.
+
+**Files.** Damaged or very deep files (EPS, PDF, EMF, WMF, SVG, HUS, U01
+and others) give a message and no longer stop the program. PDF artwork
+comes in with its spot colors and with its pages turned as they say. The
+colors of an XXX file after a stop are right, and so are the needles of
+a TBF or U01 file made from a stitch file. The import of a DXF drawing
+says which parts it does not read.
+
+**Faster.** Large designs and long lists are faster: the travel search,
+**Print Preview**, the checks, **Clean Up**, **Simplify**, a large
+selection, the list of fonts, repeats and the drags in a sketch.
+
+**The 3D view.** A new fabric shows at once in the 3D view, and the
+thread kind and weight stay in the stitch player and with a filter.
+
+**Sketch mode.** **Extend** and **Delete Constraints** keep the origin
+in its place, a value that is refused keeps its expression, and a fillet
+keeps the dimension of its line.
+
+**Lettering.** Text with accents that you copy from a Mac finds its
+letters. A short name after a long name in a list of names has its full
+height again. The names of the monogram templates are in the language of
+the program.
+
+**Panels.** The titles of pinned panels fit in their column. Where they
+do not, a panel that is not in front shows only its icon.
+
+**Scripts and agents.** A script can no longer wait, load modules or use
+`curry`, and it has limits for its threads, names and notes, so that a
+script with an error does not stop the program. For agents, the tools
+`save_design` and `export` do not write over a file that another program
+changed, but with `overwrite`.
+
 ## Version 0.8.3
 
 **No holes in large lettering from shapes.** Lettering from shapes and
