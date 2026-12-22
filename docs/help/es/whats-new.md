@@ -10,6 +10,75 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
+## Versión 0.8.4
+
+Esta versión no tiene una función nueva grande. Tiene las correcciones
+de una revisión de todo el programa: trabajo que se conserva, puntadas
+correctas y archivos que se abren.
+
+**Su trabajo se conserva.** Al guardar, el programa escribe primero un
+archivo nuevo y después lo pone en el lugar del anterior: un disco lleno
+o un corte de luz a mitad del guardado ya no deja un proyecto cortado.
+Una ventana minimizada también hace sus copias de seguridad, y al
+cerrarla, sus cambios sin guardar se conservan. Si el programa no puede
+leer un archivo de ajustes, de bastidores o de máquinas, conserva una
+copia del archivo y se lo dice, y las partes correctas de los ajustes se
+quedan.
+
+**Ningún diseño encima de otro.** **Producir diseño** ya no escribe un
+archivo de proyecto encima del archivo de proyecto de otro diseño con el
+mismo nombre: la ventana se lo dice, y **Reemplazar ese diseño** lo
+permite. La producción por lotes da a ese archivo un nombre con «(2)».
+Una ventana que estaba abierta al cambiar a la pestaña de otro diseño ya
+no cambia un objeto de ese diseño.
+
+**Puntadas.** Un relleno con **Compensación de tiro** podía tener un
+corte después de cada fila; ahora sus filas siguen sin corte. Una
+columna de satén cerrada borda todos sus lados, un satén con **Salto
+automático** tiene todas sus puntadas, y una aplicación sin fijación se
+detiene para su tela. Los archivos de máquina que hizo antes no cambian:
+abra el diseño y prodúzcalo de nuevo.
+
+**Hojas con listas largas.** La hoja de aprobación, el presupuesto, la
+hoja de colocaciones, la hoja de trabajo y la leyenda del gráfico de
+punto de cruz siguen en más páginas. Antes, una lista larga pasaba por
+encima de las líneas para firmar o se salía de la página.
+
+**Archivos.** Los archivos dañados o con muchos niveles (EPS, PDF, EMF,
+WMF, SVG, HUS, U01 y otros) dan un mensaje y ya no detienen el programa.
+Los dibujos PDF entran con sus colores planos y con sus páginas giradas
+como corresponde. Los colores de un archivo XXX después de una parada
+son correctos, y también las agujas de un archivo TBF o U01 hecho desde
+un archivo de puntadas. La importación de un dibujo DXF dice qué partes
+no lee.
+
+**Más rápido.** Los diseños grandes y las listas largas son más rápidos:
+la búsqueda de desplazamientos, **Vista previa de impresión**, las
+comprobaciones, **Limpiar**, **Simplificar**, una selección grande, la
+lista de fuentes, las repeticiones y los arrastres en un boceto.
+
+**La vista 3D.** Una tela nueva se ve enseguida en la vista 3D, y el
+tipo y el grosor del hilo se conservan en el reproductor de puntadas y
+con un filtro.
+
+**Modo boceto.** **Extender** y **Eliminar restricciones** dejan el
+origen en su sitio, un valor rechazado conserva su expresión, y un
+redondeo conserva la cota de su línea.
+
+**Letras.** Un texto con acentos que copia de un Mac encuentra sus
+letras. Un nombre corto después de uno largo en una lista de nombres
+tiene de nuevo su altura completa. Los nombres de las plantillas de
+monograma están en el idioma del programa.
+
+**Paneles.** Los títulos de los paneles fijados caben en su columna.
+Donde no caben, un panel que no está delante muestra solo su icono.
+
+**Scripts y agentes.** Un script ya no puede esperar, cargar módulos ni
+usar `curry`, y tiene límites para sus hilos, nombres y notas, para que
+un script con un error no detenga el programa. Para los agentes, las
+herramientas `save_design` y `export` no escriben encima de un archivo
+que otro programa cambió, salvo con `overwrite`.
+
 ## Versión 0.8.3
 
 **Sin agujeros en letras grandes desde formas.** Las letras desde formas

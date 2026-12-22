@@ -51,7 +51,7 @@ Sizes are relative effort: S (days), M (one to two weeks), L (a month), XL (seve
 | 22. Checks, swatches and agents | Accepted (owner, 2026-11-25); Milestone 1 (travel that shows: the plan marks its travel, a measure, warnings in Design info and View > Check > Travel That Shows, a corpus snapshot) made (ADR 0167), and the travel faults that it found fixed (ADR 0168); Milestone 2 (the trim distance of a design, Quicker to Sew with the numbers before and after) made (ADR 0169); Milestone 3 (test swatches: the window, `emb-cli swatch`) made in the software, its sew-out open (ADR 0170); Milestone 4 (satin lean, bands of threads across a column) made in the software, its sew-out open (ADR 0171); Milestone 5 (machine files: check, Fix Stitches, `emb-cli check` and `fix`, the cross-check with pyembroidery: 870 files the same) made (ADR 0172); Milestone 6 (letter measures against the eye: a judged set of 496 letters, the open patch measure, 100 % agreement; the owner agrees with 50 of the letters) made (ADR 0173); Milestone 7 (overlapped strokes, a trial) measured and not adopted, the owner's choice (ADR 0174; branch `trial/overlapped-strokes`); Milestone 8 (the open tabs come back, one program through an inbox folder) made (ADR 0175); Milestones 1 to 8 audited ("Audit of P22"); Milestone 9 (agents through MCP: `emb-cli mcp`, 28 tools now, `show`, the File Changed question; tried by four agents) made in the software (ADR 0176), the owner's test with an agent open: the ideas of the comparison with zigzag, an open-source embroidery program, that are worth adding. Nine milestones, in an order where each uses the work before it: travel that shows; live numbers and Quicker to Sew; test swatches; satin lean and bands of threads; machine files: check, fix and cross-check; letter measures against the eye; overlapped strokes (a trial); the open tabs come back and one program; agents through MCP (`emb-cli mcp`, no network code). Released in v0.6.0 (2026-11-26). See `docs/design/p22-plan.md`. |
 | 23. Lettering from shapes | Accepted (owner, 2026-12-07: "Yes, plan and build"). The text of a logo that is shapes with no font sews with the lettering engine (ADR 0182): Milestones 1 (the engine: letters, marks, groups, baseline and capital height, the steps of a TrueType letter), 2 (the lettering object keeps the shapes and their columns; the settings of lettering), 3 (Lettering > Lettering from Shapes, a background job, the help topic) and 4 (the corpus design, the letter fault bench, `emb-cli shapes-sheet`, the sew-out kit) done in software; audited ("Audit of P23"). The owner's check (2026-12-07): the letters from shapes look as good as the fonts in the 3D view, and sewn designs match the view (only small hooping errors, not faults of the program); a sew-out of `out/p23-sewout` is extra proof. Released in v0.7.0 (2026-12-07). After v0.8.0: Make Letters Again, the tools for agents, Japanese text and lines that sew back and forth (ADR 0215 to 0218, 0221; "The work after v0.8.0"). See `docs/design/p23-plan.md`. |
 | 24. The reports of 2026-12-09 | Accepted (2026-12-09; Milestones 1 to 5 and the reports of the first test done in software, ADR 0188 to 0191; audit: "Audit of P24"): the owner and a friend compared the program with the consumer reference product on one logo, and a second friend found a bug. Five milestones: the question File Changed after each save (done in software), the 3D view shows the sew-out (stitch ends at the needle hole, the pull of the fabric), heights that show, Convert to Satin with more than one column, Recognize Objects for machine files. The work after it (Border Trace, picture tools on logos, travel; ADR 0192 to 0214) is in "The work after P24". Released in v0.8.0 (2026-12-11). See `docs/design/p24-plan.md`. |
-| 15. Browser version | A trial (owner decision, 2026-11-16: after the first feedback of users on the desktop program). Step 1 (the trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.8.3). The touch support of step 3 is also in the desktop program (ADR 0186, v0.7.0). Step 2 (the web version for computers) is not started. See "P15. Browser version" below. |
+| 15. Browser version | A trial (owner decision, 2026-11-16: after the first feedback of users on the desktop program). Step 1 (the trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.8.4). The touch support of step 3 is also in the desktop program (ADR 0186, v0.7.0). Step 2 (the web version for computers) is not started. See "P15. Browser version" below. |
 
 ## Releases
 
@@ -74,6 +74,7 @@ tag `v<version>` makes a draft release in CI; the owner publishes it.
 | v0.8.1 | 2026-12-14 | The work after v0.8.0 with its audit ("The work after v0.8.0"): Make Letters Again (ADR 0215), lettering from shapes in the engine and as MCP tools for agents (ADR 0216), Japanese text from shapes (ADR 0217, 0218), lighter satin columns at close rungs (ADR 0219), letters of one column from their nearer end and lines of lettering from shapes back and forth (ADR 0220, 0221), the underlay walks at joints (ADR 0222), the File menu on a narrow screen (ADR 0183 amendment). The browser trial has the same work (`trial/browser`, 83bba65: about 55 MB to download). The macOS build needed three tries for a runner of GitHub |
 | v0.8.2 | 2026-12-15 | The work after v0.8.1 with its audit ("The work after v0.8.1"): the robustness pass of the sketch engine (ADR 0224 to 0229: a change that does not solve is refused and names its constraints, a value edit keeps the shape on its side, a drag stops at the edge of its reach), drags that keep the far parts (ADR 0230), patterns that keep their copies (ADR 0231), the keys of sketch mode (ADR 0232), crossing boxes (ADR 0233), border traces and linked shapes that follow each edit (ADR 0234), the faster solver (ADR 0235), and the sketch Trim with its own name in German, Spanish and Japanese. The browser trial has the same work (`trial/browser`, 3a0f43d: about 55 MB to download). The practice build and the tag build passed on all three systems on the first try. |
 | v0.8.3 | 2026-12-17 | The work after v0.8.2 with its audit ("The work after v0.8.2"): side panels in columns and icon bars (ADR 0246), columns for the holes of shapes and of the letters of 75 embroidery fonts (ADR 0240, 0245; the font packages made again), borders round sharp points (ADR 0247), the requests of the testers (several objects at once, the mouse wheel on number fields, the design turns with the hoop, endless pan with a locked pointer, the sew order; ADR 0241 to 0244), a double-click on the wheel shows the design (ADR 0248), lettering keeps its middle (ADR 0249), 82 more machines (123, ADR 0236) and a Machine list that finds the machine (ADR 0239). The browser trial has the same work (`trial/browser`, 5b5a61e: about 55 MB to download). The practice build and the tag build passed on all three systems on the first try. |
+| v0.8.4 | 2026-12-22 | The review of the whole project ("The work after v0.8.3"): files are written whole and work does not go (ADR 0250), limits of files and scripts (ADR 0251), no trim after each row of a fill with pull compensation, closed satin columns, sheets that go on to more pages, smaller faults of the 3D view, sketch mode and lettering, and faster large designs; the titles of pinned panels (ADR 0246). The font packages are the same as in v0.8.3. The browser trial has the same work (`trial/browser`, 675e4c9: about 56 MB to download). The practice build and the tag build passed on all three systems; the first macOS jobs waited about an hour for a computer of GitHub |
 
 ## Review of 2026-11-18 and the next phases
 
@@ -228,6 +229,30 @@ the ends (ADR 0240), and the letters of fonts in it (ADR 0245); the
 tuning runs again in each join pass of lettering from shapes. (The title
 of a pinned panel in a narrow window and the step of a tutorial that
 could fold Position and size are corrected: commit `fde4c06`.)
+
+## The work after v0.8.3 (2026-12-18 to 2026-12-22)
+
+Two known limits of the side panels, then a review of the whole project
+(the owner, 2026-12-21: documents out of date, decisions that do not
+agree with the code, faults and slow parts). All findings were fixed, each
+with its test; no golden snapshot changed. All of it was
+released in v0.8.4 (2026-12-22); What is new has it for the users.
+
+- **The titles of pinned panels** fit in their column, and a step of a
+  tutorial opens a part of Object Properties (ADR 0246).
+- **Files are written whole, and work does not go** (ADR 0250): saves,
+  backups of a minimized window, files that cannot be read, project files
+  of another design, windows that stay open over a change of the tab.
+- **Limits of files and scripts** (ADR 0251): damaged files and scripts
+  with an error do not stop the program.
+- **Stitches and output**: no trim after each row of a fill with pull
+  compensation, closed satin columns, auto jump, the needles of TBF and
+  U01, the colors of XXX and PDF, sheets that go on to more pages.
+- **3D view, sketch mode and lettering**: smaller faults (part 4 of the
+  review).
+- **Speed** of large designs and long lists, with the same results.
+- **The documents** agree with the program; monogram templates have
+  names in each language.
 
 ## The work after v0.8.2 (2026-12-16 to 2026-12-17)
 

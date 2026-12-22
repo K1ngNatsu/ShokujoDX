@@ -10,6 +10,78 @@ Dieses Thema listet die Änderungen jeder Version, die neueste zuerst.
 **Hilfe > Was ist neu** öffnet es. Nach einem Update hat die Startseite
 einen Link dazu.
 
+## Version 0.8.4
+
+Diese Version hat keine große neue Funktion. Sie enthält die Korrekturen
+einer Durchsicht des ganzen Programms: Arbeit, die erhalten bleibt,
+Stiche, die stimmen, und Dateien, die sich öffnen lassen.
+
+**Ihre Arbeit bleibt erhalten.** Beim Speichern wird zuerst eine neue
+Datei geschrieben, die dann an die Stelle der alten tritt: Ein voller
+Datenträger oder ein Stromausfall mitten im Speichern hinterlässt kein
+abgeschnittenes Projekt mehr. Auch ein minimiertes Fenster macht seine
+Sicherungen, und wenn Sie es schließen, bleiben Ihre nicht gespeicherten
+Änderungen erhalten. Kann das Programm eine Datei mit Einstellungen,
+Rahmen oder Maschinen nicht lesen, behält es eine Kopie der Datei und
+sagt es Ihnen, und die richtigen Teile der Einstellungen bleiben.
+
+**Kein Design über einem anderen Design.** **Design ausgeben** schreibt
+keine Projektdatei mehr über die Projektdatei eines anderen Designs mit
+demselben Namen: Das Fenster sagt es Ihnen, und **Dieses Design
+ersetzen** erlaubt es. Die Stapelausgabe gibt einer solchen Datei einen
+Namen mit „(2)“. Ein Fenster, das offen war, als Sie zu einem anderen
+Design-Tab wechselten, ändert kein Objekt dieses Designs mehr.
+
+**Stiche.** Eine Füllung mit **Zugausgleich** konnte nach jeder Reihe
+einen Fadenschnitt bekommen; jetzt gehen ihre Reihen ohne Fadenschnitt
+weiter. Eine geschlossene Satinsäule stickt alle ihre Seiten, ein Satin
+mit **Automatischer Sprung** hat alle seine Stiche, und eine Applikation
+ohne Heftstich hält für ihren Stoff an. Die Maschinendateien, die Sie
+früher erstellt haben, ändern sich nicht: Öffnen Sie das Design und
+geben Sie es erneut aus.
+
+**Blätter mit langen Listen.** Das Freigabeblatt, das Angebot, das
+Einspannblatt, das Arbeitsblatt und die Legende des Kreuzstichmusters
+gehen auf weiteren Seiten weiter. Vorher lief eine lange Liste über die
+Zeilen für die Unterschrift oder über den Rand der Seite.
+
+**Dateien.** Beschädigte oder sehr tief verschachtelte Dateien (EPS,
+PDF, EMF, WMF, SVG, HUS, U01 und andere) geben eine Meldung und halten
+das Programm nicht mehr an. PDF-Grafiken kommen mit ihren Sonderfarben
+und mit richtig gedrehten Seiten herein. Die Farben einer XXX-Datei nach
+einem Stopp stimmen, ebenso die Nadeln einer TBF- oder U01-Datei, die
+aus einer Stichdatei entsteht. Der Import einer DXF-Zeichnung sagt,
+welche Teile er nicht liest.
+
+**Schneller.** Große Designs und lange Listen sind schneller: die Suche
+nach Wegen für Verbindungsstiche, **Druckvorschau**, die Prüfungen,
+**Bereinigen**, **Vereinfachen**, eine große Auswahl, die Liste der
+Schriften, Wiederholungen und das Ziehen in einer Skizze.
+
+**Die 3D-Ansicht.** Ein neuer Stoff ist in der 3D-Ansicht sofort zu
+sehen, und Art und Stärke des Garns bleiben im Stich-Player und mit
+einem Filter erhalten.
+
+**Skizzenmodus.** **Verlängern** und **Bedingungen löschen** lassen den
+Ursprung an seinem Platz, ein abgelehnter Wert behält seinen Ausdruck,
+und eine Rundung behält das Maß ihrer Linie.
+
+**Schrift.** Text mit Akzenten, den Sie von einem Mac kopieren, findet
+seine Buchstaben. Ein kurzer Name nach einem langen Namen in einer
+Namensliste hat wieder seine volle Höhe. Die Namen der Monogrammvorlagen
+sind in der Sprache des Programms.
+
+**Bereiche.** Die Titel angehefteter Bereiche passen in ihre Spalte. Wo
+sie nicht passen, zeigt ein Bereich, der nicht vorn ist, nur sein
+Symbol.
+
+**Skripte und Agenten.** Ein Skript kann nicht mehr warten, keine Module
+laden und `curry` nicht verwenden, und es hat Grenzen für seine Garne,
+Namen und Notizen, damit ein Skript mit einem Fehler das Programm nicht
+anhält. Für Agenten schreiben die Werkzeuge `save_design` und `export`
+nicht über eine Datei, die ein anderes Programm geändert hat, außer mit
+`overwrite`.
+
 ## Version 0.8.3
 
 **Keine Löcher in großer Schrift aus Formen.** Schrift aus Formen und
