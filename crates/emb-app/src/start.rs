@@ -74,15 +74,23 @@ impl StartState {
         }
         // Only the first frame of a check waits.
         let wait = if new { CHECK_WAIT } else { Default::default() };
-        let found = self.check.as_ref().map(|(_, rx)| rx.recv_timeout(wait));
+        // In a browser the check ran already (`background::spawn`), and a wait
+        // needs the clock of `std`, which stops the program there.
+        let found = self.check.as_ref().and_then(|(_, rx)| {
+            if cfg!(target_arch = "wasm32") {
+                rx.try_recv().ok()
+            } else {
+                rx.recv_timeout(wait).ok()
+            }
+        });
         match found {
-            Some(Ok(found)) => {
+            Some(found) => {
                 self.check = None;
                 self.recent = Some((list.to_vec(), now, found.clone()));
                 found
             }
             // The files of the last check show until the new one ends.
-            _ => match &self.recent {
+            None => match &self.recent {
                 Some((_, _, old)) => old.iter().filter(|p| list.contains(p)).cloned().collect(),
                 None => Vec::new(),
             },
