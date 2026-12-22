@@ -163,7 +163,9 @@ on the full ribbon: turn simple mode off (View > Simple Mode).
 
 ## A panel is gone
 
-The × of a panel closes it. **View > Panels** opens it again.
+The × of a panel at the side puts it back as an icon on the narrow bar at
+the edge of the window: click the icon to open it. If the icon is gone
+too, or for a panel in another place, click its name in **View > Panels**.
 **Reset the Panels** (in View > Panels and in the Options) puts all the
 panels back in their places.
 

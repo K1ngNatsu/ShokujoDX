@@ -6,6 +6,7 @@
 //! `docs/design/p3-plan.md`.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
@@ -151,6 +152,7 @@ impl Design {
                 }
             }
             self.background = c.background;
+            self.fabric_mix = c.fabric_mix;
         } else if i < current {
             self.colorway = current - 1;
         }
@@ -218,14 +220,59 @@ impl Design {
         used
     }
 
-    /// Removes the threads that no object uses. Returns how many.
+    /// The threads of the objects that the design keeps to put back: the
+    /// objects of an appliqué made from a selection, the originals of the
+    /// cuts, and the borders of the traces.
+    fn kept_threads(&mut self) -> Vec<&mut ThreadId> {
+        fn of_trace(t: &mut crate::BorderTrace) -> impl Iterator<Item = &mut ThreadId> {
+            std::iter::once(&mut t.spec.thread)
+                .chain(t.cuts.iter_mut().map(|c| &mut Arc::make_mut(&mut c.original).thread))
+        }
+        let mut out: Vec<&mut ThreadId> = Vec::new();
+        for o in &mut self.applique_origins {
+            out.extend(o.originals.iter_mut().map(|x| &mut Arc::make_mut(x).thread));
+            out.extend(o.traces.iter_mut().flat_map(of_trace));
+        }
+        out.extend(self.border_traces.iter_mut().flat_map(of_trace));
+        out.extend(
+            self.shape_links
+                .iter_mut()
+                .flat_map(|l| l.cuts.iter_mut())
+                .map(|c| &mut Arc::make_mut(&mut c.original).thread),
+        );
+        out
+    }
+
+    /// Gives the objects of thread `gone`, also the ones that the design
+    /// keeps to put back, the thread `stays`.
+    pub(crate) fn merge_thread_into(&mut self, gone: ThreadId, stays: ThreadId) {
+        let ids: Vec<ObjectId> = self.objects.iter().filter(|o| o.thread == gone).map(|o| o.id).collect();
+        for id in ids {
+            if let Some(o) = self.object_mut(id) {
+                o.thread = stays;
+            }
+        }
+        for t in self.kept_threads() {
+            if *t == gone {
+                *t = stays;
+            }
+        }
+    }
+
+    /// Removes the threads that no object uses. A thread that only an
+    /// object uses that the design can put back (Back to Original) stays:
+    /// without it, the design could not be saved after that (the review of
+    /// 2026-12-21). Returns how many.
     pub fn remove_unused_threads(&mut self) -> usize {
-        let used = self.used_threads();
+        let mut used = self.used_threads();
+        used.extend(self.kept_threads().into_iter().map(|t| *t));
         let before = self.threads.len();
         self.threads.retain(|t| used.contains(&t.id));
         for c in &mut self.colorways {
             c.looks.retain(|id, _| used.contains(id));
         }
+        // A new thread can get the number of a thread that went.
+        self.needles.retain(|p| used.contains(&p.thread));
         before - self.threads.len()
     }
 
@@ -428,5 +475,15 @@ mod tests {
         assert_eq!(t.brand.as_deref(), Some("Brother PEC"));
         assert!(t.code.is_some());
         assert_eq!(d.thread(blue).unwrap().name, "Blue", "not in the list");
+    }
+
+    #[test]
+    fn remove_colorway_restores_the_second_fabric_color() {
+        let (mut d, _, _) = two_colors();
+        d.fabric_mix = Some(Rgb(1, 1, 1));
+        d.add_colorway("B");
+        d.fabric_mix = Some(Rgb(9, 9, 9));
+        assert!(d.remove_colorway(1));
+        assert_eq!(d.fabric_mix, Some(Rgb(1, 1, 1)));
     }
 }

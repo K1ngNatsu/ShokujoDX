@@ -206,21 +206,40 @@ pub(crate) fn drop_far(mut out: SvgImport) -> SvgImport {
     out
 }
 
+/// The options of usvg. The path of an image in the file is not opened: an
+/// SVG of another person must not make the program read a file or a network
+/// share. The import does not use images.
+pub(crate) fn options() -> usvg::Options<'static> {
+    usvg::Options {
+        image_href_resolver: usvg::ImageHrefResolver {
+            resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
+            resolve_string: Box::new(|_, _| None),
+        },
+        ..usvg::Options::default()
+    }
+}
+
+/// The number of the elements `name` of an SVG file.
+pub(crate) fn count_elements(doc: &usvg::roxmltree::Document, name: &str) -> usize {
+    doc.descendants().filter(|n| n.tag_name().name() == name).count()
+}
+
 fn import(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
-    let opt = usvg::Options::default();
-    let tree = usvg::Tree::from_data(data, &opt).map_err(|e| SvgError::Parse(e.to_string()))?;
+    let tree = usvg::Tree::from_data(data, &options()).map_err(|e| SvgError::Parse(e.to_string()))?;
     let mut out = SvgImport::default();
     let mut counts = Counts {
         vectors,
         ..Counts::default()
     };
     walk(tree.root(), &mut out, &mut counts);
-    // usvg is built without text support, so it drops text elements. Count
-    // them in the XML, so the user knows that something is missing.
+    // usvg is built without text support, so it drops text elements, and it
+    // drops images in other files. Count them in the XML, so the user knows
+    // that something is missing.
     if let Ok(s) = std::str::from_utf8(data)
         && let Ok(doc) = usvg::roxmltree::Document::parse(s)
     {
-        counts.text = doc.descendants().filter(|n| n.tag_name().name() == "text").count();
+        counts.text = count_elements(&doc, "text");
+        counts.images = counts.images.max(count_elements(&doc, "image"));
     }
     if counts.text > 0 {
         out.warnings.push(text::fill(
@@ -533,5 +552,14 @@ mod tests {
         assert!((b.width() - 72.0).abs() < 0.5, "{}", b.width());
         let colors: std::collections::BTreeSet<_> = r.objects.iter().map(|o| o.color.to_hex()).collect();
         assert_eq!(colors.len(), 2);
+    }
+
+    #[test]
+    fn an_image_with_no_file_is_reported() {
+        let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">
+            <image href="missing-file.png" width="5" height="5"/>
+            <rect width="10" height="10" fill="#ff0000"/></svg>"##;
+        let r = import_svg(svg).unwrap();
+        assert!(r.warnings.iter().any(|w| w.contains("image")), "{:?}", r.warnings);
     }
 }

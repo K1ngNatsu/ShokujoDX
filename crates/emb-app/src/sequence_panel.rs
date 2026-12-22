@@ -324,7 +324,7 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState, design: &Design) {
 fn click_select(ui: &egui::Ui, st: &mut AppState, design: &Design, ids: &[ObjectId]) {
     let mods = ui.input(|i| i.modifiers);
     if mods.command {
-        let all_selected = ids.iter().all(|id| st.selection.contains(*id));
+        let all_selected = st.selection.has_all(ids);
         for id in ids {
             if all_selected || !st.selection.contains(*id) {
                 st.selection.toggle(*id);
@@ -375,7 +375,7 @@ fn block_header(ui: &mut egui::Ui, st: &mut AppState, design: &Design, rect: Rec
     let arrow = ui.interact(arrow_rect, resp.id.with("arrow"), Sense::click());
 
     let thread = design.thread(thread_id);
-    let all_selected = ids.iter().all(|id| st.selection.contains(*id));
+    let all_selected = st.selection.has_all(ids);
     let v = ui.visuals();
     let bg = if all_selected {
         v.selection.bg_fill.gamma_multiply(0.6)

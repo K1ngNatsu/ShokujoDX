@@ -159,11 +159,12 @@ fn read_records(bytes: &[u8], strict: bool) -> Option<(StitchDesign, Vec<u8>)> {
             }
             0x01 => p.jump(dx, dy),
             c @ (0x02 | 0x04) => {
+                // The record is a stitch with a speed: also with no move it
+                // is a needle point (deviation from pyembroidery, which
+                // reads no stitch there).
                 p.here(if c == 0x02 { Low::Fast } else { Low::Slow });
-                if moved {
-                    p.stitch(dx, dy);
-                    stitched = true;
-                }
+                p.stitch(dx, dy);
+                stitched = true;
             }
             c @ (0x03 | 0x05) => {
                 p.here(if c == 0x03 { Low::Fast } else { Low::Slow });
@@ -320,5 +321,13 @@ mod tests {
             ]
         );
         assert_eq!(d.records[1].pos, Point::new(0.5, -1.0));
+    }
+
+    #[test]
+    fn slow_before_a_stitch_with_no_move() {
+        let mut d = sample();
+        d.records
+            .insert(1, StitchRecord::new(d.records[0].pos, StitchKind::Slow));
+        assert_eq!(read(&write(&d)).stitch_count(), d.stitch_count()); // today one less
     }
 }

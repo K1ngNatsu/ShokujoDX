@@ -49,7 +49,8 @@ of ADR 0026 follow their originals.
    objects the same way. A move of the objects without the sketch goes
    into the record (`offset`, after the sketch), so they stay where the
    user put them after a change of the sketch; the other objects of the
-   same record move with them.
+   same record move with them. (Changed by ADR 0097: a move of one object of
+   a sketch moves the sketch and all its objects.)
 6. **Edit Sketch again**: a double-click on an object made from a sketch,
    Edit Sketch in its right-click menu or its Properties panel, opens the
    sketch. Unlink (Artwork tab, or the Properties panel) ends the records

@@ -53,6 +53,16 @@ pub fn from_design(design: &Design, name: &str, objects: bool) -> Design {
     t.order = None;
     if !objects {
         t.objects.clear();
+        // The records of the objects go with them.
+        t.monograms.clear();
+        t.blends.clear();
+        t.buttonholes.clear();
+        t.applique_origins.clear();
+        t.border_traces.clear();
+        t.shape_links.clear();
+        t.sketch_links.clear();
+        t.team_names = None;
+        t.template_marks = None;
     }
     t
 }

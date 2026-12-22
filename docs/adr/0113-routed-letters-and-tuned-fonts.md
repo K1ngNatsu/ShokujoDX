@@ -73,7 +73,8 @@ are not:
   at on proof pictures. A letter with more than eight parts gets a simple
   route (each time the nearest part that needs no trim). The font lists show the tuned fonts first, and
   the Fonts window marks them. The other bundled fonts do not change in
-  this milestone.
+  this milestone. (Changed by ADR 0144: a letter with up to 64 parts gets a
+  search for a good route.)
 
 ## Consequences
 
@@ -94,6 +95,7 @@ are not:
   can be longer than the trim limit; the audit shows the trims at the
   largest size.
 - Routing a font takes about 5 to 30 seconds (the letters in parallel
-  threads), so only the font tool does it, not the program.
+  threads), so only the font tool does it, not the program. (Changed by ADR
+  0144: the program routes the letters of TrueType fonts, on a thread.)
 - The proof pictures are a development tool (`tools/font-proof.py`); the
   program does not make them.

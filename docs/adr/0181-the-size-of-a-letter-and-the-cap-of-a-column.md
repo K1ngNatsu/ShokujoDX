@@ -59,7 +59,9 @@ layout, so a middle initial of 60 mm sewed as columns.
    and guided fills) made the travel longer in 11 corpus designs and the
    travel on the fabric of `embroidery-fonts-8` longer, with no travel on
    stitches less; with a new needle path where there is no way round, it
-   added trims. Neither is used.
+   added trims. Neither is used. (Changed by ADR 0210: a tatami fill now
+   goes round sewn rows where the way along the rows crosses more than 1 mm
+   of them.)
 
 ## Consequences
 

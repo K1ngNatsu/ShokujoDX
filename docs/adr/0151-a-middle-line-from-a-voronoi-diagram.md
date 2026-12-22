@@ -1,7 +1,7 @@
 # ADR 0151: A middle line from a Voronoi diagram (a trial): the grid stays
 
-Date: 2026-11-23 · Status: Accepted (P21 Milestone 7,
-`docs/design/p21-plan.md`).
+Date: 2026-11-23 · Status: Accepted as a trial (P21 Milestone 7,
+`docs/design/p21-plan.md`); the method is not adopted: the grid stays.
 
 ## Context
 

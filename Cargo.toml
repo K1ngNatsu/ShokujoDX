@@ -46,6 +46,7 @@ ttf-parser = { version = "0.25", default-features = false, features = ["std", "o
 # Text shaping for lettering (ADR 0114); both are also in the tree of the UI stack.
 harfrust = "0.12"
 unicode-bidi = "0.3"
+unicode-normalization = "0.1"
 base64 = "0.22"
 # Backdrop bitmaps in the app. Pure Rust decoders only.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "tiff", "gif"] }
@@ -112,3 +113,18 @@ opt-level = 2
 # the lettering bench measures 248 characters at four sizes (P20).
 [profile.dev.package.emb-letter]
 opt-level = 2
+
+# The tests make designs, trace pictures and find shapes with these crates:
+# with them optimized, the slow tests of `emb-cli` and `emb-app` take about
+# a third of the time (measured 2026-12-21).
+[profile.dev.package.emb-art]
+opt-level = 2
+
+[profile.dev.package.emb-model]
+opt-level = 2
+
+[profile.dev.package.emb-geom]
+opt-level = 2
+
+[profile.dev.package.emb-cli]
+opt-level = 1

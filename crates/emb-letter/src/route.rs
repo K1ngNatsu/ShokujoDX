@@ -1450,14 +1450,10 @@ pub fn route_in_joined(
                     if mask & (1 << m.0) != 0 {
                         continue;
                     }
-                    // A part with no ends starts where the needle is: the key
-                    // of its link has the place of the needle.
-                    let from_key = if r.pieces[modes[i].0].ends.is_some() {
-                        i
-                    } else {
-                        modes.len() + mask
-                    };
-                    let link = r.link_of(from_key, from_edge, *m, unsewn);
+                    // A part with no ends starts where the needle is: that
+                    // place comes from the parts that are sewn (`unsewn`) and
+                    // from the part (`i`), so they are the key of the link.
+                    let link = r.link_of(i, from_edge, *m, unsewn);
                     let cost = (
                         t0 + u32::from(link.trim),
                         l0 + r.on_top(m.0, mask as u64),
@@ -2462,5 +2458,25 @@ mod tests {
         }
         // The stitch engine alone needs 17 trims for these letters.
         assert!(trims <= 6, "{trims} trims");
+    }
+
+    #[test]
+    fn the_links_from_two_parts_with_no_ends_are_apart() {
+        let fill = |x: f64, y: f64| ObjectKind::Fill {
+            outer: Path::rect(BBox::new(Point::new(x, y), Point::new(x + 2.0, y + 2.0))),
+            holes: vec![],
+            params: Default::default(),
+        };
+        // A dot at the start of a bar, and a dot far above. Best: the far dot,
+        // the near dot, the bar (one trim).
+        let l = letter(vec![
+            fill(0.0, -2.0),
+            fill(4.0, -20.0),
+            column((2.2, -1.0), (20.0, -1.0), 2.0),
+        ]);
+        let (after, found) = route(&l, 25.0);
+        assert_eq!(found.trims, 1);
+        let first = after.parts[0].control_bbox().unwrap();
+        assert!(first.max.y < -10.0, "{first:?}");
     }
 }

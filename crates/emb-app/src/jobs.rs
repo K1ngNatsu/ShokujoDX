@@ -138,7 +138,7 @@ impl Queue {
             let _ = std::fs::create_dir_all(dir);
         }
         if let Ok(b) = serde_json::to_vec_pretty(&ended) {
-            let _ = std::fs::write(f, b);
+            let _ = emb_geom::file::write(f, b);
         }
     }
 
@@ -320,12 +320,10 @@ impl AppState {
         let catalogs = self.owned_catalogs();
         let (f, n) = (folder.clone(), paths.len());
         let work: Work = Box::new(move || {
-            let results = crate::output::batch_files(&paths, &f, &profile, catalogs.view(), machine.as_deref());
+            let (results, files) =
+                crate::output::batch_files(&paths, &f, &profile, catalogs.view(), machine.as_deref());
             let failed = results.iter().filter(|l| l.is_err()).count();
             let lines: Vec<String> = results.into_iter().map(|l| l.unwrap_or_else(|e| e)).collect();
-            let files = std::fs::read_dir(&f)
-                .map(|r| r.flatten().map(|e| e.path()).collect::<Vec<_>>())
-                .unwrap_or_default();
             if failed == n {
                 return Err(lines.join("\n"));
             }

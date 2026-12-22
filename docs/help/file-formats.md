@@ -79,9 +79,9 @@ Font…** converts a lettering font of Ink/Stitch: see [Lettering](lettering).
 | PDF | yes | yes | Vector artwork in; worksheets, charts and templates out. |
 | AI, EPS, PS, EMF, WMF | yes | EMF | Vector artwork. |
 | CDR | no | no | No public description: save the file as SVG, PDF or EPS. |
-| PNG, JPEG, BMP, TIFF, GIF | yes | PNG | Backdrop pictures in; design pictures out. |
-| DXF | no | yes | Appliqué cutter files and rhinestone templates. |
-| CSV | yes | yes | Thread charts and team names in; design properties and the design list out. |
+| PNG, JPEG, BMP, TIFF, GIF | yes | PNG, GIF | Backdrop pictures in; design pictures and animated GIF pictures out. |
+| DXF | yes | yes | Drawings in, as a sketch; appliqué cutter files and rhinestone templates out. |
+| CSV | yes | yes | Thread charts, team names and the thread stock in; design properties, the design list, the thread stock and the threads to buy out. |
 | GPL | yes | no | Thread charts (GIMP palettes). |
 | EMBFONT, BDF, FON | yes | EMBFONT | Embroidery fonts and alphabets; bitmap fonts. |
 | TTF, OTF | yes | no | TrueType and OpenType fonts of the computer. |

@@ -111,3 +111,23 @@ fn the_fixes_and_the_report_of_the_command_line() {
         "no faults\n"
     );
 }
+
+#[test]
+fn fix_keeps_the_needles_of_a_u01_file() {
+    let design = corpus::build("two-color-patch").unwrap();
+    let (s, _) = stitches(&Input::Design(Box::new(design)), None).unwrap();
+    let needles: Vec<u8> = (0..s.color_count()).map(|i| 7 + i as u8).collect();
+    let dir = std::env::temp_dir().join(format!("emb-fix-needles-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (a, b) = (dir.join("a.u01"), dir.join("b.u01"));
+    std::fs::write(&a, emb_formats::barudan::write_with(&s, &needles)).unwrap();
+    assert_eq!(emb_formats::read_needles("u01", &std::fs::read(&a).unwrap()), needles);
+    let done = std::process::Command::new(env!("CARGO_BIN_EXE_emb-cli"))
+        .arg("fix")
+        .arg(&a)
+        .arg(&b)
+        .output()
+        .unwrap();
+    assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
+    assert_eq!(emb_formats::read_needles("u01", &std::fs::read(&b).unwrap()), needles);
+}

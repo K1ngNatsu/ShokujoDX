@@ -192,6 +192,11 @@ impl RowBasis {
         self.rows.len()
     }
 
+    /// Takes the rows back that were added after the rank was `rank`.
+    pub fn truncate(&mut self, rank: usize) {
+        self.rows.truncate(rank);
+    }
+
     /// Adds `row` if it is not in the span of the basis. Returns `true` if
     /// it was added.
     pub fn add(&mut self, mut row: Vec<f64>) -> bool {

@@ -341,7 +341,12 @@ fn undo_redo_items(ui: &mut egui::Ui, st: &mut AppState) {
     // The last ribbon command again (Space).
     if let Some(cmd) = st.last_cmd.filter(|c| *c != crate::ribbon::Cmd::RepeatLast) {
         let can = st.can(cmd, &crate::ribbon::SelInfo::of(st));
-        if item(ui, can, crate::i18n::fill("Repeat {}", &[&(cmd.meta().1)]), tr("Space")) {
+        if item(
+            ui,
+            can,
+            crate::i18n::fill("Repeat {}", &[&(cmd.meta().1)]),
+            tr("Space (key)"),
+        ) {
             let ctx = ui.ctx().clone();
             st.run(cmd, &ctx);
         }
@@ -669,5 +674,15 @@ mod tests {
         st.duplicate_selection();
         assert_eq!(st.selection.len(), 1);
         assert_ne!(st.selection.single(), Some(id));
+    }
+
+    #[test]
+    fn ctrl_a_leaves_hidden_objects_out() {
+        let mut h = crate::test_util::Harness::empty();
+        let a = crate::test_util::rect_at(&mut h, 0.0);
+        let b = crate::test_util::rect_at(&mut h, 40.0);
+        h.st.view_filter.hidden.insert(a);
+        h.press(egui::Modifiers::COMMAND, egui::Key::A);
+        assert_eq!(h.st.selection.ids(), &[b]);
     }
 }

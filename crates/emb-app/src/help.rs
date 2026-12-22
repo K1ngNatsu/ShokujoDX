@@ -1248,7 +1248,6 @@ pub(crate) fn show_spans(ui: &mut egui::Ui, text: &str, strong: bool) -> Option<
     clicked
 }
 
-/// Shows a topic. Returns a link that was clicked.
 /// The texture of the help picture `name` in the language of the program,
 /// made one time (`None`: no such picture).
 pub(crate) fn picture_texture(ctx: &egui::Context, name: &str) -> Option<egui::TextureHandle> {

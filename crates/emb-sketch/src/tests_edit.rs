@@ -226,14 +226,12 @@ fn a_fillet_stays_tangent_after_a_change_of_a_dimension() {
     assert!(s.analyze().conflicting.is_empty());
     // The width was the length of the bottom line: now it is the distance
     // to the corner, which stays as a point on both lines.
-    assert!(s.constraint(w).is_none());
-    let width = s
-        .constraints
-        .iter()
-        .find(|x| matches!(x.constraint, Constraint::Distance { mm, .. } if (mm - 60.0).abs() < 1e-9))
-        .unwrap()
-        .id;
-    s.set_value(width, 80.0).unwrap();
+    // It keeps its id, and so its expression.
+    assert!(matches!(
+        s.constraint(w),
+        Some(Constraint::Distance { mm, .. }) if (mm - 60.0).abs() < 1e-9
+    ));
+    s.set_value(w, 80.0).unwrap();
     s.set_value(dim, 8.0).unwrap();
     let r = s.solve();
     assert!(r.converged, "{r:?}");
@@ -1456,4 +1454,138 @@ mod splines {
         assert_eq!(x.len(), 1, "{x:?}");
         assert!(a.nearest(x[0]).0.distance(x[0]) < 1e-8 && b.nearest(x[0]).0.distance(x[0]) < 1e-8);
     }
+}
+
+#[test]
+fn extend_keeps_the_origin() {
+    let mut s = Sketch::with_origin();
+    let o = s.origin.unwrap();
+    let e = s.add_point(p(10.0, 0.0));
+    let l = s.add_line_between(o, e).unwrap();
+    s.add_line(p(-5.0, -5.0), p(-5.0, 5.0));
+    s.extend(l, p(0.5, 0.0)).unwrap();
+    s.solve();
+    assert_eq!(s.point(o), Some(Point::ZERO));
+}
+
+#[test]
+fn an_expression_keeps_the_side_of_a_distance() {
+    let mut s = Sketch::new();
+    let (a, b) = (s.add_point(p(0.0, 0.0)), s.add_point(p(-60.0, 0.0)));
+    s.add_constraint(Constraint::Fix {
+        point: a,
+        at: p(0.0, 0.0),
+    })
+    .unwrap();
+    let d = s
+        .add_constraint(Constraint::HorizontalDistance { a, b, mm: -60.0 })
+        .unwrap();
+    s.set_parameter("width", "80 mm").unwrap();
+    let before = s.clone();
+    s.set_dimension_expr(d, "width").unwrap();
+    assert!(s.solve_change(&before).is_ok());
+    assert!((s.point(b).unwrap().x + 80.0).abs() < 1e-6);
+}
+
+#[test]
+fn a_centerline_keeps_the_geometry_with_an_expression() {
+    let mut s = Sketch::new();
+    let line = s.add_line(p(0.0, 50.0), p(0.0, 0.0));
+    let point = s.add_point(p(10.0, 20.0));
+    let d = s
+        .add_constraint(Constraint::LineDistance { point, line, mm: 10.0 })
+        .unwrap();
+    s.set_parameter("r", "10 mm").unwrap();
+    s.set_dimension_expr(d, "r").unwrap();
+    s.set_centerline(line, true);
+    assert_eq!(s.constraint(d).unwrap().value(), Some(20.0));
+    s.set_parameter("other", "1 mm").unwrap(); // has nothing to do with d
+    assert_eq!(s.constraint(d).unwrap().value(), Some(20.0));
+}
+
+#[test]
+fn a_fillet_keeps_the_expression_of_a_length() {
+    let mut s = Sketch::new();
+    let c = [p(0.0, 0.0), p(60.0, 0.0), p(60.0, 40.0)].map(|q| s.add_point(q));
+    let l = s.add_line_between(c[0], c[1]).unwrap();
+    s.add_line_between(c[1], c[2]).unwrap();
+    let len = s.add_constraint(Constraint::Length { line: l, mm: 60.0 }).unwrap();
+    s.set_parameter("w", "60 mm").unwrap();
+    s.set_dimension_expr(len, "w").unwrap();
+    s.fillet(c[1], 5.0).unwrap();
+    s.set_parameter("w", "80 mm").unwrap();
+    // The size from the far end to the corner must be 80 now. Expected failure: it is still 60.
+    assert!(s.constraints.iter().any(|k| matches!(k.constraint,
+        Constraint::Distance { mm, .. } if (mm - 80.0).abs() < 1e-9)));
+}
+
+#[test]
+fn an_edit_of_a_source_keeps_a_pattern_of_its_copy() {
+    let spec = |count| PatternSpec::Rectangular {
+        count,
+        spacing_mm: [30.0, 10.0],
+        dir_deg: [0.0, 90.0],
+        fitted: false,
+    };
+    let mut s = Sketch::new();
+    let l = s.add_line(p(0.0, 0.0), p(10.0, 0.0));
+    s.add_pattern(&[l], spec([2, 1]), true).unwrap();
+    let copy = s.patterns[0].copies[0][0];
+    s.add_pattern(&[copy], spec([1, 2]), true).unwrap();
+    assert_eq!(s.patterns.len(), 2);
+    s.split(l, p(5.0, 0.0)).unwrap();
+    assert_eq!(s.patterns.len(), 2);
+}
+
+#[test]
+fn a_fixed_spline_piece_is_fixed() {
+    let mut s = Sketch::new();
+    let q = [p(0.0, 0.0), p(5.0, 5.0), p(15.0, 5.0), p(20.0, 0.0)];
+    let v = q.map(|x| s.add_point(x));
+    let c = s.add_bezier_between(v[0], v[1], v[2], v[3]).unwrap();
+    for (point, at) in v.into_iter().zip(q) {
+        s.add_constraint(Constraint::Fix { point, at }).unwrap();
+    }
+    let a = s.analyze();
+    assert_eq!(a.free, 0);
+    assert!(a.fixed_curves.contains(&c));
+}
+
+/// The expression follows a centerline on and off, and a scale.
+#[test]
+fn an_expression_follows_a_size_that_the_program_multiplies() {
+    let mut s = Sketch::new();
+    let line = s.add_line(p(0.0, 50.0), p(0.0, 0.0));
+    let point = s.add_point(p(10.0, 20.0));
+    let d = s
+        .add_constraint(Constraint::LineDistance { point, line, mm: 10.0 })
+        .unwrap();
+    s.set_parameter("r", "10 mm").unwrap();
+    s.set_dimension_expr(d, "r").unwrap();
+    s.set_centerline(line, true);
+    s.set_parameter("r", "12 mm").unwrap();
+    assert_eq!(s.constraint(d).unwrap().value(), Some(24.0));
+    s.set_centerline(line, false);
+    assert_eq!(s.dimension_expr(d), Some("r"));
+    s.set_driven(d, true);
+    assert_eq!(s.dimension_expr(d), None);
+}
+
+/// Automatic Dimensions of a long chain of lines made a full analysis for
+/// each candidate.
+#[test]
+fn auto_dimension_of_a_long_chain_is_fast() {
+    let mut s = Sketch::default();
+    let at = |i: usize| p(5.0 * i as f64, if i.is_multiple_of(2) { 0.0 } else { 3.0 });
+    let pts: Vec<PointId> = (0..=120).map(|i| s.add_point(at(i))).collect();
+    for w in pts.windows(2) {
+        s.add_line_between(w[0], w[1]).unwrap();
+    }
+    let start = std::time::Instant::now();
+    let (_, dimensions) = s.auto_dimension(&[]);
+    assert!(start.elapsed().as_secs_f64() < 20.0, "{:?}", start.elapsed());
+    // Each line gets its length, and each corner its angle.
+    assert_eq!(dimensions, 120 + 119);
+    let a = s.analyze();
+    assert!(a.redundant.is_empty() && a.conflicting.is_empty());
 }

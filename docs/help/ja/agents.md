@@ -13,16 +13,16 @@ keywords: エージェント, ai, アシスタント, mcp, model context protoco
 エージェントの MCP 設定に、次のコマンドでサーバーを追加します (ShokujoDX のフォルダー、その後に `emb-cli mcp`)。
 
 ```text
-"C:\Program Files\ShokujoDX\emb-cli.exe" mcp
+"%LOCALAPPDATA%\Programs\ShokujoDX\emb-cli.exe" mcp
 ```
 
-Mac では、ツールはプログラムの中にあります: `ShokujoDX.app/Contents/MacOS/emb-cli`。Linux では `emb-cli` が `shokujodx` の隣にあります。多くのエージェントは、サーバーを JSON ファイルに書きます。
+これはインストーラーのフォルダーです (下のファイルの NAME はコンピューターでの自分の名前)。すべてのユーザー用にインストールした場合は `C:\Program Files\ShokujoDX` です。Mac では、ツールはプログラムの中にあります: `ShokujoDX.app/Contents/MacOS/emb-cli`。Linux では `emb-cli` が `shokujodx` の隣にあります。AppImage は引数 `mcp` で自分で起動します。多くのエージェントは、サーバーを JSON ファイルに書きます。
 
 ```json
 {
   "mcpServers": {
     "shokujodx": {
-      "command": "C:\\Program Files\\ShokujoDX\\emb-cli.exe",
+      "command": "C:\\Users\\NAME\\AppData\\Local\\Programs\\ShokujoDX\\emb-cli.exe",
       "args": ["mcp"]
     }
   }

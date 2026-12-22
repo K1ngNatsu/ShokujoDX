@@ -512,6 +512,17 @@ impl AppState {
 
     /// Accept: each stitch object becomes its objects, as one undo step.
     pub fn accept_recognized(&mut self, d: RecognizeDialog) {
+        // The window is not modal: an object that moved or changed since it
+        // opened would come back at its old place.
+        let same = |t: &Target| {
+            let now = self.doc.design().object(t.id);
+            now.is_some_and(|o| recognize(&o.kind).is_some_and(|(s, _)| s == t.s))
+        };
+        if !d.targets.iter().all(same) {
+            self.message =
+                tr("The stitch objects changed while the window was open. Open Recognize Objects again.").into();
+            return;
+        }
         let work: Vec<(ObjectId, Vec<ObjectKind>)> = d.targets.iter().map(|t| (t.id, kinds_of(t))).collect();
         let recognized = work
             .iter()

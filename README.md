@@ -182,8 +182,8 @@ Get the file for your system from the
 The packages have no code signature yet, so the system can warn you the
 first time. On Windows, click **More info**, then **Run anyway**. On
 macOS, open **System Settings > Privacy & Security** and click **Open
-Anyway**. The project applies to the SignPath Foundation for free code
-signing of the Windows files: see the
+Anyway**. The project plans to apply again to the SignPath Foundation for
+free code signing of the Windows files: see the
 [code signing policy](#code-signing-policy).
 
 ### Your first design

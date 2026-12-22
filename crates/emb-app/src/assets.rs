@@ -148,7 +148,13 @@ pub fn package_files(dirs: &[(AssetKind, PathBuf)], favorites: &PackageFavorites
 #[derive(Debug, Clone, Default)]
 pub struct AssetsWindow {
     pub open: bool,
+    /// The number of files of each kind, and when they were counted (egui
+    /// time): the folders are not read in each frame.
+    counts: Option<(f64, Vec<usize>)>,
 }
+
+/// The My Assets window counts the files again after this time, in seconds.
+const RECOUNT_S: f64 = 2.0;
 
 impl AppState {
     /// Reads the assets of a kind again after a change of its folder.
@@ -160,8 +166,14 @@ impl AppState {
                 }
             }
             AssetKind::Charts => {
+                // The chart that shows stays, and the chart of the stock comes
+                // back (it is in no file).
+                let shown = self.chart().map(|c| c.name.clone());
                 self.charts = crate::threads::load_charts().0;
-                self.chart_index = self.chart_index.min(self.charts.len().saturating_sub(1));
+                self.refresh_stock_chart();
+                self.chart_index = shown
+                    .and_then(|n| self.charts.iter().position(|c| c.name == n))
+                    .unwrap_or(0);
             }
             AssetKind::Clipart => self.scan_clipart(),
             // Templates and motifs are read when their windows show; hoops
@@ -211,7 +223,7 @@ impl AppState {
             };
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
             let to = dir.join(file);
-            std::fs::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
+            emb_geom::file::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
             n += 1;
         }
         self.reload_assets(kind);
@@ -317,7 +329,7 @@ impl AppState {
         else {
             return;
         };
-        match std::fs::write(&p, crate::share::zip(&files)) {
+        match emb_geom::file::write(&p, crate::share::zip(&files)) {
             Ok(()) => self.message = crate::i18n::fill("Wrote {} ({} files)", &[&(p.display()), &(files.len())]),
             Err(e) => {
                 self.notice = Some(Notice {
@@ -361,6 +373,18 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     if !st.assets_window.open {
         return;
     }
+    let now = ctx.input(|i| i.time);
+    let counts = match &st.assets_window.counts {
+        Some((at, c)) if (0.0..RECOUNT_S).contains(&(now - at)) => c.clone(),
+        _ => {
+            let c: Vec<usize> = AssetKind::ALL
+                .iter()
+                .map(|k| k.dir().map_or(0, |d| files_in(*k, &d).len()))
+                .collect();
+            st.assets_window.counts = Some((now, c.clone()));
+            c
+        }
+    };
     let mut open = true;
     let mut import = None;
     let mut export = None;
@@ -379,14 +403,13 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 .num_columns(5)
                 .spacing([10.0, 6.0])
                 .show(ui, |ui| {
-                    for kind in AssetKind::ALL {
+                    for (kind, &n) in AssetKind::ALL.into_iter().zip(&counts) {
                         let dir = kind.dir();
-                        let n = dir.as_deref().map_or(0, |d| files_in(kind, d).len());
                         ui.label(kind.label());
                         ui.weak(if kind == AssetKind::Hoops {
-                            format!("{} hoops", st.user_hoops.hoops.len())
+                            crate::i18n::fill("{} hoops", &[&st.user_hoops.hoops.len()])
                         } else {
-                            format!("{n} files")
+                            crate::i18n::fill("{} files", &[&n])
                         });
                         if ui.button(tr("Import…")).clicked() {
                             import = Some(kind);
@@ -463,8 +486,8 @@ mod tests {
             match k {
                 AssetKind::Motifs => std::fs::write(d.join("leaf.embmotif"), "{}").unwrap(),
                 AssetKind::Charts => std::fs::write(d.join("mine.gpl"), "GIMP Palette\n0 0 0 Black\n").unwrap(),
-                AssetKind::Hoops => std::fs::write(
-                    d.join("hoops.toml"),
+                AssetKind::Hoops => emb_geom::file::write(
+                    &d.join("hoops.toml"),
                     "[[hoop]]\nid = \"my_150\"\nname = \"My 150\"\nshape = \"rectangle\"\nwidth_mm = 150.0\nheight_mm = 150.0\n",
                 )
                 .unwrap(),

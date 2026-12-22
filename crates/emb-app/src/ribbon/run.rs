@@ -29,7 +29,7 @@ pub struct SelInfo {
 impl SelInfo {
     pub fn of(st: &AppState) -> Self {
         let d = st.doc.design();
-        let objs: Vec<&emb_model::DesignObject> = st.selection.ids().iter().filter_map(|id| d.object(*id)).collect();
+        let objs = d.objects_of(st.selection.ids());
         let count = |f: fn(&ObjectKind) -> bool| objs.iter().filter(|o| f(&o.kind)).count();
         let fills = count(|k| matches!(k, ObjectKind::Fill { .. }));
         let lines = count(|k| matches!(k, ObjectKind::Running { .. }));
@@ -581,9 +581,12 @@ impl AppState {
                     .filter_map(|id| d.object(*id))
                     .map(|o| o.thread)
                     .collect();
-                self.view_filter.threads = Some(threads);
+                self.view_filter.only_threads(d, threads);
             }
-            Cmd::HideOthers => self.view_filter.objects = Some(self.selection.ids().iter().copied().collect()),
+            Cmd::HideOthers => {
+                let ids = self.selection.ids().iter().copied().collect();
+                self.view_filter.only_objects(self.doc.design(), ids);
+            }
             Cmd::HideSelected => self.hide_selection(),
             Cmd::ShowAll => self.view_filter = ViewFilter::default(),
             Cmd::RemoveGuides => {

@@ -216,7 +216,7 @@ Usage:
       program.
   emb-cli view-bench [--out <folder>] [--stress] [--sew]
       The bench of the 3D view (ADR 0122). Make the pictures of the
-      reference set (twelve small corpus designs, each for one thing that a
+      reference set (18 small corpus designs, each for one thing that a
       sew-out shows) at three zooms, in the flat and the 3D look, and print
       the time and the data of each step. --out writes the 3D pictures, a
       page that shows them (index.html), report.txt, hashes.txt and
@@ -659,12 +659,16 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     match rest.as_slice() {
         ["convert", input, output] => {
-            let (s, warnings) = stitches(&read_fabric(input, &out.fabric)?, machine)?;
+            // First the names, so a wrong one leaves no file.
+            if machine.is_some() {
+                emb_cli::plan_options(&emb_model::Design::new(""), machine)?;
+            }
+            let input = read_fabric(input, &out.fabric)?;
+            let (s, warnings) = stitches(&input, machine)?;
             for w in warnings {
                 eprintln!("warning: {w}");
             }
-            let catalog = emb_model::MachineCatalog::builtin();
-            emb_cli::write_output_for(&s, Path::new(output), machine.and_then(|m| catalog.get(m)))?;
+            emb_cli::write_output_for(&input, &s, Path::new(output), machine)?;
             println!(
                 "wrote {output}: {} stitches, {} colors",
                 s.stitch_count(),
@@ -748,7 +752,15 @@ fn run(args: &[String]) -> Result<(), String> {
             let dir = dir.ok_or("output needs --dir <folder>")?;
             let mut lines = vec![emb_render::sheet::csv_header().to_string()];
             let mut failed = 0;
+            let mut names = std::collections::BTreeSet::new();
             for input in inputs {
+                // Two inputs with one name have the same output files.
+                let stem = Path::new(input).file_stem().map(|s| s.to_string_lossy().to_lowercase());
+                if !names.insert(stem) {
+                    eprintln!("{input}: another input has this name: give it another name or another --dir");
+                    failed += 1;
+                    continue;
+                }
                 match emb_cli::output(Path::new(input), &dir, machine, &out) {
                     Ok((files, data)) => {
                         println!("{input}: {} files", files.len());
@@ -1007,8 +1019,7 @@ fn run(args: &[String]) -> Result<(), String> {
             let s = emb_cli::file_stitches(&input)?;
             let opts = emb_cli::file_check_options(&input, machine)?;
             let (fixed, n) = emb_art::file_check::fix(&s, &opts, fixes);
-            let catalog = emb_model::MachineCatalog::builtin();
-            emb_cli::write_output_for(&fixed, Path::new(output), machine.and_then(|m| catalog.get(m)))?;
+            emb_cli::write_output_for(&input, &fixed, Path::new(output), machine)?;
             println!(
                 "wrote {output}: {} color changes joined, {} short stitches removed, {} long stitches split, {} long jumps trimmed, {} lock stitches added",
                 n.joined, n.removed, n.split, n.trimmed, n.locked
@@ -1159,7 +1170,7 @@ fn run(args: &[String]) -> Result<(), String> {
             if let Some(f) = &sheet {
                 let name = match &input {
                     emb_cli::Input::Design(d) => d.name.clone(),
-                    emb_cli::Input::Stitches(_) => "design".into(),
+                    emb_cli::Input::Stitches(..) => "design".into(),
                 };
                 let mut data = emb_render::sheet::SheetData::from_stitches(&name, &s);
                 data.date = chrono::Local::now().format("%Y-%m-%d").to_string();
@@ -1168,8 +1179,8 @@ fn run(args: &[String]) -> Result<(), String> {
                     data.order = d.order.clone();
                     data.background = d.background;
                 }
-                let page = emb_render::sheet::quote_sheet(&data, &q, &quote.currency, out.paper);
-                std::fs::write(f, emb_render::pdf::write(&[page], &format!("{name} quote")))
+                let pages = emb_render::sheet::quote_sheet(&data, &q, &quote.currency, out.paper);
+                std::fs::write(f, emb_render::pdf::write(&pages, &format!("{name} quote")))
                     .map_err(|e| format!("{}: {e}", f.display()))?;
                 println!("wrote {}", f.display());
             }
@@ -1311,7 +1322,6 @@ fn run(args: &[String]) -> Result<(), String> {
     }
 }
 
-/// Reads an input and sets its fabric, if one is given.
 /// Applies the letter corrections of `file` to `font`. Returns a line
 /// for the user; a correction that does not apply is an error.
 fn correct(font: &mut emb_letter::EmbFont, file: &Path) -> Result<String, String> {
@@ -1340,6 +1350,7 @@ fn correct(font: &mut emb_letter::EmbFont, file: &Path) -> Result<String, String
     Ok(format!("{}: {} letters corrected", file.display(), c.letters.len()))
 }
 
+/// Reads an input and sets its fabric, if one is given.
 fn read_fabric(input: &str, fabric: &Option<String>) -> Result<emb_cli::Input, String> {
     let mut i = read_input(Path::new(input))?;
     if let Some(f) = fabric {

@@ -423,3 +423,35 @@ fn an_agent_makes_a_badge_through_the_mcp_server() {
     drop(c);
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn a_new_design_is_shown_in_its_own_file() {
+    let mut c = Client::start();
+    c.ok("new_design", json!({"name": "Rose"}));
+    let a = c.ok("show", json!({}));
+    c.ok("new_design", json!({"name": "Tulip", "discard_changes": true}));
+    let b = c.ok("show", json!({}));
+    assert_ne!(a["shown"], b["shown"]);
+}
+
+/// The work that the user saved in the program stays (ADR 0176).
+#[test]
+fn a_file_that_the_user_saved_is_not_written_over() {
+    let dir = std::env::temp_dir().join(format!("emb-mcp-theirs-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("Rose.embproj");
+    let path = file.display().to_string();
+    let mut c = Client::start();
+    c.ok("new_design", json!({"name": "Rose"}));
+    c.ok("save_design", json!({"path": path}));
+    c.ok("save_design", json!({}));
+    let mut theirs = std::fs::read_to_string(&file).unwrap();
+    theirs.push('\n');
+    std::fs::write(&file, &theirs).unwrap();
+    let e = c.call("save_design", json!({}));
+    assert_eq!(e["isError"], true, "{e}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), theirs);
+    c.ok("save_design", json!({"overwrite": true}));
+    assert_ne!(std::fs::read_to_string(&file).unwrap(), theirs);
+    std::fs::remove_dir_all(&dir).ok();
+}

@@ -332,3 +332,19 @@ pub mod logos {
         h
     }
 }
+
+/// Adds a filled square of 20 mm with its left side at `x`.
+pub fn rect_at(h: &mut Harness, x: f64) -> emb_model::ObjectId {
+    use emb_geom::{BBox, Path, Point};
+    h.st.doc.edit("Add", |d| {
+        let t = d.thread_for_color(emb_model::Rgb(200, 0, 0));
+        d.add_object(
+            t,
+            emb_model::ObjectKind::Fill {
+                outer: Path::rect(BBox::new(Point::new(x, 0.0), Point::new(x + 20.0, 20.0))),
+                holes: Vec::new(),
+                params: Default::default(),
+            },
+        )
+    })
+}

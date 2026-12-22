@@ -360,8 +360,13 @@ impl AppState {
         else {
             return;
         };
-        let text = emb_library::csv::design_list(&self.library.index, &self.library.shown());
-        self.message = match std::fs::write(&path, text) {
+        // The mark at the start: a spreadsheet on Windows reads the letters
+        // right.
+        let text = format!(
+            "\u{feff}{}",
+            emb_library::csv::design_list(&self.library.index, &self.library.shown())
+        );
+        self.message = match emb_geom::file::write(&path, text) {
             Ok(()) => crate::i18n::fill("Wrote {}", &[&path.display()]),
             Err(e) => crate::i18n::fill("Cannot write {}: {}", &[&path.display(), &e]),
         };
@@ -450,7 +455,7 @@ pub fn write_catalog(
         .collect();
     let pages = emb_library::catalog::pages(title, &items, paper);
     let pdf = emb_render::pdf::write(&pages, title);
-    std::fs::write(path, pdf).map_err(|e| format!("{}: {e}", path.display()))
+    emb_geom::file::write(path, pdf).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Opens the folder of `path` in the file manager, with the file selected
@@ -777,9 +782,9 @@ fn body(ui: &mut egui::Ui, st: &mut AppState) {
     if st.library.found.is_empty() {
         ui.add_space(12.0);
         ui.weak(if st.library.index.entries.is_empty() {
-            "No designs yet."
+            tr("No designs yet.")
         } else {
-            "No design matches the search."
+            tr("No design matches the search.")
         });
         return;
     }

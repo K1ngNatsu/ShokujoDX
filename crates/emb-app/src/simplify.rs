@@ -25,6 +25,8 @@ pub struct SimplifyDialog {
     key: MergeKey,
     /// The last settings applied to the design.
     applied: Option<Simplify>,
+    /// The nodes before, and after with the settings `applied`.
+    counts: Option<(usize, usize)>,
 }
 
 /// The simplified kind, or `None` for kinds that are not simplified.
@@ -99,6 +101,7 @@ impl AppState {
             originals,
             key: MergeKey::new(format!("simplify-{}", self.drag_counter)),
             applied: None,
+            counts: None,
         });
     }
 }
@@ -151,17 +154,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 });
                 ui.end_row();
             });
-        let before = nodes(&d.originals);
-        let after: usize = d
-            .originals
-            .iter()
-            .map(|o| {
-                simplify_kind(&o.kind, &d.settings).map_or_else(
-                    || o.kind.paths().map(node_count).sum::<usize>(),
-                    |k| k.paths().map(node_count).sum(),
-                )
-            })
-            .sum();
+        let (before, after) = d.counts.unwrap_or_default();
         ui.label(crate::i18n::fill("Nodes: {} → {}", &[&before, &after]));
         ui.weak(tr(
             "Simplify never adds nodes: a shape that is already simple stays as it is.",
@@ -194,6 +187,17 @@ impl AppState {
     pub fn preview_simplify(&mut self, d: &mut SimplifyDialog) {
         if d.applied != Some(d.settings) {
             let originals = d.originals.clone();
+            // One time for each change of the settings, not in each frame.
+            let after: usize = originals
+                .iter()
+                .map(|o| {
+                    simplify_kind(&o.kind, &d.settings).map_or_else(
+                        || o.kind.paths().map(node_count).sum::<usize>(),
+                        |k| k.paths().map(node_count).sum(),
+                    )
+                })
+                .sum();
+            d.counts = Some((nodes(&originals), after));
             self.apply_simplify(&originals, &d.settings, Some(d.key.clone()));
             d.applied = Some(d.settings);
         }
@@ -205,8 +209,7 @@ impl AppState {
             self.preview_simplify(&mut d);
             self.doc.end_merge();
         } else if d.applied.is_some() {
-            self.doc.end_merge();
-            self.undo();
+            self.take_back_preview(&d.key);
         }
     }
 }

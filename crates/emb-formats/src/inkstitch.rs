@@ -349,10 +349,11 @@ fn read_file(data: &[u8], glyphs: bool) -> Result<(File, Found, usvg::Tree), Svg
     let doc = parse(s).map_err(|e| SvgError::Parse(e.to_string()))?;
     let mut file = File::read(&doc, s, glyphs);
     let rewritten = file.rewrite(s);
-    let tree = usvg::Tree::from_data(rewritten.as_bytes(), &usvg::Options::default())
+    let tree = usvg::Tree::from_data(rewritten.as_bytes(), &crate::svg::options())
         .map_err(|e| SvgError::Parse(e.to_string()))?;
     let mut found = Found::default();
     walk(tree.root(), None, &file, &mut found);
+    found.images = found.images.max(crate::svg::count_elements(&doc, "image"));
     Ok((file, found, tree))
 }
 
@@ -662,13 +663,17 @@ impl File {
     /// place of each symbol of a command.
     fn rewrite(&mut self, s: &str) -> String {
         let mut edits = std::mem::take(&mut self.edits);
-        // An edit inside a symbol that the reader replaces is not made.
+        // An edit inside an element that the reader replaces is not made.
         let replaced: Vec<Range<usize>> = edits
             .iter()
             .filter(|(_, t)| t.starts_with('<'))
             .map(|(r, _)| r.clone())
             .collect();
-        edits.retain(|(r, t)| t.starts_with('<') || !replaced.iter().any(|x| x.start <= r.start && r.end <= x.end));
+        edits.retain(|(r, t)| {
+            !replaced
+                .iter()
+                .any(|x| x.start <= r.start && r.end <= x.end && (!t.starts_with('<') || x != r))
+        });
         edits.sort_by(|a, b| b.0.start.cmp(&a.0.start).then(b.0.end.cmp(&a.0.end)));
         let mut out = s.to_string();
         for (r, t) in edits {

@@ -12,7 +12,7 @@ use emb_model::{FontKind, FontRef, Letter, LetterStitch, Lettering, ObjectKind};
 
 use crate::app::AppState;
 use crate::i18n::tr;
-use crate::lettering::{kind_name, relayout};
+use crate::lettering::{FontEntry, kind_name, relayout};
 
 /// The text of the preview.
 pub const PREVIEW_TEXT: &str = "AaBbCc Gg 123";
@@ -164,6 +164,12 @@ pub struct FontsWindow {
 }
 
 impl FontsWindow {
+    /// The pictures of the letters are made again (the letters changed).
+    pub fn forget_pictures(&mut self) {
+        self.preview = None;
+        self.sewn = None;
+    }
+
     /// Shows the details of `font` (as a click in the list does).
     pub fn select(&mut self, font: FontRef) {
         self.selected = Some(font);
@@ -183,13 +189,33 @@ impl FontsWindow {
     }
 }
 
-/// A file name from a font name: letters, digits, '-' and '_' only.
+/// A file in `dir` for the embroidery font `family` `style`: the name of
+/// the font, with a number if the file of another font has that name. A font
+/// that is converted again gets its file again.
+fn font_file(dir: &std::path::Path, family: &str, style: &str) -> PathBuf {
+    let stem = file_name(family);
+    let mut n = 1;
+    loop {
+        let name = if n == 1 { stem.clone() } else { format!("{stem}-{n}") };
+        let path = dir.join(format!("{name}.{}", emb_letter::embfont::FILE_EXTENSION));
+        let taken = path.exists()
+            && emb_letter::embfont::EmbFont::load(&path).map_or(true, |f| f.family != family || f.style != style);
+        if !taken {
+            return path;
+        }
+        n += 1;
+    }
+}
+
+/// A file name from a font name: letters (of each script), digits, '-' and
+/// '_' only.
 pub fn file_name(name: &str) -> String {
     let s: String = name
         .trim()
         .chars()
         .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+            // Two names in Japanese were one file (the review of 2026-12-21).
+            if c.is_alphanumeric() || c == '-' || c == '_' {
                 c.to_ascii_lowercase()
             } else {
                 '-'
@@ -357,9 +383,16 @@ fn draw_letters(painter: &egui::Painter, rect: Rect, letters: &[Letter], color: 
 /// The Fonts window.
 pub fn window(ctx: &egui::Context, st: &mut AppState) {
     // A finished conversion.
-    if let Some(rx) = &st.fonts_window.job
-        && let Ok(result) = rx.try_recv()
-    {
+    let result = st.fonts_window.job.as_ref().and_then(|rx| match rx.try_recv() {
+        Ok(r) => Some(r),
+        Err(std::sync::mpsc::TryRecvError::Empty) => None,
+        // The thread stopped because of an error.
+        Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(Err(tr(
+            "The font could not be converted because of an error.",
+        )
+        .to_string())),
+    });
+    if let Some(result) = result {
         st.fonts_window.job = None;
         let notes = st.fonts_window.notes.take().and_then(|n| n.try_recv().ok());
         match result.and_then(|path| st.fonts.add_user_font(&path)) {
@@ -367,12 +400,13 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 st.message = crate::i18n::fill("Embroidery font {} is ready.", &[&(r.label())]);
                 if let Some(lines) = notes {
                     st.notice = Some(crate::file::Notice {
-                        title: "Ink/Stitch font converted".into(),
+                        title: tr("Ink/Stitch font converted").into(),
                         lines,
                     });
                 }
                 st.fonts_window.selected = Some(r.clone());
                 st.fonts_window.preview = None;
+                st.fonts_window.sewn = None;
                 st.fonts_window.kind = None;
             }
             Err(e) => st.message = crate::i18n::fill("The font was not converted: {}", &[&e]),
@@ -460,47 +494,48 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
 fn list(ui: &mut egui::Ui, st: &mut AppState) {
     let filter = st.fonts_window.filter.to_lowercase();
     let kind = st.fonts_window.kind;
-    let entries: Vec<FontRef> = st
-        .fonts
-        .entries
-        .iter()
-        .map(|e| e.font.clone())
-        .filter(|f| kind.is_none_or(|k| f.kind == k))
-        .filter(|f| f.label().to_lowercase().contains(&filter))
+    let large = st.fonts_window.large_text;
+    let mut entries: Vec<FontEntry> = (st.fonts.entries.iter())
+        .filter(|e| kind.is_none_or(|k| e.font.kind == k) && (e.fill || !large))
+        .filter(|e| e.font.label().to_lowercase().contains(&filter))
+        .cloned()
         .collect();
-    let mut entries: Vec<FontRef> = if st.fonts_window.small_text {
-        entries.into_iter().filter(|f| is_small_text(st, f)).collect()
-    } else {
-        entries
-    };
-    if st.fonts_window.large_text {
-        entries.retain(|f| st.fonts.is_fill(f));
+    if st.fonts_window.small_text {
+        entries.retain(|e| is_small_text(st, &e.font));
     }
     if st.fonts_window.by_quality {
-        by_quality(&mut entries, &st.fonts);
+        by_quality(&mut entries);
     }
-    egui::ScrollArea::vertical().id_salt("font_list").show(ui, |ui| {
-        for f in entries {
-            let on = st.fonts_window.selected.as_ref().is_some_and(|s| s.same(&f));
+    // Only the rows that show, each of one line: a computer can have more
+    // than a thousand fonts.
+    let pad = ui.spacing().button_padding.y * 2.0;
+    let row = (ui.text_style_height(&egui::TextStyle::Button) + pad).max(ui.spacing().interact_size.y);
+    let area = egui::ScrollArea::vertical()
+        .id_salt("font_list")
+        .auto_shrink([false, true]);
+    area.show_rows(ui, row, entries.len(), |ui, range| {
+        for e in &entries[range] {
+            let f = &e.font;
+            let on = st.fonts_window.selected.as_ref().is_some_and(|s| s.same(f));
             let mut text = format!("{}  ·  {}", f.label(), kind_name(f.kind));
-            if st.fonts.is_tuned(&f) {
+            if e.tuned {
                 text.push_str("  ·  ");
                 text.push_str(tr("tuned"));
             }
-            if st.fonts.is_fill(&f) {
+            if e.fill {
                 text.push_str("  ·  ");
                 text.push_str(tr("fill"));
             }
-            let score = st.fonts.score(&f);
+            let score = e.score;
             if let Some(score) = score {
                 text.push_str(&format!("  ·  {score}"));
             }
-            let mut r = ui.selectable_label(on, text);
+            let mut r = ui.add(egui::Button::selectable(on, text).truncate());
             if let Some(score) = score {
                 r = r.on_hover_text(crate::i18n::fill("Quality score: {} of 100", &[&score]));
             }
             if r.clicked() {
-                st.fonts_window.select(f);
+                st.fonts_window.select(f.clone());
             }
         }
     });
@@ -511,13 +546,12 @@ fn list(ui: &mut egui::Ui, st: &mut AppState) {
 /// 0117) come after the fonts with satin letters: their score has other
 /// measures, and it is high for each of them. Fonts with the same score
 /// keep their order.
-fn by_quality(fonts: &mut [FontRef], library: &crate::lettering::FontLibrary) {
-    fonts.sort_by_key(|f| {
-        let score = library.score(f);
+fn by_quality(fonts: &mut [FontEntry]) {
+    fonts.sort_by_key(|e| {
         (
-            score.is_none(),
-            library.is_fill(f),
-            std::cmp::Reverse(score.map_or(-1, i32::from)),
+            e.score.is_none(),
+            e.fill,
+            std::cmp::Reverse(e.score.map_or(-1, i32::from)),
         )
     });
 }
@@ -840,11 +874,7 @@ pub fn start_inkstitch_convert(st: &mut AppState, folder: PathBuf) {
         let run = || -> Result<PathBuf, String> {
             let c = emb_letter::inkstitch::convert_inkstitch_font(&folder)?;
             std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-            let path = dir.join(format!(
-                "{}.{}",
-                file_name(&c.font.family),
-                emb_letter::embfont::FILE_EXTENSION
-            ));
+            let path = font_file(&dir, &c.font.family, &c.font.style);
             c.font.save(&path)?;
             let mut lines = vec![crate::i18n::fill("License: {}", &[&c.license])];
             lines.extend(c.warnings);
@@ -877,7 +907,7 @@ fn start_convert(st: &mut AppState, form: ConvertForm, dir: PathBuf) {
                 &emb_letter::embfont::default_chars(),
                 &progress,
             )?;
-            let path = dir.join(format!("{}.{}", file_name(name), emb_letter::embfont::FILE_EXTENSION));
+            let path = font_file(&dir, &f.family, &f.style);
             f.save(&path)?;
             Ok(path)
         };
@@ -927,9 +957,11 @@ mod tests {
         assert_eq!(st.fonts.score(&FontRef::new("Lato", "Bold")), None);
         assert_eq!(st.fonts.score(&FontRef::embroidery("Varsity", "")), Some(98));
         // By quality: the best first, the fonts with no score last.
-        let mut all = embroidery.clone();
-        all.insert(3, FontRef::new("Lato", "Bold"));
-        by_quality(&mut all, &st.fonts);
+        let entry = |f: &FontRef| st.fonts.entries.iter().find(|e| e.font.same(f)).unwrap().clone();
+        let mut all: Vec<FontEntry> = embroidery.iter().map(entry).collect();
+        all.insert(3, entry(&FontRef::new("Lato", "Bold")));
+        by_quality(&mut all);
+        let all: Vec<FontRef> = all.into_iter().map(|e| e.font).collect();
         let scores: Vec<Option<u8>> = all.iter().map(|f| st.fonts.score(f)).collect();
         assert!(scores.last().unwrap().is_none());
         // The fill fonts are a group of their own after the fonts with
@@ -1186,7 +1218,7 @@ mod tests {
     #[test]
     fn file_names() {
         assert_eq!(file_name("Block Sans"), "block-sans");
-        assert_eq!(file_name("  é/x "), "x");
+        assert_eq!(file_name("  é/x "), "é-x");
         assert_eq!(file_name("***"), "font");
     }
 
@@ -1260,5 +1292,10 @@ mod tests {
         let any = lib.get(&r).unwrap();
         assert!(any.source().letter('A').is_some() && any.source().letter('z').is_none());
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn two_fonts_do_not_have_one_file_name() {
+        assert_ne!(file_name("メイリオ Regular"), file_name("游ゴシック Regular"));
     }
 }

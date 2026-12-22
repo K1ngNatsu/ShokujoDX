@@ -1981,6 +1981,17 @@ impl Default for FillParams {
 }
 
 impl FillParams {
+    /// These settings for another fill, whose settings are `own`: its stamps
+    /// and its direction line are places in the design, so they stay.
+    #[must_use]
+    pub fn for_another(&self, own: &FillParams) -> FillParams {
+        FillParams {
+            stamps: own.stamps.clone(),
+            direction: own.direction.clone(),
+            ..self.clone()
+        }
+    }
+
     /// Default settings for the fill type `pattern`, with the angle and the
     /// underlay of `self`. The open types have no underlay, because it
     /// would show between their lines.

@@ -31,7 +31,7 @@ pub fn running_points(line: &Polyline, stitch_len: f64) -> Vec<Point> {
             pts.push(*p);
         }
     }
-    if line.closed && pts.len() > 2 && pts.first() != pts.last() {
+    if line.closed && pts.len() > 1 && pts.first() != pts.last() {
         pts.push(pts[0]);
     }
     if pts.len() < 2 {

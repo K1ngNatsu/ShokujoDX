@@ -35,6 +35,7 @@ surface, smooth edges and a tone curve.
   and, for the light of the surface (`Surface::light`), the diffuse light,
   the shadow and the light of the fabric. Each thread gets a small change
   of its width (±6 %) and brightness (±4 %) from the place of its stitch.
+  (Since ADR 0188: 21 bytes, with the gloss band.)
 - **Light-dependent values at the detail.** The shadow (a line to the
   light over the heights; soft over 0.08 mm; at most 4 mm long) and the
   diffuse light are made at the detail for the light of the surface and
@@ -44,7 +45,8 @@ surface, smooth edges and a tone curve.
   `Laid::surface_in` makes a surface for another light.
 - **The light** (`emb_render::sheen`):
   - Diffuse: 0.62 + 0.537 × (normal · light), so a flat top in the
-    default light (45° high) has the color of its thread.
+    default light (45° high) has the color of its thread. (Changed by ADR
+    0188: 0.45 + 0.778 × (normal · light), with the light of the room.)
   - Sheen: a highlight on fibers, the power of the sine of the angle
     between the fiber and the light (seen from above). The fibers on top
     of a thread are 35° from it (the twist of its plies). Strength and

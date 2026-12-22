@@ -6,7 +6,8 @@
 //! objects came from (the key of a region, or the ids of curves), how they
 //! were made, and the ids of the objects. After a change of the sketch,
 //! `Design::refresh_sketch_links` makes the objects again in their places:
-//! they keep their ids, sew order, thread, functions and stitch settings.
+//! they keep their sew order, thread, functions and stitch settings, and
+//! their ids when there are as many as before.
 //! A region or a curve that is gone makes no change: the objects stay as
 //! they are and the record is lost (a warning; Unlink ends it). When the
 //! region comes back, the record makes the objects again.
@@ -269,8 +270,8 @@ impl Design {
     }
 
     /// Puts `kinds` in the place of objects `old`: in place one for one
-    /// when there are as many, else all in the place of the first one. The
-    /// new objects take the ids of the old ones while there are some.
+    /// when there are as many, else all in the place of the first one
+    /// (with new ids).
     fn replace_linked(&mut self, old: &[crate::DesignObject], kinds: Vec<ObjectKind>) -> Vec<ObjectId> {
         if old.len() == kinds.len() {
             for (o, k) in old.iter().zip(kinds) {

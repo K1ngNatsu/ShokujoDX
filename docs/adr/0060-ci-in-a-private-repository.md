@@ -8,7 +8,9 @@ The project is now in a private GitHub repository
 (`K1ngNatsu/Ariadne`). Actions minutes of a private repository are
 limited, and macOS minutes count about ten times (Windows about two
 times). CI ran fmt, clippy and the tests on Windows, macOS and Ubuntu for
-each push to `main` and each pull request.
+each push to `main` and each pull request. (The repository is public since
+2026-10-27. The rule stays: the checks on macOS are slow, and a tag runs
+them.)
 
 ## Decision
 

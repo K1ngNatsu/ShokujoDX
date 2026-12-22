@@ -295,8 +295,16 @@ mod tests {
             csv: true,
             ..Default::default()
         };
-        let files =
-            crate::output::write_files(h.st.doc.design(), &plan, h.st.catalogs(), &profile, &dir, "rose").unwrap();
+        let files = crate::output::write_files(
+            h.st.doc.design(),
+            &plan,
+            h.st.catalogs(),
+            &profile,
+            &dir,
+            "rose",
+            crate::output::Project::Write,
+        )
+        .unwrap();
         let names: Vec<String> = files
             .iter()
             .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())

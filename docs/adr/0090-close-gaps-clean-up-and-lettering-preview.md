@@ -2,6 +2,11 @@
 
 Date: 2026-11-13 · Status: Accepted
 
+Note of 2026-12-21 (the review): a change of the same object at another place
+(Object Properties, a move) while the window is open goes when the window makes
+the letters again, because it starts from the object as it was; Undo has the
+change. This stays as it is.
+
 ## Context
 
 The owner asked for three changes:

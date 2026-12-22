@@ -30,6 +30,11 @@ use crate::i18n::tr;
 pub const KEYS_HELP: &str =
     ", .: stitch (Shift 10, Ctrl 100) · PgUp/PgDn: object (Ctrl: color, Shift: function, Alt: segment)";
 
+/// The id after the last object of `d`.
+fn first_new_id(d: &emb_model::Design) -> ObjectId {
+    ObjectId(d.objects().iter().map(|o| o.id.0 + 1).max().unwrap_or(0))
+}
+
 /// Which objects the canvas shows.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ViewFilter {
@@ -39,10 +44,28 @@ pub struct ViewFilter {
     pub objects: Option<BTreeSet<ObjectId>>,
     /// Do not show these objects ("hide selected", Alt+V). They still sew.
     pub hidden: BTreeSet<ObjectId>,
+    /// The first object id after the choice of `threads` or `objects`: what
+    /// the user draws or pastes after it shows too.
+    pub new_from: Option<ObjectId>,
 }
 
 impl ViewFilter {
+    /// Only the objects with `threads` show, and new objects.
+    pub fn only_threads(&mut self, d: &emb_model::Design, threads: BTreeSet<ThreadId>) {
+        self.threads = Some(threads);
+        self.new_from = Some(first_new_id(d));
+    }
+
+    /// Only `ids` show, and new objects.
+    pub fn only_objects(&mut self, d: &emb_model::Design, ids: BTreeSet<ObjectId>) {
+        self.objects = Some(ids);
+        self.new_from = Some(first_new_id(d));
+    }
+
     pub fn shows(&self, o: &DesignObject) -> bool {
+        if self.new_from.is_some_and(|n| o.id >= n) {
+            return !self.hidden.contains(&o.id);
+        }
         self.threads.as_ref().is_none_or(|t| t.contains(&o.thread))
             && self.objects.as_ref().is_none_or(|ids| ids.contains(&o.id))
             && !self.hidden.contains(&o.id)
@@ -83,6 +106,9 @@ impl ViewFilter {
             .is_some_and(|t| d.threads.iter().all(|x| t.contains(&x.id)))
         {
             self.threads = None;
+        }
+        if self.threads.is_none() && self.objects.is_none() {
+            self.new_from = None;
         }
     }
 }
@@ -278,11 +304,9 @@ pub fn segments_where(st: &mut AppState, from: usize, only: Option<&[ObjectId]>)
                     } else {
                         SegmentKind::Stitch
                     };
-                    let rgb = plan
-                        .stitches
-                        .threads
-                        .get(thread)
-                        .map_or(emb_render::FALLBACK_COLOR, |t| t.color);
+                    let of = plan.stitches.threads.get(thread);
+                    let rgb = of.map_or(emb_render::FALLBACK_COLOR, |t| t.color);
+                    let plain = Segment::default();
                     let mut color = crate::canvas::color32(rgb);
                     if i > cursor {
                         color = color.gamma_multiply(0.18);
@@ -293,7 +317,9 @@ pub fn segments_where(st: &mut AppState, from: usize, only: Option<&[ObjectId]>)
                             b: back.apply(r.pos),
                             color: rgb,
                             kind,
-                            ..Default::default()
+                            // The kind and the weight of the thread (ADR 0123).
+                            thread_kind: of.map_or(plain.thread_kind, |t| t.kind),
+                            thread_weight: of.map_or(plain.thread_weight, |t| t.weight),
                         },
                         color,
                     ));
@@ -529,5 +555,18 @@ mod tests {
         h.st.new_design();
         assert!(!h.st.view_filter.is_active());
         assert!(h.st.wizard.is_none());
+    }
+
+    /// A shape that the user draws while Hide Others is on shows.
+    #[test]
+    fn a_new_object_shows_with_hide_others() {
+        let mut h = crate::test_util::Harness::empty();
+        let a = crate::test_util::rect_at(&mut h, 0.0);
+        let b = crate::test_util::rect_at(&mut h, 40.0);
+        h.st.selection.set(a);
+        h.st.run(crate::ribbon::Cmd::HideOthers, &eframe::egui::Context::default());
+        let c = crate::test_util::rect_at(&mut h, 80.0);
+        let shows = |id| h.st.view_filter.shows(h.st.doc.design().object(id).unwrap());
+        assert_eq!([a, b, c].map(shows), [true, false, true]);
     }
 }

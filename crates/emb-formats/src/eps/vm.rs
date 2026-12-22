@@ -418,10 +418,13 @@ impl Vm {
         Ok(())
     }
 
+    /// The number of the name `s`. A new name counts for the memory limit
+    /// (it is kept two times); the next [`Vm::charge`] gives the error.
     pub(super) fn intern(&mut self, s: &[u8]) -> u32 {
         if let Some(&id) = self.name_ids.get(s) {
             return id;
         }
+        self.memory = self.memory.saturating_add(2 * s.len() + 64);
         let id = self.names.len() as u32;
         self.names.push(s.into());
         self.name_ids.insert(s.into(), id);
@@ -490,7 +493,9 @@ impl Vm {
             Obj::Name(n, _) => Key::Name(n),
             Obj::Str(s, _) => {
                 let b = self.sbytes(s).to_vec();
-                Key::Name(self.intern(&b))
+                let n = self.intern(&b);
+                self.charge(0)?;
+                Key::Name(n)
             }
             Obj::Int(i) => Key::Int(i64::from(i)),
             Obj::Real(r) if r.fract() == 0.0 && r.abs() < 9e15 => Key::Int(r as i64),

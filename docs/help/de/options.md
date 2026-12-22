@@ -33,8 +33,9 @@ Optionen. Änderungen gelten sofort und bleiben für den nächsten Start.
   **Rasterabstand** und **Hauptlinie alle**.
 - **Lineale und Hilfslinien**: **Lineale zeigen** und **An Hilfslinien
   einrasten**; der **Fangabstand**.
-- **Bereiche**: **Bereiche zurücksetzen** setzt alle Bereiche wieder in
-  ihre zwei Gruppen rechts und öffnet die geschlossenen.
+- **Bereiche**: **Bereiche zurücksetzen** setzt alle Bereiche wieder an
+  ihren Platz (Reihenfolge links, Objekteigenschaften rechts, die anderen
+  als Symbole auf den Leisten) und öffnet die geschlossenen.
 - **Verschieben mit Pfeiltasten** und **Verschieben mit Umschalt +
   Pfeil**: wie weit die Pfeiltasten die Auswahl verschieben.
 
@@ -65,6 +66,12 @@ Optionen. Änderungen gelten sofort und bleiben für den nächsten Start.
 - **Zahlenfelder**: Mit **Mausrad ändert den Wert** (am Anfang ein)
   ändert das Mausrad über einem Zahlenfeld oder Schieberegler den Wert pro
   Raste um einen Schritt.
+- **Verschieben**: Mit **Endloses Verschieben** (am Anfang ein) springt der
+  Zeiger auf die andere Seite der Zeichenfläche, wenn das Verschieben an
+  einen Rand kommt.
+- **Maschinendateien**: Mit **Objekte beim Öffnen einer Datei erkennen**
+  (am Anfang aus) öffnet sich eine Maschinendatei als Laufstiche,
+  Satinsäulen und Füllungen, nicht als Stichobjekte.
 
 ## Anzeigefarben
 
@@ -78,6 +85,8 @@ Farbe zu wählen; sonst erscheint die Farbe des Designs.
   Designinfo erlauben (am Anfang 5). Die Designinfo erlaubt 3 Lagen mehr
   in freistehender Spitze und bei Puff-Objekten: Sie sind von Natur aus
   dicht.
+- **Stoff scheint durch** und **Grenze der Garnhöhe**: die Grenzen der
+  beiden Prüfungen in [Ein Design prüfen](checking) (am Anfang 25 % und 1,2 mm).
 - **Oberfadenspule** und **Unterfaden**: die Länge und der **Preis** von
   einem, und die **Währung** (der Text vor den Kosten, zum Beispiel $ oder
   €). Die Designinfo und das Arbeitsblatt zeigen dann die Garnkosten. Ein

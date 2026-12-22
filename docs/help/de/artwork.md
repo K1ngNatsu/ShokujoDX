@@ -13,7 +13,8 @@ weg. Sie benutzen sie als Vorlage, oder Sie wandeln sie in Stickerei um.
 ## Grafik importieren
 
 Der Bereich **Grafik > Importieren** liest SVG-, PDF-, AI-, EPS-,
-PostScript-, EMF- und WMF-Dateien:
+PostScript-, EMF- und WMF-Dateien (eine DXF-Zeichnung öffnet sich als
+[Skizze](sketch)):
 
 - **Als Vektoren importieren**: Die Pfade werden zu Vektorgrafik. Wandeln
   Sie sie später um.

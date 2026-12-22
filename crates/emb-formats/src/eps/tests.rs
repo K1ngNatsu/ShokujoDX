@@ -377,3 +377,53 @@ fn damaged_programs_do_not_crash() {
         let _ = import_with(&d, false, small(200_000, 16 << 20));
     }
 }
+
+// crates/emb-formats/src/eps/tests.rs (uses `import` of that file)
+#[test]
+fn a_color_space_in_itself_stops() {
+    let _ = import("/a [/Indexed null 1 ()] def a 1 a put a setcolorspace 0 0 10 10 rectfill");
+}
+
+// crates/emb-formats/src/eps/tests.rs
+#[test]
+fn an_arc_with_a_huge_angle_ends() {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = import("newpath 0 0 10 0 1e30 arcn stroke");
+        let _ = tx.send(());
+    });
+    rx.recv_timeout(std::time::Duration::from_secs(5))
+        .expect("the arc must end");
+}
+
+#[test]
+fn a_tangent_arc_on_a_straight_line_is_a_line() {
+    let ps = b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 100 100\n\
+        newpath 0 0 moveto 50 0 100 0 5 arct 100 0 lineto 100 100 lineto closepath fill\n\
+        showpage\n";
+    let r = import_eps(ps, true).unwrap();
+    assert_eq!(r.objects.len(), 1, "{:?}", r.warnings);
+}
+
+#[test]
+fn an_ai_script_after_the_prolog_has_no_error() {
+    let ai = b"%!PS-Adobe-3.0\n%AI5_FileFormat 3\n%%BoundingBox: 0 0 100 100\n%%EndProlog\n\
+        0 g\n0 0 m\n50 0 L\n50 50 L\nf\n%%Trailer\n";
+    let r = import_eps(ai, true).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+}
+
+/// ADR 0138: names and copies of the graphics state count for the memory
+/// limit too.
+#[test]
+fn names_and_states_count_for_the_memory() {
+    for ps in [
+        "/s 65000 string def 0 1 65535 { dup s 0 3 -1 roll 255 and put s 1 3 -1 roll 256 idiv 255 and put s cvn pop } for",
+        "[/DeviceN 1000000 array /DeviceGray null] setcolorspace 10000 {gsave} repeat",
+        "0 0 moveto 100000 {1 1 lineto} repeat 10000 {gstate pop} repeat",
+    ] {
+        let start = std::time::Instant::now();
+        let _ = import(ps);
+        assert!(start.elapsed() < std::time::Duration::from_secs(20), "{ps}");
+    }
+}

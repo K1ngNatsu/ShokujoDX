@@ -1,7 +1,9 @@
 # ADR 0163: Less thread at the joints of letters
 
 Date: 2026-11-24 · Status: Accepted (the owner: "Fix monogram issues",
-after the tutorial steps of P19 Part 2 found them).
+after the tutorial steps of P19 Part 2 found them). Changed by ADR 0219
+(`Column::sewn_pairs`: a top stitch does not keep a needle point at each
+rung) and ADR 0222 (the walks of the underlay).
 
 ## Context
 
@@ -47,7 +49,7 @@ monogram:
    stitches of the column (`satin::satin_on`, `LetterSewer::parts`). At a
    joint the fabric has two layers of satin, which hold it.
 3. **A lock stitch is at least the shortest stitch of the machine**
-   (`Planner::min_lock`). A tie-in locks toward the first needle point
+   (`Builder::min_lock`). A tie-in locks toward the first needle point
    that is far enough; a tie-off toward a needle point before it that is
    far enough (at most 12 back), else it has no lock.
 4. **New lettering and monograms suit the fabric:** they get

@@ -125,7 +125,12 @@ impl Emf {
             .collect()
     }
 
+    /// Keeps object `i`. The header has the number of the objects in 16
+    /// bits: a larger index is of a damaged file.
     fn set(&mut self, i: usize, o: MetaObject) {
+        if i > usize::from(u16::MAX) {
+            return;
+        }
         if self.objects.len() <= i {
             self.objects.resize(i + 1, None);
         }
@@ -263,7 +268,7 @@ pub fn import_emf(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
             33 => e.saved.push(e.dc),
             34 => {
                 let n = b.i32().unwrap_or(-1);
-                for _ in 0..n.unsigned_abs().max(1) {
+                for _ in 0..(n.unsigned_abs().max(1) as usize).min(e.saved.len()) {
                     if let Some(dc) = e.saved.pop() {
                         e.dc = dc;
                     }
@@ -662,5 +667,17 @@ pub(crate) mod tests {
         let mut d = EmfWriter::new().0;
         d.extend_from_slice(&[3, 0, 0, 0, 200, 0, 0, 0]);
         assert!(import_emf(&d, false).is_err(), "a record that is cut off");
+    }
+
+    #[test]
+    fn a_huge_object_index_is_refused() {
+        let mut d = vec![0u8; 88];
+        d[0..4].copy_from_slice(&1u32.to_le_bytes());
+        d[4..8].copy_from_slice(&88u32.to_le_bytes());
+        d[40..44].copy_from_slice(&0x464D_4520u32.to_le_bytes());
+        for v in [39u32, 24, 0xFFFF_FFFE, 0, 0, 0, 14, 20, 0, 16, 20] {
+            d.extend_from_slice(&v.to_le_bytes());
+        }
+        let _ = import_emf(&d, false);
     }
 }

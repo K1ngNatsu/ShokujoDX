@@ -443,6 +443,14 @@ const STACK_GAP: f64 = 0.3;
 /// The step of a space in stacked text, as a factor of the letter step.
 const STACK_SPACE: f64 = 0.6;
 
+/// The one character for the letter `base` and the mark `mark` after it.
+pub(crate) fn compose(base: char, mark: char) -> Option<char> {
+    if unicode_normalization::char::canonical_combining_class(mark) == 0 {
+        return None;
+    }
+    unicode_normalization::char::compose(base, mark)
+}
+
 /// Stacked text (v0.3 plan, Stage 5): each letter upright, centered on the
 /// vertical line of its column, from top to bottom (`TextDirection::Down`)
 /// or with the first letter at the bottom (`Up`). Each line of the text is
@@ -467,7 +475,13 @@ fn stacked(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> Vec<Letter> {
         let cx = line_no as f64 * column_step;
         let mut chars: Vec<(usize, char)> = Vec::new();
         for c in line.chars() {
-            chars.push((index, c));
+            // A mark over the letter before it (text from a PDF file or from a
+            // file name on a Mac) goes in the letter, and not on a row of
+            // its own.
+            match chars.last_mut().map(|b| (compose(b.1, c), b)) {
+                Some((Some(one), b)) => b.1 = one,
+                _ => chars.push((index, c)),
+            }
             index += 1;
         }
         // The line break.

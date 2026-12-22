@@ -175,6 +175,9 @@ fn pec_palette() -> Vec<Option<Rgb>> {
         .collect()
 }
 
+/// The largest number of color blocks that a PEC part can name.
+const MAX_COLORS: usize = 256;
+
 /// `build_unique_palette`: each different color takes the nearest palette
 /// entry that is still free. Returns the palette index for each thread.
 fn unique_palette(colors: &[Rgb]) -> Vec<u8> {
@@ -407,7 +410,10 @@ fn write_pec(out: &mut Vec<u8>, low: &[(Low, i32, i32)], colors: &[Rgb], label: 
     out.extend_from_slice(format!("LA:{name:<16}\r").as_bytes());
     out.extend_from_slice(&[0x20; 12]);
     out.extend_from_slice(&[0xff, 0x00, ICON_STRIDE as u8, ICON_HEIGHT as u8]);
-    let indices = unique_palette(colors);
+    // The number of colors is one byte: a design with more color blocks
+    // keeps its first 256 colors (the count wrapped: 300 blocks were 44).
+    let mut indices = unique_palette(colors);
+    indices.truncate(MAX_COLORS);
     if indices.is_empty() {
         out.extend_from_slice(b"\x20\x20\x20\x20\x64\x20\x00\x20\x00\x20\x20\x20\xff");
     } else {
@@ -455,6 +461,9 @@ type Segment = (Vec<(i32, i32)>, i32, i32);
 
 /// `get_as_segments_blocks`: runs of the same command. A jump run is a
 /// segment from the last stitch to the jump end; color changes set the color.
+/// The most points of one part of the stitches in the PES part.
+const MAX_SEGMENT: usize = 60_000;
+
 fn segments(low: &[(Low, i32, i32)], colors: &[Rgb], adjust: (i32, i32)) -> Vec<Segment> {
     let palette = pec_palette();
     let code = |i: usize| nearest(colors.get(i).copied().unwrap_or(Rgb(0, 0, 0)), &palette).unwrap_or(0) as i32;
@@ -488,9 +497,19 @@ fn segments(low: &[(Low, i32, i32)], colors: &[Rgb], adjust: (i32, i32)) -> Vec<
                 color = code(color_index);
             }
             Low::Stitch => {
-                let pts = run.iter().map(|r| (r.1 - adjust.0, r.2 - adjust.1)).collect();
+                let pts: Vec<(i32, i32)> = run.iter().map(|r| (r.1 - adjust.0, r.2 - adjust.1)).collect();
                 stitched = (run[run.len() - 1].1, run[run.len() - 1].2);
-                out.push((pts, color, 0));
+                // The number of points has 16 bits. A part starts at the
+                // last point of the part before.
+                let mut from = 0;
+                loop {
+                    let to = (from + MAX_SEGMENT).min(pts.len());
+                    out.push((pts[from..to].to_vec(), color, 0));
+                    if to == pts.len() {
+                        break;
+                    }
+                    from = to - 1;
+                }
             }
             Low::Trim | Low::End => {}
         }
@@ -799,6 +818,24 @@ mod tests {
         }
     }
 
+    #[test]
+    fn many_color_blocks_do_not_wrap_the_count() {
+        let mut d = StitchDesign::default();
+        for i in 0..300 {
+            let (x, kind) = (0.2 * f64::from(i), StitchKind::ColorChange);
+            d.threads
+                .push(thread(if i % 2 == 0 { Rgb(237, 23, 31) } else { Rgb(10, 85, 163) }));
+            if i > 0 {
+                d.records.push(rec(x, 0.0, kind));
+            }
+            d.records.push(rec(x, 0.0, StitchKind::Stitch));
+            d.records.push(rec(x, 2.0, StitchKind::Stitch));
+        }
+        d.records.push(rec(60.0, 0.0, StitchKind::End));
+        let back = read(&write(&d, "many")).unwrap();
+        assert_eq!(back.threads.len(), 256);
+    }
+
     fn two_colors() -> StitchDesign {
         StitchDesign {
             threads: vec![thread(Rgb(237, 23, 31)), thread(Rgb(10, 85, 163))],
@@ -947,5 +984,14 @@ mod tests {
             ]
         );
         assert_eq!(d.threads.len(), 1, "the second red is the same thread");
+    }
+
+    #[test]
+    fn a_long_run_is_more_than_one_part() {
+        let low: Vec<(Low, i32, i32)> = (0..130_000).map(|i| (Low::Stitch, i % 100, i % 7)).collect();
+        let segs = segments(&low, &[Rgb(0, 0, 0)], (0, 0));
+        assert!(segs.iter().all(|s| s.0.len() <= usize::from(u16::MAX)));
+        assert_eq!(segs.iter().map(|s| s.0.len()).sum::<usize>(), 130_000 + segs.len() - 1);
+        assert_eq!(segs[0].0.last(), segs[1].0.first());
     }
 }

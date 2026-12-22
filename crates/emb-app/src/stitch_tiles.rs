@@ -347,7 +347,8 @@ struct Lay {
 /// budget for each frame: the browser) a lay in steps, one in each frame,
 /// so the first 3D view does not stop the page.
 enum LayJob {
-    Thread(mpsc::Receiver<LayDone>),
+    /// The state of the design that it lays, and its result.
+    Thread(u64, mpsc::Receiver<LayDone>),
     Steps(Box<LaySteps>),
 }
 
@@ -757,6 +758,27 @@ impl Drop for TileCache {
     }
 }
 
+/// All that changes a picture in a light, for the keys of pictures.
+pub(crate) fn light_key(l: &emb_render::thread3d::Lighting) -> u64 {
+    // Each field by name: a new field stops the compiler here.
+    let emb_render::thread3d::Lighting {
+        azimuth_deg,
+        elevation_deg,
+        strength,
+        lights_off,
+        two,
+        shadows,
+    } = *l;
+    hash_of((
+        azimuth_deg.to_bits(),
+        elevation_deg.to_bits(),
+        strength.to_bits(),
+        lights_off,
+        two,
+        shadows,
+    ))
+}
+
 impl TileCache {
     /// With no threads and a budget for each frame: `true` while frame
     /// `frame` can make one more tile. The first tile of a frame is always
@@ -852,6 +874,7 @@ impl TileCache {
     /// Takes the tiles of design `doc` and its lay out (the design closed).
     pub fn forget(&mut self, doc: u64) {
         self.designs.remove(&doc);
+        self.drop_tiles_of_closed();
     }
 
     /// The stitches of `scene` laid (canvas coordinates) and a number for
@@ -873,7 +896,7 @@ impl TileCache {
         loop {
             for d in self.designs.values_mut() {
                 let done = match &mut d.job {
-                    Some(LayJob::Thread(rx)) => rx.recv_timeout(Duration::from_millis(1)).ok(),
+                    Some(LayJob::Thread(_, rx)) => rx.recv_timeout(Duration::from_millis(1)).ok(),
                     Some(LayJob::Steps(s)) => {
                         let frame = s.frame.wrapping_add(1);
                         s.step(frame, limit)
@@ -937,12 +960,7 @@ impl TileCache {
             id: hash_of((
                 scene.doc,
                 lay.generation,
-                scene.lighting.azimuth_deg.to_bits(),
-                scene.lighting.elevation_deg.to_bits(),
-                scene.lighting.strength.to_bits(),
-                scene.lighting.lights_off,
-                scene.lighting.two,
-                scene.lighting.shadows,
+                light_key(&scene.lighting),
                 scene.ground.as_ref().map(Ground::key),
                 shown.key,
             )),
@@ -1554,6 +1572,26 @@ impl TileCache {
             .any(|d| d.shown.as_ref().is_some_and(|v| v.id == variant) || d.before_light == Some(variant))
     }
 
+    /// Takes out the tiles that no design shows (their design closed).
+    fn drop_tiles_of_closed(&mut self) {
+        let keep: HashSet<u64> = self
+            .designs
+            .values()
+            .flat_map(|d| d.shown.as_ref().map(|v| v.id).into_iter().chain(d.before_light))
+            .collect();
+        let (mut bytes, mut surfaces) = (0, 0);
+        self.tiles.retain(|k, e| {
+            let stay = keep.contains(&k.variant);
+            if !stay {
+                bytes += e.bytes;
+                surfaces += e.surface_bytes();
+            }
+            stay
+        });
+        self.bytes = self.bytes.saturating_sub(bytes);
+        self.surface_bytes = self.surface_bytes.saturating_sub(surfaces);
+    }
+
     /// Puts the tiles of a finished job in the cache. Returns `true` if it
     /// gave a picture to the screen. The tiles of a variant that no view
     /// shows any more (a step of the player slider, a light that moved on)
@@ -1751,15 +1789,16 @@ impl TileCache {
         let d = self.designs.entry(scene.doc).or_default();
         d.used = Some(Instant::now());
         match &mut d.job {
-            Some(LayJob::Thread(rx)) => match rx.try_recv() {
+            Some(LayJob::Thread(state, rx)) => match rx.try_recv() {
                 Ok(done) => {
                     d.job = None;
                     adopt(d, done, &mut self.stats);
                 }
                 Err(mpsc::TryRecvError::Empty) => {}
                 Err(mpsc::TryRecvError::Disconnected) => {
+                    // The state of the job, not the one that shows now.
+                    d.failed = Some(*state);
                     d.job = None;
-                    d.failed = Some(scene.state);
                 }
             },
             Some(LayJob::Steps(s)) => {
@@ -1822,6 +1861,11 @@ impl TileCache {
             return;
         }
         d.before_light = None;
+        // Another fabric changes each pixel of its texture, pile and shadows
+        // (the review of 2026-12-21: the tiles of the old fabric stayed).
+        if old.ground.as_ref().map(Ground::key) != v.ground.as_ref().map(Ground::key) {
+            return;
+        }
         // A step forward of the stitch player: the tiles that it reaches keep
         // their pictures until the new ones are there.
         let forward = old.generation == v.generation && v.shown.adds_to(&old.shown);
@@ -2067,7 +2111,10 @@ pub fn paint(
 
 /// Takes in a finished lay.
 fn adopt(d: &mut DesignLay, done: LayDone, stats: &mut Stats) {
-    let generation = d.lay.as_ref().map_or(0, |l| l.generation + 1);
+    // A design that is laid again after its lay went out gets a number that
+    // it did not have before (the count of all lays is higher than each
+    // number): the tiles of before are of other stitches.
+    let generation = d.lay.as_ref().map_or(stats.lays as u64, |l| l.generation + 1);
     let top = d.lay.as_ref().map_or(0.0, |l| l.laid.top());
     d.changes.push_back((generation, done.changes, top));
     while d.changes.len() > KEEP_CHANGES {
@@ -2161,7 +2208,7 @@ fn start_lay(d: &mut DesignLay, ctx: &egui::Context, scene: &Scene, sync: bool, 
             repaint.request_repaint();
         });
     match started {
-        Ok(_) => d.job = Some(LayJob::Thread(rx)),
+        Ok(_) => d.job = Some(LayJob::Thread(state, rx)),
         Err(_) => d.failed = Some(state),
     }
 }
@@ -3685,5 +3732,37 @@ mod tests {
         assert_eq!((c.tiles.len(), c.bytes(), c.stats.discarded), (entries, bytes, 1));
         assert!(c.take(&ctx, done(live), 0));
         assert_eq!(c.tiles.len(), entries + 1);
+    }
+
+    #[test]
+    fn a_change_of_the_fabric_makes_the_tiles_again() {
+        let mut h = harness(1.0);
+        h.st.doc.edit("Towel", |d| {
+            d.background = Some(Rgb(200, 200, 200));
+            d.fabric = Some("towel".into());
+        });
+        frame(&mut h);
+        assert!(frame(&mut h).complete);
+        let made = h.st.stitch_tiles.stats.tiles;
+        h.st.doc.edit("No topping", |d| d.no_topping = true);
+        frame(&mut h);
+        assert!(frame(&mut h).complete);
+        assert!(h.st.stitch_tiles.stats.tiles > made, "the pile hides thin stitches now");
+    }
+
+    #[test]
+    fn a_design_laid_again_has_a_new_variant() {
+        let mut h = harness(1.0);
+        frame(&mut h);
+        let doc = h.st.doc_id;
+        let first = h.st.stitch_tiles.designs[&doc].shown.as_ref().expect("a variant").id;
+        let id = h.st.doc.design().objects()[0].id;
+        h.st.doc
+            .edit("Move", |d| d.transform_objects(&[id], &Transform::translate(3.0, 0.0)));
+        frame(&mut h);
+        h.st.stitch_tiles.forget(doc); // as forget_old does after 60 s
+        frame(&mut h);
+        let again = h.st.stitch_tiles.designs[&doc].shown.as_ref().expect("a variant").id;
+        assert_ne!(first, again, "other stitches need another variant");
     }
 }

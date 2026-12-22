@@ -2,6 +2,10 @@
 
 Date: 2026-10-21 · Status: Accepted
 
+Note of 2026-12-21 (the review): the objects that a record keeps to put back
+(border traces, appliqué) are shared too (`Arc`), so a snapshot does not copy
+them.
+
 ## Context
 
 Full undo and redo is a requirement (UX rule 5). It must be part of the model

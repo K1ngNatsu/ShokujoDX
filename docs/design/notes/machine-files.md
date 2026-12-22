@@ -6,10 +6,12 @@ This file has the notes of one area of the project. The machine file formats, th
 
 - Export work (formats and stitch engine) follows `docs/design/export-plan.md`.
 - Port sources: pyembroidery commit c16d1b4.
+- The PES part has parts of at most 60,000 points (`pes::MAX_SEGMENT`): the count has 16 bits.
 
 ## Writing machine files
 
 - Machine files go through `emb_formats::write_machine_with` with the machine profile (`AppState::machine_for_files` adds the user's trim settings) and the needle plan (`output::Catalogs::needle_plan`).
+- The needle plan of a file with stitches only (`emb-cli convert`, the library, a stitch file that is sent) comes from its own color blocks (`emb_model::needles::needles_of_file`, `NeedlePlan::of_blocks`), so a TBF or a U01 file has the needles of the file that was read. Each writer of a user file uses `emb_geom::file::write` (ADR 0250).
 
 ## Check and fix
 
@@ -50,4 +52,6 @@ This file has the notes of one area of the project. The machine file formats, th
 - EPS files (P18 Milestone 8, ADR 0138) are `emb_formats::eps`, a PostScript interpreter in pure Rust: the machine (`eps/vm.rs`: objects in tables, an execution stack with frames and no recursion, limits for steps, memory and errors), the scanner, the operators (`eps/ops.rs`, `eps/graphics.rs`; a new operator goes in `CORE` or `GRAPHICS`) and the AI script of old AI files (`eps/ai.rs`, its own operators, run after `%%EndSetup`); `artwork::import_artwork` sends PostScript in `.eps`, `.ps`, `.ai` and `.pdf` files to it, and a CDR file gives a message.
 - The exit test is `crates/emb-cli/tests/eps.rs`.
 - The probes of the audit of P18 are `emb_formats::eps::probe` (`cargo test -p emb-formats -- --ignored probe_p18_eps_operators --nocapture`; the heavy programs run one for each process with `EPS_PROBE_CASE`, as a program that is not stopped takes all the memory) and `crates/emb-cli/tests/p18_probe.rs` (stitch files, outlines, Ink/Stitch files and fonts); a new operator that paints or copies paths counts them for the memory limit.
+- Limits of the readers (ADR 0251): a damaged file must not stop the program. Depth, count and size have a constant in each reader (`MAX_…`), and what is over it is left out with a line in the import report (`import_artwork`). The steps of a trim of a stitch file are found in one pass (`common::interpolate_trims`). A new reader gets a test with a damaged file; for a loop, the test has a time limit.
 - All artwork readers leave out shapes farther than 1 km (`svg::drop_far`), so a new reader goes through `artwork::import_artwork`.
+- A PDF color goes through its color space (`pdf.rs` `Space`, `Tint`: Separation, DeviceN, ICCBased, Indexed): a spot color that the reader cannot calculate is gray, and a warning gives the count.

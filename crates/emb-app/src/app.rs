@@ -165,12 +165,21 @@ pub struct AppState {
     pub export: Option<crate::export::ExportDialog>,
     /// The texture of the backdrop picture.
     pub backdrop_tex: Option<crate::backdrop::BackdropTexture>,
+    /// The pointer went up in the frame before: the widgets had their last
+    /// change, so the undo step of the drag ends now.
+    pub end_drag_next: bool,
+    /// The backdrop data that could not be read.
+    pub backdrop_bad: Option<std::sync::Arc<Vec<u8>>>,
     pub reshape: crate::reshape::ReshapeState,
     /// What the last right click of the Reshape tool was on.
     pub reshape_menu_hit: Option<crate::reshape::MenuHit>,
     pub settings: crate::workspace::Settings,
     /// Save the settings file when a setting changes (off in tests).
     pub save_settings: bool,
+    /// A setting changed since the last write of the settings file.
+    pub settings_changed: bool,
+    /// The settings of the last read or write of the file.
+    pub settings_saved: crate::workspace::Settings,
     pub show_options: bool,
     /// The Measure tool line, in design coordinates.
     pub measure: Option<(Point, Point)>,
@@ -229,6 +238,10 @@ pub struct AppState {
     pub canvas_rect: Option<egui::Rect>,
     /// The open Output design dialog.
     pub output: Option<crate::output::OutputDialog>,
+    /// The copies of the project that Export wrote beside a machine file,
+    /// with the design (`doc_id`) of each: a second export can replace its
+    /// own copy.
+    pub project_copies: std::collections::BTreeMap<std::path::PathBuf, u64>,
     /// The open print preview.
     pub preview: Option<crate::output::Preview>,
     pub fabrics: emb_model::FabricCatalog,
@@ -340,6 +353,8 @@ pub struct AppState {
     pub product_window: bool,
     /// The texture of the product under the design.
     pub product_tex: Option<crate::product::ProductTexture>,
+    /// The photo (its address) that could not be read.
+    pub product_bad: Option<usize>,
     /// The stitches and the canvas pictures of the other designs on the product.
     pub product_extras: crate::product::Extras,
     /// The window of the photo of the user's product (mask and places).
@@ -351,6 +366,10 @@ pub struct AppState {
     /// The picture of the design on the product for the approval sheet, and
     /// the design state that it shows.
     pub sheet_product: Option<(u64, crate::output::SheetPictures)>,
+    /// The analysis of the selected sketch that is not open.
+    pub sketch_seen: Option<crate::sketch::SeenSketch>,
+    /// The pages of Print Preview, with a hash of what they show.
+    pub preview_cache: Option<(u64, std::sync::Arc<Vec<emb_render::page::Page>>)>,
     /// The picture of the design on the approval sheet and the quote, and
     /// the state of the design that it shows (ADR 0130).
     pub sheet_picture: Option<(u64, crate::output::SheetPicture)>,
@@ -715,7 +734,9 @@ impl EmbApp {
             state.stitch_tiles.sync = true;
             state.stitch_tiles.frame_budget = Some(crate::clock::Duration::from_millis(30));
         }
-        state.settings = crate::workspace::Settings::load();
+        let (settings, mut unread) = crate::workspace::Settings::load_and_keep();
+        state.settings_saved = settings.clone();
+        state.settings = settings;
         // The View options of the last session, and the user's machine and
         // hoop (v0.3 plan, Stage 2). The first start asks for the machine.
         state.apply_view_options(state.settings.view);
@@ -724,13 +745,33 @@ impl EmbApp {
         if let Some(p) = crate::hoops::user_hoops_path().filter(|p| p.is_file()) {
             match HoopCatalog::load(&p) {
                 Ok(user) => state.add_user_hoops(user),
-                Err(e) => state.message = crate::i18n::fill("{}; your own hoops are not loaded", &[&e]),
+                Err(e) => unread.extend(unread_lines(
+                    crate::i18n::fill("{}; your own hoops are not loaded", &[&e]),
+                    &p,
+                )),
             }
         }
         if let Some(p) = crate::my_machines::user_machines_path().filter(|p| p.is_file()) {
-            match MachineCatalog::load(&p).and_then(|m| m.validate_hoops(&state.hoops).map(|_| m)) {
-                Ok(user) => state.add_user_machines(user),
-                Err(e) => state.message = crate::i18n::fill("{}; your own machines are not loaded", &[&e]),
+            match MachineCatalog::load(&p) {
+                Ok(mut user) => {
+                    // A machine with a hoop that is not there loads without
+                    // that hoop: the other machines do not go with it.
+                    let changed = user.drop_missing_hoops(&state.hoops);
+                    if !changed.is_empty() {
+                        unread.extend(unread_lines(
+                            crate::i18n::fill(
+                                "These machines of yours have a hoop that is not in the list any more: {}. They are loaded without it.",
+                                &[&changed.join(", ")],
+                            ),
+                            &p,
+                        ));
+                    }
+                    state.add_user_machines(user);
+                }
+                Err(e) => unread.extend(unread_lines(
+                    crate::i18n::fill("{}; your own machines are not loaded", &[&e]),
+                    &p,
+                )),
             }
         }
         let machine = state.settings.machine.clone().unwrap_or_else(|| GENERIC_MACHINE.into());
@@ -773,7 +814,12 @@ impl EmbApp {
             s.look.choose_quality(crate::startup::is_software(adapter.as_ref()));
             state.set_settings(s);
         }
-        if let Some(lines) = crate::startup::graphics_notice(adapter.as_ref()) {
+        if !unread.is_empty() {
+            state.notice = Some(crate::file::Notice {
+                title: "Files not read".into(),
+                lines: unread,
+            });
+        } else if let Some(lines) = crate::startup::graphics_notice(adapter.as_ref()) {
             state.notice = Some(crate::file::Notice {
                 title: "Graphics".into(),
                 lines,
@@ -782,7 +828,7 @@ impl EmbApp {
         // A crash report from the last time: say where it is.
         if let Some(dir) = crate::crash::crashes_dir() {
             let reports = crate::crash::take_unseen(&dir);
-            if !reports.is_empty() && state.notice.is_none() {
+            if !reports.is_empty() {
                 let mut lines = vec![
                     tr(
                         "The program stopped because of an error the last time it ran. Your work is in the \
@@ -792,10 +838,17 @@ impl EmbApp {
                     tr("Please send this report with your feedback:").to_string(),
                 ];
                 lines.extend(reports.iter().map(|p| p.display().to_string()));
-                state.notice = Some(crate::file::Notice {
-                    title: "Crash report".into(),
-                    lines,
-                });
+                // With the notice that is there (the graphics, after a crash
+                // of the graphics): one of them went.
+                match &mut state.notice {
+                    Some(n) => n.lines.extend(lines),
+                    None => {
+                        state.notice = Some(crate::file::Notice {
+                            title: "Crash report".into(),
+                            lines,
+                        });
+                    }
+                }
             }
         }
         let (charts, errors) = crate::threads::load_charts();
@@ -806,11 +859,11 @@ impl EmbApp {
         }
         // A file name on the command line (for example from a double-click in Explorer).
         // `--kiosk`: the program starts in the lettering kiosk (for a shop).
-        // `--lang <code>` first: the language for this run (the settings keep theirs).
+        // `--lang <code>`: the language for this run (the settings keep theirs).
         let mut args: Vec<std::ffi::OsString> = crate::startup::args();
-        if args.len() >= 2 && args[0] == "--lang" {
-            state.lang_override = Some(args[1].to_string_lossy().into_owned());
-            args.drain(..2);
+        if let Some(i) = args.iter().position(|a| a == "--lang").filter(|i| i + 1 < args.len()) {
+            state.lang_override = Some(args[i + 1].to_string_lossy().into_owned());
+            args.drain(i..i + 2);
         }
         args.retain(|a| a != crate::one_program::NEW_WINDOW);
         // The tabs of the last quit come back (ADR 0175), not in a kiosk.
@@ -826,7 +879,10 @@ impl EmbApp {
             state.show_start = false;
             state.open_kiosk();
         } else if let Some(arg) = arg {
-            state.open_any(std::path::Path::new(&arg));
+            // The whole path: the recent files and the kept tabs use it from
+            // another folder too.
+            let path = std::path::PathBuf::from(&arg);
+            state.open_any(&std::path::absolute(&path).unwrap_or(path));
         }
         state.start_updates(&cc.egui_ctx);
         Self {
@@ -840,6 +896,15 @@ impl EmbApp {
             other_dock: None,
         }
     }
+}
+
+/// The lines for the user about a file of theirs that did not load, with
+/// the copy that is kept of it: the next change writes the file again.
+fn unread_lines(why: String, path: &std::path::Path) -> Vec<String> {
+    let copy = crate::workspace::keep_bad_file(path);
+    std::iter::once(why)
+        .chain(copy.map(|c| crate::i18n::fill("The file of before is kept as {}.", &[&c.display()])))
+        .collect()
 }
 
 /// The machine of a new install (v0.3 plan, Stage 2).
@@ -946,6 +1011,8 @@ impl AppState {
             show_plan: true,
             export: None,
             backdrop_tex: None,
+            backdrop_bad: None,
+            end_drag_next: false,
             reshape: Default::default(),
             reshape_menu_hit: None,
             settings: crate::workspace::Settings::default(),
@@ -955,6 +1022,8 @@ impl AppState {
             ask_machine: None,
             updates: Default::default(),
             save_settings: false,
+            settings_changed: false,
+            settings_saved: crate::workspace::Settings::default(),
             show_options: false,
             measure: None,
             guide_menu: None,
@@ -980,6 +1049,7 @@ impl AppState {
             show_overview: false,
             canvas_rect: None,
             output: None,
+            project_copies: Default::default(),
             preview: None,
             fabrics: emb_model::FabricCatalog::builtin(),
             fabric_dialog: None,
@@ -1034,11 +1104,14 @@ impl AppState {
             hoopings_ui: Default::default(),
             product_window: false,
             product_tex: None,
+            product_bad: None,
             product_extras: Default::default(),
             photo_editor: Default::default(),
             turntable: Default::default(),
             product_templates: None,
             sheet_product: None,
+            preview_cache: None,
+            sketch_seen: None,
             sheet_picture: None,
             fit_product: false,
             repeats_window: false,
@@ -1136,6 +1209,18 @@ impl AppState {
             self.fix_selection();
             self.set_reshape_letter_key(letter);
             self.fonts.recheck_routes();
+        }
+    }
+
+    /// Cancel of a window that shows its result on the canvas: takes back
+    /// the edits with `key`, if they are the last undo step. If the user
+    /// changed the design after them, nothing changes (the review of
+    /// 2026-12-21: Cancel took back that other change).
+    pub(crate) fn take_back_preview(&mut self, key: &emb_model::MergeKey) {
+        if self.doc.is_merging(key) {
+            self.undo();
+        } else {
+            self.message = tr("You changed the design after this change, so it stays. Undo takes it back.").into();
         }
     }
 
@@ -1565,7 +1650,7 @@ impl AppState {
         // Draw tools take Enter, Backspace and Esc first; Reshape also takes
         // Delete and B (Break at Node) while a node is selected.
         if self.tool != Tool::Select {
-            let node = self.tool == Tool::Reshape && self.reshape.node.is_some();
+            let node = self.tool == Tool::Reshape && self.selected_node().is_some();
             let keys = ctx.input_mut(|i| {
                 [Key::Enter, Key::Backspace, Key::Escape, Key::Delete, Key::B].map(|k| {
                     let take = !matches!(k, Key::Delete | Key::B) || node;
@@ -1735,8 +1820,7 @@ impl AppState {
             self.fit_requested = true;
         }
         if all {
-            let ids: Vec<ObjectId> = self.doc.design().objects().iter().map(|o| o.id).collect();
-            self.selection.set_all(ids);
+            self.select_all();
         }
         if none {
             self.selection.clear();
@@ -2094,6 +2178,18 @@ impl eframe::App for EmbApp {
         }
     }
 
+    /// The work that goes on while the window is minimized or covered:
+    /// eframe calls `ui` only for a window that shows, and `logic` always.
+    /// Without this, a window that was minimized closed with no question,
+    /// and it made no backups (the review of 2026-12-21).
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.background(ctx);
+    }
+
+    fn on_exit(&mut self) {
+        self.state.write_settings();
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         if self.frames < 2 {
@@ -2114,6 +2210,41 @@ impl eframe::App for EmbApp {
 }
 
 impl EmbApp {
+    /// The steps of each frame that need no window: the request to close
+    /// it, the backups and the heartbeat, the files from another process,
+    /// and the jobs. They do not draw (`eframe::App::logic`).
+    pub(crate) fn background(&mut self, ctx: &egui::Context) {
+        let st = &mut self.state;
+        let show = |ctx: &egui::Context| {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        };
+        // Closing the window with unsaved changes asks first.
+        if ctx.input(|i| i.viewport().close_requested()) && !st.close_now {
+            st.request(Pending::Quit);
+            if !st.close_now {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                show(ctx);
+            }
+        }
+        st.backups_tick(crate::clock::Instant::now());
+        // A file from another process (one program, ADR 0175): it opens in
+        // a tab, and the window comes to the front. A browser has no other
+        // process, so it only keeps the heartbeat of the backups.
+        #[cfg(not(target_arch = "wasm32"))]
+        if !st.close_now && st.read_inbox(crate::clock::Instant::now()) {
+            show(ctx);
+        }
+        st.poll_jobs();
+        if st.close_now || !ctx.input(|i| i.pointer.any_down()) {
+            st.write_settings();
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        ctx.request_repaint_after(crate::one_program::POLL);
+        #[cfg(target_arch = "wasm32")]
+        ctx.request_repaint_after(crate::backup::HEARTBEAT);
+    }
+
     /// One frame of the program: the keys, the panels and all windows. The
     /// steps that need the window of the system are in `ui`, so a test can
     /// draw the whole program with no window (`pictures.rs`).
@@ -2126,6 +2257,13 @@ impl EmbApp {
         // the end of the undo step of a burst of the wheel.
         crate::number_field::set_enabled(&ctx, self.state.settings.wheel_fields);
         if !ctx.input(|i| i.pointer.any_down()) && crate::number_field::burst_over(&ctx) {
+            self.state.end_wheel_burst();
+        }
+        // The release of the pointer ends the undo step of a drag of a field
+        // or of a color. The shop kiosk is one step.
+        if ctx.input(|i| i.pointer.any_released() && !i.pointer.any_down()) && self.state.kiosk.is_none() {
+            self.state.end_drag_next = true;
+        } else if std::mem::take(&mut self.state.end_drag_next) {
             self.state.end_wheel_burst();
         }
         // The keys of sketch mode, for the tooltips and the help (ADR 0232).
@@ -2174,11 +2312,6 @@ impl EmbApp {
                 self.state.fit_requested = true;
             }
         }
-        // Closing the window with unsaved changes asks first.
-        if ctx.input(|i| i.viewport().close_requested()) && !self.state.close_now {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.state.request(Pending::Quit);
-        }
         if self.state.close_now {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
@@ -2192,20 +2325,6 @@ impl EmbApp {
         for f in ctx.input(|i| i.raw.dropped_files.clone()) {
             self.state.open_any(f.path());
         }
-        self.state.backups_tick(crate::clock::Instant::now());
-        // A file from another process (one program, ADR 0175): it opens in
-        // a tab, and the window comes to the front. A browser has no other
-        // process, so it only keeps the heartbeat of the backups.
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            if self.state.read_inbox(crate::clock::Instant::now()) {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
-                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-            }
-            ctx.request_repaint_after(crate::one_program::POLL);
-        }
-        #[cfg(target_arch = "wasm32")]
-        ctx.request_repaint_after(crate::backup::HEARTBEAT);
         crate::backup::recovery_window(&ctx, &mut self.state);
         crate::file::dialogs(&ctx, &mut self.state);
         crate::export::dialog(&ctx, &mut self.state);

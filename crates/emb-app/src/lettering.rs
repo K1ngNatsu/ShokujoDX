@@ -87,7 +87,13 @@ pub struct FontLibrary {
     routes_seen: HashMap<FontRef, u64>,
     /// When `routes_changed` last reported fonts with new routes.
     routes_reported: Option<Instant>,
+    /// The fonts whose file could not be read, and when: a font of the
+    /// selected lettering is asked for in each frame.
+    failed: Vec<(FontRef, Instant)>,
 }
+
+/// A font whose file could not be read is tried again after this time.
+const RETRY_FONT: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// While a route thread works, the lettering is laid out again at most one
 /// time in this period: the layout of a long text takes up to 0.1 s on the
@@ -112,7 +118,7 @@ const FONT_ROW: f32 = 26.0;
 /// Applies the letter corrections of the user in `dir` to `font`. A
 /// correction that does not apply leaves its letter as it is.
 fn correct(mut font: EmbFont, dir: Option<&Path>) -> EmbFont {
-    let file = dir.map(|d| d.join(emb_letter::correction::file_name(&font.family)));
+    let file = dir.map(|d| emb_letter::correction::file_in(d, &font.family));
     if let Some(c) = file
         .filter(|f| f.is_file())
         .and_then(|f| emb_letter::correction::Corrections::load(&f).ok())
@@ -267,6 +273,7 @@ impl Default for FontLibrary {
             route_store: if cfg!(test) { Some(None) } else { None },
             routes_seen: HashMap::new(),
             routes_reported: None,
+            failed: Vec::new(),
         };
         if let Some(dir) = user_fonts_dir() {
             lib.add_user_fonts(&dir);
@@ -362,6 +369,7 @@ impl FontLibrary {
     }
 
     /// The quality score of an embroidery font (ADR 0115), if it has one.
+    #[cfg(test)]
     pub fn score(&self, font: &FontRef) -> Option<u8> {
         self.entries.iter().find(|e| e.font.same(font)).and_then(|e| e.score)
     }
@@ -472,6 +480,7 @@ impl FontLibrary {
     /// Removes a font (a deleted or renamed alphabet) from the lists. A font
     /// of the program with the name comes back in its place.
     pub fn forget(&mut self, r: &FontRef) {
+        self.failed.retain(|(k, _)| !k.same(r));
         self.entries.retain(|e| !e.font.same(r));
         self.loaded.retain(|k, _| !k.same(r));
         self.samples.remove(&(r.family.to_lowercase(), r.kind));
@@ -491,7 +500,14 @@ impl FontLibrary {
             return Some(f.clone());
         }
         let e = self.entries.iter().find(|e| e.font.same(r))?.clone();
-        let font = load(&e.source, self.corrections_dir.as_deref())?;
+        self.failed.retain(|(_, at)| at.elapsed() < RETRY_FONT);
+        if self.failed.iter().any(|(k, _)| k.same(r)) {
+            return None;
+        }
+        let Some(font) = load(&e.source, self.corrections_dir.as_deref()) else {
+            self.failed.push((e.font, Instant::now()));
+            return None;
+        };
         if let AnyFont::TrueType(f) = &font
             && self.background_routes
         {
@@ -601,16 +617,12 @@ impl FontLibrary {
 
     /// The families, embroidery fonts first, each with its kind.
     pub fn families(&self) -> Vec<(String, FontKind)> {
-        let mut v: Vec<(String, FontKind)> = Vec::new();
-        for e in &self.entries {
-            if !v
-                .iter()
-                .any(|(f, k)| *k == e.font.kind && f.eq_ignore_ascii_case(&e.font.family))
-            {
-                v.push((e.font.family.clone(), e.font.kind));
-            }
-        }
-        v
+        let mut seen = std::collections::HashSet::new();
+        self.entries
+            .iter()
+            .filter(|e| seen.insert((e.font.family.to_ascii_lowercase(), e.font.kind)))
+            .map(|e| (e.font.family.clone(), e.font.kind))
+            .collect()
     }
 
     pub fn styles(&self, family: &str, kind: FontKind) -> Vec<String> {
@@ -1621,7 +1633,10 @@ fn letter_ui(ui: &mut egui::Ui, n: &mut Lettering, letter: usize, drag: &mut boo
     );
     let mut size = e.scale * 100.0;
     value(ui, tr("Size"), tr("The size of this letter."), &mut size, 0.5, " %");
-    e.scale = (size / 100.0).clamp(0.1, 10.0);
+    // Only a change: the way to percent and back is not exact.
+    if size != e.scale * 100.0 {
+        e.scale = (size / 100.0).clamp(0.1, 10.0);
+    }
     value(
         ui,
         tr("Turn"),
@@ -3283,5 +3298,48 @@ mod tests {
         let (meshes, texts) = count(Some(&sample));
         assert!(meshes >= 4 && texts == 0, "one mesh for each letter: {meshes}, {texts}");
         assert_eq!(count(None), (0, 1), "no sample: the name as text");
+    }
+
+    #[test]
+    fn a_change_of_the_tab_ends_the_lettering_window() {
+        let mut h = crate::test_util::Harness::new(); // tab 0 has the sample objects
+        h.st.new_design(); // tab 1
+        let font = FontRef::embroidery("Block Sans", "");
+        let mut d = LetteringDialog::new(emb_geom::Point::ZERO, "Anna", font, 20.0);
+        h.st.preview_lettering(&mut d);
+        h.st.lettering_dialog = Some(d);
+        h.st.switch_tab(0);
+        assert!(h.st.lettering_dialog.is_none());
+        h.st.switch_tab(1);
+        assert_eq!(h.st.doc.design().objects().len(), 1, "the lettering stays");
+    }
+
+    #[test]
+    fn the_panel_of_a_letter_changes_nothing_by_itself() {
+        let mut h = crate::test_util::Harness::empty();
+        h.st.add_lettering(LetteringDialog::new(
+            emb_geom::Point::ZERO,
+            "Anna",
+            FontRef::embroidery("Block Sans", ""),
+            20.0,
+        ));
+        let id = h.id(0);
+        h.st.doc.edit("Scale", |d| {
+            if let Some(ObjectKind::Lettering(l)) = d.object_mut(id).map(|o| &mut o.kind) {
+                l.change_letter(0, |e| e.scale = 1.3790844215475617);
+            }
+        });
+        h.st.selection.set(id);
+        h.st.reshape.letter = Some((id, 0));
+        let steps = h.st.doc.undo_len();
+        let ObjectKind::Lettering(l) = h.st.doc.design().object(id).unwrap().kind.clone() else {
+            panic!()
+        };
+        let st = &mut h.st;
+        let mut out = egui::Context::default().run_ui(Default::default(), |ui| {
+            egui::CentralPanel::default().show(ui, |ui| properties(ui, st, id, &l));
+        });
+        out.textures_delta.clear();
+        assert_eq!(h.st.doc.undo_len(), steps);
     }
 }

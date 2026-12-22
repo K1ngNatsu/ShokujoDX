@@ -108,6 +108,19 @@ pub fn strands(design: &StitchDesign, marks: &Marks) -> Vec<Strand> {
     for (range, pull) in &marks.pulls {
         pull_points(&design.records, range.clone(), *pull, &mut pos);
     }
+    // The cuts and the lift of each record: a design can have thousands of
+    // ranges.
+    let n = design.records.len();
+    let of = |r: &std::ops::Range<usize>| r.start.min(n)..r.end.min(n).max(r.start.min(n));
+    let mut is_cut = vec![false; if marks.cuts.is_empty() { 0 } else { n }];
+    for c in &marks.cuts {
+        is_cut[of(c)].fill(true);
+    }
+    let mut lift = vec![0.0; if lifts.is_empty() { 0 } else { n }];
+    // The first range that has a record gives its lift.
+    for (range, mm) in lifts.iter().rev() {
+        lift[of(range)].fill(*mm);
+    }
     let mut out = Vec::with_capacity(design.records.len());
     let mut thread_index = 0usize;
     let mut last: Option<Point> = None;
@@ -121,7 +134,7 @@ pub fn strands(design: &StitchDesign, marks: &Marks) -> Vec<Strand> {
                     && a != p
                     && r.kind == StitchKind::Stitch
                     && !cut
-                    && !marks.cuts.iter().any(|c| c.contains(&i))
+                    && !is_cut.get(i).copied().unwrap_or(false)
                 {
                     let t = thread(thread_index);
                     out.push(Strand {
@@ -130,7 +143,7 @@ pub fn strands(design: &StitchDesign, marks: &Marks) -> Vec<Strand> {
                         color: t.map_or(FALLBACK_COLOR, |t| t.color),
                         kind: t.map_or(ThreadKind::default(), |t| t.kind),
                         weight: t.map_or(emb_model::thread::DEFAULT_WEIGHT, |t| t.weight),
-                        lift_mm: lifts.iter().find(|(range, _)| range.contains(&i)).map_or(0.0, |l| l.1),
+                        lift_mm: lift.get(i).copied().unwrap_or(0.0),
                         record: i as u32,
                     });
                 }

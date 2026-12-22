@@ -94,6 +94,7 @@ This file has the notes of one area of the project. Embroidery fonts: the conver
 - `emb-cli font-audit <font> --source <ttf>` measures a font (coverage of the outline, trims in the letters and in a sentence); `--proof` with `tools/font-proof.py` draws each letter.
 - After a change of the stroke finder, of `tune` or of `route`: make all fonts again, audit them, and look at the proof pictures of the basic letters of the tuned fonts.
 - A test that needs a font with no route converts a bundled TrueType font (`emb_letter::embfont::convert`): the sew order of the stitch engine does not change a routed letter, and the Mitre Corners setting joins only two columns of it that sew one after the other (`mitre::join_in_order`, ADR 0121; `mitre::join_parts` is for letters with no set order).
+- The links of the search of a route had a wrong key for two parts with no ends (rings, fills), corrected on 2026-12-21 (`the_links_from_two_parts_with_no_ends_are_apart`). All fonts made again with it were not better (trims at the middle size 12,855 and 12,869, letters with more trims 32 and with fewer 18, the same scores), so the font files stay; the fonts of the computer take the new routes.
 
 ## Japanese fonts
 
@@ -105,6 +106,7 @@ This file has the notes of one area of the project. Embroidery fonts: the conver
 - The corrections of a font of the program or of a font package are `data/fonts/embroidery/corrections/<name>.json` (`emb_letter::correction`: a new shape, or the steps `order`, `reverse`, `join` on the converted letter); `tools/make-embroidery-fonts.py` applies them, so change a letter of such a font there, not in the `.embfont` file, then make the fonts again (tests check it: `Corrections::missing_in`; `packaging::the_font_packages_have_their_corrections` for the packages).
 - The corrections of the user are the same files in `fonts/corrections` (`FontLibrary::corrections_dir`; the Alphabets window writes them: `place_letter`, `save_correction`).
 - The test sheet is `emb_letter::sheet` (window `font_sheet.rs`, `emb-cli font-sheet`).
+- The file of the corrections of a font has a hash of the family in its name if the family has letters that a file name cannot have (`correction::file_name`; `file_in` also finds a file with the old name). Two families had one file.
 
 ## Benches
 

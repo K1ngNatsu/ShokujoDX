@@ -33,7 +33,8 @@ The owner asked for lane 5b of the review of P17 (2026-11-19).
   it (`EmbFont::uses_fill`). So a word is all satin or all fill; it has
   no mix of the two looks. A fill letter is not fixed and has no
   settings of its parts (`LetterSource::fixed` and `tuning` get the
-  stitch type and the scale).
+  stitch type and the scale). (Changed by ADR 0181: each letter changes by
+  its own size in the design, so a word can have both.)
 - **`from_mm` is the largest size of the columns** (the end of the size
   range before), and not less than 15 mm (`FILL_MIN_HEIGHT_MM`). So
   lettering in the size range that a font had sews as before: no design

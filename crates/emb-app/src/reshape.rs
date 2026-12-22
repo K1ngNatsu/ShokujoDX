@@ -40,6 +40,8 @@ const NODE: f32 = 4.0;
 pub struct ReshapeState {
     /// The selected node: path index in the object (see `ObjectKind::paths`) and node.
     pub node: Option<(usize, NodeId)>,
+    /// The object of `node`: a new selection has no selected node.
+    pub node_of: Option<ObjectId>,
     /// The selected letter of a lettering object (index in `Lettering::letters`).
     pub letter: Option<(ObjectId, usize)>,
 }
@@ -156,7 +158,7 @@ fn hit(st: &mut AppState, map: &ViewMap, pos: Pos2) -> Option<Hit> {
     let paths = node_paths(st, &obj);
     // The handles of the selected node, then (an option) of all nodes.
     let all = st.settings.editing.all_handles;
-    let with_handles = st.reshape.node.into_iter().chain(
+    let with_handles = st.selected_node().into_iter().chain(
         paths
             .iter()
             .filter(|_| all)
@@ -260,14 +262,29 @@ impl AppState {
         let Some(path) = self.path_of(id, k) else { return };
         let mut new = None;
         self.edit_path("Add node", None, id, &path, k, |np| new = np.insert_node(seg, t));
-        self.reshape.node = new.map(|n| (k, n));
+        match new {
+            Some(n) => self.select_node(k, n),
+            None => self.reshape.node = None,
+        }
+    }
+
+    /// The selected node, if it is a node of the selected object.
+    pub fn selected_node(&self) -> Option<(usize, NodeId)> {
+        let id = self.selection.single()?;
+        self.reshape.node.filter(|_| self.reshape.node_of == Some(id))
+    }
+
+    /// Selects node `n` of path `k` of the selected object.
+    pub fn select_node(&mut self, k: usize, n: NodeId) {
+        self.reshape.node = Some((k, n));
+        self.reshape.node_of = self.selection.single();
     }
 
     /// Breaks the line at the selected node (ADR 0092): an open line
     /// becomes two parts, a closed line opens there. Lines and vector lines
     /// only. Returns `false` if nothing changed.
     pub fn break_at_node(&mut self) -> bool {
-        let (Some(id), Some((k, n))) = (self.selection.single(), self.reshape.node) else {
+        let (Some(id), Some((k, n))) = (self.selection.single(), self.selected_node()) else {
             return false;
         };
         let line = self
@@ -293,7 +310,7 @@ impl AppState {
 
     /// Removes the selected node. Returns `false` if there is none or it cannot go.
     pub fn delete_node(&mut self) -> bool {
-        let (Some(id), Some((k, n))) = (self.selection.single(), self.reshape.node) else {
+        let (Some(id), Some((k, n))) = (self.selection.single(), self.selected_node()) else {
             return false;
         };
         let Some(path) = self.path_of(id, k) else { return false };
@@ -381,7 +398,7 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
         let key = MergeKey::new(format!("reshape-{}", st.drag_counter));
         match hit(st, map, origin) {
             Some(Hit::Node(k, n)) => {
-                st.reshape.node = Some((k, n));
+                st.select_node(k, n);
                 st.drag = Some(DragOp::ReshapeNode {
                     id: obj.id,
                     path: k,
@@ -485,7 +502,7 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
         && let Some(pos) = response.interact_pointer_pos()
     {
         match hover {
-            Some(Hit::Node(k, n)) => st.reshape.node = Some((k, n)),
+            Some(Hit::Node(k, n)) => st.select_node(k, n),
             Some(Hit::Handle(..) | Hit::Marker(_) | Hit::Rung(..) | Hit::Outline(..)) => {}
             None => {
                 st.reshape.node = None;
@@ -538,7 +555,7 @@ impl From<Hit> for MenuHit {
 fn menu(ui: &mut egui::Ui, st: &mut AppState) {
     match st.reshape_menu_hit {
         Some(MenuHit::Node(k, n)) => {
-            st.reshape.node = Some((k, n));
+            st.select_node(k, n);
             let smooth = st
                 .selection
                 .single()
@@ -637,7 +654,7 @@ pub fn draw_overlay(painter: &egui::Painter, map: &ViewMap, st: &mut AppState, a
     for (k, np) in &paths {
         for (n, p) in np.nodes() {
             let s = map.to_screen(p);
-            let selected = st.reshape.node == Some((*k, n));
+            let selected = st.selected_node() == Some((*k, n));
             let fill = if selected { accent } else { Color32::WHITE };
             if selected || st.settings.editing.all_handles {
                 for side in [Side::In, Side::Out] {
@@ -922,5 +939,20 @@ mod tests {
         );
         h.st.reset_start_end();
         assert!(h.st.doc.design().object(id).unwrap().end.is_none());
+    }
+
+    #[test]
+    fn a_selected_node_belongs_to_its_object() {
+        let mut h = Harness::empty();
+        let a = crate::test_util::rect_at(&mut h, 0.0);
+        let b = crate::test_util::rect_at(&mut h, 40.0);
+        h.st.selection.set(a);
+        h.st.set_tool(crate::draw::Tool::Reshape);
+        h.st.reshape.node = Some((0, emb_geom::nodes::NodeId { sub: 0, idx: 1 }));
+        h.st.selection.set(b);
+        h.frame(vec![]);
+        let before = h.st.doc.design().object(b).unwrap().kind.clone();
+        h.st.delete_node();
+        assert!(h.st.doc.design().object(b).unwrap().kind == before);
     }
 }

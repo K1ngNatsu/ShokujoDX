@@ -45,7 +45,8 @@ later, the result of the edit must follow.
    - Rectangular and circular patterns copy curves with the constraints
      between them (a turned copy has no horizontal or vertical
      constraints). The places of the copies are free: a parameter can link
-     them in Milestone 6.
+     them in Milestone 6. (Changed by ADR 0231: constraints tie the copies
+     to the pattern.)
    - Relax removes the constraints that conflict, dimensions first, until
      none conflicts, and returns them for the list.
 3. **A tangent at a shared end is a right angle.** When the line and the
@@ -70,6 +71,7 @@ later, the result of the edit must follow.
 - An equal-length constraint on a line that a fillet shortens still
   compares the shorter line.
 - The copies of a pattern do not follow the first curves when they move.
+  (Changed by ADR 0231: they follow.)
 - A tangent to a full circle (no ends) keeps the distance form.
 - Not tested in the real app on 2026-10-27: a window of the Windows text
   input kept the front of the screen. The automated tests drive the tools

@@ -72,7 +72,7 @@ selected, the dot becomes a letter. That is not a fault of the program.
   and 10 more column ends under other columns.
 - The letters of fonts do not change: their second pass is as before
   (`add_missed_strokes` with no holes), and the bundled fonts need not be
-  made again.
+  made again. (Changed by ADR 0245: they get the columns too.)
 
 ## Consequences
 

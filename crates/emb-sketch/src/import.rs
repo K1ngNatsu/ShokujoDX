@@ -564,6 +564,34 @@ pub fn from_dxf(text: &str) -> Result<Sketch, ImportError> {
     Ok(sketch_of(&dxf_pieces(text)?, TOL))
 }
 
+/// The entities of the drawing that [`dxf_pieces`] does not read (splines,
+/// ellipses, blocks, texts), with their number, by name.
+pub fn dxf_left_out(text: &str) -> Vec<(String, usize)> {
+    const READ: [&str; 8] = [
+        "LINE",
+        "CIRCLE",
+        "ARC",
+        "LWPOLYLINE",
+        "POLYLINE",
+        "VERTEX",
+        "SEQEND",
+        "VIEWPORT",
+    ];
+    let p = pairs(text);
+    let start = p
+        .windows(2)
+        .position(|w| w[0] == (0, "SECTION") && w[1] == (2, "ENTITIES"));
+    let mut out = std::collections::BTreeMap::new();
+    for (code, v) in p.iter().skip(start.map_or(p.len(), |i| i + 2)) {
+        match (code, *v) {
+            (0, "ENDSEC") => break,
+            (0, v) if !READ.contains(&v) => *out.entry(v.to_string()).or_default() += 1,
+            _ => {}
+        }
+    }
+    out.into_iter().collect()
+}
+
 #[cfg(test)]
 mod tests {
     use emb_geom::BBox;
@@ -649,5 +677,13 @@ mod tests {
         let big = s.regions().iter().map(|r| r.area).fold(0.0, f64::max);
         assert!(big > 25.4 * 25.4 * 100.0);
         assert_eq!(from_dxf("hello"), Err(ImportError::NotDxf));
+    }
+
+    #[test]
+    fn the_entities_that_are_not_read_are_counted() {
+        let dxf = "0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n5\n21\n5\n\
+                   0\nSPLINE\n0\nSPLINE\n0\nINSERT\n0\nENDSEC\n0\nEOF\n";
+        let left: Vec<_> = dxf_left_out(dxf);
+        assert_eq!(left, [("INSERT".to_string(), 1), ("SPLINE".to_string(), 2)]);
     }
 }

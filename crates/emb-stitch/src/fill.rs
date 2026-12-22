@@ -420,6 +420,8 @@ pub fn sew_tatami(shape: &Shape, t: &Tatami, entry: Point, exit: Option<Point>, 
                 r -= j * crate::effects::hash01(JAGGED_SEED, key ^ 1);
             }
             let (ua, ub) = if right { (r, l) } else { (l, r) };
+            // The ends of the row on the outline: the travel goes there.
+            let edge = |u: f64| from_rows.apply(Point::new(u.clamp(seg.u0, seg.u1), seg.v));
             buf.clear();
             row_points(seg, ua, ub, &t, &lines, &mut buf);
             // The step from the previous row goes along the edge. Where the
@@ -428,16 +430,18 @@ pub fn sew_tatami(shape: &Shape, t: &Tatami, entry: Point, exit: Option<Point>, 
                 if matches!(t.split.keep, Some(RowKeep::Bands(_))) {
                     sewer.jump_to(from_rows.apply(buf[0]));
                 } else {
-                    sewer.go_to(from_rows.apply(buf[0]));
+                    sewer.go_to_row(from_rows.apply(buf[0]), edge(ua));
                 }
             } else {
-                sewer.step_to(from_rows.apply(buf[0]));
+                sewer.step_to_row(from_rows.apply(buf[0]), edge(ua));
             }
             sewer.stitch(buf[1..].iter().map(|p| from_rows.apply(*p)));
             if t.split.double {
                 sewer.stitch(buf.iter().rev().skip(1).map(|p| from_rows.apply(*p)));
+                sewer.end_row(edge(ua));
             } else {
                 right = !right;
+                sewer.end_row(edge(ub));
             }
         }
     }

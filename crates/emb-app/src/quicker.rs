@@ -125,8 +125,7 @@ impl AppState {
             self.doc.end_merge();
             self.message = tr("The design is quicker to sew.").into();
         } else if d.applied.is_some() {
-            self.doc.end_merge();
-            self.undo();
+            self.take_back_preview(&d.key);
         }
     }
 }
@@ -346,5 +345,37 @@ mod tests {
         let d = h.st.quicker_dialog.take().unwrap();
         h.st.close_quicker(d, false);
         assert_eq!(emb_model::project::to_string(h.st.doc.design()), text);
+    }
+
+    #[test]
+    fn cancel_does_not_undo_a_step_of_another_tab() {
+        let mut h = Harness::empty();
+        design(&mut h);
+        open(&mut h);
+        h.st.new_builtin_design(); // a new tab
+        h.st.doc.edit("Mine", |d| d.name = "Mine".into());
+        if let Some(d) = h.st.quicker_dialog.take() {
+            h.st.close_quicker(d, false);
+        }
+        assert_eq!(h.st.doc.design().name, "Mine");
+    }
+
+    #[test]
+    fn quicker_does_not_write_into_another_tab() {
+        let mut h = Harness::empty();
+        crate::test_util::rect_at(&mut h, 0.0);
+        crate::test_util::rect_at(&mut h, 40.0);
+        h.frame(vec![]);
+        h.st.open_quicker();
+        let mut d = h.st.quicker_dialog.take().expect("open");
+        h.st.preview_quicker(&mut d);
+        h.st.quicker_dialog = Some(d);
+        h.st.open_tab();
+        crate::test_util::rect_at(&mut h, 100.0);
+        if let Some(mut d) = h.st.quicker_dialog.take() {
+            d.settings.gap_mm = Some(7.5);
+            h.st.preview_quicker(&mut d);
+        }
+        assert_eq!(h.st.doc.design().objects().len(), 1);
     }
 }

@@ -1,7 +1,7 @@
 # ADR 0138: EPS files, and a message for CDR files
 
 Date: 2026-11-20 · Status: Accepted (P18 Milestone 8,
-`docs/design/p18-plan.md`; changes ADR 0027 for EPS)
+`docs/design/p18-plan.md`; changes ADR 0027 for EPS). ADR 0251 adds limits.
 
 ## Context
 

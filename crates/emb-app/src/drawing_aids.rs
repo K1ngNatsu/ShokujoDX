@@ -93,7 +93,7 @@ impl AppState {
         for o in d
             .objects()
             .iter()
-            .filter(|o| self.view_filter.shows(o) && is_line(&o.kind))
+            .filter(|o| !o.locked && self.view_filter.shows(o) && is_line(&o.kind))
         {
             for (k, path) in o.kind.paths().enumerate() {
                 for (si, sub) in NodePath::from_path(path).subs.into_iter().enumerate() {
@@ -181,7 +181,7 @@ impl AppState {
         };
         self.add_drawn(ObjectKind::Running { path, params });
         if let Some(name) = name {
-            self.message = crate::i18n::fill("Smart Drawing made {}. Ctrl+Z: back to the stroke.", &[&name]);
+            self.message = crate::i18n::fill("Smart Drawing made {}. Ctrl+Z takes it out.", &[&name]);
         }
     }
 
@@ -253,7 +253,7 @@ fn copied(src: &ObjectKind, dst: &ObjectKind) -> Option<ObjectKind> {
     let mut k = dst.clone();
     match (src, &mut k) {
         (ObjectKind::Running { params: a, .. }, ObjectKind::Running { params: b, .. }) => *b = a.clone(),
-        (ObjectKind::Fill { params: a, .. }, ObjectKind::Fill { params: b, .. }) => *b = a.clone(),
+        (ObjectKind::Fill { params: a, .. }, ObjectKind::Fill { params: b, .. }) => *b = a.for_another(b),
         (ObjectKind::Satin { params: a, .. }, ObjectKind::Satin { params: b, .. }) => *b = a.clone(),
         (ObjectKind::Applique { params: a, .. }, ObjectKind::Applique { params: b, .. }) => *b = a.clone(),
         (ObjectKind::Vector { style: a, .. }, ObjectKind::Vector { style: b, .. }) => *b = *a,
@@ -387,9 +387,8 @@ impl AppState {
         if keep {
             self.preview_envelope(&mut d);
             self.doc.end_merge();
-        } else if d.applied.is_some() && self.doc.is_merging(&d.key) {
-            self.doc.end_merge();
-            self.undo();
+        } else if d.applied.is_some() {
+            self.take_back_preview(&d.key);
         }
     }
 }
@@ -612,5 +611,15 @@ mod tests {
         assert!(bb.height() > 5.0, "the middle rises: {bb:?}");
         h.st.close_envelope(d, false);
         assert_eq!(h.st.doc.design().object(ids[0]).unwrap().kind, col);
+    }
+
+    #[test]
+    fn trim_segment_leaves_a_locked_line() {
+        let mut h = Harness::empty();
+        let ids = hash(&mut h);
+        h.st.doc.edit("Lock", |d| d.object_mut(ids[0]).unwrap().locked = true);
+        let before = h.st.doc.design().object(ids[0]).unwrap().kind.clone();
+        h.st.trim_segment(p(-2.0, 0.0), 0.5);
+        assert!(h.st.doc.design().object(ids[0]).unwrap().kind == before);
     }
 }

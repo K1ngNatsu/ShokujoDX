@@ -105,8 +105,9 @@ pub const JOYO_KANJI: &str = "亜哀挨愛曖悪握圧扱宛嵐安案暗以衣�
 廊楼漏篭六録麓論和話賄脇惑枠湾腕";
 
 /// The forms of 塡, 剝, 𠮟 and 䇳 that most fonts and keyboards have (JIS X
-/// 0208: 填, 剥, 叱, 箋), and 頰 (the table has 頬).
-pub const KANJI_FORMS: &str = "填剥叱箋頰";
+/// 0208: 填, 剥, 叱, 箋), 頰 (the table has 頬) and 籠
+/// (the table has 篭).
+pub const KANJI_FORMS: &str = "填剥叱箋頰籠";
 
 /// All the kana of a font: the hiragana and katakana of Unicode with their
 /// iteration marks, and the long vowel mark.
@@ -153,7 +154,8 @@ mod tests {
         assert_eq!(unique(JOYO_KANJI.chars()).len(), 2136, "each kanji one time");
         assert!(JOYO_KANJI.chars().all(crate::layout::is_cjk));
         assert!(KANJI_FIRST_YEAR.chars().all(|c| JOYO_KANJI.contains(c)));
-        assert_eq!(kanji().len(), 2143);
+        assert_eq!(kanji().len(), 2144);
+        assert!(kanji().contains(&'籠'));
         // Each kanji of the reference set is in a Japanese font.
         let all_kanji = kanji();
         assert!(

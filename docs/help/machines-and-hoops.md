@@ -84,9 +84,9 @@ A multi-needle machine has a thread on each needle and goes to the
 needle of the next color by itself. **Needles** (Design > Machine and
 Hoop) shows:
 
-- **Needles on the machine**: the number of needles. The multi-needle
-  machines have 15; set the number of your machine. **Reset** uses the
-  number of the machine profile. A machine with one needle has no needle
+- **Needles on the machine**: the number of needles. The profile
+  of the machine sets it; change it if your machine has another number.
+  **Reset** uses the number of the profile again. A machine with one needle has no needle
   plan.
 - **Colors in sew order**: the needle of each color. **Auto** keeps a
   thread on the needle that has it (a color that sews two times uses one

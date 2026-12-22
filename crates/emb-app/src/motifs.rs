@@ -20,7 +20,16 @@ pub struct MotifsWindow {
     pub selected: usize,
     /// The name of a new motif, or the new name of the selected one.
     pub name: String,
+    /// The motifs, and when their files were read (egui time): not read in
+    /// each frame.
+    list: Option<(f64, std::sync::Arc<MotifList>)>,
 }
+
+/// Motifs, each with its file (a built-in motif has none).
+type MotifList = Vec<(Motif, Option<PathBuf>)>;
+
+/// The Motifs window reads the files again after this time, in seconds.
+const REREAD_S: f64 = 2.0;
 
 /// The folder of the user's motifs.
 pub fn motifs_dir() -> Option<PathBuf> {
@@ -175,13 +184,38 @@ impl AppState {
         let dir = motifs_dir().ok_or(tr("No folder for motifs."))?;
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let path = dir.join(file_name(name));
-        std::fs::write(&path, serde_json::to_string_pretty(&m).map_err(|e| e.to_string())?)
+        // "a/b" and "a_b" have the same file name.
+        if path.exists() {
+            return Err(crate::i18n::fill(
+                "A motif named {} is already in the library.",
+                &[&name],
+            ));
+        }
+        emb_geom::file::write(&path, serde_json::to_string_pretty(&m).map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?;
         Ok(path)
     }
 }
 
-/// Renames the motif in `path` (the file follows the name).
+/// Renames the file `old` to `new`, if no other file has that name (`false`
+/// then). A change of only the case of the letters is one file on Windows
+/// and on a Mac, and it is no other file.
+pub(crate) fn rename_file(old: &std::path::Path, new: &std::path::Path) -> std::io::Result<bool> {
+    if old == new {
+        return Ok(true);
+    }
+    let same = matches!(
+        (std::fs::canonicalize(old), std::fs::canonicalize(new)),
+        (Ok(a), Ok(b)) if a == b
+    );
+    if new.exists() && !same {
+        return Ok(false);
+    }
+    std::fs::rename(old, new).map(|_| true)
+}
+
+/// Renames the motif in `path` (the file follows the name). A name that
+/// another motif file has is refused.
 fn rename(path: &std::path::Path, name: &str) -> Result<PathBuf, String> {
     let name = name.trim();
     if name.is_empty() {
@@ -191,10 +225,14 @@ fn rename(path: &std::path::Path, name: &str) -> Result<PathBuf, String> {
         serde_json::from_str(&std::fs::read_to_string(path).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     m.name = name.to_string();
     let new = path.with_file_name(file_name(name));
-    std::fs::write(&new, serde_json::to_string_pretty(&m).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    if new != path {
-        std::fs::remove_file(path).map_err(|e| e.to_string())?;
+    let text = serde_json::to_string_pretty(&m).map_err(|e| e.to_string())?;
+    if !rename_file(path, &new).map_err(|e| e.to_string())? {
+        return Err(crate::i18n::fill(
+            "A motif named {} is already in the library.",
+            &[&name],
+        ));
     }
+    emb_geom::file::write(&new, text).map_err(|e| e.to_string())?;
     Ok(new)
 }
 
@@ -228,7 +266,15 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     if !st.motifs_window.open {
         return;
     }
-    let all = library();
+    let now = ctx.input(|i| i.time);
+    let all = match &st.motifs_window.list {
+        Some((at, l)) if (0.0..REREAD_S).contains(&(now - at)) => l.clone(),
+        _ => {
+            let l = std::sync::Arc::new(library());
+            st.motifs_window.list = Some((now, l.clone()));
+            l
+        }
+    };
     let mut w = st.motifs_window.clone();
     w.selected = w.selected.min(all.len().saturating_sub(1));
     let mut open = true;
@@ -470,5 +516,26 @@ mod tests {
         out.textures_delta.clear();
         assert!(h.st.motifs_window.open);
         assert_eq!(h.st.doc.undo_len(), before);
+    }
+
+    #[test]
+    fn rename_keeps_all_motifs() {
+        let dir = std::env::temp_dir().join(format!("emb-motifs-rename-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let make = |name: &str, x: f64| {
+            let m =
+                Motif::from_points(name, &[Point::new(0.0, 0.0), Point::new(x, -2.0), Point::new(4.0, 0.0)]).unwrap();
+            let p = dir.join(file_name(name));
+            std::fs::write(&p, serde_json::to_string(&m).unwrap()).unwrap();
+            p
+        };
+        let (a, b) = (make("A", 1.0), make("B", 3.0));
+        let b_text = std::fs::read_to_string(&b).unwrap();
+        let _ = rename(&a, "B");
+        assert_eq!(std::fs::read_to_string(&b).unwrap(), b_text);
+        let s = make("star", 2.0);
+        let new = rename(&s, "Star").unwrap();
+        assert!(new.exists()); // now, on Windows: the file is gone
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

@@ -87,9 +87,9 @@ Una máquina de varias agujas tiene un hilo en cada aguja y va sola a la
 aguja del color siguiente. **Agujas** (Diseño > Máquina y bastidor)
 muestra:
 
-- **Agujas de la máquina**: el número de agujas. Las máquinas de varias
-  agujas tienen 15; defina el número de su máquina. **Restablecer** usa el
-  número del perfil de la máquina. Una máquina de una aguja no tiene plan
+- **Agujas de la máquina**: el número de agujas. Lo define el perfil
+  de la máquina; cámbielo si su máquina tiene otro número. **Restablecer**
+  usa de nuevo el número del perfil. Una máquina de una aguja no tiene plan
   de agujas.
 - **Colores en orden de bordado**: la aguja de cada color. **Auto** deja un
   hilo en la aguja que lo tiene (un color que se borda dos veces usa una

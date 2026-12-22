@@ -48,7 +48,7 @@ pub struct AppliqueOrigin {
     /// The appliqué object.
     pub applique: ObjectId,
     /// The replaced objects, in sew order.
-    pub originals: Vec<DesignObject>,
+    pub originals: Vec<Arc<DesignObject>>,
     /// The borders that sewed before the originals. They go back before
     /// them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -340,7 +340,7 @@ impl Design {
         }
         self.applique_origins.push(AppliqueOrigin {
             applique: id,
-            originals,
+            originals: originals.into_iter().map(Arc::new).collect(),
             before,
             traces,
         });
@@ -378,7 +378,8 @@ impl Design {
         let origin = self.applique_origins.remove(k);
         self.remove_object(id);
         let n = origin.originals.len();
-        for (j, mut o) in origin.originals.into_iter().enumerate() {
+        for (j, o) in origin.originals.into_iter().enumerate() {
+            let mut o = Arc::unwrap_or_clone(o);
             if self.object(o.id).is_some() {
                 o.id = self.next_object_id();
             }
@@ -594,5 +595,17 @@ mod tests {
         assert!(d.back_to_original(id));
         let bb = d.object(f).unwrap().control_bbox().unwrap();
         assert!((bb.min.x - 0.0).abs() < 1e-9, "moved with the appliqué: {:?}", bb);
+    }
+
+    #[test]
+    fn back_to_original_after_remove_unused_threads_saves() {
+        let mut d = Design::new("");
+        let a = fill(&mut d, square(0.0, 10.0));
+        let b = fill(&mut d, square(8.0, 10.0));
+        let id = d.applique_from(&[a, b], &AppliqueParams::default()).unwrap();
+        d.remove_unused_threads();
+        assert!(d.back_to_original(id));
+        let back = crate::project::from_str(&crate::project::to_string(&d));
+        assert!(back.is_ok(), "{:?}", back.err());
     }
 }

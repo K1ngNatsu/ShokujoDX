@@ -362,7 +362,7 @@ fn stitch_kind(kind: &ObjectKind, entry: Point, exit: Option<Point>) -> Result<O
                             RunStyle::Manual => {
                                 let mut p = pl.points.clone();
                                 p.dedup();
-                                if pl.closed && p.len() > 2 {
+                                if pl.closed && p.len() > 1 && p.first() != p.last() {
                                     p.push(p[0]);
                                 }
                                 p
@@ -2508,5 +2508,45 @@ mod tests {
         let before = c.stats().0;
         c.get(d.object(id).unwrap(), Point::ZERO);
         assert_eq!(c.stats().0, before + 1);
+    }
+
+    #[test]
+    fn a_knockout_keeps_the_tuning_with_its_part() {
+        let p = |x: f64, y: f64| Point::new(x, y);
+        let mut l = emb_model::Lettering::new("L", Default::default(), 10.0, Point::ZERO);
+        l.letters = vec![emb_model::Letter {
+            text: "L".into(),
+            parts: vec![
+                ObjectKind::Satin {
+                    geometry: emb_model::SatinGeometry::from_centerline(
+                        &Path::new().move_to(p(0.0, 0.0)).line_to(p(20.0, 0.0)),
+                        4.0,
+                    ),
+                    params: Default::default(),
+                },
+                ObjectKind::Running {
+                    path: Path::new().move_to(p(20.0, 0.0)).line_to(p(30.0, 0.0)),
+                    params: RunningParams::default(),
+                },
+            ],
+            fixed: true,
+            tuning: vec![
+                Default::default(),
+                emb_model::PartTuning {
+                    stroke: true,
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        }];
+        l.knockout = Some(emb_model::Knockout {
+            overlap_mm: 0.0,
+            area: vec![emb_model::CutArea {
+                outer: vec![p(8.0, -5.0), p(12.0, -5.0), p(12.0, 5.0), p(8.0, 5.0)],
+                holes: vec![],
+            }],
+        });
+        let runs = lettering_runs(&l, Point::ZERO, None);
+        assert!(runs.last().unwrap().travel.is_empty(), "the stroke is not travel");
     }
 }

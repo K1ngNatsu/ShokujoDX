@@ -24,9 +24,7 @@
 //!    rows) a row spacing 1.25 times as open as the rows over them, or (under
 //!    rows) a short part, too short to show its spacing. A run,
 //!    a short part or a lighter part between two parts of the underlay of a
-//!    part goes with it too. A run or a
-//!    lighter part between two parts of the underlay of a part goes with it
-//!    too.
+//!    part goes with it too.
 //!
 //! A part that the program does not recognize stays a stitch part; no
 //! stitch is lost (the plan of the phase).

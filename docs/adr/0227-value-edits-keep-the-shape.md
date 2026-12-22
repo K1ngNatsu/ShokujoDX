@@ -4,6 +4,12 @@ Date: 2026-12-14 · Status: Accepted (the sketch robustness plan,
 Milestone 4; `docs/design/sketch-robustness-plan.md`). Changes ADR 0068
 and ADR 0225.
 
+Corrected on 2026-12-21 (the review): item 6 says that the orientations of
+signed constraints are not needed. This is true for a solve, but not for a
+new value: an expression gave a positive value to a dimension that the
+sketch keeps as a negative one, and the shape turned over. The value of an
+expression now takes the sign of the value before it.
+
 ## Context
 
 Constraints leave some orientations open: a triangle of three distances

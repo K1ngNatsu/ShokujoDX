@@ -86,7 +86,7 @@ the Auto stitch all work on the outline.
    line, a speck under 0.01 mm², a ring that crosses itself so that its
    parts cancel; `shape_letters::usable`) is not a letter and stays as it
    is (the audit of P23: before, the command removed it with the other
-   shapes of its thread).
+   shapes of its thread). (Since ADR 0195 also satin columns.)
 6. **The app** shows no text, font, spacing, alignment, direction,
    baseline or kerning for such lettering, does not open the Lettering
    window for it, and does not change its font (Change font, the kiosk).

@@ -181,7 +181,7 @@ impl AppState {
             name,
             spec: self.monogram_window.spec.clone(),
         };
-        std::fs::write(&path, t.to_json()).map_err(|e| e.to_string())?;
+        emb_geom::file::write(&path, t.to_json()).map_err(|e| e.to_string())?;
         self.monogram_window.templates = None;
         Ok(path)
     }
@@ -301,7 +301,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         ui.horizontal_wrapped(|ui| {
             for t in templates.iter() {
                 if ui
-                    .button(&t.name)
+                    .button(tr(&t.name))
                     .on_hover_text(tr("Use the style, border, ornaments and colors of this template."))
                     .clicked()
                 {
@@ -360,7 +360,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                             .length(),
                     );
                 }
-                ui.label(tr("Space"))
+                ui.label(tr("Space to the border"))
                     .on_hover_text(tr("The space between the initials and the border."));
                 ui.add(
                     crate::workspace::drag(&mut w.spec.border.margin_mm)

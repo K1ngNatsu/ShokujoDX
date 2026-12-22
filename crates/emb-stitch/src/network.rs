@@ -132,11 +132,24 @@ fn split_lines(lines: &[Vec<Point>]) -> Vec<Vec<Point>> {
 /// Nodes (clustered ends) and edges.
 fn graph(pieces: Vec<Vec<Point>>) -> (Vec<Point>, Vec<Edge>) {
     let mut nodes: Vec<Point> = Vec::new();
-    let node = |p: Point, nodes: &mut Vec<Point>| -> usize {
-        if let Some(i) = nodes.iter().position(|q| q.distance(p) < TOUCH_MM) {
+    // The nodes of each cell of a grid: a node nearer than `TOUCH_MM` is in
+    // the cell of the point or in one round it. The first one counts.
+    let mut grid: std::collections::HashMap<(i64, i64), Vec<usize>> = std::collections::HashMap::new();
+    let cell = |v: f64| (v / TOUCH_MM).floor() as i64;
+    let mut node = |p: Point, nodes: &mut Vec<Point>| -> usize {
+        let (cx, cy) = (cell(p.x), cell(p.y));
+        let near = (-1..=1)
+            .flat_map(|dx| (-1..=1).map(move |dy| (cx + dx, cy + dy)))
+            .filter_map(|c| grid.get(&c))
+            .flatten()
+            .copied()
+            .filter(|&i| nodes[i].distance(p) < TOUCH_MM)
+            .min();
+        if let Some(i) = near {
             i
         } else {
             nodes.push(p);
+            grid.entry((cx, cy)).or_default().push(nodes.len() - 1);
             nodes.len() - 1
         }
     };
@@ -197,13 +210,27 @@ pub fn network_runs(lines: &[Polyline], entry: Point, stitch_len: f64, repeats: 
     let mut node_seen = vec![false; nodes.len()];
     let mut runs = Vec::new();
     let mut needle = entry;
-    while let Some(root) = (0..nodes.len())
-        .filter(|&n| !node_seen[n] && !adj[n].is_empty())
-        .min_by(|&i, &j| nodes[i].distance(needle).total_cmp(&nodes[j].distance(needle)))
-    {
+    // Made one time for all the parts of the network: each part writes
+    // only its own nodes and edges.
+    let mut parent: Vec<Option<usize>> = vec![None; nodes.len()];
+    let mut dist = vec![f64::INFINITY; nodes.len()];
+    let mut sewn = vec![false; edges.len()];
+    let mut last_path = vec![false; edges.len()];
+    let mut scratch = Scratch {
+        times: vec![0; edges.len()],
+        next: vec![0; nodes.len()],
+    };
+    let mut open: Vec<usize> = (0..nodes.len()).filter(|&n| !adj[n].is_empty()).collect();
+    loop {
+        open.retain(|&n| !node_seen[n]);
+        let Some(root) = open
+            .iter()
+            .copied()
+            .min_by(|&i, &j| nodes[i].distance(needle).total_cmp(&nodes[j].distance(needle)))
+        else {
+            break;
+        };
         // Depth-first tree of this component, with path lengths from the root.
-        let mut parent: Vec<Option<usize>> = vec![None; nodes.len()];
-        let mut dist = vec![f64::INFINITY; nodes.len()];
         let mut order = vec![root];
         dist[root] = 0.0;
         node_seen[root] = true;
@@ -220,9 +247,8 @@ pub fn network_runs(lines: &[Polyline], entry: Point, stitch_len: f64, repeats: 
                 }
             }
         }
-        if branch && let Some((start, walk)) = branch_walk(&nodes, &edges, &adj, &order, needle) {
+        if branch && let Some((start, walk)) = branch_walk(&nodes, &edges, &adj, &order, needle, &mut scratch) {
             let mut out = vec![nodes[start]];
-            let mut sewn = vec![false; edges.len()];
             for (k, from) in walk {
                 let times = if sewn[k] { 1 } else { repeats };
                 sewn[k] = true;
@@ -236,7 +262,6 @@ pub fn network_runs(lines: &[Polyline], entry: Point, stitch_len: f64, repeats: 
         }
         // Branching with many ends: the tree edges to the farthest node are
         // sewn last, one time.
-        let mut last_path = vec![false; edges.len()];
         if branch {
             let far = order
                 .iter()
@@ -311,6 +336,14 @@ fn shortest(nodes: usize, edges: &[Edge], adj: &[Vec<usize>], from: usize) -> (V
     (dist, via)
 }
 
+/// The lists of [`branch_walk`] for all edges and nodes, made one time for
+/// all the parts: how many times each edge is still to sew, and the next
+/// edge of each node.
+struct Scratch {
+    times: Vec<u32>,
+    next: Vec<usize>,
+}
+
 /// The branching walk of one connected part (`part`: its nodes; see the
 /// module comment): the start node and the edges in the order sewn, each
 /// with the node that it starts from. `None` if the part has more than
@@ -321,6 +354,7 @@ fn branch_walk(
     adj: &[Vec<usize>],
     part: &[usize],
     near: Point,
+    scratch: &mut Scratch,
 ) -> Option<(usize, Vec<(usize, usize)>)> {
     let other = |k: usize, n: usize| if edges[k].a == n { edges[k].b } else { edges[k].a };
     let degree = |n: usize| -> usize {
@@ -342,7 +376,7 @@ fn branch_walk(
     }
     // How many times each edge is sewn: one, and one more on the way
     // between each pair.
-    let mut times = vec![0u32; edges.len()];
+    let Scratch { times, next } = scratch;
     for &n in part {
         for &k in &adj[n] {
             times[k] = 1;
@@ -377,7 +411,6 @@ fn branch_walk(
         }
     }
     // An Euler path from the start (Hierholzer's method, with a stack).
-    let mut next = vec![0usize; nodes.len()];
     let mut stack: Vec<(usize, Option<usize>)> = vec![(start, None)];
     let mut path: Vec<(usize, Option<usize>)> = Vec::new();
     while let Some(&(n, _)) = stack.last() {

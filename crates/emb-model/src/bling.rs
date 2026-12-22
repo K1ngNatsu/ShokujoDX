@@ -223,6 +223,10 @@ impl Bling {
                 let area = fill_regions(outer, holes);
                 // The centers stay a radius inside the edge.
                 let inside = region::offset(&area, -self.radius(), Join::Round);
+                let size: f64 = inside.iter().map(Region::area).sum();
+                if size / (step * step).max(1e-9) > MAX_STONES {
+                    return out;
+                }
                 match *fill {
                     BlingFill::Rows { angle_deg } => rows(&inside, angle_deg, step, &mut out),
                     BlingFill::Rings => {
@@ -295,6 +299,11 @@ impl Bling {
     /// The box of the stones and the paths.
     pub fn bbox(&self) -> Option<BBox> {
         let r = self.radius();
+        // The stones of a fill are inside its outline: its box needs no
+        // stones (a fill of 100 m has a thousand million of them).
+        if let BlingLayout::Fill { outer, .. } = &self.layout {
+            return outer.control_bbox();
+        }
         let stones = BBox::from_points(self.centers()).map(|b| b.expand(r));
         let paths = self
             .paths()
@@ -310,6 +319,15 @@ impl Bling {
     /// `true` if `p` is on a stone, near a path, or inside a fill.
     pub fn hit_test(&self, p: Point, tol: f64) -> bool {
         let r = self.radius();
+        if let BlingLayout::Fill { outer, holes, .. } = &self.layout {
+            // The stones of a fill are inside its outline.
+            let near = |ring: &[Point]| {
+                let n = ring.len();
+                (0..n).any(|i| p.distance_to_segment(ring[i], ring[(i + 1) % n]) <= tol)
+            };
+            return (fill_regions(outer, holes).iter())
+                .any(|r| r.contains(p) || near(&r.outer) || r.holes.iter().any(|h| near(h)));
+        }
         if self.centers().iter().any(|c| c.distance(p) <= r + tol) {
             return true;
         }
@@ -319,10 +337,14 @@ impl Bling {
                 .flatten(FLAT_MM)
                 .iter()
                 .any(|pl| pl.segments().any(|(a, b)| p.distance_to_segment(a, b) <= tol)),
-            BlingLayout::Fill { outer, holes, .. } => fill_regions(outer, holes).iter().any(|r| r.contains(p)),
+            BlingLayout::Fill { .. } => false,
         }
     }
 }
+
+/// The most stones of one fill: a larger one is an error of the scale, and
+/// its stones would fill the memory. It has no stones.
+const MAX_STONES: f64 = 1e6;
 
 /// Rows of points `step` apart at `angle_deg` inside the regions; each
 /// other row moves half a step, and the rows are `step`·√3/2 apart.
@@ -822,5 +844,30 @@ mod tests {
         );
         let back: Bling = serde_json::from_str(&json).unwrap();
         assert_eq!(back, b);
+    }
+
+    #[test]
+    fn a_new_line_is_not_the_deleted_template_marks() {
+        let mut d = Design::new("t");
+        let th = d.add_thread("Stones", Rgb(0, 0, 0));
+        d.add_object(
+            th,
+            ObjectKind::Bling(Box::new(Bling::new(
+                Stone::default(),
+                BlingLayout::Stones {
+                    points: vec![p(0.0, 0.0), p(20.0, 10.0)],
+                },
+            ))),
+        );
+        let marks = d.add_template_marks().unwrap();
+        d.remove_object(marks);
+        let line = d.add_object(
+            th,
+            ObjectKind::Running {
+                path: Path::new().move_to(p(0.0, 0.0)).line_to(p(5.0, 0.0)),
+                params: crate::RunningParams::default(),
+            },
+        );
+        assert_ne!(d.template_marks, Some(line));
     }
 }

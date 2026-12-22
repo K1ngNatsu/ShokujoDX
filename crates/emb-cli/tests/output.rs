@@ -67,7 +67,60 @@ fn output_with_a_fabric() {
 
 #[test]
 fn fabric_on_a_machine_file_is_an_error() {
-    let mut i = Input::Stitches(emb_model::StitchDesign::default());
+    let mut i = Input::Stitches(emb_model::StitchDesign::default(), Vec::new());
     assert!(set_fabric(&mut i, "towel").is_err());
     assert!(emb_cli::fabric_list().contains("towel"));
+}
+
+#[test]
+fn convert_writes_the_needles_of_the_design() {
+    let mut d = corpus::build("two-color-patch").unwrap();
+    d.machine = Some("barudan".into());
+    let ids: Vec<_> = d.threads.iter().map(|t| t.id).collect();
+    for (i, t) in ids.into_iter().enumerate() {
+        d.set_needle_pin(t, Some(9 + i as u8));
+    }
+    let dir = temp_dir("convert-needles");
+    let (proj, file) = (dir.join("a.embproj"), dir.join("a.u01"));
+    project::save(&d, &proj).unwrap();
+    let (s, _) = emb_cli::stitches(&Input::Design(Box::new(d.clone())), None).unwrap();
+    let machines = emb_model::MachineCatalog::builtin();
+    let plan = emb_model::needles::plan_for(&d, &s, machines.get("barudan").unwrap(), None).unwrap();
+    let done = std::process::Command::new(env!("CARGO_BIN_EXE_emb-cli"))
+        .arg("convert")
+        .arg(&proj)
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
+    assert_eq!(
+        emb_formats::read_needles("u01", &std::fs::read(&file).unwrap()),
+        plan.blocks
+    );
+}
+
+#[test]
+fn output_does_not_write_over_its_artwork() {
+    let dir = temp_dir("output-same-folder");
+    let svg = dir.join("logo.svg");
+    let art = include_bytes!("../../../tests/corpus/svg/two-color-patch.svg");
+    std::fs::write(&svg, art).unwrap();
+    let o = OutputOptions {
+        formats: vec!["dst".into()],
+        worksheet: false,
+        approval: false,
+        picture: false,
+        svg: true,
+        paper: emb_render::page::Paper::A4,
+        fabric: None,
+        barcode: emb_render::barcode::BarcodeKind::None,
+        stone_template: false,
+        stone_clearance_mm: emb_model::bling::DEFAULT_CLEARANCE_MM,
+        flat_picture: false,
+        picture_dpi: emb_cli::DEFAULT_DPI,
+        clear_picture: false,
+        sewout_gif: false,
+    };
+    let _ = output(&svg, &dir, None, &o);
+    assert_eq!(std::fs::read(&svg).unwrap(), art);
 }

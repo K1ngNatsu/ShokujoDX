@@ -41,6 +41,24 @@ fn file_part(s: &str) -> String {
     if t.is_empty() { "name".into() } else { t }
 }
 
+/// The characters 0x80 to 0x9F of Windows-1252; the others are Latin-1.
+const WINDOWS_1252: &str = "€\u{81}‚ƒ„…†‡ˆ‰Š‹Œ\u{8d}Ž\u{8f}\u{90}‘’“”•–—˜™š›œ\u{9d}žŸ";
+
+/// The text of a file of a spreadsheet: UTF-8, or the letters of Windows
+/// (Western Europe) if it is not.
+fn text_of(bytes: &[u8]) -> String {
+    match std::str::from_utf8(bytes) {
+        Ok(s) => s.to_string(),
+        Err(_) => bytes
+            .iter()
+            .map(|&b| match b {
+                0x80..=0x9f => WINDOWS_1252.chars().nth(usize::from(b - 0x80)).unwrap_or(' '),
+                b => char::from(b),
+            })
+            .collect(),
+    }
+}
+
 impl AppState {
     pub fn open_team_names(&mut self) {
         self.fonts.start_scan();
@@ -87,6 +105,7 @@ impl AppState {
             object: id,
             title: title.into(),
             max_width_mm: None,
+            shown_height_mm: None,
         });
         tn.fit_rows();
         self.set_team_names(tn, None);
@@ -137,9 +156,11 @@ impl AppState {
         let machine = self.machine_for_files(d.machine.as_deref());
         let mut written: Vec<PathBuf> = Vec::new();
         let mut used = std::collections::HashSet::new();
+        // One cache for all the names: the other objects are the same.
+        let mut cache = emb_stitch::StitchCache::default();
         for row in &tn.rows {
             let rd = emb_letter::teamnames::row_design(&d, &tn, row, &mut self.fonts_fn())?;
-            let plan = emb_stitch::build_plan(&rd, &opts, &mut emb_stitch::StitchCache::default());
+            let plan = emb_stitch::build_plan(&rd, &opts, &mut cache);
             let mut name = format!("{base} - {}", file_part(row.label()));
             let mut n = 2;
             while !used.insert(name.to_lowercase()) {
@@ -212,11 +233,19 @@ impl AppState {
         };
         let rd = emb_letter::teamnames::row_design(&d, &tn, &filled, &mut self.fonts_fn())?;
         self.doc.edit(tr("Show name"), |dd| {
-            for c in &tn.columns {
+            let mut tn = tn;
+            for c in &mut tn.columns {
                 if let (Some(o), Some(n)) = (rd.object(c.object), dd.object_mut(c.object)) {
+                    // The text of a long name is smaller: the other names
+                    // start from the height of before.
+                    if let (ObjectKind::Lettering(old), ObjectKind::Lettering(new)) = (&n.kind, &o.kind) {
+                        let full = c.full_height(old.height_mm);
+                        c.shown_height_mm = (new.height_mm < full).then_some((full, new.height_mm));
+                    }
                     n.kind = o.kind.clone();
                 }
             }
+            dd.team_names = Some(tn);
         });
         Ok(())
     }
@@ -401,7 +430,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             .set_title(tr("Import names"))
             .add_filter(tr("Name lists"), &["csv", "txt", "tsv"])
             .set_directory(st.dialog_dir());
-        crate::dialog::open_then(dialog, st, |st, p| match crate::dialog::read_to_string(&p) {
+        crate::dialog::open_then(dialog, st, |st, p| match crate::dialog::read(&p).map(|b| text_of(&b)) {
             Ok(text) => {
                 let mut tn = st.doc.design().team_names.clone().unwrap_or_default();
                 let n = tn.import_text(&text, st.team_window.header);
@@ -543,5 +572,29 @@ mod tests {
             20,
             "drawing changes nothing"
         );
+    }
+
+    #[test]
+    fn show_of_a_long_name_does_not_shrink_the_next_names() {
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        team(&mut st);
+        let mut tn = st.doc.design().team_names.clone().unwrap();
+        tn.columns[0].max_width_mm = Some(30.0);
+        tn.rows[0].values[0] = "Maximiliana Longname".into();
+        tn.rows[1].values[0] = "Al".into();
+        st.set_team_names(tn, None);
+        st.team_show_row(0).unwrap();
+        st.team_show_row(1).unwrap();
+        let ObjectKind::Lettering(l) = &st.doc.design().objects()[0].kind else {
+            panic!()
+        };
+        assert!((l.height_mm - 12.0).abs() < 1e-9, "{}", l.height_mm);
+    }
+
+    #[test]
+    fn a_list_with_the_letters_of_windows_reads() {
+        assert_eq!(text_of(b"M\xfcller\x80"), "Müller€");
+        assert_eq!(text_of("Müller".as_bytes()), "Müller");
+        assert_eq!(WINDOWS_1252.chars().count(), 32);
     }
 }

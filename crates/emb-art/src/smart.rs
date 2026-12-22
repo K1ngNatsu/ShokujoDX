@@ -826,11 +826,15 @@ pub fn final_colors(choices: &[ColorChoice]) -> Vec<Option<u16>> {
     (0..n)
         .map(|i| {
             let mut c = i;
-            for _ in 0..n {
-                match choices[c].merge_into {
-                    Some(t) if (t as usize) < n && t as usize != c => c = t as usize,
-                    _ => break,
+            let mut way = vec![i];
+            while let Some(t) = choices[c].merge_into.map(usize::from).filter(|&t| t < n && t != c) {
+                // Colors that go into each other become the first of them.
+                if let Some(k) = way.iter().position(|&w| w == t) {
+                    c = way[k..].iter().copied().min().unwrap_or(c);
+                    break;
                 }
+                way.push(t);
+                c = t;
             }
             choices[c].keep.then_some(c as u16)
         })
@@ -2736,5 +2740,14 @@ mod tests {
         assert!((w * 5000.0 - MAX_SIDE_MM).abs() < 1e-6, "{w}");
         assert_eq!(fit_width(100.0, 400, 300), 100.0);
         assert_eq!(fit_width(5000.0, 400, 300), MAX_SIDE_MM);
+    }
+
+    #[test]
+    fn a_loop_of_merges_keeps_one_color() {
+        let mut c = vec![ColorChoice::default(); 3];
+        c[0].merge_into = Some(1);
+        c[1].merge_into = Some(0);
+        let to = final_colors(&c);
+        assert!((0..2).any(|i| to[i] == Some(i as u16)), "{to:?}");
     }
 }

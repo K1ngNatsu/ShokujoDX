@@ -363,12 +363,20 @@ pub fn swatches(
             &[&text::tr(spec.setting.name())],
         ));
     }
-    let group = objects
-        .iter()
-        .filter_map(|o| o.control_bbox())
+    let values = spec.values();
+    // The box of all the copies: the width of a column makes a copy larger
+    // than the objects.
+    let copies = values.iter().flat_map(|&v| {
+        objects.iter().filter_map(move |o| {
+            let mut kind = o.kind.clone();
+            spec.setting.set(&mut kind, v);
+            kind.control_bbox()
+        })
+    });
+    let group = copies
+        .chain(objects.iter().filter_map(|o| o.control_bbox()))
         .reduce(BBox::union)
         .ok_or_else(|| text::tr("The objects have no size.").to_string())?;
-    let values = spec.values();
     // The labels first: their sizes make the cells.
     let label_height = label.map_or(crate::sheet::LABEL_MM, crate::sheet::label_height);
     let labels: Vec<Option<Lettering>> = values
@@ -695,5 +703,24 @@ mod tests {
         };
         let s = swatches(&d, &[id], &spec, None, &mm).unwrap();
         assert_eq!(s.values.len(), UNDERLAYS.len());
+    }
+
+    #[test]
+    fn wide_copies_do_not_touch_the_labels() {
+        let (d, id) = satin(); // 30 x 4 mm
+        let spec = SwatchSpec {
+            setting: SwatchSetting::Width,
+            from: 4.0,
+            to: 12.0,
+            copies: 2,
+            field: None,
+        };
+        let font = label_font();
+        let s = swatches(&d, &[id], &spec, Some(&font), &mm).unwrap();
+        for l in &s.labels {
+            for c in &s.copies {
+                assert!(!l.intersects(c), "{l:?} {c:?}"); // now the 12 mm copy touches its label
+            }
+        }
     }
 }

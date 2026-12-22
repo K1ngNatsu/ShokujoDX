@@ -79,10 +79,7 @@ fn param_slider(
 fn thread_picker(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
     let design = st.doc.design();
     let threads = design.threads.clone();
-    let used: Vec<_> = ids
-        .iter()
-        .filter_map(|id| design.object(*id).map(|o| o.thread))
-        .collect();
+    let used: Vec<_> = design.objects_of(ids).into_iter().map(|o| o.thread).collect();
     let current = match used.as_slice() {
         [first, rest @ ..] if rest.iter().all(|t| t == first) => threads.iter().find(|t| t.id == *first),
         _ => None,

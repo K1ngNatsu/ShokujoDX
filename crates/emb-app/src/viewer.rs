@@ -213,11 +213,7 @@ pub fn draw_magnifier(painter: &egui::Painter, ctx: &egui::Context, rect: Rect, 
             area.min.x.to_bits(),
             area.min.y.to_bits(),
             side_px.to_bits(),
-            light.azimuth_deg.to_bits(),
-            light.elevation_deg.to_bits(),
-            light.strength.to_bits(),
-            light.lights_off,
-            light.two,
+            crate::stitch_tiles::light_key(&light),
             format!("{fabric:?}"),
             ground.as_ref().map(emb_render::fabric::Ground::key),
             back,
@@ -303,8 +299,6 @@ impl AppState {
         self.message = tr("Before and after: change a setting, then drag the line on the canvas to compare.").into();
     }
 
-    /// Compare 3D: the stitch view on the canvas and the 3D look in the
-    /// split view, at the same place and zoom.
     /// Compare 3D: the stitches on the canvas and the 3D look in the split
     /// view. A second click closes it (`close_split`).
     pub fn compare_3d(&mut self) {

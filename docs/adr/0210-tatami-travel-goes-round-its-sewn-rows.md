@@ -26,7 +26,8 @@ the travel inside lettering from shapes on two logos.
 ## Decision
 
 - The top rows of a tatami fill keep a grid of the cells that they sew
-  (`Sewer::track_sewn`, as for curved fills).
+  (`Sewer::track_sewn`, as for curved fills). ADR 0181 measured a first form
+  of this, with no limit, and did not use it.
 - The travel between sections takes the way along the rows as before
   (`Travel::edge_path_rows`). Only when that way crosses sewn rows for
   more than `KEEP_OVER_SEWN_MM` (1 mm, away from the edge) does a search

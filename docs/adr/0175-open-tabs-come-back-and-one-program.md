@@ -37,9 +37,10 @@ has no network code and no sockets (ADR 0109).
   newest first), writes the absolute path of the file in the `inbox`
   folder of that session (a `.tmp` file, then a rename to `.path`, so no
   half path is read), and stops before it opens a window. The program
-  that runs reads its inbox each second (`POLL`; the frame repaints at
-  least so often, also when the window is minimized: eframe 0.36 paints a
-  minimized window at the time asked, at most every 100 ms), opens each
+  that runs reads its inbox each second (`POLL`), also when the window is
+  minimized: in `EmbApp::background`, called by `App::logic` (corrected on
+  2026-12-21, ADR 0250: eframe 0.36 does not call `ui` for a minimized
+  window, so the inbox waited until the window came back), opens each
   file in a tab (`open_any`), and comes to the front (`Minimized(false)`
   and `Focus`). A start with no file starts a program as before.
   `--new-window` starts a second program also with a file.

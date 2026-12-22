@@ -44,7 +44,9 @@ out of scope (rule 3).
      of a pass that is far from the needle point before it on its side
      (4 times the median step and 1 mm) is travel. The densest pass with 4
      stitches across or more, and each pass up to 1.25 times its spacing,
-     is a top pass; a lighter pass before it is its underlay.
+     is a top pass; a lighter pass before it is its underlay. (Changed by
+     ADR 0190: the larger of the median of all the legs and of the 8 legs on
+     each side.)
   2. **Rails**: the needle points of a pass are on the two sides in turn.
      A needle point is on its rail if it is not a short stitch (8 % of the
      width in from the line of its side, at least 0.12 mm) and it goes

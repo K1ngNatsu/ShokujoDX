@@ -174,6 +174,8 @@ pub(crate) fn encode_all(
 #[derive(Debug, Default)]
 pub(crate) struct Pattern {
     pub recs: Vec<Rec>,
+    /// There is a stitch in `recs`.
+    pub stitched: bool,
     x: i32,
     y: i32,
 }
@@ -182,6 +184,7 @@ impl Pattern {
     pub fn add(&mut self, kind: Low, dx: i32, dy: i32) {
         self.x += dx;
         self.y += dy;
+        self.stitched |= kind == Low::Stitch;
         self.recs.push((kind, self.x, self.y));
     }
 
@@ -201,18 +204,21 @@ impl Pattern {
 /// Port of `EmbPattern.interpolate_trims(jumps, distance, clipping=True)`:
 /// untrimmed jumps become a trim when there are `jumps` of them, or when
 /// together they move more than `distance` units on one axis. Jumps that
-/// move zero in total are removed.
-pub(crate) fn interpolate_trims(mut s: Vec<Rec>, jumps: Option<usize>, distance: Option<i32>) -> Vec<Rec> {
+/// move zero in total are removed, but not if the machine stops between
+/// them (a file that moves the frame out for the user and back).
+pub(crate) fn interpolate_trims(s: Vec<Rec>, jumps: Option<usize>, distance: Option<i32>) -> Vec<Rec> {
+    let mut out: Vec<Rec> = Vec::with_capacity(s.len());
     let (mut x, mut y) = (0, 0);
-    let (mut jump_count, mut jump_start, mut jump_dx, mut jump_dy) = (0usize, 0usize, 0, 0);
+    // The set of jumps: its number, its first place in `out`, its move, and
+    // if there is another record between them.
+    let (mut count, mut start, mut move_x, mut move_y, mut mixed) = (0usize, 0usize, 0, 0, false);
     let mut jumping = false;
     let mut trimmed = true;
-    let mut i = 0usize;
-    while i < s.len() {
-        let (cmd, sx, sy) = s[i];
+    for (cmd, sx, sy) in s {
         let (dx, dy) = (sx - x, sy - y);
         (x, y) = (sx, sy);
         match cmd {
+            Low::Jump => {}
             Low::Stitch => {
                 trimmed = false;
                 jumping = false;
@@ -221,39 +227,33 @@ pub(crate) fn interpolate_trims(mut s: Vec<Rec>, jumps: Option<usize>, distance:
                 trimmed = true;
                 jumping = false;
             }
-            _ => {}
+            _ => mixed = true,
         }
-        if cmd == Low::Jump {
-            if !jumping {
-                (jump_dx, jump_dy, jump_count, jump_start) = (0, 0, 0, i);
-                jumping = true;
-            }
-            jump_count += 1;
-            jump_dx += dx;
-            jump_dy += dy;
-            let far = distance.is_some_and(|d| jump_dx.abs() > d || jump_dy.abs() > d);
-            if !trimmed && (Some(jump_count) == jumps || far) {
-                // The trim goes where the jumps start (the needle position before them).
-                let at = if jump_start > 0 {
-                    (s[jump_start - 1].1, s[jump_start - 1].2)
-                } else {
-                    (0, 0)
-                };
-                s.insert(jump_start, (Low::Trim, at.0, at.1));
-                jump_start += 1;
-                i += 1;
-                trimmed = true;
-            }
-            if jump_dx == 0 && jump_dy == 0 {
-                // No net movement: remove the jumps (a trim before them stays).
-                s.drain(jump_start..=i);
-                i = jump_start;
-                continue;
-            }
+        if cmd == Low::Jump && !jumping {
+            (count, start, move_x, move_y, mixed) = (0, out.len(), 0, 0, false);
+            jumping = true;
         }
-        i += 1;
+        out.push((cmd, sx, sy));
+        if cmd != Low::Jump {
+            continue;
+        }
+        count += 1;
+        move_x += dx;
+        move_y += dy;
+        let far = distance.is_some_and(|d| move_x.abs() > d || move_y.abs() > d);
+        if !trimmed && (Some(count) == jumps || far) {
+            // The trim goes where the jumps start (the needle position before them).
+            let at = start.checked_sub(1).map_or((0, 0), |i| (out[i].1, out[i].2));
+            out.insert(start, (Low::Trim, at.0, at.1));
+            start += 1;
+            trimmed = true;
+        }
+        if move_x == 0 && move_y == 0 && !mixed {
+            // No net movement: remove the jumps (a trim before them stays).
+            out.truncate(start);
+        }
     }
-    s
+    out
 }
 
 /// The records as a stitch design in mm. The list ends with one `End`.
@@ -454,5 +454,18 @@ pub(crate) mod tests {
         assert_eq!(b.u16le(), None);
         assert_eq!(signed8(0xff), -1);
         assert_eq!(signed16(0x8000), -32768);
+    }
+
+    #[test]
+    fn a_stop_between_jumps_stays() {
+        let r = vec![
+            (Low::Stitch, 0, 0),
+            (Low::Jump, 50, 0),
+            (Low::Stop, 50, 0),
+            (Low::Jump, 0, 0),
+            (Low::Stitch, 1, 0),
+        ];
+        let out = interpolate_trims(r, None, Some(30));
+        assert!(out.iter().any(|x| x.0 == Low::Stop)); // today false
     }
 }

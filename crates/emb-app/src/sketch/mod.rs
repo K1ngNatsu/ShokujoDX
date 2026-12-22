@@ -120,9 +120,10 @@ pub enum SketchTool {
     Offset,
     /// The selected curves wait for the line to mirror about.
     Mirror,
-    /// The selected curves in rows and columns (the panel has the button).
+    /// The selected curves in rows and columns (in the pattern window, ADR 0231).
     RectPattern,
-    /// The selected curves round a center that the user clicks.
+    /// The selected curves round a center (in the pattern
+    /// window, ADR 0231).
     CircularPattern,
     /// The selected parts: click a base point, then where it goes (or the
     /// values of the Properties panel).
@@ -376,7 +377,7 @@ pub struct SketchEdit {
     /// Add constraints while drawing (Alt stops them for a click).
     pub auto: bool,
     pub values: EditValues,
-    /// The curves that Mirror and Circular Pattern copy.
+    /// The curves that Mirror copies.
     pub source: Vec<CurveId>,
     /// The constraints that the last Relax removed (as text).
     pub relaxed: Vec<String>,
@@ -417,7 +418,7 @@ pub struct SketchEdit {
     pub picked: Vec<Point>,
     /// The regions of the sketch (sketch coordinates) and the state of the
     /// design that they are of.
-    regions_cache: Option<(u64, Vec<SketchRegion>)>,
+    regions_cache: Option<(u64, std::sync::Arc<Vec<SketchRegion>>)>,
     /// Show the marks of the constraints (F8 on, F9 off).
     pub show_marks: bool,
     /// The line that the pointer went over last while drawing (for
@@ -450,6 +451,8 @@ pub struct ParamsUi {
     /// The typed names and expressions of the parameters, by name.
     names: std::collections::BTreeMap<String, String>,
     exprs: std::collections::BTreeMap<String, String>,
+    /// The state of the design that `names` and `exprs` are of.
+    state: Option<u64>,
     pub new_name: String,
     pub new_expr: String,
     pub error: Option<String>,

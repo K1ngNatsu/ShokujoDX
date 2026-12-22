@@ -41,7 +41,7 @@ a sew-out is extra proof: it does not stop other work.
 
 | What | What to do | Where |
 | --- | --- | --- |
-| Touch in the desktop program | The next work. On a Windows touch screen, with fingers only: lettering, a drawn shape, pan and zoom, handles, a side panel, the machine file. Also the keyboard of the screen, a pen (since the audit of 2026-12-08, a pen does not change the program to the touch layout) and the pinch of a touchpad | `docs/design/touch-plan.md`, ADR 0186 |
+| Touch in the desktop program | Released in v0.7.0; the check on a real screen is open. On a Windows touch screen, with fingers only: lettering, a drawn shape, pan and zoom, handles, a side panel, the machine file. Also the keyboard of the screen, a pen (since the audit of 2026-12-08, a pen does not change the program to the touch layout) and the pinch of a touchpad | `docs/design/touch-plan.md`, ADR 0186 |
 | Agents through MCP | A test of `emb-cli mcp` with an agent of the owner (the four agent tests of P22 Milestone 9 are done) | ADR 0176, `docs/design/p22-plan.md` |
 | P16: the product view | The eight exit tests: the cloth look, several placements, front and back, the approval PDF printed on A4 and Letter, each product, two-tone products, a photo of a shirt as a template, the turntable with the software renderer | "Audit of P16" in the roadmap |
 | P18 part 2: the 3D view | Milestones 4 and 6: compare the view with photos. Milestone 8: check a design with the low light, the tilt view and a check view | "Audit of P18"; `docs/design/p18-view-m*-report.md` |
@@ -148,7 +148,7 @@ tests below are still open.
 | A smaller download: a help package, or the browser version loads the embroidery fonts and the help pictures when it first needs them; help pictures with a palette of their colors (0.7 MB less) | Not made. Measured on 2026-11-27: link-time optimization is not worth its build time (5 % smaller with fat LTO, builds three times slower) | ADR 0162 |
 | A bundled Ink/Stitch font | Needs a font with a license that permits it (the owner chose a test only) | P18 Milestone 6 |
 | Send to the Brother Skitch PP1 over Bluetooth (see "Ideas from zigzag" below) | Only when a tester has a Skitch | — |
-| A machine step that helps users find their machine in the longer Machine list (122 profiles): the brand first, a search field, a short list of the user's machines, a new machine of the user from a library machine | Done in software (2026-12-16): the Machine list has a search field, Your machines and a section for each brand; the first start asks for the brand, then the model; My Machines has Copy a Library Machine (ADR 0239). No wizard with many pages | ADR 0095, 0099, 0236, 0239 |
+| A machine step that helps users find their machine in the longer Machine list (123 profiles): the brand first, a search field, a short list of the user's machines, a new machine of the user from a library machine | Done in software (2026-12-16): the Machine list has a search field, Your machines and a section for each brand; the first start asks for the brand, then the model; My Machines has Copy a Library Machine (ADR 0239). No wizard with many pages | ADR 0095, 0099, 0236, 0239 |
 
 ### Benched or shelved (the owner)
 
@@ -215,15 +215,19 @@ the roadmap.
 - Not in the phase: vertical text with the vertical forms of punctuation
   (the OpenType feature `vert`; stacked text exists), furigana, the
   stroke order of calligraphy, and tests with Chinese and Korean text.
+- The jōyō kanji 籠 is in the set of the converter since 2026-12-21, but not
+  yet in the two Japanese fonts of the package: put it in when they are made
+  again for another reason (28 MB).
 
 ### Monograms
 
 - At large sizes (the probe `probe_monogram_warnings` in
   `crates/emb-app/src/monogram.rs`, 64 cases, ADR 0180 and 0181), one
   case has build-up: the joint of the arm and the stem of "K" (JMK,
-  Classic at 60 mm, towel: 6.1 layers on 4 mm², two satin columns on
-  each other). Also a travel of 4 mm on the sewn rows of the fill letter
-  "M" (JMK, Oval at 60 mm, cotton).
+  Classic at 60 mm, towel: 6.0 layers on 4 mm², two satin columns on
+  each other). The travel of 4 mm on the sewn rows of the fill letter "M"
+  (JMK, Oval at 60 mm, cotton) is gone since ADR 0210 (run again on
+  2026-12-21).
 
 ### Lettering from shapes and Convert (the audit of 2026-12-07)
 

@@ -121,7 +121,8 @@ pub fn alphabets(dir: &Path) -> Vec<(PathBuf, String)> {
         .map(|e| e.path())
         .filter(|p| p.extension().and_then(|e| e.to_str()) == Some(FILE_EXTENSION))
         .filter_map(|p| {
-            let f = EmbFont::load(&p).ok()?;
+            // Only the names: a Japanese font has 28 MB of letters.
+            let f = EmbFont::load_header(&p).ok()?;
             Some((p, f.family))
         })
         .collect();
@@ -144,7 +145,16 @@ impl AppState {
     /// lists. Fails if another file has the name.
     fn save_alphabet(&mut self, f: &EmbFont, old: Option<&Path>) -> Result<PathBuf, String> {
         let path = self.alphabets_dir()?.join(file_name(&f.family));
-        if old != Some(path.as_path()) && path.exists() {
+        let free = match old {
+            // The file gets the new name first: a change of only the case
+            // of the letters is one file on Windows and on a Mac.
+            Some(old) => {
+                f.validate()?;
+                crate::motifs::rename_file(old, &path).map_err(|e| format!("{}: {e}", path.display()))?
+            }
+            None => !path.exists(),
+        };
+        if !free {
             return Err(crate::i18n::fill(
                 "An alphabet named {} is there already.",
                 &[&f.family],
@@ -176,10 +186,10 @@ impl AppState {
         let old = FontRef::embroidery(&f.family, &f.style);
         f.family = name.to_string();
         let new = self.save_alphabet(&f, Some(path))?;
-        if new != path {
-            std::fs::remove_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        // The same name again: the font that was just loaded stays.
+        if FontRef::embroidery(&f.family, &f.style) != old {
+            self.fonts.forget(&old);
         }
-        self.fonts.forget(&old);
         Ok(new)
     }
 
@@ -234,6 +244,9 @@ impl AppState {
         };
         let letter = emb_letter::embfont::letter_from(&kinds, &frame)
             .ok_or(tr("Select the satin, fill or running objects of the letter."))?;
+        if emb_letter::embfont::check_letter(&letter).is_err() {
+            return Err(tr("The letter is too large, or too far from the baseline.").into());
+        }
         let mut f = EmbFont::load(path)?;
         f.set_letter(c, letter);
         f.save(path)?;
@@ -261,9 +274,7 @@ impl AppState {
 
     /// The file of the letter corrections of `font`.
     pub fn corrections_file(&mut self, font: &FontRef) -> Result<PathBuf, String> {
-        Ok(self
-            .corrections_dir()?
-            .join(emb_letter::correction::file_name(&font.family)))
+        Ok(emb_letter::correction::file_in(&self.corrections_dir()?, &font.family))
     }
 
     /// The letters of `font` that have a correction of the user.
@@ -379,6 +390,7 @@ impl AppState {
         all.letters.insert(c, LetterCorrection::from_letter(&letter));
         all.save(&path)?;
         self.fonts.reload(font);
+        self.fonts_window.forget_pictures();
         self.alphabets_window.cache = None;
         Ok(())
     }
@@ -400,6 +412,7 @@ impl AppState {
             all.save(&path)?;
         }
         self.fonts.reload(font);
+        self.fonts_window.forget_pictures();
         self.alphabets_window.cache = None;
         Ok(true)
     }
@@ -731,7 +744,9 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             });
         }
     });
-    if act != Act::Delete {
+    // The second click deletes: only another command or another alphabet
+    // takes the first one back.
+    if !matches!(act, Act::None | Act::Delete) || w.selected != st.alphabets_window.selected {
         w.confirm_delete = false;
     }
     w.open = open;
@@ -1114,5 +1129,19 @@ mod tests {
         st.alphabet_delete(&one).unwrap();
         assert!(st.alphabets_window.cache.is_none());
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_rename_to_the_same_name_keeps_the_font() {
+        let (mut st, dir) = state("rename-same");
+        let p = st.alphabet_new("Foo").unwrap();
+        st.alphabet_rename(&p, "Foo").unwrap();
+        let there = st
+            .fonts
+            .entries
+            .iter()
+            .any(|e| e.font.same(&FontRef::embroidery("Foo", "")));
+        std::fs::remove_dir_all(dir).ok();
+        assert!(there);
     }
 }

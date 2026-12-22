@@ -10,6 +10,8 @@ This file has the notes of one area of the project. The program window: the star
 - Endless pan (ADR 0096) is `canvas::pan_wrap` and `canvas::take_jump` (`Settings::endless_pan`). On Wayland and after a jump that did not come (`AppState::pan_no_jump`), it locks the pointer at the edge and pans by the raw movement (`AppState::pan_raw`, ADR 0244); no test machine has Wayland, so the owner checks it on Linux.
 - The warnings in the status bar open the Design info tab at its warnings (`AppState::scroll_to_warnings`, taken by `info::panel`).
 - Two fits of the view (ADR 0248): **Home** and Zoom Extents set `fit_requested` (`AppState::fit_box`: the hoop, the design and the product); a double-click on the wheel, Zoom to Design and the Zoom to design button of a view call `AppState::zoom_to_design` (`design_box`, through `zoom_to`; the hoop when the design is empty).
+- The settings are written in `EmbApp::background` (`write_settings`), when no pointer is down, and at the end of the program: a drag of a field does not write the file in each frame. `Settings::save` merges with the file, so two windows of the program do not take the changes of the other back.
+- The start page looks for the recent files on a thread (`start.rs`): a network drive that is off does not hold the window.
 
 ## Ribbon and commands
 
@@ -26,6 +28,7 @@ This file has the notes of one area of the project. The program window: the star
 - A new egui `Area` takes clicks from its second frame: a test that opens a panel over the canvas draws two frames before a click.
 - The canvas menus of guides, marks and rulers are one field (`AppState::guide_menu`, `guides::CanvasMenu`).
 - The File menu is `ribbon/file_menu.rs` (ADR 0183): a new File command goes in one group of `FILE_GROUPS` (its tooltip is the line under its name; a test checks that each command is in one group).
+- Select commands (Select All, Ctrl+A, by thread, by type) take only the objects that the canvas shows: `ViewFilter::shows`.
 
 ## Panels
 
@@ -40,6 +43,7 @@ This file has the notes of one area of the project. The program window: the star
 ## Stitch plans on the screen
 
 - The screen draws the stitch plan of `AppState::shown_plan` (a thread makes it; the last plan shows while a large one is made); export, output and commands use `AppState::plan_view` (the exact plan of the design as it is now).
+- What a panel or a window shows of a large design is kept for the state that it is of, not made in each frame: the pages of Print Preview (`preview_cache`), the places of the checks (`CheckCache::places`), the analysis of a sketch that is not open (`sketch_seen`), the files of the Motifs and My Assets windows (read again after 2 s). For a test of many objects take `Selection::id_set` and `Design::objects_of`, not `contains` and `object` for each.
 
 ## Fields and units
 
@@ -59,5 +63,10 @@ This file has the notes of one area of the project. The program window: the star
 
 ## Tabs and one program
 
-- The open tabs come back and one program (Milestone 8, ADR 0175): a quit with `Settings::restore_tabs` keeps the session folder of the backups with `backup::Closed` (the tabs) and the next start calls `AppState::restore_tabs`; a closed session is not a crash; a start with a file gives it to a running session (`one_program::hand_over`, the `inbox` folder, `backup::running_sessions`) unless `--new-window`, and the running program reads its inbox in the frame (`read_inbox`; a start waits `one_program::TAKE_WAIT` for the program to take its file, else it opens the file itself).
+- The open tabs come back and one program (Milestone 8, ADR 0175): a quit with `Settings::restore_tabs` keeps the session folder of the backups with `backup::Closed` (the tabs) and the next start calls `AppState::restore_tabs`; a closed session is not a crash; a start with a file gives it to a running session (`one_program::hand_over`, the `inbox` folder, `backup::running_sessions`) unless `--new-window`, and the running program reads its inbox in `EmbApp::background` (`read_inbox`; a start waits `one_program::TAKE_WAIT` for the program to take its file, else it opens the file itself).
 - A save does not write over the file of another tab (`AppState::save_to`).
+- Files of the user are written with `emb_geom::file::write` (ADR 0250), not with `std::fs::write`: a write that fails leaves the file of before. A file of the user that cannot be read is kept (`workspace::keep_bad_file`) before the program writes it again.
+- eframe calls only `App::logic` for a minimized window. Work that must go on there (backups, the heartbeat, the inbox, jobs, the request to close) is in `EmbApp::background` (ADR 0250); it does not draw.
+- The numbers of objects, threads and groups are the same in two tabs. A window that keeps a number of an object ends when the tab changes: put its reset in `tabs.rs` `end_design_windows`. A window that shows its result on the canvas before **OK** takes it back with `AppState::take_back_preview`.
+- An output does not write over the project file of another design (`output.rs` `Project`, `is_other_project`; ADR 0250).
+- `doc_id` is the number of a design, not of a tab: `start_design` gives a new one also when a blank tab stays. A window or a job that keeps it (the kiosk, Convert, lettering from shapes) stops when it changed.

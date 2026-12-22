@@ -255,6 +255,13 @@ pub fn write_builtins(dir: &Path) -> std::io::Result<()> {
 }
 
 impl AppState {
+    /// Starts the clipart if the Clipart tab did not show yet.
+    pub fn need_clipart(&mut self) {
+        if !self.clipart.started && self.save_settings {
+            self.start_clipart(clipart_dir());
+        }
+    }
+
     /// At the first show of the tab: the built-in items and the scan.
     pub fn start_clipart(&mut self, dir: Option<PathBuf>) {
         self.clipart.started = true;
@@ -333,6 +340,7 @@ impl AppState {
     /// Saves the selected objects as the clipart item `name` (with its
     /// threads; the center of the objects goes to the origin).
     pub fn save_clipart(&mut self, name: &str, keywords: &str) -> Result<PathBuf, String> {
+        self.need_clipart();
         let dir = self.clipart.dir.clone().ok_or(tr("There is no clipart folder."))?;
         let name = crate::styles::valid_name(name).ok_or(tr("Type a name without / \\ : * ? \" < > |"))?;
         let ids = self.selected();
@@ -451,9 +459,9 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
     ui.separator();
     if st.clipart.found.is_empty() {
         ui.weak(if st.clipart.index.entries.is_empty() {
-            "No clipart yet. Select objects and click Save selection."
+            tr("No clipart yet. Select objects and click Save selection.")
         } else {
-            "No clipart matches the search."
+            tr("No clipart matches the search.")
         });
         return;
     }

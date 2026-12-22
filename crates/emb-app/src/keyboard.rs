@@ -155,7 +155,7 @@ impl AppState {
         let design =
             emb_letter::keyboard::key_from_objects(&objs, k.height_mm).ok_or(tr("The selection has no size."))?;
         k.keys.insert(key.to_string(), design);
-        std::fs::write(path, k.to_json()).map_err(|e| e.to_string())?;
+        emb_geom::file::write(path, k.to_json()).map_err(|e| e.to_string())?;
         self.keyboard_window.cache = None;
         Ok(())
     }
@@ -179,6 +179,9 @@ impl AppState {
             })
             .collect();
         let path = dir.join(format!("{file}.{FILE_EXTENSION}"));
+        if path.exists() {
+            return Err(crate::i18n::fill("A collection named {} is there already.", &[&name]));
+        }
         std::fs::write(&path, KeyboardCollection::new(name, 25.0).to_json()).map_err(|e| e.to_string())?;
         self.keyboard_window.cache = None;
         Ok(path)

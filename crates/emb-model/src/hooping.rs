@@ -263,6 +263,10 @@ fn position_splits(hoop: &HoopPreset, hoopings: &[Hooping], margin: f64) -> Vec<
         .collect()
 }
 
+/// The most rows and columns of an automatic layout: an overlap near the
+/// size of the hoop gives thousands of hoopings.
+const MAX_ROWS: f64 = 50.0;
+
 impl HoopingLayout {
     /// Moves the hoopings of the positions of a multi-position hoop (they
     /// move together, as the hoop does) and the split lines by `d`.
@@ -329,7 +333,10 @@ impl HoopingLayout {
                 return Some(1);
             }
             let step = u - overlap_mm;
-            (step > 0.0).then(|| (len / step).ceil() as usize)
+            (step > 0.0)
+                .then(|| (len / step).ceil())
+                .filter(|n| *n <= MAX_ROWS)
+                .map(|n| n as usize)
         };
         let plan = |turned: bool| {
             let (uw, uh) = if turned {

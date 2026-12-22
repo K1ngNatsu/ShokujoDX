@@ -108,14 +108,8 @@ fn merge_threads(design: &mut Design, max: f64, sews: &dyn Fn(ThreadId) -> usize
     if merged.is_empty() {
         return merged;
     }
-    let ids: Vec<ObjectId> = design.objects().iter().map(|o| o.id).collect();
-    for id in ids {
-        let thread = design.object(id).map(|o| o.thread);
-        if let Some(&(_, stays)) = merged.iter().find(|(gone, _)| Some(*gone) == thread)
-            && let Some(o) = design.object_mut(id)
-        {
-            o.thread = stays;
-        }
+    for &(gone, stays) in &merged {
+        design.merge_thread_into(gone, stays);
     }
     design.remove_unused_threads();
     merged

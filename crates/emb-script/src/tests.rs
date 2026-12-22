@@ -352,3 +352,55 @@ fn a_design_that_cannot_be_saved_is_an_error_of_the_script() {
     let out = run_default("move_objects(objects(), 20.0, 0.0);", &d, &[]).unwrap();
     assert!(out.changed);
 }
+
+#[test]
+fn a_script_cannot_import_a_file() {
+    let dir = std::env::temp_dir().join(format!("emb-script-import-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("m.rhai"), "export const X = 42;").unwrap();
+    let path = dir.join("m").to_string_lossy().replace('\\', "/");
+    let r = run_default(&format!("import \"{path}\" as m; print(m::X);"), &design(), &[]);
+    std::fs::remove_dir_all(&dir).ok();
+    assert!(r.is_err(), "the script read a file");
+}
+
+#[test]
+fn sleep_does_not_pass_the_time_limit() {
+    let limits = Limits {
+        time: std::time::Duration::from_millis(200),
+        ..Limits::default()
+    };
+    let t = std::time::Instant::now();
+    let _ = run("sleep(3);", &design(), &[], &BTreeMap::new(), None, &limits);
+    assert!(t.elapsed() < std::time::Duration::from_secs(1), "{:?}", t.elapsed());
+}
+
+#[test]
+fn thread_names_do_not_fill_the_memory() {
+    let src = "let s = \"x\"; for i in 0..19 { s += s; } \
+               for i in 0..300 { add_thread(s, \"#ffffff\"); }";
+    assert!(run_default(src, &design(), &[]).is_err());
+}
+
+/// Lists in lists, and functions in functions, end with an error or with
+/// their value: they do not end the program.
+#[test]
+fn nested_values_do_not_end_the_program() {
+    let _ = run_default("let a = []; for i in 0..100000 { a = [a]; }", &design(), &[]);
+    let r = run_default("fn f(x) { x } let g = Fn(\"f\"); g = g.curry(g);", &design(), &[]);
+    assert!(r.is_err());
+    // A closure keeps the values around it.
+    let r = run_default("let n = 3; let f = |x| x + n; print(f.call(4));", &design(), &[]).unwrap();
+    assert_eq!(r.messages, ["7"]);
+}
+
+/// `info()` makes the stitches: the time limit of the script stops it.
+#[test]
+fn info_stops_at_the_time_limit() {
+    let limits = Limits {
+        time: std::time::Duration::ZERO,
+        ..Limits::default()
+    };
+    let e = run("info();", &design(), &[], &BTreeMap::new(), None, &limits);
+    assert!(e.is_err());
+}

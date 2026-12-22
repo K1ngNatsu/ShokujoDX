@@ -491,3 +491,13 @@ fn a_linear_gradient_fill_is_a_group_of_fills() {
     // The rows go across the gradient line.
     assert!(close(p.angle_deg.abs(), 90.0));
 }
+
+// crates/emb-formats/src/inkstitch/tests.rs
+#[test]
+fn a_command_in_a_command() {
+    let svg = format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:inkstitch="http://inkstitch.org/namespace"><use xlink:href="#inkstitch_trim" inkstitch:x="1"><use xlink:href="#inkstitch_stop" data-x="{}"/></use></svg>"##,
+        "A".repeat(500)
+    );
+    let _ = import_inkstitch(svg.as_bytes()); // today: replace_range panics
+}

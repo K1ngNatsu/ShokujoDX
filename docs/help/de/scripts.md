@@ -106,6 +106,9 @@ Meldungen und Fehler:
 
 - `print(text)`: eine Meldung im Fenster.
 - `throw "text"`: mit einem Fehler stoppen; das Design ändert sich nicht.
+- Ein Skript kann nicht warten (`sleep`), kein `curry` benutzen und kein
+  anderes Skript laden (`import`). Ein Skript ohne Ende wird angehalten,
+  und das Design ändert sich nicht.
 
 ## Aus der Befehlszeile
 

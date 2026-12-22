@@ -377,7 +377,7 @@ mod tests {
         h.st.start_on_machine("husqvarna_topaz20", None);
         h.st.add_sample_objects();
         let t0 = Instant::now();
-        h.st.queue_output_design(&dir, "badge").unwrap();
+        h.st.queue_output_design(&dir, "badge", false).unwrap();
         let proj = dir.join(format!("badge.{}", project::FILE_EXTENSION));
         assert_eq!(h.st.file_path.as_deref(), Some(proj.as_path()));
         // A look while the job runs asks nothing.

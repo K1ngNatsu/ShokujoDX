@@ -29,4 +29,5 @@ only, not for object moves, and not for pen or touch input.
 ## Consequences
 
 - On a remote desktop or a system that does not let a program move the
-  pointer, the pan stops at the edge as before.
+  pointer, the pan stops at the edge as before. (Changed by ADR 0244: the
+  program locks the pointer there and follows its raw movement.)

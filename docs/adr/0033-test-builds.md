@@ -20,6 +20,7 @@ signing and builds for macOS and Linux are P10 work.
   fabrics, thread charts), so it runs from any folder; nothing is
   installed and no administrator rights are needed. The build has no
   signature: the guide says how to pass the Windows SmartScreen message.
+  (Changed by ADR 0080: the packages have no sample designs.)
 - **Each build names itself.** `emb-app/build.rs` puts the git commit (with
   `+changes` for files that are not in a commit) and its date in the
   program. The About window (File > About) shows them and copies them for

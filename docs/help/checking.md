@@ -117,7 +117,7 @@ Choose the **Quality** Fast on a slow computer (see [The 3D view](3d-view)).
 The **Check** panel of the View tab has tools to check a design before
 you sew it.
 
-- **Light**: the presets **From the top left** (the default), **Flat
+- **Lighting**: the presets **From the top left** (the default), **Flat
   from above**, **Low from the side** (it shows each height and each
   gap) and **Two lights**, and the direction and the height of the
   light. Hold **L** and drag on the design to move the light: in the

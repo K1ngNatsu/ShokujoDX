@@ -220,7 +220,7 @@ impl AppState {
         let r = p
             .parent()
             .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|_| std::fs::write(&p, text));
+            .and_then(|_| emb_geom::file::write(&p, text));
         if let Err(e) = r {
             self.message = format!("{}: {e}", p.display());
         }
@@ -672,5 +672,24 @@ mod tests {
             out.textures_delta.clear();
         }
         assert!(st.machine_window.open);
+    }
+
+    #[test]
+    fn deleting_a_hoop_keeps_the_machines_loadable() {
+        let mut st = state();
+        let mut h = st.hoops.hoops[0].clone();
+        h.id = String::new();
+        h.name = "Mine".into();
+        st.save_user_hoop(h, None).unwrap();
+        let id = st.user_hoops.hoops[0].id.clone();
+        let mut m = blank_machine();
+        m.name = "Old one".into();
+        m.hoops = vec![id.clone()];
+        st.save_user_machine(m, None).unwrap();
+        st.delete_user_hoop(&id);
+        assert!(
+            st.user_machines.validate_hoops(&st.hoops).is_ok(),
+            "the next start loads them"
+        );
     }
 }

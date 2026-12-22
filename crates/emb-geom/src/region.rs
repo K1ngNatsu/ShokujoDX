@@ -29,18 +29,43 @@ pub fn nest(subs: &[Path]) -> Vec<(Path, Vec<Path>)> {
         .collect();
     let areas: Vec<f64> = rings.iter().map(|r| ring_signed_area(r).abs()).collect();
     let n = rings.len();
+    let boxes: Vec<Option<BBox>> = rings.iter().map(|r| BBox::from_points(r.iter().copied())).collect();
+    // The rings of each strip of the drawing, so a picture of thousands of
+    // small parts does not test each pair.
+    let all = boxes.iter().flatten().copied().reduce(BBox::union);
+    let strips = n.clamp(1, 1024);
+    let strip = |x: f64| -> usize {
+        all.filter(|a| a.width() > 0.0).map_or(0, |a| {
+            (((x - a.min.x) / a.width() * strips as f64) as usize).min(strips - 1)
+        })
+    };
+    let mut in_strip: Vec<Vec<usize>> = vec![Vec::new(); strips];
+    for (j, b) in boxes.iter().enumerate() {
+        if let Some(b) = b {
+            for s in &mut in_strip[strip(b.min.x)..=strip(b.max.x)] {
+                s.push(j);
+            }
+        }
+    }
     // `containers[i]`: rings that contain ring i (tested with its first point).
     let containers: Vec<Vec<usize>> = (0..n)
         .map(|i| {
             let Some(&p) = rings[i].first() else { return Vec::new() };
-            (0..n)
-                .filter(|&j| j != i && areas[j] > areas[i] && ring_contains(&rings[j], p))
+            (in_strip[strip(p.x)].iter().copied())
+                .filter(|&j| {
+                    j != i
+                        && areas[j] > areas[i]
+                        && boxes[j].is_some_and(|b| b.contains(p))
+                        && ring_contains(&rings[j], p)
+                })
                 .collect()
         })
         .collect();
     let mut groups: Vec<(usize, Vec<usize>)> = Vec::new();
+    let mut group_of = vec![usize::MAX; n];
     for i in 0..n {
         if areas[i] > 0.0 && containers[i].len().is_multiple_of(2) {
+            group_of[i] = groups.len();
             groups.push((i, Vec::new()));
         }
     }
@@ -55,7 +80,7 @@ pub fn nest(subs: &[Path]) -> Vec<(Path, Vec<Path>)> {
             .filter(|&j| containers[j].len().is_multiple_of(2))
             .min_by(|&a, &b| areas[a].total_cmp(&areas[b]));
         if let Some(pj) = parent
-            && let Some(g) = groups.iter_mut().find(|(o, _)| *o == pj)
+            && let Some(g) = groups.get_mut(group_of[pj])
         {
             g.1.push(i);
         }
@@ -686,5 +711,32 @@ mod tests {
             .sum::<f64>()
             .abs();
         assert!((area - (100.0 - 36.0 + 12.0)).abs() < 1e-6, "{area}");
+    }
+
+    /// Thousands of small parts, each with a hole, in one large outline (a
+    /// stipple of a picture): each pair was tested.
+    #[test]
+    fn nest_of_many_parts_is_fast() {
+        let sq = |x: f64, y: f64, s: f64| {
+            Path::new()
+                .move_to(Point::new(x, y))
+                .line_to(Point::new(x + s, y))
+                .line_to(Point::new(x + s, y + s))
+                .line_to(Point::new(x, y + s))
+                .close()
+        };
+        let mut subs = Vec::new();
+        for i in 0..60 {
+            for j in 0..60 {
+                let (x, y) = (f64::from(i) * 2.0, f64::from(j) * 2.0);
+                subs.push(sq(x, y, 1.5));
+                subs.push(sq(x + 0.5, y + 0.5, 0.5));
+            }
+        }
+        let start = std::time::Instant::now();
+        let n = nest(&subs);
+        assert_eq!(n.len(), 3600);
+        assert!(n.iter().all(|(_, holes)| holes.len() == 1));
+        assert!(start.elapsed().as_secs_f64() < 5.0, "{:?}", start.elapsed());
     }
 }

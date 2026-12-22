@@ -309,15 +309,12 @@ pub fn build_plan_until(
             b.long_jumps = false;
             b.tie_off_enabled = f.tie_off;
             let end = b.recs.len();
-            let start = b.recs[before..end]
+            // Not the jumps between the stitches of a wide satin.
+            let run = b.run_at.clamp(before, end);
+            let start = b.recs[run..end]
                 .iter()
-                .rposition(|r| {
-                    matches!(
-                        r.kind,
-                        StitchKind::Jump | StitchKind::Trim | StitchKind::Slow | StitchKind::Fast
-                    )
-                })
-                .map_or(before, |i| before + i + 1);
+                .position(|r| !matches!(r.kind, StitchKind::Jump | StitchKind::Slow | StitchKind::Fast))
+                .map_or(end, |i| run + i);
             if let Some(s) = spans.iter_mut().rev().find(|s| s.object == *id) {
                 if s.records.is_empty() {
                     s.records = start..end;
@@ -500,6 +497,9 @@ struct Builder<'a> {
     place: u32,
     /// The records that end travel stitches (`StitchPlan::travel`).
     travel: Vec<std::ops::Range<usize>>,
+    /// The first record of the run that sews now: after the lock stitches
+    /// and the trim of the run before it.
+    run_at: usize,
 }
 
 impl<'a> Builder<'a> {
@@ -514,6 +514,7 @@ impl<'a> Builder<'a> {
             pending_stop: None,
             stops: Vec::new(),
             long_jumps: false,
+            run_at: 0,
             slow: false,
             want_slow: false,
             cover: None,
@@ -696,11 +697,13 @@ impl<'a> Builder<'a> {
         let apart = exact || self.needle.distance(first) >= SAME_PLACE_MM.max(self.opts.min_stitch_mm);
         if self.sewing && join == Join::Travel {
             self.stop_here();
+            self.run_at = self.recs.len();
             let at = self.recs.len();
             self.stitch(first, apart);
             self.mark_travel(at);
         } else if self.sewing && join == Join::Jump {
             self.stop_here();
+            self.run_at = self.recs.len();
             self.jump(first);
             self.stitch(first, true);
         } else if self.sewing {
@@ -718,6 +721,7 @@ impl<'a> Builder<'a> {
                 }
                 TrimMode::Hidden if hidden.is_some() => {
                     self.stop_here();
+                    self.run_at = self.recs.len();
                     let at = self.recs.len();
                     self.travel(hidden.as_deref().unwrap_or_default());
                     self.mark_travel(at);
@@ -730,6 +734,7 @@ impl<'a> Builder<'a> {
                 // Travel stitch to the next run of the same color.
                 TrimMode::Auto | TrimMode::Never | TrimMode::Hidden if near => {
                     self.stop_here();
+                    self.run_at = self.recs.len();
                     let at = self.recs.len();
                     self.stitch(first, apart);
                     self.mark_travel(at);
@@ -737,6 +742,7 @@ impl<'a> Builder<'a> {
                 // A long gap with no trim: the thread stays and the needle jumps.
                 TrimMode::Never | TrimMode::Auto | TrimMode::Hidden => {
                     self.stop_here();
+                    self.run_at = self.recs.len();
                     self.jump(first);
                     self.stitch(first, true);
                 }
@@ -744,6 +750,7 @@ impl<'a> Builder<'a> {
         }
         if !self.sewing {
             self.stop_here();
+            self.run_at = self.recs.len();
             self.jump(first);
             self.stitch(first, true);
             // A point nearer than two lock lengths gives lock stitches that
@@ -1476,5 +1483,115 @@ mod tests {
     fn empty_design_is_just_end() {
         let p = plan(&Design::new("t"));
         assert_eq!(kinds(&p), vec![StitchKind::End]);
+    }
+
+    #[test]
+    fn pull_compensation_adds_no_trims_to_a_fill() {
+        let trims = |pull: f64| {
+            let mut d = Design::new("t");
+            let red = d.add_thread("Red", Rgb(255, 0, 0));
+            d.add_object(
+                red,
+                ObjectKind::Fill {
+                    outer: Path::ellipse(Point::ZERO, 40.0, 40.0),
+                    holes: vec![],
+                    params: FillParams {
+                        pull_compensation_mm: pull,
+                        ..FillParams::default()
+                    },
+                },
+            );
+            count(&plan(&d), StitchKind::Trim)
+        };
+        assert_eq!(trims(0.0), 1);
+        assert_eq!(trims(0.2), 1);
+    }
+
+    #[test]
+    fn a_satin_ring_sews_all_its_sides() {
+        for i in 1..=60 {
+            let c = Point::new(0.37 * f64::from(i), 0.53 * f64::from(i));
+            let ring = |s: f64| {
+                Path::polygon(&[
+                    c + Point::new(-s, -s),
+                    c + Point::new(s, -s),
+                    c + Point::new(s, s),
+                    c + Point::new(-s, s),
+                ])
+            };
+            let mut d = Design::new("ring");
+            let t = d.add_thread("Red", Rgb(255, 0, 0));
+            d.add_object(
+                t,
+                ObjectKind::Satin {
+                    geometry: emb_model::SatinGeometry {
+                        rail_a: ring(18.0),
+                        rail_b: ring(13.0),
+                        rungs: vec![],
+                    },
+                    params: Default::default(),
+                },
+            );
+            let p = plan(&d);
+            let to_out = d.output_transform();
+            for m in [(0.0, -18.0), (18.0, 0.0), (0.0, 18.0), (-18.0, 0.0)] {
+                let q = to_out.apply(c + Point::new(m.0, m.1));
+                let near = p
+                    .stitches
+                    .records
+                    .iter()
+                    .filter(|r| r.kind == StitchKind::Stitch)
+                    .map(|r| r.pos.distance(q))
+                    .fold(f64::MAX, f64::min);
+                assert!(near < 2.0, "ring {i}: {near:.1} mm with no stitch at {m:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_closed_line_of_two_points_keeps_its_far_end() {
+        let mut d = Design::new("two");
+        let t = d.add_thread("Red", Rgb(255, 0, 0));
+        d.add_object(
+            t,
+            ObjectKind::Running {
+                path: Path::new().move_to(Point::ZERO).line_to(Point::new(10.0, 0.0)).close(),
+                params: RunningParams {
+                    stitch_length_mm: 2.5,
+                    ..Default::default()
+                },
+            },
+        );
+        let end = d.output_transform().apply(Point::new(10.0, 0.0));
+        let p = plan(&d);
+        assert!(
+            p.stitches
+                .records
+                .iter()
+                .any(|r| r.kind == StitchKind::Stitch && r.pos.distance(end) < 1e-6)
+        );
+    }
+
+    #[test]
+    fn the_span_of_an_auto_jump_satin_has_all_its_stitches() {
+        let mut d = Design::new("wide");
+        let t = d.add_thread("Red", Rgb(255, 0, 0));
+        let line = Path::new().move_to(Point::ZERO).line_to(Point::new(40.0, 0.0));
+        d.add_object(
+            t,
+            ObjectKind::Satin {
+                geometry: emb_model::SatinGeometry::from_centerline(&line, 20.0),
+                params: emb_model::SatinParams {
+                    auto_jump: true,
+                    ..Default::default()
+                },
+            },
+        );
+        let p = plan(&d);
+        assert!(
+            p.spans[0].records.len() > p.stitches.records.len() / 2,
+            "{:?}",
+            p.spans[0].records
+        );
     }
 }

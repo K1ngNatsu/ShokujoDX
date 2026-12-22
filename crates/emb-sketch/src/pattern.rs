@@ -199,6 +199,12 @@ impl PatternSpec {
     }
 }
 
+/// A pattern and the patterns made from its copies.
+struct Tree {
+    pattern: SketchPattern,
+    next: Vec<Tree>,
+}
+
 impl Sketch {
     /// Makes a pattern of `curves` with the settings `spec`. With `keep`,
     /// each copied point is tied to its point of the source (`Rotated` or
@@ -349,11 +355,65 @@ impl Sketch {
         };
         // Check the settings first: a refused edit changes nothing.
         spec.places(self)?;
-        self.remove_pattern(index);
-        let made = self.add_pattern(&old.source, spec, true)?;
-        if let Some(p) = self.patterns.pop() {
-            let at = index.min(self.patterns.len());
-            self.patterns.insert(at, p);
+        let tree = self.take_pattern(index);
+        self.put_pattern(&tree, old.source, spec, index)
+    }
+
+    /// Removes pattern `index` and the patterns made from its copies, and
+    /// returns them.
+    fn take_pattern(&mut self, index: usize) -> Tree {
+        let pattern = self.patterns[index].clone();
+        let mut next = Vec::new();
+        let uses = |p: &SketchPattern| p.source.iter().any(|c| pattern.copies.iter().flatten().any(|x| x == c));
+        while let Some(i) = self.patterns.iter().position(uses) {
+            next.push(self.take_pattern(i));
+        }
+        if let Some(i) = self.patterns.iter().position(|p| *p == pattern) {
+            self.remove_pattern(i);
+        }
+        Tree { pattern, next }
+    }
+
+    /// Makes the pattern of `tree` again from `source` with `spec`, as
+    /// pattern `index`, and then the patterns made from its copies, each
+    /// from the new copies of its source. Returns the copies.
+    fn put_pattern(
+        &mut self,
+        tree: &Tree,
+        source: Vec<CurveId>,
+        spec: PatternSpec,
+        index: usize,
+    ) -> Result<Vec<CurveId>, EditError> {
+        let old = &tree.pattern;
+        let made = self.add_pattern(&source, spec, true)?;
+        let Some(new) = self.patterns.pop() else {
+            return Ok(made);
+        };
+        self.patterns.insert(index.min(self.patterns.len()), new.clone());
+        for t in &tree.next {
+            // The curves of `t` that were copies become the new copies. A
+            // curve that joined the source (the second piece of a split)
+            // comes too if all of its copy was in `t`.
+            let mut from: Vec<CurveId> = Vec::new();
+            for c in &t.pattern.source {
+                let place = old
+                    .copies
+                    .iter()
+                    .enumerate()
+                    .find_map(|(i, x)| x.iter().position(|x| x == c).map(|j| (i, j)));
+                match place {
+                    None => from.push(*c),
+                    Some((i, j)) => from.extend(new.copies.get(i).and_then(|x| x.get(j))),
+                }
+            }
+            for (i, copy) in old.copies.iter().enumerate() {
+                if copy.iter().all(|c| t.pattern.source.contains(c)) {
+                    from.extend(new.copies.get(i).into_iter().flat_map(|x| x.iter().skip(copy.len())));
+                }
+            }
+            let at = self.patterns.len();
+            // A pattern whose center was in a copy that is gone goes.
+            let _ = self.put_pattern(t, from, t.pattern.spec, at);
         }
         Ok(made)
     }

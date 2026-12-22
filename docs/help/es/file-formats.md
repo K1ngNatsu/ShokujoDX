@@ -82,9 +82,9 @@ de Ink/Stitch…** convierte una fuente de letras de Ink/Stitch: vea
 | PDF | sí | sí | Arte vectorial de entrada; hojas de trabajo, gráficos y plantillas de salida. |
 | AI, EPS, PS, EMF, WMF | sí | EMF | Arte vectorial. |
 | CDR | no | no | Sin descripción pública: guarde el archivo como SVG, PDF o EPS. |
-| PNG, JPEG, BMP, TIFF, GIF | sí | PNG | Imágenes de fondo de entrada; imágenes del diseño de salida. |
-| DXF | no | sí | Archivos de plóter de apliques y plantillas de strass. |
-| CSV | sí | sí | Cartas de hilos y nombres de equipo de entrada; propiedades del diseño y la lista de diseños de salida. |
+| PNG, JPEG, BMP, TIFF, GIF | sí | PNG, GIF | Imágenes de fondo de entrada; imágenes del diseño y GIF animados de salida. |
+| DXF | sí | sí | Dibujos de entrada, como boceto; archivos de plóter de apliques y plantillas de strass de salida. |
+| CSV | sí | sí | Cartas de hilos, nombres de equipo y las existencias de hilo de entrada; propiedades del diseño, la lista de diseños, las existencias y los hilos por comprar de salida. |
 | GPL | sí | no | Cartas de hilos (paletas de GIMP). |
 | EMBFONT, BDF, FON | sí | EMBFONT | Fuentes de bordado y alfabetos; fuentes de mapa de bits. |
 | TTF, OTF | sí | no | Fuentes TrueType y OpenType del ordenador. |

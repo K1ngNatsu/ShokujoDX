@@ -103,17 +103,36 @@ impl Selection {
 
     /// Removes objects that are not in the design (after undo or delete).
     pub fn retain_existing(&mut self, design: &Design) {
-        self.ids.retain(|id| design.object(*id).is_some());
+        if self.ids.is_empty() {
+            return;
+        }
+        let there: std::collections::HashSet<ObjectId> = design.objects().iter().map(|o| o.id).collect();
+        self.ids.retain(|id| there.contains(id));
     }
 
     /// The selected ids in sew order.
     pub fn in_sew_order(&self, design: &Design) -> Vec<ObjectId> {
+        let set = self.id_set();
         design
             .objects()
             .iter()
             .map(|o| o.id)
-            .filter(|id| self.contains(*id))
+            .filter(|id| set.contains(id))
             .collect()
+    }
+
+    /// `true` if all of `ids` are selected.
+    pub fn has_all(&self, ids: &[ObjectId]) -> bool {
+        // A block of thousands of objects can be all selected (Ctrl+A).
+        let set = self.id_set();
+        ids.len() <= self.len() && ids.iter().all(|id| set.contains(id))
+    }
+
+    /// The selected ids as a set, for a test of many objects: with
+    /// thousands of selected objects, [`Selection::contains`] for each
+    /// object is slow.
+    pub fn id_set(&self) -> std::collections::HashSet<ObjectId> {
+        self.ids.iter().copied().collect()
     }
 }
 

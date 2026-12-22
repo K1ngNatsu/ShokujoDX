@@ -114,10 +114,19 @@ pub(super) fn parameters_window(ctx: &egui::Context, st: &mut AppState) {
     let values = s.parameter_values().unwrap_or_default();
     let mut open = true;
     let mut action = None;
+    let mut added = false;
     let id = egui::Id::new("Sketch Parameters");
     let rect = st.canvas_rect;
+    let state = st.doc.state_id();
     let Some(e) = st.sketch.as_mut() else { return };
     let ui_state = &mut e.params;
+    // The texts of the fields are of one state of the design: after an undo
+    // the fields show its values.
+    if ui_state.state != Some(state) {
+        ui_state.state = Some(state);
+        ui_state.names.clear();
+        ui_state.exprs.clear();
+    }
     crate::dock::docked(egui::Window::new(tr("Parameters")).id(id), ctx, id, rect)
         .open(&mut open)
         .resizable(false)
@@ -163,10 +172,8 @@ pub(super) fn parameters_window(ctx: &egui::Context, st: &mut AppState) {
                 );
                 let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 if (ui.button(tr("Add")).clicked() || enter) && !ui_state.new_name.trim().is_empty() {
-                    action = Some(ParamAction::Set(
-                        std::mem::take(&mut ui_state.new_name),
-                        std::mem::take(&mut ui_state.new_expr),
-                    ));
+                    added = true;
+                    action = Some(ParamAction::Set(ui_state.new_name.clone(), ui_state.new_expr.clone()));
                 }
                 ui.end_row();
             });
@@ -193,6 +200,14 @@ pub(super) fn parameters_window(ctx: &egui::Context, st: &mut AppState) {
     }
     if let Some(a) = action {
         st.param_action(a);
+        // A refused parameter keeps the typed text.
+        if added
+            && let Some(e) = &mut st.sketch
+            && e.params.error.is_none()
+        {
+            e.params.new_name.clear();
+            e.params.new_expr.clear();
+        }
     }
 }
 

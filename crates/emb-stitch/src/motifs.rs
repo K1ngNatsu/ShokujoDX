@@ -88,7 +88,7 @@ struct Walk {
 impl Walk {
     fn new(line: &Polyline) -> Walk {
         let mut pts = line.points.clone();
-        if line.closed && pts.len() > 2 && pts.first() != pts.last() {
+        if line.closed && pts.len() > 1 && pts.first() != pts.last() {
             pts.push(pts[0]);
         }
         pts.dedup();

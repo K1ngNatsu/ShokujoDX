@@ -44,7 +44,7 @@ pub fn write(path: &Path, bytes: impl AsRef<[u8]>) -> std::io::Result<()> {
     #[cfg(target_arch = "wasm32")]
     return crate::web::write_download(path, bytes.as_ref()).map_err(std::io::Error::other);
     #[cfg(not(target_arch = "wasm32"))]
-    std::fs::write(path, bytes)
+    emb_geom::file::write(path, bytes)
 }
 
 /// Asks with `dialog` for a folder for new files (see [`write`]). In the

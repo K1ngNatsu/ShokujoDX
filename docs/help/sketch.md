@@ -177,7 +177,7 @@ a vertical distance, else the distance along them. Right-click while the
 dimension waits to choose the kind yourself: Aligned, Horizontal or
 Vertical; for an arc Radius, Diameter or Arc Length.
 
-A **Centerline** (Draw panel; select lines first) is a construction line
+A **Centerline** (Format panel; select lines first) is a construction line
 with long and short dashes. A dimension from a point to a centerline is
 a diameter (⌀), as for a part that turns round the line. With Select, drag a dimension to move it; Reset Label
 Place (right click) puts it back.
@@ -210,7 +210,7 @@ the program refuses it and names the constraints.
 A parameter is a named value, for example `width = 80 mm`, or an
 expression of other parameters, for example `border = width / 20`.
 
-1. Click **Parameters** (Sketch tab, Dimension panel).
+1. Click **Parameters** (Sketch tab, Constrain panel).
 2. Type a name and a value or an expression, then click **Add**. Change an
    expression or a name in the list; ✕ removes a parameter that no value
    uses.
@@ -245,6 +245,9 @@ sketch and its objects at that size.
   then use Vector to Sketch.
 - A **DXF** drawing (Import Artwork, or drop the file on the window) opens
   as a new sketch in the middle of the hoop, in the units of the drawing.
+  The program reads lines, arcs, circles, polylines and points. If the
+  drawing has other parts (splines, ellipses, blocks), a message names
+  them.
 
 ## Colors and free motions
 
@@ -348,7 +351,7 @@ list what it removed. Undo brings them back.
 
 ## Automatic dimensions
 
-**Automatic Dimensions** (Dimension panel) adds what the selected curves
+**Automatic Dimensions** (Constrain panel) adds what the selected curves
 (or all curves) need: horizontal and vertical for lines that are almost
 so, then lengths, diameters, radii and angles, with the sizes of now. It
 adds nothing that repeats or conflicts. The place of the sketch stays
@@ -356,12 +359,12 @@ free: add a **Fix** to a point to place it.
 
 ## Center points
 
-Select points and click **Center Point** (Draw panel) to show them as a
+Select points and click **Center Point** (Format panel) to show them as a
 cross, for example the place of a hole.
 
 ## Relax mode
 
-**Relax Mode** (Dimension panel) is on or off. While it is on, a drag
+**Relax Mode** (Constrain panel) is on or off. While it is on, a drag
 changes the dimensions that hold the parts: they take the new sizes. The
 other constraints (horizontal, tangent and so on) stay.
 

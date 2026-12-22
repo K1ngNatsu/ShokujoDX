@@ -59,7 +59,8 @@ licenses, the guide and the sample designs. The program had no icon.
    desktop shows its icon. The build runs on Ubuntu 22.04, so the program
    runs on systems with glibc 2.35 or later. The `.deb` names the window
    system libraries as dependencies (the program loads them when the
-   window opens). The AppImage uses `appimagetool`.
+   window opens). The AppImage uses `appimagetool`. (Changed by ADR 0080:
+   the packages have no sample designs.)
 5. **The program opens files from outside.** `AppState::open_any` opens a
    file from the command line, from the file manager and from a drop on
    the window: artwork goes into the design, a picture becomes the

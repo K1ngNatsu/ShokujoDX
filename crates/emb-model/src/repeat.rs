@@ -181,4 +181,29 @@ mod tests {
         assert!((view[1].min.x - view[0].min.x - 30.0).abs() < 1e-9, "{view:?}");
         assert!((view[1].min.y - view[0].min.y).abs() < 1e-9);
     }
+
+    /// A large design with many copies: the ids and the moves were found by
+    /// a search of all objects for each copy.
+    #[test]
+    fn many_copies_are_fast() {
+        let mut d = Design::new("t");
+        d.add_thread("a", crate::Rgb(0, 0, 0));
+        for i in 0..500 {
+            let x = f64::from(i);
+            line(&mut d, Point::new(x, 0.0), Point::new(x, 5.0));
+        }
+        d.repeat = Some(RepeatSpec {
+            columns: 10,
+            rows: 10,
+            step_x: Point::new(500.0, 0.0),
+            step_y: Point::new(0.0, 10.0),
+            show: true,
+        });
+        let start = std::time::Instant::now();
+        let new = d.make_repeats();
+        assert_eq!(new.len(), 500 * 99);
+        assert!(start.elapsed().as_secs_f64() < 10.0, "{:?}", start.elapsed());
+        let ids: std::collections::BTreeSet<_> = d.objects().iter().map(|o| o.id).collect();
+        assert_eq!(ids.len(), 500 * 100);
+    }
 }

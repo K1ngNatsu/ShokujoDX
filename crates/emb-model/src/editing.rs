@@ -4,9 +4,9 @@
 //!   the other way. The start and end points change places. The direction
 //!   sets where a motif, a border or a stone run starts and which way it
 //!   points; a plain line still sews from the end that is nearer.
-//! - Swap sides: the two rails of a satin column change places, so the
+//! - Swap sides: the two rails of a satin column change places, and the
 //!   settings of each side (pull compensation, where the spacing is
-//!   measured) go to the other side.
+//!   measured) change with them: each side of the fabric keeps its own.
 //! - Close shape: open lines, vectors and stone runs get a segment from
 //!   their last point to their first point, a line or a curve.
 //! - Paste after: copies go just after an object in the sew order.
@@ -41,6 +41,8 @@ pub fn reverse_kind(kind: &mut ObjectKind) -> bool {
             if let Some(a) = &mut params.accordion {
                 a.points = a.points.iter().rev().map(|&(t, f)| (1.0 - t, f)).collect();
             }
+            // The stitches lean the same way on the fabric.
+            params.lean_deg = -params.lean_deg;
             true
         }
         ObjectKind::Bling(b) => match &mut b.layout {
@@ -105,6 +107,11 @@ impl Design {
                 *r = (r.1, r.0);
             }
             params.spacing_at = 1.0 - params.spacing_at;
+            // The lean and the band stay where they are on the fabric.
+            params.lean_deg = -params.lean_deg;
+            if let Some(b) = &mut params.band {
+                b.index = b.count.saturating_sub(1).saturating_sub(b.index);
+            }
             if let Some(b) = params.pull_b_mm {
                 params.pull_b_mm = Some(params.pull_compensation_mm);
                 params.pull_compensation_mm = b;

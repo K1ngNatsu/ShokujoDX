@@ -239,9 +239,17 @@ pub enum Expr {
     Call(String, Vec<Expr>),
 }
 
+/// The most bytes and parts (numbers, names and signs) of an expression, and the most
+/// brackets and signs in each other: the parser, the value and the drop go
+/// into the expression with the stack of the program.
+const MAX_TEXT: usize = 10_000;
+const MAX_TOKENS: usize = 500;
+const MAX_DEPTH: usize = 64;
+
 struct Parser {
     t: Vec<Token>,
     i: usize,
+    depth: usize,
 }
 
 impl Parser {
@@ -297,6 +305,16 @@ impl Parser {
     }
 
     fn unary(&mut self) -> Result<Expr, ExprError> {
+        self.depth += 1;
+        if self.depth > MAX_DEPTH {
+            return Err(self.syntax());
+        }
+        let r = self.unary_part();
+        self.depth -= 1;
+        r
+    }
+
+    fn unary_part(&mut self) -> Result<Expr, ExprError> {
         if self.op('-') {
             return Ok(Expr::Neg(Box::new(self.unary()?)));
         }
@@ -358,11 +376,17 @@ impl Parser {
 
 /// Parses `text`.
 pub fn parse(text: &str) -> Result<Expr, ExprError> {
+    if text.len() > MAX_TEXT {
+        return Err(ExprError::Syntax("…".into()));
+    }
     let t = tokens(text)?;
     if t.is_empty() {
         return Err(ExprError::Empty);
     }
-    let mut p = Parser { t, i: 0 };
+    if t.len() > MAX_TOKENS {
+        return Err(ExprError::Syntax("…".into()));
+    }
+    let mut p = Parser { t, i: 0, depth: 0 };
     let e = p.sum()?;
     if p.i < p.t.len() {
         return Err(p.syntax());
@@ -431,7 +455,7 @@ impl Expr {
                     }
                     '*' => Quantity {
                         value: a.value * b.value,
-                        length: a.length + b.length,
+                        length: a.length.saturating_add(b.length),
                     },
                     '/' => {
                         if b.value == 0.0 {
@@ -439,7 +463,7 @@ impl Expr {
                         }
                         Quantity {
                             value: a.value / b.value,
-                            length: a.length - b.length,
+                            length: a.length.saturating_sub(b.length),
                         }
                     }
                     _ => {
@@ -450,7 +474,7 @@ impl Expr {
                         }
                         Quantity {
                             value: emb_geom::math::pow(a.value, b.value),
-                            length: a.length * b.value as i32,
+                            length: a.length.saturating_mul(b.value as i32),
                         }
                     }
                 }
@@ -618,5 +642,18 @@ mod tests {
         assert!(!valid_name("2nd") && !valid_name("mm") && !valid_name("sqrt") && !valid_name("a b"));
         assert_eq!(rename("width/2 + widths + 3 in", "width", "w"), "w/2 + widths + 3 in");
         assert_eq!(rename("in + 2 in", "in", "x"), "x + 2 in");
+    }
+
+    /// A very long or deep text is an error, and not the end of the program.
+    #[test]
+    fn a_deep_expression_is_refused() {
+        for t in [
+            "-".repeat(1_000_000),
+            "(".repeat(100_000),
+            format!("1{}", "+1".repeat(100_000)),
+        ] {
+            assert!(parse(&t).is_err());
+        }
+        assert!(parse(&format!("1{}", "+1".repeat(100))).is_ok());
     }
 }

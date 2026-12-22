@@ -63,8 +63,8 @@ impl AppState {
         Some((q, run))
     }
 
-    /// The quote sheet of the open design (one page).
-    pub fn quote_sheet(&mut self) -> Option<emb_render::page::Page> {
+    /// The quote sheet of the open design .
+    pub fn quote_sheet(&mut self) -> Option<Vec<emb_render::page::Page>> {
         let (q, _) = self.current_quote()?;
         let plan = self.plan_view().plan.clone();
         let mut data = crate::output::sheet_data(self.doc.design(), &plan.stitches, self.catalogs(), Vec::new());
@@ -80,7 +80,7 @@ impl AppState {
 
     /// Asks for a file and writes the quote sheet (PDF) to it.
     fn save_quote_sheet(&mut self) {
-        let Some(page) = self.quote_sheet() else {
+        let Some(pages) = self.quote_sheet() else {
             return;
         };
         let name = format!("{} quote.pdf", self.doc.design().name);
@@ -94,7 +94,7 @@ impl AppState {
             return;
         };
         let title = format!("{} quote", self.doc.design().name);
-        match crate::dialog::write(&p, emb_render::pdf::write(&[page], &title)) {
+        match crate::dialog::write(&p, emb_render::pdf::write(&pages, &title)) {
             Ok(()) => self.message = fill("Wrote the quote sheet to {}", &[&p.display()]),
             Err(e) => {
                 self.notice = Some(crate::file::Notice {
@@ -536,8 +536,8 @@ mod tests {
         assert!(e.st.current_quote().is_none(), "no stitches");
         let mut h = Harness::new();
         with_prices(&mut h);
-        let page = h.st.quote_sheet().unwrap();
-        assert!(!emb_render::pdf::write(&[page], "q").is_empty());
+        let pages = h.st.quote_sheet().unwrap();
+        assert!(!emb_render::pdf::write(&pages, "q").is_empty());
         // Drawing the window does not change an order with a list that is gone.
         h.st.set_order(OrderInfo {
             price_list: "Caps".into(),

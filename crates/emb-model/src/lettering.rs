@@ -194,7 +194,7 @@ pub enum LetterConnection {
 /// The gap above which letters get a trim, in mm (the default).
 pub const TRIM_OVER_MM: f64 = 1.0;
 
-/// One letter: its text (one character) and its parts, in sew order.
+/// One letter: its text (one character, or a cluster: a ligature, or a letter with its marks; ADR 0114) and its parts, in sew order.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Letter {
     pub text: String,
@@ -906,6 +906,10 @@ impl Lettering {
         self.placement = Transform::scale(1.0 / s, 1.0 / s).then(self.placement);
         self.height_mm *= s;
         self.letter_spacing_mm *= s;
+        if let Some(u) = &mut self.underline {
+            u.gap_mm *= s;
+            u.thickness_mm *= s;
+        }
         for e in &mut self.edits {
             e.kern_mm *= s;
             e.offset = e.offset * s;
@@ -1374,5 +1378,15 @@ cd",
         };
         assert_eq!(arc.keep_middle(Point::ZERO), None);
         assert_eq!(arc.placement, wide.placement);
+    }
+
+    #[test]
+    fn the_underline_scales_with_the_height() {
+        let mut l = Lettering::new("AB", FontRef::new("", ""), 20.0, Point::ZERO);
+        l.underline = Some(Underline::for_height(20.0)); // 2.0 mm thick
+        l.placement = l.placement.then(Transform::scale(2.0, 2.0));
+        l.scale_into_height();
+        assert!((l.height_mm - 40.0).abs() < 1e-9);
+        assert!((l.underline.unwrap().thickness_mm - 4.0).abs() < 1e-9);
     }
 }

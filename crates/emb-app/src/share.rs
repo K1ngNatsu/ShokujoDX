@@ -221,6 +221,8 @@ pub fn unzip(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
 /// The backdrop picture that another program edits.
 #[derive(Debug, Clone)]
 pub struct OutsideEdit {
+    /// The tab of the backdrop.
+    doc_id: u64,
     pub path: PathBuf,
     modified: Option<SystemTime>,
     checked: Instant,
@@ -255,12 +257,13 @@ impl AppState {
             .unwrap_or_else(|| "backdrop".into());
         let path = dir.join(format!("{stem} (edit).{}", picture_ext(&b.data)));
         let r = std::fs::create_dir_all(&dir)
-            .and_then(|_| std::fs::write(&path, b.data.as_slice()))
+            .and_then(|_| emb_geom::file::write(&path, b.data.as_slice()))
             .and_then(|_| open_with_system(&path));
         match r {
             Ok(()) => {
                 let modified = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
                 self.outside_edit = Some(OutsideEdit {
+                    doc_id: self.doc_id,
                     path: path.clone(),
                     modified,
                     checked: Instant::now(),
@@ -284,6 +287,11 @@ impl AppState {
     /// checked, so the window keeps checking.
     pub fn poll_outside_edit(&mut self) -> bool {
         let Some(e) = &self.outside_edit else { return false };
+        // The picture goes in its own tab: it waits while another one is in
+        // front.
+        if e.doc_id != self.doc_id {
+            return true;
+        }
         if self.doc.design().backdrop.is_none() {
             self.outside_edit = None;
             return false;
@@ -397,7 +405,7 @@ impl AppState {
             })
             .unwrap_or_else(std::env::temp_dir);
         let path = dir.join(format!("{stem} (email).zip"));
-        if let Err(e) = std::fs::write(&path, zip(&files)) {
+        if let Err(e) = emb_geom::file::write(&path, zip(&files)) {
             self.notice = Some(Notice {
                 title: "Cannot write the zip file".into(),
                 lines: vec![path.display().to_string(), e.to_string()],

@@ -5,7 +5,7 @@
 use emb_geom::{BBox, Point, text};
 use emb_model::Rgb;
 
-use crate::page::{Fit, Op, Page, Paper, wrap};
+use crate::page::{Fit, Flow, Op, Page, Paper, wrap};
 use crate::{Segment, SegmentKind};
 
 const MARGIN_MM: f64 = 15.0;
@@ -54,8 +54,8 @@ pub struct HoopingSheet {
     pub positions: bool,
 }
 
-/// The hooping sheet as one page.
-pub fn overview(s: &HoopingSheet, paper: Paper) -> Page {
+/// The hooping sheet: one page, and more pages for many hoopings.
+pub fn overview(s: &HoopingSheet, paper: Paper) -> Vec<Page> {
     let mut page = Page::new(paper);
     let w = page.width_mm;
     let mut y = MARGIN_MM + 5.0;
@@ -110,11 +110,21 @@ pub fn overview(s: &HoopingSheet, paper: Paper) -> Page {
             });
         }
     }
-    y = area.max.y + 8.0;
+    let head = |p: &mut Page| {
+        p.text(
+            MARGIN_MM,
+            MARGIN_MM + 5.0,
+            12.0,
+            true,
+            text::fill("Hoopings: {}", &[&s.name]),
+        );
+        MARGIN_MM + 14.0
+    };
+    let mut f = Flow::new(Vec::new(), page, area.max.y + 8.0, MARGIN_MM, paper, &head);
 
     // The table.
-    page.text(MARGIN_MM, y, 11.0, true, text::tr("Sew in this order"));
-    y += 6.0;
+    let y = f.line(6.0);
+    f.page.text(MARGIN_MM, y, 11.0, true, text::tr("Sew in this order"));
     for (k, r) in s.rows.iter().enumerate() {
         let marks = match (r.marks_first, r.marks_last) {
             (true, true) => text::tr("marks first and last"),
@@ -122,9 +132,11 @@ pub fn overview(s: &HoopingSheet, paper: Paper) -> Page {
             (false, true) => text::tr("marks last"),
             (false, false) => text::tr("no marks"),
         };
-        page.text(MARGIN_MM, y, 9.0, true, format!("{}.", k + 1));
-        page.text(MARGIN_MM + 7.0, y, 9.0, false, r.files.clone());
-        y += 4.5;
+        // The two lines of a hooping stay together.
+        f.room(4.5);
+        let y = f.line(4.5);
+        f.page.text(MARGIN_MM, y, 9.0, true, format!("{}.", k + 1));
+        f.page.text(MARGIN_MM + 7.0, y, 9.0, false, r.files.clone());
         let place = match r.position {
             Some(p) => text::fill("hoop position {}", &[&(p + 1)]),
             None => {
@@ -135,7 +147,8 @@ pub fn overview(s: &HoopingSheet, paper: Paper) -> Page {
                 )
             }
         };
-        page.gray_text(MARGIN_MM + 7.0, y, 8.0, {
+        let y = f.line(6.0);
+        f.page.gray_text(MARGIN_MM + 7.0, y, 8.0, {
             let hoop = if r.turned {
                 text::tr("turned (top of the design to the right on the machine)")
             } else {
@@ -146,13 +159,13 @@ pub fn overview(s: &HoopingSheet, paper: Paper) -> Page {
                 &[&r.stitches, &r.colors, &hoop, &place, &marks],
             )
         });
-        y += 6.0;
     }
 
     // What to do.
-    y += 2.0;
-    page.text(MARGIN_MM, y, 11.0, true, text::tr("How to sew"));
-    y += 5.5;
+    f.y += 2.0;
+    f.room(10.0);
+    let y = f.line(5.5);
+    f.page.text(MARGIN_MM, y, 11.0, true, text::tr("How to sew"));
     let positions = [
         text::tr("Hoop the fabric once, in the multi-position hoop, as the picture shows."),
         text::tr("Put the hoop on the machine in position 1 and sew file 1."),
@@ -191,22 +204,23 @@ pub fn overview(s: &HoopingSheet, paper: Paper) -> Page {
             } else {
                 format!("    {line}")
             };
-            page.text(MARGIN_MM, y, 8.5, false, text);
-            y += 4.2;
+            let y = f.line(4.2);
+            f.page.text(MARGIN_MM, y, 8.5, false, text);
         }
     }
     if !s.warnings.is_empty() {
-        y += 3.0;
-        page.text(MARGIN_MM, y, 11.0, true, text::tr("Warnings"));
-        y += 5.5;
+        f.y += 3.0;
+        f.room(5.5);
+        let y = f.line(5.5);
+        f.page.text(MARGIN_MM, y, 11.0, true, text::tr("Warnings"));
         for warning in &s.warnings {
             for line in wrap(warning, 105) {
-                page.gray_text(MARGIN_MM, y, 8.0, line);
-                y += 4.0;
+                let y = f.line(4.0);
+                f.page.gray_text(MARGIN_MM, y, 8.0, line);
             }
         }
     }
-    page
+    f.done()
 }
 
 #[cfg(test)]
@@ -239,7 +253,7 @@ mod tests {
             warnings: vec!["A warning".into()],
             ..Default::default()
         };
-        let p = overview(&s, Paper::A4);
+        let p = overview(&s, Paper::A4).remove(0);
         let frames = p.ops.iter().filter(|o| matches!(o, Op::Rect { .. })).count();
         assert_eq!(frames, 2);
         let texts: Vec<&str> = p
@@ -268,5 +282,20 @@ mod tests {
             Op::Text { at, .. } => at.y < p.height_mm,
             _ => true,
         }));
+    }
+
+    #[test]
+    fn twelve_hoopings_stay_on_the_page() {
+        let s = HoopingSheet {
+            rows: vec![HoopingRow::default(); 12],
+            ..Default::default()
+        };
+        let pages = overview(&s, Paper::A4);
+        assert_eq!(pages.len(), 2);
+        for (p, op) in pages.iter().flat_map(|p| p.ops.iter().map(move |o| (p, o))) {
+            if let Op::Text { at, text, .. } = op {
+                assert!(at.y <= p.height_mm, "{text:?} at {} mm", at.y);
+            }
+        }
     }
 }

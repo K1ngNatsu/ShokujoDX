@@ -407,6 +407,46 @@ fn draw_chart(page: &mut Page, colors: &[ChartColor], e: Extent, cols: (i32, i32
     }
 }
 
+/// The places of the columns of the key.
+const KEY_X: [f64; 6] = [0.0, 9.0, 17.0, 95.0, 115.0, 135.0];
+
+/// The heading of the key at `y`, and the names of its columns under it.
+fn key_head(p: &mut Page, y: f64) {
+    p.text(MARGIN_MM, y, 9.0, true, text::tr("Key"));
+    let heads = [
+        "",
+        "",
+        text::tr("Thread"),
+        text::tr("Full"),
+        text::tr("Partial"),
+        text::tr("Lines"),
+    ];
+    for (dx, h) in KEY_X.iter().zip(heads) {
+        p.gray_text(MARGIN_MM + dx, y + 5.0, 8.0, h);
+    }
+}
+
+/// The line of color `k` in the key: its symbol, thread and counts.
+fn key_line(p: &mut Page, k: usize, c: &ChartColor, n: &[usize; 4], y: f64) {
+    let x = KEY_X.map(|dx| MARGIN_MM + dx);
+    let top = Point::new(x[0], y - 3.8);
+    draw_cell(p, Part::Full, k, c.color, top, 4.5);
+    p.ops.push(Op::Rect {
+        rect: BBox::new(top, Point::new(top.x + 4.5, top.y + 4.5)),
+        fill: None,
+        stroke: Some((0.1, Rgb(120, 120, 120))),
+    });
+    p.ops.push(Op::Rect {
+        rect: BBox::new(Point::new(x[1], y - 3.8), Point::new(x[1] + 6.0, y + 0.7)),
+        fill: Some(c.color),
+        stroke: Some((0.1, Rgb(120, 120, 120))),
+    });
+    p.text(x[2], y, 8.5, false, c.name.clone());
+    p.text(x[3], y, 8.5, false, n[0].to_string());
+    p.text(x[4], y, 8.5, false, (n[1] + n[2] + n[3]).to_string());
+    p.text(x[5], y, 8.5, false, c.lines.len().to_string());
+}
+
 /// The chart pages (see the module notes). No pages for no cells.
 pub fn chart(colors: &[ChartColor], spec: &ChartSpec) -> Vec<Page> {
     let Some(e) = Extent::of(colors) else { return Vec::new() };
@@ -459,43 +499,37 @@ pub fn chart(colors: &[ChartColor], spec: &ChartSpec) -> Vec<Page> {
         );
     }
     y += 9.0;
-    // The key.
-    first.text(x, y, 9.0, true, text::tr("Key"));
-    let cols_x = [x, x + 9.0, x + 17.0, x + 95.0, x + 115.0, x + 135.0];
+    // The key: its colors that have no place on this page are on the next
+    // pages. A picture of 60 mm stays under the key of the first page.
+    let last = |foot: f64| ph - MARGIN_MM - foot;
+    key_head(&mut first, y);
     y += 5.0;
-    let heads = [
-        "",
-        "",
-        text::tr("Thread"),
-        text::tr("Full"),
-        text::tr("Partial"),
-        text::tr("Lines"),
-    ];
-    for (i, h) in heads.iter().enumerate() {
-        first.gray_text(cols_x[i], y, 8.0, *h);
-    }
-    for (k, (c, n)) in colors.iter().zip(&all).enumerate() {
-        if y > ph - MARGIN_MM - 60.0 {
-            first.gray_text(x, y + 5.0, 8.0, text::tr("More colors: see the chart pages."));
-            break;
-        }
+    let mut key = colors.iter().zip(&all).enumerate().peekable();
+    while let Some((k, (c, n))) = key.next_if(|_| y <= last(60.0)) {
         y += 5.5;
-        let top = Point::new(cols_x[0], y - 3.8);
-        draw_cell(&mut first, Part::Full, k, c.color, top, 4.5);
-        first.ops.push(Op::Rect {
-            rect: BBox::new(top, Point::new(top.x + 4.5, top.y + 4.5)),
-            fill: None,
-            stroke: Some((0.1, Rgb(120, 120, 120))),
-        });
-        first.ops.push(Op::Rect {
-            rect: BBox::new(Point::new(cols_x[1], y - 3.8), Point::new(cols_x[1] + 6.0, y + 0.7)),
-            fill: Some(c.color),
-            stroke: Some((0.1, Rgb(120, 120, 120))),
-        });
-        first.text(cols_x[2], y, 8.5, false, c.name.clone());
-        first.text(cols_x[3], y, 8.5, false, n[0].to_string());
-        first.text(cols_x[4], y, 8.5, false, (n[1] + n[2] + n[3]).to_string());
-        first.text(cols_x[5], y, 8.5, false, c.lines.len().to_string());
+        key_line(&mut first, k, c, n, y);
+    }
+    let mut key_pages = Vec::new();
+    if key.peek().is_some() {
+        first.gray_text(x, y + 5.0, 8.0, text::tr("More colors: see the next page."));
+    }
+    while key.peek().is_some() {
+        let mut p = Page::new(spec.paper);
+        p.text(
+            x,
+            MARGIN_MM + 6.0,
+            12.0,
+            true,
+            format!("{} — cross-stitch chart", spec.title),
+        );
+        let mut y = MARGIN_MM + 15.0;
+        key_head(&mut p, y);
+        y += 5.0;
+        while let Some((k, (c, n))) = key.next_if(|_| y <= last(6.0)) {
+            y += 5.5;
+            key_line(&mut p, k, c, n, y);
+        }
+        key_pages.push(p);
     }
     y += 10.0;
     // The whole chart, small.
@@ -564,6 +598,7 @@ pub fn chart(colors: &[ChartColor], spec: &ChartSpec) -> Vec<Page> {
         });
     }
     let mut pages = vec![first];
+    pages.extend(key_pages);
     // The chart pages.
     let per_col = ((pw - 2.0 * MARGIN_MM - LABEL_MM) / CELL_MM).floor().max(1.0) as i32;
     let per_row = ((ph - 2.0 * MARGIN_MM - HEADER_MM - LABEL_MM) / CELL_MM)
@@ -743,5 +778,34 @@ mod tests {
         let (a, b) = clip(Point::new(-5.0, 5.0), Point::new(5.0, 5.0), r).unwrap();
         assert_eq!((a, b), (Point::new(0.0, 5.0), Point::new(5.0, 5.0)));
         assert!(clip(Point::new(-5.0, 15.0), Point::new(5.0, 15.0), r).is_none());
+    }
+
+    #[test]
+    fn each_color_is_in_the_key() {
+        let colors: Vec<ChartColor> = (0..40)
+            .map(|k| ChartColor {
+                name: format!("Thread {k}"),
+                color: Rgb(k as u8, 0, 0),
+                cells: vec![Cell {
+                    row: 0,
+                    col: k,
+                    part: Part::Full,
+                }],
+                lines: Vec::new(),
+            })
+            .collect();
+        let spec = ChartSpec {
+            title: "A".into(),
+            paper: Paper::A4,
+            cell_mm: 2.0,
+        };
+        let pages = chart(&colors, &spec);
+        for c in &colors {
+            let found = pages
+                .iter()
+                .flat_map(|p| &p.ops)
+                .any(|op| matches!(op, Op::Text { text, .. } if *text == c.name));
+            assert!(found, "{} has no key", c.name);
+        }
     }
 }

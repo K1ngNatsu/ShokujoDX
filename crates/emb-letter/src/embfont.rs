@@ -300,8 +300,12 @@ impl EmbFont {
         self.letters.keys().any(|c| crate::layout::is_cjk(*c))
     }
 
+    /// Writes the font file. A font that the program cannot open again is
+    /// not written, so the file that is there stays (the review of
+    /// 2026-12-21: a letter far from the baseline lost its alphabet).
     pub fn save(&self, path: &std::path::Path) -> Result<(), String> {
-        std::fs::write(path, self.to_json()).map_err(|e| format!("{}: {e}", path.display()))
+        self.validate()?;
+        emb_geom::file::write(path, self.to_json()).map_err(|e| format!("{}: {e}", path.display()))
     }
 
     /// A font of letters made by another program (a font of Ink/Stitch, ADR

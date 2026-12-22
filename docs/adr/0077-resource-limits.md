@@ -97,7 +97,8 @@ We also found these causes of a stop that are not the amount of memory:
 The background threads were already one at a time for each kind of work
 (the wizard preview, the export queue, the library scan, the font scan,
 the start page pictures). The program uses no thread pool, so the number
-of threads does not grow with the cores of the computer.
+of threads does not grow with the cores of the computer. (Changed by ADR
+0126: the workers of the tiles use all processors but two, 12 at most.)
 
 ## Consequences
 

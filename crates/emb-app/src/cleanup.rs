@@ -31,6 +31,8 @@ pub struct CleanupDialog {
     key: MergeKey,
     /// The last settings applied to the design.
     applied: Option<Cleanup>,
+    /// The nodes before, and after with the settings `applied`.
+    counts: Option<(usize, usize)>,
 }
 
 fn can_clean(k: &ObjectKind) -> bool {
@@ -117,6 +119,7 @@ impl AppState {
             originals,
             key: MergeKey::new(format!("cleanup-{}", self.drag_counter)),
             applied: None,
+            counts: None,
         });
     }
 
@@ -125,10 +128,18 @@ impl AppState {
         if d.applied == Some(d.settings) {
             return;
         }
-        let (originals, s) = (d.originals.clone(), d.settings);
+        let s = d.settings;
+        // One time for each change of the settings, not in each frame.
+        let made: Vec<ObjectKind> = (d.originals.iter())
+            .map(|o| clean_kind(&o.kind, &s).unwrap_or_else(|| o.kind.clone()))
+            .collect();
+        d.counts = Some((
+            nodes(d.originals.iter().map(|o| o.kind.clone())),
+            nodes(made.iter().cloned()),
+        ));
+        let originals = &d.originals;
         self.doc.edit_merged(tr("Clean Up"), d.key.clone(), |dd| {
-            for o in &originals {
-                let k = clean_kind(&o.kind, &s).unwrap_or_else(|| o.kind.clone());
+            for (o, k) in originals.iter().zip(made) {
                 if let Some(obj) = dd.object_mut(o.id) {
                     obj.kind = k;
                 }
@@ -144,8 +155,7 @@ impl AppState {
             self.preview_cleanup(&mut d);
             self.doc.end_merge();
         } else if d.applied.is_some() {
-            self.doc.end_merge();
-            self.undo();
+            self.take_back_preview(&d.key);
         }
     }
 }
@@ -192,12 +202,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         ui.checkbox(&mut s.tiny, tr("Remove tiny parts")).on_hover_text(tr(
             "Lines shorter than the detail size, and areas and holes smaller than its square, go.",
         ));
-        let before = nodes(d.originals.iter().map(|o| o.kind.clone()));
-        let after = nodes(
-            d.originals
-                .iter()
-                .map(|o| clean_kind(&o.kind, &d.settings).unwrap_or_else(|| o.kind.clone())),
-        );
+        let (before, after) = d.counts.unwrap_or_default();
         ui.label(crate::i18n::fill("Nodes: {} → {}", &[&before, &after]));
         ui.weak(tr("Satin columns, appliqué and lettering do not change."));
         ui.separator();
@@ -305,5 +310,18 @@ mod tests {
         h.st.preview_cleanup(&mut d);
         h.st.close_cleanup(d, false);
         assert_eq!(h.st.doc.design().object(ids[0]).unwrap().kind, line);
+    }
+
+    #[test]
+    fn cancel_takes_back_only_the_clean_up() {
+        let mut h = Harness::empty();
+        let a = crate::test_util::rect_at(&mut h, 0.0);
+        h.st.selection.set(a);
+        h.st.open_cleanup();
+        let mut d = h.st.cleanup_dialog.take().expect("open");
+        h.st.preview_cleanup(&mut d);
+        let b = crate::test_util::rect_at(&mut h, 40.0);
+        h.st.close_cleanup(d, false);
+        assert!(h.st.doc.design().object(b).is_some());
     }
 }

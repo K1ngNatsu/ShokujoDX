@@ -21,7 +21,17 @@ use emb_stitch::{PlanOptions, StitchCache, StitchPlan, build_plan};
 #[derive(Debug)]
 pub enum Input {
     Design(Box<Design>),
-    Stitches(StitchDesign),
+    /// The stitches of a machine file, and the needle of each color block
+    /// (TBF and U01 files; else empty).
+    Stitches(StitchDesign, Vec<u8>),
+}
+
+/// The design of a machine file, with its needles as pins (as the program
+/// opens it, ADR 0063).
+pub(crate) fn design_of_file(s: &StitchDesign, needles: &[u8], name: &str) -> Design {
+    let mut d = emb_model::design_from_stitches(s, name);
+    d.pin_block_needles(needles);
+    d
 }
 
 fn extension(path: &Path) -> String {
@@ -55,7 +65,7 @@ pub fn read_input(path: &Path) -> Result<Input, String> {
             Ok(Input::Design(Box::new(import.to_design(&stem(path)))))
         }
         e if emb_formats::READ_EXTENSIONS.contains(&e) => emb_library::read_machine_file(path)
-            .map(Input::Stitches)
+            .map(|s| Input::Stitches(s, emb_formats::read_needles(e, &bytes)))
             .map_err(|e| format!("{}: {e}", path.display())),
         _ => Err(format!(
             "{}: unknown input type (use .embproj, .svg or .{})",
@@ -79,7 +89,9 @@ pub fn set_fabric(input: &mut Input, id: &str) -> Result<(), String> {
             d.set_fabric(&catalog, Some(id), true);
             Ok(())
         }
-        Input::Stitches(_) => Err("--fabric needs a project or SVG file: a machine file has no stitch settings".into()),
+        Input::Stitches(..) => {
+            Err("--fabric needs a project or SVG file: a machine file has no stitch settings".into())
+        }
     }
 }
 
@@ -107,10 +119,14 @@ pub fn fabric_list() -> String {
 pub fn plan_options(design: &Design, machine: Option<&str>) -> Result<PlanOptions, String> {
     let catalog = MachineCatalog::builtin();
     match machine.or(design.machine.as_deref()) {
-        Some(id) => catalog
-            .get(id)
-            .map(PlanOptions::for_machine)
-            .ok_or_else(|| format!("unknown machine {id:?}")),
+        Some(id) => catalog.get(id).map(PlanOptions::for_machine).ok_or_else(|| {
+            let own = if id.starts_with("my_") {
+                ": it is one of My Machines, which only the program knows (give --machine)"
+            } else {
+                ""
+            };
+            format!("unknown machine {id:?}{own}")
+        }),
         None => Ok(PlanOptions::default()),
     }
 }
@@ -127,7 +143,7 @@ pub fn stitches(input: &Input, machine: Option<&str>) -> Result<(StitchDesign, V
             let warnings = p.warnings.iter().map(|w| w.message.clone()).collect();
             Ok((p.stitches, warnings))
         }
-        Input::Stitches(s) => Ok((s.clone(), Vec::new())),
+        Input::Stitches(s, _) => Ok((s.clone(), Vec::new())),
     }
 }
 
@@ -135,14 +151,14 @@ pub fn stitches(input: &Input, machine: Option<&str>) -> Result<(StitchDesign, V
 /// (`emb_formats::WRITE_EXTENSIONS`). `.json` writes the stitch list as JSON,
 /// for checks in other tools; `.svg` writes the design picture.
 pub fn write_output(s: &StitchDesign, path: &Path) -> Result<(), String> {
-    write_output_for(s, path, None)
+    write_output_with(s, path, None, None)
 }
 
 /// The stitches of a machine file, or the records of the stitch objects
 /// of a design (ADR 0172), for the check and the fix of a machine file.
 pub fn file_stitches(input: &Input) -> Result<StitchDesign, String> {
     match input {
-        Input::Stitches(s) => Ok(s.clone()),
+        Input::Stitches(s, _) => Ok(s.clone()),
         Input::Design(d) => {
             let ids: Vec<emb_model::ObjectId> = d
                 .objects()
@@ -165,7 +181,7 @@ pub fn file_stitches(input: &Input) -> Result<StitchDesign, String> {
 pub fn file_check_options(input: &Input, machine: Option<&str>) -> Result<emb_stitch::PlanOptions, String> {
     match input {
         Input::Design(d) => Ok(plan_options(d, machine)?.for_design(d)),
-        Input::Stitches(_) => plan_options(&Design::new(""), machine),
+        Input::Stitches(..) => plan_options(&Design::new(""), machine),
     }
 }
 
@@ -271,18 +287,31 @@ pub fn check_report(c: &emb_art::file_check::FileCheck) -> String {
 }
 
 /// As [`write_output`], with the encoding settings of the machine (the trim
-/// code of DST and TAP files, and the needles of a multi-needle machine
-/// with no pins).
-pub fn write_output_for(
-    s: &StitchDesign,
-    path: &Path,
-    machine: Option<&emb_model::MachineProfile>,
-) -> Result<(), String> {
-    let needles = machine.and_then(|m| emb_model::needles::plan_for(&emb_model::Design::new(""), s, m, None));
-    write_output_with(s, path, machine, needles.as_ref())
+/// code of DST and TAP files) and the needles of `input`, whose stitches `s`
+/// are: the pins of a design, or the needles that a TBF or U01 file has.
+/// `machine`: an id of the built-in machines, else the machine of the design.
+pub fn write_output_for(input: &Input, s: &StitchDesign, path: &Path, machine: Option<&str>) -> Result<(), String> {
+    use emb_model::needles;
+    let id = machine.or(match input {
+        Input::Design(d) => d.machine.as_deref(),
+        Input::Stitches(..) => None,
+    });
+    let catalog = MachineCatalog::builtin();
+    let machine = id.and_then(|m| catalog.get(m));
+    let plan = |d: &Design| machine.and_then(|m| needles::plan_for(d, s, m, None));
+    let plan = match input {
+        Input::Design(d) => plan(d),
+        Input::Stitches(file, n) => needles::needles_of_file(file, n, s)
+            .and_then(|blocks| {
+                let count = machine.and_then(|m| emb_model::NeedleSetup::count_for(None, m));
+                emb_model::NeedlePlan::of_blocks(blocks, count)
+            })
+            .or_else(|| plan(&Design::new(""))),
+    };
+    write_output_with(s, path, machine, plan.as_ref())
 }
 
-/// As [`write_output_for`], with a needle plan (ADR 0063).
+/// As [`write_output`], with a machine and a needle plan (ADR 0063).
 pub fn write_output_with(
     s: &StitchDesign,
     path: &Path,
@@ -430,7 +459,7 @@ pub fn quote(
     let catalog = MachineCatalog::builtin();
     let id = machine.or(match input {
         Input::Design(d) => d.machine.as_deref(),
-        Input::Stitches(_) => None,
+        Input::Stitches(..) => None,
     });
     let run = id.and_then(|id| catalog.get(id)).map(|m| {
         let mut t = m.sew_times();
@@ -439,7 +468,7 @@ pub fn quote(
         }
         let changes = match input {
             Input::Design(d) => emb_model::needles::plan_for(d, &s, m, None).map_or(0, |p| p.changes.len()),
-            Input::Stitches(_) => 0,
+            Input::Stitches(..) => 0,
         };
         run_time(&t, t.minutes_of(&s, changes), q.quantity)
     });
@@ -523,7 +552,7 @@ pub fn run_script(
 ) -> Result<emb_script::Outcome, String> {
     let mut design = match input {
         Input::Design(d) => *d,
-        Input::Stitches(s) => emb_model::design_from_stitches(&s, name),
+        Input::Stitches(s, n) => design_of_file(&s, &n, name),
     };
     if let Some(m) = machine {
         design.machine = Some(m.to_string());
@@ -610,8 +639,20 @@ pub fn output(
 ) -> Result<(Vec<std::path::PathBuf>, emb_render::sheet::SheetData), String> {
     use emb_render::sheet;
     let name = stem(input);
+    let source = std::fs::canonicalize(input).ok();
+    // The input stays as it is: only a project with no change can be there.
+    let free = |p: &Path| -> Result<(), String> {
+        if source.is_some() && std::fs::canonicalize(p).ok() == source {
+            return Err(format!(
+                "{}: the output would write over the input (use another folder)",
+                p.display()
+            ));
+        }
+        Ok(())
+    };
+    let changes = o.fabric.is_some() || machine.is_some();
     let mut input = match read_input(input)? {
-        Input::Stitches(s) => Input::Design(Box::new(emb_model::design_from_stitches(&s, &name))),
+        Input::Stitches(s, n) => Input::Design(Box::new(design_of_file(&s, &n, &name))),
         i => i,
     };
     if let Some(f) = &o.fabric {
@@ -638,10 +679,14 @@ pub fn output(
     let needles = profile.and_then(|m| emb_model::needles::plan_for(&design, &p.stitches, m, None));
     for ext in formats.iter().filter(|_| p.stitches.stitch_count() > 0) {
         let path = dir.join(format!("{name}.{ext}"));
+        free(&path)?;
         write_output_with(&p.stitches, &path, profile, needles.as_ref())?;
         files.push(path);
     }
     let proj = dir.join(format!("{name}.{}", project::FILE_EXTENSION));
+    if changes {
+        free(&proj)?;
+    }
     project::save(&design, &proj).map_err(|e| e.to_string())?;
     files.push(proj);
 
@@ -701,6 +746,7 @@ pub fn output(
         .collect();
     data.barcode = (o.barcode != emb_render::barcode::BarcodeKind::None).then(|| (o.barcode, data.barcode_text(&name)));
     let mut write = |path: std::path::PathBuf, bytes: Vec<u8>| -> Result<(), String> {
+        free(&path)?;
         std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         files.push(path);
         Ok(())
@@ -720,7 +766,7 @@ pub fn output(
         data.set_picture(&e, &picture_look(&design, false));
         write(
             dir.join(format!("{name} approval.pdf")),
-            emb_render::pdf::write(&[sheet::approval(&data, o.paper)], &design.name),
+            emb_render::pdf::write(&sheet::approval(&data, o.paper), &design.name),
         )?;
     }
     if o.picture {

@@ -263,8 +263,13 @@ impl<'a> Expander<'a> {
     }
 }
 
+/// The most bytes of one stream (one for each stitch): a damaged file of
+/// under 1 KB can say that it has gigabytes.
+const MAX_STREAM: usize = 5_000_000;
+
 /// Decompresses one stream to at most about `size` bytes (`expand`).
 pub fn expand(data: &[u8], size: usize) -> Vec<u8> {
+    let size = size.min(MAX_STREAM);
     let mut e = Expander {
         data,
         pos: 0,
@@ -388,5 +393,17 @@ mod tests {
         assert_eq!(d.threads[0].name, "Red");
         assert_eq!(d.threads[1].name, "Blue");
         assert!(read(&[0; 10]).is_err());
+    }
+
+    #[test]
+    fn a_small_stream_does_not_expand_without_limit() {
+        // Two blocks of 65,535 tokens with 0-bit codes: value 128, then 511
+        // (258 bytes at distance 1), then padding.
+        let data = [
+            0xff, 0xff, 0x00, 0x00, 0x08, 0x00, 0x03, 0xff, 0xfc, 0x00, 0x00, 0x7f, 0xc0, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00,
+        ];
+        let out = expand(&data, 100_000_000);
+        assert!(out.len() < 10_000_000, "{}", out.len()); // today 16973567
     }
 }

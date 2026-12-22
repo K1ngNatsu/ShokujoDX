@@ -119,9 +119,8 @@ fn looks_like_ai_script(ps: &[u8]) -> bool {
 
 /// The script part of an AI file: after the setup, to the trailer.
 fn ai_script(ps: &[u8]) -> &[u8] {
-    let start = find(ps, b"%%EndSetup")
-        .or_else(|| find(ps, b"%%EndProlog"))
-        .map_or(0, |i| i + 10);
+    let after = |mark: &[u8]| find(ps, mark).map(|i| i + mark.len());
+    let start = after(b"%%EndSetup").or_else(|| after(b"%%EndProlog")).unwrap_or(0);
     let rest = &ps[start..];
     let end = [b"%%PageTrailer".as_slice(), b"%%Trailer"]
         .iter()

@@ -412,8 +412,33 @@ impl Sketch {
         let Some((_, to, by)) = best else {
             return no("The extension of this curve meets no other curve.");
         };
-        self.set_point(end_point, to);
-        self.drop_place(end_point);
+        let end_point = if self.is_origin(end_point) {
+            // The origin stays in its place: the curve gets an end of its
+            // own (ADR 0097).
+            let q = self.add_point(to);
+            let own = |p: PointId| if p == end_point { q } else { p };
+            let g = match curve.geometry {
+                Geometry::Line { a, b } => Geometry::Line { a: own(a), b: own(b) },
+                Geometry::Arc {
+                    center,
+                    start,
+                    end,
+                    radius,
+                } => Geometry::Arc {
+                    center,
+                    start: own(start),
+                    end: own(end),
+                    radius,
+                },
+                g => g,
+            };
+            self.set_geometry(id, g);
+            q
+        } else {
+            self.set_point(end_point, to);
+            self.drop_place(end_point);
+            end_point
+        };
         if curve.is_line() {
             self.drop_length(id);
         }
@@ -530,23 +555,22 @@ impl Sketch {
                 _ => Geometry::Line { a: other, b: q },
             };
             self.set_geometry(line, g);
-            // A length of the line becomes the distance to the corner.
-            let mut lengths = Vec::new();
-            self.constraints.retain(|c| match c.constraint {
-                Constraint::Length { line: l, mm } if l == line => {
-                    lengths.push(mm);
-                    false
+            // A length of the line becomes the distance to the corner. It
+            // keeps its id, so its expression, its label and a driven
+            // dimension stay.
+            for c in &mut self.constraints {
+                if let Constraint::Length { line: l, mm } = c.constraint
+                    && l == line
+                {
+                    c.constraint = Constraint::Distance {
+                        a: other,
+                        b: corner,
+                        mm,
+                    };
                 }
-                Constraint::Midpoint { line: l, .. } => l != line,
-                _ => true,
-            });
-            for mm in lengths {
-                let _ = self.add_constraint(Constraint::Distance {
-                    a: other,
-                    b: corner,
-                    mm,
-                });
             }
+            self.constraints
+                .retain(|c| !matches!(c.constraint, Constraint::Midpoint { line: l, .. } if l == line));
             ends[i] = q;
         }
         // The points at the corner that no curve uses now become one.
@@ -788,17 +812,17 @@ impl Sketch {
     }
 
     /// Adds `c` if it neither repeats nor conflicts with the constraints of
-    /// the sketch. Returns true if it was added.
-    fn add_if_new(&mut self, c: Constraint) -> bool {
+    /// the sketch (`rows`). Returns true if it was added.
+    fn add_if_new(&mut self, c: Constraint, rows: &mut crate::solve::RankTest) -> bool {
         let mut test = self.clone();
         let Ok(id) = test.add_constraint(c) else {
             return false;
         };
-        let a = test.analyze();
-        if a.redundant.contains(&id) || a.conflicting.contains(&id) {
+        if !test.adds_rank(id, rows) {
             return false;
         }
-        self.add_constraint(c).is_ok()
+        *self = test;
+        true
     }
 
     /// Automatic dimensions and constraints of `curves` (all curves when it
@@ -814,6 +838,7 @@ impl Sketch {
             curves.iter().copied().filter(|c| self.curve(*c).is_some()).collect()
         };
         let (mut constraints, mut dimensions) = (0, 0);
+        let mut rows = self.rank_test();
         // Directions.
         for id in &list {
             let Some(Shape::Line { a, b }) = self.shape(*id) else {
@@ -843,7 +868,7 @@ impl Sketch {
             } else {
                 continue;
             };
-            if self.add_if_new(c) {
+            if self.add_if_new(c, &mut rows) {
                 constraints += 1;
             }
         }
@@ -859,7 +884,7 @@ impl Sketch {
                 Geometry::Bezier { .. } => continue,
             };
             let Some(v) = self.measure(&c) else { continue };
-            if v > 1e-9 && self.add_if_new(c.with_value(v)) {
+            if v > 1e-9 && self.add_if_new(c.with_value(v), &mut rows) {
                 dimensions += 1;
             }
         }
@@ -884,7 +909,7 @@ impl Sketch {
                     deg: 0.0,
                 };
                 let Some(v) = self.measure(&c) else { continue };
-                if self.add_if_new(c.with_value(v)) {
+                if self.add_if_new(c.with_value(v), &mut rows) {
                     dimensions += 1;
                 }
             }
@@ -1403,6 +1428,7 @@ impl Sketch {
         }
         if (scale - 1.0).abs() > 1e-12 {
             let inside: BTreeSet<CurveId> = list.iter().copied().collect();
+            let mut scaled = Vec::new();
             for c in &mut self.constraints {
                 let k = &c.constraint;
                 let all_in =
@@ -1412,7 +1438,11 @@ impl Sketch {
                     && let Some(v) = k.value()
                 {
                     c.constraint = k.with_value(v * scale);
+                    scaled.push(c.id);
                 }
+            }
+            for id in scaled {
+                self.scale_dimension_expr(id, scale);
             }
             for c in &mut self.curves {
                 if inside.contains(&c.id)
@@ -1469,6 +1499,7 @@ impl Sketch {
         }
     }
 
+    #[cfg(test)]
     fn pattern_curves(&self, curves: &[CurveId]) -> Result<Vec<CurveId>, EditError> {
         let list: Vec<CurveId> = curves.iter().copied().filter(|c| self.curve(*c).is_some()).collect();
         if list.is_empty() {
@@ -1480,7 +1511,8 @@ impl Sketch {
     /// Rectangular pattern: `cols` × `rows` places of `curves` (the curves
     /// are the first), `dx` and `dy` mm apart. The copies have the
     /// constraints of the curves between them; their places are free.
-    pub fn rect_pattern(
+    #[cfg(test)]
+    pub(crate) fn rect_pattern(
         &mut self,
         curves: &[CurveId],
         cols: usize,
@@ -1512,7 +1544,8 @@ impl Sketch {
     /// curves are the first), on `total_deg` degrees (360: all round). The
     /// copies have the constraints of the curves between them, but not
     /// horizontal and vertical; their places are free.
-    pub fn circular_pattern(
+    #[cfg(test)]
+    pub(crate) fn circular_pattern(
         &mut self,
         curves: &[CurveId],
         center: Point,

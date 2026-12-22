@@ -18,18 +18,21 @@ Add a server to the MCP settings of your agent, with this command (the
 folder of ShokujoDX, then `emb-cli mcp`):
 
 ```text
-"C:\Program Files\ShokujoDX\emb-cli.exe" mcp
+"%LOCALAPPDATA%\Programs\ShokujoDX\emb-cli.exe" mcp
 ```
 
-On a Mac the tool is in the program: `ShokujoDX.app/Contents/MacOS/emb-cli`.
-On Linux it is `emb-cli` next to `shokujodx`. Many agents keep their
+This is the folder of the installer (NAME in the file below is your name on the computer);
+if you installed the program for all users, it is
+`C:\Program Files\ShokujoDX`. On a Mac the tool is in the program: `ShokujoDX.app/Contents/MacOS/emb-cli`.
+On Linux it is `emb-cli` next to `shokujodx`; the AppImage starts it
+itself with the argument `mcp`. Many agents keep their
 servers in a JSON file:
 
 ```json
 {
   "mcpServers": {
     "shokujodx": {
-      "command": "C:\\Program Files\\ShokujoDX\\emb-cli.exe",
+      "command": "C:\\Users\\NAME\\AppData\\Local\\Programs\\ShokujoDX\\emb-cli.exe",
       "args": ["mcp"]
     }
   }

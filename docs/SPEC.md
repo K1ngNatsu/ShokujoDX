@@ -199,8 +199,9 @@ The UI is the main reason for this project. A new user must be able to digitize 
 
 - Top: a ribbon with a File menu, quick-access buttons and the tabs Digitize, Lettering, Artwork, Specialty, Edit, Arrange, Color, View, Design, Hooping and Help (and Sketch while a sketch is open). Each tab has named panels of commands. Below the ribbon: the property bar of the current tool or selection.
 - Center: canvas with the hoop boundary, a grid in mm or inches (the units of the program, ADR 0187), and zoom from 10 % to 3200 %.
-- Right, top: Object Properties panel. It shows only the parameters of the selected stitch type.
-- Right, bottom: Sequence panel. It shows color blocks and their objects at the same time, in sew order, with thumbnails. Drag objects or blocks to reorder. It shows the color-change count and offers a layer-safe merge. See `docs/design/toolsets.md`.
+- Right: Object Properties panel. It shows only the parameters of the selected stitch type.
+- Left: Sequence panel. It shows color blocks and their objects at the same time, in sew order, with thumbnails. Drag objects or blocks to reorder. It shows the color-change count and offers a layer-safe merge. See `docs/design/toolsets.md`.
+- The other side panels are icons on the bars at the two edges of the window; a click opens one, and a pin keeps it open (ADR 0246).
 - Bottom: the thread colors of the design, and a status bar with stitch count, color count, design size in the units of the program, and estimated sew time.
 
 **UX rules:**
@@ -214,7 +215,7 @@ The UI is the main reason for this project. A new user must be able to digitize 
 7. Let the user import a raster image as a locked background for manual tracing.
 8. Use one keyboard shortcut set, documented in the app. Do not copy the shortcut tables of closed-source embroidery products exactly; use common conventions (Ctrl+Z, Del, arrow-key nudge). Canvas navigation follows CAD conventions: wheel zooms at the cursor, middle or right drag pans, Home zooms to extents (the hoop and the design), and a double-click on the middle button shows all of the design (ADR 0248). The full table is in `docs/design/toolsets.md`.
 9. Sew order is stacking order: an object that sews later lies on top. Automatic sequencing must not change what is on top of what unless the user asks for it.
-10. Objects can be changed directly on the canvas: drag to move, handles to scale and rotate, box select, arrow-key nudge. A right click opens a menu of the commands that apply to what is under the pointer. Each command is also in a main menu, so the right-click menu is a shortcut, not the only way.
+10. Objects can be changed directly on the canvas: drag to move, handles to scale and rotate, box select, arrow-key nudge. A right click opens a menu of the commands that apply to what is under the pointer. Each command is also on the ribbon, so the right-click menu is a shortcut, not the only way.
 
 **Toolsets.** `docs/design/toolsets.md` maps each toolset of the consumer reference product to the job it does and to our version and phase. Use it when you plan a phase.
 

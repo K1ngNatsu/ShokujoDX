@@ -32,8 +32,42 @@ const VERSION: u32 = 1;
 
 /// The file name of the corrections of the font `family`: small letters,
 /// digits and `-`, as the files of the bundled fonts (`Block Sans`:
-/// `block-sans.json`).
+/// `block-sans.json`). A name with other characters gets a number made from
+/// it at the end: all names in Japanese were one file, and `Block-Sans` was
+/// the file of `Block Sans`.
 pub fn file_name(family: &str) -> String {
+    let plain = plain_name(family);
+    let same = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == ' ';
+    if family.trim().chars().all(same) {
+        return plain;
+    }
+    // FNV-1a, of the small letters: a name is one name in each case.
+    let hash = family
+        .trim()
+        .to_lowercase()
+        .bytes()
+        .fold(0x811c_9dc5_u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193));
+    let stem = plain.trim_end_matches(&format!(".{FILE_EXTENSION}")).to_string();
+    format!("{stem}-{hash:08x}.{FILE_EXTENSION}")
+}
+
+/// The file of the corrections of the font `family` in `dir`: the file with
+/// its name, or the file that a version before 0.9 made for it.
+pub fn file_in(dir: &std::path::Path, family: &str) -> std::path::PathBuf {
+    let path = dir.join(file_name(family));
+    let old = dir.join(plain_name(family));
+    if path != old
+        && !path.is_file()
+        && old.is_file()
+        && Corrections::load(&old).is_ok_and(|c| c.family.eq_ignore_ascii_case(family))
+    {
+        return old;
+    }
+    path
+}
+
+/// The name of [`file_name`] with no number.
+fn plain_name(family: &str) -> String {
     let s: String = family
         .trim()
         .chars()
@@ -562,6 +596,8 @@ mod tests {
     fn file_names() {
         assert_eq!(file_name("Block Sans"), "block-sans.json");
         assert_eq!(file_name(" Fat Face Serif "), "fat-face-serif.json");
-        assert_eq!(file_name("書体"), "font.json");
+        assert!(file_name("書体").starts_with("font-"));
+        assert_ne!(file_name("さくら"), file_name("刺繍"));
+        assert_ne!(file_name("Block-Sans"), file_name("Block Sans"));
     }
 }

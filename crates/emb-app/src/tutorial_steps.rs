@@ -843,39 +843,115 @@ mod tests {
             .collect()
     }
 
-    /// Each step file does its steps in each language, and makes the
-    /// pictures that its topic shows. The tutorials of the first path
-    /// have steps (P19 Part 2, Milestone 1).
+    /// Each tutorial of the first path has steps (P19 Part 2, Milestone 1),
+    /// each step file has a topic, and each step file has its tests in
+    /// `tutorials!`.
     #[test]
-    fn each_tutorial_runs_in_each_language() {
+    fn each_tutorial_has_its_steps_and_tests() {
         let files = step_files();
         let topics = help::file_topics("en");
         for t in topics.iter().filter(|t| t.card.path.as_deref() == Some("first-steps")) {
             assert!(files.iter().any(|(id, _)| *id == t.id), "{} has no step file", t.id);
         }
-        let mut errors = Vec::new();
-        // `EMB_TUTORIAL=<id>`: only this tutorial (while you write it).
-        let only = std::env::var("EMB_TUTORIAL").unwrap_or_default();
-        for (id, text) in files.iter().filter(|(id, _)| only.is_empty() || *id == only) {
+        for (id, _) in &files {
             assert!(topics.iter().any(|t| t.id == *id), "no topic for the steps {id}");
-            let shown = topic_pictures(id);
-            for lang in LANGUAGES {
-                match run(id, text, lang, false) {
-                    Ok(made) => {
-                        let names: Vec<&String> = made.iter().map(|m| &m.name).collect();
-                        let want: Vec<&String> = shown.iter().collect();
-                        if names != want {
-                            errors.push(format!(
-                                "{id} in {lang}: the steps make {names:?}, the topic shows {want:?}"
-                            ));
-                        }
+        }
+        let ids: Vec<&str> = files.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(ids, TESTED, "each step file has its line in `tutorials!`");
+    }
+
+    /// The steps of the tutorial `id` in each language, and the pictures
+    /// that its topic shows.
+    fn runs_in_each_language(id: &str) {
+        let (_, text) = step_files().into_iter().find(|(i, _)| i == id).expect("the steps");
+        let mut errors = Vec::new();
+        let shown = topic_pictures(id);
+        for lang in LANGUAGES {
+            match run(id, &text, lang, false) {
+                Ok(made) => {
+                    let names: Vec<&String> = made.iter().map(|m| &m.name).collect();
+                    let want: Vec<&String> = shown.iter().collect();
+                    if names != want {
+                        errors.push(format!(
+                            "{id} in {lang}: the steps make {names:?}, the topic shows {want:?}"
+                        ));
                     }
-                    Err(e) => errors.push(e),
                 }
+                Err(e) => errors.push(e),
             }
         }
         crate::i18n::set_language("en");
         assert!(errors.is_empty(), "{}", errors.join("\n"));
+    }
+
+    /// The lesson of the tutorial `id` follows its steps (P19 Part 2
+    /// Milestone 6, ADR 0177): it marks what each step of the user clicks,
+    /// sees each step done, and comes to its end. In English for all
+    /// tutorials, and in Japanese for the first one (the names of the marks
+    /// are found in the language of the program).
+    fn lesson_follows(id: &str) {
+        let (_, text) = step_files().into_iter().find(|(i, _)| i == id).expect("the steps");
+        let langs: &[&str] = if id == "tutorial-first-design" {
+            &["en", "ja"]
+        } else {
+            &["en"]
+        };
+        let errors: Vec<String> = langs
+            .iter()
+            .filter_map(|lang| run_lesson(id, &text, lang).err())
+            .collect();
+        crate::i18n::set_language("en");
+        assert!(errors.is_empty(), "{}", errors.join("\n"));
+    }
+
+    /// The tests of each tutorial, one for each of them, so that they run
+    /// at the same time (all in one test took more than five minutes).
+    /// `cargo test -p emb-app quilt` runs the tests of one tutorial.
+    macro_rules! tutorials {
+        ($($name:ident = $id:literal,)*) => {
+            /// The step files that have tests.
+            const TESTED: &[&str] = &[$($id),*];
+            mod each_tutorial_runs_in_each_language {
+                $(#[test] fn $name() { super::runs_in_each_language($id); })*
+            }
+            mod each_lesson_follows_its_steps {
+                $(#[test] fn $name() { super::lesson_follows($id); })*
+            }
+        };
+    }
+
+    tutorials! {
+        applique = "tutorial-applique",
+        borders = "tutorial-borders",
+        buttonholes = "tutorial-buttonholes",
+        columns = "tutorial-columns",
+        cross_stitch = "tutorial-cross-stitch",
+        customer_file = "tutorial-customer-file",
+        cutwork = "tutorial-cutwork",
+        first_design = "tutorial-first-design",
+        fonts = "tutorial-fonts",
+        hooping = "tutorial-hooping",
+        japanese = "tutorial-japanese",
+        lace = "tutorial-lace",
+        lettering = "tutorial-lettering",
+        logo_by_hand = "tutorial-logo-by-hand",
+        multi_needle = "tutorial-multi-needle",
+        output = "tutorial-output",
+        own_font = "tutorial-own-font",
+        patch = "tutorial-patch",
+        photo = "tutorial-photo",
+        puff_cap = "tutorial-puff-cap",
+        quilt = "tutorial-quilt",
+        quote = "tutorial-quote",
+        rhinestones = "tutorial-rhinestones",
+        script = "tutorial-script",
+        sew_order = "tutorial-sew-order",
+        sew_well = "tutorial-sew-well",
+        sketch = "tutorial-sketch",
+        team_names = "tutorial-team-names",
+        to_machine = "tutorial-to-machine",
+        towel = "tutorial-towel",
+        vector_logo = "tutorial-vector-logo",
     }
 
     /// A command that is not at its place makes a step fail; so a changed
@@ -944,38 +1020,6 @@ mod tests {
         assert!(r.clicked.is_empty(), "a click on {title:?}");
         r.step(&steps.step[at + 1]).expect("the field of the next step");
         crate::i18n::set_language("en");
-    }
-
-    /// The lesson of each tutorial follows its steps (P19 Part 2 Milestone
-    /// 6, ADR 0177): it marks what each step of the user clicks, sees each
-    /// step done, and comes to its end. In English for all tutorials, and
-    /// in Japanese for the first one (the names of the marks are found in
-    /// the language of the program).
-    #[test]
-    fn each_lesson_follows_its_steps() {
-        let only = std::env::var("EMB_TUTORIAL").unwrap_or_default();
-        let mut errors = Vec::new();
-        for (id, text) in step_files().iter().filter(|(id, _)| only.is_empty() || *id == only) {
-            let langs: &[&str] = if id == "tutorial-first-design" {
-                &["en", "ja"]
-            } else {
-                &["en"]
-            };
-            for lang in langs {
-                if let Err(e) = run_lesson(id, text, lang) {
-                    errors.push(e);
-                }
-            }
-        }
-        crate::i18n::set_language("en");
-        assert!(
-            errors.is_empty(),
-            "{}",
-            errors.join(
-                "
-"
-            )
-        );
     }
 
     /// The quick check: each bold place with " > " in a tutorial (in each

@@ -399,6 +399,18 @@ impl Design {
         self.objects.iter().find(|o| o.id == id).map(|o| o.as_ref())
     }
 
+    /// The objects `ids`, in that order (an id that is not there gives
+    /// nothing). For thousands of ids, much faster than [`Design::object`]
+    /// for each.
+    pub fn objects_of(&self, ids: &[ObjectId]) -> Vec<&DesignObject> {
+        if ids.len() < 16 {
+            return ids.iter().filter_map(|id| self.object(*id)).collect();
+        }
+        let by_id: std::collections::HashMap<ObjectId, &DesignObject> =
+            self.objects.iter().map(|o| (o.id, o.as_ref())).collect();
+        ids.iter().filter_map(|id| by_id.get(id).copied()).collect()
+    }
+
     pub fn index_of(&self, id: ObjectId) -> Option<usize> {
         self.objects.iter().position(|o| o.id == id)
     }
@@ -493,7 +505,6 @@ impl Design {
         true
     }
 
-    /// Adds a thread to the palette and returns its id.
     /// The first thread with this color, or a new thread named after the color.
     pub fn thread_for_color(&mut self, color: Rgb) -> ThreadId {
         if let Some(t) = self.threads.iter().find(|t| t.color == color) {
@@ -519,6 +530,7 @@ impl Design {
         }
     }
 
+    /// Adds a thread to the palette and returns its id.
     pub fn add_thread(&mut self, name: impl Into<String>, color: Rgb) -> ThreadId {
         let id = ThreadId(self.threads.iter().map(|t| t.id.0 + 1).max().unwrap_or(0));
         self.threads.push(Thread {
@@ -644,6 +656,10 @@ impl Design {
             && self.colorway == o.colorway
             && self.notes == o.notes
             && self.fabric == o.fabric
+            && self.fabric_mix == o.fabric_mix
+            && self.no_topping == o.no_topping
+            && self.needles == o.needles
+            && self.order == o.order
             && self.current == o.current
             && self.styles == o.styles
             && self.monograms == o.monograms
