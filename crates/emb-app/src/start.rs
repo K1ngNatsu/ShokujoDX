@@ -377,6 +377,21 @@ pub fn page(ui: &mut egui::Ui, st: &mut AppState) {
 mod tests {
     use super::*;
 
+    /// The files after the check of `list` ended. A check can take longer
+    /// than `CHECK_WAIT` on a busy computer; then the page has the files in
+    /// a later frame.
+    fn files_after_check(s: &mut StartState, list: &[PathBuf], now: f64) -> Vec<PathBuf> {
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        loop {
+            let found = s.recent_files(list, now);
+            if s.check.is_none() {
+                return found;
+            }
+            assert!(std::time::Instant::now() < end, "the check does not end");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
     #[test]
     fn the_recent_files_are_checked_again_after_a_time() {
         let dir = std::env::temp_dir().join(format!("emb-start-recent-{}", std::process::id()));
@@ -385,16 +400,20 @@ mod tests {
         std::fs::write(&a, "x").unwrap();
         let list = vec![a.clone(), dir.join("gone.embproj")];
         let mut s = StartState::default();
-        assert_eq!(s.recent_files(&list, 10.0), vec![a.clone()]);
+        assert_eq!(files_after_check(&mut s, &list, 10.0), vec![a.clone()]);
         std::fs::remove_file(&a).unwrap();
         assert_eq!(
             s.recent_files(&list, 11.0),
             vec![a.clone()],
             "not checked again so soon"
         );
-        assert!(s.recent_files(&list, 10.0 + RECHECK_S).is_empty());
+        assert!(files_after_check(&mut s, &list, 10.0 + RECHECK_S).is_empty());
         std::fs::write(&a, "x").unwrap();
-        assert_eq!(s.recent_files(&list[..1], 12.5), vec![a], "a new list is checked");
+        assert_eq!(
+            files_after_check(&mut s, &list[..1], 12.5),
+            vec![a],
+            "a new list is checked"
+        );
         std::fs::remove_dir_all(dir).ok();
     }
 
