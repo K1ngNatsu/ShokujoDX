@@ -23,10 +23,10 @@ keywords: format, datei, endung, lesen, schreiben, öffnen, importieren, exporti
 
 Für ein Format ohne Farben kann **Design ausgeben** Garnfarbdateien (INF,
 EDR, COL) neben die Maschinendatei schreiben. TBF- und U01-Dateien haben
-die Nadel jeder Farbe (siehe **Design > Nadeln**); für DST, TAP und EXP
+die Nadel jeder Farbe (siehe **Rahmen > Nadeln**); für DST, TAP und EXP
 gibt das Arbeitsblatt die Nadelfolge an, die Sie an der Maschine
 eintippen. DST und TAP haben keinen Code für den Fadenschnitt: siehe
-**Design > Maschineneinstellungen**.
+**Rahmen > Maschineneinstellungen**.
 
 ## Maschinendateien, die das Programm liest
 
@@ -63,7 +63,7 @@ Garnpalette, die eine Farbkarte des Programms ist, bekommen die Garne ihre
 Namen und Nummern. Eine Einstellung, die das Programm nicht liest, steht
 in den Notizen, die nach dem Öffnen erscheinen.
 
-**Design > Für Ink/Stitch exportieren** (auch im Menü Datei) schreibt das
+**Ausgabe > Für Ink/Stitch exportieren** (auch im Menü Datei) schreibt das
 Design als SVG-Datei von Ink/Stitch: Füllungen, Satinsäulen, Linien,
 Schrift (die Teile ihrer Buchstaben) und Applikationen (die
 Platzierungslinien, die Heftlinien und die Abdecksäulen, mit einem Stopp

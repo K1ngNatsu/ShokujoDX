@@ -18,10 +18,10 @@ des Quiltblocks.
 
 ## Der Stoff
 
-1. Klicken Sie auf **Design > Stoff und Stile > Stoff**.
+1. Klicken Sie auf **Rahmen > Stoff und Stile > Stoff**.
 2. Wählen Sie in der Liste **Stoff** den Eintrag
    **Quilt (Oberstoff, Vlies und Rückseite)**, und klicken Sie auf
-   **Anwenden**. Die Lagen eines Quilts sind dick und weich: Das Programm
+   **Diesen Stoff verwenden**. Die Lagen eines Quilts sind dick und weich: Das Programm
    benutzt lange Stiche für die Quiltlinien, und die 3D-Ansicht zeigt, wie
    sich das Vlies zwischen ihnen hebt.
 

@@ -32,7 +32,7 @@ expect = { objects = 2, kinds = ["Vector", "Satin"] }
 # The S: Column C.
 [[step]]
 item = ["The S: Column C", 1]
-command = "Digitize > Columns > Column C"
+command = "Digitize > Columns > Fixed-Width Column"
 
 [[step]]
 item = ["The S: Column C", 2]

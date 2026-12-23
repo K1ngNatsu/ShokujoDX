@@ -21,8 +21,8 @@ thread = "Gold"
 
 [[step]]
 item = ["Draw the circle", 2]
-command = "Digitize > Shapes > Ellipse"
-expect = { on = "Digitize > Shapes > Ellipse" }
+command = "Digitize > Basic Shapes > Ellipse"
+expect = { on = "Digitize > Basic Shapes > Ellipse" }
 
 [[step]]
 item = ["Draw the circle", 3]
@@ -49,12 +49,12 @@ expect = { selected = 1 }
 
 [[step]]
 item = ["Add a satin border", 2]
-command = "Artwork > Borders and Offsets > Add Border"
-expect = { window = "Offsets" }
+command = "Digitize > Decorate > Border"
+expect = { window = "Border" }
 
 [[step]]
 item = ["Add a satin border", 3]
-button = "Add outlines"
+button = "Add Border"
 expect = { objects = 2, kinds = ["Fill", "Running"], selected = 1 }
 
 [[step]]
@@ -68,7 +68,7 @@ area = "windows"
 
 [[step]]
 item = ["Add a satin border", 5]
-close = "Offsets"
+close = "Border"
 
 # Look at the stitches.
 [[step]]
@@ -104,8 +104,8 @@ check_only = true
 
 [[step]]
 item = ["Save the design and write the machine file", 2]
-command = "Design > Output > Export"
-expect = { window = "Export machine file" }
+command = "Output > Machine File > Export"
+expect = { window = "Export Machine File" }
 
 [[step]]
 test_only = true

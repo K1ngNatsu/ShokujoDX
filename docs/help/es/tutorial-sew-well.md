@@ -22,11 +22,11 @@ romper.
 
 ## Indicar la tela al programa
 
-1. Haga clic en **Diseño > Tela y estilos > Tela**.
+1. Haga clic en **Bastidor > Tela y estilos > Tela**.
 2. En la lista **Tela**, seleccione **Punto de camiseta**. La ventana
    muestra lo que cambia la tela y la entretela que debe usar.
 3. Deje activado **Cambiar los objetos de satén y relleno del diseño** y
-   haga clic en **Aplicar**.
+   haga clic en **Usar esta tela**.
 
 ![La ventana Tela con el punto de camiseta](sew-well-fabric)
 

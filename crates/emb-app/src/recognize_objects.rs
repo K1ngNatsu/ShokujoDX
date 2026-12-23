@@ -625,13 +625,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut click: Option<Point> = None;
     let (file_count, object_count) = d.counts();
     crate::dock::docked(
-        egui::Window::new(tr("Recognize Objects")).id(egui::Id::new("Recognize Objects")),
+        crate::kit::Window::new(tr("Recognize Objects")).id(egui::Id::new("Recognize Objects")),
         ctx,
         egui::Id::new("Recognize Objects"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .show(ctx, |ui| {
         // The outlines: open, fit, align by two points.
@@ -818,8 +817,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         d.hovered = hovered;
         ui.separator();
         ui.horizontal(|ui| {
-            accept = ui
-                .button(tr("Accept"))
+            accept = crate::kit::main_button(ui, true, tr("Make Objects"))
                 .on_hover_text(tr("Make the objects (one undo step)."))
                 .clicked();
             if ui.button(tr("Recognize All")).clicked() {
@@ -832,7 +830,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     t.make.iter_mut().for_each(|m| *m = false);
                 }
             }
-            cancel = ui.button(tr("Cancel")).clicked();
+            cancel = crate::kit::button(ui, tr("Cancel")).clicked();
         });
     });
     if let Some(p) = click {

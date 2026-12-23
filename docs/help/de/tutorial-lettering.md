@@ -24,7 +24,7 @@ Größe und seinen Bogen fest und lernen, wie Sie einen Buchstaben ändern.
    ihrem Größenbereich am besten.
 6. Setzen Sie die **Höhe** auf 25 mm. Das ist die Höhe der
    Großbuchstaben.
-7. Klicken Sie auf **OK**. Die Schrift ist ausgewählt.
+7. Klicken Sie auf **Schrift hinzufügen**. Die Schrift ist ausgewählt.
 
 ![Das Fenster Schrift](lettering-window)
 

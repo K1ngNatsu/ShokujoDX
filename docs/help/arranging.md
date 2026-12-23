@@ -22,7 +22,7 @@ they sew.
 - **Rotate** turns the selection by the angle in the field next to it
   (clockwise). **Skew** slants it by the X and Y angles.
 
-To turn all of the design in the hoop, use **Design > Rotate Design**.
+To turn all of the design in the hoop, use **Hoop > Rotate Design**.
 
 ## Align, space and size
 
@@ -125,6 +125,6 @@ not so.
 The stitches of a fill or a satin depend on where the needle is when the
 object starts, so a change of the sew order can change them a little.
 Reshape shows the start (green) and the end (red) of the selected
-object; drag them to change where it starts and ends. **Design > Hoop Options > Auto start and
+object; drag them to change where it starts and ends. **Hoop > Hoop Options > Auto start and
 end** sets where the needle goes before the first stitch and after the
 last one.

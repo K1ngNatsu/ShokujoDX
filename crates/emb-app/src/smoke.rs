@@ -90,7 +90,6 @@ fn open_windows(st: &mut AppState) {
     st.decor.borders = true;
     st.artwork.offsets = true;
     st.artwork.arrangements = true;
-    st.artwork.trace = true;
     st.open_wizard();
 }
 

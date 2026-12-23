@@ -57,7 +57,7 @@ cambia de forma.
 - Coloque la tela y la entretela juntas en el bastidor, tensas y planas,
   pero no estire la tela.
 
-**Diseño > Tela** indica la tela al programa. Después el programa ajusta
+**Bastidor > Tela** indica la tela al programa. Después el programa ajusta
 la densidad, la base y la compensación de tiro, y la hoja de trabajo
 muestra la entretela y el recubrimiento. Vea [Telas, estilos y
 plantillas](fabrics-and-styles).

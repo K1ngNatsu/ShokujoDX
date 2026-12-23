@@ -22,7 +22,7 @@ anillo de satén dorado.
    lista **Máquina**. Si el bastidor del diseño no es para esta máquina,
    el programa toma el bastidor más pequeño de la máquina en el que cabe
    el diseño. La línea de estado dice cuál.
-2. Haga clic en **Diseño > Máquina y bastidor > Agujas**. La ventana
+2. Haga clic en **Bastidor > Máquina y bastidor > Agujas**. La ventana
    **Agujas** muestra la aguja de cada color en el orden de bordado.
 3. Ponga **Agujas de la máquina** en el número de agujas de su máquina,
    por ejemplo 6.
@@ -47,7 +47,7 @@ hilos que están en las agujas donde puede.
 
 ## Sus hilos
 
-1. Haga clic en **Diseño > Pedidos > Existencias de hilo**.
+1. Haga clic en **Producción > Pedidos > Existencias de hilo**.
 2. En **Añadir desde una carta**, seleccione **Madeira Polyneon** en la
    lista **Carta de hilos**.
 3. Escriba `1967` en el campo **nombre o código** y haga clic en
@@ -61,7 +61,7 @@ hilos que están en las agujas donde puede.
 
 ## El pedido
 
-1. Haga clic en **Diseño > Pedidos > Detalles del pedido**.
+1. Haga clic en **Producción > Pedidos > Detalles del pedido**.
 2. Escriba el **Número de pedido** `A-1042`, el **Cliente** `Riverside
    Football Club` y la **Prenda** `Polo shirt`.
 3. Ponga la **Cantidad** en 120. O haga clic en **Añadir las tallas
@@ -73,7 +73,7 @@ aprobación y el presupuesto lo muestran.
 
 ## El tiempo de producción
 
-1. Haga clic en **Diseño > Máquina y bastidor > Ajustes de la máquina**.
+1. Haga clic en **Bastidor > Máquina y bastidor > Ajustes de la máquina**.
 2. Ponga **Cabezales** en 4: la máquina borda cuatro polos a la vez.
    Ponga el tiempo para enmarcar una pieza en **Enmarcar una pieza**.
 3. Cierre la ventana **Ajustes de la máquina**.
@@ -84,7 +84,7 @@ enmarcarlos.
 
 ## Los hilos que comprar
 
-Haga clic otra vez en **Diseño > Pedidos > Existencias de hilo**. **Hilos
+Haga clic otra vez en **Producción > Pedidos > Existencias de hilo**. **Hilos
 que comprar para 120 piezas** compara el hilo que necesita el pedido con
 sus conos. Cada hilo de la lista muestra los conos que debe comprar.
 
@@ -92,7 +92,7 @@ sus conos. Cada hilo de la lista muestra los conos que debe comprar.
 
 ## La hoja de trabajo
 
-Haga clic en **Diseño > Producción > Vista previa de impresión**. La hoja
+Haga clic en **Producción > Imprimir > Vista previa de impresión**. La hoja
 de trabajo para el operario tiene el pedido, la aguja de cada color, los
 hilos que van en las agujas al principio y los hilos que comprar.
 

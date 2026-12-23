@@ -161,7 +161,7 @@ hinzu und löscht sie.
 
 ## Stichwinkel, Löcher und Schnitte
 
-Diese Werkzeuge sind im Bereich **Bearbeiten > Form**:
+Diese Werkzeuge sind im Bereich **Bearbeiten > Löcher und Umrisse**:
 
 - **Winkel**: Klicken Sie zwei Punkte quer über eine Füllung oder einen
   Satin, um die Stichrichtung festzulegen.

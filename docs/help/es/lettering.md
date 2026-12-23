@@ -264,7 +264,7 @@ cambios hechos a mano.
 ## Letras superpuestas
 
 Cuando dos textos se superponen, seleccione uno o los dos y haga clic en
-**Arte > Formas > Quitar superposiciones** (o seleccione los dos y haga
+**Arte > Combinar formas > Quitar superposiciones** (o seleccione los dos y haga
 clic en **Aplanar**). El texto de detrás recibe un **recorte**: no se cose
 donde lo cubren objetos que se cosen después. Las letras de satén siguen
 siendo de satén.

@@ -418,13 +418,13 @@ impl AppState {
     pub fn save_decoration(&mut self, path: &Path) -> Result<(), String> {
         let pic = self
             .decoration_picture()
-            .ok_or(tr("Choose a product first (Design > Product)."))?;
+            .ok_or(tr("Choose a product first (Output > Product)."))?;
         emb_geom::file::write(path, pic.png()).map_err(|e| format!("{}: {e}", path.display()))
     }
 
     pub fn save_decoration_dialog(&mut self) {
         if self.doc.design().product.is_none() {
-            self.message = tr("Choose a product first (Design > Product).").into();
+            self.message = tr("Choose a product first (Output > Product).").into();
             return;
         }
         let Some(p) = rfd::FileDialog::new()
@@ -451,7 +451,7 @@ impl AppState {
     /// the product, at a free place.
     pub fn add_product_design(&mut self, path: &Path) -> Result<(), String> {
         let Some(v) = self.doc.design().product.clone() else {
-            return Err(tr("Choose a product first (Design > Product).").into());
+            return Err(tr("Choose a product first (Output > Product).").into());
         };
         let design = match crate::file::machine_ext(path) {
             Some(ext) => {
@@ -853,7 +853,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     }
     let mut open = true;
     crate::dock::docked(
-        egui::Window::new(tr("Product")).id(egui::Id::new("Product")),
+        crate::kit::Window::new(tr("Product")).id(egui::Id::new("Product")),
         ctx,
         egui::Id::new("Product"),
         st.canvas_rect,

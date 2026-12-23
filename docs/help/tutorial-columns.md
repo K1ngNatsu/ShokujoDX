@@ -41,7 +41,7 @@ With **Column C** you click only the middle line. The column has the
 same width (3 mm) all along. This is good for thin lines of the same
 width, for example the strokes of a hand-drawn letter.
 
-1. Click **Digitize > Columns > Column C**.
+1. Click **Digitize > Columns > Fixed-Width Column**.
 2. Click along the middle of the S: a left click at each end, right
    clicks on the curves.
 3. Push **Enter**.

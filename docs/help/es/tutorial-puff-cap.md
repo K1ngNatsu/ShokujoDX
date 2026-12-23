@@ -26,8 +26,8 @@ Sans, 20 mm).
    multi-needle** (o su máquina).
 2. En **Bastidor**, seleccione **Wide cap frame 360 x 75 (270 degree
    class)**.
-3. Haga clic en **Diseño > Tela y estilos > Tela**. En la lista **Tela**,
-   seleccione **Gorra estructurada** y haga clic en **Aplicar**. Una gorra
+3. Haga clic en **Bastidor > Tela y estilos > Tela**. En la lista **Tela**,
+   seleccione **Gorra estructurada** y haga clic en **Usar esta tela**. Una gorra
    es rígida y curva: el ajuste de tela añade base y compensación de tiro.
 
 ## Letras en relieve

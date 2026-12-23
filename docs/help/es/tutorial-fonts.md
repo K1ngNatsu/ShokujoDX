@@ -47,7 +47,7 @@ Use una fuente de bordado cuando pueda.
 2. Escriba `Sam`.
 3. En la lista **Fuente**, seleccione **Pacifico**. La lista tiene un
    campo de búsqueda arriba.
-4. Ponga la **Altura** en 20 mm, y haga clic en **Aceptar**.
+4. Ponga la **Altura** en 20 mm, y haga clic en **Añadir letras**.
 
 Propiedades del objeto muestra el rango de tamaños de la fuente bajo
 **Altura**.

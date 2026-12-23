@@ -215,7 +215,7 @@ impl AppState {
         {
             r.warnings.push(Issue {
                 text: crate::i18n::fill(
-                    "The design has {} hoopings: Hooping > Output Hoopings writes a file for each.",
+                    "The design has {} hoopings: Hoop > Output Hoopings writes a file for each.",
                     &[&l.hoopings.len()],
                 ),
                 at: None,
@@ -225,7 +225,7 @@ impl AppState {
         {
             r.warnings.push(Issue {
                 text: tr(
-                    "A multi-position hoop sews one position at a time: use Hooping > Auto Layout and \
+                    "A multi-position hoop sews one position at a time: use Hoop > Auto Layout and \
                      Output hoopings.",
                 )
                 .into(),
@@ -330,10 +330,9 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
     let mut export = false;
     let mut show_at: Option<Point> = None;
 
-    egui::Modal::new(egui::Id::new("export_dialog")).show(ctx, |ui| {
+    let modal = egui::Modal::new(egui::Id::new("export_dialog")).show(ctx, |ui| {
         ui.set_min_width(440.0);
-        ui.heading(tr("Export machine file"));
-        ui.add_space(4.0);
+        close = crate::kit::modal_title(ui, tr("Export Machine File"));
 
         egui::Grid::new("export_head")
             .num_columns(2)
@@ -426,7 +425,7 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
                 }
                 if let Some(min) = report.minutes {
                     ui.label(tr("Sew time"));
-                    ui.label(crate::i18n::fill("about {} min", &[&format!("{:.0}", min.ceil())]));
+                    ui.label(crate::i18n::fill("about {}", &[&crate::info::time_text(min)]));
                     ui.end_row();
                 }
             });
@@ -455,10 +454,10 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             let can = report.errors.is_empty() && dlg.format.not_ready().is_none();
-            if ui.add_enabled(can, egui::Button::new(tr("Export…"))).clicked() {
+            if crate::kit::main_button(ui, can, tr("Export…")).clicked() {
                 export = true;
             }
-            if ui.button(tr("Cancel")).clicked() {
+            if crate::kit::button(ui, tr("Cancel")).clicked() {
                 close = true;
             }
         });
@@ -469,14 +468,14 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
         st.export = None;
         return;
     }
-    if close {
+    if close || modal.should_close() {
         st.export = None;
         return;
     }
     if export {
         let name = format!("{}.{}", st.doc.design().name, dlg.format.ext());
         let picked = rfd::FileDialog::new()
-            .set_title(tr("Export machine file"))
+            .set_title(tr("Export Machine File"))
             .add_filter(dlg.format.label(), &[dlg.format.ext()])
             .set_directory(st.export_dialog_dir())
             .set_file_name(name)

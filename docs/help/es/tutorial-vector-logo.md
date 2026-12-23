@@ -16,9 +16,9 @@ Un archivo vectorial tiene formas, no píxeles: SVG, PDF, AI, EPS, EMF o
 WMF. Hay tres maneras de traer uno:
 
 - **Archivo > Abrir** abre un archivo SVG como un diseño nuevo.
-- **Arte > Importar > Importar arte** crea objetos con puntadas al
+- **Archivo > Importar arte (SVG)** crea objetos con puntadas al
   momento: rellenos, satenes y contornos.
-- **Arte > Importar > Importar como vectores** añade las formas como
+- **Archivo > Importar arte como vectores (SVG)** añade las formas como
   gráficos vectoriales sin puntadas. Limpie primero las formas, y después
   conviértalas. Este tutorial hace esto.
 
@@ -37,11 +37,11 @@ Suéldelas en una sola forma.
 
 1. Arrastre un recuadro alrededor de la nube. Las cuatro formas de la
    nube quedan seleccionadas, no el sol.
-2. Haga clic en **Arte > Formas > Soldar**. La nube es una sola forma.
+2. Haga clic en **Arte > Combinar formas > Soldar**. La nube es una sola forma.
 
 ![La nube soldada en una sola forma](vector-welded)
 
-Los otros comandos de **Arte > Formas** cortan formas: **Frente menos
+Los otros comandos de **Arte > Combinar formas** cortan formas: **Frente menos
 fondo** corta la forma de delante de la forma de detrás, e **Intersecar**
 conserva la parte donde las formas se superponen.
 
@@ -53,8 +53,8 @@ conserva la parte donde las formas se superponen.
    de satén con las formas estrechas, y **A contorno** crea puntadas
    rectas alrededor de las formas.)
 3. Arrastre un recuadro alrededor de la nube para seleccionarla.
-4. Haga clic en **Arte > Bordes y desplazamientos > Añadir borde**, y
-   después en **Añadir contornos**. La nube tiene un borde de satén.
+4. Haga clic en **Arte > Bordes y desplazamientos > Borde**, y
+   después en **Añadir borde**. La nube tiene un borde de satén.
 5. Haga clic en **Ver > Mostrar > Aspecto de hilo** y marque **Aspecto de
    hilo** en su menú.
 

@@ -659,9 +659,14 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState) {
                     ui.selectable_value(&mut group, k, tr(k.label()));
                 }
             });
-        ui.selectable_value(&mut list, false, ph::SQUARES_FOUR)
-            .on_hover_text(tr("Thumbnails"));
-        ui.selectable_value(&mut list, true, ph::LIST).on_hover_text(tr("List"));
+        crate::kit::choice(
+            ui,
+            &mut list,
+            &[
+                (false, ph::SQUARES_FOUR, tr("Thumbnails")),
+                (true, ph::LIST, tr("List")),
+            ],
+        );
         if (sort, desc, group) != (st.library.sort, st.library.descending, st.library.group) {
             st.library.stale = true;
         }

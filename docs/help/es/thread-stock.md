@@ -6,7 +6,7 @@ keywords: existencias de hilo, inventario, conos, hilos en existencias, comprar,
 ---
 # Existencias de hilo
 
-**Diseño > Existencias de hilo** conserva los hilos que tiene. Así el
+**Producción > Existencias de hilo** conserva los hilos que tiene. Así el
 programa puede ajustar los colores solo con esos hilos, cambiar los hilos
 de un diseño por los hilos en existencias más cercanos y listar los hilos
 que hay que comprar para un pedido.
@@ -53,7 +53,7 @@ los cambios en un paso.
 
 ## Hilos que comprar
 
-Para la cantidad del pedido (**Diseño > Detalles del pedido**), el
+Para la cantidad del pedido (**Producción > Detalles del pedido**), el
 programa compara el hilo superior que necesita el pedido (de la
 información del diseño) con las existencias. Un hilo está en la lista si
 no está en existencias, si el pedido necesita más del que tiene, o si

@@ -231,7 +231,7 @@ impl AppState {
                 severity: Severity::Warning,
                 object: None,
                 text: crate::i18n::fill(
-                    "The design has more threads than the machine has needles: {} thread changes. See Design > Needles.",
+                    "The design has more threads than the machine has needles: {} thread changes. See Hoop > Needles.",
                     &[&p.changes.len()],
                 ),
                 at: None,
@@ -520,12 +520,12 @@ fn stitch_object_issues(
         for ((id, kind), (n, length, at)) in groups {
             let text = match kind {
                 0 => fill(
-                    "Stitches longer than {}: {} (Edit > Fix Stitches splits them)",
+                    "Stitches longer than {}: {} (Stitches > Fix Stitches splits them)",
                     &[&crate::workspace::units().fmt_dec(opts.max_stitch_mm, 1), &n],
                 ),
-                1 => tr("A color change to the same thread (Edit > Fix Stitches joins the blocks)").into(),
+                1 => tr("A color change to the same thread (Stitches > Fix Stitches joins the blocks)").into(),
                 2 => fill(
-                    "Jumps longer than {} with no trim: {} (Edit > Fix Stitches trims them)",
+                    "Jumps longer than {} with no trim: {} (Stitches > Fix Stitches trims them)",
                     &[&crate::workspace::units().fmt_dec(opts.trim_mm, 1), &n],
                 ),
                 3 => fill(
@@ -533,7 +533,7 @@ fn stitch_object_issues(
                     &[&n],
                 ),
                 4 => fill(
-                    "Starts and ends with no lock stitches: {} (Edit > Fix Stitches adds them)",
+                    "Starts and ends with no lock stitches: {} (Stitches > Fix Stitches adds them)",
                     &[&n],
                 ),
                 // Each travel run that the check finds (`file_check::SHOWS_MM`
@@ -655,9 +655,9 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
                     row(
                         tr("Threads to buy"),
                         if n == 0 {
-                            tr("none (Design > Thread Stock)").to_string()
+                            tr("none (Output > Thread Stock)").to_string()
                         } else {
-                            fill("{} (Design > Thread Stock)", &[&n])
+                            fill("{} (Output > Thread Stock)", &[&n])
                         },
                     );
                 }

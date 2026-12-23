@@ -44,7 +44,7 @@ On towels, fleece and fur, the pile pushes up through the stitches.
 the whole design): it holds down the pile. It sews first, in a thread of
 its own. Use a thread of the fabric color, so the laydown does not show.
 
-With the fabric **Towel (terry)** (Design > Fabric), use a topping too.
+With the fabric **Towel (terry)** (Hoop > Fabric), use a topping too.
 See [Tutorial: a monogram on a towel](tutorial-towel).
 
 ## Free-standing lace
@@ -52,9 +52,9 @@ See [Tutorial: a monogram on a towel](tutorial-towel).
 Free-standing lace has no fabric. You sew it on water-soluble
 stabilizer, then wash the stabilizer away. The lace must hold together:
 
-- Start from **Design > New from Template > Lace ornament** or **Lace
+- Start from **File > New from Template > Lace ornament** or **Lace
   edge**, or set the fabric **Water-soluble stabilizer (free-standing
-  lace)** in **Design > Fabric**.
+  lace)** in **Hoop > Fabric**.
 - Put a **Lace mesh** fill under the design (Object Properties > Fill
   type). The mesh is a net of rows in two directions; each row goes
   there and back, so the threads lock where they cross.

@@ -375,7 +375,7 @@ impl AppState {
         }
         let Some(p) = user_hoops_path() else { return };
         let text = format!(
-            "# My hoops (Design > My Hoops). Each size is the sewable field in mm.\n\n{}",
+            "# My hoops (Hoop > My Hoops). Each size is the sewable field in mm.\n\n{}",
             self.user_hoops.to_toml_string()
         );
         let r = p
@@ -445,7 +445,7 @@ impl AppState {
         let uses = |m: &&emb_model::MachineProfile| m.hoops.iter().any(|h| h == id);
         if let Some(m) = self.user_machines.machines.iter().find(uses) {
             self.message = crate::i18n::fill(
-                "Your machine {} uses this hoop. Take the hoop out of the machine first (Design > My Machines).",
+                "Your machine {} uses this hoop. Take the hoop out of the machine first (Hoop > My Machines).",
                 &[&m.name],
             );
             return;
@@ -495,7 +495,7 @@ fn my_hoops_window(ctx: &egui::Context, st: &mut AppState) {
     let mut edit: Option<HoopPreset> = None;
     let mut delete: Option<String> = None;
     crate::dock::docked(
-        egui::Window::new(tr("My Hoops")).id(egui::Id::new("My Hoops")),
+        crate::kit::Window::new(tr("My Hoops")).id(egui::Id::new("My Hoops")),
         ctx,
         egui::Id::new("My Hoops"),
         st.canvas_rect,
@@ -650,13 +650,13 @@ fn hoop_form(ui: &mut egui::Ui, st: &mut AppState) {
     }
     let mut close = false;
     ui.horizontal(|ui| {
-        if ui.button(tr("Save")).clicked() {
+        if crate::kit::main_button(ui, true, tr("Save")).clicked() {
             match st.save_user_hoop(h.clone(), replaces.clone()) {
                 Ok(()) => close = true,
                 Err(e) => st.hoop_windows.form_error = Some(e),
             }
         }
-        if ui.button(tr("Cancel")).clicked() {
+        if crate::kit::button(ui, tr("Cancel")).clicked() {
             close = true;
         }
     });
@@ -675,7 +675,7 @@ fn options_window(ctx: &egui::Context, st: &mut AppState) {
         return;
     }
     crate::dock::docked(
-        egui::Window::new(tr("Hoop Options")).id(egui::Id::new("Hoop Options")),
+        crate::kit::Window::new(tr("Hoop Options")).id(egui::Id::new("Hoop Options")),
         ctx,
         egui::Id::new("Hoop Options"),
         st.canvas_rect,

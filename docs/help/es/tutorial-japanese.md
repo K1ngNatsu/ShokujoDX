@@ -46,7 +46,7 @@ kana.
 
 ![La ventana Letras con texto japonés](japanese-window)
 
-6. Haga clic en **Aceptar**.
+6. Haga clic en **Añadir letras**.
 
 ## Ver las puntadas
 

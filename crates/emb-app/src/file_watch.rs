@@ -169,10 +169,9 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     let (mut again, mut keep) = (false, false);
-    egui::Window::new(tr("File Changed"))
+    crate::kit::Window::new(tr("File Changed"))
         .id(egui::Id::new("File Changed"))
         .fit_screen(ctx)
-        .collapsible(false)
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
         .show(ctx, |ui| {

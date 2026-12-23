@@ -21,9 +21,9 @@ Bild: einen marineblauen Kreis mit einem gelben Stern.
 
 ## Der Stoff
 
-1. Klicken Sie auf **Design > Stoff und Stile > Stoff**.
+1. Klicken Sie auf **Rahmen > Stoff und Stile > Stoff**.
 2. Wählen Sie in der Liste **Stoff** den Eintrag
-   **Aida-Stoff (Kreuzstich)**, und klicken Sie auf **Anwenden**. Die
+   **Aida-Stoff (Kreuzstich)**, und klicken Sie auf **Diesen Stoff verwenden**. Die
    3D-Ansicht zeigt die Webart von Aida, mit ihren Löchern.
 
 ## Bild zu Kreuzstich

@@ -99,7 +99,7 @@ the top stitches.
 | None | No underlay. Use it for small text and thin details. |
 | Custom | Underlay layers set one by one. |
 
-The fabric of the design (Design > Fabric) changes the underlay of the
+The fabric of the design (Hoop > Fabric) changes the underlay of the
 objects that have automatic underlay.
 
 ## Effects of columns
@@ -136,7 +136,7 @@ sews:
 ## The current properties
 
 New objects get the **current properties**: the settings of the
-property bar and of the Styles panel. **Design > Make Current** takes the
+property bar and of the Styles panel. **Hoop > Make Current** takes the
 settings of the selected objects; **Apply Current** gives the current
 properties to the selected objects. See [Fabrics, styles and
 templates](fabrics-and-styles).

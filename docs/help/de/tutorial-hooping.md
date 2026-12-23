@@ -19,7 +19,7 @@ wohin der zweite Teil kommt.
 
 ## Die Einspannungen erstellen
 
-1. Klicken Sie auf **Einspannen > Einspannen > Einspannmodus**. Das
+1. Klicken Sie auf **Rahmen > Einspannen > Einspannmodus**. Das
    Programm erstellt die wenigsten Einspannungen, die das Design bedecken
    (**Automatisches Layout**), mit einer Teilungslinie dazwischen. Jede
    Einspannung hat eine Nummer und eine Farbe. In einem Rahmen von
@@ -28,7 +28,7 @@ wohin der zweite Teil kommt.
    wollen, ziehen Sie die Linie oder ihre Knoten an eine andere Stelle.
    Objekte, die nicht in eine Einspannung passen, werden an der
    Teilungslinie geschnitten.
-3. Lassen Sie im Bereich **Einspannen > Optionen** die **Passmarken**
+3. Lassen Sie im Bereich **Rahmen > Einspannoptionen** die **Passmarken**
    eingeschaltet: Die Maschine stickt Kreuze, wo sich die zwei
    Einspannungen treffen.
 
@@ -36,7 +36,7 @@ wohin der zweite Teil kommt.
 
 ## Die Einspannungen prüfen
 
-1. Klicken Sie auf **Einspannen > Ausgabe > Einspannungen ansehen**. Das
+1. Klicken Sie auf **Rahmen > Einspannen > Einspannungen ansehen**. Das
    Fenster zeigt jede Einspannung mit ihren Stichen, Farben und Warnungen.
    Beheben Sie jede Warnung, zum Beispiel eine Einspannung, deren Stiche
    aus dem Feld gehen.
@@ -47,7 +47,7 @@ wohin der zweite Teil kommt.
 
 ## Die Dateien schreiben
 
-Klicken Sie auf **Einspannen > Ausgabe > Einspannungen ausgeben**, und
+Klicken Sie auf **Rahmen > Einspannen > Einspannungen ausgeben**, und
 wählen Sie einen Ordner. Das Programm schreibt eine Maschinendatei für
 jede Einspannung (name_1, name_2), die Dateien von Design ausgeben und ein
 Einspannblatt (PDF) mit der Reihenfolge und den Stellen.

@@ -145,7 +145,7 @@ nicht brauchen.
    Brother, DST für die meisten gewerblichen Maschinen).
 2. Wählen Sie Ihren Rahmen auf dem Tab **Design**. Die Arbeitsfläche zeigt
    den Rahmen. Oben auf der Arbeitsfläche ist die Rückseite der Maschine.
-3. Wenn Sie den Stoff kennen, klicken Sie auf **Design > Stoff**. Der Stoff
+3. Wenn Sie den Stoff kennen, klicken Sie auf **Rahmen > Stoff**. Der Stoff
    ändert die Dichte, die Unterlage und den Zugausgleich der Objekte.
 
 Siehe [Maschinen und Rahmen](machines-and-hoops) und [Stoffe, Stile und

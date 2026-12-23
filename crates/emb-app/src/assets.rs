@@ -389,10 +389,9 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut import = None;
     let mut export = None;
     let (mut export_all, mut import_all) = (false, false);
-    egui::Window::new(tr("My Assets"))
+    crate::kit::Window::new(tr("My Assets"))
         .id(egui::Id::new("My Assets"))
         .open(&mut open)
-        .collapsible(false)
         .resizable(false)
         .fit_screen(ctx)
         .show(ctx, |ui| {

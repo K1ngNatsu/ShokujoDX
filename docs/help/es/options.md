@@ -116,10 +116,8 @@ El programa puede buscar una versión nueva al iniciar.
 
 ## Ajustes en otros lugares
 
-- Los tiempos de la máquina y los cortes DST: **Diseño > Ajustes de la
-  máquina**. Vea [Máquinas y bastidores](machines-and-hoops).
-- La colocación del bastidor y el inicio y fin automáticos: **Diseño >
-  Opciones de bastidor**.
-- Las opciones de formas: **Arte > Formas**.
+- Los tiempos de la máquina y los cortes DST: **Bastidor > Ajustes de la máquina**. Vea [Máquinas y bastidores](machines-and-hoops).
+- La colocación del bastidor y el inicio y fin automáticos: **Bastidor > Opciones de bastidor**.
+- Las opciones de formas: **Arte > Combinar formas**.
 - Los archivos de Producir diseño: la ventana Producir diseño. Vea
   [Archivos y salida](files-and-output).

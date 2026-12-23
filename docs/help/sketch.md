@@ -410,7 +410,7 @@ back the change and the new objects in one step.
   **Unlink** to make them plain objects.
 - Shaping commands do not take linked objects. Unlink them first. The
   nodes of a linked object do not change with Reshape: change the sketch,
-  or use Break Apart first. **Artwork > Border Trace** takes linked
+  or use Break Apart first. **Artwork > Border** takes linked
   objects: they stay linked, and the border follows the changes of the
   sketch.
 

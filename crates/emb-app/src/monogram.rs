@@ -46,6 +46,45 @@ pub struct Preview {
     pub letters: ObjectKind,
     pub ornaments: Vec<ObjectKind>,
     pub borders: Vec<ObjectKind>,
+    /// The stitches of all the objects, in their colors.
+    pub stitches: Vec<emb_render::Segment>,
+}
+
+impl Preview {
+    /// The objects with their colors.
+    fn objects(&self) -> Vec<(Rgb, &ObjectKind)> {
+        let mut objs = vec![(self.spec.letter_color, &self.letters)];
+        objs.extend(self.ornaments.iter().map(|k| (self.spec.ornament_color, k)));
+        objs.extend(self.borders.iter().map(|k| (self.spec.border_color, k)));
+        objs
+    }
+}
+
+/// The stitches of the objects `objs`, each in its color.
+fn stitches_of(objs: &[(Rgb, &ObjectKind)]) -> Vec<emb_render::Segment> {
+    let mut d = emb_model::Design::new("");
+    for (color, kind) in objs {
+        let t = crate::file::thread_for_color(&mut d, *color);
+        d.add_object(t, (*kind).clone());
+    }
+    let plan = emb_stitch::build_plan(&d, &emb_stitch::PlanOptions::default(), &mut Default::default());
+    let mut s = emb_render::segments(&plan.stitches);
+    s.retain(|s| s.kind == emb_render::SegmentKind::Stitch);
+    s
+}
+
+/// Draws the stitches fitted into `rect`, as thread of its real width.
+fn draw_stitches(painter: &egui::Painter, rect: Rect, stitches: &[emb_render::Segment]) {
+    let Some(b) = emb_render::bounds(stitches) else { return };
+    let r = rect.shrink(10.0);
+    let scale = (f64::from(r.width()) / b.width().max(1.0)).min(f64::from(r.height()) / b.height().max(1.0));
+    let c = b.center();
+    let at = |q: Point| r.center() + Vec2::new(((q.x - c.x) * scale) as f32, ((q.y - c.y) * scale) as f32);
+    for s in stitches {
+        let width = (0.4 * s.width_factor() * scale).max(0.8) as f32;
+        let color = Color32::from_rgb(s.color.0, s.color.1, s.color.2);
+        painter.line_segment([at(s.a), at(s.b)], Stroke::new(width, color));
+    }
 }
 
 impl Default for MonogramWindow {
@@ -268,7 +307,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let (mut place, mut save) = (false, false);
     let mut w = st.monogram_window.clone();
     crate::dock::docked(
-        egui::Window::new(if w.replace.is_some() {
+        crate::kit::Window::new(if w.replace.is_some() {
             tr("Monogram (Selected)")
         } else {
             tr("Monogram")
@@ -279,7 +318,6 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .default_width(420.0)
     .show(ctx, |ui| {
@@ -402,7 +440,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         });
         // Preview.
         let (rect, _) = ui.allocate_exact_size(egui::vec2(400.0, 180.0), egui::Sense::hover());
-        ui.painter().rect_filled(rect, 4.0, ui.visuals().extreme_bg_color);
+        // On the fabric color of the design, else on white fabric.
+        let fabric = st.doc.design().background.unwrap_or(Rgb(250, 250, 248));
+        let fabric = Color32::from_rgb(fabric.0, fabric.1, fabric.2);
+        ui.painter().rect_filled(rect, 4.0, fabric);
         st.monogram_window = w.clone();
         let kept = w
             .preview
@@ -412,21 +453,21 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         // objects is kept.
         let preview = kept.or_else(|| {
             let m = st.monogram_objects(Point::ZERO)?;
-            Some(Arc::new(Preview {
+            let mut p = Preview {
                 initials: w.initials.clone(),
                 spec: w.spec.clone(),
                 letters: ObjectKind::Lettering(Box::new(m.letters)),
                 ornaments: m.ornaments,
                 borders: m.borders,
-            }))
+                stitches: Vec::new(),
+            };
+            p.stitches = stitches_of(&p.objects());
+            Some(Arc::new(p))
         });
         w.preview = preview.clone();
         match preview.as_deref() {
             Some(m) => {
-                let mut objs: Vec<(Rgb, &ObjectKind)> = vec![(w.spec.letter_color, &m.letters)];
-                objs.extend(m.ornaments.iter().map(|k| (w.spec.ornament_color, k)));
-                objs.extend(m.borders.iter().map(|k| (w.spec.border_color, k)));
-                draw_preview(ui.painter(), rect, &objs);
+                draw_stitches(ui.painter(), rect, &m.stitches);
             }
             None => {
                 ui.painter().text(
@@ -434,21 +475,19 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     egui::Align2::CENTER_CENTER,
                     tr("Type initials, or choose a font that has them."),
                     egui::FontId::proportional(13.0),
-                    ui.visuals().weak_text_color(),
+                    crate::kit::text_on(fabric),
                 );
             }
         }
         ui.separator();
         ui.horizontal(|ui| {
             let text = if w.replace.is_some() {
-                tr("Change the monogram")
+                tr("Change the Monogram")
             } else {
-                tr("Add to the design")
+                tr("Add to the Design")
             };
-            place = ui
-                .add_enabled(!w.initials.trim().is_empty(), egui::Button::new(text))
-                .clicked();
-            if w.replace.is_some() && ui.button(tr("Add as new")).clicked() {
+            place = crate::kit::main_button(ui, !w.initials.trim().is_empty(), text).clicked();
+            if w.replace.is_some() && crate::kit::button(ui, tr("Add as New")).clicked() {
                 w.replace = None;
                 place = true;
             }

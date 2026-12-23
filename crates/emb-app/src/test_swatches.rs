@@ -1,4 +1,4 @@
-//! Test Swatches (P22 Milestone 3, ADR 0170): Design > Output > Test
+//! Test Swatches (P22 Milestone 3, ADR 0170): Output > Machine File > Test
 //! Swatches… makes copies of the selected objects in a grid, with one
 //! setting in steps from one value to another and the value under each
 //! copy (`emb_letter::swatch`). The result is a new design tab, so the
@@ -179,13 +179,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let (mut make, mut close) = (false, false);
     let mut new_setting = None;
     crate::dock::docked(
-        egui::Window::new(tr("Test Swatches")).id(egui::Id::new("Test Swatches")),
+        crate::kit::Window::new(tr("Test Swatches")).id(egui::Id::new("Test Swatches")),
         ctx,
         egui::Id::new("Test Swatches"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .show(ctx, |ui| {
         let w = &mut st.swatch_window;
@@ -251,8 +250,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         ui.weak(tr("The swatches are a new design: your design does not change."));
         ui.separator();
         ui.horizontal(|ui| {
-            make = ui.button(tr("Make Swatches")).clicked();
-            close = ui.button(tr("Close")).clicked();
+            make = crate::kit::main_button(ui, true, tr("Make Swatches")).clicked();
+            close = crate::kit::button(ui, tr("Close")).clicked();
         });
     });
     if let Some(s) = new_setting {

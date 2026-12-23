@@ -454,8 +454,14 @@ pub fn look_ui(ui: &mut egui::Ui, st: &mut AppState) {
     let l = &mut s.look;
     ui.add_enabled_ui(st.show_thread_look, |ui| {
         ui.horizontal(|ui| {
-            ui.radio_value(&mut l.three_d, false, tr("Flat"));
-            ui.radio_value(&mut l.three_d, true, tr("3D (light and shade)"));
+            crate::kit::choice(
+                ui,
+                &mut l.three_d,
+                &[
+                    (false, tr("Flat"), ""),
+                    (true, tr("3D (light and shade)"), ""),
+                ],
+            );
         });
         ui.add_enabled_ui(l.three_d, |ui| {
             crate::viewer::light_ui(ui, &mut l.light);
@@ -711,7 +717,10 @@ impl AppState {
             }
             None => {
                 s.favorite_styles.push(style.clone());
-                self.message = crate::i18n::fill("\"{}\" is a favorite style now (Design > Favorites)", &[&style.name]);
+                self.message = crate::i18n::fill(
+                    "\"{}\" is a favorite style now (Hoop > Fabric and Styles)",
+                    &[&style.name],
+                );
             }
         }
         self.set_settings(s);

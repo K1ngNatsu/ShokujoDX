@@ -24,8 +24,7 @@ Reihenfolge fest, in der sie gestickt werden.
 - **Drehen** dreht die Auswahl um den Winkel im Feld daneben (im
   Uhrzeigersinn). **Neigen** neigt sie um die X- und Y-Winkel.
 
-Um das ganze Design im Rahmen zu drehen, benutzen Sie **Design > Design
-drehen**.
+Um das ganze Design im Rahmen zu drehen, benutzen Sie **Rahmen > Design drehen**.
 
 ## Ausrichten, verteilen und Größe
 
@@ -140,6 +139,6 @@ Die Stiche einer Füllung oder eines Satins hängen davon ab, wo die Nadel
 ist, wenn das Objekt beginnt, darum kann eine Änderung der
 Stickreihenfolge sie etwas ändern. Umformen zeigt den Anfang (grün) und
 das Ende (rot) des ausgewählten Objekts; ziehen Sie sie, um zu ändern, wo
-es beginnt und endet. **Design > Rahmenoptionen > Automatischer Anfang und
+es beginnt und endet. **Rahmen > Rahmenoptionen > Automatischer Anfang und
 Ende** legt fest, wohin die Nadel vor dem ersten Stich und nach dem
 letzten geht.

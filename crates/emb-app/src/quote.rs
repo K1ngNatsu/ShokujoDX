@@ -1,4 +1,4 @@
-//! The Quote window (Design > Orders, P13 Milestone 1, ADR 0064): the price
+//! The Quote window (Output > Orders, P13 Milestone 1, ADR 0064): the price
 //! lists of the shop, the order, the lines of the price, the run time on
 //! the machine, and the quote sheet for the customer. The engine work is in
 //! `emb_model::quote`. The order is the order of the design
@@ -180,12 +180,13 @@ fn price_list_ui(ui: &mut egui::Ui, l: &mut PriceList, currency: &str) {
     let mut remove = None;
     for (i, b) in l.breaks.iter_mut().enumerate() {
         ui.horizontal(|ui| {
+            let from = b.from;
             ui.label(tr("From"));
             ui.add(
                 crate::workspace::drag(&mut b.from)
                     .range(1..=MAX_QUANTITY)
                     .clamp_existing_to_range(false)
-                    .suffix(tr(" pieces")),
+                    .suffix(crate::kit::pieces(from)),
             );
             percent(ui, &mut b.percent_off);
             ui.label(tr("off"));
@@ -237,13 +238,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut order_window = false;
     let mut machine_settings = false;
     crate::dock::docked(
-        egui::Window::new(tr("Quote")).id(egui::Id::new("Quote")),
+        crate::kit::Window::new(tr("Quote")).id(egui::Id::new("Quote")),
         ctx,
         egui::Id::new("Quote"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     // Room for the list (egui gives a fixed window 420 points).
     .default_height(crate::dock::list_height(st.canvas_rect, 640.0))
@@ -310,7 +310,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                             crate::workspace::drag(&mut n)
                                 .range(1..=MAX_QUANTITY)
                                 .clamp_existing_to_range(false)
-                                .suffix(tr(" pieces")),
+                                .suffix(crate::kit::pieces(o.total_quantity())),
                         );
                         if r.changed() {
                             o.quantity = n;
@@ -391,14 +391,13 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             if has_machine
                 && ui
                     .button(tr("Heads and Hooping Times"))
-                    .on_hover_text(tr("Open Design > Machine Settings."))
+                    .on_hover_text(tr("Open Hoop > Machine Settings."))
                     .clicked()
             {
                 machine_settings = true;
             }
             ui.separator();
-            if ui
-                .button(tr("Save Quote Sheet"))
+            if crate::kit::main_button(ui, true, tr("Save Quote Sheet"))
                 .on_hover_text(tr(
                     "A PDF page for the customer: the design picture, the price and lines to sign.",
                 ))

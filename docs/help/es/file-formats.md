@@ -23,10 +23,9 @@ keywords: formato, archivo, extensión, leer, escribir, abrir, importar, exporta
 
 Para un formato sin colores, **Producir diseño** puede escribir archivos
 de colores de hilo (INF, EDR, COL) junto al archivo de máquina. Los
-archivos TBF y U01 tienen la aguja de cada color (vea **Diseño >
-Agujas**); para DST, TAP y EXP la hoja de trabajo da la secuencia de
+archivos TBF y U01 tienen la aguja de cada color (vea **Bastidor > Agujas**); para DST, TAP y EXP la hoja de trabajo da la secuencia de
 agujas que hay que escribir en la máquina. DST y TAP no tienen código de
-corte: vea **Diseño > Ajustes de la máquina**.
+corte: vea **Bastidor > Ajustes de la máquina**.
 
 ## Archivos de máquina que lee el programa
 
@@ -64,7 +63,7 @@ una paleta de hilos que es una carta del programa, los hilos reciben sus
 nombres y números. Un ajuste que el programa no lee aparece en las notas
 que se muestran al abrir el archivo.
 
-**Diseño > Exportar para Ink/Stitch** (también en el menú Archivo) escribe
+**Producción > Exportar para Ink/Stitch** (también en el menú Archivo) escribe
 el diseño como un archivo SVG de Ink/Stitch: rellenos, columnas de satén,
 líneas, letras (las partes de sus letras) y aplicaciones (las líneas de
 colocación, las líneas de fijación y las columnas de cubierta, con una

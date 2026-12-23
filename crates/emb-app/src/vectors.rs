@@ -458,7 +458,7 @@ impl AppState {
         );
         let Ok(new) = new else {
             self.message = crate::i18n::fill(
-                "A linked object cannot become more than one {}: unlink it first (Artwork > Shaping > Unlink).",
+                "A linked object cannot become more than one {}: unlink it first (Artwork > Combine Shapes > Unlink).",
                 &[&crate::i18n::in_sentence(tr(to.name()))],
             );
             return;
@@ -554,7 +554,8 @@ impl AppState {
         });
         let Ok(new) = new else {
             self.message =
-                tr("The border of a border trace cannot change: unlink it first (Artwork > Shaping > Unlink).").into();
+                tr("The border of a border trace cannot change: unlink it first (Artwork > Combine Shapes > Unlink).")
+                    .into();
             return;
         };
         self.selection.set_all(new);
@@ -651,12 +652,11 @@ pub fn convert_window(ctx: &egui::Context, st: &mut AppState) {
     let id = egui::Id::new("Convert to Satin");
     let mut stop = false;
     crate::dock::docked(
-        egui::Window::new(tr("Convert to Satin")).id(id),
+        crate::kit::Window::new(tr("Convert to Satin")).id(id),
         ctx,
         id,
         st.canvas_rect,
     )
-    .collapsible(false)
     .resizable(false)
     .show(ctx, |ui| {
         ui.label(fill(

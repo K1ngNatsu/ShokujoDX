@@ -417,8 +417,7 @@ fn threads_section(ui: &mut egui::Ui, st: &mut AppState) {
             in_stock_mark(ui, &stock, &ThreadLook::of(t), &detail);
             let use_text = match n {
                 0 => tr("unused").to_string(),
-                1 => tr("1 object").to_string(),
-                n => crate::i18n::fill("{} objects", &[&n]),
+                n => crate::kit::count(*n, "1 object", "{} objects"),
             };
             let r = ui
                 .selectable_label(current == Some(t.id), use_text)
@@ -603,7 +602,7 @@ fn chart_section(ui: &mut egui::Ui, st: &mut AppState) {
         if ui
             .add_enabled(has_stock, egui::Checkbox::new(&mut only, tr("Only threads in stock")))
             .on_hover_text(tr(
-                "The chart, Match Design to Chart, the picture tools and Picture to Design use only the threads in stock (Design > Thread Stock).",
+                "The chart, Match Design to Chart, the picture tools and Picture to Design use only the threads in stock (Output > Thread Stock).",
             ))
             .changed()
         {

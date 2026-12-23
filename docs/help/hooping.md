@@ -13,7 +13,7 @@ two hoopings](tutorial-hooping).
 
 ## Hooping mode
 
-**Hooping > Hooping Mode** shows the hoopings on the canvas, each with
+**Hoop > Hooping Mode** shows the hoopings on the canvas, each with
 its number and color. In hooping mode:
 
 - Drag the field of a hooping to move it.
@@ -63,7 +63,7 @@ The **Options** panel of the Hooping tab has:
 ## How to sew the hoopings
 
 1. Mark the center lines of the design on the fabric, or use the hoop
-   template (Design > Hoop Template).
+   template (Hoop > Hoop Template).
 2. Hoop the fabric for hooping 1 and sew its file.
 3. Move the fabric in the hoop to the place of hooping 2. The hooping
    sheet shows where it goes.

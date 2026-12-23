@@ -56,7 +56,7 @@ design changes shape.
 - Hoop the fabric and the backing together, tight and flat, but do not
   stretch the fabric.
 
-**Design > Fabric** tells the program the fabric. The program then sets
+**Hoop > Fabric** tells the program the fabric. The program then sets
 the density, the underlay and the pull compensation, and the worksheet
 shows the backing and topping. See [Fabrics, styles and
 templates](fabrics-and-styles).

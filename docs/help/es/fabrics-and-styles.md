@@ -8,7 +8,7 @@ keywords: tela, entretela, recubrimiento, refuerzo, punto, camiseta, polo, forro
 
 ## La tela
 
-**Diseño > Tela** (también **Ver > Tela**) define la tela del diseño. La tela define la densidad,
+**Bastidor > Tela** (también **Ver > Tela**) define la tela del diseño. La tela define la densidad,
 la compensación de tiro y la base de las puntadas de satén y de relleno, y
 la entretela y el recubrimiento de la hoja de trabajo. En el aspecto de
 hilo 3D, la tela muestra su superficie (su tejido, sus rizos o su grano a
@@ -38,7 +38,7 @@ Cuando cambia la tela:
 Cada tela toma las puntadas a su manera. Para encontrar el mejor ajuste
 para una tela, borde muestras de prueba. Seleccione un objeto (un
 relleno, una columna de satén, una línea o letras) y haga clic en
-**Diseño > Producción > Muestras de prueba**.
+**Producción > Imprimir > Muestras de prueba**.
 
 - **Ajuste**: el ajuste que cambia de una copia a otra: espaciado, largo
   de puntada, compensación de tiro, ancho, ángulo, base, inclinación o
@@ -62,15 +62,14 @@ Las **propiedades actuales** son los ajustes de puntada que reciben los
 objetos nuevos. La barra de propiedades las cambia mientras una
 herramienta de dibujo está activa, y el panel Estilos las muestra.
 
-- **Hacer actual** (Diseño > Tela y estilos): los objetos nuevos reciben
+- **Hacer actual** (Bastidor > Tela y estilos): los objetos nuevos reciben
   los ajustes de los objetos seleccionados.
 - **Aplicar actual**: los objetos seleccionados reciben las propiedades
   actuales.
 
 ## Estilos
 
-Un estilo es un conjunto de ajustes de puntada con un nombre. **Diseño >
-Estilos** muestra el panel Estilos:
+Un estilo es un conjunto de ajustes de puntada con un nombre. **Bastidor > Estilos** muestra el panel Estilos:
 
 - **Estilo nuevo** crea un estilo con los ajustes de los objetos
   seleccionados. Escriba primero un **Nombre del estilo**.
@@ -86,7 +85,7 @@ Los estilos forman parte del diseño.
 ## Estilos favoritos
 
 Haga clic en la estrella de un estilo para que sea un **favorito**. Un
-favorito sirve para todos los diseños: **Diseño > Favoritos** lo aplica a
+favorito sirve para todos los diseños: **Bastidor > Tela y estilos** lo aplica a
 la selección en cualquier diseño.
 
 ## Plantillas
@@ -107,7 +106,7 @@ propiedades actuales, los estilos, los hilos y las notas.
 
 ## Mis recursos
 
-**Diseño > Mis recursos** (o el menú Archivo) muestra sus propias
+**Archivo > Mis recursos** (o el menú Archivo) muestra sus propias
 plantillas, fuentes de bordado y alfabetos, motivos, cartas de hilos,
 cliparts y bastidores, para todos los diseños.
 

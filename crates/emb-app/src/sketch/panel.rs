@@ -115,9 +115,11 @@ pub fn edit_panel(ui: &mut egui::Ui, st: &mut AppState) {
     ui.horizontal(|ui| {
         ui.label(tr("Units"));
         let mut units = st.settings.units;
-        let a = ui.radio_value(&mut units, crate::workspace::Units::Mm, "mm");
-        let b = ui.radio_value(&mut units, crate::workspace::Units::Inch, "in");
-        if (a.changed() || b.changed()) && units != st.settings.units {
+        let all = [
+            (crate::workspace::Units::Mm, "mm", ""),
+            (crate::workspace::Units::Inch, "in", ""),
+        ];
+        if crate::kit::choice(ui, &mut units, &all) && units != st.settings.units {
             let mut s = st.settings.clone();
             s.units = units;
             st.set_settings(s);

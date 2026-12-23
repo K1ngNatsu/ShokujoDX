@@ -385,13 +385,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let selected = st.selected_buttonholes().is_some();
     let units = st.settings.units;
     crate::dock::docked(
-        egui::Window::new(tr("Buttonholes")).id(egui::Id::new("Buttonholes")),
+        crate::kit::Window::new(tr("Buttonholes")).id(egui::Id::new("Buttonholes")),
         ctx,
         egui::Id::new("Buttonholes"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .default_width(320.0)
     .show(ctx, |ui| {
@@ -425,8 +424,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         } else {
             if !eyelet {
                 ui.horizontal(|ui| {
-                    ui.radio_value(&mut w.upright, true, tr("Upright"));
-                    ui.radio_value(&mut w.upright, false, tr("Level"));
+                    crate::kit::choice(
+                        ui,
+                        &mut w.upright,
+                        &[(true, tr("Upright"), ""), (false, tr("Level"), "")],
+                    );
                 });
             }
             ui.weak(tr("Select a line to place a string of buttonholes along it."));

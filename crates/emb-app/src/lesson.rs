@@ -450,8 +450,8 @@ impl Lesson {
         }
         if let Some(place) = &s.command {
             let here: Vec<&str> = place.split(" > ").map(tr).collect();
-            done &= match steps::command_at(&here) {
-                Ok((cmd, _, _)) => seen.ran.contains(&cmd) || seen.hit,
+            done &= match steps::any_command_at(&here) {
+                Ok(cmd) => seen.ran.contains(&cmd) || seen.hit,
                 Err(_) => seen.hit,
             };
         }
@@ -537,6 +537,15 @@ impl Lesson {
         if let Some(place) = &s.command {
             let english: Vec<&str> = place.split(" > ").collect();
             let here: Vec<&str> = english.iter().map(|p| tr(p)).collect();
+            // An item of the File menu: the button, the group, the item.
+            if let Some((_, group, item)) = steps::file_command_at(&here) {
+                if let Some(n) = screen.in_window(item) {
+                    return Some(Mark::Widget(n.rect, true));
+                }
+                return button_rect(&format!("File > {group}"), true)
+                    .or_else(|| button_rect("File", false))
+                    .map(|r| Mark::Widget(r, false));
+            }
             let (cmd, tab, panel) = steps::command_at(&here).ok()?;
             let label = cmd.meta().1;
             if english.len() > 1 && st.settings.ribbon_tab != tab && !st.settings.simple_mode {
@@ -861,14 +870,13 @@ fn window(ctx: &egui::Context, st: &mut AppState, l: &mut Lesson) {
     let mut back = false;
     let mut full_ribbon = false;
     let win = crate::dock::docked_at(
-        egui::Window::new(tr("Lesson")).id(id),
+        crate::kit::Window::new(tr("Lesson")).id(id),
         ctx,
         id,
         st.canvas_rect,
         Align2::RIGHT_BOTTOM,
     );
     win.open(&mut open)
-        .collapsible(false)
         .resizable(false)
         .default_width(360.0)
         .show(ctx, |ui| {

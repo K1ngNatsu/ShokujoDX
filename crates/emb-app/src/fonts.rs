@@ -421,7 +421,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     st.fonts.start_scan();
     let mut open = true;
     crate::dock::docked(
-        egui::Window::new(tr("Fonts")).id(egui::Id::new("Fonts")),
+        crate::kit::Window::new(tr("Fonts")).id(egui::Id::new("Fonts")),
         ctx,
         egui::Id::new("Fonts"),
         st.canvas_rect,
@@ -436,9 +436,15 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     .desired_width(180.0),
             );
             let w = &mut st.fonts_window;
-            ui.selectable_value(&mut w.kind, None, tr("All"));
-            ui.selectable_value(&mut w.kind, Some(FontKind::Embroidery), tr("Embroidery"));
-            ui.selectable_value(&mut w.kind, Some(FontKind::TrueType), tr("TrueType"));
+            crate::kit::choice(
+                ui,
+                &mut w.kind,
+                &[
+                    (None, tr("All"), ""),
+                    (Some(FontKind::Embroidery), tr("Embroidery"), ""),
+                    (Some(FontKind::TrueType), tr("TrueType"), ""),
+                ],
+            );
             ui.checkbox(&mut w.small_text, tr("For small text"))
                 .on_hover_text(tr("Embroidery fonts for letters from 4 mm high."));
             ui.checkbox(&mut w.large_text, tr("For large text")).on_hover_text(tr(
@@ -451,12 +457,21 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         ui.horizontal(|ui| {
             let w = &mut st.fonts_window;
             ui.label(tr("Sort by"));
-            ui.selectable_value(&mut w.by_quality, false, tr("Name"));
-            ui.selectable_value(&mut w.by_quality, true, tr("Quality"))
-                .on_hover_text(tr(
-                    "The embroidery fonts with the best quality score first. The score says how well the letters \
+            crate::kit::choice(
+                ui,
+                &mut w.by_quality,
+                &[
+                    (false, tr("Name"), ""),
+                    (
+                        true,
+                        tr("Quality"),
+                        tr(
+                            "The embroidery fonts with the best quality score first. The score says how well the letters \
                  of a font sew.",
-                ));
+                        ),
+                    ),
+                ],
+            );
             if ui
                 .button(tr("More Fonts…"))
                 .on_hover_text(tr(
@@ -731,8 +746,7 @@ fn details(ui: &mut egui::Ui, st: &mut AppState) {
             .object(id)
             .is_some_and(|o| matches!(o.kind, ObjectKind::Lettering(_)))
     });
-    if ui
-        .add_enabled(has_lettering, egui::Button::new(tr("Use for the selected lettering")))
+    if crate::kit::main_button(ui, has_lettering, tr("Use for the Selected Lettering"))
         .on_disabled_hover_text(tr("Select a lettering object first."))
         .clicked()
     {
@@ -799,13 +813,15 @@ fn convert_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
     });
     ui.horizontal(|ui| {
         ui.label(tr("Stitch type"));
-        for (s, label) in [
-            (LetterStitch::Auto, tr("Automatic")),
-            (LetterStitch::Satin, tr("Satin")),
-            (LetterStitch::Fill, tr("Fill")),
-        ] {
-            ui.selectable_value(&mut form.stitch, s, label);
-        }
+        crate::kit::choice(
+            ui,
+            &mut form.stitch,
+            &[
+                (LetterStitch::Auto, tr("Automatic"), ""),
+                (LetterStitch::Satin, tr("Satin"), ""),
+                (LetterStitch::Fill, tr("Fill"), ""),
+            ],
+        );
     });
     ui.add_enabled(
         form.stitch != LetterStitch::Fill,
@@ -834,13 +850,10 @@ fn convert_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
         return;
     };
     ui.horizontal(|ui| {
-        if ui
-            .add_enabled(!form.name.trim().is_empty(), egui::Button::new(tr("Convert")))
-            .clicked()
-        {
+        if crate::kit::main_button(ui, !form.name.trim().is_empty(), tr("Convert")).clicked() {
             start_convert(st, form, dir);
         }
-        if ui.button(tr("Cancel")).clicked() {
+        if crate::kit::button(ui, tr("Cancel")).clicked() {
             st.fonts_window.form = None;
         }
     });

@@ -158,7 +158,7 @@ Remodelar mueve, añade y borra puntos de aguja sueltos.
 
 ## Ángulos de puntada, agujeros y cortes
 
-Estas herramientas están en el panel **Editar > Forma**:
+Estas herramientas están en el panel **Editar > Agujeros y contornos**:
 
 - **Ángulo**: haga clic en dos puntos a través de un relleno o un satén
   para definir la dirección de las puntadas.

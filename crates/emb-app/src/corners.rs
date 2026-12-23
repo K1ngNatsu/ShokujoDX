@@ -361,9 +361,8 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
         let mut open = true;
         let mut changed = false;
         let mut dragging = false;
-        crate::dock::docked(egui::Window::new(tr("Corner Radius")).id(egui::Id::new("Corner Radius")), ctx, egui::Id::new("Corner Radius"), st.canvas_rect)
+        crate::dock::docked(crate::kit::Window::new(tr("Corner Radius")).id(egui::Id::new("Corner Radius")), ctx, egui::Id::new("Corner Radius"), st.canvas_rect)
             .open(&mut open)
-            .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
                 let u = st.settings.units;
@@ -402,13 +401,12 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
         let mut open = true;
         let mut apply = false;
         crate::dock::docked(
-            egui::Window::new(tr("Hole Inside the Outline")).id(egui::Id::new("Hole Inside the Outline")),
+            crate::kit::Window::new(tr("Hole Inside the Outline")).id(egui::Id::new("Hole Inside the Outline")),
             ctx,
             egui::Id::new("Hole Inside the Outline"),
             st.canvas_rect,
         )
         .open(&mut open)
-        .collapsible(false)
         .resizable(false)
         .show(ctx, |ui| {
             ui.label(tr(
@@ -418,7 +416,7 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
                 ui.label(tr("Distance"));
                 crate::workspace::length_value(ui, &mut dlg.distance_mm, st.settings.units, 0.5, 200.0);
             });
-            apply = ui.button(tr("Add Hole")).clicked();
+            apply = crate::kit::main_button(ui, true, tr("Add Hole")).clicked();
         });
         if apply && st.hole_from_outline(dlg.id, dlg.distance_mm) {
             open = false;

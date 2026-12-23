@@ -20,7 +20,7 @@ muestran dónde va la segunda parte.
 
 ## Crear las colocaciones
 
-1. Haga clic en **Bastidores > Bastidores > Modo de bastidores**. El
+1. Haga clic en **Bastidor > Bastidores > Modo de bastidores**. El
    programa crea el mínimo de colocaciones que cubren el diseño
    (**Distribución automática**), con una línea de división entre ellas.
    Cada colocación tiene un número y un color. En un bastidor de
@@ -28,15 +28,14 @@ muestran dónde va la segunda parte.
 2. Si una línea de división atraviesa un objeto que no quiere cortar,
    arrastre la línea o sus nodos a otro lugar. Los objetos que no caben en
    una colocación se cortan en la línea de división.
-3. En el panel **Bastidores > Opciones**, deje activadas las **Marcas de
+3. En el panel **Bastidor > Opciones de bastidores**, deje activadas las **Marcas de
    registro**: la máquina borda cruces donde se unen las dos colocaciones.
 
 ![Las dos colocaciones de la fila](hooping-layout)
 
 ## Comprobar las colocaciones
 
-1. Haga clic en **Bastidores > Producción > Vista previa de
-   colocaciones**. La ventana muestra cada colocación con sus puntadas,
+1. Haga clic en **Bastidor > Bastidores > Vista previa de colocaciones**. La ventana muestra cada colocación con sus puntadas,
    colores y advertencias. Corrija cada advertencia, por ejemplo una
    colocación cuyas puntadas salen del campo.
 2. Haga clic otra vez en **Vista previa de colocaciones** para cerrarla.
@@ -45,7 +44,7 @@ muestran dónde va la segunda parte.
 
 ## Escribir los archivos
 
-Haga clic en **Bastidores > Producción > Producir colocaciones** y
+Haga clic en **Bastidor > Bastidores > Producir colocaciones** y
 seleccione una carpeta. El programa escribe un archivo de máquina para
 cada colocación (name_1, name_2), los archivos de Producir diseño y una
 hoja de colocaciones (PDF) con el orden y los lugares.

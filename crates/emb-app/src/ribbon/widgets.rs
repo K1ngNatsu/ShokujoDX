@@ -80,13 +80,27 @@ pub(super) fn colors(ui: &egui::Ui, enabled: bool) -> (Color32, Color32) {
     (fg, v.panel_fill)
 }
 
-pub(super) fn tooltip(resp: egui::Response, ctx: &egui::Context, cmd: Cmd) -> egui::Response {
+/// The tooltip of a command: its name and keys, what to do first if it
+/// cannot run now (`why`), and what it does.
+pub(super) fn tooltip(
+    resp: egui::Response,
+    ctx: &egui::Context,
+    cmd: Cmd,
+    why: Option<&'static str>,
+) -> egui::Response {
     let (_, name, tip) = cmd.meta();
     let text = match cmd.keys(ctx) {
         Some(k) => format!("{name} ({k})\n{tip}\nF1: help"),
         None => format!("{name}\n{tip}\nF1: help"),
     };
-    resp.on_hover_text(&text).on_disabled_hover_text(text)
+    let resp = resp.on_hover_text(&text);
+    match why {
+        None => resp.on_disabled_hover_text(text),
+        Some(why) => resp.on_disabled_hover_ui(|ui| {
+            ui.strong(why);
+            ui.label(text);
+        }),
+    }
 }
 
 /// The id of the first ribbon button that can take the keyboard focus (F6).
@@ -162,9 +176,11 @@ pub(super) fn large_fit(ui: &egui::Ui, label: &str) -> (f32, f32) {
     (w.ceil(), size)
 }
 
-/// A large button: the icon above the name (two lines at most).
-pub(super) fn large(ui: &mut egui::Ui, icon: Icon, label: &str, on: bool, enabled: bool) -> egui::Response {
-    let (w, size) = large_fit(ui, label);
+/// A large button: the icon above the text (two lines at most). `label` is
+/// its name for the screen reader, the lessons and the tests; `text` is
+/// what it shows (a command that opens a window has "…").
+pub(super) fn large(ui: &mut egui::Ui, icon: Icon, label: &str, text: &str, on: bool, enabled: bool) -> egui::Response {
+    let (w, size) = large_fit(ui, text);
     let (rect, resp) = ui.allocate_exact_size(vec2(w, LARGE.y), sense(enabled));
     let resp = crate::a11y::named_toggle(resp, label, on);
     note_focus(ui, &resp);
@@ -175,7 +191,7 @@ pub(super) fn large(ui: &mut egui::Ui, icon: Icon, label: &str, on: bool, enable
     icons::paint(ui.painter(), icon_rect, icon, fg, bg);
     // Each line of the name is centered (a short second line too); the
     // rows of a centered layout go round x = 0.
-    let mut job = egui::text::LayoutJob::simple(label.to_string(), FontId::proportional(size), fg, w - 4.0);
+    let mut job = egui::text::LayoutJob::simple(text.to_string(), FontId::proportional(size), fg, w - 4.0);
     job.halign = egui::Align::Center;
     let galley = ui.painter().layout_job(job);
     let pos = egui::pos2(rect.center().x, rect.top() + 38.0);
@@ -185,9 +201,22 @@ pub(super) fn large(ui: &mut egui::Ui, icon: Icon, label: &str, on: bool, enable
 
 /// A small button: the icon left of the name. `menu` adds a down arrow.
 pub(super) fn small(ui: &mut egui::Ui, icon: Icon, label: &str, on: bool, enabled: bool, menu: bool) -> egui::Response {
+    small_text(ui, icon, label, label, on, enabled, menu)
+}
+
+/// As [`small`], with a text that is not the name (as for [`large`]).
+fn small_text(
+    ui: &mut egui::Ui,
+    icon: Icon,
+    label: &str,
+    text: &str,
+    on: bool,
+    enabled: bool,
+    menu: bool,
+) -> egui::Response {
     let font = FontId::proportional(12.5);
     let (fg, bg) = colors(ui, enabled);
-    let galley = ui.painter().layout_no_wrap(label.to_string(), font, fg);
+    let galley = ui.painter().layout_no_wrap(text.to_string(), font, fg);
     let arrow = if menu { 12.0 } else { 0.0 };
     let size = vec2(4.0 + 17.0 + 5.0 + galley.size().x + arrow + 6.0, SMALL_H);
     let (rect, resp) = ui.allocate_exact_size(size, sense(enabled));
@@ -228,17 +257,20 @@ pub(super) fn cmd_button(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, cmd:
     let enabled = st.can(cmd, s);
     let on = st.is_on(cmd);
     let resp = if big {
-        large(ui, icon, label, on, enabled)
+        large(ui, icon, label, &cmd.button_text(), on, enabled)
     } else {
-        small(ui, icon, label, on, enabled, false)
+        small_text(ui, icon, label, &cmd.button_text(), on, enabled, false)
     };
     let ctx = ui.ctx().clone();
-    let resp = tooltip(resp, &ctx, cmd);
+    let resp = tooltip(resp, &ctx, cmd, st.why_not(cmd, s));
     if resp.hovered() {
         st.hover_cmd = Some(cmd);
     }
     if resp.clicked() {
         st.run(cmd, &ctx);
+        if cmd.opens_window() {
+            close_folded(&ctx);
+        }
     }
 }
 
@@ -280,7 +312,7 @@ pub(super) fn split_large(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, key
             for (i, c) in cmds.iter().enumerate() {
                 let (icon, label, _) = c.meta();
                 let r = small(ui, icon, label, st.is_on(*c), st.can(*c, s), false);
-                let r = tooltip(r, &ctx, *c);
+                let r = tooltip(r, &ctx, *c, st.why_not(*c, s));
                 if r.clicked() {
                     ui.data_mut(|d| d.insert_temp(id, i));
                     st.run(*c, &ctx);
@@ -312,24 +344,80 @@ pub(super) fn column(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     });
 }
 
-/// The panels of `tab` that fold into one button, so that the panels fit
-/// in `width` (the panels on the right fold first). Before the widths of
-/// all panels are known, none folds.
-pub(super) fn folded_panels(st: &AppState, tab: RibbonTab, width: f32) -> Vec<bool> {
-    let n = tab.panels_in(st.settings.simple_mode).len();
-    let w = |i: usize, f: bool| st.ribbon_widths.get(&(tab, i, f)).copied();
-    let mut folded = vec![false; n];
-    let Some(mut total) = (0..n).map(|i| w(i, false)).sum::<Option<f32>>() else {
-        return folded;
+/// How much room a panel takes (ADR 0253).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Fit {
+    /// All names show.
+    Full,
+    /// The small buttons are icons; the large ones keep their names.
+    Icons,
+    /// One button with the name of the panel; a click shows the panel.
+    Folded,
+}
+
+/// How the panels of `tab` show, so that they fit in `width`. The panels
+/// that are not `main` give way first, from the right: first the names of
+/// their small buttons go, then they fold. A panel never folds into a
+/// button that is as wide as the panel. Before the widths of all panels
+/// are known, all show in full.
+pub(super) fn fit_panels(ui: &egui::Ui, st: &AppState, tab: RibbonTab, width: f32) -> Vec<Fit> {
+    let panels = tab.panels_in(st.settings.simple_mode);
+    let known = |i: usize, f: Fit| st.ribbon_widths.get(&(tab, i, f)).copied();
+    let full: Option<Vec<f32>> = (0..panels.len()).map(|i| known(i, Fit::Full)).collect();
+    let mut fit = vec![Fit::Full; panels.len()];
+    let Some(full) = full else { return fit };
+    let w = |i: usize, f: Fit| match f {
+        Fit::Full => full[i],
+        Fit::Icons => known(i, f).unwrap_or_else(|| full[i] - names_width(ui, &panels[i])),
+        Fit::Folded => known(i, f).unwrap_or(FOLDED_W),
     };
-    for i in (0..n).rev() {
-        if total <= width {
-            break;
+    let mut order: Vec<usize> = (0..panels.len()).rev().filter(|i| !panels[*i].main).collect();
+    order.extend((0..panels.len()).rev().filter(|i| panels[*i].main));
+    let mut total: f32 = full.iter().sum();
+    for to in [Fit::Icons, Fit::Folded] {
+        for &i in &order {
+            if total <= width {
+                break;
+            }
+            let less = w(i, fit[i]) - w(i, to);
+            if less > 8.0 {
+                total -= less;
+                fit[i] = to;
+            }
         }
-        total -= w(i, false).unwrap_or(0.0) - w(i, true).unwrap_or(FOLDED_W);
-        folded[i] = true;
     }
-    folded
+    // The panels that fold last can leave room for the others: first a
+    // folded panel opens, then the names come back.
+    for (from, to) in [
+        (Fit::Folded, Fit::Icons),
+        (Fit::Folded, Fit::Full),
+        (Fit::Icons, Fit::Full),
+    ] {
+        for &i in order.iter().rev() {
+            let more = w(i, to) - w(i, fit[i]);
+            if fit[i] == from && total + more <= width {
+                total += more;
+                fit[i] = to;
+            }
+        }
+    }
+    fit
+}
+
+/// The width of the names of the small buttons of `p`.
+fn names_width(ui: &egui::Ui, p: &Panel) -> f32 {
+    let one = |c: &Cmd| {
+        let font = FontId::proportional(12.5);
+        let text = ui.painter().layout_no_wrap(c.button_text(), font, Color32::WHITE);
+        32.0 + text.size().x - SMALL_H
+    };
+    p.items
+        .iter()
+        .map(|item| match item {
+            Small(cs) => cs.iter().map(one).fold(0.0, f32::max),
+            _ => 0.0,
+        })
+        .sum()
 }
 
 /// The width of a folded panel before it is measured.
@@ -407,6 +495,31 @@ pub(super) fn panel_icon(p: &Panel) -> Icon {
         .unwrap_or(Icon::Glyph(ph::DOTS_THREE))
 }
 
+/// The key of the pass that showed the popup of a folded panel last.
+fn open_key() -> egui::Id {
+    egui::Id::new("folded_panel_open")
+}
+
+/// The key that closes the popup of a folded panel in the next pass.
+fn close_key() -> egui::Id {
+    egui::Id::new("folded_panel_close")
+}
+
+/// The popup of a folded panel, the File menu or a list shows: Esc closes
+/// it, and no other thing takes that Esc (`AppState::handle_shortcuts`).
+pub fn menu_is_open(ctx: &egui::Context) -> bool {
+    let pass = ctx.cumulative_pass_nr();
+    egui::Popup::is_any_open(ctx)
+        || ctx
+            .data(|d| d.get_temp::<u64>(open_key()))
+            .is_some_and(|l| l + 1 >= pass)
+}
+
+/// Closes the popup of a folded panel (a command of it opened a window).
+pub(super) fn close_folded(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.insert_temp(close_key(), true));
+}
+
 /// The popup of a folded panel under `resp`; a click on `resp` opens and
 /// closes it. Unlike `egui::Popup::menu`, it keeps its own open state:
 /// egui keeps one open popup in its memory, so a list (a combo box) in a
@@ -421,8 +534,17 @@ fn holding_popup(resp: &egui::Response, layout: egui::Layout, content: impl FnOn
     // The pass of the last frame that showed it open.
     let last = ctx.data(|d| d.get_temp::<u64>(key));
     let mut open = last.is_some_and(|l| l + 1 >= pass);
-    // A list in it (a popup in the memory of egui) is open.
-    let list_open = egui::Popup::is_any_open(&ctx);
+    // A list in it (a popup in the memory of egui) was open before this
+    // pass: a click in the list is not a click elsewhere. The File menu can
+    // open in this pass, before the panels draw: it closes the panel.
+    let list_key = key.with("list");
+    let list_open = ctx.data(|d| d.get_temp::<bool>(list_key)).unwrap_or(false);
+    let any = egui::Popup::is_any_open(&ctx);
+    ctx.data_mut(|d| d.insert_temp(list_key, any));
+    let file_menu = egui::Popup::is_id_open(&ctx, file_menu::menu_id());
+    if ctx.data_mut(|d| d.remove_temp::<bool>(close_key())).is_some() || file_menu {
+        open = false;
+    }
     if resp.clicked() {
         open = !open;
         if open {
@@ -444,7 +566,10 @@ fn holding_popup(resp: &egui::Response, layout: egui::Layout, content: impl FnOn
     }
     // Only an open popup keeps a value (Esc closes it in `show`).
     if open && shown {
-        ctx.data_mut(|d| d.insert_temp(key, pass));
+        ctx.data_mut(|d| {
+            d.insert_temp(key, pass);
+            d.insert_temp(open_key(), pass);
+        });
     } else if last.is_some() {
         ctx.data_mut(|d| d.remove::<u64>(key));
     }
@@ -463,7 +588,8 @@ pub(super) fn folded_panel(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, p:
         let resp = ui
             .horizontal_top(|ui| {
                 ui.set_min_height(LARGE.y.max(CONTENT_H));
-                large(ui, panel_icon(p), &folded_label(p), false, true)
+                let label = folded_label(p);
+                large(ui, panel_icon(p), &label, &label, false, true)
             })
             .inner
             .on_hover_text(crate::i18n::fill(
@@ -471,21 +597,20 @@ pub(super) fn folded_panel(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, p:
                 &[&tr(p.title)],
             ));
         holding_popup(&resp, egui::Layout::left_to_right(egui::Align::Min), |ui| {
-            panel(ui, st, s, p)
+            panel(ui, st, s, p, false)
         });
-        let color = ui.visuals().weak_text_color();
-        let galley = ui
-            .painter()
-            .layout_no_wrap(tr(p.title).to_string(), FontId::proportional(11.0), color);
-        let (r, _) = ui.allocate_exact_size(vec2(LARGE.x.max(galley.size().x), TITLE_H), Sense::hover());
-        ui.painter().galley(r.center() - galley.size() / 2.0, galley, color);
+        // The button has the title of the panel: the row of the titles
+        // stays empty here.
+        ui.allocate_exact_size(vec2(LARGE.x, TITLE_H), Sense::hover());
     });
     let (r, _) = ui.allocate_exact_size(vec2(11.0, LARGE.y + TITLE_H), Sense::hover());
     let stroke = ui.visuals().widgets.noninteractive.bg_stroke;
     ui.painter().vline(r.center().x, r.y_range().shrink(3.0), stroke);
 }
 
-pub(super) fn panel(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, p: &Panel) {
+/// A panel: its buttons and controls over its title. `icons`: the small
+/// buttons show no names (a narrow window).
+pub(super) fn panel(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, p: &Panel, icons: bool) {
     let shown = ui.vertical(|ui| {
         ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
         let content = ui
@@ -496,7 +621,11 @@ pub(super) fn panel(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, p: &Panel
                         Large(cmd) => cmd_button(ui, st, s, *cmd, true),
                         Small(cmds) => column(ui, |ui| {
                             for cmd in *cmds {
-                                cmd_button(ui, st, s, *cmd, false);
+                                if icons {
+                                    icon_cmd(ui, st, s, *cmd);
+                                } else {
+                                    cmd_button(ui, st, s, *cmd, false);
+                                }
                             }
                         }),
                         Custom(add, _) => column(ui, |ui| add(ui, st, s)),
@@ -509,7 +638,21 @@ pub(super) fn panel(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, p: &Panel
         let galley = ui
             .painter()
             .layout_no_wrap(tr(p.title).to_string(), FontId::proportional(11.0), color);
-        let (r, _) = ui.allocate_exact_size(vec2(content.width().max(galley.size().x), TITLE_H), Sense::hover());
+        // A title that is longer than its buttons is cut, not the panel wider.
+        let wide = if icons {
+            content.width().max(galley.size().x.min(content.width() + 34.0))
+        } else {
+            content.width().max(galley.size().x)
+        };
+        let (r, _) = ui.allocate_exact_size(vec2(wide, TITLE_H), Sense::hover());
+        let galley = if galley.size().x > wide {
+            let font = FontId::proportional(11.0);
+            let mut job = egui::text::LayoutJob::simple_singleline(tr(p.title).to_string(), font, color);
+            job.wrap = egui::text::TextWrapping::truncate_at_width(wide);
+            ui.painter().layout_job(job)
+        } else {
+            galley
+        };
         ui.painter().galley(r.center() - galley.size() / 2.0, galley, color);
     });
     // The place of the panel, for the pictures of the tutorials.

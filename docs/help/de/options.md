@@ -120,11 +120,10 @@ Das Programm kann beim Start nach einer neuen Version suchen.
 
 ## Einstellungen an anderen Stellen
 
-- Die Maschinenzeiten und DST-Fadenschnitte: **Design >
-  Maschineneinstellungen**. Siehe [Maschinen und
+- Die Maschinenzeiten und DST-Fadenschnitte: **Rahmen > Maschineneinstellungen**. Siehe [Maschinen und
   Rahmen](machines-and-hoops).
 - Die Rahmenplatzierung und der automatische Anfang und das Ende:
-  **Design > Rahmenoptionen**.
-- Die Formoptionen: **Grafik > Formen**.
+  **Rahmen > Rahmenoptionen**.
+- Die Formoptionen: **Grafik > Formen kombinieren**.
 - Die Dateien von Design ausgeben: das Fenster Design ausgeben. Siehe
   [Dateien und Ausgabe](files-and-output).

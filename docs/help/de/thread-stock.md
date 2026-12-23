@@ -6,7 +6,7 @@ keywords: fadenlager, garnlager, bestand, inventar, spulen, fäden auf lager, ka
 ---
 # Fadenlager
 
-**Design > Fadenlager** behält die Garne, die Sie haben. Das Programm
+**Ausgabe > Fadenlager** behält die Garne, die Sie haben. Das Programm
 kann dann Farben nur mit diesen Garnen abgleichen, die Garne eines Designs
 in die nächsten Garne auf Lager ändern und die Garne auflisten, die Sie
 für einen Auftrag kaufen müssen.
@@ -54,7 +54,7 @@ einem Schritt zurück.
 
 ## Zu kaufende Fäden
 
-Für die Menge des Auftrags (**Design > Auftragsdetails**) vergleicht das
+Für die Menge des Auftrags (**Ausgabe > Auftragsdetails**) vergleicht das
 Programm das Obergarn, das der Auftrag braucht (aus der Designinfo), mit
 dem Lager. Ein Garn ist auf der Liste, wenn es nicht auf Lager ist, wenn
 der Auftrag mehr braucht, als Sie haben, oder wenn nach dem Auftrag

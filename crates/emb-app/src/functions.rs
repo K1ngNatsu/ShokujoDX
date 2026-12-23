@@ -9,7 +9,7 @@
 //! - The Stitch list panel shows each record of the stitch plan. A click on a
 //!   row moves the stitch cursor there.
 
-use eframe::egui::{self, RichText};
+use eframe::egui;
 use emb_geom::{Point, math};
 use emb_model::{Functions, ObjectId, ObjectKind, StitchKind, TrimMode};
 
@@ -323,6 +323,42 @@ pub fn kind_name(k: StitchKind) -> &'static str {
     }
 }
 
+/// The least width of the Stitch list: a narrower panel scrolls sideways.
+const LIST_LEAST_W: f32 = 268.0;
+
+/// The columns of the Stitch list: where each ends, as a part of the width,
+/// and if its text is at the right (numbers).
+const LIST_COLUMNS: [(f32, bool); 6] = [
+    (0.15, true),
+    (0.40, false),
+    (0.57, true),
+    (0.74, true),
+    (0.89, true),
+    (1.0, true),
+];
+
+/// Draws the cells of one row of the Stitch list in `rect`.
+fn list_row(ui: &egui::Ui, rect: egui::Rect, cells: &[String; 6], color: egui::Color32) {
+    let mut from = rect.left();
+    for (text, (end, right)) in cells.iter().zip(LIST_COLUMNS) {
+        let to = rect.left() + end * rect.width();
+        let cell = egui::Rect::from_x_y_ranges(from..=to, rect.y_range()).shrink2(egui::vec2(4.0, 0.0));
+        let (at, align) = if right {
+            (cell.right_center(), egui::Align2::RIGHT_CENTER)
+        } else {
+            (cell.left_center(), egui::Align2::LEFT_CENTER)
+        };
+        ui.painter().with_clip_rect(cell.intersect(ui.clip_rect())).text(
+            at,
+            align,
+            text,
+            egui::FontId::proportional(12.0),
+            color,
+        );
+        from = to;
+    }
+}
+
 /// The Stitch list panel.
 pub fn stitch_list(ui: &mut egui::Ui, st: &mut AppState) {
     let plan = st.shown_plan().plan.clone();
@@ -345,47 +381,71 @@ pub fn stitch_list(ui: &mut egui::Ui, st: &mut AppState) {
     }
     let u = st.settings.units;
     let row_h = 18.0;
-    let mut area = egui::ScrollArea::vertical().id_salt("stitch_list").auto_shrink(false);
-    // Follow the stitch cursor when it moves.
-    if st.cursor != st.stitch_list_shown
-        && let Some(c) = st.cursor
-        && let Some(row) = rows.iter().position(|&(i, _)| i >= c)
-    {
-        area = area.vertical_scroll_offset((row as f32 * row_h - 3.0 * row_h).max(0.0));
-    }
-    st.stitch_list_shown = st.cursor;
+    // The columns: their names, the space of each and the side of its text.
+    let full = ui.available_width().max(LIST_LEAST_W) - ui.spacing().scroll.bar_width - 6.0;
     let mut clicked = None;
-    egui::Grid::new("stitch_list_head").num_columns(6).show(ui, |ui| {
-        for h in ["#", "Kind", "X", "Y", "Length", "Color"] {
-            ui.strong(h);
-        }
-    });
-    area.show_rows(ui, row_h, rows.len(), |ui, range| {
-        for &(i, c) in &rows[range] {
-            let r = &recs[i];
-            let len = if i > 0 { r.pos.distance(recs[i - 1].pos) } else { 0.0 };
-            let text = format!(
-                "{:>6}  {:<12} {:>9} {:>9} {:>8}  {}",
-                i,
-                kind_name(r.kind),
-                u.fmt(r.pos.x),
-                u.fmt(r.pos.y),
-                if r.kind == StitchKind::Stitch {
-                    u.fmt(len)
-                } else {
-                    String::new()
-                },
-                c
-            );
-            let mut rt = RichText::new(text).monospace();
-            if r.kind != StitchKind::Stitch {
-                rt = rt.strong();
+    egui::ScrollArea::horizontal()
+        .id_salt("stitch_list_wide")
+        .show(ui, |ui| {
+            ui.set_min_width(full);
+            let head = [
+                tr("No.").to_string(),
+                tr("Kind").to_string(),
+                format!("X ({})", u.suffix()),
+                format!("Y ({})", u.suffix()),
+                tr("Length").to_string(),
+                tr("Color").to_string(),
+            ];
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(full, row_h), egui::Sense::hover());
+            list_row(ui, rect, &head, ui.visuals().strong_text_color());
+            ui.separator();
+            let mut area = egui::ScrollArea::vertical().id_salt("stitch_list").auto_shrink(false);
+            // Follow the stitch cursor when it moves.
+            if st.cursor != st.stitch_list_shown
+                && let Some(c) = st.cursor
+                && let Some(row) = rows.iter().position(|&(i, _)| i >= c)
+            {
+                area = area.vertical_scroll_offset((row as f32 * row_h - 3.0 * row_h).max(0.0));
             }
-            if ui.selectable_label(st.cursor == Some(i), rt).clicked() {
-                clicked = Some(i);
-            }
-        }
-    });
+            st.stitch_list_shown = st.cursor;
+            ui.spacing_mut().item_spacing.y = 0.0;
+            area.show_rows(ui, row_h, rows.len(), |ui, range| {
+                for &(i, c) in &rows[range] {
+                    let r = &recs[i];
+                    let stitch = r.kind == StitchKind::Stitch;
+                    let len = if i > 0 { r.pos.distance(recs[i - 1].pos) } else { 0.0 };
+                    let number = |mm: f64| format!("{:.*}", u.decimals(), u.of_mm(mm));
+                    let cells = [
+                        i.to_string(),
+                        kind_name(r.kind).to_string(),
+                        number(r.pos.x),
+                        number(r.pos.y),
+                        if stitch { number(len) } else { String::new() },
+                        c.to_string(),
+                    ];
+                    let (rect, resp) = ui.allocate_exact_size(egui::vec2(full, row_h), egui::Sense::click());
+                    let on = st.cursor == Some(i);
+                    let resp = crate::a11y::named_toggle(resp, &cells.join(" "), on);
+                    let v = ui.visuals();
+                    if on {
+                        ui.painter().rect_filled(rect, 2.0, v.selection.bg_fill);
+                    } else if resp.hovered() {
+                        ui.painter().rect_filled(rect, 2.0, v.widgets.hovered.weak_bg_fill);
+                    }
+                    let color = if on {
+                        crate::kit::text_on(v.selection.bg_fill)
+                    } else if stitch {
+                        v.text_color()
+                    } else {
+                        v.strong_text_color()
+                    };
+                    list_row(ui, rect, &cells, color);
+                    if resp.clicked() {
+                        clicked = Some(i);
+                    }
+                }
+            });
+        });
     if let Some(i) = clicked {
         st.cursor = Some(i);
         st.stitch_list_shown = Some(i);

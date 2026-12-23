@@ -509,13 +509,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     }
     let mut act = Act::None;
     crate::dock::docked(
-        egui::Window::new(tr("Alphabets")).id(egui::Id::new("Alphabets")),
+        crate::kit::Window::new(tr("Alphabets")).id(egui::Id::new("Alphabets")),
         ctx,
         egui::Id::new("Alphabets"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .default_width(420.0)
     .show(ctx, |ui| {
         ui.horizontal(|ui| {

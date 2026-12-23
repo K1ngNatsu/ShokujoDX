@@ -465,7 +465,7 @@ Objekte in einem Schritt zurück.
 - Formbefehle nehmen keine verknüpften Objekte an. Lösen Sie zuerst die
   Verknüpfung. Die Knoten eines verknüpften Objekts ändern sich nicht mit
   Umformen: Ändern Sie die Skizze, oder benutzen Sie zuerst Aufteilen.
-  **Grafik > Randkontur** nimmt verknüpfte Objekte an: Sie bleiben
+  **Grafik > Rand** nimmt verknüpfte Objekte an: Sie bleiben
   verknüpft, und der Rand folgt den Änderungen der Skizze.
 
 ## Ziehen

@@ -276,7 +276,7 @@ eigene Stichart und Unterlage haben. **Buchstaben zurücksetzen** und
 ## Überlappende Schriftzüge
 
 Wenn sich zwei Texte überlappen, wählen Sie einen oder beide aus und
-klicken Sie auf **Grafik > Formen > Überlappungen entfernen** (oder wählen
+klicken Sie auf **Grafik > Formen kombinieren > Überlappungen entfernen** (oder wählen
 Sie beide aus und klicken Sie auf **Abflachen**). Der Text dahinter erhält
 eine **Aussparung**: Er wird nicht gestickt, wo Objekte ihn bedecken, die
 danach gestickt werden. Satinbuchstaben bleiben Satin.

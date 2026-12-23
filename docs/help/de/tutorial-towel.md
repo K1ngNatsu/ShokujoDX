@@ -17,9 +17,9 @@ wasserlösliches Deckvlies.
 
 1. Klicken Sie auf [Das Startdesign öffnen](sample:towel). Es ist ein
    leeres Design.
-2. Klicken Sie auf **Design > Stoff und Stile > Stoff**.
+2. Klicken Sie auf **Rahmen > Stoff und Stile > Stoff**.
 3. Wählen Sie in der Liste **Stoff** den Eintrag **Handtuch (Frottee)**,
-   und klicken Sie auf **Anwenden**. Das Programm macht die Unterlage
+   und klicken Sie auf **Diesen Stoff verwenden**. Das Programm macht die Unterlage
    schwerer und die Stiche dichter, damit sie über dem Flor bleiben. Das
    Arbeitsblatt zeigt das Stickvlies und das Deckvlies.
 
@@ -52,7 +52,7 @@ wasserlösliches Deckvlies.
    Stofffarbe**) zeigt sich die Stoffstruktur des Handtuchs.
 2. Die Statuszeile zeigt **Farben: 3** (die Grundlage, die Buchstaben und
    der Rand) und keine Warnung.
-3. **Design > Produkt > Produkt** zeigt das Design in Originalgröße auf
+3. **Ausgabe > Produkt > Produkt** zeigt das Design in Originalgröße auf
    einem Handtuch.
 
 ![Das Monogramm auf dem Handtuchstoff](towel-stitches)

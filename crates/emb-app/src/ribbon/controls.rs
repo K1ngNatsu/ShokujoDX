@@ -340,7 +340,7 @@ pub(super) fn function_pick(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) 
     });
 }
 
-/// Design > Favorites: apply a favorite style to the selection.
+/// Hoop > Fabric and Styles: apply a favorite style to the selection.
 pub(super) fn favorites(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
     let names: Vec<String> = st.settings.favorite_styles.iter().map(|f| f.name.clone()).collect();
     let mut apply = None;
@@ -558,45 +558,57 @@ pub(super) fn machine_hoop(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
             ui.end_row();
         });
     if let Some(m) = new_machine {
+        st.pick_machine(m);
+    }
+    if let Some(sel) = new_hoop {
+        st.pick_hoop(sel);
+    }
+}
+
+impl AppState {
+    /// Takes the machine `m` for the design and for the next start.
+    pub fn pick_machine(&mut self, m: String) {
         // A hoop that does not go on the new machine changes to a hoop of
         // the machine, in the same undo step.
-        let hoop = st.hoop_for_machine(&m);
+        let hoop = self.hoop_for_machine(&m);
         if let Some(h) = &hoop {
-            let name = |id: &str| st.hoops.get(id).map_or_else(|| id.to_string(), |p| p.name.clone());
-            let old = match &st.doc.design().hoop.selection {
+            let name = |id: &str| self.hoops.get(id).map_or_else(|| id.to_string(), |p| p.name.clone());
+            let old = match &self.doc.design().hoop.selection {
                 HoopSelection::Preset { id } => name(id),
                 HoopSelection::OpenField => tr("Open field").to_string(),
             };
-            let machine = st.machines.get(&m).map_or_else(|| m.clone(), |x| x.name.clone());
-            st.message = crate::i18n::fill(
+            let machine = self.machines.get(&m).map_or_else(|| m.clone(), |x| x.name.clone());
+            self.message = crate::i18n::fill(
                 "The hoop {} does not go on {}: the hoop is now {}.",
                 &[&old, &machine, &name(h)],
             );
-            st.fit_requested = true;
+            self.fit_requested = true;
         }
         // The machine that the user picks is the machine of the next start,
         // and the first of the machines that the user picked last.
-        let mut s = st.settings.clone();
+        let mut s = self.settings.clone();
         s.machine = Some(m.clone());
         crate::machine_list::remember(&mut s, &m);
         if hoop.is_some() {
             s.hoop = hoop.clone();
         }
-        st.set_settings(s);
-        st.doc.edit(tr("Change machine"), |d| {
+        self.set_settings(s);
+        self.doc.edit(tr("Change machine"), |d| {
             d.machine = Some(m);
             if let Some(id) = hoop {
                 d.hoop.selection = HoopSelection::Preset { id };
             }
         });
     }
-    if let Some(sel) = new_hoop {
+
+    /// Takes the hoop `sel` for the design and for the next start.
+    pub fn pick_hoop(&mut self, sel: HoopSelection) {
         if let HoopSelection::Preset { id } = &sel {
-            let mut s = st.settings.clone();
+            let mut s = self.settings.clone();
             s.hoop = Some(id.clone());
-            st.set_settings(s);
+            self.set_settings(s);
         }
-        st.doc.edit(tr("Change hoop"), |d| {
+        self.doc.edit(tr("Change hoop"), |d| {
             // In a hoop, the hoop center goes to the center of the design. Object coordinates do not change.
             if d.hoop.selection == HoopSelection::OpenField
                 && let Some(e) = d.extents()
@@ -605,6 +617,6 @@ pub(super) fn machine_hoop(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
             }
             d.hoop.selection = sel;
         });
-        st.fit_requested = true;
+        self.fit_requested = true;
     }
 }

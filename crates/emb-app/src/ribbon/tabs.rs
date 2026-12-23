@@ -18,6 +18,9 @@ pub(super) enum Item {
 
 pub(super) struct Panel {
     pub(super) title: &'static str,
+    /// The panel has the work that most users come to this tab for: in a
+    /// narrow window it gets small and folds after the others (ADR 0253).
+    pub(super) main: bool,
     pub(super) items: &'static [Item],
 }
 
@@ -34,6 +37,7 @@ pub(super) const fn f(flag: Flag) -> Cmd {
 pub(super) const DIGITIZE: &[Panel] = &[
     Panel {
         title: "Select",
+        main: true,
         items: &[
             Large(t(Tool::Select)),
             Large(t(Tool::Reshape)),
@@ -42,6 +46,7 @@ pub(super) const DIGITIZE: &[Panel] = &[
     },
     Panel {
         title: "Lines",
+        main: true,
         items: &[
             Large(t(Tool::Line)),
             Small(&[t(Tool::Manual), t(Tool::Freehand), t(Tool::SmartDraw)]),
@@ -49,6 +54,7 @@ pub(super) const DIGITIZE: &[Panel] = &[
     },
     Panel {
         title: "Fills",
+        main: true,
         items: &[
             Large(t(Tool::Shape)),
             Small(&[t(Tool::ComplexFill), t(Tool::FreeShape), t(Tool::Turning)]),
@@ -57,13 +63,15 @@ pub(super) const DIGITIZE: &[Panel] = &[
     },
     Panel {
         title: "Columns",
+        main: true,
         items: &[
             Large(t(Tool::Column)),
             Small(&[t(Tool::ColumnB), t(Tool::ColumnC), t(Tool::Ring)]),
         ],
     },
     Panel {
-        title: "Shapes",
+        title: "Basic Shapes",
+        main: false,
         items: &[
             Small(&[t(Tool::Rectangle), t(Tool::RoundRect), t(Tool::Ellipse)]),
             Small(&[t(Tool::Star)]),
@@ -71,14 +79,17 @@ pub(super) const DIGITIZE: &[Panel] = &[
     },
     Panel {
         title: "Sketch",
+        main: false,
         items: &[Large(Cmd::StartSketch)],
     },
     Panel {
         title: "Decorate",
+        main: false,
         items: &[Large(Cmd::Borders), Small(&[Cmd::Buttonholes, Cmd::Blends])],
     },
     Panel {
         title: "Appliqué",
+        main: false,
         items: &[
             Large(t(Tool::Applique)),
             Small(&[Cmd::ConvertToApplique, Cmd::AppliqueFromSelection, Cmd::CombineApplique]),
@@ -91,6 +102,7 @@ pub(super) const DIGITIZE: &[Panel] = &[
 pub(super) const LETTERING: &[Panel] = &[
     Panel {
         title: "Lettering",
+        main: true,
         items: &[
             Large(t(Tool::Lettering)),
             Small(&[Cmd::Fonts, Cmd::Alphabets, Cmd::LetteringOnLine]),
@@ -99,6 +111,7 @@ pub(super) const LETTERING: &[Panel] = &[
     },
     Panel {
         title: "Personalize",
+        main: false,
         items: &[
             Large(Cmd::Monogram),
             Small(&[Cmd::TeamNames, Cmd::KeyboardDesigns]),
@@ -112,6 +125,7 @@ pub(super) const LETTERING: &[Panel] = &[
 pub(super) const SPECIALTY: &[Panel] = &[
     Panel {
         title: "Cross Stitch",
+        main: false,
         items: &[
             Large(t(Tool::CrossStitch)),
             Small(&[t(Tool::CrossErase), t(Tool::Backstitch), Cmd::ConvertToCross]),
@@ -121,6 +135,7 @@ pub(super) const SPECIALTY: &[Panel] = &[
     },
     Panel {
         title: "Rhinestones",
+        main: false,
         items: &[
             Large(t(Tool::StoneRun)),
             Small(&[t(Tool::Stone), t(Tool::StoneFill)]),
@@ -132,14 +147,17 @@ pub(super) const SPECIALTY: &[Panel] = &[
     },
     Panel {
         title: "Cutwork",
+        main: false,
         items: &[Large(Cmd::Cutwork)],
     },
     Panel {
         title: "Quilting",
+        main: false,
         items: &[Large(Cmd::Quilting)],
     },
     Panel {
         title: "Puff and Laydown",
+        main: false,
         items: &[Large(Cmd::Puff), Large(Cmd::Laydown)],
     },
 ];
@@ -196,19 +214,22 @@ pub(super) fn icon_cmd(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, cmd: C
     let enabled = st.can(cmd, s);
     let on = st.is_on(cmd);
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(SMALL_H), sense(enabled));
-    let resp = crate::a11y::named(resp, label);
+    let resp = crate::a11y::named_toggle(resp, label, on);
     note_focus(ui, &resp);
     note_rect(label, rect);
     frame(ui, rect, &resp, on, enabled);
     let (fg, bg) = colors(ui, enabled);
     icons::paint(ui.painter(), rect.shrink(3.0), icon, fg, bg);
     let ctx = ui.ctx().clone();
-    let resp = tooltip(resp, &ctx, cmd);
+    let resp = tooltip(resp, &ctx, cmd, st.why_not(cmd, s));
     if resp.hovered() {
         st.hover_cmd = Some(cmd);
     }
     if resp.clicked() {
         st.run(cmd, &ctx);
+        if cmd.opens_window() {
+            close_folded(&ctx);
+        }
     }
 }
 
@@ -262,10 +283,12 @@ pub(super) const SKETCH: &[Panel] = {
     &[
         Panel {
             title: "Sketch",
+            main: false,
             items: &[Large(sk(T::Select)), Large(sk(T::Regions))],
         },
         Panel {
             title: "Create",
+            main: true,
             items: &[
                 Custom(drop_lines, &SKETCH_LINES),
                 Custom(drop_circles, &SKETCH_CIRCLES),
@@ -276,6 +299,7 @@ pub(super) const SKETCH: &[Panel] = {
         },
         Panel {
             title: "Modify",
+            main: false,
             items: &[
                 Small(&[sk(T::Move), sk(T::Copy), sk(T::Rotate)]),
                 Small(&[sk(T::Trim), sk(T::Extend), sk(T::Split)]),
@@ -284,10 +308,12 @@ pub(super) const SKETCH: &[Panel] = {
         },
         Panel {
             title: "Pattern",
+            main: false,
             items: &[Small(&[sk(T::RectPattern), sk(T::CircularPattern), sk(T::Mirror)])],
         },
         Panel {
             title: "Constrain",
+            main: true,
             items: &[
                 Large(sk(T::Dimension)),
                 Custom(constraint_icons, &SKETCH_CONSTRAINTS),
@@ -301,6 +327,7 @@ pub(super) const SKETCH: &[Panel] = {
         },
         Panel {
             title: "Format",
+            main: false,
             items: &[Small(&[
                 Cmd::Sketch(SketchCmd::Construction),
                 Cmd::Sketch(SketchCmd::Centerline),
@@ -309,6 +336,7 @@ pub(super) const SKETCH: &[Panel] = {
         },
         Panel {
             title: "Exit",
+            main: true,
             items: &[Large(Cmd::Sketch(SketchCmd::Finish))],
         },
     ]
@@ -317,15 +345,12 @@ pub(super) const SKETCH: &[Panel] = {
 pub(super) const ARTWORK: &[Panel] = &[
     Panel {
         title: "Import",
-        items: &[
-            Large(Cmd::PictureWizard),
-            Large(Cmd::ImportSvgVectors),
-            Small(&[Cmd::LoadPicture, Cmd::ImportSvg, Cmd::ImportSvgLines]),
-            Small(&[Cmd::InsertMachineFile]),
-        ],
+        main: true,
+        items: &[Large(Cmd::Import), Large(Cmd::PictureWizard)],
     },
     Panel {
         title: "Picture",
+        main: false,
         items: &[
             Large(Cmd::PictureTools),
             Small(&[t(Tool::CropRect), t(Tool::CropEllipse), t(Tool::CropPolygon)]),
@@ -334,6 +359,7 @@ pub(super) const ARTWORK: &[Panel] = &[
     },
     Panel {
         title: "Trace",
+        main: true,
         items: &[
             Large(Cmd::TracePicture),
             Large(t(Tool::ClickStitch)),
@@ -350,6 +376,7 @@ pub(super) const ARTWORK: &[Panel] = &[
     },
     Panel {
         title: "Draw",
+        main: false,
         items: &[
             Large(f(Flag::DrawVectors)),
             Small(&[t(Tool::Shape), t(Tool::Line), t(Tool::Freehand)]),
@@ -359,6 +386,7 @@ pub(super) const ARTWORK: &[Panel] = &[
     },
     Panel {
         title: "Convert",
+        main: true,
         items: &[
             Large(Cmd::Convert(emb_model::ConvertTo::Fill)),
             Small(&[
@@ -371,7 +399,8 @@ pub(super) const ARTWORK: &[Panel] = &[
         ],
     },
     Panel {
-        title: "Shaping",
+        title: "Combine Shapes",
+        main: false,
         items: &[
             Large(Cmd::Shape(emb_model::ShapeOp::Weld)),
             Small(&[
@@ -394,17 +423,68 @@ pub(super) const ARTWORK: &[Panel] = &[
     },
     Panel {
         title: "Borders and Offsets",
-        items: &[Large(Cmd::BorderTrace), Large(Cmd::Offsets), Small(&[Cmd::AddBorder])],
+        main: false,
+        items: &[Large(Cmd::Borders), Large(Cmd::Offsets)],
+    },
+];
+
+/// The stitch types, the direction of the stitches and the machine
+/// functions (ADR 0253; before, they were on the Edit tab).
+pub(super) const STITCHES: &[Panel] = &[
+    Panel {
+        title: "Stitch Types",
+        main: true,
+        items: &[
+            Custom(stitch_types, &[]),
+            Small(&[
+                Cmd::Convert(emb_model::ConvertTo::Fill),
+                Cmd::Convert(emb_model::ConvertTo::Satin),
+                Cmd::Convert(emb_model::ConvertTo::Outline),
+            ]),
+        ],
     },
     Panel {
-        title: "Output",
-        items: &[Large(Cmd::ExportOutlines)],
+        title: "Direction",
+        main: true,
+        items: &[
+            Large(t(Tool::StitchAngle)),
+            Small(&[t(Tool::DirectionLine), Cmd::GuideLines, Cmd::FlorentineGuide]),
+            Small(&[Cmd::SplitLines, Cmd::RippleGuide]),
+        ],
+    },
+    Panel {
+        title: "Patterns and Colors",
+        main: false,
+        items: &[
+            Large(Cmd::Motifs),
+            Large(Cmd::Tartan),
+            Large(Cmd::Gradient),
+            Small(&[Cmd::ColumnBands, Cmd::Families]),
+        ],
+    },
+    Panel {
+        title: "Machine Functions",
+        main: false,
+        items: &[
+            Small(&[
+                Cmd::Func(Func::Stop),
+                Cmd::Func(Func::TrimAlways),
+                Cmd::Func(Func::TrimNever),
+            ]),
+            Small(&[Cmd::Func(Func::TieIn), Cmd::Func(Func::TieOff)]),
+        ],
+    },
+    Panel {
+        title: "Clean Stitches",
+        main: false,
+        items: &[Large(Cmd::FixStitches)],
     },
 ];
 
 pub(super) const EDIT: &[Panel] = &[
     Panel {
         title: "Clipboard",
+        main: true,
         items: &[
             Large(Cmd::Paste),
             Small(&[Cmd::Cut, Cmd::Copy, Cmd::Duplicate]),
@@ -413,10 +493,12 @@ pub(super) const EDIT: &[Panel] = &[
     },
     Panel {
         title: "Clipart",
+        main: false,
         items: &[Large(Cmd::ClipartPanel), Small(&[Cmd::SaveClipart])],
     },
     Panel {
         title: "Select",
+        main: true,
         items: &[
             Large(Cmd::SelectAll),
             Small(&[Cmd::SelectNext, Cmd::SelectPrev, Cmd::SelectAtCursor]),
@@ -425,6 +507,7 @@ pub(super) const EDIT: &[Panel] = &[
     },
     Panel {
         title: "Split and Join",
+        main: true,
         items: &[
             Large(t(Tool::Knife)),
             Small(&[Cmd::BreakApart, Cmd::Join, Cmd::SplitAtNeedle]),
@@ -432,17 +515,23 @@ pub(super) const EDIT: &[Panel] = &[
         ],
     },
     Panel {
-        title: "Shape",
+        title: "Holes and Outlines",
+        main: false,
         items: &[
-            Large(t(Tool::StitchAngle)),
-            Small(&[t(Tool::AddHole), Cmd::RemoveHoles, Cmd::FillHoles]),
-            Small(&[t(Tool::DirectionLine), Cmd::CornerRadius, Cmd::HoleFromOutline]),
+            Large(t(Tool::AddHole)),
+            Small(&[Cmd::RemoveHoles, Cmd::FillHoles, Cmd::HoleFromOutline]),
             Small(&[Cmd::QuickSimplify, Cmd::Simplify, Cmd::CleanUp]),
-            Small(&[Cmd::Envelope, Cmd::CopyProperties, Cmd::RepeatLast]),
+            Small(&[Cmd::CornerRadius, Cmd::Envelope]),
         ],
     },
     Panel {
+        title: "Repeat",
+        main: false,
+        items: &[Large(Cmd::CopyProperties), Large(Cmd::RepeatLast)],
+    },
+    Panel {
         title: "Lines and Columns",
+        main: false,
         items: &[
             Small(&[Cmd::ContinueLine, Cmd::Redwork, Cmd::Branching]),
             Small(&[Cmd::CloseShape(false), Cmd::CloseShape(true), Cmd::Reverse]),
@@ -450,28 +539,8 @@ pub(super) const EDIT: &[Panel] = &[
         ],
     },
     Panel {
-        title: "Stitch Types",
-        items: &[
-            Custom(stitch_types, &[]),
-            Small(&[Cmd::Motifs, Cmd::FlorentineGuide, Cmd::SplitLines]),
-            Small(&[Cmd::Tartan, Cmd::Gradient, Cmd::GuideLines]),
-            Small(&[Cmd::RippleGuide, Cmd::ColumnBands, Cmd::Families]),
-        ],
-    },
-    Panel {
-        title: "Machine Functions",
-        items: &[
-            Small(&[
-                Cmd::Func(Func::Stop),
-                Cmd::Func(Func::TrimAlways),
-                Cmd::Func(Func::TrimNever),
-            ]),
-            Small(&[Cmd::Func(Func::TieIn), Cmd::Func(Func::TieOff)]),
-            Small(&[Cmd::FixStitches]),
-        ],
-    },
-    Panel {
         title: "Scripts",
+        main: false,
         items: &[Large(Cmd::Scripts)],
     },
 ];
@@ -479,6 +548,7 @@ pub(super) const EDIT: &[Panel] = &[
 pub(super) const ARRANGE: &[Panel] = &[
     Panel {
         title: "Transform",
+        main: false,
         items: &[
             Small(&[Cmd::RotateCcw, Cmd::RotateCw, Cmd::Rotate180]),
             Small(&[Cmd::MirrorH, Cmd::MirrorV, Cmd::CenterInHoop]),
@@ -488,6 +558,7 @@ pub(super) const ARRANGE: &[Panel] = &[
     },
     Panel {
         title: "Align",
+        main: true,
         items: &[
             Small(&[
                 Cmd::Align(Align::Left),
@@ -503,6 +574,7 @@ pub(super) const ARRANGE: &[Panel] = &[
     },
     Panel {
         title: "Space and Size",
+        main: false,
         items: &[
             Small(&[Cmd::Space(true), Cmd::Space(false)]),
             Small(&[
@@ -514,6 +586,7 @@ pub(super) const ARRANGE: &[Panel] = &[
     },
     Panel {
         title: "Copies",
+        main: false,
         items: &[
             Large(Cmd::Arrangements),
             Small(&[
@@ -526,10 +599,12 @@ pub(super) const ARRANGE: &[Panel] = &[
     },
     Panel {
         title: "Group and Lock",
+        main: false,
         items: &[Small(&[Cmd::Group, Cmd::Ungroup]), Small(&[Cmd::Lock, Cmd::UnlockAll])],
     },
     Panel {
         title: "Sew Order",
+        main: true,
         items: &[
             Small(&[Cmd::ToStart, Cmd::BackOne, Cmd::ForwardOne]),
             Small(&[Cmd::ToEnd, Cmd::BackColor, Cmd::ForwardColor]),
@@ -543,6 +618,7 @@ pub(super) const ARRANGE: &[Panel] = &[
 pub(super) const COLOR: &[Panel] = &[
     Panel {
         title: "Threads",
+        main: true,
         items: &[
             Large(Cmd::ThreadsPanel),
             Small(&[Cmd::RemoveUnused, Cmd::CycleColors, Cmd::SplitThread]),
@@ -550,10 +626,12 @@ pub(super) const COLOR: &[Panel] = &[
     },
     Panel {
         title: "Thread Chart",
+        main: true,
         items: &[Custom(chart_pick, &[]), Small(&[Cmd::MatchChart, Cmd::ImportChart])],
     },
     Panel {
         title: "Colorways",
+        main: false,
         items: &[
             Custom(colorway_pick, &[]),
             Small(&[Cmd::NewColorway, Cmd::DeleteColorway]),
@@ -561,6 +639,7 @@ pub(super) const COLOR: &[Panel] = &[
     },
     Panel {
         title: "Fabric Color",
+        main: false,
         items: &[Custom(background_pick, &[])],
     },
 ];
@@ -568,6 +647,7 @@ pub(super) const COLOR: &[Panel] = &[
 pub(super) const VIEW: &[Panel] = &[
     Panel {
         title: "Show",
+        main: true,
         items: &[
             Custom(look_column, &[f(Flag::Artwork), f(Flag::Stitches), f(Flag::ThreadLook)]),
             Small(&[f(Flag::Jumps), f(Flag::NeedlePoints), f(Flag::Functions)]),
@@ -579,10 +659,12 @@ pub(super) const VIEW: &[Panel] = &[
     // fabric under the design (owner request of 2026-12-10).
     Panel {
         title: "Fabric",
+        main: false,
         items: &[Custom(fabric_column, &[Cmd::Fabric])],
     },
     Panel {
         title: "Check",
+        main: false,
         items: &[
             Large(f(Flag::Tilt)),
             Small(&[Cmd::TiltWindow, f(Flag::Magnifier), Cmd::Compare3d]),
@@ -593,6 +675,7 @@ pub(super) const VIEW: &[Panel] = &[
     },
     Panel {
         title: "Stitch Cursor",
+        main: true,
         items: &[
             Large(f(Flag::Player)),
             Large(f(Flag::StitchCursor)),
@@ -602,6 +685,7 @@ pub(super) const VIEW: &[Panel] = &[
     },
     Panel {
         title: "Filter",
+        main: false,
         items: &[
             Small(&[Cmd::ShowSelectedColors, Cmd::HideOthers, Cmd::HideSelected]),
             Custom(show_colors, &[Cmd::ShowAll]),
@@ -609,6 +693,7 @@ pub(super) const VIEW: &[Panel] = &[
     },
     Panel {
         title: "Zoom",
+        main: true,
         items: &[
             Large(Cmd::ZoomExtents),
             Large(Cmd::ZoomDesign),
@@ -629,6 +714,7 @@ pub(super) const VIEW: &[Panel] = &[
     },
     Panel {
         title: "Workspace",
+        main: false,
         items: &[
             Small(&[f(Flag::Grid), f(Flag::Rulers), t(Tool::Measure)]),
             Small(&[t(Tool::ConstructionLine), t(Tool::ConstructionPoint)]),
@@ -642,9 +728,12 @@ pub(super) const VIEW: &[Panel] = &[
     },
 ];
 
-pub(super) const DESIGN: &[Panel] = &[
+/// The machine, the hoop, the hoopings of a large design, the fabric and
+/// the repeats (ADR 0253).
+pub(super) const HOOP: &[Panel] = &[
     Panel {
         title: "Machine and Hoop",
+        main: true,
         items: &[
             Custom(machine_hoop, &[]),
             Small(&[Cmd::SewTimes, Cmd::Needles, Cmd::MyMachines]),
@@ -652,6 +741,7 @@ pub(super) const DESIGN: &[Panel] = &[
     },
     Panel {
         title: "Hoop",
+        main: true,
         items: &[
             Large(Cmd::AutoHoop),
             Large(Cmd::RotateDesign),
@@ -661,6 +751,7 @@ pub(super) const DESIGN: &[Panel] = &[
     },
     Panel {
         title: "Fabric and Styles",
+        main: true,
         items: &[
             Large(Cmd::Fabric),
             Small(&[Cmd::MakeCurrent, Cmd::ApplyCurrent, Cmd::StylesPanel]),
@@ -669,60 +760,65 @@ pub(super) const DESIGN: &[Panel] = &[
         ],
     },
     Panel {
-        title: "Library and Templates",
+        title: "Hooping",
+        main: false,
         items: &[
-            Large(Cmd::Library),
-            Small(&[Cmd::NewFromTemplate, Cmd::SaveAsTemplate, Cmd::Assets]),
+            Large(f(Flag::HoopingMode)),
+            Large(Cmd::AutoLayout),
+            Small(&[Cmd::AddHooping, Cmd::TurnHooping, Cmd::DeleteHooping]),
+            Small(&[Cmd::DrawSplit, Cmd::DeleteSplit, Cmd::ClearHoopings]),
+            Large(Cmd::PreviewHoopings),
+            Large(Cmd::OutputHoopings),
         ],
     },
     Panel {
+        title: "Hooping Options",
+        main: false,
+        items: &[Custom(hooping_options, &[])],
+    },
+    Panel {
         title: "Repeats",
+        main: false,
         items: &[Large(Cmd::RepeatsWindow), Small(&[f(Flag::Repeats), Cmd::MakeRepeats])],
+    },
+];
+
+/// Everything that leaves the program: machine files, prints, orders and
+/// the pictures of the product (ADR 0253).
+pub(super) const OUTPUT: &[Panel] = &[
+    Panel {
+        title: "Machine File",
+        main: true,
+        items: &[
+            Large(Cmd::Export),
+            Large(Cmd::SendToUsb),
+            Large(Cmd::OutputDesign),
+            Small(&[Cmd::SendToUsbChoose, Cmd::SendByEmail, Cmd::BatchOutput]),
+        ],
+    },
+    Panel {
+        title: "Print",
+        main: true,
+        items: &[Large(Cmd::PrintPreview), Large(Cmd::TestSwatches)],
+    },
+    Panel {
+        title: "Other Files",
+        main: false,
+        items: &[Small(&[Cmd::ExportSvg, Cmd::ExportOutlines, Cmd::ExportInkstitch])],
+    },
+    Panel {
+        title: "Orders",
+        main: false,
+        items: &[Large(Cmd::OrderDetails), Large(Cmd::Quote), Large(Cmd::ThreadStock)],
     },
     Panel {
         title: "Product",
+        main: false,
         items: &[
             Large(Cmd::ProductWindow),
             Large(Cmd::Turntable),
             Small(&[f(Flag::Product), Cmd::TurnProduct, Cmd::SaveDecoration]),
         ],
-    },
-    Panel {
-        title: "Orders",
-        items: &[Large(Cmd::OrderDetails), Large(Cmd::Quote), Large(Cmd::ThreadStock)],
-    },
-    Panel {
-        title: "Output",
-        items: &[
-            Large(Cmd::OutputDesign),
-            Large(Cmd::Export),
-            Large(Cmd::SendToUsb),
-            Small(&[Cmd::PrintPreview, Cmd::BatchOutput, Cmd::ExportSvg]),
-            Small(&[Cmd::SendToUsbChoose, Cmd::SendByEmail, Cmd::ExportInkstitch]),
-            Small(&[Cmd::TestSwatches]),
-        ],
-    },
-];
-
-pub(super) const HOOPING: &[Panel] = &[
-    Panel {
-        title: "Hooping",
-        items: &[Large(f(Flag::HoopingMode)), Large(Cmd::AutoLayout)],
-    },
-    Panel {
-        title: "Hoopings and Split Lines",
-        items: &[
-            Small(&[Cmd::AddHooping, Cmd::TurnHooping, Cmd::DeleteHooping]),
-            Small(&[Cmd::DrawSplit, Cmd::DeleteSplit, Cmd::ClearHoopings]),
-        ],
-    },
-    Panel {
-        title: "Options",
-        items: &[Custom(hooping_options, &[])],
-    },
-    Panel {
-        title: "Output",
-        items: &[Large(Cmd::PreviewHoopings), Large(Cmd::OutputHoopings)],
     },
 ];
 
@@ -735,10 +831,12 @@ pub(super) fn hooping_options(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo
 pub(super) const S_DIGITIZE: &[Panel] = &[
     Panel {
         title: "Select",
+        main: false,
         items: &[Large(t(Tool::Select)), Large(t(Tool::Reshape))],
     },
     Panel {
         title: "Draw",
+        main: false,
         items: &[
             Large(t(Tool::Line)),
             Large(t(Tool::Shape)),
@@ -750,17 +848,25 @@ pub(super) const S_DIGITIZE: &[Panel] = &[
     },
     Panel {
         title: "Picture",
-        items: &[Large(Cmd::PictureWizard), Large(Cmd::LoadPicture)],
+        main: false,
+        items: &[Large(Cmd::PictureWizard)],
+    },
+    Panel {
+        title: "Color",
+        main: true,
+        items: &[Large(Cmd::ThreadsPanel)],
     },
 ];
 
 pub(super) const S_LETTERING: &[Panel] = &[
     Panel {
         title: "Lettering",
+        main: false,
         items: &[Large(t(Tool::Lettering)), Large(Cmd::Fonts)],
     },
     Panel {
         title: "Personalize",
+        main: false,
         items: &[Large(Cmd::Monogram), Large(Cmd::TeamNames), Large(Cmd::Kiosk)],
     },
 ];
@@ -768,6 +874,7 @@ pub(super) const S_LETTERING: &[Panel] = &[
 pub(super) const S_EDIT: &[Panel] = &[
     Panel {
         title: "Clipboard",
+        main: false,
         items: &[
             Large(Cmd::Paste),
             Large(Cmd::Copy),
@@ -778,6 +885,7 @@ pub(super) const S_EDIT: &[Panel] = &[
     },
     Panel {
         title: "Arrange",
+        main: false,
         items: &[
             Large(Cmd::RotateCw),
             Large(Cmd::MirrorH),
@@ -790,10 +898,12 @@ pub(super) const S_EDIT: &[Panel] = &[
 pub(super) const S_VIEW: &[Panel] = &[
     Panel {
         title: "Show",
+        main: false,
         items: &[Large(f(Flag::ThreadLook)), Large(f(Flag::Player))],
     },
     Panel {
         title: "Zoom",
+        main: false,
         items: &[
             Large(Cmd::ZoomExtents),
             Large(Cmd::ZoomDesign),
@@ -804,28 +914,41 @@ pub(super) const S_VIEW: &[Panel] = &[
     },
     Panel {
         title: "Mode",
+        main: false,
         items: &[Large(f(Flag::SimpleMode))],
     },
 ];
 
-pub(super) const S_DESIGN: &[Panel] = &[
+pub(super) const S_HOOP: &[Panel] = &[
     Panel {
         title: "Machine and Hoop",
+        main: true,
         items: &[Custom(machine_hoop, &[]), Large(Cmd::AutoHoop)],
     },
     Panel {
         title: "Fabric",
+        main: false,
         items: &[Large(Cmd::Fabric)],
     },
+];
+
+pub(super) const S_OUTPUT: &[Panel] = &[
     Panel {
-        title: "Output",
-        items: &[Large(Cmd::Export), Large(Cmd::OutputDesign), Large(Cmd::SendToUsb)],
+        title: "Machine File",
+        main: true,
+        items: &[Large(Cmd::Export), Large(Cmd::SendToUsb), Large(Cmd::OutputDesign)],
+    },
+    Panel {
+        title: "Print",
+        main: false,
+        items: &[Large(Cmd::PrintPreview)],
     },
 ];
 
 pub(super) const HELP: &[Panel] = &[
     Panel {
         title: "Help",
+        main: true,
         items: &[
             Large(Cmd::HelpContents),
             Large(Cmd::FindCommand),
@@ -836,10 +959,12 @@ pub(super) const HELP: &[Panel] = &[
     },
     Panel {
         title: "Mode",
+        main: false,
         items: &[Large(f(Flag::SimpleMode))],
     },
     Panel {
         title: "Tutorials",
+        main: true,
         items: &[
             Large(Cmd::HelpTopic(crate::help::TUTORIALS_ID)),
             Small(&[

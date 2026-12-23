@@ -16,7 +16,7 @@ dünne Folie) und dasselbe Garn in der Nadel und auf der Spule.
 
 ## Mit der Vorlage beginnen
 
-1. Klicken Sie auf **Design > Bibliothek und Vorlagen > Neu aus Vorlage**.
+1. Klicken Sie auf **Datei > Neu aus Vorlage**.
 2. Klicken Sie auf **Spitzenornament**. Das neue Design ist eine
    Schneeflocke von 80 mm Durchmesser: ein rundes Spitzennetz, sechs
    Speichen mit Ästen, ein Ring in der Mitte, ein Randring und eine

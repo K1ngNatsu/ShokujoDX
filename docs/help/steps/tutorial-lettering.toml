@@ -34,7 +34,7 @@ area = "windows"
 
 [[step]]
 item = ["Add the lettering", 7]
-button = "OK"
+button = "Add Lettering"
 expect = { objects = 1, kinds = ["Lettering"], selected = 1 }
 
 # Put the name on an arc.

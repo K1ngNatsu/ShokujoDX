@@ -268,11 +268,17 @@ fn every_tab_fits_a_laptop_screen() {
     for _ in 0..3 {
         r.frame(vec![]);
     }
-    let folded = folded_panels(&r.st, RibbonTab::Artwork, 1366.0);
-    let k = folded
+    // In a narrow window the panels that few users need fold first.
+    r.width = 640.0;
+    for _ in 0..4 {
+        r.frame(vec![]);
+    }
+    let is_folded = |p: &Panel| RECTS.with(|x| x.borrow().iter().any(|(l, _)| *l == folded_label(p)));
+    let k = ARTWORK
         .iter()
-        .rposition(|f| *f)
+        .rposition(|p| is_folded(p) && !matches!(p.items[0], Custom(..)))
         .expect("a panel of the Artwork tab folds");
+    assert!(!ARTWORK[k].main, "{}", ARTWORK[k].title);
     r.click(&folded_label(&ARTWORK[k]));
     let (_, label, _) = match ARTWORK[k].items[0] {
         Large(c) => c.meta(),
@@ -285,7 +291,63 @@ fn every_tab_fits_a_laptop_screen() {
         "{label} shows in the open panel"
     );
     // A wide window folds nothing.
-    assert!(folded_panels(&r.st, RibbonTab::Artwork, 4000.0).iter().all(|f| !f));
+    r.width = 4000.0;
+    for _ in 0..4 {
+        r.frame(vec![]);
+    }
+    assert!(!ARTWORK.iter().any(is_folded));
+}
+
+/// The search, Export, Send to USB and the options are in each tab, also
+/// in a narrow window (ADR 0253).
+#[test]
+fn the_top_row_always_has_export_and_the_search() {
+    let mut r = Rib::new();
+    r.wide = false;
+    for width in [420.0, 900.0, 1366.0, 1920.0] {
+        r.width = width;
+        for tab in [RibbonTab::Digitize, RibbonTab::Hoop] {
+            r.st.settings.ribbon_tab = tab;
+            for _ in 0..3 {
+                r.frame(vec![]);
+            }
+            for cmd in [Cmd::Export, Cmd::SendToUsb, Cmd::FindCommand, Cmd::Options] {
+                let rect = r.rect(cmd.meta().1);
+                assert!(
+                    rect.left() >= 0.0 && rect.right() <= width,
+                    "{cmd:?} at {rect:?} in a window of {width}"
+                );
+            }
+        }
+    }
+}
+
+/// A name in the code has no "…": the buttons and the menus add it to the
+/// commands that open a window (ADR 0253).
+#[test]
+fn only_the_buttons_add_the_dots() {
+    for (cmd, _, _) in all_commands() {
+        assert!(!cmd.meta().1.contains('…'), "{cmd:?}");
+        assert_eq!(cmd.button_text().ends_with('…'), cmd.opens_window());
+    }
+}
+
+/// A command that cannot run says what to do first (ADR 0253).
+#[test]
+fn a_command_that_cannot_run_says_why() {
+    let st = AppState::new(
+        emb_model::HoopCatalog::builtin(),
+        emb_model::MachineCatalog::builtin(),
+        String::new(),
+    );
+    let s = SelInfo::of(&st);
+    let mut off = 0;
+    for (cmd, _, _) in all_commands() {
+        assert_eq!(st.why_not(cmd, &s).is_none(), st.can(cmd, &s), "{cmd:?}");
+        off += usize::from(!st.can(cmd, &s));
+    }
+    assert!(off > 60, "{off}");
+    assert_eq!(st.why_not(Cmd::Undo, &s), Some("There is no change to undo."));
 }
 
 /// Two commands of one tab with the same icon look like one command.
@@ -482,12 +544,12 @@ fn reader_nodes(r: &mut Rib) -> Vec<(String, Rect)> {
 
 #[test]
 fn a_list_in_a_folded_panel_opens_and_picks() {
-    // A phone: the panel Machine and Hoop of the Design tab folds into a
+    // A phone: the panel Machine and Hoop of the Hoop tab folds into a
     // button, and its Machine list is a list in a popup (it did not open).
     let mut r = Rib::new();
     r.wide = false;
     r.width = 390.0;
-    r.st.settings.ribbon_tab = RibbonTab::Design;
+    r.st.settings.ribbon_tab = RibbonTab::Hoop;
     // A machine with a brand: the closed box shows "Brand · name", as its
     // list (the audit of 2026-12-08: the box had no brand).
     r.st.start_on_machine("husqvarna_topaz20", None);
@@ -695,13 +757,13 @@ fn a_swipe_scrolls_the_tabs_of_a_narrow_window() {
     r.width = 600.0;
     r.frame(crate::test_util::touch_screen());
     r.frame(vec![]);
-    let before = r.rect("Design");
+    let before = r.rect("Output");
     assert!(before.left() > 600.0, "the last tab does not show");
     let collapse = r.rect("Collapse");
     assert!(collapse.right() <= 600.0, "the arrow shows: {collapse:?}");
     let y = r.rect("Digitize").center().y;
-    swipe(&mut r, Pos2::new(540.0, y), Pos2::new(140.0, y));
-    let after = r.rect("Design");
+    swipe(&mut r, Pos2::new(400.0, y), Pos2::new(40.0, y));
+    let after = r.rect("Output");
     assert!(after.left() < before.left() - 200.0, "{before:?} {after:?}");
     // A swipe is not a tap on the tab under the finger.
     assert_eq!(r.st.settings.ribbon_tab, RibbonTab::Digitize);

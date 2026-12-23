@@ -443,7 +443,7 @@ bordado. Deshacer quita el cambio y los objetos nuevos en un paso.
   normales.
 - Los comandos de forma no aceptan objetos vinculados. Desvincúlelos
   primero. Los nodos de un objeto vinculado no cambian con Remodelar:
-  cambie el boceto, o use Separar primero. **Arte > Trazado de borde**
+  cambie el boceto, o use Separar primero. **Arte > Borde**
   acepta objetos vinculados: siguen vinculados, y el borde sigue los
   cambios del boceto.
 

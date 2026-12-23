@@ -71,7 +71,7 @@ Export and Output design write the current colorway.
 **Color > Fabric Color** sets the **Background**: the color of the fabric
 inside the hoop. The canvas, the thread look and the pictures show the
 fabric in that color. **No Background** removes it. The 3D thread look
-shows the surface of the fabric of the design (Design > Fabric) in the
+shows the surface of the fabric of the design (Hoop > Fabric) in the
 color. **Second color** (in the Threads panel, under **Background**)
 gives the fabric two colors: the light threads of a denim, or the second
 fiber of a heather. **None** gives it one color again. **View > Fabric**
@@ -89,8 +89,7 @@ it for the current thread; Ctrl+click adds it as a new thread.
 
 **Design Info** shows the top thread of each color and the bobbin thread
 of the design. The worksheet shows them too. The numbers are an estimate
-from the stitches and the thickness of the fabric of the design (Design >
-Fabric). The tension, the thread and the fabric change them.
+from the stitches and the thickness of the fabric of the design (Hoop > Fabric). The tension, the thread and the fabric change them.
 
 To see the cost of the thread, set the length and the price of a spool
 and of a bobbin, and the currency, in **Options**. A price of 0 shows no

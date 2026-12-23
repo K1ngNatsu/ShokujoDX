@@ -127,7 +127,7 @@ pub(super) fn parameters_window(ctx: &egui::Context, st: &mut AppState) {
         ui_state.names.clear();
         ui_state.exprs.clear();
     }
-    crate::dock::docked(egui::Window::new(tr("Parameters")).id(id), ctx, id, rect)
+    crate::dock::docked(crate::kit::Window::new(tr("Parameters")).id(id), ctx, id, rect)
         .open(&mut open)
         .resizable(false)
         .show(ctx, |ui| {

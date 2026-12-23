@@ -25,7 +25,7 @@ disc, a white star, a red chevron and a gold satin ring.
    **Machine** list. If the hoop of the design does not go on this
    machine, the program takes the smallest hoop of the machine that holds
    the design. The status line says which.
-2. Click **Design > Machine and Hoop > Needles**. The **Needles** window
+2. Click **Hoop > Machine and Hoop > Needles**. The **Needles** window
    shows the needle of each color in sew order.
 3. Set **Needles on the machine** to the number of needles of your
    machine, for example 6.
@@ -50,7 +50,7 @@ the needles where it can.
 
 ## Your threads
 
-1. Click **Design > Orders > Thread Stock**.
+1. Click **Output > Orders > Thread Stock**.
 2. Under **Add from a chart**, choose **Madeira Polyneon** in the
    **Thread chart** list.
 3. Type `1967` in the field **name or code**, then click **Add** next to
@@ -64,7 +64,7 @@ the needles where it can.
 
 ## The order
 
-1. Click **Design > Orders > Order Details**.
+1. Click **Output > Orders > Order Details**.
 2. Type the **Order number** `A-1042`, the **Customer** `Riverside
    Football Club` and the **Garment** `Polo shirt`.
 3. Set the **Quantity** to 120. Or click **Add Usual Sizes** and type the
@@ -76,7 +76,7 @@ the quote show it.
 
 ## The run time
 
-1. Click **Design > Machine and Hoop > Machine Settings**.
+1. Click **Hoop > Machine and Hoop > Machine Settings**.
 2. Set **Heads** to 4: the machine sews four shirts at a time. Set the
    time to hoop one piece in **Hoop one piece**.
 3. Close the **Machine Settings** window.
@@ -86,7 +86,7 @@ Design Info shows the run time of the order: the time to sew 120 shirts on
 
 ## The threads to buy
 
-Click **Design > Orders > Thread Stock** again. **Threads to buy for 120
+Click **Output > Orders > Thread Stock** again. **Threads to buy for 120
 pieces** compares the thread that the order needs with your spools. Each
 thread on the list shows the spools to buy.
 
@@ -94,7 +94,7 @@ thread on the list shows the spools to buy.
 
 ## The worksheet
 
-Click **Design > Output > Print Preview**. The worksheet for the operator
+Click **Output > Print > Print Preview**. The worksheet for the operator
 has the order, the needle of each color, the threads that go on the
 needles at the start, and the threads to buy.
 

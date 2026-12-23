@@ -185,10 +185,10 @@ impl Tool {
             Tool::PolySelect => tr("Poly Select"),
             Tool::LineSelect => tr("Line Select"),
             Tool::Line => tr("Line"),
-            Tool::Manual => tr("Manual"),
+            Tool::Manual => tr("Single Stitches"),
             Tool::Freehand => tr("Freehand"),
-            Tool::Shape => tr("Shape"),
-            Tool::ComplexFill => tr("Complex Fill"),
+            Tool::Shape => tr("Fill Shape"),
+            Tool::ComplexFill => tr("Fill with Holes"),
             Tool::FreeShape => tr("Free Shape"),
             Tool::Rectangle => tr("Rectangle"),
             Tool::RoundRect => tr("Round Rect"),
@@ -196,7 +196,7 @@ impl Tool {
             Tool::Star => tr("Star"),
             Tool::Column => tr("Column"),
             Tool::ColumnB => tr("Column Pairs"),
-            Tool::ColumnC => tr("Column C"),
+            Tool::ColumnC => tr("Fixed-Width Column"),
             Tool::Ring => tr("Ring"),
             Tool::Turning => tr("Turning"),
             Tool::Applique => tr("Appliqué"),
@@ -509,6 +509,23 @@ impl Tool {
     /// after each object there.
     pub fn stays_on_touch(self) -> bool {
         self.makes_running() || self == Tool::SmartDraw
+    }
+
+    /// The tools whose objects are fills: the property bar shows the fill
+    /// settings of new objects for them.
+    pub fn makes_fill(self) -> bool {
+        matches!(
+            self,
+            Tool::Shape
+                | Tool::ComplexFill
+                | Tool::FreeShape
+                | Tool::Rectangle
+                | Tool::RoundRect
+                | Tool::Ellipse
+                | Tool::Star
+                | Tool::SmartFill
+                | Tool::ClickStitch
+        )
     }
 
     pub fn makes_satin(self) -> bool {

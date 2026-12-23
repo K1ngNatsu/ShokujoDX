@@ -141,7 +141,7 @@ deletes single needle points.
 
 ## Stitch angles, holes and cuts
 
-These tools are on the **Edit > Shape** panel:
+These tools are on the **Edit > Holes and Outlines** panel:
 
 - **Angle**: click two points across a fill or a satin to set the stitch
   direction.

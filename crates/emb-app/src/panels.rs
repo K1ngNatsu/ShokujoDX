@@ -265,15 +265,6 @@ fn object_properties(ui: &mut egui::Ui, st: &mut AppState) {
     part(ui, tr("Position and size"), "transform", kind, false, |ui| {
         transform_section(ui, st, &[id])
     });
-
-    ui.separator();
-    ui.weak(crate::i18n::fill(
-        "Object id {}, revision {}",
-        &[&obj.id.0, &obj.revision],
-    ))
-    .on_hover_text(tr(
-        "The stitch cache key is (id, revision). Undo restores the old revision.",
-    ));
 }
 
 /// The stitch settings of the object `id` (`obj`): the settings of its
@@ -544,7 +535,7 @@ fn ripple_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, r: &emb_mo
     ui.horizontal(|ui| {
         if r.guide.is_empty() {
             ui.weak(tr("No guide line.")).on_hover_text(tr(
-                "To add one, select this line and a guide line, then Edit > Stitch Types > Ripple Guide.",
+                "To add one, select this line and a guide line, then Stitches > Direction > Ripple Guide.",
             ));
         } else {
             ui.label(crate::i18n::fill("Guide line: {} points", &[&(r.guide.len())]));
@@ -849,7 +840,7 @@ fn column_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &S
     if let Some(b) = params.active_band() {
         ui.weak(crate::i18n::fill("Band {} of {}", &[&(b.index + 1), &b.count]))
             .on_hover_text(tr(
-                "This column sews one band of the width. Edit > Stitch Types > Bands changes the bands.",
+                "This column sews one band of the width. Stitches > Patterns and Colors > Bands changes the bands.",
             ));
     }
     if let ColumnPattern::ProgramSplit { scale } = pattern {

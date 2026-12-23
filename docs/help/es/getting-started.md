@@ -141,7 +141,7 @@ máquina. También oculta los paneles que no necesita para estas tareas.
 2. Seleccione su bastidor en la pestaña **Diseño**. El lienzo muestra el
    bastidor. La parte superior del lienzo es la parte trasera de la
    máquina.
-3. Si conoce la tela, haga clic en **Diseño > Tela**. La tela cambia la
+3. Si conoce la tela, haga clic en **Bastidor > Tela**. La tela cambia la
    densidad, la base y la compensación de tiro de los objetos.
 
 Vea [Máquinas y bastidores](machines-and-hoops) y [Telas, estilos y

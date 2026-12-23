@@ -1,7 +1,7 @@
 //! The first start (v0.3 plan, Stage 2): the program asks for the user's
 //! machine and hoop. Until the user picks one, new designs use the
 //! Generic machine. The choice goes in `Settings::machine` and
-//! `Settings::hoop`; Design > Machine and Hoop changes it later. The step
+//! `Settings::hoop`; Hoop > Machine and Hoop changes it later. The step
 //! also asks if the program looks for new versions at the start, when no
 //! installer asked (`update.rs`, ADR 0109).
 
@@ -65,8 +65,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut done = false;
     let mut skip = false;
     let mut add_own = false;
-    egui::Window::new(tr("Welcome to ShokujoDX"))
-        .collapsible(false)
+    crate::kit::Window::new(tr("Welcome to ShokujoDX"))
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
         .fit_screen(ctx)
@@ -74,7 +73,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             ui.set_max_width(420.0);
             ui.heading(tr("Which machine do you have?"));
             ui.label(tr(
-                "ShokujoDX then writes the files that your machine reads, and shows your hoop. You can change them later in Design > Machine and Hoop.",
+                "ShokujoDX then writes the files that your machine reads, and shows your hoop. You can change them later in Hoop > Machine and Hoop.",
             ));
             ui.add_space(8.0);
             // The brand first, then the model of the brand (ADR 0239: the
@@ -164,7 +163,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             }
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                done = ui.button(tr("Use This Machine")).clicked();
+                done = crate::kit::main_button(ui, true, tr("Use This Machine")).clicked();
                 skip = ui
                     .button(tr("Skip"))
                     .on_hover_text(tr("Use the Generic machine. You can change it later."))

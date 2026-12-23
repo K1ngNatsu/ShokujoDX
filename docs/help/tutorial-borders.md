@@ -22,20 +22,20 @@ Click [Open the start design](sample:decor-shapes). It has a gold circle
 ## Add a border
 
 1. Click the circle to select it.
-2. Click **Digitize > Decorate > Borders**. The **Borders** window opens.
-   It shows a picture of each border.
-3. Type `hearts` in the search field, and click **Hearts**.
-4. Set **Space round the objects** to 3 mm.
-5. Click **Add the border**. A border of hearts goes round the circle.
+2. Click **Digitize > Decorate > Border**. The **Border** window opens.
+3. Click **Decorative**. The window shows a picture of each border.
+4. Type `hearts` in the search field, and click **Hearts**.
+5. Set **Space round the objects** to 3 mm.
+6. Click **Add Border**. A border of hearts goes round the circle.
    With nothing selected, the border goes round the whole design.
 
-![The Borders window](borders-window)
+![The Border window](borders-window)
 
 **Shape** gives the border another shape (for example **Rectangle**
 round a circle), and **Size of the stitches** makes the stitches of the
 border larger or smaller.
 
-6. Close the **Borders** window.
+7. Close the **Border** window.
 
 ## Give a line a motif
 
@@ -43,11 +43,10 @@ A motif is a small shape that repeats along a line (a motif run), along a
 column, or in rows over an area (a motif fill).
 
 1. Click the navy line to select it.
-2. Click **Edit > Stitch Types > Motifs**. The **Motifs** window opens.
-3. Click **Scallop**, then **Use for the selection**. The line sews as a
+2. Click **Stitches > Patterns and Colors > Motifs**. The **Motifs** window opens.
+3. Click **Scallop**, then **Use for the Selection**. The line sews as a
    row of scallops.
-4. Click the circle to select it. Click **Bead**, then **Use for the
-   selection**. The circle sews as rows of beads.
+4. Click the circle to select it. Click **Bead**, then **Use for the Selection**. The circle sews as rows of beads.
 
 Object Properties sets the **Motif length** and the **Motif height**.
 

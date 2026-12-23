@@ -149,7 +149,7 @@ letras.
 
 ## Trazado de borde
 
-**Arte > Trazado de borde** añade un borde alrededor de los objetos
+**Arte > Borde** añade un borde alrededor de los objetos
 seleccionados, un hueco alrededor de ellos, o ambos, recortados de los
 objetos que tienen debajo. En el hueco se ve la tela.
 
@@ -212,6 +212,6 @@ satén, con la posición del borde que usó la última vez.
 
 ## Exportar contornos
 
-**Arte > Exportar contornos** escribe las formas de los objetos como
+**Producción > Exportar contornos** escribe las formas de los objetos como
 trazados SVG o EMF, para programas vectoriales y cortadoras. Para las
 piezas de aplique, use **Digitalizar > Archivo de plóter**.

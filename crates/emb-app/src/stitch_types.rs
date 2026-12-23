@@ -138,7 +138,7 @@ pub fn florentine_guide(st: &mut AppState) -> bool {
     }) else {
         return false;
     };
-    st.doc.edit(tr("Guide Line"), |d| {
+    st.doc.edit(tr("Bend Rows"), |d| {
         if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(fill).map(|o| &mut o.kind) {
             if !matches!(params.pattern, FillPattern::Florentine { .. }) {
                 *params = params.with_pattern(FillPattern::Florentine { guide: Vec::new() });
@@ -236,7 +236,7 @@ pub fn guide_lines(st: &mut AppState) -> bool {
     let fill = *fill;
     let mut line_ids: Vec<ObjectId> = lines.iter().map(|(id, _)| *id).collect();
     line_ids.dedup();
-    st.doc.edit(tr("Guide Lines"), |d| {
+    st.doc.edit(tr("Follow Lines"), |d| {
         if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(fill).map(|o| &mut o.kind) {
             let mut all = match &params.pattern {
                 FillPattern::Guided { guides } => guides.clone(),

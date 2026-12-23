@@ -23,7 +23,7 @@ und einen goldenen Satinring.
    **Tajima multi-needle**. Wenn der Rahmen des Designs nicht auf diese
    Maschine passt, nimmt das Programm den kleinsten Rahmen der Maschine,
    in den das Design passt. Die Statuszeile sagt, welchen.
-2. Klicken Sie auf **Design > Maschine und Rahmen > Nadeln**. Das Fenster
+2. Klicken Sie auf **Rahmen > Maschine und Rahmen > Nadeln**. Das Fenster
    **Nadeln** zeigt die Nadel jeder Farbe in der Stickreihenfolge.
 3. Stellen Sie **Nadeln der Maschine** auf die Zahl der Nadeln Ihrer
    Maschine, zum Beispiel 6.
@@ -48,7 +48,7 @@ dann die Fäden auf den Nadeln, wo es kann.
 
 ## Ihre Fäden
 
-1. Klicken Sie auf **Design > Aufträge > Fadenlager**.
+1. Klicken Sie auf **Ausgabe > Aufträge > Fadenlager**.
 2. Wählen Sie unter **Aus einer Farbkarte hinzufügen** in der Liste
    **Garnkarte** den Eintrag **Madeira Polyneon**.
 3. Geben Sie `1967` in das Feld **Name oder Code** ein, und klicken Sie
@@ -63,7 +63,7 @@ dann die Fäden auf den Nadeln, wo es kann.
 
 ## Der Auftrag
 
-1. Klicken Sie auf **Design > Aufträge > Auftragsdetails**.
+1. Klicken Sie auf **Ausgabe > Aufträge > Auftragsdetails**.
 2. Geben Sie die **Auftragsnummer** `A-1042`, den **Kunden** `Riverside
    Football Club` und das **Kleidungsstück** `Polo shirt` ein.
 3. Stellen Sie die **Menge** auf 120. Oder klicken Sie auf **Übliche
@@ -75,8 +75,7 @@ Freigabeblatt und das Angebot zeigen ihn.
 
 ## Die Laufzeit
 
-1. Klicken Sie auf **Design > Maschine und Rahmen >
-   Maschineneinstellungen**.
+1. Klicken Sie auf **Rahmen > Maschine und Rahmen > Maschineneinstellungen**.
 2. Stellen Sie **Köpfe** auf 4: Die Maschine stickt vier Shirts auf
    einmal. Stellen Sie unter **Ein Stück einspannen** die Zeit ein, um ein
    Stück einzuspannen.
@@ -87,7 +86,7 @@ auf 4 Köpfen zu sticken, mit der Zeit zum Einspannen.
 
 ## Die zu kaufenden Fäden
 
-Klicken Sie wieder auf **Design > Aufträge > Fadenlager**. **Zu kaufende
+Klicken Sie wieder auf **Ausgabe > Aufträge > Fadenlager**. **Zu kaufende
 Fäden für 120 Stück** vergleicht den Faden, den der Auftrag braucht, mit
 Ihren Spulen. Jeder Faden in der Liste zeigt die Spulen, die Sie kaufen
 müssen.
@@ -96,7 +95,7 @@ müssen.
 
 ## Das Arbeitsblatt
 
-Klicken Sie auf **Design > Ausgabe > Druckvorschau**. Das Arbeitsblatt für
+Klicken Sie auf **Ausgabe > Drucken > Druckvorschau**. Das Arbeitsblatt für
 den Bediener hat den Auftrag, die Nadel jeder Farbe, die Fäden, die zu
 Beginn auf die Nadeln kommen, und die zu kaufenden Fäden.
 

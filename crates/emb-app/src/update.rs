@@ -439,11 +439,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut again = false;
     let mut auto = st.settings.updates.auto == Some(true);
     let was_auto = auto;
-    egui::Window::new(tr("Check for Updates"))
+    crate::kit::Window::new(tr("Check for Updates"))
         .id(egui::Id::new("Check for Updates"))
         .open(&mut open)
         .resizable(false)
-        .collapsible(false)
         .fit_screen(ctx)
         .show(ctx, |ui| {
             ui.set_max_width(440.0);
@@ -543,9 +542,8 @@ fn ask_window(ctx: &egui::Context, st: &mut AppState) {
         return;
     }
     let mut answer: Option<bool> = None;
-    egui::Window::new(tr("New Versions"))
+    crate::kit::Window::new(tr("New Versions"))
         .id(egui::Id::new("New Versions"))
-        .collapsible(false)
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
         .fit_screen(ctx)

@@ -474,7 +474,7 @@ pub(super) fn pattern_window(ctx: &egui::Context, st: &mut AppState) {
     let mut action: Option<bool> = None;
     let mut cancel = false;
     let preview = pattern_preview(&s, &ui_state);
-    crate::dock::docked(egui::Window::new(title).id(id), ctx, id, st.canvas_rect)
+    crate::dock::docked(crate::kit::Window::new(title).id(id), ctx, id, st.canvas_rect)
         .open(&mut open)
         .resizable(false)
         .show(ctx, |ui| {
@@ -582,7 +582,7 @@ pub(super) fn pattern_window(ctx: &egui::Context, st: &mut AppState) {
                 ui.colored_label(ui.visuals().warn_fg_color, err);
             }
             ui.horizontal(|ui| {
-                if ui.button(tr("OK")).clicked() {
+                if crate::kit::main_button(ui, true, tr("Make Pattern")).clicked() {
                     action = Some(true);
                 }
                 if ui
@@ -592,7 +592,7 @@ pub(super) fn pattern_window(ctx: &egui::Context, st: &mut AppState) {
                 {
                     action = Some(false);
                 }
-                if ui.button(tr("Cancel")).clicked() {
+                if crate::kit::button(ui, tr("Cancel")).clicked() {
                     cancel = true;
                 }
             });

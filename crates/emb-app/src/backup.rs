@@ -554,9 +554,8 @@ pub fn recovery_window(ctx: &egui::Context, st: &mut AppState) {
     }
     let mut action: Option<(usize, bool)> = None;
     let mut later = false;
-    egui::Window::new(tr("Recover Designs"))
+    crate::kit::Window::new(tr("Recover Designs"))
         .id(egui::Id::new("Recover Designs"))
-        .collapsible(false)
         .resizable(false)
         .default_width(460.0)
         .fit_screen(ctx)

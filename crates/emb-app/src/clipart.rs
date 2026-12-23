@@ -564,13 +564,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut open = true;
     let mut save = false;
     crate::dock::docked(
-        egui::Window::new(tr("Save as Clipart")).id(egui::Id::new("Save as Clipart")),
+        crate::kit::Window::new(tr("Save as Clipart")).id(egui::Id::new("Save as Clipart")),
         ctx,
         egui::Id::new("Save as Clipart"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .show(ctx, |ui| {
         ui.label(crate::i18n::fill("{} selected objects", &[&(st.selection.len())]));
@@ -587,10 +586,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         if !dlg.message.is_empty() {
             ui.colored_label(ui.visuals().warn_fg_color, &dlg.message);
         }
-        if ui
-            .add_enabled(!dlg.name.trim().is_empty(), egui::Button::new(tr("Save")))
-            .clicked()
-        {
+        if crate::kit::main_button(ui, !dlg.name.trim().is_empty(), tr("Save")).clicked() {
             save = true;
         }
     });

@@ -8,7 +8,7 @@ keywords: stichart, umrissart, füllart, säulenart, satin, zickzack, e-stich, l
 
 Die Stichart legt das Muster der Stiche eines Objekts fest. Legen Sie sie
 in den Objekteigenschaften fest, oder für viele Objekte auf einmal mit
-**Bearbeiten > Sticharten**:
+**Stiche > Sticharten**:
 
 - **Umrissart**: Die ausgewählten Linien werden als einfache Linie
   gestickt, oder als Säule einer Stichart entlang der Linie (mit einer
@@ -41,7 +41,7 @@ kräftigere Linie. Die Umrissarten einer Linie sind außerdem:
   sich entlang einer Führungslinie bewegen. Legen Sie die Zahl der
   **Linien**, die **Größe der letzten Linie** und den **Punkt** fest. Um
   eine Führung hinzuzufügen, wählen Sie die Linie und eine Führungslinie
-  aus, dann **Bearbeiten > Sticharten > Wellenführung**.
+  aus, dann **Stiche > Richtung > Wellenführung**.
 - Eine Säulenart (siehe unten): Die Linie wird als Säule fester Breite
   gestickt, mit der Linie als Mitte.
 
@@ -109,7 +109,7 @@ Einstichpunkte entlang ihrer Linien).
 ## Füllungen mit Linien: Führungslinien und Teilungslinien
 
 - **Führungslinie** (Florentiner): Wählen Sie eine Füllung und eine Linie
-  aus, dann **Bearbeiten > Sticharten > Führungslinie**. Die Reihen biegen
+  aus, dann **Stiche > Richtung > Reihen biegen**. Die Reihen biegen
   sich wie die Linie. Die Linie wird verbraucht.
 - **Führungslinien** (Geführt): Wählen Sie eine Füllung und eine oder
   mehrere Linien aus, dann **Führungslinien**. Die Reihen folgen den
@@ -124,7 +124,7 @@ mit einer Schaltfläche, um sie zu entfernen.
 
 ## Tartan
 
-1. Wählen Sie eine Füllung aus, dann **Bearbeiten > Sticharten > Tartan**.
+1. Wählen Sie eine Füllung aus, dann **Stiche > Muster und Farben > Tartan**.
 2. Tippen Sie das **Sett**: einen Farbcode und eine Fadenzahl für jeden
    Streifen, zum Beispiel `K4 R24 K24 Y4` (K schwarz, R rot, Y gelb).
    **Setts…** hat einige Setts zum Beginnen. Das Fenster listet alle
@@ -140,7 +140,7 @@ geht kein Faden über die anderen Farben.
 
 ## Verlauf
 
-1. Wählen Sie eine Füllung aus, dann **Bearbeiten > Sticharten > Verlauf**.
+1. Wählen Sie eine Füllung aus, dann **Stiche > Muster und Farben > Verlauf**.
 2. Fügen Sie die Farben hinzu, jede mit einem Garn und einer Stelle von
    0 % (eine Seite der Form) bis 100 % (die andere Seite).
 3. Klicken Sie auf **Verlauf machen**.
@@ -151,7 +151,7 @@ blendet zum Stoff aus.
 
 ## Bänder
 
-1. Wählen Sie eine Satinsäule aus, dann **Bearbeiten > Sticharten > Bänder**.
+1. Wählen Sie eine Satinsäule aus, dann **Stiche > Muster und Farben > Bänder**.
 2. Wählen Sie ein Garn für jedes Band, von der ersten Seite der Säule an.
    **Band hinzufügen** fügt ein Band hinzu (höchstens sechs).
 3. **Überlappung** legt fest, wie weit jedes Band in das Band daneben
@@ -168,7 +168,7 @@ macht die Säule wieder zu einer Säule mit einem Garn.
 
 ## Motive
 
-**Bearbeiten > Sticharten > Motive** öffnet die Motivbibliothek:
+**Stiche > Muster und Farben > Motive** öffnet die Motivbibliothek:
 
 - **Für die Auswahl verwenden**: Linien werden zu Motivlinien,
   Satinsäulen zu Motivsäulen, Füllungen zu Motivfüllungen.
@@ -185,7 +185,7 @@ macht ein Motiv aus der Anzahl der Wellen und ihrer Höhe. Die meisten
 Motive, Programmteilungs-Muster, Prägestempel und Clipart-Elemente des
 Programms kommen aus Familien, und Sie können ein eigenes Element machen.
 
-- **Bearbeiten > Sticharten > Familien** öffnet das Fenster Familien. Eine
+- **Stiche > Muster und Farben > Familien** öffnet das Fenster Familien. Eine
   Schaltfläche **Familien…** ist auch im Fenster Motive, neben den Listen
   der Muster und der Stempel in den Objekteigenschaften und in der Gruppe
   Clipart.
@@ -203,7 +203,7 @@ Programms kommen aus Familien, und Sie können ein eigenes Element machen.
   Beispiel `Waves: 2, 0.3`. Die gleiche Beschreibung gibt das gleiche
   Element.
 
-Ein dekorativer Rand ist auch eine Familie: In **Digitalisieren > Ränder**
+Ein dekorativer Rand ist auch eine Familie: In **Digitalisieren > Rand**
 gibt **Form** einem Rand eine andere Form, und **Größe der Stiche** macht
 seine Stiche kleiner oder größer.
 
@@ -217,7 +217,7 @@ die Dichte jeder Lage vom Anfang bis zum Ende fest.
 
 ## Ränder
 
-**Digitalisieren > Ränder** fügt einen dekorativen Rand (Satin,
+**Digitalisieren > Rand** fügt einen dekorativen Rand (Satin,
 Steppstiche, Langettenstich, Kordel oder Motive) um die Auswahl hinzu,
 oder um das ganze Design, wenn nichts ausgewählt ist. Legen Sie den
 **Abstand um die Objekte** fest, dann klicken Sie auf **Rand hinzufügen**.

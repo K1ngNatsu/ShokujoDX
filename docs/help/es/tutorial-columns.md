@@ -37,7 +37,7 @@ Con **Columna C** solo hace clic en la línea central. La columna tiene el
 mismo ancho (3 mm) en toda su longitud. Es bueno para líneas finas del
 mismo ancho, por ejemplo los trazos de una letra dibujada a mano.
 
-1. Haga clic en **Digitalizar > Columnas > Columna C**.
+1. Haga clic en **Digitalizar > Columnas > Columna de ancho fijo**.
 2. Haga clic a lo largo del centro de la S: un clic izquierdo en cada
    extremo, clics derechos en las curvas.
 3. Pulse **Intro**.

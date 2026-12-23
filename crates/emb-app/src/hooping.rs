@@ -118,7 +118,7 @@ impl AppState {
     /// layout, or the defaults).
     pub fn auto_layout(&mut self) {
         let Some(hoop) = self.layout_hoop() else {
-            self.message = tr("Select a hoop first (Design > Machine and Hoop).").into();
+            self.message = tr("Select a hoop first (Hoop > Machine and Hoop).").into();
             return;
         };
         let old = self.doc.design().hooping.clone();
@@ -686,7 +686,7 @@ pub fn preview_window(ctx: &egui::Context, st: &mut AppState) {
     let views = st.hooping_views();
     let hoop = st.layout_hoop();
     let mut pick = None;
-    egui::Window::new(tr("Preview Hoopings"))
+    crate::kit::Window::new(tr("Preview Hoopings"))
         .id(egui::Id::new("Preview Hoopings"))
         .open(&mut open)
         .resizable(true)
@@ -694,7 +694,7 @@ pub fn preview_window(ctx: &egui::Context, st: &mut AppState) {
         .fit_screen(ctx)
         .show(ctx, |ui| {
             if views.is_empty() {
-                ui.label(tr("The design has no hoopings. Use Hooping > Auto Layout."));
+                ui.label(tr("The design has no hoopings. Use Hoop > Auto Layout."));
                 return;
             }
             let total: usize = views.iter().map(|v| v.plan.stitches.stitch_count()).sum();

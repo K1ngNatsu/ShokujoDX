@@ -1187,7 +1187,7 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
     let mut done = false;
     let mut cancel = false;
     crate::dock::docked(
-        egui::Window::new(if d.edit.is_some() {
+        crate::kit::Window::new(if d.edit.is_some() {
             tr("Edit Lettering")
         } else {
             tr("Lettering")
@@ -1198,7 +1198,6 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .default_width(320.0)
     .show(ctx, |ui| {
@@ -1274,13 +1273,16 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
         }
         ui.separator();
         ui.horizontal(|ui| {
-            let ok = ui
-                .add_enabled(!d.text.trim().is_empty(), egui::Button::new(tr("OK")))
-                .on_hover_text(tr("Ctrl+Enter"));
+            let action = if d.edit.is_some() {
+                tr("Change Lettering")
+            } else {
+                tr("Add Lettering")
+            };
+            let ok = crate::kit::main_button(ui, !d.text.trim().is_empty(), action).on_hover_text(tr("Ctrl+Enter"));
             if ok.clicked() || (ctrl_enter && !d.text.trim().is_empty()) {
                 done = true;
             }
-            if ui.button(tr("Cancel")).clicked() {
+            if crate::kit::button(ui, tr("Cancel")).clicked() {
                 cancel = true;
             }
         });
@@ -1982,9 +1984,8 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             ui.label(tr("Align")).on_hover_text(tr(
                 "Where the text starts on the baseline. On a line: at its start, middle or end.",
             ));
-            for j in [Justify::Left, Justify::Center, Justify::Right] {
-                ui.selectable_value(&mut n.justify, j, justify_name(j));
-            }
+            let all = [Justify::Left, Justify::Center, Justify::Right].map(|j| (j, justify_name(j), ""));
+            crate::kit::choice(ui, &mut n.justify, &all);
         });
         ui.horizontal(|ui| {
             ui.label(tr("Text direction")).on_hover_text(tr(

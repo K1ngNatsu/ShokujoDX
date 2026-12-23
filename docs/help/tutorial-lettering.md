@@ -25,7 +25,7 @@ learn how to change one letter.
    list shows a preview, the size range and the quality score of each
    font. Embroidery fonts sew best in their size range.
 6. Set **Height** to 25 mm. This is the height of the capital letters.
-7. Click **OK**. The lettering is selected.
+7. Click **Add Lettering**. The lettering is selected.
 
 ![The Lettering window](lettering-window)
 

@@ -55,7 +55,7 @@ you do not set it).
    menu.
 3. Click **View > Stitch Cursor > Stitch Player** and play the sew-out.
    Look at the two stops.
-4. The worksheet (**Design > Output > Print Preview**) lists each stop.
+4. The worksheet (**Output > Print > Print Preview**) lists each stop.
 
 ![The appliqué heart with its fabric](applique-heart)
 

@@ -30,7 +30,7 @@ design: Gold and Navy.
 ## Draw the circle
 
 1. In the **Threads** strip, click Gold. New objects get this thread.
-2. Click **Digitize > Shapes > Ellipse**. (On a small screen, a panel
+2. Click **Digitize > Basic Shapes > Ellipse**. (On a small screen, a panel
    of the ribbon can show as one button with its name. Click it to see
    its commands.)
 3. Hold **Ctrl**, and drag from one construction point to the other.
@@ -45,14 +45,14 @@ The circle is a fill: rows of stitches cover it.
 
 1. Click **Digitize > Select > Select**, then click the circle. The
    circle is selected.
-2. Click **Artwork > Borders and Offsets > Add Border**. The **Offsets**
-   window opens, with **Border** set.
-3. Click **Add outlines**. A satin border goes round the circle, and the
+2. Click **Digitize > Decorate > Border**. The **Border** window opens,
+   with **Plain** set.
+3. Click **Add Border**. A satin border goes round the circle, and the
    border is selected.
 4. In the **Threads** strip, click Navy. The border gets the navy thread.
-5. Close the **Offsets** window.
+5. Close the **Border** window.
 
-![The Offsets window](first-design-offsets)
+![The Border window](first-design-offsets)
 
 ## Look at the stitches
 
@@ -79,7 +79,7 @@ The status line under the canvas shows:
 1. Click **Save** (or push **Ctrl+S**), and give the design a name. The
    program saves the design as an `.embproj` file. Keep this file: it has
    the shapes and the settings, so you can change the design later.
-2. Click **Design > Output > Export**. The window shows the file format of
+2. Click **Output > Machine File > Export**. The window shows the file format of
    your machine, the size, the stitches and the colors. Click **Export…**,
    and save the machine file. Your machine sews from this file.
 
@@ -89,7 +89,7 @@ The next tutorial sends the machine file to your machine.
 
 - **The circle is not round.** You did not hold Ctrl. Click **Undo**, and
   draw the circle again.
-- **Add outlines does not work.** No object is selected. Select the
+- **Add Border does not work.** No object is selected. Select the
   circle with the **Select** tool first.
 - **The border is gold.** Select the border, and click Navy in the
   **Threads** strip.

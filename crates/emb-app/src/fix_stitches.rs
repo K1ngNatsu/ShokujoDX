@@ -210,13 +210,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let checks = st.stitch_checks();
     let count = |f: Fault| checks.iter().map(|c| c.check.count(f)).sum::<usize>();
     crate::dock::docked(
-        egui::Window::new(tr("Fix Stitches")).id(egui::Id::new("FixStitches")),
+        crate::kit::Window::new(tr("Fix Stitches")).id(egui::Id::new("FixStitches")),
         ctx,
         egui::Id::new("FixStitches"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .default_width(400.0)
     .show(ctx, |ui| {
@@ -311,15 +310,14 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             || (f.jumps && count(Fault::LongJump) > 0)
             || (f.locks && locks > 0);
         ui.horizontal(|ui| {
-            if ui
-                .add_enabled(any, egui::Button::new(tr("Apply Fixes")))
+            if crate::kit::main_button(ui, any, tr("Apply Fixes"))
                 .on_hover_text(tr("Make the fixes that are on. One undo step."))
                 .clicked()
             {
                 let n = st.fix_stitches(f);
                 st.fix_stitches.message = Some(fixed_text(&n));
             }
-            if ui.button(tr("Close")).clicked() {
+            if crate::kit::button(ui, tr("Close")).clicked() {
                 st.fix_stitches.open = false;
             }
         });

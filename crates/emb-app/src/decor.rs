@@ -12,12 +12,26 @@ use crate::app::AppState;
 use crate::i18n::tr;
 use crate::stitch_types::column_params;
 
+/// The kinds of border in the Border window (ADR 0253; before, each had a
+/// command and a window of its own).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BorderKind {
+    /// A satin border round the outline of the objects.
+    Plain,
+    /// A border of the list, round the box of the objects.
+    Decorative,
+    /// A border that follows its objects (a border trace, ADR 0043).
+    Linked,
+}
+
 /// The window states.
 #[derive(Debug, Clone)]
 pub struct DecorWindows {
     pub blends: bool,
     pub buttonholes: bool,
+    /// The Border window, and the kind of border that it shows.
     pub borders: bool,
+    pub border_kind: BorderKind,
     /// The thread of the second color of a new blend.
     pub blend_thread: Option<ThreadId>,
     pub buttonhole: crate::buttonholes::ButtonholeWindow,
@@ -40,6 +54,7 @@ impl Default for DecorWindows {
             blends: false,
             buttonholes: false,
             borders: false,
+            border_kind: BorderKind::Plain,
             blend_thread: None,
             buttonhole: Default::default(),
             frame: 0,
@@ -68,6 +83,15 @@ fn blendable(k: &ObjectKind) -> bool {
 }
 
 impl AppState {
+    /// Opens the Border window. For objects with a linked border, it shows
+    /// that border.
+    pub fn open_borders(&mut self) {
+        self.decor.borders = true;
+        if self.selected_trace().is_some() {
+            self.decor.border_kind = BorderKind::Linked;
+        }
+    }
+
     /// The multi blend that the selection is in: its group and its layers
     /// in sew order.
     pub fn selected_blend(&self) -> Option<(u32, Vec<ObjectId>)> {
@@ -169,13 +193,12 @@ fn blends_window(ctx: &egui::Context, st: &mut AppState) {
     let blend = st.selected_blend();
     let threads = st.doc.design().threads.clone();
     crate::dock::docked(
-        egui::Window::new(tr("Blends")).id(egui::Id::new("Blends")),
+        crate::kit::Window::new(tr("Blends")).id(egui::Id::new("Blends")),
         ctx,
         egui::Id::new("Blends"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .default_width(360.0)
     .show(ctx, |ui| {
@@ -209,9 +232,7 @@ fn blends_window(ctx: &egui::Context, st: &mut AppState) {
                     .single()
                     .and_then(|id| st.doc.design().object(id))
                     .is_some_and(|o| blendable(&o.kind));
-            if ui
-                .add_enabled(can, egui::Button::new(tr("Make a color blend")))
-                .clicked()
+            if crate::kit::main_button(ui, can, tr("Make Color Blend")).clicked()
                 && let Some(t) = second
             {
                 st.make_blend(t);
@@ -375,18 +396,55 @@ impl AppState {
 fn borders_window(ctx: &egui::Context, st: &mut AppState) {
     let mut open = st.decor.borders;
     let mut add = false;
-    let all = frames();
     crate::dock::docked(
-        egui::Window::new(tr("Borders")).id(egui::Id::new("Borders")),
+        crate::kit::Window::new(tr("Border")).id(egui::Id::new("Borders")),
         ctx,
         egui::Id::new("Borders"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .default_width(300.0)
     .show(ctx, |ui| {
+        crate::kit::choice(
+            ui,
+            &mut st.decor.border_kind,
+            &[
+                (
+                    BorderKind::Plain,
+                    tr("Plain"),
+                    tr("A satin border that follows the outline of the objects."),
+                ),
+                (
+                    BorderKind::Decorative,
+                    tr("Decorative"),
+                    tr("Decorative borders (satin, runs, blanket, rope, motifs) round the selection or the whole design."),
+                ),
+                (
+                    BorderKind::Linked,
+                    tr("Linked"),
+                    tr("A border that stays linked: it changes when its objects move or change shape. It can cut a gap out of the objects under it."),
+                ),
+            ],
+        );
+        ui.add_space(4.0);
+        match st.decor.border_kind {
+            BorderKind::Plain => crate::artwork::plain_border_ui(ui, st),
+            BorderKind::Decorative => add = decorative_ui(ui, st),
+            BorderKind::Linked => crate::artwork::linked_border_ui(ui, st),
+        }
+    });
+    st.decor.borders = open;
+    if add {
+        st.add_frame();
+    }
+}
+
+/// The decorative borders of the Border window: the list with pictures,
+/// the shape, the size and the space. `true`: add the border.
+fn decorative_ui(ui: &mut egui::Ui, st: &mut AppState) -> bool {
+    let all = frames();
+    {
         let w = &mut st.decor;
         ui.add(
             egui::TextEdit::singleline(&mut w.frame_search)
@@ -477,16 +535,12 @@ fn borders_window(ctx: &egui::Context, st: &mut AppState) {
                     .length(),
             );
         });
-        add = ui
-            .button(tr("Add the border"))
+        ui.separator();
+        crate::kit::main_button(ui, true, tr("Add Border"))
             .on_hover_text(tr(
                 "Round the selection, or round the whole design if nothing is selected.",
             ))
-            .clicked();
-    });
-    st.decor.borders = open;
-    if add {
-        st.add_frame();
+            .clicked()
     }
 }
 
@@ -584,6 +638,7 @@ mod tests {
         let b = d.objects()[1].control_bbox().unwrap();
         assert!(b.min.x < -4.0 && b.max.x > 44.0, "{b:?}");
         h.st.decor.borders = true;
+        h.st.decor.border_kind = BorderKind::Decorative;
         draw(&mut h);
         // The window makes the pictures of some borders in each frame.
         let made = |h: &Harness| {

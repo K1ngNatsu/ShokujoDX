@@ -771,7 +771,7 @@ pub struct Settings {
     /// The Sequence panel shows one line for each object, with no picture
     /// (ADR 0246).
     pub sequence_compact: bool,
-    /// Styles for all designs (Design > Favorites), at most
+    /// Styles for all designs (Hoop > Fabric and Styles), at most
     /// `viewtools::MAX_FAVORITES`.
     pub favorite_styles: Vec<emb_model::Style>,
     /// The user's own colors of the grid, guides, hoop and selection.
@@ -830,7 +830,7 @@ pub struct Settings {
     pub thread_prices: emb_model::thread_use::ThreadPrices,
     /// The price lists of the Quote window (ADR 0064).
     pub price_lists: Vec<emb_model::quote::PriceList>,
-    /// The threads of the shop (Design > Thread Stock, ADR 0066).
+    /// The threads of the shop (Output > Thread Stock, ADR 0066).
     pub thread_stock: emb_model::stock::ThreadStock,
     /// The point of the selection that scaling keeps in place (Object
     /// Properties, Scale from; the center unless the user changes it).
@@ -947,7 +947,7 @@ pub fn apply_theme_in(ctx: &egui::Context, s: &Settings, language: &str) {
             let v = if s.high_contrast {
                 high_contrast(theme)
             } else {
-                theme.default_visuals()
+                crate::kit::visuals(theme)
             };
             ctx.set_visuals_of(theme, v);
         }
@@ -1810,9 +1810,8 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
     let mut s = st.settings.clone();
     let mut open = true;
     let mut check_updates = false;
-    egui::Window::new(tr("Options")).id(egui::Id::new("Options"))
+    crate::kit::Window::new(tr("Options")).id(egui::Id::new("Options"))
         .open(&mut open)
-        .collapsible(false)
         .resizable(false)
         // The window has many rows: on a small screen it scrolls.
         .vscroll(true)
@@ -1826,8 +1825,14 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                 .show(ui, |ui| {
                     ui.label(tr("Appearance"));
                     ui.horizontal(|ui| {
-                        ui.radio_value(&mut s.dark_mode, true, tr("Dark theme"));
-                        ui.radio_value(&mut s.dark_mode, false, tr("Light theme"));
+                        crate::kit::choice(
+                            ui,
+                            &mut s.dark_mode,
+                            &[
+                                (true, tr("Dark theme"), ""),
+                                (false, tr("Light theme"), ""),
+                            ],
+                        );
                         ui.checkbox(&mut s.high_contrast, tr("High contrast"))
                             .on_hover_text(tr("Black and white panels with strong lines, for low vision."));
                     });
@@ -1861,17 +1866,28 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                     ui.end_row();
                     ui.label(tr("Tools"));
                     ui.horizontal(|ui| {
-                        ui.radio_value(&mut s.simple_mode, false, tr("All tools"));
                         // The explanation is a tooltip: in a translation it
                         // made the window much wider.
-                        ui.radio_value(&mut s.simple_mode, true, tr("Simple Mode"))
-                            .on_hover_text(tr("Fewer tools and larger buttons."));
+                        crate::kit::choice(
+                            ui,
+                            &mut s.simple_mode,
+                            &[
+                                (false, tr("All tools"), ""),
+                                (true, tr("Simple Mode"), tr("Fewer tools and larger buttons.")),
+                            ],
+                        );
                     });
                     ui.end_row();
                     ui.label(tr("Units"));
                     ui.horizontal(|ui| {
-                        ui.radio_value(&mut s.units, Units::Mm, tr("Millimeters"));
-                        ui.radio_value(&mut s.units, Units::Inch, tr("Inches"));
+                        crate::kit::choice(
+                            ui,
+                            &mut s.units,
+                            &[
+                                (Units::Mm, tr("Millimeters"), ""),
+                                (Units::Inch, tr("Inches"), ""),
+                            ],
+                        );
                     });
                     ui.end_row();
                     ui.label(tr("Grid"));
@@ -1979,9 +1995,9 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
             crate::editing::options_ui(ui, &mut s.editing, units);
             ui.horizontal(|ui| {
                 ui.label(tr("Zoom in and out by"));
-                for f in crate::viewtools::ZOOM_STEPS {
-                    ui.radio_value(&mut s.zoom_step, f, format!("{f}×"));
-                }
+                let names = crate::viewtools::ZOOM_STEPS.map(|f| (f, format!("{f}×")));
+                let all: Vec<_> = names.iter().map(|(f, name)| (*f, name.as_str(), "")).collect();
+                crate::kit::choice(ui, &mut s.zoom_step, &all);
             });
             ui.separator();
             crate::viewtools::display_colors_ui(ui, &mut s.display);
@@ -2045,6 +2061,7 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
     let mut s = st.settings.clone();
     let mut cur = st.doc.design().current.clone();
     let u = s.units;
+    let mut letter = (st.letter_font.clone(), st.letter_height);
     ui.horizontal(|ui| {
         ui.strong(st.tool.label());
         ui.separator();
@@ -2122,6 +2139,11 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
                 }
                 crate::panels::underlay_combo(ui, "bar_satin_underlay", &mut p.satin.underlay);
             }
+            Tool::Lettering => {
+                crate::lettering::font_picker(ui, st, &mut letter.0, "bar");
+                letter.1 = bar_length(ui, tr("Height"), letter.1, u, 2.0, 300.0);
+            }
+            t if !t.makes_fill() => {}
             t => {
                 p.fill.spacing_mm = bar_param(
                     ui,
@@ -2168,6 +2190,7 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
         ui.toggle_value(&mut s.snap_objects, tr("Snap objects"))
             .on_hover_text(tr("Points snap to the nodes, midpoints, centers and edges of other objects, and line up with the points that you placed."));
     });
+    (st.letter_font, st.letter_height) = letter;
     st.set_settings(s);
     if cur != st.doc.design().current {
         st.doc.edit_merged(

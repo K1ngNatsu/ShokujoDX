@@ -76,17 +76,16 @@ pub fn sew_time_window(ctx: &egui::Context, st: &mut AppState) {
         .cloned();
     let mut s = st.settings.clone();
     crate::dock::docked(
-        egui::Window::new(tr("Machine Settings")).id(egui::Id::new("Machine Settings")),
+        crate::kit::Window::new(tr("Machine Settings")).id(egui::Id::new("Machine Settings")),
         ctx,
         egui::Id::new("Machine Settings"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .show(ctx, |ui| {
         let Some(m) = machine else {
-            ui.label(tr("Select a machine for the design first (Design > Machine and Hoop)."));
+            ui.label(tr("Select a machine for the design first (Hoop > Machine and Hoop)."));
             return;
         };
         ui.label(crate::i18n::fill(
@@ -129,7 +128,7 @@ pub fn sew_time_window(ctx: &egui::Context, st: &mut AppState) {
                     );
                     ui.end_row();
                 }
-                // The run time of an order (Design > Quote, ADR 0064).
+                // The run time of an order (Output > Quote, ADR 0064).
                 ui.label(tr("Heads"))
                     .on_hover_text(tr("The pieces that the machine sews at a time."));
                 ui.add(

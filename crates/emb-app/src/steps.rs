@@ -7,7 +7,7 @@
 //!   step with [`Step::item`] starts a stage of the lesson at that item of
 //!   the topic. The tests of the tutorials (`tutorial_steps.rs`) do them
 //!   with pointer and key events.
-//! - A step names a command by its place in English (`Digitize > Shapes >
+//! - A step names a command by its place in English (`Digitize > Basic Shapes >
 //!   Ellipse`) and a button by its English text; the lesson and the tests
 //!   find them in the language of now with `tr`, through the screen
 //!   reader names of the widgets ([`Screen`]).
@@ -441,6 +441,28 @@ pub fn command_at(place: &[&str]) -> Result<(Cmd, RibbonTab, &'static str), Stri
         .ok_or_else(|| format!("no command at \"{}\"", place.join(" > ")))
 }
 
+/// The command at the place `File > Item` of the File menu, with the name
+/// of its group and of its item in the menu.
+pub fn file_command_at(place: &[&str]) -> Option<(Cmd, &'static str, &'static str)> {
+    let [file, name] = place else { return None };
+    if *file != tr("File") {
+        return None;
+    }
+    let plain = |s: &str| s.trim_end_matches('…').to_string();
+    crate::ribbon::FILE_GROUPS.iter().find_map(|g| {
+        let (cmd, item) = (g.items)().into_iter().find(|(_, n)| plain(n) == plain(name))?;
+        Some((cmd, (g.name)(), item))
+    })
+}
+
+/// The command at a place of the ribbon or of the File menu.
+pub fn any_command_at(place: &[&str]) -> Result<Cmd, String> {
+    match file_command_at(place) {
+        Some((cmd, _, _)) => Ok(cmd),
+        None => command_at(place).map(|(cmd, _, _)| cmd),
+    }
+}
+
 /// A widget for a screen reader: its name (empty if it has none), its
 /// place and its kind.
 #[derive(Debug, Clone)]
@@ -706,7 +728,7 @@ impl Screen {
             .find_map(|t| {
                 self.nodes
                     .iter()
-                    .filter(|n| n.name == "Close window" && n.rect.left() > t.rect.left())
+                    .filter(|n| n.name == tr("Close window") && n.rect.left() > t.rect.left())
                     .filter(|n| (n.rect.center().y - t.rect.center().y).abs() < t.rect.height())
                     .min_by(|a, b| a.rect.left().total_cmp(&b.rect.left()))
             })

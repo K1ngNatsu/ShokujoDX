@@ -47,7 +47,7 @@ seleccionados (o de todo el diseño): sujeta el pelo. Se borda primero, con
 un hilo propio. Use un hilo del color de la tela, para que la capa base no
 se vea.
 
-Con la tela **Towel (terry)** (Diseño > Tela), use también un
+Con la tela **Towel (terry)** (Bastidor > Tela), use también un
 recubrimiento. Vea [Tutorial: un monograma en una
 toalla](tutorial-towel).
 
@@ -57,9 +57,9 @@ El encaje independiente no tiene tela. Se borda sobre entretela
 hidrosoluble y luego se lava la entretela. El encaje debe mantenerse
 unido:
 
-- Empiece con **Diseño > Nuevo a partir de plantilla > Adorno de encaje**
+- Empiece con **Archivo > Nuevo a partir de plantilla > Adorno de encaje**
   o **Borde de encaje**, o defina la tela **Water-soluble stabilizer
-  (free-standing lace)** en **Diseño > Tela**.
+  (free-standing lace)** en **Bastidor > Tela**.
 - Ponga un relleno **Malla de encaje** debajo del diseño (Propiedades del
   objeto > Tipo de relleno). La malla es una red de filas en dos
   direcciones; cada fila va y vuelve, así los hilos se traban donde se

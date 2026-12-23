@@ -45,16 +45,16 @@ it. The program keeps your machine and your hoop for new designs.
 ## Write the machine file
 
 1. Put the USB stick into the computer.
-2. Click **Design > Output > Send to USB**. The first time, choose the
+2. Click **Output > Machine File > Send to USB**. The first time, choose the
    USB stick and a folder on it. The program writes the machine file in
    the format of your machine, then reads it back to check it.
 
-If your machine has no USB port, click **Design > Output > Export**. The
-**Export machine file** window shows the format, the size, the stitches,
+If your machine has no USB port, click **Output > Machine File > Export**. The
+**Export Machine File** window shows the format, the size, the stitches,
 the colors and the sew time. Click **Export…**, save the file, and send
 it to the machine as its manual tells you.
 
-![The Export machine file window](to-machine-export)
+![The Export Machine File window](to-machine-export)
 
 ## Prepare the machine
 

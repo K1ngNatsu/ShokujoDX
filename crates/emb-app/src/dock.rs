@@ -96,7 +96,7 @@ pub trait FitScreen {
     fn fit_screen(self, ctx: &egui::Context) -> Self;
 }
 
-impl FitScreen for egui::Window<'_> {
+impl FitScreen for crate::kit::Window<'_> {
     fn fit_screen(self, ctx: &egui::Context) -> Self {
         let margin = ctx.global_style().spacing.window_margin.sum().x + 2.0 * SCREEN_MARGIN;
         self.max_width((ctx.content_rect().width() - margin).max(120.0))
@@ -120,7 +120,12 @@ pub fn list_height(canvas: Option<Rect>, want: f32) -> f32 {
 /// The height that egui gives a window by default.
 const EGUI_HEIGHT: f32 = 420.0;
 
-pub fn docked<'a>(window: egui::Window<'a>, ctx: &egui::Context, id: Id, canvas: Option<Rect>) -> egui::Window<'a> {
+pub fn docked<'a>(
+    window: crate::kit::Window<'a>,
+    ctx: &egui::Context,
+    id: Id,
+    canvas: Option<Rect>,
+) -> crate::kit::Window<'a> {
     docked_at(window, ctx, id, canvas, Align2::LEFT_TOP)
 }
 
@@ -128,12 +133,12 @@ pub fn docked<'a>(window: egui::Window<'a>, ctx: &egui::Context, id: Id, canvas:
 /// moves it (the lesson window: at the bottom right, away from the
 /// command windows).
 pub fn docked_at<'a>(
-    window: egui::Window<'a>,
+    window: crate::kit::Window<'a>,
     ctx: &egui::Context,
     id: Id,
     canvas: Option<Rect>,
     home: Align2,
-) -> egui::Window<'a> {
+) -> crate::kit::Window<'a> {
     let window = window.fit_screen(ctx).drag_area(egui::WindowDrag::Anywhere);
     let Some(canvas) = canvas else {
         return window;
@@ -239,7 +244,7 @@ mod tests {
                 let ctx = ui.ctx().clone();
                 for name in ids {
                     let id = Id::new(*name);
-                    let w = egui::Window::new(*name).id(id).resizable(false);
+                    let w = crate::kit::Window::new(*name).id(id).resizable(false);
                     docked(w, &ctx, id, Some(CANVAS)).show(&ctx, |ui| {
                         ui.set_min_size(vec2(200.0, 100.0));
                     });
@@ -330,7 +335,7 @@ mod tests {
                     ctx.request_discard("a test of two passes");
                 }
                 let id = Id::new("One");
-                let w = egui::Window::new("One").id(id).resizable(false);
+                let w = crate::kit::Window::new("One").id(id).resizable(false);
                 docked(w, &ctx, id, Some(CANVAS)).show(&ctx, |ui| {
                     ui.set_min_size(vec2(200.0, 100.0));
                 });

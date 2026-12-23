@@ -25,7 +25,7 @@ que se bordan.
 - **Girar** gira la selección el ángulo del campo de al lado (en sentido
   horario). **Sesgar** la inclina con los ángulos X e Y.
 
-Para girar todo el diseño en el bastidor, use **Diseño > Girar diseño**.
+Para girar todo el diseño en el bastidor, use **Bastidor > Girar diseño**.
 
 ## Alinear, espaciar y tamaño
 
@@ -136,6 +136,6 @@ Las puntadas de un relleno o de un satén dependen de dónde está la aguja
 cuando empieza el objeto, así que un cambio del orden de bordado puede
 cambiarlas un poco. Remodelar muestra el inicio (verde) y el final (rojo)
 del objeto seleccionado; arrástrelos para cambiar dónde empieza y
-termina. **Diseño > Opciones de bastidor > Inicio y fin automáticos**
+termina. **Bastidor > Opciones de bastidor > Inicio y fin automáticos**
 define adónde va la aguja antes de la primera puntada y después de la
 última.

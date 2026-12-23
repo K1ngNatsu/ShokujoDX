@@ -13,7 +13,7 @@ Schritt: die Maschinendatei, das Arbeitsblatt und ein Bild des Designs.
 
 1. Klicken Sie auf [Das Abzeichen öffnen](sample:first-badge), oder öffnen
    Sie Ihr Design.
-2. Klicken Sie auf **Design > Ausgabe > Design ausgeben**.
+2. Klicken Sie auf **Ausgabe > Maschinendatei > Design ausgeben**.
 3. Wählen Sie den Ordner und die Dateien: die Maschinenformate, das
    Produktions-Arbeitsblatt (PDF), das Freigabeblatt (PDF), das Designbild
    (PNG, mit der 3D-Garnansicht) und andere. Das Programm behält Ihre Wahl
@@ -32,7 +32,7 @@ Das Arbeitsblatt sagt dem Bediener, wie das Design zu sticken ist:
 - ein Bild des Designs;
 - bei Strasssteinen die Arbeitsreihenfolge.
 
-Klicken Sie auf **Design > Ausgabe > Druckvorschau**, um das Arbeitsblatt
+Klicken Sie auf **Ausgabe > Drucken > Druckvorschau**, um das Arbeitsblatt
 zu sehen, bevor Sie es drucken. **Freigabeblatt** zeigt das Blatt für den
 Kunden. **PDF speichern…** speichert das Blatt.
 
@@ -40,13 +40,13 @@ Kunden. **PDF speichern…** speichert das Blatt.
 
 ## Auf USB senden
 
-**Design > Ausgabe > Auf USB senden** schreibt die Maschinendatei auf Ihren
+**Ausgabe > Maschinendatei > Auf USB senden** schreibt die Maschinendatei auf Ihren
 USB-Stick, in den Ordner Ihrer Maschine. Beim ersten Mal wählen Sie den
 Stick und den Ordner.
 
 ## Viele Designs auf einmal
 
-**Design > Ausgabe > Stapelausgabe** erstellt die Dateien vieler Designs:
+**Ausgabe > Maschinendatei > Stapelausgabe** erstellt die Dateien vieler Designs:
 Wählen Sie die Designs, dann den Ordner. Die Designbibliothek (der Tab
 **Bibliothek** neben dem Design) kann die ausgewählten Designs auch
 ausgeben. Siehe [Die Designbibliothek und Clipart](library).

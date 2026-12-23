@@ -30,7 +30,7 @@ y Navy.
 
 1. En la barra **Hilos**, haga clic en Gold. Los objetos nuevos reciben
    este hilo.
-2. Haga clic en **Digitalizar > Formas > Elipse**. (En una pantalla
+2. Haga clic en **Digitalizar > Formas básicas > Elipse**. (En una pantalla
    pequeña, un grupo de la cinta puede aparecer como un solo botón con su
    nombre. Haga clic en él para ver sus comandos.)
 3. Mantenga pulsado **Ctrl** y arrastre de un punto de construcción al
@@ -45,15 +45,15 @@ El círculo es un relleno: filas de puntadas lo cubren.
 
 1. Haga clic en **Digitalizar > Seleccionar > Seleccionar** y después
    haga clic en el círculo. El círculo queda seleccionado.
-2. Haga clic en **Arte > Bordes y desplazamientos > Añadir borde**. Se
-   abre la ventana **Desplazamientos**, con **Borde** elegido.
-3. Haga clic en **Añadir contornos**. Un borde de satén rodea el círculo,
+2. Haga clic en **Digitalizar > Decorar > Borde**. Se abre la ventana
+   **Borde**, con **Simple** elegido.
+3. Haga clic en **Añadir borde**. Un borde de satén rodea el círculo,
    y el borde queda seleccionado.
 4. En la barra **Hilos**, haga clic en Navy. El borde recibe el hilo azul
    marino.
-5. Cierre la ventana **Desplazamientos**.
+5. Cierre la ventana **Borde**.
 
-![La ventana Desplazamientos](first-design-offsets)
+![La ventana Borde](first-design-offsets)
 
 ## Ver las puntadas
 
@@ -82,7 +82,7 @@ La línea de estado bajo el lienzo muestra:
    diseño. El programa guarda el diseño como archivo `.embproj`. Conserve
    este archivo: tiene las formas y los ajustes, así puede cambiar el
    diseño más tarde.
-2. Haga clic en **Diseño > Producción > Exportar**. La ventana muestra el
+2. Haga clic en **Producción > Archivo de máquina > Exportar**. La ventana muestra el
    formato de archivo de su máquina, el tamaño, las puntadas y los
    colores. Haga clic en **Exportar…** y guarde el archivo de máquina. Su
    máquina borda a partir de este archivo.
@@ -93,7 +93,7 @@ El siguiente tutorial envía el archivo de máquina a su máquina.
 
 - **El círculo no es redondo.** No mantuvo pulsado Ctrl. Haga clic en
   **Deshacer** y dibuje el círculo otra vez.
-- **Añadir contornos no funciona.** No hay ningún objeto seleccionado.
+- **Añadir borde no funciona.** No hay ningún objeto seleccionado.
   Seleccione antes el círculo con la herramienta **Seleccionar**.
 - **El borde es dorado.** Seleccione el borde y haga clic en Navy en la
   barra **Hilos**.

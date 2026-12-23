@@ -42,7 +42,7 @@ program, start it with `--new-window`.
 
 ## Export a machine file
 
-**Design > Export** (Ctrl+E, or File > Export machine file) writes the
+**Output > Export** (Ctrl+E, or File > Export Machine File) writes the
 stitches for the machine. The window shows the **Format** (the format of
 the machine is the default), the hoop, the size, the stitches, colors,
 trims and stops, the colorway and the sew time.
@@ -62,7 +62,7 @@ trims and stops, the colorway and the sew time.
 
 ## Send to USB
 
-- **Design > Send to USB** writes the design in the format of the
+- **Output > Send to USB** writes the design in the format of the
   machine to the USB stick of the machine, and reads it back to check it.
   The first time, choose the stick and the folder.
 - **Send To…** chooses the stick and the folder again. The program keeps
@@ -70,13 +70,13 @@ trims and stops, the colorway and the sew time.
 
 ## Send by email
 
-**Design > Send by Email** puts the machine file, the project and a
+**Output > Send by Email** puts the machine file, the project and a
 picture in one zip file next to the design, and opens the mail program.
 Attach the zip file to the message.
 
 ## Output design
 
-**Design > Output Design** makes all the files of production in one step,
+**Output > Output Design** makes all the files of production in one step,
 in a folder:
 
 - the **Machine files** (one or more formats) and the project file;
@@ -95,7 +95,7 @@ queue; the **Exports** panel shows it, so you can go on working. See
 
 ## The worksheet and the approval sheet
 
-**Design > Print Preview** shows the **Production worksheet** and the
+**Output > Print Preview** shows the **Production worksheet** and the
 **Approval sheet**, page by page. **Notes for the worksheets** adds text,
 for example the job, the customer, the fabric and the needle. **Save
 PDF** writes the sheets; to print, print the PDF from a PDF viewer.
@@ -104,7 +104,7 @@ The worksheet has the size, the stitches, the sew time, the hoop and the
 place of the design, each color and stop, the fabric, backing and topping,
 a picture, and the order of work for rhinestones.
 
-If the design has a product (**Design > Product**), the approval sheet
+If the design has a product (**Output > Product**), the approval sheet
 has a second page with the design on the product: one side, or the
 front over the back if **Both sides in the picture** is set. To make the
 approval sheet with no product page, clear **With the product** in
@@ -112,20 +112,20 @@ Output design.
 
 ## Batch output
 
-**Design > Batch Output** makes the files of Output design for many
+**Output > Batch Output** makes the files of Output design for many
 project and machine files at once. The design library can output the
 selected designs too.
 
 ## Other files
 
-- **Design > Export SVG**: the design picture as SVG, the stitches as
+- **Output > Export SVG**: the design picture as SVG, the stitches as
   lines in the thread colors, at real size.
-- **Artwork > Export Outlines**: the shapes as SVG or EMF paths.
+- **Output > Export Outlines**: the shapes as SVG or EMF paths.
 - **Digitize > Cutter File**: the cut lines of the appliqué pieces (SVG,
   DXF).
 - **Specialty > Template**: the rhinestone template (SVG, DXF, PDF).
 - **Specialty > Chart**: the cross-stitch chart (PDF).
-- **Design > Hoop Template**: the hoop field at full size (PDF).
+- **Hoop > Hoop Template**: the hoop field at full size (PDF).
 
 ## Pictures in the file manager
 

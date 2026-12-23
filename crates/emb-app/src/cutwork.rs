@@ -73,7 +73,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut run = false;
     let brand = st.cutwork_brand();
     let has = !st.selection.is_empty();
-    crate::dock::docked(egui::Window::new(tr("Cutwork"))
+    crate::dock::docked(crate::kit::Window::new(tr("Cutwork"))
         .id(egui::Id::new("Cutwork")), ctx, egui::Id::new("Cutwork"), st.canvas_rect)
         .open(&mut open)
         .resizable(false)
@@ -114,8 +114,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             ui.weak(tr(
                 "Not tried on a machine yet: how each machine finds the cutting needles in its file is not public. Test the file on scrap fabric first.",
             ));
-            run = ui
-                .add_enabled(has, egui::Button::new(tr("Make cut lines")))
+            run = crate::kit::main_button(ui, has, tr("Make Cut Lines"))
                 .clicked();
         });
     st.cutwork.open = open;

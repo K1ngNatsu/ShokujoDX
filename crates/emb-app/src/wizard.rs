@@ -415,7 +415,7 @@ impl Wizard {
     /// the memory budget of a decode (ADR 0077).
     pub fn new(d: &Design) -> Result<Wizard, String> {
         let Some(b) = d.backdrop.as_ref() else {
-            return Err(tr("Load a backdrop picture first (Artwork > Import > Backdrop Picture).").into());
+            return Err(tr("Load a backdrop picture first (File > Load Backdrop Picture).").into());
         };
         let source = smart::decode_work(&b.data, crate::resources::decode_budget()).map_err(|e| {
             crate::i18n::fill(
@@ -2024,13 +2024,12 @@ fn show_window(ctx: &egui::Context, st: &mut AppState) {
     let mut done = Done::No;
     // At least 860 x 560 points, but not more than a small screen has.
     let screen = ctx.content_rect().size();
-    egui::Window::new(tr("Picture to Design"))
+    crate::kit::Window::new(tr("Picture to Design"))
         .id(egui::Id::new("Picture to Design"))
         .open(&mut open)
         .default_size([1000.0, 660.0])
         .min_size([860.0f32.min(screen.x - 40.0), 560.0f32.min(screen.y - 40.0)])
         .resizable(true)
-        .collapsible(false)
         .fit_screen(ctx)
         .show(ctx, |ui| {
             // The steps (on more than one line in a narrow window).
@@ -2074,13 +2073,13 @@ fn show_window(ctx: &egui::Context, st: &mut AppState) {
             }
             ui.separator();
             ui.horizontal(|ui| {
-                if ui.button(tr("Cancel")).clicked() {
+                if crate::kit::button(ui, tr("Cancel")).clicked() {
                     done = Done::Cancel;
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let (i, steps) = (w.index(), w.steps());
                     if w.step == Step::Finish {
-                        if ui.add_enabled(!w.finish, egui::Button::new(tr("Finish"))).clicked() {
+                        if crate::kit::main_button(ui, !w.finish, tr("Finish")).clicked() {
                             w.finish = true;
                         }
                     } else if ui.button(tr("Next ›")).clicked() {
@@ -2212,26 +2211,41 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
         Step::Background => {
             ui.strong(tr("Smart"));
             ui.horizontal_wrapped(|ui| {
-                ui.selectable_value(&mut w.tool, BgTool::Subject, tr("Cut out subject"))
-                    .on_hover_text(tr("Drag a box round the subject: the background goes."));
-                ui.selectable_value(&mut w.tool, BgTool::MarkKeep, tr("Mark keep"))
-                    .on_hover_text(tr("Paint over parts of the subject that went: they come back."));
-                ui.selectable_value(&mut w.tool, BgTool::MarkRemove, tr("Mark remove"))
-                    .on_hover_text(tr(
-                        "Paint over background that stayed: it goes, and so do colors like it next to it.",
-                    ));
+                crate::kit::choice(
+                    ui,
+                    &mut w.tool,
+                    &[
+                        (
+                            BgTool::Subject,
+                            tr("Cut out subject"),
+                            tr("Drag a box round the subject: the background goes."),
+                        ),
+                        (
+                            BgTool::MarkKeep,
+                            tr("Mark keep"),
+                            tr("Paint over parts of the subject that went: they come back."),
+                        ),
+                        (
+                            BgTool::MarkRemove,
+                            tr("Mark remove"),
+                            tr("Paint over background that stayed: it goes, and so do colors like it next to it."),
+                        ),
+                    ],
+                );
             });
             ui.strong(tr("By Color"));
-            ui.horizontal_wrapped(|ui| {
-                ui.selectable_value(&mut w.tool, BgTool::Click, tr("Click a color"));
-            });
+            crate::kit::choice(ui, &mut w.tool, &[(BgTool::Click, tr("Click a color"), "")]);
             ui.strong(tr("By hand"));
-            ui.horizontal_wrapped(|ui| {
-                ui.selectable_value(&mut w.tool, BgTool::Erase, tr("Erase brush"));
-                ui.selectable_value(&mut w.tool, BgTool::Restore, tr("Restore brush"));
-                ui.selectable_value(&mut w.tool, BgTool::Box, tr("Box"));
-                ui.selectable_value(&mut w.tool, BgTool::Lasso, tr("Lasso"));
-            });
+            crate::kit::choice(
+                ui,
+                &mut w.tool,
+                &[
+                    (BgTool::Erase, tr("Erase brush"), ""),
+                    (BgTool::Restore, tr("Restore brush"), ""),
+                    (BgTool::Box, tr("Box"), ""),
+                    (BgTool::Lasso, tr("Lasso"), ""),
+                ],
+            );
             ui.separator();
             match w.tool {
                 BgTool::Subject => {
@@ -2260,14 +2274,26 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                     } else {
                         tr("Drag round a part of the picture.")
                     });
-                    ui.radio_value(&mut w.shape_action, ShapeAction::EraseInside, tr("Erase inside"));
-                    ui.radio_value(&mut w.shape_action, ShapeAction::EraseOutside, tr("Keep only inside"));
-                    ui.radio_value(&mut w.shape_action, ShapeAction::RestoreInside, tr("Restore inside"));
+                    crate::kit::choice(
+                        ui,
+                        &mut w.shape_action,
+                        &[
+                            (ShapeAction::EraseInside, tr("Erase inside"), ""),
+                            (ShapeAction::EraseOutside, tr("Keep only inside"), ""),
+                            (ShapeAction::RestoreInside, tr("Restore inside"), ""),
+                        ],
+                    );
                 }
                 BgTool::Click => {
                     ui.label(tr("Click the picture to remove a color (it shows as a checker)."));
-                    ui.radio_value(&mut w.connected, true, tr("Only the area I click"));
-                    ui.radio_value(&mut w.connected, false, tr("This color everywhere"));
+                    crate::kit::choice(
+                        ui,
+                        &mut w.connected,
+                        &[
+                            (true, tr("Only the area I click"), ""),
+                            (false, tr("This color everywhere"), ""),
+                        ],
+                    );
                     ui.add(slider(&mut w.tolerance, 1.0..=60.0, tr("Tolerance")))
                         .on_hover_text(tr(
                             "How different a color can be and still go. More: also the shades of the color.",

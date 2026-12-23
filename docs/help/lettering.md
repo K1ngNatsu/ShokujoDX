@@ -48,7 +48,7 @@ There are two kinds of fonts:
 **Lettering > Fonts** opens the font list: search, see a preview and the
 size range, and show **All**, **Embroidery**, **TrueType**, **For small
 text** (embroidery fonts for letters from 4 mm high) or **For large text**
-(the fill fonts). **Use for the selected lettering** changes the font of
+(the fill fonts). **Use for the Selected Lettering** changes the font of
 the selection.
 
 The letters of the embroidery fonts of the program sew with few trims:
@@ -248,8 +248,7 @@ changes by hand.
 
 ## Overlapping lettering
 
-When two texts overlap, select one or both of them and click **Artwork >
-Shaping > Remove overlaps** (or select both and click **Flatten**). The
+When two texts overlap, select one or both of them and click **Artwork > Combine Shapes > Remove overlaps** (or select both and click **Flatten**). The
 text behind gets a **knockout**: it does not sew where objects that sew
 after it cover it. Satin letters stay satin.
 
@@ -340,7 +339,7 @@ numbers):
 **Lettering > Keyboard Designs** types with a collection of designs, one
 for each key (for example a collection of small pictures). Select the
 **Collection**, type the **Text**, set the **Height** and **Spacing**,
-and click **Add to the design**. To make your own collection, select
+and click **Add to the Design**. To make your own collection, select
 objects and click **Map the selection to this key**.
 
 ## The lettering kiosk

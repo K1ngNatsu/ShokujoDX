@@ -43,8 +43,9 @@ mod widgets;
 
 pub use commands::*;
 use controls::*;
+pub use file_menu::{FILE_GROUPS, file_commands};
 #[cfg(test)]
-pub use file_menu::{FILE_GROUPS, FilePage, open_file_menu};
+pub use file_menu::{FilePage, open_file_menu};
 pub use run::*;
 pub use tabs::*;
 pub use widgets::*;
@@ -56,15 +57,21 @@ pub enum RibbonTab {
     Digitize,
     /// Lettering and personalization (monograms, team names).
     Lettering,
+    /// The stitch types, their direction and the machine functions.
+    Stitches,
     Artwork,
     /// Specialty decoration (P9): cross stitch and rhinestones.
     Specialty,
     Edit,
     Arrange,
     Color,
+    /// The machine, the hoop, the hoopings and the fabric. The settings of
+    /// v0.8 can have its two earlier names.
+    #[serde(alias = "Design", alias = "Hooping")]
+    Hoop,
     View,
-    Design,
-    Hooping,
+    /// Machine files, prints, orders and the product.
+    Output,
     /// Help, tutorials and the start page (P10 Milestone 4).
     Help,
     /// Sketch mode (P14 Milestone 2): it shows only while a sketch is open.
@@ -72,17 +79,18 @@ pub enum RibbonTab {
 }
 
 impl RibbonTab {
-    pub const ALL: [RibbonTab; 12] = [
+    pub const ALL: [RibbonTab; 13] = [
         RibbonTab::Digitize,
+        RibbonTab::Stitches,
         RibbonTab::Lettering,
         RibbonTab::Artwork,
         RibbonTab::Specialty,
         RibbonTab::Edit,
         RibbonTab::Arrange,
         RibbonTab::Color,
+        RibbonTab::Hoop,
         RibbonTab::View,
-        RibbonTab::Design,
-        RibbonTab::Hooping,
+        RibbonTab::Output,
         RibbonTab::Help,
         RibbonTab::Sketch,
     ];
@@ -90,25 +98,27 @@ impl RibbonTab {
     /// The tabs that show: all, or (simple mode) the tabs of the simple
     /// tasks. The Sketch tab shows only in sketch mode (`show`).
     pub fn visible(simple: bool) -> &'static [RibbonTab] {
-        const NORMAL: [RibbonTab; 11] = [
+        const NORMAL: [RibbonTab; 12] = [
             RibbonTab::Digitize,
+            RibbonTab::Stitches,
             RibbonTab::Lettering,
             RibbonTab::Artwork,
             RibbonTab::Specialty,
             RibbonTab::Edit,
             RibbonTab::Arrange,
             RibbonTab::Color,
+            RibbonTab::Hoop,
             RibbonTab::View,
-            RibbonTab::Design,
-            RibbonTab::Hooping,
+            RibbonTab::Output,
             RibbonTab::Help,
         ];
-        const SIMPLE: [RibbonTab; 6] = [
+        const SIMPLE: [RibbonTab; 7] = [
             RibbonTab::Digitize,
             RibbonTab::Lettering,
             RibbonTab::Edit,
+            RibbonTab::Hoop,
             RibbonTab::View,
-            RibbonTab::Design,
+            RibbonTab::Output,
             RibbonTab::Help,
         ];
         if simple { &SIMPLE } else { &NORMAL }
@@ -124,7 +134,8 @@ impl RibbonTab {
             RibbonTab::Lettering => S_LETTERING,
             RibbonTab::Edit => S_EDIT,
             RibbonTab::View => S_VIEW,
-            RibbonTab::Design => S_DESIGN,
+            RibbonTab::Hoop => S_HOOP,
+            RibbonTab::Output => S_OUTPUT,
             _ => self.panels(),
         }
     }
@@ -139,8 +150,9 @@ impl RibbonTab {
             RibbonTab::Arrange => tr("Arrange"),
             RibbonTab::Color => tr("Color"),
             RibbonTab::View => tr("View"),
-            RibbonTab::Design => tr("Design"),
-            RibbonTab::Hooping => tr("Hooping"),
+            RibbonTab::Stitches => tr("Stitches"),
+            RibbonTab::Hoop => tr("Hoop"),
+            RibbonTab::Output => tr("Output"),
             RibbonTab::Help => tr("Help"),
             RibbonTab::Sketch => tr("Sketch"),
         }
@@ -156,8 +168,9 @@ impl RibbonTab {
             RibbonTab::Arrange => ARRANGE,
             RibbonTab::Color => COLOR,
             RibbonTab::View => VIEW,
-            RibbonTab::Design => DESIGN,
-            RibbonTab::Hooping => HOOPING,
+            RibbonTab::Stitches => STITCHES,
+            RibbonTab::Hoop => HOOP,
+            RibbonTab::Output => OUTPUT,
             RibbonTab::Help => HELP,
             RibbonTab::Sketch => SKETCH,
         }
@@ -166,8 +179,100 @@ impl RibbonTab {
 
 // ---- The ribbon ----
 
-/// The width of the arrow that folds the ribbon.
-const ARROW_W: f32 = 30.0;
+/// What the right end of the top row shows: the commands that users look
+/// for in each tab (ADR 0253).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Right {
+    /// The search field, Export and Send to USB with their names.
+    Full,
+    /// The search as an icon.
+    Names,
+    /// Icons only.
+    Icons,
+}
+
+/// The two commands at the right end of the top row.
+const DELIVER: [Cmd; 2] = [Cmd::Export, Cmd::SendToUsb];
+/// The width of the search field.
+const SEARCH_W: f32 = 168.0;
+
+impl Right {
+    /// The width of this end.
+    fn width(self, ui: &egui::Ui) -> f32 {
+        let name = |c: Cmd| {
+            let font = FontId::proportional(12.5);
+            let text = ui.painter().layout_no_wrap(c.button_text(), font, Color32::WHITE);
+            text.size().x + 34.0
+        };
+        // The gear and the arrow that folds the ribbon.
+        let two = 2.0 * (SMALL_H + 4.0) + 14.0;
+        match self {
+            Right::Full => two + SEARCH_W + 4.0 + DELIVER.map(name).iter().sum::<f32>(),
+            Right::Names => two + SMALL_H + 4.0 + DELIVER.map(name).iter().sum::<f32>(),
+            Right::Icons => two + 3.0 * (SMALL_H + 4.0),
+        }
+    }
+
+    /// The widest end that leaves `tabs` for the tabs in `width`.
+    fn that_fits(ui: &egui::Ui, width: f32, tabs: f32) -> Right {
+        [Right::Full, Right::Names]
+            .into_iter()
+            .find(|r| r.width(ui) + tabs <= width)
+            .unwrap_or(Right::Icons)
+    }
+
+    /// Draws the end, from the right.
+    fn show(self, ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
+        let ctx = ui.ctx().clone();
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let one = |ui: &mut egui::Ui, st: &mut AppState, cmd: Cmd, names: bool| {
+            if names {
+                cmd_button(ui, st, s, cmd, false);
+            } else {
+                icon_cmd(ui, st, s, cmd);
+            }
+        };
+        one(ui, st, Cmd::Options, false);
+        if self == Right::Full {
+            let (rect, resp) = ui.allocate_exact_size(vec2(SEARCH_W, SMALL_H), Sense::click());
+            let resp = crate::a11y::named(resp, Cmd::FindCommand.meta().1);
+            note_rect(Cmd::FindCommand.meta().1, rect);
+            let v = ui.visuals();
+            let line = if resp.hovered() {
+                v.widgets.hovered.bg_stroke
+            } else {
+                Stroke::new(1.0, v.widgets.noninteractive.bg_stroke.color)
+            };
+            ui.painter()
+                .rect(rect, 4.0, v.extreme_bg_color, line, egui::StrokeKind::Inside);
+            let color = v.weak_text_color();
+            let at = egui::pos2(rect.left() + 13.0, rect.center().y);
+            ui.painter().text(
+                at,
+                Align2::CENTER_CENTER,
+                ph::MAGNIFYING_GLASS,
+                FontId::proportional(14.0),
+                color,
+            );
+            ui.painter().with_clip_rect(rect.shrink(3.0)).text(
+                at + vec2(11.0, 0.0),
+                Align2::LEFT_CENTER,
+                tr("Find a tool or a setting"),
+                FontId::proportional(12.5),
+                color,
+            );
+            let resp = tooltip(resp, &ctx, Cmd::FindCommand, None);
+            if resp.clicked() {
+                st.run(Cmd::FindCommand, &ctx);
+            }
+        } else {
+            one(ui, st, Cmd::FindCommand, false);
+        }
+        for cmd in DELIVER.into_iter().rev() {
+            one(ui, st, cmd, self != Right::Icons);
+        }
+    }
+}
 
 /// Shows the ribbon: the tab row and the panels of the current tab.
 pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
@@ -181,21 +286,23 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     let mut settings = st.settings.clone();
     let (tab_before, collapsed_before) = (settings.ribbon_tab, settings.ribbon_collapsed);
     ui.horizontal(|ui| {
-        // The arrow that folds the ribbon stays at the right; the File
-        // button, the quick buttons and the tabs scroll with a finger in a
-        // narrow window (ADR 0186).
-        let width = (ui.available_width() - ARROW_W).max(80.0);
-        egui::ScrollArea::horizontal()
+        // Export, the search, the options and the arrow that folds the
+        // ribbon stay at the right; the File button, the quick buttons and
+        // the tabs scroll with a finger in a narrow window (ADR 0186).
+        let tabs_key = egui::Id::new("ribbon_tabs_width");
+        let tabs_w = ctx.data(|d| d.get_temp::<f32>(tabs_key)).unwrap_or(900.0);
+        let right = Right::that_fits(ui, ui.available_width(), tabs_w);
+        let width = (ui.available_width() - right.width(ui)).max(80.0);
+        let tabs_shown = egui::ScrollArea::horizontal()
             .id_salt("ribbon_tabs")
             .max_width(width)
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
-                    let accent = ui.visuals().selection.bg_fill;
-                    let file = egui::Button::new(RichText::new(tr("File")).strong().color(Color32::WHITE))
-                        .fill(accent)
-                        .min_size(vec2(52.0, SMALL_H));
+                    let accent = crate::kit::accent(ui.visuals());
+                    let text = RichText::new(tr("File")).strong().color(crate::kit::text_on(accent));
+                    let file = egui::Button::new(text).fill(accent).min_size(vec2(52.0, SMALL_H));
                     let resp = ui.add(file);
                     note_rect("File", resp.rect);
                     // A click on a group keeps the menu open; a command closes it.
@@ -209,7 +316,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
                     for cmd in QUICK {
                         let (icon, label, _) = cmd.meta();
                         let r = icon_button(ui, icon, label, st.can(cmd, &s));
-                        if tooltip(r, &ctx, cmd).clicked() {
+                        if tooltip(r, &ctx, cmd, st.why_not(cmd, &s)).clicked() {
                             st.run(cmd, &ctx);
                         }
                     }
@@ -228,7 +335,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
                         let active = settings.ribbon_tab == tab && !settings.ribbon_collapsed;
                         let text = RichText::new(tab.label()).size(13.5);
                         let text = if active { text.strong() } else { text };
-                        let r = ui.add(egui::Button::selectable(active, text).min_size(vec2(64.0, SMALL_H)));
+                        let r = ui.add(egui::Button::selectable(active, text).min_size(vec2(48.0, SMALL_H)));
                         note_rect(tab.label(), r.rect);
                         if active {
                             let y = r.rect.bottom() - 1.0;
@@ -245,6 +352,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
                     }
                 });
             });
+        ctx.data_mut(|d| d.insert_temp(tabs_key, tabs_shown.content_size.x));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let (glyph, tip) = if settings.ribbon_collapsed {
                 (ph::CARET_DOWN, tr("Show the ribbon"))
@@ -257,6 +365,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
             {
                 settings.ribbon_collapsed = !settings.ribbon_collapsed;
             }
+            right.show(ui, st, &s);
         });
     });
     if !settings.ribbon_collapsed {
@@ -269,18 +378,17 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
             .show(ui, |ui| {
                 let tab = settings.ribbon_tab;
-                let folded = folded_panels(st, tab, width);
+                let fit = fit_panels(ui, st, tab, width);
                 let _row = ui.horizontal_top(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
                     for (i, p) in tab.panels_in(settings.simple_mode).iter().enumerate() {
                         let x0 = ui.cursor().min.x;
-                        if folded[i] {
-                            folded_panel(ui, st, &s, p);
-                        } else {
-                            panel(ui, st, &s, p);
+                        match fit[i] {
+                            Fit::Folded => folded_panel(ui, st, &s, p),
+                            f => panel(ui, st, &s, p, f == Fit::Icons),
                         }
                         let w = ui.cursor().min.x - x0;
-                        if st.ribbon_widths.insert((tab, i, folded[i]), w) != Some(w) {
+                        if st.ribbon_widths.insert((tab, i, fit[i]), w) != Some(w) {
                             ui.ctx().request_repaint();
                         }
                     }

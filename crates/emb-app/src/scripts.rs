@@ -196,13 +196,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut open_folder = false;
     let before = w.selected;
     crate::dock::docked(
-        egui::Window::new(tr("Scripts")).id(egui::Id::new("Scripts")),
+        crate::kit::Window::new(tr("Scripts")).id(egui::Id::new("Scripts")),
         ctx,
         egui::Id::new("Scripts"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .show(ctx, |ui| {
         ui.set_max_width(420.0);

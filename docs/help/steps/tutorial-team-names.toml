@@ -44,7 +44,7 @@ type = "Anna;7\nBen;10\nCarla;23\nDavid;4"
 
 [[step]]
 item = ["Add the names", 3]
-button = "Add these names"
+button = "Add These Names"
 expect = { names = 4 }
 
 [[step]]

@@ -12,7 +12,7 @@ archivo de máquina, la hoja de trabajo y una imagen del diseño.
 ## Producir diseño
 
 1. Haga clic en [Abrir la insignia](sample:first-badge), o abra su diseño.
-2. Haga clic en **Diseño > Producción > Producir diseño**.
+2. Haga clic en **Producción > Archivo de máquina > Producir diseño**.
 3. Seleccione la carpeta y los archivos: los formatos de máquina, la hoja
    de trabajo de producción (PDF), la hoja de aprobación (PDF), la imagen
    del diseño (PNG, con el aspecto de hilo en 3D) y otros. El programa
@@ -30,7 +30,7 @@ La hoja de trabajo le dice al operador cómo bordar el diseño:
 - una imagen del diseño;
 - para el strass, el orden de trabajo.
 
-Haga clic en **Diseño > Producción > Vista previa de impresión** para ver
+Haga clic en **Producción > Imprimir > Vista previa de impresión** para ver
 la hoja de trabajo antes de imprimirla. **Hoja de aprobación** muestra la
 hoja para el cliente. **Guardar PDF…** guarda la hoja.
 
@@ -38,13 +38,13 @@ hoja para el cliente. **Guardar PDF…** guarda la hoja.
 
 ## Enviar a USB
 
-**Diseño > Producción > Enviar a USB** escribe el archivo de máquina en su
+**Producción > Archivo de máquina > Enviar a USB** escribe el archivo de máquina en su
 memoria USB, en la carpeta de su máquina. La primera vez, seleccione la
 memoria y la carpeta.
 
 ## Muchos diseños a la vez
 
-**Diseño > Producción > Producción por lotes** crea los archivos de muchos
+**Producción > Archivo de máquina > Producción por lotes** crea los archivos de muchos
 diseños: seleccione los diseños y después la carpeta. La biblioteca de
 diseños (la pestaña **Biblioteca** junto al diseño) también puede producir
 los diseños seleccionados. Vea [La biblioteca de diseños y el

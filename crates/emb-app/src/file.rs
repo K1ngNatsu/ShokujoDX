@@ -678,17 +678,19 @@ pub fn dialogs(ctx: &egui::Context, st: &mut AppState) {
             .unwrap_or_else(|| st.doc.design().name.clone());
         let mut choice = None;
         egui::Modal::new(egui::Id::new("unsaved_changes")).show(ctx, |ui| {
-            ui.heading(tr("Save changes?"));
+            if crate::kit::modal_title(ui, tr("Save changes?")) {
+                choice = Some(2);
+            }
             ui.label(crate::i18n::fill("\"{}\" has changes that are not saved.", &[&name]));
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button(tr("Save")).clicked() {
+                if crate::kit::main_button(ui, true, tr("Save")).clicked() {
                     choice = Some(0);
                 }
-                if ui.button(tr("Don't save")).clicked() {
+                if crate::kit::button(ui, tr("Don't Save")).clicked() {
                     choice = Some(1);
                 }
-                if ui.button(tr("Cancel")).clicked() {
+                if crate::kit::button(ui, tr("Cancel")).clicked() {
                     choice = Some(2);
                 }
             });
@@ -717,12 +719,12 @@ pub fn dialogs(ctx: &egui::Context, st: &mut AppState) {
         egui::Modal::new(egui::Id::new("notice")).show(ctx, |ui| {
             ui.set_max_width(420.0);
             // The titles are English keys (ADR 0042); the lines have values in them.
-            ui.heading(tr(&n.title));
+            close = crate::kit::modal_title(ui, tr(&n.title));
             for l in &n.lines {
                 ui.label(l);
             }
             ui.add_space(8.0);
-            if ui.button(tr("OK")).clicked() {
+            if crate::kit::main_button(ui, true, tr("OK")).clicked() {
                 close = true;
             }
         });

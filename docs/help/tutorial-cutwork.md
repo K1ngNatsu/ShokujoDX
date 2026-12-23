@@ -33,7 +33,7 @@ The cut lines go on the same circle, so you make them from a copy of it.
 3. At **Kit**, select **Bernina** (or the kit of your machine). The window
    shows the four needles and their directions.
 4. Keep **Cut spacing** at 1 mm.
-5. Click **Make cut lines**. The copy of the circle becomes four cut
+5. Click **Make Cut Lines**. The copy of the circle becomes four cut
    lines: each part of the circle goes to the needle whose blade has its
    direction. Each needle is a color, named for example "Cutwork needle 2
    (/)", so the machine stops to change the needle.

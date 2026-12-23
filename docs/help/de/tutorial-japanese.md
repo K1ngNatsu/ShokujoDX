@@ -45,7 +45,7 @@ Kanji mit vielen Strichen brauchen mehr Höhe als Kana.
 
 ![Das Fenster Schrift mit japanischem Text](japanese-window)
 
-6. Klicken Sie auf **OK**.
+6. Klicken Sie auf **Schrift hinzufügen**.
 
 ## Die Stiche ansehen
 

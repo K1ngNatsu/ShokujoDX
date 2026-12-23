@@ -45,7 +45,7 @@ Um ein zweites Programm zu starten, starten Sie es mit `--new-window`.
 
 ## Eine Maschinendatei exportieren
 
-**Design > Exportieren** (Strg+E, oder Datei > Maschinendatei
+**Ausgabe > Exportieren** (Strg+E, oder Datei > Maschinendatei
 exportieren) schreibt die Stiche für die Maschine. Das Fenster zeigt das
 **Format** (das Format der Maschine ist der Standard), den Rahmen, die
 Größe, die Stiche, Farben, Fadenschnitte und Stopps, die Farbvariante und
@@ -66,7 +66,7 @@ die Stickzeit.
 
 ## Auf USB senden
 
-- **Design > Auf USB senden** schreibt das Design im Format der Maschine
+- **Ausgabe > Auf USB senden** schreibt das Design im Format der Maschine
   auf den USB-Stick der Maschine und liest es zur Prüfung zurück. Wählen
   Sie beim ersten Mal den Stick und den Ordner.
 - **Senden an…** wählt den Stick und den Ordner neu. Das Programm behält
@@ -74,13 +74,13 @@ die Stickzeit.
 
 ## Per E-Mail senden
 
-**Design > Per E-Mail senden** legt die Maschinendatei, das Projekt und
+**Ausgabe > Per E-Mail senden** legt die Maschinendatei, das Projekt und
 ein Bild in eine ZIP-Datei neben dem Design und öffnet das Mailprogramm.
 Hängen Sie die ZIP-Datei an die Nachricht an.
 
 ## Design ausgeben
 
-**Design > Design ausgeben** macht alle Dateien der Produktion in einem
+**Ausgabe > Design ausgeben** macht alle Dateien der Produktion in einem
 Schritt, in einem Ordner:
 
 - die **Maschinendateien** (ein oder mehr Formate) und die Projektdatei;
@@ -101,7 +101,7 @@ Produktion](tutorial-output).
 
 ## Das Arbeitsblatt und das Freigabeblatt
 
-**Design > Druckvorschau** zeigt das **Produktions-Arbeitsblatt** und das
+**Ausgabe > Druckvorschau** zeigt das **Produktions-Arbeitsblatt** und das
 **Freigabeblatt**, Seite für Seite. **Notizen für die Arbeitsblätter**
 fügt Text hinzu, zum Beispiel den Auftrag, den Kunden, den Stoff und die
 Nadel. **PDF speichern** schreibt die Blätter; zum Drucken drucken Sie
@@ -112,7 +112,7 @@ die Stelle des Designs, jede Farbe und jeden Stopp, den Stoff, das
 Stickvlies und das Deckvlies, ein Bild und die Arbeitsreihenfolge für
 Strasssteine.
 
-Wenn das Design ein Produkt hat (**Design > Produkt**), hat das
+Wenn das Design ein Produkt hat (**Ausgabe > Produkt**), hat das
 Freigabeblatt eine zweite Seite mit dem Design auf dem Produkt: eine
 Seite, oder die Vorderseite über der Rückseite, wenn **Beide Seiten im
 Bild** gesetzt ist. Für ein Freigabeblatt ohne Produktseite schalten Sie
@@ -120,20 +120,20 @@ Bild** gesetzt ist. Für ein Freigabeblatt ohne Produktseite schalten Sie
 
 ## Stapelausgabe
 
-**Design > Stapelausgabe** macht die Dateien von Design ausgeben für
+**Ausgabe > Stapelausgabe** macht die Dateien von Design ausgeben für
 viele Projekt- und Maschinendateien auf einmal. Die Designbibliothek kann
 die ausgewählten Designs auch ausgeben.
 
 ## Andere Dateien
 
-- **Design > SVG exportieren**: das Designbild als SVG, die Stiche als
+- **Ausgabe > SVG exportieren**: das Designbild als SVG, die Stiche als
   Linien in den Garnfarben, in echter Größe.
-- **Grafik > Umrisse exportieren**: die Formen als SVG- oder EMF-Pfade.
+- **Ausgabe > Umrisse exportieren**: die Formen als SVG- oder EMF-Pfade.
 - **Digitalisieren > Schneideplotter-Datei**: die Schnittlinien der
   Applikationsteile (SVG, DXF).
 - **Spezial > Vorlage**: die Strassvorlage (SVG, DXF, PDF).
 - **Spezial > Zählmuster**: das Kreuzstich-Zählmuster (PDF).
-- **Design > Rahmenschablone**: das Rahmenfeld in voller Größe (PDF).
+- **Rahmen > Rahmenschablone**: das Rahmenfeld in voller Größe (PDF).
 
 ## Bilder im Dateimanager
 

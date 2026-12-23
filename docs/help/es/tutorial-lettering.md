@@ -22,7 +22,7 @@ aprende a cambiar una letra.
    calidad de cada fuente. Las fuentes de bordado se bordan mejor dentro
    de su rango de tamaños.
 6. Ponga la **Altura** en 25 mm. Es la altura de las letras mayúsculas.
-7. Haga clic en **Aceptar**. Las letras quedan seleccionadas.
+7. Haga clic en **Añadir letras**. Las letras quedan seleccionadas.
 
 ![La ventana Letras](lettering-window)
 

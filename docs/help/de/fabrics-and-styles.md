@@ -8,7 +8,7 @@ keywords: stoff, stickvlies, deckvlies, unterlage, strickstoff, t-shirt, polo, f
 
 ## Der Stoff
 
-**Design > Stoff** (auch **Ansicht > Stoff**) legt den Stoff des Designs fest. Der Stoff legt die
+**Rahmen > Stoff** (auch **Ansicht > Stoff**) legt den Stoff des Designs fest. Der Stoff legt die
 Dichte, den Zugausgleich und die Unterlage von Satin- und Füllstichen fest,
 und das Stickvlies und das Deckvlies auf dem Arbeitsblatt. In der
 3D-Garnansicht zeigt der Stoff seine Oberfläche (sein Gewebe, seine
@@ -39,7 +39,7 @@ Wenn Sie den Stoff ändern:
 Jeder Stoff nimmt die Stiche auf seine eigene Weise auf. Um die beste
 Einstellung für einen Stoff zu finden, sticken Sie Testmuster. Wählen Sie
 ein Objekt aus (eine Füllung, eine Satinsäule, eine Linie oder einen
-Schriftzug) und klicken Sie auf **Design > Ausgabe > Testmuster**.
+Schriftzug) und klicken Sie auf **Ausgabe > Drucken > Testmuster**.
 
 - **Einstellung**: die Einstellung, die sich von Kopie zu Kopie ändert:
   Abstand, Stichlänge, Zugausgleich, Breite, Winkel, Unterlage, Neigung
@@ -63,15 +63,14 @@ Die **aktuellen Eigenschaften** sind die Sticheinstellungen, die neue
 Objekte bekommen. Die Eigenschaftsleiste ändert sie, während ein
 Zeichenwerkzeug aktiv ist, und der Bereich Stile zeigt sie.
 
-- **Aktuell machen** (Design > Stoff und Stile): Neue Objekte bekommen die
+- **Aktuell machen** (Rahmen > Stoff und Stile): Neue Objekte bekommen die
   Einstellungen der ausgewählten Objekte.
 - **Aktuelle anwenden**: Die ausgewählten Objekte bekommen die aktuellen
   Eigenschaften.
 
 ## Stile
 
-Ein Stil ist ein Satz von Sticheinstellungen mit einem Namen. **Design >
-Stile** zeigt den Bereich Stile:
+Ein Stil ist ein Satz von Sticheinstellungen mit einem Namen. **Rahmen > Stile** zeigt den Bereich Stile:
 
 - **Neuer Stil** erstellt einen Stil aus den Einstellungen der ausgewählten
   Objekte. Tippen Sie zuerst einen **Stilnamen**.
@@ -87,7 +86,7 @@ Die Stile sind Teil des Designs.
 ## Lieblingsstile
 
 Klicken Sie auf den Stern eines Stils, um ihn zu einem **Favoriten** zu
-machen. Ein Favorit gilt für alle Designs: **Design > Favoriten** wendet
+machen. Ein Favorit gilt für alle Designs: **Rahmen > Stoff und Stile** wendet
 ihn in jedem Design auf die Auswahl an.
 
 ## Vorlagen
@@ -108,7 +107,7 @@ Stoff, die aktuellen Eigenschaften, die Stile, die Garne und die Notizen.
 
 ## Meine Ressourcen
 
-**Design > Meine Ressourcen** (oder das Dateimenü) zeigt Ihre eigenen
+**Datei > Meine Ressourcen** (oder das Dateimenü) zeigt Ihre eigenen
 Vorlagen, Stickschriften und Alphabete, Motive, Garnkarten, Clipart und
 Rahmen, für alle Designs.
 

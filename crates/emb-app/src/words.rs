@@ -165,7 +165,7 @@ pub fn fill_help(p: &FillPattern) -> &'static str {
         FillPattern::ProgramSplit { .. } => tr("Tatami rows with the needle points in a pattern that makes a picture."),
         FillPattern::FlexiSplit { .. } => tr("A program-split pattern across the shape that bends with its sides."),
         FillPattern::UserSplit { .. } => tr(
-            "Rows split where they cross lines that you draw. Select the fill and lines, then Edit > Stitch Types > Split Lines.",
+            "Rows split where they cross lines that you draw. Select the fill and lines, then Stitches > Direction > Split Lines.",
         ),
         FillPattern::Motif { .. } => {
             tr("Rows of a motif. A gradient changes the size from row to row; the ball bends the rows.")
@@ -180,13 +180,13 @@ pub fn fill_help(p: &FillPattern) -> &'static str {
         FillPattern::Radial { .. } => tr("Lines from a center point out to the edge, like the rays of a sun."),
         FillPattern::Maze => tr("An open line that goes round to the middle and back out between its rows."),
         FillPattern::Florentine { .. } => {
-            tr("Rows that bend like a guide line. Select the fill and a line, then Edit > Stitch Types > Guide Line.")
+            tr("Rows that bend like a guide line. Select the fill and a line, then Stitches > Direction > Bend Rows.")
         }
         FillPattern::Tartan { .. } => tr(
-            "Stripes of color in two directions, as on woven tartan cloth. Make a tartan of many colors in Edit > Stitch Types > Tartan.",
+            "Stripes of color in two directions, as on woven tartan cloth. Make a tartan of many colors in Stitches > Patterns and Colors > Tartan.",
         ),
         FillPattern::Gradient { .. } => tr(
-            "Rows that change from one color to the next across the shape. Make a gradient of many colors in Edit > Stitch Types > Gradient.",
+            "Rows that change from one color to the next across the shape. Make a gradient of many colors in Stitches > Patterns and Colors > Gradient.",
         ),
         FillPattern::Meander { .. } => {
             tr("One line along a pattern of tiles that fills the shape and never crosses itself.")
@@ -196,7 +196,7 @@ pub fn fill_help(p: &FillPattern) -> &'static str {
             "The net of free-standing lace: open rows in two directions, each sewn there and back, so the threads lock where they cross.",
         ),
         FillPattern::Guided { .. } => tr(
-            "Rows that follow one or more guide lines and change from one to the next. Select the fill and lines, then Edit > Stitch Types > Guide Lines.",
+            "Rows that follow one or more guide lines and change from one to the next. Select the fill and lines, then Stitches > Direction > Follow Lines.",
         ),
     }
 }
@@ -207,10 +207,11 @@ pub const TILE_HELP: &str =
 pub const RIPPLE_HELP: &str = "Copies of the line that get smaller round a point, or move along a guide line.";
 
 pub const CHORD_HELP: &str = "How far along the column each slanted stitch goes.";
-pub const MOTIF_HELP: &str = "Choose another motif, or make one, in the Motifs window (Edit > Stitch Types > Motifs).";
+pub const MOTIF_HELP: &str =
+    "Choose another motif, or make one, in the Motifs window (Stitches > Patterns and Colors > Motifs).";
 pub const SPLIT_PATTERN_HELP: &str =
     "Where the needle goes in along the rows: the pattern that the needle points make.";
-pub const SPLIT_LINES_HELP: &str = "The rows are split where they cross these lines. To add lines, select the fill and lines, then Edit > Stitch Types > Split Lines.";
+pub const SPLIT_LINES_HELP: &str = "The rows are split where they cross these lines. To add lines, select the fill and lines, then Stitches > Direction > Split Lines.";
 pub const STAMP_HELP: &str =
     "Shapes pressed into the fill: the rows get needle points along their lines, so they show like a carving.";
 pub const HAND_HELP: &str = "Needle points move a little at random, so the stitches look sewn by hand. 0: off.";
@@ -230,7 +231,7 @@ pub const BLEND_HELP: &str =
     "A blend sews the shape in two or more colors. Each layer goes from dense to open (or back), so the colors mix.";
 pub const FILL_HELP: &str = "How the stitches fill the shape.";
 pub const GUIDE_HELP: &str =
-    "The rows bend like the guide line. To set it, select the fill and a line, then Edit > Stitch Types > Guide Line.";
+    "The rows bend like the guide line. To set it, select the fill and a line, then Stitches > Direction > Bend Rows.";
 pub const CENTER_HELP: &str = "Where the lines meet, measured from the middle of the shape (right, down).";
 pub const LIQUID_HELP: &str =
     "The stitch angle changes evenly along the column, also where the stitch angle lines turn it sharply.";

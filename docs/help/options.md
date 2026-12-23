@@ -112,9 +112,9 @@ The program can look for a new version when it starts.
 
 ## Settings in other places
 
-- The machine times and DST trims: **Design > Machine Settings**. See
+- The machine times and DST trims: **Hoop > Machine Settings**. See
   [Machines and hoops](machines-and-hoops).
-- The hoop placement and the auto start and end: **Design > Hoop Options**.
-- The shaping options: **Artwork > Shaping**.
+- The hoop placement and the auto start and end: **Hoop > Hoop Options**.
+- The shaping options: **Artwork > Combine Shapes**.
 - The files of Output design: the Output design window. See [Files and
   output](files-and-output).

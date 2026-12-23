@@ -1026,7 +1026,7 @@ fn profile_ui(ui: &mut egui::Ui, st: &mut AppState) {
             egui::Checkbox::new(&mut p.approval_product, tr("With the product")),
         )
         .on_hover_text(tr(
-            "A second page shows the design on its product (Design > Product), if the design has a product.",
+            "A second page shows the design on its product (Output > Product), if the design has a product.",
         ));
     });
     ui.horizontal(|ui| {
@@ -1084,7 +1084,7 @@ fn profile_ui(ui: &mut egui::Ui, st: &mut AppState) {
     .on_hover_text(tr("The order number (else the file name) as a barcode, so a shop system or a phone can find the order. Code 39 holds capital letters, digits and - . $ / + % only."));
     ui.checkbox(&mut p.order_in_names, tr("Order number before the file names"))
         .on_hover_text(tr(
-            "For a design with an order number (Design > Order Details), for example \"A-1042 rose.dst\".",
+            "For a design with an order number (Output > Order Details), for example \"A-1042 rose.dst\".",
         ));
     ui.checkbox(&mut p.color_files, tr("Thread color files (INF, EDR, COL)"))
         .on_hover_text(tr(
@@ -1099,9 +1099,8 @@ fn profile_ui(ui: &mut egui::Ui, st: &mut AppState) {
     });
     ui.horizontal(|ui| {
         ui.label(tr("Paper"));
-        for paper in Paper::ALL {
-            ui.selectable_value(&mut p.paper, paper, tr(paper.label()));
-        }
+        let all = Paper::ALL.map(|x| (x, tr(x.label()), ""));
+        crate::kit::choice(ui, &mut p.paper, &all);
     });
     st.set_settings(crate::workspace::Settings {
         output: p,
@@ -1113,10 +1112,9 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
     let Some(mut dlg) = st.output.clone() else { return };
     let mut open = true;
     let mut run = false;
-    egui::Window::new(tr("Output Design"))
+    crate::kit::Window::new(tr("Output Design"))
         .id(egui::Id::new("Output Design"))
         .open(&mut open)
-        .collapsible(false)
         .resizable(false)
         .fit_screen(ctx)
         .show(ctx, |ui| {
@@ -1161,7 +1159,7 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
                     st.preview = Some(Preview::default());
                 }
                 let ok = report.errors.is_empty() && !dlg.name.trim().is_empty() && (!other || dlg.replace);
-                if ui.add_enabled(ok, egui::Button::new(tr("Output"))).clicked() {
+                if crate::kit::main_button(ui, ok, tr("Output")).clicked() {
                     run = true;
                 }
             });
@@ -1190,15 +1188,21 @@ fn preview_window(ctx: &egui::Context, st: &mut AppState) {
     let pages = st.preview_pages(pv.approval);
     pv.page = pv.page.min(pages.len().saturating_sub(1));
     let mut open = true;
-    egui::Window::new(tr("Print Preview"))
+    crate::kit::Window::new(tr("Print Preview"))
         .id(egui::Id::new("Print Preview"))
         .open(&mut open)
         .default_size([620.0, 760.0])
         .fit_screen(ctx)
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut pv.approval, false, tr("Production worksheet"));
-                ui.selectable_value(&mut pv.approval, true, tr("Approval sheet"));
+                crate::kit::choice(
+                    ui,
+                    &mut pv.approval,
+                    &[
+                        (false, tr("Production worksheet"), ""),
+                        (true, tr("Approval sheet"), ""),
+                    ],
+                );
                 ui.separator();
                 if ui
                     .add_enabled(pv.page > 0, egui::Button::new("◀"))

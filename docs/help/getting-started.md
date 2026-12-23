@@ -135,7 +135,7 @@ that you do not need for these tasks.
    most commercial machines).
 2. Select your hoop on the **Design** tab. The canvas shows the hoop. The
    top of the canvas is the back of the machine.
-3. If you know the fabric, click **Design > Fabric**. The fabric changes
+3. If you know the fabric, click **Hoop > Fabric**. The fabric changes
    the density, the underlay and the pull compensation of the objects.
 
 See [Machines and hoops](machines-and-hoops) and [Fabrics, styles and

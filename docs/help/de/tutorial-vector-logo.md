@@ -17,9 +17,9 @@ Eine Vektordatei hat Formen, keine Pixel: SVG, PDF, AI, EPS, EMF oder WMF.
 Es gibt drei Wege, eine Vektordatei in das Programm zu bringen:
 
 - **Datei > Öffnen** öffnet eine SVG-Datei als neues Design.
-- **Grafik > Importieren > Grafik importieren** erstellt sofort Objekte mit
+- **Datei > Grafik importieren (SVG)** erstellt sofort Objekte mit
   Stichen: Füllungen, Satins und Umrisse.
-- **Grafik > Importieren > Als Vektoren importieren** fügt die Formen als
+- **Datei > Grafik als Vektoren importieren (SVG)** fügt die Formen als
   Vektorgrafik ohne Stiche hinzu. Bereinigen Sie zuerst die Formen, und
   wandeln Sie sie dann um. Diese Anleitung macht es so.
 
@@ -37,12 +37,12 @@ gestickt. Verschmelzen Sie sie zu einer Form.
 
 1. Ziehen Sie einen Rahmen um die Wolke. Die vier Formen der Wolke sind
    ausgewählt, nicht die Sonne.
-2. Klicken Sie auf **Grafik > Formen > Verschmelzen**. Die Wolke ist eine
+2. Klicken Sie auf **Grafik > Formen kombinieren > Verschmelzen**. Die Wolke ist eine
    Form.
 
 ![Die Wolke, zu einer Form verschmolzen](vector-welded)
 
-Die anderen Befehle von **Grafik > Formen** schneiden Formen: **Vorne
+Die anderen Befehle von **Grafik > Formen kombinieren** schneiden Formen: **Vorne
 minus hinten** schneidet die vordere Form aus der Form dahinter, und
 **Schnittmenge** behält, wo sich die Formen überlappen.
 
@@ -54,8 +54,8 @@ minus hinten** schneidet die vordere Form aus der Form dahinter, und
    erstellt Satinsäulen aus schmalen Formen, und **Zu Umriss** erstellt
    Steppstiche um die Formen.)
 3. Ziehen Sie einen Rahmen um die Wolke, um sie auszuwählen.
-4. Klicken Sie auf **Grafik > Ränder und Konturen > Rand hinzufügen**, dann
-   auf **Umrisse hinzufügen**. Die Wolke hat einen Satinrand.
+4. Klicken Sie auf **Grafik > Ränder und Konturen > Rand**, dann
+   auf **Rand hinzufügen**. Die Wolke hat einen Satinrand.
 5. Klicken Sie auf **Ansicht > Zeigen > Garnansicht**, und wählen Sie
    **Garnansicht** in ihrem Menü.
 

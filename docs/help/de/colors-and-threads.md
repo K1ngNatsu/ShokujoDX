@@ -75,7 +75,7 @@ Exportieren und Design ausgeben schreiben die aktuelle Farbvariante.
 **Farbe > Stofffarbe** legt den **Hintergrund** fest: die Farbe des Stoffs
 im Rahmen. Die Arbeitsfläche, die Garnansicht und die Bilder zeigen den
 Stoff in dieser Farbe. **Kein Hintergrund** entfernt sie. Die 3D-Garnansicht
-zeigt die Oberfläche des Stoffs des Designs (Design > Stoff) in der Farbe.
+zeigt die Oberfläche des Stoffs des Designs (Rahmen > Stoff) in der Farbe.
 **Zweite Farbe** (im Bereich Garne, unter **Hintergrund**) gibt dem Stoff
 zwei Farben: die hellen Fäden eines Denims oder die zweite Faser eines
 Melange-Stoffs. **Keine** gibt ihm wieder eine Farbe. **Ansicht > Stoff**
@@ -94,7 +94,7 @@ sie als neues Garn hinzu.
 
 Die **Designinfo** zeigt den Oberfaden jeder Farbe und den Unterfaden des
 Designs. Das Arbeitsblatt zeigt sie auch. Die Zahlen sind eine Schätzung
-aus den Stichen und der Dicke des Stoffs des Designs (Design > Stoff). Die
+aus den Stichen und der Dicke des Stoffs des Designs (Rahmen > Stoff). Die
 Spannung, das Garn und der Stoff ändern sie.
 
 Um die Kosten des Garns zu sehen, legen Sie in den **Optionen** die Länge

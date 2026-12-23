@@ -40,12 +40,12 @@ el primer color del archivo es el negro.
 3. Mire la lista. Una parte que el programa no reconoce se queda como
    puntadas. Desmarque una parte para conservar sus puntadas tal como
    están.
-4. Haga clic en **Aceptar**. Los objetos sustituyen a los objetos de
+4. Haga clic en **Crear objetos**. Los objetos sustituyen a los objetos de
    puntadas, en un solo paso de deshacer. La línea de estado dice lo que
    creó el programa: 3 objetos, cada uno con un tipo de puntada.
 
 Si el cliente también envió el arte (SVG, PDF, AI, EPS, EMF o WMF), haga
-clic en **Contornos…** antes de **Aceptar**: los objetos reciben las
+clic en **Contornos…** antes de **Crear objetos**: los objetos reciben las
 formas del arte, que son más exactas que las formas a partir de las
 puntadas.
 
@@ -61,7 +61,7 @@ puntadas.
 
 ## Escribir el archivo de nuevo
 
-Haga clic en **Diseño > Producción > Exportar** y después en
+Haga clic en **Producción > Archivo de máquina > Exportar** y después en
 **Exportar…**, y seleccione el formato de la máquina del cliente. Guarde
 también el proyecto (**Guardar**): conserva los objetos, así que puede
 cambiar el diseño otra vez más tarde.

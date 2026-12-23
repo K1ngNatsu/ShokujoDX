@@ -299,6 +299,12 @@ impl AppState {
 
     pub fn set_thread(&mut self, thread: emb_model::ThreadId) {
         let ids = self.selected();
+        // The thread that the objects have already: no change (no undo step,
+        // and the design stays saved).
+        let d = self.doc.design();
+        if ids.iter().filter_map(|id| d.object(*id)).all(|o| o.thread == thread) {
+            return;
+        }
         self.doc.edit(tr("Change thread"), |d| {
             for id in &ids {
                 if let Some(o) = d.object_mut(*id) {
@@ -362,7 +368,7 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
         egui::RichText::new(if n == 1 {
             tr("1 object").to_string()
         } else {
-            crate::i18n::fill("{} objects", &[&n])
+            crate::kit::count(n, "1 object", "{} objects")
         })
         .weak(),
     );

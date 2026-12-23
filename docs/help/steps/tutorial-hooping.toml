@@ -13,8 +13,8 @@ expect = { objects = 5, size = [380.0, 60.0] }
 # Make the hoopings.
 [[step]]
 item = ["Make the hoopings", 1]
-command = "Hooping > Hooping > Hooping Mode"
-expect = { on = "Hooping > Hooping > Hooping Mode", hoopings = 2, shows = "Registration marks" }
+command = "Hoop > Hooping > Hooping Mode"
+expect = { on = "Hoop > Hooping > Hooping Mode", hoopings = 2, shows = "Registration marks" }
 
 [[step]]
 picture = "hooping-layout"
@@ -23,7 +23,7 @@ around = [[-250.0, -125.0], [250.0, 125.0]]
 # Check the hoopings.
 [[step]]
 item = ["Check the hoopings", 1]
-command = "Hooping > Output > Preview Hoopings"
+command = "Hoop > Hooping > Preview Hoopings"
 expect = { window = "Preview Hoopings" }
 
 [[step]]
@@ -32,12 +32,12 @@ area = "windows"
 
 [[step]]
 item = ["Check the hoopings", 2]
-command = "Hooping > Output > Preview Hoopings"
+command = "Hoop > Hooping > Preview Hoopings"
 
 # Write the files.
 [[step]]
 item = ["Write the files", 0]
-command = "Hooping > Output > Output Hoopings"
+command = "Hoop > Hooping > Output Hoopings"
 check_only = true
 
 # A part of the lesson that you only read (no step of the test).

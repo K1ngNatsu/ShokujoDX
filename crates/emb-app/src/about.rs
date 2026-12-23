@@ -43,11 +43,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         return;
     }
     let mut open = true;
-    egui::Window::new(tr("About"))
+    crate::kit::Window::new(tr("About"))
         .id(egui::Id::new("About"))
         .open(&mut open)
         .resizable(false)
-        .collapsible(false)
         .fit_screen(ctx)
         .show(ctx, |ui| {
             ui.heading(tr("ShokujoDX"));

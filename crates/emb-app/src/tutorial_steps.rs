@@ -6,7 +6,7 @@
 //!   and the pictures of the topic. [`Runner`] does them in the whole
 //!   program (the ribbon, the windows, the canvas) with no screen, with the
 //!   studio of `pictures.rs`. A step names a command by its place in
-//!   English (`Digitize > Shapes > Ellipse`) and a button by its English
+//!   English (`Digitize > Basic Shapes > Ellipse`) and a button by its English
 //!   text; the runner finds them in the language of the run.
 //! - `each_lesson_follows_its_steps` starts the lesson of each tutorial
 //!   (`lesson.rs`, ADR 0177) and does the steps: the lesson marks the
@@ -37,7 +37,7 @@ use crate::i18n::tr;
 use crate::manipulate::ViewMap;
 use crate::pictures::{Picture, Studio, base};
 use crate::ribbon::{RibbonTab, SelInfo, button_rect};
-use crate::steps::{Expect, Node, Screen, Step, TEXT_FIELDS, command_at, nodes_of};
+use crate::steps::{Expect, Node, Screen, Step, TEXT_FIELDS, command_at, file_command_at, nodes_of};
 
 /// The languages of the help.
 const LANGUAGES: [&str; 4] = ["en", "de", "es", "ja"];
@@ -361,6 +361,17 @@ impl Runner {
         if let Some(place) = &s.command {
             let english: Vec<&str> = place.split(" > ").collect();
             let here: Vec<&str> = english.iter().map(|p| tr(p)).collect();
+            if let Some((_, group, item)) = file_command_at(&here) {
+                let file = button_rect("File", false).ok_or("no File button")?;
+                self.click_at(file.center(), Modifiers::NONE);
+                let at = button_rect(&format!("File > {group}"), true).ok_or(format!("no group \"{group}\""))?;
+                self.frame(vec![Event::PointerMoved(at.center())]);
+                self.settle();
+                let node = self.screen().in_window(item);
+                let node = node.ok_or_else(|| format!("no \"{item}\" in the File menu"))?;
+                self.click_at(node.rect.center(), Modifiers::NONE);
+                return Ok(());
+            }
             let (cmd, tab, panel) = command_at(&here)?;
             if english.len() > 1 {
                 self.click_tab(tab.label())?;
@@ -762,7 +773,7 @@ fn run_lesson(id: &str, text: &str, lang: &str) -> Result<(), String> {
         if user && s.check_only {
             let place = s.command.as_deref().unwrap_or_default();
             let here: Vec<&str> = place.split(" > ").map(tr).collect();
-            let (cmd, _, _) = command_at(&here).map_err(err)?;
+            let cmd = crate::steps::any_command_at(&here).map_err(err)?;
             if let Some(l) = &mut r.app.state().lesson {
                 l.ran(cmd);
             }
@@ -958,10 +969,10 @@ mod tests {
     /// name of a command makes the test of its tutorial fail.
     #[test]
     fn a_step_with_a_wrong_place_fails() {
-        let good = "[[step]]\nopen = \"first-steps\"\n[[step]]\ncommand = \"Digitize > Shapes > Ellipse\"\nexpect = { on = \"Digitize > Shapes > Ellipse\" }\n";
+        let good = "[[step]]\nopen = \"first-steps\"\n[[step]]\ncommand = \"Digitize > Basic Shapes > Ellipse\"\nexpect = { on = \"Digitize > Basic Shapes > Ellipse\" }\n";
         run("good", good, "en", false).unwrap();
         for wrong in [
-            "Digitize > Shapes > Oval",
+            "Digitize > Basic Shapes > Oval",
             "Digitize > Fills > Ellipse",
             "Draw > Shapes > Ellipse",
         ] {
@@ -1061,8 +1072,11 @@ mod tests {
 
     #[test]
     fn bold_places_are_found_over_two_lines() {
-        let body = "Click **Digitize > Shapes\n   > Ellipse**, then **Esc** and **Design >\nFabric**.";
-        assert_eq!(bold_places(body), ["Digitize > Shapes > Ellipse", "Design > Fabric"]);
+        let body = "Click **Digitize > Basic Shapes\n   > Ellipse**, then **Esc** and **Hoop >\nFabric**.";
+        assert_eq!(
+            bold_places(body),
+            ["Digitize > Basic Shapes > Ellipse", "Hoop > Fabric"]
+        );
     }
 
     /// Writes the pictures of the tutorials to `docs/help/pictures` (the

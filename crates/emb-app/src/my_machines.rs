@@ -216,7 +216,7 @@ impl AppState {
         }
         let Some(p) = user_machines_path() else { return };
         let body = toml::to_string(&self.user_machines).unwrap_or_default();
-        let text = format!("# My machines (Design > My Machines).\n\n{body}");
+        let text = format!("# My machines (Hoop > My Machines).\n\n{body}");
         let r = p
             .parent()
             .map_or(Ok(()), std::fs::create_dir_all)
@@ -237,7 +237,7 @@ impl AppState {
         };
         let body = toml::to_string(&share).ok()?;
         Some(format!(
-            "# A ShokujoDX machine (Design > My Machines > Import).\n\n{body}"
+            "# A ShokujoDX machine (Hoop > My Machines > Import).\n\n{body}"
         ))
     }
 
@@ -295,7 +295,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut export: Option<String> = None;
     let mut import = false;
     crate::dock::docked(
-        egui::Window::new(tr("My Machines")).id(egui::Id::new("My Machines")),
+        crate::kit::Window::new(tr("My Machines")).id(egui::Id::new("My Machines")),
         ctx,
         egui::Id::new("My Machines"),
         st.canvas_rect,
@@ -305,7 +305,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     .default_width(520.0)
     .show(ctx, |ui| {
         ui.label(tr(
-            "Add your own machine when it is not in the list: its file formats, hoops, needles and speed. It shows in the machine list of Design > Machine and Hoop.",
+            "Add your own machine when it is not in the list: its file formats, hoops, needles and speed. It shows in the machine list of Hoop > Machine and Hoop.",
         ));
         ui.add_space(4.0);
         if st.user_machines.machines.is_empty() {
@@ -479,14 +479,14 @@ fn machine_form(ui: &mut egui::Ui, st: &mut AppState) {
                 }
             }
         });
-    ui.weak(tr("A hoop that is not in the list: add it in Design > My Hoops first."));
+    ui.weak(tr("A hoop that is not in the list: add it in Hoop > My Hoops first."));
     if let Some(e) = &st.machine_window.error {
         ui.colored_label(ui.visuals().error_fg_color, e);
     }
     let (mut save, mut cancel) = (false, false);
     ui.horizontal(|ui| {
-        save = ui.button(tr("Save")).clicked();
-        cancel = ui.button(tr("Cancel")).clicked();
+        save = crate::kit::main_button(ui, true, tr("Save")).clicked();
+        cancel = crate::kit::button(ui, tr("Cancel")).clicked();
     });
     if cancel {
         st.machine_window.form = None;
@@ -497,7 +497,7 @@ fn machine_form(ui: &mut egui::Ui, st: &mut AppState) {
             Ok(id) => {
                 st.machine_window.form = None;
                 st.machine_window.error = None;
-                st.message = fill("Machine {} saved. Pick it in Design > Machine and Hoop.", &[&m.name]);
+                st.message = fill("Machine {} saved. Pick it in Hoop > Machine and Hoop.", &[&m.name]);
                 // The first-start step shows the new machine.
                 if let Some(step) = &mut st.ask_machine {
                     step.machine = id;

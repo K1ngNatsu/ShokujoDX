@@ -44,7 +44,7 @@ iniciar un segundo programa, inícielo con `--new-window`.
 
 ## Exportar un archivo de máquina
 
-**Diseño > Exportar** (Ctrl+E, o Archivo > Exportar archivo de máquina)
+**Producción > Exportar** (Ctrl+E, o Archivo > Exportar archivo de máquina)
 escribe las puntadas para la máquina. La ventana muestra el **Formato**
 (el formato de la máquina es el predeterminado), el bastidor, el tamaño,
 las puntadas, colores, cortes y paradas, la combinación de colores y el
@@ -65,7 +65,7 @@ tiempo de bordado.
 
 ## Enviar a USB
 
-- **Diseño > Enviar a USB** escribe el diseño en el formato de la máquina
+- **Producción > Enviar a USB** escribe el diseño en el formato de la máquina
   en la memoria USB de la máquina, y lo vuelve a leer para comprobarlo. La
   primera vez, elija la memoria y la carpeta.
 - **Enviar a…** elige otra vez la memoria y la carpeta. El programa las
@@ -73,13 +73,13 @@ tiempo de bordado.
 
 ## Enviar por correo
 
-**Diseño > Enviar por correo** pone el archivo de máquina, el proyecto y
+**Producción > Enviar por correo** pone el archivo de máquina, el proyecto y
 una imagen en un archivo zip junto al diseño, y abre el programa de
 correo. Adjunte el archivo zip al mensaje.
 
 ## Producir diseño
 
-**Diseño > Producir diseño** crea todos los archivos de producción en un
+**Producción > Producir diseño** crea todos los archivos de producción en un
 paso, en una carpeta:
 
 - los **Archivos de máquina** (uno o más formatos) y el archivo de
@@ -100,7 +100,7 @@ Vea [Tutorial: salida para la producción](tutorial-output).
 
 ## La hoja de trabajo y la hoja de aprobación
 
-**Diseño > Vista previa de impresión** muestra la **Hoja de trabajo de
+**Producción > Vista previa de impresión** muestra la **Hoja de trabajo de
 producción** y la **Hoja de aprobación**, página por página. **Notas para
 las hojas de trabajo** añade texto, por ejemplo el trabajo, el cliente, la
 tela y la aguja. **Guardar PDF** escribe las hojas; para imprimir,
@@ -111,7 +111,7 @@ bastidor y el lugar del diseño, cada color y parada, la tela, la
 entretela y el recubrimiento, una imagen, y el orden de trabajo de los
 strass.
 
-Si el diseño tiene un producto (**Diseño > Producto**), la hoja de
+Si el diseño tiene un producto (**Producción > Producto**), la hoja de
 aprobación tiene una segunda página con el diseño en el producto: un
 lado, o la delantera sobre la espalda si **Ambos lados en la imagen**
 está activo. Para hacer la hoja de aprobación sin la página del
@@ -119,20 +119,20 @@ producto, desactive **Con el producto** en la salida del diseño.
 
 ## Producción por lotes
 
-**Diseño > Producción por lotes** crea los archivos de Producir diseño
+**Producción > Producción por lotes** crea los archivos de Producir diseño
 para muchos archivos de proyecto y de máquina a la vez. La biblioteca de
 diseños también puede producir los diseños seleccionados.
 
 ## Otros archivos
 
-- **Diseño > Exportar SVG**: la imagen del diseño como SVG, las puntadas
+- **Producción > Exportar SVG**: la imagen del diseño como SVG, las puntadas
   como líneas en los colores de hilo, a tamaño real.
-- **Arte > Exportar contornos**: las formas como trazados SVG o EMF.
+- **Producción > Exportar contornos**: las formas como trazados SVG o EMF.
 - **Digitalizar > Archivo de plóter**: las líneas de corte de las piezas
   de aplique (SVG, DXF).
 - **Especial > Plantilla**: la plantilla de strass (SVG, DXF, PDF).
 - **Especial > Gráfico**: el gráfico de punto de cruz (PDF).
-- **Diseño > Plantilla del bastidor**: el campo del bastidor a tamaño real
+- **Bastidor > Plantilla del bastidor**: el campo del bastidor a tamaño real
   (PDF).
 
 ## Imágenes en el administrador de archivos

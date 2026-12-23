@@ -18,7 +18,7 @@ expect = { selected = 4 }
 
 [[step]]
 item = ["Weld the cloud", 2]
-command = "Artwork > Shaping > Weld"
+command = "Artwork > Combine Shapes > Weld"
 expect = { objects = 2 }
 
 [[step]]
@@ -47,11 +47,11 @@ expect = { selected = 1 }
 
 [[step]]
 item = ["Convert to stitches", 4]
-command = "Artwork > Borders and Offsets > Add Border"
-expect = { window = "Offsets" }
+command = "Artwork > Borders and Offsets > Border"
+expect = { window = "Border" }
 
 [[step]]
-button = "Add outlines"
+button = "Add Border"
 expect = { objects = 3 }
 
 [[step]]

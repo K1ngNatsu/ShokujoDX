@@ -6,7 +6,7 @@ keywords: thread stock, inventory, spools, threads in stock, buy, order thread, 
 ---
 # Thread stock
 
-**Design > Thread Stock** keeps the threads that you have. The program
+**Output > Thread Stock** keeps the threads that you have. The program
 can then match colors with only these threads, change the threads of a
 design to the nearest threads in stock, and list the threads to buy for
 an order.
@@ -52,7 +52,7 @@ nearest thread in stock. Undo takes back all the changes in one step.
 
 ## Threads to buy
 
-For the quantity of the order (**Design > Order Details**), the program
+For the quantity of the order (**Output > Order Details**), the program
 compares the top thread that the order needs (from Design info) with the
 stock. A thread is on the list if it is not in stock, if the order needs
 more than you have, or if fewer spools than the lowest number are left

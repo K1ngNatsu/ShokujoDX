@@ -25,14 +25,13 @@ Envíe estos archivos con sus comentarios.
 
 Las puntadas juntan la tela. Use una entretela más fuerte (una recortable
 para tejidos de punto) y coloque la tela tensa en el bastidor. Defina la
-tela correcta (**Diseño > Tela**). Haga el relleno menos denso, o use una
+tela correcta (**Bastidor > Tela**). Haga el relleno menos denso, o use una
 base más ligera.
 
 ## Hay huecos entre un relleno y su borde
 
 Las puntadas encogen el relleno. Aumente la **compensación de tiro**, o
-deje que el borde pase un poco sobre el relleno. **Arte > Trazado de
-borde** añade un borde que pasa bajo el filo del relleno; ponga su
+deje que el borde pase un poco sobre el relleno. **Arte > Borde** añade un borde que pasa bajo el filo del relleno; ponga su
 **Posición del borde** en **Centrado en la línea** o **Dentro de la
 línea** para cubrir más del filo. Imagen a diseño tiene un ajuste
 **Superposición** por la misma razón.
@@ -80,7 +79,7 @@ foto de una persona, **Puntada fotográfica** suele ser mejor.
 Convierta de nuevo los vectores con **A satén**, o ponga el tipo de
 puntada del relleno en **Satén**: así cada forma se borda por partes, sin
 ninguna puntada fuera de ella. Para controlar la dirección de las
-puntadas, use **Editar > Línea de dirección** en el objeto.
+puntadas, use **Puntadas > Línea de dirección** en el objeto.
 
 ## El texto pequeño no se borda bien
 
@@ -112,7 +111,7 @@ en rojo. La información del diseño lista cada lugar; haga clic en uno para
 ir a él. El límite está en **Opciones** (5 capas al principio).
 
 Aumente la densidad (más abierta). Quite las partes ocultas de los objetos
-de abajo con **Arte > Formas > Aplanar**.
+de abajo con **Arte > Combinar formas > Aplanar**.
 
 ## El hilo se rompe o hace bucles bajo la tela
 
@@ -137,14 +136,14 @@ de abajo con **Arte > Formas > Aplanar**.
 
 La máquina pone el diseño donde dice su archivo, a partir del centro del
 bastidor. **Organizar > Centrar en el bastidor** mueve la selección al
-centro del bastidor. Use **Diseño > Plantilla del bastidor** para marcar
+centro del bastidor. Use **Bastidor > Plantilla del bastidor** para marcar
 el lugar en la tela. **Opciones de bastidor > Inicio y fin automáticos**
 define adónde va primero la aguja.
 
 ## El diseño es más grande que mi bastidor
 
 **Bastidor automático** selecciona un bastidor más grande si la máquina
-tiene uno. **Diseño > Girar diseño** gira el diseño 90°, y **Girar el
+tiene uno. **Bastidor > Girar diseño** gira el diseño 90°, y **Girar el
 bastidor** gira el bastidor. O borde el diseño por partes: vea [Diseños
 más grandes que el bastidor](hooping).
 

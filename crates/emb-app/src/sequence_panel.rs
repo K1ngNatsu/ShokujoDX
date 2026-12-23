@@ -415,7 +415,7 @@ fn block_header(ui: &mut egui::Ui, st: &mut AppState, design: &Design, rect: Rec
         FontId::proportional(13.0),
         text_color,
     );
-    let mut right = crate::i18n::fill("{} obj", &[&ids.len()]);
+    let mut right = crate::kit::count(ids.len(), "1 object", "{} objects");
     if !same_thread.is_empty() {
         right = format!("↻ {right}");
     }

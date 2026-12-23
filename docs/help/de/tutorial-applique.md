@@ -55,7 +55,7 @@ der 3D-Ansicht fest (Köper, wenn Sie sie nicht festlegen).
    **Garnansicht** in ihrem Menü.
 3. Klicken Sie auf **Ansicht > Stichcursor > Stich-Player**, und spielen
    Sie das Sticken ab. Achten Sie auf die zwei Stopps.
-4. Das Arbeitsblatt (**Design > Ausgabe > Druckvorschau**) listet jeden
+4. Das Arbeitsblatt (**Ausgabe > Drucken > Druckvorschau**) listet jeden
    Stopp auf.
 
 ![Das Applikationsherz mit seinem Stoff](applique-heart)

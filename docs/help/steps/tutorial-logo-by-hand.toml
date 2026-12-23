@@ -22,7 +22,7 @@ thread = "Green"
 
 [[step]]
 item = ["The leaf: a fill with a hole", 2]
-command = "Digitize > Fills > Complex Fill"
+command = "Digitize > Fills > Fill with Holes"
 
 [[step]]
 item = ["The leaf: a fill with a hole", 3]
@@ -133,5 +133,5 @@ expect = { objects = 3, colors = 3, warnings = 0 }
 # A picture of your own.
 [[step]]
 item = ["Your own logo", 0]
-command = "Artwork > Import > Backdrop Picture"
+command = "Artwork > Import > Import"
 check_only = true

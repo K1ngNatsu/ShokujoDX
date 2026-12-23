@@ -6,9 +6,9 @@ keywords: order details, customer, order number, sizes, placement, due date, bar
 ---
 # Orders, quotes and run times
 
-**Design > Order Details** keeps the order of the design: the customer,
+**Output > Order Details** keeps the order of the design: the customer,
 the order number, the garment, the sizes, the placement and the due date.
-**Design > Quote** gives the price of the order from your price lists, and
+**Output > Quote** gives the price of the order from your price lists, and
 the time to sew it on your machine. It also makes a quote sheet for the
 customer.
 
@@ -16,7 +16,7 @@ customer.
 
 - **Order number**, **Customer**, **Garment** and **Garment color**.
 - **Placement**: type it, or choose a place from the menu (the places of
-  the products, Design > Product).
+  the products, Output > Product).
 - **Due date**: as `YYYY-MM-DD`. **Today** puts the date of today.
 - **Sizes**: **Add a Size** for each size and its pieces, or **Add Usual
   Sizes** (XS to XXL). With no sizes, set the **Quantity**.
@@ -79,7 +79,7 @@ for you: it is not on the quote sheet.
 ## Run time
 
 The run time is the time to sew the whole order. It uses the times of
-**Design > Machine Settings**:
+**Hoop > Machine Settings**:
 
 - **Heads**: the pieces that the machine sews at a time. One cycle sews
   one piece on each head.

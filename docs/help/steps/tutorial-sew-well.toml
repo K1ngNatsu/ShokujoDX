@@ -13,7 +13,7 @@ expect = { objects = 3, warnings = 1 }
 # The fabric.
 [[step]]
 item = ["Tell the program the fabric", 1]
-command = "Design > Fabric and Styles > Fabric"
+command = "Hoop > Fabric and Styles > Fabric"
 expect = { window = "Fabric" }
 
 [[step]]
@@ -29,7 +29,7 @@ area = "windows"
 
 [[step]]
 item = ["Tell the program the fabric", 3]
-button = "Apply"
+button = "Use This Fabric"
 expect = { fabric = "knit", warnings = 1 }
 
 # The density of the leaf.

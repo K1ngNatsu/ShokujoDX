@@ -98,10 +98,9 @@ impl AppState {
             Cmd::Shape(emb_model::ShapeOp::Combine) => s.vectors >= 2 || s.appliques >= 2,
             Cmd::Shape(emb_model::ShapeOp::Flatten) => s.shapes + s.letterings >= 2,
             Cmd::Shape(_) => s.shapes >= 2,
-            Cmd::Offsets | Cmd::AddBorder | Cmd::Arrangements | Cmd::Quilting | Cmd::Cutwork => true,
+            Cmd::Offsets | Cmd::Arrangements | Cmd::Quilting | Cmd::Cutwork => true,
             Cmd::RemoveOverlaps => s.shapes + s.letterings > 0,
             Cmd::MirrorMerge(..) | Cmd::Reflect => s.n > 0,
-            Cmd::BorderTrace => true,
             Cmd::PictureTools | Cmd::EditPictureOutside => d.backdrop.is_some(),
             Cmd::SendByEmail => !d.objects().is_empty(),
             Cmd::NewView => self.views.iter().filter(|v| v.is_some()).count() < crate::views::MAX_VIEWS,
@@ -227,6 +226,98 @@ impl AppState {
                 .any(|o| matches!(o.kind, emb_model::ObjectKind::Applique { .. })),
             _ => true,
         }
+    }
+
+    /// What to do first, for a command that cannot run now: the tooltip of
+    /// its gray button says it (ADR 0253). `None` if it can run.
+    pub fn why_not(&self, cmd: Cmd, s: &SelInfo) -> Option<&'static str> {
+        if self.can(cmd, s) {
+            return None;
+        }
+        let d = self.doc.design();
+        Some(match cmd {
+            Cmd::Undo => tr("There is no change to undo."),
+            Cmd::Redo => tr("There is no change to do again."),
+            Cmd::Paste | Cmd::PasteSpecial => tr("Copy an object first."),
+            Cmd::PasteAfter if s.n > 0 => tr("Copy an object first."),
+            Cmd::Tool(Tool::CropRect | Tool::CropEllipse | Tool::CropPolygon | Tool::ClickStitch)
+            | Cmd::PictureTools
+            | Cmd::EditPictureOutside
+            | Cmd::TracePicture
+            | Cmd::ClickAs(_) => tr("Import a picture first."),
+            Cmd::Tool(Tool::AddHole) => tr("Select one fill first."),
+            Cmd::Tool(Tool::StitchAngle | Tool::DirectionLine) => tr("Select one fill or satin first."),
+            Cmd::StartSketch => tr("Finish the open sketch first."),
+            Cmd::Sketch(_) => tr("Start or open a sketch first."),
+            Cmd::CloseShape(_) => tr("Select an open line first."),
+            Cmd::Reverse => tr("Select a line or a column first."),
+            Cmd::SwapSides => tr("Select a satin column first."),
+            Cmd::ToSingleStones => tr("Select a rhinestone run or fill first."),
+            Cmd::SelectAtCursor | Cmd::CenterAtCursor | Cmd::SplitAtNeedle => tr("Turn the stitch cursor on first."),
+            Cmd::RemoveHoles | Cmd::FillHoles => tr("Select a fill with holes first."),
+            Cmd::ContinueLine => tr("Select one line first."),
+            Cmd::Convert(_) if self.convert_job.is_some() => tr("Wait: a conversion is not ready yet."),
+            Cmd::Convert(emb_model::ConvertTo::Fill) => tr("Select a line, a satin or vector artwork first."),
+            Cmd::Convert(emb_model::ConvertTo::Satin) => tr("Select a fill or vector artwork first."),
+            Cmd::Convert(emb_model::ConvertTo::Outline) => tr("Select a fill, a satin or vector artwork first."),
+            Cmd::Shape(_) => tr("Select two shapes that overlap first."),
+            Cmd::RemoveOverlaps | Cmd::ConvertToCross | Cmd::ToStonesFill | Cmd::ToStonesCenter => {
+                tr("Select a shape first.")
+            }
+            Cmd::OtherDesign => tr("Open a second design first."),
+            Cmd::NewView => tr("Close a view first: no more views can open."),
+            Cmd::Unlink => tr("Select a linked object first."),
+            Cmd::ToVector => tr("Select an object with stitches first."),
+            Cmd::VectorToSketch => tr("Select vector artwork first."),
+            Cmd::RecognizeOutlines | Cmd::RecognizeObjects => tr("Select the stitches of a machine file first."),
+            Cmd::FlorentineGuide => tr("Select one fill and one line first."),
+            Cmd::SplitLines | Cmd::GuideLines => tr("Select one fill and one or more lines first."),
+            Cmd::RippleGuide => tr("Select two lines first."),
+            Cmd::Redwork | Cmd::Branching => tr("Select lines first."),
+            Cmd::FixStitches => tr("Open or import a machine file first."),
+            Cmd::LetteringFromShapes | Cmd::MakeLettersAgain if self.shapes_job.is_some() => {
+                tr("Wait: the letters are not ready yet.")
+            }
+            Cmd::LetteringFromShapes => tr("Select the shapes of letters first."),
+            Cmd::MakeLettersAgain => tr("Select lettering that was made from shapes first."),
+            Cmd::LetteringOnLine => tr("Select lettering or a line first."),
+            Cmd::QuickSimplify | Cmd::Simplify | Cmd::Envelope => tr("Select a shape or a line first."),
+            Cmd::CloseGaps => tr("Select lines first."),
+            Cmd::CleanUp => tr("Select a shape or a line first."),
+            Cmd::RepeatLast => tr("There is no command to repeat now."),
+            Cmd::Align(_) | Cmd::SameSize(..) | Cmd::Group | Cmd::ClosestJoin | Cmd::ClickOrder | Cmd::Join => {
+                tr("Select two or more objects first.")
+            }
+            Cmd::OptimizeOrder | Cmd::CapOrder => tr("The design needs two or more objects."),
+            Cmd::TestSwatches => tr("Select a fill, a satin, a line or lettering first."),
+            Cmd::Puff => tr("Select a satin or lettering first."),
+            Cmd::Space(_) => tr("Select three or more objects first."),
+            Cmd::UnlockAll => tr("No object is locked."),
+            Cmd::ShowAll => tr("All objects show now."),
+            Cmd::RemoveGuides => tr("There are no guides."),
+            Cmd::DeleteColorway => tr("Add a second colorway first."),
+            Cmd::CycleColors => tr("The design needs two or more colors."),
+            Cmd::CornerRadius | Cmd::HoleFromOutline => tr("Select one fill first."),
+            Cmd::PreviousView => tr("There is no earlier view."),
+            Cmd::ConvertToApplique => tr("Select a fill or vector artwork first."),
+            Cmd::StoneTemplate | Cmd::TemplateMarks => tr("Add rhinestones first."),
+            Cmd::CrossChart => tr("Add cross stitch first."),
+            Cmd::SaveDecoration | Cmd::Turntable | Cmd::TurnProduct => tr("Choose a product that can turn first."),
+            Cmd::MakeRepeats if d.repeat.is_none() => tr("Set the repeats first."),
+            Cmd::AutoLayout if !d.objects().is_empty() => tr("Choose a hoop first."),
+            Cmd::AddHooping | Cmd::DrawSplit | Cmd::ClearHoopings | Cmd::PreviewHoopings | Cmd::OutputHoopings => {
+                tr("Turn Hooping Mode or Auto Layout on first.")
+            }
+            Cmd::DeleteHooping | Cmd::TurnHooping => tr("Click a hooping on the canvas first."),
+            Cmd::DeleteSplit => tr("Draw a split line first."),
+            Cmd::TurnHoopLeft | Cmd::TurnHoopRight | Cmd::HoopTemplate => tr("Choose a hoop first."),
+            Cmd::CombineApplique => tr("Select two or more appliqué objects first."),
+            Cmd::AppliqueFromSelection => tr("Select a shape or a column first."),
+            Cmd::BackToOriginal => tr("Select an appliqué that was made from a shape first."),
+            Cmd::CutterFile => tr("Add an appliqué first."),
+            _ if d.objects().is_empty() => tr("The design is empty: draw or import something first."),
+            _ => tr("Select an object first."),
+        })
     }
 
     /// Returns `true` if the button of the command shows as on.
@@ -408,6 +499,7 @@ impl AppState {
             Cmd::Undo => self.undo(),
             Cmd::Redo => self.redo(),
             Cmd::Export => self.open_export(),
+            Cmd::Import => self.import_any_dialog(),
             Cmd::ImportSvg => self.import_artwork_dialog(ArtworkImport::Objects),
             Cmd::ImportSvgLines => self.import_artwork_dialog(ArtworkImport::Lines),
             Cmd::ImportSvgVectors => self.import_artwork_dialog(ArtworkImport::Vectors),
@@ -416,15 +508,6 @@ impl AppState {
             Cmd::Offsets => self.artwork.offsets = true,
             Cmd::Quilting => self.quilting.open = true,
             Cmd::Cutwork => self.cutwork.open = true,
-            Cmd::AddBorder => {
-                self.artwork.spec.make = emb_model::OffsetMake::Border {
-                    width_mm: self.artwork.border_mm,
-                    place: self.artwork.border_place,
-                };
-                self.artwork.spec.distance_mm = self.artwork.spec.distance_mm.abs().min(1.0);
-                self.artwork.spec.count = 1;
-                self.artwork.offsets = true;
-            }
             Cmd::RemoveOverlaps => self.remove_overlaps(),
             Cmd::Arrangements => self.artwork.arrangements = true,
             Cmd::MirrorMerge(h, v) => self.arrange_selection(&emb_model::Arrangement::MirrorMerge {
@@ -433,7 +516,6 @@ impl AppState {
                 gap_mm: self.artwork.mirror_gap_mm,
             }),
             Cmd::Reflect => self.start_reflect(),
-            Cmd::BorderTrace => self.artwork.trace = true,
             Cmd::PictureTools => {
                 self.selection.clear();
                 self.focus_properties = true;
@@ -477,7 +559,7 @@ impl AppState {
             }
             Cmd::Motifs => self.motifs_window.open = true,
             Cmd::Families => self.families_window.open = true,
-            Cmd::Borders => self.decor.borders = true,
+            Cmd::Borders => self.open_borders(),
             Cmd::Buttonholes => self.open_buttonholes(),
             Cmd::Blends => self.decor.blends = true,
             Cmd::SplitLines => {

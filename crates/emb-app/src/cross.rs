@@ -536,26 +536,32 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, x: &CrossS
     let mut p = x.params;
     ui.horizontal(|ui| {
         ui.label(tr("Each leg"));
-        for (n, name) in [(1, tr("Once")), (3, tr("3 times"))] {
-            ui.radio_value(&mut p.passes, n, name);
-        }
+        crate::kit::choice(ui, &mut p.passes, &[(1, tr("Once"), ""), (3, tr("3 times"), "")]);
     })
     .response
     .on_hover_text(tr("3 times: a heavier cross, for thin thread or a textured fabric."));
     ui.horizontal(|ui| {
         ui.label(tr("Order"));
-        ui.radio_value(&mut p.order, CrossOrder::Rows, tr("Rows"))
-            .on_hover_text(tr(
-                "All top legs go the same way. Travel stitches go along the cell sides.",
-            ));
-        ui.radio_value(&mut p.order, CrossOrder::Zigzag, tr("Zigzag"))
-            .on_hover_text(tr("No travel stitches, but the top leg changes from cell to cell."));
+        crate::kit::choice(
+            ui,
+            &mut p.order,
+            &[
+                (
+                    CrossOrder::Rows,
+                    tr("Rows"),
+                    tr("All top legs go the same way. Travel stitches go along the cell sides."),
+                ),
+                (
+                    CrossOrder::Zigzag,
+                    tr("Zigzag"),
+                    tr("No travel stitches, but the top leg changes from cell to cell."),
+                ),
+            ],
+        );
     });
     ui.horizontal(|ui| {
         ui.label(tr("Backstitch"));
-        for (n, name) in [(1, tr("Once")), (3, tr("3 times"))] {
-            ui.radio_value(&mut p.line_repeats, n, name);
-        }
+        crate::kit::choice(ui, &mut p.line_repeats, &[(1, tr("Once"), ""), (3, tr("3 times"), "")]);
     });
     if p != x.params {
         st.doc.edit(tr("Change cross stitch"), |d| {

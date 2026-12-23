@@ -242,19 +242,21 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let threads = st.doc.design().threads.clone();
     let selected = st.selected_fill();
     crate::dock::docked(
-        egui::Window::new(tr("Tartan and Gradient")).id(egui::Id::new("ColorFills")),
+        crate::kit::Window::new(tr("Tartan and Gradient")).id(egui::Id::new("ColorFills")),
         ctx,
         egui::Id::new("ColorFills"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .default_width(380.0)
     .show(ctx, |ui| {
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut st.color_fills.gradient, false, tr("Tartan"));
-            ui.selectable_value(&mut st.color_fills.gradient, true, tr("Gradient"));
+            crate::kit::choice(
+                ui,
+                &mut st.color_fills.gradient,
+                &[(false, tr("Tartan"), ""), (true, tr("Gradient"), "")],
+            );
         });
         if selected.as_ref().is_some_and(|(_, p)| kind_of(&p.pattern).is_some())
             && ui.button(tr("Use the settings of the selected fill")).clicked()
@@ -330,8 +332,7 @@ fn tartan_ui(ui: &mut egui::Ui, st: &mut AppState, can: bool) {
         "Codes: K black, W white, R red, DR dark red, C crimson, M maroon, O orange, Y yellow, GD gold, G green, DG dark green, LG light green, B blue, DB dark blue, LB light blue, A azure, P purple, N grey, T brown, LT tan.",
     ));
     let ok = sett.is_ok() && can;
-    if ui
-        .add_enabled(ok, egui::Button::new(tr("Make tartan")))
+    if crate::kit::main_button(ui, ok, tr("Make Tartan"))
         .on_hover_text(tr(
             "A fill for each color of the sett, with the shape of the selected fill.",
         ))
@@ -405,8 +406,7 @@ fn gradient_ui(ui: &mut egui::Ui, st: &mut AppState, threads: &[emb_model::Threa
         .filter_map(|(t, p)| t.map(|t| (t, *p / 100.0)))
         .collect();
     let ok = can && colors.len() == w.colors.len() && colors.len() >= 2;
-    if ui
-        .add_enabled(ok, egui::Button::new(tr("Make gradient")))
+    if crate::kit::main_button(ui, ok, tr("Make Gradient"))
         .on_hover_text(tr("A fill for each color, with the shape of the selected fill."))
         .on_disabled_hover_text(tr("Select one fill, and a thread for each color."))
         .clicked()

@@ -117,6 +117,10 @@ pub struct AppState {
     pub pan_raw: bool,
     pub fit_requested: bool,
     pub message: String,
+    /// The message as it shows over the canvas (ADR 0252).
+    pub toast: crate::toast::Toast,
+    /// The file that Import asks about (ADR 0253).
+    pub import_ask: Option<crate::import::ImportAsk>,
     /// The drag in progress on the canvas.
     pub drag: Option<DragOp>,
     /// Makes a new merge key for each drag.
@@ -319,7 +323,7 @@ pub struct AppState {
     pub clipart: crate::clipart::ClipartUi,
     /// The measured widths of the ribbon panels (open and folded), so the
     /// panels that do not fit fold into one button.
-    pub ribbon_widths: std::collections::HashMap<(crate::ribbon::RibbonTab, usize, bool), f32>,
+    pub ribbon_widths: std::collections::HashMap<(crate::ribbon::RibbonTab, usize, crate::ribbon::Fit), f32>,
     /// The tab of the canvas leaf that drew in this frame: `true` for the Library tab.
     pub library_drawn: Option<bool>,
     /// The Library tab.
@@ -339,7 +343,7 @@ pub struct AppState {
     pub show_hoop: bool,
     /// The user's own hoops (also in `hoops`), from their `hoops.toml`.
     pub user_hoops: HoopCatalog,
-    /// The user's own machines (Design > My Machines; ADR 0099).
+    /// The user's own machines (Hoop > My Machines; ADR 0099).
     pub user_machines: MachineCatalog,
     pub machine_window: crate::my_machines::MachineWindow,
     /// The My hoops and Hoop options windows.
@@ -978,6 +982,8 @@ impl AppState {
             cursor_mm: None,
             fit_requested: true,
             message,
+            toast: Default::default(),
+            import_ask: None,
             drag: None,
             drag_counter: 0,
             clipboard: None,
@@ -1531,6 +1537,12 @@ impl AppState {
         self.selection.set(ids[0]);
     }
 
+    /// A window that waits for an answer is open (save changes, a notice,
+    /// Export, Import): it takes the keys.
+    fn asks(&self) -> bool {
+        self.confirm.is_some() || self.notice.is_some() || self.export.is_some() || self.import_ask.is_some()
+    }
+
     pub(crate) fn handle_shortcuts(&mut self, ctx: &egui::Context) {
         // F1: the help of the button under the pointer (P10 Milestone 4).
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F1)) {
@@ -1540,6 +1552,10 @@ impl AppState {
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F6)) && crate::ribbon::focus_ribbon(ctx) {
             self.message =
                 tr("Ribbon: Tab and Shift+Tab go from button to button; Enter runs one; Esc goes back.").into();
+        }
+        // Esc closes the menu or the list that is open, and does nothing else.
+        if ctx.input(|i| i.key_pressed(Key::Escape)) && crate::ribbon::menu_is_open(ctx) {
+            return;
         }
         // Ctrl+K: Find a command (P10 Milestone 7), also from a text field.
         if ctx.input_mut(|i| i.consume_shortcut(&crate::palette::FIND_COMMAND)) {
@@ -1572,7 +1588,7 @@ impl AppState {
         }
         // A dialog that asks (save changes, a notice, Export) takes the keys,
         // also in sketch mode.
-        if self.confirm.is_some() || self.notice.is_some() || self.export.is_some() {
+        if self.asks() {
             return;
         }
         // Sketch mode takes Esc, Delete, Backspace, Enter, Ctrl+A and the
@@ -1597,7 +1613,7 @@ impl AppState {
         // consumed first. With Shift held, the logical key of '[' is '{' on most
         // layouts, so accept both forms.
         // A dialog is open: it takes the keys.
-        if self.confirm.is_some() || self.notice.is_some() || self.export.is_some() {
+        if self.asks() {
             return;
         }
         // A point tool takes a typed length (the text, and its keys).
@@ -1628,7 +1644,7 @@ impl AppState {
             self.request(Pending::Open(None));
         }
         if import {
-            self.import_artwork_dialog(crate::vectors::ArtworkImport::Objects);
+            self.import_any_dialog();
         }
         // Alt+V before V (mirror up-down).
         if ctx.input_mut(|i| i.consume_shortcut(&commands::HIDE)) {
@@ -1926,16 +1942,9 @@ impl AppState {
         }
         ui.horizontal(|ui| {
             let d = self.doc.design();
-            let size = d
-                .extents()
-                .map(|b| {
-                    format!(
-                        "{} × {}",
-                        self.settings.units.fmt(b.width()),
-                        self.settings.units.fmt(b.height())
-                    )
-                })
-                .unwrap_or_else(|| tr("empty").into());
+            // The size of the stitches, as Export and Design Info show it.
+            let size = info.size.or_else(|| d.extents().map(|b| (b.width(), b.height())));
+            let size = size.map_or(tr("empty").to_string(), |(w, h)| self.settings.units.fmt_size(w, h, 1));
             ui.label(crate::i18n::fill("Objects: {}", &[&(d.objects().len())]));
             ui.separator();
             ui.label(crate::i18n::fill("Colors: {}", &[&(d.sewn_color_blocks().len())]));
@@ -1945,10 +1954,6 @@ impl AppState {
                 ui.label(crate::i18n::fill(
                     "Stitches: {}  Trims: {}",
                     &[&(s.stitch_count()), &(s.trim_count())],
-                ))
-                .on_hover_text(crate::i18n::fill(
-                    "Stitch plan built in {} ms",
-                    &[&format!("{:.1}", pv.build_ms)],
                 ));
             }
             if let Some(m) = info.minutes {
@@ -1995,10 +2000,6 @@ impl AppState {
                 ui.separator();
                 ui.label("●").on_hover_text(tr("Changed since last save"));
             }
-            if !self.message.is_empty() {
-                ui.separator();
-                ui.label(&self.message);
-            }
         });
         if open_info {
             self.focus_info = true;
@@ -2011,7 +2012,7 @@ impl AppState {
     /// The title of the tab of a panel.
     pub fn panel_title(&self, tab: Tab) -> egui::WidgetText {
         match tab {
-            Tab::Canvas => tr("Design"),
+            Tab::Canvas => tr("Canvas"),
             Tab::Properties => tr("Object Properties"),
             Tab::Sequence => tr("Sequence"),
             Tab::Threads => tr("Threads"),
@@ -2295,6 +2296,7 @@ impl EmbApp {
         crate::backup::recovery_window(&ctx, &mut self.state);
         crate::file::dialogs(&ctx, &mut self.state);
         crate::export::dialog(&ctx, &mut self.state);
+        crate::import::window(&ctx, &mut self.state);
 
         let st = &mut self.state;
         let kiosk = st.kiosk.is_some();
@@ -2373,6 +2375,7 @@ impl EmbApp {
         st.poll_file_changes(std::time::Instant::now());
         crate::file_watch::window(&ctx, st);
         crate::clipart::window(&ctx, st);
+        crate::toast::show(&ctx, st);
         // Jobs and the library scan go on while their tabs are hidden.
         if st.poll_jobs() | st.poll_library() | st.poll_outside_edit() | st.poll_routes() {
             ctx.request_repaint_after(std::time::Duration::from_millis(150));

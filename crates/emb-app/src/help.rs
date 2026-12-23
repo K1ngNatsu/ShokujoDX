@@ -231,7 +231,6 @@ pub const WINDOW_HELP: &[(&str, &str)] = &[
     ("Alphabets", "lettering"),
     ("Font Test Sheet", "lettering"),
     ("Offsets", "artwork"),
-    ("Border Trace", "artwork"),
     ("Recognize Objects", "artwork"),
     ("Arrangements", "arranging"),
     ("Paste Special", "editing"),
@@ -371,8 +370,9 @@ pub fn ribbon_id(tab: RibbonTab) -> String {
         RibbonTab::Arrange => "arrange",
         RibbonTab::Color => "color",
         RibbonTab::View => "view",
-        RibbonTab::Design => "design",
-        RibbonTab::Hooping => "hooping",
+        RibbonTab::Stitches => "stitches",
+        RibbonTab::Hoop => "hoop",
+        RibbonTab::Output => "output",
         RibbonTab::Help => "help",
         RibbonTab::Sketch => "sketch",
     };
@@ -394,8 +394,11 @@ fn tab_intro(tab: RibbonTab) -> &'static str {
         RibbonTab::Specialty => {
             "The Specialty tab has cross stitch, rhinestones, cutwork, quilting, puff (3D foam) and laydown. See              [Specialty decoration](specialty)."
         }
+        RibbonTab::Stitches => {
+            "The Stitches tab has the stitch types of fills, columns and lines, the direction of the stitches, motifs, color fills, and the machine functions. See [Stitch types](stitch-types) and [Changing objects](editing)."
+        }
         RibbonTab::Edit => {
-            "The Edit tab copies and pastes, selects, splits and joins objects, changes shapes, lines and stitch              types, and sets machine functions. See [Changing objects](editing) and [Stitch types](stitch-types)."
+            "The Edit tab copies and pastes, selects, splits and joins objects, and changes holes, outlines, lines and columns. See [Changing objects](editing)."
         }
         RibbonTab::Arrange => {
             "The Arrange tab turns, mirrors, aligns, spaces and sizes objects, makes copies (arrangements and              mirror copies), groups and locks objects, and changes the sew order. See [Arranging and the sew              order](arranging)."
@@ -406,11 +409,11 @@ fn tab_intro(tab: RibbonTab) -> &'static str {
         RibbonTab::View => {
             "The View tab shows and hides parts of the design, has the stitch player, the stitch cursor and the              filters, the zoom and the workspace settings. See [The canvas and the selection](canvas) and              [Checking a design](checking)."
         }
-        RibbonTab::Design => {
-            "The Design tab sets the machine, the hoop, the fabric and the styles, has the design library, the              templates, the repeats and the product, and makes the output files. See [Machines and              hoops](machines-and-hoops) and [Files and output](files-and-output)."
+        RibbonTab::Hoop => {
+            "The Hoop tab sets the machine, the hoop, the fabric and the styles, splits a design that is larger than the hoop into hoopings, and repeats the design. See [Machines and hoops](machines-and-hoops) and [Designs larger than the hoop](hooping)."
         }
-        RibbonTab::Hooping => {
-            "The Hooping tab splits a design that is larger than the hoop into hoopings. See [Designs larger than              the hoop](hooping)."
+        RibbonTab::Output => {
+            "The Output tab writes machine files, sends them to a USB stick and prints the design. It also has the orders, the quote, the thread stock and the product. See [Files and output](files-and-output)."
         }
         RibbonTab::Sketch => {
             "The Sketch tab shows while a sketch is open. It draws lines, arcs, circles, rectangles and polygons,              adds constraints and dimensions, and finishes the sketch. See [Sketches](sketch)."
@@ -1466,12 +1469,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut go: Option<(String, Option<String>)> = None;
     let h = &mut st.help;
     let places = &st.settings.lessons;
-    egui::Window::new(tr("Help"))
+    crate::kit::Window::new(tr("Help"))
         .id(egui::Id::new("Help"))
         .open(&mut open)
         .default_size([780.0, 560.0])
         .resizable(true)
-        .collapsible(false)
         .fit_screen(ctx)
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
@@ -2025,16 +2027,16 @@ mod tests {
         assert!(h.st.help.open);
         assert_eq!(h.st.help.current, "ribbon-edit");
         assert_eq!(h.st.help.find.as_deref(), Some("Paste"));
-        // A command on two tabs (Fabric: Design and View): the open tab.
+        // A command on two tabs (Fabric: Hoop and View): the open tab.
         h.st.hover_cmd = Some(Cmd::Fabric);
-        for (tab, id) in [(RibbonTab::View, "ribbon-view"), (RibbonTab::Design, "ribbon-design")] {
+        for (tab, id) in [(RibbonTab::View, "ribbon-view"), (RibbonTab::Hoop, "ribbon-hoop")] {
             h.st.settings.ribbon_tab = tab;
             h.st.help_f1(None);
             assert_eq!(h.st.help.current, id);
         }
         h.st.settings.ribbon_tab = RibbonTab::Edit;
         h.st.help_f1(None);
-        assert_eq!(h.st.help.current, "ribbon-view", "the first tab with it");
+        assert_eq!(h.st.help.current, "ribbon-hoop", "the first tab with it");
         // No command: the active tool.
         h.st.hover_cmd = None;
         h.st.set_tool(Tool::Column);
@@ -2094,9 +2096,9 @@ mod tests {
                 ..Default::default()
             };
             let mut out = ctx.run_ui(input, |ui| {
-                egui::Window::new(tr("Offsets"))
+                crate::kit::Window::new(tr("Offsets"))
                     .id(egui::Id::new("Offsets"))
-                    .fixed_pos([100.0, 100.0])
+                    .current_pos([100.0, 100.0])
                     .show(ui.ctx(), |ui| ui.label("Offsets"));
             });
             out.textures_delta.clear();
@@ -2155,7 +2157,7 @@ mod tests {
             });
             out.textures_delta.clear();
         };
-        h.st.open_help("ribbon-edit", Some("Paste Special…"));
+        h.st.open_help("ribbon-edit", Some("Paste Special"));
         frame(&mut h.st);
         frame(&mut h.st);
         assert!(h.st.help.scrolled, "the mark is in view");

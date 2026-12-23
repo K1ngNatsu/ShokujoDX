@@ -684,10 +684,9 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut open = true;
     let mut close = false;
     let mut apply = false;
-    crate::dock::docked(egui::Window::new(title).id(id), ctx, id, st.canvas_rect)
+    crate::dock::docked(crate::kit::Window::new(title).id(id), ctx, id, st.canvas_rect)
         .open(&mut open)
         .resizable(false)
-        .collapsible(false)
         .show(ctx, |ui| {
             ui.weak(tr("From the hoop center, in the units of the Options. Y goes down; the angle goes counterclockwise from the right."));
             egui::Grid::new("guide_edit").num_columns(2).show(ui, |ui| {
@@ -704,10 +703,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 }
             });
             ui.horizontal(|ui| {
-                if ui.button(tr("Apply")).clicked() {
+                if crate::kit::main_button(ui, true, tr("Apply")).clicked() {
                     apply = true;
                 }
-                if ui.button(tr("Close")).clicked() {
+                if crate::kit::button(ui, tr("Close")).clicked() {
                     close = true;
                 }
             });
