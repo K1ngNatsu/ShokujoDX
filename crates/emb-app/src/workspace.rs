@@ -2121,7 +2121,12 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
     let mut s = st.settings.clone();
     let mut cur = st.doc.design().current.clone();
     let u = s.units;
-    let mut letter = (st.letter_font.clone(), st.letter_height);
+    // While the window of new lettering is open, the font and the height
+    // here are the ones of the window.
+    let mut letter = match &st.lettering_dialog {
+        Some(d) if d.edit.is_none() => (d.font.clone(), d.height_mm),
+        _ => (st.letter_font.clone(), st.letter_height),
+    };
     ui.horizontal(|ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         // The Snap buttons stay at the right end, so they do not move with
@@ -2258,7 +2263,10 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
         });
         });
     });
-    (st.letter_font, st.letter_height) = letter;
+    match &mut st.lettering_dialog {
+        Some(d) if d.edit.is_none() => (d.font, d.height_mm) = letter,
+        _ => (st.letter_font, st.letter_height) = letter,
+    }
     st.set_settings(s);
     if cur != st.doc.design().current {
         st.doc.edit_merged(

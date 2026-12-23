@@ -331,7 +331,7 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
     let mut show_at: Option<Point> = None;
 
     let modal = egui::Modal::new(egui::Id::new("export_dialog")).show(ctx, |ui| {
-        ui.set_min_width(440.0);
+        ui.set_min_width(440.0_f32.min(ctx.content_rect().width() - 40.0));
         close = crate::kit::modal_title(ui, tr("Export Machine File"));
 
         egui::Grid::new("export_head")
