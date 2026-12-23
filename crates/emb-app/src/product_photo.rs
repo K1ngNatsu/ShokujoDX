@@ -364,7 +364,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         return;
     }
     let mut open = true;
-    egui::Window::new(tr("Product Photo"))
+    crate::kit::Window::new(tr("Product Photo"))
         .id(egui::Id::new("Product Photo"))
         .open(&mut open)
         .resizable(false)

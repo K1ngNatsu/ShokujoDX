@@ -204,13 +204,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut open = true;
     let (mut add, mut map, mut create) = (false, false, false);
     crate::dock::docked(
-        egui::Window::new(tr("Keyboard Designs")).id(egui::Id::new("Keyboard Designs")),
+        crate::kit::Window::new(tr("Keyboard Designs")).id(egui::Id::new("Keyboard Designs")),
         ctx,
         egui::Id::new("Keyboard Designs"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .default_width(380.0)
     .show(ctx, |ui| {
@@ -250,9 +249,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     .length(),
             );
         });
-        add = ui
-            .add_enabled(!w.text.trim().is_empty(), egui::Button::new(tr("Add to the design")))
-            .clicked();
+        add = crate::kit::main_button(ui, !w.text.trim().is_empty(), tr("Add to the Design")).clicked();
         ui.separator();
         ui.strong(tr("Your collections"));
         let editable = all.get(w.selected).is_some_and(|(_, p)| p.is_some());

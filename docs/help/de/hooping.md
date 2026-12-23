@@ -14,7 +14,7 @@ Einspannungen](tutorial-hooping).
 
 ## Einspannmodus
 
-**Einspannen > Einspannmodus** zeigt die Einspannungen auf der
+**Rahmen > Einspannmodus** zeigt die Einspannungen auf der
 Arbeitsfläche, jede mit ihrer Nummer und Farbe. Im Einspannmodus:
 
 - Ziehen Sie das Feld einer Einspannung, um sie zu verschieben.
@@ -45,7 +45,7 @@ quer durch Schrift.
 
 ## Optionen
 
-Die Gruppe **Optionen** des Tabs Einspannen hat:
+Die Gruppe **Optionen** des Einspannmodus (Tab **Rahmen**) hat:
 
 - **Rahmen**: den Rahmen der Einspannungen.
 - **Rand**: den Abstand zwischen dem Feldrand und den Stichen.
@@ -72,7 +72,7 @@ Die Gruppe **Optionen** des Tabs Einspannen hat:
 ## So sticken Sie die Einspannungen
 
 1. Markieren Sie die Mittellinien des Designs auf dem Stoff, oder benutzen
-   Sie die Rahmenschablone (Design > Rahmenschablone).
+   Sie die Rahmenschablone (Rahmen > Rahmenschablone).
 2. Spannen Sie den Stoff für Einspannung 1 ein und sticken Sie ihre Datei.
 3. Verschieben Sie den Stoff im Rahmen an die Stelle von Einspannung 2. Das
    Einspannblatt zeigt, wo sie hinkommt.

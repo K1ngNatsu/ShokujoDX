@@ -480,11 +480,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         .and_then(|m| st.machines.get(m))
         .map_or_else(|| "no machine".to_string(), |m| m.name.clone());
     let ext = st.send_format();
-    egui::Window::new(tr("Send to USB"))
+    crate::kit::Window::new(tr("Send to USB"))
         .id(egui::Id::new("Send to USB"))
         .open(&mut open)
         .resizable(false)
-        .collapsible(false)
         .fit_screen(ctx)
         .show(ctx, |ui| {
             match &dlg.library {
@@ -528,10 +527,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 ui.colored_label(ui.visuals().warn_fg_color, &dlg.message);
             }
             ui.add_space(6.0);
-            if ui
-                .add_enabled(dlg.chosen.is_some(), egui::Button::new(tr("Send")))
-                .clicked()
-            {
+            if crate::kit::main_button(ui, dlg.chosen.is_some(), tr("Send")).clicked() {
                 send = true;
             }
         });

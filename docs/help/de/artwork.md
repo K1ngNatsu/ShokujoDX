@@ -148,7 +148,7 @@ von Formen benutzen keine Schriftzüge.
 
 ## Randkontur
 
-**Grafik > Randkontur** fügt einen Rand um die ausgewählten Objekte hinzu,
+**Grafik > Rand** fügt einen Rand um die ausgewählten Objekte hinzu,
 eine Lücke um sie herum oder beides, ausgeschnitten aus den Objekten
 darunter. In der Lücke ist der Stoff zu sehen.
 
@@ -209,11 +209,12 @@ Objekte herum (**Außen**) oder in ihnen (**Innen**) hinzu:
   Mitte der Objekte hin). Außen und innen bleiben für Umrisse in den
   Objekten gleich.
 
-**Rand hinzufügen** öffnet dasselbe Fenster, eingestellt auf einen
-Satinrand, mit der Position des Rands, die Sie zuletzt benutzt haben.
+Für einen Rand um Objekte benutzen Sie **Digitalisieren > Rand**: ein
+einfacher Rand, ein Zierrand oder ein verknüpfter Rand. Siehe [Objekte
+zeichnen](digitizing).
 
 ## Umrisse exportieren
 
-**Grafik > Umrisse exportieren** schreibt die Formen der Objekte als SVG-
+**Ausgabe > Umrisse exportieren** schreibt die Formen der Objekte als SVG-
 oder EMF-Pfade, für Vektorprogramme und Schneideplotter. Für
 Applikationsteile benutzen Sie **Digitalisieren > Schneideplotter-Datei**.

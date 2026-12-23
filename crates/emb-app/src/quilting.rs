@@ -273,7 +273,7 @@ impl AppState {
 
 fn tiles_choice(ui: &mut egui::Ui, salt: &str, v: &mut Option<MeanderTile>, none: &str) {
     ui.horizontal(|ui| {
-        ui.label(tr("Pattern"));
+        crate::kit::field(ui, tr("Pattern"));
         egui::ComboBox::from_id_salt(salt)
             .selected_text(v.map_or(tr(none), |t| tr(t.name())))
             .show_ui(ui, |ui| {
@@ -293,7 +293,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut open = true;
     let mut run: Option<QuiltPart> = None;
     let has = !st.selection.is_empty();
-    crate::dock::docked(egui::Window::new(tr("Quilting"))
+    crate::dock::docked(crate::kit::Window::new(tr("Quilting"))
         .id(egui::Id::new("Quilting")), ctx, egui::Id::new("Quilting"), st.canvas_rect)
         .open(&mut open)
         .resizable(false)
@@ -301,9 +301,15 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         .show(ctx, |ui| {
             let w = &mut st.quilting;
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut w.part, QuiltPart::Echo, tr("Echo"));
-                ui.selectable_value(&mut w.part, QuiltPart::Background, tr("Background"));
-                ui.selectable_value(&mut w.part, QuiltPart::Block, tr("Quilt block"));
+                crate::kit::choice(
+                    ui,
+                    &mut w.part,
+                    &[
+                        (QuiltPart::Echo, tr("Echo"), ""),
+                        (QuiltPart::Background, tr("Background"), ""),
+                        (QuiltPart::Block, tr("Quilt block"), ""),
+                    ],
+                );
             });
             ui.separator();
             match w.part {
@@ -328,7 +334,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     count(ui, tr("Lines"), &mut w.echo.rows, 1..=emb_model::quilt::MAX_ECHOES);
                     ui.checkbox(&mut w.triple, tr("Triple stitch"))
                         .on_hover_text(tr("Each stitch three times, so the line shows more."));
-                    if ui.add_enabled(has, egui::Button::new(tr("Add echo lines"))).clicked() {
+                    if crate::kit::main_button(ui, has, tr("Add Echo Lines")).clicked() {
                         run = Some(QuiltPart::Echo);
                     }
                 }
@@ -358,7 +364,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                         &mut w.margin_mm,
                         0.0..=100.0,
                     );
-                    if ui.add_enabled(has, egui::Button::new(tr("Add background"))).clicked() {
+                    if crate::kit::main_button(ui, has, tr("Add Background")).clicked() {
                         run = Some(QuiltPart::Background);
                     }
                 }
@@ -395,7 +401,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     }
                     ui.checkbox(&mut w.outline, tr("Line round the block"));
                     let can = has || w.block_meander.is_some();
-                    if ui.add_enabled(can, egui::Button::new(tr("Make quilt block"))).clicked() {
+                    if crate::kit::main_button(ui, can, tr("Make Quilt Block")).clicked() {
                         run = Some(QuiltPart::Block);
                     }
                 }

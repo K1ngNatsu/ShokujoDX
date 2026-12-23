@@ -62,7 +62,7 @@ menu. The status line shows **Colors: 2**.
 
 ## Write the machine file
 
-1. Click **Design > Output > Export**, then **Export…**. The format of
+1. Click **Output > Machine File > Export**, then **Export…**. The format of
    your machine is the default.
 2. Save the project too (**Save**), to change the design later.
 

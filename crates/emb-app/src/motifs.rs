@@ -289,13 +289,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         .and_then(|o| motif_of(&o.kind))
         .map(|m| m.name.clone());
     crate::dock::docked(
-        egui::Window::new(tr("Motifs")).id(egui::Id::new("Motifs")),
+        crate::kit::Window::new(tr("Motifs")).id(egui::Id::new("Motifs")),
         ctx,
         egui::Id::new("Motifs"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .default_width(420.0)
     .show(ctx, |ui| {
@@ -332,8 +331,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         });
         ui.separator();
         ui.horizontal(|ui| {
-            use_it |= ui
-                .add_enabled(has_selection, egui::Button::new(tr("Use for the selection")))
+            use_it |= crate::kit::main_button(ui, has_selection, tr("Use for the Selection"))
                 .on_hover_text(tr(
                     "Lines become motif runs, satin columns motif columns, fills motif fills.",
                 ))

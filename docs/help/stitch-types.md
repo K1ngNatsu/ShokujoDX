@@ -7,7 +7,7 @@ keywords: stitch type, outline type, fill type, column type, satin, zigzag, e st
 # Stitch types
 
 The stitch type sets the pattern of the stitches of an object. Set it in
-Object Properties, or for many objects at once with **Edit > Stitch Types**:
+Object Properties, or for many objects at once with **Stitches > Stitch Types**:
 
 - **Outline Type**: the selected lines sew as a plain line, or as a
   column of a stitch type along the line (with a width).
@@ -38,7 +38,7 @@ line. The outline types of a line are also:
 - **Ripple**: copies of the line that get smaller round a point, or move
   along a guide line. Set the number of **Lines**, the **Size of the last
   line** and the **Point**. To add a guide, select the line and a guide
-  line, then **Edit > Stitch Types > Ripple Guide**.
+  line, then **Stitches > Direction > Ripple Guide**.
 - A column type (see below): the line sews as a column of a set width,
   with the line as its middle.
 
@@ -103,11 +103,10 @@ needle points along their lines).
 
 ## Fills with lines: guide lines and split lines
 
-- **Guide Line** (Florentine): select a fill and a line, then **Edit >
-  Stitch Types > Guide Line**. The rows bend like the line. The line is
-  used up.
-- **Guide Lines** (Guided): select a fill and one or more lines, then
-  **Guide Lines**. The rows follow the lines and change from one to the
+- **Bend Rows** (Florentine): select a fill and a line, then **Stitches >
+  Direction > Bend Rows**. The rows bend like the line. The line is used up.
+- **Follow Lines** (Guided): select a fill and one or more lines, then
+  **Follow Lines**. The rows follow the lines and change from one to the
   next.
 - **Split Lines** (User split): select a fill and one or more lines, then
   **Split Lines**. The rows are split where they cross the lines, so the
@@ -118,14 +117,14 @@ button to remove them.
 
 ## Tartan
 
-1. Select a fill, then **Edit > Stitch Types > Tartan**.
+1. Select a fill, then **Stitches > Patterns and Colors > Tartan**.
 2. Type the **Sett**: a color code and a thread count for each stripe,
    for example `K4 R24 K24 Y4` (K black, R red, Y yellow). **Setts…** has
    some setts to start from. The window lists all the color codes.
 3. **Mirrored**: the stripes go out to the last stripe and back, as in
    most tartans.
 4. **Width of one count** sets the size of the stripes.
-5. Click **Make tartan**.
+5. Click **Make Tartan**.
 
 The program makes one fill for each color, in one group. A tartan has a
 trim between the stripes of one color, so no thread goes over the other
@@ -133,10 +132,10 @@ colors.
 
 ## Gradient
 
-1. Select a fill, then **Edit > Stitch Types > Gradient**.
+1. Select a fill, then **Stitches > Patterns and Colors > Gradient**.
 2. Add the colors, each with a thread and a place from 0 % (one side of
    the shape) to 100 % (the other side).
-3. Click **Make gradient**.
+3. Click **Make Gradient**.
 
 The fill angle sets the direction of the rows. Each row has one color, so
 the density stays the same. A gradient of one color alone fades to the
@@ -144,12 +143,12 @@ fabric.
 
 ## Bands
 
-1. Select a satin column, then **Edit > Stitch Types > Bands**.
+1. Select a satin column, then **Stitches > Patterns and Colors > Bands**.
 2. Choose a thread for each band, from the first side of the column.
    **Add band** adds a band (at most six).
 3. **Overlap** sets how far each band goes into the band next to it. A
    small overlap keeps the fabric from showing between the bands.
-4. Click **Make bands**.
+4. Click **Make Bands**.
 
 The program makes one satin column for each band, in one group, with the
 rails of the selected column. The bands have equal widths. The first band
@@ -160,9 +159,9 @@ thread again.
 
 ## Motifs
 
-**Edit > Stitch Types > Motifs** opens the motif library:
+**Stitches > Patterns and Colors > Motifs** opens the motif library:
 
-- **Use for the selection**: lines become motif runs, satin columns motif
+- **Use for the Selection**: lines become motif runs, satin columns motif
   columns, fills motif fills.
 - **Create from selection**: the stitches of the selected objects become
   a motif. The left and right middle of their box are its reference
@@ -177,14 +176,14 @@ motif from the number of the waves and their height. Most of the motifs,
 the program-split patterns, the carving stamps and the clipart items of
 the program come from families, and you can make an item of your own.
 
-- **Edit > Stitch Types > Families** opens the Families window. A
+- **Stitches > Patterns and Colors > Families** opens the Families window. A
   **Families…** button is also in the Motifs window, next to the lists of
   the patterns and of the stamps in Object Properties, and in the Clipart
   panel.
 - Choose the kind and the **Family**. **Built-in items** are the items of
   the family that are in the lists of the program. Change the numbers: the
   picture shows the item.
-- **Use for the selection** uses a motif or a pattern for the selected
+- **Use for the Selection** uses a motif or a pattern for the selected
   objects. **Add to the selected fills** puts a stamp in the middle of
   each selected fill. **Insert** puts a clipart item at the center of the
   view.
@@ -193,7 +192,7 @@ the program come from families, and you can make an item of your own.
 - The **Description** is the name of the family and its numbers, for
   example `Waves: 2, 0.3`. The same description gives the same item.
 
-A decorative border is a family too: in **Digitize > Borders**, **Shape**
+A decorative border is a family too: in **Digitize > Border**, **Shape**
 gives a border another shape, and **Size of the stitches** makes its
 stitches smaller or larger.
 
@@ -201,12 +200,12 @@ stitches smaller or larger.
 
 **Digitize > Blends** blends two or more colors in one fill or satin
 column: layers whose density changes from one side to the other. Set the
-**Second color**, then click **Make a color blend**. Add more layers, and
+**Second color**, then click **Make Color Blend**. Add more layers, and
 set the density of each layer from start to end.
 
 ## Borders
 
-**Digitize > Borders** adds a decorative border (satin, runs, blanket,
+**Digitize > Border** adds a decorative border (satin, runs, blanket,
 rope or motifs) round the selection, or round the whole design if
 nothing is selected. Set the **Space round the objects**, then click
 **Add the border**.

@@ -279,13 +279,10 @@ pub fn stone_ui(ui: &mut egui::Ui, salt: &str, stone: &mut Stone, mine: &mut Vec
                 }
             }
         });
-    let mut c = [stone.color.0, stone.color.1, stone.color.2];
-    if ui
-        .color_edit_button_srgb(&mut c)
+    if crate::color_pick::button(ui, &mut stone.color)
         .on_hover_text(tr("Any stone color"))
         .changed()
     {
-        stone.color = Rgb(c[0], c[1], c[2]);
         if !STONE_COLORS.iter().any(|(_, rgb)| *rgb == stone.color) {
             stone.name = format!("Color {}", stone.color.to_hex());
         }
@@ -525,7 +522,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &Bling)
     let mut changed = false;
     let mut mine = st.settings.my_stones.clone();
     ui.horizontal(|ui| {
-        ui.label(tr("Stone"));
+        crate::kit::field(ui, tr("Stone"));
         changed |= stone_ui(ui, "props_stone", &mut n.stone, &mut mine);
     });
     if mine != st.settings.my_stones {
@@ -538,7 +535,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &Bling)
     }
     if let BlingLayout::Fill { fill, .. } = &mut n.layout {
         ui.horizontal(|ui| {
-            ui.label(tr("Fill"));
+            crate::kit::field(ui, tr("Fill"));
             changed |= fill_ui(ui, fill);
         });
     }

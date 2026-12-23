@@ -369,6 +369,8 @@ pub enum Cmd {
     Undo,
     Redo,
     Export,
+    /// Any file: the program sees its type and asks what to make of it.
+    Import,
     ImportSvg,
     ImportSvgLines,
     ImportSvgVectors,
@@ -389,16 +391,12 @@ pub enum Cmd {
     Quilting,
     /// The Cutwork window: lines for cutting needles.
     Cutwork,
-    /// The Offsets window, set to make a border.
-    AddBorder,
     RemoveOverlaps,
     /// The Arrangements window.
     Arrangements,
     /// A mirror copy to the right (first), below (second), or both.
     MirrorMerge(bool, bool),
     Reflect,
-    /// The Border trace window.
-    BorderTrace,
     /// The picture tools of the backdrop (Object Properties).
     PictureTools,
     /// Auto-trace the backdrop picture to vectors.
@@ -944,7 +942,14 @@ impl Cmd {
             Cmd::Export => (
                 g(ph::EXPORT),
                 tr("Export"),
-                tr("VP3 (Husqvarna Viking, Pfaff), DST (Tajima) or PES (Brother)."),
+                tr("Write the machine file: DST, PES, VP3, EXP, JEF and more."),
+            ),
+            Cmd::Import => (
+                g(ph::DOWNLOAD_SIMPLE),
+                tr("Import"),
+                tr(
+                    "Bring a file into the design: a picture, vector artwork (SVG, PDF, AI, DXF) or a machine file. Then choose what to make of it.",
+                ),
             ),
             Cmd::ImportSvg => (
                 g(ph::FILE_SVG),
@@ -1037,11 +1042,6 @@ impl Cmd {
                     "Echo lines round the selected shapes, a stipple or meander background round them, or a quilt block that sews in hoopings.",
                 ),
             ),
-            Cmd::AddBorder => (
-                g(ph::FRAME_CORNERS),
-                tr("Add Border"),
-                tr("Add a satin border round the selected objects."),
-            ),
             Cmd::RemoveOverlaps => (
                 g(ph::STACK_MINUS),
                 tr("Remove Overlaps"),
@@ -1072,14 +1072,6 @@ impl Cmd {
                     tr("Add mirror copies to the right and below, and a turned copy in the corner."),
                 ),
             },
-            Cmd::BorderTrace => (
-                g(ph::SELECTION_PLUS),
-                tr("Border Trace"),
-                tr(
-                    "A border round the selected objects in a thread you choose, or a gap with no stitches, \
-                 cut out of the objects under them.",
-                ),
-            ),
             Cmd::PictureTools => (
                 g(ph::SLIDERS),
                 tr("Picture Tools"),
@@ -1197,7 +1189,7 @@ impl Cmd {
             ),
             Cmd::PasteSpecial => (
                 g(ph::SLIDERS_HORIZONTAL),
-                tr("Paste Special…"),
+                tr("Paste Special"),
                 tr(
                     "Choose where the pasted objects go: the same place, moved, on the hoop center or at the stitch cursor.",
                 ),
@@ -1291,8 +1283,10 @@ impl Cmd {
             ),
             Cmd::Borders => (
                 g(ph::FRAME_CORNERS),
-                tr("Borders"),
-                tr("Decorative borders (satin, runs, blanket, rope, motifs) round the selection or the whole design."),
+                tr("Border"),
+                tr(
+                    "A border round the selection: plain satin, a decorative border, or a border that stays linked to the objects.",
+                ),
             ),
             Cmd::Buttonholes => (
                 g(ph::DOTS_SIX_VERTICAL),
@@ -1310,7 +1304,7 @@ impl Cmd {
             ),
             Cmd::FlorentineGuide => (
                 g(ph::WAVE_SINE),
-                tr("Guide Line"),
+                tr("Bend Rows"),
                 tr("Select a fill and a line: the fill rows bend like the line (Florentine). The line is used up."),
             ),
             Cmd::Tartan => (
@@ -1329,7 +1323,7 @@ impl Cmd {
             ),
             Cmd::GuideLines => (
                 g(ph::WAVES),
-                tr("Guide Lines"),
+                tr("Follow Lines"),
                 tr(
                     "Select a fill and one or more lines: the fill rows follow the lines and change from one to the next (guided fill). \
                  The lines are used up.",
@@ -1337,7 +1331,7 @@ impl Cmd {
             ),
             Cmd::FixStitches => (
                 g(ph::FIRST_AID_KIT),
-                tr("Fix Stitches…"),
+                tr("Fix Stitches"),
                 tr(
                     "Fix the stitch objects of a machine file: join color blocks of the same thread, remove short stitches, split long stitches, trim long jumps and add lock stitches. The other needle points stay.",
                 ),
@@ -1374,7 +1368,7 @@ impl Cmd {
             ),
             Cmd::Envelope => (
                 g(ph::FLAG_BANNER),
-                tr("Envelope…"),
+                tr("Envelope"),
                 tr(
                     "Bend the selected objects into a shape: arch, bulge, pennant, perspective and more. See \
                      the result before you keep it.",
@@ -1387,28 +1381,28 @@ impl Cmd {
             ),
             Cmd::CloseGaps => (
                 g(ph::LINK_SIMPLE_HORIZONTAL),
-                tr("Close Gaps…"),
+                tr("Close Gaps"),
                 tr(
                     "Join the ends of the selected lines where they are near, so lines drawn one at a time become one line or a closed shape. See the result before you keep it.",
                 ),
             ),
             Cmd::TestSwatches => (
                 g(ph::FLASK),
-                tr("Test Swatches…"),
+                tr("Test Swatches"),
                 tr(
                     "Make copies of the selected objects in a grid, with one setting (spacing, stitch length, pull compensation, width, angle or underlay) in steps and its value under each copy, as a new design. Sew it on your fabric and keep the setting that looks best.",
                 ),
             ),
             Cmd::QuickerToSew => (
                 g(ph::LIGHTNING),
-                tr("Quicker to Sew…"),
+                tr("Quicker to Sew"),
                 tr(
                     "Make the design quicker to sew: merge threads that look almost the same, remove small details, fewer color changes, and sew across short gaps. A table shows the numbers before and after.",
                 ),
             ),
             Cmd::CleanUp => (
                 g(ph::BANDAIDS),
-                tr("Clean Up…"),
+                tr("Clean Up"),
                 tr(
                     "Remove small loops, overlaps, spikes and zig-zags from the selected lines, fills and vector objects (for example from an SVG file). See the result before you keep it.",
                 ),
@@ -1860,7 +1854,7 @@ impl Cmd {
             ),
             Cmd::SendToUsbChoose => (
                 g(ph::HARD_DRIVES),
-                tr("Send To…"),
+                tr("Send to Another Stick"),
                 tr("Choose the USB stick and the folder on it, then send the design."),
             ),
             Cmd::CutterFile => (
@@ -1917,7 +1911,7 @@ impl Cmd {
                 tr("Make the repeats as objects, after the design in the sew order."),
             ),
             Cmd::AutoLayout => (
-                g(ph::MAGIC_WAND),
+                g(ph::SQUARES_FOUR),
                 tr("Auto Layout"),
                 tr(
                     "Make the fewest hoopings of the hoop that cover the design, with split lines \
@@ -1935,7 +1929,7 @@ impl Cmd {
                 tr("Delete the selected hooping or split line (Delete)."),
             ),
             Cmd::TurnHooping => (
-                g(ph::ARROW_CLOCKWISE),
+                g(ph::ARROWS_CLOCKWISE),
                 tr("Turn Hooping"),
                 tr("Turn the selected hooping 90° (the hoop goes on the fabric the other way)."),
             ),
@@ -2200,7 +2194,7 @@ impl Cmd {
             ),
             Cmd::Simplify => (
                 g(ph::FADERS_HORIZONTAL),
-                tr("Simplify…"),
+                tr("Simplify"),
                 tr(
                     "Fewer nodes, with your settings: tolerance, corners, curves or straight lines. See the result before you keep it.",
                 ),
@@ -2406,7 +2400,7 @@ impl Cmd {
             Cmd::Undo => a::UNDO,
             Cmd::Redo => a::REDO,
             Cmd::Export => a::EXPORT,
-            Cmd::ImportSvg => a::IMPORT,
+            Cmd::Import => a::IMPORT,
             Cmd::SelectAll => a::SELECT_ALL,
             Cmd::Duplicate => c::DUPLICATE,
             Cmd::Join => crate::join::JOIN,
@@ -2436,6 +2430,102 @@ impl Cmd {
         Some(ctx.format_shortcut(&s))
     }
 
+    /// The command opens a window or a dialog of the system: its button and
+    /// its menu item end in "…" (ADR 0253).
+    pub fn opens_window(self) -> bool {
+        matches!(
+            self,
+            Cmd::Open
+                | Cmd::SaveAs
+                | Cmd::Export
+                | Cmd::Import
+                | Cmd::ImportSvg
+                | Cmd::ImportSvgLines
+                | Cmd::ImportSvgVectors
+                | Cmd::ImportChart
+                | Cmd::InsertMachineFile
+                | Cmd::LoadPicture
+                | Cmd::PictureWizard
+                | Cmd::PictureToCross
+                | Cmd::RecognizeObjects
+                | Cmd::ExportSvg
+                | Cmd::ExportOutlines
+                | Cmd::ExportInkstitch
+                | Cmd::CutterFile
+                | Cmd::CrossChart
+                | Cmd::StoneTemplate
+                | Cmd::HoopTemplate
+                | Cmd::OutputHoopings
+                | Cmd::OutputDesign
+                | Cmd::BatchOutput
+                | Cmd::PrintPreview
+                | Cmd::SendToUsbChoose
+                | Cmd::SaveDecoration
+                | Cmd::NewFromTemplate
+                | Cmd::SaveAsTemplate
+                | Cmd::Assets
+                | Cmd::About
+                | Cmd::CheckUpdates
+                | Cmd::FindCommand
+                | Cmd::Options
+                | Cmd::Borders
+                | Cmd::Offsets
+                | Cmd::Quilting
+                | Cmd::Cutwork
+                | Cmd::Arrangements
+                | Cmd::Buttonholes
+                | Cmd::Blends
+                | Cmd::Motifs
+                | Cmd::Families
+                | Cmd::Tartan
+                | Cmd::Gradient
+                | Cmd::ColumnBands
+                | Cmd::FixStitches
+                | Cmd::Scripts
+                | Cmd::Fonts
+                | Cmd::Alphabets
+                | Cmd::FontTestSheet
+                | Cmd::LetteringFromShapes
+                | Cmd::Monogram
+                | Cmd::TeamNames
+                | Cmd::KeyboardDesigns
+                | Cmd::PasteSpecial
+                | Cmd::SaveClipart
+                | Cmd::Simplify
+                | Cmd::CloseGaps
+                | Cmd::CleanUp
+                | Cmd::Envelope
+                | Cmd::CornerRadius
+                | Cmd::HoleFromOutline
+                | Cmd::TestSwatches
+                | Cmd::QuickerToSew
+                | Cmd::SewTimes
+                | Cmd::Needles
+                | Cmd::MyMachines
+                | Cmd::MyHoops
+                | Cmd::HoopOptions
+                | Cmd::Fabric
+                | Cmd::RepeatsWindow
+                | Cmd::ProductWindow
+                | Cmd::Turntable
+                | Cmd::TiltWindow
+                | Cmd::OrderDetails
+                | Cmd::Quote
+                | Cmd::ThreadStock
+                | Cmd::Sketch(SketchCmd::Parameters | SketchCmd::Keys)
+        )
+    }
+
+    /// The name on a button or a menu item: with "…" if a window opens.
+    pub fn button_text(self) -> String {
+        let name = self.meta().1;
+        if self.opens_window() {
+            format!("{name}…")
+        } else {
+            name.to_string()
+        }
+    }
+
     /// Commands that open a file dialog or a new design (tests do not run them).
     #[cfg(test)]
     pub(crate) fn opens_dialog(self) -> bool {
@@ -2446,6 +2536,7 @@ impl Cmd {
                 | Cmd::Save
                 | Cmd::SaveAs
                 | Cmd::Export
+                | Cmd::Import
                 | Cmd::ImportSvg
                 | Cmd::ImportSvgLines
                 | Cmd::ImportSvgVectors

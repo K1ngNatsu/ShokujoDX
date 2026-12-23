@@ -57,7 +57,7 @@ cambia de forma.
 - Coloque la tela y la entretela juntas en el bastidor, tensas y planas,
   pero no estire la tela.
 
-**Diseño > Tela** indica la tela al programa. Después el programa ajusta
+**Bastidor > Tela** indica la tela al programa. Después el programa ajusta
 la densidad, la base y la compensación de tiro, y la hoja de trabajo
 muestra la entretela y el recubrimiento. Vea [Telas, estilos y
 plantillas](fabrics-and-styles).
@@ -93,7 +93,7 @@ abierto.
 
 ## El orden del trabajo
 
-1. Seleccione la máquina, el bastidor y la tela (pestaña Diseño).
+1. Seleccione la máquina, el bastidor y la tela (pestaña **Bastidor**).
 2. Dibuje los objetos, o empiece con una imagen o con letras.
 3. Defina los tipos de puntada y los ajustes (Propiedades del objeto).
 4. Defina el orden de bordado: primero el fondo, los detalles y los

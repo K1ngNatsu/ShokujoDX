@@ -825,6 +825,18 @@ fn scenes() -> Vec<Scene> {
             w.step = crate::wizard::Step::Finish;
         }
     }));
+    // The color box (ADR 0255), and new lettering with a text.
+    v.push(Scene::new("color box", View::Screen, |st, ctx| {
+        let id = st.doc.design().objects()[0].id;
+        st.selection.set(id);
+        ctx.data_mut(|d| d.insert_temp(crate::color_pick::open_first(), true));
+    }));
+    v.push(Scene::new("lettering start", View::Screen, |st, _| {
+        st.start_lettering();
+        if let Some(d) = &mut st.lettering_dialog {
+            d.text = "Annabelle".into();
+        }
+    }));
     v.push(Scene::new("lettering window", View::Windows, |st, _| {
         let font = st.letter_font.clone();
         let dialog = crate::lettering::LetteringDialog::new(emb_geom::Point::ZERO, "Name", font, 12.0);

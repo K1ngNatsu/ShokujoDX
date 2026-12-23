@@ -24,13 +24,13 @@ your feedback.
 
 The stitches pull the fabric together. Use a stronger backing (a
 cut-away for knits), and hoop the fabric tight. Set the correct fabric
-(**Design > Fabric**). Make the fill less dense, or use a lighter
+(**Hoop > Fabric**). Make the fill less dense, or use a lighter
 underlay.
 
 ## There are gaps between a fill and its border
 
 The stitches pull the fill in. Make the **pull compensation** larger, or
-let the border go a little over the fill. **Artwork > Border Trace** adds
+let the border go a little over the fill. **Artwork > Border** adds
 a border that goes under the fill edge; set its **Border position** to
 **Centered on the line** or **Inside the line** to cover more of the
 edge. Picture to design has an
@@ -75,7 +75,7 @@ of a person, **Photo stitch** is often better.
 
 Convert the vectors again with **To Satin**, or set the stitch type of the
 fill to **Satin**: each shape then sews in parts with no stitch outside
-it. To control the direction of the stitches, use **Edit > Direction Line** on the object.
+it. To control the direction of the stitches, use **Stitches > Direction Line** on the object.
 
 ## Small text does not sew well
 
@@ -106,7 +106,7 @@ lists each place; click one to go to it. The limit is in **Options**
 (5 layers at the start).
 
 Make the density larger (more open). Remove the hidden parts of the lower
-objects with **Artwork > Shaping > Flatten**.
+objects with **Artwork > Combine Shapes > Flatten**.
 
 ## The thread breaks or makes loops under the fabric
 
@@ -118,8 +118,8 @@ objects with **Artwork > Shaping > Flatten**.
 
 ## The machine does not read the file
 
-- Check the format of your machine (the **Machine** list on the Design tab). Most home
-  machines read only their own format.
+- Check the format of your machine (the **Machine** list on the **Hoop**
+  tab). Most home machines read only their own format.
 - Check the folder on the USB stick. **Send to USB** uses the folder of
   your machine.
 - Check that the design fits the hoop of the machine: Design info tells
@@ -129,11 +129,11 @@ objects with **Artwork > Shaping > Flatten**.
 
 The machine puts the design where its file says, from the hoop center.
 **Arrange > Center in Hoop** moves the selection to the hoop center. Use
-**Design > Hoop Template** to mark the place on the fabric. **Hoop Options > Auto start and end** sets where the needle goes first.
+**Hoop > Hoop Template** to mark the place on the fabric. **Hoop Options > Auto start and end** sets where the needle goes first.
 
 ## The design is larger than my hoop
 
-**Auto Hoop** selects a larger hoop if the machine has one. **Design > Rotate Design** turns the design 90°, and **Turn hoop** turns the hoop.
+**Auto Hoop** selects a larger hoop if the machine has one. **Hoop > Rotate Design** turns the design 90°, and **Turn hoop** turns the hoop.
 Or sew the design in parts: see [Designs larger than the hoop](hooping).
 
 ## The colors on the machine are wrong

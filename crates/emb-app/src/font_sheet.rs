@@ -274,13 +274,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let info = w.info.as_ref().map(|(_, i)| i.clone());
     let (mut open, mut make) = (true, false);
     crate::dock::docked(
-        egui::Window::new(tr("Font Test Sheet")).id(egui::Id::new("Font Test Sheet")),
+        crate::kit::Window::new(tr("Font Test Sheet")).id(egui::Id::new("Font Test Sheet")),
         ctx,
         egui::Id::new("Font Test Sheet"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .default_width(400.0)
     .show(ctx, |ui| {
         ui.add(
@@ -366,7 +365,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                         egui::Label::new(
                             egui::RichText::new(fill(
                                 "The sheet is larger than the hoop ({}). Use fewer sizes or \
-                                 characters, or sew it in more than one hooping (the Hooping tab).",
+                                 characters, or sew it in more than one hooping (the Hoop tab).",
                                 &[&crate::workspace::units().fmt_size(hw, hh, 0)],
                             ))
                             .color(ui.visuals().warn_fg_color),
@@ -381,8 +380,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             None => {}
         }
         ui.horizontal(|ui| {
-            if ui
-                .add_enabled(matches!(info, Some(Ok(_))), egui::Button::new(tr("Make Test Sheet")))
+            if crate::kit::main_button(ui, matches!(info, Some(Ok(_))), tr("Make Test Sheet"))
                 .on_hover_text(tr("The sheet opens as a new design."))
                 .clicked()
             {

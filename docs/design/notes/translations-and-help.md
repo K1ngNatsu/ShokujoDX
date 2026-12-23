@@ -25,6 +25,9 @@ This file has the notes of one area of the project. Translations, the help topic
 - Steps do not write files in the folders of the user (no font conversion, no saved correction).
 - `dock::docked` stacks the windows of each egui pass, not of each frame (a frame can have two passes).
 - The tutorial steps scroll a long list with the mouse wheel (`choose`); a step must not show the Clipart tab (it writes the built-in clipart into the folder of the user).
+- A button of a step that is not in a window or a menu is found on the ribbon. So a renamed menu item can click the ribbon button of the same name: give such a step an `expect` (`on = "View > Show > Thread Look"`).
+- The message near the canvas (`toast.rs`) is not a window for the lessons and the pictures (`steps::windows`).
+- Do not build the program while `write_tutorial_pictures` runs: the build reads the same picture files.
 - A step clicks a command under the arrow of a drop-down button through `ribbon::MORE_KEY`.
 
 ## Lessons

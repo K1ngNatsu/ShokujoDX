@@ -1,4 +1,4 @@
-//! The Needles window (Design > Machine and Hoop, ADR 0063): the number of
+//! The Needles window (Hoop > Machine and Hoop, ADR 0063): the number of
 //! needles of the machine, the needle of each color, and the threads to put
 //! on the needles before the start. The engine work is in
 //! `emb_model::needles`.
@@ -80,18 +80,17 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut pin: Option<(emb_model::ThreadId, Option<u8>)> = None;
     let (mut keep, mut auto_all) = (false, false);
     crate::dock::docked(
-        egui::Window::new(tr("Needles")).id(egui::Id::new("Needles")),
+        crate::kit::Window::new(tr("Needles")).id(egui::Id::new("Needles")),
         ctx,
         egui::Id::new("Needles"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .default_width(420.0)
     .show(ctx, |ui| {
         let Some(m) = machine else {
-            ui.label(tr("Select a machine for the design first (Design > Machine and Hoop)."));
+            ui.label(tr("Select a machine for the design first (Hoop > Machine and Hoop)."));
             return;
         };
         ui.label(crate::i18n::fill("The needles of {}.", &[&m.name]));

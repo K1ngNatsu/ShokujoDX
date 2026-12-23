@@ -24,8 +24,7 @@ Reihenfolge fest, in der sie gestickt werden.
 - **Drehen** dreht die Auswahl um den Winkel im Feld daneben (im
   Uhrzeigersinn). **Neigen** neigt sie um die X- und Y-Winkel.
 
-Um das ganze Design im Rahmen zu drehen, benutzen Sie **Design > Design
-drehen**.
+Um das ganze Design im Rahmen zu drehen, benutzen Sie **Rahmen > Design drehen**.
 
 ## Ausrichten, verteilen und Größe
 
@@ -78,9 +77,9 @@ beim Ziehen weiter.
   Stelle in der Stickreihenfolge ein (zum Beispiel 1, damit es zuerst
   gestickt wird), und drücken Sie **Eingabe**. **Esc** behält die alte
   Stelle.
-- **Kompakte Zeilen** (die Schaltfläche nach **Klickreihenfolge**) zeigt
-  eine Zeile für jedes Objekt, mit einem kleinen Bild. Das hilft bei
-  einer langen Liste.
+- **Kompakte Zeilen** (eine Schaltfläche der Reihe oben im Bereich) zeigt
+  eine Zeile für jedes Objekt, mit einem kleinen Bild. Das hilft bei einer
+  langen Liste.
 
 - **An den Anfang**, **Eins zurück**, **Eins vor** und **Ans Ende**
   verschieben die Auswahl in der Reihenfolge.
@@ -96,8 +95,8 @@ jeder Fadenschnitt kostet Zeit.
 
 - **Weniger Farbwechsel** verbindet Blöcke einer Farbe, wo kein
   überlappendes Objekt im Weg ist. Was oben ist, bleibt oben. Der Bereich
-  Reihenfolge hat denselben Befehl (**Farben zusammenführen**), mit der
-  Zahl der Farbwechsel, die er entfernt.
+  Reihenfolge hat denselben Befehl im Menü **Verbessern** (der Zauberstab),
+  mit der Zahl der Farbwechsel, die er entfernt.
 - **Nach Farbe gruppieren**: die wenigsten Farbwechsel. Es kann ein Objekt
   unter eines setzen, das es bedeckt hat, darum prüfen Sie das Design
   danach.
@@ -113,17 +112,17 @@ jeder Fadenschnitt kostet Zeit.
   aus: **Ähnliche Garne zusammenführen** (Garne, deren Farben sich um den
   Wert oder weniger unterscheiden, werden das Garn, das mehr stickt),
   **Kleine Details entfernen** (Füllungen, Satinsäulen und Linien, die
-  kleiner als die Größe sind, nicht in Gruppen), **Lücken übersticken
-  bis** (eine Lücke zum nächsten Teil derselben Farbe bis zu dieser Länge
-  bekommt einen Verbindungsstich statt eines Fadenschnitts; das Design
-  behält den Wert, und ist er aus, entscheidet die Maschine) und
-  **Weniger Farbwechsel**. Eine Tabelle zeigt die Garne, Farbwechsel,
-  Fadenschnitte, Stiche, die Stickzeit und die sichtbaren
-  Verbindungsstiche vorher und nachher, und die Arbeitsfläche markiert die
-  sichtbaren Verbindungsstiche. **Standard** setzt die Werte des ersten
-  Öffnens. **Kleine Details entfernen** lässt auch gesperrte Objekte und
-  die Objekte von Konturen, verknüpften Formen, Knopflöchern,
-  Applikationen und Skizzen. **OK** behält das Ergebnis als einen Schritt, den Sie
+  kleiner als die Größe sind, nicht in Gruppen), **Lücken übersticken bis**
+  (eine Lücke zum nächsten Teil derselben Farbe bis zu dieser Länge bekommt
+  einen Verbindungsstich statt eines Fadenschnitts; das Design behält den
+  Wert, und ist er aus, entscheidet die Maschine) und **Weniger
+  Farbwechsel**. Eine Tabelle zeigt die Garne, Farbwechsel, Fadenschnitte,
+  Stiche, die Stickzeit und die sichtbaren Verbindungsstiche vorher und
+  nachher, und die Arbeitsfläche markiert die sichtbaren Verbindungsstiche.
+  **Standard** setzt die Werte des ersten Öffnens. **Kleine Details
+  entfernen** lässt auch gesperrte Objekte und die Objekte von Konturen,
+  verknüpften Formen, Knopflöchern, Applikationen und Skizzen. **Diese
+  Reihenfolge verwenden** behält das Ergebnis als einen Schritt, den Sie
   rückgängig machen können; **Abbrechen** geht zurück.
 
 ## Kappen
@@ -140,6 +139,6 @@ Die Stiche einer Füllung oder eines Satins hängen davon ab, wo die Nadel
 ist, wenn das Objekt beginnt, darum kann eine Änderung der
 Stickreihenfolge sie etwas ändern. Umformen zeigt den Anfang (grün) und
 das Ende (rot) des ausgewählten Objekts; ziehen Sie sie, um zu ändern, wo
-es beginnt und endet. **Design > Rahmenoptionen > Automatischer Anfang und
+es beginnt und endet. **Rahmen > Rahmenoptionen > Automatischer Anfang und
 Ende** legt fest, wohin die Nadel vor dem ersten Stich und nach dem
 letzten geht.

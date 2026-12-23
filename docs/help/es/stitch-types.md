@@ -7,8 +7,7 @@ keywords: tipo de puntada, tipo de contorno, tipo de relleno, tipo de columna, s
 # Tipos de puntada
 
 El tipo de puntada define el patrón de las puntadas de un objeto. Defínalo
-en Propiedades del objeto, o para muchos objetos a la vez con **Editar >
-Tipos de puntada**:
+en Propiedades del objeto, o para muchos objetos a la vez con **Puntadas > Tipos de puntada**:
 
 - **Tipo de contorno**: las líneas seleccionadas se bordan como una línea
   simple, o como una columna de un tipo de puntada a lo largo de la línea
@@ -41,7 +40,7 @@ línea más marcada. Los tipos de contorno de una línea son también:
   punto, o que se mueven a lo largo de una línea guía. Defina el número
   de **Líneas**, el **Tamaño de la última línea** y el **Punto**. Para
   añadir una guía, seleccione la línea y una línea guía, y después
-  **Editar > Tipos de puntada > Guía de onda**.
+  **Puntadas > Dirección > Guía de onda**.
 - Un tipo de columna (vea abajo): la línea se borda como una columna de un
   ancho fijo, con la línea en el centro.
 
@@ -108,11 +107,11 @@ puntos de aguja a lo largo de sus líneas).
 
 ## Rellenos con líneas: líneas guía y líneas de división
 
-- **Línea guía** (Florentino): seleccione un relleno y una línea, y
-  después **Editar > Tipos de puntada > Línea guía**. Las filas se curvan
-  como la línea. La línea se consume.
-- **Líneas guía** (Guiado): seleccione un relleno y una o más líneas, y
-  después **Líneas guía**. Las filas siguen las líneas y cambian de una a
+- **Curvar filas** (Florentino): seleccione un relleno y una línea, y
+  después **Puntadas > Dirección > Curvar filas**. Las filas se curvan como
+  la línea. La línea se consume.
+- **Seguir líneas** (Guiado): seleccione un relleno y una o más líneas, y
+  después **Seguir líneas**. Las filas siguen las líneas y cambian de una a
   la siguiente.
 - **Líneas de división** (División del usuario): seleccione un relleno y
   una o más líneas, y después **Líneas de división**. Las filas se dividen
@@ -123,8 +122,7 @@ con un botón para quitarlas.
 
 ## Tartán
 
-1. Seleccione un relleno, y después **Editar > Tipos de puntada >
-   Tartán**.
+1. Seleccione un relleno, y después **Puntadas > Patrones y colores > Tartán**.
 2. Escriba el **Sett**: un código de color y un número de hilos para cada
    franja, por ejemplo `K4 R24 K24 Y4` (K negro, R rojo, Y amarillo).
    **Setts…** tiene algunos setts para empezar. La ventana lista todos los
@@ -140,8 +138,7 @@ los otros colores.
 
 ## Degradado
 
-1. Seleccione un relleno, y después **Editar > Tipos de puntada >
-   Degradado**.
+1. Seleccione un relleno, y después **Puntadas > Patrones y colores > Degradado**.
 2. Añada los colores, cada uno con un hilo y un lugar del 0 % (un lado de
    la forma) al 100 % (el otro lado).
 3. Haga clic en **Hacer degradado**.
@@ -152,8 +149,7 @@ desvanece hacia la tela.
 
 ## Bandas
 
-1. Seleccione una columna de satén, y después **Editar > Tipos de puntada >
-   Bandas**.
+1. Seleccione una columna de satén, y después **Puntadas > Patrones y colores > Bandas**.
 2. Elija un hilo para cada banda, desde el primer lado de la columna.
    **Añadir banda** añade una banda (seis como máximo).
 3. **Superposición** define cuánto entra cada banda en la banda de al
@@ -170,7 +166,7 @@ las bandas** vuelve a hacer la columna de un solo hilo.
 
 ## Motivos
 
-**Editar > Tipos de puntada > Motivos** abre la biblioteca de motivos:
+**Puntadas > Patrones y colores > Motivos** abre la biblioteca de motivos:
 
 - **Usar para la selección**: las líneas pasan a ser hileras de motivos,
   las columnas de satén columnas de motivos, los rellenos rellenos de
@@ -189,7 +185,7 @@ mayoría de los motivos, los patrones de división programada, los sellos de
 relieve y los elementos de clipart del programa vienen de familias, y
 usted puede crear un elemento propio.
 
-- **Editar > Tipos de puntada > Familias** abre la ventana Familias. Un
+- **Puntadas > Patrones y colores > Familias** abre la ventana Familias. Un
   botón **Familias…** está también en la ventana Motivos, junto a las
   listas de los patrones y de los sellos en Propiedades del objeto, y en
   el panel Clipart.
@@ -205,7 +201,7 @@ usted puede crear un elemento propio.
 - La **Descripción** es el nombre de la familia y sus números, por ejemplo
   `Waves: 2, 0.3`. La misma descripción da el mismo elemento.
 
-Un borde decorativo también es una familia: en **Digitalizar > Bordes**,
+Un borde decorativo también es una familia: en **Digitalizar > Borde**,
 **Forma** da otra forma a un borde, y **Tamaño de las puntadas** hace sus
 puntadas más pequeñas o más grandes.
 
@@ -219,7 +215,7 @@ al final.
 
 ## Bordes
 
-**Digitalizar > Bordes** añade un borde decorativo (satén, rectas,
+**Digitalizar > Borde** añade un borde decorativo (satén, rectas,
 festón, cordón o motivos) alrededor de la selección, o alrededor de todo
 el diseño si no hay nada seleccionado. Defina el **Espacio alrededor de
 los objetos**, y después haga clic en **Añadir el borde**.

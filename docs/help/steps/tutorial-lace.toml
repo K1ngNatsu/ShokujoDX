@@ -7,7 +7,7 @@
 # Start from the template.
 [[step]]
 item = ["Start from the template", 1]
-command = "Design > Library and Templates > New from Template"
+command = "File > New from Template"
 expect = { window = "New from Template" }
 
 [[step]]
@@ -26,6 +26,7 @@ command = "View > Show > Thread Look"
 
 [[step]]
 button = "Thread Look"
+expect = { on = "View > Show > Thread Look" }
 
 [[step]]
 test_only = true

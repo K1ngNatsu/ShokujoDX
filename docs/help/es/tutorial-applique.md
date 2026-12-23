@@ -54,8 +54,7 @@ aspecto 3D (sarga si no la define).
    hilo** en su menú.
 3. Haga clic en **Ver > Cursor de puntada > Reproductor de puntadas** y
    reproduzca el bordado. Fíjese en las dos paradas.
-4. La hoja de trabajo (**Diseño > Producción > Vista previa de
-   impresión**) lista cada parada.
+4. La hoja de trabajo (**Producción > Imprimir > Vista previa de impresión**) lista cada parada.
 
 ![El corazón de aplique con su tela](applique-heart)
 

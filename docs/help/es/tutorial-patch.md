@@ -62,7 +62,7 @@ hilo** en su menú. La línea de estado muestra **Colores: 2**.
 
 ## Escribir el archivo de máquina
 
-1. Haga clic en **Diseño > Producción > Exportar** y después en
+1. Haga clic en **Producción > Archivo de máquina > Exportar** y después en
    **Exportar…**. El formato de su máquina es el predeterminado.
 2. Guarde también el proyecto (**Guardar**), para cambiar el diseño
    después.

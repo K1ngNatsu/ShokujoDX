@@ -7,7 +7,7 @@
 //!   step with [`Step::item`] starts a stage of the lesson at that item of
 //!   the topic. The tests of the tutorials (`tutorial_steps.rs`) do them
 //!   with pointer and key events.
-//! - A step names a command by its place in English (`Digitize > Shapes >
+//! - A step names a command by its place in English (`Digitize > Basic Shapes >
 //!   Ellipse`) and a button by its English text; the lesson and the tests
 //!   find them in the language of now with `tr`, through the screen
 //!   reader names of the widgets ([`Screen`]).
@@ -441,6 +441,28 @@ pub fn command_at(place: &[&str]) -> Result<(Cmd, RibbonTab, &'static str), Stri
         .ok_or_else(|| format!("no command at \"{}\"", place.join(" > ")))
 }
 
+/// The command at the place `File > Item` of the File menu, with the name
+/// of its group and of its item in the menu.
+pub fn file_command_at(place: &[&str]) -> Option<(Cmd, &'static str, &'static str)> {
+    let [file, name] = place else { return None };
+    if *file != tr("File") {
+        return None;
+    }
+    let plain = |s: &str| s.trim_end_matches('…').to_string();
+    crate::ribbon::FILE_GROUPS.iter().find_map(|g| {
+        let (cmd, item) = (g.items)().into_iter().find(|(_, n)| plain(n) == plain(name))?;
+        Some((cmd, (g.name)(), item))
+    })
+}
+
+/// The command at a place of the ribbon or of the File menu.
+pub fn any_command_at(place: &[&str]) -> Result<Cmd, String> {
+    match file_command_at(place) {
+        Some((cmd, _, _)) => Ok(cmd),
+        None => command_at(place).map(|(cmd, _, _)| cmd),
+    }
+}
+
 /// A widget for a screen reader: its name (empty if it has none), its
 /// place and its kind.
 #[derive(Debug, Clone)]
@@ -485,12 +507,14 @@ pub fn nodes_of(update: &TreeUpdate) -> Vec<Node> {
         .collect()
 }
 
-/// The windows and menus that show (in points).
+/// The windows and menus that show (in points), without the message near
+/// the canvas (`toast.rs`).
 pub fn windows(ctx: &egui::Context) -> Vec<Rect> {
     ctx.memory(|m| {
         let visible = m.areas().visible_layer_ids();
         m.layer_ids()
             .filter(|l| visible.contains(l) && matches!(l.order, egui::Order::Middle | egui::Order::Foreground))
+            .filter(|l| l.id != crate::toast::id())
             .filter_map(|l| m.area_rect(l.id))
             .collect()
     })
@@ -675,15 +699,21 @@ impl Screen {
     /// left of it (a list made with `ComboBox::from_label` has its label
     /// after it).
     fn field_after(&self, l: &Node, roles: &[Role]) -> Option<Node> {
+        let off = |n: &Node| (n.rect.center().y - l.rect.center().y).abs();
         let row: Vec<&Node> = self
             .nodes
             .iter()
             .filter(|n| roles.contains(&n.role))
-            .filter(|n| (n.rect.center().y - l.rect.center().y).abs() < l.rect.height().max(12.0))
+            .filter(|n| off(n) < l.rect.height().max(12.0))
             .collect();
+        // The fields of a panel begin at one line (`kit::field`), and a
+        // label of two lines is as high as two rows: the nearest row first.
+        let right_of = |n: &&&Node| n.rect.left() >= l.rect.right() - 1.0;
+        let nearest = row.iter().filter(right_of).map(|n| off(n)).fold(f32::MAX, f32::min);
         let right = row
             .iter()
-            .filter(|n| n.rect.left() >= l.rect.right() - 1.0)
+            .filter(right_of)
+            .filter(|n| off(n) <= nearest + 4.0)
             .min_by(|a, b| a.rect.left().total_cmp(&b.rect.left()));
         let left = || {
             row.iter()
@@ -706,7 +736,7 @@ impl Screen {
             .find_map(|t| {
                 self.nodes
                     .iter()
-                    .filter(|n| n.name == "Close window" && n.rect.left() > t.rect.left())
+                    .filter(|n| n.name == tr("Close window") && n.rect.left() > t.rect.left())
                     .filter(|n| (n.rect.center().y - t.rect.center().y).abs() < t.rect.height())
                     .min_by(|a, b| a.rect.left().total_cmp(&b.rect.left()))
             })

@@ -105,7 +105,7 @@ levantan las puntadas superiores.
 | Ninguno | Sin base. Úselo para texto pequeño y detalles finos. |
 | Personalizado | Capas de base definidas una a una. |
 
-La tela del diseño (Diseño > Tela) cambia la base de los objetos que
+La tela del diseño (Bastidor > Tela) cambia la base de los objetos que
 tienen base automática.
 
 ## Efectos de las columnas
@@ -144,7 +144,7 @@ columna de satén:
 ## Las propiedades actuales
 
 Los objetos nuevos reciben las **propiedades actuales**: los ajustes de
-la barra de propiedades y del panel Estilos. **Diseño > Hacer actual**
+la barra de propiedades y del panel Estilos. **Bastidor > Hacer actual**
 toma los ajustes de los objetos seleccionados; **Aplicar actual** da las
 propiedades actuales a los objetos seleccionados. Vea [Telas, estilos y
 plantillas](fabrics-and-styles).

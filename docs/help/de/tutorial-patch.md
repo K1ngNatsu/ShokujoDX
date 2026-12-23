@@ -64,7 +64,7 @@ Klicken Sie auf **Ansicht > Zeigen > Garnansicht**, und wählen Sie
 
 ## Die Maschinendatei schreiben
 
-1. Klicken Sie auf **Design > Ausgabe > Exportieren**, dann auf
+1. Klicken Sie auf **Ausgabe > Maschinendatei > Exportieren**, dann auf
    **Exportieren…**. Das Format Ihrer Maschine ist voreingestellt.
 2. Speichern Sie auch das Projekt (**Speichern**), um das Design später zu
    ändern.

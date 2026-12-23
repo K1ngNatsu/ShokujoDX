@@ -368,9 +368,9 @@ Teile bewegen sich so weit, wie ihre anderen Bedingungen es erlauben.
   Richtungen (**Linie**: Klicken Sie eine Linie, und die Richtung geht an
   ihr entlang).
 - Eine Vorschau zeigt die Kopien in Violett, während Sie die Werte ändern.
-  **OK** oder **Eingabe** erstellt das Muster in einem Rückgängig-Schritt,
-  **Anwenden** erstellt es und lässt das Fenster für das nächste offen,
-  und **Esc** oder **Abbrechen** schließt das Fenster.
+  **Muster erstellen** oder **Eingabe** erstellt das Muster in einem
+  Rückgängig-Schritt, **Anwenden** erstellt es und lässt das Fenster für das
+  nächste offen, und **Esc** oder **Abbrechen** schließt das Fenster.
 
 Mit **Assoziativ** (Standard) bleiben die Kopien an die kopierten Kurven
 gebunden: Ändern oder ziehen Sie diese, und die Kopien folgen in ihrem
@@ -465,7 +465,7 @@ Objekte in einem Schritt zurück.
 - Formbefehle nehmen keine verknüpften Objekte an. Lösen Sie zuerst die
   Verknüpfung. Die Knoten eines verknüpften Objekts ändern sich nicht mit
   Umformen: Ändern Sie die Skizze, oder benutzen Sie zuerst Aufteilen.
-  **Grafik > Randkontur** nimmt verknüpfte Objekte an: Sie bleiben
+  **Grafik > Rand** nimmt verknüpfte Objekte an: Sie bleiben
   verknüpft, und der Rand folgt den Änderungen der Skizze.
 
 ## Ziehen

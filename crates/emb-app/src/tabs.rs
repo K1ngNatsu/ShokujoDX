@@ -440,7 +440,7 @@ mod tests {
         h.st.request(Pending::Quit);
         assert_eq!(h.st.confirm, Some(Pending::Quit));
         let first = h.st.active_tab;
-        // "Don't save" goes to the next unsaved design.
+        // "Don't Save" goes to the next unsaved design.
         h.st.confirm = None;
         h.st.perform(Pending::Quit);
         assert_eq!(h.st.confirm, Some(Pending::Quit));

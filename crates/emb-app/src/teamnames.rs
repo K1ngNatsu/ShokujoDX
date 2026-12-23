@@ -268,13 +268,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         ) && !tn.columns.iter().any(|c| c.object == *id)
     });
     crate::dock::docked(
-        egui::Window::new(tr("Team Names")).id(egui::Id::new("Team Names")),
+        crate::kit::Window::new(tr("Team Names")).id(egui::Id::new("Team Names")),
         ctx,
         egui::Id::new("Team Names"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .default_width(460.0)
     .show(ctx, |ui| {
         // Not "Columns": that is the word for satin columns in some
@@ -392,7 +391,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             );
             ui.horizontal(|ui| {
                 ui.checkbox(&mut w.header, tr("The first line is a header"));
-                if ui.button(tr("Add these names")).clicked() {
+                if crate::kit::main_button(ui, true, tr("Add These Names")).clicked() {
                     tn.import_text(&w.paste, w.header);
                     w.paste.clear();
                 }

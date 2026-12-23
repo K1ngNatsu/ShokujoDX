@@ -325,12 +325,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut stop = false;
     // One window id for both commands (the help of F1 and the place).
     crate::dock::docked(
-        egui::Window::new(job.what.command()).id(egui::Id::new("Lettering from Shapes")),
+        crate::kit::Window::new(job.what.command()).id(egui::Id::new("Lettering from Shapes")),
         ctx,
         egui::Id::new("Lettering from Shapes"),
         st.canvas_rect,
     )
-    .collapsible(false)
     .resizable(false)
     .show(ctx, |ui| {
         if total == 0 {

@@ -19,7 +19,7 @@ inside a design, for example for Richelieu work or eyelets.
    design when it can.
 4. Set the **Cut spacing**: the distance between two cuts of the needle
    along the line.
-5. Click **Make cut lines**.
+5. Click **Make Cut Lines**.
 
 ## How the cut lines sew
 

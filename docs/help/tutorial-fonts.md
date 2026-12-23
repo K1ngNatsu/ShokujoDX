@@ -48,7 +48,7 @@ Use an embroidery font when you can.
 2. Type `Sam`.
 3. In the **Font** list, select **Pacifico**. The list has a search field
    at its top.
-4. Set **Height** to 20 mm, and click **OK**.
+4. Set **Height** to 20 mm, and click **Add Lettering**.
 
 Object Properties shows the size range of the font under **Height**.
 
@@ -80,8 +80,7 @@ fills. The **Stitch type** in Object Properties chooses:
    sew well.
 2. Click **Lettering > Lettering > Fonts**, and click **For small text**.
    The list shows the fonts for letters from 4 mm high.
-3. Click **Atkinson Hyperlegible**, then **Use for the selected
-   lettering**. The warning goes.
+3. Click **Atkinson Hyperlegible**, then **Use for the Selected Lettering**. The warning goes.
 
 ![Fonts for small text](fonts-small)
 

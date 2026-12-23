@@ -368,7 +368,7 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
             }
             ui.horizontal(|ui| {
                 let some = !st.picture.adjust.is_none();
-                if ui.add_enabled(some, egui::Button::new(tr("Apply"))).clicked() {
+                if crate::kit::main_button(ui, some, tr("Apply")).clicked() {
                     st.adjust_backdrop();
                 }
                 if ui.add_enabled(some, egui::Button::new(tr("Reset"))).clicked() {

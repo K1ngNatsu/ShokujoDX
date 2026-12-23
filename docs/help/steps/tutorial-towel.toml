@@ -13,7 +13,7 @@ expect = { objects = 0 }
 # The fabric.
 [[step]]
 item = ["Set the fabric", 2]
-command = "Design > Fabric and Styles > Fabric"
+command = "Hoop > Fabric and Styles > Fabric"
 expect = { window = "Fabric" }
 
 [[step]]
@@ -24,7 +24,7 @@ button = "Not set"
 button = "Towel (terry)"
 
 [[step]]
-button = "Apply"
+button = "Use This Fabric"
 expect = { fabric = "towel" }
 
 # The monogram.
@@ -47,7 +47,7 @@ area = "windows"
 
 [[step]]
 item = ["Make the monogram", 4]
-button = "Add to the design"
+button = "Add to the Design"
 expect = { window = "Monogram (Selected)", warnings = 0 }
 
 [[step]]
@@ -75,6 +75,7 @@ command = "View > Show > Thread Look"
 
 [[step]]
 button = "Thread Look"
+expect = { on = "View > Show > Thread Look" }
 
 [[step]]
 test_only = true

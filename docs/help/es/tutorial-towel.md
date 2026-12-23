@@ -17,9 +17,9 @@ recubrimiento soluble en agua.
 
 1. Haga clic en [Abrir el diseño inicial](sample:towel). Es un diseño
    vacío.
-2. Haga clic en **Diseño > Tela y estilos > Tela**.
+2. Haga clic en **Bastidor > Tela y estilos > Tela**.
 3. En la lista **Tela**, seleccione **Toalla (rizo)** y haga clic en
-   **Aplicar**. El programa hace la base más fuerte y las puntadas más
+   **Usar esta tela**. El programa hace la base más fuerte y las puntadas más
    densas, para que se queden sobre el pelo. La hoja de trabajo muestra
    la entretela y el recubrimiento.
 
@@ -51,7 +51,7 @@ recubrimiento soluble en agua.
    tela**) se ve la textura de tela de la toalla.
 2. La línea de estado muestra **Colores: 3** (la capa base, las letras y
    el borde) y ninguna advertencia.
-3. **Diseño > Producto > Producto** muestra el diseño sobre una toalla a
+3. **Producción > Producto > Producto** muestra el diseño sobre una toalla a
    tamaño real.
 
 ![El monograma sobre la tela de la toalla](towel-stitches)

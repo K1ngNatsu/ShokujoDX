@@ -358,7 +358,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     }
     let mut open = true;
     crate::dock::docked(
-        egui::Window::new(tr("Turntable")).id(egui::Id::new("Turntable")),
+        crate::kit::Window::new(tr("Turntable")).id(egui::Id::new("Turntable")),
         ctx,
         egui::Id::new("Turntable"),
         st.canvas_rect,
@@ -375,7 +375,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
 fn contents(ui: &mut egui::Ui, st: &mut AppState) {
     if !can_turn(st.doc.design()) {
         ui.label(tr(
-            "Choose a drawn product first (Design > Product). A photo of a product cannot turn.",
+            "Choose a drawn product first (Output > Product). A photo of a product cannot turn.",
         ));
         return;
     }
@@ -486,8 +486,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
     let saving = t.saving.is_some();
     ui.horizontal(|ui| {
         ui.add_enabled_ui(ready == STEPS && !saving, |ui| {
-            if ui
-                .button(tr("Save GIF…"))
+            if crate::kit::main_button(ui, true, tr("Save GIF…"))
                 .on_hover_text(tr("Save the turn as an animated picture (GIF)."))
                 .clicked()
             {

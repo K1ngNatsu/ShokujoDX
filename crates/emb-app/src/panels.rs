@@ -3,7 +3,7 @@
 use crate::workspace::Length;
 use std::ops::RangeInclusive;
 
-use eframe::egui::{self, Sense, Vec2};
+use eframe::egui::{self, Vec2};
 use emb_model::{
     ColumnPattern, CrossStyle, FillParams, FillPattern, MergeKey, ObjectId, ObjectKind, RunStyle, RunningParams,
     SatinParams, Underlay,
@@ -13,7 +13,6 @@ use crate::i18n::tr;
 use crate::stitch_types::column_params;
 
 use crate::app::AppState;
-use crate::canvas::color32;
 use crate::words;
 
 /// What the slider of a parameter shows: the key of its undo step, its
@@ -44,7 +43,7 @@ fn param_slider(
     // Wrapped: in a translation the word after the slider can go past the
     // edge of the panel.
     ui.horizontal_wrapped(|ui| {
-        ui.label(label).on_hover_text(help);
+        crate::kit::field(ui, label).on_hover_text(help);
         let resp = ui.add(
             crate::workspace::slider(&mut v, range)
                 .clamping(egui::SliderClamping::Edits)
@@ -84,36 +83,20 @@ fn thread_picker(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
         [first, rest @ ..] if rest.iter().all(|t| t == first) => threads.iter().find(|t| t.id == *first),
         _ => None,
     };
-    let mut new_thread = None;
+    let now = current.map_or(emb_model::Rgb(128, 128, 128), |t| t.color);
+    let name = current.map_or_else(|| tr("(mixed)").to_string(), |t| t.name.clone());
     ui.horizontal(|ui| {
-        ui.label(tr("Thread"));
-        if let Some(t) = current {
-            let (r, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
-            ui.painter().rect_filled(r, 2.0, color32(t.color));
-        }
-        egui::ComboBox::from_id_salt("thread")
-            .selected_text(current.map(|t| t.name.clone()).unwrap_or_else(|| tr("(mixed)").into()))
-            .show_ui(ui, |ui| {
-                for t in &threads {
-                    if ui
-                        .selectable_label(Some(t.id) == current.map(|c| c.id), &t.name)
-                        .clicked()
-                    {
-                        new_thread = Some(t.id);
-                    }
-                }
-            });
+        crate::kit::field(ui, tr("Thread"));
+        let color = crate::color_pick::swatch(ui, now, 18.0, false, tr("Change the thread"));
+        let text = ui.add(egui::Button::new(format!(
+            "{name}  {}",
+            egui_phosphor::regular::CARET_DOWN
+        )));
+        let resp = (color | text).on_hover_text(tr(
+            "Click to change the thread: a thread of the design, a thread of the chart, or any color.",
+        ));
+        crate::color_pick::thread_box(&resp, st, ids, now);
     });
-    if let Some(t) = new_thread {
-        let ids = ids.to_vec();
-        st.doc.edit(tr("Change thread"), |d| {
-            for id in ids {
-                if let Some(o) = d.object_mut(id) {
-                    o.thread = t;
-                }
-            }
-        });
-    }
 }
 
 pub fn properties(ui: &mut egui::Ui, st: &mut AppState) {
@@ -122,8 +105,10 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState) {
         return;
     }
     object_properties(ui, st);
-    ui.separator();
-    crate::backdrop::panel(ui, st);
+    if st.doc.design().backdrop.is_some() {
+        ui.separator();
+        crate::backdrop::panel(ui, st);
+    }
 }
 
 /// A part of Object Properties that folds, with a separator line over it
@@ -265,15 +250,6 @@ fn object_properties(ui: &mut egui::Ui, st: &mut AppState) {
     part(ui, tr("Position and size"), "transform", kind, false, |ui| {
         transform_section(ui, st, &[id])
     });
-
-    ui.separator();
-    ui.weak(crate::i18n::fill(
-        "Object id {}, revision {}",
-        &[&obj.id.0, &obj.revision],
-    ))
-    .on_hover_text(tr(
-        "The stitch cache key is (id, revision). Undo restores the old revision.",
-    ));
 }
 
 /// The stitch settings of the object `id` (`obj`): the settings of its
@@ -394,7 +370,7 @@ fn outline_type_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &
     let mut motif_run = false;
     let mut make_ripple = false;
     ui.horizontal(|ui| {
-        ui.label(tr("Outline Type")).on_hover_text(tr(words::OUTLINE_HELP));
+        crate::kit::field(ui, tr("Outline type")).on_hover_text(tr(words::OUTLINE_HELP));
         let shown = if ripple {
             "Ripple"
         } else if motif {
@@ -469,8 +445,7 @@ fn ripple_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, r: &emb_mo
     let mut lines = r.lines;
     let mut end = r.end_percent;
     ui.horizontal(|ui| {
-        ui.label(tr("Lines"))
-            .on_hover_text(tr("The number of lines, the line itself included."));
+        crate::kit::field(ui, tr("Lines")).on_hover_text(tr("The number of lines, the line itself included."));
         let resp = ui.add(crate::workspace::slider(&mut lines, 1..=100).clamping(egui::SliderClamping::Edits));
         if resp.changed() {
             edit_ripple(st, id, "lines", "Change ripple lines", &|r| r.lines = lines);
@@ -483,7 +458,7 @@ fn ripple_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, r: &emb_mo
         }
     });
     ui.horizontal(|ui| {
-        ui.label(tr("Size of the last line")).on_hover_text(tr(
+        crate::kit::field(ui, tr("Size of the last line")).on_hover_text(tr(
             "0 %: the lines go to the point. 100 %: all lines have the size of the line.",
         ));
         let resp = ui.add(
@@ -514,7 +489,7 @@ fn ripple_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, r: &emb_mo
         let (mut x, mut y) = (off.x, off.y);
         let (mut changed, mut stop, mut middle_again) = (false, false, false);
         ui.horizontal(|ui| {
-            ui.label(tr("Point")).on_hover_text(tr(
+            crate::kit::field(ui, tr("Point")).on_hover_text(tr(
                 "Where the lines get smaller to, measured from the middle of the line (right, down).",
             ));
             for v in [&mut x, &mut y] {
@@ -544,7 +519,7 @@ fn ripple_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, r: &emb_mo
     ui.horizontal(|ui| {
         if r.guide.is_empty() {
             ui.weak(tr("No guide line.")).on_hover_text(tr(
-                "To add one, select this line and a guide line, then Edit > Stitch Types > Ripple Guide.",
+                "To add one, select this line and a guide line, then Stitches > Direction > Ripple Guide.",
             ));
         } else {
             ui.label(crate::i18n::fill("Guide line: {} points", &[&(r.guide.len())]));
@@ -582,7 +557,7 @@ fn ripple_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, r: &emb_mo
 /// The motif of an object, and a button to the Motifs window.
 fn motif_row(ui: &mut egui::Ui, st: &mut AppState, m: &emb_model::Motif) {
     ui.horizontal(|ui| {
-        ui.label(tr("Motif")).on_hover_text(tr(words::MOTIF_HELP));
+        crate::kit::field(ui, tr("Motif")).on_hover_text(tr(words::MOTIF_HELP));
         crate::motifs::preview(ui, m, Vec2::new(60.0, 22.0), ui.visuals().text_color());
         ui.label(crate::i18n::tr(&m.name));
         if ui.button(tr("Motifs…")).on_hover_text(tr(words::MOTIF_HELP)).clicked() {
@@ -671,7 +646,7 @@ fn count_slider(
 ) {
     let mut v = value;
     ui.horizontal(|ui| {
-        ui.label(label);
+        crate::kit::field(ui, label);
         let resp = ui.add(crate::workspace::slider(&mut v, range).clamping(egui::SliderClamping::Edits));
         if resp.changed() {
             st.doc.edit_merged(
@@ -697,7 +672,7 @@ fn count_slider(
 fn column_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &SatinParams, column: bool) {
     let mut pick = None;
     ui.horizontal(|ui| {
-        ui.label(if column { "Column Type" } else { "Stitches" })
+        crate::kit::field(ui, if column { tr("Column type") } else { tr("Stitches") })
             .on_hover_text(tr(words::COLUMN_HELP));
         egui::ComboBox::from_id_salt("column_type")
             .selected_text(tr(params.pattern.name()))
@@ -849,7 +824,7 @@ fn column_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &S
     if let Some(b) = params.active_band() {
         ui.weak(crate::i18n::fill("Band {} of {}", &[&(b.index + 1), &b.count]))
             .on_hover_text(tr(
-                "This column sews one band of the width. Edit > Stitch Types > Bands changes the bands.",
+                "This column sews one band of the width. Stitches > Patterns and Colors > Bands changes the bands.",
             ));
     }
     if let ColumnPattern::ProgramSplit { scale } = pattern {
@@ -965,7 +940,7 @@ fn column_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &S
 pub fn underlay_combo(ui: &mut egui::Ui, salt: &str, value: &mut Underlay) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
-        ui.label(tr("Underlay")).on_hover_text(tr(words::UNDERLAY_HELP));
+        crate::kit::field(ui, tr("Underlay")).on_hover_text(tr(words::UNDERLAY_HELP));
         egui::ComboBox::from_id_salt(salt)
             .selected_text(words::underlay(value))
             .show_ui(ui, |ui| {
@@ -1065,10 +1040,16 @@ fn scale_from_picker(ui: &mut egui::Ui, on: crate::manipulate::ScaleFrom) -> Opt
     picked
 }
 
-/// Position, size, rotation and mirror for the selection, in screen
-/// directions (the design-level rotation is taken into account).
-/// X and Y are the center of the selection, measured from the hoop center.
-fn transform_section(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
+/// The lock of the proportions: one lock for the property bar and Object
+/// Properties.
+fn lock_id() -> egui::Id {
+    egui::Id::new("lock_ratio")
+}
+
+/// The place (from the hoop center) and the size of the objects `ids`, as
+/// fields: in one row of the property bar (`bar`), or as a grid in Object
+/// Properties.
+pub fn box_fields(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId], bar: bool) {
     use emb_geom::{Point, Transform};
     use emb_model::edit::scale_about;
 
@@ -1091,8 +1072,8 @@ fn transform_section(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
         (b.width(), b.height())
     };
     let key_base = format!("props-transform-{}", ids.first().map(|i| i.0).unwrap_or(0));
-    let lock_id = ui.id().with("lock_ratio");
-    let mut lock = ui.data_mut(|d| *d.get_persisted_mut_or(lock_id, true));
+
+    let lock = ui.data_mut(|d| *d.get_persisted_mut_or(lock_id(), true));
 
     let mut new_x = offset.x;
     let mut new_y = offset.y;
@@ -1100,50 +1081,53 @@ fn transform_section(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
     let mut new_h = h;
     let mut stop = false;
     let mut changed: Option<&str> = None;
-    egui::Grid::new("transform_grid")
-        .num_columns(4)
-        .spacing([6.0, 4.0])
-        .show(ui, |ui| {
-            let mut field = |ui: &mut egui::Ui, label: &str, v: &mut f64, min: f64, which: &'static str| {
-                ui.label(label);
-                let r = ui.add(
-                    crate::workspace::drag(v)
-                        .speed(0.1)
-                        .range(min..=10_000.0)
-                        // A straight line has no height: show 0, do not change it.
-                        .clamp_existing_to_range(false)
-                        .length()
-                        .fixed_decimals(1),
-                );
-                if r.changed() {
-                    changed = Some(which);
-                }
-                if r.drag_stopped() || r.lost_focus() {
-                    stop = true;
-                }
-            };
-            field(ui, "X", &mut new_x, -10_000.0, "x");
-            field(ui, "Y", &mut new_y, -10_000.0, "y");
+    let mut fields = |ui: &mut egui::Ui| {
+        let mut field = |ui: &mut egui::Ui, label: &str, v: &mut f64, min: f64, which: &'static str| {
+            ui.label(label);
+            let r = ui.add(
+                crate::workspace::drag(v)
+                    .speed(0.1)
+                    .range(min..=10_000.0)
+                    // A straight line has no height: show 0, do not change it.
+                    .clamp_existing_to_range(false)
+                    .length()
+                    .fixed_decimals(1),
+            );
+            if r.changed() {
+                changed = Some(which);
+            }
+            if r.drag_stopped() || r.lost_focus() {
+                stop = true;
+            }
+        };
+        field(ui, "X", &mut new_x, -10_000.0, "x");
+        field(ui, "Y", &mut new_y, -10_000.0, "y");
+        if !bar {
             ui.end_row();
-            field(ui, "W", &mut new_w, 0.5, "w");
-            field(ui, "H", &mut new_h, 0.5, "h");
-            ui.end_row();
-        });
-    ui.horizontal(|ui| {
-        if ui.checkbox(&mut lock, tr("Keep proportions")).changed() {
-            ui.data_mut(|d| d.insert_persisted(lock_id, lock));
         }
-        ui.add_space(12.0);
-        ui.label(tr("Scale from")).on_hover_text(tr(
-            "The point that stays in place when you change the size here or with the handles on the canvas. \
-             Alt while you drag a handle: from the opposite side.",
-        ));
-        if let Some(from) = scale_from_picker(ui, st.settings.scale_from) {
-            let mut s = st.settings.clone();
-            s.scale_from = from;
-            st.set_settings(s);
+        field(ui, "W", &mut new_w, 0.5, "w");
+        field(ui, "H", &mut new_h, 0.5, "h");
+    };
+    if bar {
+        fields(ui);
+        // The lock of the proportions, beside the size.
+        let icon = if lock {
+            egui_phosphor::regular::LOCK_SIMPLE
+        } else {
+            egui_phosphor::regular::LOCK_SIMPLE_OPEN
+        };
+        let r = ui
+            .selectable_label(lock, icon)
+            .on_hover_text(tr("Keep proportions: the width and the height change together."));
+        if crate::a11y::named_toggle(r, tr("Lock the proportions"), lock).clicked() {
+            ui.data_mut(|d| d.insert_persisted(lock_id(), !lock));
         }
-    });
+    } else {
+        egui::Grid::new("transform_grid")
+            .num_columns(4)
+            .spacing([6.0, 4.0])
+            .show(ui, fields);
+    }
 
     if let Some(which) = changed {
         let t = match which {
@@ -1182,6 +1166,35 @@ fn transform_section(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
     if stop {
         st.doc.end_merge();
     }
+}
+
+/// Position, size, rotation and mirror for the selection, in screen
+/// directions (the design-level rotation is taken into account).
+/// X and Y are the center of the selection, measured from the hoop center.
+fn transform_section(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
+    box_fields(ui, st, ids, false);
+    let design = st.doc.design();
+    let Some(b) = design.bbox_of(ids) else { return };
+    let rot = design.rotation_transform();
+    // The point that stays when the slant changes.
+    let anchor = st.settings.scale_from.point(design, b);
+    let key_base = format!("props-transform-{}", ids.first().map(|i| i.0).unwrap_or(0));
+    let mut lock = ui.data_mut(|d| *d.get_persisted_mut_or(lock_id(), true));
+    ui.horizontal(|ui| {
+        if ui.checkbox(&mut lock, tr("Keep proportions")).changed() {
+            ui.data_mut(|d| d.insert_persisted(lock_id(), lock));
+        }
+        ui.add_space(12.0);
+        ui.label(tr("Scale from")).on_hover_text(tr(
+            "The point that stays in place when you change the size here or with the handles on the canvas. \
+             Alt while you drag a handle: from the opposite side.",
+        ));
+        if let Some(from) = scale_from_picker(ui, st.settings.scale_from) {
+            let mut s = st.settings.clone();
+            s.scale_from = from;
+            st.set_settings(s);
+        }
+    });
 
     // Slant (owner request, 2026-11-13, ADR 0092): in screen directions,
     // about the Scale from point. The fields show the slant of the change
@@ -1191,7 +1204,7 @@ fn transform_section(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
     let (mut h1, mut v1) = (h0, v0);
     let mut slant_stop = false;
     ui.horizontal(|ui| {
-        ui.label(tr("Slant")).on_hover_text(tr(
+        crate::kit::field(ui, tr("Slant")).on_hover_text(tr(
             "Slant the selection, in degrees: ↔ moves the top to the right, ↕ moves the right side down. The Scale from point stays.",
         ));
         for (v, arrow) in [(&mut h1, "↔"), (&mut v1, "↕")] {
@@ -1224,7 +1237,7 @@ fn transform_section(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
     }
 
     ui.horizontal(|ui| {
-        ui.label(tr("Rotate"));
+        crate::kit::field(ui, tr("Rotate"));
         for (text, deg) in [("⟲ 90°", -90.0), ("⟲ 15°", -15.0), ("⟳ 15°", 15.0), ("⟳ 90°", 90.0)] {
             if ui.small_button(text).clicked() {
                 st.rotate_selection(deg);
@@ -1233,7 +1246,7 @@ fn transform_section(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
     });
     // The row can be wider than a narrow panel: it goes on in a new line.
     ui.horizontal_wrapped(|ui| {
-        ui.label(tr("Mirror"));
+        crate::kit::field(ui, tr("Mirror"));
         if ui.small_button(tr("↔ Left-right")).clicked() {
             st.mirror_selection(true);
         }
@@ -1250,7 +1263,7 @@ fn transform_section(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
 fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &FillParams) {
     let mut pick = None;
     ui.horizontal(|ui| {
-        ui.label(tr("Fill Type")).on_hover_text(tr(words::FILL_HELP));
+        crate::kit::field(ui, tr("Fill type")).on_hover_text(tr(words::FILL_HELP));
         egui::ComboBox::from_id_salt("fill_type")
             .selected_text(tr(params.pattern.name()))
             .show_ui(ui, |ui| {
@@ -1412,7 +1425,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
         let mut angle = dir.angle_deg;
         let mut remove = false;
         ui.horizontal(|ui| {
-            ui.label(tr("Angle to the direction line"))
+            crate::kit::field(ui, tr("Angle to the direction line"))
                 .on_hover_text(tr("90°: the stitches go square across the direction line."));
             let resp = ui.add(
                 crate::workspace::slider(&mut angle, 1.0..=179.0)
@@ -1455,7 +1468,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
     if uses_angle && params.direction.is_none() {
         let mut angle = params.angle_deg;
         ui.horizontal_wrapped(|ui| {
-            ui.label(tr("Angle")).on_hover_text(tr(words::ANGLE_HELP));
+            crate::kit::field(ui, tr("Angle")).on_hover_text(tr(words::ANGLE_HELP));
             let resp = ui.add(
                 crate::workspace::slider(&mut angle, 0.0..=179.0)
                     .clamping(egui::SliderClamping::Edits)
@@ -1590,7 +1603,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
             let mut bold = *passes >= 3;
             let mut changed = false;
             ui.horizontal(|ui| {
-                ui.label(tr("Crosses"));
+                crate::kit::field(ui, tr("Crosses"));
                 for (s, name) in [
                     (CrossStyle::Full, "X"),
                     (CrossStyle::Diagonal, "/"),
@@ -1706,7 +1719,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
             let mut new_style = *style;
             let mut changed = false;
             ui.horizontal(|ui| {
-                ui.label(tr("Line"));
+                crate::kit::field(ui, tr("Line"));
                 for (s, name) in [
                     (RunStyle::Run, tr("Run")),
                     (RunStyle::Backstitch, tr("Backstitch")),
@@ -1753,7 +1766,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
             let mut new_tile = *tile;
             let mut changed = false;
             ui.horizontal(|ui| {
-                ui.label(tr("Tiles")).on_hover_text(tr(words::TILE_HELP));
+                crate::kit::field(ui, tr("Tiles")).on_hover_text(tr(words::TILE_HELP));
                 for t in emb_model::MeanderTile::ALL {
                     changed |= ui.selectable_value(&mut new_tile, t, tr(t.name())).changed();
                 }
@@ -1840,7 +1853,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
 fn split_pattern_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current: &str, scale: f64, column: bool) {
     let mut pick = None;
     ui.horizontal(|ui| {
-        ui.label(tr("Pattern")).on_hover_text(tr(words::SPLIT_PATTERN_HELP));
+        crate::kit::field(ui, tr("Pattern")).on_hover_text(tr(words::SPLIT_PATTERN_HELP));
         egui::ComboBox::from_id_salt("split_pattern")
             .selected_text(tr(current))
             .height(360.0)
@@ -1909,7 +1922,7 @@ fn split_pattern_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current:
     };
     let mut v = scale;
     ui.horizontal(|ui| {
-        ui.label(tr("Pattern size"));
+        crate::kit::field(ui, tr("Pattern size"));
         let resp = ui.add(
             crate::workspace::slider(&mut v, 0.5..=4.0)
                 .clamping(egui::SliderClamping::Edits)
@@ -1950,7 +1963,7 @@ fn stamps_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &FillPa
     let mut remove = None;
     for (i, s) in params.stamps.iter().enumerate() {
         ui.horizontal(|ui| {
-            ui.label(crate::i18n::tr(&s.stamp.name));
+            crate::kit::field(ui, crate::i18n::tr(&s.stamp.name));
             if ui.small_button(tr("Remove")).clicked() {
                 remove = Some(i);
             }
@@ -1964,7 +1977,7 @@ fn stamps_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &FillPa
         for (k, (label, value, range, suffix)) in fields.into_iter().enumerate() {
             let mut v = value;
             ui.horizontal(|ui| {
-                ui.label(label);
+                crate::kit::field(ui, label);
                 let resp = ui.add(
                     crate::workspace::slider(&mut v, range)
                         .clamping(egui::SliderClamping::Edits)
@@ -2089,7 +2102,7 @@ fn radial_center_ui(
     let mut changed = false;
     let mut stop = false;
     ui.horizontal(|ui| {
-        ui.label(tr("Center")).on_hover_text(tr(words::CENTER_HELP));
+        crate::kit::field(ui, tr("Center")).on_hover_text(tr(words::CENTER_HELP));
         for v in [&mut x, &mut y] {
             let r = ui.add(crate::workspace::drag(v).speed(0.2).length().fixed_decimals(1));
             changed |= r.changed();
@@ -2138,7 +2151,7 @@ fn fill_slider(
     let mut v = value;
     let whole = suffix.is_empty();
     ui.horizontal(|ui| {
-        ui.label(label);
+        crate::kit::field(ui, label);
         let slider = crate::workspace::slider(&mut v, range).clamping(egui::SliderClamping::Edits);
         let slider = if whole {
             slider.step_by(1.0).fixed_decimals(0)
@@ -2173,7 +2186,7 @@ fn lean_slider(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, value: f64) {
     let max = emb_model::object::MAX_LEAN_DEG;
     let mut v = value;
     ui.horizontal(|ui| {
-        ui.label(tr("Lean")).on_hover_text(tr(
+        crate::kit::field(ui, tr("Lean")).on_hover_text(tr(
             "The angle of the top stitches from square across the column. 0°: square. The underlay does not lean.",
         ));
         let resp = ui.add(
@@ -2213,7 +2226,7 @@ fn fill_free_slider(
 ) {
     let mut v = value;
     ui.horizontal(|ui| {
-        ui.label(label);
+        crate::kit::field(ui, label);
         let resp = ui.add(
             crate::workspace::slider(&mut v, range)
                 .clamping(egui::SliderClamping::Edits)

@@ -401,13 +401,12 @@ pub fn envelope_window(ctx: &egui::Context, st: &mut AppState) {
     let mut open = true;
     let (mut ok, mut cancel) = (false, false);
     crate::dock::docked(
-        egui::Window::new(tr("Envelope")).id(egui::Id::new("Envelope")),
+        crate::kit::Window::new(tr("Envelope")).id(egui::Id::new("Envelope")),
         ctx,
         egui::Id::new("Envelope"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .default_width(280.0)
     .show(ctx, |ui| {
@@ -440,8 +439,8 @@ pub fn envelope_window(ctx: &egui::Context, st: &mut AppState) {
         ui.weak(tr("Lettering has its own envelope: Object Properties > Lettering art."));
         ui.separator();
         ui.horizontal(|ui| {
-            ok = ui.button(tr("OK")).clicked();
-            cancel = ui.button(tr("Cancel")).clicked();
+            ok = crate::kit::main_button(ui, true, tr("Bend the Shapes")).clicked();
+            cancel = crate::kit::button(ui, tr("Cancel")).clicked();
         });
     });
     if cancel || !open {

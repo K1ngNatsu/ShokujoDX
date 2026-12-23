@@ -8,7 +8,7 @@ keywords: biblioteca, biblioteca de diseños, carpeta, catálogo, encontrar, bus
 
 ## La biblioteca de diseños
 
-**Diseño > Biblioteca de diseños** (o **Archivo > Biblioteca de diseños**)
+**Archivo > Biblioteca de diseños** (o **Archivo > Biblioteca de diseños**)
 muestra el panel Biblioteca: los diseños de sus carpetas de diseños y sus
 subcarpetas, con una imagen de cada uno.
 

@@ -6,9 +6,9 @@ keywords: detalles del pedido, cliente, número de pedido, tallas, colocación, 
 ---
 # Pedidos, presupuestos y tiempos de producción
 
-**Diseño > Detalles del pedido** conserva el pedido del diseño: el
+**Producción > Detalles del pedido** conserva el pedido del diseño: el
 cliente, el número de pedido, la prenda, las tallas, la colocación y la
-fecha de entrega. **Diseño > Presupuesto** da el precio del pedido a
+fecha de entrega. **Producción > Presupuesto** da el precio del pedido a
 partir de sus listas de precios, y el tiempo para bordarlo en su máquina.
 También crea una hoja de presupuesto para el cliente.
 
@@ -16,7 +16,7 @@ También crea una hoja de presupuesto para el cliente.
 
 - **Número de pedido**, **Cliente**, **Prenda** y **Color de la prenda**.
 - **Colocación**: escríbala, o elija un lugar del menú (los lugares de los
-  productos, Diseño > Producto).
+  productos, Producción > Producto).
 - **Fecha de entrega**: como `YYYY-MM-DD`. **Hoy** pone la fecha de hoy.
 - **Tallas**: **Añadir una talla** para cada talla y sus piezas, o
   **Añadir las tallas habituales** (XS a XXL). Sin tallas, defina la
@@ -87,7 +87,7 @@ Es para usted: no está en la hoja de presupuesto.
 ## Tiempo de producción
 
 El tiempo de producción es el tiempo para bordar todo el pedido. Usa los
-tiempos de **Diseño > Ajustes de la máquina**:
+tiempos de **Bastidor > Ajustes de la máquina**:
 
 - **Cabezales**: las piezas que la máquina borda a la vez. Un ciclo borda
   una pieza en cada cabezal.

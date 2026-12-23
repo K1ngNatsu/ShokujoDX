@@ -19,8 +19,8 @@ topping.
 ## Set the fabric
 
 1. Click [Open the start design](sample:towel). It is an empty design.
-2. Click **Design > Fabric and Styles > Fabric**.
-3. In the **Fabric** list, select **Towel (terry)**, and click **Apply**.
+2. Click **Hoop > Fabric and Styles > Fabric**.
+3. In the **Fabric** list, select **Towel (terry)**, and click **Use This Fabric**.
    The program makes the underlay heavier and the stitches denser, so
    they stay on top of the pile. The worksheet shows the backing and the
    topping.
@@ -32,7 +32,7 @@ topping.
 3. Click the template **Stacked in an oval**. It sets the style, the
    size, the border and the ornaments. You can change each of them
    after.
-4. Click **Add to the design**. The monogram is on the canvas, and the
+4. Click **Add to the Design**. The monogram is on the canvas, and the
    window changes the selected monogram now.
 5. Close the **Monogram** window.
 
@@ -53,7 +53,7 @@ topping.
    texture of the towel shows.
 2. The status line shows **Colors: 3** (the laydown, the letters and the
    border) and no warning.
-3. **Design > Product > Product** shows the design on a towel at real
+3. **Output > Product > Product** shows the design on a towel at real
    size.
 
 ![The monogram on the towel fabric](towel-stitches)

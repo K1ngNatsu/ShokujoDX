@@ -25,9 +25,9 @@ navy circle with a yellow star.
 
 ## The fabric
 
-1. Click **Design > Fabric and Styles > Fabric**.
+1. Click **Hoop > Fabric and Styles > Fabric**.
 2. In the **Fabric** list, select **Aida cloth (cross stitch)**, and click
-   **Apply**. The 3D view shows the weave of Aida, with its holes.
+   **Use This Fabric**. The 3D view shows the weave of Aida, with its holes.
 
 ## Picture to Cross Stitch
 

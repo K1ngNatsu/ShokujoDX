@@ -48,7 +48,7 @@ ausgewählten Objekten (oder dem ganzen Design) hinzu: Sie hält den Flor
 unten. Sie wird zuerst gestickt, in einem eigenen Garn. Benutzen Sie ein
 Garn in der Stofffarbe, damit die Grundlage nicht zu sehen ist.
 
-Mit dem Stoff **Towel (terry)** (Design > Stoff) benutzen Sie auch ein
+Mit dem Stoff **Towel (terry)** (Rahmen > Stoff) benutzen Sie auch ein
 Deckvlies. Siehe [Anleitung: ein Monogramm auf einem
 Handtuch](tutorial-towel).
 
@@ -57,8 +57,8 @@ Handtuch](tutorial-towel).
 Freistehende Spitze hat keinen Stoff. Sie sticken sie auf wasserlösliches
 Stickvlies und waschen das Vlies dann aus. Die Spitze muss zusammenhalten:
 
-- Beginnen Sie mit **Design > Neu aus Vorlage > Spitzenornament** oder
-  **Spitzenkante**, oder legen Sie in **Design > Stoff** den Stoff
+- Beginnen Sie mit **Datei > Neu aus Vorlage > Spitzenornament** oder
+  **Spitzenkante**, oder legen Sie in **Rahmen > Stoff** den Stoff
   **Water-soluble stabilizer (free-standing lace)** fest.
 - Legen Sie eine Füllung **Spitzennetz** unter das Design
   (Objekteigenschaften > Füllart). Das Netz ist ein Gitter aus Reihen in

@@ -18,7 +18,7 @@ A logo or a drawing with a few flat colors gives the best result.
 
 ## The backdrop picture
 
-**Artwork > Backdrop Picture** puts a PNG, JPEG, BMP, TIFF or GIF picture
+**File > Load Backdrop Picture** puts a PNG, JPEG, BMP, TIFF or GIF picture
 under the design, dimmed, so you can draw on it. A photo from a phone
 comes in upright. The picture is locked, so a click on it does not move
 it.

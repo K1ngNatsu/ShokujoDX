@@ -15,7 +15,7 @@ expect = { objects = 0 }
 # The fabric.
 [[step]]
 item = ["The fabric", 1]
-command = "Design > Fabric and Styles > Fabric"
+command = "Hoop > Fabric and Styles > Fabric"
 expect = { window = "Fabric" }
 
 [[step]]
@@ -23,7 +23,7 @@ item = ["The fabric", 2]
 choose = ["Fabric", "Aida cloth (cross stitch)"]
 
 [[step]]
-button = "Apply"
+button = "Use This Fabric"
 expect = { fabric = "aida" }
 
 # Picture to Cross Stitch.
@@ -96,6 +96,7 @@ command = "View > Show > Thread Look"
 [[step]]
 test_only = true
 button = "Thread Look"
+expect = { on = "View > Show > Thread Look" }
 
 [[step]]
 test_only = true

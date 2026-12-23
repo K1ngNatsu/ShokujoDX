@@ -25,7 +25,7 @@ que se bordan.
 - **Girar** gira la selección el ángulo del campo de al lado (en sentido
   horario). **Sesgar** la inclina con los ángulos X e Y.
 
-Para girar todo el diseño en el bastidor, use **Diseño > Girar diseño**.
+Para girar todo el diseño en el bastidor, use **Bastidor > Girar diseño**.
 
 ## Alinear, espaciar y tamaño
 
@@ -74,9 +74,8 @@ o inferior del panel, la lista se desplaza durante el arrastre.
 - Haga doble clic en el número de un objeto, escriba su nueva posición
   en el orden de bordado (por ejemplo 1 para bordarlo primero) y pulse
   **Intro**. **Esc** conserva la posición anterior.
-- **Filas compactas** (el botón después de **Orden de clic**) muestra una
-  línea para cada objeto, con una imagen pequeña. Ayuda en una lista
-  larga.
+- **Filas compactas** (un botón de la fila de arriba del panel) muestra una
+  línea para cada objeto, con una imagen pequeña. Ayuda en una lista larga.
 
 - **Al inicio**, **Atrás uno**, **Adelante uno** y **Al final** mueven la
   selección en el orden.
@@ -92,8 +91,8 @@ cuesta tiempo.
 
 - **Menos cambios de color** une bloques de un color donde ningún objeto
   superpuesto estorba. Lo que está encima sigue encima. El panel Secuencia
-  tiene el mismo comando (**Fusionar colores**), con el número de cambios
-  de color que quita.
+  tiene el mismo comando en su menú **Mejorar** (la varita mágica), con el
+  número de cambios de color que quita.
 - **Agrupar por color**: el mínimo de cambios de color. Puede poner un
   objeto debajo de otro que lo cubría, así que compruebe el diseño
   después.
@@ -105,22 +104,21 @@ cuesta tiempo.
 - **Unión más cercana**: cada objeto termina en el punto más cercano al
   siguiente, que empieza allí. Así los huecos cortos reciben puntadas de
   desplazamiento, no cortes.
-- **Bordar más rápido** hace cuatro cosas en una ventana, cada una
-  activada o no: **Unir hilos parecidos** (los hilos cuyos colores
-  difieren en el valor o menos pasan a ser el hilo que borda más),
-  **Quitar detalles pequeños** (rellenos, columnas de satén y líneas más
-  pequeños que el tamaño, no en grupos), **Coser sobre huecos de hasta**
-  (un hueco hasta la siguiente parte del mismo color de hasta esta
-  longitud recibe una puntada de desplazamiento, no un corte; el diseño
-  guarda este valor, y si está desactivado decide la máquina) y **Menos
-  cambios de color**. Una tabla muestra los hilos, cambios de color,
-  cortes, puntadas, el tiempo de bordado y el desplazamiento visible,
-  antes y después, y el lienzo marca el desplazamiento visible.
-  **Estándar** pone los valores de la primera apertura. **Quitar detalles
-  pequeños** también deja los objetos bloqueados y los objetos de
-  contornos, formas enlazadas, ojales, aplicaciones y bocetos. **Aceptar**
-  guarda el resultado como un paso que puede deshacer; **Cancelar**
-  vuelve atrás.
+- **Bordar más rápido** hace cuatro cosas en una ventana, cada una activada
+  o no: **Unir hilos parecidos** (los hilos cuyos colores difieren en el
+  valor o menos pasan a ser el hilo que borda más), **Quitar detalles
+  pequeños** (rellenos, columnas de satén y líneas más pequeños que el
+  tamaño, no en grupos), **Coser sobre huecos de hasta** (un hueco hasta la
+  siguiente parte del mismo color de hasta esta longitud recibe una puntada
+  de desplazamiento, no un corte; el diseño guarda este valor, y si está
+  desactivado decide la máquina) y **Menos cambios de color**. Una tabla
+  muestra los hilos, cambios de color, cortes, puntadas, el tiempo de
+  bordado y el desplazamiento visible, antes y después, y el lienzo marca el
+  desplazamiento visible. **Estándar** pone los valores de la primera
+  apertura. **Quitar detalles pequeños** también deja los objetos bloqueados
+  y los objetos de contornos, formas enlazadas, ojales, aplicaciones y
+  bocetos. **Usar este orden** guarda el resultado como un paso que puede
+  deshacer; **Cancelar** vuelve atrás.
 
 ## Gorras
 
@@ -136,6 +134,6 @@ Las puntadas de un relleno o de un satén dependen de dónde está la aguja
 cuando empieza el objeto, así que un cambio del orden de bordado puede
 cambiarlas un poco. Remodelar muestra el inicio (verde) y el final (rojo)
 del objeto seleccionado; arrástrelos para cambiar dónde empieza y
-termina. **Diseño > Opciones de bastidor > Inicio y fin automáticos**
+termina. **Bastidor > Opciones de bastidor > Inicio y fin automáticos**
 define adónde va la aguja antes de la primera puntada y después de la
 última.

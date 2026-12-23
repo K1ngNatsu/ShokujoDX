@@ -24,11 +24,11 @@ leaf are 0.20 mm apart. Such a fill is stiff, and the needle can break.
 
 ## Tell the program the fabric
 
-1. Click **Design > Fabric and Styles > Fabric**.
+1. Click **Hoop > Fabric and Styles > Fabric**.
 2. In the **Fabric** list, select **T-shirt knit**. The window shows
    what the fabric changes, and the backing to use.
 3. Keep **Change the satin and fill objects of the design** on, and click
-   **Apply**.
+   **Use This Fabric**.
 
 ![The Fabric window with the T-shirt knit](sew-well-fabric)
 

@@ -27,9 +27,9 @@ fn photo_ui(ui: &mut egui::Ui, st: &mut AppState, v: &ProductView, p: &ProductPi
     if p.mask.is_some() {
         ui.horizontal(|ui| {
             ui.label(tr("Color"));
-            let mut c = [v.color.0, v.color.1, v.color.2];
-            if ui.color_edit_button_srgb(&mut c).changed() {
-                st.edit_product("Product color", Some("color"), |p| p.color = Rgb(c[0], c[1], c[2]));
+            let mut c = v.color;
+            if crate::color_pick::button(ui, &mut c).changed() {
+                st.edit_product("Product color", Some("color"), |p| p.color = c);
             }
         });
         if let Some(c) = color_swatches(ui, v.color) {
@@ -149,11 +149,11 @@ fn trim_ui(ui: &mut egui::Ui, st: &mut AppState, v: &ProductView) {
     };
     ui.horizontal(|ui| {
         ui.label(tr("Trim parts"));
-        let mut c = [t.color.0, t.color.1, t.color.2];
-        if ui.color_edit_button_srgb(&mut c).changed() {
+        let mut c = t.color;
+        if crate::color_pick::button(ui, &mut c).changed() {
             st.edit_product("Trim color", Some("trim"), |p| {
                 if let Some(t) = p.trim.as_mut() {
-                    t.color = Rgb(c[0], c[1], c[2]);
+                    t.color = c;
                 }
             });
         }
@@ -419,13 +419,13 @@ impl AppState {
     pub fn save_decoration(&mut self, path: &Path) -> Result<(), String> {
         let pic = self
             .decoration_picture()
-            .ok_or(tr("Choose a product first (Design > Product)."))?;
+            .ok_or(tr("Choose a product first (Output > Product)."))?;
         crate::dialog::write(path, pic.png()).map_err(|e| format!("{}: {e}", path.display()))
     }
 
     pub fn save_decoration_dialog(&mut self) {
         if self.doc.design().product.is_none() {
-            self.message = tr("Choose a product first (Design > Product).").into();
+            self.message = tr("Choose a product first (Output > Product).").into();
             return;
         }
         let Some(p) = crate::dialog::FileDialog::new()
@@ -452,7 +452,7 @@ impl AppState {
     /// the product, at a free place.
     pub fn add_product_design(&mut self, path: &Path) -> Result<(), String> {
         let Some(v) = self.doc.design().product.clone() else {
-            return Err(tr("Choose a product first (Design > Product).").into());
+            return Err(tr("Choose a product first (Output > Product).").into());
         };
         let design = match crate::file::machine_ext(path) {
             Some(ext) => {
@@ -855,7 +855,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     }
     let mut open = true;
     crate::dock::docked(
-        egui::Window::new(tr("Product")).id(egui::Id::new("Product")),
+        crate::kit::Window::new(tr("Product")).id(egui::Id::new("Product")),
         ctx,
         egui::Id::new("Product"),
         st.canvas_rect,
@@ -941,9 +941,9 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
     if v.picture.is_none() {
         ui.horizontal(|ui| {
             ui.label(tr("Color"));
-            let mut c = [v.color.0, v.color.1, v.color.2];
-            if ui.color_edit_button_srgb(&mut c).changed() {
-                st.edit_product("Product color", Some("color"), |p| p.color = Rgb(c[0], c[1], c[2]));
+            let mut c = v.color;
+            if crate::color_pick::button(ui, &mut c).changed() {
+                st.edit_product("Product color", Some("color"), |p| p.color = c);
             }
         });
         if let Some(c) = color_swatches(ui, v.color) {

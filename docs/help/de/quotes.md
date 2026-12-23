@@ -6,9 +6,9 @@ keywords: auftragsdetails, kunde, auftragsnummer, größen, platzierung, liefert
 ---
 # Aufträge, Angebote und Laufzeiten
 
-**Design > Auftragsdetails** behält den Auftrag des Designs: den Kunden,
+**Ausgabe > Auftragsdetails** behält den Auftrag des Designs: den Kunden,
 die Auftragsnummer, das Kleidungsstück, die Größen, die Platzierung und
-den Liefertermin. **Design > Angebot** gibt den Preis des Auftrags aus
+den Liefertermin. **Ausgabe > Angebot** gibt den Preis des Auftrags aus
 Ihren Preislisten und die Zeit, ihn auf Ihrer Maschine zu sticken. Es
 macht auch ein Angebotsblatt für den Kunden.
 
@@ -17,7 +17,7 @@ macht auch ein Angebotsblatt für den Kunden.
 - **Auftragsnummer**, **Kunde**, **Kleidungsstück** und **Farbe des
   Kleidungsstücks**.
 - **Platzierung**: Tippen Sie sie ein, oder wählen Sie eine Stelle aus dem
-  Menü (die Stellen der Produkte, Design > Produkt).
+  Menü (die Stellen der Produkte, Ausgabe > Produkt).
 - **Liefertermin**: als `YYYY-MM-DD`. **Heute** setzt das heutige Datum.
 - **Größen**: **Größe hinzufügen** für jede Größe und ihre Stücke, oder
   **Übliche Größen hinzufügen** (XS bis XXL). Ohne Größen legen Sie die
@@ -85,7 +85,7 @@ Preis. Sie sind für Sie: Sie stehen nicht auf dem Angebotsblatt.
 ## Laufzeit
 
 Die Laufzeit ist die Zeit, den ganzen Auftrag zu sticken. Sie benutzt die
-Zeiten von **Design > Maschineneinstellungen**:
+Zeiten von **Rahmen > Maschineneinstellungen**:
 
 - **Köpfe**: die Stücke, die die Maschine auf einmal stickt. Ein Zyklus
   stickt ein Stück auf jedem Kopf.

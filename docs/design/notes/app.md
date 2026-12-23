@@ -12,6 +12,7 @@ This file has the notes of one area of the project. The program window: the star
 - Two fits of the view (ADR 0248): **Home** and Zoom Extents set `fit_requested` (`AppState::fit_box`: the hoop, the design and the product); a double-click on the wheel, Zoom to Design and the Zoom to design button of a view call `AppState::zoom_to_design` (`design_box`, through `zoom_to`; the hoop when the design is empty).
 - The settings are written in `EmbApp::background` (`write_settings`), when no pointer is down, and at the end of the program: a drag of a field does not write the file in each frame. `Settings::save` merges with the file, so two windows of the program do not take the changes of the other back.
 - The start page looks for the recent files on a thread (`start.rs`): a network drive that is off does not hold the window.
+- The welcome window (`first_start.rs`) asks for the machine and for the basics or everything. The start page has large cards (`start::action`; ADR 0255). The Options window has pages (`workspace::OptionPage`): a new option goes on the page of its work.
 
 ## Ribbon and commands
 
@@ -29,16 +30,25 @@ This file has the notes of one area of the project. The program window: the star
 - The canvas menus of guides, marks and rulers are one field (`AppState::guide_menu`, `guides::CanvasMenu`).
 - The File menu is `ribbon/file_menu.rs` (ADR 0183): a new File command goes in one group of `FILE_GROUPS` (its tooltip is the line under its name; a test checks that each command is in one group).
 - Select commands (Select All, Ctrl+A, by thread, by type) take only the objects that the canvas shows: `ViewFilter::shows`.
+- The tabs follow the work of the user (ADR 0253). A new command needs: `Cmd::opens_window` if it opens a window (the buttons then add "…"; the name in the code has none), a reason in `AppState::why_not` if it can be off, and search words in `data/search-words.toml` (four languages) if users call it by another name.
+- `fit_panels` folds the ribbon: first the names of the small buttons go, then a panel folds; the panels with `main` go last. The search (`palette.rs`) also has the machines, the hoops and the settings.
+- One **Border** window (`decor.rs`) has the plain, the decorative and the linked border. One **Import** command (`import.rs`) asks what to make of a file.
 
 ## Panels
 
 - Object Properties has parts that fold (`panels::part`, ADR 0246): the settings of the kind first, then Machine Functions, then Position and size (folded at the start). The ids of the parts are global (`UiBuilder::id`), so a part stays open or folded where the panel moves. The title of a part tells the screen reader if it is open (accesskit `expanded`, `steps::Node::expanded`). The word after a slider goes through `words::after_slider`.
 - Object Properties for several objects (ADR 0242, `multi_props.rs`): the sections of one object (`panels::stitch_settings`) for the first object of a kind, and `multi_props::copy_changes` gives the changed keys of the stitch settings (JSON) to the others in the same undo step (`Document::amend`). A new key of the stitch settings that is a place in the design goes in `multi_props::PLACES`.
 - The Sequence panel: compact rows (`Settings::sequence_compact`, ADR 0246); a double-click on the number of a row types a new place (`sequence_panel::PlaceEdit`, `Design::move_objects_to_place`); during a drag of rows the list scrolls near its edges (`sequence_panel::edge_speed`); `AppState::seq_scroll_to` scrolls to a row.
+- A row with a label uses `kit::field`: all labels of a panel have one width (ADR 0255). A color uses `color_pick::button` (a plain color) or `color_pick::thread_box` (a thread for objects), not the color button of egui.
+- The icon bars show the names (`Settings::rail_names`). Nothing under the pointer moves when the tool changes: the help line (`AppState::help_line`) always shows.
 
 ## Windows
 
 - A window that is not resizable gets its contents 420 points high unless it sets `default_height` (egui): a window with a long scroll list sets it (`dock::list_height`).
+- Each window is a `kit::Window`; a question is an `egui::Modal` with `kit::modal_title` (ADR 0254). It has one `kit::main_button`, whose name says the action, and `kit::choice` for two to four options.
+- A closure of `ctx.data_mut`, `ctx.memory` or `ctx.input` has the lock of egui: a call in it that asks egui again (`Response::has_focus`, `ui.input`) stops the program. Take the answer before the closure. A new popup needs a test that opens it (`color_pick::tests::the_color_box_opens_and_gives_a_color`).
+- An answer of a command shows near the canvas for some seconds (`toast.rs`).
+- New lettering starts with its window (`AppState::start_lettering`); a click or a drag of a box on the canvas places it (`lettering::tool_input`).
 
 ## Stitch plans on the screen
 

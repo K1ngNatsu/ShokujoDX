@@ -69,6 +69,7 @@ command = "View > Show > Thread Look"
 
 [[step]]
 button = "Thread Look"
+expect = { on = "View > Show > Thread Look" }
 
 [[step]]
 test_only = true
@@ -81,8 +82,8 @@ around = [[-36.0, -36.0], [36.0, 36.0]]
 # Write the machine file.
 [[step]]
 item = ["Write the machine file", 1]
-command = "Design > Output > Export"
-expect = { window = "Export machine file" }
+command = "Output > Machine File > Export"
+expect = { window = "Export Machine File" }
 
 [[step]]
 test_only = true

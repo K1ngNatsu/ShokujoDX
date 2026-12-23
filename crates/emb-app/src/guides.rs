@@ -618,13 +618,14 @@ pub fn menu(ui: &mut egui::Ui, st: &mut AppState, target: MarkRef) {
         }
         ui.separator();
         ui.horizontal(|ui| {
-            let mut c = color_of(st, &style);
-            if ui.color_edit_button_srgba(&mut c).changed() {
+            let c = color_of(st, &style);
+            let mut c = Rgb(c.r(), c.g(), c.b());
+            if crate::color_pick::button(ui, &mut c).changed() {
                 // The picker gives a color in each frame: one undo step.
                 let key = emb_model::MergeKey::new(format!("guide-color-{target:?}"));
                 st.doc.edit_merged(tr("Guide Color"), key, |d| {
                     if let Some(s) = style_mut(d, target) {
-                        s.color = Some(Rgb(c.r(), c.g(), c.b()));
+                        s.color = Some(c);
                     }
                 });
             }
@@ -684,10 +685,9 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut open = true;
     let mut close = false;
     let mut apply = false;
-    crate::dock::docked(egui::Window::new(title).id(id), ctx, id, st.canvas_rect)
+    crate::dock::docked(crate::kit::Window::new(title).id(id), ctx, id, st.canvas_rect)
         .open(&mut open)
         .resizable(false)
-        .collapsible(false)
         .show(ctx, |ui| {
             ui.weak(tr("From the hoop center, in the units of the Options. Y goes down; the angle goes counterclockwise from the right."));
             egui::Grid::new("guide_edit").num_columns(2).show(ui, |ui| {
@@ -704,10 +704,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 }
             });
             ui.horizontal(|ui| {
-                if ui.button(tr("Apply")).clicked() {
+                if crate::kit::main_button(ui, true, tr("Apply")).clicked() {
                     apply = true;
                 }
-                if ui.button(tr("Close")).clicked() {
+                if crate::kit::button(ui, tr("Close")).clicked() {
                     close = true;
                 }
             });

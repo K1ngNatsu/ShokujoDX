@@ -117,6 +117,10 @@ pub struct AppState {
     pub pan_raw: bool,
     pub fit_requested: bool,
     pub message: String,
+    /// The message as it shows over the canvas (ADR 0252).
+    pub toast: crate::toast::Toast,
+    /// The file that Import asks about (ADR 0253).
+    pub import_ask: Option<crate::import::ImportAsk>,
     /// The drag in progress on the canvas.
     pub drag: Option<DragOp>,
     /// Makes a new merge key for each drag.
@@ -181,6 +185,8 @@ pub struct AppState {
     /// The settings of the last read or write of the file.
     pub settings_saved: crate::workspace::Settings,
     pub show_options: bool,
+    /// The page of the Options window.
+    pub options_page: crate::workspace::OptionPage,
     /// The Measure tool line, in design coordinates.
     pub measure: Option<(Point, Point)>,
     /// The guide or construction mark whose menu is open (ADR 0089).
@@ -322,7 +328,7 @@ pub struct AppState {
     pub clipart: crate::clipart::ClipartUi,
     /// The measured widths of the ribbon panels (open and folded), so the
     /// panels that do not fit fold into one button.
-    pub ribbon_widths: std::collections::HashMap<(crate::ribbon::RibbonTab, usize, bool), f32>,
+    pub ribbon_widths: std::collections::HashMap<(crate::ribbon::RibbonTab, usize, crate::ribbon::Fit), f32>,
     /// The tab of the canvas leaf that drew in this frame: `true` for the Library tab.
     pub library_drawn: Option<bool>,
     /// The Library tab.
@@ -342,7 +348,7 @@ pub struct AppState {
     pub show_hoop: bool,
     /// The user's own hoops (also in `hoops`), from their `hoops.toml`.
     pub user_hoops: HoopCatalog,
-    /// The user's own machines (Design > My Machines; ADR 0099).
+    /// The user's own machines (Hoop > My Machines; ADR 0099).
     pub user_machines: MachineCatalog,
     pub machine_window: crate::my_machines::MachineWindow,
     /// The My hoops and Hoop options windows.
@@ -987,6 +993,8 @@ impl AppState {
             cursor_mm: None,
             fit_requested: true,
             message,
+            toast: Default::default(),
+            import_ask: None,
             drag: None,
             drag_counter: 0,
             clipboard: None,
@@ -1025,6 +1033,7 @@ impl AppState {
             settings_changed: false,
             settings_saved: crate::workspace::Settings::default(),
             show_options: false,
+            options_page: Default::default(),
             measure: None,
             guide_menu: None,
             guide_edit: None,
@@ -1541,6 +1550,12 @@ impl AppState {
         self.selection.set(ids[0]);
     }
 
+    /// A window that waits for an answer is open (save changes, a notice,
+    /// Export, Import): it takes the keys.
+    fn asks(&self) -> bool {
+        self.confirm.is_some() || self.notice.is_some() || self.export.is_some() || self.import_ask.is_some()
+    }
+
     pub(crate) fn handle_shortcuts(&mut self, ctx: &egui::Context) {
         // F1: the help of the button under the pointer (P10 Milestone 4).
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F1)) {
@@ -1550,6 +1565,10 @@ impl AppState {
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F6)) && crate::ribbon::focus_ribbon(ctx) {
             self.message =
                 tr("Ribbon: Tab and Shift+Tab go from button to button; Enter runs one; Esc goes back.").into();
+        }
+        // Esc closes the menu or the list that is open, and does nothing else.
+        if ctx.input(|i| i.key_pressed(Key::Escape)) && crate::ribbon::menu_is_open(ctx) {
+            return;
         }
         // Ctrl+K: Find a command (P10 Milestone 7), also from a text field.
         if ctx.input_mut(|i| i.consume_shortcut(&crate::palette::FIND_COMMAND)) {
@@ -1562,7 +1581,7 @@ impl AppState {
         // Esc closes the Lettering window, also when its text box has the focus.
         if self.lettering_dialog.is_some() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             if let Some(d) = self.lettering_dialog.take() {
-                self.finish_lettering(d, false);
+                self.cancel_lettering(d);
             }
             ctx.memory_mut(|m| {
                 if let Some(id) = m.focused() {
@@ -1582,7 +1601,7 @@ impl AppState {
         }
         // A dialog that asks (save changes, a notice, Export) takes the keys,
         // also in sketch mode.
-        if self.confirm.is_some() || self.notice.is_some() || self.export.is_some() {
+        if self.asks() {
             return;
         }
         // Sketch mode takes Esc, Delete, Backspace, Enter, Ctrl+A and the
@@ -1607,7 +1626,7 @@ impl AppState {
         // consumed first. With Shift held, the logical key of '[' is '{' on most
         // layouts, so accept both forms.
         // A dialog is open: it takes the keys.
-        if self.confirm.is_some() || self.notice.is_some() || self.export.is_some() {
+        if self.asks() {
             return;
         }
         // A point tool takes a typed length (the text, and its keys).
@@ -1638,7 +1657,7 @@ impl AppState {
             self.request(Pending::Open(None));
         }
         if import {
-            self.import_artwork_dialog(crate::vectors::ArtworkImport::Objects);
+            self.import_any_dialog();
         }
         // Alt+V before V (mirror up-down).
         if ctx.input_mut(|i| i.consume_shortcut(&commands::HIDE)) {
@@ -1873,149 +1892,135 @@ impl AppState {
                 }
             }
         }
-        let popup_id = ui.make_persistent_id("add_thread_color");
         let resp = ui
             .small_button("+")
-            .on_hover_text(tr("Add a thread color"))
+            .on_hover_text(if self.selection.is_empty() {
+                tr("Add a thread color")
+            } else {
+                tr("A new thread color for the selection")
+            })
             .named(tr("Add a thread color"));
-        egui::Popup::from_toggle_button_response(&resp)
-            .id(popup_id)
-            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-            .show(|ui| {
-                // The picked color lives in temporary UI memory until "Add thread".
-                let mut color = ui.data_mut(|d| *d.get_temp_mut_or(popup_id, egui::Color32::from_rgb(200, 30, 45)));
-                egui::color_picker::color_picker_color32(ui, &mut color, egui::color_picker::Alpha::Opaque);
-                ui.data_mut(|d| d.insert_temp(popup_id, color));
-                if ui.button(tr("Add thread")).clicked() {
-                    let rgb = Rgb(color.r(), color.g(), color.b());
-                    let id = self
-                        .doc
-                        .edit(tr("Add thread"), |d| crate::file::thread_for_color(d, rgb));
-                    self.current_thread = Some(id);
-                    ui.close();
-                }
-            });
+        let now = threads
+            .iter()
+            .find(|t| Some(t.id) == current)
+            .map_or(Rgb(200, 30, 45), |t| t.color);
+        let ids = self.selection.ids().to_vec();
+        crate::color_pick::thread_box(&resp, self, &ids, now);
+    }
+
+    /// The line that says what to do now. It always shows, so the canvas
+    /// and the threads do not move when a tool starts (ADR 0255).
+    fn help_line(&mut self, ui: &mut egui::Ui) {
+        let (name, text, keys): (String, String, String) = if let Some(pick) = self.pick {
+            (tr("Lettering on line:").into(), pick.prompt().into(), String::new())
+        } else if let Some((prompt, state)) = self.sketch_status() {
+            let keys = crate::i18n::fill("· {} · Esc: cancel", &[&state]);
+            (tr("Sketch:").into(), prompt.to_string(), keys)
+        } else if self.tool != Tool::Select {
+            // While drawing: what to do next.
+            let prompt = crate::letter_edit::prompt(self)
+                .map(|p| p.to_string())
+                .unwrap_or_else(|| {
+                    self.tool
+                        .prompt(self.draw.points.len(), self.draw.stages.len())
+                        .to_string()
+                });
+            let keys = if self.tool.uses_points() {
+                tr("Enter: finish · Backspace: remove point · Esc: cancel")
+            } else {
+                ""
+            };
+            (format!("{}:", self.tool.label()), prompt, keys.into())
+        } else if let Some(line) = self.cursor_text() {
+            let keys = tr(crate::viewing::KEYS_HELP).to_string();
+            (tr("Stitch cursor:").into(), line, keys)
+        } else if self.selection.is_empty() {
+            let text = tr("Click an object to select it. Drag a box to select more than one.");
+            (format!("{}:", self.tool.label()), text.into(), String::new())
+        } else {
+            let text = tr("Drag to move. Drag a handle to change the size. Double-click: the nodes, or the text.");
+            (format!("{}:", self.tool.label()), text.into(), String::new())
+        };
+        ui.horizontal(|ui| {
+            ui.strong(name);
+            ui.add(egui::Label::new(text).truncate());
+            if !keys.is_empty() {
+                ui.add(egui::Label::new(egui::RichText::new(keys).weak()).truncate());
+            }
+        });
     }
 
     pub(crate) fn status_bar(&mut self, ui: &mut egui::Ui) {
         let info = self.design_info();
         let mut open_info = false;
-        // A command that waits for a click says what to click.
-        if let Some(pick) = self.pick {
-            ui.horizontal(|ui| {
-                ui.strong(tr("Lettering on line:"));
-                ui.label(pick.prompt());
-            });
-        }
-        // In sketch mode: what to do next, and the state of the sketch.
-        if let Some((prompt, state)) = self.sketch_status() {
-            ui.horizontal(|ui| {
-                ui.strong(tr("Sketch:"));
-                ui.label(prompt);
-                ui.weak(crate::i18n::fill("· {} · Esc: cancel", &[&state]));
-            });
-        }
-        // While drawing, the first line tells the user what to do next.
-        if self.tool != Tool::Select {
-            ui.horizontal(|ui| {
-                ui.strong(format!("{}:", self.tool.label()));
-                let prompt = crate::letter_edit::prompt(self)
-                    .unwrap_or_else(|| self.tool.prompt(self.draw.points.len(), self.draw.stages.len()));
-                ui.label(prompt);
-                if self.tool.uses_points() {
-                    ui.weak(tr("Enter: finish · Backspace: remove point · Esc: cancel"));
-                }
-            });
-        }
-        if let Some(line) = self.cursor_text() {
-            ui.horizontal(|ui| {
-                ui.strong(tr("Stitch cursor:"));
-                ui.label(line);
-                ui.weak(tr(crate::viewing::KEYS_HELP));
-            });
-        }
+        self.help_line(ui);
         // On a narrow screen (a phone) the row scrolls (P15 step 3).
-        egui::ScrollArea::horizontal()
+        let row = egui::ScrollArea::horizontal()
             .id_salt("status_bar")
-            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    let d = self.doc.design();
-                    let size = d
-                        .extents()
-                        .map(|b| {
-                            format!(
-                                "{} × {}",
-                                self.settings.units.fmt(b.width()),
-                                self.settings.units.fmt(b.height())
-                            )
-                        })
-                        .unwrap_or_else(|| tr("empty").into());
-                    ui.label(crate::i18n::fill("Objects: {}", &[&(d.objects().len())]));
-                    ui.separator();
-                    ui.label(crate::i18n::fill("Colors: {}", &[&(d.sewn_color_blocks().len())]));
-                    if let Some(pv) = &self.plan_view {
-                        let s = &pv.plan.stitches;
-                        ui.separator();
-                        ui.label(crate::i18n::fill(
-                            "Stitches: {}  Trims: {}",
-                            &[&(s.stitch_count()), &(s.trim_count())],
-                        ))
-                        .on_hover_text(crate::i18n::fill(
-                            "Stitch plan built in {} ms",
-                            &[&format!("{:.1}", pv.build_ms)],
-                        ));
-                    }
-                    if let Some(m) = info.minutes {
-                        ui.separator();
-                        ui.label(crate::i18n::fill("Sew time: about {}", &[&(crate::info::time_text(m))]))
-                            .on_hover_text(tr(
-                                "Stitches at the speed of the machine; trims and color changes add time.",
-                            ));
-                    }
-                    if !info.issues.is_empty() {
-                        ui.separator();
-                        let (text, color) = if info.errors() > 0 {
-                            (
-                                crate::i18n::fill("⛔ {} problems", &[&info.issues.len()]),
-                                egui::Color32::from_rgb(220, 60, 50),
-                            )
-                        } else {
-                            (
-                                crate::i18n::fill("⚠ {} warnings", &[&info.issues.len()]),
-                                egui::Color32::from_rgb(230, 150, 20),
-                            )
-                        };
-                        let r = ui
-                            .add(egui::Button::new(egui::RichText::new(text).color(color)).frame(false))
-                            .on_hover_text(tr("Show the warnings in the Design info panel"));
-                        if r.clicked() {
-                            open_info = true;
-                        }
-                    }
-                    ui.separator();
-                    ui.label(crate::i18n::fill("Size: {}", &[&size]));
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden);
+        row.show(ui, |ui| {
+            ui.horizontal(|ui| {
+                let d = self.doc.design();
+                // The size of the stitches, as Export and Design Info show it.
+                let size = info.size.or_else(|| d.extents().map(|b| (b.width(), b.height())));
+                let size = size.map_or(tr("empty").to_string(), |(w, h)| self.settings.units.fmt_size(w, h, 1));
+                ui.label(crate::i18n::fill("Objects: {}", &[&(d.objects().len())]));
+                ui.separator();
+                ui.label(crate::i18n::fill("Colors: {}", &[&(d.sewn_color_blocks().len())]));
+                if let Some(pv) = &self.plan_view {
+                    let s = &pv.plan.stitches;
                     ui.separator();
                     ui.label(crate::i18n::fill(
-                        "Zoom: {} %",
-                        &[&format!("{:.0}", self.view.zoom * 100.0)],
+                        "Stitches: {}  Trims: {}",
+                        &[&(s.stitch_count()), &(s.trim_count())],
                     ));
-                    if let Some(p) = self.cursor_mm {
-                        ui.separator();
-                        let u = self.settings.units;
-                        let c = p - d.hoop.center;
-                        ui.label(format!("X {}  Y {}", u.fmt(c.x), u.fmt(c.y)));
+                }
+                if let Some(m) = info.minutes {
+                    ui.separator();
+                    ui.label(crate::i18n::fill("Sew time: about {}", &[&(crate::info::time_text(m))]))
+                        .on_hover_text(tr(
+                            "Stitches at the speed of the machine; trims and color changes add time.",
+                        ));
+                }
+                if !info.issues.is_empty() {
+                    ui.separator();
+                    let (text, color) = if info.errors() > 0 {
+                        (
+                            crate::i18n::fill("⛔ {} problems", &[&info.issues.len()]),
+                            egui::Color32::from_rgb(220, 60, 50),
+                        )
+                    } else {
+                        (
+                            crate::i18n::fill("⚠ {} warnings", &[&info.issues.len()]),
+                            egui::Color32::from_rgb(230, 150, 20),
+                        )
+                    };
+                    let r = ui
+                        .add(egui::Button::new(egui::RichText::new(text).color(color)).frame(false))
+                        .on_hover_text(tr("Show the warnings in the Design info panel"));
+                    if r.clicked() {
+                        open_info = true;
                     }
-                    if self.doc.is_modified() {
-                        ui.separator();
-                        ui.label("●").on_hover_text(tr("Changed since last save"));
-                    }
-                    if !self.message.is_empty() {
-                        ui.separator();
-                        ui.label(&self.message);
-                    }
-                });
+                }
+                ui.separator();
+                ui.label(crate::i18n::fill("Size: {}", &[&size]));
+                ui.separator();
+                ui.label(crate::i18n::fill(
+                    "Zoom: {} %",
+                    &[&format!("{:.0}", self.view.zoom * 100.0)],
+                ));
+                if let Some(p) = self.cursor_mm {
+                    ui.separator();
+                    let u = self.settings.units;
+                    let c = p - d.hoop.center;
+                    ui.label(format!("X {}  Y {}", u.fmt(c.x), u.fmt(c.y)));
+                }
+                if self.doc.is_modified() {
+                    ui.separator();
+                    ui.label("●").on_hover_text(tr("Changed since last save"));
+                }
             });
+        });
         if open_info {
             self.focus_info = true;
             self.scroll_to_warnings = true;
@@ -2027,7 +2032,7 @@ impl AppState {
     /// The title of the tab of a panel.
     pub fn panel_title(&self, tab: Tab) -> egui::WidgetText {
         match tab {
-            Tab::Canvas => tr("Design"),
+            Tab::Canvas => tr("Canvas"),
             Tab::Properties => tr("Object Properties"),
             Tab::Sequence => tr("Sequence"),
             Tab::Threads => tr("Threads"),
@@ -2128,7 +2133,15 @@ impl TabViewer for AppState {
             Tab::Other => self.other_design = None,
             Tab::Split => self.close_split(),
             // The × of a side panel puts it back on its icon bar (ADR 0246).
-            t if is_side_panel(*t) && !self.panels_below => self.pin_panel(*t, false),
+            t if is_side_panel(*t) && !self.panels_below => {
+                self.pin_panel(*t, false);
+                // Say where the panel went (ADR 0255).
+                let name = self.panel_title(*t).text().to_string();
+                self.message = crate::i18n::fill(
+                    "{} is on the bar at the edge of the window: click its icon to open it.",
+                    &[&name],
+                );
+            }
             _ => self.set_panel_shown(*tab, false),
         }
         egui_dock::widgets::tab_viewer::OnCloseResponse::Close
@@ -2325,9 +2338,11 @@ impl EmbApp {
         for f in ctx.input(|i| i.raw.dropped_files.clone()) {
             self.state.open_any(f.path());
         }
+        crate::color_pick::publish(&ctx, &self.state);
         crate::backup::recovery_window(&ctx, &mut self.state);
         crate::file::dialogs(&ctx, &mut self.state);
         crate::export::dialog(&ctx, &mut self.state);
+        crate::import::window(&ctx, &mut self.state);
 
         let st = &mut self.state;
         let kiosk = st.kiosk.is_some();
@@ -2406,6 +2421,7 @@ impl EmbApp {
         st.poll_file_changes(crate::clock::Instant::now());
         crate::file_watch::window(&ctx, st);
         crate::clipart::window(&ctx, st);
+        crate::toast::show(&ctx, st);
         // Jobs and the library scan go on while their tabs are hidden.
         #[cfg(target_arch = "wasm32")]
         crate::web::poll(st, &ctx);
@@ -2674,7 +2690,7 @@ mod dock_tests {
         let ctx = crate::test_util::ready_context();
         crate::icons::install(&ctx);
         ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
-        let dock = 1366.0 - 2.0 * crate::side_bars::BAR_W;
+        let dock = 1366.0 - 2.0 * crate::side_bars::NAMES_W;
         let right = dock * (1.0 - CANVAS_PART) - 4.0;
         let left = dock * CANVAS_PART * (1.0 - LEFT_CANVAS_PART) - 4.0;
         assert!(dock - right - left > 1366.0 / 2.0, "the canvas");

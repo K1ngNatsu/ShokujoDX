@@ -26,9 +26,9 @@ marineblaue Umrandung (eine Steppstichlinie) und die rote Schrift **CAP**
    Eintrag **Tajima multi-needle** (oder Ihre Maschine).
 2. Wählen Sie bei **Rahmen** den Eintrag
    **Wide cap frame 360 x 75 (270 degree class)**.
-3. Klicken Sie auf **Design > Stoff und Stile > Stoff**. Wählen Sie in der
+3. Klicken Sie auf **Rahmen > Stoff und Stile > Stoff**. Wählen Sie in der
    Liste **Stoff** den Eintrag **Feste Kappe**, und klicken Sie auf
-   **Anwenden**. Eine Kappe ist steif und gewölbt: Die Stoffeinstellung
+   **Diesen Stoff verwenden**. Eine Kappe ist steif und gewölbt: Die Stoffeinstellung
    fügt Unterlage und Zugausgleich hinzu.
 
 ## Puff-Buchstaben

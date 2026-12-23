@@ -251,29 +251,11 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState, design: &Design) {
                 &(if blocks == 2 { "" } else { "s" }),
             ],
         ));
-        if avoidable > 0
-            && ui
-                .button(crate::i18n::fill("Merge colors ({})", &[&avoidable]))
-                .on_hover_text(tr("Same-color blocks can join. Optimize moves objects only where no \
-                     overlapping object is in the way, so what is on top stays on top."))
-                .clicked()
-        {
-            st.resequence(tr("Optimize color changes"), Design::optimize_color_changes);
-        }
-        if design.objects().len() > 1
-            && ui
-                .button(tr("Shortest Order"))
-                .on_hover_text(tr(
-                    "Sew the objects of each color nearest first: less travel and fewer trims. \
-                     Keeps the colors and what is on top.",
-                ))
-                .clicked()
-        {
-            st.optimize_sew_order();
-        }
     });
     // Wrapped: the column of the Sequence panel is narrow (ADR 0246).
+    // The same buttons for each design (ADR 0255).
     ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
         let has_sel = !st.selection.is_empty();
         let fmt = |s| ui.ctx().format_shortcut(s);
         let buttons = [
@@ -297,8 +279,13 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState, design: &Design) {
             }
         }
         if ui
-            .add_enabled(st.selection.len() > 1, egui::Button::new(tr("Click order")))
+            .add_enabled(
+                st.selection.len() > 1,
+                egui::Button::new(egui_phosphor::regular::CURSOR_CLICK).min_size(Vec2::new(26.0, 20.0)),
+            )
             .on_hover_text(tr("Sew the selected objects in the order you Ctrl+clicked them"))
+            .on_disabled_hover_text(tr("Ctrl+click two or more objects first: they then sew in that order."))
+            .named(tr("Click order"))
             .clicked()
         {
             let ids = st.selection.ids().to_vec();
@@ -317,7 +304,50 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState, design: &Design) {
             s.sequence_compact = !on;
             st.set_settings(s);
         }
+        // An icon, so the row fits in a narrow panel. A dot: color changes
+        // can go.
+        let icon = egui::Button::new(egui_phosphor::regular::MAGIC_WAND).min_size(Vec2::new(26.0, 20.0));
+        let (r, _) =
+            egui::containers::menu::MenuButton::from_button(icon).ui(ui, |ui| improve_menu(ui, st, design, avoidable));
+        if avoidable > 0 {
+            let at = r.rect.right_top() + Vec2::new(-4.0, 4.0);
+            ui.painter().circle_filled(at, 3.5, crate::kit::accent(ui.visuals()));
+        }
+        r.on_hover_text(tr(
+            "Improve the order: fewer color changes, and less travel between the objects.",
+        ))
+        .named(tr("Improve"));
     });
+}
+
+/// The Improve menu: the commands that change the order of all objects.
+fn improve_menu(ui: &mut egui::Ui, st: &mut AppState, design: &Design, avoidable: usize) {
+    if ui
+        .add_enabled(
+            avoidable > 0,
+            egui::Button::new(crate::i18n::fill("Merge colors ({})", &[&avoidable])),
+        )
+        .on_hover_text(tr("Same-color blocks can join. Optimize moves objects only where no \
+             overlapping object is in the way, so what is on top stays on top."))
+        .on_disabled_hover_text(tr(
+            "No color change can go away: each color block has another color, or an object is in the way.",
+        ))
+        .clicked()
+    {
+        st.resequence(tr("Optimize color changes"), Design::optimize_color_changes);
+        ui.close();
+    }
+    if ui
+        .add_enabled(design.objects().len() > 1, egui::Button::new(tr("Shortest Order")))
+        .on_hover_text(tr(
+            "Sew the objects of each color nearest first: less travel and fewer trims. \
+             Keeps the colors and what is on top.",
+        ))
+        .clicked()
+    {
+        st.optimize_sew_order();
+        ui.close();
+    }
 }
 
 /// Handles a click on a row or header. `ids` are the objects that the row stands for.
@@ -416,7 +446,7 @@ fn block_header(ui: &mut egui::Ui, st: &mut AppState, design: &Design, rect: Rec
         FontId::proportional(13.0),
         text_color,
     );
-    let mut right = crate::i18n::fill("{} obj", &[&ids.len()]);
+    let mut right = crate::kit::count(ids.len(), "1 object", "{} objects");
     if !same_thread.is_empty() {
         right = format!("↻ {right}");
     }
@@ -437,6 +467,14 @@ fn block_header(ui: &mut egui::Ui, st: &mut AppState, design: &Design, rect: Rec
             &[&(blocks.join(", "))],
         ))
     };
+
+    // A click on the color opens the color box (ADR 0255).
+    let color_resp = ui
+        .interact(swatch.expand(3.0), resp.id.with("color"), Sense::click())
+        .on_hover_text(tr("Click to change the thread of this block"));
+    let color_resp = crate::a11y::named(color_resp, tr("Change the thread"));
+    let now = thread.map_or(emb_model::Rgb(128, 128, 128), |t| t.color);
+    crate::color_pick::thread_box(&color_resp, st, ids, now);
 
     if arrow.clicked() {
         if collapsed {
@@ -1218,11 +1256,23 @@ mod tests {
             ..Default::default()
         };
         frame(&ctx, &mut st, vec![]);
-        let mut out = ctx.run_ui(input(vec![]), |ui| {
-            egui::CentralPanel::default().show(ui, |ui| show(ui, &mut st));
-        });
-        out.textures_delta.clear();
-        let nodes = crate::test_util::reader_nodes(&out);
+        let read = |st: &mut AppState| {
+            let mut out = ctx.run_ui(input(vec![]), |ui| {
+                egui::CentralPanel::default().show(ui, |ui| show(ui, st));
+            });
+            out.textures_delta.clear();
+            crate::test_util::reader_nodes(&out)
+        };
+        let nodes = read(&mut st);
+        let improve = nodes
+            .iter()
+            .find(|(name, _)| name.starts_with("Improve"))
+            .expect("the menu");
+        let p = improve.1.center();
+        frame(&ctx, &mut st, vec![Event::PointerMoved(p), button(p, true)]);
+        frame(&ctx, &mut st, vec![button(p, false)]);
+        frame(&ctx, &mut st, vec![]);
+        let nodes = read(&mut st);
         let merge: Vec<&(String, Rect)> = nodes
             .iter()
             .filter(|(name, _)| name.starts_with("Merge colors"))

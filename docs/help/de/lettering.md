@@ -11,10 +11,13 @@ Bogen](tutorial-lettering) zeigt die ersten Schritte.
 
 ## Schrift hinzufügen
 
-1. Klicken Sie auf **Schrift > Schrift**, dann klicken Sie auf der
-   Arbeitsfläche dort, wo der Text beginnt.
-2. Tippen Sie im Schrift-Fenster den Text. **Eingabe** beginnt eine neue
-   Zeile. Die Arbeitsfläche zeigt den Schriftzug während der Eingabe.
+1. Klicken Sie auf **Schrift > Schrift**. Das Schrift-Fenster öffnet sich.
+2. Tippen Sie den Text. **Eingabe** beginnt eine neue Zeile. Die
+   Arbeitsfläche zeigt den Schriftzug während der Eingabe, in der Mitte des
+   Rahmens. Für eine andere Stelle klicken Sie dorthin: Der Text beginnt an
+   diesem Punkt. Um auch die Höhe festzulegen, ziehen Sie einen Rahmen auf
+   der Arbeitsfläche: Die Buchstaben werden so hoch wie dieser Rahmen. Sie
+   können vor oder nach dem Tippen klicken oder ziehen.
 3. Wählen Sie eine Schrift, legen Sie die **Höhe** und die **Stichart**
    fest. Die Schriftliste zeigt jeden Namen in seiner eigenen Schrift.
    Zeigen Sie auf einen Namen, und die Arbeitsfläche zeigt Ihren Text in
@@ -23,9 +26,9 @@ Bogen](tutorial-lettering) zeigt die ersten Schritte.
    Zeichen. Bei solchem Text in einer TrueType-Schrift zeigt das Fenster die
    kleinste Höhe, bei der seine Striche gut sticken; mit **Automatisch**
    stickt ein Strich, der dünner als 0,8 mm ist, als Steppstich.
-4. Klicken Sie auf **OK** (oder **Strg+Eingabe**). **Esc** oder
-   **Abbrechen** schließt das Fenster und nimmt zurück, was es zeigt. Nach
-   **OK** ist das Werkzeug wieder **Auswählen**.
+4. Klicken Sie auf **Schrift hinzufügen** (oder **Strg+Eingabe**). **Esc**
+   oder **Abbrechen** schließt das Fenster und nimmt zurück, was es zeigt.
+   Nach **Schrift hinzufügen** ist das Werkzeug wieder **Auswählen**.
 
 Um den Text später zu ändern, doppelklicken Sie auf die Schrift, oder
 klicken Sie mit der rechten Maustaste darauf und wählen Sie **Text
@@ -85,10 +88,10 @@ für kleine Schrift haben nur Satinbuchstaben.
 
 Jede Stickschrift hat eine **Qualitätswertung** von 0 bis 100. Die Wertung
 sagt, wie gut sich die Buchstaben der Schrift sticken lassen. Die
-Schriftliste zeigt sie hinter dem Namen der Schrift, und **Sortieren
-nach > Qualität** stellt die Schriften mit den besten Wertungen an den
-Anfang. Wählen Sie eine Schrift, um ihre Wertung und diese Maße zu
-sehen:
+Schriftliste zeigt sie in Worten (**beste Qualität**, **gute Qualität** oder
+**einige Fehler**), und **Sortieren nach > Qualität** stellt die Schriften
+mit den besten Wertungen an den Anfang. Wählen Sie eine Schrift, um ihre
+Wertung und diese Maße zu sehen:
 
 - wie viel von den Formen der Buchstaben die Stiche decken,
 - wie viel von den Satinsäulen bei der kleinsten Größe der Schrift zu
@@ -191,12 +194,12 @@ sind](hooping)).
 Wählen Sie die Schrift aus. Die Objekteigenschaften haben:
 
 - **Text**, **Schrift**, **Höhe** (die Höhe der Großbuchstaben).
-- **Buchstabenabstand**: zusätzlicher Abstand nach jedem Buchstaben.
+- **Zeichenabstand**: zusätzlicher Abstand nach jedem Buchstaben.
   **Zeilenabstand**: der Abstand zwischen den Zeilen, für Text mit
   mehreren Zeilen.
 - **Ausrichten**: **Links**, **Mitte** oder **Rechts**: wo der Text auf der
   Grundlinie beginnt.
-- Eine Änderung der Schrift, der **Höhe**, des **Buchstabenabstands**,
+- Eine Änderung der Schrift, der **Höhe**, des **Zeichenabstands**,
   der **Unterschneidung**, von **Fett** oder **Kursiv** lässt die Mitte des
   Textes an ihrem Platz: Der Text wird an seinen beiden Enden größer oder
   kleiner (bei der Höhe auch oben und unten). Eine Änderung des Textes
@@ -276,7 +279,7 @@ eigene Stichart und Unterlage haben. **Buchstaben zurücksetzen** und
 ## Überlappende Schriftzüge
 
 Wenn sich zwei Texte überlappen, wählen Sie einen oder beide aus und
-klicken Sie auf **Grafik > Formen > Überlappungen entfernen** (oder wählen
+klicken Sie auf **Grafik > Formen kombinieren > Überlappungen entfernen** (oder wählen
 Sie beide aus und klicken Sie auf **Abflachen**). Der Text dahinter erhält
 eine **Aussparung**: Er wird nicht gestickt, wo Objekte ihn bedecken, die
 danach gestickt werden. Satinbuchstaben bleiben Satin.

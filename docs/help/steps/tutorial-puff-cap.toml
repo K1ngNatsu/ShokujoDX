@@ -13,7 +13,7 @@ expect = { objects = 2, kinds = ["Running", "Lettering"] }
 # The machine, the cap frame and the fabric.
 [[step]]
 item = ["The machine, the cap frame and the fabric", 1]
-tab = "Design"
+tab = "Hoop"
 
 [[step]]
 choose = ["Machine", "Tajima multi-needle"]
@@ -24,14 +24,14 @@ choose = ["Hoop", "Wide cap frame 360 x 75 (270 degree class)  (360 × 75 mm)"]
 
 [[step]]
 item = ["The machine, the cap frame and the fabric", 3]
-command = "Design > Fabric and Styles > Fabric"
+command = "Hoop > Fabric and Styles > Fabric"
 expect = { window = "Fabric" }
 
 [[step]]
 choose = ["Fabric", "Structured cap"]
 
 [[step]]
-button = "Apply"
+button = "Use This Fabric"
 expect = { fabric = "cap" }
 
 # Puff letters.
@@ -57,6 +57,7 @@ command = "View > Show > Thread Look"
 
 [[step]]
 button = "Thread Look"
+expect = { on = "View > Show > Thread Look" }
 
 [[step]]
 test_only = true

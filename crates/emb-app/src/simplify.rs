@@ -114,13 +114,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut open = true;
     let (mut ok, mut cancel) = (false, false);
     crate::dock::docked(
-        egui::Window::new(tr("Simplify")).id(egui::Id::new("Simplify")),
+        crate::kit::Window::new(tr("Simplify")).id(egui::Id::new("Simplify")),
         ctx,
         egui::Id::new("Simplify"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .show(ctx, |ui| {
         let s = &mut d.settings;
@@ -149,8 +148,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 ui.end_row();
                 ui.label(tr("Between corners"));
                 ui.horizontal(|ui| {
-                    ui.radio_value(&mut s.curves, true, tr("Curves"));
-                    ui.radio_value(&mut s.curves, false, tr("Straight lines"));
+                    crate::kit::choice(
+                        ui,
+                        &mut s.curves,
+                        &[(true, tr("Curves"), ""), (false, tr("Straight lines"), "")],
+                    );
                 });
                 ui.end_row();
             });
@@ -161,8 +163,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         ));
         ui.separator();
         ui.horizontal(|ui| {
-            ok = ui.button(tr("OK")).clicked();
-            cancel = ui.button(tr("Cancel")).clicked();
+            ok = crate::kit::main_button(ui, true, tr("Simplify")).clicked();
+            cancel = crate::kit::button(ui, tr("Cancel")).clicked();
             if ui
                 .button(tr("Standard"))
                 .on_hover_text(tr("The settings of Quick simplify."))

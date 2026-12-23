@@ -66,6 +66,18 @@ pub struct FileGroup {
     pub items: fn() -> Vec<(Cmd, &'static str)>,
 }
 
+/// The commands of the File menu with the names of their groups, for Find a
+/// Command.
+pub fn file_commands() -> Vec<(Cmd, &'static str)> {
+    FILE_GROUPS
+        .iter()
+        .flat_map(|g| {
+            let name = (g.name)();
+            (g.items)().into_iter().map(move |(cmd, _)| (cmd, name))
+        })
+        .collect()
+}
+
 /// The groups of the File menu, in their order.
 pub const FILE_GROUPS: [FileGroup; 9] = [
     FileGroup {
@@ -102,6 +114,8 @@ pub const FILE_GROUPS: [FileGroup; 9] = [
         main: None,
         items: || {
             vec![
+                (Cmd::Import, tr("Import a File…")),
+                (Cmd::PictureWizard, tr("Picture to Design…")),
                 (Cmd::ImportSvg, tr("Import Artwork (SVG)…")),
                 (Cmd::ImportSvgLines, tr("Import Artwork as Lines (SVG)…")),
                 (Cmd::ImportSvgVectors, tr("Import Artwork as Vectors (SVG)…")),

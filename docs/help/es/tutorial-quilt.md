@@ -18,9 +18,9 @@ patrón del bloque de acolchado.
 
 ## La tela
 
-1. Haga clic en **Diseño > Tela y estilos > Tela**.
+1. Haga clic en **Bastidor > Tela y estilos > Tela**.
 2. En la lista **Tela**, seleccione **Acolchado (capa superior, guata y
-   forro)** y haga clic en **Aplicar**. Las capas de un acolchado son
+   forro)** y haga clic en **Usar esta tela**. Las capas de un acolchado son
    gruesas y blandas: el programa usa puntadas largas para las líneas de
    acolchado, y la vista 3D muestra cómo sube la guata entre ellas.
 

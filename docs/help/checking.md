@@ -83,7 +83,7 @@ this panel at its warnings. The program warns about:
 **View > Density Map** colors the stitches by the layers of thread: red
 where objects on top of each other build up more layers than the limit
 (**Options > Density limit**, 5 layers at the start). Design info lists
-these places. Remove hidden parts with **Artwork > Shaping > Flatten**,
+these places. Remove hidden parts with **Artwork > Combine Shapes > Flatten**,
 or make the density more open.
 
 ## The thread look
@@ -172,8 +172,7 @@ to make objects of them.
 
 ## Fix a machine file
 
-A machine file opens as stitch objects. **Edit > Machine Functions >
-Fix Stitches…** checks them and fixes the faults that it can:
+A machine file opens as stitch objects. **Stitches > Clean Stitches > Fix Stitches** checks them and fixes the faults that it can:
 
 - **Join color blocks of the same thread**: the color change to the same
   thread goes.
@@ -192,7 +191,7 @@ line, `emb-cli check` and `emb-cli fix` do the same for a file.
 
 ## The product
 
-**Design > Product** shows the design at its real size on a T-shirt
+**Output > Product** shows the design at its real size on a T-shirt
 (short or long sleeves), polo, sweatshirt, hoodie, cap, beanie, apron,
 bag, towel or cushion, or on a picture of your own product (**My picture…**, at its real width). Set the **Color** and where
 the design goes (**Put the design at**). **Show Product** shows or hides
@@ -229,7 +228,7 @@ in My Products** keeps the photo with its real width, its mask and its
 places; choose it again in **My Products**. **Export…** and **Import…**
 move a product to another computer.
 
-**Design > Turntable** shows a drawn product with its designs from more
+**Output > Turntable** shows a drawn product with its designs from more
 sides: it turns in steps of 15°. Use the arrows or the slider, drag the
 picture, or click **Play**. The program makes the 24 views in the
 background after each change, so a turn is fast on a slow computer too.
@@ -240,7 +239,7 @@ to each other. A photo of a product cannot turn.
 
 ## Repeats
 
-**Design > Repeats** shows the design again in **Columns** and **Rows**,
+**Hoop > Repeats** shows the design again in **Columns** and **Rows**,
 to check the join of a border that goes on (a continuous design) or of
 designs that overlap.
 
@@ -254,5 +253,5 @@ designs that overlap.
 
 ## Print preview
 
-**Design > Print Preview** shows the production worksheet and the
+**Output > Print Preview** shows the production worksheet and the
 approval sheet. See [Files and output](files-and-output).

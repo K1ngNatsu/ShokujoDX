@@ -15,8 +15,7 @@ película fina) y el mismo hilo en la aguja y en la bobina.
 
 ## Empezar con la plantilla
 
-1. Haga clic en **Diseño > Biblioteca y plantillas > Nuevo a partir de
-   plantilla**.
+1. Haga clic en **Archivo > Nuevo a partir de plantilla**.
 2. Haga clic en **Adorno de encaje**. El diseño nuevo es un copo de nieve
    de 80 mm de diámetro: una malla de encaje redonda, seis radios con
    ramas, un anillo en el centro, un anillo de borde y una presilla para

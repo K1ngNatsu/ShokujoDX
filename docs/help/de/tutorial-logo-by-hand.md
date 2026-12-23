@@ -36,7 +36,7 @@ Die Statuszeile sagt Ihnen, was Sie als Nächstes klicken.
 ## Das Blatt: eine Füllung mit einem Loch
 
 1. Klicken Sie in der Leiste **Garne** auf Green.
-2. Klicken Sie auf **Digitalisieren > Füllungen > Komplexe Füllung**.
+2. Klicken Sie auf **Digitalisieren > Füllungen > Füllung mit Löchern**.
 3. Klicken Sie um den Umriss des Blatts herum: einen Linksklick am Stiel
    und an der Spitze, Rechtsklicks an den runden Seiten. Drücken Sie
    **Eingabe**.
@@ -86,8 +86,9 @@ Stiel und die Ader darüber.
 
 ## Ihr eigenes Logo
 
-Klicken Sie auf **Grafik > Importieren > Hintergrundbild**, und wählen Sie
-Ihr Bild (PNG, JPEG, BMP, TIFF oder GIF). Die Objekteigenschaften zeigen
+Klicken Sie auf **Grafik > Importieren > Importieren**, und wählen Sie
+Ihr Bild (PNG, JPEG, BMP, TIFF oder GIF). Klicken Sie dann auf **Darüber
+zeichnen**. Die Objekteigenschaften zeigen
 die Einstellungen des Hintergrundbilds, wenn nichts ausgewählt ist: seine
 Breite, seine Stelle und seine Stärke. Zeichnen Sie darüber wie in dieser
 Anleitung. Große Flächen sind Füllungen, Bänder bis etwa 10 mm Breite sind
@@ -96,8 +97,7 @@ Satinsäulen, und dünne Linien sind Steppstiche.
 ## Wenn es nicht richtig aussieht
 
 - **Die Füllung bedeckt das Loch.** Das Loch war kein Teil der Füllung:
-  Wählen Sie das Blatt aus, klicken Sie auf **Bearbeiten > Form > Loch
-  hinzufügen**, und klicken Sie um das Loch herum.
+  Wählen Sie das Blatt aus, klicken Sie auf **Bearbeiten > Löcher und Umrisse > Loch hinzufügen**, und klicken Sie um das Loch herum.
 - **Der Satin ist verdreht.** Sie haben die zwei Seiten in
   entgegengesetzten Richtungen geklickt. Klicken Sie auf **Rückgängig**,
   und klicken Sie beide Seiten vom selben Ende aus.

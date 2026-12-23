@@ -57,19 +57,18 @@ Siehe [Die Designbibliothek und Clipart](library).
   Messer getrennt hat.
 - **An Nadel teilen**: Schneiden Sie das Objekt unter dem Stichcursor dort
   in zwei, wo der Cursor ist.
-- **Lücken schließen…**: verbindet die Enden der ausgewählten Linien, wo
-  sie nahe beieinander liegen, sodass Linien, die Sie einzeln gezeichnet
-  haben (Freihand, Linie), eine Linie oder eine geschlossene Form werden.
-  Legen Sie die **Lücke** fest: Enden, die näher sind, werden verbunden,
-  die nächsten Enden zuerst, in der Mitte zwischen ihnen. Das Fenster
-  beginnt mit einer Lücke, die jedes Ende verbindet, das ein anderes Ende
-  innerhalb von 10 mm hat. Mit
-  **Überstände abschneiden** werden zwei Linien, die sich nahe ihren
-  Enden kreuzen, am Kreuzungspunkt abgeschnitten. Eine Linie schließt
-  sich, wenn ihre beiden Enden nahe sind. Linien verbinden sich nur mit
-  Linien derselben Farbe. Die Arbeitsfläche zeigt das Ergebnis, während
-  Sie die Lücke ändern; **OK** behält es. Um eine geschlossene Form als
-  Füllung zu sticken, benutzen Sie **Umwandeln**.
+- **Lücken schließen…**: verbindet die Enden der ausgewählten Linien, wo sie
+  nahe beieinander liegen, sodass Linien, die Sie einzeln gezeichnet haben
+  (Freihand, Linie), eine Linie oder eine geschlossene Form werden. Legen
+  Sie die **Lücke** fest: Enden, die näher sind, werden verbunden, die
+  nächsten Enden zuerst, in der Mitte zwischen ihnen. Das Fenster beginnt
+  mit einer Lücke, die jedes Ende verbindet, das ein anderes Ende innerhalb
+  von 10 mm hat. Mit **Überstände abschneiden** werden zwei Linien, die sich
+  nahe ihren Enden kreuzen, am Kreuzungspunkt abgeschnitten. Eine Linie
+  schließt sich, wenn ihre beiden Enden nahe sind. Linien verbinden sich nur
+  mit Linien derselben Farbe. Die Arbeitsfläche zeigt das Ergebnis, während
+  Sie die Lücke ändern; **Lücken schließen** behält es. Um eine geschlossene
+  Form als Füllung zu sticken, benutzen Sie **Umwandeln**.
 - **Abschnitt kürzen**: Klicken Sie auf einen Teil einer Linie zwischen
   zwei Kreuzungen oder auf ein Ende nach der letzten Kreuzung: Dieser
   Teil wird entfernt. Die Kreuzungen sind mit anderen Linien, den
@@ -100,18 +99,17 @@ Siehe [Die Designbibliothek und Clipart](library).
   Fenster zeigt die Zahl der Knoten vorher und nachher. Vereinfachen fügt
   nie Knoten hinzu.
 - **Bereinigen…**: entfernt kleine Fehler aus den ausgewählten Linien,
-  Füllungen und Vektorobjekten, zum Beispiel aus einer SVG-Datei oder
-  einer Nachzeichnung. Legen Sie die **Detailgröße** fest: **Kleine
-  Schlaufen und Spitzen entfernen** (wo eine Linie sich selbst kreuzt oder
-  hin und zurück läuft), **Zickzacks glätten** (Ecken bleiben scharf) und
-  **Winzige Teile entfernen**. Die Teile eines Füllungsumrisses, die sich
-  überlappen, werden eine Fläche. Die Arbeitsfläche zeigt das Ergebnis;
-  **OK** behält es. Satinsäulen, Applikationen und Schriftzüge ändern
-  sich nicht.
+  Füllungen und Vektorobjekten, zum Beispiel aus einer SVG-Datei oder einer
+  Nachzeichnung. Legen Sie die **Detailgröße** fest: **Kleine Schlaufen und
+  Spitzen entfernen** (wo eine Linie sich selbst kreuzt oder hin und zurück
+  läuft), **Zickzacks glätten** (Ecken bleiben scharf) und **Winzige Teile
+  entfernen**. Die Teile eines Füllungsumrisses, die sich überlappen, werden
+  eine Fläche. Die Arbeitsfläche zeigt das Ergebnis; **Bereinigen** behält
+  es. Satinsäulen, Applikationen und Schriftzüge ändern sich nicht.
 - **Hülle…**: biegt die ausgewählten Linien, Füllungen, Satinsäulen,
   Applikationen und Vektorobjekte in eine Form (Bogen, Wölbung, Wimpel,
-  Perspektive und mehr), mit einer **Stärke**. Die Arbeitsfläche zeigt
-  das Ergebnis; **OK** behält es. Schriftzüge haben eine eigene Hülle
+  Perspektive und mehr), mit einer **Stärke**. Die Arbeitsfläche zeigt das
+  Ergebnis; **Formen biegen** behält es. Schriftzüge haben eine eigene Hülle
   (Schrifteffekte).
 - **Eigenschaften übertragen**: Wählen Sie die Objekte aus, klicken Sie
   auf Eigenschaften übertragen und dann auf das Objekt, von dem Sie

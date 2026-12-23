@@ -21,7 +21,7 @@ Lines round the selected shapes, at a distance, as one line:
 
 Select a border shape too (a fill or a vector that holds the others), and
 the lines stop at its edge; the steps from one line to the next go along
-the border. Click **Add echo lines**.
+the border. Click **Add Echo Lines**.
 
 ## Background
 
@@ -35,7 +35,7 @@ appliqué, with a gap round them, so they stand up:
 - **Margin**: with no border shape, how far the box goes past the shapes.
 
 The area is the border shape, if you select one, or else a box round the
-shapes. Click **Add background**.
+shapes. Click **Add Background**.
 
 ## Quilt block
 
@@ -48,7 +48,7 @@ the block edge:
   side and between two rows. 0 across: the copies join.
 - **Line round the block**.
 
-Click **Make quilt block**.
+Click **Make Quilt Block**.
 
 Make a pattern whose end is level with its start, and set the gap across
 to 0: the copies then join into long lines. A block larger than the hoop

@@ -27,8 +27,8 @@ running line) and the red lettering **CAP** (Block Sans, 20 mm).
 1. Click the **Design** tab. In **Machine**, select **Tajima
    multi-needle** (or your machine).
 2. In **Hoop**, select **Wide cap frame 360 x 75 (270 degree class)**.
-3. Click **Design > Fabric and Styles > Fabric**. In the **Fabric** list,
-   select **Structured cap**, and click **Apply**. A cap is stiff and
+3. Click **Hoop > Fabric and Styles > Fabric**. In the **Fabric** list,
+   select **Structured cap**, and click **Use This Fabric**. A cap is stiff and
    curved: the fabric setting adds underlay and pull compensation.
 
 ## Puff letters

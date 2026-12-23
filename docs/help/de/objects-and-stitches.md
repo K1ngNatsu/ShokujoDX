@@ -105,7 +105,7 @@ und die oberen Stiche anheben.
 | Keine | Keine Unterlage. Benutzen Sie es für kleine Schrift und feine Details. |
 | Benutzerdefiniert | Unterlagslagen, eine nach der anderen festgelegt. |
 
-Der Stoff des Designs (Design > Stoff) ändert die Unterlage der Objekte
+Der Stoff des Designs (Rahmen > Stoff) ändert die Unterlage der Objekte
 mit automatischer Unterlage.
 
 ## Effekte von Säulen
@@ -144,7 +144,7 @@ gestickt wird:
 ## Die aktuellen Eigenschaften
 
 Neue Objekte bekommen die **aktuellen Eigenschaften**: die Einstellungen
-der Eigenschaftsleiste und des Bereichs Stile. **Design > Aktuell machen**
+der Eigenschaftsleiste und des Bereichs Stile. **Rahmen > Aktuell machen**
 übernimmt die Einstellungen der ausgewählten Objekte; **Aktuelle
 anwenden** gibt den ausgewählten Objekten die aktuellen Eigenschaften.
 Siehe [Stoffe, Stile und Vorlagen](fabrics-and-styles).

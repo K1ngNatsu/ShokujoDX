@@ -31,7 +31,7 @@ Designs: Gold und Navy.
 
 1. Klicken Sie in der Leiste **Garne** auf Gold. Neue Objekte bekommen
    dieses Garn.
-2. Klicken Sie auf **Digitalisieren > Formen > Ellipse**. (Auf einem
+2. Klicken Sie auf **Digitalisieren > Grundformen > Ellipse**. (Auf einem
    kleinen Bildschirm kann eine Gruppe des Menübands als eine
    Schaltfläche mit ihrem Namen erscheinen. Klicken Sie darauf, um ihre
    Befehle zu sehen.)
@@ -47,15 +47,15 @@ Der Kreis ist eine Füllung: Reihen von Stichen bedecken ihn.
 
 1. Klicken Sie auf **Digitalisieren > Auswählen > Auswählen**, und
    klicken Sie dann auf den Kreis. Der Kreis ist ausgewählt.
-2. Klicken Sie auf **Grafik > Ränder und Konturen > Rand hinzufügen**.
-   Das Fenster **Konturen** öffnet sich, mit **Rand** eingestellt.
-3. Klicken Sie auf **Umrisse hinzufügen**. Ein Satinrand geht um den
+2. Klicken Sie auf **Digitalisieren > Verzieren > Rand**. Das Fenster
+   **Rand** öffnet sich, mit **Einfach** eingestellt.
+3. Klicken Sie auf **Rand hinzufügen**. Ein Satinrand geht um den
    Kreis, und der Rand ist ausgewählt.
 4. Klicken Sie in der Leiste **Garne** auf Navy. Der Rand bekommt das
    marineblaue Garn.
-5. Schließen Sie das Fenster **Konturen**.
+5. Schließen Sie das Fenster **Rand**.
 
-![Das Fenster Konturen](first-design-offsets)
+![Das Fenster Rand](first-design-offsets)
 
 ## Die Stiche ansehen
 
@@ -84,7 +84,7 @@ Die Statuszeile unter der Arbeitsfläche zeigt:
    Sie dem Design einen Namen. Das Programm speichert das Design als
    `.embproj`-Datei. Behalten Sie diese Datei: Sie hat die Formen und die
    Einstellungen, so können Sie das Design später ändern.
-2. Klicken Sie auf **Design > Ausgabe > Exportieren**. Das Fenster zeigt
+2. Klicken Sie auf **Ausgabe > Maschinendatei > Exportieren**. Das Fenster zeigt
    das Dateiformat Ihrer Maschine, die Größe, die Stiche und die Farben.
    Klicken Sie auf **Exportieren…**, und speichern Sie die
    Maschinendatei. Ihre Maschine stickt aus dieser Datei.
@@ -95,7 +95,7 @@ Die nächste Anleitung sendet die Maschinendatei an Ihre Maschine.
 
 - **Der Kreis ist nicht rund.** Sie haben Strg nicht gedrückt gehalten.
   Klicken Sie auf **Rückgängig**, und zeichnen Sie den Kreis noch einmal.
-- **Umrisse hinzufügen funktioniert nicht.** Kein Objekt ist ausgewählt.
+- **Rand hinzufügen funktioniert nicht.** Kein Objekt ist ausgewählt.
   Wählen Sie zuerst den Kreis mit dem Werkzeug **Auswählen** aus.
 - **Der Rand ist golden.** Wählen Sie den Rand aus, und klicken Sie in
   der Leiste **Garne** auf Navy.

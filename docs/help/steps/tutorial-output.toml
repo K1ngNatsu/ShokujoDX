@@ -14,7 +14,7 @@ expect = { objects = 2 }
 # Output design.
 [[step]]
 item = ["Output design", 2]
-command = "Design > Output > Output Design"
+command = "Output > Machine File > Output Design"
 expect = { window = "Output Design" }
 
 [[step]]
@@ -24,7 +24,7 @@ close = "Output Design"
 # The production worksheet.
 [[step]]
 item = ["The production worksheet", 0]
-command = "Design > Output > Print Preview"
+command = "Output > Print > Print Preview"
 expect = { window = "Print Preview" }
 
 [[step]]
@@ -38,10 +38,10 @@ close = "Print Preview"
 # Send to USB, and many designs at once.
 [[step]]
 item = ["Send to USB", 0]
-command = "Design > Output > Send to USB"
+command = "Output > Machine File > Send to USB"
 check_only = true
 
 [[step]]
 item = ["Many designs at once", 0]
-command = "Design > Output > Batch Output"
+command = "Output > Machine File > Batch Output"
 check_only = true

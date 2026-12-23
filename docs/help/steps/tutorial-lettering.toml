@@ -14,11 +14,11 @@ expect = { objects = 0 }
 [[step]]
 item = ["Add the lettering", 2]
 command = "Lettering > Lettering > Lettering"
+expect = { window = "Lettering" }
 
 [[step]]
 item = ["Add the lettering", 3]
 click = [-35.0, 10.0]
-expect = { window = "Lettering" }
 
 [[step]]
 item = ["Add the lettering", 4]
@@ -34,7 +34,7 @@ area = "windows"
 
 [[step]]
 item = ["Add the lettering", 7]
-button = "OK"
+button = "Add Lettering"
 expect = { objects = 1, kinds = ["Lettering"], selected = 1 }
 
 # Put the name on an arc.
@@ -55,6 +55,7 @@ command = "View > Show > Thread Look"
 
 [[step]]
 button = "Thread Look"
+expect = { on = "View > Show > Thread Look" }
 
 [[step]]
 test_only = true
@@ -62,7 +63,7 @@ key = "Escape"
 
 [[step]]
 picture = "lettering-arc"
-around = [[-45.0, -35.0], [45.0, 20.0]]
+around = [[-45.0, -30.0], [60.0, 25.0]]
 
 [[step]]
 expect = { objects = 1, colors = 1, warnings = 0 }

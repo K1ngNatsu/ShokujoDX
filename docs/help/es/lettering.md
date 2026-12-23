@@ -11,10 +11,13 @@ arco](tutorial-lettering) muestra los primeros pasos.
 
 ## Añadir letras
 
-1. Haga clic en **Letras > Letras**, y después haga clic en el lienzo
-   donde empieza el texto.
-2. En la ventana Letras, escriba el texto. **Intro** empieza una línea
-   nueva. El lienzo muestra las letras mientras escribe.
+1. Haga clic en **Letras > Letras**. Se abre la ventana Letras.
+2. Escriba el texto. **Intro** empieza una línea nueva. El lienzo muestra
+   las letras mientras escribe, en el centro del bastidor. Para ponerlas en
+   otro lugar, haga clic allí: el texto empieza en ese punto. Para definir
+   también la altura, arrastre un recuadro en el lienzo: las letras tienen
+   la altura del recuadro. Puede hacer clic o arrastrar antes o después de
+   escribir.
 3. Seleccione una fuente, defina la **Altura** y el **Tipo de puntada**.
    La lista de fuentes muestra cada nombre en su propia fuente. Señale un
    nombre, y el lienzo muestra su texto en esa fuente. La altura es la
@@ -23,9 +26,9 @@ arco](tutorial-lettering) muestra los primeros pasos.
    la ventana muestra la altura más pequeña a la que sus trazos se bordan
    bien; con **Automático**, un trazo de menos de 0,8 mm se borda como
    puntada recta.
-4. Haga clic en **Aceptar** (o **Ctrl+Intro**). **Esc** o **Cancelar**
-   cierra la ventana y quita lo que muestra. Después de **Aceptar**, la
-   herramienta es **Seleccionar** de nuevo.
+4. Haga clic en **Añadir letras** (o **Ctrl+Intro**). **Esc** o **Cancelar**
+   cierra la ventana y quita lo que muestra. Después de **Añadir letras**,
+   la herramienta es **Seleccionar** de nuevo.
 
 Para cambiar el texto después, haga doble clic en las letras, o haga clic
 derecho en ellas y seleccione **Editar texto…**.
@@ -83,9 +86,10 @@ texto pequeño solo tienen letras de satén.
 
 Cada fuente de bordado tiene una **puntuación de calidad** de 0 a 100. La
 puntuación dice lo bien que se bordan las letras de la fuente. La lista de
-fuentes la muestra después del nombre de la fuente, y **Ordenar por >
-Calidad** pone primero las fuentes con las mejores puntuaciones. Seleccione
-una fuente para ver su puntuación y estas medidas:
+fuentes la muestra en palabras (**la mejor calidad**, **buena calidad** o
+**algunos fallos**), y **Ordenar por > Calidad** pone primero las fuentes
+con las mejores puntuaciones. Seleccione una fuente para ver su puntuación y
+estas medidas:
 
 - qué parte de las formas de las letras cubren las puntadas,
 - qué parte de las columnas de satén es demasiado estrecha en el tamaño más
@@ -264,7 +268,7 @@ cambios hechos a mano.
 ## Letras superpuestas
 
 Cuando dos textos se superponen, seleccione uno o los dos y haga clic en
-**Arte > Formas > Quitar superposiciones** (o seleccione los dos y haga
+**Arte > Combinar formas > Quitar superposiciones** (o seleccione los dos y haga
 clic en **Aplanar**). El texto de detrás recibe un **recorte**: no se cose
 donde lo cubren objetos que se cosen después. Las letras de satén siguen
 siendo de satén.

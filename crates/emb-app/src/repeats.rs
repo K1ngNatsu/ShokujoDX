@@ -54,7 +54,7 @@ impl AppState {
     /// Makes the copies as objects (one undo step).
     pub fn make_repeats(&mut self) {
         if self.doc.design().repeat.is_none() {
-            self.message = tr("Set the repeats first (Design > Repeats).").into();
+            self.message = tr("Set the repeats first (Hoop > Repeats).").into();
             return;
         }
         let new = self.doc.edit(tr("Make Repeats"), |d| d.make_repeats());
@@ -102,7 +102,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     }
     let mut open = true;
     crate::dock::docked(
-        egui::Window::new(tr("Repeats")).id(egui::Id::new("Repeats")),
+        crate::kit::Window::new(tr("Repeats")).id(egui::Id::new("Repeats")),
         ctx,
         egui::Id::new("Repeats"),
         st.canvas_rect,
@@ -200,8 +200,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
         ui.weak(text);
     }
     ui.add_space(4.0);
-    if ui
-        .button(tr("Make Repeats"))
+    if crate::kit::main_button(ui, true, tr("Make Repeats"))
         .on_hover_text(tr("Make the copies as objects, after the design in the sew order."))
         .clicked()
     {

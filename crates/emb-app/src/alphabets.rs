@@ -509,13 +509,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     }
     let mut act = Act::None;
     crate::dock::docked(
-        egui::Window::new(tr("Alphabets")).id(egui::Id::new("Alphabets")),
+        crate::kit::Window::new(tr("Alphabets")).id(egui::Id::new("Alphabets")),
         ctx,
         egui::Id::new("Alphabets"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .default_width(420.0)
     .show(ctx, |ui| {
         ui.horizontal(|ui| {
@@ -824,11 +823,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         Act::LetterWith => match font {
             Some(f) => {
                 st.letter_font = FontRef::embroidery(&f.family, &f.style);
-                st.set_tool(crate::draw::Tool::Lettering);
-                Ok(crate::i18n::fill(
-                    "Lettering with {}: click where the text starts.",
-                    &[&f.family],
-                ))
+                st.start_lettering();
+                Ok(crate::i18n::fill("Lettering with {}: type the text.", &[&f.family]))
             }
             None => Ok(String::new()),
         },

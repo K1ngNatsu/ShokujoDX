@@ -8,7 +8,7 @@ keywords: fabric, backing, topping, stabilizer, knit, t-shirt, polo, fleece, tow
 
 ## The fabric
 
-**Design > Fabric** (also **View > Fabric**) sets the fabric of the design. The fabric sets the
+**Hoop > Fabric** (also **View > Fabric**) sets the fabric of the design. The fabric sets the
 density, the pull compensation and the underlay of satin and fill
 stitches, and the backing and topping on the worksheet. In the 3D thread
 look, the fabric shows its surface (its weave, loops or grain at their
@@ -36,7 +36,7 @@ When you change the fabric:
 
 Each fabric takes stitches in its own way. To find the best setting for
 a fabric, sew test swatches. Select an object (a fill, a satin column, a
-line or lettering), then click **Design > Output > Test Swatches**.
+line or lettering), then click **Output > Print > Test Swatches**.
 
 - **Setting**: the setting that changes from copy to copy: spacing,
   stitch length, pull compensation, width, angle, underlay, lean or band
@@ -47,11 +47,11 @@ line or lettering), then click **Design > Output > Test Swatches**.
   underlay there is one copy for each kind (none, light, auto, heavy,
   double).
 
-The window shows the values and the size of the grid. **Make Swatches**
-puts the copies in a new design, each with its value under it, in the
-hoop of your design: your design does not change. If the grid is larger
-than the hoop, the swatches go on more hoopings (the Hooping tab). Sew
-them on your fabric and use the setting that looks best.
+The window shows the values and the size of the grid. **Make Swatches** puts
+the copies in a new design, each with its value under it, in the hoop of
+your design: your design does not change. If the grid is larger than the
+hoop, the swatches go on more hoopings (**Hoop > Hooping Mode**). Sew them
+on your fabric and use the setting that looks best.
 
 ## Current properties
 
@@ -59,19 +59,19 @@ The **current properties** are the stitch settings that new objects get.
 The property bar changes them while a drawing tool is active, and the
 Styles panel shows them.
 
-- **Make Current** (Design > Fabric and Styles): new objects get the
+- **Make Current** (Hoop > Fabric and Styles): new objects get the
   settings of the selected objects.
 - **Apply Current**: the selected objects get the current properties.
 
 ## Styles
 
-A style is a set of stitch settings with a name. **Design > Styles**
+A style is a set of stitch settings with a name. **Hoop > Styles**
 shows the Styles panel:
 
 - **New style** makes a style from the settings of the selected objects.
   Type a **Style name** first.
 - **Apply** gives the selected objects the settings of the style. The
-  **Style** list of the Design tab does the same.
+  **Style** list of the **Hoop** tab does the same.
 - **Update** takes the settings of the selected objects into the style.
   Objects keep their settings until you apply it again.
 - **Delete** removes the style.
@@ -81,16 +81,16 @@ The styles are part of the design.
 ## Favorite styles
 
 Click the star of a style to make it a **favorite**. A favorite is for all
-designs: **Design > Favorites** applies it to the selection in any design.
+designs: **Hoop > Fabric and Styles** applies it to the selection in any design.
 
 ## Templates
 
 A template gives a new design its machine, hoop, fabric, current
 properties, styles, threads and notes.
 
-- **New from Template** (Design tab, File menu or the start page) starts a
-  new design from a template. **Normal** has the built-in settings. **Use
-  for New** makes a template the one that **New** uses.
+- **New from Template** (File menu or the start page) starts a new design
+  from a template. **Normal** has the built-in settings. **Use for New**
+  makes a template the one that **New** uses.
 - **Lace ornament** and **Lace edge** start a free-standing lace design.
   See [Tutorial: a lace ornament](tutorial-lace).
 - **Save as Template** saves the settings of this design as a template.
@@ -99,7 +99,7 @@ properties, styles, threads and notes.
 
 ## My assets
 
-**Design > My Assets** (or the File menu) shows your own templates,
+**File > My Assets** (or the File menu) shows your own templates,
 embroidery fonts and alphabets, motifs, thread charts, clipart and hoops,
 for all designs.
 

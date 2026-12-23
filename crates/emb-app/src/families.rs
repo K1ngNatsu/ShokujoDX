@@ -300,13 +300,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let (mut use_it, mut keep) = (false, false);
     let has_selection = !st.selection.is_empty();
     crate::dock::docked(
-        egui::Window::new(tr("Families")).id(egui::Id::new("Families")),
+        crate::kit::Window::new(tr("Families")).id(egui::Id::new("Families")),
         ctx,
         egui::Id::new("Families"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .default_width(380.0)
     .show(ctx, |ui| {
@@ -384,11 +383,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         ui.separator();
         let (use_text, use_tip) = match w.kind {
             Kind::Motif => (
-                tr("Use for the selection"),
+                tr("Use for the Selection"),
                 tr("Lines become motif runs, satin columns motif columns, fills motif fills."),
             ),
             Kind::Split => (
-                tr("Use for the selection"),
+                tr("Use for the Selection"),
                 tr("The selected fills get the pattern. A tatami fill becomes a program-split fill."),
             ),
             Kind::Stamp => (

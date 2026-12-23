@@ -164,13 +164,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut open = true;
     let (mut ok, mut cancel) = (false, false);
     crate::dock::docked(
-        egui::Window::new(tr("Quicker to Sew")).id(egui::Id::new("Quicker to Sew")),
+        crate::kit::Window::new(tr("Quicker to Sew")).id(egui::Id::new("Quicker to Sew")),
         ctx,
         egui::Id::new("Quicker to Sew"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .show(ctx, |ui| {
         let s = &mut d.settings;
@@ -242,8 +241,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         ui.weak(tr("The canvas marks the travel that shows: red on stitches, blue on the fabric."));
         ui.separator();
         ui.horizontal(|ui| {
-            ok = ui.button(tr("OK")).clicked();
-            cancel = ui.button(tr("Cancel")).clicked();
+            ok = crate::kit::main_button(ui, true, tr("Use This Order")).clicked();
+            cancel = crate::kit::button(ui, tr("Cancel")).clicked();
             if ui
                 .button(tr("Standard"))
                 .on_hover_text(tr("The settings when the window first opens."))

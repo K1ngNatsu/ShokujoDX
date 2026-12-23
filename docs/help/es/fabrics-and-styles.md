@@ -8,7 +8,7 @@ keywords: tela, entretela, recubrimiento, refuerzo, punto, camiseta, polo, forro
 
 ## La tela
 
-**Diseño > Tela** (también **Ver > Tela**) define la tela del diseño. La tela define la densidad,
+**Bastidor > Tela** (también **Ver > Tela**) define la tela del diseño. La tela define la densidad,
 la compensación de tiro y la base de las puntadas de satén y de relleno, y
 la entretela y el recubrimiento de la hoja de trabajo. En el aspecto de
 hilo 3D, la tela muestra su superficie (su tejido, sus rizos o su grano a
@@ -38,7 +38,7 @@ Cuando cambia la tela:
 Cada tela toma las puntadas a su manera. Para encontrar el mejor ajuste
 para una tela, borde muestras de prueba. Seleccione un objeto (un
 relleno, una columna de satén, una línea o letras) y haga clic en
-**Diseño > Producción > Muestras de prueba**.
+**Producción > Imprimir > Muestras de prueba**.
 
 - **Ajuste**: el ajuste que cambia de una copia a otra: espaciado, largo
   de puntada, compensación de tiro, ancho, ángulo, base, inclinación o
@@ -50,11 +50,10 @@ relleno, una columna de satén, una línea o letras) y haga clic en
   doble).
 
 La ventana muestra los valores y el tamaño de la cuadrícula. **Hacer
-muestras** pone las copias en un diseño nuevo, cada una con su valor
-debajo, en el bastidor de su diseño: su diseño no cambia. Si la
-cuadrícula es más grande que el bastidor, las muestras van en varios
-bastidores (la pestaña Bastidores). Bórdelas en su tela y use el ajuste
-que se vea mejor.
+muestras** pone las copias en un diseño nuevo, cada una con su valor debajo,
+en el bastidor de su diseño: su diseño no cambia. Si la cuadrícula es más
+grande que el bastidor, las muestras van en varios bastidores (**Bastidor >
+Modo de bastidores**). Bórdelas en su tela y use el ajuste que se vea mejor.
 
 ## Propiedades actuales
 
@@ -62,20 +61,19 @@ Las **propiedades actuales** son los ajustes de puntada que reciben los
 objetos nuevos. La barra de propiedades las cambia mientras una
 herramienta de dibujo está activa, y el panel Estilos las muestra.
 
-- **Hacer actual** (Diseño > Tela y estilos): los objetos nuevos reciben
+- **Hacer actual** (Bastidor > Tela y estilos): los objetos nuevos reciben
   los ajustes de los objetos seleccionados.
 - **Aplicar actual**: los objetos seleccionados reciben las propiedades
   actuales.
 
 ## Estilos
 
-Un estilo es un conjunto de ajustes de puntada con un nombre. **Diseño >
-Estilos** muestra el panel Estilos:
+Un estilo es un conjunto de ajustes de puntada con un nombre. **Bastidor > Estilos** muestra el panel Estilos:
 
 - **Estilo nuevo** crea un estilo con los ajustes de los objetos
   seleccionados. Escriba primero un **Nombre del estilo**.
 - **Aplicar** da a los objetos seleccionados los ajustes del estilo. La
-  lista **Estilo** de la pestaña Diseño hace lo mismo.
+  lista **Estilo** de la pestaña **Bastidor** hace lo mismo.
 - **Actualizar** toma en el estilo los ajustes de los objetos
   seleccionados. Los objetos conservan sus ajustes hasta que lo aplique de
   nuevo.
@@ -86,7 +84,7 @@ Los estilos forman parte del diseño.
 ## Estilos favoritos
 
 Haga clic en la estrella de un estilo para que sea un **favorito**. Un
-favorito sirve para todos los diseños: **Diseño > Favoritos** lo aplica a
+favorito sirve para todos los diseños: **Bastidor > Tela y estilos** lo aplica a
 la selección en cualquier diseño.
 
 ## Plantillas
@@ -94,10 +92,10 @@ la selección en cualquier diseño.
 Una plantilla da a un diseño nuevo su máquina, su bastidor, su tela, las
 propiedades actuales, los estilos, los hilos y las notas.
 
-- **Nuevo a partir de plantilla** (pestaña Diseño, menú Archivo o la
-  página de inicio) empieza un diseño nuevo a partir de una plantilla.
-  **Normal** tiene los ajustes incorporados. **Usar para Nuevo** hace que
-  una plantilla sea la que usa **Nuevo**.
+- **Nuevo a partir de plantilla** (menú Archivo o la página de inicio)
+  empieza un diseño nuevo a partir de una plantilla. **Normal** tiene los
+  ajustes incorporados. **Usar para Nuevo** hace que una plantilla sea la
+  que usa **Nuevo**.
 - **Adorno de encaje** y **Borde de encaje** empiezan un diseño de encaje
   independiente. Vea [Tutorial: un adorno de encaje](tutorial-lace).
 - **Guardar como plantilla** guarda los ajustes de este diseño como
@@ -107,7 +105,7 @@ propiedades actuales, los estilos, los hilos y las notas.
 
 ## Mis recursos
 
-**Diseño > Mis recursos** (o el menú Archivo) muestra sus propias
+**Archivo > Mis recursos** (o el menú Archivo) muestra sus propias
 plantillas, fuentes de bordado y alfabetos, motivos, cartas de hilos,
 cliparts y bastidores, para todos los diseños.
 

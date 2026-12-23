@@ -26,11 +26,14 @@ Lektion, die Sie beenden, behält ihre Stelle.
 
 Die Startseite zeigt sich, wenn das Programm startet. Sie hat:
 
-- **Neues Design**, **Neu aus Vorlage**, **Öffnen** und **Bild zu Design**.
+- Große Karten: **Neues Design**, **Design öffnen**, **Aus einem Bild** und
+  **Namen hinzufügen**, und **Lektion beginnen** für Ihr erstes Design,
+  Schritt für Schritt.
 - Ihre letzten Designs, jedes mit einem Bild. Klicken Sie auf eines, um es
   zu öffnen.
 - Die Anleitungen und ein Feld, in dem Sie eine Frage stellen können.
-- **Einfacher Modus** und den **Schrift-Kiosk** (für Geschäfte).
+- **Neu aus Vorlage**, die **Designbibliothek**, der Schrift-Kiosk (für
+  Geschäfte) und der einfache Modus.
 
 **Hilfe > Startseite** zeigt sie wieder. Entfernen Sie das Häkchen bei
 **Beim Start zeigen**, wenn Sie sie beim Programmstart nicht wollen.
@@ -75,32 +78,37 @@ Jeder Tab des Menübands hat die Befehle einer Art von Arbeit:
 | Tab | Was er hat |
 |---|---|
 | Digitalisieren | Die Auswahlwerkzeuge und die Werkzeuge, die Linien, Füllungen, Säulen, Formen und Applikationen zeichnen. Ränder, Knopflöcher und Übergänge. |
+| Stiche | Die Sticharten von Füllungen, Linien und Säulen, die Richtung der Stiche, Motive, Farbfüllungen und die Maschinenfunktionen. |
 | Schrift | Schrift, Schriftarten, Alphabete, Monogramme, Teamnamen, Tastatur-Designs und der Kiosk. |
-| Grafik | Bilder (Bild zu Design, das Hintergrundbild, Nachzeichnen, Klicken zum Sticken) und Vektorgrafik (Import, Zeichnen, Umwandeln, Formoperationen, Randkonturen und Konturen). |
+| Grafik | Bilder (Bild zu Design, das Hintergrundbild, Nachzeichnen, Klicken zum Sticken) und Vektorgrafik (Import, Zeichnen, Umwandeln, Formoperationen und Konturen). |
 | Spezial | Kreuzstich, Strasssteine, Cutwork, Quilten, Puff und Liegestich. |
-| Bearbeiten | Kopieren und Einfügen, Auswählen, Teilen und Verbinden, Formen und Linien ändern, Sticharten und Maschinenfunktionen. |
+| Bearbeiten | Kopieren und Einfügen, Auswählen, Teilen und Verbinden, Formen und Linien ändern. |
 | Anordnen | Drehen, Spiegeln, Ausrichten, Verteilen, Kopien, Gruppieren, Sperren und die Stickreihenfolge. |
 | Farbe | Garne, Garnkarten, Farbvarianten und die Stofffarbe. |
 | Ansicht | Was auf der Arbeitsfläche zu sehen ist, der Stichplayer und der Stichcursor, Filter, Zoom und der Arbeitsbereich. |
-| Design | Maschine, Rahmen, Stoff, Stile, die Designbibliothek, Vorlagen, Wiederholungen, das Produkt und die Ausgabedateien. |
-| Einspannen | Designs, die größer als der Rahmen sind. |
+| Rahmen | Die Maschine, der Rahmen, Designs, die größer als der Rahmen sind, der Stoff und die Stile, und Wiederholungen. |
+| Ausgabe | Die Maschinendateien, USB-Sticks, Drucken, Bilder, das Produkt, Aufträge und Angebote. |
 | Hilfe | Hilfethemen, Anleitungen, die Startseite und der einfache Modus. |
 
 Die Hilfe hat für jeden Tab ein Thema mit allen seinen Befehlen: siehe
 **Das Menüband** im Inhalt der Hilfe.
 
-Wenn das Fenster schmal ist, klappt ein Bereich des Menübands zu einer
-Schaltfläche mit seinem Namen und einem Pfeil zusammen. Klicken Sie auf
-die Schaltfläche, um die Befehle des Bereichs zu sehen. Doppelklicken Sie
-auf einen Tab, um das Menüband auszublenden und mehr Platz zu haben;
-klicken Sie auf einen Tab, um es wieder zu zeigen.
+**Exportieren**, **Auf USB senden**, die Suche und die Optionen sind immer
+am rechten Ende der Tab-Reihe. Eine graue Schaltfläche sagt in ihrem
+Hinweis, was zuerst zu tun ist. Wenn das Fenster schmal ist, verlieren die
+kleinen Schaltflächen ihre Namen, und dann klappt ein Bereich zu einer
+Schaltfläche mit seinem Namen und einem Pfeil zusammen: Klicken Sie darauf,
+um die Befehle zu sehen. Doppelklicken Sie auf einen Tab, oder klicken Sie
+auf den Pfeil am rechten Ende, um das Menüband auszublenden; klicken Sie auf
+einen Tab, um es wieder zu zeigen.
 
 ## Einen Befehl suchen
 
-- **Strg+K** öffnet **Befehl suchen**: Tippen Sie einen Teil des Namens
-  eines Befehls, wählen Sie ihn mit den Pfeiltasten und drücken Sie
-  **Eingabe**. Alle Befehle des Menübands sind darin, mit ihren
-  Tastenkürzeln.
+- **Strg+K**, oder das Suchfeld am rechten Ende der Tabs, öffnet **Werkzeug
+  oder Einstellung suchen**: Tippen Sie in Ihren eigenen Worten, was Sie tun
+  möchten (zum Beispiel „größer“ oder „umriss“), wählen Sie eine Zeile mit
+  den Pfeiltasten und drücken Sie **Eingabe**. Es findet die Befehle, die
+  Maschinen, die Rahmen und die Einstellungen.
 - **Leertaste** führt den letzten Befehl des Menübands noch einmal aus.
 - **F6** setzt die Tastatur auf das Menüband. **Tab** und **Umschalt+Tab**
   gehen von Schaltfläche zu Schaltfläche, **Eingabe** führt eine aus,
@@ -140,12 +148,12 @@ nicht brauchen.
 
 ## Bevor Sie ein Design beginnen
 
-1. Wählen Sie auf dem Tab **Design** Ihre Maschine. Die Maschine legt das
-   Dateiformat fest (zum Beispiel VP3 für Husqvarna Viking, PES für
-   Brother, DST für die meisten gewerblichen Maschinen).
-2. Wählen Sie Ihren Rahmen auf dem Tab **Design**. Die Arbeitsfläche zeigt
+1. Wählen Sie auf dem Tab **Rahmen** Ihre Maschine. Die Maschine legt das
+   Dateiformat fest (zum Beispiel VP3 für Husqvarna Viking, PES für Brother,
+   DST für die meisten gewerblichen Maschinen).
+2. Wählen Sie Ihren Rahmen auf dem Tab **Rahmen**. Die Arbeitsfläche zeigt
    den Rahmen. Oben auf der Arbeitsfläche ist die Rückseite der Maschine.
-3. Wenn Sie den Stoff kennen, klicken Sie auf **Design > Stoff**. Der Stoff
+3. Wenn Sie den Stoff kennen, klicken Sie auf **Rahmen > Stoff**. Der Stoff
    ändert die Dichte, die Unterlage und den Zugausgleich der Objekte.
 
 Siehe [Maschinen und Rahmen](machines-and-hoops) und [Stoffe, Stile und

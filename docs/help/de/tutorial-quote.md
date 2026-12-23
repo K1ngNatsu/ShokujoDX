@@ -16,7 +16,7 @@ Klicken Sie auf [Das Vereinswappen öffnen](sample:club-crest).
 
 ## Das Design auf dem Produkt
 
-1. Klicken Sie auf **Design > Produkt > Produkt**. Das Fenster **Produkt**
+1. Klicken Sie auf **Ausgabe > Produkt > Produkt**. Das Fenster **Produkt**
    öffnet sich.
 2. Wählen Sie in der Liste **Produkt** den Eintrag **Poloshirt**.
 3. Klicken Sie unter der Farbe des Produkts auf die Farbe **Hellblau**.
@@ -33,12 +33,12 @@ Klicken Sie auf [Das Vereinswappen öffnen](sample:club-crest).
 
 Das Produkt hat seine wirkliche Größe, und es wird nicht gestickt. Wenn
 das Design größer ist als die übliche Größe für seine Stelle, sagt es das
-Fenster **Produkt**. **Design > Produkt > Produkt zeigen** zeigt das
+Fenster **Produkt**. **Ausgabe > Produkt > Produkt zeigen** zeigt das
 Produkt oder blendet es aus.
 
 ## Die Preise
 
-1. Klicken Sie auf **Design > Aufträge > Angebot**. Das Fenster
+1. Klicken Sie auf **Ausgabe > Aufträge > Angebot**. Das Fenster
    **Angebot** öffnet sich.
 2. Stellen Sie unter **Preise** die Preise Ihres Betriebs ein, zum
    Beispiel:
@@ -75,7 +75,7 @@ Unterschreiben.
 
 ## Das Freigabeblatt
 
-1. Klicken Sie auf **Design > Ausgabe > Druckvorschau**.
+1. Klicken Sie auf **Ausgabe > Drucken > Druckvorschau**.
 2. Klicken Sie auf **Freigabeblatt**. Die erste Seite hat das Designbild,
    seine Größe und seine Garne, den Auftrag und den Preis.
 3. Klicken Sie auf ▶ (die nächste Seite). Die zweite Seite zeigt das
@@ -84,7 +84,7 @@ Unterschreiben.
 ![Die Produktseite des Freigabeblatts](quote-approval)
 
 **PDF speichern…** speichert das Blatt. Senden Sie es dem Kunden zur
-Freigabe. **Design > Ausgabe > Design ausgeben** kann das Freigabeblatt
+Freigabe. **Ausgabe > Maschinendatei > Design ausgeben** kann das Freigabeblatt
 auch mit den Maschinendateien erstellen (**Mit dem Produkt**).
 
 ## Wenn es nicht richtig aussieht

@@ -36,7 +36,7 @@ La línea de estado le dice dónde hacer clic a continuación.
 ## La hoja: un relleno con un agujero
 
 1. En la barra **Hilos**, haga clic en Green.
-2. Haga clic en **Digitalizar > Rellenos > Relleno complejo**.
+2. Haga clic en **Digitalizar > Rellenos > Relleno con agujeros**.
 3. Haga clic alrededor del contorno de la hoja: un clic izquierdo en el
    tallo y en la punta, clics derechos en los lados redondeados. Pulse
    **Intro**.
@@ -87,8 +87,8 @@ nervadura encima de ella.
 
 ## Su propio logotipo
 
-Haga clic en **Arte > Importar > Imagen de fondo** y seleccione su imagen
-(PNG, JPEG, BMP, TIFF o GIF). Propiedades del objeto muestra los ajustes
+Haga clic en **Arte > Importar > Importar** y seleccione su imagen (PNG,
+JPEG, BMP, TIFF o GIF). Después haga clic en **Dibujar encima**. Propiedades del objeto muestra los ajustes
 de la imagen de fondo cuando no hay nada seleccionado: su ancho, su lugar
 y su intensidad. Dibuje sobre ella como en este tutorial. Las áreas
 grandes son rellenos, las bandas de hasta unos 10 mm de ancho son
@@ -97,7 +97,7 @@ columnas de satén y las líneas finas son puntadas rectas.
 ## Si no se ve bien
 
 - **El relleno cubre el agujero.** El agujero no era parte del relleno:
-  seleccione la hoja, haga clic en **Editar > Forma > Añadir agujero** y
+  seleccione la hoja, haga clic en **Editar > Agujeros y contornos > Añadir agujero** y
   haga clic alrededor del agujero.
 - **El satén está retorcido.** Hizo clic en los dos lados en direcciones
   opuestas. Haga clic en **Deshacer** y haga clic en los dos lados desde

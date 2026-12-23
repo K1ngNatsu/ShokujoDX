@@ -44,13 +44,12 @@ Rahmen für neue Designs.
 ## Die Maschinendatei schreiben
 
 1. Stecken Sie den USB-Stick in den Computer.
-2. Klicken Sie auf **Design > Ausgabe > Auf USB senden**. Beim ersten Mal
+2. Klicken Sie auf **Ausgabe > Maschinendatei > Auf USB senden**. Beim ersten Mal
    wählen Sie den USB-Stick und einen Ordner darauf. Das Programm
    schreibt die Maschinendatei im Format Ihrer Maschine und liest sie
    dann zur Prüfung zurück.
 
-Wenn Ihre Maschine keinen USB-Anschluss hat, klicken Sie auf **Design >
-Ausgabe > Exportieren**. Das Fenster **Maschinendatei exportieren** zeigt
+Wenn Ihre Maschine keinen USB-Anschluss hat, klicken Sie auf **Ausgabe > Maschinendatei > Exportieren**. Das Fenster **Maschinendatei exportieren** zeigt
 das Format, die Größe, die Stiche, die Farben und die Stickzeit. Klicken
 Sie auf **Exportieren…**, speichern Sie die Datei, und senden Sie sie so
 an die Maschine, wie es deren Handbuch sagt.

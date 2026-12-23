@@ -421,7 +421,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     st.fonts.start_scan();
     let mut open = true;
     crate::dock::docked(
-        egui::Window::new(tr("Fonts")).id(egui::Id::new("Fonts")),
+        crate::kit::Window::new(tr("Fonts")).id(egui::Id::new("Fonts")),
         ctx,
         egui::Id::new("Fonts"),
         st.canvas_rect,
@@ -436,9 +436,15 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     .desired_width(180.0),
             );
             let w = &mut st.fonts_window;
-            ui.selectable_value(&mut w.kind, None, tr("All"));
-            ui.selectable_value(&mut w.kind, Some(FontKind::Embroidery), tr("Embroidery"));
-            ui.selectable_value(&mut w.kind, Some(FontKind::TrueType), tr("TrueType"));
+            crate::kit::choice(
+                ui,
+                &mut w.kind,
+                &[
+                    (None, tr("All"), ""),
+                    (Some(FontKind::Embroidery), tr("Embroidery"), ""),
+                    (Some(FontKind::TrueType), tr("TrueType"), ""),
+                ],
+            );
             ui.checkbox(&mut w.small_text, tr("For small text"))
                 .on_hover_text(tr("Embroidery fonts for letters from 4 mm high."));
             ui.checkbox(&mut w.large_text, tr("For large text")).on_hover_text(tr(
@@ -451,12 +457,21 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         ui.horizontal(|ui| {
             let w = &mut st.fonts_window;
             ui.label(tr("Sort by"));
-            ui.selectable_value(&mut w.by_quality, false, tr("Name"));
-            ui.selectable_value(&mut w.by_quality, true, tr("Quality"))
-                .on_hover_text(tr(
-                    "The embroidery fonts with the best quality score first. The score says how well the letters \
+            crate::kit::choice(
+                ui,
+                &mut w.by_quality,
+                &[
+                    (false, tr("Name"), ""),
+                    (
+                        true,
+                        tr("Quality"),
+                        tr(
+                            "The embroidery fonts with the best quality score first. The score says how well the letters \
                  of a font sew.",
-                ));
+                        ),
+                    ),
+                ],
+            );
             if ui
                 .button(tr("More Fonts…"))
                 .on_hover_text(tr(
@@ -506,39 +521,60 @@ fn list(ui: &mut egui::Ui, st: &mut AppState) {
     if st.fonts_window.by_quality {
         by_quality(&mut entries);
     }
-    // Only the rows that show, each of one line: a computer can have more
-    // than a thousand fonts.
-    let pad = ui.spacing().button_padding.y * 2.0;
-    let row = (ui.text_style_height(&egui::TextStyle::Button) + pad).max(ui.spacing().interact_size.y);
+    // Only the rows that show: a computer can have more than a thousand
+    // fonts.
     let area = egui::ScrollArea::vertical()
         .id_salt("font_list")
         .auto_shrink([false, true]);
-    area.show_rows(ui, row, entries.len(), |ui, range| {
+    let mut budget = crate::lettering::SAMPLES_PER_FRAME;
+    let mut pending = false;
+    area.show_rows(ui, crate::lettering::FONT_CARD, entries.len(), |ui, range| {
         for e in &entries[range] {
             let f = &e.font;
             let on = st.fonts_window.selected.as_ref().is_some_and(|s| s.same(f));
-            let mut text = format!("{}  ·  {}", f.label(), kind_name(f.kind));
-            if e.tuned {
-                text.push_str("  ·  ");
-                text.push_str(tr("tuned"));
-            }
-            if e.fill {
-                text.push_str("  ·  ");
-                text.push_str(tr("fill"));
-            }
-            let score = e.score;
-            if let Some(score) = score {
-                text.push_str(&format!("  ·  {score}"));
-            }
-            let mut r = ui.add(egui::Button::selectable(on, text).truncate());
-            if let Some(score) = score {
-                r = r.on_hover_text(crate::i18n::fill("Quality score: {} of 100", &[&score]));
-            }
+            let sample = st.fonts.sample(&f.family, f.kind, &mut budget);
+            pending |= sample.is_none();
+            // The font is open now: the sample has it.
+            let small = sample.is_some() && is_small_text(st, f);
+            let about = about_font(e, small);
+            let label = f.label();
+            let r = crate::lettering::font_card(ui, &label, sample.flatten().as_deref(), on, Some(&about));
             if r.clicked() {
                 st.fonts_window.select(f.clone());
             }
         }
     });
+    if pending {
+        ui.ctx().request_repaint();
+    }
+}
+
+/// The line under a font of the list: its name, how well it sews, and the
+/// letters that it is for.
+fn about_font(e: &FontEntry, small: bool) -> String {
+    let mut parts = vec![e.font.label()];
+    match e.score {
+        Some(score) => parts.push(quality_name(score).into()),
+        None => parts.push(kind_name(e.font.kind).into()),
+    }
+    if small {
+        parts.push(tr("for small text").into());
+    }
+    if e.fill {
+        parts.push(tr("for large text").into());
+    }
+    parts.join("  ·  ")
+}
+
+/// A quality score in two words (ADR 0255).
+pub fn quality_name(score: u8) -> &'static str {
+    if score >= emb_letter::quality::BUNDLE {
+        tr("best quality")
+    } else if score >= emb_letter::quality::LIMIT {
+        tr("good quality")
+    } else {
+        tr("some faults")
+    }
 }
 
 /// Puts the fonts in the order of their quality scores, the best first; the
@@ -576,7 +612,8 @@ fn quality_ui(ui: &mut egui::Ui, q: &emb_letter::quality::Quality, fill: bool) {
         ui.visuals().warn_fg_color
     };
     ui.horizontal(|ui| {
-        ui.colored_label(color, crate::i18n::fill("Quality score: {} of 100", &[&q.score]));
+        ui.colored_label(color, crate::i18n::fill("Quality: {}", &[&quality_name(q.score)]))
+            .on_hover_text(crate::i18n::fill("Quality score: {} of 100", &[&q.score]));
         ui.add(
             egui::ProgressBar::new(f32::from(q.score) / 100.0)
                 .desired_width(90.0)
@@ -731,8 +768,7 @@ fn details(ui: &mut egui::Ui, st: &mut AppState) {
             .object(id)
             .is_some_and(|o| matches!(o.kind, ObjectKind::Lettering(_)))
     });
-    if ui
-        .add_enabled(has_lettering, egui::Button::new(tr("Use for the selected lettering")))
+    if crate::kit::main_button(ui, has_lettering, tr("Use for the Selected Lettering"))
         .on_disabled_hover_text(tr("Select a lettering object first."))
         .clicked()
     {
@@ -799,13 +835,15 @@ fn convert_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
     });
     ui.horizontal(|ui| {
         ui.label(tr("Stitch type"));
-        for (s, label) in [
-            (LetterStitch::Auto, tr("Automatic")),
-            (LetterStitch::Satin, tr("Satin")),
-            (LetterStitch::Fill, tr("Fill")),
-        ] {
-            ui.selectable_value(&mut form.stitch, s, label);
-        }
+        crate::kit::choice(
+            ui,
+            &mut form.stitch,
+            &[
+                (LetterStitch::Auto, tr("Automatic"), ""),
+                (LetterStitch::Satin, tr("Satin"), ""),
+                (LetterStitch::Fill, tr("Fill"), ""),
+            ],
+        );
     });
     ui.add_enabled(
         form.stitch != LetterStitch::Fill,
@@ -834,13 +872,10 @@ fn convert_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
         return;
     };
     ui.horizontal(|ui| {
-        if ui
-            .add_enabled(!form.name.trim().is_empty(), egui::Button::new(tr("Convert")))
-            .clicked()
-        {
+        if crate::kit::main_button(ui, !form.name.trim().is_empty(), tr("Convert")).clicked() {
             start_convert(st, form, dir);
         }
-        if ui.button(tr("Cancel")).clicked() {
+        if crate::kit::button(ui, tr("Cancel")).clicked() {
             st.fonts_window.form = None;
         }
     });

@@ -240,13 +240,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut open = true;
     let (mut ok, mut cancel) = (false, false);
     crate::dock::docked(
-        egui::Window::new(tr("Close Gaps")).id(egui::Id::new("Close Gaps")),
+        crate::kit::Window::new(tr("Close Gaps")).id(egui::Id::new("Close Gaps")),
         ctx,
         egui::Id::new("Close Gaps"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .show(ctx, |ui| {
         let s = &mut d.settings;
@@ -276,8 +275,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         ));
         ui.separator();
         ui.horizontal(|ui| {
-            ok = ui.button(tr("OK")).clicked();
-            cancel = ui.button(tr("Cancel")).clicked();
+            ok = crate::kit::main_button(ui, true, tr("Close Gaps")).clicked();
+            cancel = crate::kit::button(ui, tr("Cancel")).clicked();
         });
     });
     if cancel || !open {

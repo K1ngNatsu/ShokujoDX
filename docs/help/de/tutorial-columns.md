@@ -32,13 +32,13 @@ Stiche fest. Das ist gut für eine Säule, die sich dreht oder ihre Breite
    an drei Stellen auf dem Bogen und am rechten Ende.
 3. Drücken Sie **Eingabe**.
 
-## Das S: Säule C
+## Das S: eine feste Breite
 
-Mit **Säule C** klicken Sie nur die Mittellinie. Die Säule hat überall
-dieselbe Breite (3 mm). Das ist gut für dünne Linien derselben Breite,
-zum Beispiel die Striche eines von Hand gezeichneten Buchstabens.
+Mit **Säule mit fester Breite** klicken Sie nur die Mittellinie. Die Säule
+hat überall dieselbe Breite (3 mm). Das ist gut für dünne Linien derselben
+Breite, zum Beispiel die Striche eines von Hand gezeichneten Buchstabens.
 
-1. Klicken Sie auf **Digitalisieren > Säulen > Säule C**.
+1. Klicken Sie auf **Digitalisieren > Säulen > Säule mit fester Breite**.
 2. Klicken Sie entlang der Mitte des S: einen Linksklick an jedem Ende,
    Rechtsklicks an den Kurven.
 3. Drücken Sie **Eingabe**.

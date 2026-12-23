@@ -24,15 +24,14 @@ Bitte senden Sie diese Dateien mit Ihrem Feedback.
 
 Die Stiche ziehen den Stoff zusammen. Benutzen Sie ein stärkeres
 Stickvlies (ein Schneidvlies für Strickstoffe), und spannen Sie den Stoff
-straff ein. Legen Sie den richtigen Stoff fest (**Design > Stoff**).
+straff ein. Legen Sie den richtigen Stoff fest (**Rahmen > Stoff**).
 Machen Sie die Füllung weniger dicht, oder benutzen Sie eine leichtere
 Unterlage.
 
 ## Zwischen einer Füllung und ihrem Rand sind Lücken
 
 Die Stiche ziehen die Füllung zusammen. Machen Sie den **Zugausgleich**
-größer, oder lassen Sie den Rand etwas über die Füllung gehen. **Grafik >
-Randkontur** fügt einen Rand hinzu, der unter die Kante der Füllung geht;
+größer, oder lassen Sie den Rand etwas über die Füllung gehen. **Grafik > Rand** fügt einen Rand hinzu, der unter die Kante der Füllung geht;
 setzen Sie seine **Position des Rands** auf **Mittig auf der Linie** oder
 **Innerhalb der Linie**, um mehr von der Kante zu bedecken. Bild zu Design
 hat aus demselben Grund eine Einstellung **Überlappung**.
@@ -83,7 +82,7 @@ Für ein Foto einer Person ist **Fotostich** oft besser.
 Wandeln Sie die Vektoren mit **Zu Satin** noch einmal um, oder setzen Sie
 die Stichart der Füllung auf **Satin**: Jede Form wird dann in Teilen
 gestickt, ohne einen Stich außerhalb. Um die Richtung der Stiche zu
-steuern, benutzen Sie **Bearbeiten > Richtungslinie** auf dem Objekt.
+steuern, benutzen Sie **Stiche > Richtungslinie** auf dem Objekt.
 
 ## Kleine Schrift stickt sich nicht gut
 
@@ -117,7 +116,7 @@ Designinfo listet jede Stelle auf; klicken Sie auf eine, um dorthin zu
 gehen. Die Grenze ist in den **Optionen** (am Anfang 5 Lagen).
 
 Machen Sie die Dichte größer (offener). Entfernen Sie die verdeckten Teile
-der unteren Objekte mit **Grafik > Formen > Abflachen**.
+der unteren Objekte mit **Grafik > Formen kombinieren > Abflachen**.
 
 ## Der Faden reißt oder macht Schlaufen unter dem Stoff
 
@@ -130,7 +129,7 @@ der unteren Objekte mit **Grafik > Formen > Abflachen**.
 ## Die Maschine liest die Datei nicht
 
 - Prüfen Sie das Format Ihrer Maschine (die Liste **Maschine** auf dem Tab
-  Design). Die meisten Heimmaschinen lesen nur ihr eigenes Format.
+  **Rahmen**). Die meisten Heimmaschinen lesen nur ihr eigenes Format.
 - Prüfen Sie den Ordner auf dem USB-Stick. **Auf USB senden** benutzt den
   Ordner Ihrer Maschine.
 - Prüfen Sie, ob das Design in den Rahmen der Maschine passt: Die
@@ -140,14 +139,14 @@ der unteren Objekte mit **Grafik > Formen > Abflachen**.
 
 Die Maschine setzt das Design dorthin, wo seine Datei es sagt, von der
 Rahmenmitte aus. **Anordnen > Im Rahmen zentrieren** verschiebt die
-Auswahl in die Rahmenmitte. Benutzen Sie **Design > Rahmenschablone**, um
+Auswahl in die Rahmenmitte. Benutzen Sie **Rahmen > Rahmenschablone**, um
 die Stelle auf dem Stoff zu markieren. **Rahmenoptionen > Automatischer
 Anfang und Ende** legt fest, wohin die Nadel zuerst geht.
 
 ## Das Design ist größer als mein Rahmen
 
 **Automatischer Rahmen** wählt einen größeren Rahmen, wenn die Maschine
-einen hat. **Design > Design drehen** dreht das Design um 90°, und
+einen hat. **Rahmen > Design drehen** dreht das Design um 90°, und
 **Rahmen drehen** dreht den Rahmen. Oder sticken Sie das Design in
 Teilen: siehe [Designs, die größer als der Rahmen sind](hooping).
 

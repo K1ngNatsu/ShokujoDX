@@ -14,7 +14,7 @@ expect = { objects = 4, colors = 4 }
 # The machine and its needles.
 [[step]]
 item = ["The machine and its needles", 1]
-tab = "Design"
+tab = "Hoop"
 
 # The hoop of the Topaz does not go on the Tajima: the smallest hoop of
 # the Tajima that holds the crest.
@@ -24,7 +24,7 @@ expect = { hoop = "small_100x100" }
 
 [[step]]
 item = ["The machine and its needles", 2]
-command = "Design > Machine and Hoop > Needles"
+command = "Hoop > Machine and Hoop > Needles"
 expect = { window = "Needles" }
 
 [[step]]
@@ -42,7 +42,7 @@ close = "Needles"
 # The threads in stock.
 [[step]]
 item = ["Your threads", 1]
-command = "Design > Orders > Thread Stock"
+command = "Output > Orders > Thread Stock"
 expect = { window = "Thread Stock" }
 
 [[step]]
@@ -95,7 +95,7 @@ close = "Thread Stock"
 # The order.
 [[step]]
 item = ["The order", 1]
-command = "Design > Orders > Order Details"
+command = "Output > Orders > Order Details"
 expect = { window = "Order Details" }
 
 [[step]]
@@ -119,7 +119,7 @@ close = "Order Details"
 # The run time.
 [[step]]
 item = ["The run time", 1]
-command = "Design > Machine and Hoop > Machine Settings"
+command = "Hoop > Machine and Hoop > Machine Settings"
 expect = { window = "Machine Settings" }
 
 [[step]]
@@ -133,7 +133,7 @@ close = "Machine Settings"
 # The threads to buy.
 [[step]]
 item = ["The threads to buy", 0]
-command = "Design > Orders > Thread Stock"
+command = "Output > Orders > Thread Stock"
 expect = { window = "Thread Stock" }
 
 [[step]]
@@ -147,7 +147,7 @@ close = "Thread Stock"
 # The worksheet.
 [[step]]
 item = ["The worksheet", 0]
-command = "Design > Output > Print Preview"
+command = "Output > Print > Print Preview"
 expect = { window = "Print Preview" }
 
 [[step]]

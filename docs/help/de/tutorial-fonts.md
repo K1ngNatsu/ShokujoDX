@@ -46,7 +46,7 @@ Benutzen Sie eine Stickschrift, wenn Sie können.
 2. Tippen Sie `Sam`.
 3. Wählen Sie in der Liste **Schrift** die Schrift **Pacifico**. Die Liste
    hat oben ein Suchfeld.
-4. Setzen Sie die **Höhe** auf 20 mm, und klicken Sie auf **OK**.
+4. Setzen Sie die **Höhe** auf 20 mm, und klicken Sie auf **Schrift hinzufügen**.
 
 Die Objekteigenschaften zeigen den Größenbereich der Schrift unter
 **Höhe**.

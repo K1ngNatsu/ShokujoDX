@@ -20,7 +20,7 @@ Ergebnis.
 
 ## Das Hintergrundbild
 
-**Grafik > Hintergrundbild** legt ein PNG-, JPEG-, BMP-, TIFF- oder
+**Datei > Hintergrundbild laden** legt ein PNG-, JPEG-, BMP-, TIFF- oder
 GIF-Bild abgeblendet unter das Design, damit Sie darauf zeichnen können.
 Ein Foto von einem Telefon kommt aufrecht an. Das Bild ist gesperrt, darum
 verschiebt ein Klick darauf es nicht.

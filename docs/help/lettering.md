@@ -11,10 +11,12 @@ arc](tutorial-lettering) shows the first steps.
 
 ## Add lettering
 
-1. Click **Lettering > Lettering**, then click on the canvas where the
-   text starts.
-2. In the Lettering window, type the text. **Enter** starts a new line.
-   The canvas shows the lettering as you type.
+1. Click **Lettering > Lettering**. The Lettering window opens.
+2. Type the text. **Enter** starts a new line. The canvas shows the
+   lettering as you type, in the middle of the hoop. To put it at another
+   place, click there: the text starts at that point. To set the height too,
+   drag a box on the canvas: the letters get as high as the box. You can
+   click or drag before you type, or after.
 3. Select a font, set the **Height** and the **Stitch type**. The font
    list shows each name in its own font. Point to a name, and the canvas
    shows your text in that font. The height is the height of the capital
@@ -22,9 +24,9 @@ arc](tutorial-lettering) shows the first steps.
    characters. For such text in a TrueType font, the window shows the
    smallest height at which its strokes sew well; with **Automatic**, a
    stroke thinner than 0.8 mm sews as a run.
-4. Click **OK** (or **Ctrl+Enter**). **Esc** or **Cancel** closes the
-   window and takes back what it shows. After **OK**, the tool is
-   **Select** again.
+4. Click **Add Lettering** (or **Ctrl+Enter**). **Esc** or **Cancel** closes
+   the window and takes back what it shows. After **Add Lettering**, the
+   tool is **Select** again.
 
 To change the text later, double-click the lettering, or right-click it
 and select **Edit text**.
@@ -48,7 +50,7 @@ There are two kinds of fonts:
 **Lettering > Fonts** opens the font list: search, see a preview and the
 size range, and show **All**, **Embroidery**, **TrueType**, **For small
 text** (embroidery fonts for letters from 4 mm high) or **For large text**
-(the fill fonts). **Use for the selected lettering** changes the font of
+(the fill fonts). **Use for the Selected Lettering** changes the font of
 the selection.
 
 The letters of the embroidery fonts of the program sew with few trims:
@@ -77,11 +79,11 @@ Fonts window shows the size of the change. **Stitch type** in the
 Lettering window selects one of the two for the whole text: **Satin** or
 **Fill**. The fonts for small text have satin letters only.
 
-Each embroidery font has a **quality score** from 0 to 100. The score
-says how well the letters of the font sew. The font list shows it after
-the name of the font, and **Sort by > Quality** puts the fonts with the
-best scores first. Select a font to see its score and these
-measures:
+Each embroidery font has a **quality score** from 0 to 100. The score says
+how well the letters of the font sew. The font list shows it in words
+(**best quality**, **good quality** or **some faults**), and **Sort by >
+Quality** puts the fonts with the best scores first. Select a font to see
+its score and these measures:
 
 - how much of the shapes of the letters the stitches cover,
 - how much of the satin columns is too narrow at the smallest size of the
@@ -248,8 +250,7 @@ changes by hand.
 
 ## Overlapping lettering
 
-When two texts overlap, select one or both of them and click **Artwork >
-Shaping > Remove overlaps** (or select both and click **Flatten**). The
+When two texts overlap, select one or both of them and click **Artwork > Combine Shapes > Remove overlaps** (or select both and click **Flatten**). The
 text behind gets a **knockout**: it does not sew where objects that sew
 after it cover it. Satin letters stay satin.
 
@@ -340,7 +341,7 @@ numbers):
 **Lettering > Keyboard Designs** types with a collection of designs, one
 for each key (for example a collection of small pictures). Select the
 **Collection**, type the **Text**, set the **Height** and **Spacing**,
-and click **Add to the design**. To make your own collection, select
+and click **Add to the Design**. To make your own collection, select
 objects and click **Map the selection to this key**.
 
 ## The lettering kiosk

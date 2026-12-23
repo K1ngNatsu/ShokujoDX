@@ -1111,10 +1111,9 @@ fn update_window(ctx: &eframe::egui::Context) {
     let mut open = true;
     let mut close = false;
     let width = (ctx.content_rect().width() - 32.0).clamp(200.0, 420.0);
-    egui::Window::new(crate::i18n::tr("Check for Updates"))
+    crate::kit::Window::new(crate::i18n::tr("Check for Updates"))
         .id(egui::Id::new("page_update"))
         .open(&mut open)
-        .collapsible(false)
         .resizable(false)
         .max_width(width)
         .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
@@ -1145,7 +1144,7 @@ fn update_window(ctx: &eframe::egui::Context) {
                         "A reload closes the open designs. Save them first: File > Save downloads them.",
                     ));
                     ui.add_space(4.0);
-                    if ui.button(crate::i18n::tr("Reload Now")).clicked() {
+                    if crate::kit::main_button(ui, true, crate::i18n::tr("Reload Now")).clicked() {
                         wasm_bindgen_futures::spawn_local(async {
                             let _ = call_page("shokujodxUpdate").await;
                         });
@@ -1159,7 +1158,7 @@ fn update_window(ctx: &eframe::egui::Context) {
                 }
             }
             ui.add_space(4.0);
-            if ui.button(crate::i18n::tr("Close")).clicked() {
+            if crate::kit::button(ui, crate::i18n::tr("Close")).clicked() {
                 close = true;
             }
         });
@@ -1298,6 +1297,8 @@ impl AppState {
             }
         } else if crate::backdrop::FILE_TYPES.contains(&ext.as_str()) {
             self.import_bitmap_bytes(bytes, name);
+        } else if ext == "dxf" {
+            self.import_dxf_bytes(&bytes, name);
         } else {
             self.import_svg_bytes(&bytes, name);
         }

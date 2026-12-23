@@ -192,18 +192,46 @@ fn name_sample(font: &AnyFont, name: &str) -> Option<NameSample> {
 
 /// A row of a font list: the name in its own font (`sample`), or as text.
 fn font_row(ui: &mut egui::Ui, name: &str, sample: Option<&NameSample>, on: bool) -> egui::Response {
-    let size = egui::vec2(ui.available_width().max(160.0), FONT_ROW);
-    let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
+    font_card(ui, name, sample, on, None)
+}
+
+/// The height of a row of the Fonts window: the name in its own letters,
+/// and a line of text under it.
+pub const FONT_CARD: f32 = 46.0;
+
+/// A font in a list: the name in its own font (`sample`), or as text, with
+/// the line `about` under it. The name cuts off at the end of the row.
+pub fn font_card(
+    ui: &mut egui::Ui,
+    name: &str,
+    sample: Option<&NameSample>,
+    on: bool,
+    about: Option<&str>,
+) -> egui::Response {
+    let height = if about.is_some() { FONT_CARD } else { FONT_ROW };
+    let size = egui::vec2(ui.available_width().max(160.0), height);
+    let (whole, r) = ui.allocate_exact_size(size, egui::Sense::click());
+    let rect = egui::Rect::from_min_size(whole.min, egui::vec2(whole.width(), FONT_ROW));
     let visuals = ui.style().interact_selectable(&r, on);
     if on || r.hovered() || r.has_focus() {
         ui.painter()
-            .rect_filled(rect, visuals.corner_radius, visuals.weak_bg_fill);
+            .rect_filled(whole, visuals.corner_radius, visuals.weak_bg_fill);
     }
     let color = visuals.text_color();
+    if let Some(about) = about {
+        let font = egui::TextStyle::Small.resolve(ui.style());
+        let quiet = if on { color } else { ui.visuals().weak_text_color() };
+        let mut job = egui::text::LayoutJob::simple_singleline(about.to_owned(), font, quiet);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(rect.width() - 12.0);
+        let text = ui.ctx().fonts_mut(|f| f.layout_job(job));
+        ui.painter()
+            .galley(rect.left_bottom() + egui::vec2(6.0, 1.0), text, quiet);
+    }
     match sample {
         Some(s) => {
             let inner = rect.shrink2(egui::vec2(6.0, 4.0));
-            let scale = f64::from(inner.height()) / s.bbox.height();
+            // A long name gets smaller letters, so all of it shows.
+            let scale = (f64::from(inner.height()) / s.bbox.height()).min(f64::from(inner.width()) / s.bbox.width());
             let to = |p: &Point| {
                 egui::pos2(
                     inner.left() + ((p.x - s.bbox.min.x) * scale) as f32,
@@ -719,6 +747,15 @@ pub struct LetteringDialog {
     key: MergeKey,
     /// The object `edit` when the window opened.
     original: Option<Box<Lettering>>,
+    /// The middle of the text, until a click on the canvas gives it a
+    /// place: a window that opens with the tool puts the text in the middle
+    /// of the hoop (ADR 0255).
+    center: Option<Point>,
+    /// The Lettering tool opened the window: it closes with the tool.
+    at_tool: bool,
+    /// The corner of the canvas where the window opens: it changes when the
+    /// letters would be under the window.
+    corner: egui::Align2,
     /// The font under the pointer in the font list: the canvas shows it.
     pub hover: Option<FontRef>,
     /// The note about characters that the font does not have, and the
@@ -744,6 +781,9 @@ impl LetteringDialog {
             applied: None,
             key: MergeKey::new(format!("lettering-{}", NEXT_KEY.fetch_add(1, Ordering::Relaxed))),
             original: None,
+            center: None,
+            at_tool: false,
+            corner: egui::Align2::LEFT_TOP,
             hover: None,
             missing: None,
         }
@@ -782,15 +822,32 @@ impl Pick {
     }
 }
 
-/// Canvas input of the Lettering tool: a click opens the Lettering window.
-pub fn tool_input(response: &egui::Response, st: &mut AppState, map: &ViewMap) {
+/// The shortest drag that sets the height of the letters (mm): a shorter
+/// drag is a click.
+const LEAST_BOX_MM: f64 = 2.0;
+
+/// Canvas input of the Lettering tool (ADR 0255): a click puts the text
+/// there (the start of its baseline); a drag of a box puts it on the lower
+/// edge of the box, with letters as high as the box.
+pub fn tool_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState, map: &ViewMap) {
     if response.clicked()
         && let Some(pos) = response.interact_pointer_pos()
     {
         let at = st.snap(map, map.to_design(pos));
-        st.fonts.start_scan();
-        let d = LetteringDialog::new(at, "", st.letter_font.clone(), st.letter_height);
-        st.open_lettering_dialog(d);
+        st.place_lettering(at, None);
+    }
+    if response.drag_started_by(egui::PointerButton::Primary)
+        && let Some(origin) = ui.input(|i| i.pointer.press_origin())
+    {
+        st.draw.box_start = Some(st.snap(map, map.to_design(origin)));
+    }
+    if response.drag_stopped_by(egui::PointerButton::Primary)
+        && let (Some(start), Some(pos)) = (st.draw.box_start.take(), ui.input(|i| i.pointer.latest_pos()))
+    {
+        let end = st.snap(map, map.to_design(pos));
+        let height = (end.y - start.y).abs();
+        let at = Point::new(start.x.min(end.x), start.y.max(end.y));
+        st.place_lettering(at, (height >= LEAST_BOX_MM).then_some(height));
     }
 }
 
@@ -1008,6 +1065,39 @@ impl AppState {
         }
     }
 
+    /// The Lettering tool: the window opens at once, and the text goes in
+    /// the middle of the hoop until a click gives it a place (ADR 0255).
+    pub fn start_lettering(&mut self) {
+        self.set_tool(crate::draw::Tool::Lettering);
+        if self.lettering_dialog.as_ref().is_some_and(|d| d.edit.is_none()) {
+            return;
+        }
+        self.fonts.start_scan();
+        let c = self.doc.design().hoop.center;
+        let mut d = LetteringDialog::new(c, "", self.letter_font.clone(), self.letter_height);
+        d.center = Some(c);
+        d.at_tool = true;
+        self.open_lettering_dialog(d);
+    }
+
+    /// Puts the text of the Lettering window at `at` (the start of its
+    /// baseline), with letters `height` high (`None`: as they are). Opens
+    /// the window if it is not open.
+    fn place_lettering(&mut self, at: Point, height: Option<f64>) {
+        if self.lettering_dialog.as_ref().is_none_or(|d| d.edit.is_some()) {
+            self.start_lettering();
+        }
+        let Some(d) = &mut self.lettering_dialog else { return };
+        d.center = None;
+        d.at = at;
+        // The canvas shows the text again, at its new place.
+        d.applied = None;
+        d.focus = true;
+        if let Some(h) = height {
+            d.height_mm = h.clamp(2.0, 300.0);
+        }
+    }
+
     /// Opens the Lettering window. A window that is open keeps its text.
     pub fn open_lettering_dialog(&mut self, d: LetteringDialog) {
         if let Some(old) = self.lettering_dialog.take() {
@@ -1036,6 +1126,8 @@ impl AppState {
                 Some(ObjectKind::Lettering(l)) => l.middle(),
                 _ => None,
             });
+        // Text in the middle of the hoop stays there as it gets longer.
+        let middle = d.center.or(middle);
         d.applied = Some(state);
         if text.trim().is_empty() {
             if d.edit.is_none() {
@@ -1125,6 +1217,16 @@ impl AppState {
         }
     }
 
+    /// Closes the Lettering window with no change. The tool ends too: it
+    /// has no text to place.
+    pub fn cancel_lettering(&mut self, d: LetteringDialog) {
+        let new = d.edit.is_none();
+        self.finish_lettering(d, false);
+        if new && self.tool == crate::draw::Tool::Lettering {
+            self.set_tool(crate::draw::Tool::Select);
+        }
+    }
+
     /// OK (`keep`) or Cancel of the Lettering window.
     pub fn finish_lettering(&mut self, mut d: LetteringDialog, keep: bool) {
         if !keep {
@@ -1174,6 +1276,40 @@ pub enum EditTarget {
     Lettering(ObjectId),
 }
 
+/// The corner of the canvas for the Lettering window `d`: the corner that
+/// it has, or, if the letters are under the window there, the first corner
+/// where the window covers the least of them.
+fn clear_corner(ctx: &egui::Context, st: &AppState, d: &LetteringDialog) -> egui::Align2 {
+    let size = ctx
+        .memory(|m| m.area_rect(egui::Id::new("Lettering")))
+        .map(|r| r.size());
+    let shown = d
+        .shown
+        .or(d.edit)
+        .and_then(|id| st.doc.design().object(id)?.control_bbox());
+    let (Some(canvas), Some(size), Some(b)) = (st.canvas_rect, size, shown) else {
+        return d.corner;
+    };
+    let map = ViewMap::new(canvas, st.view, st.doc.design());
+    let letters = egui::Rect::from_two_pos(map.to_screen(b.min), map.to_screen(b.max)).expand(8.0);
+    let inside = canvas.shrink(crate::dock::MARGIN);
+    let cover = |c: &egui::Align2| {
+        let r = c.align_size_within_rect(size, inside).intersect(letters);
+        r.width().max(0.0) * r.height().max(0.0)
+    };
+    // The first corner with the smallest cover (0 if one is free).
+    [
+        d.corner,
+        egui::Align2::LEFT_TOP,
+        egui::Align2::RIGHT_TOP,
+        egui::Align2::LEFT_BOTTOM,
+        egui::Align2::RIGHT_BOTTOM,
+    ]
+    .into_iter()
+    .min_by(|a, b| cover(a).total_cmp(&cover(b)))
+    .unwrap_or(d.corner)
+}
+
 /// The Lettering window, and the font scan.
 pub fn windows(ctx: &egui::Context, st: &mut AppState) {
     st.fonts.poll();
@@ -1186,8 +1322,13 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
     let mut open = true;
     let mut done = false;
     let mut cancel = false;
-    crate::dock::docked(
-        egui::Window::new(if d.edit.is_some() {
+    // New lettering starts at the canvas; another tool ends it.
+    if d.edit.is_none() && d.text.trim().is_empty() && d.at_tool && st.tool != crate::draw::Tool::Lettering {
+        return;
+    }
+    d.corner = clear_corner(ctx, st, &d);
+    crate::dock::docked_at(
+        crate::kit::Window::new(if d.edit.is_some() {
             tr("Edit Lettering")
         } else {
             tr("Lettering")
@@ -1196,16 +1337,16 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
         ctx,
         egui::Id::new("Lettering"),
         st.canvas_rect,
+        d.corner,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .default_width(320.0)
     .show(ctx, |ui| {
         ui.label(tr("Text"));
         let r = ui.add(
             egui::TextEdit::multiline(&mut d.text)
-                .desired_rows(3)
+                .desired_rows(2)
                 .desired_width(300.0)
                 .hint_text(tr("Type the text. Enter: new line.")),
         );
@@ -1226,7 +1367,7 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
             .filter(|(salt, _)| salt == "dialog")
             .map(|(_, f)| f);
         ui.horizontal(|ui| {
-            ui.label(tr("Height")).on_hover_text(tr(
+            crate::kit::field(ui, tr("Height")).on_hover_text(tr(
                 "The height of the capital letters, or of the Japanese, Chinese or Korean characters of the text.",
             ));
             ui.add(
@@ -1237,9 +1378,12 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
                     .length(),
             );
         });
-        ui.weak(tr(
-            "The canvas shows the lettering as you type. Point to a font in the list to see it.",
-        ));
+        // One hint, so the window is not high and stays clear of the letters.
+        ui.weak(if d.edit.is_none() && st.tool == crate::draw::Tool::Lettering {
+            tr("Click the canvas to move the text there, or drag a box as high as the letters.")
+        } else {
+            tr("The canvas shows the lettering as you type. Point to a font in the list to see it.")
+        });
         // Characters that the font does not have (for example Arabic text
         // in a font with Latin letters only). The note is made again only
         // after a change of the text or the font.
@@ -1278,13 +1422,16 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
         }
         ui.separator();
         ui.horizontal(|ui| {
-            let ok = ui
-                .add_enabled(!d.text.trim().is_empty(), egui::Button::new(tr("OK")))
-                .on_hover_text(tr("Ctrl+Enter"));
+            let action = if d.edit.is_some() {
+                tr("Change Lettering")
+            } else {
+                tr("Add Lettering")
+            };
+            let ok = crate::kit::main_button(ui, !d.text.trim().is_empty(), action).on_hover_text(tr("Ctrl+Enter"));
             if ok.clicked() || (ctrl_enter && !d.text.trim().is_empty()) {
                 done = true;
             }
-            if ui.button(tr("Cancel")).clicked() {
+            if crate::kit::button(ui, tr("Cancel")).clicked() {
                 cancel = true;
             }
         });
@@ -1294,7 +1441,7 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
         // does not use it.
         st.finish_lettering(d, true);
     } else if !open || cancel {
-        st.finish_lettering(d, false);
+        st.cancel_lettering(d);
     } else {
         st.preview_lettering(&mut d);
         st.lettering_dialog = Some(d);
@@ -1330,7 +1477,7 @@ pub fn font_picker(ui: &mut egui::Ui, st: &mut AppState, font: &mut FontRef, sal
     st.fonts.start_scan();
     let mut changed = false;
     ui.horizontal(|ui| {
-        ui.label(tr("Font"));
+        crate::kit::field(ui, tr("Font"));
         let families = st.fonts.families();
         // A click in the list (in its search field, on its scroll bar)
         // keeps it open; a click on a font closes it.
@@ -1420,7 +1567,7 @@ pub fn font_picker(ui: &mut egui::Ui, st: &mut AppState, font: &mut FontRef, sal
 /// The stitch type list of TrueType lettering.
 fn stitch_combo(ui: &mut egui::Ui, stitch: &mut LetterStitch) {
     ui.horizontal(|ui| {
-        ui.label(tr("Stitch type"));
+        crate::kit::field(ui, tr("Stitch type"));
         egui::ComboBox::from_id_salt("letter_stitch")
             .selected_text(stitch_name(*stitch))
             .show_ui(ui, |ui| {
@@ -1542,8 +1689,7 @@ fn baseline_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) -> bool {
     let mut changed = false;
     let now = BaselineKind::of(&n.baseline);
     ui.horizontal(|ui| {
-        ui.label(tr("Baseline"))
-            .on_hover_text(tr("The line that the letters stand on."));
+        crate::kit::field(ui, tr("Baseline")).on_hover_text(tr("The line that the letters stand on."));
         egui::ComboBox::from_id_salt("letter_baseline")
             .selected_text(tr(now.name()))
             .show_ui(ui, |ui| {
@@ -1562,8 +1708,7 @@ fn baseline_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) -> bool {
     });
     if let Baseline::Arc { radius_mm, .. } | Baseline::Circle { radius_mm, .. } = &mut n.baseline {
         ui.horizontal(|ui| {
-            ui.label(tr("Radius"))
-                .on_hover_text(tr("The radius of the baseline circle."));
+            crate::kit::field(ui, tr("Radius")).on_hover_text(tr("The radius of the baseline circle."));
             let r = ui.add(
                 crate::workspace::drag(radius_mm)
                     .range(emb_model::baseline::MIN_RADIUS_MM..=2000.0)
@@ -1598,7 +1743,7 @@ fn letter_ui(ui: &mut egui::Ui, n: &mut Lettering, letter: usize, drag: &mut boo
     ));
     let mut value = |ui: &mut egui::Ui, label: &str, help: &str, v: &mut f64, speed: f64, suffix: &str| {
         ui.horizontal(|ui| {
-            ui.label(label).on_hover_text(help);
+            crate::kit::field(ui, label).on_hover_text(help);
             let r = ui.add(crate::workspace::drag(v).speed(speed).unit(suffix).max_decimals(2));
             *drag |= crate::number_field::dragging(&r);
         });
@@ -1647,7 +1792,7 @@ fn letter_ui(ui: &mut egui::Ui, n: &mut Lettering, letter: usize, drag: &mut boo
     );
     if true_type {
         ui.horizontal(|ui| {
-            ui.label(tr("Stitch type")).on_hover_text(tr(
+            crate::kit::field(ui, tr("Stitch type")).on_hover_text(tr(
                 "The stitch type of this letter. As the object: the stitch type of the lettering.",
             ));
             egui::ComboBox::from_id_salt("one_letter_stitch")
@@ -1661,7 +1806,7 @@ fn letter_ui(ui: &mut egui::Ui, n: &mut Lettering, letter: usize, drag: &mut boo
         });
     }
     ui.horizontal(|ui| {
-        ui.label(tr("Underlay")).on_hover_text(tr(words::UNDERLAY_HELP));
+        crate::kit::field(ui, tr("Underlay")).on_hover_text(tr(words::UNDERLAY_HELP));
         egui::ComboBox::from_id_salt("one_letter_underlay")
             .selected_text(e.underlay.as_ref().map_or(tr("As the object"), words::underlay))
             .show_ui(ui, |ui| {
@@ -1764,7 +1909,7 @@ fn envelope_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) -> bool {
     });
     if n.envelope.shape != EnvelopeShape::None {
         ui.horizontal(|ui| {
-            ui.label(tr("Amount"))
+            crate::kit::field(ui, tr("Amount"))
                 .on_hover_text(tr("How far the edges of the text move, as a part of the text height."));
             let mut pct = n.envelope.amount * 100.0;
             let r = ui.add(
@@ -1810,7 +1955,7 @@ fn order_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) {
     ui.separator();
     ui.strong(tr("Sew Order"));
     ui.horizontal(|ui| {
-        ui.label(tr("Order"));
+        crate::kit::field(ui, tr("Order"));
         egui::ComboBox::from_id_salt("letter_order")
             .selected_text(order_name(n.order))
             .show_ui(ui, |ui| {
@@ -1823,7 +1968,7 @@ fn order_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) {
             .on_hover_text(order_help(n.order));
     });
     ui.horizontal(|ui| {
-        ui.label(tr("Trim gaps longer than"))
+        crate::kit::field(ui, tr("Trim gaps longer than"))
             .on_hover_text(tr("A shorter gap between two parts gets a travel stitch."));
         let r = ui.add(
             crate::workspace::drag(&mut n.trim_over_mm)
@@ -1931,7 +2076,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
                       range: std::ops::RangeInclusive<f64>,
                       suffix: &str| {
         ui.horizontal(|ui| {
-            ui.label(label).on_hover_text(help);
+            crate::kit::field(ui, label).on_hover_text(help);
             let r = ui.add(
                 crate::workspace::slider(v, range)
                     .clamping(egui::SliderClamping::Edits)
@@ -1985,15 +2130,14 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
     let mut layout = false;
     if !shapes {
         ui.horizontal(|ui| {
-            ui.label(tr("Align")).on_hover_text(tr(
+            crate::kit::field(ui, tr("Align")).on_hover_text(tr(
                 "Where the text starts on the baseline. On a line: at its start, middle or end.",
             ));
-            for j in [Justify::Left, Justify::Center, Justify::Right] {
-                ui.selectable_value(&mut n.justify, j, justify_name(j));
-            }
+            let all = [Justify::Left, Justify::Center, Justify::Right].map(|j| (j, justify_name(j), ""));
+            crate::kit::choice(ui, &mut n.justify, &all);
         });
         ui.horizontal(|ui| {
-            ui.label(tr("Text direction")).on_hover_text(tr(
+            crate::kit::field(ui, tr("Text direction")).on_hover_text(tr(
                 "Stacked: each letter upright, one under the other. Each line of text is a column. Stacked text has no arc, envelope or underline.",
             ));
             egui::ComboBox::from_id_salt("text_direction")
@@ -2052,7 +2196,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
                        word: crate::applique::Word| {
             // Wrapped: the word after the slider can be long in a translation.
             ui.horizontal_wrapped(|ui| {
-                ui.label(label).on_hover_text(word.1);
+                crate::kit::field(ui, label).on_hover_text(word.1);
                 let r = ui.add(
                     crate::workspace::slider(v, range)
                         .clamping(egui::SliderClamping::Edits)
@@ -2082,7 +2226,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
         ui.separator();
         ui.strong(tr("Fill"));
         ui.horizontal_wrapped(|ui| {
-            ui.label(tr("Density")).on_hover_text(tr(words::DENSITY_HELP));
+            crate::kit::field(ui, tr("Density")).on_hover_text(tr(words::DENSITY_HELP));
             let r = ui.add(
                 crate::workspace::slider(&mut n.fill.spacing_mm, 0.2..=1.0)
                     .clamping(egui::SliderClamping::Edits)
@@ -2092,7 +2236,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             drag |= crate::number_field::dragging(&r);
         });
         ui.horizontal(|ui| {
-            ui.label(tr("Angle"));
+            crate::kit::field(ui, tr("Angle"));
             let r = ui.add(
                 crate::workspace::slider(&mut n.fill.angle_deg, 0.0..=179.0)
                     .clamping(egui::SliderClamping::Edits)
@@ -2225,7 +2369,7 @@ fn knockout_ui(ui: &mut egui::Ui, n: &mut Lettering, overlap_mm: f64, drag: &mut
         ui.weak(tr("No object in front covers the letters."));
     }
     ui.horizontal(|ui| {
-        ui.label(tr("Overlap")).on_hover_text(tr(
+        crate::kit::field(ui, tr("Overlap")).on_hover_text(tr(
             "How far the letters stay under the objects in front, so that no fabric shows at the edge.",
         ));
         let r = ui.add(
@@ -2284,7 +2428,7 @@ fn style_ui(ui: &mut egui::Ui, st: &AppState, n: &mut Lettering, drag: &mut bool
     let italic = is_italic_face(&n.font.style) || n.italic;
     let (mut want_bold, mut want_italic) = (bold, italic);
     ui.horizontal(|ui| {
-        ui.label(tr("Style"));
+        crate::kit::field(ui, tr("Style"));
         let b = ui.selectable_label(bold, egui::RichText::new("B").strong());
         if crate::a11y::named(b, tr("Bold"))
             .on_hover_text(tr("Bold: the bold face of the font, else wider strokes."))
@@ -2324,8 +2468,7 @@ fn style_ui(ui: &mut egui::Ui, st: &AppState, n: &mut Lettering, drag: &mut bool
     }
     if let Some(u) = &mut n.underline {
         ui.horizontal(|ui| {
-            ui.label(tr("Underline gap"))
-                .on_hover_text(tr("From the baseline to the bar."));
+            crate::kit::field(ui, tr("Underline gap")).on_hover_text(tr("From the baseline to the bar."));
             let r = ui.add(
                 crate::workspace::slider(&mut u.gap_mm, 0.0..=10.0)
                     .clamping(egui::SliderClamping::Edits)
@@ -2334,7 +2477,7 @@ fn style_ui(ui: &mut egui::Ui, st: &AppState, n: &mut Lettering, drag: &mut bool
             *drag |= crate::number_field::dragging(&r);
         });
         ui.horizontal(|ui| {
-            ui.label(tr("Underline width"));
+            crate::kit::field(ui, tr("Underline width"));
             let r = ui.add(
                 crate::workspace::slider(&mut u.thickness_mm, 0.5..=10.0)
                     .clamping(egui::SliderClamping::Edits)
@@ -3341,5 +3484,51 @@ mod tests {
         });
         out.textures_delta.clear();
         assert_eq!(h.st.doc.undo_len(), steps);
+    }
+
+    /// The start of new lettering (ADR 0255): the window opens with the
+    /// tool, the text is in the middle of the hoop, a click moves it, and a
+    /// box sets the height of the letters.
+    #[test]
+    fn the_lettering_tool_starts_with_its_window() {
+        use crate::draw::Tool;
+        let mut h = crate::test_util::Harness::empty();
+        let hoop = h.st.doc.design().hoop.center;
+        h.st.start_lettering();
+        let mut d = h.st.lettering_dialog.take().expect("the window is open");
+        let middle = |st: &AppState| match &st.doc.design().objects()[0].kind {
+            ObjectKind::Lettering(l) => (l.middle().unwrap(), l.height_mm),
+            _ => panic!("lettering"),
+        };
+        // The text stays in the middle as it gets longer.
+        for text in ["A", "Anna", "Annabelle"] {
+            d.text = text.into();
+            h.st.preview_lettering(&mut d);
+            assert!(middle(&h.st).0.distance(hoop) < 1e-6, "{text}");
+        }
+        h.st.lettering_dialog = Some(d);
+        // A click on the canvas: the baseline starts there.
+        let left = egui::PointerButton::Primary;
+        let at = Point::new(-30.0, 20.0);
+        let p = h.screen(at);
+        h.click(left, p);
+        let mut d = h.st.lettering_dialog.take().unwrap();
+        assert!(d.at.distance(at) < 0.5, "{:?}", d.at);
+        h.st.preview_lettering(&mut d);
+        assert!(middle(&h.st).0.distance(hoop) > 5.0);
+        assert_eq!(h.st.doc.design().objects().len(), 1, "the text moved, it is no copy");
+        h.st.lettering_dialog = Some(d);
+        // A box: letters as high as the box, on its lower edge.
+        let (a, b) = (h.screen(Point::new(-40.0, -30.0)), h.screen(Point::new(20.0, 5.0)));
+        h.drag(left, a, b, egui::Modifiers::NONE);
+        let mut d = h.st.lettering_dialog.take().unwrap();
+        assert!((d.height_mm - 35.0).abs() < 0.6, "{}", d.height_mm);
+        assert!(d.at.distance(Point::new(-40.0, 5.0)) < 0.6, "{:?}", d.at);
+        h.st.preview_lettering(&mut d);
+        assert!((middle(&h.st).1 - 35.0).abs() < 0.6);
+        // Cancel takes the text back, and the tool ends.
+        h.st.cancel_lettering(d);
+        assert!(h.st.doc.design().objects().is_empty());
+        assert_eq!(h.st.tool, Tool::Select);
     }
 }

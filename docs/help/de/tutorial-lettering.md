@@ -13,18 +13,17 @@ Größe und seinen Bogen fest und lernen, wie Sie einen Buchstaben ändern.
 
 1. Klicken Sie auf [Das Startdesign öffnen](sample:lettering-start). Ein
    Konstruktionspunkt zeigt, wo der Name beginnt.
-2. Klicken Sie auf **Schrift > Schrift > Schrift**.
-3. Klicken Sie auf den Konstruktionspunkt. Das Fenster **Schrift** öffnet
-   sich.
+2. Klicken Sie auf **Schrift > Schrift > Schrift**. Das Fenster **Schrift**
+   öffnet sich.
+3. Klicken Sie auf den Konstruktionspunkt. Dort beginnt der Name.
 4. Tippen Sie den Namen, zum Beispiel `Anna`. Der Name zeigt sich auf der
    Arbeitsfläche, während Sie tippen.
 5. Behalten Sie die Schrift **Block Sans**, oder wählen Sie eine andere
-   Schrift in der Liste. Die Liste zeigt eine Vorschau, den Größenbereich
-   und die Qualitätswertung jeder Schrift. Stickschriften sticken sich in
-   ihrem Größenbereich am besten.
+   Schrift in der Liste. Die Liste zeigt jeden Namen in seiner eigenen
+   Schrift. Stickschriften sticken sich in ihrem Größenbereich am besten.
 6. Setzen Sie die **Höhe** auf 25 mm. Das ist die Höhe der
    Großbuchstaben.
-7. Klicken Sie auf **OK**. Die Schrift ist ausgewählt.
+7. Klicken Sie auf **Schrift hinzufügen**. Die Schrift ist ausgewählt.
 
 ![Das Fenster Schrift](lettering-window)
 
@@ -53,7 +52,7 @@ Wählen Sie die Schrift und die Linie aus, und klicken Sie dann auf
 - Um die Buchstaben größer oder kleiner zu machen, ändern Sie die
   **Höhe** in den Objekteigenschaften. Oder ziehen Sie an einem Eckgriff
   der Auswahl.
-- **Buchstabenabstand** ändert den Abstand zwischen allen Buchstaben.
+- **Zeichenabstand** ändert den Abstand zwischen allen Buchstaben.
 - Um einen Buchstaben zu verschieben, klicken Sie auf **Digitalisieren >
   Auswählen > Umformen** und klicken Sie auf den Buchstaben. Ziehen Sie
   den Buchstaben, oder ändern Sie seinen Abstand und seinen Winkel in den

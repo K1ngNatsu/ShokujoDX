@@ -16,7 +16,7 @@ machine file, the worksheet and a picture of the design.
 ## Output design
 
 1. Click [Open the badge](sample:first-badge), or open your design.
-2. Click **Design > Output > Output Design**.
+2. Click **Output > Machine File > Output Design**.
 3. Select the folder and the files: the machine formats, the production
    worksheet (PDF), the approval sheet (PDF), the design picture (PNG,
    with the 3D thread look) and others. The program keeps your choice for
@@ -33,7 +33,7 @@ The worksheet tells the operator how to sew the design:
 - a picture of the design;
 - for rhinestones, the order of work.
 
-Click **Design > Output > Print Preview** to see the worksheet before you
+Click **Output > Print > Print Preview** to see the worksheet before you
 print it. **Approval sheet** shows the sheet for the customer. **Save
 PDF…** saves the sheet.
 
@@ -41,13 +41,13 @@ PDF…** saves the sheet.
 
 ## Send to USB
 
-**Design > Output > Send to USB** writes the machine file to your USB
+**Output > Machine File > Send to USB** writes the machine file to your USB
 stick, in the folder of your machine. The first time, select the stick
 and the folder.
 
 ## Many designs at once
 
-**Design > Output > Batch Output** makes the files of many designs: select
+**Output > Machine File > Batch Output** makes the files of many designs: select
 the designs, then the folder. The design library (the **Library** tab
 next to the design) can output the selected designs too. See [The design
 library and clipart](library).

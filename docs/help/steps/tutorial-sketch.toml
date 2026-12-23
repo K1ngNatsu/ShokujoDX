@@ -151,6 +151,7 @@ command = "View > Show > Thread Look"
 [[step]]
 test_only = true
 button = "Thread Look"
+expect = { on = "View > Show > Thread Look" }
 
 [[step]]
 test_only = true

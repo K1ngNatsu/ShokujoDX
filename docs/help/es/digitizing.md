@@ -53,8 +53,8 @@ táctiles](canvas)).
 
 - **Línea**: una línea de puntada recta. Clic izquierdo: esquina; clic
   derecho: punto de curva; Intro: terminar.
-- **Manual**: cada clic es un punto de aguja. Úselo para unas pocas
-  puntadas exactas, por ejemplo una fijación.
+- **Puntadas sueltas**: cada clic es un punto de aguja. Úselo para unas
+  pocas puntadas exactas, por ejemplo una fijación.
 - **A mano alzada**: arrastre para dibujar. El programa suaviza la línea.
 - **Dibujo inteligente**: arrastre para dibujar. Un trazo cercano a una
   recta, un rectángulo, un triángulo, un círculo o una elipse se vuelve
@@ -71,9 +71,9 @@ del objeto como una red). Vea [Tipos de puntada](stitch-types).
 
 ## Rellenos
 
-- **Forma**: un área rellena (tatami). Haga clic alrededor del área; Intro
-  o un clic en el primer punto la termina.
-- **Relleno complejo**: un área con agujeros. Haga clic en el contorno,
+- **Forma rellena**: un área rellena (tatami). Haga clic alrededor del área;
+  Intro o un clic en el primer punto la termina.
+- **Relleno con agujeros**: un área con agujeros. Haga clic en el contorno,
   Intro; después en cada agujero, Intro; después Intro otra vez para
   terminar.
 - **Forma libre**: arrastre alrededor del área. El programa suaviza el
@@ -95,8 +95,8 @@ del objeto como una red). Vea [Tipos de puntada](stitch-types).
 - **Columna por pares**: haga clic en un punto de un lado, después en el
   punto correspondiente del otro lado, par a par. Cada par define allí la
   dirección de las puntadas. Intro: terminar.
-- **Columna C**: una columna de ancho fijo a lo largo de una línea. La
-  barra de propiedades define el ancho.
+- **Columna de ancho fijo**: una columna de ancho fijo a lo largo de una
+  línea. La barra de propiedades define el ancho.
 - **Anillo**: un anillo de satén. Arrastre de esquina a esquina. La barra
   de propiedades define el ancho.
 
@@ -158,7 +158,7 @@ Remodelar mueve, añade y borra puntos de aguja sueltos.
 
 ## Ángulos de puntada, agujeros y cortes
 
-Estas herramientas están en el panel **Editar > Forma**:
+Estas herramientas están en el panel **Editar > Agujeros y contornos**:
 
 - **Ángulo**: haga clic en dos puntos a través de un relleno o un satén
   para definir la dirección de las puntadas.

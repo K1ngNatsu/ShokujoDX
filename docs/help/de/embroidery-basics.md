@@ -58,7 +58,7 @@ Stiche ziehen am Stoff. Ohne Hilfe wirft der Stoff Falten, und das Design
 - Spannen Sie Stoff und Stickvlies zusammen ein, straff und glatt, aber
   dehnen Sie den Stoff nicht.
 
-**Design > Stoff** teilt dem Programm den Stoff mit. Das Programm stellt
+**Rahmen > Stoff** teilt dem Programm den Stoff mit. Das Programm stellt
 dann die Dichte, die Unterlage und den Zugausgleich ein, und das
 Arbeitsblatt zeigt das Stickvlies und das Deckvlies. Siehe [Stoffe, Stile
 und Vorlagen](fabrics-and-styles).
@@ -92,7 +92,7 @@ offener.
 
 ## Die Reihenfolge der Arbeit
 
-1. Wählen Sie die Maschine, den Rahmen und den Stoff (Tab Design).
+1. Wählen Sie die Maschine, den Rahmen und den Stoff (Tab **Rahmen**).
 2. Zeichnen Sie die Objekte, oder beginnen Sie mit einem Bild oder mit
    Schrift.
 3. Legen Sie die Sticharten und die Einstellungen fest

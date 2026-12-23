@@ -189,22 +189,52 @@ pub fn copy_changes(d: &mut Design, before: &ObjectKind, lead: ObjectId, others:
     changed
 }
 
-/// The Stitch type row: the Convert commands on the selection.
+/// The stitch type that all the selected objects have now, for the Stitch
+/// type row. `None`: a mix, or no stitch type.
+fn type_now(st: &AppState) -> Option<emb_model::ConvertTo> {
+    let d = st.doc.design();
+    let mut types = st
+        .selection
+        .ids()
+        .iter()
+        .filter_map(|id| d.object(*id))
+        .map(|o| match o.kind {
+            ObjectKind::Fill { .. } => Some(emb_model::ConvertTo::Fill),
+            ObjectKind::Satin { .. } => Some(emb_model::ConvertTo::Satin),
+            ObjectKind::Running { .. } => Some(emb_model::ConvertTo::Outline),
+            _ => None,
+        });
+    let first = types.next()??;
+    types.all(|t| t == Some(first)).then_some(first)
+}
+
+/// The Stitch type row: Fill, Satin and Outline, with the present one lit.
+/// A click runs the Convert command. Objects that cannot change (lettering,
+/// stitches) have no row (ADR 0255).
 pub fn stitch_type_row(ui: &mut egui::Ui, st: &mut AppState) {
+    use emb_model::ConvertTo;
     let s = crate::ribbon::SelInfo::of(st);
+    let now = type_now(st);
+    let types = [
+        (ConvertTo::Fill, tr("Fill")),
+        (ConvertTo::Satin, tr("Satin")),
+        (ConvertTo::Outline, tr("Outline")),
+    ];
+    let can = |st: &AppState, to| st.can(crate::ribbon::Cmd::Convert(to), &s);
+    if now.is_none() && !types.iter().any(|(to, _)| can(st, *to)) {
+        return;
+    }
     let mut run = None;
     ui.horizontal_wrapped(|ui| {
-        ui.label(tr("Stitch type")).on_hover_text(tr(
+        crate::kit::field(ui, tr("Stitch type")).on_hover_text(tr(
             "Make the selected objects again as fills, satin columns or running-stitch outlines (as Convert in the Artwork tab).",
         ));
-        for to in emb_model::ConvertTo::ALL {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        for (i, (to, name)) in types.into_iter().enumerate() {
+            let on = now == Some(to);
             let cmd = crate::ribbon::Cmd::Convert(to);
-            let (_, label, tip) = cmd.meta();
-            if ui
-                .add_enabled(st.can(cmd, &s), egui::Button::new(label))
-                .on_hover_text(tip)
-                .clicked()
-            {
+            let r = crate::kit::segment(ui, name, on, i == 0, i == 2, on || can(st, to));
+            if r.on_hover_text(cmd.meta().2).clicked() && !on {
                 run = Some(cmd);
             }
         }
@@ -240,7 +270,7 @@ pub fn section(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
     let mut index = groups.iter().position(|(k, _)| Some(*k) == kept).unwrap_or(0);
     if groups.len() > 1 {
         ui.horizontal(|ui| {
-            ui.label(tr("Settings of"));
+            crate::kit::field(ui, tr("Settings of"));
             egui::ComboBox::from_id_salt("multi_props_kind")
                 .selected_text(name(&groups[index]))
                 .show_ui(ui, |ui| {

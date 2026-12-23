@@ -8,7 +8,7 @@ keywords: library, design library, folder, catalog, find, search, filter, sort, 
 
 ## The design library
 
-**Design > Design Library** (or **File > Design Library**) shows the
+**File > Design Library** (or **File > Design Library**) shows the
 Library panel: the designs in your design folders and their subfolders,
 with a picture of each.
 

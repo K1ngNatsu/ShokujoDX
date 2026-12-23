@@ -13,7 +13,7 @@ la parte siguiente. La pestaña **Bastidores** crea las colocaciones. Vea
 
 ## Modo de bastidores
 
-**Bastidores > Modo de bastidores** muestra las colocaciones en el lienzo,
+**Bastidor > Modo de bastidores** muestra las colocaciones en el lienzo,
 cada una con su número y su color. En el modo de bastidores:
 
 - Arrastre el campo de una colocación para moverla.
@@ -44,7 +44,7 @@ objetos, o a través de un relleno y no a través de las letras.
 
 ## Opciones
 
-El panel **Opciones** de la pestaña Bastidores tiene:
+El panel **Opciones** del modo de bastidores (pestaña **Bastidor**) tiene:
 
 - **Bastidor**: el bastidor de las colocaciones.
 - **Margen**: el espacio entre el borde del campo y las puntadas.
@@ -70,7 +70,7 @@ El panel **Opciones** de la pestaña Bastidores tiene:
 ## Cómo bordar las colocaciones
 
 1. Marque las líneas de centro del diseño en la tela, o use la plantilla
-   del bastidor (Diseño > Plantilla del bastidor).
+   del bastidor (Bastidor > Plantilla del bastidor).
 2. Enmarque la tela para la colocación 1 y borde su archivo.
 3. Mueva la tela en el bastidor al lugar de la colocación 2. La hoja de
    colocaciones muestra dónde va.

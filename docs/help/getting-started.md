@@ -24,10 +24,13 @@ Lesson**. A lesson that stops keeps its place.
 
 The start page shows when the program starts. It has:
 
-- **New design**, **New from Template**, **Open** and **Picture to Design**.
+- Large cards: **New Design**, **Open a Design**, **From a Picture** and
+  **Add a Name**, and **Start the Lesson** for your first design, step by
+  step.
 - Your recent designs, with a picture of each. Click one to open it.
 - The tutorials, and a box where you can ask a question.
-- **Simple Mode** and the **Lettering Kiosk** (for shops).
+- **New from Template**, the **Design Library**, the lettering kiosk (for
+  shops) and simple mode.
 
 **Help > Start Page** shows it again. Clear **Show at start** if you do
 not want it when the program starts.
@@ -70,30 +73,35 @@ Each ribbon tab has the commands of one kind of work:
 | Tab | What it has |
 |---|---|
 | Digitize | The select tools, and the tools that draw lines, fills, columns, shapes and appliqué. Borders, buttonholes and blends. |
+| Stitches | The stitch types of fills, lines and columns, the direction of the stitches, motifs, color fills and the machine functions. |
 | Lettering | Lettering, fonts, alphabets, monograms, team names, keyboard designs and the kiosk. |
-| Artwork | Pictures (Picture to design, the backdrop, trace, click to stitch) and vector artwork (import, draw, convert, shaping, border traces and offsets). |
+| Artwork | Pictures (Picture to design, the backdrop, trace, click to stitch) and vector artwork (import, draw, convert, shaping and offsets). |
 | Specialty | Cross stitch, rhinestones, cutwork, quilting, puff and laydown. |
-| Edit | Copy and paste, select, split and join, change shapes and lines, stitch types and machine functions. |
+| Edit | Copy and paste, select, split and join, change shapes and lines. |
 | Arrange | Turn, mirror, align, space, copies, group, lock and the sew order. |
 | Color | Threads, thread charts, colorways and the fabric color. |
 | View | What shows on the canvas, the stitch player and the stitch cursor, filters, zoom and the workspace. |
-| Design | Machine, hoop, fabric, styles, the design library, templates, repeats, the product and the output files. |
-| Hooping | Designs that are larger than the hoop. |
+| Hoop | The machine, the hoop, designs that are larger than the hoop, the fabric and the styles, and repeats. |
+| Output | The machine files, USB sticks, printing, pictures, the product, orders and quotes. |
 | Help | Help topics, tutorials, the start page and simple mode. |
 
 The help has a topic for each tab, with all of its commands: see **The
 ribbon** in the contents of the help.
 
-When the window is narrow, a panel of the ribbon folds into one button
-with its name and an arrow. Click the button to see the commands of the
-panel. Double-click a tab to hide the ribbon and get more space; click a
-tab to show it again.
+**Export**, **Send to USB**, the search and the options are always at the
+right end of the row of tabs. A gray button says in its tooltip what to do
+first. When the window is narrow, the small buttons lose their names, and
+then a panel folds into one button with its name and an arrow: click it to
+see the commands. Double-click a tab, or click the arrow at the right end,
+to hide the ribbon and get more space; click a tab to show it again.
 
 ## Find a command
 
-- **Ctrl+K** opens **Find a Command**: type a part of the name of a
-  command, select it with the arrow keys and push **Enter**. All ribbon
-  commands are in it, with their shortcuts.
+- **Ctrl+K**, or the search field at the right end of the tabs, opens **Find
+  a Tool or a Setting**: type what you want to do, in your own words (for
+  example "bigger" or "outline"), select a line with the arrow keys and push
+  **Enter**. It finds the commands, the machines, the hoops and the
+  settings.
 - **Space** does the last ribbon command again.
 - **F6** puts the keyboard on the ribbon. **Tab** and **Shift+Tab** go
   from button to button, **Enter** runs one, **Esc** goes back to the
@@ -130,12 +138,12 @@ that you do not need for these tasks.
 
 ## Before you start a design
 
-1. On the **Design** tab, select your machine. The machine sets the file
+1. On the **Hoop** tab, select your machine. The machine sets the file
    format (for example VP3 for Husqvarna Viking, PES for Brother, DST for
    most commercial machines).
-2. Select your hoop on the **Design** tab. The canvas shows the hoop. The
-   top of the canvas is the back of the machine.
-3. If you know the fabric, click **Design > Fabric**. The fabric changes
+2. Select your hoop on the **Hoop** tab. The canvas shows the hoop. The top
+   of the canvas is the back of the machine.
+3. If you know the fabric, click **Hoop > Fabric**. The fabric changes
    the density, the underlay and the pull compensation of the objects.
 
 See [Machines and hoops](machines-and-hoops) and [Fabrics, styles and

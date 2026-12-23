@@ -1,4 +1,4 @@
-//! The Thread Stock window (Design > Orders, P13 Milestone 3, ADR 0066):
+//! The Thread Stock window (Output > Orders, P13 Milestone 3, ADR 0066):
 //! the threads of the shop, the threads of the design against the stock,
 //! Use Threads in Stock, and the threads to buy for the order. The stock is
 //! also a thread chart ("Threads in stock"), so the color matching of the
@@ -271,13 +271,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut export = false;
     let mut save_buy = false;
     crate::dock::docked(
-        egui::Window::new(tr("Thread Stock")).id(egui::Id::new("Thread Stock")),
+        crate::kit::Window::new(tr("Thread Stock")).id(egui::Id::new("Thread Stock")),
         ctx,
         egui::Id::new("Thread Stock"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     // Room for the list (egui gives a fixed window 420 points).
     .default_height(crate::dock::list_height(st.canvas_rect, 680.0))

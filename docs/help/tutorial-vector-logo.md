@@ -20,9 +20,9 @@ A vector file has shapes, not pixels: SVG, PDF, AI, EPS, EMF or WMF.
 There are three ways to bring one in:
 
 - **File > Open** opens an SVG file as a new design.
-- **Artwork > Import > Import Artwork** makes objects with stitches at
+- **File > Import Artwork (SVG)** makes objects with stitches at
   once: fills, satins and outlines.
-- **Artwork > Import > Import as Vectors** adds the shapes as vector
+- **File > Import Artwork as Vectors (SVG)** adds the shapes as vector
   artwork with no stitches. Clean up the shapes first, then convert
   them. This tutorial does this.
 
@@ -40,11 +40,11 @@ shape.
 
 1. Drag a box round the cloud. The four shapes of the cloud are
    selected, not the sun.
-2. Click **Artwork > Shaping > Weld**. The cloud is one shape.
+2. Click **Artwork > Combine Shapes > Weld**. The cloud is one shape.
 
 ![The cloud welded into one shape](vector-welded)
 
-The other commands of **Artwork > Shaping** cut shapes: **Front Minus
+The other commands of **Artwork > Combine Shapes** cut shapes: **Front Minus
 Back** cuts the shape in front out of the shape behind it, and
 **Intersect** keeps where the shapes overlap.
 
@@ -56,8 +56,8 @@ Back** cuts the shape in front out of the shape behind it, and
    narrow shapes, and **To Outline** makes running stitches round the
    shapes.)
 3. Drag a box round the cloud to select it.
-4. Click **Artwork > Borders and Offsets > Add Border**, then **Add
-   outlines**. The cloud has a satin border.
+4. Click **Artwork > Borders and Offsets > Border**, then **Add
+   Border**. The cloud has a satin border.
 5. Click **View > Show > Thread Look**, and select **Thread Look** in its
    menu.
 

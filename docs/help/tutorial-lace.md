@@ -19,7 +19,7 @@ film), and the same thread in the needle and the bobbin.
 
 ## Start from the template
 
-1. Click **Design > Library and Templates > New from Template**.
+1. Click **File > New from Template**.
 2. Click **Lace ornament**. The new design is a snowflake 80 mm across:
    a round lace mesh, six spokes with branches, a ring in the middle, a
    border ring and a loop to hang it. Its fabric is **Water-soluble

@@ -21,12 +21,12 @@ ist steif, und die Nadel kann brechen.
 
 ## Dem Programm den Stoff sagen
 
-1. Klicken Sie auf **Design > Stoff und Stile > Stoff**.
+1. Klicken Sie auf **Rahmen > Stoff und Stile > Stoff**.
 2. Wählen Sie in der Liste **Stoff** den Eintrag **T-Shirt-Jersey**. Das
    Fenster zeigt, was der Stoff ändert, und welches Stickvlies Sie
    benutzen sollen.
 3. Lassen Sie **Die Satin- und Füllobjekte des Designs ändern**
-   eingeschaltet, und klicken Sie auf **Anwenden**.
+   eingeschaltet, und klicken Sie auf **Diesen Stoff verwenden**.
 
 ![Das Fenster Stoff mit dem T-Shirt-Jersey](sew-well-fabric)
 

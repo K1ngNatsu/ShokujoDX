@@ -60,7 +60,7 @@ item = ["Make lettering in the size range", 4]
 set = ["Height", "20 mm"]
 
 [[step]]
-button = "OK"
+button = "Add Lettering"
 expect = { objects = 1, kinds = ["Lettering"], selected = 1, warnings = 0 }
 
 # Satin or fill.
@@ -74,6 +74,7 @@ command = "View > Show > Thread Look"
 
 [[step]]
 button = "Thread Look"
+expect = { on = "View > Show > Thread Look" }
 
 [[step]]
 item = ["Satin or fill", 3]
@@ -114,7 +115,7 @@ type = "Atkinson"
 button = "Atkinson Hyperlegible"
 
 [[step]]
-button = "Use for the selected lettering"
+button = "Use for the Selected Lettering"
 expect = { objects = 1, warnings = 0 }
 
 [[step]]

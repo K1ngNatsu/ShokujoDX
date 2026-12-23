@@ -86,8 +86,7 @@ advertencias. El programa avisa de:
 **Ver > Mapa de densidad** colorea las puntadas según las capas de hilo:
 rojo donde objetos superpuestos acumulan más capas que el límite
 (**Opciones > Límite de densidad**, 5 capas al principio). La información
-del diseño lista esos lugares. Quite las partes ocultas con **Arte >
-Formas > Aplanar**, o haga la densidad más abierta.
+del diseño lista esos lugares. Quite las partes ocultas con **Arte > Combinar formas > Aplanar**, o haga la densidad más abierta.
 
 ## El aspecto de hilo
 
@@ -181,8 +180,7 @@ programa, el primer paso para hacer objetos con ellas.
 
 ## Reparar un archivo de máquina
 
-Un archivo de máquina se abre como objetos de puntadas. **Editar >
-Funciones de máquina > Reparar puntadas…** los comprueba y repara los
+Un archivo de máquina se abre como objetos de puntadas. **Puntadas > Limpiar puntadas > Reparar puntadas** los comprueba y repara los
 fallos que puede:
 
 - **Unir bloques de color del mismo hilo**: el cambio de color al mismo
@@ -204,7 +202,7 @@ archivo.
 
 ## El producto
 
-**Diseño > Producto** muestra el diseño a su tamaño real en una camiseta
+**Producción > Producto** muestra el diseño a su tamaño real en una camiseta
 (de manga corta o larga), un polo, una sudadera, una sudadera con
 capucha, una gorra, un gorro, un delantal, una bolsa, una toalla o un
 cojín, o en
@@ -245,7 +243,7 @@ ancho real, su máscara y sus lugares; elíjala de nuevo en **Mis
 productos**. **Exportar…** e **Importar…** llevan un producto a otro
 ordenador.
 
-**Diseño > Plato giratorio** muestra un producto dibujado con sus diseños
+**Producción > Plato giratorio** muestra un producto dibujado con sus diseños
 desde más lados: gira en pasos de 15°. Use las flechas o el control
 deslizante, arrastre la imagen o haga clic en **Reproducir**. El programa
 crea las 24 vistas en segundo plano después de cada cambio, así un giro
@@ -257,7 +255,7 @@ al lado de la otra. Una foto de un producto no puede girar.
 
 ## Repeticiones
 
-**Diseño > Repeticiones** muestra el diseño otra vez en **Columnas** y
+**Bastidor > Repeticiones** muestra el diseño otra vez en **Columnas** y
 **Filas**, para comprobar la unión de un borde que continúa (un diseño
 continuo) o de diseños que se superponen.
 
@@ -274,5 +272,5 @@ continuo) o de diseños que se superponen.
 
 ## Vista previa de impresión
 
-**Diseño > Vista previa de impresión** muestra la hoja de trabajo de
+**Producción > Vista previa de impresión** muestra la hoja de trabajo de
 producción y la hoja de aprobación. Vea [Archivos y salida](files-and-output).

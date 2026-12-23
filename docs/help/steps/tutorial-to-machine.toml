@@ -13,7 +13,7 @@ expect = { objects = 2, colors = 2, kinds = ["Fill", "Running"], threads = ["Gol
 # Set your machine and your hoop.
 [[step]]
 item = ["Set your machine and your hoop", 1]
-tab = "Design"
+tab = "Hoop"
 expect = { shows = "Machine" }
 
 # A part of the lesson that you only read (no step of the test).
@@ -28,13 +28,13 @@ panel = "Machine and Hoop"
 # Write the machine file.
 [[step]]
 item = ["Write the machine file", 1]
-command = "Design > Output > Send to USB"
+command = "Output > Machine File > Send to USB"
 check_only = true
 
 [[step]]
 test_only = true
-command = "Design > Output > Export"
-expect = { window = "Export machine file" }
+command = "Output > Machine File > Export"
+expect = { window = "Export Machine File" }
 
 [[step]]
 picture = "to-machine-export"

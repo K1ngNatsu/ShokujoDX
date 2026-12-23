@@ -16,7 +16,7 @@ Haga clic en [Abrir el escudo del club](sample:club-crest).
 
 ## El diseño en el producto
 
-1. Haga clic en **Diseño > Producto > Producto**. Se abre la ventana
+1. Haga clic en **Producción > Producto > Producto**. Se abre la ventana
    **Producto**.
 2. Seleccione **Polo** en la lista **Producto**.
 3. Haga clic en el color **Azul claro**, bajo el color del producto.
@@ -31,12 +31,12 @@ Haga clic en [Abrir el escudo del club](sample:club-crest).
 
 El producto tiene su tamaño real y no se borda. Si el diseño es más
 grande que el tamaño habitual de su lugar, la ventana **Producto** lo
-dice. **Diseño > Producto > Mostrar producto** muestra u oculta el
+dice. **Producción > Producto > Mostrar producto** muestra u oculta el
 producto.
 
 ## Los precios
 
-1. Haga clic en **Diseño > Pedidos > Presupuesto**. Se abre la ventana
+1. Haga clic en **Producción > Pedidos > Presupuesto**. Se abre la ventana
    **Presupuesto**.
 2. En **Precios**, ponga los precios de su taller, por ejemplo:
    - **Cada 1000 puntadas**: 1,20
@@ -73,7 +73,7 @@ para firmar.
 
 ## La hoja de aprobación
 
-1. Haga clic en **Diseño > Producción > Vista previa de impresión**.
+1. Haga clic en **Producción > Imprimir > Vista previa de impresión**.
 2. Haga clic en **Hoja de aprobación**. La primera página tiene la imagen
    del diseño, su tamaño y sus hilos, el pedido y el precio.
 3. Haga clic en ▶ (la página siguiente). La segunda página muestra el
@@ -82,7 +82,7 @@ para firmar.
 ![La página del producto de la hoja de aprobación](quote-approval)
 
 **Guardar PDF…** guarda la hoja. Envíela al cliente para que la apruebe.
-**Diseño > Producción > Producir diseño** también puede hacer la hoja de
+**Producción > Archivo de máquina > Producir diseño** también puede hacer la hoja de
 aprobación con los archivos de máquina (**Con el producto**).
 
 ## Si no se ve bien

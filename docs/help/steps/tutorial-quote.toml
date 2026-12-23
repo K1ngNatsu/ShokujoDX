@@ -14,7 +14,7 @@ expect = { objects = 4, colors = 4 }
 # The design on a polo shirt.
 [[step]]
 item = ["The design on the product", 1]
-command = "Design > Product > Product"
+command = "Output > Product > Product"
 expect = { window = "Product" }
 
 [[step]]
@@ -51,7 +51,7 @@ command = "View > Workspace > Grid"
 # The prices.
 [[step]]
 item = ["The prices", 1]
-command = "Design > Orders > Quote"
+command = "Output > Orders > Quote"
 expect = { window = "Quote" }
 
 [[step]]
@@ -102,7 +102,7 @@ close = "Quote"
 # The approval sheet with the product page.
 [[step]]
 item = ["The approval sheet", 1]
-command = "Design > Output > Print Preview"
+command = "Output > Print > Print Preview"
 expect = { window = "Print Preview" }
 
 [[step]]

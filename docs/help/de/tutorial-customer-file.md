@@ -41,12 +41,12 @@ Schwarz ist.
 3. Sehen Sie sich die Liste an. Ein Teil, den das Programm nicht erkennt,
    bleibt Stiche. Entfernen Sie den Haken bei einem Teil, damit seine
    Stiche bleiben, wie sie sind.
-4. Klicken Sie auf **Übernehmen**. Die Objekte ersetzen die Stichobjekte,
+4. Klicken Sie auf **Objekte erstellen**. Die Objekte ersetzen die Stichobjekte,
    in einem Rückgängig-Schritt. Die Statuszeile sagt, was das Programm
    erstellt hat: 3 Objekte, jedes mit einer Stichart.
 
 Wenn der Kunde auch die Grafik geschickt hat (SVG, PDF, AI, EPS, EMF oder
-WMF), klicken Sie vor **Übernehmen** auf **Umrisse…**: Die Objekte
+WMF), klicken Sie vor **Objekte erstellen** auf **Umrisse…**: Die Objekte
 bekommen die Formen der Grafik, die genauer sind als die Formen aus den
 Stichen.
 
@@ -63,7 +63,7 @@ Stichen.
 
 ## Die Datei wieder schreiben
 
-Klicken Sie auf **Design > Ausgabe > Exportieren**, dann auf
+Klicken Sie auf **Ausgabe > Maschinendatei > Exportieren**, dann auf
 **Exportieren…**, und wählen Sie das Format der Maschine des Kunden.
 Speichern Sie auch das Projekt (**Speichern**): Es behält die Objekte,
 damit Sie das Design später wieder ändern können.

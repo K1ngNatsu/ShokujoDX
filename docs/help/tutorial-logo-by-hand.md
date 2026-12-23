@@ -38,7 +38,7 @@ The status line tells you what to click next.
 ## The leaf: a fill with a hole
 
 1. In the **Threads** strip, click Green.
-2. Click **Digitize > Fills > Complex Fill**.
+2. Click **Digitize > Fills > Fill with Holes**.
 3. Click round the outline of the leaf: a left click at the stem and at
    the tip, right clicks on the round sides. Push **Enter**.
 4. Click round the hole with right clicks (four points are enough). Push
@@ -85,8 +85,8 @@ menu. The leaf sews first, then the stem and the vein on top of it.
 
 ## Your own logo
 
-Click **Artwork > Import > Backdrop Picture**, and select your picture
-(PNG, JPEG, BMP, TIFF or GIF). Object Properties shows the backdrop
+Click **Artwork > Import > Import**, and select your picture (PNG,
+JPEG, BMP, TIFF or GIF). Then click **Draw over it**. Object Properties shows the backdrop
 settings when nothing is selected: its width, its place and its
 strength. Draw over it as in this tutorial. Large areas are fills,
 bands up to about 10 mm wide are satin columns, and thin lines are runs.
@@ -94,7 +94,7 @@ bands up to about 10 mm wide are satin columns, and thin lines are runs.
 ## If it does not look right
 
 - **The fill covers the hole.** The hole was not a part of the fill:
-  select the leaf, click **Edit > Shape > Add Hole**, and click round the
+  select the leaf, click **Edit > Holes and Outlines > Add Hole**, and click round the
   hole.
 - **The satin is twisted.** You clicked the two sides in opposite
   directions. Click **Undo**, and click both sides from the same end.

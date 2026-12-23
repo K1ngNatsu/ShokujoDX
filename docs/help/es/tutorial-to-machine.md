@@ -42,13 +42,12 @@ para los diseños nuevos.
 ## Escribir el archivo de máquina
 
 1. Conecte la memoria USB al ordenador.
-2. Haga clic en **Diseño > Producción > Enviar a USB**. La primera vez,
+2. Haga clic en **Producción > Archivo de máquina > Enviar a USB**. La primera vez,
    elija la memoria USB y una carpeta en ella. El programa escribe el
    archivo de máquina en el formato de su máquina y después lo vuelve a
    leer para comprobarlo.
 
-Si su máquina no tiene puerto USB, haga clic en **Diseño > Producción >
-Exportar**. La ventana **Exportar archivo de máquina** muestra el
+Si su máquina no tiene puerto USB, haga clic en **Producción > Archivo de máquina > Exportar**. La ventana **Exportar archivo de máquina** muestra el
 formato, el tamaño, las puntadas, los colores y el tiempo de bordado.
 Haga clic en **Exportar…**, guarde el archivo y envíelo a la máquina como
 indica su manual.

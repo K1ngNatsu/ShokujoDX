@@ -454,8 +454,14 @@ pub fn look_ui(ui: &mut egui::Ui, st: &mut AppState) {
     let l = &mut s.look;
     ui.add_enabled_ui(st.show_thread_look, |ui| {
         ui.horizontal(|ui| {
-            ui.radio_value(&mut l.three_d, false, tr("Flat"));
-            ui.radio_value(&mut l.three_d, true, tr("3D (light and shade)"));
+            crate::kit::choice(
+                ui,
+                &mut l.three_d,
+                &[
+                    (false, tr("Flat"), ""),
+                    (true, tr("3D (light and shade)"), ""),
+                ],
+            );
         });
         ui.add_enabled_ui(l.three_d, |ui| {
             crate::viewer::light_ui(ui, &mut l.light);
@@ -712,7 +718,10 @@ impl AppState {
             }
             None => {
                 s.favorite_styles.push(style.clone());
-                self.message = crate::i18n::fill("\"{}\" is a favorite style now (Design > Favorites)", &[&style.name]);
+                self.message = crate::i18n::fill(
+                    "\"{}\" is a favorite style now (Hoop > Fabric and Styles)",
+                    &[&style.name],
+                );
             }
         }
         self.set_settings(s);
@@ -767,10 +776,7 @@ pub fn display_colors_ui(ui: &mut egui::Ui, c: &mut DisplayColors) {
                         *value = own.then_some(default);
                     }
                     if let Some(rgb) = value {
-                        let mut a = [rgb.0, rgb.1, rgb.2];
-                        if egui::color_picker::color_edit_button_srgb(ui, &mut a).changed() {
-                            *rgb = Rgb(a[0], a[1], a[2]);
-                        }
+                        crate::color_pick::button(ui, rgb);
                     } else {
                         ui.weak(tr("the color of the theme"));
                     }

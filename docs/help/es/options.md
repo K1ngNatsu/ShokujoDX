@@ -6,11 +6,12 @@ keywords: opciones, ajustes, preferencias, apariencia, oscuro, claro, alto contr
 ---
 # Opciones
 
-**Ver > Opciones** (o **Archivo > Opciones**) abre la ventana Opciones.
-Los cambios se aplican enseguida y se conservan para el siguiente inicio.
-**Restablecer valores predeterminados** devuelve todas las opciones.
+**Ver > Opciones** (o **Archivo > Opciones**) abre la ventana Opciones. Los
+cambios se aplican enseguida y se conservan para el siguiente inicio.
+**Restablecer valores predeterminados** devuelve todas las opciones. Los
+botones de arriba eligen una página.
 
-## Apariencia e idioma
+## Aspecto
 
 - **Apariencia**: **Tema oscuro** o **Tema claro**. **Alto contraste**:
   paneles en blanco y negro con líneas fuertes, para baja visión.
@@ -20,8 +21,15 @@ Los cambios se aplican enseguida y se conservan para el siguiente inicio.
   en el mismo idioma (un tema sin traducción está en inglés).
 - **Herramientas**: **Todas las herramientas**, o **Modo simple** (menos
   herramientas, botones más grandes).
+- **Paneles**: **Restablecer los paneles** pone todos los paneles de
+  nuevo en su sitio (Secuencia a la izquierda, Propiedades del objeto a la
+  derecha, los demás como iconos en las barras) y abre los cerrados.
 
-## Unidades, cuadrícula y guías
+**Colores de visualización**: Los colores de la **Cuadrícula**, las
+**Guías**, el **Bastidor** y la **Selección** en el lienzo. Active **Color
+propio** para elegir un color; si no, se muestra el color del tema.
+
+## Unidades y cuadrícula
 
 - **Unidades**: **Milímetros** o **Pulgadas**. Todas las longitudes del
   programa se muestran en estas unidades: los campos, los mensajes y las
@@ -32,25 +40,41 @@ Los cambios se aplican enseguida y se conservan para el siguiente inicio.
   **Separación de la cuadrícula** y la **Línea principal cada**.
 - **Reglas y guías**: **Mostrar reglas** y **Ajustar a las guías**; la
   **Distancia de ajuste**.
-- **Paneles**: **Restablecer los paneles** pone todos los paneles de
-  nuevo en su sitio (Secuencia a la izquierda, Propiedades del objeto a la
-  derecha, los demás como iconos en las barras) y abre los cerrados.
+- **Margen de seguridad del bastidor**: la distancia dentro del campo del
+  bastidor. Las puntadas fuera de él reciben una advertencia.
+
+**Calibración de pantalla**: Ponga una regla contra la pantalla. Cambie la
+**Escala** hasta que la línea mida 100 mm (4 in cuando las unidades son
+pulgadas), o escriba la longitud que mide en **Medido** y haga clic en
+**Aplicar**. Entonces **Zoom 100 %** muestra el tamaño real. **Restablecer**
+vuelve a poner el valor del sistema operativo.
+
+## Ratón y teclas
+
+- **Desplazar**: con **Desplazamiento sin fin** (activado al principio), el
+  puntero pasa al otro lado del lienzo cuando el desplazamiento llega a un
+  borde.
+- **Campos numéricos**: con **La rueda del ratón cambia el valor**
+  (activado al principio), la rueda del ratón sobre un campo numérico o
+  un control deslizante cambia su valor un paso por cada muesca.
 - **Desplazamiento con flechas** y **Desplazamiento con Mayús + flecha**:
   cuánto mueven la selección las teclas de flecha.
+- **Acercar y alejar por**: el paso de zoom de Acercar y Alejar.
 
-## Seguridad
+## Archivos y copia de seguridad
 
-- **Copia de seguridad automática**: los diseños con cambios van a una
-  carpeta de copias cada 1 a 60 minutos (2 al principio), o
-  **desactivado**. Después de un fallo, el programa ofrece recuperarlos.
+- **Archivos de máquina**: con **Reconocer objetos al abrir un archivo**
+  (desactivado al principio), un archivo de máquina se abre como puntadas
+  corridas, columnas de satén y rellenos, no como objetos de puntadas.
 - **Pestañas abiertas**: con **Volver a abrirlas en el siguiente inicio**
   (activado al principio), salir conserva los diseños abiertos con sus
   cambios, y el siguiente inicio los vuelve a abrir.
 - **Archivos**: con **Abrir en el programa que se ejecuta** (activado al
   principio), un archivo que abre mientras el programa se ejecuta se abre
   en una pestaña de él.
-- **Margen de seguridad del bastidor**: la distancia dentro del campo del
-  bastidor. Las puntadas fuera de él reciben una advertencia.
+- **Copia de seguridad automática**: los diseños con cambios van a una
+  carpeta de copias cada 1 a 60 minutos (2 al principio), o
+  **desactivado**. Después de un fallo, el programa ofrece recuperarlos.
 
 ## Edición
 
@@ -60,24 +84,8 @@ Los cambios se aplican enseguida y se conservan para el siguiente inicio.
   un duplicado.
 - **Remodelar**: **Mostrar los manejadores de todos los nodos** (si no,
   solo el nodo seleccionado muestra sus manejadores).
-- **Acercar y alejar por**: el paso de zoom de Acercar y Alejar.
-- **Campos numéricos**: con **La rueda del ratón cambia el valor**
-  (activado al principio), la rueda del ratón sobre un campo numérico o
-  un control deslizante cambia su valor un paso por cada muesca.
-- **Desplazar**: con **Desplazamiento sin fin** (activado al principio), el
-  puntero pasa al otro lado del lienzo cuando el desplazamiento llega a un
-  borde.
-- **Archivos de máquina**: con **Reconocer objetos al abrir un archivo**
-  (desactivado al principio), un archivo de máquina se abre como puntadas
-  corridas, columnas de satén y rellenos, no como objetos de puntadas.
 
-## Colores de pantalla
-
-Los colores de la **Cuadrícula**, las **Guías**, el **Bastidor** y la
-**Selección** en el lienzo. Active **Color propio** para elegir un color;
-si no, se muestra el color del tema.
-
-## Densidad e hilo
+## Controles y precios
 
 - **Límite de densidad**: el número de capas de hilo que permiten el mapa
   de densidad y la información del diseño (5 al principio). La
@@ -89,13 +97,6 @@ si no, se muestra el color del tema.
   uno, y la **Moneda** (el texto delante del costo, por ejemplo $ o €). La
   información del diseño y la hoja de trabajo muestran entonces el costo
   del hilo. Un precio de 0 no da costo.
-
-## Calibración de pantalla
-
-Ponga una regla contra la pantalla. Cambie la **Escala** hasta que la
-línea mida 100 mm (4 in cuando las unidades son pulgadas), o escriba la
-longitud que mide en **Medido** y haga clic en **Aplicar**. Entonces **Zoom 100 %** muestra el tamaño real.
-**Restablecer** vuelve a poner el valor del sistema operativo.
 
 ## Versiones nuevas
 
@@ -116,10 +117,8 @@ El programa puede buscar una versión nueva al iniciar.
 
 ## Ajustes en otros lugares
 
-- Los tiempos de la máquina y los cortes DST: **Diseño > Ajustes de la
-  máquina**. Vea [Máquinas y bastidores](machines-and-hoops).
-- La colocación del bastidor y el inicio y fin automáticos: **Diseño >
-  Opciones de bastidor**.
-- Las opciones de formas: **Arte > Formas**.
+- Los tiempos de la máquina y los cortes DST: **Bastidor > Ajustes de la máquina**. Vea [Máquinas y bastidores](machines-and-hoops).
+- La colocación del bastidor y el inicio y fin automáticos: **Bastidor > Opciones de bastidor**.
+- Las opciones de formas: **Arte > Combinar formas**.
 - Los archivos de Producir diseño: la ventana Producir diseño. Vea
   [Archivos y salida](files-and-output).

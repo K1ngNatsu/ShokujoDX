@@ -507,9 +507,9 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
                 if ui
                     .add(egui::Button::new(star).frame(false))
                     .on_hover_text(if fav {
-                        tr("A favorite style (Design > Favorites, in all designs). Click: not a favorite.")
+                        tr("A favorite style (Hoop > Fabric and Styles, in all designs). Click: not a favorite.")
                     } else {
-                        tr("Make a favorite style: Design > Favorites applies it in all designs.")
+                        tr("Make a favorite style: Hoop > Fabric and Styles applies it in all designs.")
                     })
                     .named(if fav {
                         tr("Favorite style")
@@ -647,13 +647,12 @@ fn template_ask_window(ctx: &egui::Context, st: &mut AppState) {
         .iter()
         .any(|(p, _)| ask.rows.first().is_some_and(|(f, _)| f.sketch != p.sketch));
     crate::dock::docked(
-        egui::Window::new(tr("Template Parameters")).id(id),
+        crate::kit::Window::new(tr("Template Parameters")).id(id),
         ctx,
         id,
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .show(ctx, |ui| {
         ui.label(crate::i18n::fill(
@@ -677,7 +676,7 @@ fn template_ask_window(ctx: &egui::Context, st: &mut AppState) {
         if let Some(e) = &ask.error {
             ui.colored_label(ui.visuals().warn_fg_color, e);
         }
-        make = ui.button(tr("Make Design")).clicked();
+        make = crate::kit::main_button(ui, true, tr("Make Design")).clicked();
     });
     if make {
         st.make_from_template_ask();
@@ -701,13 +700,12 @@ fn fabric_window(ctx: &egui::Context, st: &mut AppState) {
         .filter(|o| matches!(o.kind, ObjectKind::Satin { .. } | ObjectKind::Fill { .. }))
         .count();
     crate::dock::docked(
-        egui::Window::new(tr("Fabric")).id(egui::Id::new("Fabric")),
+        crate::kit::Window::new(tr("Fabric")).id(egui::Id::new("Fabric")),
         ctx,
         egui::Id::new("Fabric"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .default_width(420.0)
     .show(ctx, |ui| {
@@ -769,10 +767,10 @@ fn fabric_window(ctx: &egui::Context, st: &mut AppState) {
         ));
         ui.separator();
         ui.horizontal(|ui| {
-            if ui.button(tr("Apply")).clicked() {
+            if crate::kit::main_button(ui, true, tr("Use This Fabric")).clicked() {
                 apply = true;
             }
-            if ui.button(tr("Cancel")).clicked() {
+            if crate::kit::button(ui, tr("Cancel")).clicked() {
                 st.fabric_dialog = None;
             }
         });
@@ -799,13 +797,12 @@ fn template_window(ctx: &egui::Context, st: &mut AppState) {
         TemplateDialog::Save { .. } => tr("Save as Template"),
     };
     crate::dock::docked(
-        egui::Window::new(title).id(egui::Id::new("Template")),
+        crate::kit::Window::new(title).id(egui::Id::new("Template")),
         ctx,
         egui::Id::new("Template"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .default_width(380.0)
     .show(ctx, |ui| match &mut dlg {
@@ -885,7 +882,7 @@ fn template_window(ctx: &egui::Context, st: &mut AppState) {
             }
             ui.horizontal(|ui| {
                 let ok = valid_name(name).is_some() && dir.is_some();
-                if ui.add_enabled(ok, egui::Button::new(tr("Save"))).clicked()
+                if crate::kit::main_button(ui, ok, tr("Save")).clicked()
                     && let Some(d) = &dir
                 {
                     match st.save_template(d, name, *objects) {
@@ -893,7 +890,7 @@ fn template_window(ctx: &egui::Context, st: &mut AppState) {
                         Err(e) => st.message = e,
                     }
                 }
-                if ui.button(tr("Cancel")).clicked() {
+                if crate::kit::button(ui, tr("Cancel")).clicked() {
                     close = true;
                 }
             });

@@ -185,10 +185,10 @@ impl Tool {
             Tool::PolySelect => tr("Poly Select"),
             Tool::LineSelect => tr("Line Select"),
             Tool::Line => tr("Line"),
-            Tool::Manual => tr("Manual"),
+            Tool::Manual => tr("Single Stitches"),
             Tool::Freehand => tr("Freehand"),
-            Tool::Shape => tr("Shape"),
-            Tool::ComplexFill => tr("Complex Fill"),
+            Tool::Shape => tr("Fill Shape"),
+            Tool::ComplexFill => tr("Fill with Holes"),
             Tool::FreeShape => tr("Free Shape"),
             Tool::Rectangle => tr("Rectangle"),
             Tool::RoundRect => tr("Round Rect"),
@@ -196,7 +196,7 @@ impl Tool {
             Tool::Star => tr("Star"),
             Tool::Column => tr("Column"),
             Tool::ColumnB => tr("Column Pairs"),
-            Tool::ColumnC => tr("Column C"),
+            Tool::ColumnC => tr("Fixed-Width Column"),
             Tool::Ring => tr("Ring"),
             Tool::Turning => tr("Turning"),
             Tool::Applique => tr("Appliqué"),
@@ -266,7 +266,9 @@ impl Tool {
                 "Appliqué: placement line, stop, tack-down, stop, cover satin. Click the outline, \
                  Enter; then holes, if any, each with Enter. Enter again: finish.",
             ),
-            Tool::Lettering => tr("Lettering: click where the text starts, then type the text and choose the font."),
+            Tool::Lettering => {
+                tr("Lettering: type the text. A click puts it on the canvas; a drag of a box also sets the height.")
+            }
             Tool::Knife => tr("Cut the selected objects along a line. Click two points."),
             Tool::AddHole => tr("Add a hole to the selected fill. Click its outline, Enter."),
             Tool::StitchAngle => tr(
@@ -383,7 +385,7 @@ impl Tool {
             (Tool::SmartFill, ..) => tr("Click inside an area that lines close all round."),
             (Tool::TrimSegment, ..) => tr("Click the part of a line that must go."),
             (Tool::Measure, ..) => tr("Drag to measure."),
-            (Tool::Lettering, ..) => tr("Click where the baseline of the first line starts."),
+            (Tool::Lettering, ..) => tr("Type the text. Click: move it there. Drag a box: letters as high as the box."),
             (Tool::Zoom, ..) => tr("Drag a box, or click to zoom in (Shift: out)."),
             (_, 0, _) => tr("Click the first point (left: corner, right: curve)."),
             (Tool::Shape | Tool::AddHole | Tool::PolySelect, 1 | 2, _) | (_, 1, _) => tr("Click the next point."),
@@ -509,6 +511,23 @@ impl Tool {
     /// after each object there.
     pub fn stays_on_touch(self) -> bool {
         self.makes_running() || self == Tool::SmartDraw
+    }
+
+    /// The tools whose objects are fills: the property bar shows the fill
+    /// settings of new objects for them.
+    pub fn makes_fill(self) -> bool {
+        matches!(
+            self,
+            Tool::Shape
+                | Tool::ComplexFill
+                | Tool::FreeShape
+                | Tool::Rectangle
+                | Tool::RoundRect
+                | Tool::Ellipse
+                | Tool::Star
+                | Tool::SmartFill
+                | Tool::ClickStitch
+        )
     }
 
     pub fn makes_satin(self) -> bool {
@@ -1259,7 +1278,7 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
     match st.tool {
         Tool::Measure => return crate::workspace::measure_input(response, st, map),
         Tool::Zoom => return crate::workspace::zoom_input(ui, response, st),
-        Tool::Lettering => return crate::lettering::tool_input(response, st, map),
+        Tool::Lettering => return crate::lettering::tool_input(ui, response, st, map),
         Tool::SmartFill | Tool::TrimSegment => return crate::drawing_aids::tool_input(response, st, map),
         Tool::CrossStitch | Tool::CrossErase | Tool::Backstitch => {
             return crate::cross::tool_input(ui, response, st, map);
@@ -1578,7 +1597,14 @@ pub fn draw_preview(painter: &egui::Painter, ui: &egui::Ui, st: &AppState, map: 
             paint(&kind, stroke);
         }
         let u = st.settings.units;
-        let label = format!("{} × {}", u.fmt(b.width()), u.fmt(b.height()));
+        let label = if st.tool == Tool::Lettering {
+            // The box of the letters: its height is their height.
+            let r = Rect::from_two_pos(map.to_screen(start), h);
+            painter.rect_stroke(r, 0.0, stroke, egui::StrokeKind::Middle);
+            crate::i18n::fill("Letters {} high", &[&u.fmt(b.height())])
+        } else {
+            format!("{} × {}", u.fmt(b.width()), u.fmt(b.height()))
+        };
         painter.text(
             h + Vec2::new(12.0, 12.0),
             egui::Align2::LEFT_TOP,

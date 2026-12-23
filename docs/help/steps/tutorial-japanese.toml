@@ -45,7 +45,7 @@ area = "windows"
 
 [[step]]
 item = ["Make the lettering", 6]
-button = "OK"
+button = "Add Lettering"
 expect = { objects = 1, kinds = ["Lettering"], warnings = 0 }
 
 # Look at the stitches.
@@ -55,6 +55,7 @@ command = "View > Show > Thread Look"
 
 [[step]]
 button = "Thread Look"
+expect = { on = "View > Show > Thread Look" }
 
 [[step]]
 test_only = true

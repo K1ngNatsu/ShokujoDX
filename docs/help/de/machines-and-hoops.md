@@ -8,7 +8,7 @@ keywords: maschine, topaz, husqvarna, brother, tajima, mehrnadel, nadeln, nadel,
 
 ## Die Maschine
 
-Die Liste **Maschine** (Design > Maschine und Rahmen) legt die Maschine
+Die Liste **Maschine** (Rahmen > Maschine und Rahmen) legt die Maschine
 des Designs fest. Die Maschine legt fest:
 
 - das Dateiformat von Exportieren und Auf USB senden (zum Beispiel VP3 für
@@ -36,7 +36,7 @@ Maschine zeigt ihre Dateiformate, ihren größten Rahmen und ihre Nadeln:
 Vergleichen Sie sie mit dem Handbuch Ihrer Maschine. Beim ersten Start
 wählen Sie zuerst die Marke, dann das Modell.
 
-**Maschineneinstellungen** (Design > Maschine und Rahmen) hat:
+**Maschineneinstellungen** (Rahmen > Maschine und Rahmen) hat:
 
 - **Tempo** (Stiche pro Minute) und die Zeit eines **Farbwechsels**, eines
   **Fadenschnitts** und eines **Stopps**. Die Designinfo und das
@@ -65,14 +65,14 @@ Wenn Ihre Maschine nicht in der Liste ist, benutzen Sie eine
 **allgemeine** Maschine für ihr Dateiformat (PES, JEF, VP3, EXP oder DST),
 oder fügen Sie Ihre eigene Maschine hinzu:
 
-1. Klicken Sie auf **Design > Meine Maschinen** und dann auf **Meine
+1. Klicken Sie auf **Rahmen > Meine Maschinen** und dann auf **Meine
    Maschine hinzufügen…** (der erste Start hat diese Schaltfläche auch).
 2. Geben Sie den Namen und die Marke ein. Wählen Sie die
    **Dateiformate**, die die Maschine liest, und das **Format für neue
    Dateien**.
 3. Stellen Sie die **Nadeln**, das **Tempo** und den **längsten Stich**
    ein, und wählen Sie die Rahmen. Ein Rahmen, der nicht in der Liste ist:
-   Fügen Sie ihn zuerst unter **Design > Meine Rahmen** hinzu.
+   Fügen Sie ihn zuerst unter **Rahmen > Meine Rahmen** hinzu.
 4. Klicken Sie auf **Speichern**. Die Maschine ist jetzt in der Liste
    **Maschine**.
 
@@ -80,7 +80,7 @@ oder fügen Sie Ihre eigene Maschine hinzu:
 benutzt) in eine Datei. **Importieren…** fügt die Maschinen einer solchen
 Datei hinzu, zum Beispiel von einer Freundin mit derselben Maschine.
 
-**Maschine aus der Bibliothek kopieren…** (Design > Meine Maschinen)
+**Maschine aus der Bibliothek kopieren…** (Rahmen > Meine Maschinen)
 beginnt Ihre eigene Maschine mit einer Maschine der Bibliothek: ihre
 Formate, Rahmen, Nadeln und ihr Tempo. Ändern Sie, was an Ihrer Maschine
 anders ist, und klicken Sie dann auf **Speichern**.
@@ -88,7 +88,7 @@ anders ist, und klicken Sie dann auf **Speichern**.
 ## Nadeln einer Mehrnadelmaschine
 
 Eine Mehrnadelmaschine hat auf jeder Nadel ein Garn und geht von selbst zur
-Nadel der nächsten Farbe. **Nadeln** (Design > Maschine und Rahmen) zeigt:
+Nadel der nächsten Farbe. **Nadeln** (Rahmen > Maschine und Rahmen) zeigt:
 
 - **Nadeln der Maschine**: die Zahl der Nadeln. Das Profil der
   Maschine legt sie fest; ändern Sie sie, wenn Ihre Maschine eine andere
@@ -156,7 +156,7 @@ Rahmenbreite geht an der Maschine von links nach rechts.
 
 ## Meine Rahmen
 
-**Design > Meine Rahmen** listet die Rahmen auf. Markieren Sie **Habe ich**
+**Rahmen > Meine Rahmen** listet die Rahmen auf. Markieren Sie **Habe ich**
 für die Rahmen, die Sie haben: Automatischer Rahmen und die Rahmenliste
 benutzen sie zuerst.
 
@@ -169,7 +169,7 @@ stickbare Feld, nicht der Rahmen selbst. Ein Mehrpositionsrahmen hat
 
 ## Rahmenoptionen
 
-**Design > Rahmenoptionen** hat:
+**Rahmen > Rahmenoptionen** hat:
 
 - **Platzierung**: **Manuell** (der Rahmen bleibt, wo Sie ihn hinsetzen)
   oder **Automatisch zentrieren** (die Rahmenmitte folgt der Mitte des
@@ -184,7 +184,7 @@ stickbare Feld, nicht der Rahmen selbst. Ein Mehrpositionsrahmen hat
 
 ## Die Rahmenschablone
 
-**Design > Rahmenschablone** speichert das Rahmenfeld in voller Größe als
+**Rahmen > Rahmenschablone** speichert das Rahmenfeld in voller Größe als
 PDF, mit den Mittellinien und dem Design. Drucken Sie es mit 100 % und
 legen Sie es auf den Stoff, um das Design an die richtige Stelle zu
 setzen. Ein großer Rahmen wird auf mehr Blätter gedruckt.

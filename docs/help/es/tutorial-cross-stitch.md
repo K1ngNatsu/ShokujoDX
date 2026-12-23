@@ -21,9 +21,9 @@ imagen: un círculo azul marino con una estrella amarilla.
 
 ## La tela
 
-1. Haga clic en **Diseño > Tela y estilos > Tela**.
+1. Haga clic en **Bastidor > Tela y estilos > Tela**.
 2. En la lista **Tela**, seleccione **Tela Aída (punto de cruz)** y haga
-   clic en **Aplicar**. La vista 3D muestra la trama de la tela Aida, con
+   clic en **Usar esta tela**. La vista 3D muestra la trama de la tela Aida, con
    sus agujeros.
 
 ## Imagen a punto de cruz

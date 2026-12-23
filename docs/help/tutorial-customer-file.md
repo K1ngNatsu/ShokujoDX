@@ -43,12 +43,12 @@ black.
 
 3. Look at the list. A part that the program does not recognize stays
    stitches. Clear a part to keep its stitches as they are.
-4. Click **Accept**. The objects replace the stitch objects, in one undo
+4. Click **Make Objects**. The objects replace the stitch objects, in one undo
    step. The status line says what the program made: 3 objects, each
    with a stitch type.
 
 If the customer also sent the artwork (SVG, PDF, AI, EPS, EMF or WMF),
-click **Outlines…** before **Accept**: the objects get the shapes of the
+click **Outlines…** before **Make Objects**: the objects get the shapes of the
 artwork, which are more exact than the shapes from the stitches.
 
 ## Change the size
@@ -63,7 +63,7 @@ artwork, which are more exact than the shapes from the stitches.
 
 ## Write the file again
 
-Click **Design > Output > Export**, then **Export…**, and select the
+Click **Output > Machine File > Export**, then **Export…**, and select the
 format of the machine of the customer. Also save the project (**Save**):
 it keeps the objects, so you can change the design again later.
 

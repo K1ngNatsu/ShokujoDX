@@ -93,8 +93,7 @@ vor:
 **Ansicht > Dichtekarte** färbt die Stiche nach den Garnlagen: rot, wo
 übereinanderliegende Objekte mehr Lagen als die Grenze aufbauen
 (**Optionen > Dichtegrenze**, am Anfang 5 Lagen). Die Designinfo listet
-diese Stellen auf. Entfernen Sie verdeckte Teile mit **Grafik > Formen >
-Abflachen**, oder machen Sie die Dichte offener.
+diese Stellen auf. Entfernen Sie verdeckte Teile mit **Grafik > Formen kombinieren > Abflachen**, oder machen Sie die Dichte offener.
 
 ## Die Garnansicht
 
@@ -192,8 +191,7 @@ liest, der erste Schritt, um Objekte daraus zu machen.
 
 ## Eine Maschinendatei reparieren
 
-Eine Maschinendatei öffnet sich als Stichobjekte. **Bearbeiten >
-Maschinenfunktionen > Stiche reparieren…** prüft sie und repariert die
+Eine Maschinendatei öffnet sich als Stichobjekte. **Stiche > Stiche bereinigen > Stiche reparieren** prüft sie und repariert die
 Fehler, die es reparieren kann:
 
 - **Farbblöcke desselben Garns verbinden**: Der Farbwechsel zum selben
@@ -215,7 +213,7 @@ zeigt, wo sie sind. Auf der Befehlszeile machen `emb-cli check` und
 
 ## Das Produkt
 
-**Design > Produkt** zeigt das Design in seiner echten Größe auf einem
+**Ausgabe > Produkt** zeigt das Design in seiner echten Größe auf einem
 T-Shirt (kurz- oder langarm), Polo, Sweatshirt, Kapuzenpullover, einer
 Kappe, Mütze, Schürze, Tasche, einem Handtuch oder Kissen, oder auf einem Bild Ihres eigenen Produkts (**Mein Bild…**, in
 seiner echten Breite). Legen Sie die **Farbe** fest und wohin das Design
@@ -257,7 +255,7 @@ seiner Maske und seinen Stellen; wählen Sie es wieder in **Meine
 Produkte**. **Exportieren…** und **Importieren…** bringen ein Produkt auf
 einen anderen Computer.
 
-**Design > Drehteller** zeigt ein gezeichnetes Produkt mit seinen
+**Ausgabe > Drehteller** zeigt ein gezeichnetes Produkt mit seinen
 Designs von mehr Seiten: Es dreht sich in Schritten von 15°. Verwenden
 Sie die Pfeile oder den Schieberegler, ziehen Sie das Bild, oder klicken
 Sie auf **Abspielen**. Das Programm erstellt die 24 Ansichten nach jeder
@@ -270,7 +268,7 @@ Ein Foto eines Produkts kann sich nicht drehen.
 
 ## Wiederholungen
 
-**Design > Wiederholungen** zeigt das Design noch einmal in **Säulen**
+**Rahmen > Wiederholungen** zeigt das Design noch einmal in **Säulen**
 und **Reihen**, um die Verbindung einer Bordüre zu prüfen, die weitergeht
 (ein Endlosdesign), oder von Designs, die sich überlappen.
 
@@ -287,5 +285,5 @@ und **Reihen**, um die Verbindung einer Bordüre zu prüfen, die weitergeht
 
 ## Druckvorschau
 
-**Design > Druckvorschau** zeigt das Produktions-Arbeitsblatt und das
+**Ausgabe > Druckvorschau** zeigt das Produktions-Arbeitsblatt und das
 Freigabeblatt. Siehe [Dateien und Ausgabe](files-and-output).

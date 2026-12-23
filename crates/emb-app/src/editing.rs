@@ -348,13 +348,12 @@ pub fn paste_special_window(ctx: &egui::Context, st: &mut AppState) {
     let (mut ok, mut cancel) = (false, false);
     let has_cursor = st.cursor.is_some();
     crate::dock::docked(
-        egui::Window::new(tr("Paste Special")).id(egui::Id::new("Paste Special")),
+        crate::kit::Window::new(tr("Paste Special")).id(egui::Id::new("Paste Special")),
         ctx,
         egui::Id::new("Paste Special"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .show(ctx, |ui| {
         ui.label(tr("Put the copies:"));
@@ -365,8 +364,8 @@ pub fn paste_special_window(ctx: &egui::Context, st: &mut AppState) {
         ui.separator();
         ui.horizontal(|ui| {
             let can = st.clipboard.is_some() && (has_cursor || !w.how.place.needs_cursor());
-            ok = ui.add_enabled(can, egui::Button::new(tr("Paste"))).clicked();
-            cancel = ui.button(tr("Cancel")).clicked();
+            ok = crate::kit::main_button(ui, can, tr("Paste")).clicked();
+            cancel = crate::kit::button(ui, tr("Cancel")).clicked();
         });
     });
     st.paste_special = (open && !ok && !cancel).then_some(w);

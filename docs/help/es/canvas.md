@@ -63,10 +63,15 @@ la parte trasera de la máquina.
 ## Mover y cambiar la selección
 
 - Arrastre la selección para moverla. Los tiradores de las esquinas la
-  escalan; el tirador redondo la gira. Al escalar, el centro se queda en
-  su sitio (la pequeña cruz); **Propiedades del objeto > Posición y
-  tamaño > Escalar desde** define otro punto. **Alt** mientras arrastra un
-  tirador: desde el lado opuesto.
+  escalan; el tirador redondo la gira. Al escalar, el centro se queda en su
+  sitio (la pequeña cruz); **Propiedades del objeto > Posición y tamaño >
+  Escalar desde** define otro punto. **Alt** mientras arrastra un tirador:
+  desde el lado opuesto.
+- Escriba la posición (**X**, **Y**) y el tamaño (**W**, **H**) en la barra
+  bajo la cinta. El candado conserva las proporciones.
+- Haga doble clic en un relleno, un satén o una línea para cambiar sus nodos
+  (la herramienta Remodelar); **Esc** vuelve atrás. Haga doble clic en unas
+  letras para cambiar el texto.
 - Las teclas de flecha mueven un poco la selección. **Mayús** y una tecla
   de flecha la mueven más. Opciones define las distancias.
 - **Propiedades del objeto > Posición y tamaño** define el lugar, el ancho
@@ -149,15 +154,15 @@ lienzo, como en los programas de CAD:
 
 ## El espacio de trabajo
 
-- **Secuencia** es una columna a la izquierda del lienzo, y
-  **Propiedades del objeto** una columna a su derecha. Los otros paneles
-  son iconos en las barras estrechas de los bordes izquierdo y derecho de
-  la ventana. Haga clic en un icono para abrir su panel sobre el lienzo;
-  haga clic otra vez en el icono, o en el lienzo, para cerrarlo. La
-  chincheta de la parte de arriba del panel lo deja abierto como una
-  pestaña de la columna de su lado, y la × de esa pestaña lo devuelve a su
-  barra. Arrastre el borde interior de un panel abierto para hacerlo más
-  ancho.
+- **Secuencia** es una columna a la izquierda del lienzo, y **Propiedades
+  del objeto** una columna a su derecha. Los otros paneles son iconos en las
+  barras estrechas de los bordes izquierdo y derecho de la ventana. Haga
+  clic en un icono para abrir su panel sobre el lienzo; haga clic otra vez
+  en el icono, o en el lienzo, para cerrarlo. La chincheta de la parte de
+  arriba del panel lo deja abierto como una pestaña de la columna de su
+  lado, y la × de esa pestaña lo devuelve a su barra. Arrastre el borde
+  interior de un panel abierto para hacerlo más ancho. Un clic derecho en
+  una barra oculta o muestra los nombres bajo los iconos.
 - **Ver > Paneles** abre y cierra cada panel: Propiedades del objeto,
   Estilos, Información del diseño, Cliparts, Secuencia, Hilos, Lista de
   puntadas, Exportaciones y Biblioteca. **Restablecer los paneles** (allí

@@ -22,8 +22,10 @@ keywords: color, hilo, carta, marca, madeira, isacord, sulky, combinación de co
   de grosor 40: para otro grosor, una nota le indica el espaciado que
   debe usar.
 - Para dar otro hilo a un objeto, seleccione el objeto y haga clic en el
-  hilo. O haga clic derecho en el objeto y use **Hilo**. Propiedades del
-  objeto también tiene el hilo.
+  hilo. O haga clic en el color en Propiedades del objeto o en el panel
+  Secuencia: se abre un cuadro con los hilos del diseño, una búsqueda en su
+  carta de hilos y un color libre. El **+** después de los hilos abre el
+  mismo cuadro para añadir un hilo.
 - **Añadir hilo** añade un hilo.
 - **Quitar sin usar** quita los hilos que ningún objeto usa.
 - **Rotar colores**: cada hilo usado toma el color del siguiente. Repítalo
@@ -73,7 +75,7 @@ Exportar y Producir diseño escriben la combinación actual.
 **Color > Color de la tela** define el **Fondo**: el color de la tela
 dentro del bastidor. El lienzo, el aspecto del hilo y las imágenes
 muestran la tela en ese color. **Sin fondo** lo quita. El aspecto del hilo
-en 3D muestra la superficie de la tela del diseño (Diseño > Tela) en ese
+en 3D muestra la superficie de la tela del diseño (Bastidor > Tela) en ese
 color. **Segundo color** (en el panel Hilos, bajo **Fondo**) da a la tela
 dos colores: los hilos claros de un denim, o la segunda fibra de una tela
 jaspeada. **Ninguno** le devuelve un solo color. **Ver > Tela** también
@@ -92,7 +94,7 @@ en uno para usarlo en el hilo actual; Ctrl+clic lo añade como hilo nuevo.
 La **Información del diseño** muestra el hilo superior de cada color y el
 hilo de bobina del diseño. La hoja de trabajo también los muestra. Los
 números son una estimación a partir de las puntadas y del grosor de la
-tela del diseño (Diseño > Tela). La tensión, el hilo y la tela los
+tela del diseño (Bastidor > Tela). La tensión, el hilo y la tela los
 cambian.
 
 Para ver el coste del hilo, defina en **Opciones** la longitud y el precio

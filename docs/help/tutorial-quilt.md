@@ -21,9 +21,9 @@ fill) and a red wave line under it: the pattern of the quilt block.
 
 ## The fabric
 
-1. Click **Design > Fabric and Styles > Fabric**.
+1. Click **Hoop > Fabric and Styles > Fabric**.
 2. In the **Fabric** list, select **Quilt (top, batting and backing)**,
-   and click **Apply**. The layers of a quilt are thick and soft: the
+   and click **Use This Fabric**. The layers of a quilt are thick and soft: the
    program uses long stitches for the quilting lines, and the 3D view
    shows the batting rise between them.
 
@@ -37,7 +37,7 @@ line with no trims.
    opens on **Echo**.
 3. Set **Distance** to 3 mm (from the heart to the first line), **Spacing**
    to 5 mm (between the lines) and **Lines** to 3.
-4. Click **Add echo lines**.
+4. Click **Add Echo Lines**.
 
 ![The Quilting window](quilt-window)
 
@@ -49,7 +49,7 @@ wanders and does not cross itself. The shapes stand up from it.
 1. Click the heart to select it again.
 2. Click **Background** in the window. Keep the pattern **Stipple**.
 3. Set **Gap** to 16 mm: the stipple starts outside the echo lines.
-4. Click **Add background**.
+4. Click **Add Background**.
 
 ## A quilt block
 
@@ -60,7 +60,7 @@ meet.
 1. Click the wave line to select it.
 2. Click **Quilt block** in the window.
 3. Set **Width** to 110 mm and **Height** to 50 mm.
-4. Click **Make quilt block**. The wave repeats over the block, with a
+4. Click **Make Quilt Block**. The wave repeats over the block, with a
    line round it.
 5. Close the window. Click **View > Show > Thread Look**, and select
    **Thread Look** in its menu.

@@ -8,7 +8,7 @@ keywords: máquina, topaz, husqvarna, brother, tajima, varias agujas, agujas, ag
 
 ## La máquina
 
-La lista **Máquina** (Diseño > Máquina y bastidor) define la máquina del
+La lista **Máquina** (Bastidor > Máquina y bastidor) define la máquina del
 diseño. La máquina define:
 
 - el formato de archivo de Exportar y Enviar a USB (por ejemplo VP3 para la
@@ -35,7 +35,7 @@ da sus formatos de archivo, su bastidor más grande y sus agujas:
 compárelos con el manual de su máquina. El primer inicio pregunta
 primero por la marca y después por el modelo.
 
-**Ajustes de la máquina** (Diseño > Máquina y bastidor) tiene:
+**Ajustes de la máquina** (Bastidor > Máquina y bastidor) tiene:
 
 - **Velocidad** (puntadas por minuto), y el tiempo de un **Cambio de
   color**, un **Corte** y una **Parada**. La información del diseño y la
@@ -63,20 +63,20 @@ bastidor al revés.
 Cuando su máquina no está en la lista, use una máquina **genérica** de su
 formato de archivo (PES, JEF, VP3, EXP o DST), o añada su propia máquina:
 
-1. Haga clic en **Diseño > Mis máquinas** y después en **Añadir mi
+1. Haga clic en **Bastidor > Mis máquinas** y después en **Añadir mi
    máquina…** (el primer inicio también tiene este botón).
 2. Escriba el nombre y la marca. Seleccione los **Formatos de archivo**
    que lee la máquina y el **Formato para archivos nuevos**.
 3. Ajuste las **Agujas**, la **Velocidad** y la **Puntada más larga**, y
    seleccione los bastidores. Un bastidor que no está en la lista:
-   añádalo primero en **Diseño > Mis bastidores**.
+   añádalo primero en **Bastidor > Mis bastidores**.
 4. Haga clic en **Guardar**. La máquina ya está en la lista **Máquina**.
 
 **Exportar…** escribe la máquina (con sus propios bastidores que usa) en
 un archivo. **Importar…** añade las máquinas de un archivo así, por
 ejemplo de una amiga con la misma máquina.
 
-**Copiar una máquina de la biblioteca…** (Diseño > Mis máquinas) empieza
+**Copiar una máquina de la biblioteca…** (Bastidor > Mis máquinas) empieza
 su propia máquina con una máquina de la biblioteca: sus formatos,
 bastidores, agujas y velocidad. Cambie lo que sea diferente en su
 máquina y haga clic en **Guardar**.
@@ -84,7 +84,7 @@ máquina y haga clic en **Guardar**.
 ## Agujas de una máquina de varias agujas
 
 Una máquina de varias agujas tiene un hilo en cada aguja y va sola a la
-aguja del color siguiente. **Agujas** (Diseño > Máquina y bastidor)
+aguja del color siguiente. **Agujas** (Bastidor > Máquina y bastidor)
 muestra:
 
 - **Agujas de la máquina**: el número de agujas. Lo define el perfil
@@ -150,7 +150,7 @@ del bastidor va de izquierda a derecha en la máquina.
 
 ## Mis bastidores
 
-**Diseño > Mis bastidores** lista los bastidores. Marque **Lo tengo** en
+**Bastidor > Mis bastidores** lista los bastidores. Marque **Lo tengo** en
 los bastidores que tiene: Bastidor automático y la lista de bastidores los
 usan primero.
 
@@ -163,7 +163,7 @@ bastidor. **Editar** y **Eliminar** cambian sus bastidores.
 
 ## Opciones de bastidor
 
-**Diseño > Opciones de bastidor** tiene:
+**Bastidor > Opciones de bastidor** tiene:
 
 - **Colocación**: **Manual** (el bastidor se queda donde usted lo pone) o
   **Centrado automático** (el centro del bastidor sigue el centro del
@@ -178,7 +178,7 @@ bastidor. **Editar** y **Eliminar** cambian sus bastidores.
 
 ## La plantilla del bastidor
 
-**Diseño > Plantilla del bastidor** guarda el campo del bastidor a tamaño
+**Bastidor > Plantilla del bastidor** guarda el campo del bastidor a tamaño
 real como PDF, con las líneas de centro y el diseño. Imprímala al 100 % y
 póngala sobre la tela, para poner el diseño en el lugar correcto. Un
 bastidor grande se imprime en más hojas.

@@ -31,7 +31,9 @@ pub struct ArtworkWindows {
     pub gap_y_mm: f64,
     pub wreath_count: u32,
     pub radius_mm: f64,
-    pub trace: bool,
+    /// The space between the objects and a plain border.
+    pub border_gap_mm: f64,
+    pub border_corners: Join,
     pub trace_border_mm: f64,
     pub trace_gap_mm: f64,
     pub trace_stitch: TraceStitch,
@@ -56,7 +58,8 @@ impl Default for ArtworkWindows {
             gap_y_mm: 5.0,
             wreath_count: 6,
             radius_mm: 30.0,
-            trace: false,
+            border_gap_mm: 1.0,
+            border_corners: Join::Round,
             trace_border_mm: 3.0,
             trace_gap_mm: 0.0,
             trace_stitch: TraceStitch::default(),
@@ -69,7 +72,7 @@ impl Default for ArtworkWindows {
 
 pub(crate) fn number(ui: &mut egui::Ui, label: &str, help: &str, v: &mut f64, range: std::ops::RangeInclusive<f64>) {
     ui.horizontal(|ui| {
-        ui.label(label).on_hover_text(help);
+        crate::kit::field(ui, label).on_hover_text(help);
         ui.add(
             crate::workspace::drag(v)
                 .range(range)
@@ -83,7 +86,7 @@ pub(crate) fn number(ui: &mut egui::Ui, label: &str, help: &str, v: &mut f64, ra
 
 pub(crate) fn count(ui: &mut egui::Ui, label: &str, v: &mut u32, range: std::ops::RangeInclusive<u32>) {
     ui.horizontal(|ui| {
-        ui.label(label);
+        crate::kit::field(ui, label);
         ui.add(crate::workspace::drag(v).range(range).clamp_existing_to_range(false));
     });
 }
@@ -92,10 +95,9 @@ pub(crate) fn count(ui: &mut egui::Ui, label: &str, v: &mut u32, range: std::ops
 /// in the help text).
 fn place_ui(ui: &mut egui::Ui, place: &mut BorderPlace, help: &str) {
     ui.horizontal(|ui| {
-        ui.label(tr("Border position")).on_hover_text(help);
-        for p in BorderPlace::ALL {
-            ui.selectable_value(place, p, tr(p.name())).on_hover_text(help);
-        }
+        crate::kit::field(ui, tr("Border position")).on_hover_text(help);
+        let all = BorderPlace::ALL.map(|p| (p, tr(p.name()), help));
+        crate::kit::choice(ui, place, &all);
     });
 }
 
@@ -103,7 +105,6 @@ fn place_ui(ui: &mut egui::Ui, place: &mut BorderPlace, help: &str) {
 pub fn windows(ctx: &egui::Context, st: &mut AppState) {
     offsets_window(ctx, st);
     arrangements_window(ctx, st);
-    trace_window(ctx, st);
 }
 
 /// What the Border trace window does for the selection.
@@ -113,31 +114,27 @@ enum TraceAction {
     Remove(u32),
 }
 
-fn trace_window(ctx: &egui::Context, st: &mut AppState) {
-    let mut open = st.artwork.trace;
+/// The linked border of the Border window: a trace of the selection.
+pub(crate) fn linked_border_ui(ui: &mut egui::Ui, st: &mut AppState) {
     let mut action = None;
     let existing = st.selected_trace();
-    crate::dock::docked(egui::Window::new(tr("Border Trace")).id(egui::Id::new("Border Trace")), ctx, egui::Id::new("Border Trace"), st.canvas_rect)
-        .open(&mut open)
-        .resizable(false)
-        .show(ctx, |ui| {
-            ui.weak(
-                tr("A border round the selected objects, a gap round them, or both, cut out of the objects \
-                 under them. In the gap the fabric shows."),
-            );
-            let d = st.doc.design();
-            // The values of a trace of the selection, else the window values.
-            let mut spec = existing.map_or_else(|| st.trace_spec(), |(_, s)| s);
-            number(
-                ui,
-                tr("Border width"),
-                tr("The width of the border. 0: no border."),
-                &mut spec.border_mm,
-                0.0..=20.0,
-            );
-            if spec.border_mm > 0.0 {
-                ui.horizontal(|ui| {
-                    ui.label(tr("Stitch"));
+    ui.weak(tr(
+        "A border round the selected objects, a gap round them, or both, cut out of the objects \
+                 under them. In the gap the fabric shows.",
+    ));
+    let d = st.doc.design();
+    // The values of a trace of the selection, else the window values.
+    let mut spec = existing.map_or_else(|| st.trace_spec(), |(_, s)| s);
+    number(
+        ui,
+        tr("Border width"),
+        tr("The width of the border. 0: no border."),
+        &mut spec.border_mm,
+        0.0..=20.0,
+    );
+    if spec.border_mm > 0.0 {
+        ui.horizontal(|ui| {
+                    crate::kit::field(ui, tr("Stitch"));
                     egui::ComboBox::from_id_salt("trace_stitch")
                         .selected_text(tr(spec.stitch.name()))
                         .show_ui(ui, |ui| {
@@ -150,71 +147,79 @@ fn trace_window(ctx: &egui::Context, st: &mut AppState) {
                             }
                         });
                 });
-                ui.horizontal(|ui| {
-                    ui.label(tr("Thread"));
-                    let name = d.thread(spec.thread).map_or("—".to_string(), |t| t.name.clone());
-                    egui::ComboBox::from_id_salt("trace_thread")
-                        .selected_text(name)
-                        .show_ui(ui, |ui| {
-                            for t in &d.threads {
-                                ui.selectable_value(&mut spec.thread, t.id, &t.name);
-                            }
-                        });
+        ui.horizontal(|ui| {
+            crate::kit::field(ui, tr("Thread"));
+            let name = d.thread(spec.thread).map_or("—".to_string(), |t| t.name.clone());
+            egui::ComboBox::from_id_salt("trace_thread")
+                .selected_text(name)
+                .show_ui(ui, |ui| {
+                    for t in &d.threads {
+                        ui.selectable_value(&mut spec.thread, t.id, &t.name);
+                    }
                 });
-                place_ui(
-                    ui,
-                    &mut spec.place,
-                    tr("Where the border sits on the edge of the objects. Outside: it goes round the objects and \
-                     covers only a little of their edge. Centered: its middle is on the edge. Inside: it covers \
-                     the edge of the objects, and the design does not get larger."),
-                );
-                ui.horizontal(|ui| {
-                    ui.label(tr("Sew Order"));
-                    ui.selectable_value(&mut spec.order, TraceOrder::FillThenBorder, tr("Objects, then border"));
-                    ui.selectable_value(&mut spec.order, TraceOrder::BorderThenFill, tr("Border, then objects"));
-                });
-            }
-            number(
-                ui,
-                tr("Gap width"),
-                tr("The width of the gap round the border (or round the objects with no border), where the \
-                 fabric shows. 0: no gap."),
-                &mut spec.gap_mm,
-                0.0..=20.0,
-            );
-            ui.weak(tr("The trace stays linked: it is made again when its objects move or change shape."));
-            ui.separator();
-            match existing {
-                // A trace of the selection changes as the values change.
-                Some((id, old)) => {
-                    if spec != old {
-                        action = Some(TraceAction::Change(id, spec));
-                    }
-                    if ui
-                        .button(tr("Remove border trace"))
-                        .on_hover_text(tr("Remove the border; the cut objects come back."))
-                        .clicked()
-                    {
-                        action = Some(TraceAction::Remove(id));
-                    }
-                }
-                None => {
-                    st.artwork.trace_border_mm = spec.border_mm;
-                    st.artwork.trace_gap_mm = spec.gap_mm;
-                    st.artwork.trace_stitch = spec.stitch;
-                    st.artwork.trace_order = spec.order;
-                    st.artwork.trace_place = spec.place;
-                    st.artwork.trace_thread = Some(spec.thread);
-                    let ok = ui
-                        .add_enabled(!st.selection.is_empty(), egui::Button::new(tr("Add border trace")))
-                        .clicked();
-                    if ok {
-                        action = Some(TraceAction::Add(spec));
-                    }
-                }
-            }
         });
-    st.artwork.trace = open;
+        place_ui(
+            ui,
+            &mut spec.place,
+            tr(
+                "Where the border sits on the edge of the objects. Outside: it goes round the objects and \
+                     covers only a little of their edge. Centered: its middle is on the edge. Inside: it covers \
+                     the edge of the objects, and the design does not get larger.",
+            ),
+        );
+        ui.horizontal(|ui| {
+            crate::kit::field(ui, tr("Sew order"));
+            crate::kit::choice(
+                ui,
+                &mut spec.order,
+                &[
+                    (TraceOrder::FillThenBorder, tr("Objects, then border"), ""),
+                    (TraceOrder::BorderThenFill, tr("Border, then objects"), ""),
+                ],
+            );
+        });
+    }
+    number(
+        ui,
+        tr("Gap width"),
+        tr(
+            "The width of the gap round the border (or round the objects with no border), where the \
+                 fabric shows. 0: no gap.",
+        ),
+        &mut spec.gap_mm,
+        0.0..=20.0,
+    );
+    ui.weak(tr(
+        "The trace stays linked: it is made again when its objects move or change shape.",
+    ));
+    ui.separator();
+    match existing {
+        // A trace of the selection changes as the values change.
+        Some((id, old)) => {
+            if spec != old {
+                action = Some(TraceAction::Change(id, spec));
+            }
+            if ui
+                .button(tr("Remove Border"))
+                .on_hover_text(tr("Remove the border; the cut objects come back."))
+                .clicked()
+            {
+                action = Some(TraceAction::Remove(id));
+            }
+        }
+        None => {
+            st.artwork.trace_border_mm = spec.border_mm;
+            st.artwork.trace_gap_mm = spec.gap_mm;
+            st.artwork.trace_stitch = spec.stitch;
+            st.artwork.trace_order = spec.order;
+            st.artwork.trace_place = spec.place;
+            st.artwork.trace_thread = Some(spec.thread);
+            let ok = crate::kit::main_button(ui, !st.selection.is_empty(), tr("Add Border")).clicked();
+            if ok {
+                action = Some(TraceAction::Add(spec));
+            }
+        }
+    }
     match action {
         Some(TraceAction::Add(spec)) => st.add_border_trace(spec),
         Some(TraceAction::Change(id, spec)) => st.change_border_trace(id, spec),
@@ -223,11 +228,59 @@ fn trace_window(ctx: &egui::Context, st: &mut AppState) {
     }
 }
 
+fn corners_ui(ui: &mut egui::Ui, corners: &mut Join) {
+    ui.horizontal(|ui| {
+        crate::kit::field(ui, tr("Corners"));
+        crate::kit::choice(
+            ui,
+            corners,
+            &[
+                (Join::Round, tr("Round"), ""),
+                (Join::Miter, tr("Sharp"), ""),
+                (Join::Bevel, tr("Cut"), ""),
+            ],
+        );
+    });
+}
+
+/// The plain satin border of the Border window.
+pub(crate) fn plain_border_ui(ui: &mut egui::Ui, st: &mut AppState) {
+    let w = &mut st.artwork;
+    number(
+        ui,
+        tr("Border width"),
+        tr("The width of the satin border."),
+        &mut w.border_mm,
+        0.5..=12.0,
+    );
+    number(
+        ui,
+        tr("Space round the objects"),
+        tr("The distance of the border from the objects. 0: on their edge."),
+        &mut w.border_gap_mm,
+        0.0..=50.0,
+    );
+    place_ui(
+        ui,
+        &mut w.border_place,
+        tr(
+            "Where the border sits on the outline. Outside: away from the middle of the objects, so a \
+             border at distance 0 does not cover them. Centered: its middle is on the outline. Inside: \
+             toward the middle of the objects.",
+        ),
+    );
+    corners_ui(ui, &mut w.border_corners);
+    ui.separator();
+    if crate::kit::main_button(ui, !st.selection.is_empty(), tr("Add Border")).clicked() {
+        st.add_plain_border();
+    }
+}
+
 fn offsets_window(ctx: &egui::Context, st: &mut AppState) {
     let mut open = st.artwork.offsets;
     let mut apply = false;
     crate::dock::docked(
-        egui::Window::new(tr("Offsets")).id(egui::Id::new("Offsets")),
+        crate::kit::Window::new(tr("Offsets")).id(egui::Id::new("Offsets")),
         ctx,
         egui::Id::new("Offsets"),
         st.canvas_rect,
@@ -242,8 +295,11 @@ fn offsets_window(ctx: &egui::Context, st: &mut AppState) {
         let mut outside = w.spec.distance_mm >= 0.0;
         let mut dist = w.spec.distance_mm.abs();
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut outside, true, tr("Outside"));
-            ui.selectable_value(&mut outside, false, tr("Inside"));
+            crate::kit::choice(
+                ui,
+                &mut outside,
+                &[(true, tr("Outside"), ""), (false, tr("Inside"), "")],
+            );
         });
         number(
             ui,
@@ -263,57 +319,20 @@ fn offsets_window(ctx: &egui::Context, st: &mut AppState) {
                 0.1..=50.0,
             );
         }
+        corners_ui(ui, &mut w.spec.corners);
         ui.horizontal(|ui| {
-            ui.label(tr("Corners"));
-            for (j, name) in [
-                (Join::Round, tr("Round")),
-                (Join::Miter, tr("Sharp")),
-                (Join::Bevel, tr("Cut")),
-            ] {
-                ui.selectable_value(&mut w.spec.corners, j, name);
-            }
-        });
-        ui.horizontal(|ui| {
-            ui.label(tr("Make"));
-            let border = OffsetMake::Border {
-                width_mm: w.border_mm,
-                place: w.border_place,
-            };
-            for (m, name) in [
-                (OffsetMake::Line, tr("Line")),
-                (OffsetMake::Vector, tr("Vector")),
-                (border, tr("Border")),
-            ] {
-                let on = std::mem::discriminant(&w.spec.make) == std::mem::discriminant(&m);
-                if ui.selectable_label(on, name).clicked() {
-                    w.spec.make = m;
-                }
-            }
-        });
-        if let OffsetMake::Border { width_mm, place } = &mut w.spec.make {
-            number(
+            crate::kit::field(ui, tr("Make"));
+            crate::kit::choice(
                 ui,
-                tr("Border width"),
-                tr("The width of the satin border."),
-                width_mm,
-                0.5..=12.0,
+                &mut w.spec.make,
+                &[
+                    (OffsetMake::Line, tr("Line"), tr("A running-stitch line.")),
+                    (OffsetMake::Vector, tr("Vector"), tr("Artwork with no stitches.")),
+                ],
             );
-            place_ui(
-                ui,
-                place,
-                tr(
-                    "Where the border sits on the outline. Outside: away from the middle of the objects, so a \
-                     border at distance 0 does not cover them. Centered: its middle is on the outline. Inside: \
-                     toward the middle of the objects.",
-                ),
-            );
-            w.border_mm = *width_mm;
-            w.border_place = *place;
-        }
+        });
         ui.separator();
-        apply = ui
-            .add_enabled(!st.selection.is_empty(), egui::Button::new(tr("Add outlines")))
-            .clicked();
+        apply = crate::kit::main_button(ui, !st.selection.is_empty(), tr("Add Outlines")).clicked();
     });
     st.artwork.offsets = open;
     if apply {
@@ -326,7 +345,7 @@ fn arrangements_window(ctx: &egui::Context, st: &mut AppState) {
     let mut run: Option<Arrangement> = None;
     let has = !st.selection.is_empty();
     crate::dock::docked(
-        egui::Window::new(tr("Arrangements")).id(egui::Id::new("Arrangements")),
+        crate::kit::Window::new(tr("Arrangements")).id(egui::Id::new("Arrangements")),
         ctx,
         egui::Id::new("Arrangements"),
         st.canvas_rect,
@@ -423,17 +442,45 @@ impl AppState {
     /// Adds the offset outlines of the Offsets window round the selection.
     /// One undo step.
     pub fn add_offsets(&mut self) {
+        let n = self.add_outlines(tr("Offsets"), &self.artwork.spec.clone());
+        if n > 0 {
+            self.message = crate::kit::count(n, "1 outline added.", "{} outlines added.");
+        }
+    }
+
+    /// Adds the plain satin border of the Border window round the
+    /// selection. One undo step.
+    pub fn add_plain_border(&mut self) {
+        let w = &self.artwork;
+        let spec = OffsetSpec {
+            distance_mm: w.border_gap_mm,
+            count: 1,
+            corners: w.border_corners,
+            make: OffsetMake::Border {
+                width_mm: w.border_mm,
+                place: w.border_place,
+            },
+            ..OffsetSpec::default()
+        };
+        if self.add_outlines(tr("Add Border"), &spec) > 0 {
+            self.message = tr("Border added.").into();
+        }
+    }
+
+    /// Adds outlines round the selection and selects them. Returns their
+    /// number.
+    fn add_outlines(&mut self, label: &str, spec: &OffsetSpec) -> usize {
         let ids = self.sel();
-        let spec = self.artwork.spec;
-        let new = match self.doc.try_edit(tr("Offsets"), |d| d.add_offsets(&ids, &spec)) {
+        let new = match self.doc.try_edit(label, |d| d.add_offsets(&ids, spec)) {
             Ok(new) => new,
             Err(e) => {
                 self.message = e.to_string();
-                return;
+                return 0;
             }
         };
-        self.message = crate::i18n::fill("{} outlines added.", &[&(new.len())]);
+        let n = new.len();
         self.selection.set_all(new);
+        n
     }
 
     /// Adds the copies of an arrangement of the selection. One undo step.
@@ -696,7 +743,8 @@ mod tests {
         let mut h = Harness::empty();
         let ids = two_squares(&mut h);
         h.st.selection.set(ids[1]);
-        h.st.artwork.trace = true;
+        h.st.decor.borders = true;
+        h.st.decor.border_kind = crate::decor::BorderKind::Linked;
         let canvas = egui::Rect::from_min_size(egui::pos2(200.0, 150.0), egui::vec2(800.0, 600.0));
         h.st.canvas_rect = Some(canvas);
         let ctx = egui::Context::default();
@@ -708,7 +756,7 @@ mod tests {
                 ..Default::default()
             };
             let st = &mut h.st;
-            let mut out = ctx.run_ui(input, |ui| windows(&ui.ctx().clone(), st));
+            let mut out = ctx.run_ui(input, |ui| crate::decor::windows(&ui.ctx().clone(), st));
             out.textures_delta.clear();
             let update = out.platform_output.accesskit_update.expect("the screen reader tree");
             names = update
@@ -720,7 +768,7 @@ mod tests {
         for want in ["Outside the line", "Centered on the line", "Inside the line"] {
             assert!(names.iter().any(|n| n == want), "{want} in {names:?}");
         }
-        let r = ctx.memory(|m| m.area_rect(egui::Id::new("Border Trace"))).unwrap();
+        let r = ctx.memory(|m| m.area_rect(egui::Id::new("Borders"))).unwrap();
         assert_eq!(
             r.left_top(),
             canvas.left_top() + egui::vec2(crate::dock::MARGIN, crate::dock::MARGIN)
@@ -762,14 +810,16 @@ mod tests {
         h.st.artwork.trace_place = BorderPlace::Inside;
         assert_eq!(h.st.trace_spec().place, BorderPlace::Inside);
         h.st.artwork.border_place = BorderPlace::Center;
-        h.st.run(crate::ribbon::Cmd::AddBorder, &egui::Context::default());
-        assert!(matches!(
-            h.st.artwork.spec.make,
-            OffsetMake::Border {
-                place: BorderPlace::Center,
-                ..
-            }
-        ));
+        let n = h.st.doc.design().objects().len();
+        h.st.selection.set(h.st.doc.design().objects()[0].id);
+        h.st.add_plain_border();
+        assert_eq!(h.st.doc.design().objects().len(), n + 1, "{}", h.st.message);
+        // The Border command shows the linked border of the selection.
+        h.st.undo();
+        let border = h.st.doc.design().border_traces[0].border.unwrap();
+        h.st.selection.set(border);
+        h.st.run(crate::ribbon::Cmd::Borders, &egui::Context::default());
+        assert_eq!(h.st.decor.border_kind, crate::decor::BorderKind::Linked);
     }
 
     #[test]

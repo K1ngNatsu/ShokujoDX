@@ -20,7 +20,7 @@ Click [Open the club crest](sample:club-crest).
 
 ## The design on the product
 
-1. Click **Design > Product > Product**. The **Product** window opens.
+1. Click **Output > Product > Product**. The **Product** window opens.
 2. Choose **Polo shirt** in the **Product** list.
 3. Click the color **Light blue** under the color of the product.
 4. Under **Put the design at**, click **Left chest**. The polo shirt moves
@@ -33,11 +33,11 @@ Click [Open the club crest](sample:club-crest).
 
 The product is at its real size, and it does not sew. If the design is
 larger than the usual size for its place, the **Product** window says so.
-**Design > Product > Show Product** shows or hides the product.
+**Output > Product > Show Product** shows or hides the product.
 
 ## The prices
 
-1. Click **Design > Orders > Quote**. The **Quote** window opens.
+1. Click **Output > Orders > Quote**. The **Quote** window opens.
 2. Under **Prices**, set the prices of your shop, for example:
    - **Each 1000 stitches**: 1.20
    - **Lowest price for each piece**: 4
@@ -70,7 +70,7 @@ picture, the lines of the price, the total and lines to sign.
 
 ## The approval sheet
 
-1. Click **Design > Output > Print Preview**.
+1. Click **Output > Print > Print Preview**.
 2. Click **Approval sheet**. The first page has the design picture, its
    size and threads, the order and the price.
 3. Click ▶ (the next page). The second page shows the design on the polo
@@ -79,7 +79,7 @@ picture, the lines of the price, the total and lines to sign.
 ![The product page of the approval sheet](quote-approval)
 
 **Save PDF…** saves the sheet. Send it to the customer to approve.
-**Design > Output > Output Design** can also make the approval sheet with
+**Output > Machine File > Output Design** can also make the approval sheet with
 the machine files (**With the product**).
 
 ## If it does not look right

@@ -8,7 +8,7 @@ keywords: machine, topaz, husqvarna, brother, tajima, multi-needle, needles, nee
 
 ## The machine
 
-The **Machine** list (Design > Machine and Hoop) sets the machine of the
+The **Machine** list (Hoop > Machine and Hoop) sets the machine of the
 design. The machine sets:
 
 - the file format of Export and Send to USB (for example VP3 for the
@@ -35,7 +35,7 @@ formats, its largest hoop and its needles: compare them with the manual
 of your machine. The first start asks for the brand first, then the
 model.
 
-**Machine Settings** (Design > Machine and Hoop) has:
+**Machine Settings** (Hoop > Machine and Hoop) has:
 
 - **Speed** (stitches a minute), and the time of a **Color change**, a
   **Trim** and a **Stop**. Design info and the worksheet use them for the
@@ -61,28 +61,26 @@ hoop on the machine): check the manual of your machine, and use
 When your machine is not in the list, use a **Generic** machine for its
 file format (PES, JEF, VP3, EXP or DST), or add your own machine:
 
-1. Click **Design > My Machines**, then **Add My Machine…** (the first
+1. Click **Hoop > My Machines**, then **Add My Machine…** (the first
    start has this button too).
 2. Type the name and the brand. Select the **File formats** that the
    machine reads and the **Format for new files**.
 3. Set the **Needles**, the **Speed** and the **Longest stitch**, and
-   select the hoops. A hoop that is not in the list: add it in **Design >
-   My Hoops** first.
+   select the hoops. A hoop that is not in the list: add it in **Hoop > My Hoops** first.
 4. Click **Save**. The machine is in the **Machine** list now.
 
 **Export…** writes the machine (with your own hoops that it uses) to a
 file. **Import…** adds the machines of such a file, for example from a
 friend with the same machine.
 
-**Copy a Library Machine…** (Design > My Machines) starts your own
+**Copy a Library Machine…** (Hoop > My Machines) starts your own
 machine from a machine of the library: its formats, hoops, needles and
 speed. Change what is different on your machine, then click **Save**.
 
 ## Needles of a multi-needle machine
 
 A multi-needle machine has a thread on each needle and goes to the
-needle of the next color by itself. **Needles** (Design > Machine and
-Hoop) shows:
+needle of the next color by itself. **Needles** (Hoop > Machine and Hoop) shows:
 
 - **Needles on the machine**: the number of needles. The profile
   of the machine sets it; change it if your machine has another number.
@@ -145,7 +143,7 @@ from left to right on the machine.
 
 ## My hoops
 
-**Design > My Hoops** lists the hoops. Mark **I have it** for the hoops
+**Hoop > My Hoops** lists the hoops. Mark **I have it** for the hoops
 that you have: Auto hoop and the hoop list use them first.
 
 **New hoop** adds a hoop of your own: the **Name**, the **Shape**
@@ -157,7 +155,7 @@ change your hoops.
 
 ## Hoop options
 
-**Design > Hoop Options** has:
+**Hoop > Hoop Options** has:
 
 - **Placement**: **Manual** (the hoop stays where you put it) or **Auto
   centering** (the hoop center follows the center of the design).
@@ -170,7 +168,7 @@ change your hoops.
 
 ## The hoop template
 
-**Design > Hoop Template** saves the hoop field at full size as PDF, with
+**Hoop > Hoop Template** saves the hoop field at full size as PDF, with
 the center lines and the design. Print it at 100 % and put it on the
 fabric, to put the design in the correct place. A large hoop prints on
 more sheets.

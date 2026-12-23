@@ -129,10 +129,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, path: &Pat
 
 /// A color swatch that opens a color picker.
 fn color_button(ui: &mut egui::Ui, c: &mut Rgb) {
-    let mut rgb = [c.0, c.1, c.2];
-    if ui.color_edit_button_srgb(&mut rgb).changed() {
-        *c = Rgb(rgb[0], rgb[1], rgb[2]);
-    }
+    crate::color_pick::button(ui, c);
 }
 
 pub fn convert_help(to: ConvertTo) -> &'static str {
@@ -463,7 +460,7 @@ impl AppState {
         );
         let Ok(new) = new else {
             self.message = crate::i18n::fill(
-                "A linked object cannot become more than one {}: unlink it first (Artwork > Shaping > Unlink).",
+                "A linked object cannot become more than one {}: unlink it first (Artwork > Combine Shapes > Unlink).",
                 &[&crate::i18n::in_sentence(tr(to.name()))],
             );
             return;
@@ -559,7 +556,8 @@ impl AppState {
         });
         let Ok(new) = new else {
             self.message =
-                tr("The border of a border trace cannot change: unlink it first (Artwork > Shaping > Unlink).").into();
+                tr("The border of a border trace cannot change: unlink it first (Artwork > Combine Shapes > Unlink).")
+                    .into();
             return;
         };
         self.selection.set_all(new);
@@ -656,12 +654,11 @@ pub fn convert_window(ctx: &egui::Context, st: &mut AppState) {
     let id = egui::Id::new("Convert to Satin");
     let mut stop = false;
     crate::dock::docked(
-        egui::Window::new(tr("Convert to Satin")).id(id),
+        crate::kit::Window::new(tr("Convert to Satin")).id(id),
         ctx,
         id,
         st.canvas_rect,
     )
-    .collapsible(false)
     .resizable(false)
     .show(ctx, |ui| {
         ui.label(fill(

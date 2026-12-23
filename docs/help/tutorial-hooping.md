@@ -23,21 +23,21 @@ the second part goes.
 
 ## Make the hoopings
 
-1. Click **Hooping > Hooping > Hooping Mode**. The program makes the
+1. Click **Hoop > Hooping > Hooping Mode**. The program makes the
    fewest hoopings that cover the design (**Auto Layout**), with a split
    line between them. Each hooping has a number and a color. In a hoop
    of 260 × 200 mm, the row needs two hoopings.
 2. If a split line goes through an object that you do not want to cut,
    drag the line or its nodes to another place. Objects that do not fit
    one hooping are cut at the split line.
-3. In the **Hooping > Options** panel, keep **Registration marks** on:
+3. In the **Hoop > Hooping Options** panel, keep **Registration marks** on:
    the machine sews crosses where the two hoopings meet.
 
 ![The two hoopings of the row](hooping-layout)
 
 ## Check the hoopings
 
-1. Click **Hooping > Output > Preview Hoopings**. The window shows each
+1. Click **Hoop > Hooping > Preview Hoopings**. The window shows each
    hooping with its stitches, colors and warnings. Fix each warning, for
    example a hooping whose stitches go out of the field.
 2. Click **Preview Hoopings** again to close it.
@@ -46,7 +46,7 @@ the second part goes.
 
 ## Write the files
 
-Click **Hooping > Output > Output Hoopings** and select a folder. The
+Click **Hoop > Hooping > Output Hoopings** and select a folder. The
 program writes a machine file for each hooping (name_1, name_2), the
 files of Output Design, and a hooping sheet (PDF) with the order and the
 places.

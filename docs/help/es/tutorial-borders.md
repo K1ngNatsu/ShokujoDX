@@ -18,21 +18,23 @@ círculo dorado (un relleno) y una línea azul marino debajo de él.
 ## Añadir un borde
 
 1. Haga clic en el círculo para seleccionarlo.
-2. Haga clic en **Digitalizar > Decorar > Bordes**. Se abre la ventana
-   **Bordes**. Muestra una imagen de cada borde.
-3. Escriba `hearts` en el campo de búsqueda y haga clic en **Corazones**.
-4. Ponga **Espacio alrededor de los objetos** en 3 mm.
-5. Haga clic en **Añadir el borde**. Un borde de corazones va alrededor
+2. Haga clic en **Digitalizar > Decorar > Borde**. Se abre la ventana
+   **Borde**.
+3. Haga clic en **Decorativo**. La ventana muestra una imagen de cada
+   borde.
+4. Escriba `hearts` en el campo de búsqueda y haga clic en **Corazones**.
+5. Ponga **Espacio alrededor de los objetos** en 3 mm.
+6. Haga clic en **Añadir borde**. Un borde de corazones va alrededor
    del círculo. Sin nada seleccionado, el borde va alrededor de todo el
    diseño.
 
-![La ventana Bordes](borders-window)
+![La ventana Borde](borders-window)
 
 **Forma** da otra forma al borde (por ejemplo **Rectángulo** alrededor
 de un círculo), y **Tamaño de las puntadas** hace las puntadas del borde
 más grandes o más pequeñas.
 
-6. Cierre la ventana **Bordes**.
+7. Cierre la ventana **Borde**.
 
 ## Dar un motivo a una línea
 
@@ -41,7 +43,7 @@ hilera de motivos), a lo largo de una columna, o en filas sobre un área
 (un relleno de motivos).
 
 1. Haga clic en la línea azul marino para seleccionarla.
-2. Haga clic en **Editar > Tipos de puntada > Motivos**. Se abre la
+2. Haga clic en **Puntadas > Patrones y colores > Motivos**. Se abre la
    ventana **Motivos**.
 3. Haga clic en **Festón ondulado** y después en **Usar para la selección**. La
    línea se borda como una hilera de festones.

@@ -63,10 +63,16 @@ Arbeitsfläche ist die Rückseite der Maschine.
 ## Die Auswahl verschieben und ändern
 
 - Ziehen Sie die Auswahl, um sie zu verschieben. Die Eckgriffe skalieren
-  sie; der runde Griff dreht sie. Beim Skalieren bleibt die Mitte an
-  ihrem Platz (das kleine Kreuz); **Objekteigenschaften > Position und
-  Größe > Skalieren von** legt einen anderen Punkt fest. **Alt** beim
-  Ziehen eines Griffs: von der gegenüberliegenden Seite.
+  sie; der runde Griff dreht sie. Beim Skalieren bleibt die Mitte an ihrem
+  Platz (das kleine Kreuz); **Objekteigenschaften > Position und Größe >
+  Skalieren von** legt einen anderen Punkt fest. **Alt** beim Ziehen eines
+  Griffs: von der gegenüberliegenden Seite.
+- Geben Sie die Position (**X**, **Y**) und die Größe (**W**, **H**) in der
+  Leiste unter dem Menüband ein. Das Schloss behält das Seitenverhältnis
+  bei.
+- Doppelklicken Sie auf eine Füllung, einen Satin oder eine Linie, um die
+  Knoten zu ändern (Werkzeug Umformen); **Esc** geht zurück. Doppelklicken
+  Sie auf einen Schriftzug, um den Text zu ändern.
 - Die Pfeiltasten verschieben die Auswahl ein wenig. **Umschalt** und eine
   Pfeiltaste verschieben sie mehr. Die Optionen legen die Abstände fest.
 - **Objekteigenschaften > Position und Größe** legt die Stelle, die Breite
@@ -158,10 +164,11 @@ CAD-Programmen:
   sind Symbole auf den schmalen Leisten am linken und rechten Rand des
   Fensters. Klicken Sie auf ein Symbol, um seinen Bereich über der
   Arbeitsfläche zu öffnen; klicken Sie wieder auf das Symbol oder auf die
-  Arbeitsfläche, um ihn zu schließen. Die Nadel oben im Bereich hält ihn
-  als Tab der Spalte seiner Seite offen, und das × dieses Tabs legt ihn
-  zurück in seine Leiste. Ziehen Sie den inneren Rand eines offenen
-  Bereichs, um ihn breiter zu machen.
+  Arbeitsfläche, um ihn zu schließen. Die Nadel oben im Bereich hält ihn als
+  Tab der Spalte seiner Seite offen, und das × dieses Tabs legt ihn zurück
+  in seine Leiste. Ziehen Sie den inneren Rand eines offenen Bereichs, um
+  ihn breiter zu machen. Ein Rechtsklick auf eine Leiste blendet die Namen
+  unter den Symbolen aus oder ein.
 - **Ansicht > Bereiche** öffnet und schließt jeden Bereich:
   Objekteigenschaften, Stile, Designinfo, Clipart, Reihenfolge, Garne,
   Stichliste, Exporte und Bibliothek. **Bereiche zurücksetzen** (dort und

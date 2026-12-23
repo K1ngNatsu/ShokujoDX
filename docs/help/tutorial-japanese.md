@@ -48,7 +48,7 @@ well. Kanji with many strokes need more height than kana.
 
 ![The Lettering window with Japanese text](japanese-window)
 
-6. Click **OK**.
+6. Click **Add Lettering**.
 
 ## Look at the stitches
 

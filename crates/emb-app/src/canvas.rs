@@ -433,6 +433,24 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
             // Double-click on an object of a group: select it alone, for
             // example to change the fill of a border trace.
             st.selection.enter(id, g);
+        } else if response.double_clicked()
+            && st.pick.is_none()
+            && let Some(pos) = response.interact_pointer_pos()
+            && let Some(id) = pick(st, st.view.to_mm(rect, pos))
+            && st.doc.design().object(id).is_some_and(|o| {
+                matches!(
+                    o.kind,
+                    emb_model::ObjectKind::Fill { .. }
+                        | emb_model::ObjectKind::Satin { .. }
+                        | emb_model::ObjectKind::Running { .. }
+                        | emb_model::ObjectKind::Vector { .. }
+                )
+            })
+        {
+            // Double-click on a shape or a line: its nodes (ADR 0255). Esc
+            // goes back to Select.
+            st.selection.set(id);
+            st.set_tool(crate::draw::Tool::Reshape);
         }
         // A click on a handle is not a selection click.
         let on_handle = response
@@ -2162,5 +2180,22 @@ mod tests {
             fitted.zoom
         );
         assert!(st.view.center.distance(fitted.center) < 1e-9);
+    }
+
+    /// A double-click on a shape opens its nodes; Esc goes back (ADR 0255).
+    #[test]
+    fn a_double_click_on_a_shape_opens_its_nodes() {
+        let mut h = crate::test_util::Harness::empty();
+        let id = crate::test_util::rect_at(&mut h, 0.0);
+        h.st.selection.clear();
+        let c = h.center_of(id);
+        let p = h.screen(c);
+        for _ in 0..2 {
+            h.click(egui::PointerButton::Primary, p);
+        }
+        assert_eq!(h.st.tool, crate::draw::Tool::Reshape);
+        assert_eq!(h.st.selection.single(), Some(id));
+        h.key(egui::Key::Escape);
+        assert_eq!(h.st.tool, crate::draw::Tool::Select);
     }
 }

@@ -18,20 +18,22 @@ einen goldenen Kreis (eine Füllung) und eine marineblaue Linie darunter.
 ## Einen Rand hinzufügen
 
 1. Klicken Sie auf den Kreis, um ihn auszuwählen.
-2. Klicken Sie auf **Digitalisieren > Verzieren > Ränder**. Das Fenster
-   **Ränder** öffnet sich. Es zeigt ein Bild von jedem Rand.
-3. Tippen Sie `hearts` in das Suchfeld, und klicken Sie auf **Herzen**.
-4. Setzen Sie **Abstand um die Objekte** auf 3 mm.
-5. Klicken Sie auf **Rand hinzufügen**. Ein Rand aus Herzen geht um den
+2. Klicken Sie auf **Digitalisieren > Verzieren > Rand**. Das Fenster
+   **Rand** öffnet sich.
+3. Klicken Sie auf **Zierrand**. Das Fenster zeigt ein Bild von jedem
+   Rand.
+4. Tippen Sie `hearts` in das Suchfeld, und klicken Sie auf **Herzen**.
+5. Setzen Sie **Abstand um die Objekte** auf 3 mm.
+6. Klicken Sie auf **Rand hinzufügen**. Ein Rand aus Herzen geht um den
    Kreis. Wenn nichts ausgewählt ist, geht der Rand um das ganze Design.
 
-![Das Fenster Ränder](borders-window)
+![Das Fenster Rand](borders-window)
 
 **Form** gibt dem Rand eine andere Form (zum Beispiel **Rechteck** um
 einen Kreis), und **Größe der Stiche** macht die Stiche des Rands größer
 oder kleiner.
 
-6. Schließen Sie das Fenster **Ränder**.
+7. Schließen Sie das Fenster **Rand**.
 
 ## Einer Linie ein Motiv geben
 
@@ -40,7 +42,7 @@ Motivlinie), entlang einer Säule oder in Reihen über eine Fläche (eine
 Motivfüllung) wiederholt.
 
 1. Klicken Sie auf die marineblaue Linie, um sie auszuwählen.
-2. Klicken Sie auf **Bearbeiten > Sticharten > Motive**. Das Fenster
+2. Klicken Sie auf **Stiche > Muster und Farben > Motive**. Das Fenster
    **Motive** öffnet sich.
 3. Klicken Sie auf **Bogenkante**, dann auf **Für die Auswahl verwenden**.
    Die Linie wird als Reihe von Bögen gestickt.

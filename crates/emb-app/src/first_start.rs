@@ -1,7 +1,7 @@
 //! The first start (v0.3 plan, Stage 2): the program asks for the user's
 //! machine and hoop. Until the user picks one, new designs use the
 //! Generic machine. The choice goes in `Settings::machine` and
-//! `Settings::hoop`; Design > Machine and Hoop changes it later. The step
+//! `Settings::hoop`; Hoop > Machine and Hoop changes it later. The step
 //! also asks if the program looks for new versions at the start, when no
 //! installer asked (`update.rs`, ADR 0109).
 
@@ -19,6 +19,8 @@ pub struct MachineStep {
     pub hoop: Option<String>,
     /// Look for new versions at the start (the tick box of the step).
     pub updates: bool,
+    /// Simple Mode: the program shows the basic tools only.
+    pub simple: bool,
 }
 
 impl MachineStep {
@@ -28,6 +30,7 @@ impl MachineStep {
             machine: GENERIC_MACHINE.into(),
             hoop: None,
             updates: true,
+            simple: st.settings.simple_mode,
         };
         step.first_hoop(st);
         step
@@ -46,6 +49,7 @@ impl AppState {
         let mut s = self.settings.clone();
         s.machine = Some(step.machine.clone());
         s.hoop = step.hoop.clone();
+        s.simple_mode = step.simple;
         crate::machine_list::remember(&mut s, &step.machine);
         if s.updates.auto.is_none() {
             s.updates.auto = Some(step.updates);
@@ -65,8 +69,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut done = false;
     let mut skip = false;
     let mut add_own = false;
-    egui::Window::new(tr("Welcome to ShokujoDX"))
-        .collapsible(false)
+    crate::kit::Window::new(tr("Welcome to ShokujoDX"))
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
         .fit_screen(ctx)
@@ -74,7 +77,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             ui.set_max_width(420.0);
             ui.heading(tr("Which machine do you have?"));
             ui.label(tr(
-                "ShokujoDX then writes the files that your machine reads, and shows your hoop. You can change them later in Design > Machine and Hoop.",
+                "ShokujoDX then writes the files that your machine reads, and shows your hoop. You can change them later in Hoop > Machine and Hoop.",
             ));
             ui.add_space(8.0);
             // The brand first, then the model of the brand (ADR 0239: the
@@ -157,6 +160,21 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             {
                 add_own = true;
             }
+            ui.separator();
+            ui.strong(tr("How much do you want to see?"));
+            crate::kit::choice(
+                ui,
+                &mut step.simple,
+                &[
+                    (true, tr("Show me the basics"), ""),
+                    (false, tr("Show me everything"), ""),
+                ],
+            );
+            ui.weak(if step.simple {
+                tr("Fewer tools and larger buttons: draw, letter, color and send to the machine. Help > Simple Mode changes it.")
+            } else {
+                tr("All tools. Help > Simple Mode shows only the basics.")
+            });
             // The browser version does not look for new versions.
             if st.settings.updates.auto.is_none() && crate::update::CHECK_AT_START {
                 ui.separator();
@@ -165,7 +183,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             }
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                done = ui.button(tr("Use This Machine")).clicked();
+                done = crate::kit::main_button(ui, true, tr("Use This Machine")).clicked();
                 skip = ui
                     .button(tr("Skip"))
                     .on_hover_text(tr("Use the Generic machine. You can change it later."))
@@ -184,6 +202,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         // Skip is for the machine; the tick box counts as it shows.
         let mut generic = MachineStep::new(st);
         generic.updates = step.updates;
+        generic.simple = step.simple;
         st.finish_machine_step(&generic);
     } else {
         st.ask_machine = Some(step);
@@ -219,6 +238,7 @@ mod tests {
             machine: "husqvarna_topaz20".into(),
             hoop: Some("square_200x200".into()),
             updates: false,
+            simple: true,
         };
         st.finish_machine_step(&step);
         assert_eq!(st.settings.updates.auto, Some(false), "the tick box of the step");
@@ -260,6 +280,7 @@ mod tests {
             machine: first.id.clone(),
             hoop: first.hoops.first().cloned(),
             updates: false,
+            simple: true,
         };
         st.ask_machine = Some(step.clone());
         st.finish_machine_step(&step);

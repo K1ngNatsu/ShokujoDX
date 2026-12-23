@@ -88,6 +88,79 @@ impl Default for OutputProfile {
     }
 }
 
+/// Who the files are for: the presets of the Output Design window (ADR
+/// 0255).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Preset {
+    Machine,
+    Shop,
+    Customer,
+}
+
+impl Preset {
+    const ALL: [Preset; 3] = [Preset::Machine, Preset::Shop, Preset::Customer];
+
+    /// The name and what the preset makes.
+    fn texts(self) -> (&'static str, &'static str) {
+        match self {
+            Preset::Machine => (
+                tr("For my machine"),
+                tr("The machine files and the project file, nothing more."),
+            ),
+            Preset::Shop => (
+                tr("For the shop"),
+                tr("Also the production worksheet for the operator, and a picture of the design."),
+            ),
+            Preset::Customer => (
+                tr("For the customer"),
+                tr("Also the approval sheet with the product, and a picture of the design."),
+            ),
+        }
+    }
+}
+
+impl OutputProfile {
+    /// The profile with the files of `preset`. The machine formats, the
+    /// paper and the look of the picture stay.
+    pub fn with(&self, preset: Preset) -> OutputProfile {
+        OutputProfile {
+            worksheet: preset == Preset::Shop,
+            approval: preset == Preset::Customer,
+            approval_product: true,
+            picture: preset != Preset::Machine,
+            picture_svg: false,
+            csv: false,
+            color_files: false,
+            sewout_gif: false,
+            ..self.clone()
+        }
+    }
+
+    /// The preset that the profile has; `None`: the user's own selection.
+    pub fn preset(&self) -> Option<Preset> {
+        // Each preset sets the same fields, so `with` changes nothing.
+        Preset::ALL.into_iter().find(|p| self.with(*p) == *self)
+    }
+
+    /// The names of the files that Output makes with the machine formats
+    /// `formats`, for one line of the window.
+    fn summary(&self, formats: &[String]) -> String {
+        let mut all: Vec<String> = formats.iter().map(|f| f.to_uppercase()).collect();
+        let more = [
+            (true, tr("Project file")),
+            (self.worksheet, tr("Production worksheet (PDF)")),
+            (self.approval, tr("Approval sheet (PDF)")),
+            (self.picture, tr("Design picture (PNG)")),
+            (self.picture_svg, tr("Design picture (SVG)")),
+            (self.sewout_gif, tr("Sew-out animation (GIF)")),
+            (self.csv, tr("Design properties (CSV)")),
+            (self.color_files, tr("Thread color files (INF, EDR, COL)")),
+        ];
+        all.extend(more.into_iter().filter(|(on, _)| *on).map(|(_, name)| name.to_string()));
+        all.join(", ")
+    }
+}
+
 /// The dots for each inch of the design picture that the Output window
 /// offers (the second is the default: 10 pixels for each mm).
 pub const PICTURE_DPI: [u32; 4] = [150, 254, 300, 600];
@@ -999,6 +1072,39 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
 fn profile_ui(ui: &mut egui::Ui, st: &mut AppState) {
     let mut p = st.settings.output.clone();
     let default = formats(&OutputProfile::default(), st.doc.design(), &st.machines);
+    let before = p.preset();
+    let mut preset = before;
+    let options = Preset::ALL.map(|x| (Some(x), x.texts().0, x.texts().1));
+    if crate::kit::choice(ui, &mut preset, &options)
+        && let Some(x) = preset
+    {
+        p = p.with(x);
+    }
+    match preset {
+        Some(x) => ui.weak(x.texts().1),
+        None => ui.weak(tr("Your own selection of files.")),
+    };
+    let list = p.summary(&formats(&p, st.doc.design(), &st.machines));
+    ui.add(egui::Label::new(crate::i18n::fill("Makes: {}", &[&list])).wrap());
+    // The window is no higher than a small screen: the details scroll.
+    let height = (ui.ctx().content_rect().height() - 340.0).max(140.0);
+    egui::CollapsingHeader::new(tr("Details"))
+        .id_salt("output_details")
+        .show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .max_height(height)
+                .auto_shrink([false, true])
+                .show(ui, |ui| details_ui(ui, &mut p, default));
+        });
+    st.set_settings(crate::workspace::Settings {
+        output: p,
+        ..st.settings.clone()
+    });
+}
+
+/// The files one by one, under Details. `default`: the formats of the
+/// machine.
+fn details_ui(ui: &mut egui::Ui, p: &mut OutputProfile, default: Vec<String>) {
     ui.label(tr("Machine files"));
     ui.horizontal_wrapped(|ui| {
         for ext in emb_formats::WRITE_EXTENSIONS {
@@ -1027,7 +1133,7 @@ fn profile_ui(ui: &mut egui::Ui, st: &mut AppState) {
             egui::Checkbox::new(&mut p.approval_product, tr("With the product")),
         )
         .on_hover_text(tr(
-            "A second page shows the design on its product (Design > Product), if the design has a product.",
+            "A second page shows the design on its product (Output > Product), if the design has a product.",
         ));
     });
     ui.horizontal(|ui| {
@@ -1085,7 +1191,7 @@ fn profile_ui(ui: &mut egui::Ui, st: &mut AppState) {
     .on_hover_text(tr("The order number (else the file name) as a barcode, so a shop system or a phone can find the order. Code 39 holds capital letters, digits and - . $ / + % only."));
     ui.checkbox(&mut p.order_in_names, tr("Order number before the file names"))
         .on_hover_text(tr(
-            "For a design with an order number (Design > Order Details), for example \"A-1042 rose.dst\".",
+            "For a design with an order number (Output > Order Details), for example \"A-1042 rose.dst\".",
         ));
     ui.checkbox(&mut p.color_files, tr("Thread color files (INF, EDR, COL)"))
         .on_hover_text(tr(
@@ -1100,13 +1206,8 @@ fn profile_ui(ui: &mut egui::Ui, st: &mut AppState) {
     });
     ui.horizontal(|ui| {
         ui.label(tr("Paper"));
-        for paper in Paper::ALL {
-            ui.selectable_value(&mut p.paper, paper, tr(paper.label()));
-        }
-    });
-    st.set_settings(crate::workspace::Settings {
-        output: p,
-        ..st.settings.clone()
+        let all = Paper::ALL.map(|x| (x, tr(x.label()), ""));
+        crate::kit::choice(ui, &mut p.paper, &all);
     });
 }
 
@@ -1114,13 +1215,13 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
     let Some(mut dlg) = st.output.clone() else { return };
     let mut open = true;
     let mut run = false;
-    egui::Window::new(tr("Output Design"))
+    crate::kit::Window::new(tr("Output Design"))
         .id(egui::Id::new("Output Design"))
         .open(&mut open)
-        .collapsible(false)
         .resizable(false)
         .fit_screen(ctx)
         .show(ctx, |ui| {
+            ui.set_width(480.0_f32.min(ctx.content_rect().width() - 40.0));
             egui::Grid::new("output_where").num_columns(2).show(ui, |ui| {
                 ui.label(tr("Folder"));
                 ui.horizontal(|ui| {
@@ -1164,7 +1265,7 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
                     st.preview = Some(Preview::default());
                 }
                 let ok = report.errors.is_empty() && !dlg.name.trim().is_empty() && (!other || dlg.replace);
-                if ui.add_enabled(ok, egui::Button::new(tr("Output"))).clicked() {
+                if crate::kit::main_button(ui, ok, tr("Output")).clicked() {
                     run = true;
                 }
             });
@@ -1193,15 +1294,21 @@ fn preview_window(ctx: &egui::Context, st: &mut AppState) {
     let pages = st.preview_pages(pv.approval);
     pv.page = pv.page.min(pages.len().saturating_sub(1));
     let mut open = true;
-    egui::Window::new(tr("Print Preview"))
+    crate::kit::Window::new(tr("Print Preview"))
         .id(egui::Id::new("Print Preview"))
         .open(&mut open)
         .default_size([620.0, 760.0])
         .fit_screen(ctx)
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut pv.approval, false, tr("Production worksheet"));
-                ui.selectable_value(&mut pv.approval, true, tr("Approval sheet"));
+                crate::kit::choice(
+                    ui,
+                    &mut pv.approval,
+                    &[
+                        (false, tr("Production worksheet"), ""),
+                        (true, tr("Approval sheet"), ""),
+                    ],
+                );
                 ui.separator();
                 if ui
                     .add_enabled(pv.page > 0, egui::Button::new("◀"))
@@ -1487,6 +1594,32 @@ mod tests {
         let csv = std::fs::read_to_string(dir.join("patch.csv")).unwrap();
         assert_eq!(csv.lines().count(), 2);
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn the_presets_of_output_design() {
+        let mine = OutputProfile {
+            formats: vec!["pes".into()],
+            paper: Paper::A4,
+            csv: true,
+            ..Default::default()
+        };
+        assert_eq!(mine.preset(), None);
+        for x in Preset::ALL {
+            let p = mine.with(x);
+            assert_eq!(p.preset(), Some(x));
+            assert_eq!(
+                (&p.formats, p.paper),
+                (&mine.formats, mine.paper),
+                "the other settings stay"
+            );
+        }
+        assert_eq!(
+            OutputProfile::default().preset(),
+            Some(Preset::Shop),
+            "the files of earlier versions"
+        );
+        assert_eq!(mine.with(Preset::Machine).summary(&["pes".into()]), "PES, Project file");
     }
 
     #[test]

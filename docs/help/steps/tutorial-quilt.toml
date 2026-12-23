@@ -13,7 +13,7 @@ expect = { objects = 2, kinds = ["Fill", "Running"] }
 # The fabric.
 [[step]]
 item = ["The fabric", 1]
-command = "Design > Fabric and Styles > Fabric"
+command = "Hoop > Fabric and Styles > Fabric"
 expect = { window = "Fabric" }
 
 [[step]]
@@ -21,7 +21,7 @@ item = ["The fabric", 2]
 choose = ["Fabric", "Quilt (top, batting and backing)"]
 
 [[step]]
-button = "Apply"
+button = "Use This Fabric"
 expect = { fabric = "quilt" }
 
 # Echo lines.
@@ -51,7 +51,7 @@ area = "windows"
 
 [[step]]
 item = ["Echo lines", 4]
-button = "Add echo lines"
+button = "Add Echo Lines"
 expect = { objects = 3, kinds = ["Fill", "Running", "Running"] }
 
 # A background.
@@ -70,7 +70,7 @@ set = ["Gap", "16 mm"]
 
 [[step]]
 item = ["A background", 4]
-button = "Add background"
+button = "Add Background"
 expect = { objects = 4, kinds = ["Fill", "Fill", "Running", "Running"] }
 
 # A quilt block.
@@ -92,7 +92,7 @@ set = ["Height", "50 mm"]
 
 [[step]]
 item = ["A quilt block", 4]
-button = "Make quilt block"
+button = "Make Quilt Block"
 expect = { objects = 5, kinds = ["Fill", "Fill", "Running", "Running", "Running"], hoopings = 0, colors = 1 }
 
 [[step]]
@@ -104,6 +104,7 @@ command = "View > Show > Thread Look"
 
 [[step]]
 button = "Thread Look"
+expect = { on = "View > Show > Thread Look" }
 
 [[step]]
 test_only = true

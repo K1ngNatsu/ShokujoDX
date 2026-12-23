@@ -38,7 +38,7 @@ area = "windows"
 
 [[step]]
 item = ["Make the cut lines", 5]
-button = "Make cut lines"
+button = "Make Cut Lines"
 expect = { objects = 5, colors = 5, threads = ["Navy", "Cutwork needle 1 (|)", "Cutwork needle 2 (/)", "Cutwork needle 3 (—)", "Cutwork needle 4 (\\)"] }
 
 [[step]]
@@ -58,7 +58,7 @@ test_only = true
 tab = "View"
 
 [[step]]
-choose = ["Outline Type", "Satin"]
+choose = ["Outline type", "Satin"]
 expect = { objects = 6, colors = 6 }
 
 [[step]]
@@ -67,6 +67,7 @@ command = "View > Show > Thread Look"
 
 [[step]]
 button = "Thread Look"
+expect = { on = "View > Show > Thread Look" }
 
 [[step]]
 test_only = true

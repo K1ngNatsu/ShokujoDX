@@ -23,9 +23,9 @@ keywords: format, file, extension, read, write, open, import, export, dst, vp3, 
 
 For a format with no colors, **Output Design** can write thread color
 files (INF, EDR, COL) next to the machine file. TBF and U01 files have the
-needle of each color (see **Design > Needles**); for DST, TAP and EXP the
+needle of each color (see **Hoop > Needles**); for DST, TAP and EXP the
 worksheet gives the needle sequence to type on the machine. DST and TAP have no trim
-code: see **Design > Machine Settings**.
+code: see **Hoop > Machine Settings**.
 
 ## Machine files the program reads
 
@@ -62,7 +62,7 @@ thread palette that is a chart of the program, the threads get their
 names and numbers. A setting that the program does not read is in the
 notes that show after the file opens.
 
-**Design > Export for Ink/Stitch** (also in the File menu) writes the
+**Output > Export for Ink/Stitch** (also in the File menu) writes the
 design as an SVG file of Ink/Stitch: fills, satin columns, lines,
 lettering (the parts of its letters) and appliqué (the placement lines,
 the tack-down lines and the cover columns, with a stop after each step),

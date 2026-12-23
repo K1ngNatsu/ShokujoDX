@@ -21,11 +21,15 @@ expect = { selected = 1 }
 
 [[step]]
 item = ["Add a border", 2]
-command = "Digitize > Decorate > Borders"
-expect = { window = "Borders" }
+command = "Digitize > Decorate > Border"
+expect = { window = "Border" }
 
 [[step]]
 item = ["Add a border", 3]
+button = "Decorative"
+
+[[step]]
+item = ["Add a border", 4]
 field = "Search"
 
 [[step]]
@@ -35,7 +39,7 @@ type = "hearts"
 button = "Hearts"
 
 [[step]]
-item = ["Add a border", 4]
+item = ["Add a border", 5]
 set = ["Space round the objects", "3 mm"]
 
 [[step]]
@@ -43,13 +47,13 @@ picture = "borders-window"
 area = "windows"
 
 [[step]]
-item = ["Add a border", 5]
-button = "Add the border"
+item = ["Add a border", 6]
+button = "Add Border"
 expect = { objects = 3, kinds = ["Fill", "Running", "Running"] }
 
 [[step]]
-item = ["Add a border", 6]
-close = "Borders"
+item = ["Add a border", 7]
+close = "Border"
 
 # Give a line a motif.
 [[step]]
@@ -59,7 +63,7 @@ expect = { selected = 1 }
 
 [[step]]
 item = ["Give a line a motif", 2]
-command = "Edit > Stitch Types > Motifs"
+command = "Stitches > Patterns and Colors > Motifs"
 expect = { window = "Motifs" }
 
 [[step]]
@@ -67,7 +71,7 @@ item = ["Give a line a motif", 3]
 button = "Scallop"
 
 [[step]]
-button = "Use for the selection"
+button = "Use for the Selection"
 
 [[step]]
 item = ["Give a line a motif", 4]
@@ -78,7 +82,7 @@ expect = { selected = 1 }
 button = "Bead"
 
 [[step]]
-button = "Use for the selection"
+button = "Use for the Selection"
 expect = { objects = 3, kinds = ["Fill", "Running", "Running"] }
 
 # A clipart item from a family.
@@ -119,6 +123,7 @@ command = "View > Show > Thread Look"
 
 [[step]]
 button = "Thread Look"
+expect = { on = "View > Show > Thread Look" }
 
 [[step]]
 test_only = true

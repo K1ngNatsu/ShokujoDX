@@ -8,7 +8,7 @@ keywords: bibliothek, designbibliothek, ordner, katalog, finden, suchen, filter,
 
 ## Die Designbibliothek
 
-**Design > Designbibliothek** (oder **Datei > Designbibliothek**) zeigt
+**Datei > Designbibliothek** (oder **Datei > Designbibliothek**) zeigt
 die Gruppe Bibliothek: die Designs in Ihren Designordnern und deren
 Unterordnern, mit einem Bild von jedem.
 

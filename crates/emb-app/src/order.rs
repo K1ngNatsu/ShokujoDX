@@ -1,4 +1,4 @@
-//! The Order Details window (Design > Orders, P13 Milestone 2): the
+//! The Order Details window (Output > Orders, P13 Milestone 2): the
 //! customer, the order number, the garment, the sizes, the placement, the
 //! due date and the notes of the order of the design. The worksheet, the
 //! approval sheet, the quote and the design properties CSV show them. The
@@ -54,13 +54,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut end_merge = false;
     let mut quote_window = false;
     crate::dock::docked(
-        egui::Window::new(tr("Order Details")).id(egui::Id::new("Order Details")),
+        crate::kit::Window::new(tr("Order Details")).id(egui::Id::new("Order Details")),
         ctx,
         egui::Id::new("Order Details"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     // Room for the list (egui gives a fixed window 420 points).
     .default_height(crate::dock::list_height(st.canvas_rect, 640.0))
@@ -134,7 +133,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                         crate::workspace::drag(&mut n)
                             .range(1..=MAX_QUANTITY)
                             .clamp_existing_to_range(false)
-                            .suffix(tr(" pieces")),
+                            .suffix(crate::kit::pieces(o.total_quantity())),
                     );
                     if r.changed() {
                         o.quantity = n;
@@ -151,11 +150,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     for (i, s) in o.sizes.iter_mut().enumerate() {
                         let r = ui.add(egui::TextEdit::singleline(&mut s.size).desired_width(60.0));
                         end_merge |= r.lost_focus();
+                        let count = s.count;
                         let r = ui.add(
                             crate::workspace::drag(&mut s.count)
                                 .range(0..=MAX_QUANTITY)
                                 .clamp_existing_to_range(false)
-                                .suffix(tr(" pieces")),
+                                .suffix(crate::kit::pieces(count)),
                         );
                         end_merge |= r.lost_focus() || r.drag_stopped();
                         if crate::a11y::named(ui.small_button(egui_phosphor::regular::X), tr("Remove the size"))

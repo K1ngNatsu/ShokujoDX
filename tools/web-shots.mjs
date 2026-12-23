@@ -52,7 +52,7 @@ const CASES = [
     "?stress=20000&probe=1",
     [
       // A swipe on the tab row shows the tabs at its end.
-      ["phone-portrait-tabs-swiped", () => finger(330, 13, 40, 13)],
+      ["phone-portrait-tabs-swiped", () => finger(330, 39, 40, 39)],
       // A tap on the button at the edge of the canvas hides the side panels
       // (upright: at the bottom edge; the place of the canvas from ?probe=1).
       [
@@ -81,7 +81,7 @@ const CASES = [
     "?stress=20000",
     [
       // A long press on the top ruler: the menu of the ruler.
-      ["phone-ruler-menu", () => hold(120, 202)],
+      ["phone-ruler-menu", () => hold(120, 228)],
       ["phone-ruler-closed", () => key("Escape")],
       // File: the menu with Check for Updates.
       ["phone-file-menu", () => finger(34, 13, 34, 13)],

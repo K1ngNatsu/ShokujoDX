@@ -16,11 +16,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         return;
     }
     let mut open = true;
-    egui::Window::new(tr("Overview"))
+    crate::kit::Window::new(tr("Overview"))
         .id(egui::Id::new("Overview"))
         .open(&mut open)
         .resizable(false)
-        .collapsible(true)
         .default_pos(egui::pos2(ctx.content_rect().right() - SIZE.x - 380.0, 160.0))
         .fit_screen(ctx)
         .show(ctx, |ui| contents(ui, st));

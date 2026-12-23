@@ -30,7 +30,7 @@ area = "windows"
 
 [[step]]
 item = ["Recognize Objects", 4]
-button = "Accept"
+button = "Make Objects"
 expect = { kinds = ["Fill", "Satin", "Running"], colors = 3 }
 
 # Change the size.
@@ -52,8 +52,8 @@ picture = "customer-larger"
 # Write the file again.
 [[step]]
 item = ["Write the file again", 0]
-command = "Design > Output > Export"
-expect = { window = "Export machine file" }
+command = "Output > Machine File > Export"
+expect = { window = "Export Machine File" }
 
 [[step]]
 test_only = true

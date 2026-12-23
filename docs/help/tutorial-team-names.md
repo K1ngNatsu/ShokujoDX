@@ -46,7 +46,7 @@ the value (for example the width between the seams of a sleeve).
    David;4
    ```
 
-3. Click **Add these names**. The list has four rows.
+3. Click **Add These Names**. The list has four rows.
 
 ![The Team Names window with four names](team-names-window)
 

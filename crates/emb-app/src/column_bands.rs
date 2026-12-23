@@ -199,13 +199,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let threads = st.doc.design().threads.clone();
     let selected = st.selected_satin();
     crate::dock::docked(
-        egui::Window::new(tr("Bands")).id(egui::Id::new("ColumnBands")),
+        crate::kit::Window::new(tr("Bands")).id(egui::Id::new("ColumnBands")),
         ctx,
         egui::Id::new("ColumnBands"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .default_width(360.0)
     .show(ctx, |ui| {
@@ -251,7 +250,7 @@ fn bands_ui(
     let n = w.threads.len();
     for (i, t) in w.threads.iter_mut().enumerate() {
         ui.horizontal(|ui| {
-            ui.label(crate::i18n::fill("Band {}", &[&(i + 1)]));
+            crate::kit::field(ui, crate::i18n::fill("Band {}", &[&(i + 1)]));
             egui::ComboBox::from_id_salt(("band_thread", i))
                 .selected_text(
                     t.and_then(|id| threads.iter().find(|x| x.id == id))
@@ -274,7 +273,7 @@ fn bands_ui(
         w.threads.push(None);
     }
     ui.horizontal(|ui| {
-        ui.label(tr("Overlap")).on_hover_text(tr(
+        crate::kit::field(ui, tr("Overlap")).on_hover_text(tr(
             "How far each band goes into the band next to it. A small overlap keeps the fabric from showing between the bands.",
         ));
         ui.add(
@@ -290,8 +289,7 @@ fn bands_ui(
     let overlap = w.overlap_mm;
     let ok = selected.is_some() && picks.len() == w.threads.len() && picks.len() >= 2;
     ui.horizontal(|ui| {
-        if ui
-            .add_enabled(ok, egui::Button::new(tr("Make bands")))
+        if crate::kit::main_button(ui, ok, tr("Make Bands"))
             .on_hover_text(tr(
                 "A satin column for each band, with the rails of the selected column.",
             ))

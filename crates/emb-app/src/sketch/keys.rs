@@ -258,7 +258,7 @@ pub(super) fn keys_window(ctx: &egui::Context, st: &mut AppState) {
     let mut changed = false;
     let mut defaults = false;
     let height = crate::dock::list_height(st.canvas_rect, 520.0);
-    crate::dock::docked(egui::Window::new(tr("Sketch Keys")).id(id), ctx, id, st.canvas_rect)
+    crate::dock::docked(crate::kit::Window::new(tr("Sketch Keys")).id(id), ctx, id, st.canvas_rect)
         .open(&mut open)
         .resizable(false)
         .default_height(height)

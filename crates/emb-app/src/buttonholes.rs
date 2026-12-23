@@ -231,7 +231,7 @@ fn sizes(shape: ButtonholeShape, units: Units) -> [(&'static str, &'static [Stan
 /// A slider of a stitch setting in mm.
 fn mm_slider(ui: &mut egui::Ui, label: &str, v: &mut f64, range: std::ops::RangeInclusive<f64>) -> bool {
     ui.horizontal(|ui| {
-        ui.label(label);
+        crate::kit::field(ui, label);
         ui.add(
             crate::workspace::slider(v, range)
                 .clamping(egui::SliderClamping::Edits)
@@ -248,7 +248,7 @@ fn spec_ui(ui: &mut egui::Ui, w: &mut ButtonholeWindow, units: Units) -> bool {
     let mut resize = false;
     let s = &mut w.spec;
     ui.horizontal(|ui| {
-        ui.label(tr("Shape"));
+        crate::kit::field(ui, tr("Shape"));
         egui::ComboBox::from_id_salt("buttonhole_shape")
             .selected_text(tr(s.shape.name()))
             .width(170.0)
@@ -265,7 +265,7 @@ fn spec_ui(ui: &mut egui::Ui, w: &mut ButtonholeWindow, units: Units) -> bool {
     let eyelet = s.shape == ButtonholeShape::Eyelet;
     let mut picked = None;
     ui.horizontal(|ui| {
-        ui.label(if eyelet { tr("Hole") } else { tr("Button") });
+        crate::kit::field(ui, if eyelet { tr("Hole") } else { tr("Button") });
         egui::ComboBox::from_id_salt("buttonhole_size")
             .selected_text(tr("Standard sizes"))
             .width(170.0)
@@ -294,7 +294,7 @@ fn spec_ui(ui: &mut egui::Ui, w: &mut ButtonholeWindow, units: Units) -> bool {
             resize = true;
         }
         ui.horizontal(|ui| {
-            ui.label(tr("Hole"));
+            crate::kit::field(ui, tr("Hole"));
             resize |= length_value(ui, &mut s.eye_mm, units, EYELET_MM.0, EYELET_MM.1).changed();
         });
     } else {
@@ -302,7 +302,7 @@ fn spec_ui(ui: &mut egui::Ui, w: &mut ButtonholeWindow, units: Units) -> bool {
             w.button_mm = Some(mm);
         }
         ui.horizontal(|ui| {
-            ui.label(tr("Button thickness"));
+            crate::kit::field(ui, tr("Button thickness"));
             let changed = length_value(ui, &mut w.thickness_mm, units, 0.0, 15.0)
                 .on_hover_text(tr("A domed button or a button with a shank needs a longer opening."))
                 .changed();
@@ -314,7 +314,7 @@ fn spec_ui(ui: &mut egui::Ui, w: &mut ButtonholeWindow, units: Units) -> bool {
             }
         });
         ui.horizontal(|ui| {
-            ui.label(tr("Opening"));
+            crate::kit::field(ui, tr("Opening"));
             let r = length_value(ui, &mut s.length_mm, units, OPENING_MM.0, OPENING_MM.1).on_hover_text(tr(
                 "The length of the cut: the diameter of the button and its thickness.",
             ));
@@ -385,13 +385,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let selected = st.selected_buttonholes().is_some();
     let units = st.settings.units;
     crate::dock::docked(
-        egui::Window::new(tr("Buttonholes")).id(egui::Id::new("Buttonholes")),
+        crate::kit::Window::new(tr("Buttonholes")).id(egui::Id::new("Buttonholes")),
         ctx,
         egui::Id::new("Buttonholes"),
         st.canvas_rect,
     )
     .open(&mut open)
-    .collapsible(false)
     .resizable(false)
     .default_width(320.0)
     .show(ctx, |ui| {
@@ -425,8 +424,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         } else {
             if !eyelet {
                 ui.horizontal(|ui| {
-                    ui.radio_value(&mut w.upright, true, tr("Upright"));
-                    ui.radio_value(&mut w.upright, false, tr("Level"));
+                    crate::kit::choice(
+                        ui,
+                        &mut w.upright,
+                        &[(true, tr("Upright"), ""), (false, tr("Level"), "")],
+                    );
                 });
             }
             ui.weak(tr("Select a line to place a string of buttonholes along it."));

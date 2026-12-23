@@ -139,7 +139,7 @@ The other shaping commands do not use lettering.
 
 ## Border trace
 
-**Artwork > Border Trace** adds a border round the selected objects, a
+**Artwork > Border** adds a border round the selected objects, a
 gap round them, or both, cut out of the objects under them. In the gap,
 the fabric shows.
 
@@ -194,11 +194,11 @@ objects (**Outside**) or in them (**Inside**):
   the objects). Outside and inside stay the same for outlines inside the
   objects.
 
-**Add Border** opens the same window, set to make one satin border, at
-the border position that you used last.
+To put a border around objects, use **Digitize > Border**: a plain border, a
+decorative border or a linked border. See [Drawing objects](digitizing).
 
 ## Export outlines
 
-**Artwork > Export Outlines** writes the shapes of the objects as SVG or
+**Output > Export Outlines** writes the shapes of the objects as SVG or
 EMF paths, for vector programs and cutters. For appliqué pieces, use
 **Digitize > Cutter File**.
