@@ -54,6 +54,12 @@ impl AppState {
 pub fn show(ctx: &egui::Context, st: &mut AppState) {
     let now = ctx.input(|i| i.time);
     st.time_message(now);
+    // The message waits while the first question is open: on a phone it
+    // would be over it.
+    if st.ask_machine.is_some() {
+        st.toast.since = now;
+        return;
+    }
     if st.message.is_empty() {
         return;
     }

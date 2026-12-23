@@ -560,7 +560,7 @@ pub fn recovery_window(ctx: &egui::Context, st: &mut AppState) {
         .default_width(460.0)
         .fit_screen(ctx)
         .show(ctx, |ui| {
-            ui.set_min_width(440.0);
+            ui.set_min_width(440.0_f32.min(ctx.content_rect().width() - 40.0));
             ui.label(tr(
                 "The app stopped before these designs were saved. Recover them, or discard the backups.",
             ));

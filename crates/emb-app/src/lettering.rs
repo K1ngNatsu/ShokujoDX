@@ -1094,7 +1094,8 @@ impl AppState {
         d.applied = None;
         d.focus = true;
         if let Some(h) = height {
-            d.height_mm = h.clamp(2.0, 300.0);
+            // A height to read: in steps of 0.1 mm.
+            d.height_mm = (h.clamp(2.0, 300.0) * 10.0).round() / 10.0;
         }
     }
 
@@ -3526,6 +3527,20 @@ mod tests {
         assert!(d.at.distance(Point::new(-40.0, 5.0)) < 0.6, "{:?}", d.at);
         h.st.preview_lettering(&mut d);
         assert!((middle(&h.st).1 - 35.0).abs() < 0.6);
+        // The bar under the ribbon shows the height of the window, and a
+        // change there changes the window.
+        assert!((d.height_mm * 10.0).fract().abs() < 1e-6, "steps of 0.1 mm");
+        let height = d.height_mm;
+        h.st.lettering_dialog = Some(d);
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut out = ctx.run_ui(Default::default(), |ui| crate::workspace::property_bar(ui, &mut h.st));
+        out.textures_delta.clear();
+        let shown = crate::workspace::units().fmt(height);
+        let nodes = crate::test_util::reader_nodes(&out);
+        assert!(nodes.iter().any(|(n, _)| n.contains(&shown)), "{shown}: {nodes:?}");
+        let d = h.st.lettering_dialog.take().unwrap();
+        assert_eq!(d.height_mm, height, "the bar does not change it");
         // Cancel takes the text back, and the tool ends.
         h.st.cancel_lettering(d);
         assert!(h.st.doc.design().objects().is_empty());

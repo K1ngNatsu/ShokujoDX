@@ -74,7 +74,9 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
         .fit_screen(ctx)
         .show(ctx, |ui| {
-            ui.set_max_width(420.0);
+            // On a phone: not wider than the screen, with the lists too.
+            ui.set_max_width(420.0_f32.min(ctx.content_rect().width() - 48.0));
+            let list = 290.0_f32.min(ui.available_width() - 70.0);
             ui.heading(tr("Which machine do you have?"));
             ui.label(tr(
                 "ShokujoDX then writes the files that your machine reads, and shows your hoop. You can change them later in Hoop > Machine and Hoop.",
@@ -89,7 +91,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 ui.label(tr("Brand"));
                 egui::ComboBox::from_id_salt("first_start_brand")
                     .selected_text(brand_label(brand.as_deref()))
-                    .width(260.0)
+                    .width(list)
+                    .truncate()
                     .height(400.0)
                     .show_ui(ui, |ui| {
                         for (b, ms) in &groups {
@@ -112,7 +115,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     .map_or_else(|| step.machine.clone(), |m| m.name.clone());
                 egui::ComboBox::from_id_salt("first_start_machine")
                     .selected_text(model)
-                    .width(260.0)
+                    .width(list)
+                    .truncate()
                     .height(400.0)
                     .show_ui(ui, |ui| {
                         for m in models {
@@ -137,7 +141,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 };
                 egui::ComboBox::from_id_salt("first_start_hoop")
                     .selected_text(step.hoop.as_deref().map(hoop_name).unwrap_or_default())
-                    .width(260.0)
+                    .width(list)
+                    .truncate()
                     .show_ui(ui, |ui| {
                         for id in &hoops {
                             ui.selectable_value(&mut step.hoop, Some(id.clone()), hoop_name(id));
@@ -217,6 +222,31 @@ mod tests {
 
     fn state() -> AppState {
         AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new())
+    }
+
+    /// The window is inside the screen of a phone, in each language.
+    #[test]
+    fn the_window_fits_a_phone() {
+        for lang in ["en", "de", "es", "ja"] {
+            crate::i18n::set_language(lang);
+            let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+            st.ask_machine = Some(MachineStep::new(&st));
+            let ctx = egui::Context::default();
+            for _ in 0..4 {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(360.0, 800.0))),
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(input, |ui| window(&ui.ctx().clone(), &mut st));
+                out.textures_delta.clear();
+            }
+            let rects = crate::steps::windows(&ctx);
+            crate::i18n::set_language("en");
+            assert!(
+                !rects.is_empty() && rects.iter().all(|r| r.left() >= 0.0 && r.right() <= 360.0),
+                "{lang}: {rects:?}"
+            );
+        }
     }
 
     #[test]
