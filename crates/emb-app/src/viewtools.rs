@@ -447,7 +447,7 @@ pub fn draw_fabric(painter: &egui::Painter, ctx: &egui::Context, rect: egui::Rec
 
 /// The settings of the thread look (View > Thread look menu).
 pub fn look_ui(ui: &mut egui::Ui, st: &mut AppState) {
-    if ui.checkbox(&mut st.show_thread_look, tr("Thread look")).changed() && st.show_thread_look {
+    if ui.checkbox(&mut st.show_thread_look, tr("Thread Look")).changed() && st.show_thread_look {
         st.show_plan = true;
     }
     let mut s = st.settings.clone();

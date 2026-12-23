@@ -507,12 +507,14 @@ pub fn nodes_of(update: &TreeUpdate) -> Vec<Node> {
         .collect()
 }
 
-/// The windows and menus that show (in points).
+/// The windows and menus that show (in points), without the message near
+/// the canvas (`toast.rs`).
 pub fn windows(ctx: &egui::Context) -> Vec<Rect> {
     ctx.memory(|m| {
         let visible = m.areas().visible_layer_ids();
         m.layer_ids()
             .filter(|l| visible.contains(l) && matches!(l.order, egui::Order::Middle | egui::Order::Foreground))
+            .filter(|l| l.id != crate::toast::id())
             .filter_map(|l| m.area_rect(l.id))
             .collect()
     })

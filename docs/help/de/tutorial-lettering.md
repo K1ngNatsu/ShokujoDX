@@ -52,7 +52,7 @@ Wählen Sie die Schrift und die Linie aus, und klicken Sie dann auf
 - Um die Buchstaben größer oder kleiner zu machen, ändern Sie die
   **Höhe** in den Objekteigenschaften. Oder ziehen Sie an einem Eckgriff
   der Auswahl.
-- **Buchstabenabstand** ändert den Abstand zwischen allen Buchstaben.
+- **Zeichenabstand** ändert den Abstand zwischen allen Buchstaben.
 - Um einen Buchstaben zu verschieben, klicken Sie auf **Digitalisieren >
   Auswählen > Umformen** und klicken Sie auf den Buchstaben. Ziehen Sie
   den Buchstaben, oder ändern Sie seinen Abstand und seinen Winkel in den

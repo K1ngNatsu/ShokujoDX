@@ -194,12 +194,12 @@ sind](hooping)).
 Wählen Sie die Schrift aus. Die Objekteigenschaften haben:
 
 - **Text**, **Schrift**, **Höhe** (die Höhe der Großbuchstaben).
-- **Buchstabenabstand**: zusätzlicher Abstand nach jedem Buchstaben.
+- **Zeichenabstand**: zusätzlicher Abstand nach jedem Buchstaben.
   **Zeilenabstand**: der Abstand zwischen den Zeilen, für Text mit
   mehreren Zeilen.
 - **Ausrichten**: **Links**, **Mitte** oder **Rechts**: wo der Text auf der
   Grundlinie beginnt.
-- Eine Änderung der Schrift, der **Höhe**, des **Buchstabenabstands**,
+- Eine Änderung der Schrift, der **Höhe**, des **Zeichenabstands**,
   der **Unterschneidung**, von **Fett** oder **Kursiv** lässt die Mitte des
   Textes an ihrem Platz: Der Text wird an seinen beiden Enden größer oder
   kleiner (bei der Höhe auch oben und unten). Eine Änderung des Textes

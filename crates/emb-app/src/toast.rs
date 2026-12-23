@@ -64,7 +64,7 @@ pub fn show(ctx: &egui::Context, st: &mut AppState) {
     let canvas = st.canvas_rect.unwrap_or(ctx.content_rect());
     let at = egui::pos2(canvas.center().x, canvas.bottom() - 44.0);
     let width = (canvas.width() - 60.0).clamp(160.0, 560.0);
-    egui::Area::new(egui::Id::new("toast"))
+    egui::Area::new(id())
         .order(egui::Order::Foreground)
         .interactable(false)
         .pivot(Align2::CENTER_BOTTOM)
@@ -88,6 +88,12 @@ pub fn show(ctx: &egui::Context, st: &mut AppState) {
                     ui.add(egui::Label::new(text).selectable(false).wrap());
                 });
         });
+}
+
+/// The id of the message (it is no window: a lesson and the pictures leave
+/// it out).
+pub fn id() -> egui::Id {
+    egui::Id::new("toast")
 }
 
 #[cfg(test)]

@@ -46,6 +46,7 @@ This file has the notes of one area of the project. The program window: the star
 
 - A window that is not resizable gets its contents 420 points high unless it sets `default_height` (egui): a window with a long scroll list sets it (`dock::list_height`).
 - Each window is a `kit::Window`; a question is an `egui::Modal` with `kit::modal_title` (ADR 0254). It has one `kit::main_button`, whose name says the action, and `kit::choice` for two to four options.
+- A closure of `ctx.data_mut`, `ctx.memory` or `ctx.input` has the lock of egui: a call in it that asks egui again (`Response::has_focus`, `ui.input`) stops the program. Take the answer before the closure. A new popup needs a test that opens it (`color_pick::tests::the_color_box_opens_and_gives_a_color`).
 - An answer of a command shows near the canvas for some seconds (`toast.rs`).
 - New lettering starts with its window (`AppState::start_lettering`); a click or a drag of a box on the canvas places it (`lettering::tool_input`).
 

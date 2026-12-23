@@ -1278,7 +1278,7 @@ pub enum EditTarget {
 
 /// The corner of the canvas for the Lettering window `d`: the corner that
 /// it has, or, if the letters are under the window there, the first corner
-/// where they are not.
+/// where the window covers the least of them.
 fn clear_corner(ctx: &egui::Context, st: &AppState, d: &LetteringDialog) -> egui::Align2 {
     let size = ctx
         .memory(|m| m.area_rect(egui::Id::new("Lettering")))
@@ -1293,7 +1293,11 @@ fn clear_corner(ctx: &egui::Context, st: &AppState, d: &LetteringDialog) -> egui
     let map = ViewMap::new(canvas, st.view, st.doc.design());
     let letters = egui::Rect::from_two_pos(map.to_screen(b.min), map.to_screen(b.max)).expand(8.0);
     let inside = canvas.shrink(crate::dock::MARGIN);
-    let free = |c: &egui::Align2| !c.align_size_within_rect(size, inside).intersects(letters);
+    let cover = |c: &egui::Align2| {
+        let r = c.align_size_within_rect(size, inside).intersect(letters);
+        r.width().max(0.0) * r.height().max(0.0)
+    };
+    // The first corner with the smallest cover (0 if one is free).
     [
         d.corner,
         egui::Align2::LEFT_TOP,
@@ -1302,7 +1306,7 @@ fn clear_corner(ctx: &egui::Context, st: &AppState, d: &LetteringDialog) -> egui
         egui::Align2::RIGHT_BOTTOM,
     ]
     .into_iter()
-    .find(free)
+    .min_by(|a, b| cover(a).total_cmp(&cover(b)))
     .unwrap_or(d.corner)
 }
 
@@ -1342,7 +1346,7 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
         ui.label(tr("Text"));
         let r = ui.add(
             egui::TextEdit::multiline(&mut d.text)
-                .desired_rows(3)
+                .desired_rows(2)
                 .desired_width(300.0)
                 .hint_text(tr("Type the text. Enter: new line.")),
         );
@@ -1370,14 +1374,12 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
                     .length(),
             );
         });
-        ui.weak(tr(
-            "The canvas shows the lettering as you type. Point to a font in the list to see it.",
-        ));
-        if d.edit.is_none() && st.tool == crate::draw::Tool::Lettering {
-            ui.weak(tr(
-                "Click the canvas to move the text there, or drag a box as high as the letters.",
-            ));
-        }
+        // One hint, so the window is not high and stays clear of the letters.
+        ui.weak(if d.edit.is_none() && st.tool == crate::draw::Tool::Lettering {
+            tr("Click the canvas to move the text there, or drag a box as high as the letters.")
+        } else {
+            tr("The canvas shows the lettering as you type. Point to a font in the list to see it.")
+        });
         // Characters that the font does not have (for example Arabic text
         // in a font with Latin letters only). The note is made again only
         // after a change of the text or the font.

@@ -91,6 +91,11 @@ pub fn swatch(ui: &mut egui::Ui, color: Rgb, size: f32, selected: bool, name: &s
 pub fn color_box(resp: &Response, now: Rgb, threads: bool, live: bool) -> Option<Pick> {
     let id = resp.id.with("color_box");
     let mut out = None;
+    // The pictures of the windows show the box of the first color.
+    #[cfg(test)]
+    if resp.ctx.data_mut(|d| d.remove_temp::<bool>(open_first())).is_some() {
+        egui::Popup::open_id(&resp.ctx, id);
+    }
     egui::Popup::from_toggle_button_response(resp)
         .id(id)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
@@ -102,6 +107,12 @@ pub fn color_box(resp: &Response, now: Rgb, threads: bool, live: bool) -> Option
             }
         });
     out
+}
+
+/// The mark that opens the box of the next color that draws.
+#[cfg(test)]
+pub fn open_first() -> Id {
+    Id::new("color_pick_open_first")
 }
 
 /// A color button for a place with a plain color: the response tells of a
@@ -279,8 +290,11 @@ fn free_color(ui: &mut egui::Ui, c: &mut HsvaGamma) -> bool {
             changed = true;
         }
         // The text that the user types stays until the field loses the focus.
+        // (`has_focus` reads the memory of egui: not in the closure, which
+        // has its lock.)
+        let typing = r.has_focus();
         ui.data_mut(|d| {
-            if r.has_focus() {
+            if typing {
                 d.insert_temp(code_id, code);
             } else {
                 d.remove_temp::<String>(code_id);
@@ -369,6 +383,94 @@ mod tests {
         h.st.give_thread(&[id], Pick::Color(Rgb(1, 2, 3)));
         let d = h.st.doc.design();
         assert_eq!(d.thread(d.object(id).unwrap().thread).unwrap().color, Rgb(1, 2, 3));
+    }
+
+    /// A small window with the color of the first object and a plain color.
+    struct Boxes {
+        ctx: egui::Context,
+        st: AppState,
+        plain: Rgb,
+    }
+
+    impl Boxes {
+        fn frame(&mut self, events: Vec<egui::Event>) -> Vec<(String, egui::Rect)> {
+            self.ctx.enable_accesskit();
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 700.0))),
+                events,
+                ..Default::default()
+            };
+            let (st, plain) = (&mut self.st, &mut self.plain);
+            let mut out = self.ctx.run_ui(input, |ui| {
+                publish(&ui.ctx().clone(), st);
+                let id = st.doc.design().objects()[0].id;
+                let d = st.doc.design();
+                let now = d.thread(d.objects()[0].thread).unwrap().color;
+                let r = swatch(ui, now, 18.0, false, "of the object");
+                thread_box(&r, st, &[id], now);
+                button(ui, plain);
+            });
+            out.textures_delta.clear();
+            crate::test_util::reader_nodes(&out)
+        }
+
+        fn click(&mut self, name: &str) {
+            self.frame(vec![]);
+            let nodes = self.frame(vec![]);
+            let at = nodes
+                .iter()
+                .find(|(n, _)| n == name)
+                .unwrap_or_else(|| panic!("no {name}: {nodes:?}"))
+                .1
+                .center();
+            for pressed in [true, false] {
+                self.frame(vec![
+                    egui::Event::PointerMoved(at),
+                    egui::Event::PointerButton {
+                        pos: at,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ]);
+            }
+        }
+    }
+
+    /// The box opens and its parts work. (Before, the field of the code
+    /// asked for the focus under the lock of egui, and the program stopped.)
+    #[test]
+    fn the_color_box_opens_and_gives_a_color() {
+        let mut st = crate::test_util::Harness::new().st;
+        let (name, color) = {
+            let t = &st.chart().unwrap().threads[2];
+            let text = t.code.as_ref().map_or(t.name.clone(), |c| format!("{c}  {}", t.name));
+            (text, t.color)
+        };
+        st.selection.clear();
+        let mut b = Boxes {
+            ctx: egui::Context::default(),
+            st,
+            plain: Rgb(200, 30, 45),
+        };
+        b.click("of the object");
+        b.click(&name);
+        let d = b.st.doc.design();
+        assert_eq!(d.thread(d.objects()[0].thread).unwrap().color, color);
+        // A plain color, with a typed code.
+        b.click(tr("Change the color"));
+        b.click(&Rgb(200, 30, 45).to_hex());
+        let all = egui::Event::Key {
+            key: egui::Key::A,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND,
+        };
+        b.frame(vec![all]);
+        b.frame(vec![egui::Event::Text("#0A64C8".into())]);
+        b.frame(vec![]);
+        assert_eq!(b.plain, Rgb(10, 100, 200));
     }
 
     #[test]

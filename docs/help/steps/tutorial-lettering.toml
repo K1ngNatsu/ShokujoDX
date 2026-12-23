@@ -55,6 +55,7 @@ command = "View > Show > Thread Look"
 
 [[step]]
 button = "Thread Look"
+expect = { on = "View > Show > Thread Look" }
 
 [[step]]
 test_only = true
@@ -62,7 +63,7 @@ key = "Escape"
 
 [[step]]
 picture = "lettering-arc"
-around = [[-45.0, -35.0], [45.0, 20.0]]
+around = [[-45.0, -30.0], [60.0, 25.0]]
 
 [[step]]
 expect = { objects = 1, colors = 1, warnings = 0 }
