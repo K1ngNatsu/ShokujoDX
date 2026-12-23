@@ -812,6 +812,10 @@ fn touch_defaults(st: &mut AppState) {
     } else {
         s.text_scale = 1.25;
     }
+    // The first question shows the mode of now ("Show me the basics").
+    if let Some(step) = &mut st.ask_machine {
+        step.simple = s.simple_mode;
+    }
     st.set_settings(s);
 }
 
