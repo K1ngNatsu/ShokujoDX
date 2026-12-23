@@ -3,7 +3,7 @@
 //!
 //! - Each object has functions (`emb_model::Functions`): tie-in, tie-off,
 //!   trim after (automatic, always, never) and stop after. The Object
-//!   Properties panel and the Edit tab of the ribbon change them.
+//!   Properties panel and the Stitches tab of the ribbon change them.
 //! - Split at needle cuts the object under the stitch cursor in two, where
 //!   the cursor is.
 //! - The Stitch list panel shows each record of the stitch plan. A click on a
@@ -240,7 +240,7 @@ pub fn section(ui: &mut egui::Ui, st: &mut AppState) {
             .on_hover_text(tr("Lock stitches where the object ends before a trim"));
     });
     ui.horizontal(|ui| {
-        ui.label(tr("Trim after"));
+        crate::kit::field(ui, tr("Trim after"));
         egui::ComboBox::from_id_salt("trim_mode")
             .selected_text(match f.trim {
                 TrimMode::Auto => tr("Automatic"),
@@ -260,7 +260,7 @@ pub fn section(ui: &mut egui::Ui, st: &mut AppState) {
                     ));
             });
     });
-    ui.checkbox(&mut f.stop, tr("Stop After")).on_hover_text(tr(
+    ui.checkbox(&mut f.stop, tr("Stop after")).on_hover_text(tr(
         "The machine stops after this object, for example to put on appliqué fabric",
     ));
     ui.checkbox(&mut f.slow, tr("Sew slowly")).on_hover_text(tr(

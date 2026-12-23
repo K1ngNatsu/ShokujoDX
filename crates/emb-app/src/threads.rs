@@ -7,11 +7,12 @@
 //! - Thread chart: search a chart; click a chart thread to give its look to
 //!   the current thread, Ctrl+click to add it as a new thread.
 
-use eframe::egui::{self, Color32, RichText, Sense, Vec2};
+use eframe::egui::{self, RichText, Sense, Vec2};
 use emb_model::{MergeKey, Rgb, ThreadChart, ThreadId, ThreadLook, colorway::chart_look};
 
 use crate::app::AppState;
 use crate::canvas::color32;
+use crate::color_pick::Pick;
 use crate::file::Notice;
 use crate::i18n::tr;
 
@@ -49,11 +50,6 @@ pub fn load_charts() -> (Vec<ThreadChart>, Vec<String>) {
         }
     }
     (charts, errors)
-}
-
-/// Rgb to egui color and back.
-fn rgb(c: Color32) -> Rgb {
-    Rgb(c.r(), c.g(), c.b())
 }
 
 impl AppState {
@@ -218,30 +214,12 @@ impl AppState {
     }
 }
 
-/// A color swatch that opens a color picker. Returns the new color when the
+/// A color swatch that opens the color box. Returns the new color when the
 /// user changes it.
-fn swatch_picker(ui: &mut egui::Ui, id: egui::Id, color: Rgb, size: f32, selected: bool, tip: &str) -> Option<Rgb> {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
-    let p = ui.painter();
-    p.rect_filled(rect, 3.0, color32(color));
-    let ring = if selected {
-        egui::Stroke::new(2.0, ui.visuals().selection.stroke.color)
-    } else {
-        egui::Stroke::new(1.0, ui.visuals().weak_text_color())
-    };
-    p.rect_stroke(rect, 3.0, ring, egui::StrokeKind::Outside);
-    let resp = resp.on_hover_text(tip);
-    let mut out = None;
-    egui::Popup::from_toggle_button_response(&resp)
-        .id(id)
-        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-        .show(|ui| {
-            let mut c = color32(color);
-            if egui::color_picker::color_picker_color32(ui, &mut c, egui::color_picker::Alpha::Opaque) {
-                out = Some(rgb(c));
-            }
-        });
-    out
+fn swatch_picker(ui: &mut egui::Ui, color: Rgb, tip: &str) -> Option<Rgb> {
+    let mut c = color;
+    let r = crate::color_pick::button(ui, &mut c).on_hover_text(tip);
+    r.changed().then_some(c)
 }
 
 /// The Threads panel.
@@ -329,7 +307,7 @@ fn colorway_section(ui: &mut egui::Ui, st: &mut AppState) {
         ui.label(tr("Background"));
         let shown = background.unwrap_or(Rgb(255, 255, 255));
         let tip = "The fabric color, inside the hoop. It changes with the colorway.";
-        if let Some(c) = swatch_picker(ui, ui.id().with("background"), shown, 18.0, false, tip) {
+        if let Some(c) = swatch_picker(ui, shown, tip) {
             st.doc
                 .edit_merged(tr("Background color"), MergeKey::new("background"), |d| {
                     d.background = Some(c)
@@ -350,14 +328,7 @@ fn colorway_section(ui: &mut egui::Ui, st: &mut AppState) {
             "The second color of the fabric in the 3D look: the light threads of a denim, \
              or the second fiber of a heather. It changes with the colorway.",
         );
-        if let Some(c) = swatch_picker(
-            ui,
-            ui.id().with("fabric_mix"),
-            mix.unwrap_or(Rgb(255, 255, 255)),
-            18.0,
-            false,
-            tip,
-        ) {
+        if let Some(c) = swatch_picker(ui, mix.unwrap_or(Rgb(255, 255, 255)), tip) {
             st.doc
                 .edit_merged(tr("Second fabric color"), MergeKey::new("fabric_mix"), |d| {
                     d.fabric_mix = Some(c)
@@ -388,18 +359,16 @@ fn threads_section(ui: &mut egui::Ui, st: &mut AppState) {
     }
     egui::Grid::new("threads").num_columns(4).striped(true).show(ui, |ui| {
         for (t, n) in threads.iter().zip(&counts) {
-            let picked = swatch_picker(
-                ui,
-                ui.id().with(("thread", t.id.0)),
-                t.color,
-                18.0,
-                current == Some(t.id),
-                tr("Click: change the color"),
-            );
-            if let Some(c) = picked {
-                let mut look = ThreadLook::of(t);
-                look.color = c;
-                st.set_look(t.id, look, "Thread color", Some(format!("thread-color-{}", t.id.0)));
+            let resp = crate::color_pick::swatch(ui, t.color, 18.0, current == Some(t.id), &t.name)
+                .on_hover_text(tr("Click: change the color"));
+            match crate::color_pick::color_box(&resp, t.color, false, true) {
+                Some(Pick::Chart(look)) => st.set_look(t.id, look, "Set thread from chart", None),
+                Some(Pick::Color(c)) => {
+                    let mut look = ThreadLook::of(t);
+                    look.color = c;
+                    st.set_look(t.id, look, "Thread color", Some(format!("thread-color-{}", t.id.0)));
+                }
+                _ => {}
             }
             let mut name = t.name.clone();
             let r = ui.add(egui::TextEdit::singleline(&mut name).desired_width(120.0));
@@ -484,9 +453,8 @@ fn threads_section(ui: &mut egui::Ui, st: &mut AppState) {
                     ui.label(&t.name);
                     for (i, cw) in looks.iter().enumerate() {
                         let Some((_, look)) = cw.get(row) else { continue };
-                        let id = ui.id().with(("cw", i, t.id.0));
                         let tip = format!("{}: {}", colorways[i], look.name);
-                        if let Some(c) = swatch_picker(ui, id, look.color, 16.0, false, &tip) {
+                        if let Some(c) = swatch_picker(ui, look.color, &tip) {
                             let mut l = look.clone();
                             l.color = c;
                             st.doc.edit_merged(

@@ -234,9 +234,6 @@ pub fn grabs(st: &AppState, p: Point) -> bool {
 /// The Backdrop panel: shown in the Properties tab when the design has a backdrop.
 pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
     let Some(b) = st.doc.design().backdrop.clone() else {
-        if ui.button(tr("Load Backdrop Picture…")).clicked() {
-            st.import_bitmap_dialog();
-        }
         return;
     };
     egui::CollapsingHeader::new(format!("Backdrop: {}", b.name))

@@ -419,16 +419,15 @@ pub(super) fn fabric_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
 /// The background color (the fabric color) and No Background.
 pub(super) fn background_pick(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
     let bg = st.doc.design().background;
-    let mut c = bg.map(crate::canvas::color32).unwrap_or(Color32::WHITE);
+    let mut rgb = bg.unwrap_or(emb_model::Rgb(255, 255, 255));
     let r = ui
         .horizontal(|ui| {
             ui.label(tr("Background"));
-            egui::color_picker::color_edit_button_srgba(ui, &mut c, egui::color_picker::Alpha::Opaque)
+            crate::color_pick::button(ui, &mut rgb)
         })
         .inner
         .on_hover_text(tr("The fabric color inside the hoop. It changes with the colorway."));
     if r.changed() {
-        let rgb = emb_model::Rgb(c.r(), c.g(), c.b());
         st.doc
             .edit_merged(tr("Background color"), emb_model::MergeKey::new("background"), |d| {
                 d.background = Some(rgb)

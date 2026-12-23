@@ -94,10 +94,13 @@ Schritt, in einem Ordner:
   ohne Farben;
 - die **Strassvorlage** (SVG, PDF), für ein Design mit Steinen.
 
-Das Programm behält Ihre Wahl für das nächste Mal. Die Arbeit kommt in
-die Warteschlange; die Gruppe **Exporte** zeigt sie, damit Sie
-weiterarbeiten können. Siehe [Anleitung: Ausgabe für die
-Produktion](tutorial-output).
+Drei Schaltflächen oben wählen die Dateien: **Für meine Maschine** (die
+Maschinendateien und die Projektdatei), **Für die Werkstatt** (dazu das
+Arbeitsblatt und ein Bild) und **Für den Kunden** (dazu das Freigabeblatt
+und ein Bild). **Details** hat alle Dateien einzeln. Das Programm behält
+Ihre Wahl für das nächste Mal. Die Arbeit kommt in die Warteschlange; der
+Bereich **Exporte** zeigt sie, damit Sie weiterarbeiten können. Siehe
+[Anleitung: Ausgabe für die Produktion](tutorial-output).
 
 ## Das Arbeitsblatt und das Freigabeblatt
 
@@ -144,7 +147,7 @@ Projekte und Maschinendateien.
 ## Tipps
 
 - Prüfen Sie das Format Ihrer Maschine (die Liste Maschine im Tab
-  Design). Die meisten Heimmaschinen lesen nur ihr eigenes Format.
+  **Rahmen**). Die meisten Heimmaschinen lesen nur ihr eigenes Format.
 - Prüfen Sie den Ordner auf dem USB-Stick. Auf USB senden benutzt den
   Ordner Ihrer Maschine.
 - Siehe [Fragen und Probleme](troubleshooting), wenn die Maschine die

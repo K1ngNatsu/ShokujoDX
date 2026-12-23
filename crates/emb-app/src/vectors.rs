@@ -129,10 +129,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, path: &Pat
 
 /// A color swatch that opens a color picker.
 fn color_button(ui: &mut egui::Ui, c: &mut Rgb) {
-    let mut rgb = [c.0, c.1, c.2];
-    if ui.color_edit_button_srgb(&mut rgb).changed() {
-        *c = Rgb(rgb[0], rgb[1], rgb[2]);
-    }
+    crate::color_pick::button(ui, c);
 }
 
 pub fn convert_help(to: ConvertTo) -> &'static str {

@@ -58,7 +58,7 @@ test_only = true
 tab = "View"
 
 [[step]]
-choose = ["Outline Type", "Satin"]
+choose = ["Outline type", "Satin"]
 expect = { objects = 6, colors = 6 }
 
 [[step]]

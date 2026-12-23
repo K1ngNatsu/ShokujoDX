@@ -1,6 +1,6 @@
 # ADR 0254: One look for all windows
 
-Status: accepted (the owner, 2026-12-23). Changes ADR 0057.
+Date: 2026-12-23 · Status: Accepted (the owner). Changes ADR 0057.
 
 ## Context
 

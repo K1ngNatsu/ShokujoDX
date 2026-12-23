@@ -29,17 +29,17 @@ item = ["The arch: Column Pairs", 3]
 key = "Enter"
 expect = { objects = 2, kinds = ["Vector", "Satin"] }
 
-# The S: Column C.
+# The S: a fixed width.
 [[step]]
-item = ["The S: Column C", 1]
+item = ["The S: a fixed width", 1]
 command = "Digitize > Columns > Fixed-Width Column"
 
 [[step]]
-item = ["The S: Column C", 2]
+item = ["The S: a fixed width", 2]
 clicks = [[20.0, -30.0], [32.0, -22.0, 1], [20.0, -12.0, 1], [8.0, -2.0, 1], [20.0, 6.0]]
 
 [[step]]
-item = ["The S: Column C", 3]
+item = ["The S: a fixed width", 3]
 key = "Enter"
 expect = { objects = 3, kinds = ["Vector", "Satin", "Satin"] }
 

@@ -194,8 +194,8 @@ objects (**Outside**) or in them (**Inside**):
   the objects). Outside and inside stay the same for outlines inside the
   objects.
 
-**Add Border** opens the same window, set to make one satin border, at
-the border position that you used last.
+To put a border around objects, use **Digitize > Border**: a plain border, a
+decorative border or a linked border. See [Drawing objects](digitizing).
 
 ## Export outlines
 

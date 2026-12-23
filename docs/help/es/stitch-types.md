@@ -107,11 +107,11 @@ puntos de aguja a lo largo de sus líneas).
 
 ## Rellenos con líneas: líneas guía y líneas de división
 
-- **Línea guía** (Florentino): seleccione un relleno y una línea, y
-  después **Puntadas > Dirección > Curvar filas**. Las filas se curvan
-  como la línea. La línea se consume.
-- **Líneas guía** (Guiado): seleccione un relleno y una o más líneas, y
-  después **Líneas guía**. Las filas siguen las líneas y cambian de una a
+- **Curvar filas** (Florentino): seleccione un relleno y una línea, y
+  después **Puntadas > Dirección > Curvar filas**. Las filas se curvan como
+  la línea. La línea se consume.
+- **Seguir líneas** (Guiado): seleccione un relleno y una o más líneas, y
+  después **Seguir líneas**. Las filas siguen las líneas y cambian de una a
   la siguiente.
 - **Líneas de división** (División del usuario): seleccione un relleno y
   una o más líneas, y después **Líneas de división**. Las filas se dividen

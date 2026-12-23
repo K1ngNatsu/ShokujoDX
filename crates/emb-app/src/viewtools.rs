@@ -447,7 +447,7 @@ pub fn draw_fabric(painter: &egui::Painter, ctx: &egui::Context, rect: egui::Rec
 
 /// The settings of the thread look (View > Thread look menu).
 pub fn look_ui(ui: &mut egui::Ui, st: &mut AppState) {
-    if ui.checkbox(&mut st.show_thread_look, tr("Thread Look")).changed() && st.show_thread_look {
+    if ui.checkbox(&mut st.show_thread_look, tr("Thread look")).changed() && st.show_thread_look {
         st.show_plan = true;
     }
     let mut s = st.settings.clone();
@@ -775,10 +775,7 @@ pub fn display_colors_ui(ui: &mut egui::Ui, c: &mut DisplayColors) {
                         *value = own.then_some(default);
                     }
                     if let Some(rgb) = value {
-                        let mut a = [rgb.0, rgb.1, rgb.2];
-                        if egui::color_picker::color_edit_button_srgb(ui, &mut a).changed() {
-                            *rgb = Rgb(a[0], a[1], a[2]);
-                        }
+                        crate::color_pick::button(ui, rgb);
                     } else {
                         ui.weak(tr("the color of the theme"));
                     }

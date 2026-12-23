@@ -87,6 +87,22 @@ pub fn choice<T: Copy + PartialEq>(ui: &mut egui::Ui, value: &mut T, options: &[
     changed
 }
 
+/// The label of a field in a panel. All labels of a panel have one width, so
+/// the sliders and the values begin at one line (ADR 0255). A long label
+/// goes on in a second line.
+pub fn field(ui: &mut egui::Ui, text: impl Into<String>) -> egui::Response {
+    // From the width of the panel, not from the rest of a row.
+    let width = (ui.max_rect().width() * 0.34).clamp(84.0, 132.0);
+    let height = ui.spacing().interact_size.y;
+    let layout = egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true);
+    ui.allocate_ui_with_layout(vec2(width, height), layout, |ui| {
+        ui.set_min_width(width);
+        ui.set_max_width(width);
+        ui.add(egui::Label::new(text.into()).wrap())
+    })
+    .inner
+}
+
 /// One button of a row of joined buttons.
 pub fn segment(ui: &mut egui::Ui, name: &str, on: bool, first: bool, last: bool, enabled: bool) -> egui::Response {
     let (fill, line) = {
@@ -221,16 +237,8 @@ impl<'a> Window<'a> {
         self.map(|w| w.max_width(width))
     }
 
-    pub fn max_height(self, height: f32) -> Self {
-        self.map(|w| w.max_height(height))
-    }
-
     pub fn drag_area(self, area: egui::WindowDrag) -> Self {
         self.map(|w| w.drag_area(area))
-    }
-
-    pub fn vscroll(self, on: bool) -> Self {
-        self.map(|w| w.vscroll(on))
     }
 
     pub fn show<R>(

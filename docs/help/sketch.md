@@ -327,10 +327,10 @@ other constraints let them.
   place to the last, 360° all round; **Flip**: clockwise). A rectangular
   pattern has a count, a spacing and an angle for each of its two
   directions (**Line**: click a line, and the direction goes along it).
-- A preview shows the copies in purple while you change the values.
-  **OK** or **Enter** makes the pattern in one undo step, **Apply** makes
-  it and keeps the window open for the next one, and **Esc** or
-  **Cancel** closes the window.
+- A preview shows the copies in purple while you change the values. **Make
+  Pattern** or **Enter** makes the pattern in one undo step, **Apply** makes
+  it and keeps the window open for the next one, and **Esc** or **Cancel**
+  closes the window.
 
 With **Associative** on (the default), the copies stay tied to the curves
 that you copied: change or drag them, and the copies follow at their

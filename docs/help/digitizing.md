@@ -48,8 +48,8 @@ tools stay on until you tap **Done** (see [Touch screens](canvas)).
 
 - **Line**: a running stitch line. Left click: corner; right click: curve
   point; Enter: finish.
-- **Manual**: each click is one needle point. Use it for a few exact
-  stitches, for example a tie-down.
+- **Single Stitches**: each click is one needle point. Use it for a few
+  exact stitches, for example a tie-down.
 - **Freehand**: drag to draw. The program smooths the line.
 - **Smart Drawing**: drag to draw. A stroke near a straight line, a
   rectangle, a triangle, a circle or an ellipse becomes that clean shape
@@ -65,9 +65,9 @@ types](stitch-types).
 
 ## Fills
 
-- **Shape**: a filled area (tatami). Click round the area; Enter or a
+- **Fill Shape**: a filled area (tatami). Click round the area; Enter or a
   click on the first point finishes it.
-- **Complex Fill**: an area with holes. Click the outline, Enter; then
+- **Fill with Holes**: an area with holes. Click the outline, Enter; then
   each hole, Enter; then Enter again to finish.
 - **Free Shape**: drag round the area. The program smooths the outline.
 - **Turning**: a fill whose stitches turn. Click the outline, Enter; then
@@ -85,8 +85,8 @@ types](stitch-types).
 - **Column Pairs**: click a point on one side, then the matching point on
   the other side, pair by pair. Each pair sets the direction of the
   stitches there. Enter: finish.
-- **Column C**: a column of fixed width along a line. The property bar
-  sets the width.
+- **Fixed-Width Column**: a column of fixed width along a line. The property
+  bar sets the width.
 - **Ring**: a satin ring. Drag corner to corner. The property bar sets
   the width.
 

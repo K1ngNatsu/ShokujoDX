@@ -5,7 +5,7 @@
 use crate::workspace::Length;
 use eframe::egui::{self, Color32, Mesh, Pos2, Rect, Shape, Stroke};
 use emb_geom::{Point, Transform};
-use emb_model::{AppliqueParams, AppliquePiece, MergeKey, ObjectId, ObjectKind, Rgb, TackDown, outline_edges};
+use emb_model::{AppliqueParams, AppliquePiece, MergeKey, ObjectId, ObjectKind, TackDown, outline_edges};
 
 use crate::app::AppState;
 use crate::canvas::{CanvasView, color32};
@@ -191,7 +191,7 @@ pub fn properties(
         |ui: &mut egui::Ui, label: &str, v: &mut f64, range: std::ops::RangeInclusive<f64>, word: Option<Word>| {
             // Wrapped: the word after the slider can be long in a translation.
             ui.horizontal_wrapped(|ui| {
-                let l = ui.label(label);
+                let l = crate::kit::field(ui, label);
                 if let Some((_, help)) = word {
                     l.on_hover_text(help);
                 }
@@ -212,7 +212,7 @@ pub fn properties(
             "A line that shows where to put the fabric. The machine stops after it.",
         ));
     ui.horizontal(|ui| {
-        ui.label(tr("2. Tack-down"));
+        crate::kit::field(ui, tr("2. Tack-down"));
         egui::ComboBox::from_id_salt("tack_down")
             .selected_text(tack_name(p.tack_down))
             .show_ui(ui, |ui| {
@@ -263,11 +263,11 @@ pub fn properties(
         );
     }
     ui.horizontal(|ui| {
-        ui.label(tr("Fabric Color"))
+        crate::kit::field(ui, tr("Fabric color"))
             .on_hover_text(tr("The color of the appliqué fabric, for the display."));
-        let mut c = color32(p.fabric.unwrap_or(DEFAULT_FABRIC));
-        if ui.color_edit_button_srgba(&mut c).changed() {
-            p.fabric = Some(Rgb(c.r(), c.g(), c.b()));
+        let mut c = p.fabric.unwrap_or(DEFAULT_FABRIC);
+        if crate::color_pick::button(ui, &mut c).changed() {
+            p.fabric = Some(c);
         }
         if p.fabric.is_some() && ui.small_button(tr("None")).clicked() {
             p.fabric = None;
@@ -275,7 +275,7 @@ pub fn properties(
     });
     // The weave of the appliqué fabric in the 3D look (ADR 0128).
     ui.horizontal(|ui| {
-        ui.label(tr("Fabric surface")).on_hover_text(tr(
+        crate::kit::field(ui, tr("Fabric surface")).on_hover_text(tr(
             "The weave of the appliqué fabric, for the 3D look. Twill is the usual fabric of appliqué.",
         ));
         let now = p.fabric_weave();
@@ -300,7 +300,7 @@ pub fn properties(
         ));
         for (k, pc) in new_pieces.iter_mut().enumerate() {
             ui.horizontal(|ui| {
-                ui.label(crate::i18n::fill("Piece {}", &[&(k + 1)]));
+                crate::kit::field(ui, crate::i18n::fill("Piece {}", &[&(k + 1)]));
                 let mut layer = pc.layer + 1;
                 if ui
                     .add(
@@ -313,13 +313,12 @@ pub fn properties(
                 {
                     pc.layer = layer.clamp(1, emb_model::applique::MAX_LAYERS) - 1;
                 }
-                let mut c = color32(pc.fabric_color(&p));
-                if ui
-                    .color_edit_button_srgba(&mut c)
+                let mut c = pc.fabric_color(&p);
+                if crate::color_pick::button(ui, &mut c)
                     .on_hover_text(tr("The fabric color of this piece"))
                     .changed()
                 {
-                    pc.fabric = Some(Rgb(c.r(), c.g(), c.b()));
+                    pc.fabric = Some(c);
                 }
                 if pc.fabric.is_some() && ui.small_button(tr("Object color")).clicked() {
                     pc.fabric = None;
@@ -535,6 +534,7 @@ impl AppState {
 #[cfg(test)]
 mod tests {
     use emb_geom::{BBox, Path};
+    use emb_model::Rgb;
 
     use super::*;
     use crate::test_util::Harness;

@@ -103,10 +103,10 @@ needle points along their lines).
 
 ## Fills with lines: guide lines and split lines
 
-- **Guide Line** (Florentine): select a fill and a line, then **Stitches > Direction > Bend Rows**. The rows bend like the line. The line is
-  used up.
-- **Guide Lines** (Guided): select a fill and one or more lines, then
-  **Guide Lines**. The rows follow the lines and change from one to the
+- **Bend Rows** (Florentine): select a fill and a line, then **Stitches >
+  Direction > Bend Rows**. The rows bend like the line. The line is used up.
+- **Follow Lines** (Guided): select a fill and one or more lines, then
+  **Follow Lines**. The rows follow the lines and change from one to the
   next.
 - **Split Lines** (User split): select a fill and one or more lines, then
   **Split Lines**. The rows are split where they cross the lines, so the

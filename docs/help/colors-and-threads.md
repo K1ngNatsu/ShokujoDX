@@ -21,9 +21,11 @@ keywords: color, colour, thread, chart, brand, madeira, isacord, sulky, colorway
   thread. The views show a thinner or a thicker thread. The density of
   the objects is for a 40 weight thread: for another weight, a note
   tells you the spacing to use.
-- To give an object another thread, select the object and click the
-  thread. Or right-click the object and use **Thread**. Object Properties
-  has the thread too.
+- To give an object another thread, select the object and click the thread.
+  Or click the color in Object Properties or in the Sequence panel: a box
+  opens with the threads of the design, a search in your thread chart and a
+  free color. The **+** after the threads opens the same box to add a
+  thread.
 - **Add thread** adds a thread.
 - **Remove Unused** removes the threads that no object uses.
 - **Cycle Colors**: each used thread takes the color of the next one. Do

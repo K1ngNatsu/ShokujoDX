@@ -1,6 +1,6 @@
 # ADR 0253: The ribbon follows the work of the user
 
-Status: accepted (the owner, 2026-12-23). Changes ADR 0010, 0055, 0058
+Date: 2026-12-23 · Status: Accepted (the owner). Changes ADR 0010, 0055, 0058
 and 0183.
 
 ## Context

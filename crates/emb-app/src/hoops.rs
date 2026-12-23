@@ -96,7 +96,7 @@ impl AppState {
         self.user_hoops = user;
     }
 
-    /// The hoops of the Hoop list on the Design tab, in groups with their
+    /// The hoops of the Hoop list on the Hoop tab, in groups with their
     /// headings: the user's favorite hoops (My Hoops), the hoops of the
     /// machine of the design (in the order of the machine), then the other
     /// hoops. Empty groups are not in the list.
@@ -602,7 +602,7 @@ fn hoop_form(ui: &mut egui::Ui, st: &mut AppState) {
         }
         if h.shape == HoopShape::RoundedRectangle {
             let mut r = h.corner_radius_mm.unwrap_or(10.0);
-            ui.label(tr("Corner Radius"));
+            ui.label(tr("Corner radius"));
             crate::workspace::length_value(ui, &mut r, units, 0.5, 500.0);
             h.corner_radius_mm = Some(r);
             ui.end_row();

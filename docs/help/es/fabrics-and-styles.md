@@ -50,11 +50,10 @@ relleno, una columna de satén, una línea o letras) y haga clic en
   doble).
 
 La ventana muestra los valores y el tamaño de la cuadrícula. **Hacer
-muestras** pone las copias en un diseño nuevo, cada una con su valor
-debajo, en el bastidor de su diseño: su diseño no cambia. Si la
-cuadrícula es más grande que el bastidor, las muestras van en varios
-bastidores (la pestaña Bastidores). Bórdelas en su tela y use el ajuste
-que se vea mejor.
+muestras** pone las copias en un diseño nuevo, cada una con su valor debajo,
+en el bastidor de su diseño: su diseño no cambia. Si la cuadrícula es más
+grande que el bastidor, las muestras van en varios bastidores (**Bastidor >
+Modo de bastidores**). Bórdelas en su tela y use el ajuste que se vea mejor.
 
 ## Propiedades actuales
 
@@ -74,7 +73,7 @@ Un estilo es un conjunto de ajustes de puntada con un nombre. **Bastidor > Estil
 - **Estilo nuevo** crea un estilo con los ajustes de los objetos
   seleccionados. Escriba primero un **Nombre del estilo**.
 - **Aplicar** da a los objetos seleccionados los ajustes del estilo. La
-  lista **Estilo** de la pestaña Diseño hace lo mismo.
+  lista **Estilo** de la pestaña **Bastidor** hace lo mismo.
 - **Actualizar** toma en el estilo los ajustes de los objetos
   seleccionados. Los objetos conservan sus ajustes hasta que lo aplique de
   nuevo.
@@ -93,10 +92,10 @@ la selección en cualquier diseño.
 Una plantilla da a un diseño nuevo su máquina, su bastidor, su tela, las
 propiedades actuales, los estilos, los hilos y las notas.
 
-- **Nuevo a partir de plantilla** (pestaña Diseño, menú Archivo o la
-  página de inicio) empieza un diseño nuevo a partir de una plantilla.
-  **Normal** tiene los ajustes incorporados. **Usar para Nuevo** hace que
-  una plantilla sea la que usa **Nuevo**.
+- **Nuevo a partir de plantilla** (menú Archivo o la página de inicio)
+  empieza un diseño nuevo a partir de una plantilla. **Normal** tiene los
+  ajustes incorporados. **Usar para Nuevo** hace que una plantilla sea la
+  que usa **Nuevo**.
 - **Adorno de encaje** y **Borde de encaje** empiezan un diseño de encaje
   independiente. Vea [Tutorial: un adorno de encaje](tutorial-lace).
 - **Guardar como plantilla** guarda los ajustes de este diseño como

@@ -89,9 +89,13 @@ in a folder:
   with no colors;
 - the **Rhinestone template** (SVG, PDF), for a design with stones.
 
-The program keeps your choice for the next time. The work goes in the
-queue; the **Exports** panel shows it, so you can go on working. See
-[Tutorial: production output](tutorial-output).
+Three buttons at the top choose the files: **For my machine** (the machine
+files and the project file), **For the shop** (also the worksheet and a
+picture) and **For the customer** (also the approval sheet and a picture).
+**Details** has all the files one by one. The program keeps your choice for
+the next time. The work goes in the queue; the **Exports** panel shows it,
+so you can go on working. See [Tutorial: production
+output](tutorial-output).
 
 ## The worksheet and the approval sheet
 
@@ -135,7 +139,7 @@ machine files.
 
 ## Tips
 
-- Check the format of your machine (the Machine list on the Design tab).
+- Check the format of your machine (the Machine list on the **Hoop** tab).
   Most home machines read only their own format.
 - Check the folder on the USB stick. Send to USB uses the folder of your
   machine.

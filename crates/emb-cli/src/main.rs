@@ -72,7 +72,7 @@ Usage:
       price list (per_1000, min_piece, free_colors, per_color, setup,
       digitizing, digitizing_per_1000, rush_percent, tax_percent, and
       [[breaks]] with from and percent_off). With no --quantity, --new-design,
-      --rush or --garment, the order of the design (Design > Order Details)
+      --rush or --garment, the order of the design (Output > Order Details)
       gives them. --sheet writes the quote sheet (PDF) for the customer.
   emb-cli script <script.rhai> <input>... [--set <name>=<value>]... [--out <dir>]
                [--machine <id>]

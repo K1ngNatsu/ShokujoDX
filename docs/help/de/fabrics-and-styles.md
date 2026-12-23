@@ -50,12 +50,12 @@ Schriftzug) und klicken Sie auf **Ausgabe > Drucken > Testmuster**.
   die Unterlage gibt es eine Kopie für jede Art (keine, leicht, auto,
   stark, doppelt).
 
-Das Fenster zeigt die Werte und die Größe des Rasters. **Muster
-erstellen** legt die Kopien in ein neues Design, jede mit ihrem Wert
-darunter, im Rahmen Ihres Designs: Ihr Design ändert sich nicht. Ist das
-Raster größer als der Rahmen, kommen die Muster auf mehrere Einspannungen
-(das Register Einspannen). Sticken Sie sie auf Ihren Stoff und verwenden
-Sie die Einstellung, die am besten aussieht.
+Das Fenster zeigt die Werte und die Größe des Rasters. **Muster erstellen**
+legt die Kopien in ein neues Design, jede mit ihrem Wert darunter, im Rahmen
+Ihres Designs: Ihr Design ändert sich nicht. Ist das Raster größer als der
+Rahmen, kommen die Muster auf mehrere Einspannungen (**Rahmen >
+Einspannmodus**). Sticken Sie sie auf Ihren Stoff und verwenden Sie die
+Einstellung, die am besten aussieht.
 
 ## Aktuelle Eigenschaften
 
@@ -75,7 +75,7 @@ Ein Stil ist ein Satz von Sticheinstellungen mit einem Namen. **Rahmen > Stile**
 - **Neuer Stil** erstellt einen Stil aus den Einstellungen der ausgewählten
   Objekte. Tippen Sie zuerst einen **Stilnamen**.
 - **Anwenden** gibt den ausgewählten Objekten die Einstellungen des Stils.
-  Die Liste **Stil** des Tabs Design tut dasselbe.
+  Die Liste **Stil** des Tabs **Rahmen** tut dasselbe.
 - **Aktualisieren** übernimmt die Einstellungen der ausgewählten Objekte in
   den Stil. Objekte behalten ihre Einstellungen, bis Sie ihn wieder
   anwenden.
@@ -94,10 +94,9 @@ ihn in jedem Design auf die Auswahl an.
 Eine Vorlage gibt einem neuen Design seine Maschine, seinen Rahmen, seinen
 Stoff, die aktuellen Eigenschaften, die Stile, die Garne und die Notizen.
 
-- **Neu aus Vorlage** (Tab Design, Dateimenü oder die Startseite) beginnt
-  ein neues Design aus einer Vorlage. **Normal** hat die eingebauten
-  Einstellungen. **Für Neu verwenden** macht eine Vorlage zu der, die
-  **Neu** benutzt.
+- **Neu aus Vorlage** (Dateimenü oder die Startseite) beginnt ein neues
+  Design aus einer Vorlage. **Normal** hat die eingebauten Einstellungen.
+  **Für Neu verwenden** macht eine Vorlage zu der, die **Neu** benutzt.
 - **Spitzenornament** und **Spitzenkante** beginnen ein Design aus
   freistehender Spitze. Siehe [Anleitung: ein
   Spitzenornament](tutorial-lace).

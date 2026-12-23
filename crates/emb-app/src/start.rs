@@ -24,6 +24,9 @@ use crate::ribbon::Cmd;
 /// The size of a design picture on the start page, points.
 const THUMB: f32 = 96.0;
 
+/// The size of a card of an action, points.
+const ACTION: Vec2 = Vec2::new(184.0, 104.0);
+
 /// The start page checks again after this time which recent files are on
 /// the disk, in seconds.
 const RECHECK_S: f64 = 2.0;
@@ -231,6 +234,51 @@ fn cards(ui: &mut egui::Ui, st: &AppState, paths: &[PathBuf]) -> Option<PathBuf>
     open
 }
 
+/// A large card with an icon, a name and a line about it. Returns `true` on
+/// a click.
+fn action(ui: &mut egui::Ui, icon: &str, name: &str, about: &str, tip: &str, main: bool) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(ACTION, egui::Sense::click());
+    let resp = crate::a11y::named(resp, name).on_hover_text(tip);
+    let v = ui.visuals();
+    let hot = resp.hovered() || resp.has_focus();
+    let (fill, text, quiet) = if main {
+        let fill = crate::kit::accent(v);
+        (fill, crate::kit::text_on(fill), crate::kit::text_on(fill))
+    } else {
+        (
+            v.widgets.inactive.weak_bg_fill,
+            v.strong_text_color(),
+            v.weak_text_color(),
+        )
+    };
+    let edge = if hot {
+        v.text_color()
+    } else {
+        v.widgets.noninteractive.bg_stroke.color
+    };
+    let p = ui.painter().with_clip_rect(rect);
+    p.rect(rect, 8.0, fill, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+    let left = rect.left() + 14.0;
+    p.text(
+        egui::pos2(left, rect.top() + 24.0),
+        egui::Align2::LEFT_CENTER,
+        icon,
+        egui::FontId::proportional(28.0),
+        text,
+    );
+    let width = rect.width() - 28.0;
+    let line = |s: &str, size: f32, color| {
+        let mut job = egui::text::LayoutJob::simple(s.to_owned(), egui::FontId::proportional(size), color, width);
+        job.wrap.max_rows = 2;
+        ui.ctx().fonts_mut(|f| f.layout_job(job))
+    };
+    let title = line(name, 16.0, text);
+    let under = rect.top() + 44.0 + title.size().y;
+    p.galley(egui::pos2(left, rect.top() + 42.0), title, text);
+    p.galley(egui::pos2(left, under), line(about, 12.0, quiet), quiet);
+    resp.clicked()
+}
+
 /// The start page.
 pub fn page(ui: &mut egui::Ui, st: &mut AppState) {
     let ctx = ui.ctx().clone();
@@ -258,63 +306,55 @@ pub fn page(ui: &mut egui::Ui, st: &mut AppState) {
                     st.open_help("whats-new", None);
                 }
                 ui.add_space(12.0);
+                use egui_phosphor::regular as ph;
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::splat(12.0);
+                    let cards = [
+                        (Cmd::New, ph::FILE_PLUS, tr("New Design"), tr("An empty hoop to draw in")),
+                        (Cmd::Open, ph::FOLDER_OPEN, tr("Open a Design"), tr("A project or a machine file")),
+                        (Cmd::PictureWizard, ph::IMAGE, tr("From a Picture"), tr("A logo or a photo becomes stitches")),
+                        (
+                            Cmd::Tool(crate::draw::Tool::Lettering),
+                            ph::TEXT_AA,
+                            tr("Add a Name"),
+                            tr("Type a name and choose the letters"),
+                        ),
+                    ];
+                    for (cmd, icon, name, about) in cards {
+                        if action(ui, icon, name, about, cmd.meta().2, false) {
+                            run = Some(cmd);
+                        }
+                    }
+                    // The first tutorial as a lesson in the program (ADR 0177).
+                    let tip = tr("Do the first tutorial in the program: the lesson shows one step at a time, marks what to click and checks the design.");
+                    if action(ui, ph::GRADUATION_CAP, tr("Start the Lesson"), tr("Your first design, step by step"), tip, true) {
+                        st.start_lesson("tutorial-first-design", 0);
+                    }
+                });
+                ui.add_space(20.0);
+                ui.label(RichText::new(tr("Recent designs")).size(16.0).strong());
+                ui.add_space(4.0);
+                if recent.is_empty() {
+                    ui.weak(tr("The designs that you open and save show here."));
+                } else if let Some(p) = cards(ui, st, &recent) {
+                    open = Some(p);
+                }
+                ui.add_space(20.0);
                 ui.columns(2, |cols| {
                     let ui = &mut cols[0];
-                    ui.label(RichText::new(tr("Start")).size(16.0).strong());
-                    for cmd in [
-                        Cmd::New,
-                        Cmd::NewFromTemplate,
-                        Cmd::Open,
-                        Cmd::PictureWizard,
-                        Cmd::Library,
-                    ] {
+                    ui.label(RichText::new(tr("More ways to start")).size(16.0).strong());
+                    for cmd in [Cmd::NewFromTemplate, Cmd::Library, Cmd::Kiosk] {
                         let (_, label, tip) = cmd.meta();
-                        let text = match cmd {
-                            Cmd::New => tr("New design"),
-                            Cmd::Open => tr("Open a design…"),
+                        let label = match cmd {
                             Cmd::Library => tr("Design Library"),
+                            Cmd::Kiosk => tr("Lettering kiosk (for shops)"),
                             _ => label,
                         };
-                        if ui
-                            .add(egui::Button::new(text).min_size(Vec2::new(220.0, 28.0)))
-                            .on_hover_text(tip)
-                            .clicked()
-                        {
+                        if ui.link(label).on_hover_text(tip).clicked() {
                             run = Some(cmd);
                         }
                     }
                     ui.add_space(12.0);
-                    ui.label(RichText::new(tr("Learn")).size(16.0).strong());
-                    // The first path of the tutorials, and all paths (P19
-                    // Part 2).
-                    for id in [
-                        "getting-started",
-                        "tutorial-first-design",
-                        "tutorial-to-machine",
-                        crate::help::TUTORIALS_ID,
-                    ] {
-                        let title = match id {
-                            "getting-started" => tr("Getting started"),
-                            "tutorial-first-design" => tr("Tutorial: your first design"),
-                            "tutorial-to-machine" => tr("Tutorial: from the computer to the machine"),
-                            _ => tr("All tutorials"),
-                        };
-                        if ui.link(title).clicked() {
-                            st.open_help(id, None);
-                        }
-                    }
-                    // The first tutorial as a lesson in the program (ADR 0177).
-                    if ui
-                        .link(tr("Your first design as a lesson"))
-                        .on_hover_text(tr("Do the first tutorial in the program: the lesson shows one step at a time, marks what to click and checks the design."))
-                        .clicked()
-                    {
-                        st.start_lesson("tutorial-first-design", 0);
-                    }
-                    if ui.link(tr("Keyboard Shortcuts")).clicked() {
-                        st.open_help(crate::help::KEYBOARD_ID, None);
-                    }
-                    ui.add_space(8.0);
                     let mut s = st.settings.clone();
                     if ui
                         .checkbox(&mut s.simple_mode, tr("Simple mode: fewer tools, larger buttons"))
@@ -323,8 +363,19 @@ pub fn page(ui: &mut egui::Ui, st: &mut AppState) {
                     {
                         run = Some(Cmd::Toggle(crate::ribbon::Flag::SimpleMode));
                     }
-                    if ui.link(tr("Lettering kiosk (for shops)")).clicked() {
-                        run = Some(Cmd::Kiosk);
+                    let ui = &mut cols[1];
+                    ui.label(RichText::new(tr("Learn")).size(16.0).strong());
+                    // The first path of the tutorials, and all paths (P19
+                    // Part 2).
+                    for (id, title) in [
+                        ("getting-started", tr("Getting started")),
+                        ("tutorial-to-machine", tr("Tutorial: from the computer to the machine")),
+                        (crate::help::TUTORIALS_ID, tr("All tutorials")),
+                        (crate::help::KEYBOARD_ID, tr("Keyboard Shortcuts")),
+                    ] {
+                        if ui.link(title).clicked() {
+                            st.open_help(id, None);
+                        }
                     }
                     ui.add_space(8.0);
                     ui.label(tr("Ask a question:"));
@@ -340,13 +391,6 @@ pub fn page(ui: &mut egui::Ui, st: &mut AppState) {
                             st.ask_help(&q);
                         }
                     });
-                    let ui = &mut cols[1];
-                    ui.label(RichText::new(tr("Recent designs")).size(16.0).strong());
-                    if recent.is_empty() {
-                        ui.weak(tr("The designs that you open and save show here."));
-                    } else if let Some(p) = cards(ui, st, &recent) {
-                        open = Some(p);
-                    }
                 });
                 ui.add_space(16.0);
                 let mut s = st.settings.clone();
@@ -361,6 +405,10 @@ pub fn page(ui: &mut egui::Ui, st: &mut AppState) {
         });
     });
     if let Some(cmd) = run {
+        // Add a Name: in a new design, if the open one has objects.
+        if cmd == Cmd::Tool(crate::draw::Tool::Lettering) && !st.doc.design().objects().is_empty() {
+            st.run(Cmd::New, &ctx);
+        }
         st.run(cmd, &ctx);
         // A new or opened design shows; the mode switch stays on this page.
         if !matches!(cmd, Cmd::Toggle(_)) {

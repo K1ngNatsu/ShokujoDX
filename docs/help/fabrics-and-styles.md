@@ -47,11 +47,11 @@ line or lettering), then click **Output > Print > Test Swatches**.
   underlay there is one copy for each kind (none, light, auto, heavy,
   double).
 
-The window shows the values and the size of the grid. **Make Swatches**
-puts the copies in a new design, each with its value under it, in the
-hoop of your design: your design does not change. If the grid is larger
-than the hoop, the swatches go on more hoopings (the Hooping tab). Sew
-them on your fabric and use the setting that looks best.
+The window shows the values and the size of the grid. **Make Swatches** puts
+the copies in a new design, each with its value under it, in the hoop of
+your design: your design does not change. If the grid is larger than the
+hoop, the swatches go on more hoopings (**Hoop > Hooping Mode**). Sew them
+on your fabric and use the setting that looks best.
 
 ## Current properties
 
@@ -71,7 +71,7 @@ shows the Styles panel:
 - **New style** makes a style from the settings of the selected objects.
   Type a **Style name** first.
 - **Apply** gives the selected objects the settings of the style. The
-  **Style** list of the Design tab does the same.
+  **Style** list of the **Hoop** tab does the same.
 - **Update** takes the settings of the selected objects into the style.
   Objects keep their settings until you apply it again.
 - **Delete** removes the style.
@@ -88,9 +88,9 @@ designs: **Hoop > Fabric and Styles** applies it to the selection in any design.
 A template gives a new design its machine, hoop, fabric, current
 properties, styles, threads and notes.
 
-- **New from Template** (Design tab, File menu or the start page) starts a
-  new design from a template. **Normal** has the built-in settings. **Use
-  for New** makes a template the one that **New** uses.
+- **New from Template** (File menu or the start page) starts a new design
+  from a template. **Normal** has the built-in settings. **Use for New**
+  makes a template the one that **New** uses.
 - **Lace ornament** and **Lace edge** start a free-standing lace design.
   See [Tutorial: a lace ornament](tutorial-lace).
 - **Save as Template** saves the settings of this design as a template.

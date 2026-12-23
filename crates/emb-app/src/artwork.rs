@@ -72,7 +72,7 @@ impl Default for ArtworkWindows {
 
 pub(crate) fn number(ui: &mut egui::Ui, label: &str, help: &str, v: &mut f64, range: std::ops::RangeInclusive<f64>) {
     ui.horizontal(|ui| {
-        ui.label(label).on_hover_text(help);
+        crate::kit::field(ui, label).on_hover_text(help);
         ui.add(
             crate::workspace::drag(v)
                 .range(range)
@@ -86,7 +86,7 @@ pub(crate) fn number(ui: &mut egui::Ui, label: &str, help: &str, v: &mut f64, ra
 
 pub(crate) fn count(ui: &mut egui::Ui, label: &str, v: &mut u32, range: std::ops::RangeInclusive<u32>) {
     ui.horizontal(|ui| {
-        ui.label(label);
+        crate::kit::field(ui, label);
         ui.add(crate::workspace::drag(v).range(range).clamp_existing_to_range(false));
     });
 }
@@ -95,7 +95,7 @@ pub(crate) fn count(ui: &mut egui::Ui, label: &str, v: &mut u32, range: std::ops
 /// in the help text).
 fn place_ui(ui: &mut egui::Ui, place: &mut BorderPlace, help: &str) {
     ui.horizontal(|ui| {
-        ui.label(tr("Border position")).on_hover_text(help);
+        crate::kit::field(ui, tr("Border position")).on_hover_text(help);
         let all = BorderPlace::ALL.map(|p| (p, tr(p.name()), help));
         crate::kit::choice(ui, place, &all);
     });
@@ -134,7 +134,7 @@ pub(crate) fn linked_border_ui(ui: &mut egui::Ui, st: &mut AppState) {
     );
     if spec.border_mm > 0.0 {
         ui.horizontal(|ui| {
-                    ui.label(tr("Stitch"));
+                    crate::kit::field(ui, tr("Stitch"));
                     egui::ComboBox::from_id_salt("trace_stitch")
                         .selected_text(tr(spec.stitch.name()))
                         .show_ui(ui, |ui| {
@@ -148,7 +148,7 @@ pub(crate) fn linked_border_ui(ui: &mut egui::Ui, st: &mut AppState) {
                         });
                 });
         ui.horizontal(|ui| {
-            ui.label(tr("Thread"));
+            crate::kit::field(ui, tr("Thread"));
             let name = d.thread(spec.thread).map_or("—".to_string(), |t| t.name.clone());
             egui::ComboBox::from_id_salt("trace_thread")
                 .selected_text(name)
@@ -168,7 +168,7 @@ pub(crate) fn linked_border_ui(ui: &mut egui::Ui, st: &mut AppState) {
             ),
         );
         ui.horizontal(|ui| {
-            ui.label(tr("Sew order"));
+            crate::kit::field(ui, tr("Sew order"));
             crate::kit::choice(
                 ui,
                 &mut spec.order,
@@ -230,7 +230,7 @@ pub(crate) fn linked_border_ui(ui: &mut egui::Ui, st: &mut AppState) {
 
 fn corners_ui(ui: &mut egui::Ui, corners: &mut Join) {
     ui.horizontal(|ui| {
-        ui.label(tr("Corners"));
+        crate::kit::field(ui, tr("Corners"));
         crate::kit::choice(
             ui,
             corners,
@@ -321,7 +321,7 @@ fn offsets_window(ctx: &egui::Context, st: &mut AppState) {
         }
         corners_ui(ui, &mut w.spec.corners);
         ui.horizontal(|ui| {
-            ui.label(tr("Make"));
+            crate::kit::field(ui, tr("Make"));
             crate::kit::choice(
                 ui,
                 &mut w.spec.make,

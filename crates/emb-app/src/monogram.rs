@@ -229,10 +229,7 @@ impl AppState {
 fn rgb_edit(ui: &mut egui::Ui, label: &str, c: &mut Rgb) {
     ui.horizontal(|ui| {
         ui.label(label);
-        let mut v = [c.0, c.1, c.2];
-        if ui.color_edit_button_srgb(&mut v).changed() {
-            *c = Rgb(v[0], v[1], v[2]);
-        }
+        crate::color_pick::button(ui, c);
     });
 }
 

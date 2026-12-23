@@ -209,8 +209,9 @@ Objekte herum (**Außen**) oder in ihnen (**Innen**) hinzu:
   Mitte der Objekte hin). Außen und innen bleiben für Umrisse in den
   Objekten gleich.
 
-**Rand hinzufügen** öffnet dasselbe Fenster, eingestellt auf einen
-Satinrand, mit der Position des Rands, die Sie zuletzt benutzt haben.
+Für einen Rand um Objekte benutzen Sie **Digitalisieren > Rand**: ein
+einfacher Rand, ein Zierrand oder ein verknüpfter Rand. Siehe [Objekte
+zeichnen](digitizing).
 
 ## Umrisse exportieren
 

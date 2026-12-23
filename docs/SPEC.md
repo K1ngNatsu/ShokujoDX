@@ -197,7 +197,7 @@ The UI is the main reason for this project. A new user must be able to digitize 
 
 **Layout (ribbon, as in CAD programs; ADR 0010):**
 
-- Top: a ribbon with a File menu, quick-access buttons and the tabs Digitize, Lettering, Artwork, Specialty, Edit, Arrange, Color, View, Design, Hooping and Help (and Sketch while a sketch is open). Each tab has named panels of commands. Below the ribbon: the property bar of the current tool or selection.
+- Top: a ribbon with a File menu, quick-access buttons and the tabs Digitize, Stitches, Lettering, Artwork, Specialty, Edit, Arrange, Color, Hoop, View, Output and Help (and Sketch while a sketch is open; ADR 0253). Each tab has named panels of commands. Export, Send to USB, the search and the options always show at the right end. Below the ribbon: the property bar of the current tool or selection.
 - Center: canvas with the hoop boundary, a grid in mm or inches (the units of the program, ADR 0187), and zoom from 10 % to 3200 %.
 - Right: Object Properties panel. It shows only the parameters of the selected stitch type.
 - Left: Sequence panel. It shows color blocks and their objects at the same time, in sew order, with thumbnails. Drag objects or blocks to reorder. It shows the color-change count and offers a layer-safe merge. See `docs/design/toolsets.md`.

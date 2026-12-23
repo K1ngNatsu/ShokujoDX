@@ -354,9 +354,9 @@ tan cerca como lo permiten sus demás restricciones.
   direcciones (**Línea**: haga clic en una línea, y la dirección va a lo
   largo de ella).
 - Una vista previa muestra las copias en violeta mientras cambia los
-  valores. **Aceptar** o **Intro** crea el patrón en un paso de deshacer,
-  **Aplicar** lo crea y deja la ventana abierta para el siguiente, y
-  **Esc** o **Cancelar** cierra la ventana.
+  valores. **Crear patrón** o **Intro** crea el patrón en un paso de
+  deshacer, **Aplicar** lo crea y deja la ventana abierta para el siguiente,
+  y **Esc** o **Cancelar** cierra la ventana.
 
 Con **Asociativo** activado (lo predeterminado), las copias quedan unidas
 a las curvas copiadas: cámbielas o arrástrelas, y las copias las siguen

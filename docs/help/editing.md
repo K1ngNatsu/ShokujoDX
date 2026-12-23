@@ -52,16 +52,16 @@ See [The design library and clipart](library).
   apart or the knife separated.
 - **Split at Needle**: cut the object under the stitch cursor in two,
   where the cursor is.
-- **Close Gaps…**: join the ends of the selected lines where they are
-  near, so lines that you drew one at a time (Freehand, Line) become one
-  line or a closed shape. Set the **Gap**: ends nearer than this join, the
-  nearest ends first, at the point halfway between them. The window starts
-  with a gap that joins each end that has another end within 10 mm. With **Cut
-  overshoots**, two lines that go across each other near their ends are
-  cut where they cross. A line closes when its two ends are near. Lines
-  join only with lines of the same color. The canvas shows the result
-  while you change the gap; **OK** keeps it. To sew a closed shape as a
-  fill, use **Convert**.
+- **Close Gaps…**: join the ends of the selected lines where they are near,
+  so lines that you drew one at a time (Freehand, Line) become one line or a
+  closed shape. Set the **Gap**: ends nearer than this join, the nearest
+  ends first, at the point halfway between them. The window starts with a
+  gap that joins each end that has another end within 10 mm. With **Cut
+  overshoots**, two lines that go across each other near their ends are cut
+  where they cross. A line closes when its two ends are near. Lines join
+  only with lines of the same color. The canvas shows the result while you
+  change the gap; **Close Gaps** keeps it. To sew a closed shape as a fill,
+  use **Convert**.
 - **Trim Segment**: click a part of a line between two crossings, or an
   end past the last crossing: that part goes. The crossings are with
   other lines, the outlines of other objects and the line itself. Use it
@@ -89,14 +89,14 @@ See [The design library and clipart](library).
 - **Clean Up…**: removes small faults from the selected lines, fills and
   vector objects, as from an SVG file or a trace. Set the **Detail size**:
   **Remove small loops and spikes** (where a line crosses itself, or goes
-  out and comes back), **Smooth zig-zags** (corners stay sharp) and
-  **Remove tiny parts**. The parts of a fill outline that go over each
-  other become one area. The canvas shows the result; **OK** keeps it.
-  Satin columns, appliqué and lettering do not change.
+  out and comes back), **Smooth zig-zags** (corners stay sharp) and **Remove
+  tiny parts**. The parts of a fill outline that go over each other become
+  one area. The canvas shows the result; **Clean Up** keeps it. Satin
+  columns, appliqué and lettering do not change.
 - **Envelope…**: bends the selected lines, fills, satin columns, appliqué
   and vector objects into a shape (arch, bulge, pennant, perspective and
-  more), with an **Amount**. The canvas shows the result; **OK** keeps it.
-  Lettering has its own envelope (Lettering art).
+  more), with an **Amount**. The canvas shows the result; **Bend the
+  Shapes** keeps it. Lettering has its own envelope (Lettering art).
 - **Copy Properties**: select the objects, click Copy Properties, then
   click the object to copy from. The selected objects get its color, and
   its stitch settings where they are of the same kind (fill to fill, line

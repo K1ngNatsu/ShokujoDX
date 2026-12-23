@@ -273,7 +273,7 @@ impl AppState {
 
 fn tiles_choice(ui: &mut egui::Ui, salt: &str, v: &mut Option<MeanderTile>, none: &str) {
     ui.horizontal(|ui| {
-        ui.label(tr("Pattern"));
+        crate::kit::field(ui, tr("Pattern"));
         egui::ComboBox::from_id_salt(salt)
             .selected_text(v.map_or(tr(none), |t| tr(t.name())))
             .show_ui(ui, |ui| {

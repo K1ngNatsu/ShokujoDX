@@ -52,7 +52,7 @@ bleiben an, bis Sie auf **Fertig** tippen (siehe
 
 - **Linie**: eine Steppstichlinie. Linksklick: Ecke; Rechtsklick:
   Kurvenpunkt; Eingabe: abschließen.
-- **Manuell**: Jeder Klick ist ein Einstichpunkt. Benutzen Sie es für
+- **Einzelstiche**: Jeder Klick ist ein Einstichpunkt. Benutzen Sie es für
   wenige genaue Stiche, zum Beispiel einen Heftstich.
 - **Freihand**: Ziehen Sie, um zu zeichnen. Das Programm glättet die Linie.
 - **Intelligentes Zeichnen**: Ziehen Sie, um zu zeichnen. Ein Strich nahe
@@ -70,9 +70,9 @@ Linien des Objekts als ein Netz). Siehe [Sticharten](stitch-types).
 
 ## Füllungen
 
-- **Form**: eine gefüllte Fläche (Tatami). Klicken Sie um die Fläche
+- **Füllform**: eine gefüllte Fläche (Tatami). Klicken Sie um die Fläche
   herum; Eingabe oder ein Klick auf den ersten Punkt schließt sie ab.
-- **Komplexe Füllung**: eine Fläche mit Löchern. Klicken Sie den Umriss,
+- **Füllung mit Löchern**: eine Fläche mit Löchern. Klicken Sie den Umriss,
   Eingabe; dann jedes Loch, Eingabe; dann noch einmal Eingabe zum
   Abschließen.
 - **Freie Form**: Ziehen Sie um die Fläche herum. Das Programm glättet den
@@ -95,8 +95,8 @@ Linien des Objekts als ein Netz). Siehe [Sticharten](stitch-types).
 - **Säule nach Paaren**: Klicken Sie einen Punkt auf einer Seite, dann den
   passenden Punkt auf der anderen Seite, Paar für Paar. Jedes Paar legt
   dort die Richtung der Stiche fest. Eingabe: abschließen.
-- **Säule C**: eine Säule fester Breite entlang einer Linie. Die
-  Eigenschaftsleiste legt die Breite fest.
+- **Säule mit fester Breite**: eine Säule fester Breite entlang einer Linie.
+  Die Eigenschaftsleiste legt die Breite fest.
 - **Ring**: ein Satinring. Ziehen Sie von Ecke zu Ecke. Die
   Eigenschaftsleiste legt die Breite fest.
 

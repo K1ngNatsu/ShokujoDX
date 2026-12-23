@@ -212,7 +212,7 @@ fn blends_window(ctx: &egui::Context, st: &mut AppState) {
                 .filter(|id| threads.iter().any(|t| t.id == *id))
                 .or_else(|| threads.get(1).map(|t| t.id));
             ui.horizontal(|ui| {
-                ui.label(tr("Second color"));
+                crate::kit::field(ui, tr("Second color"));
                 egui::ComboBox::from_id_salt("blend_second")
                     .selected_text(
                         second
@@ -498,7 +498,7 @@ fn decorative_ui(ui: &mut egui::Ui, st: &mut AppState) -> bool {
             ui.ctx().request_repaint();
         }
         ui.horizontal(|ui| {
-            ui.label(tr("Shape")).on_hover_text(tr(
+            crate::kit::field(ui, tr("Shape")).on_hover_text(tr(
                 "Each border has a shape of its own. Choose another shape to make a border of your own.",
             ));
             let own = all.get(w.frame).map_or("", |f| f.shape.name());
@@ -515,7 +515,7 @@ fn decorative_ui(ui: &mut egui::Ui, st: &mut AppState) -> bool {
                 });
         });
         ui.horizontal(|ui| {
-            ui.label(tr("Size of the stitches")).on_hover_text(tr(
+            crate::kit::field(ui, tr("Size of the stitches")).on_hover_text(tr(
                 "The width of a satin border, the gap of two lines, or the size of the motifs: 100 % is the size of the border.",
             ));
             let mut pct = w.frame_scale * 100.0;
@@ -528,7 +528,7 @@ fn decorative_ui(ui: &mut egui::Ui, st: &mut AppState) -> bool {
             w.frame_scale = pct / 100.0;
         });
         ui.horizontal(|ui| {
-            ui.label(tr("Space round the objects"));
+            crate::kit::field(ui, tr("Space round the objects"));
             ui.add(
                 crate::workspace::slider(&mut w.frame_margin_mm, 0.0..=20.0)
                     .clamping(egui::SliderClamping::Edits)

@@ -250,7 +250,7 @@ fn bands_ui(
     let n = w.threads.len();
     for (i, t) in w.threads.iter_mut().enumerate() {
         ui.horizontal(|ui| {
-            ui.label(crate::i18n::fill("Band {}", &[&(i + 1)]));
+            crate::kit::field(ui, crate::i18n::fill("Band {}", &[&(i + 1)]));
             egui::ComboBox::from_id_salt(("band_thread", i))
                 .selected_text(
                     t.and_then(|id| threads.iter().find(|x| x.id == id))
@@ -273,7 +273,7 @@ fn bands_ui(
         w.threads.push(None);
     }
     ui.horizontal(|ui| {
-        ui.label(tr("Overlap")).on_hover_text(tr(
+        crate::kit::field(ui, tr("Overlap")).on_hover_text(tr(
             "How far each band goes into the band next to it. A small overlap keeps the fabric from showing between the bands.",
         ));
         ui.add(

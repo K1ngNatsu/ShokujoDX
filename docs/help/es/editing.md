@@ -59,15 +59,15 @@ Vea [La biblioteca de diseños y los cliparts](library).
 - **Dividir en la aguja**: corte en dos el objeto bajo el cursor de
   puntada, donde está el cursor.
 - **Cerrar huecos…**: une los extremos de las líneas seleccionadas donde
-  están cerca, para que las líneas que dibujó una a una (Mano alzada,
-  Línea) sean una línea o una forma cerrada. Defina el **Hueco**: los
-  extremos más cercanos se unen, los más cercanos primero, en el punto
-  medio entre ellos. La ventana empieza con un hueco que une cada extremo
-  que tiene otro extremo a menos de 10 mm. Con **Cortar sobrantes**, dos líneas que se cruzan
-  cerca de sus extremos se cortan donde se cruzan. Una línea se cierra
-  cuando sus dos extremos están cerca. Las líneas solo se unen con líneas
-  del mismo color. El lienzo muestra el resultado mientras cambia el
-  hueco; **Aceptar** lo conserva. Para bordar una forma cerrada como
+  están cerca, para que las líneas que dibujó una a una (Mano alzada, Línea)
+  sean una línea o una forma cerrada. Defina el **Hueco**: los extremos más
+  cercanos se unen, los más cercanos primero, en el punto medio entre ellos.
+  La ventana empieza con un hueco que une cada extremo que tiene otro
+  extremo a menos de 10 mm. Con **Cortar sobrantes**, dos líneas que se
+  cruzan cerca de sus extremos se cortan donde se cruzan. Una línea se
+  cierra cuando sus dos extremos están cerca. Las líneas solo se unen con
+  líneas del mismo color. El lienzo muestra el resultado mientras cambia el
+  hueco; **Cerrar huecos** lo conserva. Para bordar una forma cerrada como
   relleno, use **Convertir**.
 - **Recortar tramo**: haga clic en una parte de una línea entre dos
   cruces, o en un extremo tras el último cruce: esa parte se quita. Los
@@ -96,18 +96,18 @@ Vea [La biblioteca de diseños y los cliparts](library).
   entre las esquinas. La ventana muestra el número de nodos antes y
   después. Simplificar nunca añade nodos.
 - **Limpiar…**: quita fallos pequeños de las líneas, rellenos y objetos
-  vectoriales seleccionados, por ejemplo de un archivo SVG o de un
-  calco. Defina el **Tamaño de detalle**: **Quitar bucles y picos
-  pequeños** (donde una línea se cruza a sí misma, o va y vuelve),
-  **Suavizar zigzags** (las esquinas siguen nítidas) y **Quitar partes
-  diminutas**. Las partes del contorno de un relleno que se solapan se
-  vuelven un área. El lienzo muestra el resultado; **Aceptar** lo
-  conserva. Las columnas de satén, los apliques y las letras no cambian.
-- **Envolvente…**: curva las líneas, rellenos, columnas de satén, apliques
-  y objetos vectoriales seleccionados en una forma (arco, abombado,
-  banderín, perspectiva y más), con una **Cantidad**. El lienzo muestra el
-  resultado; **Aceptar** lo conserva. Las letras tienen su propia
-  envolvente (Arte de letras).
+  vectoriales seleccionados, por ejemplo de un archivo SVG o de un calco.
+  Defina el **Tamaño de detalle**: **Quitar bucles y picos pequeños** (donde
+  una línea se cruza a sí misma, o va y vuelve), **Suavizar zigzags** (las
+  esquinas siguen nítidas) y **Quitar partes diminutas**. Las partes del
+  contorno de un relleno que se solapan se vuelven un área. El lienzo
+  muestra el resultado; **Limpiar** lo conserva. Las columnas de satén, los
+  apliques y las letras no cambian.
+- **Envolvente…**: curva las líneas, rellenos, columnas de satén, apliques y
+  objetos vectoriales seleccionados en una forma (arco, abombado, banderín,
+  perspectiva y más), con una **Cantidad**. El lienzo muestra el resultado;
+  **Curvar las formas** lo conserva. Las letras tienen su propia envolvente
+  (Arte de letras).
 - **Copiar propiedades**: seleccione los objetos, haga clic en Copiar
   propiedades y después en el objeto del que copia. Los objetos
   seleccionados reciben su color, y sus ajustes de puntada donde son del

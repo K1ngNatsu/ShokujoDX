@@ -365,7 +365,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                         egui::Label::new(
                             egui::RichText::new(fill(
                                 "The sheet is larger than the hoop ({}). Use fewer sizes or \
-                                 characters, or sew it in more than one hooping (the Hooping tab).",
+                                 characters, or sew it in more than one hooping (the Hoop tab).",
                                 &[&crate::workspace::units().fmt_size(hw, hh, 0)],
                             ))
                             .color(ui.visuals().warn_fg_color),

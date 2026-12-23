@@ -94,9 +94,13 @@ paso, en una carpeta:
   formatos sin colores;
 - la **Plantilla de strass** (SVG, PDF), para un diseño con piedras.
 
-El programa conserva su elección para la próxima vez. El trabajo va a la
-cola; el panel **Exportaciones** lo muestra, así puede seguir trabajando.
-Vea [Tutorial: salida para la producción](tutorial-output).
+Tres botones arriba eligen los archivos: **Para mi máquina** (los archivos
+de máquina y el proyecto), **Para el taller** (también la hoja de producción
+y una imagen) y **Para el cliente** (también la hoja de aprobación y una
+imagen). **Detalles** tiene todos los archivos uno por uno. El programa
+conserva su elección para la próxima vez. El trabajo va a la cola; el panel
+**Exportaciones** lo muestra, así puede seguir trabajando. Vea [Tutorial:
+salida para la producción](tutorial-output).
 
 ## La hoja de trabajo y la hoja de aprobación
 
@@ -144,7 +148,7 @@ de diseño como su icono: proyectos y archivos de máquina.
 ## Consejos
 
 - Compruebe el formato de su máquina (la lista Máquina de la pestaña
-  Diseño). La mayoría de las máquinas domésticas solo leen su propio
+  **Bastidor**). La mayoría de las máquinas domésticas solo leen su propio
   formato.
 - Compruebe la carpeta de la memoria USB. Enviar a USB usa la carpeta de
   su máquina.

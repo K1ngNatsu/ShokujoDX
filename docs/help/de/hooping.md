@@ -45,7 +45,7 @@ quer durch Schrift.
 
 ## Optionen
 
-Die Gruppe **Optionen** des Tabs Einspannen hat:
+Die Gruppe **Optionen** des Einspannmodus (Tab **Rahmen**) hat:
 
 - **Rahmen**: den Rahmen der Einspannungen.
 - **Rand**: den Abstand zwischen dem Feldrand und den Stichen.

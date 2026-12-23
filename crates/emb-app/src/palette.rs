@@ -37,7 +37,7 @@ pub enum Act {
     /// Show this tab of the ribbon: the thing is a list or a field there.
     Tab(RibbonTab),
     /// Open the Options window.
-    Setting,
+    Setting(crate::workspace::OptionPage),
 }
 
 /// One entry of the list, with its texts in the language of the program.
@@ -105,7 +105,8 @@ fn commands() -> Vec<Entry> {
 /// where they are.
 fn places() -> Vec<Entry> {
     let tab = |t: RibbonTab, panel: &'static str| (Act::Tab(t), format!("{} › {}", t.label(), tr(panel)));
-    let setting = || (Act::Setting, tr("Options").to_string());
+    let setting = |page| (Act::Setting(page), tr("Options").to_string());
+    use crate::workspace::OptionPage as P;
     let list: [((Act, String), &'static str, &'static str); 13] = [
         (
             tab(RibbonTab::Hoop, "Machine and Hoop"),
@@ -133,13 +134,17 @@ fn places() -> Vec<Entry> {
             tr("Outline Type"),
             "run bean chain",
         ),
-        (setting(), tr("Units"), "inches inch mm millimeters metric imperial"),
-        (setting(), tr("Language"), "english deutsch espanol japanese"),
-        (setting(), tr("Text size"), "bigger larger font zoom scale"),
-        (setting(), tr("Theme"), "dark light mode colors"),
-        (setting(), tr("High contrast"), "accessibility eyes"),
-        (setting(), tr("Backup"), "autosave auto save recover"),
-        (setting(), tr("Grid"), "spacing snap"),
+        (
+            setting(P::Units),
+            tr("Units"),
+            "inches inch mm millimeters metric imperial",
+        ),
+        (setting(P::Look), tr("Language"), "english deutsch espanol japanese"),
+        (setting(P::Look), tr("Text size"), "bigger larger font zoom scale"),
+        (setting(P::Look), tr("Theme"), "dark light mode colors"),
+        (setting(P::Look), tr("High contrast"), "accessibility eyes"),
+        (setting(P::Files), tr("Backup"), "autosave auto save recover"),
+        (setting(P::Units), tr("Grid"), "spacing snap"),
     ];
     list.into_iter()
         .map(|((act, place), name, words)| Entry {
@@ -276,7 +281,10 @@ impl AppState {
                 }
                 self.set_settings(s);
             }
-            Act::Setting => self.show_options = true,
+            Act::Setting(page) => {
+                self.options_page = *page;
+                self.show_options = true;
+            }
         }
     }
 }
@@ -522,7 +530,11 @@ mod tests {
             "{:?}",
             r[0]
         );
-        assert!(search(&all, "language").iter().any(|e| e.act == Act::Setting));
+        assert!(
+            search(&all, "language")
+                .iter()
+                .any(|e| matches!(e.act, Act::Setting(_)))
+        );
     }
 
     #[test]

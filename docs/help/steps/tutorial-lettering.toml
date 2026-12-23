@@ -14,11 +14,11 @@ expect = { objects = 0 }
 [[step]]
 item = ["Add the lettering", 2]
 command = "Lettering > Lettering > Lettering"
+expect = { window = "Lettering" }
 
 [[step]]
 item = ["Add the lettering", 3]
 click = [-35.0, 10.0]
-expect = { window = "Lettering" }
 
 [[step]]
 item = ["Add the lettering", 4]

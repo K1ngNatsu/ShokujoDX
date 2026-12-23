@@ -70,8 +70,8 @@ list scrolls during a drag.
 - Double-click the number of an object, type its new place in the sew
   order (for example 1 to sew it first) and push **Enter**. **Esc** keeps
   the old place.
-- **Compact rows** (the button after **Click order**) shows one line for
-  each object, with a small picture. It helps in a long list.
+- **Compact rows** (a button of the row at the top of the panel) shows one
+  line for each object, with a small picture. It helps in a long list.
 
 - **To Start**, **Back One**, **Forward One** and **To End** move the
   selection in the order.
@@ -86,9 +86,9 @@ Each color change stops the machine (or changes the needle), and each
 trim takes time.
 
 - **Fewer Color Changes** merges blocks of one color where no overlapping
-  object is in the way. What is on top stays on top. The Sequence panel
-  has the same command (**Merge colors**), with the number of color
-  changes that it removes.
+  object is in the way. What is on top stays on top. The Sequence panel has
+  the same command in its **Improve** menu (the magic wand), with the number
+  of color changes that it removes.
 - **Group by Color**: the fewest color changes. It can put an object
   below one that covered it, so check the design after.
 - **Shortest Order** sews the objects of each color nearest first, so the
@@ -97,20 +97,19 @@ trim takes time.
   and how much travel it saved.
 - **Closest Join**: each object ends at the point nearest to the next
   one, which starts there. Short gaps then get travel stitches, not trims.
-- **Quicker to Sew** does four things in one window, each on or off:
-  **Merge similar threads** (threads whose colors differ by the value or
-  less become the thread that sews more), **Remove small details**
-  (fills, satin columns and lines smaller than the size, not in groups),
-  **Sew across gaps up to** (a gap to the next part of the same color up
-  to this length gets a travel stitch, not a trim; the design keeps this
-  value, and with it off the machine decides) and **Fewer color changes**.
-  A table shows the threads, color changes, trims, stitches, sew time and
-  the travel that shows, before and after, and the canvas marks the
-  travel that shows. **Standard** sets the values of the first open.
-  **Remove small details** also leaves locked objects, and the objects
-  of border traces, linked shapes, buttonholes, appliqué and sketches.
-  **OK**
-  keeps the result as one step that you can undo; **Cancel** goes back.
+- **Quicker to Sew** does four things in one window, each on or off: **Merge
+  similar threads** (threads whose colors differ by the value or less become
+  the thread that sews more), **Remove small details** (fills, satin columns
+  and lines smaller than the size, not in groups), **Sew across gaps up to**
+  (a gap to the next part of the same color up to this length gets a travel
+  stitch, not a trim; the design keeps this value, and with it off the
+  machine decides) and **Fewer color changes**. A table shows the threads,
+  color changes, trims, stitches, sew time and the travel that shows, before
+  and after, and the canvas marks the travel that shows. **Standard** sets
+  the values of the first open. **Remove small details** also leaves locked
+  objects, and the objects of border traces, linked shapes, buttonholes,
+  appliqué and sketches. **Use This Order** keeps the result as one step
+  that you can undo; **Cancel** goes back.
 
 ## Caps
 

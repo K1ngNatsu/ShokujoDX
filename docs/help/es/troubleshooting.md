@@ -124,7 +124,7 @@ de abajo con **Arte > Combinar formas > Aplanar**.
 ## La máquina no lee el archivo
 
 - Compruebe el formato de su máquina (la lista **Máquina** de la pestaña
-  Diseño). La mayoría de las máquinas domésticas solo leen su propio
+  **Bastidor**). La mayoría de las máquinas domésticas solo leen su propio
   formato.
 - Compruebe la carpeta de la memoria USB. **Enviar a USB** usa la carpeta
   de su máquina.

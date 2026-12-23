@@ -44,7 +44,7 @@ objetos, o a través de un relleno y no a través de las letras.
 
 ## Opciones
 
-El panel **Opciones** de la pestaña Bastidores tiene:
+El panel **Opciones** del modo de bastidores (pestaña **Bastidor**) tiene:
 
 - **Bastidor**: el bastidor de las colocaciones.
 - **Margen**: el espacio entre el borde del campo y las puntadas.

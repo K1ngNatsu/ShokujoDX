@@ -58,9 +58,13 @@ back of the machine.
 ## Move and change the selection
 
 - Drag the selection to move it. The corner handles scale it; the round
-  handle turns it. Scaling keeps the center in place (the small cross);
-  **Object Properties > Position and size > Scale from** sets another
-  point. **Alt** while you drag a handle: from the opposite side.
+  handle turns it. When you scale, the middle stays in its place (the small
+  cross); **Object Properties > Position and size > Scale from** sets
+  another point. **Alt** while you drag a handle: from the opposite side.
+- Type the place (**X**, **Y**) and the size (**W**, **H**) in the bar under
+  the ribbon. The lock keeps the proportions.
+- Double-click a fill, a satin or a line to change its nodes (the Reshape
+  tool); **Esc** goes back. Double-click lettering to change its text.
 - The arrow keys move the selection a little. **Shift** and an arrow key
   move it more. Options sets the distances.
 - **Object Properties > Position and size** sets the place, width and
@@ -138,8 +142,9 @@ Monogram and Fabric) dock at a corner of the canvas, as in CAD programs:
   narrow bars at the left and right edges of the window. Click an icon to
   open its panel over the canvas; click the icon again, or click on the
   canvas, to close it. The pin at the top of the panel keeps it open as a
-  tab of the column of its side, and the × of that tab puts it back on
-  its bar. Drag the inner edge of an open panel to make it wider.
+  tab of the column of its side, and the × of that tab puts it back on its
+  bar. Drag the inner edge of an open panel to make it wider. A right click
+  on a bar hides or shows the names under the icons.
 - **View > Panels** opens and closes each panel: Object Properties,
   Styles, Design info, Clipart, Sequence, Threads, Stitch list, Exports
   and Library. **Reset the Panels** (there and in the Options) puts all

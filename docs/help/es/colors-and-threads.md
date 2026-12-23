@@ -22,8 +22,10 @@ keywords: color, hilo, carta, marca, madeira, isacord, sulky, combinación de co
   de grosor 40: para otro grosor, una nota le indica el espaciado que
   debe usar.
 - Para dar otro hilo a un objeto, seleccione el objeto y haga clic en el
-  hilo. O haga clic derecho en el objeto y use **Hilo**. Propiedades del
-  objeto también tiene el hilo.
+  hilo. O haga clic en el color en Propiedades del objeto o en el panel
+  Secuencia: se abre un cuadro con los hilos del diseño, una búsqueda en su
+  carta de hilos y un color libre. El **+** después de los hilos abre el
+  mismo cuadro para añadir un hilo.
 - **Añadir hilo** añade un hilo.
 - **Quitar sin usar** quita los hilos que ningún objeto usa.
 - **Rotar colores**: cada hilo usado toma el color del siguiente. Repítalo

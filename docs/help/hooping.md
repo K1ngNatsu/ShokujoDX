@@ -39,7 +39,7 @@ objects, or across a fill and not across lettering.
 
 ## Options
 
-The **Options** panel of the Hooping tab has:
+The **Options** panel of the hooping mode (**Hoop** tab) has:
 
 - **Hoop**: the hoop of the hoopings.
 - **Margin**: the space between the field edge and the stitches.

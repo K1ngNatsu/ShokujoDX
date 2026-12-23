@@ -127,7 +127,7 @@ impl AppState {
                 emb_model::HoopingLayout::auto(&d, &hoop, emb_model::hooping::DEFAULT_OVERLAP_MM, self.margin_mm)
         {
             message = fill(
-                "{} copies, {} × {}: larger than the hoop, on {} hoopings (Hooping tab).",
+                "{} copies, {} × {}: larger than the hoop, on {} hoopings (Hoop tab).",
                 &[
                     &made.values.len(),
                     &units.fmt(made.size.0),

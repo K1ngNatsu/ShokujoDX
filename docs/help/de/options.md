@@ -7,10 +7,11 @@ keywords: optionen, einstellungen, voreinstellungen, darstellung, dunkel, hell, 
 # Optionen
 
 **Ansicht > Optionen** (oder **Datei > Optionen**) öffnet das Fenster
-Optionen. Änderungen gelten sofort und bleiben für den nächsten Start.
-**Auf Standard zurücksetzen** setzt alle Optionen zurück.
+Optionen. Änderungen gelten sofort und bleiben für den nächsten Start. **Auf
+Standard zurücksetzen** setzt alle Optionen zurück. Die Schaltflächen oben
+wählen eine Seite.
 
-## Darstellung und Sprache
+## Aussehen
 
 - **Darstellung**: **Dunkles Design** oder **Helles Design**. **Hoher
   Kontrast**: schwarze und weiße Gruppen mit kräftigen Linien, für
@@ -21,8 +22,15 @@ Optionen. Änderungen gelten sofort und bleiben für den nächsten Start.
   in derselben Sprache (ein Thema ohne Übersetzung ist auf Englisch).
 - **Werkzeuge**: **Alle Werkzeuge**, oder **Einfacher Modus** (weniger
   Werkzeuge, größere Schaltflächen).
+- **Bereiche**: **Bereiche zurücksetzen** setzt alle Bereiche wieder an
+  ihren Platz (Reihenfolge links, Objekteigenschaften rechts, die anderen
+  als Symbole auf den Leisten) und öffnet die geschlossenen.
 
-## Einheiten, Raster und Hilfslinien
+**Anzeigefarben**: Die Farben des **Rasters**, der **Hilfslinien**, des
+**Rahmens** und der **Auswahl** auf der Arbeitsfläche. Setzen Sie **Eigene
+Farbe**, um eine Farbe zu wählen; sonst erscheint die Farbe des Designs.
+
+## Einheiten und Raster
 
 - **Einheiten**: **Millimeter** oder **Zoll**. Alle Längen des Programms
   zeigen sich in diesen Einheiten: die Felder, die Meldungen und die
@@ -33,27 +41,44 @@ Optionen. Änderungen gelten sofort und bleiben für den nächsten Start.
   **Rasterabstand** und **Hauptlinie alle**.
 - **Lineale und Hilfslinien**: **Lineale zeigen** und **An Hilfslinien
   einrasten**; der **Fangabstand**.
-- **Bereiche**: **Bereiche zurücksetzen** setzt alle Bereiche wieder an
-  ihren Platz (Reihenfolge links, Objekteigenschaften rechts, die anderen
-  als Symbole auf den Leisten) und öffnet die geschlossenen.
+- **Sicherheitsabstand im Rahmen**: der Abstand innerhalb des
+  Rahmenfelds. Stiche außerhalb davon bekommen eine Warnung.
+
+**Bildschirmkalibrierung**: Halten Sie ein Lineal an den Bildschirm. Ändern
+Sie **Skalieren**, bis die Linie 100 mm lang ist (4 in, wenn die Einheiten
+Zoll sind), oder tippen Sie die gemessene Länge in **Gemessen** ein und
+klicken Sie auf **Anwenden**. Dann zeigt **Zoom 100 %** die echte Größe.
+**Zurücksetzen** setzt wieder den Wert des Betriebssystems.
+
+## Maus und Tasten
+
+- **Verschieben**: Mit **Endloses Verschieben** (am Anfang ein) springt der
+  Zeiger auf die andere Seite der Zeichenfläche, wenn das Verschieben an
+  einen Rand kommt.
+- **Zahlenfelder**: Mit **Mausrad ändert den Wert** (am Anfang ein)
+  ändert das Mausrad über einem Zahlenfeld oder Schieberegler den Wert pro
+  Raste um einen Schritt.
 - **Verschieben mit Pfeiltasten** und **Verschieben mit Umschalt +
   Pfeil**: wie weit die Pfeiltasten die Auswahl verschieben.
+- **Vergrößern und verkleinern um**: der Zoomschritt von Vergrößern und
+  Verkleinern.
 
-## Sicherheit
+## Dateien und Sicherung
 
-- **Automatische Sicherung**: Designs mit Änderungen kommen alle 1 bis 60
-  Minuten (am Anfang 2) in einen Sicherungsordner, oder **aus**. Nach einem
-  Absturz bietet das Programm an, sie wiederherzustellen.
+- **Maschinendateien**: Mit **Objekte beim Öffnen einer Datei erkennen**
+  (am Anfang aus) öffnet sich eine Maschinendatei als Laufstiche,
+  Satinsäulen und Füllungen, nicht als Stichobjekte.
 - **Offene Tabs**: mit **Beim nächsten Start wieder öffnen** (am Anfang
   an) behält Beenden die offenen Designs mit ihren Änderungen, und der
   nächste Start öffnet sie wieder.
 - **Dateien**: mit **Im laufenden Programm öffnen** (am Anfang an) öffnet
   sich eine Datei, die Sie öffnen, während das Programm läuft, in einem
   Tab davon.
-- **Sicherheitsabstand im Rahmen**: der Abstand innerhalb des
-  Rahmenfelds. Stiche außerhalb davon bekommen eine Warnung.
+- **Automatische Sicherung**: Designs mit Änderungen kommen alle 1 bis 60
+  Minuten (am Anfang 2) in einen Sicherungsordner, oder **aus**. Nach einem
+  Absturz bietet das Programm an, sie wiederherzustellen.
 
-## Bearbeiten
+## Bearbeitung
 
 - **Einfügen (Strg+V)**: wohin Einfügen die Kopien setzt (an dieselbe
   Stelle, verschoben, in die Rahmenmitte oder an den Stichcursor).
@@ -61,25 +86,8 @@ Optionen. Änderungen gelten sofort und bleiben für den nächsten Start.
   Duplikat geht.
 - **Umformen**: **Die Anfasser aller Knoten zeigen** (sonst zeigt nur der
   ausgewählte Knoten seine Anfasser).
-- **Vergrößern und verkleinern um**: der Zoomschritt von Vergrößern und
-  Verkleinern.
-- **Zahlenfelder**: Mit **Mausrad ändert den Wert** (am Anfang ein)
-  ändert das Mausrad über einem Zahlenfeld oder Schieberegler den Wert pro
-  Raste um einen Schritt.
-- **Verschieben**: Mit **Endloses Verschieben** (am Anfang ein) springt der
-  Zeiger auf die andere Seite der Zeichenfläche, wenn das Verschieben an
-  einen Rand kommt.
-- **Maschinendateien**: Mit **Objekte beim Öffnen einer Datei erkennen**
-  (am Anfang aus) öffnet sich eine Maschinendatei als Laufstiche,
-  Satinsäulen und Füllungen, nicht als Stichobjekte.
 
-## Anzeigefarben
-
-Die Farben des **Rasters**, der **Hilfslinien**, des **Rahmens** und der
-**Auswahl** auf der Arbeitsfläche. Setzen Sie **Eigene Farbe**, um eine
-Farbe zu wählen; sonst erscheint die Farbe des Designs.
-
-## Dichte und Garn
+## Prüfungen und Preise
 
 - **Dichtegrenze**: die Zahl der Garnlagen, die die Dichtekarte und die
   Designinfo erlauben (am Anfang 5). Die Designinfo erlaubt 3 Lagen mehr
@@ -91,13 +99,6 @@ Farbe zu wählen; sonst erscheint die Farbe des Designs.
   einem, und die **Währung** (der Text vor den Kosten, zum Beispiel $ oder
   €). Die Designinfo und das Arbeitsblatt zeigen dann die Garnkosten. Ein
   Preis von 0 ergibt keine Kosten.
-
-## Bildschirmkalibrierung
-
-Halten Sie ein Lineal an den Bildschirm. Ändern Sie **Skalieren**, bis die
-Linie 100 mm lang ist (4 in, wenn die Einheiten Zoll sind), oder tippen Sie
-die gemessene Länge in **Gemessen** ein und klicken Sie auf **Anwenden**. Dann zeigt **Zoom 100 %** die echte
-Größe. **Zurücksetzen** setzt wieder den Wert des Betriebssystems.
 
 ## Neue Versionen
 

@@ -92,7 +92,7 @@ offener.
 
 ## Die Reihenfolge der Arbeit
 
-1. Wählen Sie die Maschine, den Rahmen und den Stoff (Tab Design).
+1. Wählen Sie die Maschine, den Rahmen und den Stoff (Tab **Rahmen**).
 2. Zeichnen Sie die Objekte, oder beginnen Sie mit einem Bild oder mit
    Schrift.
 3. Legen Sie die Sticharten und die Einstellungen fest

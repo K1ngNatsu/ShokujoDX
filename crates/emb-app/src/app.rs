@@ -185,6 +185,8 @@ pub struct AppState {
     /// The settings of the last read or write of the file.
     pub settings_saved: crate::workspace::Settings,
     pub show_options: bool,
+    /// The page of the Options window.
+    pub options_page: crate::workspace::OptionPage,
     /// The Measure tool line, in design coordinates.
     pub measure: Option<(Point, Point)>,
     /// The guide or construction mark whose menu is open (ADR 0089).
@@ -1022,6 +1024,7 @@ impl AppState {
             settings_changed: false,
             settings_saved: crate::workspace::Settings::default(),
             show_options: false,
+            options_page: Default::default(),
             measure: None,
             guide_menu: None,
             guide_edit: None,
@@ -1568,7 +1571,7 @@ impl AppState {
         // Esc closes the Lettering window, also when its text box has the focus.
         if self.lettering_dialog.is_some() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             if let Some(d) = self.lettering_dialog.take() {
-                self.finish_lettering(d, false);
+                self.cancel_lettering(d);
             }
             ctx.memory_mut(|m| {
                 if let Some(id) = m.focused() {
@@ -1879,67 +1882,68 @@ impl AppState {
                 }
             }
         }
-        let popup_id = ui.make_persistent_id("add_thread_color");
         let resp = ui
             .small_button("+")
-            .on_hover_text(tr("Add a thread color"))
+            .on_hover_text(if self.selection.is_empty() {
+                tr("Add a thread color")
+            } else {
+                tr("A new thread color for the selection")
+            })
             .named(tr("Add a thread color"));
-        egui::Popup::from_toggle_button_response(&resp)
-            .id(popup_id)
-            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-            .show(|ui| {
-                // The picked color lives in temporary UI memory until "Add thread".
-                let mut color = ui.data_mut(|d| *d.get_temp_mut_or(popup_id, egui::Color32::from_rgb(200, 30, 45)));
-                egui::color_picker::color_picker_color32(ui, &mut color, egui::color_picker::Alpha::Opaque);
-                ui.data_mut(|d| d.insert_temp(popup_id, color));
-                if ui.button(tr("Add thread")).clicked() {
-                    let rgb = Rgb(color.r(), color.g(), color.b());
-                    let id = self
-                        .doc
-                        .edit(tr("Add thread"), |d| crate::file::thread_for_color(d, rgb));
-                    self.current_thread = Some(id);
-                    ui.close();
-                }
-            });
+        let now = threads
+            .iter()
+            .find(|t| Some(t.id) == current)
+            .map_or(Rgb(200, 30, 45), |t| t.color);
+        let ids = self.selection.ids().to_vec();
+        crate::color_pick::thread_box(&resp, self, &ids, now);
+    }
+
+    /// The line that says what to do now. It always shows, so the canvas
+    /// and the threads do not move when a tool starts (ADR 0255).
+    fn help_line(&mut self, ui: &mut egui::Ui) {
+        let (name, text, keys): (String, String, String) = if let Some(pick) = self.pick {
+            (tr("Lettering on line:").into(), pick.prompt().into(), String::new())
+        } else if let Some((prompt, state)) = self.sketch_status() {
+            let keys = crate::i18n::fill("· {} · Esc: cancel", &[&state]);
+            (tr("Sketch:").into(), prompt.to_string(), keys)
+        } else if self.tool != Tool::Select {
+            // While drawing: what to do next.
+            let prompt = crate::letter_edit::prompt(self)
+                .map(|p| p.to_string())
+                .unwrap_or_else(|| {
+                    self.tool
+                        .prompt(self.draw.points.len(), self.draw.stages.len())
+                        .to_string()
+                });
+            let keys = if self.tool.uses_points() {
+                tr("Enter: finish · Backspace: remove point · Esc: cancel")
+            } else {
+                ""
+            };
+            (format!("{}:", self.tool.label()), prompt, keys.into())
+        } else if let Some(line) = self.cursor_text() {
+            let keys = tr(crate::viewing::KEYS_HELP).to_string();
+            (tr("Stitch cursor:").into(), line, keys)
+        } else if self.selection.is_empty() {
+            let text = tr("Click an object to select it. Drag a box to select more than one.");
+            (format!("{}:", self.tool.label()), text.into(), String::new())
+        } else {
+            let text = tr("Drag to move. Drag a handle to change the size. Double-click: the nodes, or the text.");
+            (format!("{}:", self.tool.label()), text.into(), String::new())
+        };
+        ui.horizontal(|ui| {
+            ui.strong(name);
+            ui.add(egui::Label::new(text).truncate());
+            if !keys.is_empty() {
+                ui.add(egui::Label::new(egui::RichText::new(keys).weak()).truncate());
+            }
+        });
     }
 
     pub(crate) fn status_bar(&mut self, ui: &mut egui::Ui) {
         let info = self.design_info();
         let mut open_info = false;
-        // A command that waits for a click says what to click.
-        if let Some(pick) = self.pick {
-            ui.horizontal(|ui| {
-                ui.strong(tr("Lettering on line:"));
-                ui.label(pick.prompt());
-            });
-        }
-        // In sketch mode: what to do next, and the state of the sketch.
-        if let Some((prompt, state)) = self.sketch_status() {
-            ui.horizontal(|ui| {
-                ui.strong(tr("Sketch:"));
-                ui.label(prompt);
-                ui.weak(crate::i18n::fill("· {} · Esc: cancel", &[&state]));
-            });
-        }
-        // While drawing, the first line tells the user what to do next.
-        if self.tool != Tool::Select {
-            ui.horizontal(|ui| {
-                ui.strong(format!("{}:", self.tool.label()));
-                let prompt = crate::letter_edit::prompt(self)
-                    .unwrap_or_else(|| self.tool.prompt(self.draw.points.len(), self.draw.stages.len()));
-                ui.label(prompt);
-                if self.tool.uses_points() {
-                    ui.weak(tr("Enter: finish · Backspace: remove point · Esc: cancel"));
-                }
-            });
-        }
-        if let Some(line) = self.cursor_text() {
-            ui.horizontal(|ui| {
-                ui.strong(tr("Stitch cursor:"));
-                ui.label(line);
-                ui.weak(tr(crate::viewing::KEYS_HELP));
-            });
-        }
+        self.help_line(ui);
         ui.horizontal(|ui| {
             let d = self.doc.design();
             // The size of the stitches, as Export and Design Info show it.
@@ -2113,7 +2117,15 @@ impl TabViewer for AppState {
             Tab::Other => self.other_design = None,
             Tab::Split => self.close_split(),
             // The × of a side panel puts it back on its icon bar (ADR 0246).
-            t if is_side_panel(*t) && !self.panels_below => self.pin_panel(*t, false),
+            t if is_side_panel(*t) && !self.panels_below => {
+                self.pin_panel(*t, false);
+                // Say where the panel went (ADR 0255).
+                let name = self.panel_title(*t).text().to_string();
+                self.message = crate::i18n::fill(
+                    "{} is on the bar at the edge of the window: click its icon to open it.",
+                    &[&name],
+                );
+            }
             _ => self.set_panel_shown(*tab, false),
         }
         egui_dock::widgets::tab_viewer::OnCloseResponse::Close
@@ -2293,6 +2305,7 @@ impl EmbApp {
         for f in ctx.input(|i| i.raw.dropped_files.clone()) {
             self.state.open_any(f.path());
         }
+        crate::color_pick::publish(&ctx, &self.state);
         crate::backup::recovery_window(&ctx, &mut self.state);
         crate::file::dialogs(&ctx, &mut self.state);
         crate::export::dialog(&ctx, &mut self.state);
@@ -2635,7 +2648,7 @@ mod dock_tests {
         let ctx = crate::test_util::ready_context();
         crate::icons::install(&ctx);
         ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
-        let dock = 1366.0 - 2.0 * crate::side_bars::BAR_W;
+        let dock = 1366.0 - 2.0 * crate::side_bars::NAMES_W;
         let right = dock * (1.0 - CANVAS_PART) - 4.0;
         let left = dock * CANVAS_PART * (1.0 - LEFT_CANVAS_PART) - 4.0;
         assert!(dock - right - left > 1366.0 / 2.0, "the canvas");

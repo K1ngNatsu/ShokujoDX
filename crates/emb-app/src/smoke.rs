@@ -154,13 +154,23 @@ fn canvas_keeps_its_size_while_an_object_moves_with_the_player_open() {
 }
 
 #[test]
-fn every_panel_draws_each_corpus_design_with_no_edit() {
+fn every_panel_draws_the_even_corpus_designs_with_no_edit() {
+    draw_corpus(0);
+}
+
+#[test]
+fn every_panel_draws_the_odd_corpus_designs_with_no_edit() {
+    draw_corpus(1);
+}
+
+/// Each second design of the corpus, from `part`: two tests share the work.
+fn draw_corpus(part: usize) {
     let mut h = Harness::empty();
     // With the surface of the 3D thread look (ADR 0126) and its threads.
     h.st.settings.look.surface = true;
     h.st.show_thread_look = true;
     open_windows(&mut h.st);
-    for name in emb_cli::corpus::NAMES {
+    for name in emb_cli::corpus::NAMES.iter().skip(part).step_by(2) {
         let design = emb_cli::corpus::build(name).expect("corpus design");
         h.st.doc = emb_model::Document::new(design);
         h.st.selection.clear();

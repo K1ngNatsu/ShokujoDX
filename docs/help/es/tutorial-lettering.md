@@ -13,14 +13,13 @@ aprende a cambiar una letra.
 
 1. Haga clic en [Abrir el diseño inicial](sample:lettering-start). Un
    punto de construcción muestra dónde empieza el nombre.
-2. Haga clic en **Letras > Letras > Letras**.
-3. Haga clic en el punto de construcción. Se abre la ventana **Letras**.
+2. Haga clic en **Letras > Letras > Letras**. Se abre la ventana **Letras**.
+3. Haga clic en el punto de construcción. El nombre empieza allí.
 4. Escriba el nombre, por ejemplo `Anna`. El nombre se muestra en el
    lienzo mientras escribe.
 5. Deje la fuente **Block Sans**, o seleccione otra fuente en la lista. La
-   lista muestra una vista previa, el rango de tamaños y la puntuación de
-   calidad de cada fuente. Las fuentes de bordado se bordan mejor dentro
-   de su rango de tamaños.
+   lista muestra cada nombre con sus propias letras. Las fuentes de bordado
+   se bordan mejor dentro de su rango de tamaños.
 6. Ponga la **Altura** en 25 mm. Es la altura de las letras mayúsculas.
 7. Haga clic en **Añadir letras**. Las letras quedan seleccionadas.
 

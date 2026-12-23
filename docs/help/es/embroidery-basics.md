@@ -93,7 +93,7 @@ abierto.
 
 ## El orden del trabajo
 
-1. Seleccione la máquina, el bastidor y la tela (pestaña Diseño).
+1. Seleccione la máquina, el bastidor y la tela (pestaña **Bastidor**).
 2. Dibuje los objetos, o empiece con una imagen o con letras.
 3. Defina los tipos de puntada y los ajustes (Propiedades del objeto).
 4. Defina el orden de bordado: primero el fondo, los detalles y los

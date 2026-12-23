@@ -368,9 +368,9 @@ Teile bewegen sich so weit, wie ihre anderen Bedingungen es erlauben.
   Richtungen (**Linie**: Klicken Sie eine Linie, und die Richtung geht an
   ihr entlang).
 - Eine Vorschau zeigt die Kopien in Violett, während Sie die Werte ändern.
-  **OK** oder **Eingabe** erstellt das Muster in einem Rückgängig-Schritt,
-  **Anwenden** erstellt es und lässt das Fenster für das nächste offen,
-  und **Esc** oder **Abbrechen** schließt das Fenster.
+  **Muster erstellen** oder **Eingabe** erstellt das Muster in einem
+  Rückgängig-Schritt, **Anwenden** erstellt es und lässt das Fenster für das
+  nächste offen, und **Esc** oder **Abbrechen** schließt das Fenster.
 
 Mit **Assoziativ** (Standard) bleiben die Kopien an die kopierten Kurven
 gebunden: Ändern oder ziehen Sie diese, und die Kopien folgen in ihrem

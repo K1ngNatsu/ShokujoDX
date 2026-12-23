@@ -486,6 +486,7 @@ impl AppState {
             self.last_cmd = Some(cmd);
         }
         match cmd {
+            Cmd::Tool(Tool::Lettering) => self.start_lettering(),
             Cmd::Tool(t) => self.set_tool(t),
             Cmd::Toggle(f) => self.toggle(f),
             Cmd::New => self.request(Pending::New),

@@ -276,7 +276,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
 fn tartan_ui(ui: &mut egui::Ui, st: &mut AppState, can: bool) {
     let w = &mut st.color_fills;
     ui.horizontal(|ui| {
-        ui.label(tr("Sett")).on_hover_text(tr(
+        crate::kit::field(ui, tr("Sett")).on_hover_text(tr(
             "The stripes of one repeat: a color code and a count for each, for example K4 R24 K24 Y4.",
         ));
         ui.add(egui::TextEdit::singleline(&mut w.sett_text).desired_width(240.0));
@@ -301,7 +301,7 @@ fn tartan_ui(ui: &mut egui::Ui, st: &mut AppState, can: bool) {
         w.mirror = mirror;
     }
     ui.horizontal(|ui| {
-        ui.label(tr("Width of one count"));
+        crate::kit::field(ui, tr("Width of one count"));
         ui.add(
             crate::workspace::slider(&mut w.count_mm, 0.1..=3.0)
                 .clamping(egui::SliderClamping::Edits)
@@ -369,7 +369,7 @@ fn gradient_ui(ui: &mut egui::Ui, st: &mut AppState, threads: &[emb_model::Threa
     let n = w.colors.len();
     for (i, (t, place)) in w.colors.iter_mut().enumerate() {
         ui.horizontal(|ui| {
-            ui.label(crate::i18n::fill("Color {}", &[&(i + 1)]));
+            crate::kit::field(ui, crate::i18n::fill("Color {}", &[&(i + 1)]));
             egui::ComboBox::from_id_salt(("gradient_thread", i))
                 .selected_text(
                     t.and_then(|id| threads.iter().find(|x| x.id == id))

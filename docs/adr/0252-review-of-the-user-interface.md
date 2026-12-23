@@ -1,6 +1,6 @@
 # ADR 0252: The review of the user interface
 
-Status: accepted (the owner, 2026-12-23)
+Date: 2026-12-23 · Status: Accepted (the owner)
 
 ## Context
 

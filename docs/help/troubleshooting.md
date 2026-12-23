@@ -118,8 +118,8 @@ objects with **Artwork > Combine Shapes > Flatten**.
 
 ## The machine does not read the file
 
-- Check the format of your machine (the **Machine** list on the Design tab). Most home
-  machines read only their own format.
+- Check the format of your machine (the **Machine** list on the **Hoop**
+  tab). Most home machines read only their own format.
 - Check the folder on the USB stick. **Send to USB** uses the folder of
   your machine.
 - Check that the design fits the hoop of the machine: Design info tells

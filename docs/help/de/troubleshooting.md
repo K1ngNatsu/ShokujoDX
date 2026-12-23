@@ -129,7 +129,7 @@ der unteren Objekte mit **Grafik > Formen kombinieren > Abflachen**.
 ## Die Maschine liest die Datei nicht
 
 - Prüfen Sie das Format Ihrer Maschine (die Liste **Maschine** auf dem Tab
-  Design). Die meisten Heimmaschinen lesen nur ihr eigenes Format.
+  **Rahmen**). Die meisten Heimmaschinen lesen nur ihr eigenes Format.
 - Prüfen Sie den Ordner auf dem USB-Stick. **Auf USB senden** benutzt den
   Ordner Ihrer Maschine.
 - Prüfen Sie, ob das Design in den Rahmen der Maschine passt: Die

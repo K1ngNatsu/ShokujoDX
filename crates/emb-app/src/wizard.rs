@@ -2617,10 +2617,7 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                 _ => {
                     ui.horizontal(|ui| {
                         ui.label(tr("Thread"));
-                        let mut c = [p.thread.0, p.thread.1, p.thread.2];
-                        if ui.color_edit_button_srgb(&mut c).changed() {
-                            p.thread = Rgb(c[0], c[1], c[2]);
-                        }
+                        crate::color_pick::button(ui, &mut p.thread);
                     });
                 }
             }
@@ -2724,13 +2721,12 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
             // the design.
             ui.horizontal(|ui| {
                 ui.label(tr("Fabric color"));
-                let f = w.fabric.unwrap_or(WHITE);
-                let mut c = [f.0, f.1, f.2];
-                let resp = ui.color_edit_button_srgb(&mut c).on_hover_text(tr(
+                let mut c = w.fabric.unwrap_or(WHITE);
+                let resp = crate::color_pick::button(ui, &mut c).on_hover_text(tr(
                     "The color of the garment: the picture shows the stitches on it, and the checks find threads of almost this color. Finish gives it to the design.",
                 ));
                 if crate::a11y::named(resp, tr("Fabric color")).changed() {
-                    w.fabric = Some(Rgb(c[0], c[1], c[2]));
+                    w.fabric = Some(c);
                     w.fabric_set = true;
                 }
                 if w.fabric.is_none() {

@@ -87,7 +87,7 @@ number of stitches, so it gets denser or more open.
 
 ## The order of the work
 
-1. Select the machine, the hoop and the fabric (Design tab).
+1. Select the machine, the hoop and the fabric (**Hoop** tab).
 2. Draw the objects, or start from a picture or lettering.
 3. Set the stitch types and the settings (Object Properties).
 4. Set the sew order: the background first, the details and the

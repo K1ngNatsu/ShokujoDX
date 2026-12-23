@@ -768,6 +768,9 @@ pub struct Settings {
     /// The side panels on the icon bars (the others are pinned in the
     /// dock; ADR 0246).
     pub rail_panels: Vec<crate::app::Tab>,
+    /// The icon bars of the side panels show a name under each icon
+    /// (ADR 0255).
+    pub rail_names: bool,
     /// The Sequence panel shows one line for each object, with no picture
     /// (ADR 0246).
     pub sequence_compact: bool,
@@ -881,6 +884,7 @@ impl Default for Settings {
             zoom_step: 1.5,
             hidden_panels: Vec::new(),
             rail_panels: crate::app::RAIL_PANELS.to_vec(),
+            rail_names: true,
             sequence_compact: false,
             favorite_styles: Vec::new(),
             display: Default::default(),
@@ -1802,6 +1806,18 @@ pub fn zoom_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState) {
     }
 }
 
+/// The pages of the Options window (ADR 0255).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OptionPage {
+    #[default]
+    Look,
+    Units,
+    Mouse,
+    Files,
+    Editing,
+    Checks,
+}
+
 /// The Options window.
 pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
     if !st.show_options {
@@ -1813,16 +1829,34 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
     crate::kit::Window::new(tr("Options")).id(egui::Id::new("Options"))
         .open(&mut open)
         .resizable(false)
-        // The window has many rows: on a small screen it scrolls.
-        .vscroll(true)
-        .default_height((ctx.input(|i| i.content_rect().height()) - 90.0).max(200.0))
-        .max_height((ctx.input(|i| i.content_rect().height()) - 90.0).max(200.0))
+        .pivot(egui::Align2::CENTER_CENTER)
+        // In the middle, so the window is not over the File button.
+        .default_pos(ctx.content_rect().center())
         .fit_screen(ctx)
         .show(ctx, |ui| {
-            egui::Grid::new("options")
-                .num_columns(2)
-                .spacing([12.0, 6.0])
-                .show(ui, |ui| {
+            // One width for all pages; a long page scrolls on a small screen.
+            ui.set_width(520.0_f32.min(ctx.content_rect().width() - 40.0));
+            crate::kit::choice(
+                ui,
+                &mut st.options_page,
+                &[
+                    (OptionPage::Look, tr("Look"), ""),
+                    (OptionPage::Units, tr("Units and grid"), ""),
+                    (OptionPage::Mouse, tr("Mouse and keys"), ""),
+                    (OptionPage::Files, tr("Files and backup"), ""),
+                    (OptionPage::Editing, tr("Editing"), ""),
+                    (OptionPage::Checks, tr("Checks and prices"), ""),
+                ],
+            );
+            ui.add_space(8.0);
+            let height = (ctx.content_rect().height() - 220.0).max(160.0);
+            egui::ScrollArea::vertical().max_height(height).auto_shrink([false, true]).show(ui, |ui| {
+            match st.options_page {
+                OptionPage::Look => {
+                    egui::Grid::new("options_look")
+                        .num_columns(2)
+                        .spacing([12.0, 8.0])
+                        .show(ui, |ui| {
                     ui.label(tr("Appearance"));
                     ui.horizontal(|ui| {
                         crate::kit::choice(
@@ -1878,6 +1912,21 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                         );
                     });
                     ui.end_row();
+                    ui.label(tr("Panels"));
+                    let (_, label, tip) = crate::ribbon::Cmd::ResetPanels.meta();
+                    if ui.button(label).on_hover_text(tip).clicked() {
+                        st.run(crate::ribbon::Cmd::ResetPanels, ctx);
+                    }
+                    ui.end_row();
+                        });
+                    ui.separator();
+                    crate::viewtools::display_colors_ui(ui, &mut s.display);
+                }
+                OptionPage::Units => {
+                    egui::Grid::new("options_units")
+                        .num_columns(2)
+                        .spacing([12.0, 8.0])
+                        .show(ui, |ui| {
                     ui.label(tr("Units"));
                     ui.horizontal(|ui| {
                         crate::kit::choice(
@@ -1893,7 +1942,7 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                     ui.label(tr("Grid"));
                     ui.horizontal(|ui| {
                         ui.checkbox(&mut s.show_grid, tr("Show"));
-                        ui.checkbox(&mut s.snap_grid, tr("Snap to Grid"));
+                        ui.checkbox(&mut s.snap_grid, tr("Snap to grid"));
                     });
                     ui.end_row();
                     ui.label(tr("Grid spacing"));
@@ -1905,21 +1954,27 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                     ui.label(tr("Rulers and guides"));
                     ui.horizontal(|ui| {
                         ui.checkbox(&mut s.show_rulers, tr("Show rulers"));
-                        ui.checkbox(&mut s.snap_guides, tr("Snap to Guides"));
+                        ui.checkbox(&mut s.snap_guides, tr("Snap to guides"));
                     });
                     ui.end_row();
-                    ui.label(tr("Panels"));
-                    let (_, label, tip) = crate::ribbon::Cmd::ResetPanels.meta();
-                    if ui.button(label).on_hover_text(tip).clicked() {
-                        st.run(crate::ribbon::Cmd::ResetPanels, ctx);
+                    ui.label(tr("Snap distance"));
+                    ui.add(drag(&mut s.snap_px).range(2.0..=30.0).clamp_existing_to_range(false).suffix(" px"));
+                    ui.end_row();
+                    ui.label(tr("Hoop safety margin"));
+                    let mut m = st.margin_mm;
+                    if length_value(ui, &mut m, s.units, 0.0, 30.0).changed() {
+                        st.margin_mm = m;
                     }
                     ui.end_row();
-                    ui.label(tr("Machine files"));
-                    ui.checkbox(&mut s.recognize_on_open, tr("Recognize objects when a file opens"))
-                        .on_hover_text(tr(
-                            "Open makes running objects, satin columns and fills of the stitches of a machine file at once, as Artwork > Convert > Recognize Objects does. Off: the file opens as stitch objects.",
-                        ));
-                    ui.end_row();
+                        });
+                    ui.separator();
+                    crate::setup::calibration_ui(ui, &mut s);
+                }
+                OptionPage::Mouse => {
+                    egui::Grid::new("options_mouse")
+                        .num_columns(2)
+                        .spacing([12.0, 8.0])
+                        .show(ui, |ui| {
                     ui.label(tr("Pan"));
                     ui.checkbox(&mut s.endless_pan, tr("Endless pan"))
                         .on_hover_text(tr(
@@ -1931,6 +1986,57 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                         .on_hover_text(tr(
                             "Turn the mouse wheel on a number field or a slider to change its value by one step for each notch (Shift: smaller steps). A scroll of the panel goes on over the fields.",
                         ));
+                    ui.end_row();
+                    ui.label(tr("Arrow key nudge"));
+                    length_value(ui, &mut s.nudge_mm, s.units, 0.1, 50.0);
+                    ui.end_row();
+                    ui.label(tr("Shift + arrow nudge"));
+                    length_value(ui, &mut s.nudge_large_mm, s.units, 0.1, 100.0);
+                    ui.end_row();
+                        });
+                    ui.horizontal(|ui| {
+                        ui.label(tr("Zoom in and out by"));
+                        let names = crate::viewtools::ZOOM_STEPS.map(|f| (f, format!("{f}×")));
+                        let all: Vec<_> = names.iter().map(|(f, name)| (*f, name.as_str(), "")).collect();
+                        crate::kit::choice(ui, &mut s.zoom_step, &all);
+                    });
+                }
+                OptionPage::Files => {
+                    egui::Grid::new("options_files")
+                        .num_columns(2)
+                        .spacing([12.0, 8.0])
+                        .show(ui, |ui| {
+                    ui.label(tr("Machine files"));
+                    ui.checkbox(&mut s.recognize_on_open, tr("Recognize objects when a file opens"))
+                        .on_hover_text(tr(
+                            "Open makes running objects, satin columns and fills of the stitches of a machine file at once, as Artwork > Convert > Recognize Objects does. Off: the file opens as stitch objects.",
+                        ));
+                    ui.end_row();
+                    ui.label(tr("Open tabs"));
+                    ui.checkbox(&mut s.restore_tabs, tr("Open them again at the next start"))
+                        .on_hover_text(tr(
+                            "Quit keeps the open designs with their changes that are not saved, and asks nothing. The next start opens them again.",
+                        ));
+                    ui.end_row();
+                    ui.label(tr("Files"));
+                    ui.checkbox(&mut s.one_program, tr("Open in the program that runs"))
+                        .on_hover_text(tr(
+                            "A file that you open while the program runs (a double-click, Open with) opens in a tab of that program. The command line option --new-window starts a second program.",
+                        ));
+                    ui.end_row();
+                    ui.label(tr("Automatic backup"));
+                    ui.add(
+                        drag(&mut s.backup_minutes)
+                            .range(0..=60).clamp_existing_to_range(false)
+                            .custom_formatter(|v, _| {
+                                if v < 0.5 {
+                                    tr("off").into()
+                                } else {
+                                    crate::i18n::fill("every {} min", &[&format!("{v:.0}")])
+                                }
+                            }),
+                    )
+                    .on_hover_text(tr("Designs with unsaved changes are saved to a backup folder. After a crash the app offers to recover them."));
                     ui.end_row();
                     ui.label(tr("New versions"));
                     ui.horizontal(|ui| {
@@ -1948,65 +2054,19 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                             .clicked();
                     });
                     ui.end_row();
-                    ui.label(tr("Snap distance"));
-                    ui.add(drag(&mut s.snap_px).range(2.0..=30.0).clamp_existing_to_range(false).suffix(" px"));
-                    ui.end_row();
-                    ui.label(tr("Arrow key nudge"));
-                    length_value(ui, &mut s.nudge_mm, s.units, 0.1, 50.0);
-                    ui.end_row();
-                    ui.label(tr("Shift + arrow nudge"));
-                    length_value(ui, &mut s.nudge_large_mm, s.units, 0.1, 100.0);
-                    ui.end_row();
-                    ui.label(tr("Automatic backup"));
-                    ui.add(
-                        drag(&mut s.backup_minutes)
-                            .range(0..=60).clamp_existing_to_range(false)
-                            .custom_formatter(|v, _| {
-                                if v < 0.5 {
-                                    tr("off").into()
-                                } else {
-                                    crate::i18n::fill("every {} min", &[&format!("{v:.0}")])
-                                }
-                            }),
-                    )
-                    .on_hover_text(tr("Designs with unsaved changes are saved to a backup folder. After a crash the app offers to recover them."));
-                    ui.end_row();
-                    ui.label(tr("Open tabs"));
-                    ui.checkbox(&mut s.restore_tabs, tr("Open them again at the next start"))
-                        .on_hover_text(tr(
-                            "Quit keeps the open designs with their changes that are not saved, and asks nothing. The next start opens them again.",
-                        ));
-                    ui.end_row();
-                    ui.label(tr("Files"));
-                    ui.checkbox(&mut s.one_program, tr("Open in the program that runs"))
-                        .on_hover_text(tr(
-                            "A file that you open while the program runs (a double-click, Open with) opens in a tab of that program. The command line option --new-window starts a second program.",
-                        ));
-                    ui.end_row();
-                    ui.label(tr("Hoop safety margin"));
-                    let mut m = st.margin_mm;
-                    if length_value(ui, &mut m, s.units, 0.0, 30.0).changed() {
-                        st.margin_mm = m;
-                    }
-                    ui.end_row();
-                });
-            ui.separator();
-            let units = s.units;
-            crate::editing::options_ui(ui, &mut s.editing, units);
-            ui.horizontal(|ui| {
-                ui.label(tr("Zoom in and out by"));
-                let names = crate::viewtools::ZOOM_STEPS.map(|f| (f, format!("{f}×")));
-                let all: Vec<_> = names.iter().map(|(f, name)| (*f, name.as_str(), "")).collect();
-                crate::kit::choice(ui, &mut s.zoom_step, &all);
+                        });
+                }
+                OptionPage::Editing => {
+                    let units = s.units;
+                    crate::editing::options_ui(ui, &mut s.editing, units);
+                }
+                OptionPage::Checks => {
+                    crate::density::options_ui(ui, &mut s);
+                    ui.separator();
+                    crate::checks::options_ui(ui, &mut s);
+                }
+            }
             });
-            ui.separator();
-            crate::viewtools::display_colors_ui(ui, &mut s.display);
-            ui.separator();
-            crate::density::options_ui(ui, &mut s);
-            ui.separator();
-            crate::checks::options_ui(ui, &mut s);
-            ui.separator();
-            crate::setup::calibration_ui(ui, &mut s);
             ui.separator();
             // Wrapped: the note is long in a translation.
             ui.horizontal_wrapped(|ui| {
@@ -2063,6 +2123,18 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
     let u = s.units;
     let mut letter = (st.letter_font.clone(), st.letter_height);
     ui.horizontal(|ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        // The Snap buttons stay at the right end, so they do not move with
+        // the tool (ADR 0255). From the right to the left.
+        ui.toggle_value(&mut s.snap_objects, tr("Snap to objects"))
+            .on_hover_text(tr("Points snap to the nodes, midpoints, centers and edges of other objects, and line up with the points that you placed."));
+        ui.toggle_value(&mut s.snap_guides, tr("Snap to guides"))
+            .on_hover_text(tr("Points snap to guides. Drag from a ruler to add a guide."));
+        ui.toggle_value(&mut s.snap_grid, tr("Snap to grid"))
+            .on_hover_text(tr("Points snap to the grid"));
+        ui.separator();
+        egui::ScrollArea::horizontal().id_salt("property_bar").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
+        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
         ui.strong(st.tool.label());
         ui.separator();
         let d = &mut s.defaults;
@@ -2182,13 +2254,9 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
                 }
             }
         }
-        ui.separator();
-        ui.toggle_value(&mut s.snap_grid, tr("Snap grid"))
-            .on_hover_text(tr("Points snap to the grid"));
-        ui.toggle_value(&mut s.snap_guides, tr("Snap guides"))
-            .on_hover_text(tr("Points snap to guides. Drag from a ruler to add a guide."));
-        ui.toggle_value(&mut s.snap_objects, tr("Snap objects"))
-            .on_hover_text(tr("Points snap to the nodes, midpoints, centers and edges of other objects, and line up with the points that you placed."));
+        });
+        });
+        });
     });
     (st.letter_font, st.letter_height) = letter;
     st.set_settings(s);
@@ -2204,26 +2272,15 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
     }
 }
 
-/// Position and size of the selection, in the property bar.
-fn selection_fields(ui: &mut egui::Ui, st: &AppState) {
-    let u = st.settings.units;
-    let d = st.doc.design();
-    let ids = st.selection.ids();
-    let Some(b) = d.bbox_of(ids) else {
+/// Position and size of the selection, in the property bar: the same
+/// fields as in Object Properties (ADR 0255).
+fn selection_fields(ui: &mut egui::Ui, st: &mut AppState) {
+    let ids = st.selection.ids().to_vec();
+    if st.doc.design().bbox_of(&ids).is_none() {
         ui.weak(tr("Nothing selected"));
         return;
-    };
-    let rot = d.rotation_transform();
-    let corners = [b.min, b.max, Point::new(b.min.x, b.max.y), Point::new(b.max.x, b.min.y)].map(|p| rot.apply(p));
-    let vb = BBox::from_points(corners).unwrap_or(b);
-    let c = vb.center() - d.hoop.center;
-    ui.label(format!(
-        "X {}  Y {}  W {}  H {}",
-        u.fmt(c.x),
-        u.fmt(c.y),
-        u.fmt(vb.width()),
-        u.fmt(vb.height())
-    ));
+    }
+    crate::panels::box_fields(ui, st, &ids, true);
     ui.weak(crate::i18n::fill("({} selected)", &[&(ids.len())]));
 }
 
@@ -3064,5 +3121,32 @@ mod tests {
             json!({"a": 2, "b": 7, "new": 3})
         );
         assert_eq!(merged(ours.clone(), &base, None), ours);
+    }
+
+    /// Each page of the Options window draws (ADR 0255).
+    #[test]
+    fn the_pages_of_the_options() {
+        let mut h = Harness::empty();
+        h.st.show_options = true;
+        let pages = [
+            (OptionPage::Look, "Text size"),
+            (OptionPage::Units, "Grid spacing"),
+            (OptionPage::Mouse, "Pan"),
+            (OptionPage::Files, "Automatic backup"),
+            (OptionPage::Editing, "Duplicate offset"),
+            (OptionPage::Checks, "Density limit"),
+        ];
+        for (page, label) in pages {
+            h.st.options_page = page;
+            let ctx = crate::test_util::ready_context();
+            ctx.enable_accesskit();
+            let mut nodes = Vec::new();
+            for _ in 0..2 {
+                let mut out = ctx.run_ui(Default::default(), |ui| options_window(ui.ctx(), &mut h.st));
+                out.textures_delta.clear();
+                nodes = crate::test_util::reader_nodes(&out);
+            }
+            assert!(nodes.iter().any(|(n, _)| n == label), "{page:?}: {nodes:?}");
+        }
     }
 }

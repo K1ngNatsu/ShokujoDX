@@ -697,15 +697,21 @@ impl Screen {
     /// left of it (a list made with `ComboBox::from_label` has its label
     /// after it).
     fn field_after(&self, l: &Node, roles: &[Role]) -> Option<Node> {
+        let off = |n: &Node| (n.rect.center().y - l.rect.center().y).abs();
         let row: Vec<&Node> = self
             .nodes
             .iter()
             .filter(|n| roles.contains(&n.role))
-            .filter(|n| (n.rect.center().y - l.rect.center().y).abs() < l.rect.height().max(12.0))
+            .filter(|n| off(n) < l.rect.height().max(12.0))
             .collect();
+        // The fields of a panel begin at one line (`kit::field`), and a
+        // label of two lines is as high as two rows: the nearest row first.
+        let right_of = |n: &&&Node| n.rect.left() >= l.rect.right() - 1.0;
+        let nearest = row.iter().filter(right_of).map(|n| off(n)).fold(f32::MAX, f32::min);
         let right = row
             .iter()
-            .filter(|n| n.rect.left() >= l.rect.right() - 1.0)
+            .filter(right_of)
+            .filter(|n| off(n) <= nearest + 4.0)
             .min_by(|a, b| a.rect.left().total_cmp(&b.rect.left()));
         let left = || {
             row.iter()

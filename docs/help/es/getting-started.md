@@ -25,12 +25,14 @@ diseño antes de seguir. La ventana tiene **◀ Atrás**, **Omitir ▶** y
 
 La página de inicio aparece cuando el programa se inicia. Tiene:
 
-- **Diseño nuevo**, **Nuevo a partir de plantilla**, **Abrir** e **Imagen a
-  diseño**.
+- Tarjetas grandes: **Nuevo diseño**, **Abrir un diseño**, **Desde una
+  imagen** y **Añadir un nombre**, y **Empezar la lección** para su primer
+  diseño, paso a paso.
 - Sus diseños recientes, cada uno con una imagen. Haga clic en uno para
   abrirlo.
 - Los tutoriales y un cuadro donde puede hacer una pregunta.
-- **Modo simple** y el **Quiosco de letras** (para tiendas).
+- **Nuevo a partir de plantilla**, la **Biblioteca de diseños**, el quiosco
+  de letras (para tiendas) y el modo simple.
 
 **Ayuda > Página de inicio** la muestra de nuevo. Desmarque **Mostrar al
 inicio** si no la quiere cuando el programa se inicia.
@@ -76,30 +78,36 @@ Cada pestaña de la cinta tiene los comandos de un tipo de trabajo:
 | Pestaña | Qué tiene |
 |---|---|
 | Digitalizar | Las herramientas de selección y las herramientas que dibujan líneas, rellenos, columnas, formas y apliques. Bordes, ojales y degradados. |
+| Puntadas | Los tipos de puntada de rellenos, líneas y columnas, la dirección de las puntadas, motivos, rellenos de color y las funciones de máquina. |
 | Letras | Letras, fuentes, alfabetos, monogramas, nombres de equipo, diseños de teclado y el quiosco. |
-| Arte | Imágenes (Imagen a diseño, la imagen de fondo, calcar, clic para bordar) y gráficos vectoriales (importar, dibujar, convertir, formas, contornos de borde y desplazamientos). |
+| Arte | Imágenes (Imagen a diseño, la imagen de fondo, calcar, clic para bordar) y gráficos vectoriales (importar, dibujar, convertir, formas y desplazamientos). |
 | Especial | Punto de cruz, strass, cutwork, acolchado, puff y puntada de base. |
-| Editar | Copiar y pegar, seleccionar, dividir y unir, cambiar formas y líneas, tipos de puntada y funciones de máquina. |
+| Editar | Copiar y pegar, seleccionar, dividir y unir, cambiar formas y líneas. |
 | Organizar | Girar, reflejar, alinear, espaciar, copias, agrupar, bloquear y el orden de bordado. |
 | Color | Hilos, cartas de hilos, combinaciones de colores y el color de la tela. |
 | Ver | Lo que se ve en el lienzo, el reproductor de puntadas y el cursor de puntadas, filtros, zoom y el espacio de trabajo. |
-| Diseño | Máquina, bastidor, tela, estilos, la biblioteca de diseños, plantillas, repeticiones, el producto y los archivos de salida. |
-| Bastidores | Diseños más grandes que el bastidor. |
+| Bastidor | La máquina, el bastidor, los diseños más grandes que el bastidor, la tela y los estilos, y las repeticiones. |
+| Producción | Los archivos de máquina, las memorias USB, la impresión, las imágenes, el producto, los pedidos y los presupuestos. |
 | Ayuda | Temas de ayuda, tutoriales, la página de inicio y el modo simple. |
 
 La ayuda tiene un tema para cada pestaña, con todos sus comandos: vea **La
 cinta** en el contenido de la ayuda.
 
-Cuando la ventana es estrecha, un panel de la cinta se pliega en un botón
-con su nombre y una flecha. Haga clic en el botón para ver los comandos
-del panel. Haga doble clic en una pestaña para ocultar la cinta y tener
-más espacio; haga clic en una pestaña para mostrarla de nuevo.
+**Exportar**, **Enviar a USB**, la búsqueda y las opciones están siempre en
+el extremo derecho de la fila de pestañas. Un botón gris dice en su ayuda
+qué hacer primero. Cuando la ventana es estrecha, los botones pequeños
+pierden su nombre, y después un panel se pliega en un botón con su nombre y
+una flecha: haga clic en él para ver los comandos. Haga doble clic en una
+pestaña, o clic en la flecha del extremo derecho, para ocultar la cinta;
+haga clic en una pestaña para mostrarla de nuevo.
 
 ## Buscar un comando
 
-- **Ctrl+K** abre **Buscar un comando**: escriba una parte del nombre de
-  un comando, selecciónelo con las teclas de flecha y pulse **Intro**.
-  Todos los comandos de la cinta están en él, con sus atajos.
+- **Ctrl+K**, o el campo de búsqueda del extremo derecho de las pestañas,
+  abre **Buscar una herramienta o un ajuste**: escriba con sus propias
+  palabras lo que quiere hacer (por ejemplo «agrandar» o «contorno»),
+  seleccione una línea con las teclas de flecha y pulse **Intro**. Encuentra
+  los comandos, las máquinas, los bastidores y los ajustes.
 - **Espacio** repite el último comando de la cinta.
 - **F6** lleva el teclado a la cinta. **Tab** y **Mayús+Tab** van de botón
   en botón, **Intro** ejecuta uno, **Esc** vuelve al lienzo.
@@ -135,12 +143,11 @@ máquina. También oculta los paneles que no necesita para estas tareas.
 
 ## Antes de empezar un diseño
 
-1. En la pestaña **Diseño**, seleccione su máquina. La máquina define el
+1. En la pestaña **Bastidor**, seleccione su máquina. La máquina define el
    formato de archivo (por ejemplo VP3 para Husqvarna Viking, PES para
    Brother, DST para la mayoría de las máquinas industriales).
-2. Seleccione su bastidor en la pestaña **Diseño**. El lienzo muestra el
-   bastidor. La parte superior del lienzo es la parte trasera de la
-   máquina.
+2. Seleccione su bastidor en la pestaña **Bastidor**. El lienzo muestra el
+   bastidor. La parte superior del lienzo es la parte trasera de la máquina.
 3. Si conoce la tela, haga clic en **Bastidor > Tela**. La tela cambia la
    densidad, la base y la compensación de tiro de los objetos.
 

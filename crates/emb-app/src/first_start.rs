@@ -19,6 +19,8 @@ pub struct MachineStep {
     pub hoop: Option<String>,
     /// Look for new versions at the start (the tick box of the step).
     pub updates: bool,
+    /// Simple Mode: the program shows the basic tools only.
+    pub simple: bool,
 }
 
 impl MachineStep {
@@ -28,6 +30,7 @@ impl MachineStep {
             machine: GENERIC_MACHINE.into(),
             hoop: None,
             updates: true,
+            simple: st.settings.simple_mode,
         };
         step.first_hoop(st);
         step
@@ -46,6 +49,7 @@ impl AppState {
         let mut s = self.settings.clone();
         s.machine = Some(step.machine.clone());
         s.hoop = step.hoop.clone();
+        s.simple_mode = step.simple;
         crate::machine_list::remember(&mut s, &step.machine);
         if s.updates.auto.is_none() {
             s.updates.auto = Some(step.updates);
@@ -156,6 +160,21 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             {
                 add_own = true;
             }
+            ui.separator();
+            ui.strong(tr("How much do you want to see?"));
+            crate::kit::choice(
+                ui,
+                &mut step.simple,
+                &[
+                    (true, tr("Show me the basics"), ""),
+                    (false, tr("Show me everything"), ""),
+                ],
+            );
+            ui.weak(if step.simple {
+                tr("Fewer tools and larger buttons: draw, letter, color and send to the machine. Help > Simple Mode changes it.")
+            } else {
+                tr("All tools. Help > Simple Mode shows only the basics.")
+            });
             if st.settings.updates.auto.is_none() {
                 ui.separator();
                 ui.checkbox(&mut step.updates, tr("Look for new versions at the start"));
@@ -182,6 +201,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         // Skip is for the machine; the tick box counts as it shows.
         let mut generic = MachineStep::new(st);
         generic.updates = step.updates;
+        generic.simple = step.simple;
         st.finish_machine_step(&generic);
     } else {
         st.ask_machine = Some(step);
@@ -217,6 +237,7 @@ mod tests {
             machine: "husqvarna_topaz20".into(),
             hoop: Some("square_200x200".into()),
             updates: false,
+            simple: true,
         };
         st.finish_machine_step(&step);
         assert_eq!(st.settings.updates.auto, Some(false), "the tick box of the step");
@@ -258,6 +279,7 @@ mod tests {
             machine: first.id.clone(),
             hoop: first.hoops.first().cloned(),
             updates: false,
+            simple: true,
         };
         st.ask_machine = Some(step.clone());
         st.finish_machine_step(&step);

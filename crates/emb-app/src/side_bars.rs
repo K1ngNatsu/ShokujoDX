@@ -27,8 +27,16 @@ use egui_phosphor::regular as ph;
 use crate::app::{AppState, Side, Tab, side_of};
 use crate::i18n::tr;
 
-/// The width of an icon bar (points).
+/// The width of an icon bar with icons only (points).
 pub const BAR_W: f32 = 36.0;
+
+/// The width of an icon bar with the names of the panels (points).
+pub const NAMES_W: f32 = 64.0;
+
+/// The width of the icon bars now.
+pub fn bar_width(st: &AppState) -> f32 {
+    if st.settings.rail_names { NAMES_W } else { BAR_W }
+}
 
 /// The least width of a panel that is open over the canvas (points).
 const MIN_W: f32 = 260.0;
@@ -245,12 +253,20 @@ pub fn bars(ui: &mut egui::Ui, st: &mut AppState) {
             Side::Left => egui::Panel::left("side_bar_left"),
         };
         let frame = egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin::symmetric(4, 6));
-        let shown = panel.resizable(false).exact_size(BAR_W).frame(frame).show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 4.0;
-            for tab in tabs {
-                bar_button(ui, st, tab);
-            }
-        });
+        let shown = panel
+            .resizable(false)
+            .exact_size(bar_width(st))
+            .frame(frame)
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                for tab in tabs {
+                    bar_button(ui, st, tab);
+                }
+                // A right click on the bar hides or shows the names.
+                let rest = ui.available_rect_before_wrap();
+                let r = ui.interact(rest, ui.id().with("rest"), Sense::click());
+                r.context_menu(|ui| names_menu(ui, st));
+            });
         st.bars.rects.push(shown.response.rect);
     }
     // A panel that left its bar (pinned, closed, simple mode) is not open.
@@ -259,18 +275,85 @@ pub fn bars(ui: &mut egui::Ui, st: &mut AppState) {
     }
 }
 
+/// An icon with its name under it. A long name takes two lines.
+fn named_icon(ui: &mut egui::Ui, icon: &str, name: &str, on: bool) -> egui::Response {
+    let width = ui.available_width();
+    let color = ui.visuals().text_color();
+    let job = |ui: &egui::Ui, size: f32| {
+        let mut job = egui::text::LayoutJob::simple(name.to_owned(), egui::FontId::proportional(size), color, width);
+        job.halign = egui::Align::Center;
+        job.wrap.max_rows = 2;
+        job.wrap.overflow_character = Some('…');
+        ui.ctx().fonts_mut(|f| f.layout_job(job))
+    };
+    // A long word (in Spanish or Japanese) gets smaller letters, so it does
+    // not break.
+    let widest = |ui: &egui::Ui| {
+        let font = egui::FontId::proportional(11.0);
+        name.split_whitespace()
+            .map(|w| {
+                ui.ctx()
+                    .fonts_mut(|f| f.layout_no_wrap(w.to_owned(), font.clone(), color))
+                    .size()
+                    .x
+            })
+            .fold(1.0_f32, f32::max)
+    };
+    let size = (11.0 * (width - 1.0) / widest(ui)).clamp(7.5, 11.0);
+    let text = job(ui, size);
+    let height = 26.0 + text.size().y + 3.0;
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
+    let v = ui.visuals();
+    let fill = if on {
+        v.selection.bg_fill
+    } else if resp.hovered() || resp.has_focus() {
+        v.widgets.hovered.weak_bg_fill
+    } else {
+        egui::Color32::TRANSPARENT
+    };
+    let color = if on { crate::kit::text_on(fill) } else { color };
+    let p = ui.painter();
+    p.rect_filled(rect, 4.0, fill);
+    let at = Pos2::new(rect.center().x, rect.top() + 14.0);
+    p.text(
+        at,
+        egui::Align2::CENTER_CENTER,
+        icon,
+        egui::FontId::proportional(18.0),
+        color,
+    );
+    p.galley_with_override_text_color(Pos2::new(rect.center().x, rect.top() + 25.0), text, color);
+    resp
+}
+
+/// The menu of an icon bar: with or without the names.
+fn names_menu(ui: &mut egui::Ui, st: &mut AppState) {
+    let mut on = st.settings.rail_names;
+    if ui.checkbox(&mut on, tr("Names under the icons")).changed() {
+        let mut s = st.settings.clone();
+        s.rail_names = on;
+        st.set_settings(s);
+        ui.close();
+    }
+}
+
 /// The icon of one panel on its bar. A click opens or closes the panel.
 fn bar_button(ui: &mut egui::Ui, st: &mut AppState, tab: Tab) {
     let is_open = st.bars.open == Some(tab);
     let title = st.panel_title(tab).text().to_string();
-    let text = egui::RichText::new(icon(tab)).size(18.0);
-    let resp = ui.add(egui::Button::selectable(is_open, text).min_size(Vec2::splat(28.0)));
+    let resp = if st.settings.rail_names {
+        named_icon(ui, icon(tab), &title, is_open)
+    } else {
+        let text = egui::RichText::new(icon(tab)).size(18.0);
+        ui.add(egui::Button::selectable(is_open, text).min_size(Vec2::splat(28.0)))
+    };
     // The Exports panel: a dot while files are made.
     if tab == Tab::Exports && st.jobs.active() > 0 {
         let at = resp.rect.right_top() + egui::vec2(-5.0, 5.0);
         ui.painter().circle_filled(at, 3.5, ui.visuals().selection.bg_fill);
     }
     let resp = crate::a11y::named_toggle(resp, &title, is_open).on_hover_text(about(tab));
+    resp.context_menu(|ui| names_menu(ui, st));
     if resp.clicked() {
         if is_open {
             st.bars.open = None;
@@ -539,7 +622,7 @@ mod tests {
         assert_eq!(bars.len(), 2, "a bar at each side");
         let right = bars[0];
         assert!(
-            right.right() >= SIZE.x - 1.0 && right.width() <= BAR_W + 1.0,
+            right.right() >= SIZE.x - 1.0 && right.width() <= NAMES_W + 1.0,
             "{right:?}"
         );
         assert!(bars[1].left() <= 1.0, "the left bar");

@@ -502,7 +502,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, x: &CrossS
     let mut mm = x.cell_mm();
     let mut changed = false;
     ui.horizontal(|ui| {
-        ui.label(tr("Cell size"));
+        crate::kit::field(ui, tr("Cell size"));
         changed |= ui
             .add(
                 crate::workspace::drag(&mut mm)
@@ -535,13 +535,13 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, x: &CrossS
     }
     let mut p = x.params;
     ui.horizontal(|ui| {
-        ui.label(tr("Each leg"));
+        crate::kit::field(ui, tr("Each leg"));
         crate::kit::choice(ui, &mut p.passes, &[(1, tr("Once"), ""), (3, tr("3 times"), "")]);
     })
     .response
     .on_hover_text(tr("3 times: a heavier cross, for thin thread or a textured fabric."));
     ui.horizontal(|ui| {
-        ui.label(tr("Order"));
+        crate::kit::field(ui, tr("Order"));
         crate::kit::choice(
             ui,
             &mut p.order,
@@ -560,7 +560,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, x: &CrossS
         );
     });
     ui.horizontal(|ui| {
-        ui.label(tr("Backstitch"));
+        crate::kit::field(ui, tr("Backstitch"));
         crate::kit::choice(ui, &mut p.line_repeats, &[(1, tr("Once"), ""), (3, tr("3 times"), "")]);
     });
     if p != x.params {

@@ -108,12 +108,12 @@ Einstichpunkte entlang ihrer Linien).
 
 ## Füllungen mit Linien: Führungslinien und Teilungslinien
 
-- **Führungslinie** (Florentiner): Wählen Sie eine Füllung und eine Linie
-  aus, dann **Stiche > Richtung > Reihen biegen**. Die Reihen biegen
-  sich wie die Linie. Die Linie wird verbraucht.
-- **Führungslinien** (Geführt): Wählen Sie eine Füllung und eine oder
-  mehrere Linien aus, dann **Führungslinien**. Die Reihen folgen den
-  Linien und wechseln von einer zur nächsten.
+- **Reihen biegen** (Florentiner): Wählen Sie eine Füllung und eine Linie
+  aus, dann **Stiche > Richtung > Reihen biegen**. Die Reihen biegen sich
+  wie die Linie. Die Linie wird verbraucht.
+- **Linien folgen** (Geführt): Wählen Sie eine Füllung und eine oder mehrere
+  Linien aus, dann **Linien folgen**. Die Reihen folgen den Linien und
+  wechseln von einer zur nächsten.
 - **Teilungslinien** (Eigene Teilung): Wählen Sie eine Füllung und eine
   oder mehrere Linien aus, dann **Teilungslinien**. Die Reihen werden dort
   geteilt, wo sie die Linien kreuzen, darum zeigen sich die Linien in der

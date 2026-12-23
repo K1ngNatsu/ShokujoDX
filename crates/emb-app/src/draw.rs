@@ -266,7 +266,9 @@ impl Tool {
                 "Appliqué: placement line, stop, tack-down, stop, cover satin. Click the outline, \
                  Enter; then holes, if any, each with Enter. Enter again: finish.",
             ),
-            Tool::Lettering => tr("Lettering: click where the text starts, then type the text and choose the font."),
+            Tool::Lettering => {
+                tr("Lettering: type the text. A click puts it on the canvas; a drag of a box also sets the height.")
+            }
             Tool::Knife => tr("Cut the selected objects along a line. Click two points."),
             Tool::AddHole => tr("Add a hole to the selected fill. Click its outline, Enter."),
             Tool::StitchAngle => tr(
@@ -383,7 +385,7 @@ impl Tool {
             (Tool::SmartFill, ..) => tr("Click inside an area that lines close all round."),
             (Tool::TrimSegment, ..) => tr("Click the part of a line that must go."),
             (Tool::Measure, ..) => tr("Drag to measure."),
-            (Tool::Lettering, ..) => tr("Click where the baseline of the first line starts."),
+            (Tool::Lettering, ..) => tr("Type the text. Click: move it there. Drag a box: letters as high as the box."),
             (Tool::Zoom, ..) => tr("Drag a box, or click to zoom in (Shift: out)."),
             (_, 0, _) => tr("Click the first point (left: corner, right: curve)."),
             (Tool::Shape | Tool::AddHole | Tool::PolySelect, 1 | 2, _) | (_, 1, _) => tr("Click the next point."),
@@ -1276,7 +1278,7 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
     match st.tool {
         Tool::Measure => return crate::workspace::measure_input(response, st, map),
         Tool::Zoom => return crate::workspace::zoom_input(ui, response, st),
-        Tool::Lettering => return crate::lettering::tool_input(response, st, map),
+        Tool::Lettering => return crate::lettering::tool_input(ui, response, st, map),
         Tool::SmartFill | Tool::TrimSegment => return crate::drawing_aids::tool_input(response, st, map),
         Tool::CrossStitch | Tool::CrossErase | Tool::Backstitch => {
             return crate::cross::tool_input(ui, response, st, map);
@@ -1595,7 +1597,14 @@ pub fn draw_preview(painter: &egui::Painter, ui: &egui::Ui, st: &AppState, map: 
             paint(&kind, stroke);
         }
         let u = st.settings.units;
-        let label = format!("{} × {}", u.fmt(b.width()), u.fmt(b.height()));
+        let label = if st.tool == Tool::Lettering {
+            // The box of the letters: its height is their height.
+            let r = Rect::from_two_pos(map.to_screen(start), h);
+            painter.rect_stroke(r, 0.0, stroke, egui::StrokeKind::Middle);
+            crate::i18n::fill("Letters {} high", &[&u.fmt(b.height())])
+        } else {
+            format!("{} × {}", u.fmt(b.width()), u.fmt(b.height()))
+        };
         painter.text(
             h + Vec2::new(12.0, 12.0),
             egui::Align2::LEFT_TOP,

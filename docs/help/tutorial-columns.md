@@ -35,10 +35,10 @@ This is good for a column that turns or changes its width.
    on the arch, and at the right end.
 3. Push **Enter**.
 
-## The S: Column C
+## The S: a fixed width
 
-With **Column C** you click only the middle line. The column has the
-same width (3 mm) all along. This is good for thin lines of the same
+With **Fixed-Width Column** you click only the middle line. The column has
+the same width (3 mm) all along. This is good for thin lines of the same
 width, for example the strokes of a hand-drawn letter.
 
 1. Click **Digitize > Columns > Fixed-Width Column**.

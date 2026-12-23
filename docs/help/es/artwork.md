@@ -207,8 +207,9 @@ los objetos seleccionados (**Fuera**) o dentro de ellos (**Dentro**):
   los objetos). Fuera y dentro no cambian para los contornos dentro de los
   objetos.
 
-**Añadir borde** abre la misma ventana, preparada para crear un borde de
-satén, con la posición del borde que usó la última vez.
+Para poner un borde alrededor de los objetos, use **Digitalizar > Borde**:
+un borde simple, un borde decorativo o un borde enlazado. Vea [Dibujar
+objetos](digitizing).
 
 ## Exportar contornos
 

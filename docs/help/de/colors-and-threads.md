@@ -22,9 +22,11 @@ keywords: farbe, garn, garnkarte, marke, madeira, isacord, sulky, farbvariante, 
   Objekte ist für ein Garn der Stärke 40: Für eine andere Stärke nennt
   ein Hinweis den Abstand, den Sie benutzen sollten.
 - Um einem Objekt ein anderes Garn zu geben, wählen Sie das Objekt aus und
-  klicken Sie auf das Garn. Oder klicken Sie mit der rechten Maustaste auf
-  das Objekt und benutzen Sie **Garn**. Die Objekteigenschaften haben das
-  Garn auch.
+  klicken Sie auf das Garn. Oder klicken Sie auf die Farbe in den
+  Objekteigenschaften oder im Bereich Reihenfolge: Es öffnet sich ein Feld
+  mit den Garnen des Designs, einer Suche in Ihrer Garnkarte und einer
+  freien Farbe. Das **+** hinter den Garnen öffnet dasselbe Feld, um ein
+  Garn hinzuzufügen.
 - **Garn hinzufügen** fügt ein Garn hinzu.
 - **Unbenutzte entfernen** entfernt die Garne, die kein Objekt benutzt.
 - **Farben rotieren**: Jedes benutzte Garn nimmt die Farbe des nächsten an.

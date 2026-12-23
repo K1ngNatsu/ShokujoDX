@@ -45,7 +45,7 @@ fn sketch_menu(ui: &mut egui::Ui, st: &mut AppState) {
     let Some(e) = &st.sketch else { return };
     // A dimension that waits for its place: its kinds.
     if let Some(c) = e.pending_dim {
-        ui.label(tr("Dimension Type"));
+        ui.label(tr("Dimension type"));
         for (name, k) in dimension_kinds(s, &c) {
             if ui.button(name).clicked()
                 && let Some(e) = &mut st.sketch

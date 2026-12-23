@@ -17,13 +17,14 @@ learn how to change one letter.
 
 1. Click [Open the start design](sample:lettering-start). A construction
    point shows where the name starts.
-2. Click **Lettering > Lettering > Lettering**.
-3. Click the construction point. The **Lettering** window opens.
+2. Click **Lettering > Lettering > Lettering**. The **Lettering** window
+   opens.
+3. Click the construction point. The name starts there.
 4. Type the name, for example `Anna`. The name shows on the canvas while
    you type.
 5. Keep the font **Block Sans**, or select another font in the list. The
-   list shows a preview, the size range and the quality score of each
-   font. Embroidery fonts sew best in their size range.
+   list shows each name in its own letters. Embroidery fonts sew best in
+   their size range.
 6. Set **Height** to 25 mm. This is the height of the capital letters.
 7. Click **Add Lettering**. The lettering is selected.
 
