@@ -1508,6 +1508,38 @@ mod tests {
 
     /// The Library is in front of the canvas: the lesson says so and brings
     /// the canvas back, and no mark is on the library.
+    /// The lesson goes on by itself while the user moves to Next: the click
+    /// does not skip the new stage (Skip is there now).
+    #[test]
+    fn a_click_for_the_stage_before_does_not_skip() {
+        let mut r = Runner::new("en", false);
+        r.app.state().start_lesson("tutorial-buttonholes", 0);
+        r.app.state().open_sample("placket");
+        let at = |r: &mut Runner| r.app.state().lesson.as_ref().unwrap().position().0;
+        for _ in 0..200 {
+            r.frame(Vec::new());
+            if at(&mut r) > 0 {
+                break;
+            }
+        }
+        let first = at(&mut r);
+        assert!(first > 0);
+        r.frame(Vec::new());
+        let skip = |r: &Runner| {
+            let n = r.nodes.iter().find(|n| n.name == "Skip ▶");
+            n.expect("the button Skip").rect.center()
+        };
+        let p = skip(&r);
+        r.click_at(p, Modifiers::NONE);
+        assert_eq!(at(&mut r), first, "too soon: the click was for Next");
+        for _ in 0..90 {
+            r.frame(Vec::new());
+        }
+        let p = skip(&r);
+        r.click_at(p, Modifiers::NONE);
+        assert_eq!(at(&mut r), first + 1);
+    }
+
     #[test]
     fn a_hidden_canvas_comes_back() {
         let mut r = Runner::new("en", false);

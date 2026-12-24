@@ -25,7 +25,9 @@ nothing.
 2. **The lesson keeps up.** What a quick user did before the step was marked
    counts: clicks, points of a shape, drags, keys and commands. A step that
    is done already is passed. A stage to read goes on when the user begins
-   the stage after it.
+   the stage after it. When the lesson goes on by itself, a click on its
+   buttons in the next 0.7 s does nothing: the user saw Next, and Skip or Do
+   It for Me is there now.
 3. **Back goes back.** The lesson keeps the program at the start of each
    step (`mend::Place`: the design, the selection, the tool, the points and
    the windows). **◀ Back** and **Put It Right** put it back as one undo

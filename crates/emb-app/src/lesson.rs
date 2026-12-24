@@ -66,6 +66,11 @@ const NEXT_AFTER: f64 = 1.2;
 /// waits up to this time (s).
 const READ_S: f64 = 4.0;
 
+/// When the lesson goes on by itself, a click on its buttons in this time (s)
+/// was for the stage before: the user saw Next, and Skip or Do It for Me is
+/// there now.
+const TOO_SOON_S: f64 = 0.7;
+
 /// A message about a click that was not right shows for this time (s).
 const NOTE_S: f64 = 8.0;
 
@@ -203,6 +208,8 @@ pub struct Lesson {
     done_at: Option<f64>,
     /// When the stage was done (`done_at` can wait for a user who reads).
     done_from: f64,
+    /// When the lesson went on by itself the last time ([`TOO_SOON_S`]).
+    went_on: f64,
     /// The checks of the marked step that do not agree, and their time.
     misses: Vec<Miss>,
     checked_at: f64,
@@ -318,6 +325,7 @@ impl Lesson {
             list_open: false,
             done_at: None,
             done_from: 0.0,
+            went_on: f64::NEG_INFINITY,
             misses: Vec::new(),
             checked_at: f64::NEG_INFINITY,
             texts: Texts::default(),
@@ -1261,6 +1269,7 @@ impl Lesson {
         hits.retain(|a| a.0 >= self.at);
         self.seen = seen;
         self.hits = hits;
+        self.went_on = self.now;
     }
 
     /// A stage to read is marked, and the user began the first stage after it
@@ -2198,7 +2207,12 @@ impl Lesson {
 }
 
 /// Does what the user clicked in the lesson window.
-fn do_asked(ctx: &egui::Context, st: &mut AppState, l: &mut Lesson, ask: Asked) {
+fn do_asked(ctx: &egui::Context, st: &mut AppState, l: &mut Lesson, mut ask: Asked) {
+    if l.now - l.went_on < TOO_SOON_S {
+        // The stage changed under the pointer: the click was for Next, and
+        // the lesson did that already.
+        (ask.next, ask.back, ask.auto, ask.mend) = (false, false, false, false);
+    }
     if ask.stop {
         l.stopped = true;
         return;
