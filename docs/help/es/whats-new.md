@@ -10,6 +10,64 @@ Este tema enumera los cambios de cada versión, la más reciente primero.
 **Ayuda > Novedades** lo abre. Después de una actualización, la página
 de inicio tiene un enlace a él.
 
+## Versión 0.9.0
+
+Muchos comandos tienen un lugar nuevo en esta versión, y las lecciones le
+ayudan más. Sus diseños y sus ajustes se quedan como están.
+
+**La cinta sigue su trabajo.** Las pestañas son ahora **Digitalizar**,
+**Puntadas**, **Letras**, **Arte**, **Especial**, **Editar**,
+**Organizar**, **Color**, **Bastidor**, **Ver**, **Producción** y
+**Ayuda**. Los tipos de puntada están en **Puntadas**, la máquina y el
+bastidor en **Bastidor**, y todo lo que sale del programa en
+**Producción**. **Exportar**, **Enviar a USB** y la búsqueda se ven arriba
+a la derecha en cada pestaña.
+
+**¿No encuentra un comando?** La búsqueda de arriba a la derecha conoce
+palabras de todos los días, los nombres anteriores de los comandos, las
+máquinas, los bastidores y los ajustes. La ayuda emergente de un botón gris
+dice qué hacer primero.
+
+**Nombres nuevos.** Forma es **Forma rellena**, Columna C es **Columna de
+ancho fijo**, Manual es **Puntadas sueltas**, Relleno complejo es **Relleno
+con agujeros**, Línea guía es **Curvar filas** y Líneas guía es **Seguir
+líneas**. Añadir borde, Bordes y Trazado de borde son un solo comando:
+**Borde**. **Importar** es un solo comando para cada tipo de archivo.
+
+**Lecciones que le ayudan.** Un clic cerca de una marca cuenta, y un clic
+lejos de ella no cambia nada. Si usted va más rápido que la lección, ella
+le sigue. **Hacerlo por mí** hace un paso y muestra dónde hace clic,
+**Corregirlo** arregla un error, y **◀ Atrás** también devuelve el diseño.
+Las lecciones cambian solo sus propios diseños, su máquina y su bastidor
+vuelven al final, y los textos están en alemán, español y japonés.
+
+**Clics que hacen lo que espera.** Un clic en un color abre un cuadro de
+color con los hilos del diseño, una búsqueda en la carta de hilos y un
+color libre. Un doble clic en una forma abre sus nodos. Puede escribir
+X, Y, W y H debajo de la cinta. **Letras** abre su ventana
+enseguida: escriba el texto y después haga clic donde va, o arrastre un
+cuadro para fijar también la altura.
+
+**Un solo aspecto para todas las ventanas.** El botón principal de una
+ventana es azul, y su nombre dice qué hace. Las opciones tienen páginas, **Producir
+diseño** tiene ajustes preparados para su máquina, para el taller y para el
+cliente, la lista de fuentes muestra cada fuente con sus propias letras, y
+la página de inicio tiene tarjetas grandes.
+
+**Puntadas.** **Intercambiar lados** en un satén con bandas ponía la base
+encima; ahora las bandas conservan su orden de bordado. Un satén con
+inclinación que se borda desde su otro extremo ahora se inclina como lo
+dibujó. Las bandas de un satén cerrado se cierran. Los archivos de máquina
+que hizo antes no cambian: abra el diseño y prodúzcalo de nuevo.
+
+**Archivos.** Algunos colores planos de un PDF salían blancos; ahora tienen
+su color. La velocidad en un archivo U01 es correcta desde la primera
+puntada.
+
+**Scripts y agentes.** `emb-cli output`, `emb-cli script --out` y las
+herramientas para agentes no escriben encima del archivo de proyecto de
+otro diseño. Con `--replace`, los comandos de `emb-cli` lo hacen.
+
 ## Versión 0.8.4
 
 Esta versión no tiene una función nueva grande. Tiene las correcciones

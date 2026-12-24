@@ -10,6 +10,60 @@ This topic lists the changes of each version, the newest first.
 **Help > What Is New** opens it. After an update, the start page has a
 link to it.
 
+## Version 0.9.0
+
+Many commands have a new place in this version, and the lessons help you
+more. Your designs and settings stay as they are.
+
+**The ribbon follows your work.** The tabs are now **Digitize**,
+**Stitches**, **Lettering**, **Artwork**, **Specialty**, **Edit**,
+**Arrange**, **Color**, **Hoop**, **View**, **Output** and **Help**. The
+stitch types are on **Stitches**, the machine and the hoop are on **Hoop**,
+and all that leaves the program is on **Output**. **Export**, **Send to
+USB** and the search show at the top right in each tab.
+
+**You do not find a command?** The search at the top right knows everyday
+words, the earlier names of the commands, the machines, the hoops and the
+settings. The tooltip of a gray button says what to do first.
+
+**New names.** Shape is **Fill Shape**, Column C is **Fixed-Width
+Column**, Manual is **Single Stitches**, Complex Fill is **Fill with
+Holes**, Guide Line is **Bend Rows** and Guide Lines is **Follow Lines**.
+Add Border, Borders and Border Trace are one command, **Border**.
+**Import** is one command for each kind of file.
+
+**Lessons that help you.** A click near a mark counts, and a click far
+from it changes nothing. When you are quicker than the lesson, it comes
+along. **Do It for Me** does a step and shows where it clicks, **Put It
+Right** mends a mistake, and **◀ Back** takes the design back too. The
+lessons change only their own designs, your machine and your hoop come
+back at the end, and the texts are in German, Spanish and Japanese.
+
+**Clicks that do what you expect.** A click on a color opens one color box
+with the threads of the design, a search in the thread chart and a free
+color. A double-click on a shape opens its nodes. You can type X, Y, W and
+H under the ribbon. **Lettering** opens its window at once: type the text,
+then click where it goes, or drag a box to set the height too.
+
+**One look for all windows.** The main button of a window is blue, and
+its name says what it does. The options have pages, **Output Design** has
+presets for your machine, for the shop and for the customer, the list of
+fonts shows each font in its own letters, and the start page has large
+cards.
+
+**Stitches.** **Swap Sides** on a satin with bands put the underlay on
+top; now the bands keep their sew order. A satin with a lean that sews
+from its other end now leans as you drew it. The bands of a closed satin
+close. The machine files that you made before do not change: open the
+design and output it again.
+
+**Files.** Some spot colors of a PDF were white; now they have their color. The
+speed in a U01 file is right from the first stitch.
+
+**Scripts and agents.** `emb-cli output`, `emb-cli script --out` and the
+tools for agents do not write over the project file of another design. With
+`--replace` the commands of `emb-cli` do it.
+
 ## Version 0.8.4
 
 This version has no large new function. It has the fixes of a review of
