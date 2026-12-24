@@ -52,7 +52,7 @@ a sew-out is extra proof: it does not stop other work.
 | P18 part 2: the 3D view | Milestones 4 and 6: compare the view with photos. Milestone 8: check a design with the low light, the tilt view and a check view | "Audit of P18"; `docs/design/p18-view-m*-report.md` |
 | P17 Milestone 1 | The update notice with a real release (a computer with an earlier version) | "Audit of P17" |
 | Icon | The license of the logo (its maker and the owner) | ADR 0140 |
-| Code signing | The SignPath Foundation did not accept the first application (2026-12-07): it accepts projects with more attention (stars and recognition). Apply again when the project has more. The code signing policy is in the README. The Microsoft Store signs its own package (ADR 0238): Milestone 1 of `docs/design/store-plan.md` is the Partner Center account of the owner | ADR 0062, 0238, `docs/design/code-signing-steps.md` |
+| Code signing | The SignPath Foundation did not accept the first application (2026-12-07): it accepts projects with more attention (stars and recognition). Apply again when the project has more. The README says that code signing is in progress and does not name the Foundation (the owner, 2026-12-24): put its sentence back before the application. The Microsoft Store signs its own package (ADR 0238): Milestone 1 of `docs/design/store-plan.md` is the Partner Center account of the owner | ADR 0062, 0238, `docs/design/code-signing-steps.md` |
 
 ## 2. Sew-outs (extra proof)
 

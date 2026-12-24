@@ -45,6 +45,12 @@ Foundation accepts the project". Before the next application, check that
 the Foundation accepts this order; if not, put the sentence first again
 for the application, and keep the state of the files next to it.
 
+Since 2026-12-24 the README does not name the SignPath Foundation (the
+owner): it says that code signing is in progress and that the packages
+have no signature yet. Before the next application, put the sentence and
+the list of the signed files back in the section and in the Install
+section (the text is in the README of v0.9.0).
+
 The terms also ask for the term "Code signing policy" on the download
 and release pages: the notes of each release end with a link to the
 section (the notes of v0.6.0 got it on 2026-11-27, before the
@@ -60,7 +66,7 @@ that must be filled):
 | Project Name * | ShokujoDX |
 | Repository URL * | https://github.com/K1ngNatsu/ShokujoDX |
 | Homepage URL * | https://github.com/K1ngNatsu/ShokujoDX |
-| Download URL | https://github.com/K1ngNatsu/ShokujoDX#install (the page must say that the project uses the SignPath Foundation for code signing; the Install section does) |
+| Download URL | https://github.com/K1ngNatsu/ShokujoDX#install (the page must say that the project uses the SignPath Foundation for code signing: put the sentence back first, see step 2) |
 | Privacy Policy URL | https://github.com/K1ngNatsu/ShokujoDX#code-signing-policy (only needed for a program that collects user data; this program does not) |
 | Wikipedia URL | Empty |
 | Tagline * | Free, open-source embroidery digitizing for Windows, macOS and Linux. |
