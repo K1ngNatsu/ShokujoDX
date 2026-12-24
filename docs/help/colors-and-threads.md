@@ -39,7 +39,7 @@ A thread chart is the list of colors of a thread brand. The program has
 the charts of 75 brands and kinds of thread (Brother, Madeira, Isacord,
 Sulky, Robison-Anton, Gunold, Marathon, Floriani and more).
 
-- Select a chart in **Color > Chart**, or in the Threads panel.
+- Select a chart in **Color > Thread Chart**, or in the Threads panel.
 - **Search** finds a thread by its name or code.
 - Click a chart thread to give its color, name and kind to the current
   thread. **Ctrl+click** adds it as a new thread. A chart whose name

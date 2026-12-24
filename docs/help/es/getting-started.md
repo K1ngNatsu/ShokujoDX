@@ -18,8 +18,15 @@ bordado](embroidery-basics). Para aprender haciendo, empiece con
 Un tutorial con **Empezar la lección** en su ficha es también una
 lección: el programa muestra un paso cada vez en la ventana **Lección**,
 marca el botón o el punto del lienzo donde hacer clic y comprueba el
-diseño antes de seguir. La ventana tiene **◀ Atrás**, **Omitir ▶** y
-**Detener la lección**. Una lección que se detiene guarda su punto.
+diseño antes de seguir. No hace falta ser exacto: un clic cerca de una
+marca cuenta, y un clic lejos de ella no cambia nada. En la ventana:
+
+- **Hacerlo por mí** hace el paso marcado y muestra dónde hace clic.
+- **Corregirlo** aparece cuando algo no está como el paso lo necesita.
+  Devuelve el diseño al principio del paso.
+- **◀ Atrás** va al paso anterior, con el diseño como estaba allí.
+  **Omitir ▶** va al paso siguiente.
+- **Detener la lección** cierra la lección. Guarda su punto.
 
 ## La página de inicio
 
@@ -138,7 +145,7 @@ máquina. También oculta los paneles que no necesita para estas tareas.
 
 - Para activarlo o desactivarlo, haga clic en **Ayuda > Modo simple**, o
   use la casilla de la página de inicio o de Opciones.
-- En el modo simple, **Ver > Modo simple** lo desactiva de nuevo.
+- En el modo simple, **Ayuda > Modo simple** lo desactiva de nuevo.
 - Todos los comandos del modo simple están también en la cinta completa.
 
 ## Antes de empezar un diseño

@@ -95,9 +95,9 @@ shortcut, for example `"ShokujoDX.exe" --kiosk`.
 
 ## If it does not look right
 
-- **The status line shows a warning after the arc.** The arc is too
-  round. Increase the **Radius**.
-- **OK is gray.** The window is empty: type the name first.
+- **A warning shows after the arc.** The arc is too round. Increase the
+  **Radius**.
+- **Add Lettering is gray.** The window is empty: type the name first.
 - **Thin columns, or parts are lost.** See step 5 above.
 
 ## Next

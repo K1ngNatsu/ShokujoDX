@@ -17,8 +17,15 @@ design](tutorial-first-design), then see [All tutorials](tutorials).
 A tutorial with **Start the Lesson** on its card is also a lesson: the
 program shows one step at a time in the **Lesson** window, marks the
 button or the place on the canvas to click, and checks the design before
-it goes on. The window has **◀ Back**, **Skip ▶** and **Stop the
-Lesson**. A lesson that stops keeps its place.
+it goes on. You do not have to be exact: a click near a mark counts, and a
+click far from it changes nothing. In the window:
+
+- **Do It for Me** does the marked step, and shows where it clicks.
+- **Put It Right** shows when something is not as the step needs it. It
+  takes the design back to the start of the step.
+- **◀ Back** goes to the step before, with the design as it was there.
+  **Skip ▶** goes to the next step.
+- **Stop the Lesson** closes the lesson. It keeps its place.
 
 ## The start page
 
@@ -133,7 +140,7 @@ that you do not need for these tasks.
 
 - To turn it on or off, click **Help > Simple Mode**, or use the box on
   the start page or in Options.
-- In simple mode, **View > Simple Mode** turns it off again.
+- In simple mode, **Help > Simple Mode** turns it off again.
 - All commands of simple mode are on the full ribbon too.
 
 ## Before you start a design

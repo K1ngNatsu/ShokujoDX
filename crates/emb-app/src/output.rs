@@ -144,7 +144,8 @@ impl OutputProfile {
 
     /// The names of the files that Output makes with the machine formats
     /// `formats`, for one line of the window.
-    fn summary(&self, formats: &[String]) -> String {
+    /// `stones`: the design has rhinestones.
+    fn summary(&self, formats: &[String], stones: bool) -> String {
         let mut all: Vec<String> = formats.iter().map(|f| f.to_uppercase()).collect();
         let more = [
             (true, tr("Project file")),
@@ -155,6 +156,7 @@ impl OutputProfile {
             (self.sewout_gif, tr("Sew-out animation (GIF)")),
             (self.csv, tr("Design properties (CSV)")),
             (self.color_files, tr("Thread color files (INF, EDR, COL)")),
+            (self.stone_template && stones, tr("Rhinestone template (SVG, PDF)")),
         ];
         all.extend(more.into_iter().filter(|(on, _)| *on).map(|(_, name)| name.to_string()));
         all.join(", ")
@@ -394,7 +396,7 @@ pub fn batch_files(
         }
         lines.push(match result {
             Ok((files, true, proj)) => Ok(crate::i18n::fill(
-                "{}: {} files (the project file {} is another design, so it was not written)",
+                "{}: {} files (the project file {} is there already with other contents, so it was not written)",
                 &[&p.display(), &files.len(), &proj.display()],
             )),
             Ok((files, false, _)) => Ok(crate::i18n::fill("{}: {} files", &[&p.display(), &files.len()])),
@@ -839,6 +841,7 @@ impl AppState {
             Ok(crate::jobs::JobOutput {
                 message: crate::i18n::fill("Output: {} files in {}", &[&files.len(), &f.display()]),
                 files,
+                not_written: Some(p),
                 ..Default::default()
             })
         });
@@ -1084,7 +1087,10 @@ fn profile_ui(ui: &mut egui::Ui, st: &mut AppState) {
         Some(x) => ui.weak(x.texts().1),
         None => ui.weak(tr("Your own selection of files.")),
     };
-    let list = p.summary(&formats(&p, st.doc.design(), &st.machines));
+    let list = p.summary(
+        &formats(&p, st.doc.design(), &st.machines),
+        !st.placed_stones().is_empty(),
+    );
     ui.add(egui::Label::new(crate::i18n::fill("Makes: {}", &[&list])).wrap());
     // The window is no higher than a small screen: the details scroll.
     let height = (ui.ctx().content_rect().height() - 340.0).max(140.0);
@@ -1214,6 +1220,7 @@ fn details_ui(ui: &mut egui::Ui, p: &mut OutputProfile, default: Vec<String>) {
 fn output_window(ctx: &egui::Context, st: &mut AppState) {
     let Some(mut dlg) = st.output.clone() else { return };
     let mut open = true;
+    let mut cancel = false;
     let mut run = false;
     crate::kit::Window::new(tr("Output Design"))
         .id(egui::Id::new("Output Design"))
@@ -1261,15 +1268,17 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
                 dlg.replace = false;
             }
             ui.horizontal(|ui| {
-                if ui.button(tr("Print Preview…")).clicked() {
-                    st.preview = Some(Preview::default());
-                }
                 let ok = report.errors.is_empty() && !dlg.name.trim().is_empty() && (!other || dlg.replace);
                 if crate::kit::main_button(ui, ok, tr("Output")).clicked() {
                     run = true;
                 }
+                if crate::kit::button(ui, tr("Print Preview…")).clicked() {
+                    st.preview = Some(Preview::default());
+                }
+                cancel = crate::kit::button(ui, tr("Cancel")).clicked();
             });
         });
+    open &= !cancel;
     if run {
         let name = dlg.name.trim().to_string();
         match st.queue_output_design(&dlg.folder, &name, dlg.replace) {
@@ -1300,7 +1309,8 @@ fn preview_window(ctx: &egui::Context, st: &mut AppState) {
         .default_size([620.0, 760.0])
         .fit_screen(ctx)
         .show(ctx, |ui| {
-            ui.horizontal(|ui| {
+            // A phone has no room for one row.
+            ui.horizontal_wrapped(|ui| {
                 crate::kit::choice(
                     ui,
                     &mut pv.approval,
@@ -1619,7 +1629,10 @@ mod tests {
             Some(Preset::Shop),
             "the files of earlier versions"
         );
-        assert_eq!(mine.with(Preset::Machine).summary(&["pes".into()]), "PES, Project file");
+        assert_eq!(
+            mine.with(Preset::Machine).summary(&["pes".into()], false),
+            "PES, Project file"
+        );
     }
 
     #[test]
@@ -1739,6 +1752,37 @@ mod tests {
         assert_eq!(d.notes, "newer");
     }
 
+    /// An agent saves the project while the job of Output waits: the
+    /// question comes (the audit of 2026-12-23), also at a save before it.
+    #[test]
+    fn a_file_that_an_agent_saved_during_a_job_gets_the_question() {
+        for save in [false, true] {
+            let mut st = state();
+            let dir = temp("agent-during-job");
+            let (go, wait) = std::sync::mpsc::channel::<()>();
+            let work: crate::jobs::Work = Box::new(move || {
+                wait.recv().ok();
+                Ok(crate::jobs::JobOutput::default())
+            });
+            st.queue_job("Wait", "", None, None, work);
+            st.queue_output_design(&dir, "rose", false).unwrap();
+            let proj = dir.join("rose.embproj");
+            let mut theirs = Design::new("rose");
+            theirs.notes = "of the agent".into();
+            project::save(&theirs, &proj).unwrap();
+            if save {
+                assert!(!st.save(), "the save waits for the answer");
+                assert_eq!(st.file_watch.changed.as_ref(), Some(&proj));
+            }
+            go.send(()).unwrap();
+            st.wait_jobs();
+            st.poll_file_changes(std::time::Instant::now() + std::time::Duration::from_secs(60));
+            assert_eq!(st.file_watch.changed.as_ref(), Some(&proj));
+            assert_eq!(project::load(&proj).unwrap().notes, "of the agent");
+            std::fs::remove_dir_all(&dir).ok();
+        }
+    }
+
     #[test]
     fn output_and_export_keep_the_project_of_another_design() {
         let mut st = state();
@@ -1760,6 +1804,10 @@ mod tests {
         // An export in another folder writes its own copy again.
         let usb = dir.join("usb");
         std::fs::create_dir_all(&usb).unwrap();
+        // Output in a second folder: the file of before is still of this tab.
+        st.queue_output_design(&dir.join("second"), "rose", false).unwrap();
+        st.queue_output_design(&dir, "rose", false).unwrap();
+        st.wait_jobs();
         st.export_to(&usb.join("rose.dst"), crate::export::Format::Dst).unwrap();
         st.doc.edit("Notes", |d| d.notes = "newer".into());
         st.export_to(&usb.join("rose.dst"), crate::export::Format::Dst).unwrap();

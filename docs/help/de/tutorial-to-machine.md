@@ -27,7 +27,7 @@ Abzeichen der ersten Anleitung, so können Sie auch hier beginnen.
 
 ## Ihre Maschine und Ihren Rahmen einstellen
 
-1. Klicken Sie auf den Tab **Design**. Die Gruppe **Maschine und Rahmen**
+1. Klicken Sie auf den Tab **Rahmen**. Die Gruppe **Maschine und Rahmen**
    zeigt die Maschine und den Rahmen des Designs.
 2. Wählen Sie in der Liste **Maschine** Ihre Maschine. Wenn Ihre Maschine
    nicht in der Liste ist, wählen Sie die allgemeine Maschine ihres

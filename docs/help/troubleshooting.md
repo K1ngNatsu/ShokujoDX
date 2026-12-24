@@ -133,8 +133,10 @@ The machine puts the design where its file says, from the hoop center.
 
 ## The design is larger than my hoop
 
-**Auto Hoop** selects a larger hoop if the machine has one. **Hoop > Rotate Design** turns the design 90°, and **Turn hoop** turns the hoop.
-Or sew the design in parts: see [Designs larger than the hoop](hooping).
+**Auto Hoop** selects a larger hoop if the machine has one. **Hoop >
+Rotate Design** turns the design 90°, and **Turn Hoop Left** and **Turn
+Hoop Right** turn the hoop. Or sew the design in parts: see [Designs
+larger than the hoop](hooping).
 
 ## The colors on the machine are wrong
 
@@ -153,13 +155,13 @@ columns and fills, which keep their density when you scale them.
 
 The command needs something first, for example a selection, a backdrop
 picture, or two objects. Put the pointer on the button: the tooltip tells
-what it does, and the help (F1) tells what it needs.
+what the command does and what it needs first. The help (F1) tells more.
 
 ## I cannot find a command
 
-Push **Ctrl+K** and type a part of its name. The help topic of each
-ribbon tab lists all its commands. In simple mode, some commands are only
-on the full ribbon: turn simple mode off (View > Simple Mode).
+Push **Ctrl+K** and type a part of its name. The help topic of each ribbon
+tab lists all its commands. In simple mode, some commands are only on the
+full ribbon: turn simple mode off (**Help > Simple Mode**).
 
 ## A panel is gone
 

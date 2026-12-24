@@ -283,7 +283,7 @@ impl AppState {
         // The dialog of the system asked only about the machine file.
         if self.tab_of_file(&native).is_none() && self.is_other_project(&native) {
             self.message = crate::i18n::fill(
-                "Exported {} (the project file {} is another design, so it was not written)",
+                "Exported {} (the project file {} is there already with other contents, so it was not written)",
                 &[&(path.display()), &(native.display())],
             );
             return Ok(());

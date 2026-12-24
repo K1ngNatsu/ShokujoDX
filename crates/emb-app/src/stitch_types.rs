@@ -1,5 +1,5 @@
 //! Stitch types of the selection: the outline type of lines and the column
-//! type of satin columns (P5, ADR 0022). The ribbon (Edit > Stitch types)
+//! type of satin columns (P5, ADR 0022). The ribbon (the Stitches tab)
 //! and Object Properties use these functions.
 
 use emb_model::{ColumnPattern, FillPattern, LineBorder, ObjectId, ObjectKind, SatinParams};

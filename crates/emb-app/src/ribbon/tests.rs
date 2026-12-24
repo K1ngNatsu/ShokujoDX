@@ -94,6 +94,33 @@ impl Rib {
     }
 }
 
+/// The tooltip of a gray button says what to do first, and the screen
+/// reader knows that the button is off (the audit of 2026-12-23: the
+/// tooltip of a button that works showed).
+#[test]
+fn the_tooltip_of_a_gray_button_says_why() {
+    let mut r = Rib::new();
+    r.ctx.enable_accesskit();
+    r.st.settings.ribbon_tab = RibbonTab::Arrange;
+    r.st.selection.clear();
+    r.frame(vec![]);
+    let at = r.rect("Group").center();
+    r.frame(vec![Event::PointerMoved(at)]);
+    let mut nodes = Vec::new();
+    for _ in 0..90 {
+        let out = r.run(vec![]);
+        nodes = out
+            .platform_output
+            .accesskit_update
+            .map(|u| u.nodes)
+            .unwrap_or_default();
+    }
+    let says = |n: &egui::accesskit::Node| n.value() == Some("Select two or more objects first.");
+    assert!(nodes.iter().any(|(_, n)| says(n)));
+    let off = |n: &egui::accesskit::Node| n.label() == Some("Group") && n.is_disabled();
+    assert!(nodes.iter().any(|(_, n)| off(n)));
+}
+
 /// No ribbon tab needs the scroll bar in a window 1366 points wide (a
 /// common laptop screen): the panels that do not fit fold into one
 /// button each, and a click on it shows the panel.
@@ -667,6 +694,34 @@ fn a_list_in_a_folded_panel_opens_and_picks() {
     // A click on the ribbon outside the popups closes the panel.
     r.click("Digitize");
     assert!(reader_nodes(&mut r).iter().all(|(l, _)| *l != other.1));
+}
+
+/// More than one folded panel: a command that opens a window closes the
+/// panel that is open, also if it is not the first one (the popup stayed
+/// over the Print Preview window).
+#[test]
+fn a_command_that_opens_a_window_closes_its_folded_panel() {
+    let mut r = Rib::new();
+    r.wide = false;
+    r.width = 390.0;
+    r.st.settings.ribbon_tab = RibbonTab::Edit;
+    r.frame(vec![]);
+    r.frame(vec![]);
+    let folded: Vec<Rect> = RECTS.with(|x| {
+        let caret = egui_phosphor::regular::CARET_DOWN;
+        x.borrow()
+            .iter()
+            .filter(|(l, _)| l.ends_with(caret))
+            .map(|(_, r)| *r)
+            .collect()
+    });
+    assert!(folded.len() > 1, "two panels are folded on a phone");
+    r.click_at(folded[1].center());
+    assert!(folded_popup(&r.ctx).is_some(), "the panel is open");
+    close_folded(&r.ctx);
+    r.frame(vec![]);
+    r.frame(vec![]);
+    assert!(folded_popup(&r.ctx).is_none(), "the panel closed");
 }
 
 /// The File menu (the owner's request of 2026-12-07): the recent designs

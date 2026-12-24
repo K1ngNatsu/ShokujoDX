@@ -18,10 +18,7 @@ expect = { window = "Fabric" }
 
 [[step]]
 item = ["Set the fabric", 3]
-button = "Not set"
-
-[[step]]
-button = "Towel (terry)"
+choose = ["Fabric", "Towel (terry)"]
 
 [[step]]
 button = "Use This Fabric"

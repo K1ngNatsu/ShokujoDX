@@ -29,7 +29,7 @@ code: see **Hoop > Machine Settings**.
 
 ## Machine files the program reads
 
-**File > Open** and **Insert Stitches** read these formats, as stitch
+**File > Open** and **Artwork > Import** read these formats, as stitch
 objects:
 
 DST, VP3, PES, PEC, EXP, JEF, XXX, SEW, HUS, SHV, TBF, TAP, DSB, DSZ,
@@ -44,7 +44,7 @@ satin columns and fills with their settings) or **Recognize Outlines**
 ## Ink/Stitch files
 
 Ink/Stitch keeps its settings in SVG files. **File > Open** opens an SVG
-file of Ink/Stitch as a new design, and **Import Artwork** adds its
+file of Ink/Stitch as a new design, and **Artwork > Import** adds its
 objects to the open design. The shapes become objects with their stitch
 types and settings:
 

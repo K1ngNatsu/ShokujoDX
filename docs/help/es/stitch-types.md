@@ -215,10 +215,11 @@ al final.
 
 ## Bordes
 
-**Digitalizar > Borde** añade un borde decorativo (satén, rectas,
-festón, cordón o motivos) alrededor de la selección, o alrededor de todo
-el diseño si no hay nada seleccionado. Defina el **Espacio alrededor de
-los objetos**, y después haga clic en **Añadir el borde**.
+**Digitalizar > Borde** pone un borde alrededor de formas. **Decorativo**
+añade un borde (satén, rectas, festón, cordón o motivos) alrededor de la
+selección, o alrededor de todo el diseño si no hay nada seleccionado.
+Defina el **Espacio alrededor de los objetos**, y después haga clic en
+**Añadir borde**.
 
 ## Ojales
 

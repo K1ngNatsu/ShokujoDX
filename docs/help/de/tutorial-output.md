@@ -34,7 +34,8 @@ Das Arbeitsblatt sagt dem Bediener, wie das Design zu sticken ist:
 
 Klicken Sie auf **Ausgabe > Drucken > Druckvorschau**, um das Arbeitsblatt
 zu sehen, bevor Sie es drucken. **Freigabeblatt** zeigt das Blatt für den
-Kunden. **PDF speichern…** speichert das Blatt.
+Kunden. **PDF speichern…** speichert das Blatt. Schließen Sie
+das Fenster, wenn Sie fertig sind.
 
 ![Das Arbeitsblatt in der Druckvorschau](output-worksheet)
 

@@ -93,6 +93,9 @@ impl ViewFilter {
 
     /// No list of objects or threads that has all of them in `d`.
     pub fn tidy(&mut self, d: &emb_model::Design) {
+        // After a delete, the next new object can have the id of a deleted
+        // one: it shows too.
+        self.new_from = self.new_from.map(|n| n.min(first_new_id(d)));
         if self
             .objects
             .as_ref()

@@ -25,7 +25,7 @@ film), and the same thread in the needle and the bobbin.
    border ring and a loop to hang it. Its fabric is **Water-soluble
    stabilizer (free-standing lace)**, and the satins have the lace
    underlay.
-3. Select your machine and a hoop on the **Design** tab.
+3. Select your machine and a hoop on the **Hoop** tab.
 4. Click **View > Show > Thread Look**, and select **Thread Look** in its
    menu.
 

@@ -217,10 +217,11 @@ die Dichte jeder Lage vom Anfang bis zum Ende fest.
 
 ## Ränder
 
-**Digitalisieren > Rand** fügt einen dekorativen Rand (Satin,
-Steppstiche, Langettenstich, Kordel oder Motive) um die Auswahl hinzu,
-oder um das ganze Design, wenn nichts ausgewählt ist. Legen Sie den
-**Abstand um die Objekte** fest, dann klicken Sie auf **Rand hinzufügen**.
+**Digitalisieren > Rand** legt einen Rand um Formen. **Zierrand** fügt
+einen Rand (Satin, Steppstiche, Langettenstich, Kordel oder Motive) um die
+Auswahl hinzu, oder um das ganze Design, wenn nichts ausgewählt ist. Legen
+Sie den **Abstand um die Objekte** fest, dann klicken Sie auf **Rand
+hinzufügen**.
 
 ## Knopflöcher
 

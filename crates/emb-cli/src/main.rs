@@ -28,6 +28,7 @@ Usage:
                  [--worksheet] [--approval] [--picture] [--svg] [--csv] [--paper a4|letter]
                  [--fabric <id>] [--barcode none|code39|code128] [--clearance <mm>]
                  [--flat-picture] [--dpi <72-600>] [--clear-picture] [--sewout-gif]
+                 [--replace]
       Batch output: for each input, the machine files (default: the format
       of the machine), the project file, and the worksheet (PDF), approval
       sheet (PDF), picture (PNG) and SVG picture when asked. --csv writes designs.csv
@@ -35,6 +36,8 @@ Usage:
       (--flat-picture: the flat look), 254 dots for each inch (--dpi) and
       the fabric color (--clear-picture: no background, for a web shop).
       --sewout-gif writes the sew-out animation (<name> sew-out.gif).
+      A project in the folder with the same name and another design stays;
+      --replace writes over it (also for script --out).
   emb-cli library <folder>... [--search <text>] [--sort name|folder|date|size|stitches|colors|format]
                  [--desc] [--index <file.json>] [--list <file.csv>] [--catalog <file.pdf>]
       Find the designs in the folders and their subfolders (ADR 0035) and
@@ -306,7 +309,7 @@ fn library(
         report.failed
     );
     if let Some(f) = list {
-        std::fs::write(f, emb_library::csv::design_list(&index, &found))
+        emb_geom::file::write(f, emb_library::csv::design_list(&index, &found))
             .map_err(|e| format!("{}: {e}", f.display()))?;
         println!("wrote {}", f.display());
     }
@@ -327,7 +330,8 @@ fn library(
             format!("Design catalog: {search}")
         };
         let pages = emb_library::catalog::pages(&title, &items, files.paper);
-        std::fs::write(f, emb_render::pdf::write(&pages, &title)).map_err(|e| format!("{}: {e}", f.display()))?;
+        emb_geom::file::write(f, emb_render::pdf::write(&pages, &title))
+            .map_err(|e| format!("{}: {e}", f.display()))?;
         println!("wrote {} ({} pages)", f.display(), pages.len());
     }
     Ok(())
@@ -351,6 +355,7 @@ fn run(args: &[String]) -> Result<(), String> {
         picture_dpi: emb_cli::DEFAULT_DPI,
         clear_picture: false,
         sewout_gif: false,
+        replace: false,
     };
     let mut csv = false;
     let (mut search, mut sort_key, mut desc, mut index_file, mut list, mut catalog) =
@@ -406,6 +411,7 @@ fn run(args: &[String]) -> Result<(), String> {
             "--flat-picture" => out.flat_picture = true,
             "--clear-picture" => out.clear_picture = true,
             "--sewout-gif" => out.sewout_gif = true,
+            "--replace" => out.replace = true,
             "--dpi" => {
                 out.picture_dpi = it
                     .next()
@@ -683,7 +689,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 ));
             };
             let w = emb_formats::inkstitch::write::write_inkstitch(&d, &emb_stitch::object::underlay_layers);
-            std::fs::write(output, &w.svg).map_err(|e| format!("{output}: {e}"))?;
+            emb_geom::file::write(Path::new(output), &w.svg).map_err(|e| format!("{output}: {e}"))?;
             for line in &w.warnings {
                 eprintln!("note: {line}");
             }
@@ -764,6 +770,14 @@ fn run(args: &[String]) -> Result<(), String> {
                 match emb_cli::output(Path::new(input), &dir, machine, &out) {
                     Ok((files, data)) => {
                         println!("{input}: {} files", files.len());
+                        let project = |p: &Path| p.extension().is_some_and(|e| e == emb_model::project::FILE_EXTENSION);
+                        if !files.iter().any(|f| project(f)) {
+                            println!(
+                                "{input}: a project with this name and another design is in {}: it stays \
+                                 (--replace writes over it)",
+                                dir.display()
+                            );
+                        }
                         lines.push(emb_render::sheet::csv_line(&data));
                     }
                     Err(e) => {
@@ -774,7 +788,8 @@ fn run(args: &[String]) -> Result<(), String> {
             }
             if csv {
                 let path = dir.join("designs.csv");
-                std::fs::write(&path, lines.join("\n") + "\n").map_err(|e| format!("{}: {e}", path.display()))?;
+                emb_geom::file::write(&path, lines.join("\n") + "\n")
+                    .map_err(|e| format!("{}: {e}", path.display()))?;
                 println!("wrote {}", path.display());
             }
             if failed > 0 {
@@ -802,7 +817,7 @@ fn run(args: &[String]) -> Result<(), String> {
             } else {
                 emb_formats::cutter::svg(&pieces)
             };
-            std::fs::write(output, text).map_err(|e| format!("{output}: {e}"))?;
+            emb_geom::file::write(Path::new(output), text).map_err(|e| format!("{output}: {e}"))?;
             println!(
                 "wrote {output}: {} piece{}",
                 pieces.len(),
@@ -832,7 +847,8 @@ fn run(args: &[String]) -> Result<(), String> {
                 cell_mm,
             };
             let pages = emb_render::cross_chart::chart(&colors, &spec);
-            std::fs::write(output, emb_render::pdf::write(&pages, &title)).map_err(|e| format!("{output}: {e}"))?;
+            emb_geom::file::write(Path::new(output), emb_render::pdf::write(&pages, &title))
+                .map_err(|e| format!("{output}: {e}"))?;
             println!("wrote {output}: {} pages, {} colors", pages.len(), colors.len());
             Ok(())
         }
@@ -1029,7 +1045,7 @@ fn run(args: &[String]) -> Result<(), String> {
         ["content", output] => {
             let items = emb_cli::content::items();
             let count = |kind: &str| items[kind].as_array().map_or(0, Vec::len);
-            std::fs::write(output, items.to_string()).map_err(|e| format!("{output}: {e}"))?;
+            emb_geom::file::write(Path::new(output), items.to_string()).map_err(|e| format!("{output}: {e}"))?;
             println!(
                 "wrote {output}: {} motifs, {} split patterns, {} stamps, {} borders, {} clipart items",
                 count("motifs"),
@@ -1055,7 +1071,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 font.family, font.style
             );
             if let Some(svg) = &outlines {
-                std::fs::write(svg, emb_cli::shapes_sheet::outlines_svg(&sheet.outlines))
+                emb_geom::file::write(svg, emb_cli::shapes_sheet::outlines_svg(&sheet.outlines))
                     .map_err(|e| format!("{}: {e}", svg.display()))?;
                 println!(
                     "wrote {}: the outlines of {} letters",
@@ -1079,7 +1095,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 print!("\n{}", emb_cli::letter_faults::eye_summary(&fonts));
             }
             if let Some(p) = &audit_proof {
-                std::fs::write(p, emb_cli::letter_faults::pictures(&fonts))
+                emb_geom::file::write(p, emb_cli::letter_faults::pictures(&fonts))
                     .map_err(|e| format!("{}: {e}", p.display()))?;
                 println!("pictures: {}", p.display());
             }
@@ -1152,7 +1168,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 print!("{}", emb_cli::fontaudit::quality_table(&f, source));
             }
             if let Some(p) = &audit_proof {
-                std::fs::write(p, emb_cli::fontaudit::proof(&f, source.as_ref(), &rows))
+                emb_geom::file::write(p, emb_cli::fontaudit::proof(&f, source.as_ref(), &rows))
                     .map_err(|e| format!("{}: {e}", p.display()))?;
             }
             Ok(())
@@ -1180,7 +1196,7 @@ fn run(args: &[String]) -> Result<(), String> {
                     data.background = d.background;
                 }
                 let pages = emb_render::sheet::quote_sheet(&data, &q, &quote.currency, out.paper);
-                std::fs::write(f, emb_render::pdf::write(&pages, &format!("{name} quote")))
+                emb_geom::file::write(f, emb_render::pdf::write(&pages, &format!("{name} quote")))
                     .map_err(|e| format!("{}: {e}", f.display()))?;
                 println!("wrote {}", f.display());
             }
@@ -1208,6 +1224,15 @@ fn run(args: &[String]) -> Result<(), String> {
                         match (&bench_out, o.changed) {
                             (Some(dir), true) => {
                                 let p = dir.join(format!("{name}.{}", emb_model::project::FILE_EXTENSION));
+                                if !out.replace && emb_cli::is_other_design(&p, &o.design) {
+                                    failed += 1;
+                                    eprintln!(
+                                        "{input}: {} is there already with another design, so it was not written \
+                                         (--replace writes over it)",
+                                        p.display()
+                                    );
+                                    continue;
+                                }
                                 emb_model::project::save(&o.design, &p).map_err(|e| e.to_string())?;
                                 println!("{input}: changed, saved to {}", p.display());
                             }
@@ -1289,7 +1314,7 @@ fn run(args: &[String]) -> Result<(), String> {
             }
             let c = emb_render::compare::compare(&pa, &pb, place, grid.0, grid.1);
             print!("{}", c.report());
-            std::fs::write(out, c.picture.png()).map_err(|e| format!("{out}: {e}"))?;
+            emb_geom::file::write(Path::new(out), c.picture.png()).map_err(|e| format!("{out}: {e}"))?;
             println!("wrote {out}");
             Ok(())
         }

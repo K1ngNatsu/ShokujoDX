@@ -42,9 +42,8 @@ puede poner un objeto debajo de un objeto que lo cubría.
 
 Haga clic en **Organizar > Orden de bordado > Orden más corto**. El
 programa busca el orden y los puntos de inicio y de fin con el
-desplazamiento más corto, y mantiene juntos los colores. El mensaje de la
-línea de estado muestra los cortes y los mm de desplazamiento antes y
-después.
+desplazamiento más corto, y mantiene juntos los colores. El mensaje junto
+al lienzo muestra los cortes y los mm de desplazamiento antes y después.
 
 ![Los puntos en el orden más corto](sew-order-after)
 

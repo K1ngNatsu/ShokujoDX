@@ -22,7 +22,7 @@ Sans, 20 mm).
 
 ## La máquina, el marco de gorras y la tela
 
-1. Haga clic en la pestaña **Diseño**. En **Máquina**, seleccione **Tajima
+1. Haga clic en la pestaña **Bastidor**. En **Máquina**, seleccione **Tajima
    multi-needle** (o su máquina).
 2. En **Bastidor**, seleccione **Wide cap frame 360 x 75 (270 degree
    class)**.

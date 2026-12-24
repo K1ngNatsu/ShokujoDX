@@ -26,7 +26,7 @@ primer tutorial, así que también puede empezar aquí.
 
 ## Elegir su máquina y su bastidor
 
-1. Haga clic en la pestaña **Diseño**. El grupo **Máquina y bastidor**
+1. Haga clic en la pestaña **Bastidor**. El grupo **Máquina y bastidor**
    muestra la máquina y el bastidor del diseño.
 2. En la lista **Máquina**, seleccione su máquina. Si su máquina no está
    en la lista, seleccione la máquina genérica de su formato de archivo.

@@ -182,7 +182,7 @@ impl AppState {
         if path.exists() {
             return Err(crate::i18n::fill("A collection named {} is there already.", &[&name]));
         }
-        std::fs::write(&path, KeyboardCollection::new(name, 25.0).to_json()).map_err(|e| e.to_string())?;
+        emb_geom::file::write(&path, KeyboardCollection::new(name, 25.0).to_json()).map_err(|e| e.to_string())?;
         self.keyboard_window.cache = None;
         Ok(path)
     }

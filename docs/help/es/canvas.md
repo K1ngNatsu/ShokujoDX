@@ -139,9 +139,9 @@ la parte trasera de la máquina.
 
 ## Ventanas de comandos
 
-Las ventanas de los comandos (por ejemplo Trazado de borde,
-Desplazamientos, Letras, Monograma y Tela) se acoplan en una esquina del
-lienzo, como en los programas de CAD:
+Las ventanas de los comandos (por ejemplo Borde, Desplazamientos, Letras,
+Monograma y Tela) se acoplan en una esquina del lienzo, como en los
+programas de CAD:
 
 - Una ventana de comando se abre acoplada en la esquina superior izquierda
   del lienzo.

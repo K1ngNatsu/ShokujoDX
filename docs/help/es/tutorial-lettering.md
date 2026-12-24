@@ -94,10 +94,10 @@ acceso directo, por ejemplo `"ShokujoDX.exe" --kiosk`.
 
 ## Si no se ve bien
 
-- **La línea de estado muestra una advertencia después del arco.** El
-  arco es demasiado curvo. Aumente el **Radio**.
-- **Aceptar está atenuado.** La ventana está vacía: escriba primero el
-  nombre.
+- **Después del arco aparece una advertencia.** El arco es demasiado
+  curvo. Aumente el **Radio**.
+- **Añadir letras está atenuado.** La ventana está vacía: escriba primero
+  el nombre.
 - **Columnas finas, o se pierden partes.** Vea el paso 5 de arriba.
 
 ## Siguiente

@@ -673,6 +673,7 @@ pub fn write_sew_files(dir: &Path) -> Result<(), String> {
         picture_dpi: crate::DEFAULT_DPI,
         clear_picture: false,
         sewout_gif: false,
+        replace: false,
     };
     for r in REFERENCE {
         let design = corpus::build(r.name).expect("a design of the corpus");

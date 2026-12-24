@@ -413,6 +413,19 @@ fn circular(center: PointId, count: u32, angle_deg: f64) -> PatternSpec {
     }
 }
 
+/// A damaged file: a pattern whose source is one of its own copies. An edit
+/// ends, with or without an error (ADR 0251).
+#[test]
+fn a_pattern_made_from_itself_does_not_stop_the_program() {
+    let (mut s, line, circle, center) = pattern_source();
+    s.add_pattern(&[line, circle], circular(center, 4, 360.0), true)
+        .unwrap();
+    let copy = s.patterns[0].copies[0][0];
+    s.patterns[0].source.push(copy);
+    s.edit_pattern(0, circular(center, 3, 90.0)).ok();
+    assert!(s.patterns.len() <= 1);
+}
+
 #[test]
 fn a_circular_pattern_keeps_its_copies_in_place() {
     // ADR 0231: each copied point is tied to its point of the source.

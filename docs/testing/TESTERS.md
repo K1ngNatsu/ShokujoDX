@@ -68,8 +68,8 @@ them; delete that folder too if you want.
 
 - **Column** (Digitize tab): click along one side of the shape, then
   along the other side. The fill shows between the two sides as you draw.
-- **Border position**: in **Border Trace** and **Borders and Offsets**
-  (Artwork tab), put the border outside, centered on or inside the line.
+- **Border position**: in the **Border** window (Digitize tab), under
+  **Plain** or **Linked**, put the border outside, centered on or inside the line.
 - **Command windows dock** at a corner of the canvas. Drag one near
   another corner and it docks there.
 - The help has more topics and tutorials: push **F1** on any window or
@@ -77,25 +77,25 @@ them; delete that folder too if you want.
 - The program has a new name, ShokujoDX, and a new icon.
 - **A clean start**: a new install has no sample designs and no test
   objects. The start page shows your own recent designs only.
-- **Needles** (Design tab), for multi-needle machines: set the number of
+- **Needles** (Hoop tab), for multi-needle machines: set the number of
   needles of your machine, then see the needle of each color, the threads
   to put on before the start, and the needle sequence. A color that sews
   two times keeps its needle. TBF and U01 files have the needles, and the
   worksheet has a needle column. If you have a multi-needle machine,
   please sew a TBF or U01 file with more colors than needles and tell us
   if the machine stops at each thread change (*).
-- **Quote** (Design tab, Orders): set your prices once, then see the
+- **Quote** (Output tab, Orders): set your prices once, then see the
   price of an order (quantity prices, setup, digitizing, rush, tax), the
   run time on a machine with more heads, and save a quote sheet for the
   customer. Set the heads and hooping times in **Machine Settings**. If
   you run a shop, please compare the quote and the run time of a few
   real orders with your own numbers.
-- **Order Details** (Design tab, Orders): the customer, order number,
+- **Order Details** (Output tab, Orders): the customer, order number,
   garment, sizes, placement and due date of a design. The worksheet and
   the approval sheet show them, and the worksheet barcode has the order
   number. Please print a sheet for a real order, and scan its barcode
   with your phone or shop scanner.
-- **Thread Stock** (Design tab, Orders): add the threads that you have
+- **Thread Stock** (Output tab, Orders): add the threads that you have
   (from a chart, or a CSV file), then turn on **Only threads in stock**
   so that Picture to Design and Match Design to Chart use only them. **Use
   Threads in Stock** changes a design to your threads, and the window
@@ -164,16 +164,18 @@ long each task took. Then use the program as you like.
    fill. Change the sew order in the Sequence panel. Change a shape with
    **Reshape**.
 4. **Production.** Make the machine file and the worksheet in one step
-   (**Design > Output Design**). Print or look at the worksheet.
+   (**Output > Output Design**). Print or look at the worksheet.
 5. **Your own files.** Open one of your machine files (DST, PES, VP3, EXP,
    JEF and others). Change the colors and save it again.
-   Import an SVG as vectors (**Artwork**), select it and click **To
-   Satin**. Draw a **Direction Line** (**Edit** tab, Shape panel) through
+   Import an SVG as **Artwork without stitches** (**Artwork > Import**),
+   select it and click **To Satin**. Draw a **Direction Line**
+   (**Stitches** tab, Direction panel) through
    a satin and see the stitches turn with it. Click **Arrange > Shortest
-   Order** and look at the number of trims in the status line. If you can,
+   Order** and look at the number of trims in the message. If you can,
    sew it: tell us if the satin builds up anywhere.
 6. **More (if you have time).** A design larger than your hoop
-   (**Hooping** tab), the design on a T-shirt (**Design > Product**),
+   (**Hoop** tab, Hooping panel), the design on a T-shirt (**Output >
+   Product**),
    monograms and team names (**Lettering** tab), appliqué, the design
    library (the **Library** tab next to the design), Send to USB, cross
    stitch and rhinestones (**Specialty** tab: paint crosses on a grid,

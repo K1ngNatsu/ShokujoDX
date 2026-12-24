@@ -30,7 +30,7 @@ eintippen. DST und TAP haben keinen Code für den Fadenschnitt: siehe
 
 ## Maschinendateien, die das Programm liest
 
-**Datei > Öffnen** und **Stiche einfügen** lesen diese Formate, als
+**Datei > Öffnen** und **Grafik > Importieren** lesen diese Formate, als
 Stichobjekte:
 
 DST, VP3, PES, PEC, EXP, JEF, XXX, SEW, HUS, SHV, TBF, TAP, DSB, DSZ,
@@ -44,10 +44,10 @@ Einstellungen) oder **Umrisse erkennen** (Füllungen der Fläche).
 
 ## Ink/Stitch-Dateien
 
-Ink/Stitch speichert seine Einstellungen in SVG-Dateien. **Datei > Öffnen**
-öffnet eine SVG-Datei von Ink/Stitch als neues Design, und **Grafik
-importieren** fügt ihre Objekte zum offenen Design hinzu. Die Formen werden
-Objekte mit ihren Stichtypen und Einstellungen:
+Ink/Stitch speichert seine Einstellungen in SVG-Dateien. **Datei >
+Öffnen** öffnet eine SVG-Datei von Ink/Stitch als neues Design, und
+**Grafik > Importieren** fügt ihre Objekte zum offenen Design hinzu. Die
+Formen werden Objekte mit ihren Stichtypen und Einstellungen:
 
 - Füllungen: Tatami, Kontur, geführt, kreisförmig, Mäander, Kreuzstich und
   linearer Verlauf, mit dem Winkel, dem Reihenabstand, der Stichlänge und
@@ -59,7 +59,7 @@ Objekte mit ihren Stichtypen und Einstellungen:
   Form oder eine Ebene, die Ink/Stitch nicht näht, wird ein Vektorobjekt.
 
 Die Garnfarben sind die Farben der Formen. Nennt die Datei eine
-Garnpalette, die eine Farbkarte des Programms ist, bekommen die Garne ihre
+Garnpalette, die eine Garnkarte des Programms ist, bekommen die Garne ihre
 Namen und Nummern. Eine Einstellung, die das Programm nicht liest, steht
 in den Notizen, die nach dem Öffnen erscheinen.
 

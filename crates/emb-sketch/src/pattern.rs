@@ -355,19 +355,23 @@ impl Sketch {
         };
         // Check the settings first: a refused edit changes nothing.
         spec.places(self)?;
-        let tree = self.take_pattern(index);
+        let tree = self.take_pattern(index, &mut Vec::new());
         self.put_pattern(&tree, old.source, spec, index)
     }
 
     /// Removes pattern `index` and the patterns made from its copies, and
-    /// returns them.
-    fn take_pattern(&mut self, index: usize) -> Tree {
+    /// returns them. `above`: the patterns that this one is made from. In a
+    /// damaged file a pattern can be made from itself (ADR 0251).
+    fn take_pattern(&mut self, index: usize, above: &mut Vec<SketchPattern>) -> Tree {
         let pattern = self.patterns[index].clone();
         let mut next = Vec::new();
-        let uses = |p: &SketchPattern| p.source.iter().any(|c| pattern.copies.iter().flatten().any(|x| x == c));
-        while let Some(i) = self.patterns.iter().position(uses) {
-            next.push(self.take_pattern(i));
+        above.push(pattern.clone());
+        while let Some(i) = self.patterns.iter().position(|p| {
+            p.source.iter().any(|c| pattern.copies.iter().flatten().any(|x| x == c)) && !above.contains(p)
+        }) {
+            next.push(self.take_pattern(i, above));
         }
+        above.pop();
         if let Some(i) = self.patterns.iter().position(|p| *p == pattern) {
             self.remove_pattern(i);
         }

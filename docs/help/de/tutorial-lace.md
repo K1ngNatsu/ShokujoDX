@@ -22,7 +22,7 @@ dünne Folie) und dasselbe Garn in der Nadel und auf der Spule.
    Speichen mit Ästen, ein Ring in der Mitte, ein Randring und eine
    Schlaufe zum Aufhängen. Sein Stoff ist **Wasserlösliches Stickvlies
    (freistehende Spitze)**, und die Satins haben die Spitzenunterlage.
-3. Wählen Sie Ihre Maschine und einen Rahmen auf dem Tab **Design**.
+3. Wählen Sie Ihre Maschine und einen Rahmen auf dem Tab **Rahmen**.
 4. Klicken Sie auf **Ansicht > Zeigen > Garnansicht**, und wählen Sie
    **Garnansicht** in ihrem Menü.
 

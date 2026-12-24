@@ -143,9 +143,10 @@ define adónde va primero la aguja.
 ## El diseño es más grande que mi bastidor
 
 **Bastidor automático** selecciona un bastidor más grande si la máquina
-tiene uno. **Bastidor > Girar diseño** gira el diseño 90°, y **Girar el
-bastidor** gira el bastidor. O borde el diseño por partes: vea [Diseños
-más grandes que el bastidor](hooping).
+tiene uno. **Bastidor > Girar diseño** gira el diseño 90°, y **Girar
+bastidor a la izquierda** y **Girar bastidor a la derecha** giran el
+bastidor. O borde el diseño por partes: vea [Diseños más grandes que el
+bastidor](hooping).
 
 ## Los colores en la máquina son incorrectos
 
@@ -166,14 +167,14 @@ puntadas.
 
 El comando necesita algo antes, por ejemplo una selección, una imagen de
 fondo o dos objetos. Ponga el puntero sobre el botón: la descripción dice
-qué hace, y la ayuda (F1) dice qué necesita.
+qué hace el comando y qué necesita antes. La ayuda (F1) dice más.
 
 ## No encuentro un comando
 
 Pulse **Ctrl+K** y escriba una parte de su nombre. El tema de ayuda de
 cada pestaña de la cinta lista todos sus comandos. En el modo simple,
-algunos comandos solo están en la cinta completa: desactive el modo
-simple (Ver > Modo simple).
+algunos comandos solo están en la cinta completa: desactive el modo simple
+(**Ayuda > Modo simple**).
 
 ## Un panel ha desaparecido
 

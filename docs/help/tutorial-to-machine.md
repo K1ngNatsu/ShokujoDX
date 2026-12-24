@@ -30,7 +30,7 @@ tutorial, so you can also start here.
 
 ## Set your machine and your hoop
 
-1. Click the **Design** tab. The panel **Machine and Hoop** shows the
+1. Click the **Hoop** tab. The panel **Machine and Hoop** shows the
    machine and the hoop of the design.
 2. In the **Machine** list, select your machine. If your machine is not
    in the list, select the generic machine of its file format.

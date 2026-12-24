@@ -59,8 +59,8 @@ táctiles](canvas)).
 - **Dibujo inteligente**: arrastre para dibujar. Un trazo cercano a una
   recta, un rectángulo, un triángulo, un círculo o una elipse se vuelve
   esa forma limpia (una línea o un rectángulo horizontal si está casi
-  horizontal). Los demás trazos quedan como se dibujaron. **Ctrl+Z**
-  devuelve el trazo.
+  horizontal). Los demás trazos quedan como se dibujaron. **Ctrl+Z** quita
+  la forma.
 
 La barra de propiedades de una línea tiene el tipo de recta (**Recta**,
 **Pespunte**, **Punto de tallo**, **Recta escultura**, **Manual**),
@@ -114,9 +114,9 @@ redondeado y el número de puntas de una estrella.
 
 ## Decorar
 
-- **Bordes**: bordes decorativos (satén, rectas, festón, cordón, motivos)
-  alrededor de la selección, o alrededor de todo el diseño si no hay nada
-  seleccionado.
+- **Borde**: bordes simples, decorativos o vinculados (satén, rectas,
+  festón, cordón, motivos) alrededor de la selección, o alrededor de todo
+  el diseño si no hay nada seleccionado.
 - **Ojales**: un ojal, o una fila de ojales a lo largo de la línea
   seleccionada. Defina la abertura, el ancho de los cordones, el espacio
   para el corte, la presilla y la densidad. Corte cada abertura entre los
@@ -158,18 +158,19 @@ Remodelar mueve, añade y borra puntos de aguja sueltos.
 
 ## Ángulos de puntada, agujeros y cortes
 
-Estas herramientas están en el panel **Editar > Agujeros y contornos**:
+Estas herramientas están en tres paneles de la cinta:
 
-- **Ángulo**: haga clic en dos puntos a través de un relleno o un satén
-  para definir la dirección de las puntadas.
-- **Línea de dirección**: haga clic en los puntos de una línea a través
-  del satén o del relleno seleccionado, y después pulse **Intro**. Las
-  puntadas cruzan la línea, así giran donde gira la línea. La barra de
-  propiedades define el ángulo de las puntadas con la línea (90°:
-  perpendicular a ella). Un relleno con el tipo de puntada satén conserva
-  la línea: Propiedades del objeto cambia su ángulo o la quita. En otro
-  relleno, la línea define el ángulo del relleno.
-- **Añadir agujero**: dibuje un agujero en el relleno seleccionado.
+- **Ángulo** (Puntadas > Dirección): haga clic en dos puntos a través de
+  un relleno o un satén para definir la dirección de las puntadas.
+- **Línea de dirección** (Puntadas > Dirección): haga clic en los puntos
+  de una línea a través del satén o del relleno seleccionado, y después
+  pulse **Intro**. Las puntadas cruzan la línea, así giran donde gira la
+  línea. La barra de propiedades define el ángulo de las puntadas con la
+  línea (90°: perpendicular a ella). Un relleno con el tipo de puntada
+  satén conserva la línea: Propiedades del objeto cambia su ángulo o la
+  quita. En otro relleno, la línea define el ángulo del relleno.
+- **Añadir agujero** (Editar > Agujeros y contornos): dibuje un agujero en
+  el relleno seleccionado.
 - **Cuchilla** (Editar > Dividir y unir): corte los objetos seleccionados a
   lo largo de una línea. Haga clic en dos puntos.
 

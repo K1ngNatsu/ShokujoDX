@@ -346,7 +346,7 @@ mit einem Rand und Ornamenten.
   der größten Initiale.
 - **Rand**: die **Form** (Kreis, Oval, Quadrat, abgerundetes Quadrat,
   Raute, Doppelkreis), der **Stich** (Satin, Steppstich, dreifacher
-  Steppstich), die **Breite** und der **Abstand** zu den Initialen.
+  Steppstich), die **Breite** und der **Abstand zum Rand**.
 - **Ornamente**: Punkt, Raute, Stern, Herz, Blatt oder Schnörkel, links und
   rechts, oben und unten oder an allen vier Seiten.
 - **Vorlagen** legt all das auf einmal fest. **Als Vorlage speichern**

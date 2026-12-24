@@ -365,7 +365,8 @@ pub fn properties(
                 }
             },
         );
-        if !drag {
+        // A drag in the color box of the fabric is one undo step too.
+        if !drag && !ui.input(|i| i.pointer.any_down()) {
             st.doc.end_merge();
         }
     }

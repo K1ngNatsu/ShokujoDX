@@ -757,6 +757,7 @@ fn scenes() -> Vec<Scene> {
     // A lesson (ADR 0177): its window at a step with a mark, and at the
     // first step (the screen, with the mark on the ribbon).
     v.push(Scene::new("lesson", View::Screen, |st, _| {
+        st.lesson_doc = Some(("tutorial-first-design".into(), st.doc_id));
         st.start_lesson("tutorial-first-design", 2);
     }));
     v.push(Scene::new("first start", View::Windows, |st, _| {

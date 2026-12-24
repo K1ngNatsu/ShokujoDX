@@ -20,6 +20,13 @@ Accept, Add). A choice of two was drawn in four ways.
 - Two to four options are joined buttons (`kit::choice`). More options are
   a list. Long texts and options with fields stay round buttons.
 
+- A question that waits for an answer is modal, also when the program asks it
+  by itself: File Changed, Recover Designs and New Versions (audit of
+  2026-12-23). × or Esc is "later": it never throws work away.
+- A window that changes the design while it is open has Cancel, and Cancel
+  takes back what it shows.
+- On a screen that is too narrow for joined buttons, `kit::choice` is a list.
+
 ## Consequences
 
 - The buttons have new names in the four languages, and the tutorials use

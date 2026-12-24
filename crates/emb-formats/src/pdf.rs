@@ -72,18 +72,96 @@ struct GState {
 enum Space {
     /// Gray, RGB or CMYK, by the number of the values.
     Device,
-    /// Spot colors (Separation, DeviceN): a function gives the color in a
-    /// space of `n` values from the amounts of the inks.
+    /// Lab values (`Base::Lab`).
+    Lab(Base),
+    /// Spot colors (Separation, DeviceN): a function gives the color in the
+    /// space `base` from the amounts of the inks.
     Tint {
-        n: usize,
+        base: Base,
         function: Option<Tint>,
     },
-    /// The number of a color in a list: `n` bytes for each color.
+    /// The number of a color in a list: a byte for each value of `base`.
     Indexed {
-        n: usize,
+        base: Base,
         colors: Vec<u8>,
     },
     Pattern,
+}
+
+/// The space of the values of a color.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Base {
+    /// One gray, three RGB or four CMYK values, from 0 to 1.
+    Count(usize),
+    /// L from 0 to 100, and a and b in the range `[a0, a1, b0, b1]`. Many
+    /// spot colors have it.
+    Lab([f64; 4]),
+}
+
+impl Base {
+    /// The number of the values of a color.
+    fn n(self) -> usize {
+        match self {
+            Base::Count(n) => n,
+            Base::Lab(_) => 3,
+        }
+    }
+
+    /// The color of the values `v`.
+    fn color(self, v: &[f64]) -> Option<Rgb> {
+        if v.len() != self.n() {
+            return None;
+        }
+        match self {
+            Base::Count(_) => by_count(v),
+            Base::Lab(r) => Some(lab(
+                v[0].clamp(0.0, 100.0),
+                v[1].max(r[0]).min(r[1]),
+                v[2].max(r[2]).min(r[3]),
+            )),
+        }
+    }
+
+    /// The color of one byte for each value (a list of `Indexed`).
+    fn color_of_bytes(self, b: &[u8]) -> Option<Rgb> {
+        let v = |i: usize| f64::from(b[i]) / 255.0;
+        let values: Vec<f64> = match self {
+            Base::Count(_) => (0..b.len()).map(v).collect(),
+            Base::Lab(r) if b.len() == 3 => {
+                vec![v(0) * 100.0, r[0] + v(1) * (r[1] - r[0]), r[2] + v(2) * (r[3] - r[2])]
+            }
+            Base::Lab(_) => return None,
+        };
+        self.color(&values)
+    }
+}
+
+/// The sRGB color of a Lab color with the white D50 (the white of print).
+fn lab(l: f64, a: f64, b: f64) -> Rgb {
+    let fy = (l + 16.0) / 116.0;
+    let part = |f: f64| {
+        let cube = f * f * f;
+        if cube > 0.008_856 {
+            cube
+        } else {
+            (f - 16.0 / 116.0) / 7.787
+        }
+    };
+    let (x, y, z) = (0.9642 * part(fy + a / 500.0), part(fy), 0.8249 * part(fy - b / 200.0));
+    // From XYZ with the white D50 to linear sRGB (Bradford).
+    let ch = |r: [f64; 3]| {
+        let v = (r[0] * x + r[1] * y + r[2] * z).clamp(0.0, 1.0);
+        if v <= 0.003_130_8 {
+            12.92 * v
+        } else {
+            1.055 * emb_geom::math::pow(v, 1.0 / 2.4) - 0.055
+        }
+    };
+    rgb(
+        ch([3.133_9, -1.616_9, -0.490_6]),
+        ch([-0.978_8, 1.916_1, 0.033_5]),
+        ch([0.071_9, -0.229_0, 1.405_2]),
+    )
 }
 
 /// A function from one amount of ink to the values of a color.
@@ -136,6 +214,10 @@ struct Reader<'a> {
     spots: usize,
     /// The color spaces of the page; the first one is `Space::Device`.
     spaces: Vec<Space>,
+    /// The place in `spaces` of each name of a space, with the address of the
+    /// resources that have it, and its first color: a page can set the same
+    /// space for each of its paths.
+    named: std::collections::HashMap<(usize, Vec<u8>), (usize, Rgb)>,
     /// The forms that run now, and the number of all form runs.
     open: Vec<&'a lopdf::Stream>,
     forms: usize,
@@ -211,12 +293,13 @@ impl<'a> Reader<'a> {
         let name = list.first().and_then(|n| n.as_name().ok()).unwrap_or(b"");
         match name {
             b"Pattern" => Space::Pattern,
+            b"Lab" => Space::Lab(self.base(o, resources)),
             b"Separation" | b"DeviceN" => Space::Tint {
-                n: list.get(2).map_or(1, |a| self.values(a, resources)),
+                base: list.get(2).map_or(Base::Count(1), |a| self.base(a, resources)),
                 function: list.get(3).and_then(|f| self.tint(f)),
             },
             b"Indexed" | b"I" => Space::Indexed {
-                n: list.get(1).map_or(3, |a| self.values(a, resources)),
+                base: list.get(1).map_or(Base::Count(3), |a| self.base(a, resources)),
                 colors: list
                     .get(3)
                     .and_then(|l| doc.dereference(l).ok())
@@ -233,33 +316,43 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// The number of values of a color in the base space `o`.
-    fn values(&self, o: &Object, resources: Option<&'a Dictionary>) -> usize {
+    /// The base space `o` of a spot color or of a list of colors.
+    fn base(&self, o: &Object, resources: Option<&'a Dictionary>) -> Base {
         let doc = self.doc;
         let o = doc.dereference(o).map_or(o, |(_, o)| o);
         let (name, list) = match o {
             Object::Name(n) => (n.as_slice(), None),
             Object::Array(a) => (a.first().and_then(|n| n.as_name().ok()).unwrap_or(b""), Some(a)),
-            _ => return 3,
+            _ => return Base::Count(3),
         };
         match name {
-            b"DeviceGray" | b"CalGray" | b"G" => 1,
-            b"DeviceCMYK" | b"CMYK" => 4,
+            b"DeviceGray" | b"CalGray" | b"G" => Base::Count(1),
+            b"DeviceCMYK" | b"CMYK" => Base::Count(4),
             b"ICCBased" => list
                 .and_then(|a| a.get(1))
                 .and_then(|s| doc.dereference(s).ok())
                 .and_then(|(_, s)| s.as_stream().ok())
                 .and_then(|s| s.dict.get(b"N").ok())
                 .and_then(|n| n.as_i64().ok())
-                .map_or(3, |n| n.clamp(1, 4) as usize),
-            b"DeviceRGB" | b"CalRGB" | b"Lab" | b"RGB" => 3,
+                .map_or(Base::Count(3), |n| Base::Count(n.clamp(1, 4) as usize)),
+            b"Lab" => {
+                let range = list
+                    .and_then(|a| a.get(1))
+                    .and_then(|d| doc.dereference(d).ok())
+                    .and_then(|(_, d)| d.as_dict().ok())
+                    .and_then(|d| d.get_deref(b"Range", doc).ok())
+                    .and_then(|r| r.as_array().ok())
+                    .and_then(|r| <[f64; 4]>::try_from(nums(r)).ok());
+                Base::Lab(range.unwrap_or([-100.0, 100.0, -100.0, 100.0]))
+            }
+            b"DeviceRGB" | b"CalRGB" | b"RGB" => Base::Count(3),
             n if list.is_none() => resources
                 .and_then(|r| r.get_deref(b"ColorSpace", doc).ok())
                 .and_then(|x| x.as_dict().ok())
                 .and_then(|x| x.get_deref(n, doc).ok())
                 .filter(|x| matches!(x, Object::Array(_)))
-                .map_or(3, |x| self.values(x, None)),
-            _ => 3,
+                .map_or(Base::Count(3), |x| self.base(x, None)),
+            _ => Base::Count(3),
         }
     }
 
@@ -321,15 +414,16 @@ impl<'a> Reader<'a> {
         let found = match &self.spaces[space] {
             Space::Device => any_color(ops),
             Space::Pattern => None,
-            Space::Indexed { n, colors } => {
+            Space::Lab(base) => base.color(&v),
+            Space::Indexed { base, colors } => {
                 let i = v.first().map_or(0, |x| x.max(0.0) as usize);
                 colors
-                    .get(i.saturating_mul(*n)..)
-                    .and_then(|c| c.get(..*n))
-                    .and_then(|c| by_count(&c.iter().map(|b| f64::from(*b) / 255.0).collect::<Vec<_>>()))
+                    .get(i.saturating_mul(base.n())..)
+                    .and_then(|c| c.get(..base.n()))
+                    .and_then(|c| base.color_of_bytes(c))
             }
-            Space::Tint { n, function } => match function {
-                Some(f) if v.len() == 1 => by_count(&f.of(v[0])).filter(|_| f.of(v[0]).len() == *n),
+            Space::Tint { base, function } => match function {
+                Some(f) if v.len() == 1 => base.color(&f.of(v[0])),
                 _ => {
                     // The color is not known: more ink is darker.
                     self.spots += 1;
@@ -345,16 +439,28 @@ impl<'a> Reader<'a> {
 
     /// Sets the color space `o` (`cs`), and its first color.
     fn set_space(&mut self, o: &Object, resources: Option<&'a Dictionary>) -> (usize, Rgb) {
+        let key = match o {
+            Object::Name(n) => Some((resources.map_or(0, |r| std::ptr::from_ref(r).addr()), n.clone())),
+            _ => None,
+        };
+        if let Some(found) = key.as_ref().and_then(|k| self.named.get(k)) {
+            return *found;
+        }
         let space = self.space(o, resources, 0);
         let first = match &space {
-            Space::Tint { function: Some(f), .. } => by_count(&f.of(1.0)),
-            Space::Indexed { n, colors } => colors
-                .get(..*n)
-                .and_then(|c| by_count(&c.iter().map(|b| f64::from(*b) / 255.0).collect::<Vec<_>>())),
+            Space::Tint {
+                base,
+                function: Some(f),
+            } => base.color(&f.of(1.0)),
+            Space::Indexed { base, colors } => colors.get(..base.n()).and_then(|c| base.color_of_bytes(c)),
             _ => None,
         };
         self.spaces.push(space);
-        (self.spaces.len() - 1, first.unwrap_or(Rgb(0, 0, 0)))
+        let made = (self.spaces.len() - 1, first.unwrap_or(Rgb(0, 0, 0)));
+        if let Some(k) = key {
+            self.named.insert(k, made);
+        }
+        made
     }
 
     fn to_mm(&self, g: &GState, x: f64, y: f64) -> Point {
@@ -678,6 +784,7 @@ pub fn import_pdf(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
         patterns: 0,
         spots: 0,
         spaces: vec![Space::Device],
+        named: Default::default(),
         open: Vec::new(),
         forms: 0,
     };
@@ -876,6 +983,74 @@ pub(crate) mod tests {
         };
         let r = import_pdf(&pdf_with("/Cs1 cs 1 scn 0 0 10 10 re f", res, None), false).unwrap();
         assert_ne!(r.objects[0].color, Rgb(255, 255, 255));
+    }
+
+    /// Many spot colors give their color in Lab (the audit of 2026-12-23: it
+    /// was white, because the values were read as RGB).
+    #[test]
+    fn a_spot_color_in_lab_has_its_color() {
+        let lab = vec![
+            Object::Name(b"Lab".to_vec()),
+            Object::Dictionary(dictionary! {
+                "WhitePoint" => vec![0.9642.into(), 1.into(), 0.8249.into()],
+                "Range" => vec![(-128).into(), 127.into(), (-128).into(), 127.into()],
+            }),
+        ];
+        let tint = dictionary! {
+            "FunctionType" => 2,
+            "Domain" => vec![0.into(), 1.into()],
+            "C0" => vec![100.into(), 0.into(), 0.into()],
+            "C1" => vec![42.into(), 64.into(), 31.into()],
+            "N" => 1,
+        };
+        let spot = vec![
+            Object::Name(b"Separation".to_vec()),
+            Object::Name(b"Red".to_vec()),
+            Object::Array(lab.clone()),
+            Object::Dictionary(tint),
+        ];
+        let list = vec![
+            Object::Name(b"Indexed".to_vec()),
+            Object::Array(lab.clone()),
+            0.into(),
+            Object::string_literal(vec![107, 192, 159]),
+        ];
+        let res = dictionary! {
+            "ColorSpace" => Object::Dictionary(dictionary! { "Cs1" => spot, "Cs2" => lab, "Cs3" => list }),
+        };
+        let page = "/Cs1 cs 1 scn 0 0 9 9 re f 0 scn 20 0 9 9 re f \
+                    /Cs2 cs 42 64 31 sc 40 0 9 9 re f /Cs3 cs 0 sc 60 0 9 9 re f";
+        let r = import_pdf(&pdf_with(page, res, None), false).unwrap();
+        let near = |c: Rgb, to: (u8, u8, u8)| {
+            [(c.0, to.0), (c.1, to.1), (c.2, to.2)]
+                .iter()
+                .all(|(a, b)| a.abs_diff(*b) <= 4)
+        };
+        // Lab 42, 64, 31 with the white D50 is this red.
+        for i in [0, 2, 3] {
+            let c = r.objects[i].color;
+            assert!(near(c, (192, 20, 53)), "{i}: {c:?}");
+        }
+        assert!(near(r.objects[1].color, (255, 255, 255)), "{:?}", r.objects[1].color);
+    }
+
+    /// A page can set the same space for each path: it is read one time.
+    #[test]
+    fn a_color_space_is_read_one_time() {
+        let space = vec![
+            Object::Name(b"Indexed".to_vec()),
+            Object::Name(b"DeviceRGB".to_vec()),
+            1.into(),
+            Object::string_literal(vec![7; 4_000_000]),
+        ];
+        let res = dictionary! {
+            "ColorSpace" => Object::Dictionary(dictionary! { "Cs1" => space }),
+        };
+        let page = "/Cs1 cs 0 sc 0 0 9 9 re f ".repeat(4_000);
+        let from = std::time::Instant::now();
+        let r = import_pdf(&pdf_with(&page, res, None), false).unwrap();
+        assert_eq!(r.objects.len(), 4_000);
+        assert!(from.elapsed().as_secs() < 20, "{:?}", from.elapsed());
     }
 
     #[test]

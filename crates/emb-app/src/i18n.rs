@@ -340,6 +340,16 @@ pub(crate) mod tests {
                 }
             }
             literals_after(&s, &["tr(", "fill(", "title:", "tr_as("], &mut out);
+            // `kit::count(n, "1 object", "{} objects")`: its two texts.
+            for (at, m) in s.match_indices("kit::count(") {
+                let mut rest = &s[at + m.len()..];
+                for _ in 0..2 {
+                    let start = rest.find('"').expect("a text of kit::count") + 1;
+                    let (text, used) = literal(&rest[start..]).expect("a text of kit::count");
+                    out.insert(text);
+                    rest = &rest[start + used..];
+                }
+            }
         }
         // The keys of `tr_as` in constants.
         out.insert(TRIM_CURVE.to_string());

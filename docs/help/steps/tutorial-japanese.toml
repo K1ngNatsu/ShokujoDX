@@ -22,10 +22,10 @@ expect = { objects = 0 }
 [[step]]
 item = ["Make the lettering", 2]
 command = "Lettering > Lettering > Lettering"
+expect = { window = "Lettering" }
 
 [[step]]
 click = [-35.0, 10.0]
-expect = { window = "Lettering" }
 
 [[step]]
 item = ["Make the lettering", 3]
@@ -34,6 +34,7 @@ type = "さくら"
 [[step]]
 item = ["Make the lettering", 4]
 choose = ["Font", "Noto Sans JP"]
+any = true
 
 [[step]]
 item = ["Make the lettering", 5]

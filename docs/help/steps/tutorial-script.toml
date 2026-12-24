@@ -60,7 +60,6 @@ command = "Redo"
 expect = { spacing = 0.4 }
 
 [[step]]
-test_only = true
 close = "Scripts"
 
 # A part of the lesson that you only read (no step of the test).

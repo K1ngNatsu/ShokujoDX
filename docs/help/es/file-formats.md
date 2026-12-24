@@ -29,7 +29,7 @@ corte: vea **Bastidor > Ajustes de la máquina**.
 
 ## Archivos de máquina que lee el programa
 
-**Archivo > Abrir** e **Insertar puntadas** leen estos formatos, como
+**Archivo > Abrir** y **Arte > Importar** leen estos formatos, como
 objetos de puntadas:
 
 DST, VP3, PES, PEC, EXP, JEF, XXX, SEW, HUS, SHV, TBF, TAP, DSB, DSZ,
@@ -44,9 +44,9 @@ ajustes) o **Reconocer contornos** (rellenos del área).
 ## Archivos de Ink/Stitch
 
 Ink/Stitch guarda sus ajustes en archivos SVG. **Archivo > Abrir** abre un
-archivo SVG de Ink/Stitch como un diseño nuevo, e **Importar arte** añade
-sus objetos al diseño abierto. Las formas se convierten en objetos con sus
-tipos de puntada y sus ajustes:
+archivo SVG de Ink/Stitch como un diseño nuevo, y **Arte > Importar**
+añade sus objetos al diseño abierto. Las formas se convierten en objetos
+con sus tipos de puntada y sus ajustes:
 
 - Rellenos: tatami, contorno, guiado, circular, meandro, punto de cruz y
   degradado lineal, con el ángulo, la separación de filas, el largo de

@@ -24,7 +24,7 @@ running line) and the red lettering **CAP** (Block Sans, 20 mm).
 
 ## The machine, the cap frame and the fabric
 
-1. Click the **Design** tab. In **Machine**, select **Tajima
+1. Click the **Hoop** tab. In **Machine**, select **Tajima
    multi-needle** (or your machine).
 2. In **Hoop**, select **Wide cap frame 360 x 75 (270 degree class)**.
 3. Click **Hoop > Fabric and Styles > Fabric**. In the **Fabric** list,

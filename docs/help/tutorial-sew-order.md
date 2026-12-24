@@ -44,9 +44,9 @@ put an object under an object that covered it.
 ## A shorter way
 
 Click **Arrange > Sew Order > Shortest Order**. The program finds the
-order and the start and end points with the shortest travel, and keeps
-the colors together. The message in the status line shows the trims and
-the mm of travel before and after.
+order and the start and end points with the shortest travel, and keeps the
+colors together. The message at the canvas shows the trims and the mm of
+travel before and after.
 
 ![The dots in the shortest order](sew-order-after)
 

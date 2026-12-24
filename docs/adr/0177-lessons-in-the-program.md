@@ -1,6 +1,6 @@
 # ADR 0177: Lessons in the program
 
-Date: 2026-11-25 · Status: Accepted (the owner: "Finish up P19 part 2,
+Date: 2026-11-25 · Status: Accepted, items 4 to 6 changed by ADR 0256 (the owner: "Finish up P19 part 2,
 M6", Milestone 6 of Part 2 of `docs/design/p19-plan.md`).
 
 ## Context

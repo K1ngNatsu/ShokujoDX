@@ -257,13 +257,13 @@ el boceto y sus objetos a ese tamaño.
   muestra el dibujo: líneas horizontales y verticales, tangentes donde las
   curvas se unen con suavidad, y longitudes y radios iguales. Después
   puede añadir cotas y cambiar la forma.
-- Para usar un archivo SVG, PDF o EMF, impórtelo con **Importar como
-  vectores**, y después use Vector a boceto.
-- Un dibujo **DXF** (Importar arte, o suelte el archivo en la ventana) se
-  abre como un boceto nuevo en el centro del bastidor, en las unidades del
-  dibujo. El programa lee líneas, arcos, círculos, polilíneas y puntos. Si
-  el dibujo tiene otras partes (splines, elipses, bloques), un mensaje las
-  nombra.
+- Para usar un archivo SVG, PDF o EMF, impórtelo (**Arte > Importar**)
+  como **Arte sin puntadas**, y después use Vector a boceto.
+- Un dibujo **DXF** (Arte > Importar, o suelte el archivo en la ventana)
+  se abre como un boceto nuevo en el centro del bastidor, en las unidades
+  del dibujo. El programa lee líneas, arcos, círculos, polilíneas y
+  puntos. Si el dibujo tiene otras partes (splines, elipses, bloques), un
+  mensaje las nombra.
 
 ## Colores y movimientos libres
 

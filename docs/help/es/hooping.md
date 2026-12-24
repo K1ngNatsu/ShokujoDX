@@ -8,8 +8,9 @@ keywords: grande, varios bastidores, multibastidor, dividir, línea de división
 
 Un diseño más grande que el bastidor se borda en partes. Cada parte es una
 **colocación en bastidor**: la borda, mueve la tela en el bastidor y borda
-la parte siguiente. La pestaña **Bastidores** crea las colocaciones. Vea
-[Tutorial: un diseño en dos colocaciones](tutorial-hooping).
+la parte siguiente. El panel **Bastidor > Bastidores** crea las
+colocaciones. Vea [Tutorial: un diseño en dos
+colocaciones](tutorial-hooping).
 
 ## Modo de bastidores
 
@@ -44,7 +45,7 @@ objetos, o a través de un relleno y no a través de las letras.
 
 ## Opciones
 
-El panel **Opciones** del modo de bastidores (pestaña **Bastidor**) tiene:
+El panel **Bastidor > Opciones de bastidores** tiene:
 
 - **Bastidor**: el bastidor de las colocaciones.
 - **Margen**: el espacio entre el borde del campo y las puntadas.

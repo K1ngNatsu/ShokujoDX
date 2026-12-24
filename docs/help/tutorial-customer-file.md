@@ -43,9 +43,9 @@ black.
 
 3. Look at the list. A part that the program does not recognize stays
    stitches. Clear a part to keep its stitches as they are.
-4. Click **Make Objects**. The objects replace the stitch objects, in one undo
-   step. The status line says what the program made: 3 objects, each
-   with a stitch type.
+4. Click **Make Objects**. The objects replace the stitch objects, in one
+   undo step. A message at the canvas says what the program made: 3
+   objects, each with a stitch type.
 
 If the customer also sent the artwork (SVG, PDF, AI, EPS, EMF or WMF),
 click **Outlines…** before **Make Objects**: the objects get the shapes of the

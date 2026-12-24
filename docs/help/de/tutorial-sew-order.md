@@ -43,8 +43,8 @@ es kann ein Objekt unter ein Objekt setzen, das es bedeckt hat.
 
 Klicken Sie auf **Anordnen > Stickreihenfolge > Kürzeste Reihenfolge**.
 Das Programm findet die Reihenfolge und die Anfangs- und Endpunkte mit dem
-kürzesten Verbindungsweg und hält die Farben zusammen. Die Meldung in der
-Statuszeile zeigt die Fadenschnitte und die mm Verbindungsweg vorher und
+kürzesten Verbindungsweg und hält die Farben zusammen. Die Meldung an der
+Arbeitsfläche zeigt die Fadenschnitte und die mm Verbindungsweg vorher und
 nachher.
 
 ![Die Punkte in der kürzesten Reihenfolge](sew-order-after)

@@ -32,8 +32,9 @@ const SCREEN_GAP: f32 = 4.0;
 /// The height of a group button.
 const GROUP_H: f32 = 34.0;
 /// The least height of the two sides, so that the menu does not change its
-/// size from page to page (a longer page scrolls).
-const MIN_H: f32 = 420.0;
+/// size from page to page (a longer page scrolls). The longest page has room
+/// here with names on two lines, as some languages have them.
+const MIN_H: f32 = 480.0;
 /// The size of the icon of a group and of a command.
 const ICON_SIZE: f32 = 22.0;
 /// The space round the text of a command.
@@ -458,7 +459,10 @@ fn show_page(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo, page: FilePage, 
             };
             let enabled = st.can(cmd, s);
             let keys = cmd.keys(&ctx).unwrap_or_default();
-            let r = page_item(ui, glyph, text, tip, &keys, enabled);
+            let mut r = page_item(ui, glyph, text, tip, &keys, enabled);
+            if let Some(why) = st.why_not(cmd, s) {
+                r = r.on_hover_text(why).on_disabled_hover_text(why);
+            }
             if r.hovered() {
                 st.hover_cmd = Some(cmd);
             }

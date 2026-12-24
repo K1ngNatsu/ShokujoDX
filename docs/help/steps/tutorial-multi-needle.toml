@@ -5,6 +5,9 @@
 # and its translations. The settings of the steps (the needles, the stock,
 # the times) are not saved: the test program does not save its settings.
 
+# The machine is an example: the lesson gives the user's machine back.
+machine_back = true
+
 # Open the club crest: four colors.
 [[step]]
 item = ["Open the start design", 0]
@@ -20,6 +23,7 @@ tab = "Hoop"
 # the Tajima that holds the crest.
 [[step]]
 choose = ["Machine", "Tajima multi-needle"]
+panel = "Machine and Hoop"
 expect = { hoop = "small_100x100" }
 
 [[step]]
@@ -30,6 +34,7 @@ expect = { window = "Needles" }
 [[step]]
 item = ["The machine and its needles", 3]
 set = ["Needles on the machine", "6"]
+any = true
 
 [[step]]
 picture = "multi-needle-needles"
@@ -86,6 +91,7 @@ expect = { stock = 4 }
 [[step]]
 item = ["Your threads", 5]
 button = "Use Threads in Stock"
+any = true
 expect = { colors = 4, threads = ["Light Navy", "Blanc de Blanc", "Warm Red", "Gold"] }
 
 [[step]]
@@ -141,7 +147,6 @@ picture = "multi-needle-stock"
 area = "windows"
 
 [[step]]
-test_only = true
 close = "Thread Stock"
 
 # The worksheet.
@@ -155,5 +160,4 @@ picture = "multi-needle-worksheet"
 area = "windows"
 
 [[step]]
-test_only = true
 close = "Print Preview"

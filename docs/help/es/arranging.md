@@ -99,8 +99,8 @@ cuesta tiempo.
 - **Orden más corto** borda primero los objetos más cercanos de cada
   color, para que la aguja no vaya de un lado a otro: menos
   desplazamientos y menos cortes. Los colores y lo que está encima no
-  cambian. La línea de estado dice cuántos cortes y cuánto desplazamiento
-  ahorró.
+  cambian. Un mensaje junto al lienzo dice cuántos cortes y cuánto
+  desplazamiento ahorró.
 - **Unión más cercana**: cada objeto termina en el punto más cercano al
   siguiente, que empieza allí. Así los huecos cortos reciben puntadas de
   desplazamiento, no cortes.

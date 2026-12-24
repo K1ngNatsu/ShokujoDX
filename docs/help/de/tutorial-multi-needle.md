@@ -19,10 +19,11 @@ und einen goldenen Satinring.
 
 ## Die Maschine und ihre Nadeln
 
-1. Wählen Sie auf dem Tab **Design** in der Liste **Maschine** den Eintrag
+1. Wählen Sie auf dem Tab **Rahmen** in der Liste **Maschine** den Eintrag
    **Tajima multi-needle**. Wenn der Rahmen des Designs nicht auf diese
    Maschine passt, nimmt das Programm den kleinsten Rahmen der Maschine,
-   in den das Design passt. Die Statuszeile sagt, welchen.
+   in den das Design passt. Eine Meldung an der Arbeitsfläche sagt,
+   welchen.
 2. Klicken Sie auf **Rahmen > Maschine und Rahmen > Nadeln**. Das Fenster
    **Nadeln** zeigt die Nadel jeder Farbe in der Stickreihenfolge.
 3. Stellen Sie **Nadeln der Maschine** auf die Zahl der Nadeln Ihrer
@@ -49,11 +50,12 @@ dann die Fäden auf den Nadeln, wo es kann.
 ## Ihre Fäden
 
 1. Klicken Sie auf **Ausgabe > Aufträge > Fadenlager**.
-2. Wählen Sie unter **Aus einer Farbkarte hinzufügen** in der Liste
+2. Wählen Sie unter **Aus einer Garnkarte hinzufügen** in der Liste
    **Garnkarte** den Eintrag **Madeira Polyneon**.
 3. Geben Sie `1967` in das Feld **Name oder Code** ein, und klicken Sie
    dann neben dem Faden (Light Navy) auf **Hinzufügen**. Jeder Klick fügt
-   eine Spule hinzu.
+   eine Spule hinzu. Dies ist die echte Liste Ihrer Garne: Wenn Sie nur
+   üben, entfernen Sie diese Garne am Ende.
 4. Fügen Sie `1804`, `1637` und `1624` auf dieselbe Art hinzu (Blanc de
    Blanc, Warm Red und Gold).
 5. Unter **Fäden dieses Designs** zeigt jeder Faden des Designs den
@@ -91,6 +93,8 @@ Fäden für 120 Stück** vergleicht den Faden, den der Auftrag braucht, mit
 Ihren Spulen. Jeder Faden in der Liste zeigt die Spulen, die Sie kaufen
 müssen.
 
+Schließen Sie das Fenster, wenn Sie fertig sind.
+
 ![Die zu kaufenden Fäden](multi-needle-stock)
 
 ## Das Arbeitsblatt
@@ -99,12 +103,14 @@ Klicken Sie auf **Ausgabe > Drucken > Druckvorschau**. Das Arbeitsblatt für
 den Bediener hat den Auftrag, die Nadel jeder Farbe, die Fäden, die zu
 Beginn auf die Nadeln kommen, und die zu kaufenden Fäden.
 
+Schließen Sie das Fenster, wenn Sie fertig sind.
+
 ![Das Arbeitsblatt mit den Nadeln](multi-needle-worksheet)
 
 ## Wenn es nicht richtig aussieht
 
 - **Das Fenster Nadeln fragt nach einer Maschine.** Wählen Sie zuerst die
-  Maschine des Designs auf dem Tab **Design**.
+  Maschine des Designs auf dem Tab **Rahmen**.
 - **Fäden auf Lager verwenden ist grau.** Fügen Sie zuerst Fäden zum
   Lager hinzu.
 - **Ein Faden hat eine zu andere Farbe bekommen.** Machen Sie es

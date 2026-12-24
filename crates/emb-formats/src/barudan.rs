@@ -164,7 +164,9 @@ fn read_records(bytes: &[u8], strict: bool) -> Option<(StitchDesign, Vec<u8>)> {
                 // reads no stitch there).
                 p.here(if c == 0x02 { Low::Fast } else { Low::Slow });
                 p.stitch(dx, dy);
-                stitched = true;
+                // Before the first needle set such a record with no move is
+                // only the speed: the needle after it is of block 1.
+                stitched |= moved;
             }
             c @ (0x03 | 0x05) => {
                 p.here(if c == 0x03 { Low::Fast } else { Low::Slow });
@@ -263,6 +265,17 @@ mod tests {
         let cmds: Vec<u8> = b[HEADER_SIZE..].chunks(3).map(|c| c[0] & 0x1f).collect();
         let first_stitch = cmds.iter().position(|&c| c == 0).unwrap();
         assert!(cmds[..first_stitch].contains(&0x09), "{cmds:?}");
+    }
+
+    /// A speed record before the first needle set makes no color block.
+    #[test]
+    fn a_speed_before_the_first_needle_starts_no_block() {
+        let mut b = vec![b'0'; HEADER_SIZE];
+        for r in [[0x82, 0, 0], [0x8a, 0, 0], [0x80, 0, 20], [0x80, 0, 20], [0xf8, 0, 0]] {
+            b.extend(r);
+        }
+        assert_eq!(read_needles(&b), [2]);
+        assert!(!kinds(&read(&b)).contains(&StitchKind::ColorChange));
     }
 
     #[test]

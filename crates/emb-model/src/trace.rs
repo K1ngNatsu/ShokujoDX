@@ -956,6 +956,24 @@ mod tests {
         assert!(again.objects().iter().zip(d.objects()).all(|(a, b)| a.same_content(b)));
     }
 
+    /// An appliqué that a trace cuts has its originals with it when all of
+    /// the design moves (the audit of 2026-12-23).
+    #[test]
+    fn the_originals_of_a_cut_applique_move_with_it() {
+        let (mut d, under, top, black) = design();
+        let id = d.applique_from(&[under], &Default::default()).unwrap();
+        let trace = d
+            .add_border_trace(&[top], spec(2.0, 1.0, black, TraceOrder::FillThenBorder))
+            .unwrap();
+        assert!(d.object(id).is_none() || d.border_traces[0].cuts.iter().any(|c| c.original.id == id));
+        let all: Vec<ObjectId> = d.objects().iter().map(|o| o.id).collect();
+        d.transform_objects(&all, &Transform::translate(50.0, 0.0));
+        assert!(d.remove_border_trace(trace));
+        assert!(d.back_to_original(id));
+        let bb = d.object(under).unwrap().control_bbox().unwrap();
+        assert!((bb.min.x - 50.0).abs() < 1e-9, "{bb:?}");
+    }
+
     /// The sew order that the user gives a trace stays: a border moved in
     /// the sew order stays there when the trace is made again; a piece
     /// moved over the traced object is not under it, so its object comes

@@ -30,7 +30,7 @@ This file has the notes of one area of the project. The program window: the star
 - The canvas menus of guides, marks and rulers are one field (`AppState::guide_menu`, `guides::CanvasMenu`).
 - The File menu is `ribbon/file_menu.rs` (ADR 0183): a new File command goes in one group of `FILE_GROUPS` (its tooltip is the line under its name; a test checks that each command is in one group).
 - Select commands (Select All, Ctrl+A, by thread, by type) take only the objects that the canvas shows: `ViewFilter::shows`.
-- The tabs follow the work of the user (ADR 0253). A new command needs: `Cmd::opens_window` if it opens a window (the buttons then add "…"; the name in the code has none), a reason in `AppState::why_not` if it can be off, and search words in `data/search-words.toml` (four languages) if users call it by another name.
+- The tabs follow the work of the user (ADR 0253). A new command needs: `Cmd::opens_window` if it opens a window (the buttons then add "…"; the name in the code has none), a reason in `AppState::why_not` if it can be off (the tooltip of the gray button shows it: `ribbon::widgets::tooltip`), and search words in `data/search-words.toml` (four languages) if users call it by another name.
 - `fit_panels` folds the ribbon: first the names of the small buttons go, then a panel folds; the panels with `main` go last. The search (`palette.rs`) also has the machines, the hoops and the settings.
 - One **Border** window (`decor.rs`) has the plain, the decorative and the linked border. One **Import** command (`import.rs`) asks what to make of a file.
 
@@ -45,6 +45,7 @@ This file has the notes of one area of the project. The program window: the star
 ## Windows
 
 - A window that is not resizable gets its contents 420 points high unless it sets `default_height` (egui): a window with a long scroll list sets it (`dock::list_height`).
+- A question that the program asks by itself (File Changed, Recover Designs, New Versions) is modal, and `AppState::asks` is true while it shows: a key does not go to a window behind it. A count with a noun is `kit::count` (one and many); the scan of the texts finds its two texts.
 - Each window is a `kit::Window`; a question is an `egui::Modal` with `kit::modal_title` (ADR 0254). It has one `kit::main_button`, whose name says the action, and `kit::choice` for two to four options.
 - A closure of `ctx.data_mut`, `ctx.memory` or `ctx.input` has the lock of egui: a call in it that asks egui again (`Response::has_focus`, `ui.input`) stops the program. Take the answer before the closure. A new popup needs a test that opens it (`color_pick::tests::the_color_box_opens_and_gives_a_color`).
 - An answer of a command shows near the canvas for some seconds (`toast.rs`).

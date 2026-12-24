@@ -101,6 +101,7 @@ set = ["Character", "A"]
 [[step]]
 item = ["Correct a letter", 4]
 button = "Place Letter"
+any = true
 expect = { objects = 4 }
 
 [[step]]

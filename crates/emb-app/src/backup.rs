@@ -26,7 +26,6 @@ use emb_model::project;
 use serde::{Deserialize, Serialize};
 
 use crate::app::AppState;
-use crate::dock::FitScreen;
 use crate::i18n::tr;
 
 /// How often the app writes the heartbeat.
@@ -219,21 +218,27 @@ pub fn running_sessions(root: &Path, now: u64) -> Vec<PathBuf> {
 }
 
 /// Leaves in the closed session of the folder `dir` only the tabs whose
-/// backup does not open, and deletes the other backups.
+/// backup does not open, and deletes the other backups. The session is as
+/// after a crash now: the next start shows these designs in Recover Designs,
+/// where the user can try again or discard them.
 fn keep_unread(dir: &Path, closed: &Closed) {
     let file = |id: u64| dir.join(format!("{id}.{}", project::FILE_EXTENSION));
     let (stay, go): (Vec<TabEntry>, Vec<TabEntry>) = closed.tabs.iter().cloned().partition(|t| {
         t.backup
             .is_some_and(|id| file(id).exists() && project::load(&file(id)).is_err())
     });
+    let docs = stay.iter().filter_map(|t| {
+        Some(BackupEntry {
+            id: t.backup?,
+            name: t.name.clone(),
+            file: t.file.clone(),
+            written: closed.at,
+        })
+    });
     let s = SessionFile {
-        heartbeat: closed.at,
-        docs: Vec::new(),
-        closed: Some(Closed {
-            at: closed.at,
-            tabs: stay,
-            front: 0,
-        }),
+        heartbeat: 0,
+        docs: docs.collect(),
+        closed: None,
     };
     if write_session_file(dir, &s).is_ok() {
         for id in go.iter().filter_map(|t| t.backup) {
@@ -431,6 +436,7 @@ impl AppState {
         let mut count = 0;
         let mut missing = Vec::new();
         let mut old = Vec::new();
+        let mut damaged: Vec<(PathBuf, Closed)> = Vec::new();
         for (dir, closed) in find_closed(&root, own.as_deref()) {
             let mut keep = false;
             for (k, t) in closed.tabs.iter().enumerate() {
@@ -480,7 +486,7 @@ impl AppState {
             // A design that did not open keeps its folder, but not in the
             // list of the tabs: the next start tries only that tab again.
             if keep {
-                keep_unread(&dir, &closed);
+                damaged.push((dir, closed));
             } else {
                 old.push(dir);
             }
@@ -491,9 +497,12 @@ impl AppState {
         // The backups of this session first, then the folders of before go:
         // there is a copy on the disk at each moment, also with the
         // automatic backup off.
-        if old.is_empty() || self.write_backups(unix_now()).is_ok() {
+        if (old.is_empty() && damaged.is_empty()) || self.write_backups(unix_now()).is_ok() {
             for dir in old {
                 std::fs::remove_dir_all(&dir).ok();
+            }
+            for (dir, closed) in damaged {
+                keep_unread(&dir, &closed);
             }
         }
         if count > 0 {
@@ -528,7 +537,11 @@ impl AppState {
                 self.start_design(d);
                 self.file_path = r.entry.file.clone();
                 self.doc.mark_unsaved();
-                std::fs::remove_file(&r.path).ok();
+                // The new backup first: a second stop of the program, or a
+                // full disk, does not lose the only copy (ADR 0250).
+                if self.write_backups(unix_now()).is_ok() {
+                    std::fs::remove_file(&r.path).ok();
+                }
                 self.message = crate::i18n::fill("Recovered \"{}\". Save it to keep it.", &[&r.entry.name]);
             }
             Err(e) => self.message = crate::i18n::fill("Cannot recover \"{}\": {}", &[&r.entry.name, &e]),
@@ -554,51 +567,49 @@ pub fn recovery_window(ctx: &egui::Context, st: &mut AppState) {
     }
     let mut action: Option<(usize, bool)> = None;
     let mut later = false;
-    crate::kit::Window::new(tr("Recover Designs"))
-        .id(egui::Id::new("Recover Designs"))
-        .resizable(false)
-        .default_width(460.0)
-        .fit_screen(ctx)
-        .show(ctx, |ui| {
-            ui.set_min_width(440.0_f32.min(ctx.content_rect().width() - 40.0));
-            ui.label(tr(
-                "The app stopped before these designs were saved. Recover them, or discard the backups.",
-            ));
-            ui.add_space(4.0);
-            egui::Grid::new("recovery")
-                .num_columns(3)
-                .spacing([10.0, 6.0])
-                .show(ui, |ui| {
-                    for (i, r) in st.recovery.iter().enumerate() {
-                        let ago = unix_now().saturating_sub(r.entry.written) / 60;
-                        ui.vertical(|ui| {
-                            ui.set_min_width(300.0);
-                            ui.strong(&r.entry.name);
-                            let file = r
-                                .entry
-                                .file
-                                .as_ref()
-                                .map_or("not saved before".to_string(), |f| f.display().to_string());
-                            ui.weak(crate::i18n::fill("{} · backup from {} min ago", &[&file, &ago]));
-                        });
-                        if ui.button(tr("Recover")).clicked() {
-                            action = Some((i, true));
-                        }
-                        if ui.button(tr("Discard")).clicked() {
-                            action = Some((i, false));
-                        }
-                        ui.end_row();
+    let modal = egui::Modal::new(egui::Id::new("Recover Designs")).show(ctx, |ui| {
+        ui.set_max_width(480.0_f32.min(ctx.content_rect().width() - 40.0));
+        later = crate::kit::modal_title(ui, tr("Recover Designs"));
+        ui.label(tr(
+            "The app stopped before these designs were saved. Recover them, or discard the backups.",
+        ));
+        ui.add_space(4.0);
+        egui::Grid::new("recovery")
+            .num_columns(3)
+            .spacing([10.0, 6.0])
+            .show(ui, |ui| {
+                for (i, r) in st.recovery.iter().enumerate() {
+                    let ago = unix_now().saturating_sub(r.entry.written) / 60;
+                    ui.vertical(|ui| {
+                        ui.set_min_width(300.0);
+                        ui.strong(&r.entry.name);
+                        let file = r
+                            .entry
+                            .file
+                            .as_ref()
+                            .map_or("not saved before".to_string(), |f| f.display().to_string());
+                        ui.weak(crate::i18n::fill("{} · backup from {} min ago", &[&file, &ago]));
+                    });
+                    if ui.button(tr("Recover")).clicked() {
+                        action = Some((i, true));
                     }
-                });
-            ui.separator();
-            if ui
-                .button(tr("Later"))
-                .on_hover_text(tr("Keep the backups. The app asks again at the next start."))
-                .clicked()
-            {
-                later = true;
-            }
-        });
+                    if ui.button(tr("Discard")).clicked() {
+                        action = Some((i, false));
+                    }
+                    ui.end_row();
+                }
+            });
+        ui.separator();
+        if ui
+            .button(tr("Later"))
+            .on_hover_text(tr("Keep the backups. The app asks again at the next start."))
+            .clicked()
+        {
+            later = true;
+        }
+    });
+    // Esc is Later: the backups stay.
+    later |= modal.is_top_modal && ctx.input(|i| i.key_pressed(egui::Key::Escape));
     match action {
         Some((i, true)) => st.recover(i),
         Some((i, false)) => st.discard_recovery(i),
@@ -801,7 +812,19 @@ mod tests {
         // Later the session is stale: its design can be recovered.
         b.st.recovery = find_recoverable(&root, b.st.backups.session_dir().as_deref(), 1_000 + STALE_S + 1);
         assert_eq!(b.st.recovery.len(), 1);
+        // The folder of the new program cannot be made (a file has its
+        // name): the backup stays, for the next start.
+        let own = b.st.backups.session_dir().unwrap();
+        std::fs::write(&own, "in the way").unwrap();
+        let waiting = b.st.recovery.clone();
         b.st.recover(0);
+        assert_eq!(files(&dir), 1, "the only copy stays");
+        std::fs::remove_file(&own).unwrap();
+        b.st.close_tab();
+        b.st.recovery = waiting;
+        b.st.recover(0);
+        let copy = own.join(format!("{}.embproj", b.st.doc_id));
+        assert!(copy.is_file(), "a new backup, before the old one goes");
         assert_eq!(b.st.doc.design().objects().len(), n);
         assert!(b.st.doc.is_modified(), "a recovered design is not saved");
         assert!(!dir.exists(), "the crashed session folder goes when it is empty");

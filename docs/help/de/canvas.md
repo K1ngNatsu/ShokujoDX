@@ -144,8 +144,8 @@ Arbeitsfläche ist die Rückseite der Maschine.
 
 ## Befehlsfenster
 
-Die Fenster der Befehle (zum Beispiel Randkontur, Konturen, Schrift,
-Monogramm und Stoff) docken an einer Ecke der Arbeitsfläche an, wie in
+Die Fenster der Befehle (zum Beispiel Rand, Konturen, Schrift, Monogramm
+und Stoff) docken an einer Ecke der Arbeitsfläche an, wie in
 CAD-Programmen:
 
 - Ein Befehlsfenster öffnet sich angedockt an der oberen linken Ecke der

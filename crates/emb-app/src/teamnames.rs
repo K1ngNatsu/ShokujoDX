@@ -382,7 +382,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             }
             import_file = ui.button(tr("Import CSV…")).clicked();
         });
-        ui.collapsing(tr("Paste a list"), |ui| {
+        let paste = ui.collapsing(tr("Paste a list"), |ui| {
             ui.add(
                 egui::TextEdit::multiline(&mut w.paste)
                     .desired_rows(4)
@@ -397,6 +397,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 }
             });
         });
+        crate::kit::tell_open(ui, &paste.header_response);
         ui.separator();
         ui.horizontal(|ui| {
             let ready = !tn.rows.is_empty() && !tn.columns.is_empty();

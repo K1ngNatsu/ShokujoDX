@@ -1,6 +1,7 @@
 # ADR 0057: Command windows dock at the canvas corners
 
 Date: 2026-10-26 · Status: Accepted (owner request)
+The look and the buttons of the windows are now in ADR 0254.
 
 ## Context
 

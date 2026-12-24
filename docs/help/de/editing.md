@@ -138,15 +138,17 @@ Siehe [Die Designbibliothek und Clipart](library).
 
 ## Sticharten
 
-Der Bereich **Sticharten** legt die **Umrissart** von Linien, die
-**Füllart** von Füllungen und die **Säulenart** von Säulen fest und hat
-die besonderen Füllungen: Motive, Führungslinien, Teilungslinien, Tartans,
-Verläufe und Wellen. Siehe [Sticharten](stitch-types).
+Der Tab **Stiche** hat die Sticharten. Sein Bereich **Sticharten** legt
+die **Umrissart** von Linien, die **Füllart** von Füllungen und die
+**Säulenart** von Säulen fest. Die Bereiche **Richtung** und **Muster und
+Farben** haben Führungslinien, Teilungslinien, Wellen, Motive, Tartans und
+Verläufe. Siehe [Sticharten](stitch-types).
 
 ## Maschinenfunktionen
 
 Maschinenfunktionen sagen der Maschine, was sie nach einem Objekt tun
-soll. Wählen Sie die Objekte aus, dann klicken Sie auf:
+soll. Wählen Sie die Objekte aus, dann klicken Sie im Bereich **Stiche >
+Maschinenfunktionen** auf:
 
 - **Stopp danach**: Die Maschine hält nach den ausgewählten Objekten an,
   zum Beispiel, um Applikationsstoff aufzulegen.

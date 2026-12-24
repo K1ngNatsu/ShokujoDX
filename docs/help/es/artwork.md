@@ -12,17 +12,19 @@ como guía, o los convierte en bordado.
 
 ## Importar arte
 
-El panel **Arte > Importar** lee archivos SVG, PDF, AI, EPS, PostScript,
-EMF y WMF (un dibujo DXF se abre como un [boceto](sketch)):
+Haga clic en **Arte > Importar > Importar** y elija un archivo: SVG, PDF,
+AI, EPS, PostScript, EMF o WMF (un dibujo DXF se abre como un
+[boceto](sketch)). El programa pregunta qué quiere hacer con él:
 
-- **Importar como vectores**: los trazados pasan a ser gráficos
-  vectoriales. Conviértalos después.
-- **Importar arte**: los trazados pasan a ser objetos de bordado al
-  momento (rellenos y líneas).
-- **Importar como líneas**: el contorno de cada forma y cada trazo pasa a
-  ser una línea de puntada recta.
-- **Insertar puntadas** añade al diseño las puntadas de un archivo de
-  máquina, como objetos de puntadas.
+- **Objetos de bordado**: los trazados pasan a ser rellenos y líneas con
+  puntadas al momento.
+- **Arte sin puntadas**: los trazados pasan a ser gráficos vectoriales.
+  Conviértalos después.
+- **Solo líneas**: el contorno de cada forma y cada trazo pasa a ser una
+  línea de puntada recta.
+- Con un archivo de máquina, **Añadirlo a este diseño** añade sus puntadas
+  como objetos de puntadas, y **Abrirlo como diseño** lo abre en su propia
+  pestaña.
 
 El programa lee por sí mismo los archivos EPS y PostScript, también los
 archivos AI del tipo antiguo (antes de que los archivos AI tuvieran un PDF
@@ -38,10 +40,10 @@ SVG de Ink/Stitch se abre como un diseño nuevo con sus ajustes (vea
 
 ## Dibujar arte
 
-Active **Arte > Dibujar arte**. Las herramientas de dibujo (Forma, Línea,
-A mano alzada, Rectángulo, Elipse, Estrella) crean entonces gráficos
-vectoriales en lugar de objetos de bordado. Desactívelo para dibujar
-bordado de nuevo.
+Active **Arte > Dibujar arte**. Las herramientas de dibujo (Forma rellena,
+Línea, A mano alzada, Rectángulo, Elipse, Estrella) crean entonces
+gráficos vectoriales en lugar de objetos de bordado. Desactívelo para
+dibujar bordado de nuevo.
 
 **Vectores** muestra u oculta el arte. **Atenuar vectores** lo muestra
 pálido, para que las puntadas destaquen.
@@ -92,18 +94,18 @@ Otros comandos del panel:
   tiene el color del tipo de objeto en que se convierte (azul puntada
   recta, naranja satén, verde relleno, gris puntadas), así ve las zonas
   del archivo antes de aceptar. El rojo marca los lugares donde los dos
-  son diferentes. En la lista, desmarque la
-  casilla de un objeto para mantener sus puntadas como están.
-  **Aceptar** hace el cambio; un deshacer lo quita. El menú contextual de
-  un objeto de puntadas también tiene este comando. Para hacerlo cada vez
-  que abre un archivo de máquina, active **Reconocer objetos al abrir un
-  archivo** en las opciones. Con **Contornos…**, abra los contornos del
-  mismo diseño (un archivo vectorial que guardó el otro programa). Los
-  contornos se colocan sobre las puntadas según sus tamaños; si no
-  coinciden, haga clic en **Alinear por dos puntos** y luego en un punto
-  de los contornos y en el mismo punto de las puntadas, dos veces. Cada
-  contorno toma el tipo y los ajustes de las puntadas que hay dentro, así
-  los objetos tienen las formas del diseño.
+  son diferentes. En la lista, desmarque la casilla de un objeto para
+  mantener sus puntadas como están. **Crear objetos** hace el cambio; un
+  deshacer lo quita. El menú contextual de un objeto de puntadas también
+  tiene este comando. Para hacerlo cada vez que abre un archivo de
+  máquina, active **Reconocer objetos al abrir un archivo** en las
+  opciones. Con **Contornos…**, abra los contornos del mismo diseño (un
+  archivo vectorial que guardó el otro programa). Los contornos se colocan
+  sobre las puntadas según sus tamaños; si no coinciden, haga clic en
+  **Alinear por dos puntos** y luego en un punto de los contornos y en el
+  mismo punto de las puntadas, dos veces. Cada contorno toma el tipo y los
+  ajustes de las puntadas que hay dentro, así los objetos tienen las
+  formas del diseño.
 - **Reconocer contornos**: los objetos de puntadas (de un archivo de
   máquina o de una puntada fotográfica) pasan a ser rellenos del área que
   cubren sus puntadas, para que pueda escalarlos y conserven su densidad.
@@ -147,11 +149,12 @@ fuera el área de los objetos de delante, y el texto, la fuente y las
 letras se pueden seguir cambiando. Los otros comandos de Formas no usan
 letras.
 
-## Trazado de borde
+## Borde vinculado
 
-**Arte > Borde** añade un borde alrededor de los objetos
-seleccionados, un hueco alrededor de ellos, o ambos, recortados de los
-objetos que tienen debajo. En el hueco se ve la tela.
+**Vinculado**, en la ventana **Arte > Bordes y desplazamientos > Borde**,
+añade un borde alrededor de los objetos seleccionados, un hueco alrededor
+de ellos, o ambos, recortados de los objetos que tienen debajo. En el
+hueco se ve la tela.
 
 - **Ancho del borde**, la **Puntada** (un tipo de columna, una recta o una
   recta triple) y el **Hilo**.
@@ -174,16 +177,15 @@ esquina y giran poco a poco, para que la densidad sea casi la misma
 alrededor de la esquina. Una entrante más estrecha que el borde se rellena, y el
 filo exterior termina allí en punta.
 
-El trazado sigue vinculado: se vuelve a hacer cuando sus objetos se
-mueven o cambian de forma (con Remodelar, o con un cambio del boceto de un
-objeto hecho de un boceto). Un objeto hecho de un boceto sigue vinculado a
-su boceto. Cuando otro objeto queda bajo el borde (lo mueve, cambia su
-forma o lo pone antes de los objetos trazados en el orden de bordado), el
-trazado lo corta enseguida. Un borde que mueve en el orden de bordado se
-queda allí. Cambie el trazado en la ventana mientras sus objetos están
-seleccionados. **Quitar trazado de borde** devuelve los objetos cortados.
-Cuando borra los objetos trazados, el borde se va y los objetos cortados
-vuelven.
+El borde sigue vinculado: se vuelve a hacer cuando sus objetos se mueven o
+cambian de forma (con Remodelar, o con un cambio del boceto de un objeto
+hecho de un boceto). Un objeto hecho de un boceto sigue vinculado a su
+boceto. Cuando otro objeto queda bajo el borde (lo mueve, cambia su forma
+o lo pone antes de los objetos trazados en el orden de bordado), el borde
+lo corta enseguida. Un borde que mueve en el orden de bordado se queda
+allí. Cambie el borde en la ventana mientras sus objetos están
+seleccionados. **Quitar borde** devuelve los objetos cortados. Cuando
+borra los objetos trazados, el borde se va y los objetos cortados vuelven.
 
 Los objetos y su borde son un grupo, así un clic los selecciona todos.
 Para cambiar las puntadas de uno de ellos (por ejemplo el tipo de
@@ -208,7 +210,7 @@ los objetos seleccionados (**Fuera**) o dentro de ellos (**Dentro**):
   objetos.
 
 Para poner un borde alrededor de los objetos, use **Digitalizar > Borde**:
-un borde simple, un borde decorativo o un borde enlazado. Vea [Dibujar
+un borde simple, un borde decorativo o un borde vinculado. Vea [Dibujar
 objetos](digitizing).
 
 ## Exportar contornos

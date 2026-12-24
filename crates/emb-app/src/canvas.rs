@@ -194,6 +194,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     }
     let rect = response.rect;
     st.canvas_rect = Some(rect);
+    st.canvas_shown = true;
     let visuals = ui.visuals().clone();
     painter.rect_filled(
         rect,
@@ -426,15 +427,20 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
             st.open_sketch(sketch);
         } else if response.double_clicked()
             && st.pick.is_none()
+            && !(mods.command || mods.shift)
             && let Some(pos) = response.interact_pointer_pos()
             && let Some(id) = pick(st, st.view.to_mm(rect, pos))
             && let Some(g) = st.doc.design().object(id).and_then(|o| o.group)
+            && st.selection.entered_group() != Some(g)
         {
             // Double-click on an object of a group: select it alone, for
-            // example to change the fill of a border trace.
+            // example to change the fill of a border trace. In the group,
+            // the next double-click opens the nodes.
             st.selection.enter(id, g);
         } else if response.double_clicked()
             && st.pick.is_none()
+            // Two quick clicks with Ctrl or Shift change the selection.
+            && !(mods.command || mods.shift)
             && let Some(pos) = response.interact_pointer_pos()
             && let Some(id) = pick(st, st.view.to_mm(rect, pos))
             && st.doc.design().object(id).is_some_and(|o| {
@@ -2197,5 +2203,59 @@ mod tests {
         assert_eq!(h.st.selection.single(), Some(id));
         h.key(egui::Key::Escape);
         assert_eq!(h.st.tool, crate::draw::Tool::Select);
+    }
+
+    /// Two quick clicks with Ctrl add an object and take it off again (the
+    /// audit of 2026-12-23: the nodes opened, and the selection was gone).
+    #[test]
+    fn a_double_click_with_ctrl_only_changes_the_selection() {
+        let mut h = crate::test_util::Harness::empty();
+        let ids = [-30.0, 0.0, 30.0].map(|x| crate::test_util::rect_at(&mut h, x));
+        for modifiers in [egui::Modifiers::COMMAND, egui::Modifiers::SHIFT] {
+            h.st.selection.set_all([ids[0], ids[1]]);
+            let c = h.center_of(ids[2]);
+            let pos = h.screen(c);
+            h.frame(vec![egui::Event::PointerMoved(pos)]);
+            for pressed in [true, false, true, false] {
+                h.frame(vec![
+                    egui::Event::ModifiersChanged(modifiers),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers,
+                    },
+                ]);
+            }
+            assert_eq!(h.st.tool, crate::draw::Tool::Select, "{modifiers:?}");
+            assert!(h.st.selection.ids().len() >= 2, "{modifiers:?}");
+            h.frame(vec![egui::Event::ModifiersChanged(egui::Modifiers::NONE)]);
+        }
+    }
+
+    /// In a group: the first double-click selects the object alone, the next
+    /// one opens its nodes.
+    #[test]
+    fn a_double_click_in_a_group_opens_the_nodes_too() {
+        let mut h = crate::test_util::Harness::empty();
+        let ids = [-20.0, 20.0].map(|x| crate::test_util::rect_at(&mut h, x));
+        h.st.doc.edit("Group", |d| {
+            for id in ids {
+                d.object_mut(id).unwrap().group = Some(1);
+            }
+        });
+        let c = h.center_of(ids[1]);
+        let p = h.screen(c);
+        for tool in [crate::draw::Tool::Select, crate::draw::Tool::Reshape] {
+            for _ in 0..2 {
+                h.click(egui::PointerButton::Primary, p);
+            }
+            assert_eq!(h.st.tool, tool);
+            assert_eq!(h.st.selection.single(), Some(ids[1]));
+            // A pause: the next click is not the third one of a row.
+            for _ in 0..60 {
+                h.frame(vec![]);
+            }
+        }
     }
 }

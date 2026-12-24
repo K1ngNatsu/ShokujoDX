@@ -46,6 +46,7 @@ first to change only them.
 
 Click **Undo**: the two satin columns get their spacings of before. All
 the changes of a script are one step. Click **Redo** to do them again.
+Then close the **Scripts** window.
 
 If a script stops with an error, the design does not change.
 

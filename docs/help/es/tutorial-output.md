@@ -32,7 +32,8 @@ La hoja de trabajo le dice al operador cómo bordar el diseño:
 
 Haga clic en **Producción > Imprimir > Vista previa de impresión** para ver
 la hoja de trabajo antes de imprimirla. **Hoja de aprobación** muestra la
-hoja para el cliente. **Guardar PDF…** guarda la hoja.
+hoja para el cliente. **Guardar PDF…** guarda la hoja. Cierre la
+ventana cuando termine.
 
 ![La hoja de trabajo en la vista previa de impresión](output-worksheet)
 

@@ -183,7 +183,7 @@ cap = true
 # machine has its long side from front to back (height); the field of a
 # multi-needle machine (MB-7) has its long side from left to right.
 # UNVERIFIED: the side of each hoop on the machine. Turn the hoop
-# (Design > Hoop) if your machine holds it the other way.
+# (Hoop > Turn Hoop Left) if your machine holds it the other way.
 [[hoop]]
 id = "field_240x360"
 name = "Field 240 x 360 (9.5 x 14 in)"

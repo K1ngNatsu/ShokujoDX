@@ -122,7 +122,7 @@ impl MachineProfile {
 }
 
 /// The times for the sew-time estimate of a machine. The user can change
-/// them for each machine (Design > Sew time).
+/// them for each machine (Hoop > Machine Settings).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SewTimes {

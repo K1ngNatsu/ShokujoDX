@@ -27,7 +27,7 @@ recubrimiento soluble en agua.
 
 1. Haga clic en **Letras > Personalizar > Monograma**.
 2. Escriba las **Iniciales**, por ejemplo `JMK`.
-3. Haga clic en la plantilla **Stacked in an oval**. Define el estilo, el
+3. Haga clic en la plantilla **Apilado en un óvalo**. Define el estilo, el
    tamaño, el borde y los adornos. Puede cambiar cada uno de ellos
    después.
 4. Haga clic en **Añadir al diseño**. El monograma está en el lienzo, y

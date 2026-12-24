@@ -1,6 +1,8 @@
 # ADR 0055: Ribbon layout, help topics and the translation sweep
 
 Date: 2026-10-25 · Status: Accepted (polish after P12)
+Part of it is replaced: ADR 0253 has the tabs, the panels and the names of
+the commands of now.
 
 ## Context
 

@@ -244,6 +244,15 @@ impl AppState {
             | Cmd::PictureTools
             | Cmd::EditPictureOutside
             | Cmd::TracePicture
+            | Cmd::ClickAs(_)
+                if d.backdrop.is_some() =>
+            {
+                tr("Turn on Show in the Backdrop part of Object Properties first.")
+            }
+            Cmd::Tool(Tool::CropRect | Tool::CropEllipse | Tool::CropPolygon | Tool::ClickStitch)
+            | Cmd::PictureTools
+            | Cmd::EditPictureOutside
+            | Cmd::TracePicture
             | Cmd::ClickAs(_) => tr("Import a picture first."),
             Cmd::Tool(Tool::AddHole) => tr("Select one fill first."),
             Cmd::Tool(Tool::StitchAngle | Tool::DirectionLine) => tr("Select one fill or satin first."),
@@ -302,9 +311,11 @@ impl AppState {
             Cmd::ConvertToApplique => tr("Select a fill or vector artwork first."),
             Cmd::StoneTemplate | Cmd::TemplateMarks => tr("Add rhinestones first."),
             Cmd::CrossChart => tr("Add cross stitch first."),
-            Cmd::SaveDecoration | Cmd::Turntable | Cmd::TurnProduct => tr("Choose a product that can turn first."),
+            Cmd::SaveDecoration => tr("Choose a product first."),
+            Cmd::Turntable | Cmd::TurnProduct => tr("Choose a product that can turn first."),
             Cmd::MakeRepeats if d.repeat.is_none() => tr("Set the repeats first."),
             Cmd::AutoLayout if !d.objects().is_empty() => tr("Choose a hoop first."),
+            Cmd::AddHooping if d.hooping.is_some() => tr("Choose a hoop with one position first."),
             Cmd::AddHooping | Cmd::DrawSplit | Cmd::ClearHoopings | Cmd::PreviewHoopings | Cmd::OutputHoopings => {
                 tr("Turn Hooping Mode or Auto Layout on first.")
             }
@@ -406,10 +417,6 @@ impl AppState {
             Flag::Stones => self.show_stones = !self.show_stones,
             Flag::SimpleMode => {
                 s.simple_mode = !s.simple_mode;
-                self.ribbon_widths.clear();
-                if !RibbonTab::visible(s.simple_mode).contains(&s.ribbon_tab) {
-                    s.ribbon_tab = RibbonTab::Digitize;
-                }
             }
             Flag::Vectors => self.show_vectors = !self.show_vectors,
             Flag::DimVectors => {

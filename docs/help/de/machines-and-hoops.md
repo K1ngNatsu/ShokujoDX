@@ -17,14 +17,14 @@ des Designs fest. Die Maschine legt fest:
 - den längsten Stich und die Rahmen der Maschine;
 - das Tempo und die Zeiten für die Stickzeit.
 
-Beim ersten Start fragt das Programm nach Ihrer Maschine und Ihrem
-Rahmen. Neue Designs beim Start benutzen sie; bis Sie eine wählen,
-benutzen sie die allgemeine Maschine mit einem Rahmen von 130 × 180 mm.
-Eine Maschine oder einen Rahmen, die Sie in diesem Bereich wählen, behält
-das Programm auch für den nächsten Start. Wenn Sie eine Maschine wählen
-und der Rahmen des Designs nicht auf sie passt, wechselt der Rahmen zum
-kleinsten Rahmen der Maschine, in den das Design passt (ein
-Kappenrahmen zu einem Kappenrahmen); die Statuszeile sagt, welchen.
+Beim ersten Start fragt das Programm nach Ihrer Maschine und Ihrem Rahmen.
+Neue Designs beim Start benutzen sie; bis Sie eine wählen, benutzen sie
+die allgemeine Maschine mit einem Rahmen von 130 × 180 mm. Eine Maschine
+oder einen Rahmen, die Sie in diesem Bereich wählen, behält das Programm
+auch für den nächsten Start. Wenn Sie eine Maschine wählen und der Rahmen
+des Designs nicht auf sie passt, wechselt der Rahmen zum kleinsten Rahmen
+der Maschine, in den das Design passt (ein Kappenrahmen zu einem
+Kappenrahmen); eine Meldung an der Arbeitsfläche sagt, welchen.
 
 Um eine Maschine zu finden, geben Sie einen Teil ihrer Marke oder ihres
 Namens in das Feld **Suchen** oben in der Liste ein, zum Beispiel PE800

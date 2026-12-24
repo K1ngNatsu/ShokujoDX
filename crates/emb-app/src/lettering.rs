@@ -366,7 +366,6 @@ impl FontLibrary {
     }
 
     /// `true` while the fonts of the computer are found.
-    #[cfg(test)]
     pub fn scanning(&self) -> bool {
         self.scan.is_some()
     }
@@ -747,6 +746,8 @@ pub struct LetteringDialog {
     key: MergeKey,
     /// The object `edit` when the window opened.
     original: Option<Box<Lettering>>,
+    /// The same, for Cancel: `original` moves with a new font.
+    first: Option<Box<Lettering>>,
     /// The middle of the text, until a click on the canvas gives it a
     /// place: a window that opens with the tool puts the text in the middle
     /// of the hoop (ADR 0255).
@@ -781,6 +782,7 @@ impl LetteringDialog {
             applied: None,
             key: MergeKey::new(format!("lettering-{}", NEXT_KEY.fetch_add(1, Ordering::Relaxed))),
             original: None,
+            first: None,
             center: None,
             at_tool: false,
             corner: egui::Align2::LEFT_TOP,
@@ -796,6 +798,7 @@ impl LetteringDialog {
             shown: Some(id),
             applied: Some((l.text.clone(), l.font.clone(), l.height_mm)),
             original: Some(Box::new(l.clone())),
+            first: Some(Box::new(l.clone())),
             ..LetteringDialog::new(l.placement.apply(Point::ZERO), &l.text, l.font.clone(), l.height_mm)
         }
     }
@@ -1069,7 +1072,10 @@ impl AppState {
     /// the middle of the hoop until a click gives it a place (ADR 0255).
     pub fn start_lettering(&mut self) {
         self.set_tool(crate::draw::Tool::Lettering);
-        if self.lettering_dialog.as_ref().is_some_and(|d| d.edit.is_none()) {
+        if let Some(d) = self.lettering_dialog.as_mut().filter(|d| d.edit.is_none()) {
+            // The font can be a new one (Letter with This Font of the
+            // Alphabets window).
+            d.font = self.letter_font.clone();
             return;
         }
         self.fonts.start_scan();
@@ -1212,6 +1218,28 @@ impl AppState {
         if self.doc.is_merging(&d.key) {
             self.doc.end_merge();
             self.undo();
+        }
+        // Another change (a thread) came after the last preview: the text is
+        // not the last undo step any more. The next undo steps stay as they
+        // are, and the text goes with a step of its own.
+        match (d.edit, d.shown, &d.first) {
+            (None, Some(id), _) if self.doc.design().object(id).is_some() => {
+                self.doc.edit(tr("Cancel"), |dd| dd.remove_object(id));
+                self.selection.clear();
+            }
+            (Some(id), _, Some(first)) => {
+                let same = |k: &ObjectKind| matches!(k, ObjectKind::Lettering(l) if l == first);
+                let changed = self.doc.design().object(id).is_some_and(|o| !same(&o.kind));
+                if changed && d.applied.is_some() {
+                    let kind = ObjectKind::Lettering(first.clone());
+                    self.doc.edit(tr("Cancel"), |dd| {
+                        if let Some(o) = dd.object_mut(id) {
+                            o.kind = kind;
+                        }
+                    });
+                }
+            }
+            _ => {}
         }
         if d.edit.is_none() {
             d.shown = None;
@@ -2515,6 +2543,7 @@ mod tests {
     use emb_model::{HoopCatalog, MachineCatalog};
 
     use super::*;
+    use crate::test_util::Harness;
 
     #[test]
     fn bundled_fonts_are_listed_and_load() {
@@ -3392,6 +3421,89 @@ mod tests {
         assert!(near(get(&h.st).middle().unwrap(), middle));
         h.st.finish_lettering(d, true);
         assert!(near(get(&h.st).middle().unwrap(), middle));
+    }
+
+    /// A click on a thread while the window is open is a change of its own:
+    /// Cancel takes the text out all the same (the audit of 2026-12-23).
+    #[test]
+    fn cancel_after_a_thread_click_takes_the_text_out() {
+        for clear in [false, true] {
+            let mut h = Harness::empty();
+            let font = FontRef::embroidery("Block Sans", "");
+            let mut d = LetteringDialog::new(Point::ZERO, "Anna", font, 15.0);
+            h.st.preview_lettering(&mut d);
+            let ids = h.st.selection.ids().to_vec();
+            h.st.give_thread(&ids, crate::color_pick::Pick::Color(emb_model::Rgb(200, 0, 0)));
+            if clear {
+                d.text.clear();
+                h.st.preview_lettering(&mut d);
+                d.text = "Zoe".into();
+                h.st.preview_lettering(&mut d);
+                assert_eq!(h.st.doc.design().objects().len(), 1, "one text at a time");
+            } else {
+                d.text = "Annabel".into();
+                h.st.preview_lettering(&mut d);
+            }
+            h.st.cancel_lettering(d);
+            assert!(h.st.doc.design().objects().is_empty());
+        }
+        // Lettering that was there: its old text comes back.
+        let mut h = Harness::empty();
+        let font = FontRef::embroidery("Block Sans", "");
+        let mut d = LetteringDialog::new(Point::ZERO, "Anna", font, 15.0);
+        h.st.preview_lettering(&mut d);
+        h.st.finish_lettering(d, true);
+        let (id, before) = only_lettering(&h.st);
+        let mut d = LetteringDialog::for_object(id, &before);
+        d.text = "Zoe".into();
+        h.st.preview_lettering(&mut d);
+        h.st.give_thread(&[id], crate::color_pick::Pick::Color(emb_model::Rgb(200, 0, 0)));
+        h.st.cancel_lettering(d);
+        assert_eq!(only_lettering(&h.st).1, before);
+    }
+
+    /// Esc closes the window in front, and the typed text stays.
+    #[test]
+    fn esc_in_a_question_keeps_the_lettering_window() {
+        let mut h = Harness::empty();
+        h.st.start_lettering();
+        h.st.notice = Some(crate::file::Notice {
+            title: "Test".into(),
+            lines: Vec::new(),
+        });
+        let ctx = eframe::egui::Context::default();
+        let esc = eframe::egui::Event::Key {
+            key: eframe::egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Default::default(),
+        };
+        let frame = |st: &mut AppState, events| {
+            let input = eframe::egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                st.handle_shortcuts(ui.ctx());
+                crate::file::dialogs(ui.ctx(), st);
+            });
+            out.textures_delta.clear();
+        };
+        frame(&mut h.st, vec![]);
+        frame(&mut h.st, vec![esc.clone()]);
+        assert!(h.st.notice.is_none() && h.st.lettering_dialog.is_some());
+        frame(&mut h.st, vec![esc]);
+        assert!(h.st.lettering_dialog.is_none());
+    }
+
+    #[test]
+    fn a_new_font_from_another_window_goes_in_the_open_window() {
+        let mut h = Harness::empty();
+        h.st.start_lettering();
+        h.st.letter_font = FontRef::embroidery("Varsity", "");
+        h.st.start_lettering();
+        assert_eq!(h.st.lettering_dialog.as_ref().unwrap().font, h.st.letter_font);
     }
 
     #[test]

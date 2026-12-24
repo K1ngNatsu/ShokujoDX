@@ -35,6 +35,10 @@ pub const TEXT_FIELDS: [Role; 3] = [Role::TextInput, Role::MultilineTextInput, R
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Steps {
+    /// The steps choose a machine as an example: the lesson gives the user's
+    /// machine, hoop and needles back at its end.
+    #[serde(default)]
+    pub machine_back: bool,
     pub step: Vec<Step>,
 }
 
@@ -108,6 +112,9 @@ pub struct Step {
     /// "Arc over"]` (the item in English too; or the start of the item
     /// before a space, as `button`).
     pub choose: Option<[String; 2]>,
+    /// The value of the step is an example: the lesson takes each value that
+    /// the user gives, and only the tests look at `expect`.
+    pub any: bool,
     /// Check the design and the program.
     pub expect: Option<Expect>,
     /// Make the picture of this name.
@@ -116,8 +123,13 @@ pub struct Step {
     /// `windows` (the windows that are open), `panel` (a panel of the
     /// ribbon, with `panel`) or `widgets` (with `widgets`).
     pub area: Option<String>,
-    /// The English title of the ribbon panel in a picture of a panel.
+    /// The English title of the ribbon panel in a picture of a panel; for a
+    /// step with a field or a list, the panel that has it (on a small
+    /// screen the panel is a button that opens it).
     pub panel: Option<String>,
+    /// The English title of the part of a window (that folds) with the
+    /// field of the step.
+    pub part: Option<String>,
     /// The part of the design in a picture of the canvas (mm, two corners);
     /// with none, the whole design (with the product that shows) and 5 mm
     /// round it.
@@ -127,6 +139,11 @@ pub struct Step {
 }
 
 impl Step {
+    /// The step works on a field, a list or a button of a window.
+    pub fn has_field(&self) -> bool {
+        self.button.is_some() || self.field.is_some() || self.set.is_some() || self.choose.is_some()
+    }
+
     /// The step does something that a user does (not only a check, a
     /// picture or a font for the test).
     pub fn acts(&self) -> bool {
@@ -238,6 +255,25 @@ impl Miss {
 }
 
 impl Expect {
+    /// The checks say that the work of the step is there (not only a
+    /// selection, a text that shows or a number that can be right by
+    /// chance). The lesson then sees a step that the user did in another
+    /// way (ADR 0256).
+    pub fn says_much(&self) -> bool {
+        self.kinds.is_some()
+            || self.objects.is_some()
+            || self.threads.is_some()
+            || self.window.is_some()
+            || self.on.is_some()
+            || self.fabric.is_some()
+            || self.product.is_some()
+            || self.sketch.is_some()
+            || self.regions.is_some()
+            || self.names.is_some()
+            || self.hoop.is_some()
+            || self.spacing.is_some()
+    }
+
     /// The checks that do not agree. `exact`: all checks (the tests);
     /// else not the numbers that depend on the machine, the hoop and the
     /// hand of the user (stitches, trims, the size and the warnings): a
@@ -296,7 +332,8 @@ impl Expect {
                 other(format!("{now} holes, not {n}"));
             }
         }
-        if let Some(n) = self.hoopings {
+        // They come from the machine and the hoop of the user.
+        if exact && let Some(n) = self.hoopings {
             let now = d.hooping.as_ref().map_or(0, |h| h.hoopings.len());
             if now != n {
                 other(format!("{now} hoopings, not {n}"));
@@ -308,7 +345,7 @@ impl Expect {
                 other(format!("{now} rows of names, not {n}"));
             }
         }
-        if let Some(id) = &self.hoop {
+        if exact && let Some(id) = &self.hoop {
             let now = match &d.hoop.selection {
                 emb_model::HoopSelection::Preset { id } => id.as_str(),
                 emb_model::HoopSelection::OpenField => "open field",
@@ -344,7 +381,8 @@ impl Expect {
         {
             other(format!("sketch mode is {}", if open { "not open" } else { "open" }));
         }
-        if let Some(n) = self.stock {
+        // A shop can have threads in stock before the lesson.
+        if exact && let Some(n) = self.stock {
             let now = st.settings.thread_stock.threads.len();
             if now != n {
                 other(format!("{now} threads in stock, not {n}"));
@@ -412,7 +450,7 @@ impl Expect {
             bad.insert(0, Miss::Objects(d.objects().len(), n));
         }
         if let Some(title) = &self.window
-            && screen.in_window(tr(title)).is_none()
+            && screen.title(tr(title)).is_none()
         {
             bad.insert(0, Miss::Window(title.clone()));
         }
@@ -479,6 +517,8 @@ pub struct Node {
     pub rect: Rect,
     pub enabled: bool,
     pub role: Role,
+    /// The ids of the parents: the windows and the parts that it is in.
+    pub parents: std::sync::Arc<[u64]>,
     /// A part that folds: open or folded (`None`: the widget does not fold).
     pub expanded: Option<bool>,
 }
@@ -486,6 +526,24 @@ pub struct Node {
 /// The widgets of a screen reader tree of egui (not the runs of text in
 /// a label or a field: they have the text of the label as their name).
 pub fn nodes_of(update: &TreeUpdate) -> Vec<Node> {
+    let mut parent = std::collections::HashMap::new();
+    for (id, n) in &update.nodes {
+        parent.extend(n.children().iter().map(|c| (c.0, id.0)));
+    }
+    // The widgets of one part have the same parents.
+    let mut known: std::collections::HashMap<u64, std::sync::Arc<[u64]>> = Default::default();
+    let mut parents = |id: u64| {
+        let Some(&first) = parent.get(&id) else {
+            return std::sync::Arc::from([]);
+        };
+        known
+            .entry(first)
+            .or_insert_with(|| {
+                let up = std::iter::successors(Some(first), |id| parent.get(id).copied());
+                up.take(100).collect()
+            })
+            .clone()
+    };
     update
         .nodes
         .iter()
@@ -501,6 +559,7 @@ pub fn nodes_of(update: &TreeUpdate) -> Vec<Node> {
                 rect: Rect::from_min_max(Pos2::new(b.x0 as f32, b.y0 as f32), Pos2::new(b.x1 as f32, b.y1 as f32)),
                 enabled: !n.is_disabled(),
                 role: n.role(),
+                parents: parents(id.0),
                 expanded: n.is_expanded(),
             })
         })
@@ -509,15 +568,28 @@ pub fn nodes_of(update: &TreeUpdate) -> Vec<Node> {
 
 /// The windows and menus that show (in points), without the message near
 /// the canvas (`toast.rs`).
+#[cfg(test)]
 pub fn windows(ctx: &egui::Context) -> Vec<Rect> {
+    areas(ctx).into_iter().map(|(_, r)| r).collect()
+}
+
+/// The windows and menus that show: their ids and their places, from the
+/// back to the front.
+fn areas(ctx: &egui::Context) -> Vec<(u64, Rect)> {
     ctx.memory(|m| {
         let visible = m.areas().visible_layer_ids();
         m.layer_ids()
             .filter(|l| visible.contains(l) && matches!(l.order, egui::Order::Middle | egui::Order::Foreground))
             .filter(|l| l.id != crate::toast::id())
-            .filter_map(|l| m.area_rect(l.id))
+            .filter_map(|l| m.area_rect(l.id).map(|r| (l.id.value(), r)))
             .collect()
     })
+}
+
+/// The label of the button of the ribbon panel `panel` (its English title)
+/// when it is folded.
+pub fn folded_name(panel: &str) -> String {
+    format!("{} {}", tr(panel), egui_phosphor::regular::CARET_DOWN)
 }
 
 /// The widgets of a frame and the windows that show: the lesson and the
@@ -526,9 +598,27 @@ pub fn windows(ctx: &egui::Context) -> Vec<Rect> {
 pub struct Screen {
     pub nodes: Vec<Node>,
     pub windows: Vec<Rect>,
+    /// The same with their ids: a widget is in a window when the window is
+    /// its parent. (A widget of the program under a large window has its
+    /// place in it too.)
+    areas: Vec<(u64, Rect)>,
+    /// The popup of a folded panel of the ribbon: it is no window with a
+    /// title.
+    pub folded: Option<Rect>,
 }
 
 impl Screen {
+    /// The widgets `nodes` of the last frame, and the windows of now.
+    pub fn now(ctx: &egui::Context, nodes: Vec<Node>) -> Screen {
+        let areas = areas(ctx);
+        Screen {
+            nodes,
+            windows: areas.iter().map(|(_, r)| *r).collect(),
+            areas,
+            folded: crate::ribbon::folded_popup(ctx),
+        }
+    }
+
     /// The screen with no widgets of the windows `ids` that show (the
     /// lesson and the Help window: their texts name the buttons that a
     /// step clicks).
@@ -540,32 +630,13 @@ impl Screen {
                 .filter_map(|id| m.area_rect(*id))
                 .collect()
         });
-        // The widgets of those windows, by their layer (a window that
-        // changes its height has the rect of the frame before).
-        let layers: Vec<egui::LayerId> = ids
-            .iter()
-            .map(|id| egui::LayerId::new(egui::Order::Middle, *id))
-            .collect();
-        let quiet: std::collections::HashSet<u64> = ctx.viewport(|v| {
-            layers
-                .iter()
-                .flat_map(|l| {
-                    v.prev_pass
-                        .widgets
-                        .get_layer(*l)
-                        .chain(v.this_pass.widgets.get_layer(*l))
-                })
-                .map(|w| w.id.value())
-                .collect()
-        });
-        // A widget in another window (under the Lesson or Help window)
-        // stays: a step can name it (the audit of 2026-11-26).
-        let others: Vec<Rect> = self.windows.iter().filter(|w| !rects.contains(w)).copied().collect();
-        self.nodes.retain(|n| {
-            !quiet.contains(&n.id)
-                && (others.iter().any(|w| w.contains_rect(n.rect)) || !rects.iter().any(|r| r.contains_rect(n.rect)))
-        });
+        // The widgets of those windows by their parents, not by their
+        // place: on a small screen the Lesson window is over the button that
+        // the step needs (ADR 0256).
+        self.nodes
+            .retain(|n| !ids.iter().any(|id| n.parents.contains(&id.value())));
         self.windows.retain(|w| !rects.contains(w));
+        self.areas.retain(|(id, _)| !ids.iter().any(|i| i.value() == *id));
         self
     }
 
@@ -577,8 +648,13 @@ impl Screen {
             .ok_or_else(|| format!("no widget \"{name}\""))
     }
 
-    fn in_any_window(&self, r: Rect) -> bool {
-        self.windows.iter().any(|w| w.contains_rect(r))
+    fn in_any_window(&self, n: &Node) -> bool {
+        self.front(n).is_some()
+    }
+
+    /// The place `p` is in a window or a menu.
+    pub fn covers(&self, p: Pos2) -> bool {
+        self.windows.iter().any(|w| w.contains(p))
     }
 
     /// The widget `name` in a window or a menu.
@@ -586,7 +662,37 @@ impl Screen {
         let field = self.field_parts();
         self.nodes
             .iter()
-            .find(|n| n.name == name && !field(n) && self.in_any_window(n.rect))
+            .find(|n| n.name == name && !field(n) && self.in_any_window(n))
+            .cloned()
+    }
+
+    /// The title of the window `title` that shows. A button of the same name
+    /// is no title (the command "Needles" in a panel of the ribbon that is
+    /// open as a menu, on a small screen), and a label of such a panel too.
+    pub fn title(&self, title: &str) -> Option<&Node> {
+        self.nodes
+            .iter()
+            .filter(|n| n.name == title && matches!(n.role, Role::Label | Role::Window))
+            .find(|n| self.in_any_window(n) && !self.folded.is_some_and(|f| f.contains_rect(n.rect)))
+    }
+
+    /// The number of the window in front that has the widget `n`: a menu that
+    /// opened from another menu is in front of it.
+    /// (The widget with the title has no parent.)
+    fn front(&self, n: &Node) -> Option<usize> {
+        self.areas
+            .iter()
+            .rposition(|(id, w)| (n.role == Role::Window || n.parents.contains(id)) && w.contains_rect(n.rect))
+    }
+
+    /// The item `name` of an open list that is scrolled away: it is in the
+    /// list, but not in the part that shows.
+    pub fn hidden_item(&self, name: &str) -> Option<Node> {
+        let start = format!("{name} ");
+        self.nodes
+            .iter()
+            .filter(|n| matches!(n.role, Role::Button | Role::CheckBox | Role::RadioButton))
+            .find(|n| (n.name == name || n.name.starts_with(&start)) && !self.in_any_window(n))
             .cloned()
     }
 
@@ -599,7 +705,7 @@ impl Screen {
             let start = format!("{name} ");
             self.nodes
                 .iter()
-                .find(|n| n.name.starts_with(&start) && !field(n) && self.in_any_window(n.rect))
+                .find(|n| n.name.starts_with(&start) && !field(n) && self.in_any_window(n))
                 .cloned()
         })
     }
@@ -628,14 +734,15 @@ impl Screen {
         let start = format!("{name} ");
         named
             .iter()
-            .find(|n| self.in_any_window(n.rect))
+            .filter(|n| self.in_any_window(n))
+            .min_by_key(|n| std::cmp::Reverse(self.front(n)))
             .or(named.first())
             .copied()
             .or_else(|| {
                 let first_part = |n: &Node| n.name.split("  ·  ").next() == Some(name);
                 self.nodes
                     .iter()
-                    .filter(|n| n.name.starts_with(&start) && self.in_any_window(n.rect) && !field(n))
+                    .filter(|n| n.name.starts_with(&start) && self.in_any_window(n) && !field(n))
                     .min_by(|a, b| {
                         (!first_part(a))
                             .cmp(&!first_part(b))
@@ -650,7 +757,7 @@ impl Screen {
     pub fn window_names(&self) -> Vec<&str> {
         self.nodes
             .iter()
-            .filter(|n| !n.name.is_empty() && self.in_any_window(n.rect))
+            .filter(|n| !n.name.is_empty() && self.in_any_window(n))
             .map(|n| n.name.as_str())
             .take(60)
             .collect()
@@ -666,7 +773,7 @@ impl Screen {
             .collect();
         hinted
             .iter()
-            .find(|n| self.in_any_window(n.rect))
+            .find(|n| self.in_any_window(n))
             .or(hinted.first())
             .map(|n| (*n).clone())
             .map_or_else(|| self.after_label(hint, &TEXT_FIELDS), Ok)
@@ -685,7 +792,10 @@ impl Screen {
             .filter(|n| n.name == label && !field(n))
             .cloned()
             .collect();
-        labels.sort_by_key(|n| !self.in_any_window(n.rect));
+        labels.sort_by_key(|n| {
+            let folded = self.folded.is_some_and(|f| f.contains_rect(n.rect));
+            if !self.in_any_window(n) { 2 } else { u8::from(folded) }
+        });
         if labels.is_empty() {
             labels.push(self.button_node(label)?);
         }
@@ -704,6 +814,8 @@ impl Screen {
             .nodes
             .iter()
             .filter(|n| roles.contains(&n.role))
+            // (A field under the window can be on the same row.)
+            .filter(|n| self.front(n) == self.front(l))
             .filter(|n| off(n) < l.rect.height().max(12.0))
             .collect();
         // The fields of a panel begin at one line (`kit::field`), and a
@@ -729,14 +841,15 @@ impl Screen {
     /// "Family" and "Families" are both ファミリー): the title is the one
     /// with a close button on its row.
     pub fn close_button(&self, title: &str) -> Result<Node, String> {
-        self.in_window(title).ok_or_else(|| format!("no window \"{title}\""))?;
+        self.title(title).ok_or_else(|| format!("no window \"{title}\""))?;
         self.nodes
             .iter()
-            .filter(|t| t.name == title && self.in_any_window(t.rect))
+            .filter(|t| t.name == title && self.in_any_window(t))
             .find_map(|t| {
                 self.nodes
                     .iter()
                     .filter(|n| n.name == tr("Close window") && n.rect.left() > t.rect.left())
+                    .filter(|n| t.parents.iter().any(|p| n.parents.contains(p)))
                     .filter(|n| (n.rect.center().y - t.rect.center().y).abs() < t.rect.height())
                     .min_by(|a, b| a.rect.left().total_cmp(&b.rect.left()))
             })

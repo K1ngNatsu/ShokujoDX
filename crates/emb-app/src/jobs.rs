@@ -28,6 +28,10 @@ pub type Work = Box<dyn FnOnce() -> Result<JobOutput, String> + Send>;
 #[derive(Debug, Default)]
 pub struct JobOutput {
     pub files: Vec<PathBuf>,
+    /// A file of `files` that the job did not write itself (the project
+    /// that Output saved before the job): another program can have saved it
+    /// since, and then the File Changed window must ask.
+    pub not_written: Option<PathBuf>,
     /// Details for the Exports tab (for example a line for each design of
     /// a batch).
     pub lines: Vec<String>,
@@ -258,7 +262,13 @@ impl AppState {
                 } else {
                     out.message
                 };
-                self.files_written(&out.files);
+                let written: Vec<PathBuf> = out
+                    .files
+                    .iter()
+                    .filter(|f| Some(*f) != out.not_written.as_ref())
+                    .cloned()
+                    .collect();
+                self.files_written(&written);
                 let j = &mut self.jobs.jobs[k];
                 j.state = JobState::Done;
                 j.files = out.files;
@@ -328,6 +338,7 @@ impl AppState {
                 return Err(lines.join("\n"));
             }
             Ok(JobOutput {
+                not_written: None,
                 message: crate::i18n::fill(
                     "Batch output: {} of {} designs written to {}{}",
                     &[

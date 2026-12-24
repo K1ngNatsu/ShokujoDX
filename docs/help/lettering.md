@@ -250,9 +250,10 @@ changes by hand.
 
 ## Overlapping lettering
 
-When two texts overlap, select one or both of them and click **Artwork > Combine Shapes > Remove overlaps** (or select both and click **Flatten**). The
-text behind gets a **knockout**: it does not sew where objects that sew
-after it cover it. Satin letters stay satin.
+When two texts overlap, select one or both of them and click **Artwork >
+Combine Shapes > Remove Overlaps** (or select both and click **Flatten**).
+The text behind gets a **knockout**: it does not sew where objects that
+sew after it cover it. Satin letters stay satin.
 
 The knockout follows each change: move, turn or type in a text, add a
 text in front or change the sew order, and the cut changes with it. In
@@ -312,7 +313,7 @@ border and ornaments.
   height of the largest initial.
 - **Border**: the **Shape** (circle, oval, square, rounded square,
   diamond, double circle), the **Stitch** (satin, running stitch, triple
-  run), the **Width** and the **Space** to the initials.
+  run), the **Width** and the **Space to the border**.
 - **Ornaments**: dot, diamond, star, heart, leaf or scroll, at the left
   and right, above and below, or on all four sides.
 - **Templates** sets all of these at once. **Save as Template** keeps

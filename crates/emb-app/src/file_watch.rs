@@ -22,7 +22,6 @@ use std::time::SystemTime;
 use eframe::egui;
 
 use crate::app::AppState;
-use crate::dock::FitScreen;
 use crate::i18n::{fill, tr};
 
 /// How often the program looks at the file of the tab in front.
@@ -93,6 +92,17 @@ impl AppState {
             return;
         }
         w.last = Some(now);
+        self.look_at_file();
+    }
+
+    /// Looks at the file of the tab in front now: `true` if another program
+    /// saved it, and the user gets the question.
+    pub fn look_at_file(&mut self) -> bool {
+        self.compare_file();
+        self.file_watch.changed.is_some()
+    }
+
+    fn compare_file(&mut self) {
         let Some(path) = self.file_path.clone() else { return };
         let Some((time, len)) = modified(&path) else { return };
         match self.file_watch.known.get_mut(&path) {
@@ -170,27 +180,27 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     let (mut again, mut keep) = (false, false);
-    crate::kit::Window::new(tr("File Changed"))
-        .id(egui::Id::new("File Changed"))
-        .fit_screen(ctx)
-        .resizable(false)
-        .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
-        .show(ctx, |ui| {
-            ui.label(fill(
-                "Another program (an agent, for example) saved {} while it is open here.",
-                &[&name],
-            ));
-            if st.doc.is_modified() {
-                ui.colored_label(
-                    ui.visuals().warn_fg_color,
-                    tr("The changes of this tab that are not saved go if you open the file again."),
-                );
-            }
-            ui.horizontal(|ui| {
-                again = ui.button(tr("Open Again")).clicked();
-                keep = ui.button(tr("Keep This Version")).clicked();
-            });
+    let modal = egui::Modal::new(egui::Id::new("File Changed")).show(ctx, |ui| {
+        ui.set_max_width(460.0_f32.min(ctx.content_rect().width() - 40.0));
+        keep = crate::kit::modal_title(ui, tr("File Changed"));
+        ui.label(fill(
+            "Another program (an agent, for example) saved {} while it is open here.",
+            &[&name],
+        ));
+        if st.doc.is_modified() {
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                tr("The changes of this tab that are not saved go if you open the file again."),
+            );
+        }
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            again = crate::kit::main_button(ui, true, tr("Open Again")).clicked();
+            keep |= crate::kit::button(ui, tr("Keep This Version")).clicked();
         });
+    });
+    // Esc keeps the version of the tab: nothing here goes.
+    keep |= modal.is_top_modal && ctx.input(|i| i.key_pressed(egui::Key::Escape));
     if again {
         st.open_changed_file();
     } else if keep {

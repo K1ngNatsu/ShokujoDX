@@ -18,7 +18,6 @@ command = "Output > Machine File > Output Design"
 expect = { window = "Output Design" }
 
 [[step]]
-test_only = true
 close = "Output Design"
 
 # The production worksheet.
@@ -32,7 +31,6 @@ picture = "output-worksheet"
 area = "windows"
 
 [[step]]
-test_only = true
 close = "Print Preview"
 
 # Send to USB, and many designs at once.

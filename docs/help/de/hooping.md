@@ -8,8 +8,8 @@ keywords: groß, mehrfach einspannen, mehrfaches einspannen, teilen, teilungslin
 
 Ein Design, das größer als der Rahmen ist, wird in Teilen gestickt. Jeder
 Teil ist eine **Einspannung**: Sie sticken sie, verschieben den Stoff im
-Rahmen und sticken den nächsten Teil. Der Tab **Einspannen** macht die
-Einspannungen. Siehe [Anleitung: ein Design in zwei
+Rahmen und sticken den nächsten Teil. Der Bereich **Rahmen > Einspannen**
+macht die Einspannungen. Siehe [Anleitung: ein Design in zwei
 Einspannungen](tutorial-hooping).
 
 ## Einspannmodus
@@ -45,7 +45,7 @@ quer durch Schrift.
 
 ## Optionen
 
-Die Gruppe **Optionen** des Einspannmodus (Tab **Rahmen**) hat:
+Der Bereich **Rahmen > Einspannoptionen** hat:
 
 - **Rahmen**: den Rahmen der Einspannungen.
 - **Rand**: den Abstand zwischen dem Feldrand und den Stichen.

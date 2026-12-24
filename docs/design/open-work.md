@@ -1,6 +1,6 @@
 # Open work
 
-Date: 2026-12-22 (made current by the review of 2026-12-21 and the release v0.8.4) · Status:
+Date: 2026-12-23 (made current by the audit of 2026-12-23) · Status:
 Reference. One list of the work that is not finished: from the roadmap,
 the plans of the phases, the audits and the inventory
 (`docs/design/feature-inventory.md`). Work that is done is not in this
@@ -33,7 +33,9 @@ the wheel (ADR 0248) and lettering that keeps its middle (ADR 0249), with
 its audit (2026-12-17).
 The work after v0.8.3 is the review of the whole project of 2026-12-21
 (ADR 0250, 0251; "The work after v0.8.3" in the roadmap). It is in
-v0.8.4.
+v0.8.4. The work after v0.8.4 is the review of the windows (ADR 0253 to
+0255), the lessons that help the user (ADR 0256) and their audit; it is
+not released.
 
 What is open is mostly proof: the checks of the owner, tests with users,
 and tests on other machines and systems. The owner checks the stitches

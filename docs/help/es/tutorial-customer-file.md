@@ -41,8 +41,8 @@ el primer color del archivo es el negro.
    puntadas. Desmarque una parte para conservar sus puntadas tal como
    están.
 4. Haga clic en **Crear objetos**. Los objetos sustituyen a los objetos de
-   puntadas, en un solo paso de deshacer. La línea de estado dice lo que
-   creó el programa: 3 objetos, cada uno con un tipo de puntada.
+   puntadas, en un solo paso de deshacer. Un mensaje junto al lienzo dice
+   lo que creó el programa: 3 objetos, cada uno con un tipo de puntada.
 
 Si el cliente también envió el arte (SVG, PDF, AI, EPS, EMF o WMF), haga
 clic en **Contornos…** antes de **Crear objetos**: los objetos reciben las

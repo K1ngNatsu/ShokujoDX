@@ -21,7 +21,7 @@ película fina) y el mismo hilo en la aguja y en la bobina.
    ramas, un anillo en el centro, un anillo de borde y una presilla para
    colgarlo. Su tela es **Estabilizador hidrosoluble (encaje
    independiente)**, y los satenes tienen la base de encaje.
-3. Seleccione su máquina y un bastidor en la pestaña **Diseño**.
+3. Seleccione su máquina y un bastidor en la pestaña **Bastidor**.
 4. Haga clic en **Ver > Mostrar > Aspecto de hilo** y marque **Aspecto de
    hilo** en su menú.
 

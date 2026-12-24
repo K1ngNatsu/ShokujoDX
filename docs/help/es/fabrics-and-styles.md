@@ -105,9 +105,9 @@ propiedades actuales, los estilos, los hilos y las notas.
 
 ## Mis recursos
 
-**Archivo > Mis recursos** (o el menú Archivo) muestra sus propias
-plantillas, fuentes de bordado y alfabetos, motivos, cartas de hilos,
-cliparts y bastidores, para todos los diseños.
+**Archivo > Mis recursos** muestra sus propias plantillas, fuentes de
+bordado y alfabetos, motivos, cartas de hilos, cliparts y bastidores, para
+todos los diseños.
 
 - **Importar** y **Exportar** cada tipo, o **Abrir carpeta**.
 - **Exportar todo como paquete…** escribe un archivo zip con todos sus

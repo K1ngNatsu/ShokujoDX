@@ -182,9 +182,14 @@ impl AppState {
         let name = path.display().to_string();
         match way {
             Way::Design | Way::Backdrop => {
+                let before = self.doc.state_id();
                 self.import_bitmap_bytes(bytes, &name);
                 if way == Way::Design && self.notice.is_none() {
                     self.open_wizard();
+                    let now = self.doc.state_id();
+                    if let Some(w) = self.wizard.as_mut() {
+                        w.imported = (now != before).then_some(now);
+                    }
                 }
             }
             Way::Objects => self.import_svg_as(&bytes, &name, ArtworkImport::Objects),

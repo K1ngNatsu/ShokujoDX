@@ -141,9 +141,16 @@ pub(super) fn pick_px(st: &AppState) -> f32 {
 /// sketch near it. With `alt`, no snap.
 pub(super) fn snap_at(st: &AppState, map: &ViewMap, pos: Pos2, alt: bool) -> Option<Snap> {
     let obj = st.sketch_obj()?;
-    let at = obj.to_sketch(map.to_design(pos));
+    let p = map.to_design(pos);
+    let at = obj.to_sketch(p);
     if alt {
         return Some(Snap::free(at));
+    }
+    // A mark of a lesson is an exact point: in a small view, a point near it
+    // must not take the click (ADR 0256).
+    let px = 1.0 / map.view.scale();
+    if let Some(mark) = st.lesson.as_ref().and_then(|l| l.exact(p, px)) {
+        return Some(infer::snap(obj.sketch(), obj.to_sketch(mark), px, &[]));
     }
     Some(infer::snap(obj.sketch(), at, pick_mm(st, map), &[]))
 }

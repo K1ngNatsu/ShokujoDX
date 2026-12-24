@@ -18,7 +18,7 @@ the second part goes.
 
 1. Click [Open the start design](sample:hooping-banner). It is a row of
    five dots, 380 mm wide.
-2. On the **Design** tab, select your machine and your largest hoop.
+2. On the **Hoop** tab, select your machine and your largest hoop.
    Orange outlines show the objects that go out of the hoop.
 
 ## Make the hoopings
@@ -67,7 +67,7 @@ places.
   again. Use a firm backing that is larger than both hoopings, and align
   the crosses with care.
 - **Auto Layout does nothing.** The design has the open field as its
-  hoop. Select a hoop on the **Design** tab.
+  hoop. Select a hoop on the **Hoop** tab.
 - **A hooping has a warning.** Open **Preview Hoopings**, and click the
   hooping to see it.
 

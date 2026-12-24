@@ -231,7 +231,9 @@ fn ring_path(ring: &[Point]) -> Path {
 /// The pieces of an appliqué in `regions`: each piece keeps its layer, the
 /// color of its fabric, and the edges with no cover that are still there. A
 /// piece that the regions do not cut stays as it is. What is in no piece (a
-/// weld with another object) goes to the first piece.
+/// weld with another object) goes to the first piece that it touches, and
+/// the other pieces of the same layer and fabric that it touches join that
+/// piece: a weld is one area (the audit of 2026-12-23).
 fn cut_pieces(pieces: &[AppliquePiece], regions: &[Region]) -> Vec<AppliquePiece> {
     let area = |r: &[Region]| r.iter().map(Region::area).sum::<f64>();
     let areas: Vec<Vec<Region>> = pieces
@@ -243,13 +245,44 @@ fn cut_pieces(pieces: &[AppliquePiece], regions: &[Region]) -> Vec<AppliquePiece
         .into_iter()
         .filter(|r| r.area() >= MIN_AREA_MM2)
         .collect();
+    // What is left of each piece (`None`: it is in another piece now), and
+    // if it is not the piece as it was.
+    let mut rests: Vec<Option<(Vec<Region>, bool)>> = areas
+        .iter()
+        .map(|a| {
+            let rest = region::intersection(a, regions);
+            let cut = area(a) - area(&rest) > MIN_AREA_MM2;
+            Some((rest, cut))
+        })
+        .collect();
+    // The union of two areas, if they touch.
+    let joined = |a: &[Region], b: &[Region]| {
+        let u = region::union(a, b);
+        (u.len() < a.len() + b.len()).then_some(u)
+    };
+    for m in more {
+        let m = [m];
+        let touches = |r: &Option<(Vec<Region>, bool)>| r.as_ref().is_some_and(|(r, _)| joined(r, &m).is_some());
+        let i = rests.iter().position(touches).unwrap_or(0);
+        let Some((mut whole, _)) = rests.get_mut(i).and_then(Option::take) else {
+            continue;
+        };
+        whole = region::union(&whole, &m);
+        // A piece can touch only through another one: look again.
+        let same = |j: usize| (pieces[j].layer, pieces[j].fabric) == (pieces[i].layer, pieces[i].fabric);
+        while let Some((j, u)) = (0..rests.len()).filter(|j| same(*j)).find_map(|j| {
+            let (r, _) = rests[j].as_ref()?;
+            joined(&whole, r).map(|u| (j, u))
+        }) {
+            rests[j] = None;
+            whole = u;
+        }
+        rests[i] = Some((whole, true));
+    }
     let mut out = Vec::new();
-    for (i, (p, a)) in pieces.iter().zip(&areas).enumerate() {
-        let mut rest = region::intersection(a, regions);
-        let cut = area(a) - area(&rest) > MIN_AREA_MM2;
-        if i == 0 && !more.is_empty() {
-            rest = region::union(&rest, &more);
-        } else if !cut {
+    for (p, rest) in pieces.iter().zip(rests) {
+        let Some((rest, changed)) = rest else { continue };
+        if !changed {
             out.push(p.clone());
             continue;
         }
@@ -779,6 +812,49 @@ mod tests {
             .flatten()
             .map(|r| r.area())
             .sum()
+    }
+
+    /// A weld is one area, also with an appliqué of more pieces (the audit
+    /// of 2026-12-23: the cover sewed through the middle).
+    #[test]
+    fn a_weld_joins_the_pieces_of_an_applique() {
+        let rect = |x0: f64, x1: f64| Path::rect(BBox::new(p(x0, 0.0), p(x1, 20.0)));
+        let other = |x0: f64, x1: f64| ObjectKind::Fill {
+            outer: Path::rect(BBox::new(p(x0, 5.0), p(x1, 15.0))),
+            holes: Vec::new(),
+            params: FillParams::default(),
+        };
+        let weld = |pieces: Vec<AppliquePiece>, with: ObjectKind| {
+            let mut d = Design::new("w");
+            let t = d.add_thread("Red", Rgb(200, 0, 0));
+            let a = d.add_object(
+                t,
+                ObjectKind::Applique {
+                    pieces,
+                    params: Default::default(),
+                },
+            );
+            let b = d.add_object(t, with);
+            let new = d.shape(&[a, b], ShapeOp::Weld, ShapeOptions::default()).unwrap();
+            let ObjectKind::Applique { pieces, .. } = &d.object(new[0]).unwrap().kind else {
+                panic!()
+            };
+            pieces.clone()
+        };
+        let piece = |x0: f64, x1: f64| AppliquePiece::new(rect(x0, x1), Vec::new());
+        // The fill goes from one piece to the other one.
+        let made = weld(vec![piece(0.0, 20.0), piece(40.0, 60.0)], other(10.0, 50.0));
+        assert_eq!(made.len(), 1);
+        // Another fabric keeps its piece, with the cover between them.
+        let mut blue = piece(40.0, 60.0);
+        blue.fabric = Some(Rgb(0, 0, 200));
+        assert_eq!(weld(vec![piece(0.0, 20.0), blue], other(10.0, 50.0)).len(), 2);
+        // The fill closes the hole of the second piece.
+        let mut holed = piece(40.0, 60.0);
+        holed.holes = vec![Path::rect(BBox::new(p(46.0, 7.0), p(54.0, 13.0)))];
+        let made = weld(vec![piece(0.0, 20.0), holed], other(44.0, 56.0));
+        assert_eq!(made.len(), 2);
+        assert!(made.iter().all(|q| q.holes.is_empty()), "{made:?}");
     }
 
     #[test]

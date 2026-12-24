@@ -99,9 +99,10 @@ seiner Verknüpfung hinzu, zum Beispiel `"ShokujoDX.exe" --kiosk`.
 
 ## Wenn es nicht richtig aussieht
 
-- **Die Statuszeile zeigt nach dem Bogen eine Warnung.** Der Bogen ist zu
-  rund. Vergrößern Sie den **Radius**.
-- **OK ist grau.** Das Fenster ist leer: Tippen Sie zuerst den Namen.
+- **Nach dem Bogen erscheint eine Warnung.** Der Bogen ist zu rund.
+  Vergrößern Sie den **Radius**.
+- **Schrift hinzufügen ist grau.** Das Fenster ist leer: Tippen Sie zuerst
+  den Namen.
 - **Dünne Säulen, oder Teile fehlen.** Siehe Schritt 5 oben.
 
 ## Weiter

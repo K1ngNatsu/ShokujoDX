@@ -68,12 +68,21 @@ pub fn show(ctx: &egui::Context, st: &mut AppState) {
     ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait));
     let alpha = (left / FADE).clamp(0.0, 1.0) as f32;
     let canvas = st.canvas_rect.unwrap_or(ctx.content_rect());
-    let at = egui::pos2(canvas.center().x, canvas.bottom() - 44.0);
+    // The lesson window is at the bottom of the canvas: the message goes to
+    // the top.
+    let (at, pivot) = if st.lesson.is_some() {
+        (egui::pos2(canvas.center().x, canvas.top() + 34.0), Align2::CENTER_TOP)
+    } else {
+        (
+            egui::pos2(canvas.center().x, canvas.bottom() - 44.0),
+            Align2::CENTER_BOTTOM,
+        )
+    };
     let width = (canvas.width() - 60.0).clamp(160.0, 560.0);
     egui::Area::new(id())
         .order(egui::Order::Foreground)
         .interactable(false)
-        .pivot(Align2::CENTER_BOTTOM)
+        .pivot(pivot)
         .fixed_pos(at)
         .show(ctx, |ui| {
             ui.set_opacity(alpha);

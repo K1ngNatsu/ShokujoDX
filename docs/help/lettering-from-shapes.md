@@ -14,8 +14,7 @@ strokes, and finds a sew order with few trims.
 
 ## Make lettering from shapes
 
-1. Import the logo (**File > Import Artwork**), or draw the letters as
-   fills.
+1. Import the logo (**Artwork > Import**), or draw the letters as fills.
 2. Select the fills, satin columns or vector shapes of the text. Do not
    select the other parts of the logo.
 3. Click **Lettering > Lettering from Shapes** (also in **Artwork >

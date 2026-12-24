@@ -322,7 +322,13 @@ impl SatinGeometry {
     /// and between two rungs at the same part of the length of each rail.
     fn pairs(&self, step: f64) -> Option<Vec<(Point, Point)>> {
         let line = |p: &Path| -> Option<Vec<Point>> {
-            let mut pts: Vec<Point> = p.flatten(0.05).into_iter().flat_map(|l| l.points).collect();
+            let mut pts: Vec<Point> = Vec::new();
+            for l in p.flatten(0.05) {
+                // A closed rail (a ring) goes back to its start.
+                let start = l.points.first().copied().filter(|_| l.closed);
+                pts.extend(l.points);
+                pts.extend(start);
+            }
             pts.dedup();
             (pts.len() >= 2).then_some(pts)
         };

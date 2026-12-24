@@ -1273,8 +1273,8 @@ pub(crate) fn picture_texture(ctx: &egui::Context, name: &str) -> Option<egui::T
 
 /// The card of a tutorial: its time, its level, its path, the tutorial
 /// before it (a link) and its lesson (`id` of the tutorial; `place`: the
-/// stage where its lesson stopped). Returns a link that was clicked.
-fn show_card(ui: &mut egui::Ui, id: &str, card: &Card, all: &[Topic], place: Option<usize>) -> Option<String> {
+/// stage where its lesson stopped, and if it can go on from there). Returns a link that was clicked.
+fn show_card(ui: &mut egui::Ui, id: &str, card: &Card, all: &[Topic], place: Option<(usize, bool)>) -> Option<String> {
     let mut link = None;
     egui::Frame::group(ui.style()).show(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
@@ -1303,8 +1303,9 @@ fn show_card(ui: &mut egui::Ui, id: &str, card: &Card, all: &[Topic], place: Opt
         if crate::steps::file(id).is_some() {
             ui.horizontal_wrapped(|ui| {
                 let tip = tr("Do this tutorial in the program: the lesson shows one step at a time, marks what to click and checks the design.");
-                if let Some(at) = place {
-                    if ui
+                if let Some((at, goes_on)) = place {
+                    if goes_on
+                        && ui
                         .button(crate::i18n::fill("Go On at Step {}", &[&at.saturating_add(1)]))
                         .on_hover_text(tip)
                         .clicked()
@@ -1331,7 +1332,7 @@ fn show_topic(
     all: &[Topic],
     find: Option<&str>,
     scrolled: &mut bool,
-    place: Option<usize>,
+    place: Option<(usize, bool)>,
 ) -> Option<String> {
     let mut link = None;
     let find = find.map(str::to_lowercase);
@@ -1467,8 +1468,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     }
     let mut open = true;
     let mut go: Option<(String, Option<String>)> = None;
+    // The stage where the lesson of the topic can go on, if its design is
+    // still there.
+    let at = st.settings.lessons.get(&st.help.current).copied().filter(|at| *at > 0);
+    let place = at.map(|at| (at, st.lesson_goes_on(&st.help.current, at)));
     let h = &mut st.help;
-    let places = &st.settings.lessons;
     crate::kit::Window::new(tr("Help"))
         .id(egui::Id::new("Help"))
         .open(&mut open)
@@ -1566,7 +1570,6 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                         }
                     }
                     None => {
-                        let place = places.get(&h.current).copied().filter(|at| *at > 0);
                         if let Some(topic) = h.topics.iter().find(|t| t.id == h.current)
                             && let Some(id) =
                                 show_topic(ui, topic, &h.topics, h.find.as_deref(), &mut h.scrolled, place)

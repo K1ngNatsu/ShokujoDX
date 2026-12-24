@@ -18,10 +18,10 @@ anillo de satén dorado.
 
 ## La máquina y sus agujas
 
-1. En la pestaña **Diseño**, seleccione **Tajima multi-needle** en la
+1. En la pestaña **Bastidor**, seleccione **Tajima multi-needle** en la
    lista **Máquina**. Si el bastidor del diseño no es para esta máquina,
    el programa toma el bastidor más pequeño de la máquina en el que cabe
-   el diseño. La línea de estado dice cuál.
+   el diseño. Un mensaje junto al lienzo dice cuál.
 2. Haga clic en **Bastidor > Máquina y bastidor > Agujas**. La ventana
    **Agujas** muestra la aguja de cada color en el orden de bordado.
 3. Ponga **Agujas de la máquina** en el número de agujas de su máquina,
@@ -51,7 +51,9 @@ hilos que están en las agujas donde puede.
 2. En **Añadir desde una carta**, seleccione **Madeira Polyneon** en la
    lista **Carta de hilos**.
 3. Escriba `1967` en el campo **nombre o código** y haga clic en
-   **Añadir** junto al hilo (Light Navy). Cada clic añade un cono.
+   **Añadir** junto al hilo (Light Navy). Cada clic añade un cono. Esta es
+   la lista real de sus hilos: si solo practica, quite estos hilos al
+   final.
 4. Añada `1804`, `1637` y `1624` de la misma manera (Blanc de Blanc, Warm
    Red y Gold).
 5. En **Hilos de este diseño**, cada hilo del diseño muestra el hilo más
@@ -88,6 +90,8 @@ Haga clic otra vez en **Producción > Pedidos > Existencias de hilo**. **Hilos
 que comprar para 120 piezas** compara el hilo que necesita el pedido con
 sus conos. Cada hilo de la lista muestra los conos que debe comprar.
 
+Cierre la ventana cuando termine.
+
 ![Los hilos que comprar](multi-needle-stock)
 
 ## La hoja de trabajo
@@ -96,12 +100,14 @@ Haga clic en **Producción > Imprimir > Vista previa de impresión**. La hoja
 de trabajo para el operario tiene el pedido, la aguja de cada color, los
 hilos que van en las agujas al principio y los hilos que comprar.
 
+Cierre la ventana cuando termine.
+
 ![La hoja de trabajo con las agujas](multi-needle-worksheet)
 
 ## Si no se ve bien
 
 - **La ventana Agujas pide una máquina.** Seleccione antes la máquina del
-  diseño en la pestaña **Diseño**.
+  diseño en la pestaña **Bastidor**.
 - **Usar hilos en existencias está atenuado.** Añada antes hilos a las
   existencias.
 - **Un hilo cambió a un color demasiado distinto.** Deshaga, añada a las

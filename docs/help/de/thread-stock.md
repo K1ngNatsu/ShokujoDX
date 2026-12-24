@@ -13,7 +13,7 @@ für einen Auftrag kaufen müssen.
 
 ## Ihre Garne hinzufügen
 
-- **Aus einer Farbkarte hinzufügen**: Wählen Sie eine Garnkarte, tippen
+- **Aus einer Garnkarte hinzufügen**: Wählen Sie eine Garnkarte, tippen
   Sie einen Namen oder Code ein und klicken Sie neben einem Garn auf
   **Hinzufügen**. Jeder Klick fügt eine Spule hinzu.
 - **CSV importieren**: eine Datei mit den Spalten `brand,code,name,color,spools,spool_m,min_spools`

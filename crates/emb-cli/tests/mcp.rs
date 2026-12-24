@@ -455,3 +455,69 @@ fn a_file_that_the_user_saved_is_not_written_over() {
     assert_ne!(std::fs::read_to_string(&file).unwrap(), theirs);
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// Each way to write a project keeps a file that is not of this session,
+/// or that the user saved since (the audit of 2026-12-23).
+#[test]
+fn a_session_writes_over_its_own_files_only() {
+    let dir = std::env::temp_dir().join(format!("emb-mcp-own-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let user_saves = |file: &Path| {
+        let mut text = std::fs::read_to_string(file).unwrap();
+        text.push('\n');
+        std::fs::write(file, &text).unwrap();
+        text
+    };
+    let refused = |c: &mut Client, tool: &str, args: Value, file: &Path, text: &str| {
+        let e = c.call(tool, args);
+        assert_eq!(e["isError"], true, "{tool}: {e}");
+        assert_eq!(std::fs::read_to_string(file).unwrap(), text, "{tool}");
+    };
+    let (a, b) = (dir.join("A.embproj"), dir.join("B.embproj"));
+    let (pa, pb) = (a.display().to_string(), b.display().to_string());
+
+    let mut c = Client::start();
+    c.ok("new_design", json!({"name": "Rose"}));
+    let shape = json!({"svg_path": "M0 0 H20 V20 H0 Z", "stitch": "fill"});
+    let made = c.call("add_shape", shape);
+    assert_eq!(made["isError"], false, "{made}");
+
+    // `show` of a design with no file: the user saves the file of it.
+    let shown = c.ok("show", json!({}));
+    let temp = PathBuf::from(shown["shown"].as_str().unwrap());
+    c.ok("show", json!({}));
+    let theirs = user_saves(&temp);
+    refused(&mut c, "show", json!({}), &temp, &theirs);
+    std::fs::remove_file(&temp).ok();
+
+    // A file that was there before the session.
+    std::fs::write(&a, "the work of the user").unwrap();
+    refused(&mut c, "save_design", json!({"path": pa}), &a, "the work of the user");
+    c.ok("save_design", json!({"path": pa, "overwrite": true}));
+
+    // Save to A, to B, and to A again, where the user saved it since.
+    c.ok("save_design", json!({"path": pb}));
+    c.ok("save_design", json!({"path": pa}));
+    c.ok("save_design", json!({"path": pb}));
+    let theirs = user_saves(&a);
+    refused(&mut c, "save_design", json!({"path": pa}), &a, &theirs);
+
+    // The same file with another way to write its path.
+    let theirs = user_saves(&b);
+    let other = dir.join(".").join("B.embproj").display().to_string();
+    refused(&mut c, "save_design", json!({"path": other}), &b, &theirs);
+    c.ok("save_design", json!({"overwrite": true}));
+
+    // Swatches write over no design.
+    let ids = c.ok("list_objects", json!({}));
+    let id = ids["objects"][0]["id"].clone();
+    let swatch = |path: &str| json!({"ids": [id], "setting": "spacing", "from": 0.3, "to": 0.5, "path": path});
+    let mine = std::fs::read_to_string(&b).unwrap();
+    refused(&mut c, "test_swatches", swatch(&pb), &b, &mine);
+    let theirs = std::fs::read_to_string(&a).unwrap();
+    refused(&mut c, "test_swatches", swatch(&pa), &a, &theirs);
+    let new = dir.join("S.embproj").display().to_string();
+    c.ok("test_swatches", swatch(&new));
+    c.ok("test_swatches", swatch(&new));
+    std::fs::remove_dir_all(&dir).ok();
+}

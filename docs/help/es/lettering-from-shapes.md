@@ -14,8 +14,8 @@ de los trazos y busca un orden de bordado con pocos cortes.
 
 ## Hacer letras desde formas
 
-1. Importe el logotipo (**Archivo > Importar arte**) o dibuje las letras
-   como rellenos.
+1. Importe el logotipo (**Arte > Importar**) o dibuje las letras como
+   rellenos.
 2. Seleccione los rellenos, las columnas de satén o las formas
    vectoriales del texto. No seleccione las otras partes del logotipo.
 3. Haga clic en **Letras > Letras desde formas** (también en **Arte >

@@ -23,7 +23,7 @@ con un bastidor de 130 × 180 mm. La máquina o el bastidor que elija en
 este panel se conservan también para el próximo inicio. Si elige una
 máquina y el bastidor del diseño no es para ella, el bastidor cambia al
 bastidor más pequeño de la máquina en el que cabe el diseño (un marco de
-gorras a un marco de gorras); la línea de estado dice cuál.
+gorras a un marco de gorras); un mensaje junto al lienzo dice cuál.
 
 Para encontrar una máquina, escriba una parte de su marca o de su nombre
 en el campo **Buscar** arriba de la lista, por ejemplo PE800 o Tajima.

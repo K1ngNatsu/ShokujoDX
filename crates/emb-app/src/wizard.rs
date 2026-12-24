@@ -213,6 +213,9 @@ struct Subject {
 /// change the settings as fields of the wizard.
 pub struct Wizard {
     pub step: Step,
+    /// The state of the design with the picture that Import put in it for
+    /// the wizard: Cancel takes the picture out again.
+    pub imported: Option<u64>,
     /// The backdrop picture data that the wizard started from.
     data: Arc<Vec<u8>>,
     /// Earlier states of `cut` (and of the cut-out), for Undo.
@@ -426,6 +429,7 @@ impl Wizard {
         let mm_per_px = b.width_mm / f64::from(source.width().max(1));
         let mut w = Wizard {
             step: Step::Picture,
+            imported: None,
             data: b.data.clone(),
             history: Vec::new(),
             subject: None,
@@ -2121,7 +2125,10 @@ fn show_window(ctx: &egui::Context, st: &mut AppState) {
         w.finish = false;
     }
     match done {
-        Done::Cancel => return,
+        Done::Cancel => {
+            take_back_picture(st, &w);
+            return;
+        }
         Done::Finish => {
             if st.finish_wizard(&mut w) > 0 {
                 return;
@@ -2131,6 +2138,16 @@ fn show_window(ctx: &egui::Context, st: &mut AppState) {
     }
     if open {
         st.wizard = Some(w);
+    } else {
+        take_back_picture(st, &w);
+    }
+}
+
+/// Cancel: the picture that Import put in the design for the wizard goes,
+/// if nothing changed since.
+fn take_back_picture(st: &mut AppState, w: &Wizard) {
+    if w.imported == Some(st.doc.state_id()) {
+        st.undo();
     }
 }
 
@@ -2377,7 +2394,7 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
             ui.checkbox(&mut w.trim, tr("Cut off clear edges"));
             ui.separator();
             ui.checkbox(&mut w.show_removed, tr("Show removed parts faintly"));
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 if ui.button(tr("Fit")).clicked() {
                     w.zoom = 1.0;
                     w.pan = Vec2::ZERO;

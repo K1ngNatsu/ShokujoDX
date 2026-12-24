@@ -27,7 +27,7 @@ wasserlösliches Deckvlies.
 
 1. Klicken Sie auf **Schrift > Personalisieren > Monogramm**.
 2. Tippen Sie die **Initialen**, zum Beispiel `JMK`.
-3. Klicken Sie auf die Vorlage **Stacked in an oval**. Sie legt den Stil,
+3. Klicken Sie auf die Vorlage **Gestapelt im Oval**. Sie legt den Stil,
    die Größe, den Rand und die Ornamente fest. Sie können jedes davon
    danach ändern.
 4. Klicken Sie auf **Zum Design hinzufügen**. Das Monogramm ist auf der
