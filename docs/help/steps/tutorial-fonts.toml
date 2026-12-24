@@ -42,10 +42,10 @@ close = "Fonts"
 [[step]]
 item = ["Make lettering in the size range", 1]
 command = "Lettering > Lettering > Lettering"
+expect = { window = "Lettering" }
 
 [[step]]
 click = [-35.0, 10.0]
-expect = { window = "Lettering" }
 
 [[step]]
 item = ["Make lettering in the size range", 2]

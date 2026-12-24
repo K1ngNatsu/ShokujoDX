@@ -2370,7 +2370,7 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
             ui.checkbox(&mut w.trim, tr("Cut off clear edges"));
             ui.separator();
             ui.checkbox(&mut w.show_removed, tr("Show removed parts faintly"));
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 if ui.button(tr("Fit")).clicked() {
                     w.zoom = 1.0;
                     w.pan = Vec2::ZERO;

@@ -599,6 +599,34 @@ fn a_list_in_a_folded_panel_opens_and_picks() {
     assert!(reader_nodes(&mut r).iter().all(|(l, _)| *l != other.1));
 }
 
+/// More than one folded panel: a command that opens a window closes the
+/// panel that is open, also if it is not the first one (the popup stayed
+/// over the Print Preview window).
+#[test]
+fn a_command_that_opens_a_window_closes_its_folded_panel() {
+    let mut r = Rib::new();
+    r.wide = false;
+    r.width = 390.0;
+    r.st.settings.ribbon_tab = RibbonTab::Edit;
+    r.frame(vec![]);
+    r.frame(vec![]);
+    let folded: Vec<Rect> = RECTS.with(|x| {
+        let caret = egui_phosphor::regular::CARET_DOWN;
+        x.borrow()
+            .iter()
+            .filter(|(l, _)| l.ends_with(caret))
+            .map(|(_, r)| *r)
+            .collect()
+    });
+    assert!(folded.len() > 1, "two panels are folded on a phone");
+    r.click_at(folded[1].center());
+    assert!(folded_popup(&r.ctx).is_some(), "the panel is open");
+    close_folded(&r.ctx);
+    r.frame(vec![]);
+    r.frame(vec![]);
+    assert!(folded_popup(&r.ctx).is_none(), "the panel closed");
+}
+
 /// The File menu (the owner's request of 2026-12-07): the recent designs
 /// when it opens, the commands of the group under the pointer, and a
 /// pointer that goes to the right over a group does not change the page.

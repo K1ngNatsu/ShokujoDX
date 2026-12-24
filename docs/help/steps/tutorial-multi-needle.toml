@@ -20,6 +20,7 @@ tab = "Hoop"
 # the Tajima that holds the crest.
 [[step]]
 choose = ["Machine", "Tajima multi-needle"]
+panel = "Machine and Hoop"
 expect = { hoop = "small_100x100" }
 
 [[step]]
@@ -141,7 +142,6 @@ picture = "multi-needle-stock"
 area = "windows"
 
 [[step]]
-test_only = true
 close = "Thread Stock"
 
 # The worksheet.
@@ -155,5 +155,4 @@ picture = "multi-needle-worksheet"
 area = "windows"
 
 [[step]]
-test_only = true
 close = "Print Preview"

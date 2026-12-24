@@ -57,25 +57,32 @@ expect = { window = "Quote" }
 [[step]]
 item = ["The prices", 2]
 set = ["Each 1000 stitches", "1.20"]
+part = "Prices"
 
 [[step]]
 set = ["Lowest price for each piece", "4"]
+part = "Prices"
 
 [[step]]
 set = ["Colors in the price", "3"]
+part = "Prices"
 
 [[step]]
 set = ["Each added color", "0.25"]
+part = "Prices"
 
 [[step]]
 set = ["Setup", "15"]
+part = "Prices"
 
 [[step]]
 set = ["Digitizing", "25"]
+part = "Prices"
 
 [[step]]
 item = ["The prices", 3]
 button = "Add a Quantity Price"
+part = "Prices"
 expect = { shows = "Remove the quantity price" }
 
 # The order.

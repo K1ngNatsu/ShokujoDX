@@ -19,7 +19,7 @@ und einen goldenen Satinring.
 
 ## Die Maschine und ihre Nadeln
 
-1. Wählen Sie auf dem Tab **Design** in der Liste **Maschine** den Eintrag
+1. Wählen Sie auf dem Tab **Rahmen** in der Liste **Maschine** den Eintrag
    **Tajima multi-needle**. Wenn der Rahmen des Designs nicht auf diese
    Maschine passt, nimmt das Programm den kleinsten Rahmen der Maschine,
    in den das Design passt. Die Statuszeile sagt, welchen.
@@ -91,6 +91,8 @@ Fäden für 120 Stück** vergleicht den Faden, den der Auftrag braucht, mit
 Ihren Spulen. Jeder Faden in der Liste zeigt die Spulen, die Sie kaufen
 müssen.
 
+Schließen Sie das Fenster, wenn Sie fertig sind.
+
 ![Die zu kaufenden Fäden](multi-needle-stock)
 
 ## Das Arbeitsblatt
@@ -99,12 +101,14 @@ Klicken Sie auf **Ausgabe > Drucken > Druckvorschau**. Das Arbeitsblatt für
 den Bediener hat den Auftrag, die Nadel jeder Farbe, die Fäden, die zu
 Beginn auf die Nadeln kommen, und die zu kaufenden Fäden.
 
+Schließen Sie das Fenster, wenn Sie fertig sind.
+
 ![Das Arbeitsblatt mit den Nadeln](multi-needle-worksheet)
 
 ## Wenn es nicht richtig aussieht
 
 - **Das Fenster Nadeln fragt nach einer Maschine.** Wählen Sie zuerst die
-  Maschine des Designs auf dem Tab **Design**.
+  Maschine des Designs auf dem Tab **Rahmen**.
 - **Fäden auf Lager verwenden ist grau.** Fügen Sie zuerst Fäden zum
   Lager hinzu.
 - **Ein Faden hat eine zu andere Farbe bekommen.** Machen Sie es

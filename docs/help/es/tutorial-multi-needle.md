@@ -18,7 +18,7 @@ anillo de satén dorado.
 
 ## La máquina y sus agujas
 
-1. En la pestaña **Diseño**, seleccione **Tajima multi-needle** en la
+1. En la pestaña **Bastidor**, seleccione **Tajima multi-needle** en la
    lista **Máquina**. Si el bastidor del diseño no es para esta máquina,
    el programa toma el bastidor más pequeño de la máquina en el que cabe
    el diseño. La línea de estado dice cuál.
@@ -88,6 +88,8 @@ Haga clic otra vez en **Producción > Pedidos > Existencias de hilo**. **Hilos
 que comprar para 120 piezas** compara el hilo que necesita el pedido con
 sus conos. Cada hilo de la lista muestra los conos que debe comprar.
 
+Cierre la ventana cuando termine.
+
 ![Los hilos que comprar](multi-needle-stock)
 
 ## La hoja de trabajo
@@ -96,12 +98,14 @@ Haga clic en **Producción > Imprimir > Vista previa de impresión**. La hoja
 de trabajo para el operario tiene el pedido, la aguja de cada color, los
 hilos que van en las agujas al principio y los hilos que comprar.
 
+Cierre la ventana cuando termine.
+
 ![La hoja de trabajo con las agujas](multi-needle-worksheet)
 
 ## Si no se ve bien
 
 - **La ventana Agujas pide una máquina.** Seleccione antes la máquina del
-  diseño en la pestaña **Diseño**.
+  diseño en la pestaña **Bastidor**.
 - **Usar hilos en existencias está atenuado.** Añada antes hilos a las
   existencias.
 - **Un hilo cambió a un color demasiado distinto.** Deshaga, añada a las

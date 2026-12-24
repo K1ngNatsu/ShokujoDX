@@ -100,6 +100,20 @@ struct Made {
     picture: Option<Picture>,
 }
 
+/// How the hand of the user is: the lessons must work for a new user who
+/// does not click exactly (ADR 0256).
+#[derive(Debug, Clone, Copy, Default)]
+struct Hand {
+    /// A click on the canvas is this far from its point (points on the
+    /// screen), each click in another direction.
+    off: f32,
+    /// The button stays down this number of frames, and the pointer moves
+    /// a little.
+    slow: usize,
+    /// The views that an earlier lesson turned on are on.
+    views_on: bool,
+}
+
 /// The whole program in one language, and the steps that it did.
 struct Runner {
     studio: Studio,
@@ -110,10 +124,17 @@ struct Runner {
     made: Vec<Made>,
     /// The places of the clicks and the starts of the drags of the step.
     clicked: Vec<Pos2>,
+    hand: Hand,
+    /// The size of the window.
+    size: Vec2,
 }
 
 impl Runner {
     fn new(lang: &str, paint: bool) -> Runner {
+        Runner::sized(lang, paint, SCREEN)
+    }
+
+    fn sized(lang: &str, paint: bool, size: Vec2) -> Runner {
         crate::i18n::set_language(lang);
         let mut st = base(lang);
         st.save_settings = false;
@@ -126,13 +147,15 @@ impl Runner {
             paint,
             made: Vec::new(),
             clicked: Vec::new(),
+            hand: Hand::default(),
+            size,
         };
         r.settle();
         r
     }
 
     fn frame(&mut self, events: Vec<Event>) {
-        let out = self.studio.input(&mut self.app, SCREEN, events);
+        let out = self.studio.input(&mut self.app, self.size, events);
         self.nodes = tree(&out);
     }
 
@@ -140,14 +163,16 @@ impl Runner {
     /// of the program is done (or a short time went by).
     fn settle(&mut self) {
         for i in 0..40 {
-            let out = self.studio.input(&mut self.app, SCREEN, Vec::new());
+            let out = self.studio.input(&mut self.app, self.size, Vec::new());
             self.nodes = tree(&out);
             let wait = out
                 .viewport_output
                 .get(&egui::ViewportId::ROOT)
                 .map_or(std::time::Duration::MAX, |v| v.repaint_delay);
             if i >= 3 {
-                if wait > std::time::Duration::from_millis(300) {
+                // (A lesson looks again all the time, so its frames do not end.)
+                let lesson = i >= 8 && self.app.state().lesson.is_some();
+                if lesson || wait > std::time::Duration::from_millis(300) {
                     break;
                 }
                 std::thread::sleep(std::time::Duration::from_millis(20));
@@ -168,7 +193,7 @@ impl Runner {
             && start.elapsed() < std::time::Duration::from_secs(120)
         {
             std::thread::sleep(std::time::Duration::from_millis(20));
-            let out = self.studio.input(&mut self.app, SCREEN, Vec::new());
+            let out = self.studio.input(&mut self.app, self.size, Vec::new());
             self.nodes = tree(&out);
         }
     }
@@ -203,8 +228,45 @@ impl Runner {
         self.settle();
     }
 
+    /// A click of the hand of the user on a point of the canvas: near the
+    /// point, slow, and the pointer moves while the button is down.
+    fn click_canvas(&mut self, at: Pos2, mods: Modifiers, button: PointerButton) {
+        let hand = self.hand;
+        if hand.off == 0.0 && hand.slow == 0 {
+            return self.click_with(at, mods, button);
+        }
+        let from = at + self.shake();
+        let ev = |pos, pressed| Event::PointerButton {
+            pos,
+            button,
+            pressed,
+            modifiers: mods,
+        };
+        self.frame(vec![Event::ModifiersChanged(mods), Event::PointerMoved(from)]);
+        self.frame(vec![ev(from, true)]);
+        for i in 0..hand.slow {
+            let to = from + Vec2::angled(i as f32) * 4.0;
+            self.frame(vec![Event::PointerMoved(to)]);
+        }
+        let to = if hand.slow > 0 {
+            from + Vec2::new(4.0, 0.0)
+        } else {
+            from
+        };
+        self.frame(vec![ev(to, false)]);
+        self.frame(vec![Event::ModifiersChanged(Modifiers::NONE)]);
+        self.settle();
+        self.clicked.push(at);
+    }
+
+    /// The error of the hand for the next click.
+    fn shake(&self) -> Vec2 {
+        Vec2::angled(self.clicked.len() as f32 * 2.4) * self.hand.off
+    }
+
     fn drag(&mut self, from: Pos2, to: Pos2, mods: Modifiers) {
         self.clicked.push(from);
+        let (from, to) = (from + self.shake(), to - self.shake());
         let (down, up) = (self.press(from, mods, true), self.press(to, mods, false));
         self.frame(vec![Event::ModifiersChanged(mods), Event::PointerMoved(from)]);
         self.frame(vec![down]);
@@ -416,7 +478,7 @@ impl Runner {
         }
         if let Some(p) = s.click {
             let at = self.point_at(p)?;
-            self.click_at(at, mods);
+            self.click_canvas(at, mods, PointerButton::Primary);
         }
         for c in &s.clicks {
             let (button, p) = match c.as_slice() {
@@ -425,7 +487,7 @@ impl Runner {
                 _ => return Err(format!("a click is [x, y] or [x, y, 1], not {c:?}")),
             };
             let at = self.point_at(p)?;
-            self.click_with(at, mods, button);
+            self.click_canvas(at, mods, button);
         }
         if let Some(k) = &s.key {
             let key = Key::from_name(k).ok_or_else(|| format!("no key \"{k}\""))?;
@@ -464,7 +526,7 @@ impl Runner {
         if let Some(title) = &s.close {
             let n = self.screen().close_button(tr(title))?;
             self.click_at(n.rect.center(), Modifiers::NONE);
-            if self.screen().in_window(tr(title)).is_some() {
+            if self.screen().title(tr(title)).is_some() {
                 return Err(format!("the window \"{title}\" does not close"));
             }
         }
@@ -535,12 +597,12 @@ impl Runner {
             }
             _ => return Err(format!("no area \"{area}\"")),
         };
-        let rect = rect.intersect(Rect::from_min_size(Pos2::ZERO, SCREEN));
+        let rect = rect.intersect(Rect::from_min_size(Pos2::ZERO, self.size));
         if rect.width() < 40.0 || rect.height() < 40.0 {
             return Err(format!("the picture \"{name}\" is too small: {rect:?}"));
         }
         let picture = self.paint.then(|| {
-            let shot = self.studio.shot(&mut self.app, SCREEN);
+            let shot = self.studio.shot(&mut self.app, self.size);
             fit_width(shot.picture.crop(rect))
         });
         self.made.push(Made {
@@ -559,11 +621,7 @@ impl Runner {
     /// The widgets of the last frame and the windows that show (not the
     /// lesson window and the Help window, as the lesson sees them).
     fn screen(&self) -> Screen {
-        Screen {
-            nodes: self.nodes.clone(),
-            windows: self.windows(),
-        }
-        .without(&self.studio.ctx, &crate::lesson::quiet_windows())
+        Screen::now(&self.studio.ctx, self.nodes.clone()).without(&self.studio.ctx, &crate::lesson::quiet_windows())
     }
 
     /// The items of the File menu (their texts, in the language of now):
@@ -715,19 +773,58 @@ impl Runner {
         Err("the lesson does not go on".into())
     }
 
+    /// The message of a lesson that stopped, with the picture of the window
+    /// in the folder `EMB_LESSON_SHOTS`.
+    fn stopped(&mut self, id: &str, e: String) -> String {
+        if let Ok(dir) = std::env::var("EMB_LESSON_SHOTS") {
+            let shot = self.studio.shot(&mut self.app, self.size);
+            shot.picture.save(&Path::new(&dir).join(format!("{id}.png"))).ok();
+        }
+        let s = self.screen();
+        let message = &self.app.state().message;
+        format!(
+            "{e}; the message {message:?}; the windows {:?} have {:?}",
+            s.windows,
+            s.window_names()
+        )
+    }
+
+    /// A mistake of a user, one of [`SLIPS`]: Esc, all is deleted, another
+    /// tab, or another tool.
+    fn slip(&mut self, kind: usize) {
+        let key = |key, modifiers| Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        match kind {
+            0 => {
+                for _ in 0..2 {
+                    self.frame(vec![key(Key::Escape, Modifiers::NONE)]);
+                }
+            }
+            1 => {
+                self.frame(vec![key(Key::A, Modifiers::COMMAND)]);
+                self.frame(vec![key(Key::Delete, Modifiers::NONE)]);
+            }
+            2 => self.app.state().open_tab(),
+            _ => self.app.state().set_tool(crate::draw::Tool::Ellipse),
+        }
+        self.frame(Vec::new());
+    }
+
     /// The widgets of the last frame with the lesson window.
     fn screen_all(&self) -> Screen {
-        Screen {
-            nodes: self.nodes.clone(),
-            windows: self.windows(),
-        }
+        Screen::now(&self.studio.ctx, self.nodes.clone())
     }
 }
 
 /// Does the steps of the tutorial `id` in `lang` with its lesson open: the
 /// lesson must mark the widget or the point that each step of the user
 /// clicks, see the step done after it, and come to its end.
-fn run_lesson(id: &str, text: &str, lang: &str) -> Result<(), String> {
+fn run_lesson(id: &str, text: &str, lang: &str, hand: Hand) -> Result<(), String> {
     let steps = crate::steps::parse(text).map_err(|e| format!("{id}: {e}"))?;
     // The place of each step in the lesson: its stage and its index there.
     let mut places = Vec::new();
@@ -742,7 +839,12 @@ fn run_lesson(id: &str, text: &str, lang: &str) -> Result<(), String> {
         j += 1;
     }
     let mut r = Runner::new(lang, false);
+    r.hand = hand;
+    // Thread Look of the lesson before is on.
+    r.app.state().show_thread_look = hand.views_on;
     r.app.state().start_lesson(id, 0);
+    // The user turns it on before its step.
+    r.app.state().show_thread_look = hand.views_on;
     if r.app.state().lesson.is_none() {
         return Err(format!("{id}: no lesson: {}", r.app.state().message));
     }
@@ -751,12 +853,23 @@ fn run_lesson(id: &str, text: &str, lang: &str) -> Result<(), String> {
         let err = |e: String| format!("{id} in {lang}, step {} (stage {}): {e}", i + 1, places[i].0 + 1);
         let (k, j) = places[i];
         let user = !s.test_only && s.acts();
+        // A step of the test for its pictures would turn the view off.
+        let look =
+            s.command.as_deref() == Some("View > Show > Thread Look") || s.button.as_deref() == Some("Thread Look");
+        if hand.views_on && s.test_only && look {
+            continue;
+        }
         // The mark of the lesson before the step (the step is marked).
         let mut mark = None;
         let mut marked = false;
         if user {
             r.lesson_to(k).map_err(err)?;
             let (at, _, _) = r.lesson().map_err(err)?;
+            // The lesson goes past a view that is on: a click would turn it
+            // off.
+            if hand.views_on && at > (k, j) {
+                continue;
+            }
             if needs_event(s) && at > (k, j) {
                 return Err(err(format!(
                     "the lesson went past the step before it was done ({at:?})"
@@ -816,6 +929,148 @@ fn run_lesson(id: &str, text: &str, lang: &str) -> Result<(), String> {
         .map_err(|e| format!("{id} in {lang}, at the end: {e}"))?;
     crate::i18n::set_language("en");
     Ok(())
+}
+
+/// A user who knows the way does the steps of the tutorial `id` and does not
+/// look at its lesson: the lesson comes along, and is at its end soon after.
+fn run_ahead(id: &str, text: &str) -> Result<(), String> {
+    let steps = crate::steps::parse(text).map_err(|e| format!("{id}: {e}"))?;
+    let mut r = Runner::new("en", false);
+    r.app.state().start_lesson(id, 0);
+    r.settle();
+    for (i, s) in steps.step.iter().enumerate() {
+        r.step(s).map_err(|e| format!("{id}, step {}: {e}", i + 1))?;
+        // The hand goes to the next place (the view can move to its marks).
+        for _ in 0..75 {
+            r.frame(Vec::new());
+        }
+        if s.check_only && !s.test_only {
+            let place = s.command.as_deref().unwrap_or_default();
+            let here: Vec<&str> = place.split(" > ").map(tr).collect();
+            let cmd = crate::steps::any_command_at(&here)?;
+            r.app.state().lesson.as_mut().ok_or("no lesson")?.ran(cmd);
+        }
+    }
+    r.lesson_to(usize::MAX).map_err(|e| {
+        format!(
+            "{id}, at the end: {e} ({})",
+            r.app.state().lesson.as_ref().map(|l| l.state()).unwrap_or_default()
+        )
+    })
+}
+
+/// The kinds of mistakes of [`Runner::slip`].
+const SLIPS: usize = 4;
+
+/// The size of the window on a phone held upright (the web version).
+const PHONE: Vec2 = Vec2::new(412.0, 820.0);
+
+/// The size of the window on a small laptop.
+const LAPTOP: Vec2 = Vec2::new(1280.0, 720.0);
+
+/// The lesson of the tutorial `id` does all its steps itself ("Do It for
+/// Me", ADR 0256) in a window of the size `size`, from the start to the end.
+///
+/// With `slips`, the user makes a mistake at the start of each step (the
+/// number says with which one it begins), and clicks "Put It Right" when the
+/// lesson says that something is not right.
+fn run_itself(id: &str, text: &str, lang: &str, size: Vec2, touch: bool, slips: Option<usize>) -> Result<(), String> {
+    let steps = crate::steps::parse(text).map_err(|e| format!("{id}: {e}"))?;
+    // The steps of the test that make what the user makes in a longer way
+    // (a font that takes a minute), by their place in the lesson.
+    let mut helpers = Vec::new();
+    let (mut k, mut j) = (0, 0);
+    for (i, s) in steps.step.iter().enumerate() {
+        if s.item.is_some() {
+            k += usize::from(i > 0);
+            j = 0;
+        }
+        if s.test_only && (s.open.is_some() || s.font_file.is_some() || id == "tutorial-own-font") {
+            helpers.push(((k, j), s.clone()));
+        }
+        j += 1;
+    }
+    let mut helpers = helpers.into_iter().peekable();
+    let mut r = Runner::sized(lang, false, size);
+    r.app.state().touch_seen = touch;
+    while let Some((_, s)) = helpers.next_if(|(p, _)| *p == (0, 0)) {
+        r.step(&s)?;
+    }
+    r.app.state().start_lesson(id, 0);
+    let mut last = ((0, 0), 0);
+    let start = std::time::Instant::now();
+    // The steps with a mistake already, and the clicks on Put It Right.
+    let mut slipped = std::collections::BTreeSet::new();
+    let mut mends = 0;
+    loop {
+        r.frame(Vec::new());
+        let st = r.app.state();
+        let Some(l) = &mut st.lesson else {
+            return Err(format!("{id}: the lesson stopped"));
+        };
+        let at = l.position();
+        let of = |e: &str, l: &crate::lesson::Lesson| {
+            format!("{id} in {lang}, stage {} step {}: {e} ({})", at.0 + 1, at.1, l.state())
+        };
+        if let Some(e) = l.failed() {
+            let e = format!("{} (put right {mends} times, slips {slipped:?})", of(&e, l));
+            if slips.is_some() && mends < 3 * slipped.len() {
+                let mut l = st.lesson.take().expect("a lesson");
+                let done = l.put_right(st);
+                st.lesson = Some(l);
+                if done {
+                    mends += 1;
+                    continue;
+                }
+            }
+            return Err(r.stopped(id, e));
+        }
+        if l.finished {
+            crate::i18n::set_language("en");
+            return Ok(());
+        }
+        last = if last.0 == at { (at, last.1 + 1) } else { (at, 0) };
+        if mends > 60 || (last.1 > 1500 || slips.is_some()) && start.elapsed() > std::time::Duration::from_secs(240) {
+            let e = format!("{} (put right {mends} times)", of("the lesson does not go on", l));
+            return Err(r.stopped(id, e));
+        }
+        if helpers.peek().is_some_and(|(p, _)| *p < at) {
+            let (_, s) = helpers.next().expect("a step");
+            r.step(&s)
+                .map_err(|e| format!("{id} in {lang}, a step of the test: {e}"))?;
+            continue;
+        }
+        if let Some(k) = slips
+            && last.1 == 20
+            && !l.waits_for_next()
+            && slipped.insert(at)
+        {
+            r.slip((k + slipped.len()) % SLIPS);
+            // The lesson sees what is wrong.
+            for _ in 0..130 {
+                r.frame(Vec::new());
+                if r.app.state().lesson.as_ref().is_none_or(|l| l.failed().is_some()) {
+                    break;
+                }
+            }
+            continue;
+        }
+        if slips.is_some() && last.1 <= 20 && !slipped.contains(&at) {
+            continue;
+        }
+        let l = r.app.state().lesson.as_mut().expect("a lesson");
+        if l.waits_for_next() {
+            l.next();
+        } else if let Some(cmd) = l.system_window() {
+            // The user closes the window of the system.
+            l.ran(cmd);
+        } else {
+            l.do_it();
+        }
+        if crate::lesson::is_busy(r.app.state()) {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
 }
 
 /// The bold places with " > " in a Markdown text (a place can go over two
@@ -909,10 +1164,44 @@ mod tests {
         };
         let errors: Vec<String> = langs
             .iter()
-            .filter_map(|lang| run_lesson(id, &text, lang).err())
+            .filter_map(|lang| run_lesson(id, &text, lang, Hand::default()).err())
             .collect();
         crate::i18n::set_language("en");
         assert!(errors.is_empty(), "{}", errors.join("\n"));
+    }
+
+    fn comes_along(id: &str) {
+        let (_, text) = step_files().into_iter().find(|(i, _)| i == id).expect("the steps");
+        run_ahead(id, &text).unwrap_or_else(|e| panic!("{e}"));
+    }
+
+    fn with_slips(id: &str) {
+        let (_, text) = step_files().into_iter().find(|(i, _)| i == id).expect("the steps");
+        // One kind of mistake first for each lesson; `EMB_LESSON_SLIPS=all`
+        // tries each lesson with all of them.
+        let kinds = if std::env::var("EMB_LESSON_SLIPS").is_ok_and(|v| v == "all") {
+            (0..SLIPS).collect()
+        } else {
+            vec![id.len() % SLIPS]
+        };
+        for k in kinds {
+            run_itself(id, &text, "en", LAPTOP, false, Some(k)).unwrap_or_else(|e| panic!("{e}"));
+        }
+    }
+
+    fn does_itself(id: &str, lang: &str, size: Vec2, touch: bool) {
+        let (_, text) = step_files().into_iter().find(|(i, _)| i == id).expect("the steps");
+        let e = run_itself(id, &text, lang, size, touch, None);
+        crate::i18n::set_language("en");
+        e.unwrap_or_else(|e| panic!("{e}"));
+    }
+
+    /// The lesson of the tutorial `id` with the hand of a new user.
+    fn lesson_with(id: &str, hand: Hand) {
+        let (_, text) = step_files().into_iter().find(|(i, _)| i == id).expect("the steps");
+        let e = run_lesson(id, &text, "en", hand);
+        crate::i18n::set_language("en");
+        e.unwrap_or_else(|e| panic!("{e}"));
     }
 
     /// The tests of each tutorial, one for each of them, so that they run
@@ -927,6 +1216,38 @@ mod tests {
             }
             mod each_lesson_follows_its_steps {
                 $(#[test] fn $name() { super::lesson_follows($id); })*
+            }
+            /// "Do It for Me" does each lesson from the start to the end, in
+            /// a small window (ADR 0256).
+            mod each_lesson_does_itself {
+                $(#[test] fn $name() { super::does_itself($id, "en", super::LAPTOP, false); })*
+            }
+            /// The same on a phone held upright, with the finger.
+            mod each_lesson_does_itself_on_a_phone {
+                $(#[test] fn $name() { super::does_itself($id, "en", super::PHONE, true); })*
+            }
+            /// A user who is faster than the lesson.
+            mod each_lesson_comes_along {
+                $(#[test] fn $name() { super::comes_along($id); })*
+            }
+            /// A user who makes a mistake at each step, and clicks Put It Right.
+            mod each_lesson_puts_it_right {
+                $(#[test] fn $name() { super::with_slips($id); })*
+            }
+            /// Clicks near the marks (ADR 0256).
+            mod clumsy_clicks {
+                use super::super::Hand;
+                $(#[test] fn $name() { super::lesson_with($id, Hand { off: 11.0, ..Default::default() }); })*
+            }
+            /// Slow clicks that move a little (ADR 0256).
+            mod clumsy_slow {
+                use super::super::Hand;
+                $(#[test] fn $name() { super::lesson_with($id, Hand { off: 5.0, slow: 70, ..Default::default() }); })*
+            }
+            /// A view that an earlier lesson turned on (ADR 0256).
+            mod clumsy_views {
+                use super::super::Hand;
+                $(#[test] fn $name() { super::lesson_with($id, Hand { views_on: true, ..Default::default() }); })*
             }
         };
     }
@@ -1023,6 +1344,7 @@ mod tests {
             ..Default::default()
         })
         .expect("open the part");
+        r.app.state().lesson_doc = Some((id.into(), r.app.state().doc_id));
         r.app.state().start_lesson(id, stage);
         r.settle();
         let (place, _, _) = r.lesson().expect("the lesson");
@@ -1055,6 +1377,21 @@ mod tests {
         }
         crate::i18n::set_language("en");
         assert!(errors.is_empty(), "{}", errors.join("\n"));
+    }
+
+    /// "On the **Hoop** tab" in a tutorial names a tab of the ribbon (or the
+    /// Library tab).
+    #[test]
+    fn the_tabs_in_the_tutorials_are_in_the_ribbon() {
+        crate::i18n::set_language("en");
+        for t in help::file_topics("en").iter().filter(|t| t.group == Group::Tutorials) {
+            let body = t.body.split_whitespace().collect::<Vec<_>>().join(" ");
+            for (i, _) in body.match_indices("** tab") {
+                let name = body[..i].rsplit("**").next().unwrap_or_default();
+                let known = name == "Library" || RibbonTab::ALL.iter().any(|r| r.label() == name);
+                assert!(known, "{}: no tab \"{name}\"", t.id);
+            }
+        }
     }
 
     /// The panels of each tab on a Mac (egui shows ⌘ and ⌥ there, from

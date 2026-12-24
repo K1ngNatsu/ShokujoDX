@@ -303,6 +303,9 @@ pub struct AppState {
     /// The lesson that shows: a tutorial that the user does in the program
     /// (P19 Part 2 Milestone 6, ADR 0177).
     pub lesson: Option<crate::lesson::Lesson>,
+    /// The tutorial of the last lesson and the id of its design (`doc_id`):
+    /// the lesson goes on in that tab (ADR 0256).
+    pub lesson_doc: Option<(String, u64)>,
     /// The ribbon command under the pointer (for F1).
     pub hover_cmd: Option<crate::ribbon::Cmd>,
     /// The start page shows as a tab; `focus_start` brings it to the front.
@@ -734,6 +737,8 @@ impl EmbApp {
         let (settings, mut unread) = crate::workspace::Settings::load_and_keep();
         state.settings_saved = settings.clone();
         state.settings = settings;
+        // The program was closed during a lesson.
+        state.end_lesson_ribbon();
         // The View options of the last session, and the user's machine and
         // hoop (v0.3 plan, Stage 2). The first start asks for the machine.
         state.apply_view_options(state.settings.view);
@@ -1075,6 +1080,7 @@ impl AppState {
             help: Default::default(),
             help_ask_pending: false,
             lesson: None,
+            lesson_doc: None,
             hover_cmd: None,
             show_start: false,
             focus_start: false,
@@ -1542,7 +1548,7 @@ impl AppState {
 
     /// A window that waits for an answer is open (save changes, a notice,
     /// Export, Import): it takes the keys.
-    fn asks(&self) -> bool {
+    pub(crate) fn asks(&self) -> bool {
         self.confirm.is_some() || self.notice.is_some() || self.export.is_some() || self.import_ask.is_some()
     }
 

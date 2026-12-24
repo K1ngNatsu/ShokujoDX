@@ -813,6 +813,10 @@ pub struct Settings {
     pub start_page: bool,
     /// Simple mode: fewer tools and larger buttons (P10 Milestone 5).
     pub simple_mode: bool,
+    /// A lesson turned simple mode off: it comes back after the lesson
+    /// (ADR 0256).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub simple_after_lesson: bool,
     /// The trims of DST and TAP files that the user set, by machine id.
     pub trims: std::collections::BTreeMap<String, crate::setup::TrimSettings>,
     /// The needles of each multi-needle machine and the threads on them,
@@ -900,6 +904,7 @@ impl Default for Settings {
             updates: Default::default(),
             start_page: true,
             simple_mode: false,
+            simple_after_lesson: false,
             trims: Default::default(),
             needles: Default::default(),
             my_stones: Vec::new(),
@@ -1292,6 +1297,14 @@ impl AppState {
     /// lines up with the points `drawn` (the points of the object being
     /// drawn) when it is near their X or Y.
     pub fn snap_hit(&self, map: &ViewMap, p: Point, drawn: &[Point]) -> SnapHit {
+        // The marks of a lesson are exact points (ADR 0256).
+        if let Some(at) = self.lesson.as_ref().and_then(|l| l.exact(p, 1.0 / map.view.scale())) {
+            return SnapHit {
+                at,
+                kind: None,
+                align: [None; 2],
+            };
+        }
         let s = &self.settings;
         let d = self.doc.design();
         let tol = f64::from(s.snap_px) / map.view.scale();

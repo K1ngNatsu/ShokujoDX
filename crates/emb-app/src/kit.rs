@@ -266,7 +266,9 @@ impl<'a> Window<'a> {
             ui.separator();
             let r = content(ui);
             if has_close {
-                let right = ui.min_rect().right();
+                // On a phone, contents that are wider than the screen do not
+                // take the × away with them.
+                let right = ui.min_rect().right().min(ui.ctx().content_rect().right() - 8.0);
                 close = close_button(ui, egui::pos2(right - TITLE_H / 2.0, at.center().y)).clicked();
             }
             r

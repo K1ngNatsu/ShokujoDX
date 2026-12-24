@@ -1297,7 +1297,8 @@ fn preview_window(ctx: &egui::Context, st: &mut AppState) {
         .default_size([620.0, 760.0])
         .fit_screen(ctx)
         .show(ctx, |ui| {
-            ui.horizontal(|ui| {
+            // A phone has no room for one row.
+            ui.horizontal_wrapped(|ui| {
                 crate::kit::choice(
                     ui,
                     &mut pv.approval,

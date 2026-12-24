@@ -246,6 +246,9 @@ fn handles(map: &ViewMap, b: BBox, touch: bool) -> Vec<(Handle, Pos2)> {
 
 /// Returns the handle under `pos`, if a selection exists.
 pub fn hit_handle(st: &AppState, map: &ViewMap, pos: Pos2) -> Option<Handle> {
+    if st.lesson.as_ref().is_some_and(|l| l.drags_box()) {
+        return None;
+    }
     let b = selection_box(st)?;
     // The nearest handle in reach: on a small box the reach of a finger
     // takes in more than one.

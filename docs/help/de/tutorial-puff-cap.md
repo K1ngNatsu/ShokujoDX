@@ -22,7 +22,7 @@ marineblaue Umrandung (eine Steppstichlinie) und die rote Schrift **CAP**
 
 ## Die Maschine, der Kappenrahmen und der Stoff
 
-1. Klicken Sie auf den Tab **Design**. Wählen Sie bei **Maschine** den
+1. Klicken Sie auf den Tab **Rahmen**. Wählen Sie bei **Maschine** den
    Eintrag **Tajima multi-needle** (oder Ihre Maschine).
 2. Wählen Sie bei **Rahmen** den Eintrag
    **Wide cap frame 360 x 75 (270 degree class)**.

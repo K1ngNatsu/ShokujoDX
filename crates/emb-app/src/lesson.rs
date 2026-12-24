@@ -24,10 +24,21 @@
 //! - Steps with `test_only` are for the tests: the lesson does not mark
 //!   them and does not wait for them.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use eframe::egui::{self, Align2, Color32, FontId, Key, PointerButton, Pos2, Rect, RichText, Stroke, Vec2};
 use emb_geom::Point;
 
+mod auto;
+mod eyes;
+mod mend;
+
+pub use eyes::Eyes;
+use eyes::{Aim, Guide, Input, Slip};
+use mend::{At, Place, Trouble};
+
 use crate::app::AppState;
+use crate::draw::Tool;
 use crate::help::{self, Block};
 use crate::i18n::{fill, tr};
 use crate::ribbon::{Cmd, MORE_KEY, button_rect};
@@ -46,91 +57,40 @@ pub fn quiet_windows() -> [egui::Id; 2] {
     [egui::Id::new(WINDOW), egui::Id::new("Help")]
 }
 
-/// A stage that the user did goes to the next stage after this time (s).
-const NEXT_AFTER: f64 = 0.8;
+/// A stage that the user did goes to the next stage after this time (s):
+/// the user sees that it is done.
+const NEXT_AFTER: f64 = 1.2;
 
-/// A press and a release nearer than this are a click (points).
-const CLICK_PX: f32 = 6.0;
+/// While the pointer is in the lesson window (the user reads), the stage
+/// waits up to this time (s).
+const READ_S: f64 = 4.0;
+
+/// A message about a click that was not right shows for this time (s).
+const NOTE_S: f64 = 8.0;
 
 /// The checks of the design of a step that is not done: at most this often
 /// (s); the lesson asks for a frame after this time.
 const CHECK_EVERY: f64 = 0.25;
 
+/// A click this near a mark (points) that came before the step is for it.
+const EARLY_PX: f32 = 30.0;
+
+/// The lesson looks this number of steps ahead for a step that the user
+/// did already.
+const LOOK_AHEAD: usize = 12;
+
+/// Marks on the canvas are at least this far from each other (points): the
+/// lesson makes the view larger if they are nearer.
+const MARKS_APART: f32 = 34.0;
+
+/// The windows have their sizes this time after the start of a step (s).
+const SETTLE_S: f64 = 0.4;
+
+/// The width of the lesson window.
+const WINDOW_W: f32 = 360.0;
+
 /// The color of the marks.
 const MARK: Color32 = Color32::from_rgb(255, 136, 0);
-
-/// What a user did, as the program saw it before it took it.
-#[derive(Debug, Clone)]
-enum Input {
-    Press(Pos2, PointerButton),
-    Release(Pos2, PointerButton),
-    Key(Key),
-    /// Typed or pasted text.
-    Text(String),
-}
-
-/// The eyes of the lessons: an egui plugin that keeps the widgets of the
-/// screen reader tree of the last frame, and the clicks and keys of the
-/// user before the program takes them.
-#[derive(Default)]
-pub struct Eyes {
-    /// A lesson shows.
-    on: bool,
-    nodes: Vec<Node>,
-    input: Vec<Input>,
-    /// A screen reader tree came while no lesson showed (a screen reader
-    /// uses it): the tree stays on after the lesson. The eyes look from the
-    /// first frame of the program, so they see a screen reader that was on
-    /// before the first lesson.
-    tree_before: bool,
-    /// The trees to leave out: the tree of the frame in which a lesson
-    /// stops is the tree of the lesson (the audit of 2026-11-26: it made
-    /// `tree_before` true, and the tree stayed on after each later lesson).
-    skip: u8,
-}
-
-impl egui::plugin::Plugin for Eyes {
-    fn debug_name(&self) -> &'static str {
-        "lesson eyes"
-    }
-
-    fn input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
-        if !self.on {
-            return;
-        }
-        for e in &input.events {
-            match e {
-                egui::Event::PointerButton {
-                    pos, button, pressed, ..
-                } => self.input.push(if *pressed {
-                    Input::Press(*pos, *button)
-                } else {
-                    Input::Release(*pos, *button)
-                }),
-                egui::Event::Key {
-                    key,
-                    pressed: true,
-                    repeat: false,
-                    ..
-                } => self.input.push(Input::Key(*key)),
-                egui::Event::Text(t) | egui::Event::Paste(t) => self.input.push(Input::Text(t.clone())),
-                _ => {}
-            }
-        }
-    }
-
-    fn output_hook(&mut self, _ctx: &egui::Context, output: &mut egui::FullOutput) {
-        if let Some(update) = &output.platform_output.accesskit_update {
-            if self.on {
-                self.nodes = steps::nodes_of(update);
-            } else if self.skip > 0 {
-                self.skip -= 1;
-            } else {
-                self.tree_before = true;
-            }
-        }
-    }
-}
 
 /// One stage of a lesson: an item of the topic and its steps.
 #[derive(Debug, Clone)]
@@ -170,23 +130,35 @@ struct Texts {
     next: Vec<String>,
 }
 
-/// What the user did since the step that is marked started.
+/// What the user did since the step that is marked started (and a short
+/// time before it: a quick user pushes Enter before the lesson goes on).
 #[derive(Debug, Clone, Default)]
 struct Seen {
-    /// A click in the mark of the step.
-    hit: bool,
-    /// Clicks on the canvas (not in a window).
+    /// Clicks on the canvas that the program took as they were.
     canvas_clicks: usize,
-    /// Drags that started on the canvas.
+    /// Clicks on the marks of the canvas.
+    on_marks: usize,
+    /// Drags from mark to mark.
     drags: usize,
-    keys: Vec<Key>,
+    /// All the drags on the canvas.
+    any_drags: usize,
+    /// The time of the last click or drag on the canvas.
+    touched: f64,
+    /// The keys, with their time.
+    keys: Vec<(Key, f64)>,
     /// The text that the user typed or pasted.
     typed: String,
-    /// Commands that ran.
-    ran: Vec<Cmd>,
+    /// Commands that ran, with their time.
+    ran: Vec<(Cmd, f64)>,
     /// Start designs that opened.
     opened: Vec<String>,
 }
+
+/// A key or a click on the canvas counts for the next step for this time (s).
+const EARLY_S: f64 = 1.5;
+
+/// The same for a command.
+const EARLY_COMMAND_S: f64 = 6.0;
 
 /// What the lesson marks on the screen for a step.
 #[derive(Debug, Clone, PartialEq)]
@@ -213,17 +185,23 @@ pub struct Lesson {
     /// The step of the stage that is marked (the steps before it are done).
     step: usize,
     seen: Seen,
+    /// The time of the last frame.
+    now: f64,
+    /// Steps whose marked button the user clicked, also before the lesson
+    /// came to them.
+    hits: std::collections::BTreeSet<At>,
     /// The mark of the last frame (a click in it does the step).
     mark: Option<Mark>,
     /// The marked widget is off (a step before it is not done).
     mark_off: bool,
-    /// The press of a click or a drag that goes on.
-    press: Option<(Pos2, PointerButton)>,
-    /// The windows of the last frame: a click there is not on the canvas
-    /// (a menu that the click opens is not there yet).
-    windows: Vec<Rect>,
+    /// The mark is the search field of a long list.
+    search: bool,
+    /// A list or a menu is open.
+    list_open: bool,
     /// The time when the stage was done (it goes on after [`NEXT_AFTER`]).
     done_at: Option<f64>,
+    /// When the stage was done (`done_at` can wait for a user who reads).
+    done_from: f64,
     /// The checks of the marked step that do not agree, and their time.
     misses: Vec<Miss>,
     checked_at: f64,
@@ -236,6 +214,58 @@ pub struct Lesson {
     /// design does its steps already, it does not go on by itself (Next
     /// goes on), until a step waits for the user.
     held: bool,
+    /// The step that [`Lesson::arrive`] saw last.
+    arrived: Option<At>,
+    /// The program at the start of each step that the user came to.
+    places: BTreeMap<At, Place>,
+    /// The steps ahead whose checks agreed when the marked step started.
+    agreed: std::collections::BTreeSet<At>,
+    /// What is not right for the step, and since when.
+    trouble: Option<Trouble>,
+    trouble_from: Option<(Trouble, f64)>,
+    /// A message about the last click, and its time.
+    note: Option<(String, f64)>,
+    /// The step that the lesson does for the user.
+    auto: Option<auto::Auto>,
+    /// The points of the shape in work, in the last frame.
+    drawn: usize,
+    /// The widgets of the last frame.
+    last_screen: Option<Screen>,
+    /// The tab where the step before was done (`AppState::doc_id`).
+    doc: Option<u64>,
+    /// Another tab is in front, and the marked step did not start yet.
+    away: bool,
+    /// The program was put back: the lesson looks at it after this number of
+    /// frames.
+    settle: u32,
+    /// The step before was checked: the design is right at the next one.
+    checked: bool,
+    /// The steps that started with a checked design.
+    right_at: BTreeSet<At>,
+    /// The steps where "Put It Right" was clicked, and how many times.
+    mended: BTreeMap<At, usize>,
+    /// The window that had the marked widget first in this step.
+    step_window: Option<egui::LayerId>,
+    /// That window is closed.
+    window_closed: bool,
+    /// The name of the button of a touch screen for the key of the step.
+    key_button: Option<String>,
+    /// The marked widget is scrolled away.
+    mark_away: bool,
+    /// A window is over the marked widget of the main window.
+    mark_covered: bool,
+    /// The window that has the marked widget.
+    mark_window: Option<egui::LayerId>,
+    /// The step for which the lesson window came to the front.
+    raised: Option<At>,
+    /// The step whose marks are in the view already, and since when.
+    viewed: Option<(At, f64)>,
+    /// The field that had the keyboard last.
+    last_field: Option<u64>,
+    /// The widget that the lesson scrolled to last, and when.
+    scrolled: Option<(u64, f64)>,
+    /// The place of the lesson window (it goes away from the mark).
+    home: Home,
 }
 
 impl Lesson {
@@ -263,17 +293,46 @@ impl Lesson {
             stages,
             step: 0,
             seen: Seen::default(),
+            now: 0.0,
+            hits: Default::default(),
             mark: None,
             mark_off: false,
-            press: None,
-            windows: Vec::new(),
+            search: false,
+            list_open: false,
             done_at: None,
+            done_from: 0.0,
             misses: Vec::new(),
             checked_at: f64::NEG_INFINITY,
             texts: Texts::default(),
             finished: false,
             stopped: false,
             held: at > 0,
+            arrived: None,
+            places: Default::default(),
+            agreed: Default::default(),
+            trouble: None,
+            trouble_from: None,
+            note: None,
+            auto: None,
+            drawn: 0,
+            last_screen: None,
+            doc: None,
+            away: false,
+            settle: 0,
+            checked: false,
+            right_at: BTreeSet::new(),
+            mended: BTreeMap::new(),
+            step_window: None,
+            window_closed: false,
+            key_button: None,
+            mark_away: false,
+            mark_covered: false,
+            mark_window: None,
+            raised: None,
+            viewed: None,
+            last_field: None,
+            scrolled: None,
+            home: Home::FIRST,
         };
         lesson.texts = lesson.make_texts("en")?;
         Ok(lesson)
@@ -281,12 +340,19 @@ impl Lesson {
 
     /// A command ran (`AppState::run`).
     pub fn ran(&mut self, cmd: Cmd) {
-        self.seen.ran.push(cmd);
+        self.seen.ran.push((cmd, self.now));
     }
 
     /// A start design opened (`AppState::open_sample`).
     pub fn opened(&mut self, name: &str) {
         self.seen.opened.push(name.to_string());
+    }
+
+    /// A stage before `at` opens or makes the design of the lesson.
+    fn opens_before(&self, at: usize) -> bool {
+        self.stages[..at.min(self.stages.len())]
+            .iter()
+            .any(|s| s.steps.iter().any(|s| s.open.is_some() || s.acts()))
     }
 
     /// Goes to the stage `at` (the end: the lesson is finished).
@@ -295,11 +361,18 @@ impl Lesson {
         self.at = at.min(self.stages.len().saturating_sub(1));
         self.step = 0;
         self.seen = Seen::default();
+        self.hits.clear();
         self.mark = None;
         self.done_at = None;
         self.misses.clear();
         self.checked_at = f64::NEG_INFINITY;
         self.held = false;
+        self.arrived = None;
+        self.trouble = None;
+        self.trouble_from = None;
+        self.note = None;
+        self.auto = None;
+        self.viewed = None;
     }
 
     /// The texts of the stages in the language `lang`: the items of the
@@ -402,45 +475,193 @@ impl Lesson {
         self.stage().steps.get(self.step)
     }
 
-    /// Takes the clicks and keys of the frame: a click in the mark of the
-    /// last frame does the step of the mark.
-    fn take_input(&mut self, input: Vec<Input>, canvas: Option<Rect>) {
-        let windows = std::mem::take(&mut self.windows);
-        let on_canvas = |p: Pos2| canvas.is_some_and(|c| c.contains(p)) && !windows.iter().any(|w| w.contains(p));
+    /// The steps from the marked one on, in this stage and in the next one.
+    fn ahead(&self) -> Vec<At> {
+        let (at, step) = self.here();
+        let here = (step..self.stages[at].steps.len()).map(|j| (at, j));
+        // The next stage, and the stages to read before it.
+        let last = (at + 1..self.stages.len()).find(|k| self.stages[*k].acts());
+        let next = (at + 1..self.stages.len()).take_while(|k| last.is_some_and(|l| *k <= l));
+        here.chain(next.flat_map(|k| (0..self.stages[k].steps.len()).map(move |j| (k, j))))
+            .filter(|(k, j)| !self.stages[*k].steps[*j].test_only)
+            .take(LOOK_AHEAD)
+            .collect()
+    }
+
+    /// The marked step and the steps after it, whatever their stage.
+    fn later(&self) -> Vec<At> {
+        let (at, step) = self.here();
+        (at..self.stages.len())
+            .flat_map(|k| (0..self.stages[k].steps.len()).map(move |j| (k, j)))
+            .filter(|(k, j)| (*k, *j) >= (at, step) && !self.stages[*k].steps[*j].test_only)
+            .take(LOOK_AHEAD)
+            .collect()
+    }
+
+    fn step_at(&self, (k, j): At) -> &Step {
+        &self.stages[k].steps[j]
+    }
+
+    /// Takes the clicks and keys of the frame.
+    fn take_input(&mut self, input: Vec<Input>, st: &AppState, screen: &Screen) {
         for i in input {
             match i {
-                Input::Press(p, b) => self.press = Some((p, b)),
-                Input::Release(p, b) => {
-                    let Some((from, pb)) = self.press.take() else { continue };
-                    if pb != b {
-                        continue;
-                    }
-                    if from.distance(p) < CLICK_PX {
-                        if let Some(Mark::Widget(r, true)) = &self.mark
-                            && !self.mark_off
-                            && r.expand(2.0).contains(p)
-                        {
-                            self.seen.hit = true;
+                Input::Click(p, layer) => {
+                    // A window or a menu over the widget takes its click.
+                    let on = |r: Rect| {
+                        let front = layer.filter(|l| l.order >= egui::Order::Middle);
+                        let node = screen.nodes.iter().find(|n| n.rect == r);
+                        front.is_none_or(|l| node.is_none_or(|n| n.parents.contains(&l.id.value())))
+                    };
+                    // The step whose button is there: the marked one, or one
+                    // that the lesson did not come to yet.
+                    // (of the next stage too).
+                    let here = self.here();
+                    let hit = self.ahead().into_iter().find(|a| {
+                        let s = self.step_at(*a);
+                        if *a == here {
+                            !self.mark_off
+                                && matches!(self.mark, Some(Mark::Widget(r, true)) if r.expand(2.0).contains(p) && on(r))
+                        } else {
+                            s.button.is_some()
+                                && !self.hits.contains(a)
+                                && matches!(self.mark_of(s, st, screen), Some(Mark::Widget(r, true)) if r.contains(p) && on(r))
                         }
-                        if on_canvas(p) {
-                            self.seen.canvas_clicks += 1;
-                        }
-                    } else if on_canvas(from) {
-                        self.seen.drags += 1;
+                    });
+                    self.hits.extend(hit);
+                    if st.canvas_rect.is_some_and(|c| c.contains(p)) && !screen.covers(p) {
+                        self.seen.canvas_clicks += 1;
+                        self.seen.touched = self.now;
                     }
                 }
-                Input::Key(k) => self.seen.keys.push(k),
+                Input::Drag(p, layer) => {
+                    let canvas = st.canvas_rect.is_some_and(|c| c.contains(p));
+                    if canvas && layer.is_none_or(|l| l.order == egui::Order::Background) {
+                        self.seen.any_drags += 1;
+                        self.seen.touched = self.now;
+                    }
+                }
+                Input::OnMark => {
+                    self.seen.on_marks += 1;
+                    self.note = None;
+                }
+                Input::Dragged => {
+                    self.seen.drags += 1;
+                    self.note = None;
+                }
+                Input::Missed(_, slip) => self.note = Some((self.slip_text(slip), self.now)),
+                Input::Key(k) => self.seen.keys.push((k, self.now)),
                 Input::Text(t) => self.seen.typed.push_str(&t),
             }
         }
     }
 
+    /// Why a click on the canvas was not right.
+    fn slip_text(&self, slip: Slip) -> String {
+        match slip {
+            Slip::Far => match &self.mark {
+                Some(Mark::Points(p, done)) if p.len() > 1 => fill(
+                    "That click was not at mark {}. Click in the bright ring.",
+                    &[&(done + 1)],
+                ),
+                _ => tr("That click was not at the mark. Click in the bright ring.").to_string(),
+            },
+            Slip::Button { right: true } => {
+                tr("This mark is a curve point: click it with the right mouse button.").to_string()
+            }
+            Slip::Button { right: false } => {
+                tr("This mark is a corner: click it with the left mouse button.").to_string()
+            }
+            Slip::DragStart => tr("Start the drag in one of the two rings.").to_string(),
+            Slip::DragEnd => {
+                tr("The drag did not end at the other ring, so nothing changed. Drag again, from ring to ring.")
+                    .to_string()
+            }
+            Slip::NoDrag => {
+                tr("Hold the mouse button down, move to the other ring, then let the button go.").to_string()
+            }
+        }
+    }
+
+    /// A click on the canvas that is not at the mark is wrong (a drawing
+    /// tool would put a point there). With the Select tool, each place on
+    /// the object is good.
+    fn strict(st: &AppState) -> bool {
+        st.sketch.is_some() || (st.tool != Tool::Select && !st.hoopings_ui.mode)
+    }
+
+    /// The points of the shape in work (of a draw tool or of the sketch).
+    fn drawn_now(st: &AppState) -> usize {
+        st.sketch.as_ref().map_or(st.draw.points.len(), |s| s.clicks.len())
+    }
+
+    /// The points of the marked step that a quick user clicked before the
+    /// step started.
+    fn early_points(&self, st: &AppState) -> usize {
+        let Some(s) = self.current() else { return 0 };
+        if let Some(sketch) = &st.sketch {
+            return if sketch.clicks.len() <= s.clicks.len() {
+                sketch.clicks.len()
+            } else {
+                0
+            };
+        }
+        let near = 4.0_f64.max(f64::from(EARLY_PX) / st.view.scale());
+        let done = st
+            .draw
+            .points
+            .iter()
+            .zip(&s.clicks)
+            .take_while(|((p, _), c)| c.len() > 1 && p.distance(Point::new(c[0], c[1])) <= near)
+            .count();
+        // All the points of the shape are of this step.
+        if done == st.draw.points.len() { done } else { 0 }
+    }
+
+    /// Points that the user took away (Backspace, Esc) are to click again.
+    fn follow_points(&mut self, st: &AppState) {
+        let n = Self::drawn_now(st);
+        let many = self.current().is_some_and(|s| s.clicks.len() > 1);
+        if many && n < self.drawn && self.seen.on_marks > 0 {
+            let start = self.place().map_or(0, Place::points);
+            let left = n.saturating_sub(start);
+            let all = self.current().map_or(0, |s| s.clicks.len());
+            if self.seen.on_marks < all {
+                self.seen.on_marks = left.min(self.seen.on_marks);
+            }
+        }
+        self.drawn = n;
+    }
+
+    /// The field for the text of the step `s`: the field that the step (or
+    /// the step before it) names, else the one with the keyboard.
+    fn type_field(&self, s: &Step, st: &AppState, screen: &Screen) -> Option<Node> {
+        let named = s.field.as_ref().or_else(|| {
+            let j = self.step.checked_sub(1)?;
+            self.stage().steps.get(j)?.field.as_ref()
+        });
+        if let Some(hint) = named {
+            return screen.text_field(tr(hint)).ok();
+        }
+        // The value of a sketch dimension has no field.
+        if st.sketch.is_some() {
+            return None;
+        }
+        let id = self.last_field?;
+        screen
+            .nodes
+            .iter()
+            .find(|n| n.id == id && steps::TEXT_FIELDS.contains(&n.role))
+            .cloned()
+    }
+
     /// The user did the step `s` (the checks of its `expect` aside).
-    fn did(&self, s: &Step, st: &AppState, screen: &Screen) -> bool {
+    fn did(&self, s: &Step, st: &mut AppState, screen: &Screen) -> bool {
         if s.test_only {
             return true;
         }
         let seen = &self.seen;
+        let hit = self.hits.contains(&self.here());
         let mut done = true;
         if let Some(name) = &s.open {
             done &= seen.opened.iter().any(|o| o == name);
@@ -451,29 +672,36 @@ impl Lesson {
         if let Some(place) = &s.command {
             let here: Vec<&str> = place.split(" > ").map(tr).collect();
             done &= match steps::any_command_at(&here) {
-                Ok(cmd) => seen.ran.contains(&cmd) || seen.hit,
-                Err(_) => seen.hit,
+                // A window that asks something stops the click on the button.
+                Ok(cmd) => seen.ran.iter().any(|(c, _)| *c == cmd) || (hit && !st.asks()),
+                Err(_) => hit,
             };
         }
         if let Some(name) = &s.thread {
             let d = st.doc.design();
             let now = st.current_thread.and_then(|id| d.thread(id)).map(|t| t.name.as_str());
-            done &= now == Some(name.as_str()) || seen.hit;
+            done &= now == Some(name.as_str()) || hit;
         }
         if s.drag.is_some() {
-            done &= seen.drags > 0;
+            // A drag near the marks of a quick user, or in the user's own way:
+            // what it makes counts.
+            let own = seen.any_drags > 0
+                && s.expect
+                    .as_ref()
+                    .is_some_and(|e| e.misses(st, screen, false).is_empty());
+            done &= seen.drags > 0 || own;
         }
-        if s.click.is_some() {
-            done &= seen.canvas_clicks > 0;
+        if let Some(p) = s.click {
+            done &= seen.on_marks > 0 || (seen.canvas_clicks > 0 && Self::selects(st, p));
         }
         if !s.clicks.is_empty() {
-            done &= seen.canvas_clicks >= s.clicks.len();
+            done &= seen.on_marks >= s.clicks.len();
         }
         if let Some(k) = &s.key {
-            done &= Key::from_name(k).is_some_and(|k| seen.keys.contains(&k));
+            done &= Key::from_name(k).is_some_and(|k| seen.keys.iter().any(|(s, _)| *s == k)) || self.key_result(k, st);
         }
-        if s.button.is_some() || s.field.is_some() {
-            done &= seen.hit;
+        if s.button.is_some() || (s.field.is_some() && s.text.is_none()) {
+            done &= hit;
         }
         // Done when the part is open, also if it was open before the step.
         if let Some(title) = &s.unfold {
@@ -482,26 +710,25 @@ impl Lesson {
         if let Some(text) = &s.text {
             // In a field, or typed where no field shows it (the value of a
             // sketch dimension).
-            let want = words(text);
-            done &= words(&seen.typed).contains(&want)
-                || screen
-                    .nodes
-                    .iter()
-                    .any(|n| steps::TEXT_FIELDS.contains(&n.role) && words(&n.value).contains(&want));
+            done &= match self.type_field(s, st, screen) {
+                Some(n) => same_words(&n.value, text),
+                None => {
+                    words(&seen.typed).contains(&words(text))
+                        || screen
+                            .nodes
+                            .iter()
+                            .any(|n| steps::TEXT_FIELDS.contains(&n.role) && same_words(&n.value, text))
+                }
+            };
         }
         if let Some([label, value]) = &s.set {
-            let roles = [
-                egui::accesskit::Role::SpinButton,
-                egui::accesskit::Role::TextInput,
-                egui::accesskit::Role::MultilineTextInput,
-            ];
-            done &= screen.after_label(tr(label), &roles).is_ok_and(|n| {
+            done &= screen.after_label(tr(label), &VALUE_FIELDS).is_ok_and(|n| {
                 // A number, or a length with its unit ("20 mm"): the field
                 // has the value in mm in each unit of the program.
                 let number = crate::workspace::parse_length(value, crate::workspace::Units::Mm);
                 match (n.number, number) {
                     (Some(a), Some(b)) => (a - b).abs() <= 1e-3 * b.abs().max(1.0),
-                    _ => n.value.trim() == value.trim(),
+                    _ => same_words(&n.value, value),
                 }
             });
         }
@@ -509,7 +736,7 @@ impl Lesson {
             // The list shows the item, or the user clicked the item in the
             // open list (a list can show a short name of its items).
             let item = tr(item);
-            done &= seen.hit
+            done &= hit
                 || screen
                     .after_label(tr(label), &[egui::accesskit::Role::ComboBox])
                     .is_ok_and(|n| {
@@ -520,13 +747,114 @@ impl Lesson {
                     });
         }
         if let Some(title) = &s.close {
-            done &= screen.in_window(tr(title)).is_none();
+            done &= screen.title(tr(title)).is_none();
         }
         done
     }
 
-    /// The mark of the step `s` on the screen of now.
-    fn mark_of(s: &Step, st: &AppState, screen: &Screen) -> Option<Mark> {
+    /// The object at the point `p` (mm, in the design) is selected.
+    fn selects(st: &AppState, p: [f64; 2]) -> bool {
+        let at = st.doc.design().rotation_transform().apply(Point::new(p[0], p[1]));
+        crate::canvas::pick(st, at).is_some_and(|id| st.selection.contains(id))
+    }
+
+    /// What the key of the step makes is there with no key: a touch screen
+    /// has buttons for Enter and Esc, and a user can choose the Select tool
+    /// in place of Esc.
+    fn key_result(&self, key: &str, st: &AppState) -> bool {
+        let Some(place) = self.place() else { return false };
+        match key {
+            "Enter" => place.points() > 0 && st.sketch.is_none() && place.drawn_on(st),
+            "Escape" => {
+                place.tool != Tool::Select
+                    && st.tool == Tool::Select
+                    && st.draw.points.is_empty()
+                    && st.draw.stages.is_empty()
+            }
+            _ => false,
+        }
+    }
+
+    /// The checks of the step `at` say that its work is there.
+    fn agrees(&self, at: At, st: &mut AppState, screen: &Screen) -> bool {
+        let s = self.step_at(at).clone();
+        s.expect
+            .as_ref()
+            .is_some_and(|e| e.misses(st, screen, false).is_empty())
+    }
+
+    /// The user did the work of the step `at` in some way: its checks agree
+    /// now, and they did not when the marked step started.
+    fn has_result(&self, at: At, st: &mut AppState, screen: &Screen) -> bool {
+        let s = self.step_at(at);
+        s.acts()
+            && !s.test_only
+            // Only the start design itself has all that the lesson needs.
+            && s.open.is_none()
+            // A click has its place: only the click itself does the step.
+            && s.click.is_none()
+            && s.clicks.is_empty()
+            && s.expect.as_ref().is_some_and(steps::Expect::says_much)
+            && !self.agreed.contains(&at)
+            && self.agrees(at, st, screen)
+    }
+
+    /// A step after the marked one that the user did already.
+    fn done_ahead(&self, st: &mut AppState, screen: &Screen) -> Option<At> {
+        let ahead = self.ahead();
+        // The result of a later step is there.
+        if let Some(at) = self.later().iter().skip(1).find(|a| self.has_result(**a, st, screen)) {
+            return Some(*at);
+        }
+        // A later button, over steps that only help to find it (a search).
+        let helps = |a: &At| {
+            let s = self.step_at(*a);
+            s.field.is_some() || s.text.is_some() || s.unfold.is_some() || s.tab.is_some()
+        };
+        let next = *ahead.iter().find(|a| !helps(a))?;
+        (next.0 == self.at && next != self.here() && self.hits.contains(&next) && self.step_at(next).expect.is_none())
+            .then_some(next)
+    }
+
+    /// A view that the marked step turns on is on already: a click would
+    /// turn it off. Gives the step after the steps of that view.
+    fn on_already(&self, st: &AppState) -> Option<At> {
+        let s = self.current()?;
+        let place = s.command.as_deref()?;
+        let steps = &self.stage().steps;
+        let last = (self.step..steps.len().min(self.step + 2))
+            .find(|j| steps[*j].expect.as_ref().and_then(|e| e.on.as_deref()) == Some(place))?;
+        let here: Vec<&str> = place.split(" > ").map(tr).collect();
+        let cmd = steps::any_command_at(&here).ok()?;
+        (matches!(cmd, Cmd::Toggle(_)) && st.is_on(cmd)).then_some((self.at, last))
+    }
+
+    /// The mark of the step `s` on the screen of now: the widget, or the
+    /// folded panel of the ribbon that has it.
+    fn mark_of(&self, s: &Step, st: &AppState, screen: &Screen) -> Option<Mark> {
+        self.mark_shown(s, st, screen).or_else(|| {
+            if s.test_only || !s.has_field() {
+                return None;
+            }
+            if let Some(panel) = &s.panel {
+                return button_rect(&steps::folded_name(panel), true).map(|r| Mark::Widget(r, false));
+            }
+            // The part of the window that has it is folded: the part of the
+            // step, or the one that a step before it opened.
+            let here = self.here();
+            let mut before = self.stages[..=here.0]
+                .iter()
+                .enumerate()
+                .flat_map(|(k, stage)| stage.steps.iter().enumerate().map(move |(j, s)| ((k, j), s)))
+                .filter(|(at, _)| *at < here)
+                .filter_map(|(_, s)| s.unfold.as_ref());
+            let part = s.part.as_ref().or(before.next_back())?;
+            let n = screen.button_node(tr(part)).ok()?;
+            (n.expanded != Some(true)).then_some(Mark::Widget(n.rect, false))
+        })
+    }
+
+    fn mark_shown(&self, s: &Step, st: &AppState, screen: &Screen) -> Option<Mark> {
         if s.test_only {
             return None;
         }
@@ -558,7 +886,7 @@ impl Lesson {
             {
                 return Some(Mark::Widget(n.rect, true));
             }
-            let folded = format!("{} {}", tr(panel), egui_phosphor::regular::CARET_DOWN);
+            let folded = steps::folded_name(panel);
             return button_rect(label, true)
                 .map(|r| Mark::Widget(r, true))
                 .or_else(|| button_rect(&format!("{MORE_KEY}{label}"), true).map(|r| Mark::Widget(r, false)))
@@ -587,24 +915,40 @@ impl Lesson {
                 .collect();
             return points.map(|p| Mark::Points(p, 0));
         }
+        // A touch screen has buttons for the keys of the draw tools.
+        if let Some(k) = &s.key {
+            return key_button(k, st, screen).map(|n| Mark::Widget(n.rect, true));
+        }
         if let Some(text) = s.button.as_ref().or(s.unfold.as_ref()) {
             return widget(screen.button_node(tr(text)));
         }
         if let Some(hint) = &s.field {
             return widget(screen.text_field(tr(hint)));
         }
+        if s.text.is_some() {
+            return self.type_field(s, st, screen).map(|n| Mark::Widget(n.rect, true));
+        }
         if let Some([label, _]) = &s.set {
-            let roles = [
-                egui::accesskit::Role::SpinButton,
-                egui::accesskit::Role::TextInput,
-                egui::accesskit::Role::MultilineTextInput,
-            ];
-            return widget(screen.after_label(tr(label), &roles));
+            return widget(screen.after_label(tr(label), &VALUE_FIELDS));
         }
         if let Some([label, item]) = &s.choose {
             // The item, when its list is open; else the list.
             if let Some(n) = screen.list_item(tr(item)) {
                 return Some(Mark::Widget(n.rect, true));
+            }
+            // The item is in the part of the list that does not show: the
+            // lesson scrolls to it (`scroll_to_mark`).
+            if self.list_open
+                && let Some(n) = screen.hidden_item(tr(item))
+            {
+                return Some(Mark::Widget(n.rect, true));
+            }
+            // A long list that does not show the item has a search field.
+            if self.list_open
+                && let Ok(n) = screen.text_field(tr("Search"))
+                && screen.covers(n.rect.center())
+            {
+                return Some(Mark::Widget(n.rect, false));
             }
             return screen
                 .after_label(tr(label), &[egui::accesskit::Role::ComboBox])
@@ -618,7 +962,7 @@ impl Lesson {
     }
 
     /// What the user must do for the step `s` (Markdown), if anything.
-    fn hint(s: &Step) -> Option<String> {
+    fn hint(&self, s: &Step, touch: bool) -> Option<String> {
         if s.test_only {
             return None;
         }
@@ -632,24 +976,57 @@ impl Lesson {
         } else if let Some(name) = &s.thread {
             fill("Click the thread **{}** in the Threads strip.", &[name])
         } else if s.drag.is_some() {
-            tr("Drag from the first mark on the canvas to the second mark.").to_string()
+            match s.holding.iter().find_map(|k| key_name(k)) {
+                Some(k) if !touch => fill("Hold **{}**, and drag on the canvas from one ring to the other.", &[&k]),
+                _ => tr("Drag on the canvas from one ring to the other.").to_string(),
+            }
         } else if s.click.is_some() {
             tr("Click the mark on the canvas.").to_string()
         } else if !s.clicks.is_empty() {
-            tr("Click the marks on the canvas in their order: a dot with the left button, a ring with the right button.").to_string()
+            let done = self.seen.on_marks.min(s.clicks.len() - 1);
+            let right = s.clicks[done].get(2) == Some(&1.0);
+            let (n, of) = (done + 1, s.clicks.len());
+            match (right && !touch, of) {
+                (false, 1) => tr("Click the mark on the canvas.").to_string(),
+                (true, 1) => tr("Click the mark on the canvas with the **right** mouse button.").to_string(),
+                (false, _) => fill("Click mark {} of {} on the canvas.", &[&n, &of]),
+                (true, _) => fill(
+                    "Click mark {} of {} on the canvas with the **right** mouse button (a curve point).",
+                    &[&n, &of],
+                ),
+            }
         } else if let Some(k) = &s.key {
-            let name = if k == "Escape" { "Esc" } else { k.as_str() };
-            fill("Push **{}**.", &[&name])
+            if let Some(button) = &self.key_button {
+                fill("Click **{}**.", &[button])
+            } else {
+                let name = if k == "Escape" { "Esc" } else { k.as_str() };
+                fill("Push **{}**.", &[&name])
+            }
         } else if let Some(b) = s.button.as_ref().or(s.unfold.as_ref()) {
             fill("Click **{}**.", &[&tr(b)])
+        } else if let Some(t) = &s.text {
+            let t = t.replace('\n', ", ");
+            if self.mark.is_some() {
+                fill("Type `{}` in the marked field.", &[&t])
+            } else {
+                fill("Type `{}`.", &[&t])
+            }
         } else if let Some(f) = &s.field {
             fill("Click the field **{}**.", &[&tr(f)])
-        } else if let Some(t) = &s.text {
-            fill("Type `{}`.", &[&t.replace('\n', ", ")])
         } else if let Some([label, value]) = &s.set {
-            fill("Set **{}** to {}.", &[&tr(label), value])
+            fill(
+                "Set **{}** to {}: click the field, type the value, and push **Enter**.",
+                &[&tr(label), value],
+            )
         } else if let Some([label, item]) = &s.choose {
-            fill("In **{}**, choose **{}**.", &[&tr(label), &tr(item)])
+            if self.search {
+                fill(
+                    "Type `{}` in the marked search field, then click it in the list.",
+                    &[&tr(item)],
+                )
+            } else {
+                fill("In **{}**, choose **{}**.", &[&tr(label), &tr(item)])
+            }
         } else if let Some(title) = &s.close {
             fill("Close the window **{}**.", &[&tr(title)])
         } else if s.expect.is_some() {
@@ -659,16 +1036,111 @@ impl Lesson {
         })
     }
 
+    /// The marked step is done: the next one is marked. What the user did
+    /// in the last moment counts for it too.
+    fn next_step(&mut self, to: usize) {
+        let used = self.current().cloned();
+        self.step = to;
+        let mut old = std::mem::take(&mut self.seen);
+        if let Some(s) = used {
+            if let Some(k) = s.key.as_deref().and_then(Key::from_name)
+                && let Some(i) = old.keys.iter().position(|(o, _)| *o == k)
+            {
+                old.keys.drain(..=i);
+            }
+            if let Some(place) = &s.command {
+                let here: Vec<&str> = place.split(" > ").map(tr).collect();
+                let cmd = steps::any_command_at(&here).ok();
+                if let Some(i) = old.ran.iter().position(|(c, _)| Some(*c) == cmd) {
+                    old.ran.remove(i);
+                }
+            }
+            old.opened.retain(|o| s.open.as_ref() != Some(o));
+            // The click or the drag was for this step.
+            if s.click.is_some() || !s.clicks.is_empty() || s.drag.is_some() {
+                old.touched = f64::NEG_INFINITY;
+            }
+            // Enter after a value in a field is not for the next step.
+            if s.click.is_none() && s.clicks.is_empty() && s.drag.is_none() && s.key.is_none() {
+                old.keys.clear();
+            }
+        }
+        let now = self.now;
+        old.keys.retain(|(_, t)| now - t <= EARLY_S);
+        old.ran.retain(|(_, t)| now - t <= EARLY_COMMAND_S);
+        self.seen.keys = old.keys;
+        self.seen.ran = old.ran;
+        self.seen.opened = old.opened;
+        if now - old.touched <= EARLY_S {
+            self.seen.canvas_clicks = old.canvas_clicks;
+            self.seen.any_drags = old.any_drags;
+            self.seen.touched = old.touched;
+        }
+        self.mark = None;
+        self.misses.clear();
+        self.note = None;
+    }
+
+    /// The marked step starts: keeps the program as it is, and which checks
+    /// of the next steps agree already.
+    fn come(&mut self, st: &mut AppState, screen: &Screen) {
+        self.arrive(st);
+        self.agreed = self
+            .later()
+            .into_iter()
+            .filter(|a| self.agrees(*a, st, screen))
+            .collect();
+    }
+
     /// Goes through the steps of the stage that are done, and to the next
     /// stage when a stage that the user did is done for a short time.
     fn advance(&mut self, st: &mut AppState, screen: &Screen, now: f64) {
         if self.finished {
             return;
         }
+        // The program was put back: the widgets of the last frame are old.
+        if self.settle > 0 {
+            self.settle -= 1;
+            return;
+        }
         while let Some(s) = self.current().cloned() {
-            if !self.did(&s, st, screen) {
+            // The user went to another tab between two steps (a step that was
+            // done early can open a new tab).
+            self.away = self.arrived != Some(self.here())
+                && self.seen.opened.is_empty()
+                && !self.hits.contains(&self.here())
+                && self
+                    .doc
+                    .is_some_and(|d| d != st.doc_id && mend::tab_of(st, d).is_some());
+            if self.away {
+                return;
+            }
+            if let Some((_, j)) = self.on_already(st) {
+                self.next_step(j + 1);
+                continue;
+            }
+            let came = self.arrived == Some(self.here());
+            let done = self.did(&s, st, screen) || (came && self.has_result(self.here(), st, screen));
+            if !done {
                 self.misses.clear();
+                // The user went on without the lesson: it comes along.
+                if came
+                    && (now - self.checked_at >= CHECK_EVERY)
+                    && let Some((k, j)) = self.done_ahead(st, screen)
+                {
+                    if k != self.at {
+                        self.go(k);
+                    }
+                    self.next_step(j + 1);
+                    continue;
+                }
+                if now - self.checked_at >= CHECK_EVERY {
+                    self.checked_at = now;
+                }
                 self.held = false;
+                if !came {
+                    self.come(st, screen);
+                }
                 return;
             }
             if let Some(e) = s.expect.as_ref().filter(|_| !s.test_only) {
@@ -678,23 +1150,250 @@ impl Lesson {
                 self.checked_at = now;
                 self.misses = e.misses(st, screen, false);
                 if !self.misses.is_empty() {
+                    if !came {
+                        self.come(st, screen);
+                    }
                     return;
                 }
+                self.checked = e.says_much();
             }
-            self.step += 1;
-            self.seen = Seen::default();
-            self.mark = None;
-            self.misses.clear();
+            self.next_step(self.step + 1);
+            self.doc = Some(st.doc_id);
         }
-        // The stage is done.
-        if self.stage().acts() && !self.held {
+        // The stage is done. (A stage to read waits for Next, or for a user
+        // who does the next one.)
+        if let Some(k) = self.began_later() {
+            self.go_on(k);
+        } else if self.stage().acts() && !self.held {
+            if self.done_at.is_none() {
+                self.done_from = now;
+            }
             let at = *self.done_at.get_or_insert(now);
-            if now - at >= NEXT_AFTER {
-                let next = self.at + 1;
-                self.go(next);
+            // A user who goes on does not wait for the lesson: it goes on too.
+            let went_on = self.hits.iter().any(|a| a.0 > self.at)
+                || self.seen.ran.iter().any(|(_, t)| *t > self.done_from)
+                || !self.seen.opened.is_empty()
+                || self.seen.touched > self.done_from;
+            if now - at >= NEXT_AFTER || went_on {
+                self.go_on(self.at + 1);
             }
         }
     }
+
+    /// To the stage `k`: what the user did in the last moment stays for it.
+    fn go_on(&mut self, k: usize) {
+        let seen = std::mem::take(&mut self.seen);
+        let mut hits = std::mem::take(&mut self.hits);
+        self.go(k);
+        hits.retain(|a| a.0 >= self.at);
+        self.seen = seen;
+        self.hits = hits;
+    }
+
+    /// A stage to read is marked, and the user began the first stage after it
+    /// that has something to do.
+    fn began_later(&self) -> Option<usize> {
+        if self.stage().acts() {
+            return None;
+        }
+        let k = (self.at + 1..self.stages.len()).find(|k| self.stages[*k].acts())?;
+        let s = self.stages[k].steps.iter().find(|s| !s.test_only)?;
+        let command = s.command.as_ref().and_then(|place| {
+            let here: Vec<&str> = place.split(" > ").map(tr).collect();
+            steps::any_command_at(&here).ok()
+        });
+        let began = self.hits.iter().any(|a| a.0 == k)
+            || command.is_some_and(|cmd| self.seen.ran.iter().any(|(c, _)| *c == cmd))
+            || s.open.as_ref().is_some_and(|o| self.seen.opened.contains(o));
+        began.then_some(k)
+    }
+
+    /// The guide for the clicks and drags of the marked step.
+    fn guide(&self, st: &AppState) -> Option<Guide> {
+        let canvas = st.canvas_rect?;
+        // A tool that is off, or a design that is not in front: the lesson
+        // says so, and the clicks are the user's own.
+        if self.trouble.is_some() || self.auto.is_some() {
+            return None;
+        }
+        let aim = match self.mark.as_ref()? {
+            Mark::Points(p, done) => {
+                let (at, right) = *p.get(*done)?;
+                Aim::Point { at, right }
+            }
+            Mark::Drag(a, b) => Aim::Drag {
+                a: *a,
+                b: *b,
+                line: matches!(st.tool, Tool::CrossStitch | Tool::CrossErase),
+            },
+            Mark::Widget(..) => return None,
+        };
+        Some(Guide {
+            canvas,
+            aim,
+            strict: Self::strict(st),
+            touch: st.touch_seen,
+        })
+    }
+
+    /// The point of the marked step at `p` (mm, in the design), if it is
+    /// there: a click on a mark does not snap to another place.
+    pub fn exact(&self, p: Point, tol_mm: f64) -> Option<Point> {
+        let s = self.current()?;
+        let near = |q: &[f64]| {
+            let q = Point::new(*q.first()?, *q.get(1)?);
+            (q.distance(p) <= tol_mm).then_some(q)
+        };
+        s.clicks
+            .iter()
+            .find_map(|c| near(c))
+            .or_else(|| s.click.as_ref().and_then(|c| near(c)))
+            .or_else(|| s.drag.as_ref()?.iter().find_map(|c| near(c)))
+    }
+
+    /// The marked step drags a box round objects: it does not take a handle
+    /// of the selection near its start.
+    pub fn drags_box(&self) -> bool {
+        self.current()
+            .is_some_and(|s| s.drag.is_some() && s.expect.as_ref().is_some_and(|e| e.selected.is_some()))
+    }
+
+    /// Brings the marks of the canvas into the part of the canvas that no
+    /// window covers, one time for each step. Marks that are very near each
+    /// other get a larger view.
+    /// Gives `true` if the view changed.
+    fn show_marks(&mut self, ctx: &egui::Context, st: &mut AppState, windows: &[Rect]) -> bool {
+        // The lesson window gets its height for the step in the next frames.
+        let new = match self.viewed {
+            Some((at, from)) if at == self.here() => self.now - from < SETTLE_S,
+            _ => true,
+        };
+        // Not while a button is down: the click would be at another place.
+        let held = ctx.input(|i| i.pointer.any_down());
+        if !new || held || st.fit_requested || st.zoom_to.is_some() {
+            return false;
+        }
+        // The view does not move under the hand of a user who draws already.
+        if self.viewed.is_none_or(|(at, _)| at != self.here()) && !st.draw.points.is_empty() && self.seen.on_marks > 0 {
+            self.viewed = Some((self.here(), f64::NEG_INFINITY));
+            return false;
+        }
+        let points: Vec<Pos2> = match &self.mark {
+            Some(Mark::Points(p, _)) => p.iter().map(|(p, _)| *p).collect(),
+            Some(Mark::Drag(a, b)) => vec![*a, *b],
+            _ => return false,
+        };
+        let Some(canvas) = st.canvas_rect else { return false };
+        if self.viewed.is_none_or(|(at, _)| at != self.here()) {
+            self.viewed = Some((self.here(), self.now));
+        }
+        let free = free_part(canvas, windows).unwrap_or_else(|| {
+            // The marks go in the middle, and the windows go away from there.
+            for (l, r) in other_windows(ctx) {
+                if r.intersects(canvas) {
+                    crate::dock::put_under(ctx, l.id);
+                }
+            }
+            canvas
+        });
+        let free = free.shrink(EDGE);
+        let all = Rect::from_points(&points);
+        let apart = points
+            .windows(2)
+            .map(|w| w[0].distance(w[1]))
+            .filter(|d| *d > 0.5)
+            .fold(f32::MAX, f32::min);
+        let most = (free.width() / all.width().max(1.0)).min(free.height() / all.height().max(1.0));
+        let scale = if most < 1.0 {
+            most
+        } else {
+            (MARKS_APART / apart).max(1.0).min(most)
+        };
+        let hidden = points.iter().any(|p| !free.contains(*p));
+        if scale == 1.0 && !hidden {
+            return false;
+        }
+        st.view.zoom_at(canvas, all.center(), f64::from(scale));
+        // In the middle of the free part, or only as far as needed.
+        let now = Rect::from_center_size(all.center(), all.size() * scale);
+        let shift = |lo: f32, hi: f32, a: f32, b: f32| {
+            if lo < a {
+                a - lo
+            } else if hi > b {
+                b - hi
+            } else {
+                0.0
+            }
+        };
+        st.view.pan_by(Vec2::new(
+            shift(now.left(), now.right(), free.left(), free.right()),
+            shift(now.top(), now.bottom(), free.top(), free.bottom()),
+        ));
+        true
+    }
+
+    /// Marks that are not on the part of the canvas that shows.
+    fn marks_hidden(&self, st: &AppState, windows: &[Rect]) -> bool {
+        let Some(canvas) = st.canvas_rect else { return false };
+        let seen = |p: &Pos2| canvas.contains(*p) && !windows.iter().any(|w| w.contains(*p));
+        match &self.mark {
+            Some(Mark::Points(p, done)) => p.get(*done).is_some_and(|(p, _)| !seen(p)),
+            Some(Mark::Drag(a, b)) => !seen(a) || !seen(b),
+            _ => false,
+        }
+    }
+}
+
+/// The space between the marks and the edge of the canvas (points).
+const EDGE: f32 = 24.0;
+
+/// The largest part of `canvas` that no window covers.
+fn free_part(canvas: Rect, windows: &[Rect]) -> Option<Rect> {
+    let mut xs = vec![canvas.left(), canvas.right()];
+    let mut ys = vec![canvas.top(), canvas.bottom()];
+    for w in windows.iter().filter(|w| w.intersects(canvas)) {
+        xs.extend([w.left(), w.right()].map(|x| canvas.x_range().clamp(x)));
+        ys.extend([w.top(), w.bottom()].map(|y| canvas.y_range().clamp(y)));
+    }
+    let mut best = Rect::NOTHING;
+    let area = |r: Rect| if r.is_positive() { r.area() } else { 0.0 };
+    for &x0 in &xs {
+        for &x1 in xs.iter().filter(|x| **x > x0) {
+            for &y0 in &ys {
+                for &y1 in ys.iter().filter(|y| **y > y0) {
+                    let r = Rect::from_min_max(Pos2::new(x0, y0), Pos2::new(x1, y1));
+                    if area(r) > area(best) && !windows.iter().any(|w| w.shrink(1.0).intersects(r.shrink(1.0))) {
+                        best = r;
+                    }
+                }
+            }
+        }
+    }
+    // Almost all is under windows.
+    (best.width() > 120.0 && best.height() > 100.0).then_some(best)
+}
+
+/// The fields that take a value.
+const VALUE_FIELDS: [egui::accesskit::Role; 3] = [
+    egui::accesskit::Role::SpinButton,
+    egui::accesskit::Role::TextInput,
+    egui::accesskit::Role::MultilineTextInput,
+];
+
+/// The name on the keyboard of a key to hold.
+fn key_name(k: &str) -> Option<&'static str> {
+    match k {
+        "ctrl" if cfg!(target_os = "macos") => Some("⌘"),
+        "ctrl" => Some("Ctrl"),
+        "shift" => Some("Shift"),
+        "alt" => Some("Alt"),
+        _ => None,
+    }
+}
+
+/// The same text, with small and capital letters the same.
+fn same_words(a: &str, b: &str) -> bool {
+    words(a).to_lowercase() == words(b).to_lowercase()
 }
 
 /// The words of a text (spaces and line breaks are one space).
@@ -705,15 +1404,75 @@ fn words(s: &str) -> String {
 impl AppState {
     /// Starts the lesson of the tutorial `id` at the stage `at` (0: the
     /// start). The Help window closes, so the canvas shows.
+    ///
+    /// The lesson starts from the same view as its test: the Select tool,
+    /// the full ribbon, and the views that its steps turn on are off (Thread
+    /// Look of the lesson before: a click on it turned it off, ADR 0256).
     pub fn start_lesson(&mut self, id: &str, at: usize) {
+        // A lesson that goes on opens its design again; with no design, it
+        // starts at the start.
+        let open = self.lesson_tab(id);
+        let kept = (at > 0 && open.is_none())
+            .then(|| mend::kept_design(self, id))
+            .flatten();
+        let needs_design = Lesson::new(id, at).is_ok_and(|l| l.opens_before(at));
+        let at = if at > 0 && needs_design && open.is_none() && kept.is_none() {
+            0
+        } else {
+            at
+        };
         match Lesson::new(id, at) {
             Ok(l) => {
+                if at > 0 {
+                    if let Some(i) = open {
+                        self.switch_tab(i);
+                    } else if let Some(d) = kept {
+                        self.start_design(d);
+                    }
+                }
                 self.lesson = Some(l);
+                self.lesson_doc = Some((id.to_string(), self.doc_id));
                 self.help.open = false;
                 self.focus_canvas = true;
+                if self.sketch.is_none() {
+                    self.set_tool(Tool::Select);
+                }
+                self.hoopings_ui.mode = false;
+                self.tilt.on_canvas = false;
+                self.draw_vectors = false;
+                self.show_thread_look = false;
+                self.show_density = false;
+                if self.settings.simple_mode {
+                    let mut s = self.settings.clone();
+                    s.simple_mode = false;
+                    s.simple_after_lesson = true;
+                    self.set_settings(s);
+                }
                 self.keep_lesson_place();
             }
             Err(e) => self.message = e,
+        }
+    }
+
+    /// The tab with the design of the lesson `id` that stopped.
+    fn lesson_tab(&self, id: &str) -> Option<usize> {
+        let (_, doc) = self.lesson_doc.as_ref().filter(|(i, _)| i == id)?;
+        if self.doc_id == *doc {
+            return Some(self.active_tab);
+        }
+        self.tabs
+            .iter()
+            .position(|t| t.as_ref().is_some_and(|t| t.doc_id == *doc))
+    }
+
+    /// Simple mode comes back after a lesson (also when the program was
+    /// closed during the lesson).
+    pub fn end_lesson_ribbon(&mut self) {
+        if self.settings.simple_after_lesson {
+            let mut s = self.settings.clone();
+            s.simple_after_lesson = false;
+            s.simple_mode = true;
+            self.set_settings(s);
         }
     }
 
@@ -733,6 +1492,25 @@ impl AppState {
     }
 }
 
+/// Background work that a step waits for goes on.
+#[cfg(test)]
+pub fn is_busy(st: &AppState) -> bool {
+    mend::busy(st)
+}
+
+/// The time of a click with the mouse while a lesson shows (s): a new
+/// user can be slow. A finger keeps the time of the system: a long touch is
+/// a right click.
+const SLOW_CLICK_S: f64 = 4.0;
+
+fn slow_clicks(ctx: &egui::Context, on: bool) {
+    let usual = egui::InputOptions::default().max_click_duration;
+    let want = if on { SLOW_CLICK_S } else { usual };
+    if ctx.options(|o| o.input_options.max_click_duration) != want {
+        ctx.options_mut(|o| o.input_options.max_click_duration = want);
+    }
+}
+
 /// The lesson of the frame: the eyes, the input, the steps that are done,
 /// the marks and the window. Call it at the end of the frame, when the
 /// canvas and the windows have their places.
@@ -745,33 +1523,30 @@ pub fn frame(ctx: &egui::Context, st: &mut AppState) {
         // The screen reader tree stays on for a screen reader.
         let keep = ctx
             .with_plugin(|e: &mut Eyes| {
-                e.on = false;
-                e.skip = 1;
-                e.nodes.clear();
-                e.input.clear();
+                e.close();
                 e.tree_before
             })
             .unwrap_or(true);
         if !keep {
             ctx.disable_accesskit();
         }
+        slow_clicks(ctx, false);
+        crate::dock::release_under(ctx);
+        st.end_lesson_ribbon();
         crate::ribbon::RECORD.with(|r| r.set(cfg!(test)));
         return;
     }
-    let (nodes, input) = ctx
+    let (nodes, input, focus) = ctx
         .with_plugin(|e: &mut Eyes| {
             if !e.on {
                 e.on = true;
             }
-            (std::mem::take(&mut e.nodes), std::mem::take(&mut e.input))
+            (std::mem::take(&mut e.nodes), std::mem::take(&mut e.input), e.focus)
         })
         .unwrap_or_default();
     ctx.enable_accesskit();
-    let screen = Screen {
-        nodes,
-        windows: steps::windows(ctx),
-    }
-    .without(ctx, &quiet_windows());
+    slow_clicks(ctx, !st.touch_seen);
+    let screen = Screen::now(ctx, nodes).without(ctx, &quiet_windows());
     let lang = crate::i18n::current();
     if l.texts.lang != lang {
         match l.make_texts(lang) {
@@ -783,36 +1558,73 @@ pub fn frame(ctx: &egui::Context, st: &mut AppState) {
         }
     }
     let now = ctx.input(|i| i.time);
+    l.now = now;
+    l.list_open = egui::Popup::is_any_open(ctx);
     let before = (l.at, l.finished);
-    l.take_input(input, st.canvas_rect);
-    l.windows = steps::windows(ctx);
+    if let Some(id) = focus
+        && screen
+            .nodes
+            .iter()
+            .any(|n| n.id == id && steps::TEXT_FIELDS.contains(&n.role))
+    {
+        l.last_field = Some(id);
+    }
+    // The user clicked on the screen of the last frame: a click on a button
+    // can close its window.
+    let clicked = l.last_screen.take().unwrap_or_else(|| screen.clone());
+    l.take_input(input, st, &clicked);
+    l.follow_points(st);
     l.advance(st, &screen, now);
     // A finished lesson marks nothing (the stage of the end is the last
     // stage again).
-    l.mark = if l.finished {
-        None
-    } else {
-        l.current().and_then(|s| Lesson::mark_of(s, st, &screen))
+    l.set_mark(st, &screen);
+    let node = match &l.mark {
+        Some(Mark::Widget(r, _)) => screen.nodes.iter().find(|n| n.rect == *r),
+        _ => None,
     };
-    if let Some(Mark::Points(_, done)) = &mut l.mark {
-        *done = l.seen.canvas_clicks;
+    l.mark_off = matches!(l.mark, Some(Mark::Widget(_, true))) && node.is_some_and(|n| !n.enabled);
+    l.scroll_to_mark(ctx, node, now);
+    l.look_at_window(ctx);
+    l.look_for_trouble(st, now);
+    if l.note.as_ref().is_some_and(|(_, t)| now - t > NOTE_S) {
+        l.note = None;
     }
-    l.mark_off =
-        matches!(l.mark, Some(Mark::Widget(r, true)) if screen.nodes.iter().any(|n| n.rect == r && !n.enabled));
+    if l.show_marks(ctx, st, &all_windows(ctx, &screen)) {
+        // The marks in the new view.
+        l.set_mark(st, &screen);
+        ctx.request_repaint();
+    }
+    l.drive(ctx, st, now);
     if st.kiosk.is_none() {
-        draw_marks(ctx, l.mark.as_ref());
+        draw_marks(ctx, l.mark.as_ref().filter(|_| !l.mark_away), st.touch_seen);
         window(ctx, st, &mut l);
     }
+    l.last_screen = Some(screen);
+    let guide = if l.stopped || l.finished || st.kiosk.is_some() {
+        None
+    } else {
+        l.guide(st)
+    };
+    ctx.with_plugin(|e: &mut Eyes| e.guide = guide);
     // Look again soon: a check of the design that does not agree yet (a
     // job can change the design), or the next stage. A step that waits
-    // for the user needs no frame: the input of the user makes one.
-    if !l.finished && (l.done_at.is_some() || !l.misses.is_empty()) {
+    // for the user looks for what the user did and for what is not right.
+    if !l.finished {
         ctx.request_repaint_after(std::time::Duration::from_secs_f64(CHECK_EVERY));
     }
     let changed = before != (l.at, l.finished) || l.stopped;
     // A lesson link in the window started another lesson: it takes the
     // place of this one.
     if st.lesson.is_none() {
+        // The design of the lesson: the start design is in a new tab.
+        if l.trouble != Some(Trouble::OtherTab) && !l.finished {
+            st.lesson_doc = Some((l.id.clone(), st.doc_id));
+        }
+        if changed && l.finished {
+            mend::forget_design(st, &l.id);
+        } else if changed {
+            mend::keep_design(st, &l.id);
+        }
         st.lesson = Some(l);
     }
     if changed {
@@ -820,14 +1632,120 @@ pub fn frame(ctx: &egui::Context, st: &mut AppState) {
     }
 }
 
+/// The windows on the screen with the lesson window.
+fn all_windows(ctx: &egui::Context, screen: &Screen) -> Vec<Rect> {
+    let own = ctx.memory(|m| m.area_rect(egui::Id::new(WINDOW)));
+    screen.windows.iter().copied().chain(own).collect()
+}
+
+impl Lesson {
+    /// Finds the mark of the marked step.
+    fn set_mark(&mut self, st: &AppState, screen: &Screen) {
+        self.search = false;
+        self.mark = if self.finished {
+            None
+        } else {
+            self.current().and_then(|s| self.mark_of(s, st, screen))
+        };
+        self.search = matches!(&self.mark, Some(Mark::Widget(r, false))
+            if self.current().is_some_and(|s| s.choose.is_some())
+                && screen.nodes.iter().any(|n| n.rect == *r && steps::TEXT_FIELDS.contains(&n.role)));
+        self.key_button = self
+            .current()
+            .and_then(|s| key_button(s.key.as_ref()?, st, screen))
+            .map(|n| n.name);
+        if let Some(Mark::Points(p, done)) = &mut self.mark {
+            *done = self.seen.on_marks.min(p.len().saturating_sub(1));
+        }
+    }
+
+    /// Keeps the window of the step, and sees that it is closed.
+    fn look_at_window(&mut self, ctx: &egui::Context) {
+        self.step_window = self.step_window.or(self.mark_window);
+        self.window_closed = self
+            .step_window
+            .is_some_and(|w| !other_windows(ctx).iter().any(|(l, _)| *l == w));
+    }
+
+    /// A marked widget that its list or its panel does not show (it is
+    /// scrolled away): scrolls to it.
+    fn scroll_to_mark(&mut self, ctx: &egui::Context, node: Option<&Node>, now: f64) {
+        self.mark_away = false;
+        self.mark_window = None;
+        self.mark_covered = match (&self.mark, node) {
+            (Some(Mark::Widget(r, _)), Some(n)) => ctx.layer_id_at(r.center()).is_some_and(|l| {
+                l.order == egui::Order::Middle
+                    && l.id != egui::Id::new(WINDOW)
+                    && !other_windows(ctx)
+                        .iter()
+                        .any(|(w, _)| n.parents.contains(&w.id.value()))
+                    && !n.parents.contains(&l.id.value())
+            }),
+            _ => false,
+        };
+        let Some(n) = node else { return };
+        // Less than this part of it shows.
+        const PART: f32 = 0.6;
+        self.mark_window = other_windows(ctx)
+            .into_iter()
+            .map(|(l, _)| l)
+            .find(|l| n.parents.contains(&l.id.value()));
+        let Some(shows) = visible_part(ctx, n.id) else { return };
+        let hidden = !shows.is_positive()
+            || shows.height() < PART * n.rect.height()
+            || shows.width() < PART * n.rect.width().min(ctx.content_rect().width());
+        // The mark is on the part that shows; with none, there is no mark (it
+        // would be on another widget).
+        self.mark_away = !shows.is_positive();
+        if let (false, Some(Mark::Widget(r, _))) = (self.mark_away, &mut self.mark) {
+            *r = shows;
+        }
+        let wait = self.scrolled.is_some_and(|(id, t)| id == n.id && now - t < 1.0);
+        if hidden && !wait {
+            self.scrolled = Some((n.id, now));
+            ctx.with_plugin(|e: &mut Eyes| e.scroll_to(n.id));
+            ctx.request_repaint();
+        }
+    }
+}
+
+/// The button of a touch screen for the key `key` of the draw tools.
+fn key_button(key: &str, st: &AppState, screen: &Screen) -> Option<Node> {
+    let names: &[&str] = match key {
+        "Enter" => &["Next", "Finish"],
+        "Escape" => &["Cancel", "Done"],
+        _ => &[],
+    };
+    names
+        .iter()
+        .filter(|_| st.touch_seen)
+        .find_map(|n| screen.in_window(tr(n)))
+}
+
+/// The part of the widget `id` that its list, its panel and the screen show.
+fn visible_part(ctx: &egui::Context, id: u64) -> Option<Rect> {
+    ctx.viewport(|v| {
+        v.prev_pass
+            .widgets
+            .layers()
+            .flat_map(|(_, w)| w)
+            .find(|w| w.id.value() == id)
+            .map(|w| w.interact_rect)
+    })
+    .map(|r| r.intersect(ctx.content_rect()))
+}
+
 /// Draws the mark over the program.
-fn draw_marks(ctx: &egui::Context, mark: Option<&Mark>) {
+fn draw_marks(ctx: &egui::Context, mark: Option<&Mark>, touch: bool) {
     let Some(mark) = mark else { return };
     let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("lesson marks")));
     let stroke = Stroke::new(3.0, MARK);
     let ring = |c: Pos2, filled: bool, strong: bool| {
         let color = if strong { MARK } else { MARK.gamma_multiply(0.35) };
-        p.circle_stroke(c, 10.0, Stroke::new(3.0, color));
+        if strong {
+            p.circle_filled(c, 14.0, MARK.gamma_multiply(0.15));
+        }
+        p.circle_stroke(c, if strong { 14.0 } else { 9.0 }, Stroke::new(3.0, color));
         if filled {
             p.circle_filled(c, 3.5, color);
         }
@@ -838,16 +1756,24 @@ fn draw_marks(ctx: &egui::Context, mark: Option<&Mark>) {
             p.rect_filled(r.expand(4.0), 5.0, MARK.gamma_multiply(0.12));
         }
         Mark::Points(points, done) => {
-            for (i, (c, right)) in points.iter().enumerate() {
-                ring(*c, !right, i >= *done);
-                if points.len() > 1 {
-                    p.text(
-                        *c + Vec2::new(12.0, -12.0),
-                        Align2::LEFT_BOTTOM,
-                        (i + 1).to_string(),
-                        FontId::proportional(14.0),
-                        if i >= *done { MARK } else { MARK.gamma_multiply(0.35) },
-                    );
+            // The points that wait are dim, and the points that are done go.
+            for (i, (c, right)) in points.iter().enumerate().skip(*done) {
+                let next = i == *done;
+                ring(*c, !right, next);
+                let number = (points.len() > 1).then(|| (i + 1).to_string());
+                let button = (next && *right && !touch).then(|| tr("right button").to_string());
+                let label: Vec<String> = number.into_iter().chain(button).collect();
+                if !label.is_empty() {
+                    let at = *c + Vec2::new(14.0, -14.0);
+                    let color = if next { MARK } else { MARK.gamma_multiply(0.5) };
+                    let size = if next { 16.0 } else { 13.0 };
+                    let text = p.layout_no_wrap(label.join(" · "), FontId::proportional(size), color);
+                    let rect = Align2::LEFT_BOTTOM.anchor_size(at, text.size());
+                    if next {
+                        let back = ctx.global_style().visuals.window_fill;
+                        p.rect_filled(rect.expand(2.0), 3.0, back.gamma_multiply(0.85));
+                    }
+                    p.galley(rect.min, text, color);
                 }
             }
         }
@@ -859,166 +1785,398 @@ fn draw_marks(ctx: &egui::Context, mark: Option<&Mark>) {
     }
 }
 
+/// The place of the lesson window: a corner of the canvas, or (`wide`) of
+/// the screen below the ribbon.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Home {
+    corner: Align2,
+    wide: bool,
+}
+
+impl Home {
+    const FIRST: Home = Home {
+        corner: Align2::RIGHT_BOTTOM,
+        wide: false,
+    };
+
+    fn area(self, canvas: Rect, screen: Rect) -> Rect {
+        if self.wide {
+            Rect::from_min_max(Pos2::new(screen.left(), canvas.top()), screen.max)
+        } else {
+            canvas
+        }
+    }
+
+    /// The place for a window of the size `size`: where it is, or a place
+    /// where it does not cover the marked widget, and covers less of the
+    /// other windows.
+    fn away(self, size: Vec2, canvas: Rect, screen: Rect, mark: Option<Rect>, windows: &[Rect]) -> Home {
+        let cost = |h: Home| {
+            let at = h
+                .corner
+                .align_size_within_rect(size, h.area(canvas, screen).shrink(8.0));
+            let over = |r: &Rect| {
+                let o = at.intersect(*r);
+                if o.is_positive() { o.area() } else { 0.0 }
+            };
+            let covers = mark.is_some_and(|m| at.intersects(m));
+            windows.iter().map(over).sum::<f32>() + if covers { 1e9 } else { 0.0 }
+        };
+        let now = cost(self);
+        let mut best = (self, now);
+        for wide in [false, true] {
+            for corner in [
+                Align2::RIGHT_BOTTOM,
+                Align2::LEFT_BOTTOM,
+                Align2::RIGHT_TOP,
+                Align2::LEFT_TOP,
+            ] {
+                let h = Home { corner, wide };
+                // A little less is not worth a move.
+                if cost(h) < best.1 - 0.1 * size.x * size.y {
+                    best = (h, cost(h));
+                }
+            }
+        }
+        best.0
+    }
+}
+
+/// The windows on the screen but the lesson window (no lists and menus).
+fn other_windows(ctx: &egui::Context) -> Vec<(egui::LayerId, Rect)> {
+    let own = egui::Id::new(WINDOW);
+    ctx.memory(|m| {
+        let visible = m.areas().visible_layer_ids();
+        m.layer_ids()
+            .filter(|l| l.order == egui::Order::Middle && l.id != own && visible.contains(l))
+            .filter_map(|l| m.area_rect(l.id).map(|r| (l, r)))
+            .collect()
+    })
+}
+
+/// What the user clicked in the lesson window.
+#[derive(Default)]
+struct Asked {
+    link: Option<String>,
+    back: bool,
+    next: bool,
+    full_ribbon: bool,
+    mend: bool,
+    auto: bool,
+    tutorial: bool,
+    stop: bool,
+    show: bool,
+}
+
 /// The lesson window: the stage, what to do, and Back, Skip or Next, the
 /// tutorial and Stop.
 fn window(ctx: &egui::Context, st: &mut AppState, l: &mut Lesson) {
     // The id is the English title ([`WINDOW`]; F1 opens its topic).
     let id = egui::Id::new("Lesson");
     let mut open = true;
-    let mut link: Option<String> = None;
-    let mut go: Option<usize> = None;
-    let mut back = false;
-    let mut full_ribbon = false;
+    let mut ask = Asked::default();
+    let area = l.place_window(ctx, st, id);
     let win = crate::dock::docked_at(
         crate::kit::Window::new(tr("Lesson")).id(id),
         ctx,
         id,
-        st.canvas_rect,
-        Align2::RIGHT_BOTTOM,
+        area,
+        l.home.corner,
     );
-    win.open(&mut open)
+    let hidden = l.marks_hidden(st, &all_windows(ctx, &Screen::now(ctx, Vec::new())));
+    let shown = win
+        .open(&mut open)
         .resizable(false)
-        .default_width(360.0)
+        .default_width(WINDOW_W)
         .show(ctx, |ui| {
-            ui.set_max_width(360.0);
+            ui.set_max_width(WINDOW_W.min(ctx.content_rect().width() - 32.0));
             ui.label(RichText::new(&l.texts.title).strong());
             // Simple mode hides commands and tabs that the steps use.
             if st.settings.simple_mode && !l.finished {
                 ui.horizontal_wrapped(|ui| {
                     ui.colored_label(ui.visuals().warn_fg_color, tr("The lessons use the full ribbon."));
-                    full_ribbon = ui.button(tr("Full Ribbon")).clicked();
+                    ask.full_ribbon = ui.button(tr("Full Ribbon")).clicked();
                 });
             }
             if l.finished {
-                ui.add_space(6.0);
-                ui.label(RichText::new(tr("You did all the steps of the lesson.")).color(ok_color(ui)));
-                if !l.texts.next.is_empty() {
-                    ui.add_space(4.0);
-                    ui.label(tr("Next:"));
-                    for item in &l.texts.next {
-                        if let Some(to) = help::show_spans(ui, item, false) {
-                            link = Some(to);
-                        }
-                    }
-                }
-                ui.add_space(6.0);
-                if ui.button(tr("Close")).clicked() {
-                    l.stopped = true;
-                }
-                return;
+                finished_part(ui, l, &mut ask);
+            } else {
+                stage_part(ui, st, l, hidden, &mut ask);
             }
-            let n = l.stages.len();
-            ui.horizontal(|ui| {
-                ui.weak(fill("Step {} of {}", &[&(l.at + 1), &n]));
-                if let Some((heading, _)) = l.texts.stages.get(l.at) {
-                    ui.weak("·");
-                    ui.weak(heading);
-                }
-            });
-            ui.add(egui::ProgressBar::new((l.at as f32 + 1.0) / n.max(1) as f32).desired_height(4.0));
-            ui.add_space(4.0);
-            if let Some((_, lines)) = l.texts.stages.get(l.at) {
-                for line in lines {
-                    let shown = ui.horizontal_top(|ui| {
-                        match line {
-                            Line::Numbered(k, _) => {
-                                ui.add_sized([18.0, 14.0], egui::Label::new(format!("{k}.")));
-                            }
-                            Line::Bullet(_) => {
-                                ui.add_sized([18.0, 14.0], egui::Label::new("•"));
-                            }
-                            Line::Para(_) => {}
-                        }
-                        let (Line::Numbered(_, t) | Line::Bullet(t) | Line::Para(t)) = line;
-                        help::show_spans(ui, t, false)
-                    });
-                    if let Some(to) = shown.inner {
-                        link = Some(to);
-                    }
-                }
-            }
-            ui.add_space(4.0);
-            let done = l.current().is_none();
-            if done {
-                if l.stage().steps.iter().any(|s| s.expect.is_some() || (!s.test_only && s.acts())) {
-                    ui.label(RichText::new(format!("✔ {}", tr("Done."))).color(ok_color(ui)));
-                }
-            } else if let Some(hint) = l.current().and_then(Lesson::hint) {
-                egui::Frame::new()
-                    .fill(MARK.gamma_multiply(0.15))
-                    .corner_radius(4.0)
-                    .inner_margin(6.0)
-                    .show(ui, |ui| {
-                        ui.horizontal_top(|ui| {
-                            ui.label(RichText::new("▶").color(MARK));
-                            help::show_spans(ui, &hint, false);
-                        });
-                    });
-            }
-            if l.mark_off {
-                ui.label(RichText::new(tr("The marked button is off now: a step before it is not done. Click Back, or do that step.")).weak());
-            }
-            if !l.misses.is_empty() {
-                let warn = ui.visuals().warn_fg_color;
-                for m in &l.misses {
-                    ui.label(RichText::new(m.text()).color(warn));
-                }
-                ui.label(RichText::new(tr("Click Undo and do the step again, or click Skip.")).weak());
-            }
-            // The pictures of the stage: what it looks like.
-            for name in l.stage().steps.iter().filter_map(|s| s.picture.as_deref()) {
-                if let Some(tex) = help::picture_texture(ui.ctx(), name) {
-                    let size = tex.size_vec2();
-                    let scale = (ui.available_width() / size.x).min(0.5);
-                    ui.add(egui::Image::new((tex.id(), size * scale)));
-                }
-            }
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                if ui.add_enabled(l.at > 0, egui::Button::new(tr("◀ Back"))).clicked() {
-                    go = Some(l.at - 1);
-                    back = true;
-                }
-                let next = if done && (!l.stage().acts() || l.held) {
-                    tr("Next ▶")
-                } else {
-                    tr("Skip ▶")
-                };
-                if ui
-                    .button(next)
-                    .on_hover_text(tr("Go to the next step. Undo takes back what the steps did."))
-                    .clicked()
-                {
-                    go = Some(l.at + 1);
-                }
-                if ui
-                    .button(tr("Tutorial"))
-                    .on_hover_text(tr("Open the tutorial of this lesson in the Help window."))
-                    .clicked()
-                {
-                    let heading = l.texts.stages.get(l.at).map(|(h, _)| h.clone());
-                    st.open_help(&l.id, heading.as_deref());
-                }
-                if ui
-                    .button(tr("Stop the Lesson"))
-                    .on_hover_text(tr("Stop the lesson. The program keeps its place: the tutorial in the Help window can go on from it."))
-                    .clicked()
-                {
-                    l.stopped = true;
-                }
-            });
         });
+    // The user reads: the stage does not go on while the pointer is in the
+    // lesson window (a finger has no place when it is up).
+    if let (Some(at), Some(r)) = (l.done_at, shown)
+        && !st.touch_seen
+        && l.now - l.done_from < READ_S
+        && ctx
+            .input(|i| i.pointer.hover_pos())
+            .is_some_and(|p| r.response.rect.contains(p))
+    {
+        l.done_at = Some(at.max(l.now - NEXT_AFTER * 0.5));
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(CHECK_EVERY));
+    }
     if !open {
+        ask.stop = true;
+    }
+    do_asked(ctx, st, l, ask);
+}
+
+/// The end of the lesson: what comes next.
+fn finished_part(ui: &mut egui::Ui, l: &Lesson, ask: &mut Asked) {
+    ui.add_space(6.0);
+    ui.label(RichText::new(tr("You did all the steps of the lesson.")).color(ok_color(ui)));
+    if !l.texts.next.is_empty() {
+        ui.add_space(4.0);
+        ui.label(tr("Next:"));
+        for item in &l.texts.next {
+            if let Some(to) = help::show_spans(ui, item, false) {
+                ask.link = Some(to);
+            }
+        }
+    }
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ask.stop = ui.button(tr("Close")).clicked();
+        ask.back = ui
+            .button(tr("◀ Back"))
+            .on_hover_text(tr(
+                "Go to the step before. The design goes back to the start of that step.",
+            ))
+            .clicked();
+    });
+}
+
+/// The stage: its text, the step to do now, and the buttons.
+fn stage_part(ui: &mut egui::Ui, st: &AppState, l: &Lesson, hidden: bool, ask: &mut Asked) {
+    let n = l.stages.len();
+    ui.horizontal(|ui| {
+        ui.weak(fill("Step {} of {}", &[&(l.at + 1), &n]));
+        if let Some((heading, _)) = l.texts.stages.get(l.at) {
+            ui.weak("·");
+            ui.weak(heading);
+        }
+    });
+    ui.add(egui::ProgressBar::new((l.at as f32 + 1.0) / n.max(1) as f32).desired_height(4.0));
+    ui.add_space(4.0);
+    if let Some((_, lines)) = l.texts.stages.get(l.at) {
+        for line in lines {
+            let shown = ui.horizontal_top(|ui| {
+                match line {
+                    Line::Numbered(k, _) => {
+                        ui.add_sized([18.0, 14.0], egui::Label::new(format!("{k}.")));
+                    }
+                    Line::Bullet(_) => {
+                        ui.add_sized([18.0, 14.0], egui::Label::new("•"));
+                    }
+                    Line::Para(_) => {}
+                }
+                let (Line::Numbered(_, t) | Line::Bullet(t) | Line::Para(t)) = line;
+                help::show_spans(ui, t, false)
+            });
+            if let Some(to) = shown.inner {
+                ask.link = Some(to);
+            }
+        }
+    }
+    ui.add_space(4.0);
+    let done = l.current().is_none();
+    if done {
+        if l.stage()
+            .steps
+            .iter()
+            .any(|s| s.expect.is_some() || (!s.test_only && s.acts()))
+        {
+            ui.label(RichText::new(format!("✔ {}", tr("Done."))).color(ok_color(ui)));
+        }
+    } else if let Some(hint) = l.current().and_then(|s| l.hint(s, st.touch_seen)) {
+        egui::Frame::new()
+            .fill(MARK.gamma_multiply(0.15))
+            .corner_radius(4.0)
+            .inner_margin(6.0)
+            .show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                ui.horizontal_top(|ui| {
+                    ui.label(RichText::new("▶").color(MARK));
+                    help::show_spans(ui, &hint, false);
+                });
+                ui.horizontal_wrapped(|ui| {
+                    // The part of the stage: "2 of 5".
+                    let own: Vec<usize> = (0..l.stage().steps.len())
+                        .filter(|j| !l.stage().steps[*j].test_only && l.stage().steps[*j].acts())
+                        .collect();
+                    if own.len() > 1
+                        && let Some(k) = own.iter().position(|j| *j == l.step)
+                    {
+                        ui.weak(fill("Part {} of {}", &[&(k + 1), &own.len()]));
+                    }
+                    if l.can_do() && l.trouble.is_none() {
+                        ask.auto = ui
+                            .add_enabled(l.auto.is_none(), egui::Button::new(tr("Do It for Me")))
+                            .on_hover_text(tr("The lesson does this one step: watch where it clicks."))
+                            .clicked();
+                    }
+                    if hidden && l.trouble.is_none() {
+                        ask.show = ui
+                            .button(tr("Show the Marks"))
+                            .on_hover_text(tr("Move the view to the marks on the canvas."))
+                            .clicked();
+                    }
+                });
+            });
+    }
+    let warn = ui.visuals().warn_fg_color;
+    if l.trouble.is_none() {
+        if let Some((note, _)) = &l.note {
+            ui.label(RichText::new(note).color(warn));
+        } else if let Some(text) = l.current().and_then(|s| l.wrong_text(s)) {
+            ui.label(RichText::new(text).color(warn));
+        }
+    }
+    if let Some(t) = l.trouble {
+        ui.label(RichText::new(t.text()).color(warn));
+        for m in &l.misses {
+            ui.label(RichText::new(m.text()).weak());
+        }
+        ask.mend = t.mends()
+            && ui
+                .button(RichText::new(tr("Put It Right")).strong())
+                .on_hover_text(tr(
+                    "Take the design, the selection and the tool back to the start of the step, and do it again.",
+                ))
+                .clicked();
+    }
+    // The pictures of the stage: what it looks like (a phone has no room).
+    let room = !st.panels_below;
+    for name in l
+        .stage()
+        .steps
+        .iter()
+        .filter_map(|s| s.picture.as_deref())
+        .filter(|_| room)
+    {
+        if let Some(tex) = help::picture_texture(ui.ctx(), name) {
+            let size = tex.size_vec2();
+            // Not too high for a small screen.
+            let high = 0.22 * ui.ctx().content_rect().height();
+            let scale = (ui.available_width() / size.x).min(0.5).min(high / size.y);
+            ui.add(egui::Image::new((tex.id(), size * scale)));
+        }
+    }
+    ui.add_space(6.0);
+    ui.horizontal_wrapped(|ui| {
+        ask.back = ui
+            .add_enabled(l.at > 0, egui::Button::new(tr("◀ Back")))
+            .on_hover_text(tr(
+                "Go to the step before. The design goes back to the start of that step.",
+            ))
+            .clicked();
+        let next = if done { tr("Next ▶") } else { tr("Skip ▶") };
+        ask.next = ui
+            .button(next)
+            .on_hover_text(tr("Go to the next step. The design stays as it is."))
+            .clicked();
+        ask.tutorial = ui
+            .button(tr("Tutorial"))
+            .on_hover_text(tr("Open the tutorial of this lesson in the Help window."))
+            .clicked();
+        ask.stop = ui
+            .button(tr("Stop the Lesson"))
+            .on_hover_text(tr(
+                "Stop the lesson. The program keeps its place: the tutorial in the Help window can go on from it.",
+            ))
+            .clicked();
+    });
+}
+
+impl Lesson {
+    /// Puts the lesson window where it does not cover the marked widget, and
+    /// its text in front of the other windows. Gives the area of its corner.
+    fn place_window(&mut self, ctx: &egui::Context, st: &AppState, id: egui::Id) -> Option<Rect> {
+        let canvas = st.canvas_rect?;
+        let screen = ctx.content_rect();
+        let Some(own) = ctx.memory(|m| m.area_rect(id)) else {
+            return Some(self.home.area(canvas, screen));
+        };
+        let layer = egui::LayerId::new(egui::Order::Middle, id);
+        let mark = match &self.mark {
+            Some(Mark::Widget(r, _)) => Some(r.expand(6.0)),
+            _ => None,
+        };
+        let others = other_windows(ctx);
+        let rects: Vec<Rect> = others.iter().map(|(_, r)| *r).collect();
+        // On a phone the canvas is small: the window goes to the panels under
+        // it while the user works on the canvas.
+        let mut rects = rects;
+        if st.panels_below && mark.is_none() {
+            rects.extend([canvas; 3]);
+        }
+        self.home = self.home.away(own.size(), canvas, screen, mark, &rects);
+        let held = ctx.input(|i| i.pointer.any_down());
+        if mark.is_some_and(|m| own.intersects(m) && !held) {
+            // The user put the window there: it goes back to a corner.
+            crate::dock::release(ctx, id);
+        }
+        // Another window is over the mark (on a small screen, the lesson
+        // window can have no other place): the window with the mark goes in
+        // front.
+        if let (Some(m), Some(window), false) = (mark, self.mark_window, held)
+            && ctx
+                .layer_id_at(m.center())
+                .is_some_and(|l| l != window && l.order == egui::Order::Middle)
+        {
+            ctx.move_to_top(window);
+        } else if self.raised != Some(self.here()) && !held {
+            self.raised = Some(self.here());
+            ctx.move_to_top(layer);
+        }
+        Some(self.home.area(canvas, screen))
+    }
+
+    /// What is wrong in the field of the step (the text that the user typed
+    /// is after the text that was there).
+    fn wrong_text(&self, s: &Step) -> Option<String> {
+        let want = s.text.as_ref()?;
+        let typed = words(&self.seen.typed);
+        (typed.contains(&words(want)) && self.mark.is_some()).then(|| {
+            tr("The field has other text too. Click in the field, push Ctrl+A to select all of it, and type again.")
+                .to_string()
+        })
+    }
+}
+
+/// Does what the user clicked in the lesson window.
+fn do_asked(ctx: &egui::Context, st: &mut AppState, l: &mut Lesson, ask: Asked) {
+    if ask.stop {
         l.stopped = true;
+        return;
     }
-    if let Some(at) = go {
-        l.go(at);
-        l.held = back;
+    if ask.tutorial {
+        let heading = l.texts.stages.get(l.at).map(|(h, _)| h.clone());
+        st.open_help(&l.id, heading.as_deref());
     }
-    if full_ribbon {
+    if ask.show {
+        l.viewed = None;
+    }
+    if ask.auto {
+        l.start_auto(l.now);
+        ctx.request_repaint();
+    }
+    if ask.mend {
+        l.mend(st);
+        ctx.request_repaint();
+    }
+    if ask.back {
+        let to = if l.finished { l.at } else { l.at.saturating_sub(1) };
+        l.go_back_to(st, (to, 0));
+        l.held = true;
+    } else if ask.next {
+        l.go(l.at + 1);
+    }
+    if ask.full_ribbon {
         st.run(Cmd::Toggle(crate::ribbon::Flag::SimpleMode), ctx);
     }
-    if let Some(to) = link {
+    if let Some(to) = ask.link {
         if let Some(name) = to.strip_prefix(crate::samples::LINK) {
             st.open_sample(name);
             l.opened(name);
@@ -1056,6 +2214,46 @@ impl Lesson {
         } else {
             (self.at, self.step)
         }
+    }
+
+    /// The user clicks Next.
+    pub fn next(&mut self) {
+        self.go(self.at + 1);
+    }
+
+    /// The user clicks Do It for Me (if it is there).
+    pub fn do_it(&mut self) {
+        if self.auto.is_none() && self.can_do() && self.arrived == Some(self.here()) && self.note.is_none() {
+            self.start_auto(self.now);
+        }
+    }
+
+    /// The command of the marked step opens a window of the system.
+    pub fn system_window(&self) -> Option<Cmd> {
+        let s = self.current().filter(|s| s.check_only)?;
+        let here: Vec<&str> = s.command.as_deref()?.split(" > ").map(tr).collect();
+        steps::any_command_at(&here).ok()
+    }
+
+    /// The user clicks Put It Right, if it is there.
+    pub fn put_right(&mut self, st: &mut AppState) -> bool {
+        let there = self.trouble.is_some_and(Trouble::mends);
+        if there {
+            self.mend(st);
+        }
+        there
+    }
+
+    /// What stops the lesson: a message, or something that is not right.
+    pub fn failed(&self) -> Option<String> {
+        let trouble = self.trouble.map(|t| t.text().to_string());
+        self.note.as_ref().map(|(n, _)| n.clone()).or(trouble)
+    }
+
+    /// The lesson for a message of a test.
+    pub fn state(&self) -> String {
+        let hint = self.current().and_then(|s| self.hint(s, false));
+        format!("{hint:?}, the mark {:?}, {:?}", self.mark, self.misses)
     }
 
     /// The number of stages.
@@ -1100,6 +2298,42 @@ mod tests {
     fn the_window_id_is_its_english_title() {
         assert_eq!(WINDOW, "Lesson");
         assert!(help::WINDOW_HELP.contains(&(WINDOW, help::TUTORIALS_ID)));
+    }
+
+    /// The text of a stage names what its steps click, in each language.
+    #[test]
+    fn the_text_of_a_stage_names_its_steps() {
+        let plain = |s: &str| {
+            s.replace("**", "")
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .to_lowercase()
+        };
+        let mut misses = Vec::new();
+        for lang in ["en", "de", "es", "ja"] {
+            crate::i18n::set_language(lang);
+            for (id, _) in steps::HELP_STEPS {
+                let mut l = Lesson::new(id, 0).unwrap_or_else(|e| panic!("{e}"));
+                l.texts = l.make_texts(lang).unwrap_or_else(|e| panic!("{lang}: {e}"));
+                for (k, (stage, text)) in l.stages.iter().zip(&l.texts.stages).enumerate() {
+                    let text = plain(&format!("{text:?}"));
+                    for s in stage.steps.iter().filter(|s| !s.test_only) {
+                        let command = s.command.as_deref().and_then(|c| c.rsplit(" > ").next());
+                        // ("Add the other three in the same way.")
+                        let same = *id == "tutorial-multi-needle" && s.button.as_deref() == Some("Add");
+                        for name in [command, s.button.as_deref().filter(|_| !same)].into_iter().flatten() {
+                            let here = plain(tr(name).trim_end_matches('…'));
+                            if !text.contains(&here) {
+                                misses.push(format!("{lang} {id} stage {}: {name} ({here}) in {text}", k + 1));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        crate::i18n::set_language("en");
+        assert!(misses.is_empty(), "{}", misses.join("\n"));
     }
 
     /// Each step file is a lesson: its stages are items of its topic, in

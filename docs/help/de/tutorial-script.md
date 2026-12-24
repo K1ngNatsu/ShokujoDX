@@ -49,6 +49,7 @@ Sie zuerst Objekte aus, um nur sie zu ändern.
 Klicken Sie auf **Rückgängig**: Die zwei Satinsäulen bekommen ihre
 Abstände von vorher. Alle Änderungen eines Skripts sind ein Schritt.
 Klicken Sie auf **Wiederherstellen**, um sie wieder auszuführen.
+Schließen Sie dann das Fenster **Skripte**.
 
 Wenn ein Skript mit einem Fehler anhält, ändert sich das Design nicht.
 

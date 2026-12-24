@@ -366,7 +366,6 @@ impl FontLibrary {
     }
 
     /// `true` while the fonts of the computer are found.
-    #[cfg(test)]
     pub fn scanning(&self) -> bool {
         self.scan.is_some()
     }

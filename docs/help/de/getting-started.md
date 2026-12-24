@@ -18,9 +18,17 @@ Stickens](embroidery-basics). Um durch Tun zu lernen, beginnen Sie mit
 Eine Anleitung mit **Lektion beginnen** auf ihrer Karte ist auch eine
 Lektion: Das Programm zeigt im Fenster **Lektion** einen Schritt nach dem
 anderen, markiert die Schaltfläche oder die Stelle auf der Arbeitsfläche,
-die Sie klicken, und prüft das Design, bevor es weitergeht. Das Fenster
-hat **◀ Zurück**, **Überspringen ▶** und **Lektion beenden**. Eine
-Lektion, die Sie beenden, behält ihre Stelle.
+die Sie klicken, und prüft das Design, bevor es weitergeht. Sie müssen
+nicht genau sein: Ein Klick nahe an einer Markierung zählt, und ein Klick
+weit davon ändert nichts. Im Fenster:
+
+- **Für mich ausführen** macht den markierten Schritt und zeigt, wo es
+  klickt.
+- **In Ordnung bringen** erscheint, wenn etwas nicht so ist, wie der
+  Schritt es braucht. Es setzt das Design zum Anfang des Schritts zurück.
+- **◀ Zurück** geht zum Schritt davor, mit dem Design, wie es dort war.
+  **Überspringen ▶** geht zum nächsten Schritt.
+- **Lektion beenden** schließt die Lektion. Sie behält ihre Stelle.
 
 ## Die Startseite
 

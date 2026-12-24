@@ -515,10 +515,24 @@ pub fn menu_is_open(ctx: &egui::Context) -> bool {
             .is_some_and(|l| l + 1 >= pass)
 }
 
+/// The place of the popup of a folded panel that shows.
+pub fn folded_popup(ctx: &egui::Context) -> Option<Rect> {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data(|d| {
+        let last = d.get_temp::<u64>(open_key())?;
+        (last + 1 >= pass).then(|| d.get_temp::<Rect>(open_key()))?
+    })
+}
+
 /// Closes the popup of a folded panel (a command of it opened a window).
 pub(super) fn close_folded(ctx: &egui::Context) {
-    ctx.data_mut(|d| d.insert_temp(close_key(), true));
+    if folded_popup(ctx).is_some() {
+        ctx.data_mut(|d| d.insert_temp(close_key(), true));
+    }
 }
+
+/// The space between the popup of a folded panel and the edge of the screen.
+const SCREEN_EDGE: f32 = 12.0;
 
 /// The popup of a folded panel under `resp`; a click on `resp` opens and
 /// closes it. Unlike `egui::Popup::menu`, it keeps its own open state:
@@ -542,7 +556,10 @@ fn holding_popup(resp: &egui::Response, layout: egui::Layout, content: impl FnOn
     let any = egui::Popup::is_any_open(&ctx);
     ctx.data_mut(|d| d.insert_temp(list_key, any));
     let file_menu = egui::Popup::is_id_open(&ctx, file_menu::menu_id());
-    if ctx.data_mut(|d| d.remove_temp::<bool>(close_key())).is_some() || file_menu {
+    // (Only the panel that is open takes the key: more than one can be
+    // folded.)
+    let close = open && ctx.data_mut(|d| d.remove_temp::<bool>(close_key())).is_some();
+    if close || file_menu {
         open = false;
     }
     if resp.clicked() {
@@ -560,7 +577,12 @@ fn holding_popup(resp: &egui::Response, layout: egui::Layout, content: impl FnOn
         .gap(0.0)
         .close_behavior(egui::PopupCloseBehavior::IgnoreClicks)
         .open_bool(&mut shown)
-        .show(content);
+        .show(|ui| {
+            // On a phone the panel can be wider than the screen: it scrolls.
+            ui.set_max_width((ctx.content_rect().width() - 2.0 * SCREEN_EDGE).max(120.0));
+            egui::ScrollArea::horizontal().show(ui, |ui| ui.with_layout(layout, content));
+        });
+    let rect = area.as_ref().map_or(Rect::NOTHING, |a| a.response.rect);
     if area.is_some_and(|a| a.response.clicked_elsewhere()) && !resp.clicked() && !list_open {
         shown = false;
     }
@@ -569,6 +591,7 @@ fn holding_popup(resp: &egui::Response, layout: egui::Layout, content: impl FnOn
         ctx.data_mut(|d| {
             d.insert_temp(key, pass);
             d.insert_temp(open_key(), pass);
+            d.insert_temp(open_key(), rect);
         });
     } else if last.is_some() {
         ctx.data_mut(|d| d.remove::<u64>(key));

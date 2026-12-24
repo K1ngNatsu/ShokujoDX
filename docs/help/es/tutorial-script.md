@@ -46,7 +46,8 @@ antes unos objetos para cambiar solo esos.
 
 Haga clic en **Deshacer**: las dos columnas de satén recuperan sus
 separaciones de antes. Todos los cambios de un script son un paso. Haga
-clic en **Rehacer** para hacerlos otra vez.
+clic en **Rehacer** para hacerlos otra vez. Después cierre la ventana
+**Scripts**.
 
 Si un script se para con un error, el diseño no cambia.
 

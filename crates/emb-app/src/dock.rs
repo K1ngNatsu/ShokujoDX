@@ -32,6 +32,8 @@ pub enum Dock {
     Corner(Align2),
     /// Where the user put it.
     Free,
+    /// Under the canvas: a lesson on a small screen needs the canvas.
+    Under,
 }
 
 /// The corners that a window can dock at.
@@ -129,6 +131,36 @@ pub fn docked<'a>(
     docked_at(window, ctx, id, canvas, Align2::LEFT_TOP)
 }
 
+/// The window goes back to its home corner (the user moved it).
+pub fn release(ctx: &egui::Context, id: Id) {
+    ctx.data_mut(|d| {
+        d.get_temp_mut_or_default::<Docks>(docks_id())
+            .dock
+            .retain(|(i, _)| *i != id);
+    });
+}
+
+/// A lesson needs the canvas, and the window `id` covers it: the window goes
+/// under the canvas.
+pub fn put_under(ctx: &egui::Context, id: Id) {
+    release(ctx, id);
+    ctx.data_mut(|d| {
+        d.get_temp_mut_or_default::<Docks>(docks_id())
+            .dock
+            .push((id, Dock::Under));
+    });
+}
+
+/// The windows under the canvas go back to their corners (the end of a
+/// lesson).
+pub fn release_under(ctx: &egui::Context) {
+    ctx.data_mut(|d| {
+        d.get_temp_mut_or_default::<Docks>(docks_id())
+            .dock
+            .retain(|(_, d)| *d != Dock::Under);
+    });
+}
+
 /// As [`docked`], but the window docks at the corner `home` until the user
 /// moves it (the lesson window: at the bottom right, away from the
 /// command windows).
@@ -189,6 +221,7 @@ pub fn docked_at<'a>(
             let down = if c.y() == egui::Align::Max { -before } else { before };
             window.pivot(c).current_pos(Pos2::new(corner.x, corner.y + down))
         }
+        Dock::Under if !dragging => window.current_pos(Pos2::new(canvas.left() + MARGIN, canvas.bottom() + GAP)),
         _ => window,
     };
     ctx.data_mut(|d| d.insert_temp(docks_id(), s));

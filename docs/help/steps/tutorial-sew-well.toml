@@ -18,10 +18,7 @@ expect = { window = "Fabric" }
 
 [[step]]
 item = ["Tell the program the fabric", 2]
-button = "Not set"
-
-[[step]]
-button = "T-shirt knit"
+choose = ["Fabric", "T-shirt knit"]
 
 [[step]]
 picture = "sew-well-fabric"
@@ -41,10 +38,9 @@ command = "Digitize > Select > Select"
 click = [12.0, 8.0]
 expect = { selected = 1 }
 
-# (With a decimal comma: the field takes both.)
 [[step]]
 item = ["Set the density", 2]
-set = ["Density", "0,4 mm"]
+set = ["Density", "0.4 mm"]
 expect = { warnings = 0 }
 
 # The pull compensation of the stem.

@@ -21,7 +21,7 @@ disc, a white star, a red chevron and a gold satin ring.
 
 ## The machine and its needles
 
-1. On the **Design** tab, choose **Tajima multi-needle** in the
+1. On the **Hoop** tab, choose **Tajima multi-needle** in the
    **Machine** list. If the hoop of the design does not go on this
    machine, the program takes the smallest hoop of the machine that holds
    the design. The status line says which.
@@ -90,6 +90,8 @@ Click **Output > Orders > Thread Stock** again. **Threads to buy for 120
 pieces** compares the thread that the order needs with your spools. Each
 thread on the list shows the spools to buy.
 
+Close the window when you are ready.
+
 ![The threads to buy](multi-needle-stock)
 
 ## The worksheet
@@ -98,12 +100,14 @@ Click **Output > Print > Print Preview**. The worksheet for the operator
 has the order, the needle of each color, the threads that go on the
 needles at the start, and the threads to buy.
 
+Close the window when you are ready.
+
 ![The worksheet with the needles](multi-needle-worksheet)
 
 ## If it does not look right
 
 - **The Needles window asks for a machine.** Choose the machine of the
-  design on the **Design** tab first.
+  design on the **Hoop** tab first.
 - **Use Threads in Stock is gray.** Add threads to the stock first.
 - **A thread changed to a color that is too different.** Undo, add a
   thread of a nearer color to the stock, and click **Use Threads in

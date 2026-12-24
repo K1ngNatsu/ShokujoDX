@@ -17,10 +17,12 @@ tab = "Hoop"
 
 [[step]]
 choose = ["Machine", "Tajima multi-needle"]
+panel = "Machine and Hoop"
 
 [[step]]
 item = ["The machine, the cap frame and the fabric", 2]
 choose = ["Hoop", "Wide cap frame 360 x 75 (270 degree class)  (360 × 75 mm)"]
+panel = "Machine and Hoop"
 
 [[step]]
 item = ["The machine, the cap frame and the fabric", 3]

@@ -14,7 +14,7 @@ wohin der zweite Teil kommt.
 
 1. Klicken Sie auf [Das Startdesign öffnen](sample:hooping-banner). Es ist
    eine Reihe von fünf Punkten, 380 mm breit.
-2. Wählen Sie auf dem Tab **Design** Ihre Maschine und Ihren größten
+2. Wählen Sie auf dem Tab **Rahmen** Ihre Maschine und Ihren größten
    Rahmen. Orange Umrisse zeigen die Objekte, die aus dem Rahmen gehen.
 
 ## Die Einspannungen erstellen
@@ -70,7 +70,7 @@ Einspannblatt (PDF) mit der Reihenfolge und den Stellen.
   größer als beide Einspannungen ist, und richten Sie die Kreuze
   sorgfältig aus.
 - **Automatisches Layout tut nichts.** Das Design hat das freie Feld als
-  Rahmen. Wählen Sie auf dem Tab **Design** einen Rahmen.
+  Rahmen. Wählen Sie auf dem Tab **Rahmen** einen Rahmen.
 - **Eine Einspannung hat eine Warnung.** Öffnen Sie **Einspannungen
   ansehen**, und klicken Sie auf die Einspannung, um sie zu sehen.
 

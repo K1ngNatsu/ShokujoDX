@@ -35,7 +35,7 @@ The worksheet tells the operator how to sew the design:
 
 Click **Output > Print > Print Preview** to see the worksheet before you
 print it. **Approval sheet** shows the sheet for the customer. **Save
-PDF…** saves the sheet.
+PDF…** saves the sheet. Close the window when you are ready.
 
 ![The worksheet in Print Preview](output-worksheet)
 

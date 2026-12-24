@@ -14,7 +14,7 @@ muestran dónde va la segunda parte.
 
 1. Haga clic en [Abrir el diseño inicial](sample:hooping-banner). Es una
    fila de cinco puntos, de 380 mm de ancho.
-2. En la pestaña **Diseño**, seleccione su máquina y su bastidor más
+2. En la pestaña **Bastidor**, seleccione su máquina y su bastidor más
    grande. Los contornos naranjas muestran los objetos que salen del
    bastidor.
 
@@ -66,7 +66,7 @@ hoja de colocaciones (PDF) con el orden y los lugares.
   colocar en el bastidor. Use una entretela firme más grande que las dos
   colocaciones, y alinee las cruces con cuidado.
 - **Distribución automática no hace nada.** El diseño tiene el campo
-  abierto como bastidor. Seleccione un bastidor en la pestaña **Diseño**.
+  abierto como bastidor. Seleccione un bastidor en la pestaña **Bastidor**.
 - **Una colocación tiene una advertencia.** Abra **Vista previa de
   colocaciones** y haga clic en la colocación para verla.
 

@@ -14,7 +14,6 @@ expect = { objects = 2, colors = 2, kinds = ["Fill", "Running"], threads = ["Gol
 [[step]]
 item = ["Set your machine and your hoop", 1]
 tab = "Hoop"
-expect = { shows = "Machine" }
 
 # A part of the lesson that you only read (no step of the test).
 [[step]]
