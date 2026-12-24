@@ -10,6 +10,65 @@ Dieses Thema listet die Änderungen jeder Version, die neueste zuerst.
 **Hilfe > Was ist neu** öffnet es. Nach einem Update hat die Startseite
 einen Link dazu.
 
+## Version 0.9.0
+
+Viele Befehle haben in dieser Version einen neuen Platz, und die Lektionen
+helfen Ihnen mehr. Ihre Designs und Einstellungen bleiben, wie sie sind.
+
+**Das Menüband folgt Ihrer Arbeit.** Die Tabs sind jetzt
+**Digitalisieren**, **Stiche**, **Schrift**, **Grafik**, **Spezial**,
+**Bearbeiten**, **Anordnen**, **Farbe**, **Rahmen**, **Ansicht**,
+**Ausgabe** und **Hilfe**. Die Sticharten sind auf **Stiche**, die Maschine
+und der Rahmen auf **Rahmen**, und alles, was das Programm verlässt, ist
+auf **Ausgabe**. **Exportieren**, **Auf USB senden** und die Suche stehen
+in jedem Tab oben rechts.
+
+**Sie finden einen Befehl nicht?** Die Suche oben rechts kennt
+Alltagswörter, die früheren Namen der Befehle, die Maschinen, die Rahmen
+und die Einstellungen. Der Tooltip einer grauen Schaltfläche sagt, was
+zuerst zu tun ist.
+
+**Neue Namen.** Form heißt **Füllform**, Säule C heißt **Säule mit fester
+Breite**, Manuell heißt **Einzelstiche**, Komplexe Füllung heißt **Füllung
+mit Löchern**, Führungslinie heißt **Reihen biegen** und Führungslinien
+heißt **Linien folgen**. Rand hinzufügen, Ränder und Randkontur sind ein
+Befehl: **Rand**. **Importieren** ist ein Befehl für jede Art von Datei.
+
+**Lektionen, die Ihnen helfen.** Ein Klick nahe an einer Markierung zählt,
+und ein Klick weit davon ändert nichts. Wenn Sie schneller sind als die
+Lektion, kommt sie mit. **Für mich ausführen** macht einen Schritt und
+zeigt, wo es klickt, **In Ordnung bringen** behebt einen Fehler, und
+**◀ Zurück** nimmt auch das Design mit zurück. Die Lektionen ändern nur
+ihre eigenen Designs, Ihre Maschine und Ihr Rahmen kommen am Ende zurück,
+und die Texte sind auf Deutsch, Spanisch und Japanisch.
+
+**Klicks, die tun, was Sie erwarten.** Ein Klick auf eine Farbe öffnet ein
+Farbfenster mit den Garnen des Designs, einer Suche in der Garnkarte und
+einer freien Farbe. Ein Doppelklick auf eine Form öffnet ihre Knoten. X, Y,
+W und H können Sie unter dem Menüband eintippen. **Schrift** öffnet sofort
+ihr Fenster: Schreiben Sie den Text und klicken Sie dann auf seine Stelle,
+oder ziehen Sie ein Feld, um auch die Höhe festzulegen.
+
+**Ein Aussehen für alle Fenster.** Die Hauptschaltfläche eines
+Fensters ist blau, und ihr Name sagt, was sie tut. Die Optionen haben Seiten,
+**Design ausgeben** hat Vorgaben für Ihre Maschine, für die Werkstatt und
+für den Kunden, die Liste der Schriften zeigt jede Schrift in ihren eigenen
+Buchstaben, und die Startseite hat große Karten.
+
+**Stiche.** **Seiten tauschen** legte bei einem Satin mit Bändern die
+Unterlage nach oben; jetzt behalten die Bänder ihre Stickreihenfolge. Ein
+Satin mit Neigung, der von seinem anderen Ende gestickt wird, neigt sich
+jetzt so, wie Sie ihn gezeichnet haben. Die Bänder eines geschlossenen
+Satins schließen sich. Die Maschinendateien, die Sie früher erstellt haben,
+ändern sich nicht: Öffnen Sie das Design und geben Sie es erneut aus.
+
+**Dateien.** Einige Sonderfarben eines PDF waren weiß; jetzt haben sie ihre
+Farbe. Die Geschwindigkeit in einer U01-Datei stimmt vom ersten Stich an.
+
+**Skripte und Agenten.** `emb-cli output`, `emb-cli script --out` und die
+Werkzeuge für Agenten schreiben nicht über die Projektdatei eines anderen
+Designs. Mit `--replace` tun es die Befehle von `emb-cli`.
+
 ## Version 0.8.4
 
 Diese Version hat keine große neue Funktion. Sie enthält die Korrekturen

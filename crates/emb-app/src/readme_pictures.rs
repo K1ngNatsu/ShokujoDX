@@ -378,9 +378,10 @@ fn write_readme_pictures() {
         .copied()
         .reduce(Rect::union)
         .expect("the wizard shows");
+    // Only the window: no cut parts of the program round it.
     let screen = Rect::from_min_size(Pos2::ZERO, WINDOW);
     shot.picture
-        .crop(window.expand(8.0).intersect(screen))
+        .crop(window.intersect(screen))
         .save(&out_dir().join("picture-to-design.png"))
         .unwrap();
     println!("picture-to-design.png");
@@ -401,6 +402,8 @@ fn write_readme_pictures() {
         .expect("the badge has a sketch");
     st.open_sketch(sketch);
     st.zoom_to_selection();
+    // The message of the start of the mode would be over the sketch.
+    st.message.clear();
     let shot = studio.shot(&mut app, WINDOW);
     shot.picture.save(&out_dir().join("sketch.png")).unwrap();
     println!("sketch.png");

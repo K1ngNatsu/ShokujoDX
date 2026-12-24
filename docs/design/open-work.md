@@ -1,6 +1,6 @@
 # Open work
 
-Date: 2026-12-23 (made current by the audit of 2026-12-23) · Status:
+Date: 2026-12-24 (made current by the audit of 2026-12-23 and the preparation of v0.9.0) · Status:
 Reference. One list of the work that is not finished: from the roadmap,
 the plans of the phases, the audits and the inventory
 (`docs/design/feature-inventory.md`). Work that is done is not in this
@@ -35,7 +35,7 @@ The work after v0.8.3 is the review of the whole project of 2026-12-21
 (ADR 0250, 0251; "The work after v0.8.3" in the roadmap). It is in
 v0.8.4. The work after v0.8.4 is the review of the windows (ADR 0253 to
 0255), the lessons that help the user (ADR 0256) and their audit; it is
-not released.
+for v0.9.0.
 
 What is open is mostly proof: the checks of the owner, tests with users,
 and tests on other machines and systems. The owner checks the stitches
@@ -149,7 +149,7 @@ tests below are still open.
 | Lettering of more than one line in a font: each line sews from its left end, so after a line the needle goes back across the design. A letter of one column sews the nearer way (ADR 0220), and the lines of lettering from shapes go back and forth (ADR 0221); a line of a font from the right needs the letters routed for that way (the font files have the routes from left to right) | Done for lettering from shapes; not made for fonts | ADR 0220, 0221 |
 | Picture to Design: a word of one or two letters with no line of text of its color is not lettering (a monogram alone) | Not made: two hair strands of a drawing pass the same tests; the word sews as satins or a fill. Joined script is not lettering either, but it sews as routed columns of Convert to Satin, the same steps (ADR 0194) | ADR 0203 |
 | Picture to Design: trims between the pieces of one color in a busy drawing (anime drawing of the testers: 77 of 93 trims, now that its line art sews as one network, ADR 0213, and a run of the route of a satin area can go along the edge of a sewn column, ADR 0214). Of the 67 trims between two areas of one color, only 3 have another area that could start within the trim distance of where the needle stops: an order of the areas does not help (a nearest-neighbor order of the areas gave 119 trims). Inside the routes of the satin areas, 11 of the 25 links that were trims have no way under the columns that sew later or along the edges of the sewn columns either (a wider beam search of the order gave at most 3 fewer in an area). A color order for hidden travel gave 124 of 130 trims with the look kept; fewer only where details or letters are not on top any more. Measured again with the tatami travel of ADR 0210: the order of the trial gives 81 of 93 trims only because the skin sews last and the eyes, the mouth and the shades of the face are holes in it; with each detail kept on top, 92 of 93 (on the other tester pictures, at most one trim fewer) | Not adopted (a trial on the branch `trial/travel-order`). A Finish check that compares the plan of another order is not made: one trim fewer is not worth a second stitch step (about 5 s on the drawing). No next idea: the other trims have no hidden way in the picture; fewer small areas or less detail (the Finish check of many trims) give fewer trims. Measured on 2026-12-11 | ADR 0082, 0199, 0208, 0209, 0213, 0214 |
-| Browser version, step 2: the web version for computers | Not started. Step 1 (a trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.8.4, about 55 MB to download) | P15 in the roadmap, `docs/design/p15-trial-report.md` on the branch |
+| Browser version, step 2: the web version for computers | Not started. Step 1 (a trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.9.0, about 55 MB to download) | P15 in the roadmap, `docs/design/p15-trial-report.md` on the branch |
 | A smaller download: a help package, or the browser version loads the embroidery fonts and the help pictures when it first needs them; help pictures with a palette of their colors (0.7 MB less) | Not made. Measured on 2026-11-27: link-time optimization is not worth its build time (5 % smaller with fat LTO, builds three times slower) | ADR 0162 |
 | A bundled Ink/Stitch font | Needs a font with a license that permits it (the owner chose a test only) | P18 Milestone 6 |
 | Send to the Brother Skitch PP1 over Bluetooth (see "Ideas from zigzag" below) | Only when a tester has a Skitch | — |

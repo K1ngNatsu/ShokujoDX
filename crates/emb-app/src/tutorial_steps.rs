@@ -1058,7 +1058,10 @@ fn run_itself(id: &str, text: &str, way: Way) -> Result<(), String> {
     }
     r.app.state().start_lesson(id, 0);
     let mut last = ((0, 0), 0);
-    let start = std::time::Instant::now();
+    // The furthest step, and when the lesson came to it. The time limit is
+    // for a lesson that does not go on: on a busy computer a long lesson
+    // with a mistake at each step needs more than the limit in all.
+    let mut furthest = ((0, 0), std::time::Instant::now());
     // The steps with a mistake already, and the clicks on Put It Right.
     let mut slipped = std::collections::BTreeSet::new();
     let mut mends = 0;
@@ -1091,7 +1094,11 @@ fn run_itself(id: &str, text: &str, way: Way) -> Result<(), String> {
             return Ok(());
         }
         last = if last.0 == at { (at, last.1 + 1) } else { (at, 0) };
-        if mends > 60 || (last.1 > 1500 || slips.is_some()) && start.elapsed() > std::time::Duration::from_secs(240) {
+        if at > furthest.0 {
+            furthest = (at, std::time::Instant::now());
+        }
+        let long = furthest.1.elapsed() > std::time::Duration::from_secs(240);
+        if mends > 60 || (last.1 > 1500 || slips.is_some()) && long {
             let e = format!("{} (put right {mends} times)", of("the lesson does not go on", l));
             return Err(r.stopped(id, e));
         }
