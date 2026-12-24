@@ -291,7 +291,8 @@ pub(super) fn views_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
             };
             let r = ui
                 .add_enabled(st.can(cmd, s), egui::Button::new(text))
-                .on_hover_text(tip);
+                .on_hover_text(tip)
+                .on_disabled_hover_text(st.why_not(cmd, s).unwrap_or(tip));
             if r.hovered() {
                 st.hover_cmd = Some(cmd);
             }

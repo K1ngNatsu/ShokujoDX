@@ -151,7 +151,7 @@ nicht brauchen.
 - Um ihn ein- oder auszuschalten, klicken Sie auf **Hilfe > Einfacher
   Modus**, oder benutzen Sie das Kästchen auf der Startseite oder in den
   Optionen.
-- Im einfachen Modus schaltet **Ansicht > Einfacher Modus** ihn wieder aus.
+- Im einfachen Modus schaltet **Hilfe > Einfacher Modus** ihn wieder aus.
 - Alle Befehle des einfachen Modus sind auch auf dem vollen Menüband.
 
 ## Bevor Sie ein Design beginnen

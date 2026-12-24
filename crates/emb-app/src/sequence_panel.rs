@@ -243,9 +243,9 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState, design: &Design) {
     let avoidable = mergeable(ui, st, design);
     ui.horizontal_wrapped(|ui| {
         ui.label(crate::i18n::fill(
-            "{} objects · {} color change{}",
+            "{} · {} color change{}",
             &[
-                &(design.objects().len()),
+                &crate::kit::count(design.objects().len(), "1 object", "{} objects"),
                 &(blocks.saturating_sub(1)),
                 &(if blocks == 2 { "" } else { "s" }),
             ],
@@ -473,7 +473,17 @@ fn block_header(ui: &mut egui::Ui, st: &mut AppState, design: &Design, rect: Rec
         .on_hover_text(tr("Click to change the thread of this block"));
     let color_resp = crate::a11y::named(color_resp, tr("Change the thread"));
     let now = thread.map_or(emb_model::Rgb(128, 128, 128), |t| t.color);
-    crate::color_pick::thread_box(&color_resp, st, ids, now);
+    // Locked objects do not change.
+    let free: Vec<ObjectId> = ids
+        .iter()
+        .copied()
+        .filter(|id| design.object(*id).is_some_and(|o| !o.locked))
+        .collect();
+    if !free.is_empty() {
+        crate::color_pick::thread_box(&color_resp, st, &free, now);
+    } else if color_resp.clicked() {
+        st.message = tr("The objects of this block are locked.").into();
+    }
 
     if arrow.clicked() {
         if collapsed {

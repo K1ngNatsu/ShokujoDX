@@ -107,6 +107,11 @@ fn hash_of_file(path: &Path) -> Option<u64> {
     Some(h.finish())
 }
 
+/// One name for a file, with each way to write its path.
+fn real_path(path: &Path) -> PathBuf {
+    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
 /// The design of the agent, and its project file.
 pub struct Session {
     doc: Document,
@@ -116,7 +121,7 @@ pub struct Session {
     shown: Option<PathBuf>,
     /// The bytes of the file of the design after the last open or save of
     /// this session (their hash): the user can save it in the program.
-    known: Option<(PathBuf, u64)>,
+    known: std::collections::BTreeMap<PathBuf, u64>,
     /// The stitches of the objects, for the next plans.
     cache: std::cell::RefCell<emb_stitch::StitchCache>,
     /// The last stitch plan and the state of the design that it is of.
@@ -135,7 +140,7 @@ impl Session {
             doc: Document::new(Design::new("Design")),
             path: None,
             shown: None,
-            known: None,
+            known: Default::default(),
             cache: Default::default(),
             planned: Default::default(),
         }
@@ -163,24 +168,36 @@ impl Session {
 
     /// Notes what is in the file of the design now.
     fn note_file(&mut self, path: &Path) {
-        self.known = hash_of_file(path).map(|h| (path.to_path_buf(), h));
+        if let Some(h) = hash_of_file(path) {
+            self.known.insert(real_path(path), h);
+        }
     }
 
-    /// Writes the design in `path`. A file of this session that another
-    /// program changed stays: it can have work of the user.
-    fn save_to(&mut self, path: &Path, overwrite: bool) -> Result<(), String> {
-        let theirs = match &self.known {
-            Some((p, h)) if p == path => hash_of_file(path).is_some_and(|now| now != *h),
-            _ => false,
-        };
-        if theirs && !overwrite {
-            return Err(format!(
-                "{} changed since this session read or wrote it: the user saved it in another program. \
-                 Use open_design to get those changes (discard_changes: true), or save_design with \
-                 overwrite: true.",
-                path.display()
-            ));
+    /// An error if the file `path` can have work of the user: it is there,
+    /// and it is not as this session read or wrote it (ADR 0176, ADR 0250).
+    fn may_write(&self, path: &Path, overwrite: bool) -> Result<(), String> {
+        if overwrite || !path.exists() {
+            return Ok(());
         }
+        match self.known.get(&real_path(path)) {
+            Some(h) if hash_of_file(path) == Some(*h) => Ok(()),
+            Some(_) => Err(format!(
+                "{} changed since this session read or wrote it: the user saved it in another program. \
+                 Use open_design with this file to get those changes (discard_changes: true), or \
+                 save_design with this path and overwrite: true.",
+                path.display()
+            )),
+            None => Err(format!(
+                "{} is there already, and it is not a file of this session. Use another name or folder, \
+                 or overwrite: true (ask the user first).",
+                path.display()
+            )),
+        }
+    }
+
+    /// Writes the design in `path`, if [`Session::may_write`] permits it.
+    fn save_to(&mut self, path: &Path, overwrite: bool) -> Result<(), String> {
+        self.may_write(path, overwrite)?;
         project::save(self.design(), path).map_err(|e| format!("{}: {e}", path.display()))?;
         self.note_file(path);
         Ok(())
@@ -652,7 +669,7 @@ static TOOLS: [Tool; 28] = [
                 "overwrite",
                 Kind::Flag,
                 false,
-                "true: write over changes that the user saved in the program. Ask the user first.",
+                "true: write over a file that is there already, or over changes that the user saved in the program. Ask the user first.",
             ),
         ],
         reads: false,
@@ -987,6 +1004,12 @@ static TOOLS: [Tool; 28] = [
                 "The number of copies (5 if not given, at most 24).",
             ),
             p("path", Kind::Text, true, "The project file to write."),
+            p(
+                "overwrite",
+                Kind::Flag,
+                false,
+                "true: write over a file that is there already. Ask the user first.",
+            ),
         ],
         reads: false,
         destroys: true,
@@ -1131,7 +1154,7 @@ fn new_design(s: &mut Session, a: &Args) -> Result<Out, String> {
     s.doc = Document::new(d);
     s.path = None;
     s.shown = None;
-    s.known = None;
+    s.known.clear();
     out(s.summary())
 }
 
@@ -1190,7 +1213,7 @@ fn open_design(s: &mut Session, a: &Args) -> Result<Out, String> {
         .is_some_and(|e| e.eq_ignore_ascii_case(project::FILE_EXTENSION));
     s.doc = Document::new(d);
     s.shown = None;
-    s.known = None;
+    s.known.clear();
     if is_project {
         s.note_file(&path);
     }
@@ -1669,7 +1692,7 @@ fn picture(s: &mut Session, a: &Args) -> Result<Out, String> {
     let png = pic.png();
     let mut value = json!({"width": pic.width, "height": pic.height, "px_per_mm": round(px)});
     if let Some(path) = a.text("path")? {
-        std::fs::write(path, &png).map_err(|e| format!("{path}: {e}"))?;
+        emb_geom::file::write(Path::new(path), &png).map_err(|e| format!("{path}: {e}"))?;
         value["file"] = json!(path);
     }
     Ok(Out { value, png: Some(png) })
@@ -1689,13 +1712,6 @@ fn export(s: &mut Session, a: &Args) -> Result<Out, String> {
         }
     }
     let overwrite = a.flag("overwrite")?.unwrap_or(false);
-    if proj.exists() && s.path.as_ref() != Some(&proj) && !overwrite {
-        return Err(format!(
-            "{} is there already, and it is not the file of this session. Use another folder or name \
-             (set_design), or overwrite: true.",
-            proj.display()
-        ));
-    }
     std::fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     s.save_to(&proj, overwrite)?;
     let o = crate::OutputOptions {
@@ -1717,6 +1733,7 @@ fn export(s: &mut Session, a: &Args) -> Result<Out, String> {
         picture_dpi: crate::DEFAULT_DPI,
         clear_picture: false,
         sewout_gif: false,
+        replace: false,
     };
     let (files, _) = crate::output(&proj, &folder, None, &o)?;
     let mut files: Vec<String> = files.iter().map(|f| f.display().to_string()).collect();
@@ -1739,7 +1756,15 @@ fn test_swatches(s: &mut Session, a: &Args) -> Result<Out, String> {
         .map_or(emb_letter::swatch::DEFAULT_COPIES, |c| c.max(0.0) as usize);
     let made = crate::swatch_design(s.design(), &ids, setting, a.number("from")?, a.number("to")?, copies)?;
     let path = PathBuf::from(a.need_text("path")?);
+    if s.path.as_ref().is_some_and(|p| real_path(p) == real_path(&path)) {
+        return Err(format!(
+            "{} is the file of this session: give the swatches another file",
+            path.display()
+        ));
+    }
+    s.may_write(&path, a.flag("overwrite")?.unwrap_or(false))?;
     project::save(&made.design, &path).map_err(|e| format!("{}: {e}", path.display()))?;
+    s.note_file(&path);
     let mut v = json!({
         "file": path.display().to_string(),
         "values": made.values.iter().map(|v| round(*v)).collect::<Vec<_>>(),
@@ -1907,7 +1932,7 @@ fn show(s: &mut Session, _: &Args) -> Result<Out, String> {
                         .unwrap_or_default()
                 }
             };
-            project::save(s.design(), &p).map_err(|e| format!("{}: {e}", p.display()))?;
+            s.save_to(&p, false)?;
             s.shown = Some(p.clone());
             p
         }

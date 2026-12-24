@@ -132,11 +132,7 @@ fn part<R>(
             .id_salt("part")
             .default_open(open)
             .show_unindented(ui, add);
-        // The screen reader and a lesson see if the part is open: a click
-        // on a part that is open folds it (the step `unfold`).
-        let id = r.header_response.id;
-        let open = egui::collapsing_header::CollapsingState::load(ui.ctx(), id).is_some_and(|s| s.is_open());
-        ui.ctx().accesskit_node_builder(id, |n| n.set_expanded(open));
+        crate::kit::tell_open(ui, &r.header_response);
         r.body_returned
     })
     .inner

@@ -617,20 +617,12 @@ pub fn menu(ui: &mut egui::Ui, st: &mut AppState, target: MarkRef) {
             }
         }
         ui.separator();
-        ui.horizontal(|ui| {
-            let c = color_of(st, &style);
-            let mut c = Rgb(c.r(), c.g(), c.b());
-            if crate::color_pick::button(ui, &mut c).changed() {
-                // The picker gives a color in each frame: one undo step.
-                let key = emb_model::MergeKey::new(format!("guide-color-{target:?}"));
-                st.doc.edit_merged(tr("Guide Color"), key, |d| {
-                    if let Some(s) = style_mut(d, target) {
-                        s.color = Some(c);
-                    }
-                });
-            }
-            ui.label(tr("Other color"));
-        });
+        // The color box cannot open from a menu (one of them shows at a
+        // time): the window of the guide has it.
+        if ui.button(tr("Other Color…")).clicked() {
+            st.edit_guide(target);
+            ui.close();
+        }
     });
     let mut dashed = !style.solid;
     if ui.checkbox(&mut dashed, tr("Dashed")).clicked() {
@@ -699,6 +691,22 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     }
                     if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                         apply = true;
+                    }
+                    ui.end_row();
+                }
+                if let Some(style) = style_of(st.doc.design(), e.target) {
+                    ui.label(tr("Color"));
+                    let c = color_of(st, &style);
+                    let mut c = Rgb(c.r(), c.g(), c.b());
+                    if crate::color_pick::button(ui, &mut c).changed() {
+                        // The picker gives a color in each frame: one undo step.
+                        let key = emb_model::MergeKey::new(format!("guide-color-{:?}", e.target));
+                        let target = e.target;
+                        st.doc.edit_merged(tr("Guide Color"), key, |d| {
+                            if let Some(s) = style_mut(d, target) {
+                                s.color = Some(c);
+                            }
+                        });
                     }
                     ui.end_row();
                 }

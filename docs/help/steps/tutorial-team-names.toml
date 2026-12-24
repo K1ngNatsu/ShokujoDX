@@ -33,7 +33,7 @@ button = "Add the selected lettering as a column"
 # Add the names.
 [[step]]
 item = ["Add the names", 1]
-button = "Paste a list"
+unfold = "Paste a list"
 
 [[step]]
 item = ["Add the names", 2]

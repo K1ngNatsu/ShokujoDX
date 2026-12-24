@@ -43,7 +43,7 @@ pub fn publish(ctx: &egui::Context, st: &AppState) {
         .map(|t| (t.id, t.name.clone(), t.color))
         .collect();
     let same_chart = |p: &Palette| match (&p.chart, st.chart()) {
-        (Some(a), Some(b)) => a.name == b.name && a.threads.len() == b.threads.len(),
+        (Some(a), Some(b)) => **a == *b,
         (a, b) => a.is_none() && b.is_none(),
     };
     if old.as_ref().is_some_and(|p| p.threads == threads && same_chart(p)) {
@@ -304,6 +304,29 @@ fn free_color(ui: &mut egui::Ui, c: &mut HsvaGamma) -> bool {
     changed
 }
 
+/// The thread of `d` with the color `color`: one that is there, else the
+/// thread of the chart with exactly this color (with its name and code),
+/// else a new thread with the name of the color.
+fn thread_of_chart(d: &mut emb_model::Design, color: Rgb, chart: Option<&ThreadChart>) -> ThreadId {
+    let from = d.threads.len();
+    let id = d.thread_for_color(color);
+    name_new_threads(d, from, chart);
+    id
+}
+
+/// Gives the threads of `d` from the number `from` on the name and the code
+/// of the thread of the chart with exactly their color.
+pub fn name_new_threads(d: &mut emb_model::Design, from: usize, chart: Option<&ThreadChart>) {
+    let Some(chart) = chart else { return };
+    let new: Vec<_> = d.threads.iter().skip(from).map(|t| (t.id, t.color)).collect();
+    for (id, color) in new {
+        if let Some(k) = chart.threads.iter().position(|t| t.color == color) {
+            let i = d.colorway;
+            d.set_colorway_look(i, id, chart_look(chart, k));
+        }
+    }
+}
+
 impl AppState {
     /// Gives the objects `ids` the picked thread, as one undo step. A color
     /// that the design does not have becomes a new thread. The thread is
@@ -327,6 +350,7 @@ impl AppState {
         } else {
             tr("Change thread")
         };
+        let chart = self.chart().cloned();
         let thread = self.doc.edit(label, |d| {
             let t = known.unwrap_or_else(|| match pick {
                 Pick::Chart(look) => {
@@ -335,7 +359,7 @@ impl AppState {
                     d.set_colorway_look(i, id, look);
                     id
                 }
-                Pick::Color(c) => d.thread_for_color(c),
+                Pick::Color(c) => thread_of_chart(d, c, chart.as_ref()),
                 Pick::Thread(t) => t,
             });
             for id in ids {
@@ -435,6 +459,17 @@ mod tests {
                 ]);
             }
         }
+    }
+
+    /// A field that keeps only a color gives the thread of the chart.
+    #[test]
+    fn a_color_of_the_chart_has_the_name_and_the_code() {
+        let mut h = Harness::new();
+        let look = chart_look(h.st.chart().unwrap(), 5);
+        let id = h.st.doc.design().objects()[0].id;
+        h.st.give_thread(&[id], Pick::Color(look.color));
+        let d = h.st.doc.design();
+        assert_eq!(ThreadLook::of(d.thread(d.object(id).unwrap().thread).unwrap()), look);
     }
 
     /// The box opens and its parts work. (Before, the field of the code

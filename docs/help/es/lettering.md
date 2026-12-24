@@ -332,7 +332,7 @@ borde y adornos.
   la inicial más grande.
 - **Borde**: la **Forma** (círculo, óvalo, cuadrado, cuadrado redondeado,
   rombo, círculo doble), la **Puntada** (satén, puntada recta, recta
-  triple), el **Ancho** y el **Espacio** hasta las iniciales.
+  triple), el **Ancho** y el **Espacio hasta el borde**.
 - **Adornos**: punto, rombo, estrella, corazón, hoja o voluta, a la
   izquierda y a la derecha, arriba y abajo, o en los cuatro lados.
 - **Plantillas** define todo esto a la vez. **Guardar como plantilla**

@@ -20,7 +20,7 @@ pub enum BorderKind {
     Plain,
     /// A border of the list, round the box of the objects.
     Decorative,
-    /// A border that follows its objects (a border trace, ADR 0043).
+    /// A border that follows its objects (a border trace, ADR 0025).
     Linked,
 }
 

@@ -122,14 +122,16 @@ See [The design library and clipart](library).
 
 ## Stitch types
 
-The **Stitch Types** panel sets the **Outline Type** of lines, the **Fill Type** of fills and the **Column Type** of columns, and has the special
-fills: motifs, guide lines, split lines, tartans, gradients and ripples.
-See [Stitch types](stitch-types).
+The **Stitches** tab has the stitch types. Its panel **Stitch Types** sets
+the **Outline Type** of lines, the **Fill Type** of fills and the **Column
+Type** of columns. The panels **Direction** and **Patterns and Colors**
+have guide lines, split lines, ripples, motifs, tartans and gradients. See
+[Stitch types](stitch-types).
 
 ## Machine functions
 
-Machine functions tell the machine what to do after an object. Select
-the objects, then click:
+Machine functions tell the machine what to do after an object. Select the
+objects, then click in the panel **Stitches > Machine Functions**:
 
 - **Stop After**: the machine stops after the selected objects, for
   example to put on appliqué fabric.

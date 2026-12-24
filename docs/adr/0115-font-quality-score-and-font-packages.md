@@ -3,6 +3,7 @@
 Date: 2026-11-18 · Status: Accepted (ADR 0119 adds two measures to the score;
 after the audit of P21, three of the four fonts of earlier versions are
 back in the program)
+The font lists show words for the score now (ADR 0255).
 
 ## Context
 

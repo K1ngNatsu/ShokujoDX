@@ -93,14 +93,20 @@ pub(super) fn tooltip(
         Some(k) => format!("{name} ({k})\n{tip}\nF1: help"),
         None => format!("{name}\n{tip}\nF1: help"),
     };
-    let resp = resp.on_hover_text(&text);
-    match why {
-        None => resp.on_disabled_hover_text(text),
-        Some(why) => resp.on_disabled_hover_ui(|ui| {
+    // A gray button of the ribbon only feels the pointer (`sense`): for egui
+    // it is not disabled, so it has the tooltip of a button that works.
+    let show = |ui: &mut egui::Ui| {
+        ui.set_max_width(ui.spacing().tooltip_width);
+        if let Some(why) = why {
             ui.strong(why);
-            ui.label(text);
-        }),
+        }
+        ui.label(&text);
+    };
+    if why.is_some() {
+        // The screen reader knows too that the button does not work now.
+        ctx.accesskit_node_builder(resp.id, |b| b.set_disabled());
     }
+    resp.on_hover_ui(show).on_disabled_hover_ui(show)
 }
 
 /// The id of the first ribbon button that can take the keyboard focus (F6).

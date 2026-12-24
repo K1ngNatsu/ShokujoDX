@@ -95,7 +95,7 @@ pub fn new_id(name: &str, taken: &MachineCatalog) -> String {
 }
 
 /// The machines of `catalog` in the order of the machine lists (the first
-/// start and Design > Machine): the Generic machine first, then by brand
+/// start and Hoop > Machine and Hoop): the Generic machine first, then by brand
 /// and name, with no difference between capital and small letters, and
 /// numbers by their value (SE700 before SE1900). The order of the file is
 /// not the order of the list (the owner's report of 2026-12-07: DESIGNER
@@ -209,7 +209,7 @@ impl AppState {
     }
 
     /// Writes the user's machines to their file.
-    fn write_user_machines(&mut self) {
+    pub(crate) fn write_user_machines(&mut self) {
         // Tests do not write to the settings folder.
         if !self.save_settings {
             return;

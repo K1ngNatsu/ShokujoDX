@@ -33,12 +33,6 @@ pub struct DocSlot {
     pub backdrop_tex: Option<crate::backdrop::BackdropTexture>,
     pub view_filter: crate::viewing::ViewFilter,
     pub cursor: Option<usize>,
-    pub info_cache: Option<(
-        u64,
-        f64,
-        crate::workspace::Units,
-        std::sync::Arc<crate::info::DesignInfo>,
-    )>,
     /// The id of the design for its backup file.
     pub doc_id: u64,
     /// A Convert to Satin that runs for this design: each tab keeps its
@@ -100,6 +94,8 @@ impl AppState {
         if let Some(d) = self.lettering_dialog.take() {
             self.finish_lettering(d, true);
         }
+        // Sketch mode keeps curves and points of its sketch.
+        self.finish_sketch();
         self.quicker_dialog = None;
         self.cleanup_dialog = None;
         self.simplify_dialog = None;
@@ -133,7 +129,6 @@ impl AppState {
             backdrop_tex: self.backdrop_tex.take(),
             view_filter: std::mem::take(&mut self.view_filter),
             cursor: self.cursor.take(),
-            info_cache: self.info_cache.take(),
             doc_id: std::mem::replace(&mut self.doc_id, fresh_doc_id()),
             convert_job: self.convert_job.take(),
         }
@@ -167,7 +162,8 @@ impl AppState {
         self.backdrop_tex = s.backdrop_tex;
         self.view_filter = s.view_filter;
         self.cursor = s.cursor;
-        self.info_cache = s.info_cache;
+        // The machine, the hoops and the prices can be other ones now.
+        self.info_cache = None;
         self.doc_id = s.doc_id;
         self.convert_job = s.convert_job;
         self.reset_transient();
@@ -463,6 +459,38 @@ mod tests {
         h.st.close_tab();
         assert_eq!(h.st.tab_count(), 1);
         assert!(h.st.is_blank());
+    }
+
+    /// Two sketches have the same ids: sketch mode ends with its tab (the
+    /// audit of 2026-12-23: Delete changed the sketch of the other tab).
+    #[test]
+    fn sketch_mode_does_not_go_to_another_tab() {
+        let mut h = Harness::empty();
+        let sketch = |st: &mut AppState| {
+            st.start_sketch();
+            st.edit_sketch("Line", None, |s| {
+                s.add_line(emb_geom::Point::ZERO, emb_geom::Point::new(20.0, 5.0));
+            });
+        };
+        sketch(&mut h.st);
+        h.st.new_design();
+        sketch(&mut h.st);
+        let before = emb_model::project::to_string(h.st.doc.design());
+        h.st.switch_tab(0);
+        assert!(h.st.sketch.is_none());
+        h.st.delete_sketch_selection();
+        h.st.switch_tab(1);
+        assert_eq!(emb_model::project::to_string(h.st.doc.design()), before);
+    }
+
+    /// The tab that comes back has the numbers of the settings of now.
+    #[test]
+    fn design_info_is_made_again_in_the_tab_that_comes_back() {
+        let mut h = Harness::new();
+        h.st.design_info();
+        h.st.new_design();
+        h.st.switch_tab(0);
+        assert!(h.st.info_cache.is_none());
     }
 
     #[test]

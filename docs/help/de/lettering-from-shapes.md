@@ -15,8 +15,8 @@ Stickreihenfolge mit wenigen Fadenschnitten.
 
 ## Schrift aus Formen machen
 
-1. Importieren Sie das Logo (**Datei > Grafik importieren**) oder zeichnen
-   Sie die Buchstaben als Füllungen.
+1. Importieren Sie das Logo (**Grafik > Importieren**) oder zeichnen Sie
+   die Buchstaben als Füllungen.
 2. Wählen Sie die Füllungen, Satinsäulen oder Vektorformen des Textes
    aus. Wählen Sie die anderen Teile des Logos nicht aus.
 3. Klicken Sie auf **Schrift > Schrift aus Formen** (auch in **Grafik >

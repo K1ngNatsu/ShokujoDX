@@ -31,6 +31,7 @@ fn output_with_a_fabric() {
         picture_dpi: emb_cli::DEFAULT_DPI,
         clear_picture: false,
         sewout_gif: false,
+        replace: false,
     };
     let (files, data) = output(&input, &out_dir, None, &o).unwrap();
     assert_eq!(files.len(), 5, "{files:?}");
@@ -120,7 +121,70 @@ fn output_does_not_write_over_its_artwork() {
         picture_dpi: emb_cli::DEFAULT_DPI,
         clear_picture: false,
         sewout_gif: false,
+        replace: false,
     };
     let _ = output(&svg, &dir, None, &o);
     assert_eq!(std::fs::read(&svg).unwrap(), art);
+}
+
+/// The project of another design with the name of the output stays
+/// (ADR 0250; the audit of 2026-12-23).
+#[test]
+fn output_does_not_write_over_the_project_of_another_design() {
+    let dir = temp_dir("output-other-project");
+    let svg = dir.join("logo.svg");
+    std::fs::write(&svg, include_bytes!("../../../tests/corpus/svg/two-color-patch.svg")).unwrap();
+    let theirs = dir.join("logo.embproj");
+    project::save(&corpus::build(corpus::NAMES[0]).unwrap(), &theirs).unwrap();
+    let before = std::fs::read(&theirs).unwrap();
+    let run = |args: &[&str]| {
+        let done = std::process::Command::new(env!("CARGO_BIN_EXE_emb-cli"))
+            .args(args)
+            .args(["--dir", &dir.display().to_string()])
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&done.stdout).into_owned()
+    };
+    let input = svg.display().to_string();
+    let said = run(&["output", &input, "--format", "dst"]);
+    assert!(said.contains("it stays"), "{said}");
+    assert!(dir.join("logo.dst").is_file());
+    assert_eq!(std::fs::read(&theirs).unwrap(), before);
+    let said = run(&["output", &input, "--format", "dst", "--replace"]);
+    assert!(!said.contains("it stays"), "{said}");
+    assert_ne!(std::fs::read(&theirs).unwrap(), before);
+    // The same output again is not another design.
+    let said = run(&["output", &input, "--format", "dst"]);
+    assert!(!said.contains("it stays"), "{said}");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn a_script_does_not_write_over_the_project_of_another_design() {
+    let dir = temp_dir("script-other-project");
+    let script = dir.join("name.rhai");
+    std::fs::write(&script, "set_notes(\"changed\");").unwrap();
+    let input = dir.join("in").join("rose.embproj");
+    std::fs::create_dir_all(dir.join("in")).unwrap();
+    project::save(&corpus::build(corpus::NAMES[0]).unwrap(), &input).unwrap();
+    let theirs = dir.join("rose.embproj");
+    project::save(&corpus::build(corpus::NAMES[1]).unwrap(), &theirs).unwrap();
+    let before = std::fs::read(&theirs).unwrap();
+    let run = |more: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_emb-cli"))
+            .arg("script")
+            .args([&script, &input])
+            .arg("--out")
+            .arg(&dir)
+            .args(more)
+            .output()
+            .unwrap()
+    };
+    let done = run(&[]);
+    assert!(!done.status.success(), "{}", String::from_utf8_lossy(&done.stdout));
+    assert_eq!(std::fs::read(&theirs).unwrap(), before);
+    let done = run(&["--replace"]);
+    assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
+    assert_ne!(std::fs::read(&theirs).unwrap(), before);
+    std::fs::remove_dir_all(&dir).ok();
 }

@@ -124,8 +124,8 @@ back of the machine.
 
 ## Command windows
 
-The windows of commands (for example Border trace, Offsets, Lettering,
-Monogram and Fabric) dock at a corner of the canvas, as in CAD programs:
+The windows of commands (for example Border, Offsets, Lettering, Monogram
+and Fabric) dock at a corner of the canvas, as in CAD programs:
 
 - A command window opens docked at the top left corner of the canvas.
 - Drag it by its title, or by an empty place in it. Release it near a

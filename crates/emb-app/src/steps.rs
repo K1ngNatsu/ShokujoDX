@@ -35,6 +35,10 @@ pub const TEXT_FIELDS: [Role; 3] = [Role::TextInput, Role::MultilineTextInput, R
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Steps {
+    /// The steps choose a machine as an example: the lesson gives the user's
+    /// machine, hoop and needles back at its end.
+    #[serde(default)]
+    pub machine_back: bool,
     pub step: Vec<Step>,
 }
 
@@ -108,6 +112,9 @@ pub struct Step {
     /// "Arc over"]` (the item in English too; or the start of the item
     /// before a space, as `button`).
     pub choose: Option<[String; 2]>,
+    /// The value of the step is an example: the lesson takes each value that
+    /// the user gives, and only the tests look at `expect`.
+    pub any: bool,
     /// Check the design and the program.
     pub expect: Option<Expect>,
     /// Make the picture of this name.
@@ -325,7 +332,8 @@ impl Expect {
                 other(format!("{now} holes, not {n}"));
             }
         }
-        if let Some(n) = self.hoopings {
+        // They come from the machine and the hoop of the user.
+        if exact && let Some(n) = self.hoopings {
             let now = d.hooping.as_ref().map_or(0, |h| h.hoopings.len());
             if now != n {
                 other(format!("{now} hoopings, not {n}"));
@@ -337,7 +345,7 @@ impl Expect {
                 other(format!("{now} rows of names, not {n}"));
             }
         }
-        if let Some(id) = &self.hoop {
+        if exact && let Some(id) = &self.hoop {
             let now = match &d.hoop.selection {
                 emb_model::HoopSelection::Preset { id } => id.as_str(),
                 emb_model::HoopSelection::OpenField => "open field",

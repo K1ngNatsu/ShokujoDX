@@ -39,9 +39,9 @@ tools stay on until you tap **Done** (see [Touch screens](canvas)).
   the pointer. Type a length and an angle, for example `25<45`, for a
   point at that angle. You can type units and calculations, for example
   `1 in` or `12+3`. **Backspace** and **Esc** change the text first.
-- With **Snap objects** on, the points snap to the nodes, the midpoints,
-  the centers and the edges of other objects (a mark with its name
-  shows). They also line up with the points that you placed (a dashed
+- With **Snap to Objects** on, the points snap to the nodes, the
+  midpoints, the centers and the edges of other objects (a mark with its
+  name shows). They also line up with the points that you placed (a dashed
   line shows).
 
 ## Lines
@@ -53,8 +53,8 @@ tools stay on until you tap **Done** (see [Touch screens](canvas)).
 - **Freehand**: drag to draw. The program smooths the line.
 - **Smart Drawing**: drag to draw. A stroke near a straight line, a
   rectangle, a triangle, a circle or an ellipse becomes that clean shape
-  (a level line or rectangle if it is near level). Other strokes stay
-  as drawn. **Ctrl+Z** gives back the stroke.
+  (a level line or rectangle if it is near level). Other strokes stay as
+  drawn. **Ctrl+Z** takes the shape out again.
 
 The property bar of a line has the run type (**Run**, **Backstitch**,
 **Stem stitch**, **Sculpture run**, **Manual**), **Triple** (each stitch
@@ -103,8 +103,9 @@ corner radius of a round rectangle and the number of points of a star.
 
 ## Decorate
 
-- **Borders**: decorative borders (satin, runs, blanket, rope, motifs)
-  round the selection, or round the whole design if nothing is selected.
+- **Border**: plain, decorative or linked borders (satin, runs, blanket,
+  rope, motifs) round the selection, or round the whole design if nothing
+  is selected.
 - **Buttonholes**: one buttonhole, or a string of buttonholes along the
   selected line. Set the opening, the leg width, the gap for the cut,
   the bar tack and the density. Cut each opening between the legs after
@@ -141,17 +142,18 @@ deletes single needle points.
 
 ## Stitch angles, holes and cuts
 
-These tools are on the **Edit > Holes and Outlines** panel:
+These tools are in three panels of the ribbon:
 
-- **Angle**: click two points across a fill or a satin to set the stitch
-  direction.
-- **Direction Line**: click points of a line through the selected satin
-  or fill, then push **Enter**. The stitches go across the line, so they
-  turn where the line turns. The property bar sets the angle of the
-  stitches to the line (90°: square to it). A fill with the satin stitch
-  type keeps the line: Object Properties changes its angle or removes it.
-  On another fill, the line sets the fill angle.
-- **Add Hole**: draw a hole in the selected fill.
+- **Angle** (Stitches > Direction): click two points across a fill or a
+  satin to set the stitch direction.
+- **Direction Line** (Stitches > Direction): click points of a line
+  through the selected satin or fill, then push **Enter**. The stitches go
+  across the line, so they turn where the line turns. The property bar
+  sets the angle of the stitches to the line (90°: square to it). A fill
+  with the satin stitch type keeps the line: Object Properties changes its
+  angle or removes it. On another fill, the line sets the fill angle.
+- **Add Hole** (Edit > Holes and Outlines): draw a hole in the selected
+  fill.
 - **Knife** (Edit > Split and Join): cut the selected objects along a
   line. Click two points.
 

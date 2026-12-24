@@ -8,8 +8,8 @@ keywords: large, multi hooping, multi-hooping, split, split line, hooping, hoopi
 
 A design that is larger than the hoop sews in parts. Each part is a
 **hooping**: you sew it, move the fabric in the hoop, and sew the next
-part. The **Hooping** tab makes the hoopings. See [Tutorial: a design in
-two hoopings](tutorial-hooping).
+part. The panel **Hoop > Hooping** makes the hoopings. See [Tutorial: a
+design in two hoopings](tutorial-hooping).
 
 ## Hooping mode
 
@@ -39,7 +39,7 @@ objects, or across a fill and not across lettering.
 
 ## Options
 
-The **Options** panel of the hooping mode (**Hoop** tab) has:
+The panel **Hoop > Hooping Options** has:
 
 - **Hoop**: the hoop of the hoopings.
 - **Margin**: the space between the field edge and the stitches.

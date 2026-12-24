@@ -158,11 +158,35 @@ pub(crate) fn knife_object(o: &DesignObject, a: Point, d: Point, overlap_mm: f64
             )
         }
         ObjectKind::Satin { geometry, params } => {
-            let rail = |p: &Path| -> Vec<Point> { p.flatten(FLAT_MM).into_iter().flat_map(|l| l.points).collect() };
-            let (ra, rb) = (rail(&geometry.rail_a), rail(&geometry.rail_b));
-            let (ca, cb) = (cut_polyline(&ra, a, d), cut_polyline(&rb, a, d));
+            // The parts of a rail. A closed rail (a ring) goes back to its
+            // start: its first and last part are one part.
+            let cut = |p: &Path| -> Vec<(Vec<Point>, bool)> {
+                let lines = p.flatten(FLAT_MM);
+                let closed = lines.iter().any(|l| l.closed);
+                let mut pts: Vec<Point> = Vec::new();
+                for l in lines {
+                    let start = l.points.first().copied().filter(|_| l.closed);
+                    pts.extend(l.points);
+                    pts.extend(start);
+                }
+                if pts.is_empty() {
+                    return Vec::new();
+                }
+                let mut parts = cut_polyline(&pts, a, d);
+                if closed && parts.len() == 3 && parts[0].1 == parts[2].1 {
+                    let first = std::mem::take(&mut parts[0].0);
+                    parts[2].0.extend(first.into_iter().skip(1));
+                    parts.remove(0);
+                }
+                parts
+            };
+            let (ca, mut cb) = (cut(&geometry.rail_a), cut(&geometry.rail_b));
             if ca.len() != 2 || cb.len() != 2 {
                 return None;
+            }
+            // Rings can start on two sides of the line.
+            if ca[0].1 != cb[0].1 {
+                cb.swap(0, 1);
             }
             let cut_rung = (ca[0].0[ca[0].0.len() - 1], cb[0].0[cb[0].0.len() - 1]);
             let mut parts = Vec::new();
@@ -1154,6 +1178,42 @@ mod tests {
         for o in d.objects() {
             let b = o.control_bbox().unwrap();
             assert!((b.width() - 20.0).abs() < 1e-6, "{b:?}");
+        }
+    }
+
+    /// A ring has no open end: the knife makes two half rings with all of
+    /// the ring (the audit of 2026-12-23: the closing side was gone).
+    #[test]
+    fn knife_cuts_a_satin_ring_into_two_halves() {
+        let ring = |s: f64| Path::polygon(&[p(-s, -s), p(s, -s), p(s, s), p(-s, s)]);
+        for (from, to) in [(p(0.0, -40.0), p(0.0, 40.0)), (p(-40.0, 1.0), p(40.0, 1.0))] {
+            let mut h = Harness::empty();
+            let s = add(
+                &mut h,
+                ObjectKind::Satin {
+                    geometry: SatinGeometry {
+                        rail_a: ring(18.0),
+                        rail_b: ring(14.0),
+                        rungs: vec![],
+                    },
+                    params: Default::default(),
+                },
+            );
+            h.st.selection.set(s);
+            h.st.knife(from, to);
+            let d = h.st.doc.design();
+            assert_eq!(d.objects().len(), 2);
+            let mut length = 0.0;
+            for o in d.objects() {
+                let ObjectKind::Satin { geometry, .. } = &o.kind else {
+                    panic!()
+                };
+                let pts = &geometry.rail_a.flatten(0.01)[0].points;
+                length += pts.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>();
+                let b = o.control_bbox().unwrap();
+                assert!(b.width().min(b.height()) < 20.0, "{b:?}");
+            }
+            assert!((length - 4.0 * 36.0).abs() < 1e-6, "{length}");
         }
     }
 

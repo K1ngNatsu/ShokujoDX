@@ -69,8 +69,8 @@ die Stickzeit.
 - **Ausgabe > Auf USB senden** schreibt das Design im Format der Maschine
   auf den USB-Stick der Maschine und liest es zur Prüfung zurück. Wählen
   Sie beim ersten Mal den Stick und den Ordner.
-- **Senden an…** wählt den Stick und den Ordner neu. Das Programm behält
-  sie für jede Maschine.
+- **Ausgabe > Auf anderen Stick senden** wählt den Stick und den Ordner
+  neu. Das Programm behält sie für jede Maschine.
 
 ## Per E-Mail senden
 

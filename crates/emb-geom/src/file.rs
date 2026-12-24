@@ -48,9 +48,10 @@ pub fn write(path: &Path, bytes: impl AsRef<[u8]>) -> Result<()> {
 
 /// The temporary file for `path`, in the same folder.
 fn temporary(path: &Path) -> Option<PathBuf> {
-    let name = path.file_name()?.to_string_lossy().into_owned();
+    path.file_name()?;
     let n = COUNT.fetch_add(1, Ordering::Relaxed);
-    Some(path.with_file_name(format!(".{name}.{}-{n}.tmp", std::process::id())))
+    // Not with the name of the file: a long name has no space for more.
+    Some(path.with_file_name(format!(".shokujodx-{}-{n}.tmp", std::process::id())))
 }
 
 /// Writes `bytes` to the new file `path`, down to the disk.
@@ -73,6 +74,11 @@ mod tests {
         write(&p, "two").unwrap();
         assert_eq!(std::fs::read_to_string(&p).unwrap(), "two");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        // The longest name of a file.
+        let long = dir.join(format!("{}.txt", "n".repeat(251)));
+        write(&long, "long").unwrap();
+        assert_eq!(std::fs::read_to_string(&long).unwrap(), "long");
+        std::fs::remove_file(&long).unwrap();
         // A folder with the name cannot be replaced: an error, and no file
         // stays.
         let d = dir.join("folder");

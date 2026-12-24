@@ -242,7 +242,12 @@ pub fn calibration_line_mm() -> f64 {
 /// 100 mm (or 4 in) long on the screen.
 pub fn calibration_ui(ui: &mut egui::Ui, s: &mut Settings) {
     let units = crate::workspace::units();
-    let line_mm = calibration_line_mm();
+    // Half the line on a phone, which is not wide enough for it.
+    let room = f64::from(ui.available_width()) - 4.0;
+    let mut line_mm = calibration_line_mm();
+    if line_mm * crate::canvas::POINTS_PER_MM * s.screen_calibration > room {
+        line_mm /= 2.0;
+    }
     let line_text = units.fmt_trim(line_mm, 0);
     ui.strong(tr("Screen calibration"));
     ui.label(crate::i18n::fill(
@@ -269,7 +274,7 @@ pub fn calibration_ui(ui: &mut egui::Ui, s: &mut Settings) {
         egui::FontId::proportional(11.0),
         Color32::GRAY,
     );
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.label(tr("Scale"));
         ui.add(
             crate::workspace::drag(&mut s.screen_calibration)

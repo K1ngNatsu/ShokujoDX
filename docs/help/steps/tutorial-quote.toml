@@ -58,26 +58,32 @@ expect = { window = "Quote" }
 item = ["The prices", 2]
 set = ["Each 1000 stitches", "1.20"]
 part = "Prices"
+any = true
 
 [[step]]
 set = ["Lowest price for each piece", "4"]
 part = "Prices"
+any = true
 
 [[step]]
 set = ["Colors in the price", "3"]
 part = "Prices"
+any = true
 
 [[step]]
 set = ["Each added color", "0.25"]
 part = "Prices"
+any = true
 
 [[step]]
 set = ["Setup", "15"]
 part = "Prices"
+any = true
 
 [[step]]
 set = ["Digitizing", "25"]
 part = "Prices"
+any = true
 
 [[step]]
 item = ["The prices", 3]

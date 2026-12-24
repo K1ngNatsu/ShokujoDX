@@ -65,8 +65,8 @@ trims and stops, the colorway and the sew time.
 - **Output > Send to USB** writes the design in the format of the
   machine to the USB stick of the machine, and reads it back to check it.
   The first time, choose the stick and the folder.
-- **Send To…** chooses the stick and the folder again. The program keeps
-  them for each machine.
+- **Output > Send to Another Stick** chooses the stick and the folder
+  again. The program keeps them for each machine.
 
 ## Send by email
 

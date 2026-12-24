@@ -1131,7 +1131,9 @@ pub(crate) fn satin_with(
     let top_col = band_col.as_ref().unwrap_or(&col);
     let leaned;
     let top_col = if p.lean_deg.abs() > 1e-9 {
-        leaned = top_col.leaned(p.lean_deg);
+        // The lean is of the column as drawn: a column sewn from its end
+        // leans the same way on the fabric (its bands meet, ADR 0171).
+        leaned = top_col.leaned(if reverse { -p.lean_deg } else { p.lean_deg });
         &leaned
     } else {
         top_col
@@ -1484,6 +1486,38 @@ mod tests {
                 pairs.windows(2).all(|w| !pairs_cross(w[0], w[1])),
                 "pairs cross at {lean}°"
             );
+        }
+        // The needle comes from the other end, or the column is drawn from
+        // its other end: the same lean on the fabric.
+        let slant = |g: &SatinGeometry, lean: f64, entry: f64| {
+            let p = SatinParams {
+                lean_deg: lean,
+                ..plain(0.4)
+            };
+            let pts = satin(g, &p, Point::new(entry, 2.0), None).unwrap();
+            let (mut sum, mut n) = (0.0, 0.0);
+            for w in pts.windows(2) {
+                let (a, b) = if w[0].y < w[1].y { (w[0], w[1]) } else { (w[1], w[0]) };
+                if (b.y - a.y) > 3.9 && a.x > 6.0 && a.x < 24.0 {
+                    sum += b.x - a.x;
+                    n += 1.0;
+                }
+            }
+            sum / n
+        };
+        let reversed = SatinGeometry {
+            rail_a: g.rail_a.reversed(),
+            rail_b: g.rail_b.reversed(),
+            rungs: g.rungs.clone(),
+        };
+        let want = slant(&g, 15.0, 0.0);
+        assert!(want > 0.8);
+        for got in [
+            slant(&g, 15.0, 30.0),
+            slant(&reversed, -15.0, 0.0),
+            slant(&reversed, -15.0, 30.0),
+        ] {
+            assert!((got - want).abs() < 0.1, "{got} and {want}");
         }
         // The underlay stays square: a zigzag underlay is the same with a lean.
         let under = |lean: f64| {

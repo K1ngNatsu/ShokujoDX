@@ -1,6 +1,7 @@
 # ADR 0058: Column by sides, the start tab, and title case
 
 Date: 2026-10-26 · Status: Accepted (owner requests)
+The tab at the start and the place of the commands are now in ADR 0253.
 
 ## Context
 

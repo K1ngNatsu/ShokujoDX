@@ -317,7 +317,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                         }
                         end_merge |= r.lost_focus() || r.drag_stopped();
                     } else {
-                        ui.label(fill("{} pieces (the sizes of Order Details)", &[&o.total_quantity()]));
+                        ui.label(crate::kit::count(
+                            o.total_quantity() as usize,
+                            "1 piece (the sizes of Order Details)",
+                            "{} pieces (the sizes of Order Details)",
+                        ));
                     }
                     ui.end_row();
                     ui.label(tr("Garment price")).on_hover_text(tr(
@@ -368,8 +372,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     ui.end_row();
                 });
             ui.label(fill(
-                "{} for each piece ({} pieces).",
-                &[&money_text(&currency, q.each), &q.quantity],
+                "{} for each piece ({}).",
+                &[&money_text(&currency, q.each), &pieces_text(q.quantity)],
             ));
             if let Some(c) = &cost {
                 ui.weak(fill(
@@ -436,17 +440,31 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     }
 }
 
+/// "1 piece", "12 pieces".
+fn pieces_text(n: u32) -> String {
+    crate::kit::count(n as usize, "1 piece", "{} pieces")
+}
+
 /// The run time of an order.
 fn run_time_ui(ui: &mut egui::Ui, r: &RunTime) {
     ui.label(if r.heads == 1 {
         fill(
-            "{} pieces on one head: {} cycles, about {}.",
-            &[&r.quantity, &r.cycles, &duration_text(r.minutes)],
+            "{} on one head: {}, about {}.",
+            &[
+                &pieces_text(r.quantity),
+                &crate::kit::count(r.cycles as usize, "1 cycle", "{} cycles"),
+                &duration_text(r.minutes),
+            ],
         )
     } else {
         fill(
-            "{} pieces on {} heads: {} cycles, about {}.",
-            &[&r.quantity, &r.heads, &r.cycles, &duration_text(r.minutes)],
+            "{} on {} heads: {}, about {}.",
+            &[
+                &pieces_text(r.quantity),
+                &r.heads,
+                &crate::kit::count(r.cycles as usize, "1 cycle", "{} cycles"),
+                &duration_text(r.minutes),
+            ],
         )
     });
     ui.label(fill(

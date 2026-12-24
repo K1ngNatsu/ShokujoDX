@@ -31,6 +31,7 @@ use emb_geom::Point;
 
 mod auto;
 mod eyes;
+pub mod keep;
 mod mend;
 
 pub use eyes::Eyes;
@@ -266,6 +267,21 @@ pub struct Lesson {
     scrolled: Option<(u64, f64)>,
     /// The place of the lesson window (it goes away from the mark).
     home: Home,
+    /// The designs that showed since the lesson started, and those of them
+    /// that the lesson made (`keep::see_design`).
+    known: BTreeSet<u64>,
+    own: BTreeSet<u64>,
+    /// The stage where the lesson can go on after a stop.
+    resume: usize,
+    /// The lesson chooses a machine as an example.
+    machine_back: bool,
+    /// The canvas showed in this frame.
+    canvas_here: bool,
+    /// The keyboard is in this widget now.
+    focus: Option<u64>,
+    /// For a step with a value of the user's own: its value at the start,
+    /// and if the user was in the field.
+    own_value: Option<(At, String, bool)>,
 }
 
 impl Lesson {
@@ -273,6 +289,7 @@ impl Lesson {
     pub fn new(id: &str, at: usize) -> Result<Lesson, String> {
         let text = steps::file(id).ok_or_else(|| fill("The tutorial {} has no lesson.", &[&id]))?;
         let all = steps::parse(text).map_err(|e| format!("{id}: {e}"))?;
+        let machine_back = all.machine_back;
         let mut stages: Vec<Stage> = Vec::new();
         for s in all.step {
             if let Some((heading, item)) = &s.item {
@@ -333,6 +350,13 @@ impl Lesson {
             last_field: None,
             scrolled: None,
             home: Home::FIRST,
+            known: BTreeSet::new(),
+            own: BTreeSet::new(),
+            resume: at,
+            machine_back,
+            canvas_here: true,
+            focus: None,
+            own_value: None,
         };
         lesson.texts = lesson.make_texts("en")?;
         Ok(lesson)
@@ -475,6 +499,50 @@ impl Lesson {
         self.stage().steps.get(self.step)
     }
 
+    /// The place of the canvas, while it shows.
+    fn canvas(&self, st: &AppState) -> Option<Rect> {
+        st.canvas_rect.filter(|_| self.canvas_here)
+    }
+
+    /// The field or the list of a step that takes a value of the user's own.
+    fn own_field(s: &Step, screen: &Screen) -> Option<Node> {
+        if let Some([label, _]) = s.set.as_ref().filter(|_| s.any) {
+            return screen.after_label(tr(label), &VALUE_FIELDS).ok();
+        }
+        let [label, _] = s.choose.as_ref().filter(|_| s.any)?;
+        screen.after_label(tr(label), &[egui::accesskit::Role::ComboBox]).ok()
+    }
+
+    fn value_text(n: &Node) -> String {
+        n.number.map_or_else(|| n.value.clone(), |v| v.to_string())
+    }
+
+    /// Looks at the field of a step that takes a value of the user's own.
+    fn look_at_value(&mut self, screen: &Screen) {
+        let here = self.here();
+        let Some(n) = self.current().and_then(|s| Self::own_field(s, screen)) else {
+            return;
+        };
+        if self.own_value.as_ref().is_none_or(|(at, ..)| *at != here) {
+            self.own_value = Some((here, Self::value_text(&n), false));
+        }
+        if let Some((.., in_it)) = &mut self.own_value {
+            *in_it |= self.focus == Some(n.id);
+        }
+    }
+
+    /// The user gave a value of their own, or left the field as it was.
+    fn has_own_value(&self, s: &Step, screen: &Screen) -> bool {
+        let Some(n) = Self::own_field(s, screen) else {
+            return false;
+        };
+        self.own_value.as_ref().is_some_and(|(at, first, in_it)| {
+            *at == self.here()
+                && self.focus != Some(n.id)
+                && (*in_it && s.set.is_some() || *first != Self::value_text(&n))
+        })
+    }
+
     /// The steps from the marked one on, in this stage and in the next one.
     fn ahead(&self) -> Vec<At> {
         let (at, step) = self.here();
@@ -506,7 +574,7 @@ impl Lesson {
     fn take_input(&mut self, input: Vec<Input>, st: &AppState, screen: &Screen) {
         for i in input {
             match i {
-                Input::Click(p, layer) => {
+                Input::Click(p, layer, button) => {
                     // A window or a menu over the widget takes its click.
                     let on = |r: Rect| {
                         let front = layer.filter(|l| l.order >= egui::Order::Middle);
@@ -517,7 +585,9 @@ impl Lesson {
                     // that the lesson did not come to yet.
                     // (of the next stage too).
                     let here = self.here();
-                    let hit = self.ahead().into_iter().find(|a| {
+                    let left = button == PointerButton::Primary;
+                    let off = |r: Rect| screen.nodes.iter().any(|n| n.rect == r && !n.enabled);
+                    let hit = self.ahead().into_iter().filter(|_| left).find(|a| {
                         let s = self.step_at(*a);
                         if *a == here {
                             !self.mark_off
@@ -525,17 +595,17 @@ impl Lesson {
                         } else {
                             s.button.is_some()
                                 && !self.hits.contains(a)
-                                && matches!(self.mark_of(s, st, screen), Some(Mark::Widget(r, true)) if r.contains(p) && on(r))
+                                && matches!(self.mark_of(s, st, screen), Some(Mark::Widget(r, true)) if r.contains(p) && on(r) && !off(r))
                         }
                     });
                     self.hits.extend(hit);
-                    if st.canvas_rect.is_some_and(|c| c.contains(p)) && !screen.covers(p) {
+                    if self.canvas(st).is_some_and(|c| c.contains(p)) && !screen.covers(p) {
                         self.seen.canvas_clicks += 1;
                         self.seen.touched = self.now;
                     }
                 }
                 Input::Drag(p, layer) => {
-                    let canvas = st.canvas_rect.is_some_and(|c| c.contains(p));
+                    let canvas = self.canvas(st).is_some_and(|c| c.contains(p));
                     if canvas && layer.is_none_or(|l| l.order == egui::Order::Background) {
                         self.seen.any_drags += 1;
                         self.seen.touched = self.now;
@@ -721,22 +791,25 @@ impl Lesson {
                 }
             };
         }
+        let own = s.any && self.has_own_value(s, screen);
         if let Some([label, value]) = &s.set {
-            done &= screen.after_label(tr(label), &VALUE_FIELDS).is_ok_and(|n| {
-                // A number, or a length with its unit ("20 mm"): the field
-                // has the value in mm in each unit of the program.
-                let number = crate::workspace::parse_length(value, crate::workspace::Units::Mm);
-                match (n.number, number) {
-                    (Some(a), Some(b)) => (a - b).abs() <= 1e-3 * b.abs().max(1.0),
-                    _ => same_words(&n.value, value),
-                }
-            });
+            done &= own
+                || screen.after_label(tr(label), &VALUE_FIELDS).is_ok_and(|n| {
+                    // A number, or a length with its unit ("20 mm"): the field
+                    // has the value in mm in each unit of the program.
+                    let number = crate::workspace::parse_length(value, crate::workspace::Units::Mm);
+                    match (n.number, number) {
+                        (Some(a), Some(b)) => (a - b).abs() <= 1e-3 * b.abs().max(1.0),
+                        _ => same_words(&n.value, value),
+                    }
+                });
         }
         if let Some([label, item]) = &s.choose {
             // The list shows the item, or the user clicked the item in the
             // open list (a list can show a short name of its items).
             let item = tr(item);
             done &= hit
+                || own
                 || screen
                     .after_label(tr(label), &[egui::accesskit::Role::ComboBox])
                     .is_ok_and(|n| {
@@ -898,7 +971,7 @@ impl Lesson {
             return widget(screen.node(name));
         }
         let canvas = |p: [f64; 2]| -> Option<Pos2> {
-            let rect = st.canvas_rect?;
+            let rect = self.canvas(st)?;
             Some(crate::manipulate::ViewMap::new(rect, st.view, st.doc.design()).to_screen(Point::new(p[0], p[1])))
         };
         if let Some([a, b]) = s.drag {
@@ -1143,7 +1216,7 @@ impl Lesson {
                 }
                 return;
             }
-            if let Some(e) = s.expect.as_ref().filter(|_| !s.test_only) {
+            if let Some(e) = s.expect.as_ref().filter(|_| !s.test_only && !s.any) {
                 if now - self.checked_at < CHECK_EVERY && !self.misses.is_empty() {
                     return;
                 }
@@ -1210,7 +1283,7 @@ impl Lesson {
 
     /// The guide for the clicks and drags of the marked step.
     fn guide(&self, st: &AppState) -> Option<Guide> {
-        let canvas = st.canvas_rect?;
+        let canvas = self.canvas(st)?;
         // A tool that is off, or a design that is not in front: the lesson
         // says so, and the clicks are the user's own.
         if self.trouble.is_some() || self.auto.is_some() {
@@ -1283,7 +1356,7 @@ impl Lesson {
             Some(Mark::Drag(a, b)) => vec![*a, *b],
             _ => return false,
         };
-        let Some(canvas) = st.canvas_rect else { return false };
+        let Some(canvas) = self.canvas(st) else { return false };
         if self.viewed.is_none_or(|(at, _)| at != self.here()) {
             self.viewed = Some((self.here(), self.now));
         }
@@ -1334,7 +1407,7 @@ impl Lesson {
 
     /// Marks that are not on the part of the canvas that shows.
     fn marks_hidden(&self, st: &AppState, windows: &[Rect]) -> bool {
-        let Some(canvas) = st.canvas_rect else { return false };
+        let Some(canvas) = self.canvas(st) else { return false };
         let seen = |p: &Pos2| canvas.contains(*p) && !windows.iter().any(|w| w.contains(*p));
         match &self.mark {
             Some(Mark::Points(p, done)) => p.get(*done).is_some_and(|(p, _)| !seen(p)),
@@ -1409,29 +1482,32 @@ impl AppState {
     /// the full ribbon, and the views that its steps turn on are off (Thread
     /// Look of the lesson before: a click on it turned it off, ADR 0256).
     pub fn start_lesson(&mut self, id: &str, at: usize) {
+        // The designs that are open are the user's.
+        let known: BTreeSet<u64> = self
+            .tabs
+            .iter()
+            .flatten()
+            .map(|t| t.doc_id)
+            .chain([self.doc_id])
+            .collect();
         // A lesson that goes on opens its design again; with no design, it
         // starts at the start.
-        let open = self.lesson_tab(id);
-        let kept = (at > 0 && open.is_none())
-            .then(|| mend::kept_design(self, id))
-            .flatten();
-        let needs_design = Lesson::new(id, at).is_ok_and(|l| l.opens_before(at));
-        let at = if at > 0 && needs_design && open.is_none() && kept.is_none() {
-            0
-        } else {
-            at
-        };
+        let needs_design = at > 0 && Lesson::new(id, at).is_ok_and(|l| l.opens_before(at));
+        let opened = needs_design && self.open_kept_lesson(id, at);
+        let at = if needs_design && !opened { 0 } else { at };
         match Lesson::new(id, at) {
-            Ok(l) => {
-                if at > 0 {
-                    if let Some(i) = open {
-                        self.switch_tab(i);
-                    } else if let Some(d) = kept {
-                        self.start_design(d);
-                    }
+            Ok(mut l) => {
+                l.known = known;
+                if opened {
+                    l.known.insert(self.doc_id);
+                    l.own.insert(self.doc_id);
+                    l.doc = Some(self.doc_id);
+                    self.lesson_doc = Some((id.to_string(), self.doc_id));
+                } else {
+                    self.lesson_doc = None;
                 }
+                let machine_back = l.machine_back;
                 self.lesson = Some(l);
-                self.lesson_doc = Some((id.to_string(), self.doc_id));
                 self.help.open = false;
                 self.focus_canvas = true;
                 if self.sketch.is_none() {
@@ -1439,40 +1515,10 @@ impl AppState {
                 }
                 self.hoopings_ui.mode = false;
                 self.tilt.on_canvas = false;
-                self.draw_vectors = false;
-                self.show_thread_look = false;
-                self.show_density = false;
-                if self.settings.simple_mode {
-                    let mut s = self.settings.clone();
-                    s.simple_mode = false;
-                    s.simple_after_lesson = true;
-                    self.set_settings(s);
-                }
+                self.before_lesson(machine_back);
                 self.keep_lesson_place();
             }
             Err(e) => self.message = e,
-        }
-    }
-
-    /// The tab with the design of the lesson `id` that stopped.
-    fn lesson_tab(&self, id: &str) -> Option<usize> {
-        let (_, doc) = self.lesson_doc.as_ref().filter(|(i, _)| i == id)?;
-        if self.doc_id == *doc {
-            return Some(self.active_tab);
-        }
-        self.tabs
-            .iter()
-            .position(|t| t.as_ref().is_some_and(|t| t.doc_id == *doc))
-    }
-
-    /// Simple mode comes back after a lesson (also when the program was
-    /// closed during the lesson).
-    pub fn end_lesson_ribbon(&mut self) {
-        if self.settings.simple_after_lesson {
-            let mut s = self.settings.clone();
-            s.simple_after_lesson = false;
-            s.simple_mode = true;
-            self.set_settings(s);
         }
     }
 
@@ -1480,7 +1526,7 @@ impl AppState {
     /// has none).
     fn keep_lesson_place(&mut self) {
         let Some(l) = &self.lesson else { return };
-        let (id, at) = (l.id.clone(), (!l.finished).then_some(l.at));
+        let (id, at) = (l.id.clone(), (!l.finished).then_some(l.resume));
         let mut s = self.settings.clone();
         let changed = match at {
             Some(at) => s.lessons.insert(id, at) != Some(at),
@@ -1532,7 +1578,7 @@ pub fn frame(ctx: &egui::Context, st: &mut AppState) {
         }
         slow_clicks(ctx, false);
         crate::dock::release_under(ctx);
-        st.end_lesson_ribbon();
+        st.after_lesson();
         crate::ribbon::RECORD.with(|r| r.set(cfg!(test)));
         return;
     }
@@ -1559,6 +1605,9 @@ pub fn frame(ctx: &egui::Context, st: &mut AppState) {
     }
     let now = ctx.input(|i| i.time);
     l.now = now;
+    l.focus = focus;
+    l.canvas_here = std::mem::take(&mut st.canvas_shown);
+    l.see_design(st);
     l.list_open = egui::Popup::is_any_open(ctx);
     let before = (l.at, l.finished);
     if let Some(id) = focus
@@ -1574,6 +1623,7 @@ pub fn frame(ctx: &egui::Context, st: &mut AppState) {
     let clicked = l.last_screen.take().unwrap_or_else(|| screen.clone());
     l.take_input(input, st, &clicked);
     l.follow_points(st);
+    l.look_at_value(&screen);
     l.advance(st, &screen, now);
     // A finished lesson marks nothing (the stage of the end is the last
     // stage again).
@@ -1599,6 +1649,7 @@ pub fn frame(ctx: &egui::Context, st: &mut AppState) {
         draw_marks(ctx, l.mark.as_ref().filter(|_| !l.mark_away), st.touch_seen);
         window(ctx, st, &mut l);
     }
+    let windows = !screen.windows.is_empty();
     l.last_screen = Some(screen);
     let guide = if l.stopped || l.finished || st.kiosk.is_some() {
         None
@@ -1616,14 +1667,10 @@ pub fn frame(ctx: &egui::Context, st: &mut AppState) {
     // A lesson link in the window started another lesson: it takes the
     // place of this one.
     if st.lesson.is_none() {
-        // The design of the lesson: the start design is in a new tab.
-        if l.trouble != Some(Trouble::OtherTab) && !l.finished {
-            st.lesson_doc = Some((l.id.clone(), st.doc_id));
-        }
         if changed && l.finished {
-            mend::forget_design(st, &l.id);
-        } else if changed {
-            mend::keep_design(st, &l.id);
+            st.forget_lesson(&l.id);
+        } else if changed && !l.stopped {
+            l.keep(st, windows);
         }
         st.lesson = Some(l);
     }
@@ -1926,6 +1973,11 @@ fn window(ctx: &egui::Context, st: &mut AppState, l: &mut Lesson) {
 fn finished_part(ui: &mut egui::Ui, l: &Lesson, ask: &mut Asked) {
     ui.add_space(6.0);
     ui.label(RichText::new(tr("You did all the steps of the lesson.")).color(ok_color(ui)));
+    if l.machine_back {
+        ui.label(tr(
+            "When you close the lesson, the program takes your own machine and hoop again.",
+        ));
+    }
     if !l.texts.next.is_empty() {
         ui.add_space(4.0);
         ui.label(tr("Next:"));
@@ -2221,6 +2273,17 @@ impl Lesson {
         self.go(self.at + 1);
     }
 
+    /// The user closes the lesson.
+    pub fn stop(&mut self) {
+        self.stopped = true;
+    }
+
+    /// The user goes back to the stage `at`.
+    pub fn back_to(&mut self, st: &mut AppState, at: usize) {
+        self.go_back_to(st, (at, 0));
+        self.held = true;
+    }
+
     /// The user clicks Do It for Me (if it is there).
     pub fn do_it(&mut self) {
         if self.auto.is_none() && self.can_do() && self.arrived == Some(self.here()) && self.note.is_none() {
@@ -2261,14 +2324,15 @@ impl Lesson {
         self.stages.len()
     }
 
-    /// The stage is done and the user only reads it: it waits for Next.
+    /// The stage is done, and the user only reads it or came back to it: it
+    /// waits for Next.
     pub fn waits_for_next(&self) -> bool {
-        !self.finished && self.current().is_none() && !self.stage().acts()
+        !self.finished && self.current().is_none() && (!self.stage().acts() || self.held)
     }
 
     /// The stage is done and goes on by itself.
     pub fn goes_on(&self) -> bool {
-        !self.finished && self.current().is_none() && self.stage().acts()
+        !self.finished && self.current().is_none() && self.stage().acts() && !self.held
     }
 
     /// The mark of the last frame.

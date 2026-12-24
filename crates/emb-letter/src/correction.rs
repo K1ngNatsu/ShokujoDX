@@ -318,7 +318,7 @@ impl Corrections {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
-        std::fs::write(path, self.to_json()).map_err(|e| format!("{}: {e}", path.display()))
+        emb_geom::file::write(path, self.to_json()).map_err(|e| format!("{}: {e}", path.display()))
     }
 
     /// The letters of `font` that do not have their corrections, with the

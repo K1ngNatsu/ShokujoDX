@@ -495,8 +495,22 @@ impl Design {
     /// pieces and of moved appliqué made from a selection move too, and
     /// each link and border trace with a moved object is made again.
     pub fn linked_objects_moved(&mut self, ids: &[ObjectId], delta: &Transform) {
+        // An appliqué that a trace or a link cuts is in the design by its
+        // pieces only: it moves with them (the audit of 2026-12-23).
+        let mut whole: std::collections::BTreeSet<ObjectId> = ids.iter().copied().collect();
+        let traces = self.border_traces.iter().map(|t| &t.cuts);
+        let cuts: Vec<&TraceCut> = traces
+            .chain(self.shape_links.iter().map(|l| &l.cuts))
+            .flatten()
+            .collect();
+        while let Some(c) = cuts
+            .iter()
+            .find(|c| !whole.contains(&c.original.id) && c.pieces.iter().any(|p| whole.contains(p)))
+        {
+            whole.insert(c.original.id);
+        }
         for o in &mut self.applique_origins {
-            if ids.contains(&o.applique) {
+            if whole.contains(&o.applique) {
                 for x in &mut o.originals {
                     Arc::make_mut(x).transform(delta);
                 }

@@ -328,6 +328,22 @@ fn too_many_objects_and_errors_change_nothing() {
     assert_eq!(e.line, Some(1));
 }
 
+/// A design that has more objects than the limit already: a script that
+/// adds none works.
+#[test]
+fn a_script_works_on_a_design_over_the_limit_of_objects() {
+    let d = design();
+    let limits = Limits {
+        max_objects: 1,
+        ..Limits::default()
+    };
+    assert!(d.objects().len() > 1);
+    let run_it = |src: &str| run(src, &d, &[], &BTreeMap::new(), None, &limits);
+    assert_eq!(run_it("print(\"read\");").unwrap().messages, ["read"]);
+    let id = d.objects()[0].id.0;
+    assert!(run_it(&format!("add_outline([{id}], 1.0);")).is_err());
+}
+
 #[test]
 fn info_gives_the_numbers_of_the_stitch_plan() {
     let out = run_default(

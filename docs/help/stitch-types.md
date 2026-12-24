@@ -205,10 +205,10 @@ set the density of each layer from start to end.
 
 ## Borders
 
-**Digitize > Border** adds a decorative border (satin, runs, blanket,
-rope or motifs) round the selection, or round the whole design if
-nothing is selected. Set the **Space round the objects**, then click
-**Add the border**.
+**Digitize > Border** adds a border round shapes. **Decorative** adds a
+border (satin, runs, blanket, rope or motifs) round the selection, or
+round the whole design if nothing is selected. Set the **Space round the
+objects**, then click **Add Border**.
 
 ## Buttonholes
 

@@ -41,9 +41,10 @@ Schwarz ist.
 3. Sehen Sie sich die Liste an. Ein Teil, den das Programm nicht erkennt,
    bleibt Stiche. Entfernen Sie den Haken bei einem Teil, damit seine
    Stiche bleiben, wie sie sind.
-4. Klicken Sie auf **Objekte erstellen**. Die Objekte ersetzen die Stichobjekte,
-   in einem Rückgängig-Schritt. Die Statuszeile sagt, was das Programm
-   erstellt hat: 3 Objekte, jedes mit einer Stichart.
+4. Klicken Sie auf **Objekte erstellen**. Die Objekte ersetzen die
+   Stichobjekte, in einem Rückgängig-Schritt. Eine Meldung an der
+   Arbeitsfläche sagt, was das Programm erstellt hat: 3 Objekte, jedes mit
+   einer Stichart.
 
 Wenn der Kunde auch die Grafik geschickt hat (SVG, PDF, AI, EPS, EMF oder
 WMF), klicken Sie vor **Objekte erstellen** auf **Umrisse…**: Die Objekte

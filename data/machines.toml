@@ -22,7 +22,7 @@
 #                          machine (1 to 15, ADR 0063). Not set: one needle.
 #   heads                  Optional. The number of heads of a machine that sews
 #                          more pieces at a time (1 to 50, P13). Not set: one head.
-#                          The user sets the heads of each machine in Design >
+#                          The user sets the heads of each machine in Hoop >
 #                          Machine Settings, because one model is sold with
 #                          different numbers of heads.
 
@@ -57,12 +57,12 @@ stitches_per_minute = 600
 # UNVERIFIED: the formats come from public format lists and dealer
 # documentation, not from the machines. The speed is
 # a common running speed for the sew-time estimate, not the maximum. The
-# user can change the speed in Design > Sew time.
+# user can change the speed in Hoop > Machine Settings.
 # The DST limit (12.1 mm) is used for each profile, because each writes DST
 # records (TAP is DST without the header).
 # UNVERIFIED: the needles. Models of one brand have 6 to 15 needles; 15 is
 # the largest common head. The user sets the number of their machine in
-# Design > Needles.
+# Hoop > Needles.
 
 [[machine]]
 id = "tajima"
@@ -237,7 +237,7 @@ needles = 15
 # max_stitch_length_mm and min_stitch_length_mm are safe values for home
 # machines (12.0 and 0.3 mm), not maker data.
 # UNVERIFIED unless a source is given: the speed. It is a typical speed for
-# the sew-time estimate; change it in Design > Machine Settings.
+# the sew-time estimate; change it in Hoop > Machine Settings.
 # UNVERIFIED: the side of each hoop on the machine (see hoops.toml).
 # ---------------------------------------------------------------------------
 
@@ -643,7 +643,7 @@ stitches_per_minute = 850
 
 # Brother PR machines. The frames are wide (see hoops.toml).
 # UNVERIFIED: the field of the cap frames (the pages say only that a cap
-# frame can be used); add your cap frame in Design > My Hoops.
+# frame can be used); add your cap frame in Hoop > My Hoops.
 [[machine]]
 id = "brother_prs100"
 name = "PRS100"

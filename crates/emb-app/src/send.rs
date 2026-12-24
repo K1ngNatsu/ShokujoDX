@@ -450,6 +450,7 @@ impl AppState {
                 })
                 .collect();
             Ok(crate::jobs::JobOutput {
+                not_written: None,
                 message: crate::i18n::fill(
                     "Sent {} to {} and read back. Eject the stick before you take it out.",
                     &[&names.join(", "), &d.display()],
@@ -471,6 +472,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         return;
     };
     let mut open = true;
+    let mut cancel = false;
     let mut send = false;
     let machine = st
         .doc
@@ -527,10 +529,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 ui.colored_label(ui.visuals().warn_fg_color, &dlg.message);
             }
             ui.add_space(6.0);
-            if crate::kit::main_button(ui, dlg.chosen.is_some(), tr("Send")).clicked() {
-                send = true;
-            }
+            ui.horizontal(|ui| {
+                send = crate::kit::main_button(ui, dlg.chosen.is_some(), tr("Send")).clicked();
+                cancel = crate::kit::button(ui, tr("Cancel")).clicked();
+            });
         });
+    open &= !cancel;
     if send && let Some(d) = dlg.chosen.and_then(|i| dlg.drives.get(i)).cloned() {
         let target = SendTarget {
             label: d.label.clone(),

@@ -12,17 +12,18 @@ convert it to embroidery.
 
 ## Import artwork
 
-The **Artwork > Import** panel reads SVG, PDF, AI, EPS, PostScript, EMF
-and WMF files (a DXF drawing opens as a [sketch](sketch)):
+Click **Artwork > Import > Import** and choose a file: SVG, PDF, AI, EPS,
+PostScript, EMF or WMF (a DXF drawing opens as a [sketch](sketch)). The
+program asks what you want to do with it:
 
-- **Import as Vectors**: the paths become vector artwork. Convert them
-  later.
-- **Import Artwork**: the paths become embroidery objects at once (fills
-  and lines).
-- **Import as Lines**: the outline of each shape and each stroke becomes
-  a running-stitch line.
-- **Insert Stitches** adds the stitches of a machine file to the design,
-  as stitch objects.
+- **Embroidery objects**: the paths become fills and lines with stitches at
+  once.
+- **Artwork without stitches**: the paths become vector artwork. Convert
+  them later.
+- **Lines only**: the outline of each shape and each stroke becomes a
+  running-stitch line.
+- For a machine file, **Add it to this design** adds its stitches as stitch
+  objects, and **Open it as a design** opens it in a tab of its own.
 
 The program reads EPS and PostScript files itself, also AI files of the
 old kind (before AI files had a PDF inside): no other program is
@@ -37,7 +38,7 @@ formats](file-formats)).
 
 ## Draw artwork
 
-Turn on **Artwork > Draw Artwork**. The draw tools (Shape, Line,
+Turn on **Artwork > Draw Artwork**. The draw tools (Fill Shape, Line,
 Freehand, Rectangle, Ellipse, Star) then make vector artwork in place of
 embroidery objects. Turn it off to draw embroidery again.
 
@@ -77,24 +78,23 @@ Other commands of the panel:
 
 - **To Vector**: the selected embroidery objects become vector artwork
   (their outlines, no stitches).
-- **Recognize Objects**: stitch objects from a machine file become
-  running objects, satin columns and fills, with the settings that their
-  stitches show (spacing, angle, stitch length, underlay). A window shows
-  the stitches of the file and the objects next to each other, with the
-  stitch counts. Each stitch has the color of the kind of object that it
-  becomes (blue runs, orange satins, green fills, gray stitches), so you
-  see the areas of the file before you accept. Red marks the places where
-  the two are different. In
-  the list, clear the box of an object to keep its stitches as they are.
-  **Accept** makes the change; one undo takes it back. The right-click
-  menu of a stitch object also has this command. To do it each time
-  that you open a machine file, set **Recognize objects when a file
-  opens** in Options. With **Outlines…**, open the outlines of the same
-  design (a vector file that the other program saved). The outlines go on
-  the stitches by their sizes; if they do not fit, click **Align by Two
-  Points**, then a point of the outlines and the same point of the
-  stitches, two times. Each outline takes the kind and the settings of the
-  stitches inside it, so the objects have the shapes of the design.
+- **Recognize Objects**: stitch objects from a machine file become running
+  objects, satin columns and fills, with the settings that their stitches
+  show (spacing, angle, stitch length, underlay). A window shows the
+  stitches of the file and the objects next to each other, with the stitch
+  counts. Each stitch has the color of the kind of object that it becomes
+  (blue runs, orange satins, green fills, gray stitches), so you see the
+  areas of the file before you accept. Red marks the places where the two
+  are different. In the list, clear the box of an object to keep its
+  stitches as they are. **Make Objects** makes the change; one undo takes
+  it back. The right-click menu of a stitch object also has this command.
+  To do it each time that you open a machine file, set **Recognize objects
+  when a file opens** in Options. With **Outlines…**, open the outlines of
+  the same design (a vector file that the other program saved). The
+  outlines go on the stitches by their sizes; if they do not fit, click
+  **Align by Two Points**, then a point of the outlines and the same point
+  of the stitches, two times. Each outline takes the kind and the settings
+  of the stitches inside it, so the objects have the shapes of the design.
 - **Recognize Outlines**: stitch objects (from a machine file or a photo
   stitch) become fills of the area that their stitches cover, so you can
   scale them and they keep their density.
@@ -137,11 +137,11 @@ objects gets a knockout: its stitches leave out the area of the objects
 in front, and the text, the font and the letters stay open to change.
 The other shaping commands do not use lettering.
 
-## Border trace
+## Linked border
 
-**Artwork > Border** adds a border round the selected objects, a
-gap round them, or both, cut out of the objects under them. In the gap,
-the fabric shows.
+**Linked** in the **Artwork > Borders and Offsets > Border** window adds a
+border round the selected objects, a gap round them, or both, cut out of
+the objects under them. In the gap, the fabric shows.
 
 - **Border width**, the **Stitch** (a column type, a run or a triple run)
   and the **Thread**.
@@ -163,15 +163,15 @@ at a time, so that the density stays almost the same round the corner.
 A bay that is narrower than the border is filled, and the outer edge
 comes to a point there.
 
-The trace stays linked: it is made again when its objects move or change
+The border stays linked: it is made again when its objects move or change
 their shape (with Reshape, or with a change of the sketch of an object
 made from a sketch). An object made from a sketch stays linked to its
 sketch. When another object comes under the border (you move it, change
 its shape or put it before the traced objects in the sew order), the
-trace cuts it at once. A border that you move in the sew order stays
-there. Change the trace in the window while its objects are selected.
-**Remove border trace** brings back the cut objects. When you delete the
-traced objects, the border goes and the cut objects come back.
+border cuts it at once. A border that you move in the sew order stays
+there. Change the border in the window while its objects are selected.
+**Remove Border** brings back the cut objects. When you delete the traced
+objects, the border goes and the cut objects come back.
 
 The objects and their border are one group, so a click selects all of
 them. To change the stitches of one of them (for example the fill type),

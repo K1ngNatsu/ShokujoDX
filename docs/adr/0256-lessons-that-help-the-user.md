@@ -41,7 +41,21 @@ nothing.
    it, moves the view to the marks on the canvas, and puts its own window
    where it covers least. A window that covers the full canvas of a small
    screen goes under.
-7. **Tests with users that are not perfect** (below), because a perfect hand
+7. **The work and the settings of the user are not for the lesson** (audit
+   of 2026-12-23, `lesson/keep.rs`). A lesson changes only designs that it
+   made: ◀ Back, Put It Right and Go On never put an old state in a design of
+   the user. The machine, the hoop, the needles and the views of the user are
+   kept when a lesson starts and come back when it ends, also after a crash
+   (`settings.before_lesson`). `machine_back = true` in a step file says that
+   the lesson changes the machine, and its last page tells the user.
+8. **Each machine and each good answer** (the same audit). A lesson does not
+   need the machine or the hoop of the tests: checks of the hoop are exact
+   only in the test that makes the pictures. A step with `any = true` is done
+   with the value of the user (a price, a number of needles, a font).
+9. **Go On starts where a lesson can start**: at the last stage that begins
+   with a design, a command or a tab, with the design as it was at the start
+   of that stage. When there is no such place, only Start Again shows.
+10. **Tests with users that are not perfect** (below), because a perfect hand
    did not find these faults.
 
 ## Tests
@@ -54,6 +68,13 @@ In `tutorial_steps.rs`, for each of the 31 lessons:
 - `each_lesson_comes_along`: the user does not wait for the lesson.
 - `each_lesson_does_itself` and `each_lesson_does_itself_on_a_phone`: only
   **Do It for Me**, in a window of 1280 x 720 and of 412 x 820.
+- `each_lesson_goes_on_after_a_stop`: the user closes the lesson at each
+  stage and clicks Go On.
+- `the_lessons_work_on_each_machine`: a generic machine, a home machine and a
+  machine with many needles.
+- `a_lesson_gives_the_settings_back`,
+  `a_lesson_does_not_change_the_design_of_the_user`,
+  `a_hidden_canvas_comes_back`, `a_price_of_the_user_is_good`.
 - `each_lesson_puts_it_right`: a mistake at each step (Esc, all deleted,
   another tab, another tool), then **Put It Right**.
 
@@ -70,5 +91,5 @@ of a stage names the buttons that its steps click.
 - A new window that a lesson opens needs its field in `windows!`
   (`lesson/mend.rs`), else **Put It Right** does not open it again.
 - The lessons for the thread stock and for the quote still write in the real
-  stock and the real price list of the user.
+  stock and the real price list of the user. The topic of the threads says so.
 - No test takes the place of a new user. The owner looks for one.

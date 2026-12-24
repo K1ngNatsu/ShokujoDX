@@ -145,7 +145,7 @@ máquina. También oculta los paneles que no necesita para estas tareas.
 
 - Para activarlo o desactivarlo, haga clic en **Ayuda > Modo simple**, o
   use la casilla de la página de inicio o de Opciones.
-- En el modo simple, **Ver > Modo simple** lo desactiva de nuevo.
+- En el modo simple, **Ayuda > Modo simple** lo desactiva de nuevo.
 - Todos los comandos del modo simple están también en la cinta completa.
 
 ## Antes de empezar un diseño

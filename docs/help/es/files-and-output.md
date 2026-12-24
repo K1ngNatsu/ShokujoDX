@@ -68,8 +68,8 @@ tiempo de bordado.
 - **Producción > Enviar a USB** escribe el diseño en el formato de la máquina
   en la memoria USB de la máquina, y lo vuelve a leer para comprobarlo. La
   primera vez, elija la memoria y la carpeta.
-- **Enviar a…** elige otra vez la memoria y la carpeta. El programa las
-  conserva para cada máquina.
+- **Producción > Enviar a otra memoria USB** elige otra vez la memoria y
+  la carpeta. El programa las conserva para cada máquina.
 
 ## Enviar por correo
 

@@ -236,7 +236,9 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
     let Some(b) = st.doc.design().backdrop.clone() else {
         return;
     };
-    egui::CollapsingHeader::new(format!("Backdrop: {}", b.name))
+    egui::CollapsingHeader::new(crate::i18n::fill("Backdrop: {}", &[&b.name]))
+        // One header for each picture, in each language.
+        .id_salt("backdrop")
         .default_open(true)
         .show(ui, |ui| {
             ui.horizontal(|ui| {

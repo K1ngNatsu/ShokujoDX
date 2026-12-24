@@ -289,7 +289,13 @@ impl AppState {
         // The picture goes in its own tab: it waits while another one is in
         // front.
         if e.doc_id != self.doc_id {
-            return true;
+            let id = e.doc_id;
+            // Its tab is closed: nothing to wait for.
+            let open = self.tabs.iter().flatten().any(|t| t.doc_id == id);
+            if !open {
+                self.outside_edit = None;
+            }
+            return open;
         }
         if self.doc.design().backdrop.is_none() {
             self.outside_edit = None;

@@ -4,6 +4,9 @@
 # makes the pictures. A change of a step needs the same change in the topic
 # and its translations.
 
+# The machine is an example: the lesson gives the user's machine back.
+machine_back = true
+
 # Open the start design: a frame line and the lettering CAP.
 [[step]]
 item = ["Open the start design", 0]
@@ -18,6 +21,7 @@ tab = "Hoop"
 [[step]]
 choose = ["Machine", "Tajima multi-needle"]
 panel = "Machine and Hoop"
+any = true
 
 [[step]]
 item = ["The machine, the cap frame and the fabric", 2]

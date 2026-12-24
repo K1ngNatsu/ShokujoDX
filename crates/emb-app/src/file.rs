@@ -528,8 +528,10 @@ impl AppState {
             return false;
         }
         // The question about the file comes first: a save would write over
-        // the work of the other program.
-        if self.file_watch.changed.as_deref() == Some(path) {
+        // the work of the other program. The file can be new since the last
+        // look (there is none while a job runs).
+        let own = self.file_path.as_deref() == Some(path);
+        if self.file_watch.changed.as_deref() == Some(path) || own && self.look_at_file() {
             self.message = tr("Another program saved this file. Choose in the File Changed window first.").into();
             return false;
         }
@@ -541,7 +543,12 @@ impl AppState {
         match project::save(self.doc.design(), path) {
             Ok(()) => {
                 self.doc.mark_saved();
-                self.file_path = Some(path.to_path_buf());
+                // The file of before is a project of this tab too (Output to
+                // a second folder).
+                let before = self.file_path.replace(path.to_path_buf());
+                for p in before.into_iter().chain([path.to_path_buf()]) {
+                    self.project_copies.insert(p, self.doc_id);
+                }
                 self.file_known(path);
                 self.add_recent(path);
                 // The start page makes its picture again.
@@ -677,7 +684,7 @@ pub fn dialogs(ctx: &egui::Context, st: &mut AppState) {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| st.doc.design().name.clone());
         let mut choice = None;
-        egui::Modal::new(egui::Id::new("unsaved_changes")).show(ctx, |ui| {
+        let modal = egui::Modal::new(egui::Id::new("unsaved_changes")).show(ctx, |ui| {
             if crate::kit::modal_title(ui, tr("Save changes?")) {
                 choice = Some(2);
             }
@@ -695,6 +702,10 @@ pub fn dialogs(ctx: &egui::Context, st: &mut AppState) {
                 }
             });
         });
+        // Esc is Cancel. A click beside the window is not an answer.
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) && modal.is_top_modal {
+            choice = Some(2);
+        }
         match choice {
             Some(0) => {
                 st.confirm = None;
@@ -716,7 +727,7 @@ pub fn dialogs(ctx: &egui::Context, st: &mut AppState) {
 
     if let Some(n) = st.notice.clone() {
         let mut close = false;
-        egui::Modal::new(egui::Id::new("notice")).show(ctx, |ui| {
+        let modal = egui::Modal::new(egui::Id::new("notice")).show(ctx, |ui| {
             ui.set_max_width(420.0);
             // The titles are English keys (ADR 0042); the lines have values in them.
             close = crate::kit::modal_title(ui, tr(&n.title));
@@ -728,7 +739,7 @@ pub fn dialogs(ctx: &egui::Context, st: &mut AppState) {
                 close = true;
             }
         });
-        if close {
+        if close || modal.should_close() {
             st.notice = None;
         }
     }

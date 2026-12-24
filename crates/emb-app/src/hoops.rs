@@ -201,7 +201,7 @@ impl AppState {
 
     /// The hoops that Auto hoop can choose: My hoops, else the hoops of the
     /// machine, else all hoops. Not multi-position hoops: one machine file
-    /// sews in one position (they are for Hooping > Auto layout).
+    /// sews in one position (they are for Hoop > Auto Layout).
     pub(crate) fn auto_hoop_candidates(&self) -> Vec<&HoopPreset> {
         let single = |h: &&HoopPreset| h.positions.is_empty();
         let mine: Vec<&HoopPreset> = self

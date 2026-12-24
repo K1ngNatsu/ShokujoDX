@@ -400,6 +400,7 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
     if let Some(mut dlg) = st.hole_dialog.clone() {
         let mut open = true;
         let mut apply = false;
+        let mut cancel = false;
         crate::dock::docked(
             crate::kit::Window::new(tr("Hole Inside the Outline")).id(egui::Id::new("Hole Inside the Outline")),
             ctx,
@@ -416,8 +417,12 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
                 ui.label(tr("Distance"));
                 crate::workspace::length_value(ui, &mut dlg.distance_mm, st.settings.units, 0.5, 200.0);
             });
-            apply = crate::kit::main_button(ui, true, tr("Add Hole")).clicked();
+            ui.horizontal(|ui| {
+                apply = crate::kit::main_button(ui, true, tr("Add Hole")).clicked();
+                cancel = crate::kit::button(ui, tr("Cancel")).clicked();
+            });
         });
+        open &= !cancel;
         if apply && st.hole_from_outline(dlg.id, dlg.distance_mm) {
             open = false;
         }

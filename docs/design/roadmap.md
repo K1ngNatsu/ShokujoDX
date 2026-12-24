@@ -230,6 +230,53 @@ tuning runs again in each join pass of lettering from shapes. (The title
 of a pinned panel in a narrow window and the step of a tutorial that
 could fold Position and size are corrected: commit `fde4c06`.)
 
+## The work after v0.8.4 (since 2026-12-23)
+
+Not released.
+
+- **The review of the windows** (the owner approved all 43 findings): a
+  ribbon by the work of the user (ADR 0253), one look for all windows (ADR
+  0254), clicks that do what users expect (ADR 0255).
+- **Lessons that help the user** (ADR 0256).
+- **The audit of the work since the review of 2026-12-21** (2026-12-23),
+  below.
+
+### Audit of 2026-12-23
+
+A check of the commits fde4c06 to 8b53a51 (the fixes of the review, v0.8.4,
+the review of the windows, the lessons): reviews of the code of each area,
+the lessons on more machines and after a stop, and the places in all topics
+and texts in four languages.
+
+**Fixed.**
+
+- **Lessons** (ADR 0256): Back and Go On could put an old copy in a design
+  of the user; a lesson kept its machine, hoop and views in the settings of
+  the user; two lessons stopped on machines that the tests did not have; Go
+  On in the middle of a drawing started in a stage that could not go on; own
+  prices and needles were not taken.
+- **Work of the user** (ADR 0250): `emb-cli output`, `script --out` and the
+  agent tools wrote over project files; a recovered design had no backup for
+  a moment; a sketch stayed open over a change of the tab; the same settings
+  fault was told at each start.
+- **Stitches**: Swap Sides changed the sew order of bands (underlay on top);
+  the lean of a satin turned over with its direction; bands of a closed ring
+  did not close; the source of a cut appliqué did not move with it; Weld of
+  an appliqué with two pieces.
+- **Files**: spot colors of a PDF with Lab were white; the speed of a U01
+  file before the first move.
+- **Windows**: the tooltip of a gray button did not show its reason; Esc and
+  Cancel in lettering behind a question; double-clicks with Ctrl or Shift;
+  locked objects took a new color from the Sequence panel; the color box in
+  a menu closed; windows with no Cancel; the property bar, the Options and
+  the File menu on small screens and with long names.
+- **Documents and translations**: old places of commands in the topics, in
+  the texts of the program, in the forms and in the comments; texts of
+  `kit::count` were not in the translations.
+
+**Known limits.** A lesson writes in the real thread stock and price list.
+No test takes the place of a new user.
+
 ## The work after v0.8.3 (2026-12-18 to 2026-12-22)
 
 Two known limits of the side panels, then a review of the whole project

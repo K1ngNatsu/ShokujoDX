@@ -92,6 +92,33 @@ impl Rib {
     }
 }
 
+/// The tooltip of a gray button says what to do first, and the screen
+/// reader knows that the button is off (the audit of 2026-12-23: the
+/// tooltip of a button that works showed).
+#[test]
+fn the_tooltip_of_a_gray_button_says_why() {
+    let mut r = Rib::new();
+    r.ctx.enable_accesskit();
+    r.st.settings.ribbon_tab = RibbonTab::Arrange;
+    r.st.selection.clear();
+    r.frame(vec![]);
+    let at = r.rect("Group").center();
+    r.frame(vec![Event::PointerMoved(at)]);
+    let mut nodes = Vec::new();
+    for _ in 0..90 {
+        let out = r.run(vec![]);
+        nodes = out
+            .platform_output
+            .accesskit_update
+            .map(|u| u.nodes)
+            .unwrap_or_default();
+    }
+    let says = |n: &egui::accesskit::Node| n.value() == Some("Select two or more objects first.");
+    assert!(nodes.iter().any(|(_, n)| says(n)));
+    let off = |n: &egui::accesskit::Node| n.label() == Some("Group") && n.is_disabled();
+    assert!(nodes.iter().any(|(_, n)| off(n)));
+}
+
 /// No ribbon tab needs the scroll bar in a window 1366 points wide (a
 /// common laptop screen): the panels that do not fit fold into one
 /// button each, and a click on it shows the panel.

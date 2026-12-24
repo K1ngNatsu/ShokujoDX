@@ -542,26 +542,27 @@ fn ask_window(ctx: &egui::Context, st: &mut AppState) {
         return;
     }
     let mut answer: Option<bool> = None;
-    crate::kit::Window::new(tr("New Versions"))
-        .id(egui::Id::new("New Versions"))
-        .resizable(false)
-        .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
-        .fit_screen(ctx)
-        .show(ctx, |ui| {
-            ui.set_max_width(420.0);
-            ui.heading(tr("Look for new versions at the start?"));
-            ui.label(what_it_does());
-            ui.weak(tr("You can change this later in Options."));
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                if ui.button(tr("Check at the Start")).clicked() {
-                    answer = Some(true);
-                }
-                if ui.button(tr("Do Not Check")).clicked() {
-                    answer = Some(false);
-                }
-            });
+    let mut later = false;
+    let modal = egui::Modal::new(egui::Id::new("New Versions")).show(ctx, |ui| {
+        ui.set_max_width(420.0_f32.min(ctx.content_rect().width() - 40.0));
+        later = crate::kit::modal_title(ui, tr("New Versions"));
+        ui.heading(tr("Look for new versions at the start?"));
+        ui.label(what_it_does());
+        ui.weak(tr("You can change this later in Options."));
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            if crate::kit::main_button(ui, true, tr("Check at the Start")).clicked() {
+                answer = Some(true);
+            }
+            if crate::kit::button(ui, tr("Do Not Check")).clicked() {
+                answer = Some(false);
+            }
         });
+    });
+    // No answer: the program does not look, and asks again at the next start.
+    if later || modal.is_top_modal && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        st.updates.ask = false;
+    }
     if let Some(on) = answer {
         st.set_update_check(on);
         st.updates.ask = false;

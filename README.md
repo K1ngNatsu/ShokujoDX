@@ -193,7 +193,7 @@ free code signing of the Windows files: see the
 2. **Make the design.** Draw on the **Digitize** tab, type on the
    **Lettering** tab, or start from a picture with **Artwork > Picture to
    Design**.
-3. **Sew it.** Click **Design > Output Design** for the machine file and a
+3. **Sew it.** Click **Output > Output Design** for the machine file and a
    worksheet, or **Send to USB**.
 4. **Keep it.** Save the project (**Ctrl+S**) to change the design later.
 

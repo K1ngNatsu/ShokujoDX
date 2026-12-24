@@ -175,6 +175,7 @@ pub fn scan(
     for (k, f) in files.iter().enumerate() {
         let prev = before.get(f.path.as_path()).copied();
         let kept = |p: &Entry| Entry {
+            root: f.root,
             folder: folder_of(roots, f),
             ..p.clone()
         };
@@ -564,6 +565,23 @@ pub(crate) mod tests {
         let pngs = std::fs::read_dir(&thumbs).unwrap().count();
         assert_eq!(pngs, 2, "a.dst and the project; the broken file has none");
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// A folder that goes from the list: the designs of the others stay
+    /// under their own folder (the audit of 2026-12-23).
+    #[test]
+    fn a_new_list_of_folders_keeps_the_folder_of_each_design() {
+        let (a, b) = (tmp("list-a"), tmp("list-b"));
+        write_dst(&a.join("a.dst"), &square(10.0, 1));
+        write_dst(&b.join("b.dst"), &square(20.0, 1));
+        let (old, _) = scan(&[a.clone(), b.clone()], &Index::default(), None, |_, _| true);
+        for roots in [vec![b.clone()], vec![b.clone(), a.clone()]] {
+            let (new, report) = scan(&roots, &old, None, |_, _| true);
+            assert_eq!((report.read, report.kept), (0, roots.len()));
+            assert!(new.entries.iter().all(|e| e.path.starts_with(&roots[e.root])));
+        }
+        std::fs::remove_dir_all(&a).ok();
+        std::fs::remove_dir_all(&b).ok();
     }
 
     #[test]

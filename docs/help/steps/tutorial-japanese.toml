@@ -34,6 +34,7 @@ type = "さくら"
 [[step]]
 item = ["Make the lettering", 4]
 choose = ["Font", "Noto Sans JP"]
+any = true
 
 [[step]]
 item = ["Make the lettering", 5]

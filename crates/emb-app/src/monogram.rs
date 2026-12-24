@@ -188,8 +188,12 @@ impl AppState {
             tr("Add monogram")
         };
         let group = replace.map(|r| r.group);
+        let chart = self.chart().cloned();
         let ids = self.doc.edit(label, |d| {
-            emb_letter::monogram::add_to_design(d, &w.initials, &w.spec, m, center, group)
+            let from = d.threads.len();
+            let ids = emb_letter::monogram::add_to_design(d, &w.initials, &w.spec, m, center, group);
+            crate::color_pick::name_new_threads(d, from, chart.as_ref());
+            ids
         });
         self.selection.set_all(ids.iter().copied());
         if let Some(g) = self.doc.design().object(ids[0]).and_then(|o| o.group) {

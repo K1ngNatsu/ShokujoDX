@@ -8,9 +8,8 @@ keywords: bibliothek, designbibliothek, ordner, katalog, finden, suchen, filter,
 
 ## Die Designbibliothek
 
-**Datei > Designbibliothek** (oder **Datei > Designbibliothek**) zeigt
-die Gruppe Bibliothek: die Designs in Ihren Designordnern und deren
-Unterordnern, mit einem Bild von jedem.
+**Datei > Designbibliothek** zeigt die Gruppe Bibliothek: die Designs in
+Ihren Designordnern und deren Unterordnern, mit einem Bild von jedem.
 
 - **Bibliotheksordner hinzufügen** fügt einen Ordner hinzu.
   **Entfernen** nimmt ihn aus der Bibliothek (keine Datei wird gelöscht).

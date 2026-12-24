@@ -5,6 +5,7 @@ Date: 2026-12-07 · Status: Accepted (the owner's request of 2026-12-07:
 looking for it is still a search to read through the list"). The
 structure follows the application menu of the reference CAD program,
 which the owner showed; its commands are ours.
+The File menu has more groups now; ADR 0253 has them.
 
 ## Context
 

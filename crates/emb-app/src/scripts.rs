@@ -288,7 +288,9 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             }
             if ui
                 .button(tr("Open Scripts Folder"))
-                .on_hover_text(tr("Put .rhai files here. See Help > Scripts."))
+                .on_hover_text(tr(
+                    "Put .rhai files here. The help topic Scripts (F1) tells how to write them.",
+                ))
                 .clicked()
             {
                 open_folder = true;

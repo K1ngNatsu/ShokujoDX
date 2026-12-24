@@ -20,7 +20,7 @@ The review found ways to lose work with no message:
 ## Decision
 
 - **Whole files** (`emb_geom::file::write`). The bytes go to a new file
-  in the same folder (`.name.pid-n.tmp`), then to the disk, and then the
+  in the same folder (`.pid-n.tmp`), then to the disk, and then the
   new file takes the name. The file of before is there until that moment.
   If the folder does not permit a new file, the file is written in its
   place as before. Projects, embroidery fonts, backups, settings, hoops,
@@ -36,7 +36,12 @@ The review found ways to lose work with no message:
   stay. A backup that cannot be read stays in its folder.
 - **A project file of another design stays.** An output does not write over
   it: the window says so and has the check box **Replace that design**. A
-  batch gives such a file a name with "(2)".
+  batch leaves the project file as it is, writes the other files and says so.
+- **The same rule out of the window** (audit of 2026-12-23): `emb-cli output`
+  leaves a project file with other contents and says so; `--replace` writes
+  over it, and `script --out` stops with an error without it. The agent tools
+  `save_to` and `test_swatches` do not write over a project that the agent did
+  not open or save, and `show` writes a copy, not the saved file of the user.
 
 ## Consequences
 

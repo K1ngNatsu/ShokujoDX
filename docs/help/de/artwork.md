@@ -12,18 +12,20 @@ weg. Sie benutzen sie als Vorlage, oder Sie wandeln sie in Stickerei um.
 
 ## Grafik importieren
 
-Der Bereich **Grafik > Importieren** liest SVG-, PDF-, AI-, EPS-,
-PostScript-, EMF- und WMF-Dateien (eine DXF-Zeichnung öffnet sich als
-[Skizze](sketch)):
+Klicken Sie auf **Grafik > Importieren > Importieren** und wählen Sie eine
+Datei: SVG, PDF, AI, EPS, PostScript, EMF oder WMF (eine DXF-Zeichnung
+öffnet sich als [Skizze](sketch)). Das Programm fragt, was Sie damit tun
+möchten:
 
-- **Als Vektoren importieren**: Die Pfade werden zu Vektorgrafik. Wandeln
-  Sie sie später um.
-- **Grafik importieren**: Die Pfade werden sofort zu Stickobjekten
-  (Füllungen und Linien).
-- **Als Linien importieren**: Der Umriss jeder Form und jeder Strich wird
-  zu einer Steppstichlinie.
-- **Stiche einfügen** fügt die Stiche einer Maschinendatei als
-  Stichobjekte zum Design hinzu.
+- **Stickobjekte**: Die Pfade werden sofort zu Füllungen und Linien mit
+  Stichen.
+- **Grafik ohne Stiche**: Die Pfade werden zu Vektorgrafik. Wandeln Sie sie
+  später um.
+- **Nur Linien**: Der Umriss jeder Form und jeder Strich wird zu einer
+  Steppstichlinie.
+- Bei einer Maschinendatei fügt **In dieses Design einfügen** ihre Stiche
+  als Stichobjekte hinzu, und **Als Design öffnen** öffnet sie in einem
+  eigenen Tab.
 
 Das Programm liest EPS- und PostScript-Dateien selbst, auch AI-Dateien der
 alten Art (bevor AI-Dateien ein PDF enthielten): Ein anderes Programm ist
@@ -39,9 +41,10 @@ Einstellungen (siehe [Dateiformate](file-formats)).
 
 ## Grafik zeichnen
 
-Schalten Sie **Grafik > Grafik zeichnen** ein. Die Zeichenwerkzeuge (Form,
-Linie, Freihand, Rechteck, Ellipse, Stern) erstellen dann Vektorgrafik
-statt Stickobjekten. Schalten Sie es aus, um wieder Stickerei zu zeichnen.
+Schalten Sie **Grafik > Grafik zeichnen** ein. Die Zeichenwerkzeuge
+(Füllform, Linie, Freihand, Rechteck, Ellipse, Stern) erstellen dann
+Vektorgrafik statt Stickobjekten. Schalten Sie es aus, um wieder Stickerei
+zu zeichnen.
 
 **Vektoren** zeigt oder verbirgt die Grafik. **Vektoren abdunkeln** zeigt
 sie blass, damit die Stiche hervortreten.
@@ -84,16 +87,16 @@ Andere Befehle des Bereichs:
 - **Zu Vektor**: Die ausgewählten Stickobjekte werden zu Vektorgrafik
   (ihre Umrisse, keine Stiche).
 - **Objekte erkennen**: Stichobjekte aus einer Maschinendatei werden zu
-  Steppstichobjekten, Satinsäulen und Füllungen mit den Einstellungen,
-  die ihre Stiche zeigen (Abstand, Winkel, Stichlänge, Unterlage). Ein
-  Fenster zeigt die Stiche der Datei und die Objekte nebeneinander, mit
-  der Zahl der Stiche. Jeder Stich hat die Farbe der Objektart, zu der er
-  wird (blau Steppstich, orange Satin, grün Füllung, grau Stiche), so
-  sehen Sie die Bereiche der Datei, bevor Sie übernehmen. Rot zeigt die
-  Stellen, an denen die beiden verschieden sind. Entfernen Sie in der Liste den Haken eines Objekts,
-  damit seine Stiche bleiben, wie sie sind. **Übernehmen** macht die
-  Änderung; ein Rückgängig nimmt sie zurück. Das Kontextmenü eines
-  Stichobjekts hat diesen Befehl auch. Um es bei jeder
+  Steppstichobjekten, Satinsäulen und Füllungen mit den Einstellungen, die
+  ihre Stiche zeigen (Abstand, Winkel, Stichlänge, Unterlage). Ein Fenster
+  zeigt die Stiche der Datei und die Objekte nebeneinander, mit der Zahl
+  der Stiche. Jeder Stich hat die Farbe der Objektart, zu der er wird
+  (blau Steppstich, orange Satin, grün Füllung, grau Stiche), so sehen Sie
+  die Bereiche der Datei, bevor Sie übernehmen. Rot zeigt die Stellen, an
+  denen die beiden verschieden sind. Entfernen Sie in der Liste den Haken
+  eines Objekts, damit seine Stiche bleiben, wie sie sind. **Objekte
+  erstellen** macht die Änderung; ein Rückgängig nimmt sie zurück. Das
+  Kontextmenü eines Stichobjekts hat diesen Befehl auch. Um es bei jeder
   Maschinendatei zu tun, die Sie öffnen, wählen Sie in den Optionen
   **Objekte beim Öffnen einer Datei erkennen**. Mit **Umrisse…** öffnen
   Sie die Umrisse desselben Designs (eine Vektordatei, die das andere
@@ -146,11 +149,12 @@ Aussparung: Seine Stiche lassen die Fläche der Objekte davor aus, und
 Text, Schriftart und Buchstaben bleiben änderbar. Die anderen Befehle
 von Formen benutzen keine Schriftzüge.
 
-## Randkontur
+## Verknüpfter Rand
 
-**Grafik > Rand** fügt einen Rand um die ausgewählten Objekte hinzu,
-eine Lücke um sie herum oder beides, ausgeschnitten aus den Objekten
-darunter. In der Lücke ist der Stoff zu sehen.
+**Verknüpft** im Fenster **Grafik > Ränder und Konturen > Rand** fügt
+einen Rand um die ausgewählten Objekte hinzu, eine Lücke um sie herum oder
+beides, ausgeschnitten aus den Objekten darunter. In der Lücke ist der
+Stoff zu sehen.
 
 - **Randbreite**, der **Stich** (eine Säulenart, ein Steppstich oder ein
   dreifacher Steppstich) und das **Garn**.
@@ -173,15 +177,14 @@ drehen sich nach und nach, sodass die Dichte um die Ecke fast gleich
 bleibt. Eine Bucht, die schmaler als der Rand ist, wird gefüllt, und die
 äußere Kante läuft dort zu einer Spitze zusammen.
 
-Die Kontur bleibt verknüpft: Sie wird neu erstellt, wenn sich ihre
-Objekte bewegen oder ihre Form ändern (mit Umformen, oder mit einer
-Änderung der Skizze eines Objekts aus einer Skizze). Ein Objekt aus einer
-Skizze bleibt mit seiner Skizze verknüpft. Kommt ein anderes Objekt unter
-den Rand (Sie verschieben es, ändern seine Form oder setzen es in der
-Stickreihenfolge vor die umrandeten Objekte), schneidet die Kontur es
-sofort. Ein Rand, den Sie in der Stickreihenfolge verschieben, bleibt
-dort. Ändern Sie die Kontur im
-Fenster, während ihre Objekte ausgewählt sind. **Randkontur entfernen**
+Der Rand bleibt verknüpft: Er wird neu erstellt, wenn sich seine Objekte
+bewegen oder ihre Form ändern (mit Umformen, oder mit einer Änderung der
+Skizze eines Objekts aus einer Skizze). Ein Objekt aus einer Skizze bleibt
+mit seiner Skizze verknüpft. Kommt ein anderes Objekt unter den Rand (Sie
+verschieben es, ändern seine Form oder setzen es in der Stickreihenfolge
+vor die umrandeten Objekte), schneidet der Rand es sofort. Ein Rand, den
+Sie in der Stickreihenfolge verschieben, bleibt dort. Ändern Sie den Rand
+im Fenster, während seine Objekte ausgewählt sind. **Rand entfernen**
 bringt die geschnittenen Objekte zurück. Wenn Sie die umrandeten Objekte
 löschen, verschwindet der Rand, und die geschnittenen Objekte kommen
 zurück.

@@ -63,7 +63,7 @@ fn check_place(place: &[&str], file: &[String]) -> Result<(), String> {
         let item = |s: &str| s.trim_end_matches('…').to_string();
         return match place {
             [_, name] if file.iter().any(|f| item(f) == item(name)) => Ok(()),
-            _ => Err(format!("no File menu item \"{}\"", place.join(" > "))),
+            _ => Err(format!("no File menu item \"{}\" in {file:?}", place.join(" > "))),
         };
     }
     if let [tab, panel] = place
@@ -72,8 +72,20 @@ fn check_place(place: &[&str], file: &[String]) -> Result<(), String> {
     {
         return Ok(());
     }
+    if let [tab, menu] = place
+        && RIBBON_MENUS.iter().any(|(t, m)| t.label() == *tab && tr(m) == *menu)
+    {
+        return Ok(());
+    }
     command_at(place).map(|_| ())
 }
+
+/// The menus of the ribbon that are not a command: a topic can name them.
+const RIBBON_MENUS: [(RibbonTab, &str); 3] = [
+    (RibbonTab::View, "Panels"),
+    (RibbonTab::View, "Views"),
+    (RibbonTab::View, "Lighting"),
+];
 
 thread_local! {
     /// A context after one frame, for the panels of the ribbon: on macOS
@@ -968,13 +980,55 @@ const PHONE: Vec2 = Vec2::new(412.0, 820.0);
 /// The size of the window on a small laptop.
 const LAPTOP: Vec2 = Vec2::new(1280.0, 720.0);
 
+/// Machines of users, with a hoop: not the ones of the steps.
+#[cfg(test)]
+const MACHINES: [(&str, &str); 3] = [
+    ("generic", "extra_large_360x200"),
+    ("brother_se700", "small_100x100"),
+    ("tajima", "round_120"),
+];
+
 /// The lesson of the tutorial `id` does all its steps itself ("Do It for
 /// Me", ADR 0256) in a window of the size `size`, from the start to the end.
 ///
 /// With `slips`, the user makes a mistake at the start of each step (the
 /// number says with which one it begins), and clicks "Put It Right" when the
 /// lesson says that something is not right.
-fn run_itself(id: &str, text: &str, lang: &str, size: Vec2, touch: bool, slips: Option<usize>) -> Result<(), String> {
+/// `machine`: the machine and the hoop of the user. `stops`: the user stops
+/// the lesson in each stage and goes on (each second time with the design
+/// closed).
+#[derive(Clone, Copy)]
+struct Way<'a> {
+    lang: &'a str,
+    size: Vec2,
+    touch: bool,
+    slips: Option<usize>,
+    machine: Option<(&'a str, &'a str)>,
+    stops: bool,
+}
+
+impl Default for Way<'_> {
+    fn default() -> Self {
+        Way {
+            lang: "en",
+            size: LAPTOP,
+            touch: false,
+            slips: None,
+            machine: None,
+            stops: false,
+        }
+    }
+}
+
+fn run_itself(id: &str, text: &str, way: Way) -> Result<(), String> {
+    let Way {
+        lang,
+        size,
+        touch,
+        slips,
+        machine,
+        stops,
+    } = way;
     let steps = crate::steps::parse(text).map_err(|e| format!("{id}: {e}"))?;
     // The steps of the test that make what the user makes in a longer way
     // (a font that takes a minute), by their place in the lesson.
@@ -990,9 +1044,15 @@ fn run_itself(id: &str, text: &str, lang: &str, size: Vec2, touch: bool, slips: 
         }
         j += 1;
     }
-    let mut helpers = helpers.into_iter().peekable();
+    let all_helpers = helpers;
+    let mut helpers = all_helpers.clone().into_iter().peekable();
     let mut r = Runner::sized(lang, false, size);
     r.app.state().touch_seen = touch;
+    if let Some((m, h)) = machine {
+        let st = r.app.state();
+        st.pick_machine(m.into());
+        st.pick_hoop(emb_model::HoopSelection::Preset { id: h.into() });
+    }
     while let Some((_, s)) = helpers.next_if(|(p, _)| *p == (0, 0)) {
         r.step(&s)?;
     }
@@ -1002,6 +1062,7 @@ fn run_itself(id: &str, text: &str, lang: &str, size: Vec2, touch: bool, slips: 
     // The steps with a mistake already, and the clicks on Put It Right.
     let mut slipped = std::collections::BTreeSet::new();
     let mut mends = 0;
+    let mut stopped = std::collections::BTreeSet::new();
     loop {
         r.frame(Vec::new());
         let st = r.app.state();
@@ -1033,6 +1094,36 @@ fn run_itself(id: &str, text: &str, lang: &str, size: Vec2, touch: bool, slips: 
         if mends > 60 || (last.1 > 1500 || slips.is_some()) && start.elapsed() > std::time::Duration::from_secs(240) {
             let e = format!("{} (put right {mends} times)", of("the lesson does not go on", l));
             return Err(r.stopped(id, e));
+        }
+        if stops && at.1 > 0 && last.1 == 0 && stopped.insert(at.0) {
+            l.stop();
+            for _ in 0..3 {
+                r.frame(Vec::new());
+            }
+            let st = r.app.state();
+            assert!(st.lesson.is_none(), "the lesson stopped");
+            // The click on the × closed the menu that was open.
+            egui::Popup::close_all(&r.studio.ctx);
+            let st = r.app.state();
+            if stopped.len() % 2 == 0 {
+                st.close_tab();
+            }
+            let on = st.settings.lessons.get(id).copied().unwrap_or(0);
+            assert!(on <= at.0);
+            assert!(
+                on == 0 || st.lesson_goes_on(id, on),
+                "{id}: the design of stage {on} is kept"
+            );
+            st.start_lesson(id, on);
+            assert_eq!(st.lesson.as_ref().map(|l| l.position()), Some((on, 0)));
+            helpers = all_helpers
+                .iter()
+                .filter(|(p, _)| *p >= (on, 0) && (on > 0 || *p > (0, 0)))
+                .cloned()
+                .collect::<Vec<_>>()
+                .into_iter()
+                .peekable();
+            continue;
         }
         if helpers.peek().is_some_and(|(p, _)| *p < at) {
             let (_, s) = helpers.next().expect("a step");
@@ -1185,13 +1276,17 @@ mod tests {
             vec![id.len() % SLIPS]
         };
         for k in kinds {
-            run_itself(id, &text, "en", LAPTOP, false, Some(k)).unwrap_or_else(|e| panic!("{e}"));
+            let way = Way {
+                slips: Some(k),
+                ..Default::default()
+            };
+            run_itself(id, &text, way).unwrap_or_else(|e| panic!("{e}"));
         }
     }
 
-    fn does_itself(id: &str, lang: &str, size: Vec2, touch: bool) {
+    fn does_itself(id: &str, way: Way) {
         let (_, text) = step_files().into_iter().find(|(i, _)| i == id).expect("the steps");
-        let e = run_itself(id, &text, lang, size, touch, None);
+        let e = run_itself(id, &text, way);
         crate::i18n::set_language("en");
         e.unwrap_or_else(|e| panic!("{e}"));
     }
@@ -1220,11 +1315,18 @@ mod tests {
             /// "Do It for Me" does each lesson from the start to the end, in
             /// a small window (ADR 0256).
             mod each_lesson_does_itself {
-                $(#[test] fn $name() { super::does_itself($id, "en", super::LAPTOP, false); })*
+                $(#[test] fn $name() { super::does_itself($id, Default::default()); })*
+            }
+            /// A user who stops the lesson in each stage and goes on
+            /// (the audit of 2026-12-23).
+            mod each_lesson_goes_on_after_a_stop {
+                use super::super::Way;
+                $(#[test] fn $name() { super::does_itself($id, Way { stops: true, ..Default::default() }); })*
             }
             /// The same on a phone held upright, with the finger.
             mod each_lesson_does_itself_on_a_phone {
-                $(#[test] fn $name() { super::does_itself($id, "en", super::PHONE, true); })*
+                use super::super::{PHONE, Way};
+                $(#[test] fn $name() { super::does_itself($id, Way { size: PHONE, touch: true, ..Default::default() }); })*
             }
             /// A user who is faster than the lesson.
             mod each_lesson_comes_along {
@@ -1284,6 +1386,186 @@ mod tests {
         to_machine = "tutorial-to-machine",
         towel = "tutorial-towel",
         vector_logo = "tutorial-vector-logo",
+    }
+
+    /// The lessons on other machines than the one of the tests: the hoop and
+    /// the number of hoopings are other ones (the audit of 2026-12-23: two
+    /// lessons did not go on).
+    #[test]
+    fn the_lessons_work_on_each_machine() {
+        for id in ["tutorial-hooping", "tutorial-multi-needle", "tutorial-puff-cap"] {
+            for machine in MACHINES {
+                does_itself(
+                    id,
+                    Way {
+                        machine: Some(machine),
+                        ..Default::default()
+                    },
+                );
+            }
+        }
+    }
+
+    /// A lesson that chooses a machine as an example gives the machine of
+    /// the user back, and the views that were on.
+    #[test]
+    fn a_lesson_gives_the_settings_back() {
+        let mut r = Runner::new("en", false);
+        let st = r.app.state();
+        st.pick_machine(MACHINES[1].0.into());
+        st.show_thread_look = true;
+        let mut s = st.settings.clone();
+        s.simple_mode = true;
+        s.view.thread_look = true;
+        st.set_settings(s);
+        let before = st.settings.clone();
+        st.start_lesson("tutorial-puff-cap", 0);
+        assert!(!st.show_thread_look && !st.settings.simple_mode);
+        r.frame(Vec::new());
+        r.app.state().pick_machine("tajima".into());
+        // The settings file of a program that was closed now has them too.
+        let mut closed = r.app.state().settings.clone();
+        assert_ne!(closed.machine, before.machine);
+        r.app.state().lesson.as_mut().unwrap().stop();
+        for _ in 0..3 {
+            r.frame(Vec::new());
+        }
+        let st = r.app.state();
+        assert!(st.show_thread_look);
+        for s in [&st.settings.clone(), {
+            st.settings = closed.clone();
+            st.after_lesson();
+            closed = st.settings.clone();
+            &closed
+        }] {
+            assert_eq!(s.machine, before.machine);
+            assert_eq!(s.hoop, before.hoop);
+            assert_eq!(s.recent_machines, before.recent_machines);
+            assert!(s.simple_mode && s.view.thread_look && s.before_lesson.is_none());
+        }
+    }
+
+    /// Back to the first step of a lesson leaves the design of the user as
+    /// it is (the audit of 2026-12-23: an old copy came in it).
+    #[test]
+    fn a_lesson_does_not_change_the_design_of_the_user() {
+        let mut r = Runner::new("en", false);
+        let st = r.app.state();
+        let mine = crate::samples::design("club-crest").expect("a design");
+        st.start_design(mine);
+        let user = st.doc_id;
+        st.start_lesson("tutorial-lace", 0);
+        r.settle();
+        let place = |r: &mut Runner| r.app.state().lesson.as_ref().unwrap().position();
+        for _ in 0..200 {
+            if place(&mut r) != (0, 0) {
+                break;
+            }
+            r.app.state().lesson.as_mut().unwrap().do_it();
+            r.frame(Vec::new());
+        }
+        assert_ne!(place(&mut r), (0, 0));
+        // The user changes their own design in the lesson, then clicks Back.
+        let st = r.app.state();
+        assert_eq!(st.doc_id, user);
+        st.doc.edit("Mine", |d| d.name = "My work".into());
+        let state = st.doc.state_id();
+        let mut l = st.lesson.take().unwrap();
+        l.back_to(st, 0);
+        st.lesson = Some(l);
+        r.settle();
+        let st = r.app.state();
+        assert_eq!((st.doc_id, st.doc.state_id()), (user, state));
+        // The lesson is in its own design: Back does not go in the user's.
+        let mut r = Runner::new("en", false);
+        let user = r.app.state().doc_id;
+        r.app.state().start_lesson("tutorial-buttonholes", 0);
+        r.app.state().open_sample("placket");
+        for _ in 0..200 {
+            r.frame(Vec::new());
+            if r.app.state().lesson.as_ref().unwrap().position().0 > 0 {
+                break;
+            }
+        }
+        let st = r.app.state();
+        let lesson = st.doc_id;
+        assert_ne!(lesson, user);
+        // The user opens another design and stops the lesson there: the
+        // lesson goes on in its own design.
+        st.start_design(emb_model::Design::default());
+        st.file_path = Some("mine.embproj".into());
+        let other = st.doc_id;
+        r.settle();
+        r.app.state().lesson.as_mut().unwrap().stop();
+        r.settle();
+        let st = r.app.state();
+        assert_eq!(st.doc_id, other);
+        let at = st.settings.lessons["tutorial-buttonholes"];
+        st.start_lesson("tutorial-buttonholes", at);
+        assert_eq!(st.doc_id, lesson);
+        crate::i18n::set_language("en");
+    }
+
+    /// The Library is in front of the canvas: the lesson says so and brings
+    /// the canvas back, and no mark is on the library.
+    #[test]
+    fn a_hidden_canvas_comes_back() {
+        let mut r = Runner::new("en", false);
+        r.app.state().start_lesson("tutorial-buttonholes", 0);
+        r.app.state().open_sample("placket");
+        for _ in 0..200 {
+            r.frame(Vec::new());
+            if r.app.state().lesson.as_ref().unwrap().position().0 > 0 {
+                break;
+            }
+        }
+        r.app.state().focus_library = true;
+        for _ in 0..90 {
+            r.frame(Vec::new());
+        }
+        let l = r.app.state().lesson.as_ref().unwrap();
+        assert!(l.mark().is_none(), "{:?}", l.mark());
+        assert_eq!(l.failed().as_deref(), Some("The canvas is behind another tab."));
+        let st = r.app.state();
+        let mut l = st.lesson.take().unwrap();
+        assert!(l.put_right(st));
+        st.lesson = Some(l);
+        for _ in 0..90 {
+            r.frame(Vec::new());
+        }
+        let l = r.app.state().lesson.as_ref().unwrap();
+        assert!(l.mark().is_some() && l.failed().is_none(), "{:?}", l.failed());
+    }
+
+    /// The prices of the tutorial are examples: the user's own price is good.
+    #[test]
+    fn a_price_of_the_user_is_good() {
+        let id = "tutorial-quote";
+        let (_, text) = step_files().into_iter().find(|(i, _)| i == id).expect("the steps");
+        let steps = crate::steps::parse(&text).expect("the steps").step;
+        let mut r = Runner::new("en", false);
+        r.app.state().start_lesson(id, 0);
+        r.settle();
+        let mut own = 0;
+        for s in &steps {
+            let mut s = s.clone();
+            if let (true, Some([_, v])) = (s.any, &mut s.set) {
+                *v = "7".into();
+                own += 1;
+            }
+            let before = r.app.state().lesson.as_ref().unwrap().position();
+            r.step(&s).unwrap_or_else(|e| panic!("{e}"));
+            for _ in 0..75 {
+                r.frame(Vec::new());
+            }
+            if s.any {
+                assert_ne!(r.app.state().lesson.as_ref().unwrap().position(), before, "{:?}", s.set);
+            }
+            if own == 6 && !s.any {
+                break;
+            }
+        }
+        assert_eq!(own, 6);
     }
 
     /// A command that is not at its place makes a step fail; so a changed
@@ -1355,23 +1637,106 @@ mod tests {
         crate::i18n::set_language("en");
     }
 
-    /// The quick check: each bold place with " > " in a tutorial (in each
+    /// The quick check: each bold place with " > " in a topic (in each
     /// language) is a tab and a panel, a command or an item of the File
-    /// menu of the program.
+    /// menu of the program. (What's New has the places of its versions.)
     #[test]
-    fn the_places_in_the_tutorials_are_in_the_program() {
+    fn the_places_in_the_topics_are_in_the_program() {
         let mut errors = Vec::new();
         for lang in LANGUAGES {
             let mut r = Runner::new(lang, false);
             let file = r.file_menu().unwrap_or_else(|e| panic!("{lang}: {e}"));
             assert!(file.iter().any(|f| f == tr("Save")), "{lang}: {file:?}");
             assert!(file.iter().any(|f| f == tr("Export Machine File…")), "{lang}: {file:?}");
-            for t in help::file_topics(lang).iter().filter(|t| t.group == Group::Tutorials) {
+            for t in help::file_topics(lang).iter().filter(|t| t.id != "whats-new") {
                 for place in bold_places(&t.body) {
                     let parts: Vec<&str> = place.split(" > ").collect();
-                    if let Err(e) = check_place(&parts, &file) {
+                    // "Object Properties > Knockout": a part of a window.
+                    let ribbon = parts[0] == tr("File") || RibbonTab::ALL.iter().any(|t| t.label() == parts[0]);
+                    if !ribbon {
+                        continue;
+                    }
+                    // After the command, a part of its window can come.
+                    let found = (2..parts.len()).any(|n| check_place(&parts[..n], &file).is_ok());
+                    if let Err(e) = check_place(&parts, &file).or_else(|e| found.then_some(()).ok_or(e)) {
                         errors.push(format!("{lang} {}: {e}", t.id));
                     }
+                }
+            }
+        }
+        crate::i18n::set_language("en");
+        assert!(errors.is_empty(), "{}", errors.join("\n"));
+    }
+
+    /// The places in a text of the program ("Hoop > Machine and Hoop"), as
+    /// the language of now writes them. An error has each place that is not
+    /// in the ribbon, and the number of places that are.
+    fn places_of_text(text: &str, file: &[String]) -> Result<usize, String> {
+        // Japanese texts write a place as ［枠］>［ミシンと枠］.
+        let text: String = text.replace(['［', '［', '］', '[', ']'], "");
+        let mut found = 0;
+        for (i, _) in text.match_indices('>') {
+            let before = text[..i].trim_end();
+            let after = text[i + 1..].trim_start();
+            // The panel in the middle of a longer place is not a tab, also
+            // when its name ends with the name of one (模様と色 and 色).
+            let last = before.rsplit('>').next().unwrap_or_default().trim();
+            let panel = |t: &RibbonTab| {
+                PANEL_CONTEXT.with(|ctx| crate::ribbon::help_panels(*t, ctx).iter().any(|p| p.title == last))
+            };
+            if before.contains('>') && RibbonTab::ALL.iter().any(panel) {
+                continue;
+            }
+            let (tab, names) = if before.ends_with(tr("File")) {
+                (
+                    tr("File"),
+                    file.iter()
+                        .map(|f| f.trim_end_matches('…').to_string())
+                        .collect::<Vec<_>>(),
+                )
+            } else if let Some(t) = RibbonTab::ALL.iter().find(|t| before.ends_with(t.label())) {
+                let panels = PANEL_CONTEXT.with(|ctx| crate::ribbon::help_panels(*t, ctx));
+                let names = panels.iter().flat_map(|p| {
+                    std::iter::once(p.title.to_string()).chain(p.commands.iter().map(|c| c.label.to_string()))
+                });
+                (t.label(), names.collect())
+            } else {
+                continue;
+            };
+            let after = after.to_lowercase();
+            if !names.iter().any(|n| after.starts_with(&n.to_lowercase())) {
+                return Err(format!("no \"{tab} > {}\"", after.chars().take(30).collect::<String>()));
+            }
+            found += 1;
+        }
+        Ok(found)
+    }
+
+    /// Each place of the ribbon that a text of the program names ("Select a
+    /// hoop first (Hoop > Machine and Hoop)") is there, in each language.
+    #[test]
+    fn the_places_in_the_texts_are_in_the_program() {
+        let texts: Vec<String> = include_str!("../../../data/lang/template.toml")
+            .lines()
+            .filter_map(|l| {
+                l.strip_prefix('"')?
+                    .split_once("\" = \"")
+                    .map(|(k, _)| k.replace("\\\"", "\""))
+            })
+            .filter(|k| k.contains('>'))
+            .collect();
+        assert!(texts.len() > 40, "{}", texts.len());
+        let mut errors = Vec::new();
+        let mut places = vec![0; texts.len()];
+        for lang in LANGUAGES {
+            let mut r = Runner::new(lang, false);
+            let file = r.file_menu().unwrap_or_else(|e| panic!("{lang}: {e}"));
+            for (i, text) in texts.iter().enumerate() {
+                match places_of_text(tr(text), &file) {
+                    Ok(n) if lang == "en" => places[i] = n,
+                    Ok(n) if n < places[i] => errors.push(format!("{lang} \"{text}\": a place is missing")),
+                    Ok(_) => {}
+                    Err(e) => errors.push(format!("{lang} \"{text}\": {e}")),
                 }
             }
         }

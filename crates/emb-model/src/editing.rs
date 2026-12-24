@@ -88,8 +88,39 @@ impl Design {
     }
 
     /// Swaps the two sides of the satin columns. Returns the number of
-    /// columns that changed.
+    /// columns that changed. The bands of a column go together, and they
+    /// sew in the order of their new places: the first band sews the
+    /// underlay of all of them (the audit of 2026-12-23).
     pub fn swap_column_sides(&mut self, ids: &[ObjectId]) -> usize {
+        let banded = |o: &DesignObject| match &o.kind {
+            ObjectKind::Satin { params, .. } if params.band.is_some() => o.group,
+            _ => None,
+        };
+        let groups: std::collections::BTreeSet<_> =
+            ids.iter().filter_map(|id| self.object(*id).and_then(banded)).collect();
+        let in_group = |o: &DesignObject| banded(o).is_some_and(|g| groups.contains(&g));
+        let mut all = ids.to_vec();
+        all.extend(self.objects().iter().filter(|o| in_group(o)).map(|o| o.id));
+        let mut seen = std::collections::BTreeSet::new();
+        all.retain(|id| seen.insert(*id));
+        let n = self.swap_sides_of(&all);
+        for g in &groups {
+            let places: Vec<usize> = (0..self.objects.len())
+                .filter(|&i| banded(&self.objects[i]) == Some(*g))
+                .collect();
+            let mut bands: Vec<_> = places.iter().map(|&i| self.objects[i].clone()).collect();
+            bands.sort_by_key(|o| match &o.kind {
+                ObjectKind::Satin { params, .. } => params.band.map_or(0, |b| b.index),
+                _ => 0,
+            });
+            for (i, o) in places.into_iter().zip(bands) {
+                self.objects[i] = o;
+            }
+        }
+        n
+    }
+
+    fn swap_sides_of(&mut self, ids: &[ObjectId]) -> usize {
         let mut n = 0;
         for &id in ids {
             if !matches!(self.object(id).map(|o| &o.kind), Some(ObjectKind::Satin { .. })) {
@@ -270,6 +301,46 @@ mod tests {
             params.accordion.as_ref().unwrap().points,
             vec![(0.0, 1.0), (0.75, 2.0), (1.0, 1.0)]
         );
+    }
+
+    /// The band that sews first has the underlay of the column (the audit
+    /// of 2026-12-23: it came on top of the first band).
+    #[test]
+    fn swapped_bands_sew_their_underlay_first() {
+        for select in [1, 3] {
+            let (mut d, t) = design();
+            let threads = [t, d.add_thread("Two", crate::Rgb(9, 9, 9)), t];
+            let ids: Vec<ObjectId> = (0..3)
+                .map(|i| {
+                    let kind = ObjectKind::Satin {
+                        geometry: SatinGeometry::from_centerline(&line(), 6.0),
+                        params: SatinParams {
+                            band: Some(crate::ColumnBand {
+                                index: i,
+                                count: 3,
+                                overlap_mm: 0.2,
+                            }),
+                            ..SatinParams::default()
+                        },
+                    };
+                    d.add_object(threads[i as usize], kind)
+                })
+                .collect();
+            let group = d.new_group_id();
+            for id in &ids {
+                d.object_mut(*id).unwrap().group = Some(group);
+            }
+            assert_eq!(d.swap_column_sides(&ids[..select]), 3);
+            let order: Vec<(ObjectId, u32)> = d
+                .objects()
+                .iter()
+                .filter_map(|o| match &o.kind {
+                    ObjectKind::Satin { params, .. } => params.band.map(|b| (o.id, b.index)),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(order, vec![(ids[2], 0), (ids[1], 1), (ids[0], 2)]);
+        }
     }
 
     #[test]

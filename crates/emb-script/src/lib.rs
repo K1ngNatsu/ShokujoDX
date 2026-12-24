@@ -886,11 +886,11 @@ fn run_here(
     if let Err(e) = result {
         return Err(script_error(&e, limits, ctx.messages));
     }
-    if ctx.design.objects().len() > limits.max_objects {
+    if ctx.design.objects().len() > ctx.max_objects {
         return Err(ScriptError {
             message: text::fill(
                 "the design would have {} objects, more than {}",
-                &[&(ctx.design.objects().len()), &limits.max_objects],
+                &[&(ctx.design.objects().len()), &ctx.max_objects],
             ),
             line: None,
             messages: ctx.messages,

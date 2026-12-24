@@ -39,6 +39,11 @@ macro_rules! windows {
             fn put_back(&self, st: &mut AppState) {
                 $(st.$field = self.$field.clone();)*
             }
+
+            /// All of them closed, with their first values.
+            fn close(st: &mut AppState) {
+                $(st.$field = Default::default();)*
+            }
         }
     };
 }
@@ -46,6 +51,8 @@ macro_rules! windows {
 windows! {
     decor: crate::decor::DecorWindows,
     quilting: crate::quilting::QuiltingWindow,
+    alphabets_window: crate::alphabets::AlphabetsWindow,
+    font_sheet_window: crate::font_sheet::FontSheetWindow,
     cutwork: crate::cutwork::CutworkWindow,
     monogram_window: crate::monogram::MonogramWindow,
     motifs_window: crate::motifs::MotifsWindow,
@@ -76,6 +83,8 @@ pub(super) struct Place {
     windows: Windows,
     /// The Fonts window is open.
     fonts: bool,
+    /// Hooping mode and its preview.
+    hooping: (bool, bool),
 }
 
 impl Place {
@@ -91,6 +100,7 @@ impl Place {
             sketch: st.sketch.clone(),
             windows: Windows::of(st),
             fonts: st.fonts_window.open,
+            hooping: (st.hoopings_ui.mode, st.hoopings_ui.preview),
         }
     }
 
@@ -113,14 +123,24 @@ impl Place {
     }
 
     /// Puts the program back to this place. The change of the design is one
-    /// undo step.
-    fn put_back(&self, st: &mut AppState, close_windows: bool) {
+    /// undo step. `own`: the design is of the lesson. A design of the user
+    /// stays as it is (the audit of 2026-12-23: Back to the first step
+    /// put an old copy in it).
+    fn put_back(&self, st: &mut AppState, close_windows: bool, own: bool) {
         if st.doc_id != self.doc_id {
             match tab_of(st, self.doc_id) {
                 Some(i) => st.switch_tab(i),
                 // The tab is closed: the design comes back in a new one.
-                None => st.start_design(self.design.clone()),
+                None if own => st.start_design(self.design.clone()),
+                None => {}
             }
+        }
+        if !own {
+            if st.sketch.is_none() {
+                st.set_tool(self.tool);
+            }
+            self.put_windows_back(st);
+            return;
         }
         if close_windows && let Some(d) = st.lettering_dialog.take() {
             st.finish_lettering(d, false);
@@ -137,8 +157,13 @@ impl Place {
         st.draw = self.draw.clone();
         st.selection = self.selection.clone();
         st.current_thread = self.thread;
+        self.put_windows_back(st);
+    }
+
+    fn put_windows_back(&self, st: &mut AppState) {
         self.windows.put_back(st);
         st.fonts_window.open = self.fonts;
+        (st.hoopings_ui.mode, st.hoopings_ui.preview) = self.hooping;
     }
 
     /// An object or the picture of the design is gone.
@@ -147,6 +172,21 @@ impl Place {
         self.design.backdrop.is_some() && now.backdrop.is_none()
             || self.design.objects().iter().any(|o| now.object(o.id).is_none())
     }
+}
+
+/// A lesson goes on: the windows and the shape in work of the lesson that
+/// stopped go (the steps open their windows again).
+pub(super) fn start_clean(st: &mut AppState) {
+    if let Some(d) = st.lettering_dialog.take() {
+        st.finish_lettering(d, false);
+    }
+    st.wizard = None;
+    st.sketch = None;
+    st.draw = DrawState::default();
+    st.fonts_window.open = false;
+    st.show_scripts = false;
+    (st.hoopings_ui.mode, st.hoopings_ui.preview) = (false, false);
+    Windows::close(st);
 }
 
 /// The tab of the open design `doc_id`.
@@ -161,6 +201,8 @@ pub(super) fn tab_of(st: &AppState, doc_id: u64) -> Option<usize> {
 pub(super) enum Trouble {
     /// Another design is in front.
     OtherTab,
+    /// Another panel is in front of the canvas (the Library, the start page).
+    NoCanvas,
     /// A window waits for an answer: no other button works.
     Asks,
     /// Objects or the picture of the design are gone.
@@ -190,6 +232,7 @@ impl Trouble {
     pub fn text(self) -> &'static str {
         match self {
             Trouble::OtherTab => tr("The design of the lesson is in another tab."),
+            Trouble::NoCanvas => tr("The canvas is behind another tab."),
             Trouble::Asks => tr("A window waits for your answer. Answer it or close it first."),
             Trouble::Lost => tr("Something of the design is gone, and the lesson needs it."),
             Trouble::Tool => tr("The tool of this step is off now."),
@@ -255,7 +298,7 @@ impl Lesson {
         }
         // (A command of the step can take objects away.)
         let began = self.hits.contains(&self.here()) || !self.seen.ran.is_empty() || s.key.as_deref() == Some("Delete");
-        if !began && place.lost(st) {
+        if !began && self.own.contains(&place.doc_id) && place.lost(st) {
             return Some(Trouble::Lost);
         }
         if !began && place.sketch.is_some() && st.sketch.is_none() {
@@ -263,6 +306,9 @@ impl Lesson {
         }
         let points = s.click.is_some() || !s.clicks.is_empty();
         let draws = points || s.drag.is_some() || s.key.as_deref() == Some("Enter");
+        if draws && !self.canvas_here {
+            return Some(Trouble::NoCanvas);
+        }
         if draws && place.sketch.is_none() {
             if st.tool != place.tool {
                 return Some(Trouble::Tool);
@@ -359,7 +405,16 @@ impl Lesson {
         self.doc = None;
         self.places.retain(|at, _| *at <= to);
         if let Some(p) = place {
-            p.put_back(st, other_step);
+            p.put_back(st, other_step, self.own.contains(&p.doc_id));
+            // The design came back in a new tab: it is the design of the
+            // steps before too.
+            if st.doc_id != p.doc_id && self.own.remove(&p.doc_id) {
+                self.known.insert(st.doc_id);
+                self.own.insert(st.doc_id);
+                for q in self.places.values_mut().filter(|q| q.doc_id == p.doc_id) {
+                    q.doc_id = st.doc_id;
+                }
+            }
         }
         self.settle = SETTLE_FRAMES;
     }
@@ -371,6 +426,10 @@ impl Lesson {
             if let Some(i) = self.doc.and_then(|d| tab_of(st, d)) {
                 st.switch_tab(i);
             }
+            return;
+        }
+        if trouble == Trouble::NoCanvas {
+            st.focus_canvas = true;
             return;
         }
         // The same step again: what is wrong came before it (the design was
@@ -389,41 +448,4 @@ impl Lesson {
         self.go_back_to(st, to);
         self.note = None;
     }
-}
-
-// ---- The place of a lesson that stopped ----
-
-/// The project file with the design of the lesson `id` at the stage where
-/// it stopped (next to the settings file).
-fn kept_file(id: &str) -> Option<std::path::PathBuf> {
-    let dir = crate::workspace::settings_path()?.parent()?.join("lessons");
-    Some(dir.join(format!("{id}.{}", emb_model::project::FILE_EXTENSION)))
-}
-
-/// Keeps the design at the start of a stage, so the lesson can go on from
-/// there on another day.
-pub(super) fn keep_design(st: &AppState, id: &str) {
-    if !st.save_settings {
-        return;
-    }
-    let Some(path) = kept_file(id) else { return };
-    let made = path.parent().is_none_or(|d| std::fs::create_dir_all(d).is_ok());
-    if made && let Err(e) = emb_model::project::save(st.doc.design(), &path) {
-        eprintln!("the design of the lesson is not kept: {e}");
-    }
-}
-
-/// Forgets the design of a lesson that is finished.
-pub(super) fn forget_design(st: &AppState, id: &str) {
-    if st.save_settings
-        && let Some(path) = kept_file(id)
-    {
-        let _ = std::fs::remove_file(path);
-    }
-}
-
-/// The design that [`keep_design`] kept.
-pub(super) fn kept_design(st: &AppState, id: &str) -> Option<Design> {
-    let path = kept_file(id).filter(|_| st.save_settings)?;
-    emb_model::project::load(&path).ok()
 }

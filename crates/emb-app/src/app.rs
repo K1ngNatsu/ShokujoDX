@@ -306,6 +306,10 @@ pub struct AppState {
     /// The tutorial of the last lesson and the id of its design (`doc_id`):
     /// the lesson goes on in that tab (ADR 0256).
     pub lesson_doc: Option<(String, u64)>,
+    /// The design at the start of the stage where the lesson can go on.
+    pub lesson_kept: Option<crate::lesson::keep::Kept>,
+    /// The canvas showed in this frame (another tab can be in front of it).
+    pub canvas_shown: bool,
     /// The ribbon command under the pointer (for F1).
     pub hover_cmd: Option<crate::ribbon::Cmd>,
     /// The start page shows as a tab; `focus_start` brings it to the front.
@@ -738,11 +742,11 @@ impl EmbApp {
         state.settings_saved = settings.clone();
         state.settings = settings;
         // The program was closed during a lesson.
-        state.end_lesson_ribbon();
+        state.after_lesson();
         // The View options of the last session, and the user's machine and
         // hoop (v0.3 plan, Stage 2). The first start asks for the machine.
         state.apply_view_options(state.settings.view);
-        // The user's own hoops (Design > My hoops) and machines (Design > My
+        // The user's own hoops (Hoop > My Hoops) and machines (Hoop > My
         // Machines), before the start design takes the user's machine.
         if let Some(p) = crate::hoops::user_hoops_path().filter(|p| p.is_file()) {
             match HoopCatalog::load(&p) {
@@ -753,6 +757,7 @@ impl EmbApp {
                 )),
             }
         }
+        let mut mend_machines = false;
         if let Some(p) = crate::my_machines::user_machines_path().filter(|p| p.is_file()) {
             match MachineCatalog::load(&p) {
                 Ok(mut user) => {
@@ -769,6 +774,7 @@ impl EmbApp {
                         ));
                     }
                     state.add_user_machines(user);
+                    mend_machines = !changed.is_empty();
                 }
                 Err(e) => unread.extend(unread_lines(
                     crate::i18n::fill("{}; your own machines are not loaded", &[&e]),
@@ -794,6 +800,11 @@ impl EmbApp {
         state.jobs = crate::jobs::Queue::load(crate::about::user_folder().map(|d| d.join("exports.json")));
         crate::canvas::set_calibration(state.settings.screen_calibration);
         state.save_settings = true;
+        // The hoops that are gone go from the file too: the message comes
+        // one time.
+        if mend_machines {
+            state.write_user_machines();
+        }
         state.fabrics = fabrics;
         state.backups = crate::backup::Backups::new(crate::backup::backups_dir());
         if let Some(root) = state.backups.root.clone() {
@@ -1081,6 +1092,8 @@ impl AppState {
             help_ask_pending: false,
             lesson: None,
             lesson_doc: None,
+            lesson_kept: None,
+            canvas_shown: false,
             hover_cmd: None,
             show_start: false,
             focus_start: false,
@@ -1547,9 +1560,15 @@ impl AppState {
     }
 
     /// A window that waits for an answer is open (save changes, a notice,
-    /// Export, Import): it takes the keys.
+    /// Export, Import, a file that changed, designs to recover): it takes
+    /// the keys.
     pub(crate) fn asks(&self) -> bool {
-        self.confirm.is_some() || self.notice.is_some() || self.export.is_some() || self.import_ask.is_some()
+        self.confirm.is_some()
+            || self.notice.is_some()
+            || self.export.is_some()
+            || self.import_ask.is_some()
+            || self.file_watch.changed.is_some()
+            || !self.recovery.is_empty()
     }
 
     pub(crate) fn handle_shortcuts(&mut self, ctx: &egui::Context) {
@@ -1575,7 +1594,11 @@ impl AppState {
             return;
         }
         // Esc closes the Lettering window, also when its text box has the focus.
-        if self.lettering_dialog.is_some() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+        // A window that waits for an answer is in front of it, and takes Esc.
+        if self.lettering_dialog.is_some()
+            && !self.asks()
+            && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
+        {
             if let Some(d) = self.lettering_dialog.take() {
                 self.cancel_lettering(d);
             }

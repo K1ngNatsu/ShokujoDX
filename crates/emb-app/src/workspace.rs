@@ -750,7 +750,7 @@ pub struct Settings {
     /// The designs and machine files that were opened or saved last, the
     /// last one first (File > Recent designs).
     pub recent: Vec<std::path::PathBuf>,
-    /// The ids of the hoops that the user has (Design > My hoops).
+    /// The ids of the hoops that the user has (Hoop > My Hoops).
     pub my_hoops: Vec<String>,
     /// The folders of the design library (the Library tab).
     pub library_folders: Vec<std::path::PathBuf>,
@@ -813,10 +813,9 @@ pub struct Settings {
     pub start_page: bool,
     /// Simple mode: fewer tools and larger buttons (P10 Milestone 5).
     pub simple_mode: bool,
-    /// A lesson turned simple mode off: it comes back after the lesson
-    /// (ADR 0256).
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub simple_after_lesson: bool,
+    /// What a lesson changed: it comes back after the lesson (ADR 0256).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub before_lesson: Option<crate::lesson::keep::BeforeLesson>,
     /// The trims of DST and TAP files that the user set, by machine id.
     pub trims: std::collections::BTreeMap<String, crate::setup::TrimSettings>,
     /// The needles of each multi-needle machine and the threads on them,
@@ -845,6 +844,9 @@ pub struct Settings {
     /// The stage where each lesson stopped, by the id of its tutorial
     /// (P19 Part 2 Milestone 6, ADR 0177).
     pub lessons: std::collections::BTreeMap<String, usize>,
+    /// The selection and the thread of each lesson that stopped.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub lesson_states: std::collections::BTreeMap<String, crate::lesson::keep::LessonState>,
     /// The keys of the commands of sketch mode, by the id of the command
     /// (`sketch::keys::KEYED`). `None`: the defaults (ADR 0232).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -904,7 +906,7 @@ impl Default for Settings {
             updates: Default::default(),
             start_page: true,
             simple_mode: false,
-            simple_after_lesson: false,
+            before_lesson: None,
             trims: Default::default(),
             needles: Default::default(),
             my_stones: Vec::new(),
@@ -916,6 +918,7 @@ impl Default for Settings {
             thread_stock: Default::default(),
             scale_from: Default::default(),
             lessons: Default::default(),
+            lesson_states: Default::default(),
             sketch_keys: None,
         }
     }
@@ -1073,18 +1076,22 @@ pub fn settings_path() -> Option<std::path::PathBuf> {
 
 /// Keeps a copy of a file of the user that the program cannot read, before
 /// the program writes the file again: `settings.bad.json`, then
-/// `settings.bad-2.json`, … Returns the copy.
+/// `settings.bad-2.json`, … Returns the copy: the one of before, if the
+/// file is still the same.
 pub fn keep_bad_file(path: &std::path::Path) -> Option<std::path::PathBuf> {
     let stem = path.file_stem()?.to_string_lossy().into_owned();
     let ext = path.extension()?.to_string_lossy().into_owned();
+    let bytes = std::fs::read(path).ok()?;
     let copy = (1..)
         .map(|n| match n {
             1 => format!("{stem}.bad.{ext}"),
             n => format!("{stem}.bad-{n}.{ext}"),
         })
         .map(|name| path.with_file_name(name))
-        .find(|p| !p.exists())?;
-    std::fs::copy(path, &copy).ok()?;
+        .find(|p| !p.exists() || std::fs::read(p).is_ok_and(|b| b == bytes))?;
+    if !copy.exists() {
+        std::fs::copy(path, &copy).ok()?;
+    }
     Some(copy)
 }
 
@@ -1120,6 +1127,14 @@ impl Settings {
                 "The file of before is kept as {}.",
                 &[&copy.display()],
             ));
+            // The bad parts go from the file: else each start says this
+            // again, because a save keeps the parts that did not change.
+            let read = serde_json::from_slice(&bytes).ok();
+            if let Ok(ours) = serde_json::to_value(&s)
+                && let Ok(text) = serde_json::to_string_pretty(&healed(ours, read))
+            {
+                emb_geom::file::write(p, text).ok();
+            }
         }
         (s, lines)
     }
@@ -1158,6 +1173,21 @@ impl Settings {
         let s = serde_json::to_string_pretty(&merged(ours, &base, disk)).map_err(|e| e.to_string())?;
         emb_geom::file::write(&p, s).map_err(|e| format!("{}: {e}", p.display()))
     }
+}
+
+/// The settings of the file `disk`, with the value of `ours` for each part
+/// that the program cannot read. A part of a newer version stays.
+fn healed(ours: serde_json::Value, disk: Option<serde_json::Value>) -> serde_json::Value {
+    let (serde_json::Value::Object(mut out), Some(serde_json::Value::Object(disk))) = (ours.clone(), disk) else {
+        return ours;
+    };
+    for (k, v) in disk {
+        let one = serde_json::Map::from_iter([(k.clone(), v.clone())]);
+        if serde_json::from_value::<Settings>(one.into()).is_ok() {
+            out.insert(k, v);
+        }
+    }
+    out.into()
 }
 
 /// The settings to write: ours where we changed them (`base` is the value
@@ -1395,8 +1425,15 @@ impl AppState {
     }
 
     /// Changes a setting and saves the settings file.
-    pub fn set_settings(&mut self, s: Settings) {
+    pub fn set_settings(&mut self, mut s: Settings) {
         if s != self.settings {
+            if s.simple_mode != self.settings.simple_mode {
+                // The ribbon has other panels, and maybe not this tab.
+                self.ribbon_widths.clear();
+                if !crate::ribbon::RibbonTab::visible(s.simple_mode).contains(&s.ribbon_tab) {
+                    s.ribbon_tab = crate::ribbon::RibbonTab::Digitize;
+                }
+            }
             crate::canvas::set_calibration(s.screen_calibration);
             if s.sew_times != self.settings.sew_times
                 || s.density_limit != self.settings.density_limit
@@ -1831,6 +1868,19 @@ pub enum OptionPage {
     Checks,
 }
 
+/// A window that is less wide than this is on a phone.
+const PHONE_W: f32 = 480.0;
+
+/// The controls of a row of the Options: next to each other, or one under the
+/// other on a phone.
+fn side_by_side(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    if ui.ctx().content_rect().width() < PHONE_W {
+        ui.vertical(add);
+    } else {
+        ui.horizontal(add);
+    }
+}
+
 /// The Options window.
 pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
     if !st.show_options {
@@ -1863,7 +1913,9 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
             );
             ui.add_space(8.0);
             let height = (ctx.content_rect().height() - 220.0).max(160.0);
-            egui::ScrollArea::vertical().max_height(height).auto_shrink([false, true]).show(ui, |ui| {
+            // On a phone a long row of a translation scrolls to the side.
+            let phone = ctx.content_rect().width() < PHONE_W;
+            egui::ScrollArea::new([phone, true]).max_height(height).auto_shrink([false, true]).show(ui, |ui| {
             match st.options_page {
                 OptionPage::Look => {
                     egui::Grid::new("options_look")
@@ -1871,7 +1923,7 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                         .spacing([12.0, 8.0])
                         .show(ui, |ui| {
                     ui.label(tr("Appearance"));
-                    ui.horizontal(|ui| {
+                    side_by_side(ui, |ui| {
                         crate::kit::choice(
                             ui,
                             &mut s.dark_mode,
@@ -1912,7 +1964,7 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                         });
                     ui.end_row();
                     ui.label(tr("Tools"));
-                    ui.horizontal(|ui| {
+                    side_by_side(ui, |ui| {
                         // The explanation is a tooltip: in a translation it
                         // made the window much wider.
                         crate::kit::choice(
@@ -1941,7 +1993,7 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                         .spacing([12.0, 8.0])
                         .show(ui, |ui| {
                     ui.label(tr("Units"));
-                    ui.horizontal(|ui| {
+                    side_by_side(ui, |ui| {
                         crate::kit::choice(
                             ui,
                             &mut s.units,
@@ -1953,7 +2005,7 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                     });
                     ui.end_row();
                     ui.label(tr("Grid"));
-                    ui.horizontal(|ui| {
+                    side_by_side(ui, |ui| {
                         ui.checkbox(&mut s.show_grid, tr("Show"));
                         ui.checkbox(&mut s.snap_grid, tr("Snap to grid"));
                     });
@@ -1965,7 +2017,7 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                     ui.add(drag(&mut s.grid_major).range(1..=20).clamp_existing_to_range(false).suffix(format!(" {}", tr("lines"))));
                     ui.end_row();
                     ui.label(tr("Rulers and guides"));
-                    ui.horizontal(|ui| {
+                    side_by_side(ui, |ui| {
                         ui.checkbox(&mut s.show_rulers, tr("Show rulers"));
                         ui.checkbox(&mut s.snap_guides, tr("Snap to guides"));
                     });
@@ -2007,7 +2059,7 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                     length_value(ui, &mut s.nudge_large_mm, s.units, 0.1, 100.0);
                     ui.end_row();
                         });
-                    ui.horizontal(|ui| {
+                    side_by_side(ui, |ui| {
                         ui.label(tr("Zoom in and out by"));
                         let names = crate::viewtools::ZOOM_STEPS.map(|f| (f, format!("{f}×")));
                         let all: Vec<_> = names.iter().map(|(f, name)| (*f, name.as_str(), "")).collect();
@@ -2052,7 +2104,7 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                     .on_hover_text(tr("Designs with unsaved changes are saved to a backup folder. After a crash the app offers to recover them."));
                     ui.end_row();
                     ui.label(tr("New versions"));
-                    ui.horizontal(|ui| {
+                    side_by_side(ui, |ui| {
                         let mut auto = s.updates.auto == Some(true);
                         if ui
                             .checkbox(&mut auto, tr("Check at the start"))
@@ -2126,6 +2178,9 @@ fn bar_param(
     v
 }
 
+/// The width of the property bar from which the Snap buttons are not a menu.
+const SNAP_BUTTONS_FROM: f32 = 900.0;
+
 /// The property bar: the settings of the active tool, for new objects.
 /// The stitch settings are the current properties of the design; a change
 /// is an undo step.
@@ -2144,12 +2199,22 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         // The Snap buttons stay at the right end, so they do not move with
         // the tool (ADR 0255). From the right to the left.
-        ui.toggle_value(&mut s.snap_objects, tr("Snap to objects"))
-            .on_hover_text(tr("Points snap to the nodes, midpoints, centers and edges of other objects, and line up with the points that you placed."));
-        ui.toggle_value(&mut s.snap_guides, tr("Snap to guides"))
-            .on_hover_text(tr("Points snap to guides. Drag from a ruler to add a guide."));
-        ui.toggle_value(&mut s.snap_grid, tr("Snap to grid"))
-            .on_hover_text(tr("Points snap to the grid"));
+        // On a small screen they are one menu, so the fields have the room.
+        let small = ui.available_width() < SNAP_BUTTONS_FROM;
+        let snap = |ui: &mut egui::Ui, s: &mut Settings| {
+            ui.toggle_value(&mut s.snap_objects, tr("Snap to objects"))
+                .on_hover_text(tr("Points snap to the nodes, midpoints, centers and edges of other objects, and line up with the points that you placed."));
+            ui.toggle_value(&mut s.snap_guides, tr("Snap to guides"))
+                .on_hover_text(tr("Points snap to guides. Drag from a ruler to add a guide."));
+            ui.toggle_value(&mut s.snap_grid, tr("Snap to grid"))
+                .on_hover_text(tr("Points snap to the grid"));
+        };
+        if small {
+            let menu = ui.menu_button(egui_phosphor::regular::MAGNET, |ui| snap(ui, &mut s));
+            crate::a11y::named(menu.response, tr("Snap")).on_hover_text(tr("Snap"));
+        } else {
+            snap(ui, &mut s);
+        }
         ui.separator();
         egui::ScrollArea::horizontal().id_salt("property_bar").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -2191,7 +2256,7 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
             Tool::Zoom => {
                 ui.label(tr("Drag a box to zoom to it. Click: zoom in. Shift+click: zoom out."));
             }
-            t if t.makes_running() => {
+            t if t.makes_running() || t == Tool::SmartDraw => {
                 p.running.stitch_length_mm = bar_param(
                     ui,
                     tr("Stitch length"),
@@ -3119,6 +3184,12 @@ mod tests {
         assert_eq!(back.units, Settings::default().units);
         assert_eq!(lines.len(), 2, "{lines:?}");
         assert!(dir.join("settings.bad.json").is_file());
+        // The next start reads all of it, and says nothing.
+        assert_eq!(Settings::read_and_keep(&p), (back, Vec::new()));
+        // The same bad file again makes no other copy.
+        std::fs::write(&p, v.to_string()).unwrap();
+        Settings::read_and_keep(&p);
+        assert!(!dir.join("settings.bad-2.json").exists());
         // A cut file: the defaults, and one more copy.
         std::fs::write(&p, "{\"mach").unwrap();
         assert_eq!(Settings::read_and_keep(&p).0, Settings::default());
@@ -3128,6 +3199,56 @@ mod tests {
         assert_eq!(Settings::read_and_keep(&p), (s, Vec::new()));
         assert!(!dir.join("settings.bad-3.json").exists());
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// On a phone the fields of the property bar have the most room, and all
+    /// of the Options window is on the screen (the audit of 2026-12-23).
+    #[test]
+    fn the_property_bar_and_the_options_fit_a_phone() {
+        use OptionPage::{Checks, Editing, Files, Look, Mouse, Units};
+        let pages = [Look, Units, Mouse, Files, Editing, Checks];
+        let all = ["en", "de", "es", "ja"].into_iter().flat_map(|l| pages.map(|p| (l, p)));
+        for (lang, page) in all {
+            crate::i18n::set_language(lang);
+            let mut h = Harness::empty();
+            crate::test_util::rect_at(&mut h, 0.0);
+            h.st.show_options = true;
+            h.st.options_page = page;
+            let ctx = crate::test_util::ready_context();
+            ctx.enable_accesskit();
+            let mut nodes = Vec::new();
+            for _ in 0..4 {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(390.0, 800.0))),
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(input, |ui| {
+                    egui::Panel::top("bar").show(ui, |ui| property_bar(ui, &mut h.st));
+                    options_window(ui.ctx(), &mut h.st);
+                });
+                out.textures_delta.clear();
+                nodes = crate::test_util::reader_nodes(&out);
+            }
+            let snap = tr("Snap");
+            let menu = nodes.iter().find(|(n, _)| n == snap).map(|(_, r)| *r);
+            let rects = crate::steps::windows(&ctx);
+            crate::i18n::set_language("en");
+            assert!(menu.is_some_and(|r| r.left() > 330.0), "{lang}: {menu:?}");
+            assert!(
+                !rects.is_empty() && rects.iter().all(|r| r.left() >= 0.0 && r.right() <= 390.0),
+                "{lang}, {page:?}: {rects:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_new_mode_of_the_ribbon_leaves_a_tab_that_it_does_not_have() {
+        let mut st = Harness::empty().st;
+        st.settings.ribbon_tab = crate::ribbon::RibbonTab::Artwork;
+        let mut s = st.settings.clone();
+        s.simple_mode = true;
+        st.set_settings(s);
+        assert_eq!(st.settings.ribbon_tab, crate::ribbon::RibbonTab::Digitize);
     }
 
     /// Two programs with one settings file: each keeps its own changes.

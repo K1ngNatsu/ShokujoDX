@@ -1,6 +1,8 @@
 # ADR 0010: A ribbon with tabs replaces the menu bar and the tool column
 
 Date: 2026-10-21 · Status: Accepted
+Part of it is replaced: ADR 0253 has the tabs, the panels and the names of
+the commands of now.
 
 ## Context
 

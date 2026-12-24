@@ -21,7 +21,7 @@ anillo de satén dorado.
 1. En la pestaña **Bastidor**, seleccione **Tajima multi-needle** en la
    lista **Máquina**. Si el bastidor del diseño no es para esta máquina,
    el programa toma el bastidor más pequeño de la máquina en el que cabe
-   el diseño. La línea de estado dice cuál.
+   el diseño. Un mensaje junto al lienzo dice cuál.
 2. Haga clic en **Bastidor > Máquina y bastidor > Agujas**. La ventana
    **Agujas** muestra la aguja de cada color en el orden de bordado.
 3. Ponga **Agujas de la máquina** en el número de agujas de su máquina,
@@ -51,7 +51,9 @@ hilos que están en las agujas donde puede.
 2. En **Añadir desde una carta**, seleccione **Madeira Polyneon** en la
    lista **Carta de hilos**.
 3. Escriba `1967` en el campo **nombre o código** y haga clic en
-   **Añadir** junto al hilo (Light Navy). Cada clic añade un cono.
+   **Añadir** junto al hilo (Light Navy). Cada clic añade un cono. Esta es
+   la lista real de sus hilos: si solo practica, quite estos hilos al
+   final.
 4. Añada `1804`, `1637` y `1624` de la misma manera (Blanc de Blanc, Warm
    Red y Gold).
 5. En **Hilos de este diseño**, cada hilo del diseño muestra el hilo más

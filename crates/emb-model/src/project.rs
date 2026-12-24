@@ -145,7 +145,11 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
         ObjectKind::Satin { geometry, .. } => geometry.rungs.iter().all(|r| in_range(r.0) && in_range(r.1)),
         ObjectKind::Fill { params, .. } => {
             let pattern = match &params.pattern {
-                crate::FillPattern::Radial { center } => center.is_none_or(in_range),
+                crate::FillPattern::Radial { center } | crate::FillPattern::Circular { center } => {
+                    center.is_none_or(in_range)
+                }
+                crate::FillPattern::Guided { guides } => guides.iter().flatten().all(|p| in_range(*p)),
+                crate::FillPattern::Gradient { line, .. } => line.is_none_or(|(a, b)| in_range(a) && in_range(b)),
                 crate::FillPattern::Florentine { guide } => guide.iter().all(|p| in_range(*p)),
                 crate::FillPattern::UserSplit { lines } => lines.iter().flatten().all(|p| in_range(*p)),
                 _ => true,
@@ -157,6 +161,10 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
                     .as_ref()
                     .is_none_or(|l| l.points.iter().all(|p| in_range(*p)))
         }
+        ObjectKind::Running { params, .. } => params
+            .ripple
+            .as_ref()
+            .is_none_or(|r| r.target.is_none_or(in_range) && r.guide.iter().all(|p| in_range(*p))),
         ObjectKind::Lettering(l) => {
             l.edits
                 .iter()
@@ -705,6 +713,64 @@ mod tests {
         let mut hoop = d.clone();
         hoop.hoop.center = Point::new(f64::INFINITY, 0.0);
         assert!(out_of_range(&hoop, Some(&d)).is_some());
+    }
+
+    /// The points in the settings of a fill or a line are in range too: the
+    /// middle, the guides, the line of a gradient, the ripple (ADR 0251).
+    #[test]
+    fn the_points_of_fills_and_ripples_are_in_range() {
+        use crate::FillPattern as P;
+        let near = Point::new(3.0, 4.0);
+        let far = Point::new(3.0 * MAX_COORD_MM, 4.0);
+        let fill = |pattern: P| {
+            let mut d = Design::new("Range");
+            let t = d.add_thread("Red", Rgb(200, 20, 30));
+            let params = FillParams {
+                pattern,
+                ..FillParams::default()
+            };
+            d.add_object(
+                t,
+                ObjectKind::Fill {
+                    outer: Path::ellipse(Point::ZERO, 25.0, 25.0),
+                    holes: vec![],
+                    params,
+                },
+            );
+            out_of_range(&d, None).is_none()
+        };
+        let line = |ripple: crate::Ripple| {
+            let mut d = Design::new("Range");
+            let t = d.add_thread("Red", Rgb(200, 20, 30));
+            let params = crate::RunningParams {
+                ripple: Some(ripple),
+                ..Default::default()
+            };
+            d.add_object(
+                t,
+                ObjectKind::Running {
+                    path: Path::ellipse(Point::ZERO, 9.0, 9.0),
+                    params,
+                },
+            );
+            out_of_range(&d, None).is_none()
+        };
+        for (p, good) in [(near, true), (far, false)] {
+            assert_eq!(fill(P::Circular { center: Some(p) }), good);
+            assert_eq!(fill(P::Radial { center: Some(p) }), good);
+            let guides = vec![vec![Point::ZERO, p]];
+            assert_eq!(fill(P::Guided { guides }), good);
+            let target = crate::Ripple {
+                target: Some(p),
+                ..Default::default()
+            };
+            assert_eq!(line(target), good);
+            let guide = crate::Ripple {
+                guide: vec![Point::ZERO, p],
+                ..Default::default()
+            };
+            assert_eq!(line(guide), good);
+        }
     }
 
     /// The kept shapes of lettering from shapes are in range (ADR 0182).

@@ -270,9 +270,10 @@ dann die Skizze und ihre Objekte in dieser Größe.
   zeigt: waagerechte und senkrechte Linien, Tangenten, wo Kurven glatt
   zusammenkommen, und gleiche Längen und Radien. Dann können Sie Maße
   hinzufügen und die Form ändern.
-- Um eine SVG-, PDF- oder EMF-Datei zu benutzen, importieren Sie sie mit
-  **Als Vektoren importieren**, dann benutzen Sie Vektor zu Skizze.
-- Eine **DXF**-Zeichnung (Grafik importieren, oder die Datei auf das
+- Um eine SVG-, PDF- oder EMF-Datei zu benutzen, importieren Sie sie
+  (**Grafik > Importieren**) als **Grafik ohne Stiche**, dann benutzen Sie
+  Vektor zu Skizze.
+- Eine **DXF**-Zeichnung (Grafik > Importieren, oder die Datei auf das
   Fenster ziehen) öffnet sich als neue Skizze in der Mitte des Rahmens, in
   den Einheiten der Zeichnung. Das Programm liest Linien, Bögen, Kreise,
   Polylinien und Punkte. Wenn die Zeichnung andere Teile hat (Splines,

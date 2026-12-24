@@ -3,6 +3,7 @@
 Date: 2026-12-17 · Status: Accepted (the owner selected option B of
 `docs/design/side-panels-proposal.md` on 2026-12-17). Replaces the two
 groups of side panels at the right of 2026-11-26.
+ADR 0255 has the changes of the panels after the review of the windows.
 
 ## Context
 

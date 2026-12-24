@@ -140,7 +140,7 @@ that you do not need for these tasks.
 
 - To turn it on or off, click **Help > Simple Mode**, or use the box on
   the start page or in Options.
-- In simple mode, **View > Simple Mode** turns it off again.
+- In simple mode, **Help > Simple Mode** turns it off again.
 - All commands of simple mode are on the full ribbon too.
 
 ## Before you start a design

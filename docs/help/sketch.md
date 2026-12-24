@@ -241,13 +241,13 @@ sketch and its objects at that size.
   constraints that the drawing shows: horizontal and vertical lines,
   tangents where curves meet smoothly, and equal lengths and radii. Then
   you can add dimensions and change the shape.
-- To use an SVG, PDF or EMF file, import it with **Import as Vectors**,
-  then use Vector to Sketch.
-- A **DXF** drawing (Import Artwork, or drop the file on the window) opens
-  as a new sketch in the middle of the hoop, in the units of the drawing.
-  The program reads lines, arcs, circles, polylines and points. If the
-  drawing has other parts (splines, ellipses, blocks), a message names
-  them.
+- To use an SVG, PDF or EMF file, import it (**Artwork > Import**) as
+  **Artwork without stitches**, then use Vector to Sketch.
+- A **DXF** drawing (Artwork > Import, or drop the file on the window)
+  opens as a new sketch in the middle of the hoop, in the units of the
+  drawing. The program reads lines, arcs, circles, polylines and points.
+  If the drawing has other parts (splines, ellipses, blocks), a message
+  names them.
 
 ## Colors and free motions
 

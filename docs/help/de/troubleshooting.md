@@ -147,8 +147,9 @@ Anfang und Ende** legt fest, wohin die Nadel zuerst geht.
 
 **Automatischer Rahmen** wählt einen größeren Rahmen, wenn die Maschine
 einen hat. **Rahmen > Design drehen** dreht das Design um 90°, und
-**Rahmen drehen** dreht den Rahmen. Oder sticken Sie das Design in
-Teilen: siehe [Designs, die größer als der Rahmen sind](hooping).
+**Rahmen nach links drehen** und **Rahmen nach rechts drehen** drehen den
+Rahmen. Oder sticken Sie das Design in Teilen: siehe [Designs, die größer
+als der Rahmen sind](hooping).
 
 ## Die Farben an der Maschine sind falsch
 
@@ -169,15 +170,15 @@ der Stiche.
 
 Der Befehl braucht zuerst etwas, zum Beispiel eine Auswahl, ein
 Hintergrundbild oder zwei Objekte. Halten Sie den Zeiger auf die
-Schaltfläche: Der Tooltip sagt, was sie tut, und die Hilfe (F1) sagt, was
-sie braucht.
+Schaltfläche: Der Tooltip sagt, was der Befehl tut und was er zuerst
+braucht. Die Hilfe (F1) sagt mehr.
 
 ## Ich finde einen Befehl nicht
 
 Drücken Sie **Strg+K** und tippen Sie einen Teil seines Namens. Das
 Hilfethema jedes Tabs des Menübands listet alle seine Befehle auf. Im
 einfachen Modus sind manche Befehle nur auf dem vollen Menüband: Schalten
-Sie den einfachen Modus aus (Ansicht > Einfacher Modus).
+Sie den einfachen Modus aus (**Hilfe > Einfacher Modus**).
 
 ## Ein Bereich ist weg
 

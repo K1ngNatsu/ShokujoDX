@@ -455,6 +455,7 @@ pub fn canvas(ui: &mut egui::Ui, st: &mut AppState) {
     let rect = ui.available_rect_before_wrap();
     ui.allocate_rect(rect, egui::Sense::hover());
     st.canvas_rect = Some(rect);
+    st.canvas_shown = true;
     view(ui, st, rect);
 }
 

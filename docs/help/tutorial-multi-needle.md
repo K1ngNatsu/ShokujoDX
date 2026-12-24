@@ -21,10 +21,10 @@ disc, a white star, a red chevron and a gold satin ring.
 
 ## The machine and its needles
 
-1. On the **Hoop** tab, choose **Tajima multi-needle** in the
-   **Machine** list. If the hoop of the design does not go on this
-   machine, the program takes the smallest hoop of the machine that holds
-   the design. The status line says which.
+1. On the **Hoop** tab, choose **Tajima multi-needle** in the **Machine**
+   list. If the hoop of the design does not go on this machine, the
+   program takes the smallest hoop of the machine that holds the design. A
+   message at the canvas says which.
 2. Click **Hoop > Machine and Hoop > Needles**. The **Needles** window
    shows the needle of each color in sew order.
 3. Set **Needles on the machine** to the number of needles of your
@@ -54,7 +54,9 @@ the needles where it can.
 2. Under **Add from a chart**, choose **Madeira Polyneon** in the
    **Thread chart** list.
 3. Type `1967` in the field **name or code**, then click **Add** next to
-   the thread (Light Navy). Each click adds one spool.
+   the thread (Light Navy). Each click adds one spool. This is the real
+   list of your threads: if you only practice, remove these threads at the
+   end.
 4. Add `1804`, `1637` and `1624` in the same way (Blanc de Blanc, Warm Red
    and Gold).
 5. Under **Threads of this design**, each thread of the design shows the

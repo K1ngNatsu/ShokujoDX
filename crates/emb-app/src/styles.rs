@@ -640,6 +640,7 @@ fn template_ask_window(ctx: &egui::Context, st: &mut AppState) {
         return;
     };
     let mut open = true;
+    let mut cancel = false;
     let mut make = false;
     let id = egui::Id::new("Template Parameters");
     let several = ask
@@ -676,8 +677,12 @@ fn template_ask_window(ctx: &egui::Context, st: &mut AppState) {
         if let Some(e) = &ask.error {
             ui.colored_label(ui.visuals().warn_fg_color, e);
         }
-        make = crate::kit::main_button(ui, true, tr("Make Design")).clicked();
+        ui.horizontal(|ui| {
+            make = crate::kit::main_button(ui, true, tr("Make Design")).clicked();
+            cancel = crate::kit::button(ui, tr("Cancel")).clicked();
+        });
     });
+    open &= !cancel;
     if make {
         st.make_from_template_ask();
     } else if !open {

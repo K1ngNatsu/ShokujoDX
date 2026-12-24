@@ -1509,7 +1509,7 @@ mod tests {
 
     #[test]
     fn a_satin_ring_sews_all_its_sides() {
-        for i in 1..=60 {
+        for (i, band) in (1..=60).flat_map(|i| [None, Some(0), Some(1)].map(|b| (i, b))) {
             let c = Point::new(0.37 * f64::from(i), 0.53 * f64::from(i));
             let ring = |s: f64| {
                 Path::polygon(&[
@@ -1529,12 +1529,22 @@ mod tests {
                         rail_b: ring(13.0),
                         rungs: vec![],
                     },
-                    params: Default::default(),
+                    params: emb_model::SatinParams {
+                        band: band.map(|index| emb_model::ColumnBand {
+                            index,
+                            count: 2,
+                            overlap_mm: 0.0,
+                        }),
+                        underlay: emb_model::Underlay::None,
+                        ..Default::default()
+                    },
                 },
             );
             let p = plan(&d);
             let to_out = d.output_transform();
-            for m in [(0.0, -18.0), (18.0, 0.0), (0.0, 18.0), (-18.0, 0.0)] {
+            // The band at rail B is in the inner half of the ring.
+            let s = if band == Some(1) { 13.0 } else { 18.0 };
+            for m in [(0.0, -s), (s, 0.0), (0.0, s), (-s, 0.0)] {
                 let q = to_out.apply(c + Point::new(m.0, m.1));
                 let near = p
                     .stitches
@@ -1543,7 +1553,10 @@ mod tests {
                     .filter(|r| r.kind == StitchKind::Stitch)
                     .map(|r| r.pos.distance(q))
                     .fold(f64::MAX, f64::min);
-                assert!(near < 2.0, "ring {i}: {near:.1} mm with no stitch at {m:?}");
+                assert!(
+                    near < 2.0,
+                    "ring {i}, band {band:?}: {near:.1} mm with no stitch at {m:?}"
+                );
             }
         }
     }

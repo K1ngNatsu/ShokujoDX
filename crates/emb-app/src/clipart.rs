@@ -563,6 +563,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     };
     let mut open = true;
     let mut save = false;
+    let mut cancel = false;
     crate::dock::docked(
         crate::kit::Window::new(tr("Save as Clipart")).id(egui::Id::new("Save as Clipart")),
         ctx,
@@ -572,7 +573,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     .open(&mut open)
     .resizable(false)
     .show(ctx, |ui| {
-        ui.label(crate::i18n::fill("{} selected objects", &[&(st.selection.len())]));
+        ui.label(crate::kit::count(
+            st.selection.len(),
+            "1 selected object",
+            "{} selected objects",
+        ));
         egui::Grid::new("clipart-save").num_columns(2).show(ui, |ui| {
             ui.label(tr("Name"));
             ui.text_edit_singleline(&mut dlg.name);
@@ -586,10 +591,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         if !dlg.message.is_empty() {
             ui.colored_label(ui.visuals().warn_fg_color, &dlg.message);
         }
-        if crate::kit::main_button(ui, !dlg.name.trim().is_empty(), tr("Save")).clicked() {
-            save = true;
-        }
+        ui.horizontal(|ui| {
+            save = crate::kit::main_button(ui, !dlg.name.trim().is_empty(), tr("Save")).clicked();
+            cancel = crate::kit::button(ui, tr("Cancel")).clicked();
+        });
     });
+    open &= !cancel;
     if save {
         match st.save_clipart(&dlg.name, &dlg.keywords) {
             Ok(_) => {

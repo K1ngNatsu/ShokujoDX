@@ -103,8 +103,8 @@ jeder Fadenschnitt kostet Zeit.
 - **Kürzeste Reihenfolge** stickt die Objekte jeder Farbe in der
   Reihenfolge der kürzesten Wege, damit die Nadel nicht hin und her geht:
   weniger Verbindungen und weniger Fadenschnitte. Die Farben und was oben
-  ist ändern sich nicht. Die Statuszeile sagt, wie viele Fadenschnitte und
-  wie viel Verbindungsweg es gespart hat.
+  ist ändern sich nicht. Eine Meldung an der Arbeitsfläche sagt, wie viele
+  Fadenschnitte und wie viel Verbindungsweg es gespart hat.
 - **Nächste Verbindung**: Jedes Objekt endet an dem Punkt, der dem
   nächsten am nächsten ist, und das nächste beginnt dort. Kurze Lücken
   bekommen dann Verbindungsstiche statt Fadenschnitten.

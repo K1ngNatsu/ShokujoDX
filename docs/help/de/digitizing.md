@@ -59,7 +59,7 @@ bleiben an, bis Sie auf **Fertig** tippen (siehe
   einer Geraden, einem Rechteck, einem Dreieck, einem Kreis oder einer
   Ellipse wird zu dieser sauberen Form (eine waagrechte Linie oder ein
   waagrechtes Rechteck, wenn er fast waagrecht ist). Andere Striche
-  bleiben, wie gezeichnet. **Strg+Z** gibt den Strich zurück.
+  bleiben, wie gezeichnet. **Strg+Z** nimmt die Form wieder heraus.
 
 Die Eigenschaftsleiste einer Linie hat die Art des Steppstichs
 (**Steppstich**, **Rückstich**, **Stielstich**, **Skulpturstich**,
@@ -114,9 +114,9 @@ Zahl der Zacken eines Sterns fest.
 
 ## Verzieren
 
-- **Ränder**: dekorative Ränder (Satin, Steppstiche, Langettenstich,
-  Kordel, Motive) um die Auswahl, oder um das ganze Design, wenn nichts
-  ausgewählt ist.
+- **Rand**: einfache, dekorative oder verknüpfte Ränder (Satin,
+  Steppstiche, Langettenstich, Kordel, Motive) um die Auswahl, oder um das
+  ganze Design, wenn nichts ausgewählt ist.
 - **Knopflöcher**: ein Knopfloch oder eine Reihe von Knopflöchern entlang
   der ausgewählten Linie. Legen Sie die Öffnung, die Breite der Raupen,
   den Spalt für den Schnitt, den Riegel und die Dichte fest. Schneiden Sie
@@ -161,19 +161,20 @@ hinzu und löscht sie.
 
 ## Stichwinkel, Löcher und Schnitte
 
-Diese Werkzeuge sind im Bereich **Bearbeiten > Löcher und Umrisse**:
+Diese Werkzeuge sind in drei Bereichen des Menübands:
 
-- **Winkel**: Klicken Sie zwei Punkte quer über eine Füllung oder einen
-  Satin, um die Stichrichtung festzulegen.
-- **Richtungslinie**: Klicken Sie Punkte einer Linie durch den
-  ausgewählten Satin oder die Füllung, dann drücken Sie **Eingabe**. Die
-  Stiche gehen quer zur Linie, darum drehen sie sich dort, wo sich die
-  Linie dreht. Die Eigenschaftsleiste legt den Winkel der Stiche zur
-  Linie fest (90°: rechtwinklig dazu). Eine Füllung mit der Stichart Satin
-  behält die Linie: Die Objekteigenschaften ändern ihren Winkel oder
-  entfernen sie. Bei einer anderen Füllung legt die Linie den
+- **Winkel** (Stiche > Richtung): Klicken Sie zwei Punkte quer über eine
+  Füllung oder einen Satin, um die Stichrichtung festzulegen.
+- **Richtungslinie** (Stiche > Richtung): Klicken Sie Punkte einer Linie
+  durch den ausgewählten Satin oder die Füllung, dann drücken Sie
+  **Eingabe**. Die Stiche gehen quer zur Linie, darum drehen sie sich
+  dort, wo sich die Linie dreht. Die Eigenschaftsleiste legt den Winkel
+  der Stiche zur Linie fest (90°: rechtwinklig dazu). Eine Füllung mit der
+  Stichart Satin behält die Linie: Die Objekteigenschaften ändern ihren
+  Winkel oder entfernen sie. Bei einer anderen Füllung legt die Linie den
   Füllwinkel fest.
-- **Loch hinzufügen**: Zeichnen Sie ein Loch in die ausgewählte Füllung.
+- **Loch hinzufügen** (Bearbeiten > Löcher und Umrisse): Zeichnen Sie ein
+  Loch in die ausgewählte Füllung.
 - **Messer** (Bearbeiten > Teilen und Verbinden): Schneiden Sie die
   ausgewählten Objekte entlang einer Linie. Klicken Sie zwei Punkte.
 

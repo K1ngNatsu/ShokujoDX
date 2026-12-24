@@ -331,7 +331,7 @@ pub fn write_output_with(
             )
         })?,
     };
-    std::fs::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))
+    emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// FNV-1a hash of all records, with positions rounded to 0.001 mm. Golden
@@ -613,6 +613,9 @@ pub struct OutputOptions {
     pub clear_picture: bool,
     /// The sew-out animation (GIF).
     pub sewout_gif: bool,
+    /// Writes over a project file in the folder that is another design (else
+    /// that file stays, and it is not in the list of the files; ADR 0250).
+    pub replace: bool,
 }
 
 impl OutputOptions {
@@ -627,6 +630,12 @@ impl OutputOptions {
 pub const MIN_DPI: u32 = 72;
 pub const MAX_DPI: u32 = 600;
 pub const DEFAULT_DPI: u32 = 254;
+
+/// The project file `path` is there, and it is not `design`: a save there
+/// would replace work of the user (ADR 0250).
+pub fn is_other_design(path: &Path, design: &Design) -> bool {
+    path.exists() && std::fs::read_to_string(path).ok() != Some(project::to_string(design))
+}
 
 /// Writes the output files of one input (a project, artwork or machine file)
 /// to `dir` as `<name>.*`: machine files, the project file, and the sheets
@@ -687,8 +696,12 @@ pub fn output(
     if changes {
         free(&proj)?;
     }
-    project::save(&design, &proj).map_err(|e| e.to_string())?;
-    files.push(proj);
+    // The project of another design stays (ADR 0250).
+    let of_input = source.is_some() && std::fs::canonicalize(&proj).ok() == source;
+    if of_input || o.replace || !is_other_design(&proj, &design) {
+        project::save(&design, &proj).map_err(|e| e.to_string())?;
+        files.push(proj);
+    }
 
     let mut data = sheet::SheetData::from_stitches(&design.name, &p.stitches);
     if let Some(plan) = &needles {
@@ -747,7 +760,7 @@ pub fn output(
     data.barcode = (o.barcode != emb_render::barcode::BarcodeKind::None).then(|| (o.barcode, data.barcode_text(&name)));
     let mut write = |path: std::path::PathBuf, bytes: Vec<u8>| -> Result<(), String> {
         free(&path)?;
-        std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        emb_geom::file::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         files.push(path);
         Ok(())
     };
@@ -846,6 +859,6 @@ pub fn write_stone_template(
         }
         _ => return Err(format!("{}: use .svg, .dxf or .pdf", path.display())),
     };
-    std::fs::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(t.holes.len())
 }

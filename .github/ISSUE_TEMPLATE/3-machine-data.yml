@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         The machine library comes from the public data of the makers. Some values are marked UNVERIFIED in `data/machines.toml`. Corrections from owners of the machines are very welcome.
-        Your own machine can also go in the program at once: **Design > My Machines**. Its **Export…** file can go in this form.
+        Your own machine can also go in the program at once: **Hoop > My Machines**. Its **Export…** file can go in this form.
   - type: input
     id: machine
     attributes:
@@ -42,4 +42,4 @@ body:
     id: file
     attributes:
       label: My Machines file (optional)
-      description: Drag the file that **Design > My Machines > Export…** wrote.
+      description: Drag the file that **Hoop > My Machines > Export…** wrote.

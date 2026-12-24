@@ -31,8 +31,9 @@ const STALE_TOUCH_S: f64 = 2.0;
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Input {
     /// A click that the program took as it was.
-    /// (The layer that takes it: the window or the menu in front.)
-    Click(Pos2, Option<egui::LayerId>),
+    /// (The layer that takes it: the window or the menu in front; the
+    /// button of the mouse.)
+    Click(Pos2, Option<egui::LayerId>, PointerButton),
     /// Any drag that started at this place.
     Drag(Pos2, Option<egui::LayerId>),
     /// A click on the mark of the canvas (or near it).
@@ -147,6 +148,9 @@ pub struct Eyes {
     pub(super) skip: u8,
     pub(super) guide: Option<Guide>,
     hold: Option<Hold>,
+    /// The buttons at the edge of the canvas (the side panels): a click on
+    /// one is not a click on the canvas.
+    buttons: Vec<Rect>,
     /// Events for the next frame (the button up of a click on a mark).
     later: Vec<Event>,
     /// What the user did with the events of `later`: the lesson sees it in
@@ -384,7 +388,7 @@ impl Eyes {
                         if from.distance(*pos) >= CLICK_PX {
                             self.input.push(Input::Drag(from, layer(from)));
                         } else if self.now - at <= max_click {
-                            self.input.push(Input::Click(*pos, layer(*pos)));
+                            self.input.push(Input::Click(*pos, layer(*pos), b));
                         }
                     }
                 }
@@ -431,13 +435,17 @@ impl egui::plugin::Plugin for Eyes {
             out.extend(batch);
             ctx.request_repaint();
         } else {
+            let buttons = std::mem::take(&mut self.buttons);
             let canvas = |p: Pos2| {
-                ctx.layer_id_at(p)
-                    .is_none_or(|l| l.order == egui::Order::Background || l.id == crate::toast::id())
+                !buttons.iter().any(|r| r.contains(p))
+                    && ctx
+                        .layer_id_at(p)
+                        .is_none_or(|l| l.order == egui::Order::Background || l.id == crate::toast::id())
             };
             for e in std::mem::take(&mut input.events) {
                 self.take(e, &canvas, &mut out);
             }
+            self.buttons = buttons;
         }
         let max_click = ctx.options(|o| o.input_options.max_click_duration);
         self.note(&out, max_click, &|p| ctx.layer_id_at(p));
@@ -451,6 +459,8 @@ impl egui::plugin::Plugin for Eyes {
         if let Some(update) = &output.platform_output.accesskit_update {
             if self.on {
                 self.nodes = steps::nodes_of(update);
+                let button = |n: &&Node| n.role == egui::accesskit::Role::Button && n.enabled;
+                self.buttons = self.nodes.iter().filter(button).map(|n| n.rect).collect();
                 self.focus = Some(update.focus.0);
             } else if self.skip > 0 {
                 self.skip -= 1;

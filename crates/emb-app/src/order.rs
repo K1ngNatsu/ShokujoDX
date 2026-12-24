@@ -195,7 +195,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 }
             });
             if !o.sizes.is_empty() {
-                ui.label(fill("{} pieces in all.", &[&o.total_quantity()]));
+                ui.label(crate::kit::count(
+                    o.total_quantity() as usize,
+                    "1 piece in all.",
+                    "{} pieces in all.",
+                ));
             }
             ui.separator();
             ui.strong(tr("Notes for this order"));

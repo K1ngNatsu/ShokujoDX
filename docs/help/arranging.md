@@ -93,8 +93,8 @@ trim takes time.
   below one that covered it, so check the design after.
 - **Shortest Order** sews the objects of each color nearest first, so the
   needle does not go to and fro: less travel and fewer trims. The colors
-  and what is on top do not change. The status line tells how many trims
-  and how much travel it saved.
+  and what is on top do not change. A message at the canvas tells how many
+  trims and how much travel it saved.
 - **Closest Join**: each object ends at the point nearest to the next
   one, which starts there. Short gaps then get travel stitches, not trims.
 - **Quicker to Sew** does four things in one window, each on or off: **Merge

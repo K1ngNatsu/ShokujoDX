@@ -70,6 +70,34 @@ pub fn button(ui: &mut egui::Ui, text: impl Into<String>) -> egui::Response {
 /// value, its name and its tooltip (or no text). `true` after a change.
 pub fn choice<T: Copy + PartialEq>(ui: &mut egui::Ui, value: &mut T, options: &[(T, &str, &str)]) -> bool {
     let mut changed = false;
+    // A row that is wider than the screen (a phone, a long translation) is a
+    // list.
+    let pad = 2.0 * ui.spacing().button_padding.x;
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let width = |name: &str| {
+        let text = ui
+            .painter()
+            .layout_no_wrap(name.to_string(), font.clone(), egui::Color32::PLACEHOLDER);
+        (text.size().x + pad).max(36.0)
+    };
+    if options.iter().map(|(_, name, _)| width(name)).sum::<f32>() > ui.ctx().content_rect().width() - 60.0 {
+        let now = options
+            .iter()
+            .find(|(v, ..)| v == value)
+            .map_or("", |(_, name, _)| *name);
+        let id = ui.next_auto_id();
+        ui.skip_ahead_auto_ids(1);
+        egui::ComboBox::from_id_salt(id).selected_text(now).show_ui(ui, |ui| {
+            for (v, name, tip) in options {
+                let r = ui.selectable_value(value, *v, *name);
+                changed |= r.changed();
+                if !tip.is_empty() {
+                    r.on_hover_text(*tip);
+                }
+            }
+        });
+        return changed;
+    }
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.x = -1.0;
         ui.horizontal(|ui| {
@@ -303,6 +331,13 @@ fn close_button(ui: &mut egui::Ui, at: egui::Pos2) -> egui::Response {
         ui.visuals().text_color(),
     );
     r
+}
+
+/// The screen reader and a lesson see if the part of the header `r` is open:
+/// a click on a part that is open folds it (the step `unfold`).
+pub fn tell_open(ui: &egui::Ui, r: &egui::Response) {
+    let open = egui::collapsing_header::CollapsingState::load(ui.ctx(), r.id).is_some_and(|s| s.is_open());
+    ui.ctx().accesskit_node_builder(r.id, |n| n.set_expanded(open));
 }
 
 /// The title of a window that waits for an answer (`egui::Modal`), with a

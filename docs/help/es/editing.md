@@ -133,16 +133,18 @@ Vea [La biblioteca de diseños y los cliparts](library).
 
 ## Tipos de puntada
 
-El panel **Tipos de puntada** define el **Tipo de contorno** de las
-líneas, el **Tipo de relleno** de los rellenos y el **Tipo de columna** de
-las columnas, y tiene los rellenos especiales: motivos, líneas guía,
-líneas de división, tartanes, degradados y ondas. Vea [Tipos de
-puntada](stitch-types).
+La pestaña **Puntadas** tiene los tipos de puntada. Su panel **Tipos de
+puntada** define el **Tipo de contorno** de las líneas, el **Tipo de
+relleno** de los rellenos y el **Tipo de columna** de las columnas. Los
+paneles **Dirección** y **Patrones y colores** tienen las líneas guía, las
+líneas de división, las ondas, los motivos, los tartanes y los degradados.
+Vea [Tipos de puntada](stitch-types).
 
 ## Funciones de máquina
 
 Las funciones de máquina dicen a la máquina qué hacer después de un
-objeto. Seleccione los objetos y haga clic en:
+objeto. Seleccione los objetos y haga clic en el panel **Puntadas >
+Funciones de máquina**:
 
 - **Parar después**: la máquina se detiene después de los objetos
   seleccionados, por ejemplo para poner la tela de aplique.
