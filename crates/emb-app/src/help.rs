@@ -1130,8 +1130,12 @@ pub struct HelpState {
     pub current: String,
     /// A text to show and mark in the topic (a heading or a command name).
     pub find: Option<String>,
-    /// The mark scrolled into view already.
+    /// The mark scrolled into view already (with no mark: the start of the
+    /// topic).
     scrolled: bool,
+    /// The scroll place of the topic, for the tests.
+    #[cfg(test)]
+    offset: f32,
     pub query: String,
     /// The results of the last search; `None`: the topic shows.
     pub results: Option<Vec<Hit>>,
@@ -1172,6 +1176,7 @@ impl HelpState {
     pub fn search(&mut self, q: &str) {
         self.query = q.to_string();
         self.results = Some(self.index.search(q, 8));
+        self.scrolled = false;
     }
 
     fn go(&mut self, id: &str, find: Option<String>) {
@@ -1488,6 +1493,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 {
                     h.current = prev;
                     h.find = None;
+                    // Back shows the place where the user was.
+                    h.scrolled = true;
                     h.results = None;
                 }
                 let r = ui.add(
@@ -1538,46 +1545,56 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                         }
                     });
                 });
-            egui::ScrollArea::vertical()
-                .auto_shrink(false)
-                .show(ui, |ui| match &h.results {
-                    Some(hits) if hits.is_empty() => {
-                        ui.label(tr(
-                            "No answer in the help. Try other words, or open a topic on the left.",
-                        ));
-                    }
-                    Some(hits) => {
-                        let best = &hits[0];
-                        let topic = &h.topics[best.topic];
-                        egui::Frame::group(ui.style()).show(ui, |ui| {
-                            ui.label(RichText::new(tr("Answer")).strong());
-                            show_spans(ui, &best.snippet, false);
-                            if ui.link(format!("{} › {}", topic.title, best.heading)).clicked() {
-                                go = Some((topic.id.clone(), Some(best.heading.clone())));
-                            }
-                        });
-                        ui.add_space(8.0);
-                        if hits.len() > 1 {
-                            ui.label(RichText::new(tr("More")).strong());
+            // Each topic has its own scroll place. A topic with no mark opens
+            // at its start, not at the place of the topic before it.
+            let mut area = egui::ScrollArea::vertical()
+                .id_salt((&h.current, h.results.is_some()))
+                .auto_shrink(false);
+            if !h.scrolled && (h.find.is_none() || h.results.is_some()) {
+                area = area.vertical_scroll_offset(0.0);
+                h.scrolled = true;
+            }
+            let _shown = area.show(ui, |ui| match &h.results {
+                Some(hits) if hits.is_empty() => {
+                    ui.label(tr(
+                        "No answer in the help. Try other words, or open a topic on the left.",
+                    ));
+                }
+                Some(hits) => {
+                    let best = &hits[0];
+                    let topic = &h.topics[best.topic];
+                    egui::Frame::group(ui.style()).show(ui, |ui| {
+                        ui.label(RichText::new(tr("Answer")).strong());
+                        show_spans(ui, &best.snippet, false);
+                        if ui.link(format!("{} › {}", topic.title, best.heading)).clicked() {
+                            go = Some((topic.id.clone(), Some(best.heading.clone())));
                         }
-                        for hit in &hits[1..] {
-                            let topic = &h.topics[hit.topic];
-                            if ui.link(format!("{} › {}", topic.title, hit.heading)).clicked() {
-                                go = Some((topic.id.clone(), Some(hit.heading.clone())));
-                            }
-                            ui.weak(&hit.snippet);
-                            ui.add_space(4.0);
-                        }
+                    });
+                    ui.add_space(8.0);
+                    if hits.len() > 1 {
+                        ui.label(RichText::new(tr("More")).strong());
                     }
-                    None => {
-                        if let Some(topic) = h.topics.iter().find(|t| t.id == h.current)
-                            && let Some(id) =
-                                show_topic(ui, topic, &h.topics, h.find.as_deref(), &mut h.scrolled, place)
-                        {
-                            go = Some((id, None));
+                    for hit in &hits[1..] {
+                        let topic = &h.topics[hit.topic];
+                        if ui.link(format!("{} › {}", topic.title, hit.heading)).clicked() {
+                            go = Some((topic.id.clone(), Some(hit.heading.clone())));
                         }
+                        ui.weak(&hit.snippet);
+                        ui.add_space(4.0);
                     }
-                });
+                }
+                None => {
+                    if let Some(topic) = h.topics.iter().find(|t| t.id == h.current)
+                        && let Some(id) = show_topic(ui, topic, &h.topics, h.find.as_deref(), &mut h.scrolled, place)
+                    {
+                        go = Some((id, None));
+                    }
+                }
+            });
+            #[cfg(test)]
+            {
+                h.offset = _shown.state.offset.y;
+            }
         });
     if let Some((id, find)) = go {
         if let Some(name) = id.strip_prefix(crate::samples::LINK) {
@@ -2164,6 +2181,19 @@ mod tests {
         frame(&mut h.st);
         frame(&mut h.st);
         assert!(h.st.help.scrolled, "the mark is in view");
+        // Another topic opens at its start, also when the user saw the end
+        // of it before.
+        let long = "tutorial-first-design";
+        h.st.open_help(long, Some("Add a satin border"));
+        (0..60).for_each(|_| frame(&mut h.st));
+        let down = h.st.help.offset;
+        assert!(down > 100.0, "{down}");
+        h.st.open_help("tutorial-logo-by-hand", None);
+        (0..3).for_each(|_| frame(&mut h.st));
+        assert_eq!(h.st.help.offset, 0.0);
+        h.st.open_help(long, None);
+        (0..3).for_each(|_| frame(&mut h.st));
+        assert_eq!(h.st.help.offset, 0.0);
         h.st.ask_help("how do I change the thread color");
         frame(&mut h.st);
         let hits = h.st.help.results.clone().unwrap();

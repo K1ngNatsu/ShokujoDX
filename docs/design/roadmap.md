@@ -254,7 +254,9 @@ and texts in four languages.
   of the user; a lesson kept its machine, hoop and views in the settings of
   the user; two lessons stopped on machines that the tests did not have; Go
   On in the middle of a drawing started in a stage that could not go on; own
-  prices and needles were not taken.
+  prices and needles were not taken; a click on Next just after the lesson
+  went on by itself skipped the new stage or did it.
+- **Help window**: a topic opened at the scroll place of the topic before it.
 - **Work of the user** (ADR 0250): `emb-cli output`, `script --out` and the
   agent tools wrote over project files; a recovered design had no backup for
   a moment; a sketch stayed open over a change of the tab; the same settings

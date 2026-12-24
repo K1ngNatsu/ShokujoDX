@@ -42,6 +42,7 @@ This file has the notes of one area of the project. Translations, the help topic
 - The step keys `panel` and `part` name the ribbon panel (or the part of a window) that a field is in, so the lesson can mark the way to it when it is folded. A `test_only` step is not for the user: do not put a step there that the next step needs (a window to close).
 - The tests of the lessons have users that are not perfect (`clumsy_*`, `each_lesson_comes_along`, `each_lesson_puts_it_right`, `each_lesson_does_itself` and `…_on_a_phone`). `EMB_LESSON_SLIPS=all` tries each lesson with all kinds of mistakes (4 minutes); `EMB_LESSON_SHOTS=<folder>` writes a picture of a lesson that stops.
 - `dock::put_under` puts a window under the lesson when it covers the full canvas; `ribbon::folded_popup` is the open popup of a folded panel.
+- Each topic of the Help window has its own scroll place: a topic with no mark opens at its start, and **◀ Back** shows the place where the user was.
 - The place of a stopped lesson is `Settings::lessons`; a help link `lesson:<id>` starts one.
 
 ## Pictures of the windows and the help
