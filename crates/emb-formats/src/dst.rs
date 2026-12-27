@@ -20,6 +20,7 @@
 //! Deviations from pyembroidery, on purpose:
 //! - The label (`LA`) is cut to 16 ASCII characters, so the fixed header
 //!   layout holds for long or non-ASCII names.
+//! - `CO` counts the stops too: they have the code of a color change.
 //! - Coordinates are rounded half away from zero (Rust `f64::round`);
 //!   Python `round` rounds half to even. This changes a value only when a
 //!   coordinate is exactly on 0.05 mm.
@@ -31,6 +32,10 @@ pub const UNITS_PER_MM: f64 = 10.0;
 /// Largest move of one record, per axis, in 0.1 mm (`MAX_STITCH_DISTANCE`, `MAX_JUMP_DISTANCE`).
 pub const MAX_DELTA: i32 = 121;
 const HEADER_SIZE: usize = 512;
+/// The byte that some programs write after the end record (the old "end of
+/// file" byte; public descriptions of the format say that many files have
+/// it). Our files have it only when the machine profile says so (ADR 0333).
+pub(crate) const END_MARK: u8 = 0x1a;
 /// Jumps that make a trim (`trim_at` default).
 const TRIM_JUMPS: usize = 3;
 
@@ -232,7 +237,10 @@ pub fn write(design: &StitchDesign, label: &str) -> Vec<u8> {
 /// As [`write()`], with the trim code of the machine.
 pub fn write_with(design: &StitchDesign, label: &str, trim: TrimCode) -> Vec<u8> {
     let low = encode(design);
-    let colors = low.iter().filter(|(k, _, _)| *k == Low::ColorChange).count();
+    // The machine counts each code, and a stop has the code of a color change
+    // (the sequence of the needles has an entry for it, ADR 0333).
+    let change = |k: Low| matches!(k, Low::ColorChange | Low::Stop);
+    let colors = low.iter().filter(|(k, _, _)| change(*k)).count();
     // Bounds of all records, as `EmbPattern.bounds` (Y down, as pyembroidery writes it).
     let (mut min_x, mut min_y, mut max_x, mut max_y) = (0, 0, 0, 0);
     if let Some(&(_, x, y)) = low.first() {

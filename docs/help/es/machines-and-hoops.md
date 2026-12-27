@@ -44,6 +44,27 @@ primero por la marca y después por el modelo.
   corte, por eso unos pocos saltos cortos le dicen a la máquina que corte
   el hilo. Cambie **Saltos para un corte** y **Longitud de cada salto**
   solo si su máquina no corta, o corta demasiadas veces.
+- **Archivos de máquina** (cerrado al principio): lo que tienen los archivos
+  de esta máquina. Cámbielo solo si su máquina lo necesita:
+  - **Al inicio**: una parada antes de la primera puntada, **Saltos vacíos**
+    (algunas máquinas los usan como orden) y **Puntadas vacías** (más
+    penetraciones en el primer agujero).
+  - **Al final**: **Saltos vacíos**, una parada antes del código de fin y,
+    para DST, el byte 1A después del código de fin.
+  - **Sin cortes de hilo**: para una máquina sin cortahilos. Usted corta los
+    hilos a mano. **Pero un corte al final** conserva el último.
+  - **Parada en el cambio de color** (TBF y U01): una parada en lugar del
+    código que cambia la aguja.
+  - **Sin códigos de lento y rápido** (U01).
+  - **Puntada más corta**: el programa omite las más cortas en una línea. Las
+    puntadas de remate reciben esta longitud. El satén estrecho y las líneas
+    de corte conservan sus puntadas; la información del diseño le dice cuántas
+    son más cortas.
+
+  Las puntadas del lienzo, el tiempo, las hojas y todos los archivos los
+  siguen. La ventana no muestra lo que el formato de la máquina no puede
+  contener, y lo dice en su última línea: por ejemplo, la máquina de un
+  archivo PES corta en cada salto.
 - **Cabezales**, **Enmarcar una pieza**, **Cambio de bastidores** y
   **Enmarcar las siguientes piezas mientras la máquina borda**: para el
   tiempo de producción de un pedido. Vea [Pedidos, presupuestos y tiempos de
@@ -100,7 +121,9 @@ muestra:
   hay que cambiar.
 - **Secuencia de agujas**: la aguja de cada color en el orden de bordado.
   Escríbala en la máquina para los archivos DST, TAP y EXP; los archivos
-  TBF y U01 tienen las agujas.
+  TBF y U01 tienen las agujas. En los archivos DST, TAP y EXP una parada tiene
+  el código de un cambio de color, así que también tiene una entrada: escriba
+  otra vez su aguja.
 - **Dejar estos hilos en la máquina**: después de bordar el diseño, sus
   hilos están en las agujas. El diseño siguiente los usa donde puede, así
   cambia menos hilos. **Borrar los hilos de la máquina** los olvida.

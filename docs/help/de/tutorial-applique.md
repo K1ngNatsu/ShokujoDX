@@ -89,7 +89,7 @@ der 3D-Ansicht fest (Köper, wenn Sie sie nicht festlegen).
   genau an die Stelle zurück. **Nadelposition** legt fest, wie weit:
   **Auto** ist die Rückseite des Rahmens. **Der Rahmen an der Maschine muss
   der Rahmen des Designs sein**: In einem kleineren würde die Nadel den
-  Rahmen treffen. PES-, PEC- und VP3-Dateien können diese Bewegung nicht
+  Rahmen treffen. PES-, PEC-, VP3-, HUS- und SEW-Dateien können diese Bewegung nicht
   haben. Schalten Sie es aus, wenn Ihre Maschine den Rahmen selbst
   herausfährt.
 

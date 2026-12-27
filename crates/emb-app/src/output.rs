@@ -650,8 +650,10 @@ fn job_notes(design: &Design, c: &Catalogs, profile: &OutputProfile) -> Vec<Stri
         .flat_map(|h| h.warnings)
         .chain(crate::export::format_notes(
             design,
+            c.machines,
             formats(profile, design, c.machines),
         ))
+        .chain(crate::export::knife_notes(design, c))
         .collect()
 }
 
@@ -768,13 +770,14 @@ pub fn make_files(
         let needles = c.needle_plan(d, s);
         for ext in formats(profile, design, c.machines) {
             let bytes = emb_formats::write_machine_with(&ext, s, name, &date, machine.as_ref(), needles.as_ref())
-                .ok_or_else(|| crate::i18n::fill(".{} cannot be written", &[&ext]))?;
+                .ok_or_else(|| crate::export::not_written(&ext, s, machine.as_ref()))?;
             add(folder.join(format!("{name}.{ext}")), bytes, &mut written);
         }
     }
     if profile.color_files && sews {
+        let threads = emb_formats::colors::threads_of(stitches, &formats(profile, design, c.machines));
         for ext in emb_formats::colors::EXTENSIONS {
-            if let Some(bytes) = emb_formats::colors::write(ext, &stitches.threads) {
+            if let Some(bytes) = emb_formats::colors::write(ext, &threads) {
                 add(folder.join(format!("{name}.{ext}")), bytes, &mut written);
             }
         }
@@ -1552,7 +1555,7 @@ fn details_ui(ui: &mut egui::Ui, p: &mut OutputProfile, default: Vec<String>, na
             } else {
                 p.formats.iter().any(|f| f == ext)
             };
-            if ui.checkbox(&mut on, ext.to_uppercase()).changed() {
+            if ui.checkbox(&mut on, crate::export::format_name(ext)).changed() {
                 if p.formats.is_empty() {
                     p.formats = default.clone();
                 }
@@ -1715,7 +1718,7 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
                 ui.colored_label(Color32::from_rgb(220, 60, 50), format!("⛔ {}", e.text));
             }
             let exts = formats(&st.settings.output, st.doc.design(), &st.machines);
-            for text in crate::export::format_notes(st.doc.design(), exts) {
+            for text in crate::export::format_notes(st.doc.design(), &st.machines, exts) {
                 ui.colored_label(Color32::from_rgb(230, 150, 20), format!("⚠ {text}"));
             }
             let proj = dlg

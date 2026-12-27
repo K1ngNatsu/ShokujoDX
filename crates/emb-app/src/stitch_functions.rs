@@ -812,9 +812,9 @@ mod tests {
         h.st.at_stitch(AtStitch::EmptyJumps);
         // The export says what a file does not have.
         let d = h.st.doc.design();
-        assert_eq!(crate::export::format_notes(d, ["vp3"]).len(), 2);
-        assert_eq!(crate::export::format_notes(d, ["jef"]).len(), 1);
-        assert!(crate::export::format_notes(d, ["dst"]).is_empty());
+        assert_eq!(crate::export::format_notes(d, &h.st.machines, ["vp3"]).len(), 2);
+        assert_eq!(crate::export::format_notes(d, &h.st.machines, ["jef"]).len(), 1);
+        assert!(crate::export::format_notes(d, &h.st.machines, ["dst"]).is_empty());
         assert!(d.object(id).unwrap().stitch_functions.len() == 3);
         for _ in 0..2 {
             h.frame(vec![]);

@@ -468,10 +468,7 @@ impl AppState {
             warnings: views
                 .iter()
                 .flat_map(|v| v.out.warnings.clone())
-                .chain(crate::export::format_notes(
-                    self.doc.design(),
-                    crate::output::formats(profile, self.doc.design(), &self.machines),
-                ))
+                .chain(self.output_notes(crate::output::formats(profile, self.doc.design(), &self.machines)))
                 .collect(),
         };
         let mut pages = emb_render::hooping_sheet::overview(&sheet, profile.paper);
@@ -508,10 +505,15 @@ impl AppState {
         }
     }
 
-    fn run_output_hoopings(&mut self, folder: &Path, name: &str, replace: bool) {
+    pub(crate) fn run_output_hoopings(&mut self, folder: &Path, name: &str, replace: bool) {
         match self.output_hoopings(folder, name, replace) {
             Ok(files) => {
                 self.message = crate::i18n::fill("Wrote {} files to {}", &[&(files.len()), &(folder.display())]);
+                // The hooping sheet has them too.
+                let exts = crate::output::formats(&self.settings.output, self.doc.design(), &self.machines);
+                for text in self.output_notes(exts) {
+                    self.message = format!("{} {text}", self.message);
+                }
             }
             Err(e) => {
                 self.notice = Some(Notice {

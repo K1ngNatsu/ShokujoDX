@@ -590,7 +590,7 @@ impl Design {
 
     /// The first thread with this color, or a new thread named after the color.
     pub fn thread_for_color(&mut self, color: Rgb) -> ThreadId {
-        if let Some(t) = self.threads.iter().find(|t| t.color == color) {
+        if let Some(t) = self.threads.iter().find(|t| t.color == color && !t.borer) {
             return t.id;
         }
         let n = self.threads.len() + 1;
@@ -605,6 +605,7 @@ impl Design {
         let best = self
             .threads
             .iter()
+            .filter(|t| !t.borer)
             .map(|t| (t.id, crate::Lab::of(t.color).distance(lab)))
             .min_by(|a, b| a.1.total_cmp(&b.1));
         match best {

@@ -81,7 +81,8 @@ pub fn row_design(
 /// All rows in one design (each row as often as its quantity), in a grid
 /// at most `max_width_mm` wide, `gap_mm` apart. The objects sew color by
 /// color over all the copies, so the machine changes color as few times as
-/// the design has colors.
+/// the design has colors. In each copy, the cut lines of a borer keep their
+/// place: what sews after a cut can cover it (ADR 0334).
 pub fn layout_design(
     d: &Design,
     tn: &TeamNames,
@@ -157,6 +158,9 @@ pub fn layout_design(
     // The pieces of one text keep their order.
     let mut before: Vec<Vec<usize>> = Vec::new();
     for (copy, objects) in moved.iter().enumerate() {
+        // The units since the last change between cuts and stitches, and the
+        // units before that change, which sew first.
+        let (mut cutting, mut group, mut first_units) = (false, Vec::new(), Vec::new());
         for o in objects.iter().filter(|o| !inside[copy].contains_key(&o.id)) {
             let pieces = match &o.kind {
                 ObjectKind::Lettering(l) if o.stitch_functions.is_empty() => l.color_pieces(o.thread),
@@ -171,8 +175,17 @@ pub fn layout_design(
                         .collect()
                 },
             );
+            let all = copies[copy].sew_threads_with(o, &inside[copy]);
+            let cuts = all.iter().any(|t| d.is_borer(*t));
+            if cuts != cutting {
+                cutting = cuts;
+                first_units = std::mem::take(&mut group);
+            }
             for (k, (t, piece)) in pieces.into_iter().enumerate() {
-                before.push((k > 0).then(|| units.len() - 1).into_iter().collect());
+                let mut needs: Vec<usize> = first_units.clone();
+                needs.extend((k > 0).then(|| units.len() - 1));
+                before.push(needs);
+                group.push(units.len());
                 units.push(Unit {
                     color: threads.iter().position(|x| *x == t).unwrap_or(0),
                     copy,

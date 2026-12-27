@@ -318,7 +318,9 @@ impl Design {
     /// look of the next used thread, and the last gets the look of the first.
     /// Returns `false` if fewer than two threads are used.
     pub fn cycle_used_colors(&mut self) -> bool {
-        let used = self.used_threads();
+        let mut used = self.used_threads();
+        // The borer keeps its color: it is no thread.
+        used.retain(|id| self.thread(*id).is_some_and(|t| !t.borer));
         if used.len() < 2 {
             return false;
         }
@@ -340,9 +342,11 @@ impl Design {
     pub fn split_thread(&mut self, ids: &[ObjectId]) -> Option<ThreadId> {
         let first = self.object(*ids.first()?)?.thread;
         let look = ThreadLook::of(self.thread(first)?);
+        let borer = self.thread(first)?.borer;
         let new = self.add_thread(look.name.clone(), look.color);
         if let Some(t) = self.threads.iter_mut().find(|t| t.id == new) {
             look.apply(t);
+            t.borer = borer;
         }
         for c in &mut self.colorways {
             if let Some(l) = c.looks.get(&first).cloned() {
@@ -361,7 +365,7 @@ impl Design {
     /// The brand is the chart name.
     pub fn match_threads(&mut self, chart: &ThreadChart, ids: &[ThreadId]) {
         for t in &mut self.threads {
-            if !ids.contains(&t.id) {
+            if !ids.contains(&t.id) || t.borer {
                 continue;
             }
             if let Some(k) = chart.nearest(t.color) {

@@ -51,7 +51,7 @@ Sizes are relative effort: S (days), M (one to two weeks), L (a month), XL (seve
 | 22. Checks, swatches and agents | Accepted (owner, 2026-11-25); Milestone 1 (travel that shows: the plan marks its travel, a measure, warnings in Design info and View > Check > Travel That Shows, a corpus snapshot) made (ADR 0167), and the travel faults that it found fixed (ADR 0168); Milestone 2 (the trim distance of a design, Quicker to Sew with the numbers before and after) made (ADR 0169); Milestone 3 (test swatches: the window, `emb-cli swatch`) made in the software, its sew-out open (ADR 0170); Milestone 4 (satin lean, bands of threads across a column) made in the software, its sew-out open (ADR 0171); Milestone 5 (machine files: check, Fix Stitches, `emb-cli check` and `fix`, the cross-check with pyembroidery: 870 files the same) made (ADR 0172); Milestone 6 (letter measures against the eye: a judged set of 496 letters, the open patch measure, 100 % agreement; the owner agrees with 50 of the letters) made (ADR 0173); Milestone 7 (overlapped strokes, a trial) measured and not adopted, the owner's choice (ADR 0174; branch `trial/overlapped-strokes`); Milestone 8 (the open tabs come back, one program through an inbox folder) made (ADR 0175); Milestones 1 to 8 audited ("Audit of P22"); Milestone 9 (agents through MCP: `emb-cli mcp`, 28 tools now, `show`, the File Changed question; tried by four agents) made in the software (ADR 0176), the owner's test with an agent open: the ideas of the comparison with zigzag, an open-source embroidery program, that are worth adding. Nine milestones, in an order where each uses the work before it: travel that shows; live numbers and Quicker to Sew; test swatches; satin lean and bands of threads; machine files: check, fix and cross-check; letter measures against the eye; overlapped strokes (a trial); the open tabs come back and one program; agents through MCP (`emb-cli mcp`, no network code). Released in v0.6.0 (2026-11-26). See `docs/design/p22-plan.md`. |
 | 23. Lettering from shapes | Accepted (owner, 2026-12-07: "Yes, plan and build"). The text of a logo that is shapes with no font sews with the lettering engine (ADR 0182): Milestones 1 (the engine: letters, marks, groups, baseline and capital height, the steps of a TrueType letter), 2 (the lettering object keeps the shapes and their columns; the settings of lettering), 3 (Lettering > Lettering from Shapes, a background job, the help topic) and 4 (the corpus design, the letter fault bench, `emb-cli shapes-sheet`, the sew-out kit) done in software; audited ("Audit of P23"). The owner's check (2026-12-07): the letters from shapes look as good as the fonts in the 3D view, and sewn designs match the view (only small hooping errors, not faults of the program); a sew-out of `out/p23-sewout` is extra proof. Released in v0.7.0 (2026-12-07). After v0.8.0: Make Letters Again, the tools for agents, Japanese text and lines that sew back and forth (ADR 0215 to 0218, 0221; "The work after v0.8.0"). See `docs/design/p23-plan.md`. |
 | 24. The reports of 2026-12-09 | Accepted (2026-12-09; Milestones 1 to 5 and the reports of the first test done in software, ADR 0188 to 0191; audit: "Audit of P24"): the owner and a friend compared the program with the consumer reference product on one logo, and a second friend found a bug. Five milestones: the question File Changed after each save (done in software), the 3D view shows the sew-out (stitch ends at the needle hole, the pull of the fabric), heights that show, Convert to Satin with more than one column, Recognize Objects for machine files. The work after it (Border Trace, picture tools on logos, travel; ADR 0192 to 0214) is in "The work after P24". Released in v0.8.0 (2026-12-11). See `docs/design/p24-plan.md`. |
-| 25 to 36. The documented features that are open | Proposed (2026-12-26): the review against the reference product of 2027 (207 features: 83 done, 82 partly, 30 missing, 5 wait for a machine, 7 not planned) became a plan with twelve phases and 67 milestones: stitch control, machine functions and stitch editing, lettering control, shop, pictures and appliqué, daily work, decorative stitching, fonts and names, machine files and hoops, artwork with rhinestones and cross stitch, the 3D view on the graphics card, and specialist machines. P25 to P33 are accepted (2026-12-26). Done in software, each with its audit: P25 (stitch control; its sew-out is open), P26 (machine functions and stitch editing; its run on the Tajima is open), P27 (lettering control; its sew-out is open), P28 (shop), P29 (pictures and appliqué; its run on the Tajima is open) and the first part of P33 (Milestones 3 to 5). P34 to P36 wait for the owner. See `docs/design/parity-plan.md`. |
+| 25 to 36. The documented features that are open | Proposed (2026-12-26): the review against the reference product of 2027 (207 features: 83 done, 82 partly, 30 missing, 5 wait for a machine, 7 not planned) became a plan with twelve phases and 67 milestones: stitch control, machine functions and stitch editing, lettering control, shop, pictures and appliqué, daily work, decorative stitching, fonts and names, machine files and hoops, artwork with rhinestones and cross stitch, the 3D view on the graphics card, and specialist machines. P25 to P33 are accepted (2026-12-26). Done in software, each with its audit: P25 (stitch control; its sew-out is open), P26 (machine functions and stitch editing; its run on the Tajima is open), P27 (lettering control; its sew-out is open), P28 (shop), P29 (pictures and appliqué; its run on the Tajima is open) and P33 (machine files and hoops; the borer and the HUS and SEW files wait for testers). P34 to P36 wait for the owner. See `docs/design/parity-plan.md`. |
 | 15. Browser version | A trial (owner decision, 2026-11-16: after the first feedback of users on the desktop program). Step 1 (the trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.9.0). The touch support of step 3 is also in the desktop program (ADR 0186, v0.7.0). Step 2 (the web version for computers) is not started. See "P15. Browser version" below. |
 
 ## Releases
@@ -350,6 +350,82 @@ are the same to the bit.
 control". **Open.** The owner sews the kit
 (`tools/make-sewout-kit-p25.py`, `out/p25-sewout`) or looks at it in the 3D
 view.
+
+## Audit of P33, second part (2026-12-27)
+
+After Milestones 1, 2 and 6 of P33 (ADR 0333 to 0335): the whole change read
+again, and probes with random input. `crates/emb-cli/tests/p33b_probe.rs`
+writes a hash of each machine file of the 97 designs of the corpus and of 600
+random designs in the ten formats of before: the files of the base commit and
+of the branch are the same to the byte. Its second probe gives 600 random
+designs random file settings (also wrong ones) and a borer, writes the twelve
+formats and reads them back with no error. In DST, EXP, JEF, HUS, SEW and TAP
+it also compares each needle point with the plan of the same settings (not a
+DST file with the offset of the borer: `p33b_borer.rs` tests that). This first
+version said nothing about the settings themselves, because both sides had
+them. After the review the probe also compares with the plan of the standard
+settings: the needle points are the same but for the empty stitches and for a few
+stitches shorter than the shortest one of the machine, which go when no trim or
+speed code is before them. With a longer shortest stitch no part of the design
+is left without stitches. A shorter one is not compared: the lock stitches are
+shorter, and the next object can start at another place. No thread shares a needle bar with the
+borer. `tools/check-writers.py` reads the HUS and
+the SEW files of the corpus with pyembroidery: 94 designs in HUS and 93 in SEW
+have the same needle points and color changes. The tool cannot compare the 3
+designs in hoopings (one file for each hooping), and one design has more than
+12 colors, so there is no SEW file.
+
+**Fixed.**
+
+- The Machine Settings window was taller than a small screen when Machine Files
+  was open, and its last settings could not be used. It scrolls.
+- With no trims but one at the end, a design that ends with the borer got this
+  trim. The borer has no thread.
+- The offset of a borer stayed in the DST files of a machine of the user after
+  a change to a format that has no borer. The window did not show it.
+- The stitches of a design that became a design of their own lost the borer:
+  the holes were a thread.
+- The comparison of machines used the plan of the open machine for a design
+  with a borer. The trims of the cut lines depend on the machine.
+- A file setting of a later version made all of the settings of the program
+  unreadable. It is left out now.
+- An export of a design with too many colors for SEW said only that the file
+  cannot be written. The window gives the reason before the export.
+
+**Fixed after an independent review (2026-12-27).** `p33b_review.rs` has the
+tests.
+
+- A stop in a DST, TAP or EXP file has the code of a color change, but the
+  needle sequence had no entry for it: the borer cut with the wrong needle, and
+  each color after a stop had the wrong needle, also with no borer.
+- A shortest stitch over 0.5 mm removed all lock stitches, and it made narrow
+  satin sparse and left cuts out.
+- A machine with no usable borer (one needle, a number over the count, a stop at
+  each color change) still moved the cuts by the offset. DST gave no note. Now
+  one rule decides, and the cut lines are not in the file.
+- With a stop at each color change in TBF or U01, the borer was never selected.
+- "No trims" in VP3 sewed long stitches.
+- Send to USB from the library and Team Names gave no notes, and a file of the
+  library lost the trims of its cut lines and did not get the shortest stitch.
+- The export refused a SEW file with 12 colors that the writer can write.
+- With the frame-out of P29: "No trims" also left out the trim before the frame
+  moves out, a borer that a file cannot have took the move after it away, the
+  offset of the borer was on that move, and HUS and SEW had the move with no
+  note (`p33b_frame_out.rs`). U01 files gave a warning for an offset that they
+  do not have.
+- One wrong value dropped the settings of all machines. A machine of the user
+  with settings hid all machines of the user in version 0.9.0.
+
+**Read in the code or tested, no fault.** Export, a part of a design, Output
+Design, Batch, team names, Send to USB, the email, `emb-cli` and the server for agents write
+through one function, with the settings of the machine; files with no stitches,
+with one stitch and with a jump of 3 m; streams of 200,000 bytes and codes of
+16 bits; locked lines and undo; colorways, charts, a merge of colors and paste
+with a borer; settings files with wrong values.
+
+**Left.** The limits in "Machine files (P33, second part)" of
+`docs/design/open-work.md`. No machine has sewn a file with a borer, a HUS file
+or a SEW file.
 
 ## Audit of P33, first part (2026-12-26)
 
@@ -3025,7 +3101,7 @@ the new phase.
 | --- | --- | --- | --- |
 | Tab groups (two groups of design tabs) | P3 | P10 | The split view covers the main use. |
 | Barcodes on worksheets | P3 | P8 | Done (P8 Milestone 7): Code 39 or Code 128 of the file name. |
-| Penetrations, borers, speed, empty stitch and jump functions | P3 | P8 | Speed done (P8 Milestone 6, U01). Penetrations, borers and empty stitches are in no format with a public description: not planned until one is. |
+| Penetrations, borers, speed, empty stitch and jump functions | P3 | P8 | Speed done (P8 Milestone 6, U01). Empty stitches done (P26). The borer is a color block on its needle bar (P33 Milestone 2, ADR 0334; a test). |
 | VIP read, PEC write, CSD | P3 | P8 | PEC write done (P8 Milestone 6). VIP and CSD: no public description; not planned until one is. |
 | Color wheel and display colors | P3 | P10 | The color picker of the Threads panel does the job today. |
 | Favorite styles bar | P3 | P10 | Styles panel and ribbon list do the job today. |

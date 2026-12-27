@@ -1602,6 +1602,83 @@ fn scenes() -> Vec<Scene> {
         st.settings.recognize_limits.run_min_mm = 5.0;
         st.open_recognize_objects();
     }));
+    // The machine files of a machine (ADR 0333): a DST and a PES machine.
+    for id in ["tajima_tmex_c1201", "generic_pes"] {
+        let name = format!("machine files {id}");
+        v.push(Scene::new(
+            Box::leak(name.into_boxed_str()),
+            View::Windows,
+            move |st, _| {
+                let mut d = st.doc.design().clone();
+                d.machine = Some(id.into());
+                st.doc = emb_model::Document::new(d);
+                st.show_sew_times = true;
+                st.unfold_machine_files = Some(true);
+                st.set_machine_file(
+                    id,
+                    emb_model::FileSettings {
+                        no_trims: true,
+                        start_jumps: 2,
+                        ..Default::default()
+                    },
+                );
+            },
+        ));
+    }
+    // A format that is a test (ADR 0335).
+    v.push(Scene::new("export sew", View::Windows, |st, _| {
+        st.export = Some(crate::export::ExportDialog {
+            format: crate::export::Format::Sew,
+            part: crate::parts::Part::All,
+        });
+    }));
+    // The borer of a machine (ADR 0334): the kit and the settings.
+    v.push(Scene::new("cutwork borer", View::Windows, |st, _| {
+        st.doc.edit("Machine", |d| d.machine = Some("tajima".into()));
+        st.set_machine_file(
+            "tajima",
+            emb_model::FileSettings {
+                borer_needle: Some(15),
+                ..Default::default()
+            },
+        );
+        st.cutwork.open = true;
+    }));
+    // The kit on a machine with no borer, and a needle sequence with a stop.
+    v.push(Scene::new("cutwork no borer", View::Windows, |st, _| {
+        st.cutwork.borer = Some(true);
+        st.cutwork.open = true;
+    }));
+    v.push(Scene::new("needles borer stop", View::Windows, |st, _| {
+        st.doc.edit("Machine", |d| {
+            d.machine = Some("tajima".into());
+            let red = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+            let path = emb_geom::Path::ellipse(emb_geom::Point::ZERO, 3.0, 3.0);
+            let params = emb_model::RunningParams::default();
+            let hole = d.add_object(red, emb_model::ObjectKind::Running { path, params });
+            d.make_borer(&[hole], 1.0);
+        });
+        let file = emb_model::FileSettings {
+            borer_needle: Some(4),
+            start_stop: true,
+            ..Default::default()
+        };
+        st.set_machine_file("tajima", file);
+        st.show_needles = true;
+    }));
+    v.push(Scene::new("machine files borer", View::Windows, |st, _| {
+        st.doc.edit("Machine", |d| d.machine = Some("tajima".into()));
+        st.set_machine_file(
+            "tajima",
+            emb_model::FileSettings {
+                borer_needle: Some(15),
+                borer_offset_mm: 12.0,
+                ..Default::default()
+            },
+        );
+        st.show_sew_times = true;
+        st.unfold_machine_files = Some(true);
+    }));
     // A hoop that turns by half a turn (ADR 0331): the editor, the canvas
     // and the preview.
     let turning = |st: &mut AppState| {

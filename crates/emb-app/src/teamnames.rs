@@ -154,6 +154,7 @@ impl AppState {
         let date = crate::output::local_stamp();
         let machine = self.machine_for_files(d.machine.as_deref());
         let mut written: Vec<PathBuf> = Vec::new();
+        let mut knife: Option<String> = None;
         let mut used = std::collections::HashSet::new();
         // One cache for all the names: the other objects are the same.
         let mut cache = emb_stitch::StitchCache::default();
@@ -167,6 +168,14 @@ impl AppState {
                 n += 1;
             }
             let needles = self.catalogs().needle_plan(&rd, &plan.stitches);
+            if let (Some(m), HoopSelection::Preset { id }) = (&machine, &rd.hoop.selection)
+                && self
+                    .hoops
+                    .get(id)
+                    .is_some_and(|h| m.knife_out(&plan.stitches, h).is_some())
+            {
+                knife = Some(crate::export::knife_out());
+            }
             for ext in &formats {
                 let bytes = emb_formats::write_machine_with(
                     ext,
@@ -176,11 +185,20 @@ impl AppState {
                     machine.as_ref(),
                     needles.as_ref(),
                 )
-                .ok_or_else(|| crate::i18n::fill(".{} cannot be written", &[&ext]))?;
+                .ok_or_else(|| crate::export::not_written(ext, &plan.stitches, machine.as_ref()))?;
                 let path = folder.join(format!("{name}.{ext}"));
                 std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
                 written.push(path);
             }
+        }
+        // What the files do not have, as for each other output.
+        let mut notes = crate::export::format_notes(&d, &self.machines, &formats);
+        notes.extend(knife);
+        if !notes.is_empty() {
+            self.notice = Some(crate::file::Notice {
+                title: "Notes on the files".into(),
+                lines: notes,
+            });
         }
         Ok(written)
     }

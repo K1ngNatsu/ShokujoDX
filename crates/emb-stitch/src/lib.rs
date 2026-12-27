@@ -41,5 +41,5 @@ pub use object::{
 };
 pub use plan::{
     LOCK_LOOK_BACK, ObjectSpan, PlanFunction, PlanOptions, PlanStop, PlanWarning, StitchPlan, build_plan,
-    build_plan_until, function_place, lock_points, min_lock_mm,
+    build_plan_until, function_place, lock_points, min_lock_mm, wanted_lock_mm,
 };

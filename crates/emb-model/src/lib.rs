@@ -36,6 +36,7 @@ pub mod envelope;
 pub mod fabric;
 pub mod fabric_picture;
 pub mod family;
+pub mod file_settings;
 pub mod function;
 pub mod garment_size;
 pub mod history;
@@ -104,6 +105,7 @@ pub use design::{
 pub use envelope::{Envelope, EnvelopeShape};
 pub use fabric::{Fabric, FabricCatalog, FabricChange, UnderlayWeight, Weave};
 pub use fabric_picture::{FabricFit, FabricPicture};
+pub use file_settings::{FilePart, FileSettings};
 pub use function::{FunctionKind, Inserted, SewUnit, StitchFunction, StitchPlace};
 pub use garment_size::GarmentSize;
 pub use history::{Document, MergeKey};

@@ -1,5 +1,5 @@
-//! Machine embroidery formats: VP3, DST, PES, PEC, EXP, JEF, XXX, TBF, TAP
-//! and U01 (read and write); SEW, HUS, SHV, DSB, DSZ, 10O, 100, DAT, EXY,
+//! Machine embroidery formats: VP3, DST, PES, PEC, EXP, JEF, XXX, TBF, TAP,
+//! U01, HUS and SEW (read and write); SHV, DSB, DSZ, 10O, 100, DAT, EXY,
 //! FXY, GT, STX, PHB, PHC, BRO, EMD, INB, JPX, KSM, MAX, MIT, NEW, PCD, PCQ,
 //! PCS, PCM, SPX, STC, ZHS and ZXY (read only). Thread color files (COL,
 //! EDR, INF) are in [`colors`].
@@ -44,8 +44,10 @@ pub mod vp3;
 pub mod wmf;
 pub mod xxx;
 
+use std::borrow::Cow;
+
 use emb_geom::text;
-use emb_model::StitchDesign;
+use emb_model::{FilePart, StitchDesign};
 
 /// Machine formats that can be read, by file extension.
 pub const READ_EXTENSIONS: [&str; 40] = [
@@ -55,7 +57,29 @@ pub const READ_EXTENSIONS: [&str; 40] = [
 ];
 
 /// Machine formats that can be written, by file extension.
-pub const WRITE_EXTENSIONS: [&str; 10] = ["dst", "vp3", "pes", "pec", "exp", "jef", "xxx", "tbf", "tap", "u01"];
+pub const WRITE_EXTENSIONS: [&str; 12] = [
+    "dst", "vp3", "pes", "pec", "exp", "jef", "xxx", "tbf", "tap", "u01", "hus", "sew",
+];
+
+/// The formats of [`WRITE_EXTENSIONS`] that no machine has read yet: the
+/// program offers them as a test (ADR 0335).
+pub const TEST_FORMATS: [&str; 2] = ["hus", "sew"];
+
+/// Why [`write_machine_with`] gives no file of the format `ext` for `design`
+/// and the machine.
+pub fn why_not_written(
+    ext: &str,
+    design: &StitchDesign,
+    machine: Option<&emb_model::MachineProfile>,
+) -> Option<String> {
+    match ext {
+        "sew" => sew::room(&for_file(ext, design, machine, None).0)
+            .err()
+            .map(|e| e.to_string()),
+        e if WRITE_EXTENSIONS.contains(&e) => None,
+        _ => Some(text::fill("The program cannot write .{} files.", &[&ext])),
+    }
+}
 
 /// Reads a machine file. `ext` is the lower-case file extension. A file
 /// with a stitch farther than a project file can keep (1 km,
@@ -133,7 +157,8 @@ pub fn read_needles(ext: &str, bytes: &[u8]) -> Vec<u8> {
 /// (the trim code of DST and TAP, P10 Milestone 6) and the needle plan of a
 /// multi-needle machine (ADR 0063). TBF and U01 write the needle of each
 /// color block and a stop at each thread change; the other formats have no
-/// needle codes.
+/// needle codes. The file settings of the profile (ADR 0333) change the
+/// codes that are not in the stitches; the stitch plan has done the others.
 pub fn write_machine_with(
     ext: &str,
     design: &StitchDesign,
@@ -143,13 +168,23 @@ pub fn write_machine_with(
     needles: Option<&emb_model::NeedlePlan>,
 ) -> Option<Vec<u8>> {
     let trim = machine.map(dst::TrimCode::for_machine).unwrap_or_default();
-    let design = &*frame_moves(ext, design);
+    let file = (machine.map(|m| m.file_for_writer(ext))).filter(|f| !f.is_standard());
+    let (own, own_needles) = for_file(ext, design, machine, needles);
+    let design = own.as_ref();
+    // The operator changes the thread: the file has no needles.
+    let needles = (own_needles.as_deref()).filter(|_| !file.as_ref().is_some_and(|f| f.color_stop));
     let with_needles = |write: &dyn Fn(&StitchDesign, &[u8]) -> Vec<u8>| match needles {
         Some(p) => write(&p.with_stops(design), &p.blocks),
         None => write(design, &[]),
     };
     Some(match ext {
-        "dst" => dst::write_with(design, name, trim),
+        "dst" => {
+            let mut bytes = dst::write_with(design, name, trim);
+            if file.as_ref().is_some_and(|f| f.end_mark) {
+                bytes.push(dst::END_MARK);
+            }
+            bytes
+        }
         "vp3" => vp3::write(design),
         "pes" => pes::write(design, name),
         "exp" => exp::write(design),
@@ -159,22 +194,57 @@ pub fn write_machine_with(
         "tap" => tap::write_with(design, trim),
         "pec" => pes::write_pec_file(design, name),
         "u01" => with_needles(&barudan::write_with),
+        "hus" => hus::write(design),
+        "sew" => sew::write(design).ok()?,
         _ => return None,
     })
 }
 
+/// The stitches and the needles as the file `ext` of the machine has them:
+/// with the codes that its settings change (ADR 0333), and with no cut lines of
+/// a borer if the machine does not find a borer in this file (ADR 0334). In a
+/// file whose needles the user types, the codes of their blocks stay, so the
+/// sequence of the sheets stays right.
+#[allow(clippy::type_complexity)]
+fn for_file<'a>(
+    ext: &str,
+    design: &'a StitchDesign,
+    machine: Option<&emb_model::MachineProfile>,
+    needles: Option<&'a emb_model::NeedlePlan>,
+) -> (Cow<'a, StitchDesign>, Option<Cow<'a, emb_model::NeedlePlan>>) {
+    let mut needles = needles.map(Cow::Borrowed);
+    let mut design = Cow::Borrowed(design);
+    if machine.and_then(|m| m.borer_in(ext)).is_none() {
+        let codes = emb_model::file_settings::STOP_IS_COLOR_CHANGE.contains(&ext);
+        if let Some((s, kept)) = emb_model::file_settings::without_borer(&design, codes) {
+            design = Cow::Owned(s);
+            needles = needles.map(|n| Cow::Owned(n.with_blocks(&kept)));
+        }
+    }
+    let file = machine.map(|m| m.file_for_writer(ext)).filter(|f| !f.is_standard());
+    if let Some(s) = file.and_then(|f| f.for_writer(&design, ext)) {
+        design = Cow::Owned(s);
+    }
+    if let Some(s) = frame_moves(ext, &design) {
+        design = Cow::Owned(s);
+    }
+    (design, needles)
+}
+
 /// The formats that cannot have a move with no stitch before a stop or a
 /// color change. (PES and PEC: the needle would go in there; VP3: no jumps.)
-const NO_FRAME_OUT: [&str; 3] = ["pes", "pec", "vp3"];
+/// HUS and SEW have jumps, but no public text says how these machines put a
+/// design in the hoop. A place on one side only could move all of the design
+/// (JEF names a hoop for it), so they have no move until a machine shows it.
+const NO_FRAME_OUT: [&str; 5] = ["pes", "pec", "vp3", "hus", "sew"];
 
 /// The design with its moves of the frame to the operator
 /// (`StitchKind::FrameOut`, ADR 0304) as jumps, or without them in a format
-/// that cannot have them. The JEF writer needs to know them for its hoop.
-fn frame_moves<'a>(ext: &str, design: &'a StitchDesign) -> std::borrow::Cow<'a, StitchDesign> {
+/// that cannot have them; `None`: nothing changes. The JEF writer needs to know them for its hoop.
+fn frame_moves(ext: &str, design: &StitchDesign) -> Option<StitchDesign> {
     use emb_model::StitchKind;
-    use std::borrow::Cow;
     if ext == "jef" || !design.records.iter().any(|r| r.kind == StitchKind::FrameOut) {
-        return Cow::Borrowed(design);
+        return None;
     }
     let mut d = design.clone();
     if NO_FRAME_OUT.contains(&ext) {
@@ -186,12 +256,13 @@ fn frame_moves<'a>(ext: &str, design: &'a StitchDesign) -> std::borrow::Cow<'a, 
             }
         }
     }
-    Cow::Owned(d)
+    Some(d)
 }
 
 /// The formats that keep a jump with no move. In the others it is a trim
-/// (JEF, TBF), or the machine software makes its own jumps (PES, PEC, VP3):
-/// the writers leave it out.
+/// (JEF, TBF), or the machine software makes its own jumps (PES, PEC, VP3),
+/// or what the machine does is not known (HUS, SEW): the writers leave it
+/// out.
 const EMPTY_JUMPS: [&str; 5] = ["dst", "exp", "xxx", "tap", "u01"];
 
 /// What a file of the format `ext` does not have of the functions at
@@ -208,6 +279,12 @@ pub fn not_written<'a>(ext: &str, kinds: impl IntoIterator<Item = &'a emb_model:
     let mut lines = Vec::new();
     if jumps && !EMPTY_JUMPS.contains(&ext) {
         lines.push(text::fill("A {} file does not keep the empty jumps.", &[&name]));
+    }
+    if trim && ext == "sew" {
+        lines.push(text::fill(
+            "A {} file has no trim code: the machine trims at a long jump, and a trim at one stitch is not in the file.",
+            &[&name],
+        ));
     }
     if trim && ext == "jef" {
         lines.push(text::fill(
@@ -238,6 +315,76 @@ pub fn design_notes(ext: &str, design: &emb_model::Design) -> Vec<String> {
         lines.push(text::fill(
             "A {} file cannot move the frame out before a stop: the machine stops where it is.",
             &[&ext.to_uppercase()],
+        ));
+    }
+    lines
+}
+
+/// As [`design_notes`], with what the file does not have of the file
+/// settings of the machine (ADR 0333).
+pub fn file_notes(ext: &str, design: &emb_model::Design, machine: Option<&emb_model::MachineProfile>) -> Vec<String> {
+    let mut lines = design_notes(ext, design);
+    lines.extend(borer_notes(ext, design, machine));
+    lines.extend(settings_notes(ext, machine));
+    lines
+}
+
+/// What a file does not have of the file settings of the machine (ADR 0333).
+/// For a file of the library, which has no design, these are all the notes.
+pub fn settings_notes(ext: &str, machine: Option<&emb_model::MachineProfile>) -> Vec<String> {
+    let mut lines = Vec::new();
+    let Some(m) = machine.filter(|m| !m.file.is_standard()) else {
+        return lines;
+    };
+    // The stitches are those of the format of the machine.
+    let plan = m.file.for_plan(&m.default_format);
+    let name = ext.to_uppercase();
+    if (plan.start_stop || plan.end_stop) && !FilePart::Stops.in_format(ext) {
+        lines.push(text::fill(
+            "A {} file does not have the stops of Machine Settings at its start and its end.",
+            &[&name],
+        ));
+    }
+    if (plan.start_jumps > 0 || plan.end_jumps > 0) && !FilePart::Jumps.in_format(ext) {
+        lines.push(text::fill(
+            "A {} file does not have the empty jumps of Machine Settings at its start and its end.",
+            &[&name],
+        ));
+    }
+    if plan.no_trims && !FilePart::NoTrims.in_format(ext) {
+        lines.push(text::fill(
+            "The machine of a {} file trims at the jumps, also with no trims in Machine Settings.",
+            &[&name],
+        ));
+    }
+    lines
+}
+
+/// What the user must know of the borer in a file (ADR 0334).
+fn borer_notes(ext: &str, design: &emb_model::Design, machine: Option<&emb_model::MachineProfile>) -> Vec<String> {
+    let borer = |t: emb_model::ThreadId| design.thread(t).is_some_and(|t| t.borer);
+    let mut objects = design.objects().iter().filter(|o| o.kind.sews());
+    if !objects.any(|o| o.threads().into_iter().any(borer)) {
+        return Vec::new();
+    }
+    let name = ext.to_uppercase();
+    let mut lines = Vec::new();
+    if !FilePart::Borer.in_format(ext) {
+        lines.push(text::fill(
+            "No public description says how a machine finds a borer in a {} file: the cut lines of the borer are not in the file.",
+            &[&name],
+        ));
+    } else if machine.and_then(|m| m.borer_in(ext)).is_none() {
+        lines.push(text::fill(
+            "The machine has no needle bar with a borer (Hoop > Machine Settings > Machine Files): the cut lines of the borer are not in the {} file.",
+            &[&name],
+        ));
+    }
+    let sewn = design.sewn_with_borer();
+    if sewn > 0 {
+        lines.push(text::fill(
+            "Objects that are not cut lines but have the borer: {}. Give them a thread.",
+            &[&sewn],
         ));
     }
     lines
@@ -302,9 +449,11 @@ mod lib_tests {
             .insert(k + 2, StitchRecord::new(d.records[k].pos, StitchKind::Jump));
         assert_eq!(write_machine("dst", &d, "t", "").unwrap(), before);
         for ext in WRITE_EXTENSIONS {
-            let more = usize::from(ext != "jef");
+            // JEF and SEW have no trim code.
+            let own = ext != "jef" && ext != "sew";
+            let more = usize::from(own);
             assert_eq!(trims(ext, &d), trims(ext, &base) + more, "{ext}: a trim at a stitch");
-            assert_eq!(not_written(ext, [&FunctionKind::Trim]).is_empty(), ext != "jef");
+            assert_eq!(not_written(ext, [&FunctionKind::Trim]).is_empty(), own);
         }
         // A jump that only the rounding makes empty is not in the file.
         let mut d = base.clone();
@@ -397,7 +546,8 @@ mod lib_tests {
             };
             assert_eq!(n(&back), n(&d), "{ext}");
         }
-        assert!(write_machine("hus", &d, "t", "").is_none());
+        assert!(write_machine("shv", &d, "t", "").is_none());
+        assert!(why_not_written("shv", &d, None).is_some() && why_not_written("sew", &d, None).is_none());
         assert!(read_needles("dst", &[]).is_empty());
         assert!(write_machine("10o", &d, "t", "").is_none());
         assert!(read_machine("abc", &[]).is_err());

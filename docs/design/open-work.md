@@ -207,6 +207,26 @@ the roadmap.
   limits of a made bold, of a flourish and of a line near the center of an
   arc are in mm. A turn and a mirror change nothing.
 
+### Machine files (P33, second part)
+
+- **Borer** (ADR 0334, a test): a tester with a borer must check the place of
+  the holes with both ways of the offset, the change to the needle bar, and
+  that the machine does not start its trimmer at the long jumps of a DST file.
+  The program checks the moved cuts against the field of the hoop, not against
+  the field of the frame of the machine.
+- **Shortest stitch of the user** (ADR 0333): narrow satin and cut lines keep
+  shorter stitches. The check names them; the fix does not remove them.
+- The settings of a machine that the user deletes in version 0.9.0 stay in the
+  settings file. They do nothing.
+- **HUS and SEW** (ADR 0335, a test): no machine and no program of a maker has
+  read a file. Not known: 12 values in the header of SEW (0 here), the jump
+  from which a SEW machine trims, and if a machine wants back-references in the
+  streams of HUS.
+- `emb-cli` and the server for agents have no way to set the file settings of a
+  machine: they use the standard ones of the library.
+- A PES, PEC, JEF or SEW machine trims at the jumps: "No trims" is not possible
+  there (ADR 0333).
+
 ### Hoopings (P33, first part)
 
 - The join overlap of a cut satin column has two layers of the column and
@@ -234,7 +254,8 @@ the roadmap.
 - The place where the frame goes out to is right only with the hoop of the
   design on the machine. The program and the help say so (ADR 0304).
 - PES, PEC and VP3 files cannot have the move of the frame before a stop
-  (ADR 0304).
+  (ADR 0304). HUS and SEW files have jumps, but they do not have the move until a
+  machine shows how it puts a design in the hoop.
 - `emb-cli` knows only the built-in hoops: with a hoop of the user, the frame
   stays in the box of the design there.
 - The letters of the garment sizes come from a standard for bodies, and the
@@ -562,9 +583,10 @@ The inventory has a note for each.
   and the other multi-decoration formats; CDR artwork (a message says to
   save as SVG, PDF or EPS); the native format of the reference product.
   More formats to write only when a tester has a machine that needs one.
-- **Machine functions:** nothing. The public help of the reference
-  product describes how DST files hold a borer, empty stitches and empty
-  jumps (found on 2026-12-26), so they are in the plan now (P26 and P33).
+- **Machine functions:** nothing. Empty stitches and empty jumps are done
+  (P26). The borer is done as a test for DST, TBF and U01 (ADR 0334): no
+  public description has a code for it, so it is a color block on the needle
+  bar of the borer. Other formats wait for a public description.
 - **Connections:** sending to machines over a network (no maker publishes
   a protocol; for the Brother Skitch, see "Ideas from zigzag"), the
   scanner (the operating system scans), the runtime setup of a machine.

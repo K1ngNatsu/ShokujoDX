@@ -362,6 +362,9 @@ pub struct AppState {
     /// The user's own machines (Hoop > My Machines; ADR 0099).
     pub user_machines: MachineCatalog,
     pub machine_window: crate::my_machines::MachineWindow,
+    /// Opens or closes the part Machine Files of Machine Settings in the
+    /// next frame.
+    pub unfold_machine_files: Option<bool>,
     /// The My hoops and Hoop options windows.
     pub hoop_windows: crate::hoops::HoopWindows,
     /// Hooping mode and Preview hoopings (see `hooping`).
@@ -797,8 +800,10 @@ impl EmbApp {
                             &p,
                         ));
                     }
+                    // Their file settings go to the settings of the program.
+                    let own = user.machines.iter().any(|m| !m.file.is_standard());
                     state.add_user_machines(user);
-                    mend_machines = !changed.is_empty();
+                    mend_machines = own || !changed.is_empty();
                 }
                 Err(e) => unread.extend(unread_lines(
                     crate::i18n::fill("{}; your own machines are not loaded", &[&e]),
@@ -806,6 +811,7 @@ impl EmbApp {
                 )),
             }
         }
+        state.use_machine_files();
         let machine = state.settings.machine.clone().unwrap_or_else(|| GENERIC_MACHINE.into());
         let hoop = state.settings.hoop.clone();
         state.start_on_machine(&machine, hoop.as_deref());
@@ -1159,6 +1165,7 @@ impl AppState {
             user_hoops: HoopCatalog::default(),
             user_machines: MachineCatalog::default(),
             machine_window: Default::default(),
+            unfold_machine_files: None,
             hoop_windows: Default::default(),
             hoopings_ui: Default::default(),
             product_window: false,

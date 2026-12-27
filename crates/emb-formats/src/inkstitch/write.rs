@@ -91,6 +91,9 @@ pub fn write_inkstitch(design: &Design, underlay_of: UnderlayOf, letters_of: Let
         n: 0,
     };
     let objects = design.objects();
+    if (objects.iter()).any(|o| o.kind.sews() && design.thread(o.thread).is_some_and(|t| t.borer)) {
+        wr.warn(Warning::Setting(text::tr("Borer")));
+    }
     let mut done: HashSet<usize> = HashSet::new();
     for (i, o) in objects.iter().enumerate() {
         if done.contains(&i) {

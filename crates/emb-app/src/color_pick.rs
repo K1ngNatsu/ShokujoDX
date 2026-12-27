@@ -319,7 +319,7 @@ fn known_thread(d: &emb_model::Design, pick: &Pick) -> Option<ThreadId> {
     match pick {
         Pick::Thread(t) => Some(*t),
         Pick::Chart(look) => d.threads.iter().find(|t| ThreadLook::of(t) == *look).map(|t| t.id),
-        Pick::Color(c) => d.threads.iter().find(|t| t.color == *c).map(|t| t.id),
+        Pick::Color(c) => d.threads.iter().find(|t| t.color == *c && !t.borer).map(|t| t.id),
     }
 }
 

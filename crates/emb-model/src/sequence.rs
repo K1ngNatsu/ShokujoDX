@@ -268,55 +268,74 @@ impl Design {
     /// fewest color changes, but it can put an object below an object that
     /// it overlapped before. Prefer [`Design::optimize_color_changes`].
     /// With objects of more threads, it changes nothing if the order of now has
-    /// as few color changes.
+    /// as few color changes. The cut lines of a borer keep their place: what
+    /// sews before a cut stays before it, and what sews after it stays after it
+    /// (a border must not get the knife, ADR 0334).
     pub fn group_by_color(&mut self) -> bool {
         let old = self.order();
-        let mut thread_order: Vec<ThreadId> = Vec::new();
         let units = self.sew_units();
-        for t in units.iter().flat_map(|u| <[ThreadId; 2]>::from(u.ends())) {
-            if !thread_order.contains(&t) {
-                thread_order.push(t);
-            }
+        let cuts = |u: &SewUnit| u.threads.iter().any(|t| self.is_borer(*t));
+        let mut out = Vec::with_capacity(self.objects.len());
+        for part in units.chunk_by(|a, b| cuts(a) == cuts(b)) {
+            let order = if cuts(&part[0]) {
+                (0..part.len()).collect()
+            } else {
+                by_color(part)
+            };
+            out.extend(order.into_iter().flat_map(|i| part[i].objects.iter().cloned()));
         }
-        let ends: Vec<(ThreadId, ThreadId)> = units.iter().map(SewUnit::ends).collect();
-        if units.len() == self.objects.len() && ends.iter().all(|e| e.0 == e.1) {
-            // A stable sort keeps the order inside each color.
-            self.objects
-                .sort_by_key(|o| thread_order.iter().position(|t| *t == o.first_thread()));
-            return self.order() != old;
-        }
-        // From color to color: all objects of one color, then an object that
-        // starts with it and ends with another one. With no such object, a
-        // color that no object leads to, else the first one that is left.
-        let mut left: Vec<usize> = (0..ends.len()).collect();
-        let mut out: Vec<usize> = Vec::with_capacity(ends.len());
-        let mut now: Option<ThreadId> = None;
-        while !left.is_empty() {
-            let of = |t: ThreadId, one: bool| left.iter().position(|&i| ends[i].0 == t && (ends[i].1 == t) == one);
-            let next = now.and_then(|t| of(t, true).or_else(|| of(t, false)));
-            let next = next.unwrap_or_else(|| {
-                let led_to = |t: ThreadId| left.iter().any(|&i| ends[i].1 == t && ends[i].0 != t);
-                let mut starts = thread_order.iter().filter(|t| left.iter().any(|&i| ends[i].0 == **t));
-                let first = starts.clone().next().copied();
-                let t = starts.find(|t| !led_to(**t)).copied().or(first);
-                t.and_then(|t| of(t, true).or_else(|| of(t, false))).unwrap_or(0)
-            });
-            let i = left.remove(next);
-            now = Some(ends[i].1);
-            out.push(i);
-        }
-        let changes = |order: &[usize]| {
-            let mut v: Vec<ThreadId> = (order.iter().flat_map(|&i| <[ThreadId; 2]>::from(ends[i]))).collect();
-            v.dedup();
-            v.len()
-        };
-        let same: Vec<usize> = (0..ends.len()).collect();
-        if changes(&out) >= changes(&same) {
-            return false;
-        }
-        self.objects = out.iter().flat_map(|&i| units[i].objects.iter().cloned()).collect();
+        self.objects = out;
         self.order() != old
     }
+
+    /// The thread is the borer of the machine (ADR 0334).
+    pub fn is_borer(&self, t: ThreadId) -> bool {
+        self.thread(t).is_some_and(|t| t.borer)
+    }
+}
+
+/// The places of `units` in an order by thread ([`Design::group_by_color`]).
+fn by_color(units: &[SewUnit]) -> Vec<usize> {
+    let mut thread_order: Vec<ThreadId> = Vec::new();
+    for t in units.iter().flat_map(|u| <[ThreadId; 2]>::from(u.ends())) {
+        if !thread_order.contains(&t) {
+            thread_order.push(t);
+        }
+    }
+    let ends: Vec<(ThreadId, ThreadId)> = units.iter().map(SewUnit::ends).collect();
+    let same: Vec<usize> = (0..ends.len()).collect();
+    if units.iter().all(|u| u.objects.len() == 1) && ends.iter().all(|e| e.0 == e.1) {
+        // A stable sort keeps the order inside each color.
+        let mut out = same;
+        out.sort_by_key(|&i| thread_order.iter().position(|t| *t == ends[i].0));
+        return out;
+    }
+    // From color to color: all objects of one color, then an object that
+    // starts with it and ends with another one. With no such object, a
+    // color that no object leads to, else the first one that is left.
+    let mut left: Vec<usize> = (0..ends.len()).collect();
+    let mut out: Vec<usize> = Vec::with_capacity(ends.len());
+    let mut now: Option<ThreadId> = None;
+    while !left.is_empty() {
+        let of = |t: ThreadId, one: bool| left.iter().position(|&i| ends[i].0 == t && (ends[i].1 == t) == one);
+        let next = now.and_then(|t| of(t, true).or_else(|| of(t, false)));
+        let next = next.unwrap_or_else(|| {
+            let led_to = |t: ThreadId| left.iter().any(|&i| ends[i].1 == t && ends[i].0 != t);
+            let mut starts = thread_order.iter().filter(|t| left.iter().any(|&i| ends[i].0 == **t));
+            let first = starts.clone().next().copied();
+            let t = starts.find(|t| !led_to(**t)).copied().or(first);
+            t.and_then(|t| of(t, true).or_else(|| of(t, false))).unwrap_or(0)
+        });
+        let i = left.remove(next);
+        now = Some(ends[i].1);
+        out.push(i);
+    }
+    let changes = |order: &[usize]| {
+        let mut v: Vec<ThreadId> = (order.iter().flat_map(|&i| <[ThreadId; 2]>::from(ends[i]))).collect();
+        v.dedup();
+        v.len()
+    };
+    if changes(&out) >= changes(&same) { same } else { out }
 }
 
 /// The threads of the units one after the other, with no thread two times in
@@ -975,6 +994,39 @@ mod tests {
             assert!(!op(&mut d));
             assert_eq!(d.mergeable_color_changes(), 0);
         }
+    }
+
+    /// The cut lines of a borer (ADR 0334) keep their place, also inside
+    /// another object: a border that covers a hole sews after the cut.
+    #[test]
+    fn what_sews_around_a_borer_stays_there() {
+        // Red, blue, red, a cut, blue, red, blue.
+        let spec = [(0, 0.0), (1, 10.0), (0, 20.0), (2, 0.0), (1, 40.0), (0, 0.5), (1, 60.0)];
+        let (mut d, ids) = design(&spec);
+        for k in 0..3 {
+            d.add_thread("t", crate::Rgb(0, 0, 0));
+            d.threads[k as usize].id = ThreadId(k);
+        }
+        d.threads[2].borer = true;
+        let mut own = d.clone();
+        assert!(own.group_by_color());
+        assert_eq!(order(&own), vec![1, 3, 2, 4, 5, 7, 6]);
+        assert!(!own.group_by_color(), "a second time changes nothing");
+        // The cut inside the first red line: that line keeps its place.
+        let place = crate::StitchPlace {
+            at: Point::new(0.5, 0.0),
+            along: 0.5,
+            under: false,
+        };
+        d.insert_into(ids[2], place, &[ids[3]]);
+        assert_eq!(d.threads_in_a_row(), [0, 1, 0, 2, 0, 1, 0, 1].map(ThreadId));
+        assert!(d.group_by_color());
+        assert_eq!(order(&d), vec![1, 2, 3, 4, 5, 7, 6]);
+        // The other command moves only what does not lie over the cut.
+        let (mut d, _) = design(&[(0, 0.0), (2, 30.0), (0, 30.5), (0, 60.0)]);
+        d.threads = own.threads.clone();
+        d.optimize_color_changes();
+        assert_eq!(order(&d), vec![1, 2, 3, 4]);
     }
 
     /// The review of P26: an object with another color inside it starts and

@@ -62,6 +62,8 @@ tiempo de bordado.
 | TBF | Tajima, con agujas y colores |
 | TAP | Happy |
 | U01 | Barudan, con la función lenta |
+| HUS | Husqvarna Viking (una prueba) |
+| SEW | Janome (una prueba) |
 
 ## Enviar a USB
 

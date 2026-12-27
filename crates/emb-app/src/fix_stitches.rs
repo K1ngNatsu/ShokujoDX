@@ -26,7 +26,7 @@ pub struct FixStitchesWindow {
     pub message: Option<String>,
     /// The checks of the stitch objects: for the state of the design and
     /// the stitch lengths and trim distance (their bits).
-    pub cache: Option<(u64, [u64; 3], Arc<Vec<RunCheck>>)>,
+    pub cache: Option<(u64, [u64; 4], Arc<Vec<RunCheck>>)>,
 }
 
 impl Default for FixStitchesWindow {
@@ -184,6 +184,7 @@ impl AppState {
         let opts = self.file_check_options();
         let key = [
             opts.min_stitch_mm.to_bits(),
+            opts.shortest_mm.to_bits(),
             opts.max_stitch_mm.to_bits(),
             opts.trim_mm.to_bits(),
         ];
@@ -264,10 +265,10 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             &mut w.fixes.short,
             fill(
                 "Remove stitches shorter than {} ({})",
-                &[&crate::workspace::units().fmt_dec(opts.min_stitch_mm, 1), &count(Fault::Short)],
+                &[&crate::workspace::units().fmt_dec(opts.check_shortest_mm(), 1), &count(Fault::Short)],
             ),
             count(Fault::Short),
-            tr("Short stitches break the thread. The next stitch starts at the needle point before."),
+            tr("Short stitches break the thread. The next stitch starts at the needle point before. With a longer shortest stitch in Machine Settings, a narrow column keeps its stitches."),
         );
         row(
             ui,
