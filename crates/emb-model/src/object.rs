@@ -182,6 +182,15 @@ impl DesignObject {
             && self.kind == o.kind
     }
 
+    /// The object has pieces of fabric ([`ObjectKind::applique_pieces`]).
+    pub fn has_fabric(&self) -> bool {
+        match &self.kind {
+            ObjectKind::Applique { .. } => true,
+            ObjectKind::Lettering(l) => l.has_applique(),
+            _ => false,
+        }
+    }
+
     /// Bounding box of the geometry, control points included.
     pub fn control_bbox(&self) -> Option<BBox> {
         self.kind.control_bbox()
@@ -251,6 +260,28 @@ pub enum ObjectKind {
 }
 
 impl ObjectKind {
+    /// The appliqué pieces of the object, with their settings: of an
+    /// appliqué object, and of the letters of an appliqué font (P32, ADR
+    /// 0340) with its knockout.
+    pub fn applique_pieces(&self) -> Option<(std::borrow::Cow<'_, [crate::AppliquePiece]>, &crate::AppliqueParams)> {
+        Some(match self {
+            ObjectKind::Applique { pieces, params } => (pieces.into(), params),
+            ObjectKind::Lettering(l) => {
+                let params = l.applique_params()?;
+                let pieces = l.parts().flat_map(|p| match p {
+                    ObjectKind::Applique { pieces, .. } => pieces.as_slice(),
+                    _ => &[],
+                });
+                let mut pieces: Vec<crate::AppliquePiece> = pieces.cloned().collect();
+                if let Some(k) = &l.knockout {
+                    pieces = params.cut_pieces(&pieces, &k.regions());
+                }
+                (pieces.into(), params)
+            }
+            _ => return None,
+        })
+    }
+
     /// Bounding box of the geometry, control points included.
     pub fn control_bbox(&self) -> Option<BBox> {
         match self {
@@ -303,7 +334,11 @@ impl ObjectKind {
     /// The object asks for the frame to go out to the operator before its
     /// stops (ADR 0304).
     pub fn frame_goes_out(&self) -> bool {
-        matches!(self, ObjectKind::Applique { params, .. } if params.frame_out)
+        match self {
+            ObjectKind::Applique { params, .. } => params.frame_out,
+            ObjectKind::Lettering(l) => l.applique_params().is_some_and(|p| p.frame_out),
+            _ => false,
+        }
     }
 
     /// All vector paths of the geometry.

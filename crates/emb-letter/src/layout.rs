@@ -157,6 +157,7 @@ fn shaped_line(
     let mut starts: Vec<usize> = glyphs.iter().map(|g| g.cluster).collect();
     starts.sort_unstable();
     starts.dedup();
+    let embroidery = src.font_ref().kind == emb_model::FontKind::Embroidery;
     let mut placed: Vec<Placed> = Vec::new();
     // The pen in the units of the source, and the space that the spacing,
     // the kerning by hand and the made bold add, in mm.
@@ -169,7 +170,14 @@ fn shaped_line(
         let index = base + cluster;
         extra += l.edit(index).map_or(0.0, |e| e.kern_mm);
         let width: f64 = group.iter().map(|g| g.advance).sum();
-        let end = starts.iter().find(|s| **s > cluster).copied().unwrap_or(chars.len());
+        let end = if embroidery {
+            // One letter for one character: a character with no letter (a
+            // vowel point) is no part of the letter before it, so the program
+            // can say that it does not sew (P32).
+            cluster + 1
+        } else {
+            starts.iter().find(|s| **s > cluster).copied().unwrap_or(chars.len())
+        };
         let text: String = chars[cluster.min(chars.len())..end.min(chars.len())].iter().collect();
         if l.kerning
             && let Some(before) = placed.last()

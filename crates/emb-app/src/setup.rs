@@ -920,6 +920,7 @@ mod tests {
                     title: "Name".into(),
                     max_width_mm: None,
                     shown_height_mm: None,
+                    file_only: false,
                 }],
                 rows: Vec::new(),
             };
@@ -932,7 +933,43 @@ mod tests {
             "team names",
             h.st.notice.take().map_or(String::new(), |n| n.lines.join(" ")),
         ));
-        // Output Hoopings.
+        // An order of the kiosk: also of the locked one, which shows the notes
+        // when it is open again (P32).
+        let plain = h.st.doc.design().clone();
+        let template = dir.join("eyelet.embproj");
+        let mut with_hole = plain.clone();
+        with_hole.team_names = None;
+        emb_model::template::save(&emb_model::template::from_design(&with_hole, "Eyelet", true), &template).unwrap();
+        h.st.open_kiosk();
+        h.st.kiosk_template(&template);
+        let c = &mut h.st.kiosk.as_mut().unwrap().choice;
+        (c.text, c.height_mm) = ("Anna".into(), 12.0);
+        // Each note one time, also after more orders.
+        for _ in 0..2 {
+            h.st.kiosk_order(&dir.join("orders")).unwrap();
+        }
+        let told = h.st.notice.take().map_or(Vec::new(), |n| n.lines);
+        for l in &told {
+            assert_eq!(told.iter().filter(|m| *m == l).count(), 1, "{l}");
+        }
+        said.push(("kiosk", told.join(" ")));
+        h.st.close_kiosk();
+        h.st.doc.edit("Back", |d| *d = plain);
+        // Output Hoopings, also of a name sheet.
+        h.st.team_window.open = false;
+        h.st.doc.edit("Hoop", |d| {
+            d.hoop.selection = emb_model::HoopSelection::Preset {
+                id: "medium_130x180".into(),
+            };
+            let t = d.team_names.as_mut().unwrap();
+            t.import_text("Mia\nNoah\nEmma\nLena\nOtto\nIda\nBen\nPaul\nMax\nTom\nEva\nZoe", false);
+        });
+        let source = h.st.doc.design().clone();
+        h.st.team_layout().unwrap();
+        assert!(h.st.doc.design().hooping.is_some(), "more than one hooping");
+        h.st.run_output_hoopings(&dir.join("names"), "names", false);
+        said.push(("name sheet", h.st.message.clone()));
+        h.st.start_design(source);
         h.st.doc.edit("Hoopings", |d| {
             let one = emb_model::hooping::Hooping {
                 center: emb_geom::Point::ZERO,

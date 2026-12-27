@@ -207,6 +207,37 @@ the roadmap.
   limits of a made bold, of a flourish and of a line near the center of an
   arc are in mm. A turn and a mirror change nothing.
 
+### Faster daily work (P30)
+
+- A copy of a monogram is letters and shapes in a group. The Monogram window
+  does not know it as a monogram, as before with Duplicate.
+- A column to one side has no object when the line turns tighter than half the
+  width at its start or its end, or for longer than the column can go round
+  (ADR 0315).
+- A column along a shape of the library is narrower where the shape has no
+  room. Sharp inner corners still get more layers of thread than a side, as for
+  each satin column.
+- A merge of copies that has started runs to its end on its thread, also when
+  the values change (ADR 0314).
+
+### Fonts, monograms and names (P32)
+
+- Greek, Cyrillic and Hebrew letters are a test until people who read them
+  agree. The Hebrew fonts have no vowel points (ADR 0343).
+- The letters of an appliqué font in two threads are two appliqués, each with
+  its stops (ADR 0340).
+- All in one design has one part, as before, with a hoop that has more than
+  one position and with no hoop (ADR 0345).
+- A monogram font has the forms of the letters A to Z. With another letter
+  (Ä, a digit), the initials have the plain letters.
+- The shadow fonts have about 25 trims in "HAMBURG" above the size of the fill
+  letters (Poster Shadow and Retro Shadow at 40 mm): travel under a fill shows
+  (ADR 0342).
+- The letters of an appliqué font have a fabric color, and no fabric picture
+  (ADR 0340).
+- The lock of the kiosk does not close the system: the task manager and the
+  files of the computer stay open to a person who can get to them (ADR 0347).
+
 ### Machine files (P33, second part)
 
 - **Borer** (ADR 0334, a test): a tester with a borer must check the place of

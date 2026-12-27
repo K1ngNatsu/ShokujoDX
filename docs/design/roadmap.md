@@ -225,8 +225,71 @@ Section Line have shorter names, Section Line is in the Decorate panel, and a
 test measures the two tabs. New tests: the time of trimmed offsets with 400
 objects, and the preview of a section line.
 
-**Open.** Milestone 6 waits for the owner (`p30-plan.md`). The known limits are
+**After the merge of P32.** New tests: the locked kiosk runs no key of the user,
+no Copy Again, no reference line and no drag that copies. A text in two colors,
+letters of fabric, a piece with a picture and frame-out, a monogram with
+ornaments, a locked object and an object inside another one keep their
+threads, pictures and functions in each arrangement, in Duplicate and in Copy
+Again, and the copies sew in hoopings. The zero of the rulers changes no
+machine file, no sheet and no script.
+
+**Open.** Milestone 6 (`p30-plan.md`). The known limits are
 in section 5 of `open-work.md`.
+
+## Audit of P32 (2026-12-27)
+
+After Milestones 1 to 6 of P32 (ADR 0340 to 0347): old designs against the
+commit before the phase (4,600 random letterings, and 846 random monograms,
+name sheets and typed keys: all the same), wrong numbers in each place of a
+font file, a monogram and a collection of keys
+(`wrong_numbers_in_the_files_do_no_harm`), the pictures of the windows, the
+proof pictures of the fonts and of the collections, and a read of the changes.
+
+**Fixed.**
+
+- **Teams.** A team in a design with no column lost its names when the team had
+  a column for the file name. Now the program asks for a column first.
+- **The kiosk.** A monogram did not have the stitches for the fabric of its
+  product. The second line went in the initials. A second order with the name
+  of many others made the stitches again for each name that was taken.
+- **Font test sheet.** The sheet of a two-color font sewed in one thread.
+- **Special fonts.** Four fonts are not in the packages (ADR 0342).
+- **Collections of the program.** The blocks had a point at one corner of the
+  frame, and the frames of two keys touched.
+- **File names.** A name such as CON, a name with a dot at its end and a very
+  long name gave a file that Windows cannot write. Save each name wrote over a
+  file with the same name.
+- **Letters of fabric in two hoopings**: each hooping has its letters with
+  their stops. This was right; it has a test now.
+
+- **Letters that went away with no word**: the kiosk made "Ann" from "Anna".
+  The Monogram window, the kiosk and Team Names now say which letters do not
+  sew. A vowel point in a Hebrew text was a part of the letter before it, so
+  the program did not say that it has no stitches.
+- **The kiosk showed the fonts that the user made** to visitors.
+
+**Fixed after a second review.**
+
+- An ornament or a template with a two-color lettering made a design that could
+  not be saved, and an ornament lost its stops, trims and slow parts
+  (`emb_model::Loose`, ADR 0344).
+- The kiosk said "Saved as" for a design with no stitches or larger than the
+  hoop, and kept the message after a change (ADR 0347).
+- Knockout did nothing for letters of fabric, and Break Apart refused them
+  (ADR 0340).
+- A write that failed in the middle left some old and some new files
+  (`emb_geom::file::write_all`).
+- Holes in the two-color letters, crossed covers of accents, a second color
+  near the first one, and many trims in the shadow fonts (ADR 0342).
+- A monogram lost the threads of the font at a change. Limits for the columns
+  of a team, the bytes of a file name and all files of a zip file. Damaged keys
+  are named. The test sheet has all letters of the font.
+- Not a fault: Knockout of the outline fonts keeps the stitches outside the
+  cut (`knockout_cuts_fabric_and_outlines`), and `emb-cli stitch` refuses a
+  file of a later version.
+
+**Open.** The check of the three scripts by people who read them, and the
+sew-outs. The limits are in `open-work.md`.
 
 ## Audit of P27 (2026-12-27)
 

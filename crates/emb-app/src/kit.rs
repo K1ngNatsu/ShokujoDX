@@ -333,6 +333,19 @@ fn close_button(ui: &mut egui::Ui, at: egui::Pos2) -> egui::Response {
     r
 }
 
+/// A folded part of a window for more settings.
+pub fn folded(ui: &egui::Ui, title: impl Into<egui::WidgetText>) -> egui::CollapsingHeader {
+    let open = ui
+        .ctx()
+        .data(|d| d.get_temp(egui::Id::new(OPEN_PARTS)))
+        .unwrap_or(false);
+    egui::CollapsingHeader::new(title).default_open(open)
+}
+
+/// The mark in the memory of egui that opens the parts of [`folded`] (the
+/// pictures of the windows).
+pub const OPEN_PARTS: &str = "open the folded parts";
+
 /// The screen reader and a lesson see if the part of the header `r` is open:
 /// a click on a part that is open folds it (the step `unfold`).
 pub fn tell_open(ui: &egui::Ui, r: &egui::Response) {

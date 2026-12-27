@@ -463,11 +463,18 @@ pub(crate) mod tests {
         out.extend(emb_model::sketch::RegionTo::ALL.map(|r| r.name()));
         out.extend(emb_model::cross::Part::all().into_iter().map(|p| p.name()));
         out.extend(emb_model::EnvelopeShape::ALL.iter().map(|s| s.name()));
+        // The looks of special fonts and the name of their second thread
+        // (P32, ADR 0342).
+        out.extend(emb_letter::special::Look::ALL.iter().map(|l| l.name()));
+        out.push("Letter color");
+        out.extend(emb_letter::scripts::Script::ALL.iter().map(|s| s.name()));
         out.extend(emb_model::MonogramStyle::ALL.iter().map(|s| s.name()));
         out.extend(emb_model::BorderShape::ALL.iter().map(|s| s.name()));
         out.extend(emb_model::BorderStitch::ALL.iter().map(|s| s.name()));
         out.extend(emb_model::OrnamentShape::ALL.iter().map(|s| s.name()));
         out.extend(emb_model::OrnamentPlace::ALL.iter().map(|s| s.name()));
+        out.extend(emb_model::OrnamentSpot::ALL.iter().map(|s| s.name()));
+        out.extend(emb_model::OrnamentStitch::ALL.iter().map(|s| s.name()));
         out.extend(emb_art::photo::PhotoStyle::ALL.iter().map(|s| s.name()));
         out.extend(emb_render::barcode::BarcodeKind::ALL.iter().map(|k| k.label()));
         out.extend(emb_render::page::Paper::ALL.iter().map(|p| p.label()));
@@ -475,6 +482,7 @@ pub(crate) mod tests {
         out.extend(emb_model::ButtonholeShape::ALL.iter().map(|s| s.help()));
         // Names in constants of the app (shown with `tr(name)`).
         out.extend(crate::hoops::BOX_PLACES.iter().map(|(_, name)| *name));
+        out.extend(crate::keyboard::PICTURES.map(|p| p.0));
         out.extend(crate::kiosk::THREADS.iter().map(|(name, _)| *name));
         out.extend(crate::kiosk::PRODUCT_COLORS.iter().map(|(name, _)| *name));
         out.extend(crate::viewtools::PANELS.iter().map(|(_, name)| *name));

@@ -407,6 +407,7 @@ pub fn to_embfont(b: &BitmapFont, family: &str, stitch: LetterStitch) -> EmbFont
                 fixed: false,
                 tuning: Vec::new(),
                 fill_parts: Vec::new(),
+                sizes: Vec::new(),
             },
         );
     }
@@ -438,6 +439,7 @@ pub fn to_embfont(b: &BitmapFont, family: &str, stitch: LetterStitch) -> EmbFont
                 fixed: false,
                 tuning: Vec::new(),
                 fill_parts: Vec::new(),
+                sizes: Vec::new(),
             },
         );
     }

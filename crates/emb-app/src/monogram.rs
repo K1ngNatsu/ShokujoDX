@@ -12,10 +12,11 @@ use std::sync::Arc;
 
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, Vec2};
 use emb_geom::{BBox, Point};
-use emb_model::monogram::TEMPLATE_EXTENSION;
+use emb_model::monogram::{MAX_ORNAMENT_PARTS, TEMPLATE_EXTENSION};
 use emb_model::{
-    BorderShape, BorderStitch, FontRef, MonogramSpec, MonogramStyle, MonogramTemplate, ObjectKind, OrnamentPlace,
-    OrnamentShape, Rgb,
+    BorderShape, BorderStitch, ColumnPattern, FillPattern, FontRef, LetterStitch, MonogramSpec, MonogramStyle,
+    MonogramTemplate, MoreBorder, ObjectKind, Ornament, OrnamentPart, OrnamentPlace, OrnamentShape, OrnamentSpot,
+    OrnamentStitch, Rgb,
 };
 
 use crate::app::AppState;
@@ -31,6 +32,8 @@ pub struct MonogramWindow {
     pub replace: Option<u32>,
     /// The name for Save as template.
     pub template_name: String,
+    /// There is a template with this name: Save as template again replaces it.
+    pub replace_template: Option<String>,
     /// The templates, read when the window opens and after Save as template.
     pub templates: Option<Arc<Vec<MonogramTemplate>>>,
     /// The preview: the initials and the spec that made it, and its objects.
@@ -41,36 +44,63 @@ pub struct MonogramWindow {
 #[derive(Debug)]
 pub struct Preview {
     pub initials: String,
+    /// The letters that the font does not have.
+    pub missing: Option<String>,
     pub spec: MonogramSpec,
-    /// The initials (a lettering object), the ornaments and the borders.
-    pub letters: ObjectKind,
-    pub ornaments: Vec<ObjectKind>,
-    pub borders: Vec<ObjectKind>,
     /// The stitches of all the objects, in their colors.
     pub stitches: Vec<emb_render::Segment>,
 }
 
-impl Preview {
-    /// The objects with their colors.
-    fn objects(&self) -> Vec<(Rgb, &ObjectKind)> {
-        let mut objs = vec![(self.spec.letter_color, &self.letters)];
-        objs.extend(self.ornaments.iter().map(|k| (self.spec.ornament_color, k)));
-        objs.extend(self.borders.iter().map(|k| (self.spec.border_color, k)));
-        objs
-    }
-}
-
-/// The stitches of the objects `objs`, each in its color.
-fn stitches_of(objs: &[(Rgb, &ObjectKind)]) -> Vec<emb_render::Segment> {
+/// The stitches of the monogram `m` in the font `src`.
+pub(crate) fn stitches_of(
+    m: emb_letter::monogram::MonogramObjects,
+    initials: &str,
+    spec: &MonogramSpec,
+    src: &dyn emb_letter::LetterSource,
+) -> Vec<emb_render::Segment> {
     let mut d = emb_model::Design::new("");
-    for (color, kind) in objs {
-        let t = crate::file::thread_for_color(&mut d, *color);
-        d.add_object(t, (*kind).clone());
-    }
+    add_monogram(&mut d, initials, spec, m, Point::ZERO, None, src);
     let plan = emb_stitch::build_plan(&d, &emb_stitch::PlanOptions::default(), &mut Default::default());
     let mut s = emb_render::segments(&plan.stitches);
     s.retain(|s| s.kind == emb_render::SegmentKind::Stitch);
     s
+}
+
+/// Adds the monogram to the design, with the threads and the foam that its
+/// font needs (P32, ADR 0342).
+pub(crate) fn add_monogram(
+    d: &mut emb_model::Design,
+    initials: &str,
+    spec: &MonogramSpec,
+    mut m: emb_letter::monogram::MonogramObjects,
+    center: Point,
+    replace: Option<u32>,
+    src: &dyn emb_letter::LetterSource,
+) -> Vec<emb_model::ObjectId> {
+    emb_letter::special::set_up(d, &mut m.letters, Some(spec.letter_color), src, None);
+    // The threads that the user gave to the colors of the font stay.
+    let old = (d.objects().iter())
+        .filter(|o| replace.is_some() && o.group == replace)
+        .find_map(|o| match &o.kind {
+            ObjectKind::Lettering(l) if l.font.same(&m.letters.font) => Some(l.part_threads.clone()),
+            _ => None,
+        });
+    for p in old.into_iter().flatten() {
+        m.letters.set_color_thread(p.color, Some(p.thread));
+    }
+    emb_letter::monogram::add_to_design(d, initials, spec, m, center, replace)
+}
+
+/// What a monogram of `text` leaves out, for the window and the kiosk.
+pub(crate) fn left_out_note(text: &str, style: emb_model::MonogramStyle) -> Option<String> {
+    let rest = emb_letter::monogram::left_out(text, style);
+    let most = emb_letter::monogram::most_letters(style);
+    (!rest.is_empty()).then(|| too_many_note(most, &rest))
+}
+
+/// The note that only `most` letters sew, and `rest` does not.
+pub(crate) fn too_many_note(most: usize, rest: &str) -> String {
+    crate::i18n::fill("Up to {} letters. These do not sew: {}", &[&most, &rest])
 }
 
 /// Draws the stitches fitted into `rect`, as thread of its real width.
@@ -95,6 +125,7 @@ impl Default for MonogramWindow {
             spec: MonogramSpec::new(default_font()),
             replace: None,
             template_name: String::new(),
+            replace_template: None,
             templates: None,
             preview: None,
         }
@@ -179,9 +210,12 @@ impl AppState {
         change.satin(&mut m.letters.satin);
         change.fill(&mut m.letters.fill);
         m.letters.apply_params();
-        for kind in m.borders.iter_mut().chain(m.ornaments.iter_mut()) {
+        for kind in m.shapes_mut() {
             change.object(kind);
         }
+        let Some(font) = self.fonts.get(&w.spec.font) else {
+            return;
+        };
         let label = if replace.is_some() {
             tr("Change monogram")
         } else {
@@ -191,7 +225,7 @@ impl AppState {
         let chart = self.chart().cloned();
         let ids = self.doc.edit(label, |d| {
             let from = d.threads.len();
-            let ids = emb_letter::monogram::add_to_design(d, &w.initials, &w.spec, m, center, group);
+            let ids = add_monogram(d, &w.initials, &w.spec, m, center, group, font.source());
             crate::color_pick::name_new_threads(d, from, chart.as_ref());
             ids
         });
@@ -219,7 +253,41 @@ impl AppState {
                 }
             })
             .collect();
-        let path = dir.join(format!("{file}.{TEMPLATE_EXTENSION}"));
+        self.save_template_in(&dir, &file, name)
+    }
+
+    /// Writes the template `name`. The file of a template with another name
+    /// stays, and a template with this name is replaced only when the user says
+    /// it again (P32, ADR 0344: it went with no question).
+    fn save_template_in(&mut self, dir: &std::path::Path, file: &str, name: String) -> Result<PathBuf, String> {
+        let same = |a: &str| a.to_lowercase() == name.to_lowercase();
+        let mut n = 1;
+        let path = loop {
+            let number = if n == 1 { String::new() } else { format!("-{n}") };
+            let path = dir.join(format!(
+                "{}{number}.{TEMPLATE_EXTENSION}",
+                crate::teamnames::file_part(file)
+            ));
+            if !path.exists() {
+                break path;
+            }
+            let there = std::fs::read_to_string(&path)
+                .ok()
+                .and_then(|s| MonogramTemplate::from_json(&s).ok());
+            if there.is_some_and(|t| same(&t.name)) {
+                let asked = &mut self.monogram_window.replace_template;
+                if asked.as_deref().is_some_and(same) {
+                    break path;
+                }
+                *asked = Some(name.clone());
+                return Err(crate::i18n::fill(
+                    "There is a template {}. Choose Save as Template again to replace it.",
+                    &[&name],
+                ));
+            }
+            n += 1;
+        };
+        self.monogram_window.replace_template = None;
         let t = MonogramTemplate {
             name,
             spec: self.monogram_window.spec.clone(),
@@ -292,6 +360,303 @@ pub(crate) fn draw_preview(painter: &egui::Painter, rect: Rect, objs: &[(Rgb, &O
     }
 }
 
+/// The stitches of the initials (P32, ADR 0344), folded.
+fn letters_ui(ui: &mut egui::Ui, l: &mut emb_model::LetterLook) {
+    crate::kit::folded(ui, tr("Stitches of the initials"))
+        .id_salt("mono_letters")
+        .show(ui, |ui| {
+            crate::kit::choice(
+                ui,
+                &mut l.stitch,
+                &[
+                    (LetterStitch::Auto, tr("Automatic"), ""),
+                    (LetterStitch::Satin, tr("Satin"), ""),
+                    (LetterStitch::Fill, tr("Fill"), ""),
+                ],
+            );
+            if l.stitch != LetterStitch::Fill {
+                column_combo(ui, "mono_letter_column", &mut l.column);
+            }
+            if l.stitch != LetterStitch::Satin {
+                pattern_combo(ui, "mono_letter_pattern", &mut l.pattern);
+            }
+        });
+}
+
+/// The list of column types.
+fn column_combo(ui: &mut egui::Ui, salt: &str, v: &mut ColumnPattern) {
+    combo(ui, salt, tr("Column"), v, &ColumnPattern::ALL, |c| c.name());
+}
+
+/// The list of the fill types that need no place in the design.
+fn pattern_combo(ui: &mut egui::Ui, salt: &str, v: &mut FillPattern) {
+    ui.horizontal(|ui| {
+        ui.label(tr("Fill"));
+        egui::ComboBox::from_id_salt(salt)
+            .selected_text(tr(v.name()))
+            .show_ui(ui, |ui| {
+                for p in crate::letter_stitches::fill_types() {
+                    let name = tr(p.name());
+                    ui.selectable_value(v, p, name);
+                }
+            });
+    });
+}
+
+fn length(ui: &mut egui::Ui, label: &str, v: &mut f64, range: std::ops::RangeInclusive<f64>) {
+    ui.label(label);
+    ui.add(
+        crate::workspace::drag(v)
+            .range(range)
+            .clamp_existing_to_range(false)
+            .speed(0.1)
+            .length(),
+    );
+}
+
+/// More borders and more ornaments (P32, ADR 0344), folded: each has its own
+/// shape, size, color and stitch.
+fn more_ui(ui: &mut egui::Ui, st: &mut AppState, spec: &mut MonogramSpec) {
+    let borders = spec.more_borders.len() + usize::from(spec.border.shape != BorderShape::None);
+    if spec.border.shape != BorderShape::None {
+        crate::kit::folded(ui, crate::i18n::fill("More borders ({})", &[&spec.more_borders.len()]))
+            .id_salt("mono_more_borders")
+            .show(ui, |ui| {
+                if spec.border.stitch == BorderStitch::Satin {
+                    ui.horizontal(|ui| {
+                        ui.label(tr("First border"));
+                        column_combo(ui, "mono_border_column", &mut spec.border_column);
+                    });
+                }
+                let mut gone = None;
+                for (i, b) in spec.more_borders.iter_mut().enumerate() {
+                    ui.push_id(("mono_border", i), |ui| {
+                        ui.separator();
+                        ui.horizontal(|ui| {
+                            combo(
+                                ui,
+                                "shape",
+                                tr("Shape"),
+                                &mut b.border.shape,
+                                &BorderShape::ALL[1..],
+                                BorderShape::name,
+                            );
+                            crate::color_pick::button(ui, &mut b.color);
+                            if ui.small_button(tr("Remove")).clicked() {
+                                gone = Some(i);
+                            }
+                        });
+                        ui.horizontal(|ui| {
+                            combo(
+                                ui,
+                                "stitch",
+                                tr("Stitch"),
+                                &mut b.border.stitch,
+                                &BorderStitch::ALL,
+                                BorderStitch::name,
+                            );
+                            if b.border.stitch == BorderStitch::Satin {
+                                column_combo(ui, "column", &mut b.column);
+                            }
+                        });
+                        ui.horizontal(|ui| {
+                            if b.border.stitch == BorderStitch::Satin {
+                                length(ui, tr("Width"), &mut b.border.width_mm, 0.8..=10.0);
+                            }
+                            length(ui, tr("Space"), &mut b.border.margin_mm, 0.0..=30.0);
+                        });
+                    });
+                }
+                if let Some(i) = gone {
+                    spec.more_borders.remove(i);
+                }
+                let room = borders < emb_model::monogram::MAX_BORDERS;
+                if ui
+                    .add_enabled(room, egui::Button::new(tr("Add a Border")))
+                    .on_hover_text(tr("One more border round the others. A monogram has up to four."))
+                    .clicked()
+                {
+                    spec.more_borders.push(MoreBorder {
+                        border: emb_model::Border {
+                            shape: spec.border.shape,
+                            stitch: BorderStitch::Triple,
+                            width_mm: 1.5,
+                            margin_mm: 1.5,
+                        },
+                        column: ColumnPattern::Satin,
+                        color: spec.border_color,
+                    });
+                }
+            });
+    }
+    crate::kit::folded(
+        ui,
+        crate::i18n::fill("Single ornaments ({})", &[&spec.more_ornaments.len()]),
+    )
+    .id_salt("mono_more_ornaments")
+    .show(ui, |ui| {
+        let mut gone = None;
+        for (i, o) in spec.more_ornaments.iter_mut().enumerate() {
+            ui.push_id(("mono_ornament", i), |ui| {
+                ui.separator();
+                ornament_ui(ui, st, o, || gone = Some(i));
+            });
+        }
+        if let Some(i) = gone {
+            spec.more_ornaments.remove(i);
+        }
+        let full = spec.first_ornaments() + spec.more_ornaments.len() >= emb_model::monogram::MAX_ORNAMENTS;
+        let spot = spec.free_spot().filter(|_| !full);
+        if ui
+            .add_enabled(spot.is_some(), egui::Button::new(tr("Add an Ornament")))
+            .on_hover_text(tr(
+                "An ornament with its own place, size, color and stitch. A monogram has up to eight.",
+            ))
+            .clicked()
+            && let Some(spot) = spot
+        {
+            spec.more_ornaments
+                .push(Ornament::new(OrnamentShape::Star, spot, spec.ornament_color));
+        }
+    });
+}
+
+/// The settings of one ornament.
+fn ornament_ui(ui: &mut egui::Ui, st: &mut AppState, o: &mut Ornament, mut remove: impl FnMut()) {
+    ui.horizontal(|ui| {
+        if o.design.is_empty() {
+            combo(
+                ui,
+                "shape",
+                tr("Shape"),
+                &mut o.shape,
+                &OrnamentShape::ALL[1..],
+                OrnamentShape::name,
+            );
+            crate::color_pick::button(ui, &mut o.color);
+        } else {
+            ui.label(crate::i18n::fill("Design: {}", &[&o.design_name]));
+            if ui.small_button(tr("Use a Shape")).clicked() {
+                o.design.clear();
+                o.design_name.clear();
+            }
+        }
+        if ui.small_button(tr("Remove")).clicked() {
+            remove();
+        }
+    });
+    ui.horizontal(|ui| {
+        combo(
+            ui,
+            "spot",
+            tr("Place"),
+            &mut o.spot,
+            &OrnamentSpot::ALL,
+            OrnamentSpot::name,
+        );
+        length(ui, tr("Size"), &mut o.size_mm, 1.0..=60.0);
+    });
+    if o.design.is_empty() {
+        ui.horizontal(|ui| {
+            combo(
+                ui,
+                "stitch",
+                tr("Stitch"),
+                &mut o.stitch,
+                &OrnamentStitch::ALL,
+                OrnamentStitch::name,
+            );
+            if o.stitch == OrnamentStitch::Fill && o.shape != OrnamentShape::Scroll {
+                pattern_combo(ui, "pattern", &mut o.pattern);
+            }
+        });
+    }
+    ui.horizontal(|ui| {
+        let selected = !st.selection.is_empty();
+        if ui
+            .add_enabled(selected, egui::Button::new(tr("From the Selected Objects")).small())
+            .on_hover_text(tr(
+                "The selected objects of the design become the ornament, with their stitches and colors.",
+            ))
+            .on_disabled_hover_text(tr("Select objects of the design first."))
+            .clicked()
+        {
+            let d = st.doc.design();
+            let ids = st.sel();
+            let name = d.name.clone();
+            let parts = ornament_parts(d, |id| ids.contains(&id));
+            st.take_ornament(o, parts, name);
+        }
+        if ui
+            .small_button(tr("From a File…"))
+            .on_hover_text(tr(
+                "A design of yours becomes the ornament, with its stitches and colors.",
+            ))
+            .clicked()
+        {
+            let mut extensions = vec![emb_model::project::FILE_EXTENSION];
+            extensions.extend(emb_formats::READ_EXTENSIONS);
+            let picked = rfd::FileDialog::new()
+                .set_title(tr("Ornament from a file"))
+                .add_filter(tr("Embroidery files"), &extensions)
+                .set_directory(st.dialog_dir())
+                .pick_file();
+            if let Some(p) = picked {
+                st.ornament_from_file(o, &p);
+            }
+        }
+    });
+}
+
+/// The objects of `d` for an ornament: their stitches and colors.
+fn ornament_parts(d: &emb_model::Design, take: impl Fn(emb_model::ObjectId) -> bool) -> Vec<OrnamentPart> {
+    d.objects()
+        .iter()
+        .filter(|o| take(o.id))
+        .filter_map(|o| OrnamentPart::of(d, o))
+        .collect()
+}
+
+impl AppState {
+    fn take_ornament(&mut self, o: &mut Ornament, parts: Vec<OrnamentPart>, name: String) {
+        if parts.is_empty() {
+            self.message = tr("There are no objects for an ornament.").into();
+        } else if parts.len() > MAX_ORNAMENT_PARTS {
+            self.message = crate::i18n::fill(
+                "An ornament has up to {} objects; this design has {}.",
+                &[&MAX_ORNAMENT_PARTS, &parts.len()],
+            );
+        } else {
+            o.fabrics.clear();
+            for f in parts.iter().filter_map(|p| p.loose.as_ref()).flat_map(|l| &l.fabrics) {
+                if !o.fabrics.contains(f) {
+                    o.fabrics.push(f.clone());
+                }
+            }
+            o.design = parts;
+            o.design_name = name;
+        }
+    }
+
+    /// Makes the design in the file `path` the ornament `o`.
+    fn ornament_from_file(&mut self, o: &mut Ornament, path: &std::path::Path) {
+        let design = match crate::file::machine_ext(path) {
+            Some(ext) => self.read_machine_file(path, &ext),
+            None => match emb_model::project::load(path) {
+                Ok(d) => Some(d),
+                Err(e) => {
+                    self.message = format!("{}: {e}", path.display());
+                    None
+                }
+            },
+        };
+        if let Some(d) = design {
+            let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+            self.take_ornament(o, ornament_parts(&d, |_| true), name);
+        }
+    }
+}
+
 /// The Monogram window.
 pub fn window(ctx: &egui::Context, st: &mut AppState) {
     if !st.monogram_window.open {
@@ -353,6 +718,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             MonogramStyle::name,
         );
         crate::lettering::font_picker(ui, st, &mut w.spec.font, "monogram");
+        letters_ui(ui, &mut w.spec.letters);
         ui.horizontal(|ui| {
             ui.label(tr("Height"))
                 .on_hover_text(tr("The height of the largest initial."));
@@ -434,6 +800,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 );
             });
         }
+        more_ui(ui, st, &mut w.spec);
         ui.horizontal(|ui| {
             rgb_edit(ui, tr("Initials"), &mut w.spec.letter_color);
             rgb_edit(ui, tr("Border"), &mut w.spec.border_color);
@@ -454,18 +821,23 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         // objects is kept.
         let preview = kept.or_else(|| {
             let m = st.monogram_objects(Point::ZERO)?;
-            let mut p = Preview {
+            let font = st.fonts.get(&w.spec.font)?;
+            Some(Arc::new(Preview {
                 initials: w.initials.clone(),
                 spec: w.spec.clone(),
-                letters: ObjectKind::Lettering(Box::new(m.letters)),
-                ornaments: m.ornaments,
-                borders: m.borders,
-                stitches: Vec::new(),
-            };
-            p.stitches = stitches_of(&p.objects());
-            Some(Arc::new(p))
+                missing: m.letters.missing_warning(),
+                stitches: stitches_of(m, &w.initials, &w.spec, font.source()),
+            }))
         });
         w.preview = preview.clone();
+        // No letter goes away with no word (P32).
+        let missing = preview.as_ref().and_then(|p| p.missing.clone());
+        for note in [left_out_note(&w.initials, w.spec.style), missing]
+            .into_iter()
+            .flatten()
+        {
+            ui.colored_label(ui.visuals().warn_fg_color, note);
+        }
         match preview.as_deref() {
             Some(m) => {
                 draw_stitches(ui.painter(), rect, &m.stitches);
@@ -555,6 +927,202 @@ mod tests {
         assert!(st.doc.design().objects().is_empty() && st.doc.design().monograms.is_empty());
     }
 
+    /// An ornament from the objects of a design, in a monogram and in a
+    /// template; a template is not written over with no question (P32, ADR
+    /// 0344).
+    #[test]
+    fn an_ornament_from_a_design_and_a_template_with_the_same_name() {
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        st.doc.edit("draw", |d| {
+            for (x, c) in [(0.0, 10), (30.0, 200)] {
+                let t = d.add_thread("t", Rgb(c, c, 0));
+                d.add_object(
+                    t,
+                    ObjectKind::Fill {
+                        outer: emb_geom::Path::rect(BBox::new(Point::new(x, 0.0), Point::new(x + 20.0, 20.0))),
+                        holes: vec![],
+                        params: Default::default(),
+                    },
+                );
+            }
+        });
+        let mut o = Ornament::new(OrnamentShape::Star, OrnamentSpot::Top, Rgb(1, 1, 1));
+        let parts = ornament_parts(st.doc.design(), |_| true);
+        st.take_ornament(&mut o, parts.clone(), "Two squares".into());
+        assert_eq!(o.design.len(), 2);
+        st.take_ornament(&mut o, vec![parts[0].clone(); MAX_ORNAMENT_PARTS + 1], "Large".into());
+        assert_eq!((o.design.len(), o.design_name.as_str()), (2, "Two squares"));
+        st.open_monogram();
+        st.monogram_window.spec.more_ornaments.push(o);
+        st.place_monogram();
+        let d = st.doc.design();
+        assert_eq!(d.objects().len(), 5);
+        assert_eq!(d.objects()[3].thread, d.objects()[0].thread, "the color of the design");
+        // The template.
+        let dir = std::env::temp_dir().join(format!("emb-monogram-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let a = st.save_template_in(&dir, "A_B", "A/B".into()).unwrap();
+        let text = std::fs::read_to_string(&a).unwrap();
+        // Another name with the same file name.
+        let b = st.save_template_in(&dir, "A_B", "A:B".into()).unwrap();
+        assert!(a != b && std::fs::read_to_string(&a).unwrap() == text);
+        // The same name: only at the second time.
+        st.monogram_window.spec.height_mm = 44.0;
+        assert!(st.save_template_in(&dir, "A_B", "a/b".into()).is_err());
+        assert_eq!(std::fs::read_to_string(&a).unwrap(), text);
+        assert_eq!(st.save_template_in(&dir, "A_B", "a/b".into()).unwrap(), a);
+        assert!(std::fs::read_to_string(&a).unwrap() != text);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// A lettering with a second color as an ornament: its threads are those
+    /// of the design that the monogram goes in, so the design can be saved; also
+    /// from a template (the review of P32).
+    #[test]
+    fn an_ornament_has_the_threads_of_the_new_design() {
+        use emb_model::{Design, FunctionKind, StitchFunction, StitchPlace, TrimMode, project};
+        let f = emb_letter::bundled::embroidery("Block Sans").unwrap();
+        let mut other = Design::new("Other");
+        for i in 0..6 {
+            other.add_thread(format!("T{i}"), Rgb(10 * i, 0, 0));
+        }
+        let (own, second) = (
+            other.add_thread("Own", Rgb(1, 2, 3)),
+            other.add_thread("Second", Rgb(200, 20, 40)),
+        );
+        let mut l = emb_model::Lettering::new("HI", emb_letter::LetterSource::font_ref(&f), 15.0, Point::ZERO);
+        l.edit_mut(1).thread = Some(second);
+        l.set_color_thread(1, Some(second));
+        emb_letter::relayout(&mut l, &f);
+        let id = other.add_object(own, ObjectKind::Lettering(Box::new(l)));
+        let o = other.object_mut(id).unwrap();
+        o.functions.trim = TrimMode::Never;
+        o.functions.stop = true;
+        o.start = Some(Point::new(0.0, 0.0));
+        o.end = Some(Point::new(10.0, 0.0));
+        o.stitch_functions.push(StitchFunction::new(
+            StitchPlace::at(Point::new(5.0, 0.0)),
+            FunctionKind::Stop { note: "Ring".into() },
+        ));
+        let mut o = Ornament::new(OrnamentShape::Star, OrnamentSpot::Top, Rgb(1, 1, 1));
+        o.design = ornament_parts(&other, |_| true);
+        let mut spec = MonogramSpec::new(default_font());
+        spec.more_ornaments.push(o);
+        // The spec of a template, as its file has it.
+        let spec: MonogramSpec = serde_json::from_str(&serde_json::to_string(&spec).unwrap()).unwrap();
+        assert!(spec.is_right());
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        st.open_monogram();
+        st.monogram_window.spec = spec;
+        st.place_monogram();
+        let d = st.doc.design();
+        let text = project::checked_string(d).expect("it can be saved");
+        assert_eq!(project::from_str(&text).unwrap().objects().len(), d.objects().len());
+        let o = &d.objects()[1];
+        let colors: Vec<Rgb> = o.sew_threads().iter().map(|t| d.thread(*t).unwrap().color).collect();
+        assert_eq!(colors, [Rgb(1, 2, 3), Rgb(200, 20, 40)]);
+        // What the object does stays, at its new place.
+        assert!(o.functions.stop && o.functions.trim == TrimMode::Never);
+        let b = o.control_bbox().unwrap().expand(1.0);
+        assert!(b.contains(o.start.unwrap()) && b.contains(o.end.unwrap()));
+        assert!(b.contains(o.stitch_functions[0].place.at));
+        // A file of a spec with wrong points is refused.
+        let mut bad = st.monogram_window.spec.clone();
+        bad.more_ornaments[0].design[0].loose.as_mut().unwrap().start = Some(Point::new(1e12, 0.0));
+        assert!(!bad.is_right());
+    }
+
+    /// A piece of fabric with a picture in an ornament takes its picture to
+    /// the new design, which has it one time (P29, P32); and through a template.
+    #[test]
+    fn an_ornament_keeps_the_pictures_of_its_fabrics() {
+        use emb_model::{AppliquePiece, Design, FabricFit, FabricPicture, project};
+        let mut other = Design::new("Other");
+        let picture = |name: &str| FabricPicture {
+            id: 0,
+            name: name.into(),
+            data: Arc::new(name.as_bytes().to_vec()),
+            pixels: (20, 10),
+            width_mm: 80.0,
+            color: Rgb(200, 100, 50),
+        };
+        let first = other.add_fabric_picture(picture("dots"));
+        let second = other.add_fabric_picture(picture("stripes"));
+        let t = other.add_thread("Red", Rgb(200, 0, 0));
+        for (x, id) in [(0.0, second), (30.0, second), (60.0, first)] {
+            let square = emb_geom::Path::rect(BBox::new(Point::new(x, 0.0), Point::new(x + 20.0, 20.0)));
+            let mut p = AppliquePiece::new(square, Vec::new());
+            p.picture = Some(FabricFit::new(id));
+            other.add_object(
+                t,
+                ObjectKind::Applique {
+                    pieces: vec![p],
+                    params: Default::default(),
+                },
+            );
+        }
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        // The new design has another picture with the number 1.
+        st.doc.edit("p", |d| d.add_fabric_picture(picture("checks")));
+        let mut o = Ornament::new(OrnamentShape::Star, OrnamentSpot::Top, Rgb(1, 1, 1));
+        st.take_ornament(&mut o, ornament_parts(&other, |_| true), "Quilt".into());
+        assert_eq!(o.fabrics.len(), 2, "each picture one time");
+        let mut spec = MonogramSpec::new(default_font());
+        o.spot = OrnamentSpot::Left;
+        spec.more_ornaments.push(o.clone());
+        o.spot = OrnamentSpot::Right;
+        spec.more_ornaments.push(o);
+        let spec: MonogramSpec = serde_json::from_str(&serde_json::to_string(&spec).unwrap()).unwrap();
+        st.open_monogram();
+        st.monogram_window.spec = spec;
+        st.place_monogram();
+        let d = project::from_str(&project::checked_string(st.doc.design()).unwrap()).unwrap();
+        let names: Vec<&str> = (d.objects().iter())
+            .filter_map(|o| match &o.kind {
+                ObjectKind::Applique { pieces, .. } => Some(pieces),
+                _ => None,
+            })
+            .flatten()
+            .map(|p| d.fabric_picture(p.picture.unwrap().picture).unwrap().name.as_str())
+            .collect();
+        assert_eq!(names, ["stripes", "stripes", "dots", "stripes", "stripes", "dots"]);
+        assert_eq!(d.fabric_pictures.len(), 3);
+        // A key and a letter of a font have no pictures: the color stays.
+        let ObjectKind::Applique { pieces, .. } = other.with_plain_fabric(other.objects()[0].kind.clone()) else {
+            panic!()
+        };
+        assert_eq!((pieces[0].picture, pieces[0].fabric), (None, Some(Rgb(200, 100, 50))));
+    }
+
+    /// The thread that the user gave to a color of the font stays when the
+    /// monogram changes (the review of P32).
+    #[test]
+    fn a_change_of_a_monogram_keeps_the_threads_of_the_font() {
+        let mut font = emb_letter::bundled::embroidery("Block Sans").unwrap();
+        font.family = "Two".into();
+        font.colors = vec![emb_letter::embfont::FontColor {
+            color: 1,
+            name: "Second".into(),
+            rgb: Rgb(20, 30, 90),
+        }];
+        let spec = MonogramSpec::new(emb_letter::LetterSource::font_ref(&font));
+        let build = |t: &str| emb_letter::monogram::build(t, &spec, &font, Point::ZERO).unwrap();
+        let mut d = emb_model::Design::new("m");
+        let ids = add_monogram(&mut d, "ABC", &spec, build("ABC"), Point::ZERO, None, &font);
+        let red = d.add_thread("My red", Rgb(200, 0, 0));
+        let ObjectKind::Lettering(l) = &mut d.object_mut(ids[0]).unwrap().kind else {
+            panic!()
+        };
+        l.set_color_thread(1, Some(red));
+        let group = d.object(ids[0]).unwrap().group;
+        let ids = add_monogram(&mut d, "XYZ", &spec, build("XYZ"), Point::ZERO, group, &font);
+        let ObjectKind::Lettering(l) = &d.object(ids[0]).unwrap().kind else {
+            panic!()
+        };
+        assert_eq!(l.text, "XYZ");
+        assert_eq!(l.part_threads.iter().map(|p| p.thread).collect::<Vec<_>>(), [red]);
+    }
+
     #[test]
     fn right_click_edit_opens_the_monogram_or_the_text() {
         let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
@@ -591,6 +1159,27 @@ mod tests {
         // Nothing to edit for an empty selection.
         st.selection.clear();
         assert!(!st.edit_selection());
+    }
+
+    /// "Anna" is a monogram of "Ann", and the window says so (P32).
+    #[test]
+    fn the_letters_that_do_not_sew_are_said() {
+        use emb_model::MonogramStyle;
+        assert_eq!(left_out_note("A n n", MonogramStyle::Classic), None);
+        assert!(left_out_note("Anna", MonogramStyle::Classic).is_some_and(|n| n.contains('3') && n.ends_with('a')));
+        assert!(left_out_note("Anna", MonogramStyle::Single).is_some_and(|n| n.ends_with("nna")));
+        let mut h = crate::test_util::Harness::empty();
+        h.st.monogram_window.open = true;
+        h.st.monogram_window.initials = "Anna".into();
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut names = Vec::new();
+        for _ in 0..3 {
+            let mut out = ctx.run_ui(Default::default(), |ui| window(ui.ctx(), &mut h.st));
+            out.textures_delta.clear();
+            names = crate::test_util::reader_nodes(&out);
+        }
+        assert!(names.iter().any(|(n, _)| n.starts_with("Up to 3 letters")), "{names:?}");
     }
 
     #[test]

@@ -29,6 +29,17 @@ struct Preview {
     notes: String,
     /// The quality of an embroidery font (ADR 0115).
     quality: Option<emb_letter::quality::Quality>,
+    /// The letters of a special font (P32, ADR 0342) as a design: with their
+    /// threads and their foam.
+    special: Option<(emb_letter::special::Special, emb_model::Design)>,
+}
+
+/// The form to make a special font (P32, ADR 0342).
+#[derive(Debug, Clone)]
+struct SpecialForm {
+    source: FontRef,
+    look: emb_letter::special::Look,
+    name: String,
 }
 
 /// The form to convert a TrueType font.
@@ -39,6 +50,11 @@ struct ConvertForm {
     stitch: LetterStitch,
     /// Route the letters (few trims, ADR 0113). It takes longer.
     route: bool,
+    /// How the columns are found (P32, ADR 0341).
+    finder: emb_letter::stroke::Finder,
+    /// The scripts that the font has besides Latin, and if the new font gets
+    /// them (P32, ADR 0343).
+    scripts: Vec<(emb_letter::scripts::Script, bool)>,
 }
 
 /// The steps of a conversion.
@@ -154,6 +170,7 @@ pub struct FontsWindow {
     /// mode and a width of the preview.
     sewn: Option<(FontRef, bool, u32, Option<Texture>)>,
     form: Option<ConvertForm>,
+    special: Option<SpecialForm>,
     /// A conversion that runs in the background.
     job: Option<Receiver<Result<PathBuf, String>>>,
     /// The progress of the conversion that runs.
@@ -174,6 +191,18 @@ impl FontsWindow {
     pub fn select(&mut self, font: FontRef) {
         self.selected = Some(font);
         self.form = None;
+        self.special = None;
+    }
+
+    /// Shows the form to make a special font from the embroidery font `font`.
+    pub fn open_special(&mut self, font: FontRef) {
+        let look = emb_letter::special::Look::Edge;
+        self.special = Some(SpecialForm {
+            name: format!("{} {}", font.family, tr(look.name())),
+            source: font.clone(),
+            look,
+        });
+        self.selected = Some(font);
     }
 
     /// Shows the form to convert the TrueType font `font` (as the button
@@ -184,6 +213,8 @@ impl FontsWindow {
             source: font.clone(),
             stitch: LetterStitch::Auto,
             route: true,
+            finder: Default::default(),
+            scripts: Vec::new(),
         });
         self.selected = Some(font);
     }
@@ -245,15 +276,22 @@ impl AppState {
             if relayout(self, &mut n) {
                 // The middle of the text stays in its place (ADR 0249).
                 let moved = l.middle().and_then(|m| n.keep_middle(m));
-                changed.push((id, n, moved));
+                let old = self.fonts.get(&l.font);
+                changed.push((id, n, moved, old));
             }
         }
         if changed.is_empty() {
             return 0;
         }
         let count = changed.len();
+        let new = self.fonts.get(font);
         self.doc.edit(tr("Change font"), |d| {
-            for (id, n, moved) in changed {
+            for (id, mut n, moved, old) in changed {
+                // The threads and the foam of the font (P32, ADR 0340).
+                if let Some(new) = &new {
+                    let own = d.object(id).and_then(|o| d.thread(o.thread)).map(|t| t.color);
+                    emb_letter::special::set_up(d, &mut n, own, new.source(), old.as_ref().map(|f| f.source()));
+                }
                 if let Some(o) = d.object_mut(id) {
                     o.kind = ObjectKind::Lettering(Box::new(n));
                     crate::lettering::move_ends(o, moved);
@@ -273,13 +311,34 @@ impl AppState {
             emb_letter::AnyFont::Embroidery(e) => (e.notes.clone(), e.quality, e.fill_letters.map(|f| f.from_mm)),
             emb_letter::AnyFont::TrueType(t) => (t.copyright().unwrap_or_default(), None, None),
         };
+        let range = src.size_range(LetterStitch::Auto);
+        let special = src.special().map(|kind| {
+            // At the smallest height of the font: its edges have the same
+            // width at each height.
+            let height = range.map_or(30.0, |(lo, _)| lo);
+            let text = match kind {
+                emb_letter::special::Special::Monogram => {
+                    let right = char::from_u32(emb_letter::special::RIGHT_FORMS + 2).unwrap_or('C');
+                    format!("aB{right}")
+                }
+                _ => PREVIEW_TEXT.to_string(),
+            };
+            let mut l = Lettering::new(&text, font.clone(), height, Point::new(0.0, 0.0));
+            relayout(self, &mut l);
+            let mut d = emb_model::Design::new("");
+            emb_letter::special::set_up(&mut d, &mut l, None, src, None);
+            let first = d.add_thread("", emb_model::Rgb(0, 0, 0));
+            d.add_object(first, ObjectKind::Lettering(Box::new(l)));
+            (kind, d)
+        });
         Some(Preview {
             font: font.clone(),
             letters,
-            range: src.size_range(LetterStitch::Auto),
+            range,
             fills_from,
             notes,
             quality,
+            special,
         })
     }
 }
@@ -302,6 +361,28 @@ pub(crate) fn part_rings(part: &ObjectKind) -> Vec<Vec<Point>> {
             }
         }
         ObjectKind::Fill { outer, holes, .. } => ring(outer).into_iter().chain(holes.iter().flat_map(ring)).collect(),
+        ObjectKind::Applique { pieces, .. } => pieces
+            .iter()
+            .flat_map(|p| std::iter::once(&p.outer).chain(&p.holes))
+            .flat_map(ring)
+            .collect(),
+        // The lines of an outline font: closed runs that are a stroke, not the
+        // travel of a route.
+        ObjectKind::Running { path, params } if params.border.is_some() || params.repeats >= 3 => {
+            let half = params.border.as_ref().map_or(0.4, |b| b.width_mm / 2.0);
+            let line = path
+                .flatten(0.05)
+                .into_iter()
+                .filter(|p| p.closed && p.points.len() >= 3);
+            line.flat_map(|p| {
+                let area = [emb_geom::region::Region::new(p.points, Vec::new())];
+                let side = |by| emb_geom::region::offset(&area, by, emb_geom::region::Join::Miter);
+                [side(half), side(-half)]
+            })
+            .flatten()
+            .map(|r| r.outer)
+            .collect()
+        }
         _ => Vec::new(),
     }
 }
@@ -319,16 +400,28 @@ impl std::fmt::Debug for Texture {
 /// The letters `letters` sewn in `thread` on `fabric`, with the surface of
 /// the 3D look (ADR 0130), at most `w` × `h` pixels.
 fn sewn_letters(
-    letters: &[Letter],
+    p: &Preview,
     thread: emb_model::Rgb,
     fabric: emb_model::Rgb,
     w: f64,
     h: f64,
 ) -> Option<emb_render::raster::Picture> {
-    let mut d = emb_model::Design::new("");
-    let t = d.add_thread("", thread);
-    for part in letters.iter().flat_map(|l| l.parts.iter()) {
-        d.add_object(t, part.clone());
+    let mut d = match &p.special {
+        Some((_, d)) => d.clone(),
+        None => emb_model::Design::new(""),
+    };
+    match d.objects().first().map(|o| o.thread) {
+        Some(first) => {
+            if let Some(t) = d.threads.iter_mut().find(|t| t.id == first) {
+                t.color = thread;
+            }
+        }
+        None => {
+            let t = d.add_thread("", thread);
+            for part in p.letters.iter().flat_map(|l| l.parts.iter()) {
+                d.add_object(t, part.clone());
+            }
+        }
     }
     let plan = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default());
     if plan.stitches.stitch_count() == 0 {
@@ -690,6 +783,9 @@ fn details(ui: &mut egui::Ui, st: &mut AppState) {
             "Fill font: the letters sew as fills. For large text and for heavy letters.",
         ));
     }
+    if let Some((kind, _)) = &p.special {
+        ui.add(egui::Label::new(special_text(*kind)).wrap());
+    }
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 90.0), egui::Sense::hover());
     let back = ui.visuals().extreme_bg_color;
     ui.painter().rect_filled(rect, 4.0, back);
@@ -709,7 +805,7 @@ fn details(ui: &mut egui::Ui, st: &mut AppState) {
             f64::from(rect.height() - 12.0) * ppp,
         );
         let rgb = |c: Color32| emb_model::Rgb(c.r(), c.g(), c.b());
-        let texture = sewn_letters(&p.letters, rgb(text), rgb(back), w, h).map(|pic| {
+        let texture = sewn_letters(&p, rgb(text), rgb(back), w, h).map(|pic| {
             let image = egui::ColorImage::from_rgba_unmultiplied([pic.width as usize, pic.height as usize], &pic.rgba);
             Texture(crate::resources::load_texture(
                 ui.ctx(),
@@ -751,7 +847,7 @@ fn details(ui: &mut egui::Ui, st: &mut AppState) {
     }
     match &p.quality {
         Some(q) => quality_ui(ui, q, fill),
-        None if sel.kind == FontKind::Embroidery => {
+        None if sel.kind == FontKind::Embroidery && p.special.is_none() => {
             ui.weak(tr(
                 "No quality score: this version of the program did not convert the font.",
             ));
@@ -792,7 +888,116 @@ fn details(ui: &mut egui::Ui, st: &mut AppState) {
     }
     if sel.kind == FontKind::TrueType {
         convert_ui(ui, st, &sel);
+    } else if p.special.is_none() {
+        special_ui(ui, st, &sel);
     }
+}
+
+/// What a special font is for (P32, ADR 0342).
+fn special_text(kind: emb_letter::special::Special) -> &'static str {
+    use emb_letter::special::Special;
+    match kind {
+        Special::Outline => tr("Outline font: the letters are lines along their edge."),
+        Special::TwoColor => {
+            tr("Two-color font: lettering in it has a second thread, Letter color 1 in the properties.")
+        }
+        Special::Foam => tr("Foam font: wide columns for a sheet of foam. Lettering in it has the setting for foam."),
+        Special::Applique => tr(
+            "Appliqué font: the letters are fabric with a satin cover. The machine stops to put and to cut the fabric.",
+        ),
+        Special::Monogram => {
+            tr("Monogram font: three letters make a circle or a diamond. Use it in the Monogram window.")
+        }
+    }
+}
+
+/// The form to make a special font from the embroidery font `sel` (P32, ADR
+/// 0342).
+fn special_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
+    use emb_letter::special::Look;
+    if st.fonts_window.job.is_some() {
+        ui.horizontal(|ui| {
+            ui.spinner();
+            ui.label(tr("Making the letters…"));
+        });
+        return;
+    }
+    let Some(form) = st.fonts_window.special.as_mut().filter(|f| f.source.same(sel)) else {
+        if ui
+            .button(tr("Make a Special Font…"))
+            .on_hover_text(tr(
+                "Make a font with an outline, two colors, foam, appliqué or the forms of a monogram from the letters of this font.",
+            ))
+            .clicked()
+        {
+            st.fonts_window.open_special(sel.clone());
+        }
+        return;
+    };
+    ui.strong(tr("Make a special font"));
+    ui.horizontal(|ui| {
+        ui.label(tr("Look"));
+        let before = form.look;
+        egui::ComboBox::from_id_salt("special_look")
+            .selected_text(tr(form.look.name()))
+            .show_ui(ui, |ui| {
+                for l in Look::ALL {
+                    ui.selectable_value(&mut form.look, l, tr(l.name()));
+                }
+            });
+        // The name goes with the look until the user writes one.
+        if form.look != before && form.name == format!("{} {}", sel.family, tr(before.name())) {
+            form.name = format!("{} {}", sel.family, tr(form.look.name()));
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.label(tr("Name"));
+        ui.text_edit_singleline(&mut form.name);
+    });
+    let form = form.clone();
+    let name = form.name.trim().to_string();
+    let taken = st
+        .fonts
+        .entries
+        .iter()
+        .any(|e| e.font.kind == FontKind::Embroidery && e.font.family.trim().eq_ignore_ascii_case(&name));
+    if taken {
+        ui.colored_label(ui.visuals().warn_fg_color, tr("There is a font with this name."));
+    }
+    let Some(dir) = crate::lettering::user_fonts_dir() else {
+        ui.weak(tr("There is no folder for user fonts."));
+        return;
+    };
+    ui.horizontal(|ui| {
+        if crate::kit::main_button(ui, !name.is_empty() && !taken, tr("Make the Font")).clicked() {
+            start_special(st, &form, dir);
+        }
+        if crate::kit::button(ui, tr("Cancel")).clicked() {
+            st.fonts_window.special = None;
+        }
+    });
+}
+
+/// Makes the special font of `form` in the folder `dir`, in a thread.
+fn start_special(st: &mut AppState, form: &SpecialForm, dir: PathBuf) {
+    let Some(emb_letter::AnyFont::Embroidery(font)) = st.fonts.get(&form.source) else {
+        st.message = tr("The font cannot be read.").into();
+        return;
+    };
+    let (tx, rx) = channel();
+    st.fonts_window.job = Some(rx);
+    st.fonts_window.special = None;
+    let (look, name) = (form.look, form.name.trim().to_string());
+    std::thread::spawn(move || {
+        let run = || -> Result<PathBuf, String> {
+            let f = emb_letter::special::make(&font, look, &name)?;
+            std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            let path = font_file(&dir, &f.family, &f.style);
+            f.save(&path)?;
+            Ok(path)
+        };
+        tx.send(run()).ok();
+    });
 }
 
 fn convert_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
@@ -824,7 +1029,16 @@ fn convert_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
             .on_hover_text(tr("Make an embroidery font from this font, with a size range."))
             .clicked()
         {
+            let source = st.fonts.get(sel);
             st.fonts_window.open_convert(sel.clone());
+            if let (Some(f), Some(any)) = (st.fonts_window.form.as_mut(), source) {
+                let src = any.source();
+                f.scripts = emb_letter::scripts::Script::ALL
+                    .into_iter()
+                    .filter(|s| s.letters().iter().all(|c| src.letter(*c).is_some()))
+                    .map(|s| (s, false))
+                    .collect();
+            }
         }
         return;
     };
@@ -855,6 +1069,19 @@ fn convert_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
          a minute or more on a slow one.",
     ))
     .on_disabled_hover_text(tr("A fill letter is one fill: it needs no sew order."));
+    if !form.scripts.is_empty() {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(tr("Also the letters of"));
+            for (s, on) in &mut form.scripts {
+                ui.checkbox(on, tr(s.name())).on_hover_text(tr(
+                    "A test: people who read this script have not checked its letters yet. Look at the test sheet before you sew.",
+                ));
+            }
+        });
+    }
+    if form.stitch != LetterStitch::Fill {
+        strokes_ui(ui, &mut form.finder);
+    }
     ui.add(
         egui::Label::new(
             egui::RichText::new(tr(
@@ -879,6 +1106,49 @@ fn convert_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
             st.fonts_window.form = None;
         }
     });
+}
+
+/// The settings for the columns of a conversion (P32, ADR 0341), folded: the
+/// standard settings are right for most fonts.
+fn strokes_ui(ui: &mut egui::Ui, f: &mut emb_letter::stroke::Finder) {
+    use emb_letter::stroke::Finder;
+    crate::kit::folded(ui, tr("Strokes"))
+        .id_salt("convert_strokes")
+        .show(ui, |ui| {
+            ui.checkbox(&mut f.plain_serifs, tr("Serifs without columns")).on_hover_text(tr(
+                "Small serifs are a part of the end of their stroke. Off: a serif gets a column of its own where the letter has room for one.",
+            ));
+            ui.horizontal(|ui| {
+                crate::kit::field(ui, tr("Break angle")).on_hover_text(tr(
+                    "A stroke becomes two columns where it turns more than this angle. A small angle gives more columns, a large angle gives columns that go round the corner.",
+                ));
+                ui.add(
+                    crate::workspace::drag(&mut f.break_deg)
+                        .range(Finder::BREAK_DEG)
+                        .speed(1.0)
+                        .suffix("°"),
+                );
+            });
+            ui.checkbox(&mut f.mitre, tr("Mitre corners")).on_hover_text(tr(
+                "Two columns that break at a corner end on the line that halves the corner. Off: one column ends on the side of the other one.",
+            ));
+            ui.horizontal(|ui| {
+                crate::kit::field(ui, tr("Overlap")).on_hover_text(tr(
+                    "How far a column goes into another one where they meet, as a part of its width. More overlap closes gaps that pull opens.",
+                ));
+                let mut percent = f.overlap * 100.0;
+                let range = Finder::OVERLAP.start() * 100.0..=Finder::OVERLAP.end() * 100.0;
+                if ui
+                    .add(crate::workspace::drag(&mut percent).range(range).speed(0.5).suffix(" %"))
+                    .changed()
+                {
+                    f.overlap = percent / 100.0;
+                }
+            });
+            if *f != Finder::default() && ui.small_button(tr("Standard settings")).clicked() {
+                *f = Finder::default();
+            }
+        });
 }
 
 /// Converts the font of Ink/Stitch in `folder` into the folder of user
@@ -925,6 +1195,7 @@ fn start_convert(st: &mut AppState, form: ConvertForm, dir: PathBuf) {
         st.message = tr("The font cannot be read.").into();
         return;
     };
+    let font = font.with_finder(form.finder);
     let (tx, rx) = channel();
     st.fonts_window.job = Some(rx);
     st.fonts_window.form = None;
@@ -934,14 +1205,9 @@ fn start_convert(st: &mut AppState, form: ConvertForm, dir: PathBuf) {
         let run = || -> Result<PathBuf, String> {
             std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
             let name = form.name.trim();
-            let f = convert_font(
-                &font,
-                name,
-                form.stitch,
-                form.route,
-                &emb_letter::embfont::default_chars(),
-                &progress,
-            )?;
+            let mut chars = emb_letter::embfont::default_chars();
+            chars.extend(form.scripts.iter().filter(|(_, on)| *on).flat_map(|(s, _)| s.chars()));
+            let f = convert_font(&font, name, form.stitch, form.route, &chars, &progress)?;
             let path = font_file(&dir, &f.family, &f.style);
             f.save(&path)?;
             Ok(path)
@@ -1112,6 +1378,319 @@ mod tests {
                 .iter()
                 .all(|f| families.iter().any(|x| x == f))
         );
+    }
+
+    /// The packages of P32: the special fonts (ADR 0342) and the fonts with
+    /// Greek and Cyrillic letters (ADR 0343). Each reads, has its license text
+    /// and what its kind needs.
+    #[test]
+    fn the_packages_of_special_fonts() {
+        use emb_letter::LetterSource;
+        use emb_letter::special::{RIGHT_FORMS, Special};
+        let mut kinds = Vec::new();
+        for (name, count) in [
+            ("outline", 9),
+            ("foam", 4),
+            ("monogram", 2),
+            ("greek-cyrillic", 2),
+            ("hebrew", 2),
+        ] {
+            let path = format!("../../data/font-packages/shokujodx-fonts-{name}.zip");
+            let files = crate::share::unzip(&std::fs::read(&path).unwrap()).unwrap();
+            let fonts: Vec<_> = files.iter().filter(|(n, _)| n.ends_with(".embfont")).collect();
+            assert_eq!(fonts.len(), count, "{name}");
+            for (file, bytes) in fonts {
+                let stem = file
+                    .strip_prefix("fonts/")
+                    .and_then(|f| f.strip_suffix(".embfont"))
+                    .unwrap();
+                let f = emb_letter::EmbFont::from_json(&String::from_utf8_lossy(bytes)).unwrap();
+                assert_eq!((file_name(&f.family).as_str(), f.style.as_str()), (stem, ""), "{file}");
+                assert!(
+                    files.iter().any(|(n, _)| *n == format!("fonts/{stem}-OFL.txt")),
+                    "{file}"
+                );
+                assert!(f.notes.contains("Converted from"), "{file}");
+                assert!(emb_letter::bundled::embroidery(&f.family).is_none(), "{file}");
+                match f.special() {
+                    None => {
+                        let script = match name {
+                            "greek-cyrillic" => vec!['Ж'],
+                            "hebrew" => emb_letter::scripts::Script::Hebrew.chars(),
+                            _ => panic!("{file}"),
+                        };
+                        assert!(script.iter().all(|c| f.letter(*c).is_some()), "{file}");
+                        assert!(f.letter('A').is_some() && f.letter('7').is_some(), "{file}");
+                        assert!(f.notes.contains("are a test"), "{file}");
+                    }
+                    Some(Special::Monogram) => {
+                        for c in ('A'..='Z').chain('a'..='z') {
+                            assert!(f.letter(c).is_some(), "{file}: {c}");
+                        }
+                        assert!((0..26).all(|i| f.letters.contains_key(&char::from_u32(RIGHT_FORMS + i).unwrap())));
+                    }
+                    Some(kind) => {
+                        assert!(f.letters.len() > 150, "{file}");
+                        assert_eq!(f.colors().len(), usize::from(kind == Special::TwoColor), "{file}");
+                    }
+                }
+                kinds.push(f.special());
+            }
+        }
+        for k in [
+            Special::Outline,
+            Special::TwoColor,
+            Special::Foam,
+            Special::Applique,
+            Special::Monogram,
+        ] {
+            assert!(kinds.contains(&Some(k)), "{k:?}");
+        }
+    }
+
+    /// The letters of the special fonts at their smallest height (the review
+    /// of P32): the letters with an edge have no holes where strokes meet; an
+    /// accent of an appliqué font is no fabric, because its cover would cross
+    /// itself; a shadow has not many more trims than its letter; a sheet of a
+    /// font shows all its letters.
+    #[test]
+    fn the_letters_of_the_special_fonts_sew_well() {
+        use emb_letter::{EmbFont, LetterSource, relayout, sheet, special};
+        use emb_model::{Design, Lettering, ObjectKind, StitchKind};
+        let mut fonts: Vec<EmbFont> = Vec::new();
+        for name in ["outline", "foam", "monogram", "greek-cyrillic", "hebrew"] {
+            let path = format!("../../data/font-packages/shokujodx-fonts-{name}.zip");
+            for (_, b) in (crate::share::unzip(&std::fs::read(path).unwrap()).unwrap().iter())
+                .filter(|(n, _)| n.ends_with(".embfont"))
+            {
+                fonts.push(EmbFont::from_json(&String::from_utf8_lossy(b)).unwrap());
+            }
+        }
+        let get = |name: &str| fonts.iter().find(|f| f.family == name).unwrap();
+        for name in ["Slab Two Color", "Block Two Color", "Varsity Two Color"] {
+            let f = get(name);
+            for c in ['W', 'X', 'V', 'A', 'M', 'ø'] {
+                let l = &f.letters[&c];
+                let body = |p: &(usize, &ObjectKind)| l.tuning.get(p.0).is_none_or(|t| t.color == 0);
+                let mut parts = l.parts.iter().enumerate().filter(body).peekable();
+                assert!(parts.peek().is_some(), "{name}: {c}");
+                assert!(parts.all(|(_, p)| matches!(p, ObjectKind::Fill { .. })), "{name}: {c}");
+            }
+        }
+        for name in ["Block Applique", "Slab Applique"] {
+            let f = get(name);
+            let fabric = |c: char| -> usize {
+                let pieces = |p: &ObjectKind| match p {
+                    ObjectKind::Applique { pieces, .. } => pieces.len(),
+                    _ => 0,
+                };
+                f.letters[&c].parts.iter().map(pieces).sum()
+            };
+            for c in "ÀÁÂÃÅÈÉÑÒÓÕÙÚÝ".chars() {
+                assert_eq!(fabric(c), 1, "{name}: {c}: the letter and not its accent");
+                assert!(f.letters[&c].parts.len() > 1, "{name}: {c}: the accent sews");
+            }
+            assert_eq!(fabric('i'), 2, "{name}");
+        }
+        let trims = |f: &EmbFont| {
+            let mut d = Design::new("t");
+            let t = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+            let mut l = Lettering::new("HAMBURG", f.font_ref(), 20.0, Point::ZERO);
+            relayout(&mut l, f);
+            special::set_up(&mut d, &mut l, None, f, None);
+            d.add_object(t, ObjectKind::Lettering(Box::new(l)));
+            let plan = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default());
+            plan.stitches
+                .records
+                .iter()
+                .filter(|r| r.kind == StitchKind::Trim)
+                .count()
+        };
+        for name in ["Poster Shadow", "Retro Shadow", "Varsity Shadow"] {
+            let n = trims(get(name));
+            assert!(n <= 18, "{name}: {n} trims");
+        }
+        // Heights at which the inside of a satin outline stays open.
+        assert!(get("Slab Outline").min_height_mm >= 28.0);
+        let missing = |f: &EmbFont| -> String {
+            let all = sheet::characters_of(&sheet::Characters::All, &f.characters());
+            f.characters().into_iter().filter(|c| !all.contains(c)).collect()
+        };
+        for f in &fonts {
+            assert_eq!(missing(f), "", "{}", f.family);
+        }
+        let spec = sheet::Spec {
+            name: "",
+            sizes: &[20.0],
+            characters: &sheet::Characters::All,
+            width_mm: 300.0,
+        };
+        for (name, c) in [
+            ("Block Sans International", 'Ж'),
+            ("Block Sans International", 'Ω'),
+            ("Hebrew Sans", 'א'),
+            ("Round Monogram", '\u{E102}'),
+        ] {
+            let s = sheet::sheet(get(name), None, &spec);
+            let has = |k: &ObjectKind| matches!(k, ObjectKind::Lettering(l) if l.text.contains(c));
+            assert!(s.objects.iter().any(has), "{name}: {c}");
+        }
+    }
+
+    /// The families that the kiosk shows for the packages are those of the
+    /// packages (P32, ADR 0347).
+    #[test]
+    fn the_list_of_the_packages_is_right() {
+        let mut names: Vec<String> = Vec::new();
+        for e in std::fs::read_dir("../../data/font-packages").unwrap().flatten() {
+            let files = crate::share::unzip(&std::fs::read(e.path()).unwrap()).unwrap();
+            for (file, bytes) in files.iter().filter(|(n, _)| n.ends_with(".embfont")) {
+                // The family is at the start of the file.
+                let head = String::from_utf8_lossy(&bytes[..200.min(bytes.len())]).into_owned();
+                let family = head.split("\"family\":").nth(1).and_then(|t| t.split('"').nth(1));
+                names.push(family.unwrap_or_else(|| panic!("{file}")).to_string());
+            }
+        }
+        names.sort();
+        assert_eq!(names, emb_letter::bundled::PACKAGED);
+    }
+
+    /// The Hebrew fonts (P32, ADR 0343): text from right to left with digits
+    /// and Latin words in it, on a line and on an arc, as a monogram and in a
+    /// list of names; and the vowel points, which they do not have, are said.
+    #[test]
+    fn hebrew_text_goes_from_right_to_left() {
+        use emb_letter::monogram::build;
+        use emb_letter::{AnyFont, EmbFont, LetterSource, relayout};
+        use emb_model::{Lettering, MonogramSpec, MonogramStyle, ObjectKind};
+        let bytes = std::fs::read("../../data/font-packages/shokujodx-fonts-hebrew.zip").unwrap();
+        let files = crate::share::unzip(&bytes).unwrap();
+        let fonts: Vec<EmbFont> = (files.iter().filter(|(n, _)| n.ends_with(".embfont")))
+            .map(|(_, b)| EmbFont::from_json(&String::from_utf8_lossy(b)).unwrap())
+            .collect();
+        for f in fonts {
+            let at = |l: &Lettering, i: usize| {
+                let x = l.letters.iter().find(|x| x.index == i).unwrap();
+                x.frame.apply(x.center)
+            };
+            let text = "שלום 2026 ABC";
+            let mut l = Lettering::new(text, f.font_ref(), 20.0, Point::ZERO);
+            relayout(&mut l, &f);
+            assert_eq!(l.missing_warning(), None);
+            let x = |i: usize| at(&l, i).x;
+            assert!(x(0) > x(1) && x(1) > x(2) && x(2) > x(3), "the word");
+            assert!(x(3) > x(8) && x(8) > x(7) && x(7) > x(6) && x(6) > x(5), "the number");
+            assert!(x(5) > x(12) && x(12) > x(11) && x(11) > x(10), "the Latin word");
+            // It sews in the order of reading: the first letter first.
+            let mut d = emb_model::Design::new("Hebrew");
+            let t = d.add_thread("Navy", emb_model::Rgb(20, 30, 90));
+            let id = d.add_object(t, ObjectKind::Lettering(Box::new(l.clone())));
+            let plan = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default());
+            let stitches: Vec<f64> = (plan.stitches.records.iter())
+                .filter(|r| r.kind == emb_model::StitchKind::Stitch)
+                .map(|r| r.pos.x)
+                .collect();
+            let near = |v: f64, i: usize| {
+                (0..13)
+                    .filter(|k| ![4, 9].contains(k))
+                    .all(|k| (v - x(i)).abs() <= (v - x(k)).abs())
+            };
+            let (first, last) = (stitches[0], stitches[stitches.len() - 1]);
+            assert!(near(first, 0), "{}: starts at {first}", f.family);
+            assert!(near(last, 12), "{}: ends at {last}", f.family);
+            // On an arc: the same order round it, with no letter upside down.
+            let mut arc = l.clone();
+            crate::lettering::set_baseline(&mut arc, crate::lettering::BaselineKind::ArcOver);
+            relayout(&mut arc, &f);
+            assert_eq!(arc.letters.len(), l.letters.len());
+            assert!(at(&arc, 0).x > at(&arc, 3).x && at(&arc, 3).x > at(&arc, 5).x && at(&arc, 5).x < at(&arc, 8).x);
+            // A monogram: the first initial at the right, the middle one large.
+            let mut spec = MonogramSpec::new(f.font_ref());
+            spec.style = MonogramStyle::Classic;
+            let m = build("אבג", &spec, &f, Point::ZERO).unwrap().letters;
+            assert!(at(&m, 0).x > at(&m, 1).x && at(&m, 1).x > at(&m, 2).x);
+            let high = |i: usize| {
+                let x = m.letters.iter().find(|x| x.index == i).unwrap();
+                x.parts
+                    .iter()
+                    .filter_map(|p| p.control_bbox())
+                    .reduce(emb_geom::BBox::union)
+                    .unwrap()
+                    .height()
+            };
+            assert!(high(1) > 1.3 * high(0) && high(1) > 1.3 * high(2));
+            // The names of a list.
+            let tn = emb_model::TeamNames {
+                columns: vec![emb_model::TeamColumn {
+                    object: id,
+                    max_width_mm: Some(40.0),
+                    ..emb_model::TeamColumn::for_file("שם")
+                }],
+                rows: vec![emb_model::TeamRow {
+                    values: vec!["נועה 7".into()],
+                    quantity: 1,
+                }],
+            };
+            let mut tn = tn;
+            tn.columns[0].file_only = false;
+            let of = AnyFont::Embroidery(std::sync::Arc::new(f.clone()));
+            let row = emb_letter::teamnames::row_design(&d, &tn, &tn.rows[0], &mut |_| Some(of.clone())).unwrap();
+            let ObjectKind::Lettering(n) = &row.objects()[0].kind else {
+                panic!()
+            };
+            assert_eq!(n.text, "נועה 7");
+            assert!(at(n, 0).x > at(n, 3).x && at(n, 3).x > at(n, 5).x);
+            // No vowel points: the program says so, and the letters stay.
+            let mut p = Lettering::new("שָׁלוֹם", f.font_ref(), 20.0, Point::ZERO);
+            relayout(&mut p, &f);
+            assert_eq!(p.letters.len(), 4);
+            assert_eq!(p.missing_characters().len(), 3);
+        }
+    }
+
+    /// Make a Special Font writes a font file of its own, and lettering in it
+    /// gets the second thread.
+    #[test]
+    fn a_special_font_is_made_and_used() {
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        let dir = std::env::temp_dir().join(format!("emb-special-font-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let block = FontRef::embroidery("Varsity", "");
+        st.fonts_window.open_special(block);
+        let form = st.fonts_window.special.clone().unwrap();
+        assert_eq!(form.name, "Varsity Two colors, with an edge");
+        start_special(&mut st, &form, dir.clone());
+        let path = st.fonts_window.job.take().unwrap().recv().unwrap().unwrap();
+        let r = st.fonts.add_user_font(&path).unwrap();
+        let p = st.preview_of(&r).unwrap();
+        assert_eq!(
+            p.special.as_ref().map(|(k, _)| *k),
+            Some(emb_letter::special::Special::TwoColor)
+        );
+        let pic = sewn_letters(&p, emb_model::Rgb(0, 0, 0), emb_model::Rgb(255, 255, 255), 300.0, 80.0);
+        assert!(
+            pic.is_some_and(|p| p.rgba.chunks(4).any(|c| c[0] > c[2].saturating_add(60))),
+            "the second thread shows"
+        );
+        st.add_lettering(LetteringDialog::new(
+            Point::new(0.0, 0.0),
+            "AB",
+            FontRef::embroidery("Block Sans", ""),
+            45.0,
+        ));
+        let threads = st.doc.design().threads.len();
+        assert_eq!(st.use_font_for_selection(&r), 1);
+        assert_eq!(st.doc.design().threads.len(), threads + 1);
+        // The test sheet has both threads of the font too.
+        st.font_sheet_window.font = r.clone();
+        st.make_font_sheet().unwrap();
+        let d = st.doc.design();
+        let two = d.objects().iter().any(|o| match &o.kind {
+            emb_model::ObjectKind::Lettering(l) => l.font.same(&r) && l.named_threads().any(|t| t != o.thread),
+            _ => false,
+        });
+        assert!(two, "a sheet in one thread");
+        std::fs::remove_dir_all(dir).ok();
     }
 
     /// A font package goes into the fonts of the user with Import Package

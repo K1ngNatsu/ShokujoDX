@@ -68,6 +68,7 @@ mod join;
 mod kerning;
 mod keyboard;
 mod kiosk;
+mod kiosk_lock;
 mod kit;
 mod lesson;
 mod letter_control;
@@ -156,6 +157,7 @@ mod stock;
 mod styles;
 mod tabs;
 mod teamnames;
+mod teams;
 mod test_swatches;
 #[cfg(test)]
 mod test_util;
@@ -259,7 +261,9 @@ fn main() -> eframe::Result {
     }
     // One program (P22 Milestone 8, ADR 0175): a file for a program that
     // runs goes to it, and this process stops before it opens a window.
+    // Not from a locked kiosk: the new program shows the kiosk too (ADR 0347).
     if settings.one_program
+        && !kiosk_lock::held()
         && let Some(file) = one_program::file_of_args(&args)
         && let Some(root) = backup::backups_dir()
         && one_program::hand_over(&root, &file, backup::unix_now())

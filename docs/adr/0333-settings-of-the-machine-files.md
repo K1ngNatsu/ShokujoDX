@@ -72,7 +72,8 @@ needle, or a longer shortest stitch.
     format gets a trim before each jump.
 12. **Each way out gives the notes**: Export, Output Design, a part, Batch,
     Output Hoopings, Send to USB (the design and the library), the email, Team
-    Names, `emb-cli` and the server for agents.
+    Names, the orders of the kiosk (a locked kiosk shows them when it is open
+    again, ADR 0347), `emb-cli` and the server for agents.
 
 ## Older versions
 

@@ -4,7 +4,7 @@
 //! user cuts them on their frame lines and joins them at the marks.
 
 use emb_geom::{BBox, Point, Transform, text};
-use emb_model::{Design, ObjectKind, Rgb};
+use emb_model::{Design, Rgb};
 
 use crate::page::{Op, Page, Paper, cut, text_width_mm};
 use crate::template::{clip, edges, scale_line};
@@ -57,7 +57,7 @@ pub fn pieces(design: &Design) -> Vec<PatternPiece> {
     let to_out = design.output_transform();
     let mut out: Vec<PatternPiece> = Vec::new();
     for o in design.objects() {
-        let ObjectKind::Applique { pieces, params } = &o.kind else {
+        let Some((pieces, params)) = o.kind.applique_pieces() else {
             continue;
         };
         let name = o.name.clone().unwrap_or_else(|| text::tr("Appliqué").to_string());
@@ -350,7 +350,7 @@ fn outline(p: &mut Page, rings: &[Vec<Point>], on_page: Point, tile: Option<&BBo
 #[cfg(test)]
 mod tests {
     use emb_geom::Path;
-    use emb_model::{AppliqueParams, AppliquePiece};
+    use emb_model::{AppliqueParams, AppliquePiece, ObjectKind};
 
     use super::*;
 

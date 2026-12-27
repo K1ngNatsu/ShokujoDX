@@ -327,6 +327,9 @@ pub struct AppState {
     pub start: crate::start::StartState,
     /// The lettering kiosk shows in place of the normal window.
     pub kiosk: Option<crate::kiosk::Kiosk>,
+    /// The settings of the kiosk and their file (`None`: not kept, the tests).
+    pub kiosk_config: crate::kiosk_lock::KioskConfig,
+    pub kiosk_file: Option<std::path::PathBuf>,
     /// The backdrop picture that another program edits.
     pub outside_edit: Option<crate::share::OutsideEdit>,
     /// The files of the tabs that another program saves (ADR 0176).
@@ -913,6 +916,15 @@ impl EmbApp {
             args.drain(i..i + 2);
         }
         args.retain(|a| a != crate::one_program::NEW_WINDOW);
+        state.kiosk_file = crate::kiosk_lock::config_file();
+        if let Some(p) = &state.kiosk_file {
+            state.kiosk_config = crate::kiosk_lock::KioskConfig::load(p);
+        }
+        // A locked kiosk comes back, whatever the program starts with (ADR
+        // 0347).
+        if state.kiosk_config.holds() {
+            args = vec!["--kiosk".into()];
+        }
         // The tabs of the last quit come back (ADR 0175), not in a kiosk.
         if state.settings.restore_tabs && args.first().is_none_or(|a| a != "--kiosk") && state.restore_tabs() > 0 {
             state.show_start = false;
@@ -1149,6 +1161,8 @@ impl AppState {
             focus_start: false,
             start: Default::default(),
             kiosk: None,
+            kiosk_config: Default::default(),
+            kiosk_file: None,
             outside_edit: None,
             file_watch: Default::default(),
             assets_window: Default::default(),
@@ -2221,7 +2235,13 @@ impl EmbApp {
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         };
         // Closing the window with unsaved changes asks first.
-        if ctx.input(|i| i.viewport().close_requested()) && !st.close_now {
+        // A locked kiosk asks for its password.
+        if st.kiosk_locked() && ctx.input(|i| i.viewport().close_requested()) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            if let Some(k) = &mut st.kiosk {
+                k.ask.get_or_insert_default().hidden = false;
+            }
+        } else if ctx.input(|i| i.viewport().close_requested()) && !st.close_now {
             st.request(Pending::Quit);
             if !st.close_now {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
@@ -2231,7 +2251,7 @@ impl EmbApp {
         st.backups_tick(std::time::Instant::now());
         // A file from another process (one program, ADR 0175): it opens in
         // a tab, and the window comes to the front.
-        if !st.close_now && st.read_inbox(std::time::Instant::now()) {
+        if !st.close_now && !st.kiosk_locked() && st.read_inbox(std::time::Instant::now()) {
             show(ctx);
         }
         st.poll_jobs();
@@ -2239,6 +2259,26 @@ impl EmbApp {
             st.write_settings();
         }
         ctx.request_repaint_after(crate::one_program::POLL);
+    }
+
+    /// One frame of the locked kiosk: only its screen. No key, no file that
+    /// drops on the window and no other window works (ADR 0347).
+    fn draw_locked_kiosk(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let st = &mut self.state;
+        let language = st.lang_override.as_deref().unwrap_or(&st.settings.language);
+        crate::workspace::apply_theme_in(&ctx, &st.settings, language);
+        ctx.options_mut(|o| o.zoom_with_keyboard = false);
+        let title = st.window_title();
+        if title != self.last_title {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
+            self.last_title = title;
+        }
+        egui::CentralPanel::default().show(ui, |ui| crate::kiosk::screen(ui, st));
+        st.fonts.poll();
+        if st.poll_jobs() | st.poll_routes() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(150));
+        }
     }
 
     /// One frame of the program: the keys, the panels and all windows. The
@@ -2270,6 +2310,10 @@ impl EmbApp {
         let pass = ctx.cumulative_pass_nr();
         if ctx.input(|i| self.state.touches.note(pass, &i.events, i.time)) {
             self.state.touch_seen = true;
+        }
+        if self.state.kiosk_locked() {
+            self.draw_locked_kiosk(ui);
+            return;
         }
         self.state.poll_fabric_fill(&ctx);
         self.state.show_refused_change();
@@ -2320,7 +2364,7 @@ impl EmbApp {
         self.state.handle_shortcuts(&ctx);
         // Files dragged onto the window open as on the command line.
         for f in ctx.input(|i| i.raw.dropped_files.clone()) {
-            self.state.open_any(f.path());
+            self.state.open_from_outside(f.path());
         }
         crate::color_pick::publish(&ctx, &self.state);
         crate::backup::recovery_window(&ctx, &mut self.state);

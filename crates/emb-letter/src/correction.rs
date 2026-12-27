@@ -246,6 +246,7 @@ impl LetterCorrection {
             parts,
             tuning,
             fill_parts: letter.map(|l| l.fill_parts.clone()).unwrap_or_default(),
+            sizes: letter.map(|l| l.sizes.clone()).unwrap_or_default(),
         })
     }
 }

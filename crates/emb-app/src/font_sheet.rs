@@ -231,6 +231,10 @@ impl AppState {
         let (letters, b) = (made.letters(), made.bbox());
         let name = self.font_sheet_window.font.label();
         let mut d = made.into_design(&fill("{} test sheet", &[&name]));
+        // The threads of the colors of the font, and its foam (P32).
+        if let Some(font) = self.fonts.get(&self.font_sheet_window.font) {
+            emb_letter::special::set_up_all(&mut d, font.source());
+        }
         d.machine = self.doc.design().machine.clone();
         d.hoop.selection = self.doc.design().hoop.selection.clone();
         self.start_design(d);

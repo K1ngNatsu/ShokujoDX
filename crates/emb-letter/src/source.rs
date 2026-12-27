@@ -78,6 +78,14 @@ pub trait LetterSource {
     fn tuning(&self, _letter: u32, _stitch: LetterStitch, _scale: f64) -> Vec<PartTuning> {
         Vec::new()
     }
+    /// The threads of the colors of the font (P32, ADR 0340).
+    fn colors(&self) -> &[crate::embfont::FontColor] {
+        &[]
+    }
+    /// The kind of a special font (P32, ADR 0342).
+    fn special(&self) -> Option<crate::special::Special> {
+        None
+    }
     /// All characters that the source has a letter for, in the order of
     /// their codes, with no spaces and no characters without a shape.
     fn characters(&self) -> Vec<char> {

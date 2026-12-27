@@ -1200,7 +1200,8 @@ impl ProductKind {
             ProductKind::Apron => "Apron",
             ProductKind::Beanie => "Beanie",
             ProductKind::Messenger => "Messenger bag",
-            ProductKind::Cap => "Cap",
+            // ("Cap" is also a corner of a line, with another translation.)
+            ProductKind::Cap => "Baseball cap",
             ProductKind::Tote => "Tote bag",
             ProductKind::Towel => "Bath towel",
             ProductKind::Cushion => "Cushion",

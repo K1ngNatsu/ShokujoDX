@@ -97,7 +97,7 @@ Usage:
       <name>_1.vp3, <name>_2.vp3, ... (one for each hooping).
   emb-cli font <font.ttf> <out.embfont> --name <family> [--style <style>]
                [--stitch auto|satin|fill] [--small-text] [--weight <n>]
-               [--sets latin,kana,kanji]
+               [--sets latin,greek,cyrillic,hebrew,kana,kanji]
       Convert a TrueType or OpenType font, or a bitmap font (.bdf, .fon:
       the largest size), to an embroidery font (ADR 0016, 0021).
       --small-text: a font for letters 4 to 6 mm high (satin columns from
@@ -127,11 +127,25 @@ Usage:
       (ADR 0113).
       --weight: the weight of a variable font (700: Bold); --face: the
       face of a font collection.
-      --sets: the characters of the font (latin: the default; kana: the
-      kana and the Japanese punctuation; kanji: the 2,136 jōyō kanji,
+      --sets: the characters of the font (latin: the default; greek,
+      cyrillic and hebrew: the letters of these scripts, as a test, ADR
+      0343; kana: the kana and the Japanese punctuation; kanji: the 2,136 jōyō kanji,
       P20 Milestone 6).
       --tuned: mark the font as a tuned font (the font lists show it
       first).
+      How the columns are found (ADR 0341): --plain-serifs (small serifs
+      get no column of their own), --break-angle <degrees> (a stroke is two
+      columns where it turns more), --no-mitre (no mitre corners),
+      --overlap <part> (how far a column goes into another one, as a part
+      of its width).
+  emb-cli font-merge <a.embfont> <b.embfont> <out.embfont> --name <family>
+                     [--replace-letters]
+      Write a font with the letters of both fonts (ADR 0340). A letter that
+      both have is that of the first font, or with --replace-letters that of
+      the second font. Check that both licenses let you do this.
+  emb-cli font-special <in.embfont> <out.embfont> --look <look> --name <family>
+      Make a special font from an embroidery font (ADR 0342). The looks:
+      outline, satin-outline, edge, shadow, foam, applique, round, diamond.
   emb-cli font-inkstitch <font folder or font.json> <out.embfont>
       Convert a lettering font of Ink/Stitch (a folder with font.json,
       LICENSE and ltr.svg) to an embroidery font (ADR 0136). It prints the
@@ -206,6 +220,7 @@ Usage:
       the trims of words. --face: the face of a font collection (.ttc; 0 is
       the first). --letters: one line for each character and size too.
   emb-cli letter-faults [--proof <pictures.json>] [--judged <judged.json>] [--shapes]
+                        [--sets greek|cyrillic|hebrew [--source <font.ttf>]]
       The letter fault bench (P21): the letters A-Z, a-z and 0-9 of the
       four embroidery fonts with a source font in the program, as the
       embroidery font and as lettering in the source font, sewn at 25 mm
@@ -219,6 +234,8 @@ Usage:
       --shapes: the letters as lettering in the source font and as
       lettering from shapes (P23, ADR 0182): the outlines of the letters in
       one line, as the text of a logo with no font.
+      --sets: the letters of this script in the bundled TrueType fonts that
+      have them, or in the font file of --source (ADR 0343).
   emb-cli shapes-sheet <family> <out.embproj> [--style <style>] [--text <text>] [--sizes <mm>] [--outlines <out.svg>]
       A text (default: Hamburgefonstiv 2026) in a bundled TrueType font,
       at a capital height of 25 mm (the first of --sizes): the lettering of
@@ -387,6 +404,9 @@ fn run(args: &[String]) -> Result<(), String> {
     let mut font_sets: Vec<String> = vec!["latin".to_string()];
     let mut extend_ends = false;
     let mut tuned_font = false;
+    let mut finder = emb_letter::stroke::Finder::default();
+    let mut replace_letters = false;
+    let mut look: Option<String> = None;
     let mut all_letters = false;
     let mut face: u32 = 0;
     let (mut audit_source, mut audit_proof): (Option<PathBuf>, Option<PathBuf>) = (None, None);
@@ -461,6 +481,24 @@ fn run(args: &[String]) -> Result<(), String> {
             "--name" => name = Some(it.next().ok_or("--name needs a font name")?.clone()),
             "--style" => style = it.next().ok_or("--style needs a style name")?.clone(),
             "--small-text" => small_text = true,
+            "--plain-serifs" => finder.plain_serifs = true,
+            "--no-mitre" => finder.mitre = false,
+            "--break-angle" => {
+                finder.break_deg = it
+                    .next()
+                    .and_then(|v| v.parse::<f64>().ok())
+                    .filter(|v| emb_letter::stroke::Finder::BREAK_DEG.contains(v))
+                    .ok_or("--break-angle needs a number of degrees from 30 to 150")?
+            }
+            "--overlap" => {
+                finder.overlap = it
+                    .next()
+                    .and_then(|v| v.parse::<f64>().ok())
+                    .filter(|v| emb_letter::stroke::Finder::OVERLAP.contains(v))
+                    .ok_or("--overlap needs a part of the width from 0 to 0.4")?
+            }
+            "--look" => look = Some(it.next().ok_or("--look needs a look")?.clone()),
+            "--replace-letters" => replace_letters = true,
             "--corrections" => corrections = Some(PathBuf::from(it.next().ok_or("--corrections needs a file")?)),
             "--route" => route_letters = true,
             "--weight" => {
@@ -480,9 +518,11 @@ fn run(args: &[String]) -> Result<(), String> {
                     .collect();
                 if let Some(bad) = font_sets
                     .iter()
-                    .find(|s| !["latin", "kana", "kanji"].contains(&s.as_str()))
+                    .find(|s| !["latin", "kana", "kanji", "greek", "cyrillic", "hebrew"].contains(&s.as_str()))
                 {
-                    return Err(format!("--sets: {bad} is not latin, kana or kanji"));
+                    return Err(format!(
+                        "--sets: {bad} is not latin, greek, cyrillic, hebrew, kana or kanji"
+                    ));
                 }
             }
             "--extend" => extend_ends = true,
@@ -896,6 +936,11 @@ fn run(args: &[String]) -> Result<(), String> {
                 let axes: Vec<(&str, f32)> = font_weight.map(|w| ("wght", w)).into_iter().collect();
                 let font =
                     emb_letter::Font::from_bytes_with(bytes, face, &axes).map_err(|e| format!("{input}: {e}"))?;
+                let font = if finder == Default::default() {
+                    font
+                } else {
+                    font.with_finder(finder)
+                };
                 let mut chars: Vec<char> = Vec::new();
                 for set in &font_sets {
                     chars.extend(match set.as_str() {
@@ -905,6 +950,9 @@ fn run(args: &[String]) -> Result<(), String> {
                             v
                         }
                         "kanji" => emb_letter::japanese::kanji(),
+                        s if let Some(s) = emb_letter::scripts::Script::ALL.into_iter().find(|x| x.word() == s) => {
+                            s.chars()
+                        }
                         _ => emb_letter::embfont::default_chars(),
                     });
                 }
@@ -967,6 +1015,41 @@ fn run(args: &[String]) -> Result<(), String> {
             );
             Ok(())
         }
+        ["font-special", input, output] => {
+            let source = emb_letter::EmbFont::load(Path::new(input))?;
+            let word = look.ok_or("font-special needs --look <look>")?;
+            let look = emb_letter::special::Look::ALL
+                .into_iter()
+                .find(|l| l.word() == word)
+                .ok_or_else(|| {
+                    let words: Vec<&str> = emb_letter::special::Look::ALL.iter().map(|l| l.word()).collect();
+                    format!("--look: {word} is not one of {}", words.join(", "))
+                })?;
+            let name = name.ok_or("font-special needs --name <family>")?;
+            let f = emb_letter::special::make(&source, look, &name)?;
+            f.save(Path::new(output))?;
+            println!(
+                "wrote {output}: {} letters, {:.1}-{:.0} mm",
+                f.letters.len(),
+                f.min_height_mm,
+                f.max_height_mm
+            );
+            Ok(())
+        }
+        ["font-merge", first, second, output] => {
+            let mut f = emb_letter::EmbFont::load(Path::new(first))?;
+            let from = emb_letter::EmbFont::load(Path::new(second))?;
+            let count = f.merge(&from, replace_letters);
+            f.family = name.ok_or("font-merge needs --name <family>")?;
+            f.style = style;
+            f.save(Path::new(output))?;
+            println!(
+                "wrote {output}: {} letters, {count} of {}",
+                f.letters.len(),
+                from.family
+            );
+            Ok(())
+        }
         ["font-inkstitch", input, output] => {
             let c = emb_letter::inkstitch::convert_inkstitch_font(Path::new(input))?;
             for w in &c.warnings {
@@ -1018,7 +1101,8 @@ fn run(args: &[String]) -> Result<(), String> {
                 made.letters(),
                 made.bbox().ok_or("the font has none of these characters")?,
             );
-            let design = made.into_design(&format!("{family} test sheet"));
+            let mut design = made.into_design(&format!("{family} test sheet"));
+            emb_letter::special::set_up_all(&mut design, source.as_ref());
             emb_model::project::save(&design, Path::new(output)).map_err(|e| format!("{output}: {e}"))?;
             println!(
                 "wrote {output}: {letters} letters at {} sizes, {:.0} x {:.0} mm",
@@ -1113,7 +1197,28 @@ fn run(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         ["letter-faults"] => {
-            let fonts = if from_shapes {
+            let script = emb_letter::scripts::Script::ALL
+                .into_iter()
+                .find(|s| font_sets.iter().any(|n| n == s.word()));
+            let fonts = if let Some(script) = script {
+                // The measure of a script (ADR 0343), in the font of --source
+                // or in the fonts of the program.
+                let chars = script.letters();
+                let one = |f: &emb_letter::Font, n: &str| emb_cli::letter_faults::run_font(f, n, &chars);
+                match &audit_source {
+                    Some(p) => {
+                        let bytes = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
+                        let font =
+                            emb_letter::Font::from_bytes(bytes, face).map_err(|e| format!("{}: {e}", p.display()))?;
+                        vec![one(&font, &p.file_stem().unwrap_or_default().to_string_lossy())]
+                    }
+                    None => emb_cli::letter_faults::FONTS
+                        .iter()
+                        .filter_map(|(_, family, style)| Some(one(&emb_letter::bundled::font(family, style)?, family)))
+                        .filter(|f| !f.letters.is_empty())
+                        .collect(),
+                }
+            } else if from_shapes {
                 emb_cli::letter_faults::run_shapes(&emb_cli::letter_faults::chars())
             } else {
                 emb_cli::letter_faults::run()
@@ -1192,7 +1297,16 @@ fn run(args: &[String]) -> Result<(), String> {
             } else {
                 sheet_sizes
             };
-            let chars = emb_letter::sheet::characters(&sheet_chars);
+            // Those of a converted font (the audit says which are not there),
+            // and the other ones of this font.
+            let mut known = emb_letter::embfont::default_chars();
+            known.extend(
+                emb_letter::LetterSource::characters(&f)
+                    .into_iter()
+                    .filter(|c| !known.contains(c))
+                    .collect::<Vec<_>>(),
+            );
+            let chars = emb_letter::sheet::characters_of(&sheet_chars, &known);
             let rows = emb_cli::fontaudit::audit(&f, source.as_ref(), &chars, &sizes);
             print!("{}", emb_cli::fontaudit::table(&f, &rows, &sizes));
             if let Some(source) = &source {

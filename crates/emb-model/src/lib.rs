@@ -53,6 +53,7 @@ pub mod letter_colors;
 pub mod letter_layout;
 pub mod lettering;
 pub mod link;
+mod loose;
 pub mod machine;
 pub mod mitre;
 pub mod monogram;
@@ -122,10 +123,11 @@ pub use lettering::{
     LetterStitch, Lettering, PartTuning, SHAPE_CHAR, ShapeLetter, ShapeLetters, TextDirection, Underline,
 };
 pub use link::{LinkOp, ShapeLink};
+pub use loose::Loose;
 pub use machine::{MachineCatalog, MachineProfile, SewTimes};
 pub use monogram::{
-    Border, BorderShape, BorderStitch, MonogramRecord, MonogramSpec, MonogramStyle, MonogramTemplate, OrnamentPlace,
-    OrnamentShape, Ornaments,
+    Border, BorderShape, BorderStitch, LetterLook, MonogramRecord, MonogramSpec, MonogramStyle, MonogramTemplate,
+    MoreBorder, Ornament, OrnamentPart, OrnamentPlace, OrnamentShape, OrnamentSpot, OrnamentStitch, Ornaments,
 };
 pub use motif::{Motif, MotifRun};
 pub use needles::{NeedlePin, NeedlePlan, NeedleSetup};

@@ -50,6 +50,12 @@ pub struct AlphabetsWindow {
     /// A letter keeps the underlay, the pull compensation and the fill
     /// angle of its objects, where they are not the standard settings.
     pub keep_settings: bool,
+    /// The letter is only for lettering from this height on, in mm (0: for
+    /// all heights).
+    pub from_mm: f64,
+    /// Merge fonts: the two fonts, the name of the new one, and whether a
+    /// letter that is in both comes from the second one.
+    pub merge: (FontRef, FontRef, String, bool),
     /// Letter corrections: the embroidery font and the character.
     pub fix_font: FontRef,
     pub fix_ch: String,
@@ -89,6 +95,13 @@ impl Default for AlphabetsWindow {
             import_stitch: LetterStitch::Auto,
             keep_order: true,
             keep_settings: false,
+            from_mm: 0.0,
+            merge: (
+                FontRef::embroidery(emb_letter::bundled::DEFAULT_EMBROIDERY, ""),
+                FontRef::embroidery(emb_letter::bundled::DEFAULT_EMBROIDERY, ""),
+                String::new(),
+                false,
+            ),
             fix_font: FontRef::embroidery(emb_letter::bundled::DEFAULT_EMBROIDERY, ""),
             fix_ch: "A".into(),
             placed: None,
@@ -130,13 +143,22 @@ pub fn alphabets(dir: &Path) -> Vec<(PathBuf, String)> {
     v
 }
 
-/// The color numbers of the parts of a letter made from `objects`: one
-/// for each part, 0 for the thread of the first one (ADR 0297).
-fn part_colors(objects: &[&emb_model::DesignObject]) -> Vec<u32> {
+/// The color numbers of the parts of a letter made from `objects` of `d`, for
+/// a font with the colors `colors`: one for each part, 0 for the thread of the
+/// lettering (ADR 0297). A new color goes in `colors`, with the name and the
+/// color of its thread (P32, ADR 0340).
+fn part_colors(
+    d: &emb_model::Design,
+    objects: &[&emb_model::DesignObject],
+    colors: &mut Vec<emb_letter::embfont::FontColor>,
+) -> Vec<u32> {
     let mut threads = Vec::new();
     for o in objects {
         match &o.kind {
-            ObjectKind::Satin { .. } | ObjectKind::Fill { .. } | ObjectKind::Running { .. } => threads.push(o.thread),
+            ObjectKind::Satin { .. }
+            | ObjectKind::Fill { .. }
+            | ObjectKind::Running { .. }
+            | ObjectKind::Applique { .. } => threads.push(o.thread),
             ObjectKind::Lettering(l) => {
                 for x in &l.letters {
                     threads.extend((0..x.parts.len()).map(|k| l.thread_of(x, k).unwrap_or(o.thread)));
@@ -145,7 +167,11 @@ fn part_colors(objects: &[&emb_model::DesignObject]) -> Vec<u32> {
             _ => {}
         }
     }
-    emb_model::letter_colors::color_numbers(&threads)
+    let threads: Vec<(String, emb_model::Rgb)> = threads
+        .into_iter()
+        .filter_map(|t| d.thread(t).map(|t| (t.name.clone(), t.color)))
+        .collect();
+    emb_letter::embfont::numbers_of_threads(&threads, colors)
 }
 
 impl AppState {
@@ -247,9 +273,11 @@ impl AppState {
     pub fn alphabet_letter_from_selection(&mut self, path: &Path, c: char) -> Result<(), String> {
         let d = self.doc.design();
         let objects: Vec<&emb_model::DesignObject> = self.sel().iter().filter_map(|id| d.object(*id)).collect();
-        let kinds: Vec<ObjectKind> = objects.iter().map(|o| o.kind.clone()).collect();
-        let colors = part_colors(&objects);
+        let kinds: Vec<ObjectKind> = objects.iter().map(|o| d.with_plain_fabric(o.kind.clone())).collect();
+        let mut f = EmbFont::load(path)?;
+        let colors = part_colors(d, &objects, &mut f.colors);
         let w = &self.alphabets_window;
+        let from_mm = w.from_mm;
         let frame = LetterFrame {
             baseline_y: w.baseline_y,
             height_mm: w.height_mm,
@@ -258,19 +286,66 @@ impl AppState {
             keep_settings: w.keep_settings,
         };
         let mut letter = emb_letter::embfont::letter_from(&kinds, &frame)
-            .ok_or(tr("Select the satin, fill or running objects of the letter."))?;
+            .ok_or(tr("Select the satin, fill, running or appliqué objects of the letter."))?;
         if colors.len() == letter.parts.len() {
             emb_model::letter_colors::set_colors(&mut letter.tuning, &colors);
         }
         if emb_letter::embfont::check_letter(&letter).is_err() {
             return Err(tr("The letter is too large, or too far from the baseline.").into());
         }
-        let mut f = EmbFont::load(path)?;
-        f.set_letter(c, letter);
+        if from_mm > 0.0 {
+            // Another version of a letter, for large lettering (ADR 0340).
+            if !f.set_letter_size(c, from_mm, Some(letter)) {
+                return Err(tr("Create the letter for all heights first.").into());
+            }
+        } else {
+            f.set_letter(c, letter);
+        }
         f.save(path)?;
         self.fonts.add_user_font(path)?;
         self.alphabets_window.cache = None;
         Ok(())
+    }
+
+    /// Takes the version of letter `c` for lettering from `from_mm` on out of
+    /// the alphabet.
+    pub fn alphabet_remove_version(&mut self, path: &Path, c: char, from_mm: f64) -> Result<(), String> {
+        let mut f = EmbFont::load(path)?;
+        f.set_letter_size(c, from_mm, None);
+        f.save(path)?;
+        self.fonts.add_user_font(path)?;
+        self.alphabets_window.cache = None;
+        Ok(())
+    }
+
+    /// Makes a new alphabet `name` from the embroidery font `first`, with the
+    /// letters of the font `second` that `first` does not have (with
+    /// `replace`: with all letters of `second`). The two fonts stay as they
+    /// are. Returns the file and the number of the letters that came.
+    pub fn merge_fonts(
+        &mut self,
+        first: &FontRef,
+        second: &FontRef,
+        name: &str,
+        replace: bool,
+    ) -> Result<(PathBuf, usize), String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(tr("Type a name for the alphabet.").into());
+        }
+        let mut f = (*self.embroidery_font(first)?).clone();
+        let from = self.embroidery_font(second)?;
+        let count = f.merge(&from, replace);
+        if count == 0 {
+            return Err(crate::i18n::fill(
+                "{} has no more letters than {}.",
+                &[&second.label(), &first.label()],
+            ));
+        }
+        f.family = name.to_string();
+        f.style = "Regular".into();
+        let path = self.save_alphabet(&f, None)?;
+        Ok((path, count))
     }
 
     pub fn alphabet_remove_letter(&mut self, path: &Path, c: char) -> Result<(), String> {
@@ -329,6 +404,7 @@ impl AppState {
         let kinds = emb_letter::embfont::objects_of_letter(&f, letter, Point::new(x0, base), h);
         let most = emb_model::letter_colors::MAX_FONT_COLOR;
         let colors: Vec<u32> = letter.tuning.iter().map(|t| t.color.min(most)).collect();
+        let of_font = f.colors.clone();
         let current = self.current_thread;
         let ids = self.doc.edit(tr("Place letter"), |d| {
             for (vertical, pos) in [(false, base), (false, base - h), (true, x0), (true, x0 + width)] {
@@ -347,7 +423,12 @@ impl AppState {
             // The colors of the letter: the other threads of the design, in
             // their order; a new gray thread where there are no more.
             let mut threads = vec![thread];
-            for _ in 0..colors.iter().max().copied().unwrap_or(0) {
+            for n in 1..=colors.iter().max().copied().unwrap_or(0) {
+                // A color with a thread in the font (ADR 0340).
+                if let Some(c) = of_font.iter().find(|c| c.color == n) {
+                    threads.push(d.thread_for_color(c.rgb));
+                    continue;
+                }
                 let free = d.threads.iter().map(|t| t.id).find(|t| !threads.contains(t));
                 let level = 40 + 45 * (threads.len() as u8 % 5);
                 threads.push(
@@ -378,8 +459,8 @@ impl AppState {
         let f = self.embroidery_font(font)?;
         let d = self.doc.design();
         let objects: Vec<&emb_model::DesignObject> = self.sel().iter().filter_map(|id| d.object(*id)).collect();
-        let kinds: Vec<ObjectKind> = objects.iter().map(|o| o.kind.clone()).collect();
-        let colors = part_colors(&objects);
+        let kinds: Vec<ObjectKind> = objects.iter().map(|o| d.with_plain_fabric(o.kind.clone())).collect();
+        let colors = part_colors(d, &objects, &mut f.colors.clone());
         let w = &self.alphabets_window;
         let origin_x = w
             .placed
@@ -394,7 +475,7 @@ impl AppState {
             keep_settings: w.keep_settings,
         };
         let mut letter = emb_letter::embfont::letter_from(&kinds, &frame)
-            .ok_or(tr("Select the satin, fill or running objects of the letter."))?;
+            .ok_or(tr("Select the satin, fill, running or appliqué objects of the letter."))?;
         if colors.len() == letter.parts.len() {
             emb_model::letter_colors::set_colors(&mut letter.tuning, &colors);
         }
@@ -536,6 +617,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         Create,
         Guides,
         RemoveLetter(char),
+        RemoveVersion(char, f64),
+        Merge,
         LetterWith,
         Place,
         SaveFix,
@@ -653,6 +736,23 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     }
                 }
             });
+            if f.letters.values().any(|l| !l.sizes.is_empty()) {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(tr("For large lettering:"));
+                    for (c, l) in &f.letters {
+                        for s in &l.sizes {
+                            let from = crate::workspace::units().fmt_dec(s.from_mm, 1);
+                            if ui
+                                .small_button(crate::i18n::fill("{} from {}", &[c, &from]))
+                                .on_hover_text(tr("Click: delete this version of the letter."))
+                                .clicked()
+                            {
+                                act = Act::RemoveVersion(*c, s.from_mm);
+                            }
+                        }
+                    }
+                });
+            }
         }
         ui.separator();
         ui.strong(tr("Alphabet creator"));
@@ -698,6 +798,55 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                  object, where they are not the standard settings of lettering.",
                 ));
         });
+        ui.horizontal(|ui| {
+            crate::kit::field(ui, tr("From height")).on_hover_text(tr(
+                "0: the letter is for all heights. Else Create letter makes another version of the letter, for lettering from this height on: large letters can have more detail.",
+            ));
+            ui.add(
+                crate::workspace::drag(&mut w.from_mm)
+                    .range(0.0..=300.0)
+                    .clamp_existing_to_range(false)
+                    .speed(0.5)
+                    .length(),
+            );
+        });
+        crate::kit::folded(ui, tr("Merge fonts"))
+            .id_salt("merge_fonts")
+            .show(ui, |ui| {
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(tr(
+                            "Make a new alphabet from two embroidery fonts. The letters get the height of the first font. The two fonts stay as they are.",
+                        ))
+                        .weak(),
+                    )
+                    .wrap(),
+                );
+                let (first, second, name, replace) = &mut w.merge;
+                for (label, font, salt) in [
+                    (tr("First font"), first, "merge_first"),
+                    (tr("Letters from"), second, "merge_second"),
+                ] {
+                    ui.horizontal(|ui| {
+                        crate::kit::field(ui, label);
+                        egui::ComboBox::from_id_salt(salt)
+                            .selected_text(font.label())
+                            .show_ui(ui, |ui| {
+                                for f in &fix_fonts {
+                                    ui.selectable_value(font, f.clone(), f.label());
+                                }
+                            });
+                    });
+                }
+                ui.checkbox(replace, tr("Also the letters that both fonts have"))
+                    .on_hover_text(tr("Off: only the letters that the first font does not have."));
+                ui.horizontal(|ui| {
+                    ui.add(egui::TextEdit::singleline(name).hint_text(tr("Name")).desired_width(140.0));
+                    if ui.button(tr("Merge")).clicked() {
+                        act = Act::Merge;
+                    }
+                });
+            });
         ui.separator();
         ui.strong(tr("Letter corrections"));
         ui.add(
@@ -855,6 +1004,20 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 .map(|()| crate::i18n::fill("\"{}\" deleted.", &[&c])),
             None => Ok(String::new()),
         },
+        Act::RemoveVersion(c, from_mm) => match &sel {
+            Some(p) => st
+                .alphabet_remove_version(p, c, from_mm)
+                .map(|()| crate::i18n::fill("\"{}\" deleted.", &[&c])),
+            None => Ok(String::new()),
+        },
+        Act::Merge => {
+            let (first, second, name, replace) = w.merge.clone();
+            st.merge_fonts(&first, &second, &name, replace).map(|(p, n)| {
+                st.alphabets_window.selected = Some(p);
+                st.alphabets_window.merge.2.clear();
+                crate::i18n::fill("New alphabet with {} letters of {}.", &[&n, &second.label()])
+            })
+        }
         Act::LetterWith => match font {
             Some(f) => {
                 st.letter_font = FontRef::embroidery(&f.family, &f.style);
@@ -1210,6 +1373,91 @@ mod tests {
         assert_eq!(c.font.as_ref().map(|f| f.family.as_str()), Some("Two"));
         st.alphabet_delete(&one).unwrap();
         assert!(st.alphabets_window.cache.is_none());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_letter_in_two_threads_gives_its_font_a_color() {
+        let (mut st, dir) = state("colors");
+        let path = st.alphabet_new("Two Threads").unwrap();
+        st.alphabets_window.baseline_y = 0.0;
+        st.alphabets_window.height_mm = 20.0;
+        draw(&mut st, &[(0.0, -20.0, 10.0, 0.0), (3.0, -15.0, 7.0, -5.0)]);
+        let ids = st.sel();
+        st.doc.edit("Gold", |d| {
+            let gold = d.add_thread("Gold", emb_model::Rgb(200, 150, 30));
+            d.object_mut(ids[1]).unwrap().thread = gold;
+        });
+        st.alphabet_letter_from_selection(&path, 'A').unwrap();
+        // A version of the letter for large lettering: one part.
+        st.alphabets_window.from_mm = 50.0;
+        assert!(
+            st.alphabet_letter_from_selection(&path, 'B').is_err(),
+            "no letter B yet"
+        );
+        st.selection.set(ids[0]);
+        st.alphabet_letter_from_selection(&path, 'A').unwrap();
+        let f = EmbFont::load(&path).unwrap();
+        assert_eq!(f.colors.len(), 1);
+        assert_eq!(f.colors[0].name, "Gold");
+        assert_eq!(f.letters[&'A'].sizes.len(), 1);
+        // Lettering in a new design gets the thread of the font.
+        st.new_builtin_design();
+        let font = FontRef::embroidery("Two Threads", "");
+        let block = FontRef::embroidery("Block Sans", "");
+        let mut d = LetteringDialog::new(Point::ZERO, "AA", block.clone(), 20.0);
+        st.preview_lettering(&mut d);
+        let before = st.doc.design().threads.len();
+        // A look at the font in the list: its thread comes, and goes again.
+        d.hover = Some(font.clone());
+        st.preview_lettering(&mut d);
+        assert!(st.doc.design().threads.iter().any(|t| t.name == "Gold"));
+        d.hover = None;
+        st.preview_lettering(&mut d);
+        assert_eq!(st.doc.design().threads.len(), before);
+        d.font = font.clone();
+        st.finish_lettering(d, true);
+        let l = |st: &AppState| match &st.doc.design().objects()[0].kind {
+            ObjectKind::Lettering(l) => (**l).clone(),
+            _ => panic!(),
+        };
+        let gold = st.doc.design().threads.iter().find(|t| t.name == "Gold").unwrap().id;
+        assert_eq!(l(&st).color_thread(1), Some(gold));
+        assert_eq!(l(&st).letters[0].parts.len(), 2);
+        // The font of the selected text, from the Fonts window.
+        assert_eq!(st.use_font_for_selection(&block), 1);
+        assert_eq!(l(&st).color_thread(1), None);
+        assert_eq!(st.use_font_for_selection(&font), 1);
+        assert_eq!(l(&st).color_thread(1), Some(gold));
+        st.undo();
+        assert_eq!(l(&st).font, block);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn two_fonts_merge_into_a_new_one() {
+        let (mut st, dir) = state("merge");
+        let block = FontRef::embroidery("Block Sans", "");
+        let path = st.alphabet_new("Signs").unwrap();
+        st.alphabets_window.baseline_y = 0.0;
+        st.alphabets_window.height_mm = 20.0;
+        draw(&mut st, &[(0.0, -20.0, 20.0, 0.0)]);
+        st.alphabet_letter_from_selection(&path, '\u{2605}').unwrap();
+        let signs = FontRef::embroidery("Signs", "");
+        assert!(
+            st.merge_fonts(&block, &signs, " ", false).is_err(),
+            "a name is necessary"
+        );
+        assert!(
+            st.merge_fonts(&block, &signs, "Signs", false).is_err(),
+            "not over an alphabet"
+        );
+        let (made, n) = st.merge_fonts(&block, &signs, "Block and Signs", false).unwrap();
+        assert_eq!(n, 1);
+        let f = EmbFont::load(&made).unwrap();
+        assert!(f.letters.contains_key(&'A') && f.letters.contains_key(&'\u{2605}'));
+        assert!(!EmbFont::load(&path).unwrap().letters.contains_key(&'A'));
+        assert!(st.merge_fonts(&block, &block, "Same", false).is_err());
         std::fs::remove_dir_all(dir).ok();
     }
 

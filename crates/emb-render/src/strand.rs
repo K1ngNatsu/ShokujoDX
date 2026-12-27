@@ -474,10 +474,10 @@ pub fn pieces(design: &Design) -> Vec<Piece> {
         });
     }
     for o in design.objects() {
-        if let ObjectKind::Applique { pieces, params } = &o.kind {
-            let mut pieces: Vec<&emb_model::AppliquePiece> = pieces.iter().collect();
-            pieces.sort_by_key(|pc| pc.layer);
-            for pc in pieces {
+        if let Some((pieces, params)) = o.kind.applique_pieces() {
+            let mut sorted: Vec<&emb_model::AppliquePiece> = pieces.iter().collect();
+            sorted.sort_by_key(|pc| pc.layer);
+            for pc in sorted {
                 let rings = rings_of(std::iter::once(&pc.outer).chain(pc.holes.iter()), &to_out);
                 out.push(Piece {
                     cloth: ClothMap::of_piece(design, pc, &to_out),

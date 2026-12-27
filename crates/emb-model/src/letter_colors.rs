@@ -164,6 +164,15 @@ impl Lettering {
             .filter(|_| self.piece.is_none())
     }
 
+    /// Takes away the threads that the settings name: they are those of
+    /// another design.
+    pub fn forget_threads(&mut self) {
+        self.part_threads.clear();
+        for e in &mut self.edits {
+            e.thread = None;
+        }
+    }
+
     pub fn named_threads_mut(&mut self) -> impl Iterator<Item = &mut ThreadId> {
         let named = self.piece.is_none();
         let letters = self.edits.iter_mut().filter_map(|e| e.thread.as_mut());
@@ -456,23 +465,6 @@ pub fn nearest_in(b: &BBox, p: Point) -> Point {
     Point::new(p.x.max(b.min.x).min(b.max.x), p.y.max(b.min.y).min(b.max.y))
 }
 
-/// The colors of the objects `threads` as color numbers of the parts of a
-/// letter of a font: the first one has the number 0 (the thread of the
-/// letter), the others 1, 2, …
-pub fn color_numbers(threads: &[ThreadId]) -> Vec<u32> {
-    let mut seen: Vec<ThreadId> = Vec::new();
-    threads
-        .iter()
-        .map(|t| match seen.iter().position(|s| s == t) {
-            Some(k) => k as u32,
-            None => {
-                seen.push(*t);
-                (seen.len() as u32 - 1).min(MAX_FONT_COLOR)
-            }
-        })
-        .collect()
-}
-
 /// Puts the color numbers `colors` (one for each part) in `tuning`.
 pub fn set_colors(tuning: &mut Vec<PartTuning>, colors: &[u32]) {
     if colors.iter().all(|&c| c == 0) && tuning.iter().all(|t| t.color == 0) {
@@ -753,8 +745,6 @@ mod tests {
 
     #[test]
     fn the_colors_of_objects_become_numbers() {
-        let t = |n: &[u32]| n.iter().map(|&k| ThreadId(k)).collect::<Vec<_>>();
-        assert_eq!(color_numbers(&t(&[5, 5, 2, 5, 9])), [0, 0, 1, 0, 2]);
         let mut v = Vec::new();
         set_colors(&mut v, &[0, 0]);
         assert!(v.is_empty(), "one color: no settings");

@@ -209,6 +209,7 @@ fn the_borer_in_a_name_list() {
         title: "Name".into(),
         max_width_mm: None,
         shown_height_mm: None,
+        file_only: false,
     };
     let mut tn = TeamNames {
         columns: vec![column],
@@ -248,6 +249,35 @@ fn the_borer_in_a_name_list() {
     let last_cut = cuts.iter().map(|c| c.0).max().unwrap();
     assert!(under.iter().all(|u| cuts.iter().all(|c| c.1 != u.1 || u.0 < c.0)));
     assert!(over.iter().all(|o| o.0 > last_cut), "{under:?} {cuts:?} {over:?}");
+    // In more than one hooping (P32), each hooping has its cuts before the
+    // borders over them.
+    let page = teamnames::Page {
+        width_mm: 200.0,
+        height_mm: 50.0,
+        step_mm: 300.0,
+    };
+    tn.import_text("Anna\nMaria\nLee\nNoah\nEmma\nLena\nOtto\nIda", false);
+    let (pages, middles) = teamnames::layout_pages(&d, &tn, &mut fonts, page, 10.0).unwrap();
+    assert!(middles.len() > 1);
+    let order: Vec<(f64, f64)> = (pages.objects().iter())
+        .filter_map(|o| match &o.kind {
+            ObjectKind::Running { path, .. } => path.control_bbox(),
+            _ => None,
+        })
+        .map(|b| (b.width() / 2.0, b.center().x))
+        .collect();
+    assert_eq!(order.len(), 33, "11 names");
+    for m in &middles {
+        let radii: Vec<f64> = (order.iter().filter(|o| (o.1 - m.x).abs() < 150.0))
+            .map(|o| o.0)
+            .collect();
+        let at = |r: f64| radii.iter().position(|x| (x - r).abs() < 0.1);
+        let last = |r: f64| radii.iter().rposition(|x| (x - r).abs() < 0.1);
+        assert!(
+            last(5.0) < at(3.0) && last(3.0) < at(3.5) && at(5.0).is_some(),
+            "{radii:?}"
+        );
+    }
     // No trims in a file with all names.
     let none = FileSettings {
         no_trims: true,

@@ -302,7 +302,17 @@ impl Design {
     /// without it, the design could not be saved after that (the review of
     /// 2026-12-21). Returns how many.
     pub fn remove_unused_threads(&mut self) -> usize {
+        self.remove_unused(|_| true)
+    }
+
+    /// As [`Design::remove_unused_threads`], only the threads of `ids`.
+    pub fn remove_unused_of(&mut self, ids: &[ThreadId]) -> usize {
+        self.remove_unused(|t| ids.contains(&t))
+    }
+
+    fn remove_unused(&mut self, take: impl Fn(ThreadId) -> bool) -> usize {
         let mut used = self.used_threads();
+        used.extend(self.threads.iter().map(|t| t.id).filter(|t| !take(*t)));
         used.extend(self.kept_threads().into_iter().map(|t| *t));
         let before = self.threads.len();
         self.threads.retain(|t| used.contains(&t.id));

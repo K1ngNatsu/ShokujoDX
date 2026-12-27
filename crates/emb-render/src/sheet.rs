@@ -562,23 +562,20 @@ pub fn fabric_areas(design: &emb_model::Design) -> Vec<(Vec<Vec<Point>>, Rgb)> {
     design
         .objects()
         .iter()
-        .filter_map(|o| match &o.kind {
-            emb_model::ObjectKind::Applique { pieces, params } => {
-                // Each piece in its color, the bottom layer first.
-                let mut pieces: Vec<&emb_model::AppliquePiece> = pieces.iter().collect();
-                pieces.sort_by_key(|pc| pc.layer);
-                Some(pieces.into_iter().map(|pc| {
-                    let rings = std::iter::once(&pc.outer)
-                        .chain(pc.holes.iter())
-                        .flat_map(|path| path.flatten(0.1))
-                        .map(|pl| pl.points.iter().map(|q| to_out.apply(*q)).collect())
-                        .collect();
-                    (rings, design.piece_color(pc, params))
-                }))
-            }
-            _ => None,
+        .filter_map(|o| o.kind.applique_pieces())
+        .flat_map(|(pieces, params)| {
+            // Each piece in its color, the bottom layer first.
+            let mut pieces = pieces.into_owned();
+            pieces.sort_by_key(|pc| pc.layer);
+            pieces.into_iter().map(move |pc| {
+                let rings = std::iter::once(&pc.outer)
+                    .chain(pc.holes.iter())
+                    .flat_map(|path| path.flatten(0.1))
+                    .map(|pl| pl.points.iter().map(|q| to_out.apply(*q)).collect())
+                    .collect();
+                (rings, design.piece_color(&pc, params))
+            })
         })
-        .flatten()
         .collect()
 }
 

@@ -429,15 +429,16 @@ fn first_on(d: &emb_model::Design, piece: &AppliquePiece, host: Option<ObjectId>
 /// A plain-language word for a value, and the help text of the setting.
 pub(crate) type Word = (fn(f64) -> &'static str, &'static str);
 
-/// The appliqué section of Object Properties. A drag of a slider is one undo step.
-pub fn properties(
+/// The steps of an appliqué, its cover and its fabric: of an appliqué object,
+/// and of the letters of an appliqué font (P32, ADR 0340), with the pieces
+/// `pieces`. Returns `true` while a slider is dragged.
+pub fn steps_ui(
     ui: &mut egui::Ui,
     st: &mut AppState,
     id: ObjectId,
     pieces: &[AppliquePiece],
-    params: &AppliqueParams,
-) {
-    let mut p = params.clone();
+    p: &mut AppliqueParams,
+) -> bool {
     let mut drag = false;
     let mut slider =
         |ui: &mut egui::Ui, label: &str, v: &mut f64, range: std::ops::RangeInclusive<f64>, word: Option<Word>| {
@@ -505,7 +506,7 @@ pub fn properties(
             )),
         );
     }
-    if no_room_for_line(ui, st, id, pieces, &p) {
+    if no_room_for_line(ui, st, id, pieces, p) {
         ui.weak(tr(
             "A small piece, a narrow part or a hole has no room for its placement or cutting line: that line is \
              left out.",
@@ -561,7 +562,7 @@ pub fn properties(
                     for k in Cover::ALL {
                         let r = ui.selectable_label(k == now, tr(k.name()));
                         if r.on_hover_text(cover_help(k)).clicked() {
-                            set_cover(&mut p, k);
+                            set_cover(p, k);
                         }
                     }
                 })
@@ -662,6 +663,19 @@ pub fn properties(
                 }
             });
     });
+    drag
+}
+
+/// The appliqué section of Object Properties. A drag of a slider is one undo step.
+pub fn properties(
+    ui: &mut egui::Ui,
+    st: &mut AppState,
+    id: ObjectId,
+    pieces: &[AppliquePiece],
+    params: &AppliqueParams,
+) {
+    let mut p = params.clone();
+    let drag = steps_ui(ui, st, id, pieces, &mut p);
 
     let mut new_pieces = pieces.to_vec();
     fabric_picture_ui(ui, st, id, &mut new_pieces);
@@ -1011,14 +1025,14 @@ pub fn draw_fabric(painter: &egui::Painter, rect: Rect, st: &mut AppState) {
     let view: &CanvasView = &st.view;
     let to_screen = |p: Point, t: &Transform| view.to_screen(rect, t.apply(p));
     for o in d.objects() {
-        let ObjectKind::Applique { pieces, params } = &o.kind else {
+        let Some((pieces, params)) = o.kind.applique_pieces() else {
             continue;
         };
         if !st.view_filter.shows(o) {
             continue;
         }
         // Each piece in its color, the bottom layer first.
-        let mut sorted: Vec<&emb_model::AppliquePiece> = pieces.iter().collect();
+        let mut sorted: Vec<&AppliquePiece> = pieces.iter().collect();
         sorted.sort_by_key(|pc| pc.layer);
         for pc in sorted {
             let fabric = color32(d.piece_color(pc, params)).gamma_multiply(0.85);
@@ -1068,10 +1082,7 @@ impl AppState {
             .ids()
             .iter()
             .copied()
-            .filter(|id| {
-                d.object(*id)
-                    .is_some_and(|o| matches!(o.kind, emb_model::ObjectKind::Applique { .. }))
-            })
+            .filter(|id| d.object(*id).is_some_and(|o| o.has_fabric()))
             .collect();
         emb_formats::cutter::pieces_of(d, (!sel.is_empty()).then_some(sel.as_slice()))
     }

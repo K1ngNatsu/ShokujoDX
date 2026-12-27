@@ -1364,26 +1364,65 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
     sew_letters(l, entry, exit, false).0
 }
 
+/// The lettering without its appliqué pieces, and the pieces of all its
+/// letters, in the sew order, as one appliqué object. `None`: it has none.
+fn applique_of_letters(l: &emb_model::Lettering, entry: Point) -> Option<(emb_model::Lettering, ObjectKind)> {
+    let params = l.applique_params()?.clone();
+    let mut pieces = Vec::new();
+    for i in l.sew_sequence(entry) {
+        for p in &l.letters[i].parts {
+            if let ObjectKind::Applique { pieces: of_part, .. } = p {
+                pieces.extend(of_part.iter().cloned());
+            }
+        }
+    }
+    let mut rest = l.clone();
+    for letter in &mut rest.letters {
+        let keep: Vec<bool> = (letter.parts.iter())
+            .map(|p| !matches!(p, ObjectKind::Applique { .. }))
+            .collect();
+        if letter.tuning.len() == letter.parts.len() {
+            let mut k = keep.iter();
+            letter.tuning.retain(|_| k.next().copied().unwrap_or(true));
+        }
+        let mut k = keep.iter();
+        letter.parts.retain(|_| k.next().copied().unwrap_or(true));
+    }
+    Some((rest, ObjectKind::Applique { pieces, params }))
+}
+
 /// As [`lettering_runs`]; with `list`, also the parts as they sew.
 fn sew_letters(l: &emb_model::Lettering, entry: Point, exit: Option<Point>, list: bool) -> (Vec<Run>, Vec<ObjectKind>) {
     use emb_model::{LetterConnection, LetterOrder};
     // A knockout leaves out the area that objects in front cut (ADR 0093).
     let cut = crate::knockout::knocked_out(l);
     let l = cut.as_ref().unwrap_or(l);
+    // The appliqué pieces of all letters sew first, as one appliqué (P32,
+    // ADR 0340): one stop for the fabric and one to cut it.
+    let split = applique_of_letters(l, entry);
+    let (l, applique) = match &split {
+        Some((rest, applique)) => (rest, Some(applique)),
+        None => (l, None),
+    };
+    let first = match applique {
+        Some(ObjectKind::Applique { pieces, params }) => crate::applique::applique_runs(pieces, params, entry),
+        _ => Vec::new(),
+    };
+    let entry = (first.last().and_then(|r| r.points.last())).copied().unwrap_or(entry);
     let smart = !matches!(l.order, LetterOrder::Text | LetterOrder::RightToLeft);
     let seq = l.sew_sequence(entry);
     // A letter of one column can sew the other way (ADR 0220).
     let flipped = flipped_letters(l, &seq, entry, exit);
     let mut w = LetterSewer {
         l,
-        runs: Vec::new(),
+        runs: first,
         needle: entry,
         long_gap: match l.connection {
             LetterConnection::Trim | LetterConnection::Baseline => RunLink::Trim,
             LetterConnection::Jump => RunLink::Jump,
         },
         parts: Vec::new(),
-        sewn: list.then(Vec::new),
+        sewn: list.then(|| applique.cloned().into_iter().collect()),
     };
     // The end edge of the last part of the letter before, if it is a fixed
     // letter: a fixed letter joins it as it joins its own parts (ADR 0207).

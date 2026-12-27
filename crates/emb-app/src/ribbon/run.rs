@@ -232,7 +232,7 @@ impl AppState {
             Cmd::CutterFile | Cmd::PatternSheet => d
                 .objects()
                 .iter()
-                .any(|o| matches!(o.kind, emb_model::ObjectKind::Applique { .. })),
+                .any(|o| o.has_fabric()),
             _ => true,
         }
     }

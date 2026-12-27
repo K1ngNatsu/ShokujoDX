@@ -277,6 +277,7 @@ fn shapes_and_route(rings: Vec<Vec<Point>>, cap: f64) -> (usize, usize, f64, f64
         fixed: false,
         tuning: Vec::new(),
         fill_parts: Vec::new(),
+        sizes: Vec::new(),
     };
     let (routed, _) = emb_letter::route::route_with_splits(&letter, emb_letter::embfont::DESIGN_CAP_MM);
     let outline: Vec<(Vec<Point>, Vec<Vec<Point>>)> = rings

@@ -35,7 +35,7 @@ pub fn pieces_of(design: &emb_model::Design, ids: Option<&[emb_model::ObjectId]>
         if ids.is_some_and(|ids| !ids.contains(&o.id)) {
             continue;
         }
-        let emb_model::ObjectKind::Applique { pieces, params } = &o.kind else {
+        let Some((pieces, params)) = o.kind.applique_pieces() else {
             continue;
         };
         let base = o.name.clone().unwrap_or_else(|| format!("Applique {}", n + 1));

@@ -986,6 +986,117 @@ fn scenes() -> Vec<Scene> {
     }));
     v.push(Scene::new("start page", View::Screen, |st, _| st.show_start_page()));
     v.push(Scene::new("lettering kiosk", View::Screen, |st, _| st.open_kiosk()));
+    // The settings of the kiosk, and the locked kiosk with the question for
+    // its password (P32, ADR 0347).
+    for locked in [false, true] {
+        let name = if locked {
+            "lettering kiosk locked"
+        } else {
+            "lettering kiosk settings"
+        };
+        v.push(Scene::new(name, View::Screen, move |st, _| {
+            st.set_kiosk_config(crate::kiosk_lock::KioskConfig {
+                password: Some(crate::kiosk_lock::Password::new("1234")),
+                banner: "Rose Garden Shop".into(),
+                max_letters: 12,
+                two_lines: true,
+                monograms: true,
+                ..Default::default()
+            });
+            st.open_kiosk();
+            if !locked {
+                st.unlock_kiosk("1234", std::time::Instant::now());
+            }
+            if let Some(k) = &mut st.kiosk {
+                k.choice.text = "Anna".into();
+                k.choice.initials = "AMK".into();
+                k.choice.monogram = locked.then_some(1);
+                k.settings = !locked;
+                if locked {
+                    k.ask = Some(Default::default());
+                }
+            }
+        }));
+    }
+    // The folded parts of the windows of P32.
+    for special in [true, false] {
+        let name = if special {
+            "unfolded special font"
+        } else {
+            "unfolded convert font"
+        };
+        v.push(Scene::new(name, View::Windows, move |st, ctx| {
+            ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::kit::OPEN_PARTS), true));
+            st.run(Cmd::Fonts, ctx);
+            if special {
+                st.fonts_window
+                    .open_special(emb_model::FontRef::embroidery("Varsity", ""));
+            } else {
+                st.fonts_window.open_convert(emb_model::FontRef {
+                    family: "Lato".into(),
+                    style: "Bold".into(),
+                    kind: emb_model::FontKind::TrueType,
+                });
+            }
+        }));
+    }
+    for (name, cmd) in [
+        ("unfolded monogram", Cmd::Monogram),
+        ("unfolded team names", Cmd::TeamNames),
+        ("unfolded fonts", Cmd::Fonts),
+        ("unfolded alphabets", Cmd::Alphabets),
+        ("unfolded keyboard designs", Cmd::KeyboardDesigns),
+    ] {
+        let view = if cmd == Cmd::KeyboardDesigns {
+            View::Screen
+        } else {
+            View::Windows
+        };
+        v.push(Scene::new(name, view, move |st, ctx| {
+            ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::kit::OPEN_PARTS), true));
+            // Data of the scene, not of the user.
+            let team = |name: &str, n: usize| crate::teams::Team {
+                name: name.into(),
+                columns: Vec::new(),
+                rows: vec![
+                    emb_model::TeamRow {
+                        values: Vec::new(),
+                        quantity: 1
+                    };
+                    n
+                ],
+            };
+            st.team_window.teams = Some(std::sync::Arc::new(vec![
+                ("a".into(), team("Bears U12", 14)),
+                ("b".into(), team("Lions", 22)),
+            ]));
+            if cmd == Cmd::KeyboardDesigns {
+                let mut all = crate::keyboard::collections();
+                let mut y = -45.0;
+                for (k, _) in &all {
+                    let (objs, _) =
+                        emb_letter::keyboard::type_text(k, "Abg", 20.0, 1.0, emb_geom::Point::new(-40.0, y));
+                    st.doc.edit("Keys", |d| {
+                        for (color, kind) in objs {
+                            let t = d.thread_for_color(color);
+                            d.add_object(t, kind);
+                        }
+                    });
+                    y += 38.0;
+                }
+                let mut own = all[2].clone();
+                own.0.name = "Mine".into();
+                own.1 = Some("mine.embkdc".into());
+                all.truncate(4);
+                all.push(own);
+                st.keyboard_window.cache = Some(std::sync::Arc::new(all));
+                st.keyboard_window.selected = 4;
+                st.keyboard_window.drawn_mm = Some(25.0);
+                st.show_thread_look = true;
+            }
+            st.run(cmd, ctx);
+        }));
+    }
     let design = base("en");
     for (i, o) in design.doc.design().objects().iter().enumerate() {
         let name = format!("object properties {i:02} {}", o.kind.type_name());

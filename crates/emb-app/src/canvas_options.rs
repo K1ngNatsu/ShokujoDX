@@ -581,6 +581,39 @@ mod tests {
         assert!(y.distance(Point::new(10.0, 10.0)) < 1e-9, "{y:?}");
     }
 
+    /// The zero is only for the numbers on the screen: the stitches, the
+    /// files, the sheet and a script (also of an agent) do not change with it.
+    #[test]
+    fn the_zero_changes_no_output() {
+        let h = Harness::new();
+        let plain = h.st.doc.design().clone();
+        let mut moved = plain.clone();
+        moved.ruler_zero = Some(Point::new(37.0, -21.0));
+        let id = plain.objects()[0].id;
+        let script = "let ids = selection(); move_objects(ids, 3.0, 4.0); print(ids.len());";
+        let of = |d: &emb_model::Design| {
+            let plan = emb_stitch::build_plan(d, &emb_stitch::PlanOptions::default(), &mut Default::default());
+            let files: Vec<_> = ["dst", "pes", "vp3", "json"]
+                .iter()
+                .map(|e| emb_formats::write_machine(e, &plan.stitches, "a", "2026-12-27"))
+                .collect();
+            let sheet = crate::output::sheet_data(d, &plan.stitches, h.st.catalogs(), Vec::new());
+            let out = emb_script::run(
+                script,
+                d,
+                &[id],
+                &Default::default(),
+                None,
+                &emb_script::Limits::default(),
+            );
+            let done = out.map(|o| (o.messages, o.design.object(id).and_then(|o| o.control_bbox())));
+            (files, sheet, format!("{done:?}"))
+        };
+        let (a, b) = (of(&plain), of(&moved));
+        assert!(a.0 == b.0 && a.1 == b.1 && a.2 == b.2, "{} {}", a.2, b.2);
+        assert!(a.2.starts_with("Ok"), "{}", a.2);
+    }
+
     /// The status bar tells the dangers that are off, also when it has other
     /// warnings.
     #[test]

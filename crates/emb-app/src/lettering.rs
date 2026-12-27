@@ -430,6 +430,14 @@ impl FontLibrary {
         self.entries.iter().any(|e| e.tuned && e.font.same(font))
     }
 
+    /// `true` for a font file whose letters make a monogram (P32): a usual word
+    /// in it cannot be read.
+    pub fn is_monogram(&self, font: &FontRef) -> bool {
+        self.loaded
+            .iter()
+            .any(|(r, f)| r.same(font) && f.source().special() == Some(emb_letter::special::Special::Monogram))
+    }
+
     /// `true` for a fill font (ADR 0117).
     pub fn is_fill(&self, font: &FontRef) -> bool {
         self.entries.iter().any(|e| e.fill && e.font.same(font))
@@ -820,6 +828,9 @@ pub struct LetteringDialog {
     /// with Japanese, Chinese or Korean characters, P20 Milestone 5), for
     /// the text and the font that they were made for.
     missing: Option<(String, FontRef, Option<String>, Option<f64>)>,
+    /// The threads that the preview added for the colors of a font (P32):
+    /// they go when another font comes.
+    fresh: Vec<emb_model::ThreadId>,
 }
 
 /// Makes the merge keys of the Lettering windows different.
@@ -845,6 +856,7 @@ impl LetteringDialog {
             badge: false,
             hover: None,
             missing: None,
+            fresh: Vec::new(),
         }
     }
 
@@ -1290,7 +1302,20 @@ impl AppState {
                 None => d.at += v,
             }
         }
-        let kind = ObjectKind::Lettering(Box::new(l));
+        // Another font brings its threads and its foam (P32, ADR 0340); the
+        // threads of a font that was only looked at go again.
+        let had = d.original.as_ref().map(|o| o.font.clone());
+        let new_font = had.as_ref() != Some(&l.font);
+        let before = had.filter(|_| new_font).and_then(|f| self.fonts.get(&f));
+        let mut old = std::mem::take(&mut d.fresh);
+        let mut new = Vec::new();
+        let set_up = |dd: &mut emb_model::Design, t: emb_model::ThreadId| {
+            if new_font {
+                let own = dd.thread(t).map(|t| t.color);
+                new = emb_letter::special::set_up(dd, &mut l, own, any.source(), before.as_ref().map(|b| b.source()));
+            }
+            ObjectKind::Lettering(Box::new(l))
+        };
         let label = match d.edit {
             Some(_) => tr("Change lettering").to_string(),
             None => crate::i18n::fill("Draw {}", &[&crate::i18n::in_sentence(tr("Lettering"))]),
@@ -1298,15 +1323,20 @@ impl AppState {
         self.reshape.letter = None;
         match d.shown.filter(|id| self.doc.design().object(*id).is_some()) {
             Some(id) => self.doc.edit_merged(label, d.key.clone(), |dd| {
+                let t = dd.object(id).map_or(emb_model::ThreadId(0), |o| o.thread);
+                let kind = set_up(dd, t);
                 if let Some(o) = dd.object_mut(id) {
                     o.kind = kind;
                     move_ends(o, moved);
                 }
+                dd.remove_unused_of(&old);
+                old.retain(|t| dd.thread(*t).is_some());
             }),
             None if d.edit.is_none() => {
                 let current = self.current_thread;
                 let id = self.doc.edit_merged(label, d.key.clone(), |dd| {
                     let t = crate::draw::thread_for_new(dd, current);
+                    let kind = set_up(dd, t);
                     dd.add_object(t, kind)
                 });
                 self.current_thread = self.doc.design().object(id).map(|o| o.thread);
@@ -1315,6 +1345,8 @@ impl AppState {
             }
             None => {}
         }
+        old.extend(new);
+        d.fresh = old;
     }
 
     /// Takes back what the window shows on the canvas, if it is still the
@@ -2462,6 +2494,20 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
         ObjectKind::Fill { .. } => (s, f + 1),
         _ => (s, f),
     });
+    // The letters of an appliqué font (P32, ADR 0340).
+    if let Some(now) = l.applique_params() {
+        ui.separator();
+        ui.strong(tr("Appliqué")).on_hover_text(tr(
+            "The letters are pieces of fabric. All letters sew as one appliqué: the machine stops one time for the fabric and one time to cut it.",
+        ));
+        let mut p = now.clone();
+        let object = st.doc.design().object(id);
+        let pieces = object.and_then(|o| Some(o.kind.applique_pieces()?.0.into_owned()));
+        drag |= crate::applique::steps_ui(ui, st, id, &pieces.unwrap_or_default(), &mut p);
+        if p != *now {
+            n.applique = Some(Box::new(p));
+        }
+    }
     if satins > 0 {
         ui.separator();
         ui.strong(tr("Satin"));
@@ -2557,7 +2603,13 @@ pub fn change_lettering(st: &mut AppState, id: ObjectId, l: &Lettering, mut n: L
         st.letter_font = n.font.clone();
     }
     st.letter_height = n.height_mm;
+    // Another font brings its threads and its foam (P32, ADR 0340).
+    let fonts = (n.font != l.font && !l.from_shapes()).then(|| (st.fonts.get(&n.font), st.fonts.get(&l.font)));
     st.doc.edit_merged(tr("Change lettering"), key.clone(), |d| {
+        if let Some((Some(new), old)) = &fonts {
+            let own = d.object(id).and_then(|o| d.thread(o.thread)).map(|t| t.color);
+            emb_letter::special::set_up(d, &mut n, own, new.source(), old.as_ref().map(|f| f.source()));
+        }
         if let Some(o) = d.object_mut(id) {
             o.kind = ObjectKind::Lettering(Box::new(n));
             move_ends(o, moved);

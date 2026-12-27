@@ -2,7 +2,7 @@
 //! keyboard design collection (a design for each key), and map the
 //! selected objects to a key of your own collection.
 //!
-//! Collections: the built-in "Shadow" one (from Block Sans), and the user's
+//! Collections: the built-in ones (from Block Sans; P32, ADR 0346), and the user's
 //! `.embkdc` files in the `keyboard` folder next to the settings file.
 
 use crate::workspace::Length;
@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use eframe::egui;
 use emb_geom::Point;
+use emb_letter::keyboard::Picture;
 use emb_model::keyboard::FILE_EXTENSION;
 use emb_model::{KeyboardCollection, ObjectKind, Rgb};
 
@@ -27,6 +28,13 @@ pub struct KeyboardWindow {
     pub spacing_mm: f64,
     /// The key for Map selection.
     pub key: String,
+    /// Map selection: the objects are drawn for this capital height (`None`:
+    /// their height becomes the capital height).
+    pub drawn_mm: Option<f64>,
+    /// The key that the fields of the distance and the baseline show: the
+    /// collection, the key, the distance and how far it goes below the
+    /// baseline.
+    pub place: Option<(PathBuf, char, f64, f64)>,
     /// The name of a new collection.
     pub new_name: String,
     /// The collections, read when the window opens and after a change of
@@ -46,6 +54,8 @@ impl Default for KeyboardWindow {
             height_mm: 25.0,
             spacing_mm: 1.0,
             key: "A".into(),
+            drawn_mm: None,
+            place: None,
             new_name: String::new(),
             cache: None,
         }
@@ -59,15 +69,32 @@ pub fn collections_dir() -> Option<PathBuf> {
 
 /// The name of the built-in collection (data; it shows through `tr`).
 pub(crate) const BUILT_IN: &str = "Shadow (built in)";
+/// The built-in collections of letters with a drawing (P32).
+pub(crate) const PICTURES: [(&str, Picture, [Rgb; 3]); 3] = [
+    (
+        "Blocks (built in)",
+        Picture::Block,
+        [Rgb(30, 70, 180), Rgb(200, 25, 40), Rgb(200, 25, 40)],
+    ),
+    (
+        "Medals (built in)",
+        Picture::Medal,
+        [Rgb(25, 35, 90), Rgb(250, 235, 200), Rgb(200, 150, 40)],
+    ),
+    (
+        "Flowers (built in)",
+        Picture::Flower,
+        [Rgb(110, 50, 140), Rgb(240, 130, 170), Rgb(30, 130, 60)],
+    ),
+];
 
 /// The name of a collection as it shows: the built-in name in the language
 /// of the program.
 fn shown_name(k: &KeyboardCollection) -> String {
-    if k.name == BUILT_IN {
-        tr(BUILT_IN).to_string()
-    } else {
-        k.name.clone()
-    }
+    let ours = std::iter::once(BUILT_IN)
+        .chain(PICTURES.map(|p| p.0))
+        .find(|n| *n == k.name);
+    ours.map_or_else(|| k.name.clone(), |n| tr(n).to_string())
 }
 
 /// The built-in collection and the user's (with their files).
@@ -78,6 +105,12 @@ pub fn collections() -> Vec<(KeyboardCollection, Option<PathBuf>)> {
             emb_letter::keyboard::shadow_collection(&f, BUILT_IN, Rgb(25, 35, 90), Rgb(180, 140, 40)),
             None,
         ));
+        all.extend(PICTURES.map(|(name, look, [letter, a, b])| {
+            (
+                emb_letter::keyboard::picture_collection(&f, name, look, letter, [a, b]),
+                None,
+            )
+        }));
     }
     if let Some(Ok(rd)) = collections_dir().map(std::fs::read_dir) {
         let mut user: Vec<(KeyboardCollection, Option<PathBuf>)> = rd
@@ -164,17 +197,44 @@ impl AppState {
             .iter()
             .filter_map(|id| d.object(*id))
             .flat_map(colored_kinds)
-            .map(|(t, kind)| (d.thread(t).map_or(Rgb(0, 0, 0), |t| t.color), kind))
+            .map(|(t, kind)| (d.thread(t).map_or(Rgb(0, 0, 0), |t| t.color), d.with_plain_fabric(kind)))
             .collect();
         if objs.is_empty() {
             return Err(tr("Select the objects of the key design first.").into());
         }
         let mut k = KeyboardCollection::from_json(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)?;
-        let design =
-            emb_letter::keyboard::key_from_objects(&objs, k.height_mm).ok_or(tr("The selection has no size."))?;
+        let design = emb_letter::keyboard::key_drawn_for(&objs, k.height_mm, self.keyboard_window.drawn_mm)
+            .ok_or(tr("The selection has no size."))?;
         k.keys.insert(key.to_string(), design);
         emb_geom::file::write(path, k.to_json()).map_err(|e| e.to_string())?;
         self.keyboard_window.cache = None;
+        self.keyboard_window.place = None;
+        if !k.damaged.is_empty() {
+            self.message = crate::i18n::fill(
+                "{} had damaged keys. They are not in the file now: {}",
+                &[&k.name, &k.damaged.join(" ")],
+            );
+        }
+        Ok(())
+    }
+
+    /// Sets the distance from `key` to the next one, and how far its design
+    /// goes below the baseline, in the collection file `path` (P32).
+    pub fn place_key(&mut self, path: &std::path::Path, key: char, advance: f64, below: f64) -> Result<(), String> {
+        let mut k = KeyboardCollection::from_json(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)?;
+        let design = (k.keys.get_mut(&key.to_string()))
+            .ok_or_else(|| crate::i18n::fill("{} has no design for: {}", &[&k.name, &key]))?;
+        design.advance_mm = advance;
+        emb_letter::keyboard::set_below_baseline(design, below);
+        emb_geom::file::write(path, k.to_json()).map_err(|e| e.to_string())?;
+        self.keyboard_window.cache = None;
+        self.keyboard_window.place = None;
+        if !k.damaged.is_empty() {
+            self.message = crate::i18n::fill(
+                "{} had damaged keys. They are not in the file now: {}",
+                &[&k.name, &k.damaged.join(" ")],
+            );
+        }
         Ok(())
     }
 
@@ -220,7 +280,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut w = st.keyboard_window.clone();
     w.selected = w.selected.min(all.len().saturating_sub(1));
     let mut open = true;
-    let (mut add, mut map, mut create) = (false, false, false);
+    let (mut add, mut map, mut create, mut place) = (false, false, false, false);
     crate::dock::docked(
         crate::kit::Window::new(tr("Keyboard Designs")).id(egui::Id::new("Keyboard Designs")),
         ctx,
@@ -285,6 +345,48 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 .on_disabled_hover_text(tr("Choose one of your collections (or make a new one) first."))
                 .clicked();
         });
+        let mine = all.get(w.selected).and_then(|(k, p)| p.as_ref().map(|p| (k, p)));
+        if let Some((k, path)) = mine {
+            ui.horizontal(|ui| {
+                let mut drawn = w.drawn_mm.is_some();
+                ui.checkbox(&mut drawn, tr("Drawn for the capital height"))
+                    .on_hover_text(tr(
+                        "On: the design keeps its size next to the other keys, for example a small letter. Off: its height becomes the height of a capital.",
+                    ));
+                if drawn {
+                    let mm = w.drawn_mm.get_or_insert(w.height_mm);
+                    ui.add(crate::workspace::drag(mm).range(5.0..=200.0).speed(0.2).length());
+                } else {
+                    w.drawn_mm = None;
+                }
+            });
+            // The distance and the baseline of the key, at the height of the
+            // collection.
+            if let Some(c) = w.key.chars().next()
+                && let Some(design) = k.key(c)
+            {
+                if w.place.as_ref().is_none_or(|(p, key, ..)| p != path || *key != c) {
+                    let below = emb_letter::keyboard::below_baseline(design);
+                    let round = |v: f64| (v * 100.0).round() / 100.0;
+                    w.place = Some((path.clone(), c, round(design.advance_mm), round(below)));
+                }
+                if let Some((_, _, advance, below)) = &mut w.place {
+                    ui.horizontal(|ui| {
+                        ui.label(tr("Distance to the next key"));
+                        ui.add(crate::workspace::drag(advance).range(0.0..=1000.0).speed(0.05).length());
+                        ui.label(tr("Below the baseline"));
+                        ui.add(crate::workspace::drag(below).range(-500.0..=500.0).speed(0.05).length());
+                        place = ui
+                            .button(tr("Save the Place"))
+                            .on_hover_text(crate::i18n::fill(
+                                "The lengths are for a capital height of {}.",
+                                &[&crate::workspace::units().fmt(k.height_mm)],
+                            ))
+                            .clicked();
+                    });
+                }
+            }
+        }
         ui.horizontal(|ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut w.new_name)
@@ -302,6 +404,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     if map && let (Some((_, Some(path))), Some(c)) = (all.get(w.selected), w.key.chars().next()) {
         st.message = match st.map_selection_to_key(path, c) {
             Ok(()) => crate::i18n::fill("The selection is now the design of \"{}\".", &[&c]),
+            Err(e) => e,
+        };
+    }
+    if place && let Some((path, c, advance, below)) = w.place.clone() {
+        st.message = match st.place_key(&path, c, advance, below) {
+            Ok(()) => crate::i18n::fill("The place of \"{}\" is saved.", &[&c]),
             Err(e) => e,
         };
     }
@@ -360,6 +468,13 @@ mod tests {
         assert!(z.objects.len() >= 2 && z.advance_mm > 10.0);
         let colors: std::collections::BTreeSet<_> = z.objects.iter().map(|o| o.color.to_hex()).collect();
         assert_eq!(colors.len(), 2, "the key keeps both colors");
+        // The place of a key: the distance and the baseline (P32).
+        st.place_key(&path, 'Z', 33.0, 4.0).unwrap();
+        assert!(st.place_key(&path, '?', 33.0, 4.0).is_err());
+        let k = KeyboardCollection::from_json(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let z = k.key('Z').unwrap();
+        assert_eq!(z.advance_mm, 33.0);
+        assert!((emb_letter::keyboard::below_baseline(z) - 4.0).abs() < 1e-9);
         // Lettering with a red second letter: a key with both colors (P27).
         let f = emb_letter::bundled::embroidery("Block Sans").unwrap();
         let mut l = emb_model::Lettering::new("HI", emb_letter::LetterSource::font_ref(&f), 15.0, Point::ZERO);
@@ -384,6 +499,36 @@ mod tests {
             .map(|t| d.thread(t).unwrap().color)
             .collect();
         assert_eq!(typed, of(&k));
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// The next save of a file with damaged keys says which keys go (the
+    /// review of P32).
+    #[test]
+    fn damaged_keys_are_said_at_the_next_save() {
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        let dir = std::env::temp_dir().join(format!("emb-kdc-damaged-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("mine.embkdc");
+        std::fs::write(&path, KeyboardCollection::new("Mine", 20.0).to_json()).unwrap();
+        st.keyboard_window.text = "A".into();
+        st.type_keyboard(&collections()[0].0);
+        st.select_all();
+        for c in ['X', 'Z'] {
+            st.map_selection_to_key(&path, c).unwrap();
+        }
+        let mut v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        v["keys"]["X"]["advance_mm"] = serde_json::json!(1e300);
+        std::fs::write(&path, v.to_string()).unwrap();
+        let k = KeyboardCollection::from_json(&v.to_string()).unwrap();
+        assert_eq!((k.damaged.as_slice(), k.keys.len()), (&["X".to_string()][..], 1));
+        st.message.clear();
+        st.place_key(&path, 'Z', 33.0, 4.0).unwrap();
+        assert!(
+            st.message.contains("damaged") && st.message.ends_with('X'),
+            "{}",
+            st.message
+        );
         std::fs::remove_dir_all(dir).ok();
     }
 

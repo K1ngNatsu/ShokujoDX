@@ -564,6 +564,188 @@ mod tests {
         assert_eq!(h.st.selection.ids().len(), 1);
     }
 
+    /// A copy is the whole object: a two-color text, letters of fabric, a
+    /// piece with a picture and frame-out, a monogram with ornaments, locked
+    /// objects and objects inside others keep their threads, pictures and
+    /// functions in each arrangement, in Duplicate and in Copy Again; and the
+    /// copies sew in hoopings.
+    #[test]
+    fn copies_keep_threads_pictures_and_functions() {
+        use emb_model::{AppliquePiece, FabricFit, FabricPicture, Ornament, OrnamentShape, OrnamentSpot, Rgb};
+        let mut h = Harness::empty();
+        let picture = |name: &str| FabricPicture {
+            id: 0,
+            name: name.into(),
+            data: std::sync::Arc::new(name.as_bytes().to_vec()),
+            pixels: (20, 10),
+            width_mm: 80.0,
+            color: Rgb(200, 100, 50),
+        };
+        let square = |x: f64, y: f64| Path::rect(BBox::new(Point::new(x, y), Point::new(x + 15.0, y + 15.0)));
+        let block = emb_letter::bundled::embroidery("Block Sans").unwrap();
+        // A monogram with an ornament of the shapes, and one of a design.
+        let mut spec = emb_model::MonogramSpec::new(emb_letter::LetterSource::font_ref(&block));
+        for (shape, spot) in [
+            (OrnamentShape::Star, OrnamentSpot::Top),
+            (OrnamentShape::Heart, OrnamentSpot::Bottom),
+        ] {
+            spec.more_ornaments.push(Ornament::new(shape, spot, Rgb(9, 99, 9)));
+        }
+        h.st.open_monogram();
+        h.st.monogram_window.spec = spec;
+        h.st.place_monogram();
+        assert!(h.st.doc.design().objects().len() >= 3);
+        h.st.doc.edit("t", |d| {
+            let red = d.add_thread("Red", Rgb(200, 0, 0));
+            let blue = d.add_thread("Blue", Rgb(0, 0, 200));
+            let dots = d.add_fabric_picture(picture("dots"));
+            let mut two = emb_model::Lettering::new(
+                "HI",
+                emb_letter::LetterSource::font_ref(&block),
+                15.0,
+                Point::new(60.0, 0.0),
+            );
+            two.edit_mut(1).thread = Some(blue);
+            emb_letter::relayout(&mut two, &block);
+            d.add_object(red, ObjectKind::Lettering(Box::new(two)));
+            // Letters of fabric.
+            let mut f = block.clone();
+            f.family = "Fabric".into();
+            f.special = Some(emb_letter::special::Special::Applique);
+            let a = f.letters.get_mut(&'A').unwrap();
+            a.parts = vec![ObjectKind::Applique {
+                pieces: vec![AppliquePiece::new(square(0.0, -15.0), Vec::new())],
+                params: Default::default(),
+            }];
+            (a.fixed, a.tuning) = (false, Vec::new());
+            let mut l = emb_model::Lettering::new(
+                "A",
+                emb_letter::LetterSource::font_ref(&f),
+                20.0,
+                Point::new(100.0, 0.0),
+            );
+            emb_letter::special::set_up(d, &mut l, None, &f, None);
+            emb_letter::relayout(&mut l, &f);
+            d.add_object(red, ObjectKind::Lettering(Box::new(l)));
+            // A piece with a picture and frame-out, locked, with a line inside.
+            let mut piece = AppliquePiece::new(square(0.0, 60.0), Vec::new());
+            piece.picture = Some(FabricFit::new(dots));
+            let host = d.add_object(
+                red,
+                ObjectKind::Applique {
+                    pieces: vec![piece],
+                    params: emb_model::AppliqueParams {
+                        frame_out: true,
+                        ..Default::default()
+                    },
+                },
+            );
+            d.object_mut(host).unwrap().locked = true;
+            let fill = d.add_object(
+                blue,
+                ObjectKind::Fill {
+                    outer: square(40.0, 60.0),
+                    holes: Vec::new(),
+                    params: Default::default(),
+                },
+            );
+            let guest = d.add_object(
+                red,
+                ObjectKind::Fill {
+                    outer: square(42.0, 62.0),
+                    holes: Vec::new(),
+                    params: Default::default(),
+                },
+            );
+            d.insert_into(fill, emb_model::StitchPlace::at(Point::new(47.0, 67.0)), &[guest]);
+        });
+        let all: Vec<ObjectId> = h.st.doc.design().objects().iter().map(|o| o.id).collect();
+        type What = (Vec<emb_model::ThreadId>, Vec<Option<u32>>, usize, bool, bool, String);
+        let what = |d: &Design, id: ObjectId| -> What {
+            let o = d.object(id).unwrap();
+            let pictures = match &o.kind {
+                ObjectKind::Applique { pieces, .. } => pieces.iter().map(|p| p.picture.map(|f| f.picture)).collect(),
+                _ => Vec::new(),
+            };
+            let frame_out = matches!(&o.kind, ObjectKind::Applique { params, .. } if params.frame_out);
+            (
+                o.sew_threads(),
+                pictures,
+                o.stitch_functions.len(),
+                o.locked,
+                frame_out,
+                o.type_name().into(),
+            )
+        };
+        let n = all.len();
+        let before: Vec<What> = all.iter().map(|id| what(h.st.doc.design(), *id)).collect();
+        assert!(before.iter().any(|w| w.0.len() > 1) && before.iter().any(|w| w.4 && w.1[0].is_some()));
+        let threads = h.st.doc.design().threads.len();
+        let check = |h: &Harness, name: &str| {
+            let d = h.st.doc.design();
+            let ids: Vec<ObjectId> = d.objects().iter().map(|o| o.id).collect();
+            assert!(ids.len() > n && ids.len().is_multiple_of(n), "{name}: {}", ids.len());
+            for (k, id) in ids.iter().enumerate() {
+                assert_eq!(what(d, *id), before[k % n], "{name}: object {k}");
+            }
+            assert_eq!((d.threads.len(), d.fabric_pictures.len()), (threads, 1), "{name}");
+            // Each copy has its own object inside.
+            let inside = d.inserted();
+            assert_eq!(inside.len(), ids.len() / n, "{name}");
+            emb_model::project::checked_string(d).expect("it can be saved");
+        };
+        let select = |h: &mut Harness| h.st.selection.set_all(all.clone());
+        for w in kinds() {
+            for merge in [false, true] {
+                if merge && w.kind == ArrangeKind::Kaleidoscope {
+                    continue;
+                }
+                let mut a = w.arrangement();
+                // Far from each other, so a merge joins nothing.
+                match &mut a {
+                    Arrangement::Array { gap_x_mm, gap_y_mm, .. } => (*gap_x_mm, *gap_y_mm) = (400.0, 400.0),
+                    Arrangement::Wreath { radius_mm, ways, .. } => {
+                        *radius_mm = 900.0;
+                        ways.across_mm = ways.across_mm.map(|_| 990.0);
+                    }
+                    Arrangement::Kaleidoscope { radius_mm, .. } => *radius_mm = 900.0,
+                    Arrangement::MirrorMerge { gap_mm, .. } => *gap_mm = 50.0,
+                }
+                select(&mut h);
+                h.st.arrange_selection(&a, merge);
+                check(&h, &format!("{a:?} {merge}"));
+                h.st.doc.undo();
+            }
+        }
+        select(&mut h);
+        h.st.duplicate_selection();
+        h.st.nudge_selection(0.0, 150.0);
+        check(&h, "Duplicate");
+        h.st.copy_again();
+        check(&h, "Copy Again");
+        assert_eq!(h.st.doc.design().objects().len(), 3 * n);
+        // In hoopings: each piece keeps its picture.
+        h.st.doc.edit("hoop", |d| {
+            d.hoop.selection = emb_model::HoopSelection::Preset {
+                id: "medium_130x180".into(),
+            };
+        });
+        h.st.auto_layout();
+        let d = h.st.doc.design();
+        let parts = d.hoopings_of(&h.st.hoops).unwrap();
+        assert!(parts.len() > 1);
+        let mut pieces = 0;
+        for part in &parts {
+            for o in part.design.objects() {
+                if let ObjectKind::Applique { pieces: p, .. } = &o.kind {
+                    assert!(p.iter().all(|p| p.picture.is_some()));
+                    pieces += p.len();
+                }
+            }
+        }
+        assert!(pieces >= 3, "{pieces}");
+    }
+
     /// In a turned design, "right" and "down" are right and down on the
     /// screen, and the size of the window is the size on the screen.
     #[test]

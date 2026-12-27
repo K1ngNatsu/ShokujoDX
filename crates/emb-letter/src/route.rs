@@ -1598,6 +1598,7 @@ pub fn route_in_joined(
             fixed: true,
             tuning,
             fill_parts: letter.fill_parts.clone(),
+            sizes: letter.sizes.clone(),
         },
         Routed {
             trims: trims.saturating_sub(kept),
@@ -1899,6 +1900,7 @@ mod tests {
             fixed: false,
             tuning: Vec::new(),
             fill_parts: Vec::new(),
+            sizes: Vec::new(),
         }
     }
 

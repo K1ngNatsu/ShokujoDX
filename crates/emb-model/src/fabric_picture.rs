@@ -370,6 +370,19 @@ impl Design {
         }
     }
 
+    /// The object `kind` of this design with the color of its fabric in place
+    /// of its picture: for a letter of a font or a key, which have no pictures.
+    pub fn with_plain_fabric(&self, mut kind: ObjectKind) -> ObjectKind {
+        if let ObjectKind::Applique { pieces, .. } = &mut kind {
+            for p in pieces {
+                if let Some(f) = p.picture.take() {
+                    p.fabric = self.fabric_picture(f.picture).map(|q| q.color).or(p.fabric);
+                }
+            }
+        }
+        kind
+    }
+
     /// What is wrong with the pictures of the design, if they are more or
     /// larger than a design can keep, or have no real size.
     pub(crate) fn wrong_pictures(&self) -> Option<&'static str> {

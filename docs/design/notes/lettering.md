@@ -45,6 +45,10 @@ This file has the notes of one area of the project. Lettering objects: the Lette
 ## Monograms and envelopes
 
 - The oval envelope uses the middle `envelope::OVAL_ARC` of an ellipse (no vertical ends), and the oval and diamond monogram styles make the text smaller so that the middle initial is `MonogramSpec::height_mm` high (`monogram::fit_envelope`, ADR 0164).
+- Monograms (ADR 0344): a spec with the default values must give the same stitches and the same text in the file. An ornament from objects keeps its objects in the spec (`MAX_ORNAMENT_PARTS`).
+- Name sheets (`teamnames::layout_pages`, ADR 0345): one part for each hooping, with a `HoopingLayout` that has a split line between the parts. The library of teams is `teams.rs` in the app: names of people, so not in asset packages.
+- A name of a file from data of the user goes through `teamnames::file_part` (app).
+- Keyboard designs (ADR 0346): the baseline of a key is the place of its objects, not a field.
 - Team names (`emb_letter::teamnames`): a name over the width limit is made smaller from the full height of its column (`TeamColumn::shown_height_mm`, `full_height`), so a short name after a long one has the full height again. The threads of letters go to a name by their places (`Lettering::take_threads_by_place`, ADR 0297); the other edits only to the same letter.
 
 ## Control of lettering (P27)

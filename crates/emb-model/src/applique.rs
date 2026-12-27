@@ -313,6 +313,55 @@ impl AppliqueParams {
             .any(|mm| pieces.iter().any(|p| p.loses_line(mm)))
     }
 
+    /// `pieces` without the area `cut` (a knockout). The placement line, the
+    /// cutting line and the cover can go out of the outline, so the fabric
+    /// stops that far before the cut. A rest that is too narrow for the
+    /// stitches goes.
+    pub fn cut_pieces(&self, pieces: &[AppliquePiece], cut: &[Region]) -> Vec<AppliquePiece> {
+        const TOLERANCE_MM: f64 = 0.05;
+        const MIN_WIDTH_MM: f64 = 2.0;
+        let outside = [
+            self.cover.then_some(self.cover_outside_mm),
+            self.placement.then_some(self.placement_outside_mm),
+            self.cut_line.map(|c| c.outside_mm),
+        ];
+        let out = (outside.into_iter().flatten().map(line_outside)).fold(0.0, f64::max);
+        let wide = region::offset(cut, out, Join::Round);
+        let near = |pc: &AppliquePiece| {
+            let b = pc.outer.control_bbox();
+            (wide.iter()).any(|r| r.bbox().zip(b).is_some_and(|(a, b)| a.intersects(&b)))
+        };
+        let mut left = Vec::new();
+        for pc in pieces {
+            let Some(area) = pc.region(TOLERANCE_MM).filter(|_| near(pc)) else {
+                left.push(pc.clone());
+                continue;
+            };
+            let from = pc.middle();
+            let rest = region::difference(std::slice::from_ref(&area), &wide);
+            left.extend(
+                (rest.iter())
+                    .filter(|r| !region::offset(std::slice::from_ref(*r), -MIN_WIDTH_MM / 2.0, Join::Miter).is_empty())
+                    .map(|r| {
+                        let mut p = AppliquePiece {
+                            outer: Path::polygon(&r.outer),
+                            holes: r.holes.iter().map(|h| Path::polygon(h)).collect(),
+                            // The numbers of the edges are those of the old outline.
+                            open_edges: Vec::new(),
+                            ..pc.clone()
+                        };
+                        // Its fabric stays where it was.
+                        let to = p.middle();
+                        if let Some(f) = &mut p.picture {
+                            f.offset += from - to;
+                        }
+                        p
+                    }),
+            );
+        }
+        left
+    }
+
     /// The kind of cover. A column of another kind (from a script) counts
     /// as satin.
     pub fn cover_kind(&self) -> Cover {
