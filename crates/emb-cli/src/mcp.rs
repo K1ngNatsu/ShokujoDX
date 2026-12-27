@@ -950,7 +950,7 @@ static TOOLS: [Tool; 28] = [
     Tool {
         name: "export",
         title: "Export",
-        about: "Writes the output files of the design to a folder: machine files and, if asked, the worksheet, the approval sheet and the picture. Also the project file, which becomes the file of the design. PES and PEC files keep each thread as the nearest of the 64 colors of the Brother palette.",
+        about: "Writes the output files of the design to a folder: machine files and, if asked, the worksheet, the approval sheet and the picture. A design in hoopings has a machine file for each hooping (name_1, name_2). Also the project file, which becomes the file of the design. PES and PEC files keep each thread as the nearest of the 64 colors of the Brother palette.",
         params: &[
             p("folder", Kind::Text, true, "The folder."),
             p(
@@ -1754,10 +1754,18 @@ fn export(s: &mut Session, a: &Args) -> Result<Out, String> {
     if !files.contains(&proj.display().to_string()) {
         files.insert(0, proj.display().to_string());
     }
+    let warnings: Vec<String> = crate::hooping_files(s.design(), None)?
+        .into_iter()
+        .flat_map(|h| h.warnings)
+        .collect();
     s.doc.mark_saved();
     s.note_file(&proj);
     s.path = Some(proj);
-    out(json!({"files": files}))
+    let mut v = json!({"files": files});
+    if !warnings.is_empty() {
+        v["warnings"] = json!(warnings);
+    }
+    out(v)
 }
 
 fn test_swatches(s: &mut Session, a: &Args) -> Result<Out, String> {

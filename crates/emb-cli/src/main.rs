@@ -14,7 +14,8 @@ Usage:
       with no colors takes them from a .inf, .edr or .col file next to it),
       then write a machine file (.dst, .vp3, .pes, .pec, .exp, .jef, .xxx,
       .tbf, .tap, .u01), the stitch list as JSON (.json) or the design
-      picture as SVG (.svg).
+      picture as SVG (.svg). A design in hoopings gets a machine file for
+      each hooping (<output>_1.dst, <output>_2.dst, ...).
   emb-cli inkstitch <design> <out.svg>
       Write a design (.embproj, .svg) as an SVG file with the settings of
       Ink/Stitch: fills, satin columns and lines with their stitch types
@@ -36,6 +37,8 @@ Usage:
       (--flat-picture: the flat look), 254 dots for each inch (--dpi) and
       the fabric color (--clear-picture: no background, for a web shop).
       --sewout-gif writes the sew-out animation (<name> sew-out.gif).
+      A design in hoopings gets a machine file for each hooping
+      (<name>_1.vp3, <name>_2.vp3, ...); the other files have all of it.
       A project in the folder with the same name and another design stays;
       --replace writes over it (also for script --out).
   emb-cli library <folder>... [--search <text>] [--sort name|folder|date|size|stitches|colors|format]
@@ -681,16 +684,18 @@ fn run(args: &[String]) -> Result<(), String> {
                 emb_cli::plan_options(&emb_model::Design::new(""), machine)?;
             }
             let input = read_fabric(input, &out.fabric)?;
-            let (s, warnings) = stitches(&input, machine)?;
+            let (files, warnings) = emb_cli::convert(&input, Path::new(output), machine)?;
             for w in warnings {
                 eprintln!("warning: {w}");
             }
-            emb_cli::write_output_for(&input, &s, Path::new(output), machine)?;
-            println!(
-                "wrote {output}: {} stitches, {} colors",
-                s.stitch_count(),
-                s.color_count()
-            );
+            for (path, s) in files {
+                println!(
+                    "wrote {}: {} stitches, {} colors",
+                    path.display(),
+                    s.stitch_count(),
+                    s.color_count()
+                );
+            }
             Ok(())
         }
         ["inkstitch", input, output] => {

@@ -84,6 +84,8 @@ Hängen Sie die ZIP-Datei an die Nachricht an.
 Schritt, in einem Ordner:
 
 - die **Maschinendateien** (ein oder mehr Formate) und die Projektdatei;
+  ein Design in Einspannungen bekommt eine Maschinendatei für jede
+  Einspannung (name_1, name_2, …);
 - das **Produktions-Arbeitsblatt** und das **Freigabeblatt** (PDF), mit
   einem **Barcode auf dem Arbeitsblatt**, wenn Sie einen wollen, und der
   **Papier**-Größe;

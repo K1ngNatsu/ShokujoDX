@@ -83,7 +83,8 @@ correo. Adjunte el archivo zip al mensaje.
 paso, en una carpeta:
 
 - los **Archivos de máquina** (uno o más formatos) y el archivo de
-  proyecto;
+  proyecto; un diseño en colocaciones tiene un archivo de máquina para cada
+  colocación (nombre_1, nombre_2, …);
 - la **Hoja de trabajo de producción** y la **Hoja de aprobación** (PDF),
   con un **Código de barras en la hoja de trabajo** si lo quiere, y el
   tamaño del **Papel**;

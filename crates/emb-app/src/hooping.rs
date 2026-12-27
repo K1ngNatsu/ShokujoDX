@@ -285,6 +285,24 @@ impl AppState {
         v
     }
 
+    /// The hoopings whose machine files are the files of the open design.
+    /// Empty if the design is one file (it has no hoopings). An error if the
+    /// hoop of the layout is not in the list. All that writes or sends the
+    /// machine files of the open design takes them from here.
+    pub fn file_views(&mut self) -> Result<Arc<Vec<HoopingView>>, String> {
+        let layout = self.doc.design().hooping.as_ref();
+        if layout.is_none_or(|l| l.hoopings.is_empty()) {
+            return Ok(Default::default());
+        }
+        if self.layout_hoop().is_none() {
+            return Err(tr("The hoop of the layout is not in the hoop list.").into());
+        }
+        let views = self.hooping_views();
+        // Nothing sews: the checks of one file say it.
+        let sews = views.iter().any(|v| v.plan.stitches.stitch_count() > 0);
+        Ok(if sews { views } else { Default::default() })
+    }
+
     /// Writes one machine file (and the files of the Output design
     /// profile) for each hooping to `folder` as `name_1.*`, `name_2.*`, …,
     /// and the hooping sheet `name hoopings.pdf`. Returns the files.
@@ -311,10 +329,25 @@ impl AppState {
         });
         for (k, v) in views.iter().enumerate() {
             let file = format!("{name}_{}", k + 1);
+            // The worksheet of a position shows the field of the position,
+            // not the field of all positions together.
+            let mut hoops = self.hoops.clone();
+            let position = layout.hoopings.get(k).and_then(|h| h.position);
+            if let Some(field) = position.and_then(|p| hoop.position_preset(p))
+                && let Some(h) = hoops.hoops.iter_mut().find(|h| h.id == hoop.id)
+            {
+                *h = HoopPreset {
+                    id: hoop.id.clone(),
+                    ..field
+                };
+            }
             let files = crate::output::write_files(
                 &v.out.design,
                 &v.plan,
-                self.catalogs(),
+                crate::output::Catalogs {
+                    hoops: &hoops,
+                    ..self.catalogs()
+                },
                 &profile,
                 folder,
                 &file,
@@ -338,6 +371,7 @@ impl AppState {
                 stitches: v.plan.stitches.stitch_count(),
                 colors: v.plan.stitches.color_count(),
                 turned: layout.hoopings.get(k).is_some_and(|h| h.turned),
+                half_turn: layout.hoopings.get(k).is_some_and(|h| h.half_turn(&hoop)),
                 offset: rot.apply(v.out.design.hoop.center) - rot.apply(first),
                 marks_first: objs.first().is_some_and(|o| is_mark(&o)),
                 marks_last: objs.last().is_some_and(|o| is_mark(&o)),
@@ -567,8 +601,8 @@ pub fn draw(painter: &egui::Painter, rect: Rect, st: &mut AppState) {
         let color = hooping_color(k);
         let selected = st.hoopings_ui.selected == Some(HoopingPick::Hooping(k));
         let width = if selected { 3.0 } else { 1.5 };
-        let turn =
-            emb_geom::Transform::rotate_deg(h.angle_deg()).then(emb_geom::Transform::translate(h.center.x, h.center.y));
+        let turn = emb_geom::Transform::rotate_deg(h.angle_deg(&hoop))
+            .then(emb_geom::Transform::translate(h.center.x, h.center.y));
         if let Some(field) = h.hoop_of(&hoop).outline(Point::ZERO, 0.0) {
             for pl in field.transformed(&turn).flatten(view.tolerance()) {
                 let mut pts: Vec<Pos2> = pl.points.iter().map(|p| to(*p)).collect();
@@ -597,7 +631,12 @@ pub fn draw(painter: &egui::Painter, rect: Rect, st: &mut AppState) {
         painter.text(
             corner,
             egui::Align2::LEFT_TOP,
-            format!("{}", k + 1),
+            // A position with the hoop turned by half a turn (ADR 0331).
+            if h.half_turn(&hoop) {
+                format!("{} · 180°", k + 1)
+            } else {
+                format!("{}", k + 1)
+            },
             egui::FontId::proportional(22.0),
             color,
         );
@@ -641,6 +680,7 @@ pub fn options(ui: &mut egui::Ui, st: &mut AppState) {
     };
     let units = st.settings.units;
     let mut l = layout.clone();
+    let marks = |id: &str| st.hoops.get(id).is_none_or(HoopPreset::marks_by_default);
     egui::Grid::new("hooping_options").num_columns(4).spacing([6.0, 3.0]).show(ui, |ui| {
         ui.label(tr("Hoop"));
         let name = st.hoops.get(&l.hoop).map_or(l.hoop.clone(), |h| h.name.clone());
@@ -665,12 +705,16 @@ pub fn options(ui: &mut egui::Ui, st: &mut AppState) {
             .on_hover_text(tr("How far the fields of two hoopings overlap at least (for Auto layout). The registration marks go there."));
         ui.label(tr("Join overlap"));
         crate::workspace::length_value(ui, &mut l.join_mm, units, 0.0, 5.0)
-            .on_hover_text(tr("How far a cut fill goes into the next hooping, so no fabric shows at the join."));
+            .on_hover_text(tr("How far a cut fill or satin column goes into the next hooping, so no fabric shows at the join."));
         ui.end_row();
         ui.checkbox(&mut l.marks, tr("Registration marks"))
             .on_hover_text(tr("Crosses where two hoopings meet: the first hooping sews them last, the next one first."));
         ui.end_row();
     });
+    // A hoop with positions, a hoop that turns: the marks that fit it.
+    if marks(&l.hoop) != marks(&layout.hoop) {
+        l.marks = marks(&l.hoop);
+    }
     if l != layout {
         st.edit_layout("Hooping options", Some("hooping_options"), |x| *x = l);
     }
@@ -740,16 +784,14 @@ pub fn preview_window(ctx: &egui::Context, st: &mut AppState) {
                             if resp.clicked() {
                                 pick = Some(k);
                             }
-                            let position = st
-                                .doc
-                                .design()
-                                .hooping
-                                .as_ref()
-                                .and_then(|l| l.hoopings.get(k))
-                                .and_then(|h| h.position);
-                            let title = match position {
-                                Some(p) => format!("Hooping {} (position {})", k + 1, p + 1),
-                                None => format!("Hooping {}", k + 1),
+                            let hooping = st.doc.design().hooping.as_ref().and_then(|l| l.hoopings.get(k));
+                            let half = hooping.zip(hoop.as_ref()).is_some_and(|(h, hoop)| h.half_turn(hoop));
+                            let title = match hooping.and_then(|h| h.position) {
+                                Some(p) if half => {
+                                    crate::i18n::fill("Hooping {} (position {}, half a turn)", &[&(k + 1), &(p + 1)])
+                                }
+                                Some(p) => crate::i18n::fill("Hooping {} (position {})", &[&(k + 1), &(p + 1)]),
+                                None => crate::i18n::fill("Hooping {}", &[&(k + 1)]),
                             };
                             ui.colored_label(hooping_color(k), title);
                             ui.label(crate::i18n::fill(
@@ -879,6 +921,65 @@ mod tests {
         let back = emb_formats::vp3::read(&bytes).unwrap();
         let views = h.st.hooping_views();
         assert_eq!(back.stitch_count(), views[0].plan.stitches.stitch_count());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// ADR 0331: the files of a hoop that turns, read back from the disk.
+    /// Each stitch is on the shape that it sews when the hoop is turned.
+    #[test]
+    fn the_files_of_a_turning_hoop_land_on_the_design() {
+        let mut h = Harness::empty();
+        let mut d = emb_model::Design::new("turn");
+        let t = d.add_thread("Blue", emb_model::Rgb(0, 0, 200));
+        // A triangle that is not the same after half a turn.
+        let shape = [
+            Point::new(-150.0, -150.0),
+            Point::new(150.0, -120.0),
+            Point::new(-100.0, 170.0),
+        ];
+        d.add_object(
+            t,
+            ObjectKind::Fill {
+                outer: emb_geom::Path::polygon(&shape),
+                holes: Vec::new(),
+                params: Default::default(),
+            },
+        );
+        d.hoop.selection = HoopSelection::Preset {
+            id: "husqvarna_majestic_turn".into(),
+        };
+        d.machine = Some("husqvarna_epic2".into());
+        h.st.doc = emb_model::Document::new(d);
+        h.st.auto_layout();
+        let l = h.st.doc.design().hooping.clone().unwrap();
+        assert!(l.marks && l.hoopings.len() == 2 && !l.hoopings[0].turned, "{l:?}");
+        h.st.settings.output.worksheet = true;
+        let dir = std::env::temp_dir().join(format!("emb-turning-{}", std::process::id()));
+        h.st.output_hoopings(&dir, "turn").unwrap();
+        let area = [emb_geom::Region::new(shape.to_vec(), Vec::new())];
+        let near = emb_geom::region::offset(&area, 1.0, emb_geom::region::Join::Miter);
+        let mut x = (f64::MAX, f64::MIN);
+        for (k, h) in l.hoopings.iter().enumerate() {
+            let bytes = std::fs::read(dir.join(format!("turn_{}.vp3", k + 1))).unwrap();
+            let s = emb_formats::vp3::read(&bytes).unwrap();
+            let place = |q: Point| {
+                // In file 2, right in the machine is left on the fabric.
+                let q = if k == 1 { Point::new(-q.x, -q.y) } else { q };
+                h.center + q
+            };
+            let (mut on, mut all) = (0, 0);
+            for r in s.records.iter().filter(|r| r.kind == emb_model::StitchKind::Stitch) {
+                let p = place(r.pos);
+                all += 1;
+                if near.iter().any(|g| g.contains(p)) {
+                    on += 1;
+                    x = (x.0.min(p.x), x.1.max(p.x));
+                }
+            }
+            // The rest are the registration marks.
+            assert!(all > 1000 && all - on < 60, "file {}: {on} of {all}", k + 1);
+        }
+        assert!(x.0 < -149.0 && x.1 > 144.0, "{x:?}");
         std::fs::remove_dir_all(&dir).ok();
     }
 

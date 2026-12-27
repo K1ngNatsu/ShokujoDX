@@ -35,6 +35,8 @@ pub mod family;
 pub mod history;
 pub mod hoop;
 pub mod hooping;
+mod hooping_cut;
+mod hooping_order;
 pub mod import;
 pub mod keyboard;
 pub mod knockout;

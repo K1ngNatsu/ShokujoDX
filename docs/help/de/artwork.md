@@ -96,7 +96,13 @@ Andere Befehle des Bereichs:
   denen die beiden verschieden sind. Entfernen Sie in der Liste den Haken
   eines Objekts, damit seine Stiche bleiben, wie sie sind. **Objekte
   erstellen** macht die Änderung; ein Rückgängig nimmt sie zurück. Das
-  Kontextmenü eines Stichobjekts hat diesen Befehl auch. Um es bei jeder
+  Kontextmenü eines Stichobjekts hat diesen Befehl auch. Öffnen Sie
+  **Grenzen**, um festzulegen, wo Satin, Füllung und Linie enden: der
+  breiteste Satin (ein breiterer wird eine Füllung), der längste Stich,
+  der Abstand und der Winkel der Füllreihen, die kürzeste Linie und die
+  Mindestzahl der Stiche eines Objekts. Bild, Liste und Zahlen folgen
+  jeder Änderung. **Standardwerte** setzt sie zurück. Das Programm behält
+  Ihre Grenzen. Um es bei jeder
   Maschinendatei zu tun, die Sie öffnen, wählen Sie in den Optionen
   **Objekte beim Öffnen einer Datei erkennen**. Mit **Umrisse…** öffnen
   Sie die Umrisse desselben Designs (eine Vektordatei, die das andere
