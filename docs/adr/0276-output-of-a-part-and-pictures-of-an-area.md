@@ -21,3 +21,9 @@ Date: 2026-12-26 · Status: Accepted (P28 Milestone 5).
    A side has at most 8,192 pixels.
 5. The drag uses the box of the Zoom tool, and the tool of before comes
    back.
+6. Two selections of one design are two parts (the independent audit,
+   2026-12-27): the second one gets the name `rose part 2`, and the same
+   selection again writes its own files again (ADR 0275).
+7. A design in hoopings can be larger than its hoop, and each file has its
+   place in the hoop. So Output Design of it, and of a part of it, has only
+   the error "no stitches", as Send by Email.

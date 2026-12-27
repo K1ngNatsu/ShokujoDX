@@ -52,7 +52,8 @@ Isacord, Sulky, Robison-Anton, Gunold, Marathon, Floriani y más).
   carta.
 - **Importar carta** lee una carta de una paleta de GIMP (`.gpl`) o de un
   archivo CSV (`code,name,#rrggbb`). La carta se conserva para el próximo
-  inicio.
+  inicio. Si ya hay una carta con su nombre, la nueva recibe un número, y
+  usted conserva las dos.
 
 Imagen a diseño puede tomar sus colores de la carta: vea [Imágenes e
 Imagen a diseño](pictures).

@@ -87,9 +87,10 @@ fn has_number(stem: &str, p: &OutputProfile, n: u32) -> bool {
     stem.match_indices(&needle).any(|(at, _)| {
         let before = stem[..at].chars().next_back();
         let after = stem[at + needle.len()..].chars().next();
-        // "A-1042 0012 worksheet": the number is a word of its own.
+        // "A-1042 0012 worksheet": the number is a word of its own, or it
+        // has the number of a hooping after it ("0012_1").
         (p.name_number == NameNumber::After || before.is_none_or(char::is_whitespace))
-            && after.is_none_or(|c| c.is_whitespace() || c == '.')
+            && after.is_none_or(|c| c.is_whitespace() || c == '.' || c == '_')
     })
 }
 
@@ -112,6 +113,15 @@ fn free_number(folder: &Path, p: &OutputProfile, count: u32) -> u32 {
         n += 1;
     }
     start.min(MAX_NUMBER)
+}
+
+/// Gives the profile the next number that no file of `folder` has. `false`:
+/// there is no larger number.
+pub fn next_free_number(folder: &Path, p: &mut OutputProfile) -> bool {
+    let n = p.next_number;
+    let free = free_number(folder, p, 1);
+    p.next_number = if free > n { free } else { n.saturating_add(1) };
+    n < MAX_NUMBER && p.next_number <= MAX_NUMBER
 }
 
 impl AppState {
@@ -200,8 +210,7 @@ impl AppState {
         };
         dlg.folder = folder.clone();
         let name = dlg.name.trim().to_string();
-        let proj = folder.join(format!("{name}.{}", emb_model::project::FILE_EXTENSION));
-        if name.is_empty() || self.is_other_project(&proj) {
+        if name.is_empty() || self.output_in_the_way(&folder, &name).is_some() {
             return;
         }
         match self.queue_output_to(&folder, &name, false, true) {

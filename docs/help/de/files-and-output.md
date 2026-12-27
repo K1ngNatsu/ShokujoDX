@@ -172,6 +172,17 @@ aller Designs:
   der Pfeil daneben fügt sie hinzu. Ist er leer, hat der Barcode die
   Auftragsnummer, sonst den Dateinamen.
 
+### Dateien eines anderen Designs
+
+Das Programm überschreibt die Dateien eines anderen Designs nicht.
+**Design ausgeben**, **Jetzt ausgeben** und **Einspannungen ausgeben**
+fragen zuerst: Geben Sie einen anderen Namen, oder erlauben Sie, die
+Dateien zu ersetzen. Ein Teil und die **Stapelausgabe** nehmen einen
+freien Namen, zum Beispiel „rose part 2“ oder „rose (2)“. Das Programm
+merkt sich, welche Dateien es für jedes Design geschrieben hat, auch nach
+einem neuen Start. Eine Datei, die ein anderes Programm danach geändert
+hat, gehört nicht dazu.
+
 ## Stapelausgabe
 
 **Ausgabe > Stapelausgabe** macht die Dateien von Design ausgeben für

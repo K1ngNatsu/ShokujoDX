@@ -45,7 +45,8 @@ With designs selected:
 - **Details…** changes the customer, the order number, the dates, the
   status and the tags of the selected designs. A project keeps them in its
   file. For a machine file, the program keeps them beside its settings: if
-  you move or rename the file, they go away.
+  you move or rename the file, they go away. If the designs have different
+  values, **Clear** takes a value out of all of them.
 - **Output selected** makes the files of the output profile (machine
   files, worksheets, pictures) for each selected design, in a folder.
 - **Send to USB** sends the selected designs to the USB stick of the

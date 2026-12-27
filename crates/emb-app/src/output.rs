@@ -22,6 +22,7 @@ use crate::canvas::color32;
 use crate::dock::FitScreen;
 use crate::file::Notice;
 use crate::i18n::tr;
+use crate::output_files::{Claim, Made, Names, Naming};
 use crate::output_names::output_name;
 use crate::parts::Part;
 
@@ -425,36 +426,33 @@ impl OwnedCatalogs {
 /// `machine`. Returns a line for each file (`Err` if its files are not
 /// written).
 ///
-/// Two inputs with one name get different names, and a project file that is
-/// in the folder with another design in it stays (the review of 2026-12-21:
-/// the batch of `rose.dst` replaced the `rose.embproj` beside it).
+/// Two inputs with one name get different names. A file of another design
+/// that is in the folder stays, and also the input itself: the output gets
+/// the name `rose (2)` then (the review of 2026-12-21 and the audit of P28).
 pub fn batch_files(
     paths: &[PathBuf],
     folder: &Path,
     profile: &OutputProfile,
     c: Catalogs,
     machine: Option<&str>,
+    ledger: &crate::output_files::Ledger,
 ) -> (Vec<Result<String, String>>, Vec<PathBuf>) {
     let mut written = Vec::new();
     let mut lines = Vec::new();
-    // The names in use, in lower case: Windows and Macs see no difference.
-    let mut used = std::collections::BTreeSet::new();
     let first = profile.next_number;
+    if let Err(e) = std::fs::create_dir_all(folder) {
+        let e = format!("{}: {e}", folder.display());
+        return (paths.iter().map(|_| Err(e.clone())).collect(), written);
+    }
     for (k, p) in paths.iter().enumerate() {
         // Each design has its own running number.
         let profile = &OutputProfile {
             next_number: first.saturating_add(u32::try_from(k).unwrap_or(u32::MAX)),
             ..profile.clone()
         };
-        let stem = p
+        let name = p
             .file_stem()
             .map_or("design".into(), |s| s.to_string_lossy().into_owned());
-        let mut name = stem.clone();
-        let mut n = 2;
-        while !used.insert(name.to_lowercase()) {
-            name = format!("{stem} ({n})");
-            n += 1;
-        }
         let design = match crate::file::machine_ext(p) {
             Some(_) => emb_library::read_machine_file(p).map(|s| {
                 let mut d = emb_model::design_from_stitches(&s, &name);
@@ -463,7 +461,6 @@ pub fn batch_files(
             }),
             None => emb_library::zip::load_project(p),
         };
-        let mut notes = Vec::new();
         let result = design.and_then(|d| {
             let opts = d
                 .machine
@@ -472,30 +469,38 @@ pub fn batch_files(
                 .map(emb_stitch::PlanOptions::for_machine)
                 .unwrap_or_default();
             let plan = emb_stitch::build_plan(&d, &opts, &mut emb_stitch::StitchCache::default());
-            let proj = folder.join(format!(
-                "{}.{}",
-                output_name(&d, profile, &name),
-                project::FILE_EXTENSION
-            ));
-            // The same design there (a second run) is no other design.
-            let other = proj.exists() && std::fs::read_to_string(&proj).ok() != Some(project::to_string(&d));
-            let keep = if other { Project::Leave } else { Project::Write };
-            let files = write_files(&d, &plan, c, profile, folder, &name, keep)?;
-            notes = hooping_notes(&d, c.hoops);
-            Ok((files, other, proj))
+            let mut names = Names::new(&d, profile, folder, &name, Naming::Batch);
+            // The project of the same design is there (a second run, or the
+            // input is in the folder): it is no other design.
+            let proj = folder.join(format!("{}.{}", names.now(), project::FILE_EXTENSION));
+            let same = proj == *p || std::fs::read_to_string(&proj).is_ok_and(|t| t == project::to_string(&d));
+            let claim = Claim {
+                ledger: ledger.clone(),
+                owner: crate::output_files::Owner {
+                    names: vec![crate::output_files::key(p)],
+                    part: String::new(),
+                },
+                replace: Vec::new(),
+                project: same.then_some(proj),
+            };
+            let files = names
+                .write(
+                    &claim,
+                    |n| planned_files(&d, c.machines, profile, n, true),
+                    |n| make_files(&d, &plan, c, profile, folder, n, Project::Write),
+                )
+                .map_err(crate::output_files::NotPut::text)?;
+            Ok((files, hooping_notes(&d, c.hoops)))
         });
-        if let Ok((files, ..)) = &result {
-            written.extend(files.iter().cloned());
-        }
         let line = match result {
-            Ok((files, true, proj)) => Ok(crate::i18n::fill(
-                "{}: {} files (the project file {} is there already with other contents, so it was not written)",
-                &[&p.display(), &files.len(), &proj.display()],
-            )),
-            Ok((files, false, _)) => Ok(crate::i18n::fill("{}: {} files", &[&p.display(), &files.len()])),
+            Ok((files, notes)) => {
+                written.extend(files.iter().cloned());
+                let line = crate::i18n::fill("{}: {} files", &[&p.display(), &files.len()]);
+                Ok(std::iter::once(line).chain(notes).collect::<Vec<_>>().join("\n"))
+            }
             Err(e) => Err(crate::i18n::fill("{}: not written: {}", &[&p.display(), &e])),
         };
-        lines.push(line.map(|l| std::iter::once(l).chain(notes).collect::<Vec<_>>().join("\n")));
+        lines.push(line);
     }
     (lines, written)
 }
@@ -637,10 +642,51 @@ fn hooping_notes(design: &Design, hoops: &HoopCatalog) -> Vec<String> {
     outs.into_iter().flat_map(|h| h.warnings).collect()
 }
 
-/// Writes the files of the profile for one design to `folder` as `name.*`,
-/// and the project file as `keep` says. A design in hoopings has a machine
-/// file for each of them, `name_1.*`, `name_2.*`, …; the sheets and the
-/// pictures are of all of the design. Returns the files.
+/// The names of the files that [`make_files`] makes with the name `name`,
+/// as far as the design tells without its stitches: some of them are not
+/// made then. `project`: with the project file.
+pub fn planned_files(
+    design: &Design,
+    machines: &MachineCatalog,
+    p: &OutputProfile,
+    name: &str,
+    project: bool,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    let hoopings = design.hooping.as_ref().map_or(0, |l| l.hoopings.len());
+    for ext in formats(p, design, machines) {
+        if hoopings == 0 {
+            out.push(format!("{name}.{ext}"));
+        }
+        out.extend((1..=hoopings).map(|k| format!("{name}_{k}.{ext}")));
+    }
+    if p.color_files {
+        out.extend(emb_formats::colors::EXTENSIONS.iter().map(|e| format!("{name}.{e}")));
+    }
+    let stones = p.stone_template && !design.stones().is_empty();
+    for (on, end) in [
+        (project, ".embproj"),
+        (stones, " template.svg"),
+        (stones, " template.pdf"),
+        (p.worksheet, " worksheet.pdf"),
+        (p.approval, " approval.pdf"),
+        (p.colorway_sheet, " colorways.pdf"),
+        (p.films, " films.pdf"),
+        (p.picture, ".png"),
+        (p.sewout_gif, " sew-out.gif"),
+        (p.picture_svg, ".svg"),
+        (p.csv, ".csv"),
+    ] {
+        if on {
+            out.push(format!("{name}{end}"));
+        }
+    }
+    out
+}
+
+/// Makes and writes the files of the profile, with no look at the files
+/// that are there.
+#[cfg(test)]
 pub fn write_files(
     design: &Design,
     plan: &emb_stitch::StitchPlan,
@@ -652,15 +698,32 @@ pub fn write_files(
 ) -> Result<Vec<PathBuf>, String> {
     std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     let name = output_name(design, profile, name);
-    let name = name.as_str();
-    let stitches = &plan.stitches;
-    let mut written = Vec::new();
-    let date = local_stamp();
-    let write = |path: PathBuf, bytes: &[u8], written: &mut Vec<PathBuf>| -> Result<(), String> {
-        emb_geom::file::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
-        written.push(path);
-        Ok(())
+    let made = make_files(design, plan, c, profile, folder, &name, keep)?;
+    let claim = Claim {
+        replace: made.iter().map(|(p, _)| p.clone()).collect(),
+        ..Claim::default()
     };
+    crate::output_files::put_files(made, &claim).map_err(crate::output_files::NotPut::text)
+}
+
+/// Makes the files of the profile for one design in `folder` as `name.*`
+/// (the full name, with the prefix and the number), and the project file as
+/// `keep` says. A design in hoopings has a machine file for each of them,
+/// `name_1.*`, `name_2.*`, …; the sheets and the pictures are of all of the
+/// design. It writes nothing: [`crate::output_files::put_files`] does.
+pub fn make_files(
+    design: &Design,
+    plan: &emb_stitch::StitchPlan,
+    c: Catalogs,
+    profile: &OutputProfile,
+    folder: &Path,
+    name: &str,
+    keep: Project,
+) -> Result<Made, String> {
+    let stitches = &plan.stitches;
+    let mut written: Made = Vec::new();
+    let date = local_stamp();
+    let add = |path: PathBuf, bytes: Vec<u8>, written: &mut Made| written.push((path, Some(bytes)));
     // A design of rhinestones only has no machine file.
     let sews = stitches.stitch_count() > 0;
     let machine = design
@@ -690,33 +753,33 @@ pub fn write_files(
         for ext in formats(profile, design, c.machines) {
             let bytes = emb_formats::write_machine_with(&ext, s, name, &date, machine.as_ref(), needles.as_ref())
                 .ok_or_else(|| crate::i18n::fill(".{} cannot be written", &[&ext]))?;
-            write(folder.join(format!("{name}.{ext}")), &bytes, &mut written)?;
+            add(folder.join(format!("{name}.{ext}")), bytes, &mut written);
         }
     }
     if profile.color_files && sews {
         for ext in emb_formats::colors::EXTENSIONS {
             if let Some(bytes) = emb_formats::colors::write(ext, &stitches.threads) {
-                write(folder.join(format!("{name}.{ext}")), &bytes, &mut written)?;
+                add(folder.join(format!("{name}.{ext}")), bytes, &mut written);
             }
         }
     }
     match keep {
         Project::Write => {
             let proj = folder.join(format!("{name}.{}", project::FILE_EXTENSION));
-            project::save(design, &proj).map_err(|e| e.to_string())?;
-            written.push(proj);
+            let text = project::checked_string(design).map_err(|e| e.to_string())?;
+            add(proj, text.into_bytes(), &mut written);
         }
-        Project::At(proj) => written.push(proj.to_path_buf()),
+        Project::At(proj) => written.push((proj.to_path_buf(), None)),
         Project::Leave => {}
     }
     if profile.stone_template
         && let Some(t) = design.stone_template(profile.stone_clearance_mm)
     {
-        write(
+        add(
             folder.join(format!("{name} template.svg")),
-            emb_formats::stones::svg(&t).as_bytes(),
+            emb_formats::stones::svg(&t).into_bytes(),
             &mut written,
-        )?;
+        );
         let spec = emb_render::stone_sheet::StoneSheetSpec {
             name: crate::file::shown_name(&design.name),
             paper: profile.paper,
@@ -725,12 +788,12 @@ pub fn write_files(
         let mut pages = emb_render::stone_sheet::pages(&t, &spec);
         c.report().stamp(&mut pages);
         let pdf = emb_render::pdf::write(&pages, &design.name);
-        write(folder.join(format!("{name} template.pdf")), &pdf, &mut written)?;
+        add(folder.join(format!("{name} template.pdf")), pdf, &mut written);
     }
 
     let files: Vec<String> = written
         .iter()
-        .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .filter_map(|(p, _)| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .collect();
     let mut data = sheet_data(design, stitches, c, files);
     data.stop_notes = plan.stop_notes(design);
@@ -741,7 +804,7 @@ pub fn write_files(
         let mut pages = sheet::production(&data, profile.paper);
         add_colorways(&mut pages, &data, design, stitches, profile.paper);
         let pdf = emb_render::pdf::write(&pages, &design.name);
-        write(folder.join(format!("{name} worksheet.pdf")), &pdf, &mut written)?;
+        add(folder.join(format!("{name} worksheet.pdf")), pdf, &mut written);
     }
     let ground = Some(emb_render::fabric::Ground::of(&c.fabrics.of(design), design));
     if profile.approval {
@@ -756,17 +819,17 @@ pub fn write_files(
         }
         add_colorways(&mut pages, &data, design, stitches, profile.paper);
         let pdf = emb_render::pdf::write(&pages, &design.name);
-        write(folder.join(format!("{name} approval.pdf")), &pdf, &mut written)?;
+        add(folder.join(format!("{name} approval.pdf")), pdf, &mut written);
     }
     if profile.colorway_sheet {
         let pages = emb_render::color_sheets::colorways(&data, design, stitches, profile.paper);
         let pdf = emb_render::pdf::write(&pages, &design.name);
-        write(folder.join(format!("{name} colorways.pdf")), &pdf, &mut written)?;
+        add(folder.join(format!("{name} colorways.pdf")), pdf, &mut written);
     }
     if profile.films {
         let pages = emb_render::color_sheets::films(&data, design, stitches, profile.paper);
         let pdf = emb_render::pdf::write(&pages, &design.name);
-        write(folder.join(format!("{name} films.pdf")), &pdf, &mut written)?;
+        add(folder.join(format!("{name} films.pdf")), pdf, &mut written);
     }
     if profile.picture {
         let pic = emb_render::picture::design_picture(
@@ -779,7 +842,7 @@ pub fn write_files(
             design.background.filter(|_| !profile.clear_picture),
             &sheet_look(design, c.fabrics, profile.flat_picture),
         );
-        write(folder.join(format!("{name}.png")), &pic.png(), &mut written)?;
+        add(folder.join(format!("{name}.png")), pic.png(), &mut written);
     }
     if profile.sewout_gif && sews {
         let gif = emb_render::picture::sewout_gif(
@@ -789,7 +852,7 @@ pub fn write_files(
             ground,
             &sheet_look(design, c.fabrics, false),
         )?;
-        write(folder.join(format!("{name} sew-out.gif")), &gif, &mut written)?;
+        add(folder.join(format!("{name} sew-out.gif")), gif, &mut written);
     }
     if profile.picture_svg {
         let svg = emb_render::svg::picture(
@@ -799,11 +862,11 @@ pub fn write_files(
             2.0,
             design.background,
         );
-        write(folder.join(format!("{name}.svg")), svg.as_bytes(), &mut written)?;
+        add(folder.join(format!("{name}.svg")), svg.into_bytes(), &mut written);
     }
     if profile.csv {
         let csv = sheet::csv_file(&[sheet::csv_row(&data)]);
-        write(folder.join(format!("{name}.csv")), csv.as_bytes(), &mut written)?;
+        add(folder.join(format!("{name}.csv")), csv.into_bytes(), &mut written);
     }
     Ok(written)
 }
@@ -961,7 +1024,7 @@ impl AppState {
     /// project has the whole design (ADR 0276).
     pub fn queue_output_part(&mut self, folder: &Path, name: &str, part: Part) -> Result<(), String> {
         let made = self.design_part(part);
-        let report = self.report_of(&made.0, &made.1);
+        let report = self.output_report(part);
         let stones_only = report.stitches == 0 && !made.0.stones().is_empty();
         if let Some(e) = report
             .errors
@@ -975,11 +1038,20 @@ impl AppState {
         let profile = self.take_output_numbers(folder, 1);
         let catalogs = self.owned_catalogs();
         let (f, n) = (folder.to_path_buf(), part.file_name(name));
+        let claim = self.output_claim(folder, &n, self.part_key(part));
         let work: crate::jobs::Work = Box::new(move || {
-            let files = write_files(&made.0, &made.1, catalogs.view(), &profile, &f, &n, Project::Leave)?;
+            let c = catalogs.view();
+            let files = Names::new(&made.0, &profile, &f, &n, Naming::Number)
+                .write(
+                    &claim,
+                    |n| planned_files(&made.0, c.machines, &profile, n, false),
+                    |n| make_files(&made.0, &made.1, c, &profile, &f, n, Project::Leave),
+                )
+                .map_err(crate::output_files::NotPut::text)?;
             Ok(crate::jobs::JobOutput {
                 message: crate::i18n::fill("Output: {} files in {}", &[&files.len(), &f.display()]),
                 files,
+                lines: hooping_notes(&made.0, c.hoops),
                 ..Default::default()
             })
         });
@@ -993,6 +1065,47 @@ impl AppState {
         Ok(())
     }
 
+    /// The checks of Output Design. A design in hoopings can be larger than
+    /// the hoop: each file has its own place in it, so only a design with no
+    /// stitches is an error then (as for Send by Email).
+    pub fn output_report(&mut self, part: Part) -> crate::export::Report {
+        let mut r = if part == Part::All {
+            self.export_report()
+        } else {
+            let made = self.design_part(part);
+            self.report_of(&made.0, &made.1)
+        };
+        let layout = self.doc.design().hooping.as_ref().filter(|l| !l.hoopings.is_empty());
+        if layout.is_some_and(|l| self.hoops.get(&l.hoop).is_some()) {
+            r.errors.retain(|e| e.text == crate::export::NO_STITCHES);
+        }
+        r
+    }
+
+    /// The first file that Output Design of the whole design would write
+    /// over in `folder`, and that is not from this design.
+    pub fn output_in_the_way(&self, folder: &Path, name: &str) -> Option<PathBuf> {
+        let (d, p) = (self.doc.design(), &self.settings.output);
+        self.file_in_the_way(folder, name, true, |n| planned_files(d, &self.machines, p, n, false))
+    }
+
+    /// The name of the files that Output Design writes in `folder`, for the
+    /// window. A design in hoopings has a number for each of them.
+    fn sample_name(&self, p: &OutputProfile, folder: &Path, name: &str, part: Part) -> String {
+        let d = self.doc.design();
+        let naming = if part == Part::All { Naming::Ask } else { Naming::Number };
+        let mut names = Names::new(d, p, folder, name, naming);
+        let claim = self.output_claim(folder, name, self.part_key(part));
+        let name = names
+            .free(&claim, |n| planned_files(d, &self.machines, p, n, false))
+            .unwrap_or_else(|_| names.now());
+        match d.hooping.as_ref().map_or(0, |l| l.hoopings.len()) {
+            0 => name,
+            1 => format!("{name}_1"),
+            n => format!("{name}_1 … {name}_{n}"),
+        }
+    }
+
     /// Remembers the folder for Output Now.
     fn keep_output_folder(&mut self, folder: &Path) {
         if self.settings.output_folder.as_deref() != Some(folder) {
@@ -1003,10 +1116,14 @@ impl AppState {
     }
 
     /// The project file at `path` is there and it is not the one of this
-    /// tab, nor a copy that this tab wrote: a save there would replace
-    /// another design (the review of 2026-12-21).
+    /// tab, nor a copy that this design wrote, also before the last start of
+    /// the program: a save there would replace another design (the review of
+    /// 2026-12-21).
     pub(crate) fn is_other_project(&self, path: &Path) -> bool {
-        path.exists() && self.file_path.as_deref() != Some(path) && self.project_copies.get(path) != Some(&self.doc_id)
+        path.exists()
+            && self.file_path.as_deref() != Some(path)
+            && self.project_copies.get(path) != Some(&self.doc_id)
+            && self.output_files.is_of(path, &self.output_owner(String::new())) != Some(true)
     }
 
     /// Output design as a job (the Output button): the checks and the
@@ -1024,7 +1141,7 @@ impl AppState {
     /// folder of the output gets a copy (ADR 0275). Else the project in the
     /// folder of the output becomes its file.
     pub fn queue_output_to(&mut self, folder: &Path, name: &str, replace: bool, keep_home: bool) -> Result<(), String> {
-        let report = self.export_report();
+        let report = self.output_report(Part::All);
         // A design of rhinestones only makes its template and sheets, with
         // no machine file.
         let stones_only = report.stitches == 0 && !self.placed_stones().is_empty();
@@ -1043,6 +1160,10 @@ impl AppState {
                 &[&proj.display()],
             ));
         }
+        if !replace && let Some(p) = self.output_in_the_way(folder, name) {
+            return Err(crate::output_files::taken_text(&p));
+        }
+        let mut claim = self.output_claim(folder, name, String::new());
         let home = self.file_path.clone().filter(|h| keep_home && *h != proj);
         let own = home.as_ref().unwrap_or(&proj).clone();
         if !self.save_to(&own) {
@@ -1063,13 +1184,34 @@ impl AppState {
         let plan = self.plan_view().plan.clone();
         self.keep_output_folder(folder);
         let profile = self.take_output_numbers(folder, 1);
+        // The files are from the design, and from its project here: that
+        // one can be opened too.
+        claim.owner = self.output_owner(String::new());
+        claim.owner.names.push(crate::output_files::key(&proj));
+        self.output_files.record([proj.as_path()], &claim.owner);
+        if replace {
+            let name = output_name(&design, &profile, name);
+            let there = planned_files(&design, &self.machines, &profile, &name, false);
+            claim.replace = there
+                .into_iter()
+                .map(|f| folder.join(f))
+                .filter(|f| f.exists())
+                .collect();
+        }
         let again_profile = profile.clone();
         let catalogs = self.owned_catalogs();
         let (f, n, p) = (folder.to_path_buf(), name.to_string(), proj.clone());
         let work: crate::jobs::Work = Box::new(move || {
             // The project is saved already. A second save here, after the
             // jobs that wait, wrote this older design over a newer save.
-            let files = write_files(&design, &plan, catalogs.view(), &profile, &f, &n, Project::At(&p))?;
+            let c = catalogs.view();
+            let files = Names::new(&design, &profile, &f, &n, Naming::Ask)
+                .write(
+                    &claim,
+                    |n| planned_files(&design, c.machines, &profile, n, false),
+                    |n| make_files(&design, &plan, c, &profile, &f, n, Project::At(&p)),
+                )
+                .map_err(crate::output_files::NotPut::text)?;
             Ok(crate::jobs::JobOutput {
                 message: crate::i18n::fill("Output: {} files in {}", &[&files.len(), &f.display()]),
                 files,
@@ -1318,12 +1460,13 @@ pub fn paint_page(painter: &egui::Painter, rect: Rect, page: &Page) {
 /// The Output design dialog and the print preview window.
 pub fn windows(ctx: &egui::Context, st: &mut AppState) {
     output_window(ctx, st);
+    crate::hooping::output_window(ctx, st);
     preview_window(ctx, st);
 }
 
-fn profile_ui(ui: &mut egui::Ui, st: &mut AppState, name: &str, part: Part) {
+fn profile_ui(ui: &mut egui::Ui, st: &mut AppState, folder: &Path, name: &str, part: Part) {
     let mut p = st.settings.output.clone();
-    let sample = |p: &OutputProfile| output_name(st.doc.design(), p, name);
+    let sample = |p: &OutputProfile| st.sample_name(p, folder, name, part);
     let default = formats(&OutputProfile::default(), st.doc.design(), &st.machines);
     let before = p.preset();
     let mut preset = before;
@@ -1515,20 +1658,17 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
             crate::output_names::profiles_ui(ui, st, &mut dlg.folder, &mut dlg.new_profile);
             ui.separator();
             let name = dlg.part.file_name(dlg.name.trim());
-            profile_ui(ui, st, &name, dlg.part);
+            profile_ui(ui, st, &dlg.folder, &name, dlg.part);
             ui.separator();
             let whole = dlg.part == Part::All;
-            let mut report = if whole {
-                st.export_report()
-            } else {
-                let made = st.design_part(dlg.part);
-                st.report_of(&made.0, &made.1)
-            };
+            let mut report = st.output_report(dlg.part);
             if dlg.part == Part::Stones {
                 report.errors.retain(|e| e.text != crate::export::NO_STITCHES);
             }
             if !whole {
                 ui.weak(tr("The project file is not written: it has the whole design."));
+                let sample = st.sample_name(&st.settings.output, &dlg.folder, &name, dlg.part);
+                ui.weak(crate::i18n::fill("The files: {}", &[&sample]));
             }
             for e in &report.errors {
                 ui.colored_label(Color32::from_rgb(220, 60, 50), format!("⛔ {}", e.text));
@@ -1536,13 +1676,22 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
             let proj = dlg
                 .folder
                 .join(format!("{}.{}", dlg.name.trim(), project::FILE_EXTENSION));
-            let other = whole && st.is_other_project(&proj);
-            if other {
-                ui.colored_label(
-                    Color32::from_rgb(220, 60, 50),
-                    crate::i18n::fill("The folder has another design with the name {}.", &[&dlg.name.trim()]),
-                );
-                ui.checkbox(&mut dlg.replace, tr("Replace that design"));
+            let way = whole
+                .then(|| st.output_in_the_way(&dlg.folder, dlg.name.trim()))
+                .flatten();
+            let other = way.is_some();
+            if let Some(p) = way {
+                let red = Color32::from_rgb(220, 60, 50);
+                if p == proj {
+                    ui.colored_label(
+                        red,
+                        crate::i18n::fill("The folder has another design with the name {}.", &[&dlg.name.trim()]),
+                    );
+                    ui.checkbox(&mut dlg.replace, tr("Replace that design"));
+                } else {
+                    ui.colored_label(red, crate::output_files::way_text(&p));
+                    crate::output_files::replace_box(ui, &mut dlg.replace);
+                }
             } else {
                 // The permission is for one name in one folder.
                 dlg.replace = false;
@@ -2003,6 +2152,7 @@ mod tests {
             &st.settings.output,
             st.catalogs(),
             machine.as_deref(),
+            &Default::default(),
         );
         assert!(lines[0].as_ref().is_ok_and(|l| l.ends_with("4 files")), "{lines:?}");
         assert!(lines[1].as_ref().is_ok_and(|l| l.ends_with("4 files")), "{lines:?}");
@@ -2039,7 +2189,14 @@ mod tests {
         st.save_to(&dir.join("rose.embproj"));
         let plan = st.plan_view().plan.stitches.clone();
         std::fs::write(dir.join("rose.dst"), emb_formats::dst::write(&plan, "rose")).unwrap();
-        batch_files(&[dir.join("rose.dst")], &dir, &st.settings.output, st.catalogs(), None);
+        batch_files(
+            &[dir.join("rose.dst")],
+            &dir,
+            &st.settings.output,
+            st.catalogs(),
+            None,
+            &Default::default(),
+        );
         let d = project::load(&dir.join("rose.embproj")).unwrap();
         std::fs::remove_dir_all(&dir).ok();
         assert!(
@@ -2152,6 +2309,7 @@ mod tests {
             &st.settings.output,
             st.catalogs(),
             None,
+            &Default::default(),
         );
         assert!(lines.iter().all(Result::is_ok), "{lines:?}");
         assert!(out.join("rose.embproj").exists() && out.join("rose (2).embproj").exists());

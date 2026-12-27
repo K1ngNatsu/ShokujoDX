@@ -738,13 +738,36 @@ windows and of the sheets.
 
 **Measured.** An order in 5,000 designs is found in 2 to 10 ms (release;
 to read the file of the index takes 28 ms). Four designs through
-`emb-cli output` of before P28 (a build of 2026-12-24) and of now (DST, VP3, PES, worksheet, approval
-sheet, SVG, CSV, with and without an order): 28 of 29 files are the same,
-byte for byte. The other one is the worksheet with an order: it has no
+`emb-cli output` of before P28 (a build of 2026-12-24) and of now (DST,
+VP3, PES, worksheet, approval sheet, SVG, CSV, with and without an order):
+28 of 29 files are the same, byte for byte. The other one is the worksheet with an order: it has no
 empty table head at the foot of page 1 now.
 
 **Left as they are.** See "Shop, orders and the library" in
 `open-work.md`, section 5.
+
+**Fixed after an independent audit (2026-12-27).** Each has a test.
+
+- **Files of another design** (ADR 0275). Output Hoopings with a number in
+  place of the name wrote all hoopings to one file and over the project of
+  another design, and did not count up. The check for another design did
+  not know the prefix, the order number and the machine files. Two
+  selections of one design had one name. After a new start, Output Now
+  asked about its own files. Two programs could take one number. Now a
+  list of the output files says which design wrote each of them, and no
+  output writes over a file that is not its own with no question.
+- **Output Design of a design in hoopings** that is larger than its hoop
+  was refused, also for a part of it (ADR 0276).
+- **Thread charts** (ADR 0277). An import wrote over the chart of the user
+  with the same file name. CSV files of other programs with more columns
+  gave a wrong brand and chart name. The window says that a chart with no
+  threads is not saved, and such a chart keeps a new name.
+- **The library** (ADR 0273). Two open programs lost details of machine
+  files. Different values can be cleared, and the dates say "Different
+  values" too.
+- **Order Details.** Undo with an unfinished text in Tags put the tags
+  back.
+- **Compare Machines.** A machine with one needle had no thread changes.
 
 **Open.** A sheet on a real printer, and a barcode with its own text on a
 real scanner.

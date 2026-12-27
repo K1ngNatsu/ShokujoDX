@@ -329,9 +329,10 @@ impl AppState {
         };
         let catalogs = self.owned_catalogs();
         let (f, n) = (folder.clone(), paths.len());
+        let ledger = self.output_files.clone();
         let work: Work = Box::new(move || {
             let (results, files) =
-                crate::output::batch_files(&paths, &f, &profile, catalogs.view(), machine.as_deref());
+                crate::output::batch_files(&paths, &f, &profile, catalogs.view(), machine.as_deref(), &ledger);
             let failed = results.iter().filter(|l| l.is_err()).count();
             let lines: Vec<String> = results.into_iter().map(|l| l.unwrap_or_else(|e| e)).collect();
             if failed == n {

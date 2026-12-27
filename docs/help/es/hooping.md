@@ -89,7 +89,9 @@ El panel **Bastidor > Opciones de bastidores** tiene:
   el orden de sus números.
 - **Producir colocaciones** escribe un archivo de máquina para cada
   colocación (nombre_1, nombre_2, …), con los archivos de Producir diseño,
-  y una hoja de colocaciones (PDF) con el orden y los lugares.
+  y una hoja de colocaciones (PDF) con el orden y los lugares. Los nombres
+  tienen el texto, el número de pedido y el número correlativo que usted
+  configura en Producir diseño.
 
 ## Cómo bordar las colocaciones
 

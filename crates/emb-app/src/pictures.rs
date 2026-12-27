@@ -1023,6 +1023,24 @@ fn scenes() -> Vec<Scene> {
         shop_library(st);
         st.open_library_details();
     }));
+    // Designs with different values, and the question of Output Hoopings.
+    v.push(Scene::new("shop library different", View::Windows, |st, _| {
+        shop_library(st);
+        let all: Vec<_> = st.library.index.entries.iter().map(|e| e.path.clone()).collect();
+        st.library.selected = all.into_iter().collect();
+        st.open_library_details();
+    }));
+    v.push(Scene::new("shop hoopings question", View::Windows, |st, _| {
+        let dir = std::env::temp_dir().join("emb-hoopings-question");
+        std::fs::create_dir_all(&dir).ok();
+        std::fs::write(dir.join("Untitled hoopings.pdf"), "other").ok();
+        st.auto_layout();
+        st.hoopings_ui.ask = Some(crate::hooping::HoopingOutput {
+            folder: dir,
+            name: "Untitled".into(),
+            replace: false,
+        });
+    }));
     // The color box (ADR 0255), and new lettering with a text.
     v.push(Scene::new("color box", View::Screen, |st, ctx| {
         let id = st.doc.design().objects()[0].id;

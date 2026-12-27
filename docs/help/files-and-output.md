@@ -160,6 +160,16 @@ designs:
   can have fields, for example `{order}/{customer}`; the arrow beside it
   adds them. Empty, the barcode has the order number, else the file name.
 
+### Files of another design
+
+The program does not write over the files of another design. **Output
+Design**, **Output Now** and **Output Hoopings** ask you first: give
+another name, or permit the program to replace the files. A part and
+**Batch Output** take a free name, for example "rose part 2" or
+"rose (2)". The program remembers which files it wrote for each design,
+also after a new start. A file that another program changed since then is
+not one of them.
+
 ## Batch output
 
 **Output > Batch Output** makes the files of Output design for many

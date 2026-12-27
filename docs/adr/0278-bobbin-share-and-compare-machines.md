@@ -23,3 +23,5 @@ Date: 2026-12-26 · Status: Accepted (P28 Milestone 6).
    difference between the times.
 6. The fastest machine is first. A machine with no hoop that is large
    enough is last, with a note.
+7. A machine with one needle shows its color changes as thread changes by
+   hand. Its times count them as color changes already.

@@ -248,6 +248,8 @@ pub struct AppState {
     /// with the design (`doc_id`) of each: a second export can replace its
     /// own copy.
     pub project_copies: std::collections::BTreeMap<std::path::PathBuf, u64>,
+    /// Which design wrote which output file (ADR 0275).
+    pub output_files: crate::output_files::Ledger,
     /// The open print preview.
     pub preview: Option<crate::output::Preview>,
     pub fabrics: emb_model::FabricCatalog,
@@ -440,7 +442,7 @@ pub struct AppState {
     /// The logo of the report settings (ADR 0271).
     pub report_logo: crate::report_window::Logo,
     /// The tags as the user types them in the Order Details window.
-    pub tags_text: Option<String>,
+    pub tags_text: Option<(String, Vec<String>)>,
     /// The Thread Stock window (P13 Milestone 3, ADR 0066), its state, and
     /// the chart that showed before Only threads in stock.
     pub show_stock: bool,
@@ -811,6 +813,8 @@ impl EmbApp {
             state.focus_library = false;
         }
         state.jobs = crate::jobs::Queue::load(crate::about::user_folder().map(|d| d.join("exports.json")));
+        state.output_files =
+            crate::output_files::Ledger::new(crate::about::user_folder().map(|d| d.join("output-files.json")));
         crate::canvas::set_calibration(state.settings.screen_calibration);
         state.save_settings = true;
         // The hoops that are gone go from the file too: the message comes
@@ -1079,6 +1083,7 @@ impl AppState {
             canvas_rect: None,
             output: None,
             project_copies: Default::default(),
+            output_files: Default::default(),
             preview: None,
             fabrics: emb_model::FabricCatalog::builtin(),
             fabric_dialog: None,

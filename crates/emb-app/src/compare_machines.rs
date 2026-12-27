@@ -18,7 +18,8 @@ pub struct OnMachine {
     /// The time to sew one piece, in minutes.
     pub piece_minutes: f64,
     pub order: RunTime,
-    /// The thread changes by hand: more threads than needles.
+    /// The thread changes by hand: more threads than needles, or each color
+    /// change of a machine with one needle.
     pub thread_changes: usize,
     /// A hoop of the machine is large enough for the design.
     pub fits: bool,
@@ -56,8 +57,10 @@ impl AppState {
             .into_iter()
             .filter_map(|m| {
                 let t = self.sew_times_of(Some(&m.id))?;
-                let changes = emb_model::needles::plan_for(d, s, m, self.settings.needles.get(&m.id))
-                    .map_or(0, |p| p.changes.len());
+                // The times of a machine with one needle have its color
+                // changes already; only more changes count as stops.
+                let needles = emb_model::needles::plan_for(d, s, m, self.settings.needles.get(&m.id));
+                let changes = needles.as_ref().map_or(0, |p| p.changes.len());
                 let piece = t.minutes_of(s, changes);
                 Some(OnMachine {
                     id: m.id.clone(),
@@ -65,7 +68,10 @@ impl AppState {
                     stitches_per_minute: t.stitches_per_minute,
                     piece_minutes: piece,
                     order: run_time(&t, piece, quantity),
-                    thread_changes: changes,
+                    thread_changes: match needles {
+                        Some(_) => changes,
+                        None => s.color_count().saturating_sub(1),
+                    },
                     fits: size.is_none_or(|(w, h)| {
                         m.hoops
                             .iter()
@@ -196,6 +202,19 @@ mod tests {
         // In order: the machines with a hoop, the fastest first.
         let key = |r: &OnMachine| (u8::from(!r.fits), r.order.minutes);
         assert!(rows.windows(2).all(|w| key(&w[0]) <= key(&w[1])));
+    }
+
+    /// Finding 11 of the audit of P28.
+    #[test]
+    fn a_machine_with_one_needle_has_its_thread_changes() {
+        let mut h = Harness::new();
+        let st = &mut h.st;
+        let colors = st.plan_view().plan.stitches.color_count();
+        assert!(colors > 1);
+        let now = st.doc.design().machine.clone().unwrap();
+        let rows = st.compare_machines();
+        let r = rows.iter().find(|r| r.id == now).unwrap();
+        assert_eq!(r.thread_changes, colors - 1);
     }
 
     #[test]

@@ -37,6 +37,8 @@ pub struct DetailsDialog {
     /// The designs have different values (the text fields, the status and
     /// the tags).
     mixed: [bool; FIELDS + 2],
+    /// The user takes a different value out of all the designs.
+    clear: [bool; FIELDS + 2],
     tags_before: String,
     pub tags: String,
 }
@@ -72,6 +74,7 @@ impl DetailsDialog {
             now: before.clone(),
             before,
             mixed,
+            clear: [false; FIELDS + 2],
             tags_before: tags.clone(),
             tags,
         }
@@ -80,21 +83,22 @@ impl DetailsDialog {
     /// Puts the values that the user changed into `d`.
     fn apply(&self, d: &mut Details) {
         let (mut before, mut now) = (self.before.clone(), self.now.clone());
-        for ((a, b), v) in fields(&mut before).into_iter().zip(fields(&mut now)).zip(fields(d)) {
-            if a != b {
+        let values = fields(&mut before).into_iter().zip(fields(&mut now)).zip(fields(d));
+        for (((a, b), v), clear) in values.zip(self.clear) {
+            if a != b || clear {
                 *v = b.trim().to_string();
             }
         }
-        if self.before.status != self.now.status {
+        if self.before.status != self.now.status || self.clear[FIELDS] {
             d.status = self.now.status;
         }
-        if self.tags_before != self.tags {
+        if self.tags_before != self.tags || self.clear[FIELDS + 1] {
             d.tags = emb_model::order::tags_from(&self.tags);
         }
     }
 
     fn changed(&self) -> bool {
-        self.before != self.now || self.tags_before != self.tags
+        self.before != self.now || self.tags_before != self.tags || self.clear.contains(&true)
     }
 }
 
@@ -141,7 +145,13 @@ impl AppState {
     pub fn save_library_details(&mut self, dlg: &DetailsDialog) -> Vec<String> {
         use emb_library::{details::in_the_file, zip};
         let mut problems = Vec::new();
-        let mut store = self.library.details.clone();
+        // The file as it is now: a second program has its own changes there.
+        let file = self.details_file().filter(|f| f.exists());
+        let mut store = match file.map(|f| DetailsStore::load(&f)) {
+            Some(Ok(s)) => s,
+            None => self.library.details.clone(),
+            Some(Err(e)) => return vec![e],
+        };
         let mut done: Vec<(PathBuf, Details, Option<std::fs::Metadata>)> = Vec::new();
         for p in &dlg.paths {
             let problem = |why: &str| format!("{}: {why}", p.display());
@@ -176,7 +186,7 @@ impl AppState {
                 Err(e) => problems.push(problem(&e.to_string())),
             }
         }
-        if store != self.library.details
+        if dlg.paths.iter().any(|p| !in_the_file(p))
             && let Some(f) = self.details_file()
             && let Err(e) = store.save(&f)
         {
@@ -186,6 +196,7 @@ impl AppState {
             self.library.details = store;
         }
         let mut index = std::mem::take(&mut self.library.index);
+        index.take_details(&self.library.details);
         let mut places: std::collections::HashMap<PathBuf, usize> = std::collections::HashMap::new();
         for (k, e) in index.entries.iter().enumerate() {
             places.insert(e.path.clone(), k);
@@ -240,35 +251,60 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 }
             }
             let mixed = dlg.mixed;
-            let hint = |k: usize| if mixed[k] { tr("Different values") } else { "" };
             egui::Grid::new("library_details")
                 .num_columns(2)
                 .spacing([12.0, 6.0])
                 .show(ui, |ui| {
-                    use crate::order::{date_row, text_row};
-                    let d = &mut dlg.now;
-                    text_row(ui, tr("Order number"), &mut d.number, hint(0));
-                    text_row(ui, tr("Customer"), &mut d.customer, hint(1));
-                    text_row(ui, tr("Garment"), &mut d.garment, hint(2));
-                    date_row(ui, tr("Due date"), &mut d.due);
-                    date_row(ui, tr("Order date"), &mut d.ordered);
+                    use crate::order::{date_field, status_list, text_field};
+                    let hint = |k: usize, other: &'static str| if mixed[k] { tr("Different values") } else { other };
+                    // The button of a row with different values.
+                    let clear = |ui: &mut egui::Ui, on: &mut bool, k: usize| {
+                        if mixed[k] {
+                            ui.toggle_value(on, tr("Clear"))
+                                .on_hover_text(tr("Take this value out of all these designs."));
+                        }
+                    };
+                    let labels = [
+                        tr("Order number"),
+                        tr("Customer"),
+                        tr("Garment"),
+                        tr("Due date"),
+                        tr("Order date"),
+                        tr("Contact"),
+                        tr("Sales person"),
+                        tr("Customer reference"),
+                    ];
+                    let rows = fields(&mut dlg.now).into_iter().zip(labels);
+                    for (k, ((v, label), on)) in rows.zip(&mut dlg.clear).enumerate() {
+                        ui.label(label);
+                        ui.horizontal(|ui| {
+                            if k == 3 || k == 4 {
+                                date_field(ui, v, hint(k, "YYYY-MM-DD"));
+                            } else {
+                                text_field(ui, v, hint(k, ""));
+                            }
+                            clear(ui, on, k);
+                            *on &= v.is_empty();
+                        });
+                        ui.end_row();
+                    }
                     ui.label(tr("Status"));
                     ui.horizontal(|ui| {
-                        crate::order::status_list(ui, "library_status", &mut d.status);
+                        status_list(ui, "library_status", &mut dlg.now.status);
                         if mixed[FIELDS] {
                             ui.weak(tr("Different values"));
                         }
+                        clear(ui, &mut dlg.clear[FIELDS], FIELDS);
+                        dlg.clear[FIELDS] &= dlg.now.status.is_none();
                     });
                     ui.end_row();
-                    text_row(ui, tr("Contact"), &mut d.contact, hint(5));
-                    text_row(ui, tr("Sales person"), &mut d.sales_person, hint(6));
-                    text_row(ui, tr("Customer reference"), &mut d.reference, hint(7));
-                    let tip = if mixed[FIELDS + 1] {
-                        tr("Different values")
-                    } else {
-                        tr("For example club, sport")
-                    };
-                    text_row(ui, tr("Tags"), &mut dlg.tags, tip);
+                    ui.label(tr("Tags"));
+                    ui.horizontal(|ui| {
+                        text_field(ui, &mut dlg.tags, hint(FIELDS + 1, tr("For example club, sport")));
+                        clear(ui, &mut dlg.clear[FIELDS + 1], FIELDS + 1);
+                        dlg.clear[FIELDS + 1] &= dlg.tags.is_empty();
+                    });
+                    ui.end_row();
                 });
             ui.weak(tr(
                 "A project file keeps them in itself. For a machine file the library keeps them.",
@@ -323,6 +359,83 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         st.refresh_library();
+    }
+
+    /// Finding 6 of the audit of P28.
+    #[test]
+    fn a_second_program_keeps_its_details() {
+        let (mut h, root) = library("second");
+        let b = root.join("b.dst");
+        let other = Details {
+            customer: "Lakeside".into(),
+            ..Details::default()
+        };
+        // The second program: another file, and another value of this one.
+        let file = root.join(".lib").join("details.json");
+        let mut store = DetailsStore::load(&file).unwrap();
+        store.set(&root.join("c.dst"), other.clone());
+        store.set(&b, other.clone());
+        store.save(&file).unwrap();
+        let mut dlg = DetailsDialog::new(&[(b.clone(), Details::default())]);
+        dlg.now.number = "A-7".into();
+        assert!(h.st.save_library_details(&dlg).is_empty());
+        let store = DetailsStore::load(&file).unwrap();
+        assert_eq!(store.get(&root.join("c.dst")), Some(&other));
+        let d = store.get(&b).unwrap();
+        assert_eq!((d.customer.as_str(), d.number.as_str()), ("Lakeside", "A-7"));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// Finding 9 of the audit of P28.
+    #[test]
+    fn different_values_can_be_cleared() {
+        let d = |customer: &str, due: &str, tag: &str, s| Details {
+            customer: customer.into(),
+            due: due.into(),
+            garment: "Polo".into(),
+            tags: vec![tag.into()],
+            status: Some(s),
+            ..Details::default()
+        };
+        use emb_model::order::DesignStatus::{Approved, InWork};
+        let items = [
+            (PathBuf::from("a.dst"), d("A", "2026-10-01", "x", Approved)),
+            (PathBuf::from("b.dst"), d("B", "2026-10-02", "y", InWork)),
+        ];
+        let mut dlg = DetailsDialog::new(&items);
+        assert!(!dlg.changed());
+        let mut same = items[0].1.clone();
+        dlg.apply(&mut same);
+        assert_eq!(same, items[0].1);
+        // The customer, the due date, the status and the tags.
+        for k in [1, 3, FIELDS, FIELDS + 1] {
+            assert!(dlg.mixed[k]);
+            dlg.clear[k] = true;
+        }
+        assert!(dlg.changed());
+        let mut out = items[1].1.clone();
+        dlg.apply(&mut out);
+        let want = Details {
+            garment: "Polo".into(),
+            ..Details::default()
+        };
+        assert_eq!(out, want);
+        // The window says it at the date too.
+        let mut h = crate::test_util::Harness::new();
+        dlg.clear = [false; FIELDS + 2];
+        h.st.library.edit = Some(dlg);
+        let ctx = egui::Context::default();
+        let mut n = 0;
+        for _ in 0..2 {
+            let mut out = ctx.run_ui(Default::default(), |ui| window(&ui.ctx().clone(), &mut h.st));
+            out.textures_delta.clear();
+            n = out
+                .shapes
+                .iter()
+                .filter(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text().contains("Different values")))
+                .count();
+        }
+        assert_eq!(n, 4);
     }
 
     #[test]

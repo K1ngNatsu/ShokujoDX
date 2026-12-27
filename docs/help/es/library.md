@@ -47,7 +47,8 @@ Con diseños seleccionados:
 - **Detalles…** cambia el cliente, el número de pedido, las fechas, el
   estado y las etiquetas de los diseños seleccionados. Un proyecto los
   guarda en su archivo. Para un archivo de máquina, el programa los guarda
-  con sus ajustes: si mueve el archivo o cambia su nombre, se pierden.
+  con sus ajustes: si mueve el archivo o cambia su nombre, se pierden. Si
+  los diseños tienen valores diferentes, **Vaciar** quita un valor de todos.
 - **Producir seleccionados** crea los archivos del perfil de salida
   (archivos de máquina, hojas de trabajo, imágenes) para cada diseño
   seleccionado, en una carpeta.

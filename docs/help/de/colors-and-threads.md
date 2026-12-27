@@ -54,7 +54,8 @@ Robison-Anton, Gunold, Marathon, Floriani und mehr).
   der Karte.
 - **Karte importieren** liest eine Karte aus einer GIMP-Palette (`.gpl`)
   oder einer CSV-Datei (`code,name,#rrggbb`). Die Karte bleibt für den
-  nächsten Start.
+  nächsten Start. Gibt es schon eine Karte mit ihrem Namen, bekommt die
+  neue eine Nummer, und Sie behalten beide.
 
 Bild zu Design kann seine Farben aus der Karte nehmen: siehe [Bilder und
 Bild zu Design](pictures).

@@ -37,41 +37,49 @@ fn placements(st: &AppState) -> Vec<&'static str> {
 /// A row of a grid with a text field. `true` when the field lost the focus.
 pub fn text_row(ui: &mut egui::Ui, label: &str, v: &mut String, hint: &str) -> bool {
     ui.label(label);
+    let r = text_field(ui, v, hint);
+    ui.end_row();
+    r.lost_focus()
+}
+
+/// The text field of a row.
+pub fn text_field(ui: &mut egui::Ui, v: &mut String, hint: &str) -> egui::Response {
     // A longer text of a file stays.
     let limit = MAX_FIELD_CHARS.max(v.chars().count());
-    let r = ui.add(
+    ui.add(
         egui::TextEdit::singleline(v)
             .hint_text(hint)
             .char_limit(limit)
             .desired_width(220.0),
-    );
-    ui.end_row();
-    r.lost_focus()
+    )
 }
 
 /// A row of a grid with a date field and the button Today. `true` when the
 /// change is complete.
 pub fn date_row(ui: &mut egui::Ui, label: &str, v: &mut String) -> bool {
-    let mut end = false;
     ui.label(label);
-    let limit = MAX_FIELD_CHARS.max(v.chars().count());
-    ui.horizontal(|ui| {
-        let r = ui.add(
-            egui::TextEdit::singleline(v)
-                .hint_text("YYYY-MM-DD")
-                .char_limit(limit)
-                .desired_width(100.0),
-        );
-        end |= r.lost_focus();
-        if ui.small_button(tr("Today")).clicked() {
-            *v = crate::output::today();
-            end = true;
-        }
-        if !v.trim().is_empty() && !is_date(v) {
-            ui.colored_label(egui::Color32::from_rgb(230, 150, 20), tr("Not a date as YYYY-MM-DD."));
-        }
-    });
+    let end = ui.horizontal(|ui| date_field(ui, v, "YYYY-MM-DD")).inner;
     ui.end_row();
+    end
+}
+
+/// The date field of a row, in a horizontal part.
+pub fn date_field(ui: &mut egui::Ui, v: &mut String, hint: &str) -> bool {
+    let limit = MAX_FIELD_CHARS.max(v.chars().count());
+    let r = ui.add(
+        egui::TextEdit::singleline(v)
+            .hint_text(hint)
+            .char_limit(limit)
+            .desired_width(100.0),
+    );
+    let mut end = r.lost_focus();
+    if ui.small_button(tr("Today")).clicked() {
+        *v = crate::output::today();
+        end = true;
+    }
+    if !v.trim().is_empty() && !is_date(v) {
+        ui.colored_label(egui::Color32::from_rgb(230, 150, 20), tr("Not a date as YYYY-MM-DD."));
+    }
     end
 }
 
@@ -191,8 +199,14 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let mut open = true;
     let mut o = st.order();
     let mut status = st.doc.design().status;
-    // The text as the user types it: "club, " is one tag and a comma.
-    let mut tags = st.tags_text.clone().unwrap_or_else(|| st.doc.design().tags.join(", "));
+    // The text as the user types it: "club, " is one tag and a comma. If
+    // the tags of the design are not the ones of the text (Undo), the text
+    // goes: it would bring them back (the audit of P28).
+    st.tags_text = st.tags_text.take().filter(|(_, t)| *t == st.doc.design().tags);
+    let mut tags = match &st.tags_text {
+        Some((text, _)) => text.clone(),
+        None => st.doc.design().tags.join(", "),
+    };
     let tags_before = tags.clone();
     let places = placements(st);
     let on_product = st
@@ -396,10 +410,13 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         });
     });
     st.set_order(o);
-    if tags != tags_before {
-        st.tags_text = Some(tags.clone());
+    if tags == tags_before {
+        st.set_status_and_tags(status, st.doc.design().tags.clone());
+    } else {
+        let new = emb_model::order::tags_from(&tags);
+        st.set_status_and_tags(status, new.clone());
+        st.tags_text = Some((tags, new));
     }
-    st.set_status_and_tags(status, emb_model::order::tags_from(&tags));
     if end_merge {
         st.tags_text = None;
         st.doc.end_merge();
@@ -486,6 +503,29 @@ mod tests {
         // Undo takes the order back in one step.
         h.st.doc.undo();
         assert!(h.st.doc.design().order.is_none());
+    }
+
+    /// Finding 10 of the audit of P28.
+    #[test]
+    fn undo_with_an_unfinished_tag_stays_undone() {
+        let mut h = Harness::new();
+        let st = &mut h.st;
+        st.show_order = true;
+        // As the window leaves it while the user types.
+        st.set_status_and_tags(None, vec!["club".into()]);
+        st.tags_text = Some(("club, ".into(), vec!["club".into()]));
+        let ctx = egui::Context::default();
+        let frame = |st: &mut AppState| {
+            let mut out = ctx.run_ui(Default::default(), |ui| window(&ui.ctx().clone(), st));
+            out.textures_delta.clear();
+        };
+        frame(st);
+        assert_eq!(st.tags_text.as_ref().unwrap().0, "club, ", "the comma stays");
+        st.doc.undo();
+        frame(st);
+        frame(st);
+        assert!(st.doc.design().tags.is_empty() && st.tags_text.is_none());
+        assert!(st.doc.can_redo());
     }
 
     #[test]

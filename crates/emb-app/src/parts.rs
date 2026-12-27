@@ -71,6 +71,21 @@ fn design_of(d: &Design, part: Part, selected: &[ObjectId]) -> Design {
 }
 
 impl AppState {
+    /// The part in the list of the output files (`Owner::part`): two
+    /// selections of one design are two parts.
+    pub fn part_key(&self, part: Part) -> String {
+        match part {
+            Part::All => String::new(),
+            Part::Embroidery => "embroidery".into(),
+            Part::Stones => "stones".into(),
+            Part::Selection => {
+                let mut ids = self.selection.ids().to_vec();
+                ids.sort();
+                format!("{ids:?}")
+            }
+        }
+    }
+
     /// `true` if the design has `part`, and it is not the whole design.
     pub fn has_part(&self, part: Part) -> bool {
         let objects = self.doc.design().objects();

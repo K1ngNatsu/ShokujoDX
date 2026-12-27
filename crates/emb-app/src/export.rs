@@ -280,6 +280,8 @@ impl AppState {
         )
         .ok_or_else(|| crate::i18n::fill("{} cannot be written", &[&format.label()]))?;
         emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        self.output_files
+            .record([path], &self.output_owner(self.part_key(part)));
         self.message = crate::i18n::fill("Exported {}", &[&path.display()]);
         Ok(())
     }
@@ -308,6 +310,7 @@ impl AppState {
         )
         .ok_or_else(|| crate::i18n::fill("{} cannot be written", &[&format.label()]))?;
         emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        self.output_files.record([path], &self.output_owner(String::new()));
 
         // The native file next to the export (spec). If the design has no
         // project file yet, this becomes it.
@@ -340,6 +343,9 @@ impl AppState {
             // A file that the program knows: the time on the disk is its own.
             self.files_written(std::slice::from_ref(&native));
         }
+        let mut owner = self.output_owner(String::new());
+        owner.names.push(crate::output_files::key(&native));
+        self.output_files.record([path, native.as_path()], &owner);
         self.message = crate::i18n::fill("Exported {} (and {})", &[&(path.display()), &(native.display())]);
         Ok(())
     }

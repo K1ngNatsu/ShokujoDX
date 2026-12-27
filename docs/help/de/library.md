@@ -48,7 +48,8 @@ Mit ausgewählten Designs:
   und die Stichwörter der ausgewählten Designs. Ein Projekt behält sie in
   seiner Datei. Für eine Maschinendatei behält das Programm sie bei seinen
   Einstellungen: Wenn Sie die Datei verschieben oder umbenennen, gehen sie
-  verloren.
+  verloren. Haben die Designs verschiedene Werte, nimmt **Leeren** einen
+  Wert aus allen heraus.
 - **Auswahl ausgeben** macht die Dateien des Ausgabeprofils
   (Maschinendateien, Arbeitsblätter, Bilder) für jedes ausgewählte Design,
   in einem Ordner.

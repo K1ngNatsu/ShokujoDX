@@ -24,3 +24,11 @@ Date: 2026-12-26 · Status: Accepted (P28 Milestone 6).
 
 - The change of a chart does not change the threads of a design: a design
   has its own copy of each thread. There is no undo for charts.
+- (The independent audit, 2026-12-27.) An import makes a chart of the user
+  with its own CSV file. It never replaces a chart: with a name that is
+  there, the new chart is `Winter 2`; the same chart again only shows.
+- The columns after the color are read only if the first line is the one
+  of this program. In other files they have other values.
+- A chart with no threads is not saved, because a file with no threads
+  cannot be read. The window says it. Its file keeps the threads of before
+  and gets a new name of the chart.

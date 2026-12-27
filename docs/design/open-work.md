@@ -427,8 +427,12 @@ the roadmap.
 - Compare Machines counts the stitches of the design as it is. It makes
   no new plan with the trims of each machine (ADR 0278).
 - The Thread Charts window has no undo. A chart with no threads is not
-  saved: its last file comes back at the next start. A GIMP palette keeps
-  the names and the colors, not the kind and the weight (ADR 0277).
+  saved: the threads of its file come back at the next start (the window
+  says it). A GIMP palette keeps the names and the colors, not the kind
+  and the weight (ADR 0277).
+- Send to USB replaces a file with the same name and says it after that
+  (ADR 0036). `emb-cli output` writes over machine files; only the project
+  of another design stays (ADR 0250).
 - A picture of an area has at most 8,192 pixels on a side.
 - A count of more than six digits in the table of colors and sizes stands
   close to the next one.

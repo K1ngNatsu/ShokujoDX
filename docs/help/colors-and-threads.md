@@ -51,7 +51,8 @@ Sulky, Robison-Anton, Gunold, Marathon, Floriani and more).
 - **Match to Chart** gives each used thread the nearest color of the
   chart.
 - **Import Chart** reads a chart from a GIMP palette (`.gpl`) or a CSV
-  file (`code,name,#rrggbb`). The chart stays for the next start.
+  file (`code,name,#rrggbb`). The chart stays for the next start. If you
+  have a chart with its name, the new one gets a number, and you keep both.
 
 Picture to design can take its colors from the chart: see [Pictures and
 Picture to design](pictures).

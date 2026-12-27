@@ -27,6 +27,9 @@ pub struct ChartsWindow {
     name: Option<String>,
     /// The chart (its name) with changes that are not in its file.
     dirty: Option<String>,
+    /// The folder of the charts in a test.
+    #[cfg(test)]
+    pub test_dir: Option<PathBuf>,
     /// The list goes to its end (a new thread).
     to_end: bool,
 }
@@ -87,6 +90,15 @@ fn write_chart(dir: &Path, chart: &ThreadChart, old: Option<&Path>) -> Result<Pa
 }
 
 impl AppState {
+    /// The folder of the charts of the user, if the program saves them.
+    fn chart_dir(&self) -> Option<PathBuf> {
+        #[cfg(test)]
+        if self.charts_window.test_dir.is_some() {
+            return self.charts_window.test_dir.clone();
+        }
+        crate::threads::user_chart_dir().filter(|_| self.save_settings)
+    }
+
     /// Opens the Thread Charts window.
     pub fn open_thread_charts(&mut self) {
         self.find_my_charts();
@@ -96,11 +108,13 @@ impl AppState {
 
     /// Reads which charts are files of the user.
     fn find_my_charts(&mut self) {
-        if self.save_settings
-            && let Some(dir) = crate::threads::user_chart_dir()
-        {
+        if let Some(dir) = self.chart_dir() {
             let builtin: Vec<String> = ThreadChart::builtin().into_iter().map(|c| c.name).collect();
-            self.charts_window.mine = files_in(&dir);
+            let old = std::mem::replace(&mut self.charts_window.mine, files_in(&dir));
+            // A chart with no file yet stays a chart of the user.
+            for (n, _) in old.into_iter().filter(|(_, f)| f.is_none()) {
+                self.charts_window.mine.entry(n).or_insert(None);
+            }
             // The chart of the program wins over a file with its name.
             self.charts_window.mine.retain(|n, _| !builtin.contains(n));
         }
@@ -115,6 +129,7 @@ impl AppState {
     /// Adds `chart` as a chart of the user, with a free name, and shows it.
     pub fn add_my_chart(&mut self, mut chart: ThreadChart) {
         self.save_my_chart();
+        self.find_my_charts();
         let mut names: Vec<String> = self.charts.iter().map(|c| c.name.clone()).collect();
         names.push(emb_model::stock::STOCK_CHART.into());
         chart.name = free_name(&names, &chart.name);
@@ -159,18 +174,21 @@ impl AppState {
 
     /// Writes the chart with changes to its file.
     pub fn save_my_chart(&mut self) {
-        let Some(name) = self.charts_window.dirty.take().filter(|_| self.save_settings) else {
+        let Some(name) = self.charts_window.dirty.take() else {
             return;
         };
         let chart = self.charts.iter().find(|c| c.name == name).cloned();
-        let Some((chart, dir)) = chart.zip(crate::threads::user_chart_dir()) else {
+        let Some((mut chart, dir)) = chart.zip(self.chart_dir()) else {
             return;
         };
         let old = self.charts_window.mine.get(&chart.name).cloned().flatten();
-        // A chart with no threads cannot be read again: it gets its file
-        // with its first thread.
+        // A chart with no threads cannot be read again: its file keeps the
+        // threads of before (the window says it), with the name of now.
         if chart.threads.is_empty() {
-            return;
+            let Some(last) = old.as_deref().and_then(|p| ThreadChart::load(p).ok()) else {
+                return;
+            };
+            chart.threads = last.threads;
         }
         match write_chart(&dir, &chart, old.as_deref()) {
             Ok(p) => {
@@ -441,6 +459,11 @@ fn chart_ui(ui: &mut egui::Ui, st: &mut AppState) {
     if let Some(i) = gone {
         chart.threads.remove(i);
     }
+    if chart.threads.is_empty() {
+        ui.label(tr(
+            "A chart with no threads is not saved. Its file keeps the threads of before until you add a thread. To remove the chart, use Delete.",
+        ));
+    }
     ui.horizontal_wrapped(|ui| {
         let room = chart.threads.len() < MAX_CHART_THREADS;
         if ui.add_enabled(room, egui::Button::new(tr("Add Thread"))).clicked() {
@@ -558,6 +581,28 @@ mod tests {
         st.edit_my_chart(|c| c.threads.clear());
         let mut out = ctx.run_ui(Default::default(), |ui| window(&ui.ctx().clone(), st));
         out.textures_delta.clear();
+    }
+
+    /// Finding 8 of the audit of P28.
+    #[test]
+    fn an_empty_chart_keeps_its_new_name() {
+        let d = dir("empty");
+        let mut h = Harness::new();
+        let st = &mut h.st;
+        st.charts_window.test_dir = Some(d.clone());
+        st.add_my_chart(ThreadChart {
+            name: "Old".into(),
+            threads: vec![chart_thread(&st.doc.design().threads[0])],
+            ..Default::default()
+        });
+        st.edit_my_chart(|c| c.threads.clear());
+        assert!(st.rename_my_chart("New"));
+        let files = files_in(&d);
+        assert_eq!(files.keys().collect::<Vec<_>>(), ["New"]);
+        let back = ThreadChart::load(files["New"].as_deref().unwrap()).unwrap();
+        assert_eq!(back.threads.len(), 1);
+        assert!(st.chart().unwrap().threads.is_empty());
+        std::fs::remove_dir_all(&d).ok();
     }
 
     #[test]

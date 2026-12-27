@@ -77,7 +77,8 @@ The panel **Hoop > Hooping Options** has:
   numbers.
 - **Output Hoopings** writes a machine file for each hooping (name_1,
   name_2, …), with the files of Output design, and a hooping sheet (PDF)
-  with the order and the places.
+  with the order and the places. The names have the text, the order number
+  and the running number that you set in Output Design.
 
 ## How to sew the hoopings
 

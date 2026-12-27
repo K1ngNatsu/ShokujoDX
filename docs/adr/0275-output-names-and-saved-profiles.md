@@ -33,3 +33,26 @@ Design again for each.
    a copy of the project in the folder of the output. In the window with a
    folder that the user chooses, the project there becomes the file of the
    design, as before.
+7. **The files of another design stay** (the independent audit,
+   2026-12-27). The program keeps a list of its output files,
+   `output-files.json` beside the settings: the file, its size and time,
+   the design (its project file, and the tab in this run) and the part. A
+   file is of this design if the list says so and the file did not change
+   since. So Output Now needs no window after a new start. A file that is
+   not in the list (of an older version) goes with the project of the same
+   name beside it. The list has at most 20,000 files.
+8. The check uses the names that the output writes, with the prefix, the
+   order and the number, and the machine files too (`planned_files`).
+   Output Design, Output Now and Output Hoopings ask. A part takes the next
+   free name (`rose part 2`), and so does a batch (`rose (2)`); a batch does
+   not write over its own input.
+9. All files are made first and written then (`put_files`): each new file
+   is created empty with "only if it is not there", so two programs cannot
+   take one name. If a file came since, a running number goes on, and an
+   output with no number writes nothing.
+10. **Hoopings** use the same names: `RF 0012_1`, `RF 0012_2`. One output
+    of hoopings takes one number.
+11. Send to USB, Send by Email and `emb-cli` do not use the names of the
+    profile: they have the name of the design and `_1`, `_2`. Send to USB
+    replaces a file of the same name and says so (ADR 0036). `emb-cli`
+    follows ADR 0250.

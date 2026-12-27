@@ -39,3 +39,8 @@ only.
   its details (a known limit in `open-work.md`).
 - One order in 5,000 designs is found in some milliseconds
   (`an_order_in_5000_designs_is_found_in_less_than_a_second`).
+- Two programs can be open: a save reads `details.json` again and changes
+  only the values that the user changed (the independent audit,
+  2026-12-27).
+- For designs with different values, **Clear** takes a value out of all of
+  them.

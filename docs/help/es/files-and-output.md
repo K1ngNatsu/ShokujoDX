@@ -172,6 +172,17 @@ hojas de todos los diseños:
   código de barras tiene el número de pedido o, si no, el nombre de
   archivo.
 
+### Archivos de otro diseño
+
+El programa no escribe encima de los archivos de otro diseño. **Producir
+diseño**, **Producir ahora** y **Producir
+colocaciones** preguntan antes: dé otro nombre, o
+permita reemplazar los archivos. Una parte y la **Producción por lotes**
+toman un nombre libre, por ejemplo "rose part 2" o "rose (2)". El programa
+recuerda qué archivos escribió para cada diseño, también después de
+reiniciarlo. Un archivo que otro programa cambió después no es uno de
+ellos.
+
 ## Producción por lotes
 
 **Producción > Producción por lotes** crea los archivos de Producir diseño

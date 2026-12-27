@@ -91,7 +91,9 @@ Der Bereich **Rahmen > Einspannoptionen** hat:
   Reihenfolge ihrer Nummern gestickt.
 - **Einspannungen ausgeben** schreibt eine Maschinendatei für jede
   Einspannung (name_1, name_2, …), mit den Dateien von Design ausgeben,
-  und ein Einspannblatt (PDF) mit der Reihenfolge und den Stellen.
+  und ein Einspannblatt (PDF) mit der Reihenfolge und den Stellen. Die
+  Namen haben den Text, die Auftragsnummer und die laufende Nummer, die Sie
+  in Design ausgeben einstellen.
 
 ## So sticken Sie die Einspannungen
 

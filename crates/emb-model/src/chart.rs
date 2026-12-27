@@ -117,6 +117,9 @@ fn kind_entries() -> Vec<KindEntry> {
 
 include!("charts_inkstitch.rs");
 
+/// The first line of a chart file of this program.
+const CSV_HEADER: &str = "code,name,color,brand,kind,weight,chart";
+
 impl ThreadChart {
     /// The charts that are part of the program: Brother PEC first, then the
     /// brand charts by name.
@@ -214,20 +217,33 @@ impl ThreadChart {
     }
 
     /// Parses `code,name,#rrggbb` lines. A first line that has no color is a header.
+    /// A file of [`ThreadChart::to_csv`] has the other values of the chart too.
     pub fn parse_csv(text: &str, name: &str) -> Result<ThreadChart, ModelError> {
         let mut chart = ThreadChart {
             name: name.to_string(),
             threads: Vec::new(),
             ..Default::default()
         };
+        // Only a file of this program has the columns after the color. In
+        // other files they are something else, and are not read.
+        let mut ours = false;
         for (i, line) in text.lines().enumerate() {
             let line = line.trim_start_matches('\u{feff}').trim();
             if line.is_empty() {
                 continue;
             }
             let cells = csv_cells(line);
+            if i == 0 {
+                ours = cells.iter().map(|c| c.trim()).eq(CSV_HEADER.split(','));
+            }
             let color = cells.get(2).and_then(|c| Rgb::from_hex(c));
-            let more = |k: usize| cells.get(k).map(|c| c.trim()).filter(|c| !c.is_empty());
+            let more = |k: usize| {
+                cells
+                    .get(k)
+                    .filter(|_| ours)
+                    .map(|c| c.trim())
+                    .filter(|c| !c.is_empty())
+            };
             match (color, i) {
                 (Some(color), _) => {
                     if chart.threads.is_empty() {
@@ -277,7 +293,7 @@ impl ThreadChart {
 
     /// The chart as a CSV file with all its values, for [`ThreadChart::parse_csv`].
     pub fn to_csv(&self) -> String {
-        let mut out = String::from("code,name,color,brand,kind,weight,chart\n");
+        let mut out = format!("{CSV_HEADER}\n");
         let kind = self.kind.as_ref().map_or(String::new(), |k| csv_cell(k.0.name()));
         let weight = self.weight.as_ref().map_or(String::new(), |w| w.0.to_string());
         for t in &self.threads {
@@ -437,6 +453,23 @@ pub fn harmonies(c: Rgb) -> Vec<(&'static str, Rgb)> {
 
 #[cfg(test)]
 mod tests {
+    /// Finding 12 of the audit of P28: more columns of another program.
+    #[test]
+    fn the_columns_of_another_program_are_not_read() {
+        let rows = "1,Snow,#fafafa,250,Cotton,12,Stock 7\n";
+        for head in ["", "Code,Name,Color,Price,Kind,Weight,Shelf\n"] {
+            let c = ThreadChart::parse_csv(&format!("{head}{rows}"), "mine").unwrap();
+            assert_eq!(c.name, "mine");
+            assert_eq!(c.threads[0].brand, None);
+            assert!(c.kind.is_none() && c.weight.is_none());
+        }
+        let c = ThreadChart::parse_csv(&format!("{CSV_HEADER}\n{rows}"), "mine").unwrap();
+        assert_eq!(
+            (c.name.as_str(), c.threads[0].brand.as_deref()),
+            ("Stock 7", Some("250"))
+        );
+    }
+
     #[test]
     fn the_charts_of_the_program_have_kinds_with_their_sources() {
         use super::*;
