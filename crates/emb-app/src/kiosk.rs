@@ -197,6 +197,8 @@ impl AppState {
                 code: None,
                 ..Default::default()
             });
+        // The threads of the colors of the font, and its foam (P32).
+        let font = self.fonts.get(&c.font);
         let product_color = PRODUCT_COLORS[c.product_color.min(PRODUCT_COLORS.len() - 1)].1;
         let fabrics = self.fabrics.clone();
         self.doc.edit_merged(tr("Kiosk"), MergeKey::new("kiosk"), |d| {
@@ -232,6 +234,16 @@ impl AppState {
             if let Some(t) = thread {
                 let i = d.colorway;
                 d.set_colorway_look(i, t, look.clone());
+            }
+            let text = d.objects().iter().find_map(|o| match &o.kind {
+                ObjectKind::Lettering(l) if !l.from_shapes() => Some((o.id, l.clone())),
+                _ => None,
+            });
+            if let (Some((id, mut l)), Some(font)) = (text, &font) {
+                emb_letter::special::set_up(d, &mut l, font.source(), None);
+                if let Some(o) = d.object_mut(id) {
+                    o.kind = ObjectKind::Lettering(l);
+                }
             }
             d.set_fabric(&fabrics, Some(fabric), false);
             d.background = Some(product_color);

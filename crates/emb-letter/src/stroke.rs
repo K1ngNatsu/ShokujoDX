@@ -54,6 +54,8 @@ const PRUNE: f64 = 1.6;
 /// 1.4; a serif on the two sides of a stem is not a branch: the stem went
 /// across it, with stitches twice as long).
 const PIECE_PRUNE: f64 = 1.8;
+/// The factor of the pruning of side branches with [`Finder::plain_serifs`].
+const PLAIN_SERIFS_PRUNE: f64 = 2.6;
 /// The column of a ball in the direction of its stroke may cover this
 /// much less of the ball than its own column (ADR 0157): the strip at the
 /// cut that the column of the stroke covers (1 to 3 %), not the side of a
@@ -238,17 +240,67 @@ pub enum Split {
 
 impl Split {
     /// The split for the glyph of a character: the scripts that the trial
-    /// of P21 Milestone 8 measured. Other characters (punctuation, Hangul,
-    /// Arabic, Devanagari, Greek, Cyrillic) are not split.
+    /// of P21 Milestone 8 and the measure of P32 (Greek, Cyrillic and Hebrew,
+    /// ADR 0343) found better. Other characters (punctuation, Hangul, Arabic,
+    /// Devanagari) are not split.
     pub fn for_char(c: char) -> Split {
         let latin =
             c.is_ascii_alphanumeric() || (c.is_alphabetic() && matches!(c as u32, 0x00C0..=0x024F | 0x1E00..=0x1EFF));
-        if latin {
+        if latin || (c.is_alphabetic() && crate::scripts::Script::of(c).is_some()) {
             Split::Notches
         } else if crate::layout::is_cjk(c) && !matches!(c as u32, 0xAC00..=0xD7AF) {
             Split::Bridges
         } else {
             Split::Off
+        }
+    }
+}
+
+/// How the converter finds the columns of the letters (P32, ADR 0341). The
+/// standard settings give the columns of all lettering in a font file.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Finder {
+    /// Serifs are a part of the end of their stroke: they get no columns of
+    /// their own. Off: a serif gets a column where the shape has one.
+    pub plain_serifs: bool,
+    /// A stroke breaks into two columns where it turns more than this, in
+    /// degrees ([`Finder::BREAK_DEG`]).
+    pub break_deg: f64,
+    /// Two columns that break at a corner end on the line that halves the
+    /// corner. Off: one ends on the side of the other.
+    pub mitre: bool,
+    /// How far a column goes into another one where they meet, as a part of
+    /// its width ([`Finder::OVERLAP`]).
+    pub overlap: f64,
+}
+
+impl Finder {
+    /// The range of [`Finder::break_deg`].
+    pub const BREAK_DEG: std::ops::RangeInclusive<f64> = 30.0..=150.0;
+    /// The range of [`Finder::overlap`].
+    pub const OVERLAP: std::ops::RangeInclusive<f64> = 0.0..=0.4;
+
+    /// The outline is split into strokes first ([`Split`]). The split cuts a
+    /// serif from its stroke, and a stroke at each sharp corner, so it is off
+    /// for serifs with no columns and for a larger break angle.
+    pub(crate) fn splits(&self) -> bool {
+        !self.plain_serifs && self.break_deg <= CORNER_DEG
+    }
+
+    /// How long a side branch at the end of a stroke is when it is a stroke
+    /// of its own, as a factor of the usual length.
+    fn prune(&self) -> f64 {
+        if self.plain_serifs { PLAIN_SERIFS_PRUNE } else { 1.0 }
+    }
+}
+
+impl Default for Finder {
+    fn default() -> Finder {
+        Finder {
+            plain_serifs: false,
+            break_deg: CORNER_DEG,
+            mitre: true,
+            overlap: END_OVERLAP,
         }
     }
 }
@@ -1027,7 +1079,7 @@ fn outline_corners(rings: &[Vec<Point>], cap_height: f64) -> Vec<Corner> {
     corners
 }
 
-/// Cuts a stroke where it turns more than [`CORNER_DEG`], or more than
+/// Cuts a stroke where it turns more than `break_deg`, or more than
 /// [`CORNER_AT_OUTLINE_DEG`] at one of the `corners` of the outline.
 /// Returns the point indices of each piece.
 fn cut_corners(
@@ -1036,6 +1088,7 @@ fn cut_corners(
     free: [bool; 2],
     reach: f64,
     corners: &[Corner],
+    break_deg: f64,
 ) -> Vec<(Vec<usize>, bool, [bool; 2])> {
     let n = p.len();
     if n < 5 {
@@ -1043,8 +1096,10 @@ fn cut_corners(
     }
     let spacing = length(p) / (n - 1) as f64;
     let k = ((reach / spacing.max(1e-9)).round() as usize).clamp(1, n / 4 + 1);
-    let cos_max = emb_geom::math::cos(emb_geom::math::to_radians(CORNER_DEG));
-    let cos_at_corner = emb_geom::math::cos(emb_geom::math::to_radians(CORNER_AT_OUTLINE_DEG));
+    let cos_max = emb_geom::math::cos(emb_geom::math::to_radians(break_deg));
+    // A turn at a corner of the outline breaks sooner.
+    let at_corner = CORNER_AT_OUTLINE_DEG * (break_deg / CORNER_DEG);
+    let cos_at_corner = emb_geom::math::cos(emb_geom::math::to_radians(at_corner));
     let cos_along = emb_geom::math::cos(emb_geom::math::to_radians(OUTLINE_CORNER_ALONG_DEG));
     // `reach` is 1.5 half-widths of the stroke.
     let near = OUTLINE_CORNER_REACH * reach / 1.5;
@@ -1345,7 +1400,7 @@ pub(crate) fn strokes_split_soft(
     split: Split,
     with: Optional,
 ) -> (Strokes, Optional) {
-    let (strokes, used, _) = strokes_split_wide(rings, cap_height, split, with, false);
+    let (strokes, used, _) = strokes_split_wide(rings, cap_height, split, with, false, Finder::default());
     (strokes, used)
 }
 
@@ -1357,6 +1412,7 @@ pub(crate) fn strokes_split_wide(
     split: Split,
     with: Optional,
     wide: bool,
+    f: Finder,
 ) -> (Strokes, Optional, bool) {
     if split != Split::Off
         && let Some(s) = crate::split::split_with(rings, cap_height, split == Split::Notches, with, wide)
@@ -1364,7 +1420,7 @@ pub(crate) fn strokes_split_wide(
         let parts: Vec<(Strokes, f64)> = s
             .pieces
             .iter()
-            .map(|p| (piece(&p.rings, cap_height, p.axis), p.area))
+            .map(|p| (piece(&p.rings, cap_height, p.axis, f), p.area))
             .collect();
         return (
             merged(parts),
@@ -1377,7 +1433,7 @@ pub(crate) fn strokes_split_wide(
         );
     }
     (
-        whole(rings, cap_height),
+        whole(rings, cap_height, f),
         Optional {
             soft: false,
             elbows: false,
@@ -1412,7 +1468,7 @@ fn merged(parts: Vec<(Strokes, f64)>) -> Strokes {
 /// almost no middle line (a spoke of a "¤" that the columns of a font
 /// letter do not cover, ADR 0245).
 pub(crate) fn along(rings: &[Vec<Point>], cap_height: f64, dir: Point) -> Strokes {
-    whole_with(rings, cap_height, 1.0, Some(dir))
+    whole_with(rings, cap_height, 1.0, Some(dir), Finder::default())
 }
 
 /// The stroke finder on a piece of a split shape. A piece is one stroke,
@@ -1424,10 +1480,10 @@ pub(crate) fn along(rings: &[Vec<Point>], cap_height: f64, dir: Point) -> Stroke
 /// ADR 0157) is one column in that direction, so its stitches lie as the
 /// last stitches of the stroke, if that covers it as well as its column
 /// of before (a ball that hangs to a side of its stroke does not).
-fn piece(rings: &[Vec<Point>], cap_height: f64, axis: Option<Point>) -> Strokes {
-    let s = whole_with(rings, cap_height, 1.0, None);
+fn piece(rings: &[Vec<Point>], cap_height: f64, axis: Option<Point>, f: Finder) -> Strokes {
+    let s = whole_with(rings, cap_height, f.prune(), None, f);
     if let Some(u) = axis {
-        let along = whole_with(rings, cap_height, 1.0, Some(u));
+        let along = whole_with(rings, cap_height, 1.0, Some(u), f);
         return if along.coverage >= s.coverage - BALL_COVER_LOSS {
             along
         } else {
@@ -1437,7 +1493,7 @@ fn piece(rings: &[Vec<Point>], cap_height: f64, axis: Option<Point>) -> Strokes 
     if s.satins.len() < 2 {
         return s;
     }
-    let t = whole_with(rings, cap_height, PIECE_PRUNE, None);
+    let t = whole_with(rings, cap_height, PIECE_PRUNE.max(f.prune()), None, f);
     // The longest line across a column (a stitch).
     let widest = |x: &Strokes| {
         x.satins
@@ -1456,13 +1512,13 @@ fn piece(rings: &[Vec<Point>], cap_height: f64, axis: Option<Point>) -> Strokes 
 }
 
 /// The stroke finder on a whole shape.
-fn whole(rings: &[Vec<Point>], cap_height: f64) -> Strokes {
-    whole_with(rings, cap_height, 1.0, None)
+fn whole(rings: &[Vec<Point>], cap_height: f64, f: Finder) -> Strokes {
+    whole_with(rings, cap_height, f.prune(), None, f)
 }
 
 /// [`whole`] with side branches pruned up to `prune` times the usual
 /// length. With `axis`, each part is one column in that direction (a ball).
-fn whole_with(rings: &[Vec<Point>], cap_height: f64, prune: f64, axis: Option<Point>) -> Strokes {
+fn whole_with(rings: &[Vec<Point>], cap_height: f64, prune: f64, axis: Option<Point>, f: Finder) -> Strokes {
     let Some(bb) = BBox::from_points(rings.iter().flatten().copied()) else {
         return Strokes::default();
     };
@@ -1583,7 +1639,7 @@ fn whole_with(rings: &[Vec<Point>], cap_height: f64, prune: f64, axis: Option<Po
         // Find the corners on a smoothed line, then smooth each piece alone,
         // so that the pieces stay straight up to the corner.
         let smoothed = smooth(&raw.pts, raw.closed, win);
-        let cuts = cut_corners(&smoothed, raw.closed, raw.free, 1.5 * r_med, &corners);
+        let cuts = cut_corners(&smoothed, raw.closed, raw.free, 1.5 * r_med, &corners, f.break_deg);
         let count = cuts.len();
         // The mitre at a cut point of the smoothed line (P21 Milestone 2).
         let ns = smoothed.len();
@@ -1602,7 +1658,7 @@ fn whole_with(rings: &[Vec<Point>], cap_height: f64, prune: f64, axis: Option<Po
             })
             .collect();
         let mitre = |c: usize, r: f64| -> Option<(Point, Point)> {
-            if raw.r_fix.is_some() {
+            if raw.r_fix.is_some() || !f.mitre {
                 return None;
             }
             let at = |i: isize| -> Point {
@@ -1770,7 +1826,7 @@ fn whole_with(rings: &[Vec<Point>], cap_height: f64, prune: f64, axis: Option<Po
             columns.push(Rails { a, b, closed });
         }
     }
-    trim_ends(&mut columns);
+    trim_ends(&mut columns, f.overlap);
     for c in columns.iter().filter(|c| c.sewable(cell)) {
         let (satin, quads) = c.geometry(&outline, cell);
         for q in &quads {
@@ -2972,7 +3028,7 @@ pub fn trim_column_ends(satins: &mut Vec<SatinGeometry>, rings: &[Vec<Point>], c
         }
     }
     let before: Vec<(Vec<Point>, Vec<Point>)> = columns.iter().map(|c| (c.a.clone(), c.b.clone())).collect();
-    trim_ends(&mut columns);
+    trim_ends(&mut columns, END_OVERLAP);
     let outline = Rings::new(rings);
     let mut out = Vec::new();
     for ((c, g), (a, b)) in columns.iter().zip(satins.iter()).zip(before) {
@@ -3139,11 +3195,11 @@ impl Rails {
 /// Milestone 3): the end of a stroke at a corner or a junction, or an end
 /// that was extended through another stroke. A pair of points across the
 /// column is in the others if its two points and its middle are in them,
-/// more than [`END_OVERLAP`] of the width from their edge; the end moves to
+/// more than `overlap` ([`END_OVERLAP`]) of the width from their edge; the end moves to
 /// the first pair that is not. The columns in order: a column that is cut
 /// does not cut the one after it at the same place (a corner stays
 /// covered). A column that lies all in others goes.
-fn trim_ends(columns: &mut [Rails]) {
+fn trim_ends(columns: &mut [Rails], overlap: f64) {
     for k in 0..columns.len() {
         if columns[k].closed || columns[k].a.len() < 2 {
             continue;
@@ -3173,7 +3229,7 @@ fn trim_ends(columns: &mut [Rails]) {
                 others.iter().any(|o| o.holds(p, depth)) || far.as_ref().is_some_and(|f| f.holds(p, depth))
             };
             let covered = |pa: Point, pb: Point| {
-                let depth = END_OVERLAP * pa.distance(pb);
+                let depth = overlap * pa.distance(pb);
                 [pa.lerp(pb, SIDE_IN), pa.lerp(pb, 0.5), pa.lerp(pb, 1.0 - SIDE_IN)]
                     .iter()
                     .all(|&p| in_others(p, depth))
@@ -3182,7 +3238,7 @@ fn trim_ends(columns: &mut [Rails]) {
             let side_in = |r: &Rails, u: f64, side: usize| {
                 let (pa, pb) = r.at(u);
                 let t = if side == 0 { SIDE_IN } else { 1.0 - SIDE_IN };
-                in_others(pa.lerp(pb, t), END_OVERLAP * pa.distance(pb))
+                in_others(pa.lerp(pb, t), overlap * pa.distance(pb))
             };
             let n = this.a.len();
             // The pairs near the end can be out of the others: at a corner
@@ -3378,13 +3434,13 @@ mod tests {
 
     #[test]
     fn the_split_is_for_the_scripts_that_the_trial_measured() {
-        for c in ['A', 'z', '7', 'é', 'Ł'] {
+        for c in ['A', 'z', '7', 'é', 'Ł', 'Ж', 'я', 'Ω', 'ά', 'ש'] {
             assert_eq!(Split::for_char(c), Split::Notches, "{c}");
         }
         for c in ['あ', 'サ', '刺', '龍'] {
             assert_eq!(Split::for_char(c), Split::Bridges, "{c}");
         }
-        for c in ['한', '&', '。', 'Ж', 'Ω', 'ب'] {
+        for c in ['한', '&', '。', '₪', 'ب'] {
             assert_eq!(Split::for_char(c), Split::Off, "{c}");
         }
     }

@@ -180,15 +180,10 @@ impl AppState {
 /// A plain-language word for a value, and the help text of the setting.
 pub(crate) type Word = (fn(f64) -> &'static str, &'static str);
 
-/// The appliqué section of Object Properties. A drag of a slider is one undo step.
-pub fn properties(
-    ui: &mut egui::Ui,
-    st: &mut AppState,
-    id: ObjectId,
-    pieces: &[AppliquePiece],
-    params: &AppliqueParams,
-) {
-    let mut p = params.clone();
+/// The steps of an appliqué, its cover and its fabric: of an appliqué object,
+/// and of the letters of an appliqué font (P32, ADR 0340). Returns `true` while
+/// a slider is dragged.
+pub fn steps_ui(ui: &mut egui::Ui, p: &mut AppliqueParams) -> bool {
     let mut drag = false;
     let mut slider =
         |ui: &mut egui::Ui, label: &str, v: &mut f64, range: std::ops::RangeInclusive<f64>, word: Option<Word>| {
@@ -292,6 +287,19 @@ pub fn properties(
                 }
             });
     });
+    drag
+}
+
+/// The appliqué section of Object Properties. A drag of a slider is one undo step.
+pub fn properties(
+    ui: &mut egui::Ui,
+    st: &mut AppState,
+    id: ObjectId,
+    pieces: &[AppliquePiece],
+    params: &AppliqueParams,
+) {
+    let mut p = params.clone();
+    let drag = steps_ui(ui, &mut p);
 
     let mut new_pieces = pieces.to_vec();
     // Layers of fabric and the color of each piece (P10 Milestone 6).
@@ -433,14 +441,13 @@ pub fn draw_fabric(painter: &egui::Painter, rect: Rect, st: &AppState) {
     let view: &CanvasView = &st.view;
     let to_screen = |p: Point, t: &Transform| view.to_screen(rect, t.apply(p));
     for o in d.objects() {
-        let ObjectKind::Applique { pieces, params } = &o.kind else {
+        let Some((mut sorted, params)) = o.kind.applique_pieces() else {
             continue;
         };
         if !st.view_filter.shows(o) {
             continue;
         }
         // Each piece in its color, the bottom layer first.
-        let mut sorted: Vec<&emb_model::AppliquePiece> = pieces.iter().collect();
         sorted.sort_by_key(|pc| pc.layer);
         for pc in sorted {
             let fabric = color32(pc.fabric_color(params)).gamma_multiply(0.85);
@@ -479,10 +486,7 @@ impl AppState {
             .ids()
             .iter()
             .copied()
-            .filter(|id| {
-                d.object(*id)
-                    .is_some_and(|o| matches!(o.kind, emb_model::ObjectKind::Applique { .. }))
-            })
+            .filter(|id| d.object(*id).is_some_and(|o| o.kind.applique_pieces().is_some()))
             .collect();
         emb_formats::cutter::pieces_of(d, (!sel.is_empty()).then_some(sel.as_slice()))
     }

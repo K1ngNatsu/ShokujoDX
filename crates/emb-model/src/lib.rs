@@ -113,8 +113,8 @@ pub use lettering::{
 pub use link::{LinkOp, ShapeLink};
 pub use machine::{MachineCatalog, MachineProfile, SewTimes};
 pub use monogram::{
-    Border, BorderShape, BorderStitch, MonogramRecord, MonogramSpec, MonogramStyle, MonogramTemplate, OrnamentPlace,
-    OrnamentShape, Ornaments,
+    Border, BorderShape, BorderStitch, LetterLook, MonogramRecord, MonogramSpec, MonogramStyle, MonogramTemplate,
+    MoreBorder, Ornament, OrnamentPart, OrnamentPlace, OrnamentShape, OrnamentSpot, OrnamentStitch, Ornaments,
 };
 pub use motif::{Motif, MotifRun};
 pub use needles::{NeedlePin, NeedlePlan, NeedleSetup};

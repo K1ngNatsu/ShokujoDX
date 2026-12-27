@@ -1424,6 +1424,9 @@ fn add_lettering(s: &mut Session, a: &Args) -> Result<Out, String> {
         let mut kind = kind;
         d.fabric_change(&emb_model::FabricCatalog::builtin()).object(&mut kind);
         let t = thread_of(d, color);
+        if let ObjectKind::Lettering(l) = &mut kind {
+            emb_letter::special::set_up(d, l, &font, None);
+        }
         d.add_object(t, kind)
     })?;
     out(json!({"added": id.0, "object": object_value(s.design(), id)}))
@@ -2520,7 +2523,7 @@ const LAID_OUT: [&str; 9] = [
 /// The settings of lettering that its file leaves out while they are at
 /// their start (P27). A probe in [`is_setting`] does not find them all: some
 /// are words, some have parts that must be there.
-const LEFT_OUT: [&str; 7] = [
+const LEFT_OUT: [&str; 8] = [
     "width_percent",
     "slant_deg",
     "spacing_table",
@@ -2528,6 +2531,7 @@ const LEFT_OUT: [&str; 7] = [
     "upright",
     "line_order",
     "flourish",
+    "applique",
 ];
 
 /// All the settings of `kind` (of lettering also what the layout makes).

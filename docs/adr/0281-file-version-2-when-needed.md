@@ -55,6 +55,7 @@ the program of that tag (`tests/file_version.rs` writes the files).
 | An object inside another one (P26) | sews it after its host, so another thread can be on top | 2 |
 | Trim, empty stitches, empty jumps at a stitch (P26) | leaves them out | 1, as decided above |
 | Letters of P27 | ADR 0298 | 2, but not the order of the lines |
+| Fabric, steps and cover of letters that are appliqué (P32, ADR 0340) | does not sew the letters | 2 |
 | Status and words of the design, the details of an order, a colorway that is not on the sheets, the part of a thread (P28) | leaves them out; the stitches are the same | 1 |
 | A position of a hoop with a half turn, the limits of the recognition, the cut between hoopings (P33) | nothing of them is in the file of a design | 1 |
 

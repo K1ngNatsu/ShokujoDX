@@ -471,8 +471,7 @@ pub fn pieces(design: &Design) -> Vec<Piece> {
         });
     }
     for o in design.objects() {
-        if let ObjectKind::Applique { pieces, params } = &o.kind {
-            let mut pieces: Vec<&emb_model::AppliquePiece> = pieces.iter().collect();
+        if let Some((mut pieces, params)) = o.kind.applique_pieces() {
             pieces.sort_by_key(|pc| pc.layer);
             for pc in pieces {
                 out.push(Piece::fabric(

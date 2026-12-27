@@ -597,6 +597,11 @@ pub struct Lettering {
     /// Only the letters of one thread (ADR 0297). `None`: all letters.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub piece: Option<crate::LetterPiece>,
+    /// The appliqué steps of the letters of an appliqué font (P32, ADR 0340):
+    /// the pieces of all letters sew as one appliqué. `None`: the settings of
+    /// the font. Not used if the letters have no appliqué pieces.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub applique: Option<Box<crate::AppliqueParams>>,
     /// The direction of the text.
     #[serde(default, skip_serializing_if = "TextDirection::is_horizontal")]
     pub direction: TextDirection,
@@ -728,6 +733,7 @@ impl Lettering {
             underline: None,
             flourish: None,
             part_threads: Vec::new(),
+            applique: None,
             piece: None,
             direction: TextDirection::Horizontal,
             range_mm: None,
@@ -787,6 +793,7 @@ impl Lettering {
             || self.connection == LetterConnection::Baseline
             || self.width_percent != 100.0
             || self.slant_deg != 0.0
+            || self.has_applique()
             || self.fit.is_some()
             || self.flourish.is_some()
             || (self.upright && !self.baseline.is_straight())
@@ -795,6 +802,22 @@ impl Lettering {
                 let s = e.shape.as_ref().and_then(|s| s.style);
                 s.is_some_and(|s| s.slant_deg != 0.0 || s.width_percent != 100.0)
             })
+    }
+
+    /// `true` if a letter has an appliqué piece (P32, ADR 0340): the font is
+    /// an appliqué font.
+    pub fn has_applique(&self) -> bool {
+        self.parts().any(|p| matches!(p, ObjectKind::Applique { .. }))
+    }
+
+    /// The appliqué steps of the letters: of the lettering, else of the first
+    /// piece as the font has it. `None`: the letters have no appliqué pieces.
+    pub fn applique_params(&self) -> Option<&crate::AppliqueParams> {
+        let of_font = self.parts().find_map(|p| match p {
+            ObjectKind::Applique { params, .. } => Some(params),
+            _ => None,
+        })?;
+        Some(self.applique.as_deref().unwrap_or(of_font))
     }
 
     /// The slant of the letters in degrees, in its range (a file can have
@@ -1176,6 +1199,7 @@ impl Lettering {
     /// the letter: it turns with the placement.
     pub fn apply_params(&mut self) {
         let (satin, fill, t) = (self.satin.clone(), self.fill.clone(), self.placement);
+        let applique = self.applique.clone();
         let underlays: Vec<Option<Underlay>> = self
             .letters
             .iter()
@@ -1220,6 +1244,11 @@ impl Lettering {
                         params.pull_compensation_mm = (params.pull_compensation_mm + pull).max(0.0);
                         if let Some(u) = underlay {
                             params.underlay = u.clone();
+                        }
+                    }
+                    ObjectKind::Applique { params, .. } => {
+                        if let Some(a) = &applique {
+                            *params = (**a).clone();
                         }
                     }
                     _ => {}

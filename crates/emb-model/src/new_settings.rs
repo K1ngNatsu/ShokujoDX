@@ -33,6 +33,7 @@ fn in_kind(k: &ObjectKind) -> bool {
         ObjectKind::Lettering(l) => {
             let edited = l.edits.iter();
             in_satin(&l.satin)
+                || l.applique.as_ref().is_some_and(|a| in_satin(&a.cover_satin))
                 || in_fill(&l.fill)
                 || l.letters.iter().any(|x| x.parts.iter().any(in_kind))
                 || edited.clone().any(|e| e.underlay.as_ref().is_some_and(in_underlay))

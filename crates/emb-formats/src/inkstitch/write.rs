@@ -457,6 +457,7 @@ impl Writer<'_> {
                             self.satin(o, part, geometry, params, color, None, "   ", last)
                         }
                         ObjectKind::Running { path, params } => self.running(o, path, params, color, None, "   ", last),
+                        ObjectKind::Applique { pieces, params } => self.applique(o, pieces, params, color),
                         _ => Vec::new(),
                     });
                 }

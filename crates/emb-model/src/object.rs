@@ -251,6 +251,23 @@ pub enum ObjectKind {
 }
 
 impl ObjectKind {
+    /// The appliqué pieces of the object, with their settings: of an
+    /// appliqué object, and of the letters of an appliqué font (P32, ADR
+    /// 0340).
+    pub fn applique_pieces(&self) -> Option<(Vec<&crate::AppliquePiece>, &crate::AppliqueParams)> {
+        Some(match self {
+            ObjectKind::Applique { pieces, params } => (pieces.iter().collect(), params),
+            ObjectKind::Lettering(l) => {
+                let pieces = l.parts().flat_map(|p| match p {
+                    ObjectKind::Applique { pieces, .. } => pieces.as_slice(),
+                    _ => &[],
+                });
+                (pieces.collect(), l.applique_params()?)
+            }
+            _ => return None,
+        })
+    }
+
     /// Bounding box of the geometry, control points included.
     pub fn control_bbox(&self) -> Option<BBox> {
         match self {

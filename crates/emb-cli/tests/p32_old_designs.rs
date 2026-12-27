@@ -79,7 +79,7 @@ fn random_team(r: &mut Rng, font: &AnyFont) -> Vec<Design> {
     for (k, (text, y)) in [("NAME", -10.0), ("00", 25.0)].into_iter().enumerate() {
         let mut l = Lettering::new(text, font.source().font_ref(), r.range(8.0, 20.0), Point::new(0.0, y));
         l.justify = emb_model::Justify::Center;
-        if k == 0 && r.next() % 2 == 0 {
+        if k == 0 && r.next().is_multiple_of(2) {
             l.edit_mut(0).thread = Some(red);
         }
         emb_letter::relayout(&mut l, font.source());

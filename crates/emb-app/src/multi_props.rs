@@ -35,7 +35,7 @@ fn kind_of(kind: &ObjectKind) -> Option<&'static str> {
 }
 
 /// The settings of lettering that go to other lettering.
-const LETTERING: [&str; 25] = [
+const LETTERING: [&str; 26] = [
     "font",
     "height_mm",
     "letter_spacing_mm",
@@ -55,6 +55,7 @@ const LETTERING: [&str; 25] = [
     "stitch",
     "satin",
     "fill",
+    "applique",
     "mitre_corners",
     "bold",
     "italic",
@@ -107,13 +108,18 @@ fn copy_lettering(st: &mut AppState, before: &ObjectKind, lead: ObjectId, others
             continue;
         }
         let moved = l.middle().and_then(|m| n.keep_middle(m));
-        new.push((*id, n, moved));
+        // The threads of the colors of another font (P32, ADR 0340).
+        let fonts = (n.font != l.font).then(|| (st.fonts.get(&n.font), st.fonts.get(&l.font)));
+        new.push((*id, n, moved, fonts));
     }
     if new.is_empty() {
         return;
     }
     st.doc.amend(|d| {
-        for (id, n, moved) in new {
+        for (id, mut n, moved, fonts) in new {
+            if let Some((Some(new), old)) = &fonts {
+                emb_letter::special::set_up(d, &mut n, new.source(), old.as_ref().map(|f| f.source()));
+            }
             if let Some(o) = d.object_mut(id) {
                 o.kind = ObjectKind::Lettering(Box::new(n));
                 crate::lettering::move_ends(o, moved);

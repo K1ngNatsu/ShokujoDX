@@ -1,0 +1,350 @@
+//! Font files of P32 (ADR 0340 to 0342): colors, appliqué pieces, versions of
+//! a letter for large lettering, merged fonts and the settings of the
+//! converter.
+
+use std::collections::BTreeMap;
+
+use emb_geom::{BBox, Path, Point};
+use emb_letter::embfont::{EmbLetter, FontColor, LetterSize, convert, numbers_of_threads};
+use emb_letter::special::{Special, set_up};
+use emb_letter::{EmbFont, LetterSource, bundled, relayout};
+use emb_model::{
+    AppliqueParams, AppliquePiece, Design, LetterStitch, Lettering, ObjectId, ObjectKind, PartTuning, Rgb, StitchKind,
+    project,
+};
+
+fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> Path {
+    Path::rect(BBox::new(Point::new(x0, y0), Point::new(x1, y1)))
+}
+
+fn fill(p: Path) -> ObjectKind {
+    ObjectKind::Fill {
+        outer: p,
+        holes: Vec::new(),
+        params: Default::default(),
+    }
+}
+
+fn letter(parts: Vec<ObjectKind>, colors: &[u32]) -> EmbLetter {
+    EmbLetter {
+        advance_mm: 25.0,
+        parts,
+        fixed: false,
+        tuning: (colors.iter())
+            .map(|&color| PartTuning {
+                color,
+                ..Default::default()
+            })
+            .collect(),
+        fill_parts: Vec::new(),
+        sizes: Vec::new(),
+    }
+}
+
+fn font(name: &str, letters: BTreeMap<char, EmbLetter>) -> EmbFont {
+    EmbFont::from_letters(
+        name,
+        String::new(),
+        25.0,
+        35.0,
+        8.0,
+        (10.0, 100.0),
+        letters,
+        BTreeMap::new(),
+    )
+}
+
+/// "A" and "B" as pieces of fabric, each with a hole and a line on it in the
+/// color 1.
+fn applique_font() -> EmbFont {
+    let one = || {
+        letter(
+            vec![
+                ObjectKind::Applique {
+                    pieces: vec![AppliquePiece::new(
+                        rect(0.0, -25.0, 20.0, 0.0),
+                        vec![rect(7.0, -18.0, 13.0, -7.0)],
+                    )],
+                    params: AppliqueParams::default(),
+                },
+                ObjectKind::Running {
+                    path: Path::new()
+                        .move_to(Point::new(3.0, -3.0))
+                        .line_to(Point::new(3.0, -22.0)),
+                    params: Default::default(),
+                },
+            ],
+            &[0, 1],
+        )
+    };
+    let mut f = font("Fabric", BTreeMap::from([('A', one()), ('B', one())]));
+    f.special = Some(Special::Applique);
+    f.colors = vec![FontColor {
+        color: 1,
+        name: "Gold".into(),
+        rgb: Rgb(200, 150, 30),
+    }];
+    f
+}
+
+fn design(f: &EmbFont, text: &str, height: f64) -> (Design, ObjectId) {
+    let mut d = Design::new("p32");
+    let t = d.add_thread("Navy", Rgb(20, 30, 90));
+    let mut l = Lettering::new(text, f.font_ref(), height, Point::ZERO);
+    relayout(&mut l, f);
+    set_up(&mut d, &mut l, f, None);
+    let id = d.add_object(t, ObjectKind::Lettering(Box::new(l)));
+    (d, id)
+}
+
+fn count(d: &Design, kind: StitchKind) -> usize {
+    let plan = emb_stitch::build_plan(d, &emb_stitch::PlanOptions::default(), &mut Default::default());
+    plan.stitches.records.iter().filter(|r| r.kind == kind).count()
+}
+
+fn lettering(d: &mut Design, id: ObjectId) -> &mut Lettering {
+    match &mut d.object_mut(id).unwrap().kind {
+        ObjectKind::Lettering(l) => l,
+        _ => panic!(),
+    }
+}
+
+#[test]
+fn the_letters_of_an_applique_font_are_one_applique() {
+    let f = applique_font();
+    let f = EmbFont::from_json(&f.to_json()).unwrap();
+    assert!(f.to_json().contains("\"version\":2"));
+    let (mut d, id) = design(&f, "ABBA", 25.0);
+    // One stop for the fabric of the four letters, and one to cut it.
+    assert_eq!(count(&d, StitchKind::Stop), 2);
+    // The threads: the one of the object and the gold of the font.
+    assert_eq!(d.threads.len(), 2);
+    assert_eq!(d.threads[1].name, "Gold");
+    assert_eq!(count(&d, StitchKind::ColorChange), 1);
+    // The file needs the new program, and comes back the same.
+    assert_eq!(project::version_of(&d), 2);
+    let back = project::from_str(&project::to_string(&d)).unwrap();
+    assert_eq!(back.object(id).unwrap().kind, d.object(id).unwrap().kind);
+    // The fabric, the file for the cutter and the parts for Ink/Stitch.
+    assert_eq!(emb_render::sheet::fabric_areas(&d).len(), 4);
+    assert_eq!(emb_formats::cutter::pieces_of(&d, None).len(), 4);
+    let parts = emb_stitch::object::sewn_parts(d.object(id).unwrap());
+    let pieces: Vec<usize> = (parts.iter())
+        .filter_map(|(_, k)| match k {
+            ObjectKind::Applique { pieces, .. } => Some(pieces.len()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(pieces, [4], "one appliqué object for the four letters");
+    // The steps of the lettering.
+    let l = lettering(&mut d, id);
+    let mut p = l.applique_params().unwrap().clone();
+    p.trim_stop = false;
+    p.cover_width_mm = 4.0;
+    l.applique = Some(Box::new(p));
+    l.apply_params();
+    assert_eq!(count(&d, StitchKind::Stop), 1);
+    // A new layout keeps them, and a turned text has its fabric turned.
+    let l = lettering(&mut d, id);
+    relayout(l, &f);
+    assert_eq!(l.applique_params().unwrap().cover_width_mm, 4.0);
+    // Another font takes the steps of the appliqué away.
+    let block = bundled::embroidery("Block Sans").unwrap();
+    let mut n = l.clone();
+    n.font = block.font_ref();
+    relayout(&mut n, &block);
+    set_up(&mut d, &mut n, &block, Some(&f));
+    assert!(n.applique.is_none() && n.part_threads.is_empty() && !n.has_applique());
+}
+
+#[test]
+fn applique_letters_with_wrong_values_do_no_harm() {
+    let f = applique_font();
+    let (mut d, id) = design(&f, "AB", 25.0);
+    let l = lettering(&mut d, id);
+    l.applique = Some(Box::new(AppliqueParams {
+        cover_width_mm: 1e12,
+        ..Default::default()
+    }));
+    l.apply_params();
+    let plan = emb_stitch::build_plan(&d, &emb_stitch::PlanOptions::default(), &mut Default::default());
+    assert!(
+        plan.stitches.records.len() < 10,
+        "an object that is too large does not sew"
+    );
+    // A font file with wrong numbers is refused.
+    let wrong = |change: &dyn Fn(&mut EmbFont)| {
+        let mut f = applique_font();
+        change(&mut f);
+        EmbFont::from_json(&f.to_json()).is_err()
+    };
+    assert!(wrong(&|f| f.colors[0].color = 0));
+    assert!(wrong(&|f| f.colors[0].color = 5000));
+    let size = |from_mm: f64| LetterSize {
+        from_mm,
+        parts: Vec::new(),
+        fixed: false,
+        tuning: Vec::new(),
+    };
+    assert!(wrong(&|f| f.letters.get_mut(&'A').unwrap().sizes = vec![size(-3.0)]));
+    assert!(wrong(
+        &|f| f.letters.get_mut(&'A').unwrap().sizes = vec![size(30.0), size(20.0)]
+    ));
+    assert!(wrong(&|f| {
+        let mut s = size(30.0);
+        s.parts = vec![fill(rect(0.0, 0.0, 1e9, 1.0))];
+        f.letters.get_mut(&'A').unwrap().sizes = vec![s];
+    }));
+    assert!(wrong(&|f| {
+        let ObjectKind::Applique { pieces, .. } = &mut f.letters.get_mut(&'A').unwrap().parts[0] else {
+            panic!()
+        };
+        pieces[0].holes[0] = rect(0.0, 0.0, 1e9, 1.0);
+    }));
+}
+
+#[test]
+fn a_letter_has_versions_for_large_lettering() {
+    let small = letter(vec![fill(rect(0.0, -25.0, 10.0, 0.0))], &[]);
+    let mut f = font("Sizes", BTreeMap::from([('I', small)]));
+    assert!(f.to_json().contains("\"version\":1"), "no new thing: version 1");
+    let large = letter(
+        vec![fill(rect(0.0, -25.0, 10.0, -13.0)), fill(rect(0.0, -12.0, 10.0, 0.0))],
+        &[0, 2],
+    );
+    assert!(f.set_letter_size('I', 40.0, Some(large)));
+    assert!(!f.set_letter_size('X', 40.0, None), "no such letter");
+    let f = EmbFont::from_json(&f.to_json()).unwrap();
+    assert!(f.to_json().contains("\"version\":2"));
+    let parts = |height: f64| {
+        let mut l = Lettering::new("I", f.font_ref(), height, Point::ZERO);
+        relayout(&mut l, &f);
+        (l.letters[0].parts.len(), l.letters[0].tuning.len())
+    };
+    assert_eq!([parts(39.9), parts(40.0), parts(90.0)], [(1, 0), (2, 2), (2, 2)]);
+    // The size of one letter counts too.
+    let mut l = Lettering::new("II", f.font_ref(), 30.0, Point::ZERO);
+    l.edit_mut(1).scale = 1.5;
+    relayout(&mut l, &f);
+    assert_eq!([l.letters[0].parts.len(), l.letters[1].parts.len()], [1, 2]);
+    let mut f = f;
+    f.set_letter_size('I', 40.0, None);
+    assert!(f.to_json().contains("\"version\":1"));
+}
+
+#[test]
+fn merged_fonts_have_the_letters_of_both() {
+    let block = bundled::embroidery("Block Sans").unwrap();
+    let mut a = block.clone();
+    a.letters.retain(|c, _| "AB V".contains(*c));
+    a.kerning.retain(|k, _| k.chars().all(|c| "AB V".contains(c)));
+    a.colors = vec![FontColor {
+        color: 1,
+        name: "Red".into(),
+        rgb: Rgb(200, 0, 0),
+    }];
+    let mut b = applique_font();
+    b.letters
+        .insert('Z', letter(vec![fill(rect(0.0, -50.0, 10.0, 0.0))], &[1]));
+    // The second font is at another height.
+    b.cap_height_mm = 50.0;
+    b.kerning.insert("AZ".into(), -4.0);
+    b.kerning.insert("Zq".into(), -4.0);
+    let old = a.letters[&'A'].clone();
+    let mut m = a.clone();
+    assert_eq!(m.merge(&b, false), 1);
+    assert_eq!(m.letters[&'A'], old, "the letters of the first font stay");
+    let z = &m.letters[&'Z'];
+    let height = z.parts[0].control_bbox().unwrap().height();
+    assert!((height - m.cap_height_mm).abs() < 0.02, "{height}");
+    // Color 1 is red in the first font: the gold of the other one is new.
+    assert_eq!(z.tuning[0].color, 2);
+    assert_eq!(m.colors.iter().map(|c| c.color).collect::<Vec<_>>(), [1, 2]);
+    assert_eq!(m.kerning.get("AZ"), Some(&(-2.0 * m.cap_height_mm / 25.0)));
+    assert!(!m.kerning.contains_key("Zq"));
+    let back = EmbFont::from_json(&m.to_json()).unwrap();
+    assert_eq!(back.letters, m.letters);
+    let mut m = a.clone();
+    assert_eq!(m.merge(&b, true), 3);
+    assert_ne!(m.letters[&'A'], old);
+    assert_eq!(m.letters[&'V'], a.letters[&'V']);
+}
+
+#[test]
+fn the_threads_of_a_drawn_letter_become_the_colors_of_the_font() {
+    let t = |s: &str, rgb: Rgb| (s.to_string(), rgb);
+    let (navy, gold, red) = (Rgb(0, 0, 90), Rgb(200, 150, 30), Rgb(200, 0, 0));
+    let mut colors = Vec::new();
+    let a = numbers_of_threads(&[t("Navy", navy), t("Gold", gold), t("Navy", navy)], &mut colors);
+    assert_eq!(a, [0, 1, 0]);
+    // The next letter starts with the gold one, and has one more.
+    let b = numbers_of_threads(&[t("Gold", gold), t("Navy", navy), t("Red", red)], &mut colors);
+    assert_eq!(b, [1, 0, 2]);
+    assert_eq!(
+        colors.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(),
+        ["Gold", "Red"]
+    );
+}
+
+#[test]
+fn a_foam_font_sews_over_foam_and_gives_it_back() {
+    let block = bundled::embroidery("Block Sans").unwrap();
+    let mut foam = block.clone();
+    foam.family = "Foam".into();
+    foam.special = Some(Special::Foam);
+    let (mut d, id) = design(&foam, "HI", 40.0);
+    assert!(lettering(&mut d, id).satin.puff);
+    let mut l = lettering(&mut d, id).clone();
+    set_up(&mut d, &mut l, &block, Some(&foam));
+    assert!(!l.satin.puff);
+    // Foam that the user chose stays with another usual font.
+    l.satin.puff = true;
+    set_up(&mut d, &mut l, &block, Some(&block));
+    assert!(l.satin.puff);
+    assert_eq!(d.threads.len(), 1, "no threads for a font with no colors");
+}
+
+#[test]
+fn the_settings_of_the_converter_change_the_columns() {
+    use emb_letter::stroke::Finder;
+    let source = bundled::font("Graduate", "Regular").unwrap();
+    let chars = ['H', 'L', 'E', 'N', 'S'];
+    let made = |f: Finder| {
+        let font = source.with_finder(f);
+        let f = convert(&font, "T", "", LetterStitch::Satin, &chars);
+        let columns = |c: char| f.letters[&c].parts.len();
+        (f.letters.clone(), chars.map(columns))
+    };
+    let standard = made(Finder::default());
+    let plain = convert(&source, "T", "", LetterStitch::Satin, &chars);
+    assert_eq!(standard.0, plain.letters, "the standard settings change nothing");
+    let serifs = made(Finder {
+        plain_serifs: true,
+        ..Default::default()
+    });
+    assert!(serifs.1[0] < standard.1[0], "H: {} and {}", serifs.1[0], standard.1[0]);
+    // An "L" with a break angle over 90 degrees is one column.
+    let lato = bundled::font("Lato", "Bold").unwrap();
+    let n = |break_deg: f64| {
+        let f = Finder {
+            break_deg,
+            ..Default::default()
+        };
+        convert(&lato.with_finder(f), "T", "", LetterStitch::Satin, &['L']).letters[&'L']
+            .parts
+            .len()
+    };
+    assert_eq!((n(70.0), n(120.0)), (2, 1));
+    for f in [
+        Finder {
+            mitre: false,
+            ..Default::default()
+        },
+        Finder {
+            overlap: 0.3,
+            ..Default::default()
+        },
+    ] {
+        assert!(made(f).0 != standard.0, "{f:?}");
+    }
+}

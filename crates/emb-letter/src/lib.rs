@@ -12,6 +12,7 @@
 //! - [`teamnames`]: the design of each name of a team names list, and all in one.
 //! - [`keyboard`]: keyboard design collections (a design for each key).
 //! - [`monogram`]: the objects of a monogram (initials, ornaments, border).
+//! - [`special`]: outline, two-color, foam, appliqué and monogram fonts.
 //! - [`bundled`]: the fonts that come with the app (SIL Open Font License).
 //!
 //! The engine crates do not read font files; the app gives the bytes.
@@ -36,11 +37,13 @@ pub mod monogram;
 pub mod quality;
 pub mod route;
 pub mod satin_columns;
+pub mod scripts;
 pub mod shape;
 pub mod shape_letters;
 pub mod shape_objects;
 pub mod sheet;
 pub mod source;
+pub mod special;
 mod split;
 pub mod stroke;
 pub mod style;

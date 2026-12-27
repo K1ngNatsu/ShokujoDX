@@ -26,7 +26,7 @@ pub struct TeamNamesWindow {
 }
 
 /// A file name part from a name: no characters that file systems refuse.
-fn file_part(s: &str) -> String {
+pub(crate) fn file_part(s: &str) -> String {
     let t: String = s
         .chars()
         .map(|c| {

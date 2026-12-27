@@ -227,7 +227,7 @@ impl AppState {
             Cmd::CutterFile => d
                 .objects()
                 .iter()
-                .any(|o| matches!(o.kind, emb_model::ObjectKind::Applique { .. })),
+                .any(|o| o.kind.applique_pieces().is_some()),
             _ => true,
         }
     }

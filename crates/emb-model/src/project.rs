@@ -135,7 +135,7 @@ fn lines_in_range(d: &Design) -> bool {
         && d.repeat
             .as_ref()
             .is_none_or(|r| in_range(r.step_x) && in_range(r.step_y))
-        && d.monograms.iter().all(|m| in_range(m.center))
+        && d.monograms.iter().all(|m| in_range(m.center) && m.spec.is_right())
 }
 
 /// `true` if the place of a function at a stitch can be a place of a design.
@@ -219,6 +219,15 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
         },
         _ => true,
     }
+}
+
+/// `true` if each point of `kind` is in range (an object that is not in the
+/// design itself: a part of an ornament).
+pub fn kind_in_range(kind: &crate::ObjectKind) -> bool {
+    let mut d = Design::new("");
+    let t = d.add_thread("", crate::Rgb(0, 0, 0));
+    let id = d.add_object(t, kind.clone());
+    d.object(id).is_some_and(points_in_range)
 }
 
 /// The first place of a product view that is out of range, or a photo that

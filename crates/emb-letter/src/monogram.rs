@@ -9,20 +9,67 @@
 
 use emb_geom::{BBox, Path, Point, Transform, math};
 use emb_model::{
-    BorderShape, BorderStitch, Design, Envelope, EnvelopeShape, FillParams, Justify, Lettering, MonogramRecord,
-    MonogramSpec, MonogramStyle, ObjectId, ObjectKind, OrnamentPlace, OrnamentShape, RunningParams, SatinGeometry,
-    SatinParams,
+    Border, BorderShape, BorderStitch, ColumnPattern, Design, Envelope, EnvelopeShape, FillParams, FillPattern,
+    Justify, Lettering, LineBorder, MonogramRecord, MonogramSpec, MonogramStyle, ObjectId, ObjectKind, Ornament,
+    OrnamentPlace, OrnamentShape, OrnamentStitch, Rgb, RunningParams, SatinGeometry, SatinParams,
 };
 
 use crate::layout::relayout;
 use crate::source::LetterSource;
+use crate::special::{RIGHT_FORMS, Special};
 
 /// The objects of a monogram, in design coordinates.
 #[derive(Debug, Clone)]
 pub struct MonogramObjects {
     pub letters: Lettering,
+    /// The ornaments of [`MonogramSpec::ornaments`].
     pub ornaments: Vec<ObjectKind>,
+    /// The borders of [`MonogramSpec::border`].
     pub borders: Vec<ObjectKind>,
+    /// The other ornaments and the other borders with their colors (P32, ADR
+    /// 0344).
+    pub more_ornaments: Vec<(Rgb, ObjectKind)>,
+    pub more_borders: Vec<(Rgb, ObjectKind)>,
+}
+
+impl MonogramObjects {
+    /// The objects with their colors in sew order: the initials, the
+    /// ornaments, the borders from the inner to the outer one.
+    pub fn in_order(self, spec: &MonogramSpec) -> Vec<(Rgb, ObjectKind)> {
+        std::iter::once((spec.letter_color, ObjectKind::Lettering(Box::new(self.letters))))
+            .chain(self.ornaments.into_iter().map(|k| (spec.ornament_color, k)))
+            .chain(self.more_ornaments)
+            .chain(self.borders.into_iter().map(|k| (spec.border_color, k)))
+            .chain(self.more_borders)
+            .collect()
+    }
+
+    /// The ornaments and borders, to change their settings.
+    pub fn shapes_mut(&mut self) -> impl Iterator<Item = &mut ObjectKind> {
+        (self.ornaments.iter_mut())
+            .chain(self.borders.iter_mut())
+            .chain(self.more_ornaments.iter_mut().map(|(_, k)| k))
+            .chain(self.more_borders.iter_mut().map(|(_, k)| k))
+    }
+}
+
+/// The text of the lettering for the initials `text` in the font `src`: a
+/// monogram font (P32, ADR 0342) has the letters for the left, the middle and
+/// the right place at characters of their own.
+fn forms(text: &str, src: &(impl LetterSource + ?Sized)) -> Option<String> {
+    if src.special() != Some(Special::Monogram) {
+        return None;
+    }
+    let caps: Vec<char> = text.chars().map(|c| c.to_ascii_uppercase()).collect();
+    let right = |c: char| {
+        let k = (c as u32).checked_sub('A' as u32).filter(|k| *k < 26)?;
+        char::from_u32(RIGHT_FORMS + k)
+    };
+    Some(match caps[..] {
+        [a, b, c] => [a.to_ascii_lowercase(), b, right(c)?].iter().collect(),
+        [a, b] => [a.to_ascii_lowercase(), right(b)?].iter().collect(),
+        _ => caps.iter().collect(),
+    })
 }
 
 /// The initials that a monogram uses: up to three characters that are not
@@ -66,11 +113,21 @@ pub fn build(
 ) -> Option<MonogramObjects> {
     let text = initials(text, spec.style);
     let h = spec.height_mm.max(1.0);
-    let mut l = Lettering::new(&text, src.font_ref(), h, Point::ZERO);
+    let forms = forms(&text, src);
+    let mut l = Lettering::new(forms.as_ref().unwrap_or(&text), src.font_ref(), h, Point::ZERO);
     l.justify = Justify::Center;
-    l.letter_spacing_mm = 0.05 * h;
+    l.letter_spacing_mm = if forms.is_some() { 0.0 } else { 0.05 * h };
+    l.stitch = spec.letters.stitch;
+    if spec.letters.column != ColumnPattern::Satin {
+        l.satin.pattern = spec.letters.column;
+    }
+    if spec.letters.pattern != FillPattern::Tatami {
+        l.fill.pattern = spec.letters.pattern.clone();
+    }
     let n = text.chars().count();
     match spec.style {
+        // The letters of a monogram font have their form.
+        _ if forms.is_some() => {}
         MonogramStyle::Single | MonogramStyle::Block => {}
         MonogramStyle::Classic if n == 3 => {
             l.height_mm = h * CLASSIC_SIDE;
@@ -123,15 +180,29 @@ pub fn build(
     let letters_box = parts_box(l.parts())?;
 
     let ornaments = ornaments(spec, &letters_box);
-    let content = ornaments
-        .iter()
+    let room = emb_model::monogram::MAX_ORNAMENTS.saturating_sub(ornaments.len());
+    let more_ornaments: Vec<(Rgb, ObjectKind)> = (spec.more_ornaments.iter().take(room))
+        .flat_map(|o| more_ornament(o, spec, &letters_box))
+        .collect();
+    let content = (ornaments.iter())
+        .chain(more_ornaments.iter().map(|(_, k)| k))
         .filter_map(|k| k.control_bbox())
         .fold(letters_box, BBox::union);
-    let borders = borders(spec, &content);
+    let mut borders = borders(spec, &content);
+    if spec.border_column != ColumnPattern::Satin {
+        for b in &mut borders {
+            if let ObjectKind::Satin { params, .. } = b {
+                params.pattern = spec.border_column;
+            }
+        }
+    }
+    let more_borders = more_borders(spec, &content);
     Some(MonogramObjects {
         letters: *l,
         ornaments,
         borders,
+        more_ornaments,
+        more_borders,
     })
 }
 
@@ -169,11 +240,7 @@ pub fn add_to_design(
             .new_group_id()
             .max(d.monograms.iter().map(|r| r.group + 1).max().unwrap_or(1)),
     };
-    let kinds: Vec<(emb_model::Rgb, ObjectKind)> =
-        std::iter::once((spec.letter_color, ObjectKind::Lettering(Box::new(m.letters))))
-            .chain(m.ornaments.into_iter().map(|k| (spec.ornament_color, k)))
-            .chain(m.borders.into_iter().map(|k| (spec.border_color, k)))
-            .collect();
+    let kinds = m.in_order(spec);
     let count = kinds.len();
     let mut ids = Vec::with_capacity(count);
     for (k, (color, kind)) in kinds.into_iter().enumerate() {
@@ -282,6 +349,135 @@ fn ornaments(spec: &MonogramSpec, b: &BBox) -> Vec<ObjectKind> {
         .collect()
 }
 
+/// The objects of one ornament of its own place, size and color (P32, ADR
+/// 0344), beside the box `b` of the initials.
+fn more_ornament(o: &Ornament, spec: &MonogramSpec, b: &BBox) -> Vec<(Rgb, ObjectKind)> {
+    let s = o.size_mm.max(1.0);
+    let gap = 0.12 * spec.height_mm + 0.5;
+    let (dx, dy) = o.spot.direction();
+    let c = b.center();
+    // An ornament at the left points to the left.
+    let mirror = dx < 0.0;
+    if !o.design.is_empty() {
+        let mut parts: Vec<(Rgb, ObjectKind)> = o.design.iter().map(|p| (p.color, p.kind.clone())).collect();
+        let Some(own) = parts.iter().filter_map(|(_, k)| k.control_bbox()).reduce(BBox::union) else {
+            return Vec::new();
+        };
+        let size = own.width().max(own.height());
+        if size <= 1e-6 {
+            return Vec::new();
+        }
+        let f = s / size;
+        // Its box touches the gap: a flat design is not far from the letters.
+        let at = Point::new(
+            c.x + dx * (b.width() / 2.0 + gap + own.width() * f / 2.0),
+            c.y + dy * (b.height() / 2.0 + gap + own.height() * f / 2.0),
+        );
+        let to = Transform::translate(-own.center().x, -own.center().y)
+            .then(Transform::scale(f, f))
+            .then(Transform::translate(at.x, at.y));
+        for (_, k) in &mut parts {
+            k.transform(&to);
+        }
+        return parts;
+    }
+    let Some(mut k) = ornament(o.shape) else {
+        return Vec::new();
+    };
+    let at = Point::new(
+        c.x + dx * (b.width() / 2.0 + gap + s / 2.0),
+        c.y + dy * (b.height() / 2.0 + gap + s / 2.0),
+    );
+    let sx = if mirror { -s } else { s };
+    k.transform(&Transform::scale(sx, s).then(Transform::translate(at.x, at.y)));
+    match (&mut k, o.stitch) {
+        (ObjectKind::Fill { params, .. }, OrnamentStitch::Fill) => params.pattern = o.pattern.clone(),
+        (ObjectKind::Fill { outer, .. }, stitch) => {
+            let line = std::mem::take(outer);
+            k = line_of(line, stitch, s);
+        }
+        (ObjectKind::Running { path, .. }, OrnamentStitch::SatinLine) => {
+            let line = std::mem::take(path);
+            k = line_of(line, OrnamentStitch::SatinLine, s);
+        }
+        _ => {}
+    }
+    vec![(o.color, k)]
+}
+
+/// The line of an ornament of the size `size_mm`: a satin column or a triple
+/// run.
+fn line_of(path: Path, stitch: OrnamentStitch, size_mm: f64) -> ObjectKind {
+    let params = if stitch == OrnamentStitch::SatinLine {
+        RunningParams {
+            border: Some(LineBorder::new((0.14 * size_mm).clamp(1.0, 2.5), ColumnPattern::Satin)),
+            ..RunningParams::default()
+        }
+    } else {
+        RunningParams {
+            repeats: 3,
+            ..RunningParams::default()
+        }
+    };
+    ObjectKind::Running { path, params }
+}
+
+/// The borders of [`MonogramSpec::more_borders`]: each one goes round the one
+/// before it, with its own space.
+fn more_borders(spec: &MonogramSpec, content: &BBox) -> Vec<(Rgb, ObjectKind)> {
+    let family = |s: BorderShape| {
+        if s == BorderShape::DoubleCircle {
+            BorderShape::Circle
+        } else {
+            s
+        }
+    };
+    let half = |b: &Border| match b.stitch {
+        BorderStitch::Satin => b.width_mm.clamp(0.8, 10.0) / 2.0,
+        _ => 0.0,
+    };
+    // How far the outer edge of the last border is from the box `inner` that
+    // it goes round.
+    let edge = |b: &Border| match b.shape {
+        BorderShape::DoubleCircle => b.margin_mm + half(b) + b.width_mm.clamp(0.8, 10.0) / 2.0 + 2.0,
+        _ => b.margin_mm + 2.0 * half(b),
+    };
+    let (mut inner, mut shape, mut out_to) = (*content, spec.border.shape, 0.0);
+    if shape != BorderShape::None {
+        out_to = edge(&spec.border);
+    }
+    let mut out = Vec::new();
+    for m in spec.more_borders.iter().take(emb_model::monogram::MAX_BORDERS - 1) {
+        let mut b = m.border;
+        if b.shape == BorderShape::None {
+            continue;
+        }
+        if shape != BorderShape::None && family(shape) != family(b.shape) {
+            // Another shape goes round the box of the border before it.
+            if let Some(line) = border_line(shape, &inner, out_to).and_then(|p| p.control_bbox()) {
+                inner = line;
+            }
+            out_to = 0.0;
+        }
+        b.margin_mm += out_to;
+        let one = MonogramSpec {
+            border: b,
+            more_borders: Vec::new(),
+            more_ornaments: Vec::new(),
+            ..spec.clone()
+        };
+        for mut k in borders(&one, &inner) {
+            if let ObjectKind::Satin { params, .. } = &mut k {
+                params.pattern = m.column;
+            }
+            out.push((m.color, k));
+        }
+        out_to = edge(&b);
+        shape = b.shape;
+    }
+    out
+}
+
 /// The closed line of a border shape round box `b` at distance `d`.
 fn border_line(shape: BorderShape, b: &BBox, d: f64) -> Option<Path> {
     let c = b.center();
@@ -349,7 +545,7 @@ fn borders(spec: &MonogramSpec, b: &BBox) -> Vec<ObjectKind> {
 
 #[cfg(test)]
 mod tests {
-    use emb_model::{Border, FontRef, Ornaments};
+    use emb_model::{FontRef, MoreBorder, OrnamentPart, OrnamentSpot, Ornaments};
 
     use super::*;
     use crate::bundled;
@@ -485,6 +681,150 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Eight ornaments and four borders, each with its own shape, size, color
+    /// and stitch (P32, ADR 0344): no ornament is on the letters or on another
+    /// one, and each border is outside the one before it.
+    #[test]
+    fn eight_ornaments_and_four_borders() {
+        let f = bundled::embroidery(bundled::DEFAULT_EMBROIDERY).unwrap();
+        let shapes = [
+            BorderShape::Circle,
+            BorderShape::Oval,
+            BorderShape::Square,
+            BorderShape::RoundedSquare,
+        ];
+        for first in BorderShape::ALL {
+            let mut s = spec(MonogramStyle::Classic);
+            s.border.shape = first;
+            s.more_borders = (0..3)
+                .map(|i| MoreBorder {
+                    border: Border {
+                        shape: if i == 1 { first } else { shapes[i] },
+                        stitch: BorderStitch::ALL[i],
+                        width_mm: 2.0 + i as f64,
+                        margin_mm: 1.0,
+                    },
+                    column: ColumnPattern::EStitch,
+                    color: Rgb(i as u8, 0, 0),
+                })
+                .collect();
+            s.more_ornaments = (OrnamentSpot::ALL.iter().enumerate())
+                .map(|(i, spot)| {
+                    let mut o = Ornament::new(OrnamentShape::ALL[1 + i % 6], *spot, Rgb(0, i as u8, 0));
+                    o.size_mm = 4.0 + i as f64;
+                    o.stitch = OrnamentStitch::ALL[i % 3];
+                    if i == 7 {
+                        // A design of the user: two parts with their colors.
+                        o.design = [(0.0, 90), (30.0, 91)]
+                            .map(|(x, c)| OrnamentPart {
+                                color: Rgb(c, c, c),
+                                kind: ObjectKind::Fill {
+                                    outer: Path::rect(BBox::new(Point::new(x, 0.0), Point::new(x + 20.0, 10.0))),
+                                    holes: vec![],
+                                    params: FillParams::default(),
+                                },
+                            })
+                            .to_vec();
+                    }
+                    o
+                })
+                .collect();
+            let m = build("ABC", &s, &f, Point::ZERO).unwrap();
+            assert_eq!(m.more_ornaments.len(), 9, "the design has two parts");
+            let letters = parts_box(m.letters.parts()).unwrap();
+            let design = m.more_ornaments[7].1.control_bbox().unwrap();
+            let design = design.union(m.more_ornaments[8].1.control_bbox().unwrap());
+            assert!((design.width() - 11.0).abs() < 1e-6, "{design:?}");
+            let boxes: Vec<BBox> = m.more_ornaments[..7]
+                .iter()
+                .map(|(_, k)| k.control_bbox().unwrap())
+                .chain([design])
+                .collect();
+            let apart =
+                |a: &BBox, b: &BBox| a.max.x < b.min.x || b.max.x < a.min.x || a.max.y < b.min.y || b.max.y < a.min.y;
+            for (i, a) in boxes.iter().enumerate() {
+                assert!(apart(a, &letters), "{i}");
+                assert!(boxes[i + 1..].iter().all(|b| apart(a, b)), "{i}: {boxes:?}");
+            }
+            // The borders: from the inner to the outer one.
+            let content = boxes.iter().fold(letters, |a, b| a.union(*b));
+            let all: Vec<BBox> = (m.borders.iter())
+                .chain(m.more_borders.iter().map(|(_, k)| k))
+                .map(|k| k.control_bbox().unwrap())
+                .collect();
+            let mut before = content;
+            for b in &all {
+                assert!(
+                    b.min.x < before.min.x
+                        && b.max.x > before.max.x
+                        && b.min.y < before.min.y
+                        && b.max.y > before.max.y,
+                    "{first:?}: {b:?} {before:?}"
+                );
+                before = *b;
+            }
+            assert!(before.width() < 6.0 * content.width(), "{first:?}: {before:?}");
+            let mut d = Design::new("");
+            let ids = add_to_design(&mut d, "ABC", &s, m, Point::ZERO, None);
+            let back = emb_model::project::from_str(&emb_model::project::to_string(&d)).unwrap();
+            assert_eq!(back.monograms[0].spec, s);
+            assert!(
+                ids.iter()
+                    .all(|i| d.object(*i).unwrap().group == Some(d.monograms[0].group))
+            );
+        }
+    }
+
+    /// The letters of a monogram font take the form of their place.
+    #[test]
+    fn a_monogram_font_gives_the_forms() {
+        let f = bundled::embroidery("Bebas Neue").unwrap();
+        let round = crate::special::make(&f, crate::special::Look::Round, "Round").unwrap();
+        let mut s = spec(MonogramStyle::Classic);
+        s.font = round.font_ref();
+        s.height_mm = 60.0;
+        let m = build("jmk", &s, &round, Point::ZERO).unwrap();
+        let text: Vec<char> = m.letters.text.chars().collect();
+        assert_eq!(text, ['j', 'M', char::from_u32(RIGHT_FORMS + 10).unwrap()]);
+        // All points are in the circle, and the middle letter is the highest.
+        let b = parts_box(m.letters.parts()).unwrap();
+        assert!((b.height() - 60.0).abs() < 1.5 && b.width() < 62.0, "{b:?}");
+        let far = (m.letters.parts())
+            .flat_map(|p| p.paths())
+            .flat_map(|p| p.flatten(0.1))
+            .flat_map(|p| p.points)
+            .map(|p| p.distance(Point::ZERO))
+            .fold(0.0, f64::max);
+        assert!(far < 33.0, "{far}");
+        let mut d = Design::new("");
+        add_to_design(&mut d, "jmk", &s, m, Point::ZERO, None);
+        assert_eq!(d.monograms[0].initials, "jmk");
+        assert_eq!(build("AB", &s, &round, Point::ZERO).unwrap().letters.letters.len(), 2);
+        assert!(build("1ü%", &s, &round, Point::ZERO).is_none());
+    }
+
+    /// The initials sew with any stitch type.
+    #[test]
+    fn the_initials_have_any_stitch() {
+        let f = bundled::embroidery(bundled::DEFAULT_EMBROIDERY).unwrap();
+        let mut s = spec(MonogramStyle::Block);
+        s.letters.column = ColumnPattern::EStitch;
+        let m = build("AB", &s, &f, Point::ZERO).unwrap();
+        assert!(
+            m.letters
+                .parts()
+                .any(|p| matches!(p, ObjectKind::Satin { params, .. } if params.pattern == ColumnPattern::EStitch))
+        );
+        s.letters.stitch = emb_model::LetterStitch::Fill;
+        s.letters.pattern = FillPattern::Spiral;
+        let m = build("AB", &s, &f, Point::ZERO).unwrap();
+        assert!(
+            m.letters
+                .parts()
+                .all(|p| matches!(p, ObjectKind::Fill { params, .. } if params.pattern == FillPattern::Spiral))
+        );
     }
 
     #[test]

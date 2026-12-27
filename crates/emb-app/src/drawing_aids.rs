@@ -278,6 +278,13 @@ fn copied(src: &ObjectKind, dst: &ObjectKind) -> Option<ObjectKind> {
             b.stitch = a.stitch;
             b.satin = a.satin.clone();
             b.fill = a.fill.clone();
+            // The threads of the colors of the font, and its appliqué steps
+            // (P32, ADR 0340).
+            let of_font = |p: &emb_model::PartThread| p.color <= emb_model::letter_colors::MAX_FONT_COLOR;
+            b.part_threads.retain(|p| !of_font(p));
+            b.part_threads.extend(a.part_threads.iter().filter(|p| of_font(p)));
+            b.part_threads.sort_by_key(|p| p.color);
+            b.applique = a.applique.clone();
             b.mitre_corners = a.mitre_corners;
         }
         _ => return None,

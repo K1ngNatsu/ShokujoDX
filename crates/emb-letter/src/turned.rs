@@ -105,6 +105,7 @@ fn make(parts: &[ObjectKind], cap: f64, advance: f64, way: &Way) -> Option<Vec<O
         fixed: false,
         tuning: Vec::new(),
         fill_parts: Vec::new(),
+        sizes: Vec::new(),
     };
     // The routes go from left to right: the mirror image of the letter goes
     // from right to left.

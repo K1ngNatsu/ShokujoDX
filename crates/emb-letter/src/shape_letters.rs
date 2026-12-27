@@ -1328,6 +1328,7 @@ fn columns_in(
         fixed: false,
         tuning: Vec::new(),
         fill_parts: Vec::new(),
+        sizes: Vec::new(),
     };
     let mut outline: Vec<Vec<Point>> = in_units.iter().map(scale).collect();
     // The joins in the coordinates of the route: at the capital height of

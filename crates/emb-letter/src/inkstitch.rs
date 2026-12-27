@@ -211,6 +211,7 @@ pub fn convert_inkstitch_font(dir: &Path) -> Result<Converted, String> {
                 fixed: true,
                 tuning,
                 fill_parts: Vec::new(),
+                sizes: Vec::new(),
             },
         );
     }
