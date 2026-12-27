@@ -924,7 +924,11 @@ impl Design {
         d.product = None;
         d.repeat = None;
         d.start_end = Default::default();
-        d.backdrop = None;
+        // The place is in the field of this position of the hoop.
+        if self.frame_goes_out() {
+            d.frame_out = Some(h.hoop_of(hoop).frame_out_place(self.frame_out));
+        }
+        d.clear_backdrops();
         d.guides.clear();
         d.monograms.clear();
         d.team_names = None;

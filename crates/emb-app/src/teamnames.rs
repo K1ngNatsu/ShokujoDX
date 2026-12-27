@@ -131,7 +131,8 @@ impl AppState {
             .as_deref()
             .and_then(|m| self.machines.get(m))
             .map(emb_stitch::PlanOptions::for_machine)
-            .unwrap_or_default();
+            .unwrap_or_default()
+            .with_hoop(&d, &self.hoops);
         let mut formats: Vec<String> = self
             .settings
             .output

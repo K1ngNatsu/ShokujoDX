@@ -300,6 +300,12 @@ impl ObjectKind {
         )
     }
 
+    /// The object asks for the frame to go out to the operator before its
+    /// stops (ADR 0304).
+    pub fn frame_goes_out(&self) -> bool {
+        matches!(self, ObjectKind::Applique { params, .. } if params.frame_out)
+    }
+
     /// All vector paths of the geometry.
     pub fn paths(&self) -> Box<dyn Iterator<Item = &Path> + '_> {
         match self {

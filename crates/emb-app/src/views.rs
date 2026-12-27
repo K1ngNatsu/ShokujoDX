@@ -84,7 +84,8 @@ impl AppState {
             .as_deref()
             .and_then(|m| self.machines.get(m))
             .map(emb_stitch::PlanOptions::for_machine)
-            .unwrap_or_default();
+            .unwrap_or_default()
+            .with_hoop(d, &self.hoops);
         let plan = emb_stitch::build_plan(d, &opts, &mut emb_stitch::StitchCache::default());
         let back = d.from_hoop_transform();
         let segs: Vec<(Segment, Color32)> = emb_render::segments(&plan.stitches)

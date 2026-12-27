@@ -93,6 +93,8 @@ pub enum StopReason {
     PlaceFabric,
     /// Cut away the appliqué fabric outside the tack-down.
     TrimFabric,
+    /// Cut the appliqué fabric along its cut line (P29 Milestone 3).
+    CutFabric,
     /// Lay the cord along the line (cording).
     PlaceCord,
     /// Put the foam on for puff columns (P11 Milestone 7).
@@ -106,6 +108,7 @@ impl StopReason {
             StopReason::Function => text::tr("Stop"),
             StopReason::PlaceFabric => text::tr("Put the appliqué fabric on"),
             StopReason::TrimFabric => text::tr("Cut away the appliqué fabric outside the tack-down"),
+            StopReason::CutFabric => text::tr("Cut the appliqué fabric along the cut line, and take the rest away"),
             StopReason::PlaceCord => text::tr("Lay the cord along the sewn line"),
             StopReason::PlaceFoam => text::tr("Put the foam on (puff); tear the foam away after the puff objects"),
         }

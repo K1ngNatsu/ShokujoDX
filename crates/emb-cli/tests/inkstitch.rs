@@ -198,9 +198,11 @@ fn corpus_designs_written_for_inkstitch_open_with_the_same_objects() {
             .objects
             .iter()
             .filter(|o| {
-                !o.name
-                    .as_deref()
-                    .is_some_and(|n| [" placement", " tack-down", " cover"].iter().any(|s| n.ends_with(s)))
+                !o.name.as_deref().is_some_and(|n| {
+                    [" placement", " cutting line", " tack-down", " cover"]
+                        .iter()
+                        .any(|s| n.ends_with(s))
+                })
             })
             .map(|o| (category(&o.kind), o.color))
             .collect();
@@ -289,7 +291,7 @@ fn an_applique_is_written_as_placement_tack_down_and_cover() {
         .iter()
         .filter_map(|o| {
             let n = o.name.as_deref()?;
-            let step = [" placement", " tack-down", " cover"]
+            let step = [" placement", " cutting line", " tack-down", " cover"]
                 .into_iter()
                 .find(|s| n.ends_with(s))?;
             Some((step, o.functions.stop, category(&o.kind)))

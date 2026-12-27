@@ -234,7 +234,7 @@ impl AppState {
                 d.set_colorway_look(i, t, look.clone());
             }
             d.set_fabric(&fabrics, Some(fabric), false);
-            d.background = Some(product_color);
+            d.set_background_color(Some(product_color));
             let mut v = ProductView::new(c.product, product_color);
             if let Some(p) = c.product.placements().get(c.placement) {
                 v.put_design_at(d, p.at);
@@ -300,7 +300,6 @@ fn preview(ui: &mut egui::Ui, st: &mut AppState, size: Vec2) {
     let Some(v) = design.product.clone() else { return };
     // The view: the place of the design on the product, and the design.
     let place = v
-        .kind
         .placements()
         .get(st.kiosk.as_ref().map_or(0, |k| k.choice.placement))
         .map(|p| {
@@ -482,7 +481,7 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
             // A design larger than the place on the product.
             let d = st.doc.design();
             if let (Some(v), Some(b)) = (&d.product, d.view_extents())
-                && let Some(p) = v.kind.placements().get(k.choice.placement)
+                && let Some(p) = v.placements().get(k.choice.placement)
                 && (b.width() > p.max.0 || b.height() > p.max.1)
             {
                 ui.colored_label(

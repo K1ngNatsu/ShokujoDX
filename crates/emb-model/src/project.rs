@@ -60,8 +60,14 @@ pub fn out_of_range(design: &Design, before: Option<&Design>) -> Option<String> 
     {
         return Some(text::tr("the length of the travel stitches is out of range").into());
     }
+    if design.frame_out.is_some_and(|p| !in_range(p)) {
+        return Some(text::tr("the place where the frame goes out to is out of range").into());
+    }
     if !lines_in_range(design) {
         return Some(text::tr("a line or a point of the design is out of range").into());
+    }
+    if let Some(why) = design.wrong_pictures() {
+        return Some(why.into());
     }
     if before.is_none()
         && let Some(o) = kept_originals(design).find(|o| !points_in_range(o))
@@ -123,8 +129,9 @@ fn lines_in_range(d: &Design) -> bool {
             MarkShape::Point { at } => in_range(at),
         })
         && d.backdrop
-            .as_ref()
-            .is_none_or(|b| in_range(b.origin) && size(b.width_mm))
+            .iter()
+            .chain(&d.pictures)
+            .all(|b| in_range(b.origin) && size(b.width_mm))
         && d.hooping.as_ref().is_none_or(|h| {
             h.hoopings.iter().all(|x| in_range(x.center))
                 && h.splits.iter().flatten().all(|p| in_range(*p))
@@ -192,6 +199,10 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
                 }
         }
         ObjectKind::Sketch(s) => s.sketch().points.iter().all(|p| in_range(p.pos)),
+        ObjectKind::Applique { pieces, .. } => pieces
+            .iter()
+            .filter_map(|p| p.picture)
+            .all(|f| in_range(f.offset) && size(f.angle_deg)),
         ObjectKind::CrossStitch(_) => o.control_bbox().is_none_or(|b| in_range(b.min) && in_range(b.max)),
         ObjectKind::Bling(b) => match &b.layout {
             crate::BlingLayout::Stones { points } => points.iter().all(|p| in_range(*p)),
@@ -220,6 +231,12 @@ fn product_out_of_range(v: &crate::ProductView) -> Option<String> {
             return Some(text::tr("the mask of the photo is too large").into());
         }
     }
+    if let Some(s) = &v.size
+        && !(crate::garment_size::WIDTH_MM.contains(&s.width_mm)
+            && crate::garment_size::LENGTH_MM.contains(&s.length_mm))
+    {
+        return Some(text::tr("the size of the product is out of range").into());
+    }
     if !in_range(v.origin) {
         return Some(text::tr("the product is out of range").into());
     }
@@ -244,10 +261,17 @@ struct ProjectOut<'a> {
 /// The file version that `design` needs. An older program leaves out what
 /// it does not know, with no message. A design has version 2, which such a
 /// program refuses, when it would sew something wrong with no word: a stop
-/// or a color change at a stitch that is not there (ADR 0281).
+/// or a color change at a stitch that is not there (ADR 0281), the steps of
+/// an appliqué that are not there (ADR 0303), or when it would lose pictures of the user (ADR 0300).
 pub fn version_of(design: &Design) -> u64 {
-    let needs = |o: &crate::DesignObject| o.stitch_functions.iter().any(crate::StitchFunction::is_needed);
-    let new = design.objects().iter().any(|o| needs(o))
+    let needs = |o: &crate::DesignObject| {
+        o.stitch_functions.iter().any(crate::StitchFunction::is_needed)
+            || matches!(&o.kind, crate::ObjectKind::Applique { params, .. } if params.has_new_steps())
+    };
+    // An older program would lose these pictures with no message.
+    let pictures = !design.pictures.is_empty() || !design.fabric_pictures.is_empty();
+    let new = pictures
+        || design.objects().iter().any(|o| needs(o))
         || kept_originals(design).any(needs)
         || (design.product.iter().flat_map(|p| &p.extras)).any(|e| version_of(&e.design) > 1);
     if new { 2 } else { 1 }
@@ -353,6 +377,13 @@ fn validate(design: &Design) -> Result<(), ModelError> {
         what: text::tr("project file"),
         message,
     };
+    let mut picture_ids = BTreeSet::new();
+    if let Some(p) = design.fabric_pictures.iter().find(|p| !picture_ids.insert(p.id)) {
+        return Err(invalid(text::fill(
+            "the picture number {} is used more than once",
+            &[&p.id],
+        )));
+    }
     let mut thread_ids = BTreeSet::new();
     for t in &design.threads {
         if !thread_ids.insert(t.id) {
@@ -697,6 +728,17 @@ mod tests {
             d.travel_stitch_mm = v;
             assert_eq!(out_of_range(&d, None).is_none(), ok, "{v:?}");
         }
+    }
+
+    #[test]
+    fn the_place_of_the_frame_is_in_range() {
+        let mut d = sample();
+        for (p, ok) in [(Point::new(3.0, -90.0), true), (Point::new(2e6, 0.0), false)] {
+            d.frame_out = Some(p);
+            assert_eq!(from_str(&to_string(&d)).is_ok(), ok, "{p:?}");
+        }
+        d.frame_out = Some(Point::new(f64::NAN, 0.0));
+        assert!(out_of_range(&d, None).is_some());
     }
 
     #[test]

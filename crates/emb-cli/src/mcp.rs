@@ -997,6 +997,12 @@ static TOOLS: [Tool; 29] = [
                 false,
                 "The color films: a picture for each thread (PDF).",
             ),
+            p(
+                "pattern",
+                Kind::Flag,
+                false,
+                "The pieces of the appliqués at full size on paper (PDF), with their numbers on the worksheet.",
+            ),
             p("picture", Kind::Flag, false, "The picture (PNG)."),
             p(
                 "overwrite",
@@ -1833,6 +1839,7 @@ fn export(s: &mut Session, a: &Args) -> Result<Out, String> {
         barcode: emb_render::barcode::BarcodeKind::None,
         stone_template: false,
         stone_clearance_mm: 0.3,
+        pattern: a.flag("pattern")?.unwrap_or(false),
         flat_picture: false,
         picture_dpi: crate::DEFAULT_DPI,
         clear_picture: false,

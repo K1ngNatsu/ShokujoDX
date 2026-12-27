@@ -143,6 +143,7 @@ pub fn write_machine_with(
     needles: Option<&emb_model::NeedlePlan>,
 ) -> Option<Vec<u8>> {
     let trim = machine.map(dst::TrimCode::for_machine).unwrap_or_default();
+    let design = &*frame_moves(ext, design);
     let with_needles = |write: &dyn Fn(&StitchDesign, &[u8]) -> Vec<u8>| match needles {
         Some(p) => write(&p.with_stops(design), &p.blocks),
         None => write(design, &[]),
@@ -160,6 +161,32 @@ pub fn write_machine_with(
         "u01" => with_needles(&barudan::write_with),
         _ => return None,
     })
+}
+
+/// The formats that cannot have a move with no stitch before a stop or a
+/// color change. (PES and PEC: the needle would go in there; VP3: no jumps.)
+const NO_FRAME_OUT: [&str; 3] = ["pes", "pec", "vp3"];
+
+/// The design with its moves of the frame to the operator
+/// (`StitchKind::FrameOut`, ADR 0304) as jumps, or without them in a format
+/// that cannot have them.
+fn frame_moves<'a>(ext: &str, design: &'a StitchDesign) -> std::borrow::Cow<'a, StitchDesign> {
+    use emb_model::StitchKind;
+    use std::borrow::Cow;
+    if !design.records.iter().any(|r| r.kind == StitchKind::FrameOut) {
+        return Cow::Borrowed(design);
+    }
+    let mut d = design.clone();
+    if NO_FRAME_OUT.contains(&ext) {
+        d.records.retain(|r| r.kind != StitchKind::FrameOut);
+    } else {
+        for r in &mut d.records {
+            if r.kind == StitchKind::FrameOut {
+                r.kind = StitchKind::Jump;
+            }
+        }
+    }
+    Cow::Owned(d)
 }
 
 /// The formats that keep a jump with no move. In the others it is a trim
@@ -206,7 +233,14 @@ pub fn not_written<'a>(ext: &str, kinds: impl IntoIterator<Item = &'a emb_model:
 /// As [`not_written`], for the objects of a design that sew.
 pub fn design_notes(ext: &str, design: &emb_model::Design) -> Vec<String> {
     let objects = design.objects().iter().filter(|o| o.kind.sews());
-    not_written(ext, objects.flat_map(|o| o.stitch_functions.iter().map(|f| &f.kind)))
+    let mut lines = not_written(ext, objects.flat_map(|o| o.stitch_functions.iter().map(|f| &f.kind)));
+    if NO_FRAME_OUT.contains(&ext) && design.frame_goes_out() {
+        lines.push(text::fill(
+            "A {} file cannot move the frame out before a stop: the machine stops where it is.",
+            &[&ext.to_uppercase()],
+        ));
+    }
+    lines
 }
 
 #[cfg(test)]

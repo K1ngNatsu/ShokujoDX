@@ -14,6 +14,7 @@ use emb_model::{ProductKind, ProductPart, ProductView, Rgb, Shade, product::shad
 use crate::Segment;
 use crate::fabric::{Fabric, Weave};
 use crate::raster::{Areas, Look, Picture, picture_at, stitches_onto_look};
+use crate::surface::Piece;
 use crate::thread3d::Lighting;
 
 const FLATTEN_MM: f64 = 0.2;
@@ -101,7 +102,7 @@ pub fn areas(view: &ProductView) -> Vec<(Vec<Vec<Point>>, Rgb)> {
             .map(|pl| region::Region::new(pl.points, Vec::new()))
             .fold(Vec::new(), |a, r| region::union(&a, &[r]))
     };
-    let parts = view.kind.parts();
+    let parts = view.parts();
     let mut silhouette: Vec<region::Region> = Vec::new();
     for part in &parts {
         if let ProductPart::Area(path, s) = part
@@ -180,6 +181,7 @@ pub fn areas(view: &ProductView) -> Vec<(Vec<Vec<Point>>, Rgb)> {
 /// on the color or the place of the product, so it can be kept.
 pub struct Shading {
     kind: ProductKind,
+    size: Option<emb_model::GarmentSize>,
     px_per_mm: f64,
     lighting: Lighting,
     factors: Vec<f32>,
@@ -191,15 +193,17 @@ impl Shading {
         let flat = picture_at(&[], &areas(view), b, px_per_mm, 0.0, None);
         Shading {
             kind: view.kind,
+            size: view.size.clone(),
             px_per_mm,
             lighting: *lighting,
             factors: light_factors(view, &flat, b, px_per_mm, lighting),
         }
     }
 
-    /// True if this shading is for products of `kind` at `px_per_mm` in this light.
-    pub fn fits(&self, kind: ProductKind, px_per_mm: f64, lighting: &Lighting) -> bool {
-        self.kind == kind && self.px_per_mm == px_per_mm && self.lighting == *lighting
+    /// True if this shading is for products of the kind and the size of
+    /// `view` at `px_per_mm` in this light.
+    pub fn fits(&self, view: &ProductView, px_per_mm: f64, lighting: &Lighting) -> bool {
+        (self.kind, &self.size) == (view.kind, &view.size) && self.px_per_mm == px_per_mm && self.lighting == *lighting
     }
 }
 
@@ -401,7 +405,7 @@ fn light_factors_with(
         let q = p + view.origin;
         ((q.x - b.min.x) * px_per_mm, (q.y - b.min.y) * px_per_mm)
     };
-    for part in view.kind.parts() {
+    for part in view.parts() {
         let (path, width, height, taper) = match part {
             ProductPart::Fold { path, width, height } => (path, width, height, true),
             ProductPart::Line(path, width) if width <= SEAM_MAX_MM => (path, 3.0 * width, -SEAM_DEPTH, false),
@@ -545,9 +549,10 @@ const DECORATION_REACH_MM: f64 = 1000.0;
 /// The area (view mm) that [`decoration`] shows: the product and the
 /// stitches (to [`DECORATION_REACH_MM`] round the product), with 10 mm
 /// round them.
-pub fn decoration_area(view: &ProductView, segments: &[Segment]) -> BBox {
+pub fn decoration_area(view: &ProductView, segments: &[Segment], pieces: &[Piece]) -> BBox {
     let reach = view.bbox().expand(DECORATION_REACH_MM);
-    let stitches = BBox::from_points(segments.iter().flat_map(|s| [s.a, s.b])).and_then(|s| {
+    let fabric = pieces.iter().flat_map(|p| p.rings.iter().flatten().copied());
+    let stitches = BBox::from_points(segments.iter().flat_map(|s| [s.a, s.b]).chain(fabric)).and_then(|s| {
         let min = Point::new(s.min.x.max(reach.min.x), s.min.y.max(reach.min.y));
         let max = Point::new(s.max.x.min(reach.max.x), s.max.y.min(reach.max.y));
         (min.x <= max.x && min.y <= max.y).then(|| BBox::new(min, max))
@@ -562,17 +567,19 @@ pub fn decoration_area(view: &ProductView, segments: &[Segment]) -> BBox {
 
 /// The picture of the design on the product: the product (drawn, or the
 /// picture of the user's product decoded as `photo`), then the stitches
-/// (view coordinates) with the thread look. The picture shows the product
+/// (view coordinates) with the thread look, on their appliqué fabric
+/// (`pieces`, see [`fabric_of`]). The picture shows the product
 /// and the design with 10 mm round them; the background is white.
 pub fn decoration(
     view: &ProductView,
     photo: Option<&image::RgbaImage>,
     segments: &[Segment],
+    pieces: &[Piece],
     px_per_mm: f64,
     thread_mm: f64,
     look: &Look,
 ) -> Picture {
-    decoration_with(view, photo, segments, px_per_mm, thread_mm, look, true)
+    decoration_with(view, photo, (segments, pieces), px_per_mm, thread_mm, look, true)
 }
 
 /// As [`decoration`] for a side of the turntable view (P16 Milestone 8):
@@ -581,8 +588,15 @@ pub fn decoration(
 ///
 /// The picture shows [`turn_area`] only: stitches out of the product are
 /// not on the body.
-pub fn turn_side(view: &ProductView, segments: &[Segment], px_per_mm: f64, thread_mm: f64, look: &Look) -> Picture {
-    decoration_with(view, None, segments, px_per_mm, thread_mm, look, false)
+pub fn turn_side(
+    view: &ProductView,
+    segments: &[Segment],
+    pieces: &[Piece],
+    px_per_mm: f64,
+    thread_mm: f64,
+    look: &Look,
+) -> Picture {
+    decoration_with(view, None, (segments, pieces), px_per_mm, thread_mm, look, false)
 }
 
 /// The area (view mm) of a picture of [`turn_side`]: the product with
@@ -594,14 +608,14 @@ pub fn turn_area(view: &ProductView) -> BBox {
 fn decoration_with(
     view: &ProductView,
     photo: Option<&image::RgbaImage>,
-    segments: &[Segment],
+    sewn: (&[Segment], &[Piece]),
     px_per_mm: f64,
     thread_mm: f64,
     look: &Look,
     round: bool,
 ) -> Picture {
     let b = if round {
-        decoration_area(view, segments)
+        decoration_area(view, sewn.0, sewn.1)
     } else {
         turn_area(view)
     };
@@ -626,7 +640,7 @@ fn decoration_with(
             let factors = light_factors_with(view, &pic, b, px_per_mm, &lighting, round);
             apply_factors(&mut pic, &factors);
             if !round {
-                stitches_onto_product(&mut pic, b, segments, px_per_mm, thread_mm, look);
+                stitches_onto_product(&mut pic, b, sewn, px_per_mm, thread_mm, look);
                 return pic;
             }
             // White round the product.
@@ -638,7 +652,7 @@ fn decoration_with(
             pic
         }
     };
-    stitches_onto_product(&mut pic, b, segments, px_per_mm, thread_mm, look);
+    stitches_onto_product(&mut pic, b, sewn, px_per_mm, thread_mm, look);
     pic
 }
 
@@ -648,21 +662,48 @@ fn decoration_with(
 fn stitches_onto_product(
     pic: &mut Picture,
     b: BBox,
-    segments: &[Segment],
+    (segments, pieces): (&[Segment], &[Piece]),
     px_per_mm: f64,
     thread_mm: f64,
     look: &Look,
 ) {
     match look.lighting {
-        Some(l) => surface_onto(pic, b, segments, px_per_mm, &l),
+        Some(l) => surface_onto(pic, b, segments, pieces, px_per_mm, &l),
         None => {
+            flat_fabric_onto(pic, b, pieces, px_per_mm);
             embroidery_shadow(pic, b, segments, px_per_mm, thread_mm, &Lighting::default());
             stitches_onto_look(pic, b, segments, px_per_mm, thread_mm, None);
         }
     }
 }
 
-/// The surface of the stitches `segments` (the coordinates of `b`) in the
+/// The appliqué fabric `pieces` on `pic` (which shows `b`) in the flat look.
+pub fn flat_fabric_onto(pic: &mut Picture, b: BBox, pieces: &[Piece], px_per_mm: f64) {
+    for p in pieces {
+        let size = 1.0 / px_per_mm;
+        crate::raster::fill_onto(pic, b, &p.rings, px_per_mm, |at| match &p.cloth {
+            Some(cloth) => cloth.rgb(at, size),
+            None => [p.color.0, p.color.1, p.color.2],
+        });
+    }
+}
+
+/// The appliqué fabric of `design` for its picture on a product, in view
+/// coordinates: all the pieces when one of them has a picture of its fabric
+/// (P29, ADR 0301). The pictures of the other designs stay as they were:
+/// the stitches alone.
+pub fn fabric_of(design: &emb_model::Design) -> Vec<Piece> {
+    let pieces = crate::strand::pieces(design);
+    if pieces.iter().all(|p| p.cloth.is_none()) {
+        return Vec::new();
+    }
+    let back = design.from_hoop_transform();
+    let fabric = |p: &&Piece| matches!(p.kind, crate::surface::PieceKind::Fabric { .. });
+    pieces.iter().filter(fabric).map(|p| p.transformed(&back)).collect()
+}
+
+/// The surface of the stitches `segments` (the coordinates of `b`), on
+/// their appliqué fabric `pieces`, in the
 /// light `lighting` (ADR 0124 to 0129): their heights, the sheen of their
 /// thread and their shadows on what is under them, as a picture of the
 /// part of `b` that they reach at `px_per_mm` (premultiplied alpha: the
@@ -670,6 +711,7 @@ fn stitches_onto_product(
 /// its top left pixel in the pixels of `b`. `None` if no stitch is in `b`.
 pub fn stitch_surface(
     segments: &[Segment],
+    pieces: &[Piece],
     b: BBox,
     px_per_mm: f64,
     lighting: &Lighting,
@@ -688,7 +730,7 @@ pub fn stitch_surface(
             record: i as u32,
         })
         .collect();
-    let laid = crate::surface::lay(&strands, &[]);
+    let laid = crate::surface::lay(&strands, pieces);
     if laid.is_empty() {
         return None;
     }
@@ -715,8 +757,15 @@ pub fn stitch_surface(
 
 /// Puts the surface of the stitches `segments` on `pic` (which shows `b` at
 /// `px_per_mm`), see [`stitch_surface`].
-pub fn surface_onto(pic: &mut Picture, b: BBox, segments: &[Segment], px_per_mm: f64, lighting: &Lighting) {
-    let Some((over, x0, y0)) = stitch_surface(segments, b, px_per_mm, lighting) else {
+pub fn surface_onto(
+    pic: &mut Picture,
+    b: BBox,
+    segments: &[Segment],
+    pieces: &[Piece],
+    px_per_mm: f64,
+    lighting: &Lighting,
+) {
+    let Some((over, x0, y0)) = stitch_surface(segments, pieces, b, px_per_mm, lighting) else {
         return;
     };
     for y in 0..over.height.min(pic.height.saturating_sub(y0)) {
@@ -933,7 +982,7 @@ mod tests {
             kind: SegmentKind::Stitch,
             ..Default::default()
         };
-        let b = decoration_area(&v, &[far]);
+        let b = decoration_area(&v, &[far], &[]);
         assert!(b.width() <= v.bbox().width() + 2020.0, "{b:?}");
     }
 
@@ -947,7 +996,7 @@ mod tests {
             kind: SegmentKind::Stitch,
             ..Default::default()
         };
-        let pic = decoration(&v, None, &[seg], 2.0, 0.6, &Look::default());
+        let pic = decoration(&v, None, &[seg], &[], 2.0, 0.6, &Look::default());
         let b = v.bbox().expand(10.0);
         // The blue stitch is on the bag (its soft shadow darkens the edges a
         // little). The thread is 1.2 pixels wide, so the pixel mixes it with
@@ -1013,9 +1062,17 @@ mod tests {
     fn the_shading_is_kept_for_a_kind_and_a_light() {
         let v = ProductView::new(ProductKind::Tote, Rgb(10, 10, 10));
         let s = Shading::new(&v, 1.0, &Lighting::default());
-        assert!(s.fits(ProductKind::Tote, 1.0, &Lighting::default()));
-        assert!(!s.fits(ProductKind::Towel, 1.0, &Lighting::default()));
-        assert!(!s.fits(ProductKind::Tote, 2.0, &Lighting::default()));
+        let of = |k: ProductKind| ProductView::new(k, Rgb(9, 9, 9));
+        assert!(s.fits(&of(ProductKind::Tote), 1.0, &Lighting::default()));
+        assert!(!s.fits(&of(ProductKind::Towel), 1.0, &Lighting::default()));
+        assert!(!s.fits(&of(ProductKind::Tote), 2.0, &Lighting::default()));
+        let mut large = of(ProductKind::Tote);
+        large.size = Some(emb_model::GarmentSize {
+            name: String::new(),
+            width_mm: 500.0,
+            length_mm: 450.0,
+        });
+        assert!(!s.fits(&large, 1.0, &Lighting::default()));
         // A kept shading gives the same picture for another color and place.
         let mut red = ProductView::new(ProductKind::Tote, Rgb(200, 0, 0));
         red.origin = Point::new(40.0, -7.0);
@@ -1041,7 +1098,7 @@ mod tests {
                 }
             })
             .collect();
-        let pic = decoration(&v, None, &segs, 8.0, 0.4, &Look::default());
+        let pic = decoration(&v, None, &segs, &[], 8.0, 0.4, &Look::default());
         let b = v.bbox().expand(10.0);
         let at = |x: f64, y: f64| luma(pixel(&pic, b, 8.0, Point::new(x, y)));
         // Just below the block (it ends near y = 215.8) and far below it.
@@ -1069,7 +1126,7 @@ mod tests {
             })
             .collect();
         let b = v.bbox().expand(10.0);
-        let lit = |l: Lighting| decoration(&v, None, &segs, 8.0, 0.4, &Look::three_d(None).with_light(l));
+        let lit = |l: Lighting| decoration(&v, None, &segs, &[], 8.0, 0.4, &Look::three_d(None).with_light(l));
         let (a, c) = (
             lit(Lighting::default()),
             lit(crate::thread3d::LightPreset::LowSide.apply(&Lighting::default())),
@@ -1109,8 +1166,8 @@ mod tests {
             kind: SegmentKind::Stitch,
             ..Default::default()
         };
-        let flat = decoration(&v, None, &[seg], 8.0, 1.0, &Look::default());
-        let lit = decoration(&v, None, &[seg], 8.0, 1.0, &Look::three_d(None));
+        let flat = decoration(&v, None, &[seg], &[], 8.0, 1.0, &Look::default());
+        let lit = decoration(&v, None, &[seg], &[], 8.0, 1.0, &Look::three_d(None));
         let b = v.bbox().expand(10.0);
         // The top edge of the thread (0.4 mm wide) is lighter than the bottom
         // edge (light from the top left).
@@ -1136,7 +1193,7 @@ mod tests {
             mask: None,
             placements: Vec::new(),
         });
-        let pic = decoration(&v, Some(&img), &[], 1.0, 0.4, &Look::default());
+        let pic = decoration(&v, Some(&img), &[], &[], 1.0, 0.4, &Look::default());
         let b = v.bbox().expand(10.0);
         assert_eq!(pixel(&pic, b, 1.0, Point::new(100.0, 50.0)), [0, 120, 0, 255]);
         assert_eq!(v.bbox().height(), 100.0);

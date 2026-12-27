@@ -39,6 +39,7 @@ mod drawing_aids;
 mod editing;
 mod effects_ui;
 mod export;
+mod fabric_pictures;
 mod families;
 mod file;
 mod file_watch;

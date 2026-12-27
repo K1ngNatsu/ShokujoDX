@@ -1224,6 +1224,7 @@ dependencies = [
 name = "emb-app"
 version = "0.9.0"
 dependencies = [
+ "arboard",
  "chrono",
  "crc32fast",
  "eframe",

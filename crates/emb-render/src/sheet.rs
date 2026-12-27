@@ -272,6 +272,9 @@ pub struct SheetData {
     /// Appliqué fabric under the stitches: rings (holes inside) in the
     /// coordinates of `segments`, and the color.
     pub fabric_areas: Vec<(Vec<Vec<Point>>, Rgb)>,
+    /// The pieces of the pattern sheet (ADR 0306), when it goes with the
+    /// worksheet: their numbers are on the picture and in a list. Else empty.
+    pub fabric_pieces: Vec<crate::pattern_sheet::PatternPiece>,
     /// A barcode at the top right of the production worksheet, and its
     /// text (the file name, so a shop system can find the design).
     pub barcode: Option<(crate::barcode::BarcodeKind, String)>,
@@ -394,7 +397,7 @@ impl SheetData {
                 StitchKind::Stop => stops += 1,
                 StitchKind::Slow | StitchKind::Fast => {}
                 StitchKind::ColorChange => colors.push(color_at(colors.len())),
-                StitchKind::Jump | StitchKind::End => {}
+                StitchKind::Jump | StitchKind::FrameOut | StitchKind::End => {}
             }
             prev = Some((r.kind, r.pos));
         }
@@ -561,7 +564,7 @@ pub fn fabric_areas(design: &emb_model::Design) -> Vec<(Vec<Vec<Point>>, Rgb)> {
                         .flat_map(|path| path.flatten(0.1))
                         .map(|pl| pl.points.iter().map(|q| to_out.apply(*q)).collect())
                         .collect();
-                    (rings, pc.fabric_color(params))
+                    (rings, design.piece_color(pc, params))
                 }))
             }
             _ => None,
@@ -696,6 +699,9 @@ fn picture(p: &mut Page, d: &SheetData, area: BBox, look: bool) -> f64 {
             rings: vec![disk(r)],
             fill: *color,
         });
+    }
+    if !look {
+        crate::pattern_sheet::numbers(p, &d.fabric_pieces, |q| fit.apply(q));
     }
     size_line(p, d, area, scale)
 }
@@ -884,6 +890,15 @@ fn needle_list(f: &mut Flow, d: &SheetData) {
 /// The list of stops with what to do at each.
 fn stop_list(f: &mut Flow, stops: &[String]) {
     numbered(f, text::tr("Stops"), stops);
+}
+
+/// The pieces of fabric, with the numbers of the pattern sheet.
+fn piece_list(f: &mut Flow, pieces: &[crate::pattern_sheet::PatternPiece]) {
+    if !pieces.is_empty() {
+        let lines = pieces.iter().map(|p| wrap(&p.line(), 100));
+        list(f, text::tr("Fabric pieces").into(), lines);
+        f.y += 3.0;
+    }
 }
 
 /// A list with a number before each item.
@@ -1250,6 +1265,7 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
     order_table(&mut f, d);
     needle_list(&mut f, d);
     stop_list(&mut f, &d.stop_notes);
+    piece_list(&mut f, &d.fabric_pieces);
     buy_list(&mut f, &d.to_buy);
     stone_list(&mut f, &d.stone_counts);
     step_list(&mut f, &d.process_steps);

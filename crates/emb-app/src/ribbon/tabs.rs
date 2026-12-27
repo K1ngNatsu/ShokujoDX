@@ -93,7 +93,8 @@ pub(super) const DIGITIZE: &[Panel] = &[
         items: &[
             Large(t(Tool::Applique)),
             Small(&[Cmd::ConvertToApplique, Cmd::AppliqueFromSelection, Cmd::CombineApplique]),
-            Small(&[Cmd::BackToOriginal, Cmd::CutterFile]),
+            Small(&[t(Tool::FabricFill), Cmd::MergePieces, Cmd::BackToOriginal]),
+            Small(&[Cmd::FabricPictures, Cmd::CutterFile, Cmd::PatternSheet]),
         ],
     },
 ];
@@ -354,7 +355,7 @@ pub(super) const ARTWORK: &[Panel] = &[
         items: &[
             Large(Cmd::PictureTools),
             Small(&[t(Tool::CropRect), t(Tool::CropEllipse), t(Tool::CropPolygon)]),
-            Small(&[Cmd::EditPictureOutside]),
+            Small(&[Cmd::LoadPicture, Cmd::PastePicture, Cmd::EditPictureOutside]),
         ],
     },
     Panel {
@@ -664,7 +665,7 @@ pub(super) const COLOR: &[Panel] = &[
     Panel {
         title: "Fabric Color",
         main: false,
-        items: &[Custom(background_pick, &[])],
+        items: &[Custom(background_pick, &[]), Large(Cmd::FabricPictures)],
     },
 ];
 

@@ -97,11 +97,10 @@ pub struct Body {
 }
 
 /// The cells (`width` × `height` over `area`, product coordinates) inside
-/// the drawn product `kind`, its mirror (a back, seen from behind) with
+/// the drawn product `v`, its mirror (a back, seen from behind) with
 /// `mirror`.
-fn mask(kind: ProductKind, area: BBox, px_per_mm: f64, mirror: bool) -> Vec<bool> {
-    let v = ProductView::new(kind, Rgb(128, 128, 128));
-    let areas: Vec<(Vec<Vec<Point>>, Rgb)> = crate::product::areas(&v)
+fn mask(v: &ProductView, area: BBox, px_per_mm: f64, mirror: bool) -> Vec<bool> {
+    let areas: Vec<(Vec<Vec<Point>>, Rgb)> = crate::product::areas(v)
         .into_iter()
         .map(|(rings, c)| {
             let rings = rings
@@ -209,22 +208,28 @@ fn inflate(on: &[bool], w: usize, h: usize, px_per_mm: f64, ratio: f64, open: bo
 }
 
 impl Body {
-    /// The body of the product `kind` (the front) at `origin` (view mm):
+    /// The body of the product `view` (its kind, size and place):
     /// `front` and `back` are the pictures of its two sides (the back as
     /// seen from behind; for a product with one side, the product with no
     /// design). The views have `px_per_mm` pixels for each mm.
-    pub fn new(kind: ProductKind, origin: Point, front: Side, back: Side, px_per_mm: f64) -> Body {
-        let back_kind = kind.turned().unwrap_or(kind);
+    pub fn new(view: &ProductView, front: Side, back: Side, px_per_mm: f64) -> Body {
+        let (kind, origin) = (view.kind.front(), view.origin);
+        // The product alone, on each side.
+        let alone = |kind: ProductKind| ProductView {
+            size: view.size.clone(),
+            ..ProductView::new(kind, Rgb(128, 128, 128))
+        };
+        let (front_view, back_view) = (alone(kind), alone(kind.turned().unwrap_or(kind)));
         let fine = px_per_mm * f64::from(SUPERSAMPLE);
-        let b = kind.bbox();
-        let mirrored = back_kind.bbox();
+        let b = front_view.drawn_bbox();
+        let mirrored = back_view.drawn_bbox();
         let mirrored = BBox::new(
             Point::new(-mirrored.max.x, mirrored.min.y),
             Point::new(-mirrored.min.x, mirrored.max.y),
         );
         let area = b.union(mirrored).expand(4.0);
-        let front_on = mask(kind, area, fine, false);
-        let back_on = mask(back_kind, area, fine, true);
+        let front_on = mask(&front_view, area, fine, false);
+        let back_on = mask(&back_view, area, fine, true);
         let width = ((area.width() * fine).ceil() as usize).clamp(1, 16_384);
         let height = ((area.height() * fine).ceil() as usize).clamp(1, 16_384);
         let at = |i: usize| {
@@ -573,8 +578,7 @@ mod tests {
         let (front, fb) = side(ProductKind::TShirt, Rgb(200, 30, 40), k * 2.0);
         let (back, bb) = side(ProductKind::TShirtBack, Rgb(30, 40, 200), k * 2.0);
         let body = Body::new(
-            ProductKind::TShirt,
-            Point::ZERO,
+            &ProductView::new(ProductKind::TShirt, Rgb(0, 0, 0)),
             Side {
                 picture: &front,
                 area: fb,
@@ -619,7 +623,7 @@ mod tests {
             picture: &front,
             area: fb,
         };
-        let body = Body::new(ProductKind::Cap, Point::ZERO, s, s, k);
+        let body = Body::new(&ProductView::new(ProductKind::Cap, Rgb(0, 0, 0)), s, s, k);
         // From the side, the row of the brim reaches farther than the crown.
         let side = body.view(90.0);
         let brim = covered(&body, &side, 30.0);

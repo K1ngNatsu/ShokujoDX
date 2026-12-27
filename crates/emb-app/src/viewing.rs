@@ -347,7 +347,8 @@ pub fn segments_where(st: &mut AppState, from: usize, only: Option<&[ObjectId]>)
                 thread += 1;
                 cut = true;
             }
-            StitchKind::Stop | StitchKind::End => {}
+            // The way of the frame out to the operator is not shown.
+            StitchKind::Stop | StitchKind::FrameOut | StitchKind::End => {}
         }
     }
     out

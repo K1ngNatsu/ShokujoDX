@@ -42,6 +42,7 @@ use emb_model::{Design, Rgb};
 
 pub use emb_model::Weave;
 
+use crate::cloth::ClothMap;
 use crate::light::{to_linear, to_srgb};
 use crate::raster::Picture;
 use crate::thread3d::Lighting;
@@ -107,11 +108,14 @@ fn params(weave: Weave) -> Params {
 
 /// The fabric of a picture: its weave, the size of the weave, mm, and its
 /// second color (the color of the fabric is the background).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct FabricLook {
     pub weave: Weave,
     pub size_mm: f64,
     pub mix: Option<Rgb>,
+    /// The picture of the fabric (P29, ADR 0301): its colors take the place
+    /// of the two colors.
+    pub cloth: Option<ClothMap>,
 }
 
 impl FabricLook {
@@ -121,6 +125,7 @@ impl FabricLook {
             weave,
             size_mm: weave.default_mm(),
             mix: None,
+            cloth: None,
         }
     }
 
@@ -130,6 +135,7 @@ impl FabricLook {
             weave: fabric.weave,
             size_mm: fabric.weave_size(),
             mix: design.fabric_mix,
+            cloth: ClothMap::behind(design),
         }
     }
 

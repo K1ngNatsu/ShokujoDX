@@ -793,6 +793,12 @@ fn stitch_functions() {
     insta::assert_snapshot!("stitch-functions", summary(&s));
 }
 
+/// P29: the covers of appliqué, and the frame out at the stops.
+#[test]
+fn applique_steps() {
+    golden("applique-steps");
+}
+
 #[test]
 fn tartan_fill() {
     golden("tartan-fill");

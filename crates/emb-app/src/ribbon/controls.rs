@@ -461,14 +461,14 @@ pub(super) fn background_pick(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo
     if r.changed() {
         st.doc
             .edit_merged(tr("Background color"), emb_model::MergeKey::new("background"), |d| {
-                d.background = Some(rgb)
+                d.set_background_color(Some(rgb))
             });
     }
     let enabled = bg.is_some();
     let r = small(ui, Icon::Glyph(ph::X), tr("No Background"), false, enabled, false)
         .on_hover_text(tr("No fabric color: the canvas shows the design on white."));
     if r.clicked() {
-        st.doc.edit(tr("Background color"), |d| d.background = None);
+        st.doc.edit(tr("Background color"), |d| d.set_background_color(None));
     }
 }
 

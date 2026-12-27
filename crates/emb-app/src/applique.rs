@@ -5,7 +5,7 @@
 use crate::workspace::Length;
 use eframe::egui::{self, Color32, Mesh, Pos2, Rect, Shape, Stroke};
 use emb_geom::{Point, Transform};
-use emb_model::{AppliqueParams, AppliquePiece, MergeKey, ObjectId, ObjectKind, TackDown, outline_edges};
+use emb_model::{AppliqueParams, AppliquePiece, Cover, MergeKey, ObjectId, ObjectKind, TackDown, outline_edges};
 
 use crate::app::AppState;
 use crate::canvas::{CanvasView, color32};
@@ -177,6 +177,146 @@ impl AppState {
     }
 }
 
+impl AppState {
+    /// Fill with Fabric: the area round `p` that lines enclose becomes a
+    /// piece of the selected appliqué, or of a new one (ADR 0305).
+    pub fn fabric_fill(&mut self, p: Point, new_object: bool) {
+        let lines = self.border_lines(None);
+        let Some(mut piece) = emb_model::applique_pieces::enclosed_piece(&lines, p) else {
+            self.message = tr(
+                "Click inside an area that lines close all round. Gaps of 0.8 mm or less close; Close Gaps \
+                 closes larger ones.",
+            )
+            .into();
+            return;
+        };
+        let d = self.doc.design();
+        let host = self
+            .sel()
+            .first()
+            .copied()
+            .filter(|_| !new_object && self.sel().len() == 1);
+        let host = host.filter(|id| {
+            d.object(*id).is_some_and(|o| {
+                !o.locked && self.view_filter.shows(o) && matches!(o.kind, ObjectKind::Applique { .. })
+            })
+        });
+        if host.is_some_and(|id| self.refuse_linked(&[id])) {
+            return;
+        }
+        let d = self.doc.design();
+        if let Some(ObjectKind::Applique { pieces, .. }) = host.and_then(|id| d.object(id)).map(|o| &o.kind) {
+            let same = |q: &AppliquePiece| {
+                let near = |a: Point, b: Point| a.distance(b) < 1.0;
+                match (q.outer.control_bbox(), piece.outer.control_bbox()) {
+                    (Some(a), Some(b)) => near(a.min, b.min) && near(a.max, b.max),
+                    _ => false,
+                }
+            };
+            if pieces
+                .iter()
+                .any(|q| same(q) && q.middle().distance(piece.middle()) < 1.0)
+            {
+                self.message = tr("This area has a piece of the selected appliqué already.").into();
+                return;
+            }
+            // The fabric of the object, if it has one for all its pieces.
+            if let Some(q) = pieces.first()
+                && pieces.iter().all(|o| (o.picture, o.fabric) == (q.picture, q.fabric))
+            {
+                (piece.picture, piece.fabric) = (q.picture, q.fabric);
+            }
+        }
+        if let Some(id) = host {
+            let n = self.doc.edit(tr("Fill with Fabric"), |d| {
+                let Some(ObjectKind::Applique { pieces, .. }) = d.object_mut(id).map(|o| &mut o.kind) else {
+                    return 0;
+                };
+                pieces.push(piece);
+                pieces.len()
+            });
+            self.message = crate::i18n::fill(
+                "Piece {} of the appliqué added. Click the next area, or press Esc.",
+                &[&n],
+            );
+            return;
+        }
+        // The fabric sews before the lines round it, which stay on it.
+        let at = first_line_at(self, &piece).unwrap_or(d.objects().len());
+        let current = self.current_thread;
+        let id = self.doc.edit(tr("Fill with Fabric"), |d| {
+            let t = crate::draw::thread_for_new(d, current);
+            let params = AppliqueParams::default();
+            d.insert_object(
+                at,
+                t,
+                ObjectKind::Applique {
+                    pieces: vec![piece],
+                    params,
+                },
+            )
+        });
+        self.current_thread = self.doc.design().object(id).map(|o| o.thread);
+        self.selection.set(id);
+        self.message =
+            tr("Appliqué added. Each click in another area adds a piece to it. Shift+click starts a new one.").into();
+    }
+
+    /// Merge Fabric Pieces: see `emb_model::applique_pieces::merged_pieces`.
+    pub fn merge_fabric_pieces(&mut self) {
+        let d = self.doc.design();
+        let ids: Vec<ObjectId> = self
+            .selection
+            .in_sew_order(d)
+            .into_iter()
+            .filter(|id| {
+                d.object(*id).is_some_and(|o| {
+                    !o.locked && self.view_filter.shows(o) && matches!(o.kind, ObjectKind::Applique { .. })
+                })
+            })
+            .collect();
+        if ids.is_empty() {
+            self.message = tr("Select an appliqué with two or more pieces, or more than one appliqué.").into();
+            return;
+        }
+        if self.refuse_linked(&ids) {
+            return;
+        }
+        let mut new = self.doc.design().clone();
+        let Some((id, n, lost)) = new.merge_applique_pieces(&ids) else {
+            self.message = tr("No pieces of one layer touch: there is nothing to merge.").into();
+            return;
+        };
+        self.doc.edit(tr("Merge Fabric Pieces"), |d| *d = new);
+        self.selection.set(id);
+        self.message = crate::i18n::fill("Pieces of the appliqué now: {}.", &[&n]);
+        self.tell_lost_functions(lost);
+    }
+}
+
+/// The place in the sew order of the first object whose lines are on the
+/// edge of `piece` or in it.
+fn first_line_at(st: &AppState, piece: &AppliquePiece) -> Option<usize> {
+    let rings: Vec<_> = piece.outer.flatten(0.05).into_iter().map(|l| l.points).collect();
+    let ring = rings.first()?;
+    let area = emb_geom::region::Region::new(ring.clone(), Vec::new());
+    let near = |p: Point| {
+        area.contains(p) || (0..ring.len()).any(|i| p.distance_to_segment(ring[i], ring[(i + 1) % ring.len()]) < 0.5)
+    };
+    st.doc.design().objects().iter().position(|o| {
+        o.kind.sews()
+            && st.view_filter.shows(o)
+            && crate::drawing_aids::is_border(&o.kind)
+            && o.kind.paths().flat_map(|p| p.flatten(0.1)).any(|l| {
+                l.segments().any(|(a, b)| {
+                    // (A long line has points on the edge between its ends.)
+                    let n = ((a.distance(b) / 2.0).ceil() as usize).clamp(1, 500);
+                    (0..=n).any(|k| near(a.lerp(b, k as f64 / n as f64)))
+                })
+            })
+    })
+}
+
 /// A plain-language word for a value, and the help text of the setting.
 pub(crate) type Word = (fn(f64) -> &'static str, &'static str);
 
@@ -203,7 +343,9 @@ pub fn properties(
                         .clamping(egui::SliderClamping::Edits)
                         .length_decimals(2),
                 );
-                if let Some((w, _)) = word {
+                if let Some((w, _)) = word
+                    && !w(*v).is_empty()
+                {
                     crate::words::after_slider(ui, &r, w(*v));
                 }
                 drag |= crate::number_field::dragging(&r);
@@ -214,6 +356,46 @@ pub fn properties(
         .on_hover_text(tr(
             "A line that shows where to put the fabric. The machine stops after it.",
         ));
+    if p.placement {
+        slider(
+            ui,
+            tr("Placement line outside"),
+            &mut p.placement_outside_mm,
+            -3.0..=5.0,
+            Some((
+                |_| "",
+                tr(
+                    "How far the placement line is outside the outline: 0 is on it. More, and you see the line round \
+                    the fabric piece that you put on.",
+                ),
+            )),
+        );
+    }
+    let mut cut = p.cut_line.is_some();
+    if ui
+        .checkbox(&mut cut, tr("Cutting line, then stop"))
+        .on_hover_text(tr(
+            "A line on the fabric, before the tack-down. The machine stops after it: cut the fabric along the line. \
+             Then the tack-down holds the cut edge.",
+        ))
+        .changed()
+    {
+        p.cut_line = cut.then(emb_model::CutLine::default);
+        // The stop to cut is after this line.
+        p.trim_stop |= cut;
+    }
+    if let Some(c) = &mut p.cut_line {
+        slider(
+            ui,
+            tr("Cutting line outside"),
+            &mut c.outside_mm,
+            -3.0..=5.0,
+            Some((
+                |_| "",
+                tr("How far the cutting line is outside the outline: 0 is on it."),
+            )),
+        );
+    }
     ui.horizontal(|ui| {
         crate::kit::field(ui, tr("2. Tack-down"));
         egui::ComboBox::from_id_salt("tack_down")
@@ -243,39 +425,112 @@ pub fn properties(
     }
     ui.checkbox(&mut p.trim_stop, tr("Stop to cut the fabric"))
         .on_hover_text(tr(
-            "The machine stops after the tack-down, so you can cut away the fabric outside it.",
+            "The machine stops after the tack-down (or after the cutting line), so you can cut away the fabric outside it.",
         ));
-    ui.checkbox(&mut p.cover, tr("3. Cover satin"))
-        .on_hover_text(tr("A satin border over the cut edge of the fabric."));
-    if p.cover {
-        slider(ui, tr("Cover width"), &mut p.cover_width_mm, 1.0..=8.0, None);
-        slider(ui, tr("Outside the outline"), &mut p.cover_outside_mm, 0.0..=3.0, None);
-        slider(
-            ui,
-            tr("Density"),
-            &mut p.cover_satin.spacing_mm,
-            0.2..=1.0,
-            Some((words::density, tr(words::DENSITY_HELP))),
-        );
-        slider(
-            ui,
-            tr("Pull compensation"),
-            &mut p.cover_satin.pull_compensation_mm,
-            0.0..=1.0,
-            Some((words::pull, tr(words::PULL_HELP))),
-        );
+    ui.checkbox(&mut p.frame_out, tr("Frame out at the stops"))
+        .on_hover_text(tr(
+            "Before each stop, the machine cuts the thread and moves the frame out to you, so that you can put the \
+             fabric on or cut it. Then it goes back to the exact place.",
+        ));
+    if p.frame_out {
+        frame_place_ui(ui, st);
     }
     ui.horizontal(|ui| {
-        crate::kit::field(ui, tr("Fabric color"))
-            .on_hover_text(tr("The color of the appliqué fabric, for the display."));
-        let mut c = p.fabric.unwrap_or(DEFAULT_FABRIC);
-        if crate::color_pick::button(ui, &mut c).changed() {
-            p.fabric = Some(c);
-        }
-        if p.fabric.is_some() && ui.small_button(tr("None")).clicked() {
-            p.fabric = None;
+        ui.checkbox(&mut p.cover, tr("3. Cover"))
+            .on_hover_text(tr("Stitches over the cut edge of the fabric."));
+        if p.cover {
+            let now = p.cover_kind();
+            egui::ComboBox::from_id_salt("applique_cover")
+                .selected_text(tr(now.name()))
+                .show_ui(ui, |ui| {
+                    for k in Cover::ALL {
+                        let r = ui.selectable_label(k == now, tr(k.name()));
+                        if r.on_hover_text(cover_help(k)).clicked() {
+                            set_cover(&mut p, k);
+                        }
+                    }
+                })
+                .response
+                .on_hover_text(cover_help(now));
         }
     });
+    if p.cover {
+        let kind = p.cover_kind();
+        let edge = p.cover_edge.is_some();
+        let width = if edge { tr("Prong length") } else { tr("Cover width") };
+        slider(ui, width, &mut p.cover_width_mm, 1.0..=8.0, None);
+        slider(ui, tr("Outside the outline"), &mut p.cover_outside_mm, 0.0..=3.0, None);
+        if edge {
+            slider(
+                ui,
+                tr("Prong spacing"),
+                &mut p.cover_prong_mm,
+                1.0..=8.0,
+                Some((
+                    words::open_spacing,
+                    tr("The distance from one stitch into the fabric to the next."),
+                )),
+            );
+        } else {
+            let open = kind == Cover::Zigzag;
+            slider(
+                ui,
+                tr("Density"),
+                &mut p.cover_satin.spacing_mm,
+                if open { 0.4..=4.0 } else { 0.2..=1.0 },
+                Some((
+                    if open { words::open_spacing } else { words::density },
+                    tr(words::DENSITY_HELP),
+                )),
+            );
+            slider(
+                ui,
+                tr("Pull compensation"),
+                &mut p.cover_satin.pull_compensation_mm,
+                0.0..=1.0,
+                Some((words::pull, tr(words::PULL_HELP))),
+            );
+        }
+        if !edge {
+            ui.checkbox(&mut p.cover_corners, tr("Turn at the corners"))
+                .on_hover_text(tr(
+                    "The stitches go straight across the edge and turn into each corner. Off: they lean along the \
+                     sides of a sharp corner.",
+                ));
+        }
+        if let emb_model::ColumnPattern::Raised { layers } = &mut p.cover_satin.pattern
+            && !edge
+        {
+            ui.horizontal(|ui| {
+                crate::kit::field(ui, tr("Layers of satin"));
+                let mut n = *layers;
+                if ui
+                    .add(
+                        crate::workspace::drag(&mut n)
+                            .range(2..=5)
+                            .clamp_existing_to_range(false),
+                    )
+                    .changed()
+                {
+                    *layers = n;
+                }
+            });
+        }
+    }
+    // A picture of the fabric takes the place of the color.
+    if pieces.iter().any(|pc| pc.picture.is_none()) {
+        ui.horizontal(|ui| {
+            crate::kit::field(ui, tr("Fabric color"))
+                .on_hover_text(tr("The color of the appliqué fabric, for the display."));
+            let mut c = p.fabric.unwrap_or(DEFAULT_FABRIC);
+            if crate::color_pick::button(ui, &mut c).changed() {
+                p.fabric = Some(c);
+            }
+            if p.fabric.is_some() && ui.small_button(tr("None")).clicked() {
+                p.fabric = None;
+            }
+        });
+    }
     // The weave of the appliqué fabric in the 3D look (ADR 0128).
     ui.horizontal(|ui| {
         crate::kit::field(ui, tr("Fabric surface")).on_hover_text(tr(
@@ -294,6 +549,7 @@ pub fn properties(
     });
 
     let mut new_pieces = pieces.to_vec();
+    fabric_picture_ui(ui, st, id, &mut new_pieces);
     // Layers of fabric and the color of each piece (P10 Milestone 6).
     if pieces.len() > 1 {
         ui.separator();
@@ -316,16 +572,25 @@ pub fn properties(
                 {
                     pc.layer = layer.clamp(1, emb_model::applique::MAX_LAYERS) - 1;
                 }
-                let mut c = pc.fabric_color(&p);
+                let mut c = st.doc.design().piece_color(pc, &p);
                 if crate::color_pick::button(ui, &mut c)
                     .on_hover_text(tr("The fabric color of this piece"))
                     .changed()
                 {
                     pc.fabric = Some(c);
+                    // A color takes the place of a picture.
+                    pc.picture = None;
                 }
                 if pc.fabric.is_some() && ui.small_button(tr("Object color")).clicked() {
                     pc.fabric = None;
                 }
+            });
+            if st.doc.design().fabric_pictures.is_empty() {
+                continue;
+            }
+            ui.horizontal(|ui| {
+                ui.add_space(18.0);
+                fabric_fit_ui(ui, st, ("piece fabric", id.0, k), &mut pc.picture);
             });
         }
     }
@@ -375,6 +640,161 @@ pub fn properties(
     }
 }
 
+/// The place where the frame goes out to, for the full design (ADR 0304).
+/// The fields count from the middle of the hoop to the right and to the back.
+fn frame_place_ui(ui: &mut egui::Ui, st: &mut AppState) {
+    let d = st.doc.design();
+    let own = d.frame_out;
+    let hoop = st.plan_options().hoop;
+    let back = hoop.as_ref().map(|h| h.frame_out_place(None));
+    let (mut at, mut changed, mut done) = (own, false, false);
+    ui.horizontal_wrapped(|ui| {
+        crate::kit::field(ui, tr("Needle place")).on_hover_text(tr(
+            "Where the needle is over the hoop when the frame is out, for the full design. Auto: the middle of the \
+             back of the hoop, so the frame comes as far to you as it can. It never goes outside the hoop.",
+        ));
+        let mut auto = own.is_none();
+        if ui.checkbox(&mut auto, tr("Auto")).changed() {
+            at = (!auto).then(|| back.unwrap_or(emb_geom::Point::ZERO));
+            (changed, done) = (true, true);
+        }
+        if let Some(p) = &mut at {
+            // (On the machine, Y is down in the file: the back is less than 0.)
+            let mut to_back = 0.0 - p.y;
+            for (v, tip) in [
+                (&mut p.x, tr("To the right of the middle of the hoop.")),
+                (
+                    &mut to_back,
+                    tr("To the back of the machine from the middle of the hoop."),
+                ),
+            ] {
+                let r = ui
+                    .add(
+                        crate::workspace::drag(v)
+                            .range(-2000.0..=2000.0)
+                            .clamp_existing_to_range(false)
+                            .speed(1.0)
+                            .length(),
+                    )
+                    .on_hover_text(tip);
+                changed |= r.changed();
+                done |= r.drag_stopped() || r.lost_focus();
+            }
+            p.y = 0.0 - to_back;
+        }
+    });
+    if let (Some(h), Some(p)) = (&hoop, own)
+        && h.frame_out_place(own).distance(p) > 0.05
+    {
+        ui.weak(tr(
+            "This place is outside the hoop: the frame goes to the nearest place in it.",
+        ));
+    } else if hoop.is_none() {
+        ui.weak(tr(
+            "With no hoop, the frame stays inside the box of the design. Choose a hoop to move it out.",
+        ));
+    }
+    if changed && at != own {
+        let key = MergeKey::new("frame_out".to_string());
+        st.doc
+            .edit_merged(tr("Change the place of the frame"), key, |d| d.frame_out = at);
+    }
+    if done {
+        st.doc.end_merge();
+    }
+}
+
+/// The help text of a kind of cover.
+fn cover_help(k: Cover) -> &'static str {
+    match k {
+        Cover::Satin => tr("A satin border over the cut edge of the fabric."),
+        Cover::Zigzag => tr("An open zigzag over the cut edge: soft, for fabric that does not fray much."),
+        Cover::EStitch => tr("A line next to the edge, with a stitch into the fabric at each step."),
+        Cover::Blanket => {
+            tr("As the E stitch, with more thread: each part sews two or three times. It looks as if made by hand.")
+        }
+        Cover::Raised => tr("Satin over a lower layer of satin, so the border stands up."),
+    }
+}
+
+/// Changes the cover. An edge stitch goes next to the edge, and a column
+/// goes over it: a distance that the user did not change follows.
+fn set_cover(p: &mut AppliqueParams, k: Cover) {
+    let usual = |edge: bool| {
+        if edge {
+            EDGE_OUTSIDE_MM
+        } else {
+            AppliqueParams::default().cover_outside_mm
+        }
+    };
+    let was = p.cover_edge.is_some();
+    p.set_cover_kind(k);
+    if p.cover_outside_mm == usual(was) {
+        p.cover_outside_mm = usual(p.cover_edge.is_some());
+    }
+}
+
+/// How far the line of an edge stitch is outside the edge of the fabric, mm.
+const EDGE_OUTSIDE_MM: f64 = 0.4;
+
+/// The picture of the fabric for all the pieces of the object (P29, ADR
+/// 0301); each piece has its own under Layers.
+fn fabric_picture_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, pieces: &mut [AppliquePiece]) {
+    let Some(first) = pieces.first().map(|p| p.picture) else {
+        return;
+    };
+    ui.horizontal(|ui| {
+        crate::kit::field(ui, tr("Fabric picture")).on_hover_text(tr(
+            "A photo of the fabric, at its real size. The canvas, the 3D look and the approval sheet show it.",
+        ));
+        if pieces.iter().all(|p| p.picture == first) {
+            let mut fit = first;
+            fabric_fit_ui(ui, st, ("object fabric", id.0), &mut fit);
+            if fit != first {
+                for p in pieces.iter_mut() {
+                    p.picture = fit;
+                }
+            }
+        } else if ui
+            .button(tr("One for All"))
+            .on_hover_text(tr(
+                "The pieces have different fabrics. Give all of them the fabric of the first piece.",
+            ))
+            .clicked()
+        {
+            for p in pieces.iter_mut() {
+                p.picture = first;
+            }
+        }
+    });
+}
+
+/// The fabric of a piece: its picture and its turn.
+fn fabric_fit_ui(
+    ui: &mut egui::Ui,
+    st: &mut AppState,
+    salt: impl std::hash::Hash + std::fmt::Debug,
+    fit: &mut Option<emb_model::FabricFit>,
+) {
+    let now = fit.map(|f| f.picture);
+    if let Some(new) = crate::fabric_pictures::choose(ui, st, salt, now) {
+        *fit = new.map(|picture| emb_model::FabricFit {
+            picture,
+            ..fit.unwrap_or(emb_model::FabricFit::new(picture))
+        });
+    }
+    if let Some(f) = fit {
+        ui.add(
+            crate::workspace::drag(&mut f.angle_deg)
+                .range(-360.0..=360.0)
+                .clamp_existing_to_range(false)
+                .speed(1.0)
+                .suffix("°"),
+        )
+        .on_hover_text(tr("Turn the fabric under the piece."));
+    }
+}
+
 fn tack_name(t: TackDown) -> &'static str {
     match t {
         TackDown::Run => tr("Running line"),
@@ -387,6 +807,32 @@ fn tack_name(t: TackDown) -> &'static str {
 /// shape with holes fills without a triangulation.
 pub fn scanline_mesh(rings: &[Vec<Pos2>], color: Color32, clip: Rect) -> Mesh {
     let mut mesh = Mesh::default();
+    scanlines(rings, clip, |r| mesh.add_colored_rect(r, color));
+    mesh
+}
+
+/// As [`scanline_mesh`], with the texture `texture`: `uv` gives its place at
+/// a point of the screen.
+fn cloth_mesh(rings: &[Vec<Pos2>], texture: egui::TextureId, clip: Rect, uv: impl Fn(Pos2) -> Pos2) -> Mesh {
+    let mut mesh = Mesh::with_texture(texture);
+    scanlines(rings, clip, |r| {
+        let k = mesh.vertices.len() as u32;
+        for pos in [r.left_top(), r.right_top(), r.left_bottom(), r.right_bottom()] {
+            mesh.vertices.push(egui::epaint::Vertex {
+                pos,
+                uv: uv(pos),
+                color: Color32::WHITE,
+            });
+        }
+        mesh.add_triangle(k, k + 1, k + 2);
+        mesh.add_triangle(k + 2, k + 1, k + 3);
+    });
+    mesh
+}
+
+/// Calls `add` for each part of a screen line that is in the rings
+/// (even-odd).
+fn scanlines(rings: &[Vec<Pos2>], clip: Rect, mut add: impl FnMut(Rect)) {
     let (mut top, mut bottom) = (f32::INFINITY, f32::NEG_INFINITY);
     for r in rings {
         for p in r {
@@ -396,7 +842,7 @@ pub fn scanline_mesh(rings: &[Vec<Pos2>], color: Color32, clip: Rect) -> Mesh {
     }
     let (top, bottom) = (top.max(clip.top()), bottom.min(clip.bottom()));
     if top >= bottom {
-        return mesh;
+        return;
     }
     const STEP: f32 = 1.0;
     let mut y = top.floor();
@@ -417,17 +863,17 @@ pub fn scanline_mesh(rings: &[Vec<Pos2>], color: Color32, clip: Rect) -> Mesh {
         for pair in xs.as_chunks::<2>().0 {
             let (x0, x1) = (pair[0].max(clip.left()), pair[1].min(clip.right()));
             if x1 > x0 {
-                mesh.add_colored_rect(Rect::from_min_max(Pos2::new(x0, y), Pos2::new(x1, y + STEP)), color);
+                add(Rect::from_min_max(Pos2::new(x0, y), Pos2::new(x1, y + STEP)));
             }
         }
         y += STEP;
     }
-    mesh
 }
 
 /// Draws the fabric of the appliqué objects under the stitches, and the
 /// edges with no cover as dashed lines.
-pub fn draw_fabric(painter: &egui::Painter, rect: Rect, st: &AppState) {
+pub fn draw_fabric(painter: &egui::Painter, rect: Rect, st: &mut AppState) {
+    let textures = &mut st.cloth_textures;
     let d = st.doc.design();
     let rot = d.rotation_transform();
     let view: &CanvasView = &st.view;
@@ -443,14 +889,25 @@ pub fn draw_fabric(painter: &egui::Painter, rect: Rect, st: &AppState) {
         let mut sorted: Vec<&emb_model::AppliquePiece> = pieces.iter().collect();
         sorted.sort_by_key(|pc| pc.layer);
         for pc in sorted {
-            let fabric = color32(pc.fabric_color(params)).gamma_multiply(0.85);
+            let fabric = color32(d.piece_color(pc, params)).gamma_multiply(0.85);
             let mut rings: Vec<Vec<Pos2>> = Vec::new();
             for path in std::iter::once(&pc.outer).chain(pc.holes.iter()) {
                 for pl in path.flatten(view.tolerance()) {
                     rings.push(pl.points.iter().map(|p| to_screen(*p, &rot)).collect());
                 }
             }
-            painter.add(Shape::mesh(scanline_mesh(&rings, fabric, rect)));
+            // In view coordinates, as the screen shows them.
+            let mesh = match emb_render::cloth::ClothMap::of_piece(d, pc, &rot) {
+                Some(map) => {
+                    let texture = textures.of(painter.ctx(), &map.cloth);
+                    cloth_mesh(&rings, texture.id(), rect, |p| {
+                        let (u, v) = map.uv(view.to_mm(rect, p));
+                        Pos2::new(u as f32, v as f32)
+                    })
+                }
+                None => scanline_mesh(&rings, fabric, rect),
+            };
+            painter.add(Shape::mesh(mesh));
             if params.cover {
                 let edges = outline_edges(&pc.outer, view.tolerance());
                 for e in &pc.open_edges {
@@ -505,6 +962,60 @@ impl AppState {
         Ok(pieces.len())
     }
 
+    /// Writes the pattern sheet of the full design (ADR 0306). Returns the
+    /// number of sheets and the numbers of the pieces that are too large.
+    pub fn write_pattern_sheet(&self, path: &std::path::Path) -> Result<(usize, Vec<usize>), String> {
+        let d = self.doc.design();
+        let pieces = emb_render::pattern_sheet::pieces(d);
+        if pieces.is_empty() {
+            return Err(tr("The design has no appliqué objects.").into());
+        }
+        let name = crate::file::shown_name(&d.name);
+        let (mut pages, large) = emb_render::pattern_sheet::pattern_sheets(&pieces, &name, self.settings.output.paper);
+        if pages.is_empty() {
+            return Err(tr("The pieces are too large to print.").into());
+        }
+        self.report().stamp(&mut pages);
+        emb_geom::file::write(path, emb_render::pdf::write(&pages, &name))
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok((pages.len(), large))
+    }
+
+    /// Asks for a file and writes the pattern sheet.
+    pub fn pattern_sheet_dialog(&mut self) {
+        let name = format!("{} pattern.pdf", self.doc.design().name);
+        let Some(p) = rfd::FileDialog::new()
+            .set_title(tr("Appliqué pattern sheet (PDF)"))
+            .add_filter("PDF", &["pdf"])
+            .set_directory(self.dialog_dir())
+            .set_file_name(name)
+            .save_file()
+        else {
+            return;
+        };
+        match self.write_pattern_sheet(&p) {
+            Ok((n, large)) => {
+                self.message = crate::i18n::fill("Sheets written to {}: {}. Print them at 100 %.", &[&p.display(), &n]);
+                if !large.is_empty() {
+                    let list = large.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
+                    self.message += &format!(" {}", crate::i18n::fill("Too large to print: piece {}.", &[&list]));
+                }
+                if !self.settings.output.pattern_sheet {
+                    self.message += &format!(
+                        " {}",
+                        tr("With the pattern sheet on in Output Design, the worksheet shows the same numbers.")
+                    );
+                }
+            }
+            Err(e) => {
+                self.notice = Some(crate::file::Notice {
+                    title: tr("Pattern sheet not written").into(),
+                    lines: vec![e],
+                })
+            }
+        }
+    }
+
     /// Asks for a file and writes the cutter file of the appliqué pieces.
     pub fn cutter_file_dialog(&mut self) {
         let name = format!("{} cut.svg", self.doc.design().name);
@@ -555,6 +1066,93 @@ mod tests {
                 },
             )
         })
+    }
+
+    /// Lines of a window with 5 x 4 areas of 20 mm, with T joints and gaps
+    /// of 0.5 mm.
+    fn window(h: &mut Harness) {
+        h.st.doc.edit("Add", |d| {
+            let t = d.add_thread("red", Rgb(200, 0, 0));
+            let mut line = |x0: f64, y0: f64, x1: f64, y1: f64| {
+                let path = Path::new().move_to(Point::new(x0, y0)).line_to(Point::new(x1, y1));
+                let params = Default::default();
+                d.add_object(t, ObjectKind::Running { path, params });
+            };
+            for k in 0..=5 {
+                let x = 20.0 * f64::from(k);
+                line(x, if k % 5 == 0 { -1.0 } else { 0.5 }, x, 80.0);
+            }
+            for k in 0..=4 {
+                let y = 20.0 * f64::from(k);
+                line(0.0, y, 100.0, y);
+            }
+        });
+    }
+
+    fn pieces(h: &Harness, id: ObjectId) -> usize {
+        match h.st.doc.design().object(id).map(|o| &o.kind) {
+            Some(ObjectKind::Applique { pieces, .. }) => pieces.len(),
+            _ => 0,
+        }
+    }
+
+    #[test]
+    fn one_click_for_each_area_makes_an_applique() {
+        let mut h = Harness::empty();
+        window(&mut h);
+        let lines = h.st.doc.design().objects().len();
+        let steps = h.st.doc.undo_len();
+        for k in 0..20 {
+            let at = Point::new(20.0 * f64::from(k % 5) + 7.0, 20.0 * f64::from(k / 5) + 12.0);
+            h.st.fabric_fill(at, false);
+            assert_eq!(h.st.doc.undo_len(), steps + k as usize + 1, "{}", h.st.message);
+        }
+        let d = h.st.doc.design();
+        assert_eq!(d.objects().len(), lines + 1);
+        // The fabric sews first, so the lines are on it.
+        let id = d.objects()[0].id;
+        assert_eq!(pieces(&h, id), 20);
+        // The same area again, and a place outside: no change.
+        h.st.fabric_fill(Point::new(6.0, 6.0), false);
+        assert!(h.st.message.contains("already"), "{}", h.st.message);
+        h.st.fabric_fill(Point::new(-20.0, 6.0), false);
+        assert!(h.st.message.contains("close all round"), "{}", h.st.message);
+        assert_eq!(h.st.doc.undo_len(), steps + 20);
+        // Merge: one piece; again: nothing to do.
+        h.st.selection.set(id);
+        h.st.merge_fabric_pieces();
+        assert_eq!(pieces(&h, id), 1, "{}", h.st.message);
+        h.st.merge_fabric_pieces();
+        assert_eq!(h.st.doc.undo_len(), steps + 21);
+        h.st.doc.undo();
+        assert_eq!(pieces(&h, id), 20);
+        // Separate them: an object for each.
+        h.st.selection.set(id);
+        h.st.break_apart();
+        assert_eq!(h.st.doc.design().objects().len(), lines + 20);
+        h.st.merge_fabric_pieces();
+        assert_eq!(h.st.doc.design().objects().len(), lines + 1, "{}", h.st.message);
+    }
+
+    #[test]
+    fn a_new_appliqué_and_a_locked_one() {
+        let mut h = Harness::empty();
+        window(&mut h);
+        let lines = h.st.doc.design().objects().len();
+        h.st.fabric_fill(Point::new(6.0, 6.0), false);
+        let first = h.st.sel()[0];
+        h.st.fabric_fill(Point::new(26.0, 6.0), true);
+        assert_eq!(h.st.doc.design().objects().len(), lines + 2, "Shift: a new object");
+        // A locked appliqué gets no piece, and does not merge.
+        h.st.selection.set(first);
+        h.st.doc.edit("Lock", |d| d.object_mut(first).unwrap().locked = true);
+        h.st.fabric_fill(Point::new(46.0, 6.0), false);
+        assert_eq!(h.st.doc.design().objects().len(), lines + 3);
+        assert_eq!(pieces(&h, first), 1);
+        let steps = h.st.doc.undo_len();
+        h.st.selection.set(first);
+        h.st.merge_fabric_pieces();
+        assert_eq!(h.st.doc.undo_len(), steps);
     }
 
     #[test]

@@ -16,6 +16,7 @@ use emb_geom::text;
 
 pub mod applique;
 pub mod applique_from;
+pub mod applique_pieces;
 pub mod arrange;
 pub mod backdrop;
 pub mod baseline;
@@ -32,8 +33,10 @@ pub mod edit;
 pub mod editing;
 pub mod envelope;
 pub mod fabric;
+pub mod fabric_picture;
 pub mod family;
 pub mod function;
+pub mod garment_size;
 pub mod history;
 pub mod hoop;
 pub mod hooping;
@@ -77,7 +80,9 @@ pub mod thread_use;
 pub mod trace;
 pub mod vector;
 
-pub use applique::{AppliqueParams, AppliquePiece, DEFAULT_FABRIC_COLOR, TackDown, outline_edges};
+pub use applique::{
+    AppliqueParams, AppliquePiece, Cover, CutLine, DEFAULT_FABRIC_COLOR, EdgeStitch, TackDown, outline_edges,
+};
 pub use applique_from::{AppliqueError, AppliqueOrigin};
 pub use arrange::{Arrangement, BorderPlace, OffsetMake, OffsetSpec};
 pub use backdrop::Backdrop;
@@ -93,7 +98,9 @@ pub use design::{
 };
 pub use envelope::{Envelope, EnvelopeShape};
 pub use fabric::{Fabric, FabricCatalog, FabricChange, UnderlayWeight, Weave};
+pub use fabric_picture::{FabricFit, FabricPicture};
 pub use function::{FunctionKind, StitchFunction, StitchPlace};
+pub use garment_size::GarmentSize;
 pub use history::{Document, MergeKey};
 pub use hoop::{HoopCatalog, HoopPosition, HoopPreset, HoopShape};
 pub use hooping::{Hooping, HoopingLayout, HoopingOut};

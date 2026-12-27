@@ -73,6 +73,9 @@ pub struct Colorway {
     pub looks: BTreeMap<ThreadId, ThreadLook>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<Rgb>,
+    /// The picture of the fabric (`Design::background_picture`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_picture: Option<u32>,
     /// The second color of the fabric (`Design::fabric_mix`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fabric_mix: Option<Rgb>,
@@ -89,6 +92,7 @@ impl Design {
                 name: "Colorway 1".into(),
                 looks: BTreeMap::new(),
                 background: None,
+                background_picture: None,
                 fabric_mix: None,
                 no_sheet: false,
             });
@@ -100,10 +104,11 @@ impl Design {
     /// Writes the current thread looks and background into the current colorway.
     fn store_colorway(&mut self) {
         let looks = self.threads.iter().map(|t| (t.id, ThreadLook::of(t))).collect();
-        let (background, mix) = (self.background, self.fabric_mix);
+        let (background, picture, mix) = (self.background, self.background_picture, self.fabric_mix);
         if let Some(c) = self.colorways.get_mut(self.colorway) {
             c.looks = looks;
             c.background = background;
+            c.background_picture = picture;
             c.fabric_mix = mix;
         }
     }
@@ -123,6 +128,7 @@ impl Design {
             }
         }
         self.background = c.background;
+        self.background_picture = c.background_picture;
         self.fabric_mix = c.fabric_mix;
         true
     }
@@ -156,6 +162,7 @@ impl Design {
                 }
             }
             self.background = c.background;
+            self.background_picture = c.background_picture;
             self.fabric_mix = c.fabric_mix;
         } else if i < current {
             self.colorway = current - 1;

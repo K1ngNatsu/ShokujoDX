@@ -167,13 +167,17 @@ pub struct AppState {
     /// Show the stitches of the design (the Stitches view).
     pub show_plan: bool,
     pub export: Option<crate::export::ExportDialog>,
-    /// The texture of the backdrop picture.
-    pub backdrop_tex: Option<crate::backdrop::BackdropTexture>,
+    /// The textures of the backdrop pictures.
+    pub backdrop_tex: Vec<crate::backdrop::BackdropTexture>,
     /// The pointer went up in the frame before: the widgets had their last
     /// change, so the undo step of the drag ends now.
     pub end_drag_next: bool,
     /// The backdrop data that could not be read.
-    pub backdrop_bad: Option<std::sync::Arc<Vec<u8>>>,
+    pub backdrop_bad: Vec<std::sync::Arc<Vec<u8>>>,
+    /// Finds Ctrl+V with no text in the clipboard (a picture).
+    pub paste_key: crate::backdrop::PasteKey,
+    /// The Fabric Pictures window is open.
+    pub show_fabric_pictures: bool,
     pub reshape: crate::reshape::ReshapeState,
     /// What the last right click of the Reshape tool was on.
     pub reshape_menu_hit: Option<crate::reshape::MenuHit>,
@@ -306,6 +310,8 @@ pub struct AppState {
     pub show_stones: bool,
     /// The fabric texture of the 3D thread look.
     pub fabric_tex: Option<crate::viewtools::FabricTexture>,
+    /// The textures of the pictures of fabrics.
+    pub cloth_textures: crate::viewtools::ClothTextures,
     /// The Help window.
     pub help: crate::help::HelpState,
     /// A question for the help search, to answer when the window shows.
@@ -1050,8 +1056,10 @@ impl AppState {
             plan_change: (0, std::time::Instant::now()),
             show_plan: true,
             export: None,
-            backdrop_tex: None,
-            backdrop_bad: None,
+            backdrop_tex: Vec::new(),
+            backdrop_bad: Vec::new(),
+            paste_key: Default::default(),
+            show_fabric_pictures: false,
             end_drag_next: false,
             reshape: Default::default(),
             reshape_menu_hit: None,
@@ -1118,6 +1126,7 @@ impl AppState {
             function_travel: Default::default(),
             show_stones: true,
             fabric_tex: None,
+            cloth_textures: Default::default(),
             help: Default::default(),
             help_ask_pending: false,
             lesson: None,
@@ -1800,6 +1809,9 @@ impl AppState {
         }
 
         // Object commands. Copy, cut and paste arrive as their own events, not as keys.
+        // A picture in the clipboard has no paste event.
+        let paste_key = &mut self.paste_key;
+        let picture = ctx.input(|i| paste_key.no_text(&i.events));
         let (copy, cut, paste_text) = ctx.input(|i| {
             let mut paste = None;
             let (mut copy, mut cut) = (false, false);
@@ -1856,9 +1868,14 @@ impl AppState {
             // Paste our own clipboard data; ignore plain text.
             match Clipboard::from_json(&text) {
                 Some(clip) => self.paste(Some(clip)),
+                // A picture that was copied after the objects.
+                None if self.paste_picture() => {}
                 None if self.clipboard.is_some() => self.paste(None),
                 None => {}
             }
+        }
+        if picture {
+            self.paste_picture();
         }
         if duplicate {
             self.duplicate_selection();
@@ -2425,6 +2442,7 @@ impl EmbApp {
         crate::quote::window(&ctx, st);
         crate::order::window(&ctx, st);
         crate::compare_machines::window(&ctx, st);
+        crate::fabric_pictures::window(&ctx, st);
         crate::thread_charts::window(&ctx, st);
         crate::save_picture::window(&ctx, st);
         crate::library_details::window(&ctx, st);

@@ -111,7 +111,7 @@ fn levels(name: &str) -> Vec<emb_render::sheen::Light> {
     let mut s = laid.surface(all, 16.0);
     let mut out = Vec::new();
     for _ in 0..4 {
-        out.push(emb_render::sheen::light_values(&s, &Default::default(), fabric));
+        out.push(emb_render::sheen::light_values(&s, &Default::default(), fabric.clone()));
         s = s.half();
     }
     out
@@ -165,7 +165,7 @@ fn the_eight_satin_angles_have_eight_brightness_values() {
         .expand(2.4);
     let s = laid.surface(all, 8.0);
     let fabric = d.background.zip(emb_cli::picture_look(&d, false).fabric);
-    let l = emb_render::sheen::light_values(&s, &Default::default(), fabric);
+    let l = emb_render::sheen::light_values(&s, &Default::default(), fabric.clone());
     let out = d.output_transform();
     let values: Vec<f64> = (0..8)
         .map(|k| {
@@ -356,7 +356,7 @@ fn a_satin_with_underlay_is_darker_at_its_round_sides() {
     // each side, against the mean light 0.5 mm or less from it.
     let side_dark = |x: f64| {
         let area = BBox::from_center_size(out.apply(Point::new(x, 0.0)), 8.0, 20.0);
-        let l = emb_render::sheen::light_values(&laid.surface(area, 16.0), &Default::default(), fabric);
+        let l = emb_render::sheen::light_values(&laid.surface(area, 16.0), &Default::default(), fabric.clone());
         let px = |mm: f64| ((mm + 4.0) * 16.0).round() as u32;
         let strip = |a: f64, b: f64| l.mean(px(a), 0, px(b), l.height);
         let sides = (strip(-2.9, -2.4) + strip(2.4, 2.9)) / 2.0;

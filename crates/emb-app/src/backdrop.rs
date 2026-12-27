@@ -1,5 +1,6 @@
-//! The backdrop bitmap: import, texture, drawing and the Backdrop panel.
-//! See `docs/design/p2-plan.md` (Milestone 1 decisions).
+//! The backdrop pictures: import, paste, textures, drawing and the Backdrop
+//! panel. See `docs/design/p2-plan.md` (Milestone 1 decisions) and ADR 0300
+//! (more than one picture; the picture tools work on the current one).
 
 use crate::workspace::Length;
 use std::sync::Arc;
@@ -22,7 +23,7 @@ const OPEN_FIELD_WIDTH_MM: f64 = 100.0;
 /// The picture files that the program reads (TIFF and GIF: P10 Milestone 6).
 pub const FILE_TYPES: [&str; 7] = ["png", "jpg", "jpeg", "bmp", "tif", "tiff", "gif"];
 
-/// The texture of the current backdrop, made again when the image bytes change.
+/// The texture of a backdrop, made again when the image bytes change.
 pub struct BackdropTexture {
     data: Arc<Vec<u8>>,
     pub texture: TextureHandle,
@@ -54,12 +55,12 @@ pub fn upright(d: &mut emb_model::Design) {
             .ok()
             .filter(|&p| p != pixels && p == (pixels.1, pixels.0))
     };
-    if let Some(b) = d.backdrop.as_mut()
-        && let Some(p) = turned(&b.data, b.pixels)
-    {
-        let c = b.center();
-        b.pixels = p;
-        b.set_center(c);
+    for b in d.backdrop.iter_mut().chain(&mut d.pictures) {
+        if let Some(p) = turned(&b.data, b.pixels) {
+            let c = b.center();
+            b.pixels = p;
+            b.set_center(c);
+        }
     }
     if let Some(p) = d.product.as_mut().and_then(|v| v.picture.as_mut())
         && let Some(px) = turned(&p.data, p.pixels)
@@ -82,9 +83,15 @@ impl AppState {
         }
     }
 
-    /// Puts the image under the design, fitted to the hoop, as one undo step.
-    /// It replaces the current backdrop.
+    /// Puts the image under the design, on top of the other pictures and
+    /// fitted to the hoop, as one undo step. It is the current picture then.
     pub fn import_bitmap_bytes(&mut self, bytes: Vec<u8>, name: &str) {
+        self.take_bitmap(bytes, name, false);
+    }
+
+    /// As [`Self::import_bitmap_bytes`]; with `replace`, in place of the
+    /// current picture.
+    fn take_bitmap(&mut self, bytes: Vec<u8>, name: &str, replace: bool) {
         let pixels = match pixel_size(&bytes).and_then(|p| {
             if p.0 > 0 && p.1 > 0 {
                 Ok(p)
@@ -108,13 +115,58 @@ impl AppState {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| name.to_string());
-        let backdrop = Backdrop::new(file, bytes, pixels, target.center(), width);
-        self.doc.edit(tr("Load backdrop"), |d| d.backdrop = Some(backdrop));
-        self.message = tr("Backdrop loaded and locked. Unlock it in the Backdrop panel to move it.").into();
+        let mut backdrop = Backdrop::new(file, bytes, pixels, target.center(), width);
+        let more = !replace && self.doc.design().backdrop.is_some();
+        // One more picture goes over the others: the user moves it first.
+        backdrop.locked = !more;
+        self.doc.edit(tr("Load backdrop"), |d| {
+            if replace {
+                d.backdrop = Some(backdrop);
+            } else {
+                d.add_backdrop(backdrop);
+            }
+        });
+        self.message = if more {
+            tr("One more backdrop picture. Drag it to its place, then lock it in the Backdrop panel.").into()
+        } else {
+            tr("Backdrop loaded and locked. Unlock it in the Backdrop panel to move it.").into()
+        };
     }
 
-    /// Asks for a picture file and loads it as the backdrop.
+    /// Pastes the picture of the system clipboard (a screenshot, a picture
+    /// copied in a browser) as a backdrop picture. `false`: there is none.
+    pub fn paste_picture(&mut self) -> bool {
+        match clipboard_picture() {
+            Some(Ok(img)) => {
+                self.paste_picture_image(&img);
+                true
+            }
+            Some(Err(e)) => {
+                self.message = e;
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub(crate) fn paste_picture_image(&mut self, img: &emb_art::RgbaImage) {
+        match emb_art::encode_png(img) {
+            Ok(png) => self.import_bitmap_bytes(png, tr("Pasted picture")),
+            Err(e) => self.message = e,
+        }
+    }
+
+    /// Asks for a picture file and adds it to the backdrop pictures.
     pub fn import_bitmap_dialog(&mut self) {
+        self.bitmap_dialog(false);
+    }
+
+    /// Asks for a picture file for the place of the current picture.
+    pub fn replace_bitmap_dialog(&mut self) {
+        self.bitmap_dialog(true);
+    }
+
+    fn bitmap_dialog(&mut self, replace: bool) {
         let Some(p) = rfd::FileDialog::new()
             .set_title(tr("Load backdrop picture"))
             .add_filter(tr("Pictures (PNG, JPEG, BMP, TIFF, GIF)"), &FILE_TYPES)
@@ -124,7 +176,7 @@ impl AppState {
             return;
         };
         match std::fs::read(&p) {
-            Ok(bytes) => self.import_bitmap_bytes(bytes, &p.display().to_string()),
+            Ok(bytes) => self.take_bitmap(bytes, &p.display().to_string(), replace),
             Err(e) => {
                 self.notice = Some(Notice {
                     title: "Cannot read file".into(),
@@ -149,27 +201,24 @@ impl AppState {
         };
     }
 
-    /// The texture for the backdrop; made on first use and when the image changes.
-    pub fn backdrop_texture(&mut self, ctx: &egui::Context) -> Option<TextureHandle> {
-        let data = self.doc.design().backdrop.as_ref()?.data.clone();
-        if let Some(t) = &self.backdrop_tex
-            && Arc::ptr_eq(&t.data, &data)
-        {
+    /// The texture for the picture `data`; made on first use.
+    fn backdrop_texture(&mut self, ctx: &egui::Context, data: Arc<Vec<u8>>) -> Option<TextureHandle> {
+        if let Some(t) = self.backdrop_tex.iter().find(|t| Arc::ptr_eq(&t.data, &data)) {
             return Some(t.texture.clone());
         }
         // A picture that cannot show: one message, not one in each frame.
-        if self.backdrop_bad.as_ref().is_some_and(|d| Arc::ptr_eq(d, &data)) {
+        if self.backdrop_bad.iter().any(|d| Arc::ptr_eq(d, &data)) {
             return None;
         }
         let texture = match decode(&data, crate::resources::max_texture_side(ctx)) {
             Ok(img) => ctx.load_texture("backdrop", img, TextureOptions::LINEAR),
             Err(e) => {
                 self.message = crate::i18n::fill("Cannot show the backdrop: {}", &[&e]);
-                self.backdrop_bad = Some(data);
+                self.backdrop_bad.push(data);
                 return None;
             }
         };
-        self.backdrop_tex = Some(BackdropTexture {
+        self.backdrop_tex.push(BackdropTexture {
             data,
             texture: texture.clone(),
         });
@@ -177,15 +226,76 @@ impl AppState {
     }
 }
 
-/// Draws the backdrop under the design, with the design rotation.
+/// The picture of the system clipboard. `None`: there is none.
+#[cfg(not(target_arch = "wasm32"))]
+fn clipboard_picture() -> Option<Result<emb_art::RgbaImage, String>> {
+    let img = arboard::Clipboard::new().ok()?.get_image().ok()?;
+    let (w, h) = (u32::try_from(img.width).ok()?, u32::try_from(img.height).ok()?);
+    if w == 0 || h == 0 {
+        return None;
+    }
+    let img = emb_art::RgbaImage::from_raw(w, h, img.bytes.into_owned());
+    Some(img.ok_or_else(|| tr("The picture could not be made.").into()))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn clipboard_picture() -> Option<Result<emb_art::RgbaImage, String>> {
+    None
+}
+
+/// Finds a press of Ctrl+V that brought no text: the window system layer
+/// (egui) tells a paste only when the clipboard has text. The press of such
+/// a V does not come at all, and only its release does.
+#[derive(Debug, Default)]
+pub struct PasteKey {
+    /// The V that is down came as a key or as a paste with text.
+    known: bool,
+}
+
+impl PasteKey {
+    /// Looks at the events of a frame: `true` if Ctrl+V found no text.
+    pub fn no_text(&mut self, events: &[egui::Event]) -> bool {
+        let mut found = false;
+        for e in events {
+            match e {
+                egui::Event::Paste(_) => self.known = true,
+                egui::Event::Key {
+                    key: egui::Key::V,
+                    pressed: true,
+                    ..
+                } => self.known = true,
+                egui::Event::Key {
+                    key: egui::Key::V,
+                    pressed: false,
+                    modifiers,
+                    ..
+                } => {
+                    let known = std::mem::take(&mut self.known);
+                    found |= !known && modifiers.command;
+                }
+                _ => {}
+            }
+        }
+        found
+    }
+}
+
+/// Draws the backdrop pictures under the design, with the design rotation.
 pub fn draw(painter: &egui::Painter, ctx: &egui::Context, map: &ViewMap, st: &mut AppState) {
-    let Some(b) = st.doc.design().backdrop.clone() else {
+    let all: Vec<Backdrop> = st.doc.design().backdrops().into_iter().cloned().collect();
+    // The textures of pictures that are gone go too.
+    st.backdrop_tex
+        .retain(|t| all.iter().any(|b| Arc::ptr_eq(&b.data, &t.data)));
+    st.backdrop_bad.retain(|d| all.iter().any(|b| Arc::ptr_eq(&b.data, d)));
+    for b in all.iter().filter(|b| b.visible) {
+        draw_one(painter, ctx, map, st, b);
+    }
+}
+
+fn draw_one(painter: &egui::Painter, ctx: &egui::Context, map: &ViewMap, st: &mut AppState, b: &Backdrop) {
+    let Some(tex) = st.backdrop_texture(ctx, b.data.clone()) else {
         return;
     };
-    if !b.visible {
-        return;
-    }
-    let Some(tex) = st.backdrop_texture(ctx) else { return };
     let bb = b.bbox();
     let corners = [
         Point::new(bb.min.x, bb.min.y),
@@ -222,13 +332,59 @@ pub fn draw(painter: &egui::Painter, ctx: &egui::Context, map: &ViewMap, st: &mu
     }
 }
 
-/// The point (design coordinates) is on an unlocked, visible backdrop.
-pub fn grabs(st: &AppState, p: Point) -> bool {
-    st.doc
-        .design()
-        .backdrop
-        .as_ref()
-        .is_some_and(|b| b.visible && !b.locked && b.bbox().contains(p))
+/// The unlocked, visible backdrop picture at the point (design coordinates):
+/// its place in `Design::backdrops`. The top one, if there is more than one.
+pub fn grabs(st: &AppState, p: Point) -> Option<usize> {
+    let all = st.doc.design().backdrops();
+    all.iter().rposition(|b| b.visible && !b.locked && b.bbox().contains(p))
+}
+
+/// The list of the pictures, the top one first: a click makes one the
+/// current picture, which the panel and the picture tools change.
+fn list(ui: &mut egui::Ui, st: &mut AppState) {
+    use egui_phosphor::regular as ph;
+    let d = st.doc.design();
+    let names: Vec<(String, bool)> = d.backdrops().iter().map(|b| (b.name.clone(), b.visible)).collect();
+    let Some(now) = d.current_backdrop() else { return };
+    if names.len() > 1 {
+        for (i, (name, visible)) in names.iter().enumerate().rev() {
+            let text = format!("{}  {name}", if *visible { ph::EYE } else { ph::EYE_SLASH });
+            let r = ui.add(egui::Button::selectable(i == now, text).truncate());
+            if r.clicked() {
+                st.doc
+                    .edit_merged(tr("Choose backdrop"), MergeKey::new("backdrop-choose"), |d| {
+                        d.set_current_backdrop(i);
+                    });
+            }
+        }
+    }
+    ui.horizontal(|ui| {
+        if ui
+            .button(tr("Add Picture…"))
+            .on_hover_text(tr(
+                "One more picture under the design. Ctrl+V pastes a picture that you copied.",
+            ))
+            .clicked()
+        {
+            st.import_bitmap_dialog();
+        }
+        if names.len() < 2 {
+            return;
+        }
+        for (up, icon, tip) in [
+            (true, ph::ARROW_UP, tr("Move this picture up, over the next one")),
+            (false, ph::ARROW_DOWN, tr("Move this picture down, under the next one")),
+        ] {
+            let can = if up { now + 1 < names.len() } else { now > 0 };
+            if ui
+                .add_enabled(can, egui::Button::new(icon))
+                .on_hover_text(tip)
+                .clicked()
+            {
+                st.doc.edit(tr("Order of the backdrops"), |d| d.move_backdrop(up));
+            }
+        }
+    });
 }
 
 /// The Backdrop panel: shown in the Properties tab when the design has a backdrop.
@@ -241,6 +397,7 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
         .id_salt("backdrop")
         .default_open(true)
         .show(ui, |ui| {
+            list(ui, st);
             ui.horizontal(|ui| {
                 let mut visible = b.visible;
                 if ui.checkbox(&mut visible, tr("Show")).changed() {
@@ -318,7 +475,7 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
             }
             ui.horizontal(|ui| {
                 if ui.button(tr("Replace…")).clicked() {
-                    st.import_bitmap_dialog();
+                    st.replace_bitmap_dialog();
                 }
                 if ui
                     .button(tr("Edit in Another Program"))
@@ -328,7 +485,9 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
                     st.edit_backdrop_outside();
                 }
                 if ui.button(tr("Remove")).clicked() {
-                    st.doc.edit(tr("Remove backdrop"), |d| d.backdrop = None);
+                    st.doc.edit(tr("Remove backdrop"), |d| {
+                        d.remove_backdrop();
+                    });
                 }
             });
         });
@@ -460,7 +619,7 @@ mod tests {
         let mut h = crate::test_util::Harness::empty();
         h.st.import_bitmap_bytes(png(), "logo.png");
         h.frame(vec![]);
-        assert!(h.st.backdrop_tex.is_some(), "the canvas made the texture");
+        assert_eq!(h.st.backdrop_tex.len(), 1, "the canvas made the texture");
         let ctx = h.ctx.clone();
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
             egui::CentralPanel::default().show(ui, |ui| crate::panels::properties(ui, &mut h.st));
@@ -470,6 +629,83 @@ mod tests {
         h.st.edit_backdrop("Show backdrop", None, |b| b.visible = false);
         h.frame(vec![]);
         assert!(!h.st.doc.design().backdrop.as_ref().unwrap().visible);
+    }
+
+    #[test]
+    fn a_drag_takes_the_unlocked_picture_on_top() {
+        use eframe::egui::{Modifiers, PointerButton};
+
+        let mut h = crate::test_util::Harness::empty();
+        for name in ["a.png", "b.png", "c.png"] {
+            h.st.import_bitmap_bytes(png(), name);
+        }
+        h.st.edit_backdrop("Lock backdrop", None, |b| b.locked = true);
+        h.frame(vec![]);
+        assert_eq!(h.st.backdrop_tex.len(), 3);
+        let names = |h: &crate::test_util::Harness| -> Vec<String> {
+            h.st.doc.design().backdrops().iter().map(|b| b.name.clone()).collect()
+        };
+        assert_eq!(names(&h), ["a.png", "b.png", "c.png"]);
+        let steps = h.st.doc.undo_len();
+        let center = h.st.doc.design().backdrop.as_ref().unwrap().center();
+        let from = h.screen(center);
+        // The first is locked (it came alone), the third is locked now.
+        h.drag(
+            PointerButton::Primary,
+            from,
+            from + egui::Vec2::new(40.0, 0.0),
+            Modifiers::NONE,
+        );
+        let d = h.st.doc.design();
+        assert_eq!(d.backdrop.as_ref().unwrap().name, "b.png", "it is the current one");
+        assert!(d.backdrop.as_ref().unwrap().center().x > center.x + 1.0);
+        assert_eq!(names(&h), ["a.png", "b.png", "c.png"], "the order stays");
+        assert_eq!(h.st.doc.undo_len(), steps + 1, "one undo step");
+        // Remove takes the current one, and its texture goes.
+        h.st.doc.edit("Remove backdrop", |d| {
+            d.remove_backdrop();
+        });
+        h.frame(vec![]);
+        assert_eq!((names(&h).len(), h.st.backdrop_tex.len()), (2, 2));
+        // Replace keeps the others.
+        h.st.take_bitmap(png(), "d.png", true);
+        assert_eq!(names(&h), ["d.png", "c.png"]);
+    }
+
+    #[test]
+    fn a_paste_with_no_text_is_found_one_time() {
+        use egui::{Event, Key, Modifiers};
+        let key = |k: Key, pressed: bool, modifiers: Modifiers| Event::Key {
+            key: k,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers,
+        };
+        let command = Modifiers::COMMAND;
+        let mut p = PasteKey::default();
+        // The press of Ctrl+V does not come; its release does.
+        assert!(p.no_text(&[key(Key::V, false, command)]));
+        // Text in the clipboard: a paste, and then the release.
+        assert!(!p.no_text(&[Event::Paste("x".into())]));
+        assert!(!p.no_text(&[key(Key::V, false, command)]));
+        assert!(p.no_text(&[key(Key::V, false, command)]), "the next one again");
+        // A plain V, and Ctrl held down after it.
+        assert!(!p.no_text(&[key(Key::V, true, Modifiers::NONE)]));
+        assert!(!p.no_text(&[key(Key::V, false, command)]));
+        assert!(!p.no_text(&[key(Key::V, false, Modifiers::NONE), key(Key::C, false, command)]));
+    }
+
+    #[test]
+    fn a_pasted_picture_is_a_backdrop() {
+        let mut h = crate::test_util::Harness::empty();
+        let img = image::RgbaImage::from_pixel(30, 10, image::Rgba([9, 8, 7, 255]));
+        h.st.paste_picture_image(&img);
+        let b = h.st.doc.design().backdrop.clone().unwrap();
+        assert_eq!((b.pixels, b.name.as_str()), ((30, 10), tr("Pasted picture")));
+        assert_eq!(emb_art::decode(&b.data).unwrap(), img);
+        h.st.undo();
+        assert!(h.st.doc.design().backdrop.is_none());
     }
 
     #[test]

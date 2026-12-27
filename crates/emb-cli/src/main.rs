@@ -29,7 +29,7 @@ Usage:
                  [--worksheet] [--approval] [--colorways] [--films] [--picture] [--svg] [--csv] [--paper a4|letter]
                  [--fabric <id>] [--barcode none|code39|code128] [--clearance <mm>]
                  [--flat-picture] [--dpi <72-600>] [--clear-picture] [--sewout-gif]
-                 [--replace]
+                 [--pattern] [--replace]
       Batch output: for each input, the machine files (default: the format
       of the machine), the project file, and the worksheet (PDF), approval
       sheet (PDF), picture (PNG) and SVG picture when asked. --csv writes designs.csv
@@ -37,6 +37,8 @@ Usage:
       (--flat-picture: the flat look), 254 dots for each inch (--dpi) and
       the fabric color (--clear-picture: no background, for a web shop).
       --sewout-gif writes the sew-out animation (<name> sew-out.gif).
+      --pattern writes the pieces of the appliques at full size (<name>
+      pattern.pdf); the worksheet gets their numbers.
       A design in hoopings gets a machine file for each hooping
       (<name>_1.vp3, <name>_2.vp3, ...); the other files have all of it.
       A project in the folder with the same name and another design stays;
@@ -367,6 +369,7 @@ fn run(args: &[String]) -> Result<(), String> {
         barcode: emb_render::barcode::BarcodeKind::Code128,
         stone_template: true,
         stone_clearance_mm: emb_model::bling::DEFAULT_CLEARANCE_MM,
+        pattern: false,
         flat_picture: false,
         picture_dpi: emb_cli::DEFAULT_DPI,
         clear_picture: false,
@@ -424,6 +427,7 @@ fn run(args: &[String]) -> Result<(), String> {
             "--approval" => out.approval = true,
             "--colorways" => out.colorways = true,
             "--films" => out.films = true,
+            "--pattern" => out.pattern = true,
             "--picture" => out.picture = true,
             "--svg" => out.svg = true,
             "--flat-picture" => out.flat_picture = true,

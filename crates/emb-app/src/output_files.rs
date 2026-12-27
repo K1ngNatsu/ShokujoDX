@@ -628,6 +628,51 @@ mod tests {
         assert_eq!(a, b);
     }
 
+    /// P29: the pattern sheet is in the names, and the worksheet has its
+    /// numbers only with it.
+    #[test]
+    fn the_pattern_sheet_goes_with_the_worksheet() {
+        use emb_render::page::Op;
+        let mut h = Harness::empty();
+        h.st.doc
+            .edit("Add", |d| *d = emb_cli::corpus::build("applique-steps").unwrap());
+        let plan = h.st.plan_view().plan.clone();
+        let mut p = OutputProfile {
+            formats: vec!["dst".into()],
+            picture: false,
+            ..OutputProfile::default()
+        };
+        for on in [false, true] {
+            p.pattern_sheet = on;
+            h.st.settings.output = p.clone();
+            let d = h.st.doc.design().clone();
+            let folder = Path::new("x");
+            let made = crate::output::make_files(
+                &d,
+                &plan,
+                h.st.catalogs(),
+                &p,
+                folder,
+                "a",
+                crate::output::Project::Write,
+            )
+            .unwrap();
+            let names = crate::output::planned_files(&d, &h.st.machines, &p, "a", true);
+            assert_eq!(made.len(), names.len());
+            assert_eq!(names.contains(&"a pattern.pdf".to_string()), on);
+            let pages = h.st.preview_pages_for_test(crate::output::SheetKind::Worksheet);
+            let has = |t: &str| {
+                let is = |o: &Op| matches!(o, Op::Text { text, .. } if text.starts_with(t));
+                pages.iter().any(|p| p.ops.iter().any(is))
+            };
+            assert_eq!(has("Fabric pieces"), on);
+            assert_eq!(has("6. 6 color"), on);
+        }
+        // A design with no appliqué has no such file.
+        let empty = emb_model::Design::new("e");
+        assert!(!crate::output::planned_files(&empty, &h.st.machines, &p, "a", true).contains(&"a pattern.pdf".into()));
+    }
+
     #[test]
     fn two_programs_share_the_list() {
         let root = dir("list");

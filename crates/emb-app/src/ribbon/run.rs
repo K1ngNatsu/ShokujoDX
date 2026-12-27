@@ -221,10 +221,11 @@ impl AppState {
                 matches!(d.hoop.selection, HoopSelection::Preset { .. })
             }
             Cmd::CombineApplique => s.appliques > 1,
+            Cmd::MergePieces => s.appliques > 0,
             Cmd::AppliqueFromSelection => s.shapes + s.columns > 0,
             Cmd::BackToOriginal => self.selection.ids().iter().any(|id| d.applique_origin(*id).is_some()),
             Cmd::SaveClipart => s.n > 0,
-            Cmd::CutterFile => d
+            Cmd::CutterFile | Cmd::PatternSheet => d
                 .objects()
                 .iter()
                 .any(|o| matches!(o.kind, emb_model::ObjectKind::Applique { .. })),
@@ -335,9 +336,10 @@ impl AppState {
             Cmd::DeleteSplit => tr("Draw a split line first."),
             Cmd::TurnHoopLeft | Cmd::TurnHoopRight | Cmd::HoopTemplate => tr("Choose a hoop first."),
             Cmd::CombineApplique => tr("Select two or more appliqué objects first."),
+            Cmd::MergePieces => tr("Select an appliqué with two or more pieces, or more than one appliqué."),
             Cmd::AppliqueFromSelection => tr("Select a shape or a column first."),
             Cmd::BackToOriginal => tr("Select an appliqué that was made from a shape first."),
-            Cmd::CutterFile => tr("Add an appliqué first."),
+            Cmd::CutterFile | Cmd::PatternSheet => tr("Add an appliqué first."),
             _ if d.objects().is_empty() => tr("The design is empty: draw or import something first."),
             _ => tr("Select an object first."),
         })
@@ -556,6 +558,12 @@ impl AppState {
             Cmd::RecognizeObjects => self.open_recognize_objects(),
             Cmd::ExportOutlines => self.export_outlines_dialog(),
             Cmd::LoadPicture => self.import_bitmap_dialog(),
+            Cmd::PastePicture => {
+                if !self.paste_picture() {
+                    self.message = tr("The clipboard has no picture. Copy a picture first.").into();
+                }
+            }
+            Cmd::FabricPictures => self.show_fabric_pictures = !self.show_fabric_pictures,
             Cmd::Cut => self.cut_selection(ctx),
             Cmd::Copy => self.copy_selection(ctx),
             Cmd::Paste => self.paste(None),
@@ -729,6 +737,7 @@ impl AppState {
             Cmd::Library => self.focus_library = true,
             Cmd::ClipartPanel => self.focus_clipart = true,
             Cmd::CutterFile => self.cutter_file_dialog(),
+            Cmd::PatternSheet => self.pattern_sheet_dialog(),
             Cmd::SaveClipart => self.open_save_clipart(),
             Cmd::SendToUsb => self.send_to_usb(),
             Cmd::SendToUsbChoose => self.open_send_dialog(None),
@@ -828,6 +837,7 @@ impl AppState {
                 }
             }
             Cmd::CombineApplique => self.combine_applique(),
+            Cmd::MergePieces => self.merge_fabric_pieces(),
             Cmd::AppliqueFromSelection => self.applique_from_selection(),
             Cmd::BackToOriginal => self.applique_back_to_original(),
             Cmd::MakeCurrent => self.make_properties_current(),

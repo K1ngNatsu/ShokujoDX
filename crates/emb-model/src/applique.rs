@@ -24,7 +24,7 @@
 use emb_geom::{Path, Point};
 use serde::{Deserialize, Serialize};
 
-use crate::{Rgb, SatinParams, Underlay};
+use crate::{ColumnPattern, Rgb, SatinParams, Underlay};
 
 /// The display color of appliqué fabric with no color set: a light gray.
 pub const DEFAULT_FABRIC_COLOR: Rgb = Rgb(200, 200, 205);
@@ -53,6 +53,10 @@ pub struct AppliquePiece {
     /// color of the object).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fabric: Option<Rgb>,
+    /// The picture of its fabric (P29, ADR 0301): it shows in place of the
+    /// color.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture: Option<crate::FabricFit>,
 }
 
 impl AppliquePiece {
@@ -63,12 +67,69 @@ impl AppliquePiece {
             open_edges: Vec::new(),
             layer: 0,
             fabric: None,
+            picture: None,
+        }
+    }
+
+    /// The middle of the outline (of its area): it keeps its place in the
+    /// piece when the piece moves, turns or changes its size.
+    pub fn middle(&self) -> Point {
+        let ring = self
+            .outer
+            .flatten(0.1)
+            .into_iter()
+            .next()
+            .map(|l| l.points)
+            .unwrap_or_default();
+        let from = ring.first().copied().unwrap_or(Point::ZERO);
+        let (mut area, mut sum) = (0.0, Point::ZERO);
+        for (i, p) in ring.iter().enumerate() {
+            let (a, b) = (*p - from, ring[(i + 1) % ring.len()] - from);
+            let c = a.cross(b);
+            area += c;
+            sum += (a + b) * (c / 3.0);
+        }
+        let m = from + sum * (1.0 / area);
+        match self.outer.control_bbox() {
+            // A line with no area has the middle of its box.
+            Some(b) if area.abs() < 1e-6 || !b.expand(1.0).contains(m) => b.center(),
+            _ => m,
         }
     }
 
     /// The fabric color of the piece for the display.
     pub fn fabric_color(&self, params: &AppliqueParams) -> Rgb {
         self.fabric.or(params.fabric).unwrap_or(DEFAULT_FABRIC_COLOR)
+    }
+}
+
+/// The covers that sew along the edge of the fabric in place of a column
+/// over it (P29 Milestone 3, ADR 0303).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EdgeStitch {
+    /// A line along the edge with a stitch into the fabric at each step.
+    EStitch,
+    /// The same with more thread: each part sews more than one time, as a
+    /// blanket stitch by hand.
+    Blanket,
+}
+
+/// The line that the operator cuts the fabric along (P29 Milestone 3).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CutLine {
+    /// How far outside the outline the line is (less than 0: inside), mm.
+    pub outside_mm: f64,
+    pub stitch_mm: f64,
+}
+
+impl Default for CutLine {
+    fn default() -> Self {
+        CutLine {
+            outside_mm: 0.0,
+            stitch_mm: 2.5,
+        }
     }
 }
 
@@ -93,6 +154,18 @@ pub struct AppliqueParams {
     /// put the fabric. Off: the fabric is put on before the object starts.
     pub placement: bool,
     pub placement_stitch_mm: f64,
+    /// How far outside the outline the placement line is (less than 0:
+    /// inside), mm.
+    #[serde(skip_serializing_if = "on_line")]
+    pub placement_outside_mm: f64,
+    /// A line to cut the fabric along, before the tack-down: the machine
+    /// stops after it, and not after the tack-down.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cut_line: Option<CutLine>,
+    /// The frame moves out to the operator before each stop of the appliqué
+    /// (`Design::frame_out`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub frame_out: bool,
     pub tack_down: TackDown,
     /// Distance of the tack-down line inside the outline.
     pub tack_inset_mm: f64,
@@ -108,6 +181,17 @@ pub struct AppliqueParams {
     pub cover_outside_mm: f64,
     /// Density, pull compensation and underlay of the cover satin.
     pub cover_satin: SatinParams,
+    /// The stitches of the column go into each corner of the outline, and do
+    /// not lean along the sides of a sharp one.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub cover_corners: bool,
+    /// An edge stitch in place of the column. The width of the cover is the
+    /// length of its prongs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cover_edge: Option<EdgeStitch>,
+    /// The distance of the prongs of an edge stitch, mm.
+    #[serde(skip_serializing_if = "is_usual_prong")]
+    pub cover_prong_mm: f64,
     /// The color of the appliqué fabric, for the display.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fabric: Option<Rgb>,
@@ -117,7 +201,91 @@ pub struct AppliqueParams {
     pub weave: Option<crate::Weave>,
 }
 
+fn on_line(v: &f64) -> bool {
+    *v == 0.0
+}
+
+/// The usual distance of the prongs of an edge stitch, mm.
+const PRONG_MM: f64 = 3.0;
+
+fn is_usual_prong(v: &f64) -> bool {
+    *v == PRONG_MM
+}
+
+/// The covers of the menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cover {
+    Satin,
+    Zigzag,
+    EStitch,
+    Blanket,
+    Raised,
+}
+
+impl Cover {
+    pub const ALL: [Cover; 5] = [
+        Cover::Satin,
+        Cover::Zigzag,
+        Cover::EStitch,
+        Cover::Blanket,
+        Cover::Raised,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Cover::Satin => "Satin",
+            Cover::Zigzag => "Zigzag",
+            Cover::EStitch => "E stitch",
+            Cover::Blanket => "Blanket stitch",
+            Cover::Raised => "Raised satin",
+        }
+    }
+}
+
 impl AppliqueParams {
+    /// The kind of cover. A column of another kind (from a script) counts
+    /// as satin.
+    pub fn cover_kind(&self) -> Cover {
+        match (self.cover_edge, self.cover_satin.pattern) {
+            (Some(EdgeStitch::EStitch), _) => Cover::EStitch,
+            (Some(EdgeStitch::Blanket), _) => Cover::Blanket,
+            (None, ColumnPattern::Zigzag) => Cover::Zigzag,
+            (None, ColumnPattern::Raised { .. }) => Cover::Raised,
+            (None, _) => Cover::Satin,
+        }
+    }
+
+    /// Changes the kind of cover. A new kind of column gets its usual
+    /// spacing; the settings of the column stay while an edge stitch is on.
+    pub fn set_cover_kind(&mut self, kind: Cover) {
+        self.cover_edge = match kind {
+            Cover::EStitch => Some(EdgeStitch::EStitch),
+            Cover::Blanket => Some(EdgeStitch::Blanket),
+            _ => None,
+        };
+        let pattern = match kind {
+            Cover::Satin => ColumnPattern::Satin,
+            Cover::Zigzag => ColumnPattern::Zigzag,
+            Cover::Raised => ColumnPattern::Raised { layers: 2 },
+            Cover::EStitch | Cover::Blanket => return,
+        };
+        if self.cover_kind() != kind {
+            // (The corners of the satin cover stay as they were always.)
+            self.cover_corners |= kind != Cover::Satin;
+            self.cover_satin.pattern = pattern;
+            self.cover_satin.spacing_mm = pattern.default_spacing_mm();
+        }
+    }
+
+    /// The settings that an older program does not know and would sew
+    /// another way, with no message (file version 2, ADR 0281).
+    pub(crate) fn has_new_steps(&self) -> bool {
+        self.placement_outside_mm != 0.0
+            || self.cut_line.is_some()
+            || self.frame_out
+            || (self.cover && (self.cover_edge.is_some() || self.cover_corners))
+    }
+
     /// The weave of the appliqué fabric.
     pub fn fabric_weave(&self) -> crate::Weave {
         self.weave.unwrap_or(crate::Weave::Twill)
@@ -129,6 +297,9 @@ impl Default for AppliqueParams {
         AppliqueParams {
             placement: true,
             placement_stitch_mm: 2.5,
+            placement_outside_mm: 0.0,
+            cut_line: None,
+            frame_out: false,
             tack_down: TackDown::Run,
             tack_inset_mm: 0.5,
             tack_width_mm: 1.2,
@@ -142,6 +313,9 @@ impl Default for AppliqueParams {
                 underlay: Underlay::None,
                 ..SatinParams::default()
             },
+            cover_corners: false,
+            cover_edge: None,
+            cover_prong_mm: PRONG_MM,
             fabric: None,
             weave: None,
         }
@@ -203,6 +377,54 @@ pub fn outline_edges(path: &Path, tolerance: f64) -> Vec<Vec<Point>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_covers_change_only_what_they_need() {
+        use super::*;
+        let old = AppliqueParams::default();
+        let text = serde_json::to_string(&old).unwrap();
+        for new in [
+            "placement_outside",
+            "cut_line",
+            "cover_edge",
+            "cover_prong",
+            "cover_corners",
+            "frame_out",
+        ] {
+            assert!(!text.contains(new), "{new}");
+        }
+        assert!(!old.has_new_steps());
+        let mut p = old.clone();
+        p.set_cover_kind(Cover::Satin);
+        assert_eq!(p, old, "no change");
+        p.cover_satin.spacing_mm = 0.45;
+        for k in Cover::ALL {
+            p.set_cover_kind(k);
+            assert_eq!(p.cover_kind(), k);
+            assert_eq!(p.has_new_steps(), k != Cover::Satin);
+            let back: AppliqueParams = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+            assert_eq!(back, p);
+            if k == Cover::EStitch {
+                // The settings of the column come back.
+                let mut q = p.clone();
+                q.set_cover_kind(Cover::Zigzag);
+                assert_eq!(q.cover_satin, p.cover_satin);
+            }
+        }
+        // A design with a new step needs a new program.
+        let mut d = crate::Design::new("p");
+        let t = d.add_thread("red", Rgb(1, 2, 3));
+        let square = Path::rect(emb_geom::BBox::new(Point::ZERO, Point::new(20.0, 20.0)));
+        let mut add = |params: AppliqueParams| {
+            d.remove_object(crate::ObjectId(1));
+            let pieces = vec![AppliquePiece::new(square.clone(), Vec::new())];
+            d.add_object(t, crate::ObjectKind::Applique { pieces, params });
+            crate::project::version_of(&d)
+        };
+        assert_eq!(add(old.clone()), 1);
+        p.set_cover_kind(Cover::Blanket);
+        assert_eq!(add(p.clone()), 2);
+    }
+
     use emb_geom::BBox;
 
     use super::*;

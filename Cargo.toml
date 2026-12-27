@@ -65,6 +65,8 @@ eframe = "0.36"
 # Local date and time for worksheets and JEF headers (app and CLI only; not in engine crates).
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 egui_dock = "0.21"
+# The clipboard of the system: the crate and the version that egui uses.
+arboard = { version = "3.6", default-features = false, features = ["image-data"] }
 # Removable drives for Send to USB (app only; it calls the operating system,
 # ADR 0036), and the free memory for the picture decode budget (ADR 0077).
 # Only the disk and system parts.
