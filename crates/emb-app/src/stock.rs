@@ -103,12 +103,12 @@ impl AppState {
             return None;
         }
         let plan = self.plan_view().plan.clone();
-        let thickness = self.fabrics.of(self.doc.design()).thickness_mm;
+        let sewing = self.catalogs().sewing(self.doc.design());
         let quantity = self.order().total_quantity();
         Some(emb_model::stock::threads_to_buy(
             &self.settings.thread_stock,
             &plan.stitches,
-            thickness,
+            sewing,
             quantity,
             self.settings.thread_prices.spool_m,
         ))

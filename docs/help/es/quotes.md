@@ -118,6 +118,11 @@ piezas hace el pedido más rápido.
 La información del diseño muestra el precio de cada pieza y el tiempo de
 producción de la cantidad de la ventana Presupuesto.
 
+**Producción > Comparar máquinas** muestra el tiempo de una pieza y del
+pedido en cada una de sus máquinas, la más rápida primero: las máquinas de
+la parte superior de la lista Máquina y cada máquina con tiempos propios.
+Una máquina sin un bastidor suficientemente grande va al final.
+
 ## Hoja de presupuesto
 
 **Guardar la hoja de presupuesto** escribe una página PDF con la imagen

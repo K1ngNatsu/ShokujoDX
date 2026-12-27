@@ -60,6 +60,32 @@ impl AppState {
     }
 }
 
+/// The field of the part of the bobbin thread for a fabric or a machine
+/// (`id`), with a button to take it away.
+pub fn bobbin_share_ui(ui: &mut egui::Ui, shares: &mut BTreeMap<String, f64>, id: &str, usual: f64) {
+    use emb_model::thread_use::BOBBIN_SHARES;
+    ui.horizontal(|ui| {
+        let mut percent = (shares.get(id).copied().unwrap_or(usual) * 100.0).round();
+        let r = ui
+            .add(
+                crate::workspace::drag(&mut percent)
+                    .range(BOBBIN_SHARES.start() * 100.0..=BOBBIN_SHARES.end() * 100.0)
+                    .clamp_existing_to_range(false)
+                    .max_decimals(0)
+                    .suffix(" %"),
+            )
+            .on_hover_text(tr(
+                "The part of the back of a satin column where the bobbin thread shows. Measure it on a sew-out: about a third is good tension. The thread use and its cost are more exact with it.",
+            ));
+        if r.changed() {
+            shares.insert(id.to_string(), percent / 100.0);
+        }
+        if shares.contains_key(id) && ui.small_button(tr("Reset")).clicked() {
+            shares.remove(id);
+        }
+    });
+}
+
 /// The Machine settings window: the sew times of the machine of the design,
 /// and the trims of its DST and TAP files.
 pub fn sew_time_window(ctx: &egui::Context, st: &mut AppState) {
@@ -167,6 +193,15 @@ pub fn sew_time_window(ctx: &egui::Context, st: &mut AppState) {
         .on_hover_text(tr(
             "You have a second set of hoops. The run time of an order uses this.",
         ));
+        ui.horizontal(|ui| {
+            ui.label(tr("Bobbin thread on the back"));
+            bobbin_share_ui(
+                ui,
+                &mut s.bobbin_shares.machines,
+                &m.id,
+                emb_model::thread_use::BOBBIN_SHARE,
+            );
+        });
         if t != m.sew_times() {
             s.sew_times.insert(m.id.clone(), t);
         } else {
@@ -313,6 +348,22 @@ pub fn calibrated(scale: f64, measured: f64, line_mm: f64) -> f64 {
 mod tests {
     use super::*;
     use crate::test_util::Harness;
+
+    #[test]
+    fn the_part_of_the_bobbin_changes_the_thread_use() {
+        let mut h = crate::test_util::Harness::new();
+        let id = h.st.doc.design().machine.clone().unwrap();
+        let before = h.st.design_info();
+        let mut s = h.st.settings.clone();
+        s.bobbin_shares.machines.insert(id, 0.6);
+        h.st.set_settings(s);
+        let after = h.st.design_info();
+        assert!(after.bobbin_mm > before.bobbin_mm && after.top_mm < before.top_mm);
+        // The worksheet has the same numbers.
+        let plan = h.st.plan_view().plan.clone();
+        let d = crate::output::sheet_data(h.st.doc.design(), &plan.stitches, h.st.catalogs(), Vec::new());
+        assert!((d.bobbin_mm - after.bobbin_mm).abs() < 1e-6);
+    }
 
     #[test]
     fn sew_times_from_the_machine_or_the_user() {

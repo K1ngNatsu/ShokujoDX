@@ -622,6 +622,10 @@ pub enum Cmd {
     Quote,
     OrderDetails,
     ThreadStock,
+    /// Own thread charts (P28 Milestone 6).
+    ThreadCharts,
+    /// The run time on each machine of the user.
+    CompareMachines,
     Scripts,
     Fonts,
     LetteringOnLine,
@@ -2352,6 +2356,16 @@ impl Cmd {
                     "The customer, the order number, the garment, the sizes, the placement and the due date of this design, for the worksheet and the approval sheet.",
                 ),
             ),
+            Cmd::ThreadCharts => (
+                g(ph::NOTEBOOK),
+                tr("Thread Charts"),
+                tr("Make and change your own thread charts, and write them to files."),
+            ),
+            Cmd::CompareMachines => (
+                g(ph::SCALES),
+                tr("Compare Machines"),
+                tr("The run time of the design and of its order on each of your machines."),
+            ),
             Cmd::ThreadStock => (
                 g(ph::WAREHOUSE),
                 tr("Thread Stock"),
@@ -2539,6 +2553,8 @@ impl Cmd {
                 | Cmd::OrderDetails
                 | Cmd::Quote
                 | Cmd::ThreadStock
+                | Cmd::ThreadCharts
+                | Cmd::CompareMachines
                 | Cmd::Sketch(SketchCmd::Parameters | SketchCmd::Keys)
         )
     }

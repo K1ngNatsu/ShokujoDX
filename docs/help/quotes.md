@@ -108,6 +108,11 @@ person to hoop the pieces makes the order faster.
 Design info shows the price of each piece and the run time of the
 quantity in the Quote window.
 
+**Output > Compare Machines** shows the time of one piece and of the order
+on each of your machines, the fastest first: the machines at the top of the
+Machine list, and each machine with times of its own. A machine with no
+hoop that is large enough is last.
+
 ## Quote sheet
 
 **Save Quote Sheet** writes a PDF page with the design picture, the

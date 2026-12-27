@@ -1001,6 +1001,19 @@ fn scenes() -> Vec<Scene> {
         st.save_picture.area = crate::save_picture::Area::Box;
         st.save_picture.rect = Some(emb_geom::BBox::from_center_size(emb_geom::Point::ZERO, 60.0, 40.0));
     }));
+    v.push(Scene::new("shop charts", View::Windows, |st, _| {
+        let c = st.charts.iter().find(|c| c.name == "Madeira Rayon").cloned();
+        if let Some(mut c) = c {
+            c.name = "Shop".into();
+            st.add_my_chart(c);
+        }
+        st.charts_window.open = true;
+    }));
+    v.push(Scene::new("shop compare", View::Windows, |st, _| {
+        shop_order(st);
+        st.settings.recent_machines = ["brother_pr1055x", "janome_mb7"].map(String::from).to_vec();
+        st.show_compare = true;
+    }));
     v.push(Scene::new("shop library", View::Screen, |st, _| {
         shop_library(st);
         st.library.list_view = true;

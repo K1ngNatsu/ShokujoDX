@@ -429,6 +429,9 @@ pub struct AppState {
     /// window (P13 Milestone 2).
     pub show_quote: bool,
     pub show_order: bool,
+    /// The Compare Machines and Thread Charts windows (P28 Milestone 6).
+    pub show_compare: bool,
+    pub charts_window: crate::thread_charts::ChartsWindow,
     /// A part of the design with its plan (P28 Milestone 5).
     pub made_part: Option<crate::parts::MadePart>,
     pub save_picture: crate::save_picture::SavePicture,
@@ -1168,6 +1171,8 @@ impl AppState {
             show_needles: false,
             show_quote: false,
             show_order: false,
+            show_compare: false,
+            charts_window: Default::default(),
             made_part: None,
             save_picture: Default::default(),
             show_report: false,
@@ -2400,6 +2405,8 @@ impl EmbApp {
         crate::needles::window(&ctx, st);
         crate::quote::window(&ctx, st);
         crate::order::window(&ctx, st);
+        crate::compare_machines::window(&ctx, st);
+        crate::thread_charts::window(&ctx, st);
         crate::save_picture::window(&ctx, st);
         crate::library_details::window(&ctx, st);
         crate::report_window::window(&ctx, st);

@@ -25,6 +25,7 @@ mod color_fills;
 mod color_pick;
 mod column_bands;
 mod commands;
+mod compare_machines;
 mod corners;
 mod crash;
 mod cross;
@@ -84,6 +85,8 @@ mod p17_probe;
 #[cfg(test)]
 mod p20_probe;
 #[cfg(test)]
+mod p28_probe;
+#[cfg(test)]
 mod packaging;
 mod palette;
 mod panels;
@@ -135,6 +138,7 @@ mod teamnames;
 mod test_swatches;
 #[cfg(test)]
 mod test_util;
+mod thread_charts;
 mod threads;
 mod tilt;
 mod toast;

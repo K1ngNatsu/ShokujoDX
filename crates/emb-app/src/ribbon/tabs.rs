@@ -627,7 +627,10 @@ pub(super) const COLOR: &[Panel] = &[
     Panel {
         title: "Thread Chart",
         main: true,
-        items: &[Custom(chart_pick, &[]), Small(&[Cmd::MatchChart, Cmd::ImportChart])],
+        items: &[
+            Custom(chart_pick, &[]),
+            Small(&[Cmd::MatchChart, Cmd::ThreadCharts, Cmd::ImportChart]),
+        ],
     },
     Panel {
         title: "Colorways",
@@ -817,7 +820,12 @@ pub(super) const OUTPUT: &[Panel] = &[
     Panel {
         title: "Orders",
         main: false,
-        items: &[Large(Cmd::OrderDetails), Large(Cmd::Quote), Large(Cmd::ThreadStock)],
+        items: &[
+            Large(Cmd::OrderDetails),
+            Large(Cmd::Quote),
+            Large(Cmd::ThreadStock),
+            Large(Cmd::CompareMachines),
+        ],
     },
     Panel {
         title: "Product",

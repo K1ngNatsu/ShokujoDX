@@ -57,6 +57,16 @@ Isacord, Sulky, Robison-Anton, Gunold, Marathon, Floriani y más).
 Imagen a diseño puede tomar sus colores de la carta: vea [Imágenes e
 Imagen a diseño](pictures).
 
+### Sus propias cartas
+
+**Color > Cartas de hilos** crea una carta con los hilos del diseño
+(**Nuevo**) o a partir de otra carta (**Copiar**). En su carta puede
+cambiar el nombre, el tipo, el grosor y cada hilo, y añadir los hilos del
+diseño. **Exportar** escribe una carta en un archivo CSV (todos los
+valores) o en una paleta de GIMP (nombres, códigos y colores). Las cartas
+del programa no cambian, y un cambio de una carta no cambia los hilos de un
+diseño.
+
 ## Combinaciones de colores
 
 Una combinación de colores es un conjunto de colores para el diseño. Cree
@@ -102,6 +112,11 @@ cambian.
 
 Para ver el coste del hilo, defina en **Opciones** la longitud y el precio
 de un cono y de una bobina, y la moneda. Un precio de 0 no muestra coste.
+
+La estimación supone que el hilo de bobina se ve en el 40 % del revés de
+una columna de satén. Si sus pruebas muestran otra parte, ajuste **Hilo de
+bobina en el revés** para la tela (**Bastidor > Tela**) o para la máquina
+(**Bastidor > Ajustes de la máquina**). El valor de la tela va primero.
 
 ## Consejos
 

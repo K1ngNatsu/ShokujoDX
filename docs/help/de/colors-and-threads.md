@@ -59,6 +59,16 @@ Robison-Anton, Gunold, Marathon, Floriani und mehr).
 Bild zu Design kann seine Farben aus der Karte nehmen: siehe [Bilder und
 Bild zu Design](pictures).
 
+### Ihre eigenen Garnkarten
+
+**Farbe > Garnkarten** macht eine Karte aus den Garnen des Designs
+(**Neu**) oder aus einer anderen Karte (**Kopieren**). In Ihrer Karte
+können Sie den Namen, die Art, die Stärke und jedes Garn ändern und die
+Garne des Designs hinzufügen. **Exportieren** schreibt eine Karte in eine
+CSV-Datei (alle Werte) oder in eine GIMP-Palette (Namen, Codes und Farben).
+Die Karten des Programms ändern sich nicht, und eine Änderung einer Karte
+ändert die Garne eines Designs nicht.
+
 ## Farbvarianten
 
 Eine Farbvariante ist ein Satz von Farben für das Design. Erstellen Sie
@@ -105,6 +115,12 @@ Spannung, das Garn und der Stoff ändern sie.
 Um die Kosten des Garns zu sehen, legen Sie in den **Optionen** die Länge
 und den Preis einer Garnrolle und einer Unterfadenspule und die Währung
 fest. Ein Preis von 0 zeigt keine Kosten.
+
+Die Schätzung nimmt an, dass der Unterfaden auf 40 % der Rückseite einer
+Satinsäule zu sehen ist. Zeigen Ihre Probestickereien einen anderen Teil,
+stellen Sie **Unterfaden auf der Rückseite** für den Stoff (**Rahmen >
+Stoff**) oder für die Maschine (**Rahmen > Maschineneinstellungen**) ein.
+Der Wert des Stoffs kommt zuerst.
 
 ## Tipps
 

@@ -1,6 +1,7 @@
 //! Thread charts: lists of commercial or custom thread colors.
 //!
-//! A chart is a GIMP palette (`.gpl`) or a CSV file (`code,name,#rrggbb`).
+//! A chart is a GIMP palette (`.gpl`) or a CSV file (`code,name,#rrggbb`,
+//! and since ADR 0277 maybe `brand,kind,weight,chart` after them).
 //! The app ships the Brother PEC chart (`data/threads/brother-pec.gpl`) and
 //! the 74 brand charts of Ink/Stitch (`data/threads/inkstitch`, GPL-3.0;
 //! owner decision, 2026-10-25); users import other charts. See
@@ -20,6 +21,57 @@ pub struct ChartThread {
     /// The brand of the thread, if it is not the chart name (the chart of
     /// the threads in stock has threads of more brands, `stock`).
     pub brand: Option<String>,
+}
+
+/// The most threads of a chart: a file with more is damaged.
+pub const MAX_CHART_THREADS: usize = 20_000;
+
+/// The cells of a CSV line. A cell in quotes can have commas; two quotes in
+/// it are one quote.
+fn csv_cells(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = line;
+    loop {
+        let cell = rest.trim_start();
+        let (text, after) = match cell.strip_prefix('"') {
+            Some(q) => {
+                let mut text = String::new();
+                let mut chars = q.char_indices().peekable();
+                let mut end = q.len();
+                while let Some((i, c)) = chars.next() {
+                    if c != '"' {
+                        text.push(c);
+                    } else if chars.next_if(|(_, n)| *n == '"').is_some() {
+                        text.push('"');
+                    } else {
+                        end = i + 1;
+                        break;
+                    }
+                }
+                (text, &q[end..])
+            }
+            None => {
+                let end = cell.find(',').unwrap_or(cell.len());
+                (cell[..end].trim().trim_matches('"').to_string(), &cell[end..])
+            }
+        };
+        out.push(text);
+        match after.find(',') {
+            Some(i) => rest = &after[i + 1..],
+            None => return out,
+        }
+    }
+}
+
+/// `text` as a CSV cell on one line.
+fn csv_cell(text: &str) -> String {
+    let text: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let text = text.trim();
+    if text.contains(['"', ',']) {
+        format!("\"{}\"", text.replace('"', "\"\""))
+    } else {
+        text.to_string()
+    }
 }
 
 /// A named list of threads, usually of one brand.
@@ -173,15 +225,38 @@ impl ThreadChart {
             if line.is_empty() {
                 continue;
             }
-            let cells: Vec<&str> = line.split(',').map(|c| c.trim().trim_matches('"')).collect();
+            let cells = csv_cells(line);
             let color = cells.get(2).and_then(|c| Rgb::from_hex(c));
+            let more = |k: usize| cells.get(k).map(|c| c.trim()).filter(|c| !c.is_empty());
             match (color, i) {
-                (Some(color), _) => chart.threads.push(ChartThread {
-                    code: Some(cells[0].to_string()).filter(|c| !c.is_empty()),
-                    name: cells[1].to_string(),
-                    color,
-                    brand: None,
-                }),
+                (Some(color), _) => {
+                    if chart.threads.is_empty() {
+                        // The values of the whole chart are in each line.
+                        let id = |k: ThreadKind| k.name().to_lowercase();
+                        chart.kind = more(4)
+                            .and_then(|c| ThreadKind::ALL.into_iter().find(|k| id(*k) == c.to_lowercase()))
+                            .map(|k| (k, String::new()));
+                        chart.weight = more(5)
+                            .and_then(|c| c.parse().ok())
+                            .filter(|w| crate::thread::WEIGHTS.contains(w))
+                            .map(|w| (w, String::new()));
+                        if let Some(n) = more(6) {
+                            chart.name = n.to_string();
+                        }
+                    }
+                    if chart.threads.len() >= MAX_CHART_THREADS {
+                        return Err(ModelError::Invalid {
+                            what: text::tr("thread chart"),
+                            message: text::fill("the chart has more than {} colors", &[&MAX_CHART_THREADS]),
+                        });
+                    }
+                    chart.threads.push(ChartThread {
+                        code: Some(cells[0].clone()).filter(|c| !c.is_empty()),
+                        name: cells[1].clone(),
+                        color,
+                        brand: more(3).map(str::to_string),
+                    });
+                }
                 (None, 0) => {}
                 (None, _) => {
                     return Err(ModelError::Invalid {
@@ -198,6 +273,40 @@ impl ThreadChart {
             });
         }
         Ok(chart)
+    }
+
+    /// The chart as a CSV file with all its values, for [`ThreadChart::parse_csv`].
+    pub fn to_csv(&self) -> String {
+        let mut out = String::from("code,name,color,brand,kind,weight,chart\n");
+        let kind = self.kind.as_ref().map_or(String::new(), |k| csv_cell(k.0.name()));
+        let weight = self.weight.as_ref().map_or(String::new(), |w| w.0.to_string());
+        for t in &self.threads {
+            let cells = [
+                csv_cell(t.code.as_deref().unwrap_or("")),
+                csv_cell(&t.name),
+                t.color.to_hex(),
+                csv_cell(t.brand.as_deref().unwrap_or("")),
+                kind.clone(),
+                weight.clone(),
+                csv_cell(&self.name),
+            ];
+            out.push_str(&cells.join(","));
+            out.push('\n');
+        }
+        out
+    }
+
+    /// The chart as a GIMP palette: the colors, the names and the codes.
+    pub fn to_gpl(&self) -> String {
+        let line = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
+        let mut out = format!("GIMP Palette\nName: {}\nColumns: 0\n#\n", line(&self.name));
+        for t in &self.threads {
+            let Rgb(r, g, b) = t.color;
+            let text = format!("{} {}", t.name, t.code.as_deref().unwrap_or(""));
+            out.push_str(format!("{r} {g} {b}\t{}", line(&text)).trim_end());
+            out.push('\n');
+        }
+        out
     }
 
     /// The index of the thread with the nearest color (CIE76).
@@ -450,6 +559,42 @@ mod tests {
         assert!(ThreadChart::parse_gpl("Palette\n1 2 3 x\n", "f").is_err());
         assert!(ThreadChart::parse_gpl("GIMP Palette\n1 2 x y\n", "f").is_err());
         assert!(ThreadChart::parse_gpl("GIMP Palette\nName: empty\n", "f").is_err());
+    }
+
+    #[test]
+    fn a_chart_goes_to_a_file_and_back() {
+        let t = |code: &str, name: &str, brand: Option<&str>| ChartThread {
+            code: Some(code.to_string()).filter(|c| !c.is_empty()),
+            name: name.into(),
+            color: Rgb(1, 2, 3),
+            brand: brand.map(str::to_string),
+        };
+        let c = ThreadChart {
+            name: "Shop, \"best\"".into(),
+            threads: vec![
+                t("10,1", "Red, \"dark\"", Some("A, B")),
+                t("", "赤", None),
+                t("7", "", Some("X")),
+            ],
+            kind: Some((ThreadKind::Wool, String::new())),
+            weight: Some((60, String::new())),
+        };
+        assert_eq!(ThreadChart::parse_csv(&c.to_csv(), "file").unwrap(), c);
+        // A palette has no brand, kind and weight.
+        let g = ThreadChart::parse_gpl(&c.to_gpl(), "file").unwrap();
+        assert_eq!((g.name.as_str(), g.threads.len()), (c.name.as_str(), 3));
+        assert_eq!(g.threads[1].name, "赤");
+        // Every chart of the program comes back.
+        for c in ThreadChart::builtin() {
+            let back = ThreadChart::parse_csv(&c.to_csv(), "file").unwrap();
+            assert_eq!((&back.name, &back.threads), (&c.name, &c.threads));
+        }
+        // Strange lines do not stop the program.
+        for l in ["\"", "\"a", "\"a\"x,b", ",,", "\"\"\"\",n,#010203"] {
+            let _ = ThreadChart::parse_csv(l, "x");
+        }
+        let one = ThreadChart::parse_csv("5\", needle \"x\",#010203", "x");
+        assert_eq!(one.unwrap().threads[0].name, "needle \"x");
     }
 
     #[test]

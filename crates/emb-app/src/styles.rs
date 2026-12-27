@@ -757,6 +757,15 @@ fn fabric_window(ctx: &egui::Context, st: &mut AppState) {
                     ui.label(t);
                     ui.end_row();
                 }
+                if let Some(id) = &dlg.choice {
+                    ui.weak(tr("Bobbin thread on the back"));
+                    let mut s = st.settings.clone();
+                    let machine = st.doc.design().machine.as_deref();
+                    let usual = s.bobbin_shares.of(None, machine);
+                    crate::setup::bobbin_share_ui(ui, &mut s.bobbin_shares.fabrics, id, usual);
+                    st.set_settings(s);
+                    ui.end_row();
+                }
             });
         ui.add_space(4.0);
         ui.checkbox(

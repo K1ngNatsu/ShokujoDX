@@ -602,6 +602,13 @@ fn chart_section(ui: &mut egui::Ui, st: &mut AppState) {
         {
             st.import_chart_dialog();
         }
+        if ui
+            .button(tr("Edit…"))
+            .on_hover_text(tr("Make and change your own thread charts, and write them to files."))
+            .clicked()
+        {
+            st.open_thread_charts();
+        }
     });
     let mut only = st.stock_only();
     let has_stock = st.charts.iter().any(|c| c.name == emb_model::stock::STOCK_CHART);

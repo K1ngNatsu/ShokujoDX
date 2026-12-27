@@ -331,6 +331,8 @@ pub struct Catalogs<'a> {
     /// The thread stock and the default spool length, for the threads to
     /// buy on the worksheet (ADR 0066).
     pub stock: &'a emb_model::stock::ThreadStock,
+    /// The parts of the bobbin thread (ADR 0278).
+    pub bobbin: &'a emb_model::thread_use::BobbinShares,
     pub spool_m: f64,
     /// The report settings and the logo (ADR 0271).
     pub report: &'a emb_render::report::ReportSettings,
@@ -338,6 +340,15 @@ pub struct Catalogs<'a> {
 }
 
 impl Catalogs<'_> {
+    /// The fabric and the part of the bobbin thread of `design`, for the
+    /// thread that it uses.
+    pub fn sewing(&self, design: &Design) -> emb_model::thread_use::Sewing {
+        emb_model::thread_use::Sewing {
+            thickness_mm: self.fabrics.of(design).thickness_mm,
+            bobbin_share: self.bobbin.of(design.fabric.as_deref(), design.machine.as_deref()),
+        }
+    }
+
     /// The report settings with the logo.
     pub fn report(&self) -> emb_render::report::Report {
         crate::report_window::report(self.report, self.logo)
@@ -383,6 +394,7 @@ pub struct OwnedCatalogs {
     pub price_lists: Vec<emb_model::quote::PriceList>,
     pub currency: String,
     pub stock: emb_model::stock::ThreadStock,
+    pub bobbin: emb_model::thread_use::BobbinShares,
     pub spool_m: f64,
     pub report: emb_render::report::ReportSettings,
     pub logo: crate::report_window::Logo,
@@ -400,6 +412,7 @@ impl OwnedCatalogs {
             price_lists: &self.price_lists,
             currency: &self.currency,
             stock: &self.stock,
+            bobbin: &self.bobbin,
             spool_m: self.spool_m,
             report: &self.report,
             logo: &self.logo,
@@ -496,6 +509,7 @@ impl AppState {
             price_lists: self.settings.price_lists.clone(),
             currency: self.settings.thread_prices.currency.clone(),
             stock: self.settings.thread_stock.clone(),
+            bobbin: self.settings.bobbin_shares.clone(),
             spool_m: self.settings.thread_prices.spool_m,
             report: self.settings.report.clone(),
             logo: self.report_logo.clone(),
@@ -513,6 +527,7 @@ impl AppState {
             price_lists: &self.settings.price_lists,
             currency: &self.settings.thread_prices.currency,
             stock: &self.settings.thread_stock,
+            bobbin: &self.settings.bobbin_shares,
             spool_m: self.settings.thread_prices.spool_m,
             report: &self.settings.report,
             logo: &self.report_logo,
@@ -548,8 +563,8 @@ pub fn sheet_data(design: &Design, stitches: &StitchDesign, c: Catalogs, files: 
     d.colorway = (design.colorways.len() > 1)
         .then(|| design.colorway_name().map(str::to_string))
         .flatten();
+    d.set_thread_use(stitches, c.sewing(design));
     if let Some(f) = design.fabric.as_deref().and_then(|id| fabrics.get(id)) {
-        d.set_thread_use(stitches, f.thickness_mm);
         d.fabric = Some(f.name.clone());
         d.backing = Some(f.backing.clone());
         d.topping = f.topping_for(design).map(str::to_string);
@@ -563,8 +578,7 @@ pub fn sheet_data(design: &Design, stitches: &StitchDesign, c: Catalogs, files: 
     d.price = c.order_price(design, stitches);
     if !c.stock.is_empty() {
         let quantity = design.order.as_ref().map_or(1, |o| o.total_quantity());
-        let thickness = fabrics.of(design).thickness_mm;
-        d.to_buy = emb_model::stock::threads_to_buy(c.stock, stitches, thickness, quantity, c.spool_m)
+        d.to_buy = emb_model::stock::threads_to_buy(c.stock, stitches, c.sewing(design), quantity, c.spool_m)
             .iter()
             .map(|b| {
                 crate::i18n::fill(
@@ -1279,9 +1293,8 @@ fn profile_ui(ui: &mut egui::Ui, st: &mut AppState, name: &str) {
                 .max_height(height)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
-                    details_ui(ui, &mut p, default);
-                    let text = sample(&p);
-                    crate::output_names::names_ui(ui, &mut p, &text);
+                    let name = sample(&p);
+                    details_ui(ui, &mut p, default, &name);
                 });
         });
     st.set_settings(crate::workspace::Settings {
@@ -1291,8 +1304,8 @@ fn profile_ui(ui: &mut egui::Ui, st: &mut AppState, name: &str) {
 }
 
 /// The files one by one, under Details. `default`: the formats of the
-/// machine.
-fn details_ui(ui: &mut egui::Ui, p: &mut OutputProfile, default: Vec<String>) {
+/// machine; `name`: the name of a file with these settings.
+fn details_ui(ui: &mut egui::Ui, p: &mut OutputProfile, default: Vec<String>, name: &str) {
     ui.label(tr("Machine files"));
     ui.horizontal_wrapped(|ui| {
         for ext in emb_formats::WRITE_EXTENSIONS {
@@ -1386,6 +1399,7 @@ fn details_ui(ui: &mut egui::Ui, p: &mut OutputProfile, default: Vec<String>) {
         .on_hover_text(tr(
             "For a design with an order number (Output > Order Details), for example \"A-1042 rose.dst\".",
         ));
+    crate::output_names::names_ui(ui, p, name);
     ui.checkbox(&mut p.color_files, tr("Thread color files (INF, EDR, COL)"))
         .on_hover_text(tr(
             "The thread colors next to the machine files, for DST and the other formats with no colors.",

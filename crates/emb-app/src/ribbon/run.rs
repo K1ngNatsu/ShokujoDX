@@ -764,6 +764,8 @@ impl AppState {
             Cmd::Quote => self.show_quote = true,
             Cmd::OrderDetails => self.show_order = true,
             Cmd::ThreadStock => self.show_stock = true,
+            Cmd::ThreadCharts => self.open_thread_charts(),
+            Cmd::CompareMachines => self.show_compare = !self.show_compare,
             Cmd::Scripts => self.show_scripts = true,
             Cmd::Fonts => self.fonts_window.open = true,
             Cmd::LetteringOnLine => self.lettering_on_line(),

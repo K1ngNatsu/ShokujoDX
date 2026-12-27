@@ -117,6 +117,11 @@ der Stücke den Auftrag schneller.
 Die Designinfo zeigt den Preis jedes Stücks und die Laufzeit der Menge im
 Fenster Angebot.
 
+**Ausgabe > Maschinen vergleichen** zeigt die Zeit eines Stücks und des
+Auftrags auf jeder Ihrer Maschinen, die schnellste zuerst: die Maschinen
+oben in der Liste Maschine und jede Maschine mit eigenen Zeiten. Eine
+Maschine ohne Rahmen, der groß genug ist, steht am Ende.
+
 ## Angebotsblatt
 
 **Angebotsblatt speichern** schreibt eine PDF-Seite mit dem Designbild,

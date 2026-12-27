@@ -448,8 +448,8 @@ impl SheetData {
 
     /// The thread use of the stitches `s` on a fabric `thickness_mm` thick
     /// (the caller knows the fabric of the design).
-    pub fn set_thread_use(&mut self, s: &emb_model::StitchDesign, thickness_mm: f64) {
-        let u = emb_model::thread_use::thread_use(s, thickness_mm);
+    pub fn set_thread_use(&mut self, s: &emb_model::StitchDesign, sewing: impl Into<emb_model::thread_use::Sewing>) {
+        let u = emb_model::thread_use::thread_use(s, sewing);
         for (c, t) in self.colors.iter_mut().zip(&u.colors) {
             c.thread_mm = t.top_mm;
         }

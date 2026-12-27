@@ -841,6 +841,8 @@ pub struct Settings {
     pub thread_height_limit_mm: f64,
     /// The prices of the thread, for the cost in Design info.
     pub thread_prices: emb_model::thread_use::ThreadPrices,
+    /// The part of the bobbin thread, by fabric and by machine (ADR 0278).
+    pub bobbin_shares: emb_model::thread_use::BobbinShares,
     /// The price lists of the Quote window (ADR 0064).
     pub price_lists: Vec<emb_model::quote::PriceList>,
     /// The company, the logo and the sections of the sheets (ADR 0271).
@@ -927,6 +929,7 @@ impl Default for Settings {
             show_through_limit: emb_render::check::DEFAULT_SHOW_LIMIT,
             thread_height_limit_mm: emb_render::check::DEFAULT_HEIGHT_MM,
             thread_prices: Default::default(),
+            bobbin_shares: Default::default(),
             price_lists: vec![Default::default()],
             report: Default::default(),
             thread_stock: Default::default(),
@@ -1452,6 +1455,7 @@ impl AppState {
             if s.sew_times != self.settings.sew_times
                 || s.density_limit != self.settings.density_limit
                 || s.thread_prices != self.settings.thread_prices
+                || s.bobbin_shares != self.settings.bobbin_shares
                 || s.needles != self.settings.needles
                 || s.thread_stock != self.settings.thread_stock
             {

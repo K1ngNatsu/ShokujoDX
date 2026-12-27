@@ -42,7 +42,7 @@ impl Section {
     pub fn label(self) -> &'static str {
         match self {
             Section::Status => "Status",
-            Section::Order => "Order",
+            Section::Order => "Order Details",
             Section::Price => "Price",
             Section::Hooping => "Hooping",
             Section::Files => "Files",
@@ -51,6 +51,16 @@ impl Section {
             Section::Notes => "Notes",
         }
     }
+}
+
+fn known_sections<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Section>, D::Error> {
+    let names = Vec::<String>::deserialize(d)?;
+    let known = |n: &String| {
+        use serde::de::IntoDeserializer;
+        let n: serde::de::value::StrDeserializer<'_, serde::de::value::Error> = n.as_str().into_deserializer();
+        Section::deserialize(n).ok()
+    };
+    Ok(names.iter().filter_map(known).collect())
 }
 
 /// The settings for all the sheets. The start values print the sheets with
@@ -65,7 +75,9 @@ pub struct ReportSettings {
     pub logo: String,
     /// The terms over the lines to sign on the approval sheet and the quote.
     pub terms: String,
-    /// The sections that do not print.
+    /// The sections that do not print. A section of a later version is left
+    /// out, so the other settings stay.
+    #[serde(deserialize_with = "known_sections")]
     pub hidden: Vec<Section>,
     /// The worksheet and the approval sheet end with the colorway sheet, if
     /// the design has more than one colorway.
