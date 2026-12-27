@@ -431,7 +431,8 @@ impl AppState {
             Some(_) => Vec::new(),
             None => {
                 let views = self.file_views().unwrap_or_default();
-                views.iter().flat_map(|v| v.out.warnings.clone()).collect()
+                let notes = crate::export::format_notes(self.doc.design(), [self.send_format()]);
+                views.iter().flat_map(|v| v.out.warnings.clone()).chain(notes).collect()
             }
         };
         let ext = self.send_format();

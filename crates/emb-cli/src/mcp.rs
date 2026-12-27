@@ -838,7 +838,7 @@ static TOOLS: [Tool; 29] = [
     Tool {
         name: "set_functions",
         title: "Functions at stitches",
-        about: "Sets all the machine functions at stitches of one object (an empty list takes them away). Each one is {\"at\": [x, y], \"kind\": \"stop\", \"note\": \"Put on the foam\"}, {\"at\": [x, y], \"kind\": \"trim\"} or {\"at\": [x, y], \"kind\": \"color\", \"color\": \"#rrggbb\"}. It sews at the stitch of the object that is nearest to the point, also after a change of the object; with \"under\": true at a stitch of its underlay. After a color, the object goes on with that thread to its end. list_objects shows them as functions_at_stitches.",
+        about: "Sets all the machine functions at stitches of one object (an empty list takes them away). Each one is {\"at\": [x, y], \"kind\": \"stop\", \"note\": \"Put on the foam\"}, {\"at\": [x, y], \"kind\": \"trim\"} or {\"at\": [x, y], \"kind\": \"color\", \"color\": \"#rrggbb\"}; also the kinds empty_stitches and empty_jumps with \"count\" (1 to 50), and needle_out and needle_in (between them the frame moves along the object with no stitches). It sews at the stitch of the object that is nearest to the point, also after a change of the object; with \"under\": true at a stitch of its underlay. After a color, the object goes on with that thread to its end. list_objects shows them as functions_at_stitches.",
         params: &[
             p("id", Kind::Number, true, "The object."),
             p("functions", Kind::Objects, true, "The functions."),
@@ -1837,9 +1837,11 @@ fn export(s: &mut Session, a: &Args) -> Result<Out, String> {
     if !files.contains(&proj.display().to_string()) {
         files.insert(0, proj.display().to_string());
     }
+    let exts: std::collections::BTreeSet<&str> = files.iter().filter_map(|f| Some(f.rsplit_once('.')?.1)).collect();
     let warnings: Vec<String> = crate::hooping_files(s.design(), None)?
         .into_iter()
         .flat_map(|h| h.warnings)
+        .chain(exts.into_iter().flat_map(|e| emb_formats::design_notes(e, s.design())))
         .collect();
     s.doc.mark_saved();
     s.note_file(&proj);

@@ -88,6 +88,9 @@ One object:
   ]);
   ```
 
+  Other kinds are `"empty_stitches"` and `"empty_jumps"` with a `count`, and
+  `"needle_out"` and `"needle_in"`.
+
 - `sew_index(id)`, `move_to(id, index)`: the place in the sew order (0
   is the first).
 - `remove(id)`.

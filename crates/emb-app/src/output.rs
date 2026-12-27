@@ -490,7 +490,7 @@ pub fn batch_files(
                     |n| make_files(&d, &plan, c, profile, folder, n, Project::Write),
                 )
                 .map_err(crate::output_files::NotPut::text)?;
-            Ok((files, hooping_notes(&d, c.hoops)))
+            Ok((files, job_notes(&d, &c, profile)))
         });
         let line = match result {
             Ok((files, notes)) => {
@@ -605,7 +605,7 @@ pub fn sheet_data(design: &Design, stitches: &StitchDesign, c: Catalogs, files: 
 }
 
 /// The machine formats to write: the profile's, or the machine default.
-fn formats(profile: &OutputProfile, design: &Design, machines: &MachineCatalog) -> Vec<String> {
+pub fn formats(profile: &OutputProfile, design: &Design, machines: &MachineCatalog) -> Vec<String> {
     let mut f: Vec<String> = profile
         .formats
         .iter()
@@ -636,10 +636,17 @@ pub enum Project<'a> {
     Leave,
 }
 
-/// The warnings of the hoopings of `design`, for the list of a job.
-fn hooping_notes(design: &Design, hoops: &HoopCatalog) -> Vec<String> {
-    let outs = design.hoopings_of(hoops).unwrap_or_default();
-    outs.into_iter().flat_map(|h| h.warnings).collect()
+/// The warnings of the hoopings of `design`, and what its files do not have
+/// of it, for the list of a job.
+fn job_notes(design: &Design, c: &Catalogs, profile: &OutputProfile) -> Vec<String> {
+    let outs = design.hoopings_of(c.hoops).unwrap_or_default();
+    outs.into_iter()
+        .flat_map(|h| h.warnings)
+        .chain(crate::export::format_notes(
+            design,
+            formats(profile, design, c.machines),
+        ))
+        .collect()
 }
 
 /// The names of the files that [`make_files`] makes with the name `name`,
@@ -1051,7 +1058,7 @@ impl AppState {
             Ok(crate::jobs::JobOutput {
                 message: crate::i18n::fill("Output: {} files in {}", &[&files.len(), &f.display()]),
                 files,
-                lines: hooping_notes(&made.0, c.hoops),
+                lines: job_notes(&made.0, &c, &profile),
                 ..Default::default()
             })
         });
@@ -1215,7 +1222,7 @@ impl AppState {
             Ok(crate::jobs::JobOutput {
                 message: crate::i18n::fill("Output: {} files in {}", &[&files.len(), &f.display()]),
                 files,
-                lines: hooping_notes(&design, &catalogs.hoops),
+                lines: job_notes(&design, &c, &profile),
                 not_written: Some(p),
                 ..Default::default()
             })
@@ -1672,6 +1679,10 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
             }
             for e in &report.errors {
                 ui.colored_label(Color32::from_rgb(220, 60, 50), format!("⛔ {}", e.text));
+            }
+            let exts = formats(&st.settings.output, st.doc.design(), &st.machines);
+            for text in crate::export::format_notes(st.doc.design(), exts) {
+                ui.colored_label(Color32::from_rgb(230, 150, 20), format!("⚠ {text}"));
             }
             let proj = dlg
                 .folder

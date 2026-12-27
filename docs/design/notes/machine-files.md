@@ -12,6 +12,7 @@ This file has the notes of one area of the project. The machine file formats, th
 
 - Machine files go through `emb_formats::write_machine_with` with the machine profile (`AppState::machine_for_files` adds the user's trim settings) and the needle plan (`output::Catalogs::needle_plan`).
 - The needle plan of a file with stitches only (`emb-cli convert`, the library, a stitch file that is sent) comes from its own color blocks (`emb_model::needles::needles_of_file`, `NeedlePlan::of_blocks`), so a TBF or a U01 file has the needles of the file that was read. Each writer of a user file uses `emb_geom::file::write` (ADR 0250).
+- Empty jumps and needle out (ADR 0282): `emb_formats::design_notes` gives the lines for what a format does not keep of a design; each place that writes machine files shows them (`export::format_notes` in the app). A new format says in `EMPTY_JUMPS` if it keeps a jump with no move.
 
 ## Check and fix
 

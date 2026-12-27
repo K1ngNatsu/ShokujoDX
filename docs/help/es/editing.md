@@ -199,6 +199,16 @@ cursor de puntada**:
 - **Cambiar el color aquí**: el objeto sigue con otro hilo hasta su final o
   hasta su siguiente cambio de color. El objeto siguiente tiene otra vez su
   propio hilo.
+- **Puntadas vacías**: la aguja entra más veces en el mismo agujero, por
+  ejemplo para sujetar el hilo. El número está en las propiedades del objeto.
+- **Saltos vacíos**: saltos sin movimiento. Son una orden para algunas
+  máquinas industriales; muchas máquinas cortan el hilo con varios seguidos, a
+  menudo con 3.
+- **Aguja fuera** y **Aguja dentro**: entre las dos, el bastidor se mueve por
+  el objeto sin puntadas. Con **Aguja fuera** en la primera puntada y sin
+  **Aguja dentro**, todo el objeto es un camino para el bastidor, y la máquina
+  corta el hilo antes. En medio de un objeto no se corta el hilo: añada
+  **Cortar aquí** para eso.
 - **Quitar las funciones de aquí** las quita.
 
 Propiedades del objeto > **Funciones de máquina** muestra las funciones del

@@ -697,7 +697,10 @@ pub fn convert(input: &Input, output: &Path, machine: Option<&str>) -> Result<(V
             }
             Vec::new()
         }
-        Input::Design(d) => hooping_files(d, machine)?,
+        Input::Design(d) => {
+            notes.extend(emb_formats::design_notes(&ext, d));
+            hooping_files(d, machine)?
+        }
         Input::Stitches(..) => Vec::new(),
     };
     if hoopings.is_empty() {
@@ -772,6 +775,11 @@ pub fn output(
     // A design of rhinestones only has no machine file.
     let needles = profile.and_then(|m| emb_model::needles::plan_for(&design, &p.stitches, m, None));
     let hoopings = hooping_files(&design, None)?;
+    for ext in &formats {
+        for w in emb_formats::design_notes(ext, &design) {
+            eprintln!("{name}: note: {w}");
+        }
+    }
     for h in &hoopings {
         for w in &h.warnings {
             eprintln!("{name}: warning: {w}");

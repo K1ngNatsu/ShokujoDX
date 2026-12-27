@@ -72,7 +72,8 @@ fn hoop_edge(out: &mut Vec<u8>, x: i32, y: i32) {
 
 /// Writes a JEF file. `date` is `YYYYMMDDhhmmss` (14 digits).
 pub fn write(design: &StitchDesign, date: &str) -> Vec<u8> {
-    let recs = encode(design, MAX_DELTA, true);
+    let mut recs = encode(design, MAX_DELTA, true);
+    crate::common::drop_empty_jumps(&mut recs);
 
     // `fix_color_count`: one thread for each color block that has stitches.
     let mut blocks = 0;

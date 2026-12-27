@@ -116,6 +116,14 @@ pub struct Report {
     pub warnings: Vec<Issue>,
 }
 
+/// What files of the formats `exts` do not have of the design `d`: its
+/// functions at stitches (ADR 0282).
+pub fn format_notes<S: AsRef<str>>(d: &emb_model::Design, exts: impl IntoIterator<Item = S>) -> Vec<String> {
+    exts.into_iter()
+        .flat_map(|e| emb_formats::design_notes(e.as_ref(), d))
+        .collect()
+}
+
 impl AppState {
     pub fn open_export(&mut self) {
         // The machine's default format, if it can be written; else DST.
@@ -366,13 +374,19 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
     if !st.has_part(dlg.part) {
         dlg.part = Part::All;
     }
-    let report = match dlg.part {
-        Part::All => st.export_report(),
+    let (mut report, notes) = match dlg.part {
+        Part::All => (st.export_report(), format_notes(st.doc.design(), [dlg.format.ext()])),
         part => {
             let made = st.design_part(part);
-            st.report_of(&made.0, &made.1)
+            (
+                st.report_of(&made.0, &made.1),
+                format_notes(&made.0, [dlg.format.ext()]),
+            )
         }
     };
+    report
+        .warnings
+        .extend(notes.into_iter().map(|text| Issue { text, at: None }));
     let mut close = false;
     let mut export = false;
     let mut show_at: Option<Point> = None;

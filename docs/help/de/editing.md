@@ -202,6 +202,16 @@ Bereich **Stiche > Am Stichcursor** auf:
 - **Farbe hier wechseln**: Das Objekt geht mit einem anderen Faden weiter,
   bis zu seinem Ende oder zu seinem nächsten Farbwechsel. Das nächste Objekt
   hat wieder seinen eigenen Faden.
+- **Leere Stiche**: Die Nadel sticht mehrmals in dasselbe Loch, zum Beispiel
+  um den Faden zu halten. Die Anzahl steht in den Objekteigenschaften.
+- **Leere Sprünge**: Sprünge ohne Bewegung. Sie sind ein Befehl für manche
+  Industriemaschinen; viele Maschinen schneiden bei mehreren hintereinander
+  den Faden, oft bei 3.
+- **Nadel aus** und **Nadel ein**: Dazwischen bewegt sich der Rahmen ohne
+  Stiche am Objekt entlang. Mit **Nadel aus** am ersten Stich und ohne
+  **Nadel ein** ist das ganze Objekt ein Weg für den Rahmen, und die Maschine
+  schneidet vorher den Faden. Mitten in einem Objekt wird der Faden nicht
+  geschnitten: Fügen Sie dafür **Faden hier schneiden** hinzu.
 - **Funktionen hier entfernen** nimmt sie weg.
 
 Objekteigenschaften > **Maschinenfunktionen** zeigt die Funktionen des

@@ -177,6 +177,15 @@ stitch, then click in the panel **Stitches > At the Stitch Cursor**:
   place.
 - **Change Color Here**: the object goes on with another thread, up to its
   end or to its next color change. The next object has its own thread again.
+- **Empty Stitches**: the needle goes more times in the same hole, for
+  example to hold the thread. Object Properties has the number.
+- **Empty Jumps**: jumps with no move. They are a command for some industrial
+  machines; many machines trim at a row of them, often at 3.
+- **Needle Out** and **Needle In**: between them the frame moves along the
+  object with no stitches. With **Needle Out** on the first stitch and no
+  **Needle In**, the full object is a path for the frame, and the machine
+  trims before it. In the middle of an object the thread is not cut: add
+  **Trim Here** for that.
 - **Remove Functions Here** takes them away.
 
 Object Properties > **Machine Functions** lists the functions of the

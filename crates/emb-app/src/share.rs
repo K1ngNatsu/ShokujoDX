@@ -450,6 +450,12 @@ impl AppState {
         } else {
             crate::i18n::fill("Wrote {}. Attach it to an email.", &[&path.display()])
         };
+        let exts = files.iter().filter_map(|(n, _)| Some(n.rsplit_once('.')?.1));
+        // One time for all the hoopings.
+        let exts: std::collections::BTreeSet<&str> = exts.collect();
+        for text in crate::export::format_notes(self.doc.design(), exts) {
+            self.message = format!("{} {text}", self.message);
+        }
     }
 }
 

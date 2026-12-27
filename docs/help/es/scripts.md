@@ -91,6 +91,9 @@ Un objeto:
   ]);
   ```
 
+  Otros tipos son `"empty_stitches"` y `"empty_jumps"` con `count`, y
+  `"needle_out"` y `"needle_in"`.
+
 - `sew_index(id)`, `move_to(id, index)`: el lugar en el orden de bordado
   (0 es el primero).
 - `remove(id)`.

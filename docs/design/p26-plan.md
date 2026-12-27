@@ -55,3 +55,8 @@ Object Properties, marks on the canvas, and the texts in the Stitch List, the
 player and the Sequence. Scripts and agents have them too. 600 random designs
 with no function (2.8 million records) give the same plans, the same bytes in
 nine machine formats and the same project files as before the phase.
+
+Milestone 2 is done in software (2026-12-27): empty stitches, empty jumps and
+needle out. DST, TAP, EXP, XXX and U01 files have all of them; the export says
+what another format leaves out. Open: the run on the owner's Tajima, with the
+seven files of `tools/make-sewout-kit-p26.py`.

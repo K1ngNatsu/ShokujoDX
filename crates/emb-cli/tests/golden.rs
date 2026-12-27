@@ -720,6 +720,23 @@ fn stitch_control() {
     golden("stitch-control");
 }
 
+/// P26: functions at stitches of objects. (Not `golden`: a VP3 file has no
+/// empty jumps and no way with the needle out.)
+#[test]
+fn stitch_functions() {
+    let design = corpus::build("stitch-functions").unwrap();
+    assert_eq!(emb_formats::design_notes("vp3", &design).len(), 2);
+    assert!(emb_formats::design_notes("dst", &design).is_empty());
+    let (s, warnings) = stitches(&Input::Design(Box::new(design)), None).unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+    for ext in ["dst", "u01", "exp"] {
+        let bytes = emb_formats::write_machine(ext, &s, "t", "20260101000000").unwrap();
+        let back = emb_formats::read_machine(ext, &bytes).unwrap();
+        assert_eq!(back.stitch_count(), s.stitch_count(), "{ext}");
+    }
+    insta::assert_snapshot!("stitch-functions", summary(&s));
+}
+
 #[test]
 fn tartan_fill() {
     golden("tartan-fill");

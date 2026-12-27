@@ -186,8 +186,10 @@ fn gap_jumps(out: &mut Vec<(Low, i32, i32)>, from: (i32, i32), to: (i32, i32)) {
 fn encode(design: &StitchDesign) -> Vec<(Low, i32, i32)> {
     let mut out: Vec<(Low, i32, i32)> = Vec::with_capacity(design.records.len() + 16);
     let mut cur = (0, 0);
+    let mut before = None;
     for r in &design.records {
         let p = to_units(r.pos);
+        let empty = crate::common::is_empty_jump(before.replace(r), r);
         match r.kind {
             StitchKind::Stitch => {
                 gap_jumps(&mut out, cur, p);
@@ -195,7 +197,7 @@ fn encode(design: &StitchDesign) -> Vec<(Low, i32, i32)> {
                 cur = p;
             }
             StitchKind::Jump => {
-                if p != cur {
+                if p != cur || empty {
                     gap_jumps(&mut out, cur, p);
                     out.push((Low::Jump, p.0, p.1));
                     cur = p;

@@ -280,6 +280,8 @@ pub fn build_plan_until(
     // The thread of the last block that sewed.
     let mut last_block: Option<ThreadId> = None;
     let mut prev: Option<ObjectId> = None;
+    // The object of the last function between two runs.
+    let mut out_of: Option<ObjectId> = None;
 
     for (thread_id, ids) in blocks {
         // The runs of this block, routed in sew order.
@@ -307,11 +309,20 @@ pub fn build_plan_until(
                 Step::Run(r) => r,
                 Step::Act { object, index } => {
                     b.now = *object;
+                    if prev != Some(*object) && out_of != Some(*object) {
+                        b.out = false;
+                    }
+                    out_of = Some(*object);
                     b.act(*index, false);
                     continue;
                 }
             };
             b.change_thread(r.thread);
+            // An object starts with the needle in, if it does not say so
+            // before its first stitch.
+            if prev != Some(r.id) && out_of != Some(r.id) {
+                b.out = false;
+            }
             // Puff: a stop to put the foam on before the first of the puff
             // objects that sew one after the other (ADR 0050).
             if r.first {
@@ -351,10 +362,12 @@ pub fn build_plan_until(
             let end = b.recs.len();
             // Not the jumps between the stitches of a wide satin.
             let run = b.run_at.clamp(before, end);
+            // A run with the needle out is its moves.
+            let moves = b.recs[run..end].iter().all(|r| r.kind != StitchKind::Stitch);
             let start = b.recs[run..end]
                 .iter()
                 .position(|r| !matches!(r.kind, StitchKind::Jump | StitchKind::Slow | StitchKind::Fast))
-                .map_or(end, |i| run + i);
+                .map_or(if moves && b.lifted { run } else { end }, |i| run + i);
             let (first, last) = (r.points[0], r.points[r.points.len() - 1]);
             match b.spans.last_mut() {
                 Some(s) if s.object == r.id => {
@@ -383,6 +396,7 @@ pub fn build_plan_until(
         }
     }
     b.finish_block();
+    b.out = false;
     // Auto end: after the last trim, the needle goes to the end point.
     if let Some(p) = anchor(design.start_end.end)
         && b.recs.iter().any(|r| r.kind == StitchKind::Stitch)
@@ -626,14 +640,24 @@ fn place_functions(
         let Some((i, k)) = points.nearest(at, f.place.along, Some(f.place.under)) else {
             continue;
         };
+        // Empty stitches and jumps are at the needle point itself.
+        if f.kind.count().is_some() {
+            inside[i].push((k, index));
+            continue;
+        }
         // At the start of a run the function comes before the run, and at
         // its end before the next one: no needle point alone between two
         // trims.
         if k == 0 {
             between.push((i, index));
         } else if k + 1 == runs[i].points.len() {
-            // No stitch of the object sews after a color change at its end.
-            if i + 1 < runs.len() || f.thread().is_none() {
+            // No stitch of the object sews after a color change at its end,
+            // or with the needle out.
+            let rest = matches!(
+                f.kind,
+                FunctionKind::Color { .. } | FunctionKind::NeedleOut | FunctionKind::NeedleIn
+            );
+            if i + 1 < runs.len() || !rest {
                 between.push((i + 1, index));
             }
         } else {
@@ -849,6 +873,12 @@ struct Builder<'a> {
     /// The first record of the run that sews now: after the lock stitches
     /// and the trim of the run before it.
     run_at: usize,
+    /// The needle is out: the stitches are moves (`FunctionKind::NeedleOut`).
+    out: bool,
+    /// The needle moved with no penetration since the last one.
+    lifted: bool,
+    /// A function at a stitch made the last trim.
+    own_trim: bool,
 }
 
 impl<'a> Builder<'a> {
@@ -879,13 +909,16 @@ impl<'a> Builder<'a> {
             cover: None,
             place: 0,
             travel: Vec::new(),
+            out: false,
+            lifted: false,
+            own_trim: false,
         }
     }
 
     /// The records from `from` to the end are travel stitches.
     fn mark_travel(&mut self, from: usize) {
         let to = self.recs.len();
-        if to <= from {
+        if to <= from || self.lifted {
             return;
         }
         match self.travel.last_mut() {
@@ -902,12 +935,28 @@ impl<'a> Builder<'a> {
         if p != self.needle {
             self.push(StitchKind::Jump, p);
             self.needle = p;
+            self.own_trim = false;
+        }
+    }
+
+    /// Before the first stitch after a trim of a function at a stitch: if it
+    /// is where the needle is, a jump with no move. Some files (PES,
+    /// PEC) have a trim only in the jump after it.
+    fn start_at(&mut self, first: Point) {
+        if std::mem::take(&mut self.own_trim) && first == self.needle {
+            self.push(StitchKind::Jump, first);
         }
     }
 
     /// A needle penetration at `p`. `force` keeps it even if it is shorter
     /// than the minimum (lock stitches, travel stitches, the first stitch).
     fn stitch(&mut self, p: Point, force: bool) {
+        // The needle is out: the frame moves.
+        if self.out {
+            self.lifted = true;
+            self.jump(p);
+            return;
+        }
         let d = self.needle.distance(p);
         let first_after_jump = !matches!(self.recs.last(), Some(r) if r.kind == StitchKind::Stitch);
         if d < 1e-9 && !first_after_jump {
@@ -939,6 +988,7 @@ impl<'a> Builder<'a> {
         self.push(StitchKind::Stitch, p);
         self.prev = Some(self.needle);
         self.needle = p;
+        self.lifted = false;
     }
 
     /// The shortest lock stitch: the shortest stitch of the machine (a
@@ -970,7 +1020,8 @@ impl<'a> Builder<'a> {
     }
 
     fn tie_off(&mut self) {
-        if !self.tie_off_enabled {
+        // Lock stitches hold where the needle was in the fabric last.
+        if !self.tie_off_enabled || self.lifted {
             return;
         }
         if let Some(prev) = self.prev {
@@ -990,7 +1041,9 @@ impl<'a> Builder<'a> {
             // The lock stitches belong to the object that ends: its speed.
             let want = std::mem::replace(&mut self.want_slow, self.slow);
             let ties = self.ties;
+            let out = std::mem::take(&mut self.out);
             self.lock(toward, &ties);
+            self.out = out;
             self.want_slow = want;
         }
     }
@@ -1082,6 +1135,49 @@ impl<'a> Builder<'a> {
         };
         let before = self.recs.len();
         let made = match &f.kind {
+            FunctionKind::EmptyStitches { .. } | FunctionKind::EmptyJumps { .. } => {
+                let kind = match f.kind {
+                    // With the needle out there is no penetration.
+                    FunctionKind::EmptyStitches { .. } if !self.out => StitchKind::Stitch,
+                    FunctionKind::EmptyStitches { .. } => return,
+                    _ => StitchKind::Jump,
+                };
+                for _ in 0..f.kind.count().unwrap_or(0) {
+                    self.push(kind, self.needle);
+                }
+                self.functions.push(PlanFunction {
+                    record: before,
+                    object,
+                    index,
+                });
+                return;
+            }
+            FunctionKind::NeedleOut | FunctionKind::NeedleIn => {
+                let out = matches!(f.kind, FunctionKind::NeedleOut);
+                if out == self.out {
+                    return;
+                }
+                // A full object with the needle out starts after a trim, as
+                // the frame would pull the thread along its way.
+                if out && !inside && self.spans.last().is_none_or(|s| s.object != object) && self.sewing {
+                    let mode = self.spans.last().and_then(|s| self.design.object(s.object));
+                    let mode = mode.map_or(TrimMode::Auto, |o| o.functions.trim);
+                    if matches!(mode, TrimMode::Auto | TrimMode::Always | TrimMode::Hidden) {
+                        self.finish_block();
+                    }
+                }
+                self.out = out;
+                if !out && inside && self.sewing {
+                    self.stitch(self.needle, true);
+                }
+                // The record where the needle is out or in again.
+                self.functions.push(PlanFunction {
+                    record: self.recs.len() - usize::from(!out && self.sewing && !self.recs.is_empty()),
+                    object,
+                    index,
+                });
+                return;
+            }
             FunctionKind::Stop { .. } => {
                 self.pending_stop = Some(Pending {
                     object,
@@ -1094,10 +1190,12 @@ impl<'a> Builder<'a> {
                 return;
             }
             FunctionKind::Trim => {
+                self.own_trim = self.sewing;
                 self.finish_block();
                 StitchKind::Trim
             }
             FunctionKind::Color { thread } => {
+                self.own_trim = false;
                 self.change_thread(*thread);
                 StitchKind::ColorChange
             }
@@ -1225,21 +1323,32 @@ impl<'a> Builder<'a> {
         if !self.sewing {
             self.stop_here();
             self.run_at = self.recs.len();
-            self.jump(first);
-            self.stitch(first, true);
-            tie_way = tie_in;
-            self.sewing = true;
+            if !self.out {
+                self.start_at(first);
+                self.jump(first);
+                self.stitch(first, true);
+                tie_way = tie_in;
+                self.sewing = true;
+            } else {
+                self.jump(first);
+            }
         }
         // A point nearer than two lock lengths gives lock stitches that
         // hold nothing: lock toward the next point past it.
         let ties = self.next_ties;
         let reach = self.lock_reach(&ties);
-        if tie_way && let Some(&next) = rest.iter().find(|p| p.distance(self.needle) >= reach).or(rest.first()) {
+        if tie_way
+            && !self.out
+            && let Some(&next) = rest.iter().find(|p| p.distance(self.needle) >= reach).or(rest.first())
+        {
             self.lock(next, &ties);
         }
         self.ties = self.next_ties;
         self.tie_off_enabled = self.next_tie_off;
         let mut acts = acts.iter().peekable();
+        while let Some((_, index)) = acts.next_if(|(at, _)| *at == 0) {
+            self.act(*index, true);
+        }
         for (k, &p) in rest.iter().enumerate() {
             let at = self.recs.len();
             self.stitch(p, exact);
@@ -1251,7 +1360,8 @@ impl<'a> Builder<'a> {
             }
             // After a trim or a color change the run goes on at the same
             // place, with new lock stitches.
-            if !self.sewing && k + 1 < rest.len() {
+            if !self.sewing && !self.out && k + 1 < rest.len() {
+                self.start_at(self.needle);
                 self.stitch(self.needle, true);
                 self.sewing = true;
                 let rest = &rest[k + 1..];
@@ -1396,12 +1506,83 @@ mod tests {
     fn a_trim_at_a_stitch() {
         let (mut d, id, _) = line_with(vec![at(9.0, FunctionKind::Trim)]);
         let t = text_of(&plan(&d));
-        assert!(t.contains("S9 S8.5 S9 S8.5 S9 T9 S9 S9.5 S9 S9.5 S9 S12"), "{t}");
+        assert!(t.contains("S9 S8.5 S9 S8.5 S9 T9 J9 S9 S9.5 S9 S9.5 S9 S12"), "{t}");
         // The object says if there are lock stitches.
         let f = &mut d.object_mut(id).unwrap().functions;
         (f.tie_in, f.tie_off) = (false, false);
         let t = text_of(&plan(&d));
-        assert!(t.contains("S6 S9 T9 S9 S12"), "{t}");
+        assert!(t.contains("S6 S9 T9 J9 S9 S12"), "{t}");
+    }
+
+    /// P26 Milestone 2: empty stitches and jumps at a needle point, the first
+    /// and the last one too.
+    #[test]
+    fn empty_stitches_and_jumps_at_a_stitch() {
+        let empty = |count| FunctionKind::EmptyStitches { count };
+        let (d, ..) = line_with(vec![at(9.0, empty(3)), at(12.0, FunctionKind::EmptyJumps { count: 2 })]);
+        let p = plan(&d);
+        let t = text_of(&p);
+        assert!(t.contains("S6 S9 S9 S9 S9 S12 J12 J12 S15"), "{t}");
+        assert_eq!(p.functions.len(), 2);
+        // At the start they come after the lock stitches, at the end before.
+        let (d, ..) = line_with(vec![at(0.0, empty(2)), at(30.0, empty(2))]);
+        let t = text_of(&plan(&d));
+        assert!(t.contains("S0.5 S0 S0 S0 S3"), "{t}");
+        assert!(t.contains("S30 S30 S30 S29.5"), "{t}");
+        // A count that no machine has is cut.
+        let (d, ..) = line_with(vec![at(9.0, empty(u32::MAX)), at(12.0, empty(0))]);
+        assert!(plan(&d).stitches.stitch_count() < 100);
+    }
+
+    /// The needle out in the middle of an object, and in again: moves with no
+    /// penetration, and the thread stays.
+    #[test]
+    fn the_needle_goes_out_and_in() {
+        let (d, id, _) = line_with(vec![at(9.0, FunctionKind::NeedleOut), at(18.0, FunctionKind::NeedleIn)]);
+        let p = plan(&d);
+        let t = text_of(&p);
+        assert!(t.contains("S6 S9 J12 J15 J18 S18 S21"), "{t}");
+        assert_eq!(count(&p, StitchKind::Trim), 1);
+        assert_eq!(p.functions.len(), 2);
+        assert_eq!(p.stitches.records[p.functions[1].record].kind, StitchKind::Stitch);
+        // Up to the end: no lock stitches in the air.
+        let (d, ..) = line_with(vec![at(9.0, FunctionKind::NeedleOut)]);
+        let t = text_of(&plan(&d));
+        assert!(t.contains("S9 J12 J15 J18 J21 J24 J27 J30 T30"), "{t}");
+        // With a trim there: the lock stitches are stitches, and the object
+        // starts again with lock stitches.
+        let (mut d, ..) = line_with(vec![
+            at(9.0, FunctionKind::NeedleOut),
+            at(9.0, FunctionKind::Trim),
+            at(18.0, FunctionKind::NeedleIn),
+        ]);
+        let t = text_of(&plan(&d));
+        assert!(t.contains("S9 S8.5 S9 S8.5 S9 T9 J12 J15 J18 S18 S18.5 S18"), "{t}");
+        // The next object sews.
+        let red = d.object(id).unwrap().thread;
+        d.object_mut(id).unwrap().stitch_functions.truncate(1);
+        add_line(&mut d, red, (31.0, 0.0), (40.0, 0.0), 3.0);
+        let t = text_of(&plan(&d));
+        assert!(t.contains("J30 S31 S34"), "{t}");
+    }
+
+    /// A full object with the needle out: the way of the frame, after a trim.
+    #[test]
+    fn a_path_with_the_needle_out() {
+        let (mut d, first, [red, _]) = line_with(vec![]);
+        let path = add_line(&mut d, red, (30.5, 0.0), (39.5, 0.0), 3.0);
+        d.object_mut(path).unwrap().stitch_functions = vec![at(30.5, FunctionKind::NeedleOut)];
+        let last = add_line(&mut d, red, (40.0, 0.0), (49.0, 0.0), 3.0);
+        let p = plan(&d);
+        let t = text_of(&p);
+        assert!(t.contains("S30 T30 J30.5 J33.5 J36.5 J39.5 J40 S40 S40.5"), "{t}");
+        let spans: Vec<_> = p.spans.iter().map(|s| s.object).collect();
+        assert_eq!(spans, [first, path, last]);
+        let records = p.spans[1].records.clone();
+        assert_eq!(records.len(), 4, "{records:?}");
+        // The way back: a function at a record of the path.
+        let (id, place) = function_place(&d, &mut StitchCache::default(), &p, records.start + 1).unwrap();
+        assert_eq!((id, place.at), (path, Point::new(33.5, 0.0)));
     }
 
     /// A color change inside an object, and back at its end: the next object

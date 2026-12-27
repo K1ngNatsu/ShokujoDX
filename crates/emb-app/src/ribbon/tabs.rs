@@ -483,7 +483,12 @@ pub(super) const STITCHES: &[Panel] = &[
                 Cmd::AtStitch(AtStitch::Trim),
                 Cmd::AtStitch(AtStitch::Color),
             ]),
-            Small(&[Cmd::AtStitch(AtStitch::Clear)]),
+            Small(&[
+                Cmd::AtStitch(AtStitch::EmptyStitches),
+                Cmd::AtStitch(AtStitch::EmptyJumps),
+                Cmd::AtStitch(AtStitch::Clear),
+            ]),
+            Small(&[Cmd::AtStitch(AtStitch::NeedleOut), Cmd::AtStitch(AtStitch::NeedleIn)]),
         ],
     },
     Panel {

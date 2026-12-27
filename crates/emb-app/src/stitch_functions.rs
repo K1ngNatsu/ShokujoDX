@@ -18,6 +18,10 @@ pub enum AtStitch {
     Stop,
     Trim,
     Color,
+    EmptyStitches,
+    EmptyJumps,
+    NeedleOut,
+    NeedleIn,
     /// Takes the functions at the stitch cursor away.
     Clear,
 }
@@ -28,6 +32,10 @@ pub fn name(k: &FunctionKind) -> &'static str {
         FunctionKind::Stop { .. } => tr("Stop"),
         FunctionKind::Trim => tr("Trim"),
         FunctionKind::Color { .. } => tr("Color change"),
+        FunctionKind::EmptyStitches { .. } => tr("Empty stitches"),
+        FunctionKind::EmptyJumps { .. } => tr("Empty jumps"),
+        FunctionKind::NeedleOut => tr("Needle out"),
+        FunctionKind::NeedleIn => tr("Needle in"),
     }
 }
 
@@ -52,6 +60,13 @@ pub fn summary(list: &[StitchFunction]) -> String {
     if trims > 0 {
         parts.push(crate::kit::count(trims, "1 trim inside", "{} trims inside"));
     }
+    let empty = count(|k| k.count().is_some());
+    if empty > 0 {
+        parts.push(tr("empty stitches or jumps").to_string());
+    }
+    if count(|k| matches!(k, FunctionKind::NeedleOut)) > 0 {
+        parts.push(tr("needle out").to_string());
+    }
     parts.join(", ")
 }
 
@@ -62,7 +77,11 @@ pub fn record_texts(plan: &StitchPlan, d: &Design) -> HashMap<usize, String> {
     for f in &plan.functions {
         let made = d.object(f.object).and_then(|o| o.stitch_functions.get(f.index));
         if let Some(k) = made {
-            out.insert(f.record, crate::i18n::fill("{} at a stitch", &[&name(&k.kind)]));
+            let mut text = crate::i18n::fill("{} at a stitch", &[&name(&k.kind)]);
+            if let Some(n) = k.kind.count() {
+                text = format!("{text} ×{n}");
+            }
+            out.insert(f.record, text);
         }
     }
     for s in &plan.stops {
@@ -136,6 +155,10 @@ impl AppState {
             let kind = match cmd {
                 AtStitch::Stop => FunctionKind::Stop { note: String::new() },
                 AtStitch::Trim | AtStitch::Clear => FunctionKind::Trim,
+                AtStitch::EmptyStitches => FunctionKind::EmptyStitches { count: 3 },
+                AtStitch::EmptyJumps => FunctionKind::EmptyJumps { count: 1 },
+                AtStitch::NeedleOut => FunctionKind::NeedleOut,
+                AtStitch::NeedleIn => FunctionKind::NeedleIn,
                 AtStitch::Color => FunctionKind::Color {
                     thread: thread.unwrap_or_else(|| {
                         // A design with one thread: a color that shows on it.
@@ -158,9 +181,17 @@ impl AppState {
                 match cmd {
                     AtStitch::Stop => tr("The machine stops here. Object Properties has a note for the operator."),
                     AtStitch::Color => tr("The object changes its color here. Object Properties has the thread."),
-                    _ => tr("The machine trims here, and the object goes on."),
+                    AtStitch::EmptyStitches | AtStitch::EmptyJumps => {
+                        tr("Object Properties has the number of empty stitches or jumps.")
+                    }
+                    AtStitch::NeedleOut => {
+                        tr("The needle stays out from here, up to Needle In or to the end of the object.")
+                    }
+                    AtStitch::NeedleIn => tr("The needle goes in again from here."),
+                    AtStitch::Trim | AtStitch::Clear => tr("The machine trims here, and the object goes on."),
                 }
             }
+            None if cmd == AtStitch::NeedleIn => tr("The needle is in the fabric here already."),
             None => tr("The function has no effect at this stitch (the start or the end of the object)."),
         }
         .into();
@@ -226,7 +257,15 @@ pub fn section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId) {
     ui.horizontal(|ui| {
         field(ui, tr("At a stitch"));
         ui.menu_button(tr("Add"), |ui| {
-            for c in [AtStitch::Stop, AtStitch::Trim, AtStitch::Color] {
+            for c in [
+                AtStitch::Stop,
+                AtStitch::Trim,
+                AtStitch::Color,
+                AtStitch::EmptyStitches,
+                AtStitch::EmptyJumps,
+                AtStitch::NeedleOut,
+                AtStitch::NeedleIn,
+            ] {
                 let (name, tip) = (menu_name(c), menu_tip(c));
                 if ui
                     .add_enabled(st.cursor.is_some(), egui::Button::new(name))
@@ -353,7 +392,31 @@ fn row(
                 }
                 ui.add(egui::Label::new(name).truncate());
             }
-            FunctionKind::Trim => {}
+            FunctionKind::EmptyStitches { count } | FunctionKind::EmptyJumps { count } => {
+                let mut n = *count;
+                let r = ui
+                    .add(
+                        crate::workspace::drag(&mut n)
+                            .range(1..=FunctionKind::MAX_EMPTY)
+                            .speed(0.1),
+                    )
+                    .on_hover_text(tr("How many. Many machines trim at a row of empty jumps, often at 3."));
+                if r.changed() {
+                    st.edit_stitch_functions(id, Some(&format!("count{k}")), |d| {
+                        if let Some(FunctionKind::EmptyStitches { count } | FunctionKind::EmptyJumps { count }) = d
+                            .object_mut(id)
+                            .and_then(|o| o.stitch_functions.get_mut(k))
+                            .map(|f| &mut f.kind)
+                        {
+                            *count = n;
+                        }
+                    });
+                }
+                if r.drag_stopped() || r.lost_focus() {
+                    st.doc.end_merge();
+                }
+            }
+            FunctionKind::Trim | FunctionKind::NeedleOut | FunctionKind::NeedleIn => {}
         }
         let r = ui
             .add(egui::Button::new(egui_phosphor::regular::X).small().frame(false))
@@ -390,6 +453,10 @@ pub fn menu_name(c: AtStitch) -> &'static str {
         AtStitch::Stop => tr("Stop Here"),
         AtStitch::Trim => tr("Trim Here"),
         AtStitch::Color => tr("Change Color Here"),
+        AtStitch::EmptyStitches => tr("Empty Stitches"),
+        AtStitch::EmptyJumps => tr("Empty Jumps"),
+        AtStitch::NeedleOut => tr("Needle Out"),
+        AtStitch::NeedleIn => tr("Needle In"),
         AtStitch::Clear => tr("Remove Functions Here"),
     }
 }
@@ -404,13 +471,36 @@ pub fn menu_tip(c: AtStitch) -> &'static str {
         AtStitch::Color => tr(
             "The object goes on with another thread from the stitch cursor. The next object has its own thread again.",
         ),
+        AtStitch::EmptyStitches => tr(
+            "The needle goes more times in the same hole at the stitch cursor, for example to hold the thread. Object Properties has the number.",
+        ),
+        AtStitch::EmptyJumps => tr(
+            "Jumps with no move at the stitch cursor: a command for some industrial machines. DST, TAP, EXP, XXX and U01 files keep them.",
+        ),
+        AtStitch::NeedleOut => tr(
+            "From the stitch cursor the frame moves along the object with no stitches, up to Needle In or to the end of the object. The thread is not cut: add a trim for that.",
+        ),
+        AtStitch::NeedleIn => tr("The object sews again from the stitch cursor, after Needle Out."),
         AtStitch::Clear => {
             tr("Remove the functions at the stitch cursor. With none there: all functions at stitches of the object.")
         }
     }
 }
 
-/// The mark of a function on the canvas: its letter and color.
+/// The mark of a function at a stitch on the canvas.
+pub fn mark_of(k: &FunctionKind) -> (&'static str, Color32) {
+    match k {
+        FunctionKind::Stop { .. } => ("S", Color32::from_rgb(200, 140, 20)),
+        FunctionKind::Trim => ("✂", Color32::from_rgb(200, 60, 60)),
+        FunctionKind::Color { .. } => ("C", Color32::from_rgb(40, 120, 200)),
+        FunctionKind::EmptyStitches { .. } => ("E", Color32::from_rgb(110, 90, 170)),
+        FunctionKind::EmptyJumps { .. } => ("J", Color32::from_rgb(110, 90, 170)),
+        FunctionKind::NeedleOut => (egui_phosphor::regular::ARROW_UP, Color32::from_rgb(30, 130, 90)),
+        FunctionKind::NeedleIn => (egui_phosphor::regular::ARROW_DOWN, Color32::from_rgb(30, 130, 90)),
+    }
+}
+
+/// The mark of a function record on the canvas: its letter and color.
 pub fn mark(k: StitchKind) -> Option<(&'static str, Color32)> {
     match k {
         StitchKind::Trim => Some(("✂", Color32::from_rgb(200, 60, 60))),
@@ -498,6 +588,33 @@ mod tests {
         h.st.at_stitch(AtStitch::Clear);
         assert!(h.st.doc.design().object(id).unwrap().stitch_functions.is_empty());
         assert_eq!(h.st.plan_view().plan.stitches, before);
+    }
+
+    #[test]
+    fn empty_stitches_and_the_needle_out() {
+        let (mut h, id) = at_middle();
+        let start = h.st.cursor.unwrap();
+        let before = h.st.plan_view().plan.stitches.stitch_count();
+        h.st.at_stitch(AtStitch::EmptyStitches);
+        assert_eq!(h.st.plan_view().plan.stitches.stitch_count(), before + 3);
+        // Needle In with the needle in the fabric does nothing, and the
+        // program says so.
+        h.st.at_stitch(AtStitch::NeedleIn);
+        assert!(h.st.message.contains("already"), "{}", h.st.message);
+        h.st.doc.undo();
+        h.st.cursor = Some(start - 200);
+        h.st.at_stitch(AtStitch::NeedleOut);
+        assert!(h.st.plan_view().plan.stitches.stitch_count() < before);
+        h.st.at_stitch(AtStitch::EmptyJumps);
+        // The export says what a file does not have.
+        let d = h.st.doc.design();
+        assert_eq!(crate::export::format_notes(d, ["vp3"]).len(), 2);
+        assert_eq!(crate::export::format_notes(d, ["jef"]).len(), 1);
+        assert!(crate::export::format_notes(d, ["dst"]).is_empty());
+        assert!(d.object(id).unwrap().stitch_functions.len() == 3);
+        for _ in 0..2 {
+            h.frame(vec![]);
+        }
     }
 
     #[test]

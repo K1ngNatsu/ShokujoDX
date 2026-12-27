@@ -13,7 +13,7 @@ use emb_model::{
     SatinGeometry, SatinParams, ThreadId, Underlay, UnderlayLayer,
 };
 
-pub const NAMES: [&str; 94] = [
+pub const NAMES: [&str; 95] = [
     "circle-fill",
     "satin-column",
     "s-curve",
@@ -88,6 +88,7 @@ pub const NAMES: [&str; 94] = [
     "content-clipart",
     "satin-lean-bands",
     "stitch-control",
+    "stitch-functions",
     "view-satin-angles",
     "view-fill-border",
     "view-underlay",
@@ -162,6 +163,7 @@ pub fn build(name: &str) -> Option<Design> {
         "content-clipart" => content_clipart(),
         "satin-lean-bands" => satin_lean_bands(),
         "stitch-control" => stitch_control(),
+        "stitch-functions" => stitch_functions(),
         "patterns" => patterns(),
         "effects" => effects(),
         "blends" => blends(),
@@ -3732,6 +3734,100 @@ fn satin_lean_bands() -> Design {
         );
         if let Some(o) = d.object_mut(id) {
             o.group = Some(g);
+        }
+    }
+    d
+}
+
+/// P26: machine functions at stitches, a row for each. The kit of P26
+/// (`tools/make-sewout-kit-p26.py`) takes the objects by their names.
+fn stitch_functions() -> Design {
+    use emb_model::{FunctionKind, StitchFunction, StitchPlace};
+    let mut d = Design::new("");
+    let blue = d.add_thread("Blue", Rgb(40, 90, 170));
+    let red = d.add_thread("Red", Rgb(200, 40, 40));
+    let line = |a: Point, b: Point| ObjectKind::Running {
+        path: Path::new().move_to(a).line_to(b),
+        params: RunningParams {
+            stitch_length_mm: 3.0,
+            ..RunningParams::default()
+        },
+    };
+    let square = |c: Point, w: f64, h: f64| ObjectKind::Fill {
+        outer: Path::rect(emb_geom::BBox::new(c - p(w / 2.0, h / 2.0), c + p(w / 2.0, h / 2.0))),
+        holes: Vec::new(),
+        params: FillParams::default(),
+    };
+    let stop = |note: &str| FunctionKind::Stop { note: note.into() };
+    let empty = |count| FunctionKind::EmptyStitches { count };
+    let jumps = |count| FunctionKind::EmptyJumps { count };
+    let column = ObjectKind::Satin {
+        geometry: SatinGeometry::from_centerline(&Path::new().move_to(p(-20.0, -15.0)).line_to(p(20.0, -15.0)), 5.0),
+        params: SatinParams::default(),
+    };
+    let corner = ObjectKind::Running {
+        path: Path::new()
+            .move_to(p(-9.0, 50.0))
+            .line_to(p(-9.0, 40.0))
+            .line_to(p(9.0, 40.0))
+            .line_to(p(9.0, 50.0)),
+        params: RunningParams::default(),
+    };
+    #[allow(clippy::type_complexity)]
+    let objects: Vec<(&str, ObjectKind, Vec<(Point, FunctionKind)>)> = vec![
+        (
+            "1 stop",
+            square(p(0.0, -35.0), 40.0, 12.0),
+            vec![(p(0.0, -35.0), stop("Look at the thread, then start again"))],
+        ),
+        (
+            "2 color",
+            column,
+            vec![(p(0.0, -15.0), FunctionKind::Color { thread: red })],
+        ),
+        (
+            "3 trim",
+            line(p(-20.0, 0.0), p(20.0, 0.0)),
+            vec![(p(0.0, 0.0), FunctionKind::Trim)],
+        ),
+        (
+            "4 empty stitches",
+            line(p(-20.0, 10.0), p(20.0, 10.0)),
+            vec![
+                (p(-10.0, 10.0), empty(1)),
+                (p(0.0, 10.0), empty(3)),
+                (p(10.0, 10.0), empty(6)),
+            ],
+        ),
+        (
+            "5 empty jumps",
+            line(p(-20.0, 20.0), p(20.0, 20.0)),
+            vec![
+                (p(-10.0, 20.0), jumps(1)),
+                (p(0.0, 20.0), jumps(2)),
+                (p(10.0, 20.0), jumps(5)),
+            ],
+        ),
+        (
+            "6 needle out",
+            line(p(-20.0, 30.0), p(20.0, 30.0)),
+            vec![
+                (p(-8.0, 30.0), FunctionKind::NeedleOut),
+                (p(8.0, 30.0), FunctionKind::NeedleIn),
+            ],
+        ),
+        ("7 start", square(p(-14.0, 50.0), 10.0, 10.0), Vec::new()),
+        ("7 path", corner, vec![(p(-9.0, 50.0), FunctionKind::NeedleOut)]),
+        ("7 end", square(p(14.0, 50.0), 10.0, 10.0), Vec::new()),
+    ];
+    for (name, kind, functions) in objects {
+        let id = d.add_object(blue, kind);
+        if let Some(o) = d.object_mut(id) {
+            o.name = Some(name.into());
+            o.stitch_functions = functions
+                .into_iter()
+                .map(|(at, kind)| StitchFunction::new(StitchPlace::at(at), kind))
+                .collect();
         }
     }
     d

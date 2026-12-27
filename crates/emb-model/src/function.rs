@@ -31,6 +31,31 @@ pub enum FunctionKind {
         #[serde(rename = "to")]
         thread: ThreadId,
     },
+    /// More needle penetrations at the same point.
+    EmptyStitches { count: u32 },
+    /// Jump records with no move: a command for some machines.
+    EmptyJumps { count: u32 },
+    /// The needle stays out from here: the stitches after it are moves of
+    /// the frame, up to the next [`FunctionKind::NeedleIn`] of the object or
+    /// to its end.
+    NeedleOut,
+    /// The needle goes in again from here.
+    NeedleIn,
+}
+
+impl FunctionKind {
+    /// The most empty stitches or jumps of one function.
+    pub const MAX_EMPTY: u32 = 50;
+
+    /// The number of empty stitches or jumps, in its range.
+    pub fn count(&self) -> Option<u32> {
+        match self {
+            FunctionKind::EmptyStitches { count } | FunctionKind::EmptyJumps { count } => {
+                Some((*count).clamp(1, Self::MAX_EMPTY))
+            }
+            _ => None,
+        }
+    }
 }
 
 /// Where a function is in its object.
@@ -97,8 +122,11 @@ impl StitchFunction {
     /// another color (ADR 0281). A design with one has file version 2.
     pub fn is_needed(&self) -> bool {
         match self.kind {
-            FunctionKind::Stop { .. } | FunctionKind::Color { .. } => true,
-            FunctionKind::Trim => false,
+            FunctionKind::Stop { .. } | FunctionKind::Color { .. } | FunctionKind::NeedleOut => true,
+            FunctionKind::Trim
+            | FunctionKind::EmptyStitches { .. }
+            | FunctionKind::EmptyJumps { .. }
+            | FunctionKind::NeedleIn => false,
         }
     }
 }
