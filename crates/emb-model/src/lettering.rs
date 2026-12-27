@@ -327,6 +327,21 @@ impl LetterEdit {
     }
 }
 
+/// The row angle of a letter part in the design: `angle` of the lettering
+/// (as it lies in the design) and `added` by the font (in the letter, which
+/// `placement` turns).
+fn part_angle(angle: f64, added: f64, placement: &Transform) -> f64 {
+    use crate::edit::transform_angle;
+    let still = Transform::IDENTITY;
+    let turned = [Point::new(1.0, 0.0), Point::new(0.0, 1.0)]
+        .iter()
+        .any(|p| placement.apply_vector(*p) != *p);
+    match placement.inverse().filter(|_| turned && added != 0.0) {
+        Some(back) => transform_angle(transform_angle(angle, &back) + added, placement),
+        None => transform_angle(angle + added, &still),
+    }
+}
+
 fn is_zero(v: &f64) -> bool {
     *v == 0.0
 }
@@ -929,8 +944,14 @@ impl Lettering {
 
     /// Copies the satin and fill settings of the object to the parts, with
     /// the settings that the font gives to a part ([`PartTuning`]) and the
-    /// underlay of each letter that has its own. The fill angle of each
-    /// part keeps the turn of the placement.
+    /// underlay of each letter that has its own.
+    ///
+    /// The settings are those of the lettering as it lies in the design: a
+    /// turn or a mirror changed them with the letters (`ObjectKind::transform`),
+    /// so the placement does not turn them again (P27: after a turn of 30
+    /// degrees, the next change of a setting turned the rows by 30 degrees
+    /// more, ADR 0290). The angle that the font adds to a part is an angle in
+    /// the letter: it turns with the placement.
     pub fn apply_params(&mut self) {
         let (satin, fill, t) = (self.satin.clone(), self.fill.clone(), self.placement);
         let underlays: Vec<Option<Underlay>> = self
@@ -966,8 +987,7 @@ impl Lettering {
                     }
                     ObjectKind::Fill { params, .. } => {
                         *params = fill.clone();
-                        let angle = fill.angle_deg + tune.map_or(0.0, |t| t.angle_deg);
-                        params.angle_deg = crate::edit::transform_angle(angle, &t);
+                        params.angle_deg = part_angle(fill.angle_deg, tune.map_or(0.0, |t| t.angle_deg), &t);
                         params.pull_compensation_mm = (params.pull_compensation_mm + pull).max(0.0);
                         if let Some(u) = underlay {
                             params.underlay = u.clone();
@@ -1307,6 +1327,57 @@ cd",
         l.apply_params();
         assert_eq!(params(&l, 0).pattern, ColumnPattern::Zigzag);
         assert_eq!(params(&l, 1).pattern, ColumnPattern::Zigzag);
+    }
+
+    /// ADR 0290: a turn or a mirror turns the rows of the letters one time.
+    /// Before, the next change of a setting (`apply_params`) turned them
+    /// again.
+    #[test]
+    fn a_change_after_a_turn_does_not_turn_the_rows_again() {
+        let angles = |k: &ObjectKind| match k {
+            ObjectKind::Lettering(l) => l
+                .parts()
+                .map(|p| match p {
+                    ObjectKind::Fill { params, .. } => params.angle_deg,
+                    _ => unreachable!(),
+                })
+                .collect::<Vec<f64>>(),
+            _ => unreachable!(),
+        };
+        let mirror = Transform::scale(-1.0, 1.0);
+        for t in [
+            Transform::rotate_deg(30.0),
+            mirror,
+            Transform::rotate_deg(70.0).then(mirror),
+            Transform::scale(2.0, 1.0),
+        ] {
+            let mut l = Lettering::new("AB", FontRef::new("F", ""), 10.0, Point::new(3.0, 4.0));
+            l.fill.angle_deg = 20.0;
+            let letter = |at: f64, added: f64| Letter {
+                text: "A".into(),
+                parts: vec![square(at)],
+                tuning: vec![PartTuning {
+                    angle_deg: added,
+                    ..Default::default()
+                }],
+                ..Default::default()
+            };
+            // The font turns the rows of the second letter by 25 degrees.
+            l.set_letters(vec![letter(0.0, 0.0), letter(10.0, 25.0)]);
+            let mut k = ObjectKind::Lettering(Box::new(l));
+            assert_eq!(angles(&k), [20.0, 45.0]);
+            k.transform(&t);
+            let turned = angles(&k);
+            if let ObjectKind::Lettering(l) = &mut k {
+                l.satin.spacing_mm = 0.5;
+                l.apply_params();
+            }
+            let after = angles(&k);
+            for (a, b) in turned.iter().zip(&after) {
+                let d = (a - b).rem_euclid(180.0);
+                assert!(d.min(180.0 - d) < 1e-6, "{t:?}: {turned:?} {after:?}");
+            }
+        }
     }
 
     #[test]
