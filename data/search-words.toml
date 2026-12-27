@@ -4,6 +4,8 @@
 # language. Use lower case.
 
 [en]
+"OutputNow" = "repeat output again quick same folder profile"
+"SavePicture" = "screenshot png image export view area crop"
 "ReportSettings" = "company logo letterhead address terms conditions sheet paper barcode"
 "Open" = "load file"
 "Save" = "store keep"
@@ -132,6 +134,8 @@
 "HelpContents" = "manual guide how to"
 
 [de]
+"OutputNow" = "wiederholen noch einmal schnell profil"
+"SavePicture" = "bildschirmfoto png bild ansicht bereich"
 "ReportSettings" = "firma logo briefkopf adresse bedingungen arbeitsblatt papier"
 "Open" = "laden datei"
 "Export" = "speichern maschinendatei schreiben"
@@ -172,6 +176,8 @@
 "MyMachines" = "stickmaschine hinzufügen"
 
 [es]
+"OutputNow" = "repetir otra vez rápido perfil"
+"SavePicture" = "captura png imagen vista área"
 "ReportSettings" = "empresa logotipo membrete dirección condiciones hoja papel"
 "Open" = "cargar archivo"
 "Export" = "guardar archivo de máquina escribir"
@@ -212,6 +218,8 @@
 "MyMachines" = "bordadora añadir"
 
 [ja]
+"OutputNow" = "くり返し もう一度 プロファイル"
+"SavePicture" = "スクリーンショット png 画像 表示 範囲"
 "ReportSettings" = "会社 ロゴ 住所 条件 用紙 作業シート"
 "Open" = "読み込み ファイル"
 "Export" = "保存 書き出し ミシンデータ"

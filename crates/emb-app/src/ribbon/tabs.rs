@@ -793,7 +793,8 @@ pub(super) const OUTPUT: &[Panel] = &[
             Large(Cmd::Export),
             Large(Cmd::SendToUsb),
             Large(Cmd::OutputDesign),
-            Small(&[Cmd::SendToUsbChoose, Cmd::SendByEmail, Cmd::BatchOutput]),
+            Small(&[Cmd::OutputNow, Cmd::BatchOutput]),
+            Small(&[Cmd::SendToUsbChoose, Cmd::SendByEmail]),
         ],
     },
     Panel {
@@ -808,7 +809,10 @@ pub(super) const OUTPUT: &[Panel] = &[
     Panel {
         title: "Other Files",
         main: false,
-        items: &[Small(&[Cmd::ExportSvg, Cmd::ExportOutlines, Cmd::ExportInkstitch])],
+        items: &[
+            Large(Cmd::SavePicture),
+            Small(&[Cmd::ExportSvg, Cmd::ExportOutlines, Cmd::ExportInkstitch]),
+        ],
     },
     Panel {
         title: "Orders",

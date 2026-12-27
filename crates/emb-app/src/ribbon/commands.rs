@@ -609,6 +609,10 @@ pub enum Cmd {
     InsertMachineFile,
     OutputDesign,
     PrintPreview,
+    /// The output files of the profile, with no window.
+    OutputNow,
+    /// A picture of the design, the view or an area.
+    SavePicture,
     /// The company, the logo and the sections of the sheets.
     ReportSettings,
     BatchOutput,
@@ -2059,6 +2063,18 @@ impl Cmd {
                 tr("Print Preview"),
                 tr("The production worksheet and the approval sheet as they print. Save them as PDF."),
             ),
+            Cmd::OutputNow => (
+                g(ph::LIGHTNING),
+                tr("Output Now"),
+                tr(
+                    "Make the files of Output Design again with the same settings, in the folder of the profile or of the last output. No window opens.",
+                ),
+            ),
+            Cmd::SavePicture => (
+                g(ph::CAMERA),
+                tr("Save Picture"),
+                tr("A PNG picture of the whole design, of the current view or of an area."),
+            ),
             Cmd::ReportSettings => (
                 g(ph::IDENTIFICATION_CARD),
                 tr("Report Settings"),
@@ -2469,6 +2485,7 @@ impl Cmd {
                 | Cmd::BatchOutput
                 | Cmd::PrintPreview
                 | Cmd::ReportSettings
+                | Cmd::SavePicture
                 | Cmd::SendToUsbChoose
                 | Cmd::SaveDecoration
                 | Cmd::NewFromTemplate
@@ -2560,6 +2577,7 @@ impl Cmd {
                 | Cmd::ImportChart
                 | Cmd::InsertMachineFile
                 | Cmd::BatchOutput
+                | Cmd::OutputNow
                 | Cmd::ExportSvg
                 | Cmd::ExportInkstitch
                 | Cmd::HoopTemplate

@@ -184,7 +184,7 @@ fn in_zip(root: usize, path: PathBuf, bytes: u64, modified: u64) -> Vec<ScanFile
     };
     members
         .into_iter()
-        .filter(|m| !copy(m))
+        .filter(|m| crate::is_design_file(&extension(Path::new(&m.name))) && !copy(m))
         .map(|m| ScanFile {
             root,
             path: m.name.split('/').fold(path.clone(), |p, part| p.join(part)),

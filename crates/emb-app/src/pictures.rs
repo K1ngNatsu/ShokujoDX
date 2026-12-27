@@ -982,6 +982,25 @@ fn scenes() -> Vec<Scene> {
             st.preview = Some(crate::output::Preview { kind, page: 0 });
         }));
     }
+    v.push(Scene::new("shop output", View::Windows, |st, _| {
+        shop_order(st);
+        st.settings.output.name_number = crate::output_names::NameNumber::After;
+        st.settings.output.name_prefix = "RF-".into();
+        st.save_profile("Topaz", None);
+        st.settings.output.csv = true;
+        let id = st.doc.design().objects()[0].id;
+        st.selection.set(id);
+        st.open_output_dialog();
+        if let Some(d) = &mut st.output {
+            d.folder = "/Designs/Output".into();
+            d.part = crate::parts::Part::Selection;
+        }
+    }));
+    v.push(Scene::new("shop picture", View::Screen, |st, _| {
+        st.toggle_save_picture();
+        st.save_picture.area = crate::save_picture::Area::Box;
+        st.save_picture.rect = Some(emb_geom::BBox::from_center_size(emb_geom::Point::ZERO, 60.0, 40.0));
+    }));
     v.push(Scene::new("shop library", View::Screen, |st, _| {
         shop_library(st);
         st.library.list_view = true;

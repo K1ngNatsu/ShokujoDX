@@ -337,8 +337,9 @@ impl AppState {
         else {
             return;
         };
-        let (profile, machine) = (self.settings.output.clone(), self.doc.design().machine.clone());
+        let machine = self.doc.design().machine.clone();
         let n = paths.len();
+        let profile = self.take_output_numbers(&folder, n);
         self.queue_batch(paths, folder, profile, machine);
         self.message = crate::i18n::fill(
             "Output of {} designs is in the queue (the Exports tab shows it).",

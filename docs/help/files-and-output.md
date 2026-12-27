@@ -100,6 +100,26 @@ the next time. The work goes in the queue; the **Exports** panel shows it,
 so you can go on working. See [Tutorial: production
 output](tutorial-output).
 
+### File names and saved profiles
+
+- **Details** also sets the names: **Text before the names**, and a
+  **Running number** after the name or in place of it. The program counts
+  up, and it passes the numbers of files that are in the folder. The
+  project file keeps its own name.
+- **Profile** at the top keeps the settings of the window with a name, for
+  example one for each machine. **Save As** makes a profile; it keeps the
+  files, the names and the folder. A "*" shows that the settings are
+  different from the profile.
+- **Output > Output Now** makes the files again with no window, in the
+  folder of the profile or of the last output.
+
+### A part of the design
+
+**Design** in the Output Design window and in **Export Machine File**
+chooses the **Selected objects**, **Only the embroidery** or **Only the
+rhinestones**, for example to sew one name again. The part sews at its
+place in the hoop. The project file is not written for a part.
+
 ## The worksheet and the approval sheet
 
 **Output > Print Preview** shows the **Production worksheet** and the
@@ -145,6 +165,8 @@ selected designs too.
 
 ## Other files
 
+- **Output > Save Picture**: a PNG picture of the whole design, of the
+  current view, or of an area that you drag on the canvas.
 - **Output > Export SVG**: the design picture as SVG, the stitches as
   lines in the thread colors, at real size.
 - **Output > Export Outlines**: the shapes as SVG or EMF paths.

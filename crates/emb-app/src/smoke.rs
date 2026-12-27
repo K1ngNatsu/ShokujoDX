@@ -43,6 +43,7 @@ fn draw_all(h: &mut Harness) {
         crate::needles::window(&ctx, st);
         crate::quote::window(&ctx, st);
         crate::order::window(&ctx, st);
+        crate::save_picture::window(&ctx, st);
         crate::library_details::window(&ctx, st);
         crate::report_window::window(&ctx, st);
         crate::stock::window(&ctx, st);

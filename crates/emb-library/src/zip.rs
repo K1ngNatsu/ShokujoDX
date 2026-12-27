@@ -10,6 +10,8 @@
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
 
 use emb_geom::text;
 
@@ -86,10 +88,30 @@ fn clean(raw: &[u8]) -> Option<String> {
     name.split('/').all(ok).then_some(name)
 }
 
-/// The designs in the archive at `path`.
+/// The designs in the archive at `path`, and their thread color files.
 pub fn list(path: &Path) -> Result<Vec<Member>, String> {
     let mut f = File::open(path).map_err(|e| e.to_string())?;
     list_of(&mut f)
+}
+
+/// The list of the last archive, with its path, size and time: a scan
+/// reads each design of an archive one after the other.
+type LastList = (PathBuf, u64, Option<SystemTime>, Arc<Vec<Member>>);
+static LAST: Mutex<Option<LastList>> = Mutex::new(None);
+
+fn list_again(path: &Path, f: &mut File) -> Result<Arc<Vec<Member>>, String> {
+    let meta = f.metadata().map_err(|e| e.to_string())?;
+    let (len, time) = (meta.len(), meta.modified().ok());
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, _, _, m)) = last
+        .as_ref()
+        .filter(|(p, l, t, _)| p == path && *l == len && *t == time && time.is_some())
+    {
+        return Ok(m.clone());
+    }
+    let m = Arc::new(list_of(f)?);
+    *last = Some((path.to_path_buf(), len, time, m.clone()));
+    Ok(m)
 }
 
 fn list_of<F: Read + Seek>(f: &mut F) -> Result<Vec<Member>, String> {
@@ -148,7 +170,8 @@ fn list_of<F: Read + Seek>(f: &mut F) -> Result<Vec<Member>, String> {
             continue;
         };
         let ext = Path::new(&name).extension().map(|e| e.to_string_lossy().to_lowercase());
-        if !ext.is_some_and(|e| crate::is_design_file(&e)) || m.size > MAX_FILE || !names.insert(name.clone()) {
+        let wanted = |e: String| crate::is_design_file(&e) || emb_formats::colors::EXTENSIONS.contains(&e.as_str());
+        if !ext.is_some_and(wanted) || m.size > MAX_FILE || !names.insert(name.clone()) {
             continue;
         }
         total += m.size;
@@ -195,11 +218,12 @@ pub fn read_file(path: &Path) -> Result<Vec<u8>, String> {
         return std::fs::read(path).map_err(|e| e.to_string());
     };
     let mut f = File::open(&zip).map_err(|e| e.to_string())?;
-    let m = list_of(&mut f)?
-        .into_iter()
+    let members = list_again(&zip, &mut f)?;
+    let m = members
+        .iter()
         .find(|m| m.name == name)
         .ok_or_else(|| text::fill("The zip file has no {}", &[&name]))?;
-    read_member(&mut f, &m)
+    read_member(&mut f, m)
 }
 
 /// The project at `path`: a usual file, or a file in an archive.

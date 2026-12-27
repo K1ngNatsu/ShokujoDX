@@ -590,6 +590,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     } else {
         manipulate::draw_overlay(&painter, &map, st, accent, text_bg);
     }
+    crate::save_picture::draw_area(&painter, st, &map);
     // The direction line of the selected fill, dashed.
     if let Some(id) = st.selection.single()
         && let Some(emb_model::ObjectKind::Fill { params, .. }) = st.doc.design().object(id).map(|o| &o.kind)

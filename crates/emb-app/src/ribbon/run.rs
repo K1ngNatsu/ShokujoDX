@@ -184,7 +184,7 @@ impl AppState {
             Cmd::SplitAtNeedle => self.cursor.is_some(),
             Cmd::CycleColors => d.used_threads().len() > 1,
             Cmd::MatchChart => !d.objects().is_empty(),
-            Cmd::OutputDesign | Cmd::PrintPreview | Cmd::SendToUsb | Cmd::SendToUsbChoose => !d.objects().is_empty(),
+            Cmd::OutputNow | Cmd::SavePicture | Cmd::OutputDesign | Cmd::PrintPreview | Cmd::SendToUsb | Cmd::SendToUsbChoose => !d.objects().is_empty(),
             Cmd::MakeCurrent | Cmd::ApplyCurrent => s.n > 0,
             Cmd::CornerRadius | Cmd::HoleFromOutline => s.n == 1 && (s.fills == 1 || s.appliques == 1),
             Cmd::PreviousView => !self.view_history.is_empty(),
@@ -819,6 +819,8 @@ impl AppState {
             Cmd::InsertMachineFile => self.insert_machine_file_dialog(),
             Cmd::OutputDesign => self.open_output_dialog(),
             Cmd::PrintPreview => self.preview = Some(Default::default()),
+            Cmd::OutputNow => self.output_now(),
+            Cmd::SavePicture => self.toggle_save_picture(),
             Cmd::ReportSettings => self.show_report = !self.show_report,
             Cmd::BatchOutput => self.batch_output_dialog(),
         }

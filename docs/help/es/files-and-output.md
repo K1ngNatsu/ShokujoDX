@@ -107,6 +107,27 @@ conserva su elección para la próxima vez. El trabajo va a la cola; el panel
 **Exportaciones** lo muestra, así puede seguir trabajando. Vea [Tutorial:
 salida para la producción](tutorial-output).
 
+### Nombres de archivo y perfiles guardados
+
+- **Detalles** también define los nombres: **Texto antes de los nombres** y
+  un **Número correlativo** después del nombre o en su lugar. El programa
+  sigue contando y salta los números de los archivos que están en la
+  carpeta. El archivo de proyecto conserva su propio nombre.
+- **Perfil**, arriba, guarda los ajustes de la ventana con un nombre, por
+  ejemplo uno para cada máquina. **Guardar como** crea un perfil; este
+  conserva los archivos, los nombres y la carpeta. Un "*" indica que los
+  ajustes son distintos del perfil.
+- **Producción > Producir ahora** crea los archivos otra vez sin ventana,
+  en la carpeta del perfil o de la última producción.
+
+### Una parte del diseño
+
+**Diseño** en la ventana Producir diseño y en **Exportar archivo de
+máquina** elige los **Objetos seleccionados**, **Solo el bordado** o **Solo
+el strass**, por ejemplo para bordar otra vez un nombre. La parte se borda
+en su lugar del bastidor. Para una parte no se escribe el archivo de
+proyecto.
+
 ## La hoja de trabajo y la hoja de aprobación
 
 **Producción > Vista previa de impresión** muestra la **Hoja de trabajo de
@@ -157,6 +178,8 @@ diseños también puede producir los diseños seleccionados.
 
 ## Otros archivos
 
+- **Producción > Guardar imagen**: una imagen PNG de todo el diseño, de la
+  vista actual o de un área que arrastra en el lienzo.
 - **Producción > Exportar SVG**: la imagen del diseño como SVG, las puntadas
   como líneas en los colores de hilo, a tamaño real.
 - **Producción > Exportar contornos**: las formas como trazados SVG o EMF.

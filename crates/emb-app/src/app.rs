@@ -429,6 +429,9 @@ pub struct AppState {
     /// window (P13 Milestone 2).
     pub show_quote: bool,
     pub show_order: bool,
+    /// A part of the design with its plan (P28 Milestone 5).
+    pub made_part: Option<crate::parts::MadePart>,
+    pub save_picture: crate::save_picture::SavePicture,
     /// The Report Settings window is open.
     pub show_report: bool,
     /// The logo of the report settings (ADR 0271).
@@ -1165,6 +1168,8 @@ impl AppState {
             show_needles: false,
             show_quote: false,
             show_order: false,
+            made_part: None,
+            save_picture: Default::default(),
             show_report: false,
             report_logo: None,
             tags_text: None,
@@ -1940,7 +1945,13 @@ impl AppState {
     /// The line that says what to do now. It always shows, so the canvas
     /// and the threads do not move when a tool starts (ADR 0255).
     fn help_line(&mut self, ui: &mut egui::Ui) {
-        let (name, text, keys): (String, String, String) = if let Some(pick) = self.pick {
+        let (name, text, keys): (String, String, String) = if self.picture_area_waits() {
+            (
+                tr("Save Picture:").into(),
+                tr("Drag a box on the canvas.").into(),
+                tr("· Esc: cancel").into(),
+            )
+        } else if let Some(pick) = self.pick {
             (tr("Lettering on line:").into(), pick.prompt().into(), String::new())
         } else if let Some((prompt, state)) = self.sketch_status() {
             let keys = crate::i18n::fill("· {} · Esc: cancel", &[&state]);
@@ -2389,6 +2400,7 @@ impl EmbApp {
         crate::needles::window(&ctx, st);
         crate::quote::window(&ctx, st);
         crate::order::window(&ctx, st);
+        crate::save_picture::window(&ctx, st);
         crate::library_details::window(&ctx, st);
         crate::report_window::window(&ctx, st);
         crate::stock::window(&ctx, st);

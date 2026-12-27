@@ -77,6 +77,7 @@ mod number_field;
 mod one_program;
 mod order;
 mod output;
+mod output_names;
 mod overview;
 #[cfg(test)]
 mod p17_probe;
@@ -86,6 +87,7 @@ mod p20_probe;
 mod packaging;
 mod palette;
 mod panels;
+mod parts;
 mod parts_view;
 mod picture;
 #[cfg(test)]
@@ -108,6 +110,7 @@ mod reshape;
 mod resources;
 mod ribbon;
 mod samples;
+mod save_picture;
 mod scripts;
 mod selection;
 mod send;

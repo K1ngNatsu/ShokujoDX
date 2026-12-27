@@ -22,6 +22,8 @@ use crate::canvas::color32;
 use crate::dock::FitScreen;
 use crate::file::Notice;
 use crate::i18n::tr;
+use crate::output_names::output_name;
+use crate::parts::Part;
 
 /// Which files Output design makes. A user setting.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -50,6 +52,11 @@ pub struct OutputProfile {
     /// The file names start with the order number of the design, if it has
     /// one (P13 Milestone 2).
     pub order_in_names: bool,
+    /// A text before the file names, and the running number (ADR 0275).
+    pub name_prefix: String,
+    pub name_number: crate::output_names::NameNumber,
+    pub next_number: u32,
+    pub number_digits: u8,
     pub paper: Paper,
     /// For a design with rhinestones: the template (SVG and PDF).
     pub stone_template: bool,
@@ -82,6 +89,10 @@ impl Default for OutputProfile {
             color_files: false,
             barcode: Default::default(),
             order_in_names: false,
+            name_prefix: String::new(),
+            name_number: Default::default(),
+            next_number: 1,
+            number_digits: 4,
             paper: Paper::Letter,
             stone_template: true,
             stone_clearance_mm: emb_model::bling::DEFAULT_CLEARANCE_MM,
@@ -178,7 +189,7 @@ pub const PICTURE_DPI: [u32; 4] = [150, 254, 300, 600];
 
 /// The look of the pictures of the approval sheet and of the PNG design
 /// picture: the 3D look in the default light, on the fabric of the design.
-fn sheet_look(design: &Design, fabrics: &FabricCatalog, flat: bool) -> emb_render::raster::Look {
+pub(crate) fn sheet_look(design: &Design, fabrics: &FabricCatalog, flat: bool) -> emb_render::raster::Look {
     crate::viewtools::LookSettings {
         three_d: !flat,
         ..Default::default()
@@ -243,6 +254,10 @@ pub struct OutputDialog {
     /// The user permits the output to replace the project of another design
     /// that has this name in the folder.
     pub replace: bool,
+    /// What goes into the files (P28 Milestone 5).
+    pub part: Part,
+    /// The name of a new saved profile, as the user types it.
+    pub new_profile: String,
 }
 
 /// The sheets of the print preview.
@@ -411,7 +426,13 @@ pub fn batch_files(
     let mut lines = Vec::new();
     // The names in use, in lower case: Windows and Macs see no difference.
     let mut used = std::collections::BTreeSet::new();
-    for p in paths {
+    let first = profile.next_number;
+    for (k, p) in paths.iter().enumerate() {
+        // Each design has its own running number.
+        let profile = &OutputProfile {
+            next_number: first.saturating_add(u32::try_from(k).unwrap_or(u32::MAX)),
+            ..profile.clone()
+        };
         let stem = p
             .file_stem()
             .map_or("design".into(), |s| s.to_string_lossy().into_owned());
@@ -590,17 +611,6 @@ pub enum Project<'a> {
     At(&'a Path),
     /// Writes no project file.
     Leave,
-}
-
-/// The name of an output file: the order number before `name`, if the
-/// profile has that option.
-fn output_name(design: &Design, profile: &OutputProfile, name: &str) -> String {
-    match design.order.as_ref().map(|o| o.file_part()) {
-        Some(part) if profile.order_in_names && !part.is_empty() && !name.starts_with(&part) => {
-            format!("{part} {name}")
-        }
-        _ => name.to_string(),
-    }
 }
 
 /// Writes the files of the profile for one design to `folder` as `name.*`,
@@ -892,7 +902,54 @@ impl AppState {
             folder,
             name,
             replace: false,
+            part: Part::All,
+            new_profile: String::new(),
         });
+    }
+
+    /// Output Design of a part of the design, with no project file: the
+    /// project has the whole design (ADR 0276).
+    pub fn queue_output_part(&mut self, folder: &Path, name: &str, part: Part) -> Result<(), String> {
+        let made = self.design_part(part);
+        let report = self.report_of(&made.0, &made.1);
+        let stones_only = report.stitches == 0 && !made.0.stones().is_empty();
+        if let Some(e) = report
+            .errors
+            .iter()
+            .find(|e| !(stones_only && e.text == crate::export::NO_STITCHES))
+        {
+            return Err(e.text.clone());
+        }
+        std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+        self.keep_output_folder(folder);
+        let profile = self.take_output_numbers(folder, 1);
+        let catalogs = self.owned_catalogs();
+        let (f, n) = (folder.to_path_buf(), part.file_name(name));
+        let work: crate::jobs::Work = Box::new(move || {
+            let files = write_files(&made.0, &made.1, catalogs.view(), &profile, &f, &n, Project::Leave)?;
+            Ok(crate::jobs::JobOutput {
+                message: crate::i18n::fill("Output: {} files in {}", &[&files.len(), &f.display()]),
+                files,
+                ..Default::default()
+            })
+        });
+        self.queue_job(
+            "Output Design",
+            &part.file_name(name),
+            Some(folder.to_path_buf()),
+            None,
+            work,
+        );
+        Ok(())
+    }
+
+    /// Remembers the folder for Output Now.
+    fn keep_output_folder(&mut self, folder: &Path) {
+        if self.settings.output_folder.as_deref() != Some(folder) {
+            let mut s = self.settings.clone();
+            s.output_folder = Some(folder.to_path_buf());
+            self.set_settings(s);
+        }
     }
 
     /// The project file at `path` is there and it is not the one of this
@@ -933,7 +990,9 @@ impl AppState {
         }
         let design = self.doc.design().clone();
         let plan = self.plan_view().plan.clone();
-        let profile = self.settings.output.clone();
+        self.keep_output_folder(folder);
+        let profile = self.take_output_numbers(folder, 1);
+        let again_profile = profile.clone();
         let catalogs = self.owned_catalogs();
         let (f, n, p) = (folder.to_path_buf(), name.to_string(), proj.clone());
         let work: crate::jobs::Work = Box::new(move || {
@@ -950,7 +1009,7 @@ impl AppState {
         let again = crate::jobs::Again::Batch {
             paths: vec![proj],
             folder: folder.to_path_buf(),
-            profile: self.settings.output.clone(),
+            profile: again_profile,
             machine: self.doc.design().machine.clone(),
         };
         self.queue_job("Output Design", name, Some(folder.to_path_buf()), Some(again), work);
@@ -975,7 +1034,8 @@ impl AppState {
         else {
             return;
         };
-        let (profile, machine) = (self.settings.output.clone(), self.doc.design().machine.clone());
+        let machine = self.doc.design().machine.clone();
+        let profile = self.take_output_numbers(&folder, paths.len());
         self.queue_batch(paths, folder, profile, machine);
         self.message = tr("Batch output is in the queue (the Exports tab shows it).").into();
     }
@@ -1189,8 +1249,9 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
     preview_window(ctx, st);
 }
 
-fn profile_ui(ui: &mut egui::Ui, st: &mut AppState) {
+fn profile_ui(ui: &mut egui::Ui, st: &mut AppState, name: &str) {
     let mut p = st.settings.output.clone();
+    let sample = |p: &OutputProfile| output_name(st.doc.design(), p, name);
     let default = formats(&OutputProfile::default(), st.doc.design(), &st.machines);
     let before = p.preset();
     let mut preset = before;
@@ -1217,7 +1278,11 @@ fn profile_ui(ui: &mut egui::Ui, st: &mut AppState) {
             egui::ScrollArea::vertical()
                 .max_height(height)
                 .auto_shrink([false, true])
-                .show(ui, |ui| details_ui(ui, &mut p, default));
+                .show(ui, |ui| {
+                    details_ui(ui, &mut p, default);
+                    let text = sample(&p);
+                    crate::output_names::names_ui(ui, &mut p, &text);
+                });
         });
     st.set_settings(crate::workspace::Settings {
         output: p,
@@ -1365,18 +1430,40 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
                 ui.label(tr("Name"));
                 ui.text_edit_singleline(&mut dlg.name);
                 ui.end_row();
+                let any = Part::ALL.into_iter().skip(1).any(|p| st.has_part(p));
+                if any {
+                    ui.label(tr("Design"));
+                    crate::parts::choice(ui, st, "output_part", &mut dlg.part);
+                    ui.end_row();
+                } else {
+                    dlg.part = Part::All;
+                }
             });
+            crate::output_names::profiles_ui(ui, st, &mut dlg.folder, &mut dlg.new_profile);
             ui.separator();
-            profile_ui(ui, st);
+            let name = dlg.part.file_name(dlg.name.trim());
+            profile_ui(ui, st, &name);
             ui.separator();
-            let report = st.export_report();
+            let whole = dlg.part == Part::All;
+            let mut report = if whole {
+                st.export_report()
+            } else {
+                let made = st.design_part(dlg.part);
+                st.report_of(&made.0, &made.1)
+            };
+            if dlg.part == Part::Stones {
+                report.errors.retain(|e| e.text != crate::export::NO_STITCHES);
+            }
+            if !whole {
+                ui.weak(tr("The project file is not written: it has the whole design."));
+            }
             for e in &report.errors {
                 ui.colored_label(Color32::from_rgb(220, 60, 50), format!("⛔ {}", e.text));
             }
             let proj = dlg
                 .folder
                 .join(format!("{}.{}", dlg.name.trim(), project::FILE_EXTENSION));
-            let other = st.is_other_project(&proj);
+            let other = whole && st.is_other_project(&proj);
             if other {
                 ui.colored_label(
                     Color32::from_rgb(220, 60, 50),
@@ -1401,7 +1488,11 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
     open &= !cancel;
     if run {
         let name = dlg.name.trim().to_string();
-        match st.queue_output_design(&dlg.folder, &name, dlg.replace) {
+        let queued = match dlg.part {
+            Part::All => st.queue_output_design(&dlg.folder, &name, dlg.replace),
+            part => st.queue_output_part(&dlg.folder, &name, part),
+        };
+        match queued {
             Ok(()) => {
                 st.message = crate::i18n::fill("Output of {} is in the queue (the Exports tab shows it).", &[&name]);
                 st.output = None;

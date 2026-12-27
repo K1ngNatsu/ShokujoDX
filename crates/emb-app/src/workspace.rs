@@ -721,6 +721,11 @@ pub struct Settings {
     pub ribbon_collapsed: bool,
     /// Which files Output design makes.
     pub output: crate::output::OutputProfile,
+    /// The saved output profiles, the name of the one that is chosen
+    /// (empty: none), and the folder of the last output (ADR 0275).
+    pub output_profiles: Vec<crate::output_names::SavedProfile>,
+    pub output_profile: String,
+    pub output_folder: Option<std::path::PathBuf>,
     /// The template that New uses (a name in the templates folder). `None`:
     /// the built-in settings.
     pub template: Option<String>,
@@ -875,6 +880,9 @@ impl Default for Settings {
             ribbon_tab: Default::default(),
             ribbon_collapsed: false,
             output: Default::default(),
+            output_profiles: Vec::new(),
+            output_profile: String::new(),
+            output_folder: None,
             template: None,
             backup_minutes: 2,
             restore_tabs: true,
@@ -1849,6 +1857,9 @@ pub fn zoom_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState) {
         if let Some(bb) = BBox::from_points([a, b])
             && bb.width().max(bb.height()) * st.view.scale() > 4.0
         {
+            if st.picture_area_waits() {
+                return st.end_picture_area(Some(bb));
+            }
             st.push_view();
             st.view.fit(rect, bb);
         }
@@ -1856,6 +1867,9 @@ pub fn zoom_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState) {
     if response.clicked()
         && let Some(p) = response.interact_pointer_pos()
     {
+        if st.picture_area_waits() {
+            return;
+        }
         let f = if ui.input(|i| i.modifiers.shift) { 0.5 } else { 2.0 };
         st.push_view();
         st.view.zoom_at(rect, p, f);

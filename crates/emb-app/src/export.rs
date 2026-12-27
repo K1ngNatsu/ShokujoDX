@@ -17,6 +17,7 @@ use emb_model::{HoopSelection, StitchKind, project};
 use crate::app::AppState;
 use crate::file::Notice;
 use crate::i18n::tr;
+use crate::parts::Part;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
@@ -86,6 +87,8 @@ impl Format {
 #[derive(Debug, Clone)]
 pub struct ExportDialog {
     pub format: Format,
+    /// The whole design or a part of it (P28 Milestone 5).
+    pub part: Part,
 }
 
 /// The error of a design with no stitches.
@@ -125,13 +128,21 @@ impl AppState {
             .and_then(|m| Format::ALL.into_iter().find(|f| f.ext() == m.default_format))
             .filter(|f| f.not_ready().is_none())
             .unwrap_or(Format::Dst);
-        self.export = Some(ExportDialog { format: default });
+        self.export = Some(ExportDialog {
+            format: default,
+            part: Part::All,
+        });
     }
 
     /// Summary and checks for the current design.
     pub fn export_report(&mut self) -> Report {
         let plan = self.plan_view().plan.clone();
-        let d = self.doc.design();
+        self.report_of(self.doc.design(), &plan)
+    }
+
+    /// Summary and checks for the design `d` with its plan (the open design,
+    /// or a part of it).
+    pub fn report_of(&self, d: &emb_model::Design, plan: &emb_stitch::StitchPlan) -> Report {
         let s = &plan.stitches;
         let mut r = Report {
             size: s.extents().map(|b| (b.width(), b.height())),
@@ -252,6 +263,27 @@ impl AppState {
         r
     }
 
+    /// Writes the machine file of a part of the design (ADR 0276). There is
+    /// no project file: the project has the whole design.
+    pub fn export_part_to(&mut self, path: &Path, format: Format, part: Part) -> Result<(), String> {
+        let made = self.design_part(part);
+        let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned());
+        let machine = self.machine_for_files(made.0.machine.as_deref());
+        let needles = self.catalogs().needle_plan(&made.0, &made.1.stitches);
+        let bytes = emb_formats::write_machine_with(
+            format.ext(),
+            &made.1.stitches,
+            stem.as_deref().unwrap_or(&made.0.name),
+            &crate::output::local_stamp(),
+            machine.as_ref(),
+            needles.as_ref(),
+        )
+        .ok_or_else(|| crate::i18n::fill("{} cannot be written", &[&format.label()]))?;
+        emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        self.message = crate::i18n::fill("Exported {}", &[&path.display()]);
+        Ok(())
+    }
+
     /// Writes the machine file and the project file next to it.
     pub fn export_to(&mut self, path: &Path, format: Format) -> Result<(), String> {
         if let Some(why) = format.not_ready() {
@@ -325,7 +357,16 @@ impl AppState {
 /// Shows the export dialog if it is open.
 pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
     let Some(mut dlg) = st.export.clone() else { return };
-    let report = st.export_report();
+    if !st.has_part(dlg.part) {
+        dlg.part = Part::All;
+    }
+    let report = match dlg.part {
+        Part::All => st.export_report(),
+        part => {
+            let made = st.design_part(part);
+            st.report_of(&made.0, &made.1)
+        }
+    };
     let mut close = false;
     let mut export = false;
     let mut show_at: Option<Point> = None;
@@ -358,6 +399,11 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
                         }
                     });
                 ui.end_row();
+                if [Part::Selection, Part::Embroidery].into_iter().any(|p| st.has_part(p)) {
+                    ui.label(tr("Design"));
+                    crate::parts::choice(ui, st, "export_part", &mut dlg.part);
+                    ui.end_row();
+                }
                 let d = st.doc.design();
                 let machine = d.machine.as_deref().and_then(|m| st.machines.get(m));
                 ui.label(tr("Machine"));
@@ -473,7 +519,7 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
         return;
     }
     if export {
-        let name = format!("{}.{}", st.doc.design().name, dlg.format.ext());
+        let name = format!("{}.{}", dlg.part.file_name(&st.doc.design().name), dlg.format.ext());
         let picked = rfd::FileDialog::new()
             .set_title(tr("Export Machine File"))
             .add_filter(dlg.format.label(), &[dlg.format.ext()])
@@ -482,7 +528,11 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
             .save_file();
         if let Some(path) = picked {
             let path = crate::file::with_ext(&path, dlg.format.ext());
-            match st.export_to(&path, dlg.format) {
+            let written = match dlg.part {
+                Part::All => st.export_to(&path, dlg.format),
+                part => st.export_part_to(&path, dlg.format, part),
+            };
+            match written {
                 Ok(()) => {
                     st.export = None;
                     return;

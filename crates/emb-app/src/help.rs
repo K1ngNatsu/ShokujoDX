@@ -278,6 +278,7 @@ pub const WINDOW_HELP: &[(&str, &str)] = &[
     ("Overview", "canvas"),
     ("Output Design", "files-and-output"),
     ("Print Preview", "files-and-output"),
+    ("Save Picture", "files-and-output"),
     ("Design Details", "library"),
     ("Report Settings", "files-and-output"),
     ("Send to USB", "files-and-output"),

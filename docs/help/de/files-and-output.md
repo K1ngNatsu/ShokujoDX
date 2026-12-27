@@ -106,6 +106,27 @@ Ihre Wahl für das nächste Mal. Die Arbeit kommt in die Warteschlange; der
 Bereich **Exporte** zeigt sie, damit Sie weiterarbeiten können. Siehe
 [Anleitung: Ausgabe für die Produktion](tutorial-output).
 
+### Dateinamen und gespeicherte Profile
+
+- **Details** stellt auch die Namen ein: **Text vor den Namen** und eine
+  **Laufende Nummer** nach dem Namen oder an seiner Stelle. Das Programm
+  zählt weiter und überspringt die Nummern der Dateien, die im Ordner sind.
+  Die Projektdatei behält ihren eigenen Namen.
+- **Profil** oben behält die Einstellungen des Fensters unter einem Namen,
+  zum Beispiel eines für jede Maschine. **Speichern unter** macht ein
+  Profil; es behält die Dateien, die Namen und den Ordner. Ein "*" zeigt,
+  dass die Einstellungen anders sind als das Profil.
+- **Ausgabe > Jetzt ausgeben** macht die Dateien noch einmal ohne Fenster,
+  im Ordner des Profils oder der letzten Ausgabe.
+
+### Ein Teil des Designs
+
+**Design** im Fenster Design ausgeben und in **Maschinendatei exportieren**
+wählt **Ausgewählte Objekte**, **Nur die Stickerei** oder **Nur die
+Strasssteine**, zum Beispiel um einen Namen noch einmal zu sticken. Der
+Teil stickt an seiner Stelle im Rahmen. Für einen Teil wird die Projektdatei
+nicht geschrieben.
+
 ## Das Arbeitsblatt und das Freigabeblatt
 
 **Ausgabe > Druckvorschau** zeigt das **Produktions-Arbeitsblatt** und das
@@ -155,6 +176,9 @@ die ausgewählten Designs auch ausgeben.
 
 ## Andere Dateien
 
+- **Ausgabe > Bild speichern**: ein PNG-Bild des ganzen Designs, der
+  aktuellen Ansicht oder eines Bereichs, den Sie auf der Arbeitsfläche
+  aufziehen.
 - **Ausgabe > SVG exportieren**: das Designbild als SVG, die Stiche als
   Linien in den Garnfarben, in echter Größe.
 - **Ausgabe > Umrisse exportieren**: die Formen als SVG- oder EMF-Pfade.
