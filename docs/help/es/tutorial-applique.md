@@ -2,7 +2,7 @@
 id: tutorial-applique
 title: "Tutorial: un aplique"
 group: tutorials
-keywords: tutorial, aplique, applique, pieza de tela, colocación, fijación, cubierta, satén, parada, cortar, archivo de plóter, capas, combinar, parcial, de la selección, volver al original, borde como cubierta
+keywords: tutorial, aplique, applique, pieza de tela, colocación, fijación, cubierta, satén, parada, cortar, archivo de plóter, capas, combinar, parcial, de la selección, volver al original, borde como cubierta, rellenar con tela, edredón, vidriera, fusionar, hoja de patrones, punto de festón, puntada E, zigzag, relieve, sacar el bastidor, línea de corte, imagen de tela
 ---
 # Tutorial: un aplique
 
@@ -38,9 +38,9 @@ aplique:
    que se deshilacha; defina el **Ancho del zigzag** y la distancia
    **Dentro del contorno**. **Parada para cortar la tela** hace que la
    máquina se detenga después de la fijación.
-3. **Satén de cubierta**: un borde de satén sobre el filo cortado. Defina
-   el **Ancho de cubierta** (lo habitual es de 3 a 4 mm) y la distancia
-   **Fuera del contorno**.
+3. **Cubierta**: puntadas sobre el filo cortado, normalmente **Satén**.
+   Defina el **Ancho de cubierta** (lo habitual es de 3 a 4 mm) y la
+   distancia **Fuera del contorno**.
 
 Defina el **Color de la tela**, para que el lienzo y las imágenes muestren
 la tela del corazón. **Superficie de la tela** define su trama en el
@@ -66,7 +66,60 @@ aspecto 3D (sarga si no la define).
 3. Borde la fijación. La máquina se detiene.
 4. Saque el bastidor de la máquina (no saque la tela del bastidor). Corte
    la tela cerca de la fijación, por fuera.
-5. Vuelva a poner el bastidor y borde el satén de cubierta.
+5. Vuelva a poner el bastidor y borde la cubierta.
+
+## Otras cubiertas y pasos
+
+- **3. Cubierta** tiene cinco tipos. **Satén** cubre todo el filo.
+  **Zigzag** es abierto y suave. **Puntada E** y **Punto de festón** son una
+  línea junto al filo con puntadas hacia la tela, para tela que no se
+  deshilacha. **Satén en relieve** sobresale.
+- **Girar en las esquinas** hace que las puntadas de una columna giren en
+  cada esquina. Está activado en una cubierta nueva en zigzag o en relieve.
+- **Línea de colocación hacia fuera**: con 1 o 2 mm, se ve la línea
+  alrededor de la pieza de tela que pone.
+- **Línea de corte y parada**: una línea sobre la tela antes de la fijación.
+  Corte por ella cuando la máquina se detenga. Entonces no hay parada
+  después de la fijación.
+- **Sacar el bastidor en las paradas**: antes de cada parada, la máquina
+  corta el hilo y saca el bastidor hacia usted; después vuelve al lugar
+  exacto. **Lugar de la aguja** define cuánto: **Automático** es la parte
+  trasera del bastidor. **El bastidor de la máquina debe ser el bastidor del
+  diseño**: en uno más pequeño, la aguja golpearía el marco. Los archivos
+  PES, PEC y VP3 no pueden tener este movimiento. Desactívelo si su máquina
+  ya saca el bastidor ella misma.
+
+## Mostrar su tela
+
+Haga una foto de la tela justo desde arriba. Haga clic en **Digitalizar >
+Aplique > Imágenes de telas**, después en **Añadir una imagen…**, y defina
+el ancho real de la tela de la foto. **En la selección** la pone en el
+aplique seleccionado; **Imagen de tela** en Propiedades del objeto también,
+y cada pieza puede tener la suya en **Capas**. La muestran el lienzo, el
+aspecto 3D y la hoja de aprobación.
+
+## Tela a partir de un dibujo
+
+Para un dibujo con muchas áreas (un edredón, una vidriera):
+
+1. Dibuje o importe las líneas.
+2. Haga clic en **Digitalizar > Aplique > Rellenar con tela**.
+3. Haga clic en cada área entre las líneas. Cada clic añade una pieza al
+   mismo aplique, así todas las piezas se bordan con las mismas paradas. Los
+   huecos de hasta 0,8 mm se cierran. Mayús+clic empieza un aplique nuevo,
+   por ejemplo para otra tela.
+
+**Fusionar piezas de tela** hace una pieza de las que se tocan. **Editar >
+Separar** crea un aplique de cada pieza.
+
+## Imprimir las piezas
+
+**Digitalizar > Aplique > Hoja de patrones** crea un PDF con cada pieza a
+tamaño real y con un número. Imprímalo al 100 % y mida la línea de prueba.
+Una pieza más grande que el papel va en varias hojas: córtelas por el marco
+gris y únalas en las marcas con la misma letra. Active **Hoja de patrones
+del aplique (PDF)** en **Producir diseño**, y la hoja de trabajo mostrará
+los mismos números y una lista de las piezas.
 
 ## Cortar la pieza con una cortadora
 

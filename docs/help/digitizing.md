@@ -124,6 +124,9 @@ Enter; then holes, if any; then Enter again. The program sews a placement
 line, stops, sews a tack-down, stops so you can cut the fabric, and sews
 a cover satin. See [Tutorial: an appliqué](tutorial-applique).
 
+**Fill with Fabric** makes a piece of appliqué fabric of an area between
+lines: click in it. Each click adds a piece to the selected appliqué.
+
 ## Change the shape: Reshape
 
 1. Select the object and click **Reshape** (Digitize > Select). Or

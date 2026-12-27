@@ -198,6 +198,8 @@ diseños también puede producir los diseños seleccionados.
 - **Producción > Exportar contornos**: las formas como trazados SVG o EMF.
 - **Digitalizar > Archivo de plóter**: las líneas de corte de las piezas
   de aplique (SVG, DXF).
+- **Digitalizar > Hoja de patrones**: las piezas de aplique a tamaño real en
+  papel, con números (PDF).
 - **Especial > Plantilla**: la plantilla de strass (SVG, DXF, PDF).
 - **Especial > Gráfico**: el gráfico de punto de cruz (PDF).
 - **Bastidor > Plantilla del bastidor**: el campo del bastidor a tamaño real

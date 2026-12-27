@@ -29,10 +29,19 @@ lugar vacío del lienzo) tiene:
 
 - **Mostrar**, **Bloquear** y la atenuación de la imagen.
 - **Ancho** (la altura sigue), **Centro X** e **Y**.
-- **Reemplazar…** carga otra imagen en el mismo lugar.
+- **Reemplazar…** carga otra imagen en lugar de esta.
+- **Añadir imagen…** pone una imagen más encima. Una lista muestra todas las
+  imágenes, la de arriba primero: haga clic en una imagen para cambiarla y
+  use las flechas para subirla o bajarla. Calcar, recortar y las demás
+  herramientas de imagen trabajan con la imagen en la que hizo clic.
 - **Editar en otro programa** abre la imagen en el programa de imágenes
   del ordenador. Guárdela allí: la imagen de fondo cambia aquí.
 - **Quitar**.
+
+También puede copiar una imagen en otro programa (una captura de pantalla,
+una imagen de la web) y pulsar **Ctrl+V** en el lienzo, o hacer clic en
+**Arte > Imagen > Pegar imagen**. Una imagen nueva sobre otras no está
+bloqueada: arrástrela a su lugar y luego bloquéela.
 
 La imagen de fondo no se borda.
 

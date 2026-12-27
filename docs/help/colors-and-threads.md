@@ -92,6 +92,12 @@ gives the fabric two colors: the light threads of a denim, or the second
 fiber of a heather. **None** gives it one color again. **View > Fabric**
 also has the **Background**, with the **Fabric** command.
 
+**Fabric Pictures** (next to the background) puts a photo of your fabric
+behind the design: **Add a Picture…**, set the real width of the fabric in
+the photo, and choose it at **Fabric behind the design**. It is in the
+project file, and each colorway can have its own. A new background color
+takes its place.
+
 ## The color wheel
 
 Open **Color wheel** in the Threads panel. It shows the colors of the

@@ -234,6 +234,13 @@ collar of a polo, the front panels or the brim of a cap, the cuffs of a
 sweatshirt) get a second color; clear a part in **Trim parts** to give
 it the product color.
 
+**Product size** sets how large the product is, so you see an 80 mm logo
+as it is on a small or a large shirt. The letters are examples: measure
+the garment laid flat, and set its **Width** and **Length**. **Measure from
+the product** shows how far the design is from the collar, the shoulder,
+the hem, the center line and other lines. Change a number, and the design
+moves there. Not for a cap.
+
 For a photo of your own product, **Edit the Photo…** opens the
 **Product Photo** window. **Pick Color** and a click on the product mark
 the area of that color (seams and stitches in it too; **Tolerance** sets

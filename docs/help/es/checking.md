@@ -250,6 +250,13 @@ de un polo, los paneles delanteros o la visera de una gorra, los puños
 de una sudadera) reciben un segundo color; desmarque una parte en
 **Partes del ribete** para darle el color del producto.
 
+**Tamaño del producto** define lo grande que es el producto, para ver un
+logotipo de 80 mm como queda en una camiseta pequeña o grande. Las letras
+son ejemplos: mida la prenda extendida y defina su **Ancho** y su
+**Longitud**. **Medir desde el producto** muestra a qué distancia está el
+diseño del cuello, el hombro, el dobladillo, la línea central y otras
+líneas. Cambie un número y el diseño va a ese lugar. No para una gorra.
+
 Para una foto de su propio producto, **Editar la foto…** abre la ventana
 **Foto del producto**. **Elegir color** y un clic en el producto marcan la
 zona de ese color (también las costuras y puntadas en ella; **Tolerancia**

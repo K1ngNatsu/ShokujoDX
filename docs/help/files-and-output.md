@@ -185,6 +185,8 @@ selected designs too.
 - **Output > Export Outlines**: the shapes as SVG or EMF paths.
 - **Digitize > Cutter File**: the cut lines of the appliqué pieces (SVG,
   DXF).
+- **Digitize > Pattern Sheet**: the appliqué pieces at full size on paper,
+  with numbers (PDF).
 - **Specialty > Template**: the rhinestone template (SVG, DXF, PDF).
 - **Specialty > Chart**: the cross-stitch chart (PDF).
 - **Hoop > Hoop Template**: the hoop field at full size (PDF).
