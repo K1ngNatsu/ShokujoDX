@@ -849,6 +849,37 @@ mod tests {
     }
 
     #[test]
+    fn a_wrong_place_of_a_function_is_out_of_range() {
+        let with = |at: Point, along: f64| {
+            let mut d = Design::new("t");
+            let t = d.add_thread("Red", crate::Rgb(200, 0, 0));
+            let path = emb_geom::Path::new()
+                .move_to(Point::ZERO)
+                .line_to(Point::new(10.0, 0.0));
+            let params = crate::RunningParams::default();
+            let id = d.add_object(t, crate::ObjectKind::Running { path, params });
+            let mut place = crate::StitchPlace::at(at);
+            place.along = along;
+            let f = crate::StitchFunction::new(place, crate::FunctionKind::Trim);
+            d.object_mut(id).unwrap().stitch_functions = vec![f];
+            d
+        };
+        let good = with(Point::new(5.0, 0.0), 0.5);
+        assert!(out_of_range(&good, None).is_none());
+        assert!(from_str(&to_string(&good)).is_ok());
+        for (at, along) in [
+            (Point::new(f64::NAN, 0.0), 0.5),
+            (Point::new(0.0, f64::INFINITY), 0.5),
+            (Point::new(1e9, 0.0), 0.5),
+            (Point::new(5.0, 0.0), f64::NAN),
+            (Point::new(5.0, 0.0), 1e300),
+        ] {
+            assert!(out_of_range(&with(at, along), None).is_some(), "{at:?} {along}");
+        }
+        assert!(from_str(&to_string(&with(Point::new(1e9, 0.0), 0.5))).is_err());
+    }
+
+    #[test]
     fn a_far_start_point_is_out_of_range() {
         let mut d = crate::Design::new("t");
         d.start_end.start = Some(crate::Anchor::Point {
