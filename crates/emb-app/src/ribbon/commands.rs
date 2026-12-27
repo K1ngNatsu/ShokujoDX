@@ -609,6 +609,12 @@ pub enum Cmd {
     InsertMachineFile,
     OutputDesign,
     PrintPreview,
+    /// The output files of the profile, with no window.
+    OutputNow,
+    /// A picture of the design, the view or an area.
+    SavePicture,
+    /// The company, the logo and the sections of the sheets.
+    ReportSettings,
     BatchOutput,
     Fabric,
     SewTimes,
@@ -616,6 +622,10 @@ pub enum Cmd {
     Quote,
     OrderDetails,
     ThreadStock,
+    /// Own thread charts (P28 Milestone 6).
+    ThreadCharts,
+    /// The run time on each machine of the user.
+    CompareMachines,
     Scripts,
     Fonts,
     LetteringOnLine,
@@ -2057,6 +2067,25 @@ impl Cmd {
                 tr("Print Preview"),
                 tr("The production worksheet and the approval sheet as they print. Save them as PDF."),
             ),
+            Cmd::OutputNow => (
+                g(ph::LIGHTNING),
+                tr("Output Now"),
+                tr(
+                    "Make the files of Output Design again with the same settings, in the folder of the profile or of the last output. No window opens.",
+                ),
+            ),
+            Cmd::SavePicture => (
+                g(ph::CAMERA),
+                tr("Save Picture"),
+                tr("A PNG picture of the whole design, of the current view or of an area."),
+            ),
+            Cmd::ReportSettings => (
+                g(ph::IDENTIFICATION_CARD),
+                tr("Report Settings"),
+                tr(
+                    "Your company, logo and terms on the worksheet, the approval sheet, the quote and the other sheets, and the parts that print.",
+                ),
+            ),
             Cmd::BatchOutput => (
                 g(ph::FILES),
                 tr("Batch Output"),
@@ -2327,6 +2356,16 @@ impl Cmd {
                     "The customer, the order number, the garment, the sizes, the placement and the due date of this design, for the worksheet and the approval sheet.",
                 ),
             ),
+            Cmd::ThreadCharts => (
+                g(ph::NOTEBOOK),
+                tr("Thread Charts"),
+                tr("Make and change your own thread charts, and write them to files."),
+            ),
+            Cmd::CompareMachines => (
+                g(ph::SCALES),
+                tr("Compare Machines"),
+                tr("The run time of the design and of its order on each of your machines."),
+            ),
             Cmd::ThreadStock => (
                 g(ph::WAREHOUSE),
                 tr("Thread Stock"),
@@ -2459,6 +2498,8 @@ impl Cmd {
                 | Cmd::OutputDesign
                 | Cmd::BatchOutput
                 | Cmd::PrintPreview
+                | Cmd::ReportSettings
+                | Cmd::SavePicture
                 | Cmd::SendToUsbChoose
                 | Cmd::SaveDecoration
                 | Cmd::NewFromTemplate
@@ -2512,6 +2553,8 @@ impl Cmd {
                 | Cmd::OrderDetails
                 | Cmd::Quote
                 | Cmd::ThreadStock
+                | Cmd::ThreadCharts
+                | Cmd::CompareMachines
                 | Cmd::Sketch(SketchCmd::Parameters | SketchCmd::Keys)
         )
     }
@@ -2550,6 +2593,7 @@ impl Cmd {
                 | Cmd::ImportChart
                 | Cmd::InsertMachineFile
                 | Cmd::BatchOutput
+                | Cmd::OutputNow
                 | Cmd::ExportSvg
                 | Cmd::ExportInkstitch
                 | Cmd::HoopTemplate

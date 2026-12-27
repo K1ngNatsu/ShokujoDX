@@ -22,12 +22,57 @@ use serde::{Deserialize, Serialize};
 
 use crate::{StitchDesign, StitchKind};
 
-/// The part of each stitch where the bobbin thread shows on the back.
+/// The part of each stitch where the bobbin thread shows on the back, if
+/// the user sets no other part ([`BobbinShares`]).
 pub const BOBBIN_SHARE: f64 = 0.4;
 /// The tail of top thread at a start or a trim, in mm.
 pub const TAIL_MM: f64 = 15.0;
 /// The fabric thickness when the design has no fabric, in mm.
 pub const DEFAULT_THICKNESS_MM: f64 = 0.6;
+
+/// The parts that a user can set. Outside of them the tension is so wrong
+/// that the estimate has no use.
+pub const BOBBIN_SHARES: std::ops::RangeInclusive<f64> = 0.1..=0.8;
+
+/// What the thread goes through: the fabric, and the part of each stitch
+/// where the bobbin thread shows on the back. A thickness alone has the
+/// usual part.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Sewing {
+    pub thickness_mm: f64,
+    pub bobbin_share: f64,
+}
+
+impl From<f64> for Sewing {
+    fn from(thickness_mm: f64) -> Self {
+        Sewing {
+            thickness_mm,
+            bobbin_share: BOBBIN_SHARE,
+        }
+    }
+}
+
+/// The parts of the bobbin thread that the user measured (P28 Milestone 6,
+/// ADR 0278), by the id of the fabric and by the id of the machine.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BobbinShares {
+    pub fabrics: std::collections::BTreeMap<String, f64>,
+    pub machines: std::collections::BTreeMap<String, f64>,
+}
+
+impl BobbinShares {
+    /// The part for `fabric` on `machine`: the one of the fabric, else the
+    /// one of the machine, else [`BOBBIN_SHARE`].
+    pub fn of(&self, fabric: Option<&str>, machine: Option<&str>) -> f64 {
+        fabric
+            .and_then(|id| self.fabrics.get(id))
+            .or_else(|| machine.and_then(|id| self.machines.get(id)))
+            .copied()
+            .filter(|v| v.is_finite())
+            .map_or(BOBBIN_SHARE, |v| v.clamp(*BOBBIN_SHARES.start(), *BOBBIN_SHARES.end()))
+    }
+}
 
 /// The thread of one color block, in sew order.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -92,8 +137,13 @@ impl ThreadPrices {
     }
 }
 
-/// The thread that `s` uses, on a fabric `thickness_mm` thick.
-pub fn thread_use(s: &StitchDesign, thickness_mm: f64) -> ThreadUse {
+/// The thread that `s` uses with `sewing` (or on a fabric of a thickness in
+/// mm, with the usual part of bobbin thread).
+pub fn thread_use(s: &StitchDesign, sewing: impl Into<Sewing>) -> ThreadUse {
+    let Sewing {
+        thickness_mm,
+        bobbin_share: share,
+    } = sewing.into();
     let t = thickness_mm.max(0.0);
     // Length on the fabric, needle points and tails of each block.
     let mut blocks: Vec<(f64, usize, usize)> = vec![(0.0, 0, 0)];
@@ -124,8 +174,8 @@ pub fn thread_use(s: &StitchDesign, thickness_mm: f64) -> ThreadUse {
     let colors: Vec<ColorUse> = blocks
         .iter()
         .map(|&(len, n, tails)| ColorUse {
-            top_mm: len * (2.0 - BOBBIN_SHARE) + n as f64 * t + tails as f64 * TAIL_MM,
-            bobbin_mm: len * BOBBIN_SHARE + n as f64 * t,
+            top_mm: len * (2.0 - share) + n as f64 * t + tails as f64 * TAIL_MM,
+            bobbin_mm: len * share + n as f64 * t,
         })
         .collect();
     ThreadUse {
@@ -182,6 +232,36 @@ mod tests {
         assert!((u.top_mm - u.colors.iter().map(|c| c.top_mm).sum::<f64>()).abs() < 1e-9);
         // A thicker fabric takes more thread.
         assert!(thread_use(&design(), 3.0).top_mm > u.top_mm);
+    }
+
+    #[test]
+    fn the_part_of_the_bobbin_of_the_fabric_comes_before_the_machine() {
+        let mut b = BobbinShares::default();
+        assert_eq!(b.of(Some("denim"), Some("m")), BOBBIN_SHARE);
+        b.machines.insert("m".into(), 0.3);
+        assert_eq!(b.of(Some("denim"), Some("m")), 0.3);
+        b.fabrics.insert("denim".into(), 0.5);
+        assert_eq!(b.of(Some("denim"), Some("m")), 0.5);
+        assert_eq!(b.of(None, Some("m")), 0.3);
+        // Values of a damaged file.
+        b.fabrics.insert("denim".into(), 7.0);
+        assert_eq!(b.of(Some("denim"), None), 0.8);
+        b.fabrics.insert("denim".into(), f64::NAN);
+        assert_eq!(b.of(Some("denim"), None), BOBBIN_SHARE);
+        // More bobbin thread is less top thread; all of it stays the same.
+        let at = |bobbin_share| {
+            thread_use(
+                &design(),
+                Sewing {
+                    thickness_mm: 1.0,
+                    bobbin_share,
+                },
+            )
+        };
+        let (a, c) = (at(0.2), at(0.5));
+        assert!(a.bobbin_mm < c.bobbin_mm && a.top_mm > c.top_mm);
+        assert!((a.bobbin_mm + a.top_mm - c.bobbin_mm - c.top_mm).abs() < 1e-9);
+        assert_eq!(at(BOBBIN_SHARE), thread_use(&design(), 1.0));
     }
 
     #[test]

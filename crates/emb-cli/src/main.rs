@@ -14,7 +14,8 @@ Usage:
       with no colors takes them from a .inf, .edr or .col file next to it),
       then write a machine file (.dst, .vp3, .pes, .pec, .exp, .jef, .xxx,
       .tbf, .tap, .u01), the stitch list as JSON (.json) or the design
-      picture as SVG (.svg).
+      picture as SVG (.svg). A design in hoopings gets a machine file for
+      each hooping (<output>_1.dst, <output>_2.dst, ...).
   emb-cli inkstitch <design> <out.svg>
       Write a design (.embproj, .svg) as an SVG file with the settings of
       Ink/Stitch: fills, satin columns and lines with their stitch types
@@ -25,7 +26,7 @@ Usage:
       map over 5 layers of thread and, for free-standing lace, the parts
       that touch no other part.
   emb-cli output <input>... --dir <dir> [--machine <id>] [--format vp3,dst]
-                 [--worksheet] [--approval] [--picture] [--svg] [--csv] [--paper a4|letter]
+                 [--worksheet] [--approval] [--colorways] [--films] [--picture] [--svg] [--csv] [--paper a4|letter]
                  [--fabric <id>] [--barcode none|code39|code128] [--clearance <mm>]
                  [--flat-picture] [--dpi <72-600>] [--clear-picture] [--sewout-gif]
                  [--replace]
@@ -36,6 +37,8 @@ Usage:
       (--flat-picture: the flat look), 254 dots for each inch (--dpi) and
       the fabric color (--clear-picture: no background, for a web shop).
       --sewout-gif writes the sew-out animation (<name> sew-out.gif).
+      A design in hoopings gets a machine file for each hooping
+      (<name>_1.vp3, <name>_2.vp3, ...); the other files have all of it.
       A project in the folder with the same name and another design stays;
       --replace writes over it (also for script --out).
   emb-cli library <folder>... [--search <text>] [--sort name|folder|date|size|stitches|colors|format]
@@ -269,9 +272,16 @@ fn library(
         .map(|f| std::fs::canonicalize(f).map_err(|e| format!("{f}: {e}")))
         .collect::<Result<_, _>>()?;
     let old = index_file.map(emb_library::Index::load).unwrap_or_default();
+    // The details of the machine files, beside the index file.
+    let details = index_file
+        .and_then(Path::parent)
+        .map(|d| emb_library::DetailsStore::load(&d.join("details.json")))
+        .transpose()?
+        .unwrap_or_default();
     let thumbs = index_file.and_then(Path::parent).map(|d| d.join("thumbnails"));
     let t = Instant::now();
-    let (index, report) = emb_library::scan(&roots, &old, thumbs.as_deref(), |_, _| true);
+    let (mut index, report) = emb_library::scan_with(&roots, &old, thumbs.as_deref(), true, |_, _| true);
+    index.take_details(&details);
     let scan_s = t.elapsed().as_secs_f64();
     if let Some(f) = index_file {
         index.save(f).map_err(|e| format!("{}: {e}", f.display()))?;
@@ -348,6 +358,8 @@ fn run(args: &[String]) -> Result<(), String> {
         formats: Vec::new(),
         worksheet: false,
         approval: false,
+        colorways: false,
+        films: false,
         picture: false,
         svg: false,
         paper: emb_render::page::Paper::Letter,
@@ -410,6 +422,8 @@ fn run(args: &[String]) -> Result<(), String> {
             }
             "--worksheet" => out.worksheet = true,
             "--approval" => out.approval = true,
+            "--colorways" => out.colorways = true,
+            "--films" => out.films = true,
             "--picture" => out.picture = true,
             "--svg" => out.svg = true,
             "--flat-picture" => out.flat_picture = true,
@@ -674,16 +688,18 @@ fn run(args: &[String]) -> Result<(), String> {
                 emb_cli::plan_options(&emb_model::Design::new(""), machine)?;
             }
             let input = read_fabric(input, &out.fabric)?;
-            let (s, warnings) = stitches(&input, machine)?;
+            let (files, warnings) = emb_cli::convert(&input, Path::new(output), machine)?;
             for w in warnings {
                 eprintln!("warning: {w}");
             }
-            emb_cli::write_output_for(&input, &s, Path::new(output), machine)?;
-            println!(
-                "wrote {output}: {} stitches, {} colors",
-                s.stitch_count(),
-                s.color_count()
-            );
+            for (path, s) in files {
+                println!(
+                    "wrote {}: {} stitches, {} colors",
+                    path.display(),
+                    s.stitch_count(),
+                    s.color_count()
+                );
+            }
             Ok(())
         }
         ["inkstitch", input, output] => {
@@ -760,7 +776,7 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         ["output", inputs @ ..] if !inputs.is_empty() => {
             let dir = dir.ok_or("output needs --dir <folder>")?;
-            let mut lines = vec![emb_render::sheet::csv_header().to_string()];
+            let mut rows = Vec::new();
             let mut failed = 0;
             let mut names = std::collections::BTreeSet::new();
             for input in inputs {
@@ -782,7 +798,7 @@ fn run(args: &[String]) -> Result<(), String> {
                                 dir.display()
                             );
                         }
-                        lines.push(emb_render::sheet::csv_line(&data));
+                        rows.push(emb_render::sheet::csv_row(&data));
                     }
                     Err(e) => {
                         eprintln!("{input}: {e}");
@@ -792,7 +808,7 @@ fn run(args: &[String]) -> Result<(), String> {
             }
             if csv {
                 let path = dir.join("designs.csv");
-                emb_geom::file::write(&path, lines.join("\n") + "\n")
+                emb_geom::file::write(&path, emb_render::sheet::csv_file(&rows))
                     .map_err(|e| format!("{}: {e}", path.display()))?;
                 println!("wrote {}", path.display());
             }

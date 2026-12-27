@@ -14,6 +14,7 @@ use emb_geom::text;
 use serde::{Deserialize, Serialize};
 
 use crate::chart::{ChartThread, Lab, ThreadChart};
+use crate::thread_use::Sewing;
 use crate::{Rgb, StitchDesign, ThreadLook};
 
 /// The name of the chart of the threads in stock.
@@ -383,8 +384,8 @@ impl BuyLine {
 /// The top thread of each different thread of `s`, in mm (a thread that
 /// sews two times is one thread, `needles::same_thread`), in the order of
 /// the first block of each thread.
-pub fn thread_lengths(s: &StitchDesign, thickness_mm: f64) -> Vec<(ThreadLook, f64)> {
-    let u = crate::thread_use::thread_use(s, thickness_mm);
+pub fn thread_lengths(s: &StitchDesign, sewing: impl Into<Sewing>) -> Vec<(ThreadLook, f64)> {
+    let u = crate::thread_use::thread_use(s, sewing);
     let mut out: Vec<(ThreadLook, f64)> = Vec::new();
     for (i, c) in u.colors.iter().enumerate() {
         let Some(t) = s.threads.get(i) else { continue };
@@ -407,7 +408,7 @@ pub fn thread_lengths(s: &StitchDesign, thickness_mm: f64) -> Vec<(ThreadLook, f
 pub fn threads_to_buy(
     stock: &ThreadStock,
     s: &StitchDesign,
-    thickness_mm: f64,
+    sewing: impl Into<Sewing>,
     quantity: u32,
     default_spool_m: f64,
 ) -> Vec<BuyLine> {
@@ -418,7 +419,7 @@ pub fn threads_to_buy(
     };
     let q = f64::from(quantity.max(1));
     let mut out = Vec::new();
-    for (look, mm) in thread_lengths(s, thickness_mm) {
+    for (look, mm) in thread_lengths(s, sewing) {
         let need_m = mm / 1000.0 * q;
         let (have_m, spool_m, min, reason) = match stock.find(&look).map(|i| &stock.threads[i]) {
             Some(t) if t.spools > 0 => {

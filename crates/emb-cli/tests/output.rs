@@ -20,6 +20,8 @@ fn output_with_a_fabric() {
         formats: vec!["vp3".into(), "dst".into()],
         worksheet: true,
         approval: false,
+        colorways: true,
+        films: true,
         picture: false,
         svg: true,
         paper: emb_render::page::Paper::A4,
@@ -34,7 +36,7 @@ fn output_with_a_fabric() {
         replace: false,
     };
     let (files, data) = output(&input, &out_dir, None, &o).unwrap();
-    assert_eq!(files.len(), 5, "{files:?}");
+    assert_eq!(files.len(), 7, "{files:?}");
     assert!(files.iter().all(|f| f.is_file()));
     let svg = std::fs::read_to_string(out_dir.join(format!("{name}.svg"))).unwrap();
     assert!(svg.starts_with("<?xml") && svg.contains("<polyline"));
@@ -110,6 +112,8 @@ fn output_does_not_write_over_its_artwork() {
         formats: vec!["dst".into()],
         worksheet: false,
         approval: false,
+        colorways: false,
+        films: false,
         picture: false,
         svg: true,
         paper: emb_render::page::Paper::A4,
@@ -186,5 +190,93 @@ fn a_script_does_not_write_over_the_project_of_another_design() {
     let done = run(&["--replace"]);
     assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
     assert_ne!(std::fs::read(&theirs).unwrap(), before);
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// A design in hoopings gets a file for each hooping, turned and centered
+/// (the audit of P33: `output` and `convert` wrote the plain design), also
+/// if the layout has only one hooping.
+#[test]
+fn a_design_in_hoopings_has_a_file_for_each_hooping() {
+    use emb_geom::{BBox, Path, Point};
+    let dir = temp_dir("hoopings");
+    let mut d = emb_model::Design::new("turn");
+    let t = d.add_thread("Blue", emb_model::Rgb(0, 0, 200));
+    d.add_object(
+        t,
+        ObjectKind::Fill {
+            outer: Path::rect(BBox::from_center_size(Point::ZERO, 330.0, 340.0)),
+            holes: Vec::new(),
+            params: Default::default(),
+        },
+    );
+    d.machine = Some("husqvarna_epic2".into());
+    let hoop = emb_model::HoopCatalog::builtin()
+        .get("husqvarna_majestic_turn")
+        .unwrap()
+        .clone();
+    let mut l = emb_model::HoopingLayout::auto(&d, &hoop, 20.0, 5.0).unwrap();
+    l.marks = false;
+    let o = OutputOptions {
+        formats: vec!["vp3".into()],
+        worksheet: false,
+        approval: false,
+        colorways: false,
+        films: false,
+        picture: false,
+        svg: false,
+        paper: emb_render::page::Paper::A4,
+        fabric: None,
+        barcode: emb_render::barcode::BarcodeKind::None,
+        stone_template: false,
+        stone_clearance_mm: emb_model::bling::DEFAULT_CLEARANCE_MM,
+        flat_picture: false,
+        picture_dpi: emb_cli::DEFAULT_DPI,
+        clear_picture: false,
+        sewout_gif: false,
+        replace: true,
+    };
+    let read = |p: &std::path::Path| emb_formats::vp3::read(&std::fs::read(p).unwrap()).unwrap();
+    for one in [false, true] {
+        let mut l = l.clone();
+        if one {
+            l.hoopings.remove(0);
+            l.splits.clear();
+        }
+        d.hooping = Some(l.clone());
+        let input = dir.join("turn.embproj");
+        project::save(&d, &input).unwrap();
+        let out_dir = dir.join(if one { "one" } else { "two" });
+        let (files, _) = output(&input, &out_dir, None, &o).unwrap();
+        let names: Vec<String> = files
+            .iter()
+            .map(|f| f.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        let n = l.hoopings.len();
+        assert_eq!(names[..n], ["turn_1.vp3", "turn_2.vp3"][..n], "{names:?}");
+        assert!(!out_dir.join("turn.vp3").exists());
+        let (made, notes) =
+            emb_cli::convert(&Input::Design(Box::new(d.clone())), &out_dir.join("conv.dst"), None).unwrap();
+        let outside = notes.iter().any(|w| w.contains("goes outside"));
+        assert!(made.len() == n && outside == one, "{notes:?}");
+        assert!(out_dir.join("conv_1.dst").is_file() && !out_dir.join("conv.dst").exists());
+        for (k, h) in l.hoopings.iter().enumerate() {
+            // Back on the fabric: the file of the right side is turned.
+            let turned = h.half_turn(&hoop);
+            let s = read(&files[k]);
+            let b = s.extents().unwrap();
+            assert!((b.height() - 340.0).abs() < 1.5, "{b:?}");
+            if one {
+                continue;
+            }
+            let x = [b.min.x, b.max.x].map(|x| h.center.x + if turned { -x } else { x });
+            let (lo, hi) = (x[0].min(x[1]), x[0].max(x[1]));
+            let want = if k == 0 { (-165.0, 0.5) } else { (-0.5, 165.0) };
+            assert!((lo - want.0).abs() < 1.0 && (hi - want.1).abs() < 1.0, "{k}: {lo} {hi}");
+        }
+    }
+    // A picture has all of the design, and a note says it.
+    let (made, notes) = emb_cli::convert(&Input::Design(Box::new(d)), &dir.join("all.svg"), None).unwrap();
+    assert!(made[0].0.ends_with("all.svg") && notes.iter().any(|w| w.contains("hoopings")));
     std::fs::remove_dir_all(&dir).ok();
 }

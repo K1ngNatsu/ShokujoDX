@@ -434,27 +434,33 @@ fn block_header(ui: &mut egui::Ui, st: &mut AppState, design: &Design, rect: Rec
         Stroke::new(1.0, text_color.gamma_multiply(0.4)),
         egui::StrokeKind::Outside,
     );
-    p.text(
-        Pos2::new(rect.left() + 46.0, rect.center().y),
-        Align2::LEFT_CENTER,
-        format!(
-            "{}. {}",
-            block_index + 1,
-            thread.map(|t| t.name.as_str()).unwrap_or("?")
-        ),
-        FontId::proportional(13.0),
-        text_color,
-    );
     let mut right = crate::kit::count(ids.len(), "1 object", "{} objects");
     if !same_thread.is_empty() {
         right = format!("↻ {right}");
     }
-    p.text(
+    let count = p.text(
         Pos2::new(rect.right() - 8.0, rect.center().y),
         Align2::RIGHT_CENTER,
         right,
         FontId::proportional(12.0),
         v.weak_text_color(),
+    );
+    // The name of the part (P28 Milestone 1), else the name of the thread.
+    let name = thread.map_or("?", |t| t.name.as_str());
+    let part = thread.map_or("", |t| t.part.trim());
+    let name = if part.is_empty() {
+        name.to_string()
+    } else {
+        format!("{part} · {name}")
+    };
+    one_line(
+        ui,
+        ui.painter(),
+        Pos2::new(rect.left() + 46.0, rect.center().y),
+        format!("{}. {name}", block_index + 1),
+        FontId::proportional(13.0),
+        text_color,
+        count.left() - 6.0,
     );
 
     let resp = if same_thread.is_empty() {

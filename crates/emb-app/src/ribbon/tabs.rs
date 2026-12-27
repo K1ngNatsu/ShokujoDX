@@ -627,7 +627,10 @@ pub(super) const COLOR: &[Panel] = &[
     Panel {
         title: "Thread Chart",
         main: true,
-        items: &[Custom(chart_pick, &[]), Small(&[Cmd::MatchChart, Cmd::ImportChart])],
+        items: &[
+            Custom(chart_pick, &[]),
+            Small(&[Cmd::MatchChart, Cmd::ThreadCharts, Cmd::ImportChart]),
+        ],
     },
     Panel {
         title: "Colorways",
@@ -793,23 +796,36 @@ pub(super) const OUTPUT: &[Panel] = &[
             Large(Cmd::Export),
             Large(Cmd::SendToUsb),
             Large(Cmd::OutputDesign),
-            Small(&[Cmd::SendToUsbChoose, Cmd::SendByEmail, Cmd::BatchOutput]),
+            Small(&[Cmd::OutputNow, Cmd::BatchOutput]),
+            Small(&[Cmd::SendToUsbChoose, Cmd::SendByEmail]),
         ],
     },
     Panel {
         title: "Print",
         main: true,
-        items: &[Large(Cmd::PrintPreview), Large(Cmd::TestSwatches)],
+        items: &[
+            Large(Cmd::PrintPreview),
+            Large(Cmd::ReportSettings),
+            Large(Cmd::TestSwatches),
+        ],
     },
     Panel {
         title: "Other Files",
         main: false,
-        items: &[Small(&[Cmd::ExportSvg, Cmd::ExportOutlines, Cmd::ExportInkstitch])],
+        items: &[
+            Large(Cmd::SavePicture),
+            Small(&[Cmd::ExportSvg, Cmd::ExportOutlines, Cmd::ExportInkstitch]),
+        ],
     },
     Panel {
         title: "Orders",
         main: false,
-        items: &[Large(Cmd::OrderDetails), Large(Cmd::Quote), Large(Cmd::ThreadStock)],
+        items: &[
+            Large(Cmd::OrderDetails),
+            Large(Cmd::Quote),
+            Large(Cmd::ThreadStock),
+            Large(Cmd::CompareMachines),
+        ],
     },
     Panel {
         title: "Product",

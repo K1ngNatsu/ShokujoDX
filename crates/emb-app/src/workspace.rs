@@ -725,6 +725,11 @@ pub struct Settings {
     pub ribbon_collapsed: bool,
     /// Which files Output design makes.
     pub output: crate::output::OutputProfile,
+    /// The saved output profiles, the name of the one that is chosen
+    /// (empty: none), and the folder of the last output (ADR 0275).
+    pub output_profiles: Vec<crate::output_names::SavedProfile>,
+    pub output_profile: String,
+    pub output_folder: Option<std::path::PathBuf>,
     /// The template that New uses (a name in the templates folder). `None`:
     /// the built-in settings.
     pub template: Option<String>,
@@ -758,6 +763,8 @@ pub struct Settings {
     pub my_hoops: Vec<String>,
     /// The folders of the design library (the Library tab).
     pub library_folders: Vec<std::path::PathBuf>,
+    /// The library does not look inside zip files (ADR 0274).
+    pub library_no_zips: bool,
     /// The Library tab showed (not the canvas) when the program ended; it
     /// shows again at the next start.
     pub library_open: bool,
@@ -811,6 +818,10 @@ pub struct Settings {
     /// Open makes objects with stitch types of the stitches of a machine
     /// file at once (Recognize Objects; P18 Milestone 4). Off by default.
     pub recognize_on_open: bool,
+    /// The limits of Recognize Objects that the user set last (ADR 0330),
+    /// also for `recognize_on_open`.
+    #[serde(skip_serializing_if = "standard_limits")]
+    pub recognize_limits: emb_art::parts::Limits,
     /// The check for a new version (ADR 0109).
     pub updates: crate::update::UpdateSettings,
     /// The start page shows when the program starts.
@@ -838,8 +849,12 @@ pub struct Settings {
     pub thread_height_limit_mm: f64,
     /// The prices of the thread, for the cost in Design info.
     pub thread_prices: emb_model::thread_use::ThreadPrices,
+    /// The part of the bobbin thread, by fabric and by machine (ADR 0278).
+    pub bobbin_shares: emb_model::thread_use::BobbinShares,
     /// The price lists of the Quote window (ADR 0064).
     pub price_lists: Vec<emb_model::quote::PriceList>,
+    /// The company, the logo and the sections of the sheets (ADR 0271).
+    pub report: emb_render::report::ReportSettings,
     /// The threads of the shop (Output > Thread Stock, ADR 0066).
     pub thread_stock: emb_model::stock::ThreadStock,
     /// The point of the selection that scaling keeps in place (Object
@@ -855,6 +870,12 @@ pub struct Settings {
     /// (`sketch::keys::KEYED`). `None`: the defaults (ADR 0232).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sketch_keys: Option<std::collections::BTreeMap<String, String>>,
+}
+
+/// The limits of Recognize Objects are the standard ones (they are not in
+/// the settings file then).
+fn standard_limits(l: &emb_art::parts::Limits) -> bool {
+    *l == Default::default()
 }
 
 impl Default for Settings {
@@ -875,6 +896,9 @@ impl Default for Settings {
             ribbon_tab: Default::default(),
             ribbon_collapsed: false,
             output: Default::default(),
+            output_profiles: Vec::new(),
+            output_profile: String::new(),
+            output_folder: None,
             template: None,
             backup_minutes: 2,
             restore_tabs: true,
@@ -888,6 +912,7 @@ impl Default for Settings {
             recent: Vec::new(),
             my_hoops: Vec::new(),
             library_folders: Vec::new(),
+            library_no_zips: false,
             library_open: false,
             send_targets: Default::default(),
             editing: Default::default(),
@@ -907,6 +932,7 @@ impl Default for Settings {
             wheel_fields: true,
             hoop_turns_design: true,
             recognize_on_open: false,
+            recognize_limits: Default::default(),
             updates: Default::default(),
             start_page: true,
             simple_mode: false,
@@ -918,7 +944,9 @@ impl Default for Settings {
             show_through_limit: emb_render::check::DEFAULT_SHOW_LIMIT,
             thread_height_limit_mm: emb_render::check::DEFAULT_HEIGHT_MM,
             thread_prices: Default::default(),
+            bobbin_shares: Default::default(),
             price_lists: vec![Default::default()],
+            report: Default::default(),
             thread_stock: Default::default(),
             scale_from: Default::default(),
             lessons: Default::default(),
@@ -1442,6 +1470,7 @@ impl AppState {
             if s.sew_times != self.settings.sew_times
                 || s.density_limit != self.settings.density_limit
                 || s.thread_prices != self.settings.thread_prices
+                || s.bobbin_shares != self.settings.bobbin_shares
                 || s.needles != self.settings.needles
                 || s.thread_stock != self.settings.thread_stock
             {
@@ -1847,6 +1876,9 @@ pub fn zoom_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState) {
         if let Some(bb) = BBox::from_points([a, b])
             && bb.width().max(bb.height()) * st.view.scale() > 4.0
         {
+            if st.picture_area_waits() {
+                return st.end_picture_area(Some(bb));
+            }
             st.push_view();
             st.view.fit(rect, bb);
         }
@@ -1854,6 +1886,9 @@ pub fn zoom_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState) {
     if response.clicked()
         && let Some(p) = response.interact_pointer_pos()
     {
+        if st.picture_area_waits() {
+            return;
+        }
         let f = if ui.input(|i| i.modifiers.shift) { 0.5 } else { 2.0 };
         st.push_view();
         st.view.zoom_at(rect, p, f);

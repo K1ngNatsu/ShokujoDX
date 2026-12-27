@@ -21,6 +21,14 @@ customer.
 - **Sizes**: **Add a Size** for each size and its pieces, or **Add Usual
   Sizes** (XS to XXL). With no sizes, set the **Quantity**.
 - **Notes for this order**: they come after the design notes on the sheets.
+- **Add a Garment Color** makes a table: a row for each color of the
+  garment and a column for each size. The sheets show the table with its
+  sums.
+- **Status**: requested, in work, in review, approved, or sent to
+  production. The worksheet and Design info show it.
+- **More Details** has the contact, the sales person, the reference of the
+  customer, the order date, and the **Tags** (words that the library finds
+  the design by).
 
 The order is saved with the design, and Undo takes back a change. A
 template keeps no order: a new design from a template starts with none.
@@ -34,7 +42,8 @@ Where the order shows:
   the price.
 - The quote sheet has the order.
 - The design properties CSV has the columns order, customer, garment,
-  quantity, placement and due.
+  quantity, placement and due. If one of the values of **More Details**,
+  the status or the table is set, it has more columns after them.
 - With **Order number before the file names** (Output design settings),
   the files are named, for example, `A-1042 rose.dst`.
 - Design info shows the order number and the customer.
@@ -98,6 +107,11 @@ person to hoop the pieces makes the order faster.
 
 Design info shows the price of each piece and the run time of the
 quantity in the Quote window.
+
+**Output > Compare Machines** shows the time of one piece and of the order
+on each of your machines, the fastest first: the machines at the top of the
+Machine list, and each machine with times of its own. A machine with no
+hoop that is large enough is last.
 
 ## Quote sheet
 

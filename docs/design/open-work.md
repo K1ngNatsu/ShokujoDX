@@ -182,6 +182,25 @@ idea is not in the phase:
 The audits found these and left them. The details are in the audits of
 the roadmap.
 
+### Hoopings (P33, first part)
+
+- The join overlap of a cut satin column has two layers of the column and
+  of its underlay over its length (1 mm as standard): about 6 layers of
+  thread, as a satin on a fill (ADR 0332).
+- The part of a stitch object of a file in the later hooping starts its
+  underlay at the cut, so a stitch or a tie of about 1 mm can lie on the
+  satin of the earlier hooping.
+- Cross stitch in the middle of three hoopings has a cut on two sides: on
+  one of them the turn of each row goes along a cell side and shows.
+- A puff column that is cut has its foam caps at the cut too.
+- Export (one file with the name of the user) writes the plain design of a
+  layout, with a warning that names Output Hoopings (ADR 0331).
+- `emb-cli` knows only the built-in hoops: a layout with a hoop of the user
+  is an error there.
+- The centers of the fields of the built-in hoops with several positions
+  come from the sizes and from symmetry (ADR 0331): a sew-out must prove
+  them.
+
 ### Letter shapes (after P21)
 
 - The foot of a stem past a junction (Anton "a"): the middle line prunes
@@ -415,6 +434,30 @@ the roadmap.
   Craft 9850, Skyline S9 and 14000, the Elna machines, the DESIGNER EPIC 2
   and SAPPHIRE 85), the mm of the Brother 7 x 12 and 8 x 14 in fields (a
   dealer).
+
+### Shop, orders and the library (the audit of P28)
+
+- An older version of the program drops the new order fields, the status,
+  the tags and the names of the color blocks when it saves a file. The
+  version number of the file did not change.
+- The details of a machine file are in the library, by the path of the
+  file: a file that moves or gets a new name loses them (ADR 0273).
+- The designs in a zip file can be read, not changed. Archives with a
+  password and zip64 archives are not read (ADR 0274).
+- `emb-cli` has no company, no logo and no choice of sections, and uses
+  the standard part of the bobbin thread.
+- Compare Machines counts the stitches of the design as it is. It makes
+  no new plan with the trims of each machine (ADR 0278).
+- The Thread Charts window has no undo. A chart with no threads is not
+  saved: the threads of its file come back at the next start (the window
+  says it). A GIMP palette keeps the names and the colors, not the kind
+  and the weight (ADR 0277).
+- Send to USB replaces a file with the same name and says it after that
+  (ADR 0036). `emb-cli output` writes over machine files; only the project
+  of another design stays (ADR 0250).
+- A picture of an area has at most 8,192 pixels on a side.
+- A count of more than six digits in the table of colors and sizes stands
+  close to the next one.
 
 ## 6. Not planned
 

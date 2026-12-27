@@ -51,7 +51,7 @@ Sizes are relative effort: S (days), M (one to two weeks), L (a month), XL (seve
 | 22. Checks, swatches and agents | Accepted (owner, 2026-11-25); Milestone 1 (travel that shows: the plan marks its travel, a measure, warnings in Design info and View > Check > Travel That Shows, a corpus snapshot) made (ADR 0167), and the travel faults that it found fixed (ADR 0168); Milestone 2 (the trim distance of a design, Quicker to Sew with the numbers before and after) made (ADR 0169); Milestone 3 (test swatches: the window, `emb-cli swatch`) made in the software, its sew-out open (ADR 0170); Milestone 4 (satin lean, bands of threads across a column) made in the software, its sew-out open (ADR 0171); Milestone 5 (machine files: check, Fix Stitches, `emb-cli check` and `fix`, the cross-check with pyembroidery: 870 files the same) made (ADR 0172); Milestone 6 (letter measures against the eye: a judged set of 496 letters, the open patch measure, 100 % agreement; the owner agrees with 50 of the letters) made (ADR 0173); Milestone 7 (overlapped strokes, a trial) measured and not adopted, the owner's choice (ADR 0174; branch `trial/overlapped-strokes`); Milestone 8 (the open tabs come back, one program through an inbox folder) made (ADR 0175); Milestones 1 to 8 audited ("Audit of P22"); Milestone 9 (agents through MCP: `emb-cli mcp`, 28 tools now, `show`, the File Changed question; tried by four agents) made in the software (ADR 0176), the owner's test with an agent open: the ideas of the comparison with zigzag, an open-source embroidery program, that are worth adding. Nine milestones, in an order where each uses the work before it: travel that shows; live numbers and Quicker to Sew; test swatches; satin lean and bands of threads; machine files: check, fix and cross-check; letter measures against the eye; overlapped strokes (a trial); the open tabs come back and one program; agents through MCP (`emb-cli mcp`, no network code). Released in v0.6.0 (2026-11-26). See `docs/design/p22-plan.md`. |
 | 23. Lettering from shapes | Accepted (owner, 2026-12-07: "Yes, plan and build"). The text of a logo that is shapes with no font sews with the lettering engine (ADR 0182): Milestones 1 (the engine: letters, marks, groups, baseline and capital height, the steps of a TrueType letter), 2 (the lettering object keeps the shapes and their columns; the settings of lettering), 3 (Lettering > Lettering from Shapes, a background job, the help topic) and 4 (the corpus design, the letter fault bench, `emb-cli shapes-sheet`, the sew-out kit) done in software; audited ("Audit of P23"). The owner's check (2026-12-07): the letters from shapes look as good as the fonts in the 3D view, and sewn designs match the view (only small hooping errors, not faults of the program); a sew-out of `out/p23-sewout` is extra proof. Released in v0.7.0 (2026-12-07). After v0.8.0: Make Letters Again, the tools for agents, Japanese text and lines that sew back and forth (ADR 0215 to 0218, 0221; "The work after v0.8.0"). See `docs/design/p23-plan.md`. |
 | 24. The reports of 2026-12-09 | Accepted (2026-12-09; Milestones 1 to 5 and the reports of the first test done in software, ADR 0188 to 0191; audit: "Audit of P24"): the owner and a friend compared the program with the consumer reference product on one logo, and a second friend found a bug. Five milestones: the question File Changed after each save (done in software), the 3D view shows the sew-out (stitch ends at the needle hole, the pull of the fabric), heights that show, Convert to Satin with more than one column, Recognize Objects for machine files. The work after it (Border Trace, picture tools on logos, travel; ADR 0192 to 0214) is in "The work after P24". Released in v0.8.0 (2026-12-11). See `docs/design/p24-plan.md`. |
-| 25 to 36. The documented features that are open | Proposed (2026-12-26): the review against the reference product of 2027 (207 features: 83 done, 82 partly, 30 missing, 5 wait for a machine, 7 not planned) became a plan with twelve phases and 67 milestones: stitch control, machine functions and stitch editing, lettering control, shop, pictures and appliqué, daily work, decorative stitching, fonts and names, machine files and hoops, artwork with rhinestones and cross stitch, the 3D view on the graphics card, and specialist machines. P25 to P33 are accepted (2026-12-26); P34 to P36 wait for the owner. P25 (stitch control) is complete in software ("Audit of P25"); its sew-out is open. See `docs/design/parity-plan.md`. |
+| 25 to 36. The documented features that are open | Proposed (2026-12-26): the review against the reference product of 2027 (207 features: 83 done, 82 partly, 30 missing, 5 wait for a machine, 7 not planned) became a plan with twelve phases and 67 milestones: stitch control, machine functions and stitch editing, lettering control, shop, pictures and appliqué, daily work, decorative stitching, fonts and names, machine files and hoops, artwork with rhinestones and cross stitch, the 3D view on the graphics card, and specialist machines. P25 to P33 are accepted (2026-12-26). Done in software, each with its audit: P25 (stitch control; its sew-out is open), P28 (shop) and the first part of P33 (Milestones 3 to 5). P34 to P36 wait for the owner. See `docs/design/parity-plan.md`. |
 | 15. Browser version | A trial (owner decision, 2026-11-16: after the first feedback of users on the desktop program). Step 1 (the trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.9.0). The touch support of step 3 is also in the desktop program (ADR 0186, v0.7.0). Step 2 (the web version for computers) is not started. See "P15. Browser version" below. |
 
 ## Releases
@@ -245,6 +245,68 @@ are the same to the bit.
 control". **Open.** The owner sews the kit
 (`tools/make-sewout-kit-p25.py`, `out/p25-sewout`) or looks at it in the 3D
 view.
+
+## Audit of P33, first part (2026-12-26)
+
+After Milestones 3, 4 and 5 of P33 (ADR 0330 to 0332): the whole change
+read again, probes with random input (not in the repository), and pictures
+of the windows and of the cut objects with the 3D look. The probes were
+264 stitch objects of the corpus with random and wrong limits, 400 random
+designs of satin columns, stitches and cross stitch in five hoops with the
+four design rotations, and one stitch object of 301,000 stitches in 225
+hoopings (0.6 s).
+
+**Fixed.**
+
+- **Recognition limits** (ADR 0330): with a longest stitch below the width
+  of a satin or the stitches of a fill, all of these stitches were moves
+  and went. Now only a long stitch that is alone is a move.
+- **Hoops that turn** (ADR 0331): the worksheet of a position showed the
+  field of all positions together (since ADR 0032). It shows the field of
+  the position.
+- **The cut between hoopings** (ADR 0332):
+  - The parts of a column sewed in two directions, and the join showed as
+    a change of the light. All parts sew from the start to the end.
+  - The turns of the cross stitch rows made a line along the cut. The rows
+    start at the cut.
+  - A column with stitches longer than the field had a part outside. It is
+    cut along its length.
+  - On a curve the overlap of the outer rail went outside the field.
+  - The underlay of a later hooping lay on the satin of the earlier one: a
+    stitch across the split line now goes to the earlier hooping.
+  - A stop after a column came after each of its parts in a hooping.
+  - The warning for a part outside used the box of the part. In a round
+    hoop and for a grid on a slant the warning was wrong.
+
+**Found by an independent audit, and fixed** (the same day):
+
+- A layout with one hooping sent the plain design to the USB stick, not
+  turned and not centered. The email, Output Design, Batch Output and
+  `emb-cli output` and `convert` wrote the plain design for each layout.
+  All now write a file for each hooping (ADR 0331).
+- An object that went whole to a later hooping could cover an object on
+  top of it; a letter over the split line on a fill that is cut too, and a
+  column on a slant. The hoopings keep the sew order, or a warning names
+  the two objects (ADR 0332).
+- The parts of a satin with bands and with stitches longer than the field
+  took the band of their own width, so each band sewed at a wrong place.
+- With a split line in the form of an S, a part of each stitch longer than
+  the field was not sewn (9 % of the column of the test).
+- In a stitch object, a short stitch over a cut could go over a trim, and
+  the trim came before a later line.
+- The help said that each object that fits one hooping stays whole. Fills,
+  appliqué, vector objects and lines are cut. The comments of three hoops
+  named programs; they say "support page of the maker".
+
+**Checked, no fault.** Old project files, hoop files and settings files
+have no new field; undo (the hoopings are made from the design); rails of
+no length, crossed rails, coordinates of 900 m, join overlaps of 0, below
+0 and 500 mm; in the 240 random designs with a layout that covers them
+with 5 mm margin (small, round and Crown hoop), no part is outside its
+field; each cross and each stitch is in one hooping.
+
+**Left.** The limits in "Hoopings (P33, first part)" of
+`docs/design/open-work.md`. No sew-out was made.
 
 ## Audit of the work after v0.8.2 (2026-12-17)
 
@@ -710,6 +772,77 @@ branch; What is new has it for the users.
   slider keeps a typed inch (`workspace::length_decimals`,
   `unit_decimals`); a second finger takes back the move of a drag of one
   finger (`Document::cancel_merge`, `manipulate::cancel_drag`).
+
+## Audit of P28 (2026-12-26)
+
+After Milestones 1 to 6 of P28 (ADR 0270 to 0278): a review of the whole
+difference, a probe in the program (`crates/emb-app/src/p28_probe.rs`: a
+long German word, a long Japanese name and control characters in each
+field, on all five sheets, in A4 and Letter and four languages), the
+output files of before P28 against the ones of now, and the pictures of the
+windows and of the sheets.
+
+**Fixed.**
+
+- **The sheets.** With a long order, the drawing of the hoop on the
+  worksheet went off the page (it is under the picture then), the file
+  names could go off it, the head of the color table stood alone at the
+  foot of the page, and the prices of a quote ran into the lines to sign
+  (they go to the next page). A long table of colors and sizes shows the
+  sizes again on each page. An order with sizes and no pieces said
+  "1 ()". Names that are too long end with "…".
+- **Output Now** and a profile with a folder made the project in that
+  folder the file of the design, so the next Save went there. The design
+  is saved in its own file now, and the folder gets a copy (ADR 0275).
+  Output Design opens with the folder of the profile. The list "Makes"
+  had the project file for a part of the design, which writes none.
+
+**Found while the milestones were made, and fixed there.**
+
+- **Settings.** An unknown section in the report settings (of a later
+  version) lost all the settings; now only that section is left out.
+- **Own thread charts.** A chart with a new name lost its last change.
+- **The library.** A scan read the list of a zip file again for each
+  design in it. The columns of the details did not show in a window
+  narrower than 1,120 points.
+- **Print Preview.** The choice of the sheet was a list, and the lesson of
+  the quote did not find its button.
+
+**Measured.** An order in 5,000 designs is found in 2 to 10 ms (release;
+to read the file of the index takes 28 ms). Four designs through
+`emb-cli output` of before P28 (a build of 2026-12-24) and of now (DST,
+VP3, PES, worksheet, approval sheet, SVG, CSV, with and without an order):
+28 of 29 files are the same, byte for byte. The other one is the worksheet with an order: it has no
+empty table head at the foot of page 1 now.
+
+**Left as they are.** See "Shop, orders and the library" in
+`open-work.md`, section 5.
+
+**Fixed after an independent audit (2026-12-27).** Each has a test.
+
+- **Files of another design** (ADR 0275). Output Hoopings with a number in
+  place of the name wrote all hoopings to one file and over the project of
+  another design, and did not count up. The check for another design did
+  not know the prefix, the order number and the machine files. Two
+  selections of one design had one name. After a new start, Output Now
+  asked about its own files. Two programs could take one number. Now a
+  list of the output files says which design wrote each of them, and no
+  output writes over a file that is not its own with no question.
+- **Output Design of a design in hoopings** that is larger than its hoop
+  was refused, also for a part of it (ADR 0276).
+- **Thread charts** (ADR 0277). An import wrote over the chart of the user
+  with the same file name. CSV files of other programs with more columns
+  gave a wrong brand and chart name. The window says that a chart with no
+  threads is not saved, and such a chart keeps a new name.
+- **The library** (ADR 0273). Two open programs lost details of machine
+  files. Different values can be cleared, and the dates say "Different
+  values" too.
+- **Order Details.** Undo with an unfinished text in Tags put the tags
+  back.
+- **Compare Machines.** A machine with one needle had no thread changes.
+
+**Open.** A sheet on a real printer, and a barcode with its own text on a
+real scanner.
 
 ## Audit of P24 (2026-12-09)
 

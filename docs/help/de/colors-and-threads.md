@@ -21,6 +21,9 @@ keywords: farbe, garn, garnkarte, marke, madeira, isacord, sulky, farbvariante, 
   Ansichten zeigen ein dünneres oder ein dickeres Garn. Die Dichte der
   Objekte ist für ein Garn der Stärke 40: Für eine andere Stärke nennt
   ein Hinweis den Abstand, den Sie benutzen sollten.
+- **Teil** ist das, was das aktuelle Garn stickt, zum Beispiel „Blätter“.
+  Die Reihenfolge, das Arbeitsblatt und das Freigabeblatt zeigen den
+  Namen. Er ist in allen Farbvarianten gleich.
 - Um einem Objekt ein anderes Garn zu geben, wählen Sie das Objekt aus und
   klicken Sie auf das Garn. Oder klicken Sie auf die Farbe in den
   Objekteigenschaften oder im Bereich Reihenfolge: Es öffnet sich ein Feld
@@ -51,10 +54,21 @@ Robison-Anton, Gunold, Marathon, Floriani und mehr).
   der Karte.
 - **Karte importieren** liest eine Karte aus einer GIMP-Palette (`.gpl`)
   oder einer CSV-Datei (`code,name,#rrggbb`). Die Karte bleibt für den
-  nächsten Start.
+  nächsten Start. Gibt es schon eine Karte mit ihrem Namen, bekommt die
+  neue eine Nummer, und Sie behalten beide.
 
 Bild zu Design kann seine Farben aus der Karte nehmen: siehe [Bilder und
 Bild zu Design](pictures).
+
+### Ihre eigenen Garnkarten
+
+**Farbe > Garnkarten** macht eine Karte aus den Garnen des Designs
+(**Neu**) oder aus einer anderen Karte (**Kopieren**). In Ihrer Karte
+können Sie den Namen, die Art, die Stärke und jedes Garn ändern und die
+Garne des Designs hinzufügen. **Exportieren** schreibt eine Karte in eine
+CSV-Datei (alle Werte) oder in eine GIMP-Palette (Namen, Codes und Farben).
+Die Karten des Programms ändern sich nicht, und eine Änderung einer Karte
+ändert die Garne eines Designs nicht.
 
 ## Farbvarianten
 
@@ -102,6 +116,12 @@ Spannung, das Garn und der Stoff ändern sie.
 Um die Kosten des Garns zu sehen, legen Sie in den **Optionen** die Länge
 und den Preis einer Garnrolle und einer Unterfadenspule und die Währung
 fest. Ein Preis von 0 zeigt keine Kosten.
+
+Die Schätzung nimmt an, dass der Unterfaden auf 40 % der Rückseite einer
+Satinsäule zu sehen ist. Zeigen Ihre Probestickereien einen anderen Teil,
+stellen Sie **Unterfaden auf der Rückseite** für den Stoff (**Rahmen >
+Stoff**) oder für die Maschine (**Rahmen > Maschineneinstellungen**) ein.
+Der Wert des Stoffs kommt zuerst.
 
 ## Tipps
 

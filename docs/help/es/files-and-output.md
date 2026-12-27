@@ -83,10 +83,16 @@ correo. Adjunte el archivo zip al mensaje.
 paso, en una carpeta:
 
 - los **Archivos de máquina** (uno o más formatos) y el archivo de
-  proyecto;
+  proyecto; un diseño en colocaciones tiene un archivo de máquina para cada
+  colocación (nombre_1, nombre_2, …);
 - la **Hoja de trabajo de producción** y la **Hoja de aprobación** (PDF),
   con un **Código de barras en la hoja de trabajo** si lo quiere, y el
   tamaño del **Papel**;
+- la **Hoja de combinaciones de colores** (PDF): una imagen y los hilos de
+  cada combinación;
+- las **Láminas de color** (PDF): una imagen para cada hilo, en el orden de
+  costura. El hilo de la imagen tiene su color, las demás puntadas se ven
+  tenues;
 - la **Imagen del diseño** (PNG, con el aspecto de hilo 3D si lo quiere) y
   (SVG);
 - las **Propiedades del diseño** (CSV);
@@ -102,6 +108,28 @@ conserva su elección para la próxima vez. El trabajo va a la cola; el panel
 **Exportaciones** lo muestra, así puede seguir trabajando. Vea [Tutorial:
 salida para la producción](tutorial-output).
 
+### Nombres de archivo y perfiles guardados
+
+- **Detalles** también define los nombres: **Texto antes de los nombres** y
+  un **Número correlativo** después del nombre o en su lugar. El programa
+  sigue contando y salta los números de los archivos que están en la
+  carpeta. El archivo de proyecto conserva su propio nombre.
+- **Perfil**, arriba, guarda los ajustes de la ventana con un nombre, por
+  ejemplo uno para cada máquina. **Guardar como** crea un perfil; este
+  conserva los archivos, los nombres y la carpeta. Un "*" indica que los
+  ajustes son distintos del perfil.
+- **Producción > Producir ahora** crea los archivos otra vez sin ventana,
+  en la carpeta del perfil o de la última producción.
+  El diseño sigue en su propio archivo, y la carpeta recibe una copia.
+
+### Una parte del diseño
+
+**Diseño** en la ventana Producir diseño y en **Exportar archivo de
+máquina** elige los **Objetos seleccionados**, **Solo el bordado** o **Solo
+el strass**, por ejemplo para bordar otra vez un nombre. La parte se borda
+en su lugar del bastidor. Para una parte no se escribe el archivo de
+proyecto.
+
 ## La hoja de trabajo y la hoja de aprobación
 
 **Producción > Vista previa de impresión** muestra la **Hoja de trabajo de
@@ -109,6 +137,10 @@ producción** y la **Hoja de aprobación**, página por página. **Notas para
 las hojas de trabajo** añade texto, por ejemplo el trabajo, el cliente, la
 tela y la aguja. **Guardar PDF** escribe las hojas; para imprimir,
 imprima el PDF desde un visor de PDF.
+
+Los botones de arriba muestran dos hojas más: la **Hoja de combinaciones de
+colores** y las **Láminas de color**. Una combinación se imprime si **En
+las hojas** está marcado para ella en el panel Hilos.
 
 La hoja de trabajo tiene el tamaño, las puntadas, el tiempo de bordado, el
 bastidor y el lugar del diseño, cada color y parada, la tela, la
@@ -121,6 +153,36 @@ lado, o la delantera sobre la espalda si **Ambos lados en la imagen**
 está activo. Para hacer la hoja de aprobación sin la página del
 producto, desactive **Con el producto** en la salida del diseño.
 
+## Su empresa en las hojas
+
+**Producción > Ajustes de las hojas** tiene los ajustes para todas las
+hojas de todos los diseños:
+
+- **Empresa**, **Dirección** y **Logotipo**: aparecen arriba en la hoja de
+  trabajo, la hoja de aprobación y el presupuesto. La hoja de enmarcado,
+  las plantillas, el gráfico y el catálogo tienen el nombre de la empresa
+  en el margen superior.
+- **Condiciones**: en la hoja de aprobación y el presupuesto, encima de
+  las líneas para firmar.
+- **Papel**: Carta o A4.
+- **Detalles**: las partes que se imprimen (por ejemplo sin **Precio** o
+  sin **Archivos**), **Todas las combinaciones de colores** y el **Texto
+  del código de barras**. Ese texto puede tener campos, por ejemplo
+  `{order}/{customer}`; la flecha de al lado los añade. Si está vacío, el
+  código de barras tiene el número de pedido o, si no, el nombre de
+  archivo.
+
+### Archivos de otro diseño
+
+El programa no escribe encima de los archivos de otro diseño. **Producir
+diseño**, **Producir ahora** y **Producir
+colocaciones** preguntan antes: dé otro nombre, o
+permita reemplazar los archivos. Una parte y la **Producción por lotes**
+toman un nombre libre, por ejemplo "rose part 2" o "rose (2)". El programa
+recuerda qué archivos escribió para cada diseño, también después de
+reiniciarlo. Un archivo que otro programa cambió después no es uno de
+ellos.
+
 ## Producción por lotes
 
 **Producción > Producción por lotes** crea los archivos de Producir diseño
@@ -129,6 +191,8 @@ diseños también puede producir los diseños seleccionados.
 
 ## Otros archivos
 
+- **Producción > Guardar imagen**: una imagen PNG de todo el diseño, de la
+  vista actual o de un área que arrastra en el lienzo.
 - **Producción > Exportar SVG**: la imagen del diseño como SVG, las puntadas
   como líneas en los colores de hilo, a tamaño real.
 - **Producción > Exportar contornos**: las formas como trazados SVG o EMF.

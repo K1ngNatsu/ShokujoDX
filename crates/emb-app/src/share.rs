@@ -342,10 +342,13 @@ impl AppState {
 // ---- Send by email ----
 
 impl AppState {
-    /// The files to send: the machine file, the project and a picture.
+    /// The files to send: the machine file (one for each hooping of a
+    /// layout), the project and a picture.
     pub fn email_files(&mut self) -> Result<Vec<(String, Vec<u8>)>, String> {
+        let views = self.file_views()?;
         let report = self.export_report();
-        if let Some(e) = report.errors.first() {
+        // The design of a layout can be larger than the hoop.
+        if let Some(e) = report.errors.first().filter(|_| views.is_empty()) {
             return Err(e.text.clone());
         }
         let d = self.doc.design().clone();
@@ -359,10 +362,22 @@ impl AppState {
         let ext = machine.as_ref().map_or("dst".to_string(), |m| m.default_format.clone());
         let plan = self.plan_view().plan.clone();
         let date = crate::output::local_stamp();
-        let needles = self.catalogs().needle_plan(&d, &plan.stitches);
-        let machine_file =
-            emb_formats::write_machine_with(&ext, &plan.stitches, &name, &date, machine.as_ref(), needles.as_ref())
-                .ok_or_else(|| crate::i18n::fill("The program cannot write .{} files.", &[&ext]))?;
+        let write = |d: &emb_model::Design, s: &emb_model::StitchDesign, name: String| {
+            let needles = self.catalogs().needle_plan(d, s);
+            emb_formats::write_machine_with(&ext, s, &name, &date, machine.as_ref(), needles.as_ref())
+                .ok_or_else(|| crate::i18n::fill("The program cannot write .{} files.", &[&ext]))
+                .map(|bytes| (format!("{name}.{ext}"), bytes))
+        };
+        let mut files = if views.is_empty() {
+            vec![write(&d, &plan.stitches, name.clone())?]
+        } else {
+            views
+                .iter()
+                .enumerate()
+                .filter(|(_, v)| v.plan.stitches.stitch_count() > 0)
+                .map(|(k, v)| write(&v.out.design, &v.plan.stitches, format!("{name}_{}", k + 1)))
+                .collect::<Result<Vec<_>, _>>()?
+        };
         let project = emb_model::project::checked_string(&d)
             .map_err(|e| e.to_string())?
             .into_bytes();
@@ -377,11 +392,9 @@ impl AppState {
             d.background,
             &look,
         );
-        Ok(vec![
-            (format!("{name}.{ext}"), machine_file),
-            (format!("{name}.{}", emb_model::project::FILE_EXTENSION), project),
-            (format!("{name}.png"), pic.png()),
-        ])
+        files.push((format!("{name}.{}", emb_model::project::FILE_EXTENSION), project));
+        files.push((format!("{name}.png"), pic.png()));
+        Ok(files)
     }
 
     /// Send by email: writes `<name> (email).zip` next to the design (or in
@@ -394,10 +407,11 @@ impl AppState {
                 return;
             }
         };
-        let stem = files[0]
+        // The last file is the picture, with the name of the design.
+        let stem = files[files.len() - 1]
             .0
             .rsplit_once('.')
-            .map_or(files[0].0.clone(), |(s, _)| s.to_string());
+            .map_or(files[files.len() - 1].0.clone(), |(s, _)| s.to_string());
         let dir = self
             .file_path
             .as_deref()

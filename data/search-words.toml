@@ -4,6 +4,11 @@
 # language. Use lower case.
 
 [en]
+"ThreadCharts" = "own palette colors custom brand edit export csv gpl"
+"CompareMachines" = "run time production fastest heads capacity"
+"OutputNow" = "repeat output again quick same folder profile"
+"SavePicture" = "screenshot png image export view area crop"
+"ReportSettings" = "company logo letterhead address terms conditions sheet paper barcode"
 "Open" = "load file"
 "Save" = "store keep"
 "SaveAs" = "save copy rename file"
@@ -131,6 +136,11 @@
 "HelpContents" = "manual guide how to"
 
 [de]
+"ThreadCharts" = "eigene palette farben marke csv"
+"CompareMachines" = "laufzeit produktion schnellste köpfe"
+"OutputNow" = "wiederholen noch einmal schnell profil"
+"SavePicture" = "bildschirmfoto png bild ansicht bereich"
+"ReportSettings" = "firma logo briefkopf adresse bedingungen arbeitsblatt papier"
 "Open" = "laden datei"
 "Export" = "speichern maschinendatei schreiben"
 "SendToUsb" = "stick übertragen maschine"
@@ -170,6 +180,11 @@
 "MyMachines" = "stickmaschine hinzufügen"
 
 [es]
+"ThreadCharts" = "paleta propia colores marca csv"
+"CompareMachines" = "tiempo producción rápida cabezales"
+"OutputNow" = "repetir otra vez rápido perfil"
+"SavePicture" = "captura png imagen vista área"
+"ReportSettings" = "empresa logotipo membrete dirección condiciones hoja papel"
 "Open" = "cargar archivo"
 "Export" = "guardar archivo de máquina escribir"
 "SendToUsb" = "memoria pendrive máquina"
@@ -209,6 +224,11 @@
 "MyMachines" = "bordadora añadir"
 
 [ja]
+"ThreadCharts" = "自分のパレット 色 ブランド csv"
+"CompareMachines" = "作業時間 生産 速い ヘッド"
+"OutputNow" = "くり返し もう一度 プロファイル"
+"SavePicture" = "スクリーンショット png 画像 表示 範囲"
+"ReportSettings" = "会社 ロゴ 住所 条件 用紙 作業シート"
 "Open" = "読み込み ファイル"
 "Export" = "保存 書き出し ミシンデータ"
 "SendToUsb" = "メモリ 転送 ミシン"

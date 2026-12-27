@@ -592,6 +592,9 @@ pub struct OutputOptions {
     pub formats: Vec<String>,
     pub worksheet: bool,
     pub approval: bool,
+    /// The colorway sheet and the color films (PDF).
+    pub colorways: bool,
+    pub films: bool,
     pub picture: bool,
     /// The design picture as SVG.
     pub svg: bool,
@@ -631,6 +634,86 @@ pub const MIN_DPI: u32 = 72;
 pub const MAX_DPI: u32 = 600;
 pub const DEFAULT_DPI: u32 = 254;
 
+/// The files of the hoopings of `design`: the stitches of each hooping with
+/// its number, turned and centered as the program writes them. Empty if the
+/// design has no hoopings: it is one file. A hooping with no stitches is not
+/// in the list. `machine`: as for [`stitches`].
+pub fn hooping_files(design: &Design, machine: Option<&str>) -> Result<Vec<HoopingFile>, String> {
+    let hoops = emb_model::HoopCatalog::builtin();
+    let outs = match &design.hooping {
+        // The hoops of the test designs are not in the list of the program.
+        Some(l) if hoops.get(&l.hoop).is_none() => match corpus::hoop(&l.hoop) {
+            Some(h) => design.hoopings(&h),
+            None => {
+                return Err(format!(
+                    "the hoop {:?} of the hoopings is not a built-in hoop: write the files with the program",
+                    l.hoop
+                ));
+            }
+        },
+        _ => design.hoopings_of(&hoops)?,
+    };
+    let opts = plan_options(design, machine)?;
+    Ok(outs
+        .into_iter()
+        .enumerate()
+        .map(|(k, h)| HoopingFile {
+            number: k + 1,
+            stitches: plan(&h.design, &opts).stitches,
+            design: h.design,
+            warnings: h.warnings,
+        })
+        .filter(|f| f.stitches.stitch_count() > 0)
+        .collect())
+}
+
+/// One hooping of a design (see [`hooping_files`]).
+pub struct HoopingFile {
+    /// From 1.
+    pub number: usize,
+    pub design: Design,
+    pub stitches: StitchDesign,
+    pub warnings: Vec<String>,
+}
+
+/// A file that [`convert`] wrote, and its stitches.
+pub type Written = (std::path::PathBuf, StitchDesign);
+
+/// The files of `emb-cli convert`: the file `output`, or for a design in
+/// hoopings a machine file for each of them (`name_1.dst`, `name_2.dst`, …).
+/// A picture (.svg) and a stitch list (.json) have all of the design. Returns
+/// the files with their stitches, and the messages for the user.
+pub fn convert(input: &Input, output: &Path, machine: Option<&str>) -> Result<(Vec<Written>, Vec<String>), String> {
+    let (s, mut notes) = stitches(input, machine)?;
+    let ext = extension(output);
+    let hoopings = match input {
+        Input::Design(d) if ["svg", "json"].contains(&ext.as_str()) => {
+            let n = d.hooping.as_ref().map_or(0, |l| l.hoopings.len());
+            if n > 0 {
+                notes.push(format!(
+                    "the design has {n} hoopings: the .{ext} file has all of the design in one piece (a machine \
+                     format gets a file for each hooping)"
+                ));
+            }
+            Vec::new()
+        }
+        Input::Design(d) => hooping_files(d, machine)?,
+        Input::Stitches(..) => Vec::new(),
+    };
+    if hoopings.is_empty() {
+        write_output_for(input, &s, output, machine)?;
+        return Ok((vec![(output.to_path_buf(), s)], notes));
+    }
+    let mut files = Vec::new();
+    for h in hoopings {
+        let path = output.with_file_name(format!("{}_{}.{ext}", stem(output), h.number));
+        notes.extend(h.warnings);
+        write_output_for(&Input::Design(Box::new(h.design)), &h.stitches, &path, machine)?;
+        files.push((path, h.stitches));
+    }
+    Ok((files, notes))
+}
+
 /// The project file `path` is there, and it is not `design`: a save there
 /// would replace work of the user (ADR 0250).
 pub fn is_other_design(path: &Path, design: &Design) -> bool {
@@ -639,7 +722,9 @@ pub fn is_other_design(path: &Path, design: &Design) -> bool {
 
 /// Writes the output files of one input (a project, artwork or machine file)
 /// to `dir` as `<name>.*`: machine files, the project file, and the sheets
-/// and picture that `o` asks for. Returns the files and the sheet data (for CSV).
+/// and picture that `o` asks for. A design in hoopings has a machine file for
+/// each of them, `<name>_1.*`, `<name>_2.*`, …, and their warnings go to
+/// stderr. Returns the files and the sheet data (for CSV).
 pub fn output(
     input: &Path,
     dir: &Path,
@@ -686,7 +771,21 @@ pub fn output(
     let mut files = Vec::new();
     // A design of rhinestones only has no machine file.
     let needles = profile.and_then(|m| emb_model::needles::plan_for(&design, &p.stitches, m, None));
-    for ext in formats.iter().filter(|_| p.stitches.stitch_count() > 0) {
+    let hoopings = hooping_files(&design, None)?;
+    for h in &hoopings {
+        for w in &h.warnings {
+            eprintln!("{name}: warning: {w}");
+        }
+        let needles = profile.and_then(|m| emb_model::needles::plan_for(&h.design, &h.stitches, m, None));
+        for ext in &formats {
+            let path = dir.join(format!("{name}_{}.{ext}", h.number));
+            free(&path)?;
+            write_output_with(&h.stitches, &path, profile, needles.as_ref())?;
+            files.push(path);
+        }
+    }
+    let one = hoopings.is_empty() && p.stitches.stitch_count() > 0;
+    for ext in formats.iter().filter(|_| one) {
         let path = dir.join(format!("{name}.{ext}"));
         free(&path)?;
         write_output_with(&p.stitches, &path, profile, needles.as_ref())?;
@@ -743,6 +842,8 @@ pub fn output(
     (data.stones, data.stone_counts) = sheet::stones_of(&design);
     data.notes = design.notes.clone();
     data.order = design.order.clone();
+    data.status = design.status;
+    data.tags = design.tags.clone();
     data.background = design.background;
     if o.stone_template && design.stone_template(o.stone_clearance_mm).is_some() {
         for ext in ["svg", "pdf"] {
@@ -780,6 +881,20 @@ pub fn output(
         write(
             dir.join(format!("{name} approval.pdf")),
             emb_render::pdf::write(&sheet::approval(&data, o.paper), &design.name),
+        )?;
+    }
+    if o.colorways {
+        let pages = emb_render::color_sheets::colorways(&data, &design, &p.stitches, o.paper);
+        write(
+            dir.join(format!("{name} colorways.pdf")),
+            emb_render::pdf::write(&pages, &design.name),
+        )?;
+    }
+    if o.films {
+        let pages = emb_render::color_sheets::films(&data, &design, &p.stitches, o.paper);
+        write(
+            dir.join(format!("{name} films.pdf")),
+            emb_render::pdf::write(&pages, &design.name),
         )?;
     }
     if o.picture {

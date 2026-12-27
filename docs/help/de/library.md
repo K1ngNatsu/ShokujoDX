@@ -31,6 +31,11 @@ Ihren Designordnern und deren Unterordnern, mit einem Bild von jedem.
 | `width:<100`, `height:>50` | Designs einer Größe in mm |
 | `fits:crown` | Designs, die in einen Rahmen passen |
 | `error:yes` | Designs, die nicht gelesen werden können |
+| `customer:river`, `contact:lee`, `sales:hansen` | Designs nach den Personen des Auftrags |
+| `order:A-1042`, `ref:PO-77` | Designs nach der Auftragsnummer oder der Kundenreferenz |
+| `due:<2026-11`, `ordered:2026-10-12` | Designs nach einem Datum, einem Monat oder einem Jahr |
+| `status:approved`, `tag:sport` | Designs nach ihrem Status oder einem Stichwort |
+| `due:none` | Designs ohne Wert (auch für die anderen) |
 | `"two words"` | die zwei Wörter zusammen |
 
 Mit ausgewählten Designs:
@@ -39,6 +44,12 @@ Mit ausgewählten Designs:
 - **Neu aus Auswahl** macht ein neues Design, das eine Kopie des
   ausgewählten Designs ist. Die Datei ändert sich nicht.
 - **Im Datei-Explorer zeigen** zeigt die Datei.
+- **Details…** ändert den Kunden, die Auftragsnummer, die Daten, den Status
+  und die Stichwörter der ausgewählten Designs. Ein Projekt behält sie in
+  seiner Datei. Für eine Maschinendatei behält das Programm sie bei seinen
+  Einstellungen: Wenn Sie die Datei verschieben oder umbenennen, gehen sie
+  verloren. Haben die Designs verschiedene Werte, nimmt **Leeren** einen
+  Wert aus allen heraus.
 - **Auswahl ausgeben** macht die Dateien des Ausgabeprofils
   (Maschinendateien, Arbeitsblätter, Bilder) für jedes ausgewählte Design,
   in einem Ordner.
@@ -51,6 +62,10 @@ Um die gefundenen Designs zu drucken oder aufzulisten:
   einer Seite.
 - **Designliste (CSV)**: die Designs und ihre Zahlen, für eine
   Tabellenkalkulation.
+
+Die Bibliothek zeigt auch die Designs in **ZIP-Dateien**: Ein Design aus
+einer ZIP-Datei öffnet als neues Design, und die ZIP-Datei ändert sich
+nicht. Schalten Sie **In ZIP-Dateien suchen** aus, um sie wegzulassen.
 
 ## Clipart
 

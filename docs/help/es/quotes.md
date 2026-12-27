@@ -23,6 +23,14 @@ También crea una hoja de presupuesto para el cliente.
   **Cantidad**.
 - **Notas de este pedido**: van después de las notas del diseño en las
   hojas.
+- **Añadir un color de prenda** crea una tabla: una fila para cada color
+  de la prenda y una columna para cada talla. Las hojas muestran la tabla
+  con sus sumas.
+- **Estado**: solicitado, en proceso, en revisión, aprobado o enviado a
+  producción. La hoja de trabajo y la información del diseño lo muestran.
+- **Más detalles** tiene el contacto, el vendedor o la vendedora, la
+  referencia del cliente, la fecha del pedido y las **Etiquetas**
+  (palabras con las que la biblioteca encuentra el diseño).
 
 El pedido se guarda con el diseño, y Deshacer devuelve un cambio. Una
 plantilla no conserva ningún pedido: un diseño nuevo a partir de una
@@ -38,7 +46,8 @@ Dónde aparece el pedido:
   tiene precios, el precio.
 - La hoja de presupuesto tiene el pedido.
 - El CSV de propiedades del diseño tiene las columnas order, customer,
-  garment, quantity, placement y due.
+  garment, quantity, placement y due. Si está definido uno de los valores
+  de **Más detalles**, el estado o la tabla, tiene más columnas después.
 - Con **Número de pedido delante de los nombres de archivo** (ajustes de
   Producir diseño), los archivos se llaman, por ejemplo,
   `A-1042 rose.dst`.
@@ -108,6 +117,11 @@ piezas hace el pedido más rápido.
 
 La información del diseño muestra el precio de cada pieza y el tiempo de
 producción de la cantidad de la ventana Presupuesto.
+
+**Producción > Comparar máquinas** muestra el tiempo de una pieza y del
+pedido en cada una de sus máquinas, la más rápida primero: las máquinas de
+la parte superior de la lista Máquina y cada máquina con tiempos propios.
+Una máquina sin un bastidor suficientemente grande va al final.
 
 ## Hoja de presupuesto
 

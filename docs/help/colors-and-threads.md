@@ -21,6 +21,9 @@ keywords: color, colour, thread, chart, brand, madeira, isacord, sulky, colorway
   thread. The views show a thinner or a thicker thread. The density of
   the objects is for a 40 weight thread: for another weight, a note
   tells you the spacing to use.
+- **Part** is what the current thread sews, for example "leaves". The
+  Sequence panel, the worksheet and the approval sheet show the name. It
+  is the same in all colorways.
 - To give an object another thread, select the object and click the thread.
   Or click the color in Object Properties or in the Sequence panel: a box
   opens with the threads of the design, a search in your thread chart and a
@@ -48,10 +51,20 @@ Sulky, Robison-Anton, Gunold, Marathon, Floriani and more).
 - **Match to Chart** gives each used thread the nearest color of the
   chart.
 - **Import Chart** reads a chart from a GIMP palette (`.gpl`) or a CSV
-  file (`code,name,#rrggbb`). The chart stays for the next start.
+  file (`code,name,#rrggbb`). The chart stays for the next start. If you
+  have a chart with its name, the new one gets a number, and you keep both.
 
 Picture to design can take its colors from the chart: see [Pictures and
 Picture to design](pictures).
+
+### Your own charts
+
+**Color > Thread Charts** makes a chart from the threads of the design
+(**New**) or from another chart (**Copy**). In your chart you can change
+the name, the kind, the weight and each thread, and add the threads of the
+design. **Export** writes a chart to a CSV file (all the values) or to a
+GIMP palette (names, codes and colors). The charts of the program do not
+change, and a change of a chart does not change the threads of a design.
 
 ## Colorways
 
@@ -96,6 +109,11 @@ from the stitches and the thickness of the fabric of the design (Hoop > Fabric).
 To see the cost of the thread, set the length and the price of a spool
 and of a bobbin, and the currency, in **Options**. A price of 0 shows no
 cost.
+
+The estimate says that the bobbin thread shows in 40 % of the back of a
+satin column. If your sew-outs show another part, set **Bobbin thread on
+the back** for the fabric (**Hoop > Fabric**) or for the machine (**Hoop >
+Machine Settings**). The value of the fabric comes first.
 
 ## Tips
 

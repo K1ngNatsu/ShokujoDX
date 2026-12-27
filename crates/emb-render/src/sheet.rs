@@ -18,13 +18,15 @@ use emb_model::Rgb;
 use crate::Segment;
 use crate::page::{Flow, Op, Page, Paper, fit_segments, wrap};
 
-const MARGIN: f64 = 15.0;
-const BLACK: Rgb = Rgb(0, 0, 0);
+pub(crate) const MARGIN: f64 = 15.0;
+/// The widest barcode on the worksheet, in mm.
+pub const MAX_BARCODE_MM: f64 = 130.0;
+pub(crate) const BLACK: Rgb = Rgb(0, 0, 0);
 const RULE: Rgb = Rgb(160, 160, 160);
-const BOX: Rgb = Rgb(200, 200, 200);
+pub(crate) const BOX: Rgb = Rgb(200, 200, 200);
 /// The picture background when the design has no fabric color: light
 /// gray, so white thread shows.
-const PAPER_GRAY: Rgb = Rgb(232, 232, 232);
+pub(crate) const PAPER_GRAY: Rgb = Rgb(232, 232, 232);
 /// The picture of the approval sheet: at most this many pixels on its
 /// longest side, and at most this many pixels for each mm (254 dots for
 /// each inch).
@@ -46,6 +48,9 @@ pub struct SheetColor {
     pub needle: Option<u8>,
     /// The operator changes the thread on the needle before this color.
     pub thread_change: bool,
+    /// The part of the design that the color sews, for example "leaves"
+    /// (`Thread::part`). Empty: no name.
+    pub part: String,
 }
 
 impl SheetColor {
@@ -189,6 +194,11 @@ impl HoopLayout {
 /// Width of the hoop diagram on the worksheet, in mm.
 const HOOP_DIAGRAM_MM: f64 = 46.0;
 
+/// The height of [`hoop_diagram`], in mm.
+fn hoop_diagram_height(l: &HoopLayout) -> f64 {
+    5.0 + l.height_mm * HOOP_DIAGRAM_MM / l.width_mm.max(l.height_mm).max(1.0)
+}
+
 /// The hoop with the design box in it, at `x, y` (top left), with "Back of
 /// machine" above it and an arrow to the top of the design. Returns the y under it.
 fn hoop_diagram(p: &mut Page, l: &HoopLayout, x: f64, y: f64) -> f64 {
@@ -265,6 +275,8 @@ pub struct SheetData {
     /// A barcode at the top right of the production worksheet, and its
     /// text (the file name, so a shop system can find the design).
     pub barcode: Option<(crate::barcode::BarcodeKind, String)>,
+    /// The company, the sections that print and so on (ADR 0271).
+    pub report: crate::report::Report,
     /// Rhinestones (P9): the center, radius and color of each stone in
     /// the coordinates of `segments`, and the number of each kind of stone
     /// (its name and color).
@@ -282,6 +294,10 @@ pub struct SheetData {
     /// The order of the design (P13 Milestone 2): the sheets show its rows
     /// and notes, and the barcode has its number.
     pub order: Option<emb_model::order::OrderInfo>,
+    /// Where the work on the design is, for the worksheet.
+    pub status: Option<emb_model::order::DesignStatus>,
+    /// The tags of the design, for the CSV.
+    pub tags: Vec<String>,
     /// The price of the order as text, for the approval sheet (the quote,
     /// ADR 0064). `None`: no price is set.
     pub price: Option<String>,
@@ -360,6 +376,7 @@ impl SheetData {
             thread_mm: 0.0,
             needle: None,
             thread_change: false,
+            part: thread(i).map(|t| t.part.trim().to_string()).unwrap_or_default(),
         };
         let mut colors = vec![color_at(0)];
         let (mut trims, mut stops) = (0, 0);
@@ -436,8 +453,8 @@ impl SheetData {
 
     /// The thread use of the stitches `s` on a fabric `thickness_mm` thick
     /// (the caller knows the fabric of the design).
-    pub fn set_thread_use(&mut self, s: &emb_model::StitchDesign, thickness_mm: f64) {
-        let u = emb_model::thread_use::thread_use(s, thickness_mm);
+    pub fn set_thread_use(&mut self, s: &emb_model::StitchDesign, sewing: impl Into<emb_model::thread_use::Sewing>) {
+        let u = emb_model::thread_use::thread_use(s, sewing);
         for (c, t) in self.colors.iter_mut().zip(&u.colors) {
             c.thread_mm = t.top_mm;
         }
@@ -568,10 +585,29 @@ fn size_text(size: Option<(f64, f64)>) -> String {
 }
 
 /// The header of a page: name, kind of sheet and date, and a rule.
-fn header(p: &mut Page, d: &SheetData, kind: &str) -> f64 {
-    p.text(MARGIN, MARGIN + 7.0, 18.0, true, d.name.clone());
-    p.gray_text(MARGIN, MARGIN + 13.0, 10.0, format!("{kind} · {}", d.date));
-    let y = MARGIN + 16.0;
+pub(crate) fn header(p: &mut Page, d: &SheetData, kind: &str) -> f64 {
+    let width = p.width_mm - 2.0 * MARGIN;
+    header_at(p, d, kind, MARGIN, width)
+}
+
+/// The header of the first page of a sheet: the company over it, if the
+/// report settings have one. The name has `width` mm.
+pub(crate) fn first_header(p: &mut Page, d: &SheetData, kind: &str, width: f64) -> f64 {
+    let room = p.width_mm - 2.0 * MARGIN;
+    let top = match d.report.letterhead(p, MARGIN, MARGIN - 3.0, room) {
+        h if h > 0.0 => MARGIN + h + 1.0,
+        _ => MARGIN,
+    };
+    header_at(p, d, kind, top, width)
+}
+
+/// The height of a header.
+const HEADER_MM: f64 = 22.0;
+
+fn header_at(p: &mut Page, d: &SheetData, kind: &str, top: f64, width: f64) -> f64 {
+    p.text(MARGIN, top + 7.0, 18.0, true, crate::page::cut(&d.name, 18.0, width));
+    p.gray_text(MARGIN, top + 13.0, 10.0, format!("{kind} · {}", d.date));
+    let y = top + 16.0;
     p.line(Point::new(MARGIN, y), Point::new(p.width_mm - MARGIN, y), 0.3, RULE);
     y + 6.0
 }
@@ -711,17 +747,35 @@ fn brand_and_code(brand: Option<&str>, code: Option<&str>, size: f64, width: f64
 
 /// Label and value rows; long values wrap to the page margin. The values
 /// start after the longest label (a label can be long in a translation).
-/// Returns the y below the last row.
-fn rows(p: &mut Page, x: f64, mut y: f64, rows: &[(&str, String)]) -> f64 {
+/// Returns the y below the last row. Values that are too long for the page
+/// end with "…"; `keep` mm under the rows stay free.
+fn rows(p: &mut Page, x: f64, mut y: f64, rows: &[(&str, String)], keep: f64) -> f64 {
     let longest = rows
         .iter()
         .map(|(k, _)| crate::page::text_width_mm(k, 9.0))
         .fold(0.0, f64::max);
     let vx = x + (longest + 2.5).max(27.0);
     let chars = ((p.width_mm - MARGIN - vx) / crate::page::text_width_mm("x", 9.5)).floor() as usize;
-    for (k, v) in rows {
+    let values: Vec<Vec<String>> = rows.iter().map(|(_, v)| wrap(v, chars.max(8))).collect();
+    // The most lines of a value, so that all the rows are on the page.
+    let left = p.height_mm - MARGIN - y - keep;
+    let height = |most: usize| -> f64 {
+        values
+            .iter()
+            .map(|l| 6.0 + 4.6 * (l.len().clamp(1, most) - 1) as f64)
+            .sum()
+    };
+    let longest = values.iter().map(Vec::len).max().unwrap_or(1).max(1);
+    let most = (1..=longest).rev().find(|n| height(*n) <= left).unwrap_or(1);
+    for ((k, _), mut lines) in rows.iter().zip(values) {
         p.gray_text(x, y, 9.0, k.to_string());
-        for (i, line) in wrap(v, chars.max(8)).into_iter().enumerate() {
+        if lines.len() > most {
+            lines.truncate(most);
+            if let Some(last) = lines.last_mut() {
+                last.push('…');
+            }
+        }
+        for (i, line) in lines.into_iter().enumerate() {
             if i > 0 {
                 y += 4.6;
             }
@@ -857,6 +911,97 @@ fn step_list(f: &mut Flow, steps: &[String]) {
     numbered(f, text::tr("Order of work"), steps);
 }
 
+/// The table of colors and sizes of the order (none with no colors): a row
+/// for each garment color with its sum, and a row with the sum of each
+/// size. A table that is wider than the page goes on under itself.
+fn order_table(f: &mut Flow, d: &SheetData) {
+    use crate::page::{cut, text_width_mm};
+    let Some(o) = &d.order else { return };
+    let rows: Vec<&emb_model::order::ColorCount> = o.color_rows().collect();
+    if rows.is_empty() {
+        return;
+    }
+    const NAME: f64 = 48.0;
+    const CELL: f64 = 14.0;
+    const SIZE: f64 = 9.5;
+    let w = f.page.width_mm;
+    let per_part = (((w - 2.0 * MARGIN - NAME) / CELL).floor() as usize - 1).max(1);
+    let sizes: Vec<&str> = o.sizes.iter().map(|s| s.size.trim()).collect();
+    let right = |p: &mut Page, x: f64, y: f64, bold: bool, t: &str| {
+        let t = cut(t, SIZE, CELL - 1.5);
+        p.text(x - text_width_mm(&t, SIZE), y, SIZE, bold, t);
+    };
+    let parts: Vec<&[&str]> = if sizes.is_empty() {
+        vec![&[]]
+    } else {
+        sizes.chunks(per_part).collect()
+    };
+    let n = parts.len();
+    for (part, names) in parts.into_iter().enumerate() {
+        let first = part * per_part;
+        let last = part + 1 == n;
+        let x_total = MARGIN + NAME + CELL * (names.len() + 1) as f64;
+        let edge = if last { x_total } else { x_total - CELL };
+        // The title and the first row stay together.
+        f.room(5.5 + 6.0 + 5.0);
+        if part == 0 {
+            let y = f.line(5.5);
+            f.page.text(MARGIN, y, 10.0, true, text::tr("Colors and sizes"));
+        }
+        let names_row = |f: &mut Flow| {
+            let y = f.line(6.0);
+            f.page.gray_text(MARGIN, y, 9.0, text::tr("Garment color"));
+            for (k, s) in names.iter().enumerate() {
+                right(&mut f.page, MARGIN + NAME + CELL * (k + 1) as f64, y, true, s);
+            }
+            if last {
+                right(&mut f.page, x_total, y, true, text::tr("Total"));
+            }
+            f.page
+                .line(Point::new(MARGIN, y + 1.6), Point::new(edge, y + 1.6), 0.2, RULE);
+        };
+        names_row(f);
+        for row in &rows {
+            if f.left() < 0.0 {
+                // The sizes stand over the rows of each page.
+                f.room(0.0);
+                names_row(f);
+            }
+            let y = f.line(5.0);
+            f.page
+                .text(MARGIN, y, SIZE, false, cut(row.color.trim(), SIZE, NAME - 2.0));
+            for k in 0..names.len() {
+                let count = row.counts.get(first + k).copied().unwrap_or(0);
+                if count > 0 {
+                    let x = MARGIN + NAME + CELL * (k + 1) as f64;
+                    right(&mut f.page, x, y, false, &count.to_string());
+                }
+            }
+            if last {
+                right(&mut f.page, x_total, y, true, &row.total().to_string());
+            }
+        }
+        let y = f.line(7.5);
+        f.page
+            .line(Point::new(MARGIN, y - 3.8), Point::new(edge, y - 3.8), 0.2, RULE);
+        f.page.text(MARGIN, y, SIZE, true, text::tr("Total"));
+        let sum = |k: usize| -> u64 {
+            rows.iter()
+                .map(|r| u64::from(r.counts.get(first + k).copied().unwrap_or(0)))
+                .sum()
+        };
+        for k in 0..names.len() {
+            let x = MARGIN + NAME + CELL * (k + 1) as f64;
+            right(&mut f.page, x, y, true, &sum(k).to_string());
+        }
+        if last {
+            let all: u64 = rows.iter().map(|r| r.total()).sum();
+            right(&mut f.page, x_total, y, true, &all.to_string());
+        }
+    }
+    f.y += 2.0;
+}
+
 /// The rhinestones of the design: each kind of stone and its number.
 fn stone_list(f: &mut Flow, counts: &[(String, Rgb, usize)]) {
     if counts.is_empty() {
@@ -887,17 +1032,31 @@ fn stone_list(f: &mut Flow, counts: &[(String, Rgb, usize)]) {
 /// The production worksheet: one page, and more pages if the color table
 /// is long.
 pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
+    let shown = crate::report::shown(d);
+    let d: &SheetData = &shown;
+    let thread_use = d.report.settings.shows(crate::report::Section::ThreadUse);
     let mut pages = Vec::new();
     let mut p = Page::new(paper);
     let w = p.width_mm;
-    let top = header(&mut p, d, text::tr("Production worksheet"));
-    if let Some((kind, text)) = &d.barcode {
-        crate::barcode::draw(&mut p, *kind, text, w - MARGIN, MARGIN, 9.0, 70.0);
+    let code = d.barcode.as_ref().and_then(|(kind, text)| {
+        let width = crate::barcode::width_mm(*kind, text, 70.0).filter(|w| *w <= MAX_BARCODE_MM)?;
+        Some((*kind, text, width))
+    });
+    let room = w - 2.0 * MARGIN - code.as_ref().map_or(0.0, |c| c.2 + 3.0);
+    let top = first_header(&mut p, d, text::tr("Production worksheet"), room);
+    if let Some((kind, text, _)) = code {
+        crate::barcode::draw(&mut p, kind, text, w - MARGIN, top - HEADER_MM, 9.0, 70.0);
     }
-    let pic = BBox::new(Point::new(MARGIN, top), Point::new(MARGIN + 100.0, top + 110.0));
+    // The picture is smaller under a company, so the page holds as much.
+    let pic_h = 110.0 - (top - HEADER_MM - MARGIN);
+    let pic = BBox::new(Point::new(MARGIN, top), Point::new(MARGIN + 100.0, top + pic_h));
     picture(&mut p, d, pic, false);
 
-    let mut info: Vec<(&str, String)> = d.order_rows(None);
+    let mut info: Vec<(&str, String)> = Vec::new();
+    if let Some(s) = d.status {
+        info.push((text::tr("Status"), text::tr(s.label()).to_string()));
+    }
+    info.extend(d.order_rows(None));
     info.extend([
         (
             text::tr("Size"),
@@ -941,7 +1100,16 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
         }
     }
     let x = MARGIN + 107.0;
-    let mut y = rows(&mut p, x, top + 4.0, &info);
+    let mut y = {
+        let files = d.files.len() as f64;
+        rows(
+            &mut p,
+            x,
+            top + 4.0,
+            &info,
+            if files > 0.0 { 5.0 + 4.5 * files } else { 0.0 },
+        )
+    };
     if !d.files.is_empty() {
         p.gray_text(x, y, 9.0, text::tr("Files"));
         y += 5.0;
@@ -951,7 +1119,12 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
         }
     }
     if let Some(l) = &d.hoop_layout {
-        y = hoop_diagram(&mut p, l, x, y + 1.0);
+        if y + 1.0 + hoop_diagram_height(l) <= p.height_mm - MARGIN {
+            y = hoop_diagram(&mut p, l, x, y + 1.0);
+        } else {
+            // A long order leaves no room there: it goes under the picture.
+            y = y.max(hoop_diagram(&mut p, l, MARGIN, top + pic_h + 8.0));
+        }
     }
 
     // Colors in sew order. A multi-needle machine gets a needle column.
@@ -968,13 +1141,14 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
     let name_chars = if with_needles { 28 } else { 34 };
     let needle_x = MARGIN + 9.0;
     let table_head = |p: &mut Page, y: f64| {
+        let last = if thread_use { text::tr("Top thread") } else { "" };
         for (x, t) in col.iter().zip([
             "#",
             text::tr("Color"),
             text::tr("Thread"),
             text::tr("Brand and code"),
             text::tr("Stitches"),
-            text::tr("Top thread"),
+            last,
         ]) {
             p.text(*x, y, 9.0, true, t);
         }
@@ -985,10 +1159,19 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
         y + 7.0
     };
     // Below the picture, and below the info and files if they are longer.
-    let mut y = table_head(&mut p, (top + 110.0 + 16.0).max(y + 6.0));
     let bottom = p.height_mm - MARGIN - 8.0;
+    let under = (top + pic_h + 16.0).max(y + 6.0);
+    let mut y = if under + 7.0 > bottom {
+        // A long order has all of the first page.
+        pages.push(std::mem::replace(&mut p, Page::new(paper)));
+        let t = header(&mut p, d, text::tr("Production worksheet (continued)"));
+        table_head(&mut p, t + 4.0)
+    } else {
+        table_head(&mut p, under)
+    };
     for (i, c) in d.colors.iter().enumerate() {
-        if y > bottom {
+        let part_h = if c.part.is_empty() { 0.0 } else { 4.2 };
+        if y + part_h > bottom {
             pages.push(std::mem::replace(&mut p, Page::new(paper)));
             let t = header(&mut p, d, text::tr("Production worksheet (continued)"));
             y = table_head(&mut p, t + 4.0);
@@ -1009,14 +1192,23 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
             stroke: Some((0.15, BLACK)),
         });
         let name: String = c.name.chars().take(name_chars).collect();
+        let name = crate::page::cut(&name, 9.5, col[3] - col[2] - 1.0);
         p.text(col[2], y, 9.5, false, name);
         let brand = brand_and_code(c.brand.as_deref(), c.code.as_deref(), 9.5, col[4] - col[3] - 1.5);
         p.text(col[3], y, 9.5, false, brand);
         p.text(col[4], y, 9.5, false, c.stitches.to_string());
-        p.text(col[5], y, 9.5, false, emb_model::thread_use::length_text(c.thread_mm));
+        if thread_use {
+            p.text(col[5], y, 9.5, false, emb_model::thread_use::length_text(c.thread_mm));
+        }
+        if !c.part.is_empty() {
+            // The part of the design that it sews, in its own line.
+            let part = crate::page::cut(&c.part, 8.5, w - MARGIN - col[2]);
+            p.gray_text(col[2], y + 4.0, 8.5, part);
+            y += part_h;
+        }
         y += 6.5;
     }
-    if !d.colors.is_empty() {
+    if !d.colors.is_empty() && thread_use {
         let len = emb_model::thread_use::length_text;
         let text = text::fill(
             "Thread (an estimate): top thread {}, bobbin thread {}",
@@ -1055,6 +1247,7 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
     }
     let head = |p: &mut Page| header(p, d, text::tr("Production worksheet (continued)")) + 4.0;
     let mut f = Flow::new(pages, p, y, MARGIN, paper, &head);
+    order_table(&mut f, d);
     needle_list(&mut f, d);
     stop_list(&mut f, &d.stop_notes);
     buy_list(&mut f, &d.to_buy);
@@ -1062,6 +1255,12 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
     step_list(&mut f, &d.process_steps);
     notes(&mut f, &notes_text, 95);
     let mut pages = f.done();
+    number_pages(&mut pages);
+    pages
+}
+
+/// "Page 1 of 2" at the foot of each page, if there is more than one.
+pub(crate) fn number_pages(pages: &mut [Page]) {
     let n = pages.len();
     if n > 1 {
         for (i, pg) in pages.iter_mut().enumerate() {
@@ -1074,15 +1273,35 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
             );
         }
     }
-    pages
+}
+
+/// The terms of the shop, over the lines to sign.
+fn terms(f: &mut Flow, d: &SheetData) {
+    let t = d.report.settings.terms.trim();
+    if t.is_empty() {
+        return;
+    }
+    f.y += 3.0;
+    f.room(5.0 + 3.8);
+    let y = f.line(4.6);
+    f.page.text(MARGIN, y, 9.0, true, text::tr("Terms"));
+    let width = f.page.width_mm - 2.0 * MARGIN;
+    let chars = (width / crate::page::text_width_mm("x", 8.0)).floor() as usize;
+    for line in wrap(t, chars) {
+        let y = f.line(3.8);
+        f.page.gray_text(MARGIN, y, 8.0, line);
+    }
 }
 
 /// The approval sheet: one page.
 pub fn approval(d: &SheetData, paper: Paper) -> Vec<Page> {
+    let shown = crate::report::shown(d);
+    let d: &SheetData = &shown;
     let mut p = Page::new(paper);
     let w = p.width_mm;
-    let top = header(&mut p, d, text::tr("Design approval"));
-    let pic = BBox::new(Point::new(MARGIN, top), Point::new(w - MARGIN, top + 140.0));
+    let top = first_header(&mut p, d, text::tr("Design approval"), w - 2.0 * MARGIN);
+    let under = HEADER_MM + MARGIN + 140.0;
+    let pic = BBox::new(Point::new(MARGIN, top), Point::new(w - MARGIN, under));
     let mut y = picture(&mut p, d, pic, true) + 10.0;
     p.text(MARGIN, y, 10.0, true, text::tr("Colors"));
     y += 6.0;
@@ -1103,8 +1322,20 @@ pub fn approval(d: &SheetData, paper: Paper) -> Vec<Page> {
         if let Some(code) = &c.code {
             t.push_str(&format!(" ({code})"));
         }
-        f.page
-            .text(x + 12.0, yy, 9.5, false, t.chars().take(44).collect::<String>());
+        let t: String = t.chars().take(44).collect();
+        // The name of the part in what is left of the column.
+        let room = col_w - 14.0;
+        let part = match room - crate::page::text_width_mm(&t, 9.5) {
+            left if !c.part.is_empty() && left > 12.0 => crate::page::cut(&format!(" · {}", c.part), 9.5, left),
+            _ => String::new(),
+        };
+        f.page.text(
+            x + 12.0,
+            yy,
+            9.5,
+            false,
+            crate::page::cut(&format!("{t}{part}"), 9.5, room),
+        );
     }
     f.y += 6.0;
     if let Some(fabric) = &d.fabric {
@@ -1118,9 +1349,11 @@ pub fn approval(d: &SheetData, paper: Paper) -> Vec<Page> {
     }
     if !order.is_empty() {
         f.room(6.0 * order.len() as f64);
-        f.y = rows(&mut f.page, MARGIN, f.y, &order) + 3.0;
+        f.y = rows(&mut f.page, MARGIN, f.y, &order, 0.0) + 3.0;
     }
+    order_table(&mut f, d);
     notes(&mut f, &d.notes_text(), 95);
+    terms(&mut f, d);
     let mut pages = f.done();
     let p = pages.last_mut().expect("one page at least");
 
@@ -1178,10 +1411,13 @@ pub fn product_page(
 pub fn quote_sheet(d: &SheetData, q: &emb_model::quote::Quote, currency: &str, paper: Paper) -> Vec<Page> {
     use crate::page::text_width_mm;
     use emb_model::quote::money_text;
+    let shown = crate::report::shown(d);
+    let d: &SheetData = &shown;
     let mut p = Page::new(paper);
     let w = p.width_mm;
-    let top = header(&mut p, d, text::tr("Quote"));
-    let pic = BBox::new(Point::new(MARGIN, top), Point::new(w - MARGIN, top + 90.0));
+    let top = first_header(&mut p, d, text::tr("Quote"), w - 2.0 * MARGIN);
+    let under = HEADER_MM + MARGIN + 90.0;
+    let pic = BBox::new(Point::new(MARGIN, top), Point::new(w - MARGIN, under));
     let mut y = picture(&mut p, d, pic, true) + 10.0;
     let threads = d.colors.len();
     p.gray_text(
@@ -1196,7 +1432,14 @@ pub fn quote_sheet(d: &SheetData, q: &emb_model::quote::Quote, currency: &str, p
     y += 8.0;
     let order: Vec<(&str, String)> = d.order_rows(Some("Quantity"));
     if !order.is_empty() {
-        y = rows(&mut p, MARGIN, y, &order) + 2.0;
+        y = rows(&mut p, MARGIN, y, &order, 0.0) + 2.0;
+    }
+    // The prices stay together, over the lines to sign.
+    let prices = 22.0 + 6.0 * q.lines.len().max(1) as f64;
+    let mut before = Vec::new();
+    if y + prices > p.height_mm - MARGIN - 6.0 {
+        before.push(std::mem::replace(&mut p, Page::new(paper)));
+        y = header(&mut p, d, text::tr("Quote (continued)")) + 4.0;
     }
     // Columns: the line, the quantity, the price of each, the amount (the
     // numbers right-aligned).
@@ -1243,8 +1486,10 @@ pub fn quote_sheet(d: &SheetData, q: &emb_model::quote::Quote, currency: &str, p
     );
     y += 10.0;
     let head = |p: &mut Page| header(p, d, text::tr("Quote (continued)")) + 4.0;
-    let mut f = Flow::new(Vec::new(), p, y, MARGIN + 14.0, paper, &head);
+    let mut f = Flow::new(before, p, y, MARGIN + 14.0, paper, &head);
+    order_table(&mut f, d);
     notes(&mut f, &d.notes_text(), 95);
+    terms(&mut f, d);
     let mut pages = f.done();
     let p = pages.last_mut().expect("one page at least");
 
@@ -1269,13 +1514,7 @@ pub fn csv_header() -> &'static str {
 
 /// One CSV line for the design (fields with commas or quotes are quoted).
 pub fn csv_line(d: &SheetData) -> String {
-    let q = |s: &str| {
-        if s.contains([',', '"', '\n']) {
-            format!("\"{}\"", s.replace('"', "\"\""))
-        } else {
-            s.to_string()
-        }
-    };
+    let q = quoted;
     let (w, h) = d.size.unwrap_or((0.0, 0.0));
     let threads = d
         .colors
@@ -1313,6 +1552,83 @@ pub fn csv_line(d: &SheetData) -> String {
     .join(",")
 }
 
+/// A design in the CSV of the design properties.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CsvRow {
+    line: String,
+    /// The columns of P28, for a design that has one of their values.
+    more: Option<String>,
+}
+
+/// The columns that come after the ones of [`csv_header`] if a design of
+/// the file has a value for them (ADR 0270). A file with no such value is
+/// the same as before.
+const CSV_MORE: &str = "contact,sales_person,reference,ordered,color_sizes,status,tags";
+
+pub fn csv_row(d: &SheetData) -> CsvRow {
+    let o = d.order.clone().unwrap_or_default();
+    let table = o
+        .color_rows()
+        .map(|c| {
+            let counts = (c.counts.iter().enumerate())
+                .filter(|(_, n)| **n > 0)
+                .map(|(k, n)| match o.sizes.get(k) {
+                    Some(s) => format!("{} {n}", s.size.trim()),
+                    None => n.to_string(),
+                })
+                .collect::<Vec<_>>();
+            format!("{}: {}", c.color.trim(), counts.join(", "))
+        })
+        .collect::<Vec<_>>()
+        .join("; ");
+    let cells = [
+        o.contact.trim(),
+        o.sales_person.trim(),
+        o.reference.trim(),
+        o.ordered.trim(),
+        &table,
+        d.status.map_or("", |s| s.label()),
+        &d.tags.join("; "),
+    ]
+    .map(quoted);
+    CsvRow {
+        line: csv_line(d),
+        more: cells.iter().any(|c| !c.is_empty()).then(|| cells.join(",")),
+    }
+}
+
+/// The CSV file of the design properties.
+pub fn csv_file(rows: &[CsvRow]) -> String {
+    let more = rows.iter().any(|r| r.more.is_some());
+    let mut out = String::from(csv_header());
+    if more {
+        out.push(',');
+        out.push_str(CSV_MORE);
+    }
+    out.push('\n');
+    for r in rows {
+        out.push_str(&r.line);
+        if more {
+            out.push(',');
+            match &r.more {
+                Some(m) => out.push_str(m),
+                None => out.extend(std::iter::repeat_n(',', CSV_MORE.matches(',').count())),
+            }
+        }
+        out.push('\n');
+    }
+    out
+}
+
+/// A cell of a CSV file, in quotes where it must be.
+fn quoted(s: &str) -> String {
+    if s.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", s.replace('"', "\"\""))
+    } else {
+        s.to_string()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1341,6 +1657,7 @@ mod tests {
                     thread_mm: 2400.0,
                     needle: None,
                     thread_change: false,
+                    part: String::new(),
                 })
                 .collect(),
             segments: vec![Segment {
@@ -1407,6 +1724,184 @@ mod tests {
         assert!(texts(&empty).iter().any(|x| x == "No prices are set."));
     }
 
+    /// The names of the color blocks, the status and the table of colors
+    /// and sizes (P28 Milestone 1), with short and with long texts.
+    #[test]
+    fn the_sheets_show_the_parts_the_status_and_the_table() {
+        use emb_model::order::{ColorCount, DesignStatus, OrderInfo, SizeCount};
+        let sheet = |long: bool| {
+            let say = |t: &str| if long { t.repeat(12) } else { t.to_string() };
+            let mut d = data(if long { 40 } else { 3 });
+            d.status = Some(DesignStatus::InReview);
+            d.colors[0].part = say("leaves");
+            d.colors[1].part = say("花びら");
+            let mut o = OrderInfo {
+                number: say("A-1042"),
+                customer: say("リバーサイド"),
+                contact: say("Ann Lee "),
+                sales_person: say("Bo"),
+                reference: say("PO77"),
+                ordered: "2026-10-01".into(),
+                garment: "Polo".into(),
+                notes: say("Rush. "),
+                ..OrderInfo::default()
+            };
+            for k in 0..if long { 30 } else { 2 } {
+                o.sizes.push(SizeCount {
+                    size: format!("S{k}"),
+                    count: 0,
+                });
+            }
+            for k in 0..if long { 50 } else { 2 } {
+                o.colors.push(ColorCount {
+                    color: say(["Navy ", "赤"][k % 2]),
+                    counts: vec![7 + k as u32; 40],
+                });
+            }
+            d.order = Some(o.cleaned());
+            d
+        };
+        for paper in Paper::ALL {
+            for long in [false, true] {
+                let d = sheet(long);
+                let q = emb_model::quote::quote(&Default::default(), Default::default(), &Default::default());
+                for (k, pages) in [
+                    production(&d, paper),
+                    approval(&d, paper),
+                    quote_sheet(&d, &q, "$", paper),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let mut all = Vec::new();
+                    for p in &pages {
+                        for o in &p.ops {
+                            if let Op::Text { at, text, size_pt, .. } = o {
+                                let right = at.x + crate::page::text_width_mm(text, *size_pt);
+                                assert!(at.y > 0.0 && at.y < p.height_mm - 5.0, "{paper:?} {k}: {text}");
+                                assert!(right <= p.width_mm - 5.0, "{paper:?} {k}: {text} to {right}");
+                                all.push(text.clone());
+                            }
+                        }
+                    }
+                    if long {
+                        continue;
+                    }
+                    let mut want = vec!["Colors and sizes", "Navy", "赤", "30", "Ann Lee", "PO77", "2026-10-01"];
+                    if k < 2 {
+                        want.extend(["leaves", "花びら"]);
+                    }
+                    if k == 0 {
+                        want.push("In review");
+                    }
+                    for w in want {
+                        assert!(all.iter().any(|t| t.contains(w)), "{k}: {w} not in {all:?}");
+                    }
+                }
+            }
+        }
+        let text = csv_file(&[csv_row(&sheet(false)), csv_row(&data(1))]);
+        let lines: Vec<&str> = text.lines().collect();
+        assert!(lines[0].ends_with("due,contact,sales_person,reference,ordered,color_sizes,status,tags"));
+        assert!(
+            lines[1].contains("\"Navy: S0 7, S1 7; 赤: S0 8, S1 8\",In review,"),
+            "{}",
+            lines[1]
+        );
+        assert_eq!(lines[2].matches(',').count(), lines[0].matches(',').count());
+        // No such value: the file of before.
+        assert_eq!(
+            csv_file(&[csv_row(&data(1))]),
+            format!("{}\n{}\n", csv_header(), csv_line(&data(1)))
+        );
+    }
+
+    /// The report settings (P28 Milestone 2): the start values change no
+    /// sheet; the company, the terms and the sections do.
+    #[test]
+    fn the_report_settings_change_the_sheets() {
+        use crate::report::Section;
+        let mut d = data(4);
+        d.top_mm = 5000.0;
+        d.files = vec!["rose.dst".into()];
+        d.to_buy = vec!["Red: 1 spool".into()];
+        d.price = Some("$ 12".into());
+        d.status = Some(emb_model::order::DesignStatus::Approved);
+        d.order = Some(emb_model::order::OrderInfo {
+            number: "A-1".into(),
+            notes: "Rush.".into(),
+            ..Default::default()
+        });
+        d.barcode = Some((crate::barcode::BarcodeKind::Code128, "A-1".into()));
+        let q = emb_model::quote::quote(&Default::default(), Default::default(), &Default::default());
+        let all = |d: &SheetData, paper| [production(d, paper), approval(d, paper), quote_sheet(d, &q, "$", paper)];
+        let texts = |p: &[Page]| -> Vec<String> {
+            p.iter()
+                .flat_map(|p| &p.ops)
+                .filter_map(|o| match o {
+                    Op::Text { text, .. } => Some(text.clone()),
+                    _ => None,
+                })
+                .collect()
+        };
+        let mut with = d.clone();
+        with.report.settings.company = "Stitch Works".into();
+        with.report.settings.address = "Main Street 1\n12345 Town\n\nwww.example.org".into();
+        with.report.settings.terms = "Pay in 14 days. ".repeat(20);
+        for paper in Paper::ALL {
+            for (k, (plain, with)) in all(&d, paper).iter().zip(all(&with, paper)).enumerate() {
+                let (a, b) = (texts(plain), texts(&with));
+                assert!(!a.iter().any(|t| t == "Stitch Works" || t == "Terms"), "{k}");
+                assert!(
+                    b.iter().any(|t| t == "Stitch Works") && b.iter().any(|t| t == "www.example.org"),
+                    "{k}"
+                );
+                assert_eq!(b.iter().any(|t| t == "Terms"), k > 0, "{k}");
+                // Terms this long can take one more page.
+                assert!((plain.len()..=plain.len() + 1).contains(&with.len()), "{k}");
+                for p in &with {
+                    for o in &p.ops {
+                        if let Op::Text { at, text, .. } = o {
+                            assert!(at.y > 5.0 && at.y < p.height_mm - 8.0, "{k}: {text}");
+                        }
+                    }
+                }
+            }
+        }
+        // Each section goes from the sheets that have it.
+        for (s, word) in [
+            (Section::Status, "Approved"),
+            (Section::Order, "Order number"),
+            (Section::Files, "rose.dst"),
+            (Section::ThreadUse, "Top thread"),
+            (Section::ThreadsToBuy, "Red: 1 spool"),
+            (Section::Notes, "Order: Rush."),
+            (Section::Price, "$ 12"),
+        ] {
+            let mut less = d.clone();
+            less.report.settings.set(s, false);
+            let has = |d: &SheetData| all(d, Paper::A4).iter().any(|p| texts(p).iter().any(|t| t == word));
+            assert!(has(&d) && !has(&less), "{word}");
+            less.report.settings.set(s, true);
+            assert_eq!(less.report.settings, Default::default());
+        }
+        // The text of the barcode.
+        let mut r = crate::report::Report::default();
+        assert_eq!(r.barcode_text(&d, "rose"), "A-1");
+        r.settings.barcode_text = "{order}/{file}-{due}{x}".into();
+        assert_eq!(r.barcode_text(&d, "ro{due}se"), "A-1/ro{due}se-{x}");
+        r.settings.barcode_text = "{due}".into();
+        assert_eq!(r.barcode_text(&d, "rose"), "A-1", "an empty text: as before");
+        // A barcode that is too long does not print over the name.
+        d.barcode = Some((crate::barcode::BarcodeKind::Code128, "x".repeat(90)));
+        let bars = production(&d, Paper::A4)[0]
+            .ops
+            .iter()
+            .filter(|o| matches!(o, Op::Rect { stroke: None, .. }))
+            .count();
+        assert_eq!(bars, 0);
+    }
+
     /// The code of a thread stays whole in its column (the operator needs
     /// it); a long brand gets shorter. A long label of a translation moves
     /// the values to the right (P19 Part 2, Milestone 5).
@@ -1422,7 +1917,7 @@ mod tests {
         assert_eq!(brand_and_code(None, Some("1967"), 9.5, 5.0), "1967");
         let mut p = Page::new(Paper::A4);
         let label = "Tiempo de bordado de la máquina";
-        rows(&mut p, MARGIN, 50.0, &[(label, "unos 9:18".into())]);
+        rows(&mut p, MARGIN, 50.0, &[(label, "unos 9:18".into())], 0.0);
         let at = |t: &str| {
             p.ops
                 .iter()

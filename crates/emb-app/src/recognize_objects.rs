@@ -12,6 +12,12 @@
 //! With Options > Recognize objects when a machine file opens, Open does it
 //! at once (`recognize_all`).
 //!
+//! Limits (P33 Milestone 3, ADR 0330): a closed part of the window has the
+//! limits of `emb_art::parts::Limits`. A change makes the objects again on a
+//! thread (`RecognizeDialog::follow`); the old ones show until the new ones
+//! are there, and the choice stays for each object of the same stitches.
+//! Make Objects keeps the limits in the settings.
+//!
 //! Outlines (P18 Milestone 7, ADR 0137): the user opens the outlines of
 //! the same design (a vector file). The program puts them on the stitches
 //! by their sizes, or by two points that the user clicks (an outline point,
@@ -22,10 +28,12 @@
 
 use std::collections::HashMap;
 use std::ops::Range;
+use std::sync::mpsc;
 
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, TextureHandle, Vec2};
-use emb_art::part_objects::{Made, recognize, stitches_of};
+use emb_art::part_objects::{Made, objects_with, recognize_with, stitch_design_of, stitches_of};
 use emb_art::part_outlines::{self, Outline};
+use emb_art::parts::{Limits, parts_with};
 use emb_geom::{BBox, Point, Transform};
 use emb_model::{Design, ObjectId, ObjectKind, Rgb, StitchDesign, StitchKind};
 use emb_render::{Segment, SegmentKind};
@@ -33,6 +41,7 @@ use emb_stitch::PlanOptions;
 
 use crate::app::AppState;
 use crate::i18n::{fill, tr};
+use crate::workspace::Length as _;
 
 /// The size of each picture, screen points.
 const PICTURE: Vec2 = Vec2::new(340.0, 260.0);
@@ -89,6 +98,45 @@ pub struct RecognizeDialog {
     /// The outlines of the design, if the user opened them.
     pub outlines: Option<Outlines>,
     opts: PlanOptions,
+    /// The limits of the fields, and the limits of the objects that show.
+    pub limits: Limits,
+    shown_limits: Limits,
+    /// The objects that a thread makes for other limits.
+    job: Option<Job>,
+    /// The part Limits opens or closes in the next frame (the first one:
+    /// open when the limits are not the standard ones).
+    unfold: Option<bool>,
+    /// Counts the times that a job changed the objects (for the pictures).
+    made_again: u64,
+}
+
+/// The objects of the targets for other limits, made on a thread.
+struct Job {
+    limits: Limits,
+    /// The version of the outlines at the start: a job for other outlines
+    /// is not used.
+    version: u64,
+    rx: mpsc::Receiver<Vec<MadeAgain>>,
+}
+
+/// The objects of one target.
+struct MadeAgain {
+    base: Vec<Made>,
+    made: Vec<Made>,
+    from: Vec<Option<usize>>,
+    sewn: Vec<Vec<Stitch>>,
+}
+
+/// The objects of the stitches `s` that come from `base` with the outlines
+/// `placed` on them (none: `base`), and how they sew.
+fn with_placed(s: &StitchDesign, base: Vec<Made>, placed: &[Outline], opts: &PlanOptions) -> MadeAgain {
+    let (made, from) = if placed.is_empty() {
+        (base.clone(), vec![None; base.len()])
+    } else {
+        part_outlines::with_outlines(s, base.clone(), placed)
+    };
+    let sewn = sew_again(s, &made, opts);
+    MadeAgain { base, made, from, sewn }
 }
 
 /// The outlines that the user opened, and how they are on the stitches.
@@ -111,8 +159,8 @@ pub struct Outlines {
 /// The two pictures for one choice of the objects to make.
 struct Pictures {
     choice: Vec<Vec<bool>>,
-    /// The version of the outlines.
-    version: u64,
+    /// The version of the outlines and of the objects.
+    version: (u64, u64),
     file: TextureHandle,
     objects: TextureHandle,
     /// The area of the pictures, mm.
@@ -130,6 +178,11 @@ fn kind_color(kind: &ObjectKind) -> Rgb {
         ObjectKind::Fill { .. } => FILL,
         _ => KEPT,
     }
+}
+
+/// The stitches of a made object, as a key.
+fn stitches_key(m: &Made) -> Vec<(usize, usize)> {
+    m.records.iter().map(|r| (r.start, r.end)).collect()
 }
 
 /// The stitches of the records `rs` of `s`.
@@ -231,8 +284,108 @@ impl RecognizeDialog {
         self.targets.iter().map(|t| t.make.clone()).collect()
     }
 
-    fn version(&self) -> u64 {
+    fn version(&self) -> (u64, u64) {
+        (self.outlines_version(), self.made_again)
+    }
+
+    fn outlines_version(&self) -> u64 {
         self.outlines.as_ref().map_or(0, |o| o.version)
+    }
+
+    /// The objects follow the limits of the fields: a thread makes them for
+    /// limits that are new, one job at a time, and its result shows here.
+    fn follow(&mut self, ctx: &egui::Context) {
+        if let Some(job) = &self.job {
+            match job.rx.try_recv() {
+                Ok(made) => {
+                    let (limits, version) = (job.limits, job.version);
+                    self.job = None;
+                    if version == self.outlines_version() {
+                        self.take_made(made, limits);
+                    }
+                }
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    // The job stopped with an error: the objects of before
+                    // stay, with their limits.
+                    self.job = None;
+                    self.limits = self.shown_limits;
+                }
+                Err(mpsc::TryRecvError::Empty) => {}
+            }
+        }
+        if self.job.is_some() || self.limits == self.shown_limits {
+            return;
+        }
+        let (limits, opts) = (self.limits, self.opts.clone());
+        let placed = self.outlines.as_ref().map(|o| o.placed.clone()).unwrap_or_default();
+        let stitches: Vec<StitchDesign> = self.targets.iter().map(|t| t.s.clone()).collect();
+        let (tx, rx) = mpsc::channel();
+        let repaint = ctx.clone();
+        let work = move || {
+            let made = stitches
+                .iter()
+                .map(|s| {
+                    let base = objects_with(s, &parts_with(s, &limits), &limits);
+                    with_placed(s, base, &placed, &opts)
+                })
+                .collect();
+            let _ = tx.send(made);
+            repaint.request_repaint();
+        };
+        let started = std::thread::Builder::new()
+            .name("recognize-objects".into())
+            .stack_size(crate::resources::JOB_STACK)
+            .spawn(work);
+        match started {
+            Ok(_) => {
+                self.job = Some(Job {
+                    limits,
+                    version: self.outlines_version(),
+                    rx,
+                })
+            }
+            Err(_) => self.limits = self.shown_limits,
+        }
+    }
+
+    /// The objects of the limits `limits` show. An object of the same
+    /// stitches keeps its choice.
+    fn take_made(&mut self, all: Vec<MadeAgain>, limits: Limits) {
+        for (t, new) in self.targets.iter_mut().zip(all) {
+            let kept: HashMap<Vec<(usize, usize)>, bool> = t
+                .made
+                .iter()
+                .zip(&t.make)
+                .filter(|(m, _)| m.recognized())
+                .map(|(m, make)| (stitches_key(m), *make))
+                .collect();
+            t.make = new
+                .made
+                .iter()
+                .map(|m| m.recognized() && kept.get(&stitches_key(m)).copied().unwrap_or(true))
+                .collect();
+            t.base = new.base;
+            t.made = new.made;
+            t.from = new.from;
+            t.sewn = new.sewn;
+        }
+        self.shown_limits = limits;
+        self.made_again += 1;
+        self.hovered = None;
+    }
+
+    /// The number of objects of each kind for the choice: running, satin,
+    /// fill, stitches.
+    pub fn kind_counts(&self) -> [usize; 4] {
+        let mut out = [0; 4];
+        for t in &self.targets {
+            for (m, &make) in t.made.iter().zip(&t.make) {
+                let c = if make { kind_color(&m.kind) } else { KEPT };
+                let i = [RUN, SATIN, FILL].iter().position(|k| *k == c).unwrap_or(3);
+                out[i] += 1;
+            }
+        }
+        out
     }
 
     /// The box of the stitches of all targets.
@@ -277,15 +430,12 @@ impl RecognizeDialog {
             None => Vec::new(),
         };
         for target in &mut self.targets {
-            let (made, from) = if placed.is_empty() {
-                (target.base.clone(), vec![None; target.base.len()])
-            } else {
-                part_outlines::with_outlines(&target.s, target.base.clone(), &placed)
-            };
-            target.make = made.iter().map(Made::recognized).collect();
-            target.sewn = sew_again(&target.s, &made, &opts);
-            target.made = made;
-            target.from = from;
+            let new = with_placed(&target.s, std::mem::take(&mut target.base), &placed, &opts);
+            target.make = new.made.iter().map(Made::recognized).collect();
+            target.base = new.base;
+            target.sewn = new.sewn;
+            target.made = new.made;
+            target.from = new.from;
         }
         self.pictures = None;
     }
@@ -425,12 +575,13 @@ impl AppState {
             return;
         }
         let opts = self.plan_options();
+        let limits = self.settings.recognize_limits.in_range();
         let design = self.doc.design();
         let targets: Vec<Target> = ids
             .iter()
             .filter_map(|id| design.object(*id))
             .filter_map(|o| {
-                let (s, made) = recognize(&o.kind)?;
+                let (s, made) = recognize_with(&o.kind, &limits)?;
                 if made.is_empty() {
                     return None;
                 }
@@ -456,6 +607,11 @@ impl AppState {
             hovered: None,
             outlines: None,
             opts,
+            limits,
+            shown_limits: limits,
+            job: None,
+            unfold: Some(limits != Limits::default()),
+            made_again: 0,
         });
     }
 
@@ -499,12 +655,17 @@ impl AppState {
         // opened would come back at its old place.
         let same = |t: &Target| {
             let now = self.doc.design().object(t.id);
-            now.is_some_and(|o| recognize(&o.kind).is_some_and(|(s, _)| s == t.s))
+            now.is_some_and(|o| stitch_design_of(&o.kind).is_some_and(|s| s == t.s))
         };
         if !d.targets.iter().all(same) {
             self.message =
                 tr("The stitch objects changed while the window was open. Open Recognize Objects again.").into();
             return;
+        }
+        if self.settings.recognize_limits != d.shown_limits {
+            let mut s = self.settings.clone();
+            s.recognize_limits = d.shown_limits;
+            self.set_settings(s);
         }
         let work: Vec<(ObjectId, Vec<ObjectKind>)> = d.targets.iter().map(|t| (t.id, kinds_of(t))).collect();
         let recognized = work
@@ -526,9 +687,9 @@ impl AppState {
 }
 
 /// All stitch objects of `d` become their objects (Options: Recognize
-/// objects when a machine file opens). The numbers of objects made and of
-/// objects with a stitch type.
-pub(crate) fn recognize_all(d: &mut Design) -> (usize, usize) {
+/// objects when a machine file opens), with the limits `lim`. The numbers of
+/// objects made and of objects with a stitch type.
+pub(crate) fn recognize_all(d: &mut Design, lim: &Limits) -> (usize, usize) {
     let ids: Vec<ObjectId> = d
         .objects()
         .iter()
@@ -537,7 +698,7 @@ pub(crate) fn recognize_all(d: &mut Design) -> (usize, usize) {
         .collect();
     let (mut made, mut recognized) = (0, 0);
     for id in ids {
-        let Some((s, m)) = d.object(id).and_then(|o| recognize(&o.kind)) else {
+        let Some((s, m)) = d.object(id).and_then(|o| recognize_with(&o.kind, lim)) else {
             continue;
         };
         let t = Target {
@@ -608,11 +769,116 @@ fn fitted(rect: Rect, bbox: BBox) -> (Rect, impl Fn(Point) -> Pos2) {
     (inner, to)
 }
 
+/// The limits of the user, in a part that folds (`unfold`: open or closed
+/// in this frame).
+fn limits_part(ui: &mut egui::Ui, l: &mut Limits, unfold: Option<bool>) {
+    let standard = Limits::default();
+    let width = ui.available_width();
+    egui::CollapsingHeader::new(tr("Limits"))
+        .id_salt("recognize limits")
+        .open(unfold)
+        .show(ui, |ui| {
+            ui.set_max_width(width);
+            ui.weak(tr(
+                "Set where a satin, a fill or a line ends. The picture and the list follow.",
+            ));
+            // A length of 0 is no limit.
+            let or_none = |ui: &mut egui::Ui, v: &mut f64, top: f64, speed: f64, help: &str| {
+                ui.horizontal(|ui| {
+                    ui.add(crate::workspace::drag(v).range(0.0..=top).speed(speed).max_decimals(2).length())
+                        .on_hover_text(help);
+                    if *v <= 0.0 {
+                        ui.weak(tr("no limit"));
+                    }
+                });
+            };
+            egui::Grid::new("recognize limits")
+                .num_columns(4)
+                .spacing([12.0, 4.0])
+                .show(ui, |ui| {
+                    ui.label(tr("Widest satin"));
+                    or_none(
+                        ui,
+                        &mut l.satin_max_mm,
+                        Limits::SATIN_TOP_MM,
+                        0.1,
+                        tr("A wider column becomes a fill. If its stitches turn, it stays stitches. 0: no limit."),
+                    );
+                    ui.label(tr("Longest stitch"));
+                    ui.add(
+                        crate::workspace::drag(&mut l.stitch_max_mm)
+                            .range(Limits::STITCH_RANGE_MM.0..=Limits::STITCH_RANGE_MM.1)
+                            .speed(0.1)
+                            .max_decimals(2)
+                            .length(),
+                    )
+                    .on_hover_text(tr(
+                        "A longer stitch is a move from one part to the next, not a stitch of a satin or a line.",
+                    ));
+                    ui.end_row();
+                    ui.label(tr("Closest fill rows"));
+                    or_none(
+                        ui,
+                        &mut l.rows_min_mm,
+                        Limits::ROWS_TOP_MM,
+                        0.02,
+                        tr("Rows nearer together than this stay stitches. 0: no limit."),
+                    );
+                    ui.label(tr("Widest fill rows"));
+                    or_none(
+                        ui,
+                        &mut l.rows_max_mm,
+                        Limits::ROWS_TOP_MM,
+                        0.02,
+                        tr("Rows farther apart than this become a line, not a fill. 0: no limit."),
+                    );
+                    ui.end_row();
+                    ui.label(tr("Row angle"));
+                    ui.add(
+                        crate::workspace::drag(&mut l.row_angle_deg)
+                            .range(Limits::ANGLE_RANGE_DEG.0..=Limits::ANGLE_RANGE_DEG.1)
+                            .speed(0.2)
+                            .max_decimals(1)
+                            .suffix("°"),
+                    )
+                    .on_hover_text(tr(
+                        "How far the rows of a fill can turn from their mean angle. A small value is strict: fewer fills, more satins.",
+                    ));
+                    ui.label(tr("Shortest line"));
+                    or_none(
+                        ui,
+                        &mut l.run_min_mm,
+                        Limits::RUN_TOP_MM,
+                        0.1,
+                        tr("A shorter line stays stitches. 0: no limit."),
+                    );
+                    ui.end_row();
+                    ui.label(tr("Fewest stitches"));
+                    ui.add(
+                        crate::workspace::drag(&mut l.min_stitches)
+                            .range(0..=Limits::STITCHES_TOP)
+                            .speed(0.2),
+                    )
+                    .on_hover_text(tr("A part of fewer stitches does not become an object: it stays stitches."));
+                    ui.end_row();
+                });
+            if ui
+                .add_enabled(*l != standard, egui::Button::new(tr("Standard Values")))
+                .on_hover_text(tr("Set all limits back to the values that the program uses."))
+                .clicked()
+            {
+                *l = standard;
+            }
+        });
+}
+
 /// The Recognize Objects window.
 pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let Some(mut d) = st.recognize_dialog.take() else {
         return;
     };
+    d.follow(ctx);
+    let busy = d.job.is_some();
     let choice = d.choice();
     if d.pictures
         .as_ref()
@@ -762,18 +1028,28 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 ],
             ));
         }
+        // The kinds, with the number of objects of each.
+        let kinds = d.kind_counts();
         ui.horizontal_wrapped(|ui| {
-            for (c, text) in [
+            for ((c, text), n) in [
                 (RUN, tr("Running")),
                 (SATIN, tr("Satin")),
                 (FILL, tr("Fill")),
                 (KEPT, tr("Stitches")),
-            ] {
+            ]
+            .into_iter()
+            .zip(kinds)
+            {
                 let (r, _) = ui.allocate_exact_size(Vec2::new(14.0, 10.0), Sense::hover());
                 ui.painter().rect_filled(r, 2.0, Color32::from_rgb(c.0, c.1, c.2));
-                ui.label(text);
+                ui.label(format!("{text}: {n}"));
+            }
+            if busy {
+                ui.spinner();
             }
         });
+        let unfold = d.unfold.take();
+        limits_part(ui, &mut d.limits, unfold);
         ui.separator();
         let mut hovered = None;
         egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
@@ -817,7 +1093,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         d.hovered = hovered;
         ui.separator();
         ui.horizontal(|ui| {
-            accept = crate::kit::main_button(ui, true, tr("Make Objects"))
+            accept = crate::kit::main_button(ui, !busy, tr("Make Objects"))
                 .on_hover_text(tr("Make the objects (one undo step)."))
                 .clicked();
             if ui.button(tr("Recognize All")).clicked() {
@@ -839,7 +1115,8 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     if open_outlines {
         st.open_outlines_dialog(&mut d);
     }
-    if accept {
+    // A value typed just before the click: its result has not been shown.
+    if accept && d.limits == d.shown_limits {
         st.accept_recognized(d);
     } else if !(cancel || !open) {
         st.recognize_dialog = Some(d);
@@ -1054,8 +1331,72 @@ mod tests {
         let (h, _) = stitch_harness();
         let mut d = h.st.doc.design().clone();
         let stitches = d.objects().len();
-        let (made, recognized) = recognize_all(&mut d);
+        let (made, recognized) = recognize_all(&mut d, &Limits::default());
         assert!(recognized > 0 && made >= stitches);
         assert_eq!(d.objects().len(), made);
+    }
+
+    /// Other limits make the objects again on a thread; the choice stays for
+    /// an object of the same stitches, the standard limits give the first
+    /// objects, and Make Objects keeps the limits (P33 Milestone 3).
+    #[test]
+    fn the_limits_make_the_objects_again() {
+        let (mut h, _) = stitch_harness();
+        h.st.select_all();
+        h.st.open_recognize_objects();
+        let mut d = h.st.recognize_dialog.take().expect("the window");
+        let first: Vec<Vec<Made>> = d.targets.iter().map(|t| t.made.clone()).collect();
+        let all: usize = d.kind_counts().iter().sum();
+        assert!(d.kind_counts()[..3].iter().sum::<usize>() > 0);
+        // The user keeps one object as stitches.
+        let (ti, mi) = d
+            .targets
+            .iter()
+            .enumerate()
+            .find_map(|(ti, t)| t.made.iter().position(Made::recognized).map(|mi| (ti, mi)))
+            .unwrap();
+        d.targets[ti].make[mi] = false;
+        let ctx = egui::Context::default();
+        let wait = |d: &mut RecognizeDialog| {
+            d.follow(&ctx);
+            for _ in 0..3000 {
+                if d.job.is_none() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                d.follow(&ctx);
+            }
+            assert_eq!(d.limits, d.shown_limits);
+        };
+        let version = d.version();
+        d.limits.min_stitches = Limits::STITCHES_TOP;
+        d.limits.stitch_max_mm = 12.0;
+        wait(&mut d);
+        assert_ne!(d.version(), version, "new pictures");
+        assert!(d.kind_counts()[..3].iter().sum::<usize>() < all);
+        d.limits = Limits::default();
+        wait(&mut d);
+        let again: Vec<Vec<Made>> = d.targets.iter().map(|t| t.made.clone()).collect();
+        assert_eq!(again, first);
+        // One change that keeps the object keeps the choice.
+        d.targets[ti].make[mi] = false;
+        d.limits.run_min_mm = 0.1;
+        wait(&mut d);
+        assert!(!d.targets[ti].make[mi]);
+        h.st.recognize_dialog = Some(d);
+        h.frame(Vec::new());
+        let d = h.st.recognize_dialog.take().expect("the window");
+        h.st.accept_recognized(d);
+        assert_eq!(h.st.settings.recognize_limits.run_min_mm, 0.1);
+        // The settings file has the limits only when they are not standard.
+        let text = serde_json::to_string(&h.st.settings).unwrap();
+        assert!(text.contains("recognize_limits"));
+        let back: crate::workspace::Settings = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.recognize_limits, h.st.settings.recognize_limits);
+        assert!(
+            !serde_json::to_string(&crate::workspace::Settings::default())
+                .unwrap()
+                .contains("recognize_limits")
+        );
     }
 }

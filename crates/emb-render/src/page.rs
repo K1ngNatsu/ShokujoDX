@@ -207,6 +207,27 @@ pub fn text_width_mm(text: &str, size_pt: f64) -> f64 {
     units(text) as f64 * size_pt * 0.52 * 25.4 / 72.0
 }
 
+/// `text` in at most `width` mm at `size_pt`: a text that is longer is cut
+/// and ends with "…".
+pub fn cut(text: &str, size_pt: f64, width: f64) -> String {
+    if text_width_mm(text, size_pt) <= width {
+        return text.to_string();
+    }
+    let room = width - text_width_mm("…", size_pt);
+    let mut out = String::new();
+    let mut used = 0.0;
+    for c in text.chars() {
+        used += text_width_mm(c.encode_utf8(&mut [0; 4]), size_pt);
+        if used > room {
+            break;
+        }
+        out.push(c);
+    }
+    out.truncate(out.trim_end().len());
+    out.push('…');
+    out
+}
+
 /// How design mm map to page mm: a scale about a center.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Fit {
@@ -287,6 +308,26 @@ fn parts(word: &str) -> Vec<&str> {
     out
 }
 
+/// A part of a word in pieces of at most `max` characters: a number or an
+/// address with no space that is longer than a line goes on more lines.
+fn pieces(part: &str, max: usize) -> Vec<&str> {
+    if units(part) <= max || max < 2 {
+        return vec![part];
+    }
+    let mut out = Vec::new();
+    let (mut start, mut width) = (0, 0);
+    for (i, c) in part.char_indices() {
+        let w = if wide(c) { 2 } else { 1 };
+        if width + w > max {
+            out.push(&part[start..i]);
+            (start, width) = (i, 0);
+        }
+        width += w;
+    }
+    out.push(&part[start..]);
+    out
+}
+
 /// Cuts text into lines of at most `max` characters, at spaces. A wide
 /// character counts as two, and a line can also break at it.
 pub fn wrap(text: &str, max: usize) -> Vec<String> {
@@ -295,7 +336,8 @@ pub fn wrap(text: &str, max: usize) -> Vec<String> {
         let mut line = String::new();
         let mut width = 0;
         for word in para.split_whitespace() {
-            for (k, part) in parts(word).into_iter().enumerate() {
+            let whole = parts(word).into_iter().flat_map(|p| pieces(p, max));
+            for (k, part) in whole.enumerate() {
                 // A space comes before a new word, not inside a word.
                 let gap = usize::from(k == 0 && !line.is_empty());
                 if !line.is_empty() && width + gap + units(part) > max {
@@ -336,9 +378,24 @@ mod tests {
     }
 
     #[test]
+    fn a_long_text_is_cut_to_its_width() {
+        assert_eq!(cut("Moss", 9.5, 60.0), "Moss");
+        for text in [
+            "A very long name of a part of the design",
+            "とても長い部分の名前がここにあります",
+        ] {
+            let t = cut(text, 9.5, 30.0);
+            assert!(t.ends_with('…') && text_width_mm(&t, 9.5) <= 30.0, "{t}");
+            assert!(t.chars().count() > 5, "{t}");
+        }
+        assert_eq!(cut("abc", 9.5, 0.0), "…");
+    }
+
+    #[test]
     fn wrapping() {
         assert_eq!(wrap("one two three four", 9), ["one two", "three", "four"]);
         assert_eq!(wrap("a\n\nb", 9), ["a", "", "b"]);
+        assert_eq!(wrap("no 1234567890123 end", 6), ["no", "123456", "789012", "3 end"]);
         // Japanese has no spaces: a line breaks at a character, a wide
         // character counts as two, and no line starts with 。 or 、.
         assert_eq!(

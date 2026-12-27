@@ -445,6 +445,8 @@ pub(crate) mod tests {
         out.extend(emb_art::smart::SmartStitch::ALL.iter().map(|p| p.name()));
         out.extend(emb_model::quote::LineKind::ALL.iter().map(|k| k.label()));
         out.extend(emb_model::order::ROW_LABELS);
+        out.extend(emb_render::report::Section::ALL.iter().map(|k| k.label()));
+        out.extend(emb_model::order::DesignStatus::ALL.iter().map(|k| k.label()));
         out.extend(emb_model::stock::BuyReason::ALL.iter().map(|k| k.label()));
         out.extend(emb_sketch::Constraint::NAMES);
         out.extend(emb_sketch::edit::MESSAGES);

@@ -165,6 +165,9 @@ benutzen sie zuerst.
 und **Höhe** des Felds und den **Eckenradius**. Die Größe ist das
 stickbare Feld, nicht der Rahmen selbst. Ein Mehrpositionsrahmen hat
 **Positionen**: die Mitte jeder Position von der Rahmenmitte aus.
+**Halbe Drehung** ist für einen Rahmen, der in dieser Position um eine
+halbe Drehung gedreht an die Maschine kommt. **Gedrehte Position
+hinzufügen** macht aus der ersten Seite eines solchen Rahmens die zweite.
 **Bearbeiten** und **Löschen** ändern Ihre Rahmen.
 
 ## Rahmenoptionen

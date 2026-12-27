@@ -88,6 +88,11 @@ Other commands of the panel:
   are different. In the list, clear the box of an object to keep its
   stitches as they are. **Make Objects** makes the change; one undo takes
   it back. The right-click menu of a stitch object also has this command.
+  Open **Limits** to set where a satin, a fill or a line ends: the widest
+  satin (a wider one becomes a fill), the longest stitch, the spacing and
+  the angle of fill rows, the shortest line and the fewest stitches of an
+  object. The picture, the list and the counts follow each change.
+  **Standard Values** sets them back. The program keeps your limits.
   To do it each time that you open a machine file, set **Recognize objects
   when a file opens** in Options. With **Outlines…**, open the outlines of
   the same design (a vector file that the other program saved). The

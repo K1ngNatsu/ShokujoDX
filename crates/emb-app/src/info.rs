@@ -200,8 +200,8 @@ impl AppState {
             prev = Some((r.kind, r.pos));
         }
         // Thread use, on the fabric of the design (P11 Milestone 1).
-        let thickness = self.fabrics.of(d).thickness_mm;
-        let thread = emb_model::thread_use::thread_use(s, thickness);
+        let sewing = self.catalogs().sewing(d);
+        let thread = emb_model::thread_use::thread_use(s, sewing);
         for (c, u) in colors.iter_mut().zip(&thread.colors) {
             c.thread_mm = u.top_mm;
         }
@@ -218,7 +218,7 @@ impl AppState {
             let buy = emb_model::stock::threads_to_buy(
                 &self.settings.thread_stock,
                 s,
-                thickness,
+                sewing,
                 quantity,
                 self.settings.thread_prices.spool_m,
             );
@@ -580,6 +580,7 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
             .join(", ")
     });
     let order = order.filter(|s| !s.is_empty());
+    let status = st.doc.design().status;
     let fits = match (&st.doc.design().hoop.selection, info.size) {
         (HoopSelection::OpenField, Some((w, h))) => {
             let names = st.hoops_that_fit(w, h);
@@ -647,6 +648,9 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
                     if let Some(c) = &info.cost {
                         row(tr("Thread cost"), c.clone());
                     }
+                }
+                if let Some(s) = status {
+                    row(tr("Status"), tr(s.label()).into());
                 }
                 if let Some(o) = &order {
                     row(tr("Customer order"), o.clone());

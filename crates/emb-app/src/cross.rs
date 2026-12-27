@@ -206,7 +206,9 @@ impl AppState {
             paper: self.settings.output.paper,
             cell_mm,
         };
-        Some(emb_render::cross_chart::chart(&colors, &spec))
+        let mut pages = emb_render::cross_chart::chart(&colors, &spec);
+        self.report().stamp(&mut pages);
+        Some(pages)
     }
 
     /// Asks for a file name and writes the cross-stitch chart (PDF).

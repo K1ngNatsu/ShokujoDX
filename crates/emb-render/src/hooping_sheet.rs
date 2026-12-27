@@ -28,6 +28,8 @@ pub struct HoopingRow {
     pub stitches: usize,
     pub colors: usize,
     pub turned: bool,
+    /// The hoop is on the machine turned by half a turn (ADR 0331).
+    pub half_turn: bool,
     /// The hooping center from the center of hooping 1, in mm (Y down).
     pub offset: Point,
     /// The hooping sews registration marks first (after the hooping before it).
@@ -149,10 +151,11 @@ pub fn overview(s: &HoopingSheet, paper: Paper) -> Vec<Page> {
         };
         let y = f.line(6.0);
         f.page.gray_text(MARGIN_MM + 7.0, y, 8.0, {
-            let hoop = if r.turned {
-                text::tr("turned (top of the design to the right on the machine)")
-            } else {
-                text::tr("straight")
+            let hoop = match (r.turned, r.half_turn) {
+                (true, false) => text::tr("turned (top of the design to the right on the machine)"),
+                (true, true) => text::tr("turned (top of the design to the left on the machine)"),
+                (false, true) => text::tr("half a turn (top of the design to the front of the machine)"),
+                (false, false) => text::tr("straight"),
             };
             text::fill(
                 "{} stitches, {} colors · hoop {} · {} · {}",
@@ -192,7 +195,20 @@ pub fn overview(s: &HoopingSheet, paper: Paper) -> Vec<Page> {
     } else {
         hoopings.to_vec()
     };
-    if s.rows.iter().any(|r| r.turned) {
+    if s.rows.iter().any(|r| r.half_turn) {
+        steps.push(text::tr(
+            "For a file with half a turn: take the hoop off the machine, turn it by half a turn with the fabric in \
+             it, and put it on again. The file is turned too, so do not turn the design on the machine.",
+        ));
+    }
+    if s.positions && s.rows.iter().any(|r| r.marks_first) {
+        steps.push(text::tr(
+            "A file with marks sews the registration marks first, in their own color, and the machine stops. If the \
+             new crosses are not on the old crosses, move the design on the machine until they are. Then sew the \
+             rest. At the end, pull out the stitches of the crosses.",
+        ));
+    }
+    if s.rows.iter().any(|r| r.turned && !r.half_turn) {
         steps.push(
             text::tr("A turned hooping has the top of the design to the right on the machine (the machine screen shows it so). Its worksheet shows the hoop and the design."),
         );
@@ -282,6 +298,44 @@ mod tests {
             Op::Text { at, .. } => at.y < p.height_mm,
             _ => true,
         }));
+    }
+
+    /// A hoop that turns (ADR 0331): the sheet says which file has half a
+    /// turn and what to do.
+    #[test]
+    fn a_half_turn_has_its_step() {
+        let row = |position, half_turn| HoopingRow {
+            position: Some(position),
+            half_turn,
+            marks_first: half_turn,
+            ..Default::default()
+        };
+        let mut s = HoopingSheet {
+            positions: true,
+            rows: vec![row(0, false), row(1, true)],
+            ..Default::default()
+        };
+        let texts = |s: &HoopingSheet| -> String {
+            overview(s, Paper::A4)
+                .iter()
+                .flat_map(|p| &p.ops)
+                .filter_map(|o| match o {
+                    Op::Text { text, .. } => Some(text.clone() + "\n"),
+                    _ => None,
+                })
+                .collect()
+        };
+        let t = texts(&s);
+        assert!(t.contains("half a turn (top of the design to the front"), "{t}");
+        assert!(
+            t.contains("take the hoop off the machine") && t.contains("A file with marks"),
+            "{t}"
+        );
+        assert!(!t.contains("A turned hooping has"), "{t}");
+        s.rows[1] = row(1, false);
+        s.rows[1].marks_first = false;
+        let t = texts(&s);
+        assert!(!t.contains("half a turn") && !t.contains("A file with marks"), "{t}");
     }
 
     #[test]

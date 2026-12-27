@@ -25,6 +25,7 @@ mod color_fills;
 mod color_pick;
 mod column_bands;
 mod commands;
+mod compare_machines;
 mod corners;
 mod crash;
 mod cross;
@@ -64,6 +65,7 @@ mod lesson;
 mod letter_edit;
 mod lettering;
 mod library;
+mod library_details;
 mod machine_list;
 mod manipulate;
 mod menus;
@@ -76,15 +78,20 @@ mod number_field;
 mod one_program;
 mod order;
 mod output;
+mod output_files;
+mod output_names;
 mod overview;
 #[cfg(test)]
 mod p17_probe;
 #[cfg(test)]
 mod p20_probe;
 #[cfg(test)]
+mod p28_probe;
+#[cfg(test)]
 mod packaging;
 mod palette;
 mod panels;
+mod parts;
 mod parts_view;
 mod picture;
 #[cfg(test)]
@@ -102,10 +109,12 @@ mod quote;
 mod readme_pictures;
 mod recognize_objects;
 mod repeats;
+mod report_window;
 mod reshape;
 mod resources;
 mod ribbon;
 mod samples;
+mod save_picture;
 mod scripts;
 mod selection;
 mod send;
@@ -131,6 +140,7 @@ mod teamnames;
 mod test_swatches;
 #[cfg(test)]
 mod test_util;
+mod thread_charts;
 mod threads;
 mod tilt;
 mod toast;

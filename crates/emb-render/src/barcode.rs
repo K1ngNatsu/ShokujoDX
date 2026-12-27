@@ -163,6 +163,18 @@ pub fn code128(text: &str) -> Option<Vec<bool>> {
     Some(out)
 }
 
+/// The width of a module, in mm, for `n` modules in `max_width` mm.
+fn module_mm(n: usize, max_width: f64) -> f64 {
+    (max_width / n as f64).clamp(0.19, 0.33)
+}
+
+/// The width of the barcode of `text` with its quiet zones, in mm (see
+/// [`draw`]). `None`: the code cannot hold the text.
+pub fn width_mm(kind: BarcodeKind, text: &str, max_width: f64) -> Option<f64> {
+    let n = kind.encode(text)?.len() + 20;
+    Some(n as f64 * module_mm(n, max_width))
+}
+
 /// Draws the barcode of `text` with its top right corner at `(right, top)`,
 /// `height` mm high, with the text under it. Returns `false` (and draws
 /// nothing) if the code cannot hold the text. The module is as wide as
@@ -174,7 +186,7 @@ pub fn draw(page: &mut Page, kind: BarcodeKind, text: &str, right: f64, top: f64
     };
     // Quiet zones of 10 modules on each side.
     let n = modules.len() + 20;
-    let module = (max_width / n as f64).clamp(0.19, 0.33);
+    let module = module_mm(n, max_width);
     let left = right - n as f64 * module + 10.0 * module;
     let mut i = 0;
     while i < modules.len() {

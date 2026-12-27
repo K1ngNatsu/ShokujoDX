@@ -248,6 +248,8 @@ pub struct AppState {
     /// with the design (`doc_id`) of each: a second export can replace its
     /// own copy.
     pub project_copies: std::collections::BTreeMap<std::path::PathBuf, u64>,
+    /// Which design wrote which output file (ADR 0275).
+    pub output_files: crate::output_files::Ledger,
     /// The open print preview.
     pub preview: Option<crate::output::Preview>,
     pub fabrics: emb_model::FabricCatalog,
@@ -429,6 +431,18 @@ pub struct AppState {
     /// window (P13 Milestone 2).
     pub show_quote: bool,
     pub show_order: bool,
+    /// The Compare Machines and Thread Charts windows (P28 Milestone 6).
+    pub show_compare: bool,
+    pub charts_window: crate::thread_charts::ChartsWindow,
+    /// A part of the design with its plan (P28 Milestone 5).
+    pub made_part: Option<crate::parts::MadePart>,
+    pub save_picture: crate::save_picture::SavePicture,
+    /// The Report Settings window is open.
+    pub show_report: bool,
+    /// The logo of the report settings (ADR 0271).
+    pub report_logo: crate::report_window::Logo,
+    /// The tags as the user types them in the Order Details window.
+    pub tags_text: Option<(String, Vec<String>)>,
     /// The Thread Stock window (P13 Milestone 3, ADR 0066), its state, and
     /// the chart that showed before Only threads in stock.
     pub show_stock: bool,
@@ -741,6 +755,7 @@ impl EmbApp {
         let (settings, mut unread) = crate::workspace::Settings::load_and_keep();
         state.settings_saved = settings.clone();
         state.settings = settings;
+        state.refresh_logo();
         // The program was closed during a lesson.
         state.after_lesson();
         // The View options of the last session, and the user's machine and
@@ -798,6 +813,8 @@ impl EmbApp {
             state.focus_library = false;
         }
         state.jobs = crate::jobs::Queue::load(crate::about::user_folder().map(|d| d.join("exports.json")));
+        state.output_files =
+            crate::output_files::Ledger::new(crate::about::user_folder().map(|d| d.join("output-files.json")));
         crate::canvas::set_calibration(state.settings.screen_calibration);
         state.save_settings = true;
         // The hoops that are gone go from the file too: the message comes
@@ -1066,6 +1083,7 @@ impl AppState {
             canvas_rect: None,
             output: None,
             project_copies: Default::default(),
+            output_files: Default::default(),
             preview: None,
             fabrics: emb_model::FabricCatalog::builtin(),
             fabric_dialog: None,
@@ -1158,6 +1176,13 @@ impl AppState {
             show_needles: false,
             show_quote: false,
             show_order: false,
+            show_compare: false,
+            charts_window: Default::default(),
+            made_part: None,
+            save_picture: Default::default(),
+            show_report: false,
+            report_logo: None,
+            tags_text: None,
             show_stock: false,
             stock_window: Default::default(),
             chart_before_stock: 0,
@@ -1930,7 +1955,13 @@ impl AppState {
     /// The line that says what to do now. It always shows, so the canvas
     /// and the threads do not move when a tool starts (ADR 0255).
     fn help_line(&mut self, ui: &mut egui::Ui) {
-        let (name, text, keys): (String, String, String) = if let Some(pick) = self.pick {
+        let (name, text, keys): (String, String, String) = if self.picture_area_waits() {
+            (
+                tr("Save Picture:").into(),
+                tr("Drag a box on the canvas.").into(),
+                tr("· Esc: cancel").into(),
+            )
+        } else if let Some(pick) = self.pick {
             (tr("Lettering on line:").into(), pick.prompt().into(), String::new())
         } else if let Some((prompt, state)) = self.sketch_status() {
             let keys = crate::i18n::fill("· {} · Esc: cancel", &[&state]);
@@ -2379,6 +2410,11 @@ impl EmbApp {
         crate::needles::window(&ctx, st);
         crate::quote::window(&ctx, st);
         crate::order::window(&ctx, st);
+        crate::compare_machines::window(&ctx, st);
+        crate::thread_charts::window(&ctx, st);
+        crate::save_picture::window(&ctx, st);
+        crate::library_details::window(&ctx, st);
+        crate::report_window::window(&ctx, st);
         crate::stock::window(&ctx, st);
         crate::scripts::window(&ctx, st);
         crate::corners::windows(&ctx, st);

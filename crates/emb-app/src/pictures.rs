@@ -646,6 +646,118 @@ fn shapes_lettering(st: &mut AppState) -> Option<emb_model::ObjectId> {
     }))
 }
 
+/// An order with a table of colors and sizes, for the pictures of the
+/// windows and the sheets of a shop (P28).
+fn shop_order(st: &mut AppState) {
+    use emb_model::order::{DesignStatus, OrderInfo};
+    let mut o = OrderInfo {
+        number: "A-1042".into(),
+        customer: "Riverside FC".into(),
+        contact: "Ann Lee".into(),
+        sales_person: "Bo Hansen".into(),
+        reference: "PO-7731".into(),
+        ordered: "2026-10-12".into(),
+        due: "2026-11-02".into(),
+        garment: "Polo shirt".into(),
+        garment_color: "Navy".into(),
+        placement: "Left chest".into(),
+        ..OrderInfo::default()
+    };
+    o.quantity = 12;
+    o.start_colors();
+    for (size, a, b) in [("S", 12, 4), ("M", 20, 8), ("L", 15, 6), ("XL", 5, 2)] {
+        o.add_size(size);
+        let k = o.sizes.len() - 1;
+        o.colors[0].counts[k] = a;
+        o.colors[1].counts.resize(k + 1, 0);
+        o.colors[1].counts[k] = b;
+    }
+    o.colors[1].color = "White".into();
+    st.set_order(o);
+    st.set_status_and_tags(Some(DesignStatus::InReview), vec!["club".into(), "sport".into()]);
+    st.doc.edit("Parts", |d| {
+        for (t, part) in d.threads.iter_mut().zip(["leaves", "flower"]) {
+            t.part = part.into();
+        }
+    });
+    st.doc.end_merge();
+}
+
+/// A company with a logo, for the pictures of the sheets.
+fn shop_report(st: &mut AppState) {
+    let r = &mut st.settings.report;
+    r.company = "Stitch Works".into();
+    r.address = "Main Street 1\n12345 Example Town\nwww.example.org".into();
+    r.terms = "The price is good for 30 days. Changes after the approval cost extra.".into();
+    r.logo = "logo-picture.png".into();
+    let (w, h) = (120u32, 60u32);
+    let rgba = (0..w * h)
+        .flat_map(|i| {
+            let (x, y) = (f64::from(i % w) - 60.0, f64::from(i / w) * 2.0 - 60.0);
+            let inside = x.hypot(y) < 58.0;
+            if inside { [20, 90, 140, 255] } else { [255, 255, 255, 0] }
+        })
+        .collect();
+    let pic = emb_render::raster::Picture {
+        width: w,
+        height: h,
+        rgba,
+    };
+    st.report_logo = Some(("logo-picture.png".into(), Some(std::sync::Arc::new(pic))));
+}
+
+/// Designs with details in the library (no files).
+fn shop_library(st: &mut AppState) {
+    use emb_model::order::DesignStatus;
+    let entry = |k: usize| {
+        let name = ["Rose badge", "Lions 2026", "Harbor cafe", "Tulip"][k % 4];
+        emb_library::Entry {
+            path: format!("/Designs/{name}.dst").into(),
+            root: 0,
+            folder: "Orders".into(),
+            file: format!("{name}.dst"),
+            name: name.into(),
+            format: "dst".into(),
+            bytes: 9000,
+            modified: 1_780_000_000,
+            width_mm: 80.0 + k as f64 * 7.0,
+            height_mm: 60.0,
+            stitches: 8000 + 900 * k,
+            colors: 3 + k,
+            trims: 5,
+            threads: Vec::new(),
+            machine: None,
+            notes: String::new(),
+            thumb: None,
+            error: None,
+            details: Default::default(),
+        }
+    };
+    let index = emb_library::Index {
+        version: emb_library::INDEX_VERSION,
+        roots: vec!["/Designs".into()],
+        entries: (0..4).map(entry).collect(),
+    };
+    for (k, e) in index.entries.iter().enumerate().take(3) {
+        st.library.details.set(
+            &e.path,
+            emb_library::Details {
+                customer: ["Riverside FC", "Lakeside School", "Harbor Cafe"][k].into(),
+                number: format!("A-104{k}"),
+                due: format!("2026-11-{:02}", 5 + 6 * k),
+                status: Some(DesignStatus::ALL[k + 1]),
+                tags: vec!["club".into()],
+                ..Default::default()
+            },
+        );
+    }
+    st.library.selected = vec![index.entries[0].path.clone()];
+    st.settings.library_folders = vec!["/Designs".into()];
+    st.set_library_index(index);
+    // No scan: the folder is not on this computer.
+    st.library.started = true;
+}
+
 fn scenes() -> Vec<Scene> {
     let mut v = Vec::new();
     for &tab in RibbonTab::visible(false) {
@@ -955,6 +1067,109 @@ fn scenes() -> Vec<Scene> {
             w.step = crate::wizard::Step::Finish;
         }
     }));
+    // The work of a shop (P28): the scenes have "shop" in their names.
+    v.push(Scene::new("shop order", View::Windows, |st, _| {
+        shop_order(st);
+        st.show_order = true;
+    }));
+    v.push(Scene::new("shop report", View::Windows, |st, _| {
+        shop_order(st);
+        shop_report(st);
+        st.show_report = true;
+    }));
+    v.push(Scene::new("shop threads", View::Screen, |st, ctx| {
+        shop_order(st);
+        run_command(st, ctx, Cmd::ThreadsPanel);
+    }));
+    v.push(Scene::new("shop sheet worksheet", View::Windows, |st, _| {
+        shop_order(st);
+        shop_report(st);
+        st.preview = Some(crate::output::Preview::default());
+    }));
+    v.push(Scene::new("shop sheet approval", View::Windows, |st, _| {
+        shop_order(st);
+        shop_report(st);
+        st.preview = Some(crate::output::Preview {
+            kind: crate::output::SheetKind::Approval,
+            page: 0,
+        });
+    }));
+    for (name, kind) in [
+        ("shop sheet colorways", crate::output::SheetKind::Colorways),
+        ("shop sheet films", crate::output::SheetKind::Films),
+    ] {
+        v.push(Scene::new(name, View::Windows, move |st, _| {
+            shop_order(st);
+            shop_report(st);
+            st.new_colorway();
+            st.doc.edit("Colors", |d| {
+                d.background = Some(emb_model::Rgb(30, 40, 75));
+                d.threads[0].color = emb_model::Rgb(20, 140, 90);
+                d.threads[0].name = "Green".into();
+            });
+            st.switch_colorway(0);
+            st.preview = Some(crate::output::Preview { kind, page: 0 });
+        }));
+    }
+    v.push(Scene::new("shop output", View::Windows, |st, _| {
+        shop_order(st);
+        st.settings.output.name_number = crate::output_names::NameNumber::After;
+        st.settings.output.name_prefix = "RF-".into();
+        st.save_profile("Topaz", None);
+        st.settings.output.csv = true;
+        let id = st.doc.design().objects()[0].id;
+        st.selection.set(id);
+        st.open_output_dialog();
+        if let Some(d) = &mut st.output {
+            d.folder = "/Designs/Output".into();
+            d.part = crate::parts::Part::Selection;
+        }
+    }));
+    v.push(Scene::new("shop picture", View::Screen, |st, _| {
+        st.toggle_save_picture();
+        st.save_picture.area = crate::save_picture::Area::Box;
+        st.save_picture.rect = Some(emb_geom::BBox::from_center_size(emb_geom::Point::ZERO, 60.0, 40.0));
+    }));
+    v.push(Scene::new("shop charts", View::Windows, |st, _| {
+        let c = st.charts.iter().find(|c| c.name == "Madeira Rayon").cloned();
+        if let Some(mut c) = c {
+            c.name = "Shop".into();
+            st.add_my_chart(c);
+        }
+        st.charts_window.open = true;
+    }));
+    v.push(Scene::new("shop compare", View::Windows, |st, _| {
+        shop_order(st);
+        st.settings.recent_machines = ["brother_pr1055x", "janome_mb7"].map(String::from).to_vec();
+        st.show_compare = true;
+    }));
+    v.push(Scene::new("shop library", View::Screen, |st, _| {
+        shop_library(st);
+        st.library.list_view = true;
+        st.focus_library = true;
+    }));
+    v.push(Scene::new("shop library details", View::Windows, |st, _| {
+        shop_library(st);
+        st.open_library_details();
+    }));
+    // Designs with different values, and the question of Output Hoopings.
+    v.push(Scene::new("shop library different", View::Windows, |st, _| {
+        shop_library(st);
+        let all: Vec<_> = st.library.index.entries.iter().map(|e| e.path.clone()).collect();
+        st.library.selected = all.into_iter().collect();
+        st.open_library_details();
+    }));
+    v.push(Scene::new("shop hoopings question", View::Windows, |st, _| {
+        let dir = std::env::temp_dir().join("emb-hoopings-question");
+        std::fs::create_dir_all(&dir).ok();
+        std::fs::write(dir.join("Untitled hoopings.pdf"), "other").ok();
+        st.auto_layout();
+        st.hoopings_ui.ask = Some(crate::hooping::HoopingOutput {
+            folder: dir,
+            name: "Untitled".into(),
+            replace: false,
+        });
+    }));
     // The color box (ADR 0255), and new lettering with a text.
     v.push(Scene::new("color box", View::Screen, |st, ctx| {
         let id = st.doc.design().objects()[0].id;
@@ -1048,6 +1263,38 @@ fn scenes() -> Vec<Scene> {
         st.doc = emb_model::Document::new(d);
         st.select_all();
         st.open_recognize_objects();
+    }));
+    // With the limits of the user (ADR 0330): the wide satin is a fill.
+    v.push(Scene::new("recognize objects with limits", View::Windows, |st, _| {
+        let plan = st.plan_view().plan.clone();
+        let d = emb_model::design_from_stitches(&plan.stitches, "sample");
+        st.doc = emb_model::Document::new(d);
+        st.select_all();
+        st.settings.recognize_limits.satin_max_mm = 3.0;
+        st.settings.recognize_limits.run_min_mm = 5.0;
+        st.open_recognize_objects();
+    }));
+    // A hoop that turns by half a turn (ADR 0331): the editor, the canvas
+    // and the preview.
+    let turning = |st: &mut AppState| {
+        let mut d = emb_cli::corpus::build("multi-hoop").unwrap_or_else(|| emb_model::Design::new("sample"));
+        d.hooping = None;
+        d.hoop.selection = emb_model::HoopSelection::Preset {
+            id: "husqvarna_majestic_turn".into(),
+        };
+        st.doc = emb_model::Document::new(d);
+        st.set_hooping_mode(true);
+        st.fit_requested = true;
+    };
+    v.push(Scene::new("hoop that turns, form", View::Windows, |st, _| {
+        let h = st.hoops.get("husqvarna_majestic_turn").cloned();
+        st.hoop_windows.my_hoops = true;
+        st.hoop_windows.form = h.map(|h| (h, None));
+    }));
+    v.push(Scene::new("hoop that turns", View::Screen, move |st, _| turning(st)));
+    v.push(Scene::new("hoop that turns, preview", View::Windows, move |st, _| {
+        turning(st);
+        st.hoopings_ui.preview = true;
     }));
     // With the outlines of the design (ADR 0137).
     v.push(Scene::new("recognize objects with outlines", View::Windows, |st, _| {
