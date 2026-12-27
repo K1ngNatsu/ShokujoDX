@@ -390,3 +390,103 @@ fn the_settings_of_the_converter_change_the_columns() {
         assert!(made(f).0 != standard.0, "{f:?}");
     }
 }
+
+/// Each number of a JSON value, in its order.
+fn numbers<'a>(v: &'a mut serde_json::Value, out: &mut Vec<&'a mut serde_json::Value>) {
+    match v {
+        serde_json::Value::Number(_) => out.push(v),
+        serde_json::Value::Array(a) => a.iter_mut().for_each(|v| numbers(v, out)),
+        serde_json::Value::Object(m) => m.values_mut().for_each(|v| numbers(v, out)),
+        _ => {}
+    }
+}
+
+/// A wrong number in a font file, a monogram or a collection of keys is
+/// refused, or the file sews with no crash and in a short time (P32).
+#[test]
+fn wrong_numbers_in_the_files_do_no_harm() {
+    use emb_model::{KeyboardCollection, MonogramSpec, MoreBorder, Ornament, OrnamentShape, OrnamentSpot};
+    let block = bundled::embroidery("Block Sans").unwrap();
+    let gold = Rgb(200, 150, 30);
+    let mut spec = MonogramSpec::new(block.font_ref());
+    spec.border.shape = emb_model::BorderShape::Circle;
+    spec.more_borders = vec![MoreBorder {
+        border: spec.border.clone(),
+        column: Default::default(),
+        color: gold,
+    }];
+    let mut own = Ornament::new(OrnamentShape::Star, OrnamentSpot::Top, gold);
+    own.design = vec![emb_model::OrnamentPart {
+        kind: fill(rect(0.0, 0.0, 5.0, 5.0)),
+        color: gold,
+    }];
+    spec.more_ornaments = vec![own, Ornament::new(OrnamentShape::Heart, OrnamentSpot::Left, gold)];
+    let mut keys = KeyboardCollection::new("k", 20.0);
+    let objects = [(gold, fill(rect(0.0, 0.0, 8.0, 20.0)))];
+    let key = emb_letter::keyboard::key_from_objects(&objects, 20.0).unwrap();
+    keys.keys.insert("A".into(), key);
+    let sew = |d: &Design| {
+        emb_stitch::build_plan(d, &emb_stitch::PlanOptions::default(), &mut Default::default());
+    };
+    let start = std::time::Instant::now();
+    let files = [
+        applique_font().to_json(),
+        serde_json::to_string(&spec).unwrap(),
+        keys.to_json(),
+    ];
+    for (which, text) in files.iter().enumerate() {
+        let mut v: serde_json::Value = serde_json::from_str(text).unwrap();
+        let n = {
+            let mut all = Vec::new();
+            numbers(&mut v, &mut all);
+            all.len()
+        };
+        for i in 0..n {
+            for bad in [1e300, -1e300, 1e7, -5.0, 0.0, 1e-300] {
+                let mut v = v.clone();
+                let mut all = Vec::new();
+                numbers(&mut v, &mut all);
+                *all[i] = serde_json::json!(bad);
+                let text = v.to_string();
+                match which {
+                    0 => {
+                        if let Ok(f) = EmbFont::from_json(&text) {
+                            sew(&design(&f, "AB", 25.0).0);
+                        }
+                    }
+                    1 => {
+                        // The program checks a spec before it builds it.
+                        let Ok(s) = serde_json::from_str::<MonogramSpec>(&text) else {
+                            continue;
+                        };
+                        if !s.is_right() {
+                            continue;
+                        }
+                        let Some(m) = emb_letter::monogram::build("ABC", &s, &block, Point::ZERO) else {
+                            continue;
+                        };
+                        let mut d = Design::new("m");
+                        emb_letter::monogram::add_to_design(&mut d, "ABC", &s, m, Point::ZERO, None);
+                        if project::out_of_range(&d, None).is_none() {
+                            sew(&d);
+                        }
+                    }
+                    _ => {
+                        if let Ok(k) = KeyboardCollection::from_json(&text) {
+                            let mut d = Design::new("k");
+                            for (c, o) in emb_letter::keyboard::type_text(&k, "A A", 25.0, 1.0, Point::ZERO).0 {
+                                let t = d.thread_for_color(c);
+                                d.add_object(t, o);
+                            }
+                            if project::out_of_range(&d, None).is_none() {
+                                sew(&d);
+                            }
+                        }
+                    }
+                }
+                let s = start.elapsed().as_secs();
+                assert!(s < 240, "file {which}, number {i}, {bad}: too slow");
+            }
+        }
+    }
+}

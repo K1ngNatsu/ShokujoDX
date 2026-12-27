@@ -174,6 +174,35 @@ The audit of Stages 1 to 6 and the IP review of the release (the rules of the re
 - Passed (owner, 2026-11-16): endless pan with a real mouse, the My Machines window. Passed (owner, 2026-12-08): the start test on the PC of the owner's friends. The installer removes the older version before it asks to close a running ShokujoDX, so a Cancel at that question leaves no version installed (install again to fix).
 
 
+## Audit of P32 (2026-12-27)
+
+After Milestones 1 to 6 of P32 (ADR 0340 to 0347): old designs against the
+commit before the phase (4,600 random letterings, and 846 random monograms,
+name sheets and typed keys: all the same), wrong numbers in each place of a
+font file, a monogram and a collection of keys
+(`wrong_numbers_in_the_files_do_no_harm`), the pictures of the windows, the
+proof pictures of the fonts and of the collections, and a read of the changes.
+
+**Fixed.**
+
+- **Teams.** A team in a design with no column lost its names when the team had
+  a column for the file name. Now the program asks for a column first.
+- **The kiosk.** A monogram did not have the stitches for the fabric of its
+  product. The second line went in the initials. A second order with the name
+  of many others made the stitches again for each name that was taken.
+- **Font test sheet.** The sheet of a two-color font sewed in one thread.
+- **Special fonts.** Four fonts are not in the packages (ADR 0342).
+- **Collections of the program.** The blocks had a point at one corner of the
+  frame, and the frames of two keys touched.
+- **File names.** A name such as CON, a name with a dot at its end and a very
+  long name gave a file that Windows cannot write. Save each name wrote over a
+  file with the same name.
+- **Letters of fabric in two hoopings**: each hooping has its letters with
+  their stops. This was right; it has a test now.
+
+**Open.** A font with Hebrew letters, the check of the three scripts by people
+who read them, and the sew-outs. The limits are in `open-work.md`.
+
 ## Audit of P27 (2026-12-27)
 
 After Milestones 1 to 7 of P27 (lettering control, ADR 0290 to 0297): a read
