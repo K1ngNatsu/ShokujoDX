@@ -188,7 +188,8 @@ underlay and joins. This area has the most gaps.
 
 ## P28. Shop: reports, orders and library (M)
 
-State: in work since 2026-12-26, see `p28-plan.md`.
+State: Milestones 1 to 6 are done in software and audited (2026-12-26,
+ADR 0270 to 0278, "Audit of P28" in the roadmap). See `p28-plan.md`.
 
 Make the sheets, the orders and the library fit the work of a shop. It
 needs no engine work, so it can move earlier if shops ask for it.
@@ -461,12 +462,12 @@ milestone, but CSD files.
 | Workspace and viewing | Snapping | Partly | P30 M2 |
 | Workspace and viewing | 3D view drawn by the graphics card | Missing | P35 M2 |
 | Workspace and viewing | Program options | Partly | P30 M2 |
-| Threads, colors and previews | Your own thread charts | Partly | P28 M6 |
-| Threads, colors and previews | Names for color blocks | Missing | P28 M1 |
+| Threads, colors and previews | Your own thread charts | Done | P28 M6 |
+| Threads, colors and previews | Names for color blocks | Done | P28 M1 |
 | Threads, colors and previews | Design background | Partly | P29 M1 |
 | Threads, colors and previews | Design on a product | Partly | P29 M2 |
-| Threads, colors and previews | Thread use estimate | Partly | P28 M6 |
-| Threads, colors and previews | Run time on your machines | Partly | P28 M6 |
+| Threads, colors and previews | Thread use estimate | Done | P28 M6 |
+| Threads, colors and previews | Run time on your machines | Done | P28 M6 |
 | Drawing embroidery shapes | Library of basic shapes | Partly | P30 M5 |
 | Drawing embroidery shapes | Fixed-width columns | Partly | P30 M5 |
 | Drawing embroidery shapes | Join column sections with different stitch types while drawing | Missing | P30 M5 |
@@ -549,19 +550,19 @@ milestone, but CSD files.
 | Hoops | Split a large design over several hoopings | Partly | P33 M5 |
 | Machines and output | Machine file settings | Partly | P33 M1 |
 | Machines and output | Machine file types | Partly | P33 M6 |
-| Machines and output | File names for machines | Partly | P28 M5 |
+| Machines and output | File names for machines | Done | P28 M5 |
 | Machines and output | Turn machine files back into objects | Partly | P33 M3 |
-| Machines and output | Write all files in one step | Partly | P28 M5 |
-| Machines and output | Save pictures of the design | Partly | P28 M5 |
-| Machines and output | Separate files for each decoration | Partly | P28 M5 |
-| Reports, orders and library | Report options | Partly | P28 M2 |
-| Reports, orders and library | Summary of all colorways | Missing | P28 M3 |
-| Reports, orders and library | Color films (one picture for each color) | Missing | P28 M3 |
-| Reports, orders and library | Barcodes | Partly | P28 M2 |
-| Reports, orders and library | Order details | Partly | P28 M1 |
-| Reports, orders and library | Design status | Missing | P28 M1 |
-| Reports, orders and library | Find designs by customer, order, due date or status | Missing | P28 M4 |
-| Reports, orders and library | Design details in the library | Partly | P28 M4 |
+| Machines and output | Write all files in one step | Done | P28 M5 |
+| Machines and output | Save pictures of the design | Done | P28 M5 |
+| Machines and output | Separate files for each decoration | Done | P28 M5 |
+| Reports, orders and library | Report options | Done | P28 M2 |
+| Reports, orders and library | Summary of all colorways | Done | P28 M3 |
+| Reports, orders and library | Color films (one picture for each color) | Done | P28 M3 |
+| Reports, orders and library | Barcodes | Done | P28 M2 |
+| Reports, orders and library | Order details | Done | P28 M1 |
+| Reports, orders and library | Design status | Done | P28 M1 |
+| Reports, orders and library | Find designs by customer, order, due date or status | Done | P28 M4 |
+| Reports, orders and library | Design details in the library | Done | P28 M4 |
 | Rhinestones | Stone shapes and editing | Partly | P34 M2 |
 | Rhinestones | Rhinestone lettering | Partly | P34 M3 |
 | Rhinestones | Cutting templates | Partly | P34 M2 |

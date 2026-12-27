@@ -1,7 +1,8 @@
 # Plan: shop, reports, orders and library (phase P28)
 
 Date: 2026-12-26 · Status: Accepted (the owner approved the plan of
-P25 to P36 and the order of the work).
+P25 to P36 and the order of the work). All six milestones are done and
+audited ("Audit of P28" in the roadmap).
 
 ## Goal
 
