@@ -71,6 +71,7 @@ This file has the notes of one area of the project. The 3D thread look: the benc
 - The cut lines of cutting needles are not thread (`strand::Marks::cuts`); holes are `Tile::behind` and show `sheen::BEHIND`.
 - `Ground` has `lace` (no fabric, no shadow on it) and `loft_mm` (the fabric preset `quilt`: the fabric rises from the stitches in the finish of a block).
 - `Weave::Aida` and the preset `aida` are for cross stitch; `AppliqueParams::weave` is the weave of appliqué fabric.
+- A picture of a fabric (ADR 0301) is `emb_render::cloth`: the canvas, the surface pictures and the sheets take its pixels there; a flat sheet shows its mean color (`Design::piece_color`).
 - `Lighting::lights_off` (View > Thread Look > Lights off) is the look for glow thread; metallic thread has glints on the crests of the plies in the light step (not linear in the plies, so they go to their mean below `sheen::GLINT_FROM_PX` and the zoom levels keep the mean light).
 - The reference designs `view-rhinestones`, `view-cutwork`, `view-lace`, `view-cross-stitch` and `view-quilting` show them.
 - A picture (backdrop, product photo) that cannot be decoded is noted (`backdrop_bad`, `product_bad`) and not decoded again in each frame.

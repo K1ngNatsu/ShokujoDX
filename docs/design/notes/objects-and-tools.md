@@ -18,6 +18,9 @@ This file has the notes of one area of the project. The commands that change obj
 - Buttonholes (ADR 0085) are `emb_model::buttonhole` (shapes, standard sizes, `ButtonholeSpec::scaled`); each placed set has a `ButtonholeRecord` in `Design::buttonholes`, and the first object of each buttonhole is its box, from which `placement_of_box` finds its place again; the window is `buttonholes.rs`.
 - Mitre corners (ADR 0086) are `emb_model::mitre` (`join`, `close`, `join_parts`): `Lettering::mitre_corners` joins the parts of each letter in the layout, `ButtonholeSpec::mitre` makes the legs and bar tacks one ring, and Join (Ctrl+J) joins columns that meet at a corner; both settings are off by default.
 - Appliqué from a selection (ADR 0087) is `Design::applique_from` (`emb_model::applique_from`): the selected areas become one piece, and a selected border that covers an edge is its cover; the record `Design::applique_origins` keeps the replaced objects for `Design::back_to_original`.
+- The covers of appliqué (ADR 0303) are `applique::Cover` (`AppliqueParams::cover_kind`, `set_cover_kind`): a column pattern of `cover_satin`, or `cover_edge` (`EdgeStitch`), whose stitches are in `emb_stitch::edge_stitch`. A new cover needs its arm in the 3D pictures of the corpus design `applique-steps`, in the Ink/Stitch writer and in the kit.
+- Fill with Fabric and Merge Fabric Pieces (ADR 0305) are `emb_model::applique_pieces` (`enclosed_piece`, `Design::merge_applique_pieces`) and `emb-app/src/applique.rs` (`fabric_fill`, `merge_fabric_pieces`).
+- The pattern sheet (ADR 0306) is `emb_render::pattern_sheet`: `pieces` gives the numbers, and the worksheet takes the same numbers from there (`SheetData::fabric_pieces`).
 
 ## Drawing, guides and scaling
 

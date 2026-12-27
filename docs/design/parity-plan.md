@@ -227,6 +227,11 @@ needs no engine work, so it can move earlier if shops ask for it.
 
 ## P29. Pictures and appliqué (L)
 
+State: complete in software on 2026-12-27 (ADRs 0300 to 0306), with its
+audit ("Audit of P29" in the roadmap). Open: the frame-out on the owner's
+Tajima, with the files of `tools/make-sewout-kit-p29.py`. See
+`p29-plan.md`.
+
 Keep pictures of fabric in the design, and complete appliqué. After the
 functions of P26 (the frame-out step) and the covers of P25.
 
@@ -475,8 +480,8 @@ milestone, but CSD files.
 | Workspace and viewing | Program options | Partly | P30 M2 |
 | Threads, colors and previews | Your own thread charts | Done | P28 M6 |
 | Threads, colors and previews | Names for color blocks | Done | P28 M1 |
-| Threads, colors and previews | Design background | Partly | P29 M1 |
-| Threads, colors and previews | Design on a product | Partly | P29 M2 |
+| Threads, colors and previews | Design background | Done | P29 M1 |
+| Threads, colors and previews | Design on a product | Done | P29 M2 |
 | Threads, colors and previews | Thread use estimate | Done | P28 M6 |
 | Threads, colors and previews | Run time on your machines | Done | P28 M6 |
 | Drawing embroidery shapes | Library of basic shapes | Partly | P30 M5 |
@@ -525,7 +530,7 @@ milestone, but CSD files.
 | Selecting, arranging and reshaping | Duplicate and clone | Partly | P30 M3 |
 | Selecting, arranging and reshaping | Mirror, array, wreath and kaleidoscope | Partly | P30 M4 |
 | Selecting, arranging and reshaping | Change one object type into another | Done (2026-12-27) | P26 M6 |
-| Artwork and automatic digitizing | Pictures as a backdrop | Partly | P29 M1 |
+| Artwork and automatic digitizing | Pictures as a backdrop | Done | P29 M1 |
 | Artwork and automatic digitizing | Draw artwork | Partly | P34 M1 |
 | Artwork and automatic digitizing | Open artwork files | Partly | P34 M1 |
 | Artwork and automatic digitizing | Save artwork files | Partly | P34 M1 |
@@ -552,11 +557,11 @@ milestone, but CSD files.
 | Lettering | Sheet of all names | Partly | P32 M5 |
 | Lettering | Alphabets made of designs (keyboard designs) | Partly | P32 M6 |
 | Lettering | Lettering kiosk | Partly | P32 M6 |
-| Appliqué | Settings of each appliqué step | Partly | P29 M3 |
-| Appliqué | Advanced appliqué | Missing | P29 M5 |
-| Appliqué | Move the hoop out to place fabric (frame-out) | Missing | P29 M4 |
-| Appliqué | Fabric in the preview | Partly | P29 M2 |
-| Appliqué | Print numbered pattern pieces at full size | Missing | P29 M6 |
+| Appliqué | Settings of each appliqué step | Done | P29 M3 |
+| Appliqué | Advanced appliqué | Done | P29 M5 |
+| Appliqué | Move the hoop out to place fabric (frame-out) | Done (the test on a machine is open) | P29 M4 |
+| Appliqué | Fabric in the preview | Done | P29 M2 |
+| Appliqué | Print numbered pattern pieces at full size | Done | P29 M6 |
 | Hoops | Hoops with several positions | Partly | P33 M4 |
 | Hoops | Split a large design over several hoopings | Partly | P33 M5 |
 | Machines and output | Machine file settings | Partly | P33 M1 |
