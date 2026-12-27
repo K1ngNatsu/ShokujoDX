@@ -2,7 +2,7 @@
 id: artwork
 title: Vector artwork and shaping
 group: design
-keywords: border position, inside, outside, centered, vector, artwork, svg, pdf, ai, emf, wmf, import, draw artwork, convert, to fill, to satin, to outline, to vector, recognize outlines, shaping, weld, intersect, exclude, combine, front minus back, back minus front, flatten, divide, remove overlaps, unlink, linked, keep originals, overlap, border trace, offsets, outlines, add border, export outlines, cutter
+keywords: border position, inside, outside, centered, vector, artwork, svg, pdf, ai, emf, wmf, import, draw artwork, convert, to fill, to satin, to outline, to vector, recognize outlines, shaping, weld, intersect, exclude, combine, front minus back, back minus front, flatten, divide, remove overlaps, unlink, linked, keep originals, overlap, border trace, offsets, outlines, add border, export outlines, cutter, center line
 ---
 # Vector artwork and shaping
 
@@ -78,6 +78,8 @@ Other commands of the panel:
 
 - **To Vector**: the selected embroidery objects become vector artwork
   (their outlines, no stitches).
+- **To Center Line**: each satin column, and each line that sews as a
+  column, becomes a running line along its middle.
 - **Recognize Objects**: stitch objects from a machine file become running
   objects, satin columns and fills, with the settings that their stitches
   show (spacing, angle, stitch length, underlay). A window shows the

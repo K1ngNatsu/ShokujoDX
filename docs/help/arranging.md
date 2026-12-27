@@ -2,7 +2,7 @@
 id: arranging
 title: Arranging and the sew order
 group: design
-keywords: arrange, rotate, turn, mirror, flip, skew, slant, reference points, center, align, space evenly, distribute, same size, copies, arrangement, mirror merge, array, wreath, kaleidoscope, reflect, group, ungroup, lock, unlock, sew order, sequence, color changes, shortest order, cap order, closest join, click order, quicker to sew, merge threads, small details, trim distance, gaps
+keywords: arrange, rotate, turn, mirror, flip, skew, slant, reference points, center, align, space evenly, distribute, same size, copies, arrangement, mirror merge, array, wreath, kaleidoscope, reflect, group, ungroup, lock, unlock, sew order, sequence, color changes, shortest order, cap order, closest join, click order, quicker to sew, merge threads, small details, trim distance, gaps, join while drawing
 ---
 # Arranging and the sew order
 
@@ -97,6 +97,8 @@ trim takes time.
   trims and how much travel it saved.
 - **Closest Join**: each object ends at the point nearest to the next
   one, which starts there. Short gaps then get travel stitches, not trims.
+  With **Join While Drawing** on, each object that you draw joins the object
+  before it like this, if both have the same thread.
 - **Quicker to Sew** does four things in one window, each on or off: **Merge
   similar threads** (threads whose colors differ by the value or less become
   the thread that sews more), **Remove small details** (fills, satin columns

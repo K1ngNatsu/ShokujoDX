@@ -87,6 +87,20 @@ pub(crate) fn gap_points(from: (i32, i32), to: (i32, i32), max: i32) -> Vec<(i32
         .collect()
 }
 
+/// The jump `r` with no move is one that the design asks for
+/// (`FunctionKind::EmptyJumps`): it is exactly at the place of the record
+/// before it. A jump that only the rounding to file units makes empty is
+/// left out, and one right after a trim: it is there for the formats that
+/// have a trim only in the jump after it (PES, PEC).
+pub(crate) fn is_empty_jump(before: Option<&StitchRecord>, r: &StitchRecord) -> bool {
+    r.kind == StitchKind::Jump && before.is_some_and(|b| b.pos == r.pos && b.kind != StitchKind::Trim)
+}
+
+/// The jump `r` has no move and comes right after a trim.
+pub(crate) fn is_trim_jump(before: Option<&StitchRecord>, r: &StitchRecord) -> bool {
+    r.kind == StitchKind::Jump && before.is_some_and(|b| b.pos == r.pos && b.kind == StitchKind::Trim)
+}
+
 /// The stitch list as records in file units. Moves longer than `max` units
 /// get jumps before them. The list ends with one `End`.
 ///
@@ -117,8 +131,10 @@ pub(crate) fn encode_all(
     let mut cur = (0, 0);
     let mut trimmed = true;
     let mut started = !start_change;
+    let mut before = None;
     for r in &design.records {
         let p = to_units(r.pos);
+        let empty = is_empty_jump(before.replace(r), r);
         match r.kind {
             StitchKind::Stitch => {
                 if !started {
@@ -141,7 +157,7 @@ pub(crate) fn encode_all(
                 cur = p;
             }
             StitchKind::Jump => {
-                if p != cur {
+                if p != cur || empty {
                     gap_jumps(&mut out, cur, p, max);
                     out.push((Low::Jump, p.0, p.1));
                     cur = p;
@@ -168,6 +184,16 @@ pub(crate) fn encode_all(
     }
     out.push((Low::End, cur.0, cur.1));
     out
+}
+
+/// Leaves out the jumps with no move: in some formats, such a record is a
+/// trim (JEF, TBF).
+pub(crate) fn drop_empty_jumps(recs: &mut Vec<Rec>) {
+    let mut at = (0, 0);
+    recs.retain(|&(k, x, y)| {
+        let from = std::mem::replace(&mut at, (x, y));
+        k != Low::Jump || from != (x, y)
+    });
 }
 
 /// Builds records from relative moves, as `EmbPattern.add_stitch_relative`.

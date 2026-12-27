@@ -15,11 +15,17 @@
 //!   outline) nearest to the needle. The needle then goes to where that
 //!   object ends: the stitch engine sews it from there to find out.
 //!
+//! An object that sews inside another one (ADR 0284) goes with it: the two
+//! are one object with one box here, so what lies over or under the inner one
+//! stays there too.
+//!
 //! The stitch plan then sews short gaps with a travel stitch and trims at
 //! long ones, so a shorter way between the objects also means fewer trims.
 
+use std::collections::HashMap;
+
 use emb_geom::{BBox, Point, Transform};
-use emb_model::{Design, DesignObject, ObjectId, RunPass};
+use emb_model::{Design, DesignObject, Inserted, ObjectId, RunPass};
 
 use crate::object::{Run, StitchCache};
 
@@ -28,20 +34,84 @@ const MAX_POINTS: usize = 200;
 /// Outlines are flattened to this tolerance for the test points, in mm.
 const FLAT_MM: f64 = 0.2;
 
-/// The end of the block of objects at the start of `objects` that can sew in
-/// each order with the same color changes: they all sew with one thread. An
-/// object with more threads (ADR 0280, 0297) is a block of its own.
-fn block_end(objects: &[std::sync::Arc<DesignObject>]) -> usize {
-    let one = |o: &DesignObject| match o.sew_threads().as_slice() {
-        [t] => Some(*t),
-        _ => None,
-    };
-    let Some(thread) = objects.first().and_then(|o| one(o)) else {
-        return 1.min(objects.len());
-    };
-    (objects.iter())
-        .position(|o| !o.kind.sews() || one(o) != Some(thread))
-        .unwrap_or(objects.len())
+/// The objects that sew inside other ones: they go where their host goes.
+struct Guests<'a> {
+    design: &'a Design,
+    /// The outermost host of each guest.
+    host: HashMap<ObjectId, ObjectId>,
+    inside: HashMap<ObjectId, Inserted>,
+}
+
+impl<'a> Guests<'a> {
+    fn of(design: &'a Design) -> Guests<'a> {
+        let inside = design.inserted();
+        let host = (inside.keys())
+            .map(|&guest| {
+                let mut at = guest;
+                // (`inserted` has no rings; the count is only a guard.)
+                for _ in 0..inside.len() {
+                    match inside.get(&at) {
+                        Some(i) => at = i.host,
+                        None => break,
+                    }
+                }
+                (guest, at)
+            })
+            .collect();
+        Guests { design, host, inside }
+    }
+
+    /// The objects with a place of their own in the sew order.
+    fn own(&self) -> Vec<&'a DesignObject> {
+        let objects = self.design.objects().iter().map(|o| o.as_ref());
+        objects.filter(|o| !self.host.contains_key(&o.id)).collect()
+    }
+
+    /// The box of an object with all that sews in it.
+    fn bbox(&self, o: &DesignObject) -> Option<BBox> {
+        if self.host.is_empty() {
+            return o.control_bbox();
+        }
+        let inner = self.host.iter().filter(|(_, h)| **h == o.id);
+        inner
+            .filter_map(|(g, _)| self.design.object(*g)?.control_bbox())
+            .chain(o.control_bbox())
+            .reduce(BBox::union)
+    }
+
+    /// `order` with the guests: each next to its host, on the side of it
+    /// where it is in the design now.
+    fn with_guests(&self, order: Vec<ObjectId>) -> Vec<ObjectId> {
+        if self.host.is_empty() {
+            return order;
+        }
+        let mut groups: HashMap<ObjectId, Vec<ObjectId>> = HashMap::new();
+        for o in self.design.objects() {
+            let host = self.host.get(&o.id).copied().unwrap_or(o.id);
+            groups.entry(host).or_default().push(o.id);
+        }
+        order
+            .into_iter()
+            .flat_map(|id| groups.remove(&id).unwrap_or_default())
+            .collect()
+    }
+
+    /// The end of the block of objects at the start of `objects` that can sew
+    /// in each order with the same color changes: each of them starts and ends
+    /// with the same thread. An object that starts and ends with different
+    /// threads (ADR 0280, 0297) is a block of its own.
+    fn block_end(&self, objects: &[&DesignObject]) -> usize {
+        let one = |o: &DesignObject| {
+            let threads = self.design.sew_threads_with(o, &self.inside);
+            threads.first().filter(|t| threads.last() == Some(t)).copied()
+        };
+        let Some(thread) = objects.first().and_then(|o| one(o)) else {
+            return 1.min(objects.len());
+        };
+        (objects.iter())
+            .position(|o| !o.kind.sews() || one(o) != Some(thread))
+            .unwrap_or(objects.len())
+    }
 }
 
 /// All objects of the design in a sew order with less travel (see the
@@ -53,7 +123,8 @@ pub fn optimized_order(design: &Design, cache: &mut StitchCache) -> Vec<ObjectId
         .start
         .and_then(|a| design.anchor_point(a))
         .unwrap_or_else(|| to_design.apply(Point::ZERO));
-    let objects = design.objects();
+    let guests = Guests::of(design);
+    let objects = guests.own();
     let mut out = Vec::with_capacity(objects.len());
     let mut i = 0;
     while i < objects.len() {
@@ -62,14 +133,14 @@ pub fn optimized_order(design: &Design, cache: &mut StitchCache) -> Vec<ObjectId
             i += 1;
             continue;
         }
-        let end = block_end(&objects[i..]) + i;
-        let block: Vec<&DesignObject> = objects[i..end].iter().map(|o| o.as_ref()).collect();
-        for id in block_order(&block, &mut needle, cache) {
+        let end = guests.block_end(&objects[i..]) + i;
+        let block = &objects[i..end];
+        for id in block_order(block, &guests, &mut needle, cache) {
             out.push(id);
         }
         i = end;
     }
-    out
+    guests.with_guests(out)
 }
 
 /// Does `op`, which changes the sew order to have fewer color changes
@@ -87,7 +158,10 @@ pub fn with_fewer_changes(
     if !op(design) {
         return false;
     }
-    let inside = |o: &DesignObject| o.stitch_functions.iter().any(|f| f.thread().is_some());
+    let inside = |o: &DesignObject| {
+        let mut functions = o.stitch_functions.iter();
+        functions.any(|f| f.thread().is_some() || f.inserted().is_some())
+    };
     if design.objects().iter().any(|o| inside(o)) {
         let mut colors = |d: &Design| crate::build_plan(d, opts, cache).stitches.threads.len();
         if colors(design) > colors(&before) {
@@ -109,7 +183,8 @@ pub const CAP_BAND_MM: f64 = 10.0;
 /// [`optimized_order`]). The result has each object one time.
 pub fn cap_order(design: &Design) -> Vec<ObjectId> {
     let to_out = design.output_transform();
-    let objects = design.objects();
+    let guests = Guests::of(design);
+    let objects = guests.own();
     let mut out = Vec::with_capacity(objects.len());
     let mut i = 0;
     while i < objects.len() {
@@ -118,9 +193,9 @@ pub fn cap_order(design: &Design) -> Vec<ObjectId> {
             i += 1;
             continue;
         }
-        let end = block_end(&objects[i..]) + i;
-        let block: Vec<&DesignObject> = objects[i..end].iter().map(|o| o.as_ref()).collect();
-        let boxes: Vec<Option<BBox>> = block.iter().map(|o| o.control_bbox()).collect();
+        let end = guests.block_end(&objects[i..]) + i;
+        let block = &objects[i..end];
+        let boxes: Vec<Option<BBox>> = block.iter().map(|o| guests.bbox(o)).collect();
         let keys: Vec<(i64, f64)> = boxes
             .iter()
             .map(|b| {
@@ -160,13 +235,13 @@ pub fn cap_order(design: &Design) -> Vec<ObjectId> {
         }
         i = end;
     }
-    out
+    guests.with_guests(out)
 }
 
 /// The order of one color block, from `needle`; `needle` becomes the end
 /// of the last object.
-fn block_order(block: &[&DesignObject], needle: &mut Point, cache: &mut StitchCache) -> Vec<ObjectId> {
-    let boxes: Vec<Option<BBox>> = block.iter().map(|o| o.control_bbox()).collect();
+fn block_order(block: &[&DesignObject], guests: &Guests, needle: &mut Point, cache: &mut StitchCache) -> Vec<ObjectId> {
+    let boxes: Vec<Option<BBox>> = block.iter().map(|o| guests.bbox(o)).collect();
     // The objects before `j` in the block that `j` overlaps: they sew first.
     let before: Vec<Vec<usize>> = (0..block.len())
         .map(|j| {
@@ -355,5 +430,31 @@ mod tests {
         let at = |id| order.iter().position(|x| *x == id).unwrap();
         assert!(at(big) < at(small));
         assert_eq!(at(far), 2, "the far dot goes last");
+    }
+
+    /// An object that sews inside another one goes with it, and what is over
+    /// it stays over it. Before the audit it ended the color block, and an
+    /// object on top of the inner one could sew before it.
+    #[test]
+    fn objects_in_objects_go_with_their_host() {
+        let mut d = Design::new("");
+        let red = d.add_thread("Red", Rgb(200, 0, 0));
+        let blue = d.add_thread("Blue", Rgb(0, 0, 200));
+        let far = dot(&mut d, red, 60.0, 0.0);
+        let host = dot(&mut d, red, 30.0, 0.0);
+        let guest = dot(&mut d, blue, 5.0, 0.0);
+        // Over the guest, away from the host, and next to the needle.
+        let over = dot(&mut d, red, 4.0, 0.0);
+        assert_eq!(
+            d.insert_into(host, emb_model::StitchPlace::at(Point::new(30.0, 0.0)), &[guest]),
+            1
+        );
+        for order in [optimized_order(&d, &mut StitchCache::default()), cap_order(&d)] {
+            assert_eq!(order, [host, guest, over, far]);
+            // In that order there is nothing to do.
+            let mut now = d.clone();
+            now.sequence_in_order(&order);
+            assert_eq!(cap_order(&now), order);
+        }
     }
 }

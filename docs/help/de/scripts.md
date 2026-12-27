@@ -91,6 +91,10 @@ Ein Objekt:
   ]);
   ```
 
+  Weitere Arten sind `"empty_stitches"` und `"empty_jumps"` mit `count`,
+  `"needle_out"` und `"needle_in"`, und `"object"` mit der `id` eines Objekts,
+  das dort stickt.
+
 - `sew_index(id)`, `move_to(id, index)`: die Stelle in der
   Stickreihenfolge (0 ist die erste).
 - `remove(id)`.

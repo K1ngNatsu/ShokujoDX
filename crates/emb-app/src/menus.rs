@@ -245,7 +245,7 @@ pub fn edit_items(ui: &mut egui::Ui, st: &mut AppState) {
             ))
             .clicked()
         {
-            st.make_network(RunPass::Branch);
+            st.start_branching();
             ui.close();
         }
         if ui

@@ -797,13 +797,58 @@ fn the_order_of_colors_is_that_of_the_plan() {
             }
             *d.object_mut(id).unwrap() = o;
         }
+        // Objects inside others (P26, ADR 0284), a text or a line in each of
+        // them, also one in one in one.
+        if case % 2 == 1 {
+            let all: Vec<_> = d.objects().iter().map(|o| o.id).collect();
+            for _ in 0..1 + r.next() % 3 {
+                let (host, guest) = (r.one(&all), r.one(&all));
+                let o = d.object(host).unwrap();
+                let (at, along) = match &o.kind {
+                    ObjectKind::Lettering(_) => {
+                        // A needle point in the middle of a color of the text.
+                        let mut alone = Design::new("a");
+                        alone.threads = d.threads.clone();
+                        alone.add_object(o.thread, o.kind.clone());
+                        let mut cache = Default::default();
+                        let p = emb_stitch::build_plan(&alone, &opts, &mut cache);
+                        let records = &p.stitches.records;
+                        let sews = |k: &usize| records[*k].kind == emb_model::StitchKind::Stitch;
+                        let k = (records.len() / 3 + r.next() as usize % (records.len() / 3)..records.len()).find(sews);
+                        let Some(place) = k.and_then(|k| emb_stitch::function_place(&alone, &mut cache, &p, k)) else {
+                            continue;
+                        };
+                        (place.1.at, place.1.along)
+                    }
+                    k => {
+                        let b = k.control_bbox().unwrap();
+                        let along = r.one(&[0.0, 0.35, 0.65, 1.0]);
+                        (Point::new(b.min.x + 20.0 * along, b.min.y), along)
+                    }
+                };
+                let place = StitchPlace {
+                    at,
+                    along,
+                    under: false,
+                };
+                d.insert_into(host, place, &[guest]);
+            }
+        }
         let before = count(&d);
-        let mut blocks: Vec<_> = d.objects().iter().flat_map(|o| o.sew_threads()).collect();
-        blocks.dedup();
-        assert_eq!(
+        let blocks = d.threads_in_a_row();
+        // At the last needle point of a color of a text, only the plan knows
+        // that no stitch of that color comes after the object there. The
+        // difference that a command makes stays the same (below).
+        let in_text = |o: &&std::sync::Arc<emb_model::DesignObject>| {
+            matches!(o.kind, ObjectKind::Lettering(_)) && !o.stitch_functions.is_empty()
+        };
+        let unsure: usize = (d.objects().iter().filter(in_text))
+            .map(|o| o.stitch_functions.len())
+            .sum();
+        assert!(
+            (before..=before + unsure).contains(&blocks.len()),
+            "case {case}: {} not {before}, the threads of the plan {}",
             blocks.len(),
-            before,
-            "case {case}: the threads of the plan {}",
             (d.objects().iter())
                 .map(|o| format!("{:?} {:?} {:?}; ", o.thread, o.sew_threads(), o.stitch_functions))
                 .collect::<String>()

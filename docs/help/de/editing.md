@@ -2,7 +2,7 @@
 id: editing
 title: Objekte ändern
 group: design
-keywords: bearbeiten, kopieren, ausschneiden, einfügen, inhalte einfügen, nach auswahl einfügen, duplizieren, löschen, clipart, auswählen, nach farbe, nach art, teilen, verbinden, aufteilen, messer, an nadel teilen, loch, löcher entfernen, löcher füllen, eckenradius, loch aus umriss, rahmen, vereinfachen, knoten, linie fortsetzen, redwork, verzweigung, form schließen, umkehren, seiten tauschen, maschinenfunktionen, stopp, fadenschnitt, anfangsvernähen, endvernähen, vernähstich, stopp an einem stich, farbwechsel im objekt, hinweis
+keywords: bearbeiten, kopieren, ausschneiden, einfügen, inhalte einfügen, nach auswahl einfügen, duplizieren, löschen, clipart, auswählen, nach farbe, nach art, teilen, verbinden, aufteilen, messer, an nadel teilen, loch, löcher entfernen, löcher füllen, eckenradius, loch aus umriss, rahmen, vereinfachen, knoten, linie fortsetzen, redwork, verzweigung, form schließen, umkehren, seiten tauschen, maschinenfunktionen, stopp, fadenschnitt, anfangsvernähen, endvernähen, vernähstich, stopp an einem stich, farbwechsel im objekt, hinweis, Objekt in einem Objekt, Objekt einfügen, hier sticken, Überlappung, ohne Fadenschnitt, Stichart
 ---
 # Objekte ändern
 
@@ -42,7 +42,9 @@ Siehe [Die Designbibliothek und Clipart](library).
   (Umschalt+Tab).
 - **Am Stichcursor** wählt das Objekt aus, in dem der Stichcursor ist.
 - **Nach Farbe** wählt alle Objekte eines Garns aus. **Nach Art** wählt
-  alle Steppstichlinien, alle Satinsäulen oder alle Füllungen aus.
+  alle Steppstichlinien, alle Satinsäulen oder alle Füllungen aus oder die
+  Objekte einer Stichart: Jede Linien-, Säulen- und Füllart hat ihren Eintrag
+  mit der Anzahl der Objekte im Design.
 
 ## Teilen und verbinden
 
@@ -127,7 +129,16 @@ Siehe [Die Designbibliothek und Clipart](library).
   zweimal gestickt, und das Objekt endet, wo es beginnt. Gut für Umrisse
   ohne Fadenschnitte.
 - **Verzweigung**: Verbinden Sie die Linien zu einem Objekt, das mit den
-  wenigsten zweimal gestickten Linien gestickt wird.
+  wenigsten zweimal gestickten Linien gestickt wird. Sind Satinsäulen oder
+  Füllungen in der Auswahl, fragt ein Fenster nach der **Überlappung**, und
+  alle sticken als Einheit ohne Fadenschnitte: Jedes Objekt beginnt und endet
+  dort, wo es an ein anderes anschließt. Sie werden zu einer Gruppe, und Sie
+  können jedes weiterhin ändern. Eine Säule, die mit ihrer Mitte anschließt,
+  wird zu zwei Säulen, die sich dort treffen. Objekte mit mehr als 8 mm
+  Abstand behalten ihren Fadenschnitt. Ein Objekt wird nicht verbunden, wenn
+  dadurch ein nicht gewähltes Objekt darunter oder darüber käme; das Programm
+  sagt es Ihnen. Verwenden Sie Verzweigung erneut, wenn
+  Sie die Formen geändert haben.
 - **Form schließen** schließt offene Linien, Vektoren und Steinreihen mit
   einer geraden Linie. **Mit Kurve schließen** schließt sie mit einer
   Kurve, die die Enden fortsetzt.
@@ -202,6 +213,20 @@ Bereich **Stiche > Am Stichcursor** auf:
 - **Farbe hier wechseln**: Das Objekt geht mit einem anderen Faden weiter,
   bis zu seinem Ende oder zu seinem nächsten Farbwechsel. Das nächste Objekt
   hat wieder seinen eigenen Faden.
+- **Leere Stiche**: Die Nadel sticht mehrmals in dasselbe Loch, zum Beispiel
+  um den Faden zu halten. Die Anzahl steht in den Objekteigenschaften.
+- **Leere Sprünge**: Sprünge ohne Bewegung. Sie sind ein Befehl für manche
+  Industriemaschinen; viele Maschinen schneiden bei mehreren hintereinander
+  den Faden, oft bei 3.
+- **Nadel aus** und **Nadel ein**: Dazwischen bewegt sich der Rahmen ohne
+  Stiche am Objekt entlang. Mit **Nadel aus** am ersten Stich und ohne
+  **Nadel ein** ist das ganze Objekt ein Weg für den Rahmen, und die Maschine
+  schneidet vorher den Faden. Mitten in einem Objekt bekommt der Faden
+  Vernähstiche, wo die Nadel aus- und wieder eingeht, aber keinen
+  Fadenschnitt: Fügen Sie dafür **Faden hier schneiden** hinzu.
+- **Objekte hier sticken**: Die ausgewählten Objekte sticken innerhalb des
+  Objekts am Stichcursor, dann geht dieses Objekt weiter. Setzen Sie zuerst
+  den Cursor, dann wählen Sie die Objekte aus.
 - **Funktionen hier entfernen** nimmt sie weg.
 
 Objekteigenschaften > **Maschinenfunktionen** zeigt die Funktionen des
@@ -213,6 +238,16 @@ ist. Wenn Sie ein Objekt in Teile schneiden, behält jeder Teil seine
 Funktionen. Wenn Sie Objekte verbinden, fallen die Farbwechsel in ihnen
 weg, und das Programm sagt es Ihnen.
 
-Ein Design mit einem Stopp oder Farbwechsel an einem Stich lässt sich in
-einer Programmversion, die diese nicht kennt, nicht öffnen: Sie würde ohne
-den Stopp oder in der falschen Farbe sticken.
+Ein Design mit einem Stopp, einem Farbwechsel oder **Nadel aus** an einem
+Stich lässt sich in einer Programmversion, die diese nicht kennt, nicht
+öffnen: Sie würde ohne den Stopp, in der falschen Farbe oder auf dem Weg des
+Rahmens sticken.
+
+**Ein Objekt in einem anderen Objekt.** Bei gleichem Garn gehen bis 12 mm
+Verbindungsstiche zum Objekt und zurück, es gibt also keinen zusätzlichen
+Fadenschnitt. Ist der Weg länger, schneidet die Maschine hin und zurück;
+**Schneiden danach: Verbindungsstiche** stickt auch einen solchen Weg. Das
+Objekt kommt in der Reihenfolge direkt nach dem anderen; dort steht, in
+welchem Objekt es stickt. **Für sich allein** in den Objekteigenschaften
+nimmt es wieder heraus. Eine Programmversion, die das nicht kennt, stickt das
+Objekt nach dem anderen.

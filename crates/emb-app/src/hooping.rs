@@ -465,7 +465,14 @@ impl AppState {
                 .map(|h| h.field(hoop, layout.margin_mm))
                 .collect(),
             rows,
-            warnings: views.iter().flat_map(|v| v.out.warnings.clone()).collect(),
+            warnings: views
+                .iter()
+                .flat_map(|v| v.out.warnings.clone())
+                .chain(crate::export::format_notes(
+                    self.doc.design(),
+                    crate::output::formats(profile, self.doc.design(), &self.machines),
+                ))
+                .collect(),
         };
         let mut pages = emb_render::hooping_sheet::overview(&sheet, profile.paper);
         self.report().stamp(&mut pages);

@@ -251,7 +251,7 @@ impl AppState {
         // goes.
         self.set_reshape_letter_key(letter);
         if changed.iter().any(|&id| self.selection.contains(id)) {
-            self.reshape.node = None;
+            self.select_nodes(Default::default());
         }
         self.message = if again.changed > 0 {
             fill("{} of {} letters changed.", &[&again.changed, &again.letters])
@@ -277,11 +277,13 @@ impl AppState {
             self.message = tr("No letters were found in the selected shapes.").into();
             return;
         }
+        let colors = d.color_functions();
         let new = self
             .doc
             .edit(tr("Lettering from Shapes"), |d| shape_objects::place(d, &parts, kinds));
         self.message = fill("{} lettering objects made from the shapes.", &[&new.len()]);
         self.selection.set_all(new);
+        self.tell_lost_functions(colors.saturating_sub(self.doc.design().color_functions()));
     }
 }
 
@@ -472,6 +474,38 @@ mod tests {
     /// that an older version made (no columns) gets the letters of this
     /// version in one undo step, and the change of a single letter stays.
     /// A second time changes nothing and makes no undo step.
+    /// The functions of all the shapes go along (ADR 0280); a color change
+    /// cannot, and the program says so.
+    #[test]
+    fn the_lettering_keeps_the_functions_of_the_shapes() {
+        use emb_model::{FunctionKind, StitchFunction, StitchPlace};
+        let mut st = state();
+        let ids = letters(&mut st, "Logo", Point::new(-30.0, 10.0), false);
+        st.doc.edit("t", |d| {
+            let t = d.add_thread("Gold", Rgb(200, 180, 0));
+            for (k, id) in ids.iter().enumerate() {
+                let at = StitchPlace::at(d.bbox_of(&[*id]).unwrap().center());
+                let list = &mut d.object_mut(*id).unwrap().stitch_functions;
+                list.push(StitchFunction::new(
+                    at,
+                    FunctionKind::Stop {
+                        note: format!("Stop {k}"),
+                    },
+                ));
+                if k == 2 {
+                    list.push(StitchFunction::new(at, FunctionKind::Color { thread: t }));
+                }
+            }
+        });
+        st.selection.set_all(ids);
+        st.start_lettering_from_shapes();
+        assert!(!st.poll_shapes_job(true));
+        let id = st.selection.single().unwrap();
+        let stops = &st.doc.design().object(id).unwrap().stitch_functions;
+        assert_eq!(stops.len(), 4, "{stops:?}");
+        assert!(st.message.contains("that went: 1"), "{}", st.message);
+    }
+
     #[test]
     fn make_letters_again_gives_the_letters_of_this_version() {
         let mut st = state();
@@ -495,7 +529,25 @@ mod tests {
             l.edit_mut(0).rotate_deg = 10.0;
             l.edit_mut(1).thread = Some(ThreadId(7));
             emb_letter::relayout_shapes(l);
+            // An object inside it and a stop stay (P26).
+            let at = emb_model::StitchPlace::at(d.bbox_of(&[id]).unwrap().center());
+            let square = emb_geom::Path::rect(emb_geom::BBox::new(Point::ZERO, Point::new(4.0, 4.0)));
+            let guest = d.add_object(
+                ThreadId(0),
+                ObjectKind::Fill {
+                    outer: square,
+                    holes: Vec::new(),
+                    params: Default::default(),
+                },
+            );
+            d.insert_into(id, at, &[guest]);
+            let stop = emb_model::FunctionKind::Stop { note: "Look".into() };
+            let list = &mut d.object_mut(id).unwrap().stitch_functions;
+            list.push(emb_model::StitchFunction::new(at, stop));
         });
+        let functions = |st: &AppState| st.doc.design().object(id).unwrap().stitch_functions.clone();
+        let old_functions = functions(&st);
+        assert_eq!(old_functions.len(), 2);
         let older = lettering_of(&st, id);
         let steps = st.doc.undo_len();
         let s = crate::ribbon::SelInfo::of(&st);
@@ -508,6 +560,8 @@ mod tests {
         assert_eq!(again.edit(0).map(|e| e.rotate_deg), Some(10.0));
         assert_eq!(again.edit(1).and_then(|e| e.thread), Some(ThreadId(7)));
         assert_ne!(again.letters, older.letters);
+        assert_eq!(functions(&st), old_functions);
+        assert_eq!(st.doc.design().inserted().len(), 1);
         st.start_make_letters_again();
         assert!(!st.poll_shapes_job(true));
         assert_eq!(st.doc.undo_len(), steps + 1, "{}", st.message);

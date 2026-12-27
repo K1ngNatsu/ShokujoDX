@@ -1,6 +1,8 @@
 //! The controls of the panels that are not plain buttons (drop-down
 //! lists, pickers and small forms).
 
+use emb_model::stitch_type::{StitchType, TypeGroup};
+
 use super::*;
 use crate::workspace::Length;
 
@@ -26,7 +28,9 @@ pub(super) fn select_by(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
         ui,
         ph::SHAPES,
         tr("By Type"),
-        tr("Select all objects of a stitch type."),
+        tr(
+            "Select all objects of a stitch type: each line, column and fill type. The number shows how many the design has.",
+        ),
         true,
         |ui| {
             for (label, name) in [
@@ -37,6 +41,32 @@ pub(super) fn select_by(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
                 if ui.button(label).clicked() {
                     st.select_by_type(name);
                 }
+            }
+            ui.separator();
+            let counts = st.stitch_type_counts();
+            for group in TypeGroup::ALL {
+                let title = match group {
+                    TypeGroup::Line => tr("Line types"),
+                    TypeGroup::Border => tr("Lines sewn as columns"),
+                    TypeGroup::Column => tr("Column types"),
+                    TypeGroup::Fill => tr("Fill types"),
+                    TypeGroup::Other => tr("Other objects"),
+                };
+                ui.menu_button(title, |ui| {
+                    egui::ScrollArea::vertical().max_height(480.0).show(ui, |ui| {
+                        for t in StitchType::all().into_iter().filter(|t| t.group == group) {
+                            let n = counts.get(&t).copied().unwrap_or(0);
+                            let label = match n {
+                                0 => tr(t.name).to_string(),
+                                n => format!("{} ({n})", tr(t.name)),
+                            };
+                            if ui.add_enabled(n > 0, egui::Button::new(label)).clicked() {
+                                st.select_stitch_type(t);
+                                ui.close();
+                            }
+                        }
+                    });
+                });
             }
         },
     );

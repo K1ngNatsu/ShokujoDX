@@ -51,7 +51,7 @@ Sizes are relative effort: S (days), M (one to two weeks), L (a month), XL (seve
 | 22. Checks, swatches and agents | Accepted (owner, 2026-11-25); Milestone 1 (travel that shows: the plan marks its travel, a measure, warnings in Design info and View > Check > Travel That Shows, a corpus snapshot) made (ADR 0167), and the travel faults that it found fixed (ADR 0168); Milestone 2 (the trim distance of a design, Quicker to Sew with the numbers before and after) made (ADR 0169); Milestone 3 (test swatches: the window, `emb-cli swatch`) made in the software, its sew-out open (ADR 0170); Milestone 4 (satin lean, bands of threads across a column) made in the software, its sew-out open (ADR 0171); Milestone 5 (machine files: check, Fix Stitches, `emb-cli check` and `fix`, the cross-check with pyembroidery: 870 files the same) made (ADR 0172); Milestone 6 (letter measures against the eye: a judged set of 496 letters, the open patch measure, 100 % agreement; the owner agrees with 50 of the letters) made (ADR 0173); Milestone 7 (overlapped strokes, a trial) measured and not adopted, the owner's choice (ADR 0174; branch `trial/overlapped-strokes`); Milestone 8 (the open tabs come back, one program through an inbox folder) made (ADR 0175); Milestones 1 to 8 audited ("Audit of P22"); Milestone 9 (agents through MCP: `emb-cli mcp`, 28 tools now, `show`, the File Changed question; tried by four agents) made in the software (ADR 0176), the owner's test with an agent open: the ideas of the comparison with zigzag, an open-source embroidery program, that are worth adding. Nine milestones, in an order where each uses the work before it: travel that shows; live numbers and Quicker to Sew; test swatches; satin lean and bands of threads; machine files: check, fix and cross-check; letter measures against the eye; overlapped strokes (a trial); the open tabs come back and one program; agents through MCP (`emb-cli mcp`, no network code). Released in v0.6.0 (2026-11-26). See `docs/design/p22-plan.md`. |
 | 23. Lettering from shapes | Accepted (owner, 2026-12-07: "Yes, plan and build"). The text of a logo that is shapes with no font sews with the lettering engine (ADR 0182): Milestones 1 (the engine: letters, marks, groups, baseline and capital height, the steps of a TrueType letter), 2 (the lettering object keeps the shapes and their columns; the settings of lettering), 3 (Lettering > Lettering from Shapes, a background job, the help topic) and 4 (the corpus design, the letter fault bench, `emb-cli shapes-sheet`, the sew-out kit) done in software; audited ("Audit of P23"). The owner's check (2026-12-07): the letters from shapes look as good as the fonts in the 3D view, and sewn designs match the view (only small hooping errors, not faults of the program); a sew-out of `out/p23-sewout` is extra proof. Released in v0.7.0 (2026-12-07). After v0.8.0: Make Letters Again, the tools for agents, Japanese text and lines that sew back and forth (ADR 0215 to 0218, 0221; "The work after v0.8.0"). See `docs/design/p23-plan.md`. |
 | 24. The reports of 2026-12-09 | Accepted (2026-12-09; Milestones 1 to 5 and the reports of the first test done in software, ADR 0188 to 0191; audit: "Audit of P24"): the owner and a friend compared the program with the consumer reference product on one logo, and a second friend found a bug. Five milestones: the question File Changed after each save (done in software), the 3D view shows the sew-out (stitch ends at the needle hole, the pull of the fabric), heights that show, Convert to Satin with more than one column, Recognize Objects for machine files. The work after it (Border Trace, picture tools on logos, travel; ADR 0192 to 0214) is in "The work after P24". Released in v0.8.0 (2026-12-11). See `docs/design/p24-plan.md`. |
-| 25 to 36. The documented features that are open | Proposed (2026-12-26): the review against the reference product of 2027 (207 features: 83 done, 82 partly, 30 missing, 5 wait for a machine, 7 not planned) became a plan with twelve phases and 67 milestones: stitch control, machine functions and stitch editing, lettering control, shop, pictures and appliqué, daily work, decorative stitching, fonts and names, machine files and hoops, artwork with rhinestones and cross stitch, the 3D view on the graphics card, and specialist machines. P25 to P33 are accepted (2026-12-26). Done in software, each with its audit: P25 (stitch control; its sew-out is open), P27 (lettering control; its sew-out is open), P28 (shop) and the first part of P33 (Milestones 3 to 5). P34 to P36 wait for the owner. See `docs/design/parity-plan.md`. |
+| 25 to 36. The documented features that are open | Proposed (2026-12-26): the review against the reference product of 2027 (207 features: 83 done, 82 partly, 30 missing, 5 wait for a machine, 7 not planned) became a plan with twelve phases and 67 milestones: stitch control, machine functions and stitch editing, lettering control, shop, pictures and appliqué, daily work, decorative stitching, fonts and names, machine files and hoops, artwork with rhinestones and cross stitch, the 3D view on the graphics card, and specialist machines. P25 to P33 are accepted (2026-12-26). Done in software, each with its audit: P25 (stitch control; its sew-out is open), P26 (machine functions and stitch editing; its run on the Tajima is open), P27 (lettering control; its sew-out is open), P28 (shop) and the first part of P33 (Milestones 3 to 5). P34 to P36 wait for the owner. See `docs/design/parity-plan.md`. |
 | 15. Browser version | A trial (owner decision, 2026-11-16: after the first feedback of users on the desktop program). Step 1 (the trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.9.0). The touch support of step 3 is also in the desktop program (ADR 0186, v0.7.0). Step 2 (the web version for computers) is not started. See "P15. Browser version" below. |
 
 ## Releases
@@ -823,6 +823,70 @@ branch; What is new has it for the users.
   slider keeps a typed inch (`workspace::length_decimals`,
   `unit_decimals`); a second finger takes back the move of a drag of one
   finger (`Document::cancel_merge`, `manipulate::cancel_drag`).
+
+## Audit of P26 (2026-12-27)
+
+After Milestones 1 to 6 of P26 (ADR 0280 to 0286): a read of the change of
+the phase, a probe with random designs (`crates/emb-cli/tests/p26_probe.rs`:
+objects in objects, circles of them, branches, all functions at stitches,
+copies, turns and removed objects, with undo and the project file), a probe
+of 2000 random trees of touching objects for Branching, a comparison of 600
+random designs of before the phase, and the pictures of the windows.
+
+**Fixed: faults of the phase.**
+
+- PES and PEC files lost a trim at a stitch, as they have a trim only in the
+  jump after it (ADR 0282). A JEF file cannot have it, and the program says
+  so.
+- Branching: a fill or a column that ends where it starts got a trim to its
+  first stitch (now a walk under its stitches); a thin part of a fill with no
+  underlay near the other object got two; objects that are too far for travel
+  stitches got two in place of one; a fill that crossed a column got a thin
+  frame as its overlap.
+- Branching put an object that lies under another one after it in the list
+  of the objects. Remove Overlaps, and a program that does not know objects in
+  objects, go by the list.
+- Closest Join moved the start and the end of an object that sews inside
+  another one.
+- Branching and Sew Objects Here made an empty undo step when they could
+  not do their work.
+- Branching of large traced outlines was slow (150 fills with 1500 points
+  each: 22 s, now 8 s; their stitches take 11 s).
+
+**Fixed: the findings of an independent review (2026-12-27).**
+
+- Branching and Redwork put objects under or over objects of other colors
+  that are not selected. Now the order over and under them stays (ADR 0285).
+- The copies of a name list and of test swatches had the objects of the first
+  copy in them. Shape commands (Remove Overlaps and others, also linked ones),
+  Fix Stitches, blends, bands, color fills and cross-stitch lost objects in
+  objects. Shortest Order and Cap Order could put an object on top of one
+  that sews inside another.
+- Lock stitches at the needle out and in; no needle point at the end of the
+  path; trims with other functions at one stitch in PES and PEC; no jump with
+  no move that nobody asked for in DST (ADR 0282).
+- Several stops at one place kept one note only (ADR 0280).
+- Weld, Exclude, Combine and Lettering from Shapes lost the functions of all
+  objects but one, with no message.
+- The commands at the stitch cursor and Join While Drawing changed locked
+  objects; Join While Drawing took the wrong thread of an object with color
+  changes.
+- Reshape kept node numbers after another command (ADR 0283).
+- The faults of an object in two pieces showed two times in the design check.
+- The kit script wrote over a checklist with answers.
+
+**Measured.** The probe: 1500 random designs with up to six changes each: the
+plan is the same with and without the cache, each object sews, the place
+for a function is at the needle point, and undo and the project file give
+the same design. 600 random designs with none of the new settings give the
+same plans, the same bytes in nine machine formats and the same project files
+as before the phase. Of the golden snapshots of before the phase none changed.
+
+**Left as they are.** See "Machine functions and stitch editing" in
+`open-work.md`, section 5.
+
+**Open.** The seven files of `tools/make-sewout-kit-p26.py` on the owner's
+Tajima: empty stitches, empty jumps and the path with the needle out.
 
 ## Audit of P28 (2026-12-26)
 

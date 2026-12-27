@@ -12,12 +12,19 @@
 //! - The green circle is where the object starts to sew, the red square where
 //!   it ends. Drag them to set the start and end points. The right-click menu
 //!   has all commands.
+//! - A box from a free place selects the nodes in it (P26 Milestone 3, ADR
+//!   0283); Shift or Ctrl adds. Drag one of the selected nodes to move them
+//!   all, Delete removes them, the arrow keys nudge them. The nodes of a
+//!   stitch object are its needle points.
 //! - Single stones (a rhinestone object of single stones): each stone is a
 //!   node. Drag it to move the stone; Delete removes it.
 //! - Lettering: see `letter_edit`. The nodes of the selected letter show;
 //!   a letter with changed nodes keeps its new shape.
 //!
 //! Each drag is one undo step (see `manipulate` for the method).
+
+use std::collections::HashSet;
+use std::sync::Arc;
 
 use eframe::egui::{self, Color32, CursorIcon, Pos2, Rect, Stroke, Vec2};
 use emb_geom::nodes::{NodeId, NodePath, SegId, Side};
@@ -26,7 +33,7 @@ use emb_model::{DesignObject, MergeKey, ObjectId, ObjectKind};
 
 use crate::app::AppState;
 use crate::canvas;
-use crate::i18n::tr;
+use crate::i18n::{fill, tr};
 use crate::manipulate::{DragOp, ViewMap};
 
 /// Hit distance for nodes, handles and markers, in screen points.
@@ -34,13 +41,23 @@ const HIT: f32 = 7.0;
 /// Hit distance for the outline, in screen points.
 const OUTLINE_HIT: f32 = 6.0;
 const NODE: f32 = 4.0;
+/// More nodes in the view than this show as small squares: they are quick
+/// to draw, and a circle for each needle point covers the stitches.
+const MANY_NODES: usize = 1500;
 
 /// Reshape state that is not in the undo history.
 #[derive(Debug, Clone, Default)]
 pub struct ReshapeState {
     /// The selected node: path index in the object (see `ObjectKind::paths`) and node.
     pub node: Option<(usize, NodeId)>,
-    /// The object of `node`: a new selection has no selected node.
+    /// The selected nodes, if there are more than one (`node` is then
+    /// `None`).
+    pub nodes: Arc<HashSet<(usize, NodeId)>>,
+    /// The state of the object (`DesignObject::revision`) that the numbers
+    /// of `node` and `nodes` are of: after another change of it (Undo,
+    /// Reverse, Stitch Count) they are other nodes, so none is selected.
+    pub revision: u64,
+    /// The object of `node` and `nodes`: a new selection has no selected node.
     pub node_of: Option<ObjectId>,
     /// The selected letter of a lettering object (index in `Lettering::letters`).
     pub letter: Option<(ObjectId, usize)>,
@@ -136,8 +153,11 @@ fn node_paths(st: &AppState, obj: &DesignObject) -> Vec<(usize, NodePath)> {
 fn markers(st: &mut AppState, id: ObjectId) -> Option<(Point, Point)> {
     let d = st.doc.design();
     let inv = d.output_transform().inverse()?;
-    let span = st.shown_plan().plan.spans.iter().find(|s| s.object == id).cloned()?;
-    Some((inv.apply(span.start), inv.apply(span.end)))
+    // (An object with another one in it has more than one span.)
+    let plan = &st.shown_plan().plan;
+    let first = plan.spans.iter().find(|s| s.object == id)?;
+    let last = plan.spans.iter().rfind(|s| s.object == id)?;
+    Some((inv.apply(first.start), inv.apply(last.end)))
 }
 
 fn hit(st: &mut AppState, map: &ViewMap, pos: Pos2) -> Option<Hit> {
@@ -207,29 +227,208 @@ impl AppState {
     ) {
         let mut np = NodePath::from_path(original);
         f(&mut np);
-        let path = np.to_path();
+        self.set_paths(label, key, id, vec![(k, np.to_path())]);
+    }
+
+    /// Gives the paths `paths` (each with its number) to the object, as an
+    /// undo step (merged while `key` is the same).
+    fn set_paths(&mut self, label: &str, key: Option<&MergeKey>, id: ObjectId, paths: Vec<(usize, Path)>) {
         let change = |d: &mut emb_model::Design| {
-            if let Some(o) = d.object_mut(id)
-                && let ObjectKind::Bling(b) = &mut o.kind
-                && let emb_model::BlingLayout::Stones { points } = &mut b.layout
-            {
-                *points = path.points().collect();
-            } else if let Some(o) = d.object_mut(id)
-                && let Some(p) = o.kind.paths_mut().into_iter().nth(k)
-            {
-                *p = path;
-                // A letter keeps its changed shape in a new layout.
-                if let ObjectKind::Lettering(l) = &mut o.kind
-                    && let Some(i) = l.letter_of_path(k)
+            let Some(o) = d.object_mut(id) else { return };
+            for (k, path) in paths {
+                if let ObjectKind::Bling(b) = &mut o.kind
+                    && let emb_model::BlingLayout::Stones { points } = &mut b.layout
                 {
-                    l.keep_shape(i);
+                    *points = path.points().collect();
+                } else if let Some(p) = o.kind.paths_mut().into_iter().nth(k) {
+                    *p = path;
+                    // A letter keeps its changed shape in a new layout.
+                    if let ObjectKind::Lettering(l) = &mut o.kind
+                        && let Some(i) = l.letter_of_path(k)
+                    {
+                        l.keep_shape(i);
+                    }
                 }
             }
         };
+        let known = self.knows_nodes();
         match key {
             Some(key) => self.doc.edit_merged(label, key.clone(), change),
             None => self.doc.edit(label, change),
         };
+        // This change keeps the numbers of the nodes, or its command selects
+        // the nodes again.
+        if known {
+            self.reshape.revision = self.selected_revision();
+        }
+    }
+
+    /// The state of the selected object.
+    fn selected_revision(&self) -> u64 {
+        let id = self.selection.single();
+        id.and_then(|id| self.doc.design().object(id)).map_or(0, |o| o.revision)
+    }
+
+    /// `true` if the numbers of the selected nodes are of the selected
+    /// object as it is now.
+    fn knows_nodes(&self) -> bool {
+        let id = self.selection.single();
+        id.is_some() && self.reshape.node_of == id && self.reshape.revision == self.selected_revision()
+    }
+
+    /// The selected nodes of the selected object: one or more.
+    pub fn selected_nodes(&self) -> HashSet<(usize, NodeId)> {
+        match self.reshape.node {
+            _ if !self.knows_nodes() => HashSet::new(),
+            Some(n) => HashSet::from([n]),
+            None => (*self.reshape.nodes).clone(),
+        }
+    }
+
+    /// `true` if nodes of the selected object are selected.
+    pub fn has_selected_nodes(&self) -> bool {
+        (self.reshape.node.is_some() || !self.reshape.nodes.is_empty()) && self.knows_nodes()
+    }
+
+    /// Selects the nodes `nodes` of the selected object.
+    pub fn select_nodes(&mut self, nodes: HashSet<(usize, NodeId)>) {
+        self.reshape.node = match nodes.len() {
+            1 => nodes.iter().next().copied(),
+            _ => None,
+        };
+        self.reshape.nodes = Arc::new(if nodes.len() > 1 { nodes } else { HashSet::new() });
+        self.reshape.node_of = self.selection.single();
+        self.reshape.revision = self.selected_revision();
+    }
+
+    /// The paths of the selected nodes as they are now.
+    fn paths_of_nodes(&self, id: ObjectId, nodes: &HashSet<(usize, NodeId)>) -> Vec<(usize, Path)> {
+        let mut ks: Vec<usize> = nodes.iter().map(|n| n.0).collect();
+        ks.sort_unstable();
+        ks.dedup();
+        ks.into_iter()
+            .filter_map(|k| self.path_of(id, k).map(|p| (k, p)))
+            .collect()
+    }
+
+    /// Moves the selected nodes by `d` from where they are in `originals`.
+    fn move_nodes(
+        &mut self,
+        label: &str,
+        key: &MergeKey,
+        id: ObjectId,
+        originals: &[(usize, Path)],
+        nodes: &HashSet<(usize, NodeId)>,
+        d: Point,
+    ) {
+        let paths = originals
+            .iter()
+            .map(|(k, p)| {
+                let mut np = NodePath::from_path(p);
+                let old = np.clone();
+                for (_, n) in nodes.iter().filter(|n| n.0 == *k) {
+                    if let Some(p) = old.node(*n) {
+                        np.move_node(*n, p + d);
+                    }
+                }
+                (*k, np.to_path())
+            })
+            .collect();
+        self.set_paths(label, Some(key), id, paths);
+    }
+
+    /// Moves the selected nodes by `dx` and `dy` on the screen (the arrow
+    /// keys). Returns `false` if no node is selected.
+    pub fn nudge_nodes(&mut self, dx: f64, dy: f64) -> bool {
+        let nodes = self.selected_nodes();
+        let Some(id) = self.selection.single().filter(|_| !nodes.is_empty()) else {
+            return false;
+        };
+        let inv = self.doc.design().rotation_transform().inverse().unwrap_or_default();
+        let d = inv.apply_vector(Point::new(dx, dy));
+        let originals = self.paths_of_nodes(id, &nodes);
+        // The nudges of other nodes are another undo step.
+        let mut own: Vec<_> = nodes.iter().map(|(k, n)| (*k, n.sub, n.idx)).collect();
+        own.sort_unstable();
+        let mut hash = std::hash::DefaultHasher::new();
+        std::hash::Hash::hash(&(id.0, own), &mut hash);
+        let key = MergeKey::new(format!("nudge-nodes-{}", std::hash::Hasher::finish(&hash)));
+        self.move_nodes(tr("Nudge"), &key, id, &originals, &nodes, d);
+        true
+    }
+
+    /// Removes the selected nodes: one undo step. Returns `false` if none
+    /// went.
+    fn delete_nodes(&mut self) -> bool {
+        let nodes = self.selected_nodes();
+        let Some(id) = self.selection.single().filter(|_| !nodes.is_empty()) else {
+            return false;
+        };
+        let Some(o) = self.doc.design().object(id) else {
+            return false;
+        };
+        if matches!(o.kind, ObjectKind::Stitches { .. }) {
+            let gone: HashSet<NodeId> = nodes.iter().map(|n| n.1).collect();
+            let mut kind = o.kind.clone();
+            let n = emb_model::stitch_points::delete_points(&mut kind, &gone);
+            if n > 0 && kind.paths().all(|p| p.points().next().is_none()) {
+                self.message = tr("The last stitch cannot go; delete the object.").into();
+                return false;
+            }
+            if n > 0 {
+                self.doc.edit(tr("Delete Stitches"), |d| {
+                    if let Some(o) = d.object_mut(id) {
+                        o.kind = kind;
+                    }
+                });
+                if n > 1 {
+                    self.message = fill("{} stitches deleted.", &[&n]);
+                }
+            }
+            self.select_nodes(HashSet::new());
+            return n > 0;
+        }
+        let stones = self.reshapes_stones();
+        let mut paths = self.paths_of_nodes(id, &nodes);
+        let mut stay = HashSet::new();
+        let mut count = 0;
+        for (k, path) in &mut paths {
+            let mut np = NodePath::from_path(path);
+            // From the last to the first: the numbers of the others stay.
+            let mut own: Vec<NodeId> = nodes.iter().filter(|n| n.0 == *k).map(|n| n.1).collect();
+            own.sort_unstable_by_key(|n| std::cmp::Reverse((n.sub, n.idx)));
+            for n in own {
+                let went = if stones {
+                    let ok = np.subs.len() > 1 && n.sub < np.subs.len();
+                    if ok {
+                        np.subs.remove(n.sub);
+                    }
+                    ok
+                } else {
+                    np.delete_node(n)
+                };
+                if went {
+                    count += 1;
+                } else {
+                    stay.insert((*k, n));
+                }
+            }
+            *path = np.to_path();
+        }
+        if count == 0 {
+            self.message = tr("A line needs two nodes and a closed shape three.").into();
+            return false;
+        }
+        self.set_paths(tr("Delete Nodes"), None, id, paths);
+        self.message = match stay.len() {
+            0 => fill("{} nodes deleted.", &[&count]),
+            n => fill(
+                "{} nodes deleted. {} stay: a line needs two nodes and a closed shape three.",
+                &[&count, &n],
+            ),
+        };
+        self.select_nodes(HashSet::new());
+        true
     }
 
     fn path_of(&self, id: ObjectId, k: usize) -> Option<Path> {
@@ -264,20 +463,18 @@ impl AppState {
         self.edit_path("Add node", None, id, &path, k, |np| new = np.insert_node(seg, t));
         match new {
             Some(n) => self.select_node(k, n),
-            None => self.reshape.node = None,
+            None => self.select_nodes(HashSet::new()),
         }
     }
 
     /// The selected node, if it is a node of the selected object.
     pub fn selected_node(&self) -> Option<(usize, NodeId)> {
-        let id = self.selection.single()?;
-        self.reshape.node.filter(|_| self.reshape.node_of == Some(id))
+        self.reshape.node.filter(|_| self.knows_nodes())
     }
 
     /// Selects node `n` of path `k` of the selected object.
     pub fn select_node(&mut self, k: usize, n: NodeId) {
-        self.reshape.node = Some((k, n));
-        self.reshape.node_of = self.selection.single();
+        self.select_nodes(HashSet::from([(k, n)]));
     }
 
     /// Breaks the line at the selected node (ADR 0092): an open line
@@ -303,13 +500,22 @@ impl AppState {
         self.edit_path("Break at Node", None, id, &path, k, |np| {
             np.break_at(n);
         });
-        self.reshape.node = None;
+        self.select_nodes(HashSet::new());
         self.message = tr("The line is in two parts. Break Apart makes two objects.").into();
         true
     }
 
-    /// Removes the selected node. Returns `false` if there is none or it cannot go.
+    /// Removes the selected node or nodes. Returns `false` if there is none
+    /// or it cannot go.
     pub fn delete_node(&mut self) -> bool {
+        let stitches = self
+            .selection
+            .single()
+            .and_then(|id| self.doc.design().object(id))
+            .is_some_and(|o| matches!(o.kind, ObjectKind::Stitches { .. }));
+        if stitches || (self.reshape.node.is_none() && self.has_selected_nodes()) {
+            return self.delete_nodes();
+        }
         let (Some(id), Some((k, n))) = (self.selection.single(), self.selected_node()) else {
             return false;
         };
@@ -329,7 +535,7 @@ impl AppState {
                     *points = path.points().collect();
                 }
             });
-            self.reshape.node = None;
+            self.select_nodes(HashSet::new());
             return true;
         }
         let mut np = NodePath::from_path(&path);
@@ -340,7 +546,7 @@ impl AppState {
         self.edit_path("Delete Node", None, id, &path, k, |np| {
             np.delete_node(n);
         });
-        self.reshape.node = None;
+        self.select_nodes(HashSet::new());
         true
     }
 
@@ -397,6 +603,16 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
         st.drag_counter += 1;
         let key = MergeKey::new(format!("reshape-{}", st.drag_counter));
         match hit(st, map, origin) {
+            Some(Hit::Node(k, n)) if st.reshape.nodes.len() > 1 && st.selected_nodes().contains(&(k, n)) => {
+                let nodes = st.reshape.nodes.clone();
+                st.drag = Some(DragOp::ReshapeNodes {
+                    id: obj.id,
+                    originals: Arc::new(st.paths_of_nodes(obj.id, &nodes)),
+                    nodes,
+                    start: map.to_design(origin),
+                    key,
+                });
+            }
             Some(Hit::Node(k, n)) => {
                 st.select_node(k, n);
                 st.drag = Some(DragOp::ReshapeNode {
@@ -431,7 +647,14 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
                     key,
                 })
             }
-            _ => {}
+            Some(Hit::Outline(..)) => {}
+            None => {
+                st.drag = Some(DragOp::ReshapeBox {
+                    start: origin,
+                    current: origin,
+                    additive: mods.command || mods.shift,
+                })
+            }
         }
     }
     if response.dragged_by(egui::PointerButton::Primary)
@@ -452,6 +675,20 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
                     np.move_handle(node, side, p, !mods.alt)
                 }),
             },
+            Some(DragOp::ReshapeNodes {
+                id,
+                nodes,
+                originals,
+                start,
+                key,
+            }) => st.move_nodes(tr("Move Nodes"), &key, id, &originals, &nodes, p - start),
+            Some(DragOp::ReshapeBox { start, additive, .. }) => {
+                st.drag = Some(DragOp::ReshapeBox {
+                    start,
+                    current: pos,
+                    additive,
+                })
+            }
             Some(DragOp::ReshapeRung { id, rung, b_end, key }) => {
                 st.doc.edit_merged(tr("Move stitch angle"), key, |d| {
                     if let Some(emb_model::ObjectKind::Satin { geometry, .. }) = d.object_mut(id).map(|o| &mut o.kind)
@@ -483,9 +720,35 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
         }
     }
     if response.drag_stopped_by(egui::PointerButton::Primary)
+        && let Some(DragOp::ReshapeBox {
+            start,
+            current,
+            additive,
+        }) = st.drag
+    {
+        st.drag = None;
+        if let Some(obj) = target(st) {
+            let area = Rect::from_two_pos(start, current);
+            let mut nodes = if additive { st.selected_nodes() } else { HashSet::new() };
+            for (k, np) in node_paths(st, &obj) {
+                nodes.extend(
+                    np.nodes()
+                        .filter(|(_, p)| area.contains(map.to_screen(*p)))
+                        .map(|(n, _)| (k, n)),
+                );
+            }
+            st.select_nodes(nodes);
+        }
+    }
+    if response.drag_stopped_by(egui::PointerButton::Primary)
         && matches!(
             st.drag,
-            Some(DragOp::ReshapeNode { .. } | DragOp::ReshapeMarker { .. } | DragOp::ReshapeRung { .. })
+            Some(
+                DragOp::ReshapeNode { .. }
+                    | DragOp::ReshapeNodes { .. }
+                    | DragOp::ReshapeMarker { .. }
+                    | DragOp::ReshapeRung { .. }
+            )
         )
     {
         st.drag = None;
@@ -502,10 +765,19 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
         && let Some(pos) = response.interact_pointer_pos()
     {
         match hover {
+            Some(Hit::Node(k, n)) if mods.command || mods.shift => {
+                let mut nodes = st.selected_nodes();
+                if !nodes.remove(&(k, n)) {
+                    nodes.insert((k, n));
+                }
+                st.select_nodes(nodes);
+            }
             Some(Hit::Node(k, n)) => st.select_node(k, n),
+            // Shift or Ctrl and no node there: the selection stays.
+            None if mods.command || mods.shift => {}
             Some(Hit::Handle(..) | Hit::Marker(_) | Hit::Rung(..) | Hit::Outline(..)) => {}
             None => {
-                st.reshape.node = None;
+                st.select_nodes(HashSet::new());
                 st.reshape.letter = None;
                 match canvas::pick(st, map.view.to_mm(map.rect, pos)) {
                     Some(id) => st.selection.set(id),
@@ -523,7 +795,7 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
             && let Some(id) = canvas::pick(st, map.view.to_mm(map.rect, pos))
         {
             st.selection.set(id);
-            st.reshape.node = None;
+            st.select_nodes(HashSet::new());
         }
     }
     // A guide menu (from a ruler marker) takes the right click.
@@ -554,6 +826,14 @@ impl From<Hit> for MenuHit {
 
 fn menu(ui: &mut egui::Ui, st: &mut AppState) {
     match st.reshape_menu_hit {
+        Some(MenuHit::Node(k, n)) if st.reshape.nodes.contains(&(k, n)) && st.has_selected_nodes() => {
+            let text = fill("Delete {} Nodes", &[&st.reshape.nodes.len()]);
+            if ui.add(egui::Button::new(text).shortcut_text("Del")).clicked() {
+                st.delete_node();
+                ui.close();
+            }
+            ui.separator();
+        }
         Some(MenuHit::Node(k, n)) => {
             st.select_node(k, n);
             let smooth = st
@@ -651,12 +931,44 @@ pub fn draw_overlay(painter: &egui::Painter, map: &ViewMap, st: &mut AppState, a
             }
         }
     }
-    for (k, np) in &paths {
+    let nodes = st.selected_nodes();
+    // Only the nodes in the view; very many of them are small squares.
+    let view = painter.clip_rect().expand(NODE * 2.0);
+    let shown = |p: Point| Some(map.to_screen(p)).filter(|s| view.contains(*s));
+    let count: usize = paths
+        .iter()
+        .map(|(_, np)| np.nodes().filter(|(_, p)| shown(*p).is_some()).count())
+        .sum();
+    let many = count > MANY_NODES;
+    if many {
+        let mut mesh = egui::Mesh::default();
+        // The selected ones on top.
+        for on in [false, true] {
+            for (k, np) in &paths {
+                for (n, p) in np.nodes() {
+                    if nodes.contains(&(*k, n)) == on
+                        && let Some(s) = shown(p)
+                    {
+                        let (r, back, front) = match on {
+                            true => (3.0, Color32::WHITE, accent),
+                            false => (2.0, accent, Color32::WHITE),
+                        };
+                        mesh.add_colored_rect(Rect::from_center_size(s, Vec2::splat(2.0 * r)), back);
+                        mesh.add_colored_rect(Rect::from_center_size(s, Vec2::splat(2.0 * r - 2.0)), front);
+                    }
+                }
+            }
+        }
+        painter.add(mesh);
+    }
+    for (k, np) in paths.iter().filter(|_| !many) {
         for (n, p) in np.nodes() {
-            let s = map.to_screen(p);
-            let selected = st.selected_node() == Some((*k, n));
+            let Some(s) = shown(p).or_else(|| st.selected_node().map(|_| map.to_screen(p))) else {
+                continue;
+            };
+            let selected = nodes.contains(&(*k, n));
             let fill = if selected { accent } else { Color32::WHITE };
-            if selected || st.settings.editing.all_handles {
+            if (selected && nodes.len() == 1) || st.settings.editing.all_handles {
                 for side in [Side::In, Side::Out] {
                     if let Some(h) = np.handle(n, side)
                         && h.distance(p) > 1e-9
@@ -685,6 +997,9 @@ pub fn draw_overlay(painter: &egui::Painter, map: &ViewMap, st: &mut AppState, a
         let r = Rect::from_center_size(e, Vec2::splat(10.0));
         painter.rect_filled(r, 0.0, Color32::from_rgb(210, 50, 50));
         painter.rect_stroke(r, 0.0, ring, egui::StrokeKind::Outside);
+    }
+    if let Some(DragOp::ReshapeBox { start, current, .. }) = &st.drag {
+        crate::manipulate::draw_marquee(painter, *start, *current, false, accent);
     }
 }
 

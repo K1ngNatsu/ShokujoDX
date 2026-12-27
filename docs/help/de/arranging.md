@@ -2,7 +2,7 @@
 id: arranging
 title: Anordnen und die Stickreihenfolge
 group: design
-keywords: anordnen, drehen, wenden, spiegeln, umdrehen, neigen, schräg, bezugspunkte, zentrieren, ausrichten, gleichmäßig verteilen, verteilen, gleiche größe, kopien, anordnung, spiegeln und verbinden, raster, kranz, kaleidoskop, spiegeln, gruppieren, gruppierung aufheben, sperren, entsperren, stickreihenfolge, reihenfolge, farbwechsel, kürzeste reihenfolge, kappenreihenfolge, nächste verbindung, klickreihenfolge, schneller sticken, ähnliche garne, kleine details, fadenschnittabstand, lücken
+keywords: anordnen, drehen, wenden, spiegeln, umdrehen, neigen, schräg, bezugspunkte, zentrieren, ausrichten, gleichmäßig verteilen, verteilen, gleiche größe, kopien, anordnung, spiegeln und verbinden, raster, kranz, kaleidoskop, spiegeln, gruppieren, gruppierung aufheben, sperren, entsperren, stickreihenfolge, reihenfolge, farbwechsel, kürzeste reihenfolge, kappenreihenfolge, nächste verbindung, klickreihenfolge, schneller sticken, ähnliche garne, kleine details, fadenschnittabstand, lücken, beim Zeichnen verbinden
 ---
 # Anordnen und die Stickreihenfolge
 
@@ -107,7 +107,9 @@ jeder Fadenschnitt kostet Zeit.
   Fadenschnitte und wie viel Verbindungsweg es gespart hat.
 - **Nächste Verbindung**: Jedes Objekt endet an dem Punkt, der dem
   nächsten am nächsten ist, und das nächste beginnt dort. Kurze Lücken
-  bekommen dann Verbindungsstiche statt Fadenschnitten.
+  bekommen dann Verbindungsstiche statt Fadenschnitten. Ist **Beim Zeichnen
+  verbinden** eingeschaltet, verbindet sich jedes Objekt, das Sie zeichnen, so
+  mit dem Objekt davor, wenn beide dasselbe Garn haben.
 - **Schneller sticken** macht vier Dinge in einem Fenster, jedes an oder
   aus: **Ähnliche Garne zusammenführen** (Garne, deren Farben sich um den
   Wert oder weniger unterscheiden, werden das Garn, das mehr stickt),

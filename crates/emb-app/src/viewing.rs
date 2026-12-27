@@ -395,9 +395,11 @@ pub fn draw_overlay(painter: &egui::Painter, rect: Rect, st: &mut AppState) {
         if !st.show_functions && !st.selection.contains(f.object) {
             continue;
         }
+        let made = st.doc.design().object(f.object);
         if let Some(r) = recs.get(f.record)
-            && let Some((text, color)) = crate::stitch_functions::mark(r.kind)
+            && let Some(x) = made.and_then(|o| o.stitch_functions.get(f.index))
         {
+            let (text, color) = crate::stitch_functions::mark_of(&x.kind);
             let p = to(r.pos);
             painter.circle(p, 8.0, Color32::WHITE, Stroke::new(1.5, color));
             painter.text(

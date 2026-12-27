@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 
 use emb_geom::{BBox, Point};
 
-use crate::{Design, ObjectId, ThreadId};
+use crate::{Design, ObjectId, SewUnit, ThreadId};
 
 /// Direction for [`Design::step_objects`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -139,9 +139,15 @@ impl Design {
     /// [`Design::mergeable_color_changes`] is the number that
     /// [`Design::optimize_color_changes`] removes.
     pub fn avoidable_color_changes(&self) -> usize {
-        let blocks = in_a_row(self.objects.iter().flat_map(|o| o.sew_threads()));
+        let blocks = self.threads_in_a_row();
         let distinct: BTreeSet<ThreadId> = blocks.iter().copied().collect();
         blocks.len() - distinct.len()
+    }
+
+    /// The threads that sew one after the other, those of the objects that
+    /// sew inside another one at their places (ADR 0284).
+    pub fn threads_in_a_row(&self) -> Vec<ThreadId> {
+        in_a_row(&self.sew_units())
     }
 
     /// The number of color changes that [`Design::optimize_color_changes`]
@@ -150,7 +156,7 @@ impl Design {
         if self.avoidable_color_changes() == 0 {
             return 0;
         }
-        let count = |d: &Design| in_a_row(d.objects.iter().flat_map(|o| o.sew_threads())).len();
+        let count = |d: &Design| d.threads_in_a_row().len();
         let mut copy = self.clone();
         copy.optimize_color_changes();
         count(self).saturating_sub(count(&copy))
@@ -167,27 +173,29 @@ impl Design {
     /// known cover (a sketch, a cross-stitch object, a ripple, a cut line)
     /// overlaps all that its box meets. It never puts an object
     /// below one that it overlaps. (Boxes only kept almost all the color
-    /// changes of a design of many shapes: the testers of P24.)
+    /// changes of a design of many shapes: the testers of P24.) An object
+    /// goes with those that sew inside it, as one.
     pub fn optimize_color_changes(&mut self) -> bool {
         if self.avoidable_color_changes() == 0 {
             return false;
         }
         let old = self.order();
-        let before = self.objects.clone();
-        let items: Vec<_> = std::mem::take(&mut self.objects);
-        // The first and the last thread of each object of `out`: the threads
+        let items = self.sew_units();
+        // The first and the last thread of each unit of `out`: the threads
         // between them change in each order.
         let mut ends: Vec<(ThreadId, ThreadId)> = Vec::with_capacity(items.len());
-        let mut out: Vec<std::sync::Arc<crate::DesignObject>> = Vec::with_capacity(items.len());
+        let mut out: Vec<SewUnit> = Vec::with_capacity(items.len());
         let mut boxes: Vec<Option<BBox>> = Vec::with_capacity(items.len());
         // The covers, made when two boxes meet.
-        let mut covers: Vec<Option<Option<Cover>>> = Vec::with_capacity(items.len());
+        let mut covers: Vec<Option<Option<Vec<Cover>>>> = Vec::with_capacity(items.len());
         let mut seen: BTreeSet<ThreadId> = BTreeSet::new();
 
         for obj in items {
-            let bb = sew_box(&obj.kind);
-            let mut cover: Option<Option<Cover>> = None;
-            let (head, tail) = ends_of(&obj);
+            let bb = (obj.objects.iter())
+                .filter_map(|o| sew_box(&o.kind))
+                .reduce(BBox::union);
+            let mut cover: Option<Option<Vec<Cover>>> = None;
+            let (head, tail) = obj.ends();
             // The changes that the object makes at place `i`.
             let cost = |ends: &[(ThreadId, ThreadId)], i: usize| -> i32 {
                 let (a, b) = (i.checked_sub(1).map(|k| ends[k].1), ends.get(i).map(|e| e.0));
@@ -214,10 +222,10 @@ impl Design {
                     _ => false,
                 };
                 if boxes_meet {
-                    let a = cover.get_or_insert_with(|| Cover::of(&obj));
-                    let b = covers[j].get_or_insert_with(|| Cover::of(&out[j]));
+                    let a = cover.get_or_insert_with(|| covers_of(&obj));
+                    let b = covers[j].get_or_insert_with(|| covers_of(&out[j]));
                     let overlaps = match (a, b) {
-                        (Some(a), Some(b)) => a.near(b),
+                        (Some(a), Some(b)) => a.iter().any(|a| b.iter().any(|b| a.near(b))),
                         _ => true,
                     };
                     if overlaps {
@@ -246,12 +254,13 @@ impl Design {
                 }
             }
         }
-        // Objects with more threads: never more changes than before.
-        let changes = |objects: &[std::sync::Arc<crate::DesignObject>]| {
-            in_a_row(objects.iter().flat_map(|o| o.sew_threads())).len()
-        };
-        let more = ends.iter().any(|e| e.0 != e.1) && changes(&out) >= changes(&before);
-        self.objects = if more { before } else { out };
+        // Objects with more threads, or inside another one: never more changes
+        // than before, and no new order for nothing.
+        let many = |u: &SewUnit| u.threads.len() > 1 || u.objects.len() > 1;
+        let more = out.iter().any(many) && in_a_row(&out).len() >= in_a_row(&self.sew_units()).len();
+        if !more {
+            self.objects = out.into_iter().flat_map(|u| u.objects).collect();
+        }
         self.order() != old
     }
 
@@ -263,16 +272,17 @@ impl Design {
     pub fn group_by_color(&mut self) -> bool {
         let old = self.order();
         let mut thread_order: Vec<ThreadId> = Vec::new();
-        for t in self.objects.iter().flat_map(|o| <[ThreadId; 2]>::from(ends_of(o))) {
+        let units = self.sew_units();
+        for t in units.iter().flat_map(|u| <[ThreadId; 2]>::from(u.ends())) {
             if !thread_order.contains(&t) {
                 thread_order.push(t);
             }
         }
-        let ends: Vec<(ThreadId, ThreadId)> = self.objects.iter().map(|o| ends_of(o)).collect();
-        if ends.iter().all(|e| e.0 == e.1) {
+        let ends: Vec<(ThreadId, ThreadId)> = units.iter().map(SewUnit::ends).collect();
+        if units.len() == self.objects.len() && ends.iter().all(|e| e.0 == e.1) {
             // A stable sort keeps the order inside each color.
             self.objects
-                .sort_by_key(|o| thread_order.iter().position(|t| *t == o.thread));
+                .sort_by_key(|o| thread_order.iter().position(|t| *t == o.first_thread()));
             return self.order() != old;
         }
         // From color to color: all objects of one color, then an object that
@@ -295,28 +305,31 @@ impl Design {
             now = Some(ends[i].1);
             out.push(i);
         }
-        let changes = |order: &[usize]| in_a_row(order.iter().flat_map(|&i| <[ThreadId; 2]>::from(ends[i]))).len();
+        let changes = |order: &[usize]| {
+            let mut v: Vec<ThreadId> = (order.iter().flat_map(|&i| <[ThreadId; 2]>::from(ends[i]))).collect();
+            v.dedup();
+            v.len()
+        };
         let same: Vec<usize> = (0..ends.len()).collect();
         if changes(&out) >= changes(&same) {
             return false;
         }
-        self.objects = out.iter().map(|&i| self.objects[i].clone()).collect();
+        self.objects = out.iter().flat_map(|&i| units[i].objects.iter().cloned()).collect();
         self.order() != old
     }
 }
 
-/// The first and the last thread that `o` sews with.
-fn ends_of(o: &crate::DesignObject) -> (ThreadId, ThreadId) {
-    let t = o.sew_threads();
-    let first = t.first().copied().unwrap_or(o.thread);
-    (first, t.last().copied().unwrap_or(first))
-}
-
-/// The threads with no thread two times in a row.
-fn in_a_row(threads: impl Iterator<Item = ThreadId>) -> Vec<ThreadId> {
-    let mut v: Vec<ThreadId> = threads.collect();
+/// The threads of the units one after the other, with no thread two times in
+/// a row.
+fn in_a_row(units: &[SewUnit]) -> Vec<ThreadId> {
+    let mut v: Vec<ThreadId> = units.iter().flat_map(|u| u.threads.iter().copied()).collect();
     v.dedup();
     v
+}
+
+/// The covers of the objects of `u`; `None` if one of them is not known.
+fn covers_of(u: &SewUnit) -> Option<Vec<Cover>> {
+    u.objects.iter().map(|o| Cover::of(o)).collect()
 }
 
 /// What an object covers, for the order of colors: the rings of its area
@@ -962,5 +975,42 @@ mod tests {
             assert!(!op(&mut d));
             assert_eq!(d.mergeable_color_changes(), 0);
         }
+    }
+
+    /// The review of P26: an object with another color inside it starts and
+    /// ends with its own color, so nothing can go; and it goes through the
+    /// commands with the object in it.
+    #[test]
+    fn objects_inside_others_keep_their_colors_there() {
+        let place = |x: f64| crate::StitchPlace {
+            at: Point::new(x, 0.0),
+            along: 0.5,
+            under: false,
+        };
+        // A red host with a blue line in it, then a red line.
+        let (mut d, ids) = design(&[(0, 0.0), (1, 10.0), (0, 20.0)]);
+        d.insert_into(ids[0], place(0.5), &[ids[1]]);
+        assert_eq!(d.threads_in_a_row(), [0, 1, 0].map(ThreadId));
+        assert_eq!(d.mergeable_color_changes(), 0);
+        assert!(!d.clone().optimize_color_changes());
+        assert!(!d.clone().group_by_color());
+        // A blue line before the red one: the red one can go to the host,
+        // which keeps its blue line.
+        let (mut d, ids) = design(&[(0, 0.0), (1, 10.0), (1, 20.0), (0, 30.0)]);
+        d.insert_into(ids[0], place(0.5), &[ids[1]]);
+        assert_eq!(d.threads_in_a_row(), [0, 1, 0, 1, 0].map(ThreadId));
+        for op in [Design::optimize_color_changes, Design::group_by_color] {
+            let mut d = d.clone();
+            assert_eq!(d.mergeable_color_changes(), 1);
+            assert!(op(&mut d));
+            assert_eq!(order(&d), vec![1, 2, 4, 3]);
+            assert_eq!(d.inserted().len(), 1);
+            assert_eq!(d.mergeable_color_changes(), 0);
+        }
+        // The inner line lies under a line of another color: that one does
+        // not go under it.
+        let (mut d, ids) = design(&[(1, 50.0), (0, 0.0), (0, 20.0), (1, 20.0)]);
+        d.insert_into(ids[1], place(0.5), &[ids[2]]);
+        assert_eq!(d.mergeable_color_changes(), 0);
     }
 }

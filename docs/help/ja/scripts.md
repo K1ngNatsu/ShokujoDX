@@ -65,6 +65,8 @@ keywords: スクリプト, rhai, 自動化, マクロ, ツール, 一括, プラ
   ]);
   ```
 
+  ほかの種類は、`"empty_stitches"` と `"empty_jumps"` (どちらも `count` 付き)、`"needle_out"` と `"needle_in"`、`"object"` (そこで縫うオブジェクトの `id` 付き) です。
+
 - `sew_index(id)`、`move_to(id, index)`: 縫い順の位置(0 が最初)。
 - `remove(id)`。
 

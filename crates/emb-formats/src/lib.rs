@@ -162,9 +162,122 @@ pub fn write_machine_with(
     })
 }
 
+/// The formats that keep a jump with no move. In the others it is a trim
+/// (JEF, TBF), or the machine software makes its own jumps (PES, PEC, VP3):
+/// the writers leave it out.
+const EMPTY_JUMPS: [&str; 5] = ["dst", "exp", "xxx", "tap", "u01"];
+
+/// What a file of the format `ext` does not have of the functions at
+/// stitches `kinds` (ADR 0282), a line for each.
+pub fn not_written<'a>(ext: &str, kinds: impl IntoIterator<Item = &'a emb_model::FunctionKind>) -> Vec<String> {
+    use emb_model::FunctionKind as F;
+    let (mut jumps, mut out, mut trim) = (false, false, false);
+    for k in kinds {
+        jumps |= matches!(k, F::EmptyJumps { .. });
+        out |= matches!(k, F::NeedleOut);
+        trim |= matches!(k, F::Trim);
+    }
+    let name = ext.to_uppercase();
+    let mut lines = Vec::new();
+    if jumps && !EMPTY_JUMPS.contains(&ext) {
+        lines.push(text::fill("A {} file does not keep the empty jumps.", &[&name]));
+    }
+    if trim && ext == "jef" {
+        lines.push(text::fill(
+            "The machine of a {} file trims at a jump of more than 3 mm: a trim at one stitch is not in the file.",
+            &[&name],
+        ));
+    }
+    if out && (ext == "pes" || ext == "pec") {
+        lines.push(text::fill(
+            "The machine of a {} file trims at each jump: it cuts the thread where the needle goes out. Before a stop or a color change right after the path, the needle goes in one time at the end of the path.",
+            &[&name],
+        ));
+    }
+    if out && ext == "vp3" {
+        lines.push(text::fill(
+            "A {} file has no jumps: the path with the needle out is one straight move.",
+            &[&name],
+        ));
+    }
+    lines
+}
+
+/// As [`not_written`], for the objects of a design that sew.
+pub fn design_notes(ext: &str, design: &emb_model::Design) -> Vec<String> {
+    let objects = design.objects().iter().filter(|o| o.kind.sews());
+    not_written(ext, objects.flat_map(|o| o.stitch_functions.iter().map(|f| &f.kind)))
+}
+
 #[cfg(test)]
 mod lib_tests {
     use super::*;
+
+    /// Empty stitches are in the file of each format, and empty jumps in
+    /// those that say so: the machine file gets longer, and the stitches
+    /// read back (ADR 0282).
+    #[test]
+    fn empty_stitches_and_jumps_in_each_format() {
+        use emb_geom::Point;
+        use emb_model::{FunctionKind, StitchKind, StitchRecord};
+        let base = common::tests::sample();
+        let k = base.records.iter().rposition(|r| r.kind == StitchKind::Stitch).unwrap();
+        let k = (1..k)
+            .rev()
+            .find(|&i| {
+                [i - 1, i, i + 1]
+                    .iter()
+                    .all(|&j| base.records[j].kind == StitchKind::Stitch)
+            })
+            .unwrap_or(k);
+        let with = |kind: StitchKind, n: usize| {
+            let mut d = base.clone();
+            let r = StitchRecord::new(d.records[k].pos, kind);
+            d.records.splice(k + 1..k + 1, vec![r; n]);
+            d
+        };
+        let count = |ext: &str, d: &StitchDesign| {
+            let bytes = write_machine(ext, d, "t", "20000101000000").unwrap();
+            let back = read_machine(ext, &bytes).unwrap();
+            let n = back.records.iter().filter(|r| r.kind == StitchKind::Stitch).count();
+            (n, bytes)
+        };
+        for ext in WRITE_EXTENSIONS {
+            let (n, plain) = count(ext, &base);
+            let (m, _) = count(ext, &with(StitchKind::Stitch, 3));
+            assert_eq!(m, n + 3, "{ext}: empty stitches");
+            let (m, bytes) = count(ext, &with(StitchKind::Jump, 2));
+            assert_eq!(m, n, "{ext}: empty jumps are no stitches");
+            let kept = EMPTY_JUMPS.contains(&ext);
+            assert_eq!(bytes != plain, kept, "{ext}: empty jumps");
+            let said = not_written(ext, [&FunctionKind::EmptyJumps { count: 2 }]);
+            assert_eq!(said.is_empty(), kept, "{ext}: {said:?}");
+        }
+        // A trim with the next stitch at the same place (a trim at a
+        // stitch): the plan writes a jump with no move after it, which is
+        // the trim of PES and PEC files, and is not in the others.
+        let mut d = with(StitchKind::Stitch, 1);
+        d.records
+            .insert(k + 1, StitchRecord::new(d.records[k].pos, StitchKind::Trim));
+        let trims = |ext: &str, d: &StitchDesign| {
+            let back = read_machine(ext, &write_machine(ext, d, "t", "").unwrap()).unwrap();
+            back.records.iter().filter(|r| r.kind == StitchKind::Trim).count()
+        };
+        let before = write_machine("dst", &d, "t", "").unwrap();
+        d.records
+            .insert(k + 2, StitchRecord::new(d.records[k].pos, StitchKind::Jump));
+        assert_eq!(write_machine("dst", &d, "t", "").unwrap(), before);
+        for ext in WRITE_EXTENSIONS {
+            let more = usize::from(ext != "jef");
+            assert_eq!(trims(ext, &d), trims(ext, &base) + more, "{ext}: a trim at a stitch");
+            assert_eq!(not_written(ext, [&FunctionKind::Trim]).is_empty(), ext != "jef");
+        }
+        // A jump that only the rounding makes empty is not in the file.
+        let mut d = base.clone();
+        let at = d.records[k].pos + Point::new(0.001, 0.0);
+        d.records.insert(k + 1, StitchRecord::new(at, StitchKind::Jump));
+        assert_eq!(count("dst", &d).1, count("dst", &base).1);
+    }
 
     #[test]
     fn a_machine_file_with_a_far_stitch_is_refused() {

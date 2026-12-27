@@ -522,6 +522,8 @@ pub fn stitch_list(ui: &mut egui::Ui, st: &mut AppState) {
             .on_hover_text(tr("Show only jumps, trims, color changes and stops"));
         ui.weak(crate::i18n::fill("{} records", &[&(recs.len())]));
     });
+    crate::stitch_edit::filter_row(ui, st);
+    let places = st.stitch_places();
     // The color number of each record.
     let mut color = 1;
     let mut rows: Vec<(usize, usize)> = Vec::new();
@@ -529,10 +531,20 @@ pub fn stitch_list(ui: &mut egui::Ui, st: &mut AppState) {
         if r.kind == StitchKind::ColorChange {
             color += 1;
         }
-        if !st.stitch_list_functions || r.kind != StitchKind::Stitch {
+        let stitch = r.kind == StitchKind::Stitch;
+        // (With the length filter: the stitches of the range only.)
+        let shows = match i.checked_sub(1).map(|j| recs[j].pos) {
+            _ if !st.stitch_edit.filter => true,
+            Some(p) => stitch && st.stitch_edit.shows(p.distance(r.pos)),
+            None => false,
+        };
+        if shows && (!st.stitch_list_functions || !stitch) {
             rows.push((i, color));
         }
     }
+    let shown: Vec<usize> = rows.iter().map(|r| r.0).collect();
+    crate::stitch_edit::edit_row(ui, st, &shown, &places);
+    let picked = st.picked_stitches().clone();
     let texts = crate::stitch_functions::record_texts(&plan, st.doc.design());
     let u = st.settings.units;
     let row_h = 18.0;
@@ -579,7 +591,8 @@ pub fn stitch_list(ui: &mut egui::Ui, st: &mut AppState) {
                         c.to_string(),
                     ];
                     let (rect, resp) = ui.allocate_exact_size(egui::vec2(full, row_h), egui::Sense::click());
-                    let on = st.cursor == Some(i);
+                    let picked = places.get(&i).is_some_and(|p| picked.contains(p));
+                    let on = st.cursor == Some(i) || picked;
                     let resp = crate::a11y::named_toggle(resp, &cells.join(" "), on);
                     let v = ui.visuals();
                     if on {
@@ -602,10 +615,14 @@ pub fn stitch_list(ui: &mut egui::Ui, st: &mut AppState) {
             });
         });
     if let Some(i) = clicked {
+        let mods = ui.input(|i| i.modifiers);
+        st.pick_stitch(i, &shown, &places, mods);
         st.cursor = Some(i);
         st.stitch_list_shown = Some(i);
         st.show_plan = true;
-        st.select_at_needle();
+        if !mods.shift && !mods.command {
+            st.select_at_needle();
+        }
     }
 }
 

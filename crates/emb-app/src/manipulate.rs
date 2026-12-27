@@ -131,6 +131,21 @@ pub enum DragOp {
         original: emb_geom::Path,
         key: MergeKey,
     },
+    /// Reshape tool: moves the selected nodes together.
+    ReshapeNodes {
+        id: ObjectId,
+        nodes: std::sync::Arc<std::collections::HashSet<(usize, emb_geom::nodes::NodeId)>>,
+        /// The paths of the nodes at drag start.
+        originals: std::sync::Arc<Vec<(usize, emb_geom::Path)>>,
+        start: Point,
+        key: MergeKey,
+    },
+    /// Reshape tool: a box that selects nodes.
+    ReshapeBox {
+        start: Pos2,
+        current: Pos2,
+        additive: bool,
+    },
     /// Moves a guide (index in `Design::guides`). `marker`: the drag
     /// started on the marker of the guide on its ruler.
     Guide {
@@ -463,6 +478,8 @@ pub fn update_drag(st: &mut AppState, map: &ViewMap, pos: Pos2, mods: Modifiers)
         }
         DragOp::Marquee { current, .. } => *current = pos,
         DragOp::ReshapeNode { .. }
+        | DragOp::ReshapeNodes { .. }
+        | DragOp::ReshapeBox { .. }
         | DragOp::ReshapeMarker { .. }
         | DragOp::ReshapeRung { .. }
         | DragOp::Letter { .. }
@@ -490,12 +507,13 @@ impl DragOp {
             | DragOp::Rotate { key, .. }
             | DragOp::Backdrop { key, .. }
             | DragOp::ReshapeNode { key, .. }
+            | DragOp::ReshapeNodes { key, .. }
             | DragOp::Guide { key, .. }
             | DragOp::ReshapeRung { key, .. }
             | DragOp::ReshapeMarker { key, .. }
             | DragOp::Letter { key, .. }
             | DragOp::Baseline { key, .. } => Some(key),
-            DragOp::Marquee { .. } => None,
+            DragOp::Marquee { .. } | DragOp::ReshapeBox { .. } => None,
         }
     }
 }
@@ -521,11 +539,13 @@ pub fn end_drag(st: &mut AppState, map: &ViewMap) {
         | DragOp::Rotate { .. }
         | DragOp::Backdrop { .. }
         | DragOp::ReshapeNode { .. }
+        | DragOp::ReshapeNodes { .. }
         | DragOp::ReshapeMarker { .. }
         | DragOp::ReshapeRung { .. }
         | DragOp::Letter { .. }
         | DragOp::Baseline { .. }
         | DragOp::Guide { .. } => st.doc.end_merge(),
+        DragOp::ReshapeBox { .. } => {}
         DragOp::Marquee {
             start,
             current,

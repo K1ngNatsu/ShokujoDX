@@ -183,6 +183,8 @@ impl AppState {
         self.hovered = None;
         self.zoom_to = None;
         self.stitch_list_shown = None;
+        self.stitch_edit.picked.clear();
+        self.stitch_count = Default::default();
         self.export = None;
         self.output = None;
         self.preview = None;

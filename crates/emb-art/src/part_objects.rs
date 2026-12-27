@@ -691,7 +691,7 @@ pub struct Pass {
 impl Pass {
     /// Two times the length along the column (the middles of the stitches
     /// across) divided by the number of stitches across.
-    fn spacing(&self) -> f64 {
+    pub(crate) fn spacing(&self) -> f64 {
         let mids: Vec<Point> = self.turns.windows(2).map(|w| w[0].midpoint(w[1])).collect();
         let along: f64 = mids.windows(2).map(|w| w[0].distance(w[1])).sum();
         2.0 * along / (mids.len().max(2) - 1) as f64

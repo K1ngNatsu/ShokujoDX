@@ -127,6 +127,7 @@ pub fn layout_design(
     // (ADR 0297), so the color of all the copies sews in one block.
     struct Unit<'a> {
         color: usize,
+        copy: usize,
         of: &'a emb_model::DesignObject,
         piece: Option<ObjectKind>,
         thread: ThreadId,
@@ -137,36 +138,44 @@ pub fn layout_design(
             threads.push(t);
         }
     }
+    // An object inside another one goes with it, and both stay whole.
+    let inside: Vec<_> = copies.iter().map(Design::inserted).collect();
     let mut units: Vec<Unit> = Vec::new();
     // The pieces of one text keep their order.
     let mut before: Vec<Vec<usize>> = Vec::new();
-    for o in moved.iter().flatten() {
-        let pieces = match &o.kind {
-            ObjectKind::Lettering(l) if o.stitch_functions.is_empty() => l.color_pieces(o.thread),
-            _ => None,
-        };
-        let whole = || vec![(o.sew_threads().first().copied().unwrap_or(o.thread), None)];
-        let pieces = pieces.map_or_else(whole, |v| {
-            v.into_iter()
-                .map(|(t, l)| (t, Some(ObjectKind::Lettering(Box::new(l)))))
-                .collect()
-        });
-        for (k, (t, piece)) in pieces.into_iter().enumerate() {
-            before.push((k > 0).then(|| units.len() - 1).into_iter().collect());
-            units.push(Unit {
-                color: threads.iter().position(|x| *x == t).unwrap_or(0),
-                of: o,
-                thread: if piece.is_some() { t } else { o.thread },
-                piece,
-            });
+    for (copy, objects) in moved.iter().enumerate() {
+        for o in objects.iter().filter(|o| !inside[copy].contains_key(&o.id)) {
+            let pieces = match &o.kind {
+                ObjectKind::Lettering(l) if o.stitch_functions.is_empty() => l.color_pieces(o.thread),
+                _ => None,
+            };
+            let first = copies[copy].sew_threads_with(o, &inside[copy]).first().copied();
+            let pieces = pieces.map_or_else(
+                || vec![(first.unwrap_or(o.thread), None)],
+                |v| {
+                    v.into_iter()
+                        .map(|(t, l)| (t, Some(ObjectKind::Lettering(Box::new(l)))))
+                        .collect()
+                },
+            );
+            for (k, (t, piece)) in pieces.into_iter().enumerate() {
+                before.push((k > 0).then(|| units.len() - 1).into_iter().collect());
+                units.push(Unit {
+                    color: threads.iter().position(|x| *x == t).unwrap_or(0),
+                    copy,
+                    of: o,
+                    thread: if piece.is_some() { t } else { o.thread },
+                    piece,
+                });
+            }
         }
     }
     let colors: Vec<usize> = units.iter().map(|u| u.color).collect();
     let blocks = emb_model::letter_colors::fewest_blocks(&colors, threads.len(), &before);
-    for u in blocks.into_iter().flat_map(|b| b.1) {
-        let (u, o) = (&units[u], units[u].of);
-        let kind = u.piece.clone().unwrap_or_else(|| o.kind.clone());
-        let id = out.add_object(u.thread, kind);
+    let mut ids = vec![std::collections::HashMap::new(); moved.len()];
+    let mut add = |out: &mut Design, copy: usize, o: &emb_model::DesignObject, thread, kind| {
+        let id = out.add_object(thread, kind);
+        ids[copy].insert(o.id, id);
         if let Some(n) = out.object_mut(id) {
             n.name = o.name.clone();
             n.functions = o.functions;
@@ -174,6 +183,28 @@ pub fn layout_design(
             n.start = o.start;
             n.end = o.end;
         }
+    };
+    for u in blocks.into_iter().flat_map(|b| b.1) {
+        let u = &units[u];
+        let kind = u.piece.clone().unwrap_or_else(|| u.of.kind.clone());
+        add(&mut out, u.copy, u.of, u.thread, kind);
+        let host = |id| {
+            let mut at = id;
+            while let Some(i) = inside[u.copy].get(&at) {
+                at = i.host;
+            }
+            at
+        };
+        let guests = moved[u.copy]
+            .iter()
+            .filter(|g| g.id != u.of.id && host(g.id) == u.of.id);
+        for g in guests {
+            add(&mut out, u.copy, g, g.thread, g.kind.clone());
+        }
+    }
+    // An object that sews inside another one sews in the copy of that one.
+    for ids in &ids {
+        out.settle_copies(ids);
     }
     Ok(out)
 }
@@ -328,5 +359,27 @@ mod tests {
             assert!(parts(o) > 0);
         }
         assert!(own != blue);
+    }
+
+    /// The copy of an object with another one in it has the copy of that one,
+    /// not another object (the independent review).
+    #[test]
+    fn objects_in_objects_stay_in_their_copy() {
+        let (mut d, tn) = team();
+        let (host, guest) = (tn.columns[1].object, tn.columns[0].object);
+        let place = emb_model::StitchPlace::at(Point::new(0.0, 20.0));
+        assert_eq!(d.insert_into(host, place, &[guest]), 1);
+        let all = layout_design(&d, &tn, &mut fonts(), 200.0, 10.0).unwrap();
+        let inside = all.inserted();
+        // Anna and Maximiliana; Lee has no number.
+        assert_eq!(inside.len(), 2);
+        let text = |id| match &all.object(id).unwrap().kind {
+            ObjectKind::Lettering(l) => l.text.clone(),
+            _ => String::new(),
+        };
+        let mut pairs: Vec<(String, String)> = inside.iter().map(|(g, i)| (text(i.host), text(*g))).collect();
+        pairs.sort();
+        assert_eq!(pairs[0], ("12".into(), "Maximiliana Longname".into()));
+        assert_eq!(pairs[1], ("7".into(), "Anna".into()));
     }
 }

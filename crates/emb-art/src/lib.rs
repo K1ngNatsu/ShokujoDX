@@ -49,6 +49,7 @@ pub mod photo;
 pub mod recognize;
 pub mod reduce;
 pub mod smart;
+pub mod stitch_count;
 #[cfg(test)]
 mod test_pictures;
 

@@ -263,15 +263,13 @@ struct ProjectOut<'a> {
 
 /// The file version that `design` needs. An older program leaves out what
 /// it does not know, with no message. A design has version 2, which such a
-/// program refuses, when it would sew something wrong with no word: a stop
-/// or a color change at a stitch that is not there (ADR 0281).
+/// program refuses, when it has a setting that version 0.9.0 cannot read or
+/// would sew in another way with no word (ADR 0281): one of an object
+/// (`new_settings`), or the length of the travel stitches of the design.
 pub fn version_of(design: &Design) -> u64 {
-    let letters = |o: &crate::DesignObject| match &o.kind {
-        crate::ObjectKind::Lettering(l) => l.needs_version_2(o.thread),
-        _ => false,
-    };
-    let needs = |o: &crate::DesignObject| o.stitch_functions.iter().any(crate::StitchFunction::is_needed) || letters(o);
-    let new = design.objects().iter().any(|o| needs(o))
+    let needs = crate::new_settings::in_object;
+    let new = design.travel_stitch_mm.is_some()
+        || design.objects().iter().any(|o| needs(o))
         || kept_originals(design).any(needs)
         || (design.product.iter().flat_map(|p| &p.extras)).any(|e| version_of(&e.design) > 1);
     if new { 2 } else { 1 }
@@ -318,8 +316,9 @@ pub fn from_str(s: &str) -> Result<Design, ModelError> {
         .get_mut("design")
         .map(Value::take)
         .ok_or_else(|| ModelError::UnsupportedProject(text::tr("design is missing").into()))?;
-    let design: Design = serde_json::from_value(design_value)?;
+    let mut design: Design = serde_json::from_value(design_value)?;
     validate(&design)?;
+    design.settle_inserted();
     Ok(design)
 }
 
@@ -869,6 +868,37 @@ mod tests {
         assert!(out_of_range(&with(shapes(Point::new(3.0 * MAX_COORD_MM, 4.0), 10.0)), None).is_some());
         assert!(out_of_range(&with(shapes(Point::ZERO, 0.0)), None).is_some());
         assert!(out_of_range(&with(shapes(Point::ZERO, f64::NAN)), None).is_some());
+    }
+
+    #[test]
+    fn a_wrong_place_of_a_function_is_out_of_range() {
+        let with = |at: Point, along: f64| {
+            let mut d = Design::new("t");
+            let t = d.add_thread("Red", crate::Rgb(200, 0, 0));
+            let path = emb_geom::Path::new()
+                .move_to(Point::ZERO)
+                .line_to(Point::new(10.0, 0.0));
+            let params = crate::RunningParams::default();
+            let id = d.add_object(t, crate::ObjectKind::Running { path, params });
+            let mut place = crate::StitchPlace::at(at);
+            place.along = along;
+            let f = crate::StitchFunction::new(place, crate::FunctionKind::Trim);
+            d.object_mut(id).unwrap().stitch_functions = vec![f];
+            d
+        };
+        let good = with(Point::new(5.0, 0.0), 0.5);
+        assert!(out_of_range(&good, None).is_none());
+        assert!(from_str(&to_string(&good)).is_ok());
+        for (at, along) in [
+            (Point::new(f64::NAN, 0.0), 0.5),
+            (Point::new(0.0, f64::INFINITY), 0.5),
+            (Point::new(1e9, 0.0), 0.5),
+            (Point::new(5.0, 0.0), f64::NAN),
+            (Point::new(5.0, 0.0), 1e300),
+        ] {
+            assert!(out_of_range(&with(at, along), None).is_some(), "{at:?} {along}");
+        }
+        assert!(from_str(&to_string(&with(Point::new(1e9, 0.0), 0.5))).is_err());
     }
 
     #[test]

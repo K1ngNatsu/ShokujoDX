@@ -234,7 +234,8 @@ impl Tool {
                  Drag a box to the left: the objects that it touches.",
             ),
             Tool::Reshape => tr("Edit the nodes of an object, and its start and end points. \
-                 Double-click: add a node, or change corner and curve. Del: remove a node."),
+                 Double-click: add a node, or change corner and curve. Del: remove a node. \
+                 Drag a box around nodes to move or remove them together."),
             Tool::Lasso => tr("Select the objects inside a freehand line. Drag around them."),
             Tool::PolySelect => tr("Select the objects inside a polygon. Click its corners, Enter."),
             Tool::LineSelect => tr("Select the objects that a line crosses. Click its points, Enter."),
@@ -1112,6 +1113,7 @@ impl AppState {
         let label = crate::i18n::fill("Draw {}", &[&crate::i18n::in_sentence(tr(kind.type_name()))]);
         let current = self.current_thread;
         let as_vector = self.draw_vectors;
+        let join = self.settings.editing.join_drawn && !as_vector;
         let id = self.doc.edit(label, |d| {
             let t = thread_for_new(d, current);
             // Draw artwork: the outline of the shape, in the thread color.
@@ -1122,7 +1124,11 @@ impl AppState {
                 }
                 false => kind,
             };
-            d.add_object(t, kind)
+            let id = d.add_object(t, kind);
+            if join {
+                crate::actions::join_to_last(d, id);
+            }
+            id
         });
         self.current_thread = self.doc.design().object(id).map(|o| o.thread);
         self.selection.set(id);
@@ -1151,8 +1157,8 @@ impl AppState {
             return match key {
                 egui::Key::Delete | egui::Key::Backspace => self.delete_node(),
                 egui::Key::B => self.break_at_node(),
-                egui::Key::Escape if self.selected_node().is_some() => {
-                    self.reshape.node = None;
+                egui::Key::Escape if self.has_selected_nodes() => {
+                    self.select_nodes(Default::default());
                     true
                 }
                 egui::Key::Escape => {

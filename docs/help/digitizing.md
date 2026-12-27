@@ -142,6 +142,12 @@ With a lettering object, Reshape selects one letter: move, turn or scale
 it. With a stitch object (from a machine file), Reshape moves, adds and
 deletes single needle points.
 
+**More nodes at once.** Drag a box from a free place around the nodes to
+select them; with **Shift** or **Ctrl** the box and a click add nodes. Drag
+one of the selected nodes to move them all, or use the arrow keys.
+**Delete** removes them. Each is one undo step. This is also the way to
+move or delete a group of needle points of a stitch object.
+
 ## Stitch angles, holes and cuts
 
 These tools are in three panels of the ribbon:

@@ -13,7 +13,7 @@ use emb_model::{
     SatinGeometry, SatinParams, ThreadId, Underlay, UnderlayLayer,
 };
 
-pub const NAMES: [&str; 94] = [
+pub const NAMES: [&str; 97] = [
     "circle-fill",
     "satin-column",
     "s-curve",
@@ -88,6 +88,9 @@ pub const NAMES: [&str; 94] = [
     "content-clipart",
     "satin-lean-bands",
     "stitch-control",
+    "stitch-functions",
+    "objects-inside",
+    "branched-objects",
     "view-satin-angles",
     "view-fill-border",
     "view-underlay",
@@ -162,6 +165,9 @@ pub fn build(name: &str) -> Option<Design> {
         "content-clipart" => content_clipart(),
         "satin-lean-bands" => satin_lean_bands(),
         "stitch-control" => stitch_control(),
+        "stitch-functions" => stitch_functions(),
+        "objects-inside" => objects_inside(),
+        "branched-objects" => branched_objects(),
         "patterns" => patterns(),
         "effects" => effects(),
         "blends" => blends(),
@@ -3732,6 +3738,187 @@ fn satin_lean_bands() -> Design {
         );
         if let Some(o) = d.object_mut(id) {
             o.group = Some(g);
+        }
+    }
+    d
+}
+
+/// P26 Milestone 4: a fill with a star of the same thread and a dot of
+/// another one sewn inside it, and a line with a square in it.
+fn objects_inside() -> Design {
+    use emb_model::StitchPlace;
+    let mut d = Design::new("");
+    let blue = d.add_thread("Blue", Rgb(40, 90, 170));
+    let gold = d.add_thread("Gold", Rgb(230, 180, 40));
+    let square = |c: Point, r: f64| ObjectKind::Fill {
+        outer: Path::rect(emb_geom::BBox::new(c - p(r, r), c + p(r, r))),
+        holes: Vec::new(),
+        params: FillParams::default(),
+    };
+    let line = |pts: &[Point]| ObjectKind::Running {
+        path: pts[1..]
+            .iter()
+            .fold(Path::new().move_to(pts[0]), |path, q| path.line_to(*q)),
+        params: RunningParams::default(),
+    };
+    let ground = d.add_object(blue, square(p(0.0, 0.0), 20.0));
+    let part = d.add_object(blue, square(p(28.0, 0.0), 4.0));
+    let dot = d.add_object(gold, square(p(0.0, -26.0), 3.0));
+    d.insert_into(ground, StitchPlace::at(p(20.0, 0.0)), &[part]);
+    d.insert_into(ground, StitchPlace::at(p(0.0, -20.0)), &[dot]);
+    let long = d.add_object(blue, line(&[p(-30.0, 35.0), p(30.0, 35.0)]));
+    let small = d.add_object(
+        blue,
+        line(&[p(0.0, 38.0), p(4.0, 38.0), p(4.0, 42.0), p(0.0, 42.0), p(0.0, 38.0)]),
+    );
+    d.insert_into(long, StitchPlace::at(p(0.0, 35.0)), &[small]);
+    d
+}
+
+/// P26 Milestone 5: a flower of one color with a stem and leaves as columns,
+/// a pot and a center as fills, and veins as lines. Before the branching.
+pub fn flower_parts() -> Design {
+    let mut d = Design::new("");
+    let green = d.add_thread("Green", Rgb(40, 130, 60));
+    let round = |c: Point, r: f64| ObjectKind::Fill {
+        outer: Path::ellipse(c, r, r),
+        holes: Vec::new(),
+        params: FillParams::default(),
+    };
+    let column = |pts: &[Point], w: f64| ObjectKind::Satin {
+        geometry: SatinGeometry::from_centerline(
+            &pts[1..]
+                .iter()
+                .fold(Path::new().move_to(pts[0]), |path, q| path.line_to(*q)),
+            w,
+        ),
+        params: SatinParams::default(),
+    };
+    let line = |a: Point, b: Point| ObjectKind::Running {
+        path: Path::new().move_to(a).line_to(b),
+        params: RunningParams::default(),
+    };
+    // The pot, the stem, two branches, the flower with five petals.
+    let pot = ObjectKind::Fill {
+        outer: Path::polygon(&[p(-14.0, 30.0), p(14.0, 30.0), p(10.0, 50.0), p(-10.0, 50.0)]),
+        holes: Vec::new(),
+        params: FillParams::default(),
+    };
+    d.add_object(green, column(&[p(0.0, 30.0), p(0.0, -11.0)], 3.0));
+    d.add_object(green, pot);
+    d.add_object(green, column(&[p(1.5, 15.0), p(18.0, 5.0)], 2.5));
+    d.add_object(green, column(&[p(-1.5, 8.0), p(-18.0, -2.0)], 2.5));
+    d.add_object(green, round(p(0.0, -20.0), 9.0));
+    for k in 0..5 {
+        let a = (k as f64 * 60.0 - 210.0).to_radians();
+        let (s, c) = (emb_geom::math::sin(a), emb_geom::math::cos(a));
+        let at = |r: f64| p(c * r, -20.0 + s * r);
+        d.add_object(green, column(&[at(9.5), at(22.0)], 5.0));
+    }
+    d.add_object(green, round(p(24.0, 2.0), 6.5));
+    // Three veins that touch, on the leaf.
+    d.add_object(green, line(p(19.0, 4.0), p(29.0, 0.0)));
+    d.add_object(green, line(p(23.0, 2.4), p(24.0, -2.0)));
+    d.add_object(green, line(p(25.0, 1.6), p(27.0, 5.0)));
+    d
+}
+
+fn branched_objects() -> Design {
+    let mut d = flower_parts();
+    let ids: Vec<_> = d.objects().iter().map(|o| o.id).collect();
+    d.branch_objects(&ids, 1.0).expect("a branched object");
+    d
+}
+
+/// P26: machine functions at stitches, a row for each. The kit of P26
+/// (`tools/make-sewout-kit-p26.py`) takes the objects by their names.
+fn stitch_functions() -> Design {
+    use emb_model::{FunctionKind, StitchFunction, StitchPlace};
+    let mut d = Design::new("");
+    let blue = d.add_thread("Blue", Rgb(40, 90, 170));
+    let red = d.add_thread("Red", Rgb(200, 40, 40));
+    let line = |a: Point, b: Point| ObjectKind::Running {
+        path: Path::new().move_to(a).line_to(b),
+        params: RunningParams {
+            stitch_length_mm: 3.0,
+            ..RunningParams::default()
+        },
+    };
+    let square = |c: Point, w: f64, h: f64| ObjectKind::Fill {
+        outer: Path::rect(emb_geom::BBox::new(c - p(w / 2.0, h / 2.0), c + p(w / 2.0, h / 2.0))),
+        holes: Vec::new(),
+        params: FillParams::default(),
+    };
+    let stop = |note: &str| FunctionKind::Stop { note: note.into() };
+    let empty = |count| FunctionKind::EmptyStitches { count };
+    let jumps = |count| FunctionKind::EmptyJumps { count };
+    let column = ObjectKind::Satin {
+        geometry: SatinGeometry::from_centerline(&Path::new().move_to(p(-20.0, -15.0)).line_to(p(20.0, -15.0)), 5.0),
+        params: SatinParams::default(),
+    };
+    let corner = ObjectKind::Running {
+        path: Path::new()
+            .move_to(p(-9.0, 50.0))
+            .line_to(p(-9.0, 40.0))
+            .line_to(p(9.0, 40.0))
+            .line_to(p(9.0, 50.0)),
+        params: RunningParams::default(),
+    };
+    #[allow(clippy::type_complexity)]
+    let objects: Vec<(&str, ObjectKind, Vec<(Point, FunctionKind)>)> = vec![
+        (
+            "1 stop",
+            square(p(0.0, -35.0), 40.0, 12.0),
+            vec![(p(0.0, -35.0), stop("Look at the thread, then start again"))],
+        ),
+        (
+            "2 color",
+            column,
+            vec![(p(0.0, -15.0), FunctionKind::Color { thread: red })],
+        ),
+        (
+            "3 trim",
+            line(p(-20.0, 0.0), p(20.0, 0.0)),
+            vec![(p(0.0, 0.0), FunctionKind::Trim)],
+        ),
+        (
+            "4 empty stitches",
+            line(p(-20.0, 10.0), p(20.0, 10.0)),
+            vec![
+                (p(-10.0, 10.0), empty(1)),
+                (p(0.0, 10.0), empty(3)),
+                (p(10.0, 10.0), empty(6)),
+            ],
+        ),
+        (
+            "5 empty jumps",
+            line(p(-20.0, 20.0), p(20.0, 20.0)),
+            vec![
+                (p(-10.0, 20.0), jumps(1)),
+                (p(0.0, 20.0), jumps(2)),
+                (p(10.0, 20.0), jumps(5)),
+            ],
+        ),
+        (
+            "6 needle out",
+            line(p(-20.0, 30.0), p(20.0, 30.0)),
+            vec![
+                (p(-8.0, 30.0), FunctionKind::NeedleOut),
+                (p(8.0, 30.0), FunctionKind::NeedleIn),
+            ],
+        ),
+        ("7 start", square(p(-14.0, 50.0), 10.0, 10.0), Vec::new()),
+        ("7 path", corner, vec![(p(-9.0, 50.0), FunctionKind::NeedleOut)]),
+        ("7 end", square(p(14.0, 50.0), 10.0, 10.0), Vec::new()),
+    ];
+    for (name, kind, functions) in objects {
+        let id = d.add_object(blue, kind);
+        if let Some(o) = d.object_mut(id) {
+            o.name = Some(name.into());
+            o.stitch_functions = functions
+                .into_iter()
+                .map(|(at, kind)| StitchFunction::new(StitchPlace::at(at), kind))
+                .collect();
         }
     }
     d

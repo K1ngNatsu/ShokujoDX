@@ -2,7 +2,7 @@
 id: checking
 title: Comprobar un diseño
 group: production
-keywords: comprobar, inclinar, vista inclinada, girar, lupa, comparar, antes y después, se ve la tela, hilo alto, roturas del hilo, luces predefinidas, vista previa, reproductor de puntadas, reproducir, bordado, simular, cursor de puntada, desplazamiento, lista de puntadas, funciones, información del diseño, advertencias, mapa de densidad, capas, acumulación, aspecto de hilo, 3d, luz, penetraciones de aguja, saltos, cortes, producto, camiseta, maqueta, repeticiones, continuo, aprobación, tiempo de bordado, número de puntadas
+keywords: comprobar, inclinar, vista inclinada, girar, lupa, comparar, antes y después, se ve la tela, hilo alto, roturas del hilo, luces predefinidas, vista previa, reproductor de puntadas, reproducir, bordado, simular, cursor de puntada, desplazamiento, lista de puntadas, funciones, información del diseño, advertencias, mapa de densidad, capas, acumulación, aspecto de hilo, 3d, luz, penetraciones de aguja, saltos, cortes, producto, camiseta, maqueta, repeticiones, continuo, aprobación, tiempo de bordado, número de puntadas, número de puntadas, densidad de un archivo, puntadas cortas, eliminar puntadas
 ---
 # Comprobar un diseño
 
@@ -44,6 +44,17 @@ puntada, salto, corte, parada y cambio de color, con su lugar, su longitud
 y su color. Haga clic en una fila para mover allí el cursor de puntada.
 **Solo funciones** muestra solo los saltos, cortes, cambios de color y
 paradas.
+
+**Longitud** muestra solo las puntadas de un intervalo de longitudes, por
+ejemplo las de menos de 0,5 mm.
+
+Las puntadas de un objeto de puntadas (un archivo de máquina abierto como
+puntadas) se pueden cambiar en la lista. Haga clic en una fila para
+seleccionar su puntada, y use **Ctrl** o **Mayús** para más; **Seleccionar
+todo** selecciona todas las de la lista. **Eliminar** las quita en un solo
+paso, y **En el lienzo** abre con ellas la herramienta Remodelar. Para una
+sola puntada, escriba su lugar o su longitud. Los demás objetos hacen sus
+puntadas a partir de su forma: la lista solo las muestra.
 
 ## Información del diseño
 
@@ -199,6 +210,15 @@ demasiado cortos para el cortahilos y el desplazamiento que se ve no
 tienen reparación: la información del diseño muestra dónde están. En la
 línea de comandos, `emb-cli check` y `emb-cli fix` hacen lo mismo con un
 archivo.
+
+**Puntadas > Limpiar puntadas > Número de puntadas** da otra densidad a las
+puntadas de un archivo de máquina: escriba el número de puntadas que quiere
+o el cambio en porcentaje. Las filas de los rellenos y las puntadas de las
+columnas se acercan o se separan, en la misma área y con el mismo patrón.
+Las puntadas de recorrido, la base y los remates se quedan como están, así
+que no todos los números son posibles; la ventana muestra desde cuál hasta
+cuál. Funciona con los objetos de puntadas seleccionados, o con todos si no
+hay nada seleccionado.
 
 ## El producto
 

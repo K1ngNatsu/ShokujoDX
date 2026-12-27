@@ -12,10 +12,14 @@ This file has the notes of one area of the project. The machine file formats, th
 
 - Machine files go through `emb_formats::write_machine_with` with the machine profile (`AppState::machine_for_files` adds the user's trim settings) and the needle plan (`output::Catalogs::needle_plan`).
 - The needle plan of a file with stitches only (`emb-cli convert`, the library, a stitch file that is sent) comes from its own color blocks (`emb_model::needles::needles_of_file`, `NeedlePlan::of_blocks`), so a TBF or a U01 file has the needles of the file that was read. Each writer of a user file uses `emb_geom::file::write` (ADR 0250).
+- Empty jumps and needle out (ADR 0282): `emb_formats::design_notes` gives the lines for what a format does not keep of a design; each place that writes machine files shows them (`export::format_notes` in the app). A new format says in `EMPTY_JUMPS` if it keeps a jump with no move.
 
 ## Check and fix
 
 - Machine files (Milestone 5, ADR 0172): `emb_art::file_check` (`check`, `fix`; a new fault needs its `Fault` variant, its text in `info.rs` and, if it has a fix, its check box in `fix_stitches.rs`); stitch objects are a file through `emb_model::records_of_stitch_objects` and `objects_from_stitches`; `emb-cli check` and `fix`; `tools/check-writers.py` (pyembroidery 1.5.1, installed with the owner's permission; run it after a change of a writer).
+
+- Edit stitches (P26 Milestone 3, ADR 0283): Reshape selects many nodes (`reshape::ReshapeState::nodes`; `select_nodes`, `selected_nodes`), `emb_model::stitch_points::delete_points` removes needle points and keeps the trims, `emb-app/src/stitch_edit.rs` has the edit part of the Stitch List (`places`: the needle point of each record) and the Stitch Count window. The times with 20,000 stitches: `cargo test --release -p emb-app -- --ignored probe_edit_speed --nocapture`.
+- Stitch Count is `emb_art::stitch_count` (`Restitch`, `factor_for`): blocks of rows and passes of columns get a new number of rows; every other record stays to the bit. A block ends at a step of the edge (`TURN_MM`), else the rows between two rows of other lengths make long stitches.
 
 ## Parts of a stitch file
 

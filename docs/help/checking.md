@@ -2,7 +2,7 @@
 id: checking
 title: Checking a design
 group: production
-keywords: check, preview, stitch player, play, sew-out, simulate, stitch cursor, travel, stitch list, functions, design info, warnings, density map, layers, build up, thread look, 3d, light, light presets, tilt, tilt view, turn, magnifier, compare, before and after, show through, gaps, high thread, thread breaks, needle points, jumps, trims, product, t-shirt, mockup, repeats, continuous, approval, sew time, stitch count, travel that shows, fix stitches, machine file check
+keywords: check, preview, stitch player, play, sew-out, simulate, stitch cursor, travel, stitch list, functions, design info, warnings, density map, layers, build up, thread look, 3d, light, light presets, tilt, tilt view, turn, magnifier, compare, before and after, show through, gaps, high thread, thread breaks, needle points, jumps, trims, product, t-shirt, mockup, repeats, continuous, approval, sew time, stitch count, travel that shows, fix stitches, machine file check, density of a machine file, short stitches, delete stitches
 ---
 # Checking a design
 
@@ -43,6 +43,16 @@ selects it, **Edit > Split at Needle** cuts it there, and **Paste Special** can 
 trim, stop and color change, with its place, its length and its color.
 Click a row to move the stitch cursor there. **Functions only** shows
 only the jumps, trims, color changes and stops.
+
+**Length** shows only the stitches in a range of lengths, for example
+those shorter than 0.5 mm.
+
+The stitches of a stitch object (a machine file opened as stitches) can
+change in the list. Click a row to select its stitch, and use **Ctrl** or
+**Shift** for more; **Select All** selects all that the list shows.
+**Delete** removes them in one step, and **On Canvas** opens the Reshape
+tool with them. For one stitch, type its place or its length. The other
+objects make their stitches from their shape, so their rows only show.
 
 ## Design info
 
@@ -188,6 +198,14 @@ Fixes** makes the fixes that are on, as one undo step. The other needle points
 stay where they are. Pieces too short for the trimmer and travel that
 shows have no fix: Design info shows where they are. On the command
 line, `emb-cli check` and `emb-cli fix` do the same for a file.
+
+**Stitches > Clean Stitches > Stitch Count** gives the stitches of a
+machine file another density: type the number of stitches that you want, or
+the change in percent. The rows of fills and the stitches of columns get
+closer or farther apart, in the same area and with the same pattern. Runs,
+underlay and lock stitches stay, so not each number is possible; the window
+shows from which to which. It works on the selected stitch objects, or on
+all of them if nothing is selected.
 
 ## The product
 

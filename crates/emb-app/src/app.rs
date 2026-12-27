@@ -223,6 +223,14 @@ pub struct AppState {
     pub stitch_list_functions: bool,
     /// The stitch cursor that the Stitch list scrolled to last.
     pub stitch_list_shown: Option<usize>,
+    /// The objects that sew inside another one, for the rows of the Sequence.
+    pub seq_inside: std::collections::HashMap<ObjectId, ObjectId>,
+    /// The length filter and the selected stitches of the Stitch List.
+    pub stitch_edit: crate::stitch_edit::StitchEdit,
+    /// The Stitch Count window.
+    pub stitch_count: crate::stitch_edit::StitchCountWindow,
+    /// The Branching window is open.
+    pub branching: bool,
     /// Design information for a document state and hoop margin.
     pub info_cache: Option<(
         u64,
@@ -1076,6 +1084,10 @@ impl AppState {
             focus_stitch_list: false,
             stitch_list_functions: false,
             stitch_list_shown: None,
+            seq_inside: Default::default(),
+            stitch_edit: Default::default(),
+            stitch_count: Default::default(),
+            branching: false,
             info_cache: None,
             focus_info: false,
             scroll_to_warnings: false,
@@ -1728,7 +1740,7 @@ impl AppState {
         // Draw tools take Enter, Backspace and Esc first; Reshape also takes
         // Delete and B (Break at Node) while a node is selected.
         if self.tool != Tool::Select {
-            let node = self.tool == Tool::Reshape && self.selected_node().is_some();
+            let node = self.tool == Tool::Reshape && self.has_selected_nodes();
             let keys = ctx.input_mut(|i| {
                 [Key::Enter, Key::Backspace, Key::Escape, Key::Delete, Key::B].map(|k| {
                     let take = !matches!(k, Key::Delete | Key::B) || node;
@@ -1881,7 +1893,9 @@ impl AppState {
         if mirror_v && !self.selection.is_empty() {
             self.mirror_selection(false);
         }
-        if nudge != (0.0, 0.0) {
+        // The arrow keys move the selected nodes of the Reshape tool.
+        let nodes = nudge != (0.0, 0.0) && self.tool == Tool::Reshape && self.nudge_nodes(nudge.0, nudge.1);
+        if nudge != (0.0, 0.0) && !nodes {
             self.nudge_selection(nudge.0, nudge.1);
         }
 
@@ -2457,6 +2471,8 @@ impl EmbApp {
         crate::color_fills::window(&ctx, st);
         crate::column_bands::window(&ctx, st);
         crate::fix_stitches::window(&ctx, st);
+        crate::stitch_edit::window(&ctx, st);
+        crate::branching::window(&ctx, st);
         crate::quilting::window(&ctx, st);
         crate::cutwork::window(&ctx, st);
         crate::artwork::windows(&ctx, st);

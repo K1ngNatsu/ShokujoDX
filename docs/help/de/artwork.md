@@ -2,7 +2,7 @@
 id: artwork
 title: Vektorgrafik und Formen
 group: design
-keywords: position des rands, innen, außen, mittig, vektor, grafik, svg, pdf, ai, emf, wmf, importieren, grafik zeichnen, umwandeln, zu füllung, zu satin, zu umriss, zu vektor, umrisse erkennen, formen, verschmelzen, schnittmenge, ausschließen, kombinieren, vorne minus hinten, hinten minus vorne, abflachen, teilen, überlappungen entfernen, verknüpfung lösen, verknüpft, originale behalten, überlappung, randkontur, konturen, umrisse, rand hinzufügen, umrisse exportieren, schneideplotter
+keywords: position des rands, innen, außen, mittig, vektor, grafik, svg, pdf, ai, emf, wmf, importieren, grafik zeichnen, umwandeln, zu füllung, zu satin, zu umriss, zu vektor, umrisse erkennen, formen, verschmelzen, schnittmenge, ausschließen, kombinieren, vorne minus hinten, hinten minus vorne, abflachen, teilen, überlappungen entfernen, verknüpfung lösen, verknüpft, originale behalten, überlappung, randkontur, konturen, umrisse, rand hinzufügen, umrisse exportieren, schneideplotter, Mittellinie
 ---
 # Vektorgrafik und Formen
 
@@ -86,6 +86,8 @@ Andere Befehle des Bereichs:
 
 - **Zu Vektor**: Die ausgewählten Stickobjekte werden zu Vektorgrafik
   (ihre Umrisse, keine Stiche).
+- **Zu Mittellinie**: Jede Satinsäule und jede Linie, die als Säule stickt,
+  wird zu einer Steppstichlinie entlang ihrer Mitte.
 - **Objekte erkennen**: Stichobjekte aus einer Maschinendatei werden zu
   Steppstichobjekten, Satinsäulen und Füllungen mit den Einstellungen, die
   ihre Stiche zeigen (Abstand, Winkel, Stichlänge, Unterlage). Ein Fenster

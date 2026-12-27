@@ -10,6 +10,7 @@ use std::collections::{HashMap, HashSet};
 use emb_geom::region::{self, Region};
 use emb_geom::{BBox, Path, Point, Polyline, Transform, math};
 use emb_model::edit::scale_about;
+use emb_model::stitch_type::StitchType;
 use emb_model::{Design, DesignObject, ObjectId, ObjectKind, RunPass, SatinGeometry, ThreadId};
 use emb_stitch::travel::Shape;
 
@@ -266,6 +267,41 @@ fn object_crosses(o: &DesignObject, line: &[Point]) -> bool {
         pl.segments()
             .any(|(a, b)| line.windows(2).any(|w| segments_cross(w[0], w[1], a, b)))
     })
+}
+
+/// Closest Join of the new object `id`, the last one, with the object that
+/// sews before it: if both have the same thread, that one ends at the
+/// nearest point, and the new one starts there. An end that the user set
+/// stays, and so does a locked object.
+pub(crate) fn join_to_last(d: &mut Design, id: ObjectId) {
+    let inside = d.inserted();
+    let mut sewn = (d.objects().iter().rev()).filter(|o| o.kind.sews() && !inside.contains_key(&o.id));
+    let (Some(new), Some(last)) = (sewn.next().cloned(), sewn.next().cloned()) else {
+        return;
+    };
+    if new.id != id || last.last_thread() != new.first_thread() {
+        return;
+    }
+    let points = match last.end {
+        Some(end) => {
+            let at = Polyline {
+                points: vec![end],
+                closed: false,
+            };
+            closest_points(&[at], &polylines(&new))
+        }
+        None => closest_points(&polylines(&last), &polylines(&new)),
+    };
+    let Some((p, q)) = points else { return };
+    if last.end.is_none()
+        && !last.locked
+        && let Some(o) = d.object_mut(last.id)
+    {
+        o.end = Some(p);
+    }
+    if let Some(o) = d.object_mut(id) {
+        o.start = Some(q);
+    }
 }
 
 /// The point of `a` nearest to `b`, and the point of `b` nearest to it.
@@ -677,6 +713,15 @@ impl AppState {
             .filter_map(|id| design.object(id).cloned())
             .filter(|o| matches!(o.kind, ObjectKind::Running { .. }))
             .collect();
+        // The lines come together: not one that would change what lies on
+        // top (ADR 0285).
+        let place = design.together(&lines.iter().map(|o| o.id).collect::<Vec<_>>());
+        if lines.len() > 1 && place.ids.len() < 2 {
+            self.message = crate::branching::covered_text().into();
+            return;
+        }
+        let left = place.left.len();
+        let lines: Vec<DesignObject> = lines.into_iter().filter(|o| place.ids.contains(&o.id)).collect();
         let Some(first) = lines.first() else {
             self.message = tr("Select running lines first.").into();
             return;
@@ -709,9 +754,13 @@ impl AppState {
             for id in &others {
                 d.remove_object(*id);
             }
+            if !others.is_empty() {
+                d.move_object(first_id, place.at);
+            }
             lost
         });
         self.selection.set(first_id);
+        self.tell_not_joined(left);
         self.tell_lost_functions(lost);
     }
 
@@ -724,6 +773,9 @@ impl AppState {
         if ids.len() < 2 {
             ids = design.objects().iter().map(|o| o.id).collect();
         }
+        // (An object that sews inside another one joins that one.)
+        let inside = design.inserted();
+        ids.retain(|id| !inside.contains_key(id));
         let objs: Vec<DesignObject> = ids.iter().filter_map(|id| design.object(*id).cloned()).collect();
         let mut points: Vec<(ObjectId, ObjectId, Point, Point)> = Vec::new();
         for w in objs.windows(2) {
@@ -733,10 +785,15 @@ impl AppState {
         }
         self.doc.edit(tr("Closest Join"), |d| {
             for (a, b, p, q) in &points {
-                if let Some(o) = d.object_mut(*a) {
+                let free = |d: &Design, id| d.object(id).is_some_and(|o| !o.locked);
+                if free(d, *a)
+                    && let Some(o) = d.object_mut(*a)
+                {
                     o.end = Some(*p);
                 }
-                if let Some(o) = d.object_mut(*b) {
+                if free(d, *b)
+                    && let Some(o) = d.object_mut(*b)
+                {
                     o.start = Some(*q);
                 }
             }
@@ -790,7 +847,7 @@ impl AppState {
         self.selection.set_all(ids);
     }
 
-    /// Selects all objects of a stitch type ("Running", "Satin", "Fill").
+    /// Selects all objects of a kind ("Running", "Satin", "Fill").
     pub fn select_by_type(&mut self, type_name: &str) {
         let ids: Vec<ObjectId> = self
             .doc
@@ -801,6 +858,29 @@ impl AppState {
             .map(|o| o.id)
             .collect();
         self.selection.set_all(ids);
+    }
+
+    /// Selects all objects of one stitch type (P26 Milestone 6).
+    pub fn select_stitch_type(&mut self, t: StitchType) {
+        let objects = self.doc.design().objects();
+        let ids: Vec<ObjectId> = (objects.iter())
+            .filter(|o| StitchType::of(&o.kind) == t && !o.locked && self.view_filter.shows(o))
+            .map(|o| o.id)
+            .collect();
+        self.message = crate::i18n::fill("{} selected", &[&(ids.len())]);
+        self.selection.set_all(ids);
+    }
+
+    /// How many objects of each stitch type the design has, without locked
+    /// and hidden ones.
+    pub fn stitch_type_counts(&self) -> HashMap<StitchType, usize> {
+        let mut n = HashMap::new();
+        for o in self.doc.design().objects() {
+            if !o.locked && self.view_filter.shows(o) {
+                *n.entry(StitchType::of(&o.kind)).or_default() += 1;
+            }
+        }
+        n
     }
 
     /// Selects the next (or the previous) object in sew order.
@@ -1467,6 +1547,113 @@ mod tests {
     }
 
     #[test]
+    fn select_by_stitch_type_and_center_lines() {
+        use emb_model::stitch_type::TypeGroup;
+        use emb_model::{ColumnPattern, LineBorder, SatinGeometry, SatinParams};
+        let mut h = Harness::empty();
+        let curve = Path::new()
+            .move_to(p(0.0, 0.0))
+            .cubic_to(p(10.0, -10.0), p(20.0, 10.0), p(30.0, 0.0));
+        let column = |pattern| ObjectKind::Satin {
+            geometry: SatinGeometry::from_centerline(&curve, 4.0),
+            params: SatinParams {
+                pattern,
+                ..Default::default()
+            },
+        };
+        let satin = add(&mut h, column(ColumnPattern::Satin));
+        let zigzag = add(&mut h, column(ColumnPattern::Zigzag));
+        let locked = add(&mut h, column(ColumnPattern::Zigzag));
+        h.st.doc.edit("t", |d| d.object_mut(locked).unwrap().locked = true);
+        let border = add(
+            &mut h,
+            ObjectKind::Running {
+                path: curve.clone(),
+                params: RunningParams {
+                    border: Some(LineBorder::new(3.0, ColumnPattern::Satin)),
+                    ..Default::default()
+                },
+            },
+        );
+        let ring = Path::ellipse(p(50.0, 50.0), 10.0, 10.0);
+        let ring = add(
+            &mut h,
+            ObjectKind::Satin {
+                geometry: SatinGeometry::from_closed_centerline(&ring, 3.0, 1.5).unwrap(),
+                params: Default::default(),
+            },
+        );
+        let of = |group, name| StitchType { group, name };
+        h.st.select_stitch_type(of(TypeGroup::Column, "Zigzag"));
+        assert_eq!(h.st.selection.ids(), &[zigzag], "not the locked one");
+        assert_eq!(h.st.stitch_type_counts()[&of(TypeGroup::Column, "Zigzag")], 1);
+        h.st.select_stitch_type(of(TypeGroup::Border, "Satin"));
+        assert_eq!(h.st.selection.ids(), &[border]);
+        // Lines along the middle: one undo step.
+        h.st.selection.set_all([satin, border, ring]);
+        let steps = h.st.doc.undo_len();
+        h.st.convert_to_center_lines();
+        assert_eq!(h.st.doc.undo_len(), steps + 1);
+        let made = h.st.selected();
+        assert_eq!(made.len(), 3, "{}", h.st.message);
+        let true_line = curve.flatten(0.01);
+        let lines = |id: ObjectId| {
+            let o = h.st.doc.design().object(id).unwrap();
+            let ObjectKind::Running { path, params } = &o.kind else {
+                panic!("{:?}", o.kind)
+            };
+            assert!(params.border.is_none());
+            path.clone()
+        };
+        for q in lines(made[0]).flatten(0.1).iter().flat_map(|l| &l.points) {
+            let d = true_line[0].segments().map(|(a, b)| q.distance_to_segment(a, b));
+            assert!(d.fold(f64::INFINITY, f64::min) < 0.15);
+        }
+        assert_eq!(lines(made[1]), curve);
+        let round = lines(made[2]);
+        assert!(round.is_closed());
+        for q in &round.flatten(0.1)[0].points {
+            assert!((q.distance(p(50.0, 50.0)) - 10.0).abs() < 0.15, "{q:?}");
+        }
+        // Nothing to convert.
+        h.st.convert_to_center_lines();
+        assert!(h.st.message.contains("column"));
+    }
+
+    #[test]
+    fn new_objects_join_while_drawing() {
+        let mut h = Harness::empty();
+        let line = |x: f64| ObjectKind::Running {
+            path: Path::new()
+                .move_to(Point::new(x, 0.0))
+                .line_to(Point::new(x + 10.0, 5.0)),
+            params: Default::default(),
+        };
+        h.st.add_drawn(line(0.0));
+        h.st.add_drawn(line(15.0));
+        let o = |h: &Harness, i: usize| h.st.doc.design().objects()[i].clone();
+        assert_eq!((o(&h, 0).end, o(&h, 1).start), (None, None), "off at first");
+        h.st.settings.editing.join_drawn = true;
+        let steps = h.st.doc.undo_len();
+        h.st.add_drawn(line(30.0));
+        assert_eq!(o(&h, 1).end, Some(Point::new(25.0, 5.0)));
+        assert!(o(&h, 2).start.unwrap().distance(Point::new(30.0, 0.0)) < 1e-9);
+        assert_eq!(h.st.doc.undo_len(), steps + 1);
+        // An end that the user set stays.
+        let own = Point::new(30.0, 0.0);
+        let id = o(&h, 2).id;
+        h.st.doc.edit("test", |d| d.object_mut(id).unwrap().end = Some(own));
+        h.st.add_drawn(line(45.0));
+        assert_eq!(o(&h, 2).end, Some(own));
+        assert!(o(&h, 3).start.is_some());
+        // Another thread: a color change comes between them.
+        let t = h.st.doc.edit("test", |d| d.add_thread("x", emb_model::Rgb(1, 2, 3)));
+        h.st.current_thread = Some(t);
+        h.st.add_drawn(line(60.0));
+        assert_eq!((o(&h, 3).end, o(&h, 4).start), (None, None));
+    }
+
+    #[test]
     fn closest_join_sets_points() {
         let mut h = Harness::empty();
         let a = add(&mut h, square_fill(0.0, 0.0, 10.0));
@@ -1477,6 +1664,59 @@ mod tests {
         let (ea, sb) = (d.object(a).unwrap().end.unwrap(), d.object(b).unwrap().start.unwrap());
         assert!((ea.x - 10.0).abs() < 1e-9 && (sb.x - 15.0).abs() < 1e-9);
         assert!((ea.distance(sb) - 5.0).abs() < 1e-9);
+        // An object inside another one keeps its start and end, and the
+        // objects before and after its host join each other.
+        let guest = add(&mut h, square_fill(4.0, 4.0, 2.0));
+        h.st.doc.edit("t", |d| {
+            d.insert_into(a, emb_model::StitchPlace::at(p(4.0, 4.0)), &[guest]);
+            d.object_mut(b).unwrap().start = None;
+        });
+        h.st.selection.set_all([]);
+        h.st.closest_join();
+        let d = h.st.doc.design();
+        let o = d.object(guest).unwrap();
+        assert_eq!((o.start, o.end), (None, None));
+        assert!((d.object(b).unwrap().start.unwrap().x - 15.0).abs() < 1e-9);
+        // A locked object keeps its start and end.
+        h.st.doc.edit("t", |d| {
+            let o = d.object_mut(b).unwrap();
+            (o.start, o.locked) = (None, true);
+        });
+        h.st.closest_join();
+        assert_eq!(h.st.doc.design().object(b).unwrap().start, None);
+    }
+
+    /// The thread at the end of an object, not the last one in its list: a
+    /// line that is red, blue and red again joins a red one.
+    #[test]
+    fn a_new_object_joins_the_last_color() {
+        let line = |x: f64| ObjectKind::Running {
+            path: Path::new().move_to(p(x, 0.0)).line_to(p(x + 30.0, 0.0)),
+            params: Default::default(),
+        };
+        for (back, joins) in [(true, true), (false, false)] {
+            let mut h = Harness::empty();
+            let a = add(&mut h, line(0.0));
+            h.st.doc.edit("t", |d| {
+                let red = d.object(a).unwrap().thread;
+                let blue = d.add_thread("Blue", emb_model::Rgb(0, 0, 200));
+                let at = |x: f64, thread| {
+                    let place = emb_model::StitchPlace {
+                        along: x / 30.0,
+                        ..emb_model::StitchPlace::at(p(x, 0.0))
+                    };
+                    emb_model::StitchFunction::new(place, emb_model::FunctionKind::Color { thread })
+                };
+                let o = d.object_mut(a).unwrap();
+                o.stitch_functions.push(at(10.0, blue));
+                if back {
+                    o.stitch_functions.push(at(20.0, red));
+                }
+                let b = d.add_object(red, line(35.0));
+                join_to_last(d, b);
+                assert_eq!(d.object(b).unwrap().start.is_some(), joins);
+            });
+        }
     }
 
     #[test]

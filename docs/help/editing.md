@@ -2,7 +2,7 @@
 id: editing
 title: Changing objects
 group: design
-keywords: edit, copy, cut, paste, paste special, paste after, duplicate, delete, clipart, select, by color, by type, split, join, break apart, knife, split at needle, hole, remove holes, fill holes, corner radius, hole from outline, frame, simplify, nodes, smart fill, trim segment, envelope, slant, skew, copy properties, repeat, break at node, smart drawing, close gaps, gaps, overshoot, clean up, zig-zag, loops, spikes, svg, continue line, redwork, branching, close shape, reverse, swap sides, machine functions, stop, trim, tie-in, tie-off, lock stitch, stop at a stitch, stop in the middle, color change inside an object, note for the operator
+keywords: edit, copy, cut, paste, paste special, paste after, duplicate, delete, clipart, select, by color, by type, split, join, break apart, knife, split at needle, hole, remove holes, fill holes, corner radius, hole from outline, frame, simplify, nodes, smart fill, trim segment, envelope, slant, skew, copy properties, repeat, break at node, smart drawing, close gaps, gaps, overshoot, clean up, zig-zag, loops, spikes, svg, continue line, redwork, branching, close shape, reverse, swap sides, machine functions, stop, trim, tie-in, tie-off, lock stitch, stop at a stitch, stop in the middle, color change inside an object, note for the operator, object inside an object, insert an object, sew here, overlap, no trims, stitch type
 ---
 # Changing objects
 
@@ -39,7 +39,9 @@ See [The design library and clipart](library).
 - **Select All** (Ctrl+A), **Next** (Tab) and **Previous** (Shift+Tab).
 - **At Stitch Cursor** selects the object that the stitch cursor is in.
 - **By Color** selects all objects of one thread. **By Type** selects all
-  running lines, all satin columns or all fills.
+  running lines, all satin columns or all fills, or the objects of one
+  stitch type: each type of line, column and fill has its entry, with the
+  number of objects in the design.
 
 ## Split and join
 
@@ -111,7 +113,13 @@ See [The design library and clipart](library).
 - **Redwork**: join the lines into one object. Each line sews two times,
   and the object ends where it starts. Good for outlines with no trims.
 - **Branching**: join the lines into one object, sewn with the fewest
-  lines sewn two times.
+  lines sewn two times. With satin columns or fills in the selection, a
+  window asks for the **Overlap**, and all of them sew as one with no trims:
+  each one starts and ends where it joins another one. They become a group,
+  and you can still change each one. A column that joins with its middle
+  becomes two columns that meet there. Objects more than 8 mm apart keep
+  their trim. An object does not join when an object that is not selected
+  would then go under it or on top, and the program tells you. After a change of the shapes, use Branching again.
 - **Close Shape** closes open lines, vectors and stone runs with a
   straight line. **Close with Curve** closes them with a curve that
   continues the ends.
@@ -177,6 +185,18 @@ stitch, then click in the panel **Stitches > At the Stitch Cursor**:
   place.
 - **Change Color Here**: the object goes on with another thread, up to its
   end or to its next color change. The next object has its own thread again.
+- **Empty Stitches**: the needle goes more times in the same hole, for
+  example to hold the thread. Object Properties has the number.
+- **Empty Jumps**: jumps with no move. They are a command for some industrial
+  machines; many machines trim at a row of them, often at 3.
+- **Needle Out** and **Needle In**: between them the frame moves along the
+  object with no stitches. With **Needle Out** on the first stitch and no
+  **Needle In**, the full object is a path for the frame, and the machine
+  trims before it. In the middle of an object the thread gets lock stitches
+  where the needle goes out and in, but no trim: add **Trim Here** for that.
+- **Sew Objects Here**: the selected objects sew inside the object at the
+  stitch cursor, and then that object goes on. Set the cursor first, then
+  select the objects.
 - **Remove Functions Here** takes them away.
 
 Object Properties > **Machine Functions** lists the functions of the
@@ -187,6 +207,14 @@ stitch that is nearest to that place. When you cut an object in parts, each
 part keeps its own functions. When you join objects, the color changes in
 them go, and the program tells you.
 
-A design with a stop or a color change at a stitch does not open in a
-version of the program that does not know them, as it would sew without the
-stop or in the wrong color.
+A design with a stop, a color change or **Needle Out** at a stitch does not
+open in a version of the program that does not know them, as it would sew
+without the stop, in the wrong color, or on the path of the frame.
+
+**An object inside another object.** With the same thread, travel stitches
+go to the object and back up to 12 mm, so there is no extra trim. When the
+way is longer, the machine trims there and back; **Trim after: Travel
+stitches** sews such a way too. The object comes right after the other one in
+the Sequence, which shows inside which object it sews. **On Its Own** in
+Object Properties takes it out again. A version of the program that does not
+know this sews the object after the other one.

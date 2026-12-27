@@ -4,6 +4,10 @@
 # language. Use lower case.
 
 [en]
+"ToCenterLine" = "middle spine satin to run single line"
+"Branching" = "branch join no trims columns fills"
+"AtStitch(Object)" = "insert object inside middle nest"
+"Toggle(JoinDrawn)" = "closest join automatic draw"
 "ThreadCharts" = "own palette colors custom brand edit export csv gpl"
 "CompareMachines" = "run time production fastest heads capacity"
 "OutputNow" = "repeat output again quick same folder profile"
@@ -124,12 +128,17 @@
 "Scripts" = "macro automation code"
 "Options" = "preferences settings setup language units inches mm autosave backup mouse"
 "FixStitches" = "repair short stitches clean dst"
+"StitchCount" = "density target number fewer more stitches resize dst"
 "RecognizeObjects" = "stitches to objects convert dst edit"
 "QuickerToSew" = "reduce stitch count time faster"
 "Func(TrimAlways)" = "cut thread jump"
 "AtStitch(Stop)" = "pause stop note middle object"
 "AtStitch(Trim)" = "cut thread middle object"
 "AtStitch(Color)" = "thread change middle object needle"
+"AtStitch(EmptyStitches)" = "same hole repeat lock knot"
+"AtStitch(EmptyJumps)" = "zero jump command trim code"
+"AtStitch(NeedleOut)" = "penetrations off frame move no stitches"
+"AtStitch(NeedleIn)" = "penetrations on"
 "Func(Stop)" = "pause hold"
 "Func(TieIn)" = "lock knot start"
 "Func(TieOff)" = "lock knot end"
@@ -142,6 +151,11 @@
 "HelpContents" = "manual guide how to"
 
 [de]
+"ToCenterLine" = "mitte satin zu steppstich"
+"Branching" = "verzweigen ohne schnitt säulen füllungen"
+"AtStitch(Object)" = "einfügen objekt mitte darin"
+"Toggle(JoinDrawn)" = "nächste verbindung automatisch"
+"StitchCount" = "dichte anzahl weniger mehr stiche größe dst"
 "ThreadCharts" = "eigene palette farben marke csv"
 "CompareMachines" = "laufzeit produktion schnellste köpfe"
 "OutputNow" = "wiederholen noch einmal schnell profil"
@@ -189,6 +203,11 @@
 "MyMachines" = "stickmaschine hinzufügen"
 
 [es]
+"ToCenterLine" = "centro satén a línea"
+"Branching" = "ramificar sin cortes columnas rellenos"
+"AtStitch(Object)" = "insertar objeto dentro medio"
+"Toggle(JoinDrawn)" = "unión automática dibujar"
+"StitchCount" = "densidad cantidad menos más puntadas tamaño dst"
 "ThreadCharts" = "paleta propia colores marca csv"
 "CompareMachines" = "tiempo producción rápida cabezales"
 "OutputNow" = "repetir otra vez rápido perfil"
@@ -236,6 +255,11 @@
 "MyMachines" = "bordadora añadir"
 
 [ja]
+"ToCenterLine" = "中央 サテン ランニング"
+"Branching" = "枝分かれ 糸切りなし"
+"AtStitch(Object)" = "挿入 オブジェクト 途中 中"
+"Toggle(JoinDrawn)" = "最短接続 自動 描画"
+"StitchCount" = "密度 針数 減らす 増やす サイズ dst"
 "ThreadCharts" = "自分のパレット 色 ブランド csv"
 "CompareMachines" = "作業時間 生産 速い ヘッド"
 "OutputNow" = "くり返し もう一度 プロファイル"

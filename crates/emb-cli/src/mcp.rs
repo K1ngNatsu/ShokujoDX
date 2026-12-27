@@ -838,7 +838,7 @@ static TOOLS: [Tool; 29] = [
     Tool {
         name: "set_functions",
         title: "Functions at stitches",
-        about: "Sets all the machine functions at stitches of one object (an empty list takes them away). Each one is {\"at\": [x, y], \"kind\": \"stop\", \"note\": \"Put on the foam\"}, {\"at\": [x, y], \"kind\": \"trim\"} or {\"at\": [x, y], \"kind\": \"color\", \"color\": \"#rrggbb\"}. It sews at the stitch of the object that is nearest to the point, also after a change of the object; with \"under\": true at a stitch of its underlay. After a color, the object goes on with that thread to its end. list_objects shows them as functions_at_stitches.",
+        about: "Sets all the machine functions at stitches of one object (an empty list takes them away). Each one is {\"at\": [x, y], \"kind\": \"stop\", \"note\": \"Put on the foam\"}, {\"at\": [x, y], \"kind\": \"trim\"} or {\"at\": [x, y], \"kind\": \"color\", \"color\": \"#rrggbb\"}; also the kinds empty_stitches and empty_jumps with \"count\" (1 to 50), and needle_out and needle_in (between them the frame moves along the object with no stitches), and object with \"id\": another object that sews at that point, inside this one. It sews at the stitch of the object that is nearest to the point, also after a change of the object; with \"under\": true at a stitch of its underlay. After a color, the object goes on with that thread to its end. list_objects shows them as functions_at_stitches.",
         params: &[
             p("id", Kind::Number, true, "The object."),
             p("functions", Kind::Objects, true, "The functions."),
@@ -1428,13 +1428,20 @@ fn lettering_from_shapes(s: &mut Session, a: &Args) -> Result<Out, String> {
     if kinds.iter().all(Vec::is_empty) {
         return Err("no letters were found in the shapes".into());
     }
+    let colors = s.design().color_functions();
     let new = s.change("Lettering from shapes", |d| shape_objects::place(d, &parts, kinds))?;
     let d = s.design();
-    out(json!({
+    let lost = colors.saturating_sub(d.color_functions());
+    let mut v = json!({
         "made": new.iter().map(|id| id.0).collect::<Vec<_>>(),
         "letters": new.iter().filter_map(|id| d.object(*id)).filter_map(|o| shape_objects::kept_shapes(&o.kind)).map(|k| k.letters.len()).sum::<usize>(),
         "objects": new.iter().map(|id| object_value(d, *id)).collect::<Vec<_>>(),
-    }))
+    });
+    if lost > 0 {
+        // Color changes at stitches of the shapes.
+        v["lost_color_changes"] = json!(lost);
+    }
+    out(v)
 }
 
 fn make_letters_again(s: &mut Session, a: &Args) -> Result<Out, String> {
@@ -1837,9 +1844,11 @@ fn export(s: &mut Session, a: &Args) -> Result<Out, String> {
     if !files.contains(&proj.display().to_string()) {
         files.insert(0, proj.display().to_string());
     }
+    let exts: std::collections::BTreeSet<&str> = files.iter().filter_map(|f| Some(f.rsplit_once('.')?.1)).collect();
     let warnings: Vec<String> = crate::hooping_files(s.design(), None)?
         .into_iter()
         .flat_map(|h| h.warnings)
+        .chain(exts.into_iter().flat_map(|e| emb_formats::design_notes(e, s.design())))
         .collect();
     s.doc.mark_saved();
     s.note_file(&proj);
@@ -2231,6 +2240,8 @@ fn hoop_of(d: &Design) -> Option<emb_model::HoopPreset> {
 /// first such stitch of each (design coordinates).
 fn outside_hoop(d: &Design, h: &emb_model::HoopPreset, p: &emb_stitch::StitchPlan) -> Vec<(ObjectId, Point)> {
     let back = d.from_hoop_transform();
+    // (An object with another one inside it has two spans or more.)
+    let mut seen = std::collections::HashSet::new();
     p.spans
         .iter()
         .filter_map(|span| {
@@ -2240,6 +2251,7 @@ fn outside_hoop(d: &Design, h: &emb_model::HoopPreset, p: &emb_stitch::StitchPla
                 .find(|r| !h.contains(r.pos, 0.0))
                 .map(|r| (span.object, back.apply(r.pos)))
         })
+        .filter(|(id, _)| seen.insert(*id))
         .collect()
 }
 

@@ -1651,7 +1651,7 @@ pub fn moving_objects(st: &AppState) -> Vec<ObjectId> {
         Some(DragOp::Move { originals, .. } | DragOp::Scale { originals, .. } | DragOp::Rotate { originals, .. }) => {
             originals.iter().map(|o| o.id).collect()
         }
-        Some(DragOp::ReshapeNode { id, .. }) => vec![*id],
+        Some(DragOp::ReshapeNode { id, .. } | DragOp::ReshapeNodes { id, .. }) => vec![*id],
         _ => Vec::new(),
     }
 }
@@ -1916,28 +1916,41 @@ fn changed_areas(old: &StitchPlan, old_back: &Transform, new: &StitchPlan, back:
         let far = 1.0e6;
         return vec![BBox::new(Point::new(-far, -far), Point::new(far, far))];
     }
-    let spans: HashMap<ObjectId, Range<usize>> = old.spans.iter().map(|s| (s.object, s.records.clone())).collect();
+    // (An object with another one in it has more than one span: they are
+    // compared one by one.)
+    let mut spans: HashMap<(ObjectId, usize), Range<usize>> = HashMap::new();
+    let mut parts: HashMap<ObjectId, usize> = HashMap::new();
+    let part = |id: ObjectId, parts: &mut HashMap<ObjectId, usize>| {
+        let n = parts.entry(id).or_insert(0);
+        *n += 1;
+        (id, *n)
+    };
+    for s in &old.spans {
+        spans.insert(part(s.object, &mut parts), s.records.clone());
+    }
+    parts.clear();
     let area = |plan: &StitchPlan, r: Range<usize>, t: &Transform| {
         BBox::from_points(plan.stitches.records[r].iter().map(|x| t.apply(x.pos))).map(|b| b.expand(1.0))
     };
     let mut out = Vec::new();
     let mut seen = HashSet::new();
     for s in &new.spans {
-        seen.insert(s.object);
+        let key = part(s.object, &mut parts);
+        seen.insert(key);
         let records = &new.stitches.records[s.records.clone()];
         let same = spans
-            .get(&s.object)
+            .get(&key)
             .is_some_and(|r| old.stitches.records[r.clone()] == *records);
         if !same {
             out.extend(area(new, s.records.clone(), back));
-            if let Some(r) = spans.get(&s.object) {
+            if let Some(r) = spans.get(&key) {
                 out.extend(area(old, r.clone(), old_back));
             }
         }
     }
-    for s in &old.spans {
-        if !seen.contains(&s.object) {
-            out.extend(area(old, s.records.clone(), old_back));
+    for (key, r) in &spans {
+        if !seen.contains(key) {
+            out.extend(area(old, r.clone(), old_back));
         }
     }
     out

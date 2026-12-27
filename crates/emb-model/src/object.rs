@@ -377,6 +377,57 @@ impl SatinGeometry {
         })
     }
 
+    /// The middle line of the column (empty if a rail has no length).
+    pub fn middle(&self) -> Vec<Point> {
+        let pairs = self.pairs(0.5).unwrap_or_default();
+        pairs.into_iter().map(|(p, q)| p.midpoint(q)).collect()
+    }
+
+    /// The two parts of the column, cut across it where its middle line is
+    /// nearest to `at`. `None` at an end, and for a ring.
+    pub fn split_at(&self, at: Point) -> Option<[SatinGeometry; 2]> {
+        let (pairs, k) = self.pair_at(at).filter(|_| !self.is_ring())?;
+        Some([Self::from_pairs(&pairs[..=k]), Self::from_pairs(&pairs[k..])])
+    }
+
+    /// The ring column with its start and end where its middle line is
+    /// nearest to `at`. `None` if it is there already, and for a column that
+    /// is no ring.
+    pub fn seam_at(&self, at: Point) -> Option<SatinGeometry> {
+        let (pairs, k) = self.pair_at(at).filter(|_| self.is_ring())?;
+        let mut from = pairs[k..].to_vec();
+        from.extend_from_slice(&pairs[1..=k]);
+        Some(Self::from_pairs(&from))
+    }
+
+    /// The column goes round and ends where it starts.
+    pub fn is_ring(&self) -> bool {
+        let Some(pairs) = self.pairs(0.5) else { return false };
+        let (Some(first), Some(last)) = (pairs.first(), pairs.last()) else {
+            return false;
+        };
+        pairs.len() > 4 && first.0.distance(last.0) < 0.05 && first.1.distance(last.1) < 0.05
+    }
+
+    /// The pairs of the column, and the one whose middle is nearest to `at`
+    /// if it is not at an end.
+    #[allow(clippy::type_complexity)]
+    fn pair_at(&self, at: Point) -> Option<(Vec<(Point, Point)>, usize)> {
+        let pairs = self.pairs(0.5)?;
+        let d = |i: &usize| pairs[*i].0.midpoint(pairs[*i].1).distance(at);
+        let k = (0..pairs.len()).min_by(|a, b| d(a).total_cmp(&d(b)))?;
+        (k >= 2 && k + 3 <= pairs.len()).then_some((pairs, k))
+    }
+
+    fn from_pairs(pairs: &[(Point, Point)]) -> SatinGeometry {
+        let (a, b): (Vec<Point>, Vec<Point>) = pairs.iter().copied().unzip();
+        SatinGeometry {
+            rungs: (0..a.len()).step_by(4).skip(1).map(|i| (a[i], b[i])).collect(),
+            rail_a: polyline_path(&a),
+            rail_b: polyline_path(&b),
+        }
+    }
+
     /// Pairs of points across the column about `step` apart: at each rung,
     /// and between two rungs at the same part of the length of each rail.
     fn pairs(&self, step: f64) -> Option<Vec<(Point, Point)>> {

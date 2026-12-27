@@ -23,10 +23,11 @@
 //!   converts as a vector does, so a fill with one hole becomes a ring
 //!   column.
 
+use emb_geom::path::simplify;
 use emb_geom::{Path, Point, region, spine};
 use serde::{Deserialize, Serialize};
 
-use crate::{ColumnPattern, CurrentProperties, FillPattern, ObjectKind, Rgb, SatinGeometry};
+use crate::{ColumnPattern, CurrentProperties, FillPattern, ObjectKind, Rgb, RunningParams, SatinGeometry};
 
 /// The stroke width of a new vector, in mm.
 pub const DEFAULT_STROKE_MM: f64 = 0.35;
@@ -206,6 +207,38 @@ pub fn rebuild(kind: &ObjectKind, to: ConvertTo, current: &CurrentProperties) ->
     let made = from_vector(&path, to, current, 0.0);
     let column = made.iter().any(|k| matches!(k, ObjectKind::Satin { .. }));
     (!made.is_empty() && (column || to != ConvertTo::Satin)).then_some(made)
+}
+
+/// The line along the middle of a satin column, and the line of a line that
+/// sews as a column, as a running line with the settings `line` (P26
+/// Milestone 6, ADR 0286). `None` for other objects and for a column with no
+/// length.
+pub fn center_line(kind: &ObjectKind, line: &RunningParams) -> Option<ObjectKind> {
+    let path = match kind {
+        ObjectKind::Satin { geometry, params } => {
+            let band = params.active_band().and_then(|b| geometry.band(&b));
+            let geometry = band.as_ref().unwrap_or(geometry);
+            let mut points = simplify(&geometry.middle(), FLATTEN_TOL_MM);
+            let ring = geometry.is_ring();
+            if ring {
+                points.pop();
+            }
+            if points.len() < if ring { 3 } else { 2 } {
+                return None;
+            }
+            match ring {
+                true => Path::polygon(&points),
+                false => (points[1..].iter()).fold(Path::new().move_to(points[0]), |p, q| p.line_to(*q)),
+            }
+        }
+        ObjectKind::Running { path, params } if params.border.is_some() => path.clone(),
+        _ => return None,
+    };
+    let params = RunningParams {
+        border: None,
+        ..line.clone()
+    };
+    Some(ObjectKind::Running { path, params })
 }
 
 /// The satin object for one closed shape and its holes (see the module

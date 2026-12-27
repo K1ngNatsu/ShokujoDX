@@ -396,7 +396,7 @@ pub(super) const ARTWORK: &[Panel] = &[
                 Cmd::ToVector,
             ]),
             Small(&[Cmd::RecognizeObjects, Cmd::RecognizeOutlines, Cmd::VectorToSketch]),
-            Small(&[Cmd::LetteringFromShapes]),
+            Small(&[Cmd::LetteringFromShapes, Cmd::ToCenterLine]),
         ],
     },
     Panel {
@@ -484,13 +484,22 @@ pub(super) const STITCHES: &[Panel] = &[
                 Cmd::AtStitch(AtStitch::Trim),
                 Cmd::AtStitch(AtStitch::Color),
             ]),
-            Small(&[Cmd::AtStitch(AtStitch::Clear)]),
+            Small(&[
+                Cmd::AtStitch(AtStitch::EmptyStitches),
+                Cmd::AtStitch(AtStitch::EmptyJumps),
+                Cmd::AtStitch(AtStitch::Clear),
+            ]),
+            Small(&[
+                Cmd::AtStitch(AtStitch::NeedleOut),
+                Cmd::AtStitch(AtStitch::NeedleIn),
+                Cmd::AtStitch(AtStitch::Object),
+            ]),
         ],
     },
     Panel {
         title: "Clean Stitches",
         main: false,
-        items: &[Large(Cmd::FixStitches)],
+        items: &[Large(Cmd::FixStitches), Large(Cmd::StitchCount)],
     },
 ];
 
@@ -623,7 +632,7 @@ pub(super) const ARRANGE: &[Panel] = &[
             Small(&[Cmd::ToEnd, Cmd::BackColor, Cmd::ForwardColor]),
             Small(&[Cmd::ClickOrder, Cmd::OptimizeColors, Cmd::GroupByColor]),
             Small(&[Cmd::OptimizeOrder, Cmd::CapOrder, Cmd::ClosestJoin]),
-            Small(&[Cmd::QuickerToSew]),
+            Small(&[Cmd::QuickerToSew, f(Flag::JoinDrawn)]),
         ],
     },
 ];

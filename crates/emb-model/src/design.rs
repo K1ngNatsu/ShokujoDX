@@ -487,7 +487,7 @@ impl Design {
         let (own, kinds): (Vec<ThreadId>, Vec<ObjectKind>) = parts.into_iter().unzip();
         let refs: Vec<&ObjectKind> = kinds.iter().collect();
         let shares = crate::function::share_functions_of(&old.stitch_functions, &own, &refs);
-        kinds
+        let new: Vec<ObjectId> = kinds
             .into_iter()
             .zip(shares)
             .enumerate()
@@ -501,7 +501,10 @@ impl Design {
                 }
                 new
             })
-            .collect()
+            .collect();
+        // An object that sews inside another one: its parts do too.
+        self.replace_inserted(&[id], &new);
+        new
     }
 
     /// Returns the object for a change, and gives it a new revision.
@@ -649,10 +652,13 @@ impl Design {
     }
 
     /// As [`Design::color_blocks`], for the objects that sew: vectors (ADR
-    /// 0024) are left out, so they do not split a color block.
+    /// 0024) are left out, so they do not split a color block; and those that
+    /// sew inside another object (ADR 0284).
     pub fn sewn_color_blocks(&self) -> Vec<(ThreadId, Vec<ObjectId>)> {
         let mut blocks: Vec<(ThreadId, Vec<ObjectId>)> = Vec::new();
-        for o in self.objects.iter().filter(|o| o.kind.sews()) {
+        let inside = self.inserted();
+        let own = |o: &DesignObject| o.kind.sews() && !inside.contains_key(&o.id);
+        for o in self.objects.iter().filter(|o| own(o)) {
             match blocks.last_mut() {
                 Some((t, ids)) if *t == o.thread => ids.push(o.id),
                 _ => blocks.push((o.thread, vec![o.id])),
