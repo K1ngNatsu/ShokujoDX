@@ -41,8 +41,11 @@ relleno, una columna de satén, una línea o letras) y haga clic en
 **Producción > Imprimir > Muestras de prueba**.
 
 - **Ajuste**: el ajuste que cambia de una copia a otra: espaciado, largo
-  de puntada, compensación de tiro, ancho, ángulo, base, inclinación o
-  superposición de bandas. La lista
+  de puntada, compensación de tiro, ancho, ángulo, base, inclinación,
+  superposición de bandas y los ajustes de las partes plegadas: distancia a
+  la curva, filas al azar, tiro en porcentaje, superposición de las partes,
+  separación para el hilo, puntadas cortas, punta más larga y superposición
+  de esquinas. La lista
   muestra solo los ajustes que tienen los objetos seleccionados.
 - **Desde**, **Hasta** y **Copias**: los valores de la primera y de la
   última copia, y el número de copias. Los pasos entre ellas son iguales.

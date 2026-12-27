@@ -983,13 +983,13 @@ static TOOLS: [Tool; 28] = [
                 "setting",
                 Kind::Text,
                 true,
-                "spacing (the density: mm from one stitch to the next), stitch length, pull compensation, width, angle, underlay, lean or band overlap.",
+                "spacing (the density: mm from one stitch to the next), stitch length, pull compensation, width, angle, underlay, lean, band overlap, distance from the curve, random rows, pull in percent, overlap of the parts, spacing for the thread, short stitches, longest point or corner overlap.",
             ),
             p(
                 "from",
                 Kind::Number,
                 false,
-                "The value of the first copy: mm, or degrees for angle and lean (not for underlay).",
+                "The value of the first copy: mm, degrees for angle and lean, percent for random rows, pull in percent, spacing for the thread, short stitches and corner overlap, half widths for longest point (not for underlay).",
             ),
             p(
                 "to",

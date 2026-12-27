@@ -58,6 +58,14 @@ fn start_values(setting: SwatchSetting, v: f64) -> (f64, f64) {
         SwatchSetting::BandOverlap => (0.0, 0.6),
         SwatchSetting::Underlay => (0.0, 4.0),
         SwatchSetting::PullCompensation => (0.0, round((v * 2.0).max(0.3))),
+        SwatchSetting::CurveGap => (0.0, 0.2),
+        SwatchSetting::RowRandom => (0.0, 60.0),
+        SwatchSetting::PullPercent => (0.0, 4.0),
+        SwatchSetting::PartOverlap => (0.0, 1.2),
+        SwatchSetting::ThreadSpacing => (75.0, 125.0),
+        SwatchSetting::ShortStitches => (5.0, 25.0),
+        SwatchSetting::LongestPoint => (1.0, 5.0),
+        SwatchSetting::LapOverlap => (0.0, 100.0),
         _ => (round(v * 0.75), round(v * 1.25)),
     }
 }
@@ -205,7 +213,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 ui.end_row();
                 if w.setting != SwatchSetting::Underlay {
                     let (lo, hi) = w.setting.range();
-                    let suffix = if w.setting.is_length() { " mm" } else { "°" };
+                    let suffix = w.setting.unit();
                     for (name, v) in [(tr("From"), &mut w.from), (tr("To"), &mut w.to)] {
                         ui.label(name);
                         ui.add(

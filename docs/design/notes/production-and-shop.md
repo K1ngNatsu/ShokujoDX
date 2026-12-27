@@ -16,3 +16,4 @@ This file has the notes of one area of the project. Production numbers, quotes, 
 ## Test swatches
 
 - Test swatches (Milestone 3, ADR 0170) are `emb_letter::swatch` (`SwatchSetting::value_in` and `set`: a new setting for swatches needs both, for each kind that has it; labels in `sheet::LABEL_FONT`, Soft Round, at `sheet::label_height`), the window `test_swatches.rs` (a new design tab) and `emb-cli swatch`; labels use `Units::fmt_fine`.
+- The settings of P25 in the swatches (ADR 0263) are `SwatchSetting::ALL[8..]`, with their own `set_p25`; `SwatchSetting::unit` is the unit in the window and in the labels. A new one needs a name in the four languages, start values in `test_swatches.rs`, and a line in the texts of `emb-cli swatch` and of the MCP tool.

@@ -147,7 +147,11 @@ Usage:
       each with its value under it. The setting is spacing, stitch-length,
       pull-compensation, width, angle (degrees), underlay (none, light,
       auto, heavy, double; --from and --to are not needed), lean (degrees)
-      or band-overlap (ADR 0171). Lengths in mm.
+      or band-overlap (ADR 0171), distance-from-the-curve,
+      random-rows (percent), pull-in-percent, overlap-of-the-parts,
+      spacing-for-the-thread (percent), short-stitches (percent),
+      longest-point (half widths) or corner-overlap (percent; ADR 0263).
+      Lengths in mm.
   emb-cli mcp
       An MCP server for the AI agent of the user (ADR 0176): the agent (an
       MCP client) starts it and talks to it on standard input and output
