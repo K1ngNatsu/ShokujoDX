@@ -55,7 +55,7 @@ tools stay on until you tap **Done** (see [Touch screens](canvas)).
   rectangle, a triangle, a circle or an ellipse becomes that clean shape
   (a level line or rectangle if it is near level). Other strokes stay as
   drawn. [Ctrl+Z](key:Undo) takes the shape out again.
-- **Line with Sections**: one line with different stitches. Choose the type
+- **Section Line**: one line with different stitches. Choose the type
   of the **Next section** in the property bar at any time while you draw:
   run, triple run, satin, zigzag, E stitch or no stitches. The sections join
   at their ends and are one group.

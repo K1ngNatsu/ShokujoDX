@@ -208,6 +208,23 @@ and Ink/Stitch files as the program before the phase, to the bit, also after a
 script that moves, turns, scales, outlines and shapes. All files of the test
 corpus are the same. No old golden snapshot changed.
 
+**The independent review (2026-12-27).** It found 3 high, 8 middle and 10 low
+faults, and all were real. Each has a test. The largest: the Ref Line window
+stayed open at a change of the tab and then changed the other design; a key
+that a user had moved ran the command of its neighbor (Ctrl+Shift+S saved over
+the file); Previous View had lost its button. A test now looks at the drawn
+ribbon for the button of each command. The test of the clipboard also read the
+real clipboard of the computer; tests do not do that now.
+
+**After the merge of P33.** The switches of the warnings know the notes on the
+machine files (ADR 0312). A cut of the borer outside a design's one hoop was
+only in Design Info and the export window; the jobs, Send to USB, the email and
+the Output Design window tell it now too. The new commands had taken the names
+of the Copies and of the Appliqué panel on a full HD screen: Ref Line and
+Section Line have shorter names, Section Line is in the Decorate panel, and a
+test measures the two tabs. New tests: the time of trimmed offsets with 400
+objects, and the preview of a section line.
+
 **Open.** Milestone 6 waits for the owner (`p30-plan.md`). The known limits are
 in section 5 of `open-work.md`.
 

@@ -93,7 +93,7 @@ fn join_lines(paths: &[&Path]) -> Path {
 }
 
 fn join_fills(kinds: &[&ObjectKind]) -> Option<ObjectKind> {
-    let mut regions: Vec<Region> = Vec::new();
+    let mut areas: Vec<Vec<Region>> = Vec::new();
     let mut params = None;
     for k in kinds {
         if let ObjectKind::Fill {
@@ -103,9 +103,10 @@ fn join_fills(kinds: &[&ObjectKind]) -> Option<ObjectKind> {
         } = k
         {
             params.get_or_insert_with(|| p.clone());
-            regions = region::union(&regions, &crate::actions::fill_regions(outer, holes));
+            areas.push(crate::actions::fill_regions(outer, holes));
         }
     }
+    let regions = union_of(&areas);
     let mut outer = Path::new();
     let mut holes = Vec::new();
     for r in &regions {

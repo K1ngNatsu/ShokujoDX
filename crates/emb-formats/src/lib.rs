@@ -307,15 +307,39 @@ pub fn not_written<'a>(ext: &str, kinds: impl IntoIterator<Item = &'a emb_model:
     lines
 }
 
+/// What a note of a file is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoteKind {
+    /// A function at a stitch that the format does not have (ADR 0282).
+    Function,
+    /// The move of the frame to the operator (ADR 0304).
+    FrameOut,
+    /// The cut lines of a borer that are not in the file, or a thread object
+    /// that has the borer (ADR 0334).
+    Borer,
+    /// A file setting of the machine that the format does not have (ADR 0333).
+    Setting,
+}
+
 /// As [`not_written`], for the objects of a design that sew.
 pub fn design_notes(ext: &str, design: &emb_model::Design) -> Vec<String> {
+    texts(notes_of_design(ext, design))
+}
+
+fn texts(notes: Vec<(NoteKind, String)>) -> Vec<String> {
+    notes.into_iter().map(|(_, text)| text).collect()
+}
+
+fn notes_of_design(ext: &str, design: &emb_model::Design) -> Vec<(NoteKind, String)> {
     let objects = design.objects().iter().filter(|o| o.kind.sews());
-    let mut lines = not_written(ext, objects.flat_map(|o| o.stitch_functions.iter().map(|f| &f.kind)));
+    let functions = not_written(ext, objects.flat_map(|o| o.stitch_functions.iter().map(|f| &f.kind)));
+    let mut lines: Vec<_> = functions.into_iter().map(|t| (NoteKind::Function, t)).collect();
     if NO_FRAME_OUT.contains(&ext) && design.frame_goes_out() {
-        lines.push(text::fill(
+        let text = text::fill(
             "A {} file cannot move the frame out before a stop: the machine stops where it is.",
             &[&ext.to_uppercase()],
-        ));
+        );
+        lines.push((NoteKind::FrameOut, text));
     }
     lines
 }
@@ -323,9 +347,20 @@ pub fn design_notes(ext: &str, design: &emb_model::Design) -> Vec<String> {
 /// As [`design_notes`], with what the file does not have of the file
 /// settings of the machine (ADR 0333).
 pub fn file_notes(ext: &str, design: &emb_model::Design, machine: Option<&emb_model::MachineProfile>) -> Vec<String> {
-    let mut lines = design_notes(ext, design);
-    lines.extend(borer_notes(ext, design, machine));
-    lines.extend(settings_notes(ext, machine));
+    texts(kinds_of_notes(ext, design, machine))
+}
+
+/// The notes of [`file_notes`], each with its kind.
+pub fn kinds_of_notes(
+    ext: &str,
+    design: &emb_model::Design,
+    machine: Option<&emb_model::MachineProfile>,
+) -> Vec<(NoteKind, String)> {
+    let mut lines = notes_of_design(ext, design);
+    let borer = borer_notes(ext, design, machine);
+    lines.extend(borer.into_iter().map(|t| (NoteKind::Borer, t)));
+    let settings = settings_notes(ext, machine);
+    lines.extend(settings.into_iter().map(|t| (NoteKind::Setting, t)));
     lines
 }
 

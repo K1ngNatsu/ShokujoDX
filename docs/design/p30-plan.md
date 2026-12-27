@@ -1,7 +1,8 @@
 # Plan: faster daily work (phase P30)
 
 Date: 2026-12-27 · Status: approved with the parity plan
-(`parity-plan.md`). Milestone 6 waits for a word of the owner.
+(`parity-plan.md`). The owner
+chose all of Milestone 6 on 2026-12-27.
 
 ## Goal
 
@@ -94,12 +95,51 @@ smaller step (size S) covers most of the use: a drag from the canvas to the
 tab of another design, or to the Other Design view, copies the objects
 there, and a click in that view makes its design active.
 
-*Proposal:* build the small step, look how often the owner uses it, and
-decide on the rest then.
+**The decision of the owner (2026-12-27):** both parts: the drag of objects
+from one design to the other, and the full work in two designs side by side.
+
+### How Milestone 6 is built
+
+- **One active design, two real editors.** Each view keeps its own state
+  (`DocSlot`): the document, the selection, the zoom, the view options, the
+  player and the look. `AppState` holds the active one, as now. A press in the
+  other view changes the two slots before the input goes on.
+- **It is always clear which one is active**: a frame in the accent color and
+  the name of the design over each view; the panels, Sequence, the status bar
+  and the names of Undo and Redo are those of the active design.
+- **The first click** in the other view makes it active and does nothing else.
+  So no click with a drawing tool puts a point in a design that the user did
+  not look at. A drag that starts there on an object works at once.
+- **No change goes to the wrong design.** Each window, preview, thread, toast
+  with a button and script keeps the id of its design (`doc_id`) and ends, or
+  goes to that design, when another one is active. A test opens each window
+  with two designs that have the same object numbers, changes the active one
+  and pushes its button.
+- **The drag** goes from a canvas to the other view or to a tab. A mark at the
+  pointer says Copy, or Move with Shift. It uses `paste_objects_with`, so the
+  threads, fabric pictures, functions, objects inside others and links go
+  along. It is one undo step in the target, and for a move one in the source.
+- **Hoops, machines, units.** Each view shows its own hoop and machine. The
+  drop keeps the size in mm and the place on the screen, turned for the
+  rotation of each design; a warning says if it is out of the hoop.
+- **The same design in both views** is not two editors: View > New View does
+  that already. The list of the second view leaves the active design out.
+- **Close, save, recovery.** Closing one of the two leaves the other one.
+  Save works on the active design. The backups already go through all tabs;
+  the pair of views is in the session file, so a restart opens it again.
+- **Small screens and touch**: side by side on a wide canvas, one over the
+  other on a high one, and only the active one below 600 points. A long press
+  and a drag moves objects over.
+- **The kiosk and the lessons** have one view: they close the second one.
+- **Speed**: a view with no change draws from its tiles. A probe measures the
+  frame with two designs of 100,000 stitches; the aim is less than 16 ms.
+
+The order: the state and the focus (ADR 0318), the checks of each window, the
+drag between designs (ADR 0319), then the session, touch and help.
 
 ## State
 
 The phase started on 2026-12-27. Milestones 1 to 5 are done in software, and
 the phase has its audit ("Audit of P30" in the roadmap).
 
-Open: the word of the owner about Milestone 6.
+Open: Milestone 6, after Milestones 1 to 5 are in main.

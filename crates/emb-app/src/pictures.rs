@@ -853,6 +853,8 @@ fn scenes() -> Vec<Scene> {
             View::Windows,
             move |st, ctx| {
                 st.options_page = page;
+                // The list of the warnings opens when one is off.
+                st.settings.quiet_checks = [crate::canvas_options::Check::ManyTrims].into();
                 st.run(Cmd::Options, ctx);
             },
         ));

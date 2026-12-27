@@ -23,9 +23,17 @@ numbers.
   undo step, and a copy that comes back to its place is no step. On a touch
   screen, **Copy with Drag** is a switch.
 - Copy Again (Ctrl+Shift+D) uses the way from the copied object to the last
-  copy as it is in the design now: after a Duplicate and a move, the way is
-  that move. The new copy is selected, so the key can repeat.
-- The Reference Line tool takes two clicks, and a window takes the length and
+  copy as it is in the design now. `LastCopy` keeps the objects as they were
+  at the copy, and `AppState::copy_way` finds the transform from their points
+  to the points of the copy. So a drag, the arrow keys, the X and Y fields, a
+  turn, a scale and an undo of them all count. If the copy is gone or was
+  reshaped, the last known way stays. The new copy is selected, so the key can
+  repeat.
+- A drag with Ctrl of an object that is not selected copies this object only.
+  (Before, Ctrl added it to the selection first.) Shift still adds it.
+- The Ref Line window, its preview and a drag end at a change of the tab: the
+  numbers of the objects are the same in two designs.
+- The Ref Line tool takes two clicks, and a window takes the length and
   the angle. The angle counts as the user sees it, counterclockwise from the
   right. The first point stays.
 

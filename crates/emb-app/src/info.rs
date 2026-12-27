@@ -262,7 +262,7 @@ impl AppState {
         if let Some(p) = machine.zip(hoop).and_then(|(m, h)| m.knife_out(s, h)) {
             info.issues.push(Issue {
                 severity: Severity::Warning,
-                check: None,
+                check: Some(Check::BorerOut),
                 object: None,
                 text: crate::export::knife_out(),
                 at: Some(back.apply(p)),

@@ -69,7 +69,7 @@ pub fn beside(pts: &[Point], closed: bool, distance: f64, join: Join) -> Vec<Vec
             pieces.extend(cap(c, dir, distance.abs()));
         }
     }
-    chain(keep(split(pieces), &line), closed)
+    without_swallowtails(chain(keep(split(pieces), &line), closed))
         .into_iter()
         .map(|l| without_loops(crate::path::simplify(&l, FLAT_MM)))
         .collect()
@@ -305,6 +305,25 @@ fn keep(pieces: Vec<Piece>, line: &[Point]) -> Vec<Piece> {
             })
         })
         .collect()
+}
+
+/// Where the line turns as tight as the distance, the sides moved out go back
+/// for a hair (a swallowtail) that is not too near the line. The hair goes,
+/// and the parts before and after it are one again.
+fn without_swallowtails(parts: Vec<Vec<Point>>) -> Vec<Vec<Point>> {
+    const HAIR_MM: f64 = 3e-3;
+    if parts.len() < 2 {
+        return parts;
+    }
+    let length = |l: &[Point]| l.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>();
+    let mut out: Vec<Vec<Point>> = Vec::new();
+    for l in parts.into_iter().filter(|l| length(l) > HAIR_MM) {
+        match out.last_mut() {
+            Some(o) if o.last().is_some_and(|q| q.distance(l[0]) <= HAIR_MM) => o.extend(l),
+            _ => out.push(l),
+        }
+    }
+    out
 }
 
 /// The pieces that follow each other as lines.

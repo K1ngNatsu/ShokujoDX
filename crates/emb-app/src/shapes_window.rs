@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::AppState;
 use crate::draw::Tool;
-use crate::i18n::tr;
+use crate::i18n::{fill, tr};
 
 /// The larger side of a shape that a click puts on the canvas.
 const CLICK_MM: f64 = 30.0;
@@ -47,6 +47,14 @@ pub fn drag_box(shape: LibShape, start: Point, end: Point, mods: Modifiers) -> B
     crate::draw::drag_box(start, start + own, no_ctrl)
 }
 
+/// The width of the column of an object of the library.
+pub(crate) fn column_of(kind: &ObjectKind) -> Option<f64> {
+    match kind {
+        ObjectKind::Running { params, .. } => params.border.as_ref().map(|b| b.width_mm),
+        _ => None,
+    }
+}
+
 impl AppState {
     /// The object of the chosen shape in the box `b`.
     pub fn library_object(&self, b: BBox) -> Option<ObjectKind> {
@@ -66,11 +74,24 @@ impl AppState {
         )
     }
 
+    /// Says that the column of a shape is narrower than the field says.
+    pub(crate) fn tell_narrow_column(&mut self, width: Option<f64>) {
+        if let Some(w) = width.filter(|w| *w < self.settings.defaults.safe_width_mm() - 1e-6) {
+            let w = self.settings.units.fmt_dec(w, 1);
+            self.message = fill(
+                "The column is {} wide, so that it does not go over itself in this shape.",
+                &[&w],
+            );
+        }
+    }
+
     /// A click with the tool: the shape with its own proportions.
     pub fn click_library_shape(&mut self, at: Point) {
         let b = self.settings.defaults.library.shape.own_box(at, CLICK_MM);
         if let Some(kind) = self.library_object(b) {
+            let width = column_of(&kind);
             self.add_drawn(kind);
+            self.tell_narrow_column(width);
         }
     }
 }
@@ -232,6 +253,58 @@ mod tests {
                 }
                 h.st.doc.undo();
             }
+        }
+    }
+
+    /// A column along a shape does not go over itself: no place has many
+    /// layers of thread, at a small and at a large size.
+    #[test]
+    fn a_column_does_not_fill_the_shape() {
+        let mut h = Harness::empty();
+        for size in [20.0, 30.0, 60.0] {
+            let mut all = Vec::new();
+            for &shape in LibShape::ALL {
+                h.st.settings.defaults.library = LibraryChoice {
+                    shape,
+                    make: ShapeMake::Column,
+                };
+                let kind = h.st.library_object(shape.own_box(Point::ZERO, size)).unwrap();
+                let width = column_of(&kind).unwrap();
+                h.st.add_drawn(kind);
+                let d = h.st.doc.design();
+                let plan = emb_stitch::build_plan(d, &emb_stitch::PlanOptions::default(), &mut Default::default());
+                // Each hole that has a column stays open.
+                let paths = d.objects()[0].kind.paths().flat_map(|p| p.flatten(0.02));
+                for hole in paths.skip(shape.paths(shape.own_box(Point::ZERO, size)).0.len()) {
+                    let c = BBox::from_points(hole.points).unwrap().center();
+                    let stitches = plan.stitches.records.windows(2);
+                    let near = stitches
+                        .filter(|w| w[1].kind == emb_model::StitchKind::Stitch)
+                        .map(|w| c.distance_to_segment(w[0].pos, w[1].pos))
+                        .fold(f64::INFINITY, f64::min);
+                    assert!(near > 0.25, "{shape:?} {size}: {near}");
+                }
+                // The length of the thread in each square of 1 mm.
+                let mut cells = std::collections::HashMap::new();
+                for w in plan.stitches.records.windows(2) {
+                    if w[1].kind != emb_model::StitchKind::Stitch {
+                        continue;
+                    }
+                    let n = (w[0].pos.distance(w[1].pos) / 0.05).ceil().max(1.0);
+                    for i in 0..n as usize {
+                        let q = w[0].pos.lerp(w[1].pos, i as f64 / n);
+                        let cell = (q.x.floor() as i64, q.y.floor() as i64);
+                        *cells.entry(cell).or_insert(0.0) += w[0].pos.distance(w[1].pos) / n;
+                    }
+                }
+                let one = 1.0 / d.current.satin.spacing_mm;
+                let layers = cells.values().fold(0.0, |a: f64, b| a.max(*b)) / one;
+                all.push((layers, shape.name(), width));
+                h.st.doc.undo();
+            }
+            all.sort_by(|a, b| b.0.total_cmp(&a.0));
+            println!("{size}: {:.1?}", &all[..12]);
+            assert!(all[0].0 < 14.0, "{size}: {:?}", all[0]);
         }
     }
 

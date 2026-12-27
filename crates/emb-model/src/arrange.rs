@@ -25,6 +25,8 @@ use crate::{Design, LineBorder, ObjectId, ObjectKind, Rgb, RunningParams, Vector
 
 /// Tolerance to flatten lines for open offsets, in mm.
 const FLATTEN_TOL_MM: f64 = 0.05;
+/// A part of a line beside another line that is not longer goes, in mm.
+const CRUMB_MM: f64 = 1.0;
 
 /// Where a border sits on the line that it follows (an outline of
 /// Offsets, or the edge of the objects of a border trace). Outside and
@@ -87,8 +89,8 @@ pub enum OffsetTogether {
     Joined,
     /// Each object has its own outline, in its own thread.
     Apart,
-    /// As `Apart`, and the outline of an object stops at the outline of an
-    /// object that is over it, so no outlines cross.
+    /// As `Apart`, and the outlines of an object stop at the outermost
+    /// outline of an object that is over it, so no outlines cross.
     Trimmed,
 }
 
@@ -345,12 +347,20 @@ impl Design {
             regions
         };
         let mut new = Vec::new();
+        let at_mm = |k: u32| spec.distance_mm + sign * f64::from(k) * spec.spacing_mm + border_middle;
+        let outermost = (0..spec.count.max(1)).map(at_mm).fold(f64::NEG_INFINITY, f64::max);
+        // For each object, the areas in the outermost outlines of the
+        // objects over it.
+        let mut over_each: Vec<Vec<Region>> = vec![Vec::new(); sources.len()];
+        if spec.together == OffsetTogether::Trimmed {
+            for i in (1..sources.len()).rev() {
+                over_each[i - 1] = region::union(&over_each[i], &around(&sources[i].1, outermost));
+            }
+        }
         for k in 0..spec.count.max(1) {
-            let d = spec.distance_mm + sign * f64::from(k) * spec.spacing_mm + border_middle;
+            let d = at_mm(k);
             let mut row = Vec::new();
-            // From the top object down: the areas over the next one.
-            let mut over: Vec<Region> = Vec::new();
-            for (first, source) in sources.iter().rev() {
+            for ((first, source), over) in sources.iter().zip(&over_each) {
                 let Some(thread) = first.and_then(|id| self.object(id)).map(|o| o.thread) else {
                     continue;
                 };
@@ -358,16 +368,13 @@ impl Design {
                 let path = if over.is_empty() {
                     outline_path(&area)
                 } else {
-                    trimmed_outline(&area, &over)
+                    trimmed_outline(&area, over)
                 };
-                if spec.together == OffsetTogether::Trimmed {
-                    over = region::union(&over, &area);
-                }
                 if !path.is_empty() {
                     row.push((thread, self.outline_kind(path, spec.make, thread)));
                 }
             }
-            new.extend(row.into_iter().rev());
+            new.extend(row);
         }
         self.insert_outlines(at, new)
     }
@@ -414,7 +421,13 @@ impl Design {
                     let d = spec.distance_mm.abs() + f64::from(k) * spec.spacing_mm;
                     let parts: Vec<Path> = lines
                         .iter()
-                        .flat_map(|l| emb_geom::parallel::beside(&l.points, l.closed, side * d, spec.corners))
+                        .flat_map(|l| {
+                            let mut parts = emb_geom::parallel::beside(&l.points, l.closed, side * d, spec.corners);
+                            // A crumb in a tight corner is no line.
+                            let least = (l.length() / 2.0).min(CRUMB_MM);
+                            parts.retain(|p| p.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>() > least);
+                            parts
+                        })
                         .map(|pts| emb_geom::parallel::fitted(&pts, FLATTEN_TOL_MM))
                         .collect();
                     if !parts.is_empty() {
@@ -489,13 +502,34 @@ impl Design {
 
     /// As [`Design::arrange`], the new objects of each copy apart.
     pub fn arrange_copies(&mut self, ids: &[ObjectId], arrangement: &Arrangement) -> Vec<Vec<ObjectId>> {
-        let Some(b) = self.bbox_of(ids) else {
+        let Some(b) = self.screen_bbox_of(ids) else {
             return Vec::new();
         };
         if arrangement.copies().saturating_mul(ids.len()) > MAX_ARRANGED {
             return Vec::new();
         }
-        self.copies_of(ids, &arrangement_transforms(&b, arrangement))
+        let mut ways = arrangement_transforms(&b, arrangement);
+        // Right and down are those of the screen, also in a turned design.
+        let turn = self.rotation_transform();
+        if self.rotation.degrees() != 0
+            && let Some(back) = turn.inverse()
+        {
+            for t in &mut ways {
+                *t = turn.then(*t).then(back);
+            }
+        }
+        self.copies_of(ids, &ways)
+    }
+
+    /// The box of the objects `ids` as the screen shows them, with the
+    /// rotation of the design.
+    pub fn screen_bbox_of(&self, ids: &[ObjectId]) -> Option<BBox> {
+        let b = self.bbox_of(ids)?;
+        if self.rotation.degrees() == 0 {
+            return Some(b);
+        }
+        let t = self.rotation_transform();
+        BBox::from_points([b.min, b.max].map(|p| t.apply(p)))
     }
 }
 
@@ -727,6 +761,94 @@ mod tests {
             let new = d.add_offsets(&[fill], &spec).unwrap();
             let b = bbox(&d, new[0]);
             assert!((b.width() - width).abs() < 1e-6, "{distance} {place:?}: {b:?}");
+        }
+    }
+
+    /// Two and three outlines round objects that overlap: no outline of one
+    /// object crosses an outline of the other (the review of P30).
+    #[test]
+    fn trimmed_outlines_never_cross() {
+        let mut d = Design::new("a");
+        let t = d.add_thread("Red", Rgb(200, 0, 0));
+        let ids: Vec<ObjectId> = [(0.0, 0.0), (20.0, 12.0)]
+            .map(|(x, y)| {
+                d.add_object(
+                    t,
+                    ObjectKind::Fill {
+                        outer: Path::rect(BBox::new(p(x, y), p(x + 20.0, y + 20.0))),
+                        holes: Vec::new(),
+                        params: FillParams::default(),
+                    },
+                )
+            })
+            .to_vec();
+        for (distance_mm, count) in [(2.0, 1), (2.0, 2), (2.0, 3), (-2.0, 3)] {
+            let mut d = d.clone();
+            let spec = OffsetSpec {
+                distance_mm,
+                count,
+                together: OffsetTogether::Trimmed,
+                ..OffsetSpec::default()
+            };
+            let new = d.add_offsets(&ids, &spec).unwrap();
+            assert_eq!(new.len(), 2 * count as usize);
+            let sides: Vec<Vec<(Point, Point)>> = new
+                .iter()
+                .map(|id| {
+                    let paths = d.object(*id).unwrap().kind.paths();
+                    let lines = paths.flat_map(|p| p.flatten(0.01)).map(|mut l| {
+                        if l.closed {
+                            l.points.push(l.points[0]);
+                        }
+                        l.points
+                    });
+                    lines
+                        .flat_map(|l| l.windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>())
+                        .collect()
+                })
+                .collect();
+            for i in 0..sides.len() {
+                for (a, b) in sides[i + 1..]
+                    .iter()
+                    .flatten()
+                    .flat_map(|b| sides[i].iter().map(move |a| (a, b)))
+                {
+                    if let Some((s, t)) = Point::crossing(a.0, a.1, b.0, b.1) {
+                        let inside = |v: f64| (0.01..0.99).contains(&v);
+                        assert!(!(inside(s) && inside(t)), "{distance_mm} × {count}: {a:?} {b:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// A closed line that crosses itself, at the distance where nearly
+    /// nothing is left in a corner: no crumbs.
+    #[test]
+    fn no_crumbs_beside_a_line() {
+        let pts = [p(-10.0, -10.0), p(-15.0, -5.0), p(10.0, -5.0), p(-15.0, -15.0)];
+        for distance_mm in [6.0, 7.0, 7.05, 7.08, 7.2] {
+            let mut d = Design::new("a");
+            let t = d.add_thread("Red", Rgb(200, 0, 0));
+            let id = d.add_object(
+                t,
+                ObjectKind::Running {
+                    path: Path::polygon(&pts),
+                    params: RunningParams::default(),
+                },
+            );
+            let spec = OffsetSpec {
+                distance_mm,
+                ..OffsetSpec::default()
+            };
+            let Ok(new) = d.add_lines_beside(&[id], &spec, LineSides::Right) else {
+                continue;
+            };
+            for l in new.iter().flat_map(|id| d.object(*id).unwrap().kind.paths()) {
+                for l in l.flatten(0.01) {
+                    assert!(l.length() > 0.9, "{distance_mm}: {}", l.length());
+                }
+            }
         }
     }
 
@@ -988,6 +1110,47 @@ mod tests {
             "{}",
             low[0].length()
         );
+    }
+
+    /// The area over the objects grows by one object at a time: 400 objects
+    /// that lie over each other do not take minutes.
+    #[test]
+    fn trimmed_offsets_of_many_objects() {
+        let mut d = Design::new("many");
+        let t = d.add_thread("Red", Rgb(200, 0, 0));
+        let ids: Vec<ObjectId> = (0..400)
+            .map(|k| {
+                let at = p(f64::from(k % 20) * 8.0, f64::from(k / 20) * 8.0);
+                let kind = ObjectKind::Fill {
+                    outer: Path::ellipse(at, 6.0, 6.0),
+                    holes: Vec::new(),
+                    params: FillParams::default(),
+                };
+                d.add_object(t, kind)
+            })
+            .collect();
+        let spec = OffsetSpec {
+            distance_mm: 1.0,
+            count: 1,
+            together: OffsetTogether::Trimmed,
+            ..Default::default()
+        };
+        let start = std::time::Instant::now();
+        let new = d.add_offsets(&ids, &spec).unwrap();
+        let time = start.elapsed();
+        println!("400 trimmed offsets: {time:?}");
+        // The top object keeps all of its outline; the first one has only a
+        // part of it.
+        let length = |id: ObjectId| match &d.object(id).unwrap().kind {
+            ObjectKind::Running { path, .. } => path.flatten(0.01).iter().map(|l| l.length()).sum::<f64>(),
+            _ => panic!(),
+        };
+        let whole = 2.0 * std::f64::consts::PI * 7.0;
+        assert_eq!(new.len(), 400);
+        assert!((length(*new.last().unwrap()) - whole).abs() < 0.2);
+        assert!(length(new[0]) < 0.8 * whole);
+        // Much room for a debug program on a slow computer.
+        assert!(time.as_secs() < 60, "{time:?}");
     }
 
     #[test]

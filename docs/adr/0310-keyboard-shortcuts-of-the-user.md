@@ -30,9 +30,16 @@ it.
 - **Other keyboards**: a shortcut is the sign that the key types, as egui
   gives it (for a key with no such sign, for example Ü, the place of the key
   on a US keyboard). The window takes a key by a push, so the user gives what
-  their keyboard has. `{` and Shift+`[` are one key, and `+` is one key with
-  and with no Shift.
-- **Refused keys**: Ctrl with Alt (AltGr types @, €, [ on many keyboards),
+  their keyboard has.
+- **One key is one command.** A push with one more modifier than the key of a
+  command is another key: with no command of its own, it does nothing.
+  (Before, Ctrl+Shift+J did Join. With keys that a user can move, that ran the
+  wrong command: with Save As on F12, Ctrl+Shift+S wrote over the file.) Only
+  Shift is free, and only for the signs that some keyboards type with Shift
+  and others without it: `+`, `=`, `:`, `?`, `!`, `|`. `{` and Shift+`[` are
+  one key, and so are `}` and Shift+`]`. There is no command whose key is
+  such a sign with a Shift that counts, so no other command can run.
+- **Refused keys**: Ctrl with Alt (this is AltGr on Windows),
   the keys of the canvas and of the windows (Esc, Enter, Space, Tab, the
   arrow keys, Page Up and Down, comma and period), F1 and F6, Cut, Copy and
   Paste (they come as events of the clipboard and always work), the text size
@@ -41,6 +48,21 @@ it.
   takes all keys. Find a Command works from a field only with Ctrl or with a
   function key. The text of a key that ran a command goes too, so a field
   that opens does not get it.
+- **AltGr** types @, €, [ and more on many keyboards. The window layer
+  (winit) does not say Ctrl+Alt for it: on Windows it takes both away, so
+  AltGr+Q comes as a plain Q and then the text "@". A push is a sign of AltGr
+  when the right Alt key is down and no Alt modifier is there, or when a
+  letter key types a sign that is no letter. Such a push runs nothing, and the
+  window does not keep it. A letter of another alphabet (Q types "й") is a
+  normal key.
+- **Cut, Copy and Paste** can have one more key. Ctrl+X, Ctrl+C and Ctrl+V come
+  as events of the clipboard and always work. A key of the user for Paste asks
+  the window for the text of the clipboard; if none comes, the program takes a
+  picture, or its own objects.
+- **Delete and Select All** have their key also in the Reshape tool and in
+  sketch mode, where they act on the nodes and on the parts of the sketch.
+- **Reset to defaults** in the options keeps the keys and the sets. The window
+  of the shortcuts has its own button for the standard keys.
 - **The draw tools come first**: digits are a length while the user draws,
   and B and Delete act on the selected nodes in the Reshape tool.
 - **Clashes**: the window is a draft. A push of a key that has a command asks
@@ -49,7 +71,8 @@ it.
   can make that). If such settings come from outside, the key of the user
   comes before a standard key, then the first command of the ribbon.
 - **Sets** have a name in the settings and go through `.embkeys` files (JSON).
-  A file that is not one changes nothing.
+  A file that is not one, or that a newer version of the program wrote (the
+  field `version`), changes nothing.
 - **The help**: a key in a topic is a link, `[Ctrl+S](key:Save)`. It reads
   well as plain Markdown, and the program puts the key of now in its place. A
   command with no key shows its place ("File > Save").

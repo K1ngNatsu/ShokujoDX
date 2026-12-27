@@ -80,6 +80,7 @@ shows the real size. **Reset** sets the value of the operating system again.
 - Some keys do not change: Esc, Enter, Space, the arrow keys, the keys of the
   stitch cursor, F1, F6, and the keys of Cut, Copy and Paste. Ctrl and Alt
   together type a character on many keyboards, so they are not a shortcut.
+- Cut, Copy and Paste can have one more key.
 - A key with no Ctrl never works while you type in a field.
 - **Save Set** keeps the keys with a name, so you can change between sets.
   **Save File** writes them to a file, and **Open File** shows the keys of a
@@ -115,7 +116,9 @@ keys: **Sketch > Constrain > Sketch Keys**.
 is a danger for the machine or the design. When it is off, it does not count
 any more, but it stays in the folded list **Switched off, but a danger** at
 the end of the warnings. Stitches outside the hoop field are an error and
-have no switch.
+have no switch. The switches are also for the notes on what a machine file
+does not have. The windows and the jobs that write or send files always tell
+a danger, for example cut lines of a borer that are not in the file.
 
 - **Density limit**: the number of layers of thread that the density map
   and Design info allow (5 at the start). Design info allows 3 layers

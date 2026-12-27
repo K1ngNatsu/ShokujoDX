@@ -272,6 +272,8 @@ pub struct AppState {
     pub ref_line: Option<crate::copying::RefLine>,
     /// The outlines of a change before it is made.
     pub ghost: Option<crate::ghost::Ghost>,
+    /// The preview that a thread makes.
+    pub ghost_job: Option<crate::ghost::GhostJob>,
     /// The touches that the canvas follows: the fingers that are down and
     /// the pens (ADR 0186).
     pub touches: crate::canvas::Touches,
@@ -1122,6 +1124,7 @@ impl AppState {
             last_copy: None,
             ref_line: None,
             ghost: None,
+            ghost_job: None,
             touches: Default::default(),
             touch_seen: false,
             panels_below: false,
@@ -1662,7 +1665,7 @@ impl AppState {
             return;
         }
         // Ctrl+K: Find a command (P10 Milestone 7), also from a text field.
-        if shortcuts::take_in_field(ctx, Cmd::FindCommand) {
+        if shortcuts::take(ctx, Cmd::FindCommand) {
             self.open_palette();
         }
         // The Find a command window takes the arrow keys, Enter and Esc.
@@ -1728,11 +1731,13 @@ impl AppState {
         if self.tool != Tool::Select {
             let node = self.tool == Tool::Reshape && self.has_selected_nodes();
             let keys = ctx.input_mut(|i| {
-                [Key::Enter, Key::Backspace, Key::Escape, Key::Delete, Key::B].map(|k| {
-                    let take = !matches!(k, Key::Delete | Key::B) || node;
-                    (k, take && i.consume_key(Modifiers::NONE, k))
-                })
+                [Key::Enter, Key::Backspace, Key::Escape, Key::B]
+                    .map(|k| (k, (k != Key::B || node) && i.consume_key(Modifiers::NONE, k)))
             });
+            // The key of the Delete command deletes the nodes.
+            if node && shortcuts::take(ctx, Cmd::Delete) {
+                self.draw_key(Key::Delete);
+            }
             for (k, pressed) in keys {
                 if pressed {
                     self.draw_key(k);
@@ -1770,7 +1775,11 @@ impl AppState {
         // Object commands. Copy, cut and paste arrive as their own events, not as keys.
         // A picture in the clipboard has no paste event.
         let paste_key = &mut self.paste_key;
+        let asked = paste_key.is_asked();
         let picture = ctx.input(|i| paste_key.no_text(&i.events, i.modifiers.command));
+        if paste_key.is_asked() {
+            ctx.request_repaint();
+        }
         let (copy, cut, paste_text) = ctx.input(|i| {
             let mut paste = None;
             let (mut copy, mut cut) = (false, false);
@@ -1820,8 +1829,9 @@ impl AppState {
                 None => {}
             }
         }
-        if picture {
-            self.paste_picture();
+        // A key of the user for Paste, and the system has no text.
+        if picture && !self.paste_picture() && asked && self.clipboard.is_some() {
+            self.paste(None);
         }
         // The arrow keys move the selected nodes of the Reshape tool.
         let nodes = nudge != (0.0, 0.0) && self.tool == Tool::Reshape && self.nudge_nodes(nudge.0, nudge.1);
@@ -1962,7 +1972,8 @@ impl AppState {
                         "Stitches at the speed of the machine; trims and color changes add time.",
                     ));
             }
-            if info.issues.is_empty() && !info.quiet.is_empty() {
+            // The dangers that are off, also beside other warnings (ADR 0312).
+            if !info.quiet.is_empty() {
                 ui.separator();
                 let text = crate::i18n::fill("{} warnings switched off", &[&info.quiet.len()]);
                 let r = ui

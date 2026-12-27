@@ -89,6 +89,7 @@ klicken Sie auf **Anwenden**. Dann zeigt **Zoom 100 %** die echte Größe.
   die Tasten des Stichcursors, F1, F6 und die Tasten von Ausschneiden,
   Kopieren und Einfügen. Strg und Alt zusammen tippen auf vielen Tastaturen
   ein Zeichen (AltGr), also sind sie kein Tastenkürzel.
+- Ausschneiden, Kopieren und Einfügen können eine weitere Taste haben.
 - Eine Taste ohne Strg wirkt nie, während Sie in ein Feld tippen.
 - **Satz speichern** behält die Tasten unter einem Namen, damit Sie zwischen
   Sätzen wechseln können. **Datei speichern** schreibt sie in eine Datei, und
@@ -128,7 +129,10 @@ hat eigene Tasten: **Skizze > Bedingungen > Skizzentasten**.
 Warnung mit ⚠ ist eine Gefahr für die Maschine oder das Design. Ist sie aus,
 zählt sie nicht mehr, aber sie bleibt in der zugeklappten Liste
 **Ausgeschaltet, aber eine Gefahr** am Ende der Warnungen. Stiche außerhalb
-des Rahmenfelds sind ein Fehler und haben keinen Schalter.
+des Rahmenfelds sind ein Fehler und haben keinen Schalter. Die Schalter
+gelten auch für die Hinweise, was eine Maschinendatei nicht hat. Die Fenster
+und Aufträge, die Dateien schreiben oder senden, nennen eine Gefahr immer,
+zum Beispiel Schnittlinien eines Bohrers, die nicht in der Datei sind.
 
 - **Dichtegrenze**: die Zahl der Garnlagen, die die Dichtekarte und die
   Designinfo erlauben (am Anfang 5). Die Designinfo erlaubt 3 Lagen mehr

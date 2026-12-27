@@ -18,9 +18,14 @@ satin, then a run took three drawings that had to meet.
   the rails show, as for each column.
 - Where the drawn line turns tighter than the width, the column cuts the
   corner. If nothing is left, or the column would fall into parts, there is no
-  object, and a message says why.
+  object, and a message says why. A section with no room goes, and the
+  message says how many are missing.
+- A line that crosses itself or comes back near itself (a signature) has the
+  column on its side all along: `sections::InParts` halves the line where the
+  line near the cut leaves room, until the line beside each part is whole, and
+  joins them.
 - A circle at the pointer shows the width and the side.
-- **Line with Sections** is a new tool. Its state is a list of the sections
+- **Section Line** is a new tool. Its state is a list of the sections
   that ended. The curve goes through all points, so a section does not change
   the shape of the line. Each section becomes a line object: a run, or a line
   with a width. They get the same thread, join at their ends

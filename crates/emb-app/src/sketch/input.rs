@@ -200,12 +200,14 @@ pub fn handle_keys(ctx: &egui::Context, st: &mut AppState) -> bool {
             st.run(crate::ribbon::Cmd::Sketch(c), ctx);
         }
     }
-    let (esc, del, enter, all, show, hide) = ctx.input_mut(|i| {
+    // The keys of the user for Delete and Select All (ADR 0310).
+    let del = crate::shortcuts::take(ctx, crate::ribbon::Cmd::Delete);
+    let all = crate::shortcuts::take(ctx, crate::ribbon::Cmd::SelectAll);
+    let (esc, back, enter, show, hide) = ctx.input_mut(|i| {
         (
             i.consume_key(Modifiers::NONE, Key::Escape),
-            i.consume_key(Modifiers::NONE, Key::Delete) | i.consume_key(Modifiers::NONE, Key::Backspace),
+            i.consume_key(Modifiers::NONE, Key::Backspace),
             i.consume_key(Modifiers::NONE, Key::Enter),
-            i.consume_key(Modifiers::COMMAND, Key::A),
             i.consume_key(Modifiers::NONE, Key::F8),
             i.consume_key(Modifiers::NONE, Key::F9),
         )
@@ -218,7 +220,7 @@ pub fn handle_keys(ctx: &egui::Context, st: &mut AppState) -> bool {
     if esc {
         st.sketch_escape();
     }
-    if del {
+    if del || back {
         st.delete_sketch_selection();
     }
     if enter {

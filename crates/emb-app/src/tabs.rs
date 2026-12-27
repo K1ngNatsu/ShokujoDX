@@ -110,6 +110,15 @@ impl AppState {
         self.pick = None;
         self.monogram_window.open = false;
         self.monogram_window.replace = None;
+        // The reference line and its preview (the review of P30: its button
+        // turned the objects of the other design).
+        self.ref_line = None;
+        self.ghost = None;
+        // A drag ends here, with what it did until now.
+        self.drag = None;
+        self.drag_ended();
+        // Copy Again in another design has the way as it is now.
+        self.keep_copy_way();
         // The Picture to Design wizard is for the picture of this tab.
         self.wizard = None;
         self.doc.end_merge();

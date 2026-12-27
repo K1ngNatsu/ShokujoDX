@@ -49,7 +49,8 @@ das, nach dem sich die anderen richten.
   geht mit dem Zeiger. Auf einem Touchscreen schalten Sie **Anordnen > Beim
   Ziehen kopieren** ein.
 - **Noch einmal kopieren** ([Strg+Umschalt+D](key:CopyAgain)) erstellt die
-  letzte Kopie noch einmal, mit demselben Abstand und derselben Drehung. Für
+  letzte Kopie noch einmal, mit demselben Abstand und derselben Drehung. Ein
+  Verschieben, Drehen oder Skalieren der Kopie zählt mit. Für
   eine Reihe von zehn Kopien ziehen Sie eine Kopie und drücken die Tasten
   neunmal.
 - **Anordnungen** öffnet ein Fenster, das Kopien der Auswahl erstellt. Die

@@ -472,14 +472,20 @@ fn keyboard_topic(ctx: &egui::Context) -> Topic {
          - **Space**: the last ribbon command again\n\
          - **F1**: the help of the button under the pointer\n\
          - **F6**: the keyboard goes to the ribbon: **Tab** and **Shift+Tab** go from button to button, **Enter** or **Space** runs one, **Esc** goes back\n\
-         - **Ctrl+Plus**, **Ctrl+Minus**, **Ctrl+0**: larger, smaller and normal text and buttons\n\
-         \n## Canvas\n\n\
-         - **Mouse wheel**: zoom at the pointer\n\
-         - **Middle or right drag**: move the view\n\
-         - A double-click on the wheel: all of the design, as large as it fits\n\
-         - **Arrow keys**: move the selection a little (**Shift**: more)\n\
-         - **Ctrl** or **Alt** while you drag objects or their turn handle: a copy\n\
-         \n## Drawing\n\n\
+         - **Ctrl+Plus**, **Ctrl+Minus**, **Ctrl+0**: larger, smaller and normal text and buttons\n",
+    );
+    body.push_str(&format!("\n## {}\n\n", tr("Canvas")));
+    for line in [
+        tr("**Mouse wheel**: zoom at the pointer"),
+        tr("**Middle or right drag**: move the view"),
+        tr("A double-click on the wheel: all of the design, as large as it fits"),
+        tr("**Arrow keys**: move the selection a little (**Shift**: more)"),
+        tr("**Ctrl** or **Alt** while you drag objects or their turn handle: a copy"),
+    ] {
+        body.push_str(&format!("- {line}\n"));
+    }
+    body.push_str(
+        "\n## Drawing\n\n\
          - **Left click**: a corner point. **Right click**: a curve point\n\
          - **Enter**: finish the object. **Backspace**: remove the last point. **Esc**: cancel or stop the tool\n\
          - **Ctrl** while you drag a rectangle or an ellipse: equal sides. **Alt**: from the center\n\

@@ -15,6 +15,7 @@ use emb_geom::{BBox, Point};
 use emb_model::{HoopSelection, StitchKind, project};
 
 use crate::app::AppState;
+use crate::canvas_options::{Check, Quiet};
 use crate::file::Notice;
 use crate::i18n::tr;
 use crate::parts::Part;
@@ -106,32 +107,33 @@ pub fn knife_out() -> String {
     tr("With the offset in the file, the frame moves so far that a cut of the borer leaves the hoop field.").into()
 }
 
-/// The notes for the file of each hooping of `d`: a cut of the borer that
-/// leaves the field of its hoop (ADR 0334).
+/// The notes for the files of `d`, one or one for each hooping: a cut of the
+/// borer that leaves the field of its hoop (ADR 0334). It is a danger, so no
+/// switch stops it (ADR 0312).
 pub fn knife_notes(d: &emb_model::Design, c: &crate::output::Catalogs) -> Vec<String> {
     let machine = d.machine.as_deref().and_then(|m| c.machines.get(m));
-    let Some((m, layout)) = machine.zip(d.hooping.as_ref()) else {
-        return Vec::new();
-    };
-    let Some(hoop) = c
-        .hoops
-        .get(&layout.hoop)
-        .filter(|_| m.borer().is_some() && d.threads.iter().any(|t| t.borer))
-    else {
+    let borer = |m: &&emb_model::MachineProfile| m.borer().is_some() && d.threads.iter().any(|t| t.borer);
+    let Some(m) = machine.filter(borer) else {
         return Vec::new();
     };
     let opts = emb_stitch::PlanOptions::for_machine(m);
-    let out = d.hoopings(hoop).into_iter().enumerate().any(|(k, h)| {
-        let position = layout.hoopings.get(k).and_then(|h| h.position);
-        let field = position.and_then(|p| hoop.position_preset(p));
-        let plan = emb_stitch::build_plan(
-            &h.design,
-            &opts.clone().with_hoop(&h.design, c.hoops),
-            &mut Default::default(),
-        );
-        m.knife_out(&plan.stitches, field.as_ref().unwrap_or(hoop)).is_some()
-    });
-    out.then(knife_out).into_iter().collect()
+    let out = |d: &emb_model::Design, field: &emb_model::HoopPreset| {
+        let plan = emb_stitch::build_plan(d, &opts.clone().with_hoop(d, c.hoops), &mut Default::default());
+        m.knife_out(&plan.stitches, field).is_some()
+    };
+    let layout = d.hooping.as_ref().filter(|l| !l.hoopings.is_empty());
+    let any = match (layout, &d.hoop.selection) {
+        (Some(l), _) => c.hoops.get(&l.hoop).is_some_and(|hoop| {
+            d.hoopings(hoop).into_iter().enumerate().any(|(k, h)| {
+                let position = l.hoopings.get(k).and_then(|h| h.position);
+                let field = position.and_then(|p| hoop.position_preset(p));
+                out(&h.design, field.as_ref().unwrap_or(hoop))
+            })
+        }),
+        (None, HoopSelection::Preset { id }) => c.hoops.get(id).is_some_and(|hoop| out(d, hoop)),
+        (None, HoopSelection::OpenField) => false,
+    };
+    any.then(knife_out).into_iter().collect()
 }
 
 /// The text of a file that the program did not write.
@@ -179,15 +181,31 @@ pub struct Report {
 
 /// What files of the formats `exts` do not have of the design `d`: its
 /// functions at stitches (ADR 0282), and the file settings of its machine
-/// (ADR 0333).
+/// (ADR 0333). Without the notes that the user switched off, `off`; a danger
+/// stays (ADR 0312).
 pub fn format_notes<S: AsRef<str>>(
     d: &emb_model::Design,
     machines: &emb_model::MachineCatalog,
     exts: impl IntoIterator<Item = S>,
+    off: &Quiet,
 ) -> Vec<String> {
     let machine = d.machine.as_deref().and_then(|m| machines.get(m));
     exts.into_iter()
-        .flat_map(|e| emb_formats::file_notes(e.as_ref(), d, machine))
+        .flat_map(|e| told_notes(e.as_ref(), d, machine, off))
+        .collect()
+}
+
+/// The notes of one file that the user did not switch off, and each danger.
+pub fn told_notes(
+    ext: &str,
+    d: &emb_model::Design,
+    machine: Option<&emb_model::MachineProfile>,
+    off: &Quiet,
+) -> Vec<String> {
+    let notes = emb_formats::kinds_of_notes(ext, d, machine).into_iter();
+    notes
+        .filter(|(kind, _)| Check::of_note(*kind).told_with_files(off))
+        .map(|(_, text)| text)
         .collect()
 }
 
@@ -195,7 +213,7 @@ impl AppState {
     /// What the files `exts` of the open design do not have, and what the user
     /// must look at: for each window and command that writes or sends them.
     pub fn output_notes<S: AsRef<str>>(&self, exts: impl IntoIterator<Item = S>) -> Vec<String> {
-        let mut notes = format_notes(self.doc.design(), &self.machines, exts);
+        let mut notes = format_notes(self.doc.design(), &self.machines, exts, &self.settings.quiet_checks);
         notes.extend(knife_notes(self.doc.design(), &self.catalogs()));
         notes
     }
@@ -460,14 +478,14 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
     let (mut report, notes, no_room) = match dlg.part {
         Part::All => (
             st.export_report(),
-            format_notes(st.doc.design(), &st.machines, [ext]),
+            format_notes(st.doc.design(), &st.machines, [ext], &st.settings.quiet_checks),
             emb_formats::why_not_written(ext, &st.plan_view().plan.stitches, machine.as_ref()),
         ),
         part => {
             let made = st.design_part(part);
             (
                 st.report_of(&made.0, &made.1),
-                format_notes(&made.0, &st.machines, [ext]),
+                format_notes(&made.0, &st.machines, [ext], &st.settings.quiet_checks),
                 emb_formats::why_not_written(ext, &made.1.stitches, machine.as_ref()),
             )
         }

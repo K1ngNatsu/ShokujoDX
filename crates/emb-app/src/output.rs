@@ -343,6 +343,8 @@ pub struct Catalogs<'a> {
     /// The report settings and the logo (ADR 0271).
     pub report: &'a emb_render::report::ReportSettings,
     pub logo: &'a crate::report_window::Logo,
+    /// The warnings that are off, for the notes of a job (ADR 0312).
+    pub quiet: &'a crate::canvas_options::Quiet,
 }
 
 impl Catalogs<'_> {
@@ -404,6 +406,7 @@ pub struct OwnedCatalogs {
     pub spool_m: f64,
     pub report: emb_render::report::ReportSettings,
     pub logo: crate::report_window::Logo,
+    pub quiet: crate::canvas_options::Quiet,
 }
 
 impl OwnedCatalogs {
@@ -422,6 +425,7 @@ impl OwnedCatalogs {
             spool_m: self.spool_m,
             report: &self.report,
             logo: &self.logo,
+            quiet: &self.quiet,
         }
     }
 }
@@ -528,6 +532,7 @@ impl AppState {
             spool_m: self.settings.thread_prices.spool_m,
             report: self.settings.report.clone(),
             logo: self.report_logo.clone(),
+            quiet: self.settings.quiet_checks.clone(),
         }
     }
 
@@ -546,6 +551,7 @@ impl AppState {
             spool_m: self.settings.thread_prices.spool_m,
             report: &self.settings.report,
             logo: &self.report_logo,
+            quiet: &self.settings.quiet_checks,
         }
     }
 }
@@ -652,6 +658,7 @@ fn job_notes(design: &Design, c: &Catalogs, profile: &OutputProfile) -> Vec<Stri
             design,
             c.machines,
             formats(profile, design, c.machines),
+            c.quiet,
         ))
         .chain(crate::export::knife_notes(design, c))
         .collect()
@@ -1718,7 +1725,12 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
                 ui.colored_label(Color32::from_rgb(220, 60, 50), format!("⛔ {}", e.text));
             }
             let exts = formats(&st.settings.output, st.doc.design(), &st.machines);
-            for text in crate::export::format_notes(st.doc.design(), &st.machines, exts) {
+            let off = &st.settings.quiet_checks;
+            let mut notes = crate::export::format_notes(st.doc.design(), &st.machines, exts, off);
+            // The job has it for each hooping.
+            let knife = crate::export::knife_out();
+            notes.extend(report.warnings.iter().any(|w| w.text == knife).then_some(knife));
+            for text in notes {
                 ui.colored_label(Color32::from_rgb(230, 150, 20), format!("⚠ {text}"));
             }
             let proj = dlg

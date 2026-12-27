@@ -4,6 +4,7 @@
 //! All shapes are drawn for this program: each one is a few lines of code
 //! that give its points in a box from (-1, -1) to (1, 1), Y down.
 
+use emb_geom::region::{self, Join, Region};
 use emb_geom::{BBox, Path, Point, Transform, math};
 use serde::{Deserialize, Serialize};
 
@@ -612,6 +613,62 @@ impl LibShape {
     }
 }
 
+/// The area of the shape stays free by this much on the inside of a column,
+/// in mm.
+const FREE_MM: f64 = 0.4;
+/// A column along an outline is not made narrower than this, in mm.
+const NARROWEST_MM: f64 = 1.0;
+
+/// The width of the column along the outlines, `width_mm` or narrower, so
+/// that the column does not go over itself and the holes stay open; and the
+/// holes that have room for a column that is not much narrower than the
+/// column of the outline (the eye of a fish has not).
+fn column_width(outer: &[Path], holes: Vec<Path>, width_mm: f64) -> (f64, Vec<Path>) {
+    /// This part of the area is at least as wide as the column.
+    const WIDE_PART: f64 = 0.85;
+    /// The column gets at most this much narrower for a hole.
+    const FOR_A_HOLE: f64 = 0.6;
+    let area = |paths: &[Path], holes: &[Path]| {
+        let all: Vec<Path> = paths.iter().chain(holes).cloned().collect();
+        crate::shaping::even_odd(&Path::joined(&all))
+    };
+    let count = |r: &[Region]| (r.len(), r.iter().map(|r| r.holes.len()).sum::<usize>());
+    // The parts and the holes are the same after the column took its room.
+    let fits = |r: &[Region], w: f64| {
+        let left = region::offset(r, -(w / 2.0 + FREE_MM), Join::Round);
+        if r.is_empty() || count(&left) != count(r) {
+            return false;
+        }
+        // No large part that is narrower than the column (a petal, an arm).
+        let size = |r: &[Region]| r.iter().map(Region::area).sum::<f64>();
+        let open = region::offset(&left, w / 2.0 + FREE_MM, Join::Round);
+        size(&open) > size(r) * WIDE_PART
+    };
+    // The column in a hole goes at most half of the way to its middle: nearer,
+    // its stitches lie over each other.
+    let open = |hole: &[Region], w: f64| !region::offset(hole, -w, Join::Round).is_empty();
+    let widest = |r: &[Region], hole: Option<&[Region]>, most: f64| {
+        let mut w = most;
+        while w > NARROWEST_MM && !(fits(r, w) && hole.is_none_or(|h| open(h, w))) {
+            w = (w - 0.1).max(NARROWEST_MM);
+        }
+        w
+    };
+    let mut width = widest(&area(outer, &[]), None, width_mm);
+    let least = (width * FOR_A_HOLE).max(NARROWEST_MM);
+    let mut kept: Vec<Path> = Vec::new();
+    for hole in holes {
+        let with: Vec<Path> = kept.iter().chain([&hole]).cloned().collect();
+        let (all, own) = (area(outer, &with), area(std::slice::from_ref(&hole), &[]));
+        let w = widest(&all, Some(&own), width);
+        if w >= least && fits(&all, w) && open(&own, w) {
+            width = w;
+            kept = with;
+        }
+    }
+    (width, kept)
+}
+
 /// What a shape of the library becomes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -625,7 +682,8 @@ pub enum ShapeMake {
 }
 
 /// The object of shape `s` in the box `b` with the settings of new objects.
-/// `None` if the box is too small.
+/// `None` if the box is too small. A column is narrower than `column_mm`
+/// where the shape has no room for it ([`column_width`]).
 pub fn object(
     s: LibShape,
     b: BBox,
@@ -644,16 +702,19 @@ pub fn object(
             path: all(),
             params: now.running.clone(),
         },
-        ShapeMake::Column => ObjectKind::Running {
-            path: all(),
-            params: RunningParams {
-                border: Some(LineBorder {
-                    column: now.satin.clone(),
-                    ..LineBorder::new(column_mm, now.satin.pattern)
-                }),
-                ..RunningParams::default()
-            },
-        },
+        ShapeMake::Column => {
+            let (width, holes) = column_width(&outer, holes, column_mm);
+            ObjectKind::Running {
+                path: Path::joined(outer.iter().chain(&holes)),
+                params: RunningParams {
+                    border: Some(LineBorder {
+                        column: now.satin.clone(),
+                        ..LineBorder::new(width, now.satin.pattern)
+                    }),
+                    ..RunningParams::default()
+                },
+            }
+        }
         ShapeMake::Fill => ObjectKind::Fill {
             outer: Path::joined(&outer),
             holes,

@@ -220,14 +220,14 @@ impl Tool {
             Tool::DirectionLine => tr("Direction Line"),
             Tool::MirrorLine => tr("Mirror Line"),
             Tool::RefPoints => tr("Ref Points"),
-            Tool::RefLine => tr("Reference Line"),
+            Tool::RefLine => tr("Ref Line"),
             Tool::ConstructionLine => tr("Construction Line"),
             Tool::ConstructionPoint => tr("Construction Point"),
             Tool::SmartFill => tr("Smart Fill"),
             Tool::FabricFill => tr("Fill with Fabric"),
             Tool::TrimSegment => tr("Trim Segment"),
             Tool::SmartDraw => tr("Smart Drawing"),
-            Tool::Sections => tr("Line with Sections"),
+            Tool::Sections => tr("Section Line"),
             Tool::LibraryShape => tr("Shape Library"),
             Tool::Measure => tr("Measure"),
             Tool::Zoom => tr("Zoom"),
@@ -669,7 +669,7 @@ pub struct DrawState {
     pub handle_from: Option<Point>,
     /// Where the next point goes with the pointer where it is now.
     pub target: Option<Point>,
-    /// The sections of the line that ended (Line with Sections).
+    /// The sections of the line that ended (Section Line).
     pub sections: Vec<crate::sections::Section>,
 }
 
@@ -1079,8 +1079,8 @@ impl AppState {
             return self.append_to_line(id);
         }
         if self.tool == Tool::Sections {
-            let kinds = self.drawn_sections(&self.draw.points, &self.draw.tangents);
-            return self.add_sections(kinds);
+            let (kinds, lost) = self.drawn_sections(&self.draw.points, &self.draw.tangents);
+            return self.add_sections(kinds, lost);
         }
         let stages = self.draw.stages.clone();
         let Some(kind) = build_with(
@@ -1103,8 +1103,13 @@ impl AppState {
         true
     }
 
-    /// The objects of the drawn sections with these points.
-    fn drawn_sections(&self, points: &[(Point, bool)], tangents: &[(Point, Point)]) -> Vec<Option<ObjectKind>> {
+    /// The objects of the drawn sections with these points, and how many
+    /// have no room.
+    fn drawn_sections(
+        &self,
+        points: &[(Point, bool)],
+        tangents: &[(Point, Point)],
+    ) -> (Vec<Option<ObjectKind>>, usize) {
         let whole = Path::through_points_with(points, false, |q| tangent_at(tangents, q));
         crate::sections::build(
             &whole,
@@ -1507,7 +1512,9 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
     {
         let end = st.snap(map, map.to_design(pos));
         if let Some(kind) = st.box_object(st.box_of_drag(start, end, mods)) {
+            let column = (st.tool == Tool::LibraryShape).then(|| crate::shapes_window::column_of(&kind));
             st.add_drawn(kind);
+            st.tell_narrow_column(column.flatten());
         }
     } else if st.tool == Tool::LibraryShape
         && response.clicked()
@@ -1685,7 +1692,7 @@ pub fn draw_preview(painter: &egui::Painter, ui: &egui::Ui, st: &AppState, map: 
             _ => polyline(&pts, false, stroke),
         }
         if st.tool == Tool::Sections {
-            for kind in st.drawn_sections(&pts, &tangents).iter().flatten() {
+            for kind in st.drawn_sections(&pts, &tangents).0.iter().flatten() {
                 edges(kind);
             }
         }

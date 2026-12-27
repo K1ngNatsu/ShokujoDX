@@ -374,10 +374,18 @@ impl AppState {
     pub fn library_send_notes(&self, paths: &[PathBuf]) -> Vec<String> {
         let ext = self.send_format();
         let machine = self.machine_for_files(self.doc.design().machine.as_deref());
-        let mut notes = emb_formats::settings_notes(&ext, machine.as_ref());
+        let off = &self.settings.quiet_checks;
+        let mut notes = Vec::new();
+        if crate::canvas_options::Check::FileLimits.told_with_files(off) {
+            notes = emb_formats::settings_notes(&ext, machine.as_ref());
+        }
         for p in paths {
-            let Some(d) = library_project(p) else { continue };
-            for n in emb_formats::file_notes(&ext, &d, machine.as_ref()) {
+            let Some(mut d) = library_project(p) else { continue };
+            // The files are for the machine of the send.
+            d.machine = machine.as_ref().map(|m| m.id.clone());
+            let knife = crate::export::knife_notes(&d, &self.catalogs());
+            let own = crate::export::told_notes(&ext, &d, machine.as_ref(), off);
+            for n in own.into_iter().chain(knife) {
                 if !notes.contains(&n) {
                     notes.push(n);
                 }

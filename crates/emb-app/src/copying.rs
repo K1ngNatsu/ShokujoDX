@@ -7,8 +7,10 @@
 //! - Copy Again makes the last copy one more time from the selected objects,
 //!   at the same distance and turn: a row of ten copies is one drag and nine
 //!   presses of its key.
-//! - Reference Line takes a line on the objects and gives it a typed length
+//! - Ref Line takes a line on the objects and gives it a typed length
 //!   and angle: the objects turn and scale with it.
+
+use std::sync::Arc;
 
 use eframe::egui;
 use emb_geom::{Point, Transform, math};
@@ -18,12 +20,85 @@ use crate::app::AppState;
 use crate::i18n::{fill, tr};
 
 /// The last copy: the way from the objects to their copy, and the copy.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct LastCopy {
+    /// The way when the copy was made, or at the last look at it
+    /// ([`AppState::copy_way`] has the way of now).
     pub t: Transform,
+    /// The copy, and the object of `from` that each one is a copy of.
     pub ids: Vec<ObjectId>,
+    /// The objects as they were when the copy was made.
+    pub from: Vec<Arc<DesignObject>>,
     /// The design of the copy: another tab can have the same ids.
     pub doc_id: u64,
+}
+
+/// The points of an object, in the same order in each copy of it. A transform
+/// of the object moves all of them.
+fn points_of(o: &DesignObject) -> Vec<Point> {
+    use emb_geom::PathCmd;
+    let mut out = Vec::new();
+    for c in o.kind.paths().flat_map(|p| &p.cmds) {
+        match *c {
+            PathCmd::MoveTo(p) | PathCmd::LineTo(p) => out.push(p),
+            PathCmd::CubicTo(a, b, p) => out.extend([a, b, p]),
+            PathCmd::Close => {}
+        }
+    }
+    if out.is_empty() {
+        out.extend(o.control_bbox().map(|b| b.center()));
+    }
+    out
+}
+
+/// The transform from the points `p` to the points `q`: `last` if it is still
+/// right, else `last` and a move, else the scale, turn and mirror that the
+/// points show. `None`: the points did not go there with a transform.
+fn way_between(last: Transform, p: &[Point], q: &[Point]) -> Option<Transform> {
+    /// The points can be this far off, in mm.
+    const NEAR_MM: f64 = 1e-4;
+    if p.len() != q.len() || p.is_empty() {
+        return None;
+    }
+    let fits = |t: &Transform, near: f64| p.iter().zip(q).all(|(a, b)| t.apply(*a).distance(*b) <= near);
+    if fits(&last, 1e-7) {
+        return Some(last);
+    }
+    let d = q[0] - last.apply(p[0]);
+    let moved = last.then(Transform::translate(d.x, d.y));
+    if fits(&moved, 1e-6) {
+        return Some(moved);
+    }
+    // Three points that are far from each other show the transform.
+    let far = |f: &dyn Fn(Point) -> f64| {
+        (0..p.len())
+            .max_by(|a, b| f(p[*a]).total_cmp(&f(p[*b])))
+            .unwrap_or_default()
+    };
+    let i = far(&|x| x.distance(p[0]));
+    let u = p[i] - p[0];
+    if u.length() < 1e-6 {
+        return None;
+    }
+    let side = |x: Point| {
+        let v = x - p[0];
+        (u.x * v.y - u.y * v.x) / u.length()
+    };
+    let j = far(&|x| side(x).abs());
+    let (v, qu, qv) = if side(p[j]).abs() > 1e-3 {
+        (p[j] - p[0], q[i] - q[0], q[j] - q[0])
+    } else {
+        // All on one line: no other scale across it, and no new mirror.
+        let qu = q[i] - q[0];
+        let mirror = last.a * last.d - last.b * last.c < 0.0;
+        (u.perp(), qu, if mirror { qu.perp() * -1.0 } else { qu.perp() })
+    };
+    let det = u.x * v.y - u.y * v.x;
+    let (a, c) = ((qu.x * v.y - qv.x * u.y) / det, (qv.x * u.x - qu.x * v.x) / det);
+    let (b, d) = ((qu.y * v.y - qv.y * u.y) / det, (qv.y * u.x - qu.y * v.x) / det);
+    let (e, f) = (q[0].x - a * p[0].x - c * p[0].y, q[0].y - b * p[0].x - d * p[0].y);
+    let t = Transform { a, b, c, d, e, f };
+    (det.is_finite() && t.inverse().is_some() && fits(&t, NEAR_MM)).then_some(t)
 }
 
 impl AppState {
@@ -61,29 +136,56 @@ impl AppState {
     }
 
     /// The end of a drag that moved or turned the selection: a copy is the
-    /// selection now, and Copy Again knows its way. A move of the last copy
-    /// is a part of its way.
+    /// selection now, and Copy Again knows its way.
     pub(crate) fn drag_ended(&mut self) {
         let step = self.drag_step.take();
-        match (self.dragged_copy.take(), step) {
-            (Some(ids), Some((_, t))) => {
-                self.message = fill("Copied {} object(s)", &[&ids.len()]);
-                self.selection.set_all(ids.clone());
-                self.last_copy = Some(LastCopy {
-                    t,
-                    ids,
-                    doc_id: self.doc_id,
-                });
+        if let (Some(ids), Some((_, t))) = (self.dragged_copy.take(), step) {
+            self.message = fill("Copied {} object(s)", &[&ids.len()]);
+            let from = self.selected();
+            self.keep_copy(&from, t, ids.clone());
+            self.selection.set_all(ids);
+        }
+    }
+
+    /// Keeps the copy `new` that `t` made of the objects `from` (and of the
+    /// objects that sew inside them).
+    pub(crate) fn keep_copy(&mut self, from: &[ObjectId], t: Transform, new: Vec<ObjectId>) {
+        let d = self.doc.design();
+        let from = d.with_inserted(from);
+        let from = d.objects().iter().filter(|o| from.contains(&o.id)).cloned().collect();
+        self.last_copy = Some(LastCopy {
+            t,
+            ids: new,
+            from,
+            doc_id: self.doc_id,
+        });
+    }
+
+    /// The way of the last copy as the design shows it now: from the objects
+    /// as they were to the place where their copy is. So each move, turn and
+    /// scale of the copy counts, and an undo of it too. The way of before
+    /// stays when the copy is gone or has another shape.
+    pub fn copy_way(&self) -> Option<Transform> {
+        let c = self.last_copy.as_ref()?;
+        if c.doc_id != self.doc_id {
+            return Some(c.t);
+        }
+        let d = self.doc.design();
+        let (mut p, mut q) = (Vec::new(), Vec::new());
+        for (from, id) in c.from.iter().zip(&c.ids) {
+            if let Some(now) = d.object(*id) {
+                p.extend(points_of(from));
+                q.extend(points_of(now));
             }
-            (None, Some((_, t))) => {
-                if let Some(c) = &mut self.last_copy
-                    && c.doc_id == self.doc_id
-                    && same_objects(&c.ids, self.selection.ids())
-                {
-                    c.t = c.t.then(t);
-                }
-            }
-            _ => {}
+        }
+        Some(way_between(c.t, &p, &q).unwrap_or(c.t))
+    }
+
+    /// Keeps the way of now, before another design comes.
+    pub(crate) fn keep_copy_way(&mut self) {
+        let t = self.copy_way();
+        if let (Some(c), Some(t)) = (&mut self.last_copy, t) {
+            c.t = t;
         }
     }
 
@@ -95,7 +197,7 @@ impl AppState {
     /// Makes the last copy again from the selection. One undo step.
     pub fn copy_again(&mut self) {
         let ids = self.selected();
-        let Some(t) = self.last_copy.as_ref().map(|c| c.t).filter(|_| !ids.is_empty()) else {
+        let Some(t) = self.copy_way().filter(|_| !ids.is_empty()) else {
             return;
         };
         let new = self.doc.edit(tr("Copy Again"), |d| {
@@ -103,22 +205,14 @@ impl AppState {
             d.copies_of(&ids, &[t]).pop().unwrap_or_default()
         });
         self.message = fill("Copied {} object(s)", &[&new.len()]);
-        self.selection.set_all(new.clone());
-        self.last_copy = Some(LastCopy {
-            t,
-            ids: new,
-            doc_id: self.doc_id,
-        });
+        self.keep_copy(&ids, t, new.clone());
+        self.selection.set_all(new);
     }
-}
-
-fn same_objects(a: &[ObjectId], b: &[ObjectId]) -> bool {
-    a.len() == b.len() && a.iter().all(|id| b.contains(id))
 }
 
 // ---- The reference line ----
 
-/// The Reference Line window: the line from `a` to `b` (design
+/// The Ref Line window: the line from `a` to `b` (design
 /// coordinates) gets a length and an angle, and `a` stays.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RefLine {
@@ -193,12 +287,12 @@ impl AppState {
             .all(|p| t.apply(*p).distance(*p) < 1e-9);
         if !still {
             let ids = self.selected();
-            self.doc.edit(tr("Reference Line"), |d| d.transform_objects(&ids, &t));
+            self.doc.edit(tr("Ref Line"), |d| d.transform_objects(&ids, &t));
         }
     }
 }
 
-/// The Reference Line window.
+/// The Ref Line window.
 pub fn ref_line_window(ctx: &egui::Context, st: &mut AppState) {
     use crate::workspace::Length;
     let Some(mut r) = st.ref_line else { return };
@@ -207,59 +301,54 @@ pub fn ref_line_window(ctx: &egui::Context, st: &mut AppState) {
         return;
     }
     let angle_now = st.angle_on_screen(r.a, r.b);
-    let id = egui::Id::new("Reference Line");
+    let id = egui::Id::new("Ref Line");
     let (mut open, mut apply, mut cancel) = (true, false, false);
-    crate::dock::docked(
-        crate::kit::Window::new(tr("Reference Line")).id(id),
-        ctx,
-        id,
-        st.canvas_rect,
-    )
-    .open(&mut open)
-    .resizable(false)
-    .show(ctx, |ui| {
-        ui.weak(fill(
-            "The line now: {} at {}",
-            &[
-                &st.settings.units.fmt_dec(r.a.distance(r.b), 1),
-                &format!("{angle_now:.1}°"),
-            ],
-        ));
-        egui::Grid::new("ref_line").num_columns(2).show(ui, |ui| {
-            ui.label(tr("Length"));
-            ui.add_enabled(
-                r.scale,
-                crate::workspace::drag(&mut r.length_mm)
-                    .range(0.1..=2000.0)
-                    .clamp_existing_to_range(false)
-                    .speed(0.1)
-                    .length(),
-            );
-            ui.end_row();
-            ui.label(tr("Angle")).on_hover_text(tr(
-                "The angle of the line, counterclockwise from the right. 0: across, 90: up.",
+    crate::dock::docked(crate::kit::Window::new(tr("Ref Line")).id(id), ctx, id, st.canvas_rect)
+        .open(&mut open)
+        .resizable(false)
+        .show(ctx, |ui| {
+            ui.weak(fill(
+                "The line now: {} at {}",
+                &[
+                    &st.settings.units.fmt_dec(r.a.distance(r.b), 1),
+                    &format!("{angle_now:.1}°"),
+                ],
             ));
-            ui.add(
-                crate::workspace::drag(&mut r.angle_deg)
-                    .range(-360.0..=360.0)
-                    .clamp_existing_to_range(false)
-                    .speed(0.5)
-                    .max_decimals(2)
-                    .suffix("°"),
-            );
-            ui.end_row();
+            egui::Grid::new("ref_line").num_columns(2).show(ui, |ui| {
+                ui.label(tr("Length"));
+                ui.add_enabled(
+                    r.scale,
+                    crate::workspace::drag(&mut r.length_mm)
+                        .range(0.1..=2000.0)
+                        .clamp_existing_to_range(false)
+                        .speed(0.1)
+                        .length(),
+                );
+                ui.end_row();
+                ui.label(tr("Angle")).on_hover_text(tr(
+                    "The angle of the line, counterclockwise from the right. 0: across, 90: up.",
+                ));
+                ui.add(
+                    crate::workspace::drag(&mut r.angle_deg)
+                        .range(-360.0..=360.0)
+                        .clamp_existing_to_range(false)
+                        .speed(0.5)
+                        .max_decimals(2)
+                        .suffix("°"),
+                );
+                ui.end_row();
+            });
+            ui.checkbox(&mut r.scale, tr("Scale the objects to the length"))
+                .on_hover_text(tr("Off: the objects only turn, and keep their size."));
+            ui.horizontal(|ui| {
+                if crate::kit::main_button(ui, true, tr("Apply")).clicked() {
+                    apply = true;
+                }
+                if crate::kit::button(ui, tr("Cancel")).clicked() {
+                    cancel = true;
+                }
+            });
         });
-        ui.checkbox(&mut r.scale, tr("Scale the objects to the length"))
-            .on_hover_text(tr("Off: the objects only turn, and keep their size."));
-        ui.horizontal(|ui| {
-            if crate::kit::main_button(ui, true, tr("Apply")).clicked() {
-                apply = true;
-            }
-            if crate::kit::button(ui, tr("Cancel")).clicked() {
-                cancel = true;
-            }
-        });
-    });
     if !open || cancel {
         st.ref_line = None;
         return;
@@ -431,6 +520,155 @@ mod tests {
             };
             assert!(r.transform(0.0).apply(q).x.is_finite());
         }
+    }
+
+    /// The way is where the copy is now, and not the sum of the drags.
+    #[test]
+    fn copy_again_knows_where_the_copy_is() {
+        type Change = fn(&mut AppState);
+        let undo: Change = |st| {
+            st.nudge_selection(33.0, 4.0);
+            st.doc.undo();
+        };
+        let changes: [(&str, Change); 6] = [
+            ("undo", undo),
+            ("keys", |st| st.nudge_selection(20.0, -3.0)),
+            ("turn", |st| {
+                let ids = st.selected();
+                st.doc
+                    .edit("t", |d| d.transform_objects(&ids, &Transform::rotate_deg(30.0)));
+            }),
+            ("scale", |st| {
+                let ids = st.selected();
+                st.doc
+                    .edit("t", |d| d.transform_objects(&ids, &Transform::scale(1.2, 0.9)));
+            }),
+            ("mirror", |st| {
+                let ids = st.selected();
+                st.doc
+                    .edit("t", |d| d.transform_objects(&ids, &Transform::scale(-1.0, 1.0)));
+            }),
+            ("other tab", |st| {
+                st.nudge_selection(20.0, -3.0);
+                let here = st.active_tab;
+                st.open_tab();
+                st.switch_tab(here);
+            }),
+        ];
+        for (name, change) in changes {
+            let mut h = Harness::empty();
+            let a = rect_at(&mut h, 0.0);
+            h.st.selection.set(a);
+            h.st.duplicate_selection();
+            let b = h.st.selection.ids()[0];
+            change(&mut h.st);
+            h.st.selection.set(b);
+            h.st.copy_again();
+            let c = h.st.selection.ids()[0];
+            let pts = |id| points_of(h.st.doc.design().object(id).unwrap());
+            let (a, b, c) = (pts(a), pts(b), pts(c));
+            // The way from the first to the second is the way to the third.
+            let t = way_between(Transform::IDENTITY, &a, &b).unwrap();
+            for (x, y) in b.iter().zip(&c) {
+                assert!(t.apply(*x).distance(*y) < 1e-6, "{name}: {x:?} {y:?}");
+            }
+        }
+    }
+
+    /// A line of one direction has a turn and a scale, and points that went
+    /// their own ways have none.
+    #[test]
+    fn the_way_between_points() {
+        let p = [Point::ZERO, Point::new(10.0, 0.0), Point::new(20.0, 0.0)];
+        let t = Transform::rotate_deg(90.0).then(Transform::translate(3.0, 4.0));
+        let q = p.map(|x| t.apply(x));
+        let got = way_between(Transform::IDENTITY, &p, &q).unwrap();
+        assert!(got.apply(Point::new(0.0, 5.0)).distance(t.apply(Point::new(0.0, 5.0))) < 1e-9);
+        let mut bent = q;
+        bent[1].x += 1.0;
+        assert_eq!(way_between(Transform::IDENTITY, &p, &bent), None);
+        assert_eq!(way_between(Transform::IDENTITY, &p[..1], &q), None);
+    }
+
+    /// With Snap to Objects, the copy does not hold on to its own place of
+    /// the frame before.
+    #[test]
+    fn a_dragged_copy_does_not_snap_to_itself() {
+        use crate::manipulate::{begin_drag, end_drag, update_drag};
+        let mut h = Harness::empty();
+        let a = rect_at(&mut h, 0.0);
+        h.st.settings.snap_objects = true;
+        h.st.settings.snap_grid = false;
+        h.st.selection.set(a);
+        let map = h.map();
+        let from = map.to_screen(h.center_of(a));
+        // A drag of the object does the same steps as a drag of the copy.
+        let mut steps = Vec::new();
+        for mods in [Modifiers::NONE, Modifiers::ALT] {
+            begin_drag(&mut h.st, &map, from, mods);
+            let mut row = Vec::new();
+            for i in 1..30 {
+                let to = from + egui::Vec2::new(i as f32 * 2.0, 0.0);
+                update_drag(&mut h.st, &map, to, mods);
+                let id = h.st.dragged_copy.as_ref().map_or(a, |v| v[0]);
+                row.push((h.center_of(id).x * 1e4).round());
+            }
+            end_drag(&mut h.st, &map);
+            h.st.doc.undo();
+            h.st.selection.set(a);
+            steps.push(row);
+        }
+        // The object that stays is a place to snap to for the copy only near
+        // the start; after that the steps are the same.
+        assert_eq!(steps[0][20..], steps[1][20..]);
+        let grows = steps[1][20..].windows(2).all(|w| w[1] > w[0]);
+        assert!(grows, "{:?}", steps[1]);
+    }
+
+    /// Ctrl and a drag of an object that is not selected copies this object
+    /// only.
+    #[test]
+    fn a_copy_drag_of_another_object() {
+        for mods in [Modifiers::COMMAND, Modifiers::ALT] {
+            let mut h = Harness::empty();
+            let a = rect_at(&mut h, -40.0);
+            let b = rect_at(&mut h, 20.0);
+            h.st.selection.set(a);
+            let c = h.center_of(b);
+            let (from, to) = (h.screen(c), h.screen(c + Point::new(0.0, 30.0)));
+            h.drag(PointerButton::Primary, from, to, mods);
+            assert_eq!(h.st.doc.design().objects().len(), 3, "{mods:?}");
+        }
+    }
+
+    /// The window and the preview of one design go when another one comes,
+    /// and a drag ends in its own design.
+    #[test]
+    fn a_tab_change_ends_the_reference_line_and_the_drag() {
+        use crate::manipulate::{begin_drag, end_drag, update_drag};
+        let mut h = Harness::empty();
+        let a = rect_at(&mut h, 0.0);
+        h.st.selection.set(a);
+        let first = h.st.active_tab;
+        h.st.open_tab();
+        let second = h.st.active_tab;
+        let b = rect_at(&mut h, 0.0);
+        assert_eq!(a, b, "the same id");
+        h.st.selection.set(b);
+        h.st.open_ref_line(Point::ZERO, Point::new(10.0, 0.0));
+        h.st.show_preview("x".into(), |_| vec![a]);
+        let map = h.map();
+        let c = map.to_screen(h.center_of(b));
+        begin_drag(&mut h.st, &map, c, Modifiers::ALT);
+        update_drag(&mut h.st, &map, c + egui::Vec2::new(60.0, 0.0), Modifiers::ALT);
+        h.st.switch_tab(first);
+        assert!(h.st.ref_line.is_none() && h.st.ghost.is_none());
+        assert!(h.st.drag.is_none() && h.st.dragged_copy.is_none() && h.st.drag_step.is_none());
+        end_drag(&mut h.st, &map);
+        assert_eq!(h.st.doc.design().objects().len(), 1);
+        assert_eq!(h.st.selection.ids(), [a]);
+        h.st.switch_tab(second);
+        assert_eq!(h.st.doc.design().objects().len(), 2, "the copy stays there");
     }
 
     /// Another design has objects with the same ids: a move there does not

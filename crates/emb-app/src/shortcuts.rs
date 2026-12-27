@@ -68,6 +68,8 @@ struct KeyFile {
 }
 
 const KIND: &str = "shokujodx-shortcuts";
+/// The version of the files that this program writes and reads.
+const VERSION: u32 = 1;
 
 // ---- A key with its modifiers ----
 
@@ -130,18 +132,11 @@ impl Keys {
                 shift: true,
                 ..self
             },
-            Key::Plus | Key::Colon | Key::Questionmark | Key::Exclamationmark | Key::Pipe => {
+            Key::Plus | Key::Equals | Key::Colon | Key::Questionmark | Key::Exclamationmark | Key::Pipe => {
                 Keys { shift: false, ..self }
             }
             _ => self,
         }
-    }
-
-    /// The press `other` is this shortcut, with more modifiers (Shift or
-    /// Alt). The standard keys always took such a press.
-    fn takes(self, other: Keys) -> bool {
-        let (a, b) = (self.norm(), other.norm());
-        a.key == b.key && a.cmd == b.cmd && (!a.shift || b.shift) && (!a.alt || b.alt)
     }
 
     /// The text in the settings and in a file. It is the same on each
@@ -415,16 +410,11 @@ impl Table {
             .map(|(c, _)| *c)
     }
 
-    /// The command that a press of `k` runs: the one with this key, else one
-    /// with this key and fewer modifiers.
+    /// The command that a press of `k` runs. A press with one more modifier
+    /// is another key: without its command it does nothing, so a key that the
+    /// user moved never runs the command of its neighbor.
     pub fn command(&self, k: Keys) -> Option<Cmd> {
-        self.owner(k).or_else(|| {
-            self.rows
-                .iter()
-                .filter(|(c, _)| !fixed(*c))
-                .find(|(_, v)| v.iter().any(|x| x.takes(k)))
-                .map(|(c, _)| *c)
-        })
+        self.owner(k)
     }
 }
 
@@ -552,18 +542,14 @@ pub fn in_help(body: &str) -> String {
 /// such a key types goes too: else a field that the command opens gets it.
 pub fn presses(ctx: &egui::Context) -> Vec<(Cmd, bool)> {
     let now = current();
-    take_if(ctx, |k| now.table.command(k).filter(|c| !fixed(*c)))
+    // The standard keys of the clipboard come as its events.
+    let event = |c: Cmd, k: Keys| fixed(c) && standard(c).iter().any(|x| x.norm() == k.norm());
+    take_if(ctx, |k| now.table.command(k).filter(|c| !event(*c, k)))
 }
 
-/// Takes the key of one command from the input.
+/// Takes the key of one command from the input. While the user types in a
+/// field: only a key that types nothing (with Ctrl, or a function key).
 pub fn take(ctx: &egui::Context, cmd: Cmd) -> bool {
-    let now = current();
-    !take_if(ctx, |k| (now.table.command(k) == Some(cmd)).then_some(cmd)).is_empty()
-}
-
-/// As [`take`], also while the user types in a field: only a key that types
-/// nothing (with Ctrl, or a function key).
-pub fn take_in_field(ctx: &egui::Context, cmd: Cmd) -> bool {
     let typing = ctx.memory(|m| m.focused()).is_some();
     let now = current();
     let silent = |k: Keys| k.cmd || function_key(k.key);
@@ -578,20 +564,59 @@ fn function_key(k: Key) -> bool {
     n.len() > 1 && n.starts_with('F') && n[1..].chars().all(|c| c.is_ascii_digit())
 }
 
+/// For each event: it is a key that types a sign with AltGr (@ is AltGr+Q on
+/// a German keyboard). The window system layer gives such a press as the plain
+/// key Q, with no modifier (winit takes Ctrl and Alt away on Windows, and
+/// other systems do not have them). So it is never the key of a command.
+pub(crate) fn typed_with_altgr(i: &egui::InputState) -> Vec<bool> {
+    let right_alt = |e: &Event| {
+        matches!(
+            e,
+            Event::Key {
+                key: Key::AltRight,
+                pressed: true,
+                ..
+            }
+        )
+    };
+    // The right Alt key of a keyboard with no AltGr is Alt.
+    let altgr = !i.modifiers.alt && (i.keys_down.contains(&Key::AltRight) || i.events.iter().any(right_alt));
+    (0..i.events.len())
+        .map(|n| {
+            let Event::Key { key, modifiers: m, .. } = &i.events[n] else {
+                return false;
+            };
+            // Also with no sign of the right Alt key: a letter that types no
+            // letter. (A digit can type a sign: AZERTY.)
+            let letter = key.name().len() == 1 && key.name().as_bytes()[0].is_ascii_uppercase();
+            let sign = match i.events.get(n + 1) {
+                Some(Event::Text(t)) => !t.is_empty() && !t.chars().any(char::is_alphanumeric),
+                _ => false,
+            };
+            !m.alt && (altgr || letter && sign)
+        })
+        .collect()
+}
+
 fn take_if(ctx: &egui::Context, mut find: impl FnMut(Keys) -> Option<Cmd>) -> Vec<(Cmd, bool)> {
     ctx.input_mut(|i| {
+        let mut altgr = typed_with_altgr(i).into_iter();
         let mut out: Vec<(Cmd, bool)> = Vec::new();
         let mut typed = false;
-        i.events.retain(|e| match e {
-            Event::Key {
-                key,
-                pressed: true,
-                repeat,
-                modifiers,
-                ..
-            } => {
+        i.events.retain(|e| match (e, altgr.next().unwrap_or(false)) {
+            (
+                Event::Key {
+                    key,
+                    pressed: true,
+                    repeat,
+                    modifiers,
+                    ..
+                },
+                sign,
+            ) => {
                 typed = false;
-                let Some(c) = Keys::of(*key, *modifiers).and_then(&mut find) else {
+                let key = Keys::of(*key, *modifiers).filter(|_| !sign);
+                let Some(c) = key.and_then(&mut find) else {
                     return true;
                 };
                 if !out.iter().any(|(x, _)| *x == c) {
@@ -601,7 +626,7 @@ fn take_if(ctx: &egui::Context, mut find: impl FnMut(Keys) -> Option<Cmd>) -> Ve
                 false
             }
             // The text of the key that was taken.
-            Event::Text(_) if typed => {
+            (Event::Text(_), _) if typed => {
                 typed = false;
                 false
             }
@@ -659,6 +684,15 @@ impl AppState {
                 self.sequence_selected(tr("Move Forward One"), |d, ids| d.step_objects(ids, Step::Forward));
             }
             Cmd::FindCommand => self.open_palette(),
+            // A key of the user for the clipboard: as Ctrl+X, Ctrl+C and Ctrl+V.
+            Cmd::Cut | Cmd::Copy | Cmd::Paste if repeat || self.drag.is_some() || self.kiosk.is_some() => {}
+            Cmd::Cut => self.cut_selection(ctx),
+            Cmd::Copy => self.copy_selection(ctx),
+            Cmd::Paste => {
+                self.paste_key.ask();
+                ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste);
+                ctx.request_repaint();
+            }
             // A key that the user gave to a command: as its button. Not again
             // and again while the key is held, and not in a drag or in the
             // kiosk of a shop, which has no such button.
@@ -685,6 +719,12 @@ pub fn read_file(p: &std::path::Path) -> Result<KeySet, String> {
     if f.kind != KIND {
         return Err(bad());
     }
+    if f.version > VERSION {
+        return Err(tr(
+            "A newer version of the program wrote this file of keyboard shortcuts. Update the program first.",
+        )
+        .into());
+    }
     let name = if f.name.trim().is_empty() {
         p.file_stem()
             .map(|s| s.to_string_lossy().into_owned())
@@ -702,7 +742,7 @@ pub fn read_file(p: &std::path::Path) -> Result<KeySet, String> {
 pub fn write_file(p: &std::path::Path, set: &KeySet) -> Result<(), String> {
     let f = KeyFile {
         kind: KIND.into(),
-        version: 1,
+        version: VERSION,
         name: set.name.clone(),
         keys: set.keys.clone(),
     };
@@ -760,9 +800,16 @@ impl AppState {
             return false;
         }
         let mut got = None;
+        let mut sign = false;
         ctx.input_mut(|i| {
+            let mut altgr = typed_with_altgr(i).into_iter();
             i.events.retain(|e| {
+                let typed = altgr.next().unwrap_or(false);
                 let k = match e {
+                    Event::Key { key, pressed: true, .. } if typed => {
+                        sign |= !modifier(*key);
+                        None
+                    }
                     Event::Key {
                         key,
                         pressed: true,
@@ -779,6 +826,8 @@ impl AppState {
         });
         if let Some(k) = got {
             self.push_shortcut(cmd, k, ctx.os().is_mac());
+        } else if sign {
+            self.shortcuts_window.note = tr("AltGr types a character with this key. Push another key.").into();
         }
         true
     }
@@ -1419,8 +1468,195 @@ mod tests {
             };
             assert_eq!(t.command(k), Some(Cmd::ZoomIn));
         }
-        // More modifiers than the key needs, as before.
-        assert_eq!(t.command(ctrl_shift(Key::J)), Some(Cmd::Join));
+        // The equals sign needs Shift on a German keyboard.
+        let equals = Keys {
+            shift: true,
+            ..plain(Key::Equals)
+        };
+        assert_eq!(t.command(equals), Some(Cmd::ZoomIn));
+        // One more modifier is another key.
+        assert_eq!(t.command(ctrl_shift(Key::J)), None);
+    }
+
+    /// A key that the user moved or removed does nothing: it does not run the
+    /// command whose key has one modifier less.
+    #[test]
+    fn a_moved_key_runs_no_other_command() {
+        for (cmd, new, before) in [
+            (Cmd::SaveAs, "F12", "Ctrl+Shift+S"),
+            (Cmd::Redo, "F7", "Ctrl+Shift+Z"),
+            (Cmd::HideSelected, "", "Alt+V"),
+            (Cmd::ToStart, "", "Ctrl+Shift+OpenBracket"),
+            (Cmd::RotateCcw, "", "Ctrl+Shift+R"),
+            (Cmd::SelectPrev, "", "Shift+Tab"),
+        ] {
+            let t = Table::new(&map(&[(cmd, new)]), false).0;
+            assert_eq!(t.command(Keys::parse(before).unwrap()), None, "{before}");
+        }
+        // In the program: Ctrl+Shift+Z does not undo.
+        let mut h = Harness::new();
+        with(&mut h, &[(Cmd::Redo, "F7")]);
+        h.st.select_all();
+        h.st.duplicate_selection();
+        let n = h.st.doc.design().objects().len();
+        h.frame(press(ctrl_shift(Key::Z)));
+        assert_eq!(h.st.doc.design().objects().len(), n);
+    }
+
+    /// The key of the user for Cut, Copy and Paste works.
+    #[test]
+    fn a_key_for_the_clipboard() {
+        let mut h = Harness::new();
+        with(&mut h, &[(Cmd::Cut, "F7"), (Cmd::Copy, "F8"), (Cmd::Paste, "F9")]);
+        h.st.select_all();
+        let n = h.st.doc.design().objects().len();
+        assert!(n > 0);
+        h.frame(press(plain(Key::F8)));
+        assert_eq!(h.st.clipboard.as_ref().map(|c| c.objects.len()), Some(n));
+        h.st.clipboard = None;
+        h.frame(press(plain(Key::F7)));
+        assert_eq!(h.st.doc.design().objects().len(), 0);
+        // The system has no text for a test: the objects of the program come.
+        h.frame(press(plain(Key::F9)));
+        for _ in 0..3 {
+            h.frame(vec![]);
+        }
+        assert_eq!(h.st.doc.design().objects().len(), n, "one time");
+        // With an answer of the system, too.
+        h.frame(press(plain(Key::F9)));
+        let text = serde_json::to_string(h.st.clipboard.as_ref().unwrap()).unwrap();
+        h.frame(vec![Event::Paste(text)]);
+        for _ in 0..3 {
+            h.frame(vec![]);
+        }
+        assert_eq!(h.st.doc.design().objects().len(), 2 * n);
+    }
+
+    /// A letter for Undo, for a sketch command or for another one never runs
+    /// while a field has the keyboard: also not in the picture wizard, which
+    /// has its own Undo.
+    #[test]
+    fn a_letter_for_undo_in_the_picture_wizard() {
+        use crate::test_util::logos;
+        let mut h = logos::harness(&logos::black());
+        h.st.save_settings = false;
+        h.st.open_wizard();
+        let w = h.st.wizard.as_mut().unwrap();
+        w.step = crate::wizard::Step::Background;
+        w.remove_at(180, 50);
+        w.wait_for_edit();
+        let undone = |h: &Harness| h.st.wizard.as_ref().unwrap().note.starts_with("Last change undone");
+        assert!(!undone(&h));
+        with(&mut h, &[(Cmd::Undo, "U")]);
+        let field = egui::Id::new("some field");
+        h.ctx.memory_mut(|m| m.request_focus(field));
+        h.frame(press(plain(Key::U)));
+        assert!(!undone(&h), "the letter is for the field");
+        h.ctx.memory_mut(|m| m.surrender_focus(field));
+        h.frame(press(plain(Key::U)));
+        assert!(undone(&h));
+    }
+
+    /// Reset to defaults in the options keeps the keys and the sets.
+    #[test]
+    fn a_reset_of_the_options_keeps_the_keys() {
+        let mut s = crate::workspace::Settings {
+            snap_px: 3.0,
+            ..Default::default()
+        };
+        s.shortcuts.keys = map(&[(Cmd::Group, "F7")]);
+        s.shortcuts.sets = vec![KeySet::default()];
+        let r = s.reset();
+        assert_eq!(r.shortcuts, s.shortcuts);
+        assert_ne!(r.snap_px, 3.0);
+    }
+
+    /// AltGr+Q types @ on a German keyboard, and comes as a plain Q: it runs
+    /// nothing, and the window does not keep it.
+    #[test]
+    fn a_sign_of_altgr_is_no_key() {
+        let key = |key, pressed| Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        let mut h = Harness::new();
+        with(&mut h, &[(Cmd::Duplicate, "Q"), (Cmd::Export, "M")]);
+        h.st.select_all();
+        let n = h.st.doc.design().objects().len();
+        // The text says it, also when the right Alt key does not come.
+        h.frame(vec![key(Key::Q, true), Event::Text("@".into()), key(Key::Q, false)]);
+        assert_eq!(h.st.doc.design().objects().len(), n);
+        // AltGr+M types a letter: the right Alt key says it.
+        h.frame(vec![key(Key::AltRight, true)]);
+        h.frame(vec![key(Key::M, true), Event::Text("µ".into())]);
+        assert!(h.st.export.is_none());
+        h.st.toggle_shortcuts();
+        h.st.shortcuts_window.waits = Some(Cmd::Group);
+        h.frame(vec![key(Key::E, true), Event::Text("€".into())]);
+        assert_eq!(h.st.shortcuts_window.draft.as_ref().map(BTreeMap::len), Some(2));
+        assert!(h.st.shortcuts_window.ask.is_none() && !h.st.shortcuts_window.note.is_empty());
+        assert_eq!(h.st.shortcuts_window.waits, Some(Cmd::Group));
+        h.st.toggle_shortcuts();
+        // Without AltGr, also a key that types a letter of another alphabet.
+        h.frame(vec![key(Key::AltRight, false)]);
+        h.frame(vec![key(Key::Q, true), Event::Text("й".into()), key(Key::Q, false)]);
+        assert_eq!(h.st.doc.design().objects().len(), 2 * n);
+    }
+
+    /// The moved key of Delete and of Select All does what the standard key
+    /// does: the nodes of Reshape and the parts of a sketch.
+    #[test]
+    fn a_moved_delete_key_is_for_the_nodes_and_the_sketch() {
+        use emb_geom::{Path, Point};
+        for (code, k) in [(None, plain(Key::Delete)), (Some("F7"), plain(Key::F7))] {
+            let mut h = Harness::empty();
+            if let Some(code) = code {
+                with(&mut h, &[(Cmd::Delete, code), (Cmd::SelectAll, "F8")]);
+            }
+            let p = |x, y| Point::new(x, y);
+            let pts = [p(0.0, 0.0), p(20.0, 0.0), p(25.0, 10.0), p(20.0, 20.0), p(0.0, 20.0)];
+            let id = h.st.doc.edit("t", |d| {
+                let t = d.add_thread("a", emb_model::Rgb(1, 2, 3));
+                d.add_object(
+                    t,
+                    emb_model::ObjectKind::Fill {
+                        outer: Path::polygon(&pts),
+                        holes: Vec::new(),
+                        params: Default::default(),
+                    },
+                )
+            });
+            h.st.selection.set(id);
+            h.st.set_tool(crate::draw::Tool::Reshape);
+            h.frame(vec![]);
+            let at = h.screen(p(25.0, 10.0));
+            h.click(egui::PointerButton::Primary, at);
+            assert!(h.st.has_selected_nodes());
+            h.frame(press(k));
+            let d = h.st.doc.design();
+            let outer = d.object(id).and_then(|o| o.kind.paths().next().cloned());
+            assert_eq!(
+                outer.expect("the object stays").flatten(0.1)[0].points.len(),
+                4,
+                "{code:?}"
+            );
+            // Sketch mode: the parts of the sketch, and no object.
+            h.st.set_tool(crate::draw::Tool::Select);
+            h.st.selection.clear();
+            h.st.start_sketch();
+            h.st.edit_sketch("t", None, |sk| {
+                sk.add_point(p(0.0, 0.0));
+            });
+            let all = if code.is_some() { plain(Key::F8) } else { ctrl(Key::A) };
+            h.frame(press(all));
+            assert!(!h.st.sketch.as_ref().unwrap().selection.is_empty(), "{code:?}");
+            h.frame(press(k));
+            assert!(h.st.sketch.as_ref().unwrap().selection.is_empty(), "{code:?}");
+            assert!(h.st.doc.design().object(id).is_some());
+        }
     }
 
     /// Each command of the ribbon takes a key, and the key runs it.
@@ -1647,6 +1883,7 @@ mod tests {
             "{",
             "[]",
             "{\"kind\":\"x\",\"version\":1,\"keys\":{}}",
+            "{\"kind\":\"shokujodx-shortcuts\",\"version\":2,\"keys\":{}}",
             "{\"keys\":{\"Undo\":5}}",
         ] {
             std::fs::write(&p, bad).unwrap();

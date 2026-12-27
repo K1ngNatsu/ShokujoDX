@@ -328,7 +328,9 @@ pub fn begin_drag(st: &mut AppState, map: &ViewMap, press: Pos2, mods: Modifiers
     match canvas::pick(st, map.view.to_mm(map.rect, press)) {
         Some(id) => {
             if !st.selection.contains(id) {
-                if mods.command || mods.shift {
+                // Ctrl copies (ADR 0313): only this object, and not the
+                // selection too.
+                if mods.shift {
                     st.selection.toggle(id);
                 } else {
                     st.selection.set(id);

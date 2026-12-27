@@ -568,6 +568,7 @@ pub fn calibrated(scale: f64, measured: f64, line_mm: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::canvas_options::{Check, Quiet};
     use crate::test_util::Harness;
 
     #[test]
@@ -663,8 +664,11 @@ mod tests {
         std::fs::remove_dir_all(folder).ok();
         // A PES file of this machine has a note.
         let d = h.st.doc.design();
-        assert_eq!(crate::export::format_notes(d, &h.st.machines, ["pes"]).len(), 2);
-        assert!(crate::export::format_notes(d, &h.st.machines, ["dst"]).is_empty());
+        assert_eq!(
+            crate::export::format_notes(d, &h.st.machines, ["pes"], &Default::default()).len(),
+            2
+        );
+        assert!(crate::export::format_notes(d, &h.st.machines, ["dst"], &Default::default()).is_empty());
         // The standard settings give the file of before.
         h.st.set_machine_file("tajima_tmex_c1201", FileSettings::default());
         assert!(h.st.settings.machine_files.is_empty());
@@ -752,8 +756,96 @@ mod tests {
     /// have: here the cut lines of a borer that the machine does not have.
     #[test]
     fn each_output_path_gives_the_notes() {
-        use crate::lettering::LetteringDialog;
+        let (note, said) = notes_of_each_path("tajima", &["dst"], Quiet::new());
+        assert_eq!(note.len(), 1, "{note:?}");
+        for (path, text) in said {
+            assert!(text.contains(&note[0]), "{path}: {text}");
+        }
+    }
+
+    /// With each switch off, a danger (the cut lines that are not there) is
+    /// on each path, and only the other notes go (ADR 0312).
+    #[test]
+    fn a_danger_is_on_each_output_path_with_the_switches_off() {
+        let (all, said) = notes_of_each_path("generic_pes", &["pes"], Quiet::new());
+        assert_eq!(all.len(), 2, "{all:?}");
+        for (path, text) in said {
+            assert!(all.iter().all(|n| text.contains(n)), "{path}: {text}");
+        }
+        let (danger, said) = notes_of_each_path("generic_pes", &["pes"], Check::ALL.into());
+        assert_eq!(danger.len(), 1, "{danger:?}");
+        let gone = all.iter().find(|n| **n != danger[0]).unwrap();
+        for (path, text) in said {
+            assert!(text.contains(&danger[0]), "{path}: {text}");
+            assert!(!text.contains(gone), "{path}: {text}");
+        }
+    }
+
+    /// The knife that leaves the hoop: with each switch off, Design Info has
+    /// it in the folded list, and each file tells it, also with one hoop.
+    #[test]
+    fn a_knife_out_of_the_hoop_is_never_silent() {
         let mut h = Harness::empty();
+        h.st.doc.edit("Design", |d| {
+            d.machine = Some("tajima".into());
+            d.hoop.selection = emb_model::HoopSelection::Preset {
+                id: "medium_130x180".into(),
+            };
+            let t = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+            let at = d.hoop.center + emb_geom::Point::new(0.0, -80.0);
+            let ring = |r: f64| emb_model::ObjectKind::Running {
+                path: emb_geom::Path::ellipse(at, r, r),
+                params: Default::default(),
+            };
+            d.add_object(t, ring(8.0));
+            let hole = d.add_object(t, ring(3.0));
+            d.make_borer(&[hole], 1.0);
+        });
+        let file = |mm: f64| FileSettings {
+            borer_needle: Some(10),
+            borer_offset_mm: mm,
+            ..Default::default()
+        };
+        let knife = crate::export::knife_out();
+        h.st.set_machine_file("tajima", file(0.0));
+        assert!(!h.st.output_notes(["dst"]).contains(&knife));
+        h.st.set_machine_file("tajima", file(12.0));
+        let has = |v: &[crate::info::Issue]| v.iter().any(|i| i.check == Some(Check::BorerOut));
+        assert!(has(&h.st.design_info().issues));
+        let mut s = h.st.settings.clone();
+        s.quiet_checks = Check::ALL.into();
+        h.st.set_settings(s);
+        let info = h.st.design_info();
+        assert!(!has(&info.issues) && has(&info.quiet));
+        // Send to USB, the email and the hoopings; the export window.
+        assert!(h.st.output_notes(["dst"]).contains(&knife));
+        assert!(h.st.export_report().warnings.iter().any(|w| w.text == knife));
+        // The jobs.
+        let dir = std::env::temp_dir().join(format!("emb-knife-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        h.st.queue_output_to(&dir, "all", false, true).unwrap();
+        h.st.wait_jobs();
+        let said = h.st.jobs.jobs.last().unwrap().lines.join(" ");
+        let project = dir.join("in.embproj");
+        std::fs::write(&project, emb_model::project::to_string(h.st.doc.design())).unwrap();
+        let library = h.st.library_send_notes(&[project]);
+        std::fs::remove_dir_all(&dir).ok();
+        assert!(said.contains(&knife), "{said}");
+        assert!(library.contains(&knife), "{library:?}");
+    }
+
+    /// The notes for the files `exts` of a design with a cut line of a borer
+    /// and a thread out of the needle, and what each path that writes or sends
+    /// files says of it, with the warnings `off`.
+    fn notes_of_each_path(machine: &str, exts: &[&str], off: Quiet) -> (Vec<String>, Vec<(&'static str, String)>) {
+        use crate::lettering::LetteringDialog;
+        static RUN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let run = RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let mut h = Harness::empty();
+        let mut s = h.st.settings.clone();
+        s.quiet_checks = off;
+        h.st.set_settings(s);
         let circle = |r: f64| emb_model::ObjectKind::Running {
             path: emb_geom::Path::ellipse(emb_geom::Point::ZERO, r, r),
             params: Default::default(),
@@ -765,16 +857,18 @@ mod tests {
             10.0,
         ));
         h.st.doc.edit("Design", |d| {
-            d.machine = Some("tajima".into());
+            d.machine = Some(machine.into());
             let t = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
-            d.add_object(t, circle(8.0));
+            let line = d.add_object(t, circle(8.0));
+            d.object_mut(line).unwrap().stitch_functions = vec![emb_model::StitchFunction::new(
+                emb_model::StitchPlace::at(emb_geom::Point::new(8.0, 0.0)),
+                emb_model::FunctionKind::NeedleOut,
+            )];
             let hole = d.add_object(t, circle(3.0));
             d.make_borer(&[hole], 1.0);
         });
-        let note = h.st.output_notes(["dst"]);
-        assert_eq!(note.len(), 1, "{note:?}");
-        let note = note[0].clone();
-        let dir = std::env::temp_dir().join(format!("emb-notes-{}", std::process::id()));
+        let notes = h.st.output_notes(exts);
+        let dir = std::env::temp_dir().join(format!("emb-notes-{}-{run}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let project = dir.join("in.embproj");
@@ -785,7 +879,7 @@ mod tests {
             let j = st.jobs.jobs.last().unwrap();
             j.lines.join(" ")
         };
-        let mut said: Vec<(&str, String)> = Vec::new();
+        let mut said: Vec<(&'static str, String)> = Vec::new();
         // Send to USB: the design, and designs of the library.
         let drive = crate::send::Drive {
             mount: dir.clone(),
@@ -858,9 +952,7 @@ mod tests {
         h.st.run_output_hoopings(&dir.join("hoopings"), "h", false);
         said.push(("hoopings", h.st.message.clone()));
         std::fs::remove_dir_all(&dir).ok();
-        for (path, text) in said {
-            assert!(text.contains(&note), "{path}: {text}");
-        }
+        (notes, said)
     }
 
     /// The number of needles that the user set decides if the borer is there.

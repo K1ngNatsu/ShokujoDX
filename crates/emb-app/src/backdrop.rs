@@ -252,6 +252,10 @@ impl AppState {
 /// The picture of the system clipboard. `None`: there is none.
 #[cfg(not(target_arch = "wasm32"))]
 fn clipboard_picture() -> Option<Result<emb_art::RgbaImage, String>> {
+    // A test does not read the clipboard of the person at the computer.
+    if cfg!(test) {
+        return None;
+    }
     let img = arboard::Clipboard::new().ok()?.get_image().ok()?;
     let (w, h) = (u32::try_from(img.width).ok()?, u32::try_from(img.height).ok()?);
     if w == 0 || h == 0 {
@@ -275,9 +279,22 @@ pub struct PasteKey {
     known: bool,
     /// Ctrl was down since the last V. (It can come up before the V.)
     command: bool,
+    /// A key of the user asked for the text of the clipboard: the frames
+    /// that it can take.
+    asked: u8,
 }
 
 impl PasteKey {
+    /// A key of the user for Paste asked the system for its text. With no
+    /// answer, [`PasteKey::no_text`] says so.
+    pub fn ask(&mut self) {
+        self.asked = 2;
+    }
+
+    pub fn is_asked(&self) -> bool {
+        self.asked > 0
+    }
+
     /// Looks at the events of a frame: `true` if Ctrl+V found no text.
     /// `command`: Ctrl is down in this frame.
     pub fn no_text(&mut self, events: &[egui::Event], command: bool) -> bool {
@@ -305,6 +322,11 @@ impl PasteKey {
                 egui::Event::WindowFocused(_) => *self = Self::default(),
                 _ => {}
             }
+        }
+        if self.asked > 0 {
+            let text = events.iter().any(|e| matches!(e, egui::Event::Paste(_)));
+            self.asked = if text { 0 } else { self.asked - 1 };
+            found |= !text && self.asked == 0;
         }
         found
     }

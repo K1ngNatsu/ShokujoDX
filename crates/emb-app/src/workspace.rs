@@ -1187,6 +1187,16 @@ pub fn keep_bad_file(path: &std::path::Path) -> Option<std::path::PathBuf> {
 }
 
 impl Settings {
+    /// The settings of a new user, but what the user made stays: the tool
+    /// values and the keyboard shortcuts.
+    pub fn reset(&self) -> Settings {
+        Settings {
+            defaults: self.defaults.clone(),
+            shortcuts: self.shortcuts.clone(),
+            ..Settings::default()
+        }
+    }
+
     /// Reads the settings file. A missing file gives the defaults, and so
     /// does each part of the file that the program cannot read.
     pub fn load() -> Settings {
@@ -1459,11 +1469,13 @@ impl AppState {
         let tol = f64::from(s.snap_px) / map.view.scale();
         if s.snap_objects {
             // A part of an object that is not selected (a moved object does
-            // not snap to itself). Distances do not change with the rotation.
+            // not snap to itself, and the copy of a drag neither). Distances
+            // do not change with the rotation.
+            let copy = self.dragged_copy.as_deref().unwrap_or_default();
             let objs = d
                 .objects()
                 .iter()
-                .filter(|o| !self.selection.contains(o.id))
+                .filter(|o| !self.selection.contains(o.id) && !copy.contains(&o.id))
                 .map(|o| &**o);
             if let Some((kind, q)) = object_snap(objs, p, tol) {
                 return SnapHit {
@@ -2285,13 +2297,11 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
             ui.separator();
             // Wrapped: the note is long in a translation.
             ui.horizontal_wrapped(|ui| {
-                if ui.button(tr("Reset to defaults")).clicked() {
-                    let defaults = s.defaults.clone();
-                    // The sets of keys are work of the user.
-                    let sets = std::mem::take(&mut s.shortcuts.sets);
-                    s = Settings::default();
-                    s.defaults = defaults;
-                    s.shortcuts.sets = sets;
+                let reset = ui.button(tr("Reset to defaults")).on_hover_text(tr(
+                    "Your keyboard shortcuts stay: Change Shortcuts has the standard keys.",
+                ));
+                if reset.clicked() {
+                    s = s.reset();
                 }
                 ui.weak(tr("Changes apply at once and are saved for the next start."));
             });

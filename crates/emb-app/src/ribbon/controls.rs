@@ -338,6 +338,9 @@ pub(super) fn pointer_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) 
 /// The menu of commands under a button of a column.
 fn cmd_menu(resp: &egui::Response, st: &mut AppState, s: &SelInfo, cmds: &[Cmd]) {
     let ctx = resp.ctx.clone();
+    for cmd in cmds {
+        note_rect(&format!("{MORE_KEY}{}", cmd.meta().1), resp.rect);
+    }
     egui::Popup::menu(resp).show(|ui| {
         for &cmd in cmds {
             let (_, label, tip) = cmd.meta();
@@ -381,6 +384,7 @@ pub(super) fn views_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
         s,
         &[Cmd::Toggle(Flag::SplitView), Cmd::NewView, Cmd::OtherDesign],
     );
+    cmd_button(ui, st, s, Cmd::PreviousView, false);
 }
 
 /// View > Panels: open and close each panel.
@@ -528,8 +532,10 @@ pub(super) fn zoom_factor(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
         crate::corners::zoom_combo(ui, st);
         ui.horizontal(|ui| {
             for (cmd, text) in [(Cmd::ZoomTwice(false), "½×"), (Cmd::ZoomTwice(true), "2×")] {
-                let (_, _, tip) = cmd.meta();
-                if ui.small_button(text).on_hover_text(tip).clicked() && st.can(cmd, s) {
+                let (_, label, tip) = cmd.meta();
+                let r = ui.small_button(text).on_hover_text(tip);
+                note_rect(label, r.rect);
+                if r.clicked() && st.can(cmd, s) {
                     st.run(cmd, &ui.ctx().clone());
                 }
             }

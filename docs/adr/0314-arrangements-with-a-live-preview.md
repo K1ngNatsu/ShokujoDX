@@ -14,7 +14,13 @@ looked, and took them back.
   outlines of the objects that it gives (`ghost.rs`). So the preview and the
   result cannot differ, also with a merge; a test compares them for each kind.
 - The preview is made again only when the design, the selection or a value
-  changes. The Reference Line window uses the same preview.
+  changes. The Ref Line window uses the same preview.
+- A merge of many copies can take seconds. Its preview runs on a thread, one
+  at a time, and the window says "The copies are being merged…". **Make
+  Copies** is off until it is ready, and then puts in the design that the
+  thread made. The areas join two halves at a time: 500 copies of a shape with
+  600 points took 15 seconds and take 2 now.
+- Right, below and the rows are those of the screen, also in a turned design.
 - New values: distances between edges or centers, a shift and a mirror for
   each second row (`ArrayWays`), an oval and copies that stay upright
   (`WreathWays`). The standard values give the arrangements of before.

@@ -19,7 +19,7 @@ they sew.
   about it. Hold **Ctrl** to keep the original.
 - **Ref Points**: click two points on the selection, then the places
   where they go. The selection moves, turns and scales to fit.
-- **Reference Line**: click the two ends of a line on the selection, then
+- **Ref Line**: click the two ends of a line on the selection, then
   type the length and the angle that the line must have. The first end
   stays. With **Scale the objects to the length** off, the objects only
   turn.
@@ -45,7 +45,8 @@ the others follow.
   their turn handle. The objects stay, and a copy goes with the pointer. On
   a touch screen, turn on **Arrange > Copy with Drag**.
 - **Copy Again** ([Ctrl+Shift+D](key:CopyAgain)) makes the last copy one more
-  time, at the same distance and turn. For a row of ten copies, drag one copy
+  time, at the same distance and turn. A move, a turn or a scale of the copy
+  counts. For a row of ten copies, drag one copy
   and press the keys nine times.
 - **Arrangements** opens a window that makes copies of the selection. The
   canvas shows the copies while you change the values, and **Make Copies**

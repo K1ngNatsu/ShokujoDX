@@ -192,7 +192,7 @@ impl AppState {
             }
         }
         // What the files do not have, as for each other output.
-        let mut notes = crate::export::format_notes(&d, &self.machines, &formats);
+        let mut notes = crate::export::format_notes(&d, &self.machines, &formats, &self.settings.quiet_checks);
         notes.extend(knife);
         if !notes.is_empty() {
             self.notice = Some(crate::file::Notice {

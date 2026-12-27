@@ -48,7 +48,8 @@ siguen los demás.
   objetos, o su control de giro. Los objetos se quedan, y una copia va con el
   puntero. En una pantalla táctil, active **Organizar > Copiar al arrastrar**.
 - **Copiar otra vez** ([Ctrl+Mayús+D](key:CopyAgain)) hace la última copia una
-  vez más, a la misma distancia y giro. Para una fila de diez copias, arrastre
+  vez más, a la misma distancia y giro. Mover, girar o escalar la copia
+  también cuenta. Para una fila de diez copias, arrastre
   una copia y pulse las teclas nueve veces.
 - **Disposiciones** abre una ventana que crea copias de la selección. El
   lienzo muestra las copias mientras cambia los valores, y **Crear copias**

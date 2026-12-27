@@ -50,7 +50,6 @@ pub(super) const DIGITIZE: &[Panel] = &[
         items: &[
             Large(t(Tool::Line)),
             Small(&[t(Tool::Manual), t(Tool::Freehand), t(Tool::SmartDraw)]),
-            Small(&[t(Tool::Sections)]),
         ],
     },
     Panel {
@@ -74,8 +73,9 @@ pub(super) const DIGITIZE: &[Panel] = &[
         title: "Basic Shapes",
         main: false,
         items: &[
-            Small(&[t(Tool::Rectangle), t(Tool::RoundRect), t(Tool::Ellipse)]),
-            Small(&[t(Tool::Star), t(Tool::LibraryShape)]),
+            // The long names in one column: the panel is narrow.
+            Small(&[t(Tool::Rectangle), t(Tool::RoundRect), t(Tool::LibraryShape)]),
+            Small(&[t(Tool::Ellipse), t(Tool::Star)]),
         ],
     },
     Panel {
@@ -86,7 +86,10 @@ pub(super) const DIGITIZE: &[Panel] = &[
     Panel {
         title: "Decorate",
         main: false,
-        items: &[Large(Cmd::Borders), Small(&[Cmd::Buttonholes, Cmd::Blends])],
+        items: &[
+            Large(Cmd::Borders),
+            Small(&[Cmd::Buttonholes, Cmd::Blends, t(Tool::Sections)]),
+        ],
     },
     Panel {
         title: "Appliqué",

@@ -18,6 +18,11 @@ stitch type.
 - The shape becomes a fill, a running line, a satin column along its outline
   (a line with a width) or a vector. The current properties of the design give
   the stitch settings.
+- A column along a shape is as wide as the field says, or narrower: it must not
+  go over itself at a neck or fill a part of the shape, and the holes stay
+  open (`shape_library::column_width`). A small hole that would make the
+  column much narrower (the eye of a fish) has no column. A message says the
+  width when it is narrower.
 - The library is a tool with a window (`shapes_window.rs`). The window is open
   while the tool is on. A drag gives the box, and a click places the shape
   30 mm large.

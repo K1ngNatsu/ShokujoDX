@@ -304,10 +304,23 @@ pub enum Check {
     Locks,
     SameThread,
     CapOrder,
+    /// A cut of the borer that leaves the hoop field (ADR 0334).
+    BorerOut,
+    /// Cut lines of the borer that are not in the file, and other objects
+    /// that have the borer (ADR 0334).
+    Borer,
+    /// The frame stays at a stop: the file cannot move it out (ADR 0304).
+    FrameStays,
+    /// Functions at stitches and file settings that the file does not have
+    /// (ADR 0282, 0333).
+    FileLimits,
 }
 
+/// The kinds of the warnings that the user switched off.
+pub type Quiet = BTreeSet<Check>;
+
 impl Check {
-    pub const ALL: [Check; 17] = [
+    pub const ALL: [Check; 21] = [
         Check::HoopMargin,
         Check::Needles,
         Check::ShortStitches,
@@ -325,6 +338,10 @@ impl Check {
         Check::Locks,
         Check::SameThread,
         Check::CapOrder,
+        Check::BorerOut,
+        Check::Borer,
+        Check::FrameStays,
+        Check::FileLimits,
     ];
 
     pub fn label(self) -> &'static str {
@@ -346,6 +363,10 @@ impl Check {
             Check::Locks => tr("Starts and ends with no lock stitches"),
             Check::SameThread => tr("A color change to the same thread"),
             Check::CapOrder => tr("The sew order on a cap frame"),
+            Check::BorerOut => tr("Cuts of the borer outside the hoop field"),
+            Check::Borer => tr("Cut lines of a borer that are not right for the machine or the file"),
+            Check::FrameStays => tr("A file that cannot move the frame out at a stop"),
+            Check::FileLimits => tr("Functions and machine settings that a file does not have"),
         }
     }
 
@@ -364,12 +385,30 @@ impl Check {
                 | Check::NoStitches
                 | Check::MissingLetters
                 | Check::LooseLace
+                | Check::BorerOut
+                | Check::Borer
         )
+    }
+
+    /// The kind of a note of a machine file.
+    pub fn of_note(kind: emb_formats::NoteKind) -> Check {
+        use emb_formats::NoteKind;
+        match kind {
+            NoteKind::Borer => Check::Borer,
+            NoteKind::FrameOut => Check::FrameStays,
+            NoteKind::Function | NoteKind::Setting => Check::FileLimits,
+        }
+    }
+
+    /// `true`: the windows and the jobs that write files tell it. A danger is
+    /// never silent there: they have no folded list (ADR 0312).
+    pub fn told_with_files(self, off: &Quiet) -> bool {
+        self.danger() || !off.contains(&self)
     }
 }
 
 /// The switches of the warnings, in the Options.
-pub fn warnings_ui(ui: &mut egui::Ui, off: &mut BTreeSet<Check>) {
+pub fn warnings_ui(ui: &mut egui::Ui, off: &mut Quiet) {
     let title = if off.is_empty() {
         tr("Warnings").to_string()
     } else {
@@ -377,10 +416,11 @@ pub fn warnings_ui(ui: &mut egui::Ui, off: &mut BTreeSet<Check>) {
     };
     egui::CollapsingHeader::new(title)
         .id_salt("warning_switches")
+        .default_open(!off.is_empty())
         .show(ui, |ui| {
             ui.add(
                 egui::Label::new(egui::RichText::new(tr(
-                    "The warnings of Design Info. A warning with ⚠ is a danger for the machine or the design: when it is off, it goes to the list Switched Off at the end of the warnings.",
+                    "The warnings of Design Info, and the notes on the machine files. A warning with ⚠ is a danger for the machine or the design: when it is off, it goes to the folded list at the end of the warnings of Design Info. The windows and the jobs that write files always tell a danger.",
                 )).weak())
                 .wrap(),
             );
@@ -539,6 +579,54 @@ mod tests {
         assert!(x.distance(Point::new(10.5, 10.5)) < 1e-9, "{x:?}");
         let y = crate::guides::snap_line(&d, raw, 1.0, SnapAxes::Y).unwrap();
         assert!(y.distance(Point::new(10.0, 10.0)) < 1e-9, "{y:?}");
+    }
+
+    /// The status bar tells the dangers that are off, also when it has other
+    /// warnings.
+    #[test]
+    fn the_status_bar_tells_the_dangers_that_are_off() {
+        let mut h = crate::test_util::Harness::empty();
+        // Far out of the hoop, and too dense.
+        h.st.doc.edit("t", |d| {
+            let t = d.add_thread("a", emb_model::Rgb(1, 2, 3));
+            for _ in 0..12 {
+                d.add_object(
+                    t,
+                    emb_model::ObjectKind::Fill {
+                        outer: emb_geom::Path::rect(emb_geom::BBox::new(
+                            Point::new(200.0, 0.0),
+                            Point::new(230.0, 30.0),
+                        )),
+                        holes: Vec::new(),
+                        params: Default::default(),
+                    },
+                );
+            }
+        });
+        h.frame(vec![]);
+        let all = h.st.design_info().issues.clone();
+        let off = all.iter().filter_map(|i| i.check).find(|c| {
+            let mut quiet = Quiet::new();
+            quiet.insert(*c);
+            h.st.settings.quiet_checks = quiet;
+            h.st.info_cache = None;
+            let info = h.st.design_info();
+            !info.quiet.is_empty() && !info.issues.is_empty()
+        });
+        assert!(off.is_some(), "{:?}", all.iter().map(|i| &i.text).collect::<Vec<_>>());
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut names = Vec::new();
+        for _ in 0..3 {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(3000.0, 200.0))),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| h.st.status_bar(ui));
+            out.textures_delta.clear();
+            names = crate::test_util::reader_nodes(&out);
+        }
+        assert!(names.iter().any(|n| n.0.contains("switched off")), "{names:?}");
     }
 
     /// A drag from the corner of the rulers moves the zero: one undo step,

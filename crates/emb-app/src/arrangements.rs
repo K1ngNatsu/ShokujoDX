@@ -131,10 +131,23 @@ impl AppState {
             self.message = tr("Too many or no copies: change the numbers.").into();
             return;
         }
-        let (all, n) = self.doc.edit(tr("Arrange copies"), |d| make(d, &ids, a, merge));
+        // The preview has made it already.
+        let made = self.made_preview(values(a, merge));
+        let (all, n) = self.doc.edit(tr("Arrange copies"), |d| match made {
+            Some(m) => {
+                *d = m.design.clone();
+                (m.ids.clone(), m.copies)
+            }
+            None => make(d, &ids, a, merge),
+        });
         self.message = fill("{} copies added.", &[&n]);
         self.selection.set_all(all);
     }
+}
+
+/// The values of a preview.
+fn values(a: &Arrangement, merge: bool) -> String {
+    format!("{a:?} {merge}")
 }
 
 fn too_many(d: &Design, ids: &[ObjectId], a: &Arrangement) -> bool {
@@ -151,7 +164,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let size = st
         .doc
         .design()
-        .bbox_of(&ids)
+        .screen_bbox_of(&ids)
         .map_or((0.0, 0.0), |b| (b.width(), b.height()));
     let too_many = too_many(st.doc.design(), &ids, &w.arrangement());
     let (mut open, mut apply) = (true, false);
@@ -219,9 +232,16 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         } else if too_many {
             ui.weak(tr("Too many or no copies: change the numbers."));
         } else {
-            ui.weak(fill("The canvas shows {} copies.", &[&w.arrangement().copies()]));
+            // A merge of many copies needs time (`show_slow_preview`).
+            let ready = !w.merge || st.made_preview(values(&w.arrangement(), true)).is_some();
+            ui.weak(match (ready, w.arrangement().copies()) {
+                (false, _) => tr("The copies are being merged…").into(),
+                (true, 1) => tr("The canvas shows 1 copy.").into(),
+                (true, n) => fill("The canvas shows {} copies.", &[&n]),
+            });
         }
-        let can = !ids.is_empty() && !too_many && w.arrangement().copies() > 0;
+        let ready = !w.merge || st.ghost.is_some();
+        let can = ready && !ids.is_empty() && !too_many && w.arrangement().copies() > 0;
         apply = crate::kit::main_button(ui, can, tr("Make Copies")).clicked();
     });
     w.open = open;
@@ -230,7 +250,11 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     if apply {
         st.arrange_selection(&a, merge);
     } else if open && !ids.is_empty() && !too_many && a.copies() > 0 {
-        st.show_preview(format!("{a:?} {merge}"), |d| make(d, &ids, &a, merge).0);
+        if merge {
+            st.show_slow_preview(ctx, values(&a, true), move |d| make(d, &ids, &a, true));
+        } else {
+            st.show_preview(values(&a, false), |d| make(d, &ids, &a, false).0);
+        }
     }
 }
 
@@ -305,7 +329,8 @@ fn array_ui(ui: &mut egui::Ui, w: &mut ArrangeWindow, size: (f64, f64)) {
 }
 
 fn ring_ui(ui: &mut egui::Ui, w: &mut ArrangeWindow) {
-    count(ui, tr("Copies"), &mut w.count, 2..=500);
+    // The selection is one of them.
+    count(ui, tr("Number in the ring"), &mut w.count, 2..=500);
     let wreath = w.kind == ArrangeKind::Wreath;
     let radius = if wreath && w.oval {
         tr("Radius down")
@@ -413,15 +438,21 @@ mod tests {
                 };
                 let ctx = h.ctx.clone();
                 let before = h.st.doc.state_id();
-                ctx.run_ui(Default::default(), |ui| window(&ui.ctx().clone(), &mut h.st))
-                    .textures_delta
-                    .clear();
+                for _ in 0..500 {
+                    ctx.run_ui(Default::default(), |ui| window(&ui.ctx().clone(), &mut h.st))
+                        .textures_delta
+                        .clear();
+                    if h.st.ghost.is_some() {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
                 assert_eq!(h.st.doc.state_id(), before, "a preview changes nothing");
+                assert_eq!(h.st.made_preview(values(&w.arrangement(), merge)).is_some(), merge);
                 let ghost = h.st.ghost.clone().expect("a preview");
                 h.st.arrange_selection(&w.arrangement(), merge);
                 let d = h.st.doc.design();
                 let ids = h.st.selection.ids().to_vec();
-                assert_eq!(ghost.objects, ids.len(), "{w:?}");
                 let made = crate::ghost::outlines(d, &ids);
                 assert_eq!(ghost.lines, made, "{w:?} merge {merge}");
                 h.st.doc.undo();
@@ -471,38 +502,115 @@ mod tests {
         assert_eq!(h.st.selection.ids().len(), 1);
     }
 
-    /// 500 copies: the preview and the result do not hold the window, and
-    /// the preview is not made again in each frame.
+    /// 500 copies of a real shape (600 points): the merge does not hold the
+    /// window, the preview is not made again in each frame, and the button
+    /// puts in what the preview made.
     #[test]
-    fn five_hundred_copies_are_fast() {
+    fn a_merge_of_five_hundred_copies_does_not_hold_the_window() {
         let mut h = Harness::empty();
-        let a = rect_at(&mut h, 0.0);
-        h.st.selection.set(a);
+        let id = h.st.doc.edit("t", |d| {
+            let t = d.add_thread("a", emb_model::Rgb(1, 2, 3));
+            let pts: Vec<Point> = (0..600)
+                .map(|k| {
+                    let a = f64::from(k) / 600.0 * std::f64::consts::TAU;
+                    let r = 9.0 + (a * 9.0).sin();
+                    Point::new(r * a.cos(), r * a.sin())
+                })
+                .collect();
+            d.add_object(
+                t,
+                ObjectKind::Fill {
+                    outer: Path::polygon(&pts),
+                    holes: Vec::new(),
+                    params: Default::default(),
+                },
+            )
+        });
+        h.st.selection.set(id);
         h.st.artwork.arrange = ArrangeWindow {
             open: true,
             rows: 20,
             columns: 25,
-            gap_x_mm: -1.0,
+            gap_x_mm: -2.0,
+            gap_y_mm: -2.0,
             merge: true,
             ..Default::default()
         };
         let ctx = h.ctx.clone();
-        let frame = |h: &mut Harness| {
+        let start = std::time::Instant::now();
+        let mut longest = std::time::Duration::ZERO;
+        let mut frames = 0;
+        while h.st.ghost.is_none() {
+            let t = std::time::Instant::now();
             ctx.run_ui(Default::default(), |ui| window(&ui.ctx().clone(), &mut h.st))
                 .textures_delta
                 .clear();
-        };
-        let t = std::time::Instant::now();
-        frame(&mut h);
-        let first = t.elapsed();
-        let t = std::time::Instant::now();
-        for _ in 0..10 {
-            frame(&mut h);
+            longest = longest.max(t.elapsed());
+            frames += 1;
+            assert!(start.elapsed().as_secs() < 120, "it ends");
+            std::thread::sleep(std::time::Duration::from_millis(5));
         }
-        let next = t.elapsed() / 10;
-        println!("first {first:?}, then {next:?} for each frame");
-        assert!(first.as_secs_f64() < 10.0, "{first:?}");
-        assert!(next < first, "the preview is kept: {next:?}");
-        assert_eq!(h.st.ghost.as_ref().unwrap().objects, 20);
+        println!("{frames} frames, the longest {longest:?}, all {:?}", start.elapsed());
+        // (A test computer with other work is slow.)
+        assert!(longest.as_secs_f64() < 1.0, "{longest:?}");
+        assert!(!h.st.ghost.as_ref().unwrap().lines.is_empty());
+        let t = std::time::Instant::now();
+        let a = h.st.artwork.arrange.arrangement();
+        h.st.arrange_selection(&a, true);
+        assert!(t.elapsed().as_secs_f64() < 1.0, "{:?}", t.elapsed());
+        assert_eq!(h.st.doc.design().objects().len(), 1);
+        assert_eq!(h.st.selection.len(), 1);
+        h.st.doc.undo();
+        assert_eq!(h.st.selection.ids().len(), 1);
+    }
+
+    /// In a turned design, "right" and "down" are right and down on the
+    /// screen, and the size of the window is the size on the screen.
+    #[test]
+    fn the_directions_are_those_of_the_screen() {
+        for turns in 0..4 {
+            let mut h = Harness::empty();
+            h.st.doc.edit("t", |d| {
+                for _ in 0..turns {
+                    d.rotation = d.rotation.turned_cw();
+                }
+            });
+            let a = rect_at(&mut h, 0.0);
+            let size = |h: &Harness, id| {
+                let b = h.st.doc.design().screen_bbox_of(&[id]).unwrap();
+                (b.width(), b.height(), b.center())
+            };
+            let (w, t, c) = size(&h, a);
+            let array = |rows, columns| Arrangement::Array {
+                rows,
+                columns,
+                gap_x_mm: 5.0,
+                gap_y_mm: 7.0,
+                ways: Default::default(),
+            };
+            let mirror = Arrangement::MirrorMerge {
+                horizontal: true,
+                vertical: false,
+                gap_mm: 5.0,
+            };
+            let wreath = Arrangement::Wreath {
+                count: 2,
+                radius_mm: 30.0,
+                ways: Default::default(),
+            };
+            for (a_, want) in [
+                (array(1, 2), Point::new(w + 5.0, 0.0)),
+                (array(2, 1), Point::new(0.0, t + 7.0)),
+                (mirror, Point::new(w + 5.0, 0.0)),
+                (wreath, Point::new(0.0, 60.0)),
+            ] {
+                h.st.selection.set(a);
+                h.st.arrange_selection(&a_, false);
+                let new = h.id(1);
+                let got = size(&h, new).2 - c;
+                assert!(got.distance(want) < 1e-6, "{turns} {a_:?}: {got:?}");
+                h.st.doc.undo();
+            }
+        }
     }
 }
