@@ -2,7 +2,7 @@
 id: cutwork
 title: Calado
 group: specialty
-keywords: calado, cutwork, cortar, corte, aguja de corte, cuchilla, juego, bernina, brother, baby lock, husqvarna, pfaff, janome, richelieu, ojal, distancia de corte, agujas
+keywords: perforador, cuchilla perforadora, calado, cutwork, cortar, corte, aguja de corte, cuchilla, juego, bernina, brother, baby lock, husqvarna, pfaff, janome, richelieu, ojal, distancia de corte, agujas
 ---
 # Calado
 
@@ -39,6 +39,38 @@ de corte.
 3. Borde después un borde de satén sobre el borde cortado.
 4. Deje pequeños huecos en una línea de corte donde una pieza cortada deba
    quedarse en la tela.
+
+## Un perforador (prueba)
+
+Algunas máquinas de varias agujas tienen un perforador: una cuchilla en una
+barra de aguja, para ojetes y otros agujeros. Esta parte del programa es una
+prueba: ningún perforador ha bordado todavía un archivo del programa.
+
+1. Diga al programa qué barra de aguja tiene el perforador: **Bastidor >
+   Ajustes de la máquina > Archivos de máquina > Perforador (prueba)**.
+   Ningún hilo va en esta aguja.
+2. Deje **Desplazamiento en el archivo** en 0 si la máquina mueve el
+   bastidor para la cuchilla (lo normal, a menudo 12 mm). Si la máquina toma
+   los datos como son, escriba la distancia de la aguja a la cuchilla. Vale
+   para los archivos DST y TBF.
+3. Seleccione las líneas y haga clic en **Especial > Calado**. El juego es
+   **Perforador (prueba)** cuando la máquina tiene uno. Haga clic en **Hacer
+   líneas de corte**.
+
+Las líneas se quedan en su lugar del orden de bordado. Son un color con el
+nombre Borer, sin puntadas de remate y sin cortes de hilo. El perforador
+empieza en este color y termina en el siguiente.
+
+Solo los archivos **DST** y **TBF** (Tajima) y **U01** (Barudan) pueden usar
+un perforador. Un archivo TBF o U01 tiene la aguja. Para un archivo DST,
+escriba en la máquina la secuencia de agujas de la hoja de trabajo. La
+exportación le dice cuándo un formato no puede usar un perforador: no borde
+ese archivo.
+
+Pruebe el archivo primero en un retal, con la mano cerca del botón de
+parada.
+
+## Sin probar en una máquina
 
 Cómo encuentra cada máquina las agujas de corte en su archivo no es
 público, y los archivos todavía no se han probado en una máquina. Pruébelos

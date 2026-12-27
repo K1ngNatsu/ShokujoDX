@@ -225,6 +225,7 @@ pub fn design_notes(ext: &str, design: &emb_model::Design) -> Vec<String> {
 /// settings of the machine (ADR 0333).
 pub fn file_notes(ext: &str, design: &emb_model::Design, machine: Option<&emb_model::MachineProfile>) -> Vec<String> {
     let mut lines = design_notes(ext, design);
+    lines.extend(borer_notes(ext, design, machine));
     let Some(m) = machine.filter(|m| !m.file.is_standard()) else {
         return lines;
     };
@@ -247,6 +248,42 @@ pub fn file_notes(ext: &str, design: &emb_model::Design, machine: Option<&emb_mo
         lines.push(text::fill(
             "The machine of a {} file trims at the jumps, also with no trims in Machine Settings.",
             &[&name],
+        ));
+    }
+    lines
+}
+
+/// What the user must know of the borer in a file (ADR 0334).
+fn borer_notes(ext: &str, design: &emb_model::Design, machine: Option<&emb_model::MachineProfile>) -> Vec<String> {
+    let borer = |t: emb_model::ThreadId| design.thread(t).is_some_and(|t| t.borer);
+    let mut objects = design.objects().iter().filter(|o| o.kind.sews());
+    if !objects.any(|o| o.threads().into_iter().any(borer)) {
+        return Vec::new();
+    }
+    let name = ext.to_uppercase();
+    let mut lines = Vec::new();
+    if !FilePart::Borer.in_format(ext) {
+        lines.push(text::fill(
+            "No public description says how a machine finds a borer in a {} file: the holes are in the file as a normal color. Do not sew it.",
+            &[&name],
+        ));
+    } else if ext != "dst" {
+        let has = machine.is_some_and(|m| {
+            m.borer_needle(m.needles.unwrap_or(emb_model::needles::MAX_NEEDLES))
+                .is_some()
+        });
+        if !has {
+            lines.push(text::fill(
+                "The borer has no needle bar in the {} file: set it in Hoop > Machine Settings > Machine Files.",
+                &[&name],
+            ));
+        }
+    }
+    let sewn = design.sewn_with_borer();
+    if sewn > 0 {
+        lines.push(text::fill(
+            "Objects that are not cut lines but have the borer: {}. Give them a thread.",
+            &[&sewn],
         ));
     }
     lines

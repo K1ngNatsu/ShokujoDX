@@ -167,6 +167,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                                 swatch(ui, t.color);
                                 ui.label(thread_text(&ThreadLook::of(t)));
                             });
+                            if t.borer {
+                                ui.label(crate::i18n::fill("Borer: needle {}", &[&needle]));
+                                ui.label("");
+                                ui.end_row();
+                                continue;
+                            }
                             let pinned = design.needle_pin(t.id).filter(|n| *n <= plan.count);
                             let text = match pinned {
                                 Some(n) => n.to_string(),

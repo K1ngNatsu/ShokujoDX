@@ -444,7 +444,8 @@ impl Design {
     /// with its color and its name, else a copy of it.
     fn thread_like(&mut self, id: ThreadId, palette: &[crate::Thread]) -> ThreadId {
         let src = palette.iter().find(|t| t.id == id);
-        let same = |t: &crate::Thread| src.is_some_and(|s| s.color == t.color && s.name == t.name);
+        let same =
+            |t: &crate::Thread| src.is_some_and(|s| s.color == t.color && s.name == t.name && s.borer == t.borer);
         match self.threads.iter().find(|t| same(t)) {
             Some(t) => t.id,
             None => match src {
@@ -453,6 +454,7 @@ impl Design {
                     if let Some(t) = self.threads.iter_mut().find(|t| t.id == id) {
                         t.brand = s.brand.clone();
                         t.code = s.code.clone();
+                        t.borer = s.borer;
                     }
                     id
                 }

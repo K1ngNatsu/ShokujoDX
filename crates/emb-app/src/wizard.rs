@@ -1812,7 +1812,7 @@ impl AppState {
                             .map(|k| chart_look(c, k))
                     });
                     match look {
-                        Some(look) => match d.threads.iter().find(|t| t.color == look.color) {
+                        Some(look) => match d.threads.iter().find(|t| t.color == look.color && !t.borer) {
                             Some(t) => t.id,
                             None => {
                                 let id = d.add_thread(look.name.clone(), look.color);

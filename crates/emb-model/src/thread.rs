@@ -141,6 +141,10 @@ pub struct Thread {
     /// colorways have the same name. Empty: no name.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub part: String,
+    /// The color is not a thread: the borer of the machine makes its needle
+    /// points (P33 Milestone 2, ADR 0334). Not a part of the look.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub borer: bool,
 }
 
 impl Default for Thread {
@@ -155,6 +159,7 @@ impl Default for Thread {
             kind: ThreadKind::default(),
             weight: DEFAULT_WEIGHT,
             part: String::new(),
+            borer: false,
         }
     }
 }

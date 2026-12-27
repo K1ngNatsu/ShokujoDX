@@ -86,6 +86,53 @@ pub fn bobbin_share_ui(ui: &mut egui::Ui, shares: &mut BTreeMap<String, f64>, id
     });
 }
 
+/// The borer of a multi-needle machine (ADR 0334): its needle bar, and the
+/// offset of its knife in the file.
+fn borer_part(ui: &mut egui::Ui, m: &MachineProfile, f: &mut FileSettings) {
+    let tip = tr(
+        "The needle bar that has the borer. The program puts no thread on it and gives it the cut lines of Specialty > Cutwork with the kit Borer.",
+    );
+    ui.horizontal(|ui| {
+        ui.label(tr("Borer (test)")).on_hover_text(tip);
+        let count = m.needles.unwrap_or(1).min(emb_model::needles::MAX_NEEDLES);
+        let text = |n: Option<u8>| match n {
+            Some(n) => crate::i18n::fill("Needle {}", &[&n]),
+            None => tr("None").to_string(),
+        };
+        egui::ComboBox::from_id_salt("borer_needle")
+            .selected_text(text(f.borer_needle))
+            .show_ui(ui, |ui| {
+                for n in std::iter::once(None).chain((1..=count).map(Some)) {
+                    ui.selectable_value(&mut f.borer_needle, n, text(n));
+                }
+            })
+            .response
+            .on_hover_text(tip);
+    });
+    if f.borer_needle.is_none() {
+        f.borer_offset_mm = 0.0;
+    }
+    if f.borer_needle.is_some() && m.formats.iter().any(|e| FilePart::BorerOffset.in_format(e)) {
+        ui.indent("borer_offset", |ui| {
+            ui.horizontal(|ui| {
+                let tip = tr(
+                    "How far the DST and TBF file moves the frame to the front for the knife. Keep 0 if the machine adds the offset (often 12 mm): see the settings of the borer in its manual.",
+                );
+                ui.label(tr("Offset in the file")).on_hover_text(tip);
+                ui.add(
+                    crate::workspace::drag(&mut f.borer_offset_mm)
+                        .range(emb_model::file_settings::BORER_OFFSET_RANGE)
+                        .clamp_existing_to_range(false)
+                        .speed(0.1)
+                        .max_decimals(1)
+                        .length(),
+                )
+                .on_hover_text(tip);
+            });
+        });
+    }
+}
+
 /// The part Machine Files of the Machine Settings window (ADR 0333): what a
 /// file of the machine `m` has at its start and its end, its trims and its
 /// codes. A setting that its files cannot hold does not show.
@@ -172,6 +219,9 @@ fn files_part(ui: &mut egui::Ui, m: &MachineProfile, f: &mut FileSettings) {
                 "For a machine that does not know these codes. Sew slowly then does nothing.",
             ));
     }
+    if holds(FilePart::Borer) && m.needles.is_some_and(|n| n > 1) {
+        borer_part(ui, m, f);
+    }
     ui.horizontal(|ui| {
         let tip = tr(
             "The program leaves out shorter stitches: they can break the thread. Lock stitches are not shorter than this too.",
@@ -239,166 +289,175 @@ pub fn sew_time_window(ctx: &egui::Context, st: &mut AppState) {
     .open(&mut open)
     .resizable(false)
     .show(ctx, |ui| {
-        let Some(m) = machine else {
-            ui.label(tr("Select a machine for the design first (Hoop > Machine and Hoop)."));
-            return;
-        };
-        ui.label(crate::i18n::fill(
+        // With the machine files open, the window is taller than a small
+        // screen.
+        let height = (ui.ctx().content_rect().height() - 90.0).max(200.0);
+        egui::ScrollArea::vertical()
+            .max_height(height)
+            .min_scrolled_height(height)
+            .show(ui, |ui| {
+                let Some(m) = machine else {
+                    ui.label(tr("Select a machine for the design first (Hoop > Machine and Hoop)."));
+                    return;
+                };
+                ui.label(crate::i18n::fill(
             "Times for {}. The sew time on the worksheet and in Design info, and the run time of a quote, use them.",
             &[&m.name],
         ));
-        let mut t = s.sew_times.get(&m.id).copied().unwrap_or_else(|| m.sew_times());
-        egui::Grid::new("sew_times")
-            .num_columns(2)
-            .spacing([12.0, 6.0])
-            .show(ui, |ui| {
-                ui.label(tr("Speed"));
-                ui.add(
-                    crate::workspace::drag(&mut t.stitches_per_minute)
-                        .range(50..=2000)
-                        .clamp_existing_to_range(false)
-                        .suffix(" stitches/min"),
-                );
-                ui.end_row();
-                for (label, v, help) in [
-                    (
-                        tr("Color change"),
-                        &mut t.color_change_s,
-                        tr("Time to change the thread. A multi-needle machine needs only a few seconds."),
-                    ),
-                    (tr("Trim"), &mut t.trim_s, tr("Time for one trim.")),
-                    (
-                        tr("Stop"),
-                        &mut t.stop_s,
-                        tr("Time for a stop, for example to put on appliqué fabric."),
-                    ),
-                ] {
-                    ui.label(label).on_hover_text(help);
-                    ui.add(
-                        crate::workspace::drag(v)
-                            .range(0.0..=600.0)
-                            .clamp_existing_to_range(false)
-                            .speed(0.5)
-                            .suffix(" s"),
+                let mut t = s.sew_times.get(&m.id).copied().unwrap_or_else(|| m.sew_times());
+                egui::Grid::new("sew_times")
+                    .num_columns(2)
+                    .spacing([12.0, 6.0])
+                    .show(ui, |ui| {
+                        ui.label(tr("Speed"));
+                        ui.add(
+                            crate::workspace::drag(&mut t.stitches_per_minute)
+                                .range(50..=2000)
+                                .clamp_existing_to_range(false)
+                                .suffix(" stitches/min"),
+                        );
+                        ui.end_row();
+                        for (label, v, help) in [
+                            (
+                                tr("Color change"),
+                                &mut t.color_change_s,
+                                tr("Time to change the thread. A multi-needle machine needs only a few seconds."),
+                            ),
+                            (tr("Trim"), &mut t.trim_s, tr("Time for one trim.")),
+                            (
+                                tr("Stop"),
+                                &mut t.stop_s,
+                                tr("Time for a stop, for example to put on appliqué fabric."),
+                            ),
+                        ] {
+                            ui.label(label).on_hover_text(help);
+                            ui.add(
+                                crate::workspace::drag(v)
+                                    .range(0.0..=600.0)
+                                    .clamp_existing_to_range(false)
+                                    .speed(0.5)
+                                    .suffix(" s"),
+                            );
+                            ui.end_row();
+                        }
+                        // The run time of an order (Output > Quote, ADR 0064).
+                        ui.label(tr("Heads"))
+                            .on_hover_text(tr("The pieces that the machine sews at a time."));
+                        ui.add(
+                            crate::workspace::drag(&mut t.heads)
+                                .range(1..=emb_model::machine::MAX_HEADS)
+                                .clamp_existing_to_range(false),
+                        );
+                        ui.end_row();
+                        for (label, v, help) in [
+                            (
+                                tr("Hoop one piece"),
+                                &mut t.hoop_s,
+                                tr("Time to hoop one piece, and to take it out of the hoop after it sews."),
+                            ),
+                            (
+                                tr("Frame change"),
+                                &mut t.frame_change_s,
+                                tr("Time to take the hoops off the machine and put the next hoops on."),
+                            ),
+                        ] {
+                            ui.label(label).on_hover_text(help);
+                            ui.add(
+                                crate::workspace::drag(v)
+                                    .range(0.0..=3600.0)
+                                    .clamp_existing_to_range(false)
+                                    .speed(0.5)
+                                    .suffix(" s"),
+                            );
+                            ui.end_row();
+                        }
+                    });
+                ui.checkbox(
+                    &mut t.hoop_while_sewing,
+                    tr("Hoop the next pieces while the machine sews"),
+                )
+                .on_hover_text(tr(
+                    "You have a second set of hoops. The run time of an order uses this.",
+                ));
+                ui.horizontal(|ui| {
+                    ui.label(tr("Bobbin thread on the back"));
+                    bobbin_share_ui(
+                        ui,
+                        &mut s.bobbin_shares.machines,
+                        &m.id,
+                        emb_model::thread_use::BOBBIN_SHARE,
                     );
-                    ui.end_row();
+                });
+                if t != m.sew_times() {
+                    s.sew_times.insert(m.id.clone(), t);
+                } else {
+                    s.sew_times.remove(&m.id);
                 }
-                // The run time of an order (Output > Quote, ADR 0064).
-                ui.label(tr("Heads"))
-                    .on_hover_text(tr("The pieces that the machine sews at a time."));
-                ui.add(
-                    crate::workspace::drag(&mut t.heads)
-                        .range(1..=emb_model::machine::MAX_HEADS)
-                        .clamp_existing_to_range(false),
-                );
-                ui.end_row();
-                for (label, v, help) in [
-                    (
-                        tr("Hoop one piece"),
-                        &mut t.hoop_s,
-                        tr("Time to hoop one piece, and to take it out of the hoop after it sews."),
-                    ),
-                    (
-                        tr("Frame change"),
-                        &mut t.frame_change_s,
-                        tr("Time to take the hoops off the machine and put the next hoops on."),
-                    ),
-                ] {
-                    ui.label(label).on_hover_text(help);
-                    ui.add(
-                        crate::workspace::drag(v)
-                            .range(0.0..=3600.0)
-                            .clamp_existing_to_range(false)
-                            .speed(0.5)
-                            .suffix(" s"),
-                    );
-                    ui.end_row();
+                if s.sew_times.contains_key(&m.id) && ui.button(tr("Reset the times to the machine defaults")).clicked()
+                {
+                    s.sew_times.remove(&m.id);
                 }
-            });
-        ui.checkbox(
-            &mut t.hoop_while_sewing,
-            tr("Hoop the next pieces while the machine sews"),
-        )
-        .on_hover_text(tr(
-            "You have a second set of hoops. The run time of an order uses this.",
-        ));
-        ui.horizontal(|ui| {
-            ui.label(tr("Bobbin thread on the back"));
-            bobbin_share_ui(
-                ui,
-                &mut s.bobbin_shares.machines,
-                &m.id,
-                emb_model::thread_use::BOBBIN_SHARE,
-            );
-        });
-        if t != m.sew_times() {
-            s.sew_times.insert(m.id.clone(), t);
-        } else {
-            s.sew_times.remove(&m.id);
-        }
-        if s.sew_times.contains_key(&m.id) && ui.button(tr("Reset the times to the machine defaults")).clicked() {
-            s.sew_times.remove(&m.id);
-        }
-        ui.separator();
-        ui.strong(tr("Trims in DST and TAP files"));
-        ui.label(tr(
-            "These formats have no trim code: a few short jumps tell the machine to cut the thread. \
+                ui.separator();
+                ui.strong(tr("Trims in DST and TAP files"));
+                ui.label(tr(
+                    "These formats have no trim code: a few short jumps tell the machine to cut the thread. \
                  Change them only if your machine does not cut, or cuts too often.",
-        ));
-        let base = machine_with(&m, &BTreeMap::new());
-        let mut t = s.trims.get(&m.id).copied().unwrap_or_default();
-        let mut jumps = t.jumps.or(base.trim_jumps).unwrap_or(3);
-        let mut jump_mm = t.jump_mm.or(base.trim_jump_mm).unwrap_or(0.4);
-        egui::Grid::new("trims")
-            .num_columns(2)
-            .spacing([12.0, 6.0])
-            .show(ui, |ui| {
-                ui.label(tr("Jumps for a trim"));
-                if ui
-                    .add(
-                        crate::workspace::drag(&mut jumps)
-                            .range(emb_model::machine::TRIM_JUMPS_RANGE)
-                            .clamp_existing_to_range(false),
-                    )
-                    .changed()
-                {
-                    t.jumps = Some(jumps);
+                ));
+                let base = machine_with(&m, &BTreeMap::new());
+                let mut t = s.trims.get(&m.id).copied().unwrap_or_default();
+                let mut jumps = t.jumps.or(base.trim_jumps).unwrap_or(3);
+                let mut jump_mm = t.jump_mm.or(base.trim_jump_mm).unwrap_or(0.4);
+                egui::Grid::new("trims")
+                    .num_columns(2)
+                    .spacing([12.0, 6.0])
+                    .show(ui, |ui| {
+                        ui.label(tr("Jumps for a trim"));
+                        if ui
+                            .add(
+                                crate::workspace::drag(&mut jumps)
+                                    .range(emb_model::machine::TRIM_JUMPS_RANGE)
+                                    .clamp_existing_to_range(false),
+                            )
+                            .changed()
+                        {
+                            t.jumps = Some(jumps);
+                        }
+                        ui.end_row();
+                        ui.label(tr("Length of each jump"));
+                        if ui
+                            .add(
+                                crate::workspace::drag(&mut jump_mm)
+                                    .range(emb_model::machine::TRIM_JUMP_MM_RANGE)
+                                    .clamp_existing_to_range(false)
+                                    .speed(0.1)
+                                    .fixed_decimals(1)
+                                    .length(),
+                            )
+                            .changed()
+                        {
+                            t.jump_mm = Some(jump_mm);
+                        }
+                        ui.end_row();
+                    });
+                if t == TrimSettings::default() {
+                    s.trims.remove(&m.id);
+                } else {
+                    s.trims.insert(m.id.clone(), t);
                 }
-                ui.end_row();
-                ui.label(tr("Length of each jump"));
-                if ui
-                    .add(
-                        crate::workspace::drag(&mut jump_mm)
-                            .range(emb_model::machine::TRIM_JUMP_MM_RANGE)
-                            .clamp_existing_to_range(false)
-                            .speed(0.1)
-                            .fixed_decimals(1)
-                            .length(),
-                    )
-                    .changed()
-                {
-                    t.jump_mm = Some(jump_mm);
+                if s.trims.contains_key(&m.id) && ui.button(tr("Reset the trims to the machine defaults")).clicked() {
+                    s.trims.remove(&m.id);
                 }
-                ui.end_row();
-            });
-        if t == TrimSettings::default() {
-            s.trims.remove(&m.id);
-        } else {
-            s.trims.insert(m.id.clone(), t);
-        }
-        if s.trims.contains_key(&m.id) && ui.button(tr("Reset the trims to the machine defaults")).clicked() {
-            s.trims.remove(&m.id);
-        }
-        ui.separator();
-        let width = ui.available_width();
-        egui::CollapsingHeader::new(egui::RichText::new(tr("Machine Files")).strong())
-            .id_salt("machine files")
-            .open(unfold)
-            .show(ui, |ui| {
-                ui.set_max_width(width);
-                if let Some((_, f)) = &mut file {
-                    files_part(ui, &m, f);
-                }
+                ui.separator();
+                let width = ui.available_width();
+                egui::CollapsingHeader::new(egui::RichText::new(tr("Machine Files")).strong())
+                    .id_salt("machine files")
+                    .open(unfold)
+                    .show(ui, |ui| {
+                        ui.set_max_width(width);
+                        if let Some((_, f)) = &mut file {
+                            files_part(ui, &m, f);
+                        }
+                    });
             });
     });
     st.set_settings(s);

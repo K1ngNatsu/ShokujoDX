@@ -1,6 +1,6 @@
-//! The settings of the machine files of a machine (P33 Milestone 1,
-//! ADR 0333): what a file has at its start and its end, and if it has trims
-//! and speed codes.
+//! The settings of the machine files of a machine (P33 Milestones 1 and 2,
+//! ADR 0333 and 0334): what a file has at its start and its end, if it has
+//! trims and speed codes, and the borer.
 //!
 //! [`crate::MachineProfile::file`] has them. The stitch plan does what
 //! changes the stitches; the writers do what is only another code. With the
@@ -15,8 +15,15 @@ use crate::{MachineProfile, StitchDesign, StitchKind, StitchRecord};
 pub const MAX_EMPTY: u8 = 50;
 /// The shortest stitch that a user can set, mm.
 pub const SHORTEST_RANGE: std::ops::RangeInclusive<f64> = 0.05..=2.0;
+/// The offset of the knife of a borer, mm.
+pub const BORER_OFFSET_RANGE: std::ops::RangeInclusive<f64> = -50.0..=50.0;
+
 fn is_false(b: &bool) -> bool {
     !*b
+}
+
+fn is_zero_mm(v: &f64) -> bool {
+    *v == 0.0
 }
 
 fn is_zero(n: &u8) -> bool {
@@ -63,6 +70,15 @@ pub struct FileSettings {
     /// The shortest stitch, mm. `None`: the one of the machine profile.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shortest_mm: Option<f64>,
+    /// The needle bar that has the borer (1 is the first): no thread goes
+    /// on it (ADR 0334).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub borer_needle: Option<u8>,
+    /// How far the file moves the frame to the front of the machine for the
+    /// knife of the borer, mm. 0: the machine does it. Only with
+    /// [`FileSettings::borer_needle`].
+    #[serde(skip_serializing_if = "is_zero_mm")]
+    pub borer_offset_mm: f64,
 }
 
 /// A part of the settings that not all formats can hold.
@@ -76,6 +92,11 @@ pub enum FilePart {
     NoTrims,
     Speeds,
     ColorStop,
+    /// Cut lines of a borer: the maker says how the machine uses it with
+    /// this format.
+    Borer,
+    /// The file moves the frame for the knife of the borer.
+    BorerOffset,
 }
 
 impl FilePart {
@@ -91,6 +112,8 @@ impl FilePart {
             FilePart::NoTrims => &["dst", "tap", "exp", "xxx", "tbf", "u01", "vp3", "hus"],
             FilePart::Speeds => &["u01"],
             FilePart::ColorStop => &["tbf", "u01"],
+            FilePart::Borer => &["dst", "tbf", "u01"],
+            FilePart::BorerOffset => &["dst", "tbf"],
         };
         list.contains(&ext)
     }
@@ -111,6 +134,12 @@ impl FileSettings {
         s.shortest_mm = (s.shortest_mm)
             .filter(|v| v.is_finite())
             .map(|v| v.clamp(*SHORTEST_RANGE.start(), *SHORTEST_RANGE.end()));
+        s.borer_needle = s.borer_needle.filter(|n| crate::needles::NEEDLES_RANGE.contains(n));
+        s.borer_offset_mm = if s.borer_offset_mm.is_finite() && s.borer_needle.is_some() {
+            (s.borer_offset_mm).clamp(*BORER_OFFSET_RANGE.start(), *BORER_OFFSET_RANGE.end())
+        } else {
+            0.0
+        };
         s
     }
 
@@ -126,6 +155,9 @@ impl FileSettings {
         }
         s.no_trims &= FilePart::NoTrims.in_format(ext);
         s.end_trim &= s.no_trims;
+        if !FilePart::Borer.in_format(ext) {
+            (s.borer_needle, s.borer_offset_mm) = (None, 0.0);
+        }
         s
     }
 
@@ -169,6 +201,9 @@ impl FileSettings {
         let set = self.in_range();
         let mut out = s.clone();
         set.without_edges(&mut out, ext);
+        if set.borer_offset_mm != 0.0 && FilePart::BorerOffset.in_format(ext) {
+            move_borer(&mut out, set.borer_offset_mm);
+        }
         if set.color_stop && FilePart::ColorStop.in_format(ext) {
             for r in &mut out.records {
                 if r.kind == StitchKind::ColorChange {
@@ -251,7 +286,50 @@ pub fn end_jumps(before: StitchKind, n: u8) -> usize {
     usize::from(n) + usize::from(before == StitchKind::Trim)
 }
 
+/// Moves the needle points of the borer by `offset_mm` to the back of the
+/// machine, so the frame goes to the front and the knife is where the needle
+/// was. A jump goes there and back, right after the color change, and after
+/// the last stitch if the borer is last: the end of the file stays.
+fn move_borer(s: &mut StitchDesign, offset_mm: f64) {
+    let is_borer = |block: usize| s.threads.get(block).is_some_and(|t| t.borer);
+    let last = s.records.iter().rposition(|r| r.kind == StitchKind::Stitch);
+    let to_back = Point::new(0.0, -offset_mm);
+    let mut out = Vec::with_capacity(s.records.len() + 4);
+    let mut block = 0;
+    let mut off = is_borer(0);
+    let mut at = Point::ZERO;
+    for (k, r) in s.records.iter().enumerate() {
+        let change = r.kind == StitchKind::ColorChange;
+        block += usize::from(change);
+        let now = is_borer(block) && last.is_some_and(|l| k <= l);
+        if now != off || change {
+            // The code of the change first, at the place of the frame.
+            if change {
+                out.push(StitchRecord::new(at, r.kind));
+            }
+            if now != off {
+                at = if now { r.pos + to_back } else { r.pos };
+                out.push(StitchRecord::new(at, StitchKind::Jump));
+            }
+            off = now;
+            if change {
+                continue;
+            }
+        }
+        at = if off { r.pos + to_back } else { r.pos };
+        out.push(StitchRecord::new(at, r.kind));
+    }
+    s.records = out;
+}
+
 impl MachineProfile {
+    /// The needle bar with the borer, if the machine has one that its files
+    /// can use and that is one of its `count` needles (ADR 0334).
+    pub fn borer_needle(&self, count: u8) -> Option<u8> {
+        let set = self.file.for_plan(&self.default_format);
+        set.borer_needle.filter(|n| *n <= count && count > 1 && !set.color_stop)
+    }
+
     /// The shortest stitch of the machine: the one that the user set for its
     /// files, else the one of the profile.
     pub fn shortest_stitch_mm(&self) -> f64 {
@@ -372,5 +450,71 @@ mod tests {
         };
         assert_eq!(f.for_writer(&sample(), "tbf").unwrap().color_count(), 1);
         assert_eq!(f.for_writer(&sample(), "dst").unwrap(), sample());
+    }
+
+    /// Three blocks of a line, the second one of the borer.
+    fn with_borer() -> StitchDesign {
+        let thread = |borer| Thread {
+            borer,
+            ..Thread::default()
+        };
+        StitchDesign {
+            threads: vec![thread(false), thread(true), thread(false)],
+            records: vec![
+                rec(0.0, StitchKind::Jump),
+                rec(0.0, StitchKind::Stitch),
+                rec(2.0, StitchKind::Stitch),
+                rec(2.0, StitchKind::Trim),
+                rec(2.0, StitchKind::ColorChange),
+                rec(5.0, StitchKind::Jump),
+                rec(5.0, StitchKind::Stitch),
+                rec(6.0, StitchKind::Stitch),
+                rec(6.0, StitchKind::ColorChange),
+                rec(6.0, StitchKind::Stitch),
+                rec(8.0, StitchKind::Stitch),
+                rec(8.0, StitchKind::End),
+            ],
+        }
+    }
+
+    #[test]
+    fn the_needle_points_of_the_borer_move_and_the_others_do_not() {
+        let f = FileSettings {
+            borer_needle: Some(4),
+            borer_offset_mm: 12.0,
+            ..Default::default()
+        };
+        let s = f.for_writer(&with_borer(), "dst").unwrap();
+        let ys = |s: &StitchDesign| -> Vec<f64> {
+            (s.records.iter())
+                .filter(|r| r.kind == StitchKind::Stitch)
+                .map(|r| r.pos.y)
+                .collect()
+        };
+        assert_eq!(ys(&s), [0.0, 0.0, -12.0, -12.0, 0.0, 0.0]);
+        // The frame moves with the needle out, after the change.
+        for (k, r) in s.records.iter().enumerate() {
+            if r.kind == StitchKind::ColorChange {
+                assert_eq!(s.records[k + 1].kind, StitchKind::Jump);
+            }
+        }
+        // The borer is last: the frame goes back, and the end is as before.
+        let mut last = with_borer();
+        last.records.truncate(8);
+        last.records.push(rec(6.0, StitchKind::End));
+        let s = f.for_writer(&last, "tbf").unwrap();
+        let tail: Vec<_> = s.records[s.records.len() - 2..]
+            .iter()
+            .map(|r| (r.kind, r.pos.y))
+            .collect();
+        assert_eq!(tail, [(StitchKind::Jump, 0.0), (StitchKind::End, 0.0)]);
+        // U01 has no public description of the offset, and with no borer
+        // needle the offset does nothing.
+        assert_eq!(f.for_writer(&with_borer(), "u01").unwrap(), with_borer());
+        let none = FileSettings {
+            borer_needle: None,
+            ..f
+        };
+        assert_eq!(none.for_writer(&with_borer(), "dst").unwrap(), with_borer());
     }
 }

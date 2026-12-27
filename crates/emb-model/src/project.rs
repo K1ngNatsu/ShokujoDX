@@ -248,6 +248,8 @@ struct ProjectOut<'a> {
 pub fn version_of(design: &Design) -> u64 {
     let needs = |o: &crate::DesignObject| o.stitch_functions.iter().any(crate::StitchFunction::is_needed);
     let new = design.objects().iter().any(|o| needs(o))
+        // An older version sews the cut lines of a borer with a needle.
+        || design.threads.iter().any(|t| t.borer)
         || kept_originals(design).any(needs)
         || (design.product.iter().flat_map(|p| &p.extras)).any(|e| version_of(&e.design) > 1);
     if new { 2 } else { 1 }

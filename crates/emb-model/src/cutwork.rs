@@ -17,7 +17,7 @@
 use emb_geom::math::{atan2, to_degrees};
 use emb_geom::{Path, Point, Polyline};
 
-use crate::{Design, Functions, ObjectId, ObjectKind, Rgb, RunningParams, TrimMode};
+use crate::{Design, Functions, ObjectId, ObjectKind, Rgb, RunningParams, ThreadId, TrimMode};
 
 /// The space between two needle points of a cut line, at the start, in mm.
 pub const DEFAULT_PENETRATION_MM: f64 = 1.0;
@@ -158,7 +158,68 @@ pub fn needle_name(i: usize, n: &CutNeedle) -> String {
     format!("Cutwork needle {} ({})", i + 1, n.symbol())
 }
 
+/// The name and the color of the borer in the list of the threads.
+pub const BORER_THREAD: (&str, Rgb) = ("Borer", Rgb(90, 90, 90));
+
 impl Design {
+    /// The thread of the borer; the first time, a new one.
+    pub fn borer_thread(&mut self) -> ThreadId {
+        if let Some(t) = self.threads.iter().find(|t| t.borer) {
+            return t.id;
+        }
+        let id = self.add_thread(BORER_THREAD.0, BORER_THREAD.1);
+        if let Some(t) = self.threads.iter_mut().find(|t| t.id == id) {
+            t.borer = true;
+        }
+        id
+    }
+
+    /// Makes the lines `ids` cut lines of the borer (ADR 0334), each at its
+    /// place in the sew order. The color changes at stitches go, as the
+    /// borer has no thread. Returns the objects that changed, and how many
+    /// color changes went.
+    pub fn make_borer(&mut self, ids: &[ObjectId], penetration_mm: f64) -> (Vec<ObjectId>, usize) {
+        let ids: Vec<ObjectId> = (ids.iter().copied())
+            .filter(|id| (self.object(*id)).is_some_and(|o| !o.locked && matches!(o.kind, ObjectKind::Running { .. })))
+            .collect();
+        if ids.is_empty() {
+            return (ids, 0);
+        }
+        let thread = self.borer_thread();
+        let mut lost = 0;
+        for id in &ids {
+            let Some(o) = self.object_mut(*id) else { continue };
+            if let ObjectKind::Running { params, .. } = &mut o.kind {
+                *params = RunningParams {
+                    stitch_length_mm: penetration_mm.max(0.3),
+                    cut: true,
+                    ..RunningParams::default()
+                };
+            }
+            o.thread = thread;
+            o.name = Some(BORER_THREAD.0.into());
+            let before = o.stitch_functions.len();
+            o.stitch_functions.retain(|f| f.thread().is_none());
+            lost += before - o.stitch_functions.len();
+            o.functions = Functions {
+                tie_in: false,
+                tie_off: false,
+                trim: TrimMode::Always,
+                ..o.functions
+            };
+        }
+        (ids, lost)
+    }
+
+    /// The objects that sew with the borer but are no cut lines.
+    pub fn sewn_with_borer(&self) -> usize {
+        let borer = |t: ThreadId| self.thread(t).is_some_and(|t| t.borer);
+        (self.objects().iter())
+            .filter(|o| o.kind.sews() && o.threads().into_iter().any(borer))
+            .filter(|o| !matches!(&o.kind, ObjectKind::Running { params, .. } if params.cut))
+            .count()
+    }
+
     /// Makes cut lines of the lines `ids` for the kit `brand`: one object
     /// for each needle that has pieces, in needle order, with a thread of
     /// its name and color, at the place of the first line. The lines go.

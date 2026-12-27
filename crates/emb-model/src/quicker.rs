@@ -86,6 +86,8 @@ fn merge_threads(design: &mut Design, max: f64, sews: &dyn Fn(ThreadId) -> usize
     let mut used: Vec<(ThreadId, Lab, usize)> = design
         .used_threads()
         .into_iter()
+        // The borer is no thread.
+        .filter(|id| design.thread(*id).is_some_and(|t| !t.borer))
         .filter_map(|id| Some((id, Lab::of(design.thread(id)?.color), sews(id))))
         .collect();
     // The threads that sew most first; the same order on each run.

@@ -2843,7 +2843,7 @@ the new phase.
 | --- | --- | --- | --- |
 | Tab groups (two groups of design tabs) | P3 | P10 | The split view covers the main use. |
 | Barcodes on worksheets | P3 | P8 | Done (P8 Milestone 7): Code 39 or Code 128 of the file name. |
-| Penetrations, borers, speed, empty stitch and jump functions | P3 | P8 | Speed done (P8 Milestone 6, U01). Penetrations, borers and empty stitches are in no format with a public description: not planned until one is. |
+| Penetrations, borers, speed, empty stitch and jump functions | P3 | P8 | Speed done (P8 Milestone 6, U01). Empty stitches done (P26). The borer is a color block on its needle bar (P33 Milestone 2, ADR 0334; a test). |
 | VIP read, PEC write, CSD | P3 | P8 | PEC write done (P8 Milestone 6). VIP and CSD: no public description; not planned until one is. |
 | Color wheel and display colors | P3 | P10 | The color picker of the Threads panel does the job today. |
 | Favorite styles bar | P3 | P10 | Styles panel and ribbon list do the job today. |

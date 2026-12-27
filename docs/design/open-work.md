@@ -498,9 +498,10 @@ The inventory has a note for each.
   and the other multi-decoration formats; CDR artwork (a message says to
   save as SVG, PDF or EPS); the native format of the reference product.
   More formats to write only when a tester has a machine that needs one.
-- **Machine functions:** nothing. The public help of the reference
-  product describes how DST files hold a borer, empty stitches and empty
-  jumps (found on 2026-12-26), so they are in the plan now (P26 and P33).
+- **Machine functions:** nothing. Empty stitches and empty jumps are done
+  (P26). The borer is done as a test for DST, TBF and U01 (ADR 0334): no
+  public description has a code for it, so it is a color block on the needle
+  bar of the borer. Other formats wait for a public description.
 - **Connections:** sending to machines over a network (no maker publishes
   a protocol; for the Brother Skitch, see "Ideas from zigzag"), the
   scanner (the operating system scans), the runtime setup of a machine.

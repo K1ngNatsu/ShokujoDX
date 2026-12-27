@@ -149,7 +149,18 @@ impl FileCheck {
 
 /// The two threads are the same thread: color, brand and code.
 fn same_thread(a: &Thread, b: &Thread) -> bool {
-    a.color == b.color && a.brand == b.brand && a.code == b.code
+    a.color == b.color && a.brand == b.brand && a.code == b.code && a.borer == b.borer
+}
+
+/// The records of the borer (ADR 0334): it has no thread, so its pieces
+/// need no locks and no trims.
+fn of_borer(s: &StitchDesign) -> Vec<bool> {
+    let mut block = 0;
+    let of = |r: &StitchRecord| {
+        block += usize::from(r.kind == StitchKind::ColorChange);
+        s.threads.get(block).is_some_and(|t| t.borer)
+    };
+    s.records.iter().map(of).collect()
 }
 
 /// The stitches of `recs`: the record of the needle point before and the
@@ -379,10 +390,11 @@ pub fn check(s: &StitchDesign, opts: &PlanOptions) -> FileCheck {
     } else {
         long_jumps(recs, opts.trim_mm)
     };
-    for (from, _, len) in jumps {
+    let borer = of_borer(s);
+    for (from, _, len) in jumps.into_iter().filter(|j| !borer[j.0]) {
         add(Fault::LongJump, from, len);
     }
-    let all = pieces(recs);
+    let all: Vec<Vec<usize>> = pieces(recs).into_iter().filter(|p| !borer[p[0]]).collect();
     for piece in &all {
         let points: Vec<Point> = piece.iter().map(|&i| recs[i].pos).collect();
         if !enough_holes(&points) {
@@ -489,10 +501,10 @@ pub fn fix(s: &StitchDesign, opts: &PlanOptions, which: Fixes) -> (StitchDesign,
         fixed.split = split_long(&mut out.records, opts);
     }
     if which.jumps && !opts.file.no_trims {
-        fixed.trimmed = trim_jumps(&mut out.records, opts);
+        fixed.trimmed = trim_jumps(&mut out, opts);
     }
     if which.locks {
-        fixed.locked = add_locks(&mut out.records, opts);
+        fixed.locked = add_locks(&mut out, opts);
     }
     (out, fixed)
 }
@@ -615,8 +627,11 @@ fn split_long(recs: &mut Vec<StitchRecord>, opts: &PlanOptions) -> usize {
 
 /// Puts a trim before each long jump with no trim, at the needle point
 /// before the jump.
-fn trim_jumps(recs: &mut Vec<StitchRecord>, opts: &PlanOptions) -> usize {
-    let jumps = long_jumps(recs, opts.trim_mm);
+fn trim_jumps(s: &mut StitchDesign, opts: &PlanOptions) -> usize {
+    let borer = of_borer(s);
+    let recs = &mut s.records;
+    let mut jumps = long_jumps(recs, opts.trim_mm);
+    jumps.retain(|j| !borer[j.0]);
     for &(from, first_jump, _) in jumps.iter().rev() {
         recs.insert(first_jump, StitchRecord::new(recs[from].pos, StitchKind::Trim));
     }
@@ -624,11 +639,13 @@ fn trim_jumps(recs: &mut Vec<StitchRecord>, opts: &PlanOptions) -> usize {
 }
 
 /// Adds lock stitches at the starts and ends of the pieces with no lock.
-fn add_locks(recs: &mut Vec<StitchRecord>, opts: &PlanOptions) -> usize {
+fn add_locks(s: &mut StitchDesign, opts: &PlanOptions) -> usize {
+    let borer = of_borer(s);
+    let recs = &mut s.records;
     let far = 2.0 * emb_stitch::min_lock_mm(opts);
     // (the record after which the lock goes, its points), in order.
     let mut inserts: Vec<(usize, [Point; 4])> = Vec::new();
-    for piece in pieces(recs) {
+    for piece in pieces(recs).into_iter().filter(|p| !borer[p[0]]) {
         let points: Vec<Point> = piece.iter().map(|&i| recs[i].pos).collect();
         if !enough_holes(&points) {
             continue;

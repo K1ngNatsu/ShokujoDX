@@ -1057,7 +1057,7 @@ impl Cmd {
                 g(ph::NEEDLE),
                 tr("Cutwork"),
                 tr(
-                    "Make the selected lines cut lines for the four cutting needles of a cutwork kit (Bernina, Brother, Husqvarna Viking, Janome): each needle is a color.",
+                    "Make the selected lines cut lines for the four cutting needles of a cutwork kit (Bernina, Brother, Husqvarna Viking, Janome): each needle is a color. Or for the borer of a multi-needle machine (a test).",
                 ),
             ),
             Cmd::Quilting => (

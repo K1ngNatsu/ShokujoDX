@@ -7,8 +7,8 @@
 
 use emb_geom::{Point, Transform, text};
 use emb_model::{
-    Design, DesignObject, FileSettings, FunctionKind, MachineProfile, ObjectId, ObjectKind, RunPass, RunStyle,
-    StitchDesign, StitchFunction, StitchKind, StitchPlace, StitchRecord, Thread, ThreadId, Ties, TrimMode,
+    Design, DesignObject, FilePart, FileSettings, FunctionKind, MachineProfile, ObjectId, ObjectKind, RunPass,
+    RunStyle, StitchDesign, StitchFunction, StitchKind, StitchPlace, StitchRecord, Thread, ThreadId, Ties, TrimMode,
 };
 
 use std::collections::HashMap;
@@ -98,6 +98,10 @@ pub struct PlanOptions {
     /// What the machine files of the machine have at their start and end,
     /// and if they have trims and speed codes (ADR 0333).
     pub file: FileSettings,
+    /// The borer has no thread to cut (ADR 0334): no trims in its cut lines.
+    /// Only for machines whose files can use a borer; the others get a trim
+    /// between the parts of a cut line, so the needle lifts.
+    pub borer: bool,
 }
 
 impl Default for PlanOptions {
@@ -109,6 +113,7 @@ impl Default for PlanOptions {
             lock_mm: 0.5,
             travel_mm: None,
             file: FileSettings::default(),
+            borer: false,
         }
     }
 }
@@ -132,6 +137,7 @@ impl PlanOptions {
             min_stitch_mm: m.shortest_stitch_mm(),
             trim_mm: m.trim_gap_mm.unwrap_or(d.trim_mm),
             file: m.file.for_plan(&m.default_format),
+            borer: FilePart::Borer.in_format(&m.default_format),
             ..d
         }
     }
@@ -1336,8 +1342,16 @@ impl<'a> Builder<'a> {
     /// The file has trims. Cut lines always have them: the needle must lift
     /// between the parts in each format.
     fn trims(&self) -> bool {
+        if self.opts.borer && self.at_borer() {
+            return false;
+        }
         let cuts = |o: &DesignObject| matches!(&o.kind, ObjectKind::Running { params, .. } if params.cut);
         !self.opts.file.no_trims || self.design.object(self.now).is_some_and(cuts)
+    }
+
+    /// The borer has the block that sews now.
+    fn at_borer(&self) -> bool {
+        self.threads.last().is_some_and(|t| t.borer)
     }
 
     /// The shortest lock stitch: the shortest stitch of the machine (a
@@ -1350,6 +1364,10 @@ impl<'a> Builder<'a> {
     /// Two short stitches forward and back toward `toward`, ending where
     /// they started ([`ties_at`]).
     fn lock(&mut self, toward: Point, ties: &Ties) {
+        // The borer has no thread: a lock stitch is one more cut.
+        if self.at_borer() {
+            return;
+        }
         let Some(points) = ties_at(self.needle, toward, ties, self.opts) else {
             return;
         };

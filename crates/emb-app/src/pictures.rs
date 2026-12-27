@@ -1377,6 +1377,31 @@ fn scenes() -> Vec<Scene> {
             },
         ));
     }
+    // The borer of a machine (ADR 0334): the kit and the settings.
+    v.push(Scene::new("cutwork borer", View::Windows, |st, _| {
+        st.doc.edit("Machine", |d| d.machine = Some("tajima".into()));
+        st.set_machine_file(
+            "tajima",
+            emb_model::FileSettings {
+                borer_needle: Some(15),
+                ..Default::default()
+            },
+        );
+        st.cutwork.open = true;
+    }));
+    v.push(Scene::new("machine files borer", View::Windows, |st, _| {
+        st.doc.edit("Machine", |d| d.machine = Some("tajima".into()));
+        st.set_machine_file(
+            "tajima",
+            emb_model::FileSettings {
+                borer_needle: Some(15),
+                borer_offset_mm: 12.0,
+                ..Default::default()
+            },
+        );
+        st.show_sew_times = true;
+        st.unfold_machine_files = Some(true);
+    }));
     // A hoop that turns by half a turn (ADR 0331): the editor, the canvas
     // and the preview.
     let turning = |st: &mut AppState| {

@@ -246,7 +246,9 @@ impl NeedlePlan {
     pub fn end_setup(&self, blocks: &[Option<&Thread>], setup: &NeedleSetup) -> NeedleSetup {
         let mut threads: Vec<Option<ThreadLook>> = (1..=self.count).map(|k| setup.thread(k).cloned()).collect();
         for (i, &k) in self.blocks.iter().enumerate() {
-            if let (Some(slot), Some(t)) = (threads.get_mut(usize::from(k) - 1), blocks.get(i).copied().flatten()) {
+            // The borer is no thread.
+            let t = blocks.get(i).copied().flatten().filter(|t| !t.borer);
+            if let (Some(slot), Some(t)) = (threads.get_mut(usize::from(k) - 1), t) {
                 *slot = Some(ThreadLook::of(t));
             }
         }
@@ -325,12 +327,53 @@ pub fn plan_for(
         return None;
     }
     let empty = NeedleSetup::default();
-    Some(assign(
-        &block_threads(s),
+    let (blocks, setup) = (block_threads(s), setup.unwrap_or(&empty));
+    Some(match machine.borer_needle(count) {
+        Some(borer) => assign_with_borer(&blocks, count, borer, setup, &design.needles),
+        None => assign(&blocks, count, setup, &design.needles),
+    })
+}
+
+/// As [`assign`], for a machine with a borer on the needle bar `borer`
+/// (ADR 0334): the blocks of the borer go to it, and no thread. The other
+/// blocks get their needles as on a machine without this needle bar.
+fn assign_with_borer(
+    blocks: &[Option<&Thread>],
+    count: u8,
+    borer: u8,
+    setup: &NeedleSetup,
+    pins: &[NeedlePin],
+) -> NeedlePlan {
+    let is_borer = |t: &Option<&Thread>| t.is_some_and(|t| t.borer);
+    let less = |n: u8| n - u8::from(n > borer);
+    let more = |n: u8| n + u8::from(n >= borer);
+    let mut others = setup.clone();
+    if usize::from(borer) <= others.threads.len() {
+        others.threads.remove(usize::from(borer) - 1);
+    }
+    let pins: Vec<NeedlePin> = (pins.iter().filter(|p| p.needle != borer))
+        .map(|p| NeedlePin {
+            needle: less(p.needle),
+            ..*p
+        })
+        .collect();
+    // The blocks that sew: their places in `blocks`.
+    let sew: Vec<usize> = (0..blocks.len()).filter(|&i| !is_borer(&blocks[i])).collect();
+    let threads: Vec<Option<&Thread>> = sew.iter().map(|&i| blocks[i]).collect();
+    let plan = assign(&threads, count - 1, &others, &pins);
+    let mut all = vec![borer; blocks.len()];
+    for (&i, &n) in sew.iter().zip(&plan.blocks) {
+        all[i] = more(n);
+    }
+    let mut start: Vec<Option<usize>> = plan.start.iter().map(|b| b.map(|b| sew[b])).collect();
+    start.insert(usize::from(borer) - 1, blocks.iter().position(is_borer));
+    NeedlePlan {
         count,
-        setup.unwrap_or(&empty),
-        &design.needles,
-    ))
+        blocks: all,
+        changes: plan.changes.iter().map(|&b| sew[b]).collect(),
+        start,
+        loads: plan.loads.iter().map(|&n| more(n)).collect(),
+    }
 }
 
 impl Design {
