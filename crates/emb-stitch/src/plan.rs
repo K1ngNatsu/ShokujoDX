@@ -1912,7 +1912,7 @@ mod tests {
     fn objects_in_objects_sew_one_time_each() {
         let mut d = Design::new("t");
         let t = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
-        let ids: Vec<ObjectId> = (0..14)
+        let ids: Vec<ObjectId> = (0..100)
             .map(|k| {
                 let y = f64::from(k);
                 let path = Path::new().move_to(Point::new(0.0, y)).line_to(Point::new(30.0, y));
@@ -1927,8 +1927,8 @@ mod tests {
             .collect();
         // Each in the one before, and the first in the last: a circle, and
         // too deep.
-        for k in 0..14 {
-            let id = ids[(k + 1) % 14];
+        for k in 0..100 {
+            let id = ids[(k + 1) % 100];
             let place = StitchPlace::at(Point::new(f64::from(k as u32), 0.0));
             let f = StitchFunction::new(place, FunctionKind::Object { id });
             d.object_mut(ids[k]).unwrap().stitch_functions = vec![f.clone(), f];

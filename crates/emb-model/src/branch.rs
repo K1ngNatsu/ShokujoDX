@@ -20,6 +20,7 @@
 use std::collections::HashMap;
 
 use emb_geom::nodes::{NodeId, NodePath};
+use emb_geom::path::simplify;
 use emb_geom::region::{self, Join, Region};
 use emb_geom::{BBox, Path, Point, Polyline};
 
@@ -81,6 +82,8 @@ pub fn can_branch(o: &DesignObject) -> bool {
 struct Shape {
     lines: Vec<Polyline>,
     area: Vec<Region>,
+    /// The area with fewer points, to measure.
+    rough: Vec<Region>,
     bbox: BBox,
     /// The area, or the length of a line, in mm² or mm.
     size: f64,
@@ -91,6 +94,10 @@ impl Shape {
         let lines: Vec<Polyline> = kind
             .paths()
             .flat_map(|p| p.flatten(FLAT_MM))
+            .map(|pl| Polyline {
+                points: thinner(&pl.points, pl.closed),
+                ..pl
+            })
             .filter(|pl| pl.points.len() > 1)
             .collect();
         let bbox = kind.control_bbox()?;
@@ -100,6 +107,12 @@ impl Shape {
             _ => area.iter().map(Region::area).sum(),
         };
         (!lines.is_empty()).then_some(Shape {
+            rough: (area.iter())
+                .map(|r| Region {
+                    outer: thinner(&r.outer, true),
+                    holes: r.holes.iter().map(|h| thinner(h, true)).collect(),
+                })
+                .collect(),
             lines,
             area,
             bbox,
@@ -124,7 +137,7 @@ impl Shape {
             let dy = (a.min.y - b.max.y).max(b.min.y - a.max.y).max(0.0);
             Point::new(dx, dy).distance(Point::ZERO)
         };
-        if apart > 2.0 * FAR_MM {
+        if apart > FAR_MM {
             return (apart, self.bbox.center(), other.bbox.center());
         }
         let mut best = (f64::INFINITY, self.bbox.center(), other.bbox.center());
@@ -175,7 +188,7 @@ impl Shape {
         let part = match (self.is_line(), other.is_line()) {
             (true, true) => return false,
             (false, false) => {
-                let both: f64 = region::intersection(&self.area, &other.area)
+                let both: f64 = region::intersection(&self.rough, &other.rough)
                     .iter()
                     .map(Region::area)
                     .sum();
@@ -199,13 +212,38 @@ fn crossing(a: Point, b: Point, c: Point, d: Point) -> Option<Point> {
     ((0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u)).then(|| a.lerp(b, t))
 }
 
+/// The points of a line without those that are less than [`FLAT_MM`] from
+/// the line of the others: a traced outline has thousands.
+fn thinner(points: &[Point], closed: bool) -> Vec<Point> {
+    if points.len() < 16 {
+        return points.to_vec();
+    }
+    // (The point farthest from the first one stays, so a ring keeps its
+    // area.)
+    let far = |i: &usize| points[*i].distance(points[0]);
+    let k = match closed {
+        true => (0..points.len()).max_by(|a, b| far(a).total_cmp(&far(b))).unwrap_or(0),
+        false => 0,
+    };
+    if k == 0 {
+        return simplify(points, FLAT_MM);
+    }
+    let mut out = simplify(&points[..=k], FLAT_MM);
+    out.pop();
+    let mut rest = points[k..].to_vec();
+    rest.push(points[0]);
+    out.extend(simplify(&rest, FLAT_MM));
+    out.pop();
+    out
+}
+
 fn length(pl: &Polyline) -> f64 {
     pl.segments().map(|(a, b)| a.distance(b)).sum()
 }
 
 /// The length of the lines of `line` in the area of `on`.
 fn on_area(line: &Shape, on: &Shape) -> f64 {
-    region::clip_lines(&on.area, &line.lines).iter().map(length).sum()
+    region::clip_lines(&on.rough, &line.lines).iter().map(length).sum()
 }
 
 /// The trees of the objects, one after the other: objects that are too far
@@ -239,27 +277,30 @@ fn tree(root: usize, all: &[usize], p: &Pairs, host: &mut [Option<usize>]) -> (V
     let mut depth = vec![0usize; host.len()];
     let mut order = vec![root];
     host[root] = None;
-    let mut open: Vec<usize> = all.iter().copied().filter(|&i| i != root).collect();
-    while !open.is_empty() {
-        // The cost: an object that lies on its host cannot sew in it. A
-        // lower tree is better at the same distance.
-        let mut best = (f64::INFINITY, 0, root);
-        for (k, &g) in open.iter().enumerate() {
-            for &h in &order {
-                let on = if p.under[h][g] { 1.0e6 } else { 0.0 };
-                let half = if p.middle[g][h] { GAP_MM } else { 0.0 };
-                let far = if p.dist[h][g] > FAR_MM { 1.0e9 } else { 0.0 };
-                let cost = p.dist[h][g] + on + far + half + 0.01 * depth[h] as f64;
-                if cost < best.0 {
-                    best = (cost, k, h);
-                }
-            }
-        }
-        let (_, k, h) = best;
-        let g = open.remove(k);
+    // The cost: an object that lies on its host cannot sew in it. A lower
+    // tree is better at the same distance.
+    let cost = |g: usize, h: usize, depth: &[usize]| {
+        let on = if p.under[h][g] { 1.0e6 } else { 0.0 };
+        let half = if p.middle[g][h] { GAP_MM } else { 0.0 };
+        let far = if p.dist[h][g] > FAR_MM { 1.0e9 } else { 0.0 };
+        p.dist[h][g] + on + far + half + 0.01 * depth[h] as f64
+    };
+    // The objects to add, each with its best host of the tree.
+    let mut open: Vec<(usize, usize, f64)> = (all.iter().copied())
+        .filter(|&i| i != root)
+        .map(|g| (g, root, cost(g, root, &depth)))
+        .collect();
+    while let Some(k) = (0..open.len()).min_by(|a, b| open[*a].2.total_cmp(&open[*b].2)) {
+        let (g, h, _) = open.remove(k);
         host[g] = Some(h);
         depth[g] = depth[h] + 1;
         order.push(g);
+        for o in &mut open {
+            let c = cost(o.0, g, &depth);
+            if c < o.2 {
+                *o = (o.0, g, c);
+            }
+        }
     }
     // An object under another one must sew inside it, at any depth.
     let inside = |a: usize, b: usize| {
@@ -553,9 +594,6 @@ impl Design {
                 }
             }
         }
-        for &r in t.order.iter().rev().filter(|&&k| t.host[k].is_none()) {
-            self.move_object(shapes[r].0, at);
-        }
         for &g in &t.order {
             let Some(h) = t.host[g] else { continue };
             let (Some(&own), Some(&on)) = (joint.get(&(g, h)), joint.get(&(h, g))) else {
@@ -595,6 +633,19 @@ impl Design {
             };
             self.insert_into(shapes[h].0, place, &[shapes[g].0]);
         }
+        // In the list, each object comes right before the one that it sews
+        // in: what lies under another object stays before it, for the
+        // commands that go by the list and for a program that does not know
+        // objects in objects.
+        let mut list = Vec::with_capacity(shapes.len());
+        let mut stack: Vec<usize> = (t.order.iter().copied()).filter(|&k| t.host[k].is_none()).collect();
+        while let Some(k) = stack.pop() {
+            list.push(k);
+            stack.extend(t.order.iter().copied().filter(|&g| t.host[g] == Some(k)));
+        }
+        for (i, k) in list.into_iter().rev().enumerate() {
+            self.move_object(shapes[k].0, at + i);
+        }
     }
 
     /// The overlap where the objects `a` and `b` meet, at the point `pa` of
@@ -621,30 +672,46 @@ impl Design {
                 continue;
             };
             let gap = pa.distance(pb);
+            // Only the parts near both objects count: the work does not
+            // grow with the rest of a large outline.
+            let reach = 2.0 * mm + gap + 5.0;
+            let (a, b) = (own.bbox.expand(reach), on.bbox.expand(reach));
+            let window = BBox::new(
+                Point::new(a.min.x.max(b.min.x), a.min.y.max(b.min.y)),
+                Point::new(a.max.x.min(b.max.x), a.max.y.min(b.max.y)),
+            );
+            let corners = [
+                window.min,
+                Point::new(window.max.x, window.min.y),
+                window.max,
+                Point::new(window.min.x, window.max.y),
+            ];
+            let window = [Region::new(corners.to_vec(), Vec::new())];
+            let on_here = region::intersection(&on.area, &window);
+            let own_here = region::intersection(&own.area, &window);
             // The part of the other object next to this one.
-            let deep = region::offset(&on.area, -mm, Join::Round);
+            let deep = region::offset(&on_here, -mm, Join::Round);
             // Enough overlap already: this one goes that deep into it (or
             // across it, if it is too narrow for that).
             let size = |a: &[Region]| a.iter().map(Region::area).sum::<f64>();
             let enough = match deep.is_empty() {
-                false => size(&region::intersection(&own.area, &deep)) > 0.01,
-                true => size(&region::intersection(&own.area, &on.area)) > 0.3 * size(&on.area).min(mm * mm),
+                false => size(&region::intersection(&own_here, &deep)) > 0.01,
+                true => size(&region::intersection(&own_here, &on_here)) > 0.3 * size(&on_here).min(mm * mm),
             };
             if enough {
                 return;
             }
-            let near = region::offset(&own.area, mm + gap, Join::Round);
-            let mut new = region::intersection(&region::difference(&on.area, &deep), &near);
+            let near = region::offset(&own_here, mm + gap, Join::Round);
+            let mut new = region::intersection(&region::difference(&on_here, &deep), &near);
             if gap > 0.05 {
                 // The gap: what is closed when both grow and shrink again.
-                let both = region::union(&own.area, &on.area);
+                let both = region::union(&own_here, &on_here);
                 let grown = region::offset(&both, gap / 2.0 + 0.1, Join::Round);
                 let closed = region::offset(&grown, -(gap / 2.0 + 0.1), Join::Round);
-                new = region::union(&new, &region::difference(&closed, &on.area));
+                new = region::union(&new, &region::difference(&closed, &on_here));
             }
-            let new = region::union(&own.area, &new);
-            // (No hairline stays between the parts.)
-            let new = region::offset(&region::offset(&new, 0.05, Join::Round), -0.05, Join::Round);
+            // (A little wider, so no hairline stays between the parts.)
+            let new = region::union(&own.area, &region::offset(&new, 0.05, Join::Round));
             if let [one] = &new[..]
                 && one.area() > own.area.iter().map(Region::area).sum::<f64>() + 0.1
             {
@@ -893,6 +960,7 @@ mod tests {
         let made = d.branch_objects(&ids, 1.0).unwrap();
         assert_eq!(made.reordered, 0);
         assert_eq!(made.ids, [ids[1], ids[0]]);
+        assert_eq!(d.objects()[0].id, ids[0], "also in the list");
         assert_eq!(d.inserted()[&ids[0]].host, ids[1]);
     }
 

@@ -741,6 +741,9 @@ impl AppState {
         if ids.len() < 2 {
             ids = design.objects().iter().map(|o| o.id).collect();
         }
+        // (An object that sews inside another one joins that one.)
+        let inside = design.inserted();
+        ids.retain(|id| !inside.contains_key(id));
         let objs: Vec<DesignObject> = ids.iter().filter_map(|id| design.object(*id).cloned()).collect();
         let mut points: Vec<(ObjectId, ObjectId, Point, Point)> = Vec::new();
         for w in objs.windows(2) {
@@ -1624,6 +1627,19 @@ mod tests {
         let (ea, sb) = (d.object(a).unwrap().end.unwrap(), d.object(b).unwrap().start.unwrap());
         assert!((ea.x - 10.0).abs() < 1e-9 && (sb.x - 15.0).abs() < 1e-9);
         assert!((ea.distance(sb) - 5.0).abs() < 1e-9);
+        // An object inside another one keeps its start and end, and the
+        // objects before and after its host join each other.
+        let guest = add(&mut h, square_fill(4.0, 4.0, 2.0));
+        h.st.doc.edit("t", |d| {
+            d.insert_into(a, emb_model::StitchPlace::at(p(4.0, 4.0)), &[guest]);
+            d.object_mut(b).unwrap().start = None;
+        });
+        h.st.selection.set_all([]);
+        h.st.closest_join();
+        let d = h.st.doc.design();
+        let o = d.object(guest).unwrap();
+        assert_eq!((o.start, o.end), (None, None));
+        assert!((d.object(b).unwrap().start.unwrap().x - 15.0).abs() < 1e-9);
     }
 
     #[test]

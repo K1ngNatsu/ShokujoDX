@@ -30,7 +30,10 @@ where the end of one object was far from the start of the next one.
    inside another one, with the same thread and the trim mode Auto: no older
    design has it.
 5. **The order.** An object that lies under another one (30 % of it) sews
-   inside it, so it stays under it. Where this is not possible, the program
+   inside it, so it stays under it. In the list of the
+   objects each one comes right before the one that it sews in, so the
+   commands that go by the list, and an older program, keep what lies on top.
+   Where this is not possible, the program
    says so.
 6. **The overlap** (0 to 5 mm, 1 mm at first,
    `EditSettings::branch_overlap_mm`): the end of the column goes that far
@@ -48,10 +51,13 @@ where the end of one object was far from the start of the next one.
 ## Checks
 
 The corpus design `branched-objects` (13 objects) has no trim inside it. In
-2000 random trees of 2 to 11 objects that touch, 99.3 % have only the trims
+2000 random trees of 2 to 11 objects that touch, 98.8 % have only the trims
 that the distances need; the others have one or two more, where an object
 ends more than 12 mm from the place that it joins (a wide column, or a fill
 that lies in the middle of another one).
+
+Speed (release): 50 fills with outlines of 400 points that touch take 0.2 s;
+150 fills with 1500 points each take 8 s, and their stitches 11 s.
 
 ## Consequences
 

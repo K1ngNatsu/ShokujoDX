@@ -77,3 +77,5 @@ no trim inside it.
 
 Milestone 6 is done (2026-12-27): By Type has each stitch type of the
 program, and To Center Line makes a line of a column.
+
+The audit is done (2026-12-27): "Audit of P26" in the roadmap.

@@ -80,6 +80,7 @@ Tajima, a worksheet and a picture of each).
 | Satin letters at the largest size of their columns and 15 % above it, as fills (ADR 0120) | Long split satin stitches: are they loose? Is the change to fill letters at the right size? | `out/p17-sewout/large` |
 | The ten fill fonts at their smallest size, and Slab Heavy Fill at 100 mm (ADR 0117) | The rough edge of a small fill letter; the puckers of a large fill | `out/p17-sewout/fill` (`embroidery-fonts-8`, `slab-heavy-fill large`) |
 | The satin lean and the overlap of bands, on a knit and on a woven fabric (P22 Milestones 3 and 4) | Square stitches that sink in a knit; a gap or a ridge between bands. The values of the program come from pictures | `out/p22-sewout` |
+| The seven small DST files of machine functions (P26 Milestone 2) | Does the Tajima sew empty stitches, take empty jumps and move with the needle out with no trim? | `tools/make-sewout-kit-p26.py` makes them with a checklist |
 
 ### When the owner wants it (a choice by eye)
 
@@ -415,6 +416,27 @@ the roadmap.
   number and length of lock stitches. The writer names what it leaves out.
 - The lock stitches that Fix Stitches adds to machine files are the standard
   ones (ADR 0262).
+
+### Machine functions and stitch editing (P26, 2026-12-27)
+
+- A machine that trims at a number of jumps can trim on a path with the
+  needle out, and PES and PEC machines always do. VP3 files have the path as
+  one straight move. The export says so (ADR 0282).
+- A JEF file cannot have a trim at one stitch (ADR 0282).
+- Empty jumps do not come back from a machine file, and the empty stitches of
+  a file go when it opens: a stitch object has no second needle point in the
+  same hole (ADR 0282).
+- Ink/Stitch files have no functions at a stitch and no objects in objects:
+  the writer names them, and such an object sews at its place in the list.
+- The way to an object inside another one, and back, can show where neither
+  of the two covers it, up to 12 mm (ADR 0284).
+- Branching: fills whose rows are curves (contour, circular and others) do
+  not end at a given place, so a trim can stay after them. In about 1 of 100
+  random trees one or two trims stay. The message tells how many (ADR 0285).
+- Branching does not follow a later change of the shapes: use it again (ADR
+  0285).
+- A column of bands is a group of columns: Branching joins them as single
+  columns.
 
 ### The machine library (2026-12-16)
 

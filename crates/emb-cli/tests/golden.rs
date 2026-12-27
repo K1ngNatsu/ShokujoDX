@@ -726,6 +726,44 @@ fn objects_inside() {
     golden("objects-inside");
 }
 
+/// The objects in other ones, and the branches, sew one time each in the
+/// hoopings of a layout, in the same hooping as their host or not.
+#[test]
+fn objects_inside_and_branches_in_hoopings() {
+    use emb_model::{HoopCatalog, HoopingLayout, shaping::area_of};
+    let hoop = HoopCatalog::builtin().get("topaz20_crown").unwrap().clone();
+    for (name, scale) in [
+        ("objects-inside", 4.0),
+        ("branched-objects", 3.0),
+        ("branched-objects", 5.0),
+    ] {
+        let mut d = corpus::build(name).unwrap();
+        let ids: Vec<_> = d.objects().iter().map(|o| o.id).collect();
+        d.transform_objects(&ids, &emb_geom::Transform::scale(scale, scale));
+        let mut l = HoopingLayout::auto(&d, &hoop, 20.0, 5.0).unwrap();
+        l.marks = false;
+        assert!(l.hoopings.len() > 1, "{name}");
+        d.hooping = Some(l);
+        let area = |d: &emb_model::Design| -> f64 {
+            let areas = d.objects().iter().filter_map(|o| area_of(&o.kind));
+            areas.flatten().map(|r| r.area()).sum()
+        };
+        let mut all = 0.0;
+        for h in d.hoopings(&hoop) {
+            all += area(&h.design);
+            let p = emb_stitch::build_plan(&h.design, &Default::default(), &mut Default::default());
+            for o in h.design.objects() {
+                assert!(p.spans.iter().any(|s| s.object == o.id), "{name}: {:?}", o.id);
+            }
+            // No object names one of another hooping as its own.
+            for (guest, i) in h.design.inserted() {
+                assert!(h.design.object(guest).is_some() && h.design.object(i.host).is_some());
+            }
+        }
+        assert!(all > 0.99 * area(&d), "{name}");
+    }
+}
+
 /// P26: columns, fills and lines of one color sew as one, with no trim.
 #[test]
 fn branched_objects() {

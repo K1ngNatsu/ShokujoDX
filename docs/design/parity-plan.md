@@ -124,6 +124,10 @@ audit (the roadmap, "Audit of P25"). The sew-out of the kit is open.
 
 ## P26. Machine functions and stitch editing (L)
 
+State: complete in software on 2026-12-27 (ADRs 0280 to 0286), with its
+audit ("Audit of P26" in the roadmap). Open: the files of
+`tools/make-sewout-kit-p26.py` on the owner's Tajima. See `p26-plan.md`.
+
 Put a machine function at any stitch, and edit stitches directly.
 Second, because the frame-out step of appliqué and the borer need
 functions inside an object.
@@ -507,20 +511,20 @@ milestone, but CSD files.
 | Decorative stitching | Cording | Partly | P31 M6 |
 | Connectors and stitch editing | Tie-ins and tie-offs | Done (2026-12-26) | P25 M6 |
 | Connectors and stitch editing | How objects connect | Done (2026-12-26) | P25 M6 |
-| Connectors and stitch editing | Automatic branching | Partly | P26 M5 |
-| Connectors and stitch editing | Closest join | Partly | P26 M4 |
-| Connectors and stitch editing | Stops, trims and other machine functions | Partly | P26 M1 |
-| Connectors and stitch editing | Empty stitches and empty jumps | Missing | P26 M2 |
-| Connectors and stitch editing | Draw a path with the needle out (jumps only) | Missing | P26 M2 |
-| Connectors and stitch editing | Edit single stitches | Partly | P26 M3 |
-| Connectors and stitch editing | Stitch list | Partly | P26 M3 |
-| Connectors and stitch editing | Change density or size of raw stitches | Partly | P26 M3 |
-| Connectors and stitch editing | Place an object inside another object's sewing | Missing | P26 M4 |
-| Selecting, arranging and reshaping | Select by stitch type | Partly | P26 M6 |
+| Connectors and stitch editing | Automatic branching | Done (2026-12-27) | P26 M5 |
+| Connectors and stitch editing | Closest join | Done (2026-12-27) | P26 M4 |
+| Connectors and stitch editing | Stops, trims and other machine functions | Done (2026-12-27) | P26 M1 |
+| Connectors and stitch editing | Empty stitches and empty jumps | Done (2026-12-27) | P26 M2 |
+| Connectors and stitch editing | Draw a path with the needle out (jumps only) | Done (2026-12-27) | P26 M2 |
+| Connectors and stitch editing | Edit single stitches | Done (2026-12-27) | P26 M3 |
+| Connectors and stitch editing | Stitch list | Done (2026-12-27) | P26 M3 |
+| Connectors and stitch editing | Change density or size of raw stitches | Done (2026-12-27) | P26 M3 |
+| Connectors and stitch editing | Place an object inside another object's sewing | Done (2026-12-27) | P26 M4 |
+| Selecting, arranging and reshaping | Select by stitch type | Done (2026-12-27) | P26 M6 |
 | Selecting, arranging and reshaping | Transform by a reference line | Partly | P30 M3 |
 | Selecting, arranging and reshaping | Duplicate and clone | Partly | P30 M3 |
 | Selecting, arranging and reshaping | Mirror, array, wreath and kaleidoscope | Partly | P30 M4 |
-| Selecting, arranging and reshaping | Change one object type into another | Partly | P26 M6 |
+| Selecting, arranging and reshaping | Change one object type into another | Done (2026-12-27) | P26 M6 |
 | Artwork and automatic digitizing | Pictures as a backdrop | Partly | P29 M1 |
 | Artwork and automatic digitizing | Draw artwork | Partly | P34 M1 |
 | Artwork and automatic digitizing | Open artwork files | Partly | P34 M1 |
