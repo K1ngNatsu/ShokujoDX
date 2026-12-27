@@ -2272,7 +2272,27 @@ fn object_value(d: &Design, id: ObjectId) -> Value {
 }
 
 /// The settings of lettering that the layout makes (not for the agent).
-const LAID_OUT: [&str; 6] = ["letters", "edits", "placement", "envelope_box", "range_mm", "shapes"];
+const LAID_OUT: [&str; 7] = [
+    "letters",
+    "edits",
+    "placement",
+    "envelope_box",
+    "range_mm",
+    "shapes",
+    "lines",
+];
+
+/// The settings of lettering that its file leaves out while they are at
+/// their start (P27). A probe in [`is_setting`] does not find them all: some
+/// are words, some have parts that must be there.
+const LEFT_OUT: [&str; 6] = [
+    "width_percent",
+    "slant_deg",
+    "spacing_table",
+    "fit",
+    "upright",
+    "line_order",
+];
 
 /// All the settings of `kind` (of lettering also what the layout makes).
 fn all_settings(kind: &ObjectKind) -> Option<Value> {
@@ -2327,7 +2347,7 @@ fn is_setting(kind: &ObjectKind, key: &str) -> bool {
     let Some(Value::Object(all)) = all_settings(kind) else {
         return false;
     };
-    if all.contains_key(key) {
+    if all.contains_key(key) || (matches!(kind, ObjectKind::Lettering(_)) && LEFT_OUT.contains(&key)) {
         return true;
     }
     [

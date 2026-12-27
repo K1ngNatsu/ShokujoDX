@@ -196,7 +196,7 @@ fn ends_of(path: &Path) -> Option<(Point, Point)> {
 }
 
 /// The start and the end of a part that has them.
-fn part_ends(kind: &ObjectKind) -> Option<(Point, Point)> {
+pub(crate) fn part_ends(kind: &ObjectKind) -> Option<(Point, Point)> {
     match kind {
         ObjectKind::Satin { geometry, .. } => {
             let ((a0, a1), (b0, b1)) = (ends_of(&geometry.rail_a)?, ends_of(&geometry.rail_b)?);
@@ -208,7 +208,7 @@ fn part_ends(kind: &ObjectKind) -> Option<(Point, Point)> {
 }
 
 /// The start edge and the end edge of a part that has them.
-fn part_edges(kind: &ObjectKind) -> Option<(Edge, Edge)> {
+pub(crate) fn part_edges(kind: &ObjectKind) -> Option<(Edge, Edge)> {
     match kind {
         ObjectKind::Satin { geometry, .. } => {
             let ((a0, a1), (b0, b1)) = (ends_of(&geometry.rail_a)?, ends_of(&geometry.rail_b)?);
@@ -223,7 +223,7 @@ fn part_edges(kind: &ObjectKind) -> Option<(Edge, Edge)> {
 
 /// The area of a part: rings to fill with the nonzero rule, and rings to
 /// take out of them (the hole of a ring column, the holes of a fill).
-fn area_of(kind: &ObjectKind) -> (Vec<Vec<Point>>, Vec<Vec<Point>>) {
+pub(crate) fn area_of(kind: &ObjectKind) -> (Vec<Vec<Point>>, Vec<Vec<Point>>) {
     match kind {
         ObjectKind::Satin { geometry, .. } => {
             let (a, b) = (geometry.rail_a.flatten(0.05), geometry.rail_b.flatten(0.05));
@@ -1780,10 +1780,7 @@ pub fn route_with_splits_dir(
     (routed, found)
 }
 
-/// `true` for a character of a script that goes from right to left.
-pub fn is_rtl(c: char) -> bool {
-    matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF)
-}
+pub use emb_model::letter_layout::is_rtl;
 
 /// [`route_with_splits`] with the outline of the letter (see [`route_in`]).
 pub fn route_with_splits_in(letter: &EmbLetter, cap_mm: f64, outline: Option<&[Vec<Point>]>) -> (EmbLetter, Routed) {

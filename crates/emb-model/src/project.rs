@@ -175,12 +175,27 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
             l.edits
                 .iter()
                 .all(|e| in_range(e.offset) && size(e.kern_mm) && size(e.scale))
+                && l.spacing_table.iter().all(|s| size(s.spacing_mm))
+                && size(l.slant_deg)
+                && l.fit.is_none_or(|f| size(f.length_mm))
+                && l.lines
+                    .iter()
+                    .all(|x| size(x.height_mm) && size(x.width_percent) && size(x.spacing_mm))
+                && size(l.width_percent)
                 && match &l.baseline {
                     crate::Baseline::Straight => true,
                     crate::Baseline::Arc { radius_mm, .. } | crate::Baseline::Circle { radius_mm, .. } => {
                         size(*radius_mm)
                     }
                     crate::Baseline::Path { path } => path.points().all(in_range),
+                    crate::Baseline::Oval {
+                        rx_mm, ry_mm, tilt_deg, ..
+                    } => size(*rx_mm) && size(*ry_mm) && size(*tilt_deg),
+                    crate::Baseline::Badge {
+                        rx_mm,
+                        ry_mm,
+                        middle_percent,
+                    } => size(*rx_mm) && size(*ry_mm) && size(*middle_percent),
                 }
         }
         ObjectKind::Sketch(s) => s.sketch().points.iter().all(|p| in_range(p.pos)),

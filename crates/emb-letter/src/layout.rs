@@ -2,13 +2,20 @@
 //! then on the baseline, with the changes to single letters by hand, then
 //! bent by the envelope.
 
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use emb_geom::{BBox, Point, Transform};
-use emb_model::{Justify, Letter, Lettering, ObjectKind, PartTuning};
+use emb_model::baseline::{BadgeLine, Follow, MIN_RADIUS_MM};
+use emb_model::letter_layout::{MIN_FIT_MM, WIDTH_PERCENT, is_rtl, table_spacing};
+use emb_model::{Baseline, FitWay, Justify, Letter, LetterConnection, Lettering, LineLook, ObjectKind, PartTuning};
 
 use crate::shape::ShapedGlyph;
 use crate::shape_letters::ShapesSource;
+use crate::shape_letters::{JOIN_MARGIN_MM, nearest_between};
 use crate::source::LetterSource;
 use crate::style;
+use crate::turned::{Choice, NEAR_BASELINE, Way, best_ways, end_of, outline, start_near, turned};
 
 /// A glyph of a letter: the letter of the source, and its place from the
 /// start of the letter of the text, in the units of the source.
@@ -25,23 +32,130 @@ struct Placed {
     advance: f64,
 }
 
+/// The size of the letters of a line.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Look {
+    /// The capital height, in mm.
+    height: f64,
+    /// The width of the letters as a factor of the width of the font.
+    width: f64,
+    /// The space after each letter, in mm.
+    spacing: f64,
+}
+
+impl Look {
+    /// The size that the settings of `l` give to a line with `letters`
+    /// letters.
+    fn of(l: &Lettering, letters: usize) -> Look {
+        Look {
+            height: l.height_mm,
+            width: l.width_factor(),
+            spacing: l.letter_spacing_mm + table_spacing(&l.spacing_table, letters),
+        }
+    }
+
+    /// The part that a made bold adds on each side of a letter, in mm.
+    fn bold_w(&self, l: &Lettering) -> f64 {
+        if l.bold { style::bold_width(self.height) } else { 0.0 }
+    }
+}
+
+/// The number of letters of `line` for the table of spaces: the characters
+/// that are not spaces and not marks over the letter before them.
+fn letters_in(line: &str) -> usize {
+    line.chars()
+        .filter(|c| !c.is_whitespace() && unicode_normalization::char::canonical_combining_class(*c) == 0)
+        .count()
+}
+
+/// The letters of one line of text on a straight line from X = 0.
+struct Line {
+    placed: Vec<Placed>,
+    width: f64,
+    /// The spaces between its letters (and words) that get wider with the
+    /// spacing.
+    gaps: usize,
+}
+
+/// The letters of `line` with the size `look`. `base` is the index in the
+/// text of its first character, `unit` the height in the units of the
+/// source that `look.height` is.
+fn place_line(
+    l: &Lettering,
+    src: &(impl LetterSource + ?Sized),
+    line: &str,
+    base: usize,
+    look: Look,
+    unit: f64,
+) -> Line {
+    let scale = look.height / unit;
+    // Along the line, the letters also have the width factor.
+    let along = scale * look.width;
+    let bold_w = look.bold_w(l);
+    if let Some(glyphs) = src.shape(line, l.kerning) {
+        // The source shapes the line: ligatures, joined forms, marks, text
+        // from right to left.
+        return shaped_line(l, src, &glyphs, line, base, look, along);
+    }
+    let mut placed: Vec<Placed> = Vec::new();
+    let mut spaces = 0;
+    let mut x = 0.0;
+    let mut prev: Option<(u32, char)> = None;
+    for (n, c) in line.chars().enumerate() {
+        let i = base + n;
+        x += l.edit(i).map_or(0.0, |e| e.kern_mm);
+        let Some(g) = src.letter(c) else {
+            // No letter: a space (if it is one) or nothing.
+            if c.is_whitespace() {
+                x += src.space() * along + look.spacing;
+                spaces += 1;
+            }
+            prev = None;
+            continue;
+        };
+        if l.kerning
+            && let Some((p, before)) = prev
+        {
+            x += src.kerning(p, g) * along;
+            x += src.pair_change(before, c) * along;
+        }
+        let advance = src.advance(g) * along + 2.0 * bold_w;
+        placed.push(Placed {
+            index: i,
+            text: c.to_string(),
+            glyphs: vec![(g, 0.0, 0.0)],
+            x,
+            advance,
+        });
+        x += advance + look.spacing;
+        prev = Some((g, c));
+    }
+    Line {
+        width: (x - look.spacing).max(0.0),
+        gaps: (placed.len() + spaces).saturating_sub(1),
+        placed,
+    }
+}
+
 /// The letters of a line from its shaped glyphs (see [`crate::shape`]):
 /// one letter for each cluster, in visual order, with the width of the
 /// line. `base` is the index in the text of the first character of the
-/// line.
+/// line; `along` the size of a unit of the source along the line, in mm.
 fn shaped_line(
     l: &Lettering,
+    src: &(impl LetterSource + ?Sized),
     glyphs: &[ShapedGlyph],
     line: &str,
     base: usize,
-    scale: f64,
-    bold_w: f64,
-) -> (Vec<Placed>, f64) {
+    look: Look,
+    along: f64,
+) -> Line {
+    let bold_w = look.bold_w(l);
     let chars: Vec<char> = line.chars().collect();
     let mut starts: Vec<usize> = glyphs.iter().map(|g| g.cluster).collect();
     starts.sort_unstable();
     starts.dedup();
-    let mut placed = Vec::new();
+    let mut placed: Vec<Placed> = Vec::new();
     // The pen in the units of the source, and the space that the spacing,
     // the kerning by hand and the made bold add, in mm.
     let (mut pen, mut extra) = (0.0, 0.0);
@@ -54,9 +168,24 @@ fn shaped_line(
         extra += l.edit(index).map_or(0.0, |e| e.kern_mm);
         let width: f64 = group.iter().map(|g| g.advance).sum();
         let end = starts.iter().find(|s| **s > cluster).copied().unwrap_or(chars.len());
+        let text: String = chars[cluster.min(chars.len())..end.min(chars.len())].iter().collect();
+        if l.kerning
+            && let Some(before) = placed.last()
+        {
+            // The pair in the order of the text (a line from right to left
+            // has the next letter of the text at the left).
+            let (a, b) = if before.index < index {
+                (before.text.chars().last(), text.chars().next())
+            } else {
+                (text.chars().last(), before.text.chars().next())
+            };
+            if let (Some(a), Some(b)) = (a, b) {
+                extra += src.pair_change(a, b) * along;
+            }
+        }
         placed.push(Placed {
             index,
-            text: chars[cluster.min(chars.len())..end.min(chars.len())].iter().collect(),
+            text,
             // Glyph 0 is the sign for a character that the font does not
             // have: it does not sew.
             glyphs: group
@@ -64,115 +193,580 @@ fn shaped_line(
                 .filter(|g| g.letter != 0)
                 .map(|g| (g.letter, g.x - pen, g.y))
                 .collect(),
-            x: pen * scale + extra,
-            advance: width * scale + 2.0 * bold_w,
+            x: pen * along + extra,
+            advance: width * along + 2.0 * bold_w,
         });
         pen += width;
-        extra += 2.0 * bold_w + l.letter_spacing_mm;
+        extra += 2.0 * bold_w + look.spacing;
     }
     let width = if placed.is_empty() {
         0.0
     } else {
-        (pen * scale + extra - l.letter_spacing_mm).max(0.0)
+        (pen * along + extra - look.spacing).max(0.0)
     };
-    (placed, width)
+    Line {
+        width,
+        gaps: placed.len().saturating_sub(1),
+        placed,
+    }
+}
+
+/// The least space after a letter that a line gets to be shorter, as a part
+/// of the capital height below its own space: the letters come near, but
+/// their columns do not lie on each other.
+const TIGHTEST: f64 = 0.035;
+
+/// `line` with more space between its letters so that it is `target` mm
+/// long ([`Justify::Full`]). A line with one letter stays as it is; a line
+/// that is too long gets less space, down to [`TIGHTEST`].
+fn justified(line: Line, look: Look, target: f64, again: impl Fn(Look) -> Line) -> Line {
+    if line.gaps == 0 || !(target.is_finite() && target > 0.0) {
+        return line;
+    }
+    let more = ((target - line.width) / line.gaps as f64).max(-TIGHTEST * look.height);
+    if more.abs() < 1e-9 {
+        return line;
+    }
+    again(Look {
+        spacing: look.spacing + more,
+        ..look
+    })
+}
+
+/// What the layout makes of a lettering.
+pub struct Laid {
+    /// The letters in lettering space.
+    pub letters: Vec<Letter>,
+    /// The text box that the envelope bends: from the start of the first
+    /// letter to the end of the last one, from the capital height of the
+    /// first line to the baseline of the last line. `None` with no envelope.
+    pub envelope_box: Option<BBox>,
+    /// The size of the lines that a fit changed ([`Lettering::lines`]).
+    pub lines: Vec<LineLook>,
 }
 
 /// The letters of `l` in lettering space (see `emb_model::lettering`). The
 /// parts have the settings of the source; [`Lettering::set_letters`]
 /// applies the placement and the settings of the object.
 pub fn layout(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> Vec<Letter> {
-    layout_with_box(l, src).0
+    lay_out(l, src).letters
 }
 
-/// As [`layout`], with the text box that the envelope bends: from the
-/// start of the first letter to the end of the last one, from the capital
-/// height of the first line to the baseline of the last line. `None` with
-/// no envelope.
-pub fn layout_with_box(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> (Vec<Letter>, Option<BBox>) {
+/// A line of the text on its baseline.
+struct SetLine {
+    line: Line,
+    look: Look,
+    /// Down from the baseline, in mm.
+    y: f64,
+    baseline: Baseline,
+}
+
+/// The lines of the text at their size, with the fit, the badge and the
+/// full justification of `l`.
+fn set_lines(l: &Lettering, src: &(impl LetterSource + ?Sized), lines: &[&str], bases: &[usize]) -> Vec<SetLine> {
+    let unit = height_unit(src, &l.text, l.character_height);
+    let step_of = |height: f64| src.line_height() * (height / unit) * l.line_spacing.max(0.0);
+    let looks: Vec<Look> = lines.iter().map(|line| Look::of(l, letters_in(line))).collect();
+    // A line that gets a length of its own has no spaces at its ends.
+    let trim = l.fit.is_some() || l.justify == Justify::Full || l.baseline.is_badge();
+    let fitter = |k: usize| {
+        let text = lines[k];
+        let (text, skip) = if trim {
+            let rest = text.trim_start();
+            (rest.trim_end(), text.chars().count() - rest.chars().count())
+        } else {
+            (text, 0)
+        };
+        Fitter {
+            l,
+            src,
+            text,
+            base: bases[k] + skip,
+            unit,
+        }
+    };
+    if let Baseline::Badge {
+        rx_mm,
+        ry_mm,
+        middle_percent,
+    } = l.baseline
+    {
+        return badge_lines(l, (rx_mm, ry_mm), middle_percent, &looks, fitter, step_of);
+    }
+    let fit = l.fit.filter(|f| f.length_mm.is_finite());
+    let mut set: Vec<(Line, Look)> = (0..lines.len())
+        .map(|k| match fit {
+            Some(f) => fitter(k).fit(looks[k], f.length_mm.max(MIN_FIT_MM), f.way, f.only_longer),
+            None => (fitter(k).place(looks[k]), looks[k]),
+        })
+        .collect();
+    if l.justify == Justify::Full {
+        let widest = set.iter().map(|x| x.0.width).fold(0.0, f64::max);
+        let target = l.baseline.path_length().filter(|_| fit.is_none()).unwrap_or(widest);
+        set = set
+            .into_iter()
+            .enumerate()
+            .map(|(k, (line, look))| (justified(line, look, target, |look| fitter(k).place(look)), look))
+            .collect();
+    }
+    // The lines are as far apart as the size of the lower one asks for.
+    let line_step = step_of(l.height_mm);
+    let even = set.iter().all(|x| x.1.height == l.height_mm);
+    let mut below = 0.0;
+    set.into_iter()
+        .enumerate()
+        .map(|(k, (line, look))| {
+            if k > 0 {
+                below += step_of(look.height);
+            }
+            SetLine {
+                line,
+                look,
+                y: if even { k as f64 * line_step } else { below },
+                baseline: l.baseline.clone(),
+            }
+        })
+        .collect()
+}
+
+/// The space between the straight lines of a badge and its ring at each
+/// side, as a factor of the height of the line.
+const BADGE_MARGIN: f64 = 0.4;
+
+/// The lines of a badge ([`Baseline::Badge`]): each line gets smaller or
+/// narrower when it is longer than its place, so the three parts keep their
+/// places with each text.
+fn badge_lines<'a, S: LetterSource + ?Sized + 'a>(
+    l: &Lettering,
+    (rx, ry): (f64, f64),
+    middle_percent: f64,
+    looks: &[Look],
+    fitter: impl Fn(usize) -> Fitter<'a, S>,
+    step_of: impl Fn(f64) -> f64,
+) -> Vec<SetLine> {
+    let way = l.fit.map_or(FitWay::default(), |f| f.way);
+    let n = looks.len();
+    let percent = if middle_percent.is_finite() {
+        middle_percent.clamp(10.0, 1000.0)
+    } else {
+        100.0
+    };
+    let middle = l.height_mm * percent / 100.0;
+    let middles = n.saturating_sub(2) as f64;
+    let step = step_of(middle);
+    // The capital letters of the block are in the middle of the oval.
+    let first = -((middles - 1.0) * step + middle) / 2.0 + middle;
+    (0..n)
+        .map(|k| match BadgeLine::of(k, n) {
+            BadgeLine::Middle => {
+                let y = first + (k - 1) as f64 * step;
+                let far = y.abs().max((y - middle).abs()) / ry.max(MIN_RADIUS_MM);
+                let chord = 2.0 * rx.max(MIN_RADIUS_MM) * (1.0 - far * far).max(0.04).sqrt();
+                let look = Look {
+                    height: middle,
+                    ..looks[k]
+                };
+                let room = (chord - 2.0 * BADGE_MARGIN * middle).max(chord * 0.3);
+                let (line, look) = fitter(k).fit(look, room, way, true);
+                SetLine {
+                    line,
+                    look,
+                    // Smaller letters are in the middle of their place.
+                    y: y - (middle - look.height) / 2.0,
+                    baseline: Baseline::Straight,
+                }
+            }
+            part => {
+                let bottom = part == BadgeLine::Bottom;
+                let arc = |height: f64| l.baseline.badge_arc(bottom, l.height_mm, height);
+                let mut baseline = arc(l.height_mm);
+                let mut look = looks[k];
+                if bottom {
+                    // The tops of the letters are nearer to each other than
+                    // their feet: more space, as if the text were as long
+                    // half way up the letters.
+                    let line = fitter(k).place(look);
+                    let feet = (rx.max(MIN_RADIUS_MM) + ry.max(MIN_RADIUS_MM)) / 2.0 + l.height_mm;
+                    if line.gaps > 0 && line.width.is_finite() {
+                        look.spacing += line.width / line.gaps as f64 * l.height_mm / (2.0 * feet);
+                    }
+                }
+                let mut out = None;
+                // A smaller line is on another arc of the ring: once more
+                // with its length.
+                for _ in 0..3 {
+                    let room = baseline.sweep_length().unwrap_or(0.0).max(MIN_FIT_MM);
+                    let (line, look) = fitter(k).fit(look, room, way, true);
+                    baseline = arc(look.height);
+                    out = Some((line, look));
+                }
+                let (line, look) = out.expect("made in the loop");
+                SetLine {
+                    line,
+                    look,
+                    y: 0.0,
+                    baseline,
+                }
+            }
+        })
+        .collect()
+}
+
+/// The narrowest and the widest letters that a fit makes, as a factor of
+/// their width: outside of it, the shapes of the letters look wrong.
+const FIT_WIDTH: (f64, f64) = (0.7, 1.6);
+/// The smallest letters that a fit makes, in mm.
+const FIT_LEAST_MM: f64 = 0.5;
+/// A line that is this near its length fits, in mm.
+const FIT_NEAR_MM: f64 = 0.005;
+
+/// A line that fits in a length (ADR 0292).
+struct Fitter<'a, S: LetterSource + ?Sized> {
+    l: &'a Lettering,
+    src: &'a S,
+    text: &'a str,
+    base: usize,
+    unit: f64,
+}
+
+/// A step of a fit.
+#[derive(Clone, Copy, PartialEq)]
+enum FitStep {
+    Spacing,
+    Width,
+    /// In the size range of the font.
+    Size,
+    /// Below the size range: the text fits, and the size warning shows.
+    AnySize,
+}
+
+impl<S: LetterSource + ?Sized> Fitter<'_, S> {
+    fn place(&self, look: Look) -> Line {
+        place_line(self.l, self.src, self.text, self.base, look, self.unit)
+    }
+
+    /// The space at the two sides of `line` that has no stitches: the side
+    /// spaces of its first and its last letter.
+    fn sides(&self, line: &Line, look: Look) -> f64 {
+        let ink = |p: &Placed| {
+            let edit = self.l.edit(p.index);
+            let (parts, ..) = letter_parts(self.l, self.src, &p.glyphs, &p.text, edit, look, self.unit);
+            parts.iter().filter_map(|q| q.control_bbox()).reduce(BBox::union)
+        };
+        let w = look.bold_w(self.l);
+        let left = line.placed.first().and_then(|p| ink(p).map(|b| b.min.x + w));
+        let right = line
+            .placed
+            .last()
+            .and_then(|p| ink(p).map(|b| p.advance - (b.max.x + w)));
+        left.unwrap_or(0.0) + right.unwrap_or(0.0)
+    }
+
+    /// The length of the stitches of the line with `look`.
+    fn length(&self, look: Look) -> f64 {
+        let line = self.place(look);
+        line.width - self.sides(&line, look)
+    }
+
+    /// The line with the size that makes it `target` mm long: first in the
+    /// way that the user selected, then in the other ways, each in its
+    /// limits, so that the letters can sew.
+    fn fit(&self, start: Look, target: f64, way: FitWay, only_longer: bool) -> (Line, Look) {
+        let mut look = start;
+        let mut length = self.length(look);
+        let done = |length: f64| (length - target).abs() <= FIT_NEAR_MM;
+        if self.place(look).placed.is_empty() || done(length) || (only_longer && length <= target) {
+            return (self.place(look), look);
+        }
+        let range = self.src.size_range(self.l.stitch);
+        let shorter = length > target;
+        let steps: &[FitStep] = match (way, shorter) {
+            (FitWay::Spacing, true) => &[FitStep::Spacing, FitStep::Width, FitStep::Size, FitStep::AnySize],
+            (FitWay::Width, true) => &[FitStep::Width, FitStep::Spacing, FitStep::Size, FitStep::AnySize],
+            (FitWay::Size, true) => &[FitStep::Size, FitStep::Width, FitStep::Spacing, FitStep::AnySize],
+            (FitWay::Spacing, false) => &[FitStep::Spacing, FitStep::Width, FitStep::Size],
+            (FitWay::Width, false) => &[FitStep::Width, FitStep::Spacing, FitStep::Size],
+            (FitWay::Size, false) => &[FitStep::Size, FitStep::Spacing, FitStep::Width],
+        };
+        for step in steps {
+            match step {
+                FitStep::Spacing => {
+                    let gaps = self.place(look).gaps;
+                    if gaps == 0 {
+                        continue;
+                    }
+                    let least = start.spacing.min(0.0) - TIGHTEST * look.height;
+                    look.spacing = (look.spacing + (target - length) / gaps as f64).max(least);
+                }
+                FitStep::Width => {
+                    let (lo, hi) = if shorter {
+                        (FIT_WIDTH.0, 1.0)
+                    } else {
+                        (1.0, FIT_WIDTH.1)
+                    };
+                    let most = |f: f64| (look.width * f).clamp(WIDTH_PERCENT.0 / 100.0, WIDTH_PERCENT.1 / 100.0);
+                    let of = |width: f64| Look { width, ..look };
+                    look = of(solve(|w| self.length(of(w)), most(lo), most(hi), target));
+                }
+                FitStep::Size | FitStep::AnySize => {
+                    let narrow = look.width.min(1.0);
+                    let (lo, hi) = range.map_or((look.height, look.height), |(lo, hi)| (lo / narrow, hi));
+                    let (lo, hi) = match step {
+                        FitStep::AnySize => (FIT_LEAST_MM.min(look.height), look.height),
+                        _ if shorter => (lo.min(look.height), look.height),
+                        _ => (look.height, hi.max(look.height)),
+                    };
+                    // The space that the fit took off is a part of the
+                    // height.
+                    let (old, less) = (look, (look.spacing - start.spacing).min(0.0));
+                    let of = |height: f64| Look {
+                        height,
+                        spacing: old.spacing - less + less * height / old.height,
+                        ..old
+                    };
+                    look = of(solve(|h| self.length(of(h)), lo, hi, target));
+                }
+            }
+            length = self.length(look);
+            if done(length) {
+                break;
+            }
+        }
+        (self.place(look), look)
+    }
+}
+
+/// The value from `lo` to `hi` where `f`, which goes up with it, is
+/// `target`; the nearest end if it is not between them.
+fn solve(f: impl Fn(f64) -> f64, lo: f64, hi: f64, target: f64) -> f64 {
+    let (mut a, mut b) = (lo, hi);
+    let (mut fa, mut fb) = (f(a) - target, f(b) - target);
+    if fa >= 0.0 {
+        return a;
+    }
+    if fb <= 0.0 {
+        return b;
+    }
+    // The secant rule with a weight for an end that stays (Illinois).
+    let mut x = b;
+    let mut last = 0;
+    for _ in 0..40 {
+        x = (a * fb - b * fa) / (fb - fa);
+        let fx = f(x) - target;
+        if fx.abs() <= FIT_NEAR_MM / 2.0 {
+            break;
+        }
+        if fx < 0.0 {
+            (a, fa) = (x, fx);
+            if last == -1 {
+                fb /= 2.0;
+            }
+            last = -1;
+        } else {
+            (b, fb) = (x, fx);
+            if last == 1 {
+                fa /= 2.0;
+            }
+            last = 1;
+        }
+    }
+    x
+}
+
+/// The space between the middle lines of two upright letters that stand one
+/// over the other, as a factor of the capital height.
+const UPRIGHT_STEP: f64 = 1.15;
+
+/// More space at the sides of upright letters, as a factor of the capital
+/// height.
+const UPRIGHT_SIDE: f64 = 0.05;
+
+/// The places of the middles of upright letters along their baseline (ADR
+/// 0292): each letter is so far from the letter before it that the two do
+/// not touch, side by side or one over the other. `placed` is in visual
+/// order.
+fn upright_places(
+    placed: &[Placed],
+    follow: &Follow,
+    y: f64,
+    height: f64,
+    justify: Justify,
+    path: Option<f64>,
+) -> Vec<f64> {
+    let walk = |start: f64| -> Vec<f64> {
+        let mut out: Vec<f64> = Vec::with_capacity(placed.len());
+        for (i, p) in placed.iter().enumerate() {
+            let half = p.advance / 2.0;
+            let Some((&at, q)) = out.last().zip(i.checked_sub(1).map(|k| &placed[k])) else {
+                out.push(start + p.x + half);
+                continue;
+            };
+            // On a slope, the corners of the letters come near: a little
+            // more space than on a straight line.
+            let side = p.x + half - (q.x + q.advance / 2.0) + UPRIGHT_SIDE * height;
+            let over = UPRIGHT_STEP * height + (p.x - q.x - q.advance).max(0.0);
+            let from = follow.frame(at, y, half).0;
+            let clear = |d: f64| {
+                let v = follow.frame(at + d, y, half).0 - from;
+                v.x.abs() >= side - 1e-9 || v.y.abs() >= over
+            };
+            let step = 0.05 * height.max(0.1);
+            let mut d = side.min(over).max(0.0);
+            // A tight turn can have no such place: then the letters are a
+            // little nearer to each other.
+            let most = d + 4.0 * (side.abs() + over);
+            while d < most && !clear(d) {
+                d += step;
+            }
+            if d >= most {
+                d = side.max(0.0);
+            } else if d > step {
+                let (mut lo, mut hi) = (d - step, d);
+                for _ in 0..12 {
+                    let mid = (lo + hi) / 2.0;
+                    if clear(mid) { hi = mid } else { lo = mid }
+                }
+                d = hi;
+            }
+            out.push(at + d);
+        }
+        out
+    };
+    let Some((first, last)) = placed.first().zip(placed.last()) else {
+        return Vec::new();
+    };
+    let mut start = 0.0;
+    let mut out = walk(start);
+    // The length changes with the place on the curve: some rounds.
+    for _ in 0..6 {
+        let (a, b) = (out[0] - first.advance / 2.0, out[out.len() - 1] + last.advance / 2.0);
+        let want = match (justify, path) {
+            (Justify::Left, _) => 0.0,
+            (Justify::Right, len) => len.unwrap_or(0.0) - (b - a),
+            (Justify::Center | Justify::Full, len) => (len.unwrap_or(0.0) - (b - a)) / 2.0,
+        };
+        let more = want - a;
+        if more.abs() < 1e-3 {
+            break;
+        }
+        start += more;
+        out = walk(start);
+    }
+    out
+}
+
+/// Lays out `l` with the letters of `src`.
+pub fn lay_out(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> Laid {
+    let plain = |(letters, envelope_box)| Laid {
+        letters,
+        envelope_box,
+        lines: Vec::new(),
+    };
     // Lettering from shapes takes its letters from the shapes, not from
     // `src` (ADR 0182).
     if let Some(shapes) = l.shapes.as_deref() {
-        return shapes_layout(l, &ShapesSource::new(shapes));
+        return plain(shapes_layout(l, &ShapesSource::new(shapes)));
     }
     if l.direction.is_stacked() {
-        return (stacked(l, src), None);
+        return plain((stacked(l, src), None));
     }
-    let scale = l.height_mm / height_unit(src, &l.text, l.character_height);
-    // A made bold makes each letter wider on both sides (v0.3 plan, Stage 5).
-    let bold_w = if l.bold { style::bold_width(l.height_mm) } else { 0.0 };
-    let line_step = src.line_height() * scale * l.line_spacing.max(0.0);
-    let path_length = l.baseline.path_length();
-    let mut letters = Vec::new();
+    let unit = height_unit(src, &l.text, l.character_height);
+    let lines: Vec<&str> = l.text.split('\n').collect();
+    // The index in the text of the first character of each line.
+    let mut bases = Vec::with_capacity(lines.len());
     let mut index = 0;
+    for line in &lines {
+        bases.push(index);
+        // The line break too.
+        index += line.chars().count() + 1;
+    }
+    let set = set_lines(l, src, &lines, &bases);
+    let widest = set.iter().map(|x| x.line.width).fold(0.0, f64::max);
+    let top = set.first().map_or(l.height_mm, |x| x.look.height);
+    let order = l.line_sequence();
+    let mut sizes = Vec::new();
+    let mut letters = Vec::new();
     // The text box for the envelope.
     let mut span: Option<(f64, f64)> = None;
     let mut bottom = 0.0;
-    for (line_no, line) in l.text.split('\n').enumerate() {
-        let y = line_no as f64 * line_step;
-        let mut placed: Vec<Placed> = Vec::new();
-        let width = if let Some(glyphs) = src.shape(line, l.kerning) {
-            // The source shapes the line: ligatures, joined forms, marks,
-            // text from right to left.
-            let (shaped, width) = shaped_line(l, &glyphs, line, index, scale, bold_w);
-            placed = shaped;
-            index += line.chars().count();
-            width
+    for (line_no, set) in set.into_iter().enumerate() {
+        let SetLine {
+            line,
+            look,
+            y,
+            baseline,
+        } = set;
+        let bold_w = look.bold_w(l);
+        let was = Look::of(l, letters_in(lines[line_no]));
+        if look != was && !line.placed.is_empty() {
+            sizes.push(LineLook {
+                line: line_no,
+                height_mm: look.height,
+                width_percent: look.width * 100.0,
+                spacing_mm: look.spacing - was.spacing,
+            });
+        }
+        let Line {
+            mut placed,
+            width,
+            gaps,
+        } = line;
+        let justify = if l.baseline.is_badge() {
+            Justify::Center
         } else {
-            let mut x = 0.0;
-            let mut prev: Option<u32> = None;
-            for c in line.chars() {
-                let i = index;
-                index += 1;
-                x += l.edit(i).map_or(0.0, |e| e.kern_mm);
-                let Some(g) = src.letter(c) else {
-                    // No letter: a space (if it is one) or nothing.
-                    if c.is_whitespace() {
-                        x += src.space() * scale + l.letter_spacing_mm;
-                    }
-                    prev = None;
-                    continue;
-                };
-                if l.kerning
-                    && let Some(p) = prev
-                {
-                    x += src.kerning(p, g) * scale;
-                }
-                let advance = src.advance(g) * scale + 2.0 * bold_w;
-                placed.push(Placed {
-                    index: i,
-                    text: c.to_string(),
-                    glyphs: vec![(g, 0.0, 0.0)],
-                    x,
-                    advance,
-                });
-                x += advance + l.letter_spacing_mm;
-                prev = Some(g);
-            }
-            (x - l.letter_spacing_mm).max(0.0)
+            l.justify
         };
-        // The line break.
-        index += 1;
-        let shift = match (l.justify, path_length) {
+        let path_length = baseline.path_length();
+        let shift = match (justify, path_length) {
             (Justify::Left, _) => 0.0,
             (Justify::Center, None) => -width / 2.0,
             (Justify::Right, None) => -width,
             (Justify::Center, Some(len)) => (len - width) / 2.0,
             (Justify::Right, Some(len)) => len - width,
+            // On a curve, the text is in the middle of it. A line of one
+            // letter is in the middle of the others.
+            (Justify::Full, None) if baseline.is_straight() => {
+                if gaps == 0 {
+                    (widest - width) / 2.0
+                } else {
+                    0.0
+                }
+            }
+            (Justify::Full, None) => -width / 2.0,
+            (Justify::Full, Some(len)) => (len - width) / 2.0,
         };
+        // Upright letters: the place of the middle of each one.
+        let upright: Option<Vec<(usize, f64)>> =
+            (l.upright && !baseline.is_straight() && !l.baseline.is_badge()).then(|| {
+                let at = upright_places(&placed, &baseline.follow(), y, look.height, justify, path_length);
+                placed.iter().map(|p| p.index).zip(at).collect()
+            });
         // The underline goes from the start of the first letter to the end
         // of the last one.
         let line_span = placed
             .iter()
-            .map(|p| (p.x + shift, p.x + shift + p.advance))
+            .enumerate()
+            .map(|(i, p)| {
+                let x = upright.as_ref().map_or(p.x + shift, |v| v[i].1 - p.advance / 2.0);
+                (x, x + p.advance)
+            })
             .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)));
         // The letters sew in the order of the text: text from right to
         // left sews from its right end.
         placed.sort_by_key(|p| p.index);
+        // A line that sews against its script, or joins along the baseline.
+        let back = order.is_some() && l.sews_back(line_no);
+        let routes = if back || l.connection == LetterConnection::Baseline {
+            let rtl = emb_model::letter_layout::line_is_rtl(lines[line_no]);
+            other_routes(l, src, &placed, look, unit, rtl, back)
+        } else {
+            HashMap::new()
+        };
         for p in placed {
             let edit = l.edit(p.index);
             let text = p.text;
-            let (mut parts, fixed, tuning) = letter_parts(l, src, &p.glyphs, &text, edit, scale);
+            let route = routes.get(&p.index).map(|r| r.as_ref());
+            let (mut parts, fixed, tuning) = letter_parts_routed(l, src, &p.glyphs, &text, edit, look, unit, route);
             if parts.is_empty() {
                 continue;
             }
@@ -182,10 +776,19 @@ pub fn layout_with_box(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> (Ve
                     q.transform(&Transform::translate(bold_w, 0.0));
                 }
             }
-            let px = p.x + shift;
             let half = p.advance / 2.0;
-            let frame = Transform::translate(px, y).then(l.baseline.letter_transform(px + half, y, half));
-            let center = Point::new(half, -l.height_mm / 2.0);
+            let at = upright
+                .as_ref()
+                .and_then(|v| v.iter().find(|x| x.0 == p.index))
+                .map(|x| x.1);
+            let px = at.map_or(p.x + shift, |c| c - half);
+            let frame = if at.is_some() {
+                let q = baseline.frame(px + half, y, half).0;
+                Transform::translate(q.x - half, q.y)
+            } else {
+                Transform::translate(px, y).then(baseline.letter_transform(px + half, y, half))
+            };
+            let center = Point::new(half, -look.height / 2.0);
             let t = edit.map_or(Transform::IDENTITY, |e| e.transform(center)).then(frame);
             for q in &mut parts {
                 q.transform(&t);
@@ -207,12 +810,12 @@ pub fn layout_with_box(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> (Ve
         // The underline is a letter with no text, at the index of the line
         // break (no edit uses that index).
         if let (Some(u), Some((x0, x1))) = (&l.underline, line_span)
-            && let Some(geometry) = style::underline(&l.baseline, y, x0, x1, u)
+            && let Some(geometry) = style::underline(&baseline, y, x0, x1, u)
         {
             letters.push(Letter {
                 text: String::new(),
                 line: line_no,
-                index: index - 1,
+                index: bases[line_no] + lines[line_no].chars().count(),
                 frame: Transform::IDENTITY,
                 center: Point::new((x0 + x1) / 2.0, y),
                 parts: vec![ObjectKind::Satin {
@@ -227,7 +830,7 @@ pub fn layout_with_box(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> (Ve
     let warp = !l.envelope.is_none() && l.baseline.is_straight();
     let b = span
         .filter(|_| warp)
-        .map(|(x0, x1)| BBox::new(Point::new(x0, -l.height_mm), Point::new(x1, bottom)));
+        .map(|(x0, x1)| BBox::new(Point::new(x0, -top), Point::new(x1, bottom)));
     if let Some(b) = &b {
         for q in letters.iter_mut().flat_map(|x| x.parts.iter_mut()) {
             l.envelope.warp_kind(b, q);
@@ -237,7 +840,11 @@ pub fn layout_with_box(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> (Ve
     // stretch is wider; the audit of 2026-11-26, as ADR 0181 for the fonts
     // with columns and fills).
     auto_stitches(l, src, &mut letters);
-    (letters, b)
+    Laid {
+        letters,
+        envelope_box: b,
+        lines: sizes,
+    }
 }
 
 /// The letters of lettering from shapes (ADR 0182): each letter at its
@@ -249,7 +856,15 @@ pub fn layout_with_box(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> (Ve
 /// lettering are not used.
 fn shapes_layout(l: &Lettering, src: &ShapesSource) -> (Vec<Letter>, Option<BBox>) {
     let shapes = src.shapes();
-    let k = l.height_mm / shapes.height_mm.max(1e-9);
+    let unit = shapes.height_mm.max(1e-9);
+    let k = l.height_mm / unit;
+    // The letters stay at their places: no width and no spacing.
+    let look = Look {
+        height: l.height_mm,
+        width: 1.0,
+        spacing: 0.0,
+    };
+    let slant = style::slant(l.italic, l.slant());
     let text = emb_model::SHAPE_CHAR.to_string();
     let mut letters = Vec::new();
     let mut span: Option<BBox> = None;
@@ -261,19 +876,18 @@ fn shapes_layout(l: &Lettering, src: &ShapesSource) -> (Vec<Letter>, Option<BBox
         let shape = &shapes.letters[i];
         let Some(b) = shape.bbox() else { continue };
         let edit = l.edit(i);
-        let (mut parts, fixed, tuning) = letter_parts(l, src, &[(i as u32, 0.0, 0.0)], &text, edit, k);
+        let (mut parts, fixed, tuning) = letter_parts(l, src, &[(i as u32, 0.0, 0.0)], &text, edit, look, unit);
         if parts.is_empty() {
             continue;
         }
         let frame = Transform::translate(shape.at.x * k, shape.at.y * k);
         let center = b.center() * k;
         let mut t = edit.map_or(Transform::IDENTITY, |e| e.transform(center)).then(frame);
-        if l.italic {
+        if let Some(slant) = slant {
             // `letter_parts` slants about y = 0, the bottom of the box of
             // the letter: the letters with descenders slant about their
             // baseline as the other letters do.
-            let slant = style::italic().c;
-            t = Transform::translate(-slant * shape.baseline * k, 0.0).then(t);
+            t = Transform::translate(-slant.c * shape.baseline * k, 0.0).then(t);
         }
         for q in &mut parts {
             q.transform(&t);
@@ -344,9 +958,10 @@ fn auto_stitches(l: &Lettering, src: &(impl LetterSource + ?Sized), letters: &mu
     }
 }
 
-/// The parts of one letter in letter space (the baseline at y = 0, scaled
-/// to the lettering): the shape of an edit of the letter, else the letter
-/// of the font, with the made bold and italic of `l`. Also: the parts sew
+/// The parts of one letter in letter space (the baseline at y = 0, with the
+/// size `look` for the height `unit` of the source): the shape of an edit of
+/// the letter, else the letter of the font, with the width, the made bold
+/// and the slant of `l`. Also: the parts sew
 /// in this order ([`Letter::fixed`]), and the settings that the font gives
 /// to each part ([`Letter::tuning`]); a shape of an edit has none of these.
 fn letter_parts(
@@ -355,30 +970,219 @@ fn letter_parts(
     glyphs: &[Glyph],
     text: &str,
     edit: Option<&emb_model::LetterEdit>,
-    scale: f64,
+    look: Look,
+    unit: f64,
 ) -> (Vec<ObjectKind>, bool, Vec<PartTuning>) {
-    let (mut parts, fixed, tuning) = match edit.and_then(|e| e.shape.as_ref()).filter(|s| s.text == text) {
+    letter_parts_routed(l, src, glyphs, text, edit, look, unit, None)
+}
+
+/// The height (as a factor of the height of the source) at which the font
+/// chooses columns or fills for a letter: the size that the letter has in
+/// the design, with the scale of its edit and the most that the envelope
+/// makes the text taller (a monogram makes the middle initial larger so;
+/// ADR 0181). Stacked text has no envelope.
+fn font_size(l: &Lettering, edit: Option<&emb_model::LetterEdit>, scale: f64) -> f64 {
+    let warp = if l.baseline.is_straight() && !l.direction.is_stacked() {
+        l.envelope.max_stretch()
+    } else {
+        1.0
+    };
+    scale * edit.map_or(1.0, |e| e.scale.abs()).max(1e-9) * warp
+}
+
+/// The routes of the letters of a line that do not sew with the route of
+/// their font ([`crate::turned`], ADR 0294): by the index of the letter.
+/// `placed` is the line in the order of the text.
+fn other_routes(
+    l: &Lettering,
+    src: &(impl LetterSource + ?Sized),
+    placed: &[Placed],
+    look: Look,
+    unit: f64,
+    line_rtl: bool,
+    back: bool,
+) -> HashMap<usize, Arc<Vec<ObjectKind>>> {
+    // The letters of a line go to the left in a script from right to left,
+    // or in another script against it.
+    let to_left = back != line_rtl;
+    let baseline = l.connection == LetterConnection::Baseline;
+    let scale = look.height / unit;
+    let rtl_letter = |p: &Placed| p.text.chars().any(is_rtl);
+    // The parts of a letter as the font has them, if it can get another
+    // route: one glyph, in the order of the font, with no settings for its
+    // parts, and not reshaped. In the units of the source.
+    let parts_of = |p: &Placed| -> Option<Vec<ObjectKind>> {
+        let [(glyph, ..)] = p.glyphs.as_slice() else {
+            return None;
+        };
+        let edit = l.edit(p.index);
+        if edit.and_then(|e| e.shape.as_ref()).is_some_and(|s| s.text == p.text) {
+            return None;
+        }
+        let stitch = edit.and_then(|e| e.stitch).unwrap_or(l.stitch);
+        let size = font_size(l, edit, scale);
+        let plain =
+            src.fixed(*glyph, stitch, size) && src.tuning(*glyph, stitch, size).iter().all(PartTuning::is_empty);
+        plain.then(|| src.parts(*glyph, stitch, size))
+    };
+    // A letter that the user moved or turned does not touch its neighbors.
+    let moved = |p: &Placed| {
+        l.edit(p.index)
+            .is_some_and(|e| e.offset != Point::ZERO || e.scale != 1.0 || e.rotate_deg != 0.0)
+    };
+    let reach = ((l.trim_over_mm.min(5.0) - JOIN_MARGIN_MM) / scale).max(0.0);
+    let parts: Vec<Option<Vec<ObjectKind>>> = placed.iter().map(parts_of).collect();
+    let n = placed.len();
+    // From letter `a` to letter `b` in the units of the source, in steps
+    // that are the same for the same pair of letters in each line.
+    let step = |a: usize, b: usize| {
+        let d = (placed[b].x - placed[a].x) / (scale * look.width);
+        Point::new((d * 1000.0 / src.cap_height()).round() * src.cap_height() / 1000.0, 0.0)
+    };
+    let shifted = |rings: Vec<Vec<Point>>, v: Point| -> Vec<Vec<Point>> {
+        rings
+            .into_iter()
+            .map(|r| r.into_iter().map(|p| p + v).collect())
+            .collect()
+    };
+    // The letters in sew order, with their next letters.
+    let seq: Vec<usize> = if back { (0..n).rev().collect() } else { (0..n).collect() };
+    let mut choices: Vec<Vec<Choice>> = Vec::with_capacity(n);
+    let mut steps = Vec::with_capacity(n);
+    // The end of the letter before, in the space of this letter.
+    let mut end: Option<Point> = None;
+    for (k, &i) in seq.iter().enumerate() {
+        let next = seq.get(k + 1).copied();
+        let before = end.take();
+        let p = &placed[i];
+        let one_word = next.is_some_and(|j| {
+            let (a, b) = if i < j { (p, &placed[j]) } else { (&placed[j], p) };
+            a.index + a.text.chars().count() == b.index
+        });
+        steps.push((
+            next.map_or(Point::ZERO, |j| step(i, j)),
+            (baseline && one_word).then(|| NEAR_BASELINE * src.cap_height()),
+        ));
+        let Some(own) = &parts[i] else {
+            choices.push(vec![Choice::new(None, &[], reach)]);
+            continue;
+        };
+        let near = next.filter(|&j| !moved(p) && !moved(&placed[j]));
+        let touch = near.and_then(|j| {
+            let rings = shifted(outline(parts[j].as_ref()?), step(i, j));
+            let mine = outline(own);
+            let (a, b) = (
+                BBox::from_points(mine.iter().flatten().copied())?,
+                BBox::from_points(rings.iter().flatten().copied())?,
+            );
+            let far = (b.min.x - a.max.x)
+                .max(a.min.x - b.max.x)
+                .max(b.min.y - a.max.y)
+                .max(a.min.y - b.max.y);
+            (far <= reach && nearest_between(&mine, &rings).is_some_and(|x| x.0 <= reach)).then_some(rings)
+        });
+        let lead = before.filter(|e| start_near(own, *e).distance(*e) <= reach);
+        let target = touch.map(|rings| (rings, reach));
+        let plain = Way {
+            to_left,
+            ..Way::default()
+        };
+        // The ways to try: the one of the font, the one from the other side,
+        // and those that join the letters next to it.
+        let mut ways = vec![
+            plain.clone(),
+            Way {
+                target: target.clone(),
+                ..plain.clone()
+            },
+            Way {
+                lead,
+                target,
+                ..plain.clone()
+            },
+        ];
+        if baseline {
+            let more: Vec<Way> = ways
+                .iter()
+                .map(|w| Way {
+                    baseline: true,
+                    ..w.clone()
+                })
+                .collect();
+            ways.extend(more);
+        }
+        ways.dedup();
+        let (glyph, ..) = p.glyphs[0];
+        let mut of_letter = vec![Choice::new(None, own, reach)];
+        for way in &ways {
+            if let Some(m) = turned(own, src.cap_height(), src.advance(glyph), rtl_letter(p), way) {
+                of_letter.push(Choice::new(Some(m), own, reach));
+            }
+        }
+        end = near.and_then(|j| {
+            let last = of_letter.last().and_then(|c| c.route.as_deref()).map_or(own, |v| v);
+            // The same place for the same pair of letters.
+            let q = 1000.0 / src.cap_height();
+            let e = end_of(last)? - step(i, j);
+            Some(Point::new((e.x * q).round() / q, (e.y * q).round() / q))
+        });
+        choices.push(of_letter);
+    }
+    let best = best_ways(&choices, &steps, reach);
+    let mut out = HashMap::new();
+    for ((of_letter, i), at) in choices.into_iter().zip(seq).zip(best) {
+        if let Some(route) = of_letter.into_iter().nth(at).and_then(|c| c.route) {
+            out.insert(placed[i].index, route);
+        }
+    }
+    out
+}
+
+/// As [`letter_parts`], with the route `route` of the letter, if it is not
+/// the one of its font.
+#[allow(clippy::too_many_arguments)]
+fn letter_parts_routed(
+    l: &Lettering,
+    src: &(impl LetterSource + ?Sized),
+    glyphs: &[Glyph],
+    text: &str,
+    edit: Option<&emb_model::LetterEdit>,
+    look: Look,
+    unit: f64,
+    route: Option<&Vec<ObjectKind>>,
+) -> (Vec<ObjectKind>, bool, Vec<PartTuning>) {
+    let scale = look.height / unit;
+    let slant = style::slant(l.italic, l.slant());
+    let shape = edit.and_then(|e| e.shape.as_ref()).filter(|s| s.text == text);
+    // The styles that the parts have already.
+    let has = shape.and_then(|s| s.style).unwrap_or_default();
+    let (mut parts, fixed, tuning) = match shape {
         Some(shape) => {
-            let k = l.height_mm / shape.height_mm;
+            let k = look.height / shape.height_mm;
+            let mut t = Transform::scale(k, k);
+            if shape.style.is_some() {
+                // Back to the letter with no slant and with the width of the
+                // font; its bold stays.
+                let shift = if has.bold {
+                    style::bold_width(shape.height_mm)
+                } else {
+                    0.0
+                };
+                let back = style::slant(has.italic, has.slant_deg).and_then(|s| s.inverse());
+                let width = (has.width_percent / 100.0).clamp(0.01, 100.0);
+                t = Transform::translate(-shift, 0.0)
+                    .then(back.unwrap_or(Transform::IDENTITY))
+                    .then(Transform::scale(k / width, k));
+            }
             let mut parts = shape.parts.clone();
             for q in &mut parts {
-                q.transform(&Transform::scale(k, k));
+                q.transform(&t);
             }
             (parts, false, Vec::new())
         }
         None => {
             let stitch = edit.and_then(|e| e.stitch).unwrap_or(l.stitch);
-            // The font chooses columns or fills by the size that the letter
-            // has in the design: with the scale of its edit and the most
-            // that the envelope makes the text taller (a monogram makes the
-            // middle initial larger so; ADR 0181). Stacked text has no
-            // envelope.
-            let warp = if l.baseline.is_straight() && !l.direction.is_stacked() {
-                l.envelope.max_stretch()
-            } else {
-                1.0
-            };
-            let size = scale * edit.map_or(1.0, |e| e.scale.abs()).max(1e-9) * warp;
+            let size = font_size(l, edit, scale);
             let mut parts = Vec::new();
             for &(glyph, dx, dy) in glyphs {
                 let mut of_glyph = src.parts(glyph, stitch, size);
@@ -387,6 +1191,8 @@ fn letter_parts(
                 // runs (P20 Milestone 4).
                 if glyphs.len() > 1 {
                     of_glyph.retain(|p| !matches!(p, ObjectKind::Running { .. }));
+                } else if let Some(route) = route {
+                    of_glyph = route.clone();
                 }
                 let mut t = Transform::scale(scale, scale);
                 if dx != 0.0 || dy != 0.0 {
@@ -421,20 +1227,24 @@ fn letter_parts(
             (parts, fixed, tuning)
         }
     };
-    if l.bold {
-        let w = style::bold_width(l.height_mm);
+    if look.width != 1.0 {
+        for q in &mut parts {
+            q.transform(&Transform::scale(look.width, 1.0));
+        }
+    }
+    if l.bold && !has.bold {
+        let w = style::bold_width(look.height);
         for q in &mut parts {
             style::embolden(q, w);
         }
     }
-    if l.italic {
-        let t = style::italic();
+    if let Some(t) = slant {
         for q in &mut parts {
             q.transform(&t);
         }
     }
     // No stitches across a column cross (P21 Milestone 12).
-    crate::glyph::untangle_parts(&mut parts, l.height_mm);
+    crate::glyph::untangle_parts(&mut parts, look.height);
     (parts, fixed, tuning)
 }
 
@@ -458,21 +1268,23 @@ pub(crate) fn compose(base: char, mark: char) -> Option<char> {
 /// (Left), the middle (Center) or the bottom (Right) of each column at the
 /// origin. A straight baseline only: no envelope and no underline.
 fn stacked(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> Vec<Letter> {
-    let scale = l.height_mm / height_unit(src, &l.text, l.character_height);
+    let unit = height_unit(src, &l.text, l.character_height);
+    let along = l.height_mm / unit * l.width_factor();
     let bold_w = if l.bold { style::bold_width(l.height_mm) } else { 0.0 };
-    let step = l.height_mm * (1.0 + STACK_GAP) + l.letter_spacing_mm;
     // The columns are as far apart as the widest letter of the text.
     let widest = l
         .text
         .chars()
         .filter_map(|c| src.letter(c))
-        .map(|g| src.advance(g) * scale + 2.0 * bold_w)
+        .map(|g| src.advance(g) * along + 2.0 * bold_w)
         .fold(0.0, f64::max);
     let column_step = (widest + l.height_mm * STACK_GAP) * l.line_spacing.max(0.0);
     let mut letters = Vec::new();
     let mut index = 0;
     for (line_no, line) in l.text.split('\n').enumerate() {
         let cx = line_no as f64 * column_step;
+        let look = Look::of(l, letters_in(line));
+        let step = l.height_mm * (1.0 + STACK_GAP) + look.spacing;
         let mut chars: Vec<(usize, char)> = Vec::new();
         for c in line.chars() {
             // A mark over the letter before it (text from a PDF file or from a
@@ -496,7 +1308,7 @@ fn stacked(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> Vec<Letter> {
             y += l.edit(i).map_or(0.0, |e| e.kern_mm);
             match src.letter(c) {
                 Some(g) => {
-                    let advance = src.advance(g) * scale + 2.0 * bold_w;
+                    let advance = src.advance(g) * along + 2.0 * bold_w;
                     column.push((i, c, g, advance, y + l.height_mm));
                     y += step;
                 }
@@ -506,14 +1318,15 @@ fn stacked(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> Vec<Letter> {
         }
         let length = column.last().map_or(0.0, |c| c.4);
         let shift = match l.justify {
-            Justify::Left => 0.0,
+            // The letters of a column are at even steps: no full justification.
+            Justify::Left | Justify::Full => 0.0,
             Justify::Center => -length / 2.0,
             Justify::Right => -length,
         };
         for (i, c, g, advance, base) in column {
             let edit = l.edit(i);
             let text = c.to_string();
-            let (mut parts, fixed, tuning) = letter_parts(l, src, &[(g, 0.0, 0.0)], &text, edit, scale);
+            let (mut parts, fixed, tuning) = letter_parts(l, src, &[(g, 0.0, 0.0)], &text, edit, look, unit);
             if parts.is_empty() {
                 continue;
             }
@@ -580,6 +1393,7 @@ pub fn relayout_shapes(l: &mut Lettering) -> bool {
     let (letters, b) = shapes_layout(l, &src);
     l.range_mm = src.size_range(l.stitch);
     l.envelope_box = b;
+    l.lines.clear();
     l.shapes = Some(shapes);
     l.set_letters(letters);
     true
@@ -592,14 +1406,23 @@ pub fn relayout(l: &mut Lettering, src: &(impl LetterSource + ?Sized)) {
     if relayout_shapes(l) {
         return;
     }
-    let (letters, b) = layout_with_box(l, src);
+    let laid = lay_out(l, src);
     l.range_mm = if l.character_height {
         src.text_size_range(&l.text, l.stitch)
     } else {
         src.size_range(l.stitch)
     };
-    l.envelope_box = b;
-    l.set_letters(letters);
+    // Narrow letters have narrow columns, and wide letters wide ones.
+    let w = l.width_factor();
+    if w != 1.0 {
+        l.range_mm = l.range_mm.map(|(lo, hi)| {
+            let lo = lo / w.min(1.0);
+            (lo, (hi / w.max(1.0)).max(lo))
+        });
+    }
+    l.envelope_box = laid.envelope_box;
+    l.lines = laid.lines;
+    l.set_letters(laid.letters);
 }
 
 #[cfg(test)]
@@ -941,7 +1764,11 @@ mod tests {
             shape: EnvelopeShape::Bridge,
             amount: 0.5,
         };
-        let (bent, b) = layout_with_box(&l, &f);
+        let Laid {
+            letters: bent,
+            envelope_box: b,
+            ..
+        } = lay_out(&l, &f);
         let b = b.unwrap();
         assert!((b.height() - 20.0).abs() < 1e-9 && b.width() > 40.0, "{b:?}");
         let h = |x: &[Letter], i: usize| bbox(&x[i..=i]).height();
@@ -955,7 +1782,7 @@ mod tests {
             radius_mm: 50.0,
             clockwise: true,
         };
-        assert!(layout_with_box(&l, &f).1.is_none());
+        assert!(lay_out(&l, &f).envelope_box.is_none());
     }
 
     #[test]
@@ -1161,6 +1988,10 @@ mod style_tests {
         )
     }
 
+    fn center(x: &Letter) -> Point {
+        bbox(std::slice::from_ref(x)).center()
+    }
+
     #[test]
     fn made_bold_and_italic_change_the_letters() {
         let f = bundled::embroidery(bundled::DEFAULT_EMBROIDERY).unwrap();
@@ -1205,6 +2036,358 @@ mod style_tests {
         // Stacked text has no underline.
         l.direction = TextDirection::Down;
         assert!(layout(&l, &f).iter().all(|x| !x.text.is_empty()));
+    }
+
+    /// ADR 0291: the slant turns the top of a letter to each side about its
+    /// baseline, and adds to a made italic.
+    #[test]
+    fn the_slant_goes_to_each_side() {
+        let f = bundled::embroidery(bundled::DEFAULT_EMBROIDERY).unwrap();
+        let mut l = lettering("I");
+        let plain = bbox(&layout(&l, &f));
+        for deg in [-45.0_f64, -10.0, 20.0, 45.0] {
+            l.slant_deg = deg;
+            let b = bbox(&layout(&l, &f));
+            let lean = plain.height() * deg.abs().to_radians().tan();
+            assert!((b.width() - plain.width() - lean).abs() < 0.3, "{deg}: {plain:?} {b:?}");
+            assert!((b.height() - plain.height()).abs() < 1e-6);
+            assert_eq!(b.min.x < plain.min.x - 0.5, deg < 0.0);
+        }
+        // Out of its range (from a file): the end of the range.
+        l.slant_deg = 1e9;
+        assert_eq!(bbox(&layout(&l, &f)), {
+            l.slant_deg = 45.0;
+            bbox(&layout(&l, &f))
+        });
+        // An italic of 12 degrees and a slant of -12 degrees are upright.
+        l.italic = true;
+        l.slant_deg = -12.0;
+        assert!((bbox(&layout(&l, &f)).width() - plain.width()).abs() < 1e-6);
+    }
+
+    /// ADR 0291: the width changes the letters and their distances, not the
+    /// height, the letter spacing or the kerning by hand.
+    #[test]
+    fn the_width_changes_the_letters_along_the_line() {
+        for src in [
+            &bundled::embroidery(bundled::DEFAULT_EMBROIDERY).unwrap() as &dyn LetterSource,
+            &bundled::font("Lato", "Bold").unwrap(),
+        ] {
+            let mut l = lettering("HIT");
+            l.font = src.font_ref();
+            let plain = bbox(&layout(&l, src));
+            l.width_percent = 60.0;
+            relayout(&mut l, src);
+            let narrow = bbox(&l.letters);
+            assert!(
+                (narrow.width() / plain.width() - 0.6).abs() < 0.01,
+                "{plain:?} {narrow:?}"
+            );
+            assert!((narrow.height() - plain.height()).abs() < 0.01);
+            // The narrow columns need larger letters.
+            let range = src.size_range(l.stitch).unwrap();
+            assert!((l.range_mm.unwrap().0 - range.0 / 0.6).abs() < 1e-9);
+            l.letter_spacing_mm = 2.0;
+            let spaced = bbox(&layout(&l, src));
+            assert!((spaced.width() - narrow.width() - 4.0).abs() < 1e-6);
+        }
+    }
+
+    /// ADR 0291: a line of few letters gets the space of its step.
+    #[test]
+    fn the_space_follows_the_number_of_letters() {
+        let f = bundled::embroidery(bundled::DEFAULT_EMBROIDERY).unwrap();
+        let mut l = lettering("ABC\nABCDEF\nA B C");
+        let width = |l: &Lettering, line: usize| {
+            let v: Vec<Letter> = layout(l, &f).into_iter().filter(|x| x.line == line).collect();
+            bbox(&v).width()
+        };
+        let before: Vec<f64> = (0..3).map(|k| width(&l, k)).collect();
+        l.spacing_table = vec![
+            emb_model::SpacingStep {
+                letters: 3,
+                spacing_mm: 5.0,
+            },
+            emb_model::SpacingStep {
+                letters: 5,
+                spacing_mm: 2.0,
+            },
+        ];
+        let more: Vec<f64> = (0..3).map(|k| width(&l, k) - before[k]).collect();
+        // 2 gaps of 5 mm; 6 letters: none; 3 letters with 2 spaces: 4 gaps.
+        for (m, want) in more.iter().zip([10.0, 0.0, 20.0]) {
+            assert!((m - want).abs() < 1e-6, "{more:?}");
+        }
+    }
+
+    /// ADR 0291: with full justification each line starts and ends where the
+    /// longest line does; a line of one letter is in the middle.
+    #[test]
+    fn full_justification_makes_the_lines_equal() {
+        for src in [
+            &bundled::embroidery(bundled::DEFAULT_EMBROIDERY).unwrap() as &dyn LetterSource,
+            &bundled::font("Lato", "Bold").unwrap(),
+        ] {
+            let mut l = lettering("HAPPY BIRTHDAY\nHENRY H\nH");
+            l.font = src.font_ref();
+            l.justify = Justify::Full;
+            let letters = layout(&l, src);
+            let line = |k: usize| bbox(&letters.iter().filter(|x| x.line == k).cloned().collect::<Vec<_>>());
+            let (a, b, c) = (line(0), line(1), line(2));
+            // The side space of the "H" and the "Y" is not the same.
+            assert!((a.min.x - b.min.x).abs() < 0.01, "{a:?} {b:?}");
+            assert!((a.max.x - b.max.x).abs() < 2.5, "{a:?} {b:?}");
+            assert!((c.center().x - a.center().x).abs() < 1.5, "{a:?} {c:?}");
+        }
+    }
+
+    /// ADR 0292: a long name fits in 90 mm in each way, and in each way the
+    /// letters stay apart. A short one gets as long, or stays.
+    #[test]
+    fn a_name_fits_in_its_length_in_each_way() {
+        for src in [
+            &bundled::embroidery(bundled::DEFAULT_EMBROIDERY).unwrap() as &dyn LetterSource,
+            &bundled::font("Lato", "Bold").unwrap(),
+        ] {
+            for (text, bold) in [
+                ("Maximiliane Huber", false),
+                ("Maximiliane Huber", true),
+                ("Al", false),
+                ("I", false),
+            ] {
+                for way in FitWay::ALL {
+                    let mut l = lettering(text);
+                    (l.font, l.bold, l.height_mm) = (src.font_ref(), bold, 14.0);
+                    l.fit = Some(emb_model::Fit {
+                        length_mm: 90.0,
+                        way,
+                        only_longer: false,
+                    });
+                    relayout(&mut l, src);
+                    let b = bbox(&l.letters);
+                    if text == "I" {
+                        // One letter has no spaces: it gets larger in the
+                        // limits only.
+                        assert!(b.width() < 90.0, "{b:?}");
+                        continue;
+                    }
+                    assert!((b.width() - 90.0).abs() < 0.05, "{text} {way:?}: {}", b.width());
+                    let (h, w, _) = l.line_size(0);
+                    let shorter = text.len() > 5;
+                    match way {
+                        FitWay::Spacing if !shorter => assert_eq!((h, w), (14.0, 1.0)),
+                        FitWay::Width if shorter => assert!((0.699..1.0).contains(&w), "{w}"),
+                        FitWay::Size => assert!((h < 14.0) == shorter, "{h}"),
+                        _ => {}
+                    }
+                    // Kept letters are as they were.
+                    let before = bbox(&l.letters[1..2]);
+                    l.keep_shape(1);
+                    relayout(&mut l, src);
+                    let after = bbox(&l.letters[1..2]);
+                    assert!(before.min.distance(after.min) < 0.05 && before.max.distance(after.max) < 0.05);
+                    // A text that is short enough stays as it is.
+                    if !shorter {
+                        l.edits.clear();
+                        l.fit.as_mut().unwrap().only_longer = true;
+                        relayout(&mut l, src);
+                        assert!(l.lines.is_empty());
+                    }
+                }
+            }
+            // So long that the letters are too small: it fits, and the check
+            // says so.
+            let mut l = lettering(&"  Maximiliane ".repeat(9));
+            (l.font, l.fit) = (src.font_ref(), Some(emb_model::Fit::default()));
+            relayout(&mut l, src);
+            let w = bbox(&l.letters).width();
+            assert!((w - 90.0).abs() < 0.2, "{w} {:?}", l.lines);
+            assert!(
+                l.size_warning().is_some_and(|w| w.contains("fit")),
+                "{:?}",
+                l.size_warning()
+            );
+        }
+    }
+
+    /// ADR 0292: upright letters do not turn, and do not touch each other on
+    /// a steep part of the baseline.
+    #[test]
+    fn upright_letters_stay_apart_on_each_slope() {
+        let f = bundled::embroidery(bundled::DEFAULT_EMBROIDERY).unwrap();
+        let mut l = lettering("HEMDEN HOME");
+        for (deg, justify) in [
+            (20.0_f64, Justify::Left),
+            (70.0, Justify::Center),
+            (90.0, Justify::Right),
+        ] {
+            let far = Point::new(deg.to_radians().cos(), -deg.to_radians().sin()) * 200.0;
+            l.baseline = Baseline::Path {
+                path: emb_geom::Path::new().move_to(Point::ZERO).line_to(far),
+            };
+            (l.upright, l.justify) = (true, justify);
+            check_upright(&layout(&l, &f), deg);
+        }
+        l.baseline = Baseline::Oval {
+            rx_mm: 90.0,
+            ry_mm: 50.0,
+            clockwise: true,
+            tilt_deg: 15.0,
+        };
+        check_upright(&layout(&l, &f), 0.0);
+    }
+
+    fn check_upright(letters: &[Letter], deg: f64) {
+        assert_eq!(letters.len(), 10);
+        for x in letters {
+            assert_eq!((x.frame.a, x.frame.b), (1.0, 0.0));
+            assert!((bbox(std::slice::from_ref(x)).height() - 20.0).abs() < 1.0);
+        }
+        for (i, a) in letters.iter().enumerate() {
+            for b in &letters[i + 1..] {
+                let (a, b) = (bbox(std::slice::from_ref(a)), bbox(std::slice::from_ref(b)));
+                let apart = (a.min.x - b.max.x)
+                    .max(b.min.x - a.max.x)
+                    .max(a.min.y - b.max.y)
+                    .max(b.min.y - a.max.y);
+                assert!(apart > 0.5, "{deg}: {apart} {a:?} {b:?}");
+            }
+        }
+    }
+
+    /// ADR 0293: the three lines of a badge keep their places with each
+    /// text, stay in the ring, and the bottom line reads from left to right.
+    #[test]
+    fn the_lines_of_a_badge_keep_their_places() {
+        let f = bundled::embroidery(bundled::DEFAULT_EMBROIDERY).unwrap();
+        let mut l = lettering("");
+        l.height_mm = 10.0;
+        l.baseline = Baseline::Badge {
+            rx_mm: 40.0,
+            ry_mm: 30.0,
+            middle_percent: 150.0,
+        };
+        for text in [
+            "FIRE DEPT\n1897\nMILLTOWN",
+            "A\nB\nC",
+            "VOLUNTEER FIRE DEPARTMENT\nENGINE COMPANY NINE\nNORTH MILLTOWN VALLEY",
+        ] {
+            for underline in [None, Some(emb_model::Underline::for_height(10.0))] {
+                (l.text, l.underline) = (text.into(), underline);
+                relayout(&mut l, &f);
+                let line = |k: usize| -> Vec<Letter> {
+                    l.letters
+                        .iter()
+                        .filter(|x| x.line == k && !x.text.is_empty())
+                        .cloned()
+                        .collect()
+                };
+                let (top, middle, bottom) = (line(0), line(1), line(2));
+                for (part, y) in [(&top, -1.0), (&bottom, 1.0)] {
+                    let b = bbox(part);
+                    assert!(b.center().x.abs() < 1.5, "{text}: {b:?}");
+                    for p in part.iter().map(center) {
+                        // In the ring from 40 x 30 to 50 x 40 mm.
+                        let (inner, outer) = ((p.x / 40.0).hypot(p.y / 30.0), (p.x / 50.0).hypot(p.y / 40.0));
+                        assert!(inner > 1.0 && outer < 1.0, "{text}: {p:?}");
+                        assert!(p.y * y > 0.0);
+                    }
+                }
+                let b = bbox(&middle);
+                assert!(b.center().distance(Point::ZERO) < 1.0, "{text}: {b:?}");
+                for q in [b.min, b.max] {
+                    assert!((q.x / 40.0).hypot(q.y / 30.0) < 0.98, "{text}: {b:?}");
+                }
+                // Reads from left to right with its tops up.
+                let x: Vec<f64> = bottom.iter().map(|b| center(b).x).collect();
+                assert!(x.windows(2).all(|w| w[0] < w[1]), "{x:?}");
+                assert!(bottom.iter().all(|x| x.frame.a > 0.0));
+            }
+        }
+        for (text, lines) in [
+            ("TOP", 1),
+            ("TOP\nBOTTOM", 2),
+            ("T\n1\n2\n3\nB", 5),
+            ("", 0),
+            ("\n\n", 0),
+        ] {
+            (l.text, l.underline) = (text.into(), None);
+            relayout(&mut l, &f);
+            let ys: Vec<f64> = l.letters.iter().map(|x| center(x).y).collect();
+            assert_eq!(l.letters.iter().map(|x| x.line + 1).max().unwrap_or(0), lines);
+            assert!(ys.first().is_none_or(|y| *y < 0.0));
+        }
+    }
+
+    /// Values from a damaged file make letters with real numbers.
+    #[test]
+    fn wrong_values_of_the_layout_do_no_harm() {
+        let f = bundled::embroidery(bundled::DEFAULT_EMBROIDERY).unwrap();
+        let values = [f64::NAN, f64::INFINITY, -50.0, 0.0, 1e6];
+        for a in values {
+            for b in values {
+                let mut l = lettering("Ab c\nD\nEf");
+                l.fit = Some(emb_model::Fit {
+                    length_mm: a,
+                    way: FitWay::Size,
+                    only_longer: false,
+                });
+                l.width_percent = b;
+                l.justify = Justify::Full;
+                for baseline in [
+                    Baseline::Straight,
+                    Baseline::Oval {
+                        rx_mm: a,
+                        ry_mm: b,
+                        clockwise: false,
+                        tilt_deg: a,
+                    },
+                    Baseline::Badge {
+                        rx_mm: a,
+                        ry_mm: b,
+                        middle_percent: a,
+                    },
+                ] {
+                    l.baseline = baseline;
+                    l.upright = !l.upright;
+                    let letters = layout(&l, &f);
+                    let b = bbox(&letters);
+                    assert!(b.min.is_finite() && b.max.is_finite(), "{a} {b:?} {:?}", l.baseline);
+                }
+            }
+        }
+    }
+
+    /// ADR 0291: a letter reshaped in a lettering with a style keeps its
+    /// shape in a new layout (before, a made italic slanted it again), and
+    /// it follows a new slant and width.
+    #[test]
+    fn a_kept_shape_does_not_get_the_style_two_times() {
+        let f = bundled::embroidery(bundled::DEFAULT_EMBROIDERY).unwrap();
+        for (bold, italic, slant, width) in [
+            (false, true, 0.0, 100.0),
+            (true, false, 0.0, 100.0),
+            (true, true, -20.0, 70.0),
+        ] {
+            let mut l = lettering("HIL");
+            (l.bold, l.italic, l.slant_deg, l.width_percent) = (bold, italic, slant, width);
+            relayout(&mut l, &f);
+            let before = bbox(&l.letters[1..2]);
+            l.keep_shape(1);
+            relayout(&mut l, &f);
+            let after = bbox(&l.letters[1..2]);
+            let near = |a: BBox, b: BBox, d: f64| a.min.distance(b.min) < d && a.max.distance(b.max) < d;
+            assert!(near(before, after, 0.02), "{before:?} {after:?}");
+            // A new slant and width: as the letter of the font.
+            (l.slant_deg, l.width_percent, l.italic) = (15.0, 130.0, false);
+            relayout(&mut l, &f);
+            let kept = bbox(&l.letters[1..2]);
+            l.edits.clear();
+            relayout(&mut l, &f);
+            let font = bbox(&l.letters[1..2]);
+            // The bold of the kept shape gets wider with the letter.
+            assert!(near(kept, font, if bold { 0.8 } else { 0.02 }), "{kept:?} {font:?}");
+        }
     }
 
     #[test]

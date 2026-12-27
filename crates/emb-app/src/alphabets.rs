@@ -131,7 +131,7 @@ pub fn alphabets(dir: &Path) -> Vec<(PathBuf, String)> {
 }
 
 impl AppState {
-    fn alphabets_dir(&self) -> Result<PathBuf, String> {
+    pub(crate) fn alphabets_dir(&self) -> Result<PathBuf, String> {
         let dir = self
             .alphabets_dir_override
             .clone()

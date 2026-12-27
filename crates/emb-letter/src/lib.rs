@@ -26,6 +26,7 @@ pub mod glyph;
 pub mod grid;
 pub mod inkstitch;
 pub mod japanese;
+pub mod kerning;
 pub mod keyboard;
 pub mod layout;
 pub mod monogram;
@@ -43,11 +44,12 @@ pub mod style;
 pub mod swatch;
 pub mod teamnames;
 pub mod tune;
+pub mod turned;
 
 pub use embfont::{EmbFont, EmbLetter};
 pub use font::{Font, FontError, RouteMode, RouteStore, face_count, face_names};
 pub use glyph::GlyphShapes;
-pub use layout::{layout, layout_with_box, relayout, relayout_shapes};
+pub use layout::{Laid, lay_out, layout, relayout, relayout_shapes};
 pub use source::{AnyFont, LetterSource};
 
 /// The fonts in `data/fonts/`, under the SIL Open Font License (the license

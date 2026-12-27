@@ -164,10 +164,12 @@ pub enum DragOp {
         key: MergeKey,
     },
     /// Reshape tool on lettering: the radius handle of an arc or circle
-    /// baseline (`node` is `None`), or a node of a path baseline.
+    /// baseline (`node` is `None`; `side`: the one at the side of an oval),
+    /// or a node of a path baseline.
     Baseline {
         id: ObjectId,
         node: Option<emb_geom::nodes::NodeId>,
+        side: bool,
         original: Box<emb_model::Lettering>,
         key: MergeKey,
     },

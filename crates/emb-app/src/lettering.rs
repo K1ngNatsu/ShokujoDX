@@ -74,6 +74,9 @@ pub struct FontLibrary {
     /// embroidery font takes the corrections of its family when it is
     /// read. `None`: no corrections.
     pub corrections_dir: Option<PathBuf>,
+    /// The folder of the kerning tables of the user (ADR 0291): a font
+    /// takes its table when it is read. `None`: no tables.
+    pub kerning_dir: Option<PathBuf>,
     /// The fonts of the computer make the routes of their letters in a
     /// thread (P20 Milestone 4, ADR 0144), so typing stays quick; the
     /// tests make them when the letters are laid out.
@@ -129,9 +132,33 @@ fn correct(mut font: EmbFont, dir: Option<&Path>) -> EmbFont {
     font
 }
 
-/// Reads a font. An embroidery font gets the letter corrections of the
-/// user in `corrections`.
-fn load(source: &FontSource, corrections: Option<&Path>) -> Option<AnyFont> {
+/// `font` with the kerning table of the user in `dir`, if it has one.
+fn with_kerning(font: AnyFont, dir: Option<&Path>) -> AnyFont {
+    let table = dir.and_then(|d| emb_letter::kerning::table_in(d, &font.source().font_ref()));
+    match table {
+        Some(t) => with_pairs(font, t.changes()),
+        None => font,
+    }
+}
+
+/// `font` with the kerning pairs `pairs` of the user.
+fn with_pairs(font: AnyFont, pairs: emb_letter::kerning::PairChanges) -> AnyFont {
+    match font {
+        AnyFont::TrueType(f) => AnyFont::TrueType(Arc::new(f.with_pairs(pairs))),
+        AnyFont::Embroidery(mut f) => {
+            Arc::make_mut(&mut f).pairs = pairs;
+            AnyFont::Embroidery(f)
+        }
+    }
+}
+
+/// Reads a font. It gets the kerning table of the user in `kerning`, and an
+/// embroidery font gets the letter corrections of the user in `corrections`.
+fn load(source: &FontSource, corrections: Option<&Path>, kerning: Option<&Path>) -> Option<AnyFont> {
+    Some(with_kerning(load_plain(source, corrections)?, kerning))
+}
+
+fn load_plain(source: &FontSource, corrections: Option<&Path>) -> Option<AnyFont> {
     Some(match source {
         FontSource::Bundled(i) => AnyFont::TrueType(Arc::new(
             Font::from_bytes(emb_letter::bundled::FILES.get(*i)?.1.to_vec(), 0).ok()?,
@@ -297,6 +324,9 @@ impl Default for FontLibrary {
             corrections_dir: user_fonts_dir()
                 .filter(|_| !cfg!(test))
                 .map(|d| d.join(CORRECTIONS_DIR)),
+            kerning_dir: user_fonts_dir()
+                .filter(|_| !cfg!(test))
+                .map(|d| d.join(crate::kerning::KERNING_DIR)),
             background_routes: !cfg!(test),
             route_store: if cfg!(test) { Some(None) } else { None },
             routes_seen: HashMap::new(),
@@ -470,7 +500,8 @@ impl FontLibrary {
             score,
         });
         if let Some(f) = font {
-            self.loaded.insert(r.clone(), AnyFont::Embroidery(Arc::new(f)));
+            let f = with_kerning(AnyFont::Embroidery(Arc::new(f)), self.kerning_dir.as_deref());
+            self.loaded.insert(r.clone(), f);
         }
         self.sort();
         Ok(r)
@@ -495,6 +526,19 @@ impl FontLibrary {
         });
         self.sort();
         Ok(font)
+    }
+
+    /// Uses the kerning table `table` for its font from now on. The font
+    /// keeps the routes of its letters.
+    pub fn set_kerning(&mut self, table: &emb_letter::kerning::KerningTable) {
+        if self.get(&table.font).is_none() {
+            return;
+        }
+        for (r, f) in &mut self.loaded {
+            if r.same(&table.font) {
+                *f = with_pairs(f.clone(), table.changes());
+            }
+        }
     }
 
     /// Reads the font again when it is used next (after a change of its
@@ -531,7 +575,7 @@ impl FontLibrary {
         if self.failed.iter().any(|(k, _)| k.same(r)) {
             return None;
         }
-        let Some(font) = load(&e.source, self.corrections_dir.as_deref()) else {
+        let Some(font) = load(&e.source, self.corrections_dir.as_deref(), self.kerning_dir.as_deref()) else {
             self.failed.push((e.font, Instant::now()));
             return None;
         };
@@ -612,7 +656,7 @@ impl FontLibrary {
                 .iter()
                 .find(|(k, _)| k.same(&e.font))
                 .map(|(_, f)| f.clone())
-                .or_else(|| load(&e.source, self.corrections_dir.as_deref()))
+                .or_else(|| load(&e.source, self.corrections_dir.as_deref(), None))
         });
         let sample = font.and_then(|f| name_sample(&f, family)).map(Arc::new);
         self.samples.insert(key, sample.clone());
@@ -757,6 +801,8 @@ pub struct LetteringDialog {
     /// The corner of the canvas where the window opens: it changes when the
     /// letters would be under the window.
     corner: egui::Align2,
+    /// The text has the three lines of a badge ([`Baseline::Badge`]).
+    pub badge: bool,
     /// The font under the pointer in the font list: the canvas shows it.
     pub hover: Option<FontRef>,
     /// The note about characters that the font does not have, and the
@@ -786,6 +832,7 @@ impl LetteringDialog {
             center: None,
             at_tool: false,
             corner: egui::Align2::LEFT_TOP,
+            badge: false,
             hover: None,
             missing: None,
         }
@@ -796,6 +843,7 @@ impl LetteringDialog {
         LetteringDialog {
             edit: Some(id),
             shown: Some(id),
+            badge: l.baseline.is_badge() && !l.direction.is_stacked(),
             applied: Some((l.text.clone(), l.font.clone(), l.height_mm)),
             original: Some(Box::new(l.clone())),
             first: Some(Box::new(l.clone())),
@@ -1086,6 +1134,45 @@ impl AppState {
         self.open_lettering_dialog(d);
     }
 
+    /// **Badge Lettering**: a new badge in the middle of the hoop, or the
+    /// text of the selected badge. Other selected lettering becomes a badge.
+    pub fn badge_lettering(&mut self) {
+        let selected = self
+            .selection
+            .single()
+            .and_then(|id| match &self.doc.design().object(id)?.kind {
+                ObjectKind::Lettering(l) if !l.from_shapes() => Some((id, (**l).clone())),
+                _ => None,
+            });
+        if let Some((id, mut l)) = selected {
+            if !l.baseline.is_badge() || l.direction.is_stacked() {
+                l.direction = emb_model::TextDirection::Horizontal;
+                set_baseline(&mut l, BaselineKind::Badge);
+                if !relayout(self, &mut l) {
+                    self.message =
+                        crate::i18n::fill("{} is not on this computer: choose another font.", &[&l.font.label()]);
+                    return;
+                }
+                self.doc.edit(tr("Badge Lettering"), |d| {
+                    if let Some(o) = d.object_mut(id) {
+                        o.kind = ObjectKind::Lettering(Box::new(l));
+                    }
+                });
+            }
+            self.edit_lettering(id);
+            return;
+        }
+        self.fonts.start_scan();
+        let c = self.doc.design().hoop.center;
+        let hoop = self.hoop_outline(0.0).and_then(|p| p.control_bbox());
+        let least = hoop.map_or(100.0, |b| b.width().min(b.height()));
+        // The badge fits in the hoop: its radius is 4.5 times the height.
+        let height = self.letter_height.min((least * 0.1).floor()).max(4.0);
+        let mut d = LetteringDialog::new(c, "", self.letter_font.clone(), height);
+        d.badge = true;
+        self.open_lettering_dialog(d);
+    }
+
     /// Puts the text of the Lettering window at `at` (the start of its
     /// baseline), with letters `height` high (`None`: as they are). Opens
     /// the window if it is not open.
@@ -1117,7 +1204,12 @@ impl AppState {
     /// under the pointer in the font list or else in the font of the
     /// window. All the changes of one window are one undo step.
     pub fn preview_lettering(&mut self, d: &mut LetteringDialog) {
-        let text = d.text.trim_end_matches(['\n', '\r']).to_string();
+        // The last line of a badge can be empty.
+        let text = if d.badge {
+            d.text.clone()
+        } else {
+            d.text.trim_end_matches(['\n', '\r']).to_string()
+        };
         let font = d.hover.clone().unwrap_or_else(|| d.font.clone());
         let state = (text.clone(), font.clone(), d.height_mm);
         if d.applied.as_ref() == Some(&state) {
@@ -1169,6 +1261,9 @@ impl AppState {
                 let change = self.doc.design().fabric_change(&self.fabrics);
                 change.satin(&mut l.satin);
                 change.fill(&mut l.fill);
+                if d.badge {
+                    l.baseline = badge_baseline(d.height_mm);
+                }
                 emb_letter::relayout(&mut l, any.source());
                 l
             }
@@ -1359,6 +1454,8 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
     crate::dock::docked_at(
         crate::kit::Window::new(if d.edit.is_some() {
             tr("Edit Lettering")
+        } else if d.badge {
+            tr("Badge Lettering")
         } else {
             tr("Lettering")
         })
@@ -1372,13 +1469,17 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
     .resizable(false)
     .default_width(320.0)
     .show(ctx, |ui| {
-        ui.label(tr("Text"));
-        let r = ui.add(
-            egui::TextEdit::multiline(&mut d.text)
-                .desired_rows(2)
-                .desired_width(300.0)
-                .hint_text(tr("Type the text. Enter: new line.")),
-        );
+        let r = if d.badge {
+            crate::letter_control::badge_text_ui(ui, &mut d.text).1
+        } else {
+            ui.label(tr("Text"));
+            ui.add(
+                egui::TextEdit::multiline(&mut d.text)
+                    .desired_rows(2)
+                    .desired_width(300.0)
+                    .hint_text(tr("Type the text. Enter: new line.")),
+            )
+        };
         if d.focus {
             r.request_focus();
             d.focus = false;
@@ -1612,6 +1713,7 @@ fn justify_name(j: Justify) -> &'static str {
         Justify::Left => tr("Left"),
         Justify::Center => tr("Center"),
         Justify::Right => tr("Right"),
+        Justify::Full => tr("Justified"),
     }
 }
 
@@ -1623,16 +1725,22 @@ pub(crate) enum BaselineKind {
     ArcUnder,
     CircleCw,
     CircleCcw,
+    OvalCw,
+    OvalCcw,
+    Badge,
     Line,
 }
 
 impl BaselineKind {
-    const ALL: [BaselineKind; 6] = [
+    const ALL: [BaselineKind; 9] = [
         BaselineKind::Straight,
         BaselineKind::ArcOver,
         BaselineKind::ArcUnder,
         BaselineKind::CircleCw,
         BaselineKind::CircleCcw,
+        BaselineKind::OvalCw,
+        BaselineKind::OvalCcw,
+        BaselineKind::Badge,
         BaselineKind::Line,
     ];
 
@@ -1643,6 +1751,9 @@ impl BaselineKind {
             Baseline::Arc { clockwise: false, .. } => BaselineKind::ArcUnder,
             Baseline::Circle { clockwise: true, .. } => BaselineKind::CircleCw,
             Baseline::Circle { clockwise: false, .. } => BaselineKind::CircleCcw,
+            Baseline::Oval { clockwise: true, .. } => BaselineKind::OvalCw,
+            Baseline::Oval { clockwise: false, .. } => BaselineKind::OvalCcw,
+            Baseline::Badge { .. } => BaselineKind::Badge,
             Baseline::Path { .. } => BaselineKind::Line,
         }
     }
@@ -1654,6 +1765,9 @@ impl BaselineKind {
             BaselineKind::ArcUnder => tr("Arc under"),
             BaselineKind::CircleCw => tr("Circle, clockwise"),
             BaselineKind::CircleCcw => tr("Circle, counter-clockwise"),
+            BaselineKind::OvalCw => tr("Oval, clockwise"),
+            BaselineKind::OvalCcw => tr("Oval, counter-clockwise"),
+            BaselineKind::Badge => tr("Badge"),
             BaselineKind::Line => tr("Line"),
         }
     }
@@ -1665,6 +1779,11 @@ impl BaselineKind {
             BaselineKind::ArcUnder => tr("The letters hang under an arc. Drag the center of the arc to change it."),
             BaselineKind::CircleCw => tr("The letters go round a circle, outside it, from the top."),
             BaselineKind::CircleCcw => tr("The letters go round a circle, inside it, from the bottom."),
+            BaselineKind::OvalCw => tr("The letters go round an oval, outside it, from the top."),
+            BaselineKind::OvalCcw => tr("The letters go round an oval, inside it, from the bottom."),
+            BaselineKind::Badge => tr(
+                "The first line goes over the top, the last line along the bottom, and the lines between them are straight in the middle.",
+            ),
             BaselineKind::Line => tr(
                 "Draw a line (Run tool), select the lettering, use Lettering > Lettering > \
                  Lettering on line, then click the line.",
@@ -1680,8 +1799,21 @@ pub(crate) fn set_baseline(l: &mut Lettering, kind: BaselineKind) {
     let radius = old
         .radius()
         .unwrap_or_else(|| ((width / 2.1).max(2.0 * l.height_mm) * 2.0).round() / 2.0);
+    let radii = old
+        .radii()
+        .unwrap_or((radius, (radius * 0.6).max(emb_model::baseline::MIN_RADIUS_MM)));
     let new = match kind {
         BaselineKind::Straight => Baseline::Straight,
+        BaselineKind::OvalCw | BaselineKind::OvalCcw => Baseline::Oval {
+            rx_mm: radii.0,
+            ry_mm: radii.1,
+            clockwise: kind == BaselineKind::OvalCw,
+            tilt_deg: match old {
+                Baseline::Oval { tilt_deg, .. } => tilt_deg,
+                _ => 0.0,
+            },
+        },
+        BaselineKind::Badge => badge_baseline(l.height_mm),
         BaselineKind::ArcOver | BaselineKind::ArcUnder => Baseline::Arc {
             radius_mm: radius,
             clockwise: kind == BaselineKind::ArcOver,
@@ -1692,6 +1824,14 @@ pub(crate) fn set_baseline(l: &mut Lettering, kind: BaselineKind) {
         },
         BaselineKind::Line => return,
     };
+    if new.is_badge() {
+        // The middle of the text is the middle of the badge.
+        if let Some(m) = l.middle().and_then(|m| Some(l.placement.inverse()?.apply(m))) {
+            l.placement = Transform::translate(m.x, m.y).then(l.placement);
+        }
+        l.baseline = new;
+        return;
+    }
     // From a straight line to a curve: the middle of the text goes to the
     // top (or the bottom) of the curve.
     if old.is_straight() && !new.is_straight() {
@@ -1699,14 +1839,28 @@ pub(crate) fn set_baseline(l: &mut Lettering, kind: BaselineKind) {
             Justify::Left => width / 2.0,
             Justify::Center => 0.0,
             Justify::Right => -width / 2.0,
+            // On a curve, full lines are in the middle too.
+            Justify::Full => width / 2.0,
         };
         l.placement = Transform::translate(mid, 0.0).then(l.placement);
-        l.justify = Justify::Center;
+        if l.justify != Justify::Full {
+            l.justify = Justify::Center;
+        }
     }
     // The start of the old line and the new line are at the same place.
     let (a, b) = (old.frame(0.0, 0.0, 0.5).0, new.frame(0.0, 0.0, 0.5).0);
     l.placement = Transform::translate(a.x - b.x, a.y - b.y).then(l.placement);
     l.baseline = new;
+}
+
+/// The oval of a new badge with letters of `height_mm`.
+pub(crate) fn badge_baseline(height_mm: f64) -> Baseline {
+    let r = (height_mm * 7.0).round() / 2.0;
+    Baseline::Badge {
+        rx_mm: r,
+        ry_mm: r,
+        middle_percent: 100.0,
+    }
 }
 
 /// The baseline list and the radius. Returns `true` on a change.
@@ -1715,8 +1869,13 @@ fn baseline_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) -> bool {
     let now = BaselineKind::of(&n.baseline);
     ui.horizontal(|ui| {
         crate::kit::field(ui, tr("Baseline")).on_hover_text(tr("The line that the letters stand on."));
+        // All of the list at once if it has room under the field: over it,
+        // the list would cover the canvas of a phone.
+        let room = ui.ctx().content_rect().bottom() - ui.cursor().top() - 60.0;
+        let height = room.clamp(100.0, 320.0);
         egui::ComboBox::from_id_salt("letter_baseline")
             .selected_text(tr(now.name()))
+            .height(height)
             .show_ui(ui, |ui| {
                 for k in BaselineKind::ALL {
                     let enabled = k != BaselineKind::Line || now == BaselineKind::Line;
@@ -1744,6 +1903,13 @@ fn baseline_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) -> bool {
             *drag |= crate::number_field::dragging(&r);
             changed |= r.changed();
         });
+    }
+    changed |= crate::letter_control::oval_ui(ui, &mut n.baseline, drag);
+    if !n.baseline.is_straight() && !n.baseline.is_badge() {
+        changed |= ui
+            .checkbox(&mut n.upright, tr("Letters stay upright"))
+            .on_hover_text(tr("The letters do not turn with the baseline."))
+            .changed();
     }
     changed
 }
@@ -1958,6 +2124,7 @@ fn order_name(o: LetterOrder) -> &'static str {
         LetterOrder::Text => tr("In text order"),
         LetterOrder::CenterOut => tr("Center out"),
         LetterOrder::Closest => tr("Closest Join"),
+        LetterOrder::RightToLeft => tr("Right to left"),
     }
 }
 
@@ -1968,6 +2135,9 @@ fn order_help(o: LetterOrder) -> &'static str {
             "From the middle letter to the right end, then from the middle to the left end. \
              For caps. The parts of each letter sew with as few trims as possible.",
         ),
+        LetterOrder::RightToLeft => {
+            tr("Each line sews from its last letter to its first letter. Each letter starts at its right side.")
+        }
         LetterOrder::Closest => tr(
             "The nearest letter next. The parts of each letter sew with as few trims as possible: \
              a travel stitch where the next stitches cover it.",
@@ -1984,7 +2154,16 @@ fn order_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) {
         egui::ComboBox::from_id_salt("letter_order")
             .selected_text(order_name(n.order))
             .show_ui(ui, |ui| {
-                for o in [LetterOrder::Text, LetterOrder::CenterOut, LetterOrder::Closest] {
+                for o in [
+                    LetterOrder::Text,
+                    LetterOrder::RightToLeft,
+                    LetterOrder::CenterOut,
+                    LetterOrder::Closest,
+                ] {
+                    // The letters of shapes have their own order.
+                    if o == LetterOrder::RightToLeft && n.from_shapes() && n.order != o {
+                        continue;
+                    }
                     ui.selectable_value(&mut n.order, o, order_name(o))
                         .on_hover_text(order_help(o));
                 }
@@ -1992,6 +2171,7 @@ fn order_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) {
             .response
             .on_hover_text(order_help(n.order));
     });
+    crate::letter_control::line_order_ui(ui, n);
     ui.horizontal(|ui| {
         crate::kit::field(ui, tr("Trim gaps longer than"))
             .on_hover_text(tr("A shorter gap between two parts gets a travel stitch."));
@@ -2017,6 +2197,22 @@ fn order_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) {
         } else {
             LetterConnection::Trim
         };
+    }
+    if !n.from_shapes() && !n.direction.is_stacked() {
+        let mut join = n.connection == LetterConnection::Baseline;
+        if ui
+            .checkbox(&mut join, tr("Join letters along the baseline"))
+            .on_hover_text(tr(
+                "The letters of a word join with run stitches on the baseline, with no trim. Letters that do not start or end near the baseline keep their trim.",
+            ))
+            .changed()
+        {
+            n.connection = if join {
+                LetterConnection::Baseline
+            } else {
+                LetterConnection::Trim
+            };
+        }
     }
 }
 
@@ -2062,13 +2258,17 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
         }
         false
     } else {
-        ui.label(tr("Text"));
-        let text = ui.add(
-            egui::TextEdit::multiline(&mut n.text)
-                .desired_rows(2)
-                .desired_width(f32::INFINITY),
-        );
-        text.has_focus()
+        if n.baseline.is_badge() && !n.direction.is_stacked() {
+            crate::letter_control::badge_text_ui(ui, &mut n.text).0
+        } else {
+            ui.label(tr("Text"));
+            let text = ui.add(
+                egui::TextEdit::multiline(&mut n.text)
+                    .desired_rows(2)
+                    .desired_width(f32::INFINITY),
+            );
+            text.has_focus()
+        }
     };
     if !has_font {
         ui.colored_label(
@@ -2151,14 +2351,28 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
         );
     }
     let mut layout = false;
-    if !shapes {
+    // The lines of a badge are always in the middle.
+    let badge = n.baseline.is_badge() && !n.direction.is_stacked();
+    if !shapes && !badge {
         ui.horizontal(|ui| {
             crate::kit::field(ui, tr("Align")).on_hover_text(tr(
                 "Where the text starts on the baseline. On a line: at its start, middle or end.",
             ));
-            let all = [Justify::Left, Justify::Center, Justify::Right].map(|j| (j, justify_name(j), ""));
+            let mut all = [Justify::Left, Justify::Center, Justify::Right]
+                .map(|j| (j, justify_name(j), ""))
+                .to_vec();
+            // Full needs lines, or a line of the design to be as long as.
+            if n.justify == Justify::Full || n.text.contains('\n') || n.baseline.path_length().is_some() {
+                all.push((
+                    Justify::Full,
+                    justify_name(Justify::Full),
+                    tr("All lines are as long as the longest one: their letters get more space."),
+                ));
+            }
             crate::kit::choice(ui, &mut n.justify, &all);
         });
+    }
+    if !shapes {
         ui.horizontal(|ui| {
             crate::kit::field(ui, tr("Text direction")).on_hover_text(tr(
                 "Stacked: each letter upright, one under the other. Each line of text is a column. Stacked text has no arc, envelope or underline.",
@@ -2171,8 +2385,12 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
                     }
                 });
         });
-        layout |= baseline_ui(ui, &mut n, &mut drag);
+        if !n.direction.is_stacked() {
+            layout |= baseline_ui(ui, &mut n, &mut drag);
+            drag |= crate::letter_control::fit_ui(ui, &mut n);
+        }
     }
+    drag |= crate::letter_control::shape_ui(ui, &mut n);
     layout |= envelope_ui(ui, &mut n, &mut drag);
     order_ui(ui, &mut n, &mut drag);
     if !shapes {
@@ -2305,6 +2523,8 @@ fn change_lettering(st: &mut AppState, id: ObjectId, l: &Lettering, mut n: Lette
         || n.font != l.font
         || n.height_mm != l.height_mm
         || n.letter_spacing_mm != l.letter_spacing_mm
+        || crate::letter_control::changes_shape(l, &n)
+        || crate::letter_control::changes_routes(l, &n)
         || n.line_spacing != l.line_spacing
         || n.justify != l.justify
         || n.kerning != l.kerning
@@ -2356,6 +2576,7 @@ pub fn keeps_middle(l: &Lettering, n: &Lettering) -> bool {
         && (n.font != l.font
             || n.height_mm != l.height_mm
             || n.letter_spacing_mm != l.letter_spacing_mm
+            || crate::letter_control::changes_shape(l, n)
             || n.kerning != l.kerning
             || n.bold != l.bold
             || n.italic != l.italic)

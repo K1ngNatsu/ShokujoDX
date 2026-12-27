@@ -20,7 +20,10 @@ use emb_geom::region::Region;
 use emb_geom::{BBox, Point, Transform, text};
 use serde::{Deserialize, Serialize};
 
-use crate::{Baseline, ColumnPattern, Envelope, FillParams, ObjectKind, SatinParams, Underlay};
+use crate::letter_layout::{Fit, LineLook, LineOrder, MAX_SLANT_DEG, WIDTH_PERCENT, line_is_rtl};
+use crate::{
+    Baseline, ColumnPattern, Envelope, FillParams, ObjectKind, SatinParams, ShapeStyle, SpacingStep, Underlay,
+};
 
 /// The default lettering height (capital height), in mm.
 pub const DEFAULT_HEIGHT_MM: f64 = 25.0;
@@ -95,6 +98,9 @@ pub enum Justify {
     Left,
     Center,
     Right,
+    /// Each line is as long as the longest line (or as the length to fit
+    /// in): more space between its letters.
+    Full,
 }
 
 /// The direction of the text (v0.3 plan, Stage 5).
@@ -177,6 +183,9 @@ pub enum LetterOrder {
     CenterOut,
     /// The nearest letter next; each letter ends near the next one.
     Closest,
+    /// Each line from its right end to its left end, also Latin text (P27
+    /// Milestone 4, ADR 0294). Not for lettering from shapes.
+    RightToLeft,
 }
 
 /// How a letter joins the next one.
@@ -189,6 +198,10 @@ pub enum LetterConnection {
     /// No trims in the lettering: a long gap is a jump (for machines with
     /// no trimmer; cut the jumps by hand).
     Jump,
+    /// The letters of a word join with run stitches along the baseline, so
+    /// that a word needs no trims; between words, as `Trim` (P27 Milestone
+    /// 4, ADR 0294).
+    Baseline,
 }
 
 /// The gap above which letters get a trim, in mm (the default).
@@ -267,6 +280,11 @@ pub struct LetterShape {
     pub height_mm: f64,
     /// The parts in the letter frame, before the edit (see [`Letter::frame`]).
     pub parts: Vec<ObjectKind>,
+    /// The bold, the slant and the width that the parts have already: the
+    /// lettering had them when the shape was made. `None`: none (or a shape
+    /// of a version before P27).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<ShapeStyle>,
 }
 
 /// Changes to one letter by hand.
@@ -481,6 +499,18 @@ pub struct Lettering {
     /// Extra space after each letter, in mm (can be negative).
     #[serde(default)]
     pub letter_spacing_mm: f64,
+    /// More space after each letter by the number of letters of the line
+    /// (P27, ADR 0291): short names wide, long names narrow. Empty: none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spacing_table: Vec<SpacingStep>,
+    /// The width of the letters in percent of the width of the font
+    /// ([`WIDTH_PERCENT`]). Not for lettering from shapes.
+    #[serde(default = "hundred", skip_serializing_if = "is_hundred")]
+    pub width_percent: f64,
+    /// The slant of the letters in degrees, positive to the right (at most
+    /// [`MAX_SLANT_DEG`]), added to the slant of a made italic.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub slant_deg: f64,
     /// Line distance as a factor of the line height of the font.
     #[serde(default = "one")]
     pub line_spacing: f64,
@@ -488,6 +518,18 @@ pub struct Lettering {
     pub justify: Justify,
     #[serde(default, skip_serializing_if = "Baseline::is_straight")]
     pub baseline: Baseline,
+    /// The letters stay upright: they do not turn with the baseline (P27,
+    /// ADR 0292). Not on a straight baseline and not in a badge.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub upright: bool,
+    /// The length that each line of the text fits in (P27, ADR 0292). In a
+    /// badge only its way counts: the arcs and the oval give the length.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit: Option<Fit>,
+    /// The size of the letters of the lines that a fit changed, from the
+    /// last layout.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<LineLook>,
     /// Bends the text (with a straight baseline only).
     #[serde(default, skip_serializing_if = "Envelope::is_none")]
     pub envelope: Envelope,
@@ -497,6 +539,9 @@ pub struct Lettering {
     pub envelope_box: Option<BBox>,
     #[serde(default)]
     pub order: LetterOrder,
+    /// The order of the lines, for the orders `Text` and `RightToLeft`.
+    #[serde(default, skip_serializing_if = "LineOrder::is_down")]
+    pub line_order: LineOrder,
     #[serde(default)]
     pub connection: LetterConnection,
     /// Gaps between letters longer than this get a trim (or a jump), in mm.
@@ -596,6 +641,14 @@ fn one() -> f64 {
     1.0
 }
 
+fn hundred() -> f64 {
+    100.0
+}
+
+fn is_hundred(v: &f64) -> bool {
+    *v == 100.0
+}
+
 fn yes() -> bool {
     true
 }
@@ -623,12 +676,19 @@ impl Lettering {
             height_mm,
             character_height: true,
             letter_spacing_mm: 0.0,
+            spacing_table: Vec::new(),
+            width_percent: 100.0,
+            slant_deg: 0.0,
             line_spacing: 1.0,
             justify: Justify::default(),
             baseline: Baseline::Straight,
+            upright: false,
+            fit: None,
+            lines: Vec::new(),
             envelope: Envelope::default(),
             envelope_box: None,
             order: LetterOrder::Text,
+            line_order: LineOrder::Down,
             connection: LetterConnection::Trim,
             trim_over_mm: TRIM_OVER_MM,
             kerning: true,
@@ -680,6 +740,91 @@ impl Lettering {
         } else {
             self.font.label()
         }
+    }
+
+    /// The slant of the letters in degrees, in its range (a file can have
+    /// any number).
+    pub fn slant(&self) -> f64 {
+        if self.slant_deg.is_finite() {
+            self.slant_deg.clamp(-MAX_SLANT_DEG, MAX_SLANT_DEG)
+        } else {
+            0.0
+        }
+    }
+
+    /// The width of the letters as a factor, in its range.
+    pub fn width_factor(&self) -> f64 {
+        if self.width_percent.is_finite() {
+            self.width_percent.clamp(WIDTH_PERCENT.0, WIDTH_PERCENT.1) / 100.0
+        } else {
+            1.0
+        }
+    }
+
+    /// The capital height and the width factor of the letters of line `line`,
+    /// and the space that a fit added after each letter ([`Fit`], a badge).
+    pub fn line_size(&self, line: usize) -> (f64, f64, f64) {
+        match self.lines.iter().find(|x| x.line == line) {
+            Some(x) => (x.height_mm, x.width_percent / 100.0, x.spacing_mm),
+            None => (self.height_mm, self.width_factor(), 0.0),
+        }
+    }
+
+    /// The lines of the text in their sew order, each with `true` if it sews
+    /// from right to left. `None`: the letters do not sew line by line, or
+    /// they sew in the order of the text.
+    pub fn line_sequence(&self) -> Option<Vec<(usize, bool)>> {
+        let to_left = match self.order {
+            LetterOrder::Text => false,
+            LetterOrder::RightToLeft => true,
+            _ => return None,
+        };
+        if self.from_shapes() || self.direction.is_stacked() || (!to_left && self.line_order.is_down()) {
+            return None;
+        }
+        let mut lines: Vec<(usize, bool)> = self
+            .text
+            .split('\n')
+            .enumerate()
+            // Text in Arabic or Hebrew always starts on the right.
+            .map(|(i, line)| (i, to_left || line_is_rtl(line)))
+            .collect();
+        match self.line_order {
+            LineOrder::Down => {}
+            LineOrder::Up => lines.reverse(),
+            LineOrder::BackAndForth => {
+                // Each second line with letters goes back.
+                let full: Vec<bool> = self.text.split('\n').map(|x| !x.trim().is_empty()).collect();
+                let mut turn = false;
+                let first = lines.iter().find(|(i, _)| full[*i]).is_some_and(|x| x.1);
+                for (i, left) in &mut lines {
+                    if full[*i] {
+                        *left = first != turn;
+                        turn = !turn;
+                    }
+                }
+            }
+        }
+        Some(lines)
+    }
+
+    /// `true` if line `line` sews against the direction of its script.
+    pub fn sews_back(&self, line: usize) -> bool {
+        self.line_sequence()
+            .and_then(|v| v.into_iter().find(|x| x.0 == line))
+            .is_some_and(|(_, left)| left != self.text.split('\n').nth(line).is_some_and(line_is_rtl))
+    }
+
+    /// The styles that the letters of a line with the width factor `width`
+    /// have, for a shape that is kept ([`LetterShape::style`]).
+    fn shape_style(&self, width: f64) -> Option<ShapeStyle> {
+        let style = ShapeStyle {
+            bold: self.bold,
+            italic: self.italic,
+            slant_deg: self.slant(),
+            width_percent: width * 100.0,
+        };
+        (style != ShapeStyle::default()).then_some(style)
     }
 
     /// The edit of the character at `index`, if it has one.
@@ -797,6 +942,7 @@ impl Lettering {
             return;
         };
         let warp = self.warp();
+        let (height_mm, width, _) = self.line_size(l.line);
         let parts = l
             .parts
             .iter()
@@ -811,8 +957,9 @@ impl Lettering {
             .collect();
         let shape = LetterShape {
             text: l.text.clone(),
-            height_mm: self.height_mm,
+            height_mm,
             parts,
+            style: self.shape_style(width),
         };
         let index = l.index;
         self.edit_mut(index).shape = Some(shape);
@@ -921,6 +1068,9 @@ impl Lettering {
         self.placement = Transform::scale(1.0 / s, 1.0 / s).then(self.placement);
         self.height_mm *= s;
         self.letter_spacing_mm *= s;
+        for step in &mut self.spacing_table {
+            step.spacing_mm *= s;
+        }
         if let Some(u) = &mut self.underline {
             u.gap_mm *= s;
             u.thickness_mm *= s;
@@ -933,6 +1083,17 @@ impl Lettering {
             Baseline::Straight => {}
             Baseline::Arc { radius_mm, .. } | Baseline::Circle { radius_mm, .. } => *radius_mm *= s,
             Baseline::Path { path } => *path = path.transformed(&k),
+            Baseline::Oval { rx_mm, ry_mm, .. } | Baseline::Badge { rx_mm, ry_mm, .. } => {
+                *rx_mm *= s;
+                *ry_mm *= s;
+            }
+        }
+        if let Some(f) = &mut self.fit {
+            f.length_mm *= s;
+        }
+        for x in &mut self.lines {
+            x.height_mm *= s;
+            x.spacing_mm *= s;
         }
         self.envelope_box = self.envelope_box.map(|b| BBox::new(k.apply(b.min), k.apply(b.max)));
         for l in &mut self.letters {
@@ -1004,6 +1165,26 @@ impl Lettering {
     /// (`emb_geom::units`, ADR 0187).
     pub fn size_warning(&self) -> Option<String> {
         let (lo, hi) = self.range_mm?;
+        // The size of a line that a fit made smaller or narrower: narrow
+        // letters have narrow columns, as smaller letters have.
+        let own = self.width_factor();
+        let least = self
+            .lines
+            .iter()
+            .map(|x| x.height_mm * (x.width_percent / 100.0 / own).min(1.0))
+            .fold(f64::INFINITY, f64::min);
+        if least < lo - 1e-6 && least < self.height_mm {
+            let units = emb_geom::units::current();
+            let values: [&dyn std::fmt::Display; 3] = [
+                &units.fmt_dec(least, 1),
+                &self.font_label(),
+                &units.fmt_range(lo, hi, 0),
+            ];
+            return Some(text::place(
+                text::tr("The letters are as small as {} to fit: smaller than the size range of {} ({})"),
+                &values,
+            ));
+        }
         let template = if self.height_mm < lo - 1e-6 {
             text::tr("Lettering {} is smaller than the size range of {} ({})")
         } else if self.height_mm > hi + 1e-6 {
@@ -1459,5 +1640,32 @@ cd",
         l.scale_into_height();
         assert!((l.height_mm - 40.0).abs() < 1e-9);
         assert!((l.underline.unwrap().thickness_mm - 4.0).abs() < 1e-9);
+    }
+
+    /// P27 Milestone 4: the lines and their directions, also for a line in
+    /// Hebrew letters.
+    #[test]
+    fn the_lines_have_their_order_and_their_side() {
+        let mut l = Lettering::new("ab\n\ncd\n\u{5D0}\u{5D1}", FontRef::new("F", ""), 10.0, Point::ZERO);
+        assert_eq!(l.line_sequence(), None);
+        l.line_order = LineOrder::Up;
+        assert_eq!(
+            l.line_sequence().unwrap(),
+            [(3, true), (2, false), (1, false), (0, false)]
+        );
+        l.line_order = LineOrder::BackAndForth;
+        // The empty line does not count.
+        assert_eq!(
+            l.line_sequence().unwrap(),
+            [(0, false), (1, false), (2, true), (3, false)]
+        );
+        assert_eq!([0, 2, 3].map(|k| l.sews_back(k)), [false, true, true]);
+        l.order = LetterOrder::RightToLeft;
+        l.line_order = LineOrder::Down;
+        assert_eq!([0, 2, 3].map(|k| l.sews_back(k)), [true, true, false]);
+        // The other orders do not go line by line.
+        l.line_order = LineOrder::Up;
+        l.order = LetterOrder::CenterOut;
+        assert_eq!(l.line_sequence(), None);
     }
 }

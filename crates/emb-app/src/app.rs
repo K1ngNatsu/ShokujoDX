@@ -512,6 +512,7 @@ pub struct AppState {
     pub quilting: crate::quilting::QuiltingWindow,
     pub cutwork: crate::cutwork::CutworkWindow,
     pub alphabets_window: crate::alphabets::AlphabetsWindow,
+    pub kerning_window: crate::kerning::KerningWindow,
     pub font_sheet_window: crate::font_sheet::FontSheetWindow,
     /// The folder of the user's alphabets, if not the `fonts` folder (tests).
     pub alphabets_dir_override: Option<std::path::PathBuf>,
@@ -1177,6 +1178,7 @@ impl AppState {
             show_quote: false,
             show_order: false,
             show_compare: false,
+            kerning_window: Default::default(),
             charts_window: Default::default(),
             made_part: None,
             save_picture: Default::default(),
@@ -2411,6 +2413,7 @@ impl EmbApp {
         crate::quote::window(&ctx, st);
         crate::order::window(&ctx, st);
         crate::compare_machines::window(&ctx, st);
+        crate::kerning::window(&ctx, st);
         crate::thread_charts::window(&ctx, st);
         crate::save_picture::window(&ctx, st);
         crate::library_details::window(&ctx, st);

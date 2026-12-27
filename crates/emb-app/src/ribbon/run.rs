@@ -772,6 +772,8 @@ impl AppState {
             Cmd::Monogram => self.open_monogram(),
             Cmd::TeamNames => self.open_team_names(),
             Cmd::Alphabets => self.alphabets_window.open = true,
+            Cmd::Kerning => self.open_kerning(),
+            Cmd::BadgeLettering => self.badge_lettering(),
             Cmd::FontTestSheet => self.open_font_sheet(None),
             Cmd::LetteringFromShapes => self.start_lettering_from_shapes(),
             Cmd::MakeLettersAgain => self.start_make_letters_again(),

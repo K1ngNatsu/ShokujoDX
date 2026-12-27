@@ -632,6 +632,8 @@ pub enum Cmd {
     Monogram,
     TeamNames,
     Alphabets,
+    Kerning,
+    BadgeLettering,
     /// A new design with the letters of a font at some sizes (ADR 0112).
     FontTestSheet,
     /// Lettering from Shapes (P23, ADR 0182).
@@ -2249,6 +2251,20 @@ impl Cmd {
                     "Make the letters of the selected lettering from shapes again from its shapes, with the lettering engine of this version (a design keeps the letters of the version that made them). The settings and the changes of single letters stay.",
                 ),
             ),
+            Cmd::BadgeLettering => (
+                g(ph::MEDAL),
+                tr("Badge Lettering"),
+                tr(
+                    "Three lines as one text: over the top of an oval, straight in the middle, and along the bottom. The lines keep their places when the text changes. With lettering selected: make it a badge, or change its text.",
+                ),
+            ),
+            Cmd::Kerning => (
+                g(ph::ARROWS_HORIZONTAL),
+                tr("Kerning"),
+                tr(
+                    "The space between pairs of letters of a font, for example A and V: change it for all lettering in the font, or copy it from another font.",
+                ),
+            ),
             Cmd::FontTestSheet => (
                 g(ph::TEXT_COLUMNS),
                 tr("Font Test Sheet"),
@@ -2525,6 +2541,8 @@ impl Cmd {
                 | Cmd::Scripts
                 | Cmd::Fonts
                 | Cmd::Alphabets
+                | Cmd::Kerning
+                | Cmd::BadgeLettering
                 | Cmd::FontTestSheet
                 | Cmd::LetteringFromShapes
                 | Cmd::Monogram

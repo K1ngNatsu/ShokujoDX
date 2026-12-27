@@ -728,8 +728,23 @@ fn flipped_letters(
 fn letter_sequence(l: &emb_model::Lettering, entry: Point) -> Vec<usize> {
     use emb_model::LetterOrder;
     let n = l.letters.len();
+    if let Some(lines) = l.line_sequence() {
+        // Line by line, each from its first letter on the side where it
+        // starts (P27 Milestone 4). The letters of a line are in the order
+        // of the text.
+        let mut out = Vec::with_capacity(n);
+        for (line, _) in lines {
+            let of_line = (0..n).filter(|&i| l.letters[i].line == line);
+            if l.sews_back(line) {
+                out.extend(of_line.rev());
+            } else {
+                out.extend(of_line);
+            }
+        }
+        return out;
+    }
     match l.order {
-        LetterOrder::Text => (0..n).collect(),
+        LetterOrder::Text | LetterOrder::RightToLeft => (0..n).collect(),
         LetterOrder::CenterOut => {
             let m = n / 2;
             (m..n).chain((0..m).rev()).collect()
@@ -1284,6 +1299,59 @@ impl LetterSewer<'_> {
     }
 }
 
+/// The stitch length of a join along the baseline, in mm.
+const JOIN_STITCH_MM: f64 = 2.0;
+/// How far from the baseline the two ends of a join are at most, as a factor
+/// of the height of the letters.
+const JOIN_NEAR: f64 = 0.15;
+
+impl LetterSewer<'_> {
+    /// Sews the way from the needle, at the end of letter `prev`, to
+    /// `start`, where letter `next` starts, with run stitches along the
+    /// baseline ([`emb_model::LetterConnection::Baseline`]). Only between
+    /// two letters of one word, and only if both ends are near the baseline;
+    /// else the letters join as with a trim.
+    fn join_baseline(&mut self, prev: usize, next: usize, start: Point) {
+        let l = self.l;
+        let gap = self.needle.distance(start);
+        if self.runs.is_empty() || gap <= l.trim_over_mm {
+            return;
+        }
+        let (a, b) = (&l.letters[prev], &l.letters[next]);
+        let (first, last) = if a.index < b.index { (a, b) } else { (b, a) };
+        let one_word = a.line == b.line
+            && first.index + first.text.chars().count() == last.index
+            && !a.text.is_empty()
+            && !b.text.is_empty();
+        // How far `p` is above or under the baseline of letter `i`.
+        let off = |i: usize, p: Point| {
+            let c = l.letters[i].center;
+            let foot = |x: f64| l.letter_point(i, Point::new(x, 0.0));
+            match (foot(0.0), foot(2.0 * c.x)) {
+                (Some(u), Some(v)) if u.distance(v) > 1e-6 => {
+                    let d = v - u;
+                    ((p - u).x * d.y - (p - u).y * d.x).abs() / d.length()
+                }
+                _ => f64::INFINITY,
+            }
+        };
+        let near = JOIN_NEAR * l.line_size(a.line).0.max(0.0);
+        if !one_word || off(prev, self.needle) > near || off(next, start) > near {
+            return;
+        }
+        let steps = (gap / JOIN_STITCH_MM).ceil().clamp(1.0, 200.0) as usize;
+        let points: Vec<Point> = (0..=steps)
+            .map(|i| self.needle.lerp(start, i as f64 / steps as f64))
+            .collect();
+        self.needle = start;
+        self.runs.push(Run {
+            link: RunLink::Travel,
+            fixed: true,
+            ..Run::new(points)
+        });
+    }
+}
+
 /// The runs of a lettering object: the letters in the sew order of the
 /// object. A part joins the one before it with a travel stitch when the gap
 /// is at most `trim_over_mm`, else with a trim (or a jump, with the jump
@@ -1300,7 +1368,7 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
     // A knockout leaves out the area that objects in front cut (ADR 0093).
     let cut = crate::knockout::knocked_out(l);
     let l = cut.as_ref().unwrap_or(l);
-    let smart = l.order != LetterOrder::Text;
+    let smart = !matches!(l.order, LetterOrder::Text | LetterOrder::RightToLeft);
     let seq = letter_sequence(l, entry);
     // A letter of one column can sew the other way (ADR 0220).
     let flipped = flipped_letters(l, &seq, entry, exit);
@@ -1309,7 +1377,7 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
         runs: Vec::new(),
         needle: entry,
         long_gap: match l.connection {
-            LetterConnection::Trim => RunLink::Trim,
+            LetterConnection::Trim | LetterConnection::Baseline => RunLink::Trim,
             LetterConnection::Jump => RunLink::Jump,
         },
         parts: Vec::new(),
@@ -1326,6 +1394,12 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
             None => &letter.parts,
         };
         w.start_letter(parts);
+        if l.connection == LetterConnection::Baseline
+            && let Some(prev) = n.checked_sub(1).map(|k| seq[k])
+            && let Some(start) = parts.first().and_then(part_ends).map(|(a, _)| a)
+        {
+            w.join_baseline(prev, li, start);
+        }
         // Where this letter should end: near the next letter.
         let target = match seq.get(n + 1) {
             None => exit,

@@ -1,0 +1,619 @@
+//! The parts of Object Properties for lettering that phase P27 added
+//! (ADR 0291 to 0293): the spacing by the number of letters, the width and
+//! the slant, the fit in a length, ovals and badges. The parts that most
+//! lettering does not use are closed at the start.
+
+use eframe::egui;
+use emb_model::letter_layout::{MAX_SLANT_DEG, MAX_SPACING_STEPS};
+use emb_model::{Baseline, Fit, FitWay, LetterConnection, LetterOrder, Lettering, LineOrder, SpacingStep};
+
+use crate::i18n::tr;
+use crate::stitch_control::folded;
+use crate::workspace::Length;
+
+/// `true` if the change from `l` to `n` is one of the width, the slant, the
+/// table of spaces or the fit.
+pub fn changes_shape(l: &Lettering, n: &Lettering) -> bool {
+    n.fit != l.fit
+        || n.width_percent != l.width_percent
+        || n.slant_deg != l.slant_deg
+        || n.spacing_table != l.spacing_table
+}
+
+/// `true` if the change from `l` to `n` gives the letters other routes: they
+/// sew from the other side, or join along the baseline.
+pub fn changes_routes(l: &Lettering, n: &Lettering) -> bool {
+    let joins = |x: &Lettering| x.connection == LetterConnection::Baseline;
+    joins(l) != joins(n) || l.line_sequence() != n.line_sequence()
+}
+
+/// The order of the lines, for text with more lines that sews line by line.
+pub fn line_order_ui(ui: &mut egui::Ui, n: &mut Lettering) {
+    let by_line = matches!(n.order, LetterOrder::Text | LetterOrder::RightToLeft);
+    if !by_line || n.from_shapes() || n.direction.is_stacked() || !n.text.contains('\n') {
+        return;
+    }
+    let name = |o: LineOrder| match o {
+        LineOrder::Down => tr("From the top"),
+        LineOrder::Up => tr("From the bottom"),
+        LineOrder::BackAndForth => tr("Back and forth"),
+    };
+    let help = |o: LineOrder| match o {
+        LineOrder::Down => tr("The first line sews first."),
+        LineOrder::Up => tr("The last line sews first."),
+        LineOrder::BackAndForth => {
+            tr("Each second line sews from its other end, so the needle does not go back over the full width.")
+        }
+    };
+    ui.horizontal(|ui| {
+        crate::kit::field(ui, tr("Line order"));
+        egui::ComboBox::from_id_salt("letter_line_order")
+            .selected_text(name(n.line_order))
+            .show_ui(ui, |ui| {
+                for o in [LineOrder::Down, LineOrder::Up, LineOrder::BackAndForth] {
+                    ui.selectable_value(&mut n.line_order, o, name(o))
+                        .on_hover_text(help(o));
+                }
+            })
+            .response
+            .on_hover_text(help(n.line_order));
+    });
+}
+
+/// The radii and the tilt of an oval, and the parts of a badge. Returns
+/// `true` on a change.
+pub fn oval_ui(ui: &mut egui::Ui, b: &mut Baseline, drag: &mut bool) -> bool {
+    let mut changed = false;
+    let mut length = |ui: &mut egui::Ui, label: &str, help: &str, v: &mut f64| {
+        ui.horizontal(|ui| {
+            crate::kit::field(ui, label).on_hover_text(help);
+            // The panel shows the full width; the design keeps the radius.
+            let mut full = *v * 2.0;
+            let r = ui.add(
+                crate::workspace::drag(&mut full)
+                    .range(2.0 * emb_model::baseline::MIN_RADIUS_MM..=4000.0)
+                    .clamp_existing_to_range(false)
+                    .speed(0.4)
+                    .length(),
+            );
+            if r.changed() {
+                *v = full / 2.0;
+                changed = true;
+            }
+            *drag |= crate::number_field::dragging(&r);
+        });
+    };
+    let mut percent = None;
+    match b {
+        Baseline::Oval {
+            rx_mm, ry_mm, tilt_deg, ..
+        } => {
+            length(
+                ui,
+                tr("Oval width"),
+                tr("The width of the oval that the letters stand on."),
+                rx_mm,
+            );
+            length(
+                ui,
+                tr("Oval height"),
+                tr("The height of the oval that the letters stand on."),
+                ry_mm,
+            );
+            percent = Some((
+                tr("Tilt"),
+                tr("Turns the oval with its text."),
+                tilt_deg,
+                -180.0..=180.0,
+                "\u{b0}",
+            ));
+        }
+        Baseline::Badge {
+            rx_mm,
+            ry_mm,
+            middle_percent,
+        } => {
+            length(
+                ui,
+                tr("Oval width"),
+                tr("The width of the oval inside the letters of the top and the bottom."),
+                rx_mm,
+            );
+            length(
+                ui,
+                tr("Oval height"),
+                tr("The height of the oval inside the letters of the top and the bottom."),
+                ry_mm,
+            );
+            percent = Some((
+                tr("Middle size"),
+                tr("The height of the middle line, in percent of the height of the letters."),
+                middle_percent,
+                25.0..=400.0,
+                " %",
+            ));
+        }
+        _ => {}
+    }
+    if let Some((label, help, v, range, suffix)) = percent {
+        ui.horizontal(|ui| {
+            crate::kit::field(ui, label).on_hover_text(help);
+            let r = ui.add(
+                crate::workspace::drag(v)
+                    .range(range)
+                    .clamp_existing_to_range(false)
+                    .speed(0.5)
+                    .max_decimals(1)
+                    .suffix(suffix),
+            );
+            *drag |= crate::number_field::dragging(&r);
+            changed |= r.changed();
+        });
+    }
+    changed
+}
+
+/// The text of a badge in three fields: the top, the middle and the bottom.
+/// Returns `true` while the user types in one of them, and the field of the
+/// top.
+pub fn badge_text_ui(ui: &mut egui::Ui, text: &mut String) -> (bool, egui::Response) {
+    let (mut top, mut middle, mut bottom) = badge_parts(text);
+    let mut typing = false;
+    let mut changed = false;
+    let mut row = |ui: &mut egui::Ui, label: &str, value: &mut String, many: bool| {
+        ui.horizontal(|ui| {
+            crate::kit::field(ui, label);
+            let edit = if many {
+                egui::TextEdit::multiline(value).desired_rows(1)
+            } else {
+                egui::TextEdit::singleline(value)
+            };
+            let r = ui.add(edit.desired_width(ui.available_width().min(220.0)));
+            typing |= r.has_focus();
+            changed |= r.changed();
+            r
+        })
+        .inner
+    };
+    let first = row(ui, tr("Top text"), &mut top, false);
+    row(ui, tr("Middle text"), &mut middle, true);
+    row(ui, tr("Bottom text"), &mut bottom, false);
+    if changed {
+        *text = badge_text(&top, &middle, &bottom);
+    }
+    (typing, first)
+}
+
+/// The top, the middle and the bottom line of the text of a badge.
+fn badge_parts(text: &str) -> (String, String, String) {
+    let lines: Vec<&str> = text.split('\n').collect();
+    match lines.as_slice() {
+        [] => Default::default(),
+        [top] => (top.to_string(), String::new(), String::new()),
+        [top, middle @ .., bottom] => (top.to_string(), middle.join("\n"), bottom.to_string()),
+    }
+}
+
+/// The text of a badge with these lines. With no middle, the text has two
+/// lines.
+fn badge_text(top: &str, middle: &str, bottom: &str) -> String {
+    match (middle.is_empty(), bottom.is_empty()) {
+        (true, true) => top.to_string(),
+        (true, false) => format!("{top}\n{bottom}"),
+        _ => format!("{top}\n{middle}\n{bottom}"),
+    }
+}
+
+/// The name of a way to fit.
+fn way_name(w: FitWay) -> &'static str {
+    match w {
+        FitWay::Spacing => tr("Spacing"),
+        FitWay::Width => tr("Width"),
+        FitWay::Size => tr("Size"),
+    }
+}
+
+/// The part **Fit to Length** (in a badge: only the way to fit). Returns
+/// `true` while a field is dragged.
+pub fn fit_ui(ui: &mut egui::Ui, n: &mut Lettering) -> bool {
+    let badge = n.baseline.is_badge();
+    folded(ui, tr("Fit to Length"), "letter_fit")
+        .show(ui, |ui| {
+            let mut drag = false;
+            let mut on = n.fit.is_some() || badge;
+            if badge {
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(tr("Each line of a badge gets smaller when it is longer than its place."))
+                            .weak(),
+                    )
+                    .wrap(),
+                );
+            } else if ui
+                .checkbox(&mut on, tr("Each line has a fixed length"))
+                .on_hover_text(tr(
+                    "The length of the line stays when you change the text: the letters get nearer, narrower or smaller, or the opposite.",
+                ))
+                .changed()
+            {
+                // The start: the length that the longest line has now.
+                n.fit = on.then(|| Fit {
+                    length_mm: text_length(n).unwrap_or(Fit::default().length_mm),
+                    ..Fit::default()
+                });
+            }
+            if !on {
+                return false;
+            }
+            let mut fit = n.fit.unwrap_or_default();
+            if !badge {
+                ui.horizontal(|ui| {
+                    crate::kit::field(ui, tr("Length"))
+                        .on_hover_text(tr("The length of the stitches of each line, along the baseline."));
+                    let r = ui.add(
+                        crate::workspace::drag(&mut fit.length_mm)
+                            .range(5.0..=4000.0)
+                            .clamp_existing_to_range(false)
+                            .speed(0.5)
+                            .length(),
+                    );
+                    drag |= crate::number_field::dragging(&r);
+                });
+            }
+            ui.horizontal(|ui| {
+                crate::kit::field(ui, tr("Change first")).on_hover_text(tr(
+                    "What changes first to get the length. Each way has a limit, so the letters can sew. The other ways do the rest.",
+                ));
+                crate::kit::choice(
+                    ui,
+                    &mut fit.way,
+                    &[
+                        (
+                            FitWay::Spacing,
+                            way_name(FitWay::Spacing),
+                            tr("The space between the letters."),
+                        ),
+                        (
+                            FitWay::Width,
+                            way_name(FitWay::Width),
+                            tr("The width of the letters, from 70 % to 160 %."),
+                        ),
+                        (
+                            FitWay::Size,
+                            way_name(FitWay::Size),
+                            tr("The size of the letters, in the size range of the font."),
+                        ),
+                    ],
+                );
+            });
+            if !badge {
+                ui.checkbox(&mut fit.only_longer, tr("Only text that is too long"))
+                    .on_hover_text(tr("Shorter text stays as it is."));
+            }
+            if n.fit.is_some() || fit != Fit::default() {
+                n.fit = Some(fit);
+            }
+            for x in n.lines.iter().take(8) {
+                let units = crate::workspace::units();
+                ui.weak(crate::i18n::fill(
+                    "Line {}: letters {} high, {} % wide, spacing {}",
+                    &[
+                        &(x.line + 1),
+                        &units.fmt_dec(x.height_mm, 1),
+                        &x.width_percent.round(),
+                        &units.fmt_dec(x.spacing_mm, 2),
+                    ],
+                ));
+            }
+            drag
+        })
+        .body_returned
+        .unwrap_or(false)
+}
+
+/// The length of the stitches of the longest line of `l`, in steps of
+/// 0.1 mm.
+fn text_length(l: &Lettering) -> Option<f64> {
+    let back = l.placement.inverse()?;
+    let lines = l.letters.iter().map(|x| x.line).max()? + 1;
+    let mut longest: Option<f64> = None;
+    for line in 0..lines {
+        let mut letters = l.letters.iter().filter(|x| x.line == line && !x.text.is_empty());
+        let first = letters.clone().next()?;
+        let last = letters.next_back()?;
+        // On a curve: the sum of the letters.
+        let length = if l.baseline.is_straight() {
+            let points = l
+                .letters
+                .iter()
+                .filter(|x| x.line == line && !x.text.is_empty())
+                .flat_map(|x| &x.parts)
+                .flat_map(|p| p.paths())
+                .flat_map(|p| p.points())
+                .map(|p| back.apply(p));
+            emb_geom::BBox::from_points(points)?.width()
+        } else {
+            let n = letters_between(l, line);
+            (first.center.x + last.center.x) + n
+        };
+        longest = Some(longest.map_or(length, |x| x.max(length)));
+    }
+    longest.map(|x| (x * 10.0).round() / 10.0).filter(|x| *x >= 5.0)
+}
+
+/// The distance along a curved baseline between the middles of the first
+/// and the last letter of a line, as straight steps from letter to letter.
+fn letters_between(l: &Lettering, line: usize) -> f64 {
+    let at: Vec<emb_geom::Point> = l
+        .letters
+        .iter()
+        .filter(|x| x.line == line && !x.text.is_empty())
+        .map(|x| x.frame.apply(emb_geom::Point::new(x.center.x, 0.0)))
+        .collect();
+    at.windows(2).map(|w| w[0].distance(w[1])).sum()
+}
+
+/// The part **Spacing and Shape**. Returns `true` while a field is dragged.
+pub fn shape_ui(ui: &mut egui::Ui, n: &mut Lettering) -> bool {
+    folded(ui, tr("Spacing and Shape"), "letter_shape")
+        .show(ui, |ui| {
+            let mut drag = false;
+            let mut slider = |ui: &mut egui::Ui,
+                              label: &str,
+                              help: &str,
+                              v: &mut f64,
+                              range: std::ops::RangeInclusive<f64>,
+                              suffix: &str| {
+                ui.horizontal(|ui| {
+                    crate::kit::field(ui, label).on_hover_text(help);
+                    let r = ui.add(
+                        crate::workspace::slider(v, range)
+                            .clamping(egui::SliderClamping::Edits)
+                            .fixed_decimals(0)
+                            .suffix(suffix),
+                    );
+                    drag |= crate::number_field::dragging(&r);
+                });
+            };
+            // The letters of lettering from shapes stay at their places: no
+            // width and no spacing.
+            if !n.from_shapes() {
+                slider(
+                    ui,
+                    tr("Letter width"),
+                    tr(
+                        "The width of the letters, in percent of the width of the font. Narrow letters have narrow columns.",
+                    ),
+                    &mut n.width_percent,
+                    50.0..=200.0,
+                    " %",
+                );
+            }
+            slider(
+                ui,
+                tr("Slant"),
+                tr("Letters that lean to the right (more than 0) or to the left (less than 0)."),
+                &mut n.slant_deg,
+                -MAX_SLANT_DEG..=MAX_SLANT_DEG,
+                "\u{b0}",
+            );
+            if !n.from_shapes() {
+                drag |= table_ui(ui, &mut n.spacing_table);
+            }
+            drag
+        })
+        .body_returned
+        .unwrap_or(false)
+}
+
+/// The table of spaces by the number of letters.
+fn table_ui(ui: &mut egui::Ui, table: &mut Vec<SpacingStep>) -> bool {
+    let mut drag = false;
+    let mut own = !table.is_empty();
+    if ui
+        .checkbox(&mut own, tr("Space by number of letters"))
+        .on_hover_text(tr(
+            "Short names get more space between their letters than long names. The space of the line adds to the letter spacing.",
+        ))
+        .changed()
+    {
+        *table = if own {
+            vec![
+                SpacingStep {
+                    letters: 3,
+                    spacing_mm: 6.0,
+                },
+                SpacingStep {
+                    letters: 6,
+                    spacing_mm: 3.0,
+                },
+            ]
+        } else {
+            Vec::new()
+        };
+    }
+    if table.is_empty() {
+        return false;
+    }
+    let count = table.len();
+    let mut remove = None;
+    ui.indent("letter_table", |ui| {
+        for (i, step) in table.iter_mut().enumerate().take(MAX_SPACING_STEPS) {
+            ui.horizontal(|ui| {
+                ui.label(tr("Up to"));
+                let r = ui
+                    .add(
+                        crate::workspace::drag(&mut step.letters)
+                            .range(1..=99)
+                            .clamp_existing_to_range(false)
+                            .speed(0.05),
+                    )
+                    .on_hover_text(tr("The number of letters of the line, without spaces."));
+                drag |= crate::number_field::dragging(&r);
+                ui.label(tr("letters"));
+                let r = ui.add(
+                    crate::workspace::drag(&mut step.spacing_mm)
+                        .range(-5.0..=50.0)
+                        .clamp_existing_to_range(false)
+                        .speed(0.05)
+                        .length(),
+                );
+                drag |= crate::number_field::dragging(&r);
+                let trash = ui.small_button(egui_phosphor::regular::TRASH);
+                if crate::a11y::named(trash, tr("Remove"))
+                    .on_hover_text(tr("Remove"))
+                    .clicked()
+                {
+                    remove = Some(i);
+                }
+            });
+        }
+        if ui
+            .add_enabled(count < MAX_SPACING_STEPS, egui::Button::new(tr("Add line")).small())
+            .clicked()
+        {
+            let last = table[count - 1];
+            table.push(SpacingStep {
+                letters: last.letters.saturating_add(3).min(99),
+                ..last
+            });
+        }
+    });
+    if let Some(i) = remove {
+        table.remove(i);
+    }
+    drag
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_text_of_a_badge_goes_in_three_fields_and_back() {
+        for text in ["", "TOP", "TOP\nBOTTOM", "TOP\nMID\nBOTTOM", "A\n1\n2\nB", "A\nB\n"] {
+            let (a, b, c) = badge_parts(text);
+            assert_eq!(badge_text(&a, &b, &c), text);
+        }
+        // No middle: the bottom line stays at the bottom.
+        assert_eq!(badge_text("A", "", "B"), "A\nB");
+        assert_eq!(badge_parts("A\nB").2, "B");
+    }
+
+    use emb_geom::{BBox, Point};
+    use emb_model::{FontRef, ObjectId, ObjectKind};
+
+    use crate::lettering::LetteringDialog;
+    use crate::test_util::Harness;
+
+    fn lettering(h: &Harness, id: ObjectId) -> Lettering {
+        match &h.st.doc.design().object(id).unwrap().kind {
+            ObjectKind::Lettering(l) => (**l).clone(),
+            _ => panic!(),
+        }
+    }
+
+    fn line_box(l: &Lettering, line: usize) -> BBox {
+        l.letters
+            .iter()
+            .filter(|x| x.line == line)
+            .flat_map(|x| &x.parts)
+            .filter_map(|p| p.control_bbox())
+            .reduce(BBox::union)
+            .unwrap()
+    }
+
+    /// The done-when of P27 Milestone 3: the command makes a badge in the
+    /// middle of the hoop, one object and one undo step; new texts keep the
+    /// three lines in their places.
+    #[test]
+    fn a_badge_from_the_command_keeps_its_places() {
+        let mut h = Harness::empty();
+        h.st.badge_lettering();
+        let mut d = h.st.lettering_dialog.take().unwrap();
+        assert!(d.badge);
+        d.font = FontRef::embroidery("Block Sans", "");
+        for text in ["F", "FIRE", "FIRE\n7", "FIRE\n7\nTOWN"] {
+            d.text = text.into();
+            h.st.preview_lettering(&mut d);
+        }
+        h.st.finish_lettering(d, true);
+        assert_eq!(h.st.doc.undo_len(), 1);
+        let id = h.id(0);
+        let first = lettering(&h, id);
+        let c = h.st.doc.design().hoop.center;
+        assert!(line_box(&first, 1).center().distance(c) < 1.0);
+        assert!(line_box(&first, 0).max.y < c.y && line_box(&first, 2).min.y > c.y);
+        // The hoop has room for all of it.
+        let hoop = h.st.hoop_outline(0.0).unwrap().control_bbox().unwrap();
+        assert!(hoop.contains_box(&h.st.doc.design().object(id).unwrap().control_bbox().unwrap()));
+        // The text again, in the window for the object.
+        h.st.selection.set(id);
+        h.st.badge_lettering();
+        let mut d = h.st.lettering_dialog.take().unwrap();
+        assert!(d.badge && d.edit == Some(id));
+        d.text = "VOLUNTEER FIRE\nENGINE 12\nSPRINGFIELD".into();
+        h.st.finish_lettering(d, true);
+        let second = lettering(&h, id);
+        assert!(line_box(&second, 1).center().distance(c) < 1.0);
+        for k in [0, 2] {
+            let (a, b) = (line_box(&first, k), line_box(&second, k));
+            assert!((a.center().x - b.center().x).abs() < 4.0, "{a:?} {b:?}");
+            // The outer edge of the ring stays.
+            let edge = |b: BBox| if k == 0 { b.min.y } else { b.max.y };
+            assert!((edge(a) - edge(b)).abs() < 1.5, "{a:?} {b:?}");
+        }
+    }
+
+    /// Normal lettering becomes a badge at its place, as one undo step.
+    #[test]
+    fn selected_lettering_becomes_a_badge() {
+        let mut h = Harness::empty();
+        h.st.add_lettering(LetteringDialog::new(
+            Point::new(-20.0, 5.0),
+            "ONE\nTWO\nTHREE",
+            FontRef::embroidery("Block Sans", ""),
+            8.0,
+        ));
+        let id = h.id(0);
+        let middle = lettering(&h, id).middle().unwrap();
+        h.st.selection.set(id);
+        h.st.badge_lettering();
+        h.st.lettering_dialog = None;
+        let l = lettering(&h, id);
+        assert!(l.baseline.is_badge());
+        assert!(l.placement.apply(Point::ZERO).distance(middle) < 1e-6);
+        h.st.undo();
+        assert!(lettering(&h, id).baseline.is_straight());
+    }
+
+    /// **Each line has a fixed length** starts at the length of the text,
+    /// so the letters do not change until the length changes.
+    #[test]
+    fn a_fit_starts_at_the_length_of_the_text() {
+        let mut h = Harness::empty();
+        h.st.add_lettering(LetteringDialog::new(
+            Point::ZERO,
+            "Maximiliane",
+            FontRef::embroidery("Block Sans", ""),
+            14.0,
+        ));
+        let mut l = lettering(&h, h.id(0));
+        let length = text_length(&l).unwrap();
+        assert!((length - line_box(&l, 0).width()).abs() < 0.06);
+        let before = line_box(&l, 0);
+        l.fit = Some(Fit {
+            length_mm: length,
+            ..Fit::default()
+        });
+        assert!(crate::lettering::relayout(&mut h.st, &mut l));
+        assert!((line_box(&l, 0).width() - before.width()).abs() < 0.07);
+        l.baseline = Baseline::Circle {
+            radius_mm: 60.0,
+            clockwise: true,
+        };
+        assert!(crate::lettering::relayout(&mut h.st, &mut l));
+        let round = text_length(&l).unwrap();
+        assert!((round - length).abs() < 0.1 * length, "{round} {length}");
+    }
+}

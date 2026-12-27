@@ -441,6 +441,8 @@ pub struct Font {
     /// Negative: below the baseline.
     pub descender: f64,
     pub line_gap: f64,
+    /// The kerning table of the user for this font ([`crate::kerning`]).
+    pub pairs: crate::kerning::PairChanges,
 }
 
 impl std::fmt::Debug for Font {
@@ -546,11 +548,24 @@ impl Font {
             ascender,
             descender,
             line_gap,
+            pairs: Default::default(),
         })
     }
 
     fn face(&self) -> Face<'_> {
         self.shared.face()
+    }
+
+    /// The same font with the kerning table `pairs` of the user. It shares
+    /// the shapes and the routes of its letters with this one.
+    pub fn with_pairs(&self, pairs: crate::kerning::PairChanges) -> Font {
+        Font {
+            shared: self.shared.clone(),
+            family: self.family.clone(),
+            style: self.style.clone(),
+            pairs,
+            ..*self
+        }
     }
 
     /// How the letters get their routes (`Wait` when the font is read).
