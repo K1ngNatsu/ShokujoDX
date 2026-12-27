@@ -4,6 +4,7 @@
 # language. Use lower case.
 
 [en]
+"ChangeShortcuts" = "keyboard keys hotkey hotkeys key binding customize"
 "ToCenterLine" = "middle spine satin to run single line"
 "Branching" = "branch join no trims columns fills"
 "AtStitch(Object)" = "insert object inside middle nest"
@@ -151,6 +152,7 @@
 "HelpContents" = "manual guide how to"
 
 [de]
+"ChangeShortcuts" = "tastatur tasten tastenkürzel tastenkombination belegung"
 "ToCenterLine" = "mitte satin zu steppstich"
 "Branching" = "verzweigen ohne schnitt säulen füllungen"
 "AtStitch(Object)" = "einfügen objekt mitte darin"
@@ -203,6 +205,7 @@
 "MyMachines" = "stickmaschine hinzufügen"
 
 [es]
+"ChangeShortcuts" = "teclado teclas atajos combinación"
 "ToCenterLine" = "centro satén a línea"
 "Branching" = "ramificar sin cortes columnas rellenos"
 "AtStitch(Object)" = "insertar objeto dentro medio"
@@ -255,6 +258,7 @@
 "MyMachines" = "bordadora añadir"
 
 [ja]
+"ChangeShortcuts" = "キーボード キー ショートカット 割り当て"
 "ToCenterLine" = "中央 サテン ランニング"
 "Branching" = "枝分かれ 糸切りなし"
 "AtStitch(Object)" = "挿入 オブジェクト 途中 中"

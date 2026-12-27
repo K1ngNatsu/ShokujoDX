@@ -9,7 +9,7 @@ keywords: open, save, project, embproj, backup, recover, crash, import, export, 
 ## Projects and machine files
 
 - A **project** (`.embproj`) keeps all objects and settings. **File >
-  Save** (Ctrl+S) saves it; **Save As** saves it with a new name.
+  Save** ([Ctrl+S](key:Save)) saves it; **Save As** saves it with a new name.
 - A **machine file** (DST, PES, VP3 and others) has only the stitches,
   the colors (in most formats) and the machine functions. Keep the
   project to make changes.
@@ -42,7 +42,7 @@ program, start it with `--new-window`.
 
 ## Export a machine file
 
-**Output > Export** (Ctrl+E, or File > Export Machine File) writes the
+**Output > Export** ([Ctrl+E](key:Export), or File > Export Machine File) writes the
 stitches for the machine. The window shows the **Format** (the format of
 the machine is the default), the hoop, the size, the stitches, colors,
 trims and stops, the colorway and the sew time.

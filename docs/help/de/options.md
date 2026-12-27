@@ -60,8 +60,34 @@ klicken Sie auf **Anwenden**. Dann zeigt **Zoom 100 %** die echte Größe.
   Raste um einen Schritt.
 - **Verschieben mit Pfeiltasten** und **Verschieben mit Umschalt +
   Pfeil**: wie weit die Pfeiltasten die Auswahl verschieben.
+- **Tastatur**: **Tastenkürzel ändern** öffnet das Fenster der Tasten
+  (unten).
 - **Vergrößern und verkleinern um**: der Zoomschritt von Vergrößern und
   Verkleinern.
+
+## Die Tasten ändern
+
+**Hilfe > Hilfe > Tastenkürzel ändern** gibt jedem Befehl eine Taste.
+
+- Tippen Sie einen Teil eines Namens in das Suchfeld, klicken Sie auf die
+  Taste des Befehls, und drücken Sie dann die neue Taste. Esc ändert nichts.
+- Hat ein anderer Befehl die Taste, fragt das Programm: **Hier verwenden**
+  nimmt sie dem anderen Befehl weg. **Diese Tasten verwenden** geht nur, wenn
+  jede Taste einen einzigen Befehl hat.
+- Das **×** nimmt einem Befehl die Taste. Der Pfeil gibt die Standardtaste
+  zurück.
+- Einige Tasten ändern sich nicht: Esc, Eingabe, Leertaste, die Pfeiltasten,
+  die Tasten des Stichcursors, F1, F6 und die Tasten von Ausschneiden,
+  Kopieren und Einfügen. Strg und Alt zusammen tippen auf vielen Tastaturen
+  ein Zeichen (AltGr), also sind sie kein Tastenkürzel.
+- Eine Taste ohne Strg wirkt nie, während Sie in ein Feld tippen.
+- **Satz speichern** behält die Tasten unter einem Namen, damit Sie zwischen
+  Sätzen wechseln können. **Datei speichern** schreibt sie in eine Datei, und
+  **Datei öffnen** zeigt die Tasten einer Datei, zum Beispiel auf einem
+  anderen Computer.
+
+Die Tooltips, die Menüs und die Hilfe zeigen Ihre Tasten. Der Skizzenmodus
+hat eigene Tasten: **Skizze > Bedingungen > Skizzentasten**.
 
 ## Dateien und Sicherung
 

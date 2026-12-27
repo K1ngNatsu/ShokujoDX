@@ -19,7 +19,7 @@ use emb_geom::Transform;
 use emb_model::{Design, DesignObject, ObjectId, ObjectKind, Step};
 
 use crate::a11y::Named;
-use crate::app::{AppState, SEQ_BACK, SEQ_END, SEQ_FORWARD, SEQ_START};
+use crate::app::AppState;
 use crate::canvas::color32;
 use crate::i18n::tr;
 
@@ -262,17 +262,25 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState, design: &Design) {
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         let has_sel = !st.selection.is_empty();
-        let fmt = |s| ui.ctx().format_shortcut(s);
+        let key = |c| {
+            crate::shortcuts::text(c)
+                .map(|k| format!("  ({k})"))
+                .unwrap_or_default()
+        };
         let buttons = [
-            ("⏮", tr("Move to start (sew first)"), fmt(&SEQ_START)),
-            ("⏶", tr("Move Back One"), fmt(&SEQ_BACK)),
-            ("⏷", tr("Move Forward One"), fmt(&SEQ_FORWARD)),
-            ("⏭", tr("Move to end (sew last, on top)"), fmt(&SEQ_END)),
+            ("⏮", tr("Move to start (sew first)"), key(crate::ribbon::Cmd::ToStart)),
+            ("⏶", tr("Move Back One"), key(crate::ribbon::Cmd::BackOne)),
+            ("⏷", tr("Move Forward One"), key(crate::ribbon::Cmd::ForwardOne)),
+            (
+                "⏭",
+                tr("Move to end (sew last, on top)"),
+                key(crate::ribbon::Cmd::ToEnd),
+            ),
         ];
         for (i, (icon, tip, key)) in buttons.into_iter().enumerate() {
             let r = ui
                 .add_enabled(has_sel, egui::Button::new(icon).min_size(Vec2::new(26.0, 20.0)))
-                .on_hover_text(format!("{}  ({key})", tr(tip)))
+                .on_hover_text(format!("{}{key}", tr(tip)))
                 .named(tr(tip));
             if r.clicked() {
                 match i {

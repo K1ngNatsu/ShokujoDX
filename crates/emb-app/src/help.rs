@@ -230,6 +230,7 @@ pub const WINDOW_HELP: &[(&str, &str)] = &[
     ("Fonts", "lettering"),
     ("Alphabets", "lettering"),
     ("Kerning", "lettering"),
+    ("Change Shortcuts", "options"),
     ("Characters", "lettering"),
     ("Font Test Sheet", "lettering"),
     ("Offsets", "artwork"),
@@ -458,22 +459,16 @@ fn ribbon_topic(tab: RibbonTab, ctx: &egui::Context) -> Topic {
 /// the keys of the canvas, the tools and the stitch cursor.
 fn keyboard_topic(ctx: &egui::Context) -> Topic {
     let mut body = String::from("# Keyboard shortcuts\n\n## Commands\n\n");
-    let mut seen = HashSet::new();
-    // The keys of sketch mode have their own part (ADR 0232).
-    for tab in RibbonTab::ALL.into_iter().filter(|t| *t != RibbonTab::Sketch) {
-        for p in crate::ribbon::help_panels(tab, ctx) {
-            for c in p.commands {
-                if let Some(k) = c.keys
-                    && seen.insert(c.label)
-                {
-                    body.push_str(&format!("- **{k}**: {}\n", c.label));
-                }
-            }
+    // The keys of now (ADR 0310). The keys of sketch mode have their own
+    // part (ADR 0232).
+    for (c, _) in crate::shortcuts::commands() {
+        if let Some(k) = c.keys(ctx) {
+            body.push_str(&format!("- **{k}**: {}\n", c.meta().1));
         }
     }
     body.push_str(
-        "- **Ctrl+N**, **Ctrl+O**, **Ctrl+S**: New, Open, Save\n\
-         - **Ctrl+C**, **Ctrl+X**, **Ctrl+V**: Copy, Cut, Paste\n\
+        "\n**Help > Help > Change Shortcuts** gives a key to each command.\n\
+         \n## Always the same\n\n\
          - **Space**: the last ribbon command again\n\
          - **F1**: the help of the button under the pointer\n\
          - **F6**: the keyboard goes to the ribbon: **Tab** and **Shift+Tab** go from button to button, **Enter** or **Space** runs one, **Esc** goes back\n\
@@ -481,12 +476,8 @@ fn keyboard_topic(ctx: &egui::Context) -> Topic {
          \n## Canvas\n\n\
          - **Mouse wheel**: zoom at the pointer\n\
          - **Middle or right drag**: move the view\n\
-         - **Home**: the hoop and all of the design\n\
          - A double-click on the wheel: all of the design, as large as it fits\n\
          - **Arrow keys**: move the selection a little (**Shift**: more)\n\
-         - **Tab**, **Shift+Tab**: the next and the previous object\n\
-         - **Delete**: delete the selection\n\
-         - **Alt+V**: hide the selection on the screen; with nothing selected, show all\n\
          \n## Drawing\n\n\
          - **Left click**: a corner point. **Right click**: a curve point\n\
          - **Enter**: finish the object. **Backspace**: remove the last point. **Esc**: cancel or stop the tool\n\
@@ -590,6 +581,10 @@ fn tutorials_topic(topics: &[Topic]) -> Topic {
 pub fn file_topics(code: &str) -> Vec<Topic> {
     let mut v: Vec<Topic> = FILES.iter().filter_map(|f| parse_topic(f)).collect();
     translate_topics(&mut v, code);
+    // The keys of now, not the standard keys (ADR 0310).
+    for t in &mut v {
+        t.body = crate::shortcuts::in_help(&t.body);
+    }
     v
 }
 
@@ -1154,16 +1149,20 @@ pub struct HelpState {
     lang: String,
     /// The keys of sketch mode in the topics (the user can change them).
     sketch_keys: Vec<(crate::ribbon::SketchCmd, egui::Key)>,
+    /// The keys of the commands in the topics (ADR 0310).
+    keys: crate::shortcuts::KeyMap,
 }
 
 impl HelpState {
     /// Makes the topics and the index, once, and again when the language
-    /// or the keys of sketch mode change.
+    /// or the keys change.
     pub fn ensure(&mut self, ctx: &egui::Context) {
         let lang = crate::i18n::current();
         let keys = crate::sketch::keys::published(ctx);
-        if self.topics.is_empty() || self.lang != lang || self.sketch_keys != keys {
+        let commands = crate::shortcuts::published();
+        if self.topics.is_empty() || self.lang != lang || self.sketch_keys != keys || self.keys != commands {
             self.sketch_keys = keys;
+            self.keys = commands;
             self.topics = all_topics(ctx);
             self.index = Index::new(&self.topics);
             self.lang = lang.to_string();

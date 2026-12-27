@@ -1,42 +1,20 @@
 //! App state, layout and commands.
 
-use eframe::egui::{self, Key, KeyboardShortcut, Modifiers};
+use eframe::egui::{self, Key, Modifiers};
 use egui_dock::{DockArea, DockState, NodeIndex, Style, TabViewer};
 use emb_geom::{BBox, Path, Point};
-use emb_model::{Design, Document, HoopCatalog, HoopSelection, MachineCatalog, ObjectId, ObjectKind, Rgb, Step};
+use emb_model::{Design, Document, HoopCatalog, HoopSelection, MachineCatalog, ObjectId, ObjectKind, Rgb};
 
 use crate::a11y::Named;
 use crate::canvas::{self, CanvasView};
-use crate::commands::{self, Clipboard};
+use crate::commands::Clipboard;
 use crate::draw::{DrawState, Tool};
 use crate::file::{Notice, Pending};
 use crate::i18n::tr;
 use crate::manipulate::DragOp;
+use crate::ribbon::Cmd;
 use crate::selection::Selection;
-use crate::{panels, sequence_panel};
-
-const CTRL: Modifiers = Modifiers::COMMAND;
-const CTRL_SHIFT: Modifiers = Modifiers::COMMAND.plus(Modifiers::SHIFT);
-pub const UNDO: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::Z);
-pub const REDO: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::Y);
-const REDO_ALT: KeyboardShortcut = KeyboardShortcut::new(CTRL_SHIFT, Key::Z);
-pub const DELETE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Delete);
-pub const SELECT_ALL: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::A);
-const DESELECT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Escape);
-/// Zoom extents (the hoop and the design). A double-click on the middle
-/// mouse button shows the design only (ADR 0248).
-pub const ZOOM_EXTENTS: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Home);
-// Sew order = stacking order, so these follow the usual "bring forward / send backward" keys.
-pub const SEQ_BACK: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::OpenBracket);
-pub const SEQ_FORWARD: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::CloseBracket);
-pub const SEQ_START: KeyboardShortcut = KeyboardShortcut::new(CTRL_SHIFT, Key::OpenBracket);
-pub const SEQ_END: KeyboardShortcut = KeyboardShortcut::new(CTRL_SHIFT, Key::CloseBracket);
-pub const NEW: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::N);
-pub const OPEN: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::O);
-pub const SAVE: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::S);
-pub const SAVE_AS: KeyboardShortcut = KeyboardShortcut::new(CTRL_SHIFT, Key::S);
-pub const IMPORT: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::I);
-pub const EXPORT: KeyboardShortcut = KeyboardShortcut::new(CTRL, Key::E);
+use crate::{panels, sequence_panel, shortcuts};
 
 /// Default safety margin inside the hoop field, in mm.
 pub const DEFAULT_MARGIN_MM: f64 = 5.0;
@@ -496,6 +474,8 @@ pub struct AppState {
     /// The bundled fonts and the fonts of the computer.
     pub fonts: crate::lettering::FontLibrary,
     pub lettering_dialog: Option<crate::lettering::LetteringDialog>,
+    /// The Change Shortcuts window (ADR 0310).
+    pub shortcuts_window: shortcuts::ShortcutsWindow,
     /// The Find a command window, if it is open (Ctrl+K).
     pub palette: Option<crate::palette::Palette>,
     /// The language of this run from `--lang <code>`, else the settings.
@@ -1234,6 +1214,7 @@ impl AppState {
             paste_special: None,
             fonts: crate::lettering::FontLibrary::default(),
             lettering_dialog: None,
+            shortcuts_window: Default::default(),
             palette: None,
             lang_override: None,
             pick: None,
@@ -1636,6 +1617,13 @@ impl AppState {
     }
 
     pub(crate) fn handle_shortcuts(&mut self, ctx: &egui::Context) {
+        // The keys of the user (ADR 0310), for the keys here and for all
+        // texts of the frame that show them.
+        shortcuts::publish(ctx, &self.settings.shortcuts);
+        // The Change Shortcuts window waits for a key.
+        if self.shortcut_waits(ctx) {
+            return;
+        }
         // F1: the help of the button under the pointer (P10 Milestone 4).
         if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F1)) {
             self.help_f1(crate::help::window_topic(ctx));
@@ -1650,7 +1638,7 @@ impl AppState {
             return;
         }
         // Ctrl+K: Find a command (P10 Milestone 7), also from a text field.
-        if ctx.input_mut(|i| i.consume_shortcut(&crate::palette::FIND_COMMAND)) {
+        if shortcuts::take_in_field(ctx, Cmd::FindCommand) {
             self.open_palette();
         }
         // The Find a command window takes the arrow keys, Enter and Esc.
@@ -1677,7 +1665,7 @@ impl AppState {
         // undoes the last change of the picture there, not of the design.
         if let Some(w) = self.wizard.as_mut()
             && w.step == crate::wizard::Step::Background
-            && ctx.input_mut(|i| i.consume_shortcut(&UNDO))
+            && shortcuts::take(ctx, Cmd::Undo)
         {
             w.undo();
             return;
@@ -1705,50 +1693,12 @@ impl AppState {
         if self.hoopings_ui.mode && crate::hooping::handle_keys(ctx, self) {
             return;
         }
-        // `consume_shortcut` ignores an extra Shift, so the Shift variants must be
-        // consumed first. With Shift held, the logical key of '[' is '{' on most
-        // layouts, so accept both forms.
         // A dialog is open: it takes the keys.
         if self.asks() {
             return;
         }
         // A point tool takes a typed length (the text, and its keys).
         crate::draw::take_typed(ctx, self);
-        // File commands (Shift variant first).
-        let (save_as, save, new, open, import, export) = ctx.input_mut(|i| {
-            (
-                i.consume_shortcut(&SAVE_AS),
-                i.consume_shortcut(&SAVE),
-                i.consume_shortcut(&NEW),
-                i.consume_shortcut(&OPEN),
-                i.consume_shortcut(&IMPORT),
-                i.consume_shortcut(&EXPORT),
-            )
-        });
-        if export {
-            self.open_export();
-        }
-        if save_as {
-            self.save_as();
-        } else if save {
-            self.save();
-        }
-        if new {
-            self.request(Pending::New);
-        }
-        if open {
-            self.request(Pending::Open(None));
-        }
-        if import {
-            self.import_any_dialog();
-        }
-        // Alt+V before V (mirror up-down).
-        if ctx.input_mut(|i| i.consume_shortcut(&commands::HIDE)) {
-            self.hide_selection();
-        }
-        if ctx.input_mut(|i| i.consume_shortcut(&crate::product::TURN)) {
-            self.turn_product();
-        }
         // Draw tools take Enter, Backspace and Esc first; Reshape also takes
         // Delete and B (Break at Node) while a node is selected.
         if self.tool != Tool::Select {
@@ -1765,24 +1715,10 @@ impl AppState {
                 }
             }
         }
-        let k = ctx.input_mut(|i| {
-            let redo = i.consume_shortcut(&REDO_ALT) || i.consume_shortcut(&REDO);
-            let start = i.consume_key(CTRL, Key::OpenCurlyBracket) || i.consume_shortcut(&SEQ_START);
-            let end = i.consume_key(CTRL, Key::CloseCurlyBracket) || i.consume_shortcut(&SEQ_END);
-            [
-                i.consume_shortcut(&UNDO),
-                redo,
-                i.consume_shortcut(&DELETE),
-                i.consume_shortcut(&ZOOM_EXTENTS),
-                i.consume_shortcut(&SELECT_ALL),
-                i.consume_shortcut(&DESELECT),
-                start,
-                end,
-                i.consume_shortcut(&SEQ_BACK),
-                i.consume_shortcut(&SEQ_FORWARD),
-            ]
-        });
-        let [undo, redo, del, extents, all, mut none, start, end, back, forward] = k;
+        // The keys of the commands. They run at the end, after the keys that
+        // are not of a command.
+        let commands = shortcuts::presses(ctx);
+        let mut none = ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
         // Esc first cancels a command that waits for a click.
         if none && self.pick.take().is_some() {
             self.message = tr("Canceled.").into();
@@ -1802,27 +1738,8 @@ impl AppState {
                 self.message = crate::i18n::fill("{} cannot run now.", &[&(cmd.meta().1)]);
             }
         }
-        // View and selection keys of roadmap P2.
-        let (zoom_in, zoom_out, next, prev, travel) = ctx.input_mut(|i| {
-            let prev = i.consume_key(Modifiers::SHIFT, Key::Tab);
-            let next = i.consume_key(Modifiers::NONE, Key::Tab);
-            let zoom_in = i.consume_key(Modifiers::NONE, Key::Plus) || i.consume_key(Modifiers::NONE, Key::Equals);
-            let zoom_out = i.consume_key(Modifiers::NONE, Key::Minus);
-            (zoom_in, zoom_out, next, prev, crate::viewing::travel_keys(i))
-        });
-        if zoom_in {
-            self.zoom_by(1.5);
-        }
-        if zoom_out {
-            self.zoom_by(1.0 / 1.5);
-        }
-        if next {
-            self.select_step(true);
-        }
-        if prev {
-            self.select_step(false);
-        }
-        if let Some(t) = travel {
+        // The keys of the stitch cursor.
+        if let Some(t) = ctx.input_mut(crate::viewing::travel_keys) {
             self.travel(t);
         }
 
@@ -1843,9 +1760,7 @@ impl AppState {
             }
             (copy, cut, paste)
         });
-        let o = ctx.input_mut(|i| {
-            let rot_ccw = i.consume_shortcut(&commands::ROTATE_CCW);
-            let rot_cw = i.consume_shortcut(&commands::ROTATE_CW);
+        let nudge = ctx.input_mut(|i| {
             let big = i.modifiers.shift;
             let mut nudge = (0.0, 0.0);
             for (key, dx, dy) in [
@@ -1863,19 +1778,8 @@ impl AppState {
             } else {
                 self.settings.nudge_mm
             };
-            (
-                (
-                    i.consume_shortcut(&commands::DUPLICATE),
-                    i.consume_shortcut(&crate::join::JOIN),
-                ),
-                rot_cw,
-                rot_ccw,
-                i.consume_shortcut(&commands::MIRROR_H),
-                i.consume_shortcut(&commands::MIRROR_V),
-                (nudge.0 * step, nudge.1 * step),
-            )
+            (nudge.0 * step, nudge.1 * step)
         });
-        let ((duplicate, join), rot_cw, rot_ccw, mirror_h, mirror_v, nudge) = o;
         if copy {
             self.copy_selection(ctx);
         }
@@ -1895,59 +1799,17 @@ impl AppState {
         if picture {
             self.paste_picture();
         }
-        if duplicate {
-            self.duplicate_selection();
-        }
-        if join && self.selection.len() > 1 {
-            self.join_selection();
-        }
-        if rot_cw && !self.selection.is_empty() {
-            self.rotate_selection(90.0);
-        }
-        if rot_ccw && !self.selection.is_empty() {
-            self.rotate_selection(-90.0);
-        }
-        if mirror_h && !self.selection.is_empty() {
-            self.mirror_selection(true);
-        }
-        if mirror_v && !self.selection.is_empty() {
-            self.mirror_selection(false);
-        }
         // The arrow keys move the selected nodes of the Reshape tool.
         let nodes = nudge != (0.0, 0.0) && self.tool == Tool::Reshape && self.nudge_nodes(nudge.0, nudge.1);
         if nudge != (0.0, 0.0) && !nodes {
             self.nudge_selection(nudge.0, nudge.1);
         }
 
-        if undo {
-            self.undo();
-        }
-        if redo {
-            self.redo();
-        }
-        if del {
-            self.delete_selected();
-        }
-        if extents {
-            self.fit_requested = true;
-        }
-        if all {
-            self.select_all();
-        }
         if none {
             self.selection.clear();
         }
-        if start {
-            self.sequence_selected(tr("Move to Start"), |d, ids| d.move_objects_to_start(ids));
-        }
-        if end {
-            self.sequence_selected(tr("Move to End"), |d, ids| d.move_objects_to_end(ids));
-        }
-        if back {
-            self.sequence_selected(tr("Move Back One"), |d, ids| d.step_objects(ids, Step::Backward));
-        }
-        if forward {
-            self.sequence_selected(tr("Move Forward One"), |d, ids| d.step_objects(ids, Step::Forward));
+        for (cmd, repeat) in commands {
+            self.run_shortcut(cmd, repeat, ctx);
         }
     }
 
@@ -2463,6 +2325,7 @@ impl EmbApp {
         crate::compare_machines::window(&ctx, st);
         crate::fabric_pictures::window(&ctx, st);
         crate::kerning::window(&ctx, st);
+        crate::shortcuts::window(&ctx, st);
         crate::characters::window(&ctx, st);
         crate::thread_charts::window(&ctx, st);
         crate::save_picture::window(&ctx, st);

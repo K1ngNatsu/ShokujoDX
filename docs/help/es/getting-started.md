@@ -110,7 +110,7 @@ haga clic en una pestaña para mostrarla de nuevo.
 
 ## Buscar un comando
 
-- **Ctrl+K**, o el campo de búsqueda del extremo derecho de las pestañas,
+- [Ctrl+K](key:FindCommand), o el campo de búsqueda del extremo derecho de las pestañas,
   abre **Buscar una herramienta o un ajuste**: escriba con sus propias
   palabras lo que quiere hacer (por ejemplo «agrandar» o «contorno»),
   seleccione una línea con las teclas de flecha y pulse **Intro**. Encuentra
@@ -163,10 +163,10 @@ plantillas](fabrics-and-styles).
 
 ## Guardar y deshacer
 
-- **Ctrl+S** guarda el diseño como archivo de proyecto (`.embproj`). Un
+- [Ctrl+S](key:Save) guarda el diseño como archivo de proyecto (`.embproj`). Un
   proyecto conserva todos los objetos y ajustes, para que pueda cambiarlos
   después.
-- **Ctrl+Z** deshace el último cambio. **Ctrl+Y** lo rehace. Las
+- [Ctrl+Z](key:Undo) deshace el último cambio. [Ctrl+Y](key:Redo) lo rehace. Las
   descripciones de Deshacer y Rehacer dicen qué cambian.
 - El programa guarda una copia de seguridad de cada diseño cambiado cada
   2 minutos. Si el programa se cierra, ofrece las copias en el próximo

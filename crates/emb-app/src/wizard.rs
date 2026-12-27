@@ -2392,7 +2392,10 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                     w.zoom = 1.0;
                     w.pan = Vec2::ZERO;
                 }
-                ui.weak(tr("Scroll: zoom. Right or middle drag: pan. Ctrl+Z: undo."));
+                ui.weak(crate::i18n::fill(
+                    "Scroll: zoom. Right or middle drag: pan. {}: undo.",
+                    &[&crate::shortcuts::said(crate::ribbon::Cmd::Undo)],
+                ));
             });
         }
         Step::Simplify => {

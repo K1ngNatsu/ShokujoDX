@@ -175,7 +175,7 @@ braucht. Die Hilfe (F1) sagt mehr.
 
 ## Ich finde einen Befehl nicht
 
-Drücken Sie **Strg+K** und tippen Sie einen Teil seines Namens. Das
+Drücken Sie [Strg+K](key:FindCommand) und tippen Sie einen Teil seines Namens. Das
 Hilfethema jedes Tabs des Menübands listet alle seine Befehle auf. Im
 einfachen Modus sind manche Befehle nur auf dem vollen Menüband: Schalten
 Sie den einfachen Modus aus (**Hilfe > Einfacher Modus**).

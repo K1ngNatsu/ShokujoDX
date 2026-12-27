@@ -59,7 +59,7 @@ bleiben an, bis Sie auf **Fertig** tippen (siehe
   einer Geraden, einem Rechteck, einem Dreieck, einem Kreis oder einer
   Ellipse wird zu dieser sauberen Form (eine waagrechte Linie oder ein
   waagrechtes Rechteck, wenn er fast waagrecht ist). Andere Striche
-  bleiben, wie gezeichnet. **Strg+Z** nimmt die Form wieder heraus.
+  bleiben, wie gezeichnet. [Strg+Z](key:Undo) nimmt die Form wieder heraus.
 
 Die Eigenschaftsleiste einer Linie hat die Art des Steppstichs
 (**Steppstich**, **Rückstich**, **Stielstich**, **Skulpturstich**,

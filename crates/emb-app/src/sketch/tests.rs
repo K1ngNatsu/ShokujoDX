@@ -2082,7 +2082,7 @@ fn the_keys_of_sketch_mode_choose_its_commands_only_in_sketch_mode() {
     // The tooltips and the keyboard help show the keys.
     let ctx = h.ctx.clone();
     let line = crate::ribbon::Cmd::Sketch(crate::ribbon::SketchCmd::Tool(SketchTool::Line));
-    assert_eq!(line.shortcut_text(&ctx).as_deref(), Some("L"));
+    assert_eq!(line.keys(&ctx).as_deref(), Some("L"));
     let topic = crate::help::all_topics(&ctx)
         .into_iter()
         .find(|t| t.id == crate::help::KEYBOARD_ID)

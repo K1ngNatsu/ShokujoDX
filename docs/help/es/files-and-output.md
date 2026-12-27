@@ -9,7 +9,7 @@ keywords: abrir, guardar, proyecto, embproj, copia de seguridad, recuperar, fall
 ## Proyectos y archivos de máquina
 
 - Un **proyecto** (`.embproj`) conserva todos los objetos y ajustes.
-  **Archivo > Guardar** (Ctrl+S) lo guarda; **Guardar como** lo guarda con
+  **Archivo > Guardar** ([Ctrl+S](key:Save)) lo guarda; **Guardar como** lo guarda con
   un nombre nuevo.
 - Un **archivo de máquina** (DST, PES, VP3 y otros) solo tiene las
   puntadas, los colores (en la mayoría de los formatos) y las funciones de
@@ -44,7 +44,7 @@ iniciar un segundo programa, inícielo con `--new-window`.
 
 ## Exportar un archivo de máquina
 
-**Producción > Exportar** (Ctrl+E, o Archivo > Exportar archivo de máquina)
+**Producción > Exportar** ([Ctrl+E](key:Export), o Archivo > Exportar archivo de máquina)
 escribe las puntadas para la máquina. La ventana muestra el **Formato**
 (el formato de la máquina es el predeterminado), el bastidor, el tamaño,
 las puntadas, colores, cortes y paradas, la combinación de colores y el

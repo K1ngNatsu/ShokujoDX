@@ -992,8 +992,12 @@ pub(super) const HELP: &[Panel] = &[
             Large(Cmd::HelpContents),
             Large(Cmd::FindCommand),
             Large(Cmd::StartPage),
-            Small(&[Cmd::KeyboardShortcuts, Cmd::HelpTopic("troubleshooting"), Cmd::About]),
-            Small(&[Cmd::HelpTopic("whats-new"), Cmd::CheckUpdates]),
+            Small(&[
+                Cmd::KeyboardShortcuts,
+                Cmd::ChangeShortcuts,
+                Cmd::HelpTopic("troubleshooting"),
+            ]),
+            Small(&[Cmd::HelpTopic("whats-new"), Cmd::CheckUpdates, Cmd::About]),
         ],
     },
     Panel {

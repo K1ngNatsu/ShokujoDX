@@ -330,9 +330,6 @@ const TEXTURE_PX_PER_MM: f64 = 2.0;
 /// large design, so its side is at most `EXTRA_MAX_PX`).
 const EXTRA_PX_PER_MM: f64 = 8.0;
 const EXTRA_MAX_PX: f64 = 4096.0;
-/// Turn Product: show the other side of the garment.
-pub const TURN: egui::KeyboardShortcut =
-    egui::KeyboardShortcut::new(egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT), egui::Key::T);
 /// The thread width (mm) of the pictures of the designs.
 pub(crate) const THREAD_MM: f64 = 0.4;
 
@@ -1079,7 +1076,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
     if v.picture.is_none() && v.kind.turned().is_some() {
         let tip = crate::i18n::fill(
             "Turn the product ({}). The design goes to the same place on the other side.",
-            &[&ui.ctx().format_shortcut(&TURN)],
+            &[&crate::shortcuts::said(crate::ribbon::Cmd::TurnProduct)],
         );
         ui.horizontal(|ui| {
             ui.label(tr("Side"));

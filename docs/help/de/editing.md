@@ -15,14 +15,14 @@ werden kann, ist grau.
 - **Kopieren** (Strg+C), **Ausschneiden** (Strg+X) und **Einfügen**
   (Strg+V). Optionen > Bearbeiten legt fest, wohin Einfügen die Kopien
   setzt.
-- **Duplizieren** (Strg+D) erstellt eine Kopie etwas daneben. Die Optionen
+- **Duplizieren** ([Strg+D](key:Duplicate)) erstellt eine Kopie etwas daneben. Die Optionen
   legen den Abstand fest.
 - **Nach Auswahl einfügen** setzt die Kopien in der Stickreihenfolge
   direkt nach die ausgewählten Objekte, nicht ans Ende.
 - **Inhalte einfügen** fragt, wohin die Kopien kommen: **An derselben
   Stelle**, **Um einen Abstand versetzt**, **Auf dem Rahmen zentriert**,
   **Auf dem Stichcursor zentriert** oder **Erster Stich am Stichcursor**.
-- **Löschen** (Entf) löscht die Auswahl.
+- **Löschen** ([Entf](key:Delete)) löscht die Auswahl.
 
 ## Clipart
 
@@ -38,8 +38,8 @@ Siehe [Die Designbibliothek und Clipart](library).
 
 ## Auswählen
 
-- **Alles auswählen** (Strg+A), **Weiter** (Tab) und **Zurück**
-  (Umschalt+Tab).
+- **Alles auswählen** ([Strg+A](key:SelectAll)), **Weiter** ([Tab](key:SelectNext)) und **Zurück**
+  ([Umschalt+Tab](key:SelectPrev)).
 - **Am Stichcursor** wählt das Objekt aus, in dem der Stichcursor ist.
 - **Nach Farbe** wählt alle Objekte eines Garns aus. **Nach Art** wählt
   alle Steppstichlinien, alle Satinsäulen oder alle Füllungen aus oder die

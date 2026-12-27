@@ -19,7 +19,7 @@ la parte trasera de la máquina.
   moviéndose con el ratón.
 - Haga doble clic con la rueda del ratón para ver todo el diseño, tan
   grande como quepa (**Ver > Zoom al diseño**).
-- Pulse **Inicio** para ver el bastidor y todo el diseño (**Ver > Zoom a
+- Pulse [Inicio](key:ZoomExtents) para ver el bastidor y todo el diseño (**Ver > Zoom a
   la extensión**).
 - **+** y **-** acercan y alejan (**Ver > Acercar**, **Alejar**). Opciones
   define el paso del zoom.
@@ -49,9 +49,9 @@ la parte trasera de la máquina.
 - Arrastre un cuadro hacia la **derecha**: selecciona los objetos que
   están del todo dentro del cuadro. Arrastre un cuadro hacia la
   **izquierda**: selecciona los objetos que toca.
-- **Tab** y **Mayús+Tab** seleccionan el objeto siguiente y el anterior
+- [Tab](key:SelectNext) y [Mayús+Tab](key:SelectPrev) seleccionan el objeto siguiente y el anterior
   del orden de bordado.
-- **Ctrl+A** selecciona todos los objetos.
+- [Ctrl+A](key:SelectAll) selecciona todos los objetos.
 - **Lazo**, **Selección poligonal** y **Selección por línea** (Digitalizar
   > Seleccionar) seleccionan con una línea que usted dibuja: los objetos
   dentro de una línea a mano alzada, dentro de un polígono, o los objetos
@@ -78,7 +78,7 @@ la parte trasera de la máquina.
   y el alto como números. **Mantener proporciones** conserva la forma.
   **Inclinar** inclina la selección: ↔ mueve el borde superior a la
   derecha, ↕ mueve el lado derecho hacia abajo (grados).
-- **H** y **V** reflejan la selección; **Ctrl+R** la gira 90°. Vea
+- [H](key:MirrorH) y [V](key:MirrorV) reflejan la selección; [Ctrl+R](key:RotateCw) la gira 90°. Vea
   [Organizar y el orden de bordado](arranging) para todas las formas de
   girar, alinear y copiar.
 - Haga clic derecho en la selección para un menú con los comandos de
@@ -86,11 +86,11 @@ la parte trasera de la máquina.
 
 ## Ocultar y mostrar
 
-- **Alt+V** oculta en pantalla los objetos seleccionados, para ver lo que
-  hay debajo. Se siguen bordando. Alt+V sin nada seleccionado muestra de
+- [Alt+V](key:HideSelected) oculta en pantalla los objetos seleccionados, para ver lo que
+  hay debajo. Se siguen bordando. [Alt+V](key:HideSelected) sin nada seleccionado muestra de
   nuevo todos los objetos. En el panel Secuencia, un objeto oculto tiene
   un ojo tachado: haga clic en el ojo, o seleccione el objeto y pulse
-  Alt+V, para mostrarlo de nuevo. Mientras haya objetos ocultos, el menú
+  [Alt+V](key:HideSelected), para mostrarlo de nuevo. Mientras haya objetos ocultos, el menú
   del objeto (clic derecho) tiene **Mostrar todo**.
 - **Ver > Filtro** muestra solo algunos objetos: **Solo estos colores**,
   **Ocultar los demás** y **Mostrar colores** (una lista con una casilla

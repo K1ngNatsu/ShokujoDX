@@ -14,7 +14,7 @@ ahora aparece atenuado.
 
 - **Copiar** (Ctrl+C), **Cortar** (Ctrl+X) y **Pegar** (Ctrl+V).
   Opciones > Edición define dónde pone Pegar las copias.
-- **Duplicar** (Ctrl+D) crea una copia un poco desplazada. Opciones define
+- **Duplicar** ([Ctrl+D](key:Duplicate)) crea una copia un poco desplazada. Opciones define
   la distancia.
 - **Pegar después de la selección** pone las copias justo después de los
   objetos seleccionados en el orden de bordado, no al final.
@@ -22,7 +22,7 @@ ahora aparece atenuado.
   lugar**, **Desplazado una distancia**, **Centrado en el bastidor**,
   **Centrado en el cursor de puntada** o **Primera puntada en el cursor de
   puntada**.
-- **Eliminar** (Supr) borra la selección.
+- **Eliminar** ([Supr](key:Delete)) borra la selección.
 
 ## Clipart
 
@@ -38,8 +38,8 @@ Vea [La biblioteca de diseños y los cliparts](library).
 
 ## Seleccionar
 
-- **Seleccionar todo** (Ctrl+A), **Siguiente** (Tab) y **Anterior**
-  (Mayús+Tab).
+- **Seleccionar todo** ([Ctrl+A](key:SelectAll)), **Siguiente** ([Tab](key:SelectNext)) y **Anterior**
+  ([Mayús+Tab](key:SelectPrev)).
 - **En el cursor de puntada** selecciona el objeto en el que está el
   cursor de puntada.
 - **Por color** selecciona todos los objetos de un hilo. **Por tipo**

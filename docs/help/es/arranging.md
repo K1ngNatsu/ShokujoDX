@@ -11,7 +11,7 @@ que se bordan.
 
 ## Transformar
 
-- **Girar 90° a la izquierda**, **Girar 90° a la derecha** (Ctrl+R) y
+- **Girar 90° a la izquierda**, **Girar 90° a la derecha** ([Ctrl+R](key:RotateCw)) y
   **Girar 180°** giran la selección.
 - **Espejo izquierda-derecha** (H) y **Espejo arriba-abajo** (V) la
   reflejan.

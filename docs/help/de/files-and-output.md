@@ -9,7 +9,7 @@ keywords: öffnen, speichern, projekt, embproj, sicherung, wiederherstellen, abs
 ## Projekte und Maschinendateien
 
 - Ein **Projekt** (`.embproj`) behält alle Objekte und Einstellungen.
-  **Datei > Speichern** (Strg+S) speichert es; **Speichern unter**
+  **Datei > Speichern** ([Strg+S](key:Save)) speichert es; **Speichern unter**
   speichert es mit einem neuen Namen.
 - Eine **Maschinendatei** (DST, PES, VP3 und andere) hat nur die Stiche,
   die Farben (in den meisten Formaten) und die Maschinenfunktionen.
@@ -45,7 +45,7 @@ Um ein zweites Programm zu starten, starten Sie es mit `--new-window`.
 
 ## Eine Maschinendatei exportieren
 
-**Ausgabe > Exportieren** (Strg+E, oder Datei > Maschinendatei
+**Ausgabe > Exportieren** ([Strg+E](key:Export), oder Datei > Maschinendatei
 exportieren) schreibt die Stiche für die Maschine. Das Fenster zeigt das
 **Format** (das Format der Maschine ist der Standard), den Rahmen, die
 Größe, die Stiche, Farben, Fadenschnitte und Stopps, die Farbvariante und

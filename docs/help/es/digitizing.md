@@ -59,7 +59,7 @@ táctiles](canvas)).
 - **Dibujo inteligente**: arrastre para dibujar. Un trazo cercano a una
   recta, un rectángulo, un triángulo, un círculo o una elipse se vuelve
   esa forma limpia (una línea o un rectángulo horizontal si está casi
-  horizontal). Los demás trazos quedan como se dibujaron. **Ctrl+Z** quita
+  horizontal). Los demás trazos quedan como se dibujaron. [Ctrl+Z](key:Undo) quita
   la forma.
 
 La barra de propiedades de una línea tiene el tipo de recta (**Recta**,

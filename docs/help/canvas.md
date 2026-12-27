@@ -19,7 +19,7 @@ back of the machine.
   mouse.
 - Double-click the mouse wheel to see all of the design, as large as it
   fits (**View > Zoom to Design**).
-- Push **Home** to see the hoop and all of the design (**View > Zoom
+- Push [Home](key:ZoomExtents) to see the hoop and all of the design (**View > Zoom
   Extents**).
 - **+** and **-** zoom in and out (**View > Zoom In**, **Zoom Out**).
   Options sets the zoom step.
@@ -46,9 +46,9 @@ back of the machine.
   **Shift+click** selects all objects between two objects in the sew order.
 - Drag a box to the **right**: it selects the objects that are fully in the
   box. Drag a box to the **left**: it selects the objects that it touches.
-- **Tab** and **Shift+Tab** select the next and the previous object in the
+- [Tab](key:SelectNext) and [Shift+Tab](key:SelectPrev) select the next and the previous object in the
   sew order.
-- **Ctrl+A** selects all objects.
+- [Ctrl+A](key:SelectAll) selects all objects.
 - **Lasso**, **Poly Select** and **Line Select** (Digitize > Select)
   select with a line that you draw: the objects inside a freehand line,
   inside a polygon, or the objects that a line crosses.
@@ -71,17 +71,17 @@ back of the machine.
   height as numbers. **Keep proportions** keeps the shape. **Slant**
   leans the selection: ↔ moves the top to the right, ↕ moves the right
   side down (degrees).
-- **H** and **V** mirror the selection; **Ctrl+R** turns it 90°. See
+- [H](key:MirrorH) and [V](key:MirrorV) mirror the selection; [Ctrl+R](key:RotateCw) turns it 90°. See
   [Arranging and the sew order](arranging) for all the ways to turn,
   align and copy.
 - Right-click the selection for a menu of the edit and arrange commands.
 
 ## Hide and show
 
-- **Alt+V** hides the selected objects on the screen, to see what is under
-  them. They still sew. Alt+V with nothing selected shows all objects
+- [Alt+V](key:HideSelected) hides the selected objects on the screen, to see what is under
+  them. They still sew. [Alt+V](key:HideSelected) with nothing selected shows all objects
   again. In the Sequence panel, a hidden object has an eye with a line
-  through it: click the eye, or select the object and press Alt+V, to
+  through it: click the eye, or select the object and press [Alt+V](key:HideSelected), to
   show it again. While objects are hidden, the object menu (right-click)
   has **Show All**.
 - **View > Filter** shows only some objects: **Only These Colors**,

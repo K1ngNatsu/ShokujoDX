@@ -432,6 +432,8 @@ pub enum Cmd {
     HelpTopic(&'static str),
     /// The keyboard shortcuts (a help topic).
     KeyboardShortcuts,
+    /// The Change Shortcuts window (ADR 0310).
+    ChangeShortcuts,
     /// Show the start page.
     StartPage,
     /// Close the design tab.
@@ -1764,6 +1766,11 @@ impl Cmd {
                 };
                 (g(icon), label, tip)
             }
+            Cmd::ChangeShortcuts => (
+                g(ph::COMMAND),
+                tr("Change Shortcuts"),
+                tr("Give a key to each command, keep sets of keys, and take them to another computer."),
+            ),
             Cmd::KeyboardShortcuts => (
                 g(ph::KEYBOARD),
                 tr("Keyboard Shortcuts"),
@@ -2532,52 +2539,12 @@ impl Cmd {
     }
 
     /// The keyboard shortcut, as text, if the command has one.
-    pub(crate) fn shortcut_text(self, ctx: &egui::Context) -> Option<String> {
-        self.keys(ctx)
-    }
-
-    /// The keyboard shortcut, as text, if the command has one.
-    pub(super) fn keys(self, ctx: &egui::Context) -> Option<String> {
-        use crate::app as a;
-        use crate::commands as c;
-        let ctrl = |k| ctx.format_shortcut(&egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, k));
-        let s = match self {
-            Cmd::New => a::NEW,
-            Cmd::FindCommand => crate::palette::FIND_COMMAND,
-            Cmd::Open => a::OPEN,
-            Cmd::Save => a::SAVE,
-            Cmd::SaveAs => a::SAVE_AS,
-            Cmd::Undo => a::UNDO,
-            Cmd::Redo => a::REDO,
-            Cmd::Export => a::EXPORT,
-            Cmd::Import => a::IMPORT,
-            Cmd::SelectAll => a::SELECT_ALL,
-            Cmd::Duplicate => c::DUPLICATE,
-            Cmd::Join => crate::join::JOIN,
-            Cmd::RotateCw => c::ROTATE_CW,
-            Cmd::RotateCcw => c::ROTATE_CCW,
-            Cmd::MirrorH => c::MIRROR_H,
-            Cmd::MirrorV => c::MIRROR_V,
-            Cmd::HideSelected => c::HIDE,
-            Cmd::ToStart => a::SEQ_START,
-            Cmd::BackOne => a::SEQ_BACK,
-            Cmd::ForwardOne => a::SEQ_FORWARD,
-            Cmd::ToEnd => a::SEQ_END,
-            Cmd::ZoomExtents => a::ZOOM_EXTENTS,
-            Cmd::TurnProduct => crate::product::TURN,
-            Cmd::Cut => return Some(ctrl(egui::Key::X)),
-            Cmd::Copy => return Some(ctrl(egui::Key::C)),
-            Cmd::Paste => return Some(ctrl(egui::Key::V)),
-            Cmd::Delete => return Some("Del".into()),
-            Cmd::SelectNext => return Some("Tab".into()),
-            Cmd::SelectPrev => return Some("Shift+Tab".into()),
-            Cmd::ZoomIn => return Some("+".into()),
-            Cmd::ZoomOut => return Some("-".into()),
+    pub(crate) fn keys(self, ctx: &egui::Context) -> Option<String> {
+        match self {
             // Only in sketch mode (ADR 0232).
-            Cmd::Sketch(c) => return crate::sketch::keys::key_of(ctx, c).map(|k| k.name().to_string()),
-            _ => return None,
-        };
-        Some(ctx.format_shortcut(&s))
+            Cmd::Sketch(c) => crate::sketch::keys::key_of(ctx, c).map(|k| k.name().to_string()),
+            _ => crate::shortcuts::text(self),
+        }
     }
 
     /// The command opens a window or a dialog of the system: its button and
@@ -2620,6 +2587,7 @@ impl Cmd {
                 | Cmd::About
                 | Cmd::CheckUpdates
                 | Cmd::FindCommand
+                | Cmd::ChangeShortcuts
                 | Cmd::Options
                 | Cmd::Borders
                 | Cmd::Offsets

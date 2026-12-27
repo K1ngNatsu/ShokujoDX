@@ -825,6 +825,12 @@ fn scenes() -> Vec<Scene> {
         st.start_sketch();
         st.toggle_sketch_keys();
     }));
+    // The Change Shortcuts window that asks about a key (ADR 0310).
+    v.push(Scene::new("shortcuts ask", View::Windows, |st, _| {
+        st.toggle_shortcuts();
+        let k = crate::shortcuts::Keys::parse("Ctrl+D").expect("a key");
+        st.push_shortcut(crate::ribbon::Cmd::Group, k, false);
+    }));
     // The pattern window of sketch mode and its preview (ADR 0231).
     for circular in [true, false] {
         let name = if circular {

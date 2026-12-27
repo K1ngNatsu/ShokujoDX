@@ -13,14 +13,14 @@ the selection; a command that cannot run now is dimmed.
 
 - **Copy** (Ctrl+C), **Cut** (Ctrl+X) and **Paste** (Ctrl+V). Options >
   Editing sets where Paste puts the copies.
-- **Duplicate** (Ctrl+D) makes a copy a little to the side. Options sets
+- **Duplicate** ([Ctrl+D](key:Duplicate)) makes a copy a little to the side. Options sets
   the distance.
 - **Paste After Selected** puts the copies just after the selected
   objects in the sew order, not at the end.
 - **Paste Special** asks where the copies go: **At the same place**,
   **Moved by a distance**, **Centered on the hoop**, **Centered on the
   stitch cursor**, or **First stitch at the stitch cursor**.
-- **Delete** (Del) deletes the selection.
+- **Delete** ([Del](key:Delete)) deletes the selection.
 
 ## Clipart
 
@@ -36,7 +36,7 @@ See [The design library and clipart](library).
 
 ## Select
 
-- **Select All** (Ctrl+A), **Next** (Tab) and **Previous** (Shift+Tab).
+- **Select All** ([Ctrl+A](key:SelectAll)), **Next** ([Tab](key:SelectNext)) and **Previous** ([Shift+Tab](key:SelectPrev)).
 - **At Stitch Cursor** selects the object that the stitch cursor is in.
 - **By Color** selects all objects of one thread. **By Type** selects all
   running lines, all satin columns or all fills, or the objects of one

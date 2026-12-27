@@ -251,7 +251,7 @@ auf der linken Brust: Legen Sie seine Stelle in der Liste **Andere
 Designs auf dem Produkt** fest. Es erscheint auf der Arbeitsfläche und
 im Bild und wird nicht gestickt. Ein Kleidungsstück hat eine
 Vorder- und eine Rückseite: **Seite** im Fenster Produkt (oder
-**Produkt drehen**, Strg+Umschalt+T) zeigt die andere Seite, und das
+**Produkt drehen**, [Strg+Umschalt+T](key:TurnProduct)) zeigt die andere Seite, und das
 Design kommt an dieselbe Stelle darauf. Jedes andere Design ist auf
 einer Seite. Mit **Beide Seiten im Bild** zeigt das gespeicherte Bild
 Vorder- und Rückseite nebeneinander. Die Farbfelder unter **Farbe**

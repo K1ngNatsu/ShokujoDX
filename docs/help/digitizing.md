@@ -54,7 +54,7 @@ tools stay on until you tap **Done** (see [Touch screens](canvas)).
 - **Smart Drawing**: drag to draw. A stroke near a straight line, a
   rectangle, a triangle, a circle or an ellipse becomes that clean shape
   (a level line or rectangle if it is near level). Other strokes stay as
-  drawn. **Ctrl+Z** takes the shape out again.
+  drawn. [Ctrl+Z](key:Undo) takes the shape out again.
 
 The property bar of a line has the run type (**Run**, **Backstitch**,
 **Stem stitch**, **Sculpture run**, **Manual**), the bean stitch

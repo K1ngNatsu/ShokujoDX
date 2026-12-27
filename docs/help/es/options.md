@@ -59,7 +59,30 @@ vuelve a poner el valor del sistema operativo.
   un control deslizante cambia su valor un paso por cada muesca.
 - **Desplazamiento con flechas** y **Desplazamiento con Mayús + flecha**:
   cuánto mueven la selección las teclas de flecha.
+- **Teclado**: **Cambiar atajos** abre la ventana de las teclas (abajo).
 - **Acercar y alejar por**: el paso de zoom de Acercar y Alejar.
+
+## Cambiar las teclas
+
+**Ayuda > Ayuda > Cambiar atajos** da una tecla a cada comando.
+
+- Escriba una parte de un nombre en el campo de búsqueda, haga clic en la
+  tecla del comando y pulse la tecla nueva. Esc no cambia nada.
+- Si otro comando tiene la tecla, el programa pregunta: **Usarla aquí** se la
+  quita al otro comando. **Usar estas teclas** solo funciona cuando cada
+  tecla tiene un solo comando.
+- La **×** quita la tecla de un comando. La flecha devuelve la tecla estándar.
+- Algunas teclas no cambian: Esc, Intro, Espacio, las flechas, las teclas del
+  cursor de puntada, F1, F6 y las teclas de Cortar, Copiar y Pegar. Ctrl y
+  Alt juntas escriben un carácter en muchos teclados (AltGr), así que no son
+  un atajo.
+- Una tecla sin Ctrl nunca actúa mientras escribe en un campo.
+- **Guardar juego** conserva las teclas con un nombre, para cambiar entre
+  juegos. **Guardar archivo** las escribe en un archivo, y **Abrir archivo**
+  muestra las teclas de un archivo, por ejemplo en otro ordenador.
+
+Las descripciones, los menús y la ayuda muestran sus teclas. El modo boceto
+tiene sus propias teclas: **Boceto > Restringir > Teclas de boceto**.
 
 ## Archivos y copia de seguridad
 

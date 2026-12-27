@@ -11,7 +11,7 @@ Reihenfolge fest, in der sie gestickt werden.
 
 ## Transformieren
 
-- **Um 90° nach links drehen**, **Um 90° nach rechts drehen** (Strg+R) und
+- **Um 90° nach links drehen**, **Um 90° nach rechts drehen** ([Strg+R](key:RotateCw)) und
   **Um 180° drehen** drehen die Auswahl.
 - **Links-rechts spiegeln** (H) und **Oben-unten spiegeln** (V) spiegeln
   sie.

@@ -19,7 +19,7 @@ Arbeitsfläche ist die Rückseite der Maschine.
   Zeiger am Rand stehen, und die Ansicht bewegt sich mit der Maus weiter.
 - Doppelklicken Sie mit dem Mausrad, um das ganze Design so groß wie
   möglich zu sehen (**Ansicht > Auf Design zoomen**).
-- Drücken Sie **Pos1**, um den Rahmen und das ganze Design zu sehen
+- Drücken Sie [Pos1](key:ZoomExtents), um den Rahmen und das ganze Design zu sehen
   (**Ansicht > Alles zeigen**).
 - **+** und **-** zoomen hinein und heraus (**Ansicht > Vergrößern**,
   **Verkleinern**). Die Optionen legen den Zoomschritt fest.
@@ -49,9 +49,9 @@ Arbeitsfläche ist die Rückseite der Maschine.
 - Ziehen Sie einen Rahmen nach **rechts**: Er wählt die Objekte aus, die
   ganz im Rahmen sind. Ziehen Sie einen Rahmen nach **links**: Er wählt
   die Objekte aus, die er berührt.
-- **Tab** und **Umschalt+Tab** wählen das nächste und das vorherige Objekt
+- [Tab](key:SelectNext) und [Umschalt+Tab](key:SelectPrev) wählen das nächste und das vorherige Objekt
   der Stickreihenfolge aus.
-- **Strg+A** wählt alle Objekte aus.
+- [Strg+A](key:SelectAll) wählt alle Objekte aus.
 - **Lasso**, **Polygonauswahl** und **Linienauswahl** (Digitalisieren >
   Auswählen) wählen mit einer Linie aus, die Sie zeichnen: die Objekte in
   einer Freihandlinie, in einem Polygon oder die Objekte, die eine Linie
@@ -79,7 +79,7 @@ Arbeitsfläche ist die Rückseite der Maschine.
   und die Höhe als Zahlen fest. **Proportionen beibehalten** behält die
   Form. **Neigen** neigt die Auswahl: ↔ bewegt die Oberkante nach rechts,
   ↕ bewegt die rechte Seite nach unten (Grad).
-- **H** und **V** spiegeln die Auswahl; **Strg+R** dreht sie um 90°. Siehe
+- [H](key:MirrorH) und [V](key:MirrorV) spiegeln die Auswahl; [Strg+R](key:RotateCw) dreht sie um 90°. Siehe
   [Anordnen und die Stickreihenfolge](arranging) für alle Arten, zu
   drehen, auszurichten und zu kopieren.
 - Klicken Sie mit der rechten Maustaste auf die Auswahl, um ein Menü mit
@@ -87,11 +87,11 @@ Arbeitsfläche ist die Rückseite der Maschine.
 
 ## Ausblenden und zeigen
 
-- **Alt+V** blendet die ausgewählten Objekte auf dem Bildschirm aus, damit
-  Sie sehen, was darunter ist. Sie werden trotzdem gestickt. Alt+V ohne
+- [Alt+V](key:HideSelected) blendet die ausgewählten Objekte auf dem Bildschirm aus, damit
+  Sie sehen, was darunter ist. Sie werden trotzdem gestickt. [Alt+V](key:HideSelected) ohne
   Auswahl zeigt wieder alle Objekte. In der Reihenfolge hat ein
   ausgeblendetes Objekt ein durchgestrichenes Auge: Klicken Sie auf das
-  Auge, oder wählen Sie das Objekt aus und drücken Sie Alt+V, um es wieder
+  Auge, oder wählen Sie das Objekt aus und drücken Sie [Alt+V](key:HideSelected), um es wieder
   zu zeigen. Solange Objekte ausgeblendet sind, hat das Objektmenü
   (Rechtsklick) **Alle zeigen**.
 - **Ansicht > Filter** zeigt nur einige Objekte: **Nur diese Farben**,

@@ -2,7 +2,7 @@
 id: options
 title: Options
 group: reference
-keywords: options, settings, preferences, appearance, dark, light, high contrast, text size, language, units, mm, inches, grid, rulers, guides, snap, nudge, arrow keys, backup, hoop margin, safety margin, paste, duplicate offset, zoom step, display colors, density limit, thread price, spool, bobbin, currency, screen calibration, reset, new version, update, check for updates, network, privacy, open tabs, one program
+keywords: keyboard shortcuts, change keys, options, settings, preferences, appearance, dark, light, high contrast, text size, language, units, mm, inches, grid, rulers, guides, snap, nudge, arrow keys, backup, hoop margin, safety margin, paste, duplicate offset, zoom step, display colors, density limit, thread price, spool, bobbin, currency, screen calibration, reset, new version, update, check for updates, network, privacy, open tabs, one program
 ---
 # Options
 
@@ -55,7 +55,30 @@ shows the real size. **Reset** sets the value of the operating system again.
   by one step for each notch.
 - **Arrow key nudge** and **Shift + arrow nudge**: how far the arrow keys
   move the selection.
+- **Keyboard**: **Change Shortcuts** opens the window of the keys (below).
 - **Zoom in and out by**: the zoom step of Zoom in and Zoom out.
+
+## Change the keys
+
+**Help > Help > Change Shortcuts** gives a key to each command.
+
+- Type a part of a name in the search field, click the key of the command,
+  then push the new key. Esc changes nothing.
+- If another command has the key, the program asks: **Use It Here** takes it
+  from the other command. **Use These Keys** works only when each key has
+  one command.
+- The **×** takes the key off a command. The arrow gives the standard key
+  back.
+- Some keys do not change: Esc, Enter, Space, the arrow keys, the keys of the
+  stitch cursor, F1, F6, and the keys of Cut, Copy and Paste. Ctrl and Alt
+  together type a character on many keyboards, so they are not a shortcut.
+- A key with no Ctrl never works while you type in a field.
+- **Save Set** keeps the keys with a name, so you can change between sets.
+  **Save File** writes them to a file, and **Open File** shows the keys of a
+  file, for example on another computer.
+
+The tooltips, the menus and the help show your keys. Sketch mode has its own
+keys: **Sketch > Constrain > Sketch Keys**.
 
 ## Files and backup
 

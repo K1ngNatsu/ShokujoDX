@@ -80,7 +80,7 @@ Die Statuszeile unter der Arbeitsfläche zeigt:
 
 ## Das Design speichern und die Maschinendatei schreiben
 
-1. Klicken Sie auf **Speichern** (oder drücken Sie **Strg+S**), und geben
+1. Klicken Sie auf **Speichern** (oder drücken Sie [Strg+S](key:Save)), und geben
    Sie dem Design einen Namen. Das Programm speichert das Design als
    `.embproj`-Datei. Behalten Sie diese Datei: Sie hat die Formen und die
    Einstellungen, so können Sie das Design später ändern.

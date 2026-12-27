@@ -873,6 +873,9 @@ pub struct Settings {
     /// (`sketch::keys::KEYED`). `None`: the defaults (ADR 0232).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sketch_keys: Option<std::collections::BTreeMap<String, String>>,
+    /// The keys that the user gave to the commands (ADR 0310).
+    #[serde(skip_serializing_if = "crate::shortcuts::ShortcutSettings::is_standard")]
+    pub shortcuts: crate::shortcuts::ShortcutSettings,
 }
 
 /// The limits of Recognize Objects are the standard ones (they are not in
@@ -956,6 +959,7 @@ impl Default for Settings {
             lessons: Default::default(),
             lesson_states: Default::default(),
             sketch_keys: None,
+            shortcuts: Default::default(),
         }
     }
 }
@@ -2101,6 +2105,13 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                     ui.label(tr("Shift + arrow nudge"));
                     length_value(ui, &mut s.nudge_large_mm, s.units, 0.1, 100.0);
                     ui.end_row();
+                    ui.label(tr("Keyboard"));
+                    let cmd = crate::ribbon::Cmd::ChangeShortcuts;
+                    if ui.button(cmd.button_text()).on_hover_text(cmd.meta().2).clicked() {
+                        st.shortcuts_window.draft = None;
+                        st.toggle_shortcuts();
+                    }
+                    ui.end_row();
                         });
                     side_by_side(ui, |ui| {
                         ui.label(tr("Zoom in and out by"));
@@ -2180,8 +2191,11 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
             ui.horizontal_wrapped(|ui| {
                 if ui.button(tr("Reset to defaults")).clicked() {
                     let defaults = s.defaults.clone();
+                    // The sets of keys are work of the user.
+                    let sets = std::mem::take(&mut s.shortcuts.sets);
                     s = Settings::default();
                     s.defaults = defaults;
+                    s.shortcuts.sets = sets;
                 }
                 ui.weak(tr("Changes apply at once and are saved for the next start."));
             });

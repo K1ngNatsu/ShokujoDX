@@ -668,6 +668,7 @@ impl AppState {
             Cmd::SendByEmail => self.send_by_email(),
             Cmd::HelpContents => self.open_help("getting-started", None),
             Cmd::HelpTopic(id) => self.open_help(id, None),
+            Cmd::ChangeShortcuts => self.toggle_shortcuts(),
             Cmd::KeyboardShortcuts => self.open_help(crate::help::KEYBOARD_ID, None),
             Cmd::StartPage => self.show_start_page(),
             Cmd::Close => self.request(Pending::CloseTab),

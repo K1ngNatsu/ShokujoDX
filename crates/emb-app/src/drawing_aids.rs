@@ -181,7 +181,10 @@ impl AppState {
         };
         self.add_drawn(ObjectKind::Running { path, params });
         if let Some(name) = name {
-            self.message = crate::i18n::fill("Smart Drawing made {}. Ctrl+Z takes it out.", &[&name]);
+            self.message = crate::i18n::fill(
+                "Smart Drawing made {}. {} takes it out.",
+                &[&name, &crate::shortcuts::said(crate::ribbon::Cmd::Undo)],
+            );
         }
     }
 

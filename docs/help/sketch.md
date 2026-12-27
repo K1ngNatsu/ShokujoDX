@@ -58,7 +58,7 @@ Each change is one undo step; a drag is one step.
   fits, trim, split or extend at the click, fillet or chamfer a corner,
   construction, offset, mirror, patterns, delete its constraints, or
   delete it.
-- **Undo** (Ctrl+Z) and **Redo** work as in the rest of the program.
+- **Undo** ([Ctrl+Z](key:Undo)) and **Redo** work as in the rest of the program.
 
 ## Draw
 

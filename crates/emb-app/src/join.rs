@@ -16,7 +16,6 @@
 //!
 //! Appliqué and lettering are not joined. Each join is one undo step.
 
-use eframe::egui::{Key, KeyboardShortcut, Modifiers};
 use emb_geom::nodes::{NodePath, SubNodes};
 use emb_geom::region::{self, Region};
 use emb_geom::{Path, Point};
@@ -24,8 +23,6 @@ use emb_model::{DesignObject, ObjectId, ObjectKind, SatinGeometry, ThreadId};
 
 use crate::app::AppState;
 use crate::i18n::tr;
-
-pub const JOIN: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::J);
 
 /// Ends nearer than this touch, in mm.
 const TOUCH_MM: f64 = 0.05;

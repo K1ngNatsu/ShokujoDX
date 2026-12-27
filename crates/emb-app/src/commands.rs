@@ -4,23 +4,16 @@
 //! Sequence panel right-click menu all call these functions, so each
 //! command behaves the same everywhere.
 
-use eframe::egui::{self, Key, KeyboardShortcut, Modifiers};
+use eframe::egui;
 use emb_geom::{BBox, Point, Transform};
 use emb_model::edit::{rotate_about, scale_about};
 use emb_model::{Design, DesignObject, HoopSelection, ObjectId, Rotation, Step, Thread};
 use serde::{Deserialize, Serialize};
 
-use crate::app::{AppState, REDO, SEQ_BACK, SEQ_END, SEQ_FORWARD, SEQ_START, UNDO, ZOOM_EXTENTS};
+use crate::app::AppState;
 use crate::canvas::color32;
 use crate::i18n::tr;
-
-pub const DUPLICATE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::D);
-pub const ROTATE_CW: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::R);
-pub const ROTATE_CCW: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::R);
-pub const MIRROR_H: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::H);
-pub const MIRROR_V: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::V);
-/// Hide the selected objects on screen; with nothing selected, show all.
-pub const HIDE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::ALT, Key::V);
+use crate::ribbon::Cmd;
 
 /// Arrow-key nudge distance, in mm. Shift gives the large step.
 /// Nudge step in the tests (the app uses the settings).
@@ -238,8 +231,12 @@ impl AppState {
         self.view_filter.hidden.extend(self.selection.ids().iter().copied());
         self.selection.clear();
         self.message = crate::i18n::fill(
-            "{} object{} hidden on screen (they still sew). Alt+V with nothing selected, or View > Filter > Show All, shows all.",
-            &[&n, &(if n == 1 { "" } else { "s" })],
+            "{} object{} hidden on screen (they still sew). {} with nothing selected, or View > Filter > Show All, shows all.",
+            &[
+                &n,
+                &(if n == 1 { "" } else { "s" }),
+                &crate::shortcuts::said(Cmd::HideSelected),
+            ],
         );
     }
 
@@ -320,6 +317,11 @@ impl AppState {
     }
 }
 
+/// The key of a command for a menu item (empty: it has none).
+fn key(cmd: Cmd) -> String {
+    crate::shortcuts::text(cmd).unwrap_or_default()
+}
+
 fn item(ui: &mut egui::Ui, enabled: bool, label: impl Into<String>, shortcut: &str) -> bool {
     let clicked = ui
         .add_enabled(enabled, egui::Button::new(label.into()).shortcut_text(shortcut))
@@ -331,8 +333,7 @@ fn item(ui: &mut egui::Ui, enabled: bool, label: impl Into<String>, shortcut: &s
 }
 
 fn undo_redo_items(ui: &mut egui::Ui, st: &mut AppState) {
-    let fmt = |s: &KeyboardShortcut| ui.ctx().format_shortcut(s);
-    let (undo_key, redo_key) = (fmt(&UNDO), fmt(&REDO));
+    let (undo_key, redo_key) = (key(Cmd::Undo), key(Cmd::Redo));
     let undo = st
         .doc
         .undo_label()
@@ -367,7 +368,6 @@ fn undo_redo_items(ui: &mut egui::Ui, st: &mut AppState) {
 /// Right-click menu for selected objects (canvas and Sequence panel).
 pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
     let ctx = ui.ctx().clone();
-    let fmt = |s: &KeyboardShortcut| ctx.format_shortcut(s);
     let n = st.selection.len();
     ui.label(
         egui::RichText::new(if n == 1 {
@@ -380,7 +380,7 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
     // Objects hidden on screen (Alt+V, View > Filter): show them all again.
     if st.view_filter.is_active() {
         let cmd = crate::ribbon::Cmd::ShowAll;
-        if item(ui, true, cmd.meta().1, "") {
+        if item(ui, true, cmd.meta().1, &key(cmd)) {
             st.run(cmd, &ctx);
         }
         ui.separator();
@@ -438,22 +438,22 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
         ui.menu_button(tr("Convert"), |ui| {
             for to in emb_model::ConvertTo::ALL {
                 let cmd = crate::ribbon::Cmd::Convert(to);
-                if item(ui, st.can(cmd, &s), cmd.meta().1, "") {
+                if item(ui, st.can(cmd, &s), cmd.meta().1, &key(cmd)) {
                     st.convert_vectors(to);
                 }
             }
-            if item(ui, s.n > s.vectors, tr("Embroidery to Vector"), "") {
+            if item(ui, s.n > s.vectors, tr("Embroidery to Vector"), &key(Cmd::ToVector)) {
                 st.convert_to_vectors();
             }
             let cmd = crate::ribbon::Cmd::ToCenterLine;
-            if item(ui, st.can(cmd, &s), cmd.meta().1, "") {
+            if item(ui, st.can(cmd, &s), cmd.meta().1, &key(cmd)) {
                 st.convert_to_center_lines();
             }
-            if item(ui, s.vectors > 0, tr("Vector to Sketch"), "") {
+            if item(ui, s.vectors > 0, tr("Vector to Sketch"), &key(Cmd::VectorToSketch)) {
                 st.vectors_to_sketch();
             }
             let cmd = crate::ribbon::Cmd::LetteringFromShapes;
-            if item(ui, st.can(cmd, &s), cmd.meta().1, "") {
+            if item(ui, st.can(cmd, &s), cmd.meta().1, &key(cmd)) {
                 st.start_lettering_from_shapes();
             }
         });
@@ -461,7 +461,7 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
             ui.menu_button(tr("Shaping"), |ui| {
                 for op in emb_model::ShapeOp::ALL {
                     let cmd = crate::ribbon::Cmd::Shape(op);
-                    if item(ui, st.can(cmd, &s), cmd.meta().1, "") {
+                    if item(ui, st.can(cmd, &s), cmd.meta().1, &key(cmd)) {
                         st.shape_selection(op);
                     }
                 }
@@ -472,38 +472,47 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
     undo_redo_items(ui, st);
     ui.separator();
 
-    let cmd = |k: Key| fmt(&KeyboardShortcut::new(Modifiers::COMMAND, k));
-    if item(ui, true, tr("Cut"), &cmd(Key::X)) {
+    if item(ui, true, tr("Cut"), &key(Cmd::Cut)) {
         st.cut_selection(&ctx);
     }
-    if item(ui, true, tr("Copy"), &cmd(Key::C)) {
+    if item(ui, true, tr("Copy"), &key(Cmd::Copy)) {
         st.copy_selection(&ctx);
     }
-    if item(ui, st.clipboard.is_some(), tr("Paste"), &cmd(Key::V)) {
+    if item(ui, st.clipboard.is_some(), tr("Paste"), &key(Cmd::Paste)) {
         st.paste(None);
     }
-    if item(ui, st.clipboard.is_some(), tr("Paste After Selected"), "") {
+    if item(
+        ui,
+        st.clipboard.is_some(),
+        tr("Paste After Selected"),
+        &key(Cmd::PasteAfter),
+    ) {
         st.paste_after_selected();
     }
-    if item(ui, st.clipboard.is_some(), tr("Paste Special…"), "") {
+    if item(
+        ui,
+        st.clipboard.is_some(),
+        tr("Paste Special…"),
+        &key(Cmd::PasteSpecial),
+    ) {
         st.open_paste_special();
     }
-    if item(ui, true, tr("Duplicate"), &fmt(&DUPLICATE)) {
+    if item(ui, true, tr("Duplicate"), &key(Cmd::Duplicate)) {
         st.duplicate_selection();
     }
-    if item(ui, true, tr("Delete"), "Del") {
+    if item(ui, true, tr("Delete"), &key(Cmd::Delete)) {
         st.delete_selected();
     }
     ui.separator();
 
     ui.menu_button(tr("Rotate and Mirror"), |ui| {
-        if item(ui, true, tr("Rotate 90° Clockwise"), &fmt(&ROTATE_CW)) {
+        if item(ui, true, tr("Rotate 90° Clockwise"), &key(Cmd::RotateCw)) {
             st.rotate_selection(90.0);
         }
-        if item(ui, true, tr("Rotate 90° Counterclockwise"), &fmt(&ROTATE_CCW)) {
+        if item(ui, true, tr("Rotate 90° Counterclockwise"), &key(Cmd::RotateCcw)) {
             st.rotate_selection(-90.0);
         }
-        if item(ui, true, tr("Rotate 180°"), "") {
+        if item(ui, true, tr("Rotate 180°"), &key(Cmd::Rotate180)) {
             st.rotate_selection(180.0);
         }
         if item(ui, true, tr("Rotate 15° Clockwise"), "") {
@@ -513,34 +522,34 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
             st.rotate_selection(-15.0);
         }
         ui.separator();
-        if item(ui, true, tr("Mirror Left-Right"), &fmt(&MIRROR_H)) {
+        if item(ui, true, tr("Mirror Left-Right"), &key(Cmd::MirrorH)) {
             st.mirror_selection(true);
         }
-        if item(ui, true, tr("Mirror Up-Down"), &fmt(&MIRROR_V)) {
+        if item(ui, true, tr("Mirror Up-Down"), &key(Cmd::MirrorV)) {
             st.mirror_selection(false);
         }
     });
-    if item(ui, true, tr("Center in Hoop"), "") {
+    if item(ui, true, tr("Center in Hoop"), &key(Cmd::CenterInHoop)) {
         st.center_in_hoop();
     }
     crate::menus::edit_items(ui, st);
     ui.menu_button(tr("Sew Order"), |ui| {
-        let ops: [(&str, KeyboardShortcut, Step); 2] = [
-            (tr("Move Back One"), SEQ_BACK, Step::Backward),
-            (tr("Move Forward One"), SEQ_FORWARD, Step::Forward),
+        let ops: [(&str, Cmd, Step); 2] = [
+            (tr("Move Back One"), Cmd::BackOne, Step::Backward),
+            (tr("Move Forward One"), Cmd::ForwardOne, Step::Forward),
         ];
-        if item(ui, true, tr("Move to Start"), &fmt(&SEQ_START)) {
+        if item(ui, true, tr("Move to Start"), &key(Cmd::ToStart)) {
             st.sequence_selected(tr("Move to Start"), |d, ids| d.move_objects_to_start(ids));
         }
-        for (label, key, step) in ops {
-            if item(ui, true, label, &fmt(&key)) {
+        for (label, cmd, step) in ops {
+            if item(ui, true, label, &key(cmd)) {
                 st.sequence_selected(label, |d, ids| d.step_objects(ids, step));
             }
         }
-        if item(ui, true, tr("Move to End"), &fmt(&SEQ_END)) {
+        if item(ui, true, tr("Move to End"), &key(Cmd::ToEnd)) {
             st.sequence_selected(tr("Move to End"), |d, ids| d.move_objects_to_end(ids));
         }
-        if item(ui, n > 1, tr("Sequence by Click Order"), "") {
+        if item(ui, n > 1, tr("Sequence by Click Order"), &key(Cmd::ClickOrder)) {
             let ids = st.selection.ids().to_vec();
             st.resequence(tr("Sequence by Click Order"), |d| d.sequence_in_order(&ids));
         }
@@ -559,10 +568,10 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
         }
     });
     ui.separator();
-    if item(ui, true, tr("Zoom to Selection"), "") {
+    if item(ui, true, tr("Zoom to Selection"), &key(Cmd::ZoomSelection)) {
         st.zoom_to_selection();
     }
-    zoom_items(ui, st, &fmt(&ZOOM_EXTENTS));
+    zoom_items(ui, st, &key(Cmd::ZoomExtents));
     if item(ui, true, tr("Properties…"), "") {
         st.focus_properties = true;
     }
@@ -574,33 +583,31 @@ pub fn canvas_menu(ui: &mut egui::Ui, st: &mut AppState) {
         object_menu(ui, st);
         return;
     }
-    let ctx = ui.ctx().clone();
-    let fmt = |s: &KeyboardShortcut| ctx.format_shortcut(s);
     undo_redo_items(ui, st);
     ui.separator();
+    if item(ui, st.clipboard.is_some(), tr("Paste"), &key(Cmd::Paste)) {
+        st.paste(None);
+    }
     if item(
         ui,
         st.clipboard.is_some(),
-        tr("Paste"),
-        &fmt(&KeyboardShortcut::new(Modifiers::COMMAND, Key::V)),
+        tr("Paste Special…"),
+        &key(Cmd::PasteSpecial),
     ) {
-        st.paste(None);
-    }
-    if item(ui, st.clipboard.is_some(), tr("Paste Special…"), "") {
         st.open_paste_special();
     }
     let has_objects = !st.doc.design().objects().is_empty();
-    if item(
-        ui,
-        has_objects,
-        tr("Select All"),
-        &fmt(&KeyboardShortcut::new(Modifiers::COMMAND, Key::A)),
-    ) {
+    if item(ui, has_objects, tr("Select All"), &key(Cmd::SelectAll)) {
         st.select_all();
     }
     ui.separator();
     let in_hoop = matches!(st.doc.design().hoop.selection, HoopSelection::Preset { .. });
-    if item(ui, has_objects && in_hoop, tr("Center Design in Hoop"), "") {
+    if item(
+        ui,
+        has_objects && in_hoop,
+        tr("Center Design in Hoop"),
+        &key(Cmd::CenterInHoop),
+    ) {
         st.center_in_hoop();
     }
     if item(ui, true, tr("Rotate Design 90° in Hoop"), "") {
@@ -609,8 +616,8 @@ pub fn canvas_menu(ui: &mut egui::Ui, st: &mut AppState) {
         });
     }
     ui.separator();
-    zoom_items(ui, st, &fmt(&ZOOM_EXTENTS));
-    if item(ui, true, tr("Zoom 100 %"), "") {
+    zoom_items(ui, st, &key(Cmd::ZoomExtents));
+    if item(ui, true, tr("Zoom 100 %"), &key(Cmd::Zoom100)) {
         st.view.zoom = 1.0;
     }
 }

@@ -104,7 +104,7 @@ to hide the ribbon and get more space; click a tab to show it again.
 
 ## Find a command
 
-- **Ctrl+K**, or the search field at the right end of the tabs, opens **Find
+- [Ctrl+K](key:FindCommand), or the search field at the right end of the tabs, opens **Find
   a Tool or a Setting**: type what you want to do, in your own words (for
   example "bigger" or "outline"), select a line with the arrow keys and push
   **Enter**. It finds the commands, the machines, the hoops and the
@@ -158,9 +158,9 @@ templates](fabrics-and-styles).
 
 ## Save and undo
 
-- **Ctrl+S** saves the design as a project file (`.embproj`). A project
+- [Ctrl+S](key:Save) saves the design as a project file (`.embproj`). A project
   keeps all objects and settings, so you can change them later.
-- **Ctrl+Z** undoes the last change. **Ctrl+Y** does it again. The
+- [Ctrl+Z](key:Undo) undoes the last change. [Ctrl+Y](key:Redo) does it again. The
   tooltips of Undo and Redo tell what they change.
 - The program saves a backup of each changed design every 2 minutes. If
   the program stops, it offers the backups at the next start.

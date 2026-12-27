@@ -410,6 +410,7 @@ pub(crate) mod tests {
         out.extend(emb_model::ThreadKind::ALL.iter().map(|k| k.name()));
         out.extend(emb_letter::swatch::SwatchSetting::ALL.iter().map(|s| s.name()));
         out.push(crate::keyboard::BUILT_IN);
+        out.extend(crate::shortcuts::KEY_NAMES.map(|(key, _)| key));
         // The kinds and the parameters of the families, and the shapes of
         // the borders (P17 Milestone 8, ADR 0118).
         out.extend(emb_model::family::Kind::ALL.iter().map(|k| k.name()));

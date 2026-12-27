@@ -11,7 +11,7 @@ they sew.
 
 ## Transform
 
-- **Rotate 90° Left**, **Rotate 90° Right** (Ctrl+R) and **Rotate 180°**
+- **Rotate 90° Left**, **Rotate 90° Right** ([Ctrl+R](key:RotateCw)) and **Rotate 180°**
   turn the selection.
 - **Mirror Left-Right** (H) and **Mirror Up-Down** (V) mirror it.
 - **Center in Hoop** moves the selection to the hoop center.
