@@ -33,6 +33,7 @@ pub mod editing;
 pub mod envelope;
 pub mod fabric;
 pub mod family;
+pub mod file_settings;
 pub mod function;
 pub mod history;
 pub mod hoop;
@@ -93,6 +94,7 @@ pub use design::{
 };
 pub use envelope::{Envelope, EnvelopeShape};
 pub use fabric::{Fabric, FabricCatalog, FabricChange, UnderlayWeight, Weave};
+pub use file_settings::{FilePart, FileSettings};
 pub use function::{FunctionKind, StitchFunction, StitchPlace};
 pub use history::{Document, MergeKey};
 pub use hoop::{HoopCatalog, HoopPosition, HoopPreset, HoopShape};

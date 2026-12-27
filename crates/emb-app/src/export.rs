@@ -117,10 +117,16 @@ pub struct Report {
 }
 
 /// What files of the formats `exts` do not have of the design `d`: its
-/// functions at stitches (ADR 0282).
-pub fn format_notes<S: AsRef<str>>(d: &emb_model::Design, exts: impl IntoIterator<Item = S>) -> Vec<String> {
+/// functions at stitches (ADR 0282), and the file settings of its machine
+/// (ADR 0333).
+pub fn format_notes<S: AsRef<str>>(
+    d: &emb_model::Design,
+    machines: &emb_model::MachineCatalog,
+    exts: impl IntoIterator<Item = S>,
+) -> Vec<String> {
+    let machine = d.machine.as_deref().and_then(|m| machines.get(m));
     exts.into_iter()
-        .flat_map(|e| emb_formats::design_notes(e.as_ref(), d))
+        .flat_map(|e| emb_formats::file_notes(e.as_ref(), d, machine))
         .collect()
 }
 
@@ -375,12 +381,15 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
         dlg.part = Part::All;
     }
     let (mut report, notes) = match dlg.part {
-        Part::All => (st.export_report(), format_notes(st.doc.design(), [dlg.format.ext()])),
+        Part::All => (
+            st.export_report(),
+            format_notes(st.doc.design(), &st.machines, [dlg.format.ext()]),
+        ),
         part => {
             let made = st.design_part(part);
             (
                 st.report_of(&made.0, &made.1),
-                format_notes(&made.0, [dlg.format.ext()]),
+                format_notes(&made.0, &st.machines, [dlg.format.ext()]),
             )
         }
     };

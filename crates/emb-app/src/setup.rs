@@ -7,7 +7,7 @@ use crate::workspace::Length;
 use std::collections::BTreeMap;
 
 use eframe::egui::{self, Color32, Sense, Stroke, Vec2};
-use emb_model::{MachineProfile, SewTimes};
+use emb_model::{FilePart, FileSettings, MachineProfile, SewTimes};
 use serde::{Deserialize, Serialize};
 
 use crate::i18n::tr;
@@ -86,6 +86,133 @@ pub fn bobbin_share_ui(ui: &mut egui::Ui, shares: &mut BTreeMap<String, f64>, id
     });
 }
 
+/// The part Machine Files of the Machine Settings window (ADR 0333): what a
+/// file of the machine `m` has at its start and its end, its trims and its
+/// codes. A setting that its files cannot hold does not show.
+fn files_part(ui: &mut egui::Ui, m: &MachineProfile, f: &mut FileSettings) {
+    let holds = |p: FilePart| p.in_format(&m.default_format);
+    // The codes of the writer: for each format that the machine reads.
+    let any = |p: FilePart| m.formats.iter().any(|e| p.in_format(e));
+    let name = m.default_format.to_uppercase();
+    ui.weak(crate::i18n::fill(
+        "For the {} files of this machine. The stitches on the canvas, the time and the sheets follow.",
+        &[&name],
+    ));
+    let count = |ui: &mut egui::Ui, label: &str, tip: &str, n: &mut u8| {
+        ui.label(label).on_hover_text(tip);
+        ui.add(
+            crate::workspace::drag(n)
+                .range(0..=emb_model::file_settings::MAX_EMPTY)
+                .clamp_existing_to_range(false),
+        )
+        .on_hover_text(tip);
+        ui.end_row();
+    };
+    let grid = |id: &str| egui::Grid::new(id).num_columns(2).spacing([12.0, 6.0]);
+    let jump_tip = tr("Jumps with no move. Some machines use them as a command: see the manual of the machine.");
+    ui.add_space(4.0);
+    ui.label(egui::RichText::new(tr("At the start")).strong());
+    if holds(FilePart::Stops) {
+        ui.checkbox(&mut f.start_stop, tr("Stop before the first stitch"))
+            .on_hover_text(tr(
+                "The machine goes to the first stitch and stops, so that you can check the place.",
+            ));
+    }
+    grid("file_start").show(ui, |ui| {
+        if holds(FilePart::Jumps) {
+            count(ui, tr("Empty jumps"), jump_tip, &mut f.start_jumps);
+        }
+        count(
+            ui,
+            tr("Empty stitches"),
+            tr("More needle points in the hole of the first stitch, so that the machine catches the thread."),
+            &mut f.start_stitches,
+        );
+    });
+    if holds(FilePart::Stops) || holds(FilePart::Jumps) || any(FilePart::EndMark) {
+        ui.add_space(4.0);
+        ui.label(egui::RichText::new(tr("At the end")).strong());
+    }
+    if holds(FilePart::Jumps) {
+        grid("file_end").show(ui, |ui| count(ui, tr("Empty jumps"), jump_tip, &mut f.end_jumps));
+    }
+    if holds(FilePart::Stops) {
+        ui.checkbox(&mut f.end_stop, tr("Stop before the end code"))
+            .on_hover_text(tr(
+                "Some machines need a stop there, else they start the design again at once.",
+            ));
+    }
+    if any(FilePart::EndMark) {
+        ui.checkbox(&mut f.end_mark, tr("DST: the byte 1A after the end code"))
+            .on_hover_text(tr(
+                "Many DST files have this byte. Try it if your machine does not find the end of a file.",
+            ));
+    }
+    ui.add_space(4.0);
+    ui.label(egui::RichText::new(tr("In the design")).strong());
+    if holds(FilePart::NoTrims) {
+        ui.checkbox(&mut f.no_trims, tr("No trims")).on_hover_text(tr(
+            "For a machine with no trimmer: the file has no code to cut the thread, and you cut the threads by hand. Cut lines keep their trims. In a DST or TAP file, a long jump can still be a trim for the machine: see the number of jumps for a trim.",
+        ));
+        if f.no_trims {
+            ui.indent("end_trim", |ui| {
+                ui.checkbox(&mut f.end_trim, tr("But a trim at the end"));
+            });
+        }
+    }
+    if any(FilePart::ColorStop) {
+        ui.checkbox(&mut f.color_stop, tr("Stop at a color change (TBF, U01)"))
+            .on_hover_text(tr(
+                "The file has a stop in place of the code that changes the needle, and you change the thread. The program then gives the colors no needles.",
+            ));
+    }
+    if any(FilePart::Speeds) {
+        ui.checkbox(&mut f.no_speeds, tr("No codes for slow and fast (U01)"))
+            .on_hover_text(tr(
+                "For a machine that does not know these codes. Sew slowly then does nothing.",
+            ));
+    }
+    ui.horizontal(|ui| {
+        let tip = tr(
+            "The program leaves out shorter stitches: they can break the thread. Lock stitches are not shorter than this too.",
+        );
+        ui.label(tr("Shortest stitch")).on_hover_text(tip);
+        let mut mm = m.shortest_stitch_mm();
+        let r = ui.add(
+            crate::workspace::drag(&mut mm)
+                .range(emb_model::file_settings::SHORTEST_RANGE)
+                .clamp_existing_to_range(false)
+                .speed(0.01)
+                .max_decimals(2)
+                .length(),
+        );
+        if r.on_hover_text(tip).changed() {
+            f.shortest_mm = Some(mm).filter(|v| *v != m.min_stitch_length_mm);
+        }
+    });
+    let not: Vec<&str> = [
+        (FilePart::Stops, tr("stops at the start and the end")),
+        (FilePart::Jumps, tr("empty jumps")),
+        (
+            FilePart::NoTrims,
+            tr("a design with no trims (the machine trims at the jumps)"),
+        ),
+    ]
+    .into_iter()
+    .filter(|(p, _)| !holds(*p))
+    .map(|(_, text)| text)
+    .collect();
+    if !not.is_empty() {
+        ui.weak(crate::i18n::fill(
+            "A {} file cannot hold: {}.",
+            &[&name, &not.join(", ")],
+        ));
+    }
+    if !f.is_standard() && ui.button(tr("Reset the machine files")).clicked() {
+        *f = FileSettings::default();
+    }
+}
+
 /// The Machine settings window: the sew times of the machine of the design,
 /// and the trims of its DST and TAP files.
 pub fn sew_time_window(ctx: &egui::Context, st: &mut AppState) {
@@ -101,6 +228,8 @@ pub fn sew_time_window(ctx: &egui::Context, st: &mut AppState) {
         .and_then(|m| st.machines.get(m))
         .cloned();
     let mut s = st.settings.clone();
+    let mut file = machine.as_ref().map(|m| (m.id.clone(), m.file.clone()));
+    let unfold = st.unfold_machine_files.take();
     crate::dock::docked(
         crate::kit::Window::new(tr("Machine Settings")).id(egui::Id::new("Machine Settings")),
         ctx,
@@ -260,8 +389,22 @@ pub fn sew_time_window(ctx: &egui::Context, st: &mut AppState) {
         if s.trims.contains_key(&m.id) && ui.button(tr("Reset the trims to the machine defaults")).clicked() {
             s.trims.remove(&m.id);
         }
+        ui.separator();
+        let width = ui.available_width();
+        egui::CollapsingHeader::new(egui::RichText::new(tr("Machine Files")).strong())
+            .id_salt("machine files")
+            .open(unfold)
+            .show(ui, |ui| {
+                ui.set_max_width(width);
+                if let Some((_, f)) = &mut file {
+                    files_part(ui, &m, f);
+                }
+            });
     });
     st.set_settings(s);
+    if let Some((id, f)) = file {
+        st.set_machine_file(&id, f);
+    }
     if !open {
         st.show_sew_times = false;
     }
@@ -387,6 +530,120 @@ mod tests {
         assert!(h.st.design_info().minutes.unwrap() > before);
     }
 
+    fn no_trims() -> FileSettings {
+        FileSettings {
+            no_trims: true,
+            end_stop: true,
+            ..Default::default()
+        }
+    }
+
+    /// The settings of the machine files are in the plan of the canvas, the
+    /// info, the time, the sheets and each file (ADR 0333).
+    #[test]
+    fn the_machine_files_are_right_in_each_output() {
+        let mut h = Harness::new();
+        h.st.doc
+            .edit("Machine", |d| d.machine = Some("tajima_tmex_c1201".into()));
+        let before = h.st.design_info();
+        assert!(before.trims > 0);
+        let old = h.st.design_send_files().unwrap()[0].bytes.clone();
+        h.st.set_machine_file("tajima_tmex_c1201", no_trims());
+        let info = h.st.design_info();
+        assert_eq!((info.trims, info.stops), (0, before.stops + 1));
+        assert!(h.st.export_report().trims == 0);
+        let t = h.st.sew_times_of(Some("tajima_tmex_c1201")).unwrap();
+        let less = (before.trims as f64 * t.trim_s - t.stop_s) / 60.0;
+        assert!((before.minutes.unwrap() - info.minutes.unwrap() - less).abs() < 1e-6);
+        let plan = h.st.plan_view().plan.clone();
+        let sheet = crate::output::sheet_data(h.st.doc.design(), &plan.stitches, h.st.catalogs(), Vec::new());
+        assert_eq!((sheet.trims, sheet.minutes), (0, info.minutes));
+        // Send, email, Export and Output Design write the same file.
+        let new = h.st.design_send_files().unwrap()[0].bytes.clone();
+        assert_ne!(new, old);
+        let records = |b: &[u8]| b[512..].to_vec();
+        let mail = h.st.email_files().unwrap();
+        let dst = mail.iter().find(|(n, _)| n.ends_with(".dst")).unwrap();
+        assert_eq!(records(&dst.1), records(&new));
+        let made = crate::output::make_files(
+            h.st.doc.design(),
+            &plan,
+            h.st.catalogs(),
+            &Default::default(),
+            std::path::Path::new("x"),
+            "x",
+            crate::output::Project::Leave,
+        )
+        .unwrap();
+        let file = made.iter().find(|(p, _)| p.extension().is_some_and(|e| e == "dst"));
+        assert_eq!(records(file.unwrap().1.as_ref().unwrap()), records(&new));
+        let folder = std::env::temp_dir().join(format!("emb-machine-files-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let p = folder.join("x.dst");
+        h.st.export_to(&p, crate::export::Format::Dst).unwrap();
+        assert_eq!(records(&std::fs::read(p).unwrap()), records(&new));
+        std::fs::remove_dir_all(folder).ok();
+        // A PES file of this machine has a note.
+        let d = h.st.doc.design();
+        assert_eq!(crate::export::format_notes(d, &h.st.machines, ["pes"]).len(), 2);
+        assert!(crate::export::format_notes(d, &h.st.machines, ["dst"]).is_empty());
+        // The standard settings give the file of before.
+        h.st.set_machine_file("tajima_tmex_c1201", FileSettings::default());
+        assert!(h.st.settings.machine_files.is_empty());
+        assert_eq!(h.st.design_send_files().unwrap()[0].bytes[512..], old[512..]);
+    }
+
+    /// The plan of each open design follows, also after an undo to a state
+    /// from before the change, and the design is not changed by it.
+    #[test]
+    fn a_change_of_the_machine_files_makes_all_plans_again() {
+        let mut h = Harness::new();
+        let id = "tajima_tmex_c1201";
+        h.st.doc.edit("Machine", |d| d.machine = Some(id.into()));
+        h.st.doc.mark_saved();
+        let trims = |st: &mut AppState| st.plan_view().plan.stitches.trim_count();
+        let n = trims(&mut h.st);
+        h.st.doc.edit("Name", |d| d.name = "x".into());
+        assert_eq!(trims(&mut h.st), n);
+        h.st.set_machine_file(id, no_trims());
+        assert_eq!(trims(&mut h.st), 0);
+        h.st.doc.undo();
+        assert_eq!(trims(&mut h.st), 0);
+        assert!(!h.st.doc.is_modified());
+        // The settings come back from the file of the settings.
+        let text = serde_json::to_string(&h.st.settings).unwrap();
+        let back: Settings = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.machine_files[id], no_trims());
+        assert!(
+            !serde_json::to_string(&Settings::default())
+                .unwrap()
+                .contains("machine_files")
+        );
+    }
+
+    /// The settings of a machine of the user are in its profile and in the
+    /// file that Export writes.
+    #[test]
+    fn a_machine_of_the_user_keeps_its_file_settings() {
+        let mut h = Harness::new();
+        let lib = h.st.machines.get("generic").unwrap().clone();
+        let mine = crate::machine_list::copy_for_user(&lib);
+        let id = h.st.save_user_machine(mine, None).unwrap();
+        h.st.set_machine_file(&id, no_trims());
+        assert!(h.st.settings.machine_files.is_empty() && h.st.user_machines_changed);
+        assert_eq!(h.st.machines.get(&id).unwrap().file, no_trims());
+        h.st.use_machine_files();
+        assert_eq!(h.st.machines.get(&id).unwrap().file, no_trims());
+        let text = h.st.export_machine_text(&id).unwrap();
+        assert_eq!(h.st.import_machines_text(&text), Ok(1));
+        let new = h.st.user_machines.machines.last().unwrap();
+        assert!(new.id != id && new.file == no_trims());
+        // A copy of a library machine has the settings that the user gave it.
+        h.st.set_machine_file("generic", no_trims());
+        let copy = crate::machine_list::copy_for_user(h.st.machines.get("generic").unwrap());
+        assert_eq!(copy.file, no_trims());
+    }
+
     #[test]
     fn calibration() {
         assert!((calibrated(1.0, 90.0, 100.0) - 100.0 / 90.0).abs() < 1e-12);
@@ -410,6 +667,8 @@ mod tests {
     fn windows_draw() {
         let mut h = Harness::new();
         h.st.show_sew_times = true;
+        h.st.unfold_machine_files = Some(true);
+        let before = h.st.settings.clone();
         let st = &mut h.st;
         let mut out = h.ctx.run_ui(Default::default(), |ui| {
             sew_time_window(&ui.ctx().clone(), st);
@@ -418,5 +677,6 @@ mod tests {
         });
         out.textures_delta.clear();
         assert!(h.st.show_sew_times);
+        assert!(h.st.settings == before, "drawing the window changes nothing");
     }
 }

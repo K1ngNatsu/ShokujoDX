@@ -125,6 +125,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 }
             }
         });
+        if m.file.color_stop {
+            ui.weak(tr(
+                "The machine stops at each color change and you change the thread (Machine Settings > Machine Files): the colors have no needles.",
+            ));
+            return;
+        }
         let Some(plan) = &plan else {
             ui.weak(tr(
                 "A machine with one needle: the operator changes the thread at each color change. Set the number of needles if your machine has more.",

@@ -31,6 +31,10 @@ pub const UNITS_PER_MM: f64 = 10.0;
 /// Largest move of one record, per axis, in 0.1 mm (`MAX_STITCH_DISTANCE`, `MAX_JUMP_DISTANCE`).
 pub const MAX_DELTA: i32 = 121;
 const HEADER_SIZE: usize = 512;
+/// The byte that some programs write after the end record (the old "end of
+/// file" byte; public descriptions of the format say that many files have
+/// it). Our files have it only when the machine profile says so (ADR 0333).
+pub(crate) const END_MARK: u8 = 0x1a;
 /// Jumps that make a trim (`trim_at` default).
 const TRIM_JUMPS: usize = 3;
 

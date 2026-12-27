@@ -7,8 +7,8 @@
 
 use emb_geom::{Point, Transform, text};
 use emb_model::{
-    Design, DesignObject, FunctionKind, MachineProfile, ObjectId, RunPass, RunStyle, StitchDesign, StitchFunction,
-    StitchKind, StitchPlace, StitchRecord, Thread, ThreadId, Ties, TrimMode,
+    Design, DesignObject, FileSettings, FunctionKind, MachineProfile, ObjectId, ObjectKind, RunPass, RunStyle,
+    StitchDesign, StitchFunction, StitchKind, StitchPlace, StitchRecord, Thread, ThreadId, Ties, TrimMode,
 };
 
 use std::collections::HashMap;
@@ -95,6 +95,9 @@ pub struct PlanOptions {
     /// The length of the travel stitches between objects; `None`: the
     /// standard (`Design::travel_stitch_mm`).
     pub travel_mm: Option<f64>,
+    /// What the machine files of the machine have at their start and end,
+    /// and if they have trims and speed codes (ADR 0333).
+    pub file: FileSettings,
 }
 
 impl Default for PlanOptions {
@@ -105,6 +108,7 @@ impl Default for PlanOptions {
             trim_mm: 2.0,
             lock_mm: 0.5,
             travel_mm: None,
+            file: FileSettings::default(),
         }
     }
 }
@@ -125,8 +129,9 @@ impl PlanOptions {
         let d = Self::default();
         Self {
             max_stitch_mm: m.max_stitch_length_mm,
-            min_stitch_mm: m.min_stitch_length_mm,
+            min_stitch_mm: m.shortest_stitch_mm(),
             trim_mm: m.trim_gap_mm.unwrap_or(d.trim_mm),
+            file: m.file.for_plan(&m.default_format),
             ..d
         }
     }
@@ -446,7 +451,7 @@ pub fn build_plan_until(
             prev = Some(r.id);
         }
     }
-    b.finish_block();
+    b.finish_design();
     b.out = false;
     // Auto end: after the last trim, the needle goes to the end point.
     if let Some(p) = anchor(design.start_end.end)
@@ -454,6 +459,7 @@ pub fn build_plan_until(
     {
         b.jump(p);
     }
+    b.end_sequence();
     b.push(StitchKind::End, b.needle);
 
     Some(StitchPlan {
@@ -1131,6 +1137,8 @@ struct Builder<'a> {
     /// For the functions at a needle point: the needle point after it that
     /// lock stitches go to, if the object has lock stitches at its start.
     toward: Option<Point>,
+    /// The first stitch of the design is made.
+    begun: bool,
 }
 
 impl<'a> Builder<'a> {
@@ -1166,6 +1174,7 @@ impl<'a> Builder<'a> {
             own_trim: false,
             tied: false,
             toward: None,
+            begun: false,
         }
     }
 
@@ -1238,7 +1247,9 @@ impl<'a> Builder<'a> {
         if d < self.opts.min_stitch_mm && !force && !first_after_jump {
             return;
         }
-        if self.want_slow != self.slow {
+        let first = !std::mem::replace(&mut self.begun, true);
+        let late = first && self.start_sequence();
+        if self.want_slow != self.slow && !self.opts.file.no_speeds {
             self.slow = self.want_slow;
             let kind = if self.slow { StitchKind::Slow } else { StitchKind::Fast };
             self.push(kind, self.needle);
@@ -1263,6 +1274,70 @@ impl<'a> Builder<'a> {
         self.needle = p;
         self.lifted = false;
         self.tied = false;
+        if first {
+            let f = &self.opts.file;
+            let more = [
+                (StitchKind::Jump, if late { f.start_jumps } else { 0 }),
+                (StitchKind::Stitch, f.start_stitches),
+            ];
+            for (kind, n) in more {
+                (0..n).for_each(|_| self.push(kind, p));
+            }
+        }
+    }
+
+    /// The stop and the empty jumps of the machine before the first stitch,
+    /// where the needle is now (ADR 0333). True if the jumps must come after
+    /// that stitch: at the start of a file, nothing is before them, and a
+    /// writer leaves out a jump with no move there.
+    fn start_sequence(&mut self) -> bool {
+        let f = &self.opts.file;
+        let (stop, jumps) = (f.start_stop, f.start_jumps);
+        if stop {
+            self.push(StitchKind::Stop, self.needle);
+        }
+        let late = jumps > 0 && self.recs.last().is_none_or(|r| r.pos != self.needle);
+        if !late {
+            (0..jumps).for_each(|_| self.push(StitchKind::Jump, self.needle));
+        }
+        if stop || jumps > 0 {
+            // They do not belong to the object.
+            self.run_at = self.recs.len();
+        }
+        late
+    }
+
+    /// The empty jumps and the stop of the machine before the end code.
+    fn end_sequence(&mut self) {
+        let f = &self.opts.file;
+        let (stop, jumps) = (f.end_stop, f.end_jumps);
+        if !self.begun {
+            return;
+        }
+        if let Some(before) = self.recs.last().map(|r| r.kind).filter(|_| jumps > 0) {
+            let n = emb_model::file_settings::end_jumps(before, jumps);
+            (0..n).for_each(|_| self.push(StitchKind::Jump, self.needle));
+        }
+        if stop {
+            self.push(StitchKind::Stop, self.needle);
+        }
+    }
+
+    /// The end of the last object: its lock stitches and its trim, which can
+    /// stay in a file with no other trims.
+    fn finish_design(&mut self) {
+        let end_trim = self.sewing && !self.trims() && self.opts.file.end_trim;
+        self.finish_block();
+        if end_trim {
+            self.push(StitchKind::Trim, self.needle);
+        }
+    }
+
+    /// The file has trims. Cut lines always have them: the needle must lift
+    /// between the parts in each format.
+    fn trims(&self) -> bool {
+        let cuts = |o: &DesignObject| matches!(&o.kind, ObjectKind::Running { params, .. } if params.cut);
+        !self.opts.file.no_trims || self.design.object(self.now).is_some_and(cuts)
     }
 
     /// The shortest lock stitch: the shortest stitch of the machine (a
@@ -1335,7 +1410,9 @@ impl<'a> Builder<'a> {
     }
 
     fn trim(&mut self) {
-        self.push(StitchKind::Trim, self.needle);
+        if self.trims() {
+            self.push(StitchKind::Trim, self.needle);
+        }
         self.sewing = false;
         self.prev = None;
     }

@@ -44,6 +44,24 @@ primero por la marca y después por el modelo.
   corte, por eso unos pocos saltos cortos le dicen a la máquina que corte
   el hilo. Cambie **Saltos para un corte** y **Longitud de cada salto**
   solo si su máquina no corta, o corta demasiadas veces.
+- **Archivos de máquina** (cerrado al principio): lo que tienen los archivos
+  de esta máquina. Cámbielo solo si su máquina lo necesita:
+  - **Al inicio**: una parada antes de la primera puntada, **Saltos vacíos**
+    (algunas máquinas los usan como orden) y **Puntadas vacías** (más
+    penetraciones en el primer agujero).
+  - **Al final**: **Saltos vacíos**, una parada antes del código de fin y,
+    para DST, el byte 1A después del código de fin.
+  - **Sin cortes de hilo**: para una máquina sin cortahilos. Usted corta los
+    hilos a mano. **Pero un corte al final** conserva el último.
+  - **Parada en el cambio de color** (TBF y U01): una parada en lugar del
+    código que cambia la aguja.
+  - **Sin códigos de lento y rápido** (U01).
+  - **Puntada más corta**: el programa omite las más cortas.
+
+  Las puntadas del lienzo, el tiempo, las hojas y todos los archivos los
+  siguen. La ventana no muestra lo que el formato de la máquina no puede
+  contener, y lo dice en su última línea: por ejemplo, la máquina de un
+  archivo PES corta en cada salto.
 - **Cabezales**, **Enmarcar una pieza**, **Cambio de bastidores** y
   **Enmarcar las siguientes piezas mientras la máquina borda**: para el
   tiempo de producción de un pedido. Vea [Pedidos, presupuestos y tiempos de

@@ -311,7 +311,8 @@ impl NeedlePlan {
 }
 
 /// The needle plan of `design` with the stitches `s` for `machine`, or
-/// `None` if the machine has one needle or nothing sews.
+/// `None` if the machine has one needle or does not change the needle by
+/// itself, or if nothing sews.
 pub fn plan_for(
     design: &Design,
     s: &StitchDesign,
@@ -319,7 +320,8 @@ pub fn plan_for(
     setup: Option<&NeedleSetup>,
 ) -> Option<NeedlePlan> {
     let count = NeedleSetup::count_for(setup, machine)?;
-    if s.stitch_count() == 0 {
+    // The operator changes the thread at each color change (ADR 0333).
+    if s.stitch_count() == 0 || machine.file.color_stop {
         return None;
     }
     let empty = NeedleSetup::default();

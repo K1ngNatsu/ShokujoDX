@@ -66,6 +66,7 @@ pub fn blank_machine() -> MachineProfile {
         trim_jump_mm: None,
         needles: None,
         heads: None,
+        file: Default::default(),
     }
 }
 
@@ -153,6 +154,61 @@ impl AppState {
             }
         }
         self.user_machines = user;
+    }
+
+    /// Gives the machines of the library the file settings of the user
+    /// (ADR 0333), and makes again what depends on them: all the stitch
+    /// plans, also of the designs in the other tabs.
+    pub fn use_machine_files(&mut self) {
+        let mut changed = false;
+        for m in &mut self.machines.machines {
+            if self.user_machines.get(&m.id).is_some() {
+                continue;
+            }
+            let set = self.settings.machine_files.get(&m.id);
+            let file = set.map(emb_model::FileSettings::in_range).unwrap_or_default();
+            changed |= m.file != file;
+            m.file = file;
+        }
+        if changed {
+            self.plans_changed();
+        }
+    }
+
+    /// The settings of a machine changed: no stitch plan is right now.
+    fn plans_changed(&mut self) {
+        self.doc.refresh_states();
+        for t in self.tabs.iter_mut().flatten() {
+            t.doc.refresh_states();
+        }
+        self.info_cache = None;
+    }
+
+    /// Sets the file settings of the machine `id`: in its profile for a
+    /// machine of the user, else in the settings of the program.
+    pub fn set_machine_file(&mut self, id: &str, file: emb_model::FileSettings) {
+        let file = file.in_range();
+        if self.user_machines.get(id).is_none() {
+            let mut s = self.settings.clone();
+            if file.is_standard() {
+                s.machine_files.remove(id);
+            } else {
+                s.machine_files.insert(id.to_string(), file);
+            }
+            self.set_settings(s);
+            return;
+        }
+        let mut changed = false;
+        for c in [&mut self.machines, &mut self.user_machines] {
+            for m in c.machines.iter_mut().filter(|m| m.id == id && m.file != file) {
+                m.file = file.clone();
+                changed = true;
+            }
+        }
+        if changed {
+            self.user_machines_changed = true;
+            self.plans_changed();
+        }
     }
 
     /// Checks machine `m` of the user: a name, formats that the program
@@ -493,6 +549,10 @@ fn machine_form(ui: &mut egui::Ui, st: &mut AppState) {
         return;
     }
     if save {
+        // Machine Settings can have changed them since the form opened.
+        if let Some(now) = replaces.as_deref().and_then(|id| st.user_machines.get(id)) {
+            m.file = now.file.clone();
+        }
         match st.save_user_machine(m.clone(), replaces.as_deref()) {
             Ok(id) => {
                 st.machine_window.form = None;

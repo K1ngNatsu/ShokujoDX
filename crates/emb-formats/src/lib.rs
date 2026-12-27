@@ -45,7 +45,7 @@ pub mod wmf;
 pub mod xxx;
 
 use emb_geom::text;
-use emb_model::StitchDesign;
+use emb_model::{FilePart, StitchDesign};
 
 /// Machine formats that can be read, by file extension.
 pub const READ_EXTENSIONS: [&str; 40] = [
@@ -133,7 +133,8 @@ pub fn read_needles(ext: &str, bytes: &[u8]) -> Vec<u8> {
 /// (the trim code of DST and TAP, P10 Milestone 6) and the needle plan of a
 /// multi-needle machine (ADR 0063). TBF and U01 write the needle of each
 /// color block and a stop at each thread change; the other formats have no
-/// needle codes.
+/// needle codes. The file settings of the profile (ADR 0333) change the
+/// codes that are not in the stitches; the stitch plan has done the others.
 pub fn write_machine_with(
     ext: &str,
     design: &StitchDesign,
@@ -143,12 +144,23 @@ pub fn write_machine_with(
     needles: Option<&emb_model::NeedlePlan>,
 ) -> Option<Vec<u8>> {
     let trim = machine.map(dst::TrimCode::for_machine).unwrap_or_default();
+    let file = machine.map(|m| &m.file).filter(|f| !f.is_standard());
+    let own = file.and_then(|f| f.for_writer(design, ext));
+    let design = own.as_ref().unwrap_or(design);
+    // The operator changes the thread: the file has no needles.
+    let needles = needles.filter(|_| !file.is_some_and(|f| f.color_stop));
     let with_needles = |write: &dyn Fn(&StitchDesign, &[u8]) -> Vec<u8>| match needles {
         Some(p) => write(&p.with_stops(design), &p.blocks),
         None => write(design, &[]),
     };
     Some(match ext {
-        "dst" => dst::write_with(design, name, trim),
+        "dst" => {
+            let mut bytes = dst::write_with(design, name, trim);
+            if file.is_some_and(|f| f.end_mark) {
+                bytes.push(dst::END_MARK);
+            }
+            bytes
+        }
         "vp3" => vp3::write(design),
         "pes" => pes::write(design, name),
         "exp" => exp::write(design),
@@ -207,6 +219,37 @@ pub fn not_written<'a>(ext: &str, kinds: impl IntoIterator<Item = &'a emb_model:
 pub fn design_notes(ext: &str, design: &emb_model::Design) -> Vec<String> {
     let objects = design.objects().iter().filter(|o| o.kind.sews());
     not_written(ext, objects.flat_map(|o| o.stitch_functions.iter().map(|f| &f.kind)))
+}
+
+/// As [`design_notes`], with what the file does not have of the file
+/// settings of the machine (ADR 0333).
+pub fn file_notes(ext: &str, design: &emb_model::Design, machine: Option<&emb_model::MachineProfile>) -> Vec<String> {
+    let mut lines = design_notes(ext, design);
+    let Some(m) = machine.filter(|m| !m.file.is_standard()) else {
+        return lines;
+    };
+    // The stitches are those of the format of the machine.
+    let plan = m.file.for_plan(&m.default_format);
+    let name = ext.to_uppercase();
+    if (plan.start_stop || plan.end_stop) && !FilePart::Stops.in_format(ext) {
+        lines.push(text::fill(
+            "A {} file does not have the stops of Machine Settings at its start and its end.",
+            &[&name],
+        ));
+    }
+    if (plan.start_jumps > 0 || plan.end_jumps > 0) && !FilePart::Jumps.in_format(ext) {
+        lines.push(text::fill(
+            "A {} file does not have the empty jumps of Machine Settings at its start and its end.",
+            &[&name],
+        ));
+    }
+    if plan.no_trims && !FilePart::NoTrims.in_format(ext) {
+        lines.push(text::fill(
+            "The machine of a {} file trims at the jumps, also with no trims in Machine Settings.",
+            &[&name],
+        ));
+    }
+    lines
 }
 
 #[cfg(test)]

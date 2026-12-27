@@ -644,6 +644,7 @@ fn job_notes(design: &Design, c: &Catalogs, profile: &OutputProfile) -> Vec<Stri
         .flat_map(|h| h.warnings)
         .chain(crate::export::format_notes(
             design,
+            c.machines,
             formats(profile, design, c.machines),
         ))
         .collect()
@@ -1681,7 +1682,7 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
                 ui.colored_label(Color32::from_rgb(220, 60, 50), format!("⛔ {}", e.text));
             }
             let exts = formats(&st.settings.output, st.doc.design(), &st.machines);
-            for text in crate::export::format_notes(st.doc.design(), exts) {
+            for text in crate::export::format_notes(st.doc.design(), &st.machines, exts) {
                 ui.colored_label(Color32::from_rgb(230, 150, 20), format!("⚠ {text}"));
             }
             let proj = dlg

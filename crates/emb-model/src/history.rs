@@ -306,6 +306,20 @@ impl Document {
         self.state
     }
 
+    /// Gives each state of the document a new [`Document::state_id`], with no
+    /// change of the design: what depends on the design and on something else
+    /// (the stitch plan on the settings of the machine) is made again.
+    pub fn refresh_states(&mut self) {
+        let saved = self.saved_state.take();
+        let entries = self.undo.iter_mut().chain(&mut self.redo).chain(&mut self.merge_redo);
+        for state in entries.map(|e| &mut e.state).chain([&mut self.state]) {
+            let old = std::mem::replace(state, fresh_state());
+            if saved == Some(old) {
+                self.saved_state = Some(*state);
+            }
+        }
+    }
+
     pub fn undo_len(&self) -> usize {
         self.undo.len()
     }
@@ -416,6 +430,25 @@ mod tests {
         if let ObjectKind::Running { params, .. } = &mut d.object_mut(id).unwrap().kind {
             params.stitch_length_mm = v;
         }
+    }
+
+    #[test]
+    fn new_states_keep_the_design_the_steps_and_the_saved_state() {
+        let (mut doc, id) = doc_with_object();
+        doc.mark_saved();
+        let saved = doc.state_id();
+        doc.edit("a", |d| set_stitch_len(d, id, 3.0));
+        let now = doc.state_id();
+        doc.refresh_states();
+        assert!(doc.is_modified() && doc.state_id() != now);
+        doc.undo();
+        assert!(!doc.is_modified(), "the saved state is still the saved one");
+        assert_ne!(doc.state_id(), saved, "but no cache can have it");
+        doc.refresh_states();
+        assert!(!doc.is_modified());
+        doc.redo();
+        assert_eq!(stitch_len(&doc, id), 3.0);
+        assert!(doc.is_modified());
     }
 
     #[test]

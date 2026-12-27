@@ -698,7 +698,9 @@ pub fn convert(input: &Input, output: &Path, machine: Option<&str>) -> Result<(V
             Vec::new()
         }
         Input::Design(d) => {
-            notes.extend(emb_formats::design_notes(&ext, d));
+            let catalog = MachineCatalog::builtin();
+            let profile = machine.or(d.machine.as_deref()).and_then(|m| catalog.get(m));
+            notes.extend(emb_formats::file_notes(&ext, d, profile));
             hooping_files(d, machine)?
         }
         Input::Stitches(..) => Vec::new(),
@@ -776,7 +778,7 @@ pub fn output(
     let needles = profile.and_then(|m| emb_model::needles::plan_for(&design, &p.stitches, m, None));
     let hoopings = hooping_files(&design, None)?;
     for ext in &formats {
-        for w in emb_formats::design_notes(ext, &design) {
+        for w in emb_formats::file_notes(ext, &design, profile) {
             eprintln!("{name}: note: {w}");
         }
     }

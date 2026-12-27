@@ -121,7 +121,7 @@ Das Programm kann beim Start nach einer neuen Version suchen.
 
 ## Einstellungen an anderen Stellen
 
-- Die Maschinenzeiten und DST-Fadenschnitte: **Rahmen > Maschineneinstellungen**. Siehe [Maschinen und
+- Die Maschinenzeiten, die DST-Fadenschnitte und die Maschinendateien: **Rahmen > Maschineneinstellungen**. Siehe [Maschinen und
   Rahmen](machines-and-hoops).
 - Die Rahmenplatzierung und der automatische Anfang und das Ende:
   **Rahmen > Rahmenoptionen**.

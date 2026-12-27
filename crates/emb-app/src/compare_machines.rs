@@ -45,6 +45,7 @@ impl AppState {
     /// stitches.
     pub fn compare_machines(&mut self) -> Vec<OnMachine> {
         let plan = self.plan_view().plan.clone();
+        let options = self.plan_options();
         let s = &plan.stitches;
         if s.stitch_count() == 0 {
             return Vec::new();
@@ -57,6 +58,11 @@ impl AppState {
             .into_iter()
             .filter_map(|m| {
                 let t = self.sew_times_of(Some(&m.id))?;
+                // Other trims and stops in its files (ADR 0333): its own plan.
+                let opts = emb_stitch::PlanOptions::for_machine(m);
+                let own =
+                    (opts.file != options.file).then(|| emb_stitch::build_plan(d, &opts, &mut Default::default()));
+                let s = own.as_ref().map_or(s, |p| &p.stitches);
                 // The times of a machine with one needle have its color
                 // changes already; only more changes count as stops.
                 let needles = emb_model::needles::plan_for(d, s, m, self.settings.needles.get(&m.id));

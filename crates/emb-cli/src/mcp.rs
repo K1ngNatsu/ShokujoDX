@@ -1845,10 +1845,15 @@ fn export(s: &mut Session, a: &Args) -> Result<Out, String> {
         files.insert(0, proj.display().to_string());
     }
     let exts: std::collections::BTreeSet<&str> = files.iter().filter_map(|f| Some(f.rsplit_once('.')?.1)).collect();
+    let catalog = MachineCatalog::builtin();
+    let profile = s.design().machine.as_deref().and_then(|m| catalog.get(m));
     let warnings: Vec<String> = crate::hooping_files(s.design(), None)?
         .into_iter()
         .flat_map(|h| h.warnings)
-        .chain(exts.into_iter().flat_map(|e| emb_formats::design_notes(e, s.design())))
+        .chain(
+            exts.into_iter()
+                .flat_map(|e| emb_formats::file_notes(e, s.design(), profile)),
+        )
         .collect();
     s.doc.mark_saved();
     s.note_file(&proj);

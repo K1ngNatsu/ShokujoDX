@@ -470,6 +470,7 @@ impl AppState {
                 .flat_map(|v| v.out.warnings.clone())
                 .chain(crate::export::format_notes(
                     self.doc.design(),
+                    &self.machines,
                     crate::output::formats(profile, self.doc.design(), &self.machines),
                 ))
                 .collect(),

@@ -833,6 +833,11 @@ pub struct Settings {
     pub before_lesson: Option<crate::lesson::keep::BeforeLesson>,
     /// The trims of DST and TAP files that the user set, by machine id.
     pub trims: std::collections::BTreeMap<String, crate::setup::TrimSettings>,
+    /// The settings of the machine files that the user set for the machines
+    /// of the library, by machine id (ADR 0333). A machine of the user has
+    /// them in its profile.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub machine_files: std::collections::BTreeMap<String, emb_model::FileSettings>,
     /// The needles of each multi-needle machine and the threads on them,
     /// by machine id (ADR 0063).
     pub needles: std::collections::BTreeMap<String, emb_model::NeedleSetup>,
@@ -938,6 +943,7 @@ impl Default for Settings {
             simple_mode: false,
             before_lesson: None,
             trims: Default::default(),
+            machine_files: Default::default(),
             needles: Default::default(),
             my_stones: Vec::new(),
             density_limit: emb_render::density::DEFAULT_LIMIT,
@@ -1479,14 +1485,21 @@ impl AppState {
                 // of the thread.
                 self.info_cache = None;
             }
+            let files = s.machine_files != self.settings.machine_files;
             self.settings = s;
             self.settings_changed = true;
+            if files {
+                self.use_machine_files();
+            }
         }
     }
 
     /// Writes the settings file if a setting changed: at the end of a drag,
     /// not in each frame of it.
     pub fn write_settings(&mut self) {
+        if std::mem::take(&mut self.user_machines_changed) {
+            self.write_user_machines();
+        }
         if !std::mem::take(&mut self.settings_changed) || !self.save_settings {
             return;
         }

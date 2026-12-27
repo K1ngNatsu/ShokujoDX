@@ -315,7 +315,11 @@ impl AppState {
         paths
             .iter()
             .map(|p| {
-                let s = emb_library::read_stitches(p).map_err(|e| format!("{}: {e}", p.display()))?;
+                let mut s = emb_library::read_stitches(p).map_err(|e| format!("{}: {e}", p.display()))?;
+                // These stitches do not come from a plan for the machine.
+                if let Some(m) = machine.as_ref().filter(|m| !m.file.is_standard()) {
+                    s = m.file.on_file(&s, &m.default_format);
+                }
                 let stem = p
                     .file_stem()
                     .map(|s| s.to_string_lossy().into_owned())
@@ -431,7 +435,7 @@ impl AppState {
             Some(_) => Vec::new(),
             None => {
                 let views = self.file_views().unwrap_or_default();
-                let notes = crate::export::format_notes(self.doc.design(), [self.send_format()]);
+                let notes = crate::export::format_notes(self.doc.design(), &self.machines, [self.send_format()]);
                 views.iter().flat_map(|v| v.out.warnings.clone()).chain(notes).collect()
             }
         };

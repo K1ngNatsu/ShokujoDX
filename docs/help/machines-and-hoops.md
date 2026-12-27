@@ -44,6 +44,24 @@ model.
   few short jumps tell the machine to cut the thread. Change **Jumps for
   a trim** and **Length of each jump** only if your machine does not cut,
   or cuts too often.
+- **Machine Files** (closed at first): what the files of this machine have.
+  Change it only if your machine needs it:
+  - **At the start**: a stop before the first stitch, **Empty jumps** (some
+    machines use them as a command) and **Empty stitches** (more needle
+    points in the first hole).
+  - **At the end**: **Empty jumps**, a stop before the end code, and for DST
+    the byte 1A after the end code.
+  - **No trims**: for a machine with no trimmer. You cut the threads by hand.
+    **But a trim at the end** keeps the last one.
+  - **Stop at a color change** (TBF and U01): a stop in place of the code that
+    changes the needle.
+  - **No codes for slow and fast** (U01).
+  - **Shortest stitch**: the program leaves out shorter ones.
+
+  The stitches on the canvas, the time, the sheets and all the files follow.
+  The window does not show what the format of the machine cannot hold, and
+  says so in its last line: for example, the machine of a PES file trims at
+  each jump.
 - **Heads**, **Hoop one piece**, **Frame change** and **Hoop the next
   pieces while the machine sews**: for the run time of an order. See
   [Quotes and run times](quotes).

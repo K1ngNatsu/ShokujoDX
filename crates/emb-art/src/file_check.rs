@@ -373,7 +373,13 @@ pub fn check(s: &StitchDesign, opts: &PlanOptions) -> FileCheck {
     for i in same_thread_changes(s) {
         add(Fault::SameThread, i, 0.0);
     }
-    for (from, _, len) in long_jumps(recs, opts.trim_mm) {
+    // A machine with no trims in its files: the jumps have none on purpose.
+    let jumps = if opts.file.no_trims {
+        Vec::new()
+    } else {
+        long_jumps(recs, opts.trim_mm)
+    };
+    for (from, _, len) in jumps {
         add(Fault::LongJump, from, len);
     }
     let all = pieces(recs);
@@ -482,7 +488,7 @@ pub fn fix(s: &StitchDesign, opts: &PlanOptions, which: Fixes) -> (StitchDesign,
     if which.long {
         fixed.split = split_long(&mut out.records, opts);
     }
-    if which.jumps {
+    if which.jumps && !opts.file.no_trims {
         fixed.trimmed = trim_jumps(&mut out.records, opts);
     }
     if which.locks {
@@ -520,6 +526,7 @@ fn join(s: &mut StitchDesign, opts: &PlanOptions) -> usize {
                 if let (Some(a), Some(b)) = (needle, next)
                     && a.distance(b) > opts.trim_mm
                     && !trimmed
+                    && !opts.file.no_trims
                 {
                     records.push(StitchRecord::new(a, StitchKind::Trim));
                 }

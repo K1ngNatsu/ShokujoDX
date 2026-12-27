@@ -365,6 +365,12 @@ pub struct AppState {
     /// The user's own machines (Hoop > My Machines; ADR 0099).
     pub user_machines: MachineCatalog,
     pub machine_window: crate::my_machines::MachineWindow,
+    /// The file settings of a machine of the user changed: its file is
+    /// written with the settings.
+    pub user_machines_changed: bool,
+    /// Opens or closes the part Machine Files of Machine Settings in the
+    /// next frame.
+    pub unfold_machine_files: Option<bool>,
     /// The My hoops and Hoop options windows.
     pub hoop_windows: crate::hoops::HoopWindows,
     /// Hooping mode and Preview hoopings (see `hooping`).
@@ -805,6 +811,7 @@ impl EmbApp {
                 )),
             }
         }
+        state.use_machine_files();
         let machine = state.settings.machine.clone().unwrap_or_else(|| GENERIC_MACHINE.into());
         let hoop = state.settings.hoop.clone();
         state.start_on_machine(&machine, hoop.as_deref());
@@ -1148,6 +1155,8 @@ impl AppState {
             user_hoops: HoopCatalog::default(),
             user_machines: MachineCatalog::default(),
             machine_window: Default::default(),
+            user_machines_changed: false,
+            unfold_machine_files: None,
             hoop_windows: Default::default(),
             hoopings_ui: Default::default(),
             product_window: false,

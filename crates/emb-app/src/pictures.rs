@@ -1354,6 +1354,29 @@ fn scenes() -> Vec<Scene> {
         st.settings.recognize_limits.run_min_mm = 5.0;
         st.open_recognize_objects();
     }));
+    // The machine files of a machine (ADR 0333): a DST and a PES machine.
+    for id in ["tajima_tmex_c1201", "generic_pes"] {
+        let name = format!("machine files {id}");
+        v.push(Scene::new(
+            Box::leak(name.into_boxed_str()),
+            View::Windows,
+            move |st, _| {
+                let mut d = st.doc.design().clone();
+                d.machine = Some(id.into());
+                st.doc = emb_model::Document::new(d);
+                st.show_sew_times = true;
+                st.unfold_machine_files = Some(true);
+                st.set_machine_file(
+                    id,
+                    emb_model::FileSettings {
+                        no_trims: true,
+                        start_jumps: 2,
+                        ..Default::default()
+                    },
+                );
+            },
+        ));
+    }
     // A hoop that turns by half a turn (ADR 0331): the editor, the canvas
     // and the preview.
     let turning = |st: &mut AppState| {
