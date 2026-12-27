@@ -411,7 +411,7 @@ fn wrong_numbers_in_the_files_do_no_harm() {
     let mut spec = MonogramSpec::new(block.font_ref());
     spec.border.shape = emb_model::BorderShape::Circle;
     spec.more_borders = vec![MoreBorder {
-        border: spec.border.clone(),
+        border: spec.border,
         column: Default::default(),
         color: gold,
     }];
