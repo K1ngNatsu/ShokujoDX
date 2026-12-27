@@ -249,6 +249,41 @@ fn object_crosses(o: &DesignObject, line: &[Point]) -> bool {
     })
 }
 
+/// Closest Join of the new object `id`, the last one, with the object that
+/// sews before it: if both have the same thread, that one ends at the
+/// nearest point, and the new one starts there. An end that the user set
+/// stays, and so does a locked object.
+pub(crate) fn join_to_last(d: &mut Design, id: ObjectId) {
+    let inside = d.inserted();
+    let mut sewn = (d.objects().iter().rev()).filter(|o| o.kind.sews() && !inside.contains_key(&o.id));
+    let (Some(new), Some(last)) = (sewn.next().cloned(), sewn.next().cloned()) else {
+        return;
+    };
+    if new.id != id || last.threads().last() != Some(&new.thread) {
+        return;
+    }
+    let points = match last.end {
+        Some(end) => {
+            let at = Polyline {
+                points: vec![end],
+                closed: false,
+            };
+            closest_points(&[at], &polylines(&new))
+        }
+        None => closest_points(&polylines(&last), &polylines(&new)),
+    };
+    let Some((p, q)) = points else { return };
+    if last.end.is_none()
+        && !last.locked
+        && let Some(o) = d.object_mut(last.id)
+    {
+        o.end = Some(p);
+    }
+    if let Some(o) = d.object_mut(id) {
+        o.start = Some(q);
+    }
+}
+
 /// The point of `a` nearest to `b`, and the point of `b` nearest to it.
 fn closest_points(a: &[Polyline], b: &[Polyline]) -> Option<(Point, Point)> {
     let mut best: Option<(f64, Point, Point)> = None;
@@ -1445,6 +1480,39 @@ mod tests {
         h.st.selection.set(a);
         h.st.break_apart();
         assert_eq!(h.st.doc.design().objects().len(), 2);
+    }
+
+    #[test]
+    fn new_objects_join_while_drawing() {
+        let mut h = Harness::empty();
+        let line = |x: f64| ObjectKind::Running {
+            path: Path::new()
+                .move_to(Point::new(x, 0.0))
+                .line_to(Point::new(x + 10.0, 5.0)),
+            params: Default::default(),
+        };
+        h.st.add_drawn(line(0.0));
+        h.st.add_drawn(line(15.0));
+        let o = |h: &Harness, i: usize| h.st.doc.design().objects()[i].clone();
+        assert_eq!((o(&h, 0).end, o(&h, 1).start), (None, None), "off at first");
+        h.st.settings.editing.join_drawn = true;
+        let steps = h.st.doc.undo_len();
+        h.st.add_drawn(line(30.0));
+        assert_eq!(o(&h, 1).end, Some(Point::new(25.0, 5.0)));
+        assert!(o(&h, 2).start.unwrap().distance(Point::new(30.0, 0.0)) < 1e-9);
+        assert_eq!(h.st.doc.undo_len(), steps + 1);
+        // An end that the user set stays.
+        let own = Point::new(30.0, 0.0);
+        let id = o(&h, 2).id;
+        h.st.doc.edit("test", |d| d.object_mut(id).unwrap().end = Some(own));
+        h.st.add_drawn(line(45.0));
+        assert_eq!(o(&h, 2).end, Some(own));
+        assert!(o(&h, 3).start.is_some());
+        // Another thread: a color change comes between them.
+        let t = h.st.doc.edit("test", |d| d.add_thread("x", emb_model::Rgb(1, 2, 3)));
+        h.st.current_thread = Some(t);
+        h.st.add_drawn(line(60.0));
+        assert_eq!((o(&h, 3).end, o(&h, 4).start), (None, None));
     }
 
     #[test]

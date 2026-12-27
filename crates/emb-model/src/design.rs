@@ -478,7 +478,7 @@ impl Design {
         let n = kinds.len();
         let refs: Vec<&ObjectKind> = kinds.iter().collect();
         let shares = crate::function::share_functions(&old.stitch_functions, old.thread, &refs);
-        kinds
+        let new: Vec<ObjectId> = kinds
             .into_iter()
             .zip(shares)
             .enumerate()
@@ -492,7 +492,29 @@ impl Design {
                 }
                 new
             })
-            .collect()
+            .collect();
+        // An object that sews inside another one: its parts do too.
+        let hosts: Vec<ObjectId> = (self.objects.iter())
+            .filter(|o| o.stitch_functions.iter().any(|f| f.inserted() == Some(id)))
+            .map(|o| o.id)
+            .collect();
+        for h in hosts {
+            if let Some(o) = self.object_mut(h) {
+                let list = std::mem::take(&mut o.stitch_functions);
+                for f in list {
+                    if f.inserted() != Some(id) {
+                        o.stitch_functions.push(f);
+                        continue;
+                    }
+                    let part = |id: &ObjectId| crate::StitchFunction {
+                        kind: crate::FunctionKind::Object { id: *id },
+                        ..f.clone()
+                    };
+                    o.stitch_functions.extend(new.iter().map(part));
+                }
+            }
+        }
+        new
     }
 
     /// Returns the object for a change, and gives it a new revision.
@@ -640,10 +662,13 @@ impl Design {
     }
 
     /// As [`Design::color_blocks`], for the objects that sew: vectors (ADR
-    /// 0024) are left out, so they do not split a color block.
+    /// 0024) are left out, so they do not split a color block; and those that
+    /// sew inside another object (ADR 0284).
     pub fn sewn_color_blocks(&self) -> Vec<(ThreadId, Vec<ObjectId>)> {
         let mut blocks: Vec<(ThreadId, Vec<ObjectId>)> = Vec::new();
-        for o in self.objects.iter().filter(|o| o.kind.sews()) {
+        let inside = self.inserted();
+        let own = |o: &DesignObject| o.kind.sews() && !inside.contains_key(&o.id);
+        for o in self.objects.iter().filter(|o| own(o)) {
             match blocks.last_mut() {
                 Some((t, ids)) if *t == o.thread => ids.push(o.id),
                 _ => blocks.push((o.thread, vec![o.id])),

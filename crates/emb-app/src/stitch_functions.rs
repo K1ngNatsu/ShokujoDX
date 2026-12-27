@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use eframe::egui::{self, Color32};
-use emb_model::{Design, FunctionKind, ObjectId, StitchFunction, StitchKind, ThreadId};
+use emb_model::{Design, FunctionKind, ObjectId, ObjectKind, StitchFunction, StitchKind, ThreadId};
 use emb_stitch::StitchPlan;
 
 use crate::app::AppState;
@@ -22,6 +22,8 @@ pub enum AtStitch {
     EmptyJumps,
     NeedleOut,
     NeedleIn,
+    /// The selected objects sew inside the object at the stitch cursor.
+    Object,
     /// Takes the functions at the stitch cursor away.
     Clear,
 }
@@ -36,6 +38,7 @@ pub fn name(k: &FunctionKind) -> &'static str {
         FunctionKind::EmptyJumps { .. } => tr("Empty jumps"),
         FunctionKind::NeedleOut => tr("Needle out"),
         FunctionKind::NeedleIn => tr("Needle in"),
+        FunctionKind::Object { .. } => tr("Object inside"),
     }
 }
 
@@ -66,6 +69,10 @@ pub fn summary(list: &[StitchFunction]) -> String {
     }
     if count(|k| matches!(k, FunctionKind::NeedleOut)) > 0 {
         parts.push(tr("needle out").to_string());
+    }
+    let objects = count(|k| matches!(k, FunctionKind::Object { .. }));
+    if objects > 0 {
+        parts.push(crate::kit::count(objects, "1 object inside", "{} objects inside"));
     }
     parts.join(", ")
 }
@@ -136,6 +143,10 @@ impl AppState {
             self.message = tr("Move the stitch cursor into an object first (View > Stitch Cursor).").into();
             return;
         };
+        if cmd == AtStitch::Object {
+            self.insert_at_stitch(id, place);
+            return;
+        }
         self.selection.set(id);
         if cmd == AtStitch::Clear {
             self.clear_at(id, place);
@@ -154,7 +165,7 @@ impl AppState {
         self.doc.edit(tr("Add a function at a stitch"), |d| {
             let kind = match cmd {
                 AtStitch::Stop => FunctionKind::Stop { note: String::new() },
-                AtStitch::Trim | AtStitch::Clear => FunctionKind::Trim,
+                AtStitch::Trim | AtStitch::Clear | AtStitch::Object => FunctionKind::Trim,
                 AtStitch::EmptyStitches => FunctionKind::EmptyStitches { count: 3 },
                 AtStitch::EmptyJumps => FunctionKind::EmptyJumps { count: 1 },
                 AtStitch::NeedleOut => FunctionKind::NeedleOut,
@@ -188,13 +199,80 @@ impl AppState {
                         tr("The needle stays out from here, up to Needle In or to the end of the object.")
                     }
                     AtStitch::NeedleIn => tr("The needle goes in again from here."),
-                    AtStitch::Trim | AtStitch::Clear => tr("The machine trims here, and the object goes on."),
+                    AtStitch::Trim | AtStitch::Clear | AtStitch::Object => {
+                        tr("The machine trims here, and the object goes on.")
+                    }
                 }
             }
             None if cmd == AtStitch::NeedleIn => tr("The needle is in the fabric here already."),
             None => tr("The function has no effect at this stitch (the start or the end of the object)."),
         }
         .into();
+    }
+
+    /// The selected objects sew inside object `host`, at the stitch cursor.
+    fn insert_at_stitch(&mut self, host: ObjectId, place: emb_model::StitchPlace) {
+        let guests: Vec<ObjectId> = self.selected().into_iter().filter(|id| *id != host).collect();
+        if guests.is_empty() {
+            self.message =
+                tr("Select the objects to sew here: not the object at the stitch cursor, but the ones to put in it.")
+                    .into();
+            return;
+        }
+        let n = self.doc.edit(tr("Sew Objects Here"), |d| {
+            let n = d.insert_into(host, place, &guests);
+            let inside = d.inserted();
+            for id in &guests {
+                if inside.get(id).is_some_and(|i| i.host == host)
+                    && let Some(o) = d.object_mut(*id)
+                    && matches!(o.kind, ObjectKind::Fill { .. } | ObjectKind::Satin { .. })
+                {
+                    // Its end near the place where the other object goes on.
+                    o.end = o.end.or(Some(place.at));
+                }
+            }
+            n
+        });
+        if n == 0 {
+            self.message =
+                tr("These objects cannot sew here: they do not sew, or the object at the cursor sews inside them.")
+                    .into();
+            return;
+        }
+        let plan = self.plan_view().plan.clone();
+        let spans: Vec<_> = plan.spans.iter().filter(|s| guests.contains(&s.object)).collect();
+        // A trim on the way there or back, with no change of the thread.
+        let recs = &plan.stitches.records;
+        let trims = |mut r: std::ops::Range<usize>| {
+            let mut trim = false;
+            let ok = r.all(|i| {
+                trim |= recs[i].kind == StitchKind::Trim;
+                recs[i].kind != StitchKind::ColorChange
+            });
+            ok && trim
+        };
+        let cut = spans.iter().any(|s| {
+            let k = plan.spans.iter().position(|x| x == *s).unwrap_or(0);
+            let before = k.checked_sub(1).map(|j| plan.spans[j].records.end..s.records.start);
+            let after = plan.spans.get(k + 1).map(|x| s.records.end..x.records.start);
+            before.into_iter().chain(after).any(trims)
+        });
+        if let Some(s) = spans.first() {
+            self.cursor = Some(s.records.start);
+        }
+        let d = self.doc.design();
+        let number = d.index_of(host).map_or(0, |i| i + 1);
+        let mut text = match n {
+            1 => crate::i18n::fill("The object sews inside object #{} now.", &[&number]),
+            n => crate::i18n::fill("{} objects sew inside object #{} now.", &[&n, &number]),
+        };
+        if cut {
+            text = format!(
+                "{text} {}",
+                tr("The way there or back is long, so the machine trims. The trim mode Travel stitches sews it.")
+            );
+        }
+        self.message = text;
     }
 
     /// Adds to the message of a command that joined objects that `n` color
@@ -252,8 +330,22 @@ enum Click {
 /// The functions at the stitches of the selected object, in the part
 /// **Machine Functions** of Object Properties.
 pub fn section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId) {
-    let Some(o) = st.doc.design().object(id) else { return };
+    let d = st.doc.design();
+    let Some(o) = d.object(id) else { return };
     let list = o.stitch_functions.clone();
+    if let Some(host) = d.inserted().get(&id).map(|i| i.host) {
+        let text = inside_text(d, host);
+        ui.horizontal(|ui| {
+            ui.label(text);
+            if ui
+                .button(tr("On Its Own"))
+                .on_hover_text(tr("The object sews at its own place in the sew order again."))
+                .clicked()
+            {
+                st.doc.edit(tr("On Its Own"), |d| d.free_inserted(id));
+            }
+        });
+    }
     ui.horizontal(|ui| {
         field(ui, tr("At a stitch"));
         ui.menu_button(tr("Add"), |ui| {
@@ -265,6 +357,7 @@ pub fn section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId) {
                 AtStitch::EmptyJumps,
                 AtStitch::NeedleOut,
                 AtStitch::NeedleIn,
+                AtStitch::Object,
             ] {
                 let (name, tip) = (menu_name(c), menu_tip(c));
                 if ui
@@ -324,6 +417,17 @@ pub fn section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId) {
         }),
         None => {}
     }
+}
+
+/// "sews inside #3 Name", for an object that sews inside `host`.
+pub fn inside_text(d: &Design, host: ObjectId) -> String {
+    let n = d.index_of(host).map_or(0, |i| i + 1);
+    let name = d.object(host).map(object_name).unwrap_or_default();
+    crate::i18n::fill("sews inside #{} {}", &[&n, &name])
+}
+
+fn object_name(o: &emb_model::DesignObject) -> String {
+    o.name.clone().unwrap_or_else(|| tr(o.type_name()).to_string())
 }
 
 /// One function: its name (a click goes to its stitch), its setting, and
@@ -416,6 +520,17 @@ fn row(
                     st.doc.end_merge();
                 }
             }
+            FunctionKind::Object { id } => {
+                let d = st.doc.design();
+                let n = d.index_of(*id).map_or(0, |i| i + 1);
+                let name = d.object(*id).map(object_name).unwrap_or_default();
+                let r = ui
+                    .add(egui::Button::new(format!("#{n} {name}")).small().truncate())
+                    .on_hover_text(tr("Select the object that sews here."));
+                if r.clicked() {
+                    st.selection.set(*id);
+                }
+            }
             FunctionKind::Trim | FunctionKind::NeedleOut | FunctionKind::NeedleIn => {}
         }
         let r = ui
@@ -457,6 +572,7 @@ pub fn menu_name(c: AtStitch) -> &'static str {
         AtStitch::EmptyJumps => tr("Empty Jumps"),
         AtStitch::NeedleOut => tr("Needle Out"),
         AtStitch::NeedleIn => tr("Needle In"),
+        AtStitch::Object => tr("Sew Objects Here"),
         AtStitch::Clear => tr("Remove Functions Here"),
     }
 }
@@ -481,6 +597,9 @@ pub fn menu_tip(c: AtStitch) -> &'static str {
             "From the stitch cursor the frame moves along the object with no stitches, up to Needle In or to the end of the object. The thread is not cut: add a trim for that.",
         ),
         AtStitch::NeedleIn => tr("The object sews again from the stitch cursor, after Needle Out."),
+        AtStitch::Object => tr(
+            "The selected objects sew inside the object at the stitch cursor, which then goes on: with the same thread there is no extra trim. First set the stitch cursor, then select the objects.",
+        ),
         AtStitch::Clear => {
             tr("Remove the functions at the stitch cursor. With none there: all functions at stitches of the object.")
         }
@@ -497,6 +616,7 @@ pub fn mark_of(k: &FunctionKind) -> (&'static str, Color32) {
         FunctionKind::EmptyJumps { .. } => ("J", Color32::from_rgb(110, 90, 170)),
         FunctionKind::NeedleOut => (egui_phosphor::regular::ARROW_UP, Color32::from_rgb(30, 130, 90)),
         FunctionKind::NeedleIn => (egui_phosphor::regular::ARROW_DOWN, Color32::from_rgb(30, 130, 90)),
+        FunctionKind::Object { .. } => (egui_phosphor::regular::SIGN_IN, Color32::from_rgb(150, 80, 40)),
     }
 }
 
@@ -536,6 +656,61 @@ mod tests {
 
     fn count(s: &StitchDesign, k: StitchKind) -> usize {
         s.records.iter().filter(|r| r.kind == k).count()
+    }
+
+    #[test]
+    fn selected_objects_sew_at_the_cursor() {
+        let (mut h, host) = at_middle();
+        let trims = |h: &mut Harness| count(&h.st.plan_view().plan.stitches, StitchKind::Trim);
+        // No other object is selected.
+        h.st.selection.set(host);
+        h.st.at_stitch(AtStitch::Object);
+        assert!(h.st.message.contains("Select"), "{}", h.st.message);
+        // A small fill of the same thread at the cursor.
+        let c = h.st.cursor_design_point().unwrap();
+        let guest = h.st.doc.edit("test", |d| {
+            let t = d.object(host).unwrap().thread;
+            let p = |x: f64, y: f64| c + emb_geom::Point::new(x, y);
+            let outer = emb_geom::Path::polygon(&[p(1.0, 1.0), p(9.0, 1.0), p(9.0, 9.0), p(1.0, 9.0)]);
+            d.add_object(
+                t,
+                ObjectKind::Fill {
+                    outer,
+                    holes: vec![],
+                    params: Default::default(),
+                },
+            )
+        });
+        h.frame(vec![]);
+        let before = trims(&mut h);
+        h.st.selection.set(guest);
+        let steps = h.st.doc.undo_len();
+        h.st.at_stitch(AtStitch::Object);
+        assert_eq!(h.st.doc.undo_len(), steps + 1, "{}", h.st.message);
+        assert!(h.st.message.contains("inside object #1"), "{}", h.st.message);
+        assert_eq!(trims(&mut h), before - 1, "no trim for it, and none at its old place");
+        let plan = h.st.plan_view().plan.clone();
+        let own = plan.spans.iter().filter(|s| s.object == host).count();
+        assert_eq!(own, 2);
+        assert_eq!(h.st.doc.design().index_of(guest), Some(1));
+        // The lists and the panels show it.
+        h.frame(vec![]);
+        assert!(inside_text(h.st.doc.design(), host).contains("#1"));
+        assert_eq!(h.st.selected(), [guest]);
+        // The host cannot sew in it.
+        h.st.cursor = Some(plan.spans.iter().find(|s| s.object == guest).unwrap().records.start + 5);
+        h.st.selection.set(host);
+        h.st.at_stitch(AtStitch::Object);
+        assert!(h.st.message.contains("cannot"), "{}", h.st.message);
+        // Delete it: the function goes; undo brings both back.
+        h.st.selection.set(guest);
+        h.st.delete_selected();
+        let fs = |h: &Harness| h.st.doc.design().object(host).unwrap().stitch_functions.len();
+        assert_eq!(fs(&h), 0);
+        h.st.undo();
+        assert_eq!(fs(&h), 1);
+        h.st.doc.edit("test", |d| d.free_inserted(guest));
+        assert_eq!(trims(&mut h), before);
     }
 
     #[test]

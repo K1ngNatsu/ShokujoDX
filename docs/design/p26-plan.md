@@ -60,3 +60,13 @@ Milestone 2 is done in software (2026-12-27): empty stitches, empty jumps and
 needle out. DST, TAP, EXP, XXX and U01 files have all of them; the export says
 what another format leaves out. Open: the run on the owner's Tajima, with the
 seven files of `tools/make-sewout-kit-p26.py`.
+
+Milestone 3 is done (2026-12-27): Reshape selects many nodes with a box and
+moves and deletes them together, the Stitch List filters by length and edits
+the stitches of stitch objects, and Stitch Count gives raw stitches a target
+count. With 20,000 stitches a frame takes 3 to 8 ms, also with 10,000 needle
+points selected (the table in ADR 0283).
+
+Milestone 4 is done (2026-12-27): objects sew inside another object at the
+stitch cursor, with travel stitches and no trim up to 12 mm for the same
+thread, and Join While Drawing is Closest Join as a switch.

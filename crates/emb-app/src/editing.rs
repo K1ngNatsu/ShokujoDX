@@ -97,6 +97,8 @@ pub struct EditSettings {
     pub duplicate_offset_mm: f64,
     /// Reshape shows the handles of all nodes, not only of the selected node.
     pub all_handles: bool,
+    /// Closest Join for each new object of the draw tools.
+    pub join_drawn: bool,
 }
 
 impl Default for EditSettings {
@@ -105,6 +107,7 @@ impl Default for EditSettings {
             paste: PasteHow::default(),
             duplicate_offset_mm: 5.0,
             all_handles: false,
+            join_drawn: false,
         }
     }
 }
@@ -403,6 +406,12 @@ pub fn options_ui(ui: &mut egui::Ui, e: &mut EditSettings, units: Units) {
             ui.label(tr("Reshape"));
             ui.checkbox(&mut e.all_handles, tr("Show the handles of all nodes"))
                 .on_hover_text(tr("Else only the selected node shows its handles."));
+            ui.end_row();
+            ui.label(tr("New objects"));
+            ui.checkbox(&mut e.join_drawn, tr("Join While Drawing"))
+                .on_hover_text(tr(
+                    "Closest Join for each object that you draw: the object before it ends at the nearest point, and the new one starts there. For objects of the same thread.",
+                ));
             ui.end_row();
         });
 }

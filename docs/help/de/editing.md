@@ -2,7 +2,7 @@
 id: editing
 title: Objekte ändern
 group: design
-keywords: bearbeiten, kopieren, ausschneiden, einfügen, inhalte einfügen, nach auswahl einfügen, duplizieren, löschen, clipart, auswählen, nach farbe, nach art, teilen, verbinden, aufteilen, messer, an nadel teilen, loch, löcher entfernen, löcher füllen, eckenradius, loch aus umriss, rahmen, vereinfachen, knoten, linie fortsetzen, redwork, verzweigung, form schließen, umkehren, seiten tauschen, maschinenfunktionen, stopp, fadenschnitt, anfangsvernähen, endvernähen, vernähstich, stopp an einem stich, farbwechsel im objekt, hinweis
+keywords: bearbeiten, kopieren, ausschneiden, einfügen, inhalte einfügen, nach auswahl einfügen, duplizieren, löschen, clipart, auswählen, nach farbe, nach art, teilen, verbinden, aufteilen, messer, an nadel teilen, loch, löcher entfernen, löcher füllen, eckenradius, loch aus umriss, rahmen, vereinfachen, knoten, linie fortsetzen, redwork, verzweigung, form schließen, umkehren, seiten tauschen, maschinenfunktionen, stopp, fadenschnitt, anfangsvernähen, endvernähen, vernähstich, stopp an einem stich, farbwechsel im objekt, hinweis, Objekt in einem Objekt, Objekt einfügen, hier sticken
 ---
 # Objekte ändern
 
@@ -212,6 +212,9 @@ Bereich **Stiche > Am Stichcursor** auf:
   **Nadel ein** ist das ganze Objekt ein Weg für den Rahmen, und die Maschine
   schneidet vorher den Faden. Mitten in einem Objekt wird der Faden nicht
   geschnitten: Fügen Sie dafür **Faden hier schneiden** hinzu.
+- **Objekte hier sticken**: Die ausgewählten Objekte sticken innerhalb des
+  Objekts am Stichcursor, dann geht dieses Objekt weiter. Setzen Sie zuerst
+  den Cursor, dann wählen Sie die Objekte aus.
 - **Funktionen hier entfernen** nimmt sie weg.
 
 Objekteigenschaften > **Maschinenfunktionen** zeigt die Funktionen des
@@ -226,3 +229,12 @@ weg, und das Programm sagt es Ihnen.
 Ein Design mit einem Stopp oder Farbwechsel an einem Stich lässt sich in
 einer Programmversion, die diese nicht kennt, nicht öffnen: Sie würde ohne
 den Stopp oder in der falschen Farbe sticken.
+
+**Ein Objekt in einem anderen Objekt.** Bei gleichem Garn gehen bis 12 mm
+Verbindungsstiche zum Objekt und zurück, es gibt also keinen zusätzlichen
+Fadenschnitt. Ist der Weg länger, schneidet die Maschine hin und zurück;
+**Schneiden danach: Verbindungsstiche** stickt auch einen solchen Weg. Das
+Objekt kommt in der Reihenfolge direkt nach dem anderen; dort steht, in
+welchem Objekt es stickt. **Für sich allein** in den Objekteigenschaften
+nimmt es wieder heraus. Eine Programmversion, die das nicht kennt, stickt das
+Objekt nach dem anderen.

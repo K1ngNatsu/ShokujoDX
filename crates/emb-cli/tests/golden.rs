@@ -720,6 +720,12 @@ fn stitch_control() {
     golden("stitch-control");
 }
 
+/// P26: objects that sew inside other objects.
+#[test]
+fn objects_inside() {
+    golden("objects-inside");
+}
+
 /// P26: functions at stitches of objects. (Not `golden`: a VP3 file has no
 /// empty jumps and no way with the needle out.)
 #[test]

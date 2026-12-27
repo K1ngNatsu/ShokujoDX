@@ -162,6 +162,14 @@ drehen oder skalieren Sie ihn. Bei einem Stichobjekt (aus einer
 Maschinendatei) verschiebt Umformen einzelne Einstichpunkte, fügt sie
 hinzu und löscht sie.
 
+**Mehrere Knoten zugleich.** Ziehen Sie von einer freien Stelle aus einen
+Rahmen um die Knoten, um sie auszuwählen; mit **Umschalt** oder **Strg**
+fügen der Rahmen und ein Klick Knoten hinzu. Ziehen Sie einen der
+ausgewählten Knoten, um alle zu verschieben, oder nehmen Sie die
+Pfeiltasten. **Entf** entfernt sie. Jedes davon ist ein Schritt für
+Rückgängig. So verschieben oder löschen Sie auch eine Gruppe von
+Einstichpunkten eines Stichobjekts.
+
 ## Stichwinkel, Löcher und Schnitte
 
 Diese Werkzeuge sind in drei Bereichen des Menübands:

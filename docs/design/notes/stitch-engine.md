@@ -35,6 +35,8 @@ This file has the notes of one area of the project. The stitch plan: stitches, t
 - An object can sew with more than one thread: count colors by the `ColorChange` records and `StitchDesign::threads`, never by `DesignObject::thread` alone (`DesignObject::threads` for the list).
 - `Run::under` marks the underlay points of a run (`Sewer::mark_under`), so that a function in the underlay stays there; `Run::thread` gives one run its own thread.
 
+- Objects inside objects (ADR 0284, P26): `FunctionKind::Object` in the host, `Design::inserted` (guest to host; circles and damaged lists fall out), `Design::insert_into` and `free_inserted`. The router of the plan (`plan::Router::own_steps`) sews the host in parts, so an object can have more than one `ObjectSpan`: take all of them (`find` gives the first part only). `Design::sewn_color_blocks` leaves the inserted objects out.
+
 ## Runs
 
 - A center line with more than one middle line is a `RunPass::Branch` run whose middle lines meet at the joints (`click::joined_ends`); the network walk (`emb_stitch::network`) uses a stack, not recursion, sews a bean stitch on the first pass of each line, and Branching is an Euler path (the shortest ways between pairs of odd nodes sewn two times; ADR 0213).

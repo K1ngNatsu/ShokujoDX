@@ -294,8 +294,9 @@ pub fn from_str(s: &str) -> Result<Design, ModelError> {
         .get_mut("design")
         .map(Value::take)
         .ok_or_else(|| ModelError::UnsupportedProject(text::tr("design is missing").into()))?;
-    let design: Design = serde_json::from_value(design_value)?;
+    let mut design: Design = serde_json::from_value(design_value)?;
     validate(&design)?;
+    design.settle_inserted();
     Ok(design)
 }
 

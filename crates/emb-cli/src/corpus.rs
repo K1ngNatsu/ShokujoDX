@@ -13,7 +13,7 @@ use emb_model::{
     SatinGeometry, SatinParams, ThreadId, Underlay, UnderlayLayer,
 };
 
-pub const NAMES: [&str; 95] = [
+pub const NAMES: [&str; 96] = [
     "circle-fill",
     "satin-column",
     "s-curve",
@@ -89,6 +89,7 @@ pub const NAMES: [&str; 95] = [
     "satin-lean-bands",
     "stitch-control",
     "stitch-functions",
+    "objects-inside",
     "view-satin-angles",
     "view-fill-border",
     "view-underlay",
@@ -164,6 +165,7 @@ pub fn build(name: &str) -> Option<Design> {
         "satin-lean-bands" => satin_lean_bands(),
         "stitch-control" => stitch_control(),
         "stitch-functions" => stitch_functions(),
+        "objects-inside" => objects_inside(),
         "patterns" => patterns(),
         "effects" => effects(),
         "blends" => blends(),
@@ -3736,6 +3738,38 @@ fn satin_lean_bands() -> Design {
             o.group = Some(g);
         }
     }
+    d
+}
+
+/// P26 Milestone 4: a fill with a star of the same thread and a dot of
+/// another one sewn inside it, and a line with a square in it.
+fn objects_inside() -> Design {
+    use emb_model::StitchPlace;
+    let mut d = Design::new("");
+    let blue = d.add_thread("Blue", Rgb(40, 90, 170));
+    let gold = d.add_thread("Gold", Rgb(230, 180, 40));
+    let square = |c: Point, r: f64| ObjectKind::Fill {
+        outer: Path::rect(emb_geom::BBox::new(c - p(r, r), c + p(r, r))),
+        holes: Vec::new(),
+        params: FillParams::default(),
+    };
+    let line = |pts: &[Point]| ObjectKind::Running {
+        path: pts[1..]
+            .iter()
+            .fold(Path::new().move_to(pts[0]), |path, q| path.line_to(*q)),
+        params: RunningParams::default(),
+    };
+    let ground = d.add_object(blue, square(p(0.0, 0.0), 20.0));
+    let part = d.add_object(blue, square(p(28.0, 0.0), 4.0));
+    let dot = d.add_object(gold, square(p(0.0, -26.0), 3.0));
+    d.insert_into(ground, StitchPlace::at(p(20.0, 0.0)), &[part]);
+    d.insert_into(ground, StitchPlace::at(p(0.0, -20.0)), &[dot]);
+    let long = d.add_object(blue, line(&[p(-30.0, 35.0), p(30.0, 35.0)]));
+    let small = d.add_object(
+        blue,
+        line(&[p(0.0, 38.0), p(4.0, 38.0), p(4.0, 42.0), p(0.0, 42.0), p(0.0, 38.0)]),
+    );
+    d.insert_into(long, StitchPlace::at(p(0.0, 35.0)), &[small]);
     d
 }
 

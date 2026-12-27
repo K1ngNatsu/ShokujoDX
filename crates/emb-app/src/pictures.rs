@@ -988,6 +988,29 @@ fn scenes() -> Vec<Scene> {
     // Fix Stitches with the sample design opened as a machine file with no
     // trims (ADR 0172): long jumps with no trim.
     // Functions at stitches of an object (P26), and their marks.
+    v.push(Scene::new("edit stitches", View::Screen, |st, _| {
+        // The design as the stitches of a machine file.
+        let plan = st.plan_view().plan.clone();
+        st.doc.edit("Stitches", |d| {
+            for id in d.objects().iter().map(|o| o.id).collect::<Vec<_>>() {
+                d.remove_object(id);
+            }
+            for (block, kind, _) in emb_model::objects_from_stitches(&plan.stitches) {
+                let t = plan.stitches.threads[block].id;
+                d.add_object(t, kind);
+            }
+        });
+        let id = st.doc.design().objects()[0].id;
+        st.selection.set(id);
+        st.set_tool(crate::draw::Tool::Reshape);
+        let nodes = (60..260).map(|idx| (0, emb_geom::nodes::NodeId { sub: 0, idx }));
+        st.select_nodes(nodes.collect());
+        st.stitch_edit.filter = true;
+        st.stitch_edit.to_mm = 1.0;
+        st.show_plan = true;
+        st.focus_tab = Some(Tab::StitchList);
+        st.stitch_count.open = true;
+    }));
     v.push(Scene::new("stitch functions", View::Screen, |st, _| {
         let id = st.doc.design().objects()[0].id;
         st.selection.set(id);
@@ -1002,6 +1025,15 @@ fn scenes() -> Vec<Scene> {
             };
             st.cursor = Some(s.records.start + s.records.len() * part / 7);
             st.at_stitch(c);
+        }
+        // An object that sews inside it.
+        let plan = st.plan_view().plan.clone();
+        let other = st.doc.design().objects()[2].id;
+        if let Some(s) = plan.spans.iter().find(|s| s.object == id) {
+            st.cursor = Some(s.records.start + s.records.len() / 2);
+            st.selection.set(other);
+            st.at_stitch(crate::stitch_functions::AtStitch::Object);
+            st.selection.set(id);
         }
         st.doc.edit("Note", |d| {
             if let Some(emb_model::FunctionKind::Stop { note }) = d

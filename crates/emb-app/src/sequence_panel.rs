@@ -109,6 +109,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         return;
     }
 
+    st.seq_inside = design.inserted().into_iter().map(|(id, i)| (id, i.host)).collect();
     let mut slots: Vec<Slot> = Vec::new();
     let mut hovered_now = None;
     let blocks = design.color_blocks();
@@ -632,7 +633,13 @@ fn object_row(
             ui,
             &p,
             detail_at,
-            detail(obj),
+            match st.seq_inside.get(&obj.id) {
+                Some(host) => {
+                    let text = crate::stitch_functions::inside_text(st.doc.design(), *host);
+                    format!("{text} · {}", detail(obj))
+                }
+                None => detail(obj),
+            },
             FontId::proportional(11.0),
             v.weak_text_color(),
             right,

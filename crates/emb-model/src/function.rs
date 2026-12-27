@@ -9,6 +9,8 @@
 //! (`emb_stitch::plan`). So a reshape, another density or another stitch
 //! type keeps it.
 
+use std::collections::{HashMap, HashSet};
+
 use emb_geom::Point;
 use serde::{Deserialize, Serialize};
 
@@ -41,6 +43,8 @@ pub enum FunctionKind {
     NeedleOut,
     /// The needle goes in again from here.
     NeedleIn,
+    /// Another object sews here, and then this object goes on (ADR 0284).
+    Object { id: ObjectId },
 }
 
 impl FunctionKind {
@@ -110,6 +114,14 @@ impl StitchFunction {
         }
     }
 
+    /// The object that sews at the function.
+    pub fn inserted(&self) -> Option<ObjectId> {
+        match self.kind {
+            FunctionKind::Object { id } => Some(id),
+            _ => None,
+        }
+    }
+
     pub fn thread_mut(&mut self) -> Option<&mut ThreadId> {
         match &mut self.kind {
             FunctionKind::Color { thread } => Some(thread),
@@ -126,8 +138,159 @@ impl StitchFunction {
             FunctionKind::Trim
             | FunctionKind::EmptyStitches { .. }
             | FunctionKind::EmptyJumps { .. }
-            | FunctionKind::NeedleIn => false,
+            | FunctionKind::NeedleIn
+            // (The object then sews at its place in the sew order.)
+            | FunctionKind::Object { .. } => false,
         }
+    }
+}
+
+/// An object that sews inside another one ([`Design::inserted`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Inserted {
+    /// The object that it sews in.
+    pub host: ObjectId,
+    /// The number of the function of the host.
+    pub index: usize,
+    /// 1, or more in an object that is itself in another one.
+    pub depth: usize,
+}
+
+/// An object in an object in an object: not deeper than this.
+const MAX_INSERTED_DEPTH: usize = 8;
+
+impl Design {
+    /// The objects that sew inside another object (ADR 0284), each with its
+    /// host. An object sews one time: the first function that names it
+    /// counts. A function counts for nothing if its object is not there,
+    /// does not sew, or has the host in it.
+    pub fn inserted(&self) -> HashMap<ObjectId, Inserted> {
+        let mut out: HashMap<ObjectId, Inserted> = HashMap::new();
+        if self
+            .objects()
+            .iter()
+            .all(|o| o.stitch_functions.iter().all(|f| f.inserted().is_none()))
+        {
+            return out;
+        }
+        let sews: HashSet<ObjectId> = (self.objects().iter())
+            .filter(|o| o.kind.sews())
+            .map(|o| o.id)
+            .collect();
+        for o in self.objects().iter().filter(|o| o.kind.sews()) {
+            for (index, f) in o.stitch_functions.iter().enumerate().take(StitchFunction::MAX) {
+                let Some(id) = f.inserted() else { continue };
+                if !sews.contains(&id) || out.contains_key(&id) {
+                    continue;
+                }
+                // Up from the host: the object must not be there.
+                let (mut at, mut depth, mut round) = (o.id, 1, o.id == id);
+                while let Some(up) = out.get(&at).filter(|_| !round) {
+                    at = up.host;
+                    depth += 1;
+                    round = at == id || depth > MAX_INSERTED_DEPTH;
+                }
+                if !round {
+                    out.insert(
+                        id,
+                        Inserted {
+                            host: o.id,
+                            index,
+                            depth: 1,
+                        },
+                    );
+                }
+            }
+        }
+        // The depth, now that all the hosts are known; one that is too deep
+        // sews at its place in the sew order.
+        let hosts: HashMap<ObjectId, ObjectId> = out.iter().map(|(id, i)| (*id, i.host)).collect();
+        out.retain(|_, i| {
+            let mut at = i.host;
+            while let Some(up) = hosts.get(&at).filter(|_| i.depth <= MAX_INSERTED_DEPTH) {
+                at = *up;
+                i.depth += 1;
+            }
+            i.depth <= MAX_INSERTED_DEPTH
+        });
+        out
+    }
+
+    /// Removes the functions that name an object that is not there, or their
+    /// own object. After each change of the design: a new object can get the
+    /// id of one that went, and it must not sew in its place.
+    pub(crate) fn settle_inserted(&mut self) {
+        let wrong = |o: &DesignObject, ids: &HashSet<ObjectId>| {
+            let bad = |f: &StitchFunction| f.inserted().is_some_and(|id| id == o.id || !ids.contains(&id));
+            o.stitch_functions.iter().any(bad)
+        };
+        if self
+            .objects()
+            .iter()
+            .all(|o| o.stitch_functions.iter().all(|f| f.inserted().is_none()))
+        {
+            return;
+        }
+        let ids: HashSet<ObjectId> = self.objects().iter().map(|o| o.id).collect();
+        let all: Vec<ObjectId> = (self.objects().iter())
+            .filter(|o| wrong(o, &ids))
+            .map(|o| o.id)
+            .collect();
+        for id in all {
+            if let Some(o) = self.object_mut(id) {
+                o.stitch_functions
+                    .retain(|f| f.inserted().is_none_or(|i| i != id && ids.contains(&i)));
+            }
+        }
+    }
+
+    /// The objects `guests` sew inside object `host` at `place`, one after
+    /// the other, and come right after it in the sew order. Returns how many
+    /// do: not the host, an object that it sews in, or one that does not
+    /// sew.
+    pub fn insert_into(&mut self, host: ObjectId, place: StitchPlace, guests: &[ObjectId]) -> usize {
+        let hosts = self.inserted();
+        // The host and the objects that it sews in.
+        let mut up = vec![host];
+        while let Some(i) = up.last().and_then(|id| hosts.get(id)) {
+            up.push(i.host);
+        }
+        let depth = |id: ObjectId| hosts.get(&id).map_or(0, |i| i.depth);
+        let mut n = 0;
+        for &id in guests {
+            let sews = self.object(id).is_some_and(|o| o.kind.sews());
+            if !sews || up.contains(&id) || depth(host) >= MAX_INSERTED_DEPTH {
+                continue;
+            }
+            self.free_inserted(id);
+            let (Some(from), Some(at)) = (self.index_of(id), self.index_of(host)) else {
+                continue;
+            };
+            let Some(o) = self.object_mut(host) else { continue };
+            if o.stitch_functions.len() >= StitchFunction::MAX {
+                break;
+            }
+            o.stitch_functions
+                .push(StitchFunction::new(place, FunctionKind::Object { id }));
+            n += 1;
+            self.move_object(id, if from < at { at + n - 1 } else { at + n });
+        }
+        n
+    }
+
+    /// Object `id` sews at its own place in the sew order again. Returns
+    /// `true` if it was inside another object.
+    pub fn free_inserted(&mut self, id: ObjectId) -> bool {
+        let hosts: Vec<ObjectId> = (self.objects().iter())
+            .filter(|o| o.stitch_functions.iter().any(|f| f.inserted() == Some(id)))
+            .map(|o| o.id)
+            .collect();
+        for h in &hosts {
+            if let Some(o) = self.object_mut(*h) {
+                o.stitch_functions.retain(|f| f.inserted() != Some(id));
+            }
+        }
+        !hosts.is_empty()
     }
 }
 
@@ -149,6 +312,11 @@ impl Design {
                 && self.thread(t).is_none()
             {
                 return Err(text::fill("there is no thread {}", &[&t.0]));
+            }
+            if let Some(id) = f.inserted()
+                && !self.object(id).is_some_and(|o| o.kind.sews())
+            {
+                return Err(text::fill("there is no object {} that sews", &[&id.0]));
             }
         }
         Ok(())
@@ -247,7 +415,7 @@ impl Design {
             for f in &o.stitch_functions {
                 if f.thread().is_some() {
                     lost += 1;
-                } else {
+                } else if f.inserted() != Some(id) {
                     kept.push(f.clone());
                 }
             }
@@ -297,6 +465,61 @@ mod tests {
             StitchFunction::new(place(20.0, 0.7), FunctionKind::Trim),
         ];
         (d, id, [red, blue])
+    }
+
+    /// The line of `design`, with a second line that sews inside it, and a
+    /// third.
+    fn nested() -> (crate::Document, [ObjectId; 3]) {
+        let mut d = Design::new("t");
+        let red = d.add_thread("Red", Rgb(200, 0, 0));
+        let a = d.add_object(red, line(0.0, 30.0));
+        let b = d.add_object(red, line(5.0, 8.0));
+        let c = d.add_object(red, line(40.0, 48.0));
+        assert_eq!(d.insert_into(a, place(10.0, 0.3), &[c]), 1);
+        (crate::Document::new(d), [a, b, c])
+    }
+
+    fn host_of(d: &Design, id: ObjectId) -> Option<ObjectId> {
+        d.inserted().get(&id).map(|i| i.host)
+    }
+
+    #[test]
+    fn an_object_inside_another_one_goes_with_copies_and_changes() {
+        let (mut doc, [a, b, c]) = nested();
+        let order = |d: &Design| d.objects().iter().map(|o| o.id).collect::<Vec<_>>();
+        assert_eq!(order(doc.design()), [a, c, b], "right after its host");
+        assert_eq!(doc.design().sewn_color_blocks()[0].1, [a, b]);
+        assert_eq!(crate::project::version_of(doc.design()), 1);
+        let back = crate::project::from_str(&crate::project::to_string(doc.design())).unwrap();
+        assert_eq!(host_of(&back, c), Some(a));
+        // A copy of both has its own object inside; a copy of the host has
+        // none.
+        let both = doc.edit("t", |d| d.duplicate_objects(&[a, c], Point::ZERO));
+        assert_eq!(host_of(doc.design(), both[1]), Some(both[0]));
+        assert_eq!(host_of(doc.design(), c), Some(a));
+        let one = doc.edit("t", |d| d.duplicate_objects(&[a], Point::ZERO))[0];
+        assert!(doc.design().object(one).unwrap().stitch_functions.is_empty());
+        // The parts of the object sew there too.
+        let parts = doc.edit("t", |d| d.replace_with(c, vec![line(40.0, 44.0), line(44.0, 48.0)]));
+        assert!(parts.iter().all(|p| host_of(doc.design(), *p) == Some(a)));
+        doc.undo();
+        // Delete it: a new object with its id is not inside.
+        doc.edit("t", |d| d.remove_object(c));
+        assert!(doc.design().object(a).unwrap().stitch_functions.is_empty());
+        doc.undo();
+        assert_eq!(host_of(doc.design(), c), Some(a));
+        // Delete the host: the object sews alone.
+        doc.edit("t", |d| d.remove_object(a));
+        assert_eq!(host_of(doc.design(), c), None);
+        doc.undo();
+        // Not in itself, and not in an object that it has in it.
+        let n = doc.edit("t", |d| d.insert_into(c, place(41.0, 0.0), &[a, c]));
+        assert_eq!(n, 0);
+        // To another host: it leaves the first one.
+        doc.edit("t", |d| d.insert_into(b, place(6.0, 0.0), &[c]));
+        assert_eq!(host_of(doc.design(), c), Some(b));
+        assert_eq!(order(doc.design())[..3], [a, b, c]);
+        assert!(doc.design().object(a).unwrap().stitch_functions.is_empty());
     }
 
     #[test]

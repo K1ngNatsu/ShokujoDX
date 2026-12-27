@@ -2,7 +2,7 @@
 id: arranging
 title: Organizar y el orden de bordado
 group: design
-keywords: organizar, girar, rotar, reflejar, voltear, sesgar, inclinar, puntos de referencia, centrar, alinear, espaciar por igual, distribuir, mismo tamaño, copias, disposición, espejo combinado, matriz, corona, caleidoscopio, reflejar, agrupar, desagrupar, bloquear, desbloquear, orden de bordado, secuencia, cambios de color, orden más corto, orden para gorras, unión más cercana, orden de clic, bordar más rápido, unir hilos, detalles pequeños, distancia de corte, huecos
+keywords: organizar, girar, rotar, reflejar, voltear, sesgar, inclinar, puntos de referencia, centrar, alinear, espaciar por igual, distribuir, mismo tamaño, copias, disposición, espejo combinado, matriz, corona, caleidoscopio, reflejar, agrupar, desagrupar, bloquear, desbloquear, orden de bordado, secuencia, cambios de color, orden más corto, orden para gorras, unión más cercana, orden de clic, bordar más rápido, unir hilos, detalles pequeños, distancia de corte, huecos, unir al dibujar
 ---
 # Organizar y el orden de bordado
 
@@ -103,7 +103,8 @@ cuesta tiempo.
   desplazamiento ahorró.
 - **Unión más cercana**: cada objeto termina en el punto más cercano al
   siguiente, que empieza allí. Así los huecos cortos reciben puntadas de
-  desplazamiento, no cortes.
+  desplazamiento, no cortes. Con **Unir al dibujar** activado, cada objeto que
+  dibuje se une así al objeto anterior, si los dos tienen el mismo hilo.
 - **Bordar más rápido** hace cuatro cosas en una ventana, cada una activada
   o no: **Unir hilos parecidos** (los hilos cuyos colores difieren en el
   valor o menos pasan a ser el hilo que borda más), **Quitar detalles

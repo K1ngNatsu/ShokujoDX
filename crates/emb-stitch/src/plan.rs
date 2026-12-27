@@ -13,6 +13,8 @@ use emb_model::{
 
 use std::collections::HashMap;
 
+use emb_model::function::Inserted;
+
 use crate::hidden::{Cover, TRAVEL_STITCH_MM};
 use crate::object::{Run, RunLink, StitchCache, StitchError, StopReason};
 use crate::running;
@@ -219,6 +221,14 @@ struct Routed {
     /// The first and the last run of the object.
     first: bool,
     last: bool,
+    /// The run goes into an object that sews inside another one, or out of
+    /// it (ADR 0284): with the same thread, a longer gap sews with no trim.
+    crosses: bool,
+    /// The run starts an object that sews inside another one: that one, and
+    /// the number of its function.
+    enters: Option<(ObjectId, usize)>,
+    /// The object goes on after an object in it: if its needle is out.
+    resume: Option<bool>,
     /// The functions after needle points of the run: the number of the point
     /// and of the function, in order.
     acts: Vec<(usize, usize)>,
@@ -231,8 +241,15 @@ enum Step {
     Act {
         object: ObjectId,
         index: usize,
+        /// As in [`Routed`].
+        resume: Option<bool>,
     },
 }
+
+/// With the same thread, the way to an object that sews inside another one
+/// and back has travel stitches and no trim up to this distance, mm (the
+/// trim mode Auto): the object before and after covers most of it.
+pub const INSIDE_TRAVEL_MM: f64 = 12.0;
 
 /// Builds the stitch plan for the design.
 pub fn build_plan(design: &Design, opts: &PlanOptions, cache: &mut StitchCache) -> StitchPlan {
@@ -260,12 +277,23 @@ pub fn build_plan_until(
     }
     let blocks = design.sewn_color_blocks();
     // Hidden travel (ADR 0082) needs the cover of the objects that sew later.
-    let places: HashMap<ObjectId, u32> = blocks
+    let inside = design.inserted();
+    let mut places: HashMap<ObjectId, u32> = blocks
         .iter()
         .flat_map(|(_, ids)| ids.iter().copied())
         .enumerate()
         .map(|(k, id)| (id, k as u32))
         .collect();
+    // An object inside another one has the place of that one.
+    for id in inside.keys() {
+        let mut at = *id;
+        while let Some(up) = inside.get(&at) {
+            at = up.host;
+        }
+        if let Some(&k) = places.get(&at) {
+            places.insert(*id, k);
+        }
+    }
     if design.objects().iter().any(|o| o.functions.trim == TrimMode::Hidden) {
         b.cover = Cover::new(design, &places, &to_out);
     }
@@ -274,6 +302,8 @@ pub fn build_plan_until(
         to_design: to_out.inverse().unwrap_or(Transform::IDENTITY),
         cache,
         warnings: Vec::new(),
+        design,
+        inside,
     };
     // The object before sews over foam.
     let mut last_puff = false;
@@ -307,9 +337,11 @@ pub fn build_plan_until(
         for step in &block {
             let r = match step {
                 Step::Run(r) => r,
-                Step::Act { object, index } => {
+                Step::Act { object, index, resume } => {
                     b.now = *object;
-                    if prev != Some(*object) && out_of != Some(*object) {
+                    if let Some(out) = *resume {
+                        b.out = out;
+                    } else if prev != Some(*object) && out_of != Some(*object) {
                         b.out = false;
                     }
                     out_of = Some(*object);
@@ -320,7 +352,9 @@ pub fn build_plan_until(
             b.change_thread(r.thread);
             // An object starts with the needle in, if it does not say so
             // before its first stitch.
-            if prev != Some(r.id) && out_of != Some(r.id) {
+            if let Some(out) = r.resume {
+                b.out = out;
+            } else if prev != Some(r.id) && out_of != Some(r.id) {
                 b.out = false;
             }
             // Puff: a stop to put the foam on before the first of the puff
@@ -339,11 +373,20 @@ pub fn build_plan_until(
             let join = match (r.link, prev) {
                 (RunLink::Jump, _) => Join::Jump,
                 (RunLink::Trim, _) => Join::Trim(TrimMode::Always),
-                (RunLink::Travel, _) => Join::Travel,
-                (RunLink::Auto, Some(p)) if p != r.id => {
+                (RunLink::Travel, _) if !r.crosses => Join::Travel,
+                (RunLink::Auto | RunLink::Travel, Some(p)) if p != r.id => {
                     Join::Trim(design.object(p).map_or(TrimMode::Auto, |o| o.functions.trim))
                 }
-                (RunLink::Auto, _) => Join::Trim(TrimMode::Auto),
+                (RunLink::Auto | RunLink::Travel, _) => Join::Trim(TrimMode::Auto),
+            };
+            // Into an object inside another one, or out of it: travel
+            // stitches where the trim distance would give a trim.
+            let gap = b.needle.distance(r.points[0]);
+            let join = match join {
+                Join::Trim(TrimMode::Auto) if r.crosses && gap > b.opts.trim_mm && gap <= INSIDE_TRAVEL_MM => {
+                    Join::Trim(TrimMode::Run)
+                }
+                join => join,
             };
             // The records of the run start after the trim and jump before it, if any.
             if let Some(reason) = r.stop {
@@ -368,6 +411,12 @@ pub fn build_plan_until(
                 .iter()
                 .position(|r| !matches!(r.kind, StitchKind::Jump | StitchKind::Slow | StitchKind::Fast))
                 .map_or(if moves && b.lifted { run } else { end }, |i| run + i);
+            if let Some((object, index)) = r.enters {
+                // Before the functions of the run itself.
+                let at = b.functions.iter().rposition(|f| f.record < start).map_or(0, |k| k + 1);
+                let record = start.min(end - 1);
+                b.functions.insert(at, PlanFunction { record, object, index });
+            }
             let (first, last) = (r.points[0], r.points[r.points.len() - 1]);
             match b.spans.last_mut() {
                 Some(s) if s.object == r.id => {
@@ -431,11 +480,14 @@ pub fn function_place(
     let recs = &plan.stitches.records;
     let at = recs.get(record)?.pos;
     let span = plan.spans.iter().find(|s| s.records.contains(&record))?;
+    // An object with another one in it has more than one span.
+    let own = || plan.spans.iter().filter(|s| s.object == span.object);
+    let first = own().next()?;
     let obj = design.object(span.object)?;
     let to_out = design.output_transform();
     let to_design = to_out.inverse()?;
     // The object of the plan starts at this needle position.
-    let before = plan.stitches.records[..span.records.start]
+    let before = plan.stitches.records[..first.records.start]
         .iter()
         .rfind(|r| r.kind == StitchKind::Stitch)
         .map(|r| r.pos)
@@ -451,7 +503,12 @@ pub fn function_place(
         before.unwrap_or(Point::ZERO),
     );
     let near = NeedlePoints::new(&runs);
-    let along = (record - span.records.start) as f64 / span.records.len().max(1) as f64;
+    let total: usize = own().map(|s| s.records.len()).sum();
+    let done: usize = own()
+        .take_while(|s| s.records.start < span.records.start)
+        .map(|s| s.records.len())
+        .sum();
+    let along = (done + record - span.records.start) as f64 / total.max(1) as f64;
     let (run, k) = near.nearest(at, along, None)?;
     Some((
         span.object,
@@ -562,12 +619,66 @@ struct Router<'a> {
     to_design: Transform,
     cache: &'a mut StitchCache,
     warnings: Vec<PlanWarning>,
+    design: &'a Design,
+    /// The objects that sew inside another object. Each goes when it sews.
+    inside: HashMap<ObjectId, Inserted>,
 }
 
 impl Router<'_> {
     /// Adds the steps of `obj` to `out`. `needle` is where the needle is
     /// before it, and then after it.
     fn object(&mut self, obj: &DesignObject, needle: &mut Point, out: &mut Vec<Step>) {
+        self.own_steps(obj, needle, out);
+        // The objects in it that did not find a place (the object has no
+        // stitches, or a damaged place): they sew after it.
+        while let Some(index) = (self.inside.values())
+            .filter(|i| i.host == obj.id)
+            .map(|i| i.index)
+            .min()
+        {
+            self.guest(obj, index, false, needle, out);
+        }
+    }
+
+    /// Adds the steps of the object that sews at the function `index` of
+    /// `host`. `begun`: the host has sewn something before it. Returns
+    /// `false` if the function has no object.
+    fn guest(
+        &mut self,
+        host: &DesignObject,
+        index: usize,
+        begun: bool,
+        needle: &mut Point,
+        out: &mut Vec<Step>,
+    ) -> bool {
+        let Some(id) = host.stitch_functions.get(index).and_then(StitchFunction::inserted) else {
+            return false;
+        };
+        let right = |i: &Inserted| i.host == host.id && i.index == index;
+        if !self.inside.get(&id).is_some_and(right) {
+            return false;
+        }
+        self.inside.remove(&id);
+        let design = self.design;
+        let from = out.len();
+        if let Some(o) = design.object(id) {
+            self.object(o, needle, out);
+        }
+        let first = out[from..].iter_mut().find_map(|s| match s {
+            Step::Run(r) => Some(r),
+            Step::Act { .. } => None,
+        });
+        match first {
+            Some(r) => {
+                r.crosses = begun;
+                r.enters = Some((host.id, index));
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn own_steps(&mut self, obj: &DesignObject, needle: &mut Point, out: &mut Vec<Step>) {
         let stitches = self.cache.get(obj, self.to_design.apply(*needle));
         let runs = match stitches.as_ref() {
             Ok(s) => &s.runs,
@@ -583,40 +694,114 @@ impl Router<'_> {
         };
         let runs = route_object(obj, runs, &self.to_out, *needle);
         let n = runs.len();
-        if let Some(&last) = runs.last().and_then(|r| r.points.last()) {
-            *needle = last;
-        }
+        let end = runs.last().and_then(|r| r.points.last()).copied();
+        // Where the needle is while the object sews, for the objects in it.
+        let mut at = *needle;
+        let mut begun = false;
         let (between, mut acts) = place_functions(obj, &runs, &self.to_out);
         let mut between = between.into_iter().peekable();
-        // The thread of the last color change of the object.
+        // The thread of the last color change of the object, and if its
+        // needle is out.
         let mut color: Option<ThreadId> = None;
+        let mut lifted = false;
+        // An object in this one sewed after the last step of this one.
+        let mut crosses = false;
+        let functions = &obj.stitch_functions;
+        let state = |index: usize, color: &mut Option<ThreadId>, lifted: &mut bool| {
+            *color = functions[index].thread().or(*color);
+            match functions[index].kind {
+                FunctionKind::NeedleOut => *lifted = true,
+                FunctionKind::NeedleIn => *lifted = false,
+                _ => {}
+            }
+        };
         for (i, r) in runs.into_iter().enumerate() {
             while let Some((_, index)) = between.next_if(|(at, _)| *at == i) {
-                color = obj.stitch_functions[index].thread().or(color);
-                out.push(Step::Act { object: obj.id, index });
+                if functions[index].inserted().is_some() {
+                    crosses |= self.guest(obj, index, begun, &mut at, out);
+                    continue;
+                }
+                let resume = crosses.then_some(lifted);
+                state(index, &mut color, &mut lifted);
+                out.push(Step::Act {
+                    object: obj.id,
+                    index,
+                    resume,
+                });
             }
             let acts = std::mem::take(&mut acts[i]);
-            let thread = color.or(r.run.thread).unwrap_or(obj.thread);
-            color = acts
+            // The run in parts: an object sews between two of them.
+            let last = r.points.len() - 1;
+            let cuts: Vec<(usize, usize)> = acts
                 .iter()
-                .rev()
-                .find_map(|(_, index)| obj.stitch_functions[*index].thread())
-                .or(color);
-            out.push(Step::Run(Routed {
-                id: obj.id,
-                points: r.points,
-                travel: r.travel,
-                link: r.run.link,
-                exact: r.run.exact,
-                stop: r.run.stop,
-                long_jumps: r.run.long_jumps,
-                thread,
-                first: i == 0,
-                last: i + 1 == n,
-                acts,
-            }));
+                .filter(|(_, index)| functions[*index].inserted().is_some())
+                .copied()
+                .collect();
+            let mut from = 0;
+            let mut cuts = cuts.into_iter().peekable();
+            loop {
+                let to = cuts.peek().map_or(last, |c| c.0);
+                if to > from || (from == 0 && last == 0) {
+                    let thread = color.or(r.run.thread).unwrap_or(obj.thread);
+                    let resume = crosses.then_some(lifted);
+                    // (The functions at the end of a part are in it.)
+                    let own: Vec<(usize, usize)> = acts
+                        .iter()
+                        .filter(|(k, index)| {
+                            functions[*index].inserted().is_none() && (*k > from || from == 0) && *k <= to
+                        })
+                        .map(|(k, index)| (k - from, *index))
+                        .collect();
+                    for (_, index) in &own {
+                        state(*index, &mut color, &mut lifted);
+                    }
+                    let travel = match r.travel.is_empty() {
+                        true => Vec::new(),
+                        false => r.travel[from..to].to_vec(),
+                    };
+                    out.push(Step::Run(Routed {
+                        id: obj.id,
+                        points: r.points[from..=to].to_vec(),
+                        travel,
+                        link: if from == 0 { r.run.link } else { RunLink::Auto },
+                        exact: r.run.exact,
+                        stop: r.run.stop.filter(|_| from == 0),
+                        long_jumps: r.run.long_jumps,
+                        thread,
+                        first: i == 0 && from == 0,
+                        last: i + 1 == n && to == last,
+                        crosses: std::mem::take(&mut crosses),
+                        enters: None,
+                        resume,
+                        acts: own,
+                    }));
+                    at = r.points[to];
+                    begun = true;
+                    from = to;
+                }
+                match cuts.next() {
+                    Some((_, index)) => crosses |= self.guest(obj, index, begun, &mut at, out),
+                    None => break,
+                }
+            }
         }
-        out.extend(between.map(|(_, index)| Step::Act { object: obj.id, index }));
+        for (_, index) in between {
+            if functions[index].inserted().is_some() {
+                crosses |= self.guest(obj, index, begun, &mut at, out);
+                continue;
+            }
+            let resume = crosses.then_some(lifted);
+            state(index, &mut color, &mut lifted);
+            out.push(Step::Act {
+                object: obj.id,
+                index,
+                resume,
+            });
+        }
+        // An object at the end of this one leaves the needle at its end.
+        if n > 0 {
+            *needle = if crosses { at } else { end.unwrap_or(*needle) };
+        }
     }
 }
 
@@ -1178,6 +1363,8 @@ impl<'a> Builder<'a> {
                 });
                 return;
             }
+            // (The router puts the steps of the object there.)
+            FunctionKind::Object { .. } => return,
             FunctionKind::Stop { .. } => {
                 self.pending_stop = Some(Pending {
                     object,
@@ -1536,6 +1723,172 @@ mod tests {
 
     /// The needle out in the middle of an object, and in again: moves with no
     /// penetration, and the thread stays.
+    /// A line of 30 mm with a small square inside it at 15 mm, `far` mm
+    /// from the line.
+    fn with_a_guest(far: f64, blue: bool) -> (Design, ObjectId, ObjectId) {
+        let mut d = Design::new("t");
+        let red = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+        let other = d.add_thread("Blue", emb_model::Rgb(0, 0, 200));
+        let line = |pts: &[(f64, f64)]| ObjectKind::Running {
+            path: {
+                let mut p = Path::new().move_to(Point::new(pts[0].0, pts[0].1));
+                for q in &pts[1..] {
+                    p = p.line_to(Point::new(q.0, q.1));
+                }
+                p
+            },
+            params: RunningParams {
+                stitch_length_mm: 3.0,
+                ..Default::default()
+            },
+        };
+        let host = d.add_object(red, line(&[(0.0, 0.0), (30.0, 0.0)]));
+        let guest = d.add_object(
+            if blue { other } else { red },
+            line(&[(15.0, far), (18.0, far), (18.0, far + 3.0)]),
+        );
+        d.add_object(red, line(&[(30.0, 0.0), (30.0, 9.0)]));
+        assert_eq!(d.insert_into(host, StitchPlace::at(Point::new(15.0, 0.0)), &[guest]), 1);
+        (d, host, guest)
+    }
+
+    #[test]
+    fn an_object_sews_inside_another_one() {
+        let plan = |d: &Design| build_plan(d, &Default::default(), &mut Default::default());
+        let count = |p: &StitchPlan, k: StitchKind| p.stitches.records.iter().filter(|r| r.kind == k).count();
+        for far in [1.0, 5.0, 8.0] {
+            let (d, host, guest) = with_a_guest(far, false);
+            let p = plan(&d);
+            // The exit test of P26 Milestone 4: the same thread, no trim
+            // but the one at the end.
+            assert_eq!(count(&p, StitchKind::Trim), 1, "{far}");
+            assert_eq!(count(&p, StitchKind::Jump), 0, "{far}");
+            let spans: Vec<ObjectId> = p.spans.iter().map(|s| s.object).collect();
+            assert_eq!(spans[..3], [host, guest, host]);
+            // The host has all its stitches: those of a plan with no guest,
+            // and a second time the needle point where it goes on.
+            let mut alone = d.clone();
+            alone.free_inserted(guest);
+            alone.remove_object(guest);
+            let own = |p: &StitchPlan| -> Vec<Point> {
+                let spans = p.spans.iter().filter(|s| s.object == host);
+                spans
+                    .flat_map(|s| p.stitches.records[s.records.clone()].iter().map(|r| r.pos))
+                    .collect()
+            };
+            let mut mine = own(&p);
+            let at = Point::new(15.0, 0.0);
+            let again = mine.iter().rposition(|q| *q == at).unwrap();
+            // (The way back to the line is travel of the host.)
+            let back = mine.iter().position(|q| *q == at).unwrap();
+            mine.drain(back + 1..=again);
+            assert_eq!(mine, own(&plan(&alone)), "{far}");
+            // Travel stitches there and back are travel.
+            assert!(!p.travel.is_empty());
+        }
+        // (`functions` has the start of the object.)
+        let (d, host, guest) = with_a_guest(5.0, false);
+        let p = plan(&d);
+        let start = p.spans.iter().find(|s| s.object == guest).unwrap().records.start;
+        assert_eq!(
+            p.functions,
+            [PlanFunction {
+                record: start,
+                object: host,
+                index: 0
+            }]
+        );
+        // Too far: a trim there and one back.
+        let (d, ..) = with_a_guest(25.0, false);
+        assert_eq!(count(&plan(&d), StitchKind::Trim), 3);
+        // Another thread: a color change there and back, and no more.
+        let (d, host, guest) = with_a_guest(5.0, true);
+        let p = plan(&d);
+        assert_eq!(count(&p, StitchKind::ColorChange), 2);
+        assert_eq!(p.stitches.threads.len(), 3);
+        // The place of a stitch of the second part of the host.
+        let last = p.spans.iter().rposition(|s| s.object == host).unwrap();
+        let record = p.spans[last].records.end - 3;
+        let (id, place) = function_place(&d, &mut Default::default(), &p, record).unwrap();
+        assert_eq!(id, host);
+        assert!(place.at.distance(p.stitches.records[record].pos) < 0.6 && place.along > 0.6);
+        // A host that cannot sew: the object sews in its place.
+        let mut empty = d.clone();
+        if let ObjectKind::Running { path, .. } = &mut empty.object_mut(host).unwrap().kind {
+            *path = Path::new();
+        }
+        assert!(plan(&empty).spans.iter().any(|s| s.object == guest));
+    }
+
+    #[test]
+    fn functions_of_the_host_go_on_after_the_object_in_it() {
+        let (mut d, host, guest) = with_a_guest(2.0, false);
+        let blue = d.threads[1].id;
+        let at = |x: f64| StitchPlace::at(Point::new(x, 0.0));
+        let fs = &mut d.object_mut(host).unwrap().stitch_functions;
+        fs.push(StitchFunction::new(at(6.0), FunctionKind::Color { thread: blue }));
+        fs.push(StitchFunction::new(at(24.0), FunctionKind::Trim));
+        let p = build_plan(&d, &Default::default(), &mut Default::default());
+        // Red, blue, the object in it red, blue again, then the next line.
+        let threads: Vec<u32> = p.stitches.threads.iter().map(|t| t.id.0).collect();
+        assert_eq!(threads, [0, 1, 0, 1, 0]);
+        assert_eq!(p.functions.len(), 3);
+        assert!(p.functions.iter().all(|f| f.object == host));
+        // The needle is out before and after it, and in for the object.
+        let fs = &mut d.object_mut(host).unwrap().stitch_functions;
+        fs.truncate(1);
+        fs.push(StitchFunction::new(at(6.0), FunctionKind::NeedleOut));
+        let p = build_plan(&d, &Default::default(), &mut Default::default());
+        let recs = &p.stitches.records;
+        let after = |x: f64, y: f64| {
+            recs.iter()
+                .any(|r| r.kind == StitchKind::Stitch && r.pos == Point::new(x, y))
+        };
+        assert!(!after(9.0, 0.0) && !after(24.0, 0.0), "the needle is out");
+        assert!(after(18.0, 2.0));
+        assert!(p.spans.iter().any(|s| s.object == guest));
+    }
+
+    #[test]
+    fn objects_in_objects_sew_one_time_each() {
+        let mut d = Design::new("t");
+        let t = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+        let ids: Vec<ObjectId> = (0..14)
+            .map(|k| {
+                let y = f64::from(k);
+                let path = Path::new().move_to(Point::new(0.0, y)).line_to(Point::new(30.0, y));
+                d.add_object(
+                    t,
+                    ObjectKind::Running {
+                        path,
+                        params: RunningParams::default(),
+                    },
+                )
+            })
+            .collect();
+        // Each in the one before, and the first in the last: a circle, and
+        // too deep.
+        for k in 0..14 {
+            let id = ids[(k + 1) % 14];
+            let place = StitchPlace::at(Point::new(f64::from(k as u32), 0.0));
+            let f = StitchFunction::new(place, FunctionKind::Object { id });
+            d.object_mut(ids[k]).unwrap().stitch_functions = vec![f.clone(), f];
+        }
+        let p = build_plan(&d, &Default::default(), &mut Default::default());
+        for id in ids {
+            let own = p.spans.iter().filter(|s| s.object == id);
+            let n: usize = own
+                .map(|s| {
+                    p.stitches.records[s.records.clone()]
+                        .iter()
+                        .filter(|r| r.kind == StitchKind::Stitch)
+                        .count()
+                })
+                .sum();
+            assert!((12..40).contains(&n), "{id:?}: {n}");
+        }
+    }
+
     #[test]
     fn the_needle_goes_out_and_in() {
         let (d, id, _) = line_with(vec![at(9.0, FunctionKind::NeedleOut), at(18.0, FunctionKind::NeedleIn)]);

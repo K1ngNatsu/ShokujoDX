@@ -121,6 +121,7 @@ impl Document {
         self.design.settle_links(&before);
         self.design.settle_knockouts();
         self.design.settle_hoop();
+        self.design.settle_inserted();
         match crate::project::out_of_range(&self.design, Some(&before)) {
             None => Some(before),
             Some(why) => {
@@ -143,6 +144,7 @@ impl Document {
         work.settle_links(&self.design);
         work.settle_knockouts();
         work.settle_hoop();
+        work.settle_inserted();
         if let Some(why) = crate::project::out_of_range(&work, Some(&self.design)) {
             self.refused = Some(why);
             return Ok(r);

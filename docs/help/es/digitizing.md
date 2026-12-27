@@ -159,6 +159,13 @@ Con un objeto de letras, Remodelar selecciona una letra: muévala, gírela
 o escálela. Con un objeto de puntadas (de un archivo de máquina),
 Remodelar mueve, añade y borra puntos de aguja sueltos.
 
+**Varios nodos a la vez.** Arrastre un recuadro desde un lugar libre
+alrededor de los nodos para seleccionarlos; con **Mayús** o **Ctrl**, el
+recuadro y un clic añaden nodos. Arrastre uno de los nodos seleccionados
+para moverlos todos, o use las teclas de flecha. **Supr** los elimina. Cada
+acción es un solo paso para deshacer. Así también se mueve o se elimina un
+grupo de puntos de aguja de un objeto de puntadas.
+
 ## Ángulos de puntada, agujeros y cortes
 
 Estas herramientas están en tres paneles de la cinta:

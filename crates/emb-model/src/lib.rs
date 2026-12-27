@@ -63,6 +63,7 @@ pub mod sketch;
 pub mod sketch_link;
 pub mod split;
 pub mod stitch;
+pub mod stitch_points;
 pub mod stock;
 pub mod style;
 pub mod tartan;

@@ -2,7 +2,7 @@
 id: editing
 title: Changing objects
 group: design
-keywords: edit, copy, cut, paste, paste special, paste after, duplicate, delete, clipart, select, by color, by type, split, join, break apart, knife, split at needle, hole, remove holes, fill holes, corner radius, hole from outline, frame, simplify, nodes, smart fill, trim segment, envelope, slant, skew, copy properties, repeat, break at node, smart drawing, close gaps, gaps, overshoot, clean up, zig-zag, loops, spikes, svg, continue line, redwork, branching, close shape, reverse, swap sides, machine functions, stop, trim, tie-in, tie-off, lock stitch, stop at a stitch, stop in the middle, color change inside an object, note for the operator
+keywords: edit, copy, cut, paste, paste special, paste after, duplicate, delete, clipart, select, by color, by type, split, join, break apart, knife, split at needle, hole, remove holes, fill holes, corner radius, hole from outline, frame, simplify, nodes, smart fill, trim segment, envelope, slant, skew, copy properties, repeat, break at node, smart drawing, close gaps, gaps, overshoot, clean up, zig-zag, loops, spikes, svg, continue line, redwork, branching, close shape, reverse, swap sides, machine functions, stop, trim, tie-in, tie-off, lock stitch, stop at a stitch, stop in the middle, color change inside an object, note for the operator, object inside an object, insert an object, sew here
 ---
 # Changing objects
 
@@ -186,6 +186,9 @@ stitch, then click in the panel **Stitches > At the Stitch Cursor**:
   **Needle In**, the full object is a path for the frame, and the machine
   trims before it. In the middle of an object the thread is not cut: add
   **Trim Here** for that.
+- **Sew Objects Here**: the selected objects sew inside the object at the
+  stitch cursor, and then that object goes on. Set the cursor first, then
+  select the objects.
 - **Remove Functions Here** takes them away.
 
 Object Properties > **Machine Functions** lists the functions of the
@@ -199,3 +202,11 @@ them go, and the program tells you.
 A design with a stop or a color change at a stitch does not open in a
 version of the program that does not know them, as it would sew without the
 stop or in the wrong color.
+
+**An object inside another object.** With the same thread, travel stitches
+go to the object and back up to 12 mm, so there is no extra trim. When the
+way is longer, the machine trims there and back; **Trim after: Travel
+stitches** sews such a way too. The object comes right after the other one in
+the Sequence, which shows inside which object it sews. **On Its Own** in
+Object Properties takes it out again. A version of the program that does not
+know this sews the object after the other one.

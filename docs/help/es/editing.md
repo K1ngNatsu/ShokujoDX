@@ -2,7 +2,7 @@
 id: editing
 title: Cambiar objetos
 group: design
-keywords: editar, copiar, cortar, pegar, pegado especial, pegar después, duplicar, eliminar, clipart, seleccionar, por color, por tipo, dividir, unir, separar, cuchilla, dividir en la aguja, agujero, quitar agujeros, rellenar agujeros, radio de esquina, agujero desde el contorno, marco, simplificar, nodos, continuar línea, redwork, ramificación, cerrar forma, invertir, intercambiar lados, funciones de máquina, parada, corte, remate inicial, remate final, puntada de remate, parar en una puntada, cambio de color dentro, nota
+keywords: editar, copiar, cortar, pegar, pegado especial, pegar después, duplicar, eliminar, clipart, seleccionar, por color, por tipo, dividir, unir, separar, cuchilla, dividir en la aguja, agujero, quitar agujeros, rellenar agujeros, radio de esquina, agujero desde el contorno, marco, simplificar, nodos, continuar línea, redwork, ramificación, cerrar forma, invertir, intercambiar lados, funciones de máquina, parada, corte, remate inicial, remate final, puntada de remate, parar en una puntada, cambio de color dentro, nota, objeto dentro de otro, insertar un objeto, bordar aquí
 ---
 # Cambiar objetos
 
@@ -209,6 +209,9 @@ cursor de puntada**:
   **Aguja dentro**, todo el objeto es un camino para el bastidor, y la máquina
   corta el hilo antes. En medio de un objeto no se corta el hilo: añada
   **Cortar aquí** para eso.
+- **Bordar objetos aquí**: los objetos seleccionados se bordan dentro del
+  objeto que está en el cursor de puntada, y después ese objeto continúa.
+  Ponga primero el cursor y después seleccione los objetos.
 - **Quitar las funciones de aquí** las quita.
 
 Propiedades del objeto > **Funciones de máquina** muestra las funciones del
@@ -222,3 +225,12 @@ de color que tienen dentro se quitan, y el programa se lo dice.
 Un diseño con una parada o un cambio de color en una puntada no se abre en
 una versión del programa que no los conoce, porque bordaría sin la parada o
 con el color equivocado.
+
+**Un objeto dentro de otro.** Con el mismo hilo, hasta 12 mm hay puntadas de
+desplazamiento hacia el objeto y de vuelta, así que no hay cortes de más. Si
+el camino es más largo, la máquina corta a la ida y a la vuelta; **Cortar
+después: Puntadas de desplazamiento** borda también ese camino. El objeto
+queda justo después del otro en la Secuencia, que muestra dentro de qué
+objeto se borda. **Por separado**, en Propiedades del objeto, lo saca otra
+vez. Una versión del programa que no conoce esto borda el objeto después del
+otro.

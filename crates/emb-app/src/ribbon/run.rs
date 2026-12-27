@@ -122,6 +122,7 @@ impl AppState {
             Cmd::SplitLines | Cmd::GuideLines => s.fills == 1 && s.lines > 0 && s.n == 1 + s.lines,
             Cmd::Tartan | Cmd::Gradient | Cmd::ColumnBands => true,
             Cmd::FixStitches => d.objects().iter().any(|o| matches!(o.kind, ObjectKind::Stitches { .. })),
+            Cmd::StitchCount => s.stitches > 0 || (s.n == 0 && !self.stitch_objects().is_empty()),
             Cmd::RippleGuide => s.n == 2 && s.lines == 2,
             Cmd::Redwork | Cmd::Branching => s.lines > 0,
             Cmd::LetteringFromShapes => {
@@ -181,6 +182,7 @@ impl AppState {
             | Cmd::SplitThread => s.n > 0,
             Cmd::DeleteColorway => d.colorways.len() > 1,
             Cmd::Func(_) => s.n > 0,
+            Cmd::AtStitch(crate::stitch_functions::AtStitch::Object) => self.cursor.is_some() && s.n > 0,
             Cmd::SplitAtNeedle | Cmd::AtStitch(_) => self.cursor.is_some(),
             Cmd::CycleColors => d.used_threads().len() > 1,
             Cmd::MatchChart => !d.objects().is_empty(),
@@ -262,6 +264,9 @@ impl AppState {
             Cmd::Reverse => tr("Select a line or a column first."),
             Cmd::SwapSides => tr("Select a satin column first."),
             Cmd::ToSingleStones => tr("Select a rhinestone run or fill first."),
+            Cmd::AtStitch(crate::stitch_functions::AtStitch::Object) if self.cursor.is_some() => {
+                tr("Select the objects that sew at the stitch cursor.")
+            }
             Cmd::SelectAtCursor | Cmd::CenterAtCursor | Cmd::SplitAtNeedle | Cmd::AtStitch(_) => {
                 tr("Turn the stitch cursor on first.")
             }
@@ -285,7 +290,8 @@ impl AppState {
             Cmd::SplitLines | Cmd::GuideLines => tr("Select one fill and one or more lines first."),
             Cmd::RippleGuide => tr("Select two lines first."),
             Cmd::Redwork | Cmd::Branching => tr("Select lines first."),
-            Cmd::FixStitches => tr("Open or import a machine file first."),
+            Cmd::StitchCount if !self.selection.is_empty() => tr("Select the stitches of a machine file first."),
+            Cmd::StitchCount | Cmd::FixStitches => tr("Open or import a machine file first."),
             Cmd::LetteringFromShapes | Cmd::MakeLettersAgain if self.shapes_job.is_some() => {
                 tr("Wait: the letters are not ready yet.")
             }
@@ -378,6 +384,7 @@ impl AppState {
             Flag::Vectors => self.show_vectors,
             Flag::DimVectors => self.dim_vectors,
             Flag::DrawVectors => self.draw_vectors,
+            Flag::JoinDrawn => self.settings.editing.join_drawn,
             Flag::Hoop => self.show_hoop,
             Flag::HoopingMode => self.hoopings_ui.mode,
             Flag::Product => self.doc.design().product.as_ref().is_some_and(|v| v.visible),
@@ -426,6 +433,7 @@ impl AppState {
                 self.show_vectors |= self.dim_vectors;
             }
             Flag::DrawVectors => self.draw_vectors = !self.draw_vectors,
+            Flag::JoinDrawn => self.settings.editing.join_drawn = !self.settings.editing.join_drawn,
             Flag::Hoop => self.show_hoop = !self.show_hoop,
             Flag::HoopingMode => self.set_hooping_mode(!self.hoopings_ui.mode),
             Flag::Product => match self.doc.design().product.as_ref().map(|v| v.visible) {
@@ -584,6 +592,7 @@ impl AppState {
             }
             Cmd::ColumnBands => self.column_bands.open = true,
             Cmd::FixStitches => self.fix_stitches.open = true,
+            Cmd::StitchCount => self.stitch_count.open = true,
             Cmd::RippleGuide => {
                 crate::stitch_types::ripple_guide(self);
             }

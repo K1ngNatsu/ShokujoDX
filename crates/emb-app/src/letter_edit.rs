@@ -188,7 +188,7 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
         st.drag = Some(match h {
             Hit::Letter(i) => {
                 st.reshape.letter = Some((id, i));
-                st.reshape.node = None;
+                st.select_nodes(Default::default());
                 // Lettering from shapes has no kerning: Shift+drag moves.
                 let kern = mods.shift && original.shapes.is_none();
                 letter(i, if kern { LetterDrag::Kern } else { LetterDrag::Move })
@@ -228,7 +228,7 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
             && let Hit::Letter(i) = h
         {
             st.reshape.letter = Some((id, i));
-            st.reshape.node = None;
+            st.select_nodes(Default::default());
         }
         return response.clicked() || response.double_clicked();
     }

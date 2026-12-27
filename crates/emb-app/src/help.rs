@@ -251,6 +251,7 @@ pub const WINDOW_HELP: &[(&str, &str)] = &[
     ("ColorFills", "stitch-types"),
     ("ColumnBands", "stitch-types"),
     ("FixStitches", "checking"),
+    ("StitchCount", "checking"),
     ("Quilting", "quilting"),
     ("Lettering from Shapes", "lettering-from-shapes"),
     ("Convert to Satin", "artwork"),

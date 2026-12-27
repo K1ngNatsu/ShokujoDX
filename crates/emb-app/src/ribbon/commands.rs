@@ -333,6 +333,8 @@ pub enum Flag {
     Vectors,
     DimVectors,
     DrawVectors,
+    /// Closest Join for each new object of the draw tools.
+    JoinDrawn,
     /// The rhinestones on the canvas.
     Stones,
     /// Simple mode: fewer tools, larger buttons (P10 Milestone 5).
@@ -477,6 +479,9 @@ pub enum Cmd {
     ColumnBands,
     /// The Fix Stitches window: the check and the fix of stitch objects.
     FixStitches,
+    /// The Stitch Count window: stitch objects with a new number of
+    /// stitches.
+    StitchCount,
     Motifs,
     /// The Families window: an item from a family of shapes and its numbers.
     Families,
@@ -865,6 +870,13 @@ impl Cmd {
                     g(ph::PEN_NIB_STRAIGHT),
                     tr("Draw Artwork"),
                     tr("The draw tools make vector artwork (no stitches) in place of embroidery objects."),
+                ),
+                Flag::JoinDrawn => (
+                    g(ph::GIT_MERGE),
+                    tr("Join While Drawing"),
+                    tr(
+                        "Closest Join for each object that you draw: the object before it ends at the nearest point, and the new one starts there. For objects of the same thread.",
+                    ),
                 ),
                 Flag::Hoop => (
                     g(ph::SQUARE),
@@ -1346,6 +1358,13 @@ impl Cmd {
                 tr("Fix Stitches"),
                 tr(
                     "Fix the stitch objects of a machine file: join color blocks of the same thread, remove short stitches, split long stitches, trim long jumps and add lock stitches. The other needle points stay.",
+                ),
+            ),
+            Cmd::StitchCount => (
+                g(ph::HASH),
+                tr("Stitch Count"),
+                tr(
+                    "Give the stitches of a machine file another density, for a number of stitches that you type. Fill rows and columns change; runs, underlay and lock stitches stay.",
                 ),
             ),
             Cmd::ColumnBands => (
@@ -2063,6 +2082,7 @@ impl Cmd {
                     AtStitch::EmptyJumps => g(ph::DOTS_THREE_OUTLINE),
                     AtStitch::NeedleOut => g(ph::ARROW_LINE_UP),
                     AtStitch::NeedleIn => g(ph::ARROW_LINE_DOWN),
+                    AtStitch::Object => g(ph::SIGN_IN),
                     AtStitch::Clear => g(ph::X_CIRCLE),
                 },
                 crate::stitch_functions::menu_name(c),
@@ -2538,6 +2558,7 @@ impl Cmd {
                 | Cmd::Gradient
                 | Cmd::ColumnBands
                 | Cmd::FixStitches
+                | Cmd::StitchCount
                 | Cmd::Scripts
                 | Cmd::Fonts
                 | Cmd::Alphabets

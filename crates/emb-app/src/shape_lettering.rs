@@ -251,7 +251,7 @@ impl AppState {
         // goes.
         self.set_reshape_letter_key(letter);
         if changed.iter().any(|&id| self.selection.contains(id)) {
-            self.reshape.node = None;
+            self.select_nodes(Default::default());
         }
         self.message = if again.changed > 0 {
             fill("{} of {} letters changed.", &[&again.changed, &again.letters])

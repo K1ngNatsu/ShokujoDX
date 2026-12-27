@@ -488,13 +488,17 @@ pub(super) const STITCHES: &[Panel] = &[
                 Cmd::AtStitch(AtStitch::EmptyJumps),
                 Cmd::AtStitch(AtStitch::Clear),
             ]),
-            Small(&[Cmd::AtStitch(AtStitch::NeedleOut), Cmd::AtStitch(AtStitch::NeedleIn)]),
+            Small(&[
+                Cmd::AtStitch(AtStitch::NeedleOut),
+                Cmd::AtStitch(AtStitch::NeedleIn),
+                Cmd::AtStitch(AtStitch::Object),
+            ]),
         ],
     },
     Panel {
         title: "Clean Stitches",
         main: false,
-        items: &[Large(Cmd::FixStitches)],
+        items: &[Large(Cmd::FixStitches), Large(Cmd::StitchCount)],
     },
 ];
 
@@ -627,7 +631,7 @@ pub(super) const ARRANGE: &[Panel] = &[
             Small(&[Cmd::ToEnd, Cmd::BackColor, Cmd::ForwardColor]),
             Small(&[Cmd::ClickOrder, Cmd::OptimizeColors, Cmd::GroupByColor]),
             Small(&[Cmd::OptimizeOrder, Cmd::CapOrder, Cmd::ClosestJoin]),
-            Small(&[Cmd::QuickerToSew]),
+            Small(&[Cmd::QuickerToSew, f(Flag::JoinDrawn)]),
         ],
     },
 ];

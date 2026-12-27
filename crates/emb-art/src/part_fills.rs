@@ -192,6 +192,9 @@ pub struct RowLayer {
     /// The stitches from the first row to the last (stitch `k` ends at
     /// point `k + 1` of the points).
     pub stitches: Range<usize>,
+    /// The number of the first and of the last needle point of each row in
+    /// the points.
+    pub ends: Vec<(usize, usize)>,
 }
 
 /// The rows of the needle points of a part of rows, in layers (see the
@@ -246,6 +249,7 @@ fn row_layers_within(points: &[Point], row_deg: f64) -> Vec<RowLayer> {
         .map(|ks| RowLayer {
             rows: ks.iter().map(|&k| pts[legs[k].start..=legs[k].end].to_vec()).collect(),
             stitches: index[legs[ks[0]].start]..index[legs[ks[ks.len() - 1]].end],
+            ends: ks.iter().map(|&k| (index[legs[k].start], index[legs[k].end])).collect(),
         })
         .collect()
 }
@@ -571,7 +575,7 @@ pub fn rows_area(rows: &[Vec<Point>], angle_deg: f64, spacing: f64) -> Vec<(Path
 /// turn stitch go from the line of one row to the next, and the needle
 /// point between two stitches can be at any place between (P24
 /// Milestone 5).
-fn row_line(t: &[Point]) -> f64 {
+pub(crate) fn row_line(t: &[Point]) -> f64 {
     match t {
         [a, .., b] if t.len() <= 3 => (a.y + b.y) / 2.0,
         _ => median(t.iter().map(|p| p.y).collect()).unwrap_or(0.0),
