@@ -323,6 +323,49 @@ pub(crate) fn table_thread(id: usize, t: TableThread, brand: &str) -> Thread {
     }
 }
 
+/// The color blocks of records for the writers of HUS and SEW (ADR 0335):
+/// the entry of `table` nearest to the thread of each block, and the needle
+/// points of the block. These formats have no stop: a stop is a new block of
+/// the same color. Two threads one after the other get two entries, so the
+/// machine stops between them.
+pub(crate) fn color_blocks(recs: &[Rec], threads: &[Thread], table: &[TableThread]) -> Vec<(usize, usize)> {
+    let mut colors: Vec<Option<Rgb>> = table
+        .iter()
+        // The first entry of SEW is no thread.
+        .map(|t| t.filter(|t| t.3 != "Unknown").map(|(r, g, b, _, _)| Rgb(r, g, b)))
+        .collect();
+    let mut entry = |k: usize, before: Option<(usize, usize)>| {
+        // A block with no thread is black.
+        let color = |k: usize| threads.get(k).map_or(Rgb(0, 0, 0), |t| t.color);
+        let hide = before.filter(|(_, b)| color(*b) != color(k)).map(|(e, _)| e);
+        let kept = hide.and_then(|e| colors[e].take());
+        let new = crate::pes::nearest(color(k), &colors).unwrap_or(0);
+        if let Some(e) = hide {
+            colors[e] = kept;
+        }
+        new
+    };
+    let mut thread = 0;
+    let mut out = vec![(entry(0, None), 0)];
+    for r in recs {
+        let last = out.last().map_or(0, |b| b.0);
+        match r.0 {
+            Low::ColorChange => {
+                thread += 1;
+                out.push((entry(thread, Some((last, thread - 1))), 0));
+            }
+            Low::Stop => out.push((last, 0)),
+            Low::Stitch => {
+                if let Some(b) = out.last_mut() {
+                    b.1 += 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
 /// A thread with only a color.
 pub(crate) fn color_thread(id: usize, c: Rgb) -> Thread {
     Thread {

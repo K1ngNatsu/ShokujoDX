@@ -324,6 +324,11 @@ pub fn write_output_with(
         "json" => serde_json::to_vec_pretty(s).map_err(|e| e.to_string())?,
         "svg" => emb_render::svg::picture(&emb_render::segments(s), &[], 0.4, 2.0, None).into_bytes(),
         e => emb_formats::write_machine_with(e, s, &stem(path), &date, machine, needles).ok_or_else(|| {
+            if emb_formats::WRITE_EXTENSIONS.contains(&e)
+                && let Some(why) = emb_formats::why_not_written(e, s)
+            {
+                return format!("{}: {why}", path.display());
+            }
             format!(
                 "{}: unknown output type (use .{}, .json or .svg)",
                 path.display(),

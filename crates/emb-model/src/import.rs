@@ -92,6 +92,7 @@ pub fn design_from_stitches(sd: &StitchDesign, name: &str) -> Design {
                 if let Some(x) = design.threads.iter_mut().find(|x| x.id == id) {
                     x.brand.clone_from(&t.brand);
                     x.code.clone_from(&t.code);
+                    x.borer = t.borer;
                 }
                 id
             }

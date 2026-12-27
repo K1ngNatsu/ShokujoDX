@@ -11,8 +11,8 @@ pub static BUILTIN_MACHINES_TOML: &str = include_str!("../../../data/machines.to
 
 /// File format ids that a profile can name. Lowercase file extensions.
 pub const KNOWN_FORMATS: &[&str] = &[
-    "vp3", "dst", "pes", "pec", "exp", "jef", "xxx", "hus", "vip", "tbf", "tap", "dsb", "dsz", "10o", "100", "u01",
-    "dat",
+    "vp3", "dst", "pes", "pec", "exp", "jef", "xxx", "hus", "sew", "vip", "tbf", "tap", "dsb", "dsz", "10o", "100",
+    "u01", "dat",
 ];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

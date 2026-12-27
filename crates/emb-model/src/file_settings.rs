@@ -323,6 +323,16 @@ fn move_borer(s: &mut StitchDesign, offset_mm: f64) {
 }
 
 impl MachineProfile {
+    /// The settings for the writers: a borer that the format of the machine
+    /// cannot use does not show in the window, so it does nothing.
+    pub fn file_for_writer(&self) -> FileSettings {
+        let mut f = self.file.clone();
+        if !FilePart::Borer.in_format(&self.default_format) {
+            (f.borer_needle, f.borer_offset_mm) = (None, 0.0);
+        }
+        f
+    }
+
     /// The needle bar with the borer, if the machine has one that its files
     /// can use and that is one of its `count` needles (ADR 0334).
     pub fn borer_needle(&self, count: u8) -> Option<u8> {

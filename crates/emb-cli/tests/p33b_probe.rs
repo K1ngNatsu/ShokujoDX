@@ -1,9 +1,11 @@
 //! The machine files of the corpus and of random designs, as one line of
-//! hashes for each design and format (P33 Milestones 1 and 2): run it on two
-//! commits and compare the files, to see that no file changed.
+//! hashes for each design and format (P33 Milestones 1, 2 and 6): run it on
+//! two commits and compare the files, to see that no file changed.
 //!
 //! `P33B_HASHES=<file> cargo test --release -p emb-cli --test p33b_probe --
-//! --ignored`; `P33B_N` is the number of random designs (600).
+//! --ignored probe_p33b_hashes`; `P33B_N` is the number of random designs
+//! (600). `probe_p33b_settings` gives random designs random file settings and
+//! a borer, writes each format and reads it back.
 
 use emb_geom::{Point, Transform};
 use emb_model::{
@@ -134,4 +136,90 @@ fn probe_p33b_hashes() {
         line(&format!("random{seed}"), &d, seed);
     }
     std::fs::write(file, out).unwrap();
+}
+
+/// Random settings of the files. Some are out of range.
+fn settings(r: &mut Random, m: &emb_model::MachineProfile) -> emb_model::FileSettings {
+    let mut yes = |n: usize| r.below(n) == 0;
+    let mut f = emb_model::FileSettings {
+        start_stop: yes(3),
+        end_trim: yes(2),
+        end_stop: yes(3),
+        end_mark: yes(3),
+        no_trims: yes(3),
+        no_speeds: yes(3),
+        color_stop: yes(5),
+        ..Default::default()
+    };
+    f.start_jumps = [0, 0, 1, 7, 255][r.below(5)];
+    f.start_stitches = [0, 0, 1, 7, 255][r.below(5)];
+    f.end_jumps = [0, 0, 1, 7, 255][r.below(5)];
+    f.shortest_mm = [None, Some(0.8), Some(-1.0), Some(f64::NAN), Some(1e9)][r.below(5)];
+    f.borer_needle = [None, Some(1), m.needles, Some(0), Some(200)][r.below(5)];
+    f.borer_offset_mm = [0.0, 12.0, -3.5, f64::INFINITY][r.below(4)];
+    f
+}
+
+#[test]
+#[ignore = "a probe: it takes a minute"]
+fn probe_p33b_settings() {
+    let n = std::env::var("P33B_N").ok().and_then(|n| n.parse().ok()).unwrap_or(600);
+    let small: Vec<Design> = (emb_cli::corpus::NAMES.iter())
+        .filter_map(|n| emb_cli::corpus::build(n))
+        .filter(|d| d.objects().len() < 30)
+        .collect();
+    let machines = MachineCatalog::builtin().machines;
+    let mut written = std::collections::BTreeMap::new();
+    for seed in 0..n {
+        let mut r = Random(seed as u64 * 7_919 + 5);
+        let mut d = design(&mut r, &small);
+        if r.below(2) == 0 {
+            let ids: Vec<ObjectId> = d.objects().iter().map(|o| o.id).filter(|_| r.below(3) == 0).collect();
+            d.make_borer(&ids, 1.0);
+        }
+        let mut m = machines[seed % machines.len()].clone();
+        m.default_format = emb_formats::WRITE_EXTENSIONS[r.below(12)].into();
+        m.file = settings(&mut r, &m);
+        let plan = build_plan(&d, &PlanOptions::for_machine(&m), &mut StitchCache::default());
+        let s = &plan.stitches;
+        let needles = emb_model::needles::plan_for(&d, s, &m, None);
+        // The borer and the threads do not share a needle.
+        if let (Some(p), Some(borer)) = (&needles, m.borer_needle(m.needles.unwrap_or(0))) {
+            for (i, needle) in p.blocks.iter().enumerate() {
+                assert_eq!(*needle == borer, s.threads[i].borer, "{seed}: block {i}");
+            }
+        }
+        // The numbers of the objects and the stops are of the records.
+        assert!(plan.spans.iter().all(|o| o.records.end <= s.records.len()), "{seed}");
+        let points = |s: &emb_model::StitchDesign| -> Vec<Point> {
+            (s.records.iter())
+                .filter(|r| r.kind == emb_model::StitchKind::Stitch)
+                .map(|r| r.pos)
+                .collect()
+        };
+        let own = points(s);
+        let moved = m.file.in_range().borer_offset_mm != 0.0 && s.threads.iter().any(|t| t.borer);
+        for ext in emb_formats::WRITE_EXTENSIONS {
+            let bytes = emb_formats::write_machine_with(ext, s, "probe", "20260101000000", Some(&m), needles.as_ref());
+            let Some(bytes) = bytes else {
+                assert!(
+                    ext == "sew" && emb_formats::why_not_written(ext, s).is_some(),
+                    "{seed} {ext}"
+                );
+                continue;
+            };
+            let back = emb_formats::read_machine(ext, &bytes).unwrap_or_else(|e| panic!("{seed} {ext}: {e}"));
+            // These formats have each needle point at its place (the others
+            // move the design or add points: `check-writers.py`).
+            if !["dst", "exp", "jef", "hus", "sew", "tap"].contains(&ext) || (moved && ext == "dst") {
+                continue;
+            }
+            let read = points(&back);
+            assert_eq!(read.len(), own.len(), "{seed} {ext} {:?}", m.file);
+            let far = (read.iter().zip(&own)).map(|(a, b)| a.distance(*b)).fold(0.0, f64::max);
+            assert!(far < 0.11, "{seed} {ext}: {far}");
+            *written.entry(ext).or_insert(0) += 1;
+        }
+    }
+    println!("{written:?}");
 }

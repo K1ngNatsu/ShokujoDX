@@ -365,7 +365,7 @@ impl AppState {
         let write = |d: &emb_model::Design, s: &emb_model::StitchDesign, name: String| {
             let needles = self.catalogs().needle_plan(d, s);
             emb_formats::write_machine_with(&ext, s, &name, &date, machine.as_ref(), needles.as_ref())
-                .ok_or_else(|| crate::i18n::fill("The program cannot write .{} files.", &[&ext]))
+                .ok_or_else(|| crate::export::not_written(&ext, s))
                 .map(|bytes| (format!("{name}.{ext}"), bytes))
         };
         let mut files = if views.is_empty() {

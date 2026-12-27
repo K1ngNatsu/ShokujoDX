@@ -20,7 +20,9 @@ use crate::i18n::{fill, tr};
 
 /// The formats that a machine of the user can list: the formats that the
 /// program writes.
-pub const FORMATS: [&str; 9] = ["pes", "jef", "vp3", "exp", "xxx", "dst", "tbf", "tap", "u01"];
+pub const FORMATS: [&str; 11] = [
+    "pes", "jef", "vp3", "exp", "xxx", "dst", "tbf", "tap", "u01", "hus", "sew",
+];
 
 /// The user's own machines: `machines.toml` next to the settings file.
 pub fn user_machines_path() -> Option<PathBuf> {
@@ -458,7 +460,7 @@ fn machine_form(ui: &mut egui::Ui, st: &mut AppState) {
         ui.horizontal_wrapped(|ui| {
             for f in FORMATS {
                 let mut on = m.formats.iter().any(|x| x == f);
-                if ui.checkbox(&mut on, f.to_uppercase()).changed() {
+                if ui.checkbox(&mut on, crate::export::format_name(f)).changed() {
                     if on {
                         m.formats.push(f.to_string());
                     } else {
@@ -476,10 +478,10 @@ fn machine_form(ui: &mut egui::Ui, st: &mut AppState) {
         ui.end_row();
         ui.label(tr("Format for new files"));
         egui::ComboBox::from_id_salt("machine_default_format")
-            .selected_text(m.default_format.to_uppercase())
+            .selected_text(crate::export::format_name(&m.default_format))
             .show_ui(ui, |ui| {
                 for f in m.formats.clone() {
-                    ui.selectable_value(&mut m.default_format, f.clone(), f.to_uppercase());
+                    ui.selectable_value(&mut m.default_format, f.clone(), crate::export::format_name(&f));
                 }
             });
         ui.end_row();

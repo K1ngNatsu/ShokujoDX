@@ -31,10 +31,12 @@ pub enum Format {
     Tap,
     Pec,
     U01,
+    Hus,
+    Sew,
 }
 
 impl Format {
-    pub const ALL: [Format; 10] = [
+    pub const ALL: [Format; 12] = [
         Format::Vp3,
         Format::Dst,
         Format::Pes,
@@ -45,6 +47,8 @@ impl Format {
         Format::Tap,
         Format::Pec,
         Format::U01,
+        Format::Hus,
+        Format::Sew,
     ];
 
     pub fn ext(self) -> &'static str {
@@ -59,6 +63,8 @@ impl Format {
             Format::Tap => "tap",
             Format::Pec => "pec",
             Format::U01 => "u01",
+            Format::Hus => "hus",
+            Format::Sew => "sew",
         }
     }
 
@@ -74,6 +80,8 @@ impl Format {
             Format::Tap => tr("TAP (Happy)"),
             Format::Pec => tr("PEC (Brother, the machine part of PES)"),
             Format::U01 => tr("U01 (Barudan, with the slow function)"),
+            Format::Hus => tr("HUS (Husqvarna Viking): a test"),
+            Format::Sew => tr("SEW (Janome): a test"),
         }
     }
 
@@ -81,6 +89,22 @@ impl Format {
     pub fn not_ready(self) -> Option<&'static str> {
         None
     }
+}
+
+/// The name of the format `ext` in a list: a format that no machine has read
+/// yet is a test (ADR 0335).
+pub fn format_name(ext: &str) -> String {
+    let name = ext.to_uppercase();
+    if emb_formats::TEST_FORMATS.contains(&ext) {
+        return crate::i18n::fill("{} (test)", &[&name]);
+    }
+    name
+}
+
+/// The text of a file that the program did not write.
+pub fn not_written(ext: &str, stitches: &emb_model::StitchDesign) -> String {
+    emb_formats::why_not_written(ext, stitches)
+        .unwrap_or_else(|| crate::i18n::fill("The program cannot write .{} files.", &[&ext]))
 }
 
 /// State of the open export dialog.
@@ -292,7 +316,7 @@ impl AppState {
             machine.as_ref(),
             needles.as_ref(),
         )
-        .ok_or_else(|| crate::i18n::fill("{} cannot be written", &[&format.label()]))?;
+        .ok_or_else(|| not_written(format.ext(), &made.1.stitches))?;
         emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         self.output_files
             .record([path], &self.output_owner(self.part_key(part)));
@@ -322,7 +346,7 @@ impl AppState {
             machine.as_ref(),
             needles.as_ref(),
         )
-        .ok_or_else(|| crate::i18n::fill("{} cannot be written", &[&format.label()]))?;
+        .ok_or_else(|| not_written(format.ext(), &plan.stitches))?;
         emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         self.output_files.record([path], &self.output_owner(String::new()));
 
@@ -380,22 +404,26 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
     if !st.has_part(dlg.part) {
         dlg.part = Part::All;
     }
-    let (mut report, notes) = match dlg.part {
+    let ext = dlg.format.ext();
+    let (mut report, notes, no_room) = match dlg.part {
         Part::All => (
             st.export_report(),
-            format_notes(st.doc.design(), &st.machines, [dlg.format.ext()]),
+            format_notes(st.doc.design(), &st.machines, [ext]),
+            emb_formats::why_not_written(ext, &st.plan_view().plan.stitches),
         ),
         part => {
             let made = st.design_part(part);
             (
                 st.report_of(&made.0, &made.1),
-                format_notes(&made.0, &st.machines, [dlg.format.ext()]),
+                format_notes(&made.0, &st.machines, [ext]),
+                emb_formats::why_not_written(ext, &made.1.stitches),
             )
         }
     };
     report
         .warnings
         .extend(notes.into_iter().map(|text| Issue { text, at: None }));
+    report.errors.extend(no_room.map(|text| Issue { text, at: None }));
     let mut close = false;
     let mut export = false;
     let mut show_at: Option<Point> = None;
@@ -604,6 +632,40 @@ mod tests {
             )
         });
         st
+    }
+
+    /// A SEW file has room for 12 colors: the program says so and writes no
+    /// file (ADR 0335). HUS has room.
+    #[test]
+    fn a_sew_file_with_too_many_colors_is_not_written() {
+        let mut st = state_with_line((0.0, 0.0), (20.0, 0.0));
+        let folder = tmp("sew");
+        let path = folder.join("a.sew");
+        st.export_to(&path, Format::Sew).unwrap();
+        assert!(path.exists());
+        st.doc.edit("Colors", |d| {
+            for k in 0..12u8 {
+                let t = d.add_thread(format!("{k}"), emb_model::Rgb(20 * k, 255 - 20 * k, 100));
+                let o = (*d.objects()[0]).clone();
+                d.add_object(t, o.kind);
+            }
+        });
+        let many = folder.join("b.sew");
+        let why = st.export_to(&many, Format::Sew).unwrap_err();
+        assert!(why.contains("12") && why.contains("13"), "{why}");
+        assert!(!many.exists());
+        st.export_to(&folder.join("b.hus"), Format::Hus).unwrap();
+        // The window draws with the reason.
+        st.export = Some(ExportDialog {
+            format: Format::Sew,
+            part: Part::All,
+        });
+        let ctx = crate::test_util::ready_context();
+        let mut out = ctx.run_ui(Default::default(), |ui| dialog(&ui.ctx().clone(), &mut st));
+        out.textures_delta.clear();
+        assert!(st.export.is_some());
+        assert_eq!([format_name("sew"), format_name("dst")], ["SEW (test)", "DST"]);
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     fn tmp(name: &str) -> PathBuf {

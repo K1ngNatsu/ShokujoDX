@@ -175,7 +175,7 @@ impl AppState {
                     machine.as_ref(),
                     needles.as_ref(),
                 )
-                .ok_or_else(|| crate::i18n::fill(".{} cannot be written", &[&ext]))?;
+                .ok_or_else(|| crate::export::not_written(ext, &plan.stitches))?;
                 let path = folder.join(format!("{name}.{ext}"));
                 std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
                 written.push(path);

@@ -1332,7 +1332,8 @@ impl<'a> Builder<'a> {
     /// The end of the last object: its lock stitches and its trim, which can
     /// stay in a file with no other trims.
     fn finish_design(&mut self) {
-        let end_trim = self.sewing && !self.trims() && self.opts.file.end_trim;
+        let thread = !(self.opts.borer && self.at_borer());
+        let end_trim = self.sewing && thread && !self.trims() && self.opts.file.end_trim;
         self.finish_block();
         if end_trim {
             self.push(StitchKind::Trim, self.needle);

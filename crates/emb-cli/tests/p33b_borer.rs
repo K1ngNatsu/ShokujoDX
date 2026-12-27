@@ -90,6 +90,12 @@ fn the_borer_is_one_block_with_no_trims_and_no_locks() {
     assert_eq!(c.found, [], "no fault");
     let (fixed, _) = emb_art::file_check::fix(&s, &opts, emb_art::file_check::Fixes::ALL);
     assert_eq!(fixed.records, s.records);
+    // Also not at the end, with only the last trim.
+    let mut last = d.clone();
+    last.remove_object(last.objects()[3].id);
+    let mut m = machine("dst", Some(4), 0.0);
+    (m.file.no_trims, m.file.end_trim) = (true, true);
+    assert!(sew(&last, &m).records.iter().all(|r| r.kind != StitchKind::Trim));
     // The machine of a PES file knows no borer: a trim lifts the needle.
     let pes = blocks(&sew(&d, &machine("pes", None, 0.0)));
     assert!(has(&pes[1], StitchKind::Trim));
@@ -162,6 +168,10 @@ fn the_offset_moves_only_the_cuts_and_only_in_tajima_files() {
         }
     }
     assert_eq!(stitches("u01", 0.0), stitches("u01", 12.0));
+    // A machine whose format has no borer: the setting that is still there
+    // from another format does nothing.
+    let (old, new) = (machine("pes", None, 0.0), machine("pes", Some(4), 12.0));
+    assert_eq!(file("dst", &d, &old), file("dst", &d, &new));
 }
 
 #[test]
@@ -211,6 +221,11 @@ fn the_borer_is_not_a_color_of_the_design() {
     };
     emb_model::quicker::apply(&mut merged, &quick, &|_| 1);
     assert_eq!(merged.objects().iter().filter(|o| o.thread == borer).count(), 2);
+    // The stitches as a design of their own.
+    let s = sew(&d, &machine("dst", None, 0.0));
+    let own = emb_model::design_from_stitches(&s, "own");
+    assert_eq!(own.threads.iter().filter(|t| t.borer).count(), 1);
+    assert_eq!(own.sewn_with_borer(), 0);
     // Paste in a design with a thread of the same name and color.
     let mut other = Design::new("other");
     let plain = other.add_thread("Borer", grey);

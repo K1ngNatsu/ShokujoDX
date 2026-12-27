@@ -1377,6 +1377,13 @@ fn scenes() -> Vec<Scene> {
             },
         ));
     }
+    // A format that is a test (ADR 0335).
+    v.push(Scene::new("export sew", View::Windows, |st, _| {
+        st.export = Some(crate::export::ExportDialog {
+            format: crate::export::Format::Sew,
+            part: crate::parts::Part::All,
+        });
+    }));
     // The borer of a machine (ADR 0334): the kit and the settings.
     v.push(Scene::new("cutwork borer", View::Windows, |st, _| {
         st.doc.edit("Machine", |d| d.machine = Some("tajima".into()));

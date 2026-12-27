@@ -20,12 +20,22 @@ keywords: format, file, extension, read, write, open, import, export, dst, vp3, 
 | TBF | Tajima, with needles and colors | yes |
 | TAP | Happy | no |
 | U01 | Barudan, with the slow function | no |
+| HUS | Husqvarna Viking (a test) | yes |
+| SEW | Janome (a test) | yes |
 
 For a format with no colors, **Output Design** can write thread color
 files (INF, EDR, COL) next to the machine file. TBF and U01 files have the
 needle of each color (see **Hoop > Needles**); for DST, TAP and EXP the
 worksheet gives the needle sequence to type on the machine. DST and TAP have no trim
 code: see **Hoop > Machine Settings**.
+
+**HUS** and **SEW** are a test: the program and another reader read these
+files back, but no machine has sewn one yet. Use VP3 for a Husqvarna
+Viking and JEF for a Janome if the machine reads them, and test a HUS or a
+SEW file on scrap fabric first. A stop is a color change to the same color
+in both. A SEW file has at most 12 colors, and a stop counts as one: the
+program says so and does not write a design with more. A SEW file has no
+trim code: the machine cuts the thread at a long jump.
 
 ## Machine files the program reads
 

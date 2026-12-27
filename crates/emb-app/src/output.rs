@@ -760,7 +760,7 @@ pub fn make_files(
         let needles = c.needle_plan(d, s);
         for ext in formats(profile, design, c.machines) {
             let bytes = emb_formats::write_machine_with(&ext, s, name, &date, machine.as_ref(), needles.as_ref())
-                .ok_or_else(|| crate::i18n::fill(".{} cannot be written", &[&ext]))?;
+                .ok_or_else(|| crate::export::not_written(&ext, s))?;
             add(folder.join(format!("{name}.{ext}")), bytes, &mut written);
         }
     }
@@ -1524,7 +1524,7 @@ fn details_ui(ui: &mut egui::Ui, p: &mut OutputProfile, default: Vec<String>, na
             } else {
                 p.formats.iter().any(|f| f == ext)
             };
-            if ui.checkbox(&mut on, ext.to_uppercase()).changed() {
+            if ui.checkbox(&mut on, crate::export::format_name(ext)).changed() {
                 if p.formats.is_empty() {
                     p.formats = default.clone();
                 }

@@ -25,7 +25,13 @@ fn corpus_files_open_as_the_same_stitches() {
         let design = corpus::build(name).unwrap();
         let (s, _) = stitches(&Input::Design(Box::new(design)), None).unwrap();
         for ext in emb_formats::WRITE_EXTENSIONS {
-            let bytes = emb_formats::write_machine(ext, &s, name, "20000101000000").unwrap();
+            let bytes = emb_formats::write_machine(ext, &s, name, "20000101000000");
+            // A SEW file has no room for more than 12 colors (ADR 0335).
+            if bytes.is_none() && emb_formats::why_not_written(ext, &s).is_some() {
+                assert_eq!(ext, "sew", "{name}");
+                continue;
+            }
+            let bytes = bytes.unwrap();
             let file = emb_formats::read_machine(ext, &bytes).unwrap();
             let d = design_from_stitches(&file, name);
             let again = plan(&d, &PlanOptions::default()).stitches;
@@ -42,7 +48,7 @@ fn corpus_files_open_as_the_same_stitches() {
                 count(&file, StitchKind::ColorChange),
                 "{name}.{ext}"
             );
-            // JEF has no trims; the plan trims at the long jumps that the reader made trims.
+            // JEF and SEW have no trims; the plan trims at the long jumps that the reader made trims.
             // A format with no stop writes a stop as a color change, and the
             // plan trims at each color change: a stop with no trim before it
             // (the stop of an appliqué) gets a trim.
@@ -56,7 +62,7 @@ fn corpus_files_open_as_the_same_stitches() {
             } else {
                 0
             };
-            if ext != "jef" {
+            if ext != "jef" && ext != "sew" {
                 assert_eq!(
                     count(&again, StitchKind::Trim),
                     count(&s, StitchKind::Trim) + added,

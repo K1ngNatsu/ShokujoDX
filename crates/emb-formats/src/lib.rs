@@ -1,5 +1,5 @@
-//! Machine embroidery formats: VP3, DST, PES, PEC, EXP, JEF, XXX, TBF, TAP
-//! and U01 (read and write); SEW, HUS, SHV, DSB, DSZ, 10O, 100, DAT, EXY,
+//! Machine embroidery formats: VP3, DST, PES, PEC, EXP, JEF, XXX, TBF, TAP,
+//! U01, HUS and SEW (read and write); SHV, DSB, DSZ, 10O, 100, DAT, EXY,
 //! FXY, GT, STX, PHB, PHC, BRO, EMD, INB, JPX, KSM, MAX, MIT, NEW, PCD, PCQ,
 //! PCS, PCM, SPX, STC, ZHS and ZXY (read only). Thread color files (COL,
 //! EDR, INF) are in [`colors`].
@@ -55,7 +55,22 @@ pub const READ_EXTENSIONS: [&str; 40] = [
 ];
 
 /// Machine formats that can be written, by file extension.
-pub const WRITE_EXTENSIONS: [&str; 10] = ["dst", "vp3", "pes", "pec", "exp", "jef", "xxx", "tbf", "tap", "u01"];
+pub const WRITE_EXTENSIONS: [&str; 12] = [
+    "dst", "vp3", "pes", "pec", "exp", "jef", "xxx", "tbf", "tap", "u01", "hus", "sew",
+];
+
+/// The formats of [`WRITE_EXTENSIONS`] that no machine has read yet: the
+/// program offers them as a test (ADR 0335).
+pub const TEST_FORMATS: [&str; 2] = ["hus", "sew"];
+
+/// Why [`write_machine`] gives no file of the format `ext` for `design`.
+pub fn why_not_written(ext: &str, design: &StitchDesign) -> Option<String> {
+    match ext {
+        "sew" => sew::room(design).err().map(|e| e.to_string()),
+        e if WRITE_EXTENSIONS.contains(&e) => None,
+        _ => Some(text::fill("The program cannot write .{} files.", &[&ext])),
+    }
+}
 
 /// Reads a machine file. `ext` is the lower-case file extension. A file
 /// with a stitch farther than a project file can keep (1 km,
@@ -144,11 +159,11 @@ pub fn write_machine_with(
     needles: Option<&emb_model::NeedlePlan>,
 ) -> Option<Vec<u8>> {
     let trim = machine.map(dst::TrimCode::for_machine).unwrap_or_default();
-    let file = machine.map(|m| &m.file).filter(|f| !f.is_standard());
-    let own = file.and_then(|f| f.for_writer(design, ext));
+    let file = (machine.map(|m| m.file_for_writer())).filter(|f| !f.is_standard());
+    let own = file.as_ref().and_then(|f| f.for_writer(design, ext));
     let design = own.as_ref().unwrap_or(design);
     // The operator changes the thread: the file has no needles.
-    let needles = needles.filter(|_| !file.is_some_and(|f| f.color_stop));
+    let needles = needles.filter(|_| !file.as_ref().is_some_and(|f| f.color_stop));
     let with_needles = |write: &dyn Fn(&StitchDesign, &[u8]) -> Vec<u8>| match needles {
         Some(p) => write(&p.with_stops(design), &p.blocks),
         None => write(design, &[]),
@@ -156,7 +171,7 @@ pub fn write_machine_with(
     Some(match ext {
         "dst" => {
             let mut bytes = dst::write_with(design, name, trim);
-            if file.is_some_and(|f| f.end_mark) {
+            if file.as_ref().is_some_and(|f| f.end_mark) {
                 bytes.push(dst::END_MARK);
             }
             bytes
@@ -170,13 +185,16 @@ pub fn write_machine_with(
         "tap" => tap::write_with(design, trim),
         "pec" => pes::write_pec_file(design, name),
         "u01" => with_needles(&barudan::write_with),
+        "hus" => hus::write(design),
+        "sew" => sew::write(design).ok()?,
         _ => return None,
     })
 }
 
 /// The formats that keep a jump with no move. In the others it is a trim
-/// (JEF, TBF), or the machine software makes its own jumps (PES, PEC, VP3):
-/// the writers leave it out.
+/// (JEF, TBF), or the machine software makes its own jumps (PES, PEC, VP3),
+/// or what the machine does is not known (HUS, SEW): the writers leave it
+/// out.
 const EMPTY_JUMPS: [&str; 5] = ["dst", "exp", "xxx", "tap", "u01"];
 
 /// What a file of the format `ext` does not have of the functions at
@@ -193,6 +211,12 @@ pub fn not_written<'a>(ext: &str, kinds: impl IntoIterator<Item = &'a emb_model:
     let mut lines = Vec::new();
     if jumps && !EMPTY_JUMPS.contains(&ext) {
         lines.push(text::fill("A {} file does not keep the empty jumps.", &[&name]));
+    }
+    if trim && ext == "sew" {
+        lines.push(text::fill(
+            "A {} file has no trim code: the machine trims at a long jump, and a trim at one stitch is not in the file.",
+            &[&name],
+        ));
     }
     if trim && ext == "jef" {
         lines.push(text::fill(
@@ -348,9 +372,11 @@ mod lib_tests {
             .insert(k + 2, StitchRecord::new(d.records[k].pos, StitchKind::Jump));
         assert_eq!(write_machine("dst", &d, "t", "").unwrap(), before);
         for ext in WRITE_EXTENSIONS {
-            let more = usize::from(ext != "jef");
+            // JEF and SEW have no trim code.
+            let own = ext != "jef" && ext != "sew";
+            let more = usize::from(own);
             assert_eq!(trims(ext, &d), trims(ext, &base) + more, "{ext}: a trim at a stitch");
-            assert_eq!(not_written(ext, [&FunctionKind::Trim]).is_empty(), ext != "jef");
+            assert_eq!(not_written(ext, [&FunctionKind::Trim]).is_empty(), own);
         }
         // A jump that only the rounding makes empty is not in the file.
         let mut d = base.clone();
@@ -443,7 +469,8 @@ mod lib_tests {
             };
             assert_eq!(n(&back), n(&d), "{ext}");
         }
-        assert!(write_machine("hus", &d, "t", "").is_none());
+        assert!(write_machine("shv", &d, "t", "").is_none());
+        assert!(why_not_written("shv", &d).is_some() && why_not_written("sew", &d).is_none());
         assert!(read_needles("dst", &[]).is_empty());
         assert!(write_machine("10o", &d, "t", "").is_none());
         assert!(read_machine("abc", &[]).is_err());

@@ -57,7 +57,7 @@ fn a_trim_with_other_functions_is_in_the_file() {
         (vec![Trim, EmptyJumps { count: 2 }], 1),
     ] {
         let with = plan(&list.iter().map(|k| (9.0, k.clone())).collect::<Vec<_>>());
-        for ext in WRITE_EXTENSIONS.iter().filter(|e| **e != "jef") {
+        for ext in WRITE_EXTENSIONS.iter().filter(|e| **e != "jef" && **e != "sew") {
             let (a, b) = (read(ext, &plain), read(ext, &with));
             let trims = count(&b, StitchKind::Trim) - count(&a, StitchKind::Trim);
             assert_eq!(trims, more, "{ext}: {list:?}");

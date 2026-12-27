@@ -59,6 +59,8 @@ trims and stops, the colorway and the sew time.
 | TBF | Tajima, with needles and colors |
 | TAP | Happy |
 | U01 | Barudan, with the slow function |
+| HUS | Husqvarna Viking (a test) |
+| SEW | Janome (a test) |
 
 ## Send to USB
 

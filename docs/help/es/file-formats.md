@@ -20,12 +20,23 @@ keywords: formato, archivo, extensión, leer, escribir, abrir, importar, exporta
 | TBF | Tajima, con agujas y colores | sí |
 | TAP | Happy | no |
 | U01 | Barudan, con la función lenta | no |
+| HUS | Husqvarna Viking (una prueba) | sí |
+| SEW | Janome (una prueba) | sí |
 
 Para un formato sin colores, **Producir diseño** puede escribir archivos
 de colores de hilo (INF, EDR, COL) junto al archivo de máquina. Los
 archivos TBF y U01 tienen la aguja de cada color (vea **Bastidor > Agujas**); para DST, TAP y EXP la hoja de trabajo da la secuencia de
 agujas que hay que escribir en la máquina. DST y TAP no tienen código de
 corte: vea **Bastidor > Ajustes de la máquina**.
+
+**HUS** y **SEW** son una prueba: el programa y otro lector leen bien estos
+archivos, pero ninguna máquina ha bordado uno todavía. Use VP3 para una
+Husqvarna Viking y JEF para una Janome si la máquina los lee, y pruebe un
+archivo HUS o SEW primero en un retal. En los dos, una parada es un cambio
+de color al mismo color. Un archivo SEW tiene como máximo 12 colores, y una
+parada cuenta como uno: el programa lo dice y no escribe un diseño con más.
+Un archivo SEW no tiene código de corte: la máquina corta el hilo en un
+salto largo.
 
 ## Archivos de máquina que lee el programa
 

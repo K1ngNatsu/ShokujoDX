@@ -62,8 +62,8 @@ impl AppState {
                 let opts = emb_stitch::PlanOptions::for_machine(m);
                 // The trims of the cut lines depend on the machine.
                 let borer = d.threads.iter().any(|t| t.borer);
-                let own =
-                    (opts.file != options.file || (borer && opts.borer != options.borer)).then(|| emb_stitch::build_plan(d, &opts, &mut Default::default()));
+                let own = (opts.file != options.file || (borer && opts.borer != options.borer))
+                    .then(|| emb_stitch::build_plan(d, &opts, &mut Default::default()));
                 let s = own.as_ref().map_or(s, |p| &p.stitches);
                 // The times of a machine with one needle have its color
                 // changes already; only more changes count as stops.

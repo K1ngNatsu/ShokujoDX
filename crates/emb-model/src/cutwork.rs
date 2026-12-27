@@ -211,12 +211,17 @@ impl Design {
         (ids, lost)
     }
 
-    /// The objects that sew with the borer but are no cut lines.
+    /// The objects that sew with the borer but are no cut lines (the
+    /// stitches of a cut line are one).
     pub fn sewn_with_borer(&self) -> usize {
         let borer = |t: ThreadId| self.thread(t).is_some_and(|t| t.borer);
         (self.objects().iter())
             .filter(|o| o.kind.sews() && o.threads().into_iter().any(borer))
-            .filter(|o| !matches!(&o.kind, ObjectKind::Running { params, .. } if params.cut))
+            .filter(|o| match &o.kind {
+                ObjectKind::Running { params, .. } => !params.cut,
+                ObjectKind::Stitches { .. } => false,
+                _ => true,
+            })
             .count()
     }
 

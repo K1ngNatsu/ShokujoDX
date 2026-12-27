@@ -133,7 +133,7 @@ impl SendFile {
         let label = name.trim_end_matches(&format!(".{ext}")[..]).to_string();
         let stamp = crate::output::local_stamp();
         let bytes = emb_formats::write_machine_with(ext, stitches, &label, &stamp, machine, needles)
-            .ok_or_else(|| crate::i18n::fill("The program cannot write .{} files.", &[&ext]))?;
+            .ok_or_else(|| crate::export::not_written(ext, stitches))?;
         let s = emb_formats::read_machine(ext, &bytes)?;
         Ok(SendFile {
             name: name.to_string(),
