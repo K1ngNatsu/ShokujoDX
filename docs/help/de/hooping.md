@@ -42,9 +42,22 @@ Arbeitsfläche, jede mit ihrer Nummer und Farbe. Im Einspannmodus:
   kommt dann nur in eine Einspannung. **Einspannungen entfernen** entfernt
   alle Einspannungen.
 
+Ein Objekt, das in eine Einspannung passt, bleibt ganz. Die anderen
+schneidet das Programm so, dass die Verbindung nicht zu sehen ist:
+
+- **Füllung**: an der Teilungslinie; die zwei Teile überlappen sich ein
+  wenig.
+- **Satin**: quer durch die Säule zwischen zwei Stichen; die zwei Teile
+  überlappen sich ein wenig.
+- **Schrift**: zwischen zwei Buchstaben. Nur ein Buchstabe, der größer ist
+  als der Rahmen, wird geschnitten, in seinen Säulen und Füllungen.
+- **Kreuzstich**: entlang seines Rasters.
+- **Stiche** einer Maschinendatei: an einem Einstichpunkt, mit
+  Vernähstichen.
+
 Setzen Sie Teilungslinien dorthin, wo ein Schnitt nicht zu sehen ist, zum
-Beispiel zwischen zwei Objekte, oder quer durch eine Füllung und nicht
-quer durch Schrift.
+Beispiel zwischen zwei Objekte, oder quer durch eine Füllung oder eine
+Säule und nicht der Länge nach.
 
 ## Optionen
 
@@ -55,9 +68,10 @@ Der Bereich **Rahmen > Einspannoptionen** hat:
 - **Feldüberlappung**: wie weit sich die Felder zweier Einspannungen
   mindestens überlappen (für Automatisches Layout). Dort kommen die
   Passmarken hin.
-- **Überlappung an der Verbindung**: wie weit eine geschnittene Füllung in
-  die nächste Einspannung geht, damit an der Verbindung kein Stoff zu
-  sehen ist.
+- **Überlappung an der Verbindung**: wie weit eine geschnittene Füllung
+  oder Satinsäule in die nächste Einspannung geht, damit an der Verbindung
+  kein Stoff zu sehen ist. Dort liegt mehr Garn: Machen Sie sie nicht
+  größer, als der Fehler Ihrer Einspannung es braucht.
 - **Passmarken**: Kreuze, wo zwei Einspannungen sich treffen. Die erste
   Einspannung stickt sie zuletzt, die nächste zuerst. Legen Sie die Marken
   der neuen Einspannung auf die Marken, die Sie gestickt haben, und

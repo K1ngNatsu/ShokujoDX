@@ -97,7 +97,7 @@ impl HoopPreset {
         let p = self.positions.get(i)?;
         Some(HoopPreset {
             id: format!("{}#{}", self.id, i + 1),
-            name: format!("{}, position {}", self.name, i + 1),
+            name: emb_geom::text::fill("{}, position {}", &[&self.name, &(i + 1)]),
             brand: self.brand.clone(),
             width_mm: p.width_mm,
             height_mm: p.height_mm,

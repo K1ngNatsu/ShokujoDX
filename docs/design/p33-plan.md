@@ -5,8 +5,8 @@ P25-P33 in the order of: Phase begin, Milestone (go one by one), Phase
 complete, Phase Audit, next phase"). The phase is in
 `docs/design/parity-plan.md`.
 
-State: Milestones 3 and 4 are done (2026-12-26). The first part
-(Milestones 3, 4 and 5) goes at the same time as P25 and P28, because it
+State: Milestones 3, 4 and 5 are done (2026-12-26). The first part
+(Milestones 3, 4 and 5) went at the same time as P25 and P28, because it
 needs nothing from P26. Milestones 1, 2 and 6 come after P26.
 
 ## Goal

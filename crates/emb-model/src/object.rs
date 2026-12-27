@@ -321,6 +321,16 @@ impl SatinGeometry {
     /// Pairs of points across the column about `step` apart: at each rung,
     /// and between two rungs at the same part of the length of each rail.
     fn pairs(&self, step: f64) -> Option<Vec<(Point, Point)>> {
+        let l = self.lines(step)?;
+        let at = |(s, t): &(f64, f64)| (point_at(&l.a, &l.at_a, *s), point_at(&l.b, &l.at_b, *t));
+        // The first pair is the first points of the rails.
+        let first = (l.a[0], l.b[0]);
+        Some(std::iter::once(first).chain(l.places[1..].iter().map(at)).collect())
+    }
+
+    /// The rails as lines, the rungs as lengths along the rails, and the
+    /// pairs of [`SatinGeometry::pairs`] as lengths.
+    pub(crate) fn lines(&self, step: f64) -> Option<ColumnLines> {
         let line = |p: &Path| -> Option<Vec<Point>> {
             let mut pts: Vec<Point> = Vec::new();
             for l in p.flatten(0.05) {
@@ -348,16 +358,6 @@ impl SatinGeometry {
         // At most about MAX_PAIRS pairs (the audit of P22: a column of
         // 1.5 km gave 3 million, and an Ink/Stitch file of 120 MB).
         let step = step.max((ta + tb) / 2.0 / MAX_PAIRS);
-        let at = |r: &[Point], l: &[f64], s: f64| {
-            let i = l.partition_point(|&x| x <= s).clamp(1, r.len() - 1);
-            let seg = l[i] - l[i - 1];
-            let f = if seg > 0.0 {
-                ((s - l[i - 1]) / seg).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            r[i - 1].lerp(r[i], f)
-        };
         let project = |r: &[Point], l: &[f64], p: Point| {
             let mut best = (f64::INFINITY, 0.0);
             for (i, w) in r.windows(2).enumerate() {
@@ -383,17 +383,49 @@ impl SatinGeometry {
             }
         }
         keys.push((ta, tb));
-        let mut out = vec![(ra[0], rb[0])];
+        let mut places = vec![(0.0, 0.0)];
         for w in keys.windows(2) {
             let (da, db) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
             let n = ((da + db) / 2.0 / step).ceil().max(1.0) as usize;
             for q in 1..=n {
                 let f = q as f64 / n as f64;
-                out.push((at(&ra, &la, w[0].0 + f * da), at(&rb, &lb, w[0].1 + f * db)));
+                places.push((w[0].0 + f * da, w[0].1 + f * db));
             }
         }
-        Some(out)
+        Some(ColumnLines {
+            a: ra,
+            at_a: la,
+            b: rb,
+            at_b: lb,
+            keys,
+            places,
+        })
     }
+}
+
+/// The rails of a column as lines (see [`SatinGeometry::lines`]).
+pub(crate) struct ColumnLines {
+    pub a: Vec<Point>,
+    /// The length along the rail at each point.
+    pub at_a: Vec<f64>,
+    pub b: Vec<Point>,
+    pub at_b: Vec<f64>,
+    /// The two ends and the rungs between them, as lengths along each rail.
+    pub keys: Vec<(f64, f64)>,
+    /// Pairs across the column, as lengths along each rail.
+    pub places: Vec<(f64, f64)>,
+}
+
+/// The point of the line `r` at the length `s` (`l`: the length at each point).
+pub(crate) fn point_at(r: &[Point], l: &[f64], s: f64) -> Point {
+    let i = l.partition_point(|&x| x <= s).clamp(1, r.len() - 1);
+    let seg = l[i] - l[i - 1];
+    let f = if seg > 0.0 {
+        ((s - l[i - 1]) / seg).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    r[i - 1].lerp(r[i], f)
 }
 
 /// Tolerance to flatten a centerline for [`SatinGeometry::from_centerline`], in mm.

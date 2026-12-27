@@ -42,8 +42,21 @@ cada una con su número y su color. En el modo de bastidores:
   cada zona va a una sola colocación. **Quitar colocaciones** quita todas
   las colocaciones.
 
+Un objeto que cabe en una colocación queda entero. El programa corta los
+demás de modo que la unión no se vea:
+
+- **Relleno**: en la línea de división; las dos partes se superponen un
+  poco.
+- **Satén**: a través de la columna, entre dos puntadas; las dos partes se
+  superponen un poco.
+- **Letras**: entre dos letras. Solo se corta una letra más grande que el
+  bastidor, en sus columnas y rellenos.
+- **Punto de cruz**: a lo largo de su cuadrícula.
+- **Puntadas** de un archivo de máquina: en un punto de aguja, con puntadas
+  de remate.
+
 Ponga las líneas de división donde un corte no se ve, por ejemplo entre dos
-objetos, o a través de un relleno y no a través de las letras.
+objetos, o a través de un relleno o una columna y no a lo largo de ellos.
 
 ## Opciones
 
@@ -54,8 +67,10 @@ El panel **Bastidor > Opciones de bastidores** tiene:
 - **Superposición de campos**: cuánto se superponen como mínimo los campos
   de dos colocaciones (para la distribución automática). Allí van las
   marcas de registro.
-- **Superposición de unión**: cuánto entra un relleno cortado en la
-  colocación siguiente, para que no se vea la tela en la unión.
+- **Superposición de unión**: cuánto entra un relleno cortado o una
+  columna de satén cortada en la colocación siguiente, para que no se vea
+  la tela en la unión. Allí hay más hilo: no la haga mayor de lo que
+  necesita el error de su colocación.
 - **Marcas de registro**: cruces donde se juntan dos colocaciones. La
   primera colocación las borda al final, la siguiente al principio. Ponga
   las marcas de la colocación nueva sobre las marcas que bordó, y luego

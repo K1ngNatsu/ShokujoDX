@@ -182,6 +182,21 @@ idea is not in the phase:
 The audits found these and left them. The details are in the audits of
 the roadmap.
 
+### Hoopings (P33, first part)
+
+- The join overlap of a cut satin column has two layers of the column and
+  of its underlay over its length (1 mm as standard): about 6 layers of
+  thread, as a satin on a fill (ADR 0332).
+- The part of a stitch object of a file in the later hooping starts its
+  underlay at the cut, so a stitch or a tie of about 1 mm can lie on the
+  satin of the earlier hooping.
+- Cross stitch in the middle of three hoopings has a cut on two sides: on
+  one of them the turn of each row goes along a cell side and shows.
+- A puff column that is cut has its foam caps at the cut too.
+- The centers of the fields of the built-in hoops with several positions
+  come from the sizes and from symmetry (ADR 0331): a sew-out must prove
+  them.
+
 ### Letter shapes (after P21)
 
 - The foot of a stem past a junction (Anton "a"): the middle line prunes

@@ -36,8 +36,19 @@ its number and color. In hooping mode:
 - **Remove Split Lines** removes all split lines; each zone then goes to
   one hooping only. **Remove Hoopings** removes all hoopings.
 
+An object that fits one hooping stays whole. The program cuts the others
+so that the join does not show:
+
+- **Fill**: at the split line; the two parts overlap a little.
+- **Satin**: across the column between two stitches; the two parts
+  overlap a little.
+- **Lettering**: between two letters. Only a letter that is larger than
+  the hoop is cut, in its columns and fills.
+- **Cross stitch**: along its grid.
+- **Stitches** of a machine file: at a needle point, with tie stitches.
+
 Put split lines where a cut does not show, for example between two
-objects, or across a fill and not across lettering.
+objects, or across a fill or a column and not along it.
 
 ## Options
 
@@ -47,8 +58,9 @@ The panel **Hoop > Hooping Options** has:
 - **Margin**: the space between the field edge and the stitches.
 - **Field overlap**: how far the fields of two hoopings overlap at least
   (for Auto layout). The registration marks go there.
-- **Join overlap**: how far a cut fill goes into the next hooping, so no
-  fabric shows at the join.
+- **Join overlap**: how far a cut fill or satin column goes into the next
+  hooping, so no fabric shows at the join. The thread is thicker there: do
+  not make it larger than the error of your hooping needs.
 - **Registration marks**: crosses where two hoopings meet. The first
   hooping sews them last, the next one first. Put the marks of the new
   hooping on the marks that you sewed, then sew.

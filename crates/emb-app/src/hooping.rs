@@ -685,7 +685,7 @@ pub fn options(ui: &mut egui::Ui, st: &mut AppState) {
             .on_hover_text(tr("How far the fields of two hoopings overlap at least (for Auto layout). The registration marks go there."));
         ui.label(tr("Join overlap"));
         crate::workspace::length_value(ui, &mut l.join_mm, units, 0.0, 5.0)
-            .on_hover_text(tr("How far a cut fill goes into the next hooping, so no fabric shows at the join."));
+            .on_hover_text(tr("How far a cut fill or satin column goes into the next hooping, so no fabric shows at the join."));
         ui.end_row();
         ui.checkbox(&mut l.marks, tr("Registration marks"))
             .on_hover_text(tr("Crosses where two hoopings meet: the first hooping sews them last, the next one first."));
@@ -939,13 +939,13 @@ mod tests {
         let area = [emb_geom::Region::new(shape.to_vec(), Vec::new())];
         let near = emb_geom::region::offset(&area, 1.0, emb_geom::region::Join::Miter);
         let mut x = (f64::MAX, f64::MIN);
-        for k in 0..2 {
+        for (k, h) in l.hoopings.iter().enumerate() {
             let bytes = std::fs::read(dir.join(format!("turn_{}.vp3", k + 1))).unwrap();
             let s = emb_formats::vp3::read(&bytes).unwrap();
             let place = |q: Point| {
                 // In file 2, right in the machine is left on the fabric.
                 let q = if k == 1 { Point::new(-q.x, -q.y) } else { q };
-                l.hoopings[k].center + q
+                h.center + q
             };
             let (mut on, mut all) = (0, 0);
             for r in s.records.iter().filter(|r| r.kind == emb_model::StitchKind::Stitch) {

@@ -11,15 +11,19 @@
 //!    hooping whose field (inside the margin) holds the most of the design
 //!    in that zone.
 //! 2. An object that fits in the field of the hooping that has most of it
-//!    goes to that hooping whole, so it has no join.
+//!    goes to that hooping whole, so it has no join. A satin column, a
+//!    lettering, a cross stitch or a stitch object also goes whole to
+//!    another hooping if it fits there.
 //! 3. Else an object with an area (fill, appliqué, vector) is cut: each
 //!    hooping gets the part in its zones made larger by half the join
 //!    overlap, so the parts of two hoopings overlap by the join overlap and
 //!    no fabric shows between them. A line (running stitch) is cut at the
 //!    split lines with no overlap.
-//! 4. Satin columns, lettering and stitch objects are not cut: they go
-//!    whole to the hooping that has most of them, with a warning if they do
-//!    not fit.
+//! 4. A satin column is cut across its rails, with the join overlap along
+//!    the column; a stitch object is cut at its needle points; cross stitch
+//!    along its grid; lettering between its letters, and in the parts of a
+//!    letter that is larger than the field (`hooping_cut`, ADR 0332). Where
+//!    a part does not fit at the split line, the cut moves.
 //!
 //! Registration marks: where the zones of two hoopings touch, two small
 //! crosses sew in a thread of their own, where both fields have space and
@@ -32,6 +36,7 @@ use emb_geom::region::{self, Join, Region};
 use emb_geom::{BBox, Path, Point, Polyline, Transform, text};
 use serde::{Deserialize, Serialize};
 
+use crate::hooping_cut::Piece;
 use crate::shaping::{area_of, clean, rebuild};
 use crate::{Design, DesignObject, HoopPlacement, HoopPreset, HoopSelection, HoopShape, ObjectId, ObjectKind, Rgb};
 
@@ -507,6 +512,15 @@ impl Design {
             })
         };
 
+        let cutter = crate::hooping_cut::Fields {
+            zones: &zone_d,
+            grown: &grown_d,
+            hoops: &field_hoops,
+            out: outs.iter().map(|o| o.design.output_transform()).collect(),
+            margin,
+            ext: layout.join_mm.max(0.0) / 2.0,
+        };
+
         // 2.–4. The objects.
         let mut next_id = self.next_object_id().0;
         let items: Vec<Item> = self
@@ -526,6 +540,36 @@ impl Design {
                 Item { obj: o, area, measure }
             })
             .collect();
+        // An object with an area: the parts in the grown zones.
+        let cut_area = |kind: &ObjectKind, a: &[Region]| -> Vec<Piece> {
+            (0..n)
+                .filter_map(|k| {
+                    let part = clean(region::intersection(a, &grown_d[k]));
+                    let kind = rebuild(kind, &part, &self.current.fill).into_iter().next()?;
+                    Some(Piece::new(k, kind))
+                })
+                .collect()
+        };
+        // A line: cut at the split lines.
+        let cut_run = |path: &Path, params: &crate::RunningParams| -> Vec<Piece> {
+            let lines = path.flatten(FLATTEN_TOL_MM);
+            (0..n)
+                .flat_map(|k| {
+                    region::clip_lines(&zone_d[k], &lines)
+                        .into_iter()
+                        .filter(|pl| pl.points.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>() > 0.3)
+                        .map(move |pl| {
+                            Piece::new(
+                                k,
+                                ObjectKind::Running {
+                                    path: polyline_path(&pl),
+                                    params: params.clone(),
+                                },
+                            )
+                        })
+                })
+                .collect()
+        };
         for (index, it) in items.iter().enumerate() {
             let o = it.obj;
             let label = text::fill("object #{} ({})", &[&(index + 1), &text::tr(o.type_name())]);
@@ -541,45 +585,54 @@ impl Design {
                 outs[main].design.objects.push(self.objects[index].clone());
                 continue;
             }
-            let pieces: Vec<(usize, ObjectKind)> = match (&o.kind, &it.area) {
-                (_, Some(a)) => (0..n)
-                    .filter_map(|k| {
-                        let part = clean(region::intersection(a, &grown_d[k]));
-                        let kind = rebuild(&o.kind, &part, &self.current.fill).into_iter().next()?;
-                        Some((k, kind))
-                    })
-                    .collect(),
-                (ObjectKind::Running { path, params }, None) => {
-                    let lines = path.flatten(FLATTEN_TOL_MM);
-                    (0..n)
-                        .flat_map(|k| {
-                            region::clip_lines(&zone_d[k], &lines)
-                                .into_iter()
-                                .filter(|pl| pl.points.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>() > 0.3)
-                                .map(move |pl| {
-                                    (
-                                        k,
-                                        ObjectKind::Running {
-                                            path: polyline_path(&pl),
-                                            params: params.clone(),
-                                        },
-                                    )
-                                })
-                        })
-                        .collect()
-                }
-                _ => {
-                    outs[main].design.objects.push(self.objects[index].clone());
-                    outs[main].warnings.push(text::fill(
-                        "Hooping {}: {} does not fit the hoop and cannot be split.",
-                        &[&(main + 1), &label],
-                    ));
+            let pieces = if let Some(a) = &it.area {
+                cut_area(&o.kind, a)
+            } else {
+                // Whole in another hooping if it fits there: no join.
+                let whole = (0..n)
+                    .filter(|k| !matches!(o.kind, ObjectKind::Running { .. }) && fits(*k, &outs[*k].design, bbox))
+                    .max_by(|a, b| shares[*a].total_cmp(&shares[*b]).then(b.cmp(a)));
+                if let Some(k) = whole {
+                    outs[k].design.objects.push(self.objects[index].clone());
                     continue;
                 }
+                match &o.kind {
+                    ObjectKind::Running { path, params } => cut_run(path, params),
+                    ObjectKind::Lettering(l) => cutter.lettering(l, &|part| match part {
+                        ObjectKind::Running { path, params } => cut_run(path, params),
+                        _ => match area_of(part).filter(|_| matches!(part, ObjectKind::Fill { .. })) {
+                            Some(a) => cut_area(part, &a),
+                            None => cutter.cut(part).unwrap_or_else(|| vec![Piece::new(main, part.clone())]),
+                        },
+                    }),
+                    _ => cutter.cut(&o.kind).unwrap_or_default(),
+                }
             };
+            if pieces.is_empty() {
+                // Nothing to cut (a column with a rail of no length).
+                outs[main].design.objects.push(self.objects[index].clone());
+                outs[main].warnings.push(text::fill(
+                    "Hooping {}: {} does not fit the hoop and cannot be split.",
+                    &[&(main + 1), &label],
+                ));
+                continue;
+            }
+            // More columns of one object in a hooping: the machine stops after
+            // the last one only.
+            let satin = matches!(o.kind, ObjectKind::Satin { .. });
+            let last: Vec<Option<usize>> = (0..n)
+                .map(|k| pieces.iter().rposition(|p| satin && p.hooping == k))
+                .collect();
             let mut first = true;
-            for (k, kind) in pieces {
+            for (i, piece) in pieces.into_iter().enumerate() {
+                let Piece {
+                    hooping: k,
+                    kind,
+                    start,
+                    end,
+                } = piece;
                 let mut piece = o.clone();
+                piece.functions.stop &= !satin || last[k] == Some(i);
                 if !first {
                     piece.id = ObjectId(next_id);
                     next_id += 1;
@@ -588,9 +641,13 @@ impl Design {
                 piece.kind = kind;
                 // A new revision: a stitch cache keys on (id, revision).
                 piece.revision = crate::object::fresh_revision();
-                piece.start = None;
-                piece.end = None;
-                if !fits(k, &outs[k].design, piece.control_bbox()) {
+                piece.start = start;
+                piece.end = end;
+                let inside = match cutter.fits_points(k, &piece.kind) {
+                    Some(inside) => inside,
+                    None => fits(k, &outs[k].design, piece.control_bbox()),
+                };
+                if !inside {
                     outs[k].warnings.push(text::fill(
                         "Hooping {}: a part of {} goes outside the hoop field.",
                         &[&(k + 1), &label],
@@ -890,7 +947,7 @@ mod tests {
                 params: Default::default(),
             },
         );
-        // A satin column across the split: it cannot be cut.
+        // A satin column across the split: it is cut too (ADR 0332).
         d.add_object(
             ThreadId(0),
             ObjectKind::Satin {
@@ -922,13 +979,15 @@ mod tests {
             })
             .sum();
         assert_eq!(lines, 2, "the line is cut at x = 0");
-        let warned: Vec<&String> = outs.iter().flat_map(|o| &o.warnings).collect();
-        assert!(
-            warned
-                .iter()
-                .any(|w| w.contains("Satin") && w.contains("cannot be split")),
-            "{warned:?}"
-        );
+        let satins = outs
+            .iter()
+            .flat_map(|o| o.design.objects())
+            .filter(|x| matches!(x.kind, ObjectKind::Satin { .. }))
+            .count();
+        assert_eq!(satins, 2, "the column is cut at x = 0");
+        for o in &outs {
+            assert!(!o.warnings.iter().any(|w| w.contains("Satin")), "{:?}", o.warnings);
+        }
     }
 
     #[test]
