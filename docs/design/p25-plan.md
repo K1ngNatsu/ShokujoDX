@@ -5,6 +5,11 @@ P25-P33 in the order of: Phase begin, Milestone (go one by one), Phase
 complete, Phase Audit, next phase"). The phase is in
 `docs/design/parity-plan.md`.
 
+State: complete in software on 2026-12-26, with its audit. What came out
+in another way than this plan says is in the ADRs 0257 to 0263 (for
+example, a column of fixed width with cap or lap corners is a line with a
+width, ADR 0261).
+
 ## Goal
 
 A user can set how runs, satin, fills, underlay and connectors sew, not
@@ -104,6 +109,8 @@ only switch them on or off. The later phases use these settings.
 - *Done when:* the snapshots of the travel and of the trims do not change.
 
 ### 7. Swatches and sew-out
+
+*State: complete in software (ADR 0263); the sew-out is open.*
 
 - `emb_letter::swatch` gets the new settings; a corpus design
   `stitch-control` has one patch for each; a kit `out/p25-sewout`.

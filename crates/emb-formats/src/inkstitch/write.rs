@@ -653,6 +653,9 @@ impl Writer<'_> {
         if !p.stamps.is_empty() {
             self.warn(Warning::Setting(text::tr("Carving stamps")));
         }
+        if p.has_part_settings() {
+            self.warn(Warning::Setting(text::tr("Sections and travel")));
+        }
         if p.underlay_by_section {
             self.warn(Warning::Setting(text::tr("Underlay for each section")));
         }

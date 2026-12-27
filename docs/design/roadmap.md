@@ -51,7 +51,7 @@ Sizes are relative effort: S (days), M (one to two weeks), L (a month), XL (seve
 | 22. Checks, swatches and agents | Accepted (owner, 2026-11-25); Milestone 1 (travel that shows: the plan marks its travel, a measure, warnings in Design info and View > Check > Travel That Shows, a corpus snapshot) made (ADR 0167), and the travel faults that it found fixed (ADR 0168); Milestone 2 (the trim distance of a design, Quicker to Sew with the numbers before and after) made (ADR 0169); Milestone 3 (test swatches: the window, `emb-cli swatch`) made in the software, its sew-out open (ADR 0170); Milestone 4 (satin lean, bands of threads across a column) made in the software, its sew-out open (ADR 0171); Milestone 5 (machine files: check, Fix Stitches, `emb-cli check` and `fix`, the cross-check with pyembroidery: 870 files the same) made (ADR 0172); Milestone 6 (letter measures against the eye: a judged set of 496 letters, the open patch measure, 100 % agreement; the owner agrees with 50 of the letters) made (ADR 0173); Milestone 7 (overlapped strokes, a trial) measured and not adopted, the owner's choice (ADR 0174; branch `trial/overlapped-strokes`); Milestone 8 (the open tabs come back, one program through an inbox folder) made (ADR 0175); Milestones 1 to 8 audited ("Audit of P22"); Milestone 9 (agents through MCP: `emb-cli mcp`, 28 tools now, `show`, the File Changed question; tried by four agents) made in the software (ADR 0176), the owner's test with an agent open: the ideas of the comparison with zigzag, an open-source embroidery program, that are worth adding. Nine milestones, in an order where each uses the work before it: travel that shows; live numbers and Quicker to Sew; test swatches; satin lean and bands of threads; machine files: check, fix and cross-check; letter measures against the eye; overlapped strokes (a trial); the open tabs come back and one program; agents through MCP (`emb-cli mcp`, no network code). Released in v0.6.0 (2026-11-26). See `docs/design/p22-plan.md`. |
 | 23. Lettering from shapes | Accepted (owner, 2026-12-07: "Yes, plan and build"). The text of a logo that is shapes with no font sews with the lettering engine (ADR 0182): Milestones 1 (the engine: letters, marks, groups, baseline and capital height, the steps of a TrueType letter), 2 (the lettering object keeps the shapes and their columns; the settings of lettering), 3 (Lettering > Lettering from Shapes, a background job, the help topic) and 4 (the corpus design, the letter fault bench, `emb-cli shapes-sheet`, the sew-out kit) done in software; audited ("Audit of P23"). The owner's check (2026-12-07): the letters from shapes look as good as the fonts in the 3D view, and sewn designs match the view (only small hooping errors, not faults of the program); a sew-out of `out/p23-sewout` is extra proof. Released in v0.7.0 (2026-12-07). After v0.8.0: Make Letters Again, the tools for agents, Japanese text and lines that sew back and forth (ADR 0215 to 0218, 0221; "The work after v0.8.0"). See `docs/design/p23-plan.md`. |
 | 24. The reports of 2026-12-09 | Accepted (2026-12-09; Milestones 1 to 5 and the reports of the first test done in software, ADR 0188 to 0191; audit: "Audit of P24"): the owner and a friend compared the program with the consumer reference product on one logo, and a second friend found a bug. Five milestones: the question File Changed after each save (done in software), the 3D view shows the sew-out (stitch ends at the needle hole, the pull of the fabric), heights that show, Convert to Satin with more than one column, Recognize Objects for machine files. The work after it (Border Trace, picture tools on logos, travel; ADR 0192 to 0214) is in "The work after P24". Released in v0.8.0 (2026-12-11). See `docs/design/p24-plan.md`. |
-| 25 to 36. The documented features that are open | Proposed (2026-12-26): the review against the reference product of 2027 (207 features: 83 done, 82 partly, 30 missing, 5 wait for a machine, 7 not planned) became a plan with twelve phases and 67 milestones: stitch control, machine functions and stitch editing, lettering control, shop, pictures and appliqué, daily work, decorative stitching, fonts and names, machine files and hoops, artwork with rhinestones and cross stitch, the 3D view on the graphics card, and specialist machines. P25 to P33 are accepted (2026-12-26); P34 to P36 wait for the owner. See `docs/design/parity-plan.md`. |
+| 25 to 36. The documented features that are open | Proposed (2026-12-26): the review against the reference product of 2027 (207 features: 83 done, 82 partly, 30 missing, 5 wait for a machine, 7 not planned) became a plan with twelve phases and 67 milestones: stitch control, machine functions and stitch editing, lettering control, shop, pictures and appliqué, daily work, decorative stitching, fonts and names, machine files and hoops, artwork with rhinestones and cross stitch, the 3D view on the graphics card, and specialist machines. P25 to P33 are accepted (2026-12-26); P34 to P36 wait for the owner. P25 (stitch control) is complete in software ("Audit of P25"); its sew-out is open. See `docs/design/parity-plan.md`. |
 | 15. Browser version | A trial (owner decision, 2026-11-16: after the first feedback of users on the desktop program). Step 1 (the trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.9.0). The touch support of step 3 is also in the desktop program (ADR 0186, v0.7.0). Step 2 (the web version for computers) is not started. See "P15. Browser version" below. |
 
 ## Releases
@@ -173,6 +173,49 @@ The audit of Stages 1 to 6 and the IP review of the release (the rules of the re
 - Docs: the README has the v0.3 features, the upgrade and start notes and a repaired install table; the spec has the machine library and a roadmap row for this work.
 - Passed (owner, 2026-11-16): endless pan with a real mouse, the My Machines window. Passed (owner, 2026-12-08): the start test on the PC of the owner's friends. The installer removes the older version before it asks to close a running ShokujoDX, so a Cancel at that question leaves no version installed (install again to fix).
 
+
+## Audit of P25 (2026-12-26)
+
+After Milestones 1 to 7 of P25 (stitch control, ADR 0257 to 0263): a read
+of the whole change of the phase, a probe with random and with wrong
+settings (`crates/emb-cli/tests/p25_probe.rs`), the 3D pictures of each
+patch of the corpus design `stitch-control` and of the sheets of its kit,
+and the pictures of the windows.
+
+**Fixed: faults of before.**
+
+- The angle of an underlay layer is relative to its fill, but a rotation of
+  the fill turned the layer too (ADR 0258).
+- The travel between the parts of a satin fill went across parts that were
+  sewn, on top. It goes round them, or to another part first, where there is
+  such a way (ADR 0261). The snapshots `texture-fills` and `patterns` changed
+  for this; no trim is new.
+
+**Fixed: faults of the phase.**
+
+- A pull compensation that is infinite gave a row with no end and a panic;
+  one that is not a number is none now.
+- The flat end of a mitre that is cut off was open at the outside: the
+  stitches spread along the inside now.
+- The overlap of the parts of a satin fill went on top of parts that were
+  sewn, and the travel from there showed. An overlap goes only under a part
+  that sews later.
+- The first form of the new travel of satin fills put trims in a ring, and
+  the test `svg_satin` found it: with the standard settings the travel
+  crosses there, as before.
+- Test swatches did not keep the length of the travel stitches of the
+  design.
+
+**Measured.** The probe: 400,000 random designs of one to four objects, half
+of them with wrong values: no panic, no needle point that is not a number, no
+plan over 2 s, two plans of a design are always the same, and a design is the
+same after its project file. The other golden snapshots of before the phase
+are the same to the bit.
+
+**Left as they are.** The list is in `docs/design/open-work.md`, "Stitch
+control". **Open.** The owner sews the kit
+(`tools/make-sewout-kit-p25.py`, `out/p25-sewout`) or looks at it in the 3D
+view.
 
 ## Audit of the work after v0.8.2 (2026-12-17)
 

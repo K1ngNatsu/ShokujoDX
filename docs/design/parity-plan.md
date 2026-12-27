@@ -84,7 +84,8 @@ Give the user control of runs, satin, fills, underlay and connectors.
 First, because letters, appliqué covers and decorative stitches all use
 these settings.
 
-State: in work; Milestones 1 to 6 (ADRs 0257 to 0262) are complete.
+State: complete in software on 2026-12-26 (ADRs 0257 to 0263), with its
+audit (the roadmap, "Audit of P25"). The sew-out of the kit is open.
 
 1. **Runs.** Stitches get shorter on tight curves, within a distance
    from the line that the user sets. The bean stitch has a count up to
@@ -470,19 +471,19 @@ milestone, but CSD files.
 | Drawing embroidery shapes | Library of basic shapes | Partly | P30 M5 |
 | Drawing embroidery shapes | Fixed-width columns | Partly | P30 M5 |
 | Drawing embroidery shapes | Join column sections with different stitch types while drawing | Missing | P30 M5 |
-| Drawing embroidery shapes | Fills with turning stitches | Partly | P25 M5 |
+| Drawing embroidery shapes | Fills with turning stitches | Partly (one column, so no parts; ADR 0261) | P25 M5 |
 | Drawing embroidery shapes | Offsets and outlines | Partly | P30 M5 |
-| Stitch types and stitch control | Run stitch that shortens itself on tight curves | Missing | P25 M1 |
-| Stitch types and stitch control | Bean stitch | Partly | P25 M1 |
-| Stitch types and stitch control | Sculpture run | Partly | P25 M1 |
-| Stitch types and stitch control | Automatic satin density | Partly | P25 M4 |
-| Stitch types and stitch control | Repeat each satin stitch | Missing | P25 M4 |
-| Stitch types and stitch control | Short stitches inside curves | Partly | P25 M4 |
-| Stitch types and stitch control | Corner styles: mitre, cap and lap | Partly | P25 M5 |
-| Stitch types and stitch control | Fill row patterns | Missing | P25 M3 |
-| Stitch types and stitch control | Underlay | Partly | P25 M2 |
-| Stitch types and stitch control | Underlay by whole shape or by section | Missing | P25 M2 |
-| Stitch types and stitch control | Pull compensation | Partly | P25 M3 |
+| Stitch types and stitch control | Run stitch that shortens itself on tight curves | Done (2026-12-26) | P25 M1 |
+| Stitch types and stitch control | Bean stitch | Done (2026-12-26) | P25 M1 |
+| Stitch types and stitch control | Sculpture run | Done (2026-12-26) | P25 M1 |
+| Stitch types and stitch control | Automatic satin density | Done (2026-12-26) | P25 M4 |
+| Stitch types and stitch control | Repeat each satin stitch | Done (2026-12-26) | P25 M4 |
+| Stitch types and stitch control | Short stitches inside curves | Done (2026-12-26) | P25 M4 |
+| Stitch types and stitch control | Corner styles: mitre, cap and lap | Done (2026-12-26) | P25 M5 |
+| Stitch types and stitch control | Fill row patterns | Done (2026-12-26) | P25 M3 |
+| Stitch types and stitch control | Underlay | Done (2026-12-26) | P25 M2 |
+| Stitch types and stitch control | Underlay by whole shape or by section | Done (2026-12-26) | P25 M2 |
+| Stitch types and stitch control | Pull compensation | Done (2026-12-26) | P25 M3 |
 | Decorative stitching | Pattern fills (program split) | Partly | P31 M2 |
 | Decorative stitching | Make your own split pattern from artwork | Missing | P31 M2 |
 | Decorative stitching | Carving stamps | Partly | P31 M3 |
@@ -497,8 +498,8 @@ milestone, but CSD files.
 | Decorative stitching | Jagged edges | Partly | P31 M6 |
 | Decorative stitching | Multi-color blends | Partly | P31 M7 |
 | Decorative stitching | Cording | Partly | P31 M6 |
-| Connectors and stitch editing | Tie-ins and tie-offs | Partly | P25 M6 |
-| Connectors and stitch editing | How objects connect | Partly | P25 M6 |
+| Connectors and stitch editing | Tie-ins and tie-offs | Done (2026-12-26) | P25 M6 |
+| Connectors and stitch editing | How objects connect | Done (2026-12-26) | P25 M6 |
 | Connectors and stitch editing | Automatic branching | Partly | P26 M5 |
 | Connectors and stitch editing | Closest join | Partly | P26 M4 |
 | Connectors and stitch editing | Stops, trims and other machine functions | Partly | P26 M1 |

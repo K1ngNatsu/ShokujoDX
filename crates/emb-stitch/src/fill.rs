@@ -312,10 +312,17 @@ fn corner(sec: &[Seg], last_row_first: bool, right_first: bool, t: &Tatami) -> P
     Point::new(if right_first { r } else { l }, s.v)
 }
 
+/// The largest pull compensation of a row, mm (`object::too_large` refuses
+/// an object before that).
+const MAX_PULL_MM: f64 = 1000.0;
+
 /// The ends of a row with pull compensation.
 fn row_ends(s: &Seg, t: &Tatami) -> (f64, f64) {
-    let a = t.pull_comp_mm.max(0.0);
-    let b = t.split.pull_b_mm.map_or(a, |b| b.max(0.0));
+    // (A pull that is not a number is none; an infinite one would give a row
+    // with no end.)
+    let pull = |v: f64| if v.is_finite() { v.clamp(0.0, MAX_PULL_MM) } else { 0.0 };
+    let a = pull(t.pull_comp_mm);
+    let b = t.split.pull_b_mm.map_or(a, pull);
     let more = if t.split.pull_percent > 0.0 {
         ((s.u1 - s.u0) * t.split.pull_percent / 100.0).min(FillParams::MAX_PERCENT_PULL_MM)
     } else {

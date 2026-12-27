@@ -375,6 +375,21 @@ the roadmap.
   of its record makes the piece again from its original (ADR 0026). The
   probe of random edits finds only this (and an undo to such a design).
 
+### Stitch control (P25, 2026-12-26)
+
+- The travel of a satin fill crosses parts that are sewn where there is no
+  way round them (a trim is the other choice). A fill with an overlap, a
+  travel margin or an own angle of its parts gets the trim (ADR 0261).
+- A turning fill is one column: it has no parts, no overlap and no travel
+  (ADR 0261). A shape that needs two columns is two objects.
+- A satin column keeps no middle line, so its corners do not change later;
+  a line with a width does that (ADR 0261).
+- Ink/Stitch files have no place for the offset list, the random rows, the
+  underlay for each section, the repeats of satin, the corner limits and the
+  number and length of lock stitches. The writer names what it leaves out.
+- The lock stitches that Fix Stitches adds to machine files are the standard
+  ones (ADR 0262).
+
 ### The machine library (2026-12-16)
 
 - Melco (16 needles) and ZSK (18 needles) have no profile: a profile has
