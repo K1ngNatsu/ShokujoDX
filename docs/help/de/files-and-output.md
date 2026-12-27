@@ -63,6 +63,8 @@ die Stickzeit.
 | TBF | Tajima, mit Nadeln und Farben |
 | TAP | Happy |
 | U01 | Barudan, mit der Langsam-Funktion |
+| HUS | Husqvarna Viking (ein Test) |
+| SEW | Janome (ein Test) |
 
 ## Auf USB senden
 

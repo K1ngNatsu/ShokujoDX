@@ -87,7 +87,7 @@ aspecto 3D (sarga si no la define).
   exacto. **Lugar de la aguja** define cuánto: **Automático** es la parte
   trasera del bastidor. **El bastidor de la máquina debe ser el bastidor del
   diseño**: en uno más pequeño, la aguja golpearía el marco. Los archivos
-  PES, PEC y VP3 no pueden tener este movimiento. Desactívelo si su máquina
+  PES, PEC, VP3, HUS y SEW no pueden tener este movimiento. Desactívelo si su máquina
   ya saca el bastidor ella misma.
 
 ## Mostrar su tela

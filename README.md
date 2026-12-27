@@ -148,8 +148,8 @@ your own machine and share it.
 
 | | Formats |
 | --- | --- |
-| **Write** | DST, VP3, PES, PEC, EXP, JEF, XXX, TBF, TAP, U01 |
-| **Read** | All of the above, plus SEW, HUS, SHV, DSB, DSZ, 10O, 100, DAT and 22 more |
+| **Write** | DST, VP3, PES, PEC, EXP, JEF, XXX, TBF, TAP, U01; as a test HUS and SEW |
+| **Read** | All of the above, plus SHV, DSB, DSZ, 10O, 100, DAT and 22 more |
 | **Project** | `.embproj` (every object and setting, to change later) |
 | **Artwork** | SVG, PDF, AI, EPS, EMF and WMF in; SVG, EMF, DXF, PDF, PNG and CSV out |
 | **Ink/Stitch** | SVG files with Ink/Stitch settings in and out; its fonts in |

@@ -240,6 +240,10 @@ fn cases() -> Vec<Case> {
         d,
         FunctionKind::Object { id: ObjectId(COLUMNS) }
     ));
+    // P33.
+    case!("a borer", 2, |d| {
+        d.make_borer(&[ObjectId(RUN)], 1.0);
+    });
     // P29.
     fn applique(d: &mut Design) -> &mut emb_model::AppliqueParams {
         match &mut d.object_mut(ObjectId(APPLIQUE)).unwrap().kind {

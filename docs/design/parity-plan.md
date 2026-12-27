@@ -362,9 +362,10 @@ Write the machine details that shops need, and cut large designs better.
 After P26, because the borer and end codes use its functions. Tests need
 the machines of testers.
 
-State: Milestones 3 (ADR 0330), 4 (ADR 0331) and 5 (ADR 0332) are done
-(2026-12-26). The plan of the phase is `p33-plan.md`; Milestones 1, 2 and 6
-come after P26.
+State: complete in software on 2026-12-27: Milestones 1 (ADR 0333),
+2 (ADR 0334), 3 (ADR 0330), 4 (ADR 0331), 5 (ADR 0332) and 6 (ADR 0335),
+with the two audits in `roadmap.md`. The borer and the HUS and SEW files are
+a test until a tester sews them. The plan of the phase is `p33-plan.md`.
 
 1. **Machine settings.** Start and end sequences, end codes, needle or
    stop, speeds, trims off, and the shortest stitch.
@@ -572,7 +573,7 @@ milestone, but CSD files.
 | Appliqué | Print numbered pattern pieces at full size | Done | P29 M6 |
 | Hoops | Hoops with several positions | Partly | P33 M4 |
 | Hoops | Split a large design over several hoopings | Partly | P33 M5 |
-| Machines and output | Machine file settings | Partly | P33 M1 |
+| Machines and output | Machine file settings | Done | P33 M1 |
 | Machines and output | Machine file types | Partly | P33 M6 |
 | Machines and output | File names for machines | Done | P28 M5 |
 | Machines and output | Turn machine files back into objects | Partly | P33 M3 |
@@ -591,7 +592,7 @@ milestone, but CSD files.
 | Rhinestones | Rhinestone lettering | Partly | P34 M3 |
 | Rhinestones | Cutting templates | Partly | P34 M2 |
 | Cross stitch | Cross stitch drawing tools | Partly | P34 M4 |
-| Specialist machines | Cutting holes with a borer | Missing | P33 M2 |
+| Specialist machines | Cutting holes with a borer | Partly (a test) | P33 M2 |
 | Specialist machines | Sequins | Waits for a machine | P36 M1 |
 | Specialist machines | Beads | Waits for a machine | P36 M2 |
 | Specialist machines | Mixed sequins and beads | Waits for a machine | P36 M2 |

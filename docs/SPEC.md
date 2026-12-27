@@ -172,8 +172,9 @@ VP3 is the first export target because the reference machine uses it. Use pyembr
 | EXP | Melco, Bernina | P3 | Yes | Yes | Simple. Done (byte-checked against pyembroidery). |
 | JEF | Janome | P3 | Yes | Yes | Has hoop-size codes in the header. Done (byte-checked against pyembroidery). |
 | XXX | Singer | P3 | Yes | Yes | Done (byte-checked against pyembroidery). |
-| SEW, SHV | Janome, Husqvarna Viking | P3 | Yes | No | Read only. Done. |
-| HUS, VIP | Older Husqvarna Viking | P3 | Yes | No | Compressed. Read only. HUS done; VIP waits for a public reference (pyembroidery has no VIP reader). |
+| SEW | Janome | P3 | Yes | A test | At most 12 colors. The writer is a test until a machine sews a file (P33, ADR 0335). |
+| SHV | Husqvarna Viking | P3 | Yes | No | Read only. Done. |
+| HUS, VIP | Older Husqvarna Viking | P3 | Yes | HUS: a test | Compressed. HUS done; its writer is a test until a machine sews a file (P33, ADR 0335); VIP waits for a public reference (pyembroidery has no VIP reader). |
 | TBF | Tajima | P3 | Yes | Yes | DST-like header with needles and thread colors. Done (byte-checked against pyembroidery). |
 | TAP | Happy | P3 | Yes | Yes | DST records with no header. Done (same bytes as the DST records of pyembroidery). |
 | DSB, DSZ | Barudan (also BAI, Ricoma), ZSK | P3 | Yes | No | Read only: pyembroidery has no writer. Done. |

@@ -60,7 +60,8 @@ the program of that tag (`tests/file_version.rs` writes the files).
 | Letters of P27 | ADR 0298 | 2, but not the order of the lines |
 | Fabric, steps and cover of letters that are appliqué (P32, ADR 0340) | does not sew the letters | 2 |
 | Status and words of the design, the details of an order, a colorway that is not on the sheets, the part of a thread (P28) | leaves them out; the stitches are the same | 1 |
-| A position of a hoop with a half turn, the limits of the recognition, the cut between hoopings (P33) | nothing of them is in the file of a design | 1 |
+| A borer (`Thread::borer`, P33, ADR 0334) | sews the cut lines with a needle and a thread | 2 |
+| A position of a hoop with a half turn, the limits of the recognition, the cut between hoopings, the settings of the machine files (P33) | nothing of them is in the file of a design | 1 |
 
 - A new setting in **Current Properties** or in a style does not give version
   2: no object sews with it yet. Each of them can be read by 0.9.0.

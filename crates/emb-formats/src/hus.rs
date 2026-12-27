@@ -1,6 +1,6 @@
-//! Husqvarna Viking HUS read (read only).
+//! Husqvarna Viking HUS read and write.
 //!
-//! Ported from pyembroidery (MIT), <https://github.com/EmbroidePy/pyembroidery>,
+//! The reader is ported from pyembroidery (MIT), <https://github.com/EmbroidePy/pyembroidery>,
 //! commit c16d1b46390a1632ee36ff98eb8b3ec01934a8e9:
 //! - `pyembroidery/HusReader.py`: `read` (6-61)
 //! - `pyembroidery/EmbCompress.py`: `expand`, `compress` (the stored form,
@@ -15,17 +15,83 @@
 //!
 //! The streams use a Huffman and back-reference compression. A bad stream
 //! stops the read; the stitches up to that point stay.
+//!
+//! The writer (P33 Milestone 6, ADR 0335) is our own code, from the reader
+//! and from the public description of the format in the KDE community wiki
+//! (<https://community.kde.org/Projects/Liberty/File_Formats/Viking_Embroidery_Format>).
+//! It is a test: no machine has read its files yet. HUS has no stop: a stop
+//! is a color change to the same color.
 
 use emb_geom::text;
 use emb_model::StitchDesign;
 
-use crate::common::{Bytes, Low, Pattern, signed8, table_thread, to_design};
+use crate::common::{Bytes, Low, Pattern, color_blocks, drop_empty_jumps, encode, signed8, table_thread, to_design};
 use crate::tables::HUS_THREADS;
+
+mod compress;
+
+/// Largest move of one record, per axis, in 0.1 mm.
+const MAX_DELTA: i32 = 127;
+const MAGIC: u32 = 0x00c8_af5b;
+/// The size of the header without the colors.
+const HEADER_SIZE: usize = 0x2a;
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum HusError {
     #[error("{}", text::tr("file is shorter than the HUS header"))]
     TooShort,
+}
+
+/// Writes a HUS file.
+pub fn write(design: &StitchDesign) -> Vec<u8> {
+    let mut recs = encode(design, MAX_DELTA, true);
+    drop_empty_jumps(&mut recs);
+    let blocks = color_blocks(&recs, &design.threads, &HUS_THREADS);
+    let (mut cmds, mut xs, mut ys) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut xx, mut yy) = (0, 0);
+    let (mut min, mut max) = ((0, 0), (0, 0));
+    for (kind, x, y) in recs {
+        cmds.push(match kind {
+            Low::Stitch => 0x80,
+            Low::Jump => 0x81,
+            Low::ColorChange | Low::Stop => 0x84,
+            Low::Trim => 0x88,
+            Low::End => 0x90,
+            Low::Slow | Low::Fast => continue,
+        });
+        // Each move fits: the encoder splits the long ones.
+        xs.push((x - xx) as i8 as u8);
+        ys.push((yy - y) as i8 as u8);
+        (xx, yy) = (x, y);
+        min = (min.0.min(x), min.1.min(y));
+        max = (max.0.max(x), max.1.max(y));
+    }
+    let streams = [&cmds, &xs, &ys].map(|s| compress::compress(s));
+
+    let mut out = Vec::new();
+    let int = |out: &mut Vec<u8>, v: usize| out.extend((v as u32).to_le_bytes());
+    int(&mut out, MAGIC as usize);
+    int(&mut out, cmds.len());
+    int(&mut out, blocks.len());
+    // The extents, Y up.
+    for v in [max.0, -min.1, min.0, -max.1] {
+        out.extend((v.clamp(-32767, 32767) as i16).to_le_bytes());
+    }
+    let mut at = HEADER_SIZE + 2 * blocks.len();
+    for s in &streams {
+        int(&mut out, at);
+        at += s.len();
+    }
+    // No name, and a value that is not known.
+    out.extend([0; 8 + 2]);
+    debug_assert_eq!(out.len(), HEADER_SIZE);
+    for (entry, _) in &blocks {
+        out.extend((*entry as u16).to_le_bytes());
+    }
+    for s in &streams {
+        out.extend(s);
+    }
+    out
 }
 
 pub fn read(bytes: &[u8]) -> Result<StitchDesign, HusError> {
@@ -393,6 +459,40 @@ mod tests {
         assert_eq!(d.threads[0].name, "Red");
         assert_eq!(d.threads[1].name, "Blue");
         assert!(read(&[0; 10]).is_err());
+    }
+
+    #[test]
+    fn a_written_file_reads_back() {
+        use crate::common::tests::sample;
+        let mut d = sample();
+        let at = d.records.iter().position(|r| r.kind == StitchKind::Trim).unwrap();
+        let stop = emb_model::StitchRecord::new(d.records[at].pos, StitchKind::Stop);
+        d.records.insert(at + 1, stop);
+        let b = write(&d);
+        let int = |at: usize| u32::from_le_bytes(b[at..at + 4].try_into().unwrap()) as usize;
+        let short = |at: usize| i32::from(i16::from_le_bytes(b[at..at + 2].try_into().unwrap()));
+        assert_eq!(b[..4], [0x5b, 0xaf, 0xc8, 0]);
+        assert_eq!(int(8), 3, "two colors and a stop");
+        // From -5, -5 to 42, 30 mm, Y up.
+        assert_eq!([short(12), short(14), short(16), short(18)], [420, 50, -50, -300]);
+        assert_eq!(int(20), HEADER_SIZE + 6);
+        assert!(int(24) > int(20) && int(28) > int(24) && b.len() > int(28));
+        // The stop has the color of the block before it.
+        assert_eq!(short(0x2a), short(0x2c));
+        assert_ne!(short(0x2c), short(0x2e));
+        let back = read(&b).unwrap();
+        let kinds = |s: &StitchDesign, k| {
+            s.records
+                .iter()
+                .filter(|r| r.kind == k)
+                .map(|r| r.pos)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(kinds(&back, StitchKind::Stitch), kinds(&d, StitchKind::Stitch));
+        assert_eq!(kinds(&back, StitchKind::Trim), kinds(&d, StitchKind::Trim));
+        assert_eq!(kinds(&back, StitchKind::ColorChange).len(), 2);
+        // The number of records is in the header: the reader needs it.
+        assert_eq!(int(4), expand(&b[int(20)..int(24)], 1_000_000).len());
     }
 
     #[test]

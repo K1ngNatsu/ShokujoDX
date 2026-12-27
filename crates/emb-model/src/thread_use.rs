@@ -171,11 +171,17 @@ pub fn thread_use(s: &StitchDesign, sewing: impl Into<Sewing>) -> ThreadUse {
         }
         prev = Some((r.kind, r.pos));
     }
+    // The borer uses no thread (ADR 0334).
+    let borer = |k: usize| s.threads.get(k).is_some_and(|t| t.borer);
     let colors: Vec<ColorUse> = blocks
         .iter()
-        .map(|&(len, n, tails)| ColorUse {
-            top_mm: len * (2.0 - share) + n as f64 * t + tails as f64 * TAIL_MM,
-            bobbin_mm: len * share + n as f64 * t,
+        .enumerate()
+        .map(|(k, &(len, n, tails))| match borer(k) {
+            true => ColorUse::default(),
+            false => ColorUse {
+                top_mm: len * (2.0 - share) + n as f64 * t + tails as f64 * TAIL_MM,
+                bobbin_mm: len * share + n as f64 * t,
+            },
         })
         .collect();
     ThreadUse {

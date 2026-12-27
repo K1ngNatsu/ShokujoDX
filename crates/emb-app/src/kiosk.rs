@@ -271,7 +271,7 @@ impl AppState {
     }
 
     /// Starts the kiosk design from a template.
-    fn kiosk_template(&mut self, path: &std::path::Path) {
+    pub(crate) fn kiosk_template(&mut self, path: &std::path::Path) {
         let t = match emb_model::template::load(path) {
             Ok(t) => t,
             Err(e) => {
@@ -561,11 +561,15 @@ impl AppState {
             let mut own = d.clone();
             own.name = name.clone();
             let mut made = vec![(project.clone(), Some(emb_model::project::to_string(&own).into_bytes()))];
-            for (ext, bytes) in self.machine_files_of(&own, &name, &mut Default::default())? {
+            let of_order = self.machine_files_of(&own, &name, &mut Default::default())?;
+            for (ext, bytes) in of_order.files {
                 made.push((folder.join(format!("{name}.{ext}")), Some(bytes)));
             }
             match crate::output_files::put_files(made, &claim) {
-                Ok(_) => return Ok(project),
+                Ok(_) => {
+                    self.show_file_notes(of_order.notes);
+                    return Ok(project);
+                }
                 Err(crate::output_files::NotPut::Taken(_)) => {}
                 Err(e) => return Err(e.text()),
             }

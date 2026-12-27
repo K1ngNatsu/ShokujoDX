@@ -40,6 +40,8 @@ keywords: 開く, 保存, プロジェクト, embproj, バックアップ, 復�
 | TBF | Tajima、針と色付き |
 | TAP | Happy |
 | U01 | Barudan、低速機能付き |
+| HUS | Husqvarna Viking(テスト) |
+| SEW | Janome(テスト) |
 
 ## USB へ送信
 

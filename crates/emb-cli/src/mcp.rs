@@ -1554,7 +1554,7 @@ fn set_thread(s: &mut Session, a: &Args) -> Result<Out, String> {
     let color = parse_color(a.need_text("color")?)?;
     let name = a.text("name")?.map(str::to_string);
     let t = s.change("Change thread", |d| {
-        let had = d.threads.iter().any(|t| t.color == color);
+        let had = d.threads.iter().any(|t| t.color == color && !t.borer);
         let t = d.thread_for_color(color);
         if !had
             && let Some(n) = name
@@ -1992,10 +1992,15 @@ fn export(s: &mut Session, a: &Args) -> Result<Out, String> {
         files.insert(0, proj.display().to_string());
     }
     let exts: std::collections::BTreeSet<&str> = files.iter().filter_map(|f| Some(f.rsplit_once('.')?.1)).collect();
+    let catalog = MachineCatalog::builtin();
+    let profile = s.design().machine.as_deref().and_then(|m| catalog.get(m));
     let warnings: Vec<String> = crate::hooping_files(s.design(), None)?
         .into_iter()
         .flat_map(|h| h.warnings)
-        .chain(exts.into_iter().flat_map(|e| emb_formats::design_notes(e, s.design())))
+        .chain(
+            exts.into_iter()
+                .flat_map(|e| emb_formats::file_notes(e, s.design(), profile)),
+        )
         .collect();
     s.doc.mark_saved();
     s.note_file(&proj);
@@ -2155,14 +2160,19 @@ fn fix_machine_file(_: &mut Session, a: &Args) -> Result<Out, String> {
     let (fixed, n) = emb_art::file_check::fix(&st, &opts, which);
     let out_path = a.need_text("out")?;
     crate::write_output_for(&input, &fixed, Path::new(out_path), machine)?;
-    out(json!({
+    let mut v = json!({
         "file": out_path,
         "joined": n.joined,
         "removed": n.removed,
         "split": n.split,
         "trimmed": n.trimmed,
         "locked": n.locked,
-    }))
+    });
+    let notes = crate::notes_for(&input, Path::new(out_path), machine);
+    if !notes.is_empty() {
+        v["warnings"] = json!(notes);
+    }
+    out(v)
 }
 
 fn show(s: &mut Session, _: &Args) -> Result<Out, String> {

@@ -45,6 +45,7 @@ impl AppState {
     /// stitches.
     pub fn compare_machines(&mut self) -> Vec<OnMachine> {
         let plan = self.plan_view().plan.clone();
+        let options = self.plan_options();
         let s = &plan.stitches;
         if s.stitch_count() == 0 {
             return Vec::new();
@@ -57,6 +58,13 @@ impl AppState {
             .into_iter()
             .filter_map(|m| {
                 let t = self.sew_times_of(Some(&m.id))?;
+                // Other trims and stops in its files (ADR 0333): its own plan.
+                let opts = emb_stitch::PlanOptions::for_machine(m).with_hoop(d, &self.hoops);
+                // The trims of the cut lines depend on the machine.
+                let borer = d.threads.iter().any(|t| t.borer);
+                let own = (opts.file != options.file || (borer && opts.borer != options.borer))
+                    .then(|| emb_stitch::build_plan(d, &opts, &mut Default::default()));
+                let s = own.as_ref().map_or(s, |p| &p.stitches);
                 // The times of a machine with one needle have its color
                 // changes already; only more changes count as stops.
                 let needles = emb_model::needles::plan_for(d, s, m, self.settings.needles.get(&m.id));
@@ -215,6 +223,45 @@ mod tests {
         let rows = st.compare_machines();
         let r = rows.iter().find(|r| r.id == now).unwrap();
         assert_eq!(r.thread_changes, colors - 1);
+    }
+
+    /// The cut lines of a borer have no trims on a machine that has one: its
+    /// time is the same, also when another machine is open (ADR 0334).
+    #[test]
+    fn a_design_with_a_borer_has_the_plan_of_each_machine() {
+        let mut h = Harness::empty();
+        let st = &mut h.st;
+        let mut s = st.settings.clone();
+        s.sew_times.insert("tajima".into(), emb_model::SewTimes::default());
+        st.set_settings(s);
+        st.doc.edit("Add", |d| {
+            let t = d.add_thread("Black", emb_model::Rgb(0, 0, 0));
+            let ids: Vec<_> = (0..4)
+                .map(|k| {
+                    let c = emb_geom::Point::new(20.0 * f64::from(k), 0.0);
+                    let path = emb_geom::Path::ellipse(c, 3.0, 3.0);
+                    let params = emb_model::RunningParams::default();
+                    d.add_object(t, emb_model::ObjectKind::Running { path, params })
+                })
+                .collect();
+            d.make_borer(&ids, 1.0);
+            // The machine with no borer leaves the cuts out: a design of cuts
+            // only has no stitches there.
+            let path = emb_geom::Path::ellipse(emb_geom::Point::new(0.0, 0.0), 5.0, 5.0);
+            let params = emb_model::RunningParams::default();
+            d.add_object(t, emb_model::ObjectKind::Running { path, params });
+        });
+        let file = emb_model::FileSettings {
+            borer_needle: Some(4),
+            ..Default::default()
+        };
+        st.set_machine_file("tajima", file);
+        let mut minutes = |machine: &str| {
+            st.doc.edit("Machine", |d| d.machine = Some(machine.into()));
+            let rows = st.compare_machines();
+            rows.iter().find(|r| r.id == "tajima").unwrap().piece_minutes
+        };
+        assert_eq!(minutes("generic_pes"), minutes("tajima"));
     }
 
     #[test]

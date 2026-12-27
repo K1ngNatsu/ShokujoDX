@@ -649,3 +649,53 @@ fn the_new_steps_of_applique_on_letters_of_fabric() {
         }
     }
 }
+
+/// The settings of the machine files (P33) on the letters of an appliqué font:
+/// with no trims the stops stay, and the needles that the user types have an
+/// entry for each stop.
+#[test]
+fn letters_of_fabric_with_no_trims_and_the_needle_sequence() {
+    use emb_model::{FileSettings, MachineCatalog, MachineProfile, needles::plan_for};
+    let f = applique_font();
+    for frame_out in [false, true] {
+        let (mut d, id) = design(&f, "AB", 40.0);
+        let l = lettering(&mut d, id);
+        let mut p = l.applique_params().unwrap().clone();
+        p.frame_out = frame_out;
+        l.applique = Some(Box::new(p));
+        l.apply_params();
+        for no_trims in [false, true] {
+            let m = MachineProfile {
+                default_format: "dst".into(),
+                file: FileSettings {
+                    no_trims,
+                    ..Default::default()
+                },
+                ..MachineCatalog::builtin().get("tajima").unwrap().clone()
+            };
+            let opts = emb_stitch::PlanOptions::for_machine(&m);
+            let s = emb_stitch::build_plan(&d, &opts, &mut Default::default()).stitches;
+            let count = |s: &emb_model::StitchDesign, k| s.records.iter().filter(|r| r.kind == k).count();
+            let what = format!("no trims {no_trims}, frame out {frame_out}");
+            let trims = count(&s, StitchKind::Trim);
+            // Before the frame goes out, there is always a trim (ADR 0304).
+            match (no_trims, frame_out) {
+                (true, false) => assert_eq!(trims, 0, "{what}"),
+                _ => assert!(trims > 0, "{what}"),
+            }
+            assert_eq!(count(&s, StitchKind::Stop), 2, "{what}");
+            let p = plan_for(&d, &s, &m, None).unwrap();
+            assert_eq!(p.sequence_text(), "1, 1 (stop), 1 (stop), 2", "{what}");
+            // The file has a code for each entry after the first one.
+            let bytes = emb_formats::write_machine_with("dst", &s, "t", "20260101000000", Some(&m), Some(&p)).unwrap();
+            let back = emb_formats::read_machine("dst", &bytes).unwrap();
+            let codes = count(&back, StitchKind::ColorChange) + count(&back, StitchKind::Stop);
+            assert_eq!(codes + 1, p.sequence().len(), "{what}");
+            assert_eq!(
+                count(&back, StitchKind::Stitch),
+                count(&s, StitchKind::Stitch),
+                "{what}"
+            );
+        }
+    }
+}

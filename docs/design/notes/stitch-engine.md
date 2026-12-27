@@ -8,6 +8,7 @@ This file has the notes of one area of the project. The stitch plan: stitches, t
 
 ## Plans, trims and locks
 
+- The settings of the machine files (ADR 0333) are `PlanOptions::file`: `Builder::start_sequence` runs one time, at the first needle position, and `end_sequence` before the End record; `no_trims` has effect only in `Builder::trims`, so new code asks `trims()` and does not push a Trim record by itself.
 - The maps of the travel measure keep only the blocks of cells with travel (`shown_travel::CellMap`); the plan, the check of stitch objects and the CLI take the trim distance of a design with `PlanOptions::for_design`; the plan and the fix of machine files make lock stitches with `emb_stitch::lock_points`; a band is `SatinParams::active_band`.
 - A stitch object larger than `emb_stitch::MAX_OBJECT_MM` (with its pull compensation and appliqué distances) is refused.
 

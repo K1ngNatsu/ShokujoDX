@@ -394,7 +394,7 @@ impl AppState {
         let write = |d: &emb_model::Design, s: &emb_model::StitchDesign, name: String| {
             let needles = self.catalogs().needle_plan(d, s);
             emb_formats::write_machine_with(&ext, s, &name, &date, machine.as_ref(), needles.as_ref())
-                .ok_or_else(|| crate::i18n::fill("The program cannot write .{} files.", &[&ext]))
+                .ok_or_else(|| crate::export::not_written(&ext, s, machine.as_ref()))
                 .map(|bytes| (format!("{name}.{ext}"), bytes))
         };
         let mut files = if views.is_empty() {
@@ -429,6 +429,17 @@ impl AppState {
     /// Send by email: writes `<name> (email).zip` next to the design (or in
     /// the documents folder), opens the mail program and shows the zip file.
     pub fn send_by_email(&mut self) {
+        let show = |mail: &str, zip: &Path| {
+            let opened = open_with_system(Path::new(mail)).is_ok();
+            let _ = show_in_folder(zip);
+            opened
+        };
+        self.make_email(&show);
+    }
+
+    /// [`AppState::send_by_email`]; `show` opens the mail program (`true` if it
+    /// did) and shows the zip file.
+    pub(crate) fn make_email(&mut self, show: &dyn Fn(&str, &Path) -> bool) {
         let files = match self.email_files() {
             Ok(f) => f,
             Err(e) => {
@@ -472,9 +483,7 @@ impl AppState {
                 &names.join(", "),
             ],
         );
-        let opened = open_with_system(Path::new(&mailto(&stem, &body))).is_ok();
-        let _ = show_in_folder(&path);
-        self.message = if opened {
+        self.message = if show(&mailto(&stem, &body), &path) {
             crate::i18n::fill("Attach {} to the message (the folder shows it).", &[&path.display()])
         } else {
             crate::i18n::fill("Wrote {}. Attach it to an email.", &[&path.display()])
@@ -482,7 +491,7 @@ impl AppState {
         let exts = files.iter().filter_map(|(n, _)| Some(n.rsplit_once('.')?.1));
         // One time for all the hoopings.
         let exts: std::collections::BTreeSet<&str> = exts.collect();
-        for text in crate::export::format_notes(self.doc.design(), exts) {
+        for text in self.output_notes(exts) {
             self.message = format!("{} {text}", self.message);
         }
     }

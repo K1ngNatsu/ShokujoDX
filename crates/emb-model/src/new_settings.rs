@@ -8,9 +8,16 @@
 
 use crate::applique::TackDown;
 use crate::{
-    AppliqueParams, AppliquePiece, DesignObject, FillParams, Functions, LineBorder, ObjectKind, RowEnds, RunningParams,
-    SatinParams, StitchFunction, TrimMode, Underlay, UnderlayLayer,
+    AppliqueParams, AppliquePiece, Design, DesignObject, FillParams, Functions, LineBorder, ObjectKind, RowEnds,
+    RunningParams, SatinParams, StitchFunction, TrimMode, Underlay, UnderlayLayer,
 };
+
+/// `true` if version 0.9.0 sews `d` in another way because of a setting of the
+/// design, not of an object: the length of the travel stitches (P25), and a
+/// borer (P33, ADR 0334), whose cut lines it sews with a needle.
+pub(crate) fn in_design(d: &Design) -> bool {
+    d.travel_stitch_mm.is_some() || d.threads.iter().any(|t| t.borer)
+}
 
 /// `true` if version 0.9.0 cannot read the object, or sews it in another way.
 pub(crate) fn in_object(o: &DesignObject) -> bool {

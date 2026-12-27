@@ -88,8 +88,8 @@ you do not set it).
   and moves the frame out to you, and then it goes back to the exact place.
   **Needle place** sets how far: **Auto** is the back of the hoop. **The
   hoop on the machine must be the hoop of the design**: in a smaller one
-  the needle would hit the frame. PES, PEC and VP3 files cannot have this
-  move. Switch it off if your machine has its own frame-out function.
+  the needle would hit the frame. PES, PEC, VP3, HUS and SEW files do not
+  have this move. Switch it off if your machine has its own frame-out function.
 
 ## Show your fabric
 

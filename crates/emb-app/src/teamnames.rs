@@ -16,6 +16,14 @@ use crate::i18n::tr;
 /// Space between the names in the all-in-one design, in mm.
 const LAYOUT_GAP_MM: f64 = 10.0;
 
+/// The machine files of a design (the extension and the bytes of each), and
+/// what they do not have.
+#[derive(Debug, Default)]
+pub(crate) struct MachineFiles {
+    pub files: Vec<(String, Vec<u8>)>,
+    pub notes: Vec<String>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct TeamNamesWindow {
     pub open: bool,
@@ -154,13 +162,14 @@ impl AppState {
     }
 
     /// The machine files of the design `d` in the formats of the output profile
-    /// (or the format of its machine): the extension and the bytes of each.
+    /// (or the format of its machine): the extension and the bytes of each, and
+    /// what the user must know of them.
     pub(crate) fn machine_files_of(
         &self,
         d: &emb_model::Design,
         name: &str,
         cache: &mut emb_stitch::StitchCache,
-    ) -> Result<Vec<(String, Vec<u8>)>, String> {
+    ) -> Result<MachineFiles, String> {
         let opts = d
             .machine
             .as_deref()
@@ -189,7 +198,13 @@ impl AppState {
         let machine = self.machine_for_files(d.machine.as_deref());
         let plan = emb_stitch::build_plan(d, &opts, cache);
         let needles = self.catalogs().needle_plan(d, &plan.stitches);
-        formats
+        let mut notes = crate::export::format_notes(d, &self.machines, &formats);
+        if let (Some(m), HoopSelection::Preset { id }) = (&machine, &d.hoop.selection)
+            && (self.hoops.get(id)).is_some_and(|h| m.knife_out(&plan.stitches, h).is_some())
+        {
+            notes.push(crate::export::knife_out());
+        }
+        let files = formats
             .into_iter()
             .map(|ext| {
                 let bytes = emb_formats::write_machine_with(
@@ -200,10 +215,32 @@ impl AppState {
                     machine.as_ref(),
                     needles.as_ref(),
                 )
-                .ok_or_else(|| crate::i18n::fill(".{} cannot be written", &[&ext]))?;
+                .ok_or_else(|| crate::export::not_written(&ext, &plan.stitches, machine.as_ref()))?;
                 Ok((ext, bytes))
             })
-            .collect()
+            .collect::<Result<_, String>>()?;
+        Ok(MachineFiles { files, notes })
+    }
+
+    /// Shows the notes on machine files, each one time. In a locked kiosk, they
+    /// show when it is open again: they are for the shop.
+    pub(crate) fn show_file_notes(&mut self, notes: impl IntoIterator<Item = String>) {
+        let title = tr("Notes on the files");
+        for note in notes {
+            match &mut self.notice {
+                Some(n) if n.title == title => {
+                    if !n.lines.contains(&note) {
+                        n.lines.push(note);
+                    }
+                }
+                n => {
+                    *n = Some(crate::file::Notice {
+                        title: title.into(),
+                        lines: vec![note],
+                    })
+                }
+            }
+        }
     }
 
     /// The letters of the list that the fonts of its columns do not have, and
@@ -273,6 +310,7 @@ impl AppState {
         // design is written over (P32, ADR 0345).
         let claim = self.output_claim(folder, &base, "team names".into());
         let mut made: crate::output_files::Made = Vec::new();
+        let mut notes: Vec<String> = Vec::new();
         let mut used = std::collections::HashSet::new();
         // One cache for all the names: the other objects are the same.
         let mut cache = emb_stitch::StitchCache::default();
@@ -285,12 +323,16 @@ impl AppState {
                 name = format!("{base} - {label} ({n})");
                 n += 1;
             }
-            for (ext, bytes) in self.machine_files_of(&rd, &name, &mut cache)? {
+            let of_row = self.machine_files_of(&rd, &name, &mut cache)?;
+            notes.extend(of_row.notes);
+            for (ext, bytes) in of_row.files {
                 made.push((folder.join(format!("{name}.{ext}")), Some(bytes)));
             }
         }
         let written = crate::output_files::put_files(made, &claim).map_err(|e| e.text())?;
         self.files_written(&written);
+        // What the files do not have, as for each other output.
+        self.show_file_notes(notes);
         Ok(written)
     }
 

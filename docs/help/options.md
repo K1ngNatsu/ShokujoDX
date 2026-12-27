@@ -111,7 +111,7 @@ The program can look for a new version when it starts.
 
 ## Settings in other places
 
-- The machine times and DST trims: **Hoop > Machine Settings**. See
+- The machine times, the DST trims and the machine files: **Hoop > Machine Settings**. See
   [Machines and hoops](machines-and-hoops).
 - The hoop placement and the auto start and end: **Hoop > Hoop Options**.
 - The shaping options: **Artwork > Combine Shapes**.

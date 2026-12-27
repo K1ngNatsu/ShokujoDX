@@ -133,7 +133,7 @@ impl SendFile {
         let label = name.trim_end_matches(&format!(".{ext}")[..]).to_string();
         let stamp = crate::output::local_stamp();
         let bytes = emb_formats::write_machine_with(ext, stitches, &label, &stamp, machine, needles)
-            .ok_or_else(|| crate::i18n::fill("The program cannot write .{} files.", &[&ext]))?;
+            .ok_or_else(|| crate::export::not_written(ext, stitches, machine))?;
         let s = emb_formats::read_machine(ext, &bytes)?;
         Ok(SendFile {
             name: name.to_string(),
@@ -142,6 +142,14 @@ impl SendFile {
             colors: s.color_count(),
         })
     }
+}
+
+/// The design of a project file of the library.
+fn library_project(p: &Path) -> Option<emb_model::Design> {
+    let project = p
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(emb_model::project::FILE_EXTENSION));
+    project.then(|| emb_library::zip::load_project(p).ok()).flatten()
 }
 
 /// A file name with no characters that Windows or the machine cannot use.
@@ -315,7 +323,18 @@ impl AppState {
         paths
             .iter()
             .map(|p| {
-                let s = emb_library::read_stitches(p).map_err(|e| format!("{}: {e}", p.display()))?;
+                let mut s = emb_library::read_stitches(p).map_err(|e| format!("{}: {e}", p.display()))?;
+                if let Some(m) = machine.as_ref().filter(|m| !m.file.is_standard()) {
+                    s = match library_project(p) {
+                        // A plan for the machine: it knows which lines are cuts.
+                        Some(d) => {
+                            let opts = emb_stitch::PlanOptions::for_machine(m).with_hoop(&d, &self.hoops);
+                            emb_stitch::build_plan(&d, &opts, &mut Default::default()).stitches
+                        }
+                        // The stitches of a file do not come from a plan.
+                        None => m.file.on_file(&s, &m.default_format),
+                    };
+                }
                 let stem = p
                     .file_stem()
                     .map(|s| s.to_string_lossy().into_owned())
@@ -348,6 +367,23 @@ impl AppState {
                 SendFile::of(&s, &name, &ext, machine.as_ref(), needles.as_ref())
             })
             .collect()
+    }
+
+    /// What the files of [`AppState::library_send_files`] do not have of the
+    /// designs and of the settings of the machine, each note one time.
+    pub fn library_send_notes(&self, paths: &[PathBuf]) -> Vec<String> {
+        let ext = self.send_format();
+        let machine = self.machine_for_files(self.doc.design().machine.as_deref());
+        let mut notes = emb_formats::settings_notes(&ext, machine.as_ref());
+        for p in paths {
+            let Some(d) = library_project(p) else { continue };
+            for n in emb_formats::file_notes(&ext, &d, machine.as_ref()) {
+                if !notes.contains(&n) {
+                    notes.push(n);
+                }
+            }
+        }
+        notes
     }
 
     /// File > Send to USB: sends the open design to the stick of its
@@ -428,11 +464,12 @@ impl AppState {
         };
         // The notes of the hoopings show with the job.
         let notes: Vec<String> = match library {
-            Some(_) => Vec::new(),
+            Some(paths) => self.library_send_notes(paths),
             None => {
                 let views = self.file_views().unwrap_or_default();
-                let notes = crate::export::format_notes(self.doc.design(), [self.send_format()]);
-                views.iter().flat_map(|v| v.out.warnings.clone()).chain(notes).collect()
+                let notes = self.output_notes([self.send_format()]);
+                let warnings = views.iter().flat_map(|v| v.out.warnings.clone());
+                warnings.chain(notes).collect()
             }
         };
         let ext = self.send_format();

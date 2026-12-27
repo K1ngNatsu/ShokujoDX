@@ -40,6 +40,8 @@ the program, with all its files.
   settings that changed here.
 - **The visitor gets no window for files.** **Save the Design** writes the
   project and the machine file in the folder of the orders, with a free name.
+  The notes on these files (ADR 0333) are for the shop: they show when the
+  locked kiosk is open again.
 - The program starts in the locked kiosk until somebody exits it with the
   password.
 - **The way back**: with no `kiosk.json`, there is no password. The help says

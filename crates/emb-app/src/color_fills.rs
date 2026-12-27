@@ -127,7 +127,7 @@ impl AppState {
             for (i, (pick, params)) in layers.iter().enumerate() {
                 let thread = &match pick {
                     Pick::Thread(t) => *t,
-                    Pick::Color(name, rgb) => match d.threads.iter().find(|t| t.color == *rgb) {
+                    Pick::Color(name, rgb) => match d.threads.iter().find(|t| t.color == *rgb && !t.borer) {
                         Some(t) => t.id,
                         None => d.add_thread(name.clone(), *rgb),
                     },

@@ -4,15 +4,15 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{HoopCatalog, ModelError};
+use crate::{FileSettings, HoopCatalog, ModelError};
 
 /// The built-in profiles, from `data/machines.toml` at build time.
 pub static BUILTIN_MACHINES_TOML: &str = include_str!("../../../data/machines.toml");
 
 /// File format ids that a profile can name. Lowercase file extensions.
 pub const KNOWN_FORMATS: &[&str] = &[
-    "vp3", "dst", "pes", "pec", "exp", "jef", "xxx", "hus", "vip", "tbf", "tap", "dsb", "dsz", "10o", "100", "u01",
-    "dat",
+    "vp3", "dst", "pes", "pec", "exp", "jef", "xxx", "hus", "sew", "vip", "tbf", "tap", "dsb", "dsz", "10o", "100",
+    "u01", "dat",
 ];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -51,6 +51,13 @@ pub struct MachineProfile {
     /// (P13 Milestone 1). `None`: one head.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heads: Option<u8>,
+    /// The settings of its machine files (ADR 0333).
+    #[serde(default, skip_serializing_if = "FileSettings::is_standard")]
+    pub file: FileSettings,
+    /// The number of needles that the user set in the program, if it is not
+    /// that of the profile. It is not in the file of the machine.
+    #[serde(skip)]
+    pub needles_now: Option<u8>,
 }
 
 /// The most heads of a machine.
@@ -108,6 +115,9 @@ impl MachineProfile {
             return Err(format!(
                 "machine {id}: stitch lengths must be more than 0, with min less than max"
             ));
+        }
+        if self.file != self.file.in_range() {
+            return Err(format!("machine {id}: a value of its file settings is out of range"));
         }
         if self.stitches_per_minute == 0 {
             return Err(format!("machine {id}: stitches_per_minute must be more than 0"));
@@ -441,10 +451,17 @@ heads=6",
             base("needles=0"),
             base("heads=0"),
             base("heads=51"),
+            base("file={start_jumps=51}"),
+            base("file={shortest_mm=0.0}"),
         ];
         for s in &bad {
             assert!(MachineCatalog::from_toml_str(s).is_err(), "accepted: {s}");
         }
+        let own = MachineCatalog::from_toml_str(&base("file={no_trims=true, shortest_mm=0.5}")).unwrap();
+        assert!(own.machines[0].file.no_trims);
+        assert_eq!(own.machines[0].shortest_stitch_mm(), 0.5);
+        let text = toml::to_string(&own).unwrap();
+        assert_eq!(MachineCatalog::from_toml_str(&text).unwrap(), own);
         let unknown_hoop = MachineCatalog::from_toml_str(&base("").replace("small_100x100", "nope")).unwrap();
         assert!(unknown_hoop.validate_hoops(&HoopCatalog::builtin()).is_err());
     }

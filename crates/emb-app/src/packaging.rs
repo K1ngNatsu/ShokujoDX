@@ -496,12 +496,19 @@ fn the_numbers_in_the_readme_are_the_numbers_of_the_program() {
         .count();
     assert_eq!(tutorials, 31, "the README says 31 tutorials");
     has("31 step-by-step tutorials".into());
-    // The formats table: the formats to write, eight more by name, and the
+    // The formats table: the formats to write, six more by name, and the
     // number of the others.
     let (read_n, write) = (emb_formats::READ_EXTENSIONS.len(), emb_formats::WRITE_EXTENSIONS);
-    let named = ["SEW", "HUS", "SHV", "DSB", "DSZ", "10O", "100", "DAT"];
-    let written: Vec<String> = write.iter().map(|e| e.to_uppercase()).collect();
-    has(format!("| **Write** | {} |", written.join(", ")));
+    let named = ["SHV", "DSB", "DSZ", "10O", "100", "DAT"];
+    let test = |e: &&&str| emb_formats::TEST_FORMATS.contains(*e);
+    let upper = |e: &&str| e.to_uppercase();
+    let written: Vec<String> = write.iter().filter(|e| !test(e)).map(upper).collect();
+    let tests: Vec<String> = write.iter().filter(test).map(upper).collect();
+    has(format!(
+        "| **Write** | {}; as a test {} |",
+        written.join(", "),
+        tests.join(" and ")
+    ));
     has(format!(
         "plus {} and {} more",
         named.join(", "),

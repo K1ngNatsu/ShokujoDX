@@ -13,7 +13,7 @@ Usage:
       .10o, .100, .u01, .dat and the other formats of emb_formats; a file
       with no colors takes them from a .inf, .edr or .col file next to it),
       then write a machine file (.dst, .vp3, .pes, .pec, .exp, .jef, .xxx,
-      .tbf, .tap, .u01), the stitch list as JSON (.json) or the design
+      .tbf, .tap, .u01; .hus and .sew as a test), the stitch list as JSON (.json) or the design
       picture as SVG (.svg). A design in hoopings gets a machine file for
       each hooping (<output>_1.dst, <output>_2.dst, ...).
   emb-cli inkstitch <design> <out.svg>
@@ -1148,6 +1148,9 @@ fn run(args: &[String]) -> Result<(), String> {
             let opts = emb_cli::file_check_options(&input, machine)?;
             let (fixed, n) = emb_art::file_check::fix(&s, &opts, fixes);
             emb_cli::write_output_for(&input, &fixed, Path::new(output), machine)?;
+            for n in emb_cli::notes_for(&input, Path::new(output), machine) {
+                eprintln!("note: {n}");
+            }
             println!(
                 "wrote {output}: {} color changes joined, {} short stitches removed, {} long stitches split, {} long jumps trimmed, {} lock stitches added",
                 n.joined, n.removed, n.split, n.trimmed, n.locked

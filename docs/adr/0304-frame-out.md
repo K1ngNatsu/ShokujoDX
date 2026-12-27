@@ -31,6 +31,13 @@ must come out, and go back to the exact place.
   PES and PEC a change after a jump needs a needle point there (ADR 0282), and
   VP3 has no jumps: these files have no move, and
   `emb_formats::design_notes` says so in each window and command that writes.
+  HUS and SEW have jumps, but no public text says how these machines put a
+  design in the hoop, and no machine has read our files (ADR 0335). A place on
+  one side only could move all of the design. So they have no move, with the
+  same note, until a machine shows it.
+- **No trims** (ADR 0333) keeps the trim before the move: else the frame pulls a
+  thread over the fabric. The offset of a borer (ADR 0334) is not on the move,
+  also when the stop is the color change after the cuts.
 - **The hoop in a JEF file**: the machine puts the design in the middle of its
   hoop, and the header names the smallest hoop that holds the records. With
   the frame out, that is the hoop that holds two times the farthest place on
