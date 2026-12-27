@@ -1639,10 +1639,8 @@ pub fn stress_plan(n: usize) -> StitchPlan {
         .collect();
     StitchPlan {
         stitches,
-        warnings: Vec::new(),
         spans,
-        stops: Vec::new(),
-        travel: Vec::new(),
+        ..StitchPlan::default()
     }
 }
 

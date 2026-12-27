@@ -2,7 +2,7 @@
 id: editing
 title: Objekte ändern
 group: design
-keywords: bearbeiten, kopieren, ausschneiden, einfügen, inhalte einfügen, nach auswahl einfügen, duplizieren, löschen, clipart, auswählen, nach farbe, nach art, teilen, verbinden, aufteilen, messer, an nadel teilen, loch, löcher entfernen, löcher füllen, eckenradius, loch aus umriss, rahmen, vereinfachen, knoten, linie fortsetzen, redwork, verzweigung, form schließen, umkehren, seiten tauschen, maschinenfunktionen, stopp, fadenschnitt, anfangsvernähen, endvernähen, vernähstich
+keywords: bearbeiten, kopieren, ausschneiden, einfügen, inhalte einfügen, nach auswahl einfügen, duplizieren, löschen, clipart, auswählen, nach farbe, nach art, teilen, verbinden, aufteilen, messer, an nadel teilen, loch, löcher entfernen, löcher füllen, eckenradius, loch aus umriss, rahmen, vereinfachen, knoten, linie fortsetzen, redwork, verzweigung, form schließen, umkehren, seiten tauschen, maschinenfunktionen, stopp, fadenschnitt, anfangsvernähen, endvernähen, vernähstich, stopp an einem stich, farbwechsel im objekt, hinweis
 ---
 # Objekte ändern
 
@@ -186,3 +186,33 @@ Der Teil **Verbindungen** legt fest, wie der Faden hält und weitergeht:
 - **Anzahl und Länge**: normal 4 Stiche von 0,5 mm.
 - **Verbindungsstiche des Designs**: die Länge der Verbindungsstiche
   zwischen den Objekten, für das ganze Design.
+
+### Mitten in einem Objekt
+
+Ein Stopp, ein Fadenschnitt oder ein Farbwechsel kann auch an einem Stich
+eines Objekts sein, ohne es zu teilen. Schalten Sie **Ansicht >
+Stichcursor** ein, bewegen Sie den Cursor zu dem Stich, dann klicken Sie im
+Bereich **Stiche > Am Stichcursor** auf:
+
+- **Hier stoppen**: Die Maschine stoppt, und danach geht das Objekt weiter.
+  Geben Sie in den Objekteigenschaften einen Hinweis für die Bedienung ein:
+  Das Arbeitsblatt und die Stichliste zeigen ihn.
+- **Faden hier schneiden**: Vernähstiche und ein Fadenschnitt. Das Objekt
+  geht an derselben Stelle weiter.
+- **Farbe hier wechseln**: Das Objekt geht mit einem anderen Faden weiter,
+  bis zu seinem Ende oder zu seinem nächsten Farbwechsel. Das nächste Objekt
+  hat wieder seinen eigenen Faden.
+- **Funktionen hier entfernen** nimmt sie weg.
+
+Objekteigenschaften > **Maschinenfunktionen** zeigt die Funktionen des
+Objekts in Stickreihenfolge. Klicken Sie auf eine, um den Cursor zu ihr zu
+bewegen. Eine Funktion gehört zu ihrem Objekt und zu ihrer Stelle auf dem
+Stoff: Wenn Sie das Objekt bewegen, drehen oder umformen oder seine Stiche
+ändern, bleibt die Funktion an dem Stich, der dieser Stelle am nächsten
+ist. Wenn Sie ein Objekt in Teile schneiden, behält jeder Teil seine
+Funktionen. Wenn Sie Objekte verbinden, fallen die Farbwechsel in ihnen
+weg, und das Programm sagt es Ihnen.
+
+Ein Design mit einem Stopp oder Farbwechsel an einem Stich lässt sich in
+einer Programmversion, die diese nicht kennt, nicht öffnen: Sie würde ohne
+den Stopp oder in der falschen Farbe sticken.

@@ -533,6 +533,7 @@ pub fn stitch_list(ui: &mut egui::Ui, st: &mut AppState) {
             rows.push((i, color));
         }
     }
+    let texts = crate::stitch_functions::record_texts(&plan, st.doc.design());
     let u = st.settings.units;
     let row_h = 18.0;
     // The columns: their names, the space of each and the side of its text.
@@ -571,7 +572,7 @@ pub fn stitch_list(ui: &mut egui::Ui, st: &mut AppState) {
                     let number = |mm: f64| format!("{:.*}", u.decimals(), u.of_mm(mm));
                     let cells = [
                         i.to_string(),
-                        kind_name(r.kind).to_string(),
+                        texts.get(&i).cloned().unwrap_or_else(|| kind_name(r.kind).to_string()),
                         number(r.pos.x),
                         number(r.pos.y),
                         if stitch { number(len) } else { String::new() },

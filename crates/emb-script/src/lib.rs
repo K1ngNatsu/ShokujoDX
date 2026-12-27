@@ -525,6 +525,25 @@ fn register(engine: &mut Engine, ctx: &Shared) {
         Ok(())
     });
     let c = ctx.clone();
+    engine.register_fn("functions", move |id: i64| -> Res<Dynamic> {
+        rhai::serde::to_dynamic(&object(&c, id)?.stitch_functions)
+    });
+    let c = ctx.clone();
+    engine.register_fn("set_functions", move |id: i64, a: Array| -> Res<()> {
+        let id = oid(id)?;
+        let mut x = c.borrow_mut();
+        if x.design.object(id).is_none() {
+            return Err(text::tr("there is no such object").into());
+        }
+        let list: Vec<emb_model::StitchFunction> = rhai::serde::from_dynamic(&Dynamic::from_array(a))?;
+        x.design.check_functions(&list)?;
+        if let Some(o) = x.design.object_mut(id) {
+            o.stitch_functions = list;
+        }
+        x.changed = true;
+        Ok(())
+    });
+    let c = ctx.clone();
     engine.register_fn("remove", move |id: i64| -> Res<()> {
         let id = oid(id)?;
         let mut x = c.borrow_mut();

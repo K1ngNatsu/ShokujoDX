@@ -14,6 +14,11 @@ This file has the notes of one area of the project. The design, its object kinds
 - After each edit, `Design::settle_links` (run by `Document`) makes a trace or a linked shape again when its key changed: the area of the objects that it reads (the traced objects, the objects that cut), the free objects under a trace and the sew order (`Design::trace_key`, `link_key`; a quick `watch` of ids and revisions first, ADR 0234 after the audit); a border trace can take objects of other links (made from a sketch, linked shapes), and an object is in one border trace at most (ADR 0234).
 - `new_group_id` also looks at the records (monograms, blends, buttonholes): a record keeps its group number after its group is gone. The objects that a record keeps to put back (`trace::TraceCut::original`, `AppliqueOrigin::originals`) are shared (`Arc`): change them with `Arc::make_mut`.
 
+## Functions at stitches
+
+- A command that makes parts of an object gives them `function::share_functions` (`Design::replace_with` does it); one that makes one object of several calls `Design::join_functions` before it removes the others, and tells the count that went (`AppState::tell_lost_functions`). A transform goes through `DesignObject::transform`.
+- The project file has version 2 only when `project::version_of` finds a function that an older program must not drop (ADR 0281).
+
 ## Machines, hoops and needles
 
 - Machine coordinates come from `Design::output_transform` only (the design rotation and the hoop angle, ADR 0032).

@@ -81,6 +81,10 @@ impl Design {
             {
                 o.kind = kind;
                 std::mem::swap(&mut o.start, &mut o.end);
+                // The functions stay at their places on the fabric.
+                for f in &mut o.stitch_functions {
+                    f.place.along = 1.0 - f.place.along;
+                }
                 n += 1;
             }
         }

@@ -401,6 +401,9 @@ impl Writer<'_> {
     /// Writes the object `o` with the geometry and the settings of `kind`
     /// (its own, or a part of a lettering object).
     fn object(&mut self, o: &DesignObject, kind: &ObjectKind, color: Rgb, gradient: Option<&[(u32, Rgb)]>) {
+        if !o.stitch_functions.is_empty() {
+            self.warn(Warning::Setting(text::tr("Functions at a stitch")));
+        }
         let label = o.name.as_deref();
         let ids: Vec<String> = match kind {
             ObjectKind::Fill { outer, holes, params } => {

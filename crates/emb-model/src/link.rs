@@ -206,6 +206,11 @@ impl Design {
                 }
                 original.thread = piece.thread;
                 original.functions = piece.functions;
+                // The functions at stitches of all its pieces.
+                original.stitch_functions = (cut.pieces.iter())
+                    .filter_map(|id| self.object(*id))
+                    .flat_map(|o| o.stitch_functions.iter().cloned())
+                    .collect();
                 // Also what the user gave the piece: its group (a border
                 // trace of the piece puts it in a group), name and lock.
                 original.group = piece.group;
@@ -269,12 +274,16 @@ impl Design {
             .collect();
         let mut free = free_ids.into_iter();
         let mut new = Vec::new();
-        for (k, kind) in kinds.into_iter().enumerate() {
+        let refs: Vec<&ObjectKind> = kinds.iter().collect();
+        let shares = crate::function::share_functions(&original.stitch_functions, original.thread, &refs);
+        for (k, (kind, (thread, stitch_functions))) in kinds.into_iter().zip(shares).enumerate() {
             let id = free.next().unwrap_or_else(|| self.next_object_id().max(floor));
             let obj = DesignObject {
                 id,
                 revision: crate::object::fresh_revision(),
                 kind,
+                thread,
+                stitch_functions,
                 ..original.clone()
             };
             self.objects.insert((at + k).min(self.objects.len()), Arc::new(obj));

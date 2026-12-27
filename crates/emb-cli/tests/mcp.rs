@@ -144,7 +144,7 @@ fn an_agent_makes_a_badge_through_the_mcp_server() {
     let list = c.request("tools/list", json!({}));
     let tools = list["result"]["tools"].as_array().unwrap().clone();
     let names: BTreeSet<String> = tools.iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
-    assert_eq!(names.len(), 28);
+    assert_eq!(names.len(), 29);
     for t in &tools {
         assert_eq!(t["inputSchema"]["type"], "object", "{t}");
         assert_eq!(t["inputSchema"]["additionalProperties"], false, "{t}");
@@ -288,14 +288,17 @@ fn an_agent_makes_a_badge_through_the_mcp_server() {
         "set_thread",
         json!({"ids": [border], "color": "#204080", "name": "Navy"}),
     );
+    let trim = json!([{"at": [0, 0], "kind": "trim"}]);
+    let set = c.ok("set_functions", json!({"id": fill, "functions": trim}));
+    assert_eq!(set["functions_that_sew"], 1, "{set}");
     let set = c.ok("set_design", json!({"fabric": fabric}));
     assert_eq!(set["fabric"], fabric);
     assert!(set["objects_changed_for_the_fabric"].as_u64().unwrap() >= 2, "{set}");
-    assert_eq!(c.undo_steps(), 10);
+    assert_eq!(c.undo_steps(), 11);
     // A change out of the range of a project is refused, with the reason.
     let e = c.refused("move_objects", json!({"ids": [fill], "dx": 2_000_000}));
     assert!(e.contains("refused"), "{e}");
-    assert_eq!(c.undo_steps(), 10);
+    assert_eq!(c.undo_steps(), 11);
     assert_eq!(c.ok("undo", json!({}))["undone"], "Design settings");
     assert_eq!(c.ok("redo", json!({}))["redone"], "Design settings");
 

@@ -74,6 +74,14 @@ pub struct Run {
     /// its own, ADR 0257). Empty: `style` and `repeats` say it. The plan
     /// applies it after it chose the direction.
     pub times: Vec<u32>,
+    /// The needle points of the underlay (ranges of indices in `points`),
+    /// where the engine knows them. The plan uses them to find the needle
+    /// point of a function (ADR 0280).
+    pub under: Vec<std::ops::Range<usize>>,
+    /// The thread of the run, if it is not the thread of its object
+    /// (ADR 0280). The next run with `None` has the thread of the object
+    /// again.
+    pub thread: Option<emb_model::ThreadId>,
 }
 
 /// Why the machine stops.
@@ -134,6 +142,8 @@ impl Run {
             long_jumps: false,
             travel: Vec::new(),
             times: Vec::new(),
+            under: Vec::new(),
+            thread: None,
         }
     }
 }
@@ -401,21 +411,14 @@ fn stitch_kind(kind: &ObjectKind, entry: Point, exit: Option<Point>) -> Result<O
             if runs.is_empty() {
                 Err(StitchError::Empty)
             } else {
-                Ok(ObjectStitches {
-                    runs: runs
-                        .into_iter()
-                        .map(|(points, travel)| Run {
-                            travel,
-                            ..Run::new(points)
-                        })
-                        .collect(),
-                })
+                Ok(ObjectStitches { runs })
             }
         }
-        ObjectKind::Satin { geometry, params } => match satin::satin(geometry, params, entry, exit) {
-            Some(points) if points.len() >= 2 => Ok(ObjectStitches {
+        ObjectKind::Satin { geometry, params } => match satin::satin_marked(geometry, params, entry, exit) {
+            Some((points, under)) if points.len() >= 2 => Ok(ObjectStitches {
                 runs: vec![Run {
                     long_jumps: params.auto_jump,
+                    under: std::iter::once(0..under).collect(),
                     ..Run::new(points)
                 }],
             }),
@@ -576,12 +579,14 @@ fn border_runs(lines: &[Polyline], border: &LineBorder, entry: Point, exit: Opti
     for (i, path) in parts.iter().enumerate() {
         let geometry = border.geometry(path);
         let last = i + 1 == parts.len();
-        if let Some(points) = satin::satin(&geometry, &border.column, needle, if last { exit } else { None })
+        let exit = if last { exit } else { None };
+        if let Some((points, under)) = satin::satin_marked(&geometry, &border.column, needle, exit)
             && points.len() >= 2
         {
             needle = points[points.len() - 1];
             runs.push(Run {
                 long_jumps: border.column.auto_jump,
+                under: std::iter::once(0..under).collect(),
                 ..Run::new(points)
             });
         }
@@ -1189,9 +1194,10 @@ impl LetterSewer<'_> {
         let made = match part {
             ObjectKind::Satin { geometry, params } if !others.is_empty() => {
                 match satin::satin_on(geometry, params, from, exit, &others, &before) {
-                    Some(points) if points.len() >= 2 => Ok(ObjectStitches {
+                    Some((points, under)) if points.len() >= 2 => Ok(ObjectStitches {
                         runs: vec![Run {
                             long_jumps: params.auto_jump,
+                            under: std::iter::once(0..under).collect(),
                             ..Run::new(points)
                         }],
                     }),
@@ -1594,9 +1600,6 @@ fn row_split(shape: &Shape, p: &FillParams) -> Option<crate::fill::RowSplit> {
     Some(split)
 }
 
-/// Needle paths, each with the ranges of its segments that are travel.
-type MarkedRuns = Vec<(Vec<Point>, Vec<std::ops::Range<usize>>)>;
-
 /// An underlay past the edge stays this far inside the area of its travel,
 /// mm, so that rounding puts no needle point outside it.
 const CLIP_MM: f64 = 0.01;
@@ -1621,6 +1624,7 @@ struct FillUnderlay<'a> {
 impl<'a> BeforeSection<'a> for FillUnderlay<'a> {
     /// Sews the layers under `part`: the shape of the fill, or a section.
     fn sew(&self, part: &Shape, sewer: &mut Sewer<'a>) {
+        let from = sewer.place();
         for (layer, around) in self.layers.iter().zip(self.around) {
             let inset = layer.inset_mm().max(-satin::MAX_OUTSET_MM);
             let mut area = part.inset(inset);
@@ -1680,12 +1684,13 @@ impl<'a> BeforeSection<'a> for FillUnderlay<'a> {
                 sewer.enter(self.home);
             }
         }
+        sewer.mark_under(from);
     }
 }
 
 /// Needle paths of a fill: underlay, then the top rows. Underlay tatami
 /// angles are relative to the fill angle.
-fn fill_runs(shape: &Shape, p: &FillParams, entry: Point, exit: Option<Point>) -> MarkedRuns {
+fn fill_runs(shape: &Shape, p: &FillParams, entry: Point, exit: Option<Point>) -> Vec<Run> {
     if shape.is_empty() {
         return Vec::new();
     }
@@ -1755,7 +1760,7 @@ fn fill_runs(shape: &Shape, p: &FillParams, entry: Point, exit: Option<Point>) -
         }
         crate::curves::sew(shape, p, entry, &mut sewer);
     }
-    sewer.finish_with_travel()
+    sewer.finish_runs()
 }
 
 pub type CachedStitches = Arc<Result<ObjectStitches, StitchError>>;

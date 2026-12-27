@@ -584,6 +584,10 @@ pub fn swatches(
         let mut groups = std::collections::BTreeMap::new();
         for o in &objects {
             let mut kind = o.kind.clone();
+            let mut stitch_functions = o.stitch_functions.clone();
+            for f in &mut stitch_functions {
+                f.place.at = move_copy.apply(f.place.at);
+            }
             spec.setting.set(&mut kind, v);
             kind.transform(&move_copy);
             copy_box = match (copy_box, kind.control_bbox()) {
@@ -594,6 +598,7 @@ pub fn swatches(
             if let Some(new) = out.object_mut(id) {
                 new.name = o.name.clone();
                 new.functions = o.functions;
+                new.stitch_functions = stitch_functions;
             }
             if let Some(g) = o.group {
                 let group = *groups.entry(g).or_insert_with(|| out.new_group_id());

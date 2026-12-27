@@ -39,6 +39,6 @@ pub use object::{
     stitch_subpaths, too_large,
 };
 pub use plan::{
-    LOCK_LOOK_BACK, ObjectSpan, PlanOptions, PlanStop, PlanWarning, StitchPlan, build_plan, build_plan_until,
-    lock_points, min_lock_mm,
+    LOCK_LOOK_BACK, ObjectSpan, PlanFunction, PlanOptions, PlanStop, PlanWarning, StitchPlan, build_plan,
+    build_plan_until, function_place, lock_points, min_lock_mm,
 };

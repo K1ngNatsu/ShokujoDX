@@ -11,7 +11,7 @@ use std::sync::Arc;
 use emb_geom::{BBox, Point, Transform, math};
 
 use crate::object::fresh_revision;
-use crate::{Design, DesignObject, FillParams, FillPattern, ObjectId, ObjectKind, Underlay, UnderlayLayer};
+use crate::{Design, DesignObject, FillParams, FillPattern, ObjectId, ObjectKind, ThreadId, Underlay, UnderlayLayer};
 
 /// Returns the stitch angle after the transform, in degrees in [0, 180).
 ///
@@ -188,12 +188,15 @@ impl ObjectKind {
 }
 
 impl DesignObject {
-    /// Applies the transform to the geometry, the direction parameters and the
-    /// start and end points.
+    /// Applies the transform to the geometry, the direction parameters, the
+    /// start and end points and the places of the functions.
     pub fn transform(&mut self, t: &Transform) {
         self.kind.transform(t);
         self.start = self.start.map(|p| t.apply(p));
         self.end = self.end.map(|p| t.apply(p));
+        for f in &mut self.stitch_functions {
+            f.place.at = t.apply(f.place.at);
+        }
     }
 
     pub fn transformed(&self, t: &Transform) -> DesignObject {
@@ -418,32 +421,40 @@ impl Design {
         let mut copies = Vec::with_capacity(objects.len());
         for obj in objects {
             let mut o = obj.clone();
-            let src = threads.iter().find(|t| t.id == obj.thread);
-            let same = |t: &crate::Thread| src.is_some_and(|s| s.color == t.color && s.name == t.name);
-            o.thread = match self.threads.iter().find(|t| same(t)) {
-                Some(t) => t.id,
-                None => match src {
-                    Some(s) => {
-                        let id = self.add_thread(s.name.clone(), s.color);
-                        if let Some(t) = self.threads.iter_mut().find(|t| t.id == id) {
-                            t.brand = s.brand.clone();
-                            t.code = s.code.clone();
-                        }
-                        id
-                    }
-                    // Unknown source thread: keep the id if it exists here, else use the first thread.
-                    None if self.thread(o.thread).is_some() => o.thread,
-                    None => match self.threads.first() {
-                        Some(t) => t.id,
-                        None => self.add_thread("Thread 1", crate::Rgb(0, 0, 0)),
-                    },
-                },
-            };
+            for t in o.threads_mut() {
+                *t = self.thread_like(*t, threads);
+            }
             copies.push(o);
         }
         let ids = self.push_copies(self.next_object_id(), copies);
         self.regroup(&ids);
         ids
+    }
+
+    /// The thread of this design for thread `id` of another palette: the one
+    /// with its color and its name, else a copy of it.
+    fn thread_like(&mut self, id: ThreadId, palette: &[crate::Thread]) -> ThreadId {
+        let src = palette.iter().find(|t| t.id == id);
+        let same = |t: &crate::Thread| src.is_some_and(|s| s.color == t.color && s.name == t.name);
+        match self.threads.iter().find(|t| same(t)) {
+            Some(t) => t.id,
+            None => match src {
+                Some(s) => {
+                    let id = self.add_thread(s.name.clone(), s.color);
+                    if let Some(t) = self.threads.iter_mut().find(|t| t.id == id) {
+                        t.brand = s.brand.clone();
+                        t.code = s.code.clone();
+                    }
+                    id
+                }
+                // Unknown source thread: keep the id if it exists here, else use the first thread.
+                None if self.thread(id).is_some() => id,
+                None => match self.threads.first() {
+                    Some(t) => t.id,
+                    None => self.add_thread("Thread 1", crate::Rgb(0, 0, 0)),
+                },
+            },
+        }
     }
 
     /// Moves the objects so that the center of their bounding box is at `target`.

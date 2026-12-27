@@ -41,12 +41,17 @@ impl Default for FixStitchesWindow {
 }
 
 /// The stitch objects of a design that sew one after the other, in sew
-/// order.
+/// order. An object with functions at its stitches is a run of its own: the
+/// fix makes its stitches again, and they keep the functions.
 pub fn stitch_runs(d: &Design) -> Vec<Vec<ObjectId>> {
     let mut out: Vec<Vec<ObjectId>> = Vec::new();
     let mut run = Vec::new();
     for o in d.objects() {
-        if matches!(o.kind, ObjectKind::Stitches { .. }) {
+        let stitches = matches!(o.kind, ObjectKind::Stitches { .. });
+        if stitches && !o.stitch_functions.is_empty() {
+            out.extend((!run.is_empty()).then(|| std::mem::take(&mut run)));
+            out.push(vec![o.id]);
+        } else if stitches {
             run.push(o.id);
         } else if !run.is_empty() {
             out.push(std::mem::take(&mut run));
@@ -133,17 +138,26 @@ pub fn fix_design(d: &mut Design, opts: &PlanOptions, which: Fixes) -> Fixed {
         let Some(at) = ids.first().and_then(|id| d.index_of(*id)) else {
             continue;
         };
+        // Only a run of one object has functions at stitches.
+        let own = d.object(ids[0]).map(|o| (o.stitch_functions.clone(), o.thread));
         for id in &ids {
             d.remove_object(*id);
         }
         let objects = emb_model::objects_from_stitches(&fixed);
+        let shares = own.filter(|(list, _)| !list.is_empty()).map(|(list, thread)| {
+            let kinds: Vec<&ObjectKind> = objects.iter().map(|o| &o.1).collect();
+            emb_model::function::share_functions(&list, thread, &kinds)
+        });
         for (k, (block, kind, functions)) in objects.into_iter().enumerate() {
             let Some(thread) = fixed.threads.get(block).map(|t| t.id) else {
                 continue;
             };
+            let share = shares.as_ref().and_then(|s| s.get(k)).cloned();
+            let (thread, stitch_functions) = share.unwrap_or((thread, Vec::new()));
             let id = d.insert_object(at + k, thread, kind);
             if let Some(o) = d.object_mut(id) {
                 o.functions = functions;
+                o.stitch_functions = stitch_functions;
                 o.functions.tie_in = tied;
                 o.functions.tie_off = tied;
             }

@@ -801,7 +801,17 @@ impl Design {
                 .map(|k| pieces.iter().rposition(|p| satin && p.hooping == k))
                 .collect();
             let mut first = true;
-            for (i, piece) in pieces.into_iter().enumerate() {
+            // The functions at stitches go to the part that has their place,
+            // and a part after a color change has its thread.
+            let refs: Vec<&ObjectKind> = pieces.iter().map(|p| &p.kind).collect();
+            let shares = crate::function::share_functions(&o.stitch_functions, o.thread, &refs);
+            if o.stitch_functions.iter().any(|f| f.thread().is_some()) && !along_object(&o.kind) {
+                outs[pieces[0].hooping].warnings.push(text::fill(
+                    "Hooping {}: {} is cut and it has a color change at a stitch. Look at the colors of its parts.",
+                    &[&(pieces[0].hooping + 1), &label],
+                ));
+            }
+            for (i, (piece, (thread, stitch_functions))) in pieces.into_iter().zip(shares).enumerate() {
                 let Piece {
                     hooping: k,
                     kind,
@@ -816,6 +826,8 @@ impl Design {
                 }
                 first = false;
                 piece.kind = kind;
+                piece.thread = thread;
+                piece.stitch_functions = stitch_functions;
                 // A new revision: a stitch cache keys on (id, revision).
                 piece.revision = crate::object::fresh_revision();
                 piece.start = start;
@@ -879,6 +891,7 @@ impl Design {
                                 group: None,
                                 locked: false,
                                 functions: Default::default(),
+                                stitch_functions: Vec::new(),
                                 kind: ObjectKind::Running {
                                     path: cross(at),
                                     params: Default::default(),
@@ -928,6 +941,15 @@ impl Design {
         };
         d
     }
+}
+
+/// `true` if the parts of an object of this kind, cut between hoopings,
+/// follow each other as the object sews (a line, a column, stitches).
+fn along_object(kind: &ObjectKind) -> bool {
+    matches!(
+        kind,
+        ObjectKind::Running { .. } | ObjectKind::Satin { .. } | ObjectKind::Stitches { .. } | ObjectKind::Lettering(_)
+    )
 }
 
 /// The thread of the registration marks in `d` (added if it is not there).

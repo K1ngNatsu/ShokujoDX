@@ -181,7 +181,7 @@ impl AppState {
             | Cmd::SplitThread => s.n > 0,
             Cmd::DeleteColorway => d.colorways.len() > 1,
             Cmd::Func(_) => s.n > 0,
-            Cmd::SplitAtNeedle => self.cursor.is_some(),
+            Cmd::SplitAtNeedle | Cmd::AtStitch(_) => self.cursor.is_some(),
             Cmd::CycleColors => d.used_threads().len() > 1,
             Cmd::MatchChart => !d.objects().is_empty(),
             Cmd::OutputNow | Cmd::SavePicture | Cmd::OutputDesign | Cmd::PrintPreview | Cmd::SendToUsb | Cmd::SendToUsbChoose => !d.objects().is_empty(),
@@ -262,7 +262,9 @@ impl AppState {
             Cmd::Reverse => tr("Select a line or a column first."),
             Cmd::SwapSides => tr("Select a satin column first."),
             Cmd::ToSingleStones => tr("Select a rhinestone run or fill first."),
-            Cmd::SelectAtCursor | Cmd::CenterAtCursor | Cmd::SplitAtNeedle => tr("Turn the stitch cursor on first."),
+            Cmd::SelectAtCursor | Cmd::CenterAtCursor | Cmd::SplitAtNeedle | Cmd::AtStitch(_) => {
+                tr("Turn the stitch cursor on first.")
+            }
             Cmd::RemoveHoles | Cmd::FillHoles => tr("Select a fill with holes first."),
             Cmd::ContinueLine => tr("Select one line first."),
             Cmd::Convert(_) if self.convert_job.is_some() => tr("Wait: a conversion is not ready yet."),
@@ -757,6 +759,7 @@ impl AppState {
             }
             Cmd::Sketch(SketchCmd::Tool(t)) => self.set_sketch_tool(t),
             Cmd::SplitAtNeedle => self.split_at_needle(),
+            Cmd::AtStitch(c) => self.at_stitch(c),
             Cmd::StitchListPanel => self.focus_stitch_list = true,
             Cmd::Fabric => self.open_fabric_dialog(),
             Cmd::SewTimes => self.show_sew_times = true,

@@ -2,7 +2,7 @@
 id: editing
 title: Changing objects
 group: design
-keywords: edit, copy, cut, paste, paste special, paste after, duplicate, delete, clipart, select, by color, by type, split, join, break apart, knife, split at needle, hole, remove holes, fill holes, corner radius, hole from outline, frame, simplify, nodes, smart fill, trim segment, envelope, slant, skew, copy properties, repeat, break at node, smart drawing, close gaps, gaps, overshoot, clean up, zig-zag, loops, spikes, svg, continue line, redwork, branching, close shape, reverse, swap sides, machine functions, stop, trim, tie-in, tie-off, lock stitch
+keywords: edit, copy, cut, paste, paste special, paste after, duplicate, delete, clipart, select, by color, by type, split, join, break apart, knife, split at needle, hole, remove holes, fill holes, corner radius, hole from outline, frame, simplify, nodes, smart fill, trim segment, envelope, slant, skew, copy properties, repeat, break at node, smart drawing, close gaps, gaps, overshoot, clean up, zig-zag, loops, spikes, svg, continue line, redwork, branching, close shape, reverse, swap sides, machine functions, stop, trim, tie-in, tie-off, lock stitch, stop at a stitch, stop in the middle, color change inside an object, note for the operator
 ---
 # Changing objects
 
@@ -163,3 +163,30 @@ The part **Connectors** says how the thread holds and travels:
 - **Number and length**: normally 4 stitches of 0.5 mm.
 - **Travel stitches of the design**: the length of the travel stitches
   between objects, for the full design.
+
+### In the middle of an object
+
+A stop, a trim or a color change can also be at one stitch of an object,
+with no split. Turn on **View > Stitch Cursor**, move the cursor to the
+stitch, then click in the panel **Stitches > At the Stitch Cursor**:
+
+- **Stop Here**: the machine stops, and the object goes on after it. Type a
+  note for the operator in Object Properties: the worksheet and the stitch
+  list show it.
+- **Trim Here**: lock stitches and a trim. The object goes on at the same
+  place.
+- **Change Color Here**: the object goes on with another thread, up to its
+  end or to its next color change. The next object has its own thread again.
+- **Remove Functions Here** takes them away.
+
+Object Properties > **Machine Functions** lists the functions of the
+object in sew order. Click one to move the cursor to it. A function belongs
+to its object and to its place on the fabric: when you move, turn or
+reshape the object, or change its stitches, the function stays at the
+stitch that is nearest to that place. When you cut an object in parts, each
+part keeps its own functions. When you join objects, the color changes in
+them go, and the program tells you.
+
+A design with a stop or a color change at a stitch does not open in a
+version of the program that does not know them, as it would sew without the
+stop or in the wrong color.

@@ -55,6 +55,16 @@ keywords: スクリプト, rhai, 自動化, マクロ, ツール, 一括, プラ
   set_settings(id, s);
   ```
 
+- `functions(id)`: 途中の針に付いたミシン機能です (マップのリスト)。`set_functions(id, list)` で設定します。機能は `at` にいちばん近い針に付きます:
+
+  ```rhai
+  set_functions(id, [
+    #{at: [10, 0], kind: "stop", note: "Put on the foam"},
+    #{at: [20, 0], kind: "color", to: t},
+    #{at: [30, 0], kind: "trim"},
+  ]);
+  ```
+
 - `sew_index(id)`、`move_to(id, index)`: 縫い順の位置(0 が最初)。
 - `remove(id)`。
 

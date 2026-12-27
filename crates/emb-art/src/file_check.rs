@@ -325,6 +325,7 @@ fn travel_that_shows(s: &StitchDesign) -> Vec<(Range<usize>, f64)> {
         spans: Vec::new(),
         stops: Vec::new(),
         travel: runs.clone(),
+        ..Default::default()
     };
     let shown = shown_travel(&plan);
     // The run of each piece: the run of the record where it starts (the

@@ -79,6 +79,18 @@ Ein Objekt:
   set_settings(id, s);
   ```
 
+- `functions(id)`: die Maschinenfunktionen an Stichen, eine Liste von
+  Maps. `set_functions(id, list)` setzt sie. Die Funktion ist an dem Stich,
+  der `at` am nächsten ist:
+
+  ```rhai
+  set_functions(id, [
+    #{at: [10, 0], kind: "stop", note: "Put on the foam"},
+    #{at: [20, 0], kind: "color", to: t},
+    #{at: [30, 0], kind: "trim"},
+  ]);
+  ```
+
 - `sew_index(id)`, `move_to(id, index)`: die Stelle in der
   Stickreihenfolge (0 ist die erste).
 - `remove(id)`.

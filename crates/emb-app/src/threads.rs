@@ -357,7 +357,7 @@ fn threads_section(ui: &mut egui::Ui, st: &mut AppState) {
     let threads = d.threads.clone();
     let colorways: Vec<String> = d.colorways.iter().map(|c| c.name.clone()).collect();
     let current_cw = d.colorway;
-    let uses = |id: ThreadId| d.objects().iter().filter(|o| o.thread == id).count();
+    let uses = |id: ThreadId| d.objects().iter().filter(|o| o.uses_thread(id)).count();
     let counts: Vec<usize> = threads.iter().map(|t| uses(t.id)).collect();
     let current = st.current_thread_id();
     let stock = st.settings.thread_stock.clone();

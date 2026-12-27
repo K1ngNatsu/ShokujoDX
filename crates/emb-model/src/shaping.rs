@@ -719,11 +719,14 @@ impl Design {
                 self.remove_object(t.id);
                 last_owner = Some(o);
             }
-            for kind in kinds {
-                let id = self.insert_object(at, t.thread, kind);
+            let refs: Vec<&ObjectKind> = kinds.iter().collect();
+            let shares = crate::function::share_functions(&t.stitch_functions, t.thread, &refs);
+            for (kind, (thread, stitch_functions)) in kinds.into_iter().zip(shares) {
+                let id = self.insert_object(at, thread, kind);
                 if let Some(obj) = self.object_mut(id) {
                     obj.group = t.group;
                     obj.functions = t.functions;
+                    obj.stitch_functions = stitch_functions;
                     obj.name = t.name.clone();
                 }
                 at += 1;

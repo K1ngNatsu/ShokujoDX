@@ -22,7 +22,9 @@ use serde_json::Value;
 use crate::{Design, ModelError};
 
 pub const FORMAT: &str = "emb-project";
-pub const VERSION: u64 = 1;
+/// The newest file version. A design has version 2 only when it needs it
+/// ([`version_of`], ADR 0281): older programs open the other designs.
+pub const VERSION: u64 = 2;
 pub const FILE_EXTENSION: &str = "embproj";
 
 /// The largest distance from the origin that a project file can have (1 km).
@@ -136,6 +138,11 @@ fn lines_in_range(d: &Design) -> bool {
         && d.monograms.iter().all(|m| in_range(m.center))
 }
 
+/// `true` if the place of a function at a stitch can be a place of a design.
+pub fn place_is_right(p: &crate::StitchPlace) -> bool {
+    in_range(p.at) && p.along.is_finite() && p.along.abs() <= MAX_COORD_MM
+}
+
 /// `true` if each point of the object is in range: its paths, its start and
 /// end, and the points of its settings (rungs, the lines of a pattern, the
 /// changes of a letter).
@@ -143,6 +150,7 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
     use crate::ObjectKind;
     let size = |v: f64| v.is_finite() && v.abs() <= MAX_COORD_MM;
     if ![o.start, o.end].into_iter().flatten().all(in_range)
+        || !o.stitch_functions.iter().all(|f| place_is_right(&f.place))
         || !o.kind.paths().flat_map(emb_geom::Path::points).all(in_range)
     {
         return false;
@@ -233,11 +241,23 @@ struct ProjectOut<'a> {
     design: &'a Design,
 }
 
+/// The file version that `design` needs. An older program leaves out what
+/// it does not know, with no message. A design has version 2, which such a
+/// program refuses, when it would sew something wrong with no word: a stop
+/// or a color change at a stitch that is not there (ADR 0281).
+pub fn version_of(design: &Design) -> u64 {
+    let needs = |o: &crate::DesignObject| o.stitch_functions.iter().any(crate::StitchFunction::is_needed);
+    let new = design.objects().iter().any(|o| needs(o))
+        || kept_originals(design).any(needs)
+        || (design.product.iter().flat_map(|p| &p.extras)).any(|e| version_of(&e.design) > 1);
+    if new { 2 } else { 1 }
+}
+
 /// Writes a design as a project file string.
 pub fn to_string(design: &Design) -> String {
     let out = ProjectOut {
         format: FORMAT,
-        version: VERSION,
+        version: version_of(design),
         design,
     };
     let mut s = serde_json::to_string_pretty(&out).expect("a design always serializes");
@@ -317,7 +337,8 @@ pub fn load(path: &std::path::Path) -> Result<Design, ModelError> {
 /// Add one step for each new version.
 fn migrate(_root: &mut Value, version: u64) -> Result<(), ModelError> {
     match version {
-        VERSION => Ok(()),
+        // Version 2 only has more fields.
+        1..=VERSION => Ok(()),
         v => Err(ModelError::UnsupportedProject(text::fill(
             "no migration from version {}",
             &[&v],
@@ -353,10 +374,10 @@ fn validate(design: &Design) -> Result<(), ModelError> {
         if !object_ids.insert(o.id) {
             return Err(invalid(text::fill("object id {} is used more than once", &[&o.id.0])));
         }
-        if !thread_ids.contains(&o.thread) {
+        if let Some(t) = o.threads().into_iter().find(|t| !thread_ids.contains(t)) {
             return Err(invalid(text::fill(
                 "object {} uses thread {}, which is not in the palette",
-                &[&o.id.0, &o.thread.0],
+                &[&o.id.0, &t.0],
             )));
         }
     }

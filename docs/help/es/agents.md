@@ -53,6 +53,8 @@ El servidor guarda un diseño. Sus herramientas:
   nuevo con el motor de esta versión;
 - cambiar los ajustes y el hilo de los objetos, moverlos, escalarlos,
   girarlos y borrarlos, y ejecutar un script (vea [Scripts](scripts));
+- poner paradas con notas, cortes y cambios de color en puntadas de un
+  objeto;
 - comprobar el diseño, hacer una imagen con el aspecto 3D del hilo y
   exportar archivos de máquina, hojas de trabajo y hojas de aprobación;
 - hacer muestras de prueba, hacer el diseño más rápido de bordar, y

@@ -217,8 +217,10 @@ impl Design {
     pub fn used_threads(&self) -> Vec<ThreadId> {
         let mut used = Vec::new();
         for o in &self.objects {
-            if !used.contains(&o.thread) {
-                used.push(o.thread);
+            for t in o.threads() {
+                if !used.contains(&t) {
+                    used.push(t);
+                }
             }
         }
         used
@@ -229,12 +231,15 @@ impl Design {
     /// cuts, and the borders of the traces.
     fn kept_threads(&mut self) -> Vec<&mut ThreadId> {
         fn of_trace(t: &mut crate::BorderTrace) -> impl Iterator<Item = &mut ThreadId> {
-            std::iter::once(&mut t.spec.thread)
-                .chain(t.cuts.iter_mut().map(|c| &mut Arc::make_mut(&mut c.original).thread))
+            std::iter::once(&mut t.spec.thread).chain(
+                t.cuts
+                    .iter_mut()
+                    .flat_map(|c| Arc::make_mut(&mut c.original).threads_mut()),
+            )
         }
         let mut out: Vec<&mut ThreadId> = Vec::new();
         for o in &mut self.applique_origins {
-            out.extend(o.originals.iter_mut().map(|x| &mut Arc::make_mut(x).thread));
+            out.extend(o.originals.iter_mut().flat_map(|x| Arc::make_mut(x).threads_mut()));
             out.extend(o.traces.iter_mut().flat_map(of_trace));
         }
         out.extend(self.border_traces.iter_mut().flat_map(of_trace));
@@ -242,7 +247,7 @@ impl Design {
             self.shape_links
                 .iter_mut()
                 .flat_map(|l| l.cuts.iter_mut())
-                .map(|c| &mut Arc::make_mut(&mut c.original).thread),
+                .flat_map(|c| Arc::make_mut(&mut c.original).threads_mut()),
         );
         out
     }
@@ -250,10 +255,15 @@ impl Design {
     /// Gives the objects of thread `gone`, also the ones that the design
     /// keeps to put back, the thread `stays`.
     pub(crate) fn merge_thread_into(&mut self, gone: ThreadId, stays: ThreadId) {
-        let ids: Vec<ObjectId> = self.objects.iter().filter(|o| o.thread == gone).map(|o| o.id).collect();
+        let ids: Vec<ObjectId> = (self.objects.iter())
+            .filter(|o| o.uses_thread(gone))
+            .map(|o| o.id)
+            .collect();
         for id in ids {
             if let Some(o) = self.object_mut(id) {
-                o.thread = stays;
+                for t in o.threads_mut().filter(|t| **t == gone) {
+                    *t = stays;
+                }
             }
         }
         for t in self.kept_threads() {
