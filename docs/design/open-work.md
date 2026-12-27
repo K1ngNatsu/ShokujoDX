@@ -138,6 +138,7 @@ tests below are still open.
 
 | Feature | State | Where |
 | --- | --- | --- |
+| The documented features that are open: 116 features in twelve phases, from settings of the stitches to specialist machines | Proposed (2026-12-26): the owner decides on the order | P25 to P36, `docs/design/parity-plan.md` |
 | Windows: the program in the Microsoft Store (an MSIX package that the Store signs; the packages on GitHub stay as they are) | Accepted (2026-12-16): five milestones; Milestone 1 (the Partner Center account and the name) is the owner's | ADR 0238, `docs/design/store-plan.md` |
 | The reports of 2026-12-09: the 3D view shows the sew-out (the outline and the heights), Convert to Satin with more than one column, Recognize Objects for machine files | Accepted (2026-12-09): Milestones 1 to 5 are done in software (the question after each save; the outline and the heights in the 3D view, ADR 0188; Convert to Satin with more columns, ADR 0189; Recognize Objects for machine files, ADR 0190); the reports of the first test are done (smooth shading, fans kept as stitches, Recognize Objects in the object menu, Merge Colors by areas, ADR 0191); the audit is done ("Audit of P24"); the testers compare the same files again | P24, `docs/design/p24-plan.md` |
 | Help and tutorials, Part 1: pictures in the help, Show Me, guided lessons, the sew-out doctor, samples and Try It, ways to start, the help on the web and as a manual, moving pictures, better answers | Proposed (2026-11-18): nine milestones | P19, `docs/design/p19-plan.md` |
@@ -404,11 +405,13 @@ The inventory has a note for each.
   and the other multi-decoration formats; CDR artwork (a message says to
   save as SVG, PDF or EPS); the native format of the reference product.
   More formats to write only when a tester has a machine that needs one.
-- **Machine functions:** penetrations, borers, empty stitches and empty
-  jumps: no format with a public description has them.
+- **Machine functions:** nothing. The public help of the reference
+  product describes how DST files hold a borer, empty stitches and empty
+  jumps (found on 2026-12-26), so they are in the plan now (P26 and P33).
 - **Connections:** sending to machines over a network (no maker publishes
   a protocol; for the Brother Skitch, see "Ideas from zigzag"), the
   scanner (the operating system scans), the runtime setup of a machine.
-- **Workspace:** two groups of editable design tabs and toolbars (the
+- **Workspace:** two groups of editable design tabs (the owner decides
+  again: `docs/design/parity-plan.md`, P30) and toolbars (the
   split view, the views, the ribbon and the quick access buttons do the
   job); WMF export (EMF and SVG do the job).
