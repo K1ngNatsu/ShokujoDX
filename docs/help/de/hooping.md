@@ -28,6 +28,9 @@ Arbeitsfläche, jede mit ihrer Nummer und Farbe. Im Einspannmodus:
 - **Automatisches Layout** macht die wenigsten Einspannungen des Rahmens,
   die das Design bedecken, mit Teilungslinien dazwischen. Ein
   Mehrpositionsrahmen bekommt eine Einspannung für jede seiner Positionen.
+  In einer Position mit **Halbe Drehung** kommt der Rahmen um eine halbe
+  Drehung gedreht an die Maschine: Die Arbeitsfläche zeigt 180° bei der
+  Nummer der Einspannung, und ihre Maschinendatei ist auch gedreht.
 - **Einspannung hinzufügen** fügt eine Einspannung in der Mitte der
   Arbeitsfläche hinzu. **Einspannung drehen** dreht die ausgewählte
   Einspannung um 90° (der Rahmen kommt andersherum auf den Stoff).

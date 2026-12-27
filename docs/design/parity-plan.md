@@ -339,6 +339,9 @@ Write the machine details that shops need, and cut large designs better.
 After P26, because the borer and end codes use its functions. Tests need
 the machines of testers.
 
+State: Milestones 3 (ADR 0330) and 4 (ADR 0331) are done (2026-12-26). The
+plan of the phase is `p33-plan.md`.
+
 1. **Machine settings.** Start and end sequences, end codes, needle or
    stop, speeds, trims off, and the shortest stitch.
    *Done when:* the standard settings give the files of today, byte for

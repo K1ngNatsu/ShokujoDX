@@ -3248,6 +3248,7 @@ pub fn test_position_hoop() -> emb_model::HoopPreset {
         y_mm: 0.0,
         width_mm: 160.0,
         height_mm: 150.0,
+        half_turn: false,
     };
     emb_model::HoopPreset {
         id: TEST_POSITION_HOOP.into(),

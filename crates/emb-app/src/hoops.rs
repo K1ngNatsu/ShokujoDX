@@ -509,7 +509,7 @@ fn my_hoops_window(ctx: &egui::Context, st: &mut AppState) {
         ));
         ui.add_space(4.0);
         egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-            egui::Grid::new("my_hoops").striped(true).num_columns(5).show(ui, |ui| {
+            egui::Grid::new("my_hoops").striped(true).num_columns(6).show(ui, |ui| {
                 ui.strong(tr("I have it"));
                 ui.strong(tr("Hoop"));
                 ui.strong(tr("Field"));
@@ -565,7 +565,11 @@ fn hoop_form(ui: &mut egui::Ui, st: &mut AppState) {
     let Some((mut h, replaces)) = st.hoop_windows.form.clone() else {
         return;
     };
-    ui.strong(if replaces.is_some() { "Change hoop" } else { "New hoop" });
+    ui.strong(if replaces.is_some() {
+        tr("Change hoop")
+    } else {
+        tr("New hoop")
+    });
     ui.label(tr(
         "The size is the sewable field (where the needle can go), not the frame.",
     ));
@@ -589,9 +593,9 @@ fn hoop_form(ui: &mut egui::Ui, st: &mut AppState) {
             });
         ui.end_row();
         ui.label(if h.shape == HoopShape::Circle {
-            "Diameter"
+            tr("Diameter")
         } else {
-            "Width"
+            tr("Width")
         });
         crate::workspace::length_value(ui, &mut h.width_mm, units, 10.0, 2000.0);
         ui.end_row();
@@ -617,6 +621,7 @@ fn hoop_form(ui: &mut egui::Ui, st: &mut AppState) {
             ui.weak(tr("Center down"));
             ui.weak(tr("Width"));
             ui.weak(tr("Height"));
+            ui.weak(tr("Half turn"));
             ui.end_row();
         }
         for (i, p) in h.positions.iter_mut().enumerate() {
@@ -624,6 +629,10 @@ fn hoop_form(ui: &mut egui::Ui, st: &mut AppState) {
             crate::workspace::length_value(ui, &mut p.y_mm, units, -1000.0, 1000.0);
             crate::workspace::length_value(ui, &mut p.width_mm, units, 10.0, 2000.0);
             crate::workspace::length_value(ui, &mut p.height_mm, units, 10.0, 2000.0);
+            ui.checkbox(&mut p.half_turn, "").on_hover_text(tr(
+                "The hoop goes on the machine turned by half a turn in this position. The machine file of the \
+                 position is turned too, so its stitches land at the right place.",
+            ));
             if ui.small_button(tr("Remove")).clicked() {
                 remove = Some(i);
             }
@@ -633,13 +642,29 @@ fn hoop_form(ui: &mut egui::Ui, st: &mut AppState) {
     if let Some(i) = remove {
         h.positions.remove(i);
     }
-    if ui.button(tr("Add position")).clicked() {
+    let (mut add, mut add_turned) = (false, false);
+    ui.horizontal(|ui| {
+        add = ui.button(tr("Add position")).clicked();
+        add_turned = ui
+            .add_enabled(!h.positions.is_empty(), egui::Button::new(tr("Add turned position")))
+            .on_hover_text(tr(
+                "Adds the place of the last position after half a turn of the hoop: on the other side of the middle, \
+                 with Half turn on.",
+            ))
+            .on_disabled_hover_text(tr("Add a position first."))
+            .clicked();
+    });
+    if add_turned && let Some(p) = h.positions.last() {
+        h.positions.push(p.turned());
+    }
+    if add {
         let next = h.positions.last().copied().map_or(
             emb_model::HoopPosition {
                 x_mm: 0.0,
                 y_mm: 0.0,
                 width_mm: h.width_mm,
                 height_mm: h.height_mm,
+                half_turn: false,
             },
             |p| emb_model::HoopPosition {
                 x_mm: p.x_mm + p.width_mm / 2.0,
@@ -1098,12 +1123,14 @@ mod tests {
                 y_mm: 0.0,
                 width_mm: 150.0,
                 height_mm: 150.0,
+                half_turn: false,
             },
             emb_model::HoopPosition {
                 x_mm: 75.0,
                 y_mm: 0.0,
                 width_mm: 150.0,
                 height_mm: 150.0,
+                half_turn: false,
             },
         ];
         h.st.save_user_hoop(multi.clone(), None).unwrap();

@@ -1395,7 +1395,7 @@ formats = ["vp3", "dst", "pes", "jef", "exp", "xxx"]
 # 360 x 350 mm with the optional DESIGNER Majestic Hoop; DESIGNER Imperial
 # Hoop 360 x 260 mm in the box (singer.com, DESIGNER RUBY 90 and the
 # comparison of the TOPAZ line). Speed 1,000: the comparison.
-hoops = ["field_350x360", "field_260x360", "field_200x360", "topaz20_crown", "topaz20_splendid_square", "small_100x100"]
+hoops = ["field_350x360", "husqvarna_majestic_turn", "field_260x360", "field_200x360", "topaz20_crown", "topaz20_splendid_square", "small_100x100"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 1000
@@ -1408,7 +1408,7 @@ default_format = "vp3"
 formats = ["vp3", "dst", "pes", "jef", "exp", "xxx"]
 # "up to 360x350mm without rehooping"; Royal Hoop 360 x 200 mm in the box
 # (singer.com, DESIGNER BRILLIANCE 80, a refurbished machine). Speed 1,000.
-hoops = ["field_350x360", "field_200x360", "topaz20_crown", "topaz20_splendid_square", "small_100x100"]
+hoops = ["field_350x360", "husqvarna_majestic_turn", "field_200x360", "topaz20_crown", "topaz20_splendid_square", "small_100x100"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 1000
@@ -1423,7 +1423,7 @@ formats = ["vp3"]
 # Hoop 360 x 200 mm in the box (singer.com, DESIGNER SAPPHIRE 85). Speed
 # 1,000: the comparison of the TOPAZ line. UNVERIFIED: the formats other
 # than VP3 (the guide was not read).
-hoops = ["field_350x360", "field_200x360", "topaz20_crown", "topaz20_splendid_square", "small_100x100"]
+hoops = ["field_350x360", "husqvarna_majestic_turn", "field_200x360", "topaz20_crown", "topaz20_splendid_square", "small_100x100"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 1000
@@ -1438,7 +1438,7 @@ formats = ["vp3"]
 # 360 x 260 mm in the box (singer.com, DESIGNER EPIC 2); the optional
 # DESIGNER Majestic Hoop 360 x 350 mm fits the DESIGNER EPIC series (its
 # page). UNVERIFIED: the formats other than VP3 (the guide was not read).
-hoops = ["field_350x360", "field_260x360", "field_200x360", "topaz20_crown", "topaz20_splendid_square", "small_100x100"]
+hoops = ["field_350x360", "husqvarna_majestic_turn", "field_260x360", "field_200x360", "topaz20_crown", "topaz20_splendid_square", "small_100x100"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 1000
@@ -1451,7 +1451,7 @@ default_format = "vp3"
 formats = ["vp3"]
 # 360 x 350 mm (husqvarnaviking-australia.com.au). Dealers also give 450 x
 # 450 mm with an optional hoop. UNVERIFIED: the field with that hoop.
-hoops = ["field_350x360", "field_200x360", "topaz20_crown", "topaz20_splendid_square", "small_100x100"]
+hoops = ["field_350x360", "husqvarna_majestic_turn", "field_200x360", "topaz20_crown", "topaz20_splendid_square", "small_100x100"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 800
@@ -1464,7 +1464,7 @@ brand = "Pfaff"
 default_format = "vp3"
 formats = ["vp3"]
 # 360 x 350 mm, creative Grand Dream Hoop (singer.com, creative icon 2).
-hoops = ["field_350x360", "field_200x360", "field_150x240", "small_100x100"]
+hoops = ["field_350x360", "pfaff_grand_dream_turn", "field_200x360", "field_150x240", "small_100x100"]
 max_stitch_length_mm = 12.0
 min_stitch_length_mm = 0.3
 stitches_per_minute = 800

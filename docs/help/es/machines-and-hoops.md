@@ -159,7 +159,10 @@ usan primero.
 **Altura** del campo, y el **Radio de esquina**. El tamaño es el campo que
 se puede bordar, no el marco. Un bastidor de varias posiciones tiene
 **posiciones**: el centro de cada posición a partir del centro del
-bastidor. **Editar** y **Eliminar** cambian sus bastidores.
+bastidor. **Media vuelta** es para un bastidor que en esa posición va en
+la máquina girado media vuelta. **Añadir posición girada** crea el segundo
+lado de ese bastidor a partir del primero. **Editar** y **Eliminar**
+cambian sus bastidores.
 
 ## Opciones de bastidor
 

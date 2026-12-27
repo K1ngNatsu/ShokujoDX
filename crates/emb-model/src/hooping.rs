@@ -134,9 +134,25 @@ fn transform_regions(rs: &[Region], t: &Transform) -> Vec<Region> {
 }
 
 impl Hooping {
-    /// The hoop angle of the hooping: `TURN_DEG` if it is turned, else 0.
-    pub fn angle_deg(&self) -> f64 {
+    /// The angle of the frame on the fabric: `TURN_DEG` if the hooping is
+    /// turned, else 0.
+    fn frame_deg(&self) -> f64 {
         if self.turned { TURN_DEG } else { 0.0 }
+    }
+
+    /// The hooping sews in a position in which the hoop is on the machine
+    /// turned by half a turn (ADR 0331). It comes from the hoop, so a layout
+    /// and a hoop that the user changed later agree.
+    pub fn half_turn(&self, hoop: &HoopPreset) -> bool {
+        self.position
+            .and_then(|i| hoop.positions.get(i))
+            .is_some_and(|p| p.half_turn)
+    }
+
+    /// The hoop angle of the hooping for its machine file: the angle of the
+    /// frame, and half a turn more in a position with a half turn.
+    pub fn angle_deg(&self, hoop: &HoopPreset) -> f64 {
+        self.frame_deg() + if self.half_turn(hoop) { 180.0 } else { 0.0 }
     }
 
     /// The hoop field of the hooping: the field of its position, or of the hoop.
@@ -214,7 +230,7 @@ pub fn hoop_center(hoop: &HoopPreset, h: &Hooping) -> Point {
     let Some(p) = h.position.and_then(|i| hoop.positions.get(i)) else {
         return h.center;
     };
-    let turn = Transform::rotate_deg(h.angle_deg());
+    let turn = Transform::rotate_deg(h.frame_deg());
     h.center - turn.apply(Point::new(p.x_mm, p.y_mm))
 }
 
@@ -296,8 +312,9 @@ impl HoopingLayout {
     /// The layout of a multi-position hoop round the design: the hoop
     /// center at the design center, turned if the design is the other way
     /// round from the hoop, a hooping for each position, split lines between
-    /// positions next to each other, no registration marks (the fabric
-    /// stays in the hoop).
+    /// positions next to each other. The fabric stays in the hoop, so there
+    /// are no registration marks, but for a hoop that turns
+    /// ([`HoopPreset::marks_by_default`]).
     pub fn positions(design: &Design, hoop: &HoopPreset, margin_mm: f64) -> Option<HoopingLayout> {
         let ext = design.view_extents()?;
         let turned =
@@ -311,7 +328,7 @@ impl HoopingLayout {
             overlap_mm: 0.0,
             join_mm: DEFAULT_JOIN_MM,
             margin_mm,
-            marks: false,
+            marks: hoop.marks_by_default(),
         })
     }
 
@@ -666,7 +683,7 @@ impl Design {
         d.hoop = HoopPlacement {
             selection: HoopSelection::Preset { id: hoop.id.clone() },
             center: inv.apply(h.center),
-            angle_deg: h.angle_deg(),
+            angle_deg: h.angle_deg(hoop),
             auto_center: false,
         };
         d
@@ -967,6 +984,7 @@ mod tests {
             y_mm: 0.0,
             width_mm: 160.0,
             height_mm: 150.0,
+            half_turn: false,
         };
         HoopPreset {
             id: "two".into(),
@@ -1026,6 +1044,143 @@ mod tests {
         );
         assert_eq!(l2.splits.len(), 1);
         assert!((l2.splits[0][0].y - 5.0).abs() < 1e-9, "{:?}", l2.splits);
+    }
+
+    /// A hoop that turns (P33 Milestone 4, ADR 0331): 350 × 360 mm, two
+    /// fields of 190 × 360 mm that overlap by 30 mm in the middle.
+    fn turning() -> HoopPreset {
+        let first = crate::HoopPosition {
+            x_mm: -80.0,
+            y_mm: 0.0,
+            width_mm: 190.0,
+            height_mm: 360.0,
+            half_turn: false,
+        };
+        HoopPreset {
+            id: "turning".into(),
+            name: "Turning".into(),
+            width_mm: 350.0,
+            height_mm: 360.0,
+            positions: vec![first, first.turned()],
+            ..two_positions()
+        }
+    }
+
+    /// The place on the fabric (view coordinates) of a point `q` of the
+    /// machine file of position `k`, when the frame lies at `center`, turned
+    /// by `frame_deg`. It is made from the hoop only, not from the code of
+    /// the hoopings: with half a turn, right of the field in the machine is
+    /// left on the frame.
+    fn on_fabric(hoop: &HoopPreset, k: usize, frame_deg: f64, center: Point, q: Point) -> Point {
+        let p = &hoop.positions[k];
+        let f = if p.half_turn {
+            Point::new(p.x_mm - q.x, p.y_mm - q.y)
+        } else {
+            Point::new(p.x_mm + q.x, p.y_mm + q.y)
+        };
+        let (s, c) = frame_deg.to_radians().sin_cos();
+        center + Point::new(f.x * c - f.y * s, f.x * s + f.y * c)
+    }
+
+    #[test]
+    fn a_turning_hoop_puts_each_point_back_at_its_place() {
+        use crate::Rotation;
+        let hoop = turning();
+        for turned in [false, true] {
+            for rotation in [Rotation::Deg0, Rotation::Deg90, Rotation::Deg180, Rotation::Deg270] {
+                let mut d = Design::new("corner");
+                d.add_thread("Blue", Rgb(0, 0, 200));
+                d.rotation = rotation;
+                // Not symmetrical: a triangle and a small box in one corner.
+                d.add_object(
+                    ThreadId(0),
+                    ObjectKind::Fill {
+                        outer: Path::polygon(&[
+                            Point::new(-150.0, -150.0),
+                            Point::new(150.0, -120.0),
+                            Point::new(-100.0, 140.0),
+                        ]),
+                        holes: Vec::new(),
+                        params: FillParams::default(),
+                    },
+                );
+                fill(&mut d, BBox::from_center_size(Point::new(140.0, 120.0), 12.0, 8.0));
+                let center = Point::new(5.0, 3.0);
+                let hoopings = place_positions(&hoop, center, turned);
+                d.hooping = Some(HoopingLayout {
+                    hoop: hoop.id.clone(),
+                    splits: position_splits(&hoop, &hoopings, 5.0),
+                    hoopings,
+                    overlap_mm: 0.0,
+                    join_mm: 1.0,
+                    margin_mm: 5.0,
+                    marks: true,
+                });
+                let what = format!("{turned} {rotation:?}");
+                let rot = d.rotation_transform();
+                let source: Vec<Region> = d
+                    .objects()
+                    .iter()
+                    .flat_map(|o| transform_regions(&area_of(&o.kind).unwrap(), &rot))
+                    .collect();
+                let frame = if turned { TURN_DEG } else { 0.0 };
+                let (mut seen, mut marks) = (Vec::new(), Vec::new());
+                let outs = d.hoopings(&hoop);
+                assert_eq!(outs.len(), 2);
+                for (k, o) in outs.iter().enumerate() {
+                    let field = hoop.position_preset(k).unwrap();
+                    let out = o.design.output_transform();
+                    let lands = |q: Point| on_fabric(&hoop, k, frame, center, out.apply(q));
+                    marks.push(Vec::new());
+                    for obj in o.design.objects() {
+                        for q in obj.kind.paths().flat_map(|p| p.flatten(0.05)).flat_map(|l| l.points) {
+                            // In the field of the machine, and at its place
+                            // on the fabric.
+                            assert!(field.contains(out.apply(q), 4.9), "{what} {k}: {q:?}");
+                            assert!(lands(q).distance(rot.apply(q)) < 1e-9, "{what} {k}: {q:?}");
+                        }
+                        match area_of(&obj.kind) {
+                            Some(a) => {
+                                let there: Vec<Region> = a
+                                    .iter()
+                                    .map(|r| Region::new(r.outer.iter().map(|q| lands(*q)).collect(), Vec::new()))
+                                    .collect();
+                                seen = region::union(&seen, &there);
+                            }
+                            None => marks[k].push(lands(obj.control_bbox().unwrap().center())),
+                        }
+                    }
+                }
+                // Both files together are the design.
+                let missing = area(&region::difference(&source, &seen));
+                let more = area(&region::difference(&seen, &source));
+                assert!(missing < 0.5 && more < 0.5, "{what}: {missing} {more}");
+                // The marks of the two files lie on each other.
+                assert!(!marks[0].is_empty() && marks[0].len() == marks[1].len(), "{what}");
+                for p in &marks[0] {
+                    assert!(marks[1].iter().any(|q| q.distance(*p) < 1e-9), "{what}: {marks:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_turning_hoop_gets_marks_and_a_changed_hoop_its_angle() {
+        let mut d = Design::new("w");
+        d.add_thread("Blue", Rgb(0, 0, 200));
+        fill(&mut d, BBox::from_center_size(Point::ZERO, 320.0, 100.0));
+        let hoop = turning();
+        let l = HoopingLayout::auto(&d, &hoop, DEFAULT_OVERLAP_MM, DEFAULT_MARGIN_MM).unwrap();
+        assert!(l.marks);
+        for h in &l.hoopings {
+            assert!(hoop_center(&hoop, h).distance(Point::ZERO) < 1e-9);
+        }
+        let turn = l.hoopings[0].angle_deg(&hoop);
+        assert!((l.hoopings[1].angle_deg(&hoop) - turn - 180.0).abs() < 1e-9);
+        // The user takes the half turn out of the hoop: the layout follows.
+        let mut plain = hoop.clone();
+        plain.positions[1].half_turn = false;
+        assert_eq!(l.hoopings[1].angle_deg(&plain), turn);
     }
 
     #[test]

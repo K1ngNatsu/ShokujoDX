@@ -34,7 +34,7 @@ stitch).
 - **The window follows.** The limits are in a closed part of the window,
   with Standard Values. A change makes the objects again on a thread, one
   job at a time; the result of an old value does not show after a new one.
-  Make Objects waits for the result, so the user sees the result
+  Make Objects waits for the result, so the user sees it
   first. An object of the same stitches keeps its check mark.
 - **The settings keep the limits** at Make Objects. Open with "Recognize
   objects when a file opens" and View > Stitch Parts use them. The check

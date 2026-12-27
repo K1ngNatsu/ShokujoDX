@@ -28,7 +28,9 @@ cada una con su número y su color. En el modo de bastidores:
 - **Distribución automática** crea el menor número de colocaciones del
   bastidor que cubren el diseño, con líneas de división entre ellas. Un
   bastidor de varias posiciones recibe una colocación para cada una de sus
-  posiciones.
+  posiciones. En una posición con **Media vuelta**, el bastidor va en la
+  máquina girado media vuelta: el lienzo muestra 180° junto al número de la
+  colocación, y su archivo de máquina también está girado.
 - **Añadir colocación en bastidor** añade una colocación en el centro del
   lienzo. **Girar colocación** gira 90° la colocación seleccionada (el
   bastidor va sobre la tela en el otro sentido). **Eliminar** elimina la

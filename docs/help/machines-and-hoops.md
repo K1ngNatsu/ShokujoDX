@@ -150,7 +150,10 @@ that you have: Auto hoop and the hoop list use them first.
 (rectangle, rounded rectangle, oval or circle), the **Width** and
 **Height** of the field, and the **Corner Radius**. The size is the
 sewable field, not the frame. A multi-position hoop has **positions**: the
-center of each position from the hoop center. **Edit** and **Delete**
+center of each position from the hoop center. **Half turn** is for a hoop
+that goes on the machine turned by half a turn in that position. **Add
+turned position** makes the second side of such a hoop from the first
+one. **Edit** and **Delete**
 change your hoops.
 
 ## Hoop options

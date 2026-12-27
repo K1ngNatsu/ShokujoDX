@@ -930,6 +930,28 @@ fn scenes() -> Vec<Scene> {
         st.settings.recognize_limits.run_min_mm = 5.0;
         st.open_recognize_objects();
     }));
+    // A hoop that turns by half a turn (ADR 0331): the editor, the canvas
+    // and the preview.
+    let turning = |st: &mut AppState| {
+        let mut d = emb_cli::corpus::build("multi-hoop").unwrap_or_else(|| emb_model::Design::new("sample"));
+        d.hooping = None;
+        d.hoop.selection = emb_model::HoopSelection::Preset {
+            id: "husqvarna_majestic_turn".into(),
+        };
+        st.doc = emb_model::Document::new(d);
+        st.set_hooping_mode(true);
+        st.fit_requested = true;
+    };
+    v.push(Scene::new("hoop that turns, form", View::Windows, |st, _| {
+        let h = st.hoops.get("husqvarna_majestic_turn").cloned();
+        st.hoop_windows.my_hoops = true;
+        st.hoop_windows.form = h.map(|h| (h, None));
+    }));
+    v.push(Scene::new("hoop that turns", View::Screen, move |st, _| turning(st)));
+    v.push(Scene::new("hoop that turns, preview", View::Windows, move |st, _| {
+        turning(st);
+        st.hoopings_ui.preview = true;
+    }));
     // With the outlines of the design (ADR 0137).
     v.push(Scene::new("recognize objects with outlines", View::Windows, |st, _| {
         let svg = emb_render::svg::outlines(st.doc.design()).unwrap_or_default();

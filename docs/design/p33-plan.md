@@ -5,9 +5,9 @@ P25-P33 in the order of: Phase begin, Milestone (go one by one), Phase
 complete, Phase Audit, next phase"). The phase is in
 `docs/design/parity-plan.md`.
 
-State: the first part (Milestones 3, 4 and 5) starts at the same time as
-P25 and P28, because it needs nothing from P26. Milestones 1, 2 and 6 come
-after P26.
+State: Milestones 3 and 4 are done (2026-12-26). The first part
+(Milestones 3, 4 and 5) goes at the same time as P25 and P28, because it
+needs nothing from P26. Milestones 1, 2 and 6 come after P26.
 
 ## Goal
 
@@ -70,8 +70,8 @@ Marked as a test until a borer sews it.
   the machine file of the position is turned 180°.
 - The angle of a hooping comes from the hoop (`Hooping::angle_deg(hoop)`),
   so a layout and a changed hoop always agree.
-- The hoop editor: **Half turn** for each position, and **Add Turned
-  Position**, which puts the last position on the other side of the middle
+- The hoop editor: **Half turn** for each position, and **Add turned
+  position**, which puts the last position on the other side of the middle
   of the frame.
 - The canvas, Preview Hoopings, the hooping sheet and the worksheet of
   each position say that the hoop is turned. The sheet has the step "Take

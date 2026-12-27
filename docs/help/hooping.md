@@ -25,7 +25,9 @@ its number and color. In hooping mode:
 
 - **Auto Layout** makes the fewest hoopings of the hoop that cover the
   design, with split lines between them. A multi-position hoop gets a
-  hooping for each of its positions.
+  hooping for each of its positions. In a position with **Half turn**, the
+  hoop goes on the machine turned by half a turn: the canvas shows 180° at
+  the number of the hooping, and its machine file is turned too.
 - **Add Hooping** adds a hooping at the middle of the canvas. **Turn Hooping** turns the selected hooping 90° (the hoop goes on the fabric
   the other way). **Delete** deletes the selected hooping or split line.
 - **Split Line** draws a split line: click its points, then **Enter** or

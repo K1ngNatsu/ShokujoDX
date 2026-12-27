@@ -17,7 +17,9 @@
 #                         x_mm, y_mm: the center of that field from the hoop
 #                         center (Y down); width_mm, height_mm: its size. The
 #                         width and height of the hoop are then the field of
-#                         all positions together.
+#                         all positions together. half_turn = true: the hoop
+#                         is on the machine turned by half a turn in this
+#                         position (x_mm and y_mm do not turn with it).
 #
 # Example of an oval hoop:
 #   [[hoop]]
@@ -418,3 +420,126 @@ brand = "Tajima"
 width_mm = 450
 height_mm = 360
 shape = "rectangle"
+
+# Hoops with several positions (P33, ADR 0331). The program writes a machine
+# file for each position (Hoop > Auto Layout). UNVERIFIED for all of them: no
+# owner test was made; the center of each field comes from the sizes and
+# from symmetry, not from a drawing of the maker.
+
+# The hoop turns by half a turn between its two sides. Sizes: 360 x 350 mm
+# (singer.com, DESIGNER Majestic Embroidery Hoop); a turnable hoop with "an
+# overlap area of 30mm in the middle" (support page of the maker, 360x350 Hoop).
+# Each field is then (350 + 30) / 2 = 190 mm wide. UNVERIFIED: that the
+# fields are side by side from left to right.
+[[hoop]]
+id = "husqvarna_majestic_turn"
+name = "DESIGNER Majestic Hoop 360 x 350, two sides"
+brand = "Husqvarna Viking"
+width_mm = 350
+height_mm = 360
+shape = "rectangle"
+[[hoop.position]]
+x_mm = -80
+y_mm = 0
+width_mm = 190
+height_mm = 360
+[[hoop.position]]
+x_mm = 80
+y_mm = 0
+width_mm = 190
+height_mm = 360
+half_turn = true
+
+# 360 x 350 mm (singer.com, creative Grand Dream Hoop), a turnable hoop.
+# UNVERIFIED: the overlap; it is the one of the hoop above, which has the
+# same size.
+[[hoop]]
+id = "pfaff_grand_dream_turn"
+name = "creative Grand Dream Hoop 360 x 350, two sides"
+brand = "Pfaff"
+width_mm = 350
+height_mm = 360
+shape = "rectangle"
+[[hoop.position]]
+x_mm = -80
+y_mm = 0
+width_mm = 190
+height_mm = 360
+[[hoop.position]]
+x_mm = 80
+y_mm = 0
+width_mm = 190
+height_mm = 360
+half_turn = true
+
+# The Giga Hoop: a field of 9.1 x 7.9 in (230 x 200 mm); each design is in
+# the size of Hoop B, 140 x 200 mm, and the hoop turns by half a turn
+# (janome.com, the support pages of the maker and the forum).
+[[hoop]]
+id = "janome_giga_turn"
+name = "Giga Hoop 230 x 200, two sides"
+brand = "Janome"
+width_mm = 230
+height_mm = 200
+shape = "rectangle"
+[[hoop.position]]
+x_mm = -45
+y_mm = 0
+width_mm = 140
+height_mm = 200
+[[hoop.position]]
+x_mm = 45
+y_mm = 0
+width_mm = 140
+height_mm = 200
+half_turn = true
+
+# The multi-position hoops of Brother: 130 x 300 mm and 100 x 172 mm, "at
+# three installation positions" a, b and c, with fields of 130 x 180 mm and
+# 100 x 100 mm (support.brother.com, support page of the maker, Specifying the Design
+# Page Settings and Tutorial 10-2). The hoop moves; it does not turn.
+[[hoop]]
+id = "brother_multi_130x300"
+name = "Multi-position hoop 130 x 300"
+brand = "Brother"
+width_mm = 130
+height_mm = 300
+shape = "rectangle"
+[[hoop.position]]
+x_mm = 0
+y_mm = -60
+width_mm = 130
+height_mm = 180
+[[hoop.position]]
+x_mm = 0
+y_mm = 0
+width_mm = 130
+height_mm = 180
+[[hoop.position]]
+x_mm = 0
+y_mm = 60
+width_mm = 130
+height_mm = 180
+
+[[hoop]]
+id = "brother_multi_100x172"
+name = "Multi-position hoop 100 x 172"
+brand = "Brother"
+width_mm = 100
+height_mm = 172
+shape = "rectangle"
+[[hoop.position]]
+x_mm = 0
+y_mm = -36
+width_mm = 100
+height_mm = 100
+[[hoop.position]]
+x_mm = 0
+y_mm = 0
+width_mm = 100
+height_mm = 100
+[[hoop.position]]
+x_mm = 0
+y_mm = 36
+width_mm = 100
+height_mm = 100
