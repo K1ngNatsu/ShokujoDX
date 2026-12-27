@@ -8,9 +8,7 @@
 use crate::workspace::Length;
 use eframe::egui;
 use emb_geom::region::Join;
-use emb_model::{
-    Arrangement, BorderPlace, MergeKey, OffsetMake, OffsetSpec, ThreadId, TraceOrder, TraceSpec, TraceStitch,
-};
+use emb_model::{BorderPlace, MergeKey, OffsetMake, OffsetSpec, ThreadId, TraceOrder, TraceSpec, TraceStitch};
 
 use crate::app::AppState;
 use crate::i18n::tr;
@@ -23,14 +21,8 @@ pub struct ArtworkWindows {
     pub border_mm: f64,
     /// Where a border sits on its outline, kept as `border_mm`.
     pub border_place: BorderPlace,
-    pub arrangements: bool,
-    pub mirror_gap_mm: f64,
-    pub rows: u32,
-    pub columns: u32,
-    pub gap_x_mm: f64,
-    pub gap_y_mm: f64,
-    pub wreath_count: u32,
-    pub radius_mm: f64,
+    /// The Arrangements window (`arrangements.rs`).
+    pub arrange: crate::arrangements::ArrangeWindow,
     /// The space between the objects and a plain border.
     pub border_gap_mm: f64,
     pub border_corners: Join,
@@ -50,14 +42,7 @@ impl Default for ArtworkWindows {
             spec: OffsetSpec::default(),
             border_mm: 3.0,
             border_place: BorderPlace::Outside,
-            arrangements: false,
-            mirror_gap_mm: 2.0,
-            rows: 2,
-            columns: 3,
-            gap_x_mm: 5.0,
-            gap_y_mm: 5.0,
-            wreath_count: 6,
-            radius_mm: 30.0,
+            arrange: Default::default(),
             border_gap_mm: 1.0,
             border_corners: Join::Round,
             trace_border_mm: 3.0,
@@ -104,7 +89,7 @@ fn place_ui(ui: &mut egui::Ui, place: &mut BorderPlace, help: &str) {
 /// Shows the Offsets and Arrangements windows when they are open.
 pub fn windows(ctx: &egui::Context, st: &mut AppState) {
     offsets_window(ctx, st);
-    arrangements_window(ctx, st);
+    crate::arrangements::window(ctx, st);
 }
 
 /// What the Border trace window does for the selection.
@@ -340,104 +325,6 @@ fn offsets_window(ctx: &egui::Context, st: &mut AppState) {
     }
 }
 
-fn arrangements_window(ctx: &egui::Context, st: &mut AppState) {
-    let mut open = st.artwork.arrangements;
-    let mut run: Option<Arrangement> = None;
-    let has = !st.selection.is_empty();
-    crate::dock::docked(
-        crate::kit::Window::new(tr("Arrangements")).id(egui::Id::new("Arrangements")),
-        ctx,
-        egui::Id::new("Arrangements"),
-        st.canvas_rect,
-    )
-    .open(&mut open)
-    .resizable(false)
-    .show(ctx, |ui| {
-        let w = &mut st.artwork;
-        ui.strong(tr("Mirror-merge"));
-        number(
-            ui,
-            tr("Gap"),
-            tr("The space between the selection and its mirror copy."),
-            &mut w.mirror_gap_mm,
-            0.0..=100.0,
-        );
-        ui.horizontal(|ui| {
-            for (h, v, name) in [
-                (true, false, tr("Right")),
-                (false, true, tr("Below")),
-                (true, true, tr("Both")),
-            ] {
-                if ui.add_enabled(has, egui::Button::new(name)).clicked() {
-                    run = Some(Arrangement::MirrorMerge {
-                        horizontal: h,
-                        vertical: v,
-                        gap_mm: w.mirror_gap_mm,
-                    });
-                }
-            }
-        });
-        ui.separator();
-        ui.strong(tr("Array"));
-        count(ui, tr("Rows"), &mut w.rows, 1..=50);
-        count(ui, tr("Columns"), &mut w.columns, 1..=50);
-        number(
-            ui,
-            tr("Gap across"),
-            tr("The space between two columns."),
-            &mut w.gap_x_mm,
-            -100.0..=100.0,
-        );
-        number(
-            ui,
-            tr("Gap down"),
-            tr("The space between two rows."),
-            &mut w.gap_y_mm,
-            -100.0..=100.0,
-        );
-        if ui.add_enabled(has, egui::Button::new(tr("Make array"))).clicked() {
-            run = Some(Arrangement::Array {
-                rows: w.rows,
-                columns: w.columns,
-                gap_x_mm: w.gap_x_mm,
-                gap_y_mm: w.gap_y_mm,
-            });
-        }
-        ui.separator();
-        ui.strong(tr("Wreath and kaleidoscope"));
-        count(ui, tr("Copies"), &mut w.wreath_count, 2..=72);
-        number(
-            ui,
-            tr("Radius"),
-            tr("The distance from the middle of the selection to the center, which is below it."),
-            &mut w.radius_mm,
-            0.0..=200.0,
-        );
-        ui.horizontal(|ui| {
-            if ui.add_enabled(has, egui::Button::new(tr("Make wreath"))).clicked() {
-                run = Some(Arrangement::Wreath {
-                    count: w.wreath_count,
-                    radius_mm: w.radius_mm,
-                });
-            }
-            if ui
-                .add_enabled(has, egui::Button::new(tr("Make kaleidoscope")))
-                .on_hover_text(tr("A wreath with a mirror copy in each part."))
-                .clicked()
-            {
-                run = Some(Arrangement::Kaleidoscope {
-                    count: w.wreath_count,
-                    radius_mm: w.radius_mm,
-                });
-            }
-        });
-    });
-    st.artwork.arrangements = open;
-    if let Some(a) = run {
-        st.arrange_selection(&a);
-    }
-}
-
 impl AppState {
     /// Adds the offset outlines of the Offsets window round the selection.
     /// One undo step.
@@ -481,20 +368,6 @@ impl AppState {
         let n = new.len();
         self.selection.set_all(new);
         n
-    }
-
-    /// Adds the copies of an arrangement of the selection. One undo step.
-    pub fn arrange_selection(&mut self, a: &Arrangement) {
-        let ids = self.sel();
-        if ids.is_empty() {
-            self.message = tr("Select objects first.").into();
-            return;
-        }
-        let new = self.doc.edit(tr("Arrange copies"), |d| d.arrange(&ids, a));
-        let mut all = ids;
-        all.extend(&new);
-        self.message = crate::i18n::fill("{} copies added.", &[&(new.len())]);
-        self.selection.set_all(all);
     }
 
     /// Cuts the selection out of the objects under it. One undo step.
@@ -696,10 +569,14 @@ mod tests {
         h.st.undo();
 
         h.st.selection.set(ids[0]);
-        h.st.arrange_selection(&Arrangement::Wreath {
-            count: 4,
-            radius_mm: 30.0,
-        });
+        h.st.arrange_selection(
+            &emb_model::Arrangement::Wreath {
+                count: 4,
+                radius_mm: 30.0,
+                ways: Default::default(),
+            },
+            false,
+        );
         assert_eq!(h.st.doc.design().objects().len(), 5);
         assert_eq!(h.st.selection.len(), 4, "the selection and its copies");
         h.st.undo();

@@ -2,7 +2,7 @@
 id: arranging
 title: Anordnen und die Stickreihenfolge
 group: design
-keywords: anordnen, drehen, wenden, spiegeln, umdrehen, neigen, schräg, bezugspunkte, zentrieren, ausrichten, gleichmäßig verteilen, verteilen, gleiche größe, kopien, anordnung, spiegeln und verbinden, raster, kranz, kaleidoskop, spiegeln, gruppieren, gruppierung aufheben, sperren, entsperren, stickreihenfolge, reihenfolge, farbwechsel, kürzeste reihenfolge, kappenreihenfolge, nächste verbindung, klickreihenfolge, schneller sticken, ähnliche garne, kleine details, fadenschnittabstand, lücken, beim Zeichnen verbinden
+keywords: anordnen, drehen, wenden, spiegeln, umdrehen, neigen, schräg, bezugspunkte, zentrieren, ausrichten, gleichmäßig verteilen, verteilen, gleiche größe, kopien, anordnung, noch einmal kopieren, beim ziehen kopieren, bezugslinie, spiegeln und verbinden, raster, reihen, oval, kranz, kaleidoskop, spiegeln, gruppieren, gruppierung aufheben, sperren, entsperren, stickreihenfolge, reihenfolge, farbwechsel, kürzeste reihenfolge, kappenreihenfolge, nächste verbindung, klickreihenfolge, schneller sticken, ähnliche garne, kleine details, fadenschnittabstand, lücken, beim Zeichnen verbinden
 ---
 # Anordnen und die Stickreihenfolge
 
@@ -21,6 +21,10 @@ Reihenfolge fest, in der sie gestickt werden.
 - **Bezugspunkte**: Klicken Sie zwei Punkte auf der Auswahl, dann die
   Stellen, wohin sie kommen. Die Auswahl wird verschoben, gedreht und
   skaliert, damit sie passt.
+- **Bezugslinie**: Klicken Sie die zwei Enden einer Linie auf der Auswahl,
+  dann geben Sie die Länge und den Winkel ein, die die Linie haben muss. Das
+  erste Ende bleibt. Ist **Die Objekte auf die Länge skalieren** aus, werden
+  die Objekte nur gedreht.
 - **Drehen** dreht die Auswahl um den Winkel im Feld daneben (im
   Uhrzeigersinn). **Neigen** neigt sie um die X- und Y-Winkel.
 
@@ -40,14 +44,29 @@ das, nach dem sich die anderen richten.
 
 ## Kopien
 
-- **Anordnungen** öffnet ein Fenster, das Kopien der Auswahl erstellt:
-  - **Spiegeln und verbinden**: eine gespiegelte Kopie rechts, unten oder
-    beides, mit einem Abstand.
-  - **Raster**: Zeilen und Spalten von Kopien, mit einem Abstand quer und
-    nach unten.
-  - **Kranz und Kaleidoskop**: Kopien um eine Mitte unter der Auswahl, mit
-    einem Radius. Ein Kaleidoskop hat in jedem Teil eine gespiegelte
-    Kopie.
+- **Mit Ziehen kopieren**: Halten Sie **Strg** oder **Alt**, während Sie
+  Objekte oder ihren Drehgriff ziehen. Die Objekte bleiben, und eine Kopie
+  geht mit dem Zeiger. Auf einem Touchscreen schalten Sie **Anordnen > Beim
+  Ziehen kopieren** ein.
+- **Noch einmal kopieren** ([Strg+Umschalt+D](key:CopyAgain)) erstellt die
+  letzte Kopie noch einmal, mit demselben Abstand und derselben Drehung. Für
+  eine Reihe von zehn Kopien ziehen Sie eine Kopie und drücken die Tasten
+  neunmal.
+- **Anordnungen** öffnet ein Fenster, das Kopien der Auswahl erstellt. Die
+  Arbeitsfläche zeigt die Kopien, während Sie die Werte ändern, und **Kopien
+  erstellen** erstellt sie.
+  - **Spiegeln**: eine gespiegelte Kopie rechts, unten oder beides, mit einem
+    Abstand.
+  - **Reihen und Spalten**: Reihen und Spalten von Kopien. Der Abstand zählt zwischen den
+    Kanten oder von Mitte zu Mitte. Jede zweite Reihe kann weiter rechts
+    beginnen (**Hälfte** ergibt Ziegel) und gespiegelt sein.
+  - **Kranz**: Kopien um eine Mitte unter der Auswahl, mit einem Radius. Mit
+    **Oval** ist der Radius quer ein anderer. **Kopien bleiben aufrecht**
+    dreht die Kopien nicht.
+  - **Kaleidoskop**: ein Kranz mit einer gespiegelten Kopie in jedem Teil.
+  - **Kopien, die sich berühren, verbinden**: Füllungen, die sich überlappen,
+    werden eine Füllung, und Linien und Säulen, deren Enden sich treffen,
+    werden eine.
 - **Rechts spiegeln**, **Unten spiegeln** und **Beidseitig spiegeln**
   fügen sofort gespiegelte Kopien hinzu.
 - **Spiegeln**: Klicken Sie zwei Punkte einer Linie; eine gespiegelte

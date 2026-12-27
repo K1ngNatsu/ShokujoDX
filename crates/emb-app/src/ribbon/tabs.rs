@@ -575,7 +575,7 @@ pub(super) const ARRANGE: &[Panel] = &[
         items: &[
             Small(&[Cmd::RotateCcw, Cmd::RotateCw, Cmd::Rotate180]),
             Small(&[Cmd::MirrorH, Cmd::MirrorV, Cmd::CenterInHoop]),
-            Small(&[t(Tool::MirrorLine), t(Tool::RefPoints)]),
+            Small(&[t(Tool::MirrorLine), t(Tool::RefPoints), t(Tool::RefLine)]),
             Custom(rotate_skew, &[]),
         ],
     },
@@ -617,7 +617,7 @@ pub(super) const ARRANGE: &[Panel] = &[
                 Cmd::MirrorMerge(false, true),
                 Cmd::MirrorMerge(true, true),
             ]),
-            Small(&[Cmd::Reflect]),
+            Small(&[Cmd::Reflect, Cmd::CopyAgain, f(Flag::CopyDrag)]),
         ],
     },
     Panel {

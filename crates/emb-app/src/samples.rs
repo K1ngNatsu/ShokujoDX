@@ -195,6 +195,7 @@ pub fn add_border_spec() -> OffsetSpec {
             width_mm: 3.0,
             place: BorderPlace::Outside,
         },
+        ..OffsetSpec::default()
     }
 }
 

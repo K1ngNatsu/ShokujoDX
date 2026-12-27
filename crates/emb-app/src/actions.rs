@@ -1047,9 +1047,8 @@ impl AppState {
         if self.mods.command || self.reflect_copy {
             let ids = self.sel();
             let new = self.doc.edit(tr("Mirror copy"), |d| {
-                let new = d.duplicate_objects(&ids, Point::ZERO);
-                d.transform_objects(&new, &t);
-                new
+                let ids = d.with_inserted(&ids);
+                d.copies_of(&ids, &[t]).pop().unwrap_or_default()
             });
             self.selection.set_all(new);
         } else {

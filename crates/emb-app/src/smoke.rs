@@ -94,7 +94,7 @@ fn open_windows(st: &mut AppState) {
     st.decor.buttonholes = true;
     st.decor.borders = true;
     st.artwork.offsets = true;
-    st.artwork.arrangements = true;
+    st.artwork.arrange.open = true;
     st.open_wizard();
 }
 

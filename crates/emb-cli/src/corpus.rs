@@ -2495,7 +2495,7 @@ fn arrangements() -> Design {
         count: 2,
         spacing_mm: 2.5,
         corners: Join::Round,
-        make: OffsetMake::Line,
+        ..OffsetSpec::default()
     };
     d.add_offsets(&[a], &lines).expect("offsets");
     square(&mut d, navy, -70.0, -85.0, 16.0);
@@ -2546,6 +2546,7 @@ fn arrangements() -> Design {
             columns: 4,
             gap_x_mm: 3.0,
             gap_y_mm: 3.0,
+            ways: Default::default(),
         },
     );
     triangle(&mut d, gold, p(60.0, -25.0), 7.0);
@@ -2555,6 +2556,7 @@ fn arrangements() -> Design {
         &Arrangement::Wreath {
             count: 6,
             radius_mm: 20.0,
+            ways: Default::default(),
         },
     );
     triangle(&mut d, navy, p(-60.0, 30.0), 6.0);

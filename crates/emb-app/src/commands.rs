@@ -145,7 +145,13 @@ impl AppState {
             .unwrap_or(Transform::IDENTITY);
         let o = self.settings.editing.duplicate_offset_mm;
         let off = inv.apply_vector(Point::new(o, o));
-        let new = self.doc.edit(tr("Duplicate"), |d| d.duplicate_objects(&ids, off));
+        let t = Transform::translate(off.x, off.y);
+        let new = self.doc.edit(tr("Duplicate"), |d| {
+            // An object that sews inside another one goes with it.
+            let ids = d.with_inserted(&ids);
+            d.copies_of(&ids, &[t]).pop().unwrap_or_default()
+        });
+        self.last_copy = Some(crate::copying::LastCopy { t, ids: new.clone() });
         self.selection.set_all(new);
         self.message = tr("Duplicate").into();
     }

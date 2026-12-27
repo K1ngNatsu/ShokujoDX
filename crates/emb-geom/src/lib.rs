@@ -11,6 +11,7 @@ pub mod gaps;
 pub mod linework;
 pub mod math;
 pub mod nodes;
+pub mod parallel;
 pub mod path;
 pub mod point;
 pub mod recognize;

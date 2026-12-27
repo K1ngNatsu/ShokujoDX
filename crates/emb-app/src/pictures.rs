@@ -820,6 +820,28 @@ fn scenes() -> Vec<Scene> {
         }));
     }
     v.push(Scene::new("ribbon Sketch", View::Screen, |st, _| st.start_sketch()));
+    // The copies of P30 Milestones 3 and 4.
+    v.push(Scene::new("arrangements rows", View::Screen, |st, _| {
+        st.select_all();
+        let w = &mut st.artwork.arrange;
+        w.open = true;
+        w.ways.shift_mm = 20.0;
+        w.ways.mirror_v = true;
+    }));
+    v.push(Scene::new("arrangements oval", View::Screen, |st, _| {
+        st.select_all();
+        let w = &mut st.artwork.arrange;
+        w.open = true;
+        w.kind = crate::arrangements::ArrangeKind::Wreath;
+        w.oval = true;
+    }));
+    v.push(Scene::new("reference line", View::Screen, |st, _| {
+        st.select_all();
+        st.open_ref_line(emb_geom::Point::new(-20.0, 0.0), emb_geom::Point::new(20.0, 10.0));
+        if let Some(r) = &mut st.ref_line {
+            r.angle_deg = 45.0;
+        }
+    }));
     // The Sketch Keys window shows only in sketch mode (ADR 0232).
     v.push(Scene::new("sketch keys", View::Windows, |st, _| {
         st.start_sketch();

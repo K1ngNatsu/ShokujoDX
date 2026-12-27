@@ -62,7 +62,8 @@ impl AppState {
     pub fn can(&self, cmd: Cmd, s: &SelInfo) -> bool {
         let d = self.doc.design();
         match cmd {
-            Cmd::Tool(Tool::Knife | Tool::MirrorLine | Tool::RefPoints) => s.n > 0,
+            Cmd::Tool(Tool::Knife | Tool::MirrorLine | Tool::RefPoints | Tool::RefLine) => s.n > 0,
+            Cmd::CopyAgain => self.can_copy_again(),
             Cmd::Tool(Tool::CropRect | Tool::CropEllipse | Tool::CropPolygon | Tool::ClickStitch) => {
                 d.backdrop.as_ref().is_some_and(|b| b.visible)
             }
@@ -320,6 +321,7 @@ impl AppState {
             Cmd::UnlockAll => tr("No object is locked."),
             Cmd::ShowAll => tr("All objects show now."),
             Cmd::RemoveGuides => tr("There are no guides."),
+            Cmd::CopyAgain if s.n > 0 => tr("Make a copy first: Ctrl+drag the objects, or Duplicate."),
             Cmd::ResetRulerZero => tr("The rulers count from the hoop center."),
             Cmd::DeleteColorway => tr("Add a second colorway first."),
             Cmd::CycleColors => tr("The design needs two or more colors."),
@@ -387,6 +389,7 @@ impl AppState {
             Flag::SnapY => s.canvas.snap_axes == SnapAxes::Y,
             Flag::Crosshair => s.canvas.crosshair,
             Flag::EdgeScroll => s.canvas.edge_scroll,
+            Flag::CopyDrag => self.copy_with_drag,
             Flag::ThreadLook => self.show_thread_look,
             Flag::Player => self.player.shown,
             Flag::Overview => self.show_overview,
@@ -437,6 +440,7 @@ impl AppState {
             }
             Flag::Crosshair => s.canvas.crosshair = !s.canvas.crosshair,
             Flag::EdgeScroll => s.canvas.edge_scroll = !s.canvas.edge_scroll,
+            Flag::CopyDrag => self.copy_with_drag = !self.copy_with_drag,
             Flag::ThreadLook => {
                 self.show_thread_look = !self.show_thread_look;
                 self.show_plan |= self.show_thread_look;
@@ -548,12 +552,16 @@ impl AppState {
             Cmd::Quilting => self.quilting.open = true,
             Cmd::Cutwork => self.cutwork.open = true,
             Cmd::RemoveOverlaps => self.remove_overlaps(),
-            Cmd::Arrangements => self.artwork.arrangements = true,
-            Cmd::MirrorMerge(h, v) => self.arrange_selection(&emb_model::Arrangement::MirrorMerge {
-                horizontal: h,
-                vertical: v,
-                gap_mm: self.artwork.mirror_gap_mm,
-            }),
+            Cmd::CopyAgain => self.copy_again(),
+            Cmd::Arrangements => self.artwork.arrange.open = true,
+            Cmd::MirrorMerge(h, v) => self.arrange_selection(
+                &emb_model::Arrangement::MirrorMerge {
+                    horizontal: h,
+                    vertical: v,
+                    gap_mm: self.artwork.arrange.mirror_gap_mm,
+                },
+                false,
+            ),
             Cmd::Reflect => self.start_reflect(),
             Cmd::PictureTools => {
                 self.selection.clear();

@@ -4,6 +4,9 @@
 # language. Use lower case.
 
 [en]
+"CopyAgain" = "repeat duplicate row step last copy"
+"Toggle(CopyDrag)" = "duplicate clone drag"
+"Tool(RefLine)" = "straighten level length angle measure scale by line"
 "Toggle(Crosshair)" = "cross lines cursor pointer align"
 "Toggle(SnapX)" = "horizontal snap one direction magnet"
 "Toggle(SnapY)" = "vertical snap one direction magnet"
@@ -158,6 +161,9 @@
 "HelpContents" = "manual guide how to"
 
 [de]
+"CopyAgain" = "wiederholen duplizieren reihe letzte kopie"
+"Toggle(CopyDrag)" = "ziehen duplizieren kopie"
+"Tool(RefLine)" = "linie winkel länge begradigen ausrichten"
 "Toggle(Crosshair)" = "kreuz linien zeiger cursor ausrichten"
 "Toggle(SnapX)" = "waagerecht fangen richtung"
 "Toggle(SnapY)" = "senkrecht fangen richtung"
@@ -217,6 +223,9 @@
 "MyMachines" = "stickmaschine hinzufügen"
 
 [es]
+"CopyAgain" = "repetir duplicar fila última copia"
+"Toggle(CopyDrag)" = "arrastrar duplicar"
+"Tool(RefLine)" = "línea ángulo longitud enderezar nivelar"
 "Toggle(Crosshair)" = "cruz líneas cursor puntero alinear"
 "Toggle(SnapX)" = "horizontal imán dirección"
 "Toggle(SnapY)" = "vertical imán dirección"
@@ -276,6 +285,9 @@
 "MyMachines" = "bordadora añadir"
 
 [ja]
+"CopyAgain" = "繰り返し 複製 列"
+"Toggle(CopyDrag)" = "複製 ドラッグ"
+"Tool(RefLine)" = "線 角度 長さ まっすぐ"
 "Toggle(Crosshair)" = "十字 カーソル そろえる"
 "Toggle(SnapX)" = "水平 横 吸着"
 "Toggle(SnapY)" = "垂直 縦 吸着"

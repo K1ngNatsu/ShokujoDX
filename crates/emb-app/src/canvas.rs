@@ -600,6 +600,8 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         let pts: Vec<Pos2> = dir.points.iter().map(|p| map.to_screen(*p)).collect();
         painter.extend(Shape::dashed_line(&pts, Stroke::new(1.5, accent), 6.0, 4.0));
     }
+    crate::ghost::draw(&painter, &map, st, accent);
+    crate::copying::draw_ref_line(&painter, &map, st, accent);
     crate::guides::draw(&painter, rect, st);
     crate::workspace::draw_rulers(&painter, rect, st, visuals.dark_mode);
     crate::guides::draw_ruler_markers(&painter, rect, st);

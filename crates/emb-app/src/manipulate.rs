@@ -455,7 +455,13 @@ pub fn update_drag(st: &mut AppState, map: &ViewMap, pos: Pos2, mods: Modifiers)
                     d.x = 0.0;
                 }
             }
-            apply(st, "Move", key, originals, &Transform::translate(d.x, d.y));
+            let t = Transform::translate(d.x, d.y);
+            if st.drag_copies(mods) {
+                st.drag_copy(key, originals, &t);
+            } else {
+                st.end_drag_copy(key);
+                apply(st, "Move", key, originals, &t);
+            }
         }
         DragOp::Scale {
             originals,
@@ -482,7 +488,13 @@ pub fn update_drag(st: &mut AppState, map: &ViewMap, pos: Pos2, mods: Modifiers)
                 a = (a / ROTATE_SNAP_DEG).round() * ROTATE_SNAP_DEG;
             }
             *angle = a;
-            apply(st, "Rotate", key, originals, &rotate_about(*center, a));
+            let t = rotate_about(*center, a);
+            if st.drag_copies(mods) {
+                st.drag_copy(key, originals, &t);
+            } else {
+                st.end_drag_copy(key);
+                apply(st, "Rotate", key, originals, &t);
+            }
         }
         DragOp::Marquee { current, .. } => *current = pos,
         DragOp::ReshapeNode { .. }
@@ -543,15 +555,18 @@ pub fn cancel_drag(st: &mut AppState) {
         st.doc.cancel_merge(key);
     }
     st.drag_step = None;
+    st.dragged_copy = None;
 }
 
 /// Ends the drag.
 pub fn end_drag(st: &mut AppState, map: &ViewMap) {
     let Some(op) = st.drag.take() else { return };
     match op {
-        DragOp::Move { .. }
-        | DragOp::Scale { .. }
-        | DragOp::Rotate { .. }
+        DragOp::Move { .. } | DragOp::Rotate { .. } => {
+            st.doc.end_merge();
+            st.drag_ended();
+        }
+        DragOp::Scale { .. }
         | DragOp::Backdrop { .. }
         | DragOp::ReshapeNode { .. }
         | DragOp::ReshapeNodes { .. }

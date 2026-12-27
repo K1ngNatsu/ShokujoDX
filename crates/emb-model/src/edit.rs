@@ -362,7 +362,11 @@ impl Design {
 
     /// Puts `copies` at the end of the sew order with the ids from `first`
     /// (`next_object_id`, which reads all objects: one time for all).
-    fn push_copies(&mut self, first: ObjectId, copies: impl IntoIterator<Item = DesignObject>) -> Vec<ObjectId> {
+    pub(crate) fn push_copies(
+        &mut self,
+        first: ObjectId,
+        copies: impl IntoIterator<Item = DesignObject>,
+    ) -> Vec<ObjectId> {
         let mut ids = Vec::new();
         let copies: Vec<DesignObject> = copies.into_iter().collect();
         // The copy of an object with an object in it has the copy of that
@@ -383,19 +387,10 @@ impl Design {
     }
 
     /// Copies the objects (in sew order) to the end of the sew order, moved
-    /// by `offset`. Returns the new ids.
+    /// by `offset`. Returns the new ids. See [`Design::copies_of`].
     pub fn duplicate_objects(&mut self, ids: &[ObjectId], offset: Point) -> Vec<ObjectId> {
         let t = Transform::translate(offset.x, offset.y);
-        let ids: HashSet<ObjectId> = ids.iter().copied().collect();
-        let copies: Vec<DesignObject> = self
-            .objects
-            .iter()
-            .filter(|o| ids.contains(&o.id))
-            .map(|o| o.transformed(&t))
-            .collect();
-        let ids = self.push_copies(self.next_object_id(), copies);
-        self.regroup(&ids);
-        ids
+        self.copies_of(ids, &[t]).pop().unwrap_or_default()
     }
 
     /// A group number that no object has, and no record of a group (a

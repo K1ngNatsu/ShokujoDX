@@ -404,6 +404,8 @@ pub(crate) mod tests {
         out.extend(crate::color_fills::SETTS.iter().map(|(name, _, _)| *name));
         out.extend(emb_model::lace::TEMPLATES.iter().map(|(name, _)| *name));
         out.extend(emb_model::ShapeOp::ALL.iter().map(|p| p.name()));
+        out.extend(emb_model::shape_library::LibShape::ALL.iter().map(|s| s.name()));
+        out.extend(emb_model::shape_library::ShapeGroup::ALL.iter().map(|g| g.name()));
         out.extend(crate::manipulate::ScaleFrom::ALL.iter().map(|(_, name)| *name));
         out.extend(emb_model::ConvertTo::ALL.iter().map(|p| p.name()));
         out.extend(emb_model::TextDirection::ALL.iter().map(|d| d.name()));

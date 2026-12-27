@@ -691,6 +691,21 @@ impl Design {
         }
     }
 
+    /// Adds the records of copied objects (`copies`): their objects are made
+    /// already, so nothing is made again.
+    pub(crate) fn add_copied_links(&mut self, traces: Vec<crate::BorderTrace>, links: Vec<ShapeLink>) {
+        let records: Vec<Record> = (traces.iter().map(|t| Record::Trace(t.id)))
+            .chain(links.iter().map(|l| Record::Shape(l.id)))
+            .collect();
+        self.border_traces.extend(traces);
+        self.shape_links.extend(links);
+        for r in records {
+            if let Some(key) = self.record_key(r) {
+                self.links_seen.insert(r, key);
+            }
+        }
+    }
+
     /// The order of the cuts of `link` and its objects that cut: for each
     /// cut that has pieces, its original, and if each object that cut
     /// sews after it. An object cuts only the objects that sew before it,

@@ -64,6 +64,7 @@ Convert(Satin)
 ConvertToApplique
 ConvertToCross
 Copy
+CopyAgain
 CopyProperties
 CornerRadius
 CrossChart
@@ -265,6 +266,7 @@ ToVector
 Toggle(AppliqueFabric)
 Toggle(Artwork)
 Toggle(BeforeAfter)
+Toggle(CopyDrag)
 Toggle(Crosshair)
 Toggle(DarkMode)
 Toggle(Density)
@@ -331,6 +333,7 @@ Tool(Measure)
 Tool(MirrorLine)
 Tool(PolySelect)
 Tool(Rectangle)
+Tool(RefLine)
 Tool(RefPoints)
 Tool(Reshape)
 Tool(Ring)

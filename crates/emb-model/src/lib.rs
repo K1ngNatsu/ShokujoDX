@@ -25,6 +25,7 @@ pub mod branch;
 pub mod buttonhole;
 pub mod chart;
 pub mod colorway;
+mod copies;
 pub mod cross;
 pub mod cutwork;
 pub mod decor;
@@ -66,6 +67,7 @@ pub mod quilt;
 pub mod quote;
 pub mod repeat;
 pub mod sequence;
+pub mod shape_library;
 pub mod shaping;
 pub mod sketch;
 pub mod sketch_link;
@@ -87,7 +89,7 @@ pub use applique::{
     AppliqueParams, AppliquePiece, Cover, CutLine, DEFAULT_FABRIC_COLOR, EdgeStitch, TackDown, outline_edges,
 };
 pub use applique_from::{AppliqueError, AppliqueOrigin};
-pub use arrange::{Arrangement, BorderPlace, OffsetMake, OffsetSpec};
+pub use arrange::{Arrangement, ArrayWays, BorderPlace, LineSides, OffsetMake, OffsetSpec, OffsetTogether, WreathWays};
 pub use backdrop::Backdrop;
 pub use baseline::Baseline;
 pub use bling::{Bling, BlingFill, BlingLayout, Stone};

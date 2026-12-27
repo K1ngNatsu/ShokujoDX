@@ -29,6 +29,12 @@ This file has the notes of one area of the project. The commands that change obj
 - Guides have a `GuideStyle` (color, dashed, locked); construction lines and points are `Design::marks` (view coordinates, no stitches); their markers, menu, edit window, drawing and snap are `emb-app/src/guides.rs` (ADR 0089).
 - Scaling keeps `Settings::scale_from` in place (the center by default; Alt: the opposite side; ADR 0091).
 
+## Copies and arrangements
+
+- All copies go through `Design::copies_of` (`emb_model::copies`, ADR 0313), with `with_inserted` before it. Do not clone objects by hand: the functions at a stitch, the objects that sew inside others and the links need the map of the ids.
+- `copying.rs` has the drag that copies (`drag_copies` says if a drag copies now), Copy Again (`LastCopy`) and the Reference Line window.
+- `arrangements.rs` has the Arrangements window (ADR 0314). `make` is the one function for the preview and the button. A window that shows a result before it makes it calls `AppState::show_preview` (`ghost.rs`) in each frame; a preview that no window asks for goes away.
+
 ## Drawing aids and clean-up
 
 - Smart Fill and Trim Segment are `emb_geom::linework` (app `drawing_aids.rs`), Smart Drawing is `emb_geom::recognize`; Envelope for objects uses `Envelope::warp_kind`; Copy Properties is `Pick::PropertiesFrom`; Break at Node is `NodePath::break_at` (ADR 0092).

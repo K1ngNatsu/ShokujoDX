@@ -266,6 +266,7 @@ pub fn standard(cmd: Cmd) -> &'static [Keys] {
         Cmd::Copy => &const { [ctrl(Key::C)] },
         Cmd::Paste => &const { [ctrl(Key::V)] },
         Cmd::Duplicate => &const { [ctrl(Key::D)] },
+        Cmd::CopyAgain => &const { [ctrl_shift(Key::D)] },
         Cmd::Delete => &const { [plain(Key::Delete)] },
         Cmd::SelectAll => &const { [ctrl(Key::A)] },
         Cmd::SelectNext => &const { [plain(Key::Tab)] },
@@ -1349,6 +1350,7 @@ mod tests {
     /// The standard keys do not change (the plan of P30).
     #[test]
     fn the_standard_keys_are_the_keys_of_before() {
+        // CopyAgain is new in P30 (ADR 0313).
         let have: Vec<String> = commands()
             .into_iter()
             .filter(|(c, _)| !standard(*c).is_empty())
@@ -1358,7 +1360,7 @@ mod tests {
             })
             .collect();
         let want = "New=Ctrl+N Open=Ctrl+O Save=Ctrl+S Undo=Ctrl+Z Redo=Ctrl+Y|Ctrl+Shift+Z \
-            Duplicate=Ctrl+D Delete=Delete SelectAll=Ctrl+A SelectNext=Tab SelectPrev=Shift+Tab \
+            Duplicate=Ctrl+D CopyAgain=Ctrl+Shift+D Delete=Delete SelectAll=Ctrl+A SelectNext=Tab SelectPrev=Shift+Tab \
             Cut=Ctrl+X Copy=Ctrl+C Paste=Ctrl+V Join=Ctrl+J RotateCw=Ctrl+R RotateCcw=Ctrl+Shift+R \
             MirrorH=H MirrorV=V HideSelected=Alt+V ToStart=Ctrl+Shift+OpenBracket \
             BackOne=Ctrl+OpenBracket ForwardOne=Ctrl+CloseBracket ToEnd=Ctrl+Shift+CloseBracket \
@@ -1418,7 +1420,7 @@ mod tests {
             assert_eq!(t.command(k), Some(Cmd::ZoomIn));
         }
         // More modifiers than the key needs, as before.
-        assert_eq!(t.command(ctrl_shift(Key::D)), Some(Cmd::Duplicate));
+        assert_eq!(t.command(ctrl_shift(Key::J)), Some(Cmd::Join));
     }
 
     /// Each command of the ribbon takes a key, and the key runs it.

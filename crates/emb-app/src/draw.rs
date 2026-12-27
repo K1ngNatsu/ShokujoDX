@@ -98,6 +98,8 @@ pub enum Tool {
     DirectionLine,
     MirrorLine,
     RefPoints,
+    /// A line on the selection that gets a typed length and angle.
+    RefLine,
     Measure,
     Zoom,
     /// Crop the backdrop picture (P6 Milestone 5).
@@ -132,7 +134,7 @@ pub enum Tool {
 impl Tool {
     /// All tools. The ribbon test checks that each one has a button.
     #[cfg(test)]
-    pub const ALL: [Tool; 46] = [
+    pub const ALL: [Tool; 47] = [
         Tool::Select,
         Tool::Reshape,
         Tool::Lasso,
@@ -161,6 +163,7 @@ impl Tool {
         Tool::DirectionLine,
         Tool::MirrorLine,
         Tool::RefPoints,
+        Tool::RefLine,
         Tool::Measure,
         Tool::Zoom,
         Tool::CropRect,
@@ -211,6 +214,7 @@ impl Tool {
             Tool::DirectionLine => tr("Direction Line"),
             Tool::MirrorLine => tr("Mirror Line"),
             Tool::RefPoints => tr("Ref Points"),
+            Tool::RefLine => tr("Reference Line"),
             Tool::ConstructionLine => tr("Construction Line"),
             Tool::ConstructionPoint => tr("Construction Point"),
             Tool::SmartFill => tr("Smart Fill"),
@@ -287,6 +291,9 @@ impl Tool {
                  so they turn with the line. A fill with the satin stitch type keeps the line.",
             ),
             Tool::MirrorLine => tr("Mirror the selection about a line. Click two points. Ctrl: keep the original."),
+            Tool::RefLine => tr(
+                "Turn and scale the selection by a line: click two points on it, then type the length and the angle of the line.",
+            ),
             Tool::RefPoints => tr(
                 "Move, turn and scale the selection by two points: click two points on it, \
                  then where they go.",
@@ -388,6 +395,8 @@ impl Tool {
             (Tool::ConstructionLine, 0, _) => tr("Click the first point of the construction line."),
             (Tool::ConstructionLine, ..) => tr("Click the second point. Shift: steps of 15°."),
             (Tool::ConstructionPoint, ..) => tr("Click where the construction point goes."),
+            (Tool::RefLine, 0, _) => tr("Click the first end of the line: this point stays."),
+            (Tool::RefLine, ..) => tr("Click the other end of the line."),
             (Tool::RefPoints, 0, _) => tr("Click the first reference point on the selection."),
             (Tool::RefPoints, 1, _) => tr("Click the second reference point on the selection."),
             (Tool::RefPoints, 2, _) => tr("Click where the first point goes."),
@@ -429,6 +438,7 @@ impl Tool {
                 | Tool::DirectionLine
                 | Tool::MirrorLine
                 | Tool::RefPoints
+                | Tool::RefLine
                 | Tool::ConstructionLine
                 | Tool::ConstructionPoint
                 | Tool::PolySelect
@@ -509,6 +519,7 @@ impl Tool {
             Tool::ClickStitch => Some(1),
             Tool::Knife | Tool::StitchAngle | Tool::MirrorLine | Tool::CropRect | Tool::CropEllipse => Some(2),
             Tool::RefPoints => Some(4),
+            Tool::RefLine => Some(2),
             Tool::ConstructionLine => Some(2),
             Tool::ConstructionPoint => Some(1),
             _ => None,
@@ -956,6 +967,7 @@ impl AppState {
                 | Tool::DirectionLine
                 | Tool::MirrorLine
                 | Tool::RefPoints
+                | Tool::RefLine
                 | Tool::Measure
                 | Tool::Zoom
                 | Tool::CropRect
@@ -1011,6 +1023,13 @@ impl AppState {
                 return self.finish_action(|st, p| st.crop_backdrop(t, p));
             }
             Tool::ClickStitch => return self.finish_action(|st, p| st.click_stitch(p[0])),
+            Tool::RefLine => {
+                let done = self.finish_action(|st, p| st.open_ref_line(p[0], p[1]));
+                if self.ref_line.is_some() {
+                    self.set_tool(Tool::Select);
+                }
+                return done;
+            }
             Tool::RefPoints => return self.finish_action(|st, p| st.transform_by_points(p[0], p[1], p[2], p[3])),
             Tool::ConstructionLine => return self.finish_action(|st, p| st.add_construction_line(p[0], p[1])),
             Tool::ConstructionPoint => return self.finish_action(|st, p| st.add_construction_point(p[0])),

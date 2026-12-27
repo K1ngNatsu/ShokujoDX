@@ -329,6 +329,8 @@ pub enum Flag {
     SnapY,
     Crosshair,
     EdgeScroll,
+    /// Each drag of the selection makes a copy (P30 Milestone 3).
+    CopyDrag,
     ThreadLook,
     Player,
     Overview,
@@ -400,6 +402,8 @@ pub enum Cmd {
     /// The Cutwork window: lines for cutting needles.
     Cutwork,
     RemoveOverlaps,
+    /// The last copy one more time (P30 Milestone 3).
+    CopyAgain,
     /// The Arrangements window.
     Arrangements,
     /// A mirror copy to the right (first), below (second), or both.
@@ -757,6 +761,7 @@ pub fn tool_icon(t: Tool) -> Icon {
         Tool::CropPolygon => g(ph::POLYGON),
         Tool::ClickStitch => g(ph::CURSOR_CLICK),
         Tool::RefPoints => g(ph::MAP_PIN_SIMPLE_LINE),
+        Tool::RefLine => g(ph::ANGLE),
         Tool::ConstructionLine => g(ph::LINE_SEGMENT),
         Tool::ConstructionPoint => g(ph::MAP_PIN),
         Tool::SmartFill => g(ph::PAINT_BUCKET),
@@ -863,6 +868,13 @@ impl Cmd {
                     g(ph::ARROWS_OUT_CARDINAL),
                     tr("Scroll at Edge"),
                     tr("While you draw or drag, the canvas moves when the pointer is at its edge."),
+                ),
+                Flag::CopyDrag => (
+                    g(ph::COPY_SIMPLE),
+                    tr("Copy with Drag"),
+                    tr(
+                        "Each drag that moves or turns the selection makes a copy, and the objects stay. With a keyboard: hold Ctrl or Alt while you drag.",
+                    ),
                 ),
                 Flag::ThreadLook => (
                     g(ph::SPIRAL),
@@ -1120,6 +1132,13 @@ impl Cmd {
                 tr(
                     "Cut the selected shapes out of the objects under them, so no area sews twice. \
                  The overlap amount (Shaping) keeps a little under the cut.",
+                ),
+            ),
+            Cmd::CopyAgain => (
+                g(ph::REPEAT_ONCE),
+                tr("Copy Again"),
+                tr(
+                    "Make the last copy one more time from the selected objects, at the same distance and turn. Press the key again for a row or a ring.",
                 ),
             ),
             Cmd::Arrangements => (

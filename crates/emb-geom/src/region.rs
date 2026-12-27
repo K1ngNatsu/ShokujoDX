@@ -266,6 +266,15 @@ pub fn offset_lines(lines: &[Polyline], distance: f64, join: Join) -> Vec<Region
 
 /// The parts of the lines that are inside the regions, as open lines.
 pub fn clip_lines(regions: &[Region], lines: &[Polyline]) -> Vec<Polyline> {
+    parts_of_lines(regions, lines, false)
+}
+
+/// The parts of the lines that are outside the regions, as open lines.
+pub fn cut_lines(regions: &[Region], lines: &[Polyline]) -> Vec<Polyline> {
+    parts_of_lines(regions, lines, true)
+}
+
+fn parts_of_lines(regions: &[Region], lines: &[Polyline], outside: bool) -> Vec<Polyline> {
     let ls: Vec<LineString<f64>> = lines
         .iter()
         .map(|pl| {
@@ -279,7 +288,7 @@ pub fn clip_lines(regions: &[Region], lines: &[Polyline]) -> Vec<Polyline> {
         })
         .collect();
     to_multi(regions)
-        .clip(&MultiLineString::new(ls), false)
+        .clip(&MultiLineString::new(ls), outside)
         .0
         .iter()
         .map(|l| Polyline {

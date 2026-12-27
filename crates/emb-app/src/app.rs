@@ -264,6 +264,14 @@ pub struct AppState {
     /// Since when the pointer is at the edge of the canvas that scrolls
     /// (P30 Milestone 2).
     pub edge_since: Option<f64>,
+    /// Each drag of the selection makes a copy (P30 Milestone 3).
+    pub copy_with_drag: bool,
+    /// The copy that the drag of now made.
+    pub dragged_copy: Option<Vec<emb_model::ObjectId>>,
+    pub last_copy: Option<crate::copying::LastCopy>,
+    pub ref_line: Option<crate::copying::RefLine>,
+    /// The outlines of a change before it is made.
+    pub ghost: Option<crate::ghost::Ghost>,
     /// The touches that the canvas follows: the fingers that are down and
     /// the pens (ADR 0186).
     pub touches: crate::canvas::Touches,
@@ -1103,6 +1111,11 @@ impl AppState {
             reset_panels: false,
             touch_gesture: false,
             edge_since: None,
+            copy_with_drag: false,
+            dragged_copy: None,
+            last_copy: None,
+            ref_line: None,
+            ghost: None,
             touches: Default::default(),
             touch_seen: false,
             panels_below: false,
@@ -2381,6 +2394,8 @@ impl EmbApp {
         crate::alphabets::window(&ctx, st);
         crate::font_sheet::window(&ctx, st);
         crate::guides::window(&ctx, st);
+        crate::copying::ref_line_window(&ctx, st);
+        st.drop_old_preview();
         crate::send::window(&ctx, st);
         st.poll_file_changes(std::time::Instant::now());
         crate::file_watch::window(&ctx, st);
