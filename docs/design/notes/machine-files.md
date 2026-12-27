@@ -44,6 +44,7 @@ This file has the notes of one area of the project. The machine file formats, th
 - `SvgImport::add_to` adds imported objects with their start and end points, functions, groups and chart threads; File > Open opens an SVG file as a new design (`AppState::open_svg_design`).
 - The automated exit test is `tests/inkstitch.rs` with `tests/data/inkstitch-badge.svg`.
 - Writing Ink/Stitch files and reading its fonts (P18 Milestone 6, ADR 0136): `emb_formats::inkstitch::write::write_inkstitch` takes the underlay layers from `emb_stitch::object::underlay_layers` (an argument: `emb-formats` does not use `emb-stitch`); a new object kind or setting needs its place in the writer or a note; the corpus round trip of `tests/inkstitch.rs` must keep the objects, kinds and colors.
+- Settings of P25 in Ink/Stitch files: `running_stitch_tolerance_mm` is the curve gap (only when the file has it), and a list of stitch lengths or bean repeats is the pattern of a sculpture run (`inkstitch::sculpt`, `write::pattern`; ADR 0257).
 - Fonts of Ink/Stitch convert with `emb_letter::inkstitch::convert_inkstitch_font` (glyph layers through `emb_formats::inkstitch::import_inkstitch_glyphs`; `EmbFont::from_letters`); `emb-letter` uses `emb-formats`.
 - A font of Ink/Stitch is bundled only with a license that permits it, its license text and its source (none is bundled yet).
 

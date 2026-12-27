@@ -40,8 +40,8 @@ use emb_geom::{Path, PathCmd, Point, math, region, text};
 use emb_model::object::SATIN_SPLIT_MM;
 use emb_model::{
     Accordion, ColumnPattern, Corner, CrossStyle, FillParams, FillPattern, Functions, LineBorder, MeanderTile,
-    ObjectKind, Rgb, Ripple, RunPass, RunStyle, RunningParams, SatinGeometry, SatinParams, TrimMode, Underlay,
-    UnderlayLayer, VectorStyle,
+    ObjectKind, Rgb, Ripple, RunPass, RunStyle, RunningParams, SatinGeometry, SatinParams, Sculpt, SculptPart,
+    TrimMode, Underlay, UnderlayLayer, VectorStyle,
 };
 
 use crate::svg::{FALLBACK, ImportedObject, MM_PER_PX, SvgError, SvgImport, subpaths};
@@ -1766,21 +1766,35 @@ impl Ctx<'_> {
             None => "running_stitch",
         };
         let mut params = RunningParams::default();
-        let run_len = {
-            let l = p.floats("running_stitch_length_mm");
-            if l.len() > 1 {
-                warnings.add(Warning::Setting("running_stitch_length_mm".into()));
-            }
-            l.first().copied().unwrap_or(if v < 1 { 1.5 } else { 2.5 }).max(0.1)
-        };
-        params.stitch_length_mm = run_len;
+        let lengths = p.floats("running_stitch_length_mm");
+        params.stitch_length_mm = lengths
+            .first()
+            .copied()
+            .unwrap_or(if v < 1 { 1.5 } else { 2.5 })
+            .max(0.1);
+        // Only a file with the setting has it: the lines of the other files
+        // sew as before (ADR 0257).
+        params.curve_gap_mm = p
+            .floats("running_stitch_tolerance_mm")
+            .first()
+            .map_or(0.0, |t| t.clamp(0.0, MAX_CURVE_GAP_MM));
         // Bean stitches: n back and forth over each stitch.
         let beans: Vec<i64> = p
             .floats("bean_stitch_repeats")
             .iter()
             .map(|b| b.clamp(0.0, MAX_BEANS as f64) as i64)
             .collect();
+        // Lists of lengths and of bean stitches with two kinds of stitches in
+        // turn are the pattern of a sculpture run.
+        let sculpt = sculpt(&lengths, &beans);
+        if sculpt.is_none() && lengths.len() > 1 {
+            warnings.add(Warning::Setting("running_stitch_length_mm".into()));
+        }
         match beans.as_slice() {
+            _ if sculpt.is_some() => {
+                params.style = RunStyle::Sculpture;
+                params.sculpt = sculpt;
+            }
             [] | [0] => {}
             [n] => params.repeats = (2 * n + 1) as u32,
             [1, 0] | [0, 1] => params.style = RunStyle::Sculpture,
@@ -1884,6 +1898,51 @@ impl Ctx<'_> {
             })
             .collect()
     }
+}
+
+/// The largest curve gap that the program reads, mm.
+const MAX_CURVE_GAP_MM: f64 = 10.0;
+/// The longest pattern of stitches that [`sculpt`] looks at.
+const MAX_PATTERN: usize = 40;
+
+/// The pattern of a sculpture run from the lists of the stitch lengths and of
+/// the bean stitches (each list starts again at its end): two kinds of
+/// stitches in turn. `None` for one kind (also the plain `1 0`, which the
+/// style has with no pattern) and for three or more.
+fn sculpt(lengths: &[f64], beans: &[i64]) -> Option<Sculpt> {
+    if lengths.len() < 2 && matches!(beans, [] | [_] | [1, 0] | [0, 1]) {
+        return None;
+    }
+    let (nl, nb) = (lengths.len().max(1), beans.len().max(1));
+    let n = (1..=nb).map(|k| k * nl).find(|n| n.is_multiple_of(nb))?;
+    if n > MAX_PATTERN {
+        return None;
+    }
+    let stitch = |k: usize| {
+        let mm = lengths.get(k % nl).copied().unwrap_or(2.5).max(0.1);
+        let times = beans.get(k % nb).map_or(1, |b| 2 * b + 1) as u32;
+        (mm, times)
+    };
+    let mut parts: Vec<SculptPart> = Vec::new();
+    for (stitch_mm, times) in (0..n).map(stitch) {
+        match parts.last_mut() {
+            Some(p) if p.stitch_mm == stitch_mm && p.times == times => p.in_a_row += 1,
+            _ => parts.push(SculptPart {
+                stitch_mm,
+                times,
+                in_a_row: 1,
+            }),
+        }
+    }
+    // The first and the second kind can come more than one time.
+    let [first, second, rest @ ..] = parts.as_slice() else {
+        return None;
+    };
+    let repeats = rest.iter().enumerate().all(|(k, p)| p == [first, second][k % 2]) && rest.len().is_multiple_of(2);
+    (repeats && first.in_a_row.max(second.in_a_row) <= Sculpt::MAX_IN_A_ROW).then_some(Sculpt {
+        first: *first,
+        second: *second,
+    })
 }
 
 /// An angle in (-180°, 180°].

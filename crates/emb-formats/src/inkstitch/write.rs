@@ -26,8 +26,8 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use emb_geom::{BBox, Path, PathCmd, Point, math, region, text};
 use emb_model::{
     AppliqueParams, AppliquePiece, ColumnPattern, CrossStyle, Design, DesignObject, FillParams, FillPattern, Functions,
-    ObjectKind, Rgb, RunPass, RunStyle, RunningParams, SatinGeometry, SatinParams, TackDown, ThreadChart, TrimMode,
-    UnderlayLayer,
+    ObjectKind, Rgb, RunPass, RunStyle, RunningParams, SatinGeometry, SatinParams, Sculpt, SculptPart, TackDown,
+    ThreadChart, TrimMode, UnderlayLayer,
 };
 
 use super::{NAMESPACE, at_fraction, length};
@@ -854,7 +854,11 @@ impl Writer<'_> {
                 RunStyle::Manual => params.push(("stroke_method", "manual_stitch".into())),
                 RunStyle::Sculpture => {
                     params.push(("stroke_method", "running_stitch".into()));
-                    params.push(("bean_stitch_repeats", "1 0".into()));
+                    let beans = match &p.sculpt {
+                        Some(s) => pattern(s, |k| (k.times.max(1) / 2).to_string()),
+                        None => "1 0".into(),
+                    };
+                    params.push(("bean_stitch_repeats", beans));
                 }
                 RunStyle::Backstitch => {
                     params.push(("stroke_method", "running_stitch".into()));
@@ -871,7 +875,17 @@ impl Writer<'_> {
                     self.warn(Warning::Setting(text::tr("Repeats")));
                 }
             }
-            params.push(("running_stitch_length_mm", num(p.stitch_length_mm)));
+            let lengths = match &p.sculpt {
+                Some(s) if p.style == RunStyle::Sculpture && s.first.stitch_mm != s.second.stitch_mm => {
+                    pattern(s, |k| num(k.stitch_mm))
+                }
+                Some(s) if p.style == RunStyle::Sculpture => num(s.first.stitch_mm),
+                _ => num(p.stitch_length_mm),
+            };
+            params.push(("running_stitch_length_mm", lengths));
+        }
+        if p.curve_gap_mm > 0.0 && p.border.is_none() {
+            params.push(("running_stitch_tolerance_mm", num(p.curve_gap_mm)));
         }
         match p.pass {
             RunPass::Once => {}
@@ -1058,6 +1072,15 @@ impl Writer<'_> {
         }
         ids
     }
+}
+
+/// The list of a setting for each stitch of the pattern of a sculpture run.
+fn pattern(s: &Sculpt, value: impl Fn(&SculptPart) -> String) -> String {
+    [&s.first, &s.second]
+        .into_iter()
+        .flat_map(|k| (0..k.in_a_row.clamp(1, Sculpt::MAX_IN_A_ROW)).map(|_| value(k)))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The line of a gradient with no line: across the rows, from one side of

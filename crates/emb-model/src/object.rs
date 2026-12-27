@@ -1363,6 +1363,73 @@ pub struct RunningParams {
     /// stitch would cut the fabric too).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub cut: bool,
+    /// Curve gap (P25, ADR 0257): the largest distance of a stitch from the
+    /// line. Where the line bends, the stitches get shorter than
+    /// `stitch_length_mm` for it (0: all stitches have the set length).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub curve_gap_mm: f64,
+    /// The pattern of a sculpture run (P25, ADR 0257); with none, triple and
+    /// single stitches of `stitch_length_mm` in turn.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sculpt: Option<Sculpt>,
+}
+
+/// The pattern of a sculpture run (P25, ADR 0257): two kinds of stitches in
+/// turn along the line.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Sculpt {
+    pub first: SculptPart,
+    pub second: SculptPart,
+}
+
+/// One kind of stitches of a sculpture run.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SculptPart {
+    pub stitch_mm: f64,
+    /// How many times each stitch sews (an odd number: forward, back,
+    /// forward).
+    pub times: u32,
+    /// How many of these stitches come one after the other.
+    pub in_a_row: u32,
+}
+
+impl Default for SculptPart {
+    fn default() -> Self {
+        SculptPart {
+            stitch_mm: 2.5,
+            times: 1,
+            in_a_row: 1,
+        }
+    }
+}
+
+impl Default for Sculpt {
+    fn default() -> Self {
+        Sculpt::with_length(2.5)
+    }
+}
+
+impl Sculpt {
+    /// The longest stitch of the pattern, mm.
+    pub const MAX_STITCH_MM: f64 = 12.0;
+    /// The most stitches of one kind in a row.
+    pub const MAX_IN_A_ROW: u32 = 20;
+
+    /// The pattern with no settings: a triple stitch and a single stitch,
+    /// each `stitch_mm` long.
+    pub fn with_length(stitch_mm: f64) -> Sculpt {
+        let part = |times| SculptPart {
+            stitch_mm,
+            times,
+            in_a_row: 1,
+        };
+        Sculpt {
+            first: part(3),
+            second: part(1),
+        }
+    }
 }
 
 /// A ripple stitch: lines that repeat the shape of a line.
@@ -1419,6 +1486,8 @@ impl Default for RunningParams {
             cording: false,
             ripple: None,
             cut: false,
+            curve_gap_mm: 0.0,
+            sculpt: None,
         }
     }
 }

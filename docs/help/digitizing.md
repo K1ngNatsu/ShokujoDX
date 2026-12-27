@@ -57,8 +57,8 @@ tools stay on until you tap **Done** (see [Touch screens](canvas)).
   drawn. **Ctrl+Z** takes the shape out again.
 
 The property bar of a line has the run type (**Run**, **Backstitch**,
-**Stem stitch**, **Sculpture run**, **Manual**), **Triple** (each stitch
-three times, a bean stitch), the stitch length, and the pass: **Once**,
+**Stem stitch**, **Sculpture run**, **Manual**), the bean stitch
+(**1×** to **9×**: how many times each stitch sews), the stitch length, and the pass: **Once**,
 **Backtrack** (forward and back), **Repeat** (two times), **Redwork** or
 **Branching** (all lines of the object as one network). See [Stitch
 types](stitch-types).

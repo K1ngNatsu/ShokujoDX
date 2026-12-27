@@ -258,28 +258,33 @@ pub(crate) fn stitch_settings(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId
             outline_type_ui(ui, st, id, params);
             if let Some(r) = &params.ripple {
                 ripple_section(ui, st, id, r, params.stitch_length_mm);
+                crate::stitch_control::curve_gap_ui(ui, st, id, params);
             } else if let Some(r) = &params.motif {
                 motif_run_section(ui, st, id, r, params.stitch_length_mm);
             } else {
                 match &params.border {
                     None => {
-                        param_slider(
-                            ui,
-                            st,
-                            id,
-                            Param {
-                                key: "len",
-                                label: tr("Stitch length"),
-                                range: 1.0..=7.0,
-                                word: (words::length, tr(words::LENGTH_HELP)),
-                            },
-                            params.stitch_length_mm,
-                            |k, v| {
-                                if let ObjectKind::Running { params, .. } = k {
-                                    params.stitch_length_mm = v;
-                                }
-                            },
-                        );
+                        // The pattern of a sculpture run has its own lengths.
+                        let own = params.style == emb_model::RunStyle::Sculpture && params.sculpt.is_some();
+                        if !own {
+                            param_slider(
+                                ui,
+                                st,
+                                id,
+                                Param {
+                                    key: "len",
+                                    label: tr("Stitch length"),
+                                    range: 1.0..=7.0,
+                                    word: (words::length, tr(words::LENGTH_HELP)),
+                                },
+                                params.stitch_length_mm,
+                                |k, v| {
+                                    if let ObjectKind::Running { params, .. } = k {
+                                        params.stitch_length_mm = v;
+                                    }
+                                },
+                            );
+                        }
                         let mut p = params.clone();
                         let changed = ui.horizontal(|ui| crate::draw::run_type_combo(ui, &mut p)).inner;
                         if changed {
@@ -290,6 +295,7 @@ pub(crate) fn stitch_settings(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId
                                 }
                             });
                         }
+                        crate::stitch_control::sculpt_ui(ui, st, id, params);
                         crate::effects_ui::running_effects(ui, st, id, params);
                     }
                     Some(border) => {

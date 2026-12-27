@@ -121,6 +121,7 @@ mod smoke;
 mod start;
 mod startup;
 mod steps;
+mod stitch_control;
 mod stitch_tiles;
 mod stitch_types;
 mod stock;

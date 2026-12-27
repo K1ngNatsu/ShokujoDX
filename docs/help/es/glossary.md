@@ -41,7 +41,7 @@ keywords: glosario, palabras, términos, significado, definición, qué signific
 | Propiedades actuales | Los ajustes de puntada que reciben los objetos nuevos. |
 | Proyecto | El archivo de este programa (.embproj), con todos los objetos y ajustes. |
 | Puntada | El hilo entre dos penetraciones de aguja. |
-| Puntada de frijol | Una puntada recta con cada puntada bordada tres veces (Triple), para una línea más gruesa. |
+| Puntada de frijol | Una puntada recta con cada puntada bordada tres veces o más (3× a 9×), para una línea más gruesa. |
 | Puntada de remate | Puntadas pequeñas que sujetan el hilo al inicio o al final de un objeto. |
 | Puntada recta | Puntadas una tras otra a lo largo de una línea. |
 | Recubrimiento | Una película hidrosoluble encima de toallas, forro polar y terciopelo. |

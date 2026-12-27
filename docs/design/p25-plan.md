@@ -27,6 +27,8 @@ only switch them on or off. The later phases use these settings.
 
 ### 1. Runs
 
+*State: complete (ADR 0257).*
+
 - `RunningParams::curve_gap_mm` (0: off): the largest distance of a stitch
   from the line. The stitch length follows the curve: a chord of a circle of
   radius r at the distance g has the length 2·√(2·r·g). The points lie at

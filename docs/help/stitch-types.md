@@ -30,8 +30,21 @@ The run type (property bar and Object Properties):
 | Sculpture run | Triple and single stitches in turn, so the line looks like a string of beads. |
 | Manual | The points of the line are the needle points. |
 
-**Triple** sews each stitch three times (a bean stitch), for a heavier
-line. The outline types of a line are also:
+**3×** to **9×** in the list beside the run type sews each stitch that
+many times (a bean stitch), for a heavier line.
+
+**Own pattern** (for a sculpture run) sets its two kinds of stitches:
+the length, how many times each stitch sews, and how many of them come
+**in a row**. The stitches get a little longer or shorter, so that a
+whole number of them fits between two corners.
+
+**Shorter stitches on curves** (in **Effects**) keeps each stitch near
+its line: where the line bends, the stitches get shorter, so no stitch
+is farther from the line than the distance that you set. 0.1 mm is a
+good start. Straight parts keep the set length. It works for lines,
+ripples, redwork and branching.
+
+The outline types of a line are also:
 
 - **Motif run**: a motif repeated along the line. Set the **Motif
   length**, **Motif height** and **Gap**.

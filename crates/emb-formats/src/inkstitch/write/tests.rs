@@ -488,3 +488,47 @@ fn the_bands_of_a_column_are_columns_with_the_rails_of_their_band() {
     // Ink/Stitch has no lean.
     assert!(w.warnings.iter().any(|t| t.contains("Lean")), "{:?}", w.warnings);
 }
+
+/// P25 Milestone 1: the curve gap and the pattern of a sculpture run.
+#[test]
+fn run_settings_come_back() {
+    use emb_model::{Sculpt, SculptPart};
+    let mut d = Design::new("runs");
+    let line = |y: f64| Path::new().move_to(Point::new(0.0, y)).line_to(Point::new(40.0, y));
+    let part = |stitch_mm, times, in_a_row| SculptPart {
+        stitch_mm,
+        times,
+        in_a_row,
+    };
+    let own = Sculpt {
+        first: part(3.0, 5, 2),
+        second: part(1.5, 1, 3),
+    };
+    let same_length = Sculpt {
+        first: part(2.0, 3, 1),
+        second: part(2.0, 1, 2),
+    };
+    for (y, sculpt, gap) in [(0.0, Some(own), 0.15), (5.0, Some(same_length), 0.0), (10.0, None, 0.0)] {
+        add(
+            &mut d,
+            Rgb(0, 0, 0),
+            ObjectKind::Running {
+                path: line(y),
+                params: RunningParams {
+                    style: RunStyle::Sculpture,
+                    sculpt,
+                    curve_gap_mm: gap,
+                    ..RunningParams::default()
+                },
+            },
+        );
+    }
+    let (w, back) = round_trip(&d);
+    assert!(w.warnings.is_empty() && back.warnings.is_empty(), "{:?}", back.warnings);
+    for (o, b) in d.objects().iter().zip(&back.objects) {
+        let (ObjectKind::Running { params: a, .. }, ObjectKind::Running { params: b, .. }) = (&o.kind, &b.kind) else {
+            panic!("a line");
+        };
+        assert_eq!((a.style, a.sculpt, a.curve_gap_mm), (b.style, b.sculpt, b.curve_gap_mm));
+    }
+}

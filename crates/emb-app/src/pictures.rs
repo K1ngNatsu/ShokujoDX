@@ -510,6 +510,27 @@ fn run_command(st: &mut AppState, ctx: &egui::Context, cmd: Cmd) {
     }
 }
 
+/// Objects with the settings of P25, for the pictures of their panels.
+fn stitch_control_objects() -> Vec<(&'static str, emb_model::ObjectKind)> {
+    use emb_model::{ObjectKind, RunStyle, RunningParams, Sculpt};
+    let p = emb_geom::Point::new;
+    let wave = emb_geom::Path::new()
+        .move_to(p(-30.0, 60.0))
+        .cubic_to(p(-10.0, 30.0), p(10.0, 90.0), p(30.0, 60.0));
+    vec![(
+        "run",
+        ObjectKind::Running {
+            path: wave,
+            params: RunningParams {
+                style: RunStyle::Sculpture,
+                sculpt: Some(Sculpt::default()),
+                curve_gap_mm: 0.1,
+                ..RunningParams::default()
+            },
+        },
+    )]
+}
+
 /// All scenes: the ribbon tabs, the panels, the object kinds in Object
 /// Properties, the screens, and each command that can open a window.
 /// Lettering from shapes of the outlines of "Logo" in Lato Bold, added to
@@ -715,6 +736,20 @@ fn scenes() -> Vec<Scene> {
         st.selection.set(id);
         st.focus_tab = Some(Tab::Properties);
     }));
+    // The settings of P25 (stitch control), with their parts open.
+    for (name, kind) in stitch_control_objects() {
+        v.push(Scene::new(
+            format!("stitch control {name}"),
+            View::Screen,
+            move |st, ctx| {
+                crate::stitch_control::open_folded(ctx);
+                let thread = st.doc.design().threads[0].id;
+                let id = st.doc.edit("Object", |d| d.add_object(thread, kind.clone()));
+                st.selection.set(id);
+                st.focus_tab = Some(Tab::Properties);
+            },
+        ));
+    }
     // A band of a column of bands, with a lean (ADR 0171).
     v.push(Scene::new("object properties band", View::Screen, |st, _| {
         let threads: Vec<_> = st.doc.design().threads.iter().take(2).map(|t| t.id).collect();

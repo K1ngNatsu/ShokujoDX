@@ -10,7 +10,7 @@ keywords: glossar, wörter, begriffe, bedeutung, definition, was bedeutet, appli
 |---|---|
 | Aktuelle Eigenschaften | Die Stichparameter, die neue Objekte bekommen. |
 | Applikation | Ein Stück Stoff, das auf das Design gestickt wird: eine Platzierungslinie, ein Heftstich und ein Satin zum Abdecken. |
-| Bohnenstich | Ein Steppstich, bei dem jeder Stich dreimal gestickt wird (Dreifach), für eine kräftigere Linie. |
+| Bohnenstich | Ein Steppstich, bei dem jeder Stich dreimal oder öfter gestickt wird (3× bis 9×), für eine kräftigere Linie. |
 | Deckvlies | Eine wasserlösliche Folie oben auf Handtüchern, Fleece und Samt. |
 | Dichte | Der Abstand zwischen Reihen oder Satinstichen. Kleiner ist dichter. |
 | Dichtekarte | Eine Ansicht, die das Design nach den Garnlagen färbt. |

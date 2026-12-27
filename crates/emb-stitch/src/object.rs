@@ -70,6 +70,10 @@ pub struct Run {
     /// `points[k + 1]`. Empty for most runs. The plan keeps them in
     /// `StitchPlan::travel` (P22 Milestone 1).
     pub travel: Vec<std::ops::Range<usize>>,
+    /// How many times each segment sews (a sculpture run with a pattern of
+    /// its own, ADR 0257). Empty: `style` and `repeats` say it. The plan
+    /// applies it after it chose the direction.
+    pub times: Vec<u32>,
 }
 
 /// Why the machine stops.
@@ -129,6 +133,7 @@ impl Run {
             stop: None,
             long_jumps: false,
             travel: Vec::new(),
+            times: Vec::new(),
         }
     }
 }
@@ -305,7 +310,15 @@ fn stitch_kind(kind: &ObjectKind, entry: Point, exit: Option<Point>) -> Result<O
         // Artwork and rhinestones sew nothing (ADR 0024, 0039).
         ObjectKind::Vector { .. } | ObjectKind::Bling(_) | ObjectKind::Sketch(_) => Ok(ObjectStitches::default()),
         ObjectKind::Running { path, params } => {
-            let lines = path.flatten(FLATTEN_TOL_MM);
+            // Only the plain runs, the networks and the ripples have a curve
+            // gap: their line is flattened finer for it.
+            let gap =
+                if params.cording || params.ripple.is_none() && (params.motif.is_some() || params.border.is_some()) {
+                    0.0
+                } else {
+                    params.curve_gap_mm
+                };
+            let lines = path.flatten(running::flatten_tol(FLATTEN_TOL_MM, gap));
             let runs: Vec<Run> = if params.cording {
                 cording_runs(&lines, params.stitch_length_mm)
             } else if let Some(r) = &params.ripple {
@@ -321,16 +334,7 @@ fn stitch_kind(kind: &ObjectKind, entry: Point, exit: Option<Point>) -> Result<O
                         } else {
                             params.style
                         };
-                        let len = match style {
-                            RunStyle::Backstitch | RunStyle::Stemstitch => params.stitch_length_mm / 2.0,
-                            _ => params.stitch_length_mm,
-                        };
-                        Run {
-                            repeats: params.repeats,
-                            style,
-                            fixed: false,
-                            ..Run::new(running::running_points(&line, len))
-                        }
+                        styled_run(&line, params, style)
                     })
                     .collect()
             } else if let Some(m) = &params.motif {
@@ -346,41 +350,23 @@ fn stitch_kind(kind: &ObjectKind, entry: Point, exit: Option<Point>) -> Result<O
                 border_runs(&lines, border, entry, exit)
             } else if matches!(params.pass, RunPass::Redwork | RunPass::Branch) {
                 let branch = params.pass == RunPass::Branch;
-                network::network_runs(&lines, entry, params.stitch_length_mm, params.repeats, branch)
+                let stitches = network::Stitches {
+                    len_mm: params.stitch_length_mm,
+                    curve_gap_mm: gap,
+                    repeats: params.repeats,
+                };
+                network::network_runs(&lines, entry, &stitches, branch)
                     .into_iter()
                     .map(Run::new)
                     .collect()
             } else {
                 lines
                     .iter()
-                    .map(|pl| {
-                        let points = match params.style {
-                            RunStyle::Run | RunStyle::Sculpture => running::running_points(pl, params.stitch_length_mm),
-                            RunStyle::Backstitch | RunStyle::Stemstitch => {
-                                running::running_points(pl, params.stitch_length_mm / 2.0)
-                            }
-                            RunStyle::Manual => {
-                                let mut p = pl.points.clone();
-                                p.dedup();
-                                if pl.closed && p.len() > 1 && p.first() != p.last() {
-                                    p.push(p[0]);
-                                }
-                                p
-                            }
-                        };
-                        Run {
-                            points,
-                            closed: pl.closed,
-                            repeats: params.repeats,
-                            fixed: false,
-                            style: params.style,
-                            pass: params.pass,
-                            link: RunLink::Auto,
-                            exact: params.style == RunStyle::Manual,
-                            stop: None,
-                            long_jumps: false,
-                            travel: Vec::new(),
-                        }
+                    .map(|pl| Run {
+                        closed: pl.closed,
+                        pass: params.pass,
+                        exact: params.style == RunStyle::Manual,
+                        ..styled_run(pl, params, params.style)
                     })
                     .collect()
             };
@@ -394,6 +380,10 @@ fn stitch_kind(kind: &ObjectKind, entry: Point, exit: Option<Point>) -> Result<O
                         r.link = RunLink::Trim;
                     }
                     r.repeats = 1;
+                    if !r.times.is_empty() {
+                        r.times.clear();
+                        r.style = RunStyle::Run;
+                    }
                 }
             }
             if runs.is_empty() {
@@ -480,6 +470,38 @@ fn stitch_kind(kind: &ObjectKind, entry: Point, exit: Option<Point>) -> Result<O
                 Ok(ObjectStitches { runs })
             }
         }
+    }
+}
+
+/// The needle points of a line with the run settings of `params`, sewn in
+/// the style `style`. The plan makes the pattern of the style.
+fn styled_run(line: &Polyline, params: &emb_model::RunningParams, style: RunStyle) -> Run {
+    let (len, gap) = (params.stitch_length_mm, params.curve_gap_mm);
+    let mut times = Vec::new();
+    let points = match (style, &params.sculpt) {
+        (RunStyle::Sculpture, Some(s)) => {
+            let (points, t) = running::sculpt_points(line, s, gap);
+            times = t;
+            points
+        }
+        (RunStyle::Run | RunStyle::Sculpture, _) => running::curve_points(line, len, gap, 1),
+        // A stitch of these styles goes over two steps.
+        (RunStyle::Backstitch | RunStyle::Stemstitch, _) => running::curve_points(line, len / 2.0, gap, 2),
+        (RunStyle::Manual, _) => {
+            let mut p = line.points.clone();
+            p.dedup();
+            if line.closed && p.len() > 1 && p.first() != p.last() {
+                p.push(p[0]);
+            }
+            p
+        }
+    };
+    Run {
+        repeats: params.repeats,
+        style,
+        fixed: false,
+        times,
+        ..Run::new(points)
     }
 }
 

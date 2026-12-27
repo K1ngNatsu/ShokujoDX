@@ -28,6 +28,7 @@ This file has the notes of one area of the project. The stitch plan: stitches, t
 ## Runs
 
 - A center line with more than one middle line is a `RunPass::Branch` run whose middle lines meet at the joints (`click::joined_ends`); the network walk (`emb_stitch::network`) uses a stack, not recursion, sews a bean stitch on the first pass of each line, and Branching is an Euler path (the shortest ways between pairs of odd nodes sewn two times; ADR 0213).
+- Shorter stitches on curves (P25 Milestone 1, ADR 0257): `RunningParams::curve_gap_mm` goes through `running::curve_points` (even parts of the integral of 1/length, so both directions give the same points); a line with a gap has its own flatten tolerance (`running::flatten_tol`). `RunningParams::sculpt` is the pattern of a sculpture run: `running::sculpt_points` gives the points and how many times each stitch sews, `object::Run::times` carries the counts through `plan::route`, and `running::sew_times` repeats the stitches at the end. Without these settings the points are those of v0.9.0 to the bit.
 
 ## Satin columns
 

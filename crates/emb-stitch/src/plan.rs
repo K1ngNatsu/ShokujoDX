@@ -395,6 +395,8 @@ fn route(run: &Run, to_out: &Transform, reference: Point, end: Option<Point>) ->
             }
         }
     }
+    let mut times = run.times.clone();
+    times.truncate(pts.len() - 1);
     if run.fixed {
         // Fill and satin: the object chose its start from the needle position.
     } else if run.closed {
@@ -409,23 +411,32 @@ fn route(run: &Run, to_out: &Transform, reference: Point, end: Option<Point>) ->
             let n = travel.len();
             travel.rotate_left(start % n);
         }
+        if !times.is_empty() {
+            let n = times.len();
+            times.rotate_left(start % n);
+        }
     } else if let Some(e) = end {
         if e.distance(pts[0]) < e.distance(pts[pts.len() - 1]) {
             pts.reverse();
             travel.reverse();
+            times.reverse();
         }
     } else if reference.distance(pts[pts.len() - 1]) < reference.distance(pts[0]) {
         pts.reverse();
         travel.reverse();
+        times.reverse();
     }
     let segments = pts.len() - 1;
     let pts = match run.style {
         RunStyle::Backstitch => running::backstitch(&pts),
         RunStyle::Stemstitch => running::stemstitch(&pts),
+        // The pattern has its own number of times for each stitch.
+        _ if !times.is_empty() => running::sew_times(&pts, &times),
         RunStyle::Sculpture => running::sculpture(&pts),
         RunStyle::Run | RunStyle::Manual => pts,
     };
-    let mut pts = running::bean(&pts, run.repeats);
+    let repeats = if times.is_empty() { run.repeats } else { 1 };
+    let mut pts = running::bean(&pts, repeats);
     match run.pass {
         RunPass::Repeat if run.closed => {
             let again: Vec<Point> = pts[1..].to_vec();
@@ -1186,6 +1197,69 @@ mod tests {
         let p = plan(&d);
         assert_eq!(p.stops.len(), 1);
         assert_eq!(p.stops[0].reason, StopReason::TrimFabric);
+    }
+
+    /// ADR 0257: the pattern of a sculpture run keeps the times of each
+    /// stitch when the plan reverses the line or starts a closed line at
+    /// another point.
+    #[test]
+    fn a_sculpture_pattern_goes_with_its_stitches() {
+        let sculpt = emb_model::Sculpt {
+            first: emb_model::SculptPart {
+                stitch_mm: 3.0,
+                times: 3,
+                in_a_row: 2,
+            },
+            second: emb_model::SculptPart {
+                stitch_mm: 1.0,
+                times: 1,
+                in_a_row: 1,
+            },
+        };
+        let params = RunningParams {
+            style: RunStyle::Sculpture,
+            sculpt: Some(sculpt),
+            ..RunningParams::default()
+        };
+        // How often each stitch sews, by its length.
+        let check = |path: Path, start: Point| {
+            let mut d = Design::new("t");
+            let t = d.add_thread("Red", Rgb(255, 0, 0));
+            let id = d.add_object(
+                t,
+                ObjectKind::Running {
+                    path,
+                    params: params.clone(),
+                },
+            );
+            let o = d.object_mut(id).unwrap();
+            o.start = Some(start);
+            (o.functions.tie_in, o.functions.tie_off) = (false, false);
+            let p = plan(&d);
+            let pts: Vec<Point> = p
+                .stitches
+                .records
+                .iter()
+                .filter(|r| r.kind == StitchKind::Stitch)
+                .map(|r| r.pos)
+                .collect();
+            let mut k = 1;
+            while k < pts.len() {
+                let len = pts[k].distance(pts[k - 1]);
+                let long = (len - 3.0).abs() < 1e-6;
+                assert!(long || (len - 1.0).abs() < 1e-6, "{len}");
+                if long {
+                    assert_eq!((pts[k + 1], pts[k + 2]), (pts[k - 1], pts[k]));
+                }
+                k += if long { 3 } else { 1 };
+            }
+            pts[0]
+        };
+        let line = Path::new().move_to(Point::ZERO).line_to(Point::new(20.0, 0.0));
+        assert_eq!(check(line.clone(), Point::ZERO), Point::ZERO);
+        assert_eq!(check(line, Point::new(25.0, 0.0)), Point::new(20.0, 0.0));
+        let square = Path::rect(emb_geom::BBox::new(Point::ZERO, Point::new(14.0, 14.0)));
+        check(square, Point::new(14.0, 5.0));
     }
 
     #[test]

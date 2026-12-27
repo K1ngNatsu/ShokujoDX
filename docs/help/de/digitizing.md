@@ -63,8 +63,8 @@ bleiben an, bis Sie auf **Fertig** tippen (siehe
 
 Die Eigenschaftsleiste einer Linie hat die Art des Steppstichs
 (**Steppstich**, **Rückstich**, **Stielstich**, **Skulpturstich**,
-**Manuell**), **Dreifach** (jeder Stich dreimal, ein Bohnenstich), die
-Stichlänge und den Durchgang: **Einmal**, **Vor und zurück** (vorwärts und
+**Manuell**), den Bohnenstich (**1×** bis **9×**: wie oft jeder Stich
+gestickt wird), die Stichlänge und den Durchgang: **Einmal**, **Vor und zurück** (vorwärts und
 zurück), **Wiederholen** (zweimal), **Redwork** oder **Verzweigung** (alle
 Linien des Objekts als ein Netz). Siehe [Sticharten](stitch-types).
 

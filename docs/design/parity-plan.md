@@ -84,6 +84,8 @@ Give the user control of runs, satin, fills, underlay and connectors.
 First, because letters, appliqué covers and decorative stitches all use
 these settings.
 
+State: in work; Milestone 1 (ADR 0257) is complete.
+
 1. **Runs.** Stitches get shorter on tight curves, within a distance
    from the line that the user sets. The bean stitch has a count up to
    9. The sculpture run has two lengths and two counts.

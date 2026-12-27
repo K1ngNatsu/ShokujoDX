@@ -32,8 +32,21 @@ Die Steppstichart (Eigenschaftsleiste und Objekteigenschaften):
 | Skulpturstich | Dreifache und einfache Stiche im Wechsel, damit die Linie wie eine Perlenschnur aussieht. |
 | Manuell | Die Punkte der Linie sind die Einstichpunkte. |
 
-**Dreifach** stickt jeden Stich dreimal (ein Bohnenstich), für eine
-kräftigere Linie. Die Umrissarten einer Linie sind außerdem:
+**3×** bis **9×** in der Liste neben der Art des Steppstichs stickt
+jeden Stich so oft (ein Bohnenstich), für eine kräftigere Linie.
+
+**Eigenes Muster** (für einen Skulpturstich) stellt seine zwei
+Sticharten ein: die Länge, wie oft jeder Stich gestickt wird und wie
+viele davon **in Folge** kommen. Die Stiche werden etwas länger oder
+kürzer, damit zwischen zwei Ecken eine ganze Zahl von Stichen passt.
+
+**Kürzere Stiche in Kurven** (in **Effekte**) hält jeden Stich nahe an
+seiner Linie: Wo die Linie sich biegt, werden die Stiche kürzer, damit
+kein Stich weiter von der Linie entfernt ist als der Abstand, den Sie
+einstellen. 0,1 mm ist ein guter Anfang. Gerade Teile behalten die
+eingestellte Länge. Es gilt für Linien, Wellen, Redwork und Verzweigung.
+
+Die Umrissarten einer Linie sind außerdem:
 
 - **Motivlinie**: ein Motiv, das sich entlang der Linie wiederholt. Legen
   Sie **Motivlänge**, **Motivhöhe** und **Lücke** fest.

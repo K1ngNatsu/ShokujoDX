@@ -741,10 +741,21 @@ pub(crate) fn kind_detail(kind: &ObjectKind) -> String {
             (None, Some(_)) => tr("Motif run").into(),
             (None, None) if params.cut => fill("Cut line · {}", &[&mm1(params.stitch_length_mm)]),
             (None, None) => {
-                let kind = if params.repeats >= 3 {
-                    tr("Bean stitch")
-                } else {
-                    tr("Running")
+                if params.style == emb_model::RunStyle::Sculpture
+                    && let Some(s) = &params.sculpt
+                {
+                    let lengths = format!("{} / {}", mm1(s.first.stitch_mm), mm1(s.second.stitch_mm));
+                    return fill("{} · {}", &[&tr("Sculpture run"), &lengths]);
+                }
+                let kind = match params.repeats {
+                    // (An even number sews one time more.)
+                    5.. => format!(
+                        "{} {}×",
+                        tr("Bean stitch"),
+                        params.repeats.min(emb_stitch::running::MAX_REPEATS) | 1
+                    ),
+                    3.. => tr("Bean stitch").to_string(),
+                    _ => tr("Running").to_string(),
                 };
                 fill("{} · {}", &[&kind, &mm1(params.stitch_length_mm)])
             }

@@ -259,16 +259,18 @@ fn hand_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, value: f64) {
 
 /// Effects of a plain running line: hand stitch and cording.
 pub fn running_effects(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, p: &RunningParams) {
-    egui::CollapsingHeader::new(tr("Effects"))
-        .id_salt("fx_run")
-        .show(ui, |ui| {
-            hand_ui(ui, st, id, p.hand_mm);
-            check(ui, st, id, tr("Cording"), tr(words::CORDING_HELP), p.cording, |k, v| {
-                if let Some(r) = run_params(k) {
-                    r.cording = v;
-                }
-            });
+    crate::stitch_control::folded(ui, tr("Effects"), "fx_run").show(ui, |ui| {
+        // The needle points of a manual line are the points of the line.
+        if p.style != emb_model::RunStyle::Manual && !p.cording {
+            crate::stitch_control::curve_gap_ui(ui, st, id, p);
+        }
+        hand_ui(ui, st, id, p.hand_mm);
+        check(ui, st, id, tr("Cording"), tr(words::CORDING_HELP), p.cording, |k, v| {
+            if let Some(r) = run_params(k) {
+                r.cording = v;
+            }
         });
+    });
 }
 
 /// The corner type of a line with a width, and for mitre corners of a
@@ -324,157 +326,153 @@ pub fn corner_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &LineBor
 
 /// Effects of a column (satin column or line with a width).
 pub fn column_effects(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, p: &SatinParams) {
-    egui::CollapsingHeader::new(tr("Effects"))
-        .id_salt("fx_col")
-        .show(ui, |ui| {
-            let set = |f: fn(&mut SatinParams, f64)| {
-                move |k: &mut ObjectKind, v: f64| {
-                    if let Some(c) = column_params(k) {
-                        f(c, v);
-                    }
+    crate::stitch_control::folded(ui, tr("Effects"), "fx_col").show(ui, |ui| {
+        let set = |f: fn(&mut SatinParams, f64)| {
+            move |k: &mut ObjectKind, v: f64| {
+                if let Some(c) = column_params(k) {
+                    f(c, v);
                 }
-            };
-            check(
-                ui,
-                st,
-                id,
-                tr("Auto jump"),
-                tr(words::AUTO_JUMP_HELP),
-                p.auto_jump,
-                |k, v| {
-                    if let Some(c) = column_params(k) {
-                        c.auto_jump = v;
-                    }
-                },
-            );
+            }
+        };
+        check(
+            ui,
+            st,
+            id,
+            tr("Auto jump"),
+            tr(words::AUTO_JUMP_HELP),
+            p.auto_jump,
+            |k, v| {
+                if let Some(c) = column_params(k) {
+                    c.auto_jump = v;
+                }
+            },
+        );
+        slider(
+            ui,
+            st,
+            id,
+            Effect {
+                key: "frac",
+                label: tr("Spacing measured at"),
+                help: tr(words::FRACTIONAL_HELP),
+                range: 0.0..=1.0,
+                suffix: " of the width",
+            },
+            p.spacing_at,
+            set(|c, v| c.spacing_at = v),
+        );
+        check(
+            ui,
+            st,
+            id,
+            tr("Auto spacing"),
+            tr(words::AUTO_SPACING_HELP),
+            p.auto_spacing,
+            |k, v| {
+                if let Some(c) = column_params(k) {
+                    c.auto_spacing = v;
+                }
+            },
+        );
+        accordion_ui(ui, st, id, &p.accordion);
+        slider(
+            ui,
+            st,
+            id,
+            Effect {
+                key: "jagged",
+                label: tr("Jagged edge"),
+                help: tr(words::JAGGED_HELP),
+                range: 0.0..=5.0,
+                suffix: " mm",
+            },
+            p.jagged_mm,
+            set(|c, v| c.jagged_mm = v),
+        );
+        hand_ui(ui, st, id, p.hand_mm);
+        slider(
+            ui,
+            st,
+            id,
+            Effect {
+                key: "pct",
+                label: tr("Pull compensation"),
+                help: tr(words::PULL_PERCENT_HELP),
+                range: 0.0..=30.0,
+                suffix: " % of the width",
+            },
+            p.pull_percent,
+            set(|c, v| c.pull_percent = v),
+        );
+        check(
+            ui,
+            st,
+            id,
+            tr("Other pull for rail B"),
+            tr(words::PULL_SIDES_HELP),
+            p.pull_b_mm.is_some(),
+            |k, v| {
+                if let Some(c) = column_params(k) {
+                    c.pull_b_mm = v.then_some(c.pull_compensation_mm);
+                }
+            },
+        );
+        if let Some(b) = p.pull_b_mm {
             slider(
                 ui,
                 st,
                 id,
                 Effect {
-                    key: "frac",
-                    label: tr("Spacing measured at"),
-                    help: tr(words::FRACTIONAL_HELP),
+                    key: "pullb",
+                    label: tr("Rail B pull"),
+                    help: tr(words::PULL_SIDES_HELP),
                     range: 0.0..=1.0,
-                    suffix: " of the width",
-                },
-                p.spacing_at,
-                set(|c, v| c.spacing_at = v),
-            );
-            check(
-                ui,
-                st,
-                id,
-                tr("Auto spacing"),
-                tr(words::AUTO_SPACING_HELP),
-                p.auto_spacing,
-                |k, v| {
-                    if let Some(c) = column_params(k) {
-                        c.auto_spacing = v;
-                    }
-                },
-            );
-            accordion_ui(ui, st, id, &p.accordion);
-            slider(
-                ui,
-                st,
-                id,
-                Effect {
-                    key: "jagged",
-                    label: tr("Jagged edge"),
-                    help: tr(words::JAGGED_HELP),
-                    range: 0.0..=5.0,
                     suffix: " mm",
                 },
-                p.jagged_mm,
-                set(|c, v| c.jagged_mm = v),
+                b,
+                set(|c, v| c.pull_b_mm = Some(v)),
             );
-            hand_ui(ui, st, id, p.hand_mm);
-            slider(
-                ui,
-                st,
-                id,
-                Effect {
-                    key: "pct",
-                    label: tr("Pull compensation"),
-                    help: tr(words::PULL_PERCENT_HELP),
-                    range: 0.0..=30.0,
-                    suffix: " % of the width",
-                },
-                p.pull_percent,
-                set(|c, v| c.pull_percent = v),
-            );
-            check(
-                ui,
-                st,
-                id,
-                tr("Other pull for rail B"),
-                tr(words::PULL_SIDES_HELP),
-                p.pull_b_mm.is_some(),
-                |k, v| {
-                    if let Some(c) = column_params(k) {
-                        c.pull_b_mm = v.then_some(c.pull_compensation_mm);
-                    }
-                },
-            );
-            if let Some(b) = p.pull_b_mm {
-                slider(
-                    ui,
-                    st,
-                    id,
-                    Effect {
-                        key: "pullb",
-                        label: tr("Rail B pull"),
-                        help: tr(words::PULL_SIDES_HELP),
-                        range: 0.0..=1.0,
-                        suffix: " mm",
-                    },
-                    b,
-                    set(|c, v| c.pull_b_mm = Some(v)),
-                );
-            }
-        });
+        }
+    });
 }
 
 /// Effects of a fill.
 pub fn fill_effects(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, p: &FillParams) {
-    egui::CollapsingHeader::new(tr("Effects"))
-        .id_salt("fx_fill")
-        .show(ui, |ui| {
-            check(
-                ui,
-                st,
-                id,
-                tr("Trapunto"),
-                tr(words::TRAPUNTO_HELP),
-                p.trapunto,
-                |k, v| {
-                    if let Some(f) = fill_params(k) {
-                        f.trapunto = v;
-                    }
-                },
-            );
-            accordion_ui(ui, st, id, &p.accordion);
-            slider(
-                ui,
-                st,
-                id,
-                Effect {
-                    key: "jagged",
-                    label: tr("Jagged edge"),
-                    help: tr(words::JAGGED_HELP),
-                    range: 0.0..=5.0,
-                    suffix: " mm",
-                },
-                p.jagged_mm,
-                |k, v| {
-                    if let Some(f) = fill_params(k) {
-                        f.jagged_mm = v;
-                    }
-                },
-            );
-            hand_ui(ui, st, id, p.hand_mm);
-        });
+    crate::stitch_control::folded(ui, tr("Effects"), "fx_fill").show(ui, |ui| {
+        check(
+            ui,
+            st,
+            id,
+            tr("Trapunto"),
+            tr(words::TRAPUNTO_HELP),
+            p.trapunto,
+            |k, v| {
+                if let Some(f) = fill_params(k) {
+                    f.trapunto = v;
+                }
+            },
+        );
+        accordion_ui(ui, st, id, &p.accordion);
+        slider(
+            ui,
+            st,
+            id,
+            Effect {
+                key: "jagged",
+                label: tr("Jagged edge"),
+                help: tr(words::JAGGED_HELP),
+                range: 0.0..=5.0,
+                suffix: " mm",
+            },
+            p.jagged_mm,
+            |k, v| {
+                if let Some(f) = fill_params(k) {
+                    f.jagged_mm = v;
+                }
+            },
+        );
+        hand_ui(ui, st, id, p.hand_mm);
+    });
 }
 
 #[cfg(test)]
@@ -545,11 +543,7 @@ mod tests {
                 let st = &mut h.st;
                 let mut out = h.ctx.run_ui(input, |ui| {
                     // Open every Effects section.
-                    for salt in ["fx_run", "fx_col", "fx_fill"] {
-                        let cid = ui.make_persistent_id(salt);
-                        egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), cid, true)
-                            .store(ui.ctx());
-                    }
+                    crate::stitch_control::open_folded(ui.ctx());
                     egui::CentralPanel::default().show(ui, |ui| crate::panels::properties(ui, st));
                 });
                 out.textures_delta.clear();

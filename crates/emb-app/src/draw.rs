@@ -561,14 +561,15 @@ pub fn run_type_combo(ui: &mut egui::Ui, p: &mut RunningParams) -> bool {
                 changed |= ui.selectable_value(&mut p.style, s, name(s)).changed();
             }
         });
-    let mut triple = p.repeats >= 3;
-    if ui
-        .checkbox(&mut triple, tr("Triple"))
-        .on_hover_text(tr("Bean stitch: each stitch three times"))
-        .changed()
-    {
-        p.repeats = if triple { 3 } else { 1 };
-        changed = true;
+    // A sculpture run with its own pattern sets the times there.
+    if p.style != RunStyle::Sculpture || p.sculpt.is_none() {
+        changed |= crate::stitch_control::times_combo(
+            ui,
+            "run_times",
+            &mut p.repeats,
+            emb_stitch::running::MAX_REPEATS,
+            tr("Bean stitch: how many times each stitch sews (forward, back, forward). 3× is a triple stitch."),
+        );
     }
     let pass_name = |s: RunPass| match s {
         RunPass::Once => tr("Once"),

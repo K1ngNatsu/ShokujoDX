@@ -31,8 +31,21 @@ El tipo de recta (barra de propiedades y Propiedades del objeto):
 | Recta escultura | Puntadas triples y sencillas alternadas, para que la línea parezca una hilera de cuentas. |
 | Manual | Los puntos de la línea son los puntos de aguja. |
 
-**Triple** borda cada puntada tres veces (una puntada de frijol), para una
-línea más marcada. Los tipos de contorno de una línea son también:
+**3×** a **9×** en la lista junto al tipo de recta borda cada puntada
+ese número de veces (una puntada de frijol), para una línea más marcada.
+
+**Patrón propio** (para una recta escultura) ajusta sus dos tipos de
+puntadas: el largo, cuántas veces se borda cada puntada y cuántas van
+**seguidas**. Las puntadas se alargan o se acortan un poco para que
+quepa un número entero de ellas entre dos esquinas.
+
+**Puntadas más cortas en curvas** (en **Efectos**) mantiene cada puntada
+cerca de su línea: donde la línea se curva, las puntadas se acortan para
+que ninguna quede más lejos de la línea que la distancia que usted
+ajusta. 0,1 mm es un buen comienzo. Las partes rectas mantienen el largo
+ajustado. Funciona en líneas, ondas, redwork y ramificación.
+
+Los tipos de contorno de una línea son también:
 
 - **Hilera de motivos**: un motivo repetido a lo largo de la línea. Defina
   la **Longitud del motivo**, la **Altura del motivo** y el **Hueco**.

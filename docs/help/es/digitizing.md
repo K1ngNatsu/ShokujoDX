@@ -64,8 +64,8 @@ táctiles](canvas)).
 
 La barra de propiedades de una línea tiene el tipo de recta (**Recta**,
 **Pespunte**, **Punto de tallo**, **Recta escultura**, **Manual**),
-**Triple** (cada puntada tres veces, una puntada de frijol), la longitud de
-puntada y la pasada: **Una vez**, **Ida y vuelta** (adelante y atrás),
+la puntada de frijol (**1×** a **9×**: cuántas veces se borda cada
+puntada), la longitud de puntada y la pasada: **Una vez**, **Ida y vuelta** (adelante y atrás),
 **Repetir** (dos veces), **Redwork** o **Ramificación** (todas las líneas
 del objeto como una red). Vea [Tipos de puntada](stitch-types).
 
