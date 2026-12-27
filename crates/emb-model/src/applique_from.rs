@@ -245,6 +245,8 @@ impl Design {
             borders.retain(|b| !b.inside.is_empty());
         }
 
+        let source_ids: Vec<ObjectId> = sources.iter().map(|s| s.1).collect();
+
         // The edges that the borders cover.
         let depth = tack_depth(params);
         let mut used = vec![false; borders.len()];
@@ -277,6 +279,7 @@ impl Design {
                     }
                 }
             }
+            (piece.fabric, piece.picture) = self.fabric_under(r, &source_ids);
             pieces.push(piece);
         }
         let used: Vec<&Border> = borders.iter().zip(&used).filter(|(_, u)| **u).map(|(b, _)| b).collect();
@@ -289,6 +292,11 @@ impl Design {
         }
         if p.fabric.is_none() {
             p.fabric = sources.iter().find_map(|s| self.fabric_color(s.1));
+        }
+        // (The color of the object needs no color of the piece, and the color
+        // of the current settings goes on all.)
+        for pc in &mut pieces {
+            pc.fabric = (pc.fabric).filter(|c| params.fabric.is_none() && p.fabric != Some(*c));
         }
 
         // The thread of the placement and the tack-down: that of the
@@ -313,8 +321,6 @@ impl Design {
             .map(|b| b.id)
             .collect();
         let moved: Vec<ObjectId> = used.iter().map(|b| b.id).collect();
-        let source_ids: Vec<ObjectId> = sources.iter().map(|s| s.1).collect();
-
         // The border traces end (the record keeps them).
         let (traces, kept): (Vec<BorderTrace>, Vec<BorderTrace>) = std::mem::take(&mut self.border_traces)
             .into_iter()
@@ -345,6 +351,25 @@ impl Design {
             traces,
         });
         Ok(id)
+    }
+
+    /// The color and the picture of the fabric that `r` has most of, from the
+    /// pieces of the appliqués `ids`.
+    fn fabric_under(&self, r: &Region, ids: &[ObjectId]) -> (Option<Rgb>, Option<crate::FabricFit>) {
+        let mut best = (0.0, (None, None));
+        for o in ids.iter().filter_map(|id| self.object(*id)) {
+            let ObjectKind::Applique { pieces, params } = &o.kind else {
+                continue;
+            };
+            for pc in pieces {
+                let area = crate::shaping::even_odd(&Path::joined(std::iter::once(&pc.outer).chain(&pc.holes)));
+                let common = total_area(&region::intersection(&area, std::slice::from_ref(r)));
+                if common > best.0 {
+                    best = (common, (pc.fabric.or(params.fabric), pc.picture));
+                }
+            }
+        }
+        best.1
     }
 
     /// The fabric color for an appliqué that replaces object `id`: the
@@ -454,6 +479,37 @@ mod tests {
         match &d.object(id).unwrap().kind {
             ObjectKind::Applique { pieces, params } => (pieces.clone(), params.clone()),
             k => panic!("not appliqué: {}", k.type_name()),
+        }
+    }
+
+    /// The picture, the turn and the color of a fabric stay on its piece.
+    #[test]
+    fn an_applique_of_appliques_keeps_the_fabrics() {
+        let mut d = Design::new("a");
+        let t = d.add_thread("red", Rgb(200, 0, 0));
+        let fit = crate::FabricFit {
+            angle_deg: 30.0,
+            ..crate::FabricFit::new(7)
+        };
+        let mut add = |c: f64, picture: Option<crate::FabricFit>, color: Rgb| {
+            let mut pc = AppliquePiece::new(square(c, 8.0), Vec::new());
+            pc.picture = picture;
+            let params = AppliqueParams {
+                fabric: Some(color),
+                ..Default::default()
+            };
+            let pieces = vec![pc];
+            d.add_object(t, ObjectKind::Applique { pieces, params })
+        };
+        let ids = [add(0.0, None, Rgb(1, 2, 3)), add(40.0, Some(fit), Rgb(4, 5, 6))];
+        let id = d.applique_from(&ids, &AppliqueParams::default()).unwrap();
+        let (pieces, params) = applique(&d, id);
+        assert_eq!(pieces.len(), 2);
+        for pc in &pieces {
+            let second = pc.middle().x > 20.0;
+            assert_eq!(pc.picture, second.then_some(fit));
+            let color = if second { Rgb(4, 5, 6) } else { Rgb(1, 2, 3) };
+            assert_eq!(pc.fabric_color(&params), color);
         }
     }
 

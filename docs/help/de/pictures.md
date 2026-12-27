@@ -22,18 +22,31 @@ Ergebnis.
 
 **Datei > Hintergrundbild laden** legt ein PNG-, JPEG-, BMP-, TIFF- oder
 GIF-Bild abgeblendet unter das Design, damit Sie darauf zeichnen können.
-Ein Foto von einem Telefon kommt aufrecht an. Das Bild ist gesperrt, darum
-verschiebt ein Klick darauf es nicht.
+Ein Foto von einem Telefon kommt aufrecht an, und ohne den Ort, die Zeit und
+die Kamera, die das Telefon hineingeschrieben hat: Die Designdatei gibt sie
+nicht an Kunden weiter. Das Bild ist gesperrt, darum verschiebt ein Klick
+darauf es nicht.
 
 Der Teil **Hintergrundbild** der Objekteigenschaften (klicken Sie auf eine
 leere Stelle der Arbeitsfläche) hat:
 
 - **Zeigen**, **Sperren** und die Abblendung des Bilds.
 - **Breite** (die Höhe folgt), **Mitte X** und **Y**.
-- **Ersetzen…** lädt ein anderes Bild an derselben Stelle.
+- **Ersetzen…** lädt ein anderes Bild anstelle von diesem.
+- **Bild hinzufügen…** legt ein weiteres Bild obenauf. Eine Liste zeigt
+  alle Bilder, das oberste zuerst: Klicken Sie ein Bild an, um es zu
+  ändern, und verschieben Sie es mit den Pfeilen nach oben oder unten.
+  Nachzeichnen, Zuschneiden und die anderen Bildwerkzeuge arbeiten mit dem
+  Bild, das Sie angeklickt haben.
 - **In anderem Programm bearbeiten** öffnet das Bild im Bildprogramm des
   Computers. Speichern Sie es dort: Das Hintergrundbild ändert sich hier.
 - **Entfernen**.
+
+Sie können ein Bild auch in einem anderen Programm kopieren (ein
+Bildschirmfoto, ein Bild aus dem Web) und auf der Arbeitsfläche **Strg+V**
+drücken oder auf **Grafik > Bild > Bild einfügen** klicken. Ein neues Bild
+über anderen ist nicht gesperrt: Ziehen Sie es an seinen Platz, und sperren
+Sie es dann.
 
 Das Hintergrundbild wird nicht gestickt.
 

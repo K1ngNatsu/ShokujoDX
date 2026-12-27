@@ -11,9 +11,9 @@
 //!
 //! A letter with no part left does not sew.
 
-use emb_geom::region::{self, Region};
+use emb_geom::region::Region;
 use emb_geom::{BBox, Path, Point, Polyline};
-use emb_model::{AppliquePiece, Letter, Lettering, ObjectKind, SatinGeometry};
+use emb_model::{Letter, Lettering, ObjectKind, SatinGeometry};
 
 use crate::satin::Column;
 use crate::travel::Shape;
@@ -28,8 +28,6 @@ const RUNG_EVERY: usize = 5;
 const MIN_LINE_MM: f64 = 0.3;
 /// Fill pieces smaller than this do not sew, in mm².
 const MIN_AREA_MM2: f64 = 0.05;
-/// Fabric narrower than this does not sew, in mm.
-const MIN_FABRIC_MM: f64 = 2.0;
 /// Tolerance to flatten outlines, in mm.
 const FLATTEN_TOL_MM: f64 = 0.05;
 
@@ -165,31 +163,10 @@ fn cut_part(part: &ObjectKind, cut: &Cut, l: &Lettering) -> Vec<ObjectKind> {
                 params: params.clone(),
             }]
         }
-        // The fabric leaves out the cut area, and the cover goes along its new
-        // edge: it goes out of the outline, so the fabric stops before the cut.
+        // The fabric leaves out the cut area, and its lines and its cover go
+        // along the new edge.
         ObjectKind::Applique { pieces, params } => {
-            let p = l.applique_params().unwrap_or(params);
-            let out = if p.cover {
-                p.cover_outside_mm.clamp(0.0, 10.0)
-            } else {
-                0.0
-            };
-            let wide = region::offset(&cut.regions, out, region::Join::Round);
-            let pieces: Vec<AppliquePiece> = (pieces.iter())
-                .flat_map(|pc| {
-                    let holes: Vec<Polyline> = pc.holes.iter().flat_map(|h| h.flatten(FLATTEN_TOL_MM)).collect();
-                    let area = Shape::new(&pc.outer.flatten(FLATTEN_TOL_MM), &holes).regions;
-                    region::difference(&area, &wide)
-                })
-                // The cover and the tack-down need this much fabric.
-                .filter(|r| {
-                    !region::offset(std::slice::from_ref(r), -MIN_FABRIC_MM / 2.0, region::Join::Miter).is_empty()
-                })
-                .map(|r| {
-                    let holes = r.holes.iter().map(|h| Path::polygon(h)).collect();
-                    AppliquePiece::new(Path::polygon(&r.outer), holes)
-                })
-                .collect();
+            let pieces = l.applique_params().unwrap_or(params).cut_pieces(pieces, &cut.regions);
             if pieces.is_empty() {
                 return Vec::new();
             }

@@ -181,7 +181,7 @@ impl AppState {
                         colors[block].length_mm += p.distance(r.pos);
                     }
                 }
-                StitchKind::Jump => info.jumps += 1,
+                StitchKind::Jump | StitchKind::FrameOut => info.jumps += 1,
                 StitchKind::Trim => info.trims += 1,
                 StitchKind::Stop => info.stops += 1,
                 StitchKind::Slow | StitchKind::Fast => {}

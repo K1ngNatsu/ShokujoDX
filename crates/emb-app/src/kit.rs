@@ -405,6 +405,17 @@ pub fn option_row(ui: &mut egui::Ui, icon: &str, name: &str, text: &str) -> egui
     resp
 }
 
+/// The place of [`unfold`] in the memory of the window.
+pub fn unfold_id() -> egui::Id {
+    egui::Id::new("unfold the folded parts")
+}
+
+/// `Some(true)`: a folded part is open. The pictures of the windows set it,
+/// to show what is in the part; else the user opens and closes it.
+pub fn unfold(ctx: &egui::Context) -> Option<bool> {
+    ctx.data(|d| d.get_temp(unfold_id()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

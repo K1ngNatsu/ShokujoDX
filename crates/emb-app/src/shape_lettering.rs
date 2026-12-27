@@ -574,6 +574,53 @@ mod tests {
         assert!(!st.can(crate::ribbon::Cmd::MakeLettersAgain, &s));
     }
 
+    /// The last font of the user is a special font (P32): the lettering from
+    /// shapes and Make Letters Again take no foam, no fabric and no color of
+    /// it, and the lettering in that font stays as it is.
+    #[test]
+    fn make_letters_again_after_a_special_font() {
+        let mut st = state();
+        use emb_letter::special::Look;
+        let block = emb_letter::bundled::embroidery("Block Sans").unwrap();
+        for (k, look) in [Look::Foam, Look::Applique, Look::Shadow].into_iter().enumerate() {
+            let name = look.name();
+            let f = emb_letter::special::make(&block, look, name).unwrap();
+            let mut l = Lettering::new(
+                "AB",
+                emb_letter::LetterSource::font_ref(&f),
+                30.0,
+                Point::new(-30.0, 60.0 + 50.0 * k as f64),
+            );
+            emb_letter::relayout(&mut l, &f);
+            let special = st.doc.edit("special", |d| {
+                emb_letter::special::set_up(d, &mut l, None, &f, None);
+                d.add_object(ThreadId(0), ObjectKind::Lettering(Box::new(l)))
+            });
+            let before = lettering_of(&st, special);
+            st.letter_font = before.font.clone();
+            let ids = letters(&mut st, "Rab", Point::new(-20.0, 10.0), false);
+            st.selection.set_all(ids);
+            st.start_lettering_from_shapes();
+            st.poll_shapes_job(true);
+            let id = st.selection.single().unwrap();
+            let made = lettering_of(&st, id);
+            assert!(made.from_shapes() && made.part_threads.is_empty(), "{name}");
+            assert!(made.applique.is_none() && !made.satin.puff, "{name}");
+            st.doc.edit("older", |d| {
+                let ObjectKind::Lettering(l) = &mut d.object_mut(id).unwrap().kind else {
+                    panic!()
+                };
+                l.shapes.as_mut().unwrap().letters[1].columns.clear();
+                emb_letter::relayout_shapes(l);
+            });
+            st.selection.set_all(vec![special, id]);
+            st.start_make_letters_again();
+            assert!(!st.poll_shapes_job(true));
+            assert_eq!(lettering_of(&st, id), made, "{name}");
+            assert_eq!(lettering_of(&st, special), before, "{name}");
+        }
+    }
+
     /// The check box Japanese text (ADR 0218): the letters are made again
     /// as letters of Japanese text in one undo step, and the lettering keeps
     /// the choice: Make Letters Again keeps it, and Undo takes it back.

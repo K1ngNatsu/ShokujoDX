@@ -197,7 +197,7 @@ impl AppState {
             .iter()
             .filter_map(|id| d.object(*id))
             .flat_map(colored_kinds)
-            .map(|(t, kind)| (d.thread(t).map_or(Rgb(0, 0, 0), |t| t.color), kind))
+            .map(|(t, kind)| (d.thread(t).map_or(Rgb(0, 0, 0), |t| t.color), d.with_plain_fabric(kind)))
             .collect();
         if objs.is_empty() {
             return Err(tr("Select the objects of the key design first.").into());

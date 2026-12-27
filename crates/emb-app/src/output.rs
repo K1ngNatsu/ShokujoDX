@@ -64,6 +64,9 @@ pub struct OutputProfile {
     /// The holes of a rhinestone template are this much larger than the
     /// stones, mm.
     pub stone_clearance_mm: f64,
+    /// For a design with appliqué: the pieces of fabric at full size, with
+    /// their numbers also on the worksheet (ADR 0306).
+    pub pattern_sheet: bool,
     /// The PNG design picture has the flat thread look (else the 3D look
     /// with the default light, on the texture of the fabric).
     pub flat_picture: bool,
@@ -97,6 +100,7 @@ impl Default for OutputProfile {
             paper: Paper::Letter,
             stone_template: true,
             stone_clearance_mm: emb_model::bling::DEFAULT_CLEARANCE_MM,
+            pattern_sheet: false,
             flat_picture: false,
             picture_dpi: PICTURE_DPI[1],
             clear_picture: false,
@@ -178,6 +182,7 @@ impl OutputProfile {
             (self.csv, tr("Design properties (CSV)")),
             (self.color_files, tr("Thread color files (INF, EDR, COL)")),
             (self.stone_template && stones, tr("Rhinestone template (SVG, PDF)")),
+            (self.pattern_sheet, tr("Pattern sheet of the appliqué (PDF)")),
         ];
         all.extend(more.into_iter().filter(|(on, _)| *on).map(|(_, name)| name.to_string()));
         all.join(", ")
@@ -467,7 +472,8 @@ pub fn batch_files(
                 .as_deref()
                 .and_then(|m| c.machines.get(m))
                 .map(emb_stitch::PlanOptions::for_machine)
-                .unwrap_or_default();
+                .unwrap_or_default()
+                .with_hoop(&d, c.hoops);
             let plan = emb_stitch::build_plan(&d, &opts, &mut emb_stitch::StitchCache::default());
             let mut names = Names::new(&d, profile, folder, &name, Naming::Batch);
             // The project of the same design is there (a second run, or the
@@ -599,7 +605,7 @@ pub fn sheet_data(design: &Design, stitches: &StitchDesign, c: Catalogs, files: 
     }
     d.report = c.report();
     d.date = today();
-    d.background = design.background;
+    d.set_background(design);
     d.files = files;
     d
 }
@@ -671,10 +677,12 @@ pub fn planned_files(
         out.extend(emb_formats::colors::EXTENSIONS.iter().map(|e| format!("{name}.{e}")));
     }
     let stones = p.stone_template && !design.stones().is_empty();
+    let pattern = p.pattern_sheet && !emb_render::pattern_sheet::pieces(design).is_empty();
     for (on, end) in [
         (project, ".embproj"),
         (stones, " template.svg"),
         (stones, " template.pdf"),
+        (pattern, " pattern.pdf"),
         (p.worksheet, " worksheet.pdf"),
         (p.approval, " approval.pdf"),
         (p.colorway_sheet, " colorways.pdf"),
@@ -746,6 +754,7 @@ pub fn make_files(
         .map(|(k, h)| {
             let opts = design.machine.as_deref().and_then(|id| c.machines.get(id));
             let opts = opts.map(emb_stitch::PlanOptions::for_machine).unwrap_or_default();
+            let opts = opts.with_hoop(&h.design, c.hoops);
             let plan = emb_stitch::build_plan(&h.design, &opts, &mut Default::default());
             (format!("{name}_{}", k + 1), h.design, plan.stitches)
         })
@@ -798,12 +807,25 @@ pub fn make_files(
         add(folder.join(format!("{name} template.pdf")), pdf, &mut written);
     }
 
+    let mut fabric_pieces = Vec::new();
+    if profile.pattern_sheet {
+        fabric_pieces = emb_render::pattern_sheet::pieces(design);
+        let shown = crate::file::shown_name(&design.name);
+        let (mut pages, _) = emb_render::pattern_sheet::pattern_sheets(&fabric_pieces, &shown, profile.paper);
+        if !pages.is_empty() {
+            c.report().stamp(&mut pages);
+            let pdf = emb_render::pdf::write(&pages, &design.name);
+            add(folder.join(format!("{name} pattern.pdf")), pdf, &mut written);
+        }
+    }
+
     let files: Vec<String> = written
         .iter()
         .filter_map(|(p, _)| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .collect();
     let mut data = sheet_data(design, stitches, c, files);
     data.stop_notes = plan.stop_notes(design);
+    data.fabric_pieces = fabric_pieces;
     data.process_steps = sheet::process_steps(design, name);
     data.barcode = (profile.barcode != emb_render::barcode::BarcodeKind::None)
         .then(|| (profile.barcode, data.report.barcode_text(&data, name)));
@@ -889,6 +911,9 @@ impl AppState {
             .collect();
         let mut data = sheet_data(self.doc.design(), &plan.stitches, self.catalogs(), files);
         data.stop_notes = plan.stop_notes(self.doc.design());
+        if self.settings.output.pattern_sheet {
+            data.fabric_pieces = emb_render::pattern_sheet::pieces(self.doc.design());
+        }
         let kind = self.settings.output.barcode;
         let name = self
             .file_path
@@ -1500,6 +1525,7 @@ fn profile_ui(ui: &mut egui::Ui, st: &mut AppState, folder: &Path, name: &str, p
     let height = (ui.ctx().content_rect().height() - 340.0).max(140.0);
     egui::CollapsingHeader::new(tr("Details"))
         .id_salt("output_details")
+        .open(crate::kit::unfold(ui.ctx()))
         .show(ui, |ui| {
             egui::ScrollArea::vertical()
                 .max_height(height)
@@ -1623,6 +1649,11 @@ fn details_ui(ui: &mut egui::Ui, p: &mut OutputProfile, default: Vec<String>, na
             ));
         crate::bling::clearance_ui(ui, &mut p.stone_clearance_mm);
     });
+    ui.checkbox(&mut p.pattern_sheet, tr("Pattern sheet of the appliqué (PDF)"))
+        .on_hover_text(tr(
+            "For a design with appliqué: the pieces of fabric at full size on paper, to cut them out. The \
+             production worksheet gets the same numbers and a list of the pieces.",
+        ));
     ui.horizontal(|ui| {
         ui.label(tr("Paper"));
         let all = Paper::ALL.map(|x| (x, tr(x.label()), ""));

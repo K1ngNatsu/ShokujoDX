@@ -582,3 +582,70 @@ fn a_key_with_a_lettering_has_no_thread_of_another_design() {
     assert_eq!(new.objects().len(), 2);
     project::checked_string(&new).expect("it can be saved");
 }
+
+/// The steps and the covers of P29 on the letters of an appliqué font, with a
+/// knockout: the file for the cutter, the pattern sheet and the stitches agree.
+#[test]
+fn the_new_steps_of_applique_on_letters_of_fabric() {
+    use emb_model::{CutArea, CutLine, Knockout, applique::Cover};
+    let f = applique_font();
+    for cover in Cover::ALL {
+        for (outside, cut_line, frame_out) in [(0.0, None, false), (2.0, Some(1.0), true), (-1.0, Some(0.0), false)] {
+            let name = format!("{cover:?}, {outside}, {cut_line:?}");
+            let (mut d, id) = design(&f, "AB", 60.0);
+            let l = lettering(&mut d, id);
+            let mut p = l.applique_params().unwrap().clone();
+            p.placement_outside_mm = outside;
+            p.cut_line = cut_line.map(|outside_mm| CutLine {
+                outside_mm,
+                ..Default::default()
+            });
+            p.frame_out = frame_out;
+            p.set_cover_kind(cover);
+            l.applique = Some(Box::new(p.clone()));
+            l.apply_params();
+            assert_eq!(project::version_of(&d), 2, "{name}");
+            let back = project::from_str(&project::to_string(&d)).unwrap();
+            assert_eq!(back.object(id).unwrap().kind, d.object(id).unwrap().kind, "{name}");
+            // One stop for the fabric and one to cut it, for both letters.
+            assert_eq!(count(&d, StitchKind::Stop), 2, "{name}");
+            assert_eq!(count(&d, StitchKind::FrameOut), if frame_out { 2 } else { 0 }, "{name}");
+            let width = |d: &Design| {
+                let pieces = emb_formats::cutter::pieces_of(d, None);
+                let sheet = emb_render::pattern_sheet::pieces(d);
+                assert_eq!(pieces.len(), sheet.len(), "{name}");
+                for (a, b) in pieces.iter().zip(&sheet) {
+                    assert_eq!(a.rings.len(), b.rings.len(), "{name}");
+                }
+                let b = emb_geom::BBox::from_points(pieces[0].rings.iter().flatten().copied()).unwrap();
+                (pieces.len(), b.width())
+            };
+            let grown = 48.0 + 2.0 * cut_line.unwrap_or(0.0);
+            let (n, w) = width(&d);
+            assert!(n == 2 && (w - grown).abs() < 0.1, "{name}: {n} pieces, {w} mm");
+            // A band through the holes of the letters: each is two pieces.
+            let b = d.object(id).unwrap().control_bbox().unwrap();
+            let band = emb_geom::BBox::from_center_size(b.center(), b.width() + 20.0, 12.0);
+            let ring = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+                .map(|(x, y)| band.center() + Point::new(x * band.width() / 2.0, y * band.height() / 2.0));
+            lettering(&mut d, id).knockout = Some(Knockout {
+                overlap_mm: 0.0,
+                area: vec![CutArea::from_region(&emb_geom::region::Region::new(
+                    ring.to_vec(),
+                    Vec::new(),
+                ))],
+            });
+            assert_eq!(width(&d).0, 4, "{name}");
+            assert_eq!(emb_render::sheet::fabric_areas(&d).len(), 4, "{name}");
+            let plan = emb_stitch::build_plan(&d, &emb_stitch::PlanOptions::default(), &mut Default::default());
+            // The pull compensation of a column goes a little farther.
+            let free = band.expand(-0.7);
+            let wrong = (plan.stitches.records.iter())
+                .filter(|r| r.kind == StitchKind::Stitch && free.contains(r.pos))
+                .count();
+            // The line on the fabric (color 1) is cut too, and nothing sews there.
+            assert_eq!(wrong, 0, "{name}");
+            assert!(plan.stitches.stitch_count() > 300, "{name}");
+        }
+    }
+}

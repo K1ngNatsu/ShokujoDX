@@ -2312,7 +2312,8 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
             }
             Tool::Applique => {
                 p.applique.cover_width_mm = bar_length(ui, tr("Cover width"), p.applique.cover_width_mm, u, 1.0, 8.0);
-                p.applique.cover_satin.spacing_mm = bar_param(
+                if p.applique.cover_edge.is_none() {
+                    p.applique.cover_satin.spacing_mm = bar_param(
                     ui,
                     tr("Density"),
                     p.applique.cover_satin.spacing_mm,
@@ -2320,6 +2321,7 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
                     (0.2, 1.5),
                     (words::density, tr(words::DENSITY_HELP)),
                 );
+                }
                 ui.checkbox(&mut p.applique.placement, tr("Placement line"));
                 ui.checkbox(&mut p.applique.trim_stop, tr("Stop to cut"));
             }

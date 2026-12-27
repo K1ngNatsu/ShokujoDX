@@ -6,6 +6,7 @@ This file has the notes of one area of the project. The design, its object kinds
 
 - Stitch types are settings of the object kinds (ADR 0022).
 - Vector objects are an object kind with no stitches (ADR 0024).
+- Pictures (ADR 0300, 0301) are `emb_model::fabric_picture`: `Design::backdrop` is the current backdrop and `Design::pictures` has the others (go through `backdrops`, `add_backdrop`, `clear_backdrops`); `Design::fabric_pictures` has each fabric one time, and the pieces (`FabricFit`) and the background name it by its number. A command that copies objects to another design uses `paste_objects_with` or `take_fabrics`, or the pieces lose their fabric. Set a background color with `set_background_color` (it takes the picture away); `background_before` has the colors of before the picture. A picture that the user adds goes through `emb_art::metadata::without_metadata` (ADR 0307). After an edit that adds a picture, ask `Document::is_refused` before a message that says it is there.
 - Cross-stitch objects are an object kind with a cell grid and no paths (ADR 0038); rhinestone objects sew nothing and `Design::stones` places their stones with the overlap removal; the template takes its marks from the sewn marks object `Design::template_marks` (ADR 0039).
 
 ## Links

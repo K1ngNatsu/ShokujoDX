@@ -30,7 +30,7 @@ const SMART_FILL_HALF_MM: f64 = 0.15;
 const PICK_PX: f32 = 6.0;
 
 /// The kinds whose outlines are borders for Smart Fill and Trim Segment.
-fn is_border(k: &ObjectKind) -> bool {
+pub(crate) fn is_border(k: &ObjectKind) -> bool {
     matches!(
         k,
         ObjectKind::Running { .. }
@@ -52,7 +52,7 @@ fn flat(p: &Path) -> Vec<Polyline> {
 
 impl AppState {
     /// The outlines of the shown objects, but not of `skip`.
-    fn border_lines(&self, skip: Option<ObjectId>) -> Vec<Polyline> {
+    pub(crate) fn border_lines(&self, skip: Option<ObjectId>) -> Vec<Polyline> {
         self.doc
             .design()
             .objects()
@@ -303,6 +303,7 @@ pub fn tool_input(response: &egui::Response, st: &mut AppState, map: &ViewMap) {
     let p = map.to_design(pos);
     match st.tool {
         crate::draw::Tool::SmartFill => st.smart_fill(p),
+        crate::draw::Tool::FabricFill => st.fabric_fill(p, response.ctx.input(|i| i.modifiers.shift)),
         crate::draw::Tool::TrimSegment => st.trim_segment(p, f64::from(st.reach(PICK_PX)) / st.view.scale()),
         _ => {}
     }

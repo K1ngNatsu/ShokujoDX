@@ -138,6 +138,10 @@ Eingabe. Das Programm stickt eine Platzierungslinie, hält an, stickt einen
 Heftstich, hält an, damit Sie den Stoff zuschneiden können, und stickt
 einen Abdecksatin. Siehe [Anleitung: eine Applikation](tutorial-applique).
 
+**Mit Stoff füllen** macht aus einer Fläche zwischen Linien ein Stoffteil
+einer Applikation: Klicken Sie hinein. Jeder Klick fügt der ausgewählten
+Applikation ein Teil hinzu.
+
 ## Die Form ändern: Umformen
 
 1. Wählen Sie das Objekt aus und klicken Sie auf **Umformen**

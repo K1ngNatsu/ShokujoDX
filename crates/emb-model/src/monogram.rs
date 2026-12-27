@@ -387,6 +387,10 @@ pub struct Ornament {
     /// The name of that design, for the list.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub design_name: String,
+    /// The pictures of the fabrics that the objects of `design` have, each one
+    /// time.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fabrics: Vec<crate::FabricPicture>,
 }
 
 impl Ornament {
@@ -400,6 +404,7 @@ impl Ornament {
             pattern: FillPattern::Tatami,
             design: Vec::new(),
             design_name: String::new(),
+            fabrics: Vec::new(),
         }
     }
 }
@@ -501,6 +506,8 @@ impl MonogramSpec {
             && self.more_ornaments.len() <= MAX_ORNAMENTS
             && self.more_ornaments.iter().all(|o| {
                 size(o.size_mm)
+                    && o.fabrics.len() <= crate::fabric_picture::MAX_FABRIC_PICTURES
+                    && o.fabrics.iter().all(|f| f.is_right())
                     && o.design.len() <= MAX_ORNAMENT_PARTS
                     && o.design.iter().all(|p| {
                         crate::project::kind_in_range(&p.kind) && p.loose.as_ref().is_none_or(|l| l.is_right())

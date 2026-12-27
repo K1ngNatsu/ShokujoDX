@@ -21,7 +21,10 @@ A monogram had one border, one kind of ornament and satin letters.
   machine functions and its functions at stitches. In a new design each thread
   number becomes a thread of that design. Before, a lettering with a second
   color kept the numbers of its own design, and the new design could not be
-  saved. A key of a keyboard collection has only shapes and colors: a lettering
+  saved. The pictures of its fabrics (ADR 0301) are in the ornament, each one
+  time (`Ornament::fabrics`), and go in the new design with new numbers. So a
+  design with such a monogram has each picture two times in its file: in the
+  design and in the settings of the monogram. A key of a keyboard collection has only shapes and colors: a lettering
   in it loses the threads of its letters.
 - A change of a monogram keeps the threads that the user gave to the colors of
   the font.

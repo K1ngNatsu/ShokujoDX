@@ -400,6 +400,9 @@ fn more_ornament(o: &Ornament, spec: &MonogramSpec, b: &BBox) -> Vec<OrnamentPar
             .then(Transform::translate(at.x, at.y));
         for p in &mut parts {
             p.transform(&to);
+            if let Some(l) = &mut p.loose {
+                l.fabrics.clone_from(&o.fabrics);
+            }
         }
         // The way to the next ornament would show.
         if let Some(l) = parts.last_mut().and_then(|p| p.loose.as_mut())

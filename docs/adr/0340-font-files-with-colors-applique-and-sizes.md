@@ -28,9 +28,16 @@ heights but its fill letter.
   changes them. The fabric shows on the canvas and in the pictures, the
   cutter file has the pieces, and Break Apart and an Ink/Stitch file have one
   appliqué object. A second Break Apart gives one object for each piece.
-  Knockout cuts the fabric: the piece stops before the cut by the width of the
-  cover outside the edge, so that the cover stays out of the cut. A rest
-  narrower than 2 mm does not sew.
+  Knockout cuts the fabric (`AppliqueParams::cut_pieces`): the piece stops
+  before the cut by the largest distance that its cover, its placement line
+  and its cutting line go out of the outline, so that all of them stay out of
+  the cut. A rest narrower than 2 mm does not sew. The cutter file, the
+  pattern sheet and the pictures have the same pieces.
+- **The steps of P29** (ADR 0303, 0304: the offsets, the cutting line, the
+  covers, frame out) are in the properties of an appliqué lettering too. A
+  letter has a fabric color and no fabric picture: the pieces come from the
+  font, and a font file has no pictures. A letter that is made from a piece
+  with a picture gets the mean color of the picture.
 - **Versions of a letter** (`EmbLetter::sizes`): other parts for lettering
   from a height on. The letter keeps its width. The scale of one letter
   counts, as for the fill letters (ADR 0181).

@@ -2,7 +2,7 @@
 id: tutorial-applique
 title: "Anleitung: eine Applikation"
 group: tutorials
-keywords: anleitung, applikation, applique, stoffstück, platzierung, heftstich, abdeckung, satin, stopp, schneiden, schneideplotter-datei, lagen, kombinieren, teilweise, aus auswahl, zurück zum original, rand als abdeckung
+keywords: anleitung, applikation, applique, stoffstück, platzierung, heftstich, abdeckung, satin, stopp, schneiden, schneideplotter-datei, lagen, kombinieren, teilweise, aus auswahl, zurück zum original, rand als abdeckung, mit stoff füllen, quilt, buntglas, verschmelzen, schnittbogen, schlingstich, e-stich, zickzack, erhaben, rahmen heraus, schnittlinie, stoffbild
 ---
 # Anleitung: eine Applikation
 
@@ -39,8 +39,8 @@ der Applikation:
    **Zickzack** für Stoff, der ausfranst; legen Sie die **Zickzackbreite**
    und den Abstand **Innerhalb des Umrisses** fest. **Stopp zum Zuschneiden
    des Stoffs** lässt die Maschine nach dem Heftstich anhalten.
-3. **Satin-Abdeckung**: ein Satinrand über der geschnittenen Kante. Legen
-   Sie die **Abdeckbreite** (3 bis 4 mm ist üblich) und den Abstand
+3. **Abdeckung**: Stiche über der geschnittenen Kante, meist **Satin**.
+   Legen Sie die **Abdeckbreite** (3 bis 4 mm ist üblich) und den Abstand
    **Außerhalb des Umrisses** fest.
 
 Legen Sie die **Stofffarbe** fest, damit die Arbeitsfläche und die Bilder
@@ -68,13 +68,73 @@ der 3D-Ansicht fest (Köper, wenn Sie sie nicht festlegen).
 3. Sticken Sie den Heftstich. Die Maschine hält an.
 4. Nehmen Sie den Rahmen von der Maschine (spannen Sie den Stoff nicht
    aus). Schneiden Sie den Stoff dicht am Heftstich ab, außerhalb davon.
-5. Setzen Sie den Rahmen wieder ein, und sticken Sie die Satin-Abdeckung.
+5. Setzen Sie den Rahmen wieder ein, und sticken Sie die Abdeckung.
+
+## Andere Abdeckungen und Schritte
+
+- **3. Abdeckung** hat fünf Arten. **Satin** bedeckt die Kante ganz.
+  **Zickzack** ist offen und weich. **E-Stich** und **Schlingstich** sind
+  eine Linie neben der Kante mit Stichen in den Stoff, für Stoff, der nicht
+  ausfranst. **Erhabener Satin** steht hervor.
+- **An den Ecken drehen** dreht die Stiche einer Säule in jede Ecke. Es ist
+  bei einer neuen Zickzack- oder erhabenen Abdeckung eingeschaltet.
+- **Platzierungslinie außerhalb**: Mit 1 oder 2 mm sehen Sie die Linie rund
+  um das aufgelegte Stoffteil.
+- **Schnittlinie, dann Stopp**: eine Linie auf dem Stoff vor dem Heftstich.
+  Schneiden Sie an ihr, wenn die Maschine anhält. Nach dem Heftstich gibt
+  es dann keinen Stopp. Ein Loch oder ein schmales Teil ohne Platz für die
+  Linie hat keine, und die Objekteigenschaften sagen es.
+- **Rahmen bei den Stopps herausfahren**: Vor jedem Stopp schneidet die
+  Maschine den Faden und fährt den Rahmen zu Ihnen heraus; dann fährt sie
+  genau an die Stelle zurück. **Nadelposition** legt fest, wie weit:
+  **Auto** ist die Rückseite des Rahmens. **Der Rahmen an der Maschine muss
+  der Rahmen des Designs sein**: In einem kleineren würde die Nadel den
+  Rahmen treffen. PES-, PEC- und VP3-Dateien können diese Bewegung nicht
+  haben. Schalten Sie es aus, wenn Ihre Maschine den Rahmen selbst
+  herausfährt.
+
+## Ihren Stoff zeigen
+
+Machen Sie ein Foto des Stoffs gerade von oben. Klicken Sie auf
+**Digitalisieren > Applikation > Stoffbilder**, dann auf **Bild
+hinzufügen…**, und legen Sie die wirkliche Breite des Stoffs auf dem Foto
+fest. **Auf die Auswahl** legt ihn auf die ausgewählte Applikation;
+**Stoffbild** in den Objekteigenschaften tut das auch, und jedes Teil kann
+unter **Lagen** seinen eigenen haben. Die Arbeitsfläche, die 3D-Ansicht und
+das Freigabeblatt zeigen ihn.
+
+## Stoff aus einer Zeichnung
+
+Für eine Zeichnung mit vielen Flächen (ein Quilt, ein Buntglasfenster):
+
+1. Zeichnen oder importieren Sie die Linien.
+2. Klicken Sie auf **Digitalisieren > Applikation > Mit Stoff füllen**.
+3. Klicken Sie jede Fläche zwischen den Linien an. Jeder Klick fügt
+   derselben Applikation ein Teil hinzu, damit alle Teile mit denselben
+   Stopps gestickt werden. Lücken bis 0,8 mm schließen sich.
+   Umschalt+Klick beginnt eine neue Applikation, zum Beispiel für anderen
+   Stoff.
+
+**Stoffteile verschmelzen** macht aus Teilen, die sich berühren, ein Teil.
+**Bearbeiten > Aufteilen** macht aus jedem Teil eine Applikation.
+
+## Die Teile drucken
+
+**Digitalisieren > Applikation > Schnittbogen** erstellt ein PDF mit jedem
+Teil in Originalgröße und mit einer Nummer. Die Linie ist die Schnittlinie
+mit ihrem Abstand, wenn die Applikation eine hat, sonst der Umriss. Drucken Sie es mit 100 %, und
+messen Sie die Prüflinie. Ein Teil, das größer als das Papier ist, kommt
+auf mehrere Blätter: Schneiden Sie sie am grauen Rahmen, und fügen Sie sie
+an den Marken mit demselben Buchstaben zusammen. Schalten Sie
+**Schnittbogen der Applikation (PDF)** in **Design ausgeben** ein; dann
+zeigt das Arbeitsblatt dieselben Nummern und eine Liste der Teile.
 
 ## Das Stück mit einem Schneideplotter schneiden
 
 Wenn Sie eine Stoffschneidemaschine haben, klicken Sie auf
 **Digitalisieren > Applikation > Schneideplotter-Datei**. Sie schreibt die
-Schnittlinien der Applikationsteile in Originalgröße als SVG oder DXF.
+Schnittlinien der Applikationsteile in Originalgröße als SVG oder DXF:
+dieselben Linien wie auf dem Schnittbogen.
 Schneiden Sie das Stück vor dem Sticken; dann braucht der Heftstich keinen
 Schnitt.
 

@@ -1553,6 +1553,10 @@ mod tests {
                 panic!("{:?}", d.objects()[0].kind)
             };
             assert_eq!(pieces.len(), text.len());
+            // The commands for pieces of fabric take them (P29).
+            h.st.select_all();
+            h.st.combine_applique();
+            assert_eq!(h.st.doc.design().objects().len(), 1);
             h.st.select_all();
             h.st.break_apart();
             assert_eq!(h.st.doc.design().objects().len(), text.len());

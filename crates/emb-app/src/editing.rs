@@ -216,8 +216,8 @@ impl AppState {
         let key = emb_model::MergeKey::new(format!("paste-{}", self.drag_counter));
         self.doc.end_merge();
         let new = self.doc.edit_merged(label, key.clone(), |d| match after {
-            Some(a) => d.paste_objects_after(&clip.objects, &clip.threads, a),
-            None => d.paste_objects(&clip.objects, &clip.threads),
+            Some(a) => d.paste_objects_after(&clip.objects, &clip.threads, &clip.fabrics, a),
+            None => d.paste_objects_with(&clip.objects, &clip.threads, &clip.fabrics),
         });
         let target = match how.place {
             PastePlace::CursorStart => {

@@ -6,7 +6,7 @@ path: decoration
 time: 15
 level: practice
 before: tutorial-first-design
-keywords: tutorial, appliqué, applique, fabric piece, placement, tack-down, cover, satin, stop, cut, cutter file, layers, combine, partial, from selection, back to original, border as cover
+keywords: tutorial, appliqué, applique, fabric piece, placement, tack-down, cover, satin, stop, cut, cutter file, layers, combine, partial, from selection, back to original, border as cover, fill with fabric, quilt, stained glass, merge, pattern sheet, blanket stitch, E stitch, zigzag, raised, frame out, cutting line, fabric picture
 ---
 # Tutorial: an appliqué
 
@@ -40,8 +40,9 @@ Select the heart. Object Properties shows the **Steps** of the appliqué:
    fabric that frays; set the **Zigzag width** and the distance **Inside
    the outline**. **Stop to cut the fabric** makes the machine stop after
    the tack-down.
-3. **Cover satin**: a satin border over the cut edge. Set the **Cover
-   width** (3 to 4 mm is usual) and the distance **Outside the outline**.
+3. **Cover**: stitches over the cut edge, usually **Satin**. Set the
+   **Cover width** (3 to 4 mm is usual) and the distance **Outside the
+   outline**.
 
 Set the **Fabric Color**, so the canvas and the pictures show the fabric
 of the heart. **Fabric surface** sets its weave in the 3D look (twill if
@@ -67,13 +68,66 @@ you do not set it).
 3. Sew the tack-down. The machine stops.
 4. Take the hoop off the machine (do not unhoop the fabric). Cut the
    fabric close to the tack-down, outside it.
-5. Put the hoop back, and sew the cover satin.
+5. Put the hoop back, and sew the cover.
+
+## Other covers and steps
+
+- **3. Cover** has five kinds. **Satin** covers the edge fully. **Zigzag**
+  is open and soft. **E stitch** and **Blanket stitch** are a line next to
+  the edge with stitches into the fabric, for fabric that does not fray.
+  **Raised satin** stands up.
+- **Turn at the corners** makes the stitches of a column turn into each
+  corner. It is on for a new zigzag or raised cover.
+- **Placement line outside**: 1 or 2 mm, and you see the line round the
+  fabric piece that you put on.
+- **Cutting line, then stop**: a line on the fabric before the tack-down.
+  Cut along it when the machine stops. There is no stop after the tack-down
+  then. A hole or a narrow piece with no room for the line has none, and
+  Object Properties says so.
+- **Frame out at the stops**: before each stop, the machine cuts the thread
+  and moves the frame out to you, and then it goes back to the exact place.
+  **Needle place** sets how far: **Auto** is the back of the hoop. **The
+  hoop on the machine must be the hoop of the design**: in a smaller one
+  the needle would hit the frame. PES, PEC and VP3 files cannot have this
+  move. Switch it off if your machine has its own frame-out function.
+
+## Show your fabric
+
+Take a photo of the fabric from straight above. Click **Digitize >
+Appliqué > Fabric Pictures**, then **Add Picture…**, and set the real
+width of the fabric in the photo. **On the Selection** puts it on the
+selected appliqué; **Fabric picture** in Object Properties does too, and
+each piece can have its own under **Layers**. The canvas, the 3D look and
+the approval sheet show it.
+
+## Fabric from a drawing
+
+For a drawing of many areas (a quilt, a window of colored glass):
+
+1. Draw or import the lines.
+2. Click **Digitize > Appliqué > Fill with Fabric**.
+3. Click each area between the lines. Each click adds a piece to the same
+   appliqué, so all the pieces sew with the same stops. Gaps up to 0.8 mm
+   close. Shift+click starts a new appliqué, for example for other fabric.
+
+**Merge Fabric Pieces** makes one piece of the pieces that touch. **Edit >
+Break Apart** makes an appliqué of each piece.
+
+## Print the pieces
+
+**Digitize > Appliqué > Pattern Sheet** makes a PDF with each piece at full
+size and with a number. The line is the cutting line with its distance if
+the appliqué has one, or the outline. Print it at 100 % and measure the test line. A
+piece that is larger than the paper goes on more sheets: cut them on the
+gray frame and join them at the marks with the same letter. Turn on
+**Pattern sheet of the appliqué (PDF)** in **Output Design**, and the
+worksheet shows the same numbers and a list of the pieces.
 
 ## Cut the piece with a cutter
 
 If you have a fabric cutting machine, click **Digitize > Appliqué >
 Cutter File**. It writes the cut lines of the appliqué pieces at real
-size, as SVG or DXF. Cut the piece before you sew; then the tack-down
+size, as SVG or DXF: the same lines as on the pattern sheet. Cut the piece before you sew; then the tack-down
 needs no cut.
 
 ## More appliqué

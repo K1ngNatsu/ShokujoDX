@@ -347,7 +347,8 @@ pub fn segments_where(st: &mut AppState, from: usize, only: Option<&[ObjectId]>)
                 thread += 1;
                 cut = true;
             }
-            StitchKind::Stop | StitchKind::End => {}
+            // The way of the frame out to the operator is not shown.
+            StitchKind::Stop | StitchKind::FrameOut | StitchKind::End => {}
         }
     }
     out
@@ -396,11 +397,11 @@ pub fn draw_overlay(painter: &egui::Painter, rect: Rect, st: &mut AppState) {
             continue;
         }
         let made = st.doc.design().object(f.object);
-        if let Some(r) = recs.get(f.record)
+        if let Some(at) = plan.function_place(f)
             && let Some(x) = made.and_then(|o| o.stitch_functions.get(f.index))
         {
             let (text, color) = crate::stitch_functions::mark_of(&x.kind);
-            let p = to(r.pos);
+            let p = to(at);
             painter.circle(p, 8.0, Color32::WHITE, Stroke::new(1.5, color));
             painter.text(
                 p,

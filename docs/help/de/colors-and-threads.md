@@ -97,6 +97,13 @@ zwei Farben: die hellen Fäden eines Denims oder die zweite Faser eines
 Melange-Stoffs. **Keine** gibt ihm wieder eine Farbe. **Ansicht > Stoff**
 hat auch den **Hintergrund**, mit dem Befehl **Stoff**.
 
+**Stoffbilder** (neben dem Hintergrund) legt ein Foto Ihres Stoffs hinter das
+Design: **Bild hinzufügen…**, legen Sie die wirkliche Breite des Stoffs
+auf dem Foto fest, und schalten Sie dafür **Hinter dem Design** ein. Es ist
+in der Projektdatei, und jede Farbvariante kann ihr eigenes haben. Eine neue
+Hintergrundfarbe ersetzt es, und **Kein Stoff hinter dem Design** bringt die Farbe
+von vorher zurück.
+
 ## Der Farbkreis
 
 Öffnen Sie **Farbkreis** im Bereich Garne. Er zeigt die Farben des Designs

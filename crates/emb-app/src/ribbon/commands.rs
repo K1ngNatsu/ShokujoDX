@@ -588,6 +588,8 @@ pub enum Cmd {
     ClipartPanel,
     /// Write the cut lines of the appliqué pieces (SVG or DXF).
     CutterFile,
+    /// The pieces of the appliqués at full size on paper (ADR 0306).
+    PatternSheet,
     /// Keep the selected objects as a clipart item.
     SaveClipart,
     /// Send the design to the USB stick of the machine (one action).
@@ -634,6 +636,10 @@ pub enum Cmd {
     ThreadCharts,
     /// The run time on each machine of the user.
     CompareMachines,
+    /// The pictures of fabrics of the design (P29 Milestone 1).
+    FabricPictures,
+    /// Put the picture of the clipboard under the design.
+    PastePicture,
     Scripts,
     Fonts,
     LetteringOnLine,
@@ -686,6 +692,9 @@ pub enum Cmd {
     /// Sewn marks to put the rhinestone template in place.
     TemplateMarks,
     CombineApplique,
+    /// The pieces of the selected appliqués that touch become one piece
+    /// (ADR 0305).
+    MergePieces,
     /// One appliqué object of the selected areas, with a selected border as
     /// its cover (ADR 0087).
     AppliqueFromSelection,
@@ -740,6 +749,7 @@ pub fn tool_icon(t: Tool) -> Icon {
         Tool::ConstructionLine => g(ph::LINE_SEGMENT),
         Tool::ConstructionPoint => g(ph::MAP_PIN),
         Tool::SmartFill => g(ph::PAINT_BUCKET),
+        Tool::FabricFill => g(ph::CHECKERBOARD),
         Tool::TrimSegment => g(ph::ERASER),
         Tool::SmartDraw => g(ph::SCRIBBLE_LOOP),
         Tool::Measure => g(ph::PENCIL_RULER),
@@ -1210,6 +1220,20 @@ impl Cmd {
                 g(ph::IMAGE),
                 tr("Backdrop Picture"),
                 tr("A PNG, JPEG, BMP, TIFF or GIF picture under the design, to trace."),
+            ),
+            Cmd::PastePicture => (
+                g(ph::CLIPBOARD_TEXT),
+                tr("Paste Picture"),
+                tr(
+                    "Put the picture of the clipboard (a screenshot, a picture from the web) under the design, to trace.",
+                ),
+            ),
+            Cmd::FabricPictures => (
+                g(ph::IMAGES_SQUARE),
+                tr("Fabric Pictures"),
+                tr(
+                    "Photos of your fabrics in the design: behind the design, or on the pieces of appliqué. The 3D view and the approval sheet show them.",
+                ),
             ),
             Cmd::Cut => (g(ph::SCISSORS), tr("Cut"), tr("Move the selection to the clipboard.")),
             Cmd::Copy => (g(ph::COPY), tr("Copy"), tr("Copy the selection to the clipboard.")),
@@ -1902,12 +1926,20 @@ impl Cmd {
                 tr("Send to Another Stick"),
                 tr("Choose the USB stick and the folder on it, then send the design."),
             ),
+            Cmd::PatternSheet => (
+                g(ph::FILE_PDF),
+                tr("Pattern Sheet"),
+                tr(
+                    "Print the pieces of all appliqués at full size (PDF), each with its number, to cut the fabric \
+                     at its cutting line, or at the outline if there is none. A piece that is larger than the paper goes on more sheets.",
+                ),
+            ),
             Cmd::CutterFile => (
                 g(ph::SCISSORS),
                 tr("Cutter File"),
                 tr(
                     "Write the cut lines of the appliqué pieces at real size, as SVG or DXF, for a fabric \
-                 cutting machine. The selected appliqué objects, or all of them.",
+                 cutting machine: the cutting line, or the outline if there is none. The selected appliqué objects, or all of them.",
                 ),
             ),
             Cmd::ClipartPanel => (
@@ -2232,6 +2264,14 @@ impl Cmd {
                 tr(
                     "Join the selected appliqué objects: all placement lines first, then all tack-downs, \
                  then all covers, with one stop for each step.",
+                ),
+            ),
+            Cmd::MergePieces => (
+                g(ph::UNITE),
+                tr("Merge Fabric Pieces"),
+                tr(
+                    "The pieces of the selected appliqués that touch become one piece of fabric, with no cover between \
+                     them. Break Apart does the opposite of Combine: it makes one appliqué of each piece.",
                 ),
             ),
             Cmd::CornerRadius => (
@@ -2562,6 +2602,7 @@ impl Cmd {
                 | Cmd::ExportOutlines
                 | Cmd::ExportInkstitch
                 | Cmd::CutterFile
+                | Cmd::PatternSheet
                 | Cmd::CrossChart
                 | Cmd::StoneTemplate
                 | Cmd::HoopTemplate
@@ -2630,6 +2671,7 @@ impl Cmd {
                 | Cmd::ThreadStock
                 | Cmd::ThreadCharts
                 | Cmd::CompareMachines
+                | Cmd::FabricPictures
                 | Cmd::Sketch(SketchCmd::Parameters | SketchCmd::Keys)
         )
     }
@@ -2660,10 +2702,12 @@ impl Cmd {
                 | Cmd::ImportSvgVectors
                 | Cmd::ExportOutlines
                 | Cmd::CutterFile
+                | Cmd::PatternSheet
                 | Cmd::CrossChart
                 | Cmd::StoneTemplate
                 | Cmd::PictureToCross
                 | Cmd::LoadPicture
+                | Cmd::PastePicture
                 | Cmd::PictureWizard
                 | Cmd::ImportChart
                 | Cmd::InsertMachineFile

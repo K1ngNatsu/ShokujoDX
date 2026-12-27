@@ -6,7 +6,7 @@
 use emb_geom::{Point, Transform};
 use serde::{Deserialize, Serialize};
 
-use crate::{Design, DesignObject, Functions, ObjectId, Rgb, StitchFunction, ThreadId};
+use crate::{Design, DesignObject, FabricPicture, Functions, ObjectId, Rgb, StitchFunction, ThreadId};
 
 /// What an object outside a design has besides its shape and its color.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -23,6 +23,10 @@ pub struct Loose {
     pub functions: Functions,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub stitch_functions: Vec<StitchFunction>,
+    /// The pictures of its fabrics. They are not in the file here: the owner
+    /// of the objects has each of them one time (`Ornament::fabrics`).
+    #[serde(skip)]
+    pub fabrics: Vec<FabricPicture>,
 }
 
 impl Loose {
@@ -40,6 +44,7 @@ impl Loose {
                 .filter(|f| f.inserted().is_none())
                 .cloned()
                 .collect(),
+            fabrics: d.fabric_pictures_of([o]),
         }
     }
 
@@ -66,6 +71,13 @@ impl Loose {
         // The first one is the thread of the object.
         for t in o.threads_mut().skip(1) {
             *t = threads.iter().find(|(from, _)| from == t).map_or(own, |(_, to)| *to);
+        }
+        // A number of a fabric with no picture here goes.
+        let mut one = [o.clone()];
+        d.take_fabrics(&mut one, &self.fabrics);
+        let [new] = one;
+        if let Some(o) = d.object_mut(id) {
+            o.kind = new.kind;
         }
     }
 

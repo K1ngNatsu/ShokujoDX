@@ -467,6 +467,60 @@ enum View {
     Windows,
 }
 
+/// A small picture of a woven check fabric in the color `c`.
+pub(crate) fn cloth_picture(c: [u8; 3]) -> Vec<u8> {
+    let img = image::RgbaImage::from_fn(240, 240, |x, y| {
+        let dark = u32::from(x % 80 < 40) + u32::from(y % 80 < 40);
+        let dot = (x % 80).abs_diff(60).pow(2) + (y % 80).abs_diff(60).pow(2) < 90;
+        let v = c.map(|v| (u32::from(v) + (255 - u32::from(v)) * (2 - dark) * 3 / 8) as u8);
+        let v = if dot { [250, 245, 230] } else { v };
+        image::Rgba([v[0], v[1], v[2], 255])
+    });
+    emb_art::encode_png(&img).unwrap_or_default()
+}
+
+/// A design of two appliqué pieces with pictures of fabrics, on a fabric
+/// with a picture.
+pub(crate) fn applique_quilt(st: &mut AppState) {
+    use emb_geom::{BBox, Path, Point, Transform};
+    st.start_design(emb_model::Design::new("Quilt"));
+    let red = st
+        .add_fabric_bytes(&cloth_picture([190, 40, 60]), "Red check.png")
+        .unwrap_or(0);
+    let blue = st
+        .add_fabric_bytes(&cloth_picture([40, 80, 160]), "Blue check.png")
+        .unwrap_or(0);
+    let linen = st
+        .add_fabric_bytes(&cloth_picture([200, 190, 165]), "Linen.png")
+        .unwrap_or(0);
+    let ids = st.doc.edit("Quilt", |d| {
+        for p in &mut d.fabric_pictures {
+            p.width_mm = 30.0;
+        }
+        d.set_background_picture(Some(linen));
+        let t = d.add_thread("Cream", emb_model::Rgb(240, 220, 170));
+        [(red, -24.0), (blue, 24.0)].map(|(id, x)| {
+            let at = Point::new(x, 0.0);
+            let outer = Path::ellipse(at, 20.0, 25.0);
+            let hole = Path::rect(BBox::from_center_size(at, 10.0, 14.0));
+            let mut pc = emb_model::AppliquePiece::new(outer, vec![hole]);
+            pc.picture = Some(emb_model::FabricFit::new(id));
+            let kind = emb_model::ObjectKind::Applique {
+                pieces: vec![pc],
+                params: Default::default(),
+            };
+            d.add_object(t, kind)
+        })
+    });
+    st.doc.edit("Turn", |d| {
+        d.transform_objects(
+            &ids[1..],
+            &Transform::rotate_deg(30.0).then(Transform::translate(6.0, 0.0)),
+        )
+    });
+    st.selection.set(ids[1]);
+}
+
 /// Puts the program in the state of a scene.
 type Setup = Box<dyn Fn(&mut AppState, &egui::Context)>;
 
@@ -1090,6 +1144,67 @@ fn scenes() -> Vec<Scene> {
         if let Some(id) = id {
             st.selection.set(id);
         }
+        st.focus_tab = Some(Tab::Properties);
+    }));
+    // Pictures of fabrics and the steps of appliqué (P29).
+    v.push(Scene::new("p29 fabric pictures", View::Screen, |st, _| {
+        applique_quilt(st);
+        st.show_fabric_pictures = true;
+    }));
+    v.push(Scene::new("p29 fabric pictures flat", View::Screen, |st, _| {
+        applique_quilt(st);
+        st.settings.look.three_d = false;
+        st.show_plan = false;
+    }));
+    v.push(Scene::new("p29 product size", View::Screen, |st, _| {
+        applique_quilt(st);
+        st.set_product(emb_model::ProductKind::TShirt);
+        let size = emb_model::ProductKind::TShirt.sizes().into_iter().nth(4);
+        let d = st.doc.design().clone();
+        st.edit_product("Size", None, |v| v.set_size(size, &d));
+        st.product_window = true;
+    }));
+    v.push(Scene::new("p29 product measures", View::Screen, |st, ctx| {
+        applique_quilt(st);
+        ctx.data_mut(|d| d.insert_temp(crate::kit::unfold_id(), true));
+        st.set_product(emb_model::ProductKind::TShirt);
+        st.product_window = true;
+    }));
+    v.push(Scene::new("p29 output details", View::Screen, |st, ctx| {
+        applique_quilt(st);
+        ctx.data_mut(|d| d.insert_temp(crate::kit::unfold_id(), true));
+        st.open_output_dialog();
+        if let Some(d) = &mut st.output {
+            d.folder = "/Designs/Output".into();
+        }
+    }));
+    v.push(Scene::new("p29 backdrops", View::Screen, |st, _| {
+        for (name, c) in [("leaf.png", [40, 120, 60]), ("rose.png", [190, 40, 70])] {
+            st.import_bitmap_bytes(cloth_picture(c), name);
+            st.edit_backdrop("Place", None, |b| {
+                b.width_mm = 40.0;
+                b.opacity = 1.0;
+                b.set_center(emb_geom::Point::new(if c[0] > 100 { 25.0 } else { -25.0 }, 0.0));
+            });
+        }
+        st.selection.clear();
+    }));
+    v.push(Scene::new("p29 applique steps", View::Screen, |st, _| {
+        applique_quilt(st);
+        let id = st.doc.design().objects()[0].id;
+        st.doc.edit("Steps", |d| {
+            if let Some(emb_model::ObjectKind::Applique { params, .. }) = d.object_mut(id).map(|o| &mut o.kind) {
+                params.set_cover_kind(emb_model::Cover::ALL[3]);
+                // (No room for the line in the holes: the hint shows.)
+                params.cut_line = Some(emb_model::CutLine {
+                    outside_mm: 5.0,
+                    ..Default::default()
+                });
+                params.frame_out = true;
+            }
+            d.frame_out = Some(emb_geom::Point::new(0.0, -500.0));
+        });
+        st.selection.set(id);
         st.focus_tab = Some(Tab::Properties);
     }));
     // A closed line with a satin border: the corners and the corner turn

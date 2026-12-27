@@ -2501,7 +2501,9 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             "The letters are pieces of fabric. All letters sew as one appliqué: the machine stops one time for the fabric and one time to cut it.",
         ));
         let mut p = now.clone();
-        drag |= crate::applique::steps_ui(ui, &mut p);
+        let object = st.doc.design().object(id);
+        let pieces = object.and_then(|o| Some(o.kind.applique_pieces()?.0.into_owned()));
+        drag |= crate::applique::steps_ui(ui, st, id, &pieces.unwrap_or_default(), &mut p);
         if p != *now {
             n.applique = Some(Box::new(p));
         }

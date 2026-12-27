@@ -23,7 +23,7 @@
 //! - The date comes from the caller, so tests can fix it.
 
 use emb_geom::text;
-use emb_model::{Rgb, StitchDesign, Thread};
+use emb_model::{Rgb, StitchDesign, StitchKind, Thread};
 
 use crate::common::{Bytes, Low, Pattern, encode, interpolate_trims, signed8, table_thread, to_design};
 use crate::pes::{half_round_even, nearest};
@@ -140,7 +140,14 @@ pub fn write(design: &StitchDesign, date: &str) -> Vec<u8> {
         right = right.max(x);
         bottom = bottom.max(y);
     }
-    let (width, height) = (right - left, bottom - top);
+    let (width, height) = if design.records.iter().any(|r| r.kind == StitchKind::FrameOut) {
+        // The machine puts the design in the middle of its hoop. The place
+        // where the frame goes out to is on one side only, so its hoop holds
+        // the farthest place on both sides.
+        (2 * left.abs().max(right.abs()), 2 * top.abs().max(bottom.abs()))
+    } else {
+        (right - left, bottom - top)
+    };
     let (half_w, half_h) = (half_round_even(width), half_round_even(height));
 
     let mut out = Vec::new();

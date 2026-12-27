@@ -1849,7 +1849,7 @@ impl AppState {
             // The fabric color of the Finish step, if the user set it (ADR
             // 0204).
             if let Some(f) = fabric {
-                d.background = f;
+                d.set_background_color(f);
             }
             ids
         });
@@ -2208,7 +2208,7 @@ fn controls(ui: &mut egui::Ui, st: &mut AppState, w: &mut Wizard, current: &Curr
                 &[&pw, &ph, &crate::workspace::units().fmt_dec(width, 0)],
             ));
             if ui.button(tr("Choose another picture…")).clicked() {
-                st.import_bitmap_dialog();
+                st.replace_bitmap_dialog();
             }
             ui.add_space(8.0);
             ui.strong(tr("Make"));

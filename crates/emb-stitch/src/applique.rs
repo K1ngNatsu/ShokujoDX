@@ -3,10 +3,11 @@
 
 use emb_geom::region::{ring_contains, ring_signed_area};
 use emb_geom::{Path, Point, Polyline};
+use emb_model::applique::line_outside;
 use emb_model::{AppliqueParams, AppliquePiece, SatinGeometry, SatinParams, TackDown, Underlay, outline_edges};
 
 use crate::object::{FLATTEN_TOL_MM, Run, RunLink, StopReason};
-use crate::{running, satin};
+use crate::{edge_stitch, running, satin};
 
 /// At sharp corners an offset point goes no farther out than this many offsets.
 const MAX_MITER: f64 = 2.0;
@@ -132,18 +133,70 @@ fn loop_run(ring: Vec<Point>, stitch_mm: f64) -> Run {
 }
 
 /// A satin over the centerline `center` (closed if `closed`).
-fn satin_run(center: &[Point], closed: bool, width: f64, p: &SatinParams, entry: Point) -> Option<Run> {
+fn satin_run(center: &[Point], closed: bool, corners: bool, width: f64, p: &SatinParams, entry: Point) -> Option<Run> {
     if center.len() < 2 {
         return None;
     }
     let path = if closed { polygon(center) } else { polyline_path(center) };
-    let g = SatinGeometry::from_centerline(&path, width);
+    // A ring with no such column has the plain one.
+    let g = (corners && closed)
+        .then(|| SatinGeometry::from_closed_centerline(&path, width, 1.5))
+        .flatten()
+        .unwrap_or_else(|| SatinGeometry::from_centerline(&path, width));
     satin::satin_marked(&g, p, entry, None)
         .filter(|(pts, _)| pts.len() >= 2)
         .map(|(pts, under)| Run {
             under: std::iter::once(0..under).collect(),
             ..Run::new(pts)
         })
+}
+
+/// The rings of a line at `outside_mm` from the outlines of `rings` (of the
+/// pieces of one layer), each from its point nearest to the start of its
+/// ring. A ring with no room for the line is left out (ADR 0303).
+fn line_rings<'a>(
+    pieces: impl Iterator<Item = &'a AppliquePiece>,
+    rings: impl Iterator<Item = (&'a Ring, Point)>,
+    outside_mm: f64,
+) -> Vec<Vec<Point>> {
+    let by = line_outside(outside_mm);
+    if by == 0.0 {
+        return rings.map(|(r, at)| from_nearest(r.points.clone(), at)).collect();
+    }
+    let starts: Vec<(bool, Point)> = rings.map(|(r, at)| (r.hole, at)).collect();
+    let mut out = Vec::new();
+    for r in pieces.flat_map(|p| p.moved(by, FLATTEN_TOL_MM)) {
+        let rings = std::iter::once((false, r.outer)).chain(r.holes.into_iter().map(|h| (true, h)));
+        for (hole, ring) in rings.filter(|(_, ring)| ring.len() > 2) {
+            let far = |at: Point| {
+                let d = ring.iter().map(|p| p.distance(at));
+                d.fold(f64::INFINITY, f64::min)
+            };
+            let of_kind = starts.iter().filter(|s| s.0 == hole).map(|s| s.1);
+            let at = of_kind.min_by(|a, b| far(*a).total_cmp(&far(*b)));
+            out.push(match at {
+                Some(at) => from_nearest(ring, at),
+                None => ring,
+            });
+        }
+    }
+    out
+}
+
+/// An edge stitch along `line` (from its first point), with its prongs
+/// toward `inside`, the same line moved a little into the fabric.
+fn edge_run(line: &[Point], inside: &[Point], closed: bool, p: &AppliqueParams) -> Option<Run> {
+    // The side of the normals that the fabric is on, from the longest part.
+    let long = |k: &usize| line[*k].distance(line[k + 1]);
+    let k = (0..line.len().checked_sub(1)?).max_by(|a, b| long(a).total_cmp(&long(b)))?;
+    let (m, to) = (line[k].midpoint(line[k + 1]), inside[k].midpoint(inside[k + 1]));
+    let side = if (line[k + 1] - line[k]).perp().dot(to - m) < 0.0 {
+        -1.0
+    } else {
+        1.0
+    };
+    let blanket = p.cover_edge == Some(emb_model::EdgeStitch::Blanket);
+    edge_stitch::edge_stitch(line, closed, side, p.cover_prong_mm, p.cover_width_mm, blanket).map(Run::new)
 }
 
 /// The runs of an appliqué object in sew order. The first tack-down run of
@@ -186,20 +239,38 @@ pub fn applique_runs(pieces: &[AppliquePiece], p: &AppliqueParams, entry: Point)
     let mut steps = Vec::new();
     // The runs that get the stop for the fabric of a layer with no tack-down.
     let mut fabric_at: Vec<usize> = Vec::new();
+    // The runs after a cut line, which get the stop to cut along it.
+    let mut trim_at: Vec<usize> = Vec::new();
+    // The fabric of the layer before was cut along its cutting line.
+    let mut cut_before = false;
     for (li, &layer) in layers.iter().enumerate() {
         let layer_start = runs.len();
+        // The run that the stop to cut along the cut line is before.
+        let mut cut_at = None;
         let of_layer = || rings.iter().zip(&starts).filter(move |((_, _, l), _)| *l == layer);
+        let lines = |outside_mm: f64| {
+            let own = pieces.iter().filter(|p| p.layer == layer);
+            line_rings(own, of_layer().map(|((r, _, _), at)| (r, *at)), outside_mm)
+        };
         if p.placement {
-            for ((r, _, _), at) in of_layer() {
-                runs.push(loop_run(from_nearest(r.points.clone(), *at), p.placement_stitch_mm));
+            for line in lines(p.placement_outside_mm) {
+                runs.push(loop_run(line, p.placement_stitch_mm));
             }
         }
         let tack_start = runs.len();
+        if let Some(cut) = &p.cut_line {
+            for line in lines(cut.outside_mm) {
+                runs.push(loop_run(line, cut.stitch_mm));
+            }
+            // With no room for the line, the fabric is cut after the
+            // tack-down.
+            cut_at = (runs.len() > tack_start).then_some(runs.len());
+        }
         for ((r, _, _), at) in of_layer() {
             let line = from_nearest(r.offset(p.tack_inset_mm), *at);
             match p.tack_down {
                 TackDown::Run => runs.push(loop_run(line, p.placement_stitch_mm)),
-                TackDown::Zigzag => runs.extend(satin_run(&line, true, p.tack_width_mm, &zigzag, *at)),
+                TackDown::Zigzag => runs.extend(satin_run(&line, true, false, p.tack_width_mm, &zigzag, *at)),
                 TackDown::None => {}
             }
         }
@@ -210,14 +281,22 @@ pub fn applique_runs(pieces: &[AppliquePiece], p: &AppliqueParams, entry: Point)
             Some(r) => r.stop = Some(StopReason::PlaceFabric),
             None => fabric_at.push(tack_start),
         }
+        if let Some(k) = cut_at {
+            steps.push(k);
+            if p.trim_stop {
+                trim_at.push(k);
+            }
+        }
         // The fabric of the layer before is cut before this layer starts.
         if li > 0
+            && !cut_before
             && p.trim_stop
             && let Some(r) = runs.get_mut(layer_start)
             && r.stop.is_none()
         {
             r.stop = Some(StopReason::TrimFabric);
         }
+        cut_before = cut_at.is_some();
         steps.push(tack_start);
     }
 
@@ -226,23 +305,63 @@ pub fn applique_runs(pieces: &[AppliquePiece], p: &AppliqueParams, entry: Point)
         let w = p.cover_width_mm.max(0.5);
         // The centerline of the cover, so that it goes `cover_outside_mm` outside the outline.
         let shift = w / 2.0 - p.cover_outside_mm;
-        for ((r, open, _), at) in rings.iter().zip(&starts) {
+        for ((r, open, _), at) in rings.iter().zip(&starts).filter(|_| p.cover_edge.is_some()) {
+            let out = line_outside(p.cover_outside_mm);
+            let (line, inside) = (r.offset(-out), r.offset(0.1 - out));
+            // (A small hole with no room for the line.)
+            if ring_signed_area(&line) * ring_signed_area(&r.points) <= 0.0 {
+                continue;
+            }
+            match r.covered_spans(open) {
+                None => {
+                    let k = (0..line.len())
+                        .min_by(|&i, &j| line[i].distance(*at).total_cmp(&line[j].distance(*at)))
+                        .unwrap_or(0);
+                    let (mut line, mut inside) = (line, inside);
+                    line.rotate_left(k);
+                    inside.rotate_left(k);
+                    runs.extend(edge_run(&line, &inside, true, p));
+                }
+                Some(spans) => {
+                    for s in spans {
+                        let of = |v: &[Point]| -> Vec<Point> { s.iter().map(|i| v[i % v.len()]).collect() };
+                        runs.extend(edge_run(&of(&line), &of(&inside), false, p));
+                    }
+                }
+            }
+        }
+        for ((r, open, _), at) in rings.iter().zip(&starts).filter(|_| p.cover_edge.is_none()) {
             let center = r.offset(shift);
             match r.covered_spans(open) {
-                None => runs.extend(satin_run(&from_nearest(center, *at), true, w, &p.cover_satin, *at)),
+                None => runs.extend(satin_run(
+                    &from_nearest(center, *at),
+                    true,
+                    p.cover_corners,
+                    w,
+                    &p.cover_satin,
+                    *at,
+                )),
                 Some(spans) => {
                     for s in spans {
                         let pts: Vec<Point> = s.iter().map(|i| center[i % center.len()]).collect();
-                        runs.extend(satin_run(&pts, false, w, &p.cover_satin, *at));
+                        runs.extend(satin_run(&pts, false, false, w, &p.cover_satin, *at));
                     }
                 }
             }
         }
         if p.trim_stop
+            && !cut_before
             && cover_start > 0
             && let Some(r) = runs.get_mut(cover_start)
         {
             r.stop = Some(StopReason::TrimFabric);
+        }
+    }
+    for k in trim_at {
+        if let Some(r) = runs.get_mut(k)
+            && r.stop.is_none()
+        {
+            r.stop = Some(StopReason::CutFabric);
         }
     }
     // A run has one stop: the new fabric is more important than the cut of
@@ -311,6 +430,168 @@ mod tests {
     }
 
     use super::*;
+
+    /// A line with no room is not there, and does not turn inside out. The
+    /// operator cuts after the tack-down then.
+    #[test]
+    fn a_line_with_no_room_is_left_out() {
+        let hole = Path::ellipse(Point::new(15.0, 15.0), 2.0, 2.0);
+        let mut piece = square(30.0);
+        piece.holes.push(hole);
+        let p = AppliqueParams {
+            placement_outside_mm: 5.0,
+            cover: false,
+            ..Default::default()
+        };
+        let runs = applique_runs(std::slice::from_ref(&piece), &p, Point::ZERO);
+        // The placement line of the outline, and two tack-downs.
+        assert_eq!(runs.len(), 3);
+        assert!((bbox(&runs[0]).width() - 40.0).abs() < 1e-6);
+        assert_eq!(runs[1].stop, Some(StopReason::PlaceFabric));
+        let strip = AppliquePiece::new(Path::rect(BBox::new(Point::ZERO, Point::new(40.0, 1.0))), Vec::new());
+        let p = AppliqueParams {
+            cut_line: Some(emb_model::CutLine {
+                outside_mm: -3.0,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let plain = AppliqueParams {
+            cut_line: None,
+            ..p.clone()
+        };
+        let of = |p: &AppliqueParams, pieces: &[AppliquePiece]| -> Vec<(Vec<Point>, Option<StopReason>)> {
+            let runs = applique_runs(pieces, p, Point::ZERO);
+            runs.into_iter().map(|r| (r.points, r.stop)).collect()
+        };
+        assert_eq!(
+            of(&p, std::slice::from_ref(&strip)),
+            of(&plain, std::slice::from_ref(&strip))
+        );
+        // The strip on the layer over the square: its fabric has no line, and
+        // that of the square has.
+        let mut over = strip;
+        over.layer = 1;
+        let stops: Vec<_> = (of(&p, &[square(30.0), over]).into_iter())
+            .filter_map(|r| r.1)
+            .collect();
+        use StopReason::{CutFabric, PlaceFabric, TrimFabric};
+        assert_eq!(stops, [PlaceFabric, CutFabric, PlaceFabric, TrimFabric]);
+    }
+
+    #[test]
+    fn a_cut_line_moves_the_stop_to_cut() {
+        let p = AppliqueParams {
+            placement_outside_mm: 1.0,
+            cut_line: Some(emb_model::CutLine {
+                outside_mm: -0.3,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let runs = applique_runs(&[square(30.0)], &p, Point::ZERO);
+        let stops: Vec<Option<StopReason>> = runs.iter().map(|r| r.stop).collect();
+        // Placement, (place) cut line, (cut) tack-down, cover.
+        assert_eq!(
+            stops,
+            [None, Some(StopReason::PlaceFabric), Some(StopReason::CutFabric), None]
+        );
+        assert!((bbox(&runs[0]).max.x - 31.0).abs() < 1e-6, "{:?}", bbox(&runs[0]));
+        assert!((bbox(&runs[1]).max.x - 29.7).abs() < 1e-6, "{:?}", bbox(&runs[1]));
+        assert!(
+            runs[1..]
+                .iter()
+                .all(|r| r.link == RunLink::Travel || r.points[0].length() < 3.0)
+        );
+        // Two layers: each has its own cut, and no stop is lost.
+        let mut small = square(10.0);
+        small.outer = small.outer.transformed(&emb_geom::Transform::translate(8.0, 8.0));
+        small.layer = 1;
+        let runs = applique_runs(&[square(30.0), small.clone()], &p, Point::ZERO);
+        let stops: Vec<StopReason> = runs.iter().filter_map(|r| r.stop).collect();
+        use StopReason::{CutFabric, PlaceFabric};
+        assert_eq!(stops, [PlaceFabric, CutFabric, PlaceFabric, CutFabric]);
+        // With no tack-down, the cut is before the cover.
+        let bare = AppliqueParams {
+            tack_down: TackDown::None,
+            ..p.clone()
+        };
+        let runs = applique_runs(&[square(30.0)], &bare, Point::ZERO);
+        assert_eq!(runs.len(), 3);
+        assert_eq!(runs[2].stop, Some(CutFabric));
+        // A hole: its placement line is inside the hole.
+        let hole = Path::rect(BBox::new(Point::new(10.0, 10.0), Point::new(20.0, 20.0)));
+        let pc = AppliquePiece::new(Path::rect(BBox::new(Point::ZERO, Point::new(30.0, 30.0))), vec![hole]);
+        let runs = applique_runs(&[pc], &p, Point::ZERO);
+        assert!((bbox(&runs[1]).min.x - 11.0).abs() < 1e-6, "{:?}", bbox(&runs[1]));
+    }
+
+    #[test]
+    fn a_cover_that_turns_at_the_corners_goes_straight_across_the_sides() {
+        // A thin triangle: the plain cover leans along its sides.
+        let p = Point::new;
+        let tri = AppliquePiece::new(Path::polygon(&[p(0.0, 0.0), p(20.0, 0.0), p(10.0, 60.0)]), Vec::new());
+        let lean = |corners: bool| {
+            let params = AppliqueParams {
+                cover_corners: corners,
+                ..Default::default()
+            };
+            let runs = applique_runs(std::slice::from_ref(&tri), &params, Point::ZERO);
+            let u = (p(10.0, 60.0) - p(20.0, 0.0)).normalized().unwrap();
+            // The stitches over the middle of the long side.
+            let stitches: Vec<f64> = (runs[2].points.windows(2))
+                .filter(|w| (20.0..40.0).contains(&w[0].y) && w[0].x > 10.0 && w[0].distance(w[1]) > 1.5)
+                .map(|w| ((w[1] - w[0]).normalized().unwrap()).dot(u).abs())
+                .collect();
+            assert!(stitches.len() > 20);
+            stitches.iter().sum::<f64>() / stitches.len() as f64
+        };
+        assert!(lean(true) < 0.12, "{}", lean(true));
+        assert!(lean(false) > lean(true));
+        // A line that is no ring area still gets a cover.
+        let flat = AppliquePiece::new(
+            Path::polygon(&[p(0.0, 0.0), p(20.0, 20.0), p(20.0, 0.0), p(0.0, 20.0), p(5.0, 30.0)]),
+            Vec::new(),
+        );
+        let params = AppliqueParams {
+            cover_corners: true,
+            ..Default::default()
+        };
+        assert_eq!(applique_runs(&[flat], &params, Point::ZERO).len(), 3);
+    }
+
+    #[test]
+    fn an_edge_stitch_has_its_line_outside_and_its_prongs_in_the_fabric() {
+        let hole = Path::rect(BBox::new(Point::new(12.0, 12.0), Point::new(28.0, 28.0)));
+        let outer = Path::rect(BBox::new(Point::ZERO, Point::new(40.0, 40.0)));
+        let turned = Path::polygon(&outer.flatten(0.1)[0].points.iter().rev().copied().collect::<Vec<_>>());
+        for edge in [emb_model::EdgeStitch::EStitch, emb_model::EdgeStitch::Blanket] {
+            for outer in [outer.clone(), turned.clone()] {
+                let p = AppliqueParams {
+                    cover_edge: Some(edge),
+                    cover_outside_mm: 0.4,
+                    ..Default::default()
+                };
+                let mut pc = AppliquePiece::new(outer, vec![hole.clone()]);
+                let runs = applique_runs(std::slice::from_ref(&pc), &p, Point::ZERO);
+                assert_eq!(runs.len(), 6);
+                assert_eq!(runs[4].stop, Some(StopReason::TrimFabric));
+                let b = bbox(&runs[4]);
+                assert!((b.min.x + 0.4).abs() < 1e-6 && (b.max.x - 40.4).abs() < 1e-6, "{b:?}");
+                // The prongs of the hole go away from it: into the fabric.
+                let h = bbox(&runs[5]);
+                assert!(h.min.x < 12.4 - 2.0 && h.max.x > 27.6 + 2.0, "{h:?}");
+                assert!(!runs[5].points.iter().any(|q| q.distance(Point::new(20.0, 20.0)) < 7.5));
+                // An edge with no cover has no stitches.
+                pc.open_edges = vec![0];
+                let runs = applique_runs(&[pc], &p, Point::ZERO);
+                let on = |y: f64| runs[4].points.iter().filter(|q| (q.y - y).abs() < 1e-6).count();
+                // (Two ends, each with its prong along the edge; a blanket
+                // stitch has them two times.)
+                assert!(on(-0.4).min(on(40.4)) <= 12, "{} {}", on(-0.4), on(40.4));
+            }
+        }
+    }
 
     fn square(size: f64) -> AppliquePiece {
         AppliquePiece::new(Path::rect(BBox::new(Point::ZERO, Point::new(size, size))), Vec::new())

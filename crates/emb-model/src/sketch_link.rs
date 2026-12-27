@@ -371,6 +371,7 @@ fn keep_settings(k: &mut ObjectKind, old: &ObjectKind) {
             for (n, o) in pieces.iter_mut().zip(p) {
                 n.layer = o.layer;
                 n.fabric = o.fabric;
+                n.picture = o.picture;
             }
         }
         _ => {}

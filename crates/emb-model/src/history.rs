@@ -55,6 +55,8 @@ pub struct Document {
     /// Identifies the current design state. Each edit gives a new value.
     state: u64,
     saved_state: Option<u64>,
+    /// The reason is in the pictures of the design.
+    refused_pictures: bool,
     /// Why the last change was not made (`take_refused`).
     refused: Option<String>,
 }
@@ -79,6 +81,7 @@ impl Document {
             state,
             saved_state: Some(state),
             refused: None,
+            refused_pictures: false,
         }
     }
 
@@ -110,7 +113,19 @@ impl Document {
     /// (`project::out_of_range`), or gave it a number that is not a real
     /// number. The design did not change, and the history has no new step.
     pub fn take_refused(&mut self) -> Option<String> {
+        self.refused_pictures = false;
         self.refused.take()
+    }
+
+    /// `true` if the last change was not made (`take_refused` gives why).
+    pub fn is_refused(&self) -> bool {
+        self.refused.is_some()
+    }
+
+    /// `true` if the last change was not made because of the pictures of the
+    /// design: too many of them, or too large.
+    pub fn is_refused_for_pictures(&self) -> bool {
+        self.is_refused() && self.refused_pictures
     }
 
     /// Ends a change of the design: makes the parts that follow the objects
@@ -125,6 +140,7 @@ impl Document {
         match crate::project::out_of_range(&self.design, Some(&before)) {
             None => Some(before),
             Some(why) => {
+                self.refused_pictures = self.design.wrong_pictures() == Some(why.as_str());
                 self.design = before;
                 self.refused = Some(why);
                 None
@@ -146,6 +162,7 @@ impl Document {
         work.settle_hoop();
         work.settle_inserted();
         if let Some(why) = crate::project::out_of_range(&work, Some(&self.design)) {
+            self.refused_pictures = work.wrong_pictures() == Some(why.as_str());
             self.refused = Some(why);
             return Ok(r);
         }

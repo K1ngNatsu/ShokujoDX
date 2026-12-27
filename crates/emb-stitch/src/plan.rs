@@ -95,6 +95,9 @@ pub struct PlanOptions {
     /// The length of the travel stitches between objects; `None`: the
     /// standard (`Design::travel_stitch_mm`).
     pub travel_mm: Option<f64>,
+    /// The hoop of the design, for the place where the frame goes out to
+    /// (ADR 0304). `None`: the hoop of the built-in list, if it is there.
+    pub hoop: Option<emb_model::HoopPreset>,
 }
 
 impl Default for PlanOptions {
@@ -105,6 +108,7 @@ impl Default for PlanOptions {
             trim_mm: 2.0,
             lock_mm: 0.5,
             travel_mm: None,
+            hoop: None,
         }
     }
 }
@@ -119,6 +123,16 @@ impl PlanOptions {
             travel_mm: design.travel_stitch_mm.or(self.travel_mm),
             ..self.clone()
         }
+    }
+
+    /// These options with the hoop of `design` from `hoops`, which can have
+    /// hoops of the user.
+    pub fn with_hoop(self, design: &Design, hoops: &emb_model::HoopCatalog) -> PlanOptions {
+        let hoop = match &design.hoop.selection {
+            emb_model::HoopSelection::Preset { id } => hoops.get(id).cloned(),
+            emb_model::HoopSelection::OpenField => None,
+        };
+        PlanOptions { hoop, ..self }
     }
 
     pub fn for_machine(m: &MachineProfile) -> Self {
@@ -199,6 +213,8 @@ pub struct StitchPlan {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PlanFunction {
     /// The record that the function made (its stop, trim or color change).
+    /// Needle Out makes no record: it has the next one, which can be the trim
+    /// before a stop. See [`StitchPlan::function_place`].
     pub record: usize,
     pub object: ObjectId,
     /// Its number in `DesignObject::stitch_functions`.
@@ -269,6 +285,7 @@ pub fn build_plan_until(
     // The trim distance of the design wins over the one of the machine.
     let opts = &opts.for_design(design);
     let mut b = Builder::new(design, opts);
+    b.frame_out = frame_out_place(design, opts, &to_out);
     // Auto start (ADR 0032): the needle goes to the start point first, so
     // the first object starts from there.
     let anchor = |a: Option<emb_model::Anchor>| a.and_then(|a| design.anchor_point(a)).map(|p| to_out.apply(p));
@@ -391,6 +408,7 @@ pub fn build_plan_until(
             // The records of the run start after the trim and jump before it, if any.
             if let Some(reason) = r.stop {
                 b.pending_stops.push(Pending::new(r.id, reason));
+                b.goes_out = design.object(r.id).is_some_and(|o| o.kind.frame_goes_out());
             }
             let before = b.recs.len();
             b.now = r.id;
@@ -467,6 +485,31 @@ pub fn build_plan_until(
         travel: b.travel,
         functions: b.functions,
     })
+}
+
+/// Where the frame goes out to in the plan (ADR 0304): in the field of the
+/// hoop, or with no hoop in the box of the design. `None` if no object asks
+/// for it.
+fn frame_out_place(design: &Design, opts: &PlanOptions, to_out: &Transform) -> Option<Point> {
+    if !design.frame_goes_out() {
+        return None;
+    }
+    if let emb_model::HoopSelection::Preset { id } = &design.hoop.selection {
+        let known = opts.hoop.clone().filter(|h| h.id == *id);
+        if let Some(h) = known.or_else(|| emb_model::HoopCatalog::builtin().get(id).cloned()) {
+            return Some(h.frame_out_place(design.frame_out));
+        }
+    }
+    let corner = |x, y| {
+        let p = design.anchor_point(emb_model::Anchor::DesignBox { x, y })?;
+        Some(to_out.apply(p))
+    };
+    let (min, max) = (corner(0.0, 0.0)?, corner(1.0, 1.0)?);
+    let at = design.frame_out.unwrap_or(Point::new((min.x + max.x) / 2.0, min.y));
+    Some(Point::new(
+        at.x.clamp(min.x, max.x.max(min.x)),
+        at.y.clamp(min.y, max.y.max(min.y)),
+    ))
 }
 
 /// The place for a function at the record `record` of `plan`, the plan of
@@ -937,6 +980,21 @@ fn place_functions(
 }
 
 impl StitchPlan {
+    /// The place of a function in the design. The record of a stop is where
+    /// the needle is then: with the frame out, that is not over the design.
+    pub fn function_place(&self, f: &PlanFunction) -> Option<Point> {
+        let recs = &self.stitches.records;
+        let is_out = |i: usize| recs.get(i).is_some_and(|r| r.kind == StitchKind::FrameOut);
+        let mut i = f.record;
+        if i > 0 && is_out(i - 1) {
+            i -= 1;
+        }
+        while i > 0 && is_out(i) {
+            i -= 1;
+        }
+        recs.get(i).map(|r| r.pos)
+    }
+
     /// A line for each stop: the color, the object and what the operator
     /// does, for example "Color 1, object #2 Patch: Put the appliqué fabric on".
     pub fn stop_notes(&self, design: &Design) -> Vec<String> {
@@ -1140,6 +1198,9 @@ struct Builder<'a> {
     /// For the functions at a needle point: the needle point after it that
     /// lock stitches go to, if the object has lock stitches at its start.
     toward: Option<Point>,
+    /// Where the frame goes out to, and if the stop that waits asks for it.
+    frame_out: Option<Point>,
+    goes_out: bool,
 }
 
 impl<'a> Builder<'a> {
@@ -1175,6 +1236,8 @@ impl<'a> Builder<'a> {
             own_trim: false,
             tied: false,
             toward: None,
+            frame_out: None,
+            goes_out: false,
         }
     }
 
@@ -1354,8 +1417,10 @@ impl<'a> Builder<'a> {
     /// operator does that work before the start.
     /// Right after a color change the machine stops anyway: the stop is
     /// that color change (no second stop), with its reason.
+    /// The frame goes out before it if the object asks for that (ADR 0304).
     fn stop_here(&mut self) {
         let waiting = std::mem::take(&mut self.pending_stops);
+        let goes_out = std::mem::take(&mut self.goes_out);
         if waiting.is_empty() || !self.recs.iter().any(|r| r.kind == StitchKind::Stitch) {
             return;
         }
@@ -1364,7 +1429,11 @@ impl<'a> Builder<'a> {
             .iter()
             .rposition(|r| matches!(r.kind, StitchKind::Stitch | StitchKind::ColorChange))
             .filter(|&i| self.recs[i].kind == StitchKind::ColorChange);
-        let record = at_change.unwrap_or(self.recs.len());
+        let mut record = at_change.unwrap_or(self.recs.len());
+        if let Some(to) = self.frame_out.filter(|_| goes_out) {
+            self.move_out(record, to);
+            record += 1;
+        }
         if at_change.is_none() {
             self.push(StitchKind::Stop, self.needle);
         }
@@ -1396,6 +1465,22 @@ impl<'a> Builder<'a> {
                 });
             }
         }
+    }
+
+    /// The frame goes out to `to` before the record `at`: the last one, or
+    /// the color change (with nothing after it that has a move). The needle
+    /// is there then, and the next run starts with a jump back.
+    fn move_out(&mut self, at: usize, to: Point) {
+        self.recs.insert(at, StitchRecord::new(to, StitchKind::FrameOut));
+        for r in &mut self.recs[at..] {
+            r.pos = to;
+        }
+        // What is at the color change moves with it.
+        for r in (self.functions.iter_mut().map(|f| &mut f.record)).chain(self.stops.iter_mut().map(|s| &mut s.record))
+        {
+            *r += usize::from(*r >= at);
+        }
+        self.needle = to;
     }
 
     /// The next stitches sew with thread `id`: a tie-off, a trim and a color
@@ -1544,6 +1629,10 @@ impl<'a> Builder<'a> {
         let Some((&first, rest)) = run.split_first() else {
             return;
         };
+        // The thread is cut before the frame goes out.
+        if self.goes_out && self.frame_out.is_some() {
+            self.finish_block();
+        }
         // The needle comes in after a path with the needle out: at the start
         // of the run, and with lock stitches.
         let back = self.sewing && self.lifted && !self.out;
@@ -2675,6 +2764,96 @@ mod tests {
     /// ADR 0257: the pattern of a sculpture run keeps the times of each
     /// stitch when the plan reverses the line or starts a closed line at
     /// another point.
+    /// P29 Milestone 4: the frame goes out before each stop, and the
+    /// stitches are the same as with no frame-out but for the lock stitches.
+    #[test]
+    fn the_frame_goes_out_before_the_stops_and_comes_back() {
+        use emb_model::{AppliqueParams, AppliquePiece};
+        let design = |out: bool, line_first: bool, two_colors: bool| {
+            let mut d = Design::new("t");
+            let t = d.add_thread("navy", Rgb(0, 0, 80));
+            d.hoop.selection = HoopSelection::Preset { id: "round_120".into() };
+            if line_first {
+                add_line(&mut d, t, (-30.0, -30.0), (-10.0, -30.0), 2.0);
+            }
+            let t = if two_colors {
+                d.add_thread("red", Rgb(90, 0, 0))
+            } else {
+                t
+            };
+            let square = Path::rect(emb_geom::BBox::new(Point::ZERO, Point::new(30.0, 30.0)));
+            let params = AppliqueParams {
+                frame_out: out,
+                // The first run of the appliqué has the stop then.
+                placement: !line_first,
+                ..Default::default()
+            };
+            d.add_object(
+                t,
+                ObjectKind::Applique {
+                    pieces: vec![AppliquePiece::new(square, Vec::new())],
+                    params,
+                },
+            );
+            d
+        };
+        let hoops = emb_model::HoopCatalog::builtin();
+        for (line_first, two_colors) in [(false, false), (true, false), (true, true)] {
+            let mut d = design(true, line_first, two_colors);
+            let field = hoops.get("round_120").expect("the hoop").clone();
+            for own in [None, Some(Point::new(20.0, 10.0)), Some(Point::new(900.0, -900.0))] {
+                d.frame_out = own;
+                let p = plan(&d);
+                let r = &p.stitches.records;
+                let to = field.frame_out_place(own);
+                assert!(field.contains(to, 4.9), "{to:?}");
+                if own == Some(Point::new(20.0, 10.0)) {
+                    assert_eq!(to, Point::new(20.0, 10.0));
+                }
+                let outs: Vec<usize> = (0..r.len()).filter(|&i| r[i].kind == StitchKind::FrameOut).collect();
+                assert_eq!((outs.len(), p.stops.len()), (2, 2), "{line_first} {two_colors}");
+                for (&i, s) in outs.iter().zip(&p.stops) {
+                    assert_eq!(r[i - 1].kind, StitchKind::Trim);
+                    assert!(matches!(r[i + 1].kind, StitchKind::Stop | StitchKind::ColorChange));
+                    assert_eq!(s.record, i + 1);
+                    assert_eq!((r[i].pos, r[i + 1].pos), (to, to));
+                    // The way back to the first stitch of the next run.
+                    assert_eq!((r[i + 2].kind, r[i + 3].kind), (StitchKind::Jump, StitchKind::Stitch));
+                    assert_eq!(r[i + 2].pos, r[i + 3].pos);
+                }
+                // The box of the design does not have the place.
+                let plain = plan(&design(false, line_first, two_colors));
+                assert_eq!(p.stitches.extents(), plain.stitches.extents());
+                // The same needle points in the same order.
+                let points = |p: &StitchPlan| {
+                    let mut v: Vec<Point> = Vec::new();
+                    for r in p.stitches.records.iter().filter(|r| r.kind == StitchKind::Stitch) {
+                        v.push(r.pos);
+                    }
+                    v
+                };
+                let mut all = points(&p).into_iter();
+                assert!(points(&plain).iter().all(|q| all.any(|a| a == *q)));
+                // Each object has its own records.
+                for s in &p.spans {
+                    assert!(s.records.clone().all(|i| i < r.len()));
+                    assert_eq!(r[s.records.start].kind, StitchKind::Stitch);
+                }
+            }
+        }
+        // With no hoop, in the box of the design.
+        let mut d = design(true, false, false);
+        d.hoop.selection = HoopSelection::OpenField;
+        for own in [None, Some(Point::new(500.0, 500.0))] {
+            d.frame_out = own;
+            let p = plan(&d);
+            let b = p.stitches.extents().expect("stitches").expand(0.01);
+            let outs = p.stitches.records.iter().filter(|r| r.kind == StitchKind::FrameOut);
+            assert!(outs.clone().all(|r| b.contains(r.pos)));
+            assert_eq!(outs.count(), 2);
+        }
+    }
+
     #[test]
     fn a_sculpture_pattern_goes_with_its_stitches() {
         let sculpt = emb_model::Sculpt {

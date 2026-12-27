@@ -112,6 +112,10 @@ pub struct ProductView {
     /// the collar of a polo or the front of a cap.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trim: Option<Trim>,
+    /// The size of the drawn product (P29 Milestone 2); `None`: the size
+    /// of its drawing, an adult M.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<crate::GarmentSize>,
 }
 
 /// The trim color of a product, and the trim parts that do not take it.
@@ -177,7 +181,8 @@ pub struct ProductExtra {
     /// A number from the contents of the design: the same design has the
     /// same key, so the app makes its stitches once.
     pub key: u64,
-    /// The design (with no product, backdrop or picture data of its own).
+    /// The design (with no product and no backdrop of its own; it keeps the
+    /// pictures of its fabrics).
     pub design: Design,
 }
 
@@ -191,7 +196,7 @@ impl ProductExtra {
     /// `design` (from the file `name`) at `at` (product coordinates).
     pub fn new(name: &str, mut design: Design, at: Point) -> Self {
         design.product = None;
-        design.backdrop = None;
+        design.clear_backdrops();
         let text = crate::project::to_string(&design);
         ProductExtra {
             name: name.to_string(),
@@ -394,6 +399,7 @@ impl PartialEq for ProductView {
             && self.extras == o.extras
             && self.both_sides == o.both_sides
             && self.trim == o.trim
+            && self.size == o.size
     }
 }
 
@@ -1568,6 +1574,7 @@ impl ProductView {
             extras: Vec::new(),
             both_sides: false,
             trim: None,
+            size: None,
         }
     }
 
@@ -1609,14 +1616,12 @@ impl ProductView {
     }
 
     /// The placement of the other design `e` (on its side), if any.
-    pub fn placement_of_extra(&self, e: &ProductExtra) -> Option<&'static Placement> {
+    pub fn placement_of_extra(&self, e: &ProductExtra) -> Option<Placement> {
         if self.picture.is_some() {
             return None;
         }
-        self.kind
-            .on(e.side)
-            .placements()
-            .iter()
+        self.placements_on(e.side)
+            .into_iter()
             .find(|p| p.at.distance(e.at) < 1.0)
     }
 
@@ -1629,17 +1634,17 @@ impl ProductView {
         let name = self.placement_of(design).map(|p| p.name);
         self.kind = other;
         let at = name
-            .and_then(|n| other.placements().iter().find(|p| p.name == n))
+            .and_then(|n| self.placements().into_iter().find(|p| p.name == n))
             .map_or_else(|| self.free_place(design), |p| p.at);
         self.put_design_at(design, at);
     }
 
     /// The placement at `at` (product coordinates, within 1 mm), if any.
-    pub fn placement_at(&self, at: Point) -> Option<&'static Placement> {
+    pub fn placement_at(&self, at: Point) -> Option<Placement> {
         if self.picture.is_some() {
             return None;
         }
-        self.kind.placements().iter().find(|p| p.at.distance(at) < 1.0)
+        self.placements().into_iter().find(|p| p.at.distance(at) < 1.0)
     }
 
     /// A place for one more design on the side that shows: the first
@@ -1661,17 +1666,16 @@ impl ProductView {
                 .find(|at| Some(*at) != main && !self.extras.iter().any(|e| e.at.distance(*at) < 1.0))
                 .unwrap_or_else(|| self.bbox().center() - self.origin);
         }
-        let kind = self.kind.on(side);
         let main = if side == self.side() {
             self.placement_of(design).map(|p| p.name)
         } else {
             None
         };
-        let free = kind
-            .placements()
-            .iter()
+        let free = self
+            .placements_on(side)
+            .into_iter()
             .find(|p| Some(p.name) != main && !self.extras.iter().any(|e| e.side == side && e.at.distance(p.at) < 1.0));
-        free.map_or_else(|| kind.bbox().center(), |p| p.at)
+        free.map_or_else(|| self.drawn_bbox().center(), |p| p.at)
     }
 
     /// Puts the other design `i` on the side `side`: at the placement of the
@@ -1683,7 +1687,7 @@ impl ProductView {
         }
         let name = self.placement_of_extra(e).map(|p| p.name);
         let at = name
-            .and_then(|n| self.kind.on(side).placements().iter().find(|p| p.name == n))
+            .and_then(|n| self.placements_on(side).into_iter().find(|p| p.name == n))
             .map(|p| p.at)
             .filter(|at| !self.extras.iter().any(|o| o.side == side && o.at.distance(*at) < 1.0))
             .unwrap_or_else(|| self.free_place_on(side, design));
@@ -1696,19 +1700,19 @@ impl ProductView {
     /// the placement of the same name on its side of the new kind, if it
     /// has one.
     pub fn change_kind(&mut self, kind: ProductKind) {
-        for e in &mut self.extras {
-            let name = self
-                .kind
-                .on(e.side)
-                .placements()
-                .iter()
-                .find(|p| p.at.distance(e.at) < 1.0)
-                .map(|p| p.name);
-            if let Some(p) = name.and_then(|n| kind.on(e.side).placements().iter().find(|p| p.name == n)) {
-                e.at = p.at;
+        let names: Vec<Option<&'static str>> = (self.extras.iter())
+            .map(|e| self.placement_of_extra(e).map(|p| p.name))
+            .collect();
+        // A garment in another kind of garment has the same letters.
+        let letters = self.size.take().map(|s| s.name);
+        self.size = letters.and_then(|n| kind.sizes().into_iter().find(|s| s.name == n));
+        self.kind = kind;
+        for (i, name) in names.into_iter().enumerate() {
+            let places = self.placements_on(self.extras[i].side);
+            if let Some(p) = places.into_iter().find(|p| Some(p.name) == name) {
+                self.extras[i].at = p.at;
             }
         }
-        self.kind = kind;
     }
 
     /// The box of the product on the canvas (view coordinates).
@@ -1716,7 +1720,7 @@ impl ProductView {
         match &self.picture {
             Some(p) => BBox::new(self.origin, self.origin + Point::new(p.width_mm, p.height_mm())),
             None => {
-                let b = self.kind.bbox();
+                let b = self.drawn_bbox();
                 BBox::new(b.min + self.origin, b.max + self.origin)
             }
         }
@@ -1741,14 +1745,13 @@ impl ProductView {
     }
 
     /// The placement that the design center is on (within 1 mm), if any.
-    pub fn placement_of(&self, design: &Design) -> Option<&'static Placement> {
+    pub fn placement_of(&self, design: &Design) -> Option<Placement> {
         if self.picture.is_some() {
             return None;
         }
         let c = design.view_extents()?.center();
-        self.kind
-            .placements()
-            .iter()
+        self.placements()
+            .into_iter()
             .find(|p| (p.at + self.origin).distance(c) < 1.0)
     }
 }

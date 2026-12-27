@@ -36,6 +36,9 @@ pub struct Clipboard {
     format: String,
     pub objects: Vec<DesignObject>,
     pub threads: Vec<Thread>,
+    /// The pictures of the fabrics of the objects (P29, ADR 0301).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fabrics: Vec<emb_model::FabricPicture>,
 }
 
 impl Clipboard {
@@ -165,10 +168,12 @@ impl AppState {
             return;
         }
         let threads = d.threads.clone();
+        let fabrics = d.fabric_pictures_of(&objects);
         let clip = Clipboard {
             format: CLIPBOARD_FORMAT.into(),
             objects,
             threads,
+            fabrics,
         };
         if let Ok(json) = serde_json::to_string(&clip) {
             ctx.copy_text(json);

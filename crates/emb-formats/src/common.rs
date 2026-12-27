@@ -156,7 +156,7 @@ pub(crate) fn encode_all(
                 out.push((Low::Stitch, p.0, p.1));
                 cur = p;
             }
-            StitchKind::Jump => {
+            StitchKind::Jump | StitchKind::FrameOut => {
                 if p != cur || empty {
                     gap_jumps(&mut out, cur, p, max);
                     out.push((Low::Jump, p.0, p.1));

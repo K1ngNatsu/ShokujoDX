@@ -30,7 +30,7 @@ pub struct DocSlot {
     pub current_thread: Option<emb_model::ThreadId>,
     pub stitch_cache: emb_stitch::StitchCache,
     pub plan_view: Option<crate::preview::PlanView>,
-    pub backdrop_tex: Option<crate::backdrop::BackdropTexture>,
+    pub backdrop_tex: Vec<crate::backdrop::BackdropTexture>,
     pub view_filter: crate::viewing::ViewFilter,
     pub cursor: Option<usize>,
     /// The id of the design for its backup file.
@@ -127,7 +127,7 @@ impl AppState {
             current_thread: self.current_thread.take(),
             stitch_cache: std::mem::take(&mut self.stitch_cache),
             plan_view: self.plan_view.take(),
-            backdrop_tex: self.backdrop_tex.take(),
+            backdrop_tex: std::mem::take(&mut self.backdrop_tex),
             view_filter: std::mem::take(&mut self.view_filter),
             cursor: self.cursor.take(),
             doc_id: std::mem::replace(&mut self.doc_id, fresh_doc_id()),

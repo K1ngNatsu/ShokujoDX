@@ -95,6 +95,12 @@ dos colores: los hilos claros de un denim, o la segunda fibra de una tela
 jaspeada. **Ninguno** le devuelve un solo color. **Ver > Tela** también
 tiene el **Fondo**, con el comando **Tela**.
 
+**Imágenes de telas** (junto al fondo) pone una foto de su tela detrás del
+diseño: **Añadir imagen…**, defina el ancho real de la tela de la foto y
+active **Detrás del diseño** en ella. Está en el archivo del proyecto, y
+cada combinación de colores puede tener la suya. Un color de fondo nuevo la
+reemplaza, y **Sin tela detrás del diseño** recupera el color de antes.
+
 ## La rueda de colores
 
 Abra **Rueda de colores** en el panel Hilos. Muestra los colores del

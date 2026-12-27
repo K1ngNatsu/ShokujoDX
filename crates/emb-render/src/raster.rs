@@ -20,7 +20,7 @@ use crate::{Segment, SegmentKind};
 const SHADOW_ALPHA: f64 = 0.24;
 
 /// How a picture draws the threads and the background.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Look {
     /// Light and shade (the 3D thread look); `None`: the flat thread look.
     pub lighting: Option<Lighting>,
@@ -34,6 +34,14 @@ impl Look {
         Look {
             lighting: Some(Lighting::default()),
             fabric,
+        }
+    }
+
+    /// The flat thread look. A picture of a fabric shows, a weave does not.
+    pub fn flat(fabric: Option<FabricLook>) -> Look {
+        Look {
+            lighting: None,
+            fabric: fabric.filter(|f| f.cloth.is_some()),
         }
     }
 
@@ -127,7 +135,7 @@ pub fn picture_at_look(
     let height = ((b.height() * px_per_mm).ceil() as u32).clamp(1, 16_384);
     let mut rgba = vec![0u8; width as usize * height as usize * 4];
     if let Some(c) = background {
-        match look.fabric {
+        match &look.fabric {
             Some(f) => {
                 // The mean light of the fabric in each pixel.
                 let shade = f.fabric().shade(&look.lighting.unwrap_or_default());
@@ -136,7 +144,17 @@ pub fn picture_at_look(
                 let size = 1.0 / px_per_mm;
                 for (i, px) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                     let (x, y) = ((i % width as usize) as f64 + 0.5, (i / width as usize) as f64 + 0.5);
-                    let l = shade.color(c1, c2, b.min.x + x * size, b.min.y + y * size, size);
+                    let at = Point::new(b.min.x + x * size, b.min.y + y * size);
+                    let l = match &f.cloth {
+                        // The flat look: the picture as it is.
+                        Some(cloth) if look.lighting.is_none() => {
+                            let c = cloth.rgb(at, size);
+                            px.copy_from_slice(&[c[0], c[1], c[2], 255]);
+                            continue;
+                        }
+                        Some(cloth) => shade.color(cloth.color(at, size), None, at.x, at.y, size),
+                        None => shade.color(c1, c2, at.x, at.y, size),
+                    };
                     let l = crate::sheen::tone(l);
                     px.copy_from_slice(&[to_srgb(l[0]), to_srgb(l[1]), to_srgb(l[2]), 255]);
                 }
@@ -148,8 +166,26 @@ pub fn picture_at_look(
             }
         }
     }
-    let to_px = |p: Point| ((p.x - b.min.x) * px_per_mm, (p.y - b.min.y) * px_per_mm);
+    let mut pic = Picture { width, height, rgba };
     for (rings, color) in areas {
+        fill_onto(&mut pic, b, rings, px_per_mm, |_| [color.0, color.1, color.2]);
+    }
+    stitches_onto_look(&mut pic, b, segments, px_per_mm, thread_mm, look.lighting.as_ref());
+    pic
+}
+
+/// Fills the area `rings` (even-odd, mm) of `pic`, which shows `b` at
+/// `px_per_mm`, with the color at each point.
+pub(crate) fn fill_onto(
+    pic: &mut Picture,
+    b: BBox,
+    rings: &[Vec<Point>],
+    px_per_mm: f64,
+    color: impl Fn(Point) -> [u8; 3],
+) {
+    let (width, height) = (pic.width, pic.height);
+    let to_px = |p: Point| ((p.x - b.min.x) * px_per_mm, (p.y - b.min.y) * px_per_mm);
+    {
         let rings: Vec<Vec<(f64, f64)>> = rings.iter().map(|r| r.iter().map(|q| to_px(*q)).collect()).collect();
         // Only the rows that the area reaches: each rhinestone is an area.
         let ys = || rings.iter().flatten().map(|q| q.1);
@@ -175,14 +211,13 @@ pub fn picture_at_look(
                 let x1 = pair[1].round().clamp(0.0, f64::from(width)) as u32;
                 for px in x0..x1 {
                     let i = (py as usize * width as usize + px as usize) * 4;
-                    rgba[i..i + 4].copy_from_slice(&[color.0, color.1, color.2, 255]);
+                    let x = b.min.x + (f64::from(px) + 0.5) / px_per_mm;
+                    let c = color(Point::new(x, b.min.y + yc / px_per_mm));
+                    pic.rgba[i..i + 4].copy_from_slice(&[c[0], c[1], c[2], 255]);
                 }
             }
         }
     }
-    let mut pic = Picture { width, height, rgba };
-    stitches_onto_look(&mut pic, b, segments, px_per_mm, thread_mm, look.lighting.as_ref());
-    pic
 }
 
 /// Blends `color` with coverage `a` over the pixel `dst`, in linear light

@@ -13,7 +13,7 @@ use emb_model::{
     SatinGeometry, SatinParams, ThreadId, Underlay, UnderlayLayer,
 };
 
-pub const NAMES: [&str; 97] = [
+pub const NAMES: [&str; 98] = [
     "circle-fill",
     "satin-column",
     "s-curve",
@@ -91,6 +91,7 @@ pub const NAMES: [&str; 97] = [
     "stitch-functions",
     "objects-inside",
     "branched-objects",
+    "applique-steps",
     "view-satin-angles",
     "view-fill-border",
     "view-underlay",
@@ -168,6 +169,7 @@ pub fn build(name: &str) -> Option<Design> {
         "stitch-functions" => stitch_functions(),
         "objects-inside" => objects_inside(),
         "branched-objects" => branched_objects(),
+        "applique-steps" => applique_steps(),
         "patterns" => patterns(),
         "effects" => effects(),
         "blends" => blends(),
@@ -3921,6 +3923,84 @@ fn stitch_functions() -> Design {
                 .map(|(at, kind)| StitchFunction::new(StitchPlace::at(at), kind))
                 .collect();
         }
+    }
+    d
+}
+
+/// P29: small appliqués with each kind of cover, a cutting line and stops
+/// with the frame out (ADR 0303 and 0304). `tools/make-sewout-kit-p29.py`
+/// makes a file of each number.
+fn applique_steps() -> Design {
+    const PLACE_MM: f64 = 45.0;
+    use emb_model::{AppliqueParams, AppliquePiece, Cover, CutLine};
+    let mut d = Design::new("");
+    let blue = d.add_thread("Blue", Rgb(40, 90, 170));
+    let red = d.add_thread("Red", Rgb(200, 40, 40));
+    // In the field of a small hoop too: the sew-out kit goes in one.
+    d.frame_out = Some(p(0.0, -PLACE_MM));
+    // A shield: corners, a point and round sides.
+    let shield = |c: Point| {
+        Path::new()
+            .move_to(c + p(-9.0, -10.0))
+            .line_to(c + p(9.0, -10.0))
+            .cubic_to(c + p(9.0, 2.0), c + p(7.0, 6.0), c + p(0.0, 10.0))
+            .cubic_to(c + p(-7.0, 6.0), c + p(-9.0, 2.0), c + p(-9.0, -10.0))
+            .close()
+    };
+    let of = |cover: Cover, change: &dyn Fn(&mut AppliqueParams)| {
+        let mut params = AppliqueParams {
+            fabric: Some(Rgb(240, 200, 90)),
+            ..AppliqueParams::default()
+        };
+        params.set_cover_kind(cover);
+        if params.cover_edge.is_some() {
+            params.cover_outside_mm = 0.4;
+        }
+        change(&mut params);
+        params
+    };
+    let at = |k: usize| p(-30.0 + 30.0 * (k % 3) as f64, -15.0 + 30.0 * (k / 3) as f64);
+    let parts: [(&str, AppliqueParams); 6] = [
+        ("1 frame out", of(Cover::Satin, &|a| a.frame_out = true)),
+        (
+            "2 cutting line",
+            of(Cover::EStitch, &|a| {
+                a.placement_outside_mm = 1.5;
+                a.cut_line = Some(CutLine::default());
+                a.frame_out = true;
+            }),
+        ),
+        ("3 blanket", of(Cover::Blanket, &|_| ())),
+        ("4 zigzag", of(Cover::Zigzag, &|_| ())),
+        ("5 raised", of(Cover::Raised, &|_| ())),
+        // The first stop is at the color change.
+        (
+            "6 color",
+            of(Cover::Satin, &|a| {
+                a.placement = false;
+                a.frame_out = true;
+            }),
+        ),
+    ];
+    let mut add = |thread, name: &str, kind| {
+        let id = d.add_object(thread, kind);
+        if let Some(o) = d.object_mut(id) {
+            o.name = Some(name.into());
+        }
+    };
+    for (k, (name, params)) in parts.into_iter().enumerate() {
+        let c = at(k);
+        if name.starts_with('6') {
+            // A line round the place of the fabric, in the color before.
+            let line = ObjectKind::Running {
+                path: shield(c),
+                params: RunningParams::default(),
+            };
+            add(blue, "6 line", line);
+        }
+        let pieces = vec![AppliquePiece::new(shield(c), Vec::new())];
+        let thread = if name.starts_with('6') { red } else { blue };
+        add(thread, name, ObjectKind::Applique { pieces, params });
     }
     d
 }

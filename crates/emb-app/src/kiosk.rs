@@ -601,7 +601,7 @@ fn remove_monograms(d: &mut Design) {
 /// The fabric and the product of the choice, with the design at its place.
 fn put_on_product(d: &mut Design, c: &KioskChoice, fabrics: &emb_model::FabricCatalog, color: Rgb) {
     d.set_fabric(fabrics, Some(fabric_of(c.product)), false);
-    d.background = Some(color);
+    d.set_background_color(Some(color));
     let mut v = ProductView::new(c.product, color);
     if let Some(p) = c.product.placements().get(c.placement) {
         v.put_design_at(d, p.at);
@@ -838,7 +838,6 @@ fn preview(ui: &mut egui::Ui, st: &mut AppState, size: Vec2) {
     let Some(v) = design.product.clone() else { return };
     // The view: the place of the design on the product, and the design.
     let place = v
-        .kind
         .placements()
         .get(st.kiosk.as_ref().map_or(0, |k| k.choice.placement))
         .map(|p| {
@@ -1104,7 +1103,7 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
             // A design larger than the place on the product.
             let d = st.doc.design();
             if let (Some(v), Some(b)) = (&d.product, d.view_extents())
-                && let Some(p) = v.kind.placements().get(k.choice.placement)
+                && let Some(p) = v.placements().get(k.choice.placement)
                 && (b.width() > p.max.0 || b.height() > p.max.1)
             {
                 ui.colored_label(
@@ -1469,6 +1468,89 @@ mod tests {
         (c.text, c.height_mm) = ("Anna".into(), 20.0);
         h.st.kiosk_order(&dir).unwrap();
         assert_eq!(h.st.kiosk_problem(), None);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// The kiosk with an appliqué font and with a template that has pictures
+    /// of fabrics (P29, P32): the order has the fabric and its stops.
+    #[test]
+    fn the_kiosk_with_letters_of_fabric() {
+        use emb_model::{AppliquePiece, FabricFit, FabricPicture, StitchKind};
+        let mut f = emb_letter::bundled::embroidery("Block Sans").unwrap();
+        f.family = "Fabric".into();
+        f.special = Some(emb_letter::special::Special::Applique);
+        let rect = |x: f64, w: f64, h: f64| {
+            emb_geom::Path::rect(emb_geom::BBox::new(
+                emb_geom::Point::new(x, -h),
+                emb_geom::Point::new(x + w, 0.0),
+            ))
+        };
+        f.letters.get_mut(&'A').unwrap().parts = vec![ObjectKind::Applique {
+            pieces: vec![AppliquePiece::new(
+                rect(0.0, 0.6 * f.cap_height_mm, f.cap_height_mm),
+                Vec::new(),
+            )],
+            params: emb_model::AppliqueParams {
+                frame_out: true,
+                cut_line: Some(Default::default()),
+                ..Default::default()
+            },
+        }];
+        f.letters.get_mut(&'A').unwrap().fixed = false;
+        f.letters.get_mut(&'A').unwrap().tuning.clear();
+        let dir = std::env::temp_dir().join(format!("emb-kiosk-fabric-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("fabric.embfont");
+        std::fs::write(&path, f.to_json()).unwrap();
+        let mut h = Harness::empty();
+        let font = FontRef::embroidery("Fabric", "");
+        h.st.fonts.entries.push(crate::lettering::FontEntry {
+            font: font.clone(),
+            source: crate::lettering::FontSource::EmbFile(path),
+            tuned: false,
+            fill: false,
+            score: None,
+        });
+        h.st.set_kiosk_config(crate::kiosk_lock::KioskConfig {
+            fonts: Some(vec!["Fabric".into()]),
+            ..Default::default()
+        });
+        // A template with a picture behind the design and a piece with one.
+        let mut d = Design::new("Quilt");
+        let t = d.add_thread("Red", Rgb(200, 0, 0));
+        let id = d.add_fabric_picture(FabricPicture {
+            id: 0,
+            name: "dots".into(),
+            data: std::sync::Arc::new(b"dots".to_vec()),
+            pixels: (20, 10),
+            width_mm: 80.0,
+            color: Rgb(200, 100, 50),
+        });
+        d.set_background_picture(Some(id));
+        let mut p = AppliquePiece::new(rect(-10.0, 20.0, 20.0), Vec::new());
+        p.picture = Some(FabricFit::new(id));
+        d.add_object(
+            t,
+            ObjectKind::Applique {
+                pieces: vec![p],
+                params: Default::default(),
+            },
+        );
+        let template = dir.join("quilt.embproj");
+        emb_model::template::save(&emb_model::template::from_design(&d, "Quilt", true), &template).unwrap();
+        h.st.open_kiosk();
+        h.st.kiosk_template(&template);
+        let c = &mut h.st.kiosk.as_mut().unwrap().choice;
+        (c.text, c.height_mm, c.font) = ("AA".into(), 40.0, font);
+        let order = h.st.kiosk_order(&dir.join("orders")).unwrap();
+        let d = emb_model::project::load(&order).unwrap();
+        assert_eq!(emb_render::sheet::fabric_areas(&d).len(), 3);
+        assert_eq!(d.fabric_pictures.len(), 1);
+        assert!(d.background_fabric().is_none(), "the color of the product shows");
+        let plan = h.st.plan_view().plan.clone();
+        let count = |k: StitchKind| plan.stitches.records.iter().filter(|r| r.kind == k).count();
+        assert_eq!(count(StitchKind::FrameOut), 2, "the stops of the letters");
         std::fs::remove_dir_all(dir).ok();
     }
 

@@ -230,6 +230,9 @@ pub fn unzip(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
 pub struct OutsideEdit {
     /// The tab of the backdrop.
     doc_id: u64,
+    /// The picture as it was and as the other program wrote it: the design
+    /// can have more pictures, and an undo step brings an older one back.
+    known: Vec<std::sync::Arc<Vec<u8>>>,
     pub path: PathBuf,
     modified: Option<SystemTime>,
     checked: Instant,
@@ -271,6 +274,7 @@ impl AppState {
                 let modified = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
                 self.outside_edit = Some(OutsideEdit {
                     doc_id: self.doc_id,
+                    known: vec![b.data.clone()],
                     path: path.clone(),
                     modified,
                     checked: Instant::now(),
@@ -289,6 +293,14 @@ impl AppState {
         }
     }
 
+    /// The place (`Design::backdrops`) of the picture that another program
+    /// edits, if it is still in the design.
+    fn outside_picture(&self) -> Option<usize> {
+        let e = self.outside_edit.as_ref()?;
+        let same = |b: &&emb_model::Backdrop| e.known.iter().any(|d| std::sync::Arc::ptr_eq(d, &b.data));
+        self.doc.design().backdrops().iter().position(same)
+    }
+
     /// Checks the picture that another program edits; a changed picture
     /// becomes the backdrop (one undo step). Returns `true` while it is
     /// checked, so the window keeps checking.
@@ -305,7 +317,7 @@ impl AppState {
             }
             return open;
         }
-        if self.doc.design().backdrop.is_none() {
+        if self.outside_picture().is_none() {
             self.outside_edit = None;
             return false;
         }
@@ -337,9 +349,18 @@ impl AppState {
         let Ok(pixels) = emb_art::picture_size(&bytes) else {
             return;
         };
+        // The picture that went out, not the one that the user chose since.
+        let Some(at) = self.outside_picture().or(self.doc.design().current_backdrop()) else {
+            return;
+        };
+        let data = std::sync::Arc::new(bytes);
+        if let Some(e) = &mut self.outside_edit {
+            e.known.push(data.clone());
+        }
         self.doc.edit(tr("Backdrop changed in another program"), |d| {
+            d.set_current_backdrop(at);
             if let Some(b) = d.backdrop.as_mut() {
-                b.data = std::sync::Arc::new(bytes);
+                b.data = data;
                 b.pixels = pixels;
             }
         });

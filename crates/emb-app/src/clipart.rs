@@ -361,7 +361,7 @@ impl AppState {
             .collect();
         let mut d = Design::new(name);
         d.notes = keywords.trim().to_string();
-        let new = d.paste_objects(&objects, &src.threads);
+        let new = d.paste_objects_with(&objects, &src.threads, &src.fabric_pictures);
         d.center_objects_at(&new, Point::ZERO);
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         project::save(&d, &path).map_err(|e| e.to_string())?;
@@ -395,7 +395,7 @@ impl AppState {
             inv.apply(self.view.center)
         });
         let ids = self.doc.edit(tr("Insert clipart"), |d| {
-            let ids = d.paste_objects(&objects, &item.threads);
+            let ids = d.paste_objects_with(&objects, &item.threads, &item.fabric_pictures);
             d.center_objects_at(&ids, target);
             ids
         });

@@ -269,7 +269,10 @@ fn cut_pieces(pieces: &[AppliquePiece], regions: &[Region]) -> Vec<AppliquePiece
         };
         whole = region::union(&whole, &m);
         // A piece can touch only through another one: look again.
-        let same = |j: usize| (pieces[j].layer, pieces[j].fabric) == (pieces[i].layer, pieces[i].fabric);
+        let same = |j: usize| {
+            let (a, b) = (&pieces[j], &pieces[i]);
+            (a.layer, a.fabric, a.picture) == (b.layer, b.fabric, b.picture)
+        };
         while let Some((j, u)) = (0..rests.len()).filter(|j| same(*j)).find_map(|j| {
             let (r, _) = rests[j].as_ref()?;
             joined(&whole, r).map(|u| (j, u))
@@ -309,6 +312,7 @@ fn cut_pieces(pieces: &[AppliquePiece], regions: &[Region]) -> Vec<AppliquePiece
                 open_edges,
                 layer: p.layer,
                 fabric: p.fabric,
+                picture: p.picture,
                 ..AppliquePiece::new(outer, r.holes.iter().map(|h| ring_path(h)).collect())
             });
         }

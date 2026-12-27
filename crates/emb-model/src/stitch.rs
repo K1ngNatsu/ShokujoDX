@@ -27,6 +27,10 @@ pub enum StitchKind {
     Slow,
     /// The machine sews at its normal speed again.
     Fast,
+    /// The frame moves out to the position, so that the operator can work on
+    /// the fabric; a stop or a color change follows (P29, ADR 0304). It is a
+    /// jump in the files that can have one there.
+    FrameOut,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -80,7 +84,8 @@ impl StitchDesign {
         }
     }
 
-    /// Bounding box of all stitch and jump positions.
+    /// Bounding box of all stitch and jump positions (not of the places
+    /// where the frame goes out).
     pub fn extents(&self) -> Option<BBox> {
         BBox::from_points(
             self.records

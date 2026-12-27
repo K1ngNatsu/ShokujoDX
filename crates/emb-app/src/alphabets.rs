@@ -273,7 +273,7 @@ impl AppState {
     pub fn alphabet_letter_from_selection(&mut self, path: &Path, c: char) -> Result<(), String> {
         let d = self.doc.design();
         let objects: Vec<&emb_model::DesignObject> = self.sel().iter().filter_map(|id| d.object(*id)).collect();
-        let kinds: Vec<ObjectKind> = objects.iter().map(|o| o.kind.clone()).collect();
+        let kinds: Vec<ObjectKind> = objects.iter().map(|o| d.with_plain_fabric(o.kind.clone())).collect();
         let mut f = EmbFont::load(path)?;
         let colors = part_colors(d, &objects, &mut f.colors);
         let w = &self.alphabets_window;
@@ -459,7 +459,7 @@ impl AppState {
         let f = self.embroidery_font(font)?;
         let d = self.doc.design();
         let objects: Vec<&emb_model::DesignObject> = self.sel().iter().filter_map(|id| d.object(*id)).collect();
-        let kinds: Vec<ObjectKind> = objects.iter().map(|o| o.kind.clone()).collect();
+        let kinds: Vec<ObjectKind> = objects.iter().map(|o| d.with_plain_fabric(o.kind.clone())).collect();
         let colors = part_colors(d, &objects, &mut f.colors.clone());
         let w = &self.alphabets_window;
         let origin_x = w

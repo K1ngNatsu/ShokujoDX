@@ -113,7 +113,7 @@ fn probe_product_values() {
                 };
                 h.st.doc.edit("probe", |d| *d = design.clone());
                 let plan = h.st.plan_view().plan.clone();
-                let (m, l, sl) = (machines.clone(), look, settings_look);
+                let (m, l, sl) = (machines.clone(), look.clone(), settings_look);
                 let start = Instant::now();
                 let job = std::thread::spawn(move || {
                     let mut px = 0usize;

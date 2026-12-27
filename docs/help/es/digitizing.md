@@ -137,6 +137,10 @@ vez. El programa borda una línea de colocación, se detiene, borda una
 fijación, se detiene para que pueda cortar la tela, y borda un satén de
 cubierta. Vea [Tutorial: un aplique](tutorial-applique).
 
+**Rellenar con tela** convierte un área entre líneas en una pieza de tela de
+aplique: haga clic dentro. Cada clic añade una pieza al aplique
+seleccionado.
+
 ## Cambiar la forma: Remodelar
 
 1. Seleccione el objeto y haga clic en **Remodelar** (Digitalizar >

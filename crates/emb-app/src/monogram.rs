@@ -627,6 +627,12 @@ impl AppState {
                 &[&MAX_ORNAMENT_PARTS, &parts.len()],
             );
         } else {
+            o.fabrics.clear();
+            for f in parts.iter().filter_map(|p| p.loose.as_ref()).flat_map(|l| &l.fabrics) {
+                if !o.fabrics.contains(f) {
+                    o.fabrics.push(f.clone());
+                }
+            }
             o.design = parts;
             o.design_name = name;
         }
@@ -1024,6 +1030,68 @@ mod tests {
         let mut bad = st.monogram_window.spec.clone();
         bad.more_ornaments[0].design[0].loose.as_mut().unwrap().start = Some(Point::new(1e12, 0.0));
         assert!(!bad.is_right());
+    }
+
+    /// A piece of fabric with a picture in an ornament takes its picture to
+    /// the new design, which has it one time (P29, P32); and through a template.
+    #[test]
+    fn an_ornament_keeps_the_pictures_of_its_fabrics() {
+        use emb_model::{AppliquePiece, Design, FabricFit, FabricPicture, project};
+        let mut other = Design::new("Other");
+        let picture = |name: &str| FabricPicture {
+            id: 0,
+            name: name.into(),
+            data: Arc::new(name.as_bytes().to_vec()),
+            pixels: (20, 10),
+            width_mm: 80.0,
+            color: Rgb(200, 100, 50),
+        };
+        let first = other.add_fabric_picture(picture("dots"));
+        let second = other.add_fabric_picture(picture("stripes"));
+        let t = other.add_thread("Red", Rgb(200, 0, 0));
+        for (x, id) in [(0.0, second), (30.0, second), (60.0, first)] {
+            let square = emb_geom::Path::rect(BBox::new(Point::new(x, 0.0), Point::new(x + 20.0, 20.0)));
+            let mut p = AppliquePiece::new(square, Vec::new());
+            p.picture = Some(FabricFit::new(id));
+            other.add_object(
+                t,
+                ObjectKind::Applique {
+                    pieces: vec![p],
+                    params: Default::default(),
+                },
+            );
+        }
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        // The new design has another picture with the number 1.
+        st.doc.edit("p", |d| d.add_fabric_picture(picture("checks")));
+        let mut o = Ornament::new(OrnamentShape::Star, OrnamentSpot::Top, Rgb(1, 1, 1));
+        st.take_ornament(&mut o, ornament_parts(&other, |_| true), "Quilt".into());
+        assert_eq!(o.fabrics.len(), 2, "each picture one time");
+        let mut spec = MonogramSpec::new(default_font());
+        o.spot = OrnamentSpot::Left;
+        spec.more_ornaments.push(o.clone());
+        o.spot = OrnamentSpot::Right;
+        spec.more_ornaments.push(o);
+        let spec: MonogramSpec = serde_json::from_str(&serde_json::to_string(&spec).unwrap()).unwrap();
+        st.open_monogram();
+        st.monogram_window.spec = spec;
+        st.place_monogram();
+        let d = project::from_str(&project::checked_string(st.doc.design()).unwrap()).unwrap();
+        let names: Vec<&str> = (d.objects().iter())
+            .filter_map(|o| match &o.kind {
+                ObjectKind::Applique { pieces, .. } => Some(pieces),
+                _ => None,
+            })
+            .flatten()
+            .map(|p| d.fabric_picture(p.picture.unwrap().picture).unwrap().name.as_str())
+            .collect();
+        assert_eq!(names, ["stripes", "stripes", "dots", "stripes", "stripes", "dots"]);
+        assert_eq!(d.fabric_pictures.len(), 3);
+        // A key and a letter of a font have no pictures: the color stays.
+        let ObjectKind::Applique { pieces, .. } = other.with_plain_fabric(other.objects()[0].kind.clone()) else {
+            panic!()
+        };
+        assert_eq!((pieces[0].picture, pieces[0].fabric), (None, Some(Rgb(200, 100, 50))));
     }
 
     /// The thread that the user gave to a color of the font stays when the
