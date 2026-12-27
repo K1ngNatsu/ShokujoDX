@@ -151,7 +151,11 @@ impl AppState {
             let ids = d.with_inserted(&ids);
             d.copies_of(&ids, &[t]).pop().unwrap_or_default()
         });
-        self.last_copy = Some(crate::copying::LastCopy { t, ids: new.clone() });
+        self.last_copy = Some(crate::copying::LastCopy {
+            t,
+            ids: new.clone(),
+            doc_id: self.doc_id,
+        });
         self.selection.set_all(new);
         self.message = tr("Duplicate").into();
     }

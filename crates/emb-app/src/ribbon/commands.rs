@@ -768,6 +768,8 @@ pub fn tool_icon(t: Tool) -> Icon {
         Tool::FabricFill => g(ph::CHECKERBOARD),
         Tool::TrimSegment => g(ph::ERASER),
         Tool::SmartDraw => g(ph::SCRIBBLE_LOOP),
+        Tool::Sections => g(ph::WAVE_SAWTOOTH),
+        Tool::LibraryShape => g(ph::HEART),
         Tool::Measure => g(ph::PENCIL_RULER),
         Tool::Zoom => g(ph::MAGNIFYING_GLASS),
         Tool::CrossStitch => g(ph::X_SQUARE),

@@ -5,7 +5,7 @@
 //! nothing can be left.
 
 use crate::region::Join;
-use crate::{Point, math};
+use crate::{Path, Point, math};
 
 /// A mitre corner goes out at most this many times the distance; a sharper
 /// corner is round.
@@ -104,6 +104,47 @@ fn cap(c: Point, dir: Point, r: f64) -> Vec<Piece> {
             need: None,
         })
         .collect()
+}
+
+/// The line through `pts` as straight sides and curves that are at most `tol`
+/// from it, with corners where it turns. Closed if its ends are one point.
+pub fn fitted(pts: &[Point], tol: f64) -> Path {
+    /// The cosine of the turn from which a point is a corner (20°).
+    const CORNER_COS: f64 = 0.94;
+    const CLOSE_MM: f64 = 1e-5;
+    let corner = |a: Point, b: Point, c: Point| match ((b - a).normalized(), (c - b).normalized()) {
+        (Some(u), Some(v)) => u.dot(v) < CORNER_COS,
+        _ => false,
+    };
+    let mut path = Path::new();
+    let n = pts.len();
+    let closed = n > 3 && pts[0].distance(pts[n - 1]) <= CLOSE_MM;
+    let mut pts = pts.to_vec();
+    if closed {
+        // The first point in the middle of a side: start at a corner.
+        let ring = &pts[..n - 1];
+        let k = ring.len();
+        if let Some(at) = (0..k).find(|i| corner(ring[(i + k - 1) % k], ring[*i], ring[(i + 1) % k])) {
+            let mut turned = [&ring[at..], &ring[..at]].concat();
+            turned.push(ring[at]);
+            pts = crate::path::simplify(&turned, FLAT_MM);
+        }
+    }
+    let Some(&first) = pts.first() else { return path };
+    path = path.move_to(first);
+    let mut from = 0;
+    for i in 1..pts.len() {
+        if pts.get(i + 1).is_some_and(|next| !corner(pts[i - 1], pts[i], *next)) {
+            continue;
+        }
+        if i - from == 1 {
+            path = path.line_to(pts[i]);
+        } else {
+            crate::simplify::fit_points(&pts[from..=i], tol, &mut path);
+        }
+        from = i;
+    }
+    if closed { path.close() } else { path }
 }
 
 /// The sides of the line moved out, with its corners. It can cross itself.
@@ -245,16 +286,22 @@ fn split(pieces: Vec<Piece>) -> Vec<Piece> {
 
 /// The pieces that are not too near the line.
 fn keep(pieces: Vec<Piece>, line: &[Point]) -> Vec<Piece> {
+    // The sides of the line in the order of their left ends, so only the
+    // sides near a piece are compared.
+    let mut sides: Vec<(f64, Point, Point)> = line.windows(2).map(|s| (s[0].x.min(s[1].x), s[0], s[1])).collect();
+    sides.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let widest = line.windows(2).map(|s| (s[1].x - s[0].x).abs()).fold(0.0, f64::max);
     pieces
         .into_iter()
         .filter(|p| {
             let Some(need) = p.need else { return false };
             let m = p.a.midpoint(p.b);
             let need = need - NEAR_MM;
-            line.windows(2).all(|s| {
-                // Far away in X or Y: no need of the exact distance.
-                let far = |v: f64, a: f64, b: f64| v < a.min(b) - need || v > a.max(b) + need;
-                far(m.x, s[0].x, s[1].x) || far(m.y, s[0].y, s[1].y) || m.distance_to_segment(s[0], s[1]) >= need
+            let from = sides.partition_point(|s| s.0 < m.x - need - widest);
+            let to = sides.partition_point(|s| s.0 <= m.x + need);
+            sides[from..to.max(from)].iter().all(|&(_, a, b)| {
+                let far = m.y < a.y.min(b.y) - need || m.y > a.y.max(b.y) + need;
+                far || m.distance_to_segment(a, b) >= need
             })
         })
         .collect()
@@ -411,5 +458,25 @@ mod tests {
         assert_eq!(inside.len(), 1);
         assert!(inside[0][0].distance(inside[0][inside[0].len() - 1]) < 1e-6);
         assert!(beside(&square, true, 11.0, Join::Miter).is_empty());
+    }
+
+    #[test]
+    fn the_result_as_curves() {
+        let arc: Vec<Point> = (0..=360)
+            .map(|i| {
+                let a = math::to_radians(f64::from(i));
+                p(30.0 * math::cos(a), 30.0 * math::sin(a))
+            })
+            .collect();
+        let l = beside(&arc, true, 5.0, Join::Round);
+        let path = fitted(&l[0], 0.01);
+        assert!(path.is_closed() && path.cmds.len() < 24, "{}", path.cmds.len());
+        for q in path.flatten(0.01).iter().flat_map(|l| &l.points) {
+            assert!((q.length() - 25.0).abs() < 0.03);
+        }
+        let square = [p(0.0, 0.0), p(20.0, 0.0), p(20.0, 20.0), p(0.0, 20.0)];
+        let l = beside(&square, true, -2.0, Join::Miter);
+        assert_eq!(fitted(&l[0], 0.01).flatten(0.01)[0].points.len(), 4);
+        assert!(fitted(&[], 0.01).is_empty());
     }
 }

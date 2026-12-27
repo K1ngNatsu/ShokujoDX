@@ -535,6 +535,22 @@ the roadmap.
 - A count of more than six digits in the table of colors and sizes stands
   close to the next one.
 
+- The key that a system or a text field needs (Ctrl+C in a field, Alt+F4)
+  cannot run another command (ADR 0310).
+- Snap in one direction works on the directions of the screen. The marks of
+  the snap to objects do not say that only one direction holds (ADR 0311).
+- Machine files, sheets and messages count from the hoop center, also with a
+  moved ruler zero (ADR 0311).
+- A copy of an appliqué does not keep the record of Back to Original (ADR
+  0313).
+- Copies that merge: only fills, lines and columns of one object with its own
+  copies join. A fill that turns, and other kinds, stay copies (ADR 0314).
+- A column to one side does not follow a turn that is tighter than its width:
+  it cuts the corner (ADR 0315).
+- The sections of a line are objects of a group. When the user reshapes one,
+  the next one does not follow (ADR 0315).
+- Lines beside a satin column go beside its middle line (ADR 0317).
+
 ## 6. Not planned
 
 These have no public description, or the owner decided against them.

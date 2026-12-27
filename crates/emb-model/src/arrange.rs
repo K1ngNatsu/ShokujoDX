@@ -119,6 +119,22 @@ impl Default for OffsetSpec {
     }
 }
 
+impl OffsetSpec {
+    /// `true` if the lengths are numbers that a design can hold. The window
+    /// gives only such ones; a script or a damaged file can give others.
+    fn is_right(&self) -> bool {
+        const FARTHEST_MM: f64 = 2000.0;
+        let width = match self.make {
+            OffsetMake::Border { width_mm, .. } => width_mm,
+            _ => 0.0,
+        };
+        self.count <= 100
+            && [self.distance_mm, self.spacing_mm, width]
+                .iter()
+                .all(|v| v.is_finite() && v.abs() <= FARTHEST_MM)
+    }
+}
+
 /// The sides of a line that get parallel lines, in the direction of the
 /// line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -287,6 +303,9 @@ impl Design {
     /// Adds offset outlines of the objects `ids` after the last of them
     /// (see the module notes). Returns the new objects.
     pub fn add_offsets(&mut self, ids: &[ObjectId], spec: &OffsetSpec) -> Result<Vec<ObjectId>, ShapeError> {
+        if !spec.is_right() {
+            return Err(ShapeError::NothingLeft);
+        }
         let mut ids: Vec<ObjectId> = ids.iter().copied().filter(|id| self.object(*id).is_some()).collect();
         // The objects of each outline, with the thread of the first one.
         let groups: Vec<Vec<ObjectId>> = match spec.together {
@@ -328,24 +347,27 @@ impl Design {
         let mut new = Vec::new();
         for k in 0..spec.count.max(1) {
             let d = spec.distance_mm + sign * f64::from(k) * spec.spacing_mm + border_middle;
-            let areas: Vec<Vec<Region>> = sources.iter().map(|(_, s)| around(s, d)).collect();
-            for (i, (first, _)) in sources.iter().enumerate() {
+            let mut row = Vec::new();
+            // From the top object down: the areas over the next one.
+            let mut over: Vec<Region> = Vec::new();
+            for (first, source) in sources.iter().rev() {
                 let Some(thread) = first.and_then(|id| self.object(id)).map(|o| o.thread) else {
                     continue;
                 };
-                let over = match spec.together {
-                    OffsetTogether::Trimmed => areas[i + 1..].iter().fold(Vec::new(), |all, a| region::union(&all, a)),
-                    _ => Vec::new(),
-                };
+                let area = around(source, d);
                 let path = if over.is_empty() {
-                    outline_path(&areas[i])
+                    outline_path(&area)
                 } else {
-                    trimmed_outline(&areas[i], &over)
+                    trimmed_outline(&area, &over)
                 };
+                if spec.together == OffsetTogether::Trimmed {
+                    over = region::union(&over, &area);
+                }
                 if !path.is_empty() {
-                    new.push((thread, self.outline_kind(path, spec.make, thread)));
+                    row.push((thread, self.outline_kind(path, spec.make, thread)));
                 }
             }
+            new.extend(row.into_iter().rev());
         }
         self.insert_outlines(at, new)
     }
@@ -361,6 +383,9 @@ impl Design {
         spec: &OffsetSpec,
         sides: LineSides,
     ) -> Result<Vec<ObjectId>, ShapeError> {
+        if !spec.is_right() {
+            return Err(ShapeError::NothingLeft);
+        }
         let mut ids: Vec<ObjectId> = ids.iter().copied().filter(|id| self.object(*id).is_some()).collect();
         ids.sort_by_key(|id| self.index_of(*id));
         let at = self.after_all(&ids);
@@ -390,7 +415,7 @@ impl Design {
                     let parts: Vec<Path> = lines
                         .iter()
                         .flat_map(|l| emb_geom::parallel::beside(&l.points, l.closed, side * d, spec.corners))
-                        .map(|pts| line_path(&pts))
+                        .map(|pts| emb_geom::parallel::fitted(&pts, FLATTEN_TOL_MM))
                         .collect();
                     if !parts.is_empty() {
                         let kind = self.outline_kind(Path::joined(&parts), spec.make, thread);
@@ -985,5 +1010,30 @@ mod tests {
             d.add_lines_beside(&[fill], &spec, LineSides::Both),
             Err(ShapeError::NoOutline)
         );
+    }
+
+    /// Lengths that are not numbers or are out of the range of a design make
+    /// nothing (the geometry stopped the program with them).
+    #[test]
+    fn wrong_lengths_make_no_outlines() {
+        let (mut d, fill, line) = design();
+        for wrong in [f64::NAN, f64::INFINITY, 1e300, -1e9] {
+            for spec in [
+                OffsetSpec {
+                    distance_mm: wrong,
+                    ..Default::default()
+                },
+                OffsetSpec {
+                    spacing_mm: wrong,
+                    count: 2,
+                    ..Default::default()
+                },
+            ] {
+                assert_eq!(d.add_offsets(&[fill, line], &spec), Err(ShapeError::NothingLeft));
+                let beside = d.add_lines_beside(&[line], &spec, LineSides::Both);
+                assert_eq!(beside, Err(ShapeError::NothingLeft));
+            }
+        }
+        assert_eq!(d.objects().len(), 2);
     }
 }

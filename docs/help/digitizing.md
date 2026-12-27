@@ -2,7 +2,7 @@
 id: digitizing
 title: Drawing objects
 group: design
-keywords: draw, digitize, line, manual, freehand, shape, fill, complex fill, free shape, column, satin, column pairs, column c, rectangle, round rect, ellipse, star, ring, turning, curve, corner, right click, property bar, reshape, node, handle, start point, end point, angle, typed length, shift, 15 degrees, snap, midpoint, center, edge, line up, drag handle, direction line, stitch direction, hole, knife, borders, buttonholes, blends
+keywords: shape library, heart, arrow, sections, one side, draw, digitize, line, manual, freehand, shape, fill, complex fill, free shape, column, satin, column pairs, column c, rectangle, round rect, ellipse, star, ring, turning, curve, corner, right click, property bar, reshape, node, handle, start point, end point, angle, typed length, shift, 15 degrees, snap, midpoint, center, edge, line up, drag handle, direction line, stitch direction, hole, knife, borders, buttonholes, blends
 ---
 # Drawing objects
 
@@ -55,6 +55,10 @@ tools stay on until you tap **Done** (see [Touch screens](canvas)).
   rectangle, a triangle, a circle or an ellipse becomes that clean shape
   (a level line or rectangle if it is near level). Other strokes stay as
   drawn. [Ctrl+Z](key:Undo) takes the shape out again.
+- **Line with Sections**: one line with different stitches. Choose the type
+  of the **Next section** in the property bar at any time while you draw:
+  run, triple run, satin, zigzag, E stitch or no stitches. The sections join
+  at their ends and are one group.
 
 The property bar of a line has the run type (**Run**, **Backstitch**,
 **Stem stitch**, **Sculpture run**, **Manual**), the bean stitch
@@ -89,6 +93,8 @@ types](stitch-types).
 - **Fixed-Width Column**: a column of fixed width along a line. The property
   bar sets the width and the corners. With **Cap** or **Lap** corners you
   get a line with a width, and Object Properties can change its corners.
+  With **Side of the line** at **Left** or **Right**, the line that you draw
+  is the edge of the column. The circle at the pointer shows the width.
 - **Ring**: a satin ring. Drag corner to corner. The property bar sets
   the width.
 
@@ -102,6 +108,11 @@ fill.
 shapes. Drag from corner to corner. **Ctrl** makes equal sides (a square
 or a circle); **Alt** draws from the center. The property bar sets the
 corner radius of a round rectangle and the number of points of a star.
+
+**Shape Library** has hearts, arrows, stars, leaves, badges and more shapes.
+Choose a shape in the window and what it becomes: a **Fill**, a **Line**, a
+**Column** along its outline, or **Artwork**. Then drag a box on the canvas,
+or click for the standard size. **Ctrl** keeps the proportions of the shape.
 
 ## Decorate
 

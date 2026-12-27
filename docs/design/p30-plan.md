@@ -99,4 +99,7 @@ decide on the rest then.
 
 ## State
 
-The phase started on 2026-12-27.
+The phase started on 2026-12-27. Milestones 1 to 5 are done in software, and
+the phase has its audit ("Audit of P30" in the roadmap).
+
+Open: the word of the owner about Milestone 6.

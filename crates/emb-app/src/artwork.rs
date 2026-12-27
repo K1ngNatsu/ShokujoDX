@@ -8,7 +8,10 @@
 use crate::workspace::Length;
 use eframe::egui;
 use emb_geom::region::Join;
-use emb_model::{BorderPlace, MergeKey, OffsetMake, OffsetSpec, ThreadId, TraceOrder, TraceSpec, TraceStitch};
+use emb_model::{
+    BorderPlace, LineSides, MergeKey, ObjectId, OffsetMake, OffsetSpec, OffsetTogether, ThreadId, TraceOrder,
+    TraceSpec, TraceStitch,
+};
 
 use crate::app::AppState;
 use crate::i18n::tr;
@@ -17,6 +20,8 @@ use crate::i18n::tr;
 pub struct ArtworkWindows {
     pub offsets: bool,
     pub spec: OffsetSpec,
+    /// Lines beside the selected lines, not outlines round them (ADR 0317).
+    pub beside: Option<LineSides>,
     /// The width of a border, kept when the outline is a line or a vector.
     pub border_mm: f64,
     /// Where a border sits on its outline, kept as `border_mm`.
@@ -40,6 +45,7 @@ impl Default for ArtworkWindows {
         ArtworkWindows {
             offsets: false,
             spec: OffsetSpec::default(),
+            beside: None,
             border_mm: 3.0,
             border_place: BorderPlace::Outside,
             arrange: Default::default(),
@@ -261,6 +267,27 @@ pub(crate) fn plain_border_ui(ui: &mut egui::Ui, st: &mut AppState) {
     }
 }
 
+/// Where the lines of the Offsets window go.
+#[derive(Clone, Copy, PartialEq)]
+enum OffsetWay {
+    Outside,
+    Inside,
+    Beside,
+}
+
+/// The lines of the Offsets window, for the preview and the button.
+fn make_offsets(
+    d: &mut emb_model::Design,
+    ids: &[ObjectId],
+    spec: &OffsetSpec,
+    beside: Option<LineSides>,
+) -> Result<Vec<ObjectId>, emb_model::ShapeError> {
+    match beside {
+        Some(sides) => d.add_lines_beside(ids, spec, sides),
+        None => d.add_offsets(ids, spec),
+    }
+}
+
 fn offsets_window(ctx: &egui::Context, st: &mut AppState) {
     let mut open = st.artwork.offsets;
     let mut apply = false;
@@ -274,32 +301,84 @@ fn offsets_window(ctx: &egui::Context, st: &mut AppState) {
     .resizable(false)
     .show(ctx, |ui| {
         let w = &mut st.artwork;
-        ui.weak(tr(
-            "Outlines at a distance round the selected objects (outside), or inside them.",
-        ));
-        let mut outside = w.spec.distance_mm >= 0.0;
+        let mut way = match w.beside {
+            Some(_) => OffsetWay::Beside,
+            None if w.spec.distance_mm < 0.0 => OffsetWay::Inside,
+            None => OffsetWay::Outside,
+        };
         let mut dist = w.spec.distance_mm.abs();
         ui.horizontal(|ui| {
             crate::kit::choice(
                 ui,
-                &mut outside,
-                &[(true, tr("Outside"), ""), (false, tr("Inside"), "")],
+                &mut way,
+                &[
+                    (OffsetWay::Outside, tr("Outside"), tr("Outlines round the selected objects.")),
+                    (OffsetWay::Inside, tr("Inside"), tr("Outlines inside the selected objects.")),
+                    (
+                        OffsetWay::Beside,
+                        tr("Beside lines"),
+                        tr("Open lines beside the selected lines, which end where the line ends."),
+                    ),
+                ],
             );
         });
+        let outside = way != OffsetWay::Inside;
+        w.beside = (way == OffsetWay::Beside).then(|| w.beside.unwrap_or_default());
+        if let Some(sides) = &mut w.beside {
+            ui.horizontal(|ui| {
+                crate::kit::field(ui, tr("Side of the line"))
+                    .on_hover_text(tr("The side of the line, in the direction from its start to its end."));
+                crate::kit::choice(
+                    ui,
+                    sides,
+                    &[
+                        (LineSides::Left, tr("Left"), ""),
+                        (LineSides::Right, tr("Right"), ""),
+                        (LineSides::Both, tr("Both sides"), ""),
+                    ],
+                );
+            });
+        } else {
+            ui.horizontal(|ui| {
+                crate::kit::field(ui, tr("Objects"));
+                crate::kit::choice(
+                    ui,
+                    &mut w.spec.together,
+                    &[
+                        (
+                            OffsetTogether::Joined,
+                            tr("Together"),
+                            tr("One outline round the objects that touch."),
+                        ),
+                        (
+                            OffsetTogether::Apart,
+                            tr("Separate"),
+                            tr("Each object has its own outline, in its own thread."),
+                        ),
+                        (
+                            OffsetTogether::Trimmed,
+                            tr("Trimmed"),
+                            tr("Each object has its own outline, and it stops at the outline of an object that is over it."),
+                        ),
+                    ],
+                );
+            });
+        }
         number(
             ui,
             tr("Distance"),
-            tr("The distance of the first outline from the objects."),
+            tr("The distance of the first line from the objects."),
             &mut dist,
             0.0..=50.0,
         );
         w.spec.distance_mm = if outside { dist } else { -dist };
-        count(ui, tr("Outlines"), &mut w.spec.count, 1..=20);
+        let lines = if w.beside.is_some() { tr("Lines") } else { tr("Outlines") };
+        count(ui, lines, &mut w.spec.count, 1..=20);
         if w.spec.count > 1 {
             number(
                 ui,
                 tr("Spacing"),
-                tr("The distance between two outlines."),
+                tr("The distance between two lines."),
                 &mut w.spec.spacing_mm,
                 0.1..=50.0,
             );
@@ -317,11 +396,17 @@ fn offsets_window(ctx: &egui::Context, st: &mut AppState) {
             );
         });
         ui.separator();
-        apply = crate::kit::main_button(ui, !st.selection.is_empty(), tr("Add Outlines")).clicked();
+        let name = if w.beside.is_some() { tr("Add Lines") } else { tr("Add Outlines") };
+        apply = crate::kit::main_button(ui, !st.selection.is_empty(), name).clicked();
     });
     st.artwork.offsets = open;
     if apply {
         st.add_offsets();
+    } else if open && !st.selection.is_empty() {
+        let (ids, spec, beside) = (st.sel(), st.artwork.spec, st.artwork.beside);
+        st.show_preview(format!("offsets {spec:?} {beside:?}"), |d| {
+            make_offsets(d, &ids, &spec, beside).unwrap_or_default()
+        });
     }
 }
 
@@ -329,8 +414,11 @@ impl AppState {
     /// Adds the offset outlines of the Offsets window round the selection.
     /// One undo step.
     pub fn add_offsets(&mut self) {
-        let n = self.add_outlines(tr("Offsets"), &self.artwork.spec.clone());
-        if n > 0 {
+        let beside = self.artwork.beside;
+        let n = self.add_outlines(tr("Offsets"), &self.artwork.spec.clone(), beside);
+        if n > 0 && beside.is_some() {
+            self.message = crate::kit::count(n, "1 line added.", "{} lines added.");
+        } else if n > 0 {
             self.message = crate::kit::count(n, "1 outline added.", "{} outlines added.");
         }
     }
@@ -349,16 +437,16 @@ impl AppState {
             },
             ..OffsetSpec::default()
         };
-        if self.add_outlines(tr("Add Border"), &spec) > 0 {
+        if self.add_outlines(tr("Add Border"), &spec, None) > 0 {
             self.message = tr("Border added.").into();
         }
     }
 
     /// Adds outlines round the selection and selects them. Returns their
     /// number.
-    fn add_outlines(&mut self, label: &str, spec: &OffsetSpec) -> usize {
+    fn add_outlines(&mut self, label: &str, spec: &OffsetSpec, beside: Option<LineSides>) -> usize {
         let ids = self.sel();
-        let new = match self.doc.try_edit(label, |d| d.add_offsets(&ids, spec)) {
+        let new = match self.doc.try_edit(label, |d| make_offsets(d, &ids, spec, beside)) {
             Ok(new) => new,
             Err(e) => {
                 self.message = e.to_string();

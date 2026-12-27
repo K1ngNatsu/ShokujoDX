@@ -2,7 +2,7 @@
 id: artwork
 title: Vector artwork and shaping
 group: design
-keywords: border position, inside, outside, centered, vector, artwork, svg, pdf, ai, emf, wmf, import, draw artwork, convert, to fill, to satin, to outline, to vector, recognize outlines, shaping, weld, intersect, exclude, combine, front minus back, back minus front, flatten, divide, remove overlaps, unlink, linked, keep originals, overlap, border trace, offsets, outlines, add border, export outlines, cutter, center line
+keywords: parallel lines, border position, inside, outside, centered, vector, artwork, svg, pdf, ai, emf, wmf, import, draw artwork, convert, to fill, to satin, to outline, to vector, recognize outlines, shaping, weld, intersect, exclude, combine, front minus back, back minus front, flatten, divide, remove overlaps, unlink, linked, keep originals, overlap, border trace, offsets, outlines, add border, export outlines, cutter, center line
 ---
 # Vector artwork and shaping
 
@@ -203,6 +203,16 @@ objects (**Outside**) or in them (**Inside**):
 
 To put a border around objects, use **Digitize > Border**: a plain border, a
 decorative border or a linked border. See [Drawing objects](digitizing).
+
+With more objects, **Objects** says how their outlines go together:
+**Together** makes one outline round the objects that touch, **Separate** one
+for each object in its own thread, and **Trimmed** stops the outline of an
+object at the outline of an object that is over it.
+
+**Beside lines** adds open lines beside the selected lines, on the left, on
+the right or on both sides, in the direction of the line. They end where the
+line ends. Where a line turns tighter than the distance, the new line cuts
+the corner. The canvas shows all lines before you add them.
 
 ## Export outlines
 

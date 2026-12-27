@@ -50,6 +50,7 @@ pub(super) const DIGITIZE: &[Panel] = &[
         items: &[
             Large(t(Tool::Line)),
             Small(&[t(Tool::Manual), t(Tool::Freehand), t(Tool::SmartDraw)]),
+            Small(&[t(Tool::Sections)]),
         ],
     },
     Panel {
@@ -74,7 +75,7 @@ pub(super) const DIGITIZE: &[Panel] = &[
         main: false,
         items: &[
             Small(&[t(Tool::Rectangle), t(Tool::RoundRect), t(Tool::Ellipse)]),
-            Small(&[t(Tool::Star)]),
+            Small(&[t(Tool::Star), t(Tool::LibraryShape)]),
         ],
     },
     Panel {

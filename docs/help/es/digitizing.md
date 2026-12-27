@@ -2,7 +2,7 @@
 id: digitizing
 title: Dibujar objetos
 group: design
-keywords: dibujar, digitalizar, línea, manual, a mano alzada, forma, relleno, relleno complejo, forma libre, columna, satén, columna por pares, columna c, rectángulo, rectángulo redondeado, elipse, estrella, anillo, giratorio, curva, esquina, clic derecho, barra de propiedades, remodelar, nodo, tirador, punto de inicio, punto final, ángulo, longitud escrita, mayúsculas, 15 grados, ajustar, punto medio, centro, borde, alinear, arrastrar tirador, línea de dirección, dirección de puntada, agujero, cuchilla, bordes, ojales, mezclas
+keywords: biblioteca de formas, corazón, flecha, secciones, un lado, dibujar, digitalizar, línea, manual, a mano alzada, forma, relleno, relleno complejo, forma libre, columna, satén, columna por pares, columna c, rectángulo, rectángulo redondeado, elipse, estrella, anillo, giratorio, curva, esquina, clic derecho, barra de propiedades, remodelar, nodo, tirador, punto de inicio, punto final, ángulo, longitud escrita, mayúsculas, 15 grados, ajustar, punto medio, centro, borde, alinear, arrastrar tirador, línea de dirección, dirección de puntada, agujero, cuchilla, bordes, ojales, mezclas
 ---
 # Dibujar objetos
 
@@ -61,6 +61,10 @@ táctiles](canvas)).
   esa forma limpia (una línea o un rectángulo horizontal si está casi
   horizontal). Los demás trazos quedan como se dibujaron. [Ctrl+Z](key:Undo) quita
   la forma.
+- **Línea con secciones**: una línea con puntadas diferentes. Elija el tipo de
+  la **Siguiente sección** en la barra de propiedades en cualquier momento
+  mientras dibuja: recta, recta triple, satén, zigzag, puntada E o sin
+  puntadas. Las secciones se unen por sus extremos y son un grupo.
 
 La barra de propiedades de una línea tiene el tipo de recta (**Recta**,
 **Pespunte**, **Punto de tallo**, **Recta escultura**, **Manual**),
@@ -99,7 +103,9 @@ del objeto como una red). Vea [Tipos de puntada](stitch-types).
 - **Columna de ancho fijo**: una columna de ancho fijo a lo largo de una
   línea. La barra de propiedades define el ancho y las esquinas. Con las
   esquinas **Recto** o **Solapar** obtiene una línea con ancho, y las
-  propiedades del objeto pueden cambiar sus esquinas.
+  propiedades del objeto pueden cambiar sus esquinas. Con el **Lado de la
+  línea** en **Izquierda** o **Derecha**, la línea que dibuja es el borde de la columna.
+  El círculo en el puntero muestra el ancho.
 - **Anillo**: un anillo de satén. Arrastre de esquina a esquina. La barra
   de propiedades define el ancho.
 
@@ -114,6 +120,12 @@ formas rellenas. Arrastre de esquina a esquina. **Ctrl** hace lados
 iguales (un cuadrado o un círculo); **Alt** dibuja desde el centro. La
 barra de propiedades define el radio de las esquinas de un rectángulo
 redondeado y el número de puntas de una estrella.
+
+La **Biblioteca de formas** tiene corazones, flechas, estrellas, hojas,
+insignias y más formas. Elija en la ventana una forma y en qué se convierte:
+un **Relleno**, una **Línea**, una **Columna** a lo largo de su contorno, o
+**Arte**. Después arrastre un cuadro en el lienzo, o haga clic para el tamaño
+estándar. **Ctrl** conserva las proporciones de la forma.
 
 ## Decorar
 

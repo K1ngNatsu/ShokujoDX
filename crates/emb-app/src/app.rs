@@ -2395,6 +2395,7 @@ impl EmbApp {
         crate::font_sheet::window(&ctx, st);
         crate::guides::window(&ctx, st);
         crate::copying::ref_line_window(&ctx, st);
+        crate::shapes_window::window(&ctx, st);
         st.drop_old_preview();
         crate::send::window(&ctx, st);
         st.poll_file_changes(std::time::Instant::now());

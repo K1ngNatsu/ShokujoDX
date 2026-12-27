@@ -100,6 +100,8 @@ mod p28_probe;
 #[cfg(test)]
 mod p29_probe;
 #[cfg(test)]
+mod p30_probe;
+#[cfg(test)]
 mod packaging;
 mod palette;
 mod panels;
@@ -128,11 +130,13 @@ mod ribbon;
 mod samples;
 mod save_picture;
 mod scripts;
+mod sections;
 mod selection;
 mod send;
 mod sequence_panel;
 mod setup;
 mod shape_lettering;
+mod shapes_window;
 mod share;
 mod shortcuts;
 mod side_bars;

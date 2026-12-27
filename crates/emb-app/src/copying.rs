@@ -22,6 +22,8 @@ use crate::i18n::{fill, tr};
 pub struct LastCopy {
     pub t: Transform,
     pub ids: Vec<ObjectId>,
+    /// The design of the copy: another tab can have the same ids.
+    pub doc_id: u64,
 }
 
 impl AppState {
@@ -67,10 +69,15 @@ impl AppState {
             (Some(ids), Some((_, t))) => {
                 self.message = fill("Copied {} object(s)", &[&ids.len()]);
                 self.selection.set_all(ids.clone());
-                self.last_copy = Some(LastCopy { t, ids });
+                self.last_copy = Some(LastCopy {
+                    t,
+                    ids,
+                    doc_id: self.doc_id,
+                });
             }
             (None, Some((_, t))) => {
                 if let Some(c) = &mut self.last_copy
+                    && c.doc_id == self.doc_id
                     && same_objects(&c.ids, self.selection.ids())
                 {
                     c.t = c.t.then(t);
@@ -97,7 +104,11 @@ impl AppState {
         });
         self.message = fill("Copied {} object(s)", &[&new.len()]);
         self.selection.set_all(new.clone());
-        self.last_copy = Some(LastCopy { t, ids: new });
+        self.last_copy = Some(LastCopy {
+            t,
+            ids: new,
+            doc_id: self.doc_id,
+        });
     }
 }
 
@@ -420,5 +431,29 @@ mod tests {
             };
             assert!(r.transform(0.0).apply(q).x.is_finite());
         }
+    }
+
+    /// Another design has objects with the same ids: a move there does not
+    /// change the way of the copy.
+    #[test]
+    fn a_move_in_another_tab_is_not_a_part_of_the_way() {
+        use crate::manipulate::{begin_drag, end_drag, update_drag};
+        let mut h = Harness::empty();
+        let a = rect_at(&mut h, 0.0);
+        h.st.selection.set(a);
+        h.st.duplicate_selection();
+        let way = h.st.last_copy.as_ref().unwrap().t;
+        h.st.open_tab();
+        rect_at(&mut h, 0.0);
+        let b = rect_at(&mut h, 0.0);
+        assert_eq!(h.st.last_copy.as_ref().unwrap().ids, [b], "the same id");
+        h.st.selection.set(b);
+        let map = h.map();
+        let c = map.to_screen(h.center_of(b));
+        let to = c + eframe::egui::Vec2::new(60.0, 0.0);
+        begin_drag(&mut h.st, &map, c, Modifiers::NONE);
+        update_drag(&mut h.st, &map, to, Modifiers::NONE);
+        end_drag(&mut h.st, &map);
+        assert_eq!(h.st.last_copy.as_ref().unwrap().t, way);
     }
 }

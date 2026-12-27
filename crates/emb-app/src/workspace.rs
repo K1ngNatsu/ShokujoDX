@@ -665,6 +665,15 @@ pub struct Defaults {
     /// The corners of a new Column C: with cap and lap corners it is a line
     /// with a width (ADR 0261).
     pub column_corner: emb_model::Corner,
+    /// The side of the drawn line that it is on (ADR 0315).
+    #[serde(skip_serializing_if = "crate::sections::ColumnSide::is_center")]
+    pub column_side: crate::sections::ColumnSide,
+    /// The stitch type of the next section of a line with sections.
+    #[serde(skip_serializing_if = "crate::sections::SectionType::is_run")]
+    pub section: crate::sections::SectionType,
+    /// The next shape of the shape library.
+    #[serde(skip_serializing_if = "crate::shapes_window::LibraryChoice::is_standard")]
+    pub library: crate::shapes_window::LibraryChoice,
     /// Corner radius of a new rounded rectangle.
     pub corner_radius_mm: f64,
     /// Points of a new star.
@@ -680,11 +689,26 @@ pub struct Defaults {
     pub direction_angle_deg: f64,
 }
 
+impl Defaults {
+    /// The width of a new column. A wrong value of a settings file becomes a
+    /// width that sews.
+    pub fn safe_width_mm(&self) -> f64 {
+        if self.column_width_mm.is_finite() {
+            self.column_width_mm.clamp(0.5, 100.0)
+        } else {
+            Defaults::default().column_width_mm
+        }
+    }
+}
+
 impl Default for Defaults {
     fn default() -> Self {
         Defaults {
             column_width_mm: 3.0,
             column_corner: emb_model::Corner::Mitre,
+            column_side: Default::default(),
+            section: Default::default(),
+            library: Default::default(),
             corner_radius_mm: 5.0,
             star_points: 5,
             cross_cell_mm: emb_model::cross::DEFAULT_CELL_MM,
@@ -2383,6 +2407,23 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
                 ui.checkbox(&mut p.applique.placement, tr("Placement line"));
                 ui.checkbox(&mut p.applique.trim_stop, tr("Stop to cut"));
             }
+            Tool::Sections => {
+                if let Some(next) = crate::sections::combo(ui, d.section) {
+                    st.draw.end_section(d);
+                    d.section = next;
+                }
+                if d.section.is_column() {
+                    d.column_width_mm = bar_length(ui, tr("Width"), d.column_width_mm, u, 0.5, 15.0);
+                    crate::sections::side_combo(ui, &mut d.column_side);
+                }
+            }
+            Tool::LibraryShape => {
+                ui.label(tr(d.library.shape.name()));
+                crate::shapes_window::make_combo(ui, &mut d.library.make);
+                if d.library.make == emb_model::shape_library::ShapeMake::Column {
+                    d.column_width_mm = bar_length(ui, tr("Width"), d.column_width_mm, u, 0.5, 15.0);
+                }
+            }
             t if t.makes_satin() => {
                 p.satin.spacing_mm = bar_param(
                     ui,
@@ -2396,6 +2437,7 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
                     d.column_width_mm = bar_length(ui, tr("Width"), d.column_width_mm, u, 0.5, 15.0);
                 }
                 if t == Tool::ColumnC {
+                    crate::sections::side_combo(ui, &mut d.column_side);
                     crate::stitch_control::corner_combo(ui, &mut d.column_corner);
                 }
                 crate::panels::underlay_combo(ui, "bar_satin_underlay", &mut p.satin.underlay, None);

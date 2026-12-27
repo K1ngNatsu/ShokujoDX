@@ -2,7 +2,7 @@
 id: artwork
 title: Vektorgrafik und Formen
 group: design
-keywords: position des rands, innen, außen, mittig, vektor, grafik, svg, pdf, ai, emf, wmf, importieren, grafik zeichnen, umwandeln, zu füllung, zu satin, zu umriss, zu vektor, umrisse erkennen, formen, verschmelzen, schnittmenge, ausschließen, kombinieren, vorne minus hinten, hinten minus vorne, abflachen, teilen, überlappungen entfernen, verknüpfung lösen, verknüpft, originale behalten, überlappung, randkontur, konturen, umrisse, rand hinzufügen, umrisse exportieren, schneideplotter, Mittellinie
+keywords: parallele linien, position des rands, innen, außen, mittig, vektor, grafik, svg, pdf, ai, emf, wmf, importieren, grafik zeichnen, umwandeln, zu füllung, zu satin, zu umriss, zu vektor, umrisse erkennen, formen, verschmelzen, schnittmenge, ausschließen, kombinieren, vorne minus hinten, hinten minus vorne, abflachen, teilen, überlappungen entfernen, verknüpfung lösen, verknüpft, originale behalten, überlappung, randkontur, konturen, umrisse, rand hinzufügen, umrisse exportieren, schneideplotter, Mittellinie
 ---
 # Vektorgrafik und Formen
 
@@ -223,6 +223,18 @@ Objekte herum (**Außen**) oder in ihnen (**Innen**) hinzu:
 Für einen Rand um Objekte benutzen Sie **Digitalisieren > Rand**: ein
 einfacher Rand, ein Zierrand oder ein verknüpfter Rand. Siehe [Objekte
 zeichnen](digitizing).
+
+Mit mehr Objekten sagt **Objekte**, wie ihre Umrisse zusammenkommen:
+**Zusammen** macht einen Umriss um die Objekte, die sich berühren,
+**Getrennt** einen für jedes Objekt in seinem eigenen Garn, und
+**Beschnitten** beendet den Umriss eines Objekts am Umriss eines Objekts, das
+darüber liegt.
+
+**Neben Linien** fügt offene Linien neben den gewählten Linien hinzu, links,
+rechts oder auf beiden Seiten, in der Richtung der Linie. Sie enden, wo die
+Linie endet. Wo eine Linie enger als der Abstand dreht, schneidet die neue
+Linie die Ecke ab. Die Arbeitsfläche zeigt alle Linien, bevor Sie sie
+hinzufügen.
 
 ## Umrisse exportieren
 

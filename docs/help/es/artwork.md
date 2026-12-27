@@ -2,7 +2,7 @@
 id: artwork
 title: Gráficos vectoriales y formas
 group: design
-keywords: posición del borde, dentro, fuera, centrado, vector, arte, gráfico, svg, pdf, ai, emf, wmf, importar, dibujar arte, convertir, a relleno, a satén, a contorno, a vector, reconocer contornos, formas, soldar, intersecar, excluir, combinar, frente menos fondo, fondo menos frente, aplanar, dividir, quitar superposiciones, desvincular, vinculado, conservar originales, superposición, trazado de borde, desplazamientos, contornos, añadir borde, exportar contornos, plóter, línea central
+keywords: líneas paralelas, posición del borde, dentro, fuera, centrado, vector, arte, gráfico, svg, pdf, ai, emf, wmf, importar, dibujar arte, convertir, a relleno, a satén, a contorno, a vector, reconocer contornos, formas, soldar, intersecar, excluir, combinar, frente menos fondo, fondo menos frente, aplanar, dividir, quitar superposiciones, desvincular, vinculado, conservar originales, superposición, trazado de borde, desplazamientos, contornos, añadir borde, exportar contornos, plóter, línea central
 ---
 # Gráficos vectoriales y formas
 
@@ -220,6 +220,17 @@ los objetos seleccionados (**Fuera**) o dentro de ellos (**Dentro**):
 Para poner un borde alrededor de los objetos, use **Digitalizar > Borde**:
 un borde simple, un borde decorativo o un borde vinculado. Vea [Dibujar
 objetos](digitizing).
+
+Con más objetos, **Objetos** dice cómo van juntos sus contornos: **Juntos**
+hace un contorno alrededor de los objetos que se tocan, **Separados** uno para
+cada objeto en su propio hilo, y **Recortados** termina el contorno de un
+objeto en el contorno de un objeto que está encima.
+
+**Junto a líneas** añade líneas abiertas al lado de las líneas seleccionadas,
+a la izquierda, a la derecha o en ambos lados, en la dirección de la línea.
+Terminan donde termina la línea. Donde una línea gira más cerrado que la
+distancia, la línea nueva corta la esquina. El lienzo muestra todas las líneas
+antes de añadirlas.
 
 ## Exportar contornos
 

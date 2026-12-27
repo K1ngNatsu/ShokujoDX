@@ -291,6 +291,10 @@ P25 to P29 exist, so that shortcuts and options include them.
    did not plan this before, so the owner decides again.
    *Done when:* a drag from one design to the other copies the object.
 
+State: Milestones 1 to 5 are done in software and audited (2026-12-27,
+ADRs 0310 to 0317). Milestone 6 is not built: `p30-plan.md` says what it
+needs, its risk and its size, and the owner decides.
+
 ## P31. Decorative stitching (L)
 
 Make patterns, motifs, curves and blends adjustable on the canvas, and

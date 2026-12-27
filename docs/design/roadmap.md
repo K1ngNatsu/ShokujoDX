@@ -174,6 +174,43 @@ The audit of Stages 1 to 6 and the IP review of the release (the rules of the re
 - Passed (owner, 2026-11-16): endless pan with a real mouse, the My Machines window. Passed (owner, 2026-12-08): the start test on the PC of the owner's friends. The installer removes the older version before it asks to close a running ShokujoDX, so a Cancel at that question leaves no version installed (install again to fix).
 
 
+## Audit of P30 (2026-12-27)
+
+After Milestones 1 to 5 of P30 (ADR 0310 to 0317): a read of the change of
+the phase, a probe with random and with wrong settings
+(`crates/emb-app/src/p30_probe.rs`), a comparison with the program before the
+phase, a sheet with all shapes as stitches, and the pictures of the windows in
+four languages.
+
+**Fixed: faults of the phase.**
+
+- A distance or a spacing of Offsets that is not a number stopped the program
+  (only a script or a damaged file can give one). It makes nothing now, and
+  the widths of the new tools have limits (ADR 0315, 0317).
+- Trimmed offsets joined the areas of all objects above for each object: with
+  many objects the preview held the window. Each area joins one time now.
+- The lines beside a line had a point for each flat part of a curve. They are
+  curves with few nodes now, so the user can reshape them.
+- Copy Again took a move in another tab for a part of the way of the copy,
+  when the objects there have the same numbers (ADR 0313).
+- The preview of a line with sections showed straight sides also for curves.
+- The property bar got 4 points higher with the new choices, so the canvas
+  jumped at a change of the tool. The choices are lists now.
+- Two commands of the View tab had the icon of another command, and the help
+  named two places that are menus, not commands.
+
+**Measured.** The probe: 4000 random designs with four works each, half of them
+with wrong lengths. After each work the numbers of the objects, the
+functions at a stitch and the links are right, the project file reads back to
+the same text, one undo gives the design of before, and no step is without a
+change. 200 random drawings give the same DST, PES, VP3, JSON, project, sheet
+and Ink/Stitch files as the program before the phase, to the bit, also after a
+script that moves, turns, scales, outlines and shapes. All files of the test
+corpus are the same. No old golden snapshot changed.
+
+**Open.** Milestone 6 waits for the owner (`p30-plan.md`). The known limits are
+in section 5 of `open-work.md`.
+
 ## Audit of P27 (2026-12-27)
 
 After Milestones 1 to 7 of P27 (lettering control, ADR 0290 to 0297): a read

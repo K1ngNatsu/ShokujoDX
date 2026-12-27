@@ -4,6 +4,8 @@
 # language. Use lower case.
 
 [en]
+"Tool(LibraryShape)" = "heart arrow badge symbol cloud leaf moon crown gear basic shapes"
+"Tool(Sections)" = "mixed stitch types run satin one line change type"
 "CopyAgain" = "repeat duplicate row step last copy"
 "Toggle(CopyDrag)" = "duplicate clone drag"
 "Tool(RefLine)" = "straighten level length angle measure scale by line"
@@ -161,6 +163,8 @@
 "HelpContents" = "manual guide how to"
 
 [de]
+"Tool(LibraryShape)" = "herz pfeil abzeichen symbol wolke blatt mond krone zahnrad grundformen"
+"Tool(Sections)" = "gemischt sticharten steppstich satin eine linie wechseln"
 "CopyAgain" = "wiederholen duplizieren reihe letzte kopie"
 "Toggle(CopyDrag)" = "ziehen duplizieren kopie"
 "Tool(RefLine)" = "linie winkel länge begradigen ausrichten"
@@ -223,6 +227,8 @@
 "MyMachines" = "stickmaschine hinzufügen"
 
 [es]
+"Tool(LibraryShape)" = "corazón flecha insignia símbolo nube hoja luna corona engranaje"
+"Tool(Sections)" = "mixta tipos de puntada recta satén una línea cambiar"
 "CopyAgain" = "repetir duplicar fila última copia"
 "Toggle(CopyDrag)" = "arrastrar duplicar"
 "Tool(RefLine)" = "línea ángulo longitud enderezar nivelar"
@@ -285,6 +291,8 @@
 "MyMachines" = "bordadora añadir"
 
 [ja]
+"Tool(LibraryShape)" = "ハート 矢印 バッジ 雲 葉 月 王冠 歯車 図形"
+"Tool(Sections)" = "混合 ステッチの種類 ラン サテン 切り替え"
 "CopyAgain" = "繰り返し 複製 列"
 "Toggle(CopyDrag)" = "複製 ドラッグ"
 "Tool(RefLine)" = "線 角度 長さ まっすぐ"

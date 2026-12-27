@@ -51,7 +51,7 @@ use crate::workspace::{Defaults, SnapHit, SnapKind};
 /// new point there, and Finish on the touch bar closes the outline.)
 const CLOSE_SNAP: f32 = 8.0;
 /// Color of the first thread in a new design.
-const FIRST_THREAD: Rgb = Rgb(30, 60, 140);
+pub(crate) const FIRST_THREAD: Rgb = Rgb(30, 60, 140);
 /// Freehand: a new point when the pointer moved this far, in screen points.
 const FREEHAND_STEP: f32 = 3.0;
 /// Freehand: points nearer than this to the smoothed line are dropped, in mm.
@@ -129,12 +129,16 @@ pub enum Tool {
     TrimSegment,
     /// A stroke by hand that becomes a clean line or shape (ADR 0092).
     SmartDraw,
+    /// A line with sections of different stitch types (ADR 0315).
+    Sections,
+    /// The chosen shape of the shape library (ADR 0316).
+    LibraryShape,
 }
 
 impl Tool {
     /// All tools. The ribbon test checks that each one has a button.
     #[cfg(test)]
-    pub const ALL: [Tool; 47] = [
+    pub const ALL: [Tool; 49] = [
         Tool::Select,
         Tool::Reshape,
         Tool::Lasso,
@@ -182,6 +186,8 @@ impl Tool {
         Tool::FabricFill,
         Tool::TrimSegment,
         Tool::SmartDraw,
+        Tool::Sections,
+        Tool::LibraryShape,
     ];
 
     pub fn label(self) -> &'static str {
@@ -221,6 +227,8 @@ impl Tool {
             Tool::FabricFill => tr("Fill with Fabric"),
             Tool::TrimSegment => tr("Trim Segment"),
             Tool::SmartDraw => tr("Smart Drawing"),
+            Tool::Sections => tr("Line with Sections"),
+            Tool::LibraryShape => tr("Shape Library"),
             Tool::Measure => tr("Measure"),
             Tool::Zoom => tr("Zoom"),
             Tool::CropRect => tr("Crop Box"),
@@ -344,6 +352,14 @@ impl Tool {
             Tool::Stone => {
                 tr("Rhinestones one at a time: each click puts a stone. Choose the stone in the property bar.")
             }
+            Tool::Sections => tr(
+                "One line with different stitches: run, satin, zigzag, E stitch. Choose the type of the next section \
+                 in the property bar while you draw. Left click: corner. Right click: curve point. Enter: finish.",
+            ),
+            Tool::LibraryShape => tr(
+                "Hearts, arrows, badges, leaves and more shapes, each as a fill, a line, a column or artwork. \
+                 Drag corner to corner. Ctrl: keep the proportions. Alt: from center.",
+            ),
             Tool::StoneRun => tr(
                 "A line of rhinestones. Left click: corner. Right click: curve point. Enter: finish. \
                  The stones go from end to end.",
@@ -401,6 +417,12 @@ impl Tool {
             (Tool::RefPoints, 1, _) => tr("Click the second reference point on the selection."),
             (Tool::RefPoints, 2, _) => tr("Click where the first point goes."),
             (Tool::RefPoints, ..) => tr("Click where the second point goes."),
+            (Tool::LibraryShape, ..) => {
+                tr("Drag a box, or click for the standard size. Ctrl: keep the proportions. Alt: from center.")
+            }
+            (Tool::Sections, n, _) if n >= 2 => {
+                tr("Click the next point, or first choose another type in the property bar. Enter: finish.")
+            }
             (t, ..) if t.is_box() => tr("Drag from corner to corner. Ctrl: equal sides. Alt: from center."),
             (Tool::Freehand | Tool::FreeShape | Tool::Lasso, ..) => tr("Drag to draw."),
             (Tool::SmartDraw, ..) => tr("Drag to draw a line or a shape."),
@@ -431,6 +453,7 @@ impl Tool {
                 | Tool::Column
                 | Tool::ColumnB
                 | Tool::ColumnC
+                | Tool::Sections
                 | Tool::Turning
                 | Tool::Knife
                 | Tool::AddHole
@@ -461,7 +484,7 @@ impl Tool {
     pub fn is_box(self) -> bool {
         matches!(
             self,
-            Tool::Rectangle | Tool::RoundRect | Tool::Ellipse | Tool::Star | Tool::Ring
+            Tool::Rectangle | Tool::RoundRect | Tool::Ellipse | Tool::Star | Tool::Ring | Tool::LibraryShape
         )
     }
 
@@ -510,6 +533,7 @@ impl Tool {
                 | Tool::Column
                 | Tool::ColumnB
                 | Tool::ColumnC
+                | Tool::Sections
         ) || (self == Tool::Turning && stages == 0)
     }
 
@@ -535,7 +559,7 @@ impl Tool {
     /// to Select (the owner, 2026-11-25). The other tools go back to Select
     /// after each object there.
     pub fn stays_on_touch(self) -> bool {
-        self.makes_running() || self == Tool::SmartDraw
+        self.makes_running() || matches!(self, Tool::SmartDraw | Tool::Sections | Tool::LibraryShape)
     }
 
     /// The tools whose objects are fills: the property bar shows the fill
@@ -645,6 +669,8 @@ pub struct DrawState {
     pub handle_from: Option<Point>,
     /// Where the next point goes with the pointer where it is now.
     pub target: Option<Point>,
+    /// The sections of the line that ended (Line with Sections).
+    pub sections: Vec<crate::sections::Section>,
 }
 
 /// The tangent of the curve point `p`, if the user dragged out its handle.
@@ -804,19 +830,22 @@ pub fn build_with(
         // a width, which keeps its middle line and its corners (ADR 0261).
         Tool::ColumnC if points.len() >= 2 && d.column_corner != emb_model::Corner::Mitre => {
             Some(ObjectKind::Running {
-                path: through(points, false),
+                path: d.column_side.middle_line(&through(points, false), d.safe_width_mm())?,
                 params: RunningParams {
                     border: Some(emb_model::LineBorder {
                         column: p.satin.clone(),
                         corner: d.column_corner,
-                        ..emb_model::LineBorder::new(d.column_width_mm, p.satin.pattern)
+                        ..emb_model::LineBorder::new(d.safe_width_mm(), p.satin.pattern)
                     }),
                     ..RunningParams::default()
                 },
             })
         }
         Tool::ColumnC if points.len() >= 2 => Some(ObjectKind::Satin {
-            geometry: SatinGeometry::from_centerline(&through(points, false), d.column_width_mm),
+            geometry: SatinGeometry::from_centerline(
+                &d.column_side.middle_line(&through(points, false), d.safe_width_mm())?,
+                d.safe_width_mm(),
+            ),
             params: p.satin.clone(),
         }),
         Tool::Turning => {
@@ -1049,6 +1078,10 @@ impl AppState {
         {
             return self.append_to_line(id);
         }
+        if self.tool == Tool::Sections {
+            let kinds = self.drawn_sections(&self.draw.points, &self.draw.tangents);
+            return self.add_sections(kinds);
+        }
         let stages = self.draw.stages.clone();
         let Some(kind) = build_with(
             self.tool,
@@ -1058,11 +1091,27 @@ impl AppState {
             &self.doc.design().current,
             &self.settings.defaults,
         ) else {
-            self.message = tr("Not enough points for this object").into();
+            let no_room = self.tool == Tool::ColumnC && pts.len() >= 2;
+            self.message = match no_room {
+                true => tr("The column has no room on this side of the line: make it narrower, or use the other side."),
+                false => tr("Not enough points for this object"),
+            }
+            .into();
             return false;
         };
         self.add_drawn(kind);
         true
+    }
+
+    /// The objects of the drawn sections with these points.
+    fn drawn_sections(&self, points: &[(Point, bool)], tangents: &[(Point, Point)]) -> Vec<Option<ObjectKind>> {
+        let whole = Path::through_points_with(points, false, |q| tangent_at(tangents, q));
+        crate::sections::build(
+            &whole,
+            &self.draw.sections,
+            &self.settings.defaults,
+            &self.doc.design().current,
+        )
     }
 
     /// Runs an edit tool action with the points, then clears them.
@@ -1163,6 +1212,12 @@ impl AppState {
         self.current_thread = self.doc.design().object(id).map(|o| o.thread);
         self.selection.set(id);
         self.draw = DrawState::default();
+        self.drawn_message();
+    }
+
+    /// Says that the object is there, and goes back to Select on a touch
+    /// screen.
+    pub(crate) fn drawn_message(&mut self) {
         if self.touch_seen && self.tool.stays_on_touch() {
             // Lines one after the other: Done in the touch bar ends them.
             self.message = crate::i18n::fill("{} added. Draw the next one, or tap Done.", &[&(self.tool.label())]);
@@ -1229,6 +1284,7 @@ impl AppState {
             egui::Key::Backspace => {
                 if let Some((p, _)) = self.draw.points.pop() {
                     self.draw.tangents.retain(|(q, _)| *q != p);
+                    self.draw.section_after_undo(&mut self.settings.defaults);
                 } else if let Some(last) = self.draw.stages.pop() {
                     // Back into the last finished part.
                     self.draw.points = last;
@@ -1449,9 +1505,35 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
     if response.drag_stopped_by(egui::PointerButton::Primary)
         && let (Some(start), Some(pos)) = (st.draw.box_start.take(), ui.input(|i| i.pointer.latest_pos()))
     {
-        let b = drag_box(start, st.snap(map, map.to_design(pos)), mods);
-        if let Some(kind) = build_box_with(st.tool, b, &st.doc.design().current, &st.settings.defaults) {
+        let end = st.snap(map, map.to_design(pos));
+        if let Some(kind) = st.box_object(st.box_of_drag(start, end, mods)) {
             st.add_drawn(kind);
+        }
+    } else if st.tool == Tool::LibraryShape
+        && response.clicked()
+        && let Some(pos) = response.interact_pointer_pos()
+    {
+        let at = st.snap(map, map.to_design(pos));
+        st.click_library_shape(at);
+    }
+}
+
+impl AppState {
+    /// The box of a drag with a box tool.
+    fn box_of_drag(&self, start: Point, end: Point, mods: Modifiers) -> BBox {
+        match self.tool {
+            Tool::LibraryShape => {
+                crate::shapes_window::drag_box(self.settings.defaults.library.shape, start, end, mods)
+            }
+            _ => drag_box(start, end, mods),
+        }
+    }
+
+    /// The object of a box tool.
+    fn box_object(&self, b: BBox) -> Option<ObjectKind> {
+        match self.tool {
+            Tool::LibraryShape => self.library_object(b),
+            t => build_box_with(t, b, &self.doc.design().current, &self.settings.defaults),
         }
     }
 }
@@ -1519,6 +1601,19 @@ pub fn draw_preview(painter: &egui::Painter, ui: &egui::Ui, st: &AppState, map: 
             }
         }
     };
+    // The two edges of a line with a width.
+    let edges = |kind: &ObjectKind| {
+        let ObjectKind::Running { path, params } = kind else {
+            return;
+        };
+        let Some(border) = &params.border else { return };
+        for sub in path.subpaths() {
+            let g = border.geometry(&sub);
+            for (pts, _) in screen(&g.rail_a).into_iter().chain(screen(&g.rail_b)) {
+                painter.add(Shape::line(pts, Stroke::new(1.0, color.gamma_multiply(0.7))));
+            }
+        }
+    };
     let polyline = |pts: &[(Point, bool)], closed: bool, stroke: Stroke| {
         let mut line: Vec<Pos2> = pts.iter().map(|(p, _)| map.to_screen(*p)).collect();
         if closed && line.len() > 2 {
@@ -1577,8 +1672,35 @@ pub fn draw_preview(painter: &egui::Painter, ui: &egui::Ui, st: &AppState, map: 
             None
         };
         match &built {
-            Some(kind) if st.tool != Tool::Turning => paint(kind, stroke),
+            Some(kind) if st.tool != Tool::Turning => {
+                paint(kind, stroke);
+                edges(kind);
+            }
+            _ if st.tool == Tool::Sections => {
+                let whole = Path::through_points_with(&pts, false, |q| tangent_at(&tangents, q));
+                for (line, _) in screen(&whole) {
+                    painter.add(Shape::line(line, stroke));
+                }
+            }
             _ => polyline(&pts, false, stroke),
+        }
+        if st.tool == Tool::Sections {
+            for kind in st.drawn_sections(&pts, &tangents).iter().flatten() {
+                edges(kind);
+            }
+        }
+        // The width of the column at the pointer.
+        let d = &st.settings.defaults;
+        if (st.tool == Tool::ColumnC || st.tool == Tool::Sections && d.section.is_column())
+            && let Some(t) = &target
+        {
+            let last = st.draw.points.last().map(|(p, _)| *p);
+            let along = last
+                .and_then(|p| (t.at - p).normalized())
+                .unwrap_or(Point::new(1.0, 0.0));
+            let c = t.at + along.perp() * d.column_side.shift_mm(d.column_width_mm);
+            let r = (d.column_width_mm / 2.0 * map.view.scale()) as f32;
+            painter.circle_stroke(map.to_screen(c), r, Stroke::new(1.0, color));
         }
         // Column: while side B is drawn, the satin fills the space between
         // the two sides.
@@ -1674,9 +1796,10 @@ pub fn draw_preview(painter: &egui::Painter, ui: &egui::Ui, st: &AppState, map: 
     }
 
     if let (Some(start), Some(h)) = (st.draw.box_start, hover) {
-        let b = drag_box(start, st.snap(map, map.to_design(h)), mods);
-        if let Some(kind) = build_box_with(st.tool, b, &st.doc.design().current, &st.settings.defaults) {
+        let b = st.box_of_drag(start, st.snap(map, map.to_design(h)), mods);
+        if let Some(kind) = st.box_object(b) {
             paint(&kind, stroke);
+            edges(&kind);
         }
         let u = st.settings.units;
         let label = if st.tool == Tool::Lettering {

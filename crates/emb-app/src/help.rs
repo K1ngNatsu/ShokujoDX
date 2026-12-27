@@ -478,6 +478,7 @@ fn keyboard_topic(ctx: &egui::Context) -> Topic {
          - **Middle or right drag**: move the view\n\
          - A double-click on the wheel: all of the design, as large as it fits\n\
          - **Arrow keys**: move the selection a little (**Shift**: more)\n\
+         - **Ctrl** or **Alt** while you drag objects or their turn handle: a copy\n\
          \n## Drawing\n\n\
          - **Left click**: a corner point. **Right click**: a curve point\n\
          - **Enter**: finish the object. **Backspace**: remove the last point. **Esc**: cancel or stop the tool\n\

@@ -35,6 +35,10 @@ This file has the notes of one area of the project. The commands that change obj
 - `copying.rs` has the drag that copies (`drag_copies` says if a drag copies now), Copy Again (`LastCopy`) and the Reference Line window.
 - `arrangements.rs` has the Arrangements window (ADR 0314). `make` is the one function for the preview and the button. A window that shows a result before it makes it calls `AppState::show_preview` (`ghost.rs`) in each frame; a preview that no window asks for goes away.
 
+- `emb_geom::parallel::beside` (ADR 0317) makes the lines beside an open or closed line. It never turns inside out; the result can be empty or have more parts. Use it for a side of a line, and `region::offset` for an area.
+- `sections.rs` (ADR 0315): `ColumnSide` (a new Column C to one side; the object has only the moved middle line) and the tool Line with Sections. `DrawState::sections` has the sections that ended; the open one has the settings of now.
+- The shape library (ADR 0316): the shapes are `emb_model::shape_library`, the window and the tool `shapes_window.rs`. A new shape is a row of `shapes!` and its points in `unit`; the test there checks it. Draw it ourselves. The id is in the settings file, so it stays.
+
 ## Drawing aids and clean-up
 
 - Smart Fill and Trim Segment are `emb_geom::linework` (app `drawing_aids.rs`), Smart Drawing is `emb_geom::recognize`; Envelope for objects uses `Envelope::warp_kind`; Copy Properties is `Pick::PropertiesFrom`; Break at Node is `NodePath::break_at` (ADR 0092).

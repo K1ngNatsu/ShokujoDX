@@ -842,6 +842,52 @@ fn scenes() -> Vec<Scene> {
             r.angle_deg = 45.0;
         }
     }));
+    // Each page of the options.
+    for page in [
+        crate::workspace::OptionPage::Units,
+        crate::workspace::OptionPage::Mouse,
+        crate::workspace::OptionPage::Checks,
+    ] {
+        v.push(Scene::new(
+            format!("option page {page:?}"),
+            View::Windows,
+            move |st, ctx| {
+                st.options_page = page;
+                st.run(Cmd::Options, ctx);
+            },
+        ));
+    }
+    // The tools and windows of P30 Milestone 5.
+    v.push(Scene::new("shape library", View::Screen, |st, _| {
+        st.set_tool(crate::draw::Tool::LibraryShape);
+        st.settings.defaults.library.shape = emb_model::shape_library::LibShape::Heart;
+    }));
+    v.push(Scene::new("line with sections", View::Screen, |st, _| {
+        use crate::sections::SectionType;
+        st.set_tool(crate::draw::Tool::Sections);
+        let at = |x: f64, y: f64| (emb_geom::Point::new(x, y), true);
+        st.draw.points = vec![at(-80.0, -60.0), at(-50.0, -90.0), at(-20.0, -60.0), at(20.0, -80.0)];
+        st.draw.points[0].1 = false;
+        st.settings.defaults.section = SectionType::Satin;
+        let last = st.draw.points.pop();
+        st.draw.end_section(&st.settings.defaults);
+        st.draw.points.extend(last);
+        st.settings.defaults.section = SectionType::EStitch;
+        st.settings.defaults.column_side = crate::sections::ColumnSide::Right;
+    }));
+    v.push(Scene::new("offsets beside", View::Screen, |st, _| {
+        let line = st.doc.design().objects()[2].id;
+        st.selection.set(line);
+        st.artwork.offsets = true;
+        st.artwork.beside = Some(emb_model::LineSides::Both);
+        st.artwork.spec.count = 3;
+    }));
+    v.push(Scene::new("offsets trimmed", View::Screen, |st, _| {
+        st.select_all();
+        st.artwork.offsets = true;
+        st.artwork.spec.together = emb_model::OffsetTogether::Trimmed;
+        st.artwork.spec.distance_mm = 6.0;
+    }));
     // The Sketch Keys window shows only in sketch mode (ADR 0232).
     v.push(Scene::new("sketch keys", View::Windows, |st, _| {
         st.start_sketch();

@@ -2,7 +2,7 @@
 id: digitizing
 title: Objekte zeichnen
 group: design
-keywords: zeichnen, digitalisieren, linie, manuell, freihand, form, füllung, komplexe füllung, freie form, säule, satin, säule nach paaren, säule c, rechteck, abgerundetes rechteck, ellipse, stern, ring, drehend, kurve, ecke, rechtsklick, eigenschaftsleiste, umformen, knoten, griff, anfangspunkt, endpunkt, winkel, länge eingeben, umschalt, 15 grad, einrasten, mittelpunkt, mitte, kante, ausrichten, griff ziehen, richtungslinie, stichrichtung, loch, messer, ränder, knopflöcher, farbverläufe
+keywords: formenbibliothek, herz, pfeil, abschnitte, eine seite, zeichnen, digitalisieren, linie, manuell, freihand, form, füllung, komplexe füllung, freie form, säule, satin, säule nach paaren, säule c, rechteck, abgerundetes rechteck, ellipse, stern, ring, drehend, kurve, ecke, rechtsklick, eigenschaftsleiste, umformen, knoten, griff, anfangspunkt, endpunkt, winkel, länge eingeben, umschalt, 15 grad, einrasten, mittelpunkt, mitte, kante, ausrichten, griff ziehen, richtungslinie, stichrichtung, loch, messer, ränder, knopflöcher, farbverläufe
 ---
 # Objekte zeichnen
 
@@ -60,6 +60,11 @@ bleiben an, bis Sie auf **Fertig** tippen (siehe
   Ellipse wird zu dieser sauberen Form (eine waagrechte Linie oder ein
   waagrechtes Rechteck, wenn er fast waagrecht ist). Andere Striche
   bleiben, wie gezeichnet. [Strg+Z](key:Undo) nimmt die Form wieder heraus.
+- **Linie mit Abschnitten**: eine Linie mit verschiedenen Stichen. Wählen Sie
+  die Art für **Nächster Abschnitt** in der Eigenschaftsleiste, jederzeit
+  beim Zeichnen: Steppstich, Dreifachstich, Satin, Zickzack, E-Stich oder
+  keine Stiche. Die Abschnitte schließen an ihren Enden an und sind eine
+  Gruppe.
 
 Die Eigenschaftsleiste einer Linie hat die Art des Steppstichs
 (**Steppstich**, **Rückstich**, **Stielstich**, **Skulpturstich**,
@@ -99,7 +104,9 @@ Linien des Objekts als ein Netz). Siehe [Sticharten](stitch-types).
 - **Säule mit fester Breite**: eine Säule fester Breite entlang einer Linie.
   Die Eigenschaftsleiste legt die Breite und die Ecken fest. Mit den Ecken
   **Gerade** oder **Überlappen** bekommen Sie eine Linie mit einer Breite,
-  deren Ecken die Objekteigenschaften ändern können.
+  deren Ecken die Objekteigenschaften ändern können. Ist die
+  **Seite der Linie** **Links** oder **Rechts**, dann ist die Linie, die Sie
+  zeichnen, der Rand der Säule. Der Kreis am Zeiger zeigt die Breite.
 - **Ring**: ein Satinring. Ziehen Sie von Ecke zu Ecke. Die
   Eigenschaftsleiste legt die Breite fest.
 
@@ -114,6 +121,12 @@ gefüllte Formen. Ziehen Sie von Ecke zu Ecke. **Strg** macht gleiche Seiten
 (ein Quadrat oder einen Kreis); **Alt** zeichnet von der Mitte aus. Die
 Eigenschaftsleiste legt den Eckradius eines abgerundeten Rechtecks und die
 Zahl der Zacken eines Sterns fest.
+
+Die **Formenbibliothek** hat Herzen, Pfeile, Sterne, Blätter, Abzeichen und
+mehr Formen. Wählen Sie im Fenster eine Form und was sie wird: eine
+**Füllung**, eine **Linie**, eine **Säule** entlang ihres Umrisses oder
+**Grafik**. Dann ziehen Sie einen Rahmen auf der Arbeitsfläche, oder klicken
+Sie für die Standardgröße. **Strg** behält die Proportionen der Form.
 
 ## Verzieren
 
