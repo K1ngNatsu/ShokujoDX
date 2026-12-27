@@ -196,7 +196,9 @@ at a normal and a small size.
   the new routes at the next one: the layout asked if a letter has a route
   before the route was made.
 - The search for the fewest color changes could take much memory in a long
-  text. It keeps fewer states there.
+  text. It keeps fewer states there. And with more orders of the same
+  number, the lettering did not start with the thread of the object: one
+  change more after an object with this thread.
 - In Japanese, the Characters command had the name of the Lettering command,
   and the tutorial of lettering opened the wrong window.
 - A change of the settings of several selected texts was not possible: they

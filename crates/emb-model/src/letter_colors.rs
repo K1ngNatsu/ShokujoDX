@@ -327,9 +327,11 @@ fn fewest_blocks(color: &[usize], colors: usize, before: &[Vec<usize>]) -> Vec<(
                 next.push(State { done, left, blocks });
             }
         }
-        // Stable: on a tie, the smaller colors stay first.
-        next.sort_by_key(|s| s.left);
-        next.truncate(most);
+        // In the order of the colors: on a tie, the smaller colors are first.
+        if next.len() > most {
+            next.sort_by_key(|s| s.left);
+            next.truncate(most);
+        }
         states = next;
     }
     // Not reached: the first unit that is left can always sew.
@@ -351,6 +353,10 @@ mod tests {
         // No overlaps: one block for each color, the first color first.
         let b = fewest_blocks(&[1, 0, 1, 0, 2], 3, &vec![Vec::new(); 5]);
         assert_eq!(b, vec![(0, vec![1, 3]), (1, vec![0, 2]), (2, vec![4])]);
+        // On a tie, the thread of the object is first, also with fewer units:
+        // the object before the lettering has it more often.
+        let b = fewest_blocks(&[1, 1, 1, 0, 2, 2], 3, &vec![Vec::new(); 6]);
+        assert_eq!(b.iter().map(|x| x.0).collect::<Vec<_>>(), [0, 1, 2]);
         // Each unit over the one before it: 1 must be first.
         let chain: Vec<Vec<usize>> = (0..4).map(|i: usize| i.checked_sub(1).into_iter().collect()).collect();
         let b = fewest_blocks(&[1, 0, 1, 0], 2, &chain);

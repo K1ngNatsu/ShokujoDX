@@ -26,6 +26,8 @@ An object can sew with more than one thread since P26 (`Run::thread`, ADR
   one thread. The search goes through the possible orders of the blocks and
   takes the one with the fewest color changes; it keeps 200 states in a step,
   fewer for a long text (it goes on with those that sewed the most).
+  On a tie, the thread of the object is first: the object before the
+  lettering often has it.
 - In a block, the letters sew as lettering of one thread: with the order, the
   joins and the trims of the settings. The travel runs of a font between
   parts of two threads do not sew.
