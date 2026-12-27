@@ -67,6 +67,13 @@ fn check(pages: &[Page], what: &str) {
     assert!(!pages.is_empty() && pages.len() < 80, "{what}: {} pages", pages.len());
     for (k, p) in pages.iter().enumerate() {
         for op in &p.ops {
+            if let Op::Rect { rect, .. } = op {
+                assert!(
+                    rect.min.x >= 0.0 && rect.max.x <= p.width_mm && rect.max.y <= p.height_mm - 5.0,
+                    "{what}, page {}: a box at {rect:?}",
+                    k + 1
+                );
+            }
             let Op::Text { at, text, size_pt, .. } = op else {
                 continue;
             };

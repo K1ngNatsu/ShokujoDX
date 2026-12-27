@@ -639,6 +639,54 @@ branch; What is new has it for the users.
   `unit_decimals`); a second finger takes back the move of a drag of one
   finger (`Document::cancel_merge`, `manipulate::cancel_drag`).
 
+## Audit of P28 (2026-12-26)
+
+After Milestones 1 to 6 of P28 (ADR 0270 to 0278): a review of the whole
+difference, a probe in the program (`crates/emb-app/src/p28_probe.rs`: a
+long German word, a long Japanese name and control characters in each
+field, on all five sheets, in A4 and Letter and four languages), the
+output files of before P28 against the ones of now, and the pictures of the
+windows and of the sheets.
+
+**Fixed.**
+
+- **The sheets.** With a long order, the drawing of the hoop on the
+  worksheet went off the page (it is under the picture then), the file
+  names could go off it, the head of the color table stood alone at the
+  foot of the page, and the prices of a quote ran into the lines to sign
+  (they go to the next page). A long table of colors and sizes shows the
+  sizes again on each page. An order with sizes and no pieces said
+  "1 ()". Names that are too long end with "…".
+- **Output Now** and a profile with a folder made the project in that
+  folder the file of the design, so the next Save went there. The design
+  is saved in its own file now, and the folder gets a copy (ADR 0275).
+  Output Design opens with the folder of the profile. The list "Makes"
+  had the project file for a part of the design, which writes none.
+
+**Found while the milestones were made, and fixed there.**
+
+- **Settings.** An unknown section in the report settings (of a later
+  version) lost all the settings; now only that section is left out.
+- **Own thread charts.** A chart with a new name lost its last change.
+- **The library.** A scan read the list of a zip file again for each
+  design in it. The columns of the details did not show in a window
+  narrower than 1,120 points.
+- **Print Preview.** The choice of the sheet was a list, and the lesson of
+  the quote did not find its button.
+
+**Measured.** An order in 5,000 designs is found in 2 to 10 ms (release;
+to read the file of the index takes 28 ms). Four designs through
+`emb-cli output` of before P28 (a build of 2026-12-24) and of now (DST, VP3, PES, worksheet, approval
+sheet, SVG, CSV, with and without an order): 28 of 29 files are the same,
+byte for byte. The other one is the worksheet with an order: it has no
+empty table head at the foot of page 1 now.
+
+**Left as they are.** See "Shop, orders and the library" in
+`open-work.md`, section 5.
+
+**Open.** A sheet on a real printer, and a barcode with its own text on a
+real scanner.
+
 ## Audit of P24 (2026-12-09)
 
 After Milestones 1 to 5 of P24 and the reports of the first test (ADR

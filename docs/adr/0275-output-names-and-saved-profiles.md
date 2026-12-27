@@ -28,3 +28,8 @@ Design again for each.
 5. **Output Now** makes the files of Output Design with no window: in the
    folder of the profile, else in the folder of the last output. If the
    folder has another project with the name, the window opens and asks.
+6. **The design keeps its file** when the folder comes from a profile or
+   from Output Now: the program saves the design in its own file, and puts
+   a copy of the project in the folder of the output. In the window with a
+   folder that the user chooses, the project there becomes the file of the
+   design, as before.

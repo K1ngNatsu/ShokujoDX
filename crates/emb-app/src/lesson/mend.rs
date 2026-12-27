@@ -66,6 +66,7 @@ windows! {
     show_quote: bool,
     show_order: bool,
     show_report: bool,
+    show_compare: bool,
     product_window: bool,
 }
 

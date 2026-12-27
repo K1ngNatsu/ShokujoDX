@@ -194,6 +194,11 @@ impl HoopLayout {
 /// Width of the hoop diagram on the worksheet, in mm.
 const HOOP_DIAGRAM_MM: f64 = 46.0;
 
+/// The height of [`hoop_diagram`], in mm.
+fn hoop_diagram_height(l: &HoopLayout) -> f64 {
+    5.0 + l.height_mm * HOOP_DIAGRAM_MM / l.width_mm.max(l.height_mm).max(1.0)
+}
+
 /// The hoop with the design box in it, at `x, y` (top left), with "Back of
 /// machine" above it and an arrow to the top of the design. Returns the y under it.
 fn hoop_diagram(p: &mut Page, l: &HoopLayout, x: f64, y: f64) -> f64 {
@@ -743,8 +748,8 @@ fn brand_and_code(brand: Option<&str>, code: Option<&str>, size: f64, width: f64
 /// Label and value rows; long values wrap to the page margin. The values
 /// start after the longest label (a label can be long in a translation).
 /// Returns the y below the last row. Values that are too long for the page
-/// end with "…".
-fn rows(p: &mut Page, x: f64, mut y: f64, rows: &[(&str, String)]) -> f64 {
+/// end with "…"; `keep` mm under the rows stay free.
+fn rows(p: &mut Page, x: f64, mut y: f64, rows: &[(&str, String)], keep: f64) -> f64 {
     let longest = rows
         .iter()
         .map(|(k, _)| crate::page::text_width_mm(k, 9.0))
@@ -753,7 +758,7 @@ fn rows(p: &mut Page, x: f64, mut y: f64, rows: &[(&str, String)]) -> f64 {
     let chars = ((p.width_mm - MARGIN - vx) / crate::page::text_width_mm("x", 9.5)).floor() as usize;
     let values: Vec<Vec<String>> = rows.iter().map(|(_, v)| wrap(v, chars.max(8))).collect();
     // The most lines of a value, so that all the rows are on the page.
-    let left = p.height_mm - MARGIN - y;
+    let left = p.height_mm - MARGIN - y - keep;
     let height = |most: usize| -> f64 {
         values
             .iter()
@@ -943,17 +948,25 @@ fn order_table(f: &mut Flow, d: &SheetData) {
             let y = f.line(5.5);
             f.page.text(MARGIN, y, 10.0, true, text::tr("Colors and sizes"));
         }
-        let y = f.line(6.0);
-        f.page.gray_text(MARGIN, y, 9.0, text::tr("Garment color"));
-        for (k, s) in names.iter().enumerate() {
-            right(&mut f.page, MARGIN + NAME + CELL * (k + 1) as f64, y, true, s);
-        }
-        if last {
-            right(&mut f.page, x_total, y, true, text::tr("Total"));
-        }
-        f.page
-            .line(Point::new(MARGIN, y + 1.6), Point::new(edge, y + 1.6), 0.2, RULE);
+        let names_row = |f: &mut Flow| {
+            let y = f.line(6.0);
+            f.page.gray_text(MARGIN, y, 9.0, text::tr("Garment color"));
+            for (k, s) in names.iter().enumerate() {
+                right(&mut f.page, MARGIN + NAME + CELL * (k + 1) as f64, y, true, s);
+            }
+            if last {
+                right(&mut f.page, x_total, y, true, text::tr("Total"));
+            }
+            f.page
+                .line(Point::new(MARGIN, y + 1.6), Point::new(edge, y + 1.6), 0.2, RULE);
+        };
+        names_row(f);
         for row in &rows {
+            if f.left() < 0.0 {
+                // The sizes stand over the rows of each page.
+                f.room(0.0);
+                names_row(f);
+            }
             let y = f.line(5.0);
             f.page
                 .text(MARGIN, y, SIZE, false, cut(row.color.trim(), SIZE, NAME - 2.0));
@@ -1087,7 +1100,16 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
         }
     }
     let x = MARGIN + 107.0;
-    let mut y = rows(&mut p, x, top + 4.0, &info);
+    let mut y = {
+        let files = d.files.len() as f64;
+        rows(
+            &mut p,
+            x,
+            top + 4.0,
+            &info,
+            if files > 0.0 { 5.0 + 4.5 * files } else { 0.0 },
+        )
+    };
     if !d.files.is_empty() {
         p.gray_text(x, y, 9.0, text::tr("Files"));
         y += 5.0;
@@ -1097,7 +1119,12 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
         }
     }
     if let Some(l) = &d.hoop_layout {
-        y = hoop_diagram(&mut p, l, x, y + 1.0);
+        if y + 1.0 + hoop_diagram_height(l) <= p.height_mm - MARGIN {
+            y = hoop_diagram(&mut p, l, x, y + 1.0);
+        } else {
+            // A long order leaves no room there: it goes under the picture.
+            y = y.max(hoop_diagram(&mut p, l, MARGIN, top + pic_h + 8.0));
+        }
     }
 
     // Colors in sew order. A multi-needle machine gets a needle column.
@@ -1322,7 +1349,7 @@ pub fn approval(d: &SheetData, paper: Paper) -> Vec<Page> {
     }
     if !order.is_empty() {
         f.room(6.0 * order.len() as f64);
-        f.y = rows(&mut f.page, MARGIN, f.y, &order) + 3.0;
+        f.y = rows(&mut f.page, MARGIN, f.y, &order, 0.0) + 3.0;
     }
     order_table(&mut f, d);
     notes(&mut f, &d.notes_text(), 95);
@@ -1405,7 +1432,14 @@ pub fn quote_sheet(d: &SheetData, q: &emb_model::quote::Quote, currency: &str, p
     y += 8.0;
     let order: Vec<(&str, String)> = d.order_rows(Some("Quantity"));
     if !order.is_empty() {
-        y = rows(&mut p, MARGIN, y, &order) + 2.0;
+        y = rows(&mut p, MARGIN, y, &order, 0.0) + 2.0;
+    }
+    // The prices stay together, over the lines to sign.
+    let prices = 22.0 + 6.0 * q.lines.len().max(1) as f64;
+    let mut before = Vec::new();
+    if y + prices > p.height_mm - MARGIN - 6.0 {
+        before.push(std::mem::replace(&mut p, Page::new(paper)));
+        y = header(&mut p, d, text::tr("Quote (continued)")) + 4.0;
     }
     // Columns: the line, the quantity, the price of each, the amount (the
     // numbers right-aligned).
@@ -1452,7 +1486,7 @@ pub fn quote_sheet(d: &SheetData, q: &emb_model::quote::Quote, currency: &str, p
     );
     y += 10.0;
     let head = |p: &mut Page| header(p, d, text::tr("Quote (continued)")) + 4.0;
-    let mut f = Flow::new(Vec::new(), p, y, MARGIN + 14.0, paper, &head);
+    let mut f = Flow::new(before, p, y, MARGIN + 14.0, paper, &head);
     order_table(&mut f, d);
     notes(&mut f, &d.notes_text(), 95);
     terms(&mut f, d);
@@ -1883,7 +1917,7 @@ mod tests {
         assert_eq!(brand_and_code(None, Some("1967"), 9.5, 5.0), "1967");
         let mut p = Page::new(Paper::A4);
         let label = "Tiempo de bordado de la máquina";
-        rows(&mut p, MARGIN, 50.0, &[(label, "unos 9:18".into())]);
+        rows(&mut p, MARGIN, 50.0, &[(label, "unos 9:18".into())], 0.0);
         let at = |t: &str| {
             p.ops
                 .iter()

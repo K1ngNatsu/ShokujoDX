@@ -204,7 +204,7 @@ impl AppState {
         if name.is_empty() || self.is_other_project(&proj) {
             return;
         }
-        match self.queue_output_design(&folder, &name, false) {
+        match self.queue_output_to(&folder, &name, false, true) {
             Ok(()) => {
                 self.output = None;
                 self.message = fill("The files of {} go to {}.", &[&name, &folder.display()]);
@@ -415,8 +415,19 @@ mod tests {
         st.settings.output = OutputProfile::default();
         assert_eq!(st.choose_profile("Topaz"), Some(dir.clone()));
         assert_eq!(st.settings.output.next_number, 9);
-        // Output Now goes to the folder of the profile.
+        // Output Now goes to the folder of the profile. The design keeps its
+        // own file, and its changes go there too.
+        let home = dir.join("home");
+        std::fs::create_dir_all(&home).unwrap();
+        assert!(st.save_to(&home.join("rose.embproj")));
+        st.doc.edit("Notes", |d| d.notes = "new".into());
         st.output_now();
+        assert_eq!(st.file_path, Some(home.join("rose.embproj")));
+        assert!(!st.doc.is_modified());
+        for d in [&dir, &home] {
+            let saved = emb_model::project::load(&d.join("rose.embproj")).unwrap();
+            assert_eq!(saved.notes, "new", "{}", d.display());
+        }
         assert!(st.output.is_none(), "{:?}", st.notice);
         st.wait_jobs();
         assert!(dir.join("0009.png").exists());

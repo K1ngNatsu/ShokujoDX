@@ -162,11 +162,11 @@ impl OutputProfile {
 
     /// The names of the files that Output makes with the machine formats
     /// `formats`, for one line of the window.
-    /// `stones`: the design has rhinestones.
-    fn summary(&self, formats: &[String], stones: bool) -> String {
+    /// `stones`: the design has rhinestones. A part gets no project file.
+    fn summary(&self, formats: &[String], stones: bool, part: Part) -> String {
         let mut all: Vec<String> = formats.iter().map(|f| f.to_uppercase()).collect();
         let more = [
-            (true, tr("Project file")),
+            (part == Part::All, tr("Project file")),
             (self.worksheet, tr("Production worksheet (PDF)")),
             (self.approval, tr("Approval sheet (PDF)")),
             (self.colorway_sheet, tr("Colorway sheet (PDF)")),
@@ -905,7 +905,12 @@ impl AppState {
     }
 
     pub fn open_output_dialog(&mut self) {
-        let folder = self.dialog_dir();
+        // The folder of the profile, if it is there.
+        let folder = self
+            .chosen_profile()
+            .and_then(|p| p.folder.clone())
+            .filter(|f| f.is_dir())
+            .unwrap_or_else(|| self.dialog_dir());
         let name = self
             .file_path
             .as_deref()
@@ -977,6 +982,17 @@ impl AppState {
     /// project file now, the other files in the background. The project of
     /// another design stays, and there is no output, if not `replace`.
     pub fn queue_output_design(&mut self, folder: &Path, name: &str, replace: bool) -> Result<(), String> {
+        let keep = self
+            .chosen_profile()
+            .is_some_and(|p| p.folder.as_deref() == Some(folder));
+        self.queue_output_to(folder, name, replace, keep)
+    }
+
+    /// As [`AppState::queue_output_design`]. With `keep_home` a design that
+    /// has a project file keeps it: the design is saved there, and the
+    /// folder of the output gets a copy (ADR 0275). Else the project in the
+    /// folder of the output becomes its file.
+    pub fn queue_output_to(&mut self, folder: &Path, name: &str, replace: bool, keep_home: bool) -> Result<(), String> {
         let report = self.export_report();
         // A design of rhinestones only makes its template and sheets, with
         // no machine file.
@@ -996,11 +1012,21 @@ impl AppState {
                 &[&proj.display()],
             ));
         }
-        if !self.save_to(&proj) {
+        let home = self.file_path.clone().filter(|h| keep_home && *h != proj);
+        let own = home.as_ref().unwrap_or(&proj).clone();
+        if !self.save_to(&own) {
             return Err(crate::i18n::fill(
                 "The project file {} was not saved.",
-                &[&proj.display()],
+                &[&own.display()],
             ));
+        }
+        if home.is_some() {
+            if self.tab_of_file(&proj).is_some() {
+                return Err(tr("The file is open in another tab. Close that tab, or save with another name.").into());
+            }
+            project::save(self.doc.design(), &proj).map_err(|e| e.to_string())?;
+            self.project_copies.insert(proj.clone(), self.doc_id);
+            self.files_written(std::slice::from_ref(&proj));
         }
         let design = self.doc.design().clone();
         let plan = self.plan_view().plan.clone();
@@ -1263,7 +1289,7 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
     preview_window(ctx, st);
 }
 
-fn profile_ui(ui: &mut egui::Ui, st: &mut AppState, name: &str) {
+fn profile_ui(ui: &mut egui::Ui, st: &mut AppState, name: &str, part: Part) {
     let mut p = st.settings.output.clone();
     let sample = |p: &OutputProfile| output_name(st.doc.design(), p, name);
     let default = formats(&OutputProfile::default(), st.doc.design(), &st.machines);
@@ -1282,6 +1308,7 @@ fn profile_ui(ui: &mut egui::Ui, st: &mut AppState, name: &str) {
     let list = p.summary(
         &formats(&p, st.doc.design(), &st.machines),
         !st.placed_stones().is_empty(),
+        part,
     );
     ui.add(egui::Label::new(crate::i18n::fill("Makes: {}", &[&list])).wrap());
     // The window is no higher than a small screen: the details scroll.
@@ -1456,7 +1483,7 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
             crate::output_names::profiles_ui(ui, st, &mut dlg.folder, &mut dlg.new_profile);
             ui.separator();
             let name = dlg.part.file_name(dlg.name.trim());
-            profile_ui(ui, st, &name);
+            profile_ui(ui, st, &name, dlg.part);
             ui.separator();
             let whole = dlg.part == Part::All;
             let mut report = if whole {
@@ -1883,8 +1910,13 @@ mod tests {
             "the files of earlier versions"
         );
         assert_eq!(
-            mine.with(Preset::Machine).summary(&["pes".into()], false),
+            mine.with(Preset::Machine).summary(&["pes".into()], false, Part::All),
             "PES, Project file"
+        );
+        assert_eq!(
+            mine.with(Preset::Machine)
+                .summary(&["pes".into()], false, Part::Selection),
+            "PES"
         );
     }
 

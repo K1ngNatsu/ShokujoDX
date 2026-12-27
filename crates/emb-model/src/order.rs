@@ -199,7 +199,10 @@ impl OrderInfo {
                 String::new()
             }
         } else {
-            format!("{} ({})", self.total_quantity(), self.sizes_text())
+            match self.sizes_text() {
+                sizes if sizes.is_empty() => self.total_quantity().to_string(),
+                sizes => format!("{} ({sizes})", self.total_quantity()),
+            }
         };
         add("Quantity", quantity);
         add("Placement", self.placement.clone());

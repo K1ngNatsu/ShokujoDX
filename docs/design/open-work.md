@@ -394,6 +394,26 @@ the roadmap.
   and SAPPHIRE 85), the mm of the Brother 7 x 12 and 8 x 14 in fields (a
   dealer).
 
+### Shop, orders and the library (the audit of P28)
+
+- An older version of the program drops the new order fields, the status,
+  the tags and the names of the color blocks when it saves a file. The
+  version number of the file did not change.
+- The details of a machine file are in the library, by the path of the
+  file: a file that moves or gets a new name loses them (ADR 0273).
+- The designs in a zip file can be read, not changed. Archives with a
+  password and zip64 archives are not read (ADR 0274).
+- `emb-cli` has no company, no logo and no choice of sections, and uses
+  the standard part of the bobbin thread.
+- Compare Machines counts the stitches of the design as it is. It makes
+  no new plan with the trims of each machine (ADR 0278).
+- The Thread Charts window has no undo. A chart with no threads is not
+  saved: its last file comes back at the next start. A GIMP palette keeps
+  the names and the colors, not the kind and the weight (ADR 0277).
+- A picture of an area has at most 8,192 pixels on a side.
+- A count of more than six digits in the table of colors and sizes stands
+  close to the next one.
+
 ## 6. Not planned
 
 These have no public description, or the owner decided against them.
