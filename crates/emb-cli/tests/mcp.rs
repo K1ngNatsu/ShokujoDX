@@ -144,7 +144,7 @@ fn an_agent_makes_a_badge_through_the_mcp_server() {
     let list = c.request("tools/list", json!({}));
     let tools = list["result"]["tools"].as_array().unwrap().clone();
     let names: BTreeSet<String> = tools.iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
-    assert_eq!(names.len(), 29);
+    assert_eq!(names.len(), 30);
     for t in &tools {
         assert_eq!(t["inputSchema"]["type"], "object", "{t}");
         assert_eq!(t["inputSchema"]["additionalProperties"], false, "{t}");
