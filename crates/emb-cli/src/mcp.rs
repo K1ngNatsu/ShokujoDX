@@ -2357,10 +2357,11 @@ fn object_value(d: &Design, id: ObjectId) -> Value {
 }
 
 /// The settings of lettering that the layout makes (not for the agent).
-const LAID_OUT: [&str; 8] = [
+const LAID_OUT: [&str; 9] = [
     "letters",
     "edits",
     "part_threads",
+    "piece",
     "placement",
     "envelope_box",
     "range_mm",
@@ -2813,6 +2814,32 @@ mod tests {
         let id = r["structuredContent"]["added"].clone();
         let r = call("set_settings", json!({"ids": [id], "settings": {"text": long}}));
         assert_eq!(r["isError"], true, "{r}");
+    }
+
+    /// The review of P27: a number that no design has is refused, and the
+    /// layout comes to an end.
+    #[test]
+    fn huge_numbers_of_lettering_are_refused() {
+        let mut s = Session::new();
+        let mut call = |name: &str, args: Value| {
+            let m = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": name, "arguments": args}});
+            s.handle(&m).unwrap()["result"].clone()
+        };
+        let r = call("add_lettering", json!({"text": "Up", "height_mm": 1e300}));
+        assert_eq!(r["isError"], true, "{r}");
+        let r = call("add_lettering", json!({"text": "Up and"}));
+        let id = r["structuredContent"]["added"].clone();
+        let oval = json!({"oval": {"rx_mm": 40.0, "ry_mm": 30.0, "clockwise": true}});
+        for settings in [
+            json!({"letter_spacing_mm": 1e300}),
+            json!({"upright": true, "baseline": oval, "letter_spacing_mm": 1e300}),
+            json!({"height_mm": 1e300, "flourish": {}}),
+        ] {
+            let r = call("set_settings", json!({"ids": [id], "settings": settings}));
+            assert_eq!(r["isError"], true, "{r}");
+        }
+        assert_eq!(call("list_objects", json!({}))["isError"], false);
     }
 
     /// Lettering from shapes takes its settings (the audit of 2026-12-07:

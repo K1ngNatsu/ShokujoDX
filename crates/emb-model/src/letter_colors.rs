@@ -28,6 +28,18 @@ pub struct PartThread {
     pub thread: ThreadId,
 }
 
+/// Lettering that has only the letters of one thread of a lettering in more
+/// threads ([`Lettering::color_pieces`], ADR 0297): the layout of the other
+/// letters stays, but only those of this thread are there and sew, with the
+/// thread of the object. The threads of the letters are only marks then.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LetterPiece {
+    /// The thread of the object that the lettering was.
+    pub own: ThreadId,
+    /// The thread whose letters are here.
+    pub thread: ThreadId,
+}
+
 /// The states that the search for the fewest color changes keeps in a step.
 /// With more, it goes on with those that sewed the most. A long text keeps
 /// fewer ([`STATE_UNITS`]), so that the plan stays quick.
@@ -39,6 +51,11 @@ const STATE_UNITS: usize = 20_000;
 impl Lettering {
     /// The thread of the parts with color number `color` (0: no number).
     pub fn color_thread(&self, color: u32) -> Option<ThreadId> {
+        self.marked_thread(color)
+    }
+
+    /// As [`Self::color_thread`], also in a [`LetterPiece`].
+    fn marked_thread(&self, color: u32) -> Option<ThreadId> {
         self.part_threads
             .iter()
             .find(|p| color > 0 && p.color == color)
@@ -57,10 +74,73 @@ impl Lettering {
     /// The thread of part `i` of `letter`: of its color number, else of the
     /// letter. `None`: the thread of the object.
     pub fn thread_of(&self, letter: &Letter, i: usize) -> Option<ThreadId> {
+        self.piece.is_none().then(|| self.marked(letter, i)).flatten()
+    }
+
+    /// As [`Self::thread_of`], also in a [`LetterPiece`].
+    fn marked(&self, letter: &Letter, i: usize) -> Option<ThreadId> {
         let tuned = letter.tuning.len() == letter.parts.len();
         let color = letter.tuning.get(i).filter(|_| tuned).map_or(0, |t| t.color);
-        self.color_thread(color)
+        self.marked_thread(color)
             .or_else(|| self.edit(letter.index).and_then(|e| e.thread))
+    }
+
+    /// The letters (indexes into `letters`) in the sew order of the object,
+    /// from a needle at `entry`.
+    pub fn sew_sequence(&self, entry: Point) -> Vec<usize> {
+        use crate::LetterOrder;
+        let n = self.letters.len();
+        if let Some(lines) = self.line_sequence() {
+            // Line by line, each from its first letter on the side where it
+            // starts (P27 Milestone 4). The letters of a line are in the order
+            // of the text.
+            let mut out = Vec::with_capacity(n);
+            for (line, _) in lines {
+                let of_line = (0..n).filter(|&i| self.letters[i].line == line);
+                if self.sews_back(line) {
+                    out.extend(of_line.rev());
+                } else {
+                    out.extend(of_line);
+                }
+            }
+            return out;
+        }
+        match self.order {
+            LetterOrder::Text | LetterOrder::RightToLeft => (0..n).collect(),
+            LetterOrder::CenterOut => {
+                let m = n / 2;
+                (m..n).chain((0..m).rev()).collect()
+            }
+            LetterOrder::Closest => {
+                // The nearest letter next, from each possible first letter; the
+                // shortest route wins (from the needle, through the letters).
+                let boxes: Vec<Option<BBox>> = self.letters.iter().map(letter_box).collect();
+                let dist = |i: usize, p: Point| boxes[i].map_or(f64::MAX, |b| nearest_in(&b, p).distance(p));
+                let route = |first: usize| -> (f64, Vec<usize>) {
+                    let mut left: Vec<usize> = (0..n).filter(|&i| i != first).collect();
+                    let mut out = vec![first];
+                    let mut cost = dist(first, entry);
+                    let mut at = boxes[first].map_or(entry, |b| b.center());
+                    while !left.is_empty() {
+                        let k = (0..left.len())
+                            .min_by(|&a, &b| dist(left[a], at).total_cmp(&dist(left[b], at)))
+                            .unwrap_or(0);
+                        let i = left.remove(k);
+                        cost += dist(i, at);
+                        if let Some(b) = boxes[i] {
+                            at = b.center();
+                        }
+                        out.push(i);
+                    }
+                    (cost, out)
+                };
+                (0..n)
+                    .map(route)
+                    .min_by(|a, b| a.0.total_cmp(&b.0))
+                    .map(|(_, r)| r)
+                    .unwrap_or_default()
+            }
+        }
     }
 
     /// The color numbers of the parts of the letters, in order.
@@ -79,23 +159,67 @@ impl Lettering {
     /// Each thread that the settings name, not the one of the object.
     pub fn named_threads(&self) -> impl Iterator<Item = ThreadId> + '_ {
         let letters = self.edits.iter().filter_map(|e| e.thread);
-        letters.chain(self.part_threads.iter().map(|p| p.thread))
+        letters
+            .chain(self.part_threads.iter().map(|p| p.thread))
+            .filter(|_| self.piece.is_none())
     }
 
     pub fn named_threads_mut(&mut self) -> impl Iterator<Item = &mut ThreadId> {
+        let named = self.piece.is_none();
         let letters = self.edits.iter_mut().filter_map(|e| e.thread.as_mut());
-        letters.chain(self.part_threads.iter_mut().map(|p| &mut p.thread))
+        letters
+            .chain(self.part_threads.iter_mut().map(|p| &mut p.thread))
+            .filter(move |_| named)
     }
 
     /// The letters of the lettering in color blocks, for an object with the
     /// thread `own`. A block has its thread and its letters: only their
     /// parts with that thread, in the order of [`Lettering::letters`].
-    /// `seq` is the order in which the letters sew. `None`: one thread, and
-    /// it is `own`.
-    pub fn color_blocks(&self, own: ThreadId, seq: &[usize]) -> Option<Vec<(ThreadId, Vec<Letter>)>> {
+    /// `None`: one thread, and it is `own`. The order does not depend on the
+    /// needle before the lettering, so all that counts or moves colors knows
+    /// it without the stitches ([`crate::DesignObject::sew_threads`]).
+    pub fn color_blocks(&self, own: ThreadId) -> Option<Vec<(ThreadId, Vec<Letter>)>> {
         if self.named_threads().all(|t| t == own) {
             return None;
         }
+        self.blocks_of(own)
+    }
+
+    /// The lettering as one lettering for each thread, in the order in which
+    /// they sew ([`LetterPiece`]). `None`: one thread, or a thread that must
+    /// sew more than one time, because letters lie over each other.
+    pub fn color_pieces(&self, own: ThreadId) -> Option<Vec<(ThreadId, Lettering)>> {
+        let blocks = self.color_blocks(own)?;
+        let twice = |k: usize| blocks[..k].iter().any(|b| b.0 == blocks[k].0);
+        if blocks.len() < 2 || (0..blocks.len()).any(twice) {
+            return None;
+        }
+        let one = |(thread, letters): (ThreadId, Vec<Letter>)| {
+            let mut l = Lettering {
+                letters: Vec::new(),
+                ..self.clone()
+            };
+            l.letters = letters;
+            l.piece = Some(LetterPiece { own, thread });
+            (thread, l)
+        };
+        Some(blocks.into_iter().map(one).collect())
+    }
+
+    /// After a new layout of a [`LetterPiece`]: only its letters stay.
+    pub(crate) fn keep_piece(&mut self) {
+        let Some(piece) = self.piece else { return };
+        if let Some(blocks) = self.blocks_of(piece.own) {
+            let of_thread = blocks.into_iter().filter(|b| b.0 == piece.thread);
+            self.letters = of_thread.flat_map(|b| b.1).collect();
+        } else if piece.thread != piece.own {
+            self.letters.clear();
+        }
+    }
+
+    fn blocks_of(&self, own: ThreadId) -> Option<Vec<(ThreadId, Vec<Letter>)>> {
+        let first = self.letters.first().and_then(letter_box).map(|b| b.center());
+        let seq = self.sew_sequence(first.unwrap_or_default());
         // The pieces: the parts of a letter that sew one after the other
         // with one thread.
         struct Piece {
@@ -105,7 +229,7 @@ impl Lettering {
             areas: Vec<Area>,
         }
         let mut pieces: Vec<Piece> = Vec::new();
-        for &li in seq {
+        for &li in &seq {
             let Some(letter) = self.letters.get(li) else { continue };
             let start = pieces.len();
             // The travel runs before a part: they go with it if the part
@@ -119,7 +243,7 @@ impl Lettering {
                     travel.push(k);
                     continue;
                 }
-                let thread = self.thread_of(letter, k).unwrap_or(own);
+                let thread = self.marked(letter, k).unwrap_or(own);
                 let same = pieces.len() > start && pieces.last().is_some_and(|p| p.thread == thread);
                 if !same {
                     pieces.push(Piece {
@@ -197,6 +321,17 @@ impl Lettering {
         });
         Some(made.collect())
     }
+}
+
+/// The box of a letter.
+pub fn letter_box(l: &Letter) -> Option<BBox> {
+    l.parts.iter().filter_map(|p| p.control_bbox()).reduce(BBox::union)
+}
+
+/// The point of `b` nearest `p`.
+pub fn nearest_in(b: &BBox, p: Point) -> Point {
+    // Not `clamp`: a box from a damaged file can have no order.
+    Point::new(p.x.max(b.min.x).min(b.max.x), p.y.max(b.min.y).min(b.max.y))
 }
 
 /// The colors of the objects `threads` as color numbers of the parts of a
@@ -284,7 +419,7 @@ impl Area {
 /// The units `0..color.len()` in blocks of one color (`colors` are there),
 /// with the fewest blocks: `before[i]` are the units (all with a smaller
 /// number) that sew before unit `i`. On a tie, the smaller colors are first.
-fn fewest_blocks(color: &[usize], colors: usize, before: &[Vec<usize>]) -> Vec<(usize, Vec<usize>)> {
+pub fn fewest_blocks(color: &[usize], colors: usize, before: &[Vec<usize>]) -> Vec<(usize, Vec<usize>)> {
     struct State {
         done: Vec<bool>,
         left: usize,
@@ -475,6 +610,6 @@ mod tests {
         assert_eq!(l.color_thread(1), Some(ThreadId(gold.0 + 10)));
         assert_eq!(l.color_thread(0), None);
         // An empty lettering has no blocks to sew.
-        assert!(l.color_blocks(blue, &[]).is_none_or(|b| b.is_empty()));
+        assert!(l.color_blocks(blue).is_none_or(|b| b.is_empty()));
     }
 }

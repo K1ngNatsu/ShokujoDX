@@ -11,6 +11,7 @@ use emb_model::letter_colors::{FLOURISH_COLOR, UNDERLINE_COLOR};
 use emb_model::letter_layout::{MIN_FIT_MM, WIDTH_PERCENT, is_rtl, table_spacing};
 use emb_model::{Baseline, FitWay, Justify, Letter, LetterConnection, Lettering, LineLook, ObjectKind, PartTuning};
 
+use crate::gaps::{self, Edges};
 use crate::shape::ShapedGlyph;
 use crate::shape_letters::ShapesSource;
 use crate::shape_letters::{JOIN_MARGIN_MM, nearest_between};
@@ -212,23 +213,26 @@ fn shaped_line(
     }
 }
 
-/// The least space after a letter that a line gets to be shorter, as a part
-/// of the capital height below its own space: the letters come near, but
-/// their columns do not lie on each other.
+/// The most that a line takes from the space after each letter to be shorter,
+/// as a part of the capital height. Letters that are near to each other in
+/// the font give less ([`Fitter::least`]).
 const TIGHTEST: f64 = 0.035;
 
 /// `line` with more space between its letters so that it is `target` mm
 /// long ([`Justify::Full`]). A line with one letter stays as it is; a line
-/// that is too long gets less space, down to [`TIGHTEST`].
-fn justified(line: Line, look: Look, target: f64, again: impl Fn(Look) -> Line) -> Line {
+/// that is too long gets less space, down to [`Fitter::least`].
+fn justified<S: LetterSource + ?Sized>(line: Line, look: Look, target: f64, fitter: &Fitter<S>) -> Line {
     if line.gaps == 0 || !(target.is_finite() && target > 0.0) {
         return line;
     }
-    let more = ((target - line.width) / line.gaps as f64).max(-TIGHTEST * look.height);
+    let mut more = (target - line.width) / line.gaps as f64;
+    if more < 0.0 {
+        more = more.max(fitter.least(look, look.spacing) - look.spacing);
+    }
     if more.abs() < 1e-9 {
         return line;
     }
-    again(Look {
+    fitter.place(Look {
         spacing: look.spacing + more,
         ..look
     })
@@ -297,7 +301,7 @@ fn set_lines(l: &Lettering, src: &(impl LetterSource + ?Sized), lines: &[&str], 
     let fit = l.fit.filter(|f| f.length_mm.is_finite());
     let mut set: Vec<(Line, Look)> = (0..lines.len())
         .map(|k| match fit {
-            Some(f) => fitter(k).fit(looks[k], f.length_mm.max(MIN_FIT_MM), f.way, f.only_longer),
+            Some(f) => fitter(k).fit(looks[k], f.length_mm.max(MIN_FIT_MM), f.way, f.only_longer, None),
             None => (fitter(k).place(looks[k]), looks[k]),
         })
         .collect();
@@ -307,7 +311,7 @@ fn set_lines(l: &Lettering, src: &(impl LetterSource + ?Sized), lines: &[&str], 
         set = set
             .into_iter()
             .enumerate()
-            .map(|(k, (line, look))| (justified(line, look, target, |look| fitter(k).place(look)), look))
+            .map(|(k, (line, look))| (justified(line, look, target, &fitter(k)), look))
             .collect();
     }
     // The lines are as far apart as the size of the lower one asks for.
@@ -368,7 +372,7 @@ fn badge_lines<'a, S: LetterSource + ?Sized + 'a>(
                     ..looks[k]
                 };
                 let room = (chord - 2.0 * BADGE_MARGIN * middle).max(chord * 0.3);
-                let (line, look) = fitter(k).fit(look, room, way, true);
+                let (line, look) = fitter(k).fit(look, room, way, true, None);
                 SetLine {
                     line,
                     look,
@@ -381,25 +385,40 @@ fn badge_lines<'a, S: LetterSource + ?Sized + 'a>(
                 let bottom = part == BadgeLine::Bottom;
                 let arc = |height: f64| l.baseline.badge_arc(bottom, l.height_mm, height);
                 let mut baseline = arc(l.height_mm);
-                let mut look = looks[k];
+                // The least space between the letters, as a part of their
+                // height: on the sharp parts of the ring, the letters come
+                // near to each other at their tops or at their feet.
+                let mut floor = f64::NEG_INFINITY;
                 if bottom {
                     // The tops of the letters are nearer to each other than
                     // their feet: more space, as if the text were as long
                     // half way up the letters.
-                    let line = fitter(k).place(look);
+                    let line = fitter(k).place(looks[k]);
                     let feet = (rx.max(MIN_RADIUS_MM) + ry.max(MIN_RADIUS_MM)) / 2.0 + l.height_mm;
                     if line.gaps > 0 && line.width.is_finite() {
-                        look.spacing += line.width / line.gaps as f64 * l.height_mm / (2.0 * feet);
+                        let more = line.width / line.gaps as f64 * l.height_mm / (2.0 * feet);
+                        floor = (looks[k].spacing + more) / l.height_mm.max(1e-9);
                     }
                 }
                 let mut out = None;
-                // A smaller line is on another arc of the ring: once more
-                // with its length.
-                for _ in 0..3 {
+                // A smaller line is on another arc of the ring, and its
+                // letters are at other places: again with its length.
+                for _ in 0..8 {
                     let room = baseline.sweep_length().unwrap_or(0.0).max(MIN_FIT_MM);
-                    let (line, look) = fitter(k).fit(look, room, way, true);
+                    let (line, look) = fitter(k).fit(looks[k], room, way, true, Some(floor));
                     baseline = arc(look.height);
+                    let need = fitter(k).least_on(look, looks[k].spacing, &baseline) / look.height.max(1e-9);
+                    let done = need <= look.spacing / look.height.max(1e-9) + 1e-6;
+                    let same = out.as_ref().is_some_and(|(_, was): &(Line, Look)| {
+                        (was.height - look.height).abs() < 1e-3 && (was.width - look.width).abs() < 1e-4
+                    });
                     out = Some((line, look));
+                    if done && same {
+                        break;
+                    }
+                    if !done {
+                        floor = floor.max(need);
+                    }
                 }
                 let (line, look) = out.expect("made in the loop");
                 SetLine {
@@ -420,6 +439,39 @@ const FIT_WIDTH: (f64, f64) = (0.7, 1.6);
 const FIT_LEAST_MM: f64 = 0.5;
 /// A line that is this near its length fits, in mm.
 const FIT_NEAR_MM: f64 = 0.005;
+
+/// The sides of the letters `placed`, each from its start on the baseline.
+/// `None` for one with nothing to sew.
+fn letter_edges(
+    l: &Lettering,
+    src: &(impl LetterSource + ?Sized),
+    placed: &[Placed],
+    look: Look,
+    unit: f64,
+) -> Vec<Option<Edges>> {
+    // The same letter comes more times in a line.
+    let mut made: HashMap<&str, Option<Edges>> = HashMap::new();
+    let one = |p: &Placed| {
+        let (mut parts, ..) = letter_parts(l, src, &p.glyphs, &p.text, l.edit(p.index), look, unit);
+        let w = look.bold_w(l);
+        if w > 0.0 {
+            parts
+                .iter_mut()
+                .for_each(|q| q.transform(&Transform::translate(w, 0.0)));
+        }
+        Edges::of(&parts, look.height)
+    };
+    placed
+        .iter()
+        .map(|p| {
+            // An edit or joined forms can make another shape of it.
+            if l.edit(p.index).is_some() || p.glyphs.len() != 1 || !p.text.is_ascii() {
+                return one(p);
+            }
+            made.entry(p.text.as_str()).or_insert_with(|| one(p)).clone()
+        })
+        .collect()
+}
 
 /// A line that fits in a length (ADR 0292).
 struct Fitter<'a, S: LetterSource + ?Sized> {
@@ -444,6 +496,72 @@ enum FitStep {
 impl<S: LetterSource + ?Sized> Fitter<'_, S> {
     fn place(&self, look: Look) -> Line {
         place_line(self.l, self.src, self.text, self.base, look, self.unit)
+    }
+
+    /// The sides of the letters of `line`, and the transform of each letter from
+    /// its start: `None` for one with nothing to sew.
+    fn edges(&self, line: &Line, look: Look) -> Vec<Option<Edges>> {
+        letter_edges(self.l, self.src, &line.placed, look, self.unit)
+    }
+
+    /// The least space after each letter with which the letters of a straight
+    /// line do not come too near to each other, for a line whose own space
+    /// is `own`: from the real shapes of the letters (ADR 0298). Two letters
+    /// that touch in the font (a script) stay as they are.
+    fn least(&self, look: Look, own: f64) -> f64 {
+        let base = own.min(0.0);
+        let line = self.place(Look { spacing: base, ..look });
+        let edges = self.edges(&line, look);
+        let clear = gaps::clear(look.height);
+        let mut most = TIGHTEST * look.height;
+        for (k, p) in line.placed.windows(2).enumerate() {
+            if let (Some(a), Some(b)) = (&edges[k], &edges[k + 1]) {
+                let at = |p: &Placed| Transform::translate(p.x, 0.0);
+                most = most.min(a.gap(&at(&p[0]), b, &at(&p[1])) - clear);
+            }
+        }
+        base - most.max(0.0)
+    }
+
+    /// As [`Self::least`], for a line with its middle at the start of
+    /// `baseline`: there the letters turn to each other.
+    fn least_on(&self, look: Look, own: f64, baseline: &Baseline) -> f64 {
+        let at = |spacing: f64| self.place(Look { spacing, ..look });
+        let line = at(own);
+        if line.gaps == 0 || !line.width.is_finite() {
+            return own;
+        }
+        let edges = self.edges(&line, look);
+        let clear = gaps::clear(look.height);
+        let flat = |p: &Placed| Transform::translate(p.x, 0.0);
+        // The space that each pair must keep.
+        let pairs: Vec<(usize, f64)> = (1..line.placed.len())
+            .filter_map(|k| {
+                let (a, b) = (edges[k - 1].as_ref()?, edges[k].as_ref()?);
+                let gap = a.gap(&flat(&line.placed[k - 1]), b, &flat(&line.placed[k]));
+                Some((k, gap.min(clear)))
+            })
+            .collect();
+        let mut spacing = look.spacing.max(own);
+        let least = 0.002 * look.height;
+        for _ in 0..40 {
+            let line = at(spacing);
+            let on = |p: &Placed| {
+                let (x, half) = (p.x - line.width / 2.0, p.advance / 2.0);
+                Transform::translate(x, 0.0).then(baseline.letter_transform(x + half, 0.0, half))
+            };
+            let mut less = 0.0_f64;
+            for &(k, want) in &pairs {
+                if let (Some(a), Some(b)) = (&edges[k - 1], &edges[k]) {
+                    less = less.max(want - a.gap(&on(&line.placed[k - 1]), b, &on(&line.placed[k])));
+                }
+            }
+            if less <= least || spacing > own + 3.0 * look.height {
+                break;
+            }
+            spacing += less.min(look.height);
+        }
+        spacing
     }
 
     /// The space at the two sides of `line` that has no stitches: the side
@@ -472,8 +590,25 @@ impl<S: LetterSource + ?Sized> Fitter<'_, S> {
     /// The line with the size that makes it `target` mm long: first in the
     /// way that the user selected, then in the other ways, each in its
     /// limits, so that the letters can sew.
-    fn fit(&self, start: Look, target: f64, way: FitWay, only_longer: bool) -> (Line, Look) {
-        let mut look = start;
+    ///
+    /// `floor`, for a line on an arc of a badge: the least space after each
+    /// letter as a part of the height ([`Self::least_on`]).
+    fn fit(&self, start: Look, target: f64, way: FitWay, only_longer: bool, floor: Option<f64>) -> (Line, Look) {
+        // The space `s` at another size: never below the floor.
+        let above = |s: f64, height: f64| floor.map_or(s, |f| s.max(f * height));
+        // Less space of the user is for letters of the size of `start`.
+        let own = |look: Look| {
+            let k = (look.width / start.width).min(1.0) * (look.height / start.height).min(1.0);
+            if start.spacing < 0.0 && k.is_finite() {
+                start.spacing * k
+            } else {
+                start.spacing
+            }
+        };
+        let mut look = Look {
+            spacing: above(start.spacing, start.height),
+            ..start
+        };
         let mut length = self.length(look);
         let done = |length: f64| (length - target).abs() <= FIT_NEAR_MM;
         if self.place(look).placed.is_empty() || done(length) || (only_longer && length <= target) {
@@ -496,7 +631,11 @@ impl<S: LetterSource + ?Sized> Fitter<'_, S> {
                     if gaps == 0 {
                         continue;
                     }
-                    let least = start.spacing.min(0.0) - TIGHTEST * look.height;
+                    let least = match floor {
+                        Some(f) => start.spacing.max(f * look.height),
+                        None if length > target => self.least(look, own(look)),
+                        None => f64::NEG_INFINITY,
+                    };
                     look.spacing = (look.spacing + (target - length) / gaps as f64).max(least);
                 }
                 FitStep::Width => {
@@ -506,7 +645,14 @@ impl<S: LetterSource + ?Sized> Fitter<'_, S> {
                         (1.0, FIT_WIDTH.1)
                     };
                     let most = |f: f64| (look.width * f).clamp(WIDTH_PERCENT.0 / 100.0, WIDTH_PERCENT.1 / 100.0);
-                    let of = |width: f64| Look { width, ..look };
+                    // The space that the fit took off, and less space of the
+                    // user, gets smaller with the letters.
+                    let (old, less) = (look, (look.spacing - start.spacing.max(0.0)).min(0.0));
+                    let of = |width: f64| Look {
+                        width,
+                        spacing: old.spacing - less + less * width / old.width,
+                        ..old
+                    };
                     look = of(solve(|w| self.length(of(w)), most(lo), most(hi), target));
                 }
                 FitStep::Size | FitStep::AnySize => {
@@ -519,10 +665,14 @@ impl<S: LetterSource + ?Sized> Fitter<'_, S> {
                     };
                     // The space that the fit took off is a part of the
                     // height.
-                    let (old, less) = (look, (look.spacing - start.spacing).min(0.0));
+                    let less = match floor {
+                        Some(_) => look.spacing - start.spacing,
+                        None => (look.spacing - start.spacing.max(0.0)).min(0.0),
+                    };
+                    let old = look;
                     let of = |height: f64| Look {
                         height,
-                        spacing: old.spacing - less + less * height / old.height,
+                        spacing: above(old.spacing - less + less * height / old.height, height),
                         ..old
                     };
                     look = of(solve(|h| self.length(of(h)), lo, hi, target));
@@ -531,6 +681,26 @@ impl<S: LetterSource + ?Sized> Fitter<'_, S> {
             length = self.length(look);
             if done(length) {
                 break;
+            }
+        }
+        // Narrow letters with less space of their own (a file or a user can
+        // set it) can come too near: then the whole line gets smaller.
+        if shorter && floor.is_none() {
+            let least = self.least(look, own(look));
+            if look.spacing < least - 1e-3 {
+                look.spacing = least;
+                let old = look;
+                let of = |height: f64| Look {
+                    height,
+                    spacing: old.spacing * height / old.height,
+                    ..old
+                };
+                look = of(solve(
+                    |h| self.length(of(h)),
+                    FIT_LEAST_MM.min(old.height),
+                    old.height,
+                    target,
+                ));
             }
         }
         (self.place(look), look)
@@ -574,26 +744,43 @@ fn solve(f: impl Fn(f64) -> f64, lo: f64, hi: f64, target: f64) -> f64 {
     x
 }
 
-/// The space between the middle lines of two upright letters that stand one
-/// over the other, as a factor of the capital height.
-const UPRIGHT_STEP: f64 = 1.15;
+/// The space between two upright letters that stand one over the other, as
+/// a factor of the capital height.
+const UPRIGHT_OVER: f64 = 0.15;
 
 /// More space at the sides of upright letters, as a factor of the capital
 /// height.
 const UPRIGHT_SIDE: f64 = 0.05;
 
+/// The steps along the baseline to look for the place of an upright letter.
+const UPRIGHT_STEPS: usize = 200;
+
 /// The places of the middles of upright letters along their baseline (ADR
 /// 0292): each letter is so far from the letter before it that the two do
 /// not touch, side by side or one over the other. `placed` is in visual
-/// order.
+/// order, and `edges` has the real shapes: the lower part of a "p" needs
+/// more space than a capital letter (ADR 0298).
 fn upright_places(
     placed: &[Placed],
+    edges: &[Option<Edges>],
     follow: &Follow,
     y: f64,
     height: f64,
     justify: Justify,
     path: Option<f64>,
 ) -> Vec<f64> {
+    let flat = |p: &Placed| Transform::translate(p.x, 0.0);
+    // The space that each letter has to the one before it on a straight line.
+    let gaps: Vec<f64> = (0..placed.len())
+        .map(
+            |i| match (i.checked_sub(1).and_then(|k| edges[k].as_ref()), &edges[i]) {
+                (Some(a), Some(b)) => a
+                    .gap(&flat(&placed[i - 1]), b, &flat(&placed[i]))
+                    .min(gaps::clear(height)),
+                _ => f64::NEG_INFINITY,
+            },
+        )
+        .collect();
     let walk = |start: f64| -> Vec<f64> {
         let mut out: Vec<f64> = Vec::with_capacity(placed.len());
         for (i, p) in placed.iter().enumerate() {
@@ -605,30 +792,59 @@ fn upright_places(
             // On a slope, the corners of the letters come near: a little
             // more space than on a straight line.
             let side = p.x + half - (q.x + q.advance / 2.0) + UPRIGHT_SIDE * height;
-            let over = UPRIGHT_STEP * height + (p.x - q.x - q.advance).max(0.0);
+            // Down or up from the letter before, with the space of the text.
+            let apart = UPRIGHT_OVER * height + (p.x - q.x - q.advance).max(0.0);
+            let (down, up) = match (&edges[i - 1], &edges[i]) {
+                (Some(a), Some(b)) => (a.bbox.max.y - b.bbox.min.y + apart, b.bbox.max.y - a.bbox.min.y + apart),
+                _ => (height + apart, height + apart),
+            };
             let from = follow.frame(at, y, half).0;
             let clear = |d: f64| {
                 let v = follow.frame(at + d, y, half).0 - from;
-                v.x.abs() >= side - 1e-9 || v.y.abs() >= over
+                if v.y >= down || -v.y >= up {
+                    return true;
+                }
+                if v.x.abs() < side - 1e-9 {
+                    return false;
+                }
+                // Side by side: the shapes at their other heights.
+                let (Some(a), Some(b)) = (&edges[i - 1], &edges[i]) else {
+                    return true;
+                };
+                let (ta, tb) = (
+                    Transform::translate(-q.advance / 2.0, 0.0),
+                    Transform::translate(v.x - half, v.y),
+                );
+                let gap = if v.x >= 0.0 {
+                    a.gap(&ta, b, &tb)
+                } else {
+                    b.gap(&tb, a, &ta)
+                };
+                gap >= gaps[i].min(gaps::clear(height))
             };
-            let step = 0.05 * height.max(0.1);
-            let mut d = side.min(over).max(0.0);
+            let first = side.min(down).min(up).max(0.0);
             // A tight turn can have no such place: then the letters are a
             // little nearer to each other.
-            let most = d + 4.0 * (side.abs() + over);
-            while d < most && !clear(d) {
-                d += step;
-            }
-            if d >= most {
-                d = side.max(0.0);
-            } else if d > step {
-                let (mut lo, mut hi) = (d - step, d);
-                for _ in 0..12 {
-                    let mid = (lo + hi) / 2.0;
-                    if clear(mid) { hi = mid } else { lo = mid }
+            let most = first + 4.0 * (side.abs() + down.max(up).max(0.0));
+            // A number of steps and not a length: also a damaged file with
+            // very large spaces comes to an end.
+            let step = (0.05 * height.max(0.1)).max((most - first) / UPRIGHT_STEPS as f64);
+            let found = (0..=UPRIGHT_STEPS)
+                .map(|k| first + step * k as f64)
+                .take_while(|d| *d < most)
+                .find(|d| clear(*d));
+            let d = match found {
+                None => side.max(0.0),
+                Some(d) if d > first => {
+                    let (mut lo, mut hi) = (d - step, d);
+                    for _ in 0..12 {
+                        let mid = (lo + hi) / 2.0;
+                        if clear(mid) { hi = mid } else { lo = mid }
+                    }
+                    hi
                 }
-                d = hi;
-            }
+                Some(d) => d,
+            };
             out.push(at + d);
         }
         out
@@ -739,7 +955,15 @@ pub fn lay_out(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> Laid {
         // Upright letters: the place of the middle of each one.
         let upright: Option<Vec<(usize, f64)>> =
             (l.upright && !baseline.is_straight() && !l.baseline.is_badge()).then(|| {
-                let at = upright_places(&placed, &baseline.follow(), y, look.height, justify, path_length);
+                let at = upright_places(
+                    &placed,
+                    &letter_edges(l, src, &placed, look, unit),
+                    &baseline.follow(),
+                    y,
+                    look.height,
+                    justify,
+                    path_length,
+                );
                 placed.iter().map(|p| p.index).zip(at).collect()
             });
         // The underline goes from the start of the first letter to the end
@@ -1200,6 +1424,9 @@ fn letter_parts_routed(
     let scale = look.height / unit;
     let slant = style::slant(l.italic, l.slant());
     let shape = edit.and_then(|e| e.shape.as_ref()).filter(|s| s.text == text);
+    // A damaged file: a kept shape with no height has no size, so the letter
+    // comes from the font again.
+    let shape = shape.filter(|s| s.height_mm.is_finite() && s.height_mm > 1e-3);
     // The styles that the parts have already.
     let has = shape.and_then(|s| s.style).unwrap_or_default();
     let (mut parts, fixed, tuning) = match shape {

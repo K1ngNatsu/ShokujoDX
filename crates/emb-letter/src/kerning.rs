@@ -135,17 +135,12 @@ impl KerningTable {
     /// character before it on its line. Returns the pairs. A pair with two
     /// changes in the text takes the last one.
     pub fn take_from(&mut self, l: &Lettering) -> Vec<(char, char)> {
-        let chars: Vec<char> = l.text.chars().collect();
         let mut out = Vec::new();
-        for e in l.edits.iter().filter(|e| e.kern_mm != 0.0) {
-            let (Some(i), Some(&right)) = (e.index.checked_sub(1), chars.get(e.index)) else {
-                continue;
-            };
-            let left = chars[i];
-            if left == '\n' || right == '\n' || l.height_mm <= 0.0 {
-                continue;
+        for p in pairs_of(l) {
+            let kern = l.edit(p.index).map_or(0.0, |e| e.kern_mm);
+            if kern != 0.0 && p.percent_mm > 0.0 {
+                out.push((p.pair.0, p.pair.1, kern / p.percent_mm));
             }
-            out.push((left, right, e.kern_mm / l.height_mm * 100.0));
         }
         // From the table of before: two letters of the same pair do not add
         // up.
@@ -155,6 +150,70 @@ impl KerningTable {
         }
         out.into_iter().map(|(a, b, _)| (a, b)).collect()
     }
+
+    /// Changes the kerning by hand of `l` so that its letters stay at their
+    /// places when the table `before` becomes this one: a letter whose pair
+    /// changed gets the opposite by hand. With its kerning off, the pairs do
+    /// not move the letters, so nothing changes.
+    pub fn keep_letters(&self, before: &KerningTable, l: &mut Lettering) {
+        if !l.kerning {
+            return;
+        }
+        for p in pairs_of(l) {
+            let more = self.get(p.pair.0, p.pair.1) - before.get(p.pair.0, p.pair.1);
+            if more == 0.0 {
+                continue;
+            }
+            let e = l.edit_mut(p.index);
+            e.kern_mm -= more * p.percent_mm;
+            // The table has two decimals of a percent.
+            if e.kern_mm.abs() < 0.01 * p.percent_mm {
+                e.kern_mm = 0.0;
+            }
+        }
+        l.prune_edits();
+    }
+}
+
+/// A letter that a pair of the table moves.
+struct PairAt {
+    /// The index in the text of the letter that moves.
+    index: usize,
+    /// The pair in the order of the text.
+    pair: (char, char),
+    /// One percent of the table at this letter, in mm.
+    percent_mm: f64,
+}
+
+/// The pairs of the text of `l`. The table has no pairs with spaces, and
+/// stacked text has no pairs.
+fn pairs_of(l: &Lettering) -> Vec<PairAt> {
+    let mut out = Vec::new();
+    if l.direction.is_stacked() || l.from_shapes() {
+        return out;
+    }
+    let mut base = 0;
+    for (k, line) in l.text.split('\n').enumerate() {
+        let chars: Vec<char> = line.chars().collect();
+        let (height, width, _) = l.line_size(k);
+        let percent_mm = height * width / 100.0;
+        // In a line from right to left, the letter at the left of the next one
+        // of the text moves.
+        let rtl = emb_model::letter_layout::line_is_rtl(line);
+        for i in 1..chars.len() {
+            let pair = (chars[i - 1], chars[i]);
+            if !pair.0.is_whitespace() && !pair.1.is_whitespace() && percent_mm.is_finite() {
+                let index = base + if rtl { i - 1 } else { i };
+                out.push(PairAt {
+                    index,
+                    pair,
+                    percent_mm,
+                });
+            }
+        }
+        base += chars.len() + 1;
+    }
+    out
 }
 
 /// The two characters of a key.
@@ -290,5 +349,36 @@ mod tests {
         assert_eq!(t.pairs.len(), 1);
         assert!(KerningTable::from_json(r#"{"format":"x"}"#).is_err());
         assert!(KerningTable::from_json(&bad.replace("embfont-kerning", "embfont")).is_err());
+    }
+
+    /// The review of P27: Take from Lettering does not move the letters of the
+    /// text: a second same pair, narrow letters, kerning off.
+    #[test]
+    fn the_letters_stay_when_their_kerning_goes_into_the_table() {
+        let f = bundled::embroidery(bundled::DEFAULT_EMBROIDERY).unwrap();
+        for (kerning, width) in [(true, 100.0), (true, 150.0), (false, 100.0)] {
+            let mut l = Lettering::new("AWAW A\nWAW", f.font_ref(), 20.0, Point::ZERO);
+            (l.kerning, l.width_percent) = (kerning, width);
+            l.edit_mut(3).kern_mm = -5.0;
+            l.edit_mut(9).kern_mm = 1.0;
+            relayout(&mut l, &f);
+            let before = KerningTable::new(f.font_ref());
+            let mut t = before.clone();
+            assert_eq!(t.take_from(&l), [('A', 'W'), ('A', 'W')]);
+            let mut with = f.clone();
+            with.pairs = t.changes();
+            let mut n = l.clone();
+            t.keep_letters(&before, &mut n);
+            relayout(&mut n, &with);
+            for i in 0..l.letters.len() {
+                let (a, b) = (left_edge(&l, i), left_edge(&n, i));
+                assert!((a - b).abs() < 0.01, "{kerning} {width} {i}: {a} {b}");
+            }
+            if kerning {
+                // The last one is in the table; the others keep their places.
+                assert!(n.edit(9).is_none_or(|e| e.kern_mm == 0.0));
+                assert!(n.edit(1).is_some_and(|e| e.kern_mm < 0.0));
+            }
+        }
     }
 }

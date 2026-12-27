@@ -2173,8 +2173,10 @@ fn order_ui(ui: &mut egui::Ui, n: &mut Lettering, drag: &mut bool) {
                     LetterOrder::CenterOut,
                     LetterOrder::Closest,
                 ] {
-                    // The letters of shapes have their own order.
-                    if o == LetterOrder::RightToLeft && n.from_shapes() && n.order != o {
+                    // The letters of shapes have their own order, and stacked
+                    // text has no lines from right to left.
+                    let lines = !n.from_shapes() && !n.direction.is_stacked();
+                    if o == LetterOrder::RightToLeft && !lines && n.order != o {
                         continue;
                     }
                     ui.selectable_value(&mut n.order, o, order_name(o))
@@ -2383,7 +2385,9 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
                 .map(|j| (j, justify_name(j), ""))
                 .to_vec();
             // Full needs lines, or a line of the design to be as long as.
-            if n.justify == Justify::Full || n.text.contains('\n') || n.baseline.path_length().is_some() {
+            // Stacked text has columns, which do not get longer.
+            let lines = n.text.contains('\n') || n.baseline.path_length().is_some();
+            if n.justify == Justify::Full || (lines && !n.direction.is_stacked()) {
                 all.push((
                     Justify::Full,
                     justify_name(Justify::Full),
@@ -2407,13 +2411,18 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
                 });
         });
         if !n.direction.is_stacked() {
-            layout |= baseline_ui(ui, &mut n, &mut drag);
+            // Each of more texts keeps its own baseline (`multi_props`).
+            if !many {
+                layout |= baseline_ui(ui, &mut n, &mut drag);
+            }
             drag |= crate::letter_control::fit_ui(ui, &mut n);
         }
     }
     drag |= crate::letter_control::shape_ui(ui, &mut n);
     let (threads, own) = design_threads(st, id);
-    if !many {
+    // The letters of one thread of a text (ADR 0298): the thread is that of
+    // the object.
+    if !many && n.piece.is_none() {
         crate::letter_control::colors_ui(ui, &mut n, &threads, own);
     }
     layout |= envelope_ui(ui, &mut n, &mut drag);
@@ -2438,7 +2447,8 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             if let Some(needs) = letter_ui(ui, &mut n, i, &mut drag) {
                 layout |= needs;
             }
-            if let Some(index) = n.letters.get(i).filter(|x| !x.text.is_empty()).map(|x| x.index) {
+            let letter = n.letters.get(i).filter(|x| !x.text.is_empty() && n.piece.is_none());
+            if let Some(index) = letter.map(|x| x.index) {
                 let (threads, own) = design_threads(st, id);
                 crate::letter_control::letter_thread_ui(ui, &mut n, &threads, own, index);
             }
@@ -2469,7 +2479,10 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
         drag |= crate::letter_stitches::fill_type_ui(ui, st, &mut n.fill).dragging;
         drag |= crate::stitch_control::underlay_fields(ui, "letter_fill_underlay", &mut n, true);
     }
-    knockout_ui(ui, &mut n, st.shaping.overlap_mm, &mut drag);
+    // The cut is that of the objects in front of each text.
+    if !many {
+        knockout_ui(ui, &mut n, st.shaping.overlap_mm, &mut drag);
+    }
     // A burst of the wheel is one undo step (ADR 0241): the frames
     // between its turns do not end it.
     let burst = crate::number_field::in_burst(ui.ctx());

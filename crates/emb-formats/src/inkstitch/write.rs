@@ -27,7 +27,7 @@ use emb_geom::{BBox, Path, PathCmd, Point, math, region, text};
 use emb_model::{
     AppliqueParams, AppliquePiece, ColumnPattern, CrossStyle, Design, DesignObject, FillParams, FillPattern, Functions,
     ObjectKind, Rgb, RunPass, RunStyle, RunningParams, SatinGeometry, SatinParams, Sculpt, SculptPart, TackDown,
-    ThreadChart, TrimMode, UnderlayLayer,
+    ThreadChart, ThreadId, TrimMode, UnderlayLayer,
 };
 
 use super::{NAMESPACE, at_fraction, length};
@@ -58,9 +58,15 @@ const RUNG_OUT: f64 = 0.1;
 /// Tolerance to flatten rails, in mm.
 const FLAT_MM: f64 = 0.05;
 
+/// The parts of a lettering object as they sew, each with its thread
+/// (`emb_stitch::object::sewn_parts`). Empty: the lettering cannot sew.
+pub type LettersOf<'a> = &'a dyn Fn(&DesignObject) -> Vec<(ThreadId, ObjectKind)>;
+
 /// Writes `design` as an SVG file of Ink/Stitch (one mm is one unit of the
-/// file). `underlay_of` gives the underlay layers of fills and columns.
-pub fn write_inkstitch(design: &Design, underlay_of: UnderlayOf) -> Written {
+/// file). `underlay_of` gives the underlay layers of fills and columns, and
+/// `letters_of` the parts of lettering in their sew order: Ink/Stitch sews in
+/// the order of the file.
+pub fn write_inkstitch(design: &Design, underlay_of: UnderlayOf, letters_of: LettersOf) -> Written {
     let bbox = design
         .objects()
         .iter()
@@ -76,6 +82,7 @@ pub fn write_inkstitch(design: &Design, underlay_of: UnderlayOf) -> Written {
         threads: &design.threads,
         shift,
         underlay_of,
+        letters_of,
         body: String::new(),
         symbols: BTreeSet::new(),
         guide_marker: false,
@@ -229,6 +236,8 @@ fn norm(a: f64) -> f64 {
 enum Warning {
     /// An object type that Ink/Stitch does not have (translated).
     Type(&'static str),
+    /// Lettering that the stitch engine does not sew.
+    TooLarge,
     /// A setting that Ink/Stitch does not have (translated).
     Setting(&'static str),
     /// A fill type that is written as tatami.
@@ -243,6 +252,7 @@ struct Writer<'a> {
     threads: &'a [emb_model::Thread],
     shift: Point,
     underlay_of: UnderlayOf<'a>,
+    letters_of: LettersOf<'a>,
     body: String,
     /// The command symbols that the file uses.
     symbols: BTreeSet<&'static str>,
@@ -267,6 +277,10 @@ impl Writer<'_> {
                 Warning::Type(t) => text::fill(
                     "{} object(s) of the type \"{}\" are not written: Ink/Stitch does not have them.",
                     &[n, t],
+                ),
+                Warning::TooLarge => text::fill(
+                    "{} lettering object(s) are not written: they are too large to sew.",
+                    &[n],
                 ),
                 Warning::Setting(s) => text::fill(
                     "The setting \"{}\" is not written: Ink/Stitch does not have it ({} object(s)).",
@@ -425,19 +439,13 @@ impl Writer<'_> {
                     }))
                 ));
                 let mut ids = Vec::new();
-                // The letters in the blocks of their threads (ADR 0297).
-                let order: Vec<usize> = (0..l.letters.len()).collect();
-                let blocks = l.color_blocks(o.thread, &order);
-                let parts: Vec<(Rgb, &ObjectKind)> = match &blocks {
-                    None => l.parts().map(|p| (color, p)).collect(),
-                    Some(b) => b
-                        .iter()
-                        .flat_map(|(t, letters)| {
-                            let c = self.threads.iter().find(|x| x.id == *t).map_or(color, |x| x.color);
-                            letters.iter().flat_map(|x| &x.parts).map(move |p| (c, p))
-                        })
-                        .collect(),
-                };
+                // The letters in the order in which they sew (ADR 0297).
+                let color_of = |t: ThreadId| self.threads.iter().find(|x| x.id == t).map_or(color, |x| x.color);
+                let sewn = (self.letters_of)(o);
+                if sewn.is_empty() && l.parts().next().is_some() {
+                    self.warn(Warning::TooLarge);
+                }
+                let parts: Vec<(Rgb, &ObjectKind)> = sewn.iter().map(|(t, k)| (color_of(*t), k)).collect();
                 let n = parts.len();
                 for (i, (color, part)) in parts.into_iter().enumerate() {
                     let last = i + 1 == n;

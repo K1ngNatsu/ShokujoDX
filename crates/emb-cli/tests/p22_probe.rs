@@ -432,7 +432,11 @@ fn p22_lean_and_bands() {
             let t = d.add_thread("Red", Rgb(200, 0, 0));
             d.add_object(t, satin(len, params));
             let plan = emb_stitch::build_plan(&d, &PlanOptions::default(), &mut Default::default());
-            let ink = emb_formats::inkstitch::write::write_inkstitch(&d, &emb_stitch::object::underlay_layers);
+            let ink = emb_formats::inkstitch::write::write_inkstitch(
+                &d,
+                &emb_stitch::object::underlay_layers,
+                &emb_stitch::object::sewn_parts,
+            );
             (plan.stitches.stitch_count(), bad_stitch(&plan.stitches), ink.svg.len())
         });
         match r {

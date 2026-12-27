@@ -1343,6 +1343,17 @@ impl AppState {
         self.message = label.to_string();
     }
 
+    /// As [`Self::resequence`], for a command that makes fewer color changes:
+    /// never more of them (`emb_stitch::order::with_fewer_changes`).
+    pub fn fewer_colors(&mut self, label: &str, op: impl FnOnce(&mut Design) -> bool) {
+        let opts = self.plan_options();
+        let mut cache = std::mem::take(&mut self.stitch_cache);
+        self.resequence(label, |d| {
+            emb_stitch::order::with_fewer_changes(d, op, &opts, &mut cache)
+        });
+        self.stitch_cache = cache;
+    }
+
     /// Shortest order (owner report, 2026-10-24): each color block in
     /// the order with the least travel (`emb_stitch::order`). The new order
     /// is used only if it has fewer trims, or as many and a shorter way

@@ -224,7 +224,8 @@ Open **Spacing and Shape** in Object Properties:
 A and V. A change is for all lettering in the font. It is in a file of
 yours: the font does not change. **Take from Lettering** makes pairs from
 the letters that you moved with the Reshape tool, and **Copy from Font**
-takes the table of another font.
+takes the table of another font. The letters of that text stay where they
+are.
 
 **Align > Justified** makes all lines as long as the longest one.
 
@@ -289,7 +290,13 @@ need more changes.
 
 A letter of an alphabet that you make from objects of two or more threads
 keeps its colors: **Color 2 of the font** and so on choose their threads.
-Programs of an earlier version cannot open a design with such letters.
+
+Programs of an earlier version cannot open a design with such letters, or
+with text on an oval or a badge, with a fit, a flourish, a slant or a width of
+its own, or with letters that sew from right to left.
+
+A color change at a stitch ends at the next letters that have a thread of
+their own.
 
 ## Flourishes
 

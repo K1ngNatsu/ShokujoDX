@@ -436,7 +436,12 @@ fn letters_of_more_threads_sew_with_the_fewest_changes() {
         .count();
     assert_eq!(changes, 2);
     // Ink/Stitch: the letters of a thread come one after the other.
-    let svg = emb_formats::inkstitch::write::write_inkstitch(&d, &emb_stitch::object::underlay_layers).svg;
+    let svg = emb_formats::inkstitch::write::write_inkstitch(
+        &d,
+        &emb_stitch::object::underlay_layers,
+        &emb_stitch::object::sewn_parts,
+    )
+    .svg;
     let mut colors: Vec<&str> = svg.match_indices("#c81428").map(|m| m.1).collect();
     colors.dedup();
     assert_eq!(colors.len(), 1, "the red letters are red");
@@ -701,7 +706,7 @@ fn random_settings_together_are_right() {
                 continue;
             }
             // The threads of the plan are those of the parts.
-            if let Some(blocks) = l.color_blocks(ids[0], &(0..l.letters.len()).collect::<Vec<_>>()) {
+            if let Some(blocks) = l.color_blocks(ids[0]) {
                 let sewn = |ls: &[emb_model::Letter]| ls.iter().map(|x| x.parts.len()).sum::<usize>();
                 let n: usize = blocks.iter().map(|b| sewn(&b.1)).sum();
                 assert!(n <= sewn(&l.letters), "{}", what());
@@ -710,7 +715,11 @@ fn random_settings_together_are_right() {
                 assert!(!of_text || plan.stitches.threads.len() <= blocks.len(), "{}", what());
             }
             // All the output of Ink/Stitch.
-            let w = emb_formats::inkstitch::write::write_inkstitch(&d, &emb_stitch::object::underlay_layers);
+            let w = emb_formats::inkstitch::write::write_inkstitch(
+                &d,
+                &emb_stitch::object::underlay_layers,
+                &emb_stitch::object::sewn_parts,
+            );
             assert!(!w.svg.contains("NaN") && !w.svg.contains("inf"), "{}", what());
             // Mirror and turn: finite stitches, and about as many.
             let mut m = d.clone();
@@ -724,4 +733,634 @@ fn random_settings_together_are_right() {
             assert!((a - b).abs() <= 0.1 * a.max(b) + 20.0, "mirror {a} -> {b}: {}", what());
         }
     }
+}
+
+/// The reviews of P26 and P27: random designs with objects that change their
+/// thread inside, and lettering in more threads. No command for the order makes
+/// more color changes in the plan, and the number that the panel shows is that
+/// of the plan.
+#[test]
+fn the_order_of_colors_is_that_of_the_plan() {
+    use emb_model::{FunctionKind, RunningParams, StitchFunction, StitchPlace};
+    let mut r = Rng(4242);
+    let f = font("Block Sans");
+    let opts = emb_stitch::PlanOptions::default();
+    let count = |d: &Design| {
+        let p = emb_stitch::build_plan(d, &opts, &mut Default::default());
+        p.stitches.threads.len()
+    };
+    let (mut fewer, mut said) = (0, 0);
+    for case in 0..if cfg!(debug_assertions) { 40 } else { 600 } {
+        let mut d = Design::new("P27");
+        let ids: Vec<_> = (0..3)
+            .map(|k| d.add_thread(format!("T{k}"), Rgb(k * 90, 20, 200)))
+            .collect();
+        // Apart, or over each other.
+        let far = if r.chance(0.7) { 40.0 } else { 6.0 };
+        for k in 0..2 + r.next() % 6 {
+            let (x, y) = (k as f64 * far, 0.0);
+            let own = r.one(&ids);
+            if r.chance(0.35) {
+                let mut l = Lettering::new("HIH", f.source().font_ref(), 10.0, Point::new(x, y));
+                for i in 0..3 {
+                    if r.chance(0.5) {
+                        l.edit_mut(i).thread = Some(r.one(&ids));
+                    }
+                }
+                emb_letter::relayout(&mut l, f.source());
+                d.add_object(own, ObjectKind::Lettering(Box::new(l)));
+                continue;
+            }
+            let path = emb_geom::Path::new()
+                .move_to(Point::new(x, y))
+                .line_to(Point::new(x + 20.0, y));
+            let id = d.add_object(
+                own,
+                ObjectKind::Running {
+                    path,
+                    params: RunningParams::default(),
+                },
+            );
+            let mut o = d.object(id).unwrap().clone();
+            // The needle can start at each end: fixed here.
+            (o.start, o.end) = (Some(Point::new(x, y)), Some(Point::new(x + 20.0, y)));
+            for _ in 0..r.next() % 3 {
+                let along = r.one(&[0.2, 0.5, 0.8]);
+                let place = StitchPlace {
+                    at: Point::new(x + 20.0 * along, y),
+                    along,
+                    under: false,
+                };
+                let thread = r.one(&ids);
+                o.stitch_functions
+                    .push(StitchFunction::new(place, FunctionKind::Color { thread }));
+            }
+            *d.object_mut(id).unwrap() = o;
+        }
+        let before = count(&d);
+        let mut blocks: Vec<_> = d.objects().iter().flat_map(|o| o.sew_threads()).collect();
+        blocks.dedup();
+        assert_eq!(
+            blocks.len(),
+            before,
+            "case {case}: the threads of the plan {}",
+            (d.objects().iter())
+                .map(|o| format!("{:?} {:?} {:?}; ", o.thread, o.sew_threads(), o.stitch_functions))
+                .collect::<String>()
+        );
+        let says = d.mergeable_color_changes();
+        said += says;
+        let mut one = d.clone();
+        one.optimize_color_changes();
+        assert_eq!(
+            count(&one) + says,
+            before,
+            "case {case}: the number of the panel {says}: {}",
+            (d.objects().iter())
+                .map(|o| format!("{:?} {:?}; ", o.thread, o.sew_threads()))
+                .collect::<String>()
+        );
+        let mut two = d.clone();
+        two.group_by_color();
+        assert!(count(&two) <= before, "case {case}: Group by Color {before}");
+        fewer += before - count(&two);
+        let mut three = d.clone();
+        let quick = emb_model::quicker::QuickerToSew {
+            fewer_color_changes: true,
+            merge_threads: None,
+            small_details_mm: None,
+            gap_mm: None,
+        };
+        emb_model::quicker::apply(&mut three, &quick, &|_| 1);
+        assert!(count(&three) <= before, "case {case}: Quicker to Sew");
+        for order in [
+            emb_stitch::order::optimized_order(&d, &mut Default::default()),
+            emb_stitch::order::cap_order(&d),
+        ] {
+            let mut four = d.clone();
+            four.sequence_in_order(&order);
+            assert!(count(&four) <= before, "case {case}: the order {before}");
+        }
+    }
+    assert!(said > 20 && fewer >= said, "{said} {fewer}");
+}
+
+/// A design with one lettering in the color blue (20, 60, 140).
+fn one(text: &str, name: &str, height: f64, change: impl Fn(&mut Lettering, [emb_model::ThreadId; 2])) -> Design {
+    let f = font(name);
+    let mut d = Design::new("P27");
+    let blue = d.add_thread("Blue", Rgb(20, 60, 140));
+    let red = d.add_thread("Red", Rgb(200, 20, 40));
+    let mut l = Lettering::new(text, f.source().font_ref(), height, Point::ZERO);
+    change(&mut l, [blue, red]);
+    emb_letter::relayout(&mut l, f.source());
+    d.add_object(blue, ObjectKind::Lettering(Box::new(l)));
+    d
+}
+
+/// The review of P27: the Ink/Stitch file and Break Apart have the parts that
+/// the plan sews, in its order: no travel run of the font under an open
+/// stitch type, and the letters from right to left.
+#[test]
+fn the_parts_of_a_lettering_are_those_that_sew() {
+    use emb_model::{ColumnPattern, SatinParams};
+    let runs = |d: &Design| {
+        let parts = emb_stitch::object::sewn_parts(&d.objects()[0]);
+        let is_run = |p: &&(_, ObjectKind)| matches!(p.1, ObjectKind::Running { .. });
+        (parts.iter().filter(is_run).count(), parts.len())
+    };
+    let zigzag = |l: &mut Lettering, _| l.satin = SatinParams::with_pattern(ColumnPattern::Zigzag);
+    let (open, all) = runs(&one("Hamburg", "Block Sans", 15.0, zigzag));
+    let (dense, with) = runs(&one("Hamburg", "Block Sans", 15.0, |_, _| {}));
+    assert_eq!(open, 0);
+    assert_eq!(all, with - dense);
+    assert!(dense > 5);
+    let d = one("Hamburg", "Block Sans", 15.0, zigzag);
+    let svg = emb_formats::inkstitch::write::write_inkstitch(
+        &d,
+        &emb_stitch::object::underlay_layers,
+        &emb_stitch::object::sewn_parts,
+    )
+    .svg;
+    assert!(!svg.contains("running_stitch"), "a run is back");
+    // The order: with each setting, the objects of the parts sew the letters
+    // one after the other as the plan does.
+    for (order, connection) in [
+        (LetterOrder::Text, LetterConnection::Trim),
+        (LetterOrder::RightToLeft, LetterConnection::Trim),
+        (LetterOrder::CenterOut, LetterConnection::Baseline),
+        (LetterOrder::RightToLeft, LetterConnection::Baseline),
+    ] {
+        for lines in [emb_model::LineOrder::Down, emb_model::LineOrder::Up] {
+            let d = one("HIM\nLID", "Block Sans", 15.0, |l, [_, red]| {
+                (l.order, l.connection, l.line_order) = (order, connection, lines);
+                l.edit_mut(1).thread = Some(red);
+            });
+            let mut parts = Design::new("parts");
+            for t in &d.threads {
+                parts.add_thread(t.name.clone(), t.color);
+            }
+            for (t, k) in emb_stitch::object::sewn_parts(&d.objects()[0]) {
+                parts.add_object(t, k);
+            }
+            let ObjectKind::Lettering(l) = &d.objects()[0].kind else {
+                panic!()
+            };
+            let boxes: Vec<_> = (l.letters.iter())
+                .map(|x| {
+                    x.parts
+                        .iter()
+                        .filter_map(|p| p.control_bbox())
+                        .reduce(|a, b| a.union(b))
+                        .unwrap()
+                })
+                .collect();
+            // The letters in the order in which the needle comes to them.
+            let way = |d: &Design| {
+                let p = emb_stitch::build_plan(d, &Default::default(), &mut Default::default());
+                let mut v: Vec<usize> = Vec::new();
+                for r in p.stitches.records.iter().filter(|r| r.kind == StitchKind::Stitch) {
+                    let in_it = |b: &emb_geom::BBox| b.expand(-0.3).contains(r.pos);
+                    if let Some(k) = boxes.iter().position(in_it)
+                        && !v.contains(&k)
+                    {
+                        v.push(k);
+                    }
+                }
+                (v, p.stitches.threads.len())
+            };
+            let (a, b) = (way(&d), way(&parts));
+            assert_eq!(a.0.len(), 6);
+            assert_eq!(a, b, "{order:?} {connection:?} {lines:?}");
+        }
+    }
+}
+
+/// The review of P27: a color change at a stitch ends at the next letters
+/// that have a thread of their own.
+#[test]
+fn a_color_change_does_not_take_the_threads_of_the_next_letters() {
+    use emb_model::{FunctionKind, StitchFunction, StitchPlace};
+    let mut d = one("HIHI", "Block Sans", 20.0, |l, [_, red]| {
+        l.edit_mut(1).thread = Some(red);
+        l.edit_mut(3).thread = Some(red);
+    });
+    let gold = d.add_thread("Gold", Rgb(230, 170, 30));
+    let id = d.objects()[0].id;
+    let ObjectKind::Lettering(l) = &d.objects()[0].kind else {
+        panic!()
+    };
+    // In the middle of the third letter: the second of the blue block.
+    let at = l.letters[2].parts[0].control_bbox().unwrap().center();
+    let place = StitchPlace {
+        at,
+        along: 0.4,
+        under: false,
+    };
+    let change = StitchFunction::new(place, FunctionKind::Color { thread: gold });
+    d.object_mut(id).unwrap().stitch_functions.push(change);
+    let plan = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default());
+    let names: Vec<&str> = plan.stitches.threads.iter().map(|t| t.name.as_str()).collect();
+    assert_eq!(names, ["Blue", "Gold", "Red"]);
+    let threads: Vec<String> = (d.objects()[0].sew_threads().iter())
+        .map(|t| d.thread(*t).unwrap().name.clone())
+        .collect();
+    assert_eq!(threads, names);
+}
+
+/// The review of P27: outlines in an SVG file and vectors have the color of
+/// each letter.
+#[test]
+fn outlines_have_the_colors_of_the_letters() {
+    let d = one("HIH", "Block Sans", 20.0, |l, [_, red]| {
+        l.edit_mut(1).thread = Some(red)
+    });
+    let color = |t| d.thread(t).unwrap().color;
+    let vectors = emb_model::vector::object_vectors(&d.objects()[0], &color);
+    let fills: Vec<_> = vectors
+        .iter()
+        .map(|v| match v {
+            ObjectKind::Vector { style, .. } => style.fill,
+            _ => None,
+        })
+        .collect();
+    assert_eq!(fills, [Some(Rgb(20, 60, 140)), Some(Rgb(200, 20, 40))]);
+    let svg = emb_render::svg::outlines(&d).unwrap();
+    assert!(svg.contains("#143c8c") && svg.contains("#c81428"), "{svg}");
+}
+
+/// The review of P27: a file has version 2 when an older program would lose
+/// a setting or refuse the file, and version 1 with no new setting.
+#[test]
+fn the_version_of_a_file_tells_the_new_settings() {
+    type Change = Box<dyn Fn(&mut Lettering)>;
+    let version = |change: &dyn Fn(&mut Lettering)| {
+        let d = one("Ab c", "Block Sans", 20.0, |l, _| change(l));
+        let text = emb_model::project::to_string(&d);
+        assert!(emb_model::project::from_str(&text).is_ok());
+        serde_json::from_str::<serde_json::Value>(&text).unwrap()["version"].as_u64()
+    };
+    let oval = |upright: bool| {
+        move |l: &mut Lettering| {
+            l.upright = upright;
+            l.baseline = Baseline::Arc {
+                radius_mm: 80.0,
+                clockwise: true,
+            };
+        }
+    };
+    let new: Vec<(&str, Change)> = vec![
+        (
+            "oval",
+            Box::new(|l| {
+                l.baseline = Baseline::Oval {
+                    rx_mm: 60.0,
+                    ry_mm: 40.0,
+                    clockwise: true,
+                    tilt_deg: 0.0,
+                }
+            }),
+        ),
+        (
+            "badge",
+            Box::new(|l| {
+                l.baseline = Baseline::Badge {
+                    rx_mm: 60.0,
+                    ry_mm: 40.0,
+                    middle_percent: 100.0,
+                }
+            }),
+        ),
+        ("justified", Box::new(|l| l.justify = Justify::Full)),
+        ("right to left", Box::new(|l| l.order = LetterOrder::RightToLeft)),
+        ("join", Box::new(|l| l.connection = LetterConnection::Baseline)),
+        ("slant", Box::new(|l| l.slant_deg = 10.0)),
+        ("width", Box::new(|l| l.width_percent = 120.0)),
+        ("fit", Box::new(|l| l.fit = Some(Fit::default()))),
+        ("flourish", Box::new(|l| l.flourish = Some(Default::default()))),
+        ("upright", Box::new(oval(true))),
+    ];
+    for (name, change) in &new {
+        assert_eq!(version(change), Some(2), "{name}");
+    }
+    let old: Vec<(&str, Change)> = vec![
+        ("plain", Box::new(|_| {})),
+        ("arc", Box::new(oval(false))),
+        ("line order", Box::new(|l| l.line_order = emb_model::LineOrder::Up)),
+        ("center out", Box::new(|l| l.order = LetterOrder::CenterOut)),
+    ];
+    for (name, change) in &old {
+        assert_eq!(version(change), Some(1), "{name}");
+    }
+}
+
+/// The review of P27: numbers of a damaged file do not fill the memory.
+#[test]
+fn a_huge_lettering_does_not_fill_the_memory() {
+    for (height, spacing) in [(1e300, 0.0), (1e7, 0.0), (10.0, 1e300), (f64::NAN, 0.0)] {
+        let mut d = one("Up", "Block Sans", 10.0, |l, _| l.flourish = Some(Default::default()));
+        let id = d.objects()[0].id;
+        let f = font("Block Sans");
+        if let ObjectKind::Lettering(l) = &mut d.object_mut(id).unwrap().kind {
+            (l.height_mm, l.letter_spacing_mm) = (height, spacing);
+            emb_letter::relayout(l, f.source());
+        }
+        assert!(emb_model::project::out_of_range(&d, None).is_some());
+        let w = emb_formats::inkstitch::write::write_inkstitch(
+            &d,
+            &emb_stitch::object::underlay_layers,
+            &emb_stitch::object::sewn_parts,
+        );
+        assert!(w.svg.len() < 50_000_000);
+    }
+}
+/// The review of P27: the columns of very wide letters get needle points on
+/// their way (auto split), so no stitch on the top is long. (The zigzag
+/// underlay has longer stitches, as in each column: the top covers it.)
+#[test]
+fn the_top_stitches_of_wide_letters_are_split() {
+    for name in ["Block Sans", "Slab Heavy", "tt:Lato", "Pacifico"] {
+        for (height, width) in [
+            (20.0, 180.0),
+            (30.0, 180.0),
+            (50.0, 180.0),
+            (50.0, 100.0),
+            (30.0, 400.0),
+        ] {
+            let d = one("HOMER", name, height, |l, _| {
+                l.width_percent = width;
+                l.satin.underlay = emb_model::Underlay::None;
+            });
+            let p = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default());
+            let stitch = |r: &emb_model::StitchRecord| r.kind == StitchKind::Stitch;
+            // Two parts of a stitch are not of the same length. The first
+            // stitch across a column, under it, can be long.
+            let long = (p.stitches.records.windows(2))
+                .filter(|w| stitch(&w[0]) && stitch(&w[1]))
+                .filter(|w| w[0].pos.distance(w[1].pos) > 1.26 * emb_model::object::SATIN_SPLIT_MM)
+                .count();
+            assert!(long * 400 < p.stitches.records.len(), "{name} {height} {width}: {long}");
+        }
+    }
+}
+
+/// The stitches in each letter "I" are red and in all others blue. Gives the
+/// number of color blocks.
+fn check_colors(d: &Design, what: &str) -> usize {
+    let plan = emb_stitch::build_plan(d, &Default::default(), &mut Default::default());
+    let mut letters = Vec::new();
+    for o in d.objects() {
+        if let ObjectKind::Lettering(l) = &o.kind {
+            for x in &l.letters {
+                let b = (x.parts.iter().filter_map(|p| p.control_bbox())).reduce(|a, b| a.union(b));
+                letters.push((x.text == "I", b.unwrap().expand(-0.4)));
+            }
+        }
+    }
+    assert!(letters.len() > 1, "{what}");
+    // The stitches are from the center of the hoop.
+    let back = d.output_transform().inverse().unwrap();
+    let (mut block, mut seen) = (0, 0);
+    for r in &plan.stitches.records {
+        block += usize::from(r.kind == StitchKind::ColorChange);
+        if r.kind != StitchKind::Stitch {
+            continue;
+        }
+        if let Some((red, _)) = letters.iter().find(|x| x.1.contains(back.apply(r.pos))) {
+            let name = &plan.stitches.threads[block].name;
+            assert_eq!(name, if *red { "Red" } else { "Blue" }, "{what}: at {:?}", r.pos);
+            seen += 1;
+        }
+    }
+    assert!(seen > 100, "{what}: {seen}");
+    plan.stitches.color_count()
+}
+
+/// The review of P27: letters in more threads in the other parts of the
+/// program.
+#[test]
+fn letters_in_more_threads_go_through_the_program() {
+    let lettering = |d: &Design| match &d.objects()[0].kind {
+        ObjectKind::Lettering(l) => (**l).clone(),
+        _ => panic!(),
+    };
+    let change = |d: &mut Design, f: &dyn Fn(&mut Lettering)| {
+        let id = d.objects()[0].id;
+        let src = font("Block Sans");
+        if let ObjectKind::Lettering(l) = &mut d.object_mut(id).unwrap().kind {
+            f(l);
+            emb_letter::relayout(l, src.source());
+        }
+    };
+    let base = one("HIHIH", "Block Sans", 20.0, |l, [_, red]| {
+        l.edit_mut(1).thread = Some(red);
+        l.edit_mut(3).thread = Some(red);
+    });
+    assert_eq!(check_colors(&base, "plan"), 2);
+    // Thread use, quotes and needles count from the stitches.
+    let plan = emb_stitch::build_plan(&base, &Default::default(), &mut Default::default());
+    let s = &plan.stitches;
+    let used = emb_model::thread_use::thread_use(s, 1.0);
+    assert_eq!(used.colors.len(), 2);
+    assert!(used.colors[0].top_mm > used.colors[1].top_mm);
+    assert_eq!(emb_model::quote::Piece::of(s).colors, 2);
+    let blocks = emb_model::needles::block_threads(s);
+    let needles = emb_model::needles::assign(&blocks, 6, &Default::default(), &[]);
+    assert_eq!(needles.blocks.len(), 2);
+    assert_ne!(needles.blocks[0], needles.blocks[1]);
+    // Another colorway: the red letters get its look.
+    let mut d = base.clone();
+    assert!(d.cycle_used_colors());
+    let colors = |d: &Design| {
+        let p = emb_stitch::build_plan(d, &Default::default(), &mut Default::default());
+        p.stitches.threads.iter().map(|t| t.color).collect::<Vec<_>>()
+    };
+    let (mut a, b) = (colors(&base), colors(&d));
+    a.reverse();
+    assert_eq!(a, b);
+    // A thread that only letters use stays in the list of the design.
+    let mut d = base.clone();
+    d.add_thread("Unused", Rgb(1, 2, 3));
+    assert_eq!(d.remove_unused_threads(), 1);
+    assert_eq!(check_colors(&d, "unused threads"), 2);
+    // Paste in a design with other threads.
+    let mut d = Design::new("other");
+    for (name, color) in [
+        ("Gold", Rgb(230, 170, 30)),
+        ("Red", Rgb(200, 20, 40)),
+        ("Blue", Rgb(20, 60, 140)),
+    ] {
+        d.add_thread(name, color);
+    }
+    let copy: Vec<_> = base.objects().iter().map(|o| (**o).clone()).collect();
+    d.paste_objects(&copy, &base.threads);
+    assert_eq!(check_colors(&d, "paste"), 2);
+    assert!(emb_model::project::from_str(&emb_model::project::to_string(&d)).is_ok());
+    // Near threads merge.
+    let quick = emb_model::quicker::QuickerToSew {
+        merge_threads: Some(500.0),
+        small_details_mm: None,
+        fewer_color_changes: true,
+        gap_mm: None,
+    };
+    let mut d = base.clone();
+    emb_model::quicker::apply(&mut d, &quick, &|_| 1);
+    assert_eq!(colors(&d).len(), 1);
+    // Repeats.
+    let mut d = base.clone();
+    d.repeat = Some(emb_model::RepeatSpec::side_by_side(&d, 5.0));
+    d.make_repeats();
+    assert!(d.objects().len() > 1);
+    check_colors(&d, "repeats");
+    d.optimize_color_changes();
+    check_colors(&d, "repeats, fewer color changes");
+    // Puff, Knockout, an open stitch type, turned and mirrored.
+    let mut d = base.clone();
+    change(&mut d, &|l| l.satin.puff = true);
+    check_colors(&d, "puff");
+    change(&mut d, &|l| {
+        l.satin = emb_model::SatinParams::with_pattern(emb_model::ColumnPattern::Zigzag)
+    });
+    assert_eq!(check_colors(&d, "zigzag"), 2);
+    let mut doc = emb_model::Document::new(base.clone());
+    doc.edit("front", |d| {
+        let b = d.objects()[0].control_bbox().unwrap();
+        let t = d.objects()[0].thread;
+        change(d, &|l| {
+            l.knockout = Some(emb_model::Knockout {
+                overlap_mm: 0.3,
+                area: Vec::new(),
+            })
+        });
+        let front = emb_geom::BBox::new(
+            Point::new(b.min.x, b.center().y - 2.0),
+            Point::new(b.max.x, b.center().y + 2.0),
+        );
+        d.add_object(
+            t,
+            ObjectKind::Vector {
+                path: emb_geom::Path::rect(front),
+                style: emb_model::VectorStyle::filled(Rgb(0, 0, 0)),
+            },
+        );
+    });
+    check_colors(doc.design(), "knockout");
+    let mut d = base.clone();
+    let ids: Vec<_> = d.objects().iter().map(|o| o.id).collect();
+    d.transform_objects(&ids, &emb_geom::Transform::scale(-1.0, 1.0));
+    assert_eq!(check_colors(&d, "mirror"), 2);
+    // The text changes: the threads stay with their letters.
+    let mut d = base.clone();
+    change(&mut d, &|l| {
+        l.retarget_edits("HHIHIH");
+        l.text = "HHIHIH".into();
+    });
+    assert_eq!(check_colors(&d, "a new letter in front"), 2);
+    change(&mut d, &|l| {
+        l.retarget_edits("HHIH");
+        l.text = "HHIH".into();
+    });
+    let l = lettering(&d);
+    assert_eq!(l.edits.iter().filter(|e| e.thread.is_some()).count(), 1);
+    check_colors(&d, "two letters less");
+    // More hoopings: each part has the thread of its letters.
+    let mut d = one("HIHIHIHIHIHI", "Block Sans", 40.0, |l, [_, red]| {
+        (1..12).step_by(2).for_each(|i| l.edit_mut(i).thread = Some(red));
+        l.justify = Justify::Center;
+    });
+    let hoops = emb_model::HoopCatalog::builtin();
+    let hoop = hoops
+        .hoops
+        .iter()
+        .find(|h| h.positions.is_empty() && h.width_mm > 180.0 && h.width_mm < 260.0);
+    let hoop = hoop.unwrap().clone();
+    d.hooping = emb_model::HoopingLayout::auto(&d, &hoop, 10.0, 5.0);
+    let outs = d.hoopings(&hoop);
+    assert!(outs.len() > 1);
+    for o in &outs {
+        check_colors(&o.design, "hooping");
+    }
+}
+
+/// The review of P27: a new layout after a turn or a mirror gives the letters
+/// at the same places. (After a scale, limits in mm make small differences:
+/// the width of a made bold and of a flourish, the smallest radius of a line
+/// inside an arc, the size at which a font takes other columns.)
+#[test]
+fn a_new_layout_after_a_turn_changes_nothing() {
+    let mut r = Rng(31);
+    let ids: Vec<_> = (0..4).map(emb_model::ThreadId).collect();
+    for case in 0..if cfg!(debug_assertions) { 15 } else { 150 } {
+        let (l, f) = random_lettering(&mut r, false, &ids);
+        for t in [
+            emb_geom::Transform::rotate_deg(r.range(-170.0, 170.0)),
+            emb_geom::Transform::scale(-1.0, 1.0),
+        ] {
+            let mut k = ObjectKind::Lettering(Box::new(l.clone()));
+            k.transform(&t);
+            let ObjectKind::Lettering(a) = k else { panic!() };
+            let mut b = (*a).clone();
+            emb_letter::relayout(&mut b, f.source());
+            assert_eq!(a.letters.len(), b.letters.len());
+            for (x, y) in a.parts().zip(b.parts()) {
+                let (p, q) = (x.control_bbox(), y.control_bbox());
+                if let (Some(p), Some(q)) = (p, q) {
+                    assert!(
+                        p.min.distance(q.min) < 0.01 && p.max.distance(q.max) < 0.01,
+                        "case {case}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Badges, a tight fit and upright letters after the review (ADR 0298).
+#[test]
+#[ignore = "writes pictures; run it by hand"]
+fn write_spacing_pictures() {
+    let dir = std::path::PathBuf::from(std::env::var("EMB_P27_PICTURES").expect("EMB_P27_PICTURES=<folder>"));
+    std::fs::create_dir_all(&dir).expect("the folder is made");
+    let badge = |rx_mm: f64, ry_mm: f64| Baseline::Badge {
+        rx_mm,
+        ry_mm,
+        middle_percent: 100.0,
+    };
+    let mut s = Scene::new();
+    s.add(
+        "SINCE NINETEEN HUNDRED\n1987\nSINCE NINETEEN HUNDRED",
+        "Block Sans",
+        10.0,
+        |l| l.baseline = badge(40.0, 30.0),
+    );
+    s.add("FIRE DEPT\n1897\nMILLTOWN", "Block Sans", 10.0, |l| {
+        l.baseline = badge(40.0, 30.0)
+    });
+    s.add("Gypsy\n1\nBADGE", "Block Sans", 10.0, |l| {
+        l.baseline = badge(18.0, 45.0)
+    });
+    s.write(&dir.join("badges.png"), 7.0);
+    let mut s = Scene::new();
+    for length_mm in [70.0, 90.0] {
+        s.add("Maximiliane Hill", "Slab Heavy", 10.0, |l| {
+            l.fit = Some(Fit {
+                length_mm,
+                way: FitWay::Spacing,
+                only_longer: false,
+            });
+        });
+    }
+    for text in ["Up", "Gypsy up"] {
+        s.add(text, "Block Sans", 12.0, |l| {
+            l.upright = true;
+            l.justify = Justify::Center;
+            l.baseline = Baseline::Oval {
+                rx_mm: 30.0,
+                ry_mm: 45.0,
+                clockwise: true,
+                tilt_deg: 0.0,
+            };
+        });
+    }
+    s.write(&dir.join("fit-upright.png"), 7.0);
 }

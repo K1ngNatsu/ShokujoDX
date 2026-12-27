@@ -138,14 +138,18 @@ pub fn outline_shapes(design: &Design) -> Vec<(Path, emb_model::VectorStyle, Str
     let t = design.output_transform();
     let mut shapes: Vec<(Path, emb_model::VectorStyle, String)> = Vec::new();
     for (i, o) in design.objects().iter().enumerate() {
-        let color = design.thread(o.thread).map_or(Rgb(0, 0, 0), |th| th.color);
-        let vector = match &o.kind {
-            ObjectKind::Vector { .. } => Some(o.kind.clone()),
-            k => emb_model::vector::to_vector(k, color),
+        let color_of = |t| design.thread(t).map_or(Rgb(0, 0, 0), |th| th.color);
+        let vectors = match &o.kind {
+            ObjectKind::Vector { .. } => vec![o.kind.clone()],
+            _ => emb_model::vector::object_vectors(o, &color_of),
         };
-        if let Some(ObjectKind::Vector { path, style }) = vector {
-            let id = o.name.clone().unwrap_or_else(|| format!("object-{}", i + 1));
-            shapes.push((path.transformed(&t), style, id));
+        let id = o.name.clone().unwrap_or_else(|| format!("object-{}", i + 1));
+        for (k, vector) in vectors.into_iter().enumerate() {
+            if let ObjectKind::Vector { path, style } = vector {
+                // An id is there one time.
+                let id = if k == 0 { id.clone() } else { format!("{id}-{}", k + 1) };
+                shapes.push((path.transformed(&t), style, id));
+            }
         }
     }
     shapes

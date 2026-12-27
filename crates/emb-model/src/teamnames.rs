@@ -89,7 +89,7 @@ impl TeamNames {
         let before = self.rows.len();
         // A spreadsheet on Windows puts a byte order mark first.
         let text = text.trim_start_matches('\u{feff}');
-        for line in text.lines().skip(usize::from(header)) {
+        for line in rows_of(text).into_iter().skip(usize::from(header)) {
             if line.trim().is_empty() {
                 continue;
             }
@@ -109,6 +109,41 @@ impl TeamNames {
     }
 }
 
+/// The rows of a list: its lines. A line break in quotes is a part of its
+/// value (the text of a badge has lines, ADR 0293). As in a spreadsheet, a
+/// quote opens a value only at its start, so an inch sign in a name does not
+/// take the next lines.
+fn rows_of(text: &str) -> Vec<&str> {
+    let mut rows = Vec::new();
+    let mut start = 0;
+    let mut quoted = false;
+    // At the start of a value, with spaces before it.
+    let mut fresh = true;
+    let mut chars = text.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        match c {
+            '"' if quoted && chars.peek().is_some_and(|x| x.1 == '"') => {
+                chars.next();
+            }
+            '"' if quoted => quoted = false,
+            // Without a second quote, it is a sign of the text.
+            '"' if fresh => quoted = text[i + 1..].contains('"'),
+            '\n' if !quoted => {
+                rows.push(text[start..i].trim_end_matches('\r'));
+                start = i + 1;
+                fresh = true;
+                continue;
+            }
+            _ => {}
+        }
+        fresh = !quoted && (matches!(c, '\t' | ',' | ';') || (fresh && c == ' '));
+    }
+    if start < text.len() {
+        rows.push(&text[start..]);
+    }
+    rows
+}
+
 /// The values of one line of a CSV or tab-separated list.
 pub fn split_line(line: &str) -> Vec<String> {
     let sep = ['\t', ',', ';'].into_iter().find(|c| line.contains(*c));
@@ -122,8 +157,12 @@ pub fn split_line(line: &str) -> Vec<String> {
                 cur.push('"');
                 chars.next();
             }
-            '"' => quoted = !quoted,
+            '"' if quoted => quoted = false,
+            // As in `rows_of`: a quote in a value is a sign of the text.
+            '"' if cur.trim().is_empty() => quoted = true,
             c if Some(c) == sep && !quoted => out.push(std::mem::take(&mut cur).trim().to_string()),
+            // The line breaks of the text of lettering.
+            '\r' if chars.peek() == Some(&'\n') => {}
             c => cur.push(c),
         }
     }
@@ -174,5 +213,43 @@ mod tests {
         };
         t.import_text("\u{feff}Anna\nLee", false);
         assert_eq!(t.rows[0].values[0], "Anna");
+    }
+
+    /// The review of P27: a badge is one text with line breaks.
+    #[test]
+    fn a_quoted_value_can_have_line_breaks() {
+        let mut t = TeamNames {
+            columns: vec![TeamColumn {
+                object: ObjectId(1),
+                title: "Badge".into(),
+                max_width_mm: None,
+                shown_height_mm: None,
+            }],
+            rows: vec![],
+        };
+        t.columns.push(t.columns[0].clone());
+        let text = "Badge,No\r\n\"NORTH\r\nStar \"\"A\"\", B\r\n1987\",7\r\n\r\nPlain,8\n5\" patch,9\nLast,\"1\n2\"";
+        assert_eq!(t.import_text(text, true), 4);
+        let v: Vec<&str> = t
+            .rows
+            .iter()
+            .flat_map(|r| r.values.iter().map(String::as_str))
+            .collect();
+        assert_eq!(
+            v,
+            [
+                "NORTH\nStar \"A\", B\n1987",
+                "7",
+                "Plain",
+                "8",
+                "5\" patch",
+                "9",
+                "Last",
+                "1\n2"
+            ]
+        );
+        // A quote with no end does not take the rest of the list.
+        t.rows.clear();
+        assert_eq!(t.import_text("\"Ann,1\nBob,2", false), 2);
     }
 }

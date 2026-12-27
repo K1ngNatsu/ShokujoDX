@@ -146,6 +146,7 @@ impl AppState {
         let Some(mut t) = self.kerning_window.table.clone() else {
             return;
         };
+        let before = t.clone();
         let pairs = t.take_from(&l);
         if pairs.is_empty() {
             self.kerning_window.message = Some(
@@ -154,18 +155,10 @@ impl AppState {
             );
             return;
         }
-        let chars: Vec<char> = l.text.chars().collect();
-        self.use_kerning(t, false, |x, n| {
-            if x != id {
-                return;
+        self.use_kerning(t.clone(), false, |x, n| {
+            if x == id {
+                t.keep_letters(&before, n);
             }
-            for e in &mut n.edits {
-                // The first letter of a line has no pair.
-                if e.index > 0 && chars.get(e.index - 1).is_some_and(|c| *c != '\n') {
-                    e.kern_mm = 0.0;
-                }
-            }
-            n.prune_edits();
         });
         let list: Vec<String> = pairs.iter().map(|(a, b)| format!("{a}{b}")).collect();
         self.kerning_window.message = Some(fill("In the table now: {}", &[&list.join(", ")]));
@@ -441,5 +434,44 @@ mod tests {
         h.frame(Vec::new());
         h.frame(Vec::new());
         assert!(h.st.kerning_window.open);
+    }
+
+    /// The review of P27: Take from Lettering does not move the letters of the
+    /// text, with a second same pair, and with its kerning off.
+    #[test]
+    fn take_from_lettering_moves_no_letter() {
+        let dir = std::env::temp_dir().join(format!("emb-kerning-take-{}", std::process::id()));
+        for kerning in [true, false] {
+            let _ = std::fs::remove_dir_all(&dir);
+            let mut h = Harness::empty();
+            h.st.fonts.kerning_dir = Some(dir.clone());
+            let block = FontRef::embroidery("Block Sans", "");
+            let mut l = Lettering::new("AWAW", block.clone(), 20.0, emb_geom::Point::ZERO);
+            l.kerning = kerning;
+            l.edit_mut(3).kern_mm = -5.0;
+            let font = h.st.fonts.get(&block).unwrap();
+            emb_letter::relayout(&mut l, font.source());
+            let id = h.st.doc.edit("add", |d| {
+                let t = d.add_thread("Blue", emb_model::Rgb(20, 60, 140));
+                d.add_object(t, ObjectKind::Lettering(Box::new(l)))
+            });
+            let left = |h: &Harness| -> Vec<f64> {
+                let ObjectKind::Lettering(l) = &h.st.doc.design().object(id).unwrap().kind else {
+                    panic!()
+                };
+                l.letters
+                    .iter()
+                    .map(|x| x.parts[0].control_bbox().unwrap().min.x)
+                    .collect()
+            };
+            let before = left(&h);
+            h.st.selection.set(id);
+            h.st.kerning_from_lettering();
+            assert_eq!(h.st.kerning_window.table.as_ref().unwrap().get('A', 'W'), -25.0);
+            for (a, b) in before.iter().zip(left(&h)) {
+                assert!((a - b).abs() < 0.01, "{kerning}: {before:?} {:?}", left(&h));
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

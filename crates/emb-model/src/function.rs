@@ -152,7 +152,27 @@ pub fn share_functions(
     thread: ThreadId,
     kinds: &[&ObjectKind],
 ) -> Vec<(ThreadId, Vec<StitchFunction>)> {
-    let mut parts: Vec<(ThreadId, Vec<StitchFunction>)> = vec![(thread, Vec::new()); kinds.len()];
+    // Letters in threads of their own: the change ends with its letters, so
+    // each piece of the lettering keeps the thread.
+    let colored = |k: &&ObjectKind| matches!(k, ObjectKind::Lettering(l) if l.named_threads().any(|t| t != thread));
+    if kinds.iter().any(colored) {
+        let mut parts = share_functions_of(list, &vec![thread; kinds.len()], kinds);
+        parts.iter_mut().for_each(|p| p.0 = thread);
+        return parts;
+    }
+    share_functions_of(list, &vec![thread; kinds.len()], kinds)
+}
+
+/// As [`share_functions`], for parts that have the threads `own` before the
+/// functions (the letters of a lettering, ADR 0297): a color change goes on
+/// up to the next part with another thread.
+pub fn share_functions_of(
+    list: &[StitchFunction],
+    own: &[ThreadId],
+    kinds: &[&ObjectKind],
+) -> Vec<(ThreadId, Vec<StitchFunction>)> {
+    let mut parts: Vec<(ThreadId, Vec<StitchFunction>)> = own.iter().map(|t| (*t, Vec::new())).collect();
+    parts.truncate(kinds.len());
     if list.is_empty() || kinds.is_empty() {
         return parts;
     }
@@ -168,14 +188,19 @@ pub fn share_functions(
         }
         parts[best].1.push(f.clone());
     }
-    let mut now = thread;
+    let mut now: Option<(ThreadId, ThreadId)> = None;
     for (t, fs) in &mut parts {
-        *t = now;
+        let before = *t;
+        if let Some((of, changed)) = now
+            && of == before
+        {
+            *t = changed;
+        }
         let last = fs
             .iter()
             .filter(|f| f.thread().is_some())
             .max_by(|a, b| a.place.along.total_cmp(&b.place.along));
-        now = last.and_then(StitchFunction::thread).unwrap_or(now);
+        now = Some((before, last.and_then(StitchFunction::thread).unwrap_or(*t)));
     }
     parts
 }
@@ -197,6 +222,74 @@ impl DesignObject {
             }
         }
         all
+    }
+
+    /// The threads that the object sews with, one after the other, with no
+    /// thread two times in a row: the color blocks of a lettering (ADR 0297)
+    /// and the color changes inside the object (ADR 0280), by their place.
+    /// An object that sews nothing has its own thread.
+    pub fn sew_threads(&self) -> Vec<ThreadId> {
+        let blocks = match &self.kind {
+            ObjectKind::Lettering(l) => l.color_blocks(self.thread),
+            _ => None,
+        };
+        let mut changes: Vec<&StitchFunction> = (self.stitch_functions.iter().take(StitchFunction::MAX))
+            .filter(|f| f.thread().is_some())
+            .collect();
+        // Stable: of the changes at one place, the last one counts.
+        changes.sort_by(|a, b| a.place.along.total_cmp(&b.place.along));
+        // The block of a change: the one with the letter part nearest to it.
+        let block_of = |f: &StitchFunction| -> usize {
+            let mut best = (0, f64::INFINITY);
+            for (k, (_, letters)) in blocks.iter().flatten().enumerate() {
+                for part in letters.iter().flat_map(|x| &x.parts) {
+                    let d = distance_to(part, f.place.at);
+                    if d < best.1 - 1e-6 {
+                        best = (k, d);
+                    }
+                }
+            }
+            best.0
+        };
+        let own: Vec<ThreadId> = match &blocks {
+            Some(b) => b.iter().map(|b| b.0).collect(),
+            None => vec![self.thread],
+        };
+        let mut of_block: Vec<Vec<ThreadId>> = own.iter().map(|t| vec![*t]).collect();
+        for (i, f) in changes.iter().enumerate() {
+            let Some(t) = f.thread() else { continue };
+            // Of the changes at one needle point, only the last one is there.
+            let same = |g: &&StitchFunction| g.place.at == f.place.at && g.place.along == f.place.along;
+            if changes.get(i + 1).is_some_and(same) {
+                continue;
+            }
+            // No stitch sews before a change at the start of the object, and
+            // none after one at its end.
+            let along = f.place.along;
+            if along >= 1.0 {
+                continue;
+            }
+            let k = if blocks.is_some() { block_of(f) } else { 0 };
+            if along <= 0.0 && of_block[k].len() == 1 {
+                of_block[k].clear();
+            }
+            of_block[k].push(t);
+        }
+        let mut all: Vec<ThreadId> = of_block.into_iter().flatten().collect();
+        all.dedup();
+        all
+    }
+
+    /// The thread of the first stitches of the object
+    /// ([`Self::sew_threads`]).
+    pub fn first_thread(&self) -> ThreadId {
+        self.sew_threads().first().copied().unwrap_or(self.thread)
+    }
+
+    /// The thread of the last stitches of the object: the needle goes on
+    /// with it ([`Self::sew_threads`]).
+    pub fn last_thread(&self) -> ThreadId {
+        self.sew_threads().last().copied().unwrap_or(self.thread)
     }
 
     /// Each place of the object that names a thread.
@@ -281,6 +374,25 @@ mod tests {
             StitchFunction::new(place(20.0, 0.7), FunctionKind::Trim),
         ];
         (d, id, [red, blue])
+    }
+
+    /// The threads one after the other, with the changes in their place.
+    #[test]
+    fn an_object_knows_the_order_of_its_threads() {
+        let (mut d, id, [red, blue]) = design();
+        assert_eq!(d.object(id).unwrap().sew_threads(), [red, blue]);
+        let o = d.object_mut(id).unwrap();
+        o.stitch_functions.push(StitchFunction::new(
+            place(25.0, 0.9),
+            FunctionKind::Color { thread: red },
+        ));
+        assert_eq!(o.sew_threads(), [red, blue, red]);
+        // At its start and at its end.
+        o.stitch_functions = vec![
+            StitchFunction::new(place(30.0, 1.0), FunctionKind::Color { thread: red }),
+            StitchFunction::new(place(0.0, 0.0), FunctionKind::Color { thread: blue }),
+        ];
+        assert_eq!(o.sew_threads(), [blue]);
     }
 
     #[test]

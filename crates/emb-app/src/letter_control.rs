@@ -252,7 +252,11 @@ pub fn flourish_ui(ui: &mut egui::Ui, n: &mut Lettering) -> bool {
                 ..n.flourish.unwrap_or_default()
             });
         }
-        if let Some(f) = &mut n.flourish {
+    });
+    // A row of its own: two lists do not fit side by side in a narrow panel.
+    if let Some(f) = &mut n.flourish {
+        ui.horizontal(|ui| {
+            crate::kit::field(ui, tr("Place"));
             egui::ComboBox::from_id_salt("flourish_place")
                 .selected_text(place_name(f.place))
                 .show_ui(ui, |ui| {
@@ -260,8 +264,8 @@ pub fn flourish_ui(ui: &mut egui::Ui, n: &mut Lettering) -> bool {
                         ui.selectable_value(&mut f.place, p, place_name(p));
                     }
                 });
-        }
-    });
+        });
+    }
     let mut drag = false;
     if let Some(f) = &mut n.flourish {
         ui.horizontal(|ui| {
@@ -916,5 +920,100 @@ mod tests {
         l.text = "ab c\nxde".into();
         emb_letter::relayout(&mut l, &f);
         assert_eq!(of(&l), [0, 0, 0, 0, 2, 2]);
+    }
+
+    /// The review of P27: a field that does nothing is not there. Stacked text
+    /// has no lines to justify or to sew from the right, and more texts keep
+    /// their own baseline and their own cut.
+    #[test]
+    fn fields_that_do_nothing_are_not_there() {
+        let mut h = Harness::empty();
+        for y in [0.0, 40.0] {
+            h.st.add_lettering(LetteringDialog::new(
+                Point::new(0.0, y),
+                "AB\nC",
+                FontRef::embroidery("Block Sans", ""),
+                14.0,
+            ));
+        }
+        let (a, b) = (h.id(0), h.id(1));
+        let texts = |h: &mut Harness| -> Vec<String> {
+            // The panel alone, in two frames.
+            let ctx = egui::Context::default();
+            ctx.enable_accesskit();
+            let mut list = Vec::new();
+            for _ in 0..2 {
+                let id = h.st.selection.ids()[0];
+                let l = lettering(h, id);
+                let mut out = ctx.run_ui(Default::default(), |ui| {
+                    crate::lettering::properties(ui, &mut h.st, id, &l)
+                });
+                out.textures_delta.clear();
+                list = crate::test_util::reader_nodes(&out).into_iter().map(|n| n.0).collect();
+            }
+            list
+        };
+        let has = |list: &[String], t: &str| list.iter().any(|x| x.contains(t));
+        h.st.selection.set(a);
+        let one = texts(&mut h);
+        for t in ["Baseline", "Sew round objects in front", "Justified"] {
+            assert!(has(&one, t), "{t}: {one:?}");
+        }
+        h.st.selection.set_all(vec![a, b]);
+        let two = texts(&mut h);
+        assert!(has(&two, "Kerning"), "{two:?}");
+        for t in ["Baseline", "Sew round objects in front"] {
+            assert!(!has(&two, t), "{t}: {two:?}");
+        }
+        h.st.doc.edit("stacked", |d| {
+            if let Some(ObjectKind::Lettering(l)) = d.object_mut(a).map(|o| &mut o.kind) {
+                l.direction = emb_model::TextDirection::ALL[1];
+            }
+        });
+        h.st.selection.set(a);
+        assert!(!has(&texts(&mut h), "Justified"));
+    }
+
+    /// The review of P27: Break Apart gives the parts that sew, in their order
+    /// and with their threads, and Convert to Vector one vector for each thread.
+    #[test]
+    fn the_threads_of_the_letters_go_with_break_apart_and_vectors() {
+        let mut h = Harness::empty();
+        h.st.add_lettering(LetteringDialog::new(
+            Point::ZERO,
+            "Hamburg",
+            FontRef::embroidery("Block Sans", ""),
+            15.0,
+        ));
+        let id = h.id(0);
+        let red = h.st.doc.edit("red", |d| {
+            let red = d.add_thread("Red", emb_model::Rgb(200, 20, 40));
+            if let Some(ObjectKind::Lettering(l)) = d.object_mut(id).map(|o| &mut o.kind) {
+                l.edit_mut(1).thread = Some(red);
+                l.satin = emb_model::SatinParams::with_pattern(emb_model::ColumnPattern::Zigzag);
+                l.apply_params();
+            }
+            red
+        });
+        let own = h.st.doc.design().object(id).unwrap().thread;
+        h.st.selection.set(id);
+        h.st.break_apart();
+        let d = h.st.doc.design();
+        assert!(!d.objects().iter().any(|o| matches!(o.kind, ObjectKind::Running { .. })));
+        let mut threads: Vec<_> = d.objects().iter().map(|o| o.thread).collect();
+        threads.dedup();
+        assert_eq!(threads, [own, red]);
+        h.st.undo();
+        h.st.selection.set(id);
+        h.st.convert_to_vectors();
+        let fills: Vec<_> = (h.st.doc.design().objects().iter())
+            .map(|o| match &o.kind {
+                ObjectKind::Vector { style, .. } => style.fill,
+                _ => None,
+            })
+            .collect();
+        assert_eq!(fills.len(), 2);
+        assert_eq!(fills[1], Some(emb_model::Rgb(200, 20, 40)));
+        assert_ne!(fills[0], fills[1]);
     }
 }

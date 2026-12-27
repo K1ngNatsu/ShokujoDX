@@ -576,7 +576,13 @@ impl Router<'_> {
         let mut between = between.into_iter().peekable();
         // The thread of the last color change of the object.
         let mut color: Option<ThreadId> = None;
+        // The thread of the run before, if it names one: letters in threads of
+        // their own (ADR 0297). A color change ends where they change.
+        let mut block: Option<Option<ThreadId>> = None;
         for (i, r) in runs.into_iter().enumerate() {
+            if block.replace(r.run.thread).is_some_and(|b| b != r.run.thread) {
+                color = None;
+            }
             while let Some((_, index)) = between.next_if(|(at, _)| *at == i) {
                 color = obj.stitch_functions[index].thread().or(color);
                 out.push(Step::Act { object: obj.id, index });
@@ -633,7 +639,9 @@ fn place_functions(
             between.push((i, index));
         } else if k + 1 == runs[i].points.len() {
             // No stitch of the object sews after a color change at its end.
-            if i + 1 < runs.len() || f.thread().is_none() {
+            // Nor before the next letters, which have their own thread.
+            let goes_on = runs.get(i + 1).is_some_and(|r| r.run.thread == runs[i].run.thread);
+            if goes_on || f.thread().is_none() {
                 between.push((i + 1, index));
             }
         } else {

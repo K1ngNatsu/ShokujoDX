@@ -24,6 +24,7 @@ pub mod correction;
 pub mod embfont;
 pub mod flourish;
 pub mod font;
+mod gaps;
 pub mod glyph;
 pub mod grid;
 pub mod inkstitch;

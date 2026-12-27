@@ -18,6 +18,9 @@ const MIN_WIDTH_MM: f64 = 0.7;
 /// The limits of the size, in percent.
 pub const SIZE_PERCENT: (f64, f64) = (25.0, 400.0);
 
+/// The highest letters and the longest line with a flourish, in mm.
+const MOST_MM: f64 = 10_000.0;
+
 /// A column of a flourish: its middle line, and its width at each point.
 type Stroke = Vec<(Point, f64)>;
 
@@ -140,7 +143,8 @@ pub fn columns(
     depth: f64,
     f: &Flourish,
 ) -> (Vec<SatinGeometry>, Vec<SatinGeometry>) {
-    let ok = x1 > x0 && cap > 0.0 && cap.is_finite() && (x1 - x0).is_finite();
+    // The size comes from a file: nothing larger than the largest hoop needs.
+    let ok = x1 > x0 && cap > 0.0 && cap <= MOST_MM && x1 - x0 <= MOST_MM;
     if !ok || !f.size_percent.is_finite() {
         return Default::default();
     }

@@ -617,7 +617,7 @@ impl AppState {
                 self.resequence(tr("Sequence by Click Order"), |d| d.sequence_in_order(&ids));
             }
             Cmd::OptimizeColors => {
-                self.resequence(tr("Optimize color changes"), emb_model::Design::optimize_color_changes)
+                self.fewer_colors(tr("Optimize color changes"), emb_model::Design::optimize_color_changes)
             }
             Cmd::OptimizeOrder => self.optimize_sew_order(),
             Cmd::CapOrder => self.cap_sew_order(),
@@ -626,7 +626,7 @@ impl AppState {
                 self.message = crate::i18n::fill("Puff changed on {} objects.", &[&n]);
             }
             Cmd::FindCommand => self.open_palette(),
-            Cmd::GroupByColor => self.resequence(tr("Group by Color"), emb_model::Design::group_by_color),
+            Cmd::GroupByColor => self.fewer_colors(tr("Group by Color"), emb_model::Design::group_by_color),
             Cmd::ZoomExtents => {
                 self.push_view();
                 self.fit_requested = true;

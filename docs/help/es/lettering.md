@@ -238,7 +238,8 @@ Abra **Espaciado y forma** en Propiedades del objeto:
 ejemplo A y V. Un cambio vale para todos los rótulos en esa fuente. Está en
 un archivo suyo: la fuente no cambia. **Tomar del rótulo** hace pares con
 las letras que movió con la herramienta Remodelar, y **Copiar de fuente**
-toma la tabla de otra fuente.
+toma la tabla de otra fuente. Las letras de ese texto se quedan donde
+están.
 
 **Alinear > Justificado** hace todas las líneas tan largas como la más
 larga.
@@ -307,8 +308,15 @@ color. Las letras que se superponen, como en las fuentes de escritura,
 conservan su orden, así que necesitan más cambios.
 
 Una letra de un alfabeto que usted hace con objetos de dos hilos o más
-conserva sus colores: **Color 2 de la fuente**, etc., eligen sus hilos. Los
-programas de una versión anterior no pueden abrir un diseño con esas letras.
+conserva sus colores: **Color 2 de la fuente**, etc., eligen sus hilos.
+
+Los programas de una versión anterior no pueden abrir un diseño con esas
+letras, ni con texto en un óvalo o una insignia, ajustado a una longitud, con
+una floritura, con inclinación o ancho propios, o con letras que se bordan de
+derecha a izquierda.
+
+Un cambio de color en una puntada termina en las siguientes letras que tienen
+un hilo propio.
 
 ## Florituras
 

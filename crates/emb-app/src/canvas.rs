@@ -1006,11 +1006,23 @@ fn draw_artwork(painter: &egui::Painter, rect: Rect, st: &AppState) {
             .thread(obj.thread)
             .map(|t| color32(t.color))
             .unwrap_or(Color32::GRAY);
+        // The outlines of letters in threads of their own have these colors.
+        let paths: Vec<(&emb_geom::Path, Color32)> = match &obj.kind {
+            emb_model::ObjectKind::Lettering(l) if l.named_threads().next().is_some() => (l.letters.iter())
+                .flat_map(|x| x.parts.iter().enumerate().map(move |(k, p)| (x, k, p)))
+                .flat_map(|(x, k, p)| {
+                    let thread = l.thread_of(x, k).and_then(|t| design.thread(t));
+                    let c = thread.map_or(color, |t| color32(t.color));
+                    p.paths().map(move |path| (path, c))
+                })
+                .collect(),
+            kind => kind.paths().map(|p| (p, color)).collect(),
+        };
         let selected = st.selection.contains(obj.id);
         let hovered = st.hovered == Some(obj.id);
         let outside = st.outside_margin(obj.id);
         let width = if selected { 2.5 } else { 1.5 };
-        for path in obj.kind.paths() {
+        for (path, color) in paths {
             for (pts, closed) in screen_polylines(path, &t, rect, &st.view) {
                 if selected || hovered {
                     let alpha = if selected { 110 } else { 70 };

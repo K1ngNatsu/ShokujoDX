@@ -45,3 +45,5 @@ slant to the left and lines of the same length were not possible.
 All new settings are left out of the file at their start values. The layout
 with the start values does the same arithmetic as before: 4600 random
 letterings in all bundled fonts have the same letters and the same stitches.
+
+ADR 0298: **Take from Lettering** moves no letter of its text.

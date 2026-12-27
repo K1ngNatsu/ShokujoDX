@@ -965,8 +965,11 @@ impl AppState {
     /// Writes the design as an SVG file of Ink/Stitch at `path`; the things
     /// that the file does not have show in a notice.
     pub fn export_inkstitch_to(&mut self, path: &Path) {
-        let written =
-            emb_formats::inkstitch::write::write_inkstitch(self.doc.design(), &emb_stitch::object::underlay_layers);
+        let written = emb_formats::inkstitch::write::write_inkstitch(
+            self.doc.design(),
+            &emb_stitch::object::underlay_layers,
+            &emb_stitch::object::sewn_parts,
+        );
         match emb_geom::file::write(path, written.svg) {
             Ok(()) => {
                 self.message = crate::i18n::fill("Written for Ink/Stitch: {}", &[&(path.display())]);

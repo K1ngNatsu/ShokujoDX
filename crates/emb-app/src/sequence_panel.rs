@@ -338,7 +338,7 @@ fn improve_menu(ui: &mut egui::Ui, st: &mut AppState, design: &Design, avoidable
         ))
         .clicked()
     {
-        st.resequence(tr("Optimize color changes"), Design::optimize_color_changes);
+        st.fewer_colors(tr("Optimize color changes"), Design::optimize_color_changes);
         ui.close();
     }
     if ui

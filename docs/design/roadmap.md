@@ -207,6 +207,22 @@ at a normal and a small size.
 **Same as before.** The 4,600 texts have the same letters, the same file and
 the same stitches.
 
+**Independent review (2026-12-27, ADR 0298).** Fixed, each with a test:
+
+- Letters lay over each other on a badge, in a fit by spacing and as upright
+  letters: the space comes from the real shapes now.
+- Commands for the order of the colors could add color changes when an
+  object has more threads, and Team Names changed the thread for each name.
+- The Ink/Stitch file and Break Apart had travel runs that do not sew, and
+  not the sew order. Outlines and artwork had one color for all letters.
+- A color change at a stitch took the threads of all later letters.
+- Settings that an older program refuses or drops had file version 1.
+- Very large numbers from a file or an agent gave a layout with no end, or
+  filled the memory; a kept letter with no height stopped the program.
+- Fields that did nothing for stacked text or for several texts are gone;
+  **Take from Lettering** moves no letter; a list for Team Names can have
+  texts of more lines.
+
 **Open.** The sew-out. The limits are in `open-work.md`, section 5.
 
 ## Audit of P25 (2026-12-26)

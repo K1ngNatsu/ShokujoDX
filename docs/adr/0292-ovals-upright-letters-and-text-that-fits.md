@@ -22,8 +22,8 @@ sewable.
   stitches (with no side space of the first and the last letter). The user
   selects what changes first. The limits:
   - the space between the letters gets at most 3.5 % of the height smaller
-    than the space of the font (at 6 %, the "il" of a narrow font touched at
-    6 mm high);
+    than the space of the font, and less if two letters are near to each
+    other (their real shapes, ADR 0298);
   - the width goes from 70 % to 160 % of the width of the lettering;
   - the size stays in the size range of the font.
   A way at its limit gives the rest to the next way. A text that does not

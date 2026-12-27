@@ -193,11 +193,16 @@ the roadmap.
   hides under them (ADR 0295).
 - The length of a fit is for the letters: a flourish is outside of it (ADR
   0292, 0296).
-- The colors of letters: Convert to artwork makes one color, the outlines on
-  the canvas have the thread of the object (the stitches have their own),
-  and an agent (MCP) cannot set the threads of the letters (ADR 0297).
-- A color change function in lettering with threads of its own changes the
-  thread of all that sews after it in the object (ADR 0280).
+- An agent (MCP) cannot set the threads of the letters (ADR 0297).
+- Team Names keeps the thread of a letter only where the name has the same
+  letter as the text of the design at that place, as each change by hand.
+- The Sequence panel lists an object under its own thread, also when its
+  first letters have another one (dots show its other threads).
+- On the sharp end of an oval, the letters of a badge line get one space for
+  all of them (ADR 0298).
+- After a scale, a new layout can move letters by a small distance: the
+  limits of a made bold, of a flourish and of a line near the center of an
+  arc are in mm. A turn and a mirror change nothing.
 
 ### Hoopings (P33, first part)
 

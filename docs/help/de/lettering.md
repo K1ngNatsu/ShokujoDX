@@ -248,7 +248,8 @@ zum Beispiel A und V. Eine Änderung gilt für alle Schriftzüge in dieser
 Schrift. Sie steht in einer eigenen Datei von Ihnen: Die Schrift selbst
 ändert sich nicht. **Vom Schriftzug übernehmen** macht Paare aus den
 Buchstaben, die Sie mit dem Werkzeug Umformen verschoben haben, und **Von
-Schrift kopieren** nimmt die Tabelle einer anderen Schrift.
+Schrift kopieren** nimmt die Tabelle einer anderen Schrift. Die Buchstaben
+dieses Textes bleiben, wo sie sind.
 
 **Ausrichten > Blocksatz** macht alle Zeilen so lang wie die längste.
 
@@ -319,8 +320,15 @@ behalten ihre Reihenfolge und brauchen deshalb mehr Wechsel.
 
 Ein Buchstabe eines Alphabets, den Sie aus Objekten mit zwei oder mehr
 Garnen machen, behält seine Farben: **Farbe 2 der Schrift** und so weiter
-wählen ihre Garne. Programme einer früheren Version können ein Design mit
-solchen Buchstaben nicht öffnen.
+wählen ihre Garne.
+
+Programme einer früheren Version können ein Design mit solchen Buchstaben
+nicht öffnen, und auch keines mit Text auf einem Oval oder Abzeichen, mit
+angepasster Länge, mit einem Zierschwung, mit eigener Neigung oder Breite
+oder mit Buchstaben, die von rechts nach links gestickt werden.
+
+Ein Farbwechsel an einem Stich endet bei den nächsten Buchstaben, die ein
+eigenes Garn haben.
 
 ## Zierschwünge
 

@@ -234,16 +234,23 @@ pub(crate) fn replace_with(d: &mut Design, id: ObjectId, parts: Vec<ObjectKind>)
     d.replace_with(id, parts)
 }
 
-/// The threads of the parts of a lettering, in the order of its parts
-/// (`None`: the thread of the object).
-fn letter_threads(o: &DesignObject) -> Vec<Option<emb_model::ThreadId>> {
-    let ObjectKind::Lettering(l) = &o.kind else {
-        return Vec::new();
+/// The objects that lettering `o` becomes with Break Apart: its parts in the
+/// order in which they sew, with their threads (ADR 0297). A knockout is not
+/// in the parts. `None`: one part.
+fn letter_objects(o: &DesignObject) -> Option<Vec<(emb_model::ThreadId, ObjectKind)>> {
+    let mut whole = o.clone();
+    let ObjectKind::Lettering(l) = &mut whole.kind else {
+        return None;
     };
-    l.letters
-        .iter()
-        .flat_map(|x| (0..x.parts.len()).map(|k| l.thread_of(x, k)))
-        .collect()
+    l.knockout = None;
+    let mut parts = emb_stitch::object::sewn_parts(&whole);
+    if parts.is_empty()
+        && let ObjectKind::Lettering(l) = &o.kind
+    {
+        // Too large to sew.
+        parts = l.parts().map(|p| (o.thread, p.clone())).collect();
+    }
+    (parts.len() > 1).then_some(parts)
 }
 
 fn segments_cross(p: Point, q: Point, a: Point, b: Point) -> bool {
@@ -540,7 +547,7 @@ impl AppState {
             return;
         }
         let design = self.doc.design();
-        let parts: Vec<(ObjectId, Vec<ObjectKind>)> = self
+        let parts: Vec<(ObjectId, Vec<(emb_model::ThreadId, ObjectKind)>)> = self
             .sel()
             .into_iter()
             .filter_map(|id| design.object(id))
@@ -570,7 +577,7 @@ impl AppState {
                         })
                         .collect(),
                     // Lettering becomes its satin and fill parts (no longer text).
-                    ObjectKind::Lettering(l) => l.parts().cloned().collect(),
+                    ObjectKind::Lettering(_) => return letter_objects(o).map(|p| (o.id, p)),
                     // A filled vector: one for each shape with its holes; else
                     // one for each path.
                     ObjectKind::Vector { path, style } => {
@@ -620,7 +627,7 @@ impl AppState {
                         })
                         .collect(),
                 };
-                (parts.len() > 1).then_some((o.id, parts))
+                (parts.len() > 1).then(|| (o.id, parts.into_iter().map(|k| (o.thread, k)).collect::<Vec<_>>()))
             })
             .collect();
         // Grouped objects come out of their group too, so each one can be
@@ -646,17 +653,7 @@ impl AppState {
             }
             parts
                 .into_iter()
-                .flat_map(|(id, p)| {
-                    // The letters keep their threads (ADR 0297).
-                    let threads = d.object(id).map(letter_threads).unwrap_or_default();
-                    let new = replace_with(d, id, p);
-                    for (id, t) in new.iter().zip(threads) {
-                        if let (Some(o), Some(t)) = (d.object_mut(*id), t) {
-                            o.thread = t;
-                        }
-                    }
-                    new
-                })
+                .flat_map(|(id, p)| d.replace_with_parts(id, p))
                 .collect::<Vec<_>>()
         });
         let mut keep: Vec<ObjectId> = sel.into_iter().filter(|id| !split.contains(id)).collect();

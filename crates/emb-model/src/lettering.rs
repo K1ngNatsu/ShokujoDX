@@ -594,6 +594,9 @@ pub struct Lettering {
     /// the flourish and the underline (ADR 0297).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub part_threads: Vec<crate::PartThread>,
+    /// Only the letters of one thread (ADR 0297). `None`: all letters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub piece: Option<crate::LetterPiece>,
     /// The direction of the text.
     #[serde(default, skip_serializing_if = "TextDirection::is_horizontal")]
     pub direction: TextDirection,
@@ -725,6 +728,7 @@ impl Lettering {
             underline: None,
             flourish: None,
             part_threads: Vec::new(),
+            piece: None,
             direction: TextDirection::Horizontal,
             range_mm: None,
             placement: Transform::translate(at.x, at.y),
@@ -766,6 +770,31 @@ impl Lettering {
         } else {
             self.font.label()
         }
+    }
+
+    /// `true` if a program before P27 cannot open the lettering, or shows other
+    /// letters or colors after its next change of the text, with no word
+    /// (ADR 0281): the threads of the letters, a baseline, an alignment, an order
+    /// or a join that it does not know, and each setting that changes the
+    /// shape or the place of the letters. Not the order of the lines: only
+    /// the way of the needle is another one.
+    pub fn needs_version_2(&self, own: crate::ThreadId) -> bool {
+        self.piece.is_some()
+            || self.named_threads().any(|t| t != own)
+            || matches!(self.baseline, Baseline::Oval { .. } | Baseline::Badge { .. })
+            || self.justify == Justify::Full
+            || self.order == LetterOrder::RightToLeft
+            || self.connection == LetterConnection::Baseline
+            || self.width_percent != 100.0
+            || self.slant_deg != 0.0
+            || self.fit.is_some()
+            || self.flourish.is_some()
+            || (self.upright && !self.baseline.is_straight())
+            || !self.spacing_table.is_empty()
+            || self.edits.iter().any(|e| {
+                let s = e.shape.as_ref().and_then(|s| s.style);
+                s.is_some_and(|s| s.slant_deg != 0.0 || s.width_percent != 100.0)
+            })
     }
 
     /// The slant of the letters in degrees, in its range (a file can have
@@ -1043,6 +1072,7 @@ impl Lettering {
             part.transform(&t);
         }
         self.letters = letters;
+        self.keep_piece();
         self.apply_params();
     }
 

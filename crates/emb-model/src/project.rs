@@ -180,9 +180,13 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
             .as_ref()
             .is_none_or(|r| r.target.is_none_or(in_range) && r.guide.iter().all(|p| in_range(*p))),
         ObjectKind::Lettering(l) => {
-            l.edits
-                .iter()
-                .all(|e| in_range(e.offset) && size(e.kern_mm) && size(e.scale))
+            l.edits.iter().all(|e| {
+                in_range(e.offset)
+                    && size(e.kern_mm)
+                    && size(e.scale)
+                    && e.shape.as_ref().is_none_or(|s| size(s.height_mm))
+            }) && size(l.height_mm)
+                && size(l.letter_spacing_mm)
                 && l.spacing_table.iter().all(|s| size(s.spacing_mm))
                 && size(l.slant_deg)
                 && l.flourish.is_none_or(|f| size(f.size_percent))
@@ -262,9 +266,8 @@ struct ProjectOut<'a> {
 /// program refuses, when it would sew something wrong with no word: a stop
 /// or a color change at a stitch that is not there (ADR 0281).
 pub fn version_of(design: &Design) -> u64 {
-    // Letters with threads of their own would sew in one color.
     let letters = |o: &crate::DesignObject| match &o.kind {
-        crate::ObjectKind::Lettering(l) => l.named_threads().any(|t| t != o.thread),
+        crate::ObjectKind::Lettering(l) => l.needs_version_2(o.thread),
         _ => false,
     };
     let needs = |o: &crate::DesignObject| o.stitch_functions.iter().any(crate::StitchFunction::is_needed) || letters(o);

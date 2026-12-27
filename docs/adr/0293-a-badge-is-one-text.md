@@ -19,16 +19,16 @@ badge, so the lines keep their places when a text changes.
 - The two arcs are in one ring. The letters of the bottom hang on the inside
   of its outer oval, so their feet are on the outside and the text reads the
   right way up. They get more space, because their tops are nearer to each
-  other than their feet.
+  other than their feet: as much as their real shapes need (ADR 0298).
 - An arc goes to 75° on each side at most, and the straight lines stay in
   the oval with a space of 0.4 of their height. A line that is longer gets
   shorter in the way that the user selected (ADR 0292). It never gets longer.
 - **Badge Lettering** opens the Lettering window with one field for each
   part. It is the same text with line breaks, so each function for lettering
-  (Team Names, copy, scripts, the Ink/Stitch writer) works with it.
+  (Team Names, copy, scripts, the Ink/Stitch writer) works with it. In a list
+  for Team Names, such a text is in quotes: its line breaks are a part of it.
 
 ## Consequences
 
-A badge has one thread for all its lines, until the letters have their own
-threads (Milestone 5). The alignment and the envelope do not count in a
+The lines of a badge can have threads of their own (ADR 0297). The alignment and the envelope do not count in a
 badge.

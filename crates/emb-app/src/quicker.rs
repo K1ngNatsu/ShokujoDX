@@ -110,9 +110,19 @@ impl AppState {
             return;
         }
         let (original, s, sews) = (d.original.clone(), d.settings, d.sews.clone());
+        let opts = self.plan_options();
+        let cache = &mut self.stitch_cache;
         self.doc.edit_merged(tr("Quicker to Sew"), d.key.clone(), |dd| {
             *dd = original;
-            quicker::apply(dd, &s, &|t| sews.get(&t).copied().unwrap_or(0));
+            // The colors by the plan, when an object changes its thread inside.
+            let rest = QuickerToSew {
+                fewer_color_changes: false,
+                ..s
+            };
+            quicker::apply(dd, &rest, &|t| sews.get(&t).copied().unwrap_or(0));
+            if s.fewer_color_changes {
+                emb_stitch::order::with_fewer_changes(dd, emb_model::Design::optimize_color_changes, &opts, cache);
+            }
         });
         d.applied = Some(d.settings);
     }

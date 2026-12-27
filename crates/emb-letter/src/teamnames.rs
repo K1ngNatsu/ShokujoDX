@@ -122,25 +122,57 @@ pub fn layout_design(
     for id in ids {
         out.remove_object(id);
     }
-    // Color by color, in the order the colors first sew in the design.
+    // Color by color, in the order the colors first sew in the design. A
+    // text with letters in more threads is one object for each of them
+    // (ADR 0297), so the color of all the copies sews in one block.
+    struct Unit<'a> {
+        color: usize,
+        of: &'a emb_model::DesignObject,
+        piece: Option<ObjectKind>,
+        thread: ThreadId,
+    }
     let mut threads: Vec<ThreadId> = Vec::new();
-    for o in d.objects() {
-        if !threads.contains(&o.thread) {
-            threads.push(o.thread);
+    for t in d.objects().iter().flat_map(|o| o.sew_threads()) {
+        if !threads.contains(&t) {
+            threads.push(t);
         }
     }
-    for t in threads {
-        for copy in &moved {
-            for o in copy.iter().filter(|o| o.thread == t) {
-                let id = out.add_object(o.thread, o.kind.clone());
-                if let Some(n) = out.object_mut(id) {
-                    n.name = o.name.clone();
-                    n.functions = o.functions;
-                    n.stitch_functions = o.stitch_functions.clone();
-                    n.start = o.start;
-                    n.end = o.end;
-                }
-            }
+    let mut units: Vec<Unit> = Vec::new();
+    // The pieces of one text keep their order.
+    let mut before: Vec<Vec<usize>> = Vec::new();
+    for o in moved.iter().flatten() {
+        let pieces = match &o.kind {
+            ObjectKind::Lettering(l) if o.stitch_functions.is_empty() => l.color_pieces(o.thread),
+            _ => None,
+        };
+        let whole = || vec![(o.sew_threads().first().copied().unwrap_or(o.thread), None)];
+        let pieces = pieces.map_or_else(whole, |v| {
+            v.into_iter()
+                .map(|(t, l)| (t, Some(ObjectKind::Lettering(Box::new(l)))))
+                .collect()
+        });
+        for (k, (t, piece)) in pieces.into_iter().enumerate() {
+            before.push((k > 0).then(|| units.len() - 1).into_iter().collect());
+            units.push(Unit {
+                color: threads.iter().position(|x| *x == t).unwrap_or(0),
+                of: o,
+                thread: if piece.is_some() { t } else { o.thread },
+                piece,
+            });
+        }
+    }
+    let colors: Vec<usize> = units.iter().map(|u| u.color).collect();
+    let blocks = emb_model::letter_colors::fewest_blocks(&colors, threads.len(), &before);
+    for u in blocks.into_iter().flat_map(|b| b.1) {
+        let (u, o) = (&units[u], units[u].of);
+        let kind = u.piece.clone().unwrap_or_else(|| o.kind.clone());
+        let id = out.add_object(u.thread, kind);
+        if let Some(n) = out.object_mut(id) {
+            n.name = o.name.clone();
+            n.functions = o.functions;
+            n.stitch_functions = o.stitch_functions.clone();
+            n.start = o.start;
+            n.end = o.end;
         }
     }
     Ok(out)
@@ -255,5 +287,46 @@ mod tests {
         let r = row_design(&d, &tn, &tn.rows[1], &mut font).unwrap(); // Maximiliana Longname
         let w = r.bbox_of(&[id]).unwrap().width();
         assert!(w <= 60.5, "{w}"); // now clearly more than 60
+    }
+
+    /// The review of P27: letters in threads of their own sew color by color
+    /// over all the names, and a piece stays a piece after a new layout.
+    #[test]
+    fn colored_letters_sew_color_by_color_over_all_the_names() {
+        let (mut d, mut tn) = team();
+        tn.columns.truncate(1);
+        tn.rows.clear();
+        tn.import_text("NAME\nNAMES\nNAMEN\nNAMED\nNAME 5\nNAME 6", false);
+        let blue = d.add_thread("Blue", Rgb(20, 40, 220));
+        let id = tn.columns[0].object;
+        let number = d.objects()[1].id;
+        d.remove_object(number);
+        let own = d.object(id).unwrap().thread;
+        if let Some(ObjectKind::Lettering(l)) = d.object_mut(id).map(|o| &mut o.kind) {
+            l.edit_mut(0).thread = Some(blue);
+            l.edit_mut(2).thread = Some(blue);
+        }
+        let mut font = fonts();
+        let all = layout_design(&d, &tn, &mut font, 200.0, 10.0).unwrap();
+        let threads: Vec<ThreadId> = all.objects().iter().flat_map(|o| o.sew_threads()).collect();
+        let changes = threads.windows(2).filter(|w| w[0] != w[1]).count();
+        assert_eq!((threads.len(), changes), (12, 1));
+        assert_eq!(all.sewn_color_blocks().len(), 2);
+        let parts = |o: &emb_model::DesignObject| match &o.kind {
+            ObjectKind::Lettering(l) => l.parts().count(),
+            _ => 0,
+        };
+        let f = bundled::embroidery(bundled::DEFAULT_EMBROIDERY).unwrap();
+        for o in all.objects() {
+            let mut again = (**o).clone();
+            let ObjectKind::Lettering(l) = &mut again.kind else {
+                panic!()
+            };
+            l.satin.spacing_mm = 0.5;
+            relayout(l, &f);
+            assert_eq!(parts(&again), parts(o));
+            assert!(parts(o) > 0);
+        }
+        assert!(own != blue);
     }
 }

@@ -33,8 +33,9 @@ An object can sew with more than one thread since P26 (`Run::thread`, ADR
   parts of two threads do not sew.
 - A design with such letters has **file version 2** (ADR 0281): an older
   program would sew them in one color with no message.
-- Break Apart gives the objects the threads of the letters. An Ink/Stitch
-  file has the letters in the order of the color blocks, with their colors.
+- Break Apart and an Ink/Stitch file have the parts as they sew, with their
+  threads (ADR 0298). Outlines (SVG, EMF) and Convert to Vector have one
+  vector for each thread, and the canvas draws each letter in its color.
 - Mitre corners do not join two threads.
 
 ## Consequences

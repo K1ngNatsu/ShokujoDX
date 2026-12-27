@@ -31,3 +31,4 @@ message, and when it saves the design, the functions are gone.
 - A user with an older version cannot open such a design until the user takes
   the functions away or gets the new version. The help says so.
 - The version of a file can go back to 1 when the last such function goes.
+- ADR 0298 adds the settings of lettering that need version 2.

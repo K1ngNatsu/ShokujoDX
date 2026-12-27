@@ -28,6 +28,22 @@ const MAX_POINTS: usize = 200;
 /// Outlines are flattened to this tolerance for the test points, in mm.
 const FLAT_MM: f64 = 0.2;
 
+/// The end of the block of objects at the start of `objects` that can sew in
+/// each order with the same color changes: they all sew with one thread. An
+/// object with more threads (ADR 0280, 0297) is a block of its own.
+fn block_end(objects: &[std::sync::Arc<DesignObject>]) -> usize {
+    let one = |o: &DesignObject| match o.sew_threads().as_slice() {
+        [t] => Some(*t),
+        _ => None,
+    };
+    let Some(thread) = objects.first().and_then(|o| one(o)) else {
+        return 1.min(objects.len());
+    };
+    (objects.iter())
+        .position(|o| !o.kind.sews() || one(o) != Some(thread))
+        .unwrap_or(objects.len())
+}
+
 /// All objects of the design in a sew order with less travel (see the
 /// module comment). The result has each object one time.
 pub fn optimized_order(design: &Design, cache: &mut StitchCache) -> Vec<ObjectId> {
@@ -46,11 +62,7 @@ pub fn optimized_order(design: &Design, cache: &mut StitchCache) -> Vec<ObjectId
             i += 1;
             continue;
         }
-        let thread = objects[i].thread;
-        let end = objects[i..]
-            .iter()
-            .position(|o| !o.kind.sews() || o.thread != thread)
-            .map_or(objects.len(), |n| i + n);
+        let end = block_end(&objects[i..]) + i;
         let block: Vec<&DesignObject> = objects[i..end].iter().map(|o| o.as_ref()).collect();
         for id in block_order(&block, &mut needle, cache) {
             out.push(id);
@@ -58,6 +70,32 @@ pub fn optimized_order(design: &Design, cache: &mut StitchCache) -> Vec<ObjectId
         i = end;
     }
     out
+}
+
+/// Does `op`, which changes the sew order to have fewer color changes
+/// ([`Design::optimize_color_changes`], [`Design::group_by_color`]), and takes
+/// it back if the stitch plan has more changes after it. The place of a
+/// color change inside an object is known only in the plan, so a design with
+/// one is counted there. `true` if the design changed.
+pub fn with_fewer_changes(
+    design: &mut Design,
+    op: impl FnOnce(&mut Design) -> bool,
+    opts: &crate::PlanOptions,
+    cache: &mut StitchCache,
+) -> bool {
+    let before = design.clone();
+    if !op(design) {
+        return false;
+    }
+    let inside = |o: &DesignObject| o.stitch_functions.iter().any(|f| f.thread().is_some());
+    if design.objects().iter().any(|o| inside(o)) {
+        let mut colors = |d: &Design| crate::build_plan(d, opts, cache).stitches.threads.len();
+        if colors(design) > colors(&before) {
+            *design = before;
+            return false;
+        }
+    }
+    true
 }
 
 /// The width of the bands of a cap order, in mm.
@@ -80,11 +118,7 @@ pub fn cap_order(design: &Design) -> Vec<ObjectId> {
             i += 1;
             continue;
         }
-        let thread = objects[i].thread;
-        let end = objects[i..]
-            .iter()
-            .position(|o| !o.kind.sews() || o.thread != thread)
-            .map_or(objects.len(), |n| i + n);
+        let end = block_end(&objects[i..]) + i;
         let block: Vec<&DesignObject> = objects[i..end].iter().map(|o| o.as_ref()).collect();
         let boxes: Vec<Option<BBox>> = block.iter().map(|o| o.control_bbox()).collect();
         let keys: Vec<(i64, f64)> = boxes
