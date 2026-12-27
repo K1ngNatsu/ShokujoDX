@@ -245,7 +245,17 @@ mod tests {
                 })
                 .collect();
             d.make_borer(&ids, 1.0);
+            // The machine with no borer leaves the cuts out: a design of cuts
+            // only has no stitches there.
+            let path = emb_geom::Path::ellipse(emb_geom::Point::new(0.0, 0.0), 5.0, 5.0);
+            let params = emb_model::RunningParams::default();
+            d.add_object(t, emb_model::ObjectKind::Running { path, params });
         });
+        let file = emb_model::FileSettings {
+            borer_needle: Some(4),
+            ..Default::default()
+        };
+        st.set_machine_file("tajima", file);
         let mut minutes = |machine: &str| {
             st.doc.edit("Machine", |d| d.machine = Some(machine.into()));
             let rows = st.compare_machines();

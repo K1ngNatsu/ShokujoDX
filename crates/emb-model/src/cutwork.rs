@@ -153,6 +153,16 @@ pub fn cut_pieces(line: &Polyline, needles: &[CutNeedle]) -> Vec<(usize, Vec<Poi
     out
 }
 
+/// The thread is a cutting needle of a kit or the borer: a machine file
+/// that keeps the names of its threads tells it.
+pub fn is_cutting(t: &crate::Thread) -> bool {
+    let of_kit = |b: CutBrand| {
+        let needles = b.needles();
+        (needles.iter().enumerate()).any(|(i, n)| needle_name(i, n) == t.name)
+    };
+    t.borer || CutBrand::ALL.into_iter().any(of_kit)
+}
+
 /// The thread name of needle `i` (0-based) of a kit.
 pub fn needle_name(i: usize, n: &CutNeedle) -> String {
     format!("Cutwork needle {} ({})", i + 1, n.symbol())

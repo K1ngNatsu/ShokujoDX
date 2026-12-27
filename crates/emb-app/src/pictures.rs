@@ -1455,6 +1455,28 @@ fn scenes() -> Vec<Scene> {
         );
         st.cutwork.open = true;
     }));
+    // The kit on a machine with no borer, and a needle sequence with a stop.
+    v.push(Scene::new("cutwork no borer", View::Windows, |st, _| {
+        st.cutwork.borer = Some(true);
+        st.cutwork.open = true;
+    }));
+    v.push(Scene::new("needles borer stop", View::Windows, |st, _| {
+        st.doc.edit("Machine", |d| {
+            d.machine = Some("tajima".into());
+            let red = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+            let path = emb_geom::Path::ellipse(emb_geom::Point::ZERO, 3.0, 3.0);
+            let params = emb_model::RunningParams::default();
+            let hole = d.add_object(red, emb_model::ObjectKind::Running { path, params });
+            d.make_borer(&[hole], 1.0);
+        });
+        let file = emb_model::FileSettings {
+            borer_needle: Some(4),
+            start_stop: true,
+            ..Default::default()
+        };
+        st.set_machine_file("tajima", file);
+        st.show_needles = true;
+    }));
     v.push(Scene::new("machine files borer", View::Windows, |st, _| {
         st.doc.edit("Machine", |d| d.machine = Some("tajima".into()));
         st.set_machine_file(

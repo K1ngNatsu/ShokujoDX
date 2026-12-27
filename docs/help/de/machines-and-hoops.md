@@ -59,7 +59,9 @@ wählen Sie zuerst die Marke, dann das Modell.
   - **Stopp beim Farbwechsel** (TBF und U01): ein Stopp anstelle des Codes, der
     die Nadel wechselt.
   - **Keine Codes für langsam und schnell** (U01).
-  - **Kürzester Stich**: Das Programm lässt kürzere weg.
+  - **Kürzester Stich**: Das Programm lässt kürzere auf einer Linie weg. Die
+    Vernähstiche bekommen diese Länge. Schmaler Satin und Schnittlinien
+    behalten ihre Stiche; die Designinfo sagt Ihnen, wie viele kürzer sind.
 
   Die Stiche auf der Arbeitsfläche, die Zeit, die Blätter und alle Dateien
   folgen. Das Fenster zeigt nicht, was das Format der Maschine nicht enthalten
@@ -123,7 +125,9 @@ Nadel der nächsten Farbe. **Nadeln** (Rahmen > Maschine und Rahmen) zeigt:
   Garne, die zu wechseln sind.
 - **Nadelfolge**: die Nadel jeder Farbe in Stickreihenfolge. Tippen Sie sie
   für DST-, TAP- und EXP-Dateien an der Maschine ein; TBF- und U01-Dateien
-  haben die Nadeln.
+  haben die Nadeln. In DST-, TAP- und EXP-Dateien hat ein Stopp den Code eines
+  Farbwechsels, darum hat er auch einen Eintrag: Tippen Sie seine Nadel noch
+  einmal ein.
 - **Diese Fäden auf der Maschine lassen**: Nachdem Sie das Design gestickt
   haben, sind seine Garne auf den Nadeln. Das nächste Design benutzt sie,
   wo es kann, damit Sie weniger Garne wechseln. **Maschinenfäden löschen**

@@ -54,6 +54,10 @@ pub struct MachineProfile {
     /// The settings of its machine files (ADR 0333).
     #[serde(default, skip_serializing_if = "FileSettings::is_standard")]
     pub file: FileSettings,
+    /// The number of needles that the user set in the program, if it is not
+    /// that of the profile. It is not in the file of the machine.
+    #[serde(skip)]
+    pub needles_now: Option<u8>,
 }
 
 /// The most heads of a machine.

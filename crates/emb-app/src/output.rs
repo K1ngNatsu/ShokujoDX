@@ -647,6 +647,7 @@ fn job_notes(design: &Design, c: &Catalogs, profile: &OutputProfile) -> Vec<Stri
             c.machines,
             formats(profile, design, c.machines),
         ))
+        .chain(crate::export::knife_notes(design, c))
         .collect()
 }
 
@@ -760,13 +761,14 @@ pub fn make_files(
         let needles = c.needle_plan(d, s);
         for ext in formats(profile, design, c.machines) {
             let bytes = emb_formats::write_machine_with(&ext, s, name, &date, machine.as_ref(), needles.as_ref())
-                .ok_or_else(|| crate::export::not_written(&ext, s))?;
+                .ok_or_else(|| crate::export::not_written(&ext, s, machine.as_ref()))?;
             add(folder.join(format!("{name}.{ext}")), bytes, &mut written);
         }
     }
     if profile.color_files && sews {
+        let threads = emb_formats::colors::threads_of(stitches, &formats(profile, design, c.machines));
         for ext in emb_formats::colors::EXTENSIONS {
-            if let Some(bytes) = emb_formats::colors::write(ext, &stitches.threads) {
+            if let Some(bytes) = emb_formats::colors::write(ext, &threads) {
                 add(folder.join(format!("{name}.{ext}")), bytes, &mut written);
             }
         }

@@ -2230,6 +2230,7 @@ mod tests {
             changes: vec![2],
             start: vec![Some(0), Some(1)],
             loads: vec![2],
+            stops: vec![1],
         };
         let mut d = data(3);
         d.set_needles(&plan);
@@ -2246,7 +2247,7 @@ mod tests {
             "1 *",
             "Needles at the start",
             "Color 1 (Brother PEC 1) (put on)",
-            "Needle sequence: 1, 2, 1",
+            "Needle sequence: 1, 2, 2 (stop), 1",
             "Color 3: the machine stops. Put Color 2 (Brother PEC 2) on needle 1.",
         ] {
             assert!(t.iter().any(|x| x == want), "{want} in {t:?}");

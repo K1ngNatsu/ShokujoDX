@@ -211,8 +211,12 @@ the roadmap.
 - **Borer** (ADR 0334, a test): a tester with a borer must check the place of
   the holes with both ways of the offset, the change to the needle bar, and
   that the machine does not start its trimmer at the long jumps of a DST file.
-  The program does not check that the frame stays in the field of the machine
-  with the offset in the file.
+  The program checks the moved cuts against the field of the hoop, not against
+  the field of the frame of the machine.
+- **Shortest stitch of the user** (ADR 0333): narrow satin and cut lines keep
+  shorter stitches. The check names them; the fix does not remove them.
+- The settings of a machine that the user deletes in version 0.9.0 stay in the
+  settings file. They do nothing.
 - **HUS and SEW** (ADR 0335, a test): no machine and no program of a maker has
   read a file. Not known: 12 values in the header of SEW (0 here), the jump
   from which a SEW machine trims, and if a machine wants back-references in the

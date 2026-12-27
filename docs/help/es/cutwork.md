@@ -65,9 +65,14 @@ antes y las de después, para que ningún corte pase por un borde.
 
 Solo los archivos **DST** y **TBF** (Tajima) y **U01** (Barudan) pueden usar
 un perforador. Un archivo TBF o U01 tiene la aguja. Para un archivo DST,
-escriba en la máquina la secuencia de agujas de la hoja de trabajo. La
-exportación le dice cuándo un formato no puede usar un perforador: no borde
-ese archivo.
+escriba en la máquina la secuencia de agujas de **Bastidor > Agujas** o de la
+hoja de trabajo. También tiene una entrada para cada parada, por ejemplo
+"1, 1 (parada), 4, 2".
+
+Si la máquina o el formato no puede usar un perforador, las líneas de corte no
+están en el archivo: una aguja no debe bordarlas. La información del diseño y
+la exportación se lo dicen. Vale también para una máquina de una aguja y con
+**Parada en el cambio de color**.
 
 Pruebe el archivo primero en un retal, con la mano cerca del botón de
 parada.

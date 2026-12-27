@@ -88,6 +88,24 @@ pub struct NeedlePlan {
     /// The needles whose thread at the start is not the thread that is on
     /// the machine now: the operator puts the thread on before the start.
     pub loads: Vec<u8>,
+    /// The color block of each stop, in sew order. DST, TAP and EXP files have
+    /// the code of a color change there, so the sequence that the user types
+    /// has an entry for it (ADR 0333).
+    pub stops: Vec<usize>,
+}
+
+/// The color block of each stop of `s` before its end.
+pub fn stop_blocks(s: &StitchDesign) -> Vec<usize> {
+    let mut block = 0;
+    let mut out = Vec::new();
+    for r in s.records.iter().take_while(|r| r.kind != StitchKind::End) {
+        match r.kind {
+            StitchKind::ColorChange => block += 1,
+            StitchKind::Stop => out.push(block),
+            _ => {}
+        }
+    }
+    out
 }
 
 /// What is on a needle while the blocks get their needles.
@@ -235,9 +253,44 @@ impl NeedlePlan {
         out
     }
 
-    /// The needles in sew order, as text: "1, 2, 3, 1".
+    /// The plan with only the color blocks of `kept`.
+    pub fn with_blocks(&self, kept: &[bool]) -> NeedlePlan {
+        let stays = |k: usize| kept.get(k).copied().unwrap_or(true);
+        // The new number of block `k`.
+        let now = |k: usize| (0..k).filter(|&i| stays(i)).count();
+        let list = |v: &[usize]| v.iter().filter(|&&k| stays(k)).map(|&k| now(k)).collect::<Vec<_>>();
+        NeedlePlan {
+            count: self.count,
+            blocks: (self.blocks.iter().enumerate())
+                .filter(|(k, _)| stays(*k))
+                .map(|(_, n)| *n)
+                .collect(),
+            changes: list(&self.changes),
+            start: self.start.iter().map(|b| b.filter(|&k| stays(k)).map(now)).collect(),
+            loads: self.loads.clone(),
+            stops: list(&self.stops),
+        }
+    }
+
+    /// The needle of each code for a color change in a DST, TAP or EXP file,
+    /// and before the first one: the block, its needle, and if the code is a
+    /// stop. A stop keeps the needle.
+    pub fn sequence(&self) -> Vec<(usize, u8, bool)> {
+        let of = |(k, &n): (usize, &u8)| {
+            let stops = self.stops.iter().filter(move |s| **s == k);
+            std::iter::once((k, n, false)).chain(stops.map(move |_| (k, n, true)))
+        };
+        self.blocks.iter().enumerate().flat_map(of).collect()
+    }
+
+    /// The sequence that the user types on the machine, as text: "1, 2, 2
+    /// (stop), 1".
     pub fn sequence_text(&self) -> String {
-        self.blocks.iter().map(u8::to_string).collect::<Vec<_>>().join(", ")
+        let entry = |(_, n, stop): (usize, u8, bool)| match stop {
+            true => emb_geom::text::fill("{} (stop)", &[&n]),
+            false => n.to_string(),
+        };
+        self.sequence().into_iter().map(entry).collect::<Vec<_>>().join(", ")
     }
 
     /// The threads on the machine after the design: the thread of the last
@@ -308,6 +361,7 @@ impl NeedlePlan {
             changes: Vec::new(),
             start,
             loads: Vec::new(),
+            stops: Vec::new(),
         })
     }
 }
@@ -323,15 +377,17 @@ pub fn plan_for(
 ) -> Option<NeedlePlan> {
     let count = NeedleSetup::count_for(setup, machine)?;
     // The operator changes the thread at each color change (ADR 0333).
-    if s.stitch_count() == 0 || machine.file.color_stop {
+    if s.stitch_count() == 0 || machine.file.for_plan(&machine.default_format).color_stop {
         return None;
     }
     let empty = NeedleSetup::default();
     let (blocks, setup) = (block_threads(s), setup.unwrap_or(&empty));
-    Some(match machine.borer_needle(count) {
+    let mut plan = match machine.borer().filter(|n| *n <= count) {
         Some(borer) => assign_with_borer(&blocks, count, borer, setup, &design.needles),
         None => assign(&blocks, count, setup, &design.needles),
-    })
+    };
+    plan.stops = stop_blocks(s);
+    Some(plan)
 }
 
 /// As [`assign`], for a machine with a borer on the needle bar `borer`
@@ -373,6 +429,7 @@ fn assign_with_borer(
         changes: plan.changes.iter().map(|&b| sew[b]).collect(),
         start,
         loads: plan.loads.iter().map(|&n| more(n)).collect(),
+        stops: Vec::new(),
     }
 }
 

@@ -170,6 +170,7 @@ fn probe_p33b_settings() {
         .collect();
     let machines = MachineCatalog::builtin().machines;
     let mut written = std::collections::BTreeMap::new();
+    let (mut standard, mut shorter, mut shortest, mut left_out) = (0, 0, 0, 0);
     for seed in 0..n {
         let mut r = Random(seed as u64 * 7_919 + 5);
         let mut d = design(&mut r, &small);
@@ -184,7 +185,7 @@ fn probe_p33b_settings() {
         let s = &plan.stitches;
         let needles = emb_model::needles::plan_for(&d, s, &m, None);
         // The borer and the threads do not share a needle.
-        if let (Some(p), Some(borer)) = (&needles, m.borer_needle(m.needles.unwrap_or(0))) {
+        if let (Some(p), Some(borer)) = (&needles, m.borer()) {
             for (i, needle) in p.blocks.iter().enumerate() {
                 assert_eq!(*needle == borer, s.threads[i].borer, "{seed}: block {i}");
             }
@@ -197,18 +198,81 @@ fn probe_p33b_settings() {
                 .map(|r| r.pos)
                 .collect()
         };
-        let own = points(s);
-        let moved = m.file.in_range().borer_offset_mm != 0.0 && s.threads.iter().any(|t| t.borer);
+        // The plan with the standard settings (and the same borer): the
+        // settings change what they say and nothing else.
+        let set = m.file.for_plan(&m.default_format);
+        let mut plain = m.clone();
+        plain.file = emb_model::FileSettings {
+            borer_needle: m.borer(),
+            ..Default::default()
+        };
+        let before = build_plan(&d, &PlanOptions::for_machine(&plain), &mut StitchCache::default()).stitches;
+        let (old, new) = (points(&before), points(s));
+        if m.shortest_stitch_mm() == m.min_stitch_length_mm {
+            let more = if old.is_empty() {
+                0
+            } else {
+                usize::from(set.start_stitches)
+            };
+            // With no trim, no jump or no speed code before it, a stitch
+            // shorter than the shortest one of the machine can go.
+            let short =
+                |p: &[Point], k: usize| k > 0 && k < p.len() && p[k].distance(p[k - 1]) < m.min_stitch_length_mm;
+            let (new, mut i, mut j) = (&new[more..], 0, 0);
+            while i < new.len() || j < old.len() {
+                if new.get(i) == old.get(j) {
+                    (i, j) = (i + 1, j + 1);
+                } else {
+                    assert!(
+                        short(&old, j) && (set.no_trims || set.no_speeds),
+                        "{seed} {:?}: other needle points from {i} ({:?}) and {j} ({:?}, after {:?})",
+                        m.file,
+                        new.get(i),
+                        old.get(j),
+                        j.checked_sub(1).map(|j| old[j]),
+                    );
+                    (j, left_out) = (j + 1, left_out + 1);
+                }
+            }
+            standard += 1;
+        } else if m.shortest_stitch_mm() < m.min_stitch_length_mm {
+            // Shorter lock stitches: the next object can start at another
+            // place, so its needle points are other ones.
+            shorter += 1;
+        } else {
+            // A stitch that goes leaves no gap longer than the setting.
+            let mm = m.shortest_stitch_mm().max(0.5);
+            let cell = |p: &Point| ((p.x / mm).floor() as i64, (p.y / mm).floor() as i64);
+            let cells: std::collections::HashSet<_> = new.iter().map(cell).collect();
+            for p in &old {
+                let (x, y) = cell(p);
+                let near = (-1..=1).any(|i| (-1..=1).any(|j| cells.contains(&(x + i, y + j))));
+                assert!(near, "{seed}: no stitch near {p:?} with {mm} mm");
+            }
+            shortest += 1;
+        }
         for ext in emb_formats::WRITE_EXTENSIONS {
             let bytes = emb_formats::write_machine_with(ext, s, "probe", "20260101000000", Some(&m), needles.as_ref());
             let Some(bytes) = bytes else {
                 assert!(
-                    ext == "sew" && emb_formats::why_not_written(ext, s).is_some(),
+                    ext == "sew" && emb_formats::why_not_written(ext, s, Some(&m)).is_some(),
                     "{seed} {ext}"
                 );
                 continue;
             };
             let back = emb_formats::read_machine(ext, &bytes).unwrap_or_else(|e| panic!("{seed} {ext}: {e}"));
+            // The sequence that the user types has an entry for each code.
+            if let Some(p) = needles.as_ref().filter(|_| ["dst", "exp", "tap"].contains(&ext)) {
+                let codes = |r: &&emb_model::StitchRecord| {
+                    matches!(r.kind, emb_model::StitchKind::ColorChange | emb_model::StitchKind::Stop)
+                };
+                let n = back.records.iter().filter(codes).count();
+                assert_eq!(n + 1, p.sequence().len(), "{seed} {ext} {:?}", m.file);
+            }
+            // A file for a machine with no borer has no cuts of it.
+            let without = emb_model::file_settings::without_borer(s, true).filter(|_| m.borer_in(ext).is_none());
+            let own = points(without.as_ref().map_or(s, |w| &w.0));
+            let moved = m.file_for_writer(ext).borer_offset_mm != 0.0 && s.threads.iter().any(|t| t.borer);
             // These formats have each needle point at its place (the others
             // move the design or add points: `check-writers.py`).
             if !["dst", "exp", "jef", "hus", "sew", "tap"].contains(&ext) || (moved && ext == "dst") {
@@ -221,5 +285,7 @@ fn probe_p33b_settings() {
             *written.entry(ext).or_insert(0) += 1;
         }
     }
-    println!("{written:?}");
+    println!(
+        "{written:?}, {standard} with the needle points of the standard plan ({left_out} short stitches less), {shortest} with a longer shortest stitch, {shorter} with a shorter one (not compared)"
+    );
 }

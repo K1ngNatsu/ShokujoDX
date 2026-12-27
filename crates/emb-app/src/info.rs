@@ -252,6 +252,15 @@ impl AppState {
             HoopSelection::OpenField => None,
         };
         let back = d.from_hoop_transform();
+        let machine = d.machine.as_deref().and_then(|m| self.machines.get(m));
+        if let Some(p) = machine.zip(hoop).and_then(|(m, h)| m.knife_out(s, h)) {
+            info.issues.push(Issue {
+                severity: Severity::Warning,
+                object: None,
+                text: crate::export::knife_out(),
+                at: Some(back.apply(p)),
+            });
+        }
         let mut seen = std::collections::HashSet::new();
         for span in &plan.spans {
             let id = span.object;
@@ -299,7 +308,7 @@ impl AppState {
                 .filter(|w| w[0].kind == StitchKind::Stitch && w[1].kind == StitchKind::Stitch)
                 .filter(|w| {
                     let len = w[0].pos.distance(w[1].pos);
-                    len > 1e-6 && len < opts.min_stitch_mm - 1e-9
+                    len > 1e-6 && len < opts.check_shortest_mm() - 1e-9
                 })
                 .map(|w| w[1].pos)
                 .collect();
@@ -308,7 +317,10 @@ impl AppState {
                     Severity::Warning,
                     crate::i18n::fill(
                         "Stitches shorter than {}: {} (thread breaks)",
-                        &[&crate::workspace::units().fmt_dec(opts.min_stitch_mm, 1), &short.len()],
+                        &[
+                            &crate::workspace::units().fmt_dec(opts.check_shortest_mm(), 1),
+                            &short.len(),
+                        ],
                     ),
                     Some(back.apply(p)),
                 );

@@ -125,7 +125,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 }
             }
         });
-        if m.file.color_stop {
+        if m.file.for_plan(&m.default_format).color_stop {
             ui.weak(tr(
                 "The machine stops at each color change and you change the thread (Machine Settings > Machine Files): the colors have no needles.",
             ));
@@ -247,6 +247,12 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     ui.end_row();
                 }
             });
+        if !plan.stops.is_empty() {
+            ui.label(crate::i18n::fill(
+                "Stops in the sequence: {}. A stop has the code of a color change in DST, TAP and EXP files, so it needs its entry too. The needle stays.",
+                &[&plan.stops.len()],
+            ));
+        }
         ui.label(crate::i18n::fill("Needle sequence: {}", &[&plan.sequence_text()]))
             .on_hover_text(tr("Type this sequence on the machine for DST, TAP and EXP files. TBF and U01 files have the needles."));
         ui.horizontal_wrapped(|ui| {

@@ -27,7 +27,7 @@ fn corpus_files_open_as_the_same_stitches() {
         for ext in emb_formats::WRITE_EXTENSIONS {
             let bytes = emb_formats::write_machine(ext, &s, name, "20000101000000");
             // A SEW file has no room for more than 12 colors (ADR 0335).
-            if bytes.is_none() && emb_formats::why_not_written(ext, &s).is_some() {
+            if bytes.is_none() && emb_formats::why_not_written(ext, &s, None).is_some() {
                 assert_eq!(ext, "sew", "{name}");
                 continue;
             }

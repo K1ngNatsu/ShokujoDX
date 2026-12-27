@@ -1060,6 +1060,9 @@ fn run(args: &[String]) -> Result<(), String> {
             let opts = emb_cli::file_check_options(&input, machine)?;
             let (fixed, n) = emb_art::file_check::fix(&s, &opts, fixes);
             emb_cli::write_output_for(&input, &fixed, Path::new(output), machine)?;
+            for n in emb_cli::notes_for(&input, Path::new(output), machine) {
+                eprintln!("note: {n}");
+            }
             println!(
                 "wrote {output}: {} color changes joined, {} short stitches removed, {} long stitches split, {} long jumps trimmed, {} lock stitches added",
                 n.joined, n.removed, n.split, n.trimmed, n.locked

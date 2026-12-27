@@ -62,8 +62,12 @@ and after it, so no cut goes through a border.
 
 Only **DST** and **TBF** (Tajima) and **U01** (Barudan) files can use a
 borer. A TBF or a U01 file has the needle. For a DST file, type the needle
-sequence of the worksheet on the machine. The export tells you when a
-format cannot use a borer: do not sew this file.
+sequence of **Hoop > Needles** or of the worksheet on the machine. It has an
+entry for each stop too, for example "1, 1 (stop), 4, 2".
+
+If the machine or the format cannot use a borer, the cut lines are not in the
+file: a needle must not sew them. Design Info and the export tell you so. This
+is also so for a machine with one needle and with **Stop at a color change**.
 
 Test the file on scrap fabric first, with the hand near the stop button.
 

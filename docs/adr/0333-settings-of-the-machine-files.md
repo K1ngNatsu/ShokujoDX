@@ -14,10 +14,12 @@ needle, or a longer shortest stitch.
 ## Decision
 
 1. **`FileSettings` in the machine profile** (`MachineProfile::file`). The
-   standard value is the file of before, and it is not written. A machine of
-   the library gets the settings of the user from `Settings::machine_files`; a
-   machine of the user has them in its profile, so Export of the machine has
-   them too. `AppState::machines` always has the settings in it. So each place
+   standard value is the file of before, and it is not written. The settings
+   of the user are in `Settings::machine_files` by machine id, for the machines
+   of the library and for those of the user. They are never in `machines.toml`:
+   see "Older versions" below. An exported machine has them in a table of its
+   own (`file_settings`). Each machine is read alone: a wrong value takes only
+   the settings of its own machine away. `AppState::machines` always has the settings in it. So each place
    that asks for a machine (the plan, the batch, the hoopings, the sheets, the
    jobs) gets them with no code of its own.
 2. **What changes the stitches is in the stitch plan**
@@ -44,9 +46,42 @@ needle, or a longer shortest stitch.
    check does not report the jumps. A PES, PEC or JEF machine trims at the
    jumps by itself, so a file cannot switch that off.
 7. **A stop at a color change** means that the operator changes the thread, so
-   the program gives the colors no needles.
+   the program gives the colors no needles. This counts only when the format of
+   the machine has needle codes (TBF, U01). It excludes a borer (ADR 0334).
 8. **A change makes all stitch plans again** (`Document::refresh_states`), in
    all tabs and for all undo steps. It is not a change of the design.
+
+9. **A stop is in the needle sequence.** DST, TAP and EXP have one code for a
+   stop and for a color change. The machine goes to the next needle that the user
+   typed at each code. So the sequence has an entry for each stop, with the
+   needle that sews next in this block: "1, 1 (stop), 4, 2"
+   (`NeedlePlan::sequence`). The Needles window, the sheets, `CO` in the header
+   of DST and the color files next to these files count the same way. This is
+   for all designs with stops, also those of objects.
+10. **The shortest stitch of the user** (`PlanOptions::shortest_mm`) leaves out
+    only a needle point on the way: the stitch before, the stitch to the point
+    and the next one go the same way (`file_settings::on_the_way`). A satin
+    column narrower than the setting keeps its crossings, and a cut line keeps
+    all its cuts; the check names the stitches that are shorter. The lock
+    stitches get the length of the setting, or as much as there is room for: a
+    longer shortest stitch never removes a lock stitch. The shortest stitch of
+    the profile works as before.
+11. **No trims is not for VP3.** Its records have no jump with the thread in the
+    fabric, so a long way was a long stitch. A VP3 file of a machine of another
+    format gets a trim before each jump.
+12. **Each way out gives the notes**: Export, Output Design, a part, Batch,
+    Output Hoopings, Send to USB (the design and the library), the email, Team
+    Names, `emb-cli` and the server for agents.
+
+## Older versions
+
+Version 0.9.0 refuses a machine with a key that it does not know
+(`deny_unknown_fields`), and then it loads none of the machines of the user. It
+does not change the file at that time, but its next save of a machine writes
+over it, and all the machines are gone. Its settings file keeps the parts that it
+does not know, and its import of a machine does not look at a table that it does
+not know. So the settings are in these two places only. (Read in the code of
+the tag v0.9.0.)
 
 ## Consequences
 
@@ -56,9 +91,9 @@ needle, or a longer shortest stitch.
   and after are the same.
 - Values from a file have limits (`FileSettings::in_range`): 50 empty jumps or
   stitches, 0.05 to 2 mm for the shortest stitch.
-- An older version does not read a machine file of the user with these
-  settings, as with each new field of a profile. A file setting that only a
-  later version has is left out.
+- A file setting that only a later version has is left out.
+- `CO` in a DST file and the sequence are different from before for designs with
+  stops. The stitches are the same.
 - `emb-cli` and the server for agents know the machines of the library with
   their standard settings, as before.
 - In a DST or TAP file, a long jump is several jump records, and a machine that

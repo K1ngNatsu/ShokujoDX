@@ -46,9 +46,8 @@ that is larger than the hoop with no visible join.
 - A setting that the format of the machine cannot hold is not done, and the
   window says why.
 - Hoop > Machine Settings has a closed part **Machine Files** for each
-  machine. For a machine of the user, the settings go in its profile (and in
-  the file that Export writes); for a machine of the library, in the settings
-  of the program.
+  machine. They go in the settings of the program, by machine id (and in a
+  table of its own in the file that Export of a machine writes).
 - *Done when:* the standard settings give the files of today, byte for byte:
   the corpus and 600 random designs in the ten formats, before and after
   (`crates/emb-cli/tests/p33b_probe.rs`).

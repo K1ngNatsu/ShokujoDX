@@ -323,8 +323,15 @@ random designs in the ten formats of before: the files of the base commit and
 of the branch are the same to the byte. Its second probe gives 600 random
 designs random file settings (also wrong ones) and a borer, writes the twelve
 formats and reads them back with no error. In DST, EXP, JEF, HUS, SEW and TAP
-it also compares each needle point (not a DST file with the offset of the
-borer: `p33b_borer.rs` tests that). No thread shares a needle bar with the
+it also compares each needle point with the plan of the same settings (not a
+DST file with the offset of the borer: `p33b_borer.rs` tests that). This first
+version said nothing about the settings themselves, because both sides had
+them. After the review the probe also compares with the plan of the standard
+settings: the needle points are the same but for the empty stitches and for a few
+stitches shorter than the shortest one of the machine, which go when no trim or
+speed code is before them. With a longer shortest stitch no part of the design
+is left without stitches. A shorter one is not compared: the lock stitches are
+shorter, and the next object can start at another place. No thread shares a needle bar with the
 borer. `tools/check-writers.py` reads the HUS and
 the SEW files of the corpus with pyembroidery: 94 designs in HUS and 93 in SEW
 have the same needle points and color changes. The tool cannot compare the 3
@@ -347,6 +354,25 @@ designs in hoopings (one file for each hooping), and one design has more than
   unreadable. It is left out now.
 - An export of a design with too many colors for SEW said only that the file
   cannot be written. The window gives the reason before the export.
+
+**Fixed after an independent review (2026-12-27).** `p33b_review.rs` has the
+tests.
+
+- A stop in a DST, TAP or EXP file has the code of a color change, but the
+  needle sequence had no entry for it: the borer cut with the wrong needle, and
+  each color after a stop had the wrong needle, also with no borer.
+- A shortest stitch over 0.5 mm removed all lock stitches, and it made narrow
+  satin sparse and left cuts out.
+- A machine with no usable borer (one needle, a number over the count, a stop at
+  each color change) still moved the cuts by the offset. DST gave no note. Now
+  one rule decides, and the cut lines are not in the file.
+- With a stop at each color change in TBF or U01, the borer was never selected.
+- "No trims" in VP3 sewed long stitches.
+- Send to USB from the library and Team Names gave no notes, and a file of the
+  library lost the trims of its cut lines and did not get the shortest stitch.
+- The export refused a SEW file with 12 colors that the writer can write.
+- One wrong value dropped the settings of all machines. A machine of the user
+  with settings hid all machines of the user in version 0.9.0.
 
 **Read in the code or tested, no fault.** Export, a part of a design, Output
 Design, Batch, team names, Send to USB, the email, `emb-cli` and the server for agents write

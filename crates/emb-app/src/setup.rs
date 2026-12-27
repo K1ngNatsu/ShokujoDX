@@ -94,7 +94,7 @@ fn borer_part(ui: &mut egui::Ui, m: &MachineProfile, f: &mut FileSettings) {
     );
     ui.horizontal(|ui| {
         ui.label(tr("Borer (test)")).on_hover_text(tip);
-        let count = m.needles.unwrap_or(1).min(emb_model::needles::MAX_NEEDLES);
+        let count = m.needle_count();
         let text = |n: Option<u8>| match n {
             Some(n) => crate::i18n::fill("Needle {}", &[&n]),
             None => tr("None").to_string(),
@@ -103,7 +103,11 @@ fn borer_part(ui: &mut egui::Ui, m: &MachineProfile, f: &mut FileSettings) {
             .selected_text(text(f.borer_needle))
             .show_ui(ui, |ui| {
                 for n in std::iter::once(None).chain((1..=count).map(Some)) {
-                    ui.selectable_value(&mut f.borer_needle, n, text(n));
+                    if ui.selectable_value(&mut f.borer_needle, n, text(n)).clicked() && n.is_some() {
+                        // With a stop at each color change, the file never
+                        // selects the needle bar of the borer.
+                        f.color_stop = false;
+                    }
                 }
             })
             .response
@@ -162,7 +166,7 @@ fn files_part(ui: &mut egui::Ui, m: &MachineProfile, f: &mut FileSettings) {
     if holds(FilePart::Stops) {
         ui.checkbox(&mut f.start_stop, tr("Stop before the first stitch"))
             .on_hover_text(tr(
-                "The machine goes to the first stitch and stops, so that you can check the place.",
+                "The machine goes to the first stitch and stops, so that you can check the place. In a DST, TAP or EXP file a stop is one more entry in the needle sequence: see Hoop > Needles.",
             ));
     }
     grid("file_start").show(ui, |ui| {
@@ -208,10 +212,14 @@ fn files_part(ui: &mut egui::Ui, m: &MachineProfile, f: &mut FileSettings) {
         }
     }
     if any(FilePart::ColorStop) {
-        ui.checkbox(&mut f.color_stop, tr("Stop at a color change (TBF, U01)"))
+        let r = ui
+            .checkbox(&mut f.color_stop, tr("Stop at a color change (TBF, U01)"))
             .on_hover_text(tr(
-                "The file has a stop in place of the code that changes the needle, and you change the thread. The program then gives the colors no needles.",
+                "The file has a stop in place of the code that changes the needle, and you change the thread. The program then gives the colors no needles, and the machine cannot use a borer.",
             ));
+        if r.changed() && f.color_stop {
+            (f.borer_needle, f.borer_offset_mm) = (None, 0.0);
+        }
     }
     if any(FilePart::Speeds) {
         ui.checkbox(&mut f.no_speeds, tr("No codes for slow and fast (U01)"))
@@ -219,12 +227,12 @@ fn files_part(ui: &mut egui::Ui, m: &MachineProfile, f: &mut FileSettings) {
                 "For a machine that does not know these codes. Sew slowly then does nothing.",
             ));
     }
-    if holds(FilePart::Borer) && m.needles.is_some_and(|n| n > 1) {
+    if holds(FilePart::Borer) && m.needle_count() > 1 {
         borer_part(ui, m, f);
     }
     ui.horizontal(|ui| {
         let tip = tr(
-            "The program leaves out shorter stitches: they can break the thread. Lock stitches are not shorter than this too.",
+            "The program leaves out shorter stitches on a line: they can break the thread. Lock stitches get this length. Narrow satin and cut lines keep their shorter stitches.",
         );
         ui.label(tr("Shortest stitch")).on_hover_text(tip);
         let mut mm = m.shortest_stitch_mm();
@@ -689,18 +697,183 @@ mod tests {
         let mine = crate::machine_list::copy_for_user(&lib);
         let id = h.st.save_user_machine(mine, None).unwrap();
         h.st.set_machine_file(&id, no_trims());
-        assert!(h.st.settings.machine_files.is_empty() && h.st.user_machines_changed);
+        // Not in machines.toml: 0.9.0 would show no machine of the user.
+        assert_eq!(h.st.settings.machine_files[&id], no_trims());
+        let keys = |text: &str| -> Vec<String> {
+            let v: toml::Table = toml::from_str(text).unwrap();
+            let list = v["machine"].as_array().unwrap();
+            list.iter()
+                .flat_map(|m| m.as_table().unwrap().keys().cloned())
+                .collect()
+        };
+        let own = toml::to_string(&h.st.user_machines).unwrap();
+        assert!(!keys(&own).contains(&"file".to_string()), "{own}");
         assert_eq!(h.st.machines.get(&id).unwrap().file, no_trims());
         h.st.use_machine_files();
         assert_eq!(h.st.machines.get(&id).unwrap().file, no_trims());
         let text = h.st.export_machine_text(&id).unwrap();
+        assert!(!keys(&text).contains(&"file".to_string()) && text.contains("file_settings"));
         assert_eq!(h.st.import_machines_text(&text), Ok(1));
-        let new = h.st.user_machines.machines.last().unwrap();
-        assert!(new.id != id && new.file == no_trims());
+        let new = h.st.user_machines.machines.last().unwrap().id.clone();
+        assert!(new != id && h.st.machines.get(&new).unwrap().file == no_trims());
+        // An edit of the machine keeps them, and a delete takes them away.
+        let edit = h.st.user_machines.get(&new).unwrap().clone();
+        h.st.save_user_machine(edit, Some(&new)).unwrap();
+        assert_eq!(h.st.machines.get(&new).unwrap().file, no_trims());
+        h.st.delete_user_machine(&new);
+        assert!(!h.st.settings.machine_files.contains_key(&new));
+        // A machine with the settings in its own table (a file of a test
+        // version) gives them to the settings of the program.
+        let mut old = h.st.user_machines.clone();
+        old.machines[0].id = "older".into();
+        old.machines[0].file = no_trims();
+        h.st.add_user_machines(old);
+        h.st.use_machine_files();
+        assert!(h.st.user_machines.machines[0].file.is_standard());
+        assert_eq!(h.st.machines.get("older").unwrap().file, no_trims());
         // A copy of a library machine has the settings that the user gave it.
         h.st.set_machine_file("generic", no_trims());
         let copy = crate::machine_list::copy_for_user(h.st.machines.get("generic").unwrap());
         assert_eq!(copy.file, no_trims());
+    }
+
+    /// Each path that writes or sends machine files tells what the files do not
+    /// have: here the cut lines of a borer that the machine does not have.
+    #[test]
+    fn each_output_path_gives_the_notes() {
+        use crate::lettering::LetteringDialog;
+        let mut h = Harness::empty();
+        let circle = |r: f64| emb_model::ObjectKind::Running {
+            path: emb_geom::Path::ellipse(emb_geom::Point::ZERO, r, r),
+            params: Default::default(),
+        };
+        h.st.add_lettering(LetteringDialog::new(
+            emb_geom::Point::new(0.0, 20.0),
+            "NAME",
+            emb_model::FontRef::embroidery("Block Sans", ""),
+            10.0,
+        ));
+        h.st.doc.edit("Design", |d| {
+            d.machine = Some("tajima".into());
+            let t = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+            d.add_object(t, circle(8.0));
+            let hole = d.add_object(t, circle(3.0));
+            d.make_borer(&[hole], 1.0);
+        });
+        let note = h.st.output_notes(["dst"]);
+        assert_eq!(note.len(), 1, "{note:?}");
+        let note = note[0].clone();
+        let dir = std::env::temp_dir().join(format!("emb-notes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let project = dir.join("in.embproj");
+        std::fs::write(&project, emb_model::project::to_string(h.st.doc.design())).unwrap();
+        // The lines of the last job.
+        let lines = |st: &mut AppState| {
+            st.wait_jobs();
+            let j = st.jobs.jobs.last().unwrap();
+            j.lines.join(" ")
+        };
+        let mut said: Vec<(&str, String)> = Vec::new();
+        // Send to USB: the design, and designs of the library.
+        let drive = crate::send::Drive {
+            mount: dir.clone(),
+            label: "STICK".into(),
+            free: u64::MAX,
+            total: u64::MAX,
+        };
+        let target = crate::send::SendTarget {
+            label: "STICK".into(),
+            mount: dir.clone(),
+            folder: "usb".into(),
+        };
+        assert!(h.st.send_files_to(&target, &drive, None));
+        said.push(("send", lines(&mut h.st)));
+        assert!(h.st.send_files_to(&target, &drive, Some(std::slice::from_ref(&project))));
+        said.push(("send from the library", lines(&mut h.st)));
+        // Batch Output, and Output Design of all and of a part.
+        let profile = crate::output::OutputProfile::default();
+        h.st.queue_batch(vec![project.clone()], dir.join("batch"), profile, None);
+        said.push(("batch", lines(&mut h.st)));
+        let part = crate::parts::Part::Selection;
+        let ids: Vec<_> = h.st.doc.design().objects().iter().map(|o| o.id).collect();
+        h.st.selection.set_all(ids);
+        h.st.queue_output_part(&dir.join("part"), "part", part).unwrap();
+        said.push(("output of a part", lines(&mut h.st)));
+        std::fs::create_dir_all(dir.join("out")).unwrap();
+        h.st.queue_output_to(&dir.join("out"), "all", false, true).unwrap();
+        said.push(("output", lines(&mut h.st)));
+        // The email.
+        h.st.make_email(&|_, _| true);
+        said.push(("email", h.st.message.clone()));
+        // Team Names.
+        let text = h.st.doc.design().objects()[0].id;
+        h.st.doc.edit("Names", |d| {
+            let mut t = emb_model::TeamNames {
+                columns: vec![emb_model::TeamColumn {
+                    object: text,
+                    title: "Name".into(),
+                    max_width_mm: None,
+                    shown_height_mm: None,
+                }],
+                rows: Vec::new(),
+            };
+            t.import_text("Anna\nLee", false);
+            d.team_names = Some(t);
+        });
+        h.st.notice = None;
+        h.st.team_save_each(&dir.join("team")).unwrap();
+        said.push((
+            "team names",
+            h.st.notice.take().map_or(String::new(), |n| n.lines.join(" ")),
+        ));
+        // Output Hoopings.
+        h.st.doc.edit("Hoopings", |d| {
+            let one = emb_model::hooping::Hooping {
+                center: emb_geom::Point::ZERO,
+                turned: false,
+                position: None,
+            };
+            d.hooping = Some(emb_model::hooping::HoopingLayout {
+                hoop: "medium_130x180".into(),
+                hoopings: vec![one],
+                splits: Vec::new(),
+                overlap_mm: 0.5,
+                join_mm: 0.0,
+                margin_mm: 0.0,
+                marks: false,
+            });
+        });
+        h.st.run_output_hoopings(&dir.join("hoopings"), "h", false);
+        said.push(("hoopings", h.st.message.clone()));
+        std::fs::remove_dir_all(&dir).ok();
+        for (path, text) in said {
+            assert!(text.contains(&note), "{path}: {text}");
+        }
+    }
+
+    /// The number of needles that the user set decides if the borer is there.
+    #[test]
+    fn the_needles_of_the_user_and_the_borer() {
+        let mut h = Harness::new();
+        h.st.doc.edit("Machine", |d| d.machine = Some("tajima".into()));
+        let file = FileSettings {
+            borer_needle: Some(10),
+            ..Default::default()
+        };
+        h.st.set_machine_file("tajima", file);
+        let bar = |st: &AppState| st.machines.get("tajima").unwrap().borer();
+        assert_eq!(bar(&h.st), Some(10));
+        for (count, borer) in [(Some(6), None), (None, Some(10))] {
+            let mut s = h.st.settings.clone();
+            let setup = emb_model::NeedleSetup {
+                count,
+                ..Default::default()
+            };
+            s.needles.insert("tajima".into(), setup);
+            h.st.set_settings(s);
+            assert_eq!((bar(&h.st), h.st.plan_options().borer), (borer, borer.is_some()));
+        }
     }
 
     #[test]

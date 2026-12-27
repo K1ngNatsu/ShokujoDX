@@ -56,7 +56,9 @@ model.
   - **Stop at a color change** (TBF and U01): a stop in place of the code that
     changes the needle.
   - **No codes for slow and fast** (U01).
-  - **Shortest stitch**: the program leaves out shorter ones.
+  - **Shortest stitch**: the program leaves out shorter ones on a line. The
+    lock stitches get this length. Narrow satin and cut lines keep their
+    stitches; Design Info tells you how many are shorter.
 
   The stitches on the canvas, the time, the sheets and all the files follow.
   The window does not show what the format of the machine cannot hold, and
@@ -113,7 +115,8 @@ needle of the next color by itself. **Needles** (Hoop > Machine and Hoop) shows:
   the threads to change.
 - **Needle sequence**: the needle of each color in sew order. Type it on
   the machine for DST, TAP and EXP files; TBF and U01 files have the
-  needles.
+  needles. In DST, TAP and EXP files a stop has the code of a color change,
+  so it has an entry too: type its needle again.
 - **Keep these threads on the machine**: after you sew the design, its
   threads are on the needles. The next design uses them where it can, so
   you change fewer threads. **Clear the machine threads** forgets them.

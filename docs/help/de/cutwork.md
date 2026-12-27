@@ -67,9 +67,14 @@ Stichen davor und danach, damit kein Schnitt durch einen Rand geht.
 
 Nur **DST**- und **TBF**-Dateien (Tajima) und **U01**-Dateien (Barudan)
 können einen Bohrer benutzen. Eine TBF- oder U01-Datei hat die Nadel. Bei
-einer DST-Datei tippen Sie die Nadelfolge des Arbeitsblatts an der Maschine
-ein. Der Export sagt Ihnen, wenn ein Format keinen Bohrer benutzen kann:
-Sticken Sie diese Datei nicht.
+einer DST-Datei tippen Sie die Nadelfolge aus **Rahmen > Nadeln** oder vom
+Arbeitsblatt an der Maschine ein. Sie hat auch für jeden Stopp einen Eintrag,
+zum Beispiel "1, 1 (Stopp), 4, 2".
+
+Wenn die Maschine oder das Format keinen Bohrer benutzen kann, sind die
+Schnittlinien nicht in der Datei: Eine Nadel darf sie nicht sticken. Die
+Designinfo und der Export sagen es Ihnen. Das gilt auch für eine Maschine mit
+einer Nadel und mit **Stopp beim Farbwechsel**.
 
 Testen Sie die Datei zuerst auf Reststoff, mit der Hand nahe an der
 Stopptaste.

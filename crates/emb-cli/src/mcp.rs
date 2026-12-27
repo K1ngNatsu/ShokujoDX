@@ -2149,14 +2149,19 @@ fn fix_machine_file(_: &mut Session, a: &Args) -> Result<Out, String> {
     let (fixed, n) = emb_art::file_check::fix(&st, &opts, which);
     let out_path = a.need_text("out")?;
     crate::write_output_for(&input, &fixed, Path::new(out_path), machine)?;
-    out(json!({
+    let mut v = json!({
         "file": out_path,
         "joined": n.joined,
         "removed": n.removed,
         "split": n.split,
         "trimmed": n.trimmed,
         "locked": n.locked,
-    }))
+    });
+    let notes = crate::notes_for(&input, Path::new(out_path), machine);
+    if !notes.is_empty() {
+        v["warnings"] = json!(notes);
+    }
+    out(v)
 }
 
 fn show(s: &mut Session, _: &Args) -> Result<Out, String> {

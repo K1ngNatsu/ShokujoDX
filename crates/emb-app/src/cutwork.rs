@@ -56,7 +56,7 @@ impl AppState {
     /// that the files of its format can use.
     fn borer_bar(&self) -> Option<u8> {
         let m = self.doc.design().machine.as_deref()?;
-        self.machines.get(m)?.file_for_writer().borer_needle
+        self.machines.get(m)?.borer()
     }
 
     /// Makes cut lines of the borer from the selected lines. One undo step.
@@ -145,7 +145,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(match bar {
                         Some(n) => crate::i18n::fill("The borer is on needle {}.", &[&n]),
-                        None => tr("The machine of the design has no borer in its settings.").to_string(),
+                        None => tr("The machine of the design has no borer in its settings: its files do not have these cut lines.").to_string(),
                     });
                     settings = ui.link(tr("Machine Settings")).clicked();
                 });

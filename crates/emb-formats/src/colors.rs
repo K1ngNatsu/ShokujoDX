@@ -16,12 +16,30 @@
 //!   code of the thread, as pyembroidery does, and skips lines that are not
 //!   four numbers.
 
-use emb_model::{Rgb, Thread, ThreadId};
+use emb_model::{Rgb, StitchDesign, Thread, ThreadId};
 
 use crate::common::{Bytes, color_thread};
 
 /// The extensions of the thread color files.
 pub const EXTENSIONS: [&str; 3] = ["inf", "edr", "col"];
+
+/// The threads for the color files next to machine files of the formats
+/// `exts`: one for each color block, and for a DST, TAP or EXP file one more
+/// for each stop, because the file has the code of a color change there
+/// (ADR 0333).
+pub fn threads_of(s: &StitchDesign, exts: &[String]) -> Vec<Thread> {
+    let typed = |e: &String| emb_model::file_settings::STOP_IS_COLOR_CHANGE.contains(&e.as_str());
+    if !exts.iter().any(typed) {
+        return s.threads.clone();
+    }
+    let stops = emb_model::needles::stop_blocks(s);
+    (s.threads.iter().enumerate())
+        .flat_map(|(k, t)| {
+            let n = 1 + stops.iter().filter(|b| **b == k).count();
+            std::iter::repeat_n(t.clone(), n)
+        })
+        .collect()
+}
 
 /// Writes the threads as a COL file.
 pub fn write_col(threads: &[Thread]) -> Vec<u8> {

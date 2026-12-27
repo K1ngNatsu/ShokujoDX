@@ -424,7 +424,7 @@ pub fn check(s: &StitchDesign, opts: &PlanOptions) -> FileCheck {
 /// 0.1 mm grid of the files (a stitch of 0.3 mm on a slant is 0.28 mm on
 /// the grid). A stitch in the same needle hole is not counted.
 fn is_short(len: f64, opts: &PlanOptions) -> bool {
-    len > 1e-6 && len < opts.min_stitch_mm - GRID_MARGIN_MM
+    len > 1e-6 && len < opts.check_shortest_mm() - GRID_MARGIN_MM
 }
 
 /// A stitch longer than the longest stitch, with a margin for the 0.1 mm
@@ -561,24 +561,35 @@ fn join(s: &mut StitchDesign, opts: &PlanOptions) -> usize {
 }
 
 /// Removes the short stitches: the next stitch starts at the needle point
-/// before.
+/// before. With a longer shortest stitch of the user, a stitch between the
+/// two lengths goes only if it is on the way: a narrow column keeps its
+/// crossings (ADR 0333).
 fn remove_short(recs: &mut Vec<StitchRecord>, opts: &PlanOptions) -> usize {
     let mut out = Vec::with_capacity(recs.len());
-    let mut before: Option<Point> = None;
+    let (mut last, mut before): (Option<Point>, Option<Point>) = (None, None);
     let mut removed = 0;
-    for r in recs.iter() {
+    for (i, r) in recs.iter().enumerate() {
         match r.kind {
             StitchKind::Stitch => {
                 if let Some(b) = before
                     && is_short(b.distance(r.pos), opts)
                 {
-                    removed += 1;
-                    continue;
+                    let next = recs[i + 1..]
+                        .iter()
+                        .find(|r| !matches!(r.kind, StitchKind::Slow | StitchKind::Fast))
+                        .filter(|r| r.kind == StitchKind::Stitch);
+                    let on_way =
+                        |(a, n): (Point, &StitchRecord)| emb_model::file_settings::on_the_way(a, b, r.pos, n.pos);
+                    if b.distance(r.pos) < opts.min_stitch_mm - GRID_MARGIN_MM || last.zip(next).is_some_and(on_way) {
+                        removed += 1;
+                        continue;
+                    }
                 }
+                last = before;
                 before = Some(r.pos);
             }
             StitchKind::Slow | StitchKind::Fast => {}
-            _ => before = None,
+            _ => (last, before) = (None, None),
         }
         out.push(*r);
     }
@@ -642,7 +653,7 @@ fn trim_jumps(s: &mut StitchDesign, opts: &PlanOptions) -> usize {
 fn add_locks(s: &mut StitchDesign, opts: &PlanOptions) -> usize {
     let borer = of_borer(s);
     let recs = &mut s.records;
-    let far = 2.0 * emb_stitch::min_lock_mm(opts);
+    let far = (2.0 * emb_stitch::min_lock_mm(opts)).max(opts.shortest_mm);
     // (the record after which the lock goes, its points), in order.
     let mut inserts: Vec<(usize, [Point; 4])> = Vec::new();
     for piece in pieces(recs).into_iter().filter(|p| !borer[p[0]]) {

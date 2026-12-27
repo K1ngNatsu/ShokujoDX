@@ -101,9 +101,42 @@ pub fn format_name(ext: &str) -> String {
     name
 }
 
+/// The warning for a cut of the borer that leaves the field of the hoop.
+pub fn knife_out() -> String {
+    tr("With the offset in the file, the frame moves so far that a cut of the borer leaves the hoop field.").into()
+}
+
+/// The notes for the file of each hooping of `d`: a cut of the borer that
+/// leaves the field of its hoop (ADR 0334).
+pub fn knife_notes(d: &emb_model::Design, c: &crate::output::Catalogs) -> Vec<String> {
+    let machine = d.machine.as_deref().and_then(|m| c.machines.get(m));
+    let Some((m, layout)) = machine.zip(d.hooping.as_ref()) else {
+        return Vec::new();
+    };
+    let Some(hoop) = c
+        .hoops
+        .get(&layout.hoop)
+        .filter(|_| m.borer().is_some() && d.threads.iter().any(|t| t.borer))
+    else {
+        return Vec::new();
+    };
+    let opts = emb_stitch::PlanOptions::for_machine(m);
+    let out = d.hoopings(hoop).into_iter().enumerate().any(|(k, h)| {
+        let position = layout.hoopings.get(k).and_then(|h| h.position);
+        let field = position.and_then(|p| hoop.position_preset(p));
+        let plan = emb_stitch::build_plan(&h.design, &opts, &mut Default::default());
+        m.knife_out(&plan.stitches, field.as_ref().unwrap_or(hoop)).is_some()
+    });
+    out.then(knife_out).into_iter().collect()
+}
+
 /// The text of a file that the program did not write.
-pub fn not_written(ext: &str, stitches: &emb_model::StitchDesign) -> String {
-    emb_formats::why_not_written(ext, stitches)
+pub fn not_written(
+    ext: &str,
+    stitches: &emb_model::StitchDesign,
+    machine: Option<&emb_model::MachineProfile>,
+) -> String {
+    emb_formats::why_not_written(ext, stitches, machine)
         .unwrap_or_else(|| crate::i18n::fill("The program cannot write .{} files.", &[&ext]))
 }
 
@@ -155,6 +188,14 @@ pub fn format_notes<S: AsRef<str>>(
 }
 
 impl AppState {
+    /// What the files `exts` of the open design do not have, and what the user
+    /// must look at: for each window and command that writes or sends them.
+    pub fn output_notes<S: AsRef<str>>(&self, exts: impl IntoIterator<Item = S>) -> Vec<String> {
+        let mut notes = format_notes(self.doc.design(), &self.machines, exts);
+        notes.extend(knife_notes(self.doc.design(), &self.catalogs()));
+        notes
+    }
+
     pub fn open_export(&mut self) {
         // The machine's default format, if it can be written; else DST.
         let default = self
@@ -226,6 +267,12 @@ impl AppState {
                                 ],
                             ),
                             at: Some(self.plan_to_canvas(rec.pos)),
+                        });
+                    }
+                    if let Some(p) = machine.and_then(|m| m.knife_out(s, h)) {
+                        r.warnings.push(Issue {
+                            text: knife_out(),
+                            at: Some(self.plan_to_canvas(p)),
                         });
                     }
                     if let Some(m) = machine
@@ -316,7 +363,7 @@ impl AppState {
             machine.as_ref(),
             needles.as_ref(),
         )
-        .ok_or_else(|| not_written(format.ext(), &made.1.stitches))?;
+        .ok_or_else(|| not_written(format.ext(), &made.1.stitches, machine.as_ref()))?;
         emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         self.output_files
             .record([path], &self.output_owner(self.part_key(part)));
@@ -346,7 +393,7 @@ impl AppState {
             machine.as_ref(),
             needles.as_ref(),
         )
-        .ok_or_else(|| not_written(format.ext(), &plan.stitches))?;
+        .ok_or_else(|| not_written(format.ext(), &plan.stitches, machine.as_ref()))?;
         emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         self.output_files.record([path], &self.output_owner(String::new()));
 
@@ -405,18 +452,19 @@ pub fn dialog(ctx: &egui::Context, st: &mut AppState) {
         dlg.part = Part::All;
     }
     let ext = dlg.format.ext();
+    let machine = st.machine_for_files(st.doc.design().machine.as_deref());
     let (mut report, notes, no_room) = match dlg.part {
         Part::All => (
             st.export_report(),
             format_notes(st.doc.design(), &st.machines, [ext]),
-            emb_formats::why_not_written(ext, &st.plan_view().plan.stitches),
+            emb_formats::why_not_written(ext, &st.plan_view().plan.stitches, machine.as_ref()),
         ),
         part => {
             let made = st.design_part(part);
             (
                 st.report_of(&made.0, &made.1),
                 format_notes(&made.0, &st.machines, [ext]),
-                emb_formats::why_not_written(ext, &made.1.stitches),
+                emb_formats::why_not_written(ext, &made.1.stitches, machine.as_ref()),
             )
         }
     };

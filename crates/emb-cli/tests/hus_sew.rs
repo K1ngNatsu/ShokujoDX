@@ -32,11 +32,14 @@ fn the_corpus_comes_back_from_hus_and_sew_files() {
         for ext in ["hus", "sew"] {
             let Some(bytes) = write_machine(ext, &plan, name, "20260101000000") else {
                 assert!(ext == "sew" && changes >= 12, "{name}.{ext}");
-                assert!(why_not_written(ext, &plan).is_some_and(|w| w.contains("12")), "{name}");
+                assert!(
+                    why_not_written(ext, &plan, None).is_some_and(|w| w.contains("12")),
+                    "{name}"
+                );
                 full += 1;
                 continue;
             };
-            assert_eq!(why_not_written(ext, &plan), None, "{name}.{ext}");
+            assert_eq!(why_not_written(ext, &plan, None), None, "{name}.{ext}");
             let back = read_machine(ext, &bytes).unwrap();
             assert!(
                 places(&back, StitchKind::Stitch) == places(&plan, StitchKind::Stitch),

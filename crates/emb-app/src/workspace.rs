@@ -836,10 +836,13 @@ pub struct Settings {
     pub before_lesson: Option<crate::lesson::keep::BeforeLesson>,
     /// The trims of DST and TAP files that the user set, by machine id.
     pub trims: std::collections::BTreeMap<String, crate::setup::TrimSettings>,
-    /// The settings of the machine files that the user set for the machines
-    /// of the library, by machine id (ADR 0333). A machine of the user has
-    /// them in its profile.
-    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    /// The settings of the machine files that the user set, by machine id, also
+    /// for the user's own machines (ADR 0333). Each machine is read alone: a
+    /// wrong value does not take the settings of the others.
+    #[serde(
+        skip_serializing_if = "std::collections::BTreeMap::is_empty",
+        deserialize_with = "machine_files"
+    )]
     pub machine_files: std::collections::BTreeMap<String, emb_model::FileSettings>,
     /// The needles of each multi-needle machine and the threads on them,
     /// by machine id (ADR 0063).
@@ -884,6 +887,15 @@ pub struct Settings {
 /// the settings file then).
 fn standard_limits(l: &emb_art::parts::Limits) -> bool {
     *l == Default::default()
+}
+
+/// The file settings of the machines, without those with a wrong value.
+fn machine_files<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<std::collections::BTreeMap<String, emb_model::FileSettings>, D::Error> {
+    let all = std::collections::BTreeMap::<String, serde_json::Value>::deserialize(d)?;
+    let one = |(id, v)| Some((id, serde_json::from_value(v).ok()?));
+    Ok(all.into_iter().filter_map(one).collect())
 }
 
 impl Default for Settings {
@@ -1185,10 +1197,16 @@ impl Settings {
     /// A part (a value at the top) that is not right gets its start value,
     /// and the other parts stay.
     fn from_bytes(bytes: &[u8]) -> (Settings, bool) {
-        if let Ok(s) = serde_json::from_slice(bytes) {
-            return (s, true);
+        let whole = serde_json::from_slice::<serde_json::Value>(bytes);
+        if let Ok(s) = serde_json::from_slice::<Settings>(bytes) {
+            // The settings of a machine with a wrong value are left out.
+            let files = whole
+                .ok()
+                .and_then(|v| Some(v.get("machine_files")?.as_object()?.len()));
+            let all = files.is_none_or(|n| n == s.machine_files.len());
+            return (s, all);
         }
-        let Ok(serde_json::Value::Object(parts)) = serde_json::from_slice(bytes) else {
+        let Ok(serde_json::Value::Object(parts)) = whole else {
             return (Settings::default(), false);
         };
         let good: serde_json::Map<String, serde_json::Value> = parts
@@ -1489,7 +1507,7 @@ impl AppState {
                 // of the thread.
                 self.info_cache = None;
             }
-            let files = s.machine_files != self.settings.machine_files;
+            let files = s.machine_files != self.settings.machine_files || s.needles != self.settings.needles;
             self.settings = s;
             self.settings_changed = true;
             if files {
@@ -1501,9 +1519,6 @@ impl AppState {
     /// Writes the settings file if a setting changed: at the end of a drag,
     /// not in each frame of it.
     pub fn write_settings(&mut self) {
-        if std::mem::take(&mut self.user_machines_changed) {
-            self.write_user_machines();
-        }
         if !std::mem::take(&mut self.settings_changed) || !self.save_settings {
             return;
         }
@@ -3033,6 +3048,11 @@ mod tests {
         let later = r#"{"machine_files":{"tajima":{"later":1,"no_trims":true}}}"#;
         let later: Settings = serde_json::from_str(later).unwrap();
         assert!(later.machine_files["tajima"].no_trims);
+        // A wrong value takes only the settings of its own machine away, and
+        // the program says that a part was not read.
+        let bad = br#"{"machine_files":{"a":{"no_trims":true},"b":{"start_jumps":"x"},"c":{"end_stop":true}}}"#;
+        let (bad, all) = Settings::from_bytes(bad);
+        assert!(!all && bad.machine_files.keys().eq(["a", "c"]));
         let old: Settings = serde_json::from_str(r#"{"ribbon_tab":"Edit"}"#).unwrap();
         assert_eq!(old.ribbon_tab, crate::ribbon::RibbonTab::Digitize);
     }

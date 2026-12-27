@@ -44,6 +44,8 @@ pub mod vp3;
 pub mod wmf;
 pub mod xxx;
 
+use std::borrow::Cow;
+
 use emb_geom::text;
 use emb_model::{FilePart, StitchDesign};
 
@@ -63,10 +65,17 @@ pub const WRITE_EXTENSIONS: [&str; 12] = [
 /// program offers them as a test (ADR 0335).
 pub const TEST_FORMATS: [&str; 2] = ["hus", "sew"];
 
-/// Why [`write_machine`] gives no file of the format `ext` for `design`.
-pub fn why_not_written(ext: &str, design: &StitchDesign) -> Option<String> {
+/// Why [`write_machine_with`] gives no file of the format `ext` for `design`
+/// and the machine.
+pub fn why_not_written(
+    ext: &str,
+    design: &StitchDesign,
+    machine: Option<&emb_model::MachineProfile>,
+) -> Option<String> {
     match ext {
-        "sew" => sew::room(design).err().map(|e| e.to_string()),
+        "sew" => sew::room(&for_file(ext, design, machine, None).0)
+            .err()
+            .map(|e| e.to_string()),
         e if WRITE_EXTENSIONS.contains(&e) => None,
         _ => Some(text::fill("The program cannot write .{} files.", &[&ext])),
     }
@@ -159,11 +168,11 @@ pub fn write_machine_with(
     needles: Option<&emb_model::NeedlePlan>,
 ) -> Option<Vec<u8>> {
     let trim = machine.map(dst::TrimCode::for_machine).unwrap_or_default();
-    let file = (machine.map(|m| m.file_for_writer())).filter(|f| !f.is_standard());
-    let own = file.as_ref().and_then(|f| f.for_writer(design, ext));
-    let design = own.as_ref().unwrap_or(design);
+    let file = (machine.map(|m| m.file_for_writer(ext))).filter(|f| !f.is_standard());
+    let (own, own_needles) = for_file(ext, design, machine, needles);
+    let design = own.as_ref();
     // The operator changes the thread: the file has no needles.
-    let needles = needles.filter(|_| !file.as_ref().is_some_and(|f| f.color_stop));
+    let needles = (own_needles.as_deref()).filter(|_| !file.as_ref().is_some_and(|f| f.color_stop));
     let with_needles = |write: &dyn Fn(&StitchDesign, &[u8]) -> Vec<u8>| match needles {
         Some(p) => write(&p.with_stops(design), &p.blocks),
         None => write(design, &[]),
@@ -189,6 +198,34 @@ pub fn write_machine_with(
         "sew" => sew::write(design).ok()?,
         _ => return None,
     })
+}
+
+/// The stitches and the needles as the file `ext` of the machine has them:
+/// with the codes that its settings change (ADR 0333), and with no cut lines of
+/// a borer if the machine does not find a borer in this file (ADR 0334). In a
+/// file whose needles the user types, the codes of their blocks stay, so the
+/// sequence of the sheets stays right.
+#[allow(clippy::type_complexity)]
+fn for_file<'a>(
+    ext: &str,
+    design: &'a StitchDesign,
+    machine: Option<&emb_model::MachineProfile>,
+    needles: Option<&'a emb_model::NeedlePlan>,
+) -> (Cow<'a, StitchDesign>, Option<Cow<'a, emb_model::NeedlePlan>>) {
+    let mut needles = needles.map(Cow::Borrowed);
+    let mut design = Cow::Borrowed(design);
+    if machine.and_then(|m| m.borer_in(ext)).is_none() {
+        let codes = emb_model::file_settings::STOP_IS_COLOR_CHANGE.contains(&ext);
+        if let Some((s, kept)) = emb_model::file_settings::without_borer(&design, codes) {
+            design = Cow::Owned(s);
+            needles = needles.map(|n| Cow::Owned(n.with_blocks(&kept)));
+        }
+    }
+    let file = machine.map(|m| m.file_for_writer(ext)).filter(|f| !f.is_standard());
+    if let Some(s) = file.and_then(|f| f.for_writer(&design, ext)) {
+        design = Cow::Owned(s);
+    }
+    (design, needles)
 }
 
 /// The formats that keep a jump with no move. In the others it is a trim
@@ -250,6 +287,14 @@ pub fn design_notes(ext: &str, design: &emb_model::Design) -> Vec<String> {
 pub fn file_notes(ext: &str, design: &emb_model::Design, machine: Option<&emb_model::MachineProfile>) -> Vec<String> {
     let mut lines = design_notes(ext, design);
     lines.extend(borer_notes(ext, design, machine));
+    lines.extend(settings_notes(ext, machine));
+    lines
+}
+
+/// What a file does not have of the file settings of the machine (ADR 0333).
+/// For a file of the library, which has no design, these are all the notes.
+pub fn settings_notes(ext: &str, machine: Option<&emb_model::MachineProfile>) -> Vec<String> {
+    let mut lines = Vec::new();
     let Some(m) = machine.filter(|m| !m.file.is_standard()) else {
         return lines;
     };
@@ -288,20 +333,14 @@ fn borer_notes(ext: &str, design: &emb_model::Design, machine: Option<&emb_model
     let mut lines = Vec::new();
     if !FilePart::Borer.in_format(ext) {
         lines.push(text::fill(
-            "No public description says how a machine finds a borer in a {} file: the holes are in the file as a normal color. Do not sew it.",
+            "No public description says how a machine finds a borer in a {} file: the cut lines of the borer are not in the file.",
             &[&name],
         ));
-    } else if ext != "dst" {
-        let has = machine.is_some_and(|m| {
-            m.borer_needle(m.needles.unwrap_or(emb_model::needles::MAX_NEEDLES))
-                .is_some()
-        });
-        if !has {
-            lines.push(text::fill(
-                "The borer has no needle bar in the {} file: set it in Hoop > Machine Settings > Machine Files.",
-                &[&name],
-            ));
-        }
+    } else if machine.and_then(|m| m.borer_in(ext)).is_none() {
+        lines.push(text::fill(
+            "The machine has no needle bar with a borer (Hoop > Machine Settings > Machine Files): the cut lines of the borer are not in the {} file.",
+            &[&name],
+        ));
     }
     let sewn = design.sewn_with_borer();
     if sewn > 0 {
@@ -470,7 +509,7 @@ mod lib_tests {
             assert_eq!(n(&back), n(&d), "{ext}");
         }
         assert!(write_machine("shv", &d, "t", "").is_none());
-        assert!(why_not_written("shv", &d).is_some() && why_not_written("sew", &d).is_none());
+        assert!(why_not_written("shv", &d, None).is_some() && why_not_written("sew", &d, None).is_none());
         assert!(read_needles("dst", &[]).is_empty());
         assert!(write_machine("10o", &d, "t", "").is_none());
         assert!(read_machine("abc", &[]).is_err());

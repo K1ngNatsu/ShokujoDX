@@ -325,7 +325,7 @@ pub fn write_output_with(
         "svg" => emb_render::svg::picture(&emb_render::segments(s), &[], 0.4, 2.0, None).into_bytes(),
         e => emb_formats::write_machine_with(e, s, &stem(path), &date, machine, needles).ok_or_else(|| {
             if emb_formats::WRITE_EXTENSIONS.contains(&e)
-                && let Some(why) = emb_formats::why_not_written(e, s)
+                && let Some(why) = emb_formats::why_not_written(e, s, machine)
             {
                 return format!("{}: {why}", path.display());
             }
@@ -337,6 +337,15 @@ pub fn write_output_with(
         })?,
     };
     emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// What the file `path` of `input` does not have of the design or of the
+/// settings of the machine (ADR 0333).
+pub fn notes_for(input: &Input, path: &Path, machine: Option<&str>) -> Vec<String> {
+    let Input::Design(d) = input else { return Vec::new() };
+    let catalog = MachineCatalog::builtin();
+    let profile = machine.or(d.machine.as_deref()).and_then(|m| catalog.get(m));
+    emb_formats::file_notes(&extension(path), d, profile)
 }
 
 /// FNV-1a hash of all records, with positions rounded to 0.001 mm. Golden

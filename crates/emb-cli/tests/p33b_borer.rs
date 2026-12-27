@@ -185,7 +185,7 @@ fn the_notes_say_what_a_file_cannot_do() {
     let without = machine("tbf", None, 0.0);
     assert_eq!(
         [notes("dst", &without), notes("tbf", &without), notes("u01", &without)],
-        [0, 1, 1]
+        [1, 1, 1]
     );
     for ext in emb_formats::WRITE_EXTENSIONS {
         if !["dst", "tbf", "u01"].contains(&ext) {
@@ -222,7 +222,7 @@ fn the_borer_is_not_a_color_of_the_design() {
     emb_model::quicker::apply(&mut merged, &quick, &|_| 1);
     assert_eq!(merged.objects().iter().filter(|o| o.thread == borer).count(), 2);
     // The stitches as a design of their own.
-    let s = sew(&d, &machine("dst", None, 0.0));
+    let s = sew(&d, &machine("dst", Some(4), 0.0));
     let own = emb_model::design_from_stitches(&s, "own");
     assert_eq!(own.threads.iter().filter(|t| t.borer).count(), 1);
     assert_eq!(own.sewn_with_borer(), 0);

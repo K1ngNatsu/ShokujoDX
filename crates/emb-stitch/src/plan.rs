@@ -7,8 +7,8 @@
 
 use emb_geom::{Point, Transform, text};
 use emb_model::{
-    Design, DesignObject, FilePart, FileSettings, FunctionKind, MachineProfile, ObjectId, ObjectKind, RunPass,
-    RunStyle, StitchDesign, StitchFunction, StitchKind, StitchPlace, StitchRecord, Thread, ThreadId, Ties, TrimMode,
+    Design, DesignObject, FileSettings, FunctionKind, MachineProfile, ObjectId, ObjectKind, RunPass, RunStyle,
+    StitchDesign, StitchFunction, StitchKind, StitchPlace, StitchRecord, Thread, ThreadId, Ties, TrimMode,
 };
 
 use std::collections::HashMap;
@@ -32,6 +32,14 @@ pub fn min_lock_mm(opts: &PlanOptions) -> f64 {
     opts.min_stitch_mm.max(MIN_LOCK_MM)
 }
 
+/// The length that lock stitches should have at least, mm. With a longer
+/// shortest stitch of the user, the lock stitches are as long as it (a design
+/// must never lose its lock stitches, ADR 0333); where there is no room for
+/// it, they are as short as with no setting.
+pub fn wanted_lock_mm(opts: &PlanOptions) -> f64 {
+    opts.shortest_mm.max(min_lock_mm(opts))
+}
+
 /// A lock at `at`: two short stitches forward toward `toward` and back,
 /// ending where they started. `None` if the stitches would be shorter than
 /// [`min_lock_mm`]: shorter lock stitches hold nothing, break the thread,
@@ -39,7 +47,12 @@ pub fn min_lock_mm(opts: &PlanOptions) -> f64 {
 /// and the fix of machine files make their locks with it.
 pub fn lock_points(at: Point, toward: Point, opts: &PlanOptions) -> Option<[Point; 4]> {
     let u = (toward - at).normalized()?;
-    let len = opts.lock_mm.min(at.distance(toward) / 2.0);
+    // With a shortest stitch of the user, all of the way to `toward`.
+    let len = if opts.shortest_mm > opts.lock_mm {
+        opts.shortest_mm.min(at.distance(toward))
+    } else {
+        opts.lock_mm.min(at.distance(toward) / 2.0)
+    };
     if len < min_lock_mm(opts) {
         return None;
     }
@@ -53,7 +66,13 @@ pub fn lock_points(at: Point, toward: Point, opts: &PlanOptions) -> Option<[Poin
 fn ties_at(at: Point, toward: Point, ties: &Ties, opts: &PlanOptions) -> Option<Vec<Point>> {
     let own = ties.length_mm > 0.0;
     let q = if own {
-        let len = ties.length_mm.min(Ties::MAX_LENGTH_MM).min(at.distance(toward));
+        let long = ties.length_mm.min(Ties::MAX_LENGTH_MM);
+        let long = if opts.shortest_mm > opts.min_stitch_mm {
+            long.max(opts.shortest_mm)
+        } else {
+            long
+        };
+        let len = long.min(at.distance(toward));
         if len < min_lock_mm(opts) {
             return None;
         }
@@ -88,6 +107,11 @@ pub struct PlanOptions {
     pub max_stitch_mm: f64,
     /// Shorter stitches are dropped (not lock stitches, not the first stitch after a jump).
     pub min_stitch_mm: f64,
+    /// The shortest stitch that the user set, if it is longer than
+    /// [`PlanOptions::min_stitch_mm`]: a shorter stitch goes only if it is on
+    /// the way (`emb_model::file_settings::on_the_way`), so satin keeps its
+    /// crossings, and never in a cut line. 0: none.
+    pub shortest_mm: f64,
     /// Same-color gaps up to this length get a travel stitch; longer gaps get a trim.
     pub trim_mm: f64,
     /// Length of tie-in and tie-off stitches.
@@ -98,9 +122,9 @@ pub struct PlanOptions {
     /// What the machine files of the machine have at their start and end,
     /// and if they have trims and speed codes (ADR 0333).
     pub file: FileSettings,
-    /// The borer has no thread to cut (ADR 0334): no trims in its cut lines.
-    /// Only for machines whose files can use a borer; the others get a trim
-    /// between the parts of a cut line, so the needle lifts.
+    /// The machine has a borer (ADR 0334). It has no thread, so its cut lines
+    /// have no trims. For a machine with no borer the plan leaves the cut lines
+    /// out: a needle must not sew them.
     pub borer: bool,
 }
 
@@ -109,6 +133,7 @@ impl Default for PlanOptions {
         Self {
             max_stitch_mm: 12.1,
             min_stitch_mm: 0.3,
+            shortest_mm: 0.0,
             trim_mm: 2.0,
             lock_mm: 0.5,
             travel_mm: None,
@@ -130,14 +155,23 @@ impl PlanOptions {
         }
     }
 
+    /// The shortest stitch that the check asks for, mm: the one of the user or
+    /// of the machine.
+    pub fn check_shortest_mm(&self) -> f64 {
+        self.min_stitch_mm.max(self.shortest_mm)
+    }
+
     pub fn for_machine(m: &MachineProfile) -> Self {
         let d = Self::default();
+        let shortest = m.shortest_stitch_mm();
+        let longer = shortest > m.min_stitch_length_mm;
         Self {
             max_stitch_mm: m.max_stitch_length_mm,
-            min_stitch_mm: m.shortest_stitch_mm(),
+            min_stitch_mm: shortest.min(m.min_stitch_length_mm),
+            shortest_mm: if longer { shortest } else { 0.0 },
             trim_mm: m.trim_gap_mm.unwrap_or(d.trim_mm),
             file: m.file.for_plan(&m.default_format),
-            borer: FilePart::Borer.in_format(&m.default_format),
+            borer: m.borer().is_some(),
             ..d
         }
     }
@@ -315,6 +349,7 @@ pub fn build_plan_until(
         warnings: Vec::new(),
         design,
         inside,
+        borer: opts.borer,
     };
     // The object before sews over foam.
     let mut last_puff = false;
@@ -683,6 +718,8 @@ struct Router<'a> {
     design: &'a Design,
     /// The objects that sew inside another object. Each goes when it sews.
     inside: HashMap<ObjectId, Inserted>,
+    /// The machine has a borer.
+    borer: bool,
 }
 
 impl Router<'_> {
@@ -740,6 +777,14 @@ impl Router<'_> {
     }
 
     fn own_steps(&mut self, obj: &DesignObject, host: Option<&DesignObject>, needle: &mut Point, out: &mut Vec<Step>) {
+        // A needle must not sew what is for the knife (ADR 0334).
+        if !self.borer && obj.kind.sews() && self.design.is_borer(obj.thread) {
+            self.warnings.push(PlanWarning {
+                object: Some(obj.id),
+                message: text::tr("the machine of the design has no borer").into(),
+            });
+            return;
+        }
         let stitches = self.cache.get(obj, self.to_design.apply(*needle));
         let runs = match stitches.as_ref() {
             Ok(s) => &s.runs,
@@ -1355,8 +1400,7 @@ impl<'a> Builder<'a> {
         if self.opts.borer && self.at_borer() {
             return false;
         }
-        let cuts = |o: &DesignObject| matches!(&o.kind, ObjectKind::Running { params, .. } if params.cut);
-        !self.opts.file.no_trims || self.design.object(self.now).is_some_and(cuts)
+        !self.opts.file.no_trims || self.is_cut()
     }
 
     /// The borer has the block that sews now.
@@ -1369,6 +1413,26 @@ impl<'a> Builder<'a> {
     /// least [`MIN_LOCK_MM`].
     fn min_lock(&self) -> f64 {
         min_lock_mm(self.opts)
+    }
+
+    /// The stitch to `p` is shorter than the shortest stitch of the user and
+    /// on the way to `next`. Cut lines keep each cut.
+    fn leaves_out(&self, p: Point, next: Option<&Point>) -> bool {
+        let stitch = |r: Option<&StitchRecord>| r.is_some_and(|r| r.kind == StitchKind::Stitch);
+        let (Some(prev), Some(next)) = (self.prev, next) else {
+            return false;
+        };
+        self.needle.distance(p) < self.opts.shortest_mm
+            && !self.out
+            && stitch(self.recs.last())
+            && !self.is_cut()
+            && emb_model::file_settings::on_the_way(prev, self.needle, p, *next)
+    }
+
+    /// The object that sews now is a cut line.
+    fn is_cut(&self) -> bool {
+        let cut = |o: &DesignObject| matches!(&o.kind, ObjectKind::Running { params, .. } if params.cut);
+        self.at_borer() || self.design.object(self.now).is_some_and(cut)
     }
 
     /// Two short stitches forward and back toward `toward`, ending where
@@ -1393,6 +1457,9 @@ impl<'a> Builder<'a> {
         } else {
             0.0
         };
+        if self.opts.shortest_mm > 0.0 {
+            return own.max(wanted_lock_mm(self.opts)).max(2.0 * self.min_lock());
+        }
         own.max(2.0 * self.min_lock())
     }
 
@@ -1784,7 +1851,10 @@ impl<'a> Builder<'a> {
         }
         for (k, &p) in rest.iter().enumerate() {
             let at = self.recs.len();
-            self.stitch(p, exact);
+            let act_here = acts.peek().is_some_and(|(at, _)| *at == k + 1);
+            if exact || act_here || !self.leaves_out(p, rest.get(k + 1)) {
+                self.stitch(p, exact);
+            }
             if travel.get(k).copied().unwrap_or(false) {
                 self.mark_travel(at);
             }
