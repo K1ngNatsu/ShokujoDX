@@ -748,7 +748,7 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
                 }
                 ui.horizontal_wrapped(|ui| {
                     for (i, p) in c.product.placements().iter().enumerate() {
-                        if ui.selectable_label(c.placement == i, big(p.name, 16.0)).clicked() {
+                        if ui.selectable_label(c.placement == i, big(tr(p.name), 16.0)).clicked() {
                             c.placement = i;
                         }
                     }
