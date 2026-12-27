@@ -206,6 +206,26 @@ hoopings (0.6 s).
   - The warning for a part outside used the box of the part. In a round
     hoop and for a grid on a slant the warning was wrong.
 
+**Found by an independent audit, and fixed** (the same day):
+
+- A layout with one hooping sent the plain design to the USB stick, not
+  turned and not centered. The email, Output Design, Batch Output and
+  `emb-cli output` and `convert` wrote the plain design for each layout.
+  All now write a file for each hooping (ADR 0331).
+- An object that went whole to a later hooping could cover an object on
+  top of it; a letter over the split line on a fill that is cut too, and a
+  column on a slant. The hoopings keep the sew order, or a warning names
+  the two objects (ADR 0332).
+- The parts of a satin with bands and with stitches longer than the field
+  took the band of their own width, so each band sewed at a wrong place.
+- With a split line in the form of an S, a part of each stitch longer than
+  the field was not sewn (9 % of the column of the test).
+- In a stitch object, a short stitch over a cut could go over a trim, and
+  the trim came before a later line.
+- The help said that each object that fits one hooping stays whole. Fills,
+  appliqué, vector objects and lines are cut. The comments of three hoops
+  named programs; they say "support page of the maker".
+
 **Checked, no fault.** Old project files, hoop files and settings files
 have no new field; undo (the hoopings are made from the design); rails of
 no length, crossed rails, coordinates of 900 m, join overlaps of 0, below

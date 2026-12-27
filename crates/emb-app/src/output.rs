@@ -373,6 +373,7 @@ pub fn batch_files(
             }),
             None => project::load(p).map_err(|e| e.to_string()),
         };
+        let mut notes = Vec::new();
         let result = design.and_then(|d| {
             let opts = d
                 .machine
@@ -389,19 +390,22 @@ pub fn batch_files(
             // The same design there (a second run) is no other design.
             let other = proj.exists() && std::fs::read_to_string(&proj).ok() != Some(project::to_string(&d));
             let keep = if other { Project::Leave } else { Project::Write };
-            Ok((write_files(&d, &plan, c, profile, folder, &name, keep)?, other, proj))
+            let files = write_files(&d, &plan, c, profile, folder, &name, keep)?;
+            notes = hooping_notes(&d, c.hoops);
+            Ok((files, other, proj))
         });
         if let Ok((files, ..)) = &result {
             written.extend(files.iter().cloned());
         }
-        lines.push(match result {
+        let line = match result {
             Ok((files, true, proj)) => Ok(crate::i18n::fill(
                 "{}: {} files (the project file {} is there already with other contents, so it was not written)",
                 &[&p.display(), &files.len(), &proj.display()],
             )),
             Ok((files, false, _)) => Ok(crate::i18n::fill("{}: {} files", &[&p.display(), &files.len()])),
             Err(e) => Err(crate::i18n::fill("{}: not written: {}", &[&p.display(), &e])),
-        });
+        };
+        lines.push(line.map(|l| std::iter::once(l).chain(notes).collect::<Vec<_>>().join("\n")));
     }
     (lines, written)
 }
@@ -540,8 +544,16 @@ fn output_name(design: &Design, profile: &OutputProfile, name: &str) -> String {
     }
 }
 
+/// The warnings of the hoopings of `design`, for the list of a job.
+fn hooping_notes(design: &Design, hoops: &HoopCatalog) -> Vec<String> {
+    let outs = design.hoopings_of(hoops).unwrap_or_default();
+    outs.into_iter().flat_map(|h| h.warnings).collect()
+}
+
 /// Writes the files of the profile for one design to `folder` as `name.*`,
-/// and the project file as `keep` says. Returns the files.
+/// and the project file as `keep` says. A design in hoopings has a machine
+/// file for each of them, `name_1.*`, `name_2.*`, …; the sheets and the
+/// pictures are of all of the design. Returns the files.
 pub fn write_files(
     design: &Design,
     plan: &emb_stitch::StitchPlan,
@@ -569,11 +581,30 @@ pub fn write_files(
         .as_deref()
         .and_then(|id| c.machines.get(id))
         .map(|m| crate::setup::machine_with(m, c.trims));
-    let needles = c.needle_plan(design, stitches);
-    for ext in formats(profile, design, c.machines).into_iter().filter(|_| sews) {
-        let bytes = emb_formats::write_machine_with(&ext, stitches, name, &date, machine.as_ref(), needles.as_ref())
-            .ok_or_else(|| crate::i18n::fill(".{} cannot be written", &[&ext]))?;
-        write(folder.join(format!("{name}.{ext}")), &bytes, &mut written)?;
+    // The machine files: of the design, or of each hooping of its layout.
+    let hoopings: Vec<(String, Design, StitchDesign)> = design
+        .hoopings_of(c.hoops)?
+        .into_iter()
+        .enumerate()
+        .map(|(k, h)| {
+            let opts = design.machine.as_deref().and_then(|id| c.machines.get(id));
+            let opts = opts.map(emb_stitch::PlanOptions::for_machine).unwrap_or_default();
+            let plan = emb_stitch::build_plan(&h.design, &opts, &mut Default::default());
+            (format!("{name}_{}", k + 1), h.design, plan.stitches)
+        })
+        .collect();
+    let mut machine_files: Vec<(&str, &Design, &StitchDesign)> =
+        hoopings.iter().map(|(name, d, s)| (name.as_str(), d, s)).collect();
+    if machine_files.is_empty() {
+        machine_files.push((name, design, stitches));
+    }
+    for (name, d, s) in machine_files.into_iter().filter(|(_, _, s)| s.stitch_count() > 0) {
+        let needles = c.needle_plan(d, s);
+        for ext in formats(profile, design, c.machines) {
+            let bytes = emb_formats::write_machine_with(&ext, s, name, &date, machine.as_ref(), needles.as_ref())
+                .ok_or_else(|| crate::i18n::fill(".{} cannot be written", &[&ext]))?;
+            write(folder.join(format!("{name}.{ext}")), &bytes, &mut written)?;
+        }
     }
     if profile.color_files && sews {
         for ext in emb_formats::colors::EXTENSIONS {
@@ -840,6 +871,7 @@ impl AppState {
             Ok(crate::jobs::JobOutput {
                 message: crate::i18n::fill("Output: {} files in {}", &[&files.len(), &f.display()]),
                 files,
+                lines: hooping_notes(&design, &catalogs.hoops),
                 not_written: Some(p),
                 ..Default::default()
             })

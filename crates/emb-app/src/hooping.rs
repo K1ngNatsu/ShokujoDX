@@ -285,6 +285,24 @@ impl AppState {
         v
     }
 
+    /// The hoopings whose machine files are the files of the open design.
+    /// Empty if the design is one file (it has no hoopings). An error if the
+    /// hoop of the layout is not in the list. All that writes or sends the
+    /// machine files of the open design takes them from here.
+    pub fn file_views(&mut self) -> Result<Arc<Vec<HoopingView>>, String> {
+        let layout = self.doc.design().hooping.as_ref();
+        if layout.is_none_or(|l| l.hoopings.is_empty()) {
+            return Ok(Default::default());
+        }
+        if self.layout_hoop().is_none() {
+            return Err(tr("The hoop of the layout is not in the hoop list.").into());
+        }
+        let views = self.hooping_views();
+        // Nothing sews: the checks of one file say it.
+        let sews = views.iter().any(|v| v.plan.stitches.stitch_count() > 0);
+        Ok(if sews { views } else { Default::default() })
+    }
+
     /// Writes one machine file (and the files of the Output design
     /// profile) for each hooping to `folder` as `name_1.*`, `name_2.*`, …,
     /// and the hooping sheet `name hoopings.pdf`. Returns the files.

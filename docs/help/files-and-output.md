@@ -79,7 +79,9 @@ Attach the zip file to the message.
 **Output > Output Design** makes all the files of production in one step,
 in a folder:
 
-- the **Machine files** (one or more formats) and the project file;
+- the **Machine files** (one or more formats) and the project file; a
+  design in hoopings gets a machine file for each hooping (name_1,
+  name_2, …);
 - the **Production worksheet** and the **Approval sheet** (PDF), with a
   **Barcode on the worksheet** if you want one, and the **Paper** size;
 - the **Design picture** (PNG, with the 3D thread look if you want) and

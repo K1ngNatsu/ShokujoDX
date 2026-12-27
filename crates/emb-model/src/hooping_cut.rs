@@ -25,6 +25,8 @@ const COLUMN_CHANGE_MM: f64 = 15.0;
 /// The same for single stitches and lines of a grid: their cut is at a
 /// needle point.
 const STITCH_CHANGE_MM: f64 = 5.0;
+/// The same where the sew order needs the cut at the split line.
+const STRICT_CHANGE_MM: f64 = 0.05;
 /// A step outside the field costs this many times its length.
 const OUTSIDE: f64 = 1000.0;
 /// The steps along a satin column, mm.
@@ -61,7 +63,30 @@ impl Piece {
     }
 }
 
+/// How an object goes to the hoopings if the sew order needs it (see
+/// `hooping_order`).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct Mode {
+    pub side: Side,
+    /// Cut at the split line, and a letter in its parts too: a change of the
+    /// hooping costs nearly nothing.
+    pub strict: bool,
+}
+
+/// The hooping of a step that is in more than one zone.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) enum Side {
+    /// The hooping of its middle.
+    #[default]
+    Middle,
+    /// The first one: another object must be on top.
+    Early,
+    /// The last one: the object must be on top.
+    Late,
+}
+
 /// The zones and the fields of the hoopings, in design coordinates.
+#[derive(Clone)]
 pub(crate) struct Fields<'a> {
     /// The zones of each hooping.
     pub zones: &'a [Vec<Region>],
@@ -73,9 +98,33 @@ pub(crate) struct Fields<'a> {
     pub margin: f64,
     /// Half the join overlap: a column goes this far past its cut, mm.
     pub ext: f64,
+    pub mode: Mode,
 }
 
 impl Fields<'_> {
+    /// The same fields with another mode.
+    pub fn with(&self, mode: Mode) -> Self {
+        Fields { mode, ..self.clone() }
+    }
+
+    /// The first or the last hooping whose zones (with the join overlap)
+    /// touch a corner of `pts`. `None` for [`Side::Middle`] and outside all
+    /// zones.
+    fn by_side(&self, pts: &[Point]) -> Option<usize> {
+        let mut has = (0..self.len()).filter(|k| pts.iter().any(|p| self.grown[*k].iter().any(|r| r.contains(*p))));
+        match self.mode.side {
+            Side::Middle => None,
+            Side::Early => has.next(),
+            Side::Late => has.next_back(),
+        }
+    }
+
+    /// The strict mode cuts something with these corners.
+    fn must_cut(&self, pts: &[Point]) -> bool {
+        let zones = (0..self.len()).filter(|k| pts.iter().any(|p| self.zones[*k].iter().any(|r| r.contains(*p))));
+        self.mode.strict && self.mode.side == Side::Middle && zones.count() > 1
+    }
+
     pub fn len(&self) -> usize {
         self.zones.len()
     }
@@ -108,13 +157,6 @@ impl Fields<'_> {
         }
     }
 
-    fn fits_box(&self, k: usize, b: &BBox) -> bool {
-        self.fits(
-            k,
-            &[b.min, b.max, Point::new(b.min.x, b.max.y), Point::new(b.max.x, b.min.y)],
-        )
-    }
-
     /// The hooping whose zone has `p`; `near` if `p` is on a split line or
     /// outside all zones.
     fn zone(&self, p: Point, near: usize) -> usize {
@@ -130,6 +172,9 @@ impl Fields<'_> {
     /// its corners at `pts`: the hooping of the zone, else the nearest
     /// hooping where it fits. `None` if it fits no hooping.
     fn whole(&self, c: Point, pts: &[Point], near: usize) -> Option<usize> {
+        if let Some(k) = self.by_side(pts).filter(|k| self.fits(*k, pts)) {
+            return Some(k);
+        }
         let own = self.zone(c, near);
         if self.fits(own, pts) {
             return Some(own);
@@ -144,10 +189,13 @@ impl Fields<'_> {
     /// this far past a cut, and must fit there too.
     fn assign(&self, steps: &[Step], change_mm: f64, ext: f64) -> Vec<usize> {
         let n = self.len();
+        let change_mm = if self.mode.strict { STRICT_CHANGE_MM } else { change_mm };
         let mut own = Vec::with_capacity(steps.len());
         let mut near = 0;
         for s in steps {
-            near = if s.early {
+            near = if let Some(k) = self.by_side(&s.corners) {
+                k
+            } else if s.early {
                 self.zone(s.a, near).min(self.zone(s.b, near))
             } else {
                 self.zone(s.a.midpoint(s.b), near)
@@ -279,8 +327,21 @@ impl Fields<'_> {
                     params: params.clone(),
                 };
                 if k == WIDE {
-                    let parts = self.along(&geometry).into_iter();
-                    return parts.map(|(k, g)| Piece::new(k, kind(g))).collect();
+                    // A band of the parts is not the band of the column: the
+                    // parts are of the column of the band, with no band and
+                    // each with its own underlay.
+                    let band = params
+                        .active_band()
+                        .and_then(|b| Some((geometry.band(&b)?, params.banded(&b))));
+                    let (geometry, params) = match band {
+                        Some((g, p)) => (g, SatinParams { band: None, ..p }),
+                        None => (geometry, params.clone()),
+                    };
+                    let part = |(k, geometry)| {
+                        let params = params.clone();
+                        Piece::new(k, ObjectKind::Satin { geometry, params })
+                    };
+                    return self.along(&geometry).into_iter().map(part).collect();
                 }
                 // All parts sew in one direction, so the light falls on
                 // their stitches in the same way.
@@ -316,29 +377,59 @@ impl Fields<'_> {
         for (k, zone) in self.grown.iter().enumerate() {
             for r in zone {
                 let r = std::slice::from_ref(r);
-                let kept: Vec<Option<(f64, f64)>> = pairs.iter().map(|&(a, b)| longest_in(r, a, b)).collect();
-                // A new column where a stitch has no part, or a part that
-                // does not touch the part of the stitch before it.
-                let mut run: Vec<(Point, Point)> = Vec::new();
-                let mut before: Option<(f64, f64)> = None;
-                for (i, span) in kept.iter().copied().chain([None]).enumerate() {
-                    if !before.zip(span).is_some_and(|(p, s)| s.0 <= p.1 && s.1 >= p.0) {
-                        out.extend(column_of(&std::mem::take(&mut run)).map(|g| (k, g)));
+                let mut runs: Vec<WideRun> = Vec::new();
+                let mut done = Vec::new();
+                for (i, &(a, b)) in pairs.iter().enumerate() {
+                    let on = |s: Span| (a.lerp(b, s.0), a.lerp(b, s.1));
+                    let mut spans = parts_in(r, a, b);
+                    let all = spans.clone();
+                    let mut next = Vec::new();
+                    for mut run in runs.drain(..) {
+                        // The part that touches most of the part before.
+                        let best = (0..spans.len())
+                            .filter(|j| common(run.last, spans[*j]).is_some())
+                            .max_by(|x, y| {
+                                let len = |j: usize| common(run.last, spans[j]).map_or(0.0, |s| s.1 - s.0);
+                                len(*x).total_cmp(&len(*y)).then(y.cmp(x))
+                            });
+                        if let Some(j) = best {
+                            run.last = spans.remove(j);
+                            run.pairs.push(on(run.last));
+                            next.push(run);
+                            continue;
+                        }
+                        // Two parts become one: the column goes on to it.
+                        if let Some(s) = all.iter().find_map(|s| common(run.last, *s)) {
+                            run.pairs.push(on(s));
+                        }
+                        done.push(run);
                     }
-                    if let Some(s) = span {
-                        let (a, b) = pairs[i];
-                        run.push((a.lerp(b, s.0), a.lerp(b, s.1)));
+                    for s in spans {
+                        // One part becomes two: the new column starts at it.
+                        let before = i.checked_sub(1).map(|j| pairs[j]);
+                        let start = before.and_then(|(a, b)| {
+                            let s = parts_in(r, a, b).into_iter().find_map(|p| common(p, s))?;
+                            Some((a.lerp(b, s.0), a.lerp(b, s.1)))
+                        });
+                        next.push(WideRun {
+                            first: i,
+                            last: s,
+                            pairs: start.into_iter().chain([on(s)]).collect(),
+                        });
                     }
-                    before = span;
+                    runs = next;
                 }
+                done.append(&mut runs);
+                done.sort_by_key(|r| r.first);
+                out.extend(done.iter().filter_map(|r| column_of(&r.pairs)).map(|g| (k, g)));
             }
         }
         out
     }
 
     /// A stitch object: cut at needle points. A stitch across a split line
-    /// goes to the earlier hooping, so the later one covers its end. The two parts have the needle
-    /// point of the cut both, and tie stitches there.
+    /// goes to the earlier hooping, so the later one covers its end. The two
+    /// parts have the needle point of the cut both, and tie stitches there.
     fn stitches(&self, path: &Path, trims: &[usize]) -> Vec<Piece> {
         // A step for each stitch; a part of one needle point is one step.
         let parts = stitch_subpaths(path);
@@ -458,7 +549,9 @@ impl Fields<'_> {
                 continue;
             };
             let corners = [b.min, b.max, Point::new(b.min.x, b.max.y), Point::new(b.max.x, b.min.y)];
-            if let Some(k) = self.whole(b.center(), &corners, near) {
+            let strict = self.mode.strict && self.by_side(&corners).is_some_and(|k| !self.fits(k, &corners));
+            let whole = (!strict && !self.must_cut(&corners)).then(|| self.whole(b.center(), &corners, near));
+            if let Some(k) = whole.flatten() {
                 near = k;
                 letters[k].push(letter.clone());
                 continue;
@@ -481,8 +574,9 @@ impl Fields<'_> {
                     continue;
                 }
                 let Some(b) = part.control_bbox() else { continue };
-                let k = self.zone(b.center(), near);
-                let pieces = if self.fits_box(k, &b) {
+                let corners = [b.min, b.max, Point::new(b.min.x, b.max.y), Point::new(b.max.x, b.min.y)];
+                let k = self.by_side(&corners).unwrap_or_else(|| self.zone(b.center(), near));
+                let pieces = if self.fits(k, &corners) && !self.must_cut(&corners) {
                     vec![Piece::new(k, part.clone())]
                 } else {
                     cut(part)
@@ -538,15 +632,32 @@ fn runs_of(at: &[usize]) -> Vec<(usize, usize, usize)> {
     out
 }
 
-/// The longest part of the line `a`-`b` in the region, as fractions of the
-/// line. `None` if there is no part of 0.3 mm.
-fn longest_in(r: &[Region], a: Point, b: Point) -> Option<(f64, f64)> {
+/// A part of a stitch, as fractions of it.
+type Span = (f64, f64);
+
+/// A column of parts of stitches that touch.
+struct WideRun {
+    /// The first stitch.
+    first: usize,
+    last: Span,
+    pairs: Vec<(Point, Point)>,
+}
+
+/// What two parts of stitches next to each other have in common.
+fn common(p: Span, s: Span) -> Option<Span> {
+    let c = (p.0.max(s.0), p.1.min(s.1));
+    (c.0 <= c.1).then_some(c)
+}
+
+/// The parts of the line `a`-`b` in the region, in order along the line. A
+/// part of less than 0.3 mm goes out.
+fn parts_in(r: &[Region], a: Point, b: Point) -> Vec<Span> {
     let whole = a.distance(b);
     let l = emb_geom::Polyline {
         points: vec![a, b],
         closed: false,
     };
-    region::clip_lines(r, std::slice::from_ref(&l))
+    let mut out: Vec<Span> = region::clip_lines(r, std::slice::from_ref(&l))
         .iter()
         .filter_map(|l| {
             let at = |p: &Point| p.distance(a) / whole;
@@ -554,7 +665,9 @@ fn longest_in(r: &[Region], a: Point, b: Point) -> Option<(f64, f64)> {
             Some((s.min(t), s.max(t)))
         })
         .filter(|(s, t)| (t - s) * whole >= 0.3)
-        .max_by(|x, y| (x.1 - x.0).total_cmp(&(y.1 - y.0)))
+        .collect();
+    out.sort_by(|x, y| x.0.total_cmp(&y.0));
+    out
 }
 
 /// A column from its stitches, with a rung at every fourth one.
@@ -575,7 +688,7 @@ fn column_of(pairs: &[(Point, Point)]) -> Option<SatinGeometry> {
 }
 
 /// The corners of a cell, round it.
-fn cell_corners(x: &CrossStitch, c: &Cell) -> [Point; 4] {
+pub(crate) fn cell_corners(x: &CrossStitch, c: &Cell) -> [Point; 4] {
     let (u, v) = (f64::from(c.col), f64::from(c.row));
     [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)].map(|(a, b)| x.at(u + a, v + b))
 }
@@ -678,7 +791,8 @@ impl Part {
     /// A step of this hooping starts at `p`; `cut`: in the middle of a line
     /// of the object.
     fn enter(&mut self, p: Point, cut: bool) {
-        if self.away && cut && self.open {
+        // A trim since the last stitch stays in its place.
+        if self.away && cut && self.open && !self.trim {
             let last = self.lines.last_mut().expect("open has a line");
             if last.last().is_some_and(|q| q.distance(p) <= NEXT_MM) {
                 if last.last() != Some(&p) {
@@ -1365,6 +1479,270 @@ mod tests {
             "{ends:?}"
         );
         assert!(ends.iter().all(|b| (b.height() - 40.0).abs() < 1e-6));
+    }
+
+    /// A layout with two hoopings and a split line at x = 20, on a design
+    /// 360 mm wide (the fill, that later objects do not cover).
+    fn two_hoopings(x: [f64; 2]) -> (Design, HoopPreset) {
+        let mut d = Design::new("order");
+        d.add_thread("Blue", Rgb(0, 0, 200));
+        d.add_thread("Red", Rgb(200, 0, 0));
+        d.add_object(
+            ThreadId(0),
+            ObjectKind::Fill {
+                outer: Path::rect(BBox::from_center_size(p(0.0, -60.0), 360.0, 20.0)),
+                holes: Vec::new(),
+                params: Default::default(),
+            },
+        );
+        let hoop = HoopCatalog::builtin().get("topaz20_crown").unwrap().clone();
+        let mut l = HoopingLayout::auto(&d, &hoop, DEFAULT_OVERLAP_MM, DEFAULT_MARGIN_MM).unwrap();
+        l.splits = vec![vec![p(20.0, -200.0), p(20.0, 200.0)]];
+        // The fields go 125 mm to each side.
+        l.hoopings[0].center = p(x[0], 0.0);
+        l.hoopings[1].center = p(x[1], 0.0);
+        d.hooping = Some(l);
+        (d, hoop)
+    }
+
+    /// The object on top at `at` after all hoopings are sewn: the thread.
+    fn on_top(outs: &[HoopingOut], at: Point) -> Option<ThreadId> {
+        outs.iter()
+            .flat_map(|o| o.design.objects())
+            .rev()
+            .find(|o| {
+                let kinds: Vec<&ObjectKind> = match &o.kind {
+                    ObjectKind::Lettering(l) => l.parts().collect(),
+                    k => vec![k],
+                };
+                let area = kinds.into_iter().filter_map(crate::shaping::area_of).flatten();
+                area.into_iter().any(|r| r.contains(at))
+            })
+            .map(|o| o.thread)
+    }
+
+    fn bar(x: (f64, f64), y: f64, width: f64) -> ObjectKind {
+        satin(SatinGeometry::from_centerline(&line(&[p(x.0, y), p(x.1, y)]), width))
+    }
+
+    fn block(x: (f64, f64), height: f64) -> ObjectKind {
+        ObjectKind::Fill {
+            outer: Path::rect(BBox::new(p(x.0, -height / 2.0), p(x.1, height / 2.0))),
+            holes: Vec::new(),
+            params: Default::default(),
+        }
+    }
+
+    /// The audit of P33: an object that goes whole to a later hooping must
+    /// not cover an object that is on top of it.
+    #[test]
+    fn an_object_does_not_go_whole_over_an_object_on_top_of_it() {
+        let (mut d, hoop) = two_hoopings([-120.0, 60.0]);
+        d.add_object(ThreadId(0), bar((-50.0, 60.0), 0.0, 12.0));
+        d.add_object(ThreadId(1), bar((-45.0, -25.0), 0.0, 4.0));
+        let outs = d.hoopings(&hoop);
+        // The field of hooping 1 ends before the split line: this is the
+        // warning of the first fill.
+        let of_first = |w: &String| w.contains("#1");
+        assert!(outs.iter().flat_map(|o| &o.warnings).all(of_first));
+        assert_eq!(on_top(&outs, p(-35.0, 0.0)), Some(ThreadId(1)), "red is on top");
+        for x in [-49.0, -10.0, 19.0, 21.0, 59.0] {
+            assert_eq!(on_top(&outs, p(x, 0.0)), Some(ThreadId(0)), "{x}");
+        }
+        // The other way round: an object on top that is whole in an earlier
+        // hooping than the object under it.
+        let (mut d, hoop) = two_hoopings([-60.0, 60.0]);
+        d.add_object(ThreadId(0), block((-40.0, 100.0), 30.0));
+        d.add_object(ThreadId(1), bar((-60.0, 45.0), 0.0, 4.0));
+        let outs = d.hoopings(&hoop);
+        // The field of hooping 1 ends before the split line: this is the
+        // warning of the first fill.
+        let of_first = |w: &String| w.contains("#1");
+        assert!(outs.iter().flat_map(|o| &o.warnings).all(of_first));
+        for x in [-59.0, -30.0, 10.0, 19.0, 21.0, 30.0, 44.0] {
+            assert_eq!(on_top(&outs, p(x, 0.0)), Some(ThreadId(1)), "{x}");
+        }
+    }
+
+    /// Stitches so long that each object fits only one hooping: the order
+    /// cannot be right, and the program says which objects.
+    #[test]
+    fn an_order_that_cannot_be_right_gives_a_warning() {
+        let (mut d, hoop) = two_hoopings([-60.0, 60.0]);
+        let wide = |x: f64| satin(SatinGeometry::from_centerline(&line(&[p(x, -10.0), p(x, 10.0)]), 230.0));
+        d.add_object(ThreadId(0), wide(65.0));
+        d.add_object(ThreadId(1), wide(-65.0));
+        let outs = d.hoopings(&hoop);
+        let warnings: Vec<&String> = outs.iter().flat_map(|o| &o.warnings).collect();
+        assert!(
+            outs[1]
+                .warnings
+                .iter()
+                .any(|w| w.contains("#2") && w.contains("covers a part of object #3")),
+            "{warnings:?}"
+        );
+        // With a layout that has no such place there is no warning.
+        let (mut d, hoop) = two_hoopings([-60.0, 60.0]);
+        d.add_object(ThreadId(0), wide(-65.0));
+        d.add_object(ThreadId(1), wide(65.0));
+        assert!(
+            d.hoopings(&hoop)
+                .iter()
+                .all(|o| !o.warnings.iter().any(|w| w.contains("covers")))
+        );
+    }
+
+    /// A letter over the split line, on a fill that is cut there: the part of
+    /// the fill in the later hooping does not cover the letter. A column on
+    /// a slant too, where its cut is not along the split line.
+    #[test]
+    fn what_is_on_a_cut_fill_stays_on_top() {
+        let stem = |x: f64| SatinGeometry::from_centerline(&line(&[p(x, -10.0), p(x, 10.0)]), 6.0);
+        let over = [
+            (lettering(vec![letter(vec![satin(stem(18.0))], 0)]), 18.0),
+            (
+                satin(SatinGeometry::from_centerline(
+                    &line(&[p(-70.0, -90.0), p(110.0, 90.0)]),
+                    10.0,
+                )),
+                20.0,
+            ),
+        ];
+        for (kind, x) in over {
+            let (mut d, hoop) = two_hoopings([-60.0, 85.0]);
+            d.add_object(ThreadId(0), block((-150.0, 150.0), 60.0));
+            d.add_object(ThreadId(1), kind.clone());
+            let outs = d.hoopings(&hoop);
+            let area = match &kind {
+                ObjectKind::Lettering(l) => crate::shaping::area_of(l.parts().next().unwrap()),
+                k => crate::shaping::area_of(k),
+            }
+            .unwrap();
+            let mut n = 0;
+            for i in 0..60 {
+                for j in 0..60 {
+                    let q = p(x - 14.75 + 0.5 * f64::from(i), -14.75 + 0.5 * f64::from(j));
+                    if area.iter().any(|r| r.contains(q)) {
+                        n += 1;
+                        assert_eq!(on_top(&outs, q), Some(ThreadId(1)), "{q:?} in {}", kind.type_name());
+                    }
+                }
+            }
+            assert!(n > 100);
+        }
+    }
+
+    /// The bands of a column with stitches longer than the field sew the
+    /// same places as before the cut, not a band of each part.
+    #[test]
+    fn a_band_of_a_very_wide_column_stays_the_band() {
+        let whole = SatinGeometry {
+            rail_a: line(&[p(-150.0, -20.0), p(-150.0, 20.0)]),
+            rail_b: line(&[p(150.0, -20.0), p(150.0, 20.0)]),
+            rungs: vec![],
+        };
+        for index in 0..3 {
+            let band = crate::ColumnBand {
+                index,
+                count: 3,
+                overlap_mm: 0.0,
+            };
+            let kind = ObjectKind::Satin {
+                geometry: whole.clone(),
+                params: SatinParams {
+                    band: Some(band),
+                    ..Default::default()
+                },
+            };
+            let x0 = -150.0 + 100.0 * f64::from(index);
+            let mut sewn: Option<BBox> = None;
+            for o in cut(kind).iter().flat_map(|o| o.design.objects()) {
+                let ObjectKind::Satin { geometry, params } = &o.kind else {
+                    panic!()
+                };
+                let g = match params.active_band() {
+                    Some(b) => geometry.band(&b).unwrap(),
+                    None => geometry.clone(),
+                };
+                let b = g.rail_a.control_bbox().unwrap().union(g.rail_b.control_bbox().unwrap());
+                assert!(b.min.x > x0 - 0.01 && b.max.x < x0 + 100.01, "band {index}: {b:?}");
+                sewn = Some(sewn.map_or(b, |s| s.union(b)));
+            }
+            let sewn = sewn.unwrap();
+            assert!((sewn.width() - 100.0).abs() < 0.01, "band {index}: {sewn:?}");
+        }
+    }
+
+    /// A stitch longer than the field that goes over the split line three
+    /// times: all of its parts sew.
+    #[test]
+    fn all_parts_of_a_very_wide_column_sew() {
+        let whole = SatinGeometry {
+            rail_a: line(&[p(-150.0, -20.0), p(-150.0, 20.0)]),
+            rail_b: line(&[p(150.0, -20.0), p(150.0, 20.0)]),
+            rungs: vec![],
+        };
+        let mut d = Design::new("wide");
+        d.add_thread("Blue", Rgb(0, 0, 200));
+        d.add_object(ThreadId(0), satin(whole));
+        let hoop = HoopCatalog::builtin().get("topaz20_crown").unwrap().clone();
+        let mut l = HoopingLayout::auto(&d, &hoop, DEFAULT_OVERLAP_MM, DEFAULT_MARGIN_MM).unwrap();
+        l.marks = false;
+        // An S on its side.
+        l.splits = vec![
+            [
+                (0.0, -200.0),
+                (0.0, -8.0),
+                (40.0, 12.0),
+                (40.0, -12.0),
+                (-40.0, 8.0),
+                (0.0, 14.0),
+                (0.0, 200.0),
+            ]
+            .map(|(x, y)| p(x, y))
+            .to_vec(),
+        ];
+        d.hooping = Some(l);
+        let outs = d.hoopings(&hoop);
+        let areas: Vec<Region> = outs
+            .iter()
+            .flat_map(|o| o.design.objects())
+            .filter_map(|o| crate::shaping::area_of(&o.kind))
+            .flatten()
+            .collect();
+        let (mut open, mut all) = (Vec::new(), 0);
+        for i in 0..299 {
+            for j in 0..39 {
+                let q = p(-149.0 + f64::from(i), -19.0 + f64::from(j));
+                all += 1;
+                if !areas.iter().any(|r| r.contains(q)) {
+                    open.push(q);
+                }
+            }
+        }
+        assert!(open.is_empty(), "{} of {all} are open: {:?}", open.len(), &open[..3]);
+    }
+
+    /// Line 1 to the right, a trim, line 2 back to the left 3 mm above, and
+    /// line 3 near its end: the trim stays between line 1 and line 2.
+    #[test]
+    fn a_trim_at_the_cut_stays_in_its_place() {
+        let row = |y: f64, back: bool| {
+            let mut pts: Vec<Point> = (0..=100).map(|k| p(-150.0 + 3.0 * f64::from(k), y)).collect();
+            if back {
+                pts.reverse();
+            }
+            line(&pts)
+        };
+        let end = line(&[p(-150.0, 4.0), p(-147.0, 4.0), p(-144.0, 4.0)]);
+        let path = Path::joined([&row(0.0, false), &row(3.0, true), &end]);
+        let outs = cut(ObjectKind::Stitches { path, trims: vec![1] });
+        let ObjectKind::Stitches { path, trims } = &outs[0].design.objects()[0].kind else {
+            panic!()
+        };
+        let lines = stitch_subpaths(path);
+        assert_eq!((lines.len(), trims.as_slice()), (3, &[1][..]));
+        assert!(lines[0].iter().all(|q| q.y == 0.0) && lines[1].iter().all(|q| q.y == 3.0));
     }
 
     /// Damaged and very large values: no panic, no value that is not a

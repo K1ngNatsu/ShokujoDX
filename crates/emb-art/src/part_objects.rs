@@ -1955,8 +1955,6 @@ mod tests {
         assert_eq!(names(&made(&gap, cut)), ["Running", "Running"]);
     }
 
-    /// Limits of a changed settings file: values that are not numbers are
-    /// the standard values, others go in their range.
     /// Long stitches one after the other sew: the longest stitch takes out
     /// only a long stitch that is alone (the audit of P33).
     #[test]
@@ -1987,6 +1985,8 @@ mod tests {
         );
     }
 
+    /// Limits of a changed settings file: values that are not numbers are
+    /// the standard values, others go in their range.
     #[test]
     fn wrong_limits_go_in_their_range() {
         let bad = Limits {

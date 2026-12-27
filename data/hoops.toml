@@ -428,7 +428,7 @@ shape = "rectangle"
 
 # The hoop turns by half a turn between its two sides. Sizes: 360 x 350 mm
 # (singer.com, DESIGNER Majestic Embroidery Hoop); a turnable hoop with "an
-# overlap area of 30mm in the middle" (support page of the maker, 360x350 Hoop).
+# overlap area of 30mm in the middle" (a support page of the maker).
 # Each field is then (350 + 30) / 2 = 190 mm wide. UNVERIFIED: that the
 # fields are side by side from left to right.
 [[hoop]]
@@ -473,8 +473,8 @@ height_mm = 360
 half_turn = true
 
 # The Giga Hoop: a field of 9.1 x 7.9 in (230 x 200 mm); each design is in
-# the size of Hoop B, 140 x 200 mm, and the hoop turns by half a turn
-# (janome.com, the support pages of the maker and the forum).
+# the size of Hoop B, 140 x 200 mm, and the hoop turns by half a turn (the
+# support pages of the maker).
 [[hoop]]
 id = "janome_giga_turn"
 name = "Giga Hoop 230 x 200, two sides"
@@ -496,8 +496,8 @@ half_turn = true
 
 # The multi-position hoops of Brother: 130 x 300 mm and 100 x 172 mm, "at
 # three installation positions" a, b and c, with fields of 130 x 180 mm and
-# 100 x 100 mm (support.brother.com, support page of the maker, Specifying the Design
-# Page Settings and Tutorial 10-2). The hoop moves; it does not turn.
+# 100 x 100 mm (the support pages of the maker). The hoop moves; it does
+# not turn.
 [[hoop]]
 id = "brother_multi_130x300"
 name = "Multi-position hoop 130 x 300"

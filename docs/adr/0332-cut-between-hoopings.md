@@ -54,6 +54,30 @@ to one hooping with a warning, and a part of them was outside the hoop.
   with a trim. Each cut end gets two tie stitches of 0.6 mm in the thread
   direction. The switches for ties stay off, because the file has its own.
 
+- **The sew order stays** (amendment, the independent audit). The machine
+  sews all of hooping 1 before hooping 2, so an object that is not in the
+  hooping of its zone can cover an object that must be on top of it. The
+  program looks at the design in cells of 0.5 mm: in each cell, the object
+  that sews last must be the last object of the design there. If not (2 mm²
+  or more, the join overlap does not count), the object outside its zone
+  goes to the first of its hoopings (if it must be below) or to the last
+  one (if it must be on top): whole if it fits, else cut. If this is not
+  sufficient, it is cut at the split line, and then the other object
+  changes too. If the order is still wrong, a warning names the two
+  objects. A letter on a fill that is cut is an example: the letter over
+  the split line now goes to the later hooping. A design where no object
+  covers another in the wrong order does not change.
+- **All parts of a long stitch** (amendment). With a split line in the form
+  of an S, a stitch longer than the field can go through one zone two
+  times. Each part sews, as a column of its own. Before, only the longest
+  part did.
+- **A band of a column cut along its length** (amendment) is made before
+  the cut: the parts are of the column of the band, with no band, and each
+  part has its own underlay.
+- **A trim in a stitch object** (amendment) stays between the lines where
+  the file has it. The stitch of 4 mm or less over a cut does not go over a
+  trim.
+
 ## Consequences
 
 - An old design with hoopings that had the warning "does not fit the hoop

@@ -40,6 +40,19 @@ side must be turned by 180°.
   sizes and from symmetry, and they are UNVERIFIED in `data/hoops.toml`.
   Hoops with no size of the field of a position are not in.
 
+- **Each layout with a hooping writes the files of its hoopings**
+  (amendment, the independent audit). A layout with one hooping, for
+  example one side of a hoop that turns, is not the plain design: its file
+  is turned, and its middle is the middle of the field. All that writes the
+  machine files of a design takes the hoopings from one place
+  (`Design::hoopings_of`, in the program `file_views`): Send to USB, the
+  email, Output Design, Batch Output, `emb-cli output`, `emb-cli convert`
+  and the export of the MCP server. The files are `name_1`, `name_2`. If
+  the hoop of the layout is not in the list, there is an error, not a plain
+  file. Export writes one file with the name that the user gives, so it
+  keeps the plain design and its warning. A picture and a stitch list of
+  `convert` have all of the design, with a message.
+
 ## Consequences
 
 - A hoop file and a layout of today give the files of today to the bit.

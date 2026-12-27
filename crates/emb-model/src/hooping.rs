@@ -24,6 +24,10 @@
 //!    along its grid; lettering between its letters, and in the parts of a
 //!    letter that is larger than the field (`hooping_cut`, ADR 0332). Where
 //!    a part does not fit at the split line, the cut moves.
+//! 5. An object that is whole in another hooping than the one of its zone
+//!    can cover an object that must be on top of it. Such objects go to an
+//!    earlier or a later hooping, or are cut at the split line; if the order
+//!    is still wrong, there is a warning (`hooping_order`).
 //!
 //! Registration marks: where the zones of two hoopings touch, two small
 //! crosses sew in a thread of their own, where both fields have space and
@@ -36,7 +40,8 @@ use emb_geom::region::{self, Join, Region};
 use emb_geom::{BBox, Path, Point, Polyline, Transform, text};
 use serde::{Deserialize, Serialize};
 
-use crate::hooping_cut::Piece;
+use crate::hooping_cut::{Fields, Mode, Piece, Side};
+use crate::hooping_order::{Grid, Wrong};
 use crate::shaping::{area_of, clean, rebuild};
 use crate::{Design, DesignObject, HoopPlacement, HoopPreset, HoopSelection, HoopShape, ObjectId, ObjectKind, Rgb};
 
@@ -58,6 +63,8 @@ pub const TURN_DEG: f64 = -90.0;
 const FLATTEN_TOL_MM: f64 = 0.05;
 /// Two hoopings get marks if their zones share this length of split line.
 const MIN_SHARED_MM: f64 = 10.0;
+/// The most times that objects go to other hoopings for the sew order.
+const MAX_ORDER_ROUNDS: usize = 8;
 
 /// One hooping: where the hoop goes on the design.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -411,7 +418,137 @@ struct Item<'a> {
     measure: Vec<Region>,
 }
 
+/// Where an object goes.
+enum Placed {
+    /// Whole to a hooping.
+    Whole(usize),
+    Cut(Vec<Piece>),
+    /// Whole to a hooping that it does not fit: it cannot be cut.
+    Stuck(usize),
+}
+
+/// What the sew order needs of an object (see `hooping_order`).
+#[derive(Clone, Copy, Default, PartialEq)]
+struct Want {
+    /// 0: nothing. 1: the object goes to one side ([`Want::mode`]), whole
+    /// if it can. 2: it is cut at the split line.
+    level: u8,
+    early: bool,
+    late: bool,
+}
+
+impl Want {
+    fn mode(&self) -> Mode {
+        Mode {
+            side: match (self.early, self.late) {
+                (true, false) => Side::Early,
+                (false, true) => Side::Late,
+                _ => Side::Middle,
+            },
+            strict: self.level > 1,
+        }
+    }
+}
+
+/// The parts of all objects, so that each object is on top of the objects
+/// before it, and the pairs where this is not possible.
+fn in_order(items: &[Item], fields: &Fields, place: &dyn Fn(&Item, &Want) -> Placed) -> (Vec<Placed>, Vec<Wrong>) {
+    let mut wants = vec![Want::default(); items.len()];
+    let mut placed: Vec<Placed> = items.iter().zip(&wants).map(|(it, w)| place(it, w)).collect();
+    if !can_be_wrong(items, &placed) {
+        return (placed, Vec::new());
+    }
+    let sews = |it: &Item| it.obj.kind.sews();
+    let boxes = items
+        .iter()
+        .filter(|it| sews(it))
+        .filter_map(|it| it.obj.control_bbox());
+    let Some(all) = boxes.reduce(BBox::union) else {
+        return (placed, Vec::new());
+    };
+    let grid = Grid::new(all.expand(1.0));
+    let cover = |it: &Item, p: &Placed| match p {
+        _ if !sews(it) => Vec::new(),
+        Placed::Whole(k) | Placed::Stuck(k) => vec![(*k, grid.cover(&it.obj.kind))],
+        Placed::Cut(pieces) => pieces.iter().map(|p| (p.hooping, grid.cover(&p.kind))).collect(),
+    };
+    let mut covers: Vec<_> = items.iter().zip(&placed).map(|(it, p)| cover(it, p)).collect();
+    for round in 0.. {
+        let wrong = grid.wrong(&covers, fields);
+        let mut new = wants.clone();
+        for w in &wrong {
+            // First the object that is not in the zone of its hooping, then
+            // the other one.
+            let can = |i: usize| wants[i].level < 2;
+            let (mut over, mut top) = (w.over_away && can(w.over), w.top_away && can(w.top));
+            if !over && !top {
+                (over, top) = (can(w.over), can(w.top));
+            }
+            if over {
+                (new[w.over].early, new[w.over].level) = (true, wants[w.over].level + 1);
+            }
+            if top {
+                (new[w.top].late, new[w.top].level) = (true, wants[w.top].level + 1);
+            }
+        }
+        if new == wants || round >= MAX_ORDER_ROUNDS {
+            return (placed, wrong);
+        }
+        for (i, it) in items.iter().enumerate().filter(|(i, _)| new[*i] != wants[*i]) {
+            placed[i] = place(it, &new[i]);
+            covers[i] = cover(it, &placed[i]);
+        }
+        wants = new;
+    }
+    unreachable!("the loop returns")
+}
+
+/// A fast look: the box of a part touches the box of a part of a later
+/// object that sews in an earlier hooping.
+fn can_be_wrong(items: &[Item], placed: &[Placed]) -> bool {
+    let mut parts: Vec<(usize, usize, BBox)> = Vec::new();
+    for (i, (it, p)) in items
+        .iter()
+        .zip(placed)
+        .enumerate()
+        .filter(|(_, (it, _))| it.obj.kind.sews())
+    {
+        match p {
+            Placed::Whole(k) | Placed::Stuck(k) => parts.extend(it.obj.control_bbox().map(|b| (i, *k, b))),
+            Placed::Cut(pieces) => {
+                parts.extend(
+                    pieces
+                        .iter()
+                        .filter_map(|p| Some((i, p.hooping, p.kind.control_bbox()?))),
+                );
+            }
+        }
+    }
+    parts.len() > 5_000
+        || parts.iter().enumerate().any(|(n, a)| {
+            parts[n + 1..]
+                .iter()
+                .any(|b| b.0 > a.0 && b.1 < a.1 && a.2.intersects(&b.2))
+        })
+}
+
 impl Design {
+    /// The hoopings of the design with the hoop of its layout from `hoops`:
+    /// each file of the design comes from one of them. Empty if the design
+    /// has no hoopings (or nothing that sews): the design is one file. An
+    /// error if the hoop of the layout is not in the list.
+    pub fn hoopings_of(&self, hoops: &crate::HoopCatalog) -> Result<Vec<HoopingOut>, String> {
+        match &self.hooping {
+            Some(l) if !l.hoopings.is_empty() => {
+                let hoop = hoops
+                    .get(&l.hoop)
+                    .ok_or(text::tr("The hoop of the layout is not in the hoop list."))?;
+                Ok(self.hoopings(hoop))
+            }
+            _ => Ok(Vec::new()),
+        }
+    }
+
     /// The box of the objects that sew, in view coordinates (the design
     /// rotation applied).
     pub fn view_extents(&self) -> Option<BBox> {
@@ -519,6 +656,7 @@ impl Design {
             out: outs.iter().map(|o| o.design.output_transform()).collect(),
             margin,
             ext: layout.join_mm.max(0.0) / 2.0,
+            mode: Mode::default(),
         };
 
         // 2.–4. The objects.
@@ -570,53 +708,92 @@ impl Design {
                 })
                 .collect()
         };
-        for (index, it) in items.iter().enumerate() {
+        // The parts of an object.
+        let place = |it: &Item, want: &Want| -> Placed {
             let o = it.obj;
-            let label = text::fill("object #{} ({})", &[&(index + 1), &text::tr(o.type_name())]);
             let shares: Vec<f64> = zone_d
                 .iter()
                 .map(|z| area(&region::intersection(&it.measure, z)))
                 .collect();
-            let Some(main) = (0..n).max_by(|a, b| shares[*a].total_cmp(&shares[*b]).then(b.cmp(a))) else {
-                continue;
-            };
+            let main = (0..n)
+                .max_by(|a, b| shares[*a].total_cmp(&shares[*b]).then(b.cmp(a)))
+                .unwrap_or(0);
             let bbox = o.control_bbox();
-            if fits(main, &outs[main].design, bbox) || !o.kind.sews() {
-                outs[main].design.objects.push(self.objects[index].clone());
-                continue;
+            let fits = |k: usize| fits(k, &outs[k].design, bbox);
+            if !o.kind.sews() {
+                return Placed::Whole(main);
             }
-            let pieces = if let Some(a) = &it.area {
-                cut_area(&o.kind, a)
+            let mode = want.mode();
+            let whole = if want.level == 0 {
+                // Whole in the hooping with most of it, or in another one if
+                // it fits there: no join.
+                let other = || {
+                    (0..n)
+                        .filter(|_| it.area.is_none() && !matches!(o.kind, ObjectKind::Running { .. }))
+                        .filter(|k| fits(*k))
+                        .max_by(|a, b| shares[*a].total_cmp(&shares[*b]).then(b.cmp(a)))
+                };
+                Some(main).filter(|k| fits(*k)).or_else(other)
             } else {
-                // Whole in another hooping if it fits there: no join.
-                let whole = (0..n)
-                    .filter(|k| !matches!(o.kind, ObjectKind::Running { .. }) && fits(*k, &outs[*k].design, bbox))
-                    .max_by(|a, b| shares[*a].total_cmp(&shares[*b]).then(b.cmp(a)));
-                if let Some(k) = whole {
+                // The sew order needs it in the first or in the last hooping
+                // of its zones, else it is cut.
+                let mut on = (0..n).filter(|k| shares[*k] > 0.01);
+                let (first, last) = (on.next(), on.next_back());
+                match mode.side {
+                    _ if last.is_none() => first,
+                    _ if mode.strict => None,
+                    Side::Early => first,
+                    Side::Late => last,
+                    Side::Middle => None,
+                }
+                .filter(|k| fits(*k))
+            };
+            if let Some(k) = whole {
+                return Placed::Whole(k);
+            }
+            let cutter = cutter.with(mode);
+            let pieces = match (&o.kind, &it.area) {
+                (_, Some(a)) => cut_area(&o.kind, a),
+                (ObjectKind::Running { path, params }, _) => cut_run(path, params),
+                (ObjectKind::Lettering(l), _) => cutter.lettering(l, &|part| match part {
+                    ObjectKind::Running { path, params } => cut_run(path, params),
+                    _ => match area_of(part).filter(|_| matches!(part, ObjectKind::Fill { .. })) {
+                        Some(a) => cut_area(part, &a),
+                        None => cutter.cut(part).unwrap_or_else(|| vec![Piece::new(main, part.clone())]),
+                    },
+                }),
+                _ => cutter.cut(&o.kind).unwrap_or_default(),
+            };
+            if pieces.is_empty() {
+                Placed::Stuck(main)
+            } else {
+                Placed::Cut(pieces)
+            }
+        };
+        let (placed, wrong) = in_order(&items, &cutter, &place);
+        let label = |index: usize| {
+            let name = text::tr(self.objects[index].type_name());
+            text::fill("object #{} ({})", &[&(index + 1), &name])
+        };
+        for (index, (it, placed)) in items.iter().zip(placed).enumerate() {
+            let o = it.obj;
+            let label = label(index);
+            let pieces = match placed {
+                Placed::Whole(k) => {
                     outs[k].design.objects.push(self.objects[index].clone());
                     continue;
                 }
-                match &o.kind {
-                    ObjectKind::Running { path, params } => cut_run(path, params),
-                    ObjectKind::Lettering(l) => cutter.lettering(l, &|part| match part {
-                        ObjectKind::Running { path, params } => cut_run(path, params),
-                        _ => match area_of(part).filter(|_| matches!(part, ObjectKind::Fill { .. })) {
-                            Some(a) => cut_area(part, &a),
-                            None => cutter.cut(part).unwrap_or_else(|| vec![Piece::new(main, part.clone())]),
-                        },
-                    }),
-                    _ => cutter.cut(&o.kind).unwrap_or_default(),
+                Placed::Stuck(k) => {
+                    // Nothing to cut (a column with a rail of no length).
+                    outs[k].design.objects.push(self.objects[index].clone());
+                    outs[k].warnings.push(text::fill(
+                        "Hooping {}: {} does not fit the hoop and cannot be split.",
+                        &[&(k + 1), &label],
+                    ));
+                    continue;
                 }
+                Placed::Cut(pieces) => pieces,
             };
-            if pieces.is_empty() {
-                // Nothing to cut (a column with a rail of no length).
-                outs[main].design.objects.push(self.objects[index].clone());
-                outs[main].warnings.push(text::fill(
-                    "Hooping {}: {} does not fit the hoop and cannot be split.",
-                    &[&(main + 1), &label],
-                ));
-                continue;
-            }
             // More columns of one object in a hooping: the machine stops after
             // the last one only.
             let satin = matches!(o.kind, ObjectKind::Satin { .. });
@@ -655,6 +832,12 @@ impl Design {
                 }
                 outs[k].design.objects.push(std::sync::Arc::new(piece));
             }
+        }
+        for w in wrong {
+            outs[w.hooping].warnings.push(text::fill(
+                "Hooping {}: {} covers a part of {}, which must be on top of it. Move the split line or one of the objects.",
+                &[&(w.hooping + 1), &label(w.over), &label(w.top)],
+            ));
         }
 
         // Registration marks where two zones touch.

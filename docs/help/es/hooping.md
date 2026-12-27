@@ -42,8 +42,14 @@ cada una con su número y su color. En el modo de bastidores:
   cada zona va a una sola colocación. **Quitar colocaciones** quita todas
   las colocaciones.
 
-Un objeto que cabe en una colocación queda entero. El programa corta los
-demás de modo que la unión no se vea:
+Un objeto que cabe en la colocación donde está su mayor parte queda entero.
+Una columna de satén, las letras, el punto de cruz y las puntadas de un
+archivo de máquina también van enteros a otra colocación si caben en ella.
+Un relleno, una aplicación, un objeto vectorial y una línea no: se cortan
+en la línea de división. Un objeto también se corta, o va a otra
+colocación, si taparía un objeto que debe quedar encima. Si el orden no
+puede ser correcto, un aviso nombra los dos objetos. El programa corta de
+modo que la unión no se vea:
 
 - **Relleno**: en la línea de división; las dos partes se superponen un
   poco.

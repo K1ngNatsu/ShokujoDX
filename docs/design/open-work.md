@@ -193,6 +193,10 @@ the roadmap.
 - Cross stitch in the middle of three hoopings has a cut on two sides: on
   one of them the turn of each row goes along a cell side and shows.
 - A puff column that is cut has its foam caps at the cut too.
+- Export (one file with the name of the user) writes the plain design of a
+  layout, with a warning that names Output Hoopings (ADR 0331).
+- `emb-cli` knows only the built-in hoops: a layout with a hoop of the user
+  is an error there.
 - The centers of the fields of the built-in hoops with several positions
   come from the sizes and from symmetry (ADR 0331): a sew-out must prove
   them.

@@ -42,8 +42,15 @@ Arbeitsfläche, jede mit ihrer Nummer und Farbe. Im Einspannmodus:
   kommt dann nur in eine Einspannung. **Einspannungen entfernen** entfernt
   alle Einspannungen.
 
-Ein Objekt, das in eine Einspannung passt, bleibt ganz. Die anderen
-schneidet das Programm so, dass die Verbindung nicht zu sehen ist:
+Ein Objekt, das in die Einspannung passt, in der sein größter Teil liegt,
+bleibt ganz. Eine Satinsäule, eine Schrift, Kreuzstich und die Stiche einer
+Maschinendatei kommen auch ganz in eine andere Einspannung, wenn sie dort
+passen. Eine Füllung, eine Applikation, ein Vektorobjekt und eine Linie
+nicht: Sie werden an der Teilungslinie geschnitten. Ein Objekt wird auch
+geschnitten, oder es kommt in eine andere Einspannung, wenn es ein Objekt
+bedecken würde, das über ihm liegen muss. Kann die Reihenfolge nicht
+stimmen, nennt eine Warnung die zwei Objekte. Das Programm schneidet so,
+dass die Verbindung nicht zu sehen ist:
 
 - **Füllung**: an der Teilungslinie; die zwei Teile überlappen sich ein
   wenig.

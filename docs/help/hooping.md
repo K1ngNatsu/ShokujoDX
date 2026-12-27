@@ -36,8 +36,13 @@ its number and color. In hooping mode:
 - **Remove Split Lines** removes all split lines; each zone then goes to
   one hooping only. **Remove Hoopings** removes all hoopings.
 
-An object that fits one hooping stays whole. The program cuts the others
-so that the join does not show:
+An object that fits the hooping with most of it stays whole. A satin
+column, lettering, cross stitch and the stitches of a machine file also go
+whole to another hooping if they fit there. A fill, an appliqué, a vector
+object and a line do not: they are cut at the split line. An object is
+also cut, or it goes to another hooping, if it would cover an object that
+must be on top of it. If the order cannot be right, a warning names the two
+objects. The program cuts so that the join does not show:
 
 - **Fill**: at the split line; the two parts overlap a little.
 - **Satin**: across the column between two stitches; the two parts
