@@ -7,7 +7,8 @@ complete, Phase Audit, next phase"). The phase is in
 
 State: Milestones 3, 4 and 5 are done (2026-12-26). The first part
 (Milestones 3, 4 and 5) went at the same time as P25 and P28, because it
-needs nothing from P26. Milestones 1, 2 and 6 come after P26.
+needs nothing from P26. Milestones 1, 2 and 6 are in work since 2026-12-27,
+after P26.
 
 ## Goal
 
@@ -29,20 +30,41 @@ that is larger than the hoop with no visible join.
 
 ## Milestones
 
-### 1. Machine settings (after P26)
+### 1. Machine settings (after P26, ADR 0333)
 
-Start and end sequences, end codes, needle or stop, speeds, trims off and
-the shortest stitch, in the machine profile. It uses the functions at a
-stitch of P26.
+- `emb_model::FileSettings` in the machine profile (`MachineProfile::file`,
+  not written when standard): the start (a stop, empty jumps, empty
+  stitches), the end (a trim, empty jumps, a stop, the end mark of DST),
+  no trims, no speed codes, a stop in place of the needle change, and the
+  shortest stitch.
+- What changes the stitches is done in the stitch plan
+  (`PlanOptions::for_machine`), so the canvas, the check, the trim count, the
+  time, the sheets and all the machine files have the same. What is only a
+  code is done by the writer.
+- A setting that the format of the machine cannot hold is not done, and the
+  window says why.
+- Hoop > Machine Settings has a closed part **Machine Files** for each
+  machine. For a machine of the user, the settings go in its profile (and in
+  the file that Export writes); for a machine of the library, in the settings
+  of the program.
+- *Done when:* the standard settings give the files of today, byte for byte:
+  the corpus and 600 random designs in the ten formats, before and after
+  (`crates/emb-cli/tests/p33b_probe.rs`).
 
-- *Done when:* the standard settings give the files of today, byte for
-  byte.
+### 2. Borer (after P26, ADR 0334)
 
-### 2. Borer (after P26)
-
-Borer in and out for DST and similar files, from the public description.
-Marked as a test until a borer sews it.
-
+- Public descriptions: the manual of the boring device of Tajima and the
+  manual of a Barudan machine. The borer is on a needle bar, and the machine
+  bores when it changes to that needle. No format has a code of its own for
+  it in a public description. So borer in is a color change to the borer, and
+  borer out is the next color change.
+- **Specialty > Cutwork** gets the kit **Borer (test)**: one object with
+  a color of its own (`Thread::borer`), no lock stitches and no trims.
+- The machine profile has the needle of the borer (no thread goes on it) and
+  the offset of the knife, for a Tajima that does not add it (its Step 1).
+- Formats: DST and TBF (Tajima) and U01 (Barudan). The other formats have no
+  description, so the program says that the file does not have the borer.
+- Marked as a test until a borer sews it.
 - *Done when:* a tester with a borer cuts clean holes in the right places.
 
 ### 3. Recognition limits (ADR 0330)
@@ -97,11 +119,16 @@ Marked as a test until a borer sews it.
 - The overlap is thin: ADR 0332 says how, and why.
 - *Done when:* the parts agree within 0.3 mm at the cut.
 
-### 6. More files to write (when a tester has the machine)
+### 6. More files to write (ADR 0335)
 
-HUS and SEW first, then the other files that the program reads.
+HUS and SEW, as a test: no tester has a machine for them now. Each one is
+written from public descriptions, read back with our reader and with
+pyembroidery (which is on the computer of the owner). A format that cannot be
+proved is left out. The other files that the program reads wait for a
+tester.
 
-- *Done when:* a machine of a tester sews the file.
+- *Done when:* a machine of a tester sews the file. Until then the lists of
+  formats say that the file is a test.
 
 ## Audit
 
