@@ -722,6 +722,32 @@ mod tests {
         crate::canvas::set_calibration(1.0);
     }
 
+    /// With the machine files open, the window is not taller than a small
+    /// screen.
+    #[test]
+    fn machine_settings_fit_a_small_screen() {
+        let mut h = Harness::new();
+        h.st.doc.edit("Machine", |d| d.machine = Some("tajima".into()));
+        h.st.show_sew_times = true;
+        h.st.unfold_machine_files = Some(true);
+        let size = egui::vec2(1024.0, 600.0);
+        let st = &mut h.st;
+        for _ in 0..4 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                time: Some(10.0),
+                ..Default::default()
+            };
+            let mut out = h.ctx.run_ui(input, |ui| sew_time_window(&ui.ctx().clone(), st));
+            out.textures_delta.clear();
+        }
+        let r = h
+            .ctx
+            .memory(|m| m.area_rect(egui::Id::new("Machine Settings")))
+            .unwrap();
+        assert!(r.height() > 300.0 && r.height() <= size.y, "{r:?}");
+    }
+
     #[test]
     fn windows_draw() {
         let mut h = Harness::new();

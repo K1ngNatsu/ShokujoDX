@@ -52,7 +52,7 @@ impl AppState {
         self.cutwork.borer.unwrap_or_else(|| {
             let m = self.doc.design().machine.as_deref();
             m.and_then(|m| self.machines.get(m))
-                .is_some_and(|m| m.file.borer_needle.is_some())
+                .is_some_and(|m| m.file_for_writer().borer_needle.is_some())
         })
     }
 
@@ -113,7 +113,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         .machine
         .as_deref()
         .and_then(|m| st.machines.get(m))
-        .and_then(|m| m.file.borer_needle);
+        .and_then(|m| m.file_for_writer().borer_needle);
     let mut settings = false;
     crate::dock::docked(crate::kit::Window::new(tr("Cutwork"))
         .id(egui::Id::new("Cutwork")), ctx, egui::Id::new("Cutwork"), st.canvas_rect)

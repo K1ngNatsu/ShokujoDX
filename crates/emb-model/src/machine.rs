@@ -449,7 +449,6 @@ heads=6",
             base("heads=51"),
             base("file={start_jumps=51}"),
             base("file={shortest_mm=0.0}"),
-            base("file={nothing=1}"),
         ];
         for s in &bad {
             assert!(MachineCatalog::from_toml_str(s).is_err(), "accepted: {s}");

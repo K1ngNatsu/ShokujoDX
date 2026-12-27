@@ -3025,6 +3025,10 @@ mod tests {
         let back: Settings = serde_json::from_str(&serde_json::to_string(&edit).unwrap()).unwrap();
         assert_eq!(back.ribbon_tab, crate::ribbon::RibbonTab::Digitize);
         assert!(back.ribbon_collapsed, "the folded ribbon stays");
+        // A file setting of a machine that only a later version has.
+        let later = r#"{"machine_files":{"tajima":{"later":1,"no_trims":true}}}"#;
+        let later: Settings = serde_json::from_str(later).unwrap();
+        assert!(later.machine_files["tajima"].no_trims);
         let old: Settings = serde_json::from_str(r#"{"ribbon_tab":"Edit"}"#).unwrap();
         assert_eq!(old.ribbon_tab, crate::ribbon::RibbonTab::Digitize);
     }

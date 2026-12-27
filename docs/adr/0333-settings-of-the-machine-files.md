@@ -57,7 +57,8 @@ needle, or a longer shortest stitch.
 - Values from a file have limits (`FileSettings::in_range`): 50 empty jumps or
   stitches, 0.05 to 2 mm for the shortest stitch.
 - An older version does not read a machine file of the user with these
-  settings, as with each new field of a profile.
+  settings, as with each new field of a profile. A file setting that only a
+  later version has is left out.
 - `emb-cli` and the server for agents know the machines of the library with
   their standard settings, as before.
 - In a DST or TAP file, a long jump is several jump records, and a machine that

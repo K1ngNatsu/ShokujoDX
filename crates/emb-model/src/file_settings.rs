@@ -31,9 +31,10 @@ fn is_zero(n: &u8) -> bool {
 }
 
 /// The settings of the machine files of one machine. The standard value is
-/// what the program writes with no settings.
+/// what the program writes with no settings. A field of a later version is
+/// left out: it must not make the settings of the program unreadable.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct FileSettings {
     /// A stop at the first stitch, before the machine sews.
     #[serde(skip_serializing_if = "is_false")]

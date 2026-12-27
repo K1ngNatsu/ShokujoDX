@@ -183,6 +183,22 @@ idea is not in the phase:
 The audits found these and left them. The details are in the audits of
 the roadmap.
 
+### Machine files (P33, second part)
+
+- **Borer** (ADR 0334, a test): a tester with a borer must check the place of
+  the holes with both ways of the offset, the change to the needle bar, and
+  that the machine does not start its trimmer at the long jumps of a DST file.
+  The program does not check that the frame stays in the field of the machine
+  with the offset in the file.
+- **HUS and SEW** (ADR 0335, a test): no machine and no program of a maker has
+  read a file. Not known: 12 values in the header of SEW (0 here), the jump
+  from which a SEW machine trims, and if a machine wants back-references in the
+  streams of HUS.
+- `emb-cli` and the server for agents have no way to set the file settings of a
+  machine: they use the standard ones of the library.
+- A PES, PEC, JEF or SEW machine trims at the jumps: "No trims" is not possible
+  there (ADR 0333).
+
 ### Hoopings (P33, first part)
 
 - The join overlap of a cut satin column has two layers of the column and

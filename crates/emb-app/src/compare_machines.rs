@@ -225,6 +225,35 @@ mod tests {
         assert_eq!(r.thread_changes, colors - 1);
     }
 
+    /// The cut lines of a borer have no trims on a machine that has one: its
+    /// time is the same, also when another machine is open (ADR 0334).
+    #[test]
+    fn a_design_with_a_borer_has_the_plan_of_each_machine() {
+        let mut h = Harness::empty();
+        let st = &mut h.st;
+        let mut s = st.settings.clone();
+        s.sew_times.insert("tajima".into(), emb_model::SewTimes::default());
+        st.set_settings(s);
+        st.doc.edit("Add", |d| {
+            let t = d.add_thread("Black", emb_model::Rgb(0, 0, 0));
+            let ids: Vec<_> = (0..4)
+                .map(|k| {
+                    let c = emb_geom::Point::new(20.0 * f64::from(k), 0.0);
+                    let path = emb_geom::Path::ellipse(c, 3.0, 3.0);
+                    let params = emb_model::RunningParams::default();
+                    d.add_object(t, emb_model::ObjectKind::Running { path, params })
+                })
+                .collect();
+            d.make_borer(&ids, 1.0);
+        });
+        let mut minutes = |machine: &str| {
+            st.doc.edit("Machine", |d| d.machine = Some(machine.into()));
+            let rows = st.compare_machines();
+            rows.iter().find(|r| r.id == "tajima").unwrap().piece_minutes
+        };
+        assert_eq!(minutes("generic_pes"), minutes("tajima"));
+    }
+
     #[test]
     fn a_design_with_no_stitches_has_no_table() {
         let mut h = Harness::new();

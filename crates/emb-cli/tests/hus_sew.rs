@@ -66,3 +66,29 @@ fn the_corpus_comes_back_from_hus_and_sew_files() {
     }
     assert!(written > 150 && full > 0, "{written} {full}");
 }
+
+/// A design with no stitches, one stitch, and a jump of 3 m.
+#[test]
+fn small_and_wide_designs() {
+    let rec = |x, kind| emb_model::StitchRecord::new(Point::new(x, 0.0), kind);
+    let lists = [
+        vec![],
+        vec![rec(0.0, StitchKind::End)],
+        vec![rec(0.0, StitchKind::Stitch), rec(0.0, StitchKind::End)],
+        vec![rec(-1500.0, StitchKind::Stitch), rec(1500.0, StitchKind::Stitch)],
+    ];
+    for records in lists {
+        let s = StitchDesign {
+            threads: Vec::new(),
+            records,
+        };
+        for ext in ["hus", "sew"] {
+            let back = read_machine(ext, &write_machine(ext, &s, "t", "").unwrap()).unwrap();
+            assert_eq!(
+                places(&back, StitchKind::Stitch),
+                places(&s, StitchKind::Stitch),
+                "{ext}"
+            );
+        }
+    }
+}

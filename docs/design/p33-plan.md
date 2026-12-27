@@ -7,8 +7,10 @@ complete, Phase Audit, next phase"). The phase is in
 
 State: Milestones 3, 4 and 5 are done (2026-12-26). The first part
 (Milestones 3, 4 and 5) went at the same time as P25 and P28, because it
-needs nothing from P26. Milestones 1, 2 and 6 are in work since 2026-12-27,
-after P26.
+needs nothing from P26. Milestones 1 (ADR 0333), 2 (ADR 0334) and 6
+(ADR 0335) are done in software (2026-12-27). Open: the borer needs a tester
+with a borer, and the HUS and SEW files need a machine of each kind. Until
+then the program marks them as a test.
 
 ## Goal
 
