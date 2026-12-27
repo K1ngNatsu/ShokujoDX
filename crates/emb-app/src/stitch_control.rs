@@ -1,5 +1,7 @@
 //! The settings of P25 (stitch control) in Object Properties: curves and
-//! the pattern of a run, the layers of an underlay, the rows of a fill.
+//! the pattern of a run, the layers of an underlay, the rows of a fill,
+//! the density of a column, the corners of a line with a width, the
+//! sections of a fill.
 //!
 //! Each part is a function that draws fields for a value and tells what
 //! happened to them ([`Fields`]), so a window with no design (the Lettering
@@ -10,8 +12,9 @@ use std::ops::RangeInclusive;
 
 use eframe::egui;
 use emb_model::{
-    FillParams, MergeKey, ObjectId, ObjectKind, RowEnds, RowOffsets, RunStyle, RunningParams, SatinGeometry,
-    SatinParams, Sculpt, SculptPart, Underlay, UnderlayLayer,
+    ColumnPattern, Corner, CornerLimits, DensityStep, FillParams, FillPattern, LineBorder, MergeKey, ObjectId,
+    ObjectKind, RowEnds, RowOffsets, RunStyle, RunningParams, SatinGeometry, SatinParams, Sculpt, SculptPart, Underlay,
+    UnderlayLayer,
 };
 
 use crate::app::AppState;
@@ -543,7 +546,9 @@ fn percent_field(ui: &mut egui::Ui, f: &mut Fields, value: &mut f64, range: Rang
             .suffix(" %"),
     );
     f.number(&r);
-    r.on_hover_text(tip);
+    if !tip.is_empty() {
+        r.on_hover_text(tip);
+    }
 }
 
 /// The offsets of the needle points: standard, two steps or a list.
@@ -703,6 +708,293 @@ fn ends_fields(ui: &mut egui::Ui, f: &mut Fields, ends: &mut RowEnds) {
             );
         }
     });
+}
+
+/// The part **Density and repeats** of a column: how many times each stitch
+/// sews and, for satin, the spacing for the thread, the table of **Auto
+/// spacing** and the short stitches.
+pub fn column_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &SatinParams) {
+    let weight = st
+        .doc
+        .design()
+        .object(id)
+        .and_then(|o| st.doc.design().thread(o.thread))
+        .map(|t| t.weight);
+    let mut p = params.clone();
+    let f = folded(ui, tr("Density and repeats"), "sc_column")
+        .show(ui, |ui| column_fields(ui, &mut p, weight))
+        .body_returned
+        .unwrap_or_default();
+    keep(st, id, tr("Change satin settings"), "column", f, |k| {
+        if let Some(c) = crate::stitch_types::column_params(k) {
+            c.repeats = p.repeats;
+            c.thread_percent = p.thread_percent;
+            c.spacing_table = p.spacing_table;
+            c.short_distance_mm = p.short_distance_mm;
+            c.short_percent = p.short_percent;
+        }
+    });
+}
+
+fn column_fields(ui: &mut egui::Ui, p: &mut SatinParams, weight: Option<u16>) -> Fields {
+    let mut f = Fields::default();
+    ui.horizontal(|ui| {
+        let tip = tr(
+            "How many times each stitch sews on the same needle points, for thick lines. The underlay sews one time.",
+        );
+        crate::kit::field(ui, tr("Repeat each stitch")).on_hover_text(tip);
+        f.click(times_combo(ui, "sc_repeats", &mut p.repeats, 5, tip));
+    });
+    if !matches!(p.pattern, ColumnPattern::Satin | ColumnPattern::Raised { .. }) {
+        return f;
+    }
+    ui.horizontal_wrapped(|ui| {
+        let tip = tr("The spacing in percent, for a thread that is not 40 weight: a thin thread needs less spacing, a thick thread more.");
+        crate::kit::field(ui, tr("Spacing for the thread")).on_hover_text(tip);
+        percent_field(ui, &mut f, &mut p.thread_percent, 50.0..=200.0, tip);
+        if let Some(w) = weight {
+            let percent = (100.0 * emb_model::thread::width_factor(w)).round();
+            let help = crate::i18n::fill("The thread of the object has the weight {}: {} %.", &[&w, &percent]);
+            if ui.small_button(tr("From the thread")).on_hover_text(help).clicked() && p.thread_percent != percent {
+                p.thread_percent = percent;
+                f.click(true);
+            }
+        }
+    });
+    if p.auto_spacing {
+        table_fields(ui, &mut f, &mut p.spacing_table);
+    }
+    if p.short_stitches {
+        use emb_stitch::satin::{MAX_SHORT_DIST_MM, MAX_SHORT_INSET, SHORT_DIST_MM, SHORT_INSET};
+        ui.horizontal(|ui| {
+            let tip = tr(
+                "Where the needle points of one side are nearer than this, each second stitch of that side is short.",
+            );
+            crate::kit::field(ui, tr("Short stitches below")).on_hover_text(tip);
+            let mut v = if p.short_distance_mm > 0.0 {
+                p.short_distance_mm
+            } else {
+                SHORT_DIST_MM
+            };
+            let before = v;
+            length_field(ui, &mut f, &mut v, 0.05..=MAX_SHORT_DIST_MM, tip);
+            if v != before {
+                p.short_distance_mm = v;
+            }
+        });
+        ui.horizontal(|ui| {
+            let tip = tr("How much shorter the short stitches are, in percent of the width of the column.");
+            crate::kit::field(ui, tr("Shorter by")).on_hover_text(tip);
+            let mut v = if p.short_percent > 0.0 {
+                p.short_percent
+            } else {
+                100.0 * SHORT_INSET
+            };
+            let before = v;
+            percent_field(ui, &mut f, &mut v, 1.0..=100.0 * MAX_SHORT_INSET, tip);
+            if v != before {
+                p.short_percent = v;
+            }
+        });
+    }
+    f
+}
+
+/// The table of **Auto spacing**: a box for a table of the user, and its
+/// lines.
+fn table_fields(ui: &mut egui::Ui, f: &mut Fields, table: &mut Vec<DensityStep>) {
+    let mut own = !table.is_empty();
+    let tip = tr(
+        "Set the spacing of Auto spacing at each width of the column. Between two lines the spacing changes evenly.",
+    );
+    if ui
+        .checkbox(&mut own, tr("Own table for auto spacing"))
+        .on_hover_text(tip)
+        .changed()
+    {
+        *table = if own { SatinParams::standard_table() } else { Vec::new() };
+        f.click(true);
+    }
+    if table.is_empty() {
+        return;
+    }
+    let n = table.len();
+    let mut remove = None;
+    ui.indent("sc_table", |ui| {
+        for (i, line) in table.iter_mut().enumerate().take(SatinParams::MAX_TABLE) {
+            ui.horizontal(|ui| {
+                ui.label(tr("Width"));
+                length_field(ui, f, &mut line.width_mm, 0.0..=20.0, "");
+                ui.label(tr("Spacing"));
+                percent_field(ui, f, &mut line.percent, 25.0..=400.0, "");
+                let trash = egui::Button::new(egui_phosphor::regular::TRASH).small();
+                if ui.add_enabled(n > 1, trash).on_hover_text(tr("Remove")).clicked() {
+                    remove = Some(i);
+                }
+            });
+        }
+        let add = egui::Button::new(tr("Add line")).small();
+        if ui.add_enabled(n < SatinParams::MAX_TABLE, add).clicked() {
+            let last = table[n - 1];
+            table.push(DensityStep {
+                width_mm: last.width_mm + 1.0,
+                ..last
+            });
+            f.click(true);
+        }
+    });
+    if let Some(i) = remove {
+        table.remove(i);
+        f.click(true);
+    }
+}
+
+/// The corners of a new column of fixed width, in the property bar.
+pub fn corner_combo(ui: &mut egui::Ui, corner: &mut Corner) {
+    let name = |c: Corner| match c {
+        Corner::Mitre => tr("Mitre"),
+        Corner::Cap => tr("Cap"),
+        Corner::Lap => tr("Lap"),
+    };
+    ui.label(tr("Corners"));
+    egui::ComboBox::from_id_salt("bar_corner")
+        .selected_text(name(*corner))
+        .width(80.0)
+        .show_ui(ui, |ui| {
+            for c in [Corner::Mitre, Corner::Cap, Corner::Lap] {
+                ui.selectable_value(corner, c, name(c));
+            }
+        })
+        .response
+        .on_hover_text(tr(
+            "Mitre: a satin column with two sides. Cap and Lap: a line with a width, so the corners can change later in Object Properties.",
+        ));
+}
+
+/// The limits of the corners of a line with a width, below the kind of its
+/// corners.
+pub fn corner_limits_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &LineBorder) {
+    let mut l = b.limits;
+    let mut f = Fields::default();
+    let mut row = |ui: &mut egui::Ui, label: &str, tip: &str, v: &mut f64, range: RangeInclusive<f64>, suffix: &str| {
+        ui.horizontal(|ui| {
+            crate::kit::field(ui, label).on_hover_text(tip);
+            let speed = (range.end() - range.start()) / 200.0;
+            let r = ui.add(
+                drag(v)
+                    .range(range)
+                    .clamp_existing_to_range(false)
+                    .speed(speed)
+                    .max_decimals(1)
+                    .suffix(suffix),
+            );
+            f.number(&r);
+            r.on_hover_text(tip);
+        });
+    };
+    match b.corner {
+        Corner::Mitre => row(
+            ui,
+            tr("Longest point"),
+            tr(
+                "How far the point of a sharp corner goes out from the line, in half widths. A longer point is cut off.",
+            ),
+            &mut l.mitre,
+            CornerLimits::MITRES,
+            "×",
+        ),
+        Corner::Cap | Corner::Lap => {
+            row(
+                ui,
+                tr("Corners from"),
+                tr("The line has a corner where it turns more than this. At a smaller turn the column goes round."),
+                &mut l.angle_deg,
+                10.0..=170.0,
+                "°",
+            );
+            if b.corner == Corner::Lap {
+                row(
+                    ui,
+                    tr("Overlap"),
+                    tr("How far each part goes past the corner, in percent of the width. 50 % fills a square corner."),
+                    &mut l.lap_percent,
+                    0.0..=150.0,
+                    " %",
+                );
+            }
+        }
+    }
+    keep(st, id, tr("Change corners"), "corners", f, |k| {
+        if let Some(b) = run_params(k).and_then(|r| r.border.as_mut()) {
+            b.limits = l;
+        }
+    });
+}
+
+/// The part **Sections and travel** of a fill: the overlap of the parts of a
+/// column fill, the angle of the parts that a direction line does not
+/// reach, and the margin of the travel.
+pub fn sections_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &FillParams) {
+    let mut p = params.clone();
+    let f = folded(ui, tr("Sections and travel"), "sc_sections")
+        .show(ui, |ui| sections_fields(ui, &mut p))
+        .body_returned
+        .unwrap_or_default();
+    keep(st, id, tr("Change sections"), "sections", f, |k| {
+        if let ObjectKind::Fill { params, .. } = k {
+            params.section_overlap_mm = p.section_overlap_mm;
+            params.travel_margin_mm = p.travel_margin_mm;
+            if let (Some(d), Some(new)) = (&mut params.direction, &p.direction) {
+                d.rest_angle_deg = new.rest_angle_deg;
+            }
+        }
+    });
+}
+
+fn sections_fields(ui: &mut egui::Ui, p: &mut FillParams) -> Fields {
+    let mut f = Fields::default();
+    if matches!(p.pattern, FillPattern::Columns { .. }) {
+        ui.horizontal(|ui| {
+            let tip = tr("How much more the parts of the shape overlap where one part meets the next. Use it when fabric shows between them.");
+            crate::kit::field(ui, tr("Overlap of the parts")).on_hover_text(tip);
+            length_field(ui, &mut f, &mut p.section_overlap_mm, 0.0..=3.0, tip);
+        });
+        if let Some(d) = &mut p.direction {
+            let mut own = d.rest_angle_deg.is_some();
+            ui.horizontal_wrapped(|ui| {
+                let tip = tr("The stitch angle of the parts of the shape that the direction line does not reach. Off: the angle at the line.");
+                if ui.checkbox(&mut own, tr("Own angle away from the line")).on_hover_text(tip).changed() {
+                    d.rest_angle_deg = own.then_some(p.angle_deg);
+                    f.click(true);
+                }
+                if let Some(a) = &mut d.rest_angle_deg {
+                    let r = ui.add(
+                        drag(a)
+                            .range(0.0..=179.0)
+                            .clamp_existing_to_range(false)
+                            .speed(1.0)
+                            .max_decimals(1)
+                            .suffix("°"),
+                    );
+                    f.number(&r);
+                    r.on_hover_text(tip);
+                }
+            });
+        }
+    }
+    ui.horizontal(|ui| {
+        let tip = tr("How far from the edge the travel stitches between the parts of the fill go. Use more when they show at the edge.");
+        crate::kit::field(ui, tr("Travel from the edge")).on_hover_text(tip);
+        // 0 is the standard margin: the field shows it.
+        let standard = emb_stitch::travel::TRAVEL_INSET_MM;
+        let mut v = if p.travel_margin_mm > 0.0 { p.travel_margin_mm } else { standard };
+        let before = v;
+        length_field(ui, &mut f, &mut v, 0.1..=5.0, tip);
+        if v != before {
+            p.travel_margin_mm = v;
+        }
+    });
+    f
 }
 
 #[cfg(test)]

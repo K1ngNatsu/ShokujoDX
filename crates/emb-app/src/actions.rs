@@ -415,6 +415,7 @@ impl AppState {
                 let dir = emb_model::DirectionLine {
                     points: pts.to_vec(),
                     angle_deg: angle,
+                    rest_angle_deg: None,
                 };
                 self.doc.edit(tr("Direction Line"), |d| {
                     if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(id).map(|o| &mut o.kind) {

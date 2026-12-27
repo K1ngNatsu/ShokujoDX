@@ -126,6 +126,11 @@ pub struct Design {
     /// machine.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trim_gap_mm: Option<f64>,
+    /// The length of the travel stitches between the objects (P25
+    /// Milestone 6, ADR 0262). `None`: one stitch over a gap up to the trim
+    /// distance, and 2.5 mm on longer ways.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub travel_stitch_mm: Option<f64>,
     /// For each lettering with a knockout, the revisions of the objects
     /// that cut it at the last `settle_knockouts` (ADR 0093). Not saved.
     #[serde(skip)]
@@ -349,6 +354,9 @@ impl Default for Design {
 }
 
 impl Design {
+    /// The limits of [`Design::travel_stitch_mm`].
+    pub const TRAVEL_STITCHES_MM: std::ops::RangeInclusive<f64> = 0.5..=12.0;
+
     pub fn new(name: impl Into<String>) -> Self {
         Self {
             name: name.into(),
@@ -385,6 +393,7 @@ impl Design {
             needles: Vec::new(),
             order: None,
             trim_gap_mm: None,
+            travel_stitch_mm: None,
             knockout_seen: Default::default(),
             links_seen: Default::default(),
         }
@@ -676,6 +685,7 @@ impl Design {
             && self.repeat == o.repeat
             && self.template_marks == o.template_marks
             && self.trim_gap_mm == o.trim_gap_mm
+            && self.travel_stitch_mm == o.travel_stitch_mm
             && self.objects.len() == o.objects.len()
             && self.objects.iter().zip(&o.objects).all(|(a, b)| a.same_content(b))
     }

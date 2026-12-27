@@ -71,7 +71,8 @@ types](stitch-types).
   each hole, Enter; then Enter again to finish.
 - **Free Shape**: drag round the area. The program smooths the outline.
 - **Turning**: a fill whose stitches turn. Click the outline, Enter; then
-  click stitch angle lines across the shape (two clicks each); Enter.
+  click stitch angle lines across the shape (two clicks each); Enter. With
+  one line or none, you get a fill with straight rows.
 - **Smart Fill**: click inside an area that lines or the outlines of
   other objects close all round. The area becomes a fill, with holes for
   the shapes inside it. The lines can cross; gaps up to 0.3 mm close.
@@ -86,7 +87,8 @@ types](stitch-types).
   the other side, pair by pair. Each pair sets the direction of the
   stitches there. Enter: finish.
 - **Fixed-Width Column**: a column of fixed width along a line. The property
-  bar sets the width.
+  bar sets the width and the corners. With **Cap** or **Lap** corners you
+  get a line with a width, and Object Properties can change its corners.
 - **Ring**: a satin ring. Drag corner to corner. The property bar sets
   the width.
 

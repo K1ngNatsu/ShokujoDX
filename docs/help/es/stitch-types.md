@@ -142,6 +142,20 @@ división del usuario):
   en cada extremo). **Otro tiro en el extremo final** da una compensación
   propia al extremo hacia el que apunta el ángulo.
 
+## Las partes de un relleno de satén
+
+Un relleno de satén de una forma con un agujero o una entrada se borda por
+partes. La parte **Secciones y desplazamientos** de las propiedades del
+objeto tiene sus ajustes:
+
+- **Superposición de las partes**: cuánto más pasa una parte por debajo de
+  la siguiente. Úsela cuando se vea tela entre dos partes.
+- **Ángulo propio lejos de la línea** (con una línea de dirección): el
+  ángulo de puntada de las partes a las que no llega la línea.
+- **Desplazamiento desde el borde**: a qué distancia del borde van las
+  puntadas de una parte a la siguiente. Este ajuste existe también para los
+  otros rellenos.
+
 ## Rellenos con líneas: líneas guía y líneas de división
 
 - **Curvar filas** (Florentino): seleccione un relleno y una línea, y

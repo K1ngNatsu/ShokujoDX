@@ -359,7 +359,9 @@ impl Tool {
             (Tool::Column, ..) => tr("Click side B, then press Enter. The satin fills the space between them."),
             (Tool::Turning, _, 0) => tr("Click the outline. Enter or click the first point: next, the angle lines."),
             (Tool::Turning, n, _) if n % 2 == 1 => tr("Click the other end of the stitch angle line."),
-            (Tool::Turning, ..) => tr("Click stitch angle lines across the shape (two or more). Enter: finish."),
+            (Tool::Turning, ..) => tr(
+                "Click stitch angle lines across the shape. Enter: finish. With no line, the rows go at the angle of the fill.",
+            ),
             (Tool::Knife | Tool::StitchAngle | Tool::MirrorLine, 0, _) => tr("Click the first point of the line."),
             (Tool::Knife | Tool::StitchAngle | Tool::MirrorLine, ..) => tr("Click the second point."),
             (Tool::DirectionLine, 0, _) => tr("Click the first point of the direction line, at one end of the shape."),
@@ -775,6 +777,21 @@ pub fn build_with(
                 params: p.satin.clone(),
             })
         }
+        // Rails cannot keep a cap or a lap corner: the column is a line with
+        // a width, which keeps its middle line and its corners (ADR 0261).
+        Tool::ColumnC if points.len() >= 2 && d.column_corner != emb_model::Corner::Mitre => {
+            Some(ObjectKind::Running {
+                path: through(points, false),
+                params: RunningParams {
+                    border: Some(emb_model::LineBorder {
+                        column: p.satin.clone(),
+                        corner: d.column_corner,
+                        ..emb_model::LineBorder::new(d.column_width_mm, p.satin.pattern)
+                    }),
+                    ..RunningParams::default()
+                },
+            })
+        }
         Tool::ColumnC if points.len() >= 2 => Some(ObjectKind::Satin {
             geometry: SatinGeometry::from_centerline(&through(points, false), d.column_width_mm),
             params: p.satin.clone(),
@@ -784,6 +801,25 @@ pub fn build_with(
             let lines: Vec<(Point, Point)> = points.as_chunks::<2>().0.iter().map(|c| (c[0].0, c[1].0)).collect();
             if outline.len() < 3 {
                 return None;
+            }
+            // With no angle line or one, the stitches do not turn: a fill
+            // with rows at the angle of the line, or of the next fills.
+            if lines.len() < 2 {
+                let angle = lines
+                    .first()
+                    .map(|(a, b)| *b - *a)
+                    .filter(|v| v.length() > 1e-6)
+                    .map_or(p.fill.angle_deg, |v| {
+                        math::to_degrees(math::atan2(v.y, v.x)).rem_euclid(180.0)
+                    });
+                return Some(ObjectKind::Fill {
+                    outer: through(outline, true),
+                    holes: Vec::new(),
+                    params: emb_model::FillParams {
+                        angle_deg: angle,
+                        ..p.fill.clone()
+                    },
+                });
             }
             let geometry = SatinGeometry::from_outline(&through(outline, true), &lines)?;
             Some(ObjectKind::Satin {
@@ -2111,6 +2147,34 @@ mod tests {
             panic!()
         };
         assert!(geometry.rungs.is_empty(), "two sides, no pairs");
+    }
+
+    /// P25 Milestone 5: a column of fixed width with lap corners is a line
+    /// with a width; a turning fill with no angle line is a fill with rows.
+    #[test]
+    fn column_c_with_corners_and_turning_with_no_line() {
+        let pts = |v: &[(f64, f64)]| v.iter().map(|&(x, y)| (Point::new(x, y), false)).collect::<Vec<_>>();
+        let props = CurrentProperties::default();
+        let mut d = Defaults::default();
+        let line = pts(&[(0.0, 0.0), (20.0, 0.0), (20.0, 20.0)]);
+        let make = |d: &Defaults| build_with(Tool::ColumnC, &line, &[], &[], &props, d).unwrap();
+        assert!(matches!(make(&d), ObjectKind::Satin { .. }));
+        d.column_corner = emb_model::Corner::Lap;
+        d.column_width_mm = 4.0;
+        let ObjectKind::Running { params, .. } = make(&d) else {
+            panic!()
+        };
+        let b = params.border.unwrap();
+        assert_eq!((b.corner, b.width_mm), (emb_model::Corner::Lap, 4.0));
+        assert_eq!(b.column, props.satin);
+        let outline = vec![pts(&[(0.0, 0.0), (40.0, 0.0), (40.0, 12.0), (0.0, 12.0)])];
+        let turning = |lines: &[(Point, bool)]| {
+            let k = build_with(Tool::Turning, lines, &outline, &[], &props, &d).unwrap();
+            let ObjectKind::Fill { params, .. } = k else { panic!() };
+            params.angle_deg
+        };
+        assert_eq!(turning(&[]), props.fill.angle_deg);
+        assert!((turning(&pts(&[(5.0, 0.0), (5.0, 12.0)])) - 90.0).abs() < 1e-9);
     }
 
     #[test]

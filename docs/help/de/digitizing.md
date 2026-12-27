@@ -79,7 +79,8 @@ Linien des Objekts als ein Netz). Siehe [Sticharten](stitch-types).
   Umriss.
 - **Drehend**: eine Füllung, deren Stiche sich drehen. Klicken Sie den
   Umriss, Eingabe; dann klicken Sie Stichwinkellinien quer über die Form
-  (je zwei Klicks); Eingabe.
+  (je zwei Klicks); Eingabe. Mit nur einer Linie oder ohne Linie bekommen
+  Sie eine Füllung mit geraden Reihen.
 - **Intelligente Füllung**: Klicken Sie in eine Fläche, die Linien oder
   die Umrisse anderer Objekte rundum schließen. Die Fläche wird eine
   Füllung, mit Löchern für die Formen darin. Die Linien dürfen sich
@@ -96,7 +97,9 @@ Linien des Objekts als ein Netz). Siehe [Sticharten](stitch-types).
   passenden Punkt auf der anderen Seite, Paar für Paar. Jedes Paar legt
   dort die Richtung der Stiche fest. Eingabe: abschließen.
 - **Säule mit fester Breite**: eine Säule fester Breite entlang einer Linie.
-  Die Eigenschaftsleiste legt die Breite fest.
+  Die Eigenschaftsleiste legt die Breite und die Ecken fest. Mit den Ecken
+  **Gerade** oder **Überlappen** bekommen Sie eine Linie mit einer Breite,
+  deren Ecken die Objekteigenschaften ändern können.
 - **Ring**: ein Satinring. Ziehen Sie von Ecke zu Ecke. Die
   Eigenschaftsleiste legt die Breite fest.
 

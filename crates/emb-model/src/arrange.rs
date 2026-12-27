@@ -234,6 +234,7 @@ impl Design {
                             column: self.current.satin.clone(),
                             corner: Default::default(),
                             corner_turn: LineBorder::DEFAULT_TURN,
+                            limits: crate::CornerLimits::default(),
                         }),
                         ..self.current.running.clone()
                     },

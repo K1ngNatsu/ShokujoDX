@@ -80,7 +80,8 @@ del objeto como una red). Vea [Tipos de puntada](stitch-types).
   contorno.
 - **Giratorio**: un relleno cuyas puntadas giran. Haga clic en el
   contorno, Intro; después haga clic en líneas de ángulo de puntada a
-  través de la forma (dos clics cada una); Intro.
+  través de la forma (dos clics cada una); Intro. Con una línea o ninguna
+  obtiene un relleno con filas rectas.
 - **Relleno inteligente**: haga clic dentro de un área que las líneas o
   los contornos de otros objetos cierran por completo. El área se vuelve
   un relleno, con agujeros para las formas dentro de ella. Las líneas
@@ -96,7 +97,9 @@ del objeto como una red). Vea [Tipos de puntada](stitch-types).
   punto correspondiente del otro lado, par a par. Cada par define allí la
   dirección de las puntadas. Intro: terminar.
 - **Columna de ancho fijo**: una columna de ancho fijo a lo largo de una
-  línea. La barra de propiedades define el ancho.
+  línea. La barra de propiedades define el ancho y las esquinas. Con las
+  esquinas **Recto** o **Solapar** obtiene una línea con ancho, y las
+  propiedades del objeto pueden cambiar sus esquinas.
 - **Anillo**: un anillo de satén. Arrastre de esquina a esquina. La barra
   de propiedades define el ancho.
 

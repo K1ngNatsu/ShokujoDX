@@ -155,6 +155,41 @@ gestickt wird:
 - **Trapunto**: Verbindungen gehen entlang der Kante, nicht quer durch das
   Innere, damit das Innere gepolstert werden kann.
 
+## Ecken einer Linie mit Breite
+
+Unter **Ecken** gibt es weitere Einstellungen für die Art der Ecke:
+
+- **Längste Spitze** (**Gehrung**): wie weit eine scharfe Spitze
+  hinausgeht, in halben Breiten der Säule. Eine längere Spitze wird flach
+  abgeschnitten. Mit 1 sind die Ecken flach; mit 5 behält auch eine sehr
+  scharfe Ecke ihre Spitze.
+- **Ecken ab** (**Gerade** und **Überlappen**): Die Linie hat eine Ecke, wo
+  sie stärker als dieser Winkel abknickt. Bei einem kleineren Knick geht die
+  Säule herum.
+- **Überlappung** (**Überlappen**): wie weit jeder Teil über die Ecke
+  hinausgeht. 50 % füllt eine rechtwinklige Ecke.
+
+## Dichte und Wiederholungen von Säulen
+
+Der Teil **Dichte und Wiederholungen** der Objekteigenschaften hat weitere
+Einstellungen für Satinsäulen und für Linien mit einer Breite:
+
+- **Jeden Stich wiederholen**: Jeder Deckstich wird 3- oder 5-mal auf
+  denselben Einstichen gestickt, für dicke Linien (auch für den E-Stich und
+  die anderen Arten). Benutzen Sie dabei einen größeren Abstand.
+- **Abstand für das Garn**: der Abstand in Prozent. **Vom Garn** nimmt ihn
+  von der Stärke des Garns: etwa 82 % für Garn der Stärke 60, 183 % für
+  Garn der Stärke 12.
+- **Eigene Tabelle für automatischen Abstand** (wenn **Automatischer
+  Abstand** an ist): der Abstand für jede Breite der Säule. Die erste
+  Tabelle ergibt die Stiche des automatischen Abstands ohne Tabelle.
+- **Kurze Stiche unter** und **Kürzer um** (mit kurzen Stichen in Kurven):
+  wie nah die Einstiche einer Seite liegen, wo die kurzen Stiche beginnen,
+  und wie viel kürzer sie sind. Die normalen Werte sind 0,25 mm und 15 %.
+
+Ein Stil behält diese Einstellungen für andere Objekte, und die aktuellen
+Eigenschaften geben sie den nächsten Objekten, die Sie zeichnen.
+
 ## Die aktuellen Eigenschaften
 
 Neue Objekte bekommen die **aktuellen Eigenschaften**: die Einstellungen

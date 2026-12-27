@@ -141,6 +141,19 @@ eigene Teilung):
   jedem Ende). **Anderer Zug am fernen Ende** gibt dem Ende, zu dem der
   Winkel zeigt, einen eigenen Zugausgleich.
 
+## Die Teile einer Satinfüllung
+
+Eine Satinfüllung einer Form mit einem Loch oder einer Bucht wird in Teilen
+gestickt. Der Teil **Abschnitte und Verbindung** der Objekteigenschaften hat
+ihre Einstellungen:
+
+- **Überlappung der Teile**: wie viel weiter ein Teil unter den nächsten
+  geht. Benutzen Sie sie, wenn zwischen zwei Teilen Stoff zu sehen ist.
+- **Eigener Winkel abseits der Linie** (mit einer Richtungslinie): der
+  Stichwinkel der Teile, die die Linie nicht erreicht.
+- **Verbindung ab Rand**: wie weit vom Rand die Stiche von einem Teil zum
+  nächsten liegen. Diese Einstellung gibt es auch für die anderen Füllungen.
+
 ## Füllungen mit Linien: Führungslinien und Teilungslinien
 
 - **Reihen biegen** (Florentiner): Wählen Sie eine Füllung und eine Linie

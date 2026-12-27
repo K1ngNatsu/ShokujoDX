@@ -570,6 +570,7 @@ mod tests {
                             column: Default::default(),
                             corner: Default::default(),
                             corner_turn: emb_model::LineBorder::DEFAULT_TURN,
+                            limits: emb_model::CornerLimits::default(),
                         }),
                         ..Default::default()
                     },

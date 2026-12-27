@@ -144,6 +144,40 @@ sews:
 - **Trapunto**: travel goes along the edge, not across the inside, so the
   inside can be padded.
 
+## Corners of a line with a width
+
+Below **Corners** there are more settings for the kind of corner:
+
+- **Longest point** (**Mitre**): how far a sharp point goes out, in half
+  widths of the column. A longer point is cut off flat. With 1 the corners
+  are flat; with 5 also a very sharp corner keeps its point.
+- **Corners from** (**Cap** and **Lap**): the line has a corner where it
+  turns more than this angle. At a smaller turn the column goes round.
+- **Overlap** (**Lap**): how far each part goes past the corner. 50 % fills
+  a square corner.
+
+## Density and repeats of columns
+
+The part **Density and repeats** of Object Properties has more settings for
+satin columns and for lines with a width:
+
+- **Repeat each stitch**: each top stitch sews 3 or 5 times on the same
+  needle points, for thick lines (also for E stitch and the other types).
+  Use a larger spacing with it.
+- **Spacing for the thread**: the spacing in percent. **From the thread**
+  takes it from the weight of the thread: about 82 % for a 60 weight
+  thread, 183 % for a 12 weight thread.
+- **Own table for auto spacing** (with **Auto spacing** on): the spacing at
+  each width of the column. The first table gives the stitches of **Auto
+  spacing** without a table.
+- **Short stitches below** and **Shorter by** (with **Short stitches at
+  curves** on): how near the needle points of a side are where the short
+  stitches start, and how much shorter they are. The normal values are
+  0.25 mm and 15 %.
+
+A style keeps these settings for other objects, and **Make Current** gives
+them to the next objects that you draw.
+
 ## The current properties
 
 New objects get the **current properties**: the settings of the

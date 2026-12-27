@@ -134,6 +134,18 @@ straight rows (tatami, gradient, program split and user split):
   at each end). **Other pull at the far end** gives the end that the angle
   points to a pull compensation of its own.
 
+## The parts of a satin fill
+
+A satin fill of a shape with a hole or a bay sews in parts. The part
+**Sections and travel** in Object Properties has their settings:
+
+- **Overlap of the parts**: how much more one part goes under the next. Use
+  it when fabric shows between two parts.
+- **Own angle away from the line** (with a direction line): the stitch
+  angle of the parts that the line does not reach.
+- **Travel from the edge**: how far from the edge the stitches from one part
+  to the next go. This setting is there for the other fills too.
+
 ## Fills with lines: guide lines and split lines
 
 - **Bend Rows** (Florentine): select a fill and a line, then **Stitches >

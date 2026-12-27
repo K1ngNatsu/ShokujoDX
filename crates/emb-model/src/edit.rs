@@ -131,6 +131,7 @@ impl ObjectKind {
                     if x.cross(y) < 0.0 {
                         dir.angle_deg = 180.0 - dir.angle_deg;
                     }
+                    dir.rest_angle_deg = dir.rest_angle_deg.map(|a| transform_angle(a, t));
                 }
                 // Stamps move, turn and scale with the fill.
                 let scale = t.apply_vector(Point::new(1.0, 0.0)).length();
@@ -515,6 +516,7 @@ mod tests {
                 direction: Some(crate::DirectionLine {
                     points: vec![Point::new(0.0, 5.0), Point::new(10.0, 5.0)],
                     angle_deg: 60.0,
+                    rest_angle_deg: None,
                 }),
                 ..Default::default()
             },

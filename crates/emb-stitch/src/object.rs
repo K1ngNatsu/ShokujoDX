@@ -559,7 +559,8 @@ fn border_runs(lines: &[Polyline], border: &LineBorder, entry: Point, exit: Opti
     let mut parts: Vec<emb_geom::Path> = Vec::new();
     for pl in lines {
         if border.corner == emb_model::Corner::Lap {
-            for part in crate::effects::lap_parts(pl, border.width_mm / 2.0) {
+            for part in crate::effects::lap_parts(pl, border.limits.lap_mm(border.width_mm), border.limits.corner_cos())
+            {
                 let line = Polyline {
                     points: part,
                     closed: false,
@@ -570,20 +571,10 @@ fn border_runs(lines: &[Polyline], border: &LineBorder, entry: Point, exit: Opti
             parts.extend(path_of_polyline(pl));
         }
     }
-    let cap = border.corner == emb_model::Corner::Cap;
     let mut needle = entry;
     let mut runs = Vec::new();
     for (i, path) in parts.iter().enumerate() {
-        // A closed line with mitre corners (a border round a shape) has
-        // rails at exactly half the width from it (ADR 0192).
-        let band = (border.corner == emb_model::Corner::Mitre)
-            .then(|| SatinGeometry::from_closed_centerline(path, border.width_mm, border.corner_turn))
-            .flatten();
-        let geometry = match band {
-            Some(g) => g,
-            None if cap => SatinGeometry::from_centerline_capped(path, border.width_mm),
-            None => SatinGeometry::from_centerline(path, border.width_mm),
-        };
+        let geometry = border.geometry(path);
         let last = i + 1 == parts.len();
         if let Some(points) = satin::satin(&geometry, &border.column, needle, if last { exit } else { None })
             && points.len() >= 2
@@ -1661,7 +1652,7 @@ fn fill_runs(shape: &Shape, p: &FillParams, entry: Point, exit: Option<Point>) -
     if shape.is_empty() {
         return Vec::new();
     }
-    let travel = Travel::new(shape);
+    let travel = Travel::with_margin(shape, p.travel_margin_mm);
     let layers = fill_underlay_layers(shape, &p.underlay);
     let split = row_split(shape, p);
     // The areas of the layers that go past the edge, for the travel in them.
@@ -1719,8 +1710,8 @@ fn fill_runs(shape: &Shape, p: &FillParams, entry: Point, exit: Option<Point>) -
         // Rings and guided rows: the travel between the parts goes round
         // the rows that are sewn, else the needle path starts again (P22
         // Milestone 1: their travel went straight across sewn rows). The
-        // other curved patterns keep their travel (a satin fill of a ring
-        // has no way round its sewn columns and got trims).
+        // satin fill goes round too (`textures::columns`). The other curved
+        // patterns keep their travel.
         if matches!(p.pattern, FillPattern::Circular { .. } | FillPattern::Guided { .. }) {
             sewer.track_sewn();
         }

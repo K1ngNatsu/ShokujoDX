@@ -165,3 +165,18 @@ mismo color recibe puntadas de desplazamiento donde los objetos que se
 bordan después cubren todo el camino) y **Bordar despacio** (solo los
 archivos U01 lo conservan). La lista de puntadas muestra cada función;
 vea [Comprobar un diseño](checking).
+
+**Cortar después** tiene dos opciones más para trayectos que usted conoce:
+**Puntadas de desplazamiento** (rectas al siguiente objeto del mismo color, a
+cualquier distancia) y **Salto** (el hilo queda suelto y usted lo corta a
+mano). Ninguna hace un corte.
+
+La parte **Conexiones** dice cómo se sujeta y se desplaza el hilo:
+
+- **Puntadas de remate en**: **Cortes** (el ajuste normal), **Cortes y
+  trayectos largos** (también donde el trayecto al siguiente objeto es más
+  largo que la longitud indicada) o **Cada objeto** (en cada inicio y final
+  del objeto).
+- **Cantidad y longitud**: normalmente 4 puntadas de 0,5 mm.
+- **Puntadas de desplazamiento del diseño**: la longitud de las puntadas de
+  desplazamiento entre objetos, para todo el diseño.

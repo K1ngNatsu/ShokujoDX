@@ -442,6 +442,7 @@ mod tests {
                         column: Default::default(),
                         corner: Default::default(),
                         corner_turn: LineBorder::DEFAULT_TURN,
+                        limits: crate::CornerLimits::default(),
                     }),
                     ..RunningParams::default()
                 },

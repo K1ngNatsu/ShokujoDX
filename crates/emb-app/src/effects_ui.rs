@@ -298,6 +298,7 @@ pub fn corner_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &LineBor
             }
         });
     }
+    crate::stitch_control::corner_limits_ui(ui, st, id, b);
     let closed = st.doc.design().object(id).is_some_and(|o| match &o.kind {
         ObjectKind::Running { path, .. } => path.subpaths().len() == 1 && path.is_closed(),
         _ => false,

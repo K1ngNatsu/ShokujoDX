@@ -52,6 +52,12 @@ pub fn out_of_range(design: &Design, before: Option<&Design>) -> Option<String> 
     {
         return Some(text::tr("the trim distance of the design is out of range").into());
     }
+    if design
+        .travel_stitch_mm
+        .is_some_and(|l| !Design::TRAVEL_STITCHES_MM.contains(&l))
+    {
+        return Some(text::tr("the length of the travel stitches is out of range").into());
+    }
     if !lines_in_range(design) {
         return Some(text::tr("a line or a point of the design is out of range").into());
     }
@@ -654,6 +660,21 @@ mod tests {
         let mut d = sample();
         d.threads.pop();
         assert!(matches!(from_str(&to_string(&d)), Err(ModelError::Invalid { .. })));
+    }
+
+    /// P25 Milestone 6: the length of the travel stitches of a file.
+    #[test]
+    fn the_travel_stitches_are_in_range() {
+        let mut d = Design::new("t");
+        for (v, ok) in [
+            (None, true),
+            (Some(3.0), true),
+            (Some(0.0), false),
+            (Some(f64::NAN), false),
+        ] {
+            d.travel_stitch_mm = v;
+            assert_eq!(out_of_range(&d, None).is_none(), ok, "{v:?}");
+        }
     }
 
     #[test]

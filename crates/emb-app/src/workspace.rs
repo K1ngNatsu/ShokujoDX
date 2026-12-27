@@ -661,6 +661,9 @@ pub fn slider<Num: egui::emath::Numeric>(
 pub struct Defaults {
     /// Width of a new Column C satin and of a new ring.
     pub column_width_mm: f64,
+    /// The corners of a new Column C: with cap and lap corners it is a line
+    /// with a width (ADR 0261).
+    pub column_corner: emb_model::Corner,
     /// Corner radius of a new rounded rectangle.
     pub corner_radius_mm: f64,
     /// Points of a new star.
@@ -680,6 +683,7 @@ impl Default for Defaults {
     fn default() -> Self {
         Defaults {
             column_width_mm: 3.0,
+            column_corner: emb_model::Corner::Mitre,
             corner_radius_mm: 5.0,
             star_points: 5,
             cross_cell_mm: emb_model::cross::DEFAULT_CELL_MM,
@@ -2292,6 +2296,9 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
                 if matches!(t, Tool::ColumnC | Tool::Ring) {
                     d.column_width_mm = bar_length(ui, tr("Width"), d.column_width_mm, u, 0.5, 15.0);
                 }
+                if t == Tool::ColumnC {
+                    crate::stitch_control::corner_combo(ui, &mut d.column_corner);
+                }
                 crate::panels::underlay_combo(ui, "bar_satin_underlay", &mut p.satin.underlay, None);
             }
             Tool::Lettering => {
@@ -2950,6 +2957,7 @@ mod tests {
             units: Units::Inch,
             defaults: Defaults {
                 column_width_mm: 4.5,
+                column_corner: emb_model::Corner::Lap,
                 ..Defaults::default()
             },
             ..Settings::default()

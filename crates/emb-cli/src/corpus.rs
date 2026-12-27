@@ -3739,6 +3739,7 @@ fn satin_lean_bands() -> Design {
 /// P25: a patch for each setting of the stitch control, in a grid 25 mm
 /// apart (the row of the grid is the milestone).
 fn stitch_control() -> Design {
+    use emb_model::Corner;
     let mut d = Design::new("");
     let blue = d.add_thread("Blue", Rgb(40, 90, 170));
     let at = |column: usize, row: usize| p(-75.0 + 25.0 * column as f64, -85.0 + 25.0 * row as f64);
@@ -3883,6 +3884,178 @@ fn stitch_control() -> Design {
     ];
     for (i, params) in settings.into_iter().enumerate() {
         fill(at(i, 2), i == 3, params);
+    }
+    // Milestone 4: a wedge with the standard table of the auto spacing and
+    // one with a table of the user, a column that sews each stitch three
+    // times, a thick thread, and long short stitches on a tight curve.
+    let wedge = |c: Point| SatinGeometry {
+        rail_a: Path::new().move_to(c + p(-1.0, -10.0)).line_to(c + p(-4.0, 10.0)),
+        rail_b: Path::new().move_to(c + p(1.0, -10.0)).line_to(c + p(4.0, 10.0)),
+        rungs: Vec::new(),
+    };
+    let bend = |c: Point, width: f64| {
+        let line =
+            Path::new()
+                .move_to(c + p(-6.0, 8.0))
+                .cubic_to(c + p(-6.0, -12.0), c + p(6.0, -12.0), c + p(6.0, 8.0));
+        SatinGeometry::from_centerline(&line, width)
+    };
+    let step = |width_mm, percent| emb_model::DensityStep { width_mm, percent };
+    let base = SatinParams::default();
+    let columns = [
+        (
+            wedge(at(0, 3)),
+            SatinParams {
+                auto_spacing: true,
+                spacing_table: SatinParams::standard_table(),
+                ..base.clone()
+            },
+        ),
+        (
+            wedge(at(1, 3)),
+            SatinParams {
+                auto_spacing: true,
+                spacing_table: vec![step(2.0, 100.0), step(8.0, 250.0)],
+                ..base.clone()
+            },
+        ),
+        (
+            bend(at(2, 3), 2.0),
+            SatinParams {
+                repeats: 3,
+                spacing_mm: 1.0,
+                ..base.clone()
+            },
+        ),
+        (
+            bend(at(3, 3), 4.0),
+            SatinParams {
+                thread_percent: 183.0,
+                ..base.clone()
+            },
+        ),
+        (bend(at(4, 3), 6.0), base.clone()),
+        (
+            bend(at(5, 3), 6.0),
+            SatinParams {
+                short_distance_mm: 0.35,
+                short_percent: 30.0,
+                ..base
+            },
+        ),
+    ];
+    for (geometry, params) in columns {
+        d.add_object(blue, ObjectKind::Satin { geometry, params });
+    }
+    // Milestone 5: a sharp corner with a short, the standard and a long
+    // mitre, a cap at a blunt corner and a lap with a large overlap; two
+    // column fills with holes, one with an overlap of its parts.
+    let limits = emb_model::CornerLimits::default();
+    let corner = |c: Point, tip: f64, corner: Corner, limits| ObjectKind::Running {
+        path: Path::new()
+            .move_to(c + p(-6.0, 8.0))
+            .line_to(c + p(0.0, tip))
+            .line_to(c + p(6.0, 8.0)),
+        params: RunningParams {
+            border: Some(LineBorder {
+                corner,
+                limits,
+                ..LineBorder::new(4.0, ColumnPattern::Satin)
+            }),
+            ..RunningParams::default()
+        },
+    };
+    let mitre = |mitre| emb_model::CornerLimits { mitre, ..limits };
+    let wide = emb_model::CornerLimits {
+        lap_percent: 100.0,
+        ..limits
+    };
+    let blunt = emb_model::CornerLimits {
+        angle_deg: 30.0,
+        ..limits
+    };
+    for kind in [
+        corner(at(0, 4), -6.0, Corner::Mitre, mitre(1.0)),
+        corner(at(1, 4), -6.0, Corner::Mitre, limits),
+        corner(at(2, 4), -6.0, Corner::Mitre, mitre(5.0)),
+        corner(at(3, 4), 5.0, Corner::Cap, blunt),
+        corner(at(4, 4), -2.0, Corner::Lap, wide),
+    ] {
+        d.add_object(blue, kind);
+    }
+    for (i, section_overlap_mm) in [0.0, 1.5].into_iter().enumerate() {
+        let c = at(i, 5);
+        d.add_object(
+            blue,
+            ObjectKind::Fill {
+                outer: Path::ellipse(c, 10.0, 8.0),
+                holes: vec![Path::ellipse(c, 3.0, 3.0)],
+                params: FillParams {
+                    angle_deg: 0.0,
+                    section_overlap_mm,
+                    travel_margin_mm: if i == 0 { 0.0 } else { 1.0 },
+                    ..FillParams::default().with_pattern(FillPattern::Columns {
+                        column: ColumnPattern::Satin,
+                    })
+                },
+            },
+        );
+    }
+    let c = at(2, 5);
+    d.add_object(
+        blue,
+        ObjectKind::Fill {
+            outer: Path::polygon(&[
+                c + p(-10.0, -8.0),
+                c + p(10.0, -8.0),
+                c + p(10.0, -2.0),
+                c + p(-4.0, -2.0),
+                c + p(-4.0, 3.0),
+                c + p(10.0, 3.0),
+                c + p(10.0, 9.0),
+                c + p(-10.0, 9.0),
+            ]),
+            holes: Vec::new(),
+            params: FillParams {
+                section_overlap_mm: 1.0,
+                direction: Some(emb_model::DirectionLine {
+                    points: vec![c + p(-10.0, -5.0), c + p(10.0, -5.0)],
+                    angle_deg: 90.0,
+                    rest_angle_deg: Some(0.0),
+                }),
+                ..FillParams::default().with_pattern(FillPattern::Columns {
+                    column: ColumnPattern::Satin,
+                })
+            },
+        },
+    );
+    // Milestone 6: two squares with travel stitches of 5 mm between them,
+    // and two short lines with long lock stitches where no trim is.
+    let square = |c: Point| ObjectKind::Fill {
+        outer: Path::polygon(&[c + p(-3.0, -3.0), c + p(3.0, -3.0), c + p(3.0, 3.0), c + p(-3.0, 3.0)]),
+        holes: Vec::new(),
+        params: FillParams::default(),
+    };
+    let c = at(3, 5);
+    let a = d.add_object(blue, square(c + p(-6.0, 0.0)));
+    d.add_object(blue, square(c + p(6.0, 0.0)));
+    d.object_mut(a).unwrap().functions.trim = emb_model::TrimMode::Run;
+    d.travel_stitch_mm = Some(5.0);
+    let c = at(4, 5);
+    for i in 0..2 {
+        let y = f64::from(i) * 1.5;
+        let id = d.add_object(
+            blue,
+            ObjectKind::Running {
+                path: Path::new().move_to(c + p(-8.0, y)).line_to(c + p(8.0, y)),
+                params: RunningParams::default(),
+            },
+        );
+        d.object_mut(id).unwrap().functions.ties = emb_model::Ties {
+            when: emb_model::TieWhen::Always,
+            stitches: 6,
+            length_mm: 1.0,
+        };
     }
     d
 }

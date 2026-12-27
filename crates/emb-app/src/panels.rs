@@ -937,6 +937,7 @@ fn column_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &S
         }
     }
     crate::effects_ui::column_effects(ui, st, id, params);
+    crate::stitch_control::column_ui(ui, st, id, params);
     if params.active_band().is_some_and(|b| !b.sews_underlay()) {
         ui.weak(tr("The first band sews the underlay of the whole column."));
     } else {
@@ -1868,6 +1869,7 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
     }
     crate::effects_ui::fill_effects(ui, st, id, params);
     crate::stitch_control::rows_ui(ui, st, id, params);
+    crate::stitch_control::sections_ui(ui, st, id, params);
     underlay_ui(ui, st, id, &params.underlay);
     crate::stitch_control::by_section_ui(ui, st, id, params);
 }

@@ -706,6 +706,7 @@ mod tests {
             min_stitch_mm: 0.3,
             trim_mm: 2.0,
             lock_mm: 0.5,
+            ..PlanOptions::default()
         }
     }
 

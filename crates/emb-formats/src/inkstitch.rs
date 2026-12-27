@@ -40,8 +40,8 @@ use emb_geom::{Path, PathCmd, Point, math, region, text};
 use emb_model::object::SATIN_SPLIT_MM;
 use emb_model::{
     Accordion, ColumnPattern, Corner, CrossStyle, FillParams, FillPattern, Functions, LineBorder, MeanderTile,
-    ObjectKind, Rgb, Ripple, RunPass, RunStyle, RunningParams, SatinGeometry, SatinParams, Sculpt, SculptPart,
-    TrimMode, Underlay, UnderlayLayer, VectorStyle,
+    ObjectKind, Rgb, Ripple, RunPass, RunStyle, RunningParams, SatinGeometry, SatinParams, Sculpt, SculptPart, TieWhen,
+    Ties, TrimMode, Underlay, UnderlayLayer, VectorStyle,
 };
 
 use crate::svg::{FALLBACK, ImportedObject, MM_PER_PX, SvgError, SvgImport, subpaths};
@@ -1250,6 +1250,14 @@ impl Ctx<'_> {
             },
             stop: p.bool("stop_after") == Some(true),
             slow: false,
+            ties: Ties {
+                when: if p.bool("force_lock_stitches") == Some(true) {
+                    TieWhen::Always
+                } else {
+                    TieWhen::Trim
+                },
+                ..Ties::default()
+            },
         }
     }
 
@@ -1623,6 +1631,12 @@ impl Ctx<'_> {
         }
         let inset = p.floats("short_stitch_inset");
         params.short_stitches = pattern.is_satin() && inset.first().copied().unwrap_or(15.0) > 0.0;
+        if params.short_stitches {
+            // The standard values of Ink/Stitch are ours.
+            let own = |v: f64, standard: f64| if (v - standard).abs() > 1e-9 { v } else { 0.0 };
+            params.short_percent = own(positive(inset.first().copied()), 15.0);
+            params.short_distance_mm = own(positive(p.float("short_stitch_distance_mm")), 0.25);
+        }
         params.split_mm = p
             .float("max_stitch_length_mm")
             .filter(|v| *v > 0.0)
@@ -1846,6 +1860,7 @@ impl Ctx<'_> {
                     column,
                     corner: Corner::Mitre,
                     corner_turn: LineBorder::DEFAULT_TURN,
+                    limits: emb_model::CornerLimits::default(),
                 });
             }
             "ripple_stitch" => {

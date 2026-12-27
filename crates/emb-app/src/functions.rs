@@ -11,11 +11,12 @@
 
 use eframe::egui;
 use emb_geom::{Point, math};
-use emb_model::{Functions, ObjectId, ObjectKind, StitchKind, TrimMode};
+use emb_model::{Functions, ObjectId, ObjectKind, StitchKind, TieWhen, Ties, TrimMode};
 
 use crate::actions::{knife_object, path_of, polylines, replace_with};
 use crate::app::AppState;
 use crate::i18n::tr;
+use crate::stitch_control::{Fields, length_field};
 
 /// A function that a ribbon button turns on and off for the selection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,6 +61,32 @@ impl AppState {
             for id in ids {
                 if let Some(o) = d.object_mut(id) {
                     f(&mut o.functions);
+                }
+            }
+        });
+    }
+
+    /// Puts the lock stitches `new` in all selected objects: only what is
+    /// not as in `before`. One undo step until the merge ends.
+    fn edit_ties(&mut self, before: &Ties, new: &Ties) {
+        if new == before {
+            return;
+        }
+        let ids = self.selection.ids().to_vec();
+        let key = emb_model::MergeKey::new(format!("ties:{ids:?}"));
+        self.doc.edit_merged(tr("Change lock stitches"), key, |d| {
+            for id in &ids {
+                if let Some(o) = d.object_mut(*id) {
+                    let g = &mut o.functions.ties;
+                    if new.when != before.when {
+                        g.when = new.when;
+                    }
+                    if new.stitches != before.stitches {
+                        g.stitches = new.stitches;
+                    }
+                    if new.length_mm != before.length_mm {
+                        g.length_mm = new.length_mm;
+                    }
                 }
             }
         });
@@ -247,6 +274,8 @@ pub fn section(ui: &mut egui::Ui, st: &mut AppState) {
                 TrimMode::Always => tr("Always"),
                 TrimMode::Never => tr("Never"),
                 TrimMode::Hidden => tr("Hidden travel"),
+                TrimMode::Run => tr("Travel stitches"),
+                TrimMode::Jump => tr("Jump"),
             })
             .show_ui(ui, |ui| {
                 ui.selectable_value(&mut f.trim, TrimMode::Auto, tr("Automatic"))
@@ -258,6 +287,12 @@ pub fn section(ui: &mut egui::Ui, st: &mut AppState) {
                     .on_hover_text(tr(
                         "Travel stitches to the next object of the same color where objects that sew later cover them; else a trim",
                     ));
+                ui.selectable_value(&mut f.trim, TrimMode::Run, tr("Travel stitches"))
+                    .on_hover_text(tr(
+                        "Travel stitches straight to the next object of the same color, at any distance; no trim",
+                    ));
+                ui.selectable_value(&mut f.trim, TrimMode::Jump, tr("Jump"))
+                    .on_hover_text(tr("The needle jumps to the next object of the same color, at any distance; no trim"));
             });
     });
     ui.checkbox(&mut f.stop, tr("Stop after")).on_hover_text(tr(
@@ -266,6 +301,15 @@ pub fn section(ui: &mut egui::Ui, st: &mut AppState) {
     ui.checkbox(&mut f.slow, tr("Sew slowly")).on_hover_text(tr(
         "The machine sews this object at its slow speed (small lettering, metallic thread). Only U01 files keep it.",
     ));
+    let fields = crate::stitch_control::folded(ui, tr("Connectors"), "sc_connectors")
+        .show(ui, |ui| connectors(ui, st, &mut f))
+        .body_returned
+        .unwrap_or_default();
+    st.edit_ties(&before.ties, &f.ties);
+    if fields.done {
+        st.doc.end_merge();
+    }
+    f.ties = before.ties;
     if f != before {
         // Only the field that changed goes to all selected objects.
         st.edit_functions("Machine Functions", |g| {
@@ -288,6 +332,109 @@ pub fn section(ui: &mut egui::Ui, st: &mut AppState) {
     }
 }
 
+/// The part **Connectors**: when and how the lock stitches sew, and the
+/// length of the travel stitches of the design.
+fn connectors(ui: &mut egui::Ui, st: &mut AppState, f: &mut Functions) -> Fields {
+    let mut fields = Fields::default();
+    let t = &mut f.ties;
+    ui.horizontal_wrapped(|ui| {
+        crate::kit::field(ui, tr("Lock stitches at"));
+        let far = match t.when {
+            TieWhen::Far { over_mm } => over_mm,
+            _ => 5.0,
+        };
+        let name = |w: TieWhen| match w {
+            TieWhen::Trim => tr("Trims"),
+            TieWhen::Far { .. } => tr("Trims and long ways"),
+            TieWhen::Always => tr("Each object"),
+        };
+        let mut when = t.when;
+        egui::ComboBox::from_id_salt("tie_when")
+            .selected_text(name(when))
+            .show_ui(ui, |ui| {
+                for w in [TieWhen::Trim, TieWhen::Far { over_mm: far }, TieWhen::Always] {
+                    ui.selectable_value(&mut when, w, name(w));
+                }
+            })
+            .response
+            .on_hover_text(tr(
+                "Where the object has its lock stitches: only at a trim, also where the way to the next object is long, or at each start and end of the object.",
+            ));
+        fields.click(when != t.when);
+        t.when = when;
+        if let TieWhen::Far { over_mm } = &mut t.when {
+            length_field(
+                ui,
+                &mut fields,
+                over_mm,
+                0.0..=50.0,
+                tr("A way to the next object longer than this gets lock stitches, with no trim too."),
+            );
+        }
+    });
+    ui.horizontal_wrapped(|ui| {
+        crate::kit::field(ui, tr("Number and length"));
+        let mut n = if t.stitches == 0 {
+            Ties::STANDARD_STITCHES
+        } else {
+            t.stitches
+        };
+        let before = n;
+        egui::ComboBox::from_id_salt("tie_stitches")
+            .selected_text(n.to_string())
+            .width(44.0)
+            .show_ui(ui, |ui| {
+                for k in [2, 4, 6, 8] {
+                    ui.selectable_value(&mut n, k, k.to_string());
+                }
+            })
+            .response
+            .on_hover_text(tr("How many lock stitches: half of them go forward, half back."));
+        if n != before {
+            t.stitches = if n == Ties::STANDARD_STITCHES { 0 } else { n };
+            fields.click(true);
+        }
+        // 0 is the standard: the field shows its length.
+        let standard = emb_stitch::PlanOptions::default().lock_mm;
+        let mut len = if t.length_mm > 0.0 { t.length_mm } else { standard };
+        let before = len;
+        length_field(
+            ui,
+            &mut fields,
+            &mut len,
+            0.3..=Ties::MAX_LENGTH_MM,
+            tr("The length of the lock stitches. Longer ones hold better in loose fabric; short ones show less."),
+        );
+        if len != before {
+            t.length_mm = if len == standard { 0.0 } else { len };
+        }
+    });
+    let own = st.doc.design().travel_stitch_mm;
+    let mut on = own.is_some();
+    let mut len = own.unwrap_or(emb_stitch::hidden::TRAVEL_STITCH_MM);
+    let mut travel = Fields::default();
+    ui.horizontal_wrapped(|ui| {
+        let tip = tr(
+            "The length of the travel stitches between objects, for the full design. Off: one stitch over a short gap, 2.5 mm on longer ways.",
+        );
+        let r = ui.checkbox(&mut on, tr("Travel stitches of the design")).on_hover_text(tip);
+        travel.click(r.changed());
+        if on {
+            length_field(ui, &mut travel, &mut len, 0.5..=12.0, tip);
+        }
+    });
+    if travel.changed {
+        let key = emb_model::MergeKey::new("travel_stitch".to_string());
+        st.doc.edit_merged(tr("Change travel stitches"), key, |d| {
+            d.travel_stitch_mm = on.then_some(len);
+        });
+    }
+    if travel.done {
+        st.doc.end_merge();
+    }
+    fields
+}
+
 /// A short text for the functions that are not the defaults, for the
 /// Sequence panel.
 pub fn summary(f: &Functions) -> String {
@@ -296,6 +443,8 @@ pub fn summary(f: &Functions) -> String {
         TrimMode::Always => parts.push(tr("trim")),
         TrimMode::Never => parts.push(tr("no trim")),
         TrimMode::Hidden => parts.push(tr("hidden travel")),
+        TrimMode::Run => parts.push(tr("travel stitches")),
+        TrimMode::Jump => parts.push(tr("jump")),
         TrimMode::Auto => {}
     }
     if f.stop {
@@ -306,6 +455,9 @@ pub fn summary(f: &Functions) -> String {
     }
     if !f.tie_in || !f.tie_off {
         parts.push(tr("no tie"));
+    }
+    if !f.ties.is_standard() {
+        parts.push(tr("own lock stitches"));
     }
     parts.join(", ")
 }
@@ -484,6 +636,34 @@ mod tests {
             st.undo();
         }
         assert!(st.doc.design().objects().iter().all(|o| o.functions.is_default()));
+    }
+
+    /// P25 Milestone 6: a change of the lock stitches goes to all selected
+    /// objects and keeps their other values; a drag is one undo step.
+    #[test]
+    fn lock_stitches_of_several_objects() {
+        let mut st = state();
+        let first = st.doc.design().objects()[0].id;
+        let own = Ties {
+            stitches: 8,
+            ..Ties::default()
+        };
+        st.selection.set(first);
+        st.edit_ties(&Ties::default(), &own);
+        st.doc.end_merge();
+        st.select_all();
+        for length_mm in [0.8, 1.0, 1.2] {
+            st.edit_ties(&own, &Ties { length_mm, ..own });
+        }
+        st.doc.end_merge();
+        let ties =
+            |st: &AppState| -> Vec<Ties> { st.doc.design().objects().iter().map(|o| o.functions.ties).collect() };
+        assert!(ties(&st).iter().all(|t| t.length_mm == 1.2));
+        assert_eq!(ties(&st).iter().filter(|t| t.stitches == 8).count(), 1);
+        assert!(summary(&st.doc.design().objects()[1].functions).contains("lock"));
+        st.undo();
+        assert_eq!(ties(&st)[0], own);
+        assert!(ties(&st)[1].is_standard());
     }
 
     #[test]

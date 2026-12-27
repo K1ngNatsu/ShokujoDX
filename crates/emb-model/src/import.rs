@@ -169,6 +169,7 @@ pub fn objects_from_stitches(sd: &StitchDesign) -> Vec<(usize, ObjectKind, Funct
                 Functions {
                     tie_in: false,
                     tie_off: false,
+                    ties: Default::default(),
                     trim,
                     stop,
                     slow,

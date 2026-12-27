@@ -168,3 +168,18 @@ ein weit entferntes Objekt derselben Farbe bekommt Verbindungsstiche, wo
 später gestickte Objekte den ganzen Weg bedecken) und **Langsam sticken**
 (nur U01-Dateien behalten es). Die Stichliste zeigt jede Funktion; siehe
 [Ein Design prüfen](checking).
+
+**Danach schneiden** hat zwei weitere Möglichkeiten für Wege, die Sie
+kennen: **Verbindungsstiche** (geradeaus zum nächsten Objekt derselben
+Farbe, bei jeder Entfernung) und **Sprung** (der Faden liegt lose, und Sie
+schneiden ihn von Hand). Beide machen keinen Fadenschnitt.
+
+Der Teil **Verbindungen** legt fest, wie der Faden hält und weitergeht:
+
+- **Vernähstiche bei**: **Fadenschnitte** (die normale Einstellung),
+  **Schnitten und langen Wegen** (auch wo der Weg zum nächsten Objekt länger
+  als die angegebene Länge ist) oder **Jedes Objekt** (an jedem Anfang und
+  Ende des Objekts).
+- **Anzahl und Länge**: normal 4 Stiche von 0,5 mm.
+- **Verbindungsstiche des Designs**: die Länge der Verbindungsstiche
+  zwischen den Objekten, für das ganze Design.

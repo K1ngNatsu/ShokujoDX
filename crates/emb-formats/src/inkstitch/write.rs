@@ -384,6 +384,18 @@ impl Writer<'_> {
         if f.slow {
             self.warn(Warning::Setting(text::tr("Slow")));
         }
+        // Ink/Stitch has lock stitches at each way or at a trim only.
+        match f.ties.when {
+            emb_model::TieWhen::Always => params.push(("force_lock_stitches", "true".into())),
+            emb_model::TieWhen::Far { .. } => self.warn(Warning::Setting(text::tr("Lock stitches"))),
+            emb_model::TieWhen::Trim => {}
+        }
+        if f.ties.stitches != 0 || f.ties.length_mm != 0.0 {
+            self.warn(Warning::Setting(text::tr("Lock stitches")));
+        }
+        if last && matches!(f.trim, TrimMode::Run | TrimMode::Jump) {
+            self.warn(Warning::Setting(text::tr("Connectors")));
+        }
     }
 
     /// Writes the object `o` with the geometry and the settings of `kind`
@@ -732,7 +744,8 @@ impl Writer<'_> {
             ColumnPattern::Zigzag => params.push(("satin_method", "zigzag".into())),
             other => self.warn(Warning::ColumnType(other.name())),
         }
-        params.push(("zigzag_spacing_mm", num(p.spacing_mm)));
+        // The file has one spacing: that of the thread of the column.
+        params.push(("zigzag_spacing_mm", num(p.spacing_mm * p.thread_percent / 100.0)));
         let pull = p.pull_compensation_mm;
         match p.pull_b_mm {
             Some(b) if (b - pull).abs() > 1e-9 => {
@@ -746,11 +759,19 @@ impl Writer<'_> {
         }
         if !p.short_stitches {
             params.push(("short_stitch_inset", "0".into()));
+        } else {
+            if p.short_percent > 0.0 {
+                params.push(("short_stitch_inset", num(p.short_percent)));
+            }
+            if p.short_distance_mm > 0.0 {
+                params.push(("short_stitch_distance_mm", num(p.short_distance_mm)));
+            }
         }
         params.push(("max_stitch_length_mm", num(p.split_mm)));
         params.push(("reverse_rails", "none".into()));
         for (on, name) in [
             (p.liquid, text::tr("Liquid effect")),
+            (p.repeats > 1, text::tr("Repeat each stitch")),
             (p.auto_spacing, text::tr("Auto spacing")),
             (p.accordion.is_some(), text::tr("Accordion spacing")),
             (p.jagged_mm > 0.0, text::tr("Jagged edge")),
@@ -881,6 +902,8 @@ impl Writer<'_> {
             }
             if b.corner != emb_model::Corner::Mitre {
                 self.warn(Warning::Setting(text::tr("Corners")));
+            } else if !b.limits.is_standard() {
+                self.warn(Warning::Setting(text::tr("Corner limits")));
             } else if b.corner_turn != emb_model::LineBorder::DEFAULT_TURN {
                 // Ink/Stitch turns the stitches of a column at corners in
                 // its own way.

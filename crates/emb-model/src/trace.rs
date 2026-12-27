@@ -439,6 +439,7 @@ impl Design {
                             },
                             corner: column.map(|b| b.corner).unwrap_or_default(),
                             corner_turn: column.map_or(LineBorder::DEFAULT_TURN, |b| b.corner_turn),
+                            limits: column.map(|b| b.limits).unwrap_or_default(),
                         }),
                         ..base
                     },

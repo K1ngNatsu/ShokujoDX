@@ -522,7 +522,7 @@ fn stitch_control_objects() -> Vec<(&'static str, emb_model::ObjectKind)> {
         (
             "run",
             ObjectKind::Running {
-                path: wave,
+                path: wave.clone(),
                 params: RunningParams {
                     style: RunStyle::Sculpture,
                     sculpt: Some(Sculpt::default()),
@@ -543,6 +543,52 @@ fn stitch_control_objects() -> Vec<(&'static str, emb_model::ObjectKind)> {
                     ]),
                     underlay_by_section: true,
                     ..Default::default()
+                },
+            },
+        ),
+        (
+            "column",
+            ObjectKind::Satin {
+                geometry: emb_model::SatinGeometry::from_centerline(&wave, 5.0),
+                params: emb_model::SatinParams {
+                    auto_spacing: true,
+                    spacing_table: emb_model::SatinParams::standard_table(),
+                    repeats: 3,
+                    ..Default::default()
+                },
+            },
+        ),
+        (
+            "corners",
+            ObjectKind::Running {
+                path: emb_geom::Path::new()
+                    .move_to(p(-30.0, 75.0))
+                    .line_to(p(0.0, 45.0))
+                    .line_to(p(30.0, 75.0)),
+                params: RunningParams {
+                    border: Some(emb_model::LineBorder {
+                        corner: emb_model::Corner::Lap,
+                        ..emb_model::LineBorder::new(4.0, emb_model::ColumnPattern::Satin)
+                    }),
+                    ..RunningParams::default()
+                },
+            },
+        ),
+        (
+            "fill sections",
+            ObjectKind::Fill {
+                outer: emb_geom::Path::ellipse(p(0.0, 60.0), 25.0, 15.0),
+                holes: vec![emb_geom::Path::ellipse(p(0.0, 60.0), 8.0, 5.0)],
+                params: emb_model::FillParams {
+                    section_overlap_mm: 1.0,
+                    direction: Some(emb_model::DirectionLine {
+                        points: vec![p(-25.0, 60.0), p(-10.0, 50.0), p(10.0, 50.0), p(25.0, 60.0)],
+                        angle_deg: 90.0,
+                        rest_angle_deg: Some(20.0),
+                    }),
+                    ..emb_model::FillParams::default().with_pattern(emb_model::FillPattern::Columns {
+                        column: emb_model::ColumnPattern::Satin,
+                    })
                 },
             },
         ),

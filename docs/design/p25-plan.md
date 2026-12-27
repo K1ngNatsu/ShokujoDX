@@ -69,6 +69,8 @@ only switch them on or off. The later phases use these settings.
 
 ### 4. Satin density
 
+*State: complete (ADR 0260).*
+
 - `SatinParams::spacing_table`: the auto spacing as a list of widths with
   their percent. Empty: the formula of today. A button puts the table of the
   object in the settings for the next objects through a style.
@@ -81,6 +83,8 @@ only switch them on or off. The later phases use these settings.
 
 ### 5. Corners and turning fills
 
+*State: complete (ADR 0261).*
+
 - `CornerLimits`: the angle from which a corner is a corner, the longest
   mitre and the overlap of a lap. Borders have it now as constants.
 - Satin columns of fixed width keep their center line and corner
@@ -90,6 +94,8 @@ only switch them on or off. The later phases use these settings.
 - *Done when:* the pictures of the corners have no open corner.
 
 ### 6. Connectors
+
+*State: complete (ADR 0262).*
 
 - `Functions` gets how a tie sews: when (before and after a trim, always,
   or when the way is longer than a distance), how many stitches, and their

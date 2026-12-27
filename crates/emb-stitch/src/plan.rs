@@ -7,7 +7,7 @@
 
 use emb_geom::{Point, Transform, text};
 use emb_model::{
-    Design, MachineProfile, ObjectId, RunPass, RunStyle, StitchDesign, StitchKind, StitchRecord, Thread, TrimMode,
+    Design, MachineProfile, ObjectId, RunPass, RunStyle, StitchDesign, StitchKind, StitchRecord, Thread, Ties, TrimMode,
 };
 
 use std::collections::HashMap;
@@ -44,6 +44,34 @@ pub fn lock_points(at: Point, toward: Point, opts: &PlanOptions) -> Option<[Poin
     Some([q, at, q, at])
 }
 
+/// The lock stitches at `at` with the settings `ties` of an object: as
+/// [`lock_points`] where they are the standard, else as many and as long as
+/// they say, but not past `toward`.
+fn ties_at(at: Point, toward: Point, ties: &Ties, opts: &PlanOptions) -> Option<Vec<Point>> {
+    let own = ties.length_mm > 0.0;
+    let q = if own {
+        let len = ties.length_mm.min(Ties::MAX_LENGTH_MM).min(at.distance(toward));
+        if len < min_lock_mm(opts) {
+            return None;
+        }
+        at + (toward - at).normalized()? * len
+    } else {
+        lock_points(at, toward, opts)?[0]
+    };
+    let n = match ties.stitches {
+        0 => Ties::STANDARD_STITCHES,
+        n => n.min(Ties::MAX_STITCHES),
+    };
+    // Each stitch forward has its stitch back.
+    Some(
+        [q, at]
+            .into_iter()
+            .cycle()
+            .take((usize::from(n).div_ceil(2) * 2).max(2))
+            .collect(),
+    )
+}
+
 /// A run that starts nearer than this to the needle starts where the
 /// needle is, in mm: a travel stitch to it is not made. The unit of the
 /// machine files is 0.1 mm, so such a stitch can have no length in a file,
@@ -61,6 +89,9 @@ pub struct PlanOptions {
     pub trim_mm: f64,
     /// Length of tie-in and tie-off stitches.
     pub lock_mm: f64,
+    /// The length of the travel stitches between objects; `None`: the
+    /// standard (`Design::travel_stitch_mm`).
+    pub travel_mm: Option<f64>,
 }
 
 impl Default for PlanOptions {
@@ -70,6 +101,7 @@ impl Default for PlanOptions {
             min_stitch_mm: 0.3,
             trim_mm: 2.0,
             lock_mm: 0.5,
+            travel_mm: None,
         }
     }
 }
@@ -81,6 +113,7 @@ impl PlanOptions {
     pub fn for_design(&self, design: &Design) -> PlanOptions {
         PlanOptions {
             trim_mm: design.trim_gap_mm.unwrap_or(self.trim_mm),
+            travel_mm: design.travel_stitch_mm.or(self.travel_mm),
             ..self.clone()
         }
     }
@@ -305,9 +338,12 @@ pub fn build_plan_until(
             b.place = places.get(id).copied().unwrap_or(0);
             b.long_jumps = *long_jumps;
             b.want_slow = f.slow;
+            b.next_ties = f.ties;
+            b.between = prev.is_some_and(|p| p != *id);
             b.sew_run(pts, travel, join, f.tie_in, *exact);
             b.long_jumps = false;
             b.tie_off_enabled = f.tie_off;
+            b.ties = f.ties;
             let end = b.recs.len();
             // Not the jumps between the stitches of a wide satin.
             let run = b.run_at.clamp(before, end);
@@ -491,6 +527,12 @@ struct Builder<'a> {
     prev: Option<Point>,
     /// The object that sews now wants lock stitches before a trim.
     tie_off_enabled: bool,
+    /// How the object that sews now makes its lock stitches, and how the
+    /// object of the run that starts does.
+    ties: Ties,
+    next_ties: Ties,
+    /// The run that starts is the first of another object.
+    between: bool,
     /// A stop waits for the start of the next run.
     pending_stop: Option<(ObjectId, StopReason)>,
     /// Auto jump for the run being sewn: long stitches become jumps.
@@ -522,6 +564,9 @@ impl<'a> Builder<'a> {
             sewing: false,
             prev: None,
             tie_off_enabled: true,
+            ties: Ties::default(),
+            next_ties: Ties::default(),
+            between: false,
             pending_stop: None,
             stops: Vec::new(),
             long_jumps: false,
@@ -601,14 +646,24 @@ impl<'a> Builder<'a> {
     }
 
     /// Two short stitches forward and back toward `toward`, ending where
-    /// they started ([`lock_points`]).
-    fn lock(&mut self, toward: Point) {
-        let Some(points) = lock_points(self.needle, toward, self.opts) else {
+    /// they started ([`ties_at`]).
+    fn lock(&mut self, toward: Point, ties: &Ties) {
+        let Some(points) = ties_at(self.needle, toward, ties, self.opts) else {
             return;
         };
         for p in points {
             self.stitch(p, true);
         }
+    }
+
+    /// How far a needle point must be for the lock stitches to go to it.
+    fn lock_reach(&self, ties: &Ties) -> f64 {
+        let own = if ties.length_mm > 0.0 {
+            ties.length_mm.min(Ties::MAX_LENGTH_MM)
+        } else {
+            0.0
+        };
+        own.max(2.0 * self.min_lock())
     }
 
     fn tie_off(&mut self) {
@@ -619,7 +674,7 @@ impl<'a> Builder<'a> {
             // Toward a needle point before it that is far enough for a lock
             // stitch (the end of a column in a point has very short
             // stitches), else the one just before it.
-            let far = 2.0 * self.min_lock();
+            let far = self.lock_reach(&self.ties);
             let toward = self
                 .recs
                 .iter()
@@ -631,16 +686,18 @@ impl<'a> Builder<'a> {
                 .unwrap_or(prev);
             // The lock stitches belong to the object that ends: its speed.
             let want = std::mem::replace(&mut self.want_slow, self.slow);
-            self.lock(toward);
+            let ties = self.ties;
+            self.lock(toward, &ties);
             self.want_slow = want;
         }
     }
 
     /// Travel stitches along `way` (from the needle), at most
-    /// [`TRAVEL_STITCH_MM`] long.
+    /// [`TRAVEL_STITCH_MM`] long, or as long as the design says.
     fn travel(&mut self, way: &[Point]) {
+        let longest = self.opts.travel_mm.unwrap_or(TRAVEL_STITCH_MM).max(0.1);
         for w in way.windows(2) {
-            let n = (w[0].distance(w[1]) / TRAVEL_STITCH_MM).ceil().max(1.0) as usize;
+            let n = (w[0].distance(w[1]) / longest).ceil().max(1.0) as usize;
             for k in 1..=n {
                 self.stitch(w[0].lerp(w[1], k as f64 / n as f64), true);
             }
@@ -705,6 +762,7 @@ impl<'a> Builder<'a> {
         // stitch of the machine (it breaks the thread; P21 Milestone 14: the
         // travel run of a letter ended 0.23 mm from the first needle point
         // of the column after it).
+        let mut tie_way = false;
         let apart = exact || self.needle.distance(first) >= SAME_PLACE_MM.max(self.opts.min_stitch_mm);
         if self.sewing && join == Join::Travel {
             self.stop_here();
@@ -718,7 +776,12 @@ impl<'a> Builder<'a> {
             self.jump(first);
             self.stitch(first, true);
         } else if self.sewing {
-            let near = self.needle.distance(first) <= self.opts.trim_mm;
+            let gap = self.needle.distance(first);
+            let near = gap <= self.opts.trim_mm;
+            // Lock stitches at a way with no trim, if an object wants them.
+            // (A trim below makes its own.)
+            tie_way = self.between && tie_in && self.next_ties.at_way(gap);
+            let tie_here = self.between && self.ties.at_way(gap);
             // Hidden travel: a way that later objects cover, if there is one.
             let hidden = match (&self.cover, mode) {
                 (Some(c), TrimMode::Hidden) if !near => c.way(self.needle, first, self.place),
@@ -731,6 +794,9 @@ impl<'a> Builder<'a> {
                     self.stop_here();
                 }
                 TrimMode::Hidden if hidden.is_some() => {
+                    if tie_here {
+                        self.tie_off();
+                    }
                     self.stop_here();
                     self.run_at = self.recs.len();
                     let at = self.recs.len();
@@ -744,14 +810,37 @@ impl<'a> Builder<'a> {
                 }
                 // Travel stitch to the next run of the same color.
                 TrimMode::Auto | TrimMode::Never | TrimMode::Hidden if near => {
+                    if tie_here {
+                        self.tie_off();
+                    }
                     self.stop_here();
                     self.run_at = self.recs.len();
                     let at = self.recs.len();
-                    self.stitch(first, apart);
+                    if self.opts.travel_mm.is_some_and(|l| gap > l) {
+                        self.travel(&[self.needle, first]);
+                    } else {
+                        self.stitch(first, apart);
+                    }
+                    self.mark_travel(at);
+                }
+                // The user wants travel stitches at any distance.
+                TrimMode::Run => {
+                    if tie_here {
+                        self.tie_off();
+                    }
+                    self.stop_here();
+                    self.run_at = self.recs.len();
+                    let at = self.recs.len();
+                    if apart {
+                        self.travel(&[self.needle, first]);
+                    }
                     self.mark_travel(at);
                 }
                 // A long gap with no trim: the thread stays and the needle jumps.
-                TrimMode::Never | TrimMode::Auto | TrimMode::Hidden => {
+                TrimMode::Never | TrimMode::Auto | TrimMode::Hidden | TrimMode::Jump => {
+                    if tie_here {
+                        self.tie_off();
+                    }
                     self.stop_here();
                     self.run_at = self.recs.len();
                     self.jump(first);
@@ -764,17 +853,15 @@ impl<'a> Builder<'a> {
             self.run_at = self.recs.len();
             self.jump(first);
             self.stitch(first, true);
-            // A point nearer than two lock lengths gives lock stitches that
-            // hold nothing: lock toward the next point past it.
-            if let Some(&next) = rest
-                .iter()
-                .find(|p| p.distance(first) >= 2.0 * self.min_lock())
-                .or(rest.first())
-                && tie_in
-            {
-                self.lock(next);
-            }
+            tie_way = tie_in;
             self.sewing = true;
+        }
+        // A point nearer than two lock lengths gives lock stitches that
+        // hold nothing: lock toward the next point past it.
+        let ties = self.next_ties;
+        let reach = self.lock_reach(&ties);
+        if tie_way && let Some(&next) = rest.iter().find(|p| p.distance(self.needle) >= reach).or(rest.first()) {
+            self.lock(next, &ties);
         }
         for (k, &p) in rest.iter().enumerate() {
             let at = self.recs.len();
@@ -1680,5 +1767,93 @@ mod tests {
             "{:?}",
             p.spans[0].records
         );
+    }
+
+    /// P25 Milestone 6: the ways of an object to the next one of the same
+    /// color, and when and how the lock stitches sew.
+    #[test]
+    fn connectors_and_lock_stitches() {
+        let line = |x: f64| ObjectKind::Running {
+            path: Path::new()
+                .move_to(Point::new(x, 0.0))
+                .line_to(Point::new(x + 10.0, 0.0)),
+            params: RunningParams::default(),
+        };
+        // Two lines `gap` apart.
+        let plan = |gap: f64, set: &dyn Fn(&mut Design, ObjectId, ObjectId)| {
+            let mut d = Design::new("t");
+            let t = d.add_thread("Black", Rgb(0, 0, 0));
+            let a = d.add_object(t, line(0.0));
+            let b = d.add_object(t, line(10.0 + gap));
+            set(&mut d, a, b);
+            build_plan(&d, &PlanOptions::default(), &mut StitchCache::default())
+        };
+        let count = |p: &StitchPlan, k: StitchKind| p.stitches.records.iter().filter(|r| r.kind == k).count();
+        let of = |gap: f64, f: &dyn Fn(&mut emb_model::Functions)| {
+            plan(gap, &|d, a, b| {
+                f(&mut d.object_mut(a).unwrap().functions);
+                f(&mut d.object_mut(b).unwrap().functions);
+            })
+        };
+        let standard = of(20.0, &|_| {});
+        assert_eq!(count(&standard, StitchKind::Trim), 2);
+        // Travel stitches at any distance: no trim, no long stitch.
+        let run = of(20.0, &|f| f.trim = TrimMode::Run);
+        assert_eq!(count(&run, StitchKind::Trim), 1);
+        assert_eq!(
+            run.travel.iter().map(std::iter::ExactSizeIterator::len).sum::<usize>(),
+            8
+        );
+        // A jump, also over a short gap.
+        for gap in [1.0, 20.0] {
+            let jump = of(gap, &|f| f.trim = TrimMode::Jump);
+            assert_eq!(count(&jump, StitchKind::Trim), 1);
+            assert!(jump.travel.is_empty());
+            assert_eq!(count(&jump, StitchKind::Jump), 1, "{gap}");
+        }
+        // The length of the travel stitches of the design.
+        let long = plan(20.0, &|d, a, _| {
+            d.object_mut(a).unwrap().functions.trim = TrimMode::Run;
+            d.travel_stitch_mm = Some(5.0);
+        });
+        assert_eq!(
+            long.travel.iter().map(std::iter::ExactSizeIterator::len).sum::<usize>(),
+            4
+        );
+        // Lock stitches at a way with no trim: a tie-off and a tie-in.
+        let stitches = |p: &StitchPlan| count(p, StitchKind::Stitch);
+        let plain = of(1.0, &|_| {});
+        let ties = |when, stitches, length_mm| Ties {
+            when,
+            stitches,
+            length_mm,
+        };
+        use emb_model::TieWhen;
+        let always = of(1.0, &|f| f.ties = ties(TieWhen::Always, 0, 0.0));
+        assert_eq!(stitches(&always), stitches(&plain) + 8);
+        let far = |over_mm| of(1.0, &|f| f.ties = ties(TieWhen::Far { over_mm }, 0, 0.0));
+        assert_eq!(stitches(&far(0.5)), stitches(&always));
+        assert_eq!(far(3.0).stitches, plain.stitches);
+        assert_eq!(far(f64::NAN).stitches, plain.stitches);
+        // With no tie-off, only the tie-in of the next object.
+        let half = of(1.0, &|f| {
+            f.ties = ties(TieWhen::Always, 0, 0.0);
+            f.tie_off = false;
+        });
+        // (And none at the end of the design.)
+        assert_eq!(stitches(&half), stitches(&plain));
+        // Number and length: the first lock stitch goes 1.2 mm forward.
+        let own = of(20.0, &|f| f.ties = ties(TieWhen::Trim, 6, 1.2));
+        assert_eq!(stitches(&own), stitches(&standard) + 4 * 2);
+        let recs = &own.stitches.records;
+        let i = recs.iter().position(|r| r.kind == StitchKind::Stitch).unwrap();
+        assert!((recs[i].pos.distance(recs[i + 1].pos) - 1.2).abs() < 1e-9);
+        // The spans have the records of their objects, with the lock stitches.
+        assert_eq!(always.spans.len(), 2);
+        for bad in [f64::NAN, f64::INFINITY, -1.0, 1e300] {
+            let p = of(20.0, &|f| f.ties = ties(TieWhen::Far { over_mm: bad }, 255, bad));
+            assert!(p.stitches.records.len() < 100);
+            assert!(p.stitches.records.iter().all(|r| (-1.0..=41.0).contains(&r.pos.x)));
+        }
     }
 }

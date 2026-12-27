@@ -147,3 +147,17 @@ else a travel stitch), **Hidden travel** (as Automatic, but a far object
 of the same color gets travel stitches where objects that sew later cover
 all of the way) and **Sew slowly** (only U01 files keep it). The
 stitch list shows each function; see [Checking a design](checking).
+
+**Trim after** has two more choices for ways that you know are good:
+**Travel stitches** (straight to the next object of the same color, at any
+distance) and **Jump** (the thread lies loose, for you to cut by hand).
+Neither makes a trim.
+
+The part **Connectors** says how the thread holds and travels:
+
+- **Lock stitches at**: **Trims** (the normal setting), **Trims and long
+  ways** (also where the way to the next object is longer than the length
+  that you give) or **Each object** (at each start and end of the object).
+- **Number and length**: normally 4 stitches of 0.5 mm.
+- **Travel stitches of the design**: the length of the travel stitches
+  between objects, for the full design.

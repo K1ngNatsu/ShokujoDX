@@ -228,6 +228,8 @@ fn columns_come_back_with_their_rails_rungs_and_underlay() {
             pull_b_mm: Some(0.3),
             split_mm: 6.0,
             pattern,
+            short_percent: 20.0,
+            short_distance_mm: 0.3,
             underlay: Underlay::Custom(vec![
                 UnderlayLayer::CenterWalk { stitch_mm: 1.5 },
                 UnderlayLayer::EdgeWalk {
@@ -277,6 +279,9 @@ fn columns_come_back_with_their_rails_rungs_and_underlay() {
         assert!(close(params.spacing_mm, 0.45) && close(params.split_mm, 6.0));
         assert!(close(params.pull_compensation_mm, 0.2));
         assert!(close(params.pull_b_mm.unwrap(), 0.3));
+        if params.short_stitches {
+            assert!(close(params.short_percent, 20.0) && close(params.short_distance_mm, 0.3));
+        }
         assert_eq!(
             params.underlay,
             Underlay::Custom(vec![
@@ -412,6 +417,7 @@ fn functions_points_stitches_vectors_and_gradients_come_back() {
         o.functions.trim = TrimMode::Always;
         o.functions.stop = true;
         o.functions.tie_off = false;
+        o.functions.ties.when = emb_model::TieWhen::Always;
         o.start = Some(Point::new(0.0, 0.0));
         o.end = Some(Point::new(10.0, 10.0));
         o.name = Some("Leaf & stem".into());
@@ -460,6 +466,7 @@ fn functions_points_stitches_vectors_and_gradients_come_back() {
     let o = &back.objects[0];
     assert_eq!(o.functions.trim, TrimMode::Always);
     assert!(o.functions.stop && o.functions.tie_in && !o.functions.tie_off);
+    assert_eq!(o.functions.ties.when, emb_model::TieWhen::Always);
     assert!(near(o.start.unwrap() - shift, Point::ZERO));
     assert!(near(o.end.unwrap() - shift, Point::new(10.0, 10.0)));
     assert_eq!(o.name.as_deref(), Some("Leaf & stem"));

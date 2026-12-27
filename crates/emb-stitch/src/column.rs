@@ -58,8 +58,10 @@ const FINE_STEP_MM: f64 = 0.2;
 pub fn top(col: &Column, p: &SatinParams) -> Vec<Point> {
     let spacing = p.spacing_mm.max(MIN_SPACING_MM);
     let half = |p: &SatinParams| crate::effects::spaced_pairs(col, p, spacing / 2.0);
+    // The satin types take the thread into account.
+    let satin = |p: &SatinParams| crate::effects::spaced_pairs(col, p, thread_spacing(p) / 2.0);
     match p.pattern {
-        ColumnPattern::Satin => satin_top(&half(p), p),
+        ColumnPattern::Satin => satin_top(&satin(p), p),
         ColumnPattern::Zigzag => {
             let open = SatinParams {
                 short_stitches: false,
@@ -98,6 +100,14 @@ pub fn top(col: &Column, p: &SatinParams) -> Vec<Point> {
     }
 }
 
+/// The spacing of the satin stitches for the thread of the column.
+fn thread_spacing(p: &SatinParams) -> f64 {
+    if p.thread_percent == 100.0 {
+        return p.spacing_mm.max(MIN_SPACING_MM);
+    }
+    (p.spacing_mm * crate::effects::percent_factor(p.thread_percent)).max(MIN_SPACING_MM)
+}
+
 /// Moves the points of each pair apart by the pull compensation of `p`:
 /// rail A and rail B each by their own amount, plus the percent of the width.
 fn widen(pairs: &[(Point, Point)], p: &SatinParams) -> Vec<(Point, Point)> {
@@ -128,7 +138,7 @@ fn straight(a: Point, b: Point, max: f64, out: &mut Vec<Point>) {
 }
 
 fn raised(col: &Column, p: &SatinParams, layers: u32) -> Vec<Point> {
-    let spacing = p.spacing_mm.max(MIN_SPACING_MM);
+    let spacing = thread_spacing(p);
     let lower = layers.clamp(1, MAX_RAISED_LAYERS) - 1;
     let pairs = crate::effects::spaced_pairs(col, p, spacing / 2.0);
     let under = SatinParams {

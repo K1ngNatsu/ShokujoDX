@@ -41,6 +41,9 @@ use crate::running;
 pub const SHORT_DIST_MM: f64 = 0.25;
 /// A short stitch ends this fraction of the column width before the rail.
 pub const SHORT_INSET: f64 = 0.15;
+/// The largest settings of the short stitches.
+pub const MAX_SHORT_DIST_MM: f64 = 1.0;
+pub const MAX_SHORT_INSET: f64 = 0.4;
 /// The underlay of a column of a letter stops this far before another
 /// part of the letter, in mm: the top stitches of that part go past its
 /// outline (pull compensation), and a joint is not a sharp line (ADR 0163).
@@ -787,10 +790,20 @@ pub(crate) fn thin_across(pairs: Vec<(Point, Point)>, step: f64) -> Vec<(Point, 
 pub(crate) fn satin_top(pairs: &[(Point, Point)], p: &SatinParams) -> Vec<Point> {
     let (comp_a, comp_b) = (p.pull_compensation_mm, p.pull_b_mm.unwrap_or(p.pull_compensation_mm));
     let n = pairs.len();
+    let short_dist = if p.short_distance_mm > 0.0 {
+        p.short_distance_mm.min(MAX_SHORT_DIST_MM)
+    } else {
+        SHORT_DIST_MM
+    };
+    let short_inset = if p.short_percent > 0.0 {
+        (p.short_percent / 100.0).min(MAX_SHORT_INSET)
+    } else {
+        SHORT_INSET
+    };
     // Needle point on the side of stitch j, before compensation.
     let side = |j: usize| if j.is_multiple_of(2) { pairs[j].0 } else { pairs[j].1 };
     // The stitches on the side of stitch j are crowded: its needle point
-    // is nearer than SHORT_DIST_MM to the line of the pair two before it
+    // is nearer than `short_dist` to the line of the pair two before it
     // (on the inside of a tight curve the needle points come close; where
     // the stitches meet the side at a small angle, the lines of the
     // stitches come close; ADR 0180).
@@ -800,7 +813,7 @@ pub(crate) fn satin_top(pairs: &[(Point, Point)], p: &SatinParams) -> Vec<Point>
             Some(u) => u.cross(side(j) - q).abs(),
             None => side(j).distance(side(j - 2)),
         };
-        d < SHORT_DIST_MM
+        d < short_dist
     };
     let mut out: Vec<Point> = Vec::with_capacity(n * 2);
     for (j, &(a, b)) in pairs.iter().enumerate() {
@@ -817,7 +830,7 @@ pub(crate) fn satin_top(pairs: &[(Point, Point)], p: &SatinParams) -> Vec<Point>
             }
             // Short stitch: every second stitch on a side with crowded stitches.
             if p.short_stitches && j >= 2 && (j / 2) % 2 == 1 && crowded(j) {
-                pt = this - u * (SHORT_INSET * w);
+                pt = this - u * (short_inset * w);
             }
         }
         // Auto split of a long stitch from the previous needle point (not
@@ -1158,7 +1171,12 @@ pub(crate) fn satin_with(
     } else {
         top.len()
     };
-    out.extend(&top[..keep]);
+    if p.repeats > 1 {
+        // Each top stitch sews again on the same needle points.
+        out.extend(running::bean(&top[..keep], p.repeats));
+    } else {
+        out.extend(&top[..keep]);
+    }
     if p.puff && capped(col.end()) {
         out.extend(puff_cap(&col, false));
     }
@@ -1921,6 +1939,61 @@ mod tests {
                 .iter()
                 .any(|p| (p.x - 5.0).abs() < 1e-9 && (p.y == 0.0 || p.y == 3.0))
         );
+    }
+
+    /// P25 Milestone 4: each top stitch sews three times on its needle
+    /// points, the underlay one time; the spacing for the thread; the
+    /// distance and the length of the short stitches.
+    #[test]
+    fn repeats_thread_and_short_stitch_settings() {
+        let line = Path::new().move_to(Point::ZERO).line_to(Point::new(20.0, 0.0));
+        let g = SatinGeometry::from_centerline(&line, 4.0);
+        let sew = |p: &SatinParams| satin(&g, p, Point::ZERO, None).unwrap();
+        let base = SatinParams::default();
+        let bare = SatinParams {
+            underlay: Underlay::None,
+            ..base.clone()
+        };
+        let three = |p: &SatinParams| SatinParams {
+            repeats: 3,
+            ..p.clone()
+        };
+        let (one, bean) = (sew(&bare), sew(&three(&bare)));
+        assert_eq!(bean, crate::running::bean(&one, 3));
+        let under = sew(&base).len() - one.len();
+        assert_eq!(sew(&three(&base)).len(), under + bean.len());
+        // A 60 weight thread: 82 % of the spacing, more stitches.
+        let thin = sew(&SatinParams {
+            thread_percent: 80.0,
+            ..bare.clone()
+        });
+        let direct = sew(&SatinParams {
+            spacing_mm: bare.spacing_mm * 0.8,
+            ..bare.clone()
+        });
+        assert_eq!(thin, direct);
+        // A tight curve: a longer distance shortens more stitches, a larger
+        // percent makes them shorter.
+        let arc = Path::ellipse(Point::ZERO, 3.0, 3.0);
+        let g = SatinGeometry::from_centerline(&arc, 4.0);
+        let inside = |p: &SatinParams| {
+            let pts = satin(&g, p, Point::ZERO, None).unwrap();
+            let r: Vec<f64> = pts.iter().map(|q| q.length()).filter(|r| *r < 2.9).collect();
+            let least = r.iter().copied().fold(f64::INFINITY, f64::min);
+            let short: Vec<f64> = r.iter().copied().filter(|r| *r > least + 0.3).collect();
+            (short.len(), short.iter().copied().fold(0.0, f64::max))
+        };
+        let (n, far) = inside(&bare);
+        let (_, farther) = inside(&SatinParams {
+            short_percent: 30.0,
+            ..bare.clone()
+        });
+        assert!(n > 10 && farther > far + 0.4, "{n} {far} {farther}");
+        let (none, _) = inside(&SatinParams {
+            short_distance_mm: 0.01,
+            ..bare
+        });
+        assert_eq!(none, 0);
     }
 
     #[test]
