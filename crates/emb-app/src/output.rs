@@ -2173,6 +2173,118 @@ mod tests {
         std::fs::remove_dir_all(out).ok();
     }
 
+    /// The files, the sheets, the thread use, the quote and the needles of a
+    /// design with functions at stitches and with an object in another one
+    /// (P26): all of them have what the plan has.
+    #[test]
+    fn functions_at_stitches_are_in_all_outputs() {
+        use emb_model::{FunctionKind, StitchFunction, StitchKind, StitchPlace};
+        let mut st = state();
+        let ids: Vec<emb_model::ObjectId> = st.doc.design().objects().iter().map(|o| o.id).collect();
+        let (host, guest) = (ids[0], ids[1]);
+        let plain = st.plan_view().plan.stitches.clone();
+        let at = st.doc.design().bbox_of(&[host]).unwrap().center();
+        st.doc.edit("t", |d| {
+            let t = d.add_thread("Inner gold", emb_model::Rgb(210, 170, 10));
+            assert_eq!(d.insert_into(host, StitchPlace::at(at), &[guest]), 1);
+            let near = |x: f64| StitchPlace::at(emb_geom::Point::new(at.x + x, at.y));
+            let list = &mut d.object_mut(host).unwrap().stitch_functions;
+            list.push(StitchFunction::new(
+                near(2.0),
+                FunctionKind::Stop {
+                    note: "Put the ring on".into(),
+                },
+            ));
+            list.push(StitchFunction::new(near(3.0), FunctionKind::Trim));
+            list.push(StitchFunction::new(near(4.0), FunctionKind::Color { thread: t }));
+        });
+        let plan = st.plan_view().plan.clone();
+        let s = &plan.stitches;
+        assert!(s.threads.len() > plain.threads.len());
+        // The sheet, the colors and the thread use.
+        let data = st.current_sheet_data();
+        assert_eq!(data.stop_notes.len(), 1);
+        assert!(data.stop_notes[0].contains("Put the ring on"));
+        let use_of = emb_model::thread_use::thread_use(s, st.catalogs().sewing(st.doc.design()));
+        assert_eq!(use_of.colors.len(), s.threads.len());
+        let gold = s.threads.iter().position(|t| t.name == "Inner gold").unwrap();
+        assert!(use_of.colors[gold].top_mm > 100.0);
+        let info = st.design_info();
+        assert_eq!(info.colors.len(), s.threads.len());
+        assert_eq!(info.colors[gold].name, "Inner gold");
+        assert_eq!(info.stops, 1);
+        let sheets = |st: &mut AppState, k| st.preview_pages(k).len();
+        for k in [SheetKind::Worksheet, SheetKind::Approval] {
+            assert!(sheets(&mut st, k) > 0);
+        }
+        // The quote and the needles.
+        st.settings.price_lists = vec![emb_model::quote::PriceList {
+            per_color: 1.0,
+            free_colors: 0,
+            ..Default::default()
+        }];
+        let (quote, _) = st.current_quote().unwrap();
+        // A thread that comes back counts one time.
+        assert_eq!(info.threads, emb_model::quote::thread_count(&plain) + 1);
+        assert!((quote.embroidery_each - info.threads as f64).abs() < 1e-9);
+        st.doc.edit("machine", |d| d.machine = Some("tajima".into()));
+        let needles = st.catalogs().needle_plan(st.doc.design(), s).unwrap();
+        assert_eq!(needles.blocks.len(), s.threads.len());
+        // The machine stops one more time, and the thread that comes back has
+        // the same needle.
+        for (i, a) in s.threads.iter().enumerate() {
+            for (j, b) in s.threads.iter().enumerate().skip(i) {
+                assert_eq!(a.name == b.name, needles.blocks[i] == needles.blocks[j]);
+            }
+        }
+        // The files, alone, as a batch and as an email.
+        st.settings.output.formats = vec!["dst".into(), "pes".into()];
+        st.settings.output.films = true;
+        st.settings.output.colorway_sheet = true;
+        let dir = temp("functions");
+        let files = output(&mut st, &dir, "ring").unwrap();
+        assert!(files.len() >= 6, "{files:?}");
+        let count = |d: &StitchDesign, k| d.records.iter().filter(|r| r.kind == k).count();
+        let dst = emb_formats::read_machine("dst", &std::fs::read(dir.join("ring.dst")).unwrap()).unwrap();
+        assert_eq!(dst.stitch_count(), s.stitch_count());
+        let changes = count(s, StitchKind::ColorChange) + count(s, StitchKind::Stop);
+        assert_eq!(
+            count(&dst, StitchKind::ColorChange) + count(&dst, StitchKind::Stop),
+            changes
+        );
+        let out = temp("functions-batch");
+        let (lines, _) = batch_files(
+            &[dir.join("ring.embproj")],
+            &out,
+            &st.settings.output,
+            st.catalogs(),
+            None,
+            &Default::default(),
+        );
+        assert!(lines[0].is_ok(), "{lines:?}");
+        let bytes = |d: &Path| std::fs::read(d.join("ring.dst")).unwrap();
+        assert_eq!(bytes(&dir), bytes(&out));
+        let mail = st.email_files().unwrap();
+        assert_eq!(mail.len(), 3);
+        let sent = emb_formats::read_machine(mail[0].0.rsplit('.').next().unwrap(), &mail[0].1).unwrap();
+        assert_eq!(sent.stitch_count(), s.stitch_count());
+        // The player goes over the whole plan and tells the note.
+        st.toggle_player();
+        let stop = s.records.iter().position(|r| r.kind == StitchKind::Stop).unwrap();
+        st.cursor = Some(stop);
+        assert!(st.cursor_text().unwrap().contains("Put the ring on"));
+        for t in [
+            crate::viewing::Travel::Object(true),
+            crate::viewing::Travel::Color(true),
+        ] {
+            let before = st.cursor;
+            st.travel(t);
+            assert!(st.cursor > before);
+        }
+        std::fs::remove_dir_all(dir).ok();
+        std::fs::remove_dir_all(out).ok();
+    }
+
     #[test]
     fn preview_and_dialog_draw() {
         let mut st = state();

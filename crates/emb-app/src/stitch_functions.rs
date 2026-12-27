@@ -2,7 +2,7 @@
 //! that add them at the stitch cursor, their list in Object Properties and
 //! their marks on the canvas.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use eframe::egui::{self, Color32};
 use emb_model::{Design, FunctionKind, ObjectId, ObjectKind, StitchFunction, StitchKind, ThreadId};
@@ -80,21 +80,37 @@ pub fn summary(list: &[StitchFunction]) -> String {
 /// For the records of `plan` that a function at a stitch or a stop made, a
 /// text that says more than the kind of the record.
 pub fn record_texts(plan: &StitchPlan, d: &Design) -> HashMap<usize, String> {
-    let mut out = HashMap::new();
-    for f in &plan.functions {
+    let mut out: HashMap<usize, String> = HashMap::new();
+    // (Some functions can be at one record: a stop with two notes.)
+    let mut add = |record: usize, text: String| {
+        let all = out.entry(record).or_default();
+        if !all.is_empty() {
+            all.push_str("; ");
+        }
+        all.push_str(&text);
+    };
+    let noted: HashSet<(ObjectId, Option<usize>)> = (plan.stops.iter())
+        .filter(|s| s.text(d) != tr("Stop"))
+        .map(|s| (s.object, s.function))
+        .collect();
+    for f in plan
+        .functions
+        .iter()
+        .filter(|f| !noted.contains(&(f.object, Some(f.index))))
+    {
         let made = d.object(f.object).and_then(|o| o.stitch_functions.get(f.index));
         if let Some(k) = made {
             let mut text = crate::i18n::fill("{} at a stitch", &[&name(&k.kind)]);
             if let Some(n) = k.kind.count() {
                 text = format!("{text} ×{n}");
             }
-            out.insert(f.record, text);
+            add(f.record, text);
         }
     }
     for s in &plan.stops {
         let text = s.text(d);
         if text != tr("Stop") {
-            out.insert(s.record, format!("{}: {text}", tr("Stop")));
+            add(s.record, format!("{}: {text}", tr("Stop")));
         }
     }
     out
@@ -128,9 +144,8 @@ impl AppState {
     /// design; else a new one.
     fn thread_to_change_to(&self, id: ObjectId) -> Option<ThreadId> {
         let d = self.doc.design();
-        let own = d.object(id)?.threads();
-        let last = own.last().copied();
-        let other = |t: &ThreadId| Some(*t) != last && d.thread(*t).is_some();
+        let last = d.object(id)?.last_thread();
+        let other = |t: &ThreadId| *t != last && d.thread(*t).is_some();
         self.current_thread
             .filter(other)
             .or_else(|| d.used_threads().into_iter().find(|t| other(t)))
@@ -143,6 +158,14 @@ impl AppState {
             self.message = tr("Move the stitch cursor into an object first (View > Stitch Cursor).").into();
             return;
         };
+        // A locked object does not change, and neither does one that the user
+        // does not see.
+        let free = |o: &emb_model::DesignObject| !o.locked && self.view_filter.shows(o);
+        if !self.doc.design().object(id).is_some_and(free) {
+            self.message =
+                tr("The object at the stitch cursor is locked or hidden. Unlock it or show it first.").into();
+            return;
+        }
         if cmd == AtStitch::Object {
             self.insert_at_stitch(id, place);
             return;
@@ -847,5 +870,66 @@ mod tests {
             "{}",
             h.st.message
         );
+    }
+
+    #[test]
+    fn locked_and_hidden_objects_do_not_change() {
+        let all = [
+            AtStitch::Stop,
+            AtStitch::Trim,
+            AtStitch::Color,
+            AtStitch::EmptyStitches,
+            AtStitch::EmptyJumps,
+            AtStitch::NeedleOut,
+            AtStitch::Object,
+            AtStitch::Clear,
+        ];
+        for locked in [true, false] {
+            let (mut h, id) = at_middle();
+            h.st.at_stitch(AtStitch::Stop);
+            let other = h.id(1);
+            if locked {
+                h.st.doc.edit("Lock", |d| d.object_mut(id).unwrap().locked = true);
+            } else {
+                h.st.selection.set(id);
+                h.st.hide_selection();
+            }
+            let steps = h.st.doc.undo_len();
+            for c in all {
+                h.st.selection.set(other);
+                h.st.at_stitch(c);
+                assert!(h.st.message.contains("locked or hidden"), "{c:?}: {}", h.st.message);
+            }
+            assert_eq!(h.st.doc.undo_len(), steps);
+        }
+    }
+
+    /// Weld and Lettering from Shapes say how many color changes went.
+    #[test]
+    fn a_weld_tells_of_lost_colors() {
+        let mut h = Harness::empty();
+        let square = |x: f64| ObjectKind::Fill {
+            outer: emb_geom::Path::rect(emb_geom::BBox::new(
+                emb_geom::Point::new(x, 0.0),
+                emb_geom::Point::new(x + 10.0, 10.0),
+            )),
+            holes: Vec::new(),
+            params: Default::default(),
+        };
+        let ids = h.st.doc.edit("Add", |d| {
+            let t = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+            let u = d.add_thread("Blue", emb_model::Rgb(0, 0, 200));
+            let ids = [d.add_object(t, square(0.0)), d.add_object(t, square(8.0))];
+            let at = |x: f64| emb_model::StitchPlace::at(emb_geom::Point::new(x, 5.0));
+            d.object_mut(ids[1]).unwrap().stitch_functions = vec![
+                StitchFunction::new(at(12.0), FunctionKind::Trim),
+                StitchFunction::new(at(14.0), FunctionKind::Color { thread: u }),
+            ];
+            ids
+        });
+        h.st.selection.set_all(ids);
+        h.st.shape_selection(emb_model::ShapeOp::Weld);
+        assert!(h.st.message.contains("that went: 1"), "{}", h.st.message);
+        assert_eq!(h.st.doc.design().objects()[0].stitch_functions.len(), 1);
     }
 }

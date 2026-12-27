@@ -190,7 +190,7 @@ pub fn not_written<'a>(ext: &str, kinds: impl IntoIterator<Item = &'a emb_model:
     }
     if out && (ext == "pes" || ext == "pec") {
         lines.push(text::fill(
-            "The machine of a {} file trims at each jump: it cuts the thread where the needle goes out.",
+            "The machine of a {} file trims at each jump: it cuts the thread where the needle goes out. Before a stop or a color change right after the path, the needle goes in one time at the end of the path.",
             &[&name],
         ));
     }

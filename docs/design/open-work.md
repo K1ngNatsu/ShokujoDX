@@ -437,6 +437,12 @@ the roadmap.
   0285).
 - A column of bands is a group of columns: Branching joins them as single
   columns.
+- Branching and Redwork leave an object out when another object that is not
+  selected lies between it and the others (ADR 0285).
+- Merge Colors and Quicker to Sew (`emb_model::sequence`) look at the thread of
+  each object only, not at its color changes or at the objects inside it.
+- A PES or PEC file has a needle point at the end of a path with the needle
+  out when a stop or a color change comes right after it (ADR 0282).
 
 ### The machine library (2026-12-16)
 

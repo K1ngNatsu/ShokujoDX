@@ -10,6 +10,8 @@
 # Use:  python tools/make-sewout-kit-p26.py [<folder>]
 #       (the folder: out/p26-sewout if not given; build emb-cli first:
 #       cargo build --release -p emb-cli)
+#       A folder that has files of these names already is refused: they can
+#       have the answers of a sew-out. Give a new folder then.
 
 import datetime
 import importlib.util
@@ -59,6 +61,14 @@ move_objects(keep, 0.0, 0.0 - (y0 + y1) / 2.0);
 
 def main():
     kit = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "out", "p26-sewout"))
+    # Nothing of the user goes: neither a checklist with answers nor a file of
+    # the same name.
+    names = tuple(name.lower() for _, name, _ in FILES) + ("checklist",)
+    there = [f for f in (os.listdir(kit) if os.path.isdir(kit) else []) if f.lower().startswith(names)]
+    if os.path.exists(kit) and not os.path.isdir(kit):
+        sys.exit("%s is not a folder" % kit)
+    if there:
+        sys.exit("%s has files of a kit already (%s): give a new folder" % (kit, ", ".join(sorted(there)[:3])))
     if not os.path.isfile(kit17.EXE):
         sys.exit("build emb-cli first: cargo build --release -p emb-cli")
     work = tempfile.mkdtemp(prefix="emb-kit-")
@@ -123,7 +133,7 @@ The exit test of P26 Milestone 2: the machine runs each file as planned.
    place.
 6. **06NOUT**: over the middle 16 mm the needle does not go in, and the
    thread lies loose on top, or the machine trims it (it sees jumps in a
-   row). Write which of the two.
+   row). Write which of the two. The lock stitches hold on both sides.
 7. **07PATH**: after the first square the machine trims. The design moves up,
    across and down again (round a corner, not straight), and then it sews the
    second square.

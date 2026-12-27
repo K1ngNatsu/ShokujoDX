@@ -60,12 +60,24 @@ pub struct Branched {
     /// Selected objects that have another thread, are locked or are not
     /// lines, columns or fills: they did not change.
     pub left: usize,
+    /// Selected objects that did not change because an object that is not
+    /// selected would come under them, or over them ([`Design::together`]).
+    pub covered: usize,
     /// Pairs of objects that lie on each other and may sew in the other
     /// order now.
     pub reordered: usize,
     /// Color changes in lines that became one line: they went (as in the
     /// other commands that join objects).
     pub lost: usize,
+}
+
+/// Why there is no branched object.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BranchError {
+    /// Fewer than two objects can be in it.
+    TooFew,
+    /// The objects cannot come together: other objects lie between them.
+    Covered,
 }
 
 /// `true` if the object can be a part of a branched object.
@@ -396,8 +408,13 @@ fn plain(p: &RunningParams) -> bool {
 impl Design {
     /// Makes the objects `ids` one branched object (see the module text)
     /// with the overlap `overlap_mm`. The thread is the one of the first
-    /// object. `None` if fewer than two of the objects can be in it.
-    pub fn branch_objects(&mut self, ids: &[ObjectId], overlap_mm: f64) -> Option<Branched> {
+    /// object. The other objects keep their place over and under these: a
+    /// selected object that cannot come to the others stays as it is.
+    pub fn branch_objects(&mut self, ids: &[ObjectId], overlap_mm: f64) -> Result<Branched, BranchError> {
+        self.branch(ids, overlap_mm).unwrap_or(Err(BranchError::TooFew))
+    }
+
+    fn branch(&mut self, ids: &[ObjectId], overlap_mm: f64) -> Option<Result<Branched, BranchError>> {
         let selected: Vec<&DesignObject> = (self.objects().iter())
             .filter(|o| ids.contains(&o.id))
             .map(|o| o.as_ref())
@@ -413,7 +430,12 @@ impl Design {
         if parts.len() < 2 {
             return None;
         }
-        let at = self.index_of(parts[0])?;
+        let place = self.together(&parts);
+        let (at, covered) = (place.at, place.left.len());
+        parts = place.ids;
+        if parts.len() < 2 {
+            return Some(Err(BranchError::Covered));
+        }
         // The parts of a branched object from before are free first.
         for id in &parts {
             self.free_inserted(*id);
@@ -450,13 +472,14 @@ impl Design {
             }
             if !cut {
                 self.apply_branches(&shapes, &t, &joint, overlap_mm, at);
-                return Some(Branched {
+                return Some(Ok(Branched {
                     ids: t.order.iter().map(|&k| shapes[k].0).collect(),
                     far: t.trees - 1,
                     left,
+                    covered,
                     reordered: t.reordered,
                     lost,
-                });
+                }));
             }
         }
         None
@@ -643,9 +666,8 @@ impl Design {
             list.push(k);
             stack.extend(t.order.iter().copied().filter(|&g| t.host[g] == Some(k)));
         }
-        for (i, k) in list.into_iter().rev().enumerate() {
-            self.move_object(shapes[k].0, at + i);
-        }
+        let list: Vec<ObjectId> = list.into_iter().rev().map(|k| shapes[k].0).collect();
+        self.put_together(&list, at);
     }
 
     /// The overlap where the objects `a` and `b` meet, at the point `pa` of
@@ -985,8 +1007,8 @@ mod tests {
         assert!(group.is_some() && made.ids.iter().all(|id| d.object(*id).unwrap().group == group));
         // Wrong or too few objects.
         ids.truncate(1);
-        assert_eq!(d.branch_objects(&ids, 1.0), None);
-        assert_eq!(d.branch_objects(&[], 1.0), None);
+        assert_eq!(d.branch_objects(&ids, 1.0), Err(BranchError::TooFew));
+        assert_eq!(d.branch_objects(&[], 1.0), Err(BranchError::TooFew));
         // Wrong overlaps.
         for mm in [f64::NAN, -5.0, 1e9] {
             let (mut d, _, ids) = design(vec![square(p(10.0, 0.0), 10.0), column(p(-20.0, 0.0), p(0.0, 0.0))]);
@@ -994,6 +1016,35 @@ mod tests {
             assert!(d.objects().iter().all(|o| area(&d, o.id).is_finite()));
             assert!(area(&d, ids[1]) < 105.0);
         }
+    }
+
+    /// The branch does not change what lies on top (the independent review):
+    /// red A, blue B on it, red C on B.
+    #[test]
+    fn objects_of_other_colors_stay_over_and_under() {
+        let stack = |c: Point| {
+            let (mut d, _, ids) = design(vec![
+                square(p(0.0, 0.0), 10.0),
+                square(p(12.0, 0.0), 6.0),
+                square(c, 3.0),
+            ]);
+            let blue = d.add_thread("Blue", Rgb(0, 0, 200));
+            d.object_mut(ids[1]).unwrap().thread = blue;
+            (d, ids)
+        };
+        let (mut d, ids) = stack(p(12.0, 0.0));
+        let before = d.clone();
+        assert_eq!(d.branch_objects(&[ids[0], ids[2]], 1.0), Err(BranchError::Covered));
+        let order = |d: &Design| d.objects().iter().map(|o| o.id).collect::<Vec<_>>();
+        assert_eq!(order(&d), order(&before));
+        // One more red object on the other side: A and it join, C stays.
+        let mut d = before;
+        let more = d.add_object(d.object(ids[0]).unwrap().thread, square(p(-13.0, 0.0), 3.0));
+        let made = d.branch_objects(&[ids[0], ids[2], more], 1.0).unwrap();
+        assert_eq!((made.ids.len(), made.covered), (2, 1));
+        let at = |id| d.index_of(id).unwrap();
+        assert!(at(ids[0]) < at(ids[1]) && at(ids[1]) < at(ids[2]));
+        assert!(d.object(ids[2]).unwrap().group.is_none());
     }
 
     #[test]

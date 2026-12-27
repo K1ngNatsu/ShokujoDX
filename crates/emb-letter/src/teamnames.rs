@@ -129,10 +129,12 @@ pub fn layout_design(
             threads.push(o.thread);
         }
     }
+    let mut ids = vec![std::collections::HashMap::new(); moved.len()];
     for t in threads {
-        for copy in &moved {
+        for (copy, ids) in moved.iter().zip(&mut ids) {
             for o in copy.iter().filter(|o| o.thread == t) {
                 let id = out.add_object(o.thread, o.kind.clone());
+                ids.insert(o.id, id);
                 if let Some(n) = out.object_mut(id) {
                     n.name = o.name.clone();
                     n.functions = o.functions;
@@ -142,6 +144,10 @@ pub fn layout_design(
                 }
             }
         }
+    }
+    // An object that sews inside another one sews in the copy of that one.
+    for ids in &ids {
+        out.settle_copies(ids);
     }
     Ok(out)
 }
@@ -255,5 +261,27 @@ mod tests {
         let r = row_design(&d, &tn, &tn.rows[1], &mut font).unwrap(); // Maximiliana Longname
         let w = r.bbox_of(&[id]).unwrap().width();
         assert!(w <= 60.5, "{w}"); // now clearly more than 60
+    }
+
+    /// The copy of an object with another one in it has the copy of that one,
+    /// not another object (the independent review).
+    #[test]
+    fn objects_in_objects_stay_in_their_copy() {
+        let (mut d, tn) = team();
+        let (host, guest) = (tn.columns[1].object, tn.columns[0].object);
+        let place = emb_model::StitchPlace::at(Point::new(0.0, 20.0));
+        assert_eq!(d.insert_into(host, place, &[guest]), 1);
+        let all = layout_design(&d, &tn, &mut fonts(), 200.0, 10.0).unwrap();
+        let inside = all.inserted();
+        // Anna and Maximiliana; Lee has no number.
+        assert_eq!(inside.len(), 2);
+        let text = |id| match &all.object(id).unwrap().kind {
+            ObjectKind::Lettering(l) => l.text.clone(),
+            _ => String::new(),
+        };
+        let mut pairs: Vec<(String, String)> = inside.iter().map(|(g, i)| (text(i.host), text(*g))).collect();
+        pairs.sort();
+        assert_eq!(pairs[0], ("12".into(), "Maximiliana Longname".into()));
+        assert_eq!(pairs[1], ("7".into(), "Anna".into()));
     }
 }

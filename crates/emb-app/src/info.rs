@@ -252,8 +252,18 @@ impl AppState {
             HoopSelection::OpenField => None,
         };
         let back = d.from_hoop_transform();
+        let mut seen = std::collections::HashSet::new();
         for span in &plan.spans {
             let id = span.object;
+            // An object with another one inside it has two spans or more: its
+            // stitches count together, and each fault shows one time.
+            if !seen.insert(id) {
+                continue;
+            }
+            let own: Vec<&[emb_model::StitchRecord]> = (plan.spans.iter())
+                .filter(|s| s.object == id)
+                .map(|s| &recs[s.records.clone()])
+                .collect();
             let r = &recs[span.records.clone()];
             let mut issue = |severity, text: String, at: Option<Point>| {
                 info.issues.push(Issue {
@@ -263,7 +273,8 @@ impl AppState {
                     at,
                 });
             };
-            let stitches = r.iter().filter(|x| x.kind == StitchKind::Stitch);
+            let all = || own.iter().flat_map(|r| r.iter());
+            let stitches = all().filter(|x| x.kind == StitchKind::Stitch);
             if let Some(h) = hoop {
                 if let Some(p) = stitches.clone().find(|x| !h.contains(x.pos, 0.0)) {
                     issue(
@@ -282,8 +293,9 @@ impl AppState {
                     );
                 }
             }
-            let short: Vec<Point> = r
-                .windows(2)
+            let short: Vec<Point> = own
+                .iter()
+                .flat_map(|r| r.windows(2))
                 .filter(|w| w[0].kind == StitchKind::Stitch && w[1].kind == StitchKind::Stitch)
                 .filter(|w| {
                     let len = w[0].pos.distance(w[1].pos);
@@ -306,7 +318,7 @@ impl AppState {
             let applique = d
                 .object(id)
                 .is_some_and(|o| matches!(o.kind, ObjectKind::Applique { .. } | ObjectKind::Lettering(_)));
-            let trims = r.iter().filter(|x| x.kind == StitchKind::Trim).count();
+            let trims = all().filter(|x| x.kind == StitchKind::Trim).count();
             if trims > MANY_TRIMS && !applique {
                 issue(
                     Severity::Warning,
@@ -1097,5 +1109,31 @@ mod tests {
             });
             out.textures_delta.clear();
         }
+    }
+
+    /// Each fault of an object with another one inside shows one time.
+    #[test]
+    fn an_object_in_two_pieces_has_each_fault_once() {
+        let mut h = crate::test_util::Harness::empty();
+        let square = |r: f64, spacing_mm: f64| ObjectKind::Fill {
+            outer: emb_geom::Path::rect(emb_geom::BBox::new(Point::new(-r, -r), Point::new(r, r))),
+            holes: Vec::new(),
+            params: emb_model::FillParams {
+                spacing_mm,
+                ..Default::default()
+            },
+        };
+        let host = h.st.doc.edit("t", |d| {
+            let t = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+            let host = d.add_object(t, square(10.0, 0.15));
+            let guest = d.add_object(t, square(2.0, 0.4));
+            d.insert_into(host, emb_model::StitchPlace::at(Point::ZERO), &[guest]);
+            host
+        });
+        let plan = h.st.plan_view().plan.clone();
+        assert_eq!(plan.spans.iter().filter(|s| s.object == host).count(), 2);
+        let info = h.st.design_info();
+        let dense = info.issues.iter().filter(|i| i.text.contains("too high"));
+        assert_eq!(dense.count(), 1, "{:?}", info.issues);
     }
 }

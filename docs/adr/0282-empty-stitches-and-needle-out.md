@@ -17,12 +17,19 @@ move.
    and `EmptyJumps` with a count (1 to 50), `NeedleOut` and `NeedleIn`. No new
    kind of record is needed: they are stitches and jumps in the plan.
 2. **Empty stitches and jumps are at the needle point itself**, also at the
-   first point (after the lock stitches) and the last one (before them).
+   first point (after the lock stitches) and the last one (before them). After
+   a trim at the same stitch, the lock stitches come first and then the empty
+   stitches.
 3. **Needle out** makes jumps of the stitches after it, up to `NeedleIn` or
    the end of the object, one for each needle point, so that the frame follows
-   the path. The next object always starts with the needle in. Lock stitches
-   are not made where the needle did not go in last. In the middle of an object
-   the thread stays: a trim at the same stitch cuts it. An object with the
+   the path. The next object always starts with the needle in: the machine
+   jumps to its first stitch, so there is no needle point on the path. The
+   thread is locked where the needle goes out, and again where it comes in,
+   as for a trim: many machines cut at the jumps, and a PES or PEC file has a
+   trim at the first of them (the audit of 2026-12-27; before, there were
+   lock stitches only with a trim). An object with no lock stitches (Tie-In
+   and Tie-Off off) has none there. In the middle of an object the program
+   writes no trim: a trim at the same stitch does. An object with the
    needle out from its first stitch is a path of the frame: the machine trims
    before it, but not if the object before says that it never trims.
 4. **The writers**: a jump at exactly the place of the record before it is a
@@ -40,7 +47,13 @@ move.
    the jump after it, and after a trim at a stitch the object goes on at the
    same place, with no jump. So the plan writes a jump with no move after such
    a trim. The PES and PEC writers write it as the trim; the others leave it
-   out. A JEF machine trims at a jump of more than 3 mm, so a JEF file cannot
+   out. With other functions at the same stitch the jump comes right after the
+   trim, two trims are one, and there is no such jump where the machine moves
+   after the trim, so no file gets a jump that nobody asked for.
+   Where a color change or a stop comes right after a path with the needle
+   out, a PES or PEC file has one needle point at the end of the path, as the
+   format cannot have the change after a jump; the program says so.
+   A JEF machine trims at a jump of more than 3 mm, so a JEF file cannot
    have the trim, and the program says so.
 7. A design with **needle out** has file version 2 (ADR 0281): without it, the
    path would sew. Empty stitches and jumps do not need it.

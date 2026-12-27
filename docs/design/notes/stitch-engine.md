@@ -37,6 +37,10 @@ This file has the notes of one area of the project. The stitch plan: stitches, t
 
 - Objects inside objects (ADR 0284, P26): `FunctionKind::Object` in the host, `Design::inserted` (guest to host; circles and damaged lists fall out), `Design::insert_into` and `free_inserted`. The router of the plan (`plan::Router::own_steps`) sews the host in parts, so an object can have more than one `ObjectSpan`: take all of them (`find` gives the first part only). `Design::sewn_color_blocks` leaves the inserted objects out.
 
+- A command that copies objects calls `Design::settle_copies` (or `paste_objects`), one that replaces an object with others calls `Design::replace_with` or `Design::replace_inserted`, and one that makes one object of some calls `Design::join_functions` and tells of the color changes that went (`Design::color_functions` before and after). A command that brings objects together in the sew order asks `Design::together` (`keep_order.rs`), so that what lies over and under other objects stays (ADR 0285).
+
+- The needle out locks the thread where it goes out and where it comes in (`plan.rs`: `lock_in`, `tied`), and stops at one place are one `Stop` record with one `PlanStop` for each note. `crates/emb-cli/tests/p26_files.rs` reads the functions back from each machine format.
+
 - Branched objects (ADR 0285, P26): `emb_model::branch` (`Design::branch_objects`) makes a tree of lines, columns and fills with `insert_into`; `plan::add_walk` puts the way to the first stitch of an object inside another one under its stitches (`StitchCache::walk`), and `SatinGeometry::split_at` and `seam_at` cut a column, or move the start of a ring, where it joins. `emb_app::branching` has the window.
 
 ## Runs

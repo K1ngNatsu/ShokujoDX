@@ -3826,7 +3826,7 @@ pub fn flower_parts() -> Design {
 fn branched_objects() -> Design {
     let mut d = flower_parts();
     let ids: Vec<_> = d.objects().iter().map(|o| o.id).collect();
-    d.branch_objects(&ids, 1.0);
+    d.branch_objects(&ids, 1.0).expect("a branched object");
     d
 }
 

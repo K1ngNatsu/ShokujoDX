@@ -3,14 +3,32 @@
 //! overlap, and then the objects sew as one (`emb_model::branch`).
 
 use eframe::egui;
-use emb_model::branch::{MAX_OBJECTS, MAX_OVERLAP_MM, can_branch};
+use emb_model::branch::{BranchError, MAX_OBJECTS, MAX_OVERLAP_MM, can_branch};
 use emb_model::{ObjectId, ObjectKind, RunPass, StitchKind};
 
 use crate::app::AppState;
 use crate::i18n::{fill, tr};
 use crate::workspace::{Length, drag};
 
+/// The objects cannot come together in the sew order (`Design::together`).
+pub fn covered_text() -> &'static str {
+    tr(
+        "These objects cannot sew as one: an object that is not selected lies between them, and it would go under them or on top. Change the sew order first.",
+    )
+}
+
 impl AppState {
+    /// Adds to the message that `n` selected objects stay as they were.
+    pub fn tell_not_joined(&mut self, n: usize) {
+        if n > 0 {
+            let text = fill(
+                "Not joined: {}. An object that is not selected would go under them or on top.",
+                &[&n],
+            );
+            self.message = format!("{} {text}", self.message).trim().to_string();
+        }
+    }
+
     /// The selected objects that Branching joins: lines, columns and fills
     /// of the thread of the first one, that are not locked.
     pub fn branch_objects(&self) -> Vec<ObjectId> {
@@ -41,10 +59,17 @@ impl AppState {
     pub fn make_branched(&mut self, overlap_mm: f64) {
         let ids = self.selected();
         // (With an error the design and its history stay as they are.)
-        let made = (self.doc).try_edit(tr("Branching"), |d| d.branch_objects(&ids, overlap_mm).ok_or(()));
-        let Ok(made) = made else {
-            self.message = tr("Select two or more lines, satin columns or fills of the same thread.").into();
-            return;
+        let made = (self.doc).try_edit(tr("Branching"), |d| d.branch_objects(&ids, overlap_mm));
+        let made = match made {
+            Ok(made) => made,
+            Err(e) => {
+                self.message = match e {
+                    BranchError::TooFew => tr("Select two or more lines, satin columns or fills of the same thread."),
+                    BranchError::Covered => covered_text(),
+                }
+                .into();
+                return;
+            }
         };
         self.selection.set_all(made.ids.iter().copied());
         let trims = self.trims_inside(&made.ids);
@@ -76,6 +101,7 @@ impl AppState {
             ));
         }
         self.message = text;
+        self.tell_not_joined(made.covered);
         self.tell_lost_functions(made.lost);
     }
 
@@ -238,5 +264,45 @@ mod tests {
         h.st.make_branched(1.0);
         assert!(h.st.message.contains("two or more"));
         assert_eq!(h.st.doc.undo_len(), steps, "no empty undo step");
+    }
+
+    /// An object that would go from the top to the bottom does not join, and
+    /// the program says so: also lines alone.
+    #[test]
+    fn what_lies_on_top_stays_on_top() {
+        let p = Point::new;
+        let square = |x: f64, r: f64| ObjectKind::Fill {
+            outer: Path::rect(emb_geom::BBox::new(p(x - r, -r), p(x + r, r))),
+            holes: Vec::new(),
+            params: Default::default(),
+        };
+        let line = |a: Point, b: Point| ObjectKind::Running {
+            path: Path::new().move_to(a).line_to(b),
+            params: Default::default(),
+        };
+        let lines = [
+            line(p(0.0, 0.0), p(20.0, 0.0)),
+            line(p(10.0, -5.0), p(10.0, 5.0)),
+            line(p(0.0, 1.0), p(20.0, 1.0)),
+        ];
+        for kinds in [[square(0.0, 10.0), square(12.0, 6.0), square(12.0, 3.0)], lines] {
+            let mut h = Harness::empty();
+            let ids = h.st.doc.edit("test", |d| {
+                let t = d.add_thread("a", emb_model::Rgb(200, 0, 0));
+                let u = d.add_thread("b", emb_model::Rgb(0, 0, 200));
+                let [a, b, c] = kinds;
+                [d.add_object(t, a), d.add_object(u, b), d.add_object(t, c)]
+            });
+            h.st.selection.set_all([ids[0], ids[2]]);
+            let steps = h.st.doc.undo_len();
+            h.st.start_branching();
+            if h.st.branching {
+                h.st.make_branched(1.0);
+            }
+            assert_eq!(h.st.message, covered_text());
+            assert_eq!(h.st.doc.undo_len(), steps);
+            let order: Vec<_> = h.st.doc.design().objects().iter().map(|o| o.id).collect();
+            assert_eq!(order, ids);
+        }
     }
 }

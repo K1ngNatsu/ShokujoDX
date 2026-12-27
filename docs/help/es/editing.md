@@ -43,8 +43,8 @@ Vea [La biblioteca de diseños y los cliparts](library).
 - **En el cursor de puntada** selecciona el objeto en el que está el
   cursor de puntada.
 - **Por color** selecciona todos los objetos de un hilo. **Por tipo**
-  selecciona todas las líneas rectas, todas las columnas de satén o todos
-  los rellenos, o los objetos de un tipo de puntada: cada tipo de línea,
+  selecciona todas las líneas de puntada recta, todas las columnas de
+  satén o todos los rellenos, o los objetos de un tipo de puntada: cada tipo de línea,
   columna y relleno tiene su entrada, con el número de objetos del diseño.
 
 ## Dividir y unir
@@ -128,7 +128,9 @@ Vea [La biblioteca de diseños y los cliparts](library).
   uno solo sin cortes: cada uno empieza y termina donde se une a otro. Pasan
   a ser un grupo, y todavía puede cambiar cada uno. Una columna que se une por
   su centro pasa a ser dos columnas que se encuentran allí. Los objetos a más
-  de 8 mm conservan su corte. Si cambia las formas, use Ramificación otra vez.
+  de 8 mm conservan su corte. Un objeto no se une si así un objeto no
+  seleccionado quedara debajo o encima de él, y el programa se lo dice. Si
+  cambia las formas, use Ramificación otra vez.
 - **Cerrar forma** cierra líneas abiertas, vectores y filas de piedras con
   una línea recta. **Cerrar con curva** los cierra con una curva que
   continúa los extremos.
@@ -213,7 +215,8 @@ cursor de puntada**:
 - **Aguja fuera** y **Aguja dentro**: entre las dos, el bastidor se mueve por
   el objeto sin puntadas. Con **Aguja fuera** en la primera puntada y sin
   **Aguja dentro**, todo el objeto es un camino para el bastidor, y la máquina
-  corta el hilo antes. En medio de un objeto no se corta el hilo: añada
+  corta el hilo antes. En medio de un objeto, el hilo recibe puntadas de
+  remate donde la aguja sale y vuelve a entrar, pero no se corta: añada
   **Cortar aquí** para eso.
 - **Bordar objetos aquí**: los objetos seleccionados se bordan dentro del
   objeto que está en el cursor de puntada, y después ese objeto continúa.
@@ -228,9 +231,9 @@ queda en la puntada más cercana a ese lugar. Cuando corta un objeto en
 partes, cada parte conserva sus funciones. Cuando une objetos, los cambios
 de color que tienen dentro se quitan, y el programa se lo dice.
 
-Un diseño con una parada o un cambio de color en una puntada no se abre en
-una versión del programa que no los conoce, porque bordaría sin la parada o
-con el color equivocado.
+Un diseño con una parada, un cambio de color o **Aguja fuera** en una puntada
+no se abre en una versión del programa que no los conoce, porque bordaría sin
+la parada, con el color equivocado o sobre el camino del bastidor.
 
 **Un objeto dentro de otro.** Con el mismo hilo, hasta 12 mm hay puntadas de
 desplazamiento hacia el objeto y de vuelta, así que no hay cortes de más. Si

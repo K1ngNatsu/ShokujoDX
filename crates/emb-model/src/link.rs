@@ -220,6 +220,9 @@ impl Design {
             for id in &cut.pieces {
                 self.remove_object(*id);
             }
+            // (An object that the pieces sew in has the original there, until
+            // it has the new pieces.)
+            self.replace_inserted(&cut.pieces, &[original.id]);
             if self.object(original.id).is_none() {
                 let at = first
                     .or_else(|| next.and_then(|n| self.index_of(n)))
@@ -265,6 +268,9 @@ impl Design {
             .filter(|o| o.applique == original.id)
             .cloned()
             .collect();
+        // (As they are now: an object in it can have new pieces already.)
+        let functions = self.object(original.id).map(|o| o.stitch_functions.clone());
+        let functions = functions.unwrap_or_else(|| original.stitch_functions.clone());
         self.remove_object(original.id);
         self.applique_origins.extend(origins);
         let free_ids: Vec<ObjectId> = reuse
@@ -275,7 +281,7 @@ impl Design {
         let mut free = free_ids.into_iter();
         let mut new = Vec::new();
         let refs: Vec<&ObjectKind> = kinds.iter().collect();
-        let shares = crate::function::share_functions(&original.stitch_functions, original.thread, &refs);
+        let shares = crate::function::share_functions(&functions, original.thread, &refs);
         for (k, (kind, (thread, stitch_functions))) in kinds.into_iter().zip(shares).enumerate() {
             let id = free.next().unwrap_or_else(|| self.next_object_id().max(floor));
             let obj = DesignObject {
@@ -289,6 +295,7 @@ impl Design {
             self.objects.insert((at + k).min(self.objects.len()), Arc::new(obj));
             new.push(id);
         }
+        self.replace_inserted(&[original.id], &new);
         new
     }
 

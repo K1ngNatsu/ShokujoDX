@@ -53,6 +53,10 @@ pub struct ReshapeState {
     /// The selected nodes, if there are more than one (`node` is then
     /// `None`).
     pub nodes: Arc<HashSet<(usize, NodeId)>>,
+    /// The state of the object (`DesignObject::revision`) that the numbers
+    /// of `node` and `nodes` are of: after another change of it (Undo,
+    /// Reverse, Stitch Count) they are other nodes, so none is selected.
+    pub revision: u64,
     /// The object of `node` and `nodes`: a new selection has no selected node.
     pub node_of: Option<ObjectId>,
     /// The selected letter of a lettering object (index in `Lettering::letters`).
@@ -247,17 +251,35 @@ impl AppState {
                 }
             }
         };
+        let known = self.knows_nodes();
         match key {
             Some(key) => self.doc.edit_merged(label, key.clone(), change),
             None => self.doc.edit(label, change),
         };
+        // This change keeps the numbers of the nodes, or its command selects
+        // the nodes again.
+        if known {
+            self.reshape.revision = self.selected_revision();
+        }
+    }
+
+    /// The state of the selected object.
+    fn selected_revision(&self) -> u64 {
+        let id = self.selection.single();
+        id.and_then(|id| self.doc.design().object(id)).map_or(0, |o| o.revision)
+    }
+
+    /// `true` if the numbers of the selected nodes are of the selected
+    /// object as it is now.
+    fn knows_nodes(&self) -> bool {
+        let id = self.selection.single();
+        id.is_some() && self.reshape.node_of == id && self.reshape.revision == self.selected_revision()
     }
 
     /// The selected nodes of the selected object: one or more.
     pub fn selected_nodes(&self) -> HashSet<(usize, NodeId)> {
-        let own = self.selection.single().is_some() && self.reshape.node_of == self.selection.single();
         match self.reshape.node {
-            _ if !own => HashSet::new(),
+            _ if !self.knows_nodes() => HashSet::new(),
             Some(n) => HashSet::from([n]),
             None => (*self.reshape.nodes).clone(),
         }
@@ -265,9 +287,7 @@ impl AppState {
 
     /// `true` if nodes of the selected object are selected.
     pub fn has_selected_nodes(&self) -> bool {
-        (self.reshape.node.is_some() || !self.reshape.nodes.is_empty())
-            && self.selection.single().is_some()
-            && self.reshape.node_of == self.selection.single()
+        (self.reshape.node.is_some() || !self.reshape.nodes.is_empty()) && self.knows_nodes()
     }
 
     /// Selects the nodes `nodes` of the selected object.
@@ -278,6 +298,7 @@ impl AppState {
         };
         self.reshape.nodes = Arc::new(if nodes.len() > 1 { nodes } else { HashSet::new() });
         self.reshape.node_of = self.selection.single();
+        self.reshape.revision = self.selected_revision();
     }
 
     /// The paths of the selected nodes as they are now.
@@ -326,7 +347,13 @@ impl AppState {
         let inv = self.doc.design().rotation_transform().inverse().unwrap_or_default();
         let d = inv.apply_vector(Point::new(dx, dy));
         let originals = self.paths_of_nodes(id, &nodes);
-        self.move_nodes(tr("Nudge"), &MergeKey::new("nudge-nodes"), id, &originals, &nodes, d);
+        // The nudges of other nodes are another undo step.
+        let mut own: Vec<_> = nodes.iter().map(|(k, n)| (*k, n.sub, n.idx)).collect();
+        own.sort_unstable();
+        let mut hash = std::hash::DefaultHasher::new();
+        std::hash::Hash::hash(&(id.0, own), &mut hash);
+        let key = MergeKey::new(format!("nudge-nodes-{}", std::hash::Hasher::finish(&hash)));
+        self.move_nodes(tr("Nudge"), &key, id, &originals, &nodes, d);
         true
     }
 
@@ -442,8 +469,7 @@ impl AppState {
 
     /// The selected node, if it is a node of the selected object.
     pub fn selected_node(&self) -> Option<(usize, NodeId)> {
-        let id = self.selection.single()?;
-        self.reshape.node.filter(|_| self.reshape.node_of == Some(id))
+        self.reshape.node.filter(|_| self.knows_nodes())
     }
 
     /// Selects node `n` of path `k` of the selected object.

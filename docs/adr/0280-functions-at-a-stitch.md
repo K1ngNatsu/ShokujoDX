@@ -49,10 +49,20 @@ again after each change. So a function cannot have the number of a stitch.
    between hoopings, linked shapes and border traces. Where an object becomes
    parts, `share_functions` gives each function to the part that is nearest,
    and the parts after a color change start with that thread. Where objects
-   become one (Join, Redwork, Branching, Combine Appliqué), stops and trims go
-   along, and color changes go, as the sew order in the joined object is
-   another: the message says how many (`Design::join_functions`).
-7. **Limits**: 500 functions for each object, notes of 200 characters on
+   become one (Join, Redwork, Branching of lines, Combine Appliqué, Weld,
+   Exclude, Combine, Lettering from Shapes), stops and trims go along, and
+   color changes go, as the sew order in the joined object is another: the
+   message says how many (`Design::join_functions`). A copy of some objects
+   has the copies of the objects that sew in them (`Design::settle_copies`):
+   also the names of a list and the test swatches.
+7. **Stops at one place** are one stop of the machine. Each note is on the
+   sheets and in the stitch list (`StitchPlan` has one `PlanStop` for each).
+8. **A locked or hidden object** does not change: the commands at the stitch
+   cursor say so.
+9. **The thread at the start and at the end** of an object are
+   `DesignObject::first_thread` and `last_thread`. The last color change in the
+   list is not always the last one to sew.
+10. **Limits**: 500 functions for each object, notes of 200 characters on
    sheets. A place out of the range of a design is a damaged file.
 
 ## Consequences

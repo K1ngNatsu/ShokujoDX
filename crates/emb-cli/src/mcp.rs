@@ -1428,13 +1428,20 @@ fn lettering_from_shapes(s: &mut Session, a: &Args) -> Result<Out, String> {
     if kinds.iter().all(Vec::is_empty) {
         return Err("no letters were found in the shapes".into());
     }
+    let colors = s.design().color_functions();
     let new = s.change("Lettering from shapes", |d| shape_objects::place(d, &parts, kinds))?;
     let d = s.design();
-    out(json!({
+    let lost = colors.saturating_sub(d.color_functions());
+    let mut v = json!({
         "made": new.iter().map(|id| id.0).collect::<Vec<_>>(),
         "letters": new.iter().filter_map(|id| d.object(*id)).filter_map(|o| shape_objects::kept_shapes(&o.kind)).map(|k| k.letters.len()).sum::<usize>(),
         "objects": new.iter().map(|id| object_value(d, *id)).collect::<Vec<_>>(),
-    }))
+    });
+    if lost > 0 {
+        // Color changes at stitches of the shapes.
+        v["lost_color_changes"] = json!(lost);
+    }
+    out(v)
 }
 
 fn make_letters_again(s: &mut Session, a: &Args) -> Result<Out, String> {
@@ -2233,6 +2240,8 @@ fn hoop_of(d: &Design) -> Option<emb_model::HoopPreset> {
 /// first such stitch of each (design coordinates).
 fn outside_hoop(d: &Design, h: &emb_model::HoopPreset, p: &emb_stitch::StitchPlan) -> Vec<(ObjectId, Point)> {
     let back = d.from_hoop_transform();
+    // (An object with another one inside it has two spans or more.)
+    let mut seen = std::collections::HashSet::new();
     p.spans
         .iter()
         .filter_map(|span| {
@@ -2242,6 +2251,7 @@ fn outside_hoop(d: &Design, h: &emb_model::HoopPreset, p: &emb_stitch::StitchPla
                 .find(|r| !h.contains(r.pos, 0.0))
                 .map(|r| (span.object, back.apply(r.pos)))
         })
+        .filter(|(id, _)| seen.insert(*id))
         .collect()
 }
 

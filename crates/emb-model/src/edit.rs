@@ -371,10 +371,7 @@ impl Design {
             .collect();
         for (k, mut copy) in copies.into_iter().enumerate() {
             copy.id = ObjectId(first.0 + k as u64);
-            copy.stitch_functions.retain_mut(|f| match &mut f.kind {
-                crate::FunctionKind::Object { id } => new.get(id).map(|n| *id = *n).is_some(),
-                _ => true,
-            });
+            crate::function::functions_of_copy(&mut copy.stitch_functions, &new);
             copy.revision = fresh_revision();
             ids.push(copy.id);
             self.objects.push(Arc::new(copy));

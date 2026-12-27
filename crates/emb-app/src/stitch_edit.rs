@@ -744,4 +744,58 @@ mod tests {
             factor_for(std::slice::from_ref(&r), 24_000);
         });
     }
+
+    /// The numbers of the nodes are other nodes after another command, so no
+    /// node is selected then: Delete removed other nodes.
+    #[test]
+    fn selected_nodes_end_with_another_change() {
+        let mut h = Harness::new();
+        let id = h.id(0);
+        h.st.selection.set(id);
+        h.st.set_tool(Tool::Reshape);
+        let nodes: Vec<NodeId> = {
+            let o = h.st.doc.design().object(id).unwrap();
+            NodePath::from_path(o.kind.paths().next().unwrap())
+                .nodes()
+                .map(|n| n.0)
+                .collect()
+        };
+        let two = |h: &mut Harness| h.st.select_nodes(nodes[..2].iter().map(|n| (0, *n)).collect());
+        two(&mut h);
+        assert!(
+            h.st.nudge_nodes(1.0, 0.0) && h.st.has_selected_nodes(),
+            "a move keeps them"
+        );
+        h.st.undo();
+        assert!(!h.st.has_selected_nodes());
+        let kind = |h: &Harness| h.st.doc.design().object(id).unwrap().kind.clone();
+        let before = kind(&h);
+        assert!(!h.st.delete_node());
+        assert!(h.st.selected_node().is_none() && h.st.selected_nodes().is_empty());
+        two(&mut h);
+        h.st.doc.edit("Reverse", |d| {
+            let o = d.object_mut(id).unwrap();
+            for p in o.kind.paths_mut() {
+                *p = p.reversed();
+            }
+        });
+        assert!(!h.st.nudge_nodes(1.0, 0.0) && !h.st.delete_node());
+        h.st.undo();
+        assert_eq!(kind(&h), before);
+    }
+
+    /// The nudges of some nodes are one undo step, those of others another.
+    #[test]
+    fn nudges_of_other_nodes_are_another_step() {
+        let mut h = Harness::new();
+        let id = h.id(0);
+        h.st.selection.set(id);
+        h.st.set_tool(Tool::Reshape);
+        let steps = h.st.doc.undo_len();
+        for (idx, n) in [(0, 1), (0, 1), (1, 2)] {
+            h.st.select_nodes(HashSet::from([(0, NodeId { sub: 0, idx })]));
+            h.st.nudge_nodes(1.0, 0.0);
+            assert_eq!(h.st.doc.undo_len(), steps + n);
+        }
+    }
 }

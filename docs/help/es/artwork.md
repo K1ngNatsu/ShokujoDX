@@ -87,7 +87,7 @@ Otros comandos del panel:
 - **A vector**: los objetos de bordado seleccionados pasan a ser gráficos
   vectoriales (sus contornos, sin puntadas).
 - **A línea central**: cada columna de satén, y cada línea que se borda como
-  columna, pasa a ser una línea recta a lo largo de su centro.
+  columna, pasa a ser una línea de puntada recta a lo largo de su centro.
 - **Reconocer objetos**: los objetos de puntadas de un archivo de máquina
   pasan a ser objetos de puntada recta, columnas de satén y rellenos, con
   los ajustes que muestran sus puntadas (espaciado, ángulo, largo de

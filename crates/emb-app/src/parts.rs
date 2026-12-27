@@ -226,4 +226,32 @@ mod tests {
         assert!(!dir.join("one.embproj").exists());
         std::fs::remove_dir_all(&dir).ok();
     }
+
+    /// A selected object that sews inside another one sews alone when its
+    /// host is not in the part, and a host sews without the objects in it.
+    #[test]
+    fn a_part_of_objects_in_objects() {
+        let mut st = state();
+        let ids: Vec<ObjectId> = st.doc.design().objects().iter().map(|o| o.id).collect();
+        let (host, guest) = (ids[0], ids[1]);
+        let at = st.doc.design().bbox_of(&[host]).unwrap().center();
+        st.doc.edit("In", |d| {
+            assert_eq!(d.insert_into(host, emb_model::StitchPlace::at(at), &[guest]), 1);
+        });
+        let whole = st.plan_view().plan.clone();
+        for (one, spans) in [(guest, 1), (host, 1)] {
+            st.selection.set(one);
+            let made = st.design_part(Part::Selection);
+            assert!(made.0.inserted().is_empty());
+            let of: Vec<ObjectId> = made.1.spans.iter().map(|s| s.object).collect();
+            assert_eq!(of, vec![one; spans]);
+            assert!(made.1.stitches.stitch_count() > 20);
+            assert!(made.1.stitches.stitch_count() < whole.stitches.stitch_count());
+        }
+        // The two together are as in the design.
+        st.selection.set_all([host, guest]);
+        let made = st.design_part(Part::Selection);
+        assert_eq!(made.0.inserted().len(), 1);
+        assert_eq!(made.1.spans.iter().filter(|s| s.object == host).count(), 2);
+    }
 }

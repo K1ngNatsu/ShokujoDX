@@ -135,7 +135,9 @@ Siehe [Die Designbibliothek und Clipart](library).
   dort, wo es an ein anderes anschließt. Sie werden zu einer Gruppe, und Sie
   können jedes weiterhin ändern. Eine Säule, die mit ihrer Mitte anschließt,
   wird zu zwei Säulen, die sich dort treffen. Objekte mit mehr als 8 mm
-  Abstand behalten ihren Fadenschnitt. Verwenden Sie Verzweigung erneut, wenn
+  Abstand behalten ihren Fadenschnitt. Ein Objekt wird nicht verbunden, wenn
+  dadurch ein nicht gewähltes Objekt darunter oder darüber käme; das Programm
+  sagt es Ihnen. Verwenden Sie Verzweigung erneut, wenn
   Sie die Formen geändert haben.
 - **Form schließen** schließt offene Linien, Vektoren und Steinreihen mit
   einer geraden Linie. **Mit Kurve schließen** schließt sie mit einer
@@ -219,8 +221,9 @@ Bereich **Stiche > Am Stichcursor** auf:
 - **Nadel aus** und **Nadel ein**: Dazwischen bewegt sich der Rahmen ohne
   Stiche am Objekt entlang. Mit **Nadel aus** am ersten Stich und ohne
   **Nadel ein** ist das ganze Objekt ein Weg für den Rahmen, und die Maschine
-  schneidet vorher den Faden. Mitten in einem Objekt wird der Faden nicht
-  geschnitten: Fügen Sie dafür **Faden hier schneiden** hinzu.
+  schneidet vorher den Faden. Mitten in einem Objekt bekommt der Faden
+  Vernähstiche, wo die Nadel aus- und wieder eingeht, aber keinen
+  Fadenschnitt: Fügen Sie dafür **Faden hier schneiden** hinzu.
 - **Objekte hier sticken**: Die ausgewählten Objekte sticken innerhalb des
   Objekts am Stichcursor, dann geht dieses Objekt weiter. Setzen Sie zuerst
   den Cursor, dann wählen Sie die Objekte aus.
@@ -235,9 +238,10 @@ ist. Wenn Sie ein Objekt in Teile schneiden, behält jeder Teil seine
 Funktionen. Wenn Sie Objekte verbinden, fallen die Farbwechsel in ihnen
 weg, und das Programm sagt es Ihnen.
 
-Ein Design mit einem Stopp oder Farbwechsel an einem Stich lässt sich in
-einer Programmversion, die diese nicht kennt, nicht öffnen: Sie würde ohne
-den Stopp oder in der falschen Farbe sticken.
+Ein Design mit einem Stopp, einem Farbwechsel oder **Nadel aus** an einem
+Stich lässt sich in einer Programmversion, die diese nicht kennt, nicht
+öffnen: Sie würde ohne den Stopp, in der falschen Farbe oder auf dem Weg des
+Rahmens sticken.
 
 **Ein Objekt in einem anderen Objekt.** Bei gleichem Garn gehen bis 12 mm
 Verbindungsstiche zum Objekt und zurück, es gibt also keinen zusätzlichen

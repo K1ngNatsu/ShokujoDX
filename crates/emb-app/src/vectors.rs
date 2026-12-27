@@ -605,6 +605,7 @@ impl AppState {
     pub fn shape_selection(&mut self, op: emb_model::ShapeOp) {
         let ids = self.sel();
         let opts = self.shaping;
+        let colors = self.doc.design().color_functions();
         // Try on a copy first, so a failed command makes no undo step.
         let new = match self.doc.try_edit(op.name(), |d| d.shape(&ids, op, opts)) {
             Ok(new) => new,
@@ -615,6 +616,7 @@ impl AppState {
         };
         self.message = crate::i18n::fill("{}: {} objects.", &[&tr(op.name()), &(new.len())]);
         self.selection.set_all(new);
+        self.tell_lost_functions(colors.saturating_sub(self.doc.design().color_functions()));
     }
 
     /// Asks for a file name and writes the object outlines as SVG.

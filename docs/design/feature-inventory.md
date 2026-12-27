@@ -238,7 +238,7 @@ the individual tools.
 
 | Feature | What it does | Status | Phase |
 | --- | --- | --- | --- |
-| Combining objects | Sequence, branching, closest join, redwork | ✅ An object sews inside another object, and Join While Drawing (ADR 0284). Branching of fills and satins, with an overlap (ADR 0285) | P2, P26 |
+| Combining objects | Sequence, branching, closest join, redwork | ◐ An object sews inside another object, and Join While Drawing (ADR 0284). Branching of fills and satins, with an overlap (ADR 0285). Merge Colors and Quicker to Sew do not take the colors of objects inside others into account yet | P2, P26 |
 | Transforming | Move, scale, rotate, skew, mirror, reference-line transforms, arrays | ◐ All, arrays in the Arrangements window. Missing: type the length and the angle of a reference line (P30 M3); the gaps of arrays are in their row of this section | P2, P6, P30 |
 | Array preview and offsets (2027) | Shows copies before they are made, with distances and moved alternate rows | ◐ The Arrangements window makes arrays, wreaths and kaleidoscopes. Missing: a live preview, distance by centers or edges, moved or mirrored alternate rows, oval wreaths, and copies that merge (P30 M4) | P6, P30 |
 | Reshaping | Nodes, Bézier handles, stitch angles, entry/exit points, smooth curves | ✅ Nodes, handles, corner/curve, stitch angle lines, entry/exit, simplify (quick, and with tolerance, corners and curves); Clean Up removes small loops, overlaps, spikes and zig-zags of lines, fills and vectors (owner request, ADR 0090); Smart Fill, Smart Drawing (shape recognition), Envelope and Slant for any object, Copy Properties and Repeat (ADR 0092) | P2 |

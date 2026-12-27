@@ -279,6 +279,37 @@ impl Design {
         n
     }
 
+    /// The objects `new` are in the place of the objects `old` now: an
+    /// object that `old` sewed inside has the new ones there.
+    pub fn replace_inserted(&mut self, old: &[ObjectId], new: &[ObjectId]) {
+        let names = |f: &StitchFunction| f.inserted().is_some_and(|id| old.contains(&id));
+        let hosts: Vec<ObjectId> = (self.objects().iter())
+            .filter(|o| o.stitch_functions.iter().any(names))
+            .map(|o| o.id)
+            .collect();
+        for h in hosts {
+            let Some(o) = self.object_mut(h) else { continue };
+            let mut done: HashSet<ObjectId> = HashSet::from([h]);
+            let mut list = Vec::with_capacity(o.stitch_functions.len());
+            for f in std::mem::take(&mut o.stitch_functions) {
+                if !names(&f) {
+                    list.push(f);
+                    continue;
+                }
+                let here = new.iter().filter(|id| done.insert(**id));
+                list.extend(here.map(|id| StitchFunction::new(f.place, FunctionKind::Object { id: *id })));
+            }
+            o.stitch_functions = list;
+        }
+    }
+
+    /// The color changes at stitches of all objects: a command that joins
+    /// objects says how many went.
+    pub fn color_functions(&self) -> usize {
+        let all = self.objects().iter().flat_map(|o| &o.stitch_functions);
+        all.filter(|f| f.thread().is_some()).count()
+    }
+
     /// Object `id` sews at its own place in the sew order again. Returns
     /// `true` if it was inside another object.
     pub fn free_inserted(&mut self, id: ObjectId) -> bool {
@@ -321,6 +352,31 @@ impl Design {
             }
         }
         Ok(())
+    }
+}
+
+/// The functions of a copy of an object: an object that sews in it is the
+/// copy of that object. `new` has the id of each copy; an object sews one
+/// time, so with no copy of it the function goes.
+pub fn functions_of_copy(list: &mut Vec<StitchFunction>, new: &HashMap<ObjectId, ObjectId>) {
+    list.retain_mut(|f| match &mut f.kind {
+        FunctionKind::Object { id } => new.get(id).map(|n| *id = *n).is_some(),
+        _ => true,
+    });
+}
+
+impl Design {
+    /// After the objects of a copy are in the design: `new` has the id of
+    /// each copy by the id of its original ([`functions_of_copy`]).
+    pub fn settle_copies(&mut self, new: &HashMap<ObjectId, ObjectId>) {
+        for id in new.values() {
+            let inside = |o: &DesignObject| o.stitch_functions.iter().any(|f| f.inserted().is_some());
+            if self.object(*id).is_some_and(inside)
+                && let Some(o) = self.object_mut(*id)
+            {
+                functions_of_copy(&mut o.stitch_functions, new);
+            }
+        }
     }
 }
 
@@ -390,6 +446,46 @@ impl DesignObject {
         all
     }
 
+    /// How much of the object sews before the function `f`: its hint, or
+    /// for a line or a column with no hint the place along it.
+    fn part_before(&self, f: &StitchFunction) -> f64 {
+        let path = match &self.kind {
+            _ if f.place.along > 0.0 => return f.place.along,
+            ObjectKind::Running { path, .. } => path,
+            ObjectKind::Satin { geometry, .. } => &geometry.rail_a,
+            _ => return 0.0,
+        };
+        let (mut before, mut best) = (0.0, (f64::INFINITY, 0.0));
+        for (a, b) in path.flatten(0.1).iter().flat_map(|l| l.segments().collect::<Vec<_>>()) {
+            let q = f.place.at.nearest_on_segment(a, b);
+            let d = q.distance(f.place.at);
+            if d < best.0 - 1e-9 {
+                best = (d, before + a.distance(q));
+            }
+            before += a.distance(b);
+        }
+        if before > 0.0 { best.1 / before } else { 0.0 }
+    }
+
+    /// The thread of the first stitches of the object: a color change at
+    /// its first stitch comes before it.
+    pub fn first_thread(&self) -> ThreadId {
+        let changes = self.stitch_functions.iter().rev();
+        let mut first = changes.filter(|f| f.thread().is_some() && self.part_before(f) <= 1e-6);
+        first.next().and_then(StitchFunction::thread).unwrap_or(self.thread)
+    }
+
+    /// The thread of the last stitches of the object.
+    pub fn last_thread(&self) -> ThreadId {
+        let changes = self.stitch_functions.iter().filter(|f| f.thread().is_some());
+        // (A color change at the last stitch has no stitch after it.)
+        let last = changes
+            .map(|f| (self.part_before(f), f))
+            .filter(|(along, _)| *along < 1.0 - 1e-6)
+            .max_by(|a, b| a.0.total_cmp(&b.0));
+        last.and_then(|(_, f)| f.thread()).unwrap_or(self.thread)
+    }
+
     /// Each place of the object that names a thread.
     pub fn threads_mut(&mut self) -> impl Iterator<Item = &mut ThreadId> {
         std::iter::once(&mut self.thread).chain(self.stitch_functions.iter_mut().filter_map(StitchFunction::thread_mut))
@@ -416,7 +512,7 @@ impl Design {
             for f in &o.stitch_functions {
                 if f.thread().is_some() {
                     lost += 1;
-                } else if f.inserted() != Some(id) {
+                } else if f.inserted().is_none_or(|g| g != id && !gone.contains(&g)) {
                     kept.push(f.clone());
                 }
             }
@@ -571,5 +667,110 @@ mod tests {
         let other = d.add_object(red, line(30.0, 40.0));
         assert_eq!(d.join_functions(other, &[id]), 1, "the color change goes");
         assert_eq!(d.object(other).unwrap().stitch_functions.len(), 2);
+    }
+
+    fn square(x: f64, r: f64) -> ObjectKind {
+        ObjectKind::Fill {
+            outer: Path::rect(emb_geom::BBox::new(Point::new(x - r, -r), Point::new(x + r, r))),
+            holes: Vec::new(),
+            params: crate::FillParams::default(),
+        }
+    }
+
+    /// Three fills that overlap, each inside the one before.
+    fn nest() -> (Design, Vec<ObjectId>) {
+        let mut d = Design::new("t");
+        let red = d.add_thread("Red", Rgb(200, 0, 0));
+        d.add_thread("Blue", Rgb(0, 0, 200));
+        let ids: Vec<ObjectId> = (0..3)
+            .map(|k| d.add_object(red, square(15.0 * f64::from(k), 10.0)))
+            .collect();
+        for k in 0..2 {
+            let at = StitchPlace::at(Point::new(15.0 * k as f64 + 7.0, 0.0));
+            assert_eq!(d.insert_into(ids[k], at, &[ids[k + 1]]), 1);
+        }
+        (d, ids)
+    }
+
+    /// Remove Overlaps, also linked and after a change, keeps the objects in
+    /// the objects.
+    #[test]
+    fn shaping_keeps_objects_in_objects() {
+        for linked in [false, true] {
+            let (d, ids) = nest();
+            let mut doc = crate::Document::new(d);
+            let opts = crate::ShapeOptions {
+                linked,
+                ..Default::default()
+            };
+            doc.edit("t", |d| d.shape(&ids, crate::ShapeOp::Flatten, opts).unwrap());
+            let hosts = |d: &Design| {
+                let mut all: Vec<usize> = d.inserted().values().map(|i| i.depth).collect();
+                all.sort_unstable();
+                all
+            };
+            assert_eq!(hosts(doc.design()), [1, 2], "linked: {linked}");
+            let first = doc.design().objects()[0].id;
+            doc.edit("t", |d| d.transform_objects(&[first], &Transform::translate(0.5, 0.0)));
+            assert_eq!(hosts(doc.design()), [1, 2], "linked: {linked}, after a move");
+        }
+    }
+
+    /// Weld and Exclude: the functions of all the objects go along, not the
+    /// color changes, and the joined object does not sew in itself.
+    #[test]
+    fn a_weld_keeps_the_functions_of_all() {
+        let (mut d, ids) = nest();
+        let blue = d.threads[1].id;
+        let at = |x: f64, kind| StitchFunction::new(StitchPlace::at(Point::new(x, 0.0)), kind);
+        let o = d.object_mut(ids[1]).unwrap();
+        o.stitch_functions.push(at(15.0, FunctionKind::Trim));
+        o.stitch_functions.push(at(16.0, FunctionKind::Color { thread: blue }));
+        assert_eq!(d.color_functions(), 1);
+        let mut kept = d.clone();
+        let new = d
+            .shape(&ids[..2], crate::ShapeOp::Weld, crate::ShapeOptions::default())
+            .unwrap();
+        let fs = &d.object(new[0]).unwrap().stitch_functions;
+        assert_eq!(fs.iter().filter(|f| f.kind == FunctionKind::Trim).count(), 1);
+        assert_eq!(fs.len(), 2, "{fs:?}");
+        assert_eq!(d.inserted()[&ids[2]].host, new[0]);
+        assert_eq!(d.color_functions(), 0);
+        // With the originals kept, the objects in them sew in them.
+        let opts = crate::ShapeOptions {
+            keep_originals: true,
+            ..Default::default()
+        };
+        let new = kept.shape(&ids[..2], crate::ShapeOp::Weld, opts).unwrap();
+        assert!(kept.object(new[0]).unwrap().stitch_functions.is_empty());
+        assert_eq!(kept.inserted()[&ids[2]].host, ids[1]);
+    }
+
+    #[test]
+    fn the_threads_at_the_start_and_the_end() {
+        let mut d = Design::new("t");
+        let [red, blue] = [Rgb(200, 0, 0), Rgb(0, 0, 200)].map(|c| d.thread_for_color(c));
+        let id = d.add_object(red, line(0.0, 30.0));
+        let mut ends = |list: &[(f64, f64, ThreadId)]| {
+            let o = d.object_mut(id).unwrap();
+            o.stitch_functions = (list.iter())
+                .map(|&(x, along, thread)| {
+                    let place = StitchPlace {
+                        along,
+                        ..StitchPlace::at(Point::new(x, 0.0))
+                    };
+                    StitchFunction::new(place, FunctionKind::Color { thread })
+                })
+                .collect();
+            (o.first_thread(), o.last_thread())
+        };
+        assert_eq!(ends(&[]), (red, red));
+        assert_eq!(ends(&[(10.0, 0.33, blue)]), (red, blue));
+        // Red, blue, red: `threads` has each of them one time.
+        assert_eq!(ends(&[(10.0, 0.33, blue), (20.0, 0.66, red)]), (red, red));
+        // In another order of the list, and with no hints.
+        assert_eq!(ends(&[(20.0, 0.0, red), (10.0, 0.0, blue)]), (red, red));
+        assert_eq!(ends(&[(0.0, 0.0, blue)]), (blue, blue));
+        assert_eq!(ends(&[(30.0, 1.0, blue)]), (red, red), "no stitch after it");
     }
 }

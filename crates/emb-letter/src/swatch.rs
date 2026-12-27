@@ -582,6 +582,7 @@ pub fn swatches(
         // A group of the copy (the bands of a column, the layers of a
         // tartan) is a new group of its own.
         let mut groups = std::collections::BTreeMap::new();
+        let mut ids = std::collections::HashMap::new();
         for o in &objects {
             let mut kind = o.kind.clone();
             let mut stitch_functions = o.stitch_functions.clone();
@@ -595,6 +596,7 @@ pub fn swatches(
                 (a, b) => a.or(b),
             };
             let id = out.add_object(o.thread, kind);
+            ids.insert(o.id, id);
             if let Some(new) = out.object_mut(id) {
                 new.name = o.name.clone();
                 new.functions = o.functions;
@@ -607,6 +609,7 @@ pub fn swatches(
                 }
             }
         }
+        out.settle_copies(&ids);
         copy_boxes.extend(copy_box);
         if let Some(l) = l
             && let Some(b) = label_box(&l)
@@ -1028,6 +1031,36 @@ mod tests {
             for c in &s.copies {
                 assert!(!l.intersects(c), "{l:?} {c:?}"); // now the 12 mm copy touches its label
             }
+        }
+    }
+
+    /// In each swatch, the copy of an object with another one in it has the
+    /// copy of that one in it.
+    #[test]
+    fn objects_in_objects_stay_in_their_swatch() {
+        let mut d = Design::new("t");
+        let t = d.add_thread("Red", Rgb(200, 30, 30));
+        let square = |r: f64| ObjectKind::Fill {
+            outer: Path::rect(BBox::new(Point::new(-r, -r), Point::new(r, r))),
+            holes: Vec::new(),
+            params: FillParams::default(),
+        };
+        let ids = [d.add_object(t, square(10.0)), d.add_object(t, square(3.0))];
+        d.insert_into(ids[0], emb_model::StitchPlace::at(Point::ZERO), &[ids[1]]);
+        let spec = SwatchSpec {
+            setting: SwatchSetting::PullCompensation,
+            from: 0.0,
+            to: 0.4,
+            copies: 3,
+            field: None,
+        };
+        let made = swatches(&d, &ids, &spec, None, &mm).unwrap().design;
+        let inside = made.inserted();
+        assert_eq!(inside.len(), 3);
+        for (guest, i) in &inside {
+            let of = |id| made.object(id).unwrap().control_bbox().unwrap();
+            let (g, h) = (of(*guest), of(i.host));
+            assert!(g.center().distance(h.center()) < 0.01 && g.width() < h.width());
         }
     }
 }

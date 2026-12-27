@@ -494,26 +494,7 @@ impl Design {
             })
             .collect();
         // An object that sews inside another one: its parts do too.
-        let hosts: Vec<ObjectId> = (self.objects.iter())
-            .filter(|o| o.stitch_functions.iter().any(|f| f.inserted() == Some(id)))
-            .map(|o| o.id)
-            .collect();
-        for h in hosts {
-            if let Some(o) = self.object_mut(h) {
-                let list = std::mem::take(&mut o.stitch_functions);
-                for f in list {
-                    if f.inserted() != Some(id) {
-                        o.stitch_functions.push(f);
-                        continue;
-                    }
-                    let part = |id: &ObjectId| crate::StitchFunction {
-                        kind: crate::FunctionKind::Object { id: *id },
-                        ..f.clone()
-                    };
-                    o.stitch_functions.extend(new.iter().map(part));
-                }
-            }
-        }
+        self.replace_inserted(&[id], &new);
         new
     }
 

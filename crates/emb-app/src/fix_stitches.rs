@@ -41,14 +41,16 @@ impl Default for FixStitchesWindow {
 }
 
 /// The stitch objects of a design that sew one after the other, in sew
-/// order. An object with functions at its stitches is a run of its own: the
-/// fix makes its stitches again, and they keep the functions.
+/// order. An object with functions at its stitches, or one that sews inside
+/// another object, is a run of its own: the fix makes its stitches again,
+/// and they keep the functions and their place.
 pub fn stitch_runs(d: &Design) -> Vec<Vec<ObjectId>> {
     let mut out: Vec<Vec<ObjectId>> = Vec::new();
     let mut run = Vec::new();
+    let inside = d.inserted();
     for o in d.objects() {
         let stitches = matches!(o.kind, ObjectKind::Stitches { .. });
-        if stitches && !o.stitch_functions.is_empty() {
+        if stitches && (!o.stitch_functions.is_empty() || inside.contains_key(&o.id)) {
             out.extend((!run.is_empty()).then(|| std::mem::take(&mut run)));
             out.push(vec![o.id]);
         } else if stitches {
@@ -148,6 +150,7 @@ pub fn fix_design(d: &mut Design, opts: &PlanOptions, which: Fixes) -> Fixed {
             let kinds: Vec<&ObjectKind> = objects.iter().map(|o| &o.1).collect();
             emb_model::function::share_functions(&list, thread, &kinds)
         });
+        let mut new = Vec::new();
         for (k, (block, kind, functions)) in objects.into_iter().enumerate() {
             let Some(thread) = fixed.threads.get(block).map(|t| t.id) else {
                 continue;
@@ -155,6 +158,7 @@ pub fn fix_design(d: &mut Design, opts: &PlanOptions, which: Fixes) -> Fixed {
             let share = shares.as_ref().and_then(|s| s.get(k)).cloned();
             let (thread, stitch_functions) = share.unwrap_or((thread, Vec::new()));
             let id = d.insert_object(at + k, thread, kind);
+            new.push(id);
             if let Some(o) = d.object_mut(id) {
                 o.functions = functions;
                 o.stitch_functions = stitch_functions;
@@ -162,6 +166,7 @@ pub fn fix_design(d: &mut Design, opts: &PlanOptions, which: Fixes) -> Fixed {
                 o.functions.tie_off = tied;
             }
         }
+        d.replace_inserted(&ids, &new);
     }
     total
 }
@@ -527,5 +532,30 @@ mod tests {
         empty.st.fix_stitches.open = true;
         draw(&mut empty);
         assert!(empty.st.fix_stitches.open);
+    }
+
+    /// A stitch object that sews inside another one stays in it.
+    #[test]
+    fn a_fixed_object_stays_inside_its_host() {
+        let mut h = harness_with_file();
+        let host = h.st.doc.edit("test", |d| {
+            let first = d.objects()[0].id;
+            let thread = d.objects()[0].thread;
+            let host = d.add_object(
+                thread,
+                ObjectKind::Fill {
+                    outer: emb_geom::Path::rect(emb_geom::BBox::new(Point::new(0.0, 30.0), Point::new(10.0, 40.0))),
+                    holes: Vec::new(),
+                    params: Default::default(),
+                },
+            );
+            let at = emb_model::StitchPlace::at(Point::new(5.0, 35.0));
+            assert_eq!(d.insert_into(host, at, &[first]), 1);
+            host
+        });
+        let n = h.st.fix_stitches(Fixes::ALL);
+        assert!(n.total() > 0);
+        let inside = h.st.doc.design().inserted();
+        assert!(!inside.is_empty() && inside.values().all(|i| i.host == host));
     }
 }

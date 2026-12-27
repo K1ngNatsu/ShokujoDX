@@ -40,6 +40,7 @@ pub mod hooping;
 mod hooping_cut;
 mod hooping_order;
 pub mod import;
+mod keep_order;
 pub mod keyboard;
 pub mod knockout;
 pub mod lace;

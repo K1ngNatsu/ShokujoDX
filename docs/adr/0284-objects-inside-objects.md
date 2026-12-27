@@ -14,8 +14,9 @@ that are drawn already.
 1. **The function `Object` at a stitch** (ADR 0280) of the host names the
    object that sews there. It has the anchor of the other functions: a place
    on the fabric, so it stays when the host changes. The object keeps its
-   settings and its thread, and it stays in the list of the objects, right
-   after its host.
+   settings and its thread, and it stays in the list of the objects. Sew
+   Objects Here puts it right after its host (item 7); in a branched object it
+   comes right before its host (ADR 0285, item 5).
 2. **An object sews one time.** `Design::inserted` gives the objects that sew
    inside another one: the first function that names an object counts. An
    object in itself, a circle and more than 64 objects in each other do not
@@ -36,10 +37,14 @@ that are drawn already.
 6. **After each change** of the design the functions whose object is not there
    any more go (`Design::settle_inserted`): a new object can get its id. A
    copy has the copy of the object in it, or none. When a command replaces the
-   object with parts, the parts sew there.
+   object with parts, the parts sew there (`Design::replace_inserted`); when it
+   replaces the host with parts, the object goes to the part that is nearest
+   (`share_functions`). Shortest Order and Cap Order move a host with
+   all that sews in it.
 7. **File version 1 stays.** A program that does not know the function leaves
    it out and sews the object right after its host: the same stitches in
-   another order. That is why the command puts it there.
+   another order. That is why Sew Objects Here puts it there: it is on top of
+   the host, as most of the time.
 8. **Join While Drawing** is a switch of the editing settings
    (`EditSettings::join_drawn`, off at first): each new object of the draw
    tools gets Closest Join with the object before it, if both have the same

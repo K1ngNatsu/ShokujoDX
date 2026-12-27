@@ -33,6 +33,11 @@ stitches could change only through Recognize Objects.
    rows in their order. The density goes from 40 % to 250 %, and rows do not
    get nearer than 0.15 mm.
 
+6. **The numbers of the nodes are for one state of the object.** Reverse,
+   Undo, Stitch Count or another command that changes the object ends the
+   selection of nodes, so Delete does not remove other nodes. The nudges of
+   the same nodes are one undo step; those of other nodes are another one.
+
 ## Numbers
 
 A stitch object of 20,000 stitches, release build (`probe_edit_speed`):

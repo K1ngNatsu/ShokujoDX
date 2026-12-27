@@ -802,6 +802,28 @@ random designs of before the phase, and the pictures of the windows.
 - Branching of large traced outlines was slow (150 fills with 1500 points
   each: 22 s, now 8 s; their stitches take 11 s).
 
+**Fixed: the findings of an independent review (2026-12-27).**
+
+- Branching and Redwork put objects under or over objects of other colors
+  that are not selected. Now the order over and under them stays (ADR 0285).
+- The copies of a name list and of test swatches had the objects of the first
+  copy in them. Shape commands (Remove Overlaps and others, also linked ones),
+  Fix Stitches, blends, bands, color fills and cross-stitch lost objects in
+  objects. Shortest Order and Cap Order could put an object on top of one
+  that sews inside another.
+- Lock stitches at the needle out and in; no needle point at the end of the
+  path; trims with other functions at one stitch in PES and PEC; no jump with
+  no move that nobody asked for in DST (ADR 0282).
+- Several stops at one place kept one note only (ADR 0280).
+- Weld, Exclude, Combine and Lettering from Shapes lost the functions of all
+  objects but one, with no message.
+- The commands at the stitch cursor and Join While Drawing changed locked
+  objects; Join While Drawing took the wrong thread of an object with color
+  changes.
+- Reshape kept node numbers after another command (ADR 0283).
+- The faults of an object in two pieces showed two times in the design check.
+- The kit script wrote over a checklist with answers.
+
 **Measured.** The probe: 1500 random designs with up to six changes each: the
 plan is the same with and without the cache, each object sews, the place
 for a function is at the needle point, and undo and the project file give

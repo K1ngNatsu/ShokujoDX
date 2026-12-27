@@ -50,7 +50,10 @@ fn change(r: &mut Random, d: &mut Design, ids: &[ObjectId]) {
     };
     let kind = match r.below(9) {
         0 | 1 => {
-            d.branch_objects(&some, r.between(0.0, 3.0));
+            let before = d.clone();
+            if d.branch_objects(&some, r.between(0.0, 3.0)).is_ok() {
+                order_stays(&before, d, &some);
+            }
             return;
         }
         2 => {
@@ -85,6 +88,44 @@ fn change(r: &mut Random, d: &mut Design, ids: &[ObjectId]) {
     };
     if let Some(o) = d.object_mut(a) {
         o.stitch_functions.push(StitchFunction::new(place, kind));
+    }
+}
+
+/// A branch changes nothing in what lies over or under the objects that are
+/// not selected.
+fn order_stays(before: &Design, after: &Design, selected: &[ObjectId]) {
+    let place = |d: &Design| {
+        let p = plan(d, &mut StitchCache::default());
+        let mut first = std::collections::HashMap::new();
+        for (k, s) in p.spans.iter().enumerate() {
+            first.entry(s.object).or_insert(k);
+        }
+        first
+    };
+    let (old, new) = (place(before), place(after));
+    let inside = before.inserted();
+    let area = |id: ObjectId| emb_model::shaping::area_of(&before.object(id)?.kind);
+    for b in before
+        .objects()
+        .iter()
+        .map(|o| o.id)
+        .filter(|id| !selected.contains(id))
+    {
+        for &a in selected {
+            if inside.contains_key(&a) || inside.contains_key(&b) || inside.values().any(|i| i.host == a) {
+                continue;
+            }
+            let (Some(x), Some(y)) = (area(a), area(b)) else {
+                continue;
+            };
+            let both: f64 = emb_geom::region::intersection(&x, &y).iter().map(|r| r.area()).sum();
+            let order = |m: &std::collections::HashMap<ObjectId, usize>| Some(m.get(&a)? < m.get(&b)?);
+            if both > 0.5
+                && let (Some(was), Some(is)) = (order(&old), order(&new))
+            {
+                assert_eq!(was, is, "{a:?} and {b:?}: {both} mm²");
+            }
+        }
     }
 }
 

@@ -118,7 +118,8 @@ See [The design library and clipart](library).
   each one starts and ends where it joins another one. They become a group,
   and you can still change each one. A column that joins with its middle
   becomes two columns that meet there. Objects more than 8 mm apart keep
-  their trim. After a change of the shapes, use Branching again.
+  their trim. An object does not join when an object that is not selected
+  would then go under it or on top, and the program tells you. After a change of the shapes, use Branching again.
 - **Close Shape** closes open lines, vectors and stone runs with a
   straight line. **Close with Curve** closes them with a curve that
   continues the ends.
@@ -191,8 +192,8 @@ stitch, then click in the panel **Stitches > At the Stitch Cursor**:
 - **Needle Out** and **Needle In**: between them the frame moves along the
   object with no stitches. With **Needle Out** on the first stitch and no
   **Needle In**, the full object is a path for the frame, and the machine
-  trims before it. In the middle of an object the thread is not cut: add
-  **Trim Here** for that.
+  trims before it. In the middle of an object the thread gets lock stitches
+  where the needle goes out and in, but no trim: add **Trim Here** for that.
 - **Sew Objects Here**: the selected objects sew inside the object at the
   stitch cursor, and then that object goes on. Set the cursor first, then
   select the objects.
@@ -206,9 +207,9 @@ stitch that is nearest to that place. When you cut an object in parts, each
 part keeps its own functions. When you join objects, the color changes in
 them go, and the program tells you.
 
-A design with a stop or a color change at a stitch does not open in a
-version of the program that does not know them, as it would sew without the
-stop or in the wrong color.
+A design with a stop, a color change or **Needle Out** at a stitch does not
+open in a version of the program that does not know them, as it would sew
+without the stop, in the wrong color, or on the path of the frame.
 
 **An object inside another object.** With the same thread, travel stitches
 go to the object and back up to 12 mm, so there is no extra trim. When the

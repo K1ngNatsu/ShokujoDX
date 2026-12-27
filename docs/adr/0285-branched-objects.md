@@ -35,6 +35,11 @@ where the end of one object was far from the start of the next one.
    commands that go by the list, and an older program, keep what lies on top.
    Where this is not possible, the program
    says so.
+   **Objects that are not selected** stay over and under the same objects
+   (`Design::together`): a selected object that would go under or over one of
+   them does not join, and the message gives the number. When fewer than two
+   are left, nothing changes and the program says why. Lines alone (item 9)
+   and Redwork have the same rule.
 6. **The overlap** (0 to 5 mm, 1 mm at first,
    `EditSettings::branch_overlap_mm`): the end of the column goes that far
    into the object that it joins, and a gap of up to 2 mm closes. With no

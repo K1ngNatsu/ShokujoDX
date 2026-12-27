@@ -260,7 +260,7 @@ pub(crate) fn join_to_last(d: &mut Design, id: ObjectId) {
     let (Some(new), Some(last)) = (sewn.next().cloned(), sewn.next().cloned()) else {
         return;
     };
-    if new.id != id || last.threads().last() != Some(&new.thread) {
+    if new.id != id || last.last_thread() != new.first_thread() {
         return;
     }
     let points = match last.end {
@@ -694,6 +694,15 @@ impl AppState {
             .filter_map(|id| design.object(id).cloned())
             .filter(|o| matches!(o.kind, ObjectKind::Running { .. }))
             .collect();
+        // The lines come together: not one that would change what lies on
+        // top (ADR 0285).
+        let place = design.together(&lines.iter().map(|o| o.id).collect::<Vec<_>>());
+        if lines.len() > 1 && place.ids.len() < 2 {
+            self.message = crate::branching::covered_text().into();
+            return;
+        }
+        let left = place.left.len();
+        let lines: Vec<DesignObject> = lines.into_iter().filter(|o| place.ids.contains(&o.id)).collect();
         let Some(first) = lines.first() else {
             self.message = tr("Select running lines first.").into();
             return;
@@ -726,9 +735,13 @@ impl AppState {
             for id in &others {
                 d.remove_object(*id);
             }
+            if !others.is_empty() {
+                d.move_object(first_id, place.at);
+            }
             lost
         });
         self.selection.set(first_id);
+        self.tell_not_joined(left);
         self.tell_lost_functions(lost);
     }
 
@@ -753,10 +766,15 @@ impl AppState {
         }
         self.doc.edit(tr("Closest Join"), |d| {
             for (a, b, p, q) in &points {
-                if let Some(o) = d.object_mut(*a) {
+                let free = |d: &Design, id| d.object(id).is_some_and(|o| !o.locked);
+                if free(d, *a)
+                    && let Some(o) = d.object_mut(*a)
+                {
                     o.end = Some(*p);
                 }
-                if let Some(o) = d.object_mut(*b) {
+                if free(d, *b)
+                    && let Some(o) = d.object_mut(*b)
+                {
                     o.start = Some(*q);
                 }
             }
@@ -1640,6 +1658,46 @@ mod tests {
         let o = d.object(guest).unwrap();
         assert_eq!((o.start, o.end), (None, None));
         assert!((d.object(b).unwrap().start.unwrap().x - 15.0).abs() < 1e-9);
+        // A locked object keeps its start and end.
+        h.st.doc.edit("t", |d| {
+            let o = d.object_mut(b).unwrap();
+            (o.start, o.locked) = (None, true);
+        });
+        h.st.closest_join();
+        assert_eq!(h.st.doc.design().object(b).unwrap().start, None);
+    }
+
+    /// The thread at the end of an object, not the last one in its list: a
+    /// line that is red, blue and red again joins a red one.
+    #[test]
+    fn a_new_object_joins_the_last_color() {
+        let line = |x: f64| ObjectKind::Running {
+            path: Path::new().move_to(p(x, 0.0)).line_to(p(x + 30.0, 0.0)),
+            params: Default::default(),
+        };
+        for (back, joins) in [(true, true), (false, false)] {
+            let mut h = Harness::empty();
+            let a = add(&mut h, line(0.0));
+            h.st.doc.edit("t", |d| {
+                let red = d.object(a).unwrap().thread;
+                let blue = d.add_thread("Blue", emb_model::Rgb(0, 0, 200));
+                let at = |x: f64, thread| {
+                    let place = emb_model::StitchPlace {
+                        along: x / 30.0,
+                        ..emb_model::StitchPlace::at(p(x, 0.0))
+                    };
+                    emb_model::StitchFunction::new(place, emb_model::FunctionKind::Color { thread })
+                };
+                let o = d.object_mut(a).unwrap();
+                o.stitch_functions.push(at(10.0, blue));
+                if back {
+                    o.stitch_functions.push(at(20.0, red));
+                }
+                let b = d.add_object(red, line(35.0));
+                join_to_last(d, b);
+                assert_eq!(d.object(b).unwrap().start.is_some(), joins);
+            });
+        }
     }
 
     #[test]
