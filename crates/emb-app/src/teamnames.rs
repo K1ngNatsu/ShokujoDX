@@ -29,6 +29,9 @@ pub struct TeamNamesWindow {
     pub replace_team: Option<String>,
     /// The team that goes when the user chooses Delete again.
     pub delete_team: Option<PathBuf>,
+    /// The list and the design of the last look at its letters, and what it
+    /// found ([`AppState::team_letters_note`]).
+    pub letters: Option<(u64, TeamNames, Option<String>)>,
     /// The library of teams, read when its part of the window is open.
     pub teams: Option<std::sync::Arc<Vec<(PathBuf, crate::teams::Team)>>>,
 }
@@ -191,6 +194,57 @@ impl AppState {
                 Ok((ext, bytes))
             })
             .collect()
+    }
+
+    /// The letters of the list that the fonts of its columns do not have, and
+    /// the values that are too long for a monogram: no letter goes away with no
+    /// word (P32).
+    pub fn team_letters_note(&mut self) -> Option<String> {
+        let tn = self.doc.design().team_names.clone()?;
+        let state = self.doc.state_id();
+        if let Some((s, of, note)) = &self.team_window.letters
+            && *s == state
+            && *of == tn
+        {
+            return note.clone();
+        }
+        let mut notes: Vec<String> = Vec::new();
+        for (i, c) in tn.columns.iter().enumerate().filter(|(_, c)| !c.file_only) {
+            let d = self.doc.design();
+            let Some(o) = d.object(c.object) else { continue };
+            let ObjectKind::Lettering(l) = &o.kind else { continue };
+            let font = l.font.clone();
+            let style = (d.monograms.iter())
+                .find(|m| Some(m.group) == o.group)
+                .map(|m| m.spec.style);
+            let values = || tn.rows.iter().filter_map(|r| r.values.get(i));
+            if let Some(style) = style {
+                let most = emb_letter::monogram::most_letters(style);
+                let long: Vec<&str> = values()
+                    .filter(|v| !emb_letter::monogram::left_out(v, style).is_empty())
+                    .map(String::as_str)
+                    .take(6)
+                    .collect();
+                if !long.is_empty() {
+                    notes.push(crate::i18n::fill(
+                        "{}: the monogram is made for up to {} letters. Longer: {}",
+                        &[&c.title, &most, &long.join(", ")],
+                    ));
+                }
+            }
+            let Some(font) = self.fonts.get(&font) else { continue };
+            // The layout says which characters have no letter.
+            let mut all: Vec<char> = values().flat_map(|v| v.chars()).collect();
+            all.sort_unstable();
+            all.dedup();
+            let text: String = all.into_iter().collect();
+            let mut l = emb_model::Lettering::new(&text, font.source().font_ref(), 10.0, emb_geom::Point::ZERO);
+            emb_letter::relayout(&mut l, font.source());
+            notes.extend(l.missing_warning());
+        }
+        let note = (!notes.is_empty()).then(|| notes.join("\n"));
+        self.team_window.letters = Some((state, tn, note.clone()));
+        note
     }
 
     /// Writes a machine file for each name (each row, once) to `folder`, in
@@ -433,6 +487,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let before = tn.clone();
     let (mut save_each, mut layout, mut show, mut add_col, mut import_file) = (false, false, None, false, false);
     let mut team_act = None;
+    let letters_note = st.team_letters_note();
     let mut w = st.team_window.clone();
     let selected_lettering = st.selection.single().filter(|id| {
         matches!(
@@ -590,6 +645,9 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         crate::kit::tell_open(ui, &paste.header_response);
         team_act = teams_ui(ui, &mut w);
         ui.separator();
+        if let Some(note) = &letters_note {
+            ui.colored_label(ui.visuals().warn_fg_color, note);
+        }
         ui.horizontal(|ui| {
             let ready = !tn.rows.is_empty() && !tn.columns.is_empty();
             save_each = ui
@@ -666,7 +724,13 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             .pick_folder()
     {
         st.message = match st.team_save_each(&folder) {
-            Ok(files) => crate::i18n::fill("Saved {} files in {}", &[&files.len(), &folder.display()]),
+            Ok(files) => {
+                let said = crate::i18n::fill("Saved {} files in {}", &[&files.len(), &folder.display()]);
+                match st.team_letters_note() {
+                    Some(note) => format!("{said}\n{note}"),
+                    None => said,
+                }
+            }
             Err(e) => e,
         };
     }
@@ -697,6 +761,40 @@ mod tests {
         let names: Vec<String> = (1..=20).map(|i| format!("Player {i}")).collect();
         tn.import_text(&names.join("\n"), false);
         st.set_team_names(tn, None);
+    }
+
+    /// The window says which letters of a list do not sew (P32).
+    #[test]
+    fn the_letters_that_do_not_sew_are_said() {
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        team(&mut st);
+        assert_eq!(st.team_letters_note(), None);
+        let mut tn = st.doc.design().team_names.clone().unwrap();
+        tn.rows[3].values[0] = "נועה".into();
+        st.set_team_names(tn, None);
+        assert!(
+            st.team_letters_note()
+                .is_some_and(|n| n.contains('נ') && n.contains('ה'))
+        );
+        // A column of a monogram takes up to three letters.
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        let spec = emb_model::MonogramSpec::new(FontRef::embroidery("Block Sans", ""));
+        let font = st.fonts.get(&spec.font).unwrap();
+        let m = emb_letter::monogram::build("ABC", &spec, font.source(), Point::ZERO).unwrap();
+        st.doc.edit("Monogram", |d| {
+            crate::monogram::add_monogram(d, "ABC", &spec, m, Point::ZERO, None, font.source());
+        });
+        let letters = (st.doc.design().objects().iter())
+            .find(|o| matches!(o.kind, ObjectKind::Lettering(_)))
+            .unwrap()
+            .id;
+        st.selection.set(letters);
+        st.open_team_names();
+        let mut tn = st.doc.design().team_names.clone().unwrap();
+        tn.import_text("AMK\nAnna", false);
+        st.set_team_names(tn, None);
+        let note = st.team_letters_note().unwrap();
+        assert!(note.contains("Anna") && !note.contains("AMK"), "{note}");
     }
 
     #[test]

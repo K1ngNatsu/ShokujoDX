@@ -208,9 +208,8 @@ the roadmap.
 
 ### Fonts, monograms and names (P32)
 
-- There is no embroidery font with Hebrew letters: no open font with them is
-  in the project (ADR 0343). Greek, Cyrillic and Hebrew are a test until people
-  who read them agree.
+- Greek, Cyrillic and Hebrew letters are a test until people who read them
+  agree. The Hebrew fonts have no vowel points (ADR 0343).
 - The letters of an appliqué font in two threads are two appliqués, each with
   its stops (ADR 0340).
 - All in one design has one part, as before, with a hoop that has more than

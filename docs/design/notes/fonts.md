@@ -121,7 +121,8 @@ This file has the notes of one area of the project. Embroidery fonts: the conver
 - `special::set_up` gives a lettering the threads, the foam and the appliqué steps of its font. Each new place that sets the font of a lettering calls it (or `set_up_all` for a new design). ADR 0340.
 - The version of a font file is 2 only with an appliqué piece or versions of a letter. A new field that an older program sews wrong needs this too.
 - `tools/make-embroidery-fonts.py special` and `scripts` make the packages Outline, Foam, Monogram and Greek and Cyrillic (ADR 0342, 0343). The proof pictures come before a font goes in a package; four fonts were dropped.
-- Measure of a script: `emb-cli letter-faults --sets greek|cyrillic|hebrew [--source <font.ttf>]`. Hebrew has no font here: a font needs a download.
+- Measure of a script: `emb-cli letter-faults --sets greek|cyrillic|hebrew [--source <font.ttf>]`. `python tools/make-embroidery-fonts.py hebrew <google-fonts-folder>` makes the Hebrew package.
+- A new font of a package goes in `emb_letter::bundled::PACKAGED` too (the kiosk shows these fonts to visitors; a test compares the list).
 - A merged font has no quality score.
 - The settings of the converter are `stroke::Finder` (ADR 0341). `Finder::default()` gives each letter to the bit.
 

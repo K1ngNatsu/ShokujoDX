@@ -118,6 +118,10 @@ pub struct KioskConfig {
     pub banner: String,
     pub two_lines: bool,
     pub monograms: bool,
+    /// The font families that visitors see. `None`: the embroidery fonts of
+    /// the program and of its packages, not the fonts of the user.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fonts: Option<Vec<String>>,
     /// The folder of the orders of a locked kiosk.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub folder: Option<PathBuf>,

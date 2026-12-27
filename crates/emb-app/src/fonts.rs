@@ -1387,7 +1387,13 @@ mod tests {
         use emb_letter::LetterSource;
         use emb_letter::special::{RIGHT_FORMS, Special};
         let mut kinds = Vec::new();
-        for (name, count) in [("outline", 9), ("foam", 4), ("monogram", 2), ("greek-cyrillic", 2)] {
+        for (name, count) in [
+            ("outline", 9),
+            ("foam", 4),
+            ("monogram", 2),
+            ("greek-cyrillic", 2),
+            ("hebrew", 2),
+        ] {
             let path = format!("../../data/font-packages/shokujodx-fonts-{name}.zip");
             let files = crate::share::unzip(&std::fs::read(&path).unwrap()).unwrap();
             let fonts: Vec<_> = files.iter().filter(|(n, _)| n.ends_with(".embfont")).collect();
@@ -1407,8 +1413,13 @@ mod tests {
                 assert!(emb_letter::bundled::embroidery(&f.family).is_none(), "{file}");
                 match f.special() {
                     None => {
-                        assert_eq!(name, "greek-cyrillic");
-                        assert!(f.letter('Ж').is_some() && f.letter('A').is_some(), "{file}");
+                        let script = match name {
+                            "greek-cyrillic" => vec!['Ж'],
+                            "hebrew" => emb_letter::scripts::Script::Hebrew.chars(),
+                            _ => panic!("{file}"),
+                        };
+                        assert!(script.iter().all(|c| f.letter(*c).is_some()), "{file}");
+                        assert!(f.letter('A').is_some() && f.letter('7').is_some(), "{file}");
                         assert!(f.notes.contains("are a test"), "{file}");
                     }
                     Some(Special::Monogram) => {
@@ -1433,6 +1444,117 @@ mod tests {
             Special::Monogram,
         ] {
             assert!(kinds.contains(&Some(k)), "{k:?}");
+        }
+    }
+
+    /// The families that the kiosk shows for the packages are those of the
+    /// packages (P32, ADR 0347).
+    #[test]
+    fn the_list_of_the_packages_is_right() {
+        let mut names: Vec<String> = Vec::new();
+        for e in std::fs::read_dir("../../data/font-packages").unwrap().flatten() {
+            let files = crate::share::unzip(&std::fs::read(e.path()).unwrap()).unwrap();
+            for (file, bytes) in files.iter().filter(|(n, _)| n.ends_with(".embfont")) {
+                // The family is at the start of the file.
+                let head = String::from_utf8_lossy(&bytes[..200.min(bytes.len())]).into_owned();
+                let family = head.split("\"family\":").nth(1).and_then(|t| t.split('"').nth(1));
+                names.push(family.unwrap_or_else(|| panic!("{file}")).to_string());
+            }
+        }
+        names.sort();
+        assert_eq!(names, emb_letter::bundled::PACKAGED);
+    }
+
+    /// The Hebrew fonts (P32, ADR 0343): text from right to left with digits
+    /// and Latin words in it, on a line and on an arc, as a monogram and in a
+    /// list of names; and the vowel points, which they do not have, are said.
+    #[test]
+    fn hebrew_text_goes_from_right_to_left() {
+        use emb_letter::monogram::build;
+        use emb_letter::{AnyFont, EmbFont, LetterSource, relayout};
+        use emb_model::{Lettering, MonogramSpec, MonogramStyle, ObjectKind};
+        let bytes = std::fs::read("../../data/font-packages/shokujodx-fonts-hebrew.zip").unwrap();
+        let files = crate::share::unzip(&bytes).unwrap();
+        let fonts: Vec<EmbFont> = (files.iter().filter(|(n, _)| n.ends_with(".embfont")))
+            .map(|(_, b)| EmbFont::from_json(&String::from_utf8_lossy(b)).unwrap())
+            .collect();
+        for f in fonts {
+            let at = |l: &Lettering, i: usize| {
+                let x = l.letters.iter().find(|x| x.index == i).unwrap();
+                x.frame.apply(x.center)
+            };
+            let text = "שלום 2026 ABC";
+            let mut l = Lettering::new(text, f.font_ref(), 20.0, Point::ZERO);
+            relayout(&mut l, &f);
+            assert_eq!(l.missing_warning(), None);
+            let x = |i: usize| at(&l, i).x;
+            assert!(x(0) > x(1) && x(1) > x(2) && x(2) > x(3), "the word");
+            assert!(x(3) > x(8) && x(8) > x(7) && x(7) > x(6) && x(6) > x(5), "the number");
+            assert!(x(5) > x(12) && x(12) > x(11) && x(11) > x(10), "the Latin word");
+            // It sews in the order of reading: the first letter first.
+            let mut d = emb_model::Design::new("Hebrew");
+            let t = d.add_thread("Navy", emb_model::Rgb(20, 30, 90));
+            let id = d.add_object(t, ObjectKind::Lettering(Box::new(l.clone())));
+            let plan = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default());
+            let stitches: Vec<f64> = (plan.stitches.records.iter())
+                .filter(|r| r.kind == emb_model::StitchKind::Stitch)
+                .map(|r| r.pos.x)
+                .collect();
+            let near = |v: f64, i: usize| {
+                (0..13)
+                    .filter(|k| ![4, 9].contains(k))
+                    .all(|k| (v - x(i)).abs() <= (v - x(k)).abs())
+            };
+            let (first, last) = (stitches[0], stitches[stitches.len() - 1]);
+            assert!(near(first, 0), "{}: starts at {first}", f.family);
+            assert!(near(last, 12), "{}: ends at {last}", f.family);
+            // On an arc: the same order round it, with no letter upside down.
+            let mut arc = l.clone();
+            crate::lettering::set_baseline(&mut arc, crate::lettering::BaselineKind::ArcOver);
+            relayout(&mut arc, &f);
+            assert_eq!(arc.letters.len(), l.letters.len());
+            assert!(at(&arc, 0).x > at(&arc, 3).x && at(&arc, 3).x > at(&arc, 5).x && at(&arc, 5).x < at(&arc, 8).x);
+            // A monogram: the first initial at the right, the middle one large.
+            let mut spec = MonogramSpec::new(f.font_ref());
+            spec.style = MonogramStyle::Classic;
+            let m = build("אבג", &spec, &f, Point::ZERO).unwrap().letters;
+            assert!(at(&m, 0).x > at(&m, 1).x && at(&m, 1).x > at(&m, 2).x);
+            let high = |i: usize| {
+                let x = m.letters.iter().find(|x| x.index == i).unwrap();
+                x.parts
+                    .iter()
+                    .filter_map(|p| p.control_bbox())
+                    .reduce(emb_geom::BBox::union)
+                    .unwrap()
+                    .height()
+            };
+            assert!(high(1) > 1.3 * high(0) && high(1) > 1.3 * high(2));
+            // The names of a list.
+            let tn = emb_model::TeamNames {
+                columns: vec![emb_model::TeamColumn {
+                    object: id,
+                    max_width_mm: Some(40.0),
+                    ..emb_model::TeamColumn::for_file("שם")
+                }],
+                rows: vec![emb_model::TeamRow {
+                    values: vec!["נועה 7".into()],
+                    quantity: 1,
+                }],
+            };
+            let mut tn = tn;
+            tn.columns[0].file_only = false;
+            let of = AnyFont::Embroidery(std::sync::Arc::new(f.clone()));
+            let row = emb_letter::teamnames::row_design(&d, &tn, &tn.rows[0], &mut |_| Some(of.clone())).unwrap();
+            let ObjectKind::Lettering(n) = &row.objects()[0].kind else {
+                panic!()
+            };
+            assert_eq!(n.text, "נועה 7");
+            assert!(at(n, 0).x > at(n, 3).x && at(n, 3).x > at(n, 5).x);
+            // No vowel points: the program says so, and the letters stay.
+            let mut p = Lettering::new("שָׁלוֹם", f.font_ref(), 20.0, Point::ZERO);
+            relayout(&mut p, &f);
+            assert_eq!(p.letters.len(), 4);
+            assert_eq!(p.missing_characters().len(), 3);
         }
     }
 
@@ -1469,6 +1591,15 @@ mod tests {
         let threads = st.doc.design().threads.len();
         assert_eq!(st.use_font_for_selection(&r), 1);
         assert_eq!(st.doc.design().threads.len(), threads + 1);
+        // The test sheet has both threads of the font too.
+        st.font_sheet_window.font = r.clone();
+        st.make_font_sheet().unwrap();
+        let d = st.doc.design();
+        let two = d.objects().iter().any(|o| match &o.kind {
+            emb_model::ObjectKind::Lettering(l) => l.font.same(&r) && l.named_threads().any(|t| t != o.thread),
+            _ => false,
+        });
+        assert!(two, "a sheet in one thread");
         std::fs::remove_dir_all(dir).ok();
     }
 

@@ -15254,6 +15254,15 @@ converted to the .embfont format of the program. A font with a
 Reserved Font Name has a new name. The license text of the source
 font is next to each font as <name>-OFL.txt.
 
+Font packages (data/font-packages, not in the program)
+------------------------------------------------------
+Each package has the license text of the source of each font
+(SIL Open Font License 1.1). Hebrew Sans is made from Secular One
+(Copyright 2016 The Secular One Project Authors,
+https://github.com/googlefonts/secular), and Hebrew Slab from Suez One
+(Copyright 2016 Michal Sahar): https://github.com/google/fonts, commit
+d50d12f162efc7bde4ce60f64b03949c56c9f317, ofl/secularone and ofl/suezone.
+
 Outline fonts (data/fonts)
 --------------------------
 Anton, Graduate, Lato, Pacifico, Poppins and Tajawal (SIL Open Font License 1.1),

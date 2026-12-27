@@ -200,8 +200,14 @@ proof pictures of the fonts and of the collections, and a read of the changes.
 - **Letters of fabric in two hoopings**: each hooping has its letters with
   their stops. This was right; it has a test now.
 
-**Open.** A font with Hebrew letters, the check of the three scripts by people
-who read them, and the sew-outs. The limits are in `open-work.md`.
+- **Letters that went away with no word**: the kiosk made "Ann" from "Anna".
+  The Monogram window, the kiosk and Team Names now say which letters do not
+  sew. A vowel point in a Hebrew text was a part of the letter before it, so
+  the program did not say that it has no stitches.
+- **The kiosk showed the fonts that the user made** to visitors.
+
+**Open.** The check of the three scripts by people who read them, and the
+sew-outs. The limits are in `open-work.md`.
 
 ## Audit of P27 (2026-12-27)
 

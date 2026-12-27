@@ -160,6 +160,11 @@ Weitere Schriftpakete haben Schriften mit besonderem Aussehen:
 - **Griechisch und Kyrillisch**: zwei Schriften mit diesen Buchstaben. Sie
   sind ein Test: Menschen, die diese Schriften lesen, haben sie noch nicht
   geprüft. Sehen Sie sich das Testblatt an, bevor Sie sticken.
+- **Hebräisch**: Hebrew Sans (ab 8 mm) und Hebrew Slab (ab 10 mm), mit den
+  Schlussformen, Geresch, Gerschajim, Maqaf und dem Schekelzeichen und mit
+  lateinischen Buchstaben. Der Text geht von rechts nach links. Auch diese
+  Buchstaben sind ein Test. Die Schriften haben keine Vokalzeichen (Nikud):
+  Das Programm zeigt, welche Zeichen nicht gestickt werden.
 
 **Besondere Schrift erstellen …** in der Schriftliste erstellt eine solche
 Schrift aus einer Stickschrift. Sie ist eine Schrift von Ihnen; die erste
@@ -579,7 +584,11 @@ Bogen](tutorial-lettering).
 **Kiosk-Einstellungen** im Kiosk hat die Einstellungen für den Inhaber des
 Geschäfts: ein **Banner** (zum Beispiel der Name des Geschäfts), die
 **Höchstzahl Buchstaben** eines Textes, **Zwei Zeilen**, **Monogramme** und ein
-**Passwort**.
+**Passwort**. Besucher sehen die Stickschriften des Programms und seiner
+Schriftpakete. **Schriften** in den Einstellungen wählt andere aus, auch
+Schriften, die Sie erstellt haben. Hat ein Text mehr Buchstaben als die Grenze
+oder als ein Monogramm aufnimmt, zeigt der Kiosk, welche Buchstaben nicht
+gestickt werden.
 
 Mit einem Passwort öffnet sich der Kiosk gesperrt. Ein Besucher kann einen
 Namen machen und auf **Design speichern** klicken: Das Projekt und die

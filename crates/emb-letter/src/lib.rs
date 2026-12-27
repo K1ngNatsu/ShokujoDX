@@ -591,6 +591,62 @@ pub mod bundled {
     /// ([`P21_EMBROIDERY`]).
     pub const EARLIER: [&str; 1] = ["Great Vibes"];
 
+    /// The families of the font packages of the project (`data/font-packages`;
+    /// a test of the app compares them). The kiosk shows them to visitors, and
+    /// not the fonts that the user made (P32, ADR 0347).
+    pub const PACKAGED: [&str; 50] = [
+        "Allura",
+        "Angular Sans",
+        "Block Applique",
+        "Block Foam",
+        "Block Outline",
+        "Block Sans International",
+        "Block Two Color",
+        "Bold Script Two",
+        "Bouncy Brush",
+        "Candy Sans",
+        "Citrus Round",
+        "Compact Heavy",
+        "Diamond Monogram",
+        "Display Heavy",
+        "Fast Sans",
+        "Funky Slab",
+        "Galada",
+        "Giant Round",
+        "Great Vibes",
+        "Heavy Sans",
+        "Hebrew Sans",
+        "Hebrew Slab",
+        "Loop Script",
+        "Narrow Foam",
+        "Norican",
+        "Noto Sans JP",
+        "Pacifico Cyrillic",
+        "Pattaya",
+        "Pen Script",
+        "Petal Script",
+        "Playball",
+        "Poster Hand",
+        "Poster Heavy",
+        "Poster Shadow",
+        "Retro Shadow",
+        "Round Monogram",
+        "Rubik Mono One",
+        "Sign Script",
+        "Slab Applique",
+        "Slab Outline",
+        "Slab Two Color",
+        "Speed Sans",
+        "Suez One",
+        "Swash Serif",
+        "Varsity Outline",
+        "Varsity Shadow",
+        "Varsity Two Color",
+        "Wave Script",
+        "Zen Maru Gothic",
+        "Zilla Slab",
+    ];
+
     /// The quality scores of the fonts of [`EMBROIDERY`], from their files
     /// (`build.rs` makes the table).
     const QUALITY: &[(&str, crate::quality::Quality)] = include!(concat!(env!("OUT_DIR"), "/embroidery_quality.rs"));

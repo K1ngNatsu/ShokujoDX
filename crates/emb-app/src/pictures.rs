@@ -879,6 +879,7 @@ fn scenes() -> Vec<Scene> {
             }
             if let Some(k) = &mut st.kiosk {
                 k.choice.text = "Anna".into();
+                k.choice.initials = "AMK".into();
                 k.choice.monogram = locked.then_some(1);
                 k.settings = !locked;
                 if locked {

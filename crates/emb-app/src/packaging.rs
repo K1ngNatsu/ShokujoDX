@@ -355,8 +355,8 @@ fn the_release_has_the_font_packages() {
     // sans, display, serif, script, earlier, and japanese (P20 Milestone 6,
     // ADR 0146). The fonts of the package of hand fonts came into the
     // program on 2026-12-07 (ADR 0185). P32: outline, foam, monogram (ADR 0342)
-    // and greek-cyrillic (ADR 0343).
-    assert_eq!(packages, 10);
+    // greek-cyrillic and hebrew (ADR 0343).
+    assert_eq!(packages, 11);
 }
 
 /// Each file of letter corrections (ADR 0112) is for a font of the program

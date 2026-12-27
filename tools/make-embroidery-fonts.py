@@ -34,6 +34,9 @@
 #       (the special fonts and their packages, from the fonts of the program)
 #       python tools/make-embroidery-fonts.py scripts
 #       (the fonts with Greek and Cyrillic letters and their package)
+#       python tools/make-embroidery-fonts.py hebrew <google-fonts-folder>
+#       (the fonts with Hebrew letters and their package; the commit is
+#       HEBREW_COMMIT)
 
 import concurrent.futures
 import os
@@ -355,6 +358,50 @@ def make_scripts(exe):
     write_package(name, title, about, [(s[0], s[1], None, s[3], False, name) for s in SCRIPTS])
 
 
+# The fonts with Hebrew letters (P32, ADR 0343): (file name, family,
+# google/fonts folder, TTF file, smallest height). The sources have no
+# Reserved Font Name, but their files name a trademark, and Suez One is a font
+# of the package of serif fonts, so the names are new.
+# A Hebrew letter is lower than a capital, so the smallest height is more
+# than the converter finds for the Latin letters: at less than this, the
+# proof pictures of Pe, Tet and Shin have no clear holes.
+HEBREW_COMMIT = "d50d12f162efc7bde4ce60f64b03949c56c9f317"
+HEBREW = [
+    ("hebrew-sans", "Hebrew Sans", "secularone", "SecularOne-Regular.ttf", 8.0),
+    ("hebrew-slab", "Hebrew Slab", "suezone", "SuezOne-Regular.ttf", 10.0),
+]
+HEBREW_PACK = (
+    "hebrew",
+    "Hebrew fonts",
+    "Fonts with Hebrew letters (with the final forms, geresh, gershayim, maqaf and the shekel sign) and Latin "
+    "letters. They have no vowel points (niqqud). The Hebrew letters are a test: people who read them have not "
+    "checked them yet.",
+)
+
+
+def make_hebrew(exe, gfonts):
+    """Makes the fonts of HEBREW and their package."""
+    name, title, about = HEBREW_PACK
+    folder = os.path.join(WORK, name)
+    os.makedirs(folder, exist_ok=True)
+    for slug, family, source, ttf, smallest in HEBREW:
+        src = os.path.join(gfonts, "ofl", source, ttf)
+        out = os.path.join(folder, slug + ".embfont")
+        subprocess.run([exe, "font", src, out, "--name", family, "--sets", "latin,hebrew", "--extend", "--route"], check=True)
+        with open(out, encoding="utf-8", newline="") as f:
+            text = f.read()
+        text, n = re.subn(r'("notes":\s*")', lambda m: m[1] + (
+            "The Hebrew letters are a test. No vowel points. Source: https://github.com/google/fonts, commit %s, "
+            "ofl/%s/%s. " % (HEBREW_COMMIT, source, ttf)), text)
+        text, k = re.subn(r'("min_height_mm":\s*)[0-9.]+', lambda m: m[1] + str(smallest), text)
+        if (n, k) != (1, 1):
+            sys.exit("%s: no notes or no smallest height" % slug)
+        with open(out, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        shutil.copyfile(os.path.join(gfonts, "ofl", source, "OFL.txt"), os.path.join(folder, slug + "-OFL.txt"))
+    write_package(name, title, about, [(h[0], h[1], None, h[3], False, name) for h in HEBREW])
+
+
 def make_special(exe):
     """Makes the special fonts and their packages from the fonts of the
     program. It needs no other files."""
@@ -469,6 +516,9 @@ def main():
         return
     if args == ["scripts"]:
         make_scripts(exe)
+        return
+    if len(args) == 2 and args[0] == "hebrew":
+        make_hebrew(exe, args[1])
         return
     gfonts = args[0]
     only = set(args[1:])

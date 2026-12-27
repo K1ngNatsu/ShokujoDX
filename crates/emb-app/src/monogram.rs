@@ -44,6 +44,8 @@ pub struct MonogramWindow {
 #[derive(Debug)]
 pub struct Preview {
     pub initials: String,
+    /// The letters that the font does not have.
+    pub missing: Option<String>,
     pub spec: MonogramSpec,
     /// The stitches of all the objects, in their colors.
     pub stitches: Vec<emb_render::Segment>,
@@ -77,6 +79,18 @@ pub(crate) fn add_monogram(
 ) -> Vec<emb_model::ObjectId> {
     emb_letter::special::set_up(d, &mut m.letters, src, None);
     emb_letter::monogram::add_to_design(d, initials, spec, m, center, replace)
+}
+
+/// What a monogram of `text` leaves out, for the window and the kiosk.
+pub(crate) fn left_out_note(text: &str, style: emb_model::MonogramStyle) -> Option<String> {
+    let rest = emb_letter::monogram::left_out(text, style);
+    let most = emb_letter::monogram::most_letters(style);
+    (!rest.is_empty()).then(|| too_many_note(most, &rest))
+}
+
+/// The note that only `most` letters sew, and `rest` does not.
+pub(crate) fn too_many_note(most: usize, rest: &str) -> String {
+    crate::i18n::fill("Up to {} letters. These do not sew: {}", &[&most, &rest])
 }
 
 /// Draws the stitches fitted into `rect`, as thread of its real width.
@@ -800,10 +814,19 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
             Some(Arc::new(Preview {
                 initials: w.initials.clone(),
                 spec: w.spec.clone(),
+                missing: m.letters.missing_warning(),
                 stitches: stitches_of(m, &w.initials, &w.spec, font.source()),
             }))
         });
         w.preview = preview.clone();
+        // No letter goes away with no word (P32).
+        let missing = preview.as_ref().and_then(|p| p.missing.clone());
+        for note in [left_out_note(&w.initials, w.spec.style), missing]
+            .into_iter()
+            .flatten()
+        {
+            ui.colored_label(ui.visuals().warn_fg_color, note);
+        }
         match preview.as_deref() {
             Some(m) => {
                 draw_stitches(ui.painter(), rect, &m.stitches);
@@ -977,6 +1000,27 @@ mod tests {
         // Nothing to edit for an empty selection.
         st.selection.clear();
         assert!(!st.edit_selection());
+    }
+
+    /// "Anna" is a monogram of "Ann", and the window says so (P32).
+    #[test]
+    fn the_letters_that_do_not_sew_are_said() {
+        use emb_model::MonogramStyle;
+        assert_eq!(left_out_note("A n n", MonogramStyle::Classic), None);
+        assert!(left_out_note("Anna", MonogramStyle::Classic).is_some_and(|n| n.contains('3') && n.ends_with('a')));
+        assert!(left_out_note("Anna", MonogramStyle::Single).is_some_and(|n| n.ends_with("nna")));
+        let mut h = crate::test_util::Harness::empty();
+        h.st.monogram_window.open = true;
+        h.st.monogram_window.initials = "Anna".into();
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut names = Vec::new();
+        for _ in 0..3 {
+            let mut out = ctx.run_ui(Default::default(), |ui| window(ui.ctx(), &mut h.st));
+            out.textures_delta.clear();
+            names = crate::test_util::reader_nodes(&out);
+        }
+        assert!(names.iter().any(|(n, _)| n.starts_with("Up to 3 letters")), "{names:?}");
     }
 
     #[test]

@@ -287,6 +287,27 @@ mod tests {
                     "{look:?} {name} {b:?}"
                 );
                 assert!(key.objects.iter().all(|o| emb_model::project::kind_in_range(&o.kind)));
+                // The frames of two keys have a gap, and a square one has no
+                // point at a corner.
+                if look != Picture::Flower {
+                    let cap = k.height_mm;
+                    assert!(key.advance_mm - b.width() > 0.05 * cap, "{look:?} {name}: no gap");
+                    let ObjectKind::Satin { geometry, .. } = &key
+                        .objects
+                        .iter()
+                        .rfind(|o| o.color == Rgb(1, 0, 0) || o.color == Rgb(2, 0, 0))
+                        .unwrap()
+                        .kind
+                    else {
+                        panic!("{look:?} {name}: no border")
+                    };
+                    let (m, r) = (b.center(), 0.5 * b.width() - 0.03 * cap);
+                    let spur = |p: Point| (p.x - m.x).abs() > r && (p.y - m.y).abs() > r;
+                    assert!(
+                        !geometry.rail_a.points().chain(geometry.rail_b.points()).any(spur),
+                        "{look:?} {name}: a point"
+                    );
+                }
             }
         }
         // A key design from objects: the bottom left at the origin, at the design height.

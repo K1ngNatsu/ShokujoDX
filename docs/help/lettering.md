@@ -146,6 +146,11 @@ More font packages have fonts with a special look:
 - **Greek and Cyrillic**: two fonts with these letters. They are a test:
   people who read these scripts have not checked them yet. Look at the test
   sheet before you sew.
+- **Hebrew**: Hebrew Sans (from 8 mm) and Hebrew Slab (from 10 mm), with the
+  final forms, geresh, gershayim, maqaf and the shekel sign, and with Latin
+  letters. The text goes from right to left. The letters are a test too. The
+  fonts have no vowel points (niqqud): the program shows which characters do
+  not sew.
 
 **Make a Special Font…** in the font list makes such a font from an
 embroidery font. It is a font of yours; the first font stays as it is.
@@ -524,6 +529,10 @@ USB. See [Tutorial: a name on an arc](tutorial-lettering).
 **Kiosk settings** in the kiosk has the settings for the owner of the shop:
 a **Banner** (for example the name of the shop), the **Most letters** of a
 text, **Two lines**, **Monograms**, and a **Password**.
+Visitors see the embroidery fonts of the program and of its font packages.
+**Fonts** in the settings selects other ones, also fonts that you made. If a
+text has more letters than the limit, or than a monogram takes, the kiosk
+shows which letters do not sew.
 
 With a password, the kiosk opens locked. A visitor can make a name and click
 **Save the Design**: the project and the machine file go in the folder of the

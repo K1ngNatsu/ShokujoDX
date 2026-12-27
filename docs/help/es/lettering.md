@@ -157,6 +157,11 @@ Otros paquetes de fuentes tienen fuentes con un aspecto especial:
 - **Griego y cirílico**: dos fuentes con estas letras. Son una prueba: las
   personas que leen estas escrituras aún no las han revisado. Mire la hoja de
   prueba antes de bordar.
+- **Hebreo**: Hebrew Sans (desde 8 mm) y Hebrew Slab (desde 10 mm), con las
+  formas finales, geresh, gershayim, maqaf y el signo del séquel, y con letras
+  latinas. El texto va de derecha a izquierda. Estas letras también son una
+  prueba. Las fuentes no tienen puntos vocálicos (niqud): el programa muestra
+  qué caracteres no se bordan.
 
 **Crear una fuente especial…** en la lista de fuentes crea una de estas fuentes
 a partir de una fuente de bordado. Es una fuente suya; la primera fuente queda
@@ -556,6 +561,10 @@ arco](tutorial-lettering).
 **Ajustes del quiosco**, en el quiosco, tiene los ajustes para el dueño de la
 tienda: una **Pancarta** (por ejemplo el nombre de la tienda), el **Máximo de
 letras** de un texto, **Dos líneas**, **Monogramas** y una **Contraseña**.
+Los visitantes ven las fuentes de bordado del programa y de sus paquetes de
+fuentes. **Fuentes**, en los ajustes, elige otras, también fuentes que usted
+creó. Si un texto tiene más letras que el límite, o que las de un monograma, el
+quiosco muestra qué letras no se bordan.
 
 Con una contraseña, el quiosco se abre bloqueado. Un visitante puede hacer un
 nombre y hacer clic en **Guardar el diseño**: el proyecto y el archivo de

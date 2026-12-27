@@ -36,7 +36,8 @@ pub fn row_design(
         }
         let mut n = from.clone();
         n.retarget_edits(value);
-        n.text = value.to_string();
+        // The letters of a monogram font have a form for each place (P32).
+        n.text = crate::monogram::forms(value, f.source()).unwrap_or_else(|| value.to_string());
         n.height_mm = col.full_height(n.height_mm);
         relayout(&mut n, f.source());
         let width = |n: &emb_model::Lettering| {
@@ -366,6 +367,17 @@ mod tests {
             .unwrap()
             .width();
         assert!(w <= 60.5 && l.height_mm < 12.0, "{w} {}", l.height_mm);
+        // The initials of a row get the forms of a monogram font (P32).
+        let mut mono = bundled::embroidery(bundled::DEFAULT_EMBROIDERY).unwrap();
+        mono.special = Some(crate::special::Special::Monogram);
+        let mono = Arc::new(mono);
+        let mut row = tn.rows[0].clone();
+        row.values[0] = "ABC".into();
+        let abc = row_design(&d, &tn, &row, &mut |_| Some(AnyFont::Embroidery(mono.clone()))).unwrap();
+        let ObjectKind::Lettering(l) = &abc.objects()[0].kind else {
+            panic!()
+        };
+        assert_eq!(l.text, "aB\u{E102}");
         // No number: no number object.
         let lee = row_design(&d, &tn, &tn.rows[2], &mut font).unwrap();
         assert_eq!(lee.objects().len(), 1);

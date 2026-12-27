@@ -347,9 +347,9 @@ After the colors in lettering of P27. Most of this work is content.
    *Done when:* a visitor cannot leave the kiosk without the password.
 
 State: all six milestones are done in software and audited (2026-12-27,
-ADRs 0340 to 0347, `docs/design/p32-plan.md`). Open: a font with Hebrew
-letters (it needs a download), the check of Greek, Cyrillic and Hebrew by
-people who read them, and the sew-outs of the special fonts.
+ADRs 0340 to 0347, `docs/design/p32-plan.md`). Open: the check of
+Greek, Cyrillic and Hebrew by people who read them, and the sew-outs of the
+special fonts.
 
 ## P33. Machine files and hoops (L)
 

@@ -4,8 +4,8 @@ Date: 2026-12-27 · Status: Accepted (owner, 2026-12-26: "Work through
 P25-P33"). The phase is in `docs/design/parity-plan.md`.
 
 State: Milestones 1 to 6 are done in software and audited (ADRs 0340 to
-0347; the audit is in the roadmap). Open: a font with Hebrew letters, the check
-of the three scripts by people who read them, and sew-outs.
+0347; the audit is in the roadmap). Open: the check of the three scripts by people
+who read them, and sew-outs.
 
 ## Goal
 
@@ -59,7 +59,8 @@ the kiosk.
 - A package with fonts for Greek and Cyrillic, from the fonts that are here.
 - Hebrew: no open font with Hebrew letters is here. The text goes from right
   to left in embroidery fonts too, the converter takes the letters, and the
-  measure runs on any font. The font waits for the word of the owner.
+  measure runs on any font. The owner permitted the download of two fonts on
+  2026-12-27, and they are in a package.
 - All three are marked as a test until people who read them agree.
 
 ### 4. Monograms

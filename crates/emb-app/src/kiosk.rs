@@ -95,9 +95,28 @@ pub struct KioskChoice {
     /// The text is the initials of a monogram: an index into the templates of
     /// the program.
     pub monogram: Option<usize>,
+    /// The letters of the monogram. They are not the letters of the name, so
+    /// a name loses no letter.
+    pub initials: String,
 }
 
 impl KioskChoice {
+    /// What does not sew of the text or of the initials (the limit of the
+    /// letters, the letters of a monogram): the visitor sees it.
+    fn left_out(&self, config: &crate::kiosk_lock::KioskConfig) -> Option<String> {
+        use crate::monogram::too_many_note;
+        if let Some(t) = self.monogram.filter(|_| config.monograms) {
+            let most = initials_limit(t, config.max_letters);
+            let rest: String = emb_letter::monogram::letters_of(&self.initials).skip(most).collect();
+            return (!rest.is_empty()).then(|| too_many_note(most, &rest));
+        }
+        let second = if config.two_lines { self.second.trim() } else { "" };
+        let limit = config.max_letters as usize;
+        let all = format!("{}{second}", self.text.trim());
+        let rest: String = all.chars().skip(limit).collect();
+        (limit > 0 && !rest.is_empty()).then(|| too_many_note(limit, &rest))
+    }
+
     /// The text with at most `limit` letters (0: no limit), a line break
     /// before the second line.
     fn whole_text(&self, limit: u32, two_lines: bool) -> String {
@@ -144,11 +163,70 @@ fn monogram_templates() -> Vec<emb_model::MonogramTemplate> {
     emb_model::MonogramTemplate::builtin(&FontRef::embroidery(emb_letter::bundled::DEFAULT_EMBROIDERY, ""))
 }
 
+/// How many letters the monogram of the template `t` takes in the kiosk.
+fn initials_limit(t: usize, max_letters: u32) -> usize {
+    let templates = monogram_templates();
+    let style = templates[t.min(templates.len() - 1)].spec.style;
+    let most = emb_letter::monogram::most_letters(style);
+    if max_letters == 0 {
+        most
+    } else {
+        most.min(max_letters as usize)
+    }
+}
+
 impl AppState {
+    /// The embroidery fonts that the owner can show in the kiosk: the family,
+    /// and `true` for a font of the program or of its packages.
+    fn kiosk_families(&self) -> Vec<(String, bool)> {
+        let families = self.fonts.families();
+        (families.into_iter().filter(|(_, k)| *k == FontKind::Embroidery))
+            .map(|(f, _)| {
+                let same = |n: &str| n.eq_ignore_ascii_case(&f);
+                let ours = emb_letter::bundled::EMBROIDERY.iter().any(|(n, _)| same(n))
+                    || emb_letter::bundled::PACKAGED.iter().any(|n| same(n));
+                (f, ours)
+            })
+            .collect()
+    }
+
+    /// The font families that visitors see. If none of the chosen fonts is
+    /// there now, those of the program.
+    pub fn kiosk_fonts(&self) -> Vec<String> {
+        let all = self.kiosk_families();
+        let of = |keep: &dyn Fn(&str, bool) -> bool| -> Vec<String> {
+            (all.iter().filter(|(f, ours)| keep(f, *ours)))
+                .map(|(f, _)| f.clone())
+                .collect()
+        };
+        let chosen = match &self.kiosk_config.fonts {
+            Some(list) => of(&|f, _| list.iter().any(|n| n.eq_ignore_ascii_case(f))),
+            None => Vec::new(),
+        };
+        if chosen.is_empty() { of(&|_, ours| ours) } else { chosen }
+    }
+
+    /// The font `now`, or the first font that visitors see if they do not see
+    /// `now`.
+    fn kiosk_font(&self, now: FontRef) -> FontRef {
+        let fonts = self.kiosk_fonts();
+        let seen =
+            |f: &FontRef| f.kind == FontKind::Embroidery && fonts.iter().any(|n| n.eq_ignore_ascii_case(&f.family));
+        let standard = FontRef::embroidery(emb_letter::bundled::DEFAULT_EMBROIDERY, "");
+        if seen(&now) {
+            now
+        } else if seen(&standard) || fonts.is_empty() {
+            standard
+        } else {
+            let style = self.fonts.styles(&fonts[0], FontKind::Embroidery);
+            FontRef::embroidery(&fonts[0], &style.first().cloned().unwrap_or_default())
+        }
+    }
+
     /// Opens the kiosk with a new design.
     pub fn open_kiosk(&mut self) {
         self.new_builtin_design();
-        let font = self.letter_font.clone();
+        let font = self.kiosk_font(self.letter_font.clone());
         let templates = crate::styles::templates_dir()
             .map(|d| crate::styles::list_templates(&d))
             .unwrap_or_default();
@@ -164,6 +242,7 @@ impl AppState {
                 placement: 0,
                 second: String::new(),
                 monogram: None,
+                initials: String::new(),
             },
             applied: None,
             doc_id: self.doc_id,
@@ -227,7 +306,7 @@ impl AppState {
         let c = k.choice.clone();
         let fabric = fabric_of(c.product);
         let text = c.whole_text(self.kiosk_config.max_letters, self.kiosk_config.two_lines);
-        if self.apply_kiosk_monogram(&c, &text) {
+        if self.apply_kiosk_monogram(&c) {
             return;
         }
         // The lettering, with the stitch settings of the fabric.
@@ -318,10 +397,13 @@ impl AppState {
 
     /// Makes the monogram of the choice in place of the text. `false`: the
     /// choice is no monogram.
-    fn apply_kiosk_monogram(&mut self, c: &KioskChoice, text: &str) -> bool {
+    fn apply_kiosk_monogram(&mut self, c: &KioskChoice) -> bool {
         let Some(t) = c.monogram.filter(|_| self.kiosk_config.monograms) else {
             return false;
         };
+        let most = initials_limit(t, self.kiosk_config.max_letters);
+        let text: String = emb_letter::monogram::letters_of(&c.initials).take(most).collect();
+        let text = text.as_str();
         let mut templates = monogram_templates();
         let mut spec = templates.swap_remove(t.min(templates.len() - 1)).spec;
         spec.font = c.font.clone();
@@ -334,7 +416,6 @@ impl AppState {
         let font = self.fonts.get(&c.font).or_else(|| self.fonts.default_font());
         let center = self.doc.design().hoop.center;
         let made = font.as_ref().and_then(|f| {
-            let text = text.lines().next().unwrap_or_default();
             let m = emb_letter::monogram::build(text, &spec, f.source(), center)?;
             Some((m, f))
         });
@@ -382,7 +463,13 @@ impl AppState {
             return Err(tr("Type a name to start.").into());
         }
         std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
-        let text = self.kiosk.as_ref().map(|k| k.choice.text.clone()).unwrap_or_default();
+        let monograms = self.kiosk_config.monograms;
+        let text = (self.kiosk.as_ref())
+            .map(|k| match k.choice.monogram.filter(|_| monograms) {
+                Some(_) => k.choice.initials.clone(),
+                None => k.choice.text.clone(),
+            })
+            .unwrap_or_default();
         let base = crate::teamnames::file_part(&text);
         // No claim to any file: nothing is written over.
         let claim = crate::output_files::Claim::default();
@@ -465,6 +552,10 @@ fn settings_ui(ui: &mut egui::Ui, st: &mut AppState, k: &mut Kiosk) {
                 ui.checkbox(&mut c.monograms, tr("Monograms"));
             });
             ui.end_row();
+            ui.label(tr("Fonts"))
+                .on_hover_text(tr("The fonts that visitors see. Fonts that you made or added are off at first."));
+            ui.vertical(|ui| fonts_ui(ui, st, &mut c));
+            ui.end_row();
             ui.label(tr("Orders"))
                 .on_hover_text(tr("The folder where a locked kiosk saves the designs of the visitors."));
             ui.horizontal(|ui| {
@@ -520,11 +611,49 @@ fn settings_ui(ui: &mut egui::Ui, st: &mut AppState, k: &mut Kiosk) {
         }
     }
     st.set_kiosk_config(c);
+    k.choice.font = st.kiosk_font(k.choice.font.clone());
     if lock {
         st.lock_kiosk();
         k.locked = st.kiosk_locked();
         k.settings = false;
     }
+}
+
+/// The choice of the fonts that visitors see, folded.
+fn fonts_ui(ui: &mut egui::Ui, st: &AppState, c: &mut crate::kiosk_lock::KioskConfig) {
+    let title = match &c.fonts {
+        None => tr("The fonts of the program and of its packages").to_string(),
+        Some(_) => crate::i18n::fill("{} fonts of your choice", &[&st.kiosk_fonts().len()]),
+    };
+    crate::kit::folded(ui, title).id_salt("kiosk_fonts").show(ui, |ui| {
+        if c.fonts.is_some() && ui.button(tr("Standard Fonts")).clicked() {
+            c.fonts = None;
+        }
+        let shown = st.kiosk_fonts();
+        egui::ScrollArea::vertical()
+            .id_salt("kiosk_font_list")
+            .max_height(120.0)
+            .show(ui, |ui| {
+                for (family, ours) in st.kiosk_families() {
+                    let mut on = shown.contains(&family);
+                    // The last font stays on: the kiosk needs one.
+                    let last = on && shown.len() == 1;
+                    let text = if ours {
+                        family.clone()
+                    } else {
+                        crate::i18n::fill("{} (your font)", &[&family])
+                    };
+                    if ui.add_enabled(!last, egui::Checkbox::new(&mut on, text)).changed() {
+                        let mut list = shown.clone();
+                        list.retain(|f| *f != family);
+                        if on {
+                            list.push(family);
+                        }
+                        c.fonts = Some(list);
+                    }
+                }
+            });
+    });
 }
 
 /// The folder of the orders: that of the settings, else one next to them.
@@ -786,7 +915,7 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
                 }
                 let monogram = config.monograms && c.monogram.is_some();
                 let limit = match (monogram, config.max_letters) {
-                    (true, _) => 3,
+                    (true, n) => initials_limit(c.monogram.unwrap_or(0), n),
                     (_, 0) => usize::MAX,
                     (_, n) => n as usize,
                 };
@@ -794,12 +923,19 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
                     egui::TextEdit::singleline(text)
                         .font(egui::FontId::proportional(26.0))
                         .hint_text(hint)
-                        .char_limit(limit)
+                        // Some letters more go in, and the note below says that
+                        // they do not sew. A field that stops says nothing.
+                        .char_limit(limit.saturating_add(20))
                         .desired_width(left_w - 20.0)
                         .show(ui);
                 };
                 if monogram {
-                    line(&mut c.text, tr("One to three letters"), limit);
+                    let hint = if limit == 1 {
+                        tr("One letter")
+                    } else {
+                        tr("One to three letters")
+                    };
+                    line(&mut c.initials, hint, limit);
                     ui.horizontal_wrapped(|ui| {
                         for (i, t) in monogram_templates().iter().enumerate() {
                             if ui
@@ -816,6 +952,17 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
                         let left = limit.saturating_sub(c.text.trim().chars().count());
                         line(&mut c.second, tr("Second line"), left);
                     }
+                }
+                // No letter goes away with no word.
+                let missing = (st.doc.design().objects().iter()).find_map(|o| match &o.kind {
+                    ObjectKind::Lettering(l) if !l.from_shapes() => Some(l.missing_warning()),
+                    _ => None,
+                });
+                let typed = if monogram { &c.initials } else { &c.text };
+                let none = (missing.is_none() && !typed.trim().is_empty() && k.applied.as_ref() == Some(&*c))
+                    .then(|| tr("This font has none of these letters.").to_string());
+                for note in [c.left_out(&config), missing.flatten(), none].into_iter().flatten() {
+                    ui.colored_label(ui.visuals().warn_fg_color, big(&note, 16.0));
                 }
                 ui.horizontal(|ui| {
                     ui.label(big(tr("Size"), 17.0));
@@ -839,9 +986,9 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
                     })
                 });
                 step(ui, 3, tr("Font"));
-                let families = st.fonts.families();
+                let kind = &FontKind::Embroidery;
                 ui.horizontal_wrapped(|ui| {
-                    for (family, kind) in families.iter().filter(|(_, k)| *k == FontKind::Embroidery) {
+                    for family in &st.kiosk_fonts() {
                         let on = c.font.kind == *kind && c.font.family.eq_ignore_ascii_case(family);
                         if ui.selectable_label(on, big(family, 17.0)).clicked() {
                             let styles = st.fonts.styles(family, *kind);
@@ -1128,9 +1275,28 @@ mod tests {
             "a project and a machine file each"
         );
         assert_eq!(emb_model::project::load(&a).unwrap().objects().len(), 1);
-        // A monogram and back: no object stays.
+        // What does not sew is said.
+        let left = |st: &AppState| st.kiosk.as_ref().unwrap().choice.left_out(&st.kiosk_config);
+        assert!(left(&h.st).unwrap().ends_with("e Miller"), "{:?}", left(&h.st));
+        // A monogram and back: no object stays. Its letters are its own.
         h.st.kiosk.as_mut().unwrap().choice.monogram = Some(0);
         h.st.apply_kiosk();
+        assert!(h.st.doc.design().objects().is_empty(), "no initials yet");
+        h.st.kiosk.as_mut().unwrap().choice.initials = "A nn X".into();
+        h.st.apply_kiosk();
+        assert!(left(&h.st).unwrap().ends_with("X"));
+        h.st.kiosk.as_mut().unwrap().choice.initials = "Ann".into();
+        h.st.apply_kiosk();
+        assert_eq!(left(&h.st), None);
+        // The style with one letter takes one.
+        let single = monogram_templates()
+            .iter()
+            .position(|t| t.spec.style == emb_model::MonogramStyle::Single)
+            .unwrap();
+        assert_eq!(
+            (initials_limit(single, 6), initials_limit(0, 6), initials_limit(0, 2)),
+            (1, 3, 2)
+        );
         let d = h.st.doc.design();
         assert_eq!((d.monograms.len(), text(&h.st).as_str()), (1, "Ann"));
         assert_eq!(d.objects().len(), 2, "the initials and the border");
@@ -1147,6 +1313,63 @@ mod tests {
         let d = h.st.doc.design();
         assert_eq!((d.monograms.len(), d.objects().len()), (0, 1));
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// Visitors see the fonts of the program and of its packages, not a font
+    /// that the owner made, until the owner turns it on (P32, ADR 0347).
+    #[test]
+    fn the_owner_chooses_the_fonts() {
+        let mut h = Harness::empty();
+        let mut add = |family: &str| {
+            h.st.fonts.entries.push(crate::lettering::FontEntry {
+                font: FontRef::embroidery(family, ""),
+                source: crate::lettering::FontSource::EmbFile("x.embfont".into()),
+                tuned: false,
+                fill: false,
+                score: None,
+            });
+        };
+        add("My System Font");
+        add("Hebrew Sans");
+        h.st.letter_font = FontRef::embroidery("My System Font", "");
+        h.st.open_kiosk();
+        let fonts = h.st.kiosk_fonts();
+        assert!(fonts.len() > 100 && fonts.iter().any(|f| f == "Hebrew Sans"));
+        assert!(!fonts.iter().any(|f| f == "My System Font"));
+        assert_eq!(h.st.kiosk.as_ref().unwrap().choice.font.family, "Block Sans");
+        // The choice of the owner; a font that is not there does not count.
+        let config = |fonts: &[&str]| crate::kiosk_lock::KioskConfig {
+            fonts: Some(fonts.iter().map(|f| f.to_string()).collect()),
+            ..Default::default()
+        };
+        h.st.set_kiosk_config(config(&["My System Font", "Gone"]));
+        assert_eq!(h.st.kiosk_fonts(), ["My System Font"]);
+        h.st.set_kiosk_config(config(&["Gone"]));
+        assert_eq!(h.st.kiosk_fonts(), fonts);
+        // A file with no choice has the standard fonts.
+        let old: crate::kiosk_lock::KioskConfig = serde_json::from_str("{\"banner\":\"Rose\"}").unwrap();
+        assert_eq!(old.fonts, None);
+    }
+
+    /// The places of a product are in the language of the program.
+    #[test]
+    fn the_places_have_the_language_of_the_program() {
+        let mut h = Harness::empty();
+        h.st.open_kiosk();
+        crate::i18n::set_language("de");
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut names = Vec::new();
+        for _ in 0..2 {
+            let mut out = ctx.run_ui(Default::default(), |ui| {
+                egui::CentralPanel::default().show(ui, |ui| screen(ui, &mut h.st));
+            });
+            out.textures_delta.clear();
+            names = crate::test_util::reader_nodes(&out);
+        }
+        crate::i18n::set_active(None);
+        let has = |t: &str| names.iter().any(|(n, _)| n.starts_with(t));
+        assert!(has("Auf dem Rand") && !has("On the border"), "{names:?}");
     }
 
     #[test]

@@ -56,7 +56,7 @@ impl MonogramObjects {
 /// The text of the lettering for the initials `text` in the font `src`: a
 /// monogram font (P32, ADR 0342) has the letters for the left, the middle and
 /// the right place at characters of their own.
-fn forms(text: &str, src: &(impl LetterSource + ?Sized)) -> Option<String> {
+pub(crate) fn forms(text: &str, src: &(impl LetterSource + ?Sized)) -> Option<String> {
     if src.special() != Some(Special::Monogram) {
         return None;
     }
@@ -75,10 +75,23 @@ fn forms(text: &str, src: &(impl LetterSource + ?Sized)) -> Option<String> {
 /// The initials that a monogram uses: up to three characters that are not
 /// spaces (one for the single style).
 pub fn initials(text: &str, style: MonogramStyle) -> String {
-    let max = if style == MonogramStyle::Single { 1 } else { 3 };
+    letters_of(text).take(most_letters(style)).collect()
+}
+
+/// The letters of a text for a monogram: a letter with its mark is one.
+pub fn letters_of(text: &str) -> impl Iterator<Item = char> + '_ {
     use unicode_normalization::UnicodeNormalization;
-    // A letter with its mark is one initial.
-    text.nfc().filter(|c| !c.is_whitespace()).take(max).collect()
+    text.nfc().filter(|c| !c.is_whitespace())
+}
+
+/// How many letters a monogram in `style` has.
+pub fn most_letters(style: MonogramStyle) -> usize {
+    if style == MonogramStyle::Single { 1 } else { 3 }
+}
+
+/// The letters of `text` that a monogram in `style` does not have.
+pub fn left_out(text: &str, style: MonogramStyle) -> String {
+    letters_of(text).skip(most_letters(style)).collect()
 }
 
 /// Size of the side initials of the classic style, as a part of the middle one.

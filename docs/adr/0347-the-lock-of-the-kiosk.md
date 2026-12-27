@@ -22,6 +22,13 @@ the program, with all its files.
   does not run. The request to close the window is refused and asks for the
   password. The inbox for files of a second start is not read, and a second
   start shows the locked kiosk too.
+- **The fonts.** Visitors see the embroidery fonts of the program and of its
+  packages (`bundled::PACKAGED`), not the fonts that the user made or added:
+  such a font can have a license that does not permit it. The owner selects
+  other fonts in the settings (`KioskConfig::fonts`).
+- **No letter goes away with no word.** A monogram has letters of its own, not
+  those of the name. The kiosk shows the letters over the limit and the
+  characters that the font does not have.
 - **The visitor gets no window for files.** **Save the Design** writes the
   project and the machine file in the folder of the orders, with a free name.
 - The program starts in the locked kiosk until somebody exits it with the

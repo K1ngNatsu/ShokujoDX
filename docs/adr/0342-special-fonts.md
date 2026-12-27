@@ -23,8 +23,9 @@ a changed font with another name.
   font.
 - A font for monograms has three forms of each letter. The Monogram window
   selects the form by the place of the letter.
-- 17 fonts are in four packages, not in the program: Outline (9), Foam and
-  appliqué (4), Monogram (2), Greek and Cyrillic (2, ADR 0343). The script
+- 15 special fonts are in three packages, not in the program: Outline (9),
+  Foam and appliqué (4), Monogram (2). The packages of ADR 0343 have the
+  fonts with other scripts. The script
   `tools/make-embroidery-fonts.py special` makes them. The notes of each font
   name its source and its license.
 - The proof pictures of each font were looked at. Four fonts are not in the
