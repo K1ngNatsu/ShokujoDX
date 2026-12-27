@@ -96,7 +96,7 @@ jaspeada. **Ninguno** le devuelve un solo color. **Ver > Tela** también
 tiene el **Fondo**, con el comando **Tela**.
 
 **Imágenes de telas** (junto al fondo) pone una foto de su tela detrás del
-diseño: **Añadir una imagen…**, defina el ancho real de la tela de la foto y
+diseño: **Añadir imagen…**, defina el ancho real de la tela de la foto y
 elíjala en **Tela detrás del diseño**. Está en el archivo del proyecto, y
 cada combinación de colores puede tener la suya. Un color de fondo nuevo la
 reemplaza.

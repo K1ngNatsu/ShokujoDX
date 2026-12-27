@@ -172,3 +172,83 @@ fn the_frame_stays_in_the_field_of_each_hooping() {
     }
     assert!(seen > 50, "{seen}");
 }
+
+/// A fabric of 10 mm squares, blue and yellow.
+fn squares(d: &mut Design) -> u32 {
+    let rgba = (0..40 * 40u32)
+        .flat_map(|i| match (i % 40 < 20) == (i / 40 < 20) {
+            true => [20, 60, 220, 255],
+            false => [250, 220, 20, 255],
+        })
+        .collect();
+    let picture = emb_render::raster::Picture {
+        width: 40,
+        height: 40,
+        rgba,
+    };
+    d.add_fabric_picture(emb_model::FabricPicture {
+        id: 0,
+        name: "squares".into(),
+        data: std::sync::Arc::new(picture.png()),
+        pixels: (40, 40),
+        width_mm: 20.0,
+        color: Rgb(135, 140, 120),
+    })
+}
+
+/// The approval sheet and the picture show the picture of the fabric of a
+/// piece, with both of its colors (Milestone 2).
+#[test]
+fn the_sheets_show_the_fabric_of_a_piece() {
+    let mut d = Design::new("fabric");
+    applique(
+        &mut d,
+        BBox::new(Point::new(-30.0, -30.0), Point::new(30.0, 30.0)),
+        false,
+    );
+    let id = squares(&mut d);
+    let object = d.objects()[0].id;
+    let Some(ObjectKind::Applique { pieces, .. }) = d.object_mut(object).map(|o| &mut o.kind) else {
+        panic!("an appliqué")
+    };
+    pieces[0].picture = Some(emb_model::FabricFit::new(id));
+    let dir = std::env::temp_dir().join(format!("p29-sheets-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("fabric.embproj");
+    std::fs::write(&file, emb_model::project::to_string(&d)).unwrap();
+    let options = emb_cli::OutputOptions {
+        formats: Vec::new(),
+        worksheet: false,
+        approval: true,
+        colorways: false,
+        films: false,
+        picture: true,
+        svg: false,
+        paper: emb_render::page::Paper::A4,
+        fabric: None,
+        barcode: emb_render::barcode::BarcodeKind::None,
+        stone_template: false,
+        stone_clearance_mm: emb_model::bling::DEFAULT_CLEARANCE_MM,
+        pattern: false,
+        flat_picture: false,
+        picture_dpi: emb_cli::DEFAULT_DPI,
+        clear_picture: false,
+        sewout_gif: false,
+        replace: false,
+    };
+    let (_, data) = emb_cli::output(&file, &dir.join("out"), None, &options).unwrap();
+    let (picture, _) = data.picture.expect("the picture of the approval sheet");
+    let (mut blue, mut yellow) = (0, 0);
+    for p in picture.rgba.as_chunks::<4>().0.iter().filter(|p| p[3] == 255) {
+        let [r, g, b] = [p[0], p[1], p[2]].map(i32::from);
+        blue += usize::from(b > r + 80);
+        yellow += usize::from(r > b + 80 && g > b + 60);
+    }
+    let all = picture.rgba.len() / 4;
+    // Each color has about half of the fabric.
+    assert!(blue > all / 4 && yellow > all / 4, "{blue} and {yellow} of {all}");
+    match std::env::var("P29_OUT") {
+        Ok(out) => std::fs::rename(&dir, out).unwrap(),
+        Err(_) => std::fs::remove_dir_all(&dir).unwrap(),
+    }
+}

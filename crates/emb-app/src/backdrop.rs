@@ -422,7 +422,7 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
             let r = ui.add(
                 crate::workspace::slider(&mut opacity, 10.0..=100.0)
                     .clamping(egui::SliderClamping::Edits)
-                    .text("Strength")
+                    .text(tr("Strength"))
                     .suffix(" %"),
             );
             if r.changed() {

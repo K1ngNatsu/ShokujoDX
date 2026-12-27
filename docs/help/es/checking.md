@@ -250,7 +250,7 @@ de un polo, los paneles delanteros o la visera de una gorra, los puños
 de una sudadera) reciben un segundo color; desmarque una parte en
 **Partes del ribete** para darle el color del producto.
 
-**Tamaño del producto** define lo grande que es el producto, para ver un
+**Tamaño** define lo grande que es el producto, para ver un
 logotipo de 80 mm como queda en una camiseta pequeña o grande. Las letras
 son ejemplos: mida la prenda extendida y defina su **Ancho** y su
 **Longitud**. **Medir desde el producto** muestra a qué distancia está el

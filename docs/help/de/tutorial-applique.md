@@ -95,7 +95,7 @@ der 3D-Ansicht fest (Köper, wenn Sie sie nicht festlegen).
 ## Ihren Stoff zeigen
 
 Machen Sie ein Foto des Stoffs gerade von oben. Klicken Sie auf
-**Digitalisieren > Applikation > Stoffbilder**, dann auf **Ein Bild
+**Digitalisieren > Applikation > Stoffbilder**, dann auf **Bild
 hinzufügen…**, und legen Sie die wirkliche Breite des Stoffs auf dem Foto
 fest. **Auf die Auswahl** legt ihn auf die ausgewählte Applikation;
 **Stoffbild** in den Objekteigenschaften tut das auch, und jedes Teil kann

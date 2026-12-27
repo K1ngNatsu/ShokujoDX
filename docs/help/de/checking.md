@@ -261,7 +261,7 @@ Vorderteile oder der Schirm einer Kappe, die Bündchen eines
 Sweatshirts) eine zweite Farbe; entfernen Sie ein Teil in
 **Besatzteile**, damit es die Produktfarbe hat.
 
-**Größe des Produkts** legt fest, wie groß das Produkt ist, damit Sie ein
+**Größe** legt fest, wie groß das Produkt ist, damit Sie ein
 Logo von 80 mm so sehen, wie es auf einem kleinen oder großen Hemd ist. Die
 Buchstaben sind Beispiele: Messen Sie das flach gelegte Kleidungsstück, und
 legen Sie seine **Breite** und **Länge** fest. **Vom Produkt messen** zeigt,

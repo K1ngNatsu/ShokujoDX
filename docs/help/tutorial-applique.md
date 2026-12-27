@@ -93,7 +93,7 @@ you do not set it).
 ## Show your fabric
 
 Take a photo of the fabric from straight above. Click **Digitize >
-Appliqué > Fabric Pictures**, then **Add a Picture…**, and set the real
+Appliqué > Fabric Pictures**, then **Add Picture…**, and set the real
 width of the fabric in the photo. **On the Selection** puts it on the
 selected appliqué; **Fabric picture** in Object Properties does too, and
 each piece can have its own under **Layers**. The canvas, the 3D look and

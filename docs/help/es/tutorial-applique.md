@@ -92,7 +92,7 @@ aspecto 3D (sarga si no la define).
 ## Mostrar su tela
 
 Haga una foto de la tela justo desde arriba. Haga clic en **Digitalizar >
-Aplique > Imágenes de telas**, después en **Añadir una imagen…**, y defina
+Aplique > Imágenes de telas**, después en **Añadir imagen…**, y defina
 el ancho real de la tela de la foto. **En la selección** la pone en el
 aplique seleccionado; **Imagen de tela** en Propiedades del objeto también,
 y cada pieza puede tener la suya en **Capas**. La muestran el lienzo, el
