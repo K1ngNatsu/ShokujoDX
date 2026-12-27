@@ -236,7 +236,7 @@ fn cases() -> Vec<Case> {
         FunctionKind::EmptyStitches { count: 3 }
     ));
     case!("empty jumps", 1, |d| function(d, FunctionKind::EmptyJumps { count: 3 }));
-    case!("an object inside", 1, |d| function(
+    case!("an object inside", 2, |d| function(
         d,
         FunctionKind::Object { id: ObjectId(COLUMNS) }
     ));

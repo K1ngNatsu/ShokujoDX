@@ -231,9 +231,10 @@ queda en la puntada más cercana a ese lugar. Cuando corta un objeto en
 partes, cada parte conserva sus funciones. Cuando une objetos, los cambios
 de color que tienen dentro se quitan, y el programa se lo dice.
 
-Un diseño con una parada, un cambio de color o **Aguja fuera** en una puntada
-no se abre en una versión del programa que no los conoce, porque bordaría sin
-la parada, con el color equivocado o sobre el camino del bastidor.
+Un diseño con una parada, un cambio de color, **Aguja fuera** u otro objeto en
+una puntada no se abre en una versión del programa que no los conoce, porque
+bordaría sin la parada, con el color equivocado, sobre el camino del bastidor
+o en otro orden.
 
 **Un objeto dentro de otro.** Con el mismo hilo, hasta 12 mm hay puntadas de
 desplazamiento hacia el objeto y de vuelta, así que no hay cortes de más. Si
@@ -241,5 +242,4 @@ el camino es más largo, la máquina corta a la ida y a la vuelta; **Cortar
 después: Puntadas de desplazamiento** borda también ese camino. El objeto
 queda justo después del otro en la Secuencia, que muestra dentro de qué
 objeto se borda. **Por separado**, en Propiedades del objeto, lo saca otra
-vez. Una versión del programa que no conoce esto borda el objeto después del
-otro.
+vez.

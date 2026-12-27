@@ -131,16 +131,17 @@ impl StitchFunction {
 
     /// `true` if a program that does not know the function would sew
     /// something wrong without it: no stop for the operator, a part in
-    /// another color (ADR 0281). A design with one has file version 2.
+    /// another color, an object on top of another one (ADR 0281). A design with one has file version 2.
     pub fn is_needed(&self) -> bool {
         match self.kind {
-            FunctionKind::Stop { .. } | FunctionKind::Color { .. } | FunctionKind::NeedleOut => true,
+            FunctionKind::Stop { .. }
+            | FunctionKind::Color { .. }
+            | FunctionKind::NeedleOut
+            | FunctionKind::Object { .. } => true,
             FunctionKind::Trim
             | FunctionKind::EmptyStitches { .. }
             | FunctionKind::EmptyJumps { .. }
-            | FunctionKind::NeedleIn
-            // (The object then sews at its place in the sew order.)
-            | FunctionKind::Object { .. } => false,
+            | FunctionKind::NeedleIn => false,
         }
     }
 }
@@ -807,7 +808,7 @@ mod tests {
         let order = |d: &Design| d.objects().iter().map(|o| o.id).collect::<Vec<_>>();
         assert_eq!(order(doc.design()), [a, c, b], "right after its host");
         assert_eq!(doc.design().sewn_color_blocks()[0].1, [a, b]);
-        assert_eq!(crate::project::version_of(doc.design()), 1);
+        assert_eq!(crate::project::version_of(doc.design()), 2);
         let back = crate::project::from_str(&crate::project::to_string(doc.design())).unwrap();
         assert_eq!(host_of(&back, c), Some(a));
         // A copy of both has its own object inside; a copy of the host has

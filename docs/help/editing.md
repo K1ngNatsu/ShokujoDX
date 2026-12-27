@@ -207,14 +207,14 @@ stitch that is nearest to that place. When you cut an object in parts, each
 part keeps its own functions. When you join objects, the color changes in
 them go, and the program tells you.
 
-A design with a stop, a color change or **Needle Out** at a stitch does not
-open in a version of the program that does not know them, as it would sew
-without the stop, in the wrong color, or on the path of the frame.
+A design with a stop, a color change, **Needle Out** or another object at a
+stitch does not open in a version of the program that does not know them, as
+it would sew without the stop, in the wrong color, on the path of the frame,
+or in another order.
 
 **An object inside another object.** With the same thread, travel stitches
 go to the object and back up to 12 mm, so there is no extra trim. When the
 way is longer, the machine trims there and back; **Trim after: Travel
 stitches** sews such a way too. The object comes right after the other one in
 the Sequence, which shows inside which object it sews. **On Its Own** in
-Object Properties takes it out again. A version of the program that does not
-know this sews the object after the other one.
+Object Properties takes it out again.

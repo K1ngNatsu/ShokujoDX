@@ -238,10 +238,10 @@ ist. Wenn Sie ein Objekt in Teile schneiden, behält jeder Teil seine
 Funktionen. Wenn Sie Objekte verbinden, fallen die Farbwechsel in ihnen
 weg, und das Programm sagt es Ihnen.
 
-Ein Design mit einem Stopp, einem Farbwechsel oder **Nadel aus** an einem
-Stich lässt sich in einer Programmversion, die diese nicht kennt, nicht
-öffnen: Sie würde ohne den Stopp, in der falschen Farbe oder auf dem Weg des
-Rahmens sticken.
+Ein Design mit einem Stopp, einem Farbwechsel, **Nadel aus** oder einem
+anderen Objekt an einem Stich lässt sich in einer Programmversion, die diese
+nicht kennt, nicht öffnen: Sie würde ohne den Stopp, in der falschen Farbe,
+auf dem Weg des Rahmens oder in einer anderen Reihenfolge sticken.
 
 **Ein Objekt in einem anderen Objekt.** Bei gleichem Garn gehen bis 12 mm
 Verbindungsstiche zum Objekt und zurück, es gibt also keinen zusätzlichen
@@ -249,5 +249,4 @@ Fadenschnitt. Ist der Weg länger, schneidet die Maschine hin und zurück;
 **Schneiden danach: Verbindungsstiche** stickt auch einen solchen Weg. Das
 Objekt kommt in der Reihenfolge direkt nach dem anderen; dort steht, in
 welchem Objekt es stickt. **Für sich allein** in den Objekteigenschaften
-nimmt es wieder heraus. Eine Programmversion, die das nicht kennt, stickt das
-Objekt nach dem anderen.
+nimmt es wieder heraus.

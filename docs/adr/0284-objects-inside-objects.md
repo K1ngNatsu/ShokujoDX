@@ -41,10 +41,10 @@ that are drawn already.
    replaces the host with parts, the object goes to the part that is nearest
    (`share_functions`). Shortest Order and Cap Order move a host with
    all that sews in it.
-7. **File version 1 stays.** A program that does not know the function leaves
-   it out and sews the object right after its host: the same stitches in
-   another order. That is why Sew Objects Here puts it there: it is on top of
-   the host, as most of the time.
+7. **File version 2** (it was version 1 at first). A program that does not know
+   the function leaves it out and sews the object after its host. The stitches
+   are the same, but in another order, so what lies on top can change with no
+   word to the user.
 8. **Join While Drawing** is a switch of the editing settings
    (`EditSettings::join_drawn`, off at first): each new object of the draw
    tools gets Closest Join with the object before it, if both have the same

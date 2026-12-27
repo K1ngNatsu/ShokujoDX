@@ -52,7 +52,8 @@ the program of that tag (`tests/file_version.rs` writes the files).
 | Stitch length of an underlay layer (`UnderlayLayer`) | sews the standard length | 2 |
 | Rows: offsets, random points, ends, the pull at the other end and in percent; the underlay by section; overlap, travel margin and other angle of the parts (`FillParams`) | sews the standard rows and parts | 2 |
 | Stop, color change, needle out at a stitch (P26) | leaves them out | 2 |
-| Trim, empty stitches, empty jumps at a stitch, an object inside another one (P26) | leaves them out; the inner object sews after its host | 1, as decided above |
+| An object inside another one (P26) | sews it after its host, so another thread can be on top | 2 |
+| Trim, empty stitches, empty jumps at a stitch (P26) | leaves them out | 1, as decided above |
 | Letters of P27 | ADR 0298 | 2, but not the order of the lines |
 | Status and words of the design, the details of an order, a colorway that is not on the sheets, the part of a thread (P28) | leaves them out; the stitches are the same | 1 |
 | A position of a hoop with a half turn, the limits of the recognition, the cut between hoopings (P33) | nothing of them is in the file of a design | 1 |
