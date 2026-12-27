@@ -95,6 +95,23 @@ pub fn collections() -> Vec<(KeyboardCollection, Option<PathBuf>)> {
     all
 }
 
+/// The object as objects of one thread each: lettering in more threads is one
+/// lettering for each of them, or the parts that sew where a thread must sew
+/// two times (ADR 0297).
+fn colored_kinds(o: &emb_model::DesignObject) -> Vec<(emb_model::ThreadId, ObjectKind)> {
+    match &o.kind {
+        ObjectKind::Lettering(l) if l.named_threads().any(|t| t != o.thread) => {
+            let pieces = l.color_pieces(o.thread).map(|v| {
+                v.into_iter()
+                    .map(|(t, l)| (t, ObjectKind::Lettering(Box::new(l))))
+                    .collect()
+            });
+            pieces.unwrap_or_else(|| emb_stitch::object::sewn_parts(o))
+        }
+        k => vec![(o.thread, k.clone())],
+    }
+}
+
 impl AppState {
     /// Adds the typed text of the window in the middle of the hoop, as one
     /// group (one undo step).
@@ -146,7 +163,8 @@ impl AppState {
             .sel()
             .iter()
             .filter_map(|id| d.object(*id))
-            .map(|o| (d.thread(o.thread).map_or(Rgb(0, 0, 0), |t| t.color), o.kind.clone()))
+            .flat_map(colored_kinds)
+            .map(|(t, kind)| (d.thread(t).map_or(Rgb(0, 0, 0), |t| t.color), kind))
             .collect();
         if objs.is_empty() {
             return Err(tr("Select the objects of the key design first.").into());
@@ -342,6 +360,30 @@ mod tests {
         assert!(z.objects.len() >= 2 && z.advance_mm > 10.0);
         let colors: std::collections::BTreeSet<_> = z.objects.iter().map(|o| o.color.to_hex()).collect();
         assert_eq!(colors.len(), 2, "the key keeps both colors");
+        // Lettering with a red second letter: a key with both colors (P27).
+        let f = emb_letter::bundled::embroidery("Block Sans").unwrap();
+        let mut l = emb_model::Lettering::new("HI", emb_letter::LetterSource::font_ref(&f), 15.0, Point::ZERO);
+        let id = st.doc.edit("letters", |d| {
+            let own = d.add_thread("Own", Rgb(1, 2, 3));
+            l.edit_mut(1).thread = Some(d.add_thread("Red", Rgb(200, 20, 40)));
+            emb_letter::relayout(&mut l, &f);
+            d.add_object(own, ObjectKind::Lettering(Box::new(l)))
+        });
+        st.selection.set(id);
+        st.map_selection_to_key(&path, 'Y').unwrap();
+        let k = KeyboardCollection::from_json(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let of = |k: &KeyboardCollection| -> Vec<Rgb> { k.key('Y').unwrap().objects.iter().map(|o| o.color).collect() };
+        assert_eq!(of(&k), [Rgb(1, 2, 3), Rgb(200, 20, 40)]);
+        st.keyboard_window.text = "Y".into();
+        st.doc.edit("clear", |d| drop(d.remove_object(id)));
+        let before = st.doc.design().objects().len();
+        st.type_keyboard(&k);
+        let d = st.doc.design();
+        let typed: Vec<Rgb> = (d.objects()[before..].iter())
+            .flat_map(|o| o.sew_threads())
+            .map(|t| d.thread(t).unwrap().color)
+            .collect();
+        assert_eq!(typed, of(&k));
         std::fs::remove_dir_all(dir).ok();
     }
 

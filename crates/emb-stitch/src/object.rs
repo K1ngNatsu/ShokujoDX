@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use emb_geom::{Point, Polyline, text};
+use emb_model::letter_colors::{letter_box, nearest_in};
 use emb_model::{
     DesignObject, FillParams, FillPattern, LineBorder, ObjectId, ObjectKind, RunPass, RunStyle, SatinGeometry,
     Underlay, UnderlayLayer,
@@ -201,7 +202,17 @@ pub fn too_large(obj: &DesignObject) -> bool {
         // columns are the settings of the lettering).
         ObjectKind::Lettering(l) => serde_json::to_value(l).map(|mut v| {
             if let Some(m) = v.as_object_mut() {
-                for key in ["height_mm", "letter_spacing_mm", "trim_over_mm", "underline", "shapes"] {
+                const IN_THE_OUTLINE: [&str; 8] = [
+                    "height_mm",
+                    "letter_spacing_mm",
+                    "trim_over_mm",
+                    "underline",
+                    "shapes",
+                    "fit",
+                    "lines",
+                    "spacing_table",
+                ];
+                for key in IN_THE_OUTLINE {
                     m.remove(key);
                 }
                 for edit in m.get_mut("edits").and_then(|e| e.as_array_mut()).into_iter().flatten() {
@@ -287,7 +298,12 @@ pub fn stitch_object(obj: &DesignObject, entry: Point) -> Result<ObjectStitches,
     if too_large(obj) {
         return Err(StitchError::TooLarge);
     }
-    let mut s = stitch_kind(&obj.kind, entry, obj.end)?;
+    let mut s = match &obj.kind {
+        ObjectKind::Lettering(l) if l.named_threads().any(|t| t != obj.thread) => {
+            colored_letters(l, obj.thread, entry, obj.end)?
+        }
+        kind => stitch_kind(kind, entry, obj.end)?,
+    };
     let hand = match &obj.kind {
         ObjectKind::Running { params, .. } => params.hand_mm,
         ObjectKind::Satin { params, .. } => params.hand_mm,
@@ -595,18 +611,6 @@ fn border_runs(lines: &[Polyline], border: &LineBorder, entry: Point, exit: Opti
 }
 
 /// The box of the parts of a letter.
-fn letter_box(l: &emb_model::Letter) -> Option<emb_geom::BBox> {
-    l.parts
-        .iter()
-        .filter_map(|p| p.control_bbox())
-        .reduce(emb_geom::BBox::union)
-}
-
-/// The point of `b` nearest `p`.
-fn nearest_in(b: &emb_geom::BBox, p: Point) -> Point {
-    Point::new(p.x.clamp(b.min.x, b.max.x), p.y.clamp(b.min.y, b.max.y))
-}
-
 /// A fixed letter that sews the other way must save at least this much of
 /// the way from the needle to it and from it to the next letter, in mm, so
 /// that a letter keeps the direction of its route where both ways are
@@ -729,51 +733,15 @@ fn flipped_letters(
     out
 }
 
-/// The letters (indexes into `letters`) in the sew order of the object.
-fn letter_sequence(l: &emb_model::Lettering, entry: Point) -> Vec<usize> {
-    use emb_model::LetterOrder;
-    let n = l.letters.len();
-    match l.order {
-        LetterOrder::Text => (0..n).collect(),
-        LetterOrder::CenterOut => {
-            let m = n / 2;
-            (m..n).chain((0..m).rev()).collect()
-        }
-        LetterOrder::Closest => {
-            // The nearest letter next, from each possible first letter; the
-            // shortest route wins (from the needle, through the letters).
-            let boxes: Vec<Option<emb_geom::BBox>> = l.letters.iter().map(letter_box).collect();
-            let dist = |i: usize, p: Point| boxes[i].map_or(f64::MAX, |b| nearest_in(&b, p).distance(p));
-            let route = |first: usize| -> (f64, Vec<usize>) {
-                let mut left: Vec<usize> = (0..n).filter(|&i| i != first).collect();
-                let mut out = vec![first];
-                let mut cost = dist(first, entry);
-                let mut at = boxes[first].map_or(entry, |b| b.center());
-                while !left.is_empty() {
-                    let k = (0..left.len())
-                        .min_by(|&a, &b| dist(left[a], at).total_cmp(&dist(left[b], at)))
-                        .unwrap_or(0);
-                    let i = left.remove(k);
-                    cost += dist(i, at);
-                    if let Some(b) = boxes[i] {
-                        at = b.center();
-                    }
-                    out.push(i);
-                }
-                (cost, out)
-            };
-            (0..n)
-                .map(route)
-                .min_by(|a, b| a.0.total_cmp(&b.0))
-                .map(|(_, r)| r)
-                .unwrap_or_default()
-        }
-    }
-}
-
 /// The area of a lettering part as rings (even-odd): where its stitches
 /// cover the fabric.
+///
+/// A part with an open stitch type (zigzag, E stitch, motifs) hides
+/// nothing: it has no area here (P27 Milestone 6, ADR 0295).
 fn part_area(k: &ObjectKind) -> Vec<Vec<Point>> {
+    if is_open(k) {
+        return Vec::new();
+    }
     let rings = |p: &emb_geom::Path| -> Vec<Polyline> { p.flatten(0.1) };
     match k {
         ObjectKind::Satin { geometry, .. } => {
@@ -791,6 +759,16 @@ fn part_area(k: &ObjectKind) -> Vec<Vec<Point>> {
             .map(|pl| pl.points)
             .collect(),
         _ => Vec::new(),
+    }
+}
+
+/// The stitch type of a part is open: the fabric, and each travel stitch
+/// on it, shows between its stitches.
+fn is_open(k: &ObjectKind) -> bool {
+    match k {
+        ObjectKind::Satin { params, .. } => params.pattern.is_open(),
+        ObjectKind::Fill { params, .. } => params.pattern.is_open(),
+        _ => false,
     }
 }
 
@@ -1144,6 +1122,9 @@ struct LetterSewer<'a> {
     /// another of them lies (ADR 0163), and a puff column no end stitches
     /// where one sewn before it lies (ADR 0165).
     parts: Vec<(&'a ObjectKind, Vec<Vec<Point>>, bool)>,
+    /// The parts in the order and the direction in which they sew, if
+    /// [`sewn_parts`] asks for them.
+    sewn: Option<Vec<ObjectKind>>,
 }
 
 impl<'a> LetterSewer<'a> {
@@ -1176,6 +1157,15 @@ impl LetterSewer<'_> {
         fixed: Option<FixedJoin>,
         stroke: bool,
     ) {
+        if let Some(sewn) = &mut self.sewn {
+            let mut kind = part.clone();
+            // A letter with no order of its own can sew a column from its
+            // other end.
+            if fixed.is_none() && part_ends(part).is_some_and(|(a, b)| from.distance(b) < from.distance(a)) {
+                emb_model::editing::reverse_kind(&mut kind);
+            }
+            sewn.push(kind);
+        }
         let others: Vec<Vec<Vec<Point>>> = self
             .parts
             .iter()
@@ -1290,6 +1280,72 @@ impl LetterSewer<'_> {
     }
 }
 
+/// The stitch length of a join along the baseline, in mm.
+const JOIN_STITCH_MM: f64 = 2.0;
+/// How far from the baseline the two ends of a join are at most, as a factor
+/// of the height of the letters.
+const JOIN_NEAR: f64 = 0.15;
+
+impl LetterSewer<'_> {
+    /// Sews the way from the needle, at the end of letter `prev`, to
+    /// `start`, where letter `next` starts, with run stitches along the
+    /// baseline ([`emb_model::LetterConnection::Baseline`]). Only between
+    /// two letters of one word, and only if both ends are near the baseline;
+    /// else the letters join as with a trim.
+    fn join_baseline(&mut self, prev: usize, next: usize, start: Point) {
+        let l = self.l;
+        let gap = self.needle.distance(start);
+        if self.runs.is_empty() || gap <= l.trim_over_mm {
+            return;
+        }
+        let (a, b) = (&l.letters[prev], &l.letters[next]);
+        let (first, last) = if a.index < b.index { (a, b) } else { (b, a) };
+        let one_word = a.line == b.line
+            && first.index + first.text.chars().count() == last.index
+            && !a.text.is_empty()
+            && !b.text.is_empty();
+        // How far `p` is above or under the baseline of letter `i`.
+        let off = |i: usize, p: Point| {
+            let c = l.letters[i].center;
+            let foot = |x: f64| l.letter_point(i, Point::new(x, 0.0));
+            match (foot(0.0), foot(2.0 * c.x)) {
+                (Some(u), Some(v)) if u.distance(v) > 1e-6 => {
+                    let d = v - u;
+                    ((p - u).x * d.y - (p - u).y * d.x).abs() / d.length()
+                }
+                _ => f64::INFINITY,
+            }
+        };
+        let near = JOIN_NEAR * l.line_size(a.line).0.max(0.0);
+        if !one_word || off(prev, self.needle) > near || off(next, start) > near {
+            return;
+        }
+        let steps = (gap / JOIN_STITCH_MM).ceil().clamp(1.0, 200.0) as usize;
+        let points: Vec<Point> = (0..=steps)
+            .map(|i| self.needle.lerp(start, i as f64 / steps as f64))
+            .collect();
+        self.needle = start;
+        if let Some(sewn) = &mut self.sewn {
+            let line = points
+                .iter()
+                .skip(1)
+                .fold(emb_geom::Path::new().move_to(points[0]), |p, q| p.line_to(*q));
+            sewn.push(ObjectKind::Running {
+                path: line,
+                params: emb_model::RunningParams {
+                    stitch_length_mm: JOIN_STITCH_MM,
+                    ..Default::default()
+                },
+            });
+        }
+        self.runs.push(Run {
+            link: RunLink::Travel,
+            fixed: true,
+            ..Run::new(points)
+        });
+    }
+}
+
 /// The runs of a lettering object: the letters in the sew order of the
 /// object. A part joins the one before it with a travel stitch when the gap
 /// is at most `trim_over_mm`, else with a trim (or a jump, with the jump
@@ -1302,12 +1358,17 @@ impl LetterSewer<'_> {
 /// trims (a longer gap needs no trim when the parts that sew after it cover
 /// it), then the shortest travel, ending near the next letter.
 fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -> Vec<Run> {
+    sew_letters(l, entry, exit, false).0
+}
+
+/// As [`lettering_runs`]; with `list`, also the parts as they sew.
+fn sew_letters(l: &emb_model::Lettering, entry: Point, exit: Option<Point>, list: bool) -> (Vec<Run>, Vec<ObjectKind>) {
     use emb_model::{LetterConnection, LetterOrder};
     // A knockout leaves out the area that objects in front cut (ADR 0093).
     let cut = crate::knockout::knocked_out(l);
     let l = cut.as_ref().unwrap_or(l);
-    let smart = l.order != LetterOrder::Text;
-    let seq = letter_sequence(l, entry);
+    let smart = !matches!(l.order, LetterOrder::Text | LetterOrder::RightToLeft);
+    let seq = l.sew_sequence(entry);
     // A letter of one column can sew the other way (ADR 0220).
     let flipped = flipped_letters(l, &seq, entry, exit);
     let mut w = LetterSewer {
@@ -1315,10 +1376,11 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
         runs: Vec::new(),
         needle: entry,
         long_gap: match l.connection {
-            LetterConnection::Trim => RunLink::Trim,
+            LetterConnection::Trim | LetterConnection::Baseline => RunLink::Trim,
             LetterConnection::Jump => RunLink::Jump,
         },
         parts: Vec::new(),
+        sewn: list.then(Vec::new),
     };
     // The end edge of the last part of the letter before, if it is a fixed
     // letter: a fixed letter joins it as it joins its own parts (ADR 0207).
@@ -1332,6 +1394,12 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
             None => &letter.parts,
         };
         w.start_letter(parts);
+        if l.connection == LetterConnection::Baseline
+            && let Some(prev) = n.checked_sub(1).map(|k| seq[k])
+            && let Some(start) = parts.first().and_then(part_ends).map(|(a, _)| a)
+        {
+            w.join_baseline(prev, li, start);
+        }
         // Where this letter should end: near the next letter.
         let target = match seq.get(n + 1) {
             None => exit,
@@ -1349,7 +1417,16 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
             // The end edge of the part before (in this letter, or the last
             // part of the letter before), if it has ends.
             let mut anchor: Option<(Point, Point)> = before.take();
+            // Under open stitches the travel of the font shows: it does not
+            // sew, and the parts join as near parts do, or with a trim.
+            let open = parts.iter().any(is_open);
+            let travel = |k: usize| {
+                matches!(parts[k], ObjectKind::Running { .. }) && !letter.tuning.get(k).is_some_and(|t| t.stroke)
+            };
             for (k, part) in parts.iter().enumerate() {
+                if open && travel(k) {
+                    continue;
+                }
                 let ends = part_ends(part);
                 let from = ends.map_or(w.needle, |(a, _)| a);
                 let next = parts.get(k + 1).and_then(part_ends).map(|(a, _)| a);
@@ -1410,7 +1487,83 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
             w.sew(part, needle, if last { exit } else { None }, &[], false, None, false);
         }
     }
-    w.runs
+    (w.runs, w.sewn.unwrap_or_default())
+}
+
+/// The parts of the lettering `obj` as the stitch plan sews them, each with its
+/// thread: in the order of the color blocks (ADR 0297), of the lines and of
+/// the letters, each part in its direction, with the joins along the
+/// baseline and with no travel run of the font that does not sew. For the
+/// Ink/Stitch file and for Break Apart, whose objects sew in the order in
+/// which they come. The needle comes from the start point of the object, or
+/// from the first letter. A knockout cuts the parts. Empty for another kind, or
+/// for lettering that is too large to sew.
+pub fn sewn_parts(obj: &DesignObject) -> Vec<(emb_model::ThreadId, ObjectKind)> {
+    let ObjectKind::Lettering(l) = &obj.kind else {
+        return Vec::new();
+    };
+    if too_large(obj) {
+        return Vec::new();
+    }
+    let first = l.letters.first().and_then(|x| x.parts.first());
+    let first = first.and_then(|p| {
+        part_ends(p)
+            .map(|e| e.0)
+            .or_else(|| p.control_bbox().map(|b| b.center()))
+    });
+    let mut needle = obj.start.or(first).unwrap_or_default();
+    let blocks = (l.color_blocks(obj.thread)).unwrap_or_else(|| vec![(obj.thread, l.letters.clone())]);
+    let last = blocks.len().saturating_sub(1);
+    let mut one = (**l).clone();
+    let mut out = Vec::new();
+    for (k, (thread, letters)) in blocks.into_iter().enumerate() {
+        one.letters = letters;
+        let (runs, parts) = sew_letters(&one, needle, obj.end.filter(|_| k == last), true);
+        if let Some(p) = runs.last().and_then(|r| r.points.last()) {
+            needle = *p;
+        }
+        out.extend(parts.into_iter().map(|p| (thread, p)));
+    }
+    out
+}
+
+/// Lettering with letters or parts in threads of their own (P27 Milestone
+/// 5, ADR 0297), for an object with the thread `own`: block after block, each
+/// block as lettering of one color. The first run of a block has its thread.
+fn colored_letters(
+    l: &emb_model::Lettering,
+    own: emb_model::ThreadId,
+    entry: Point,
+    exit: Option<Point>,
+) -> Result<ObjectStitches, StitchError> {
+    let mut runs: Vec<Run> = Vec::new();
+    // Each block cuts its knockout ([`lettering_runs`]).
+    match l.color_blocks(own) {
+        None => runs = lettering_runs(l, entry, exit),
+        Some(blocks) => {
+            let mut one = l.clone();
+            let mut needle = entry;
+            let last = blocks.len().saturating_sub(1);
+            for (k, (thread, letters)) in blocks.into_iter().enumerate() {
+                one.letters = letters;
+                let mut of_block = lettering_runs(&one, needle, exit.filter(|_| k == last));
+                for r in &mut of_block {
+                    r.thread = (thread != own).then_some(thread);
+                }
+                if let (Some(first), false) = (of_block.first_mut(), runs.is_empty()) {
+                    first.link = RunLink::Trim;
+                }
+                if let Some(p) = of_block.last().and_then(|r| r.points.last()) {
+                    needle = *p;
+                }
+                runs.extend(of_block);
+            }
+        }
+    }
+    if runs.is_empty() {
+        return Err(StitchError::Empty);
+    }
+    Ok(ObjectStitches { runs })
 }
 
 /// The underlay layers that `Auto` selects for a fill shape.

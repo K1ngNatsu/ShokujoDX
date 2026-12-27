@@ -58,6 +58,8 @@ Der Server hält ein Design. Seine Werkzeuge:
   [Skripte](scripts));
 - Stopps mit Hinweisen, Fadenschnitte und Farbwechsel an Stiche eines
   Objekts setzen;
+- die Garne einzelner Buchstaben, der farbigen Teile eines Buchstabens, des
+  Zierschwungs und der Unterstreichung lesen und setzen;
 - das Design prüfen, ein Bild davon mit dem 3D-Fadenaussehen erstellen
   und Maschinendateien, Arbeitsblätter und Freigabeblätter exportieren;
 - Testmuster erstellen, das Design schneller stickbar machen und

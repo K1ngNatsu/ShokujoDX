@@ -130,8 +130,26 @@ pub fn alphabets(dir: &Path) -> Vec<(PathBuf, String)> {
     v
 }
 
+/// The color numbers of the parts of a letter made from `objects`: one
+/// for each part, 0 for the thread of the first one (ADR 0297).
+fn part_colors(objects: &[&emb_model::DesignObject]) -> Vec<u32> {
+    let mut threads = Vec::new();
+    for o in objects {
+        match &o.kind {
+            ObjectKind::Satin { .. } | ObjectKind::Fill { .. } | ObjectKind::Running { .. } => threads.push(o.thread),
+            ObjectKind::Lettering(l) => {
+                for x in &l.letters {
+                    threads.extend((0..x.parts.len()).map(|k| l.thread_of(x, k).unwrap_or(o.thread)));
+                }
+            }
+            _ => {}
+        }
+    }
+    emb_model::letter_colors::color_numbers(&threads)
+}
+
 impl AppState {
-    fn alphabets_dir(&self) -> Result<PathBuf, String> {
+    pub(crate) fn alphabets_dir(&self) -> Result<PathBuf, String> {
         let dir = self
             .alphabets_dir_override
             .clone()
@@ -228,12 +246,9 @@ impl AppState {
     /// the baseline and the height of the window.
     pub fn alphabet_letter_from_selection(&mut self, path: &Path, c: char) -> Result<(), String> {
         let d = self.doc.design();
-        let kinds: Vec<ObjectKind> = self
-            .sel()
-            .iter()
-            .filter_map(|id| d.object(*id))
-            .map(|o| o.kind.clone())
-            .collect();
+        let objects: Vec<&emb_model::DesignObject> = self.sel().iter().filter_map(|id| d.object(*id)).collect();
+        let kinds: Vec<ObjectKind> = objects.iter().map(|o| o.kind.clone()).collect();
+        let colors = part_colors(&objects);
         let w = &self.alphabets_window;
         let frame = LetterFrame {
             baseline_y: w.baseline_y,
@@ -242,8 +257,11 @@ impl AppState {
             keep_order: w.keep_order,
             keep_settings: w.keep_settings,
         };
-        let letter = emb_letter::embfont::letter_from(&kinds, &frame)
+        let mut letter = emb_letter::embfont::letter_from(&kinds, &frame)
             .ok_or(tr("Select the satin, fill or running objects of the letter."))?;
+        if colors.len() == letter.parts.len() {
+            emb_model::letter_colors::set_colors(&mut letter.tuning, &colors);
+        }
         if emb_letter::embfont::check_letter(&letter).is_err() {
             return Err(tr("The letter is too large, or too far from the baseline.").into());
         }
@@ -309,6 +327,8 @@ impl AppState {
         let width = letter.advance_mm * h / f.cap_height_mm.max(1e-6);
         let x0 = -width / 2.0;
         let kinds = emb_letter::embfont::objects_of_letter(&f, letter, Point::new(x0, base), h);
+        let most = emb_model::letter_colors::MAX_FONT_COLOR;
+        let colors: Vec<u32> = letter.tuning.iter().map(|t| t.color.min(most)).collect();
         let current = self.current_thread;
         let ids = self.doc.edit(tr("Place letter"), |d| {
             for (vertical, pos) in [(false, base), (false, base - h), (true, x0), (true, x0 + width)] {
@@ -324,7 +344,22 @@ impl AppState {
                 .filter(|t| d.thread(*t).is_some())
                 .or(d.threads.first().map(|t| t.id))
                 .unwrap_or_else(|| d.add_thread("Black", emb_model::Rgb(0, 0, 0)));
-            kinds.into_iter().map(|k| d.add_object(thread, k)).collect::<Vec<_>>()
+            // The colors of the letter: the other threads of the design, in
+            // their order; a new gray thread where there are no more.
+            let mut threads = vec![thread];
+            for _ in 0..colors.iter().max().copied().unwrap_or(0) {
+                let free = d.threads.iter().map(|t| t.id).find(|t| !threads.contains(t));
+                let level = 40 + 45 * (threads.len() as u8 % 5);
+                threads.push(
+                    free.unwrap_or_else(|| d.add_thread(tr("Letter color"), emb_model::Rgb(level, level, level))),
+                );
+            }
+            let of = |k: usize| threads[colors.get(k).copied().unwrap_or(0) as usize];
+            kinds
+                .into_iter()
+                .enumerate()
+                .map(|(k, kind)| d.add_object(of(k), kind))
+                .collect::<Vec<_>>()
         });
         self.selection.set_all(ids);
         self.fit_requested = true;
@@ -342,12 +377,9 @@ impl AppState {
     pub fn save_correction(&mut self, font: &FontRef, c: char) -> Result<(), String> {
         let f = self.embroidery_font(font)?;
         let d = self.doc.design();
-        let kinds: Vec<ObjectKind> = self
-            .sel()
-            .iter()
-            .filter_map(|id| d.object(*id))
-            .map(|o| o.kind.clone())
-            .collect();
+        let objects: Vec<&emb_model::DesignObject> = self.sel().iter().filter_map(|id| d.object(*id)).collect();
+        let kinds: Vec<ObjectKind> = objects.iter().map(|o| o.kind.clone()).collect();
+        let colors = part_colors(&objects);
         let w = &self.alphabets_window;
         let origin_x = w
             .placed
@@ -363,6 +395,9 @@ impl AppState {
         };
         let mut letter = emb_letter::embfont::letter_from(&kinds, &frame)
             .ok_or(tr("Select the satin, fill or running objects of the letter."))?;
+        if colors.len() == letter.parts.len() {
+            emb_model::letter_colors::set_colors(&mut letter.tuning, &colors);
+        }
         // The letters of a correction are at the design size of the font.
         let k = f.cap_height_mm / emb_letter::embfont::DESIGN_CAP_MM;
         if (k - 1.0).abs() > 1e-9 {
@@ -1055,6 +1090,57 @@ mod tests {
         assert!(st.place_letter(&FontRef::new("Lato", "Bold"), 'H').is_err());
         st.selection.clear();
         assert!(st.save_correction(&font, 'H').is_err());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// A correction whose objects have two threads (P27, ADR 0297): the letter
+    /// keeps the colors of its parts in the file, in new lettering and beside
+    /// a letter with a thread of its own, and Place Letter gives them back.
+    #[test]
+    fn a_correction_keeps_the_colors_of_its_parts() {
+        let (mut st, dir) = state("fix-colors");
+        let font = FontRef::embroidery("Anton", "");
+        st.place_letter(&font, 'H').unwrap();
+        let ids = st.sel();
+        let red = st.doc.edit("Color", |d| {
+            let red = d.add_thread("Red", emb_model::Rgb(200, 20, 40));
+            d.object_mut(ids[ids.len() - 1]).unwrap().thread = red;
+            red
+        });
+        st.save_correction(&font, 'H').unwrap();
+        let colors: Vec<u32> = (st.embroidery_font(&font).unwrap().letters[&'H'].tuning.iter())
+            .map(|t| t.color)
+            .collect();
+        assert_eq!(colors.last(), Some(&1));
+        assert!(colors[..colors.len() - 1].iter().all(|c| *c == 0));
+        st.doc
+            .edit("Clear", |d| ids.iter().for_each(|id| drop(d.remove_object(*id))));
+        st.add_lettering(LetteringDialog::new(Point::ZERO, "HIH", font.clone(), 20.0));
+        let id = st.doc.design().objects()[0].id;
+        let threads = |st: &mut AppState| st.plan_view().plan.stitches.threads.len();
+        assert_eq!(threads(&mut st), 1, "the parts have the thread of the letter");
+        let blue = st.doc.edit("Threads", |d| {
+            let blue = d.add_thread("Blue", emb_model::Rgb(20, 40, 200));
+            if let Some(ObjectKind::Lettering(l)) = d.object_mut(id).map(|o| &mut o.kind) {
+                assert_eq!(l.colors(), [1]);
+                l.set_color_thread(1, Some(red));
+                l.edit_mut(2).thread = Some(blue);
+            }
+            blue
+        });
+        assert_eq!(threads(&mut st), 3);
+        // The part has its color in the blue letter too.
+        let ObjectKind::Lettering(l) = &st.doc.design().object(id).unwrap().kind else {
+            panic!()
+        };
+        let last = l.letters.iter().find(|x| x.index == 2).unwrap();
+        assert_eq!(l.thread_of(last, 0), Some(blue));
+        assert_eq!(l.thread_of(last, last.parts.len() - 1), Some(red));
+        // Place Letter gives the objects two threads again.
+        st.place_letter(&font, 'H').unwrap();
+        let d = st.doc.design();
+        let placed: std::collections::BTreeSet<_> = st.sel().iter().map(|id| d.object(*id).unwrap().thread).collect();
+        assert_eq!(placed.len(), 2);
         std::fs::remove_dir_all(dir).ok();
     }
 

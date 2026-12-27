@@ -100,6 +100,14 @@ de Ink/Stitch…** convierte una fuente de letras de Ink/Stitch: vea
 | TTF, OTF | sí | no | Fuentes TrueType y OpenType del ordenador. |
 | ZIP | sí | sí | Paquetes de recursos; los archivos de Enviar por correo. |
 
+## Proyectos y versiones anteriores del programa
+
+Un proyecto (EMBPROJ) se abre en una versión anterior del programa si esa
+versión puede bordarlo de la misma forma. Si el diseño tiene un ajuste que la
+versión 0.9.0 no conoce, por ejemplo puntadas de satén repetidas, puntadas de
+remate propias o letras con su propio hilo, esa versión dice que el archivo es
+más nuevo y no lo abre.
+
 ## Nombres de máquinas y formatos
 
 Los nombres de máquinas, formatos de archivo y marcas de hilo de este

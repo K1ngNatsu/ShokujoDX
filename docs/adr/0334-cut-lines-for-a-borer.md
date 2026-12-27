@@ -55,6 +55,14 @@ What is public:
 7. **The project file has version 2** when it has a borer: an older version
    would sew the lines with a needle and a thread.
 
+8. **The cuts keep their place in the color order.** A border sews over the edge
+   of a hole after the cut. So **Group by Color** groups the colors only between
+   the cuts, and a design with all the names of a list has in each copy the
+   order stitches, cut, stitches (the cuts of all copies in as few blocks as
+   possible). This also counts for an object that has a cut line inside it
+   (ADR 0284). Optimize Color Changes never moves an object over what it
+   overlaps.
+
 ## Consequences
 
 - The window and the help say that it is a test. The tester must check: the

@@ -708,7 +708,11 @@ fn run(args: &[String]) -> Result<(), String> {
                     "{input}: a design (.embproj, .svg) is needed, not a machine file"
                 ));
             };
-            let w = emb_formats::inkstitch::write::write_inkstitch(&d, &emb_stitch::object::underlay_layers);
+            let w = emb_formats::inkstitch::write::write_inkstitch(
+                &d,
+                &emb_stitch::object::underlay_layers,
+                &emb_stitch::object::sewn_parts,
+            );
             emb_geom::file::write(Path::new(output), &w.svg).map_err(|e| format!("{output}: {e}"))?;
             for line in &w.warnings {
                 eprintln!("note: {line}");

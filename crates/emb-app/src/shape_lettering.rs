@@ -516,6 +516,9 @@ mod tests {
         let id = st.selection.single().unwrap();
         let made = lettering_of(&st, id);
         st.doc.edit("older", |d| {
+            while !d.threads.iter().any(|t| t.id == ThreadId(7)) {
+                d.add_thread("Red", emb_model::Rgb(200, 20, 40));
+            }
             let ObjectKind::Lettering(l) = &mut d.object_mut(id).unwrap().kind else {
                 panic!()
             };
@@ -524,6 +527,7 @@ mod tests {
             second.routed = false;
             second.columns_cover = false;
             l.edit_mut(0).rotate_deg = 10.0;
+            l.edit_mut(1).thread = Some(ThreadId(7));
             emb_letter::relayout_shapes(l);
             // An object inside it and a stop stay (P26).
             let at = emb_model::StitchPlace::at(d.bbox_of(&[id]).unwrap().center());
@@ -554,6 +558,7 @@ mod tests {
         let again = lettering_of(&st, id);
         assert_eq!(again.shapes, made.shapes);
         assert_eq!(again.edit(0).map(|e| e.rotate_deg), Some(10.0));
+        assert_eq!(again.edit(1).and_then(|e| e.thread), Some(ThreadId(7)));
         assert_ne!(again.letters, older.letters);
         assert_eq!(functions(&st), old_functions);
         assert_eq!(st.doc.design().inserted().len(), 1);

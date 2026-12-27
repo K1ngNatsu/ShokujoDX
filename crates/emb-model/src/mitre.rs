@@ -585,6 +585,11 @@ pub fn join_in_order(parts: &mut Vec<ObjectKind>, tuning: &mut Vec<PartTuning>) 
     let tuned = tuning.len() == parts.len();
     let (mut joined, mut i) = (0, 0);
     while i + 1 < parts.len() {
+        // Two threads do not sew one column.
+        if tuned && tuning[i].color != tuning[i + 1].color {
+            i += 1;
+            continue;
+        }
         let made = col(&parts[i]).zip(col(&parts[i + 1])).and_then(|(first, second)| {
             let ((p, wp), (q, wq)) = (end_of(&first, true), end_of(&second, false));
             if p.distance(q) <= MEET * wp.max(wq) {

@@ -45,8 +45,8 @@ Sie den Zeiger auf den Namen einer Einstellung, um zu sehen, was sie tut.
 
 Wählen Sie mehrere Objekte aus, um alle zu ändern. **Sticheinstellungen**
 zeigt die Einstellungen des ersten Objekts einer Art (Steppstiche,
-Satinsäulen, Füllungen oder Applikationen), und eine Änderung gilt für
-alle ausgewählten Objekte dieser Art. Jedes Objekt behält seine anderen
+Satinsäulen, Füllungen, Applikationen oder Schrift), und eine Änderung gilt für
+alle ausgewählten Objekte dieser Art. Jeder Text behält seine Wörter, seine Grundlinie und seinen Platz. Jedes Objekt behält seine anderen
 Einstellungen und seine Stellen (zum Beispiel die Mitte einer radialen
 Füllung). Bei Objekten mehrerer Arten wählt **Einstellungen von** die
 Art. **Stichart** erstellt die ausgewählten Objekte neu als Füllungen,

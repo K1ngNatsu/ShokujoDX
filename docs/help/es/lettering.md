@@ -224,6 +224,107 @@ Seleccione las letras. Propiedades del objeto tiene:
   allí, el ajuste une una esquina solo donde sus dos trazos se bordan uno
   tras otro, así que algunas esquinas quedan como un final y un comienzo.
 
+## Espaciado, ancho e inclinación
+
+Abra **Espaciado y forma** en Propiedades del objeto:
+
+- **Ancho de letra** hace las letras más estrechas o más anchas, e
+  **Inclinar** las inclina a la derecha o a la izquierda. La altura queda
+  igual.
+- **Espacio según el número de letras** es una tabla: las palabras cortas
+  tienen más espacio entre sus letras y las largas menos.
+
+**Letras > Interletraje** abre la tabla de los pares de una fuente, por
+ejemplo A y V. Un cambio vale para todos los rótulos en esa fuente. Está en
+un archivo suyo: la fuente no cambia. **Tomar del rótulo** hace pares con
+las letras que movió con la herramienta Remodelar, y **Copiar de fuente**
+toma la tabla de otra fuente. Las letras de ese texto se quedan donde
+están.
+
+**Alinear > Justificado** hace todas las líneas tan largas como la más
+larga.
+
+## Ajustar un texto a una longitud
+
+**Ajustar a longitud > Cada línea tiene una longitud fija** mantiene cada
+línea con la **Longitud** indicada cuando el texto cambia. **Cambiar
+primero** dice qué cambia: el **Espaciado**, el **Ancho** o el **Tamaño**.
+Cuando las letras se tocan o quedan demasiado estrechas, también cambia el
+tamaño. Con **Solo el texto demasiado largo**, los nombres cortos quedan
+como están. Propiedades del objeto muestra un aviso cuando las letras son
+más pequeñas que el rango de tamaños de la fuente.
+
+## Texto alrededor de un óvalo e insignias
+
+**Línea base** tiene dos óvalos. Ajuste **Ancho del óvalo**, **Alto del
+óvalo** e **Inclinación**. La herramienta Remodelar tiene controles para
+los lados y la inclinación. En una curva o una pendiente, las letras
+también pueden estar verticales.
+
+**Letras > Rótulo de insignia** hace una insignia: un texto superior en un
+arco, un texto en el centro y un texto inferior que se lee al derecho. Es
+un solo objeto. Cada texto conserva su lugar cuando usted cambia otro.
+
+## El orden de las letras
+
+**Orden de bordado** tiene dos ajustes más para el texto:
+
+- **De derecha a izquierda** borda cada línea desde su última letra, y cada
+  letra desde su lado derecho.
+- **Orden de las líneas**: **Desde arriba**, **Desde abajo** o **Ida y
+  vuelta**.
+
+**Unir las letras por la línea base** une las letras de una palabra con
+puntadas de corrido en la línea base, sin corte de hilo. Úselo donde esas
+puntadas se puedan ver o donde un borde las cubra.
+
+## Tipos de puntada de las letras
+
+En **Satén**, **Tipo de columna** da a las letras otra puntada: zigzag,
+puntada E, motivos, contorno y más. En **Relleno**, **Tipo de relleno**
+hace lo mismo para las letras con relleno. **Borde dentado** hace los
+bordes irregulares, como de piel. El texto sigue siendo texto: puede
+escribir en él. Los tipos abiertos tienen más cortes que el satén, porque
+ninguna puntada oculta el camino de la aguja.
+
+## Caracteres que no están en el teclado
+
+**Letras > Caracteres** muestra todos los caracteres de la fuente. Escriba
+una letra para verla con sus acentos, un nombre como corazón o un código
+como U+20AC. Un clic pone el carácter en el texto, en el cursor.
+
+## Letras de más de un color
+
+**Colores** en Propiedades del objeto da los hilos del diseño a las letras
+por turno: **Cada letra**, **Cada palabra** o **Cada línea**. Haga clic en
+un hilo de la fila para quitarlo. **Un hilo** da de nuevo a todas las letras
+el hilo del objeto. Para una sola letra, selecciónela con la herramienta
+Remodelar y ajuste su **Hilo**; **Palabra** y **Línea de texto** dan el hilo
+a las letras de su alrededor. La floritura y el subrayado también pueden
+tener su hilo.
+
+El programa borda juntas las letras de un hilo, con los menos cambios de
+color. Las letras que se superponen, como en las fuentes de escritura,
+conservan su orden, así que necesitan más cambios.
+
+Una letra de un alfabeto que usted hace con objetos de dos hilos o más
+conserva sus colores: **Color 2 de la fuente**, etc., eligen sus hilos.
+
+Los programas de una versión anterior no pueden abrir un diseño con esas
+letras, ni con texto en un óvalo o una insignia, ajustado a una longitud, con
+una floritura, con inclinación o ancho propios, o con letras que se bordan de
+derecha a izquierda.
+
+Un cambio de color en una puntada termina en las siguientes letras que tienen
+un hilo propio.
+
+## Florituras
+
+**Floritura** (debajo de los botones **Estilo**) añade un adorno en los
+extremos de cada línea de texto o debajo de ella: un trazo ondulado,
+volutas u hojas. Cambia con el texto, la fuente y la altura. Ajuste su
+lugar y su tamaño.
+
 ## Negrita, cursiva y subrayado
 
 Los botones de **Estilo** están en **Propiedades del objeto** de las
@@ -355,6 +456,13 @@ números):
 4. **Guardar cada nombre…** escribe un archivo de máquina para cada nombre,
    en una carpeta. **Todo en un diseño** pone todos los nombres en un
    diseño (una pestaña nueva), color por color, para una colocación.
+
+El hilo de una letra pasa a los nombres según su lugar: si la primera letra
+es azul, cada nombre tiene la primera letra azul. Una palabra o una línea con
+un solo hilo lo da a toda la palabra o a toda la línea, y los hilos por turno
+siguen por turno. Una letra después del final del texto del diseño recibe el
+hilo del objeto. Los otros cambios de una letra (su kerning, su giro) se
+quedan solo si el nombre tiene la misma letra en ese lugar.
 
 ## Diseños de teclado
 

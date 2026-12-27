@@ -49,11 +49,14 @@ impl AppState {
     /// The window makes cut lines for a borer: as the user says, or the
     /// machine of the design has one.
     pub fn cutwork_borer(&self) -> bool {
-        self.cutwork.borer.unwrap_or_else(|| {
-            let m = self.doc.design().machine.as_deref();
-            m.and_then(|m| self.machines.get(m))
-                .is_some_and(|m| m.file_for_writer().borer_needle.is_some())
-        })
+        self.cutwork.borer.unwrap_or_else(|| self.borer_bar().is_some())
+    }
+
+    /// The needle bar with the borer, if the machine of the design has one
+    /// that the files of its format can use.
+    fn borer_bar(&self) -> Option<u8> {
+        let m = self.doc.design().machine.as_deref()?;
+        self.machines.get(m)?.file_for_writer().borer_needle
     }
 
     /// Makes cut lines of the borer from the selected lines. One undo step.
@@ -106,14 +109,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
     let brand = st.cutwork_brand();
     let has = !st.selection.is_empty();
     let borer = st.cutwork_borer();
-    // The needle bar with the borer, if the machine has one.
-    let bar = st
-        .doc
-        .design()
-        .machine
-        .as_deref()
-        .and_then(|m| st.machines.get(m))
-        .and_then(|m| m.file_for_writer().borer_needle);
+    let bar = st.borer_bar();
     let mut settings = false;
     crate::dock::docked(crate::kit::Window::new(tr("Cutwork"))
         .id(egui::Id::new("Cutwork")), ctx, egui::Id::new("Cutwork"), st.canvas_rect)
@@ -255,6 +251,19 @@ mod tests {
             (vec![1, 2], vec![2]),
             "no thread on the borer"
         );
+        // The format of the machine has no borer any more: the kit is the one
+        // of a brand, and no text says that the borer has a needle bar.
+        let mut other = h.st.machines.get("tajima").unwrap().clone();
+        other.default_format = "pes".into();
+        let was = std::mem::replace(
+            h.st.machines.machines.iter_mut().find(|m| m.id == "tajima").unwrap(),
+            other,
+        );
+        assert_eq!(h.st.machines.get("tajima").unwrap().file.borer_needle, Some(1));
+        assert!(!h.st.cutwork_borer());
+        assert_eq!(h.st.borer_bar(), None);
+        *h.st.machines.machines.iter_mut().find(|m| m.id == "tajima").unwrap() = was;
+        assert_eq!(h.st.borer_bar(), Some(1));
         // A locked line stays, with no undo step.
         h.st.doc.edit("Lock", |d| d.object_mut(border).unwrap().locked = true);
         let before = emb_model::project::to_string(h.st.doc.design());

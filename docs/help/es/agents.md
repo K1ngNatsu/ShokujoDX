@@ -55,6 +55,8 @@ El servidor guarda un diseño. Sus herramientas:
   girarlos y borrarlos, y ejecutar un script (vea [Scripts](scripts));
 - poner paradas con notas, cortes y cambios de color en puntadas de un
   objeto;
+- leer y poner los hilos de letras sueltas, de las partes de color de una
+  letra, y de la floritura y del subrayado;
 - comprobar el diseño, hacer una imagen con el aspecto 3D del hilo y
   exportar archivos de máquina, hojas de trabajo y hojas de aprobación;
 - hacer muestras de prueba, hacer el diseño más rápido de bordar, y

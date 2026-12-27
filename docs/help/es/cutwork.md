@@ -59,7 +59,9 @@ prueba: ningún perforador ha bordado todavía un archivo del programa.
 
 Las líneas se quedan en su lugar del orden de bordado. Son un color con el
 nombre Borer, sin puntadas de remate y sin cortes de hilo. El perforador
-empieza en este color y termina en el siguiente.
+empieza en este color y termina en el siguiente. También **Agrupar por color** y un diseño
+con todos los nombres de una lista dejan cada corte entre las puntadas de
+antes y las de después, para que ningún corte pase por un borde.
 
 Solo los archivos **DST** y **TBF** (Tajima) y **U01** (Barudan) pueden usar
 un perforador. Un archivo TBF o U01 tiene la aguja. Para un archivo DST,

@@ -768,6 +768,9 @@ impl Router<'_> {
         // The thread of the last color change of the object, and if its
         // needle is out.
         let mut color: Option<ThreadId> = None;
+        // The thread of the run before, if it names one: letters in threads of
+        // their own (ADR 0297). A color change ends where they change.
+        let mut block: Option<Option<ThreadId>> = None;
         let mut lifted = false;
         // An object in this one sewed after the last step of this one.
         let mut crosses = false;
@@ -781,6 +784,9 @@ impl Router<'_> {
             }
         };
         for (i, r) in runs.into_iter().enumerate() {
+            if block.replace(r.run.thread).is_some_and(|b| b != r.run.thread) {
+                color = None;
+            }
             while let Some((_, index)) = between.next_if(|(at, _)| *at == i) {
                 if functions[index].inserted().is_some() {
                     crosses |= self.guest(obj, index, begun, &mut at, out);
@@ -910,12 +916,15 @@ fn place_functions(
             between.push((i, index));
         } else if k + 1 == runs[i].points.len() {
             // No stitch of the object sews after a color change at its end,
-            // or with the needle out.
-            let rest = matches!(
-                f.kind,
-                FunctionKind::Color { .. } | FunctionKind::NeedleOut | FunctionKind::NeedleIn
-            );
-            if i + 1 < runs.len() || !rest {
+            // or with the needle out. Nor after a color change before the
+            // next letters, which have their own thread.
+            let rest = matches!(f.kind, FunctionKind::NeedleOut | FunctionKind::NeedleIn);
+            let next = runs.get(i + 1);
+            let goes_on = match f.thread() {
+                Some(_) => next.is_some_and(|r| r.run.thread == runs[i].run.thread),
+                None => next.is_some() || !rest,
+            };
+            if goes_on {
                 between.push((i + 1, index));
             }
         } else {

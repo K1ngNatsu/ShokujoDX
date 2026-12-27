@@ -441,6 +441,8 @@ pub struct Font {
     /// Negative: below the baseline.
     pub descender: f64,
     pub line_gap: f64,
+    /// The kerning table of the user for this font ([`crate::kerning`]).
+    pub pairs: crate::kerning::PairChanges,
 }
 
 impl std::fmt::Debug for Font {
@@ -546,11 +548,24 @@ impl Font {
             ascender,
             descender,
             line_gap,
+            pairs: Default::default(),
         })
     }
 
     fn face(&self) -> Face<'_> {
         self.shared.face()
+    }
+
+    /// The same font with the kerning table `pairs` of the user. It shares
+    /// the shapes and the routes of its letters with this one.
+    pub fn with_pairs(&self, pairs: crate::kerning::PairChanges) -> Font {
+        Font {
+            shared: self.shared.clone(),
+            family: self.family.clone(),
+            style: self.style.clone(),
+            pairs,
+            ..*self
+        }
     }
 
     /// How the letters get their routes (`Wait` when the font is read).
@@ -654,6 +669,28 @@ impl Font {
 
     pub fn advance(&self, glyph: u16) -> f64 {
         f64::from(self.face().glyph_hor_advance(GlyphId(glyph)).unwrap_or(0))
+    }
+
+    /// The characters of the font that have an outline
+    /// ([`crate::LetterSource::characters`]).
+    pub fn characters(&self) -> Vec<char> {
+        let face = self.face();
+        let mut out = std::collections::BTreeSet::new();
+        for table in face.tables().cmap.into_iter().flat_map(|t| t.subtables) {
+            if !table.is_unicode() {
+                continue;
+            }
+            table.codepoints(|cp| {
+                let c = char::from_u32(cp).filter(|c| !c.is_whitespace() && !c.is_control());
+                if let (Some(c), Some(g)) = (c, table.glyph_index(cp))
+                    && g.0 != 0
+                    && face.glyph_bounding_box(g).is_some()
+                {
+                    out.insert(c);
+                }
+            });
+        }
+        out.into_iter().collect()
     }
 
     /// The outline of a glyph as closed rings (flattened curves), Y down.

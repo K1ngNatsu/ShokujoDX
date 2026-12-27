@@ -631,7 +631,7 @@ impl AppState {
                 self.resequence(tr("Sequence by Click Order"), |d| d.sequence_in_order(&ids));
             }
             Cmd::OptimizeColors => {
-                self.resequence(tr("Optimize color changes"), emb_model::Design::optimize_color_changes)
+                self.fewer_colors(tr("Optimize color changes"), emb_model::Design::optimize_color_changes)
             }
             Cmd::OptimizeOrder => self.optimize_sew_order(),
             Cmd::CapOrder => self.cap_sew_order(),
@@ -640,7 +640,7 @@ impl AppState {
                 self.message = crate::i18n::fill("Puff changed on {} objects.", &[&n]);
             }
             Cmd::FindCommand => self.open_palette(),
-            Cmd::GroupByColor => self.resequence(tr("Group by Color"), emb_model::Design::group_by_color),
+            Cmd::GroupByColor => self.fewer_colors(tr("Group by Color"), emb_model::Design::group_by_color),
             Cmd::ZoomExtents => {
                 self.push_view();
                 self.fit_requested = true;
@@ -789,6 +789,9 @@ impl AppState {
             Cmd::Monogram => self.open_monogram(),
             Cmd::TeamNames => self.open_team_names(),
             Cmd::Alphabets => self.alphabets_window.open = true,
+            Cmd::Kerning => self.open_kerning(),
+            Cmd::Characters => self.open_characters(),
+            Cmd::BadgeLettering => self.badge_lettering(),
             Cmd::FontTestSheet => self.open_font_sheet(None),
             Cmd::LetteringFromShapes => self.start_lettering_from_shapes(),
             Cmd::MakeLettersAgain => self.start_make_letters_again(),

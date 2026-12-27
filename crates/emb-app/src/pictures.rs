@@ -876,6 +876,65 @@ fn scenes() -> Vec<Scene> {
             st.focus_tab = Some(Tab::Properties);
         },
     ));
+    // The settings of P27: a badge with a flourish and zigzag letters, and a
+    // text with a fixed length.
+    for (name, badge) in [("lettering control badge", true), ("lettering control fit", false)] {
+        v.push(Scene::new(name, View::Screen, move |st, _| {
+            let Some(font) = st.fonts.default_font() else { return };
+            let text = if badge { "NORTH\nStar\n1987" } else { "Alexandra" };
+            let mut l = emb_model::Lettering::new(text, font.source().font_ref(), 10.0, st.doc.design().hoop.center);
+            l.flourish = Some(Default::default());
+            if badge {
+                l.baseline = crate::lettering::badge_baseline(10.0);
+                l.satin = emb_model::SatinParams::with_pattern(emb_model::ColumnPattern::Zigzag);
+            } else {
+                l.fit = Some(emb_model::Fit {
+                    length_mm: 60.0,
+                    ..Default::default()
+                });
+            }
+            emb_letter::relayout(&mut l, font.source());
+            let id = st.doc.edit("Lettering", |d| {
+                let thread = d.objects()[0].thread;
+                d.add_object(thread, emb_model::ObjectKind::Lettering(Box::new(l)))
+            });
+            st.selection.set(id);
+        }));
+    }
+    // Letters in threads of their own (ADR 0297).
+    for (name, one) in [
+        ("lettering control colors", false),
+        ("lettering control one letter", true),
+    ] {
+        v.push(Scene::new(name, View::Screen, move |st, ctx| {
+            let Some(font) = st.fonts.default_font() else { return };
+            let mut l = emb_model::Lettering::new("Hanna", font.source().font_ref(), 15.0, st.doc.design().hoop.center);
+            l.flourish = Some(Default::default());
+            let id = st.doc.edit("Lettering", |d| {
+                let own = d.objects()[0].thread;
+                let red = d.add_thread("Red", emb_model::Rgb(200, 20, 40));
+                let gold = d.add_thread("Gold", emb_model::Rgb(230, 170, 30));
+                l.set_color_thread(emb_model::letter_colors::FLOURISH_COLOR, Some(gold));
+                emb_letter::relayout(&mut l, font.source());
+                crate::letter_control::color_in_turn(
+                    &mut l,
+                    own,
+                    &[own, red, gold],
+                    crate::letter_control::ColorEach::Letter,
+                );
+                d.add_object(own, emb_model::ObjectKind::Lettering(Box::new(l)))
+            });
+            st.selection.set(id);
+            st.focus_tab = Some(Tab::Properties);
+            if one {
+                // The fields of one letter, with its thread.
+                st.tool = crate::draw::Tool::Reshape;
+                st.reshape.letter = Some((id, 1));
+            } else {
+                crate::stitch_control::open_folded(ctx);
+            }
+        }));
+    }
     // Lettering with its own underlay layers (ADR 0258).
     v.push(Scene::new("stitch control lettering", View::Screen, |st, _| {
         let Some(id) = shapes_lettering(st) else { return };

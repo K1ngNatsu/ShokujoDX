@@ -547,8 +547,33 @@ pub fn to_vector(kind: &ObjectKind, color: Rgb) -> Option<ObjectKind> {
     (!path.subpaths().is_empty()).then_some(ObjectKind::Vector { path, style })
 }
 
+/// The outline of an object as vectors in the color of its thread, as
+/// [`to_vector`]: lettering with letters in threads of their own gives one
+/// vector for each thread, in the order in which they first sew (ADR 0297).
+pub fn object_vectors(o: &crate::DesignObject, color_of: &dyn Fn(crate::ThreadId) -> Rgb) -> Vec<ObjectKind> {
+    if let ObjectKind::Lettering(l) = &o.kind
+        && let Some(blocks) = l.color_blocks(o.thread)
+    {
+        let mut of_thread: Vec<(crate::ThreadId, Vec<Path>)> = Vec::new();
+        for (t, letters) in &blocks {
+            let paths = letters.iter().flat_map(|x| &x.parts).map(area_outline);
+            match of_thread.iter_mut().find(|x| x.0 == *t) {
+                Some(x) => x.1.extend(paths),
+                None => of_thread.push((*t, paths.collect())),
+            }
+        }
+        return of_thread
+            .into_iter()
+            .map(|(t, paths)| (Path::joined(&paths), VectorStyle::filled(color_of(t))))
+            .filter(|(path, _)| !path.subpaths().is_empty())
+            .map(|(path, style)| ObjectKind::Vector { path, style })
+            .collect();
+    }
+    to_vector(&o.kind, color_of(o.thread)).into_iter().collect()
+}
+
 /// The outline of an area object as closed subpaths (even-odd).
-pub(crate) fn area_outline(kind: &ObjectKind) -> Path {
+pub fn area_outline(kind: &ObjectKind) -> Path {
     // Closed copies of the subpaths of the outlines and the holes.
     let closed = |paths: Vec<&Path>| -> Path {
         let subs: Vec<Path> = Path::joined(paths).subpaths().into_iter().map(Path::closed).collect();

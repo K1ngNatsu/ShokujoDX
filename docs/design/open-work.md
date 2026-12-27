@@ -183,6 +183,29 @@ idea is not in the phase:
 The audits found these and left them. The details are in the audits of
 the roadmap.
 
+### Lettering control (P27)
+
+- The column type and the fill type are for all the letters of a text, not
+  for one letter (ADR 0295).
+- Right to left has fewer trims than the text order over all the test words
+  (4,899 and 5,002), but 43 of the 648 words have more, 27 of them by one:
+  most are in script fonts (ADR 0294).
+- Column types that are not a full satin have more trims, because no travel
+  hides under them (ADR 0295).
+- The length of a fit is for the letters: a flourish is outside of it (ADR
+  0292, 0296).
+- An object inside a text (or a color change) at the last stitch of a color:
+  only the stitch plan knows that no stitch of that color comes after it, so
+  the number of blocks of `Design::threads_in_a_row` can be one too high. The
+  number of changes that a command takes away is right.
+- The Sequence panel lists an object under its own thread, also when its
+  first letters have another one (dots show its other threads).
+- On the sharp end of an oval, the letters of a badge line get one space for
+  all of them (ADR 0298).
+- After a scale, a new layout can move letters by a small distance: the
+  limits of a made bold, of a flourish and of a line near the center of an
+  arc are in mm. A turn and a mirror change nothing.
+
 ### Machine files (P33, second part)
 
 - **Borer** (ADR 0334, a test): a tester with a borer must check the place of

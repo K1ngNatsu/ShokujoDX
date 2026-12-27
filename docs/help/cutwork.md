@@ -56,7 +56,9 @@ sewn a file of the program yet.
 
 The lines stay at their place in the sew order. They are one color with
 the name Borer, with no lock stitches and no trims. The borer starts at
-this color and stops at the next one.
+this color and stops at the next one. **Group by Color** and a design with
+all the names of a list also keep each cut between the stitches before it
+and after it, so no cut goes through a border.
 
 Only **DST** and **TBF** (Tajima) and **U01** (Barudan) files can use a
 borer. A TBF or a U01 file has the needle. For a DST file, type the needle

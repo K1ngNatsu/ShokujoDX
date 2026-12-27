@@ -131,16 +131,17 @@ impl StitchFunction {
 
     /// `true` if a program that does not know the function would sew
     /// something wrong without it: no stop for the operator, a part in
-    /// another color (ADR 0281). A design with one has file version 2.
+    /// another color, an object on top of another one (ADR 0281). A design with one has file version 2.
     pub fn is_needed(&self) -> bool {
         match self.kind {
-            FunctionKind::Stop { .. } | FunctionKind::Color { .. } | FunctionKind::NeedleOut => true,
+            FunctionKind::Stop { .. }
+            | FunctionKind::Color { .. }
+            | FunctionKind::NeedleOut
+            | FunctionKind::Object { .. } => true,
             FunctionKind::Trim
             | FunctionKind::EmptyStitches { .. }
             | FunctionKind::EmptyJumps { .. }
-            | FunctionKind::NeedleIn
-            // (The object then sews at its place in the sew order.)
-            | FunctionKind::Object { .. } => false,
+            | FunctionKind::NeedleIn => false,
         }
     }
 }
@@ -405,7 +406,27 @@ pub fn share_functions(
     thread: ThreadId,
     kinds: &[&ObjectKind],
 ) -> Vec<(ThreadId, Vec<StitchFunction>)> {
-    let mut parts: Vec<(ThreadId, Vec<StitchFunction>)> = vec![(thread, Vec::new()); kinds.len()];
+    // Letters in threads of their own: the change ends with its letters, so
+    // each piece of the lettering keeps the thread.
+    let colored = |k: &&ObjectKind| matches!(k, ObjectKind::Lettering(l) if l.named_threads().any(|t| t != thread));
+    if kinds.iter().any(colored) {
+        let mut parts = share_functions_of(list, &vec![thread; kinds.len()], kinds);
+        parts.iter_mut().for_each(|p| p.0 = thread);
+        return parts;
+    }
+    share_functions_of(list, &vec![thread; kinds.len()], kinds)
+}
+
+/// As [`share_functions`], for parts that have the threads `own` before the
+/// functions (the letters of a lettering, ADR 0297): a color change goes on
+/// up to the next part with another thread.
+pub fn share_functions_of(
+    list: &[StitchFunction],
+    own: &[ThreadId],
+    kinds: &[&ObjectKind],
+) -> Vec<(ThreadId, Vec<StitchFunction>)> {
+    let mut parts: Vec<(ThreadId, Vec<StitchFunction>)> = own.iter().map(|t| (*t, Vec::new())).collect();
+    parts.truncate(kinds.len());
     if list.is_empty() || kinds.is_empty() {
         return parts;
     }
@@ -421,24 +442,118 @@ pub fn share_functions(
         }
         parts[best].1.push(f.clone());
     }
-    let mut now = thread;
+    let mut now: Option<(ThreadId, ThreadId)> = None;
     for (t, fs) in &mut parts {
-        *t = now;
+        let before = *t;
+        if let Some((of, changed)) = now
+            && of == before
+        {
+            *t = changed;
+        }
         let last = fs
             .iter()
             .filter(|f| f.thread().is_some())
             .max_by(|a, b| a.place.along.total_cmp(&b.place.along));
-        now = last.and_then(StitchFunction::thread).unwrap_or(now);
+        now = Some((before, last.and_then(StitchFunction::thread).unwrap_or(*t)));
     }
     parts
 }
 
+/// What sews next in an object.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum SewStep {
+    /// Stitches of the object with this thread.
+    Thread(ThreadId),
+    /// The object `id`, at the function `index`.
+    Object { index: usize, id: ObjectId },
+}
+
+/// An object with all the objects that sew inside it (ADR 0284): they go
+/// through the sew order as one.
+#[derive(Debug, Clone)]
+pub struct SewUnit {
+    /// The objects, in the order of the design.
+    pub objects: Vec<std::sync::Arc<DesignObject>>,
+    /// The threads one after the other, no thread two times in a row.
+    pub threads: Vec<ThreadId>,
+}
+
+impl SewUnit {
+    /// The first and the last thread.
+    pub fn ends(&self) -> (ThreadId, ThreadId) {
+        let first = self.threads.first().copied().unwrap_or(ThreadId(0));
+        (first, self.threads.last().copied().unwrap_or(first))
+    }
+}
+
+impl Design {
+    /// The threads that `o` sews with, one after the other, with those of the
+    /// objects that sew inside it at their places. `inside` is
+    /// [`Design::inserted`].
+    pub fn sew_threads_with(&self, o: &DesignObject, inside: &HashMap<ObjectId, Inserted>) -> Vec<ThreadId> {
+        let mut out = Vec::new();
+        self.add_threads(o, inside, &mut out);
+        out.dedup();
+        out
+    }
+
+    fn add_threads(&self, o: &DesignObject, inside: &HashMap<ObjectId, Inserted>, out: &mut Vec<ThreadId>) {
+        for step in o.sew_steps() {
+            match step {
+                SewStep::Thread(t) => out.push(t),
+                // (No ring, and a limited depth: see `inserted`.)
+                SewStep::Object { index, id } => {
+                    if inside.get(&id).is_some_and(|i| i.host == o.id && i.index == index)
+                        && let Some(guest) = self.object(id)
+                    {
+                        self.add_threads(guest, inside, out);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The objects in the order in which they sew, each with those that sew
+    /// inside it.
+    pub fn sew_units(&self) -> Vec<SewUnit> {
+        let inside = self.inserted();
+        let outermost = |id: ObjectId| {
+            let mut at = id;
+            while let Some(i) = inside.get(&at) {
+                at = i.host;
+            }
+            at
+        };
+        let mut place: HashMap<ObjectId, usize> = HashMap::new();
+        let mut units: Vec<SewUnit> = Vec::new();
+        for o in self.objects().iter().filter(|o| !inside.contains_key(&o.id)) {
+            place.insert(o.id, units.len());
+            units.push(SewUnit {
+                objects: Vec::new(),
+                threads: self.sew_threads_with(o, &inside),
+            });
+        }
+        for o in self.objects() {
+            if let Some(&k) = place.get(&outermost(o.id)) {
+                units[k].objects.push(o.clone());
+            }
+        }
+        units
+    }
+}
+
 impl DesignObject {
     /// The threads that the object sews with: its own thread first, then
-    /// those of its color changes, each one time.
+    /// those of the letters of a lettering and of its color changes, each
+    /// one time.
     pub fn threads(&self) -> Vec<ThreadId> {
         let mut all = vec![self.thread];
-        for t in self.stitch_functions.iter().filter_map(StitchFunction::thread) {
+        let letters = match &self.kind {
+            ObjectKind::Lettering(l) => Some(l.named_threads()),
+            _ => None,
+        };
+        let functions = self.stitch_functions.iter().filter_map(StitchFunction::thread);
+        for t in letters.into_iter().flatten().chain(functions) {
             if !all.contains(&t) {
                 all.push(t);
             }
@@ -447,12 +562,21 @@ impl DesignObject {
     }
 
     /// How much of the object sews before the function `f`: its hint, or
-    /// for a line or a column with no hint the place along it.
+    /// with no hint an estimate from its place.
     fn part_before(&self, f: &StitchFunction) -> f64 {
         let path = match &self.kind {
             _ if f.place.along > 0.0 => return f.place.along,
             ObjectKind::Running { path, .. } => path,
             ObjectKind::Satin { geometry, .. } => &geometry.rail_a,
+            // A fill starts near its edge: a place away from it with no hint
+            // (from a script) is somewhere in the middle.
+            ObjectKind::Fill { .. } => {
+                let edge = (self.kind.paths().flat_map(|p| p.flatten(0.1)))
+                    .flat_map(|l| l.segments().collect::<Vec<_>>())
+                    .map(|(a, b)| f.place.at.distance_to_segment(a, b))
+                    .fold(f64::INFINITY, f64::min);
+                return if edge > 1.5 { 0.5 } else { 0.0 };
+            }
             _ => return 0.0,
         };
         let (mut before, mut best) = (0.0, (f64::INFINITY, 0.0));
@@ -467,33 +591,112 @@ impl DesignObject {
         if before > 0.0 { best.1 / before } else { 0.0 }
     }
 
-    /// The thread of the first stitches of the object: a color change at
-    /// its first stitch comes before it.
-    pub fn first_thread(&self) -> ThreadId {
-        let changes = self.stitch_functions.iter().rev();
-        let mut first = changes.filter(|f| f.thread().is_some() && self.part_before(f) <= 1e-6);
-        first.next().and_then(StitchFunction::thread).unwrap_or(self.thread)
+    /// What sews one after the other in the object: its threads, and the
+    /// functions with an object that sews inside it. The threads are the
+    /// color blocks of a lettering (ADR 0297) and the color changes inside the
+    /// object (ADR 0280), by their place. An object that sews nothing has its
+    /// own thread.
+    fn sew_steps(&self) -> Vec<SewStep> {
+        let blocks = match &self.kind {
+            ObjectKind::Lettering(l) => l.color_blocks(self.thread),
+            _ => None,
+        };
+        let functions = self.stitch_functions.iter().enumerate().take(StitchFunction::MAX);
+        let mut events: Vec<(f64, usize)> = functions
+            .filter(|(_, f)| f.thread().is_some() || f.inserted().is_some())
+            .map(|(i, f)| (self.part_before(f), i))
+            .collect();
+        if events.is_empty() && blocks.is_none() {
+            return vec![SewStep::Thread(self.thread)];
+        }
+        // Stable: at one place, in the order of the object.
+        events.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // The block of a function: the one with the letter part nearest to it.
+        let block_of = |at: Point| -> usize {
+            let mut best = (0, f64::INFINITY);
+            for (k, (_, letters)) in blocks.iter().flatten().enumerate() {
+                for part in letters.iter().flat_map(|x| &x.parts) {
+                    let d = distance_to(part, at);
+                    if d < best.1 - 1e-6 {
+                        best = (k, d);
+                    }
+                }
+            }
+            best.0
+        };
+        let own: Vec<ThreadId> = match &blocks {
+            Some(b) if !b.is_empty() => b.iter().map(|b| b.0).collect(),
+            _ => vec![self.thread],
+        };
+        let mut of_block: Vec<Vec<(f64, usize)>> = vec![Vec::new(); own.len()];
+        for (along, i) in events {
+            let k = if own.len() > 1 {
+                block_of(self.stitch_functions[i].place.at)
+            } else {
+                0
+            };
+            of_block[k].push((along, i));
+        }
+        let mut out = Vec::new();
+        for (mut now, events) in own.into_iter().zip(of_block) {
+            // The object sews between two functions with a way between them:
+            // no stitch comes before one at its start or after one at its end.
+            let mut from = 0.0;
+            for (along, i) in events {
+                if along > from + 1e-6 {
+                    out.push(SewStep::Thread(now));
+                    from = along;
+                }
+                let f = &self.stitch_functions[i];
+                now = f.thread().unwrap_or(now);
+                out.extend(f.inserted().map(|id| SewStep::Object { index: i, id }));
+            }
+            if from < 1.0 - 1e-6 {
+                out.push(SewStep::Thread(now));
+            }
+        }
+        out
     }
 
-    /// The thread of the last stitches of the object.
+    /// The threads that the object sews with, one after the other, with no
+    /// thread two times in a row. The objects that sew inside it are not
+    /// here: [`Design::sew_threads_with`].
+    pub fn sew_threads(&self) -> Vec<ThreadId> {
+        let threads = self.sew_steps().into_iter().filter_map(|s| match s {
+            SewStep::Thread(t) => Some(t),
+            SewStep::Object { .. } => None,
+        });
+        let mut all: Vec<ThreadId> = threads.collect();
+        all.dedup();
+        all
+    }
+
+    /// The thread of the first stitches of the object
+    /// ([`Self::sew_threads`]).
+    pub fn first_thread(&self) -> ThreadId {
+        self.sew_threads().first().copied().unwrap_or(self.thread)
+    }
+
+    /// The thread of the last stitches of the object: the needle goes on
+    /// with it ([`Self::sew_threads`]).
     pub fn last_thread(&self) -> ThreadId {
-        let changes = self.stitch_functions.iter().filter(|f| f.thread().is_some());
-        // (A color change at the last stitch has no stitch after it.)
-        let last = changes
-            .map(|f| (self.part_before(f), f))
-            .filter(|(along, _)| *along < 1.0 - 1e-6)
-            .max_by(|a, b| a.0.total_cmp(&b.0));
-        last.and_then(|(_, f)| f.thread()).unwrap_or(self.thread)
+        self.sew_threads().last().copied().unwrap_or(self.thread)
     }
 
     /// Each place of the object that names a thread.
     pub fn threads_mut(&mut self) -> impl Iterator<Item = &mut ThreadId> {
-        std::iter::once(&mut self.thread).chain(self.stitch_functions.iter_mut().filter_map(StitchFunction::thread_mut))
+        let letters = match &mut self.kind {
+            ObjectKind::Lettering(l) => Some(l.named_threads_mut()),
+            _ => None,
+        };
+        std::iter::once(&mut self.thread)
+            .chain(letters.into_iter().flatten())
+            .chain(self.stitch_functions.iter_mut().filter_map(StitchFunction::thread_mut))
     }
 
     /// `true` if the object sews with thread `t` (see [`Self::threads`]).
     pub fn uses_thread(&self, t: ThreadId) -> bool {
-        self.thread == t || self.stitch_functions.iter().any(|f| f.thread() == Some(t))
+        self.threads().contains(&t)
     }
 }
 
@@ -564,6 +767,25 @@ mod tests {
         (d, id, [red, blue])
     }
 
+    /// The threads one after the other, with the changes in their place.
+    #[test]
+    fn an_object_knows_the_order_of_its_threads() {
+        let (mut d, id, [red, blue]) = design();
+        assert_eq!(d.object(id).unwrap().sew_threads(), [red, blue]);
+        let o = d.object_mut(id).unwrap();
+        o.stitch_functions.push(StitchFunction::new(
+            place(25.0, 0.9),
+            FunctionKind::Color { thread: red },
+        ));
+        assert_eq!(o.sew_threads(), [red, blue, red]);
+        // At its start and at its end.
+        o.stitch_functions = vec![
+            StitchFunction::new(place(30.0, 1.0), FunctionKind::Color { thread: red }),
+            StitchFunction::new(place(0.0, 0.0), FunctionKind::Color { thread: blue }),
+        ];
+        assert_eq!(o.sew_threads(), [blue]);
+    }
+
     /// The line of `design`, with a second line that sews inside it, and a
     /// third.
     fn nested() -> (crate::Document, [ObjectId; 3]) {
@@ -586,7 +808,7 @@ mod tests {
         let order = |d: &Design| d.objects().iter().map(|o| o.id).collect::<Vec<_>>();
         assert_eq!(order(doc.design()), [a, c, b], "right after its host");
         assert_eq!(doc.design().sewn_color_blocks()[0].1, [a, b]);
-        assert_eq!(crate::project::version_of(doc.design()), 1);
+        assert_eq!(crate::project::version_of(doc.design()), 2);
         let back = crate::project::from_str(&crate::project::to_string(doc.design())).unwrap();
         assert_eq!(host_of(&back, c), Some(a));
         // A copy of both has its own object inside; a copy of the host has

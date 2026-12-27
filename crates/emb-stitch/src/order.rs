@@ -25,7 +25,7 @@
 use std::collections::HashMap;
 
 use emb_geom::{BBox, Point, Transform};
-use emb_model::{Design, DesignObject, ObjectId, RunPass};
+use emb_model::{Design, DesignObject, Inserted, ObjectId, RunPass};
 
 use crate::object::{Run, StitchCache};
 
@@ -39,26 +39,26 @@ struct Guests<'a> {
     design: &'a Design,
     /// The outermost host of each guest.
     host: HashMap<ObjectId, ObjectId>,
+    inside: HashMap<ObjectId, Inserted>,
 }
 
 impl<'a> Guests<'a> {
     fn of(design: &'a Design) -> Guests<'a> {
         let inside = design.inserted();
-        let host = inside.keys().map(|&guest| {
-            let mut at = guest;
-            // (`inserted` has no rings; the count is only a guard.)
-            for _ in 0..inside.len() {
-                match inside.get(&at) {
-                    Some(i) => at = i.host,
-                    None => break,
+        let host = (inside.keys())
+            .map(|&guest| {
+                let mut at = guest;
+                // (`inserted` has no rings; the count is only a guard.)
+                for _ in 0..inside.len() {
+                    match inside.get(&at) {
+                        Some(i) => at = i.host,
+                        None => break,
+                    }
                 }
-            }
-            (guest, at)
-        });
-        Guests {
-            design,
-            host: host.collect(),
-        }
+                (guest, at)
+            })
+            .collect();
+        Guests { design, host, inside }
     }
 
     /// The objects with a place of their own in the sew order.
@@ -95,6 +95,23 @@ impl<'a> Guests<'a> {
             .flat_map(|id| groups.remove(&id).unwrap_or_default())
             .collect()
     }
+
+    /// The end of the block of objects at the start of `objects` that can sew
+    /// in each order with the same color changes: each of them starts and ends
+    /// with the same thread. An object that starts and ends with different
+    /// threads (ADR 0280, 0297) is a block of its own.
+    fn block_end(&self, objects: &[&DesignObject]) -> usize {
+        let one = |o: &DesignObject| {
+            let threads = self.design.sew_threads_with(o, &self.inside);
+            threads.first().filter(|t| threads.last() == Some(t)).copied()
+        };
+        let Some(thread) = objects.first().and_then(|o| one(o)) else {
+            return 1.min(objects.len());
+        };
+        (objects.iter())
+            .position(|o| !o.kind.sews() || one(o) != Some(thread))
+            .unwrap_or(objects.len())
+    }
 }
 
 /// All objects of the design in a sew order with less travel (see the
@@ -116,11 +133,7 @@ pub fn optimized_order(design: &Design, cache: &mut StitchCache) -> Vec<ObjectId
             i += 1;
             continue;
         }
-        let thread = objects[i].thread;
-        let end = objects[i..]
-            .iter()
-            .position(|o| !o.kind.sews() || o.thread != thread)
-            .map_or(objects.len(), |n| i + n);
+        let end = guests.block_end(&objects[i..]) + i;
         let block = &objects[i..end];
         for id in block_order(block, &guests, &mut needle, cache) {
             out.push(id);
@@ -128,6 +141,35 @@ pub fn optimized_order(design: &Design, cache: &mut StitchCache) -> Vec<ObjectId
         i = end;
     }
     guests.with_guests(out)
+}
+
+/// Does `op`, which changes the sew order to have fewer color changes
+/// ([`Design::optimize_color_changes`], [`Design::group_by_color`]), and takes
+/// it back if the stitch plan has more changes after it. The place of a
+/// color change inside an object is known only in the plan, so a design with
+/// one is counted there. `true` if the design changed.
+pub fn with_fewer_changes(
+    design: &mut Design,
+    op: impl FnOnce(&mut Design) -> bool,
+    opts: &crate::PlanOptions,
+    cache: &mut StitchCache,
+) -> bool {
+    let before = design.clone();
+    if !op(design) {
+        return false;
+    }
+    let inside = |o: &DesignObject| {
+        let mut functions = o.stitch_functions.iter();
+        functions.any(|f| f.thread().is_some() || f.inserted().is_some())
+    };
+    if design.objects().iter().any(|o| inside(o)) {
+        let mut colors = |d: &Design| crate::build_plan(d, opts, cache).stitches.threads.len();
+        if colors(design) > colors(&before) {
+            *design = before;
+            return false;
+        }
+    }
+    true
 }
 
 /// The width of the bands of a cap order, in mm.
@@ -151,11 +193,7 @@ pub fn cap_order(design: &Design) -> Vec<ObjectId> {
             i += 1;
             continue;
         }
-        let thread = objects[i].thread;
-        let end = objects[i..]
-            .iter()
-            .position(|o| !o.kind.sews() || o.thread != thread)
-            .map_or(objects.len(), |n| i + n);
+        let end = guests.block_end(&objects[i..]) + i;
         let block = &objects[i..end];
         let boxes: Vec<Option<BBox>> = block.iter().map(|o| guests.bbox(o)).collect();
         let keys: Vec<(i64, f64)> = boxes

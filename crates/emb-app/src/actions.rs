@@ -235,6 +235,25 @@ pub(crate) fn replace_with(d: &mut Design, id: ObjectId, parts: Vec<ObjectKind>)
     d.replace_with(id, parts)
 }
 
+/// The objects that lettering `o` becomes with Break Apart: its parts in the
+/// order in which they sew, with their threads (ADR 0297). A knockout is not
+/// in the parts. `None`: one part.
+fn letter_objects(o: &DesignObject) -> Option<Vec<(emb_model::ThreadId, ObjectKind)>> {
+    let mut whole = o.clone();
+    let ObjectKind::Lettering(l) = &mut whole.kind else {
+        return None;
+    };
+    l.knockout = None;
+    let mut parts = emb_stitch::object::sewn_parts(&whole);
+    if parts.is_empty()
+        && let ObjectKind::Lettering(l) = &o.kind
+    {
+        // Too large to sew.
+        parts = l.parts().map(|p| (o.thread, p.clone())).collect();
+    }
+    (parts.len() > 1).then_some(parts)
+}
+
 fn segments_cross(p: Point, q: Point, a: Point, b: Point) -> bool {
     let d1 = (q - p).cross(a - p);
     let d2 = (q - p).cross(b - p);
@@ -564,7 +583,7 @@ impl AppState {
             return;
         }
         let design = self.doc.design();
-        let parts: Vec<(ObjectId, Vec<ObjectKind>)> = self
+        let parts: Vec<(ObjectId, Vec<(emb_model::ThreadId, ObjectKind)>)> = self
             .sel()
             .into_iter()
             .filter_map(|id| design.object(id))
@@ -594,7 +613,7 @@ impl AppState {
                         })
                         .collect(),
                     // Lettering becomes its satin and fill parts (no longer text).
-                    ObjectKind::Lettering(l) => l.parts().cloned().collect(),
+                    ObjectKind::Lettering(_) => return letter_objects(o).map(|p| (o.id, p)),
                     // A filled vector: one for each shape with its holes; else
                     // one for each path.
                     ObjectKind::Vector { path, style } => {
@@ -644,7 +663,7 @@ impl AppState {
                         })
                         .collect(),
                 };
-                (parts.len() > 1).then_some((o.id, parts))
+                (parts.len() > 1).then(|| (o.id, parts.into_iter().map(|k| (o.thread, k)).collect::<Vec<_>>()))
             })
             .collect();
         // Grouped objects come out of their group too, so each one can be
@@ -670,7 +689,7 @@ impl AppState {
             }
             parts
                 .into_iter()
-                .flat_map(|(id, p)| replace_with(d, id, p))
+                .flat_map(|(id, p)| d.replace_with_parts(id, p))
                 .collect::<Vec<_>>()
         });
         let mut keep: Vec<ObjectId> = sel.into_iter().filter(|id| !split.contains(id)).collect();

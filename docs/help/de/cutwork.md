@@ -61,7 +61,9 @@ Test: Noch kein Bohrer hat eine Datei des Programms gestickt.
 
 Die Linien bleiben an ihrer Stelle in der Stickreihenfolge. Sie sind eine
 Farbe mit dem Namen Borer, ohne Vernähstiche und ohne Fadenschnitte. Der
-Bohrer beginnt bei dieser Farbe und hört bei der nächsten auf.
+Bohrer beginnt bei dieser Farbe und hört bei der nächsten auf. Auch **Nach Farbe gruppieren**
+und ein Design mit allen Namen einer Liste lassen jeden Schnitt zwischen den
+Stichen davor und danach, damit kein Schnitt durch einen Rand geht.
 
 Nur **DST**- und **TBF**-Dateien (Tajima) und **U01**-Dateien (Barudan)
 können einen Bohrer benutzen. Eine TBF- oder U01-Datei hat die Nadel. Bei

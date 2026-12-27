@@ -320,7 +320,7 @@ impl AppState {
         let n = self.doc.edit(tr("Threads from picture"), |d| {
             let mut n = 0;
             for look in looks {
-                if d.threads.iter().any(|t| t.color == look.color) {
+                if d.threads.iter().any(|t| t.color == look.color && !t.borer) {
                     continue;
                 }
                 let id = d.add_thread(look.name.clone(), look.color);

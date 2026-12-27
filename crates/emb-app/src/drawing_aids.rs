@@ -263,9 +263,15 @@ fn copied(src: &ObjectKind, dst: &ObjectKind) -> Option<ObjectKind> {
             b.font = a.font.clone();
             b.height_mm = a.height_mm;
             b.letter_spacing_mm = a.letter_spacing_mm;
+            b.spacing_table = a.spacing_table.clone();
+            b.width_percent = a.width_percent;
+            b.slant_deg = a.slant_deg;
+            b.flourish = a.flourish;
+            b.fit = a.fit;
             b.line_spacing = a.line_spacing;
             b.justify = a.justify;
             b.order = a.order;
+            b.line_order = a.line_order;
             b.connection = a.connection;
             b.trim_over_mm = a.trim_over_mm;
             b.kerning = a.kerning;

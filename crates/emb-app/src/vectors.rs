@@ -523,14 +523,19 @@ impl AppState {
     /// linked. One undo step.
     pub fn convert_to_vectors(&mut self) {
         let design = self.doc.design();
-        let work: Vec<(ObjectId, ObjectKind, Rgb)> = self
+        let color_of = |t| design.thread(t).map_or(Rgb(0, 0, 0), |t| t.color);
+        let work: Vec<(ObjectId, Vec<ObjectKind>, Rgb)> = self
             .sel()
             .into_iter()
             .filter_map(|id| design.object(id))
-            .filter_map(|o| {
-                let color = design.thread(o.thread).map_or(Rgb(0, 0, 0), |t| t.color);
-                to_vector(&o.kind, color).map(|k| (o.id, k, color))
+            .map(|o| {
+                (
+                    o.id,
+                    emb_model::vector::object_vectors(o, &color_of),
+                    color_of(o.thread),
+                )
             })
+            .filter(|w| !w.1.is_empty())
             .collect();
         if work.is_empty() {
             self.message = tr("Select embroidery objects first (not stitches from a machine file).").into();
@@ -544,7 +549,7 @@ impl AppState {
                     d.convert_linked(id, None, &|k: &ObjectKind| to_vector(k, color))?;
                     new.push(id);
                 } else {
-                    new.extend(crate::actions::replace_with(d, id, vec![k]));
+                    new.extend(crate::actions::replace_with(d, id, k));
                 }
             }
             Ok::<_, emb_model::ShapeError>(new)

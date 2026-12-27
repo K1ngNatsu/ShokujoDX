@@ -44,8 +44,8 @@ un ajuste para ver qué hace.
 
 Seleccione más objetos para cambiarlos todos. **Ajustes de puntada**
 muestra los ajustes del primer objeto de un tipo (puntadas rectas,
-columnas de satén, rellenos o apliques), y un cambio se aplica a todos
-los objetos seleccionados de ese tipo. Cada objeto conserva sus otros
+columnas de satén, rellenos, apliques o letras), y un cambio se aplica a todos
+los objetos seleccionados de ese tipo. Cada texto conserva sus palabras, su línea base y su lugar. Cada objeto conserva sus otros
 ajustes y sus posiciones (por ejemplo el centro de un relleno radial).
 Con objetos de varios tipos, **Ajustes de** elige el tipo. **Tipo de
 puntada** vuelve a crear los objetos seleccionados como rellenos,

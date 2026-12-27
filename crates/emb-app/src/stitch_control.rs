@@ -523,7 +523,7 @@ pub fn rows_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fill
 /// How much shorter the short rows of staggered ends are at the start, mm.
 const DEFAULT_SHORT_MM: f64 = 0.5;
 
-fn rows_fields(ui: &mut egui::Ui, p: &mut FillParams) -> Fields {
+pub fn rows_fields(ui: &mut egui::Ui, p: &mut FillParams) -> Fields {
     let mut f = Fields::default();
     if p.pattern.has_row_offsets() {
         offsets_fields(ui, &mut f, &mut p.row_offsets);
@@ -761,7 +761,7 @@ pub fn column_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Sa
     });
 }
 
-fn column_fields(ui: &mut egui::Ui, p: &mut SatinParams, weight: Option<u16>) -> Fields {
+pub fn column_fields(ui: &mut egui::Ui, p: &mut SatinParams, weight: Option<u16>) -> Fields {
     let mut f = Fields::default();
     ui.horizontal(|ui| {
         let tip = tr(
