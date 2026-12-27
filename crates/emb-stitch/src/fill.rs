@@ -397,8 +397,9 @@ pub fn sew_tatami(shape: &Shape, t: &Tatami, entry: Point, exit: Option<Point>, 
 }
 
 /// As [`sew_tatami`]; `before` sews before the rows of each section (its
-/// underlay). The rows of the section then start at its corner nearest to
-/// the needle.
+/// underlay). The rows of the section then start at the corner from which
+/// they end nearest to the next section: the way to that corner is under
+/// the rows, and the way on from their end would be on top of them.
 pub fn sew_tatami_with<'a>(
     shape: &Shape,
     t: &Tatami,
@@ -552,6 +553,22 @@ pub fn sew_tatami_with<'a>(
                 && let Some(at) = to
             {
                 (_, last_first, right) = nearest(&sec, to_rows.apply(at));
+                let mut best = f64::INFINITY;
+                for (start_last, start_right) in [
+                    (last_first, right),
+                    (last_first, !right),
+                    (!last_first, right),
+                    (!last_first, !right),
+                ] {
+                    // The rows go there and back, one after the other.
+                    let odd = t.split.double || !sec.len().is_multiple_of(2);
+                    let end_right = start_right == odd;
+                    let end = corner(&sec, !start_last, end_right, &t);
+                    let d = todo.iter().map(|s| nearest(s, end).0).fold(f64::INFINITY, f64::min);
+                    if d < best {
+                        (best, last_first, right) = (d, start_last, start_right);
+                    }
+                }
             }
         }
         if last_first {

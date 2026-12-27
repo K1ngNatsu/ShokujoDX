@@ -187,9 +187,9 @@ and the pictures of the windows.
 - The angle of an underlay layer is relative to its fill, but a rotation of
   the fill turned the layer too (ADR 0258).
 - The travel between the parts of a satin fill went across parts that were
-  sewn, on top. It goes round them, or to another part first, where there is
-  such a way (ADR 0261). The snapshots `texture-fills` and `patterns` changed
-  for this; no trim is new.
+  sewn, on top. This is for all column types and the flexi split. It goes
+  round them, or to another part first, where that is better (ADR 0261, and
+  the independent audit below). No snapshot of before the phase changes.
 
 **Fixed: faults of the phase.**
 
@@ -211,6 +211,35 @@ of them with wrong values: no panic, no needle point that is not a number, no
 plan over 2 s, two plans of a design are always the same, and a design is the
 same after its project file. The other golden snapshots of before the phase
 are the same to the bit.
+
+**Fixed: the findings of an independent audit** (2026-12-27).
+
+- The curve gap made short stitches on manual lines.
+- Travel at an own margin of 0.9 to 1 mm went on sewn rows: on 546 random
+  fills with straight rows, 322 mm showed at 0.9 mm; now 9 mm (3 mm at the
+  standard margin).
+- The new travel of fills of columns was worse in some designs. The way of
+  before now stays unless a new one is better: of 14,093 random designs, 5,918
+  change, none has more trims, and none shows more travel. The first form
+  also had no limit of its time: a fill of 300 mm with 9 holes and an
+  overlap needed 2.7 s; now 0.2 s.
+- A travel margin of 0.3 mm was not the same as the standard.
+- **Own layers** did not start with the layers of now for lines with a width
+  and for lettering.
+- The Ink/Stitch writer used the spacing for the thread for column types
+  that do not have it, and gave no message for the row offsets of a
+  gradient, for layers with other stitch lengths and for the repeats of a
+  zigzag line.
+- A mirror did not mirror the own offsets of rows, nor the underlay layers
+  in the settings of lettering.
+- Repeats with the hand stitch did not sew on the same needle points.
+- Test swatches offered settings that change nothing for the object.
+- Turning with one angle line or none kept a fill type that has no rows.
+- The texts of **Jump** did not say that a long jump of a DST file is often
+  a trim, and that VP3 has no jumps.
+- Pictures: underlay for each section put long travel along the edge on top
+  of the rows; the corner of the sheet longest-point was not sharp enough
+  for its values.
 
 **Left as they are.** The list is in `docs/design/open-work.md`, "Stitch
 control". **Open.** The owner sews the kit

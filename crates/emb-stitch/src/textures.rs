@@ -203,6 +203,7 @@ const SECTION_ROW_MM: f64 = 0.25;
 
 /// A column section: its geometry and the middles of its first and last
 /// lines (inside the shape).
+#[derive(Clone)]
 pub(crate) struct Section {
     pub geometry: SatinGeometry,
     pub ends: (Point, Point),
@@ -474,39 +475,133 @@ fn columns(
         Some(dir) if dir.points.len() >= 2 => guided_sections(shape, dir, spacing, p.section_overlap_mm),
         _ => column_sections(shape, p.angle_deg, spacing, p.section_overlap_mm),
     };
-    // The travel to the next part goes round the parts that are sewn: on
-    // top of their long stitches it shows (ADR 0261). With no way round
-    // them it goes across, as before: a satin fill of one shape has no trims
-    // inside it. A fill with own settings of its parts is to look good: its
-    // needle path starts again there, as in the other fills (ADR 0210).
+    // A fill with own settings of its parts is to look good: the travel to
+    // the next part goes round the parts that are sewn (on top of their long
+    // stitches it shows), and with no way round them its needle path starts
+    // again, as in the other fills (ADR 0210, ADR 0261).
+    let many = todo.len() > MAX_COMPARED;
     if p.has_part_settings() {
-        sewer.track_sewn();
-    } else {
-        sewer.track_sewn_joined();
+        let mut best: Option<(Sewer, f64)> = None;
+        for ways in [Ways::Middle, Ways::Edge].into_iter().filter(|_| !many) {
+            let mut round = sewer.clone();
+            round.track_sewn();
+            if !sew_round(&todo, &params, entry, &mut round, ways) {
+                break;
+            }
+            let shows = round.shown_mm(p.hand_mm);
+            if best
+                .as_ref()
+                .is_none_or(|(b, most)| round.no_more_trims(b) && shows < *most)
+            {
+                best = Some((round, shows));
+            }
+        }
+        match best {
+            Some((round, _)) => *sewer = round,
+            // Very many parts: the travel takes the short way.
+            None => sew_sections(&mut todo, &params, entry, sewer, Ways::Middle),
+        }
+        return;
     }
-    sew_sections(&mut todo, &params, entry, sewer);
+    // The other fills sew the nearest part next, with the travel along the
+    // edge. Only where that travel shows on sewn stitches, the way round the
+    // sewn parts is made too (two ways), and the best one is used, but only
+    // if it has no more trims and shows less.
+    let start = (todo.len() > 1 && !many).then(|| (sewer.clone(), todo.clone()));
+    sew_sections(&mut todo, &params, entry, sewer, Ways::Middle);
+    let Some((start, todo)) = start else { return };
+    let mut most = sewer.shown_mm(p.hand_mm) - MIN_GAIN_MM;
+    if most < 0.0 {
+        return;
+    }
+    let before = sewer.clone();
+    for ways in [Ways::Middle, Ways::Edge] {
+        let mut round = start.clone();
+        round.track_sewn_joined();
+        if !sew_round(&todo, &params, entry, &mut round, ways) {
+            return;
+        }
+        if round.no_more_trims(&before) {
+            let shows = round.shown_mm(p.hand_mm);
+            if shows <= most {
+                // The next way must be better than this one.
+                most = shows - 1e-6;
+                *sewer = round;
+            }
+        }
+    }
 }
+
+/// [`sew_sections`] with a sewer that goes round the sewn parts. `false` if
+/// it stopped: more than [`MAX_WORK`].
+fn sew_round(todo: &[Section], params: &SatinParams, entry: Point, sewer: &mut Sewer, ways: Ways) -> bool {
+    let travel = sewer.travel();
+    travel.limit_work(MAX_WORK);
+    sew_sections(&mut todo.to_vec(), params, entry, sewer, ways);
+    let done = !travel.out_of_work();
+    travel.limit_work(u64::MAX);
+    done
+}
+
+/// The most work to find the ways round the sewn parts
+/// ([`Travel::limit_work`]): a part of a second.
+const MAX_WORK: u64 = 50_000_000;
+
+/// Where the travel between the parts of a column fill starts and ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Ways {
+    /// In the middle of the last line of a part and of the first line of the
+    /// next one: the shortest way where the two meet.
+    Middle,
+    /// On the edge, at the last needle point of a part and the first one of
+    /// the next: the way along the edge does not go across the parts.
+    Edge,
+}
+
+/// The ways to sew the parts of a fill are compared for at most this
+/// many parts (the time).
+const MAX_COMPARED: usize = 400;
+/// The way round the sewn parts must show this much less travel, mm.
+const MIN_GAIN_MM: f64 = 0.5;
 
 /// [`sew_sections`] looks for a clean way to at most this many parts.
 const MAX_WAYS: usize = 8;
 
 /// `true` if the way from `at` to the nearer end of the section `s` crosses
 /// no stitches that are sewn.
-fn clean(sewer: &Sewer, s: &Section, at: Point) -> bool {
-    let near = if s.ends.0.distance(at) <= s.ends.1.distance(at) {
-        s.ends.0
+fn clean(sewer: &Sewer, s: &Section, at: Point, ways: Ways) -> bool {
+    let forward = s.ends.0.distance(at) <= s.ends.1.distance(at);
+    let near = if forward { s.ends.0 } else { s.ends.1 };
+    let line = if forward {
+        s.geometry.rungs.first()
     } else {
-        s.ends.1
+        s.geometry.rungs.last()
     };
-    sewer.has_clean_way(near)
+    match (ways, line) {
+        (Ways::Edge, Some(l)) => sewer.has_clean_way(l.0),
+        _ => sewer.has_clean_way(near),
+    }
+}
+
+/// The end of `line` nearest `p`.
+fn end_near(line: (Point, Point), p: Point) -> Point {
+    if line.0.distance(p) <= line.1.distance(p) {
+        line.0
+    } else {
+        line.1
+    }
 }
 
 /// Sews column sections, each time the one with an end nearest to the
 /// needle, with travel inside the shape to its start.
-pub(crate) fn sew_sections(todo: &mut Vec<Section>, params: &SatinParams, entry: Point, sewer: &mut Sewer) {
+pub(crate) fn sew_sections(todo: &mut Vec<Section>, params: &SatinParams, entry: Point, sewer: &mut Sewer, ways: Ways) {
     let overlaps = todo.iter().any(|s| s.on.iter().any(|l| !l.is_empty()));
     let mut done: Vec<Region> = Vec::new();
     while !todo.is_empty() {
+        if sewer.tracks_sewn() && sewer.travel().out_of_work() {
+            // Too large: the caller takes another way.
+            return;
+        }
         let at = sewer.needle().unwrap_or(entry);
         // Ties go to the first section, so the result is deterministic.
         let mut best = (f64::INFINITY, 0);
@@ -517,8 +612,9 @@ pub(crate) fn sew_sections(todo: &mut Vec<Section>, params: &SatinParams, entry:
             }
         }
         // Where the way to the nearest part crosses parts that are sewn, a
-        // part that is a little farther, with a clean way, goes first.
-        if !clean(sewer, &todo[best.1], at) {
+        // part that is a little farther, with a clean way, goes first (only
+        // when the sewer goes round the sewn parts).
+        if sewer.tracks_sewn() && !clean(sewer, &todo[best.1], at, ways) {
             let mut near: Vec<(f64, usize)> = todo
                 .iter()
                 .map(|s| s.ends.0.distance(at).min(s.ends.1.distance(at)))
@@ -526,7 +622,7 @@ pub(crate) fn sew_sections(todo: &mut Vec<Section>, params: &SatinParams, entry:
                 .collect();
             near.sort_by(|a, b| a.0.total_cmp(&b.0));
             near.truncate(MAX_WAYS);
-            if let Some(&(_, i)) = near.iter().find(|(_, i)| clean(sewer, &todo[*i], at)) {
+            if let Some(&(_, i)) = near.iter().find(|(_, i)| clean(sewer, &todo[*i], at, ways)) {
                 best.1 = i;
             }
         }
@@ -547,13 +643,25 @@ pub(crate) fn sew_sections(todo: &mut Vec<Section>, params: &SatinParams, entry:
         } else {
             sec.ends.1
         };
-        sewer.go_to(near);
+        let forward = near == sec.ends.0;
+        let rungs = &sec.geometry.rungs;
+        let (first, last) = if forward {
+            (rungs.first(), rungs.last())
+        } else {
+            (rungs.last(), rungs.first())
+        };
+        match (ways, first, pts.first()) {
+            (Ways::Edge, Some(&line), Some(&p)) => sewer.go_to_row(p, end_near(line, p)),
+            _ => sewer.go_to(near),
+        }
         sewer.stitch(pts);
         // The same for the travel to the next section: it starts in the
         // middle of the last line, along the last stitch.
         if !todo.is_empty() {
-            let far = if near == sec.ends.0 { sec.ends.1 } else { sec.ends.0 };
-            sewer.stitch([far]);
+            match (ways, last, sewer.needle()) {
+                (Ways::Edge, Some(&line), Some(n)) => sewer.end_row(end_near(line, n)),
+                _ => sewer.stitch([if forward { sec.ends.1 } else { sec.ends.0 }]),
+            }
         }
     }
 }
@@ -1349,5 +1457,103 @@ mod tests {
             assert!(inside(&shape.inset(-0.5), &runs), "{overlap} {margin}");
             assert!(runs.iter().map(Vec::len).sum::<usize>() < 2000);
         }
+    }
+
+    fn star(points: usize, deep: f64) -> Shape {
+        let pts: Vec<Point> = (0..2 * points)
+            .map(|k| {
+                let (s, c) = emb_geom::math::sin_cos_deg(180.0 * k as f64 / points as f64);
+                Point::new(c, s) * if k % 2 == 0 { 29.0 } else { 29.0 * deep }
+            })
+            .collect();
+        Shape::new(
+            &[Polyline {
+                points: pts,
+                closed: true,
+            }],
+            &[],
+        )
+    }
+
+    /// The audit of P25: the way round the sewn parts is used only where it
+    /// has no more trims and shows less travel than the way of before.
+    #[test]
+    fn satin_fills_keep_the_better_way() {
+        let (mut better, mut same) = (0, 0);
+        for i in 0..60 {
+            let shape = star(5 + i % 5, 0.5 + 0.1 * (i % 4) as f64);
+            let p = FillParams {
+                angle_deg: 9.0 * i as f64,
+                ..FillParams::default().with_pattern(FillPattern::Columns {
+                    column: emb_model::ColumnPattern::Satin,
+                })
+            };
+            let travel = Travel::new(&shape);
+            let mut now = Sewer::new(&travel, 3.0);
+            super::sew(&shape, &p, Point::ZERO, &mut now);
+            // The nearest part next, with no look at the sewn parts.
+            let mut before = Sewer::new(&travel, 3.0);
+            let params = SatinParams {
+                spacing_mm: p.spacing_mm,
+                pull_compensation_mm: p.pull_compensation_mm,
+                underlay: Underlay::None,
+                split_mm: p.stitch_length_mm,
+                ..SatinParams::default()
+            };
+            let mut todo = column_sections(&shape, p.angle_deg, p.spacing_mm, 0.0);
+            sew_sections(&mut todo, &params, Point::ZERO, &mut before, Ways::Middle);
+            assert!(now.no_more_trims(&before), "{i}");
+            let (a, b) = (now.shown_mm(0.0), before.shown_mm(0.0));
+            if now.runs == before.runs {
+                same += 1;
+            } else {
+                assert!(a <= b - MIN_GAIN_MM, "{i}: {a} mm shows, {b} mm before");
+                better += 1;
+            }
+        }
+        assert!(better > 5 && same > 5, "{better} {same}");
+    }
+
+    /// The audit of P25: the standard margin as a number is the standard.
+    #[test]
+    fn the_standard_travel_margin_is_no_own_setting() {
+        let sew = |travel_margin_mm: f64| {
+            let p = FillParams {
+                travel_margin_mm,
+                angle_deg: 20.0,
+                ..FillParams::default().with_pattern(FillPattern::Columns {
+                    column: emb_model::ColumnPattern::Satin,
+                })
+            };
+            let shape = star(6, 0.6);
+            let travel = Travel::with_margin(&shape, travel_margin_mm);
+            let mut sewer = Sewer::new(&travel, 3.0);
+            super::sew(&shape, &p, Point::ZERO, &mut sewer);
+            (p.has_part_settings(), sewer.finish())
+        };
+        assert!(!sew(0.3).0 && sew(0.5).0);
+        assert_eq!(sew(0.3), sew(0.0));
+    }
+
+    /// The audit of P25: the searches for a way round the sewn parts stop at
+    /// a limit of their work, and the fill then sews in the short way.
+    #[test]
+    fn the_way_round_the_parts_has_a_limit() {
+        let shape = star(8, 0.6);
+        let travel = Travel::new(&shape);
+        let mut sewer = Sewer::new(&travel, 3.0);
+        sewer.track_sewn();
+        travel.limit_work(10);
+        let mut todo = column_sections(&shape, 20.0, 0.4, 0.0);
+        sew_sections(
+            &mut todo,
+            &SatinParams::default(),
+            Point::ZERO,
+            &mut sewer,
+            Ways::Middle,
+        );
+        assert!(travel.out_of_work() && !todo.is_empty());
+        travel.limit_work(u64::MAX);
+        assert!(!travel.out_of_work());
     }
 }

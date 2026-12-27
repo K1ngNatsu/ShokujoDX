@@ -11,7 +11,7 @@ use std::sync::Arc;
 use emb_geom::{BBox, Point, Transform, math};
 
 use crate::object::fresh_revision;
-use crate::{Design, DesignObject, FillPattern, ObjectId, ObjectKind, Underlay, UnderlayLayer};
+use crate::{Design, DesignObject, FillParams, FillPattern, ObjectId, ObjectKind, Underlay, UnderlayLayer};
 
 /// Returns the stitch angle after the transform, in degrees in [0, 180).
 ///
@@ -53,6 +53,34 @@ fn transform_underlay(u: &mut Underlay, from: f64, to: f64, t: &Transform) {
     }
 }
 
+/// Turns and mirrors the settings of the rows of a fill that have a
+/// direction: the angle, the row layers of the underlay, the pull of each
+/// end and the offsets of the rows.
+fn transform_rows(p: &mut FillParams, t: &Transform) {
+    let from = p.angle_deg;
+    p.angle_deg = transform_angle(from, t);
+    transform_underlay(&mut p.underlay, from, p.angle_deg, t);
+    let dir = |deg: f64| {
+        let (s, c) = math::sin_cos_deg(deg);
+        Point::new(c, s)
+    };
+    // The angle now points the other way along the rows.
+    let along = t.apply_vector(dir(from)).dot(dir(p.angle_deg)) < 0.0;
+    if along && let Some(b) = p.pull_b_mm {
+        // The ends of the rows change places.
+        p.pull_b_mm = Some(p.pull_compensation_mm);
+        p.pull_compensation_mm = b;
+    }
+    if let Some(o) = &mut p.row_offsets {
+        // The rows are counted at a right angle to the angle.
+        let (x, y) = (
+            t.apply_vector(Point::new(1.0, 0.0)),
+            t.apply_vector(Point::new(0.0, 1.0)),
+        );
+        o.mirror(along != (x.cross(y) < 0.0), along);
+    }
+}
+
 impl ObjectKind {
     /// Applies the transform to the geometry and to the direction parameters.
     pub fn transform(&mut self, t: &Transform) {
@@ -79,21 +107,7 @@ impl ObjectKind {
                 for h in holes.iter_mut() {
                     *h = h.transformed(t);
                 }
-                let from = params.angle_deg;
-                params.angle_deg = transform_angle(from, t);
-                transform_underlay(&mut params.underlay, from, params.angle_deg, t);
-                // The ends of the rows change places when the angle now
-                // points the other way.
-                if let Some(b) = params.pull_b_mm {
-                    let dir = |deg: f64| {
-                        let (s, c) = math::sin_cos_deg(deg);
-                        Point::new(c, s)
-                    };
-                    if t.apply_vector(dir(from)).dot(dir(params.angle_deg)) < 0.0 {
-                        params.pull_b_mm = Some(params.pull_compensation_mm);
-                        params.pull_compensation_mm = b;
-                    }
-                }
+                transform_rows(params, t);
                 match &mut params.pattern {
                     FillPattern::Radial { center: Some(c) } | FillPattern::Circular { center: Some(c) } => {
                         *c = t.apply(*c)
@@ -158,7 +172,7 @@ impl ObjectKind {
             }
             ObjectKind::Lettering(l) => {
                 l.placement = l.placement.then(*t);
-                l.fill.angle_deg = transform_angle(l.fill.angle_deg, t);
+                transform_rows(&mut l.fill, t);
                 for part in l.parts_mut() {
                     part.transform(t);
                 }
@@ -590,6 +604,64 @@ mod tests {
         assert_eq!(turned(-45.0, Transform::rotate_deg(170.0)), (20.0, -45.0));
         assert_eq!(turned(90.0, Transform::scale(-1.0, 1.0)), (150.0, 90.0));
         assert_eq!(turned(20.0, Transform::scale(-1.0, 1.0)), (150.0, -20.0));
+    }
+
+    /// The audit of P25: two mirrors give the offsets of before, and a
+    /// mirror turns the steps of the rows the other way.
+    #[test]
+    fn row_offsets_mirror() {
+        use crate::RowOffsets;
+        let step = |f, b| RowOffsets::Step {
+            forward_percent: f,
+            back_percent: b,
+        };
+        let list = |v: &[f64]| RowOffsets::List {
+            offsets_percent: v.to_vec(),
+        };
+        let mirrored = |o: &RowOffsets, t: Transform| {
+            let mut p = FillParams {
+                angle_deg: 0.0,
+                row_offsets: Some(o.clone()),
+                ..FillParams::default()
+            };
+            transform_rows(&mut p, &t);
+            p.row_offsets.unwrap()
+        };
+        let (left, down) = (Transform::scale(-1.0, 1.0), Transform::scale(1.0, -1.0));
+        assert_eq!(mirrored(&step(30.0, 10.0), down), step(70.0, 90.0));
+        assert_eq!(
+            mirrored(&step(30.0, 10.0), Transform::rotate_deg(180.0)),
+            step(30.0, 10.0)
+        );
+        assert_eq!(mirrored(&list(&[0.0, 20.0, 50.0]), down), list(&[50.0, 20.0, 0.0]));
+        for o in [step(30.0, 10.0), list(&[0.0, 20.0, 50.0, 33.3])] {
+            for t in [left, down] {
+                assert_eq!(mirrored(&mirrored(&o, t), t), o);
+            }
+            assert_eq!(mirrored(&o, Transform::translate(5.0, 5.0)), o);
+        }
+        // The standard offsets are no setting, and stay none.
+        let mut p = FillParams::default();
+        transform_rows(&mut p, &left);
+        assert_eq!(p.row_offsets, None);
+    }
+
+    /// The audit of P25: the layers of the underlay of lettering mirror with
+    /// it, so new letters have the layers of the mirrored ones.
+    #[test]
+    fn the_underlay_of_lettering_mirrors() {
+        let layers = |angle| Underlay::Custom(vec![UnderlayLayer::tatami(0.5, 2.0, angle)]);
+        let mut l = crate::Lettering::new("A", Default::default(), 10.0, Point::ZERO);
+        l.fill.underlay = layers(30.0);
+        let mut k = ObjectKind::Lettering(Box::new(l));
+        k.transform(&Transform::rotate_deg(40.0));
+        let underlay = |k: &ObjectKind| match k {
+            ObjectKind::Lettering(l) => l.fill.underlay.clone(),
+            _ => unreachable!(),
+        };
+        assert_eq!(underlay(&k), layers(30.0));
+        k.transform(&Transform::scale(-1.0, 1.0));
+        assert_eq!(underlay(&k), layers(-30.0));
     }
 
     #[test]

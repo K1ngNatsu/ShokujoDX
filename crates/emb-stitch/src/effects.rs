@@ -37,17 +37,36 @@ pub fn hash01(seed: u64, i: u64) -> f64 {
     (z >> 11) as f64 / (1u64 << 53) as f64
 }
 
+/// Seed of the hand-stitch effect (needle path `i` has the seed + `i`).
+pub(crate) const HAND_SEED: u64 = 0x48414E44;
+
 /// Hand-stitch effect: moves each needle point but the first and the last
-/// by up to `amount` mm in a random direction.
-pub fn hand(points: &mut [Point], amount: f64, seed: u64) {
+/// by up to `amount` mm in a random direction. With `repeats`, the points
+/// have stitches that repeat ([`crate::running::bean`]): a point that is the
+/// point two before it stays on that point.
+pub fn hand(points: &mut [Point], amount: f64, seed: u64, repeats: bool) {
     if amount <= 0.0 || points.len() < 3 {
         return;
     }
     let n = points.len();
-    for (i, p) in points.iter_mut().enumerate().take(n - 1).skip(1) {
+    let before = if repeats { points.to_vec() } else { Vec::new() };
+    let again = |i: usize| repeats && i >= 2 && before[i] == before[i - 2];
+    // The last stitch repeats too: its other ends stay with the last point.
+    let mut end = n - 1;
+    while again(end) {
+        end -= 2;
+    }
+    for i in 1..n - 1 {
+        if i >= end && (i - end).is_multiple_of(2) {
+            continue;
+        }
+        if again(i) {
+            points[i] = points[i - 2];
+            continue;
+        }
         let a = std::f64::consts::TAU * hash01(seed, 2 * i as u64);
         let r = amount * hash01(seed, 2 * i as u64 + 1);
-        *p += Point::new(cos(a), sin(a)) * r;
+        points[i] += Point::new(cos(a), sin(a)) * r;
     }
 }
 
@@ -241,7 +260,7 @@ mod tests {
     fn hand_moves_inner_points_only() {
         let mut pts: Vec<Point> = (0..10).map(|i| Point::new(f64::from(i), 0.0)).collect();
         let before = pts.clone();
-        hand(&mut pts, 0.5, 1);
+        hand(&mut pts, 0.5, 1, false);
         assert_eq!(pts[0], before[0]);
         assert_eq!(pts[9], before[9]);
         assert!(pts.iter().zip(&before).all(|(a, b)| a.distance(*b) <= 0.5 + 1e-9));

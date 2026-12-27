@@ -233,26 +233,36 @@ pub fn curve_gap_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: 
 }
 
 /// The layers that **Own layers** starts with: those that the setting `from`
-/// sews on the object `kind` (with no object, or a line with a column: on a
-/// shape of a usual size). No underlay starts with the normal one.
+/// sews on the object `kind` (its columns, or with `fill` its fills; of
+/// lettering, those of most of its letters), or with no object on a shape of
+/// a usual size. The stitches stay the same until the user changes a layer:
+/// with no underlay, the list starts empty.
 pub fn start_layers(from: &Underlay, fill: bool, kind: Option<&ObjectKind>) -> Vec<UnderlayLayer> {
-    let from = if *from == Underlay::None {
-        Underlay::Auto
-    } else {
-        from.clone()
-    };
     let with = |kind: &ObjectKind| {
         let mut kind = kind.clone();
         match &mut kind {
             ObjectKind::Fill { params, .. } => params.underlay = from.clone(),
             ObjectKind::Satin { params, .. } => params.underlay = from.clone(),
+            ObjectKind::Running { params, .. } => {
+                if let Some(b) = &mut params.border {
+                    b.column.underlay = from.clone();
+                }
+            }
+            ObjectKind::Lettering(l) => {
+                if fill {
+                    l.fill.underlay = from.clone();
+                } else {
+                    l.satin.underlay = from.clone();
+                }
+                l.apply_params();
+            }
             _ => {}
         }
-        emb_stitch::object::underlay_layers(&kind).filter(|l| !l.is_empty())
+        emb_stitch::object::main_underlay_layers(&kind, from, fill)
     };
     kind.and_then(with)
         .or_else(|| with(&usual_shape(fill)))
-        .unwrap_or_else(|| vec![new_layer(fill)])
+        .unwrap_or_default()
 }
 
 /// A fill of 20 mm or a column 4 mm wide.
@@ -447,10 +457,25 @@ fn layer_fields(ui: &mut egui::Ui, f: &mut Fields, layer: &mut UnderlayLayer, fi
     }
 }
 
-/// The list of underlays and the fields of **Own layers** in a window with
-/// no object (the Lettering panel). Returns `true` while a field is dragged.
-pub fn underlay_fields(ui: &mut egui::Ui, salt: &str, u: &mut Underlay, fill: bool) -> bool {
-    crate::panels::underlay_combo(ui, salt, u, Some(&|from| start_layers(from, fill, None)));
+/// The list of underlays and the fields of **Own layers** for the lettering
+/// `l`. Returns `true` while a field is dragged.
+pub fn underlay_fields(ui: &mut egui::Ui, salt: &str, l: &mut emb_model::Lettering, fill: bool) -> bool {
+    let mut value = if fill {
+        l.fill.underlay.clone()
+    } else {
+        l.satin.underlay.clone()
+    };
+    let start = |from: &Underlay| start_layers(from, fill, Some(&ObjectKind::Lettering(Box::new(l.clone()))));
+    crate::panels::underlay_combo(ui, salt, &mut value, Some(&start));
+    let u = if fill {
+        &mut l.fill.underlay
+    } else {
+        &mut l.satin.underlay
+    };
+    *u = value;
+    if matches!(u, Underlay::Custom(_)) {
+        ui.weak(tr("All letters sew these layers, narrow and wide ones."));
+    }
     ui.push_id(salt, |ui| layers_fields(ui, u, fill)).inner.dragging
 }
 
@@ -986,12 +1011,12 @@ fn sections_fields(ui: &mut egui::Ui, p: &mut FillParams) -> Fields {
         let tip = tr("How far from the edge the travel stitches between the parts of the fill go. Use more when they show at the edge.");
         crate::kit::field(ui, tr("Travel from the edge")).on_hover_text(tip);
         // 0 is the standard margin: the field shows it.
-        let standard = emb_stitch::travel::TRAVEL_INSET_MM;
-        let mut v = if p.travel_margin_mm > 0.0 { p.travel_margin_mm } else { standard };
+        let mut v = p.own_travel_margin().unwrap_or(FillParams::TRAVEL_MARGIN_MM);
         let before = v;
         length_field(ui, &mut f, &mut v, 0.1..=5.0, tip);
         if v != before {
             p.travel_margin_mm = v;
+            p.travel_margin_mm = p.own_travel_margin().unwrap_or(0.0);
         }
     });
     f
@@ -1038,7 +1063,85 @@ mod tests {
                 let runs = |k: &ObjectKind| emb_stitch::object::underlay_layers(k);
                 assert_eq!(runs(&kind), runs(&own), "{from:?}");
             }
-            assert!(!start_layers(&Underlay::None, fill, None).is_empty());
+            assert!(start_layers(&Underlay::None, fill, None).is_empty());
+        }
+    }
+
+    /// The audit of P25: also for a line with a width and for lettering.
+    #[test]
+    fn own_layers_of_lines_and_lettering_keep_the_stitches() {
+        use emb_geom::{Path, Point};
+        let sew = |kind: &ObjectKind| {
+            let mut d = emb_model::Design::new("t");
+            let id = d.add_object(emb_model::ThreadId(0), kind.clone());
+            emb_stitch::object::stitch_object(d.object(id).unwrap(), Point::ZERO).unwrap()
+        };
+        let all = [
+            Underlay::None,
+            Underlay::Auto,
+            Underlay::Light,
+            Underlay::Heavy,
+            Underlay::Double,
+            Underlay::Lace,
+        ];
+        let line = Path::new()
+            .move_to(Point::ZERO)
+            .line_to(Point::new(20.0, 0.0))
+            .line_to(Point::new(20.0, 20.0));
+        for from in all {
+            for (width, corner) in [
+                (1.2, emb_model::Corner::Mitre),
+                (2.5, emb_model::Corner::Lap),
+                (7.0, emb_model::Corner::Mitre),
+            ] {
+                let with = |u: Underlay| {
+                    let mut b = emb_model::LineBorder::new(width, emb_model::ColumnPattern::Satin);
+                    b.corner = corner;
+                    b.column.underlay = u;
+                    ObjectKind::Running {
+                        path: line.clone(),
+                        params: RunningParams {
+                            border: Some(b),
+                            ..RunningParams::default()
+                        },
+                    }
+                };
+                let kind = with(from.clone());
+                let own = with(Underlay::Custom(start_layers(&from, false, Some(&kind))));
+                assert_eq!(sew(&kind), sew(&own), "{from:?} {width}");
+            }
+            // Letters of one width: narrow columns, and a fill.
+            for (width, fill) in [(1.2, false), (7.0, false), (0.0, true)] {
+                let part = if fill {
+                    ObjectKind::Fill {
+                        outer: Path::ellipse(Point::ZERO, 2.0, 2.0),
+                        holes: Vec::new(),
+                        params: FillParams::default(),
+                    }
+                } else {
+                    ObjectKind::Satin {
+                        geometry: SatinGeometry::from_centerline(
+                            &Path::new().move_to(Point::ZERO).line_to(Point::new(0.0, 20.0)),
+                            width,
+                        ),
+                        params: SatinParams::default(),
+                    }
+                };
+                let with = |u: Underlay| {
+                    let mut l = emb_model::Lettering::new("I", Default::default(), 10.0, Point::ZERO);
+                    l.letters = vec![emb_model::Letter {
+                        parts: vec![part.clone()],
+                        ..emb_model::Letter::default()
+                    }];
+                    l.fill.underlay = u.clone();
+                    l.satin.underlay = u;
+                    l.apply_params();
+                    ObjectKind::Lettering(Box::new(l))
+                };
+                let kind = with(from.clone());
+                let own = with(Underlay::Custom(start_layers(&from, fill, Some(&kind))));
+                assert_eq!(sew(&kind), sew(&own), "{from:?} {width} {fill}");
+            }
         }
     }
 }

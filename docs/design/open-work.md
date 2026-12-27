@@ -377,9 +377,16 @@ the roadmap.
 
 ### Stitch control (P25, 2026-12-26)
 
-- The travel of a satin fill crosses parts that are sewn where there is no
-  way round them (a trim is the other choice). A fill with an overlap, a
+- The travel of a fill of columns crosses parts that are sewn where there is
+  no better way with no more trims, and in very large fills (the limit of
+  the work, ADR 0261). A fill with an overlap, a
   travel margin or an own angle of its parts gets the trim (ADR 0261).
+- The travel of a fill along its edge, 0.3 mm inside, lies on top of the
+  turns of rows that are sewn. The measure of design info does not count it,
+  but a thin line can be seen in the 3D view (ADR 0167, ADR 0210).
+- Lettering that is turned or mirrored: a later change of its settings
+  applies the turn to the angle of its fills again (seen in the code in the
+  audit of P25, not tested; it is older than P25).
 - A turning fill is one column: it has no parts, no overlap and no travel
   (ADR 0261). A shape that needs two columns is two objects.
 - A satin column keeps no middle line, so its corners do not change later;

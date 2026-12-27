@@ -105,7 +105,10 @@ und die oberen Stiche anheben.
 | Keine | Keine Unterlage. Benutzen Sie es für kleine Schrift und feine Details. |
 | Eigene Lagen | Sie wählen die Lagen, ihren Abstand, ihren Winkel und ihre Entfernung vom Rand. |
 
-**Eigene Lagen** beginnt mit den Lagen, die das Objekt jetzt stickt. Die
+**Eigene Lagen** beginnt mit den Lagen, die das Objekt jetzt stickt; seine
+Stiche bleiben gleich, bis Sie eine Lage ändern. Bei Schrift bekommen alle
+Buchstaben eine Liste: die der meisten Buchstaben. Wo schmale und breite
+Buchstaben verschiedene Lagen haben, ändern sich die übrigen. Die
 Liste zeigt die Lagen in der Stickreihenfolge: Ändern Sie die Art einer
 Lage, verschieben oder entfernen Sie sie, oder fügen Sie eine hinzu. Eine
 Säule hat Mittellinien, Kantenläufe und Zickzacks; eine Füllung hat

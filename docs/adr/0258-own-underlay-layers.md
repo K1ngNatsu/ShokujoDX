@@ -13,8 +13,11 @@ between the underlay and the rows of the last part.
 
 1. The list of underlays has **Own layers**. It starts with the layers that
    the setting of now sews on the object (`emb_stitch::object::
-   underlay_layers`), so the stitches do not change until the user changes a
-   layer. The fields are in `stitch_control::layers_fields`; Object
+   main_underlay_layers`), so the stitches do not change until the user
+   changes a layer; with no underlay the list is empty. Letters of different
+   widths can sew different layers. One list cannot keep all of them, so
+   lettering starts with the layers of most of its letters, and the tooltip
+   and the help say so. The fields are in `stitch_control::layers_fields`; Object
    Properties and the Lettering panel use them. The property bar has no
    place for them, and it does not offer **Own layers**.
 2. A walk and a layer of rows have a stitch length (`stitch_mm`, 0: the

@@ -99,7 +99,10 @@ the top stitches.
 | None | No underlay. Use it for small text and thin details. |
 | Own layers | You select the layers, their spacing, angle and distance from the edge. |
 
-**Own layers** starts with the layers that the object sews now. The list
+**Own layers** starts with the layers that the object sews now, so its
+stitches stay the same until you change a layer. In lettering, all letters
+get one list: that of most of the letters. Where narrow and wide letters
+have different layers, the other letters change. The list
 shows the layers in the order to sew: change the kind of a layer, move it,
 remove it, or add one. A column has center runs, edge runs and zigzags; a
 fill has edge runs and rows. A negative distance from the edge puts the

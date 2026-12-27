@@ -764,6 +764,19 @@ fn scenes() -> Vec<Scene> {
             st.focus_tab = Some(Tab::Properties);
         },
     ));
+    // Lettering with its own underlay layers (ADR 0258).
+    v.push(Scene::new("stitch control lettering", View::Screen, |st, _| {
+        let Some(id) = shapes_lettering(st) else { return };
+        st.doc.edit("Underlay", |d| {
+            if let Some(emb_model::ObjectKind::Lettering(l)) = d.object_mut(id).map(|o| &mut o.kind) {
+                l.satin.underlay = emb_model::Underlay::Custom(vec![emb_model::UnderlayLayer::CENTER_WALK]);
+                l.fill.underlay = emb_model::Underlay::Custom(vec![emb_model::UnderlayLayer::tatami(0.5, 2.0, 90.0)]);
+                l.apply_params();
+            }
+        });
+        st.selection.set(id);
+        st.focus_tab = Some(Tab::Properties);
+    }));
     // The progress window of the letters (Lettering from Shapes and Make
     // Letters Again, ADR 0182, 0215): a job that does not end.
     for again in [false, true] {

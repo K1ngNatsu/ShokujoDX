@@ -292,7 +292,9 @@ pub fn section(ui: &mut egui::Ui, st: &mut AppState) {
                         "Travel stitches straight to the next object of the same color, at any distance; no trim",
                     ));
                 ui.selectable_value(&mut f.trim, TrimMode::Jump, tr("Jump"))
-                    .on_hover_text(tr("The needle jumps to the next object of the same color, at any distance; no trim"));
+                    .on_hover_text(tr(
+                        "No trim: the frame moves to the next object of the same color, at any distance, and the thread lies loose. Many machines trim a long jump of a DST file, and a VP3 file has no jumps: there it is one long move.",
+                    ));
             });
     });
     ui.checkbox(&mut f.stop, tr("Stop after")).on_hover_text(tr(

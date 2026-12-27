@@ -597,3 +597,92 @@ fn run_settings_come_back() {
         assert_eq!((a.style, a.sculpt, a.curve_gap_mm), (b.style, b.sculpt, b.curve_gap_mm));
     }
 }
+
+/// The audit of P25: what the file cannot have gives a message, and the
+/// spacing for the thread is only in the column types that have it.
+#[test]
+fn stitch_control_that_is_lost_gives_a_message() {
+    let warnings = |kind: ObjectKind| {
+        let mut d = Design::new("t");
+        add(&mut d, Rgb(200, 0, 0), kind);
+        let w = write_inkstitch(&d, &layers);
+        (w.warnings.join("\n"), w.svg)
+    };
+    let fill = |params| ObjectKind::Fill {
+        outer: square(0.0, 0.0, 20.0),
+        holes: Vec::new(),
+        params,
+    };
+    let satin = |params| ObjectKind::Satin {
+        geometry: SatinGeometry::from_centerline(&Path::new().move_to(Point::ZERO).line_to(Point::new(20.0, 0.0)), 4.0),
+        params,
+    };
+    let gradient = FillPattern::Gradient {
+        line: None,
+        stops: vec![0.0, 1.0],
+        color: 0,
+    };
+    let mut rows = FillParams::default().with_pattern(gradient);
+    assert!(!warnings(fill(rows.clone())).0.contains("Offset of the rows"));
+    rows.row_offsets = Some(emb_model::RowOffsets::Step {
+        forward_percent: 50.0,
+        back_percent: 10.0,
+    });
+    assert!(warnings(fill(rows)).0.contains("Offset of the rows"));
+
+    let two = |a, b| {
+        let row = |stitch_mm| UnderlayLayer::Tatami {
+            inset_mm: 0.5,
+            spacing_mm: 2.0,
+            angle_deg: 90.0,
+            stitch_mm,
+        };
+        fill(FillParams {
+            underlay: Underlay::Custom(vec![row(a), row(b)]),
+            ..FillParams::default()
+        })
+    };
+    let lengths = "other stitch lengths";
+    assert!(warnings(two(2.0, 3.0)).0.contains(lengths));
+    assert!(!warnings(two(2.0, 2.0)).0.contains(lengths));
+    let walks = |a, b| {
+        satin(SatinParams {
+            underlay: Underlay::Custom(vec![
+                UnderlayLayer::CenterWalk { stitch_mm: a },
+                UnderlayLayer::CenterWalk { stitch_mm: b },
+            ]),
+            ..SatinParams::default()
+        })
+    };
+    assert!(warnings(walks(0.0, 3.0)).0.contains(lengths));
+    assert!(!warnings(walks(3.0, 3.0)).0.contains(lengths));
+
+    let zigzag = |repeats| ObjectKind::Running {
+        path: Path::new().move_to(Point::ZERO).line_to(Point::new(20.0, 0.0)),
+        params: RunningParams {
+            border: Some(LineBorder {
+                column: SatinParams {
+                    repeats,
+                    ..SatinParams::with_pattern(ColumnPattern::Zigzag)
+                },
+                ..LineBorder::new(4.0, ColumnPattern::Zigzag)
+            }),
+            ..RunningParams::default()
+        },
+    };
+    assert!(warnings(zigzag(3)).0.contains("Repeat each stitch"));
+    assert!(!warnings(zigzag(1)).0.contains("Repeat each stitch"));
+
+    let spaced = |pattern| {
+        warnings(satin(SatinParams {
+            pattern,
+            spacing_mm: 1.0,
+            thread_percent: 150.0,
+            ..SatinParams::default()
+        }))
+        .1
+    };
+    assert!(spaced(ColumnPattern::Satin).contains("zigzag_spacing_mm=\"1.5\""));
+    assert!(spaced(ColumnPattern::Zigzag).contains("zigzag_spacing_mm=\"1\""));
+    assert!(spaced(ColumnPattern::EStitch).contains("zigzag_spacing_mm=\"1\""));
+}

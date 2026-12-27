@@ -803,7 +803,8 @@ pub fn build_with(
                 return None;
             }
             // With no angle line or one, the stitches do not turn: a fill
-            // with rows at the angle of the line, or of the next fills.
+            // with straight rows at the angle of the line, or of the next
+            // fills, also when the next fills have another type.
             if lines.len() < 2 {
                 let angle = lines
                     .first()
@@ -812,12 +813,18 @@ pub fn build_with(
                     .map_or(p.fill.angle_deg, |v| {
                         math::to_degrees(math::atan2(v.y, v.x)).rem_euclid(180.0)
                     });
+                let rows = if p.fill.pattern.is_tatami() {
+                    p.fill.clone()
+                } else {
+                    p.fill.with_pattern(emb_model::FillPattern::Tatami)
+                };
                 return Some(ObjectKind::Fill {
                     outer: through(outline, true),
                     holes: Vec::new(),
                     params: emb_model::FillParams {
                         angle_deg: angle,
-                        ..p.fill.clone()
+                        direction: None,
+                        ..rows
                     },
                 });
             }
@@ -2175,6 +2182,18 @@ mod tests {
         };
         assert_eq!(turning(&[]), props.fill.angle_deg);
         assert!((turning(&pts(&[(5.0, 0.0), (5.0, 12.0)])) - 90.0).abs() < 1e-9);
+        // Also when the next fills have another type (the audit of P25).
+        let radial = emb_model::FillPattern::Radial { center: None };
+        let mut other = CurrentProperties::default();
+        other.fill = other.fill.with_pattern(radial);
+        other.fill.direction = Some(emb_model::DirectionLine {
+            points: vec![Point::ZERO, Point::new(9.0, 0.0)],
+            angle_deg: 90.0,
+            rest_angle_deg: None,
+        });
+        let k = build_with(Tool::Turning, &[], &outline, &[], &other, &d).unwrap();
+        let ObjectKind::Fill { params, .. } = k else { panic!() };
+        assert!(params.pattern.is_tatami() && params.direction.is_none());
     }
 
     #[test]

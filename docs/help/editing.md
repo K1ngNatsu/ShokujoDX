@@ -151,7 +151,9 @@ stitch list shows each function; see [Checking a design](checking).
 **Trim after** has two more choices for ways that you know are good:
 **Travel stitches** (straight to the next object of the same color, at any
 distance) and **Jump** (the thread lies loose, for you to cut by hand).
-Neither makes a trim.
+Neither writes a trim. But a long jump in a DST file is a row of jumps, and
+many machines trim there. A VP3 file has no jumps: there the way is one long
+move to the next stitch.
 
 The part **Connectors** says how the thread holds and travels:
 

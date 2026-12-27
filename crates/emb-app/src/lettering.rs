@@ -2243,7 +2243,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             0.0..=1.0,
             (words::pull, tr(words::PULL_HELP)),
         );
-        drag |= crate::stitch_control::underlay_fields(ui, "letter_satin_underlay", &mut n.satin.underlay, false);
+        drag |= crate::stitch_control::underlay_fields(ui, "letter_satin_underlay", &mut n, false);
     }
     if fills > 0 {
         ui.separator();
@@ -2268,7 +2268,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             );
             drag |= crate::number_field::dragging(&r);
         });
-        drag |= crate::stitch_control::underlay_fields(ui, "letter_fill_underlay", &mut n.fill.underlay, true);
+        drag |= crate::stitch_control::underlay_fields(ui, "letter_fill_underlay", &mut n, true);
     }
     knockout_ui(ui, &mut n, st.shaping.overlap_mm, &mut drag);
     // A burst of the wheel is one undo step (ADR 0241): the frames

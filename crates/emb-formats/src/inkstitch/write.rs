@@ -502,6 +502,9 @@ impl Writer<'_> {
         if p.pull_compensation_mm > 0.0 {
             params.push(("pull_compensation_mm", num(p.pull_compensation_mm)));
         }
+        if matches!(p.pattern, FillPattern::Gradient { .. }) && p.row_offsets.is_some() {
+            self.warn(Warning::Setting(text::tr("Offset of the rows")));
+        }
         if p.pattern.has_rows() {
             if p.pull_percent > 0.0 {
                 params.push(("pull_compensation_percent", num(p.pull_percent)));
@@ -628,6 +631,9 @@ impl Writer<'_> {
                 {
                     self.warn(Warning::Setting(text::tr("Underlay layers with other spacings")));
                 }
+                if rows.iter().any(|r| (r.3 - stitch).abs() > 1e-6) {
+                    self.warn(Warning::Setting(text::tr("Underlay layers with other stitch lengths")));
+                }
                 params.push(("fill_underlay", "true".into()));
                 let angles: Vec<String> = rows.iter().map(|r| num(norm(-(p.angle_deg + r.2)))).collect();
                 params.push(("fill_underlay_angle", angles.join(" ")));
@@ -747,8 +753,14 @@ impl Writer<'_> {
             ColumnPattern::Zigzag => params.push(("satin_method", "zigzag".into())),
             other => self.warn(Warning::ColumnType(other.name())),
         }
-        // The file has one spacing: that of the thread of the column.
-        params.push(("zigzag_spacing_mm", num(p.spacing_mm * p.thread_percent / 100.0)));
+        // The file has one spacing: that of the thread of the column, for
+        // the column types that have it.
+        let thread = if p.pattern.has_satin_top() {
+            p.thread_percent
+        } else {
+            100.0
+        };
+        params.push(("zigzag_spacing_mm", num(p.spacing_mm * thread / 100.0)));
         let pull = p.pull_compensation_mm;
         match p.pull_b_mm {
             Some(b) if (b - pull).abs() > 1e-9 => {
@@ -796,6 +808,9 @@ impl Writer<'_> {
     fn satin_underlay(&mut self, kind: &ObjectKind, params: &mut Params) {
         let layers = (self.underlay_of)(kind).unwrap_or_default();
         let mut walks = 0;
+        // The stitch length of the first walk (the file has one for all).
+        let mut walk_mm = None;
+        let mut other_lengths = false;
         // The stitch lengths of the walks that have one of their own.
         let mut lengths: Params = Vec::new();
         let mut length = |name, mm: f64| {
@@ -811,6 +826,7 @@ impl Writer<'_> {
             let s = match *l {
                 UnderlayLayer::CenterWalk { stitch_mm } => {
                     length("center_walk_underlay_stitch_length_mm", stitch_mm);
+                    other_lengths |= (*walk_mm.get_or_insert(stitch_mm) - stitch_mm).abs() > 1e-6;
                     walks += 1;
                     0
                 }
@@ -839,6 +855,9 @@ impl Writer<'_> {
         }
         if !order_ok {
             self.warn(Warning::Setting(text::tr("Underlay order")));
+        }
+        if other_lengths {
+            self.warn(Warning::Setting(text::tr("Underlay layers with other stitch lengths")));
         }
         if walks > 0 {
             params.push(("center_walk_underlay", "true".into()));
@@ -897,6 +916,9 @@ impl Writer<'_> {
                     }
                     params.push(("stroke_method", "zigzag_stitch".into()));
                     params.push(("zigzag_spacing_mm", num(b.column.spacing_mm)));
+                    if b.column.repeats > 1 {
+                        self.warn(Warning::Setting(text::tr("Repeat each stitch")));
+                    }
                     if b.column.pull_compensation_mm > 0.0 {
                         params.push(("stroke_pull_compensation_mm", num(b.column.pull_compensation_mm)));
                     }

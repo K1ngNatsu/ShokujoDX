@@ -169,7 +169,10 @@ vea [Comprobar un diseño](checking).
 **Cortar después** tiene dos opciones más para trayectos que usted conoce:
 **Puntadas de desplazamiento** (rectas al siguiente objeto del mismo color, a
 cualquier distancia) y **Salto** (el hilo queda suelto y usted lo corta a
-mano). Ninguna hace un corte.
+mano). Ninguna escribe un corte. Pero un salto largo en un archivo DST es
+una fila de saltos, y muchas máquinas cortan el hilo allí. Un archivo VP3 no
+tiene saltos: allí el trayecto es un solo movimiento largo hasta la
+siguiente puntada.
 
 La parte **Conexiones** dice cómo se sujeta y se desplaza el hilo:
 

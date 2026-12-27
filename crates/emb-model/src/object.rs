@@ -2080,6 +2080,13 @@ impl ColumnPattern {
         *self == ColumnPattern::Satin
     }
 
+    /// The types with satin stitches on top: they have a spacing for the
+    /// thread and short stitches ([`SatinParams::thread_percent`],
+    /// [`SatinParams::short_stitches`]).
+    pub fn has_satin_top(&self) -> bool {
+        matches!(self, ColumnPattern::Satin | ColumnPattern::Raised { .. })
+    }
+
     pub fn name(&self) -> &'static str {
         match self {
             ColumnPattern::Satin => "Satin",
@@ -2357,6 +2364,41 @@ impl RowOffsets {
     }
 }
 
+impl RowOffsets {
+    /// The offsets after a mirror (or a turn): with `rows`, the rows go the
+    /// other way (row `k` is row `-k - 1`: a row is half a spacing from the
+    /// middle); with `along`, the needle points in the rows go the other way.
+    pub fn mirror(&mut self, rows: bool, along: bool) {
+        let negative = |v: f64| {
+            let n = (-v).rem_euclid(100.0);
+            // Two mirrors give the same number again.
+            let r = n.round();
+            if (n - r).abs() < 1e-9 { r % 100.0 + 0.0 } else { n }
+        };
+        match self {
+            RowOffsets::Step {
+                forward_percent: f,
+                back_percent: b,
+            } => {
+                // The step from an even row to the next one, seen from the
+                // other side, is the step from the next one back to it.
+                if rows != along {
+                    (*f, *b) = (negative(*f), negative(*b));
+                }
+            }
+            RowOffsets::List { offsets_percent: l } => {
+                l.truncate(Self::MAX_LIST);
+                if rows {
+                    l.reverse();
+                }
+                if along {
+                    l.iter_mut().for_each(|v| *v = negative(*v));
+                }
+            }
+        }
+    }
+}
+
 impl Default for RowOffsets {
     /// The offsets of a fill with no setting.
     fn default() -> Self {
@@ -2432,13 +2474,55 @@ impl Default for FillParams {
     }
 }
 
+impl RunningParams {
+    /// The line has stitches that [`RunningParams::curve_gap_mm`] makes
+    /// shorter on curves: the plain runs, the networks and the ripples. The
+    /// needle points of a manual line are its own points (ADR 0257).
+    pub fn has_curve_gap(&self) -> bool {
+        if self.cording {
+            return false;
+        }
+        self.ripple.is_some()
+            || self.motif.is_none()
+                && self.border.is_none()
+                && (self.style != RunStyle::Manual || matches!(self.pass, RunPass::Redwork | RunPass::Branch))
+    }
+
+    /// [`RunningParams::stitch_length_mm`] changes the stitches: not those
+    /// of a manual line, of a sculpture run with its own pattern or of a
+    /// line with a width.
+    pub fn has_stitch_length(&self) -> bool {
+        if self.cording || self.ripple.is_none() && self.motif.is_some() {
+            return true;
+        }
+        let network = self.ripple.is_none() && matches!(self.pass, RunPass::Redwork | RunPass::Branch);
+        self.border.is_none()
+            && (network
+                || match self.style {
+                    RunStyle::Manual => self.ripple.is_some(),
+                    RunStyle::Sculpture => self.sculpt.is_none(),
+                    _ => true,
+                })
+    }
+}
+
 impl FillParams {
     /// `true` if the fill has settings of its own for the parts of a satin
     /// fill or for its travel (ADR 0261).
     pub fn has_part_settings(&self) -> bool {
         self.section_overlap_mm > 0.0
-            || self.travel_margin_mm > 0.0
+            || self.own_travel_margin().is_some()
             || self.direction.as_ref().is_some_and(|d| d.rest_angle_deg.is_some())
+    }
+
+    /// The distance of the travel from the edge with no own margin, mm.
+    pub const TRAVEL_MARGIN_MM: f64 = 0.3;
+
+    /// The own margin of the travel: `None` for 0 and for the standard one
+    /// ([`FillParams::TRAVEL_MARGIN_MM`]), which sew the same.
+    pub fn own_travel_margin(&self) -> Option<f64> {
+        let m = self.travel_margin_mm;
+        (m > 0.0 && (m - Self::TRAVEL_MARGIN_MM).abs() > 1e-9).then_some(m)
     }
 
     /// The most that [`FillParams::pull_percent`] gives at one end, mm: a

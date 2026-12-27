@@ -105,7 +105,10 @@ levantan las puntadas superiores.
 | Ninguno | Sin base. Úselo para texto pequeño y detalles finos. |
 | Capas propias | Usted elige las capas, su separación, su ángulo y su distancia al borde. |
 
-**Capas propias** empieza con las capas que el objeto borda ahora. La lista
+**Capas propias** empieza con las capas que el objeto borda ahora; sus
+puntadas no cambian hasta que usted cambia una capa. En un texto, todas las
+letras reciben una sola lista: la de la mayoría de las letras. Donde las
+letras estrechas y anchas tienen capas distintas, las demás cambian. La lista
 muestra las capas en el orden de bordado: cambie el tipo de una capa,
 muévala, quítela o añada otra. Una columna tiene puntadas centrales,
 puntadas de borde y zigzags; un relleno tiene puntadas de borde y filas. Una

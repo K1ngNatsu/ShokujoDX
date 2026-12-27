@@ -33,7 +33,8 @@ points at each turn. The pull compensation was one length for both ends.
 4. **Pull compensation**: `pull_b_mm` is the length at the end that the angle
    points to, and `pull_percent` adds a part of the length of each row at
    both ends, at most 2 mm. When a mirror or a turn makes the angle point the
-   other way, the two ends change places.
+   other way, the two ends change places, and the own offsets of the rows
+   mirror too (`RowOffsets::mirror`).
 5. **Which fills**: the offsets and the random part are for tatami and
    gradient (`FillPattern::has_row_offsets`); a split has a pattern of its
    own. The ends and the pull are for all fills with straight rows in

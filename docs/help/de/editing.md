@@ -172,7 +172,10 @@ später gestickte Objekte den ganzen Weg bedecken) und **Langsam sticken**
 **Danach schneiden** hat zwei weitere Möglichkeiten für Wege, die Sie
 kennen: **Verbindungsstiche** (geradeaus zum nächsten Objekt derselben
 Farbe, bei jeder Entfernung) und **Sprung** (der Faden liegt lose, und Sie
-schneiden ihn von Hand). Beide machen keinen Fadenschnitt.
+schneiden ihn von Hand). Beide schreiben keinen Fadenschnitt. Aber ein
+langer Sprung in einer DST-Datei ist eine Reihe von Sprüngen, und viele
+Maschinen schneiden dort den Faden. Eine VP3-Datei hat keine Sprünge: Dort
+ist der Weg eine einzige lange Bewegung zum nächsten Stich.
 
 Der Teil **Verbindungen** legt fest, wie der Faden hält und weitergeht:
 

@@ -164,6 +164,32 @@ struct Seg {
     turn_b: bool,
 }
 
+/// The length of the travel that shows on top of sewn stitches in needle
+/// paths that are not in a plan yet, mm. `travel`: the index of a needle
+/// path and the range of its segments that are travel (segment `k` from
+/// point `k` to `k + 1`), in the order of the paths.
+pub(crate) fn shown_on_runs<'a>(
+    runs: impl Iterator<Item = &'a [Point]>,
+    travel: &[(usize, std::ops::Range<usize>)],
+) -> f64 {
+    let mut plan = StitchPlan::default();
+    let mut starts = Vec::new();
+    for run in runs {
+        let records = &mut plan.stitches.records;
+        starts.push(records.len());
+        for (i, p) in run.iter().enumerate() {
+            let kind = if i == 0 { StitchKind::Trim } else { StitchKind::Stitch };
+            records.push(emb_model::StitchRecord { pos: *p, kind });
+        }
+    }
+    let at = |(run, r): &(usize, std::ops::Range<usize>)| {
+        let start = starts.get(*run)? + 1;
+        Some(start + r.start..start + r.end)
+    };
+    plan.travel = travel.iter().filter_map(at).collect();
+    shown_travel(&plan).on_stitches_mm()
+}
+
 /// The travel of `plan` that shows.
 pub fn shown_travel(plan: &StitchPlan) -> ShownTravel {
     let recs = &plan.stitches.records;

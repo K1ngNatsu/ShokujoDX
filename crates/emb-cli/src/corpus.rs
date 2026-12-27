@@ -3951,16 +3951,17 @@ fn stitch_control() -> Design {
     // mitre, a cap at a blunt corner and a lap with a large overlap; two
     // column fills with holes, one with an overlap of its parts.
     let limits = emb_model::CornerLimits::default();
-    let corner = |c: Point, tip: f64, corner: Corner, limits| ObjectKind::Running {
+    // `leg`: from the tip to the end of the second side.
+    let corner = |c: Point, leg: Point, width: f64, corner: Corner, limits| ObjectKind::Running {
         path: Path::new()
-            .move_to(c + p(-6.0, 8.0))
-            .line_to(c + p(0.0, tip))
-            .line_to(c + p(6.0, 8.0)),
+            .move_to(c + p(-leg.x, 8.0))
+            .line_to(c + p(0.0, 8.0 - leg.y))
+            .line_to(c + p(leg.x, 8.0)),
         params: RunningParams {
             border: Some(LineBorder {
                 corner,
                 limits,
-                ..LineBorder::new(4.0, ColumnPattern::Satin)
+                ..LineBorder::new(width, ColumnPattern::Satin)
             }),
             ..RunningParams::default()
         },
@@ -3975,11 +3976,12 @@ fn stitch_control() -> Design {
         ..limits
     };
     for kind in [
-        corner(at(0, 4), -6.0, Corner::Mitre, mitre(1.0)),
-        corner(at(1, 4), -6.0, Corner::Mitre, limits),
-        corner(at(2, 4), -6.0, Corner::Mitre, mitre(5.0)),
-        corner(at(3, 4), 5.0, Corner::Cap, blunt),
-        corner(at(4, 4), -2.0, Corner::Lap, wide),
+        // The whole point of this corner is 4.9 half widths long.
+        corner(at(0, 4), p(2.6, 12.5), 2.5, Corner::Mitre, mitre(1.0)),
+        corner(at(1, 4), p(2.6, 12.5), 2.5, Corner::Mitre, limits),
+        corner(at(2, 4), p(2.6, 12.5), 2.5, Corner::Mitre, mitre(5.0)),
+        corner(at(3, 4), p(6.0, 3.0), 4.0, Corner::Cap, blunt),
+        corner(at(4, 4), p(6.0, 10.0), 4.0, Corner::Lap, wide),
     ] {
         d.add_object(blue, kind);
     }
