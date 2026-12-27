@@ -53,6 +53,7 @@ The server keeps one design. Its tools:
   again with the engine of this version;
 - change the settings and the thread of objects, move, scale, rotate and
   delete them, and run a script (see [Scripts](scripts));
+- put stops with notes, trims and color changes at stitches of an object;
 - check the design, make a picture of it with the 3D thread look, and
   export machine files, worksheets and approval sheets;
 - make test swatches, make the design quicker to sew, and check and fix

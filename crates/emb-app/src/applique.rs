@@ -151,13 +151,15 @@ impl AppState {
         }
         let others: Vec<ObjectId> = objs[1..].iter().map(|o| o.id).collect();
         let n = pieces.len();
-        self.doc.edit(tr("Combine Appliqué"), |d| {
+        let lost = self.doc.edit(tr("Combine Appliqué"), |d| {
+            let lost = d.join_functions(first, &others);
             if let Some(ObjectKind::Applique { pieces: p, .. }) = d.object_mut(first).map(|o| &mut o.kind) {
                 *p = pieces;
             }
             for id in &others {
                 d.remove_object(*id);
             }
+            lost
         });
         self.selection.set(first);
         self.message = if colors {
@@ -171,6 +173,7 @@ impl AppState {
                 &[&n],
             )
         };
+        self.tell_lost_functions(lost);
     }
 }
 

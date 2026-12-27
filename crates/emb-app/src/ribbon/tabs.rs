@@ -476,6 +476,18 @@ pub(super) const STITCHES: &[Panel] = &[
         ],
     },
     Panel {
+        title: "At the Stitch Cursor",
+        main: false,
+        items: &[
+            Small(&[
+                Cmd::AtStitch(AtStitch::Stop),
+                Cmd::AtStitch(AtStitch::Trim),
+                Cmd::AtStitch(AtStitch::Color),
+            ]),
+            Small(&[Cmd::AtStitch(AtStitch::Clear)]),
+        ],
+    },
+    Panel {
         title: "Clean Stitches",
         main: false,
         items: &[Large(Cmd::FixStitches)],

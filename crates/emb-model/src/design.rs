@@ -458,6 +458,7 @@ impl Design {
             group: None,
             locked: false,
             functions: Default::default(),
+            stitch_functions: Vec::new(),
             kind,
         };
         self.objects.insert(index.min(self.objects.len()), Arc::new(obj));
@@ -466,21 +467,27 @@ impl Design {
 
     /// Puts objects of `kinds` in the place of object `id` in the sew order.
     /// They keep its thread, group and machine functions; only the last one
-    /// keeps a stop. Returns the new ids (none if there is no object `id`).
+    /// keeps a stop, and each function at a stitch goes to the object that is
+    /// nearest to it (`function::share_functions`). Returns the new ids (none
+    /// if there is no object `id`).
     pub fn replace_with(&mut self, id: ObjectId, kinds: Vec<ObjectKind>) -> Vec<ObjectId> {
         let Some(i) = self.index_of(id) else { return Vec::new() };
         let Some(old) = self.remove_object(id) else {
             return Vec::new();
         };
         let n = kinds.len();
+        let refs: Vec<&ObjectKind> = kinds.iter().collect();
+        let shares = crate::function::share_functions(&old.stitch_functions, old.thread, &refs);
         kinds
             .into_iter()
+            .zip(shares)
             .enumerate()
-            .map(|(k, kind)| {
-                let new = self.insert_object(i + k, old.thread, kind);
+            .map(|(k, (kind, (thread, stitch_functions)))| {
+                let new = self.insert_object(i + k, thread, kind);
                 if let Some(o) = self.object_mut(new) {
                     o.group = old.group;
                     o.functions = old.functions;
+                    o.stitch_functions = stitch_functions;
                     o.functions.stop = old.functions.stop && k + 1 == n;
                 }
                 new

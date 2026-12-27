@@ -632,7 +632,7 @@ pub(crate) fn sew_sections(todo: &mut Vec<Section>, params: &SatinParams, entry:
             sec = sec.overlapped(&done);
             done.push(outline);
         }
-        let Some(pts) = crate::satin::satin_with(&sec.geometry, params, at, None, true, &[], &[]) else {
+        let Some((pts, _)) = crate::satin::satin_with(&sec.geometry, params, at, None, true, &[], &[]) else {
             continue;
         };
         // The first needle point can be a little outside (pull

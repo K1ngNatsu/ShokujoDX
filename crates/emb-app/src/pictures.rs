@@ -1012,6 +1012,36 @@ fn scenes() -> Vec<Scene> {
     }));
     // Fix Stitches with the sample design opened as a machine file with no
     // trims (ADR 0172): long jumps with no trim.
+    // Functions at stitches of an object (P26), and their marks.
+    v.push(Scene::new("stitch functions", View::Screen, |st, _| {
+        let id = st.doc.design().objects()[0].id;
+        st.selection.set(id);
+        for (part, c) in [
+            (2, crate::stitch_functions::AtStitch::Stop),
+            (4, crate::stitch_functions::AtStitch::Color),
+            (5, crate::stitch_functions::AtStitch::Trim),
+        ] {
+            let plan = st.plan_view().plan.clone();
+            let Some(s) = plan.spans.iter().find(|s| s.object == id) else {
+                return;
+            };
+            st.cursor = Some(s.records.start + s.records.len() * part / 7);
+            st.at_stitch(c);
+        }
+        st.doc.edit("Note", |d| {
+            if let Some(emb_model::FunctionKind::Stop { note }) = d
+                .object_mut(id)
+                .and_then(|o| o.stitch_functions.first_mut())
+                .map(|f| &mut f.kind)
+            {
+                *note = "Put on the foam".into();
+            }
+        });
+        st.show_plan = true;
+        st.focus_tab = Some(Tab::Properties);
+        st.toggle_player();
+        st.cursor = Some(st.plan_view().plan.stops[0].record);
+    }));
     v.push(Scene::new("fix stitches file", View::Windows, |st, _| {
         let mut s = st.plan_view().plan.stitches.clone();
         s.records.retain(|r| r.kind != emb_model::StitchKind::Trim);

@@ -2,7 +2,7 @@
 id: editing
 title: Cambiar objetos
 group: design
-keywords: editar, copiar, cortar, pegar, pegado especial, pegar después, duplicar, eliminar, clipart, seleccionar, por color, por tipo, dividir, unir, separar, cuchilla, dividir en la aguja, agujero, quitar agujeros, rellenar agujeros, radio de esquina, agujero desde el contorno, marco, simplificar, nodos, continuar línea, redwork, ramificación, cerrar forma, invertir, intercambiar lados, funciones de máquina, parada, corte, remate inicial, remate final, puntada de remate
+keywords: editar, copiar, cortar, pegar, pegado especial, pegar después, duplicar, eliminar, clipart, seleccionar, por color, por tipo, dividir, unir, separar, cuchilla, dividir en la aguja, agujero, quitar agujeros, rellenar agujeros, radio de esquina, agujero desde el contorno, marco, simplificar, nodos, continuar línea, redwork, ramificación, cerrar forma, invertir, intercambiar lados, funciones de máquina, parada, corte, remate inicial, remate final, puntada de remate, parar en una puntada, cambio de color dentro, nota
 ---
 # Cambiar objetos
 
@@ -183,3 +183,32 @@ La parte **Conexiones** dice cómo se sujeta y se desplaza el hilo:
 - **Cantidad y longitud**: normalmente 4 puntadas de 0,5 mm.
 - **Puntadas de desplazamiento del diseño**: la longitud de las puntadas de
   desplazamiento entre objetos, para todo el diseño.
+
+### En medio de un objeto
+
+Una parada, un corte o un cambio de color también puede estar en una
+puntada de un objeto, sin dividirlo. Active **Ver > Cursor de puntada**,
+mueva el cursor a la puntada y haga clic en el panel **Puntadas > En el
+cursor de puntada**:
+
+- **Parar aquí**: la máquina se para y después el objeto sigue. Escriba una
+  nota para el operario en las propiedades del objeto: la hoja de trabajo y
+  la lista de puntadas la muestran.
+- **Cortar aquí**: puntadas de remate y un corte. El objeto sigue en el
+  mismo lugar.
+- **Cambiar el color aquí**: el objeto sigue con otro hilo hasta su final o
+  hasta su siguiente cambio de color. El objeto siguiente tiene otra vez su
+  propio hilo.
+- **Quitar las funciones de aquí** las quita.
+
+Propiedades del objeto > **Funciones de máquina** muestra las funciones del
+objeto en el orden de costura. Haga clic en una para mover allí el cursor.
+Una función pertenece a su objeto y a su lugar en la tela: cuando mueve,
+gira o cambia la forma del objeto, o cambia sus puntadas, la función se
+queda en la puntada más cercana a ese lugar. Cuando corta un objeto en
+partes, cada parte conserva sus funciones. Cuando une objetos, los cambios
+de color que tienen dentro se quitan, y el programa se lo dice.
+
+Un diseño con una parada o un cambio de color en una puntada no se abre en
+una versión del programa que no los conoce, porque bordaría sin la parada o
+con el color equivocado.

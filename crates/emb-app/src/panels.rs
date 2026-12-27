@@ -241,7 +241,10 @@ fn object_properties(ui: &mut egui::Ui, st: &mut AppState) {
         crate::sketch::made_from_sketch_ui(ui, st, id);
     });
     part(ui, tr("Machine Functions"), "functions", kind, true, |ui| {
-        crate::functions::section(ui, st)
+        crate::functions::section(ui, st);
+        if obj.kind.sews() {
+            crate::stitch_functions::section(ui, st, id);
+        }
     });
     part(ui, tr("Position and size"), "transform", kind, false, |ui| {
         transform_section(ui, st, &[id])

@@ -314,6 +314,32 @@ fn thread_of_chart(d: &mut emb_model::Design, color: Rgb, chart: Option<&ThreadC
     id
 }
 
+/// The thread of `d` that has the picked color.
+fn known_thread(d: &emb_model::Design, pick: &Pick) -> Option<ThreadId> {
+    match pick {
+        Pick::Thread(t) => Some(*t),
+        Pick::Chart(look) => d.threads.iter().find(|t| ThreadLook::of(t) == *look).map(|t| t.id),
+        Pick::Color(c) => d.threads.iter().find(|t| t.color == *c).map(|t| t.id),
+    }
+}
+
+/// The thread of the picked color: a thread of `d`, or a new one.
+pub fn thread_of_pick(d: &mut emb_model::Design, pick: Pick, chart: Option<&ThreadChart>) -> ThreadId {
+    if let Some(t) = known_thread(d, &pick) {
+        return t;
+    }
+    match pick {
+        Pick::Chart(look) => {
+            let id = d.add_thread(look.name.clone(), look.color);
+            let i = d.colorway;
+            d.set_colorway_look(i, id, look);
+            id
+        }
+        Pick::Color(c) => thread_of_chart(d, c, chart),
+        Pick::Thread(t) => t,
+    }
+}
+
 /// Gives the threads of `d` from the number `from` on the name and the code
 /// of the thread of the chart with exactly their color.
 pub fn name_new_threads(d: &mut emb_model::Design, from: usize, chart: Option<&ThreadChart>) {
@@ -333,11 +359,7 @@ impl AppState {
     /// also the thread of the next objects.
     pub fn give_thread(&mut self, ids: &[emb_model::ObjectId], pick: Pick) {
         let d = self.doc.design();
-        let known = match &pick {
-            Pick::Thread(t) => Some(*t),
-            Pick::Chart(look) => d.threads.iter().find(|t| ThreadLook::of(t) == *look).map(|t| t.id),
-            Pick::Color(c) => d.threads.iter().find(|t| t.color == *c).map(|t| t.id),
-        };
+        let known = known_thread(d, &pick);
         if let Some(t) = known {
             self.current_thread = Some(t);
             // No change: no undo step, and the design stays saved.
@@ -352,16 +374,7 @@ impl AppState {
         };
         let chart = self.chart().cloned();
         let thread = self.doc.edit(label, |d| {
-            let t = known.unwrap_or_else(|| match pick {
-                Pick::Chart(look) => {
-                    let id = d.add_thread(look.name.clone(), look.color);
-                    let i = d.colorway;
-                    d.set_colorway_look(i, id, look);
-                    id
-                }
-                Pick::Color(c) => thread_of_chart(d, c, chart.as_ref()),
-                Pick::Thread(t) => t,
-            });
+            let t = known.unwrap_or_else(|| thread_of_pick(d, pick, chart.as_ref()));
             for id in ids {
                 if let Some(o) = d.object_mut(*id) {
                     o.thread = t;

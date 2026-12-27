@@ -76,6 +76,18 @@ One object:
   set_settings(id, s);
   ```
 
+- `functions(id)`: the machine functions at stitches, a list of maps.
+  `set_functions(id, list)` sets them. The function is at the stitch that is
+  nearest to `at`:
+
+  ```rhai
+  set_functions(id, [
+    #{at: [10, 0], kind: "stop", note: "Put on the foam"},
+    #{at: [20, 0], kind: "color", to: t},
+    #{at: [30, 0], kind: "trim"},
+  ]);
+  ```
+
 - `sew_index(id)`, `move_to(id, index)`: the place in the sew order (0
   is the first).
 - `remove(id)`.

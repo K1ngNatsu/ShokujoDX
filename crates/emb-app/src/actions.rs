@@ -680,7 +680,8 @@ impl AppState {
         } else {
             "Redwork"
         };
-        self.doc.edit(label, |d| {
+        let lost = self.doc.edit(label, |d| {
+            let lost = d.join_functions(first_id, &others);
             if let Some(o) = d.object_mut(first_id) {
                 o.kind = kind;
                 o.start = None;
@@ -689,8 +690,10 @@ impl AppState {
             for id in &others {
                 d.remove_object(*id);
             }
+            lost
         });
         self.selection.set(first_id);
+        self.tell_lost_functions(lost);
     }
 
     /// Closest join: each object ends at the point nearest to the next one,
@@ -762,7 +765,7 @@ impl AppState {
             .design()
             .objects()
             .iter()
-            .filter(|o| o.thread == t && !o.locked && self.view_filter.shows(o))
+            .filter(|o| o.uses_thread(t) && !o.locked && self.view_filter.shows(o))
             .map(|o| o.id)
             .collect();
         self.selection.set_all(ids);

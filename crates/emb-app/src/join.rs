@@ -290,9 +290,11 @@ impl AppState {
             return;
         }
         let joined: usize = plan.iter().map(|(ids, new)| ids.len() - new.len()).sum();
+        let mut lost = 0;
         let selected = self.doc.edit(tr("Join"), |d| {
             let mut selected = Vec::new();
             for (ids, new) in plan {
+                lost += d.join_functions(ids[0], &ids[1..]);
                 for id in &ids[1..] {
                     d.remove_object(*id);
                 }
@@ -302,6 +304,7 @@ impl AppState {
         });
         self.selection.set_all(selected);
         self.message = crate::i18n::fill("Joined: {} fewer objects.", &[&joined]);
+        self.tell_lost_functions(lost);
     }
 }
 

@@ -239,7 +239,12 @@ fn mergeable(ui: &egui::Ui, st: &mut AppState, design: &Design) -> usize {
 }
 
 fn toolbar(ui: &mut egui::Ui, st: &mut AppState, design: &Design) {
-    let blocks = design.color_blocks().len();
+    // An object with a color change inside has more than its color block.
+    let blocks = if design.objects().iter().any(|o| o.threads().len() > 1) {
+        st.sewn_colors()
+    } else {
+        design.color_blocks().len()
+    };
     let avoidable = mergeable(ui, st, design);
     ui.horizontal_wrapped(|ui| {
         ui.label(crate::i18n::fill(
@@ -560,6 +565,12 @@ fn object_row(
     );
     p.rect_filled(thumb, 3.0, v.extreme_bg_color);
     paint_thumbnail(&p, thumb.shrink(if compact { 2.0 } else { 3.0 }), obj, color);
+    // The other threads of an object with a color change inside.
+    for (k, t) in obj.threads().iter().skip(1).take(4).enumerate() {
+        let c = design.thread(*t).map_or(Color32::GRAY, |t| color32(t.color));
+        let at = Pos2::new(thumb.left() - 7.0, thumb.top() + 5.0 + 8.0 * k as f32);
+        p.circle(at, 3.0, c, egui::Stroke::new(1.0, v.weak_text_color()));
+    }
 
     let text_color = if selected {
         v.selection.stroke.color
@@ -727,9 +738,16 @@ fn move_to_place(st: &mut AppState, design: &Design, id: ObjectId, text: &str) {
 /// A short description of the stitch settings and machine functions, for
 /// the second line of a row.
 fn detail(obj: &DesignObject) -> String {
-    let f = crate::functions::summary(&obj.functions);
-    let s = stitch_detail(obj);
-    if f.is_empty() { s } else { format!("{s} · {f}") }
+    let mut out = stitch_detail(obj);
+    for f in [
+        crate::functions::summary(&obj.functions),
+        crate::stitch_functions::summary(&obj.stitch_functions),
+    ] {
+        if !f.is_empty() {
+            out = format!("{out} · {f}");
+        }
+    }
+    out
 }
 
 fn stitch_detail(obj: &DesignObject) -> String {

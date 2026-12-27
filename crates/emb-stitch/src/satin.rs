@@ -864,6 +864,17 @@ pub(crate) fn satin_top(pairs: &[(Point, Point)], p: &SatinParams) -> Vec<Point>
 /// The column starts at the end nearer to `entry`; if `exit` is set, it
 /// starts at the end farther from `exit` instead, so it ends near `exit`.
 pub fn satin(g: &SatinGeometry, p: &SatinParams, entry: Point, exit: Option<Point>) -> Option<Vec<Point>> {
+    satin_with(g, p, entry, exit, false, &[], &[]).map(|(points, _)| points)
+}
+
+/// As [`satin`], also with the number of needle points of the underlay: they
+/// come first.
+pub(crate) fn satin_marked(
+    g: &SatinGeometry,
+    p: &SatinParams,
+    entry: Point,
+    exit: Option<Point>,
+) -> Option<(Vec<Point>, usize)> {
     satin_with(g, p, entry, exit, false, &[], &[])
 }
 
@@ -884,7 +895,7 @@ pub(crate) fn satin_on(
     exit: Option<Point>,
     sewn: &[Vec<Vec<Point>>],
     before: &[Vec<Vec<Point>>],
-) -> Option<Vec<Point>> {
+) -> Option<(Vec<Point>, usize)> {
     satin_with(g, p, entry, exit, false, sewn, before)
 }
 
@@ -1054,7 +1065,7 @@ pub(crate) fn satin_with(
     across: bool,
     sewn: &[Vec<Vec<Point>>],
     before: &[Vec<Vec<Point>>],
-) -> Option<Vec<Point>> {
+) -> Option<(Vec<Point>, usize)> {
     let mut col = Column::new(g)?;
     let (s, e) = (col.start(), col.end());
     let (ms, me) = (s.0.midpoint(s.1), e.0.midpoint(e.1));
@@ -1112,6 +1123,8 @@ pub(crate) fn satin_with(
         walk_to(&mut out, points.first(), way);
         out.extend(points);
     }
+    // The needle points of the underlay, with no doubles (as at the end).
+    let under = out.windows(2).filter(|w| w[0] != w[1]).count() + usize::from(!out.is_empty());
     // Puff: no end stitches at an end that a part sewn before covers.
     let capped = |end: (Point, Point)| !in_parts(end.0.midpoint(end.1), before);
     if p.puff && capped(col.start()) {
@@ -1181,7 +1194,7 @@ pub(crate) fn satin_with(
         out.extend(puff_cap(&col, false));
     }
     out.dedup();
-    Some(out)
+    Some((out, under))
 }
 
 /// How far puff end stitches go into the column, and past its end, in mm.
@@ -1706,7 +1719,11 @@ mod tests {
             let top = satin(&g, &plain(0.4), Point::new(10.0, 0.0), None).unwrap().len();
             pts[..pts.len() - top].to_vec()
         };
-        let on = under(satin_on(&g, &p, Point::new(10.0, 0.0), None, std::slice::from_ref(&bar), &[]).unwrap());
+        let on = under(
+            satin_on(&g, &p, Point::new(10.0, 0.0), None, std::slice::from_ref(&bar), &[])
+                .unwrap()
+                .0,
+        );
         // The underlay is left out on the bar.
         assert!(
             on.iter().all(|&q| !emb_geom::region::ring_contains(&bar[0], q)),
@@ -1806,7 +1823,9 @@ mod tests {
             Point::new(-0.5, 8.5),
         ]];
         let top = satin(&g, &plain(0.4), Point::new(1.0, 8.0), None).unwrap().len();
-        let all = satin_on(&g, &p, Point::new(1.0, 8.0), None, std::slice::from_ref(&part), &[]).unwrap();
+        let all = satin_on(&g, &p, Point::new(1.0, 8.0), None, std::slice::from_ref(&part), &[])
+            .unwrap()
+            .0;
         let under = &all[..all.len() - top];
         let column: Vec<Point> = [
             (-0.1, 8.1),
@@ -1853,7 +1872,7 @@ mod tests {
         ]];
         let near = |pts: &[Point]| pts.iter().filter(|q| q.x < 6.0 + JOINT_MARGIN_MM).count();
         let all = satin(&g, &p, Point::ZERO, None).unwrap();
-        let on = satin_on(&g, &p, Point::ZERO, None, &[other], &[]).unwrap();
+        let on = satin_on(&g, &p, Point::ZERO, None, &[other], &[]).unwrap().0;
         let top = satin(&g, &plain(0.4), Point::ZERO, None).unwrap();
         assert!(near(&on) < near(&all), "{} of {}", near(&on), near(&all));
         // There, only the top stitches and a walk across.
@@ -2253,7 +2272,9 @@ mod tests {
         let past_end = |pts: &[Point]| pts.iter().filter(|q| q.x > 30.3).count();
         let past_start = |pts: &[Point]| pts.iter().filter(|q| q.x < -0.3).count();
         // The other part sews after this one: both ends are closed.
-        let after = satin_on(&col, &p, Point::ZERO, None, std::slice::from_ref(&other), &[]).unwrap();
+        let after = satin_on(&col, &p, Point::ZERO, None, std::slice::from_ref(&other), &[])
+            .unwrap()
+            .0;
         assert!(past_end(&after) > 0 && past_start(&after) > 0);
         // It sewed before: the end in it is not closed again, the start is.
         let before = satin_on(
@@ -2264,7 +2285,8 @@ mod tests {
             std::slice::from_ref(&other),
             std::slice::from_ref(&other),
         )
-        .unwrap();
+        .unwrap()
+        .0;
         assert_eq!(past_end(&before), 0);
         assert!(past_start(&before) > 0);
     }

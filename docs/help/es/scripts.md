@@ -79,6 +79,18 @@ Un objeto:
   set_settings(id, s);
   ```
 
+- `functions(id)`: las funciones de máquina en puntadas, una lista de
+  mapas. `set_functions(id, list)` las pone. La función está en la puntada
+  más cercana a `at`:
+
+  ```rhai
+  set_functions(id, [
+    #{at: [10, 0], kind: "stop", note: "Put on the foam"},
+    #{at: [20, 0], kind: "color", to: t},
+    #{at: [30, 0], kind: "trim"},
+  ]);
+  ```
+
 - `sew_index(id)`, `move_to(id, index)`: el lugar en el orden de bordado
   (0 es el primero).
 - `remove(id)`.

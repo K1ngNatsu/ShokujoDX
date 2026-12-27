@@ -2015,7 +2015,7 @@ impl AppState {
             let size = size.map_or(tr("empty").to_string(), |(w, h)| self.settings.units.fmt_size(w, h, 1));
             ui.label(crate::i18n::fill("Objects: {}", &[&(d.objects().len())]));
             ui.separator();
-            ui.label(crate::i18n::fill("Colors: {}", &[&(d.sewn_color_blocks().len())]));
+            ui.label(crate::i18n::fill("Colors: {}", &[&self.sewn_colors()]));
             if let Some(pv) = &self.plan_view {
                 let s = &pv.plan.stitches;
                 ui.separator();

@@ -52,6 +52,9 @@ pub struct DesignObject {
     /// Machine functions: lock stitches, trim and stop.
     #[serde(default, skip_serializing_if = "Functions::is_default")]
     pub functions: Functions,
+    /// Machine functions at single stitches of the object (see `function`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stitch_functions: Vec<crate::StitchFunction>,
     pub kind: ObjectKind,
 }
 
@@ -175,6 +178,7 @@ impl DesignObject {
             && self.group == o.group
             && self.locked == o.locked
             && self.functions == o.functions
+            && self.stitch_functions == o.stitch_functions
             && self.kind == o.kind
     }
 

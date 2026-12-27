@@ -190,6 +190,11 @@ pub fn bar(ui: &mut egui::Ui, st: &mut AppState) {
                 crate::info::time_text(m)
             ));
         }
+        // What the machine or the operator does here.
+        if let Some(t) = crate::stitch_functions::record_texts(&plan, st.doc.design()).get(&pos) {
+            let short: String = t.chars().take(36).collect();
+            text = format!("{short} · {done} / {}", info.stitches);
+        }
         ui.label(text);
         if button(ui, ph::X, tr("Close the player")) {
             st.close_player();

@@ -380,6 +380,7 @@ enum Kind {
     Ids,
     Texts,
     Object,
+    Objects,
 }
 
 struct Param {
@@ -422,6 +423,7 @@ impl Tool {
                 Kind::Ids => json!({"type": "array", "items": {"type": "integer"}}),
                 Kind::Texts => json!({"type": "array", "items": {"type": "string"}}),
                 Kind::Object => json!({"type": "object"}),
+                Kind::Objects => json!({"type": "array", "items": {"type": "object"}}),
             };
             s["description"] = json!(p.about);
             properties.insert(p.name.into(), s);
@@ -483,6 +485,7 @@ fn check_args(tool: &Tool, args: &Map<String, Value>) -> Result<(), String> {
             Kind::Ids => a.ids(p.name).map(|_| ())?,
             Kind::Texts => a.texts(p.name).map(|_| ())?,
             Kind::Object => a.object(p.name).map(|_| ())?,
+            Kind::Objects => a.objects(p.name).map(|_| ())?,
         }
     }
     Ok(())
@@ -553,6 +556,15 @@ impl Args<'_> {
         }
     }
 
+    fn objects(&self, k: &str) -> Result<Vec<&Map<String, Value>>, String> {
+        let bad = || format!("`{k}` must be a list of objects");
+        match self.get(k) {
+            None => Ok(Vec::new()),
+            Some(Value::Array(a)) => a.iter().map(|v| v.as_object().ok_or_else(bad)).collect(),
+            Some(_) => Err(bad()),
+        }
+    }
+
     fn object(&self, k: &str) -> Result<Option<&Map<String, Value>>, String> {
         match self.get(k) {
             None => Ok(None),
@@ -582,7 +594,7 @@ fn objects_of(s: &Session, a: &Args) -> Result<Vec<ObjectId>, String> {
     Ok(ids)
 }
 
-static TOOLS: [Tool; 28] = [
+static TOOLS: [Tool; 29] = [
     Tool {
         name: "new_design",
         title: "New design",
@@ -822,6 +834,18 @@ static TOOLS: [Tool; 28] = [
         reads: false,
         destroys: false,
         run: set_thread,
+    },
+    Tool {
+        name: "set_functions",
+        title: "Functions at stitches",
+        about: "Sets all the machine functions at stitches of one object (an empty list takes them away). Each one is {\"at\": [x, y], \"kind\": \"stop\", \"note\": \"Put on the foam\"}, {\"at\": [x, y], \"kind\": \"trim\"} or {\"at\": [x, y], \"kind\": \"color\", \"color\": \"#rrggbb\"}. It sews at the stitch of the object that is nearest to the point, also after a change of the object; with \"under\": true at a stitch of its underlay. After a color, the object goes on with that thread to its end. list_objects shows them as functions_at_stitches.",
+        params: &[
+            p("id", Kind::Number, true, "The object."),
+            p("functions", Kind::Objects, true, "The functions."),
+        ],
+        reads: false,
+        destroys: false,
+        run: set_functions,
     },
     Tool {
         name: "move_objects",
@@ -1294,6 +1318,9 @@ fn list_objects(s: &mut Session, a: &Args) -> Result<Out, String> {
             if o.locked {
                 v["locked"] = json!(true);
             }
+            if !o.stitch_functions.is_empty() {
+                v["functions_at_stitches"] = json!(o.stitch_functions);
+            }
             v
         })
         .collect();
@@ -1503,6 +1530,62 @@ fn set_thread(s: &mut Session, a: &Args) -> Result<Out, String> {
         t
     })?;
     out(json!({"thread": t.0, "objects": ids.iter().map(|i| i.0).collect::<Vec<_>>()}))
+}
+
+fn set_functions(s: &mut Session, a: &Args) -> Result<Out, String> {
+    let n = a.need_number("id")?;
+    let id = ObjectId(n as u64);
+    let o = s.design().object(id).filter(|o| n == o.id.0 as f64);
+    if !o.ok_or_else(|| format!("the design has no object {n}"))?.kind.sews() {
+        return Err("the object sews no stitches".into());
+    }
+    // A color becomes a thread of the design in the same change.
+    let mut list = Vec::new();
+    for f in a.objects("functions")? {
+        let mut f = f.clone();
+        let color = match f.remove("color") {
+            None => None,
+            Some(Value::String(c)) => Some(parse_color(&c)?),
+            Some(_) => return Err("`color` must be #rrggbb".into()),
+        };
+        if color.is_some() {
+            f.insert("to".into(), json!(0));
+        }
+        let f: emb_model::StitchFunction =
+            serde_json::from_value(Value::Object(f)).map_err(|e| format!("a function is wrong: {e}"))?;
+        // The thread of a color comes later.
+        let mut probe = f.clone();
+        if color.is_some() {
+            probe.kind = emb_model::FunctionKind::Trim;
+        }
+        s.design().check_functions(std::slice::from_ref(&probe))?;
+        list.push((f, color));
+    }
+    if list.len() > emb_model::StitchFunction::MAX {
+        return Err(format!("more than {} functions", emb_model::StitchFunction::MAX));
+    }
+    s.change("Functions at stitches", |d| {
+        let list = list
+            .into_iter()
+            .map(|(mut f, color)| {
+                if let (Some(c), Some(t)) = (color, f.thread_mut()) {
+                    *t = d.thread_for_color(c);
+                }
+                f
+            })
+            .collect();
+        if let Some(o) = d.object_mut(id) {
+            o.stitch_functions = list;
+        }
+        d.remove_unused_threads();
+    })?;
+    // The functions that sew: one at the end of the object does nothing.
+    let p = plan(s.design(), &plan_options(s.design(), None).unwrap_or_default());
+    let sews = p.functions.iter().filter(|f| f.object == id).count();
+    let mut v = numbers_of(&p);
+    v["functions"] = json!(s.design().object(id).map_or(0, |o| o.stitch_functions.len()));
+    v["functions_that_sew"] = json!(sews);
+    out(v)
 }
 
 fn move_objects(s: &mut Session, a: &Args) -> Result<Out, String> {
@@ -1829,9 +1912,11 @@ fn quicker_to_sew(s: &mut Session, a: &Args) -> Result<Out, String> {
     let d = s.design().clone();
     let p = s.plan();
     let mut sews: std::collections::HashMap<emb_model::ThreadId, usize> = Default::default();
-    for span in &p.spans {
-        if let Some(o) = d.object(span.object) {
-            *sews.entry(o.thread).or_default() += span.records.len();
+    let mut block = 0;
+    for r in &p.stitches.records {
+        block += usize::from(r.kind == emb_model::StitchKind::ColorChange);
+        if let Some(t) = p.stitches.threads.get(block) {
+            *sews.entry(t.id).or_default() += 1;
         }
     }
     let sews_of = |t| sews.get(&t).copied().unwrap_or(0);
@@ -2673,6 +2758,45 @@ mod tests {
 
     /// A text of lettering longer than `MAX_TEXT_CHARS` is refused, as a new
     /// object and as a setting.
+    #[test]
+    fn functions_at_stitches() {
+        let mut s = Session::new();
+        let mut call = |name: &str, args: Value| {
+            let m = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": name, "arguments": args}});
+            s.handle(&m).unwrap()["result"].clone()
+        };
+        let r = call(
+            "add_shape",
+            json!({"svg_path": "M -15 -10 H 15 V 10 H -15 Z", "stitch": "fill", "color": "#cc0000"}),
+        );
+        assert_eq!(r["isError"], false, "{r}");
+        let id = r["structuredContent"]["added"].clone();
+        let list = json!([
+            {"at": [0, 0], "kind": "stop", "note": "Foam"},
+            {"at": [5, 5], "kind": "color", "color": "#0000cc"},
+        ]);
+        let r = call("set_functions", json!({"id": id, "functions": list}));
+        assert_eq!(r["isError"], false, "{r}");
+        assert_eq!(r["structuredContent"]["functions_that_sew"], 2, "{r}");
+        assert_eq!(r["structuredContent"]["colors"], 2, "{r}");
+        let r = call("list_objects", json!({}));
+        let shown = &r["structuredContent"]["objects"][0]["functions_at_stitches"];
+        assert_eq!(shown[0]["note"], "Foam", "{r}");
+        for bad in [
+            json!([{"at": [0, 0], "kind": "dance"}]),
+            json!([{"kind": "trim"}]),
+            json!([3]),
+        ] {
+            let r = call("set_functions", json!({"id": id, "functions": bad}));
+            assert_eq!(r["isError"], true, "{r}");
+        }
+        assert_eq!(
+            call("set_functions", json!({"id": 99, "functions": []}))["isError"],
+            true
+        );
+    }
+
     #[test]
     fn a_very_long_text_of_lettering_is_refused() {
         let mut s = Session::new();

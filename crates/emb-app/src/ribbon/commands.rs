@@ -600,6 +600,8 @@ pub enum Cmd {
     DeleteColorway,
     /// A machine function on the selection.
     Func(Func),
+    /// A machine function at the stitch cursor (P26).
+    AtStitch(AtStitch),
     /// Start Sketch (P14): open the selected sketch, or make a new one.
     StartSketch,
     /// A command of sketch mode.
@@ -2056,6 +2058,16 @@ impl Cmd {
                     tr("Lock stitches where the selected objects end before a trim."),
                 ),
             },
+            Cmd::AtStitch(c) => (
+                match c {
+                    AtStitch::Stop => g(ph::STOP_CIRCLE),
+                    AtStitch::Trim => g(ph::SCISSORS),
+                    AtStitch::Color => g(ph::PAINT_BUCKET),
+                    AtStitch::Clear => g(ph::X_CIRCLE),
+                },
+                crate::stitch_functions::menu_name(c),
+                crate::stitch_functions::menu_tip(c),
+            ),
             Cmd::SplitAtNeedle => (
                 g(ph::DIVIDE),
                 tr("Split at Needle"),

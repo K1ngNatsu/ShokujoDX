@@ -138,9 +138,12 @@ fn satin_run(center: &[Point], closed: bool, width: f64, p: &SatinParams, entry:
     }
     let path = if closed { polygon(center) } else { polyline_path(center) };
     let g = SatinGeometry::from_centerline(&path, width);
-    satin::satin(&g, p, entry, None)
-        .filter(|pts| pts.len() >= 2)
-        .map(Run::new)
+    satin::satin_marked(&g, p, entry, None)
+        .filter(|(pts, _)| pts.len() >= 2)
+        .map(|(pts, under)| Run {
+            under: std::iter::once(0..under).collect(),
+            ..Run::new(pts)
+        })
 }
 
 /// The runs of an appliqué object in sew order. The first tack-down run of

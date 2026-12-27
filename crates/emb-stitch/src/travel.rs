@@ -18,6 +18,7 @@ use std::collections::{BinaryHeap, HashMap};
 use emb_geom::region::{self, Join, Region};
 use emb_geom::{Point, Polyline};
 
+use crate::object::Run;
 use crate::running;
 
 /// Travel goes this far inside the edge of the shape.
@@ -942,6 +943,9 @@ pub struct Sewer<'a> {
     /// The travel of [`Sewer::go_to`]: the index of a run in `runs` and
     /// the range of its segments (segment `k` from point `k` to `k + 1`).
     travel_marks: Vec<(usize, std::ops::Range<usize>)>,
+    /// The needle points of the underlay, as [`Sewer::travel_marks`] (but
+    /// ranges of points).
+    under_marks: Vec<(usize, std::ops::Range<usize>)>,
     /// The cells of the stitches sewn since [`Sewer::track_sewn`]: travel
     /// goes round them.
     sewn: Option<Sewn>,
@@ -975,6 +979,7 @@ impl<'a> Sewer<'a> {
             edge_only: false,
             rows: None,
             travel_marks: Vec::new(),
+            under_marks: Vec::new(),
             sewn: None,
             may_cross: false,
             row_end: None,
@@ -1256,6 +1261,44 @@ impl<'a> Sewer<'a> {
         let k = self.runs.len() - 1;
         self.travel_marks
             .extend(marks.iter().map(|r| (k, r.start + at..r.end + at)));
+    }
+
+    /// Where the needle path is now, for [`Sewer::mark_under`].
+    pub(crate) fn place(&self) -> (usize, usize) {
+        (self.runs.len(), self.runs.last().map_or(0, Vec::len))
+    }
+
+    /// The needle points since `from` ([`Sewer::place`]) are underlay.
+    pub(crate) fn mark_under(&mut self, from: (usize, usize)) {
+        for k in from.0.saturating_sub(1)..self.runs.len() {
+            let first = if k + 1 == from.0 { from.1 } else { 0 };
+            if first < self.runs[k].len() {
+                self.under_marks.push((k, first..self.runs[k].len()));
+            }
+        }
+    }
+
+    /// As [`Sewer::finish_with_travel`], as runs that also know their
+    /// underlay ([`Run::under`]).
+    pub(crate) fn finish_runs(mut self) -> Vec<Run> {
+        let mut under = vec![Vec::new(); self.runs.len()];
+        for (k, r) in std::mem::take(&mut self.under_marks) {
+            if let Some(u) = under.get_mut(k) {
+                u.push(r);
+            }
+        }
+        let kept: Vec<bool> = self.runs.iter().map(|r| r.len() >= 2).collect();
+        let mut keep = kept.iter();
+        under.retain(|_| keep.next().copied().unwrap_or(false));
+        self.finish_with_travel()
+            .into_iter()
+            .zip(under)
+            .map(|((points, travel), under)| Run {
+                travel,
+                under,
+                ..Run::new(points)
+            })
+            .collect()
     }
 
     /// As [`Sewer::finish`], with the travel of each run: the ranges of

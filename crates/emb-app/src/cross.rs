@@ -165,6 +165,7 @@ impl AppState {
                         if let Some(n) = d.object_mut(x) {
                             n.name = o.name.clone();
                             n.functions = o.functions;
+                            n.stitch_functions = o.stitch_functions.clone();
                         }
                     }
                     if !made.contains(&x) {

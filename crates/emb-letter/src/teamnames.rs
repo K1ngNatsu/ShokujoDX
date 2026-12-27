@@ -136,6 +136,7 @@ pub fn layout_design(
                 if let Some(n) = out.object_mut(id) {
                     n.name = o.name.clone();
                     n.functions = o.functions;
+                    n.stitch_functions = o.stitch_functions.clone();
                     n.start = o.start;
                     n.end = o.end;
                 }

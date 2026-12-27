@@ -29,6 +29,12 @@ This file has the notes of one area of the project. The stitch plan: stitches, t
 
 - Lock stitches and ways between objects (P25 Milestone 6, ADR 0262): `Functions::ties` (`Ties`) says when (`TieWhen`), how many and how long; `plan::ties_at` makes the points, and the standard is `lock_points`, which the fix of machine files uses too. The tie-off at a way has the settings of the object that ends, the tie-in those of the object that starts, and only between objects (`Builder::between`), not between the runs of one object. `TrimMode::Run` and `TrimMode::Jump` never trim. `Design::travel_stitch_mm` goes to `PlanOptions::travel_mm` in `PlanOptions::for_design`; with it, a travel stitch over a short gap divides too.
 
+## Functions at stitches
+
+- Functions at a stitch (ADR 0280, P26): `DesignObject::stitch_functions`; the plan puts each at the nearest needle point (`plan::place_functions`), and `StitchPlan::functions` has its record. `emb_stitch::function_place` makes the place of a record. A new kind is a `FunctionKind`: give it its steps in `Builder::act`, decide `StitchFunction::is_needed`, and add its name in `stitch_functions::name`.
+- An object can sew with more than one thread: count colors by the `ColorChange` records and `StitchDesign::threads`, never by `DesignObject::thread` alone (`DesignObject::threads` for the list).
+- `Run::under` marks the underlay points of a run (`Sewer::mark_under`), so that a function in the underlay stays there; `Run::thread` gives one run its own thread.
+
 ## Runs
 
 - A center line with more than one middle line is a `RunPass::Branch` run whose middle lines meet at the joints (`click::joined_ends`); the network walk (`emb_stitch::network`) uses a stack, not recursion, sews a bean stitch on the first pass of each line, and Branching is an Euler path (the shortest ways between pairs of odd nodes sewn two times; ADR 0213).
