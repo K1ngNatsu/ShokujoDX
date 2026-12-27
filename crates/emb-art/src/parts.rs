@@ -114,6 +114,7 @@ pub struct Limits {
     /// stitches are at one angle, else it stays stitches, mm. 0: no limit.
     pub satin_max_mm: f64,
     /// A stitch longer than this is a move (a file that has no jumps), mm.
+    /// Below the standard limit, only a long stitch that is alone.
     pub stitch_max_mm: f64,
     /// Rows nearer together than this stay stitches, mm. 0: no limit.
     pub rows_min_mm: f64,
@@ -314,14 +315,34 @@ pub fn parts_with(s: &StitchDesign, lim: &Limits) -> Vec<Part> {
 }
 
 /// The chains of stitches of `s`: the thread and the stitch records (a
-/// stitch longer than `max_mm` is a move).
+/// stitch longer than `max_mm` is a move). With a limit of the user below
+/// the standard one, a long stitch next to another long stitch sews (a wide
+/// satin, a long basting line), if the other one is not much shorter: it is
+/// not a move and does not go.
 fn chains(s: &StitchDesign, max_mm: f64) -> Vec<(usize, Range<usize>)> {
     let mut out = Vec::new();
     let mut thread = 0usize;
     let mut start: Option<usize> = None;
     let mut last: Option<Point> = None;
+    // The length of the stitch at `i`, if it and the record before it are
+    // stitches.
+    let length = |i: usize| -> Option<f64> {
+        let (a, b) = (s.records.get(i.checked_sub(1)?)?, s.records.get(i)?);
+        (a.kind == StitchKind::Stitch && b.kind == StitchKind::Stitch).then(|| a.pos.distance(b.pos))
+    };
+    let sews = |i: usize| {
+        let Some(own) = length(i).filter(|l| max_mm < MAX_STITCH_MM && *l <= MAX_STITCH_MM) else {
+            return false;
+        };
+        // A move after a wide satin is longer than the stitches of the satin.
+        [i.checked_sub(1), i.checked_add(1)]
+            .into_iter()
+            .flatten()
+            .filter_map(length)
+            .any(|l| l > max_mm && l <= MAX_STITCH_MM && l >= 0.75 * own)
+    };
     for (i, r) in s.records.iter().enumerate() {
-        let long = r.kind == StitchKind::Stitch && last.is_some_and(|p| p.distance(r.pos) > max_mm);
+        let long = r.kind == StitchKind::Stitch && last.is_some_and(|p| p.distance(r.pos) > max_mm) && !sews(i);
         if r.kind != StitchKind::Stitch || long {
             if let Some(a) = start.take() {
                 out.push((thread, a..i));

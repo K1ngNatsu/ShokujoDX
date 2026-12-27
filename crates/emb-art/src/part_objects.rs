@@ -1957,6 +1957,36 @@ mod tests {
 
     /// Limits of a changed settings file: values that are not numbers are
     /// the standard values, others go in their range.
+    /// Long stitches one after the other sew: the longest stitch takes out
+    /// only a long stitch that is alone (the audit of P33).
+    #[test]
+    fn long_stitches_in_a_row_stay() {
+        let mut s = StitchDesign::default();
+        let mut add = |x: f64, y: f64| {
+            s.records
+                .push(emb_model::StitchRecord::new(Point::new(x, y), StitchKind::Stitch))
+        };
+        // A zigzag 6 mm wide, a move of 9 mm, a line of 2 mm stitches.
+        for k in 0..40 {
+            add(if k % 2 == 0 { 0.0 } else { 6.0 }, 0.2 * f64::from(k));
+        }
+        for k in 0..20 {
+            add(15.0 + 2.0 * f64::from(k), 7.8);
+        }
+        let lim = Limits {
+            stitch_max_mm: 5.0,
+            ..Default::default()
+        };
+        let made = objects_with(&s, &crate::parts::parts_with(&s, &lim), &lim);
+        let kinds: Vec<&str> = made.iter().map(|m| m.kind.type_name()).collect();
+        assert_eq!(kinds, ["Satin", "Running"]);
+        let line = made[1].kind.control_bbox().unwrap();
+        assert!(
+            (line.min.x - 15.0).abs() < 1e-9,
+            "the move is not in the line: {line:?}"
+        );
+    }
+
     #[test]
     fn wrong_limits_go_in_their_range() {
         let bad = Limits {

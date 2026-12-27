@@ -30,7 +30,9 @@ stitch).
   angle; the fill then has the normal stitch length, because rows of one
   long stitch are what the user does not want. A column that turns has no
   one angle, so it stays stitches. Rows too far apart become a line along
-  their needle points. No stitch is lost.
+  their needle points. No stitch is lost. For the longest stitch, only a
+  long stitch that is alone is a move; two long stitches one after the
+  other, of about the same length, sew (a wide satin), and they stay.
 - **The window follows.** The limits are in a closed part of the window,
   with Standard Values. A change makes the objects again on a thread, one
   job at a time; the result of an old value does not show after a new one.
