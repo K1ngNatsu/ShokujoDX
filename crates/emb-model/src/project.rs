@@ -262,7 +262,12 @@ struct ProjectOut<'a> {
 /// program refuses, when it would sew something wrong with no word: a stop
 /// or a color change at a stitch that is not there (ADR 0281).
 pub fn version_of(design: &Design) -> u64 {
-    let needs = |o: &crate::DesignObject| o.stitch_functions.iter().any(crate::StitchFunction::is_needed);
+    // Letters with threads of their own would sew in one color.
+    let letters = |o: &crate::DesignObject| match &o.kind {
+        crate::ObjectKind::Lettering(l) => l.named_threads().any(|t| t != o.thread),
+        _ => false,
+    };
+    let needs = |o: &crate::DesignObject| o.stitch_functions.iter().any(crate::StitchFunction::is_needed) || letters(o);
     let new = design.objects().iter().any(|o| needs(o))
         || kept_originals(design).any(needs)
         || (design.product.iter().flat_map(|p| &p.extras)).any(|e| version_of(&e.design) > 1);

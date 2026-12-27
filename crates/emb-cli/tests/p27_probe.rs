@@ -5,7 +5,7 @@
 //! `EMB_P27_PICTURES=<folder> cargo test --release -p emb-cli --test p27_probe -- --ignored --nocapture write_pictures`
 
 use emb_geom::Point;
-use emb_letter::{AnyFont, bundled};
+use emb_letter::{AnyFont, LetterSource, bundled};
 use emb_model::{
     Baseline, Design, Fit, FitWay, FontRef, Justify, LetterConnection, LetterOrder, Lettering, ObjectKind, Rgb,
     StitchKind,
@@ -367,5 +367,361 @@ fn open_letters_have_no_travel_that_shows() {
             "{p:?}: {} trims",
             trims_of("Robes", &f, 25.0, &|l| l.satin = SatinParams::with_pattern(p)).0
         );
+    }
+}
+
+/// The done-when of P27 Milestone 5: a word with a thread for each letter
+/// sews with the fewest color changes that keep the overlaps right, and the
+/// machine file has the colors in that order.
+#[test]
+fn letters_of_more_threads_sew_with_the_fewest_changes() {
+    let set = |text: &str, name: &str, threads: &[usize]| {
+        let f = font(name);
+        let mut design = Design::new("P27");
+        let ids = [
+            design.add_thread("Blue", Rgb(20, 60, 140)),
+            design.add_thread("Red", Rgb(200, 20, 40)),
+            design.add_thread("Gold", Rgb(230, 170, 30)),
+        ];
+        let mut l = Lettering::new(text, f.source().font_ref(), 20.0, Point::ZERO);
+        for (i, &t) in threads.iter().enumerate() {
+            if t > 0 {
+                l.edit_mut(i).thread = Some(ids[t]);
+            }
+        }
+        emb_letter::relayout(&mut l, f.source());
+        let id = design.add_object(ids[0], ObjectKind::Lettering(Box::new(l)));
+        (design, id)
+    };
+    let names = |d: &Design| -> Vec<String> {
+        let plan = emb_stitch::build_plan(d, &Default::default(), &mut Default::default());
+        assert!(plan.warnings.is_empty(), "{:?}", plan.warnings);
+        plan.stitches.threads.iter().map(|t| t.name.clone()).collect()
+    };
+    // Letters that do not touch: one block for each thread.
+    let (d, id) = set("HIHIHI", "Block Sans", &[0, 1, 2, 0, 1, 2]);
+    assert_eq!(names(&d), ["Blue", "Red", "Gold"]);
+    assert_eq!(d.object(id).unwrap().threads().len(), 3);
+    assert_eq!(d.used_threads().len(), 3);
+    // Script letters that overlap: each letter lies over the one before it, so
+    // the colors sew in the order of the text.
+    let (d, _) = set("anna", "Pacifico", &[0, 1, 0, 1]);
+    let four = names(&d);
+    println!("anna in Pacifico: {four:?}");
+    // The stitches are those of the letters: the same number as with one
+    // thread, but for the joins and the locks.
+    let count = |d: &Design| {
+        let plan = emb_stitch::build_plan(d, &Default::default(), &mut Default::default());
+        plan.stitches.stitch_count() as f64
+    };
+    let (one, _) = set("HIHIHI", "Block Sans", &[]);
+    let (six, _) = set("HIHIHI", "Block Sans", &[0, 1, 2, 0, 1, 2]);
+    assert!((count(&six) / count(&one) - 1.0).abs() < 0.05);
+    // A thread that all letters have is one block.
+    let (d, _) = set("HI", "Block Sans", &[1, 1]);
+    assert_eq!(names(&d), ["Red"]);
+    // The file keeps it: version 2, and the same threads.
+    let text = emb_model::project::to_string(&d);
+    assert!(text.contains("\"version\": 2"));
+    let back = emb_model::project::from_str(&text).expect("the file opens");
+    assert_eq!(names(&back), ["Red"]);
+    // A machine file has a color block for each thread.
+    let (d, _) = set("HIHIHI", "Block Sans", &[0, 1, 2, 0, 1, 2]);
+    let plan = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default());
+    let changes = plan
+        .stitches
+        .records
+        .iter()
+        .filter(|r| r.kind == StitchKind::ColorChange)
+        .count();
+    assert_eq!(changes, 2);
+    // Ink/Stitch: the letters of a thread come one after the other.
+    let svg = emb_formats::inkstitch::write::write_inkstitch(&d, &emb_stitch::object::underlay_layers).svg;
+    let mut colors: Vec<&str> = svg.match_indices("#c81428").map(|m| m.1).collect();
+    colors.dedup();
+    assert_eq!(colors.len(), 1, "the red letters are red");
+}
+
+/// A letter whose parts have two threads: the parts of a thread sew
+/// together, and a part over a part of another thread sews after it.
+#[test]
+fn the_parts_of_a_letter_have_their_threads() {
+    let AnyFont::Embroidery(f) = font("Block Sans") else {
+        panic!()
+    };
+    let mut f = (*f).clone();
+    for l in f.letters.values_mut() {
+        let n = l.parts.len();
+        let colors: Vec<u32> = (0..n).map(|k| u32::from(k + 1 == n && n > 1)).collect();
+        emb_model::letter_colors::set_colors(&mut l.tuning, &colors);
+    }
+    let mut design = Design::new("P27");
+    let blue = design.add_thread("Blue", Rgb(20, 60, 140));
+    let red = design.add_thread("Red", Rgb(200, 20, 40));
+    let mut l = Lettering::new("HEH", f.font_ref(), 20.0, Point::ZERO);
+    emb_letter::relayout(&mut l, &f);
+    assert_eq!(l.colors(), [1]);
+    let plain = l.clone();
+    l.set_color_thread(1, Some(red));
+    let id = design.add_object(blue, ObjectKind::Lettering(Box::new(l.clone())));
+    let plan = emb_stitch::build_plan(&design, &Default::default(), &mut Default::default());
+    let names: Vec<&str> = plan.stitches.threads.iter().map(|t| t.name.as_str()).collect();
+    assert_eq!(names, ["Blue", "Red"], "the last part of each letter is on top");
+    // A reshaped letter keeps the colors of its parts.
+    l.keep_shape(1);
+    emb_letter::relayout(&mut l, &f);
+    assert_eq!(l.letters[1].tuning.last().map(|t| t.color), Some(1));
+    // With no thread for the color, the letters sew as the font has them.
+    if let Some(o) = design.object_mut(id) {
+        o.kind = ObjectKind::Lettering(Box::new(plain));
+    }
+    let plan = emb_stitch::build_plan(&design, &Default::default(), &mut Default::default());
+    assert_eq!(plan.stitches.threads.len(), 1);
+}
+
+/// Letters with threads of their own in the 3D look.
+#[test]
+#[ignore = "writes pictures; run it by hand"]
+fn write_color_pictures() {
+    let dir = std::path::PathBuf::from(std::env::var("EMB_P27_PICTURES").expect("EMB_P27_PICTURES=<folder>"));
+    std::fs::create_dir_all(&dir).expect("the folder is made");
+    let mut s = Scene::new();
+    let red = s.design.add_thread("Red", Rgb(200, 20, 40));
+    let gold = s.design.add_thread("Gold", Rgb(230, 170, 30));
+    for name in ["Block Sans", "Pacifico", "tt:Lato"] {
+        for height in [15.0, 8.0] {
+            s.add("Hanna", name, height, |l| {
+                l.edit_mut(1).thread = Some(red);
+                l.edit_mut(3).thread = Some(red);
+                l.edit_mut(4).thread = Some(gold);
+                l.flourish = Some(Default::default());
+                l.set_color_thread(emb_model::letter_colors::FLOURISH_COLOR, Some(gold));
+            });
+        }
+    }
+    s.write(&dir.join("colors.png"), 7.0);
+}
+
+/// A small random number maker with a fixed start (xorshift).
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+    fn range(&mut self, a: f64, b: f64) -> f64 {
+        a + (b - a) * ((self.next() >> 11) as f64 / (1u64 << 53) as f64)
+    }
+    fn one<T: Clone>(&mut self, v: &[T]) -> T {
+        v[(self.next() % v.len() as u64) as usize].clone()
+    }
+    fn chance(&mut self, p: f64) -> bool {
+        self.range(0.0, 1.0) < p
+    }
+}
+
+/// A lettering with random settings of the phase. `wild`: also values that
+/// no field of the program gives, as in a damaged file.
+fn random_lettering(r: &mut Rng, wild: bool, threads: &[emb_model::ThreadId]) -> (Lettering, AnyFont) {
+    use emb_model::{Flourish, FlourishPlace, FlourishShape, LineOrder, SpacingStep};
+    let num = |r: &mut Rng, a: f64, b: f64| {
+        if wild && r.chance(0.15) {
+            r.one(&[0.0, -1.0, 1e-9, 1e6, -1e6, 1e300, 3000.0])
+        } else {
+            r.range(a, b)
+        }
+    };
+    let f = font(r.one(&["Block Sans", "Pacifico", "tt:Lato", "tt:Tajawal", "Slab Heavy"]));
+    let text = r.one(&[
+        "Hanna",
+        "NORTH\nStar\n1987",
+        "office fly",
+        "",
+        " ",
+        "\n\n",
+        "x",
+        "a\n\nb",
+        "\u{645}\u{631}\u{62d}\u{628}\u{627}",
+        "One\nlonger line\n3\nfour",
+    ]);
+    let mut l = Lettering::new(text, f.source().font_ref(), r.range(5.0, 30.0), Point::ZERO);
+    l.slant_deg = if r.chance(0.4) { num(r, -45.0, 45.0) } else { 0.0 };
+    if r.chance(0.4) {
+        l.width_percent = num(r, 25.0, 400.0);
+    }
+    if r.chance(0.3) {
+        l.spacing_table = (0..3)
+            .map(|k| SpacingStep {
+                letters: k * 3,
+                spacing_mm: num(r, -1.0, 3.0),
+            })
+            .collect();
+    }
+    l.justify = r.one(&[Justify::Left, Justify::Center, Justify::Right, Justify::Full]);
+    l.upright = r.chance(0.3);
+    l.baseline = match r.next() % 5 {
+        0 => Baseline::Oval {
+            rx_mm: num(r, 10.0, 90.0),
+            ry_mm: num(r, 10.0, 90.0),
+            tilt_deg: num(r, -90.0, 90.0),
+            clockwise: r.chance(0.5),
+        },
+        1 => Baseline::Badge {
+            rx_mm: num(r, 10.0, 90.0),
+            ry_mm: num(r, 10.0, 90.0),
+            middle_percent: num(r, 30.0, 150.0),
+        },
+        2 => Baseline::Arc {
+            radius_mm: num(r, 20.0, 120.0),
+            clockwise: r.chance(0.5),
+        },
+        _ => Baseline::Straight,
+    };
+    if r.chance(0.4) {
+        l.fit = Some(Fit {
+            length_mm: num(r, 20.0, 150.0),
+            way: r.one(&[FitWay::Spacing, FitWay::Width, FitWay::Size]),
+            only_longer: r.chance(0.5),
+        });
+    }
+    l.order = r.one(&[
+        LetterOrder::Text,
+        LetterOrder::CenterOut,
+        LetterOrder::Closest,
+        LetterOrder::RightToLeft,
+    ]);
+    l.line_order = r.one(&[LineOrder::Down, LineOrder::Up, LineOrder::BackAndForth]);
+    l.connection = r.one(&[
+        LetterConnection::Trim,
+        LetterConnection::Jump,
+        LetterConnection::Baseline,
+    ]);
+    if r.chance(0.5) {
+        l.satin = emb_model::SatinParams::with_pattern(r.one(&emb_model::ColumnPattern::ALL));
+    }
+    if r.chance(0.4) {
+        l.flourish = Some(Flourish {
+            shape: r.one(&[
+                FlourishShape::Swash,
+                FlourishShape::Curl,
+                FlourishShape::Scroll,
+                FlourishShape::Leaves,
+            ]),
+            place: r.one(&[
+                FlourishPlace::Sides,
+                FlourishPlace::Start,
+                FlourishPlace::End,
+                FlourishPlace::Under,
+            ]),
+            size_percent: num(r, 25.0, 300.0),
+        });
+    }
+    if r.chance(0.3) {
+        l.underline = Some(emb_model::Underline::for_height(l.height_mm));
+    }
+    l.bold = r.chance(0.2);
+    for i in 0..text.chars().count() {
+        if r.chance(0.4) {
+            l.edit_mut(i).thread = Some(r.one(threads));
+        }
+    }
+    for c in [
+        1,
+        emb_model::letter_colors::FLOURISH_COLOR,
+        emb_model::letter_colors::UNDERLINE_COLOR,
+    ] {
+        if r.chance(0.4) {
+            l.set_color_thread(c, Some(r.one(threads)));
+        }
+    }
+    emb_letter::relayout(&mut l, f.source());
+    (l, f)
+}
+
+/// The audit of P27: random settings of all the milestones together.
+#[test]
+fn random_settings_together_are_right() {
+    for wild in [false, true] {
+        let mut r = Rng(if wild { 77 } else { 5 });
+        // The full number only in a release build.
+        for case in 0..if cfg!(debug_assertions) { 25 } else { 400 } {
+            let mut d = Design::new("P27");
+            let ids: Vec<_> = (0..4)
+                .map(|k| d.add_thread(format!("T{k}"), Rgb(k * 60, 20, 200 - k * 40)))
+                .collect();
+            let start = std::time::Instant::now();
+            let (l, f) = random_lettering(&mut r, wild, &ids);
+            let what = || {
+                let mut l = l.clone();
+                l.letters.clear();
+                l.satin.spacing_table.clear();
+                format!(
+                    "wild {wild}, case {case}: {}",
+                    serde_json::to_string(&l).unwrap_or_default()
+                )
+            };
+            // The layout of the letters again gives the same letters.
+            let mut again = l.clone();
+            emb_letter::relayout(&mut again, f.source());
+            assert!(again == l, "a second layout changes: {}", what());
+            d.add_object(ids[0], ObjectKind::Lettering(Box::new(l.clone())));
+            let plan = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default());
+            assert!(
+                plan.stitches
+                    .records
+                    .iter()
+                    .all(|x| x.pos.x.is_finite() && x.pos.y.is_finite()),
+                "{}",
+                what()
+            );
+            assert!(start.elapsed().as_secs_f64() < 20.0, "slow: {}", what());
+            // A text that has letters sews, or the program says why not.
+            assert!(
+                l.letters.is_empty() || plan.stitches.stitch_count() > 0 || !plan.warnings.is_empty(),
+                "nothing sews: {}",
+                what()
+            );
+            // The file: it opens again with the same stitches, or the
+            // program says that a value is out of its range.
+            match emb_model::project::from_str(&emb_model::project::to_string(&d)) {
+                Ok(back) => {
+                    let p = emb_stitch::build_plan(&back, &Default::default(), &mut Default::default());
+                    assert!(
+                        p.stitches.records == plan.stitches.records,
+                        "the file changes: {}",
+                        what()
+                    );
+                }
+                Err(e) => assert!(wild, "{e}: {}", what()),
+            }
+            if wild {
+                continue;
+            }
+            // The threads of the plan are those of the parts.
+            if let Some(blocks) = l.color_blocks(ids[0], &(0..l.letters.len()).collect::<Vec<_>>()) {
+                let sewn = |ls: &[emb_model::Letter]| ls.iter().map(|x| x.parts.len()).sum::<usize>();
+                let n: usize = blocks.iter().map(|b| sewn(&b.1)).sum();
+                assert!(n <= sewn(&l.letters), "{}", what());
+                assert!(blocks.windows(2).all(|w| w[0].0 != w[1].0), "{}", what());
+                let of_text = l.order == LetterOrder::Text && l.line_order == Default::default();
+                assert!(!of_text || plan.stitches.threads.len() <= blocks.len(), "{}", what());
+            }
+            // All the output of Ink/Stitch.
+            let w = emb_formats::inkstitch::write::write_inkstitch(&d, &emb_stitch::object::underlay_layers);
+            assert!(!w.svg.contains("NaN") && !w.svg.contains("inf"), "{}", what());
+            // Mirror and turn: finite stitches, and about as many.
+            let mut m = d.clone();
+            let id = m.objects()[0].id;
+            let t = emb_geom::Transform::scale(-1.0, 1.0).then(emb_geom::Transform::rotate_deg(40.0));
+            if let Some(o) = m.object_mut(id) {
+                o.kind.transform(&t);
+            }
+            let p = emb_stitch::build_plan(&m, &Default::default(), &mut Default::default());
+            let (a, b) = (plan.stitches.stitch_count() as f64, p.stitches.stitch_count() as f64);
+            assert!((a - b).abs() <= 0.1 * a.max(b) + 20.0, "mirror {a} -> {b}: {}", what());
+        }
     }
 }

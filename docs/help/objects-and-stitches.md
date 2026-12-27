@@ -42,8 +42,9 @@ example "dense" or "long". Put the pointer on the name of a setting to
 see what it does.
 
 Select more objects to change them all. **Stitch settings** shows the
-settings of the first object of a kind (runs, satin columns, fills or
-appliqués), and a change goes to all the selected objects of that kind.
+settings of the first object of a kind (runs, satin columns, fills,
+appliqués or lettering), and a change goes to all the selected objects of
+that kind. Each text keeps its words, its baseline and its place.
 Each object keeps its other settings and its places (for example the
 center of a radial fill). With objects of more kinds, **Settings of**
 selects the kind. **Stitch type** makes the selected objects again as

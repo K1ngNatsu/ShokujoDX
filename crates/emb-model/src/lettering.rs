@@ -261,6 +261,14 @@ pub struct PartTuning {
     /// engine does not mark it as travel (ADR 0211).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stroke: bool,
+    /// The color of the part in a letter of more than one thread
+    /// ([`Lettering::part_threads`], ADR 0297). 0: the thread of the letter.
+    #[serde(default, skip_serializing_if = "is_no_color")]
+    pub color: u32,
+}
+
+fn is_no_color(c: &u32) -> bool {
+    *c == 0
 }
 
 impl PartTuning {
@@ -285,6 +293,9 @@ pub struct LetterShape {
     /// of a version before P27).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub style: Option<ShapeStyle>,
+    /// The color numbers of the parts ([`PartTuning::color`]; empty: none).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub colors: Vec<u32>,
 }
 
 /// Changes to one letter by hand.
@@ -315,6 +326,10 @@ pub struct LetterEdit {
     /// The underlay of this letter, if not the one of the object.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub underlay: Option<Underlay>,
+    /// The thread of this letter, if not the one of the object (P27
+    /// Milestone 5, ADR 0297).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thread: Option<crate::ThreadId>,
 }
 
 impl LetterEdit {
@@ -328,6 +343,7 @@ impl LetterEdit {
             shape: None,
             stitch: None,
             underlay: None,
+            thread: None,
         }
     }
 
@@ -574,6 +590,10 @@ pub struct Lettering {
     /// only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flourish: Option<Flourish>,
+    /// The threads of the parts with a color number: the colors of a font,
+    /// the flourish and the underline (ADR 0297).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub part_threads: Vec<crate::PartThread>,
     /// The direction of the text.
     #[serde(default, skip_serializing_if = "TextDirection::is_horizontal")]
     pub direction: TextDirection,
@@ -704,6 +724,7 @@ impl Lettering {
             italic: false,
             underline: None,
             flourish: None,
+            part_threads: Vec::new(),
             direction: TextDirection::Horizontal,
             range_mm: None,
             placement: Transform::translate(at.x, at.y),
@@ -965,6 +986,11 @@ impl Lettering {
             height_mm,
             parts,
             style: self.shape_style(width),
+            colors: if l.tuning.iter().any(|t| t.color > 0) {
+                l.tuning.iter().map(|t| t.color).collect()
+            } else {
+                Vec::new()
+            },
         };
         let index = l.index;
         self.edit_mut(index).shape = Some(shape);

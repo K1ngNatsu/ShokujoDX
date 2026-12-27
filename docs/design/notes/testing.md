@@ -6,6 +6,7 @@ This file has the notes of one area of the project. The probes of the audits and
 
 - The audit of P22 (the roadmap): the probes are `crates/emb-cli/tests/p22_probe.rs` (`cargo test --release -p emb-cli --test p22_probe -- --ignored --nocapture probe_p22`, each case in a process of its own).
 - The audit of P24: the probes are `crates/emb-cli/tests/p24_probe.rs` (`cargo test --release -p emb-cli --test p24_probe -- --ignored --exact --nocapture probe_p24_<case>`).
+- The audit of P27 (the roadmap): the probe is `crates/emb-cli/tests/p27_probe.rs`; its tests run with all the others, and the ignored ones write 3D pictures of words (`EMB_P27_PICTURES=<folder>`).
 - The audit of P25 (the roadmap): the probe is `crates/emb-cli/tests/p25_probe.rs` (`cargo test --release -p emb-cli --test p25_probe -- --ignored --nocapture probe_p25_settings`; `PROBE_N` is the number of random designs, and `PROBE_SEED=<n>` with `probe_p25_one` shows one). A new setting of the stitches goes in its random values.
 
 ## Sew-out kits

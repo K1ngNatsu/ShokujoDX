@@ -297,7 +297,12 @@ pub fn stitch_object(obj: &DesignObject, entry: Point) -> Result<ObjectStitches,
     if too_large(obj) {
         return Err(StitchError::TooLarge);
     }
-    let mut s = stitch_kind(&obj.kind, entry, obj.end)?;
+    let mut s = match &obj.kind {
+        ObjectKind::Lettering(l) if l.named_threads().any(|t| t != obj.thread) => {
+            colored_letters(l, obj.thread, entry, obj.end)?
+        }
+        kind => stitch_kind(kind, entry, obj.end)?,
+    };
     let hand = match &obj.kind {
         ObjectKind::Running { params, .. } => params.hand_mm,
         ObjectKind::Satin { params, .. } => params.hand_mm,
@@ -1520,6 +1525,46 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
         }
     }
     w.runs
+}
+
+/// Lettering with letters or parts in threads of their own (P27 Milestone
+/// 5, ADR 0297), for an object with the thread `own`: block after block, each
+/// block as lettering of one color. The first run of a block has its thread.
+fn colored_letters(
+    l: &emb_model::Lettering,
+    own: emb_model::ThreadId,
+    entry: Point,
+    exit: Option<Point>,
+) -> Result<ObjectStitches, StitchError> {
+    let cut = crate::knockout::knocked_out(l);
+    let l = cut.as_ref().unwrap_or(l);
+    let mut runs: Vec<Run> = Vec::new();
+    match l.color_blocks(own, &letter_sequence(l, entry)) {
+        None => runs = lettering_runs(l, entry, exit),
+        Some(blocks) => {
+            let mut one = l.clone();
+            let mut needle = entry;
+            let last = blocks.len().saturating_sub(1);
+            for (k, (thread, letters)) in blocks.into_iter().enumerate() {
+                one.letters = letters;
+                let mut of_block = lettering_runs(&one, needle, exit.filter(|_| k == last));
+                for r in &mut of_block {
+                    r.thread = (thread != own).then_some(thread);
+                }
+                if let (Some(first), false) = (of_block.first_mut(), runs.is_empty()) {
+                    first.link = RunLink::Trim;
+                }
+                if let Some(p) = of_block.last().and_then(|r| r.points.last()) {
+                    needle = *p;
+                }
+                runs.extend(of_block);
+            }
+        }
+    }
+    if runs.is_empty() {
+        return Err(StitchError::Empty);
+    }
+    Ok(ObjectStitches { runs })
 }
 
 /// The underlay layers that `Auto` selects for a fill shape.

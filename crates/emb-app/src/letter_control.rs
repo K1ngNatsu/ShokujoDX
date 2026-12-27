@@ -1,11 +1,14 @@
 //! The parts of Object Properties for lettering that phase P27 added
-//! (ADR 0291 to 0293): the spacing by the number of letters, the width and
-//! the slant, the fit in a length, ovals and badges. The parts that most
-//! lettering does not use are closed at the start.
+//! (ADR 0291 to 0297): the spacing by the number of letters, the width and
+//! the slant, the fit in a length, ovals, badges, flourishes and the threads of
+//! letters. The parts that most lettering does not use are closed at the start.
 
 use eframe::egui;
+use emb_model::letter_colors::{FLOURISH_COLOR, MAX_FONT_COLOR, UNDERLINE_COLOR};
 use emb_model::letter_layout::{MAX_SLANT_DEG, MAX_SPACING_STEPS};
-use emb_model::{Baseline, Fit, FitWay, LetterConnection, LetterOrder, Lettering, LineOrder, SpacingStep};
+use emb_model::{
+    Baseline, Fit, FitWay, LetterConnection, LetterOrder, Lettering, LineOrder, SpacingStep, Thread, ThreadId,
+};
 
 use crate::characters::BadgeField;
 use crate::i18n::tr;
@@ -26,7 +29,9 @@ pub fn changes_shape(l: &Lettering, n: &Lettering) -> bool {
 /// sew from the other side, or join along the baseline.
 pub fn changes_routes(l: &Lettering, n: &Lettering) -> bool {
     let joins = |x: &Lettering| x.connection == LetterConnection::Baseline;
-    joins(l) != joins(n) || l.line_sequence() != n.line_sequence()
+    // An ornament gets its color number in the layout.
+    let ornaments = |x: &Lettering| [FLOURISH_COLOR, UNDERLINE_COLOR].map(|c| x.color_thread(c).is_some());
+    joins(l) != joins(n) || ornaments(l) != ornaments(n) || l.line_sequence() != n.line_sequence()
 }
 
 /// The order of the lines, for text with more lines that sews line by line.
@@ -271,6 +276,199 @@ pub fn flourish_ui(ui: &mut egui::Ui, n: &mut Lettering) -> bool {
         });
     }
     drag
+}
+
+/// What gets a color of its own in **Colors**.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColorEach {
+    Letter,
+    Word,
+    Line,
+}
+
+/// Gives the letters of `n` the threads `threads` in turn (P27 Milestone 5,
+/// ADR 0297). `own` is the thread of the object.
+pub fn color_in_turn(n: &mut Lettering, own: ThreadId, threads: &[ThreadId], each: ColorEach) {
+    if threads.is_empty() {
+        return;
+    }
+    let chars: Vec<char> = n.text.chars().collect();
+    let mut letters: Vec<(usize, usize)> = n
+        .letters
+        .iter()
+        .filter(|x| !x.text.is_empty())
+        .map(|x| (x.index, x.line))
+        .collect();
+    letters.sort_unstable();
+    let mut k = 0;
+    let mut last: Option<(usize, usize)> = None;
+    for (index, line) in letters {
+        let next = last.is_some_and(|(i, l)| match each {
+            ColorEach::Letter => true,
+            ColorEach::Word => l != line || chars.get(i..index).is_some_and(|c| c.iter().any(|c| c.is_whitespace())),
+            ColorEach::Line => l != line,
+        });
+        k += usize::from(next);
+        last = Some((index, line));
+        let t = threads[k % threads.len()];
+        n.edit_mut(index).thread = (t != own).then_some(t);
+    }
+    n.prune_edits();
+}
+
+/// The letters of the word or the line (`line`) of the letter with the
+/// index `index`.
+fn letters_with(n: &Lettering, index: usize, line: bool) -> Vec<usize> {
+    let chars: Vec<char> = n.text.chars().collect();
+    let Some(of) = n.letters.iter().find(|x| x.index == index).map(|x| x.line) else {
+        return Vec::new();
+    };
+    let space = |a: usize, b: usize| {
+        chars
+            .get(a.min(b)..a.max(b))
+            .is_some_and(|c| c.iter().any(|c| c.is_whitespace()))
+    };
+    n.letters
+        .iter()
+        .filter(|x| !x.text.is_empty() && x.line == of && (line || !space(x.index, index)))
+        .map(|x| x.index)
+        .collect()
+}
+
+/// A list of the threads of the design. `none` is the name of no thread of
+/// its own. Returns the new choice.
+fn thread_list(
+    ui: &mut egui::Ui,
+    salt: &str,
+    threads: &[Thread],
+    now: Option<ThreadId>,
+    none: &str,
+) -> Option<Option<ThreadId>> {
+    let mut pick = None;
+    let of = now.and_then(|t| threads.iter().find(|x| x.id == t));
+    if let Some(t) = of {
+        crate::color_pick::swatch(ui, t.color, 16.0, false, &t.name);
+    }
+    egui::ComboBox::from_id_salt(salt)
+        .selected_text(of.map_or(none, |t| &t.name))
+        .show_ui(ui, |ui| {
+            if ui.selectable_label(now.is_none(), none).clicked() {
+                pick = Some(None);
+            }
+            for t in threads {
+                ui.horizontal(|ui| {
+                    let box_ = crate::color_pick::swatch(ui, t.color, 16.0, false, &t.name);
+                    let name = ui.selectable_label(now == Some(t.id), &t.name);
+                    if (box_ | name).clicked() {
+                        pick = Some(Some(t.id));
+                        ui.close();
+                    }
+                });
+            }
+        });
+    pick.filter(|p| *p != now)
+}
+
+/// The thread of the letter with the index `index`, and buttons that give it
+/// to its word or its line.
+pub fn letter_thread_ui(ui: &mut egui::Ui, n: &mut Lettering, threads: &[Thread], own: ThreadId, index: usize) {
+    let now = n.edit(index).and_then(|e| e.thread);
+    let mut set: Option<(Option<ThreadId>, Vec<usize>)> = None;
+    ui.horizontal_wrapped(|ui| {
+        crate::kit::field(ui, tr("Thread")).on_hover_text(tr(
+            "The thread of this letter. The program sews the letters of a thread together, with the fewest color changes that keep the overlaps right.",
+        ));
+        if let Some(t) = thread_list(ui, "one_letter_thread", threads, now, tr("As the object")) {
+            set = Some((t.filter(|t| *t != own), vec![index]));
+        }
+        if !n.from_shapes() {
+            for (name, tip, line) in [
+                (tr("Word"), tr("Give the thread of this letter to its word."), false),
+                (tr("Line of text"), tr("Give the thread of this letter to its line."), true),
+            ] {
+                if ui.small_button(name).on_hover_text(tip).clicked() {
+                    set = Some((now, letters_with(n, index, line)));
+                }
+            }
+        }
+    });
+    if let Some((t, letters)) = set {
+        for i in letters {
+            n.edit_mut(i).thread = t;
+        }
+        n.prune_edits();
+    }
+}
+
+/// The part **Colors**: threads in turn for the letters, the colors of the
+/// font, and the colors of the flourish and the underline.
+pub fn colors_ui(ui: &mut egui::Ui, n: &mut Lettering, threads: &[Thread], own: ThreadId) {
+    folded(ui, tr("Colors"), "lc_colors").show(ui, |ui| {
+        // The threads that the letters get in turn: all, until the user
+        // takes some out.
+        let id = egui::Id::new("lc_threads_out");
+        let mut out: Vec<ThreadId> = ui.data(|d| d.get_temp(id)).unwrap_or_default();
+        ui.horizontal_wrapped(|ui| {
+            crate::kit::field(ui, tr("Threads in turn")).on_hover_text(tr(
+                "The threads that the buttons below give to the letters, one after the other. Click a thread to take it out or to put it in.",
+            ));
+            for t in threads {
+                let on = !out.contains(&t.id);
+                if crate::color_pick::swatch(ui, t.color, 18.0, on, &t.name).clicked() {
+                    if on {
+                        out.push(t.id);
+                    } else {
+                        out.retain(|x| *x != t.id);
+                    }
+                }
+            }
+        });
+        let turn: Vec<ThreadId> = threads.iter().map(|t| t.id).filter(|t| !out.contains(t)).collect();
+        ui.data_mut(|d| d.insert_temp(id, out));
+        ui.horizontal_wrapped(|ui| {
+            let some = turn.len() > 1;
+            let why = tr("Put two or more threads in. Add a thread to the design first, if it has only one.");
+            let mut each = vec![(tr("Each letter"), ColorEach::Letter)];
+            if !n.from_shapes() {
+                each.extend([(tr("Each word"), ColorEach::Word), (tr("Each line"), ColorEach::Line)]);
+            }
+            for (name, each) in each {
+                let r = ui.add_enabled(some, egui::Button::new(name)).on_disabled_hover_text(why);
+                if r.clicked() {
+                    color_in_turn(n, own, &turn, each);
+                }
+            }
+            let colored = n.edits.iter().any(|e| e.thread.is_some());
+            let one = ui
+                .add_enabled(colored, egui::Button::new(tr("One thread")))
+                .on_hover_text(tr("All letters get the thread of the object again."));
+            if one.clicked() {
+                n.edits.iter_mut().for_each(|e| e.thread = None);
+                n.prune_edits();
+            }
+        });
+        let mut rows: Vec<(u32, String)> = n
+            .colors()
+            .into_iter()
+            .filter(|&c| c <= MAX_FONT_COLOR)
+            .map(|c| (c, crate::i18n::fill("Color {} of the font", &[&(c + 1)])))
+            .collect();
+        if n.flourish.is_some() && !n.direction.is_stacked() {
+            rows.push((FLOURISH_COLOR, tr("Flourish").to_string()));
+        }
+        if n.underline.is_some() && !n.direction.is_stacked() {
+            rows.push((UNDERLINE_COLOR, tr("Underline").to_string()));
+        }
+        for (color, name) in rows {
+            ui.horizontal(|ui| {
+                crate::kit::field(ui, &name);
+                let now = n.color_thread(color);
+                if let Some(t) = thread_list(ui, &format!("lc_color_{color}"), threads, now, tr("As the letters")) {
+                    n.set_color_thread(color, t);
+                }
+            });
+        }
+    });
 }
 
 /// The name of a way to fit.
@@ -684,5 +882,39 @@ mod tests {
         assert!(crate::lettering::relayout(&mut h.st, &mut l));
         let round = text_length(&l).unwrap();
         assert!((round - length).abs() < 0.1 * length, "{round} {length}");
+    }
+
+    /// P27 Milestone 5: threads in turn for letters, words and lines.
+    #[test]
+    fn letters_words_and_lines_get_threads_in_turn() {
+        let f = emb_letter::bundled::embroidery(emb_letter::bundled::DEFAULT_EMBROIDERY).unwrap();
+        let mut l = Lettering::new(
+            "ab c\nde",
+            emb_letter::LetterSource::font_ref(&f),
+            15.0,
+            emb_geom::Point::ZERO,
+        );
+        emb_letter::relayout(&mut l, &f);
+        let [own, red, blue] = [ThreadId(0), ThreadId(1), ThreadId(2)];
+        let of = |l: &Lettering| -> Vec<u32> {
+            l.letters
+                .iter()
+                .map(|x| l.edit(x.index).and_then(|e| e.thread).unwrap_or(own).0)
+                .collect()
+        };
+        color_in_turn(&mut l, own, &[own, red, blue], ColorEach::Letter);
+        assert_eq!(of(&l), [0, 1, 2, 0, 1]);
+        color_in_turn(&mut l, own, &[red, own], ColorEach::Word);
+        assert_eq!(of(&l), [1, 1, 0, 1, 1]);
+        color_in_turn(&mut l, own, &[own, blue], ColorEach::Line);
+        assert_eq!(of(&l), [0, 0, 0, 2, 2]);
+        assert_eq!(l.edits.len(), 2, "no edit for the thread of the object");
+        assert_eq!(letters_with(&l, 0, false), [0, 1]);
+        assert_eq!(letters_with(&l, 0, true), [0, 1, 3]);
+        // The threads go with the letters when the text changes.
+        l.retarget_edits("ab c\nxde");
+        l.text = "ab c\nxde".into();
+        emb_letter::relayout(&mut l, &f);
+        assert_eq!(of(&l), [0, 0, 0, 0, 2, 2]);
     }
 }

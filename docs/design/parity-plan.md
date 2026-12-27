@@ -155,6 +155,9 @@ functions inside an object.
 
 ## P27. Lettering control (L)
 
+State: all seven milestones are done in software and audited (2026-12-27,
+ADR 0290 to 0297, "Audit of P27" in the roadmap). See `p27-plan.md`.
+
 Give lettering the layout, sewing and color settings that signs, caps
 and towels need. After stitch control, because letters use its corners,
 underlay and joins. This area has the most gaps.

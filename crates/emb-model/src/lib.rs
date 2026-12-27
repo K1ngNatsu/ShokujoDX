@@ -42,6 +42,7 @@ pub mod import;
 pub mod keyboard;
 pub mod knockout;
 pub mod lace;
+pub mod letter_colors;
 pub mod letter_layout;
 pub mod lettering;
 pub mod link;
@@ -96,6 +97,7 @@ pub use hoop::{HoopCatalog, HoopPosition, HoopPreset, HoopShape};
 pub use hooping::{Hooping, HoopingLayout, HoopingOut};
 pub use import::{design_from_stitches, objects_from_stitches, records_of_stitch_objects, stitch_subpaths};
 pub use keyboard::{KeyDesign, KeyObject, KeyboardCollection};
+pub use letter_colors::PartThread;
 pub use letter_layout::{
     Fit, FitWay, Flourish, FlourishPlace, FlourishShape, LineLook, LineOrder, ShapeStyle, SpacingStep,
 };

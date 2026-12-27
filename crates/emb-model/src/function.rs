@@ -182,10 +182,16 @@ pub fn share_functions(
 
 impl DesignObject {
     /// The threads that the object sews with: its own thread first, then
-    /// those of its color changes, each one time.
+    /// those of the letters of a lettering and of its color changes, each
+    /// one time.
     pub fn threads(&self) -> Vec<ThreadId> {
         let mut all = vec![self.thread];
-        for t in self.stitch_functions.iter().filter_map(StitchFunction::thread) {
+        let letters = match &self.kind {
+            ObjectKind::Lettering(l) => Some(l.named_threads()),
+            _ => None,
+        };
+        let functions = self.stitch_functions.iter().filter_map(StitchFunction::thread);
+        for t in letters.into_iter().flatten().chain(functions) {
             if !all.contains(&t) {
                 all.push(t);
             }
@@ -195,12 +201,18 @@ impl DesignObject {
 
     /// Each place of the object that names a thread.
     pub fn threads_mut(&mut self) -> impl Iterator<Item = &mut ThreadId> {
-        std::iter::once(&mut self.thread).chain(self.stitch_functions.iter_mut().filter_map(StitchFunction::thread_mut))
+        let letters = match &mut self.kind {
+            ObjectKind::Lettering(l) => Some(l.named_threads_mut()),
+            _ => None,
+        };
+        std::iter::once(&mut self.thread)
+            .chain(letters.into_iter().flatten())
+            .chain(self.stitch_functions.iter_mut().filter_map(StitchFunction::thread_mut))
     }
 
     /// `true` if the object sews with thread `t` (see [`Self::threads`]).
     pub fn uses_thread(&self, t: ThreadId) -> bool {
-        self.thread == t || self.stitch_functions.iter().any(|f| f.thread() == Some(t))
+        self.threads().contains(&t)
     }
 }
 

@@ -234,6 +234,18 @@ pub(crate) fn replace_with(d: &mut Design, id: ObjectId, parts: Vec<ObjectKind>)
     d.replace_with(id, parts)
 }
 
+/// The threads of the parts of a lettering, in the order of its parts
+/// (`None`: the thread of the object).
+fn letter_threads(o: &DesignObject) -> Vec<Option<emb_model::ThreadId>> {
+    let ObjectKind::Lettering(l) = &o.kind else {
+        return Vec::new();
+    };
+    l.letters
+        .iter()
+        .flat_map(|x| (0..x.parts.len()).map(|k| l.thread_of(x, k)))
+        .collect()
+}
+
 fn segments_cross(p: Point, q: Point, a: Point, b: Point) -> bool {
     let d1 = (q - p).cross(a - p);
     let d2 = (q - p).cross(b - p);
@@ -634,7 +646,17 @@ impl AppState {
             }
             parts
                 .into_iter()
-                .flat_map(|(id, p)| replace_with(d, id, p))
+                .flat_map(|(id, p)| {
+                    // The letters keep their threads (ADR 0297).
+                    let threads = d.object(id).map(letter_threads).unwrap_or_default();
+                    let new = replace_with(d, id, p);
+                    for (id, t) in new.iter().zip(threads) {
+                        if let (Some(o), Some(t)) = (d.object_mut(*id), t) {
+                            o.thread = t;
+                        }
+                    }
+                    new
+                })
                 .collect::<Vec<_>>()
         });
         let mut keep: Vec<ObjectId> = sel.into_iter().filter(|id| !split.contains(id)).collect();

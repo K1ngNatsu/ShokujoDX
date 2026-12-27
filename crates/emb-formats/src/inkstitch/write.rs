@@ -73,6 +73,7 @@ pub fn write_inkstitch(design: &Design, underlay_of: UnderlayOf) -> Written {
     let shift = Point::new(MARGIN_MM, MARGIN_MM) - bbox.min;
     let (w, h) = (bbox.width() + 2.0 * MARGIN_MM, bbox.height() + 2.0 * MARGIN_MM);
     let mut wr = Writer {
+        threads: &design.threads,
         shift,
         underlay_of,
         body: String::new(),
@@ -239,6 +240,7 @@ enum Warning {
 }
 
 struct Writer<'a> {
+    threads: &'a [emb_model::Thread],
     shift: Point,
     underlay_of: UnderlayOf<'a>,
     body: String,
@@ -423,8 +425,21 @@ impl Writer<'_> {
                     }))
                 ));
                 let mut ids = Vec::new();
-                let n = l.parts().count();
-                for (i, part) in l.parts().enumerate() {
+                // The letters in the blocks of their threads (ADR 0297).
+                let order: Vec<usize> = (0..l.letters.len()).collect();
+                let blocks = l.color_blocks(o.thread, &order);
+                let parts: Vec<(Rgb, &ObjectKind)> = match &blocks {
+                    None => l.parts().map(|p| (color, p)).collect(),
+                    Some(b) => b
+                        .iter()
+                        .flat_map(|(t, letters)| {
+                            let c = self.threads.iter().find(|x| x.id == *t).map_or(color, |x| x.color);
+                            letters.iter().flat_map(|x| &x.parts).map(move |p| (c, p))
+                        })
+                        .collect(),
+                };
+                let n = parts.len();
+                for (i, (color, part)) in parts.into_iter().enumerate() {
                     let last = i + 1 == n;
                     ids.extend(match part {
                         ObjectKind::Fill { outer, holes, params } => {

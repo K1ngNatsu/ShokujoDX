@@ -2357,9 +2357,10 @@ fn object_value(d: &Design, id: ObjectId) -> Value {
 }
 
 /// The settings of lettering that the layout makes (not for the agent).
-const LAID_OUT: [&str; 7] = [
+const LAID_OUT: [&str; 8] = [
     "letters",
     "edits",
+    "part_threads",
     "placement",
     "envelope_box",
     "range_mm",

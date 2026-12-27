@@ -182,6 +182,23 @@ idea is not in the phase:
 The audits found these and left them. The details are in the audits of
 the roadmap.
 
+### Lettering control (P27)
+
+- The column type and the fill type are for all the letters of a text, not
+  for one letter (ADR 0295).
+- Right to left has fewer trims than the text order over all the test words
+  (4,899 and 5,002), but 43 of the 648 words have more, 27 of them by one:
+  most are in script fonts (ADR 0294).
+- Column types that are not a full satin have more trims, because no travel
+  hides under them (ADR 0295).
+- The length of a fit is for the letters: a flourish is outside of it (ADR
+  0292, 0296).
+- The colors of letters: Convert to artwork makes one color, the outlines on
+  the canvas have the thread of the object (the stitches have their own),
+  and an agent (MCP) cannot set the threads of the letters (ADR 0297).
+- A color change function in lettering with threads of its own changes the
+  thread of all that sews after it in the object (ADR 0280).
+
 ### Hoopings (P33, first part)
 
 - The join overlap of a cut satin column has two layers of the column and

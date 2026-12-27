@@ -292,6 +292,24 @@ ninguna puntada oculta el camino de la aguja.
 una letra para verla con sus acentos, un nombre como corazón o un código
 como U+20AC. Un clic pone el carácter en el texto, en el cursor.
 
+## Letras de más de un color
+
+**Colores** en Propiedades del objeto da los hilos del diseño a las letras
+por turno: **Cada letra**, **Cada palabra** o **Cada línea**. Haga clic en
+un hilo de la fila para quitarlo. **Un hilo** da de nuevo a todas las letras
+el hilo del objeto. Para una sola letra, selecciónela con la herramienta
+Remodelar y ajuste su **Hilo**; **Palabra** y **Línea de texto** dan el hilo
+a las letras de su alrededor. La floritura y el subrayado también pueden
+tener su hilo.
+
+El programa borda juntas las letras de un hilo, con los menos cambios de
+color. Las letras que se superponen, como en las fuentes de escritura,
+conservan su orden, así que necesitan más cambios.
+
+Una letra de un alfabeto que usted hace con objetos de dos hilos o más
+conserva sus colores: **Color 2 de la fuente**, etc., eligen sus hilos. Los
+programas de una versión anterior no pueden abrir un diseño con esas letras.
+
 ## Florituras
 
 **Floritura** (debajo de los botones **Estilo**) añade un adorno en los

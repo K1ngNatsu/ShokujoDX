@@ -901,6 +901,29 @@ fn scenes() -> Vec<Scene> {
             st.selection.set(id);
         }));
     }
+    // Letters in threads of their own (ADR 0297).
+    v.push(Scene::new("lettering control colors", View::Screen, |st, ctx| {
+        let Some(font) = st.fonts.default_font() else { return };
+        let mut l = emb_model::Lettering::new("Hanna", font.source().font_ref(), 15.0, st.doc.design().hoop.center);
+        l.flourish = Some(Default::default());
+        let id = st.doc.edit("Lettering", |d| {
+            let own = d.objects()[0].thread;
+            let red = d.add_thread("Red", emb_model::Rgb(200, 20, 40));
+            let gold = d.add_thread("Gold", emb_model::Rgb(230, 170, 30));
+            l.set_color_thread(emb_model::letter_colors::FLOURISH_COLOR, Some(gold));
+            emb_letter::relayout(&mut l, font.source());
+            crate::letter_control::color_in_turn(
+                &mut l,
+                own,
+                &[own, red, gold],
+                crate::letter_control::ColorEach::Letter,
+            );
+            d.add_object(own, emb_model::ObjectKind::Lettering(Box::new(l)))
+        });
+        st.selection.set(id);
+        st.focus_tab = Some(Tab::Properties);
+        crate::stitch_control::open_folded(ctx);
+    }));
     // Lettering with its own underlay layers (ADR 0258).
     v.push(Scene::new("stitch control lettering", View::Screen, |st, _| {
         let Some(id) = shapes_lettering(st) else { return };

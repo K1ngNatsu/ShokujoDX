@@ -46,3 +46,13 @@ This file has the notes of one area of the project. Lettering objects: the Lette
 
 - The oval envelope uses the middle `envelope::OVAL_ARC` of an ellipse (no vertical ends), and the oval and diamond monogram styles make the text smaller so that the middle initial is `MonogramSpec::height_mm` high (`monogram::fit_envelope`, ADR 0164).
 - Team names (`emb_letter::teamnames`): a name over the width limit is made smaller from the full height of its column (`TeamColumn::shown_height_mm`, `full_height`), so a short name after a long one has the full height again.
+
+## Control of lettering (P27)
+
+- Text with no setting of P27 has the letters, the file and the stitches of v0.9.0 to the bit: `crates/emb-cli/tests/p27_old_designs.rs` (make the file of hashes with the commit before your change, then compare). The probe of the audit is `random_settings_together_are_right` in `p27_probe.rs`: a new setting of lettering goes in its `random_lettering`.
+- The places for a new setting: the field with a serde default that is not written, `project::out_of_range`, `Lettering::scale` lengths, `multi_props::LETTERING` (several texts), `LEFT_OUT` in `mcp.rs`, `letter_control::changes_*` (does it need a new layout?).
+- The size of a line is `layout::Look` (height, width, space), not `Lettering::height_mm`: a fit and a badge change it for each line, and `Lettering::lines` has the result for the size warnings (ADR 0292, 0293).
+- The other routes (ADR 0294): `layout::other_routes` and `turned.rs` run only for lines that sew against their script or join along the baseline. Ask a source for `parts` before `fixed`: a font file knows only then if the letter has a route (the audit of P27).
+- Column types that are not a full satin (`object::is_open`) have no travel under them, because it shows (ADR 0295).
+- Flourishes, like the underline, are letters with no text (ADR 0296). A place that counts or colors letters must leave out letters with an empty text.
+- Threads of letters (ADR 0297): `Lettering::thread_of` gives the thread of a part, `Lettering::color_blocks` the order of the colors. All code that needs the threads of an object uses `DesignObject::threads`. A new thread field of lettering goes in `named_threads` and `named_threads_mut`.

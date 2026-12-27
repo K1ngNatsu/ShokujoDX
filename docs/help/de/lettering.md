@@ -302,6 +302,26 @@ Buchstaben ein, um ihn mit seinen Akzenten zu sehen, einen Namen wie Herz
 oder einen Code wie U+20AC. Ein Klick setzt das Zeichen beim Cursor in den
 Text.
 
+## Buchstaben in mehreren Farben
+
+**Farben** in den Objekteigenschaften gibt den Buchstaben der Reihe nach die
+Garne des Designs: **Jeder Buchstabe**, **Jedes Wort** oder **Jede Zeile**.
+Klicken Sie in der Reihe auf ein Garn, um es herauszunehmen. **Ein Garn**
+gibt allen Buchstaben wieder das Garn des Objekts. Für einen einzelnen
+Buchstaben wählen Sie ihn mit dem Werkzeug Umformen und stellen Sie sein
+**Garn** ein; **Wort** und **Textzeile** geben das Garn den Buchstaben um
+ihn herum. Auch der Zierschwung und die Unterstreichung können ein eigenes
+Garn haben.
+
+Das Programm stickt die Buchstaben eines Garns zusammen, mit den wenigsten
+Farbwechseln. Buchstaben, die sich überlappen, wie in Schreibschriften,
+behalten ihre Reihenfolge und brauchen deshalb mehr Wechsel.
+
+Ein Buchstabe eines Alphabets, den Sie aus Objekten mit zwei oder mehr
+Garnen machen, behält seine Farben: **Farbe 2 der Schrift** und so weiter
+wählen ihre Garne. Programme einer früheren Version können ein Design mit
+solchen Buchstaben nicht öffnen.
+
 ## Zierschwünge
 
 **Zierschwung** (unter den Schaltflächen **Stil**) setzt eine Verzierung an

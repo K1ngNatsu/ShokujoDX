@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use emb_geom::{BBox, Point, Transform};
 use emb_model::baseline::{BadgeLine, Follow, MIN_RADIUS_MM};
+use emb_model::letter_colors::{FLOURISH_COLOR, UNDERLINE_COLOR};
 use emb_model::letter_layout::{MIN_FIT_MM, WIDTH_PERCENT, is_rtl, table_spacing};
 use emb_model::{Baseline, FitWay, Justify, Letter, LetterConnection, Lettering, LineLook, ObjectKind, PartTuning};
 
@@ -764,7 +765,15 @@ pub fn lay_out(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> Laid {
         };
         // The flourishes are letters with no text, as the underline: those at
         // the start of the line sew before its letters.
+        let color_of = |color: u32, parts: usize| {
+            let tune = PartTuning {
+                color,
+                ..Default::default()
+            };
+            l.color_thread(color).map_or(Vec::new(), |_| vec![tune; parts])
+        };
         let ornament = |parts: Vec<emb_model::SatinGeometry>| Letter {
+            tuning: color_of(FLOURISH_COLOR, parts.len()),
             text: String::new(),
             line: line_no,
             index: bases[line_no] + lines[line_no].chars().count(),
@@ -778,7 +787,6 @@ pub fn lay_out(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> Laid {
                 })
                 .collect(),
             fixed: false,
-            tuning: Vec::new(),
         };
         let mut depth = 0.0_f64;
         let flourish = |depth: f64| match (&l.flourish, line_span) {
@@ -858,7 +866,7 @@ pub fn lay_out(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> Laid {
                     params: l.satin.clone(),
                 }],
                 fixed: false,
-                tuning: Vec::new(),
+                tuning: color_of(UNDERLINE_COLOR, 1),
             });
         }
     }
@@ -1056,9 +1064,12 @@ fn other_routes(
         }
         let stitch = edit.and_then(|e| e.stitch).unwrap_or(l.stitch);
         let size = font_size(l, edit, scale);
+        // The parts first: a font file knows only then if the letter has a
+        // route (the audit of P27).
+        let parts = src.parts(*glyph, stitch, size);
         let plain =
             src.fixed(*glyph, stitch, size) && src.tuning(*glyph, stitch, size).iter().all(PartTuning::is_empty);
-        plain.then(|| src.parts(*glyph, stitch, size))
+        plain.then_some(parts)
     };
     // A letter that the user moved or turned does not touch its neighbors.
     let moved = |p: &Placed| {
@@ -1213,7 +1224,11 @@ fn letter_parts_routed(
             for q in &mut parts {
                 q.transform(&t);
             }
-            (parts, false, Vec::new())
+            let mut tuning = Vec::new();
+            if shape.colors.len() == parts.len() {
+                emb_model::letter_colors::set_colors(&mut tuning, &shape.colors);
+            }
+            (parts, false, tuning)
         }
         None => {
             let stitch = edit.and_then(|e| e.stitch).unwrap_or(l.stitch);
@@ -1251,7 +1266,7 @@ fn letter_parts_routed(
                     // The order of the font stays: only parts that sew one
                     // after the other join (ADR 0121).
                     emb_model::mitre::join_in_order(&mut parts, &mut tuning);
-                } else {
+                } else if tuning.iter().all(|t| t.color == 0) {
                     emb_model::mitre::join_parts(&mut parts);
                 }
             }

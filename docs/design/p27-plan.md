@@ -5,7 +5,8 @@ P25-P33 in the order of: Phase begin, Milestone (go one by one), Phase
 complete, Phase Audit, next phase"). The phase is in
 `docs/design/parity-plan.md`.
 
-State: in work.
+State: all seven milestones are done in software and audited (2026-12-27,
+ADR 0290 to 0297, "Audit of P27" in the roadmap).
 
 ## Goal
 

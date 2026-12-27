@@ -274,6 +274,23 @@ than satin, because no stitches hide the way of the needle.
 to see it with its accents, a name such as heart, or a code such as U+20AC.
 A click puts the character in the text at the cursor.
 
+## Letters in more than one color
+
+**Colors** in Object Properties gives the threads of the design to the
+letters in turn: **Each letter**, **Each word** or **Each line**. Click a
+thread in the row to take it out. **One thread** gives all letters the
+thread of the object again. For one letter, select it with the Reshape tool
+and set its **Thread**; **Word** and **Line of text** give the thread to
+the letters round it. The flourish and the underline can have a thread too.
+
+The program sews the letters of a thread together, with the fewest color
+changes. Letters that overlap, as in script fonts, keep their order, so they
+need more changes.
+
+A letter of an alphabet that you make from objects of two or more threads
+keeps its colors: **Color 2 of the font** and so on choose their threads.
+Programs of an earlier version cannot open a design with such letters.
+
 ## Flourishes
 
 **Flourish** (under the **Style** buttons) adds an ornament at the ends of

@@ -2245,6 +2245,8 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
     // letters stay where the shapes were (ADR 0182).
     let shapes = l.from_shapes();
     let has_font = shapes || st.fonts.get(&l.font).is_some();
+    // Several texts (`multi_props`): each keeps its text and its letters.
+    let many = st.selection.len() > 1;
     let typing = if shapes {
         ui.strong(l.font_label());
         ui.add(
@@ -2270,6 +2272,8 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             st.start_japanese_text(id, japanese);
         }
         false
+    } else if many {
+        false
     } else {
         if n.baseline.is_badge() && !n.direction.is_stacked() {
             crate::letter_control::badge_text_ui(ui, &mut n.text, Some(id)).0
@@ -2284,7 +2288,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
             text.has_focus()
         }
     };
-    if !shapes {
+    if !shapes && !many {
         crate::characters::button(ui, st);
     }
     if !has_font {
@@ -2408,6 +2412,10 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
         }
     }
     drag |= crate::letter_control::shape_ui(ui, &mut n);
+    let (threads, own) = design_threads(st, id);
+    if !many {
+        crate::letter_control::colors_ui(ui, &mut n, &threads, own);
+    }
     layout |= envelope_ui(ui, &mut n, &mut drag);
     order_ui(ui, &mut n, &mut drag);
     if !shapes {
@@ -2425,9 +2433,14 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
         stitch_combo(ui, &mut n.stitch);
     }
     match crate::letter_edit::selected_letter(st) {
+        _ if many => {}
         Some(i) => {
             if let Some(needs) = letter_ui(ui, &mut n, i, &mut drag) {
                 layout |= needs;
+            }
+            if let Some(index) = n.letters.get(i).filter(|x| !x.text.is_empty()).map(|x| x.index) {
+                let (threads, own) = design_threads(st, id);
+                crate::letter_control::letter_thread_ui(ui, &mut n, &threads, own, index);
             }
         }
         None => {
@@ -2461,6 +2474,13 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
     // between its turns do not end it.
     let burst = crate::number_field::in_burst(ui.ctx());
     change_lettering(st, id, l, n, layout, typing || drag || burst);
+}
+
+/// The threads of the design, and the thread of object `id`.
+fn design_threads(st: &AppState, id: ObjectId) -> (Vec<emb_model::Thread>, emb_model::ThreadId) {
+    let d = st.doc.design();
+    let own = d.object(id).map_or(emb_model::ThreadId(0), |o| o.thread);
+    (d.threads.clone(), own)
 }
 
 /// Gives lettering object `id` (now `l`) the settings of the panel, `n`
