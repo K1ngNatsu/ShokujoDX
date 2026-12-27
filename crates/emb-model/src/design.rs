@@ -120,6 +120,12 @@ pub struct Design {
     /// garment, sizes, placement, due date. `None`: no order.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub order: Option<crate::order::OrderInfo>,
+    /// Where the work on the design is (P28 Milestone 1, ADR 0270).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<crate::order::DesignStatus>,
+    /// Words that the library finds the design by (P28 Milestone 1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
     /// The trim distance of the design (P22 Milestone 2, ADR 0169): a gap
     /// to the next part of the same color up to this length gets a travel
     /// stitch, a longer gap a trim. `None`: the trim distance of the
@@ -384,6 +390,8 @@ impl Design {
             template_marks: None,
             needles: Vec::new(),
             order: None,
+            status: None,
+            tags: Vec::new(),
             trim_gap_mm: None,
             knockout_seen: Default::default(),
             links_seen: Default::default(),
@@ -660,6 +668,8 @@ impl Design {
             && self.no_topping == o.no_topping
             && self.needles == o.needles
             && self.order == o.order
+            && self.status == o.status
+            && self.tags == o.tags
             && self.current == o.current
             && self.styles == o.styles
             && self.monograms == o.monograms

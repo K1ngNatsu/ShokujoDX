@@ -24,6 +24,14 @@ macht auch ein Angebotsblatt für den Kunden.
   **Menge** fest.
 - **Notizen zu diesem Auftrag**: Sie kommen auf den Blättern nach den
   Designnotizen.
+- **Farbe des Kleidungsstücks hinzufügen** macht eine Tabelle: eine Zeile
+  für jede Farbe des Kleidungsstücks und eine Spalte für jede Größe. Die
+  Blätter zeigen die Tabelle mit ihren Summen.
+- **Status**: angefragt, in Arbeit, in Prüfung, freigegeben oder an die
+  Produktion gegeben. Das Arbeitsblatt und die Designinfo zeigen ihn.
+- **Weitere Details** hat den Ansprechpartner, den Verkäufer oder die
+  Verkäuferin, die Kundenreferenz, das Auftragsdatum und die
+  **Stichwörter** (Wörter, mit denen die Bibliothek das Design findet).
 
 Der Auftrag wird mit dem Design gespeichert, und Rückgängig nimmt eine
 Änderung zurück. Eine Vorlage behält keinen Auftrag: Ein neues Design aus
@@ -38,7 +46,9 @@ Wo der Auftrag erscheint:
   den Preis.
 - Das Angebotsblatt hat den Auftrag.
 - Die CSV der Designeigenschaften hat die Spalten order, customer,
-  garment, quantity, placement und due.
+  garment, quantity, placement und due. Wenn einer der Werte von **Weitere
+  Details**, der Status oder die Tabelle gesetzt ist, hat sie danach
+  weitere Spalten.
 - Mit **Auftragsnummer vor den Dateinamen** (Einstellungen von Design
   ausgeben) heißen die Dateien zum Beispiel `A-1042 rose.dst`.
 - Die Designinfo zeigt die Auftragsnummer und den Kunden.

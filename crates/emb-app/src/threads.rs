@@ -476,6 +476,32 @@ fn threads_section(ui: &mut egui::Ui, st: &mut AppState) {
 /// that is not 40 a note says how to change the density.
 fn kind_and_weight(ui: &mut egui::Ui, st: &mut AppState, t: &emb_model::Thread, n: usize) {
     use emb_model::thread::{COMMON_WEIGHTS, DEFAULT_WEIGHT, ThreadKind, width_factor};
+    ui.horizontal(|ui| {
+        ui.label(tr("Part"));
+        let mut part = t.part.clone();
+        let r = ui
+            .add(
+                egui::TextEdit::singleline(&mut part)
+                    .char_limit(emb_model::order::MAX_FIELD_CHARS)
+                    .hint_text(tr("For example leaves"))
+                    .desired_width(160.0),
+            )
+            .on_hover_text(tr(
+                "What this color sews. The Sequence panel, the worksheet and the approval sheet show the name, in all colorways.",
+            ));
+        if r.changed() {
+            let id = t.id;
+            st.doc
+                .edit_merged(tr("Name of the part"), MergeKey::new(format!("thread-part-{}", id.0)), |d| {
+                    if let Some(t) = d.threads.iter_mut().find(|t| t.id == id) {
+                        t.part = part;
+                    }
+                });
+        }
+        if r.lost_focus() {
+            st.doc.end_merge();
+        }
+    });
     ui.horizontal_wrapped(|ui| {
         ui.label(tr("Kind"));
         let mut kind = t.kind;

@@ -544,6 +544,43 @@ fn shapes_lettering(st: &mut AppState) -> Option<emb_model::ObjectId> {
     }))
 }
 
+/// An order with a table of colors and sizes, for the pictures of the
+/// windows and the sheets of a shop (P28).
+fn shop_order(st: &mut AppState) {
+    use emb_model::order::{DesignStatus, OrderInfo};
+    let mut o = OrderInfo {
+        number: "A-1042".into(),
+        customer: "Riverside FC".into(),
+        contact: "Ann Lee".into(),
+        sales_person: "Bo Hansen".into(),
+        reference: "PO-7731".into(),
+        ordered: "2026-10-12".into(),
+        due: "2026-11-02".into(),
+        garment: "Polo shirt".into(),
+        garment_color: "Navy".into(),
+        placement: "Left chest".into(),
+        ..OrderInfo::default()
+    };
+    o.quantity = 12;
+    o.start_colors();
+    for (size, a, b) in [("S", 12, 4), ("M", 20, 8), ("L", 15, 6), ("XL", 5, 2)] {
+        o.add_size(size);
+        let k = o.sizes.len() - 1;
+        o.colors[0].counts[k] = a;
+        o.colors[1].counts.resize(k + 1, 0);
+        o.colors[1].counts[k] = b;
+    }
+    o.colors[1].color = "White".into();
+    st.set_order(o);
+    st.set_status_and_tags(Some(DesignStatus::InReview), vec!["club".into(), "sport".into()]);
+    st.doc.edit("Parts", |d| {
+        for (t, part) in d.threads.iter_mut().zip(["leaves", "flower"]) {
+            t.part = part.into();
+        }
+    });
+    st.doc.end_merge();
+}
+
 fn scenes() -> Vec<Scene> {
     let mut v = Vec::new();
     for &tab in RibbonTab::visible(false) {
@@ -825,6 +862,26 @@ fn scenes() -> Vec<Scene> {
         if let Some(w) = st.wizard.as_mut() {
             w.step = crate::wizard::Step::Finish;
         }
+    }));
+    // The work of a shop (P28): the scenes have "shop" in their names.
+    v.push(Scene::new("shop order", View::Windows, |st, _| {
+        shop_order(st);
+        st.show_order = true;
+    }));
+    v.push(Scene::new("shop threads", View::Screen, |st, ctx| {
+        shop_order(st);
+        run_command(st, ctx, Cmd::ThreadsPanel);
+    }));
+    v.push(Scene::new("shop sheet worksheet", View::Windows, |st, _| {
+        shop_order(st);
+        st.preview = Some(crate::output::Preview::default());
+    }));
+    v.push(Scene::new("shop sheet approval", View::Windows, |st, _| {
+        shop_order(st);
+        st.preview = Some(crate::output::Preview {
+            approval: true,
+            page: 0,
+        });
     }));
     // The color box (ADR 0255), and new lettering with a text.
     v.push(Scene::new("color box", View::Screen, |st, ctx| {

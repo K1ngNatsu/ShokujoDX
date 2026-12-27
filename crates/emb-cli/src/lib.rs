@@ -743,6 +743,8 @@ pub fn output(
     (data.stones, data.stone_counts) = sheet::stones_of(&design);
     data.notes = design.notes.clone();
     data.order = design.order.clone();
+    data.status = design.status;
+    data.tags = design.tags.clone();
     data.background = design.background;
     if o.stone_template && design.stone_template(o.stone_clearance_mm).is_some() {
         for ext in ["svg", "pdf"] {

@@ -21,6 +21,9 @@ keywords: color, hilo, carta, marca, madeira, isacord, sulky, combinación de co
   hilo más fino o más grueso. La densidad de los objetos es para un hilo
   de grosor 40: para otro grosor, una nota le indica el espaciado que
   debe usar.
+- **Parte** es lo que borda el hilo actual, por ejemplo "hojas". El panel
+  Secuencia, la hoja de trabajo y la hoja de aprobación muestran el
+  nombre. Es el mismo en todas las combinaciones de colores.
 - Para dar otro hilo a un objeto, seleccione el objeto y haga clic en el
   hilo. O haga clic en el color en Propiedades del objeto o en el panel
   Secuencia: se abre un cuadro con los hilos del diseño, una búsqueda en su

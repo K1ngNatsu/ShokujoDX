@@ -46,6 +46,9 @@ pub struct SheetColor {
     pub needle: Option<u8>,
     /// The operator changes the thread on the needle before this color.
     pub thread_change: bool,
+    /// The part of the design that the color sews, for example "leaves"
+    /// (`Thread::part`). Empty: no name.
+    pub part: String,
 }
 
 impl SheetColor {
@@ -282,6 +285,10 @@ pub struct SheetData {
     /// The order of the design (P13 Milestone 2): the sheets show its rows
     /// and notes, and the barcode has its number.
     pub order: Option<emb_model::order::OrderInfo>,
+    /// Where the work on the design is, for the worksheet.
+    pub status: Option<emb_model::order::DesignStatus>,
+    /// The tags of the design, for the CSV.
+    pub tags: Vec<String>,
     /// The price of the order as text, for the approval sheet (the quote,
     /// ADR 0064). `None`: no price is set.
     pub price: Option<String>,
@@ -360,6 +367,7 @@ impl SheetData {
             thread_mm: 0.0,
             needle: None,
             thread_change: false,
+            part: thread(i).map(|t| t.part.trim().to_string()).unwrap_or_default(),
         };
         let mut colors = vec![color_at(0)];
         let (mut trims, mut stops) = (0, 0);
@@ -711,7 +719,8 @@ fn brand_and_code(brand: Option<&str>, code: Option<&str>, size: f64, width: f64
 
 /// Label and value rows; long values wrap to the page margin. The values
 /// start after the longest label (a label can be long in a translation).
-/// Returns the y below the last row.
+/// Returns the y below the last row. Values that are too long for the page
+/// end with "…".
 fn rows(p: &mut Page, x: f64, mut y: f64, rows: &[(&str, String)]) -> f64 {
     let longest = rows
         .iter()
@@ -719,9 +728,26 @@ fn rows(p: &mut Page, x: f64, mut y: f64, rows: &[(&str, String)]) -> f64 {
         .fold(0.0, f64::max);
     let vx = x + (longest + 2.5).max(27.0);
     let chars = ((p.width_mm - MARGIN - vx) / crate::page::text_width_mm("x", 9.5)).floor() as usize;
-    for (k, v) in rows {
+    let values: Vec<Vec<String>> = rows.iter().map(|(_, v)| wrap(v, chars.max(8))).collect();
+    // The most lines of a value, so that all the rows are on the page.
+    let left = p.height_mm - MARGIN - y;
+    let height = |most: usize| -> f64 {
+        values
+            .iter()
+            .map(|l| 6.0 + 4.6 * (l.len().clamp(1, most) - 1) as f64)
+            .sum()
+    };
+    let longest = values.iter().map(Vec::len).max().unwrap_or(1).max(1);
+    let most = (1..=longest).rev().find(|n| height(*n) <= left).unwrap_or(1);
+    for ((k, _), mut lines) in rows.iter().zip(values) {
         p.gray_text(x, y, 9.0, k.to_string());
-        for (i, line) in wrap(v, chars.max(8)).into_iter().enumerate() {
+        if lines.len() > most {
+            lines.truncate(most);
+            if let Some(last) = lines.last_mut() {
+                last.push('…');
+            }
+        }
+        for (i, line) in lines.into_iter().enumerate() {
             if i > 0 {
                 y += 4.6;
             }
@@ -857,6 +883,89 @@ fn step_list(f: &mut Flow, steps: &[String]) {
     numbered(f, text::tr("Order of work"), steps);
 }
 
+/// The table of colors and sizes of the order (none with no colors): a row
+/// for each garment color with its sum, and a row with the sum of each
+/// size. A table that is wider than the page goes on under itself.
+fn order_table(f: &mut Flow, d: &SheetData) {
+    use crate::page::{cut, text_width_mm};
+    let Some(o) = &d.order else { return };
+    let rows: Vec<&emb_model::order::ColorCount> = o.color_rows().collect();
+    if rows.is_empty() {
+        return;
+    }
+    const NAME: f64 = 48.0;
+    const CELL: f64 = 14.0;
+    const SIZE: f64 = 9.5;
+    let w = f.page.width_mm;
+    let per_part = (((w - 2.0 * MARGIN - NAME) / CELL).floor() as usize - 1).max(1);
+    let sizes: Vec<&str> = o.sizes.iter().map(|s| s.size.trim()).collect();
+    let right = |p: &mut Page, x: f64, y: f64, bold: bool, t: &str| {
+        let t = cut(t, SIZE, CELL - 1.5);
+        p.text(x - text_width_mm(&t, SIZE), y, SIZE, bold, t);
+    };
+    let parts: Vec<&[&str]> = if sizes.is_empty() {
+        vec![&[]]
+    } else {
+        sizes.chunks(per_part).collect()
+    };
+    let n = parts.len();
+    for (part, names) in parts.into_iter().enumerate() {
+        let first = part * per_part;
+        let last = part + 1 == n;
+        let x_total = MARGIN + NAME + CELL * (names.len() + 1) as f64;
+        let edge = if last { x_total } else { x_total - CELL };
+        // The title and the first row stay together.
+        f.room(5.5 + 6.0 + 5.0);
+        if part == 0 {
+            let y = f.line(5.5);
+            f.page.text(MARGIN, y, 10.0, true, text::tr("Colors and sizes"));
+        }
+        let y = f.line(6.0);
+        f.page.gray_text(MARGIN, y, 9.0, text::tr("Garment color"));
+        for (k, s) in names.iter().enumerate() {
+            right(&mut f.page, MARGIN + NAME + CELL * (k + 1) as f64, y, true, s);
+        }
+        if last {
+            right(&mut f.page, x_total, y, true, text::tr("Total"));
+        }
+        f.page
+            .line(Point::new(MARGIN, y + 1.6), Point::new(edge, y + 1.6), 0.2, RULE);
+        for row in &rows {
+            let y = f.line(5.0);
+            f.page
+                .text(MARGIN, y, SIZE, false, cut(row.color.trim(), SIZE, NAME - 2.0));
+            for k in 0..names.len() {
+                let count = row.counts.get(first + k).copied().unwrap_or(0);
+                if count > 0 {
+                    let x = MARGIN + NAME + CELL * (k + 1) as f64;
+                    right(&mut f.page, x, y, false, &count.to_string());
+                }
+            }
+            if last {
+                right(&mut f.page, x_total, y, true, &row.total().to_string());
+            }
+        }
+        let y = f.line(7.5);
+        f.page
+            .line(Point::new(MARGIN, y - 3.8), Point::new(edge, y - 3.8), 0.2, RULE);
+        f.page.text(MARGIN, y, SIZE, true, text::tr("Total"));
+        let sum = |k: usize| -> u64 {
+            rows.iter()
+                .map(|r| u64::from(r.counts.get(first + k).copied().unwrap_or(0)))
+                .sum()
+        };
+        for k in 0..names.len() {
+            let x = MARGIN + NAME + CELL * (k + 1) as f64;
+            right(&mut f.page, x, y, true, &sum(k).to_string());
+        }
+        if last {
+            let all: u64 = rows.iter().map(|r| r.total()).sum();
+            right(&mut f.page, x_total, y, true, &all.to_string());
+        }
+    }
+    f.y += 2.0;
+}
+
 /// The rhinestones of the design: each kind of stone and its number.
 fn stone_list(f: &mut Flow, counts: &[(String, Rgb, usize)]) {
     if counts.is_empty() {
@@ -897,7 +1006,11 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
     let pic = BBox::new(Point::new(MARGIN, top), Point::new(MARGIN + 100.0, top + 110.0));
     picture(&mut p, d, pic, false);
 
-    let mut info: Vec<(&str, String)> = d.order_rows(None);
+    let mut info: Vec<(&str, String)> = Vec::new();
+    if let Some(s) = d.status {
+        info.push((text::tr("Status"), text::tr(s.label()).to_string()));
+    }
+    info.extend(d.order_rows(None));
     info.extend([
         (
             text::tr("Size"),
@@ -985,10 +1098,19 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
         y + 7.0
     };
     // Below the picture, and below the info and files if they are longer.
-    let mut y = table_head(&mut p, (top + 110.0 + 16.0).max(y + 6.0));
     let bottom = p.height_mm - MARGIN - 8.0;
+    let under = (top + 110.0 + 16.0).max(y + 6.0);
+    let mut y = if under + 7.0 > bottom {
+        // A long order has all of the first page.
+        pages.push(std::mem::replace(&mut p, Page::new(paper)));
+        let t = header(&mut p, d, text::tr("Production worksheet (continued)"));
+        table_head(&mut p, t + 4.0)
+    } else {
+        table_head(&mut p, under)
+    };
     for (i, c) in d.colors.iter().enumerate() {
-        if y > bottom {
+        let part_h = if c.part.is_empty() { 0.0 } else { 4.2 };
+        if y + part_h > bottom {
             pages.push(std::mem::replace(&mut p, Page::new(paper)));
             let t = header(&mut p, d, text::tr("Production worksheet (continued)"));
             y = table_head(&mut p, t + 4.0);
@@ -1009,11 +1131,18 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
             stroke: Some((0.15, BLACK)),
         });
         let name: String = c.name.chars().take(name_chars).collect();
+        let name = crate::page::cut(&name, 9.5, col[3] - col[2] - 1.0);
         p.text(col[2], y, 9.5, false, name);
         let brand = brand_and_code(c.brand.as_deref(), c.code.as_deref(), 9.5, col[4] - col[3] - 1.5);
         p.text(col[3], y, 9.5, false, brand);
         p.text(col[4], y, 9.5, false, c.stitches.to_string());
         p.text(col[5], y, 9.5, false, emb_model::thread_use::length_text(c.thread_mm));
+        if !c.part.is_empty() {
+            // The part of the design that it sews, in its own line.
+            let part = crate::page::cut(&c.part, 8.5, w - MARGIN - col[2]);
+            p.gray_text(col[2], y + 4.0, 8.5, part);
+            y += part_h;
+        }
         y += 6.5;
     }
     if !d.colors.is_empty() {
@@ -1055,6 +1184,7 @@ pub fn production(d: &SheetData, paper: Paper) -> Vec<Page> {
     }
     let head = |p: &mut Page| header(p, d, text::tr("Production worksheet (continued)")) + 4.0;
     let mut f = Flow::new(pages, p, y, MARGIN, paper, &head);
+    order_table(&mut f, d);
     needle_list(&mut f, d);
     stop_list(&mut f, &d.stop_notes);
     buy_list(&mut f, &d.to_buy);
@@ -1103,8 +1233,20 @@ pub fn approval(d: &SheetData, paper: Paper) -> Vec<Page> {
         if let Some(code) = &c.code {
             t.push_str(&format!(" ({code})"));
         }
-        f.page
-            .text(x + 12.0, yy, 9.5, false, t.chars().take(44).collect::<String>());
+        let t: String = t.chars().take(44).collect();
+        // The name of the part in what is left of the column.
+        let room = col_w - 14.0;
+        let part = match room - crate::page::text_width_mm(&t, 9.5) {
+            left if !c.part.is_empty() && left > 12.0 => crate::page::cut(&format!(" · {}", c.part), 9.5, left),
+            _ => String::new(),
+        };
+        f.page.text(
+            x + 12.0,
+            yy,
+            9.5,
+            false,
+            crate::page::cut(&format!("{t}{part}"), 9.5, room),
+        );
     }
     f.y += 6.0;
     if let Some(fabric) = &d.fabric {
@@ -1120,6 +1262,7 @@ pub fn approval(d: &SheetData, paper: Paper) -> Vec<Page> {
         f.room(6.0 * order.len() as f64);
         f.y = rows(&mut f.page, MARGIN, f.y, &order) + 3.0;
     }
+    order_table(&mut f, d);
     notes(&mut f, &d.notes_text(), 95);
     let mut pages = f.done();
     let p = pages.last_mut().expect("one page at least");
@@ -1244,6 +1387,7 @@ pub fn quote_sheet(d: &SheetData, q: &emb_model::quote::Quote, currency: &str, p
     y += 10.0;
     let head = |p: &mut Page| header(p, d, text::tr("Quote (continued)")) + 4.0;
     let mut f = Flow::new(Vec::new(), p, y, MARGIN + 14.0, paper, &head);
+    order_table(&mut f, d);
     notes(&mut f, &d.notes_text(), 95);
     let mut pages = f.done();
     let p = pages.last_mut().expect("one page at least");
@@ -1269,13 +1413,7 @@ pub fn csv_header() -> &'static str {
 
 /// One CSV line for the design (fields with commas or quotes are quoted).
 pub fn csv_line(d: &SheetData) -> String {
-    let q = |s: &str| {
-        if s.contains([',', '"', '\n']) {
-            format!("\"{}\"", s.replace('"', "\"\""))
-        } else {
-            s.to_string()
-        }
-    };
+    let q = quoted;
     let (w, h) = d.size.unwrap_or((0.0, 0.0));
     let threads = d
         .colors
@@ -1313,6 +1451,83 @@ pub fn csv_line(d: &SheetData) -> String {
     .join(",")
 }
 
+/// A design in the CSV of the design properties.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CsvRow {
+    line: String,
+    /// The columns of P28, for a design that has one of their values.
+    more: Option<String>,
+}
+
+/// The columns that come after the ones of [`csv_header`] if a design of
+/// the file has a value for them (ADR 0270). A file with no such value is
+/// the same as before.
+const CSV_MORE: &str = "contact,sales_person,reference,ordered,color_sizes,status,tags";
+
+pub fn csv_row(d: &SheetData) -> CsvRow {
+    let o = d.order.clone().unwrap_or_default();
+    let table = o
+        .color_rows()
+        .map(|c| {
+            let counts = (c.counts.iter().enumerate())
+                .filter(|(_, n)| **n > 0)
+                .map(|(k, n)| match o.sizes.get(k) {
+                    Some(s) => format!("{} {n}", s.size.trim()),
+                    None => n.to_string(),
+                })
+                .collect::<Vec<_>>();
+            format!("{}: {}", c.color.trim(), counts.join(", "))
+        })
+        .collect::<Vec<_>>()
+        .join("; ");
+    let cells = [
+        o.contact.trim(),
+        o.sales_person.trim(),
+        o.reference.trim(),
+        o.ordered.trim(),
+        &table,
+        d.status.map_or("", |s| s.label()),
+        &d.tags.join("; "),
+    ]
+    .map(quoted);
+    CsvRow {
+        line: csv_line(d),
+        more: cells.iter().any(|c| !c.is_empty()).then(|| cells.join(",")),
+    }
+}
+
+/// The CSV file of the design properties.
+pub fn csv_file(rows: &[CsvRow]) -> String {
+    let more = rows.iter().any(|r| r.more.is_some());
+    let mut out = String::from(csv_header());
+    if more {
+        out.push(',');
+        out.push_str(CSV_MORE);
+    }
+    out.push('\n');
+    for r in rows {
+        out.push_str(&r.line);
+        if more {
+            out.push(',');
+            match &r.more {
+                Some(m) => out.push_str(m),
+                None => out.extend(std::iter::repeat_n(',', CSV_MORE.matches(',').count())),
+            }
+        }
+        out.push('\n');
+    }
+    out
+}
+
+/// A cell of a CSV file, in quotes where it must be.
+fn quoted(s: &str) -> String {
+    if s.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", s.replace('"', "\"\""))
+    } else {
+        s.to_string()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1341,6 +1556,7 @@ mod tests {
                     thread_mm: 2400.0,
                     needle: None,
                     thread_change: false,
+                    part: String::new(),
                 })
                 .collect(),
             segments: vec![Segment {
@@ -1405,6 +1621,98 @@ mod tests {
         )
         .remove(0);
         assert!(texts(&empty).iter().any(|x| x == "No prices are set."));
+    }
+
+    /// The names of the color blocks, the status and the table of colors
+    /// and sizes (P28 Milestone 1), with short and with long texts.
+    #[test]
+    fn the_sheets_show_the_parts_the_status_and_the_table() {
+        use emb_model::order::{ColorCount, DesignStatus, OrderInfo, SizeCount};
+        let sheet = |long: bool| {
+            let say = |t: &str| if long { t.repeat(12) } else { t.to_string() };
+            let mut d = data(if long { 40 } else { 3 });
+            d.status = Some(DesignStatus::InReview);
+            d.colors[0].part = say("leaves");
+            d.colors[1].part = say("花びら");
+            let mut o = OrderInfo {
+                number: say("A-1042"),
+                customer: say("リバーサイド"),
+                contact: say("Ann Lee "),
+                sales_person: say("Bo"),
+                reference: say("PO77"),
+                ordered: "2026-10-01".into(),
+                garment: "Polo".into(),
+                notes: say("Rush. "),
+                ..OrderInfo::default()
+            };
+            for k in 0..if long { 30 } else { 2 } {
+                o.sizes.push(SizeCount {
+                    size: format!("S{k}"),
+                    count: 0,
+                });
+            }
+            for k in 0..if long { 50 } else { 2 } {
+                o.colors.push(ColorCount {
+                    color: say(["Navy ", "赤"][k % 2]),
+                    counts: vec![7 + k as u32; 40],
+                });
+            }
+            d.order = Some(o.cleaned());
+            d
+        };
+        for paper in Paper::ALL {
+            for long in [false, true] {
+                let d = sheet(long);
+                let q = emb_model::quote::quote(&Default::default(), Default::default(), &Default::default());
+                for (k, pages) in [
+                    production(&d, paper),
+                    approval(&d, paper),
+                    quote_sheet(&d, &q, "$", paper),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let mut all = Vec::new();
+                    for p in &pages {
+                        for o in &p.ops {
+                            if let Op::Text { at, text, size_pt, .. } = o {
+                                let right = at.x + crate::page::text_width_mm(text, *size_pt);
+                                assert!(at.y > 0.0 && at.y < p.height_mm - 5.0, "{paper:?} {k}: {text}");
+                                assert!(right <= p.width_mm - 5.0, "{paper:?} {k}: {text} to {right}");
+                                all.push(text.clone());
+                            }
+                        }
+                    }
+                    if long {
+                        continue;
+                    }
+                    let mut want = vec!["Colors and sizes", "Navy", "赤", "30", "Ann Lee", "PO77", "2026-10-01"];
+                    if k < 2 {
+                        want.extend(["leaves", "花びら"]);
+                    }
+                    if k == 0 {
+                        want.push("In review");
+                    }
+                    for w in want {
+                        assert!(all.iter().any(|t| t.contains(w)), "{k}: {w} not in {all:?}");
+                    }
+                }
+            }
+        }
+        let text = csv_file(&[csv_row(&sheet(false)), csv_row(&data(1))]);
+        let lines: Vec<&str> = text.lines().collect();
+        assert!(lines[0].ends_with("due,contact,sales_person,reference,ordered,color_sizes,status,tags"));
+        assert!(
+            lines[1].contains("\"Navy: S0 7, S1 7; 赤: S0 8, S1 8\",In review,"),
+            "{}",
+            lines[1]
+        );
+        assert_eq!(lines[2].matches(',').count(), lines[0].matches(',').count());
+        // No such value: the file of before.
+        assert_eq!(
+            csv_file(&[csv_row(&data(1))]),
+            format!("{}\n{}\n", csv_header(), csv_line(&data(1)))
+        );
     }
 
     /// The code of a thread stays whole in its column (the operator needs

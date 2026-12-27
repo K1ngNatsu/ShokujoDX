@@ -477,6 +477,8 @@ pub fn sheet_data(design: &Design, stitches: &StitchDesign, c: Catalogs, files: 
     (d.stones, d.stone_counts) = sheet::stones_of(design);
     d.notes = design.notes.clone();
     d.order = design.order.clone();
+    d.status = design.status;
+    d.tags = design.tags.clone();
     d.price = c.order_price(design, stitches);
     if !c.stock.is_empty() {
         let quantity = design.order.as_ref().map_or(1, |o| o.total_quantity());
@@ -669,7 +671,7 @@ pub fn write_files(
         write(folder.join(format!("{name}.svg")), svg.as_bytes(), &mut written)?;
     }
     if profile.csv {
-        let csv = format!("{}\n{}\n", sheet::csv_header(), sheet::csv_line(&data));
+        let csv = sheet::csv_file(&[sheet::csv_row(&data)]);
         write(folder.join(format!("{name}.csv")), csv.as_bytes(), &mut written)?;
     }
     Ok(written)

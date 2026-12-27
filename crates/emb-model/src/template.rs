@@ -51,6 +51,7 @@ pub fn from_design(design: &Design, name: &str, objects: bool) -> Design {
     t.name = name.to_string();
     t.backdrop = None;
     t.order = None;
+    t.status = None;
     if !objects {
         t.objects.clear();
         // The records of the objects go with them.
@@ -72,6 +73,7 @@ pub fn new_design(template: &Design) -> Design {
     let mut d = template.clone();
     d.name = "Untitled".into();
     d.order = None;
+    d.status = None;
     d
 }
 

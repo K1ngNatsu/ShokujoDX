@@ -97,6 +97,7 @@ impl AppState {
         // Sketch mode keeps curves and points of its sketch.
         self.finish_sketch();
         self.quicker_dialog = None;
+        self.tags_text = None;
         self.cleanup_dialog = None;
         self.simplify_dialog = None;
         self.envelope_dialog = None;

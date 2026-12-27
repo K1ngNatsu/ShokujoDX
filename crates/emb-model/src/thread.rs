@@ -136,6 +136,11 @@ pub struct Thread {
     /// The weight number of the thread (ADR 0123).
     #[serde(default = "default_weight", skip_serializing_if = "is_default_weight")]
     pub weight: u16,
+    /// The part of the design that this color sews, for example "leaves"
+    /// (P28 Milestone 1, ADR 0270). It is not a part of the look: all the
+    /// colorways have the same name. Empty: no name.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub part: String,
 }
 
 impl Default for Thread {
@@ -149,6 +154,7 @@ impl Default for Thread {
             code: None,
             kind: ThreadKind::default(),
             weight: DEFAULT_WEIGHT,
+            part: String::new(),
         }
     }
 }

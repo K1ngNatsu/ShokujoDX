@@ -580,6 +580,7 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
             .join(", ")
     });
     let order = order.filter(|s| !s.is_empty());
+    let status = st.doc.design().status;
     let fits = match (&st.doc.design().hoop.selection, info.size) {
         (HoopSelection::OpenField, Some((w, h))) => {
             let names = st.hoops_that_fit(w, h);
@@ -647,6 +648,9 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
                     if let Some(c) = &info.cost {
                         row(tr("Thread cost"), c.clone());
                     }
+                }
+                if let Some(s) = status {
+                    row(tr("Status"), tr(s.label()).into());
                 }
                 if let Some(o) = &order {
                     row(tr("Customer order"), o.clone());

@@ -257,6 +257,14 @@ impl Design {
                 *t = stays;
             }
         }
+        // The name of the part goes with the objects, if the thread that
+        // stays has none.
+        if let Some(part) = self.thread(gone).map(|t| t.part.clone())
+            && let Some(t) = self.threads.iter_mut().find(|t| t.id == stays)
+            && t.part.is_empty()
+        {
+            t.part = part;
+        }
     }
 
     /// Removes the threads that no object uses. A thread that only an
@@ -408,6 +416,27 @@ mod tests {
         assert_eq!(d.background, Some(Rgb(0, 0, 0)));
         assert_eq!(d.colorway_name(), Some("Dark"));
         assert!(!d.switch_colorway(5));
+    }
+
+    #[test]
+    fn the_name_of_a_part_is_the_same_in_all_colorways() {
+        let (mut d, red, blue) = two_colors();
+        d.add_colorway("B");
+        d.threads[0].part = "leaves".into();
+        d.threads[0].color = Rgb(1, 2, 3);
+        d.switch_colorway(0);
+        assert_eq!(d.threads[0].part, "leaves");
+        assert_eq!(d.threads[0].color, Rgb(200, 0, 0));
+        // It goes with the objects to a thread with no name.
+        d.merge_thread_into(red, blue);
+        assert_eq!(d.thread(blue).unwrap().part, "leaves");
+        // A design of before has no field in its file.
+        let (d, _, _) = two_colors();
+        let s = serde_json::to_string(&d).unwrap();
+        assert!(
+            !s.contains("part") && !s.contains("status") && !s.contains("tags"),
+            "{s}"
+        );
     }
 
     #[test]

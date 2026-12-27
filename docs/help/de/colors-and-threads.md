@@ -21,6 +21,9 @@ keywords: farbe, garn, garnkarte, marke, madeira, isacord, sulky, farbvariante, 
   Ansichten zeigen ein dünneres oder ein dickeres Garn. Die Dichte der
   Objekte ist für ein Garn der Stärke 40: Für eine andere Stärke nennt
   ein Hinweis den Abstand, den Sie benutzen sollten.
+- **Teil** ist das, was das aktuelle Garn stickt, zum Beispiel „Blätter“.
+  Die Reihenfolge, das Arbeitsblatt und das Freigabeblatt zeigen den
+  Namen. Er ist in allen Farbvarianten gleich.
 - Um einem Objekt ein anderes Garn zu geben, wählen Sie das Objekt aus und
   klicken Sie auf das Garn. Oder klicken Sie auf die Farbe in den
   Objekteigenschaften oder im Bereich Reihenfolge: Es öffnet sich ein Feld

@@ -756,7 +756,7 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         ["output", inputs @ ..] if !inputs.is_empty() => {
             let dir = dir.ok_or("output needs --dir <folder>")?;
-            let mut lines = vec![emb_render::sheet::csv_header().to_string()];
+            let mut rows = Vec::new();
             let mut failed = 0;
             let mut names = std::collections::BTreeSet::new();
             for input in inputs {
@@ -778,7 +778,7 @@ fn run(args: &[String]) -> Result<(), String> {
                                 dir.display()
                             );
                         }
-                        lines.push(emb_render::sheet::csv_line(&data));
+                        rows.push(emb_render::sheet::csv_row(&data));
                     }
                     Err(e) => {
                         eprintln!("{input}: {e}");
@@ -788,7 +788,7 @@ fn run(args: &[String]) -> Result<(), String> {
             }
             if csv {
                 let path = dir.join("designs.csv");
-                emb_geom::file::write(&path, lines.join("\n") + "\n")
+                emb_geom::file::write(&path, emb_render::sheet::csv_file(&rows))
                     .map_err(|e| format!("{}: {e}", path.display()))?;
                 println!("wrote {}", path.display());
             }

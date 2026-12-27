@@ -21,6 +21,9 @@ keywords: color, colour, thread, chart, brand, madeira, isacord, sulky, colorway
   thread. The views show a thinner or a thicker thread. The density of
   the objects is for a 40 weight thread: for another weight, a note
   tells you the spacing to use.
+- **Part** is what the current thread sews, for example "leaves". The
+  Sequence panel, the worksheet and the approval sheet show the name. It
+  is the same in all colorways.
 - To give an object another thread, select the object and click the thread.
   Or click the color in Object Properties or in the Sequence panel: a box
   opens with the threads of the design, a search in your thread chart and a

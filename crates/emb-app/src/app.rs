@@ -429,6 +429,8 @@ pub struct AppState {
     /// window (P13 Milestone 2).
     pub show_quote: bool,
     pub show_order: bool,
+    /// The tags as the user types them in the Order Details window.
+    pub tags_text: Option<String>,
     /// The Thread Stock window (P13 Milestone 3, ADR 0066), its state, and
     /// the chart that showed before Only threads in stock.
     pub show_stock: bool,
@@ -1158,6 +1160,7 @@ impl AppState {
             show_needles: false,
             show_quote: false,
             show_order: false,
+            tags_text: None,
             show_stock: false,
             stock_window: Default::default(),
             chart_before_stock: 0,
