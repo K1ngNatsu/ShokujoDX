@@ -45,6 +45,10 @@ pub struct KeyboardCollection {
     pub space_mm: f64,
     /// The key designs, by character.
     pub keys: BTreeMap<String, KeyDesign>,
+    /// The keys of the file that no design can take. They are not in `keys`,
+    /// and the next save has them no more.
+    #[serde(skip)]
+    pub damaged: Vec<String>,
 }
 
 impl KeyboardCollection {
@@ -56,6 +60,7 @@ impl KeyboardCollection {
             height_mm,
             space_mm: 0.3 * height_mm,
             keys: BTreeMap::new(),
+            damaged: Vec::new(),
         }
     }
 
@@ -77,11 +82,17 @@ impl KeyboardCollection {
         if !(right(k.height_mm) && right(k.space_mm) && k.height_mm > 0.0) {
             return Err(text::tr("not a keyboard design collection").into());
         }
-        k.keys.retain(|_, d| {
-            right(d.advance_mm)
+        let mut damaged = Vec::new();
+        k.keys.retain(|c, d| {
+            let ok = right(d.advance_mm)
                 && d.objects.len() <= MAX_KEY_OBJECTS
-                && d.objects.iter().all(|o| crate::project::kind_in_range(&o.kind))
+                && d.objects.iter().all(|o| crate::project::kind_in_range(&o.kind));
+            if !ok {
+                damaged.push(c.chars().take(4).collect());
+            }
+            ok
         });
+        k.damaged = damaged;
         Ok(k)
     }
 }
@@ -117,7 +128,9 @@ mod tests {
         let mut b = k.keys["A"].clone();
         b.advance_mm = 1e300;
         far.keys.insert("B".into(), b);
-        assert_eq!(KeyboardCollection::from_json(&far.to_json()).unwrap(), k);
+        let mut left = KeyboardCollection::from_json(&far.to_json()).unwrap();
+        assert_eq!(std::mem::take(&mut left.damaged), ["B"]);
+        assert_eq!(left, k);
         far.height_mm = -1.0;
         assert!(KeyboardCollection::from_json(&far.to_json()).is_err());
         assert!(

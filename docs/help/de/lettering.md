@@ -154,7 +154,8 @@ Weitere Schriftpakete haben Schriften mit besonderem Aussehen:
 - **Schaumstoff- und Applikationsschriften**: breite Säulen für eine
   Schaumstoffplatte und Buchstaben aus Stoff. Die Buchstaben einer
   Applikationsschrift werden als eine Applikation gestickt: Die Maschine hält
-  einmal für den Stoff und einmal zum Schneiden an.
+  einmal für den Stoff und einmal zum Schneiden an. Kleine Teile wie Akzente
+  sind Stiche, kein Stoff.
 - **Monogrammschriften**: Drei Buchstaben ergeben einen Kreis oder eine
   Raute. Benutzen Sie sie im Monogramm-Fenster.
 - **Griechisch und Kyrillisch**: zwei Schriften mit diesen Buchstaben. Sie
@@ -588,7 +589,8 @@ Geschäfts: ein **Banner** (zum Beispiel der Name des Geschäfts), die
 Schriftpakete. **Schriften** in den Einstellungen wählt andere aus, auch
 Schriften, die Sie erstellt haben. Hat ein Text mehr Buchstaben als die Grenze
 oder als ein Monogramm aufnimmt, zeigt der Kiosk, welche Buchstaben nicht
-gestickt werden.
+gestickt werden. **Design speichern** wartet, bis alle Buchstaben gestickt
+werden und das Design in den Rahmen passt.
 
 Mit einem Passwort öffnet sich der Kiosk gesperrt. Ein Besucher kann einen
 Namen machen und auf **Design speichern** klicken: Das Projekt und die

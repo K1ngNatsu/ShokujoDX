@@ -430,6 +430,14 @@ impl FontLibrary {
         self.entries.iter().any(|e| e.tuned && e.font.same(font))
     }
 
+    /// `true` for a font file whose letters make a monogram (P32): a usual word
+    /// in it cannot be read.
+    pub fn is_monogram(&self, font: &FontRef) -> bool {
+        self.loaded
+            .iter()
+            .any(|(r, f)| r.same(font) && f.source().special() == Some(emb_letter::special::Special::Monogram))
+    }
+
     /// `true` for a fill font (ADR 0117).
     pub fn is_fill(&self, font: &FontRef) -> bool {
         self.entries.iter().any(|e| e.fill && e.font.same(font))
@@ -1301,9 +1309,10 @@ impl AppState {
         let before = had.filter(|_| new_font).and_then(|f| self.fonts.get(&f));
         let mut old = std::mem::take(&mut d.fresh);
         let mut new = Vec::new();
-        let set_up = |dd: &mut emb_model::Design| {
+        let set_up = |dd: &mut emb_model::Design, t: emb_model::ThreadId| {
             if new_font {
-                new = emb_letter::special::set_up(dd, &mut l, any.source(), before.as_ref().map(|b| b.source()));
+                let own = dd.thread(t).map(|t| t.color);
+                new = emb_letter::special::set_up(dd, &mut l, own, any.source(), before.as_ref().map(|b| b.source()));
             }
             ObjectKind::Lettering(Box::new(l))
         };
@@ -1314,7 +1323,8 @@ impl AppState {
         self.reshape.letter = None;
         match d.shown.filter(|id| self.doc.design().object(*id).is_some()) {
             Some(id) => self.doc.edit_merged(label, d.key.clone(), |dd| {
-                let kind = set_up(dd);
+                let t = dd.object(id).map_or(emb_model::ThreadId(0), |o| o.thread);
+                let kind = set_up(dd, t);
                 if let Some(o) = dd.object_mut(id) {
                     o.kind = kind;
                     move_ends(o, moved);
@@ -1326,7 +1336,7 @@ impl AppState {
                 let current = self.current_thread;
                 let id = self.doc.edit_merged(label, d.key.clone(), |dd| {
                     let t = crate::draw::thread_for_new(dd, current);
-                    let kind = set_up(dd);
+                    let kind = set_up(dd, t);
                     dd.add_object(t, kind)
                 });
                 self.current_thread = self.doc.design().object(id).map(|o| o.thread);
@@ -2595,7 +2605,8 @@ pub fn change_lettering(st: &mut AppState, id: ObjectId, l: &Lettering, mut n: L
     let fonts = (n.font != l.font && !l.from_shapes()).then(|| (st.fonts.get(&n.font), st.fonts.get(&l.font)));
     st.doc.edit_merged(tr("Change lettering"), key.clone(), |d| {
         if let Some((Some(new), old)) = &fonts {
-            emb_letter::special::set_up(d, &mut n, new.source(), old.as_ref().map(|f| f.source()));
+            let own = d.object(id).and_then(|o| d.thread(o.thread)).map(|t| t.color);
+            emb_letter::special::set_up(d, &mut n, own, new.source(), old.as_ref().map(|f| f.source()));
         }
         if let Some(o) = d.object_mut(id) {
             o.kind = ObjectKind::Lettering(Box::new(n));

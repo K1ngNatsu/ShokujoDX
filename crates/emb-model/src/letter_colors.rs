@@ -164,6 +164,15 @@ impl Lettering {
             .filter(|_| self.piece.is_none())
     }
 
+    /// Takes away the threads that the settings name: they are those of
+    /// another design.
+    pub fn forget_threads(&mut self) {
+        self.part_threads.clear();
+        for e in &mut self.edits {
+            e.thread = None;
+        }
+    }
+
     pub fn named_threads_mut(&mut self) -> impl Iterator<Item = &mut ThreadId> {
         let named = self.piece.is_none();
         let letters = self.edits.iter_mut().filter_map(|e| e.thread.as_mut());

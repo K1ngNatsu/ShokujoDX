@@ -15,6 +15,8 @@ const EXTENSION: &str = "team";
 /// The largest file of a team, and the most rows that the program reads.
 const MAX_BYTES: u64 = 8_000_000;
 const MAX_ROWS: usize = 20_000;
+/// The most columns of a team that the program reads.
+const MAX_COLUMNS: usize = 50;
 
 /// A column of a team: its lettering is a part of a design, not of the team.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -52,6 +54,10 @@ impl Team {
         }
         let mut t: Team = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
         t.rows.truncate(MAX_ROWS);
+        t.columns.truncate(MAX_COLUMNS);
+        for r in &mut t.rows {
+            r.values.truncate(MAX_COLUMNS);
+        }
         Some(t)
     }
 
@@ -128,6 +134,7 @@ impl AppState {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let same = |a: &str| a.to_lowercase() == name.to_lowercase();
         let there = teams_in(dir).into_iter().find(|(_, t)| same(&t.name)).map(|(p, _)| p);
+        let text = serde_json::to_string_pretty(&Team::of(name, &tn)).map_err(|e| e.to_string())?;
         let path = match there {
             Some(p) => {
                 let asked = &mut self.team_window.replace_team;
@@ -138,18 +145,30 @@ impl AppState {
                         &[&name],
                     ));
                 }
+                emb_geom::file::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))?;
                 p
             }
-            None => (1..)
-                .map(|n: u32| {
+            None => {
+                let part = crate::teamnames::file_part(name);
+                // The test for the file and the write are one step: a second
+                // program can save a team now too.
+                let claim = crate::output_files::Claim::default();
+                let mut free = None;
+                for n in 1..10_000 {
                     let number = if n == 1 { String::new() } else { format!("-{n}") };
-                    dir.join(format!("{}{number}.{EXTENSION}", crate::teamnames::file_part(name)))
-                })
-                .find(|p| !p.exists())
-                .ok_or(tr("No folder for the teams."))?,
+                    let p = dir.join(format!("{part}{number}.{EXTENSION}"));
+                    match crate::output_files::put_files(vec![(p.clone(), Some(text.clone().into_bytes()))], &claim) {
+                        Ok(_) => {
+                            free = Some(p);
+                            break;
+                        }
+                        Err(crate::output_files::NotPut::Taken(_)) => {}
+                        Err(e) => return Err(e.text()),
+                    }
+                }
+                free.ok_or(tr("No folder for the teams."))?
+            }
         };
-        let text = serde_json::to_string_pretty(&Team::of(name, &tn)).map_err(|e| e.to_string())?;
-        emb_geom::file::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
         self.team_window.replace_team = None;
         self.team_window.teams = None;
         Ok(path)
@@ -225,6 +244,48 @@ mod tests {
             values(&list(&[("Text", false), ("Digits", false)], &[])),
             (3, ["Ann", "7", "A1"].map(String::from).to_vec())
         );
+    }
+
+    /// A file with very many columns does not make the window slow (the review
+    /// of P32).
+    #[test]
+    fn the_columns_of_a_team_have_a_limit() {
+        let path = std::env::temp_dir().join(format!("emb-team-wide-{}.team", std::process::id()));
+        let titles: Vec<String> = (0..5000).map(|i| format!("C{i}")).collect();
+        let columns: Vec<(&str, bool)> = titles.iter().map(|t| (t.as_str(), true)).collect();
+        let row: Vec<&str> = titles.iter().map(String::as_str).collect();
+        let t = Team::of("Wide", &list(&columns, &[&row]));
+        std::fs::write(&path, serde_json::to_string(&t).unwrap()).unwrap();
+        let t = Team::load(&path).unwrap();
+        assert_eq!((t.columns.len(), t.rows[0].values.len()), (MAX_COLUMNS, MAX_COLUMNS));
+        std::fs::remove_file(path).ok();
+    }
+
+    /// Two programs that save a team with one file name at the same time: each
+    /// team has its file (the review of P32).
+    #[test]
+    fn two_programs_save_a_team_at_the_same_time() {
+        let dir = std::env::temp_dir().join(format!("emb-teams-two-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let paths: Vec<_> = std::thread::scope(|s| {
+            let jobs: Vec<_> = (0..8)
+                .map(|i| {
+                    let dir = &dir;
+                    s.spawn(move || {
+                        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+                        st.set_team_names(list(&[("Name", false)], &[&["Ann"]]), None);
+                        // Different names, and one name for the file.
+                        let name = ["A/B", "A:B", "A?B", "A*B", "A|B", "A<B", "A>B", "A\\B"][i];
+                        (st.save_team(dir, name).unwrap(), name)
+                    })
+                })
+                .collect();
+            jobs.into_iter().map(|j| j.join().unwrap()).collect()
+        });
+        for (p, name) in &paths {
+            assert_eq!(&Team::load(p).unwrap().name, name);
+        }
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]

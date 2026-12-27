@@ -206,6 +206,26 @@ proof pictures of the fonts and of the collections, and a read of the changes.
   the program did not say that it has no stitches.
 - **The kiosk showed the fonts that the user made** to visitors.
 
+**Fixed after a second review.**
+
+- An ornament or a template with a two-color lettering made a design that could
+  not be saved, and an ornament lost its stops, trims and slow parts
+  (`emb_model::Loose`, ADR 0344).
+- The kiosk said "Saved as" for a design with no stitches or larger than the
+  hoop, and kept the message after a change (ADR 0347).
+- Knockout did nothing for letters of fabric, and Break Apart refused them
+  (ADR 0340).
+- A write that failed in the middle left some old and some new files
+  (`emb_geom::file::write_all`).
+- Holes in the two-color letters, crossed covers of accents, a second color
+  near the first one, and many trims in the shadow fonts (ADR 0342).
+- A monogram lost the threads of the font at a change. Limits for the columns
+  of a team, the bytes of a file name and all files of a zip file. Damaged keys
+  are named. The test sheet has all letters of the font.
+- Not a fault: Knockout of the outline fonts keeps the stitches outside the
+  cut (`knockout_cuts_fabric_and_outlines`), and `emb-cli stitch` refuses a
+  file of a later version.
+
 **Open.** The check of the three scripts by people who read them, and the
 sew-outs. The limits are in `open-work.md`.
 

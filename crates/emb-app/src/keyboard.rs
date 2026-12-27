@@ -209,6 +209,12 @@ impl AppState {
         emb_geom::file::write(path, k.to_json()).map_err(|e| e.to_string())?;
         self.keyboard_window.cache = None;
         self.keyboard_window.place = None;
+        if !k.damaged.is_empty() {
+            self.message = crate::i18n::fill(
+                "{} had damaged keys. They are not in the file now: {}",
+                &[&k.name, &k.damaged.join(" ")],
+            );
+        }
         Ok(())
     }
 
@@ -223,6 +229,12 @@ impl AppState {
         emb_geom::file::write(path, k.to_json()).map_err(|e| e.to_string())?;
         self.keyboard_window.cache = None;
         self.keyboard_window.place = None;
+        if !k.damaged.is_empty() {
+            self.message = crate::i18n::fill(
+                "{} had damaged keys. They are not in the file now: {}",
+                &[&k.name, &k.damaged.join(" ")],
+            );
+        }
         Ok(())
     }
 
@@ -487,6 +499,36 @@ mod tests {
             .map(|t| d.thread(t).unwrap().color)
             .collect();
         assert_eq!(typed, of(&k));
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// The next save of a file with damaged keys says which keys go (the
+    /// review of P32).
+    #[test]
+    fn damaged_keys_are_said_at_the_next_save() {
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        let dir = std::env::temp_dir().join(format!("emb-kdc-damaged-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("mine.embkdc");
+        std::fs::write(&path, KeyboardCollection::new("Mine", 20.0).to_json()).unwrap();
+        st.keyboard_window.text = "A".into();
+        st.type_keyboard(&collections()[0].0);
+        st.select_all();
+        for c in ['X', 'Z'] {
+            st.map_selection_to_key(&path, c).unwrap();
+        }
+        let mut v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        v["keys"]["X"]["advance_mm"] = serde_json::json!(1e300);
+        std::fs::write(&path, v.to_string()).unwrap();
+        let k = KeyboardCollection::from_json(&v.to_string()).unwrap();
+        assert_eq!((k.damaged.as_slice(), k.keys.len()), (&["X".to_string()][..], 1));
+        st.message.clear();
+        st.place_key(&path, 'Z', 33.0, 4.0).unwrap();
+        assert!(
+            st.message.contains("damaged") && st.message.ends_with('X'),
+            "{}",
+            st.message
+        );
         std::fs::remove_dir_all(dir).ok();
     }
 

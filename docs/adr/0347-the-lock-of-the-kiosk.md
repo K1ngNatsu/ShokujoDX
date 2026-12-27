@@ -29,6 +29,15 @@ the program, with all its files.
 - **No letter goes away with no word.** A monogram has letters of its own, not
   those of the name. The kiosk shows the letters over the limit and the
   characters that the font does not have.
+- **An order can sew.** The kiosk refuses an order with a letter that does not
+  sew, with no stitches, or larger than the hoop. The text for the visitor shows
+  while they type, and **Save the Design** is off. A change of the design takes
+  the message of the last order away.
+- A monogram font shows only for a monogram. A template that does not open says
+  so in the kiosk; the parameters of a template keep their standard values; a
+  new choice takes the place of the last design and makes no tab.
+- **A second program** can change `kiosk.json` too: a change writes only the
+  settings that changed here.
 - **The visitor gets no window for files.** **Save the Design** writes the
   project and the machine file in the folder of the orders, with a free name.
 - The program starts in the locked kiosk until somebody exits it with the

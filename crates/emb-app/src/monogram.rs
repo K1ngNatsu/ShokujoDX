@@ -77,7 +77,17 @@ pub(crate) fn add_monogram(
     replace: Option<u32>,
     src: &dyn emb_letter::LetterSource,
 ) -> Vec<emb_model::ObjectId> {
-    emb_letter::special::set_up(d, &mut m.letters, src, None);
+    emb_letter::special::set_up(d, &mut m.letters, Some(spec.letter_color), src, None);
+    // The threads that the user gave to the colors of the font stay.
+    let old = (d.objects().iter())
+        .filter(|o| replace.is_some() && o.group == replace)
+        .find_map(|o| match &o.kind {
+            ObjectKind::Lettering(l) if l.font.same(&m.letters.font) => Some(l.part_threads.clone()),
+            _ => None,
+        });
+    for p in old.into_iter().flatten() {
+        m.letters.set_color_thread(p.color, Some(p.thread));
+    }
     emb_letter::monogram::add_to_design(d, initials, spec, m, center, replace)
 }
 
@@ -603,12 +613,7 @@ fn ornament_parts(d: &emb_model::Design, take: impl Fn(emb_model::ObjectId) -> b
     d.objects()
         .iter()
         .filter(|o| take(o.id))
-        .filter_map(|o| {
-            Some(OrnamentPart {
-                color: d.thread(o.thread)?.color,
-                kind: o.kind.clone(),
-            })
-        })
+        .filter_map(|o| OrnamentPart::of(d, o))
         .collect()
 }
 
@@ -962,6 +967,92 @@ mod tests {
         assert_eq!(st.save_template_in(&dir, "A_B", "a/b".into()).unwrap(), a);
         assert!(std::fs::read_to_string(&a).unwrap() != text);
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// A lettering with a second color as an ornament: its threads are those
+    /// of the design that the monogram goes in, so the design can be saved; also
+    /// from a template (the review of P32).
+    #[test]
+    fn an_ornament_has_the_threads_of_the_new_design() {
+        use emb_model::{Design, FunctionKind, StitchFunction, StitchPlace, TrimMode, project};
+        let f = emb_letter::bundled::embroidery("Block Sans").unwrap();
+        let mut other = Design::new("Other");
+        for i in 0..6 {
+            other.add_thread(format!("T{i}"), Rgb(10 * i, 0, 0));
+        }
+        let (own, second) = (
+            other.add_thread("Own", Rgb(1, 2, 3)),
+            other.add_thread("Second", Rgb(200, 20, 40)),
+        );
+        let mut l = emb_model::Lettering::new("HI", emb_letter::LetterSource::font_ref(&f), 15.0, Point::ZERO);
+        l.edit_mut(1).thread = Some(second);
+        l.set_color_thread(1, Some(second));
+        emb_letter::relayout(&mut l, &f);
+        let id = other.add_object(own, ObjectKind::Lettering(Box::new(l)));
+        let o = other.object_mut(id).unwrap();
+        o.functions.trim = TrimMode::Never;
+        o.functions.stop = true;
+        o.start = Some(Point::new(0.0, 0.0));
+        o.end = Some(Point::new(10.0, 0.0));
+        o.stitch_functions.push(StitchFunction::new(
+            StitchPlace::at(Point::new(5.0, 0.0)),
+            FunctionKind::Stop { note: "Ring".into() },
+        ));
+        let mut o = Ornament::new(OrnamentShape::Star, OrnamentSpot::Top, Rgb(1, 1, 1));
+        o.design = ornament_parts(&other, |_| true);
+        let mut spec = MonogramSpec::new(default_font());
+        spec.more_ornaments.push(o);
+        // The spec of a template, as its file has it.
+        let spec: MonogramSpec = serde_json::from_str(&serde_json::to_string(&spec).unwrap()).unwrap();
+        assert!(spec.is_right());
+        let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
+        st.open_monogram();
+        st.monogram_window.spec = spec;
+        st.place_monogram();
+        let d = st.doc.design();
+        let text = project::checked_string(d).expect("it can be saved");
+        assert_eq!(project::from_str(&text).unwrap().objects().len(), d.objects().len());
+        let o = &d.objects()[1];
+        let colors: Vec<Rgb> = o.sew_threads().iter().map(|t| d.thread(*t).unwrap().color).collect();
+        assert_eq!(colors, [Rgb(1, 2, 3), Rgb(200, 20, 40)]);
+        // What the object does stays, at its new place.
+        assert!(o.functions.stop && o.functions.trim == TrimMode::Never);
+        let b = o.control_bbox().unwrap().expand(1.0);
+        assert!(b.contains(o.start.unwrap()) && b.contains(o.end.unwrap()));
+        assert!(b.contains(o.stitch_functions[0].place.at));
+        // A file of a spec with wrong points is refused.
+        let mut bad = st.monogram_window.spec.clone();
+        bad.more_ornaments[0].design[0].loose.as_mut().unwrap().start = Some(Point::new(1e12, 0.0));
+        assert!(!bad.is_right());
+    }
+
+    /// The thread that the user gave to a color of the font stays when the
+    /// monogram changes (the review of P32).
+    #[test]
+    fn a_change_of_a_monogram_keeps_the_threads_of_the_font() {
+        let mut font = emb_letter::bundled::embroidery("Block Sans").unwrap();
+        font.family = "Two".into();
+        font.colors = vec![emb_letter::embfont::FontColor {
+            color: 1,
+            name: "Second".into(),
+            rgb: Rgb(20, 30, 90),
+        }];
+        let spec = MonogramSpec::new(emb_letter::LetterSource::font_ref(&font));
+        let build = |t: &str| emb_letter::monogram::build(t, &spec, &font, Point::ZERO).unwrap();
+        let mut d = emb_model::Design::new("m");
+        let ids = add_monogram(&mut d, "ABC", &spec, build("ABC"), Point::ZERO, None, &font);
+        let red = d.add_thread("My red", Rgb(200, 0, 0));
+        let ObjectKind::Lettering(l) = &mut d.object_mut(ids[0]).unwrap().kind else {
+            panic!()
+        };
+        l.set_color_thread(1, Some(red));
+        let group = d.object(ids[0]).unwrap().group;
+        let ids = add_monogram(&mut d, "XYZ", &spec, build("XYZ"), Point::ZERO, group, &font);
+        let ObjectKind::Lettering(l) = &d.object(ids[0]).unwrap().kind else {
+            panic!()
+        };
+        assert_eq!(l.text, "XYZ");
+        assert_eq!(l.part_threads.iter().map(|p| p.thread).collect::<Vec<_>>(), [red]);
     }
 
     #[test]

@@ -20,13 +20,15 @@ needed. A list was only in its design. A value of a list was always sewn.
 - **A column for the file name** (`TeamColumn::file_only`): it has no object
   and sews nothing. An older program shows it as a column with no lettering.
 - **Names of files**: `teamnames::file_part` permits letters, digits, spaces
-  and "-_.", no dot or space at an end, no name of a device of Windows, and 60
-  characters. **Save each name** writes all files or none, and never over a
-  file that is not from the names of this design (`output_files::put_files`).
+  and "-_.", no dot or space at an end, no name of a device of Windows (also
+  COM¹), 60 characters and 120 bytes. **Save each name** writes all files or
+  none, and never over a file that is not from the names of this design
+  (`output_files::put_files`). `emb_geom::file::write_all` first writes all
+  files with other names. If a rename fails, the old files come back.
 - **The library of teams** (`teams.rs`): one JSON file for each team in the
   folder `teams` next to the settings. A list goes to the columns of a design
   by the titles, then by the order. A team is not a part of an asset package,
-  because it has names of people.
+  because it has names of people. The program reads 20,000 rows and 50 columns.
 
 ## Consequences
 

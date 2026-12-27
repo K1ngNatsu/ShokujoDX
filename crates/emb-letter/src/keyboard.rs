@@ -40,6 +40,11 @@ pub fn type_text(
             for o in &key.objects {
                 let mut kind = o.kind.clone();
                 kind.transform(&t);
+                // A key with more colors has an object for each of them: a
+                // thread number in a letter is one of another design.
+                if let ObjectKind::Lettering(l) = &mut kind {
+                    l.forget_threads();
+                }
                 out.push((o.color, kind));
             }
             x += key.advance_mm * s + spacing_mm;

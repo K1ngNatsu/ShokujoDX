@@ -47,7 +47,7 @@ pub enum Characters {
     /// The capital and small letters, the digits and the common marks.
     #[default]
     Basic,
-    /// All the characters that a converted font has.
+    /// All the characters that the font has.
     All,
     Capitals,
     Lowercase,
@@ -61,8 +61,14 @@ pub enum Characters {
 
 impl Characters {
     /// The characters of a set, in the order of the sheet (not for
-    /// [`Characters::Text`]).
-    fn set(&self) -> Vec<char> {
+    /// [`Characters::Text`]). `font`: the characters of the font; empty: those
+    /// that a converted font has.
+    fn set(&self, font: &[char]) -> Vec<char> {
+        let more = if font.is_empty() {
+            crate::embfont::default_chars()
+        } else {
+            font.to_vec()
+        };
         let basic = || [CAPITALS, LOWERCASE, DIGITS, MARKS].concat();
         match self {
             Characters::Basic => basic().chars().collect(),
@@ -71,7 +77,7 @@ impl Characters {
             Characters::Digits => [DIGITS, MARKS].concat().chars().collect(),
             Characters::All => {
                 let mut v: Vec<char> = basic().chars().collect();
-                for c in crate::embfont::default_chars() {
+                for c in more {
                     if !v.contains(&c) {
                         v.push(c);
                     }
@@ -80,10 +86,7 @@ impl Characters {
             }
             Characters::Accented => {
                 let basic = basic();
-                crate::embfont::default_chars()
-                    .into_iter()
-                    .filter(|c| !basic.contains(*c))
-                    .collect()
+                more.into_iter().filter(|c| !basic.contains(*c)).collect()
             }
             Characters::Text(_) => Vec::new(),
         }
@@ -93,6 +96,11 @@ impl Characters {
 /// The characters of `set`, in the order of a sheet (the characters of a
 /// text in the order of the text, each one time).
 pub fn characters(set: &Characters) -> Vec<char> {
+    characters_of(set, &[])
+}
+
+/// [`characters`] for a font with the characters `font`.
+pub fn characters_of(set: &Characters, font: &[char]) -> Vec<char> {
     match set {
         Characters::Text(text) => {
             let mut v: Vec<char> = Vec::new();
@@ -103,7 +111,7 @@ pub fn characters(set: &Characters) -> Vec<char> {
             }
             v
         }
-        set => set.set(),
+        set => set.set(font),
     }
 }
 
@@ -255,7 +263,7 @@ fn group_text(src: &dyn LetterSource, characters: &Characters, size_mm: f64, sca
         set => {
             let gap = LETTER_GAP * size_mm;
             let tokens: Vec<String> = set
-                .set()
+                .set(&src.characters())
                 .into_iter()
                 .filter(|&c| has(src, c, scale))
                 .map(String::from)

@@ -18,9 +18,22 @@ a changed font with another name.
   a diamond of three letters). The CLI has it as `emb-cli font-special`, and
   the Fonts window as **Make a Special Font…**.
 - The size range of a special font comes from its narrowest strokes: below the
-  smallest size, the lines of an outline or the columns of the foam touch.
+  smallest size, the lines of an outline or the columns of the foam touch. A
+  satin outline needs a stroke of 4.1 mm: Slab Outline starts at 28 mm and
+  Varsity Outline at 39 mm.
 - `special::set_up` gives a lettering the threads and the foam setting of its
-  font.
+  font. If the second color is near the color of the text (ΔE below 30), it
+  gets navy or white: an edge in the color of the letter does not show.
+- **The letters with an edge are fills.** The columns of a wide letter had
+  holes where the strokes of W, X and V meet. The satin edge covers the edge
+  of the fill.
+- **Small fabric.** A piece narrower than 8 mm at the smallest height, or
+  narrower than 12 mm with a sharp corner (an accent), sews as stitches: its
+  cover would cross itself, and nobody can cut it well.
+- **The trims of a shadow.** The parts of a shadow join with travel stitches
+  under the columns of the letter, which sew later. "HAMBURG" at 20 mm has 15
+  to 17 trims, not 25 to 40. Above the size of the fill letters the parts keep
+  their trims: a thread in another color shows between the rows of a fill.
 - A font for monograms has three forms of each letter. The Monogram window
   selects the form by the place of the letter.
 - 15 special fonts are in three packages, not in the program: Outline (9),

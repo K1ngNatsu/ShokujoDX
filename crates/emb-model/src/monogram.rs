@@ -332,6 +332,37 @@ impl OrnamentStitch {
 pub struct OrnamentPart {
     pub color: Rgb,
     pub kind: crate::ObjectKind,
+    /// Its other threads, its machine functions and its start and end. `None`:
+    /// a part that the program makes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loose: Option<Box<crate::Loose>>,
+}
+
+impl OrnamentPart {
+    /// A part that the program makes.
+    pub fn new(color: Rgb, kind: crate::ObjectKind) -> OrnamentPart {
+        OrnamentPart {
+            color,
+            kind,
+            loose: None,
+        }
+    }
+
+    /// The object `o` of the design `d` as a part.
+    pub fn of(d: &crate::Design, o: &crate::DesignObject) -> Option<OrnamentPart> {
+        Some(OrnamentPart {
+            color: d.thread(o.thread)?.color,
+            kind: o.kind.clone(),
+            loose: Some(Box::new(crate::Loose::of(d, o))),
+        })
+    }
+
+    pub fn transform(&mut self, t: &emb_geom::Transform) {
+        self.kind.transform(t);
+        if let Some(l) = &mut self.loose {
+            l.transform(t);
+        }
+    }
 }
 
 /// One ornament with a place, a size and a color of its own (P32, ADR 0344).
@@ -471,7 +502,9 @@ impl MonogramSpec {
             && self.more_ornaments.iter().all(|o| {
                 size(o.size_mm)
                     && o.design.len() <= MAX_ORNAMENT_PARTS
-                    && o.design.iter().all(|p| crate::project::kind_in_range(&p.kind))
+                    && o.design.iter().all(|p| {
+                        crate::project::kind_in_range(&p.kind) && p.loose.as_ref().is_none_or(|l| l.is_right())
+                    })
             })
     }
 }
@@ -606,6 +639,7 @@ mod tests {
         t.spec.more_borders = vec![more; 3];
         let mut o = Ornament::new(OrnamentShape::Star, OrnamentSpot::TopLeft, Rgb(9, 8, 7));
         o.design = vec![OrnamentPart {
+            loose: None,
             color: Rgb(5, 5, 5),
             kind: crate::ObjectKind::Running {
                 path: emb_geom::Path::new().move_to(Point::ZERO).line_to(Point::new(5.0, 5.0)),

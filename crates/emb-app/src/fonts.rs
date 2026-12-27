@@ -289,7 +289,8 @@ impl AppState {
             for (id, mut n, moved, old) in changed {
                 // The threads and the foam of the font (P32, ADR 0340).
                 if let Some(new) = &new {
-                    emb_letter::special::set_up(d, &mut n, new.source(), old.as_ref().map(|f| f.source()));
+                    let own = d.object(id).and_then(|o| d.thread(o.thread)).map(|t| t.color);
+                    emb_letter::special::set_up(d, &mut n, own, new.source(), old.as_ref().map(|f| f.source()));
                 }
                 if let Some(o) = d.object_mut(id) {
                     o.kind = ObjectKind::Lettering(Box::new(n));
@@ -325,7 +326,7 @@ impl AppState {
             let mut l = Lettering::new(&text, font.clone(), height, Point::new(0.0, 0.0));
             relayout(self, &mut l);
             let mut d = emb_model::Design::new("");
-            emb_letter::special::set_up(&mut d, &mut l, src, None);
+            emb_letter::special::set_up(&mut d, &mut l, None, src, None);
             let first = d.add_thread("", emb_model::Rgb(0, 0, 0));
             d.add_object(first, ObjectKind::Lettering(Box::new(l)));
             (kind, d)
@@ -1444,6 +1445,95 @@ mod tests {
             Special::Monogram,
         ] {
             assert!(kinds.contains(&Some(k)), "{k:?}");
+        }
+    }
+
+    /// The letters of the special fonts at their smallest height (the review
+    /// of P32): the letters with an edge have no holes where strokes meet; an
+    /// accent of an appliqué font is no fabric, because its cover would cross
+    /// itself; a shadow has not many more trims than its letter; a sheet of a
+    /// font shows all its letters.
+    #[test]
+    fn the_letters_of_the_special_fonts_sew_well() {
+        use emb_letter::{EmbFont, LetterSource, relayout, sheet, special};
+        use emb_model::{Design, Lettering, ObjectKind, StitchKind};
+        let mut fonts: Vec<EmbFont> = Vec::new();
+        for name in ["outline", "foam", "monogram", "greek-cyrillic", "hebrew"] {
+            let path = format!("../../data/font-packages/shokujodx-fonts-{name}.zip");
+            for (_, b) in (crate::share::unzip(&std::fs::read(path).unwrap()).unwrap().iter())
+                .filter(|(n, _)| n.ends_with(".embfont"))
+            {
+                fonts.push(EmbFont::from_json(&String::from_utf8_lossy(b)).unwrap());
+            }
+        }
+        let get = |name: &str| fonts.iter().find(|f| f.family == name).unwrap();
+        for name in ["Slab Two Color", "Block Two Color", "Varsity Two Color"] {
+            let f = get(name);
+            for c in ['W', 'X', 'V', 'A', 'M', 'ø'] {
+                let l = &f.letters[&c];
+                let body = |p: &(usize, &ObjectKind)| l.tuning.get(p.0).is_none_or(|t| t.color == 0);
+                let mut parts = l.parts.iter().enumerate().filter(body).peekable();
+                assert!(parts.peek().is_some(), "{name}: {c}");
+                assert!(parts.all(|(_, p)| matches!(p, ObjectKind::Fill { .. })), "{name}: {c}");
+            }
+        }
+        for name in ["Block Applique", "Slab Applique"] {
+            let f = get(name);
+            let fabric = |c: char| -> usize {
+                let pieces = |p: &ObjectKind| match p {
+                    ObjectKind::Applique { pieces, .. } => pieces.len(),
+                    _ => 0,
+                };
+                f.letters[&c].parts.iter().map(pieces).sum()
+            };
+            for c in "ÀÁÂÃÅÈÉÑÒÓÕÙÚÝ".chars() {
+                assert_eq!(fabric(c), 1, "{name}: {c}: the letter and not its accent");
+                assert!(f.letters[&c].parts.len() > 1, "{name}: {c}: the accent sews");
+            }
+            assert_eq!(fabric('i'), 2, "{name}");
+        }
+        let trims = |f: &EmbFont| {
+            let mut d = Design::new("t");
+            let t = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+            let mut l = Lettering::new("HAMBURG", f.font_ref(), 20.0, Point::ZERO);
+            relayout(&mut l, f);
+            special::set_up(&mut d, &mut l, None, f, None);
+            d.add_object(t, ObjectKind::Lettering(Box::new(l)));
+            let plan = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default());
+            plan.stitches
+                .records
+                .iter()
+                .filter(|r| r.kind == StitchKind::Trim)
+                .count()
+        };
+        for name in ["Poster Shadow", "Retro Shadow", "Varsity Shadow"] {
+            let n = trims(get(name));
+            assert!(n <= 18, "{name}: {n} trims");
+        }
+        // Heights at which the inside of a satin outline stays open.
+        assert!(get("Slab Outline").min_height_mm >= 28.0);
+        let missing = |f: &EmbFont| -> String {
+            let all = sheet::characters_of(&sheet::Characters::All, &f.characters());
+            f.characters().into_iter().filter(|c| !all.contains(c)).collect()
+        };
+        for f in &fonts {
+            assert_eq!(missing(f), "", "{}", f.family);
+        }
+        let spec = sheet::Spec {
+            name: "",
+            sizes: &[20.0],
+            characters: &sheet::Characters::All,
+            width_mm: 300.0,
+        };
+        for (name, c) in [
+            ("Block Sans International", 'Ж'),
+            ("Block Sans International", 'Ω'),
+            ("Hebrew Sans", 'א'),
+            ("Round Monogram", '\u{E102}'),
+        ] {
+            let s = sheet::sheet(get(name), None, &spec);
+            let has = |k: &ObjectKind| matches!(k, ObjectKind::Lettering(l) if l.text.contains(c));
+            assert!(s.objects.iter().any(has), "{name}: {c}");
         }
     }
 

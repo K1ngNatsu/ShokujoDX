@@ -140,7 +140,8 @@ More font packages have fonts with a special look:
   it in Object Properties.
 - **Foam and appliqué fonts**: wide columns for a sheet of foam, and letters
   of fabric. The letters of an appliqué font sew as one appliqué: the machine
-  stops one time for the fabric and one time to cut it.
+  stops one time for the fabric and one time to cut it. Small parts such as
+  accents are stitches, not fabric.
 - **Monogram fonts**: three letters make a circle or a diamond. Use them in
   the Monogram window.
 - **Greek and Cyrillic**: two fonts with these letters. They are a test:
@@ -532,7 +533,8 @@ text, **Two lines**, **Monograms**, and a **Password**.
 Visitors see the embroidery fonts of the program and of its font packages.
 **Fonts** in the settings selects other ones, also fonts that you made. If a
 text has more letters than the limit, or than a monogram takes, the kiosk
-shows which letters do not sew.
+shows which letters do not sew. **Save the Design** waits until all letters
+sew and the design fits in the hoop.
 
 With a password, the kiosk opens locked. A visitor can make a name and click
 **Save the Design**: the project and the machine file go in the folder of the

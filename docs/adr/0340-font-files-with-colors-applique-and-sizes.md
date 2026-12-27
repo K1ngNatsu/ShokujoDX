@@ -27,7 +27,10 @@ heights but its fill letter.
   The steps come from the font, or from `Lettering::applique` when the user
   changes them. The fabric shows on the canvas and in the pictures, the
   cutter file has the pieces, and Break Apart and an Ink/Stitch file have one
-  appliqué object.
+  appliqué object. A second Break Apart gives one object for each piece.
+  Knockout cuts the fabric: the piece stops before the cut by the width of the
+  cover outside the edge, so that the cover stays out of the cut. A rest
+  narrower than 2 mm does not sew.
 - **Versions of a letter** (`EmbLetter::sizes`): other parts for lettering
   from a height on. The letter keeps its width. The scale of one letter
   counts, as for the fill letters (ADR 0181).

@@ -1425,7 +1425,8 @@ fn add_lettering(s: &mut Session, a: &Args) -> Result<Out, String> {
         d.fabric_change(&emb_model::FabricCatalog::builtin()).object(&mut kind);
         let t = thread_of(d, color);
         if let ObjectKind::Lettering(l) = &mut kind {
-            emb_letter::special::set_up(d, l, &font, None);
+            let own = d.thread(t).map(|t| t.color);
+            emb_letter::special::set_up(d, l, own, &font, None);
         }
         d.add_object(t, kind)
     })?;

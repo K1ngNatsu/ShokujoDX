@@ -216,6 +216,9 @@ the roadmap.
   one position and with no hoop (ADR 0345).
 - A monogram font has the forms of the letters A to Z. With another letter
   (Ä, a digit), the initials have the plain letters.
+- The shadow fonts have about 25 trims in "HAMBURG" above the size of the fill
+  letters (Poster Shadow and Retro Shadow at 40 mm): travel under a fill shows
+  (ADR 0342).
 - The lock of the kiosk does not close the system: the task manager and the
   files of the computer stay open to a person who can get to them (ADR 0347).
 

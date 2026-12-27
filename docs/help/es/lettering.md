@@ -151,7 +151,7 @@ Otros paquetes de fuentes tienen fuentes con un aspecto especial:
 - **Fuentes para espuma y de aplique**: columnas anchas para una lámina de
   espuma y letras de tela. Las letras de una fuente de aplique se bordan como
   un solo aplique: la máquina se detiene una vez para la tela y otra para
-  cortarla.
+  cortarla. Las partes pequeñas, como los acentos, son puntadas, no tela.
 - **Fuentes de monograma**: tres letras forman un círculo o un rombo. Úselas
   en la ventana Monograma.
 - **Griego y cirílico**: dos fuentes con estas letras. Son una prueba: las
@@ -564,7 +564,8 @@ letras** de un texto, **Dos líneas**, **Monogramas** y una **Contraseña**.
 Los visitantes ven las fuentes de bordado del programa y de sus paquetes de
 fuentes. **Fuentes**, en los ajustes, elige otras, también fuentes que usted
 creó. Si un texto tiene más letras que el límite, o que las de un monograma, el
-quiosco muestra qué letras no se bordan.
+quiosco muestra qué letras no se bordan. **Guardar el diseño** espera hasta que
+todas las letras se bordan y el diseño cabe en el bastidor.
 
 Con una contraseña, el quiosco se abre bloqueado. Un visitante puede hacer un
 nombre y hacer clic en **Guardar el diseño**: el proyecto y el archivo de

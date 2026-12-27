@@ -251,7 +251,9 @@ fn letter_objects(o: &DesignObject) -> Option<Vec<(emb_model::ThreadId, ObjectKi
         // Too large to sew.
         parts = l.parts().map(|p| (o.thread, p.clone())).collect();
     }
-    (parts.len() > 1).then_some(parts)
+    // The fabric of all letters is one object: it can break apart again.
+    let fabric = matches!(parts[..], [(_, ObjectKind::Applique { .. })]);
+    (parts.len() > 1 || fabric).then_some(parts)
 }
 
 fn segments_cross(p: Point, q: Point, a: Point, b: Point) -> bool {
@@ -1521,6 +1523,49 @@ mod tests {
         h.st.selection.set(b);
         h.st.apply_groups_and_locks();
         assert_eq!(h.st.selection.ids(), &[b]);
+    }
+
+    /// The letters of an appliqué font become one appliqué, and then its
+    /// letters (the review of P32).
+    #[test]
+    fn letters_of_fabric_break_apart() {
+        let mut f = emb_letter::bundled::embroidery("Block Sans").unwrap();
+        f.family = "Fabric".into();
+        let square = |x: f64| Path::rect(emb_geom::BBox::new(p(x, -20.0), p(x + 15.0, 0.0)));
+        for c in ['A', 'B'] {
+            let l = f.letters.get_mut(&c).unwrap();
+            l.parts = vec![ObjectKind::Applique {
+                pieces: vec![emb_model::AppliquePiece::new(square(0.0), Vec::new())],
+                params: Default::default(),
+            }];
+            (l.fixed, l.tuning) = (false, Vec::new());
+        }
+        let mut h = Harness::empty();
+        for text in ["A", "AB"] {
+            let mut l = emb_model::Lettering::new(text, emb_letter::LetterSource::font_ref(&f), 25.0, p(0.0, 0.0));
+            emb_letter::relayout(&mut l, &f);
+            let id = add(&mut h, ObjectKind::Lettering(Box::new(l)));
+            h.st.selection.set(id);
+            h.st.break_apart();
+            let d = h.st.doc.design();
+            assert_eq!(d.objects().len(), 1);
+            let ObjectKind::Applique { pieces, .. } = &d.objects()[0].kind else {
+                panic!("{:?}", d.objects()[0].kind)
+            };
+            assert_eq!(pieces.len(), text.len());
+            h.st.select_all();
+            h.st.break_apart();
+            assert_eq!(h.st.doc.design().objects().len(), text.len());
+            h.st.select_all();
+            h.st.doc.edit("clear", |d| {
+                d.objects()
+                    .iter()
+                    .map(|o| o.id)
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .for_each(|id| drop(d.remove_object(id)))
+            });
+        }
     }
 
     #[test]

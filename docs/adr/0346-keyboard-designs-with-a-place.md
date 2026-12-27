@@ -15,3 +15,5 @@ Date: 2026-12-27 · Status: Accepted (P32 Milestone 6).
   Block Sans, so there is no new file and no license.
 - A key of a file with numbers or objects out of the range is left out, and a
   collection with a wrong height does not open.
+- **Damaged keys.** The program leaves out a key that it cannot read. The next
+  save writes the file without it, and names the key.

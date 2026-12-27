@@ -254,13 +254,12 @@ pub fn put_files(made: Made, claim: &Claim) -> Result<Vec<PathBuf>, NotPut> {
         clear(&new);
         return Err(e);
     }
-    for (p, bytes) in &made {
-        if let Some(b) = bytes
-            && let Err(e) = emb_geom::file::write(p, b)
-        {
-            clear(&new);
-            return Err(NotPut::Error(format!("{}: {e}", p.display())));
-        }
+    let files: Vec<(&Path, &[u8])> = (made.iter())
+        .filter_map(|(p, b)| Some((p.as_path(), b.as_deref()?)))
+        .collect();
+    if let Err((p, e)) = emb_geom::file::write_all(&files) {
+        clear(&new);
+        return Err(NotPut::Error(format!("{}: {e}", p.display())));
     }
     let written = made.iter().filter(|(_, b)| b.is_some()).map(|(p, _)| p.as_path());
     claim.ledger.record(written, &claim.owner);
@@ -449,6 +448,33 @@ mod tests {
     fn run(st: &mut AppState) -> JobState {
         st.wait_jobs();
         st.jobs.jobs.last().unwrap().state.clone()
+    }
+
+    /// A write that fails in the middle leaves the files as they were (the
+    /// review of P32).
+    #[test]
+    fn all_files_or_none_also_when_a_write_fails() {
+        let dir = dir("all-or-none");
+        let ledger = Ledger::default();
+        let path = |i: usize| dir.join(format!("{i}.dst"));
+        for i in 0..3 {
+            std::fs::write(path(i), format!("old {i}")).unwrap();
+        }
+        // The last file has the name of a folder.
+        std::fs::create_dir(path(3)).unwrap();
+        std::fs::write(path(3).join("x"), "x").unwrap();
+        let made: Made = (0..4).map(|i| (path(i), Some(b"new".to_vec()))).collect();
+        let claim = Claim {
+            replace: (0..4).map(path).collect(),
+            ledger,
+            ..Default::default()
+        };
+        assert!(put_files(made, &claim).is_err());
+        for i in 0..3 {
+            assert_eq!(std::fs::read(path(i)).unwrap(), format!("old {i}").as_bytes());
+        }
+        assert_eq!(names(&dir), ["0.dst", "1.dst", "2.dst", "3.dst"], "no other file stays");
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// Finding 5: Output Now needs no window after a new start.

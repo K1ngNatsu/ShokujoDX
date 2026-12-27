@@ -118,7 +118,8 @@ fn copy_lettering(st: &mut AppState, before: &ObjectKind, lead: ObjectId, others
     st.doc.amend(|d| {
         for (id, mut n, moved, fonts) in new {
             if let Some((Some(new), old)) = &fonts {
-                emb_letter::special::set_up(d, &mut n, new.source(), old.as_ref().map(|f| f.source()));
+                let own = d.object(id).and_then(|o| d.thread(o.thread)).map(|t| t.color);
+                emb_letter::special::set_up(d, &mut n, own, new.source(), old.as_ref().map(|f| f.source()));
             }
             if let Some(o) = d.object_mut(id) {
                 o.kind = ObjectKind::Lettering(Box::new(n));

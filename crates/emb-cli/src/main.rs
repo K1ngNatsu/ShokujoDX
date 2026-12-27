@@ -1290,7 +1290,16 @@ fn run(args: &[String]) -> Result<(), String> {
             } else {
                 sheet_sizes
             };
-            let chars = emb_letter::sheet::characters(&sheet_chars);
+            // Those of a converted font (the audit says which are not there),
+            // and the other ones of this font.
+            let mut known = emb_letter::embfont::default_chars();
+            known.extend(
+                emb_letter::LetterSource::characters(&f)
+                    .into_iter()
+                    .filter(|c| !known.contains(c))
+                    .collect::<Vec<_>>(),
+            );
+            let chars = emb_letter::sheet::characters_of(&sheet_chars, &known);
             let rows = emb_cli::fontaudit::audit(&f, source.as_ref(), &chars, &sizes);
             print!("{}", emb_cli::fontaudit::table(&f, &rows, &sizes));
             if let Some(source) = &source {

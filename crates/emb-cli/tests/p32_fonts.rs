@@ -92,7 +92,7 @@ fn design(f: &EmbFont, text: &str, height: f64) -> (Design, ObjectId) {
     let t = d.add_thread("Navy", Rgb(20, 30, 90));
     let mut l = Lettering::new(text, f.font_ref(), height, Point::ZERO);
     relayout(&mut l, f);
-    set_up(&mut d, &mut l, f, None);
+    set_up(&mut d, &mut l, None, f, None);
     let id = d.add_object(t, ObjectKind::Lettering(Box::new(l)));
     (d, id)
 }
@@ -153,7 +153,7 @@ fn the_letters_of_an_applique_font_are_one_applique() {
     let mut n = l.clone();
     n.font = block.font_ref();
     relayout(&mut n, &block);
-    set_up(&mut d, &mut n, &block, Some(&f));
+    set_up(&mut d, &mut n, None, &block, Some(&f));
     assert!(n.applique.is_none() && n.part_threads.is_empty() && !n.has_applique());
 }
 
@@ -337,11 +337,11 @@ fn a_foam_font_sews_over_foam_and_gives_it_back() {
     let (mut d, id) = design(&foam, "HI", 40.0);
     assert!(lettering(&mut d, id).satin.puff);
     let mut l = lettering(&mut d, id).clone();
-    set_up(&mut d, &mut l, &block, Some(&foam));
+    set_up(&mut d, &mut l, None, &block, Some(&foam));
     assert!(!l.satin.puff);
     // Foam that the user chose stays with another usual font.
     l.satin.puff = true;
-    set_up(&mut d, &mut l, &block, Some(&block));
+    set_up(&mut d, &mut l, None, &block, Some(&block));
     assert!(l.satin.puff);
     assert_eq!(d.threads.len(), 1, "no threads for a font with no colors");
 }
@@ -417,6 +417,7 @@ fn wrong_numbers_in_the_files_do_no_harm() {
     }];
     let mut own = Ornament::new(OrnamentShape::Star, OrnamentSpot::Top, gold);
     own.design = vec![emb_model::OrnamentPart {
+        loose: None,
         kind: fill(rect(0.0, 0.0, 5.0, 5.0)),
         color: gold,
     }];
@@ -489,4 +490,95 @@ fn wrong_numbers_in_the_files_do_no_harm() {
             }
         }
     }
+}
+
+/// Knockout cuts the fabric of appliqué letters, and an outline keeps all its
+/// stitches outside the cut (the review of P32).
+#[test]
+fn knockout_cuts_fabric_and_outlines() {
+    use emb_model::{CutArea, Knockout};
+    let points = |d: &Design| -> Vec<Point> {
+        let plan = emb_stitch::build_plan(d, &emb_stitch::PlanOptions::default(), &mut Default::default());
+        (plan.stitches.records.iter())
+            .filter(|r| r.kind == StitchKind::Stitch)
+            .map(|r| r.pos)
+            .collect()
+    };
+    // A piece of fabric with an edge of satin, and a satin outline.
+    let block = bundled::embroidery("Block Sans").unwrap();
+    let outline = emb_letter::special::make(&block, emb_letter::special::Look::SatinOutline, "Outline").unwrap();
+    for (f, height) in [(applique_font(), 60.0), (outline, 40.0)] {
+        let (mut d, id) = design(&f, "AB", height);
+        let whole = points(&d);
+        let b = d.object(id).unwrap().control_bbox().unwrap();
+        // A band over the middle of the letters.
+        let band = emb_geom::BBox::from_center_size(b.center(), b.width() + 20.0, 0.25 * b.height());
+        lettering(&mut d, id).knockout = Some(Knockout {
+            overlap_mm: 0.0,
+            area: vec![CutArea::from_region(&emb_geom::region::Region::new(
+                vec![
+                    band.min,
+                    Point::new(band.max.x, band.min.y),
+                    band.max,
+                    Point::new(band.min.x, band.max.y),
+                ],
+                Vec::new(),
+            ))],
+        });
+        let cut = points(&d);
+        // Needle points on the edge, pull compensation and locks.
+        let inside = |p: &&Point| band.expand(-1.0).contains(**p);
+        let outside = |p: &&Point| !band.expand(3.0).contains(**p);
+        let (before, after) = (whole.iter().filter(inside).count(), cut.iter().filter(inside).count());
+        assert!(before > 50 && after * 50 < before, "{}: {before} and {after}", f.family);
+        let (before, after) = (whole.iter().filter(outside).count(), cut.iter().filter(outside).count());
+        assert!(after * 10 > before * 8, "{}: {before} and {after}", f.family);
+    }
+}
+
+/// The program that sews a design refuses a file of a later version, and says
+/// so (the review of P32).
+#[test]
+fn a_file_of_a_later_version_does_not_sew() {
+    let dir = std::env::temp_dir().join(format!("emb-later-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (d, _) = design(&applique_font(), "AB", 25.0);
+    let text = project::to_string(&d);
+    let now = format!("\"version\": {}", project::version_of(&d));
+    assert!(text.contains(&now), "{}", &text[..200]);
+    let path = dir.join("later.embproj");
+    std::fs::write(&path, text.replacen(&now, "\"version\": 99", 1)).unwrap();
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_emb-cli"))
+        .arg("stitch")
+        .arg(&path)
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert!(
+        !out.status.success() && said.contains("newer than this program"),
+        "{said}"
+    );
+    std::fs::remove_dir_all(dir).ok();
+}
+
+/// A lettering in a key from a file names threads of another design: it
+/// types with no thread that is not there (the review of P32).
+#[test]
+fn a_key_with_a_lettering_has_no_thread_of_another_design() {
+    let (mut d, id) = design(&applique_font(), "A", 25.0);
+    let gold = d.threads[1].id;
+    let l = lettering(&mut d, id);
+    l.edit_mut(0).thread = Some(gold);
+    let objects = [(Rgb(1, 2, 3), d.object(id).unwrap().kind.clone())];
+    let mut keys = emb_model::KeyboardCollection::new("k", 20.0);
+    let key = emb_letter::keyboard::key_from_objects(&objects, 20.0).unwrap();
+    keys.keys.insert("A".into(), key);
+    let keys = emb_model::KeyboardCollection::from_json(&keys.to_json()).unwrap();
+    let mut new = Design::new("new");
+    for (c, o) in emb_letter::keyboard::type_text(&keys, "AA", 25.0, 1.0, Point::ZERO).0 {
+        let t = new.thread_for_color(c);
+        new.add_object(t, o);
+    }
+    assert_eq!(new.objects().len(), 2);
+    project::checked_string(&new).expect("it can be saved");
 }

@@ -28,6 +28,10 @@ const TRIES: u32 = 5;
 const WAIT: Duration = Duration::from_secs(30);
 /// The most letters that the limit of the kiosk can be.
 pub const MAX_LETTERS: u32 = 200;
+/// The longest banner.
+pub const MAX_BANNER: usize = 80;
+/// The largest file of the settings.
+const MAX_FILE_BYTES: u64 = 1_000_000;
 
 /// A password as the file keeps it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -138,12 +142,36 @@ impl KioskConfig {
     /// The settings in `path`. No file, or a file that is not right: a kiosk
     /// with no password.
     pub fn load(path: &Path) -> KioskConfig {
-        let mut c: KioskConfig = std::fs::read_to_string(path)
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default();
+        KioskConfig::read(path).unwrap_or_default()
+    }
+
+    /// The settings in `path`, if they are right.
+    fn read(path: &Path) -> Option<KioskConfig> {
+        if std::fs::metadata(path).ok()?.len() > MAX_FILE_BYTES {
+            return None;
+        }
+        let mut c: KioskConfig = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
         c.max_letters = c.max_letters.min(MAX_LETTERS);
-        c
+        c.banner = c.banner.chars().take(MAX_BANNER).collect();
+        Some(c)
+    }
+
+    /// Takes each setting of `disk` that is the same here as in `old`: the
+    /// user did not change it here.
+    fn take_unchanged(&mut self, old: &KioskConfig, disk: KioskConfig) {
+        fn take<T: PartialEq>(now: &mut T, old: &T, disk: T) {
+            if now == old {
+                *now = disk;
+            }
+        }
+        take(&mut self.password, &old.password, disk.password);
+        take(&mut self.locked, &old.locked, disk.locked);
+        take(&mut self.max_letters, &old.max_letters, disk.max_letters);
+        take(&mut self.banner, &old.banner, disk.banner);
+        take(&mut self.two_lines, &old.two_lines, disk.two_lines);
+        take(&mut self.monograms, &old.monograms, disk.monograms);
+        take(&mut self.fonts, &old.fonts, disk.fonts);
+        take(&mut self.folder, &old.folder, disk.folder);
     }
 
     /// The program must start in the locked kiosk.
@@ -180,7 +208,12 @@ impl AppState {
         if self.kiosk_config == c {
             return;
         }
-        self.kiosk_config = c;
+        // A second program can have changed other settings since.
+        let disk = (self.kiosk_file.as_ref().filter(|p| p.exists())).and_then(|p| KioskConfig::read(p));
+        let old = std::mem::replace(&mut self.kiosk_config, c);
+        if let Some(disk) = disk {
+            self.kiosk_config.take_unchanged(&old, disk);
+        }
         if let Some(p) = &self.kiosk_file {
             if let Some(dir) = p.parent() {
                 std::fs::create_dir_all(dir).ok();
@@ -322,6 +355,51 @@ mod tests {
         assert!(!KioskConfig::load(&file).holds());
         std::fs::remove_file(&file).unwrap();
         assert_eq!(KioskConfig::load(&file), KioskConfig::default());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// A second program changed the file: a change here keeps its settings.
+    /// And a file with any content does no harm (the review of P32).
+    #[test]
+    fn a_second_program_and_a_strange_file() {
+        let dir = std::env::temp_dir().join(format!("emb-kiosk-two-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("kiosk.json");
+        let mut h = Harness::empty();
+        h.st.kiosk_file = Some(file.clone());
+        let set = |st: &mut AppState, change: &dyn Fn(&mut KioskConfig)| {
+            let mut c = st.kiosk_config.clone();
+            change(&mut c);
+            st.set_kiosk_config(c);
+        };
+        set(&mut h.st, &|c| c.max_letters = 12);
+        // The second program.
+        let mut other = KioskConfig::load(&file);
+        other.banner = "Rose".into();
+        other.password = Some(Password::new("1234"));
+        emb_geom::file::write(&file, serde_json::to_string(&other).unwrap()).unwrap();
+        set(&mut h.st, &|c| c.max_letters = 14);
+        let now = KioskConfig::load(&file);
+        assert_eq!((now.max_letters, now.banner.as_str()), (14, "Rose"));
+        assert!(now.password.is_some());
+        assert_eq!(h.st.kiosk_config, now);
+        let nested = format!("{{\"fonts\":{}{}}}", "[".repeat(200_000), "]".repeat(200_000));
+        for text in [
+            nested,
+            format!("{{\"other\":{}1{}}}", "{\"a\":".repeat(100_000), "}".repeat(100_000)),
+            " ".repeat(2_000_000),
+        ] {
+            std::fs::write(&file, text).unwrap();
+            assert_eq!(KioskConfig::load(&file), KioskConfig::default());
+        }
+        std::fs::write(
+            &file,
+            format!("{{\"max_letters\":4000000,\"banner\":\"{}\"}}", "é".repeat(5000)),
+        )
+        .unwrap();
+        let c = KioskConfig::load(&file);
+        assert_eq!((c.max_letters, c.banner.chars().count()), (MAX_LETTERS, MAX_BANNER));
         std::fs::remove_dir_all(dir).ok();
     }
 }

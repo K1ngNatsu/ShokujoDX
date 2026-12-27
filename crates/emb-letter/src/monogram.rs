@@ -11,7 +11,7 @@ use emb_geom::{BBox, Path, Point, Transform, math};
 use emb_model::{
     Border, BorderShape, BorderStitch, ColumnPattern, Design, Envelope, EnvelopeShape, FillParams, FillPattern,
     Justify, Lettering, LineBorder, MonogramRecord, MonogramSpec, MonogramStyle, ObjectId, ObjectKind, Ornament,
-    OrnamentPlace, OrnamentShape, OrnamentStitch, Rgb, RunningParams, SatinGeometry, SatinParams,
+    OrnamentPart, OrnamentPlace, OrnamentShape, OrnamentStitch, Rgb, RunningParams, SatinGeometry, SatinParams,
 };
 
 use crate::layout::relayout;
@@ -28,19 +28,24 @@ pub struct MonogramObjects {
     pub borders: Vec<ObjectKind>,
     /// The other ornaments and the other borders with their colors (P32, ADR
     /// 0344).
-    pub more_ornaments: Vec<(Rgb, ObjectKind)>,
+    pub more_ornaments: Vec<OrnamentPart>,
     pub more_borders: Vec<(Rgb, ObjectKind)>,
 }
 
 impl MonogramObjects {
     /// The objects with their colors in sew order: the initials, the
     /// ornaments, the borders from the inner to the outer one.
-    pub fn in_order(self, spec: &MonogramSpec) -> Vec<(Rgb, ObjectKind)> {
+    pub fn in_order(self, spec: &MonogramSpec) -> Vec<OrnamentPart> {
+        let made = |(color, kind)| OrnamentPart::new(color, kind);
         std::iter::once((spec.letter_color, ObjectKind::Lettering(Box::new(self.letters))))
             .chain(self.ornaments.into_iter().map(|k| (spec.ornament_color, k)))
+            .map(made)
             .chain(self.more_ornaments)
-            .chain(self.borders.into_iter().map(|k| (spec.border_color, k)))
-            .chain(self.more_borders)
+            .chain(
+                (self.borders.into_iter().map(|k| (spec.border_color, k)))
+                    .chain(self.more_borders)
+                    .map(made),
+            )
             .collect()
     }
 
@@ -48,7 +53,7 @@ impl MonogramObjects {
     pub fn shapes_mut(&mut self) -> impl Iterator<Item = &mut ObjectKind> {
         (self.ornaments.iter_mut())
             .chain(self.borders.iter_mut())
-            .chain(self.more_ornaments.iter_mut().map(|(_, k)| k))
+            .chain(self.more_ornaments.iter_mut().map(|p| &mut p.kind))
             .chain(self.more_borders.iter_mut().map(|(_, k)| k))
     }
 }
@@ -194,11 +199,11 @@ pub fn build(
 
     let ornaments = ornaments(spec, &letters_box);
     let room = emb_model::monogram::MAX_ORNAMENTS.saturating_sub(ornaments.len());
-    let more_ornaments: Vec<(Rgb, ObjectKind)> = (spec.more_ornaments.iter().take(room))
+    let more_ornaments: Vec<OrnamentPart> = (spec.more_ornaments.iter().take(room))
         .flat_map(|o| more_ornament(o, spec, &letters_box))
         .collect();
     let content = (ornaments.iter())
-        .chain(more_ornaments.iter().map(|(_, k)| k))
+        .chain(more_ornaments.iter().map(|p| &p.kind))
         .filter_map(|k| k.control_bbox())
         .fold(letters_box, BBox::union);
     let mut borders = borders(spec, &content);
@@ -256,16 +261,20 @@ pub fn add_to_design(
     let kinds = m.in_order(spec);
     let count = kinds.len();
     let mut ids = Vec::with_capacity(count);
-    for (k, (color, kind)) in kinds.into_iter().enumerate() {
+    for (k, OrnamentPart { color, kind, loose }) in kinds.into_iter().enumerate() {
         // Each object but the last trims: a travel stitch between them
         // (an ornament and the border, two rings) would show.
         let trim = k + 1 < count;
         let t = d.thread_for_color(color);
         let id = d.insert_object(at, t, kind);
         at += 1;
+        // An object of the user keeps its functions.
+        if let Some(l) = &loose {
+            l.put(d, id);
+        }
         if let Some(o) = d.object_mut(id) {
             o.group = Some(group);
-            if trim {
+            if trim && loose.is_none() {
                 o.functions.trim = emb_model::TrimMode::Always;
             }
         }
@@ -364,7 +373,7 @@ fn ornaments(spec: &MonogramSpec, b: &BBox) -> Vec<ObjectKind> {
 
 /// The objects of one ornament of its own place, size and color (P32, ADR
 /// 0344), beside the box `b` of the initials.
-fn more_ornament(o: &Ornament, spec: &MonogramSpec, b: &BBox) -> Vec<(Rgb, ObjectKind)> {
+fn more_ornament(o: &Ornament, spec: &MonogramSpec, b: &BBox) -> Vec<OrnamentPart> {
     let s = o.size_mm.max(1.0);
     let gap = 0.12 * spec.height_mm + 0.5;
     let (dx, dy) = o.spot.direction();
@@ -372,8 +381,8 @@ fn more_ornament(o: &Ornament, spec: &MonogramSpec, b: &BBox) -> Vec<(Rgb, Objec
     // An ornament at the left points to the left.
     let mirror = dx < 0.0;
     if !o.design.is_empty() {
-        let mut parts: Vec<(Rgb, ObjectKind)> = o.design.iter().map(|p| (p.color, p.kind.clone())).collect();
-        let Some(own) = parts.iter().filter_map(|(_, k)| k.control_bbox()).reduce(BBox::union) else {
+        let mut parts = o.design.clone();
+        let Some(own) = parts.iter().filter_map(|p| p.kind.control_bbox()).reduce(BBox::union) else {
             return Vec::new();
         };
         let size = own.width().max(own.height());
@@ -389,8 +398,14 @@ fn more_ornament(o: &Ornament, spec: &MonogramSpec, b: &BBox) -> Vec<(Rgb, Objec
         let to = Transform::translate(-own.center().x, -own.center().y)
             .then(Transform::scale(f, f))
             .then(Transform::translate(at.x, at.y));
-        for (_, k) in &mut parts {
-            k.transform(&to);
+        for p in &mut parts {
+            p.transform(&to);
+        }
+        // The way to the next ornament would show.
+        if let Some(l) = parts.last_mut().and_then(|p| p.loose.as_mut())
+            && l.functions.trim == emb_model::TrimMode::Auto
+        {
+            l.functions.trim = emb_model::TrimMode::Always;
         }
         return parts;
     }
@@ -415,7 +430,7 @@ fn more_ornament(o: &Ornament, spec: &MonogramSpec, b: &BBox) -> Vec<(Rgb, Objec
         }
         _ => {}
     }
-    vec![(o.color, k)]
+    vec![OrnamentPart::new(o.color, k)]
 }
 
 /// The line of an ornament of the size `size_mm`: a satin column or a triple
@@ -558,7 +573,7 @@ fn borders(spec: &MonogramSpec, b: &BBox) -> Vec<ObjectKind> {
 
 #[cfg(test)]
 mod tests {
-    use emb_model::{FontRef, MoreBorder, OrnamentPart, OrnamentSpot, Ornaments};
+    use emb_model::{FontRef, MoreBorder, OrnamentSpot, Ornaments};
 
     use super::*;
     use crate::bundled;
@@ -732,6 +747,7 @@ mod tests {
                         // A design of the user: two parts with their colors.
                         o.design = [(0.0, 90), (30.0, 91)]
                             .map(|(x, c)| OrnamentPart {
+                                loose: None,
                                 color: Rgb(c, c, c),
                                 kind: ObjectKind::Fill {
                                     outer: Path::rect(BBox::new(Point::new(x, 0.0), Point::new(x + 20.0, 10.0))),
@@ -747,12 +763,12 @@ mod tests {
             let m = build("ABC", &s, &f, Point::ZERO).unwrap();
             assert_eq!(m.more_ornaments.len(), 9, "the design has two parts");
             let letters = parts_box(m.letters.parts()).unwrap();
-            let design = m.more_ornaments[7].1.control_bbox().unwrap();
-            let design = design.union(m.more_ornaments[8].1.control_bbox().unwrap());
+            let design = m.more_ornaments[7].kind.control_bbox().unwrap();
+            let design = design.union(m.more_ornaments[8].kind.control_bbox().unwrap());
             assert!((design.width() - 11.0).abs() < 1e-6, "{design:?}");
             let boxes: Vec<BBox> = m.more_ornaments[..7]
                 .iter()
-                .map(|(_, k)| k.control_bbox().unwrap())
+                .map(|p| p.kind.control_bbox().unwrap())
                 .chain([design])
                 .collect();
             let apart =

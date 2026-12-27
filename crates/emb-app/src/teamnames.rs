@@ -38,10 +38,14 @@ pub struct TeamNamesWindow {
 
 /// The most characters of one part of a file name.
 const MAX_PART: usize = 60;
+/// And in bytes: many systems count them, and a name with a prefix, an order
+/// and a number has at most 255.
+const MAX_PART_BYTES: usize = 120;
 /// Names that Windows keeps for devices.
-const RESERVED: [&str; 24] = [
+const RESERVED: [&str; 30] = [
     "con", "prn", "aux", "nul", "conin$", "conout$", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
-    "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+    "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9", "com¹", "com²", "com³", "lpt¹",
+    "lpt²", "lpt³",
 ];
 
 /// A file name part from a name: no characters that file systems refuse, no
@@ -58,7 +62,12 @@ pub(crate) fn file_part(s: &str) -> String {
         })
         .collect();
     let ends = |t: &str| t.trim_matches(|c: char| c == '.' || c.is_whitespace()).to_string();
-    let t = ends(&ends(&t).chars().take(MAX_PART).collect::<String>());
+    let mut bytes = 0;
+    let short = |c: &char| {
+        bytes += c.len_utf8();
+        bytes <= MAX_PART_BYTES
+    };
+    let t = ends(&ends(&t).chars().take(MAX_PART).take_while(short).collect::<String>());
     let device = t.split('.').next().unwrap_or("").trim().to_lowercase();
     if t.is_empty() {
         "name".into()
@@ -825,6 +834,11 @@ mod tests {
         }
         assert_eq!(file_part("..."), "name");
         assert_eq!(file_part(&"ä".repeat(300)).chars().count(), 60);
+        // Some systems count bytes, and Windows keeps "COM¹" too.
+        assert_eq!(file_part(&"山".repeat(300)).len(), 120);
+        for n in ["COM¹", "com²", "LPT³.x"] {
+            assert_eq!(file_part(n), format!("_{n}"));
+        }
         assert_eq!(file_part("Ann O'Neil"), "Ann O_Neil");
         let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
         team(&mut st);
@@ -880,6 +894,41 @@ mod tests {
             assert!(names.iter().all(|x| *x > 0));
             assert!(outs.iter().all(|o| o.warnings.is_empty()), "{:?}", outs[0].warnings);
             assert!(st.message.contains(&n.to_string()), "{}", st.message);
+            // Output, a batch, a USB stick and an email have a file for each
+            // hooping (the review of P32).
+            let dir = std::env::temp_dir().join(format!("emb-team-out-{}-{turned}", std::process::id()));
+            std::fs::remove_dir_all(&dir).ok();
+            let machine = |names: Vec<String>| {
+                let ends = |f: &String| f.ends_with(".vp3") && (1..=n).any(|k| f.ends_with(&format!("_{k}.vp3")));
+                names.iter().filter(|f| ends(f)).count()
+            };
+            let in_dir = |d: &Path| {
+                (std::fs::read_dir(d).unwrap().flatten())
+                    .map(|f| f.file_name().to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+            };
+            let mut s = st.settings.clone();
+            s.output.worksheet = true;
+            st.settings = s;
+            let sent = st.design_send_files().unwrap();
+            assert_eq!(sent.len(), n);
+            assert_eq!(machine(st.email_files().unwrap().into_iter().map(|f| f.0).collect()), n);
+            let project = dir.join("in/names.embproj");
+            std::fs::create_dir_all(dir.join("in")).unwrap();
+            assert!(st.save_to(&project));
+            let (lines, _) = crate::output::batch_files(
+                &[project],
+                &dir.join("batch"),
+                &st.settings.output,
+                st.catalogs(),
+                None,
+                &Default::default(),
+            );
+            assert!(lines[0].is_ok(), "{lines:?}");
+            let files = in_dir(&dir.join("batch"));
+            assert_eq!(machine(files.clone()), n, "{files:?}");
+            assert!(files.iter().any(|f| f.ends_with("worksheet.pdf")), "{files:?}");
+            std::fs::remove_dir_all(dir).ok();
         }
     }
 

@@ -124,6 +124,8 @@ This file has the notes of one area of the project. Embroidery fonts: the conver
 - Measure of a script: `emb-cli letter-faults --sets greek|cyrillic|hebrew [--source <font.ttf>]`. `python tools/make-embroidery-fonts.py hebrew <google-fonts-folder>` makes the Hebrew package.
 - A new font of a package goes in `emb_letter::bundled::PACKAGED` too (the kiosk shows these fonts to visitors; a test compares the list).
 - A merged font has no quality score.
+- Travel in a second color goes only under satin (`special::join_under`): it shows between the rows of a fill. After a change of `special.rs`, make the packages again (`special`) and look at the tile of all letters at the smallest height.
+- An object that goes from one design to another goes through `emb_model::Loose` (threads by color, start, end, functions), or loses its thread numbers with `Lettering::forget_threads`.
 - The settings of the converter are `stroke::Finder` (ADR 0341). `Finder::default()` gives each letter to the bit.
 
 ## Trials

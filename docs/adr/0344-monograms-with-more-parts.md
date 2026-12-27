@@ -16,6 +16,15 @@ A monogram had one border, one kind of ornament and satin letters.
   stitch and space. It can be a design of the user: from the selected objects
   or from a file, up to 400 objects. The objects are in the spec, so the
   monogram needs no other file.
+- **An object outside a design** (`emb_model::Loose`): a part of an ornament
+  keeps the color of each thread that its letters name, its start and end, its
+  machine functions and its functions at stitches. In a new design each thread
+  number becomes a thread of that design. Before, a lettering with a second
+  color kept the numbers of its own design, and the new design could not be
+  saved. A key of a keyboard collection has only shapes and colors: a lettering
+  in it loses the threads of its letters.
+- A change of a monogram keeps the threads that the user gave to the colors of
+  the font.
 - `project::out_of_range` checks the numbers and the objects of the spec.
 - The file version stays 1. An older program sews the same objects. It only
   loses the added settings, and then makes the monogram again without them.

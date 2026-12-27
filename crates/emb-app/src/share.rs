@@ -144,6 +144,9 @@ pub fn zip(files: &[(String, Vec<u8>)]) -> Vec<u8> {
 /// The largest file in a zip file that the program reads (a damaged or a
 /// wrong zip file can say that a file has 4 GB).
 const MAX_UNZIPPED: usize = 256 << 20;
+/// And the most of all its files together: each file can name the same packed
+/// bytes.
+const MAX_UNZIPPED_ALL: usize = 4 * MAX_UNZIPPED;
 
 /// The files of a zip file (stored or deflated entries; folders are left out).
 pub fn unzip(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
@@ -163,6 +166,7 @@ pub fn unzip(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
     let count = u16_at(end + 10).ok_or_else(bad)?;
     let mut p = u32_at(end + 16).ok_or_else(bad)?;
     let mut out = Vec::new();
+    let mut all = 0;
     for _ in 0..count {
         if u32_at(p) != Some(0x0201_4b50) {
             return Err(bad());
@@ -209,6 +213,10 @@ pub fn unzip(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
         };
         if crc32fast::hash(&data) != crc {
             return Err(crate::i18n::fill("{}: the data is damaged", &[&name]));
+        }
+        all += data.len();
+        if all > MAX_UNZIPPED_ALL {
+            return Err(crate::i18n::fill("{}: the file is too large", &[&name]));
         }
         out.push((name, data));
     }

@@ -206,10 +206,19 @@ impl AppState {
         if chosen.is_empty() { of(&|_, ours| ours) } else { chosen }
     }
 
+    /// The fonts for a name: a monogram font is not one.
+    fn kiosk_fonts_for(&self, monogram: bool) -> Vec<String> {
+        let mut fonts = self.kiosk_fonts();
+        if !monogram {
+            fonts.retain(|f| !self.fonts.is_monogram(&FontRef::embroidery(f, "")));
+        }
+        fonts
+    }
+
     /// The font `now`, or the first font that visitors see if they do not see
     /// `now`.
-    fn kiosk_font(&self, now: FontRef) -> FontRef {
-        let fonts = self.kiosk_fonts();
+    fn kiosk_font(&self, now: FontRef, monogram: bool) -> FontRef {
+        let fonts = self.kiosk_fonts_for(monogram);
         let seen =
             |f: &FontRef| f.kind == FontKind::Embroidery && fonts.iter().any(|n| n.eq_ignore_ascii_case(&f.family));
         let standard = FontRef::embroidery(emb_letter::bundled::DEFAULT_EMBROIDERY, "");
@@ -226,7 +235,7 @@ impl AppState {
     /// Opens the kiosk with a new design.
     pub fn open_kiosk(&mut self) {
         self.new_builtin_design();
-        let font = self.kiosk_font(self.letter_font.clone());
+        let font = self.kiosk_font(self.letter_font.clone(), false);
         let templates = crate::styles::templates_dir()
             .map(|d| crate::styles::list_templates(&d))
             .unwrap_or_default();
@@ -263,8 +272,25 @@ impl AppState {
 
     /// Starts the kiosk design from a template.
     fn kiosk_template(&mut self, path: &std::path::Path) {
-        self.new_from_template(Some(path));
+        let t = match emb_model::template::load(path) {
+            Ok(t) => t,
+            Err(e) => {
+                // The kiosk shows no other window: it says so itself.
+                if let Some(k) = &mut self.kiosk {
+                    k.said = crate::i18n::fill("The template cannot be opened: {}", &[&e]);
+                }
+                return;
+            }
+        };
+        // The design of the kiosk makes room for the new one, or each choice
+        // gives one more tab. A design with a file stays.
+        if self.kiosk.as_ref().is_some_and(|k| k.doc_id == self.doc_id) && self.file_path.is_none() {
+            self.close_tab();
+        }
+        // The parameters of a template have their own values here.
+        self.start_design(emb_model::template::new_design(&t));
         if let Some(k) = &mut self.kiosk {
+            k.said.clear();
             k.applied = None;
             k.doc_id = self.doc_id;
             // The text of the template (not lettering from shapes, ADR 0182).
@@ -383,7 +409,7 @@ impl AppState {
                 _ => None,
             });
             if let (Some((id, mut l)), Some(font)) = (text, &font) {
-                emb_letter::special::set_up(d, &mut l, font.source(), None);
+                emb_letter::special::set_up(d, &mut l, Some(look.color), font.source(), None);
                 if let Some(o) = d.object_mut(id) {
                     o.kind = ObjectKind::Lettering(l);
                 }
@@ -454,13 +480,66 @@ impl AppState {
         true
     }
 
+    /// Why the design of the kiosk is no order, as a text for the visitor.
+    /// `None`: it is right, or there is no text yet.
+    fn kiosk_problem(&mut self) -> Option<String> {
+        let c = self.kiosk.as_ref()?.choice.clone();
+        let config = self.kiosk_config.clone();
+        if let Some(note) = c.left_out(&config) {
+            return Some(note);
+        }
+        let monogram = c.monogram.is_some() && config.monograms;
+        let typed = if monogram {
+            c.initials.clone()
+        } else if config.two_lines {
+            format!("{}{}", c.text, c.second)
+        } else {
+            c.text.clone()
+        };
+        let text = self.doc.design().objects().iter().find_map(|o| match &o.kind {
+            ObjectKind::Lettering(l) if !l.from_shapes() => Some(l),
+            _ => None,
+        });
+        let missing: String = match text {
+            Some(l) => l.missing_characters().into_iter().collect(),
+            None => typed.trim().to_string(),
+        };
+        if !missing.is_empty() {
+            return Some(crate::i18n::fill(
+                "This font has no letters for: {}. Choose another font or another text.",
+                &[&missing],
+            ));
+        }
+        if self.doc.design().objects().is_empty() {
+            return None;
+        }
+        let info = self.design_info();
+        // A design that is much too large has no stitches at all.
+        let d = self.doc.design();
+        let hoop = match &d.hoop.selection {
+            emb_model::HoopSelection::Preset { id } => self.hoops.get(id),
+            emb_model::HoopSelection::OpenField => None,
+        };
+        let long = hoop.map_or(1000.0, |h| h.width_mm.hypot(h.height_mm));
+        let wide = |b: emb_geom::BBox| b.width().max(b.height()) > long;
+        if info.errors() > 0 || d.extents().is_some_and(wide) {
+            return Some(tr("The design is larger than the hoop. Make it smaller or use fewer letters.").into());
+        }
+        (info.stitches == 0).then(|| tr("Nothing sews. Choose another font or another text.").into())
+    }
+
     /// Writes the design of a visitor in the folder of the orders: the project
     /// and the machine file, with a name that is free (ADR 0347).
     pub fn kiosk_order(&mut self, folder: &std::path::Path) -> Result<std::path::PathBuf, String> {
         self.apply_kiosk();
         let d = self.doc.design().clone();
         if d.objects().is_empty() {
-            return Err(tr("Type a name to start.").into());
+            return Err(self
+                .kiosk_problem()
+                .unwrap_or_else(|| tr("Type a name to start.").into()));
+        }
+        if let Some(why) = self.kiosk_problem() {
+            return Err(why);
         }
         std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
         let monograms = self.kiosk_config.monograms;
@@ -540,7 +619,7 @@ fn settings_ui(ui: &mut egui::Ui, st: &mut AppState, k: &mut Kiosk) {
         egui::Grid::new("kiosk_settings").num_columns(2).show(ui, |ui| {
             ui.label(tr("Banner"))
                 .on_hover_text(tr("A text over the screen, for example the name of the shop."));
-            ui.add(egui::TextEdit::singleline(&mut c.banner).char_limit(80).desired_width(320.0));
+            ui.add(egui::TextEdit::singleline(&mut c.banner).char_limit(crate::kiosk_lock::MAX_BANNER).desired_width(320.0));
             ui.end_row();
             ui.label(tr("Most letters"))
                 .on_hover_text(tr("The most letters of a text. 0: no limit."));
@@ -611,7 +690,7 @@ fn settings_ui(ui: &mut egui::Ui, st: &mut AppState, k: &mut Kiosk) {
         }
     }
     st.set_kiosk_config(c);
-    k.choice.font = st.kiosk_font(k.choice.font.clone());
+    k.choice.font = st.kiosk_font(k.choice.font.clone(), k.choice.monogram.is_some());
     if lock {
         st.lock_kiosk();
         k.locked = st.kiosk_locked();
@@ -853,6 +932,9 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
         settings_ui(ui, st, &mut k);
     }
     let config = st.kiosk_config.clone();
+    // What was wrong with the design at the last look.
+    let problem = st.kiosk_problem();
+    let before = k.choice.clone();
     ui.separator();
     let left_w = 460.0f32.min(ui.available_width() * 0.45);
     ui.horizontal_top(|ui| {
@@ -954,15 +1036,8 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
                     }
                 }
                 // No letter goes away with no word.
-                let missing = (st.doc.design().objects().iter()).find_map(|o| match &o.kind {
-                    ObjectKind::Lettering(l) if !l.from_shapes() => Some(l.missing_warning()),
-                    _ => None,
-                });
-                let typed = if monogram { &c.initials } else { &c.text };
-                let none = (missing.is_none() && !typed.trim().is_empty() && k.applied.as_ref() == Some(&*c))
-                    .then(|| tr("This font has none of these letters.").to_string());
-                for note in [c.left_out(&config), missing.flatten(), none].into_iter().flatten() {
-                    ui.colored_label(ui.visuals().warn_fg_color, big(&note, 16.0));
+                if let Some(note) = &problem {
+                    ui.colored_label(ui.visuals().warn_fg_color, big(note, 16.0));
                 }
                 ui.horizontal(|ui| {
                     ui.label(big(tr("Size"), 17.0));
@@ -988,7 +1063,7 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
                 step(ui, 3, tr("Font"));
                 let kind = &FontKind::Embroidery;
                 ui.horizontal_wrapped(|ui| {
-                    for family in &st.kiosk_fonts() {
+                    for family in &st.kiosk_fonts_for(monogram) {
                         let on = c.font.kind == *kind && c.font.family.eq_ignore_ascii_case(family);
                         if ui.selectable_label(on, big(family, 17.0)).clicked() {
                             let styles = st.fonts.styles(family, *kind);
@@ -1046,10 +1121,14 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
             ui.horizontal_wrapped(|ui| {
                 if k.locked {
                     // A visitor gets no window of the system with files.
-                    order = ui.button(big(tr("Save the Design"), 18.0)).clicked();
+                    order = ui
+                        .add_enabled(problem.is_none(), egui::Button::new(big(tr("Save the Design"), 18.0)))
+                        .on_disabled_hover_text(problem.as_deref().unwrap_or_default())
+                        .clicked();
                     if ui.button(big(tr("New name"), 18.0)).clicked() {
                         k.choice.text.clear();
                         k.choice.second.clear();
+                        k.choice.initials.clear();
                         k.said.clear();
                     }
                     ui.label(big(&k.said, 16.0));
@@ -1068,10 +1147,20 @@ pub fn screen(ui: &mut egui::Ui, st: &mut AppState) {
                 if ui.button(big(tr("New name"), 18.0)).clicked() {
                     k.choice.text.clear();
                     k.choice.second.clear();
+                    k.choice.initials.clear();
                 }
+                ui.label(big(&k.said, 16.0));
             });
         });
     });
+    // "Saved as Anna" is not true of another name.
+    if k.choice != before {
+        k.said.clear();
+        // A name in the letters of a monogram font cannot be read.
+        if k.choice.monogram.is_none() && st.fonts.is_monogram(&k.choice.font) {
+            k.choice.font = st.kiosk_font(k.choice.font.clone(), false);
+        }
+    }
     if let Some(kk) = &mut st.kiosk {
         kk.choice = k.choice;
         kk.ask = k.ask;
@@ -1266,6 +1355,12 @@ mod tests {
         (c.text, c.second) = ("Anna".into(), "Lee Miller".into());
         h.st.apply_kiosk();
         assert_eq!(text(&h.st), "Anna\nLe");
+        // What does not sew is said, and is no order.
+        let left = |st: &AppState| st.kiosk.as_ref().unwrap().choice.left_out(&st.kiosk_config);
+        assert!(left(&h.st).unwrap().ends_with("e Miller"), "{:?}", left(&h.st));
+        assert_eq!(h.st.kiosk_order(&dir).unwrap_err(), left(&h.st).unwrap());
+        assert!(!dir.exists());
+        h.st.kiosk.as_mut().unwrap().choice.second = "Le".into();
         let a = h.st.kiosk_order(&dir).unwrap();
         let b = h.st.kiosk_order(&dir).unwrap();
         assert!(a.ends_with("Anna.embproj") && b.ends_with("Anna (2).embproj"));
@@ -1275,9 +1370,6 @@ mod tests {
             "a project and a machine file each"
         );
         assert_eq!(emb_model::project::load(&a).unwrap().objects().len(), 1);
-        // What does not sew is said.
-        let left = |st: &AppState| st.kiosk.as_ref().unwrap().choice.left_out(&st.kiosk_config);
-        assert!(left(&h.st).unwrap().ends_with("e Miller"), "{:?}", left(&h.st));
         // A monogram and back: no object stays. Its letters are its own.
         h.st.kiosk.as_mut().unwrap().choice.monogram = Some(0);
         h.st.apply_kiosk();
@@ -1349,6 +1441,150 @@ mod tests {
         // A file with no choice has the standard fonts.
         let old: crate::kiosk_lock::KioskConfig = serde_json::from_str("{\"banner\":\"Rose\"}").unwrap();
         assert_eq!(old.fonts, None);
+    }
+
+    /// An order that cannot sew is refused with a text for the visitor, which
+    /// shows before the save too (the review of P32).
+    #[test]
+    fn an_order_that_cannot_sew_is_refused() {
+        let dir = std::env::temp_dir().join(format!("emb-kiosk-refuse-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let mut h = Harness::empty();
+        h.st.open_kiosk();
+        for (text, height, why) in [
+            ("😀", 20.0, "😀"),
+            ("山田", 20.0, "山"),
+            ("Мария", 20.0, "М"),
+            ("Annaя", 20.0, "я"),
+            (&"W".repeat(60), 80.0, "larger than the hoop"),
+        ] {
+            let c = &mut h.st.kiosk.as_mut().unwrap().choice;
+            (c.text, c.height_mm) = (text.into(), height);
+            let e = h.st.kiosk_order(&dir).unwrap_err();
+            assert!(e.contains(why), "{text}: {e}");
+            assert_eq!(h.st.kiosk_problem(), Some(e), "it shows before the save");
+            assert!(!dir.exists(), "{text}");
+        }
+        let c = &mut h.st.kiosk.as_mut().unwrap().choice;
+        (c.text, c.height_mm) = ("Anna".into(), 20.0);
+        h.st.kiosk_order(&dir).unwrap();
+        assert_eq!(h.st.kiosk_problem(), None);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// "Saved as Anna" goes away with the first change (the review of P32).
+    #[test]
+    fn the_message_of_an_order_goes_with_a_change() {
+        let mut h = Harness::empty();
+        h.st.open_kiosk();
+        h.st.kiosk.as_mut().unwrap().choice.text = "Anna".into();
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let frame = |st: &mut AppState, events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400.0, 1000.0))),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| screen(ui, st));
+            });
+            out.textures_delta.clear();
+            crate::test_util::reader_nodes(&out)
+        };
+        frame(&mut h.st, vec![]);
+        h.st.kiosk.as_mut().unwrap().said = "Saved as Anna".into();
+        let nodes = frame(&mut h.st, vec![]);
+        assert_eq!(h.st.kiosk.as_ref().unwrap().said, "Saved as Anna");
+        // Another product: a change.
+        let at = |t: &str| {
+            nodes
+                .iter()
+                .find(|(n, _)| n == t)
+                .unwrap_or_else(|| panic!("{nodes:?}"))
+                .1
+                .center()
+        };
+        let pos = at(tr(ProductKind::Tote.name()));
+        let click = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        frame(&mut h.st, vec![egui::Event::PointerMoved(pos), click(true)]);
+        frame(&mut h.st, vec![click(false)]);
+        let k = h.st.kiosk.as_ref().unwrap();
+        assert_eq!((k.choice.product, k.said.as_str()), (ProductKind::Tote, ""));
+    }
+
+    /// A template that does not open is said; one with parameters opens with
+    /// no window; and more choices make no more tabs (the review of P32).
+    #[test]
+    fn the_templates_of_the_kiosk() {
+        let dir = std::env::temp_dir().join(format!("emb-kiosk-template-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        let bad = dir.join("bad.embproj");
+        std::fs::write(&bad, "{").unwrap();
+        let mut d = Design::new("Name tag");
+        let t = d.add_thread("Red", Rgb(200, 0, 0));
+        let f = emb_letter::bundled::embroidery("Block Sans").unwrap();
+        let mut l = emb_model::Lettering::new(
+            "NAME",
+            emb_letter::LetterSource::font_ref(&f),
+            15.0,
+            emb_geom::Point::ZERO,
+        );
+        emb_letter::relayout(&mut l, &f);
+        d.add_object(t, ObjectKind::Lettering(Box::new(l)));
+        let good = dir.join("good.embproj");
+        emb_model::template::save(&emb_model::template::from_design(&d, "Name tag", true), &good).unwrap();
+        let mut h = Harness::empty();
+        h.st.open_kiosk();
+        h.st.kiosk_template(&bad);
+        let k = h.st.kiosk.as_ref().unwrap();
+        assert!(k.said.starts_with("The template cannot be opened"), "{}", k.said);
+        let tabs = h.st.tab_count();
+        for _ in 0..4 {
+            h.st.kiosk_template(&good);
+            let k = h.st.kiosk.as_ref().unwrap();
+            assert!(k.said.is_empty() && k.doc_id == h.st.doc_id);
+            assert_eq!(h.st.tab_count(), tabs, "no more tabs");
+        }
+        assert_eq!(h.st.doc.design().objects().len(), 1);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// A monogram font is for a monogram only: a name in it cannot be read
+    /// (the review of P32).
+    #[test]
+    fn a_monogram_font_is_not_for_a_name() {
+        let mut f = emb_letter::bundled::embroidery("Block Sans").unwrap();
+        f.family = "Round".into();
+        f.special = Some(emb_letter::special::Special::Monogram);
+        let dir = std::env::temp_dir().join(format!("emb-kiosk-mono-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("round.embfont");
+        std::fs::write(&path, f.to_json()).unwrap();
+        let mut h = Harness::empty();
+        let font = FontRef::embroidery("Round", "");
+        h.st.fonts.entries.push(crate::lettering::FontEntry {
+            font: font.clone(),
+            source: crate::lettering::FontSource::EmbFile(path),
+            tuned: false,
+            fill: false,
+            score: None,
+        });
+        h.st.set_kiosk_config(crate::kiosk_lock::KioskConfig {
+            fonts: Some(vec!["Round".into(), "Block Sans".into()]),
+            ..Default::default()
+        });
+        assert!(h.st.fonts.get(&font).is_some());
+        assert_eq!(h.st.kiosk_fonts_for(true).len(), 2);
+        assert_eq!(h.st.kiosk_fonts_for(false), ["Block Sans"]);
+        assert_eq!(h.st.kiosk_font(font, false).family, "Block Sans");
+        std::fs::remove_dir_all(dir).ok();
     }
 
     /// The places of a product are in the language of the program.
