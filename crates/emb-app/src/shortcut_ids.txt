@@ -197,12 +197,14 @@ RepeatLast
 RepeatsWindow
 ReportSettings
 ResetPanels
+ResetRulerZero
 Reverse
 RippleGuide
 Rotate180
 RotateCcw
 RotateCw
 RotateDesign
+RulerZeroAtSelection
 SameSize(false, true)
 SameSize(true, false)
 SameSize(true, true)
@@ -263,10 +265,12 @@ ToVector
 Toggle(AppliqueFabric)
 Toggle(Artwork)
 Toggle(BeforeAfter)
+Toggle(Crosshair)
 Toggle(DarkMode)
 Toggle(Density)
 Toggle(DimVectors)
 Toggle(DrawVectors)
+Toggle(EdgeScroll)
 Toggle(Functions)
 Toggle(Grid)
 Toggle(HighThread)
@@ -287,6 +291,8 @@ Toggle(SimpleMode)
 Toggle(SnapGrid)
 Toggle(SnapGuides)
 Toggle(SnapObjects)
+Toggle(SnapX)
+Toggle(SnapY)
 Toggle(SplitView)
 Toggle(StitchCursor)
 Toggle(Stitches)

@@ -2,6 +2,7 @@
 //! and does: `AppState::can`, `is_on` and `run`.
 
 use super::*;
+use crate::canvas_options::SnapAxes;
 
 /// What the selection holds. It sets which commands are available.
 pub struct SelInfo {
@@ -158,6 +159,8 @@ impl AppState {
             Cmd::UnlockAll => d.objects().iter().any(|o| o.locked),
             Cmd::ShowAll => self.view_filter.is_active(),
             Cmd::RemoveGuides => !d.guides.is_empty() || !d.marks.is_empty(),
+            Cmd::RulerZeroAtSelection => s.n > 0,
+            Cmd::ResetRulerZero => d.ruler_zero.is_some(),
             Cmd::Cut
             | Cmd::Copy
             | Cmd::Duplicate
@@ -317,6 +320,7 @@ impl AppState {
             Cmd::UnlockAll => tr("No object is locked."),
             Cmd::ShowAll => tr("All objects show now."),
             Cmd::RemoveGuides => tr("There are no guides."),
+            Cmd::ResetRulerZero => tr("The rulers count from the hoop center."),
             Cmd::DeleteColorway => tr("Add a second colorway first."),
             Cmd::CycleColors => tr("The design needs two or more colors."),
             Cmd::CornerRadius | Cmd::HoleFromOutline => tr("Select one fill first."),
@@ -379,6 +383,10 @@ impl AppState {
             Flag::SnapGrid => s.snap_grid,
             Flag::SnapGuides => s.snap_guides,
             Flag::SnapObjects => s.snap_objects,
+            Flag::SnapX => s.canvas.snap_axes == SnapAxes::X,
+            Flag::SnapY => s.canvas.snap_axes == SnapAxes::Y,
+            Flag::Crosshair => s.canvas.crosshair,
+            Flag::EdgeScroll => s.canvas.edge_scroll,
             Flag::ThreadLook => self.show_thread_look,
             Flag::Player => self.player.shown,
             Flag::Overview => self.show_overview,
@@ -422,6 +430,13 @@ impl AppState {
             Flag::SnapGrid => s.snap_grid = !s.snap_grid,
             Flag::SnapGuides => s.snap_guides = !s.snap_guides,
             Flag::SnapObjects => s.snap_objects = !s.snap_objects,
+            Flag::SnapX | Flag::SnapY => {
+                let to = if f == Flag::SnapX { SnapAxes::X } else { SnapAxes::Y };
+                let axes = &mut s.canvas.snap_axes;
+                *axes = if *axes == to { SnapAxes::Both } else { to };
+            }
+            Flag::Crosshair => s.canvas.crosshair = !s.canvas.crosshair,
+            Flag::EdgeScroll => s.canvas.edge_scroll = !s.canvas.edge_scroll,
             Flag::ThreadLook => {
                 self.show_thread_look = !self.show_thread_look;
                 self.show_plan |= self.show_thread_look;
@@ -702,6 +717,8 @@ impl AppState {
             }
             Cmd::HideSelected => self.hide_selection(),
             Cmd::ShowAll => self.view_filter = ViewFilter::default(),
+            Cmd::RulerZeroAtSelection => self.ruler_zero_at_selection(),
+            Cmd::ResetRulerZero => self.set_ruler_zero(None),
             Cmd::RemoveGuides => {
                 self.doc.edit(tr("Remove Guides"), |d| {
                     d.guides.clear();

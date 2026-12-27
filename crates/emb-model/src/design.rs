@@ -43,6 +43,10 @@ pub struct Design {
     /// Guide lines for snapping, in view coordinates (after the design rotation).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guides: Vec<Guide>,
+    /// The zero of the rulers that the user set, in view coordinates
+    /// (ADR 0311). `None`: the hoop center.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ruler_zero: Option<Point>,
     /// Construction lines and points (ADR 0089), in view coordinates. They
     /// do not sew.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -407,6 +411,7 @@ impl Design {
             backdrop_at: 0,
             fabric_pictures: Vec::new(),
             guides: Vec::new(),
+            ruler_zero: None,
             marks: Vec::new(),
             background: None,
             background_picture: None,
@@ -722,6 +727,11 @@ impl Design {
         blocks
     }
 
+    /// The zero of the rulers in view coordinates (ADR 0311).
+    pub fn ruler_origin(&self) -> Point {
+        self.ruler_zero.unwrap_or(self.hoop.center)
+    }
+
     /// Compares all saved fields. Revisions are not compared.
     pub fn same_content(&self, o: &Design) -> bool {
         self.name == o.name
@@ -733,6 +743,7 @@ impl Design {
             && self.current_backdrop() == o.current_backdrop()
             && self.fabric_pictures == o.fabric_pictures
             && self.guides == o.guides
+            && self.ruler_zero == o.ruler_zero
             && self.marks == o.marks
             && self.background == o.background
             && self.background_picture == o.background_picture

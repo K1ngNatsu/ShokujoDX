@@ -118,6 +118,15 @@ Arbeitsfläche ist die Rückseite der Maschine.
   Touchscreen: halten Sie es gedrückt) für sein Menü: **Hilfslinie bei …
   hinzufügen** an dieser Stelle, **Konstruktionslinie**,
   **Konstruktionspunkt** und **Hilfslinien entfernen**.
+- Die Lineale, das Raster und die Felder X und Y zählen von der
+  Rahmenmitte. **Ansicht > Nullpunkt zur Auswahl** verschiebt diesen Nullpunkt
+  zu den gewählten Objekten, oder ziehen Sie aus der Ecke, in der sich die
+  Lineale treffen, zu einer Stelle auf der Arbeitsfläche. Ein Doppelklick
+  auf die Ecke setzt den Nullpunkt zurück. Das Design behält seinen
+  Nullpunkt.
+- **Ansicht > Fadenkreuz** zeigt zwei Linien durch den Zeiger. Daneben
+  sind **Nur in X einrasten**, **Nur in Y einrasten** und
+  **Am Rand scrollen**.
 - Doppelklicken Sie eine Marke (oder mit dem Auswahlwerkzeug eine
   Hilfslinie), um die Stelle der Hilfslinie von der Rahmenmitte aus
   einzugeben.

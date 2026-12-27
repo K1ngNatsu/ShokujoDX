@@ -238,9 +238,10 @@ pub fn other_design(ui: &mut egui::Ui, st: &mut AppState) {
             }
         }
         if let Some(pos) = response.hover_pos() {
-            let scroll = ui.input(|i| i.smooth_scroll_delta.y);
-            if scroll != 0.0 {
-                o.view.zoom_at(rect, pos, (f64::from(scroll) * 0.0015).exp());
+            let (factor, scroll) = st.wheel_input(ui);
+            o.view.pan_by(scroll);
+            if factor != 1.0 {
+                o.view.zoom_at(rect, pos, factor);
             }
         }
         if response.dragged() {

@@ -324,6 +324,11 @@ pub enum Flag {
     SnapGrid,
     SnapGuides,
     SnapObjects,
+    /// Snap across only, or up and down only (P30 Milestone 2).
+    SnapX,
+    SnapY,
+    Crosshair,
+    EdgeScroll,
     ThreadLook,
     Player,
     Overview,
@@ -541,6 +546,10 @@ pub enum Cmd {
     HideSelected,
     ShowAll,
     RemoveGuides,
+    /// The zero of the rulers at the selection, or at the hoop center
+    /// (P30 Milestone 2).
+    RulerZeroAtSelection,
+    ResetRulerZero,
     Options,
     /// Puts the dock back to its default and opens the closed panels.
     ResetPanels,
@@ -832,6 +841,28 @@ impl Cmd {
                     tr(
                         "Points snap to the nodes, midpoints, centers and edges of other objects, and line up with the points that you placed.",
                     ),
+                ),
+                Flag::SnapX => (
+                    g(ph::ARROWS_HORIZONTAL),
+                    tr("Snap in X Only"),
+                    tr("Points snap across only: their height stays where the pointer is. Again: both directions."),
+                ),
+                Flag::SnapY => (
+                    g(ph::ARROWS_VERTICAL),
+                    tr("Snap in Y Only"),
+                    tr(
+                        "Points snap up and down only: their place across stays where the pointer is. Again: both directions.",
+                    ),
+                ),
+                Flag::Crosshair => (
+                    g(ph::GPS_FIX),
+                    tr("Crosshair"),
+                    tr("Two lines through the pointer across the canvas, to line up points."),
+                ),
+                Flag::EdgeScroll => (
+                    g(ph::ARROWS_OUT_CARDINAL),
+                    tr("Scroll at Edge"),
+                    tr("While you draw or drag, the canvas moves when the pointer is at its edge."),
                 ),
                 Flag::ThreadLook => (
                     g(ph::SPIRAL),
@@ -1822,6 +1853,18 @@ impl Cmd {
                 ),
             ),
             Cmd::ShowAll => (g(ph::EYE), tr("Show All"), tr("Show all objects and colors again.")),
+            Cmd::RulerZeroAtSelection => (
+                g(ph::MAP_PIN_SIMPLE),
+                tr("Ruler Zero at Selection"),
+                tr("The rulers, the grid and the X and Y fields count from the center of the selected objects."),
+            ),
+            Cmd::ResetRulerZero => (
+                g(ph::ARROW_COUNTER_CLOCKWISE),
+                tr("Ruler Zero at Hoop Center"),
+                tr(
+                    "The rulers count from the hoop center again. A double-click on the corner of the rulers does it too.",
+                ),
+            ),
             Cmd::RemoveGuides => (
                 g(ph::ERASER),
                 tr("Remove Guides"),

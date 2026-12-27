@@ -1082,7 +1082,7 @@ pub fn box_fields(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId], bar: b
     let Some(b) = design.bbox_of(ids) else { return };
     let rot = design.rotation_transform();
     let inv = rot.inverse().unwrap_or(Transform::IDENTITY);
-    let hoop_c = design.hoop.center;
+    let hoop_c = design.ruler_origin();
     let quarter = matches!(
         design.rotation,
         emb_model::Rotation::Deg90 | emb_model::Rotation::Deg270

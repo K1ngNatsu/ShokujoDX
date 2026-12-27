@@ -746,6 +746,17 @@ pub(super) const VIEW: &[Panel] = &[
             Small(&[t(Tool::ConstructionLine), t(Tool::ConstructionPoint)]),
             Small(&[f(Flag::SnapGrid), f(Flag::SnapGuides), f(Flag::SnapObjects)]),
             Custom(
+                pointer_column,
+                &[
+                    f(Flag::Crosshair),
+                    f(Flag::SnapX),
+                    f(Flag::SnapY),
+                    f(Flag::EdgeScroll),
+                    Cmd::RulerZeroAtSelection,
+                    Cmd::ResetRulerZero,
+                ],
+            ),
+            Custom(
                 workspace_more,
                 &[Cmd::RemoveGuides, f(Flag::DarkMode), Cmd::ResetPanels],
             ),

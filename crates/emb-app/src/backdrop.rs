@@ -500,7 +500,7 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
             if r.inner.drag_stopped() || r.inner.lost_focus() {
                 st.doc.end_merge();
             }
-            let c = b.center() - st.doc.design().hoop.center;
+            let c = b.center() - st.ruler_origin();
             let (mut x, mut y) = (c.x, c.y);
             let r = ui.horizontal(|ui| {
                 ui.label(tr("Center X"));
@@ -510,7 +510,7 @@ pub fn panel(ui: &mut egui::Ui, st: &mut AppState) {
                 a | b
             });
             if r.inner.changed() {
-                let hc = st.doc.design().hoop.center;
+                let hc = st.ruler_origin();
                 st.edit_backdrop("Move backdrop", Some("center"), |b| b.set_center(hc + Point::new(x, y)));
             }
             if r.inner.drag_stopped() || r.inner.lost_focus() {

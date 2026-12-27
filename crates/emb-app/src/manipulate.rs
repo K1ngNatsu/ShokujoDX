@@ -155,6 +155,11 @@ pub enum DragOp {
         key: MergeKey,
         marker: bool,
     },
+    /// Moves the zero of the rulers from their corner to a place (view
+    /// coordinates).
+    RulerZero {
+        at: Option<Point>,
+    },
     /// Reshape tool: moves one end of a satin stitch angle line (rung).
     ReshapeRung {
         id: ObjectId,
@@ -487,6 +492,7 @@ pub fn update_drag(st: &mut AppState, map: &ViewMap, pos: Pos2, mods: Modifiers)
         | DragOp::ReshapeRung { .. }
         | DragOp::Letter { .. }
         | DragOp::Baseline { .. }
+        | DragOp::RulerZero { .. }
         | DragOp::Guide { .. } => {}
         DragOp::Backdrop {
             picture,
@@ -522,7 +528,7 @@ impl DragOp {
             | DragOp::ReshapeMarker { key, .. }
             | DragOp::Letter { key, .. }
             | DragOp::Baseline { key, .. } => Some(key),
-            DragOp::Marquee { .. } | DragOp::ReshapeBox { .. } => None,
+            DragOp::Marquee { .. } | DragOp::ReshapeBox { .. } | DragOp::RulerZero { .. } => None,
         }
     }
 }
@@ -554,6 +560,7 @@ pub fn end_drag(st: &mut AppState, map: &ViewMap) {
         | DragOp::Letter { .. }
         | DragOp::Baseline { .. }
         | DragOp::Guide { .. } => st.doc.end_merge(),
+        DragOp::RulerZero { .. } => {}
         DragOp::ReshapeBox { .. } => {}
         DragOp::Marquee {
             start,

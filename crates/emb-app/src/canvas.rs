@@ -254,14 +254,14 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     }
 
     if let Some(pos) = response.hover_pos() {
-        let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
         // A pinch on a touch screen zooms above (the pinch of a touchpad
         // comes here).
-        let pinch = if multi.is_some() { 1.0 } else { pinch };
-        let mut factor = f64::from(pinch);
-        if scroll != 0.0 {
-            factor *= (f64::from(scroll) * 0.0015).exp();
-        }
+        let (factor, scroll) = if multi.is_some() {
+            (1.0, Vec2::ZERO)
+        } else {
+            st.wheel_input(ui)
+        };
+        st.view.pan_by(scroll);
         if factor != 1.0 {
             st.view.zoom_at(rect, pos, factor);
         }
@@ -314,6 +314,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         }
     }
 
+    st.scroll_at_edge(ui, &response);
     let map = ViewMap::new(rect, st.view, st.doc.design());
     // A clipart item dropped from the Clipart tab goes where it is dropped.
     if let Some(drag) = response.dnd_release_payload::<crate::clipart::ClipartDrag>()
@@ -602,6 +603,8 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     crate::guides::draw(&painter, rect, st);
     crate::workspace::draw_rulers(&painter, rect, st, visuals.dark_mode);
     crate::guides::draw_ruler_markers(&painter, rect, st);
+    crate::canvas_options::draw_zero_drag(&painter, rect, st);
+    crate::canvas_options::draw_crosshair(&painter, rect, &map, st, response.hover_pos());
     // The magnifier and the light by hand (ADR 0129), over all.
     if let Some(pos) = response.hover_pos() {
         crate::viewer::draw_magnifier(&painter, ui.ctx(), rect, pos, st);

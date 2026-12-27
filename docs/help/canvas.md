@@ -103,6 +103,12 @@ back of the machine.
   it on a ruler to delete it. Right-click a ruler (on a touch screen,
   push and hold it) for its menu: **Add Guide at** that place,
   **Construction Line**, **Construction Point** and **Remove Guides**.
+- The rulers, the grid and the X and Y fields count from the hoop center.
+  **View > Ruler Zero at Selection** moves this zero to the selected objects, or drag
+  from the corner where the rulers meet to a place on the canvas. A
+  double-click on the corner puts the zero back. The design keeps its zero.
+- **View > Crosshair** shows two lines through the pointer. **Snap in
+  X Only**, **Snap in Y Only** and **Scroll at Edge** are beside it.
 - Double-click a marker (or a guide line with the Select tool) to type the
   place of the guide, from the hoop center.
 - Right-click a marker (or a guide line or a construction mark with the

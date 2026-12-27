@@ -4,6 +4,12 @@
 # language. Use lower case.
 
 [en]
+"Toggle(Crosshair)" = "cross lines cursor pointer align"
+"Toggle(SnapX)" = "horizontal snap one direction magnet"
+"Toggle(SnapY)" = "vertical snap one direction magnet"
+"Toggle(EdgeScroll)" = "auto pan autoscroll border"
+"RulerZeroAtSelection" = "origin zero point datum move"
+"ResetRulerZero" = "origin zero point reset"
 "ChangeShortcuts" = "keyboard keys hotkey hotkeys key binding customize"
 "ToCenterLine" = "middle spine satin to run single line"
 "Branching" = "branch join no trims columns fills"
@@ -152,6 +158,12 @@
 "HelpContents" = "manual guide how to"
 
 [de]
+"Toggle(Crosshair)" = "kreuz linien zeiger cursor ausrichten"
+"Toggle(SnapX)" = "waagerecht fangen richtung"
+"Toggle(SnapY)" = "senkrecht fangen richtung"
+"Toggle(EdgeScroll)" = "automatisch verschieben rand"
+"RulerZeroAtSelection" = "ursprung nullpunkt verschieben"
+"ResetRulerZero" = "ursprung nullpunkt zurücksetzen"
 "ChangeShortcuts" = "tastatur tasten tastenkürzel tastenkombination belegung"
 "ToCenterLine" = "mitte satin zu steppstich"
 "Branching" = "verzweigen ohne schnitt säulen füllungen"
@@ -205,6 +217,12 @@
 "MyMachines" = "stickmaschine hinzufügen"
 
 [es]
+"Toggle(Crosshair)" = "cruz líneas cursor puntero alinear"
+"Toggle(SnapX)" = "horizontal imán dirección"
+"Toggle(SnapY)" = "vertical imán dirección"
+"Toggle(EdgeScroll)" = "desplazamiento automático borde"
+"RulerZeroAtSelection" = "origen cero mover"
+"ResetRulerZero" = "origen cero restablecer"
 "ChangeShortcuts" = "teclado teclas atajos combinación"
 "ToCenterLine" = "centro satén a línea"
 "Branching" = "ramificar sin cortes columnas rellenos"
@@ -258,6 +276,12 @@
 "MyMachines" = "bordadora añadir"
 
 [ja]
+"Toggle(Crosshair)" = "十字 カーソル そろえる"
+"Toggle(SnapX)" = "水平 横 吸着"
+"Toggle(SnapY)" = "垂直 縦 吸着"
+"Toggle(EdgeScroll)" = "自動スクロール 端"
+"RulerZeroAtSelection" = "原点 基準点 移動"
+"ResetRulerZero" = "原点 基準点 リセット"
 "ChangeShortcuts" = "キーボード キー ショートカット 割り当て"
 "ToCenterLine" = "中央 サテン ランニング"
 "Branching" = "枝分かれ 糸切りなし"

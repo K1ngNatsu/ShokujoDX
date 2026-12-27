@@ -989,7 +989,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         .show(ctx, |ui| {
             ui.set_width(520.0_f32.min(ctx.content_rect().width() - 40.0));
             ui.horizontal_wrapped(|ui| {
-                ui.label(tr("Set"));
+                ui.label(tr("Key set"));
                 let sets = &st.settings.shortcuts.sets;
                 let now = if draft.is_empty() {
                     tr("Standard keys").to_string()

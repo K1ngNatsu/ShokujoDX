@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::AppState;
 use crate::canvas::CanvasView;
+use crate::canvas_options::SnapAxes;
 use crate::dock::FitScreen;
 use crate::draw::Tool;
 use crate::i18n::tr;
@@ -873,6 +874,12 @@ pub struct Settings {
     /// (`sketch::keys::KEYED`). `None`: the defaults (ADR 0232).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sketch_keys: Option<std::collections::BTreeMap<String, String>>,
+    /// The snap, the grid, the pointer and the wheel of the canvas (ADR 0311).
+    #[serde(skip_serializing_if = "crate::canvas_options::CanvasOptions::is_standard")]
+    pub canvas: crate::canvas_options::CanvasOptions,
+    /// The checks whose warnings are switched off (ADR 0312).
+    #[serde(skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub quiet_checks: std::collections::BTreeSet<crate::canvas_options::Check>,
     /// The keys that the user gave to the commands (ADR 0310).
     #[serde(skip_serializing_if = "crate::shortcuts::ShortcutSettings::is_standard")]
     pub shortcuts: crate::shortcuts::ShortcutSettings,
@@ -959,6 +966,8 @@ impl Default for Settings {
             lessons: Default::default(),
             lesson_states: Default::default(),
             sketch_keys: None,
+            canvas: Default::default(),
+            quiet_checks: Default::default(),
             shortcuts: Default::default(),
         }
     }
@@ -1375,6 +1384,28 @@ impl AppState {
                 align: [None; 2],
             };
         }
+        let hit = self.snap_both(map, p, drawn);
+        // The snap in one direction (ADR 0311): the other place is the one
+        // of the pointer, so the point is not on the part it was near.
+        let axes = self.settings.canvas.snap_axes;
+        if axes == SnapAxes::Both || hit.at == p {
+            return hit;
+        }
+        let rot = self.doc.design().rotation_transform();
+        let (raw, v) = (rot.apply(p), rot.apply(hit.at));
+        let (v, align) = match axes {
+            SnapAxes::X => (Point::new(v.x, raw.y), [None, hit.align[1]]),
+            _ => (Point::new(raw.x, v.y), [hit.align[0], None]),
+        };
+        SnapHit {
+            at: rot.inverse().map_or(p, |i| i.apply(v)),
+            kind: None,
+            align,
+        }
+    }
+
+    /// The snap in both directions (see [`AppState::snap_hit`]).
+    fn snap_both(&self, map: &ViewMap, p: Point, drawn: &[Point]) -> SnapHit {
         let s = &self.settings;
         let d = self.doc.design();
         let tol = f64::from(s.snap_px) / map.view.scale();
@@ -1408,10 +1439,8 @@ impl AppState {
             };
         }
         let mut v = raw;
-        if s.snap_grid && s.grid_mm > 0.0 {
-            let c = d.hoop.center;
-            let g = s.grid_mm;
-            v = Point::new(c.x + ((v.x - c.x) / g).round() * g, c.y + ((v.y - c.y) / g).round() * g);
+        if s.snap_grid {
+            v = self.on_grid(v);
         }
         if s.snap_guides {
             for g in &d.guides {
@@ -1421,7 +1450,7 @@ impl AppState {
                     v.y = g.pos;
                 }
             }
-            if let Some(q) = crate::guides::snap_line(d, raw, tol) {
+            if let Some(q) = crate::guides::snap_line(d, raw, tol, s.canvas.snap_axes) {
                 v = q;
             }
         }
@@ -1477,6 +1506,7 @@ impl AppState {
             crate::canvas::set_calibration(s.screen_calibration);
             if s.sew_times != self.settings.sew_times
                 || s.density_limit != self.settings.density_limit
+                || s.quiet_checks != self.settings.quiet_checks
                 || s.thread_prices != self.settings.thread_prices
                 || s.bobbin_shares != self.settings.bobbin_shares
                 || s.needles != self.settings.needles
@@ -1520,7 +1550,8 @@ fn ruler_step(units: Units, scale: f64, min_px: f64) -> f64 {
     1000.0
 }
 
-/// Draws the rulers along the top and left edges. Labels are measured from the hoop center.
+/// Draws the rulers along the top and left edges. Labels are measured from the zero of
+/// the rulers.
 pub fn draw_rulers(painter: &egui::Painter, rect: Rect, st: &AppState, dark: bool) {
     if !st.settings.show_rulers {
         return;
@@ -1537,7 +1568,7 @@ pub fn draw_rulers(painter: &egui::Painter, rect: Rect, st: &AppState, dark: boo
     let left = Rect::from_min_max(rect.min, Pos2::new(rect.min.x + RULER, rect.max.y));
     painter.rect_filled(top, 0.0, bg);
     painter.rect_filled(left, 0.0, bg);
-    let origin = st.doc.design().hoop.center;
+    let origin = st.ruler_origin();
     let step = ruler_step(units, scale, 60.0);
     let minor = step / 5.0;
     let font = FontId::monospace(9.0);
@@ -1609,25 +1640,34 @@ fn label(u: f64) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
-/// Draws the grid with the spacing from the settings, relative to the hoop center.
+/// Draws the grid with the spacing from the settings, from the zero of the
+/// rulers.
 pub fn draw_grid(painter: &egui::Painter, rect: Rect, st: &AppState, dark: bool) {
     let s = &st.settings;
-    if !s.show_grid || s.grid_mm <= 0.0 {
+    if !s.show_grid {
         return;
     }
     let view = st.view;
     let scale = view.scale();
     let major_every = s.grid_major.max(1);
     // Too dense to see: show only the major lines, or nothing.
-    let (step, every) = if s.grid_mm * scale >= 6.0 {
-        (s.grid_mm, major_every)
-    } else if s.grid_mm * f64::from(major_every) * scale >= 6.0 {
-        (s.grid_mm * f64::from(major_every), 1)
-    } else {
+    let lines = |mm: f64| {
+        if mm <= 0.0 {
+            None
+        } else if mm * scale >= 6.0 {
+            Some((mm, major_every))
+        } else if mm * f64::from(major_every) * scale >= 6.0 {
+            Some((mm * f64::from(major_every), 1))
+        } else {
+            None
+        }
+    };
+    let (gx, gy) = st.grid_step();
+    let (Some((step, every)), Some((step_y, every_y))) = (lines(gx), lines(gy)) else {
         return;
     };
     let (minor_c, major_c) = s.display.grid(dark);
-    let o = st.doc.design().hoop.center;
+    let o = st.ruler_origin();
     let vis = view.visible(rect);
     let mut k = ((vis.min.x - o.x) / step).floor() as i64;
     while o.x + k as f64 * step <= vis.max.x {
@@ -1643,10 +1683,10 @@ pub fn draw_grid(painter: &egui::Painter, rect: Rect, st: &AppState, dark: bool)
         );
         k += 1;
     }
-    let mut k = ((vis.min.y - o.y) / step).floor() as i64;
-    while o.y + k as f64 * step <= vis.max.y {
-        let y = view.to_screen(rect, Point::new(0.0, o.y + k as f64 * step)).y;
-        let c = if k.rem_euclid(i64::from(every)) == 0 {
+    let mut k = ((vis.min.y - o.y) / step_y).floor() as i64;
+    while o.y + k as f64 * step_y <= vis.max.y {
+        let y = view.to_screen(rect, Point::new(0.0, o.y + k as f64 * step_y)).y;
+        let c = if k.rem_euclid(i64::from(every_y)) == 0 {
             major_c
         } else {
             minor_c
@@ -1695,6 +1735,9 @@ fn guide_at(st: &AppState, rect: Rect, p: Pos2) -> Option<usize> {
 pub fn guide_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState) -> bool {
     let rect = response.rect;
     let view: CanvasView = st.view;
+    if crate::canvas_options::corner_input(ui, response, st) {
+        return true;
+    }
     let on_ruler = |p: Pos2| st.settings.show_rulers && (in_top_ruler(rect, p) || in_left_ruler(rect, p));
     // A right click (a long press on a touch screen) on a ruler: the menu
     // of the guide of the marker there, else the menu of the ruler at that
@@ -2057,9 +2100,7 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                         ui.checkbox(&mut s.snap_grid, tr("Snap to grid"));
                     });
                     ui.end_row();
-                    ui.label(tr("Grid spacing"));
-                    length_value(ui, &mut s.grid_mm, s.units, 0.5, 100.0);
-                    ui.end_row();
+                    crate::canvas_options::grid_rows(ui, &mut s);
                     ui.label(tr("Major line every"));
                     ui.add(drag(&mut s.grid_major).range(1..=20).clamp_existing_to_range(false).suffix(format!(" {}", tr("lines"))));
                     ui.end_row();
@@ -2093,6 +2134,7 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                             "During a pan with the middle or right button, the pointer goes to the other side of the canvas at an edge, so the pan does not stop.",
                         ));
                     ui.end_row();
+                    crate::canvas_options::mouse_rows(ui, &mut s);
                     ui.label(tr("Number fields"));
                     ui.checkbox(&mut s.wheel_fields, tr("Mouse wheel changes the value"))
                         .on_hover_text(tr(
@@ -2180,6 +2222,8 @@ pub fn options_window(ctx: &egui::Context, st: &mut AppState) {
                     crate::editing::options_ui(ui, &mut s.editing, units);
                 }
                 OptionPage::Checks => {
+                    crate::canvas_options::warnings_ui(ui, &mut s.quiet_checks);
+                    ui.separator();
                     crate::density::options_ui(ui, &mut s);
                     ui.separator();
                     crate::checks::options_ui(ui, &mut s);

@@ -124,6 +124,7 @@ fn lines_in_range(d: &Design) -> bool {
         && anchor(&d.start_end.start)
         && anchor(&d.start_end.end)
         && d.guides.iter().all(|g| size(g.pos))
+        && d.ruler_zero.is_none_or(in_range)
         && d.marks.iter().all(|m| match m.shape {
             MarkShape::Line { through, angle_deg } => in_range(through) && size(angle_deg),
             MarkShape::Point { at } => in_range(at),

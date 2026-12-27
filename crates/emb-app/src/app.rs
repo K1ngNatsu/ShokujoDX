@@ -261,6 +261,9 @@ pub struct AppState {
     /// Two fingers touch the canvas: they pan and zoom, and the tools take
     /// no input until all fingers are up (ADR 0186).
     pub touch_gesture: bool,
+    /// Since when the pointer is at the edge of the canvas that scrolls
+    /// (P30 Milestone 2).
+    pub edge_since: Option<f64>,
     /// The touches that the canvas follows: the fingers that are down and
     /// the pens (ADR 0186).
     pub touches: crate::canvas::Touches,
@@ -1099,6 +1102,7 @@ impl AppState {
             focus_library: false,
             reset_panels: false,
             touch_gesture: false,
+            edge_since: None,
             touches: Default::default(),
             touch_seen: false,
             panels_below: false,
@@ -1938,6 +1942,16 @@ impl AppState {
                         "Stitches at the speed of the machine; trims and color changes add time.",
                     ));
             }
+            if info.issues.is_empty() && !info.quiet.is_empty() {
+                ui.separator();
+                let text = crate::i18n::fill("{} warnings switched off", &[&info.quiet.len()]);
+                let r = ui
+                    .add(egui::Button::new(egui::RichText::new(text).weak()).frame(false))
+                    .on_hover_text(tr("Show the warnings in the Design info panel"));
+                if r.clicked() {
+                    open_info = true;
+                }
+            }
             if !info.issues.is_empty() {
                 ui.separator();
                 let (text, color) = if info.errors() > 0 {
@@ -1968,7 +1982,7 @@ impl AppState {
             if let Some(p) = self.cursor_mm {
                 ui.separator();
                 let u = self.settings.units;
-                let c = p - d.hoop.center;
+                let c = p - d.ruler_origin();
                 ui.label(format!("X {}  Y {}", u.fmt(c.x), u.fmt(c.y)));
             }
             if self.doc.is_modified() {

@@ -2,7 +2,7 @@
 id: options
 title: Optionen
 group: reference
-keywords: optionen, einstellungen, voreinstellungen, darstellung, dunkel, hell, hoher kontrast, textgröße, sprache, einheiten, mm, zoll, raster, lineale, hilfslinien, einrasten, verschieben, pfeiltasten, sicherung, rahmenrand, sicherheitsabstand, einfügen, versatz beim duplizieren, zoomschritt, anzeigefarben, dichtegrenze, garnpreis, spule, unterfaden, währung, bildschirmkalibrierung, zurücksetzen, neue version, update, nach updates suchen, netzwerk, datenschutz, new version, check for updates
+keywords: optionen, einstellungen, voreinstellungen, darstellung, dunkel, hell, hoher kontrast, textgröße, sprache, einheiten, mm, zoll, raster, lineale, hilfslinien, einrasten, verschieben, pfeiltasten, sicherung, rahmenrand, sicherheitsabstand, einfügen, versatz beim duplizieren, zoomschritt, anzeigefarben, dichtegrenze, garnpreis, spule, unterfaden, währung, bildschirmkalibrierung, zurücksetzen, neue version, update, nach updates suchen, netzwerk, datenschutz, new version, check for updates, fadenkreuz, mausrad, scrollen, nullpunkt, warnungen ausschalten
 ---
 # Optionen
 
@@ -41,6 +41,9 @@ Farbe**, um eine Farbe zu wählen; sonst erscheint die Farbe des Designs.
   **Rasterabstand** und **Hauptlinie alle**.
 - **Lineale und Hilfslinien**: **Lineale zeigen** und **An Hilfslinien
   einrasten**; der **Fangabstand**.
+- **Gleich in X und Y**: Aus hat das Raster senkrecht einen anderen Abstand.
+- **Einrasten in**: **X und Y**, **Nur X** oder **Nur Y**. Bei nur einer
+  Richtung bleibt die andere Lage eines Punkts beim Zeiger.
 - **Sicherheitsabstand im Rahmen**: der Abstand innerhalb des
   Rahmenfelds. Stiche außerhalb davon bekommen eine Warnung.
 
@@ -53,8 +56,14 @@ klicken Sie auf **Anwenden**. Dann zeigt **Zoom 100 %** die echte Größe.
 ## Maus und Tasten
 
 - **Verschieben**: Mit **Endloses Verschieben** (am Anfang ein) springt der
-  Zeiger auf die andere Seite der Zeichenfläche, wenn das Verschieben an
+  Zeiger auf die andere Seite der Arbeitsfläche, wenn das Verschieben an
   einen Rand kommt.
+- **Mausrad**: **Zoomt** (wie am Anfang) oder **Scrollt** die
+  Arbeitsfläche nach oben und unten, mit der Umschalttaste zur Seite. Dann
+  zoomen Strg und das Rad.
+- **Zeiger**: **Fadenkreuz über der Arbeitsfläche** zeigt zwei Linien durch
+  den Zeiger. **Beim Zeichnen am Rand scrollen** bewegt die Arbeitsfläche,
+  wenn Sie zeichnen oder ziehen und der Zeiger an ihrem Rand ist.
 - **Zahlenfelder**: Mit **Mausrad ändert den Wert** (am Anfang ein)
   ändert das Mausrad über einem Zahlenfeld oder Schieberegler den Wert pro
   Raste um einen Schritt.
@@ -114,6 +123,12 @@ hat eigene Tasten: **Skizze > Bedingungen > Skizzentasten**.
   ausgewählte Knoten seine Anfasser).
 
 ## Prüfungen und Preise
+
+**Warnungen** hat einen Schalter für jede Warnung der Designinfo. Eine
+Warnung mit ⚠ ist eine Gefahr für die Maschine oder das Design. Ist sie aus,
+zählt sie nicht mehr, aber sie bleibt in der zugeklappten Liste
+**Ausgeschaltet, aber eine Gefahr** am Ende der Warnungen. Stiche außerhalb
+des Rahmenfelds sind ein Fehler und haben keinen Schalter.
 
 - **Dichtegrenze**: die Zahl der Garnlagen, die die Dichtekarte und die
   Designinfo erlauben (am Anfang 5). Die Designinfo erlaubt 3 Lagen mehr

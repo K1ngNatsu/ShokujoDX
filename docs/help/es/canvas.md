@@ -114,6 +114,14 @@ la parte trasera de la máquina.
   clic derecho en una regla (en una pantalla táctil, manténgala pulsada)
   para su menú: **Añadir guía en** ese lugar, **Línea de construcción**,
   **Punto de construcción** y **Quitar guías**.
+- Las reglas, la cuadrícula y los campos X e Y cuentan desde el centro del
+  bastidor. **Ver > Cero en la selección** mueve este cero a los objetos
+  seleccionados, o arrastre desde la esquina donde se unen las reglas hasta
+  un lugar del lienzo. Un doble clic en la esquina devuelve el cero. El
+  diseño guarda su cero.
+- **Ver > Cruz de líneas** muestra dos líneas que pasan por el puntero.
+  Al lado están **Ajustar solo en X**, **Ajustar solo en Y** y
+  **Desplazar en el borde**.
 - Haga doble clic en un marcador (o en una línea guía con la herramienta
   Seleccionar) para escribir el lugar de la guía, desde el centro del
   bastidor.

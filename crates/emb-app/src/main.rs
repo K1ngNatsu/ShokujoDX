@@ -19,6 +19,7 @@ mod bling;
 mod branching;
 mod buttonholes;
 mod canvas;
+mod canvas_options;
 mod characters;
 mod checks;
 mod cleanup;

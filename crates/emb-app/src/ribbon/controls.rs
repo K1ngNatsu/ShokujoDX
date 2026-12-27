@@ -295,24 +295,51 @@ pub(super) fn light_column(ui: &mut egui::Ui, st: &mut AppState, _s: &SelInfo) {
     });
 }
 
-/// Overview, the Views menu (split view, new view, other design) and
-/// Previous view, in one column.
-pub(super) fn views_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
-    cmd_button(ui, st, s, Cmd::Toggle(Flag::Overview), false);
-    let ctx = ui.ctx().clone();
+/// The crosshair, and the menus of the snap directions and of the zero of
+/// the rulers, in one column (P30 Milestone 2).
+pub(super) fn pointer_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
+    cmd_button(ui, st, s, Cmd::Toggle(Flag::Crosshair), false);
+    let one_way = st.is_on(Cmd::Toggle(Flag::SnapX)) || st.is_on(Cmd::Toggle(Flag::SnapY));
     let resp = small(
         ui,
-        Icon::Glyph(ph::COLUMNS),
-        tr("Views"),
-        st.show_split || st.other_design.is_some(),
+        Icon::Glyph(ph::ARROWS_OUT_CARDINAL),
+        tr("Snap in"),
+        one_way,
         true,
         true,
     )
     .on_hover_text(tr(
-        "More views: the split view, new views of the design, and another design next to it.",
+        "Snap in one direction only, and the scroll at the edge of the canvas.",
     ));
-    egui::Popup::menu(&resp).show(|ui| {
-        for cmd in [Cmd::Toggle(Flag::SplitView), Cmd::NewView, Cmd::OtherDesign] {
+    cmd_menu(
+        &resp,
+        st,
+        s,
+        &[
+            Cmd::Toggle(Flag::SnapX),
+            Cmd::Toggle(Flag::SnapY),
+            Cmd::Toggle(Flag::EdgeScroll),
+        ],
+    );
+    let resp = small(
+        ui,
+        Icon::Glyph(ph::RULER),
+        tr("Ruler Zero"),
+        st.doc.design().ruler_zero.is_some(),
+        true,
+        true,
+    )
+    .on_hover_text(tr(
+        "The place where the rulers, the grid and the X and Y fields count from. Or drag from the corner where the rulers meet.",
+    ));
+    cmd_menu(&resp, st, s, &[Cmd::RulerZeroAtSelection, Cmd::ResetRulerZero]);
+}
+
+/// The menu of commands under a button of a column.
+fn cmd_menu(resp: &egui::Response, st: &mut AppState, s: &SelInfo, cmds: &[Cmd]) {
+    let ctx = resp.ctx.clone();
+    egui::Popup::menu(resp).show(|ui| {
+        for &cmd in cmds {
             let (_, label, tip) = cmd.meta();
             let text = if st.is_on(cmd) {
                 format!("✔ {label}")
@@ -328,11 +355,32 @@ pub(super) fn views_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
             }
             if r.clicked() {
                 st.run(cmd, &ctx);
-                ui.close();
             }
         }
     });
-    cmd_button(ui, st, s, Cmd::PreviousView, false);
+}
+
+/// Overview, the Views menu (split view, new view, other design) and
+/// Previous view, in one column.
+pub(super) fn views_column(ui: &mut egui::Ui, st: &mut AppState, s: &SelInfo) {
+    cmd_button(ui, st, s, Cmd::Toggle(Flag::Overview), false);
+    let resp = small(
+        ui,
+        Icon::Glyph(ph::COLUMNS),
+        tr("Views"),
+        st.show_split || st.other_design.is_some(),
+        true,
+        true,
+    )
+    .on_hover_text(tr(
+        "More views: the split view, new views of the design, and another design next to it.",
+    ));
+    cmd_menu(
+        &resp,
+        st,
+        s,
+        &[Cmd::Toggle(Flag::SplitView), Cmd::NewView, Cmd::OtherDesign],
+    );
 }
 
 /// View > Panels: open and close each panel.

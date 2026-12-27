@@ -2,7 +2,7 @@
 id: options
 title: Options
 group: reference
-keywords: keyboard shortcuts, change keys, options, settings, preferences, appearance, dark, light, high contrast, text size, language, units, mm, inches, grid, rulers, guides, snap, nudge, arrow keys, backup, hoop margin, safety margin, paste, duplicate offset, zoom step, display colors, density limit, thread price, spool, bobbin, currency, screen calibration, reset, new version, update, check for updates, network, privacy, open tabs, one program
+keywords: keyboard shortcuts, change keys, options, settings, preferences, appearance, dark, light, high contrast, text size, language, units, mm, inches, grid, rulers, guides, snap, nudge, arrow keys, backup, hoop margin, safety margin, paste, duplicate offset, zoom step, display colors, density limit, thread price, spool, bobbin, currency, screen calibration, reset, new version, update, check for updates, network, privacy, open tabs, one program, crosshair, mouse wheel, scroll, ruler zero, origin, switch off warnings
 ---
 # Options
 
@@ -38,6 +38,9 @@ else the color of the theme shows.
   **Major line every**.
 - **Rulers and guides**: **Show rulers** and **Snap to guides**; the
   **Snap distance**.
+- **Same in X and Y**: off, the grid has another spacing up and down.
+- **Snap in**: **X and Y**, **X only** or **Y only**. With one direction,
+  the other place of a point stays where the pointer is.
 - **Hoop safety margin**: the distance inside the hoop field. Stitches
   outside it get a warning.
 
@@ -50,6 +53,11 @@ shows the real size. **Reset** sets the value of the operating system again.
 
 - **Pan**: with **Endless pan** (on at the start), the pointer goes to the
   other side of the canvas when a pan comes to an edge.
+- **Mouse wheel**: **Zooms** (as at the start), or **Scrolls** the canvas
+  up and down, with Shift to the sides. Then Ctrl and the wheel zoom.
+- **Pointer**: **Crosshair over the canvas** shows two lines through the
+  pointer. **Scroll at the edge while drawing** moves the canvas when you
+  draw or drag and the pointer is at its edge.
 - **Number fields**: with **Mouse wheel changes the value** (on at the
   start), the mouse wheel on a number field or a slider changes its value
   by one step for each notch.
@@ -102,6 +110,12 @@ keys: **Sketch > Constrain > Sketch Keys**.
   node shows its handles).
 
 ## Checks and prices
+
+**Warnings** has a switch for each warning of Design info. A warning with ⚠
+is a danger for the machine or the design. When it is off, it does not count
+any more, but it stays in the folded list **Switched off, but a danger** at
+the end of the warnings. Stitches outside the hoop field are an error and
+have no switch.
 
 - **Density limit**: the number of layers of thread that the density map
   and Design info allow (5 at the start). Design info allows 3 layers

@@ -2,7 +2,7 @@
 id: options
 title: Opciones
 group: reference
-keywords: opciones, ajustes, preferencias, apariencia, oscuro, claro, alto contraste, tamaño del texto, idioma, unidades, mm, pulgadas, cuadrícula, reglas, guías, ajustar, desplazar, teclas de flecha, copia de seguridad, margen del bastidor, margen de seguridad, pegar, desplazamiento del duplicado, paso de zoom, colores de pantalla, límite de densidad, precio del hilo, carrete, bobina, moneda, calibración de pantalla, restablecer, versión nueva, actualización, buscar actualizaciones, red, privacidad, new version, check for updates
+keywords: opciones, ajustes, preferencias, apariencia, oscuro, claro, alto contraste, tamaño del texto, idioma, unidades, mm, pulgadas, cuadrícula, reglas, guías, ajustar, desplazar, teclas de flecha, copia de seguridad, margen del bastidor, margen de seguridad, pegar, desplazamiento del duplicado, paso de zoom, colores de pantalla, límite de densidad, precio del hilo, carrete, bobina, moneda, calibración de pantalla, restablecer, versión nueva, actualización, buscar actualizaciones, red, privacidad, new version, check for updates, cruz, rueda del ratón, desplazar, cero, origen, desactivar avisos
 ---
 # Opciones
 
@@ -40,6 +40,10 @@ propio** para elegir un color; si no, se muestra el color del tema.
   **Separación de la cuadrícula** y la **Línea principal cada**.
 - **Reglas y guías**: **Mostrar reglas** y **Ajustar a las guías**; la
   **Distancia de ajuste**.
+- **Igual en X e Y**: desactivado, la cuadrícula tiene otra separación en
+  vertical.
+- **Ajustar en**: **X e Y**, **Solo X** o **Solo Y**. Con una sola
+  dirección, la otra posición de un punto queda donde está el puntero.
 - **Margen de seguridad del bastidor**: la distancia dentro del campo del
   bastidor. Las puntadas fuera de él reciben una advertencia.
 
@@ -54,6 +58,12 @@ vuelve a poner el valor del sistema operativo.
 - **Desplazar**: con **Desplazamiento sin fin** (activado al principio), el
   puntero pasa al otro lado del lienzo cuando el desplazamiento llega a un
   borde.
+- **Rueda del ratón**: **Hace zoom** (como al principio) o **Desplaza** el
+  lienzo arriba y abajo, con Mayús a los lados. Entonces Ctrl y la rueda
+  hacen zoom.
+- **Puntero**: **Cruz de líneas sobre el lienzo** muestra dos líneas que
+  pasan por el puntero. **Desplazar en el borde al dibujar** mueve el lienzo
+  cuando dibuja o arrastra y el puntero está en su borde.
 - **Campos numéricos**: con **La rueda del ratón cambia el valor**
   (activado al principio), la rueda del ratón sobre un campo numérico o
   un control deslizante cambia su valor un paso por cada muesca.
@@ -109,6 +119,12 @@ tiene sus propias teclas: **Boceto > Restringir > Teclas de boceto**.
   solo el nodo seleccionado muestra sus manejadores).
 
 ## Controles y precios
+
+**Avisos** tiene un interruptor para cada aviso de Información del diseño. Un
+aviso con ⚠ es un peligro para la máquina o el diseño. Cuando está
+desactivado, ya no cuenta, pero queda en la lista plegada **Desactivados,
+pero un peligro** al final de los avisos. Las puntadas fuera del campo del
+bastidor son un error y no tienen interruptor.
 
 - **Límite de densidad**: el número de capas de hilo que permiten el mapa
   de densidad y la información del diseño (5 al principio). La

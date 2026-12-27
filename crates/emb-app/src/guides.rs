@@ -15,8 +15,8 @@
 //!   where they cross, with Snap to Guides.
 //!
 //! All places are view coordinates in mm (after the design rotation). The
-//! values that show and that the user types are from the hoop center, as
-//! the rulers show them.
+//! values that show and that the user types are from the zero of the rulers
+//! (the hoop center, or the place that the user set; ADR 0311).
 
 use eframe::egui::{self, Color32, Pos2, Rect, Shape, Stroke, Vec2};
 use emb_geom::{Point, math};
@@ -24,6 +24,7 @@ use emb_model::{ConstructionMark, Design, Guide, GuideStyle, MarkShape, Rgb};
 
 use crate::app::AppState;
 use crate::canvas::color32;
+use crate::canvas_options::SnapAxes;
 use crate::i18n::tr;
 use crate::workspace::{RULER, SnapKind};
 
@@ -84,18 +85,34 @@ fn ruler_menu(ui: &mut egui::Ui, st: &mut AppState, at: RulerPick) {
             .edit(tr("Add guide"), |d| d.guides.push(Guide::new(at.vertical, at.pos)));
         ui.close();
     }
+    if ui
+        .button(crate::i18n::fill("Ruler Zero at {}", &[&shown]))
+        .on_hover_text(tr(
+            "The numbers of this ruler, the places of the guides and the grid count from here.",
+        ))
+        .clicked()
+    {
+        let o = st.ruler_origin();
+        st.set_ruler_zero(Some(if at.vertical {
+            Point::new(at.pos, o.y)
+        } else {
+            Point::new(o.x, at.pos)
+        }));
+        ui.close();
+    }
     // Ribbon commands, with their names, tooltips and states.
     let ctx = ui.ctx().clone();
     let sel = crate::ribbon::SelInfo::of(st);
     for (i, cmd) in [
         Cmd::Tool(crate::draw::Tool::ConstructionLine),
         Cmd::Tool(crate::draw::Tool::ConstructionPoint),
+        Cmd::ResetRulerZero,
         Cmd::RemoveGuides,
     ]
     .into_iter()
     .enumerate()
     {
-        if i == 2 {
+        if i == 0 || i == 3 {
             ui.separator();
         }
         let (_, label, tip) = cmd.meta();
@@ -270,9 +287,9 @@ pub fn draw_ruler_markers(painter: &egui::Painter, rect: Rect, st: &AppState) {
     }
 }
 
-/// The place of a guide from the hoop center, as text in the units.
+/// The place of a guide from the zero of the rulers, as text in the units.
 fn position_text(st: &AppState, g: &Guide) -> String {
-    let o = st.doc.design().hoop.center;
+    let o = st.ruler_origin();
     let v = if g.vertical { g.pos - o.x } else { g.pos - o.y };
     let axis = if g.vertical { "X" } else { "Y" };
     format!("{axis} {}", st.settings.units.fmt(v))
@@ -384,12 +401,18 @@ pub fn snap_point(d: &Design, raw: Point, tol: f64) -> Option<(SnapKind, Point)>
 }
 
 /// The point of the nearest construction line within `tol` mm of the view
-/// point `raw`.
-pub fn snap_line(d: &Design, raw: Point, tol: f64) -> Option<Point> {
+/// point `raw`. With a snap in one direction, the point of the line at the
+/// other place of `raw`.
+pub fn snap_line(d: &Design, raw: Point, tol: f64, axes: SnapAxes) -> Option<Point> {
     d.marks
         .iter()
         .filter_map(|m| m.shape.line())
-        .map(|(p, dir)| p + dir * (raw - p).dot(dir))
+        .filter_map(|(p, dir)| match axes {
+            SnapAxes::Both => Some(p + dir * (raw - p).dot(dir)),
+            SnapAxes::X if dir.y.abs() > 1e-9 => Some(Point::new(p.x + dir.x * ((raw.y - p.y) / dir.y), raw.y)),
+            SnapAxes::Y if dir.x.abs() > 1e-9 => Some(Point::new(raw.x, p.y + dir.y * ((raw.x - p.x) / dir.x))),
+            _ => None,
+        })
         .map(|q| (q.distance(raw), q))
         .filter(|(dist, _)| *dist <= tol)
         .min_by(|a, b| a.0.total_cmp(&b.0))
@@ -426,7 +449,7 @@ impl AppState {
     /// Opens the edit window of a guide or a mark, with its values.
     pub fn edit_guide(&mut self, target: MarkRef) {
         let d = self.doc.design();
-        let o = d.hoop.center;
+        let o = d.ruler_origin();
         let u = self.settings.units;
         let num = |mm: f64| u.fmt_plain(mm);
         let text = match target {
@@ -453,7 +476,7 @@ impl AppState {
     /// value is not a number.
     fn apply_guide_edit(&mut self, e: &GuideEdit) -> bool {
         let u = self.settings.units;
-        let o = self.doc.design().hoop.center;
+        let o = self.ruler_origin();
         let len = |t: &str| crate::workspace::parse_length(t, u);
         let bad = || tr("Type a number, for example 12.5, 2 in or 1 1/2\".");
         match e.target {
@@ -530,15 +553,13 @@ impl AppState {
 
     /// A copy of a guide or a mark, one grid step away (right and down).
     fn duplicate_guide(&mut self, target: MarkRef) {
-        let step = if self.settings.grid_mm > 0.0 {
-            self.settings.grid_mm
-        } else {
-            10.0
-        };
+        let (sx, sy) = self.grid_step();
+        let or_ten = |v: f64| if v > 0.0 { v } else { 10.0 };
+        let (sx, sy) = (or_ten(sx), or_ten(sy));
         self.doc.edit(tr("Duplicate"), |d| match target {
             MarkRef::Guide(i) => {
                 if let Some(mut g) = d.guides.get(i).copied() {
-                    g.pos += step;
+                    g.pos += if g.vertical { sx } else { sy };
                     g.style.locked = false;
                     d.guides.push(g);
                 }
@@ -547,14 +568,14 @@ impl AppState {
                 if let Some(mut m) = d.marks.get(i).copied() {
                     m.shape = match m.shape {
                         MarkShape::Point { at } => MarkShape::Point {
-                            at: at + Point::new(step, step),
+                            at: at + Point::new(sx, sy),
                         },
                         MarkShape::Line { through, angle_deg } => {
                             // Parallel, one step away.
                             let r = math::to_radians(angle_deg);
                             let n = Point::new(math::sin(r), math::cos(r));
                             MarkShape::Line {
-                                through: through + n * step,
+                                through: through + n * sx,
                                 angle_deg,
                             }
                         }
@@ -681,7 +702,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
         .open(&mut open)
         .resizable(false)
         .show(ctx, |ui| {
-            ui.weak(tr("From the hoop center, in the units of the Options. Y goes down; the angle goes counterclockwise from the right."));
+            ui.weak(tr("From the zero of the rulers, in the units of the Options. Y goes down; the angle goes counterclockwise from the right."));
             egui::Grid::new("guide_edit").num_columns(2).show(ui, |ui| {
                 for (k, row) in rows.iter().enumerate() {
                     ui.label(*row);
@@ -754,7 +775,7 @@ mod tests {
         assert_eq!((k, q), (SnapKind::Mark, Point::new(30.0, 5.0)));
         assert!(snap_point(&d, Point::new(50.0, 50.0), 0.5).is_none());
         // Near the line: the point goes onto it.
-        let q = snap_line(&d, Point::new(20.0, -19.7), 0.5).unwrap();
+        let q = snap_line(&d, Point::new(20.0, -19.7), 0.5, SnapAxes::Both).unwrap();
         assert!((q.x + q.y).abs() < 1e-9, "{q:?}");
     }
 
