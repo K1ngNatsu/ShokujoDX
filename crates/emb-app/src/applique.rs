@@ -143,12 +143,9 @@ impl AppState {
         }
         let first = objs[0].id;
         let colors = objs.iter().any(|o| o.thread != objs[0].thread);
-        let mut pieces = Vec::new();
-        for o in &objs {
-            if let ObjectKind::Applique { pieces: p, .. } = &o.kind {
-                pieces.extend(p.iter().cloned());
-            }
-        }
+        let pieces: Vec<AppliquePiece> = (objs.iter())
+            .flat_map(|o| emb_model::applique_pieces::pieces_with_fabric_of(o, &objs[0]))
+            .collect();
         let others: Vec<ObjectId> = objs[1..].iter().map(|o| o.id).collect();
         let n = pieces.len();
         let lost = self.doc.edit(tr("Combine Appliqué"), |d| {
@@ -177,12 +174,79 @@ impl AppState {
     }
 }
 
+/// The area of a click of Fill with Fabric, which a thread looks for.
+pub struct FabricJob {
+    /// The state of the design of the click (`Document::state_id`).
+    state: u64,
+    new_object: bool,
+    result: std::sync::mpsc::Receiver<Option<AppliquePiece>>,
+}
+
+/// A click of Fill with Fabric waits this long for its area. Then the program
+/// goes on, and the piece comes when the area is found.
+const FABRIC_WAIT: std::time::Duration = std::time::Duration::from_millis(if cfg!(test) { 60_000 } else { 100 });
+
 impl AppState {
     /// Fill with Fabric: the area round `p` that lines enclose becomes a
     /// piece of the selected appliqué, or of a new one (ADR 0305).
     pub fn fabric_fill(&mut self, p: Point, new_object: bool) {
+        self.start_fabric_fill(p, new_object, FABRIC_WAIT);
+    }
+
+    fn start_fabric_fill(&mut self, p: Point, new_object: bool, wait: std::time::Duration) {
+        // (One at a time: a second click waits for nothing.)
+        if self.fabric_job.is_some() {
+            return;
+        }
         let lines = self.border_lines(None);
-        let Some(mut piece) = emb_model::applique_pieces::enclosed_piece(&lines, p) else {
+        let (tx, result) = std::sync::mpsc::channel();
+        let work = move || {
+            let _ = tx.send(emb_model::applique_pieces::enclosed_piece(&lines, p));
+        };
+        // (A browser has no threads.)
+        if cfg!(target_arch = "wasm32") {
+            work();
+        } else if let Err(e) = std::thread::Builder::new()
+            .name("fabric-fill".into())
+            .stack_size(crate::resources::JOB_STACK)
+            .spawn(work)
+        {
+            self.message = e.to_string();
+            return;
+        }
+        let done = result.try_recv().or_else(|_| result.recv_timeout(wait));
+        match done {
+            Ok(piece) => self.put_fabric(piece, new_object),
+            Err(_) => {
+                self.message = tr("Looking for the lines round this place…").into();
+                self.fabric_job = Some(FabricJob {
+                    state: self.doc.state_id(),
+                    new_object,
+                    result,
+                });
+            }
+        }
+    }
+
+    /// Takes the area of Fill with Fabric when its thread has it. A change of
+    /// the design since the click ends the job.
+    pub fn poll_fabric_fill(&mut self, ctx: &egui::Context) {
+        let Some(job) = &self.fabric_job else { return };
+        let done = job.result.try_recv();
+        if matches!(done, Err(std::sync::mpsc::TryRecvError::Empty)) {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+            return;
+        }
+        let (same, new_object) = (job.state == self.doc.state_id(), job.new_object);
+        self.fabric_job = None;
+        match done {
+            Ok(piece) if same => self.put_fabric(piece, new_object),
+            _ => self.message = tr("The design changed. Click the area again.").into(),
+        }
+    }
+
+    fn put_fabric(&mut self, piece: Option<AppliquePiece>, new_object: bool) {
+        let Some(mut piece) = piece else {
             self.message = tr(
                 "Click inside an area that lines close all round. Gaps of 0.8 mm or less close; Close Gaps \
                  closes larger ones.",
@@ -233,7 +297,7 @@ impl AppState {
         let mut new = self.doc.design().clone();
         let params = match host.and_then(|id| new.object(id)).map(|o| &o.kind) {
             Some(ObjectKind::Applique { params, .. }) => params.clone(),
-            _ => AppliqueParams::default(),
+            _ => new.current.applique.clone(),
         };
         if let Some(id) = host
             && let Some(n) = new.add_applique_piece(id, piece.clone(), at)
@@ -295,6 +359,9 @@ impl AppState {
             return;
         }
         let mut new = self.doc.design().clone();
+        let threads: Vec<_> = (ids.iter())
+            .filter_map(|id| Some((*id, new.object(*id)?.thread)))
+            .collect();
         let covered = new.together(&ids).left.len();
         let Some((id, n, lost)) = new.merge_applique_pieces(&ids) else {
             if covered > 0 {
@@ -307,6 +374,11 @@ impl AppState {
         self.doc.edit(tr("Merge Fabric Pieces"), |d| *d = new);
         self.selection.set(id);
         self.message = crate::i18n::fill("Pieces of the appliqué now: {}.", &[&n]);
+        let d = self.doc.design();
+        let thread = d.object(id).map(|o| o.thread);
+        if (threads.iter()).any(|(o, t)| d.object(*o).is_none() && Some(*t) != thread) {
+            self.message += &format!(" {}", tr("All of it sews in the thread of the first object."));
+        }
         self.tell_lost_functions(lost);
         self.tell_not_joined(covered);
     }
@@ -432,6 +504,12 @@ pub fn properties(
                 tr("How far the cutting line is outside the outline: 0 is on it."),
             )),
         );
+    }
+    if no_room_for_line(ui, st, id, pieces, &p) {
+        ui.weak(tr(
+            "A small piece, a narrow part or a hole has no room for its placement or cutting line: that line is \
+             left out.",
+        ));
     }
     ui.horizontal(|ui| {
         crate::kit::field(ui, tr("2. Tack-down"));
@@ -675,6 +753,23 @@ pub fn properties(
             st.doc.end_merge();
         }
     }
+}
+
+/// `true` if the placement or the cutting line leaves out a piece or a hole
+/// (`AppliqueParams::loses_line`), kept until the object changes.
+fn no_room_for_line(ui: &egui::Ui, st: &AppState, id: ObjectId, pieces: &[AppliquePiece], p: &AppliqueParams) -> bool {
+    let revision = st.doc.design().object(id).map_or(0, |o| o.revision);
+    let cut = p.cut_line.map(|c| c.outside_mm.to_bits());
+    let state = (revision, p.placement, p.placement_outside_mm.to_bits(), cut);
+    let key = egui::Id::new("applique line with no room");
+    if let Some((of, lost)) = ui.data(|d| d.get_temp::<((u64, bool, u64, Option<u64>), bool)>(key))
+        && of == state
+    {
+        return lost;
+    }
+    let lost = p.loses_line(pieces);
+    ui.data_mut(|d| d.insert_temp(key, (state, lost)));
+    lost
 }
 
 /// The place where the frame goes out to, for the full design (ADR 0304).
@@ -1169,6 +1264,145 @@ mod tests {
         assert_eq!(h.st.doc.design().objects().len(), lines + 20);
         h.st.merge_fabric_pieces();
         assert_eq!(h.st.doc.design().objects().len(), lines + 1, "{}", h.st.message);
+    }
+
+    /// A drawing with thousands of lines: the program does not wait for the
+    /// area, and a change of the design in between makes no piece.
+    #[test]
+    fn a_long_look_for_the_area_does_not_stop_the_program() {
+        let mut h = Harness::empty();
+        window(&mut h);
+        let wait = |h: &mut Harness| {
+            for _ in 0..1000 {
+                let ctx = h.ctx.clone();
+                h.st.poll_fabric_fill(&ctx);
+                if h.st.fabric_job.is_none() {
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            panic!("no result");
+        };
+        let start = |h: &mut Harness, x: f64| {
+            let (tx, result) = std::sync::mpsc::channel();
+            let lines = h.st.border_lines(None);
+            h.st.fabric_job = Some(FabricJob {
+                state: h.st.doc.state_id(),
+                new_object: false,
+                result,
+            });
+            // A click while it works does nothing.
+            h.st.fabric_fill(Point::new(6.0, 6.0), false);
+            let piece = emb_model::applique_pieces::enclosed_piece(&lines, Point::new(x, 6.0));
+            (tx, piece)
+        };
+        let steps = h.st.doc.undo_len();
+        let (tx, piece) = start(&mut h, 6.0);
+        let ctx = h.ctx.clone();
+        h.st.poll_fabric_fill(&ctx);
+        assert!(h.st.fabric_job.is_some() && h.st.doc.undo_len() == steps);
+        tx.send(piece).unwrap();
+        wait(&mut h);
+        assert_eq!(h.st.doc.undo_len(), steps + 1);
+        assert_eq!(pieces(&h, h.st.sel()[0]), 1);
+        let (tx, piece) = start(&mut h, 26.0);
+        h.st.doc.edit("Name", |d| d.name = "new".into());
+        tx.send(piece).unwrap();
+        wait(&mut h);
+        assert_eq!(h.st.doc.undo_len(), steps + 2, "{}", h.st.message);
+        // With no time to wait the thread gives it later.
+        h.st.start_fabric_fill(Point::new(46.0, 6.0), false, std::time::Duration::ZERO);
+        wait(&mut h);
+        assert_eq!(h.st.doc.undo_len(), steps + 3, "{}", h.st.message);
+    }
+
+    #[test]
+    #[ignore = "measures the time"]
+    fn time_of_fill_with_fabric_with_many_lines() {
+        for n in [2000, 6000] {
+            let mut h = Harness::empty();
+            h.st.doc.edit("Add", |d| {
+                let t = d.add_thread("red", Rgb(200, 0, 0));
+                let mut v = 7u64;
+                let mut next = || {
+                    v = v.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    (v >> 33) as f64 / (1u64 << 31) as f64
+                };
+                for _ in 0..n {
+                    let a = Point::new(300.0 * next() - 150.0, 300.0 * next() - 150.0);
+                    let b = a + Point::new(50.0 * next() - 25.0, 50.0 * next() - 25.0);
+                    let path = Path::new().move_to(a).line_to(b);
+                    let params = Default::default();
+                    d.add_object(t, ObjectKind::Running { path, params });
+                }
+            });
+            for at in [
+                Point::new(1.0, 2.0),
+                Point::new(-33.0, 47.0),
+                Point::new(5.0, 9.0),
+                Point::new(149.0, 149.0),
+            ] {
+                let start = std::time::Instant::now();
+                h.st.fabric_fill(at, false);
+                println!("{n} lines at {at:?}: {:?} {}", start.elapsed(), h.st.message);
+            }
+        }
+    }
+
+    /// A new appliqué has the settings of Current Properties, as the other
+    /// commands that make one.
+    #[test]
+    fn a_new_piece_of_fabric_has_the_current_settings() {
+        let mut h = Harness::empty();
+        window(&mut h);
+        h.st.doc.edit("Current", |d| {
+            d.current.applique.frame_out = true;
+            d.current.applique.cover_width_mm = 5.0;
+        });
+        h.st.fabric_fill(Point::new(6.0, 6.0), false);
+        let d = h.st.doc.design();
+        let Some(ObjectKind::Applique { params, .. }) = d.object(h.st.sel()[0]).map(|o| &o.kind) else {
+            panic!()
+        };
+        assert_eq!(*params, d.current.applique);
+    }
+
+    /// Merge and Combine keep the color of each piece, and say when a piece
+    /// sews in another thread.
+    #[test]
+    fn merged_pieces_keep_their_colors_and_the_thread_is_told() {
+        for combine in [false, true] {
+            let mut h = Harness::empty();
+            let ids = h.st.doc.edit("Add", |d| {
+                let threads = [
+                    d.add_thread("red", Rgb(200, 0, 0)),
+                    d.add_thread("blue", Rgb(0, 0, 200)),
+                ];
+                [(0.0, 0), (20.0, 0), (60.0, 1)].map(|(x, k)| {
+                    let outer = Path::rect(BBox::new(Point::new(x, 0.0), Point::new(x + 20.0, 20.0)));
+                    let params = AppliqueParams {
+                        fabric: Some([Rgb(9, 9, 9), Rgb(80, 80, 80)][k]),
+                        ..Default::default()
+                    };
+                    let pieces = vec![AppliquePiece::new(outer, Vec::new())];
+                    d.add_object(threads[k], ObjectKind::Applique { pieces, params })
+                })
+            });
+            h.st.selection.set_all(ids);
+            if combine {
+                h.st.combine_applique();
+            } else {
+                h.st.merge_fabric_pieces();
+            }
+            assert!(h.st.message.contains("thread of the first"), "{}", h.st.message);
+            let d = h.st.doc.design();
+            let Some(ObjectKind::Applique { pieces, params }) = d.object(ids[0]).map(|o| &o.kind) else {
+                panic!()
+            };
+            let last = pieces.last().unwrap();
+            assert!(last.middle().x > 50.0);
+            assert_eq!(last.fabric_color(params), Rgb(80, 80, 80));
+        }
     }
 
     #[test]

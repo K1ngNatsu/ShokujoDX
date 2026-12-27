@@ -1100,30 +1100,37 @@ impl Writer<'_> {
                 ids.push(w.path(&d, style, &pr, Some(&label), "  "));
             }
         };
+        // As the stitch engine: a ring with no room for the line is left out.
+        let moved = |by: f64| -> Vec<region::Region> {
+            match emb_model::applique::line_outside(by) {
+                0.0 => regions.clone(),
+                by => pieces.iter().flat_map(|piece| piece.moved(by, FLAT_MM)).collect(),
+            }
+        };
+        let cut = (p.cut_line.as_ref())
+            .map(|c| (c, rings(&moved(c.outside_mm))))
+            .filter(|(_, line)| !line.is_empty());
         if p.placement {
             let params = vec![
                 ("stroke_method", "running_stitch".into()),
                 ("running_stitch_length_mm", num(p.placement_stitch_mm)),
             ];
-            let line = match p.placement_outside_mm {
-                0.0 => rings(&regions),
-                d => rings(&region::offset(&regions, d, region::Join::Miter)),
-            };
+            let line = rings(&moved(p.placement_outside_mm));
             step(self, format!("{name} placement"), line, params, &thin, true);
         }
         if p.frame_out {
             self.warn(Warning::Setting(text::tr("Frame out at the stops")));
         }
         // With a cut line, the stop to cut is after it.
-        if let Some(c) = &p.cut_line {
+        let has_cut = cut.is_some();
+        if let Some((c, line)) = cut {
             let params = vec![
                 ("stroke_method", "running_stitch".into()),
                 ("running_stitch_length_mm", num(c.stitch_mm)),
             ];
-            let line = rings(&region::offset(&regions, c.outside_mm, region::Join::Miter));
             step(self, format!("{name} cutting line"), line, params, &thin, p.trim_stop);
         }
-        let trim_stop = p.trim_stop && p.cut_line.is_none();
+        let trim_stop = p.trim_stop && !has_cut;
         let inset = rings(&region::offset(&regions, -p.tack_inset_mm, region::Join::Miter));
         match p.tack_down {
             TackDown::Run => {

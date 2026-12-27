@@ -1930,8 +1930,8 @@ impl Cmd {
                 g(ph::FILE_PDF),
                 tr("Pattern Sheet"),
                 tr(
-                    "Print the pieces of all appliqués at full size (PDF), each with its number, to cut the fabric. \
-                     A piece that is larger than the paper goes on more sheets.",
+                    "Print the pieces of all appliqués at full size (PDF), each with its number, to cut the fabric \
+                     at its cutting line, or at the outline if there is none. A piece that is larger than the paper goes on more sheets.",
                 ),
             ),
             Cmd::CutterFile => (
@@ -1939,7 +1939,7 @@ impl Cmd {
                 tr("Cutter File"),
                 tr(
                     "Write the cut lines of the appliqué pieces at real size, as SVG or DXF, for a fabric \
-                 cutting machine. The selected appliqué objects, or all of them.",
+                 cutting machine: the cutting line, or the outline if there is none. The selected appliqué objects, or all of them.",
                 ),
             ),
             Cmd::ClipartPanel => (

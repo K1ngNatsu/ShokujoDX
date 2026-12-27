@@ -184,7 +184,7 @@ selected designs too.
   lines in the thread colors, at real size.
 - **Output > Export Outlines**: the shapes as SVG or EMF paths.
 - **Digitize > Cutter File**: the cut lines of the appliqué pieces (SVG,
-  DXF).
+  DXF): the cutting line with its distance, or the outline.
 - **Digitize > Pattern Sheet**: the appliqué pieces at full size on paper,
   with numbers (PDF).
 - **Specialty > Template**: the rhinestone template (SVG, DXF, PDF).

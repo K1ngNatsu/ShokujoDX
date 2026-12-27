@@ -104,6 +104,121 @@ fn the_frame_goes_out_in_each_format_that_can_have_it() {
     }
 }
 
+/// The number at byte `at` of a file.
+fn i32_at(b: &[u8], at: usize) -> i32 {
+    i32::from_le_bytes(b[at..at + 4].try_into().unwrap())
+}
+
+/// The hoop that a JEF file names holds the place where the frame goes out
+/// to; a file with no such place is as before.
+#[test]
+fn the_hoop_of_a_jef_file_holds_the_place_of_the_frame() {
+    let mut d = Design::new("small");
+    applique(
+        &mut d,
+        BBox::new(Point::new(-15.0, -15.0), Point::new(15.0, 15.0)),
+        true,
+    );
+    d.hoop.selection = HoopSelection::Preset {
+        id: "medium_130x180".into(),
+    };
+    let write = |d: &Design| emb_formats::write_machine("jef", &plan(d), "out", "20000101000000").unwrap();
+    let with = write(&d);
+    // Code 2 is the hoop of 140 x 200 mm; the place is 85 mm from its middle.
+    assert_eq!(i32_at(&with, 32), 2);
+    assert_eq!(i32_at(&with, 40), 850);
+    // The edges of the hoops of 110 x 110 and 50 x 50 mm: too small.
+    assert_eq!((i32_at(&with, 52), i32_at(&with, 68)), (-1, -1));
+    assert_eq!(i32_at(&with, 88), 1000 - 850);
+    d.edit_params(|p| p.frame_out = false);
+    let without = write(&d);
+    assert_eq!(i32_at(&without, 32), 1);
+    assert_eq!(i32_at(&without, 40), i32_at(&without, 36));
+}
+
+/// The size in the header of the other formats counts from the start of the
+/// file on each side, so the place is in it.
+#[test]
+fn the_size_in_the_header_holds_the_place_of_the_frame() {
+    let mut d = Design::new("small");
+    applique(
+        &mut d,
+        BBox::new(Point::new(-15.0, -15.0), Point::new(15.0, 15.0)),
+        true,
+    );
+    d.hoop.selection = HoopSelection::Preset {
+        id: "medium_130x180".into(),
+    };
+    let s = plan(&d);
+    for ext in ["dst", "tbf"] {
+        let bytes = emb_formats::write_machine(ext, &s, "out", "20000101000000").unwrap();
+        let text = String::from_utf8_lossy(&bytes[..512]).into_owned();
+        assert!(text.contains("-Y:  850\r"), "{ext}: {text}");
+    }
+    let u01 = emb_formats::write_machine("u01", &s, "out", "20000101000000").unwrap();
+    let far = i16::from_le_bytes(u01[0x86..0x88].try_into().unwrap());
+    assert_eq!(far, 850);
+    let xxx = emb_formats::write_machine("xxx", &s, "out", "20000101000000").unwrap();
+    // Width, height, the last place, then what is left of and under the start.
+    let at = |k: usize| i16::from_le_bytes(xxx[k..k + 2].try_into().unwrap());
+    assert!(at(0x2f) > 850 + 150, "{}", at(0x2f));
+}
+
+/// TBF and U01 with a needle for each color, and the trim codes of machines:
+/// the frame goes out before each stop, and the file has the needles, the
+/// stops and the needle points of the plan.
+#[test]
+fn needles_and_trim_codes_with_the_frame_out() {
+    let mut d = Design::new("needles");
+    for (k, x) in [-40.0, 0.0, 30.0].into_iter().enumerate() {
+        let t = d.add_thread(format!("t{k}"), Rgb(60 * k as u8, 0, 90));
+        applique(
+            &mut d,
+            BBox::new(Point::new(x, -10.0), Point::new(x + 20.0, 15.0)),
+            true,
+        );
+        let id = d.objects().last().unwrap().id;
+        d.object_mut(id).unwrap().thread = t;
+    }
+    d.hoop.selection = HoopSelection::Preset {
+        id: "medium_130x180".into(),
+    };
+    let s = plan(&d);
+    let to = Point::new(0.0, -85.0);
+    let count = |s: &StitchDesign, k: StitchKind| s.records.iter().filter(|r| r.kind == k).count();
+    let outs = count(&s, StitchKind::FrameOut);
+    assert!(outs >= 6, "{outs}");
+    let machines = emb_model::MachineCatalog::builtin();
+    let blocks = s.color_count();
+    let needles = emb_model::NeedlePlan {
+        count: 9,
+        blocks: (0..blocks).map(|k| [4, 9, 2][k % 3]).collect(),
+        ..Default::default()
+    };
+    for ext in ["tbf", "u01", "dst", "tap", "exp", "jef", "xxx"] {
+        for m in std::iter::once(None).chain(machines.machines.iter().map(Some)) {
+            for plan in [None, Some(&needles)] {
+                let bytes = emb_formats::write_machine_with(ext, &s, "n", "20000101000000", m, plan).unwrap();
+                let back = emb_formats::read_machine(ext, &bytes).unwrap();
+                let name = format!("{ext} {:?} {}", m.map(|m| &m.id), plan.is_some());
+                let first = |s: &StitchDesign| s.records.iter().find(|r| r.kind == StitchKind::Stitch).unwrap().pos;
+                let by = first(&s) - first(&back);
+                let halts = stops(&back);
+                let out = halts.iter().filter(|(at, _)| (*at + by).distance(to) < 0.11).count();
+                assert_eq!(out, outs, "{name}: {halts:?}");
+                assert_eq!(
+                    count(&back, StitchKind::Stitch),
+                    count(&s, StitchKind::Stitch),
+                    "{name}"
+                );
+                if plan.is_some() && ["tbf", "u01"].contains(&ext) {
+                    assert_eq!(emb_formats::read_needles(ext, &bytes), needles.blocks, "{name}");
+                }
+            }
+        }
+    }
+}
+
 /// The first needle point after each stop of the plan.
 fn stops_of_plan(s: &StitchDesign) -> Vec<Point> {
     (0..s.records.len())

@@ -241,6 +241,12 @@ the roadmap.
   lengths are examples (ADR 0302).
 - The pattern sheet shows the pieces from the front. There is no mirrored
   sheet to draw on the back of the fabric (ADR 0306).
+- An older program opens a design with more pictures and leaves the new ones
+  out; when it saves the design, they are gone (ADR 0281, 0300).
+- A design file of before ADR 0307 keeps the place and the time of its
+  backdrop photo until the user replaces the picture.
+- A backup and a save write all pictures again. With hundreds of megabytes of
+  pictures that takes some seconds (`p29_probe.rs` measures it).
 - The Ink/Stitch writer gives an E stitch cover as a satin column with the E
   stitch method. Its stitches there were not compared with ours (ADR 0303).
 

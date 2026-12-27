@@ -99,9 +99,10 @@ hat auch den **Hintergrund**, mit dem Befehl **Stoff**.
 
 **Stoffbilder** (neben dem Hintergrund) legt ein Foto Ihres Stoffs hinter das
 Design: **Bild hinzufügen…**, legen Sie die wirkliche Breite des Stoffs
-auf dem Foto fest, und wählen Sie es bei **Stoff hinter dem Design**. Es ist
+auf dem Foto fest, und schalten Sie dafür **Hinter dem Design** ein. Es ist
 in der Projektdatei, und jede Farbvariante kann ihr eigenes haben. Eine neue
-Hintergrundfarbe ersetzt es.
+Hintergrundfarbe ersetzt es, und **Kein Stoff hinter dem Design** bringt die Farbe
+von vorher zurück.
 
 ## Der Farbkreis
 

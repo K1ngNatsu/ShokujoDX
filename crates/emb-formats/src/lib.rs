@@ -169,11 +169,11 @@ const NO_FRAME_OUT: [&str; 3] = ["pes", "pec", "vp3"];
 
 /// The design with its moves of the frame to the operator
 /// (`StitchKind::FrameOut`, ADR 0304) as jumps, or without them in a format
-/// that cannot have them.
+/// that cannot have them. The JEF writer needs to know them for its hoop.
 fn frame_moves<'a>(ext: &str, design: &'a StitchDesign) -> std::borrow::Cow<'a, StitchDesign> {
     use emb_model::StitchKind;
     use std::borrow::Cow;
-    if !design.records.iter().any(|r| r.kind == StitchKind::FrameOut) {
+    if ext == "jef" || !design.records.iter().any(|r| r.kind == StitchKind::FrameOut) {
         return Cow::Borrowed(design);
     }
     let mut d = design.clone();

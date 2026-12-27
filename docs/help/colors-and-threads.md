@@ -94,9 +94,9 @@ also has the **Background**, with the **Fabric** command.
 
 **Fabric Pictures** (next to the background) puts a photo of your fabric
 behind the design: **Add Picture…**, set the real width of the fabric in
-the photo, and choose it at **Fabric behind the design**. It is in the
-project file, and each colorway can have its own. A new background color
-takes its place.
+the photo, and turn on **Behind the design** for it. It is in the project
+file, and each colorway can have its own. A new background color takes its
+place, and **No Fabric Behind the Design** brings the color of before back.
 
 ## The color wheel
 

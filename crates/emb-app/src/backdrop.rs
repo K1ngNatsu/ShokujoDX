@@ -108,6 +108,17 @@ impl AppState {
                 return;
             }
         };
+        // The design file goes to other people: no place and time of a photo.
+        let bytes = match emb_art::metadata::without_metadata(&bytes, crate::resources::decode_budget()) {
+            Ok(b) => b,
+            Err(e) => {
+                self.notice = Some(Notice {
+                    title: "Cannot load picture".into(),
+                    lines: vec![name.to_string(), crate::resources::decode_error(&e)],
+                });
+                return;
+            }
+        };
         let target = self.backdrop_target();
         let aspect = f64::from(pixels.1) / f64::from(pixels.0);
         let width = (target.width() * FIT_FRACTION).min(target.height() * FIT_FRACTION / aspect);
@@ -126,6 +137,10 @@ impl AppState {
                 d.add_backdrop(backdrop);
             }
         });
+        if self.doc.is_refused() {
+            // (The notice of the refused change says why.)
+            return;
+        }
         self.message = if more {
             tr("One more backdrop picture. Drag it to its place, then lock it in the Backdrop panel.").into()
         } else {
@@ -210,7 +225,15 @@ impl AppState {
         if self.backdrop_bad.iter().any(|d| Arc::ptr_eq(d, &data)) {
             return None;
         }
-        let texture = match decode(&data, crate::resources::max_texture_side(ctx)) {
+        // A photo has up to 64 MB on the graphics card. The first pictures are
+        // sharp; with many of them, the others have fewer pixels.
+        let side = match self.backdrop_tex.len() {
+            0..4 => MAX_TEXTURE_SIDE,
+            4..12 => MAX_TEXTURE_SIDE / 2,
+            _ => MAX_TEXTURE_SIDE / 4,
+        };
+        let side = crate::resources::max_texture_side(ctx).min(side as usize);
+        let texture = match decode(&data, side) {
             Ok(img) => ctx.load_texture("backdrop", img, TextureOptions::LINEAR),
             Err(e) => {
                 self.message = crate::i18n::fill("Cannot show the backdrop: {}", &[&e]);
@@ -250,12 +273,16 @@ fn clipboard_picture() -> Option<Result<emb_art::RgbaImage, String>> {
 pub struct PasteKey {
     /// The V that is down came as a key or as a paste with text.
     known: bool,
+    /// Ctrl was down since the last V. (It can come up before the V.)
+    command: bool,
 }
 
 impl PasteKey {
     /// Looks at the events of a frame: `true` if Ctrl+V found no text.
-    pub fn no_text(&mut self, events: &[egui::Event]) -> bool {
+    /// `command`: Ctrl is down in this frame.
+    pub fn no_text(&mut self, events: &[egui::Event], command: bool) -> bool {
         let mut found = false;
+        self.command |= command;
         for e in events {
             match e {
                 egui::Event::Paste(_) => self.known = true,
@@ -271,8 +298,11 @@ impl PasteKey {
                     ..
                 } => {
                     let known = std::mem::take(&mut self.known);
-                    found |= !known && modifiers.command;
+                    let command = std::mem::replace(&mut self.command, command);
+                    found |= !known && (command || modifiers.command);
                 }
+                // A V that went down in another program.
+                egui::Event::WindowFocused(_) => *self = Self::default(),
                 _ => {}
             }
         }
@@ -287,7 +317,20 @@ pub fn draw(painter: &egui::Painter, ctx: &egui::Context, map: &ViewMap, st: &mu
     st.backdrop_tex
         .retain(|t| all.iter().any(|b| Arc::ptr_eq(&b.data, &t.data)));
     st.backdrop_bad.retain(|d| all.iter().any(|b| Arc::ptr_eq(&b.data, d)));
+    // To read a photo takes time: one new picture in each frame.
+    let mut new = 0;
     for b in all.iter().filter(|b| b.visible) {
+        let known = |st: &AppState| {
+            let mut read = (st.backdrop_tex.iter().map(|t| &t.data)).chain(&st.backdrop_bad);
+            read.any(|d| Arc::ptr_eq(d, &b.data))
+        };
+        if !known(st) {
+            new += 1;
+            if new > 1 {
+                ctx.request_repaint();
+                continue;
+            }
+        }
         draw_one(painter, ctx, map, st, b);
     }
 }
@@ -640,8 +683,11 @@ mod tests {
             h.st.import_bitmap_bytes(png(), name);
         }
         h.st.edit_backdrop("Lock backdrop", None, |b| b.locked = true);
-        h.frame(vec![]);
-        assert_eq!(h.st.backdrop_tex.len(), 3);
+        // (One new picture in each frame.)
+        for k in 1..=3 {
+            h.frame(vec![]);
+            assert_eq!(h.st.backdrop_tex.len(), k);
+        }
         let names = |h: &crate::test_util::Harness| -> Vec<String> {
             h.st.doc.design().backdrops().iter().map(|b| b.name.clone()).collect()
         };
@@ -672,6 +718,63 @@ mod tests {
         assert_eq!(names(&h), ["d.png", "c.png"]);
     }
 
+    /// A photo with the place where the user took it.
+    fn photo_with_place() -> (Vec<u8>, &'static [u8]) {
+        let place: &[u8] = b"52.5200 N 13.4050 E";
+        let img = image::RgbImage::from_fn(40, 20, |x, y| image::Rgb([x as u8 * 6, y as u8 * 9, 40]));
+        let mut file = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new(&mut file)
+            .encode_image(&img)
+            .unwrap();
+        let mut part = vec![0xff, 0xfe, 0, place.len() as u8 + 2];
+        part.extend(place);
+        file.splice(2..2, part);
+        (file, place)
+    }
+
+    /// The design file goes to customers: no picture that the user adds has
+    /// data about them in it (ADR 0307).
+    #[test]
+    fn the_design_has_no_place_and_time_of_a_photo() {
+        let (file, place) = photo_with_place();
+        let has = |data: &[u8]| data.windows(place.len()).any(|w| w == place);
+        assert!(has(&file));
+        let mut h = crate::test_util::Harness::empty();
+        h.st.import_bitmap_bytes(file.clone(), "C:/Users/somebody/a.jpg");
+        h.st.add_fabric_bytes(&file, "C:/Users/somebody/b.jpg").unwrap();
+        h.st.set_product_picture(file, "c.jpg", 400.0).unwrap();
+        let d = h.st.doc.design();
+        let product = d.product.as_ref().unwrap().picture.as_ref().unwrap();
+        assert!(!has(&d.backdrop.as_ref().unwrap().data));
+        assert!(!has(&d.fabric_pictures[0].data) && !has(&product.data));
+        assert!(!emb_model::project::to_string(d).contains("somebody"));
+        assert_eq!(d.backdrop.as_ref().unwrap().pixels, (40, 20));
+    }
+
+    /// The notice of a picture that the design refuses is about pictures.
+    #[test]
+    fn a_picture_too_many_says_so() {
+        let mut h = crate::test_util::Harness::empty();
+        let max = emb_model::fabric_picture::MAX_BACKDROPS;
+        for _ in 0..max {
+            h.st.import_bitmap_bytes(png(), "a.png");
+        }
+        assert_eq!(h.st.doc.design().backdrops().len(), max);
+        let (steps, message) = (h.st.doc.undo_len(), h.st.message.clone());
+        h.st.message = "before".into();
+        h.st.import_bitmap_bytes(png(), "b.png");
+        assert_eq!((h.st.doc.undo_len(), h.st.message.as_str()), (steps, "before"));
+        assert_ne!(message, "before");
+        h.st.show_refused_change();
+        let lines = h.st.notice.take().unwrap().lines.join(" ");
+        assert!(lines.contains("too many backdrop") && lines.contains("64"), "{lines}");
+        assert!(!lines.contains("km"), "{lines}");
+        // An object that is too far has the text of before.
+        h.st.doc.edit("Far", |d| d.hoop.center = Point::new(f64::NAN, 0.0));
+        h.st.show_refused_change();
+        assert!(h.st.notice.take().unwrap().lines.join(" ").contains("km"));
+    }
+
     #[test]
     fn a_paste_with_no_text_is_found_one_time() {
         use egui::{Event, Key, Modifiers};
@@ -685,15 +788,27 @@ mod tests {
         let command = Modifiers::COMMAND;
         let mut p = PasteKey::default();
         // The press of Ctrl+V does not come; its release does.
-        assert!(p.no_text(&[key(Key::V, false, command)]));
+        assert!(p.no_text(&[key(Key::V, false, command)], true));
         // Text in the clipboard: a paste, and then the release.
-        assert!(!p.no_text(&[Event::Paste("x".into())]));
-        assert!(!p.no_text(&[key(Key::V, false, command)]));
-        assert!(p.no_text(&[key(Key::V, false, command)]), "the next one again");
+        assert!(!p.no_text(&[Event::Paste("x".into())], true));
+        assert!(!p.no_text(&[key(Key::V, false, command)], true));
+        assert!(p.no_text(&[key(Key::V, false, command)], true), "the next one again");
+        // Ctrl comes up before the V.
+        assert!(!p.no_text(&[], true));
+        assert!(!p.no_text(&[], false));
+        assert!(p.no_text(&[key(Key::V, false, Modifiers::NONE)], false));
+        assert!(!p.no_text(&[key(Key::V, false, Modifiers::NONE)], false));
+        // The same after another program was in front: that V is not ours.
+        assert!(!p.no_text(&[], true));
+        assert!(!p.no_text(&[Event::WindowFocused(false)], false));
+        assert!(!p.no_text(&[key(Key::V, false, Modifiers::NONE)], false));
         // A plain V, and Ctrl held down after it.
-        assert!(!p.no_text(&[key(Key::V, true, Modifiers::NONE)]));
-        assert!(!p.no_text(&[key(Key::V, false, command)]));
-        assert!(!p.no_text(&[key(Key::V, false, Modifiers::NONE), key(Key::C, false, command)]));
+        assert!(!p.no_text(&[key(Key::V, true, Modifiers::NONE)], false));
+        assert!(!p.no_text(&[key(Key::V, false, command)], true));
+        // With no Ctrl it is no paste.
+        let mut p = PasteKey::default();
+        assert!(!p.no_text(&[key(Key::V, false, Modifiers::NONE)], false));
+        assert!(!p.no_text(&[key(Key::C, false, command)], true));
     }
 
     #[test]

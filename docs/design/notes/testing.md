@@ -9,7 +9,7 @@ This file has the notes of one area of the project. The probes of the audits and
 - The audit of P27 (the roadmap): the probe is `crates/emb-cli/tests/p27_probe.rs`; its tests run with all the others, and the ignored ones write 3D pictures of words (`EMB_P27_PICTURES=<folder>`).
 - The audit of P25 (the roadmap): the probe is `crates/emb-cli/tests/p25_probe.rs` (`cargo test --release -p emb-cli --test p25_probe -- --ignored --nocapture probe_p25_settings`; `PROBE_N` is the number of random designs, and `PROBE_SEED=<n>` with `probe_p25_one` shows one). A new setting of the stitches goes in its random values.
 - The audit of P26: `crates/emb-cli/tests/p26_probe.rs` tries random designs with objects in objects, branches and functions at stitches (12 of them in each test run; `P26_PROBE=1500 cargo test --release -p emb-cli --test p26_probe` tries more). A new `FunctionKind` goes in its `change`.
-- The audit of P29: `crates/emb-cli/tests/p29_probe.rs` tries random appliqués with random and wrong settings (`P29_PROBE=<number>`), and its ignored test `old_designs` writes random old designs to compare two versions of `emb-cli`; `p29_files.rs` reads the frame-out back from each format.
+- The audit of P29: `crates/emb-cli/tests/p29_probe.rs` tries random appliqués with random and wrong settings (`P29_PROBE=<number>`), and its ignored test `old_designs` writes random old designs to compare two versions of `emb-cli`; `p29_files.rs` reads the frame-out back from each format. `crates/emb-app/src/p29_probe.rs` tries many large pictures (`P29_PICTURES=<number>`).
 
 ## Sew-out kits
 

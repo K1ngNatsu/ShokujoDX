@@ -33,9 +33,15 @@ approval sheet must show it.
 - The picture is drawn from zoom levels, each the mean of the one before in
   linear light, so a small view has no moiré and keeps its mean color.
 - To set a color for the background or for a piece takes its picture away:
-  what the user chose last shows.
+  what the user chose last shows. The design keeps the background colors of
+  before a picture (`background_before`, also for each colorway): they come
+  back when the picture goes. In a design of before this rule, the mean color
+  of the picture stays.
 - A copy of a piece in another design takes its fabric with it.
-- A design with a picture of a fabric has file version 2 (ADR 0281).
+- **Appliqué from Selection** gives each new piece the color and the picture
+  of the fabric that it has most of.
+- A picture does not change what sews: the design keeps file version 1 (ADR
+  0281).
 
 ## Consequences
 

@@ -198,7 +198,8 @@ die ausgewählten Designs auch ausgeben.
   Linien in den Garnfarben, in echter Größe.
 - **Ausgabe > Umrisse exportieren**: die Formen als SVG- oder EMF-Pfade.
 - **Digitalisieren > Schneideplotter-Datei**: die Schnittlinien der
-  Applikationsteile (SVG, DXF).
+  Applikationsteile (SVG, DXF): die Schnittlinie mit ihrem Abstand, oder der
+  Umriss.
 - **Digitalisieren > Schnittbogen**: die Applikationsteile in Originalgröße
   auf Papier, mit Nummern (PDF).
 - **Spezial > Vorlage**: die Strassvorlage (SVG, DXF, PDF).

@@ -20,8 +20,9 @@ A logo or a drawing with a few flat colors gives the best result.
 
 **File > Load Backdrop Picture** puts a PNG, JPEG, BMP, TIFF or GIF picture
 under the design, dimmed, so you can draw on it. A photo from a phone
-comes in upright. The picture is locked, so a click on it does not move
-it.
+comes in upright, and without the place, the time and the camera that the
+phone wrote in it: the design file does not give them to a customer. The
+picture is locked, so a click on it does not move it.
 
 The **Backdrop** part of Object Properties (click an empty place of the
 canvas) has:

@@ -82,7 +82,8 @@ you do not set it).
   fabric piece that you put on.
 - **Cutting line, then stop**: a line on the fabric before the tack-down.
   Cut along it when the machine stops. There is no stop after the tack-down
-  then.
+  then. A hole or a narrow piece with no room for the line has none, and
+  Object Properties says so.
 - **Frame out at the stops**: before each stop, the machine cuts the thread
   and moves the frame out to you, and then it goes back to the exact place.
   **Needle place** sets how far: **Auto** is the back of the hoop. **The
@@ -115,7 +116,8 @@ Break Apart** makes an appliqué of each piece.
 ## Print the pieces
 
 **Digitize > Appliqué > Pattern Sheet** makes a PDF with each piece at full
-size and with a number. Print it at 100 % and measure the test line. A
+size and with a number. The line is the cutting line with its distance if
+the appliqué has one, or the outline. Print it at 100 % and measure the test line. A
 piece that is larger than the paper goes on more sheets: cut them on the
 gray frame and join them at the marks with the same letter. Turn on
 **Pattern sheet of the appliqué (PDF)** in **Output Design**, and the
@@ -125,7 +127,7 @@ worksheet shows the same numbers and a list of the pieces.
 
 If you have a fabric cutting machine, click **Digitize > Appliqué >
 Cutter File**. It writes the cut lines of the appliqué pieces at real
-size, as SVG or DXF. Cut the piece before you sew; then the tack-down
+size, as SVG or DXF: the same lines as on the pattern sheet. Cut the piece before you sew; then the tack-down
 needs no cut.
 
 ## More appliqué

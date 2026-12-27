@@ -31,6 +31,13 @@ must come out, and go back to the exact place.
   PES and PEC a change after a jump needs a needle point there (ADR 0282), and
   VP3 has no jumps: these files have no move, and
   `emb_formats::design_notes` says so in each window and command that writes.
+- **The hoop in a JEF file**: the machine puts the design in the middle of its
+  hoop, and the header names the smallest hoop that holds the records. With
+  the frame out, that is the hoop that holds two times the farthest place on
+  each axis, as the place is on one side only. The sizes in the headers of
+  DST, TBF, U01 and XXX count from the start on each side, so they are right.
+- The record of a stop is at the place of the frame. The canvas shows a
+  function at a stitch where its stitch is (`StitchPlan::function_place`).
 - An Ink/Stitch file has no move; there is a note.
 - A design with it has file version 2.
 

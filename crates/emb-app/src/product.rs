@@ -483,6 +483,9 @@ impl AppState {
         emb_art::decode_fit(&bytes, 64, crate::resources::decode_budget())
             .map_err(|e| format!("{name}: {}", crate::resources::decode_error(&e)))?;
         let pixels = emb_art::picture_size(&bytes).map_err(|e| format!("{name}: {e}"))?;
+        // The design file goes to other people: no place and time of a photo.
+        let bytes = emb_art::metadata::without_metadata(&bytes, crate::resources::decode_budget())
+            .map_err(|e| format!("{name}: {}", crate::resources::decode_error(&e)))?;
         let picture = ProductPicture {
             name: name.to_string(),
             data: Arc::new(bytes),

@@ -97,9 +97,9 @@ tiene el **Fondo**, con el comando **Tela**.
 
 **Imágenes de telas** (junto al fondo) pone una foto de su tela detrás del
 diseño: **Añadir imagen…**, defina el ancho real de la tela de la foto y
-elíjala en **Tela detrás del diseño**. Está en el archivo del proyecto, y
+active **Detrás del diseño** en ella. Está en el archivo del proyecto, y
 cada combinación de colores puede tener la suya. Un color de fondo nuevo la
-reemplaza.
+reemplaza, y **Sin tela detrás del diseño** recupera el color de antes.
 
 ## La rueda de colores
 

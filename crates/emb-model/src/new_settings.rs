@@ -6,9 +6,10 @@
 //! A new setting of an object goes in this file, and in the table of ADR
 //! 0281. A setting that does not change the stitches does not.
 
+use crate::applique::TackDown;
 use crate::{
-    AppliqueParams, DesignObject, FillParams, Functions, LineBorder, ObjectKind, RowEnds, RunningParams, SatinParams,
-    StitchFunction, TrimMode, Underlay, UnderlayLayer,
+    AppliqueParams, AppliquePiece, DesignObject, FillParams, Functions, LineBorder, ObjectKind, RowEnds, RunningParams,
+    SatinParams, StitchFunction, TrimMode, Underlay, UnderlayLayer,
 };
 
 /// `true` if version 0.9.0 cannot read the object, or sews it in another way.
@@ -29,7 +30,7 @@ fn in_kind(k: &ObjectKind) -> bool {
         ObjectKind::Running { params, .. } => in_running(params),
         ObjectKind::Satin { params, .. } => in_satin(params),
         ObjectKind::Fill { params, .. } => in_fill(params),
-        ObjectKind::Applique { params, .. } => in_applique(params),
+        ObjectKind::Applique { pieces, params } => in_applique(params, pieces),
         ObjectKind::Lettering(l) => {
             let edited = l.edits.iter();
             in_satin(&l.satin)
@@ -69,13 +70,17 @@ fn in_satin(p: &SatinParams) -> bool {
 }
 
 /// The steps and the covers (P29, ADR 0303), and the frame out at the stops
-/// (ADR 0304).
-fn in_applique(p: &AppliqueParams) -> bool {
-    (p.placement && p.placement_outside_mm != 0.0)
-        || p.cut_line.is_some()
-        || p.frame_out
-        || (p.cover && (p.cover_edge.is_some() || p.cover_corners))
-        || in_satin(&p.cover_satin)
+/// (ADR 0304), where they change what sews: a step that is off has no
+/// settings, an open side has no corners to turn at.
+fn in_applique(p: &AppliqueParams, pieces: &[AppliquePiece]) -> bool {
+    let closed = |c: &AppliquePiece| c.open_edges.is_empty() || !c.holes.is_empty();
+    let cover = p.cover_edge.is_some() || (p.cover_corners && pieces.iter().any(closed)) || in_satin(&p.cover_satin);
+    let stops = p.placement || p.cut_line.is_some() || p.tack_down != TackDown::None || p.cover;
+    !pieces.is_empty()
+        && ((p.placement && p.placement_outside_mm != 0.0)
+            || p.cut_line.is_some()
+            || (p.frame_out && stops)
+            || (p.cover && cover))
 }
 
 /// The rows (P25, ADR 0259), the parts and the travel (ADR 0261), and the

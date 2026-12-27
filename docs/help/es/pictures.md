@@ -21,8 +21,9 @@ Un logotipo o un dibujo con pocos colores planos da el mejor resultado.
 
 **Archivo > Cargar imagen de fondo** pone una imagen PNG, JPEG, BMP, TIFF
 o GIF atenuada bajo el diseño, para que pueda dibujar sobre ella. Una foto
-de un teléfono llega derecha. La imagen está bloqueada, así un clic sobre
-ella no la mueve.
+de un teléfono llega derecha, y sin el lugar, la hora y la cámara que el
+teléfono escribió en ella: el archivo del diseño no los pasa a un cliente. La
+imagen está bloqueada, así un clic sobre ella no la mueve.
 
 La parte **Imagen de fondo** de Propiedades del objeto (haga clic en un
 lugar vacío del lienzo) tiene:

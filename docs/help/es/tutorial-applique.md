@@ -80,7 +80,8 @@ aspecto 3D (sarga si no la define).
   alrededor de la pieza de tela que pone.
 - **Línea de corte y parada**: una línea sobre la tela antes de la fijación.
   Corte por ella cuando la máquina se detenga. Entonces no hay parada
-  después de la fijación.
+  después de la fijación. Un agujero o una pieza estrecha sin sitio para la
+  línea no la tiene, y las Propiedades del objeto lo dicen.
 - **Sacar el bastidor en las paradas**: antes de cada parada, la máquina
   corta el hilo y saca el bastidor hacia usted; después vuelve al lugar
   exacto. **Lugar de la aguja** define cuánto: **Automático** es la parte
@@ -115,7 +116,8 @@ Separar** crea un aplique de cada pieza.
 ## Imprimir las piezas
 
 **Digitalizar > Aplique > Hoja de patrones** crea un PDF con cada pieza a
-tamaño real y con un número. Imprímalo al 100 % y mida la línea de prueba.
+tamaño real y con un número. La línea es la línea de corte con su distancia,
+si el aplique tiene una, o el contorno. Imprímalo al 100 % y mida la línea de prueba.
 Una pieza más grande que el papel va en varias hojas: córtelas por el marco
 gris y únalas en las marcas con la misma letra. Active **Hoja de patrones
 del aplique (PDF)** en **Producir diseño**, y la hoja de trabajo mostrará
@@ -125,7 +127,8 @@ los mismos números y una lista de las piezas.
 
 Si tiene una máquina para cortar tela, haga clic en **Digitalizar >
 Aplique > Archivo de plóter**. Escribe las líneas de corte de las piezas
-de aplique a tamaño real, como SVG o DXF. Corte la pieza antes de bordar;
+de aplique a tamaño real, como SVG o DXF: las mismas líneas que en la hoja de
+patrones. Corte la pieza antes de bordar;
 así la fijación no necesita corte.
 
 ## Más sobre apliques

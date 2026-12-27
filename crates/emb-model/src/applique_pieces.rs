@@ -8,7 +8,7 @@ use emb_geom::simplify::{Simplify, simplified};
 use emb_geom::{BBox, Path, Point};
 
 use crate::applique::{AppliquePiece, outline_edges};
-use crate::{Design, ObjectId, ObjectKind};
+use crate::{Design, DesignObject, ObjectId, ObjectKind};
 
 /// Lines nearer than two times this close round an area, in mm. The widest
 /// first: through a gap, an area would go on into the one next to it. A
@@ -46,11 +46,71 @@ fn closed_slits(rs: &[Region]) -> Vec<Region> {
     out
 }
 
+/// [`enclosed_area`], with only the lines near `p` first: a drawing with
+/// thousands of lines gives the area of a click in a short time.
+fn area_near(lines: &[Polyline], p: Point, half: f64) -> Option<Region> {
+    let all = BBox::from_points(lines.iter().flat_map(|l| l.points.iter().copied()))?;
+    if !all.contains(p) {
+        return None;
+    }
+    let mut reach = 10.0;
+    loop {
+        let r = Point::new(reach, reach);
+        let window = BBox::new(p - r, p + r);
+        if window.contains(all.min) && window.contains(all.max) {
+            return enclosed_area(lines, p, half);
+        }
+        let near = lines_in(lines, &window);
+        if near
+            .iter()
+            .flat_map(Polyline::segments)
+            .any(|(a, b)| p.distance_to_segment(a, b) < half)
+        {
+            return None;
+        }
+        // The lines out of the window do not touch what is in this box.
+        let inside = window.expand(-4.0 * half - 1.0);
+        if let Some(area) = enclosed_area(&near, p, half).filter(|a| a.outer.iter().all(|q| inside.contains(*q))) {
+            return Some(area);
+        }
+        reach *= 2.5;
+    }
+}
+
+/// The parts of the lines whose segments can be in `window`.
+fn lines_in(lines: &[Polyline], window: &BBox) -> Vec<Polyline> {
+    let mut out: Vec<Polyline> = Vec::new();
+    for l in lines {
+        let mut part: Vec<Point> = Vec::new();
+        let mut end = |part: &mut Vec<Point>| {
+            if part.len() > 1 {
+                out.push(Polyline {
+                    points: std::mem::take(part),
+                    closed: false,
+                });
+            }
+            part.clear();
+        };
+        for (a, b) in l.segments() {
+            if !BBox::from_points([a, b]).is_some_and(|s| s.intersects(window)) {
+                end(&mut part);
+                continue;
+            }
+            if part.is_empty() {
+                part.push(a);
+            }
+            part.push(b);
+        }
+        end(&mut part);
+    }
+    out
+}
+
 /// The piece of fabric in the area round `p` that `lines` enclose, with a
 /// hole for each closed shape in it. Gaps up to 0.8 mm close. `None`: the
 /// lines do not go all round `p`.
 pub fn enclosed_piece(lines: &[Polyline], p: Point) -> Option<AppliquePiece> {
-    let r = GAP_HALF_MM.iter().find_map(|half| enclosed_area(lines, p, *half))?;
+    let r = GAP_HALF_MM.iter().find_map(|half| area_near(lines, p, *half))?;
     let r = closed_slits(&[r]).into_iter().find(|r| r.contains(p))?;
     Some(piece_of(&r))
 }
@@ -155,6 +215,23 @@ pub fn merged_pieces(pieces: &[AppliquePiece]) -> Vec<AppliquePiece> {
     out
 }
 
+/// The pieces of the appliqué `o` for the object `host`: a piece that has the
+/// fabric color of its object keeps that color there.
+pub fn pieces_with_fabric_of(o: &DesignObject, host: &DesignObject) -> Vec<AppliquePiece> {
+    let (ObjectKind::Applique { pieces, params }, ObjectKind::Applique { params: new, .. }) = (&o.kind, &host.kind)
+    else {
+        return Vec::new();
+    };
+    let mut pieces = pieces.clone();
+    for p in &mut pieces {
+        let color = p.fabric_color(params);
+        if p.fabric_color(new) != color {
+            p.fabric = Some(color);
+        }
+    }
+    pieces
+}
+
 impl Design {
     /// The appliqués `ids` become one object, in the place of the first one,
     /// and their pieces that touch become one piece. Returns the object, how
@@ -176,14 +253,7 @@ impl Design {
             .cloned()
             .collect();
         let first = objs.first()?.id;
-        let before: Vec<AppliquePiece> = objs
-            .iter()
-            .filter_map(|o| match &o.kind {
-                ObjectKind::Applique { pieces, .. } => Some(pieces.clone()),
-                _ => None,
-            })
-            .flatten()
-            .collect();
+        let before: Vec<AppliquePiece> = objs.iter().flat_map(|o| pieces_with_fabric_of(o, &objs[0])).collect();
         let after = merged_pieces(&before);
         if after.len() == before.len() || after.is_empty() {
             return None;
@@ -327,6 +397,32 @@ mod tests {
         assert!((area(&one[0]) - sum).abs() < 40.0, "{} {sum}", area(&one[0]));
     }
 
+    /// The area is the same with the lines near the place only.
+    #[test]
+    fn the_lines_near_a_place_give_the_same_area() {
+        let mut lines = window();
+        lines.extend(Path::ellipse(p(30.0, 10.0), 3.0, 3.0).flatten(0.05));
+        lines.extend(Path::ellipse(p(50.0, 40.0), 200.0, 180.0).flatten(0.05));
+        let whole = |rs: &[Region]| rs.iter().map(Region::area).sum::<f64>();
+        let mut found = 0;
+        for i in 0..24 {
+            for j in 0..20 {
+                let at = p(9.7 * f64::from(i) - 60.0, 8.9 * f64::from(j) - 50.0);
+                for half in GAP_HALF_MM {
+                    let (a, b) = (area_near(&lines, at, half), enclosed_area(&lines, at, half));
+                    assert_eq!(a.is_some(), b.is_some(), "{at:?}");
+                    let (Some(a), Some(b)) = (a, b) else { continue };
+                    let other = whole(&region::xor(std::slice::from_ref(&a), std::slice::from_ref(&b)));
+                    // (Where a sharp corner is cut off is not the same to the
+                    // bit: less than 0.5 of about 400 mm2, on the lines.)
+                    assert!(other < 0.5, "{at:?}: {other}");
+                    found += 1;
+                }
+            }
+        }
+        assert!(found > 300, "{found}");
+    }
+
     #[test]
     fn pieces_that_touch_merge_and_the_others_stay() {
         let square = |x: f64, w: f64| AppliquePiece::new(Path::rect(BBox::new(p(x, 0.0), p(x + w, 10.0))), Vec::new());
@@ -370,6 +466,41 @@ mod tests {
         assert_eq!(d.merge_applique_pieces(&ids), Some((ids[0], 2, 0)));
         assert_eq!(d.objects().len(), 1);
         assert_eq!(d.merge_applique_pieces(&ids), None);
+    }
+
+    /// Each piece keeps the fabric of its object, and a merged one has that
+    /// of its largest part.
+    #[test]
+    fn a_merge_keeps_the_fabric_of_each_piece() {
+        let square = |x: f64, w: f64| AppliquePiece::new(Path::rect(BBox::new(p(x, 0.0), p(x + w, 10.0))), Vec::new());
+        let mut d = Design::new("m");
+        let t = d.add_thread("red", Rgb(1, 2, 3));
+        let mut add = |x: f64, w: f64, fabric: Option<Rgb>| {
+            d.add_object(
+                t,
+                ObjectKind::Applique {
+                    pieces: vec![square(x, w)],
+                    params: AppliqueParams {
+                        fabric,
+                        ..Default::default()
+                    },
+                },
+            )
+        };
+        let (red, blue) = (Rgb(200, 0, 0), Rgb(0, 0, 200));
+        let ids = [
+            add(0.0, 10.0, Some(red)),
+            add(10.0, 20.0, Some(blue)),
+            add(50.0, 10.0, None),
+            add(70.0, 10.0, Some(red)),
+        ];
+        let (id, n, _) = d.merge_applique_pieces(&ids).unwrap();
+        assert_eq!(n, 3);
+        let ObjectKind::Applique { pieces, params } = &d.object(id).unwrap().kind else {
+            panic!()
+        };
+        let colors: Vec<Rgb> = pieces.iter().map(|p| p.fabric_color(params)).collect();
+        assert_eq!(colors, [blue, crate::DEFAULT_FABRIC_COLOR, red]);
     }
 
     #[test]

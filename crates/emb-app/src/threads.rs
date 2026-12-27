@@ -342,6 +342,7 @@ fn colorway_section(ui: &mut egui::Ui, st: &mut AppState) {
                     d.fabric_mix = Some(c);
                     // The two colors take the place of a picture.
                     d.background_picture = None;
+                    d.background_before = None;
                 });
         }
         if ui

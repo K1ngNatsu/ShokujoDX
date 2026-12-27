@@ -24,6 +24,7 @@
 //!   ADR 0133).
 //! - `part_outlines`: outlines from the parts (ADR 0131 and later).
 //! - `file_check`: the check of a stitch file and its fixes (ADR 0172).
+//! - `metadata`: a picture file with no data about the user (ADR 0307).
 //! - `smart`: picture to design (the steps of the guided wizard: detail,
 //!   colors, stitch types, sew order; ADR 0029).
 //!
@@ -41,6 +42,7 @@ pub mod cross;
 pub mod cutout;
 pub mod file_check;
 mod maxflow;
+pub mod metadata;
 pub mod part_fills;
 pub mod part_objects;
 pub mod part_outlines;

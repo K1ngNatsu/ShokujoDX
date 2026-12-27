@@ -1084,7 +1084,11 @@ fn scenes() -> Vec<Scene> {
         st.doc.edit("Steps", |d| {
             if let Some(emb_model::ObjectKind::Applique { params, .. }) = d.object_mut(id).map(|o| &mut o.kind) {
                 params.set_cover_kind(emb_model::Cover::ALL[3]);
-                params.cut_line = Some(Default::default());
+                // (No room for the line in the holes: the hint shows.)
+                params.cut_line = Some(emb_model::CutLine {
+                    outside_mm: 5.0,
+                    ..Default::default()
+                });
                 params.frame_out = true;
             }
             d.frame_out = Some(emb_geom::Point::new(0.0, -500.0));

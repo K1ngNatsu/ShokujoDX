@@ -64,10 +64,9 @@ pub fn pieces(design: &Design) -> Vec<PatternPiece> {
         let mut order: Vec<_> = pieces.iter().collect();
         order.sort_by_key(|p| p.layer);
         for pc in order {
-            let rings: Vec<Vec<Point>> = std::iter::once(&pc.outer)
-                .chain(&pc.holes)
-                .flat_map(|p| p.flatten(0.02))
-                .map(|l| l.points.iter().map(|q| to_out.apply(*q)).collect())
+            // The lines to cut along: the cutting line, if there is one.
+            let rings: Vec<Vec<Point>> = (pc.cut_rings(params, 0.02).iter())
+                .map(|ring| ring.iter().map(|q| to_out.apply(*q)).collect())
                 .filter(|r: &Vec<Point>| r.len() >= 3)
                 .collect();
             if rings.is_empty() {

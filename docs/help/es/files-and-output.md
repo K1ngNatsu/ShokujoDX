@@ -197,7 +197,7 @@ diseños también puede producir los diseños seleccionados.
   como líneas en los colores de hilo, a tamaño real.
 - **Producción > Exportar contornos**: las formas como trazados SVG o EMF.
 - **Digitalizar > Archivo de plóter**: las líneas de corte de las piezas
-  de aplique (SVG, DXF).
+  de aplique (SVG, DXF): la línea de corte con su distancia, o el contorno.
 - **Digitalizar > Hoja de patrones**: las piezas de aplique a tamaño real en
   papel, con números (PDF).
 - **Especial > Plantilla**: la plantilla de strass (SVG, DXF, PDF).

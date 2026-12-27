@@ -13,6 +13,11 @@ worksheet.
 - `emb_render::pattern_sheet` gives each piece of each appliqué a number, in
   the order of the objects, the lower layers of an object first. The number is
   always of the full design, also when objects are selected.
+- **The line to cut along** is the cutting line of the appliqué with its
+  offset (`AppliquePiece::cut_rings`), if the appliqué has one, and else the
+  outline. So a piece from paper has the size of a piece that is cut on the
+  machine. The cutter file has the same line. A piece that is too narrow for
+  its cutting line has the outline.
 - The pieces lie in rows, as they lie in the hoop. A piece that fits only when
   it is turned by 90° is turned, and its text says so.
 - **A piece that is larger than the paper** goes on more sheets. Each sheet
@@ -30,7 +35,8 @@ worksheet.
 
 ## Consequences
 
-- The sheet has the outline of the piece, not the placement line or the
-  cutting line with their offsets.
+- With no cutting line, or with one that has no offset, the sheet and the
+  cutter file are the outline, as before.
+- The sheet does not show the placement line.
 - The outline is seen from the front. For a paper that goes on the back of
   the fabric the user prints a mirrored sheet with the print program.

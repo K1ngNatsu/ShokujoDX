@@ -940,6 +940,44 @@ designs give the same DST, PES, VP3, JSON and SVG files as the program
 before the phase, to the bit. No old golden snapshot changed. The size in the
 PDF of the pattern sheet is within 0.05 mm, over the joined pages too.
 
+**The independent review (2026-12-27).** Another reader looked at the
+finished phase and tried 600 random designs. Each finding was proved again,
+fixed, and has a test:
+
+- **JEF**: with the frame out, the header named a hoop that does not hold the
+  place of the needle. It names one that does (ADR 0304). The sizes in the
+  headers of the other formats were right.
+- The placement and the cutting line turned inside out in a hole or a strip
+  that is smaller than their offset. There is no line there now, in the
+  Ink/Stitch file too, and Object Properties says so (ADR 0303).
+- Merge Fabric Pieces gave all pieces the color of the first object, and did
+  not say that the thread changes. Combine Appliqué had the same fault.
+  Appliqué from Selection lost the picture of the fabric.
+- Fill with Fabric took the settings of the program and not the current ones.
+- Ctrl+V of a picture did nothing when Ctrl came up before the V.
+- The line of an edge stitch cut across curves (up to 0.8 mm).
+- No Fabric Behind the Design kept the mean color of the picture as the
+  background. The colors of before come back (ADR 0301).
+- A picture that the design refused gave the message about 1 km, and
+  "Backdrop loaded". Two commands made an undo step with no change.
+- The cutter file and the pattern sheet had the outline when the appliqué has
+  a cutting line with an offset (ADR 0306).
+- File version 2 also for designs that sew the same without the new settings:
+  pictures, and settings of a step that is off (ADR 0281).
+- The mark of a stop at a stitch was at the place of the frame and not at its
+  stitch. (The record of Needle Out is the next one, which can be the trim
+  before a stop: that is right.)
+- Fill with Fabric stopped the program for 0.9 s in a drawing with 6000 lines
+  that cross, and in debug for 35 s. It takes the lines near the click first
+  (0.01 s), and it runs on a thread (ADR 0305).
+- A backdrop picture and the photo of a product had the place, the time and
+  the camera of the photo in the design file (ADR 0307).
+
+Tried now, with tests: many large pictures with undo, recovery files, a
+template and the library (`crates/emb-app/src/p29_probe.rs`), the total limit,
+and the frame out with the needle plan of TBF and U01 and with the trim code of
+each machine (`p29_files.rs`).
+
 **Open.** The run on the owner's Tajima
 (`tools/make-sewout-kit-p29.py`). The known limits are in section 5 of
 `open-work.md`.

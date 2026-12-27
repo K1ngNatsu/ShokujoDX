@@ -277,3 +277,193 @@ fn wrong_settings_do_no_harm() {
     }
     assert!(opened > n / 4, "{opened} of {n}");
 }
+
+/// Random appliqués in random hoops with a layout of more hoopings: the frame
+/// goes out inside the field of each hooping, before each of its stops, and
+/// the machine files of the hooping have the place.
+#[test]
+fn the_frame_out_in_random_hooping_layouts() {
+    use emb_model::hooping::HoopingLayout;
+    use emb_model::{HoopCatalog, Rotation, StitchKind};
+    let n = std::env::var("P29_PROBE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(150);
+    let hoops = HoopCatalog::builtin();
+    let mut r = Random(331);
+    let (mut layouts, mut outs, mut more) = (0, 0, 0);
+    for k in 0..n {
+        let mut d = Design::new("layout");
+        let t = d.add_thread("a", Rgb(200, 0, 0));
+        for _ in 0..2 + r.below(5) {
+            let mut kind = old_applique(&mut r);
+            if let ObjectKind::Applique { pieces, params } = &mut kind {
+                pieces.truncate(1);
+                let c = Point::new(r.between(-150.0, 150.0), r.between(-150.0, 150.0));
+                let size = r.between(8.0, 25.0);
+                pieces[0] = AppliquePiece::new(blob(&mut r, c, size), Vec::new());
+                params.frame_out = true;
+                params.cut_line = r.yes().then(Default::default);
+            }
+            d.add_object(t, kind);
+        }
+        d.rotation = [Rotation::Deg0, Rotation::Deg90, Rotation::Deg180, Rotation::Deg270][r.below(4)];
+        d.frame_out = r
+            .yes()
+            .then(|| Point::new(r.length(-300.0, 300.0), r.length(-300.0, 300.0)));
+        let hoop = &hoops.hoops[r.below(hoops.hoops.len())];
+        let Some(l) = HoopingLayout::auto(&d, hoop, 5.0, 5.0) else {
+            continue;
+        };
+        d.hooping = Some(l.clone());
+        let Ok(d) = project::from_str(&project::to_string(&d)) else {
+            continue;
+        };
+        layouts += 1;
+        let parts = d.hoopings_of(&hoops).unwrap();
+        more += usize::from(parts.len() > 1);
+        for (i, h) in parts.iter().enumerate() {
+            let field = l.hoopings[i].hoop_of(hoop);
+            let options = emb_stitch::PlanOptions {
+                hoop: Some(field.clone()),
+                ..Default::default()
+            };
+            for opts in [emb_stitch::PlanOptions::default(), options] {
+                let s = emb_stitch::build_plan(&h.design, &opts, &mut Default::default()).stitches;
+                for (j, rec) in s.records.iter().enumerate() {
+                    if rec.kind != StitchKind::FrameOut {
+                        continue;
+                    }
+                    assert!(field.contains(rec.pos, 4.99), "{k} {i} {}: {:?}", hoop.id, rec.pos);
+                    let next = s.records[j + 1].kind;
+                    assert!(matches!(next, StitchKind::Stop | StitchKind::ColorChange), "{k}");
+                    outs += 1;
+                }
+                if s.stitch_count() > 0 {
+                    let bytes = emb_formats::write_machine("dst", &s, "x", "20000101000000").unwrap();
+                    let back = emb_formats::read_machine("dst", &bytes).unwrap();
+                    let stops = |s: &emb_model::StitchDesign| {
+                        let halt =
+                            |r: &&emb_model::StitchRecord| matches!(r.kind, StitchKind::Stop | StitchKind::ColorChange);
+                        s.records.iter().filter(halt).count()
+                    };
+                    assert_eq!(stops(&back), stops(&s), "{k} {i}");
+                }
+            }
+        }
+    }
+    assert!(
+        layouts > n / 3 && more > n / 5 && outs > n,
+        "{layouts} {more} {outs} of {n}"
+    );
+}
+
+/// The time of a click of Fill with Fabric in a drawing with many lines that
+/// cross.
+#[test]
+#[ignore = "measures the time"]
+fn time_of_a_click_of_fill_with_fabric() {
+    for n in [500, 2000, 6000] {
+        let mut r = Random(4);
+        let lines: Vec<emb_geom::Polyline> = (0..n)
+            .map(|_| {
+                let p = |r: &mut Random| Point::new(r.between(-150.0, 150.0), r.between(-150.0, 150.0));
+                let a = p(&mut r);
+                let long = r.between(5.0, 40.0);
+                let turn = r.between(0.0, std::f64::consts::TAU);
+                let b = a + Point::new(long * emb_geom::math::cos(turn), long * emb_geom::math::sin(turn));
+                emb_geom::Polyline {
+                    points: vec![a, b],
+                    closed: false,
+                }
+            })
+            .collect();
+        for at in [Point::new(1.0, 2.0), Point::new(60.0, -40.0), Point::new(400.0, 0.0)] {
+            let start = std::time::Instant::now();
+            let piece = emb_model::applique_pieces::enclosed_piece(&lines, at);
+            println!("{n} lines at {at:?}: {:?}, {}", start.elapsed(), piece.is_some());
+        }
+    }
+}
+
+/// With functions at stitches and the frame out at the stops, the plan says
+/// the right record for each function and stop, and the canvas shows the
+/// function at its stitch and not where the frame is.
+#[test]
+fn a_function_has_its_own_record_with_the_frame_out() {
+    use emb_model::{FunctionKind, StitchFunction, StitchKind, StitchPlace};
+    let n = std::env::var("P29_PROBE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(150);
+    let mut r = Random(1507);
+    let (mut seen, mut out) = (0, 0);
+    for k in 0..n {
+        let mut d = old_design(&mut r);
+        let threads: Vec<_> = d.threads.iter().map(|t| t.id).collect();
+        for id in d.objects().iter().map(|o| o.id).collect::<Vec<_>>() {
+            let functions = (0..r.below(5))
+                .map(|_| {
+                    let at = Point::new(r.between(-50.0, 50.0), r.between(-50.0, 50.0));
+                    let place = StitchPlace {
+                        along: r.between(0.0, 1.0),
+                        under: r.yes(),
+                        ..StitchPlace::at(at)
+                    };
+                    let kind = match r.below(8) {
+                        0 => FunctionKind::Stop { note: String::new() },
+                        1 => FunctionKind::Stop { note: "note".into() },
+                        2 => FunctionKind::Trim,
+                        4 => FunctionKind::NeedleOut,
+                        5 => FunctionKind::NeedleIn,
+                        6 => FunctionKind::EmptyStitches { count: 3 },
+                        7 => FunctionKind::EmptyJumps { count: 3 },
+                        _ => FunctionKind::Color {
+                            thread: threads[r.below(threads.len())],
+                        },
+                    };
+                    StitchFunction::new(place, kind)
+                })
+                .collect();
+            let o = d.object_mut(id).unwrap();
+            o.stitch_functions = functions;
+            if let ObjectKind::Applique { params, .. } = &mut o.kind {
+                params.frame_out = true;
+                params.cut_line = r.yes().then(Default::default);
+            }
+        }
+        let plan = emb_cli::plan(&d, &emb_cli::plan_options(&d, None).unwrap());
+        let s = &plan.stitches.records;
+        out += s.iter().filter(|r| r.kind == StitchKind::FrameOut).count();
+        for f in &plan.functions {
+            let kind = &d.object(f.object).unwrap().stitch_functions[f.index].kind;
+            let made = s[f.record].kind;
+            let right = match kind {
+                FunctionKind::Trim => made == StitchKind::Trim,
+                FunctionKind::Color { .. } => made == StitchKind::ColorChange,
+                FunctionKind::Stop { .. } => matches!(made, StitchKind::Stop | StitchKind::ColorChange),
+                // (Empty stitches and the needle in: a record of the sewing.
+                // Needle Out has the record after it.)
+                _ => true,
+            };
+            assert!(right, "{k}: {kind:?} at {} is {made:?}", f.record);
+            // The frame goes out to the back of the hoop, 85 mm from its
+            // middle; no function is there.
+            let place = plan.function_place(f).unwrap();
+            let outs = s.iter().filter(|r| r.kind == StitchKind::FrameOut);
+            assert!(
+                outs.clone().all(|o| o.pos.distance(place) > 1.0),
+                "{k}: {kind:?} {place:?}"
+            );
+            seen += 1;
+        }
+        for stop in &plan.stops {
+            let made = s[stop.record].kind;
+            assert!(
+                matches!(made, StitchKind::Stop | StitchKind::ColorChange),
+                "{k}: {stop:?} is {made:?}"
+            );
+        }
+    }
+    assert!(seen > n && out > n, "{seen} {out}");
+}

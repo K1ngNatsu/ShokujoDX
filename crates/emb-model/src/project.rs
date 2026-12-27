@@ -282,14 +282,11 @@ struct ProjectOut<'a> {
 /// it does not know, with no message. A design has version 2, which such a
 /// program refuses, when it has a setting that version 0.9.0 cannot read or
 /// would sew in another way with no word (ADR 0281): one of an object
-/// (`new_settings`), or the length of the travel stitches of the design. It
-/// also has version 2 when that program would lose pictures of the user
-/// (ADR 0300).
+/// (`new_settings`), or the length of the travel stitches of the design.
+/// Pictures do not change what sews.
 pub fn version_of(design: &Design) -> u64 {
     let needs = crate::new_settings::in_object;
-    let pictures = !design.pictures.is_empty() || !design.fabric_pictures.is_empty();
-    let new = pictures
-        || design.travel_stitch_mm.is_some()
+    let new = design.travel_stitch_mm.is_some()
         || design.objects().iter().any(|o| needs(o))
         || kept_originals(design).any(needs)
         || (design.product.iter().flat_map(|p| &p.extras)).any(|e| version_of(&e.design) > 1);

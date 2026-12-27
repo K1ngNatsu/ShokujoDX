@@ -247,6 +247,11 @@ fn cases() -> Vec<Case> {
             _ => panic!(),
         }
     }
+    fn open_side(d: &mut Design) {
+        if let ObjectKind::Applique { pieces, .. } = &mut d.object_mut(ObjectId(APPLIQUE)).unwrap().kind {
+            pieces[0].open_edges = vec![0];
+        }
+    }
     case!("offset of the placement line", 2, |d| applique(d)
         .placement_outside_mm = 1.5);
     case!("offset of no placement line", 1, |d| {
@@ -267,6 +272,21 @@ fn cases() -> Vec<Case> {
         applique(d).set_cover_kind(Cover::Blanket);
         applique(d).cover = false;
     });
+    case!("settings of no cover", 1, |d| {
+        applique(d).cover = false;
+        applique(d).cover_satin.repeats = 3;
+        applique(d).cover_corners = true;
+    });
+    case!("corners of a cover with an open side", 1, |d| {
+        applique(d).cover_corners = true;
+        open_side(d);
+    });
+    case!("open side", 1, open_side);
+    case!("frame out with nothing that sews", 1, |d| {
+        let p = applique(d);
+        (p.placement, p.tack_down, p.cover) = (false, emb_model::applique::TackDown::None, false);
+        p.frame_out = true;
+    });
     // P28 and P33: nothing that changes the stitches.
     case!("status and words", 1, |d| {
         d.status = Some(emb_model::order::DesignStatus::Approved);
@@ -276,10 +296,10 @@ fn cases() -> Vec<Case> {
     all
 }
 
-/// Pictures do not change the stitches, but an older program would lose them
-/// with no word (ADR 0300, 0301).
+/// Pictures do not change the stitches: an older program opens the design (ADR
+/// 0281, 0300, 0301).
 #[test]
-fn pictures_of_the_user_give_version_2() {
+fn pictures_of_the_user_give_version_1() {
     let version = |d: &Design| {
         let value: serde_json::Value = serde_json::from_str(&project::to_string(d)).unwrap();
         value["version"].as_u64().unwrap()
@@ -289,8 +309,6 @@ fn pictures_of_the_user_give_version_2() {
     d.add_backdrop(backdrop());
     assert_eq!(version(&d), 1, "one picture, as before");
     d.add_backdrop(backdrop());
-    assert_eq!(version(&d), 2);
-    d.clear_backdrops();
     assert_eq!(version(&d), 1);
     d.fabric_pictures.push(emb_model::FabricPicture {
         id: 1,
@@ -300,7 +318,8 @@ fn pictures_of_the_user_give_version_2() {
         width_mm: 20.0,
         color: Rgb(200, 190, 180),
     });
-    assert_eq!(version(&d), 2);
+    d.set_background_picture(Some(1));
+    assert_eq!(version(&d), 1);
 }
 
 #[test]

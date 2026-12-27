@@ -29,20 +29,30 @@ picture tools and the picture program of the computer.
   objects of the program have priority while they are in the clipboard. The
   window system layer of egui gives no event for a clipboard with only a
   picture: the press of Ctrl+V does not come, and its release does. The
-  program finds the paste from that. **Artwork > Paste Picture** does the
+  program finds the paste from that, also when Ctrl comes up before the V.
+  **Artwork > Paste Picture** does the
   same with a click.
 - The picture is read with `arboard`, the crate that egui uses for text.
   It was in `Cargo.lock` already, so there is no new crate. The browser
   version has no such command result: it says that there is no picture.
 - The bytes are shared (`Arc`), so an undo step does not copy them.
+- The canvas reads one new picture in each frame, so a design with many photos
+  does not stop the program when it opens. The first four pictures show with up
+  to 4096 pixels on a side, the next eight with 2048 and the others with 1024:
+  64 photos would else take 4 GB on the graphics card. The tools use the full
+  picture.
 - **Limits**: 64 backdrops and 64 pictures of fabrics, and 512 MiB for all
   pictures of a design with more than one. A file over a limit does not
-  open, with a message, and a command that goes over it does nothing.
-- A design with a second picture has file version 2 (ADR 0281). An older
-  program would drop the picture at the next save, with no message.
+  open, with a message. A command that goes over it changes nothing, and its
+  notice names the limits.
+- A second picture does not change what sews, so the design keeps file
+  version 1 (ADR 0281), and an older program opens it.
+- A new picture loses the data about the user before it goes in (ADR 0307).
 
 ## Consequences
 
+- An older program shows only the current picture, and when it saves the
+  design, the others are gone. The help says so.
 - Trace and the wizard use one picture at a time: the current one.
 - The other program that edits a picture gets its picture back in the right
   place, also when the user chose another picture since.

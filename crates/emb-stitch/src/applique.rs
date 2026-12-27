@@ -3,6 +3,7 @@
 
 use emb_geom::region::{ring_contains, ring_signed_area};
 use emb_geom::{Path, Point, Polyline};
+use emb_model::applique::line_outside;
 use emb_model::{AppliqueParams, AppliquePiece, SatinGeometry, SatinParams, TackDown, Underlay, outline_edges};
 
 use crate::object::{FLATTEN_TOL_MM, Run, RunLink, StopReason};
@@ -150,10 +151,36 @@ fn satin_run(center: &[Point], closed: bool, corners: bool, width: f64, p: &Sati
         })
 }
 
-/// A distance from the outline that the engine makes, mm (a wrong value in
-/// a file must not put a line kilometers away).
-fn outside(v: f64) -> f64 {
-    if v.is_finite() { v.clamp(-10.0, 10.0) } else { 0.0 }
+/// The rings of a line at `outside_mm` from the outlines of `rings` (of the
+/// pieces of one layer), each from its point nearest to the start of its
+/// ring. A ring with no room for the line is left out (ADR 0303).
+fn line_rings<'a>(
+    pieces: impl Iterator<Item = &'a AppliquePiece>,
+    rings: impl Iterator<Item = (&'a Ring, Point)>,
+    outside_mm: f64,
+) -> Vec<Vec<Point>> {
+    let by = line_outside(outside_mm);
+    if by == 0.0 {
+        return rings.map(|(r, at)| from_nearest(r.points.clone(), at)).collect();
+    }
+    let starts: Vec<(bool, Point)> = rings.map(|(r, at)| (r.hole, at)).collect();
+    let mut out = Vec::new();
+    for r in pieces.flat_map(|p| p.moved(by, FLATTEN_TOL_MM)) {
+        let rings = std::iter::once((false, r.outer)).chain(r.holes.into_iter().map(|h| (true, h)));
+        for (hole, ring) in rings.filter(|(_, ring)| ring.len() > 2) {
+            let far = |at: Point| {
+                let d = ring.iter().map(|p| p.distance(at));
+                d.fold(f64::INFINITY, f64::min)
+            };
+            let of_kind = starts.iter().filter(|s| s.0 == hole).map(|s| s.1);
+            let at = of_kind.min_by(|a, b| far(*a).total_cmp(&far(*b)));
+            out.push(match at {
+                Some(at) => from_nearest(ring, at),
+                None => ring,
+            });
+        }
+    }
+    out
 }
 
 /// An edge stitch along `line` (from its first point), with its prongs
@@ -214,24 +241,30 @@ pub fn applique_runs(pieces: &[AppliquePiece], p: &AppliqueParams, entry: Point)
     let mut fabric_at: Vec<usize> = Vec::new();
     // The runs after a cut line, which get the stop to cut along it.
     let mut trim_at: Vec<usize> = Vec::new();
+    // The fabric of the layer before was cut along its cutting line.
+    let mut cut_before = false;
     for (li, &layer) in layers.iter().enumerate() {
         let layer_start = runs.len();
         // The run that the stop to cut along the cut line is before.
         let mut cut_at = None;
         let of_layer = || rings.iter().zip(&starts).filter(move |((_, _, l), _)| *l == layer);
+        let lines = |outside_mm: f64| {
+            let own = pieces.iter().filter(|p| p.layer == layer);
+            line_rings(own, of_layer().map(|((r, _, _), at)| (r, *at)), outside_mm)
+        };
         if p.placement {
-            for ((r, _, _), at) in of_layer() {
-                let line = r.offset(-outside(p.placement_outside_mm));
-                runs.push(loop_run(from_nearest(line, *at), p.placement_stitch_mm));
+            for line in lines(p.placement_outside_mm) {
+                runs.push(loop_run(line, p.placement_stitch_mm));
             }
         }
         let tack_start = runs.len();
         if let Some(cut) = &p.cut_line {
-            for ((r, _, _), at) in of_layer() {
-                let line = from_nearest(r.offset(-outside(cut.outside_mm)), *at);
+            for line in lines(cut.outside_mm) {
                 runs.push(loop_run(line, cut.stitch_mm));
             }
-            cut_at = Some(runs.len());
+            // With no room for the line, the fabric is cut after the
+            // tack-down.
+            cut_at = (runs.len() > tack_start).then_some(runs.len());
         }
         for ((r, _, _), at) in of_layer() {
             let line = from_nearest(r.offset(p.tack_inset_mm), *at);
@@ -256,13 +289,14 @@ pub fn applique_runs(pieces: &[AppliquePiece], p: &AppliqueParams, entry: Point)
         }
         // The fabric of the layer before is cut before this layer starts.
         if li > 0
-            && cut_at.is_none()
+            && !cut_before
             && p.trim_stop
             && let Some(r) = runs.get_mut(layer_start)
             && r.stop.is_none()
         {
             r.stop = Some(StopReason::TrimFabric);
         }
+        cut_before = cut_at.is_some();
         steps.push(tack_start);
     }
 
@@ -272,8 +306,12 @@ pub fn applique_runs(pieces: &[AppliquePiece], p: &AppliqueParams, entry: Point)
         // The centerline of the cover, so that it goes `cover_outside_mm` outside the outline.
         let shift = w / 2.0 - p.cover_outside_mm;
         for ((r, open, _), at) in rings.iter().zip(&starts).filter(|_| p.cover_edge.is_some()) {
-            let out = outside(p.cover_outside_mm);
+            let out = line_outside(p.cover_outside_mm);
             let (line, inside) = (r.offset(-out), r.offset(0.1 - out));
+            // (A small hole with no room for the line.)
+            if ring_signed_area(&line) * ring_signed_area(&r.points) <= 0.0 {
+                continue;
+            }
             match r.covered_spans(open) {
                 None => {
                     let k = (0..line.len())
@@ -312,7 +350,7 @@ pub fn applique_runs(pieces: &[AppliquePiece], p: &AppliqueParams, entry: Point)
             }
         }
         if p.trim_stop
-            && p.cut_line.is_none()
+            && !cut_before
             && cover_start > 0
             && let Some(r) = runs.get_mut(cover_start)
         {
@@ -392,6 +430,54 @@ mod tests {
     }
 
     use super::*;
+
+    /// A line with no room is not there, and does not turn inside out. The
+    /// operator cuts after the tack-down then.
+    #[test]
+    fn a_line_with_no_room_is_left_out() {
+        let hole = Path::ellipse(Point::new(15.0, 15.0), 2.0, 2.0);
+        let mut piece = square(30.0);
+        piece.holes.push(hole);
+        let p = AppliqueParams {
+            placement_outside_mm: 5.0,
+            cover: false,
+            ..Default::default()
+        };
+        let runs = applique_runs(std::slice::from_ref(&piece), &p, Point::ZERO);
+        // The placement line of the outline, and two tack-downs.
+        assert_eq!(runs.len(), 3);
+        assert!((bbox(&runs[0]).width() - 40.0).abs() < 1e-6);
+        assert_eq!(runs[1].stop, Some(StopReason::PlaceFabric));
+        let strip = AppliquePiece::new(Path::rect(BBox::new(Point::ZERO, Point::new(40.0, 1.0))), Vec::new());
+        let p = AppliqueParams {
+            cut_line: Some(emb_model::CutLine {
+                outside_mm: -3.0,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let plain = AppliqueParams {
+            cut_line: None,
+            ..p.clone()
+        };
+        let of = |p: &AppliqueParams, pieces: &[AppliquePiece]| -> Vec<(Vec<Point>, Option<StopReason>)> {
+            let runs = applique_runs(pieces, p, Point::ZERO);
+            runs.into_iter().map(|r| (r.points, r.stop)).collect()
+        };
+        assert_eq!(
+            of(&p, std::slice::from_ref(&strip)),
+            of(&plain, std::slice::from_ref(&strip))
+        );
+        // The strip on the layer over the square: its fabric has no line, and
+        // that of the square has.
+        let mut over = strip;
+        over.layer = 1;
+        let stops: Vec<_> = (of(&p, &[square(30.0), over]).into_iter())
+            .filter_map(|r| r.1)
+            .collect();
+        use StopReason::{CutFabric, PlaceFabric, TrimFabric};
+        assert_eq!(stops, [PlaceFabric, CutFabric, PlaceFabric, TrimFabric]);
+    }
 
     #[test]
     fn a_cut_line_moves_the_stop_to_cut() {

@@ -22,8 +22,10 @@ Ergebnis.
 
 **Datei > Hintergrundbild laden** legt ein PNG-, JPEG-, BMP-, TIFF- oder
 GIF-Bild abgeblendet unter das Design, damit Sie darauf zeichnen können.
-Ein Foto von einem Telefon kommt aufrecht an. Das Bild ist gesperrt, darum
-verschiebt ein Klick darauf es nicht.
+Ein Foto von einem Telefon kommt aufrecht an, und ohne den Ort, die Zeit und
+die Kamera, die das Telefon hineingeschrieben hat: Die Designdatei gibt sie
+nicht an Kunden weiter. Das Bild ist gesperrt, darum verschiebt ein Klick
+darauf es nicht.
 
 Der Teil **Hintergrundbild** der Objekteigenschaften (klicken Sie auf eine
 leere Stelle der Arbeitsfläche) hat:

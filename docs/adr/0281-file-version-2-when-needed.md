@@ -54,8 +54,8 @@ the program of that tag (`tests/file_version.rs` writes the files).
 | Stop, color change, needle out at a stitch (P26) | leaves them out | 2 |
 | An object inside another one (P26) | sews it after its host, so another thread can be on top | 2 |
 | Trim, empty stitches, empty jumps at a stitch (P26) | leaves them out | 1, as decided above |
-| Appliqué: the offset of the placement line, the cutting line, the frame out at the stops, the edge stitches and the turn at the corners of the cover (`AppliqueParams`, P29) | leaves them out; sews another cover, and no stop to cut | 2 |
-| More than one backdrop picture, pictures of fabrics (P29) | loses the pictures of the user; the stitches are the same | 2, because of the loss |
+| Appliqué: the offset of the placement line, the cutting line, the frame out at the stops, the edge stitches and the turn at the corners of the cover (`AppliqueParams`, P29) | leaves them out; sews another cover, and no stop to cut | 2, where they change what sews: not a setting of a step that is off, and not the corners of a cover with open sides |
+| More than one backdrop picture, pictures of fabrics, the background of before a picture (P29) | leaves them out; the stitches are the same | 1 |
 | The place where the frame goes out to, with no appliqué that uses it; the size of the product (P29) | leaves them out; the stitches are the same | 1 |
 | Letters of P27 | ADR 0298 | 2, but not the order of the lines |
 | Status and words of the design, the details of an order, a colorway that is not on the sheets, the part of a thread (P28) | leaves them out; the stitches are the same | 1 |

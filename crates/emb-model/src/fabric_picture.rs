@@ -85,6 +85,16 @@ impl FabricPicture {
     }
 }
 
+/// The background colors of a colorway with no picture of a fabric.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlainBackground {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Rgb>,
+    /// The second color (`Design::fabric_mix`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mix: Option<Rgb>,
+}
+
 fn is_zero(v: &f64) -> bool {
     *v == 0.0
 }
@@ -260,15 +270,30 @@ impl Design {
         id
     }
 
-    /// Puts the fabric `id` behind the design; `None`: only the background
-    /// color. The mean color of the fabric is the background color, for all
-    /// that shows one color.
+    /// Puts the fabric `id` behind the design; `None`: the background color
+    /// of before the picture. The mean color of the fabric is the background
+    /// color, for all that shows one color.
     pub fn set_background_picture(&mut self, id: Option<u32>) {
-        self.background_picture = id;
-        if let Some(c) = id.and_then(|id| self.fabric_picture(id)).map(|p| p.color) {
-            self.background = Some(c);
-            self.fabric_mix = None;
+        let plain = PlainBackground {
+            color: self.background,
+            mix: self.fabric_mix,
+        };
+        let old = self.background_fabric().is_some();
+        match id.and_then(|id| self.fabric_picture(id)).map(|p| p.color) {
+            Some(c) => {
+                if !old {
+                    self.background_before = Some(plain);
+                }
+                self.background = Some(c);
+                self.fabric_mix = None;
+            }
+            None => {
+                if let Some(b) = self.background_before.take().filter(|_| old) {
+                    (self.background, self.fabric_mix) = (b.color, b.mix);
+                }
+            }
         }
+        self.background_picture = id;
     }
 
     /// Sets the background color: a color takes the place of the picture of
@@ -276,15 +301,21 @@ impl Design {
     pub fn set_background_color(&mut self, color: Option<Rgb>) {
         self.background = color;
         self.background_picture = None;
+        self.background_before = None;
     }
 
-    /// Removes the picture `id`: the pieces show their color again, and the
-    /// backgrounds keep its mean color.
+    /// Removes the picture `id`: the pieces and the backgrounds show their
+    /// color again.
     pub fn remove_fabric_picture(&mut self, id: u32) {
+        if self.background_picture == Some(id) {
+            self.set_background_picture(None);
+        }
         self.fabric_pictures.retain(|p| p.id != id);
-        self.background_picture = self.background_picture.filter(|p| *p != id);
-        for c in &mut self.colorways {
-            c.background_picture = c.background_picture.filter(|p| *p != id);
+        for c in self.colorways.iter_mut().filter(|c| c.background_picture == Some(id)) {
+            c.background_picture = None;
+            if let Some(b) = c.background_before.take() {
+                (c.background, c.fabric_mix) = (b.color, b.mix);
+            }
         }
         let uses = |o: &DesignObject| pieces_of(o).iter().any(|p| p.picture.is_some_and(|f| f.picture == id));
         for oid in self
@@ -448,15 +479,50 @@ mod tests {
         d.add_backdrop(picture("a"));
         let one = project::to_string(&d);
         assert!(one.contains("\"backdrop\"") && !one.contains("backdrop_at") && one.contains("\"version\": 1"));
-        // A second one: an older program would lose it with no message.
+        // Pictures do not change what sews: an older program opens the file.
         d.add_backdrop(picture("b"));
-        assert!(project::to_string(&d).contains("\"version\": 2"));
+        assert!(project::to_string(&d).contains("\"version\": 1"));
         d.clear_backdrops();
         assert_eq!(project::to_string(&d), none);
         let id = d.add_fabric_picture(fabric("dots", Rgb(1, 2, 3)));
-        assert!(project::to_string(&d).contains("\"version\": 2"));
+        assert!(project::to_string(&d).contains("\"version\": 1"));
         d.remove_fabric_picture(id);
         assert_eq!(project::to_string(&d), none);
+    }
+
+    #[test]
+    fn the_background_of_before_a_picture_comes_back() {
+        let mut d = Design::new("p");
+        let a = d.add_fabric_picture(fabric("dots", Rgb(1, 2, 3)));
+        let b = d.add_fabric_picture(fabric("lines", Rgb(4, 5, 6)));
+        for (color, mix) in [(None, None), (Some(Rgb(9, 9, 9)), Some(Rgb(8, 8, 8)))] {
+            (d.background, d.fabric_mix) = (color, mix);
+            let plain = d.clone();
+            d.set_background_picture(Some(a));
+            d.set_background_picture(Some(b));
+            assert_eq!((d.background, d.fabric_mix), (Some(Rgb(4, 5, 6)), None));
+            let mut d2 = project::from_str(&project::to_string(&d)).unwrap();
+            d2.set_background_picture(None);
+            assert!(d2.same_content(&plain));
+            d.set_background_picture(None);
+            assert!(d.same_content(&plain));
+            d.set_background_picture(None);
+            assert!(d.same_content(&plain));
+        }
+        // A color that the user sets after it stays.
+        d.set_background_picture(Some(a));
+        d.set_background_color(Some(Rgb(7, 7, 7)));
+        d.set_background_picture(None);
+        assert_eq!(d.background, Some(Rgb(7, 7, 7)));
+        // Each colorway has its own, also when the picture goes.
+        d.set_background_picture(Some(a));
+        d.add_colorway("two");
+        d.set_background_color(Some(Rgb(5, 5, 5)));
+        d.set_background_picture(Some(a));
+        d.remove_fabric_picture(a);
+        assert_eq!(d.background, Some(Rgb(5, 5, 5)));
+        d.switch_colorway(0);
+        assert_eq!((d.background, d.background_picture), (Some(Rgb(7, 7, 7)), None));
     }
 
     #[test]
@@ -516,9 +582,9 @@ mod tests {
         let mut third = Design::new("r");
         let id = third.paste_objects(&objects[..1], &d.threads)[0];
         assert!(pieces_of(third.object(id).unwrap())[0].picture.is_none());
-        // Without the picture, the background keeps its color.
+        // Without the picture, the background is as before it.
         d.remove_fabric_picture(b);
-        assert_eq!((d.background, d.background_picture), (Some(Rgb(4, 5, 6)), None));
+        assert_eq!((d.background, d.background_picture), (None, None));
         assert!(pieces_of(d.object(o).unwrap())[0].picture.is_none());
         d.switch_colorway(0);
         assert!(d.background_fabric().is_some());

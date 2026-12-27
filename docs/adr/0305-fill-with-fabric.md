@@ -18,6 +18,12 @@ areas between lines. The user made each piece by hand.
   that are nearer than 0.8 mm needs the narrow bands.
 - A line that ends inside an area does not divide it; a closed shape in it is
   a hole.
+- **Time**: the search takes the lines near the click first, in a window that
+  grows until the area is in it. It runs on a thread. The click waits 0.1 s
+  for it; after that the program goes on, and the piece comes when the area is
+  found. If the design changed since, the program asks for the click again.
+- A new appliqué has the settings of Current Properties, as from the other
+  commands.
 - **One object**: each click adds a piece to the selected appliqué, so 20
   areas have two stops and not 40. Shift+click starts a new object. The piece
   gets the fabric of the object, if all its pieces have the same. A locked or
@@ -30,7 +36,9 @@ areas between lines. The user made each piece by hand.
   is a new appliqué with the same steps, and the program says so.
 - **Merge Fabric Pieces** makes one piece of the pieces of a layer that touch
   (up to 0.3 mm apart), with the fabric of the largest one. More than one
-  selected appliqué becomes one object. An edge with no cover keeps none. An
+  selected appliqué becomes one object. Each other piece keeps the color of
+  its own object, and the program says when a piece sews in another thread
+  now. Combine Appliqué does the same. An edge with no cover keeps none. An
   appliqué that would go over or under another object with that does not
   merge, and the program says so.
 - To separate the pieces is **Break Apart**, which makes one appliqué of each

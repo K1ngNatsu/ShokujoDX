@@ -5,7 +5,8 @@
 //! into the fabric and back. A corner has a needle point of the spine and a
 //! prong along its middle, so the edge of the fabric is held there too. A
 //! prong does not cross the prongs from the other side of a corner or of a
-//! narrow part: it is shorter there.
+//! narrow part: it is shorter there. Between two needle points of the spine
+//! that are far apart on a curve there are more, so the line follows it.
 //!
 //! The blanket stitch is the same with more thread, as one that is made by
 //! hand: each step of the spine sews three times and each prong two times.
@@ -27,6 +28,10 @@ const SHORTEST_MM: f64 = 0.6;
 /// More needle points than this on one line: the steps are longer (a wrong
 /// value in a file must not make millions of stitches).
 const MAX_NODES: usize = 20_000;
+/// A stitch of the spine is not farther than this from the edge, mm, if its
+/// parts are not shorter than [`SHORTEST_PART_MM`].
+const OFF_CURVE_MM: f64 = 0.1;
+const SHORTEST_PART_MM: f64 = 0.8;
 
 /// A line with the length up to each of its points.
 struct Spine {
@@ -80,6 +85,25 @@ impl Spine {
             0.0
         };
         self.points[i - 1].lerp(self.points[i], t)
+    }
+
+    /// The needle points between the lengths `a` and `b` that a line needs to
+    /// follow the curve there: none on a straight part.
+    fn between(&self, a: f64, b: f64) -> Vec<Point> {
+        let most = ((b - a) / SHORTEST_PART_MM).floor().clamp(1.0, 100.0) as usize;
+        let parts = |n: usize| (0..=n).map(move |k| a + (b - a) * k as f64 / n as f64);
+        let follows = |n: usize| {
+            let at: Vec<f64> = parts(n).collect();
+            at.windows(2).all(|w| {
+                let (p, q) = (self.point(w[0]), self.point(w[1]));
+                let first = self.at.partition_point(|s| *s <= w[0]);
+                (self.at[first..].iter().zip(&self.points[first..]))
+                    .take_while(|(s, _)| **s < w[1])
+                    .all(|(_, x)| x.distance_to_segment(p, q) <= OFF_CURVE_MM)
+            })
+        };
+        let n = (1..most).find(|n| follows(*n)).unwrap_or(most);
+        parts(n).skip(1).take(n - 1).map(|s| self.point(s)).collect()
     }
 
     /// The direction before and after the length `s`.
@@ -167,17 +191,29 @@ pub fn edge_stitch(
             out.push(p);
         }
     };
-    let along = |out: &mut Vec<Point>, p: Point| {
-        let from = out.last().copied();
-        put(out, p);
-        if let Some(from) = from.filter(|_| blanket) {
-            put(out, from);
+    // From the needle point at `from` (`None`: the first one) to that at `to`.
+    let along = |out: &mut Vec<Point>, from: Option<f64>, to: f64| {
+        let p = spine.point(to);
+        let Some(from) = from else {
             put(out, p);
+            return;
+        };
+        let way = spine.between(from, to);
+        let there = |out: &mut Vec<Point>| {
+            way.iter().for_each(|q| put(out, *q));
+            put(out, p);
+        };
+        there(out);
+        if blanket {
+            way.iter().rev().for_each(|q| put(out, *q));
+            put(out, spine.point(from));
+            there(out);
         }
     };
+    let mut before = None;
     for &s in &nodes {
         let p = spine.point(s);
-        along(&mut out, p);
+        along(&mut out, before.replace(s), s);
         if let Some(tip) = tip(&spine, s, side, prong) {
             for _ in 0..if blanket { 2 } else { 1 } {
                 put(&mut out, tip);
@@ -186,7 +222,7 @@ pub fn edge_stitch(
         }
     }
     if closed {
-        along(&mut out, spine.point(0.0));
+        along(&mut out, before, spine.length());
     }
     (out.len() >= 2).then_some(out)
 }
@@ -299,6 +335,29 @@ mod tests {
         // Three times along and four times across, against once and twice.
         assert_eq!((e.len() - 1, b.len() - 1), (40 * 3, 40 * 7));
         assert_eq!(b[b.len() - 1], b[0]);
+    }
+
+    /// The line stays on a curve also with a long step, in both stitches; a
+    /// short step has no more needle points than before.
+    #[test]
+    fn the_line_follows_a_curve() {
+        for (r, step) in [(10.0, 8.0), (6.0, 5.0), (30.0, 10.0), (3.0, 3.0)] {
+            let ring = circle(r);
+            for blanket in [false, true] {
+                let side = inside(&ring);
+                let pts = edge_stitch(&ring, true, side, step, 2.0, blanket).unwrap();
+                let on_edge = |p: Point| (p.length() - r).abs() < 0.06;
+                let mut worst = 0.0f64;
+                for w in pts.windows(2).filter(|w| on_edge(w[0]) && on_edge(w[1])) {
+                    worst = worst.max(r - w[0].midpoint(w[1]).length());
+                    assert!(w[0].distance(w[1]) > 0.75, "{r} {step}: {w:?}");
+                }
+                assert!(worst < 0.16, "{r} {step} {blanket}: {worst}");
+            }
+        }
+        let ring = circle(40.0);
+        let pts = edge_stitch(&ring, true, inside(&ring), 3.0, 2.0, false).unwrap();
+        assert_eq!((pts.len() - 1) % 3, 0, "only the steps and their prongs");
     }
 
     #[test]

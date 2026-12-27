@@ -21,6 +21,7 @@
 //! before it, and to put on its fabric); the covers of all layers come
 //! last, the bottom layer first. Each piece can have its own fabric color.
 
+use emb_geom::region::{self, Join, Region};
 use emb_geom::{Path, Point};
 use serde::{Deserialize, Serialize};
 
@@ -97,10 +98,68 @@ impl AppliquePiece {
         }
     }
 
+    /// Its outline and its holes as an area.
+    fn region(&self, tolerance: f64) -> Option<Region> {
+        let ring = |p: &Path| p.flatten(tolerance).into_iter().next().map(|l| l.points);
+        let holes = self.holes.iter().filter_map(ring).filter(|h| h.len() > 2);
+        Some(Region::new(ring(&self.outer).filter(|r| r.len() > 2)?, holes.collect()))
+    }
+
+    /// The outline and the holes moved by `outside_mm` away from the fabric
+    /// (less than 0: into it), as areas. A hole, a narrow part or all of a
+    /// small piece can go: there is no line for it. The placement line and
+    /// the cutting line, the cutter file and the pattern sheet use this.
+    pub fn moved(&self, outside_mm: f64, tolerance: f64) -> Vec<Region> {
+        let by = line_outside(outside_mm);
+        self.region(tolerance)
+            .map(|r| region::offset(&[r], by, Join::Miter))
+            .unwrap_or_default()
+    }
+
+    /// `true` if a line at `outside_mm` from the outline leaves out the piece
+    /// or one of its holes, as there is no room for it.
+    pub fn loses_line(&self, outside_mm: f64) -> bool {
+        const TOLERANCE_MM: f64 = 0.05;
+        let by = line_outside(outside_mm);
+        let Some(r) = self.region(TOLERANCE_MM).filter(|_| by != 0.0) else {
+            return false;
+        };
+        if by < 0.0 {
+            return region::offset(&[r], by, Join::Miter).is_empty();
+        }
+        (r.holes.into_iter()).any(|h| region::offset(&[Region::new(h, Vec::new())], -by, Join::Miter).is_empty())
+    }
+
+    /// The rings to cut the fabric along: the cutting line of `params`, or
+    /// the outline with its holes if there is none (or no room for one).
+    pub fn cut_rings(&self, params: &AppliqueParams, tolerance: f64) -> Vec<Vec<Point>> {
+        let outside = params.cut_line.map_or(0.0, |c| line_outside(c.outside_mm));
+        if outside != 0.0 {
+            let moved = self.moved(outside, tolerance);
+            if !moved.is_empty() {
+                return moved
+                    .into_iter()
+                    .flat_map(|r| std::iter::once(r.outer).chain(r.holes))
+                    .collect();
+            }
+        }
+        std::iter::once(&self.outer)
+            .chain(&self.holes)
+            .flat_map(|p| p.flatten(tolerance))
+            .map(|l| l.points)
+            .collect()
+    }
+
     /// The fabric color of the piece for the display.
     pub fn fabric_color(&self, params: &AppliqueParams) -> Rgb {
         self.fabric.or(params.fabric).unwrap_or(DEFAULT_FABRIC_COLOR)
     }
+}
+
+/// A distance from the outline that the program makes, mm (a wrong value in
+/// a file must not put a line kilometers away).
+pub fn line_outside(v: f64) -> f64 {
+    if v.is_finite() { v.clamp(-10.0, 10.0) } else { 0.0 }
 }
 
 /// The covers that sew along the edge of the fabric in place of a column
@@ -243,6 +302,17 @@ impl Cover {
 }
 
 impl AppliqueParams {
+    /// `true` if the placement line or the cutting line leaves out one of
+    /// `pieces` or a hole, as there is no room for the line.
+    pub fn loses_line(&self, pieces: &[AppliquePiece]) -> bool {
+        let placement = self.placement.then_some(self.placement_outside_mm);
+        let cut = self.cut_line.map(|c| c.outside_mm);
+        [placement, cut]
+            .into_iter()
+            .flatten()
+            .any(|mm| pieces.iter().any(|p| p.loses_line(mm)))
+    }
+
     /// The kind of cover. A column of another kind (from a script) counts
     /// as satin.
     pub fn cover_kind(&self) -> Cover {
@@ -438,6 +508,57 @@ mod tests {
             .line_to(Point::new(5.0, 0.0))
             .line_to(Point::new(5.0, 5.0));
         assert_eq!(outline_edges(&open, 0.05).len(), 3);
+    }
+
+    #[test]
+    fn a_moved_line_does_not_turn_inside_out() {
+        let p = Point::new;
+        let rect = |a: Point, b: Point| Path::rect(BBox::new(a, b));
+        // A hole with a radius of 2 mm goes with a line 5 mm outside.
+        let hole = Path::ellipse(p(20.0, 20.0), 2.0, 2.0);
+        let ring = AppliquePiece::new(rect(p(0.0, 0.0), p(40.0, 40.0)), vec![hole]);
+        let out = ring.moved(5.0, 0.05);
+        assert!(out.len() == 1 && out[0].holes.is_empty());
+        assert!(ring.loses_line(5.0) && !ring.loses_line(1.0) && !ring.loses_line(-1.0));
+        // Inside, the hole is larger.
+        assert_eq!(ring.moved(-3.0, 0.05)[0].holes.len(), 1);
+        // A strip of 1 mm has no line 3 mm inside.
+        let strip = AppliquePiece::new(rect(p(0.0, 0.0), p(40.0, 1.0)), Vec::new());
+        assert!(strip.moved(-3.0, 0.05).is_empty() && strip.loses_line(-3.0));
+        // The pieces to cut are the outline then.
+        let mut params = AppliqueParams {
+            cut_line: Some(CutLine {
+                outside_mm: -3.0,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert!(params.loses_line(&[ring.clone(), strip.clone()]));
+        assert!(!params.loses_line(std::slice::from_ref(&ring)));
+        assert_eq!(strip.cut_rings(&params, 0.05)[0].len(), 4);
+        // Else the cutting line, and with no offset the outline to the bit.
+        let width = |rings: &[Vec<Point>]| BBox::from_points(rings[0].iter().copied()).unwrap().width();
+        assert!((width(&ring.cut_rings(&params, 0.05)) - 34.0).abs() < 1e-6);
+        params.cut_line = Some(CutLine::default());
+        let plain = AppliqueParams::default();
+        assert_eq!(ring.cut_rings(&params, 0.05), ring.cut_rings(&plain, 0.05));
+        assert!((width(&ring.cut_rings(&plain, 0.05)) - 40.0).abs() < 1e-9);
+        // A notch of 4 mm closes with a line 3 mm outside.
+        let notch = Path::polygon(&[
+            p(0.0, 0.0),
+            p(18.0, 0.0),
+            p(18.0, 20.0),
+            p(22.0, 20.0),
+            p(22.0, 0.0),
+            p(40.0, 0.0),
+            p(40.0, 40.0),
+            p(0.0, 40.0),
+        ]);
+        let out = AppliquePiece::new(notch, Vec::new()).moved(3.0, 0.05);
+        assert_eq!(out.len(), 1);
+        assert!((out[0].area() - 46.0 * 46.0).abs() < 1.0, "{}", out[0].area());
+        // A wrong value makes no line far away.
+        assert!(strip.moved(f64::NAN, 0.05).len() == 1 && line_outside(1e300) == 10.0);
     }
 
     #[test]

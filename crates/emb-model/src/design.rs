@@ -56,6 +56,10 @@ pub struct Design {
     /// only, which is then its mean color.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background_picture: Option<u32>,
+    /// The background of before the picture: it comes back when the picture
+    /// goes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_before: Option<crate::fabric_picture::PlainBackground>,
     /// Color versions of the design (see `colorway`). Empty: only the
     /// current colors.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -406,6 +410,7 @@ impl Design {
             marks: Vec::new(),
             background: None,
             background_picture: None,
+            background_before: None,
             colorways: Vec::new(),
             colorway: 0,
             notes: String::new(),
@@ -731,6 +736,7 @@ impl Design {
             && self.marks == o.marks
             && self.background == o.background
             && self.background_picture == o.background_picture
+            && self.background_before == o.background_before
             && self.colorways == o.colorways
             && self.colorway == o.colorway
             && self.notes == o.notes

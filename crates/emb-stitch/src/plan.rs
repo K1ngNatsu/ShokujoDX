@@ -213,6 +213,8 @@ pub struct StitchPlan {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PlanFunction {
     /// The record that the function made (its stop, trim or color change).
+    /// Needle Out makes no record: it has the next one, which can be the trim
+    /// before a stop. See [`StitchPlan::function_place`].
     pub record: usize,
     pub object: ObjectId,
     /// Its number in `DesignObject::stitch_functions`.
@@ -978,6 +980,21 @@ fn place_functions(
 }
 
 impl StitchPlan {
+    /// The place of a function in the design. The record of a stop is where
+    /// the needle is then: with the frame out, that is not over the design.
+    pub fn function_place(&self, f: &PlanFunction) -> Option<Point> {
+        let recs = &self.stitches.records;
+        let is_out = |i: usize| recs.get(i).is_some_and(|r| r.kind == StitchKind::FrameOut);
+        let mut i = f.record;
+        if i > 0 && is_out(i - 1) {
+            i -= 1;
+        }
+        while i > 0 && is_out(i) {
+            i -= 1;
+        }
+        recs.get(i).map(|r| r.pos)
+    }
+
     /// A line for each stop: the color, the object and what the operator
     /// does, for example "Color 1, object #2 Patch: Put the appliqué fabric on".
     pub fn stop_notes(&self, design: &Design) -> Vec<String> {

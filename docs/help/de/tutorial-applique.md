@@ -82,7 +82,8 @@ der 3D-Ansicht fest (Köper, wenn Sie sie nicht festlegen).
   um das aufgelegte Stoffteil.
 - **Schnittlinie, dann Stopp**: eine Linie auf dem Stoff vor dem Heftstich.
   Schneiden Sie an ihr, wenn die Maschine anhält. Nach dem Heftstich gibt
-  es dann keinen Stopp.
+  es dann keinen Stopp. Ein Loch oder ein schmales Teil ohne Platz für die
+  Linie hat keine, und die Objekteigenschaften sagen es.
 - **Rahmen bei den Stopps herausfahren**: Vor jedem Stopp schneidet die
   Maschine den Faden und fährt den Rahmen zu Ihnen heraus; dann fährt sie
   genau an die Stelle zurück. **Nadelposition** legt fest, wie weit:
@@ -120,7 +121,8 @@ Für eine Zeichnung mit vielen Flächen (ein Quilt, ein Buntglasfenster):
 ## Die Teile drucken
 
 **Digitalisieren > Applikation > Schnittbogen** erstellt ein PDF mit jedem
-Teil in Originalgröße und mit einer Nummer. Drucken Sie es mit 100 %, und
+Teil in Originalgröße und mit einer Nummer. Die Linie ist die Schnittlinie
+mit ihrem Abstand, wenn die Applikation eine hat, sonst der Umriss. Drucken Sie es mit 100 %, und
 messen Sie die Prüflinie. Ein Teil, das größer als das Papier ist, kommt
 auf mehrere Blätter: Schneiden Sie sie am grauen Rahmen, und fügen Sie sie
 an den Marken mit demselben Buchstaben zusammen. Schalten Sie
@@ -131,7 +133,8 @@ zeigt das Arbeitsblatt dieselben Nummern und eine Liste der Teile.
 
 Wenn Sie eine Stoffschneidemaschine haben, klicken Sie auf
 **Digitalisieren > Applikation > Schneideplotter-Datei**. Sie schreibt die
-Schnittlinien der Applikationsteile in Originalgröße als SVG oder DXF.
+Schnittlinien der Applikationsteile in Originalgröße als SVG oder DXF:
+dieselben Linien wie auf dem Schnittbogen.
 Schneiden Sie das Stück vor dem Sticken; dann braucht der Heftstich keinen
 Schnitt.
 

@@ -178,6 +178,8 @@ pub struct AppState {
     pub paste_key: crate::backdrop::PasteKey,
     /// The Fabric Pictures window is open.
     pub show_fabric_pictures: bool,
+    /// The area of a click of Fill with Fabric that a thread looks for.
+    pub fabric_job: Option<crate::applique::FabricJob>,
     pub reshape: crate::reshape::ReshapeState,
     /// What the last right click of the Reshape tool was on.
     pub reshape_menu_hit: Option<crate::reshape::MenuHit>,
@@ -1062,6 +1064,7 @@ impl AppState {
             backdrop_bad: Vec::new(),
             paste_key: Default::default(),
             show_fabric_pictures: false,
+            fabric_job: None,
             end_drag_next: false,
             reshape: Default::default(),
             reshape_menu_hit: None,
@@ -1826,7 +1829,7 @@ impl AppState {
         // Object commands. Copy, cut and paste arrive as their own events, not as keys.
         // A picture in the clipboard has no paste event.
         let paste_key = &mut self.paste_key;
-        let picture = ctx.input(|i| paste_key.no_text(&i.events));
+        let picture = ctx.input(|i| paste_key.no_text(&i.events, i.modifiers.command));
         let (copy, cut, paste_text) = ctx.input(|i| {
             let mut paste = None;
             let (mut copy, mut cut) = (false, false);
@@ -2361,6 +2364,7 @@ impl EmbApp {
         if ctx.input(|i| self.state.touches.note(pass, &i.events, i.time)) {
             self.state.touch_seen = true;
         }
+        self.state.poll_fabric_fill(&ctx);
         self.state.show_refused_change();
         // Ctrl+Plus, Ctrl+Minus and Ctrl+0: the text size of the settings
         // (egui's own keyboard zoom is off, so the setting keeps it).

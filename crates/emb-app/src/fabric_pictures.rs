@@ -39,10 +39,6 @@ impl AppState {
                 return None;
             }
         };
-        if self.doc.design().fabric_pictures.len() >= MAX_FABRIC_PICTURES {
-            self.message = fill("A design has at most {} pictures of fabrics.", &[&MAX_FABRIC_PICTURES]);
-            return None;
-        }
         let data = Arc::new(data);
         let color = emb_render::cloth::Cloth::shared(&data).map_or(Rgb(255, 255, 255), |c| c.mean());
         let picture = FabricPicture {
@@ -53,12 +49,23 @@ impl AppState {
             width_mm: NEW_WIDTH_MM,
             color,
         };
+        // (Also if the user measured it or gave it another name.)
+        if let Some(old) = (self.doc.design().fabric_pictures.iter()).find(|p| p.data == picture.data) {
+            self.message = tr("The design has this fabric already.").into();
+            return Some(old.id);
+        }
+        if self.doc.design().fabric_pictures.len() >= MAX_FABRIC_PICTURES {
+            self.message = fill("A design has at most {} pictures of fabrics.", &[&MAX_FABRIC_PICTURES]);
+            return None;
+        }
         let id = self
             .doc
             .edit(tr("Add fabric picture"), |d| d.add_fabric_picture(picture));
+        if self.doc.is_refused() {
+            return None;
+        }
         self.message = tr("Fabric added. Set the real width of the fabric in the picture.").into();
-        // (The design refused it: its message says why.)
-        self.doc.design().fabric_picture(id).map(|p| p.id)
+        Some(id)
     }
 
     /// Asks for a picture file of a fabric.
@@ -98,6 +105,15 @@ impl AppState {
         let ids = self.selected_appliques();
         if ids.is_empty() {
             self.message = tr("Select an appliqué object first.").into();
+            return;
+        }
+        let d = self.doc.design();
+        let mut all = ids.iter().filter_map(|o| d.object(*o)).flat_map(|o| match &o.kind {
+            ObjectKind::Applique { pieces, .. } => pieces.as_slice(),
+            _ => &[],
+        });
+        if all.all(|p| p.picture.is_some_and(|f| f.picture == id)) {
+            self.message = tr("The pieces have this fabric already.").into();
             return;
         }
         let n = self.doc.edit(tr("Fabric on the pieces"), |d| {
@@ -361,6 +377,14 @@ mod tests {
             Some(dots),
             "one time"
         );
+        // The same picture makes no undo step, also with another width.
+        assert_eq!(h.st.doc.undo_len(), steps + 1);
+        h.st.doc.edit("Width", |d| d.fabric_pictures[0].width_mm = 90.0);
+        assert_eq!(h.st.add_fabric_bytes(&png([200, 0, 0]), "again.png"), Some(dots));
+        assert_eq!(
+            (h.st.doc.undo_len(), h.st.doc.design().fabric_pictures.len()),
+            (steps + 2, 1)
+        );
         h.st.selection.clear();
         h.st.fabric_on_selection(dots);
         assert_eq!(h.st.doc.design().pieces_with_fabric(dots), 0);
@@ -368,6 +392,9 @@ mod tests {
         h.st.doc.edit("Lock", |d| d.object_mut(b).unwrap().locked = true);
         h.st.fabric_on_selection(dots);
         assert_eq!(h.st.doc.design().pieces_with_fabric(dots), 1, "not the locked one");
+        let steps = h.st.doc.undo_len();
+        h.st.fabric_on_selection(dots);
+        assert_eq!(h.st.doc.undo_len(), steps, "the same fabric: no undo step");
         h.st.doc.edit("Behind", |d| d.set_background_picture(Some(dots)));
         h.frame(vec![]);
         h.st.show_plan = false;
