@@ -799,7 +799,11 @@ pub(super) const OUTPUT: &[Panel] = &[
     Panel {
         title: "Print",
         main: true,
-        items: &[Large(Cmd::PrintPreview), Large(Cmd::TestSwatches)],
+        items: &[
+            Large(Cmd::PrintPreview),
+            Large(Cmd::ReportSettings),
+            Large(Cmd::TestSwatches),
+        ],
     },
     Panel {
         title: "Other Files",

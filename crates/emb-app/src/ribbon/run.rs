@@ -819,6 +819,7 @@ impl AppState {
             Cmd::InsertMachineFile => self.insert_machine_file_dialog(),
             Cmd::OutputDesign => self.open_output_dialog(),
             Cmd::PrintPreview => self.preview = Some(Default::default()),
+            Cmd::ReportSettings => self.show_report = !self.show_report,
             Cmd::BatchOutput => self.batch_output_dialog(),
         }
     }

@@ -302,6 +302,19 @@ fn colorway_section(ui: &mut egui::Ui, st: &mut AppState) {
                 );
             }
         });
+        if names.len() > 1 {
+            let mut on = st.doc.design().colorways.get(current).is_none_or(|c| !c.no_sheet);
+            let r = ui.checkbox(&mut on, tr("On the sheets")).on_hover_text(tr(
+                "The sheet of the colorways has this colorway (Output > Report Settings, Output > Print Preview).",
+            ));
+            if r.changed() {
+                st.doc.edit(tr("Colorway on the sheets"), |d| {
+                    if let Some(c) = d.colorways.get_mut(current) {
+                        c.no_sheet = !on;
+                    }
+                });
+            }
+        }
     }
     ui.horizontal(|ui| {
         ui.label(tr("Background"));

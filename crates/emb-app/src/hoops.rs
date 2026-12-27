@@ -350,6 +350,8 @@ impl AppState {
         else {
             return;
         };
+        let mut pages = pages;
+        self.report().stamp(&mut pages);
         let n = pages.len();
         match emb_geom::file::write(&p, emb_render::pdf::write(&pages, &title)) {
             Ok(()) => {

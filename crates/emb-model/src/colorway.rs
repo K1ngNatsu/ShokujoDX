@@ -76,6 +76,9 @@ pub struct Colorway {
     /// The second color of the fabric (`Design::fabric_mix`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fabric_mix: Option<Rgb>,
+    /// The colorway is not on the sheets of the colorways (ADR 0271).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_sheet: bool,
 }
 
 impl Design {
@@ -87,6 +90,7 @@ impl Design {
                 looks: BTreeMap::new(),
                 background: None,
                 fabric_mix: None,
+                no_sheet: false,
             });
             self.colorway = 0;
             self.store_colorway();

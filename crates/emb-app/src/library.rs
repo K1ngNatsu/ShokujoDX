@@ -440,6 +440,7 @@ pub fn write_catalog(
     entries: &[emb_library::Entry],
     title: &str,
     paper: emb_render::page::Paper,
+    report: &emb_render::report::Report,
     path: &Path,
 ) -> Result<(), String> {
     let items: Vec<emb_library::catalog::Item> = entries
@@ -453,7 +454,8 @@ pub fn write_catalog(
                 .flatten(),
         })
         .collect();
-    let pages = emb_library::catalog::pages(title, &items, paper);
+    let mut pages = emb_library::catalog::pages(title, &items, paper);
+    report.stamp(&mut pages);
     let pdf = emb_render::pdf::write(&pages, title);
     emb_geom::file::write(path, pdf).map_err(|e| format!("{}: {e}", path.display()))
 }
@@ -1119,7 +1121,14 @@ mod tests {
         assert_eq!(h.st.tab_count(), tabs + 1, "a tab of its own");
         let entries: Vec<_> = h.st.library.index.entries.clone();
         let pdf = root.join("catalog.pdf");
-        write_catalog(&entries, "Test catalog", emb_render::page::Paper::A4, &pdf).unwrap();
+        write_catalog(
+            &entries,
+            "Test catalog",
+            emb_render::page::Paper::A4,
+            &Default::default(),
+            &pdf,
+        )
+        .unwrap();
         let bytes = std::fs::read(&pdf).unwrap();
         assert!(bytes.starts_with(b"%PDF"));
         let csv = emb_library::csv::design_list(&h.st.library.index, &h.st.library.shown());

@@ -121,6 +121,24 @@ Seite, oder die Vorderseite über der Rückseite, wenn **Beide Seiten im
 Bild** gesetzt ist. Für ein Freigabeblatt ohne Produktseite schalten Sie
 **Mit dem Produkt** in der Designausgabe aus.
 
+## Ihre Firma auf den Blättern
+
+**Ausgabe > Blatteinstellungen** hat die Einstellungen für alle Blätter
+aller Designs:
+
+- **Firma**, **Adresse** und **Logo**: Sie stehen oben auf dem
+  Arbeitsblatt, dem Freigabeblatt und dem Angebot. Das Einspannblatt, die
+  Vorlagen, das Diagramm und der Katalog haben den Namen der Firma im
+  oberen Rand.
+- **Bedingungen**: auf dem Freigabeblatt und dem Angebot, über den Linien
+  zum Unterschreiben.
+- **Papier**: Letter oder A4.
+- **Details**: die Teile, die gedruckt werden (zum Beispiel ohne **Preis**
+  oder ohne **Dateien**), **Alle Farbvarianten** und der **Barcode-Text**.
+  Der Barcode-Text kann Felder haben, zum Beispiel `{order}/{customer}`;
+  der Pfeil daneben fügt sie hinzu. Ist er leer, hat der Barcode die
+  Auftragsnummer, sonst den Dateinamen.
+
 ## Stapelausgabe
 
 **Ausgabe > Stapelausgabe** macht die Dateien von Design ausgeben für

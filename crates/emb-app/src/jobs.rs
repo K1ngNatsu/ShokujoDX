@@ -370,8 +370,9 @@ impl AppState {
         };
         let p = path.clone();
         let n = entries.len();
+        let report = self.report();
         let work: Work = Box::new(move || {
-            crate::library::write_catalog(&entries, &title, paper, &p)?;
+            crate::library::write_catalog(&entries, &title, paper, &report, &p)?;
             Ok(JobOutput {
                 message: crate::i18n::fill("Wrote the catalog {} ({} designs)", &[&p.display(), &n]),
                 files: vec![p],

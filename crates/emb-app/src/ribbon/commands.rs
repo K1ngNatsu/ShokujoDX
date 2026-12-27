@@ -609,6 +609,8 @@ pub enum Cmd {
     InsertMachineFile,
     OutputDesign,
     PrintPreview,
+    /// The company, the logo and the sections of the sheets.
+    ReportSettings,
     BatchOutput,
     Fabric,
     SewTimes,
@@ -2057,6 +2059,13 @@ impl Cmd {
                 tr("Print Preview"),
                 tr("The production worksheet and the approval sheet as they print. Save them as PDF."),
             ),
+            Cmd::ReportSettings => (
+                g(ph::IDENTIFICATION_CARD),
+                tr("Report Settings"),
+                tr(
+                    "Your company, logo and terms on the worksheet, the approval sheet, the quote and the other sheets, and the parts that print.",
+                ),
+            ),
             Cmd::BatchOutput => (
                 g(ph::FILES),
                 tr("Batch Output"),
@@ -2459,6 +2468,7 @@ impl Cmd {
                 | Cmd::OutputDesign
                 | Cmd::BatchOutput
                 | Cmd::PrintPreview
+                | Cmd::ReportSettings
                 | Cmd::SendToUsbChoose
                 | Cmd::SaveDecoration
                 | Cmd::NewFromTemplate

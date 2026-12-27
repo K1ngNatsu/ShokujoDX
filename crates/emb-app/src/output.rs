@@ -273,9 +273,17 @@ pub struct Catalogs<'a> {
     /// buy on the worksheet (ADR 0066).
     pub stock: &'a emb_model::stock::ThreadStock,
     pub spool_m: f64,
+    /// The report settings and the logo (ADR 0271).
+    pub report: &'a emb_render::report::ReportSettings,
+    pub logo: &'a crate::report_window::Logo,
 }
 
 impl Catalogs<'_> {
+    /// The report settings with the logo.
+    pub fn report(&self) -> emb_render::report::Report {
+        crate::report_window::report(self.report, self.logo)
+    }
+
     /// The needle plan of `design` with the stitches `s` on its machine, or
     /// `None` for a machine with one needle (ADR 0063).
     pub fn needle_plan(&self, design: &Design, s: &StitchDesign) -> Option<emb_model::NeedlePlan> {
@@ -317,6 +325,8 @@ pub struct OwnedCatalogs {
     pub currency: String,
     pub stock: emb_model::stock::ThreadStock,
     pub spool_m: f64,
+    pub report: emb_render::report::ReportSettings,
+    pub logo: crate::report_window::Logo,
 }
 
 impl OwnedCatalogs {
@@ -332,6 +342,8 @@ impl OwnedCatalogs {
             currency: &self.currency,
             stock: &self.stock,
             spool_m: self.spool_m,
+            report: &self.report,
+            logo: &self.logo,
         }
     }
 }
@@ -420,6 +432,8 @@ impl AppState {
             currency: self.settings.thread_prices.currency.clone(),
             stock: self.settings.thread_stock.clone(),
             spool_m: self.settings.thread_prices.spool_m,
+            report: self.settings.report.clone(),
+            logo: self.report_logo.clone(),
         }
     }
 
@@ -435,6 +449,8 @@ impl AppState {
             currency: &self.settings.thread_prices.currency,
             stock: &self.settings.thread_stock,
             spool_m: self.settings.thread_prices.spool_m,
+            report: &self.settings.report,
+            logo: &self.report_logo,
         }
     }
 }
@@ -493,6 +509,7 @@ pub fn sheet_data(design: &Design, stitches: &StitchDesign, c: Catalogs, files: 
             })
             .collect();
     }
+    d.report = c.report();
     d.date = today();
     d.background = design.background;
     d.files = files;
@@ -606,7 +623,9 @@ pub fn write_files(
             paper: profile.paper,
             clearance_mm: profile.stone_clearance_mm,
         };
-        let pdf = emb_render::pdf::write(&emb_render::stone_sheet::pages(&t, &spec), &design.name);
+        let mut pages = emb_render::stone_sheet::pages(&t, &spec);
+        c.report().stamp(&mut pages);
+        let pdf = emb_render::pdf::write(&pages, &design.name);
         write(folder.join(format!("{name} template.pdf")), &pdf, &mut written)?;
     }
 
@@ -617,8 +636,8 @@ pub fn write_files(
     let mut data = sheet_data(design, stitches, c, files);
     data.stop_notes = plan.stop_notes(design);
     data.process_steps = sheet::process_steps(design, name);
-    data.barcode =
-        (profile.barcode != emb_render::barcode::BarcodeKind::None).then(|| (profile.barcode, data.barcode_text(name)));
+    data.barcode = (profile.barcode != emb_render::barcode::BarcodeKind::None)
+        .then(|| (profile.barcode, data.report.barcode_text(&data, name)));
     if profile.worksheet {
         let pdf = emb_render::pdf::write(&sheet::production(&data, profile.paper), &design.name);
         write(folder.join(format!("{name} worksheet.pdf")), &pdf, &mut written)?;
@@ -694,8 +713,33 @@ impl AppState {
             .as_deref()
             .and_then(Path::file_stem)
             .map_or_else(|| self.doc.design().name.clone(), |s| s.to_string_lossy().into_owned());
-        data.barcode = (kind != emb_render::barcode::BarcodeKind::None).then(|| (kind, data.barcode_text(&name)));
+        data.barcode =
+            (kind != emb_render::barcode::BarcodeKind::None).then(|| (kind, data.report.barcode_text(&data, &name)));
         data
+    }
+
+    /// The text of the barcode of the open design with the settings `r`.
+    pub fn barcode_sample(&self, r: &emb_render::report::ReportSettings) -> String {
+        let d = self.doc.design();
+        let name = self
+            .file_path
+            .as_deref()
+            .and_then(Path::file_stem)
+            .map_or_else(|| d.name.clone(), |s| s.to_string_lossy().into_owned());
+        let data = SheetData {
+            name: d.name.clone(),
+            order: d.order.clone(),
+            colorway: (d.colorways.len() > 1)
+                .then(|| d.colorway_name().map(str::to_string))
+                .flatten(),
+            ..SheetData::default()
+        };
+        crate::report_window::report(r, &None).barcode_text(&data, &name)
+    }
+
+    #[cfg(test)]
+    pub fn preview_pages_for_test(&mut self, approval: bool) -> Vec<Page> {
+        self.make_preview_pages(approval)
     }
 
     /// Asks for a file name and writes the design picture as SVG.

@@ -39,6 +39,7 @@ pub mod photo;
 pub mod picture;
 pub mod product;
 pub mod raster;
+pub mod report;
 pub mod sheen;
 pub mod sheet;
 pub mod stone_sheet;

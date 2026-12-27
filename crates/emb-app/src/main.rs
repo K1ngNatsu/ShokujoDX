@@ -102,6 +102,7 @@ mod quote;
 mod readme_pictures;
 mod recognize_objects;
 mod repeats;
+mod report_window;
 mod reshape;
 mod resources;
 mod ribbon;

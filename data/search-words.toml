@@ -4,6 +4,7 @@
 # language. Use lower case.
 
 [en]
+"ReportSettings" = "company logo letterhead address terms conditions sheet paper barcode"
 "Open" = "load file"
 "Save" = "store keep"
 "SaveAs" = "save copy rename file"
@@ -131,6 +132,7 @@
 "HelpContents" = "manual guide how to"
 
 [de]
+"ReportSettings" = "firma logo briefkopf adresse bedingungen arbeitsblatt papier"
 "Open" = "laden datei"
 "Export" = "speichern maschinendatei schreiben"
 "SendToUsb" = "stick übertragen maschine"
@@ -170,6 +172,7 @@
 "MyMachines" = "stickmaschine hinzufügen"
 
 [es]
+"ReportSettings" = "empresa logotipo membrete dirección condiciones hoja papel"
 "Open" = "cargar archivo"
 "Export" = "guardar archivo de máquina escribir"
 "SendToUsb" = "memoria pendrive máquina"
@@ -209,6 +212,7 @@
 "MyMachines" = "bordadora añadir"
 
 [ja]
+"ReportSettings" = "会社 ロゴ 住所 条件 用紙 作業シート"
 "Open" = "読み込み ファイル"
 "Export" = "保存 書き出し ミシンデータ"
 "SendToUsb" = "メモリ 転送 ミシン"

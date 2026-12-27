@@ -581,6 +581,29 @@ fn shop_order(st: &mut AppState) {
     st.doc.end_merge();
 }
 
+/// A company with a logo, for the pictures of the sheets.
+fn shop_report(st: &mut AppState) {
+    let r = &mut st.settings.report;
+    r.company = "Stitch Works".into();
+    r.address = "Main Street 1\n12345 Example Town\nwww.example.org".into();
+    r.terms = "The price is good for 30 days. Changes after the approval cost extra.".into();
+    r.logo = "logo-picture.png".into();
+    let (w, h) = (120u32, 60u32);
+    let rgba = (0..w * h)
+        .flat_map(|i| {
+            let (x, y) = (f64::from(i % w) - 60.0, f64::from(i / w) * 2.0 - 60.0);
+            let inside = x.hypot(y) < 58.0;
+            if inside { [20, 90, 140, 255] } else { [255, 255, 255, 0] }
+        })
+        .collect();
+    let pic = emb_render::raster::Picture {
+        width: w,
+        height: h,
+        rgba,
+    };
+    st.report_logo = Some(("logo-picture.png".into(), Some(std::sync::Arc::new(pic))));
+}
+
 fn scenes() -> Vec<Scene> {
     let mut v = Vec::new();
     for &tab in RibbonTab::visible(false) {
@@ -868,16 +891,23 @@ fn scenes() -> Vec<Scene> {
         shop_order(st);
         st.show_order = true;
     }));
+    v.push(Scene::new("shop report", View::Windows, |st, _| {
+        shop_order(st);
+        shop_report(st);
+        st.show_report = true;
+    }));
     v.push(Scene::new("shop threads", View::Screen, |st, ctx| {
         shop_order(st);
         run_command(st, ctx, Cmd::ThreadsPanel);
     }));
     v.push(Scene::new("shop sheet worksheet", View::Windows, |st, _| {
         shop_order(st);
+        shop_report(st);
         st.preview = Some(crate::output::Preview::default());
     }));
     v.push(Scene::new("shop sheet approval", View::Windows, |st, _| {
         shop_order(st);
+        shop_report(st);
         st.preview = Some(crate::output::Preview {
             approval: true,
             page: 0,

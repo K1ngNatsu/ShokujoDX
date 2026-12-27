@@ -429,6 +429,10 @@ pub struct AppState {
     /// window (P13 Milestone 2).
     pub show_quote: bool,
     pub show_order: bool,
+    /// The Report Settings window is open.
+    pub show_report: bool,
+    /// The logo of the report settings (ADR 0271).
+    pub report_logo: crate::report_window::Logo,
     /// The tags as the user types them in the Order Details window.
     pub tags_text: Option<String>,
     /// The Thread Stock window (P13 Milestone 3, ADR 0066), its state, and
@@ -743,6 +747,7 @@ impl EmbApp {
         let (settings, mut unread) = crate::workspace::Settings::load_and_keep();
         state.settings_saved = settings.clone();
         state.settings = settings;
+        state.refresh_logo();
         // The program was closed during a lesson.
         state.after_lesson();
         // The View options of the last session, and the user's machine and
@@ -1160,6 +1165,8 @@ impl AppState {
             show_needles: false,
             show_quote: false,
             show_order: false,
+            show_report: false,
+            report_logo: None,
             tags_text: None,
             show_stock: false,
             stock_window: Default::default(),
@@ -2382,6 +2389,7 @@ impl EmbApp {
         crate::needles::window(&ctx, st);
         crate::quote::window(&ctx, st);
         crate::order::window(&ctx, st);
+        crate::report_window::window(&ctx, st);
         crate::stock::window(&ctx, st);
         crate::scripts::window(&ctx, st);
         crate::corners::windows(&ctx, st);

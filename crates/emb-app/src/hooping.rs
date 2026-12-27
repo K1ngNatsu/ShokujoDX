@@ -359,7 +359,9 @@ impl AppState {
             rows,
             warnings: views.iter().flat_map(|v| v.out.warnings.clone()).collect(),
         };
-        let pdf = emb_render::pdf::write(&emb_render::hooping_sheet::overview(&sheet, profile.paper), name);
+        let mut pages = emb_render::hooping_sheet::overview(&sheet, profile.paper);
+        self.report().stamp(&mut pages);
+        let pdf = emb_render::pdf::write(&pages, name);
         let p = folder.join(format!("{name} hoopings.pdf"));
         emb_geom::file::write(&p, pdf).map_err(|e| format!("{}: {e}", p.display()))?;
         written.push(p);

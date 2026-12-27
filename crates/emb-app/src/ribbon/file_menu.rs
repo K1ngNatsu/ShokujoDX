@@ -161,6 +161,7 @@ pub const FILE_GROUPS: [FileGroup; 9] = [
         items: || {
             vec![
                 (Cmd::PrintPreview, tr("Print Preview…")),
+                (Cmd::ReportSettings, tr("Report Settings…")),
                 (Cmd::OutputDesign, tr("Output Design…")),
                 (Cmd::BatchOutput, tr("Batch Output…")),
             ]

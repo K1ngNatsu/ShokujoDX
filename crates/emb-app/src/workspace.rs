@@ -836,6 +836,8 @@ pub struct Settings {
     pub thread_prices: emb_model::thread_use::ThreadPrices,
     /// The price lists of the Quote window (ADR 0064).
     pub price_lists: Vec<emb_model::quote::PriceList>,
+    /// The company, the logo and the sections of the sheets (ADR 0271).
+    pub report: emb_render::report::ReportSettings,
     /// The threads of the shop (Output > Thread Stock, ADR 0066).
     pub thread_stock: emb_model::stock::ThreadStock,
     /// The point of the selection that scaling keeps in place (Object
@@ -915,6 +917,7 @@ impl Default for Settings {
             thread_height_limit_mm: emb_render::check::DEFAULT_HEIGHT_MM,
             thread_prices: Default::default(),
             price_lists: vec![Default::default()],
+            report: Default::default(),
             thread_stock: Default::default(),
             scale_from: Default::default(),
             lessons: Default::default(),

@@ -114,6 +114,22 @@ front over the back if **Both sides in the picture** is set. To make the
 approval sheet with no product page, clear **With the product** in
 Output design.
 
+## Your company on the sheets
+
+**Output > Report Settings** has the settings for all the sheets of all
+designs:
+
+- **Company**, **Address** and **Logo**: they come at the top of the
+  worksheet, the approval sheet and the quote. The hooping sheet, the
+  templates, the chart and the catalog have the name of the company in
+  their top margin.
+- **Terms**: on the approval sheet and the quote, over the lines to sign.
+- **Paper**: Letter or A4.
+- **Details**: the parts that print (for example no **Price** or no
+  **Files**), **All colorways**, and the **Barcode text**. The barcode text
+  can have fields, for example `{order}/{customer}`; the arrow beside it
+  adds them. Empty, the barcode has the order number, else the file name.
+
 ## Batch output
 
 **Output > Batch Output** makes the files of Output design for many

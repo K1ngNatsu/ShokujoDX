@@ -121,6 +121,25 @@ lado, o la delantera sobre la espalda si **Ambos lados en la imagen**
 está activo. Para hacer la hoja de aprobación sin la página del
 producto, desactive **Con el producto** en la salida del diseño.
 
+## Su empresa en las hojas
+
+**Producción > Ajustes de las hojas** tiene los ajustes para todas las
+hojas de todos los diseños:
+
+- **Empresa**, **Dirección** y **Logotipo**: aparecen arriba en la hoja de
+  trabajo, la hoja de aprobación y el presupuesto. La hoja de enmarcado,
+  las plantillas, el gráfico y el catálogo tienen el nombre de la empresa
+  en el margen superior.
+- **Condiciones**: en la hoja de aprobación y el presupuesto, encima de
+  las líneas para firmar.
+- **Papel**: Carta o A4.
+- **Detalles**: las partes que se imprimen (por ejemplo sin **Precio** o
+  sin **Archivos**), **Todas las combinaciones de colores** y el **Texto
+  del código de barras**. Ese texto puede tener campos, por ejemplo
+  `{order}/{customer}`; la flecha de al lado los añade. Si está vacío, el
+  código de barras tiene el número de pedido o, si no, el nombre de
+  archivo.
+
 ## Producción por lotes
 
 **Producción > Producción por lotes** crea los archivos de Producir diseño

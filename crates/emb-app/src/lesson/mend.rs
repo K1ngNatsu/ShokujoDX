@@ -65,6 +65,7 @@ windows! {
     show_needles: bool,
     show_quote: bool,
     show_order: bool,
+    show_report: bool,
     product_window: bool,
 }
 
