@@ -346,6 +346,11 @@ After the colors in lettering of P27. Most of this work is content.
    letter limit, a banner, two lines and monograms.
    *Done when:* a visitor cannot leave the kiosk without the password.
 
+State: all six milestones are done in software and audited (2026-12-27,
+ADRs 0340 to 0347, `docs/design/p32-plan.md`). Open: a font with Hebrew
+letters (it needs a download), the check of Greek, Cyrillic and Hebrew by
+people who read them, and the sew-outs of the special fonts.
+
 ## P33. Machine files and hoops (L)
 
 Write the machine details that shops need, and cut large designs better.
@@ -547,14 +552,14 @@ milestone, but CSD files.
 | Lettering | Letters with several colors | Missing | P27 M5 |
 | Lettering | Stitch types on lettering | Partly | P27 M6 |
 | Lettering | Embroidery fonts | Partly | P32 M2, P32 M3 |
-| Lettering | Settings for converting fonts | Partly | P32 M1 |
-| Lettering | Correct a letter of a font | Partly | P32 M1 |
-| Lettering | Merge two fonts | Missing | P32 M1 |
-| Lettering | Monograms | Partly | P32 M4 |
-| Lettering | Team names | Partly | P32 M5 |
-| Lettering | Sheet of all names | Partly | P32 M5 |
-| Lettering | Alphabets made of designs (keyboard designs) | Partly | P32 M6 |
-| Lettering | Lettering kiosk | Partly | P32 M6 |
+| Lettering | Settings for converting fonts | Done (2026-12-27) | P32 M1 |
+| Lettering | Correct a letter of a font | Done (2026-12-27) | P32 M1 |
+| Lettering | Merge two fonts | Done (2026-12-27) | P32 M1 |
+| Lettering | Monograms | Done (2026-12-27) | P32 M4 |
+| Lettering | Team names | Done (2026-12-27) | P32 M5 |
+| Lettering | Sheet of all names | Done (2026-12-27) | P32 M5 |
+| Lettering | Alphabets made of designs (keyboard designs) | Done (2026-12-27) | P32 M6 |
+| Lettering | Lettering kiosk | Done (2026-12-27) | P32 M6 |
 | Appliqué | Settings of each appliqué step | Partly | P29 M3 |
 | Appliqué | Advanced appliqué | Missing | P29 M5 |
 | Appliqué | Move the hoop out to place fabric (frame-out) | Missing | P29 M4 |

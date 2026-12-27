@@ -3,7 +3,9 @@
 Date: 2026-12-27 · Status: Accepted (owner, 2026-12-26: "Work through
 P25-P33"). The phase is in `docs/design/parity-plan.md`.
 
-State: in work.
+State: Milestones 1 to 6 are done in software and audited (ADRs 0340 to
+0347; the audit is in the roadmap). Open: a font with Hebrew letters, the check
+of the three scripts by people who read them, and sew-outs.
 
 ## Goal
 

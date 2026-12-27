@@ -140,7 +140,7 @@ impl AppState {
         }
         let files = take_inbox(&inbox);
         for f in &files {
-            self.open_any(f);
+            self.open_from_outside(f);
         }
         !files.is_empty()
     }

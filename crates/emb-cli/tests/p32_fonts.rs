@@ -157,6 +157,48 @@ fn the_letters_of_an_applique_font_are_one_applique() {
     assert!(n.applique.is_none() && n.part_threads.is_empty() && !n.has_applique());
 }
 
+/// A split line between and through letters of fabric: each hooping has its
+/// letters, with stops for their fabric (P32).
+#[test]
+fn letters_of_fabric_in_two_hoopings() {
+    use emb_model::hooping::{Hooping, HoopingLayout};
+    let hoops = emb_model::HoopCatalog::builtin();
+    let preset = hoops
+        .hoops
+        .iter()
+        .find(|h| h.positions.is_empty() && h.width_mm >= 100.0)
+        .unwrap();
+    let f = applique_font();
+    let (mut d, id) = design(&f, "ABBA", 25.0);
+    let b = d.object(id).unwrap().control_bbox().unwrap();
+    for x in [b.center().x, b.min.x + 0.3 * b.width()] {
+        let line = vec![Point::new(x, b.min.y - 500.0), Point::new(x, b.max.y + 500.0)];
+        let half = preset.width_mm / 2.0 - 5.0;
+        let at = |x: f64| Hooping {
+            center: Point::new(x, b.center().y),
+            turned: false,
+            position: None,
+        };
+        d.hooping = Some(HoopingLayout {
+            hoop: preset.id.clone(),
+            hoopings: vec![at(x - half + 15.0), at(x + half - 15.0)],
+            splits: vec![line],
+            overlap_mm: 0.0,
+            join_mm: 0.0,
+            margin_mm: 0.0,
+            marks: false,
+        });
+        let outs = d.hoopings_of(&hoops).unwrap();
+        assert_eq!(outs.len(), 2);
+        let mut letters = 0;
+        for o in &outs {
+            assert_eq!(count(&o.design, StitchKind::Stop), 2, "{:?}", o.warnings);
+            letters += emb_render::sheet::fabric_areas(&o.design).len();
+        }
+        assert_eq!(letters, 4, "each letter in one hooping");
+    }
+}
+
 #[test]
 fn applique_letters_with_wrong_values_do_no_harm() {
     let f = applique_font();

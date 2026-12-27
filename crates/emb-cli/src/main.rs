@@ -95,7 +95,7 @@ Usage:
       <name>_1.vp3, <name>_2.vp3, ... (one for each hooping).
   emb-cli font <font.ttf> <out.embfont> --name <family> [--style <style>]
                [--stitch auto|satin|fill] [--small-text] [--weight <n>]
-               [--sets latin,kana,kanji]
+               [--sets latin,greek,cyrillic,hebrew,kana,kanji]
       Convert a TrueType or OpenType font, or a bitmap font (.bdf, .fon:
       the largest size), to an embroidery font (ADR 0016, 0021).
       --small-text: a font for letters 4 to 6 mm high (satin columns from
@@ -125,8 +125,9 @@ Usage:
       (ADR 0113).
       --weight: the weight of a variable font (700: Bold); --face: the
       face of a font collection.
-      --sets: the characters of the font (latin: the default; kana: the
-      kana and the Japanese punctuation; kanji: the 2,136 jōyō kanji,
+      --sets: the characters of the font (latin: the default; greek,
+      cyrillic and hebrew: the letters of these scripts, as a test, ADR
+      0343; kana: the kana and the Japanese punctuation; kanji: the 2,136 jōyō kanji,
       P20 Milestone 6).
       --tuned: mark the font as a tuned font (the font lists show it
       first).
@@ -217,6 +218,7 @@ Usage:
       the trims of words. --face: the face of a font collection (.ttc; 0 is
       the first). --letters: one line for each character and size too.
   emb-cli letter-faults [--proof <pictures.json>] [--judged <judged.json>] [--shapes]
+                        [--sets greek|cyrillic|hebrew [--source <font.ttf>]]
       The letter fault bench (P21): the letters A-Z, a-z and 0-9 of the
       four embroidery fonts with a source font in the program, as the
       embroidery font and as lettering in the source font, sewn at 25 mm
@@ -230,6 +232,8 @@ Usage:
       --shapes: the letters as lettering in the source font and as
       lettering from shapes (P23, ADR 0182): the outlines of the letters in
       one line, as the text of a logo with no font.
+      --sets: the letters of this script in the bundled TrueType fonts that
+      have them, or in the font file of --source (ADR 0343).
   emb-cli shapes-sheet <family> <out.embproj> [--style <style>] [--text <text>] [--sizes <mm>] [--outlines <out.svg>]
       A text (default: Hamburgefonstiv 2026) in a bundled TrueType font,
       at a capital height of 25 mm (the first of --sizes): the lettering of

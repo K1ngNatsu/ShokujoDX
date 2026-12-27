@@ -1111,7 +1111,7 @@ fn convert_ui(ui: &mut egui::Ui, st: &mut AppState, sel: &FontRef) {
 /// standard settings are right for most fonts.
 fn strokes_ui(ui: &mut egui::Ui, f: &mut emb_letter::stroke::Finder) {
     use emb_letter::stroke::Finder;
-    egui::CollapsingHeader::new(tr("Strokes"))
+    crate::kit::folded(ui, tr("Strokes"))
         .id_salt("convert_strokes")
         .show(ui, |ui| {
             ui.checkbox(&mut f.plain_serifs, tr("Serifs without columns")).on_hover_text(tr(

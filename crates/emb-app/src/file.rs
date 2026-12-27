@@ -217,6 +217,14 @@ impl AppState {
         self.message = tr("New design").into();
     }
 
+    /// Opens a file from outside of the window: a drop, or a second start of
+    /// the program. Not in a locked kiosk (ADR 0347).
+    pub fn open_from_outside(&mut self, p: &Path) {
+        if !self.kiosk_locked() {
+            self.open_any(p);
+        }
+    }
+
     /// Opens a file of any kind that the program reads (from the command
     /// line, a double-click in the file manager or a drop on the window):
     /// artwork is imported into the design, a picture becomes the backdrop,

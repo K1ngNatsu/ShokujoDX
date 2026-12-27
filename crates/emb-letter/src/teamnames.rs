@@ -18,7 +18,7 @@ pub fn row_design(
 ) -> Result<Design, String> {
     let mut out = d.clone();
     out.team_names = None;
-    for (i, col) in tn.columns.iter().enumerate() {
+    for (i, col) in tn.columns.iter().enumerate().filter(|(_, c)| !c.file_only) {
         let value = row.values.get(i).map(|v| v.trim()).unwrap_or("");
         let Some(ObjectKind::Lettering(l)) = out.object(col.object).map(|o| o.kind.clone()) else {
             return Err(text::fill("The column \"{}\" has no lettering object.", &[&col.title]));
@@ -89,6 +89,57 @@ pub fn layout_design(
     max_width_mm: f64,
     gap_mm: f64,
 ) -> Result<Design, String> {
+    layout(d, tn, font, max_width_mm, gap_mm, None).map(|(d, _)| d)
+}
+
+/// The most hoopings of a layout.
+pub const MAX_PAGES: usize = 60;
+
+/// The part of a hoop for names, in mm, and how far the hoops of two hoopings
+/// are apart.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Page {
+    pub width_mm: f64,
+    pub height_mm: f64,
+    pub step_mm: f64,
+}
+
+/// [`layout_design`] for a hoop of a limited height (P32, ADR 0345): the names
+/// that do not fit in one hooping go on in the next one. The hoopings are in a
+/// row from left to right; the names of one hooping sew color by color. A
+/// turned design is made straight. Returns the design and the middles of the
+/// hoopings (one middle: all names fit in one hooping).
+pub fn layout_pages(
+    d: &Design,
+    tn: &TeamNames,
+    font: &mut dyn FnMut(&FontRef) -> Option<AnyFont>,
+    page: Page,
+    gap_mm: f64,
+) -> Result<(Design, Vec<Point>), String> {
+    layout(d, tn, font, page.width_mm, gap_mm, Some(page))
+}
+
+fn layout(
+    d: &Design,
+    tn: &TeamNames,
+    font: &mut dyn FnMut(&FontRef) -> Option<AnyFont>,
+    max_width_mm: f64,
+    gap_mm: f64,
+    page: Option<Page>,
+) -> Result<(Design, Vec<Point>), String> {
+    let straight = page.filter(|_| d.rotation.degrees() != 0).map(|_| {
+        let turn = d.rotation_transform();
+        let mut s = d.clone();
+        let ids: Vec<_> = s.objects().iter().map(|o| o.id).collect();
+        for id in ids {
+            if let Some(o) = s.object_mut(id) {
+                *o = o.transformed(&turn);
+            }
+        }
+        s.rotation = Default::default();
+        s
+    });
+    let d = straight.as_ref().unwrap_or(d);
     let mut copies = Vec::new();
     for row in &tn.rows {
         let rd = row_design(d, tn, row, font)?;
@@ -107,17 +158,36 @@ pub fn layout_design(
     let cell_h = boxes.iter().flatten().map(BBox::height).fold(0.0, f64::max) + gap_mm;
     let per_row = (((max_width_mm + gap_mm) / cell_w.max(1e-6)).floor() as usize).max(1);
     let rows = copies.len().div_ceil(per_row);
-    // The grid is centered on the hoop center.
+    // The rows of one hooping, and the names in it.
+    let page_rows = page.map_or(rows, |p| {
+        (((p.height_mm + gap_mm) / cell_h.max(1e-6)).floor() as usize).max(1)
+    });
+    let on_page = (per_row * page_rows).max(1);
+    let pages = copies.len().div_ceil(on_page).max(1);
+    if page.is_some() && pages > MAX_PAGES {
+        return Err(text::fill(
+            "The names need {} hoopings; a layout has up to {}. Use a larger hoop, or make the list in parts.",
+            &[&pages, &MAX_PAGES],
+        ));
+    }
+    let step = page.map_or(0.0, |p| p.step_mm);
     let c = d.hoop.center;
-    let origin = Point::new(
-        c.x - (per_row.min(copies.len()) as f64 * cell_w - gap_mm) / 2.0 + (cell_w - gap_mm) / 2.0,
-        c.y - (rows as f64 * cell_h - gap_mm) / 2.0 + (cell_h - gap_mm) / 2.0,
-    );
+    let middles: Vec<Point> = (0..pages).map(|p| Point::new(c.x + p as f64 * step, c.y)).collect();
+    // The grid of a hooping is centered on the hoop center.
+    let origin = |p: usize| {
+        let n = (copies.len() - p * on_page).min(on_page);
+        let rows = n.div_ceil(per_row);
+        Point::new(
+            middles[p].x - (per_row.min(n) as f64 * cell_w - gap_mm) / 2.0 + (cell_w - gap_mm) / 2.0,
+            middles[p].y - (rows as f64 * cell_h - gap_mm) / 2.0 + (cell_h - gap_mm) / 2.0,
+        )
+    };
     let moved: Vec<Vec<emb_model::DesignObject>> = copies
         .iter()
         .zip(&boxes)
         .enumerate()
         .map(|(k, (copy, b))| {
+            let (origin, k) = (origin(k / on_page), k % on_page);
             let cell = Point::new(
                 origin.x + (k % per_row) as f64 * cell_w,
                 origin.y + (k / per_row) as f64 * cell_h,
@@ -153,73 +223,76 @@ pub fn layout_design(
     }
     // An object inside another one goes with it, and both stay whole.
     let inside: Vec<_> = copies.iter().map(Design::inserted).collect();
-    let mut units: Vec<Unit> = Vec::new();
-    // The pieces of one text keep their order.
-    let mut before: Vec<Vec<usize>> = Vec::new();
-    for (copy, objects) in moved.iter().enumerate() {
-        for o in objects.iter().filter(|o| !inside[copy].contains_key(&o.id)) {
-            let pieces = match &o.kind {
-                ObjectKind::Lettering(l) if o.stitch_functions.is_empty() => l.color_pieces(o.thread),
-                _ => None,
-            };
-            let first = copies[copy].sew_threads_with(o, &inside[copy]).first().copied();
-            let pieces = pieces.map_or_else(
-                || vec![(first.unwrap_or(o.thread), None)],
-                |v| {
-                    v.into_iter()
-                        .map(|(t, l)| (t, Some(ObjectKind::Lettering(Box::new(l)))))
-                        .collect()
-                },
-            );
-            for (k, (t, piece)) in pieces.into_iter().enumerate() {
-                before.push((k > 0).then(|| units.len() - 1).into_iter().collect());
-                units.push(Unit {
-                    color: threads.iter().position(|x| *x == t).unwrap_or(0),
-                    copy,
-                    of: o,
-                    thread: if piece.is_some() { t } else { o.thread },
-                    piece,
-                });
-            }
-        }
-    }
-    let colors: Vec<usize> = units.iter().map(|u| u.color).collect();
-    let blocks = emb_model::letter_colors::fewest_blocks(&colors, threads.len(), &before);
     let mut ids = vec![std::collections::HashMap::new(); moved.len()];
-    let mut add = |out: &mut Design, copy: usize, o: &emb_model::DesignObject, thread, kind| {
-        let id = out.add_object(thread, kind);
-        ids[copy].insert(o.id, id);
-        if let Some(n) = out.object_mut(id) {
-            n.name = o.name.clone();
-            n.functions = o.functions;
-            n.stitch_functions = o.stitch_functions.clone();
-            n.start = o.start;
-            n.end = o.end;
-        }
-    };
-    for u in blocks.into_iter().flat_map(|b| b.1) {
-        let u = &units[u];
-        let kind = u.piece.clone().unwrap_or_else(|| u.of.kind.clone());
-        add(&mut out, u.copy, u.of, u.thread, kind);
-        let host = |id| {
-            let mut at = id;
-            while let Some(i) = inside[u.copy].get(&at) {
-                at = i.host;
+    // The names of a hooping sew before those of the next one.
+    for first_copy in (0..moved.len()).step_by(on_page) {
+        let mut units: Vec<Unit> = Vec::new();
+        // The pieces of one text keep their order.
+        let mut before: Vec<Vec<usize>> = Vec::new();
+        for (copy, objects) in moved.iter().enumerate().skip(first_copy).take(on_page) {
+            for o in objects.iter().filter(|o| !inside[copy].contains_key(&o.id)) {
+                let pieces = match &o.kind {
+                    ObjectKind::Lettering(l) if o.stitch_functions.is_empty() => l.color_pieces(o.thread),
+                    _ => None,
+                };
+                let first = copies[copy].sew_threads_with(o, &inside[copy]).first().copied();
+                let pieces = pieces.map_or_else(
+                    || vec![(first.unwrap_or(o.thread), None)],
+                    |v| {
+                        v.into_iter()
+                            .map(|(t, l)| (t, Some(ObjectKind::Lettering(Box::new(l)))))
+                            .collect()
+                    },
+                );
+                for (k, (t, piece)) in pieces.into_iter().enumerate() {
+                    before.push((k > 0).then(|| units.len() - 1).into_iter().collect());
+                    units.push(Unit {
+                        color: threads.iter().position(|x| *x == t).unwrap_or(0),
+                        copy,
+                        of: o,
+                        thread: if piece.is_some() { t } else { o.thread },
+                        piece,
+                    });
+                }
             }
-            at
+        }
+        let colors: Vec<usize> = units.iter().map(|u| u.color).collect();
+        let blocks = emb_model::letter_colors::fewest_blocks(&colors, threads.len(), &before);
+        let mut add = |out: &mut Design, copy: usize, o: &emb_model::DesignObject, thread, kind| {
+            let id = out.add_object(thread, kind);
+            ids[copy].insert(o.id, id);
+            if let Some(n) = out.object_mut(id) {
+                n.name = o.name.clone();
+                n.functions = o.functions;
+                n.stitch_functions = o.stitch_functions.clone();
+                n.start = o.start;
+                n.end = o.end;
+            }
         };
-        let guests = moved[u.copy]
-            .iter()
-            .filter(|g| g.id != u.of.id && host(g.id) == u.of.id);
-        for g in guests {
-            add(&mut out, u.copy, g, g.thread, g.kind.clone());
+        for u in blocks.into_iter().flat_map(|b| b.1) {
+            let u = &units[u];
+            let kind = u.piece.clone().unwrap_or_else(|| u.of.kind.clone());
+            add(&mut out, u.copy, u.of, u.thread, kind);
+            let host = |id| {
+                let mut at = id;
+                while let Some(i) = inside[u.copy].get(&at) {
+                    at = i.host;
+                }
+                at
+            };
+            let guests = moved[u.copy]
+                .iter()
+                .filter(|g| g.id != u.of.id && host(g.id) == u.of.id);
+            for g in guests {
+                add(&mut out, u.copy, g, g.thread, g.kind.clone());
+            }
         }
     }
     // An object that sews inside another one sews in the copy of that one.
     for ids in &ids {
         out.settle_copies(ids);
     }
-    Ok(out)
+    Ok((out, middles))
 }
 
 #[cfg(test)]
@@ -251,12 +324,14 @@ mod tests {
                     title: "Name".into(),
                     max_width_mm: Some(60.0),
                     shown_height_mm: None,
+                    file_only: false,
                 },
                 TeamColumn {
                     object: b,
                     title: "Number".into(),
                     max_width_mm: None,
                     shown_height_mm: None,
+                    file_only: false,
                 },
             ],
             rows: vec![],
@@ -316,6 +391,69 @@ mod tests {
                 assert!(!overlap, "{i} {j}");
             }
         }
+    }
+
+    /// Forty names in a small hoop: as many hoopings as they need, each full
+    /// but the last, and each sews color by color (P32, ADR 0345).
+    #[test]
+    fn forty_names_go_on_in_the_next_hoopings() {
+        let (mut d, mut tn) = team();
+        tn.rows.clear();
+        let list: Vec<String> = (1..=40).map(|i| format!("Player{i};{i}")).collect();
+        tn.import_text(&list.join("\n"), false);
+        // A column for the file changes nothing in the stitches.
+        tn.columns.push(TeamColumn::for_file("Order"));
+        tn.fit_rows();
+        for quarter in 0..2 {
+            let page = Page {
+                width_mm: 170.0,
+                height_mm: 110.0,
+                step_mm: 230.0,
+            };
+            let (all, middles) = layout_pages(&d, &tn, &mut fonts(), page, 10.0).unwrap();
+            assert!(middles.len() > 1 && middles.len() < 40, "{}", middles.len());
+            assert_eq!(all.rotation.degrees(), 0);
+            let page_of = |o: &emb_model::DesignObject| {
+                let b = o.control_bbox().unwrap();
+                middles.iter().position(|m| {
+                    (b.min.x - m.x).abs() <= 85.5
+                        && (b.max.x - m.x).abs() <= 85.5
+                        && (b.min.y - m.y).abs() <= 55.5
+                        && (b.max.y - m.y).abs() <= 55.5
+                })
+            };
+            let pages: Vec<usize> = all
+                .objects()
+                .iter()
+                .map(|o| page_of(o).expect("in a hooping"))
+                .collect();
+            assert_eq!(pages.len(), 80, "a name and a number each");
+            assert!(pages.windows(2).all(|w| w[0] <= w[1]), "one hooping after the other");
+            for p in 0..middles.len() {
+                let threads: Vec<ThreadId> = (all.objects().iter().zip(&pages))
+                    .filter(|(_, x)| **x == p)
+                    .map(|(o, _)| o.thread)
+                    .collect();
+                assert!(threads.len() > 1);
+                assert_eq!(
+                    threads.windows(2).filter(|w| w[0] != w[1]).count(),
+                    1,
+                    "hooping {p}, {quarter}"
+                );
+            }
+            d.rotation = d.rotation.turned_cw();
+        }
+        for r in &mut tn.rows {
+            r.quantity = 999;
+        }
+        let small = Page {
+            width_mm: 50.0,
+            height_mm: 50.0,
+            step_mm: 100.0,
+        };
+        tn.rows.truncate(1);
+        let e = layout_pages(&d, &tn, &mut fonts(), small, 10.0).unwrap_err();
+        assert!(e.contains("999"), "{e}");
     }
 
     #[test]

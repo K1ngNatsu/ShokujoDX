@@ -2,7 +2,7 @@
 id: lettering
 title: Letras y monogramas
 group: design
-keywords: letras, texto, nombre, fuente, recorte, superposición, fuente de bordado, truetype, opentype, rango de tamaños, texto pequeño, altura, espaciado entre letras, interlineado, interletraje, alinear, línea base, arco, círculo, línea, envolvente, arte de letras, orden de bordado, cortes, saltos, letra, remodelar, alfabeto, fuente de mapa de bits, monograma, iniciales, nombres de equipo, lista de nombres, csv, diseños de teclado, quiosco, tienda, inglete, esquinas en inglete, esquina, negrita, cursiva, subrayado, estilo, vertical, apiladas, dirección del texto
+keywords: letras, texto, nombre, fuente, recorte, superposición, fuente de bordado, truetype, opentype, rango de tamaños, texto pequeño, altura, espaciado entre letras, interlineado, interletraje, alinear, línea base, arco, círculo, línea, envolvente, arte de letras, orden de bordado, cortes, saltos, letra, remodelar, alfabeto, fuente de mapa de bits, monograma, iniciales, nombres de equipo, lista de nombres, csv, diseños de teclado, quiosco, tienda, inglete, esquinas en inglete, esquina, negrita, cursiva, subrayado, estilo, vertical, apiladas, dirección del texto, fuente especial, contorno, dos colores, espuma, aplique, griego, cirílico, combinar fuentes, equipos, nombre de archivo, contraseña, bloquear, banner
 ---
 # Letras y monogramas
 
@@ -140,6 +140,35 @@ ltr.svg). Cada letra conserva sus partes en el orden de la fuente, y la
 base, la compensación de tiro y el ángulo de relleno de cada parte; el
 objeto de letras fija la separación. Tras la conversión, una nota muestra
 la licencia de la fuente. Compruebe que la licencia le permite usarla.
+
+### Fuentes especiales
+
+Otros paquetes de fuentes tienen fuentes con un aspecto especial:
+
+- **Fuentes de contorno y de dos colores**: contornos, letras con borde y
+  letras con sombra. Una fuente de dos colores trae su segundo hilo; se cambia
+  en las propiedades del objeto.
+- **Fuentes para espuma y de aplique**: columnas anchas para una lámina de
+  espuma y letras de tela. Las letras de una fuente de aplique se bordan como
+  un solo aplique: la máquina se detiene una vez para la tela y otra para
+  cortarla.
+- **Fuentes de monograma**: tres letras forman un círculo o un rombo. Úselas
+  en la ventana Monograma.
+- **Griego y cirílico**: dos fuentes con estas letras. Son una prueba: las
+  personas que leen estas escrituras aún no las han revisado. Mire la hoja de
+  prueba antes de bordar.
+
+**Crear una fuente especial…** en la lista de fuentes crea una de estas fuentes
+a partir de una fuente de bordado. Es una fuente suya; la primera fuente queda
+como está.
+
+**Convertir en fuente de bordado** tiene más ajustes en partes cerradas:
+
+- **También las letras de**: letras griegas, cirílicas o hebreas, si la fuente
+  las tiene (también una prueba).
+- **Trazos**: cómo las letras se convierten en columnas: los remates, el ángulo
+  donde se corta un trazo, las esquinas y cuánto se solapan las columnas. Los
+  ajustes estándar van bien para la mayoría de las fuentes.
 
 ## Árabe, devanagari y ligaduras
 
@@ -396,6 +425,17 @@ delante.
 bits (.bdf, .fon). **Exportar** escribe el alfabeto. **Renombrar** y
 **Eliminar** lo cambian.
 
+Los colores de los objetos se quedan: una letra de objetos con dos hilos tiene
+dos colores en la fuente. Un objeto de aplique hace una letra de tela.
+
+**Desde la altura** hace otra versión de una letra para letras grandes, por
+ejemplo con más detalle. Con 0, la letra sirve para todas las alturas. La lista
+bajo las letras muestra las versiones; un clic elimina una.
+
+**Combinar fuentes** crea un alfabeto nuevo con dos fuentes de bordado, por
+ejemplo una fuente y los acentos de otra. Las letras toman la altura de la
+primera fuente. Las dos fuentes quedan como están.
+
 ## Corregir una letra de una fuente
 
 Puede cambiar una letra de una fuente de bordado, también de una fuente que
@@ -441,6 +481,15 @@ borde y adornos.
 
 Con un monograma seleccionado, la ventana lo cambia.
 
+Las partes cerradas de la ventana tienen más:
+
+- **Puntadas de las iniciales**: otro tipo de puntada para las letras.
+- **Más bordes**: hasta cuatro bordes, uno alrededor del otro, cada uno con su
+  forma, puntada, color y espacio.
+- **Adornos sueltos**: hasta ocho, cada uno con su lugar, tamaño, color y
+  puntada. **De los objetos seleccionados** y **De un archivo…** hacen un adorno
+  de un diseño suyo.
+
 ## Nombres de equipo
 
 **Letras > Nombres de equipo** crea un diseño con muchos nombres (y
@@ -455,7 +504,11 @@ números):
    como mucho este ancho.
 4. **Guardar cada nombre…** escribe un archivo de máquina para cada nombre,
    en una carpeta. **Todo en un diseño** pone todos los nombres en un
-   diseño (una pestaña nueva), color por color, para una colocación.
+   diseño (una pestaña nueva), color por color, y con las
+   colocaciones que los nombres necesiten. **Producir colocaciones** escribe
+   un archivo para cada colocación (vea [Diseños más grandes que el
+   bastidor](hooping)). En un bastidor con más de una posición, y sin
+   bastidor, los nombres quedan en una parte.
 
 El hilo de una letra pasa a los nombres según su lugar: si la primera letra
 es azul, cada nombre tiene la primera letra azul. Una palabra o una línea con
@@ -463,6 +516,17 @@ un solo hilo lo da a toda la palabra o a toda la línea, y los hilos por turno
 siguen por turno. Una letra después del final del texto del diseño recibe el
 hilo del objeto. Los otros cambios de una letra (su kerning, su giro) se
 quedan solo si el nombre tiene la misma letra en ese lugar.
+
+**Añadir una columna para el nombre de archivo** hace una columna que no se
+borda: sus valores van en el nombre del archivo de cada nombre, por ejemplo el
+número de un pedido. Los caracteres que un sistema de archivos no acepta pasan
+a ser «_». **Guardar cada nombre…** nunca escribe sobre un archivo que no sea de
+los nombres de este diseño.
+
+**Mis equipos** guarda listas para usarlas otra vez: escriba el **Nombre del
+equipo** y haga clic en **Guardar el equipo**. **Usar** pone los nombres de un
+equipo en la lista del diseño. Los equipos son archivos de la carpeta `teams`,
+junto a los ajustes del programa. El programa no los envía a ningún sitio.
 
 ## Diseños de teclado
 
@@ -473,12 +537,42 @@ el **Espaciado**, y haga clic en **Añadir al diseño**. Para crear su
 propia colección, seleccione objetos y haga clic en **Asignar la
 selección a esta tecla**.
 
+El programa tiene cuatro colecciones: letras con sombra, bloques de juguete,
+medallas y letras con una flor. Para una tecla de su propia colección:
+
+- **Dibujado para la altura de mayúscula**: el diseño conserva su tamaño junto
+  a las otras teclas, por ejemplo una minúscula. Si está desactivado, la altura
+  del diseño pasa a ser la de una mayúscula.
+- **Distancia a la tecla siguiente** y **Bajo la línea base** definen el lugar
+  del diseño. Haga clic en **Guardar la posición**.
+
 ## El quiosco de letras
 
 **Letras > Quiosco de letras** es una pantalla grande para una tienda: un
 producto, un nombre, una fuente y un color de hilo, y después guardar,
 producir o enviar a USB. Vea [Tutorial: un nombre en un
 arco](tutorial-lettering).
+
+**Ajustes del quiosco**, en el quiosco, tiene los ajustes para el dueño de la
+tienda: una **Pancarta** (por ejemplo el nombre de la tienda), el **Máximo de
+letras** de un texto, **Dos líneas**, **Monogramas** y una **Contraseña**.
+
+Con una contraseña, el quiosco se abre bloqueado. Un visitante puede hacer un
+nombre y hacer clic en **Guardar el diseño**: el proyecto y el archivo de
+máquina van a la carpeta de los **Pedidos**, y no se escribe sobre ningún
+archivo. **Salir del quiosco** y el botón de cerrar la ventana piden la
+contraseña. El programa se inicia otra vez en el quiosco bloqueado, hasta que
+usted sale con la contraseña.
+
+El bloqueo mantiene a los visitantes en el quiosco. No protege el ordenador:
+quien puede usar los otros programas o los archivos del ordenador puede cerrar
+el programa o quitar la contraseña. Para un ordenador que se queda solo con los
+visitantes, use también el modo quiosco de su sistema.
+
+**¿No sabe la contraseña?** Cierre el programa con el administrador de tareas
+del ordenador. Elimine el archivo `kiosk.json` de la carpeta de ajustes del
+programa (Windows: `%APPDATA%\ShokujoDX`). El quiosco ya no tiene contraseña.
+Sus otros ajustes también se van; sus diseños, fuentes y equipos se quedan.
 
 ## Consejos
 

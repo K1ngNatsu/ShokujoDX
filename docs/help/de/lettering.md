@@ -2,7 +2,7 @@
 id: lettering
 title: Schrift und Monogramme
 group: design
-keywords: schrift, text, name, schriftart, aussparung, überlappung, stickschrift, truetype, opentype, größenbereich, kleine schrift, höhe, buchstabenabstand, zeilenabstand, unterschneidung, ausrichten, grundlinie, bogen, kreis, linie, hülle, schrifteffekte, stickreihenfolge, fadenschnitte, sprünge, buchstabe, umformen, alphabet, bitmapschrift, monogramm, initialen, teamnamen, namensliste, csv, tastatur-designs, kiosk, geschäft, gehrung, gehrungsecken, ecke, fett, kursiv, unterstrichen, stil, senkrecht, gestapelt, textrichtung
+keywords: schrift, text, name, schriftart, aussparung, überlappung, stickschrift, truetype, opentype, größenbereich, kleine schrift, höhe, buchstabenabstand, zeilenabstand, unterschneidung, ausrichten, grundlinie, bogen, kreis, linie, hülle, schrifteffekte, stickreihenfolge, fadenschnitte, sprünge, buchstabe, umformen, alphabet, bitmapschrift, monogramm, initialen, teamnamen, namensliste, csv, tastatur-designs, kiosk, geschäft, gehrung, gehrungsecken, ecke, fett, kursiv, unterstrichen, stil, senkrecht, gestapelt, textrichtung, besondere schrift, umrissschrift, zwei farben, schaumstoff, applikation, griechisch, kyrillisch, schriften zusammenführen, teams, dateiname, passwort, sperren, banner
 ---
 # Schrift und Monogramme
 
@@ -143,6 +143,36 @@ Schrift und die Unterlage, die Zugkompensation und den Füllwinkel jedes
 Teils; das Schriftobjekt setzt den Abstand. Nach der Umwandlung zeigt eine
 Notiz die Lizenz der Schrift. Prüfen Sie, ob die Lizenz Ihnen die Nutzung
 erlaubt.
+
+### Besondere Schriften
+
+Weitere Schriftpakete haben Schriften mit besonderem Aussehen:
+
+- **Umriss- und Zweifarbenschriften**: Umrisse, Buchstaben mit einem Rand und
+  Buchstaben mit einem Schatten. Eine zweifarbige Schrift bringt ihr zweites
+  Garn mit; Sie ändern es in den Objekteigenschaften.
+- **Schaumstoff- und Applikationsschriften**: breite Säulen für eine
+  Schaumstoffplatte und Buchstaben aus Stoff. Die Buchstaben einer
+  Applikationsschrift werden als eine Applikation gestickt: Die Maschine hält
+  einmal für den Stoff und einmal zum Schneiden an.
+- **Monogrammschriften**: Drei Buchstaben ergeben einen Kreis oder eine
+  Raute. Benutzen Sie sie im Monogramm-Fenster.
+- **Griechisch und Kyrillisch**: zwei Schriften mit diesen Buchstaben. Sie
+  sind ein Test: Menschen, die diese Schriften lesen, haben sie noch nicht
+  geprüft. Sehen Sie sich das Testblatt an, bevor Sie sticken.
+
+**Besondere Schrift erstellen …** in der Schriftliste erstellt eine solche
+Schrift aus einer Stickschrift. Sie ist eine Schrift von Ihnen; die erste
+Schrift bleibt, wie sie ist.
+
+**In Stickschrift umwandeln** hat weitere Einstellungen in geschlossenen
+Teilen:
+
+- **Auch die Buchstaben von**: griechische, kyrillische oder hebräische
+  Buchstaben, wenn die Schrift sie hat (auch ein Test).
+- **Striche**: wie die Buchstaben zu Säulen werden: die Serifen, der Winkel,
+  an dem ein Strich getrennt wird, die Ecken und wie weit die Säulen
+  überlappen. Die Standardeinstellungen passen für die meisten Schriften.
 
 ## Arabisch, Devanagari und Ligaturen
 
@@ -411,6 +441,19 @@ gehen.
 (.bdf, .fon). **Exportieren** schreibt das Alphabet. **Umbenennen** und
 **Löschen** ändern es.
 
+Die Farben der Objekte bleiben: Ein Buchstabe aus Objekten mit zwei Garnen hat
+zwei Farben in der Schrift. Ein Applikationsobjekt ergibt einen Buchstaben aus
+Stoff.
+
+**Ab Höhe** erstellt eine weitere Fassung eines Buchstabens für große Schrift,
+zum Beispiel mit mehr Einzelheiten. Mit 0 gilt der Buchstabe für alle Höhen.
+Die Liste unter den Buchstaben zeigt die Fassungen; ein Klick löscht eine.
+
+**Schriften zusammenführen** erstellt ein neues Alphabet aus zwei
+Stickschriften, zum Beispiel aus einer Schrift und den Akzenten einer anderen.
+Die Buchstaben bekommen die Höhe der ersten Schrift. Die zwei Schriften
+bleiben, wie sie sind.
+
 ## Einen Buchstaben einer Schrift korrigieren
 
 Sie können einen Buchstaben einer Stickschrift ändern, auch bei einer
@@ -457,6 +500,15 @@ mit einem Rand und Ornamenten.
 
 Wenn ein Monogramm ausgewählt ist, ändert das Fenster es.
 
+Geschlossene Teile des Fensters haben mehr:
+
+- **Stiche der Initialen**: ein anderer Stichtyp für die Buchstaben.
+- **Weitere Ränder**: bis zu vier Ränder, einer um den anderen, jeder mit
+  eigener Form, eigenem Stich, eigener Farbe und eigenem Abstand.
+- **Einzelne Ornamente**: bis zu acht, jedes mit eigenem Platz, eigener Größe,
+  Farbe und eigenem Stich. **Aus den ausgewählten Objekten** und **Aus einer
+  Datei …** machen ein Ornament aus einem Ihrer Designs.
+
 ## Teamnamen
 
 **Schrift > Teamnamen** erstellt ein Design mit vielen Namen (und
@@ -472,7 +524,11 @@ Nummern):
    höchstens so breit ist.
 4. **Jeden Namen speichern…** schreibt eine Maschinendatei für jeden Namen
    in einen Ordner. **Alles in einem Design** setzt alle Namen in ein
-   Design (einen neuen Tab), Farbe für Farbe, für eine Einspannung.
+   Design (einen neuen Tab), Farbe für Farbe, und so viele
+   Einspannungen, wie die Namen brauchen. **Einspannungen ausgeben** schreibt
+   eine Datei für jede Einspannung (siehe [Designs größer als der
+   Rahmen](hooping)). In einem Rahmen mit mehr als einer Position und ohne
+   Rahmen bleiben die Namen in einem Teil.
 
 Das Garn eines Buchstabens gilt für die Namen nach seiner Stelle: Ist der
 erste Buchstabe blau, hat jeder Name einen blauen ersten Buchstaben. Ein Wort
@@ -481,6 +537,18 @@ Zeile weiter, und Garne im Wechsel wechseln weiter. Ein Buchstabe nach dem
 Ende des Textes im Design bekommt das Garn des Objekts. Andere Änderungen an
 einem Buchstaben (Unterschneidung, Drehung) bleiben nur, wenn der Name an
 dieser Stelle denselben Buchstaben hat.
+
+**Spalte für den Dateinamen hinzufügen** erstellt eine Spalte, die nicht
+gestickt wird: Ihre Werte kommen in den Dateinamen jedes Namens, zum Beispiel
+eine Auftragsnummer. Zeichen, die ein Dateisystem nicht annimmt, werden zu
+„_“. **Jeden Namen speichern…** überschreibt nie eine Datei, die nicht aus den
+Namen dieses Designs ist.
+
+**Meine Teams** bewahrt Listen auf, um sie wieder zu benutzen: Tippen Sie den
+**Namen des Teams** und klicken Sie auf **Team speichern**. **Benutzen** setzt
+die Namen eines Teams in die Liste des Designs. Die Teams sind Dateien im
+Ordner `teams` neben den Einstellungen des Programms. Das Programm sendet sie
+nirgendwohin.
 
 ## Tastatur-Designs
 
@@ -491,12 +559,45 @@ Sie die **Sammlung**, tippen Sie den **Text**, legen Sie **Höhe** und
 eigene Sammlung zu erstellen, wählen Sie Objekte aus und klicken Sie auf
 **Die Auswahl dieser Taste zuordnen**.
 
+Das Programm hat vier Sammlungen: Buchstaben mit Schatten, Spielklötzchen,
+Medaillen und Buchstaben mit einer Blume. Für eine Taste Ihrer eigenen
+Sammlung:
+
+- **Gezeichnet für die Großbuchstabenhöhe**: Das Design behält seine Größe
+  neben den anderen Tasten, zum Beispiel ein Kleinbuchstabe. Ist dies aus,
+  wird die Höhe des Designs zur Höhe eines Großbuchstabens.
+- **Abstand zur nächsten Taste** und **Unter der Grundlinie** legen den Platz
+  des Designs fest. Klicken Sie auf **Platz speichern**.
+
 ## Der Schrift-Kiosk
 
 **Schrift > Schrift-Kiosk** ist ein großer Bildschirm für ein Geschäft:
 ein Produkt, ein Name, eine Schrift und eine Garnfarbe, dann speichern,
 ausgeben oder auf USB senden. Siehe [Anleitung: ein Name auf einem
 Bogen](tutorial-lettering).
+
+**Kiosk-Einstellungen** im Kiosk hat die Einstellungen für den Inhaber des
+Geschäfts: ein **Banner** (zum Beispiel der Name des Geschäfts), die
+**Höchstzahl Buchstaben** eines Textes, **Zwei Zeilen**, **Monogramme** und ein
+**Passwort**.
+
+Mit einem Passwort öffnet sich der Kiosk gesperrt. Ein Besucher kann einen
+Namen machen und auf **Design speichern** klicken: Das Projekt und die
+Maschinendatei kommen in den Ordner der **Aufträge**, und keine Datei wird
+überschrieben. **Kiosk verlassen** und die Schließen-Taste des Fensters fragen
+nach dem Passwort. Das Programm startet wieder im gesperrten Kiosk, bis Sie ihn
+mit dem Passwort verlassen.
+
+Die Sperre hält Besucher im Kiosk. Sie ist kein Schutz des Computers: Wer die
+anderen Programme oder die Dateien des Computers benutzen kann, kann das
+Programm beenden oder das Passwort entfernen. Benutzen Sie für einen Computer,
+der mit Besuchern allein ist, auch den Kioskmodus seines Systems.
+
+**Sie kennen das Passwort nicht mehr?** Beenden Sie das Programm mit dem
+Task-Manager des Computers. Löschen Sie die Datei `kiosk.json` im
+Einstellungsordner des Programms (Windows: `%APPDATA%\ShokujoDX`). Der Kiosk
+hat dann kein Passwort. Auch seine anderen Einstellungen sind weg; Ihre
+Designs, Schriften und Teams bleiben.
 
 ## Tipps
 

@@ -810,7 +810,7 @@ pub fn window(ctx: &egui::Context, st: &mut AppState) {
                     .length(),
             );
         });
-        egui::CollapsingHeader::new(tr("Merge fonts"))
+        crate::kit::folded(ui, tr("Merge fonts"))
             .id_salt("merge_fonts")
             .show(ui, |ui| {
                 ui.add(

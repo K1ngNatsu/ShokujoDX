@@ -81,3 +81,5 @@ This file has the notes of one area of the project. The program window: the star
 - The numbers of objects, threads and groups are the same in two tabs. A window that keeps a number of an object ends when the tab changes: put its reset in `tabs.rs` `end_design_windows`. A window that shows its result on the canvas before **OK** takes it back with `AppState::take_back_preview`.
 - An output does not write over the project file of another design (`output.rs` `Project`, `is_other_project`; ADR 0250).
 - `doc_id` is the number of a design, not of a tab: `start_design` gives a new one also when a blank tab stays. A window or a job that keeps it (the kiosk, Convert, lettering from shapes) stops when it changed.
+- The locked kiosk (`kiosk_lock.rs`, ADR 0347) has a frame of its own: `EmbApp::draw_locked_kiosk` draws only `kiosk::screen`. A new step of `EmbApp::background` or a new way to open a file from outside must ask `kiosk_locked` (`open_from_outside` does it). The test is `a_visitor_cannot_leave_the_locked_kiosk`.
+- A folded part of a window uses `kit::folded`, so the pictures of the windows can open it (`kit::OPEN_PARTS`).

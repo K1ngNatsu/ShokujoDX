@@ -1,0 +1,27 @@
+# ADR 0344: Monograms with more borders, ornaments and stitch types
+
+Date: 2026-12-27 · Status: Accepted (P32 Milestone 4).
+
+## Context
+
+A monogram had one border, one kind of ornament and satin letters.
+
+## Decision
+
+- `MonogramSpec` has more fields with default values: up to four borders
+  (`more_borders`), up to eight single ornaments (`more_ornaments`), the column
+  pattern of the border, and the look of the letters (`letters`). A spec with
+  the default values gives the same stitches and the same text in the file.
+- An ornament has its place (eight places round the letters), size, color,
+  stitch and space. It can be a design of the user: from the selected objects
+  or from a file, up to 400 objects. The objects are in the spec, so the
+  monogram needs no other file.
+- `project::out_of_range` checks the numbers and the objects of the spec.
+- The file version stays 1. An older program sews the same objects. It only
+  loses the added settings, and then makes the monogram again without them.
+- **Save as Template** replaces a template with the same name only when the
+  user chooses it a second time.
+
+## Consequences
+
+- The new settings are in closed parts of the window.

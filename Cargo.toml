@@ -58,6 +58,9 @@ flate2 = "1.1"
 gif = "0.14"
 color_quant = "1.1"
 crc32fast = "1.5"
+# The hash of the password of the kiosk (emb-app, ADR 0347); also in the tree
+# of lopdf.
+sha2 = { version = "0.11", default-features = false }
 rfd = "0.17"
 pollster = "1"
 

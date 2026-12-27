@@ -206,6 +206,20 @@ the roadmap.
   limits of a made bold, of a flourish and of a line near the center of an
   arc are in mm. A turn and a mirror change nothing.
 
+### Fonts, monograms and names (P32)
+
+- There is no embroidery font with Hebrew letters: no open font with them is
+  in the project (ADR 0343). Greek, Cyrillic and Hebrew are a test until people
+  who read them agree.
+- The letters of an appliqué font in two threads are two appliqués, each with
+  its stops (ADR 0340).
+- All in one design has one part, as before, with a hoop that has more than
+  one position and with no hoop (ADR 0345).
+- A monogram font has the forms of the letters A to Z. With another letter
+  (Ä, a digit), the initials have the plain letters.
+- The lock of the kiosk does not close the system: the task manager and the
+  files of the computer stay open to a person who can get to them (ADR 0347).
+
 ### Hoopings (P33, first part)
 
 - The join overlap of a cut satin column has two layers of the column and

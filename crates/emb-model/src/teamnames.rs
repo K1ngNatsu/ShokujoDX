@@ -25,9 +25,24 @@ pub struct TeamColumn {
     /// gives the object after that is the new height for all rows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shown_height_mm: Option<(f64, f64)>,
+    /// The values are not sewn: they go in the name of the file of the row (P32,
+    /// ADR 0345). `object` has no meaning then.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub file_only: bool,
 }
 
 impl TeamColumn {
+    /// A column whose values go only in the names of the files.
+    pub fn for_file(title: &str) -> TeamColumn {
+        TeamColumn {
+            object: ObjectId(0),
+            title: title.to_string(),
+            max_width_mm: None,
+            shown_height_mm: None,
+            file_only: true,
+        }
+    }
+
     /// The height of the text of the column with no limit of the width,
     /// for a lettering object that is `now` mm high.
     pub fn full_height(&self, now: f64) -> f64 {
@@ -78,6 +93,16 @@ impl TeamNames {
             .iter()
             .map(|r| r.quantity.min(MAX_QUANTITY))
             .fold(0, u32::saturating_add)
+    }
+
+    /// The name of the file of `row` with no name of the design: the first
+    /// value that is sewn, and then each value that goes only in the name.
+    pub fn file_label(&self, row: &TeamRow) -> String {
+        let value = |i: usize| row.values.get(i).map(|v| v.trim()).filter(|v| !v.is_empty());
+        let only = |i: &usize| self.columns.get(*i).is_some_and(|c| c.file_only);
+        let sewn = (0..row.values.len()).filter(|i| !only(i)).find_map(value);
+        let more = (0..row.values.len()).filter(only).filter_map(value);
+        sewn.into_iter().chain(more).collect::<Vec<_>>().join(" - ")
     }
 
     /// Adds rows from text: one row for each line; the values are separated
@@ -183,12 +208,14 @@ mod tests {
                     title: "Name".into(),
                     max_width_mm: None,
                     shown_height_mm: None,
+                    file_only: false,
                 },
                 TeamColumn {
                     object: ObjectId(2),
                     title: "Number".into(),
                     max_width_mm: None,
                     shown_height_mm: None,
+                    file_only: false,
                 },
             ],
             rows: vec![],
@@ -203,6 +230,15 @@ mod tests {
         t.rows[0].quantity = 3;
         assert_eq!(t.total(), 6);
         assert_eq!(t.rows[0].label(), "Anna");
+        // A column that goes only in the name of the file.
+        t.columns.insert(0, TeamColumn::for_file("Order"));
+        t.rows[0].values = vec!["A/17".into(), "Anna".into(), "7".into()];
+        assert_eq!(t.file_label(&t.rows[0]), "Anna - A/17");
+        t.rows[0].values[1].clear();
+        assert_eq!(t.file_label(&t.rows[0]), "7 - A/17");
+        let text = serde_json::to_string(&t).unwrap();
+        assert_eq!(text.matches("file_only").count(), 1);
+        assert_eq!(serde_json::from_str::<TeamNames>(&text).unwrap(), t);
     }
 
     #[test]
@@ -224,6 +260,7 @@ mod tests {
                 title: "Badge".into(),
                 max_width_mm: None,
                 shown_height_mm: None,
+                file_only: false,
             }],
             rows: vec![],
         };

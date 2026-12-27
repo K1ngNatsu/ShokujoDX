@@ -473,6 +473,7 @@ pub(crate) mod tests {
         out.extend(emb_model::ButtonholeShape::ALL.iter().map(|s| s.help()));
         // Names in constants of the app (shown with `tr(name)`).
         out.extend(crate::hoops::BOX_PLACES.iter().map(|(_, name)| *name));
+        out.extend(crate::keyboard::PICTURES.map(|p| p.0));
         out.extend(crate::kiosk::THREADS.iter().map(|(name, _)| *name));
         out.extend(crate::kiosk::PRODUCT_COLORS.iter().map(|(name, _)| *name));
         out.extend(crate::viewtools::PANELS.iter().map(|(_, name)| *name));

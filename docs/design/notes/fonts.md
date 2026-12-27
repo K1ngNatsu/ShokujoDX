@@ -116,6 +116,15 @@ This file has the notes of one area of the project. Embroidery fonts: the conver
 - Its snapshot test is `tests/letter_faults.rs` (`letter_faults::SNAPSHOT_CHARS`; accept with `INSTA_UPDATE=always cargo test -p emb-cli --test letter_faults` and a note).
 - Letter measures against the eye (Milestone 6, ADR 0173): the judged set `crates/emb-cli/tests/data/judged-letters.json` (a letter `clean` or with its fault; judged from `tools/letter-faults.py --plain` pictures), `letter_faults::eye_faults` with the `EYE_*` limits and `Faults::open_patch`, and `emb-cli letter-faults --judged`; a change of a limit or a measure of the eye gets a note in the plan, and a new font of the bench gets its letters in the set.
 
+## Font files with colors, special fonts and other scripts (P32)
+
+- `special::set_up` gives a lettering the threads, the foam and the appliqué steps of its font. Each new place that sets the font of a lettering calls it (or `set_up_all` for a new design). ADR 0340.
+- The version of a font file is 2 only with an appliqué piece or versions of a letter. A new field that an older program sews wrong needs this too.
+- `tools/make-embroidery-fonts.py special` and `scripts` make the packages Outline, Foam, Monogram and Greek and Cyrillic (ADR 0342, 0343). The proof pictures come before a font goes in a package; four fonts were dropped.
+- Measure of a script: `emb-cli letter-faults --sets greek|cyrillic|hebrew [--source <font.ttf>]`. Hebrew has no font here: a font needs a download.
+- A merged font has no quality score.
+- The settings of the converter are `stroke::Finder` (ADR 0341). `Finder::default()` gives each letter to the bit.
+
 ## Trials
 
 - Milestone 7 (a trial of a middle line from a Voronoi diagram) kept the grid (ADR 0151); its code is on the branch `trial/voronoi-middle-line`.

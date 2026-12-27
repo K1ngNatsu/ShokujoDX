@@ -338,7 +338,7 @@ pub(crate) fn draw_preview(painter: &egui::Painter, rect: Rect, objs: &[(Rgb, &O
 
 /// The stitches of the initials (P32, ADR 0344), folded.
 fn letters_ui(ui: &mut egui::Ui, l: &mut emb_model::LetterLook) {
-    egui::CollapsingHeader::new(tr("Stitches of the initials"))
+    crate::kit::folded(ui, tr("Stitches of the initials"))
         .id_salt("mono_letters")
         .show(ui, |ui| {
             crate::kit::choice(
@@ -395,7 +395,7 @@ fn length(ui: &mut egui::Ui, label: &str, v: &mut f64, range: std::ops::RangeInc
 fn more_ui(ui: &mut egui::Ui, st: &mut AppState, spec: &mut MonogramSpec) {
     let borders = spec.more_borders.len() + usize::from(spec.border.shape != BorderShape::None);
     if spec.border.shape != BorderShape::None {
-        egui::CollapsingHeader::new(crate::i18n::fill("More borders ({})", &[&spec.more_borders.len()]))
+        crate::kit::folded(ui, crate::i18n::fill("More borders ({})", &[&spec.more_borders.len()]))
             .id_salt("mono_more_borders")
             .show(ui, |ui| {
                 if spec.border.stitch == BorderStitch::Satin {
@@ -465,10 +465,10 @@ fn more_ui(ui: &mut egui::Ui, st: &mut AppState, spec: &mut MonogramSpec) {
                 }
             });
     }
-    egui::CollapsingHeader::new(crate::i18n::fill(
-        "Single ornaments ({})",
-        &[&spec.more_ornaments.len()],
-    ))
+    crate::kit::folded(
+        ui,
+        crate::i18n::fill("Single ornaments ({})", &[&spec.more_ornaments.len()]),
+    )
     .id_salt("mono_more_ornaments")
     .show(ui, |ui| {
         let mut gone = None;

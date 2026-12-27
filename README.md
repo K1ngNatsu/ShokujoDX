@@ -81,7 +81,9 @@ ShokujoDX makes the stitches and writes the file for your machine.
 
 **[Lettering](docs/help/lettering.md)**
 - 108 embroidery fonts, each with a quality score, and more in font
-  packages; plus the TrueType and OpenType fonts of your computer.
+  packages (outline, two-color, foam, appliqué and monogram fonts, and
+  Greek and Cyrillic as a test); plus the TrueType and OpenType fonts of
+  your computer.
 - Text shaping: ligatures, the joined letters of script fonts, Arabic and
   Devanagari.
 - Japanese lettering: kana and kanji as satin columns that follow the
