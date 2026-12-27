@@ -173,6 +173,29 @@ fn the_frame_stays_in_the_field_of_each_hooping() {
     assert!(seen > 50, "{seen}");
 }
 
+fn all_off() -> emb_cli::OutputOptions {
+    emb_cli::OutputOptions {
+        formats: Vec::new(),
+        worksheet: false,
+        approval: false,
+        colorways: false,
+        films: false,
+        picture: false,
+        svg: false,
+        paper: emb_render::page::Paper::A4,
+        fabric: None,
+        barcode: emb_render::barcode::BarcodeKind::None,
+        stone_template: false,
+        stone_clearance_mm: emb_model::bling::DEFAULT_CLEARANCE_MM,
+        pattern: false,
+        flat_picture: false,
+        picture_dpi: emb_cli::DEFAULT_DPI,
+        clear_picture: false,
+        sewout_gif: false,
+        replace: false,
+    }
+}
+
 /// A fabric of 10 mm squares, blue and yellow.
 fn squares(d: &mut Design) -> u32 {
     let rgba = (0..40 * 40u32)
@@ -205,6 +228,65 @@ fn blue_and_yellow(picture: &emb_render::raster::Picture) -> (usize, usize) {
         yellow += usize::from(r > b + 80 && g > b + 60);
     }
     (blue, yellow)
+}
+
+/// Lettering in more threads (P27) on a piece: the sheets have the fabric,
+/// the colors of the plan and the number of the piece.
+#[test]
+fn letters_in_threads_of_their_own_are_on_the_sheets_with_the_fabric() {
+    let mut d = Design::new("letters on fabric");
+    applique(
+        &mut d,
+        BBox::new(Point::new(-45.0, -20.0), Point::new(45.0, 20.0)),
+        true,
+    );
+    let id = squares(&mut d);
+    let first = d.objects()[0].id;
+    if let Some(ObjectKind::Applique { pieces, .. }) = d.object_mut(first).map(|o| &mut o.kind) {
+        pieces[0].picture = Some(emb_model::FabricFit::new(id));
+    }
+    let f = emb_letter::bundled::embroidery("Block Sans").unwrap();
+    let mut l = emb_model::Lettering::new("HUM", emb_letter::LetterSource::font_ref(&f), 20.0, Point::ZERO);
+    let own = d.add_thread("White", Rgb(255, 255, 255));
+    l.edit_mut(1).thread = Some(d.add_thread("Red", Rgb(230, 10, 10)));
+    emb_letter::relayout(&mut l, &f);
+    let text = d.add_object(own, ObjectKind::Lettering(Box::new(l)));
+    let to = Point::ZERO - d.object(text).unwrap().control_bbox().unwrap().center();
+    d.transform_objects(&[text], &emb_geom::Transform::translate(to.x, to.y));
+    let dir = std::env::temp_dir().join(format!("p29-letters-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("letters.embproj");
+    std::fs::write(&file, emb_model::project::to_string(&d)).unwrap();
+    let options = emb_cli::OutputOptions {
+        worksheet: true,
+        approval: true,
+        pattern: true,
+        ..all_off()
+    };
+    let (files, data) = emb_cli::output(&file, &dir.join("out"), None, &options).unwrap();
+    assert!(files.iter().any(|f| f.ends_with("letters pattern.pdf")));
+    let plan = emb_cli::plan(&d, &emb_cli::plan_options(&d, None).unwrap());
+    let colors: Vec<_> = plan.stitches.threads.iter().map(|t| t.color).collect();
+    assert_eq!(data.colors.iter().map(|c| c.color).collect::<Vec<_>>(), colors);
+    assert!(colors.contains(&Rgb(230, 10, 10)) && colors.contains(&Rgb(255, 255, 255)));
+    assert_eq!(data.fabric_pieces.iter().map(|p| p.number).collect::<Vec<_>>(), [1]);
+    let (picture, _) = data.picture.expect("the picture of the approval sheet");
+    let (blue, yellow) = blue_and_yellow(&picture);
+    let count = |f: fn(i32, i32, i32) -> bool| {
+        let px = picture.rgba.as_chunks::<4>().0.iter();
+        px.filter(|p| f(i32::from(p[0]), i32::from(p[1]), i32::from(p[2])))
+            .count()
+    };
+    let red = count(|r, g, b| r > g + 80 && r > b + 80);
+    let all = picture.rgba.len() / 4;
+    assert!(
+        blue > all / 10 && yellow > all / 10 && red > all / 100,
+        "{blue} {yellow} {red} of {all}"
+    );
+    match std::env::var("P29_LETTERS_OUT") {
+        Ok(out) => std::fs::rename(&dir, out).unwrap(),
+        Err(_) => std::fs::remove_dir_all(&dir).unwrap(),
+    }
 }
 
 /// The box of the approval sheet shows the fabric behind the design, at the
@@ -281,24 +363,9 @@ fn the_sheets_show_the_fabric_of_a_piece() {
     let file = dir.join("fabric.embproj");
     std::fs::write(&file, emb_model::project::to_string(&d)).unwrap();
     let options = emb_cli::OutputOptions {
-        formats: Vec::new(),
-        worksheet: false,
         approval: true,
-        colorways: false,
-        films: false,
         picture: true,
-        svg: false,
-        paper: emb_render::page::Paper::A4,
-        fabric: None,
-        barcode: emb_render::barcode::BarcodeKind::None,
-        stone_template: false,
-        stone_clearance_mm: emb_model::bling::DEFAULT_CLEARANCE_MM,
-        pattern: false,
-        flat_picture: false,
-        picture_dpi: emb_cli::DEFAULT_DPI,
-        clear_picture: false,
-        sewout_gif: false,
-        replace: false,
+        ..all_off()
     };
     let (_, data) = emb_cli::output(&file, &dir.join("out"), None, &options).unwrap();
     let (picture, _) = data.picture.expect("the picture of the approval sheet");

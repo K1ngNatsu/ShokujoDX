@@ -208,7 +208,8 @@ fn measures_ui(ui: &mut egui::Ui, st: &mut AppState, v: &ProductView) {
     if measures.is_empty() || st.doc.design().view_extents().is_none() {
         return;
     }
-    ui.collapsing(tr("Measure from the product"), |ui| {
+    let part = egui::CollapsingHeader::new(tr("Measure from the product")).open(crate::kit::unfold(ui.ctx()));
+    part.show(ui, |ui| {
         egui::Grid::new("product_measures").num_columns(2).show(ui, |ui| {
             for m in measures {
                 let design = st.doc.design();

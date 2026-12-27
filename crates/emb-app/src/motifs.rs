@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use eframe::egui::{self, Color32, Sense, Stroke, Vec2};
 use emb_geom::Point;
 use emb_model::motif::FILE_EXTENSION;
-use emb_model::{ColumnPattern, FillPattern, Motif, MotifRun, ObjectId, ObjectKind, SatinParams};
+use emb_model::{ColumnPattern, FillParams, FillPattern, Motif, MotifRun, ObjectId, ObjectKind, SatinParams};
 
 use crate::app::AppState;
 use crate::i18n::tr;
@@ -81,8 +81,55 @@ pub fn motif_of(k: &ObjectKind) -> Option<&Motif> {
             FillPattern::Motif { motif, .. } => Some(motif),
             _ => None,
         },
+        ObjectKind::Lettering(l) => match (&l.satin.pattern, &l.fill.pattern) {
+            (ColumnPattern::Motif { .. }, _) => l.satin.motif.as_ref(),
+            (_, FillPattern::Motif { motif, .. }) => Some(motif),
+            _ => None,
+        },
         _ => None,
     }
+}
+
+/// Uses the motif `m` for satin columns.
+fn motif_columns(p: &mut SatinParams, m: &Motif) {
+    if !matches!(p.pattern, ColumnPattern::Motif { .. }) {
+        *p = SatinParams {
+            pull_compensation_mm: p.pull_compensation_mm,
+            ..SatinParams::with_pattern(ColumnPattern::Motif { aspect: 1.0 })
+        };
+    }
+    p.motif = Some(m.clone());
+}
+
+/// Uses the motif `m` for a fill.
+fn motif_fill(p: &mut FillParams, m: &Motif) {
+    if let FillPattern::Motif { motif, .. } = &mut p.pattern {
+        *motif = m.clone();
+        return;
+    }
+    *p = p.with_pattern(FillPattern::Motif {
+        motif: m.clone(),
+        length_mm: 6.0,
+        height_mm: 4.0,
+        stagger: 0.5,
+        gradient: 1.0,
+        globe: false,
+    });
+}
+
+/// Uses the motif `m` for lettering: for its fills if they have motifs
+/// already or if the letters have no columns, else for its columns.
+fn motif_letters(l: &mut emb_model::Lettering, m: &Motif) {
+    let columns = l.parts().any(|p| matches!(p, ObjectKind::Satin { .. }));
+    let on_columns = matches!(l.satin.pattern, ColumnPattern::Motif { .. });
+    let on_fills = matches!(l.fill.pattern, FillPattern::Motif { .. });
+    if on_columns || (columns && !on_fills) {
+        motif_columns(&mut l.satin, m);
+    }
+    if on_fills || !columns {
+        motif_fill(&mut l.fill, m);
+    }
+    l.apply_params();
 }
 
 impl AppState {
@@ -97,7 +144,12 @@ impl AppState {
             .filter(|id| {
                 matches!(
                     d.object(*id).map(|o| &o.kind),
-                    Some(ObjectKind::Running { .. } | ObjectKind::Satin { .. } | ObjectKind::Fill { .. })
+                    Some(
+                        ObjectKind::Running { .. }
+                            | ObjectKind::Satin { .. }
+                            | ObjectKind::Fill { .. }
+                            | ObjectKind::Lettering(_)
+                    )
                 )
             })
             .collect();
@@ -116,29 +168,9 @@ impl AppState {
                             params.motif = Some(r);
                             params.ripple = None;
                         }
-                        ObjectKind::Satin { params, .. } => {
-                            if !matches!(params.pattern, ColumnPattern::Motif { .. }) {
-                                *params = SatinParams {
-                                    pull_compensation_mm: params.pull_compensation_mm,
-                                    ..SatinParams::with_pattern(ColumnPattern::Motif { aspect: 1.0 })
-                                };
-                            }
-                            params.motif = Some(m.clone());
-                        }
-                        ObjectKind::Fill { params, .. } => match &mut params.pattern {
-                            FillPattern::Motif { motif, .. } => *motif = m.clone(),
-                            _ => {
-                                let base = params.clone();
-                                *params = base.with_pattern(FillPattern::Motif {
-                                    motif: m.clone(),
-                                    length_mm: 6.0,
-                                    height_mm: 4.0,
-                                    stagger: 0.5,
-                                    gradient: 1.0,
-                                    globe: false,
-                                });
-                            }
-                        },
+                        ObjectKind::Satin { params, .. } => motif_columns(params, m),
+                        ObjectKind::Fill { params, .. } => motif_fill(params, m),
+                        ObjectKind::Lettering(l) => motif_letters(l, m),
                         _ => {}
                     }
                 }

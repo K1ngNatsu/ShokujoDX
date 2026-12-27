@@ -187,15 +187,35 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
             .as_ref()
             .is_none_or(|r| r.target.is_none_or(in_range) && r.guide.iter().all(|p| in_range(*p))),
         ObjectKind::Lettering(l) => {
-            l.edits
-                .iter()
-                .all(|e| in_range(e.offset) && size(e.kern_mm) && size(e.scale))
+            l.edits.iter().all(|e| {
+                in_range(e.offset)
+                    && size(e.kern_mm)
+                    && size(e.scale)
+                    && e.shape.as_ref().is_none_or(|s| size(s.height_mm))
+            }) && size(l.height_mm)
+                && size(l.letter_spacing_mm)
+                && l.spacing_table.iter().all(|s| size(s.spacing_mm))
+                && size(l.slant_deg)
+                && l.flourish.is_none_or(|f| size(f.size_percent))
+                && l.fit.is_none_or(|f| size(f.length_mm))
+                && l.lines
+                    .iter()
+                    .all(|x| size(x.height_mm) && size(x.width_percent) && size(x.spacing_mm))
+                && size(l.width_percent)
                 && match &l.baseline {
                     crate::Baseline::Straight => true,
                     crate::Baseline::Arc { radius_mm, .. } | crate::Baseline::Circle { radius_mm, .. } => {
                         size(*radius_mm)
                     }
                     crate::Baseline::Path { path } => path.points().all(in_range),
+                    crate::Baseline::Oval {
+                        rx_mm, ry_mm, tilt_deg, ..
+                    } => size(*rx_mm) && size(*ry_mm) && size(*tilt_deg),
+                    crate::Baseline::Badge {
+                        rx_mm,
+                        ry_mm,
+                        middle_percent,
+                    } => size(*rx_mm) && size(*ry_mm) && size(*middle_percent),
                 }
         }
         ObjectKind::Sketch(s) => s.sketch().points.iter().all(|p| in_range(p.pos)),
@@ -260,17 +280,16 @@ struct ProjectOut<'a> {
 
 /// The file version that `design` needs. An older program leaves out what
 /// it does not know, with no message. A design has version 2, which such a
-/// program refuses, when it would sew something wrong with no word: a stop
-/// or a color change at a stitch that is not there (ADR 0281), the steps of
-/// an appliqué that are not there (ADR 0303), or when it would lose pictures of the user (ADR 0300).
+/// program refuses, when it has a setting that version 0.9.0 cannot read or
+/// would sew in another way with no word (ADR 0281): one of an object
+/// (`new_settings`), or the length of the travel stitches of the design. It
+/// also has version 2 when that program would lose pictures of the user
+/// (ADR 0300).
 pub fn version_of(design: &Design) -> u64 {
-    let needs = |o: &crate::DesignObject| {
-        o.stitch_functions.iter().any(crate::StitchFunction::is_needed)
-            || matches!(&o.kind, crate::ObjectKind::Applique { params, .. } if params.has_new_steps())
-    };
-    // An older program would lose these pictures with no message.
+    let needs = crate::new_settings::in_object;
     let pictures = !design.pictures.is_empty() || !design.fabric_pictures.is_empty();
     let new = pictures
+        || design.travel_stitch_mm.is_some()
         || design.objects().iter().any(|o| needs(o))
         || kept_originals(design).any(needs)
         || (design.product.iter().flat_map(|p| &p.extras)).any(|e| version_of(&e.design) > 1);

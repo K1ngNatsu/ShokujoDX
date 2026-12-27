@@ -508,13 +508,22 @@ impl Design {
     /// nearest to it (`function::share_functions`). Returns the new ids (none
     /// if there is no object `id`).
     pub fn replace_with(&mut self, id: ObjectId, kinds: Vec<ObjectKind>) -> Vec<ObjectId> {
+        let Some(thread) = self.object(id).map(|o| o.thread) else {
+            return Vec::new();
+        };
+        self.replace_with_parts(id, kinds.into_iter().map(|k| (thread, k)).collect())
+    }
+
+    /// As [`Design::replace_with`], each new object with its thread.
+    pub fn replace_with_parts(&mut self, id: ObjectId, parts: Vec<(ThreadId, ObjectKind)>) -> Vec<ObjectId> {
         let Some(i) = self.index_of(id) else { return Vec::new() };
         let Some(old) = self.remove_object(id) else {
             return Vec::new();
         };
-        let n = kinds.len();
+        let n = parts.len();
+        let (own, kinds): (Vec<ThreadId>, Vec<ObjectKind>) = parts.into_iter().unzip();
         let refs: Vec<&ObjectKind> = kinds.iter().collect();
-        let shares = crate::function::share_functions(&old.stitch_functions, old.thread, &refs);
+        let shares = crate::function::share_functions_of(&old.stitch_functions, &own, &refs);
         let new: Vec<ObjectId> = kinds
             .into_iter()
             .zip(shares)

@@ -267,7 +267,11 @@ fn wrong_settings_do_no_harm() {
         }
         let pieces = emb_render::pattern_sheet::pieces(&d);
         emb_render::pattern_sheet::pattern_sheets(&pieces, "x", Default::default());
-        emb_formats::inkstitch::write::write_inkstitch(&d, &emb_stitch::object::underlay_layers);
+        emb_formats::inkstitch::write::write_inkstitch(
+            &d,
+            &emb_stitch::object::underlay_layers,
+            &emb_stitch::object::sewn_parts,
+        );
         let took = start.elapsed().as_secs_f64();
         assert!(took < 20.0, "{k}: {took} s, {} records", s.records.len());
     }

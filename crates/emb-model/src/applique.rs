@@ -277,15 +277,6 @@ impl AppliqueParams {
         }
     }
 
-    /// The settings that an older program does not know and would sew
-    /// another way, with no message (file version 2, ADR 0281).
-    pub(crate) fn has_new_steps(&self) -> bool {
-        self.placement_outside_mm != 0.0
-            || self.cut_line.is_some()
-            || self.frame_out
-            || (self.cover && (self.cover_edge.is_some() || self.cover_corners))
-    }
-
     /// The weave of the appliqué fabric.
     pub fn fabric_weave(&self) -> crate::Weave {
         self.weave.unwrap_or(crate::Weave::Twill)
@@ -392,7 +383,6 @@ mod tests {
         ] {
             assert!(!text.contains(new), "{new}");
         }
-        assert!(!old.has_new_steps());
         let mut p = old.clone();
         p.set_cover_kind(Cover::Satin);
         assert_eq!(p, old, "no change");
@@ -400,7 +390,6 @@ mod tests {
         for k in Cover::ALL {
             p.set_cover_kind(k);
             assert_eq!(p.cover_kind(), k);
-            assert_eq!(p.has_new_steps(), k != Cover::Satin);
             let back: AppliqueParams = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
             assert_eq!(back, p);
             if k == Cover::EStitch {

@@ -143,6 +143,9 @@ stop, stays inside the hoop, and goes back to the exact place.
    line is the cutting line: cut along it. The tack-down holds the edge, and
    the prongs of the E stitch go into the fabric. There is no other stop.
 3. **03BLANK**: the thread of each part lies side by side, not in a lump.
+   In 02CUT and 03BLANK the line of the cover is 1 mm outside the outline
+   (the standard of the program). Is that right for fabric that you cut by
+   hand, or must it be nearer to the edge? Write the distance that you want.
 4. **04ZIGZAG**: the stitches turn into the corners, with no hole at the
    point.
 5. **05RAISED**: the border stands up, and no lower satin shows at its sides.

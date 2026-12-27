@@ -211,6 +211,99 @@ Select the lettering. Object Properties has:
   setting joins a corner only where its two strokes sew one after the
   other, so some corners stay a stop and a start.
 
+## Spacing, width and slant
+
+Open **Spacing and Shape** in Object Properties:
+
+- **Letter width** makes the letters narrower or wider, and **Slant**
+  leans them to the right or to the left. The height stays.
+- **Space by number of letters** is a table: short words get more space
+  between their letters, long words less.
+
+**Lettering > Kerning** opens the table of the pairs of a font, for example
+A and V. A change is for all lettering in the font. It is in a file of
+yours: the font does not change. **Take from Lettering** makes pairs from
+the letters that you moved with the Reshape tool, and **Copy from Font**
+takes the table of another font. The letters of that text stay where they
+are.
+
+**Align > Justified** makes all lines as long as the longest one.
+
+## Fit a text in a length
+
+**Fit to Length > Each line has a fixed length** keeps each line as long as
+**Length** when the text changes. **Change first** says what changes: the
+**Spacing**, the **Width** or the **Size**. When the letters touch or get
+too narrow, the size changes too. With **Only text that is too long**,
+short names stay as they are. Object Properties shows a warning when the
+letters get smaller than the size range of the font.
+
+## Text round an oval and badges
+
+**Baseline** has two ovals. Set **Oval width**, **Oval height** and
+**Tilt**. The Reshape tool has handles for the sides and for the tilt.
+On a curve or a slope, the letters can also stand upright.
+
+**Lettering > Badge Lettering** makes a badge: a top text on an arc, a
+text in the middle, and a bottom text that reads the right way up. It is
+one object. Each text keeps its place when you change another one.
+
+## The order of the letters
+
+**Sew Order** has two more orders for text:
+
+- **Right to left** sews each line from its last letter, and each letter
+  from its right side.
+- **Line order**: **From the top**, **From the bottom** or **Back and
+  forth**.
+
+**Join letters along the baseline** joins the letters of a word with run
+stitches on the baseline, with no trim. Use it where these stitches may
+show, or where a border covers them.
+
+## Stitch types of the letters
+
+Under **Satin**, **Column type** gives the letters another stitch: zigzag,
+E stitch, motifs, contour and more. Under **Fill**, **Fill type** does the
+same for letters with fills. **Jagged edge** makes the edges uneven, as
+fur. The text stays text: you can type in it. Open types have more trims
+than satin, because no stitches hide the way of the needle.
+
+## Characters that are not on the keyboard
+
+**Lettering > Characters** shows all characters of the font. Type a letter
+to see it with its accents, a name such as heart, or a code such as U+20AC.
+A click puts the character in the text at the cursor.
+
+## Letters in more than one color
+
+**Colors** in Object Properties gives the threads of the design to the
+letters in turn: **Each letter**, **Each word** or **Each line**. Click a
+thread in the row to take it out. **One thread** gives all letters the
+thread of the object again. For one letter, select it with the Reshape tool
+and set its **Thread**; **Word** and **Line of text** give the thread to
+the letters round it. The flourish and the underline can have a thread too.
+
+The program sews the letters of a thread together, with the fewest color
+changes. Letters that overlap, as in script fonts, keep their order, so they
+need more changes.
+
+A letter of an alphabet that you make from objects of two or more threads
+keeps its colors: **Color 2 of the font** and so on choose their threads.
+
+Programs of an earlier version cannot open a design with such letters, or
+with text on an oval or a badge, with a fit, a flourish, a slant or a width of
+its own, or with letters that sew from right to left.
+
+A color change at a stitch ends at the next letters that have a thread of
+their own.
+
+## Flourishes
+
+**Flourish** (under the **Style** buttons) adds an ornament at the ends of
+each line of text or under it: a swash, curls or leaves. It changes with
+the text, the font and the height. Set its place and its size.
+
 ## Bold, italic and underline
 
 The **Style** buttons are in **Object Properties** of the lettering:
@@ -336,6 +429,13 @@ numbers):
 4. **Save each name** writes one machine file for each name, in a folder.
    **All in one design** puts all names in one design (a new tab), color
    by color, for one hooping.
+
+A thread of a letter goes to the names by its place: with a blue first
+letter, each name has a blue first letter. A word or a line with one thread
+gives it to all of the word or the line, and threads in turn go on in turn.
+A letter past the end of the text of the design gets the thread of the
+object. Other changes of one letter (its kerning, its turn) stay only where
+the name has the same letter at that place.
 
 ## Keyboard designs
 

@@ -160,7 +160,17 @@ impl Design {
     /// and their pieces that touch become one piece. Returns the object, how
     /// many pieces it has now and how many color changes at stitches went.
     /// `None`: there is nothing to merge, and the design stays as it is.
+    ///
+    /// Each other object stays over or under the fabric, as it is now
+    /// ([`Design::together`]): an appliqué that would change that does not
+    /// merge.
     pub fn merge_applique_pieces(&mut self, ids: &[ObjectId]) -> Option<(ObjectId, usize, usize)> {
+        let ids: Vec<ObjectId> = (self.objects().iter())
+            .filter(|o| ids.contains(&o.id) && matches!(o.kind, ObjectKind::Applique { .. }))
+            .map(|o| o.id)
+            .collect();
+        let place = self.together(&ids);
+        let ids = place.ids;
         let objs: Vec<_> = (self.objects().iter())
             .filter(|o| ids.contains(&o.id) && matches!(o.kind, ObjectKind::Applique { .. }))
             .cloned()
@@ -187,7 +197,40 @@ impl Design {
         for id in others {
             self.remove_object(id);
         }
+        if ids.len() > 1 {
+            self.move_object(first, place.at);
+        }
         Some((first, n, lost))
+    }
+
+    /// Adds `piece` to the appliqué `host`. Its fabric must lie under the
+    /// object at the place `under` of the list and all after it: the
+    /// appliqué comes to a place before them, if no object goes over or
+    /// under its other pieces with that. Returns the number of its pieces;
+    /// `None`: it cannot, and the design stays as it is.
+    pub fn add_applique_piece(&mut self, host: ObjectId, piece: AppliquePiece, under: usize) -> Option<usize> {
+        let o = self.object(host)?;
+        let ObjectKind::Applique { params, .. } = &o.kind else {
+            return None;
+        };
+        if self.index_of(host)? > under {
+            let mut new = self.clone();
+            let alone = ObjectKind::Applique {
+                pieces: vec![piece.clone()],
+                params: params.clone(),
+            };
+            let alone = new.insert_object(under, o.thread, alone);
+            let place = new.together(&[host, alone]);
+            if !place.left.is_empty() {
+                return None;
+            }
+            self.move_object(host, place.at);
+        }
+        let Some(ObjectKind::Applique { pieces, .. }) = self.object_mut(host).map(|o| &mut o.kind) else {
+            return None;
+        };
+        pieces.push(piece);
+        Some(pieces.len())
     }
 }
 

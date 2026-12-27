@@ -201,6 +201,10 @@ pub struct EmbFont {
     pub quality: Option<crate::quality::Quality>,
     #[serde(skip)]
     kern: HashMap<(char, char), f64>,
+    /// The kerning table of the user for this font ([`crate::kerning`]). It
+    /// is not a part of the font file.
+    #[serde(skip)]
+    pub pairs: crate::kerning::PairChanges,
 }
 
 impl EmbFont {
@@ -346,6 +350,7 @@ impl EmbFont {
             fill,
             quality: None,
             kern: HashMap::new(),
+            pairs: Default::default(),
         };
         f.index();
         f
@@ -385,6 +390,7 @@ impl EmbFont {
             fill: false,
             quality: None,
             kern: HashMap::new(),
+            pairs: Default::default(),
         }
     }
 
@@ -767,6 +773,11 @@ impl EmbFont {
 }
 
 impl LetterSource for EmbFont {
+    fn characters(&self) -> Vec<char> {
+        let shown = |(_, l): &(&char, &EmbLetter)| !l.parts.is_empty();
+        self.letters.iter().filter(shown).map(|(c, _)| *c).collect()
+    }
+
     fn font_ref(&self) -> FontRef {
         FontRef::embroidery(&self.family, &self.style)
     }
@@ -810,6 +821,10 @@ impl LetterSource for EmbFont {
             (Some(a), Some(b)) => self.kern.get(&(a, b)).copied().unwrap_or(0.0),
             _ => 0.0,
         }
+    }
+
+    fn pair_change(&self, left: char, right: char) -> f64 {
+        self.pairs.change(left, right) * self.cap_height_mm
     }
 
     /// The stored parts; an embroidery font keeps its own stitch types. A
@@ -1144,6 +1159,7 @@ pub fn convert_with(
         fill: stitch == LetterStitch::Fill,
         quality: None,
         kern: HashMap::new(),
+        pairs: Default::default(),
     };
     f.index();
     f.fit_size_range();

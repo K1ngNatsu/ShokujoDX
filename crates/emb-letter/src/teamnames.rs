@@ -28,7 +28,13 @@ pub fn row_design(
             continue;
         }
         let f = font(&l.font).ok_or_else(|| text::fill("{} is not on this computer.", &[&l.font.label()]))?;
-        let mut n = (*l).clone();
+        // (A piece of a text: the places are those of the whole text.)
+        let mut from = (*l).clone();
+        let piece = from.piece.take();
+        if piece.is_some() {
+            relayout(&mut from, f.source());
+        }
+        let mut n = from.clone();
         n.retarget_edits(value);
         n.text = value.to_string();
         n.height_mm = col.full_height(n.height_mm);
@@ -57,6 +63,13 @@ pub fn row_design(
                 }
                 k = (n.height_mm - (w - max) / slope) / full;
             }
+        }
+        // The threads go by the place, the other changes of single letters only
+        // to the same letters.
+        n.take_threads_by_place(&from);
+        if piece.is_some() {
+            n.piece = piece;
+            relayout(&mut n, f.source());
         }
         if let Some(o) = out.object_mut(col.object) {
             o.kind = ObjectKind::Lettering(Box::new(n));
@@ -122,27 +135,84 @@ pub fn layout_design(
     for id in ids {
         out.remove_object(id);
     }
-    // Color by color, in the order the colors first sew in the design.
+    // Color by color, in the order the colors first sew in the design. A
+    // text with letters in more threads is one object for each of them
+    // (ADR 0297), so the color of all the copies sews in one block.
+    struct Unit<'a> {
+        color: usize,
+        copy: usize,
+        of: &'a emb_model::DesignObject,
+        piece: Option<ObjectKind>,
+        thread: ThreadId,
+    }
     let mut threads: Vec<ThreadId> = Vec::new();
-    for o in d.objects() {
-        if !threads.contains(&o.thread) {
-            threads.push(o.thread);
+    for t in d.objects().iter().flat_map(|o| o.sew_threads()) {
+        if !threads.contains(&t) {
+            threads.push(t);
         }
     }
-    let mut ids = vec![std::collections::HashMap::new(); moved.len()];
-    for t in threads {
-        for (copy, ids) in moved.iter().zip(&mut ids) {
-            for o in copy.iter().filter(|o| o.thread == t) {
-                let id = out.add_object(o.thread, o.kind.clone());
-                ids.insert(o.id, id);
-                if let Some(n) = out.object_mut(id) {
-                    n.name = o.name.clone();
-                    n.functions = o.functions;
-                    n.stitch_functions = o.stitch_functions.clone();
-                    n.start = o.start;
-                    n.end = o.end;
-                }
+    // An object inside another one goes with it, and both stay whole.
+    let inside: Vec<_> = copies.iter().map(Design::inserted).collect();
+    let mut units: Vec<Unit> = Vec::new();
+    // The pieces of one text keep their order.
+    let mut before: Vec<Vec<usize>> = Vec::new();
+    for (copy, objects) in moved.iter().enumerate() {
+        for o in objects.iter().filter(|o| !inside[copy].contains_key(&o.id)) {
+            let pieces = match &o.kind {
+                ObjectKind::Lettering(l) if o.stitch_functions.is_empty() => l.color_pieces(o.thread),
+                _ => None,
+            };
+            let first = copies[copy].sew_threads_with(o, &inside[copy]).first().copied();
+            let pieces = pieces.map_or_else(
+                || vec![(first.unwrap_or(o.thread), None)],
+                |v| {
+                    v.into_iter()
+                        .map(|(t, l)| (t, Some(ObjectKind::Lettering(Box::new(l)))))
+                        .collect()
+                },
+            );
+            for (k, (t, piece)) in pieces.into_iter().enumerate() {
+                before.push((k > 0).then(|| units.len() - 1).into_iter().collect());
+                units.push(Unit {
+                    color: threads.iter().position(|x| *x == t).unwrap_or(0),
+                    copy,
+                    of: o,
+                    thread: if piece.is_some() { t } else { o.thread },
+                    piece,
+                });
             }
+        }
+    }
+    let colors: Vec<usize> = units.iter().map(|u| u.color).collect();
+    let blocks = emb_model::letter_colors::fewest_blocks(&colors, threads.len(), &before);
+    let mut ids = vec![std::collections::HashMap::new(); moved.len()];
+    let mut add = |out: &mut Design, copy: usize, o: &emb_model::DesignObject, thread, kind| {
+        let id = out.add_object(thread, kind);
+        ids[copy].insert(o.id, id);
+        if let Some(n) = out.object_mut(id) {
+            n.name = o.name.clone();
+            n.functions = o.functions;
+            n.stitch_functions = o.stitch_functions.clone();
+            n.start = o.start;
+            n.end = o.end;
+        }
+    };
+    for u in blocks.into_iter().flat_map(|b| b.1) {
+        let u = &units[u];
+        let kind = u.piece.clone().unwrap_or_else(|| u.of.kind.clone());
+        add(&mut out, u.copy, u.of, u.thread, kind);
+        let host = |id| {
+            let mut at = id;
+            while let Some(i) = inside[u.copy].get(&at) {
+                at = i.host;
+            }
+            at
+        };
+        let guests = moved[u.copy]
+            .iter()
+            .filter(|g| g.id != u.of.id && host(g.id) == u.of.id);
+        for g in guests {
+            add(&mut out, u.copy, g, g.thread, g.kind.clone());
         }
     }
     // An object that sews inside another one sews in the copy of that one.
@@ -261,6 +331,76 @@ mod tests {
         let r = row_design(&d, &tn, &tn.rows[1], &mut font).unwrap(); // Maximiliana Longname
         let w = r.bbox_of(&[id]).unwrap().width();
         assert!(w <= 60.5, "{w}"); // now clearly more than 60
+    }
+
+    /// The review of P27: letters in threads of their own sew color by color
+    /// over all the names, and a piece stays a piece after a new layout.
+    #[test]
+    fn colored_letters_sew_color_by_color_over_all_the_names() {
+        let (mut d, mut tn) = team();
+        tn.columns.truncate(1);
+        tn.rows.clear();
+        tn.import_text("NAME\nNAMES\nNAMEN\nNAMED\nNAME 5\nNAME 6", false);
+        let blue = d.add_thread("Blue", Rgb(20, 40, 220));
+        let id = tn.columns[0].object;
+        let number = d.objects()[1].id;
+        d.remove_object(number);
+        let own = d.object(id).unwrap().thread;
+        if let Some(ObjectKind::Lettering(l)) = d.object_mut(id).map(|o| &mut o.kind) {
+            l.edit_mut(0).thread = Some(blue);
+            l.edit_mut(2).thread = Some(blue);
+        }
+        let mut font = fonts();
+        let all = layout_design(&d, &tn, &mut font, 200.0, 10.0).unwrap();
+        let threads: Vec<ThreadId> = all.objects().iter().flat_map(|o| o.sew_threads()).collect();
+        let changes = threads.windows(2).filter(|w| w[0] != w[1]).count();
+        assert_eq!((threads.len(), changes), (12, 1));
+        assert_eq!(all.sewn_color_blocks().len(), 2);
+        let parts = |o: &emb_model::DesignObject| match &o.kind {
+            ObjectKind::Lettering(l) => l.parts().count(),
+            _ => 0,
+        };
+        let f = bundled::embroidery(bundled::DEFAULT_EMBROIDERY).unwrap();
+        for o in all.objects() {
+            let mut again = (**o).clone();
+            let ObjectKind::Lettering(l) = &mut again.kind else {
+                panic!()
+            };
+            l.satin.spacing_mm = 0.5;
+            relayout(l, &f);
+            assert_eq!(parts(&again), parts(o));
+            assert!(parts(o) > 0);
+        }
+        assert!(own != blue);
+    }
+
+    /// The threads of letters go to the names by their places, and other
+    /// changes of a letter only to the same letter (ADR 0297).
+    #[test]
+    fn a_thread_goes_to_the_letter_at_the_same_place() {
+        let (mut d, mut tn) = team();
+        tn.columns.truncate(1);
+        tn.rows.clear();
+        tn.import_text("Anna\nNora\nLee", false);
+        let blue = d.add_thread("Blue", Rgb(20, 40, 220));
+        let id = tn.columns[0].object;
+        if let Some(ObjectKind::Lettering(l)) = d.object_mut(id).map(|o| &mut o.kind) {
+            l.edit_mut(0).thread = Some(blue);
+            l.edit_mut(0).kern_mm = 2.0;
+        }
+        let mut font = fonts();
+        let edit = |d: &Design| match &d.object(id).unwrap().kind {
+            ObjectKind::Lettering(l) => (l.edit(0).unwrap().clone(), l.edits.len()),
+            _ => panic!(),
+        };
+        for (row, kern) in tn.rows.iter().zip([0.0, 2.0, 0.0]) {
+            let (e, n) = edit(&row_design(&d, &tn, row, &mut font).unwrap());
+            assert_eq!((e.thread, e.kern_mm, n), (Some(blue), kern, 1), "{row:?}");
+        }
+        // All copies: the first letters in one block.
+        let all = layout_design(&d, &tn, &mut font, 200.0, 10.0).unwrap();
+        assert_eq!(all.threads_in_a_row().len(), 3, "navy, blue, and the red number");
+        assert_eq!(all.objects().len(), 9);
     }
 
     /// The copy of an object with another one in it has the copy of that one,

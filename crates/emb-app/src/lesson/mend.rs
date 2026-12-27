@@ -52,6 +52,8 @@ windows! {
     decor: crate::decor::DecorWindows,
     quilting: crate::quilting::QuiltingWindow,
     alphabets_window: crate::alphabets::AlphabetsWindow,
+    kerning_window: crate::kerning::KerningWindow,
+    characters_window: crate::characters::CharactersWindow,
     font_sheet_window: crate::font_sheet::FontSheetWindow,
     cutwork: crate::cutwork::CutworkWindow,
     monogram_window: crate::monogram::MonogramWindow,

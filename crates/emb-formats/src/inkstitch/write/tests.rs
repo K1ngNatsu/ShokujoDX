@@ -33,6 +33,13 @@ fn close(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-3
 }
 
+fn letters(o: &emb_model::DesignObject) -> Vec<(ThreadId, ObjectKind)> {
+    match &o.kind {
+        ObjectKind::Lettering(l) => l.parts().map(|p| (o.thread, p.clone())).collect(),
+        _ => Vec::new(),
+    }
+}
+
 fn add(d: &mut Design, color: Rgb, kind: ObjectKind) -> emb_model::ObjectId {
     let t = d.thread_for_color(color);
     d.add_object(t, kind)
@@ -45,7 +52,7 @@ fn thread(d: &mut Design, color: Rgb) -> ThreadId {
 /// Writes and reads again, and moves the objects back to the design
 /// coordinates (the writer puts the design on a page with a margin).
 fn round_trip(d: &Design) -> (Written, crate::svg::SvgImport) {
-    let w = write_inkstitch(d, &layers);
+    let w = write_inkstitch(d, &layers, &letters);
     let back = import_inkstitch(w.svg.as_bytes()).unwrap_or_else(|e| panic!("{e}\n{}", w.svg));
     (w, back)
 }
@@ -605,7 +612,7 @@ fn stitch_control_that_is_lost_gives_a_message() {
     let warnings = |kind: ObjectKind| {
         let mut d = Design::new("t");
         add(&mut d, Rgb(200, 0, 0), kind);
-        let w = write_inkstitch(&d, &layers);
+        let w = write_inkstitch(&d, &layers, &letters);
         (w.warnings.join("\n"), w.svg)
     };
     let fill = |params| ObjectKind::Fill {

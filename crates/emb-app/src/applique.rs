@@ -227,26 +227,30 @@ impl AppState {
                 (piece.picture, piece.fabric) = (q.picture, q.fabric);
             }
         }
-        if let Some(id) = host {
-            let n = self.doc.edit(tr("Fill with Fabric"), |d| {
-                let Some(ObjectKind::Applique { pieces, .. }) = d.object_mut(id).map(|o| &mut o.kind) else {
-                    return 0;
-                };
-                pieces.push(piece);
-                pieces.len()
-            });
+        // The fabric sews before what is in the area and on its edge, which
+        // stay on it.
+        let at = first_on(self.doc.design(), &piece, host);
+        let mut new = self.doc.design().clone();
+        let params = match host.and_then(|id| new.object(id)).map(|o| &o.kind) {
+            Some(ObjectKind::Applique { params, .. }) => params.clone(),
+            _ => AppliqueParams::default(),
+        };
+        if let Some(id) = host
+            && let Some(n) = new.add_applique_piece(id, piece.clone(), at)
+        {
+            self.doc.edit(tr("Fill with Fabric"), |d| *d = new);
             self.message = crate::i18n::fill(
                 "Piece {} of the appliqué added. Click the next area, or press Esc.",
                 &[&n],
             );
             return;
         }
-        // The fabric sews before the lines round it, which stay on it.
-        let at = first_line_at(self, &piece).unwrap_or(d.objects().len());
-        let current = self.current_thread;
+        let current = host
+            .and_then(|id| new.object(id))
+            .map(|o| o.thread)
+            .or(self.current_thread);
         let id = self.doc.edit(tr("Fill with Fabric"), |d| {
             let t = crate::draw::thread_for_new(d, current);
-            let params = AppliqueParams::default();
             d.insert_object(
                 at,
                 t,
@@ -258,6 +262,14 @@ impl AppState {
         });
         self.current_thread = self.doc.design().object(id).map(|o| o.thread);
         self.selection.set(id);
+        if host.is_some() {
+            self.message = tr(
+                "An object in this area sews before the selected appliqué: the piece is a new appliqué under it, \
+                 with its own stops.",
+            )
+            .into();
+            return;
+        }
         self.message =
             tr("Appliqué added. Each click in another area adds a piece to it. Shift+click starts a new one.").into();
     }
@@ -283,7 +295,12 @@ impl AppState {
             return;
         }
         let mut new = self.doc.design().clone();
+        let covered = new.together(&ids).left.len();
         let Some((id, n, lost)) = new.merge_applique_pieces(&ids) else {
+            if covered > 0 {
+                self.message = crate::branching::covered_text().into();
+                return;
+            }
             self.message = tr("No pieces of one layer touch: there is nothing to merge.").into();
             return;
         };
@@ -291,30 +308,50 @@ impl AppState {
         self.selection.set(id);
         self.message = crate::i18n::fill("Pieces of the appliqué now: {}.", &[&n]);
         self.tell_lost_functions(lost);
+        self.tell_not_joined(covered);
     }
 }
 
-/// The place in the sew order of the first object whose lines are on the
-/// edge of `piece` or in it.
-fn first_line_at(st: &AppState, piece: &AppliquePiece) -> Option<usize> {
+/// The place in the sew order of the first object with stitches on the edge
+/// of `piece` or in it (not `host`); the end of the list if there is none.
+/// An object that sews inside another one counts at the place of that one.
+fn first_on(d: &emb_model::Design, piece: &AppliquePiece, host: Option<ObjectId>) -> usize {
+    let end = d.objects().len();
     let rings: Vec<_> = piece.outer.flatten(0.05).into_iter().map(|l| l.points).collect();
-    let ring = rings.first()?;
+    let Some(ring) = rings.first() else { return end };
     let area = emb_geom::region::Region::new(ring.clone(), Vec::new());
     let near = |p: Point| {
         area.contains(p) || (0..ring.len()).any(|i| p.distance_to_segment(ring[i], ring[(i + 1) % ring.len()]) < 0.5)
     };
-    st.doc.design().objects().iter().position(|o| {
-        o.kind.sews()
-            && st.view_filter.shows(o)
-            && crate::drawing_aids::is_border(&o.kind)
-            && o.kind.paths().flat_map(|p| p.flatten(0.1)).any(|l| {
-                l.segments().any(|(a, b)| {
-                    // (A long line has points on the edge between its ends.)
-                    let n = ((a.distance(b) / 2.0).ceil() as usize).clamp(1, 500);
-                    (0..=n).any(|k| near(a.lerp(b, k as f64 / n as f64)))
-                })
+    let on = |o: &emb_model::DesignObject| {
+        if Some(o.id) == host || !o.kind.sews() {
+            return false;
+        }
+        // Cross stitch has no lines: the middle of its box.
+        if o.kind.paths().next().is_none() {
+            return o.kind.control_bbox().is_some_and(|b| near(b.center()));
+        }
+        o.kind.paths().flat_map(|p| p.flatten(0.1)).any(|l| {
+            l.segments().any(|(a, b)| {
+                // (A long line has points on the edge between its ends.)
+                let n = ((a.distance(b) / 2.0).ceil() as usize).clamp(1, 500);
+                (0..=n).any(|k| near(a.lerp(b, k as f64 / n as f64)))
             })
-    })
+        })
+    };
+    let inside = d.inserted();
+    let place = |id: ObjectId| {
+        let mut top = id;
+        while let Some(i) = inside.get(&top) {
+            top = i.host;
+        }
+        d.index_of(top)
+    };
+    (d.objects().iter())
+        .filter(|o| on(o))
+        .filter_map(|o| place(o.id))
+        .min()
+        .unwrap_or(end)
 }
 
 /// A plain-language word for a value, and the help text of the setting.
@@ -1153,6 +1190,109 @@ mod tests {
         h.st.selection.set(first);
         h.st.merge_fabric_pieces();
         assert_eq!(h.st.doc.undo_len(), steps);
+    }
+
+    /// "HI" in two threads (P27) in the middle of the area round `at`.
+    fn letters(h: &mut Harness, at: Point) -> ObjectId {
+        let f = emb_letter::bundled::embroidery("Block Sans").unwrap();
+        let mut l = emb_model::Lettering::new("HI", emb_letter::LetterSource::font_ref(&f), 8.0, Point::ZERO);
+        h.st.doc.edit("Letters", |d| {
+            let own = d.add_thread("Own", Rgb(1, 2, 3));
+            l.edit_mut(1).thread = Some(d.add_thread("Gold", Rgb(210, 170, 10)));
+            emb_letter::relayout(&mut l, &f);
+            let id = d.add_object(own, ObjectKind::Lettering(Box::new(l)));
+            let to = at - d.object(id).unwrap().control_bbox().unwrap().center();
+            d.transform_objects(&[id], &emb_geom::Transform::translate(to.x, to.y));
+            id
+        })
+    }
+
+    fn place(h: &Harness, id: ObjectId) -> usize {
+        h.st.doc.design().index_of(id).unwrap()
+    }
+
+    /// Text that sews before the lines stays on the fabric of its area, also
+    /// when the appliqué has a piece already (P27 with P29).
+    #[test]
+    fn letters_stay_on_the_fabric_of_their_area() {
+        let mut h = Harness::empty();
+        let text = letters(&mut h, Point::new(50.0, 10.0));
+        window(&mut h);
+        h.st.fabric_fill(Point::new(6.0, 6.0), false);
+        let host = h.st.sel()[0];
+        assert!(place(&h, host) > place(&h, text), "the text is not on this piece");
+        let steps = h.st.doc.undo_len();
+        h.st.fabric_fill(Point::new(42.0, 3.0), false);
+        assert_eq!((pieces(&h, host), h.st.sel()), (2, vec![host]));
+        assert!(place(&h, host) < place(&h, text), "the fabric is under the text");
+        assert_eq!(h.st.doc.undo_len(), steps + 1);
+        // The letters keep their threads, and make no holes in the fabric.
+        let d = h.st.doc.design();
+        assert_eq!(d.object(text).unwrap().sew_threads().len(), 2);
+        let Some(ObjectKind::Applique { pieces, .. }) = d.object(host).map(|o| &o.kind) else {
+            panic!()
+        };
+        assert!(pieces.iter().all(|p| p.holes.is_empty()));
+    }
+
+    /// The appliqué lies on something, and the text of the new area sews
+    /// before that: the piece is an appliqué of its own under the text.
+    #[test]
+    fn a_piece_under_letters_does_not_take_the_applique_under_other_objects() {
+        let mut h = Harness::empty();
+        let text = letters(&mut h, Point::new(50.0, 10.0));
+        let under = fill(&mut h, 0.0);
+        window(&mut h);
+        let host = h.st.doc.edit("Add", |d| {
+            let t = d.threads[0].id;
+            let outer = Path::rect(BBox::new(Point::new(0.0, 0.0), Point::new(20.0, 20.0)));
+            let params = AppliqueParams {
+                frame_out: true,
+                ..Default::default()
+            };
+            let pieces = vec![AppliquePiece::new(outer, Vec::new())];
+            d.add_object(t, ObjectKind::Applique { pieces, params })
+        });
+        h.st.selection.set(host);
+        h.st.fabric_fill(Point::new(42.0, 3.0), false);
+        let new = h.st.sel()[0];
+        assert!(new != host && pieces(&h, host) == 1 && pieces(&h, new) == 1);
+        assert!(place(&h, new) < place(&h, text));
+        assert!(place(&h, under) < place(&h, host), "the fill stays under its fabric");
+        assert!(
+            h.st.doc.design().object(new).unwrap().kind.frame_goes_out(),
+            "the same steps"
+        );
+    }
+
+    /// Merge Fabric Pieces keeps text on the side where it is.
+    #[test]
+    fn merge_keeps_letters_over_or_under_the_fabric() {
+        // On the first piece; under the second one; on one and under the other.
+        for (x, merges, text_on_top) in [(10.0, true, true), (30.0, true, false), (20.0, false, true)] {
+            let mut h = Harness::empty();
+            let add = |h: &mut Harness, x: f64| {
+                h.st.doc.edit("Add", |d| {
+                    let t = d.add_thread("red", Rgb(200, 0, 0));
+                    let outer = Path::rect(BBox::new(Point::new(x, 0.0), Point::new(x + 20.0, 20.0)));
+                    let kind = ObjectKind::Applique {
+                        pieces: vec![AppliquePiece::new(outer, Vec::new())],
+                        params: Default::default(),
+                    };
+                    d.add_object(t, kind)
+                })
+            };
+            // The text sews after the first piece and before the second.
+            let a = add(&mut h, 0.0);
+            let text = letters(&mut h, Point::new(x, 10.0));
+            let b = add(&mut h, 20.0);
+            h.st.selection.set_all([a, b]);
+            let steps = h.st.doc.undo_len();
+            h.st.merge_fabric_pieces();
+            assert_eq!(h.st.doc.design().object(b).is_none(), merges, "{x}");
+            assert_eq!(h.st.doc.undo_len(), steps + usize::from(merges));
+            assert_eq!(place(&h, a) < place(&h, text), text_on_top, "{x}");
+        }
     }
 
     #[test]

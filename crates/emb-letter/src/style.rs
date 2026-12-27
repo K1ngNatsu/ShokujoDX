@@ -14,6 +14,7 @@
 
 use emb_geom::region::{self, Join};
 use emb_geom::{Path, Point, Transform, math};
+use emb_model::letter_layout::MAX_SLANT_DEG;
 use emb_model::{Baseline, ObjectKind, SatinGeometry, Underline};
 
 /// The slant of a made italic, in degrees.
@@ -40,6 +41,19 @@ pub fn italic() -> Transform {
         e: 0.0,
         f: 0.0,
     }
+}
+
+/// The slant of letters: of a made italic (`italic`) and `slant_deg` more
+/// (positive to the right). `None`: upright letters.
+pub fn slant(italic: bool, slant_deg: f64) -> Option<Transform> {
+    if slant_deg == 0.0 || !slant_deg.is_finite() {
+        return italic.then(self::italic);
+    }
+    let deg = if italic { ITALIC_DEG } else { 0.0 } + slant_deg.clamp(-MAX_SLANT_DEG, MAX_SLANT_DEG);
+    Some(Transform {
+        c: -math::tan(math::to_radians(deg)),
+        ..Transform::IDENTITY
+    })
 }
 
 /// Makes the strokes of one letter part wider by `w` on each side: the

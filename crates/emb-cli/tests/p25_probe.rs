@@ -381,7 +381,11 @@ fn check(seed: u64, wrong: bool) -> Vec<String> {
             Err(e) => faults.push(format!("its file: {e}")),
         }
     }
-    let _ = emb_formats::inkstitch::write::write_inkstitch(&d, &emb_stitch::object::underlay_layers);
+    let _ = emb_formats::inkstitch::write::write_inkstitch(
+        &d,
+        &emb_stitch::object::underlay_layers,
+        &emb_stitch::object::sewn_parts,
+    );
     faults
 }
 

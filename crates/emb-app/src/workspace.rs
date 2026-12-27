@@ -806,6 +806,9 @@ pub struct Settings {
     /// `machine_list::RECENT`). The Machine list shows them with the
     /// user's machines (ADR 0239).
     pub recent_machines: Vec<String>,
+    /// The characters that the user took last from the Characters window,
+    /// the last one first (P27 Milestone 7).
+    pub recent_characters: String,
     /// Endless pan: during a pan drag, the pointer goes to the other side
     /// of the canvas at an edge (v0.3 plan, Stage 3).
     pub endless_pan: bool,
@@ -928,6 +931,7 @@ impl Default for Settings {
             machine: None,
             hoop: None,
             recent_machines: Vec::new(),
+            recent_characters: String::new(),
             endless_pan: true,
             wheel_fields: true,
             hoop_turns_design: true,

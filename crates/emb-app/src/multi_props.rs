@@ -10,6 +10,9 @@
 //!   have (the width of a border on a plain run) does not change it.
 //! - The places in the design in the settings (the center of a radial fill,
 //!   guide lines, stamps, a direction line) stay the places of each object.
+//! - Lettering (P27): the settings of the letters go to the other texts, and
+//!   these are laid out again. The text, the baseline, the place and the
+//!   changes of single letters stay ([`LETTERING`]).
 //! - The Stitch type row runs the Convert commands on the selection.
 
 use eframe::egui;
@@ -25,9 +28,98 @@ fn kind_of(kind: &ObjectKind) -> Option<&'static str> {
         ObjectKind::Running { .. }
         | ObjectKind::Satin { .. }
         | ObjectKind::Fill { .. }
-        | ObjectKind::Applique { .. } => Some(kind.type_name()),
+        | ObjectKind::Applique { .. }
+        | ObjectKind::Lettering(_) => Some(kind.type_name()),
         _ => None,
     }
+}
+
+/// The settings of lettering that go to other lettering.
+const LETTERING: [&str; 25] = [
+    "font",
+    "height_mm",
+    "letter_spacing_mm",
+    "spacing_table",
+    "line_spacing",
+    "justify",
+    "width_percent",
+    "slant_deg",
+    "upright",
+    "fit",
+    "envelope",
+    "order",
+    "line_order",
+    "connection",
+    "trim_over_mm",
+    "kerning",
+    "stitch",
+    "satin",
+    "fill",
+    "mitre_corners",
+    "bold",
+    "italic",
+    "underline",
+    "flourish",
+    "direction",
+];
+
+/// Gives the lettering objects `others` the changes of the lettering `lead`
+/// from `before` to now, and lays them out again. Each keeps its middle. A
+/// text whose font is not on this computer stays as it is.
+fn copy_lettering(st: &mut AppState, before: &ObjectKind, lead: ObjectId, others: &[ObjectId]) {
+    let settings = |k: &ObjectKind| match k {
+        ObjectKind::Lettering(l) => {
+            // The letters are large, and they are not settings.
+            let mut l = (**l).clone();
+            l.letters.clear();
+            let mut v = serde_json::to_value(&l).ok()?;
+            v.as_object_mut()?.retain(|k, _| LETTERING.contains(&k.as_str()));
+            Some(v)
+        }
+        _ => None,
+    };
+    let now = st.doc.design().object(lead).and_then(|o| settings(&o.kind));
+    let (Some(old), Some(now)) = (settings(before), now) else {
+        return;
+    };
+    let list = changes(&old, &now);
+    if list.is_empty() {
+        return;
+    }
+    let mut new = Vec::new();
+    for id in others {
+        let Some(ObjectKind::Lettering(l)) = st.doc.design().object(*id).map(|o| &o.kind) else {
+            continue;
+        };
+        let l = (**l).clone();
+        let mut bare = l.clone();
+        bare.letters.clear();
+        let Ok(mut v) = serde_json::to_value(&bare) else {
+            continue;
+        };
+        for c in &list {
+            apply(&mut v, c);
+        }
+        let Ok(mut n) = serde_json::from_value::<emb_model::Lettering>(v) else {
+            continue;
+        };
+        if !crate::lettering::relayout(st, &mut n) || n == l {
+            continue;
+        }
+        let moved = l.middle().and_then(|m| n.keep_middle(m));
+        new.push((*id, n, moved));
+    }
+    if new.is_empty() {
+        return;
+    }
+    st.doc.amend(|d| {
+        for (id, n, moved) in new {
+            if let Some(o) = d.object_mut(id) {
+                o.kind = ObjectKind::Lettering(Box::new(n));
+                crate::lettering::move_ends(o, moved);
+            }
+        }
+    });
 }
 
 /// The stitch settings of an object, as JSON.
@@ -290,7 +382,7 @@ pub fn section(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
     ));
     if other > 0 {
         ui.weak(crate::i18n::fill(
-            "{} selected objects have no stitch settings to edit together (lettering, stitches, artwork). Select one of them alone to edit it.",
+            "{} selected objects have no stitch settings to edit together (stitches, artwork). Select one of them alone to edit it.",
             &[&other],
         ));
     }
@@ -299,7 +391,11 @@ pub fn section(ui: &mut egui::Ui, st: &mut AppState, ids: &[ObjectId]) {
     crate::panels::stitch_settings(ui, st, lead, &obj);
     if st.doc.state_id() != state && group.len() > 1 {
         let others = &group[1..];
-        st.doc.amend(|d| copy_changes(d, &obj.kind, lead, others));
+        if matches!(obj.kind, ObjectKind::Lettering(_)) {
+            copy_lettering(st, &obj.kind, lead, others);
+        } else {
+            st.doc.amend(|d| copy_changes(d, &obj.kind, lead, others));
+        }
     }
 }
 
@@ -557,5 +653,47 @@ mod tests {
             params.stitch_length_mm = 5.5;
         }
         assert_eq!(copy_changes(&mut d, &before, a, &[r]), 0);
+    }
+
+    /// P27: a change of a lettering goes to the other texts, which keep
+    /// their text, their middle and their other settings.
+    #[test]
+    fn a_change_of_lettering_goes_to_the_other_texts() {
+        let mut h = crate::test_util::Harness::empty();
+        let font = h.st.fonts.default_font().unwrap();
+        let mut add = |text: &str, x: f64| {
+            let mut l = emb_model::Lettering::new(text, font.source().font_ref(), 15.0, Point::new(x, 0.0));
+            l.letter_spacing_mm = x / 100.0;
+            emb_letter::relayout(&mut l, font.source());
+            h.st.doc.edit("add", |d| {
+                let t = d.add_thread("Blue", emb_model::Rgb(1, 2, 3));
+                d.add_object(t, ObjectKind::Lettering(Box::new(l)))
+            })
+        };
+        let (a, b) = (add("Anna", 0.0), add("Bo", 100.0));
+        let of = |st: &AppState, id| match &st.doc.design().object(id).unwrap().kind {
+            ObjectKind::Lettering(l) => (**l).clone(),
+            _ => panic!(),
+        };
+        let (before, other) = (h.st.doc.design().object(a).unwrap().kind.clone(), of(&h.st, b));
+        let mut n = of(&h.st, a);
+        n.slant_deg = 20.0;
+        n.flourish = Some(Default::default());
+        n.satin = emb_model::SatinParams::with_pattern(emb_model::ColumnPattern::EStitch);
+        n.text = "Anne".into();
+        assert!(crate::lettering::relayout(&mut h.st, &mut n));
+        h.st.doc.edit("change", |d| {
+            d.object_mut(a).unwrap().kind = ObjectKind::Lettering(Box::new(n.clone()));
+        });
+        copy_lettering(&mut h.st, &before, a, &[b]);
+        let got = of(&h.st, b);
+        assert_eq!((got.text.as_str(), got.letter_spacing_mm), ("Bo", 1.0));
+        assert_eq!((got.slant_deg, got.flourish), (20.0, n.flourish));
+        assert_eq!(got.satin, n.satin);
+        assert!(got.middle().unwrap().distance(other.middle().unwrap()) < 0.01);
+        // One undo step for the two texts.
+        h.st.doc.undo();
+        assert_eq!(of(&h.st, b), other);
+        assert_eq!(of(&h.st, a).text, "Anna");
     }
 }

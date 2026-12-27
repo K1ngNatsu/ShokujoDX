@@ -526,6 +526,8 @@ pub struct AppState {
     pub quilting: crate::quilting::QuiltingWindow,
     pub cutwork: crate::cutwork::CutworkWindow,
     pub alphabets_window: crate::alphabets::AlphabetsWindow,
+    pub kerning_window: crate::kerning::KerningWindow,
+    pub characters_window: crate::characters::CharactersWindow,
     pub font_sheet_window: crate::font_sheet::FontSheetWindow,
     /// The folder of the user's alphabets, if not the `fonts` folder (tests).
     pub alphabets_dir_override: Option<std::path::PathBuf>,
@@ -1198,6 +1200,8 @@ impl AppState {
             show_quote: false,
             show_order: false,
             show_compare: false,
+            kerning_window: Default::default(),
+            characters_window: Default::default(),
             charts_window: Default::default(),
             made_part: None,
             save_picture: Default::default(),
@@ -1358,6 +1362,17 @@ impl AppState {
             Ok::<(), ()>(())
         });
         self.message = label.to_string();
+    }
+
+    /// As [`Self::resequence`], for a command that makes fewer color changes:
+    /// never more of them (`emb_stitch::order::with_fewer_changes`).
+    pub fn fewer_colors(&mut self, label: &str, op: impl FnOnce(&mut Design) -> bool) {
+        let opts = self.plan_options();
+        let mut cache = std::mem::take(&mut self.stitch_cache);
+        self.resequence(label, |d| {
+            emb_stitch::order::with_fewer_changes(d, op, &opts, &mut cache)
+        });
+        self.stitch_cache = cache;
     }
 
     /// Shortest order (owner report, 2026-10-24): each color block in
@@ -2443,6 +2458,8 @@ impl EmbApp {
         crate::order::window(&ctx, st);
         crate::compare_machines::window(&ctx, st);
         crate::fabric_pictures::window(&ctx, st);
+        crate::kerning::window(&ctx, st);
+        crate::characters::window(&ctx, st);
         crate::thread_charts::window(&ctx, st);
         crate::save_picture::window(&ctx, st);
         crate::library_details::window(&ctx, st);

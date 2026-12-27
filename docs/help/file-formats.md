@@ -87,6 +87,14 @@ Font…** converts a lettering font of Ink/Stitch: see [Lettering](lettering).
 | TTF, OTF | yes | no | TrueType and OpenType fonts of the computer. |
 | ZIP | yes | yes | Asset packages; the files of Send by email. |
 
+## Projects and older versions of the program
+
+A project (EMBPROJ) opens in an older version of the program if that version
+can sew it in the same way. If the design has a setting that version 0.9.0
+does not know, for example repeated satin stitches, own lock stitches or
+letters with a thread of their own, that version says that the file is newer
+and does not open it.
+
 ## Names of machines and formats
 
 The names of machines, file formats and thread brands in this program are

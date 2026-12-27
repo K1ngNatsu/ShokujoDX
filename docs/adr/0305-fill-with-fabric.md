@@ -22,11 +22,17 @@ areas between lines. The user made each piece by hand.
   areas have two stops and not 40. Shift+click starts a new object. The piece
   gets the fabric of the object, if all its pieces have the same. A locked or
   hidden object gets no piece. The tool does not add the same area two times.
-- **The sew order**: a new appliqué goes before the first object whose lines
-  are on the edge of the area or in it, so the lines stay on the fabric.
+- **The sew order**: the fabric sews before the first object with stitches on
+  the edge of the area or in it (lines, text, all kinds), so they stay on the
+  fabric. If the selected appliqué sews later than that, it comes to a place
+  before it (`Design::add_applique_piece`). If an object would go over or
+  under its other pieces with that (`Design::together`, ADR 0285), the piece
+  is a new appliqué with the same steps, and the program says so.
 - **Merge Fabric Pieces** makes one piece of the pieces of a layer that touch
   (up to 0.3 mm apart), with the fabric of the largest one. More than one
-  selected appliqué becomes one object. An edge with no cover keeps none.
+  selected appliqué becomes one object. An edge with no cover keeps none. An
+  appliqué that would go over or under another object with that does not
+  merge, and the program says so.
 - To separate the pieces is **Break Apart**, which makes one appliqué of each
   piece, as before.
 

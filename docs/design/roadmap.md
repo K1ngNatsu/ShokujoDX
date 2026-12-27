@@ -51,7 +51,7 @@ Sizes are relative effort: S (days), M (one to two weeks), L (a month), XL (seve
 | 22. Checks, swatches and agents | Accepted (owner, 2026-11-25); Milestone 1 (travel that shows: the plan marks its travel, a measure, warnings in Design info and View > Check > Travel That Shows, a corpus snapshot) made (ADR 0167), and the travel faults that it found fixed (ADR 0168); Milestone 2 (the trim distance of a design, Quicker to Sew with the numbers before and after) made (ADR 0169); Milestone 3 (test swatches: the window, `emb-cli swatch`) made in the software, its sew-out open (ADR 0170); Milestone 4 (satin lean, bands of threads across a column) made in the software, its sew-out open (ADR 0171); Milestone 5 (machine files: check, Fix Stitches, `emb-cli check` and `fix`, the cross-check with pyembroidery: 870 files the same) made (ADR 0172); Milestone 6 (letter measures against the eye: a judged set of 496 letters, the open patch measure, 100 % agreement; the owner agrees with 50 of the letters) made (ADR 0173); Milestone 7 (overlapped strokes, a trial) measured and not adopted, the owner's choice (ADR 0174; branch `trial/overlapped-strokes`); Milestone 8 (the open tabs come back, one program through an inbox folder) made (ADR 0175); Milestones 1 to 8 audited ("Audit of P22"); Milestone 9 (agents through MCP: `emb-cli mcp`, 28 tools now, `show`, the File Changed question; tried by four agents) made in the software (ADR 0176), the owner's test with an agent open: the ideas of the comparison with zigzag, an open-source embroidery program, that are worth adding. Nine milestones, in an order where each uses the work before it: travel that shows; live numbers and Quicker to Sew; test swatches; satin lean and bands of threads; machine files: check, fix and cross-check; letter measures against the eye; overlapped strokes (a trial); the open tabs come back and one program; agents through MCP (`emb-cli mcp`, no network code). Released in v0.6.0 (2026-11-26). See `docs/design/p22-plan.md`. |
 | 23. Lettering from shapes | Accepted (owner, 2026-12-07: "Yes, plan and build"). The text of a logo that is shapes with no font sews with the lettering engine (ADR 0182): Milestones 1 (the engine: letters, marks, groups, baseline and capital height, the steps of a TrueType letter), 2 (the lettering object keeps the shapes and their columns; the settings of lettering), 3 (Lettering > Lettering from Shapes, a background job, the help topic) and 4 (the corpus design, the letter fault bench, `emb-cli shapes-sheet`, the sew-out kit) done in software; audited ("Audit of P23"). The owner's check (2026-12-07): the letters from shapes look as good as the fonts in the 3D view, and sewn designs match the view (only small hooping errors, not faults of the program); a sew-out of `out/p23-sewout` is extra proof. Released in v0.7.0 (2026-12-07). After v0.8.0: Make Letters Again, the tools for agents, Japanese text and lines that sew back and forth (ADR 0215 to 0218, 0221; "The work after v0.8.0"). See `docs/design/p23-plan.md`. |
 | 24. The reports of 2026-12-09 | Accepted (2026-12-09; Milestones 1 to 5 and the reports of the first test done in software, ADR 0188 to 0191; audit: "Audit of P24"): the owner and a friend compared the program with the consumer reference product on one logo, and a second friend found a bug. Five milestones: the question File Changed after each save (done in software), the 3D view shows the sew-out (stitch ends at the needle hole, the pull of the fabric), heights that show, Convert to Satin with more than one column, Recognize Objects for machine files. The work after it (Border Trace, picture tools on logos, travel; ADR 0192 to 0214) is in "The work after P24". Released in v0.8.0 (2026-12-11). See `docs/design/p24-plan.md`. |
-| 25 to 36. The documented features that are open | Proposed (2026-12-26): the review against the reference product of 2027 (207 features: 83 done, 82 partly, 30 missing, 5 wait for a machine, 7 not planned) became a plan with twelve phases and 67 milestones: stitch control, machine functions and stitch editing, lettering control, shop, pictures and appliqué, daily work, decorative stitching, fonts and names, machine files and hoops, artwork with rhinestones and cross stitch, the 3D view on the graphics card, and specialist machines. P25 to P33 are accepted (2026-12-26). Done in software, each with its audit: P25 (stitch control; its sew-out is open), P26 (machine functions and stitch editing; its run on the Tajima is open), P28 (shop), P29 (pictures and appliqué; its run on the Tajima is open) and the first part of P33 (Milestones 3 to 5). P34 to P36 wait for the owner. See `docs/design/parity-plan.md`. |
+| 25 to 36. The documented features that are open | Proposed (2026-12-26): the review against the reference product of 2027 (207 features: 83 done, 82 partly, 30 missing, 5 wait for a machine, 7 not planned) became a plan with twelve phases and 67 milestones: stitch control, machine functions and stitch editing, lettering control, shop, pictures and appliqué, daily work, decorative stitching, fonts and names, machine files and hoops, artwork with rhinestones and cross stitch, the 3D view on the graphics card, and specialist machines. P25 to P33 are accepted (2026-12-26). Done in software, each with its audit: P25 (stitch control; its sew-out is open), P26 (machine functions and stitch editing; its run on the Tajima is open), P27 (lettering control; its sew-out is open), P28 (shop), P29 (pictures and appliqué; its run on the Tajima is open) and the first part of P33 (Milestones 3 to 5). P34 to P36 wait for the owner. See `docs/design/parity-plan.md`. |
 | 15. Browser version | A trial (owner decision, 2026-11-16: after the first feedback of users on the desktop program). Step 1 (the trial build) is on GitHub Pages for testers, from the branch `trial/browser` (not merged into main; it has the work of v0.9.0). The touch support of step 3 is also in the desktop program (ADR 0186, v0.7.0). Step 2 (the web version for computers) is not started. See "P15. Browser version" below. |
 
 ## Releases
@@ -173,6 +173,74 @@ The audit of Stages 1 to 6 and the IP review of the release (the rules of the re
 - Docs: the README has the v0.3 features, the upgrade and start notes and a repaired install table; the spec has the machine library and a roadmap row for this work.
 - Passed (owner, 2026-11-16): endless pan with a real mouse, the My Machines window. Passed (owner, 2026-12-08): the start test on the PC of the owner's friends. The installer removes the older version before it asks to close a running ShokujoDX, so a Cancel at that question leaves no version installed (install again to fix).
 
+
+## Audit of P27 (2026-12-27)
+
+After Milestones 1 to 7 of P27 (lettering control, ADR 0290 to 0297): a read
+of the change of the phase, a probe that puts random and wrong values in all
+the new settings together (`crates/emb-cli/tests/p27_probe.rs`: a second
+layout, the file, the stitches, a mirror with a turn, the Ink/Stitch
+file), the comparison of 4,600 random texts in the 115 fonts with the
+commit before the phase, and the 3D pictures of the words of each milestone
+at a normal and a small size.
+
+**Fixed: a fault of before.**
+
+- A turn of a lettering counted two times for the rows of its tatami
+  letters (ADR 0290).
+
+**Fixed: faults of the phase.**
+
+- Text in a font file (TrueType) that sews from right to left, or joins
+  along the baseline, had the routes of the font at its first layout and
+  the new routes at the next one: the layout asked if a letter has a route
+  before the route was made.
+- The search for the fewest color changes could take much memory in a long
+  text. It keeps fewer states there. And with more orders of the same
+  number, the lettering did not start with the thread of the object: one
+  change more after an object with this thread.
+- In Japanese, the Characters command had the name of the Lettering command,
+  and the tutorial of lettering opened the wrong window.
+- A change of the settings of several selected texts was not possible: they
+  are in Object Properties for several objects now.
+
+**Same as before.** The 4,600 texts have the same letters, the same file and
+the same stitches.
+
+**Independent review (2026-12-27, ADR 0298).** Fixed, each with a test:
+
+- Letters lay over each other on a badge, in a fit by spacing and as upright
+  letters: the space comes from the real shapes now.
+- Commands for the order of the colors could add color changes when an
+  object has more threads, and Team Names changed the thread for each name.
+- The Ink/Stitch file and Break Apart had travel runs that do not sew, and
+  not the sew order. Outlines and artwork had one color for all letters.
+- A color change at a stitch took the threads of all later letters.
+- Settings that an older program refuses or drops had file version 1.
+- Very large numbers from a file or an agent gave a layout with no end, or
+  filled the memory; a kept letter with no height stopped the program.
+- Fields that did nothing for stacked text or for several texts are gone;
+  **Take from Lettering** moves no letter; a list for Team Names can have
+  texts of more lines.
+
+**With P26 (2026-12-27).** After the merge, each with a test:
+
+- An object goes through the commands for the order of the colors with the
+  objects that sew inside it: the number of color changes that can go is that
+  of the stitch plan (600 random designs, half of them with objects in
+  objects).
+- Team Names gives the threads of letters by their places (ADR 0297), an
+  agent can set them, and a key of Keyboard Designs keeps them.
+- Each setting that version 0.9.0 cannot read or would drop with other
+  stitches gives file version 2, checked with the program of the tag v0.9.0
+  (ADR 0281).
+- Letters in more threads went through the worksheet, a batch, a USB folder,
+  the email, a template, a style and appliqué, and a text in an object, an
+  object in a text, functions in a text and Branching near a text: no fault.
+- An agent that changed a text moved the kerning by hand to other letters: it
+  stays with its letters now.
+
+**Open.** The sew-out. The limits are in `open-work.md`, section 5.
 
 ## Audit of P25 (2026-12-26)
 
@@ -859,6 +927,9 @@ the printed sheets, and the pictures of the windows.
   stops if a file reaches more than 46 mm.
 - The approval sheet and the quote showed only the color of the fabric behind
   the design, not its picture (`SheetData::set_background`, ADR 0301).
+- With the letters of P27: a piece of Fill with Fabric covered a text in its
+  area, when the text sews before the selected appliqué. Merge Fabric Pieces
+  could take the fabric from over a text to under it (ADR 0305).
 - The Ink/Stitch writer did not know the cutting line and the covers.
 
 **Measured.** The probe: 1500 random designs, a quarter of the lengths wrong
