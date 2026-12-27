@@ -27,7 +27,7 @@ This file has the notes of one area of the project. The plans of the phases, the
 - Phase P22 (checks, swatches and agents, accepted by the owner on 2026-11-25) follows `docs/design/p22-plan.md`: nine milestones from the comparison with zigzag (an open-source embroidery program under Apache-2.0; port with a header, rule 4, and describe its behavior in our own words).
 - The order: travel that shows, live numbers and Quicker to Sew, test swatches (`emb_letter::swatch`), satin lean and bands of threads, machine files (check, Fix Stitches, `tools/check-writers.py`), letter measures against the eye, overlapped strokes (a trial), the open tabs come back and one program (an inbox folder in the backup session, no sockets), agents through MCP (`emb-cli mcp` on standard input and output; no network code, ADR 0109; the assistant of P10 stays benched).
 - Phase P24 (the reports of 2026-12-09, accepted by the owner on 2026-12-09) follows `docs/design/p24-plan.md` (five milestones).
-- Phases P25 to P36 (the documented features that are open, proposed on 2026-12-26) are in `docs/design/parity-plan.md`: twelve phases, 67 milestones, and a table with the milestone of each open feature. Each phase gets its own plan file when it starts.
+- Phases P25 to P36 (the documented features that are open, P25 to P33 accepted on 2026-12-26) are in `docs/design/parity-plan.md`: twelve phases, 67 milestones, and a table with the milestone of each open feature. Each phase gets its own plan file when it starts.
 - Phase P23 (lettering from shapes, accepted by the owner on 2026-12-07) follows `docs/design/p23-plan.md` (four milestones, ADR 0182): the text of a logo that is shapes with no font sews with the lettering engine.
 
 ## Audits and open work
