@@ -421,6 +421,19 @@ fn an_agent_makes_a_badge_through_the_mcp_server() {
     assert_eq!(again["changed"], false, "{again}");
     assert_eq!(c.undo_steps(), steps + 1);
 
+    // A thread for one letter of it (ADR 0297): one undo step, and a letter
+    // that is not there is refused.
+    let list = c.ok("list_objects", json!({"ids": [lettering]}));
+    assert!(list["objects"][0]["letter_threads"].is_null(), "{list}");
+    let red = json!([{"index": 1, "color": "#cc0000"}]);
+    let set = c.ok("set_letter_threads", json!({"id": lettering, "letters": red}));
+    assert_eq!(set["letter_threads"]["letters"][0]["color"], "#cc0000", "{set}");
+    assert_eq!(c.undo_steps(), steps + 2);
+    let far = json!([{"index": 9, "color": "#cc0000"}]);
+    let e = c.refused("set_letter_threads", json!({"id": lettering, "letters": far}));
+    assert!(e.contains("no letter has the index 9"), "{e}");
+    assert_eq!(c.undo_steps(), steps + 2);
+
     // Each tool was called.
     assert_eq!(c.called, names, "each tool once at least");
     drop(c);
