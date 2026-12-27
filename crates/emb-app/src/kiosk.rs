@@ -1475,6 +1475,21 @@ mod tests {
         std::fs::remove_dir_all(dir).ok();
     }
 
+    /// The name of a product has a translation of its own: "Cap" was the corner
+    /// of a line in German and in Spanish.
+    #[test]
+    fn the_products_have_names_of_their_own() {
+        for l in crate::i18n::languages() {
+            let corners = ["Mitre", "Cap", "Lap"].map(|c| l.get(c));
+            let mut seen = std::collections::HashSet::new();
+            for p in ProductKind::ALL {
+                let name = l.get(p.name());
+                assert!(name.is_some() && seen.insert(name), "{}: {name:?}", l.code);
+                assert!(l.code == "ja" || !corners.contains(&name), "{}: {name:?}", l.code);
+            }
+        }
+    }
+
     /// The kiosk with an appliqué font and with a template that has pictures
     /// of fabrics (P29, P32): the order has the fabric and its stops.
     #[test]
