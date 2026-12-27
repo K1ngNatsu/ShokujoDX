@@ -112,6 +112,7 @@ output](tutorial-output).
   different from the profile.
 - **Output > Output Now** makes the files again with no window, in the
   folder of the profile or of the last output.
+  The design stays in its own file, and the folder gets a copy of it.
 
 ### A part of the design
 

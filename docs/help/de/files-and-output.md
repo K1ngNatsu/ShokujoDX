@@ -118,6 +118,8 @@ Bereich **Exporte** zeigt sie, damit Sie weiterarbeiten können. Siehe
   dass die Einstellungen anders sind als das Profil.
 - **Ausgabe > Jetzt ausgeben** macht die Dateien noch einmal ohne Fenster,
   im Ordner des Profils oder der letzten Ausgabe.
+  Das Design bleibt in seiner eigenen Datei, und der Ordner bekommt eine
+  Kopie davon.
 
 ### Ein Teil des Designs
 

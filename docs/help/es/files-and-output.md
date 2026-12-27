@@ -119,6 +119,7 @@ salida para la producción](tutorial-output).
   ajustes son distintos del perfil.
 - **Producción > Producir ahora** crea los archivos otra vez sin ventana,
   en la carpeta del perfil o de la última producción.
+  El diseño sigue en su propio archivo, y la carpeta recibe una copia.
 
 ### Una parte del diseño
 
