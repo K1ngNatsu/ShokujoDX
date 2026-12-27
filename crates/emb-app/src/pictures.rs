@@ -1011,6 +1011,24 @@ fn scenes() -> Vec<Scene> {
         st.focus_tab = Some(Tab::StitchList);
         st.stitch_count.open = true;
     }));
+    v.push(Scene::new("branching", View::Screen, |st, _| {
+        let id = st.doc.design().objects()[0].id;
+        st.doc.edit("Column", |d| {
+            let t = d.object(id).unwrap().thread;
+            let line = emb_geom::Path::new()
+                .move_to(emb_geom::Point::new(29.0, 0.0))
+                .line_to(emb_geom::Point::new(80.0, 20.0));
+            d.add_object(
+                t,
+                emb_model::ObjectKind::Satin {
+                    geometry: emb_model::SatinGeometry::from_centerline(&line, 5.0),
+                    params: Default::default(),
+                },
+            );
+        });
+        st.select_all();
+        st.start_branching();
+    }));
     v.push(Scene::new("stitch functions", View::Screen, |st, _| {
         let id = st.doc.design().objects()[0].id;
         st.selection.set(id);

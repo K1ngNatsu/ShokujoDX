@@ -2,7 +2,7 @@
 id: artwork
 title: Gráficos vectoriales y formas
 group: design
-keywords: posición del borde, dentro, fuera, centrado, vector, arte, gráfico, svg, pdf, ai, emf, wmf, importar, dibujar arte, convertir, a relleno, a satén, a contorno, a vector, reconocer contornos, formas, soldar, intersecar, excluir, combinar, frente menos fondo, fondo menos frente, aplanar, dividir, quitar superposiciones, desvincular, vinculado, conservar originales, superposición, trazado de borde, desplazamientos, contornos, añadir borde, exportar contornos, plóter
+keywords: posición del borde, dentro, fuera, centrado, vector, arte, gráfico, svg, pdf, ai, emf, wmf, importar, dibujar arte, convertir, a relleno, a satén, a contorno, a vector, reconocer contornos, formas, soldar, intersecar, excluir, combinar, frente menos fondo, fondo menos frente, aplanar, dividir, quitar superposiciones, desvincular, vinculado, conservar originales, superposición, trazado de borde, desplazamientos, contornos, añadir borde, exportar contornos, plóter, línea central
 ---
 # Gráficos vectoriales y formas
 
@@ -86,6 +86,8 @@ Otros comandos del panel:
 
 - **A vector**: los objetos de bordado seleccionados pasan a ser gráficos
   vectoriales (sus contornos, sin puntadas).
+- **A línea central**: cada columna de satén, y cada línea que se borda como
+  columna, pasa a ser una línea recta a lo largo de su centro.
 - **Reconocer objetos**: los objetos de puntadas de un archivo de máquina
   pasan a ser objetos de puntada recta, columnas de satén y rellenos, con
   los ajustes que muestran sus puntadas (espaciado, ángulo, largo de

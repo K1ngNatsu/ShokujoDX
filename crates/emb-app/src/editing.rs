@@ -99,6 +99,8 @@ pub struct EditSettings {
     pub all_handles: bool,
     /// Closest Join for each new object of the draw tools.
     pub join_drawn: bool,
+    /// The overlap of Branching, mm.
+    pub branch_overlap_mm: f64,
 }
 
 impl Default for EditSettings {
@@ -108,6 +110,7 @@ impl Default for EditSettings {
             duplicate_offset_mm: 5.0,
             all_handles: false,
             join_drawn: false,
+            branch_overlap_mm: 1.0,
         }
     }
 }

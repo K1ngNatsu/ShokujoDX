@@ -6,6 +6,8 @@ This file has the notes of one area of the project. The commands that change obj
 
 - The editing helpers are in `emb_model::editing` and `emb-app/src/editing.rs`.
 
+- Select by stitch type (ADR 0286, P26): `emb_model::stitch_type::StitchType`; a new `FillPattern` or `ColumnPattern` is in the list by itself, and a new line type or object kind needs its name there. `vector::center_line` makes the line along the middle of a column (To Center Line).
+
 ## Satin from shapes and Convert
 
 - Satin from shapes (ADR 0041): fills with a column stitch type sew in sections (`emb_stitch::textures::column_sections`, spacing across the stitches); spines and lines across a guide are in `emb_geom::spine`; Convert to satin uses a column only if `sews_well` passes, else a satin fill; Convert also makes fills, satin columns and lines again as another kind from their shapes (`emb_model::vector::rebuild`, ADR 0184: a ring fill becomes a ring column; a hole that crosses its outer ring gives the even-odd areas, `region::even_odd_crossings`); direction lines are `FillParams::direction` and `SatinGeometry::with_direction`; Shortest order (Arrange > Sew order) is `emb_stitch::order`.

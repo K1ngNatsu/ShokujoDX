@@ -2,7 +2,7 @@
 id: editing
 title: Changing objects
 group: design
-keywords: edit, copy, cut, paste, paste special, paste after, duplicate, delete, clipart, select, by color, by type, split, join, break apart, knife, split at needle, hole, remove holes, fill holes, corner radius, hole from outline, frame, simplify, nodes, smart fill, trim segment, envelope, slant, skew, copy properties, repeat, break at node, smart drawing, close gaps, gaps, overshoot, clean up, zig-zag, loops, spikes, svg, continue line, redwork, branching, close shape, reverse, swap sides, machine functions, stop, trim, tie-in, tie-off, lock stitch, stop at a stitch, stop in the middle, color change inside an object, note for the operator, object inside an object, insert an object, sew here
+keywords: edit, copy, cut, paste, paste special, paste after, duplicate, delete, clipart, select, by color, by type, split, join, break apart, knife, split at needle, hole, remove holes, fill holes, corner radius, hole from outline, frame, simplify, nodes, smart fill, trim segment, envelope, slant, skew, copy properties, repeat, break at node, smart drawing, close gaps, gaps, overshoot, clean up, zig-zag, loops, spikes, svg, continue line, redwork, branching, close shape, reverse, swap sides, machine functions, stop, trim, tie-in, tie-off, lock stitch, stop at a stitch, stop in the middle, color change inside an object, note for the operator, object inside an object, insert an object, sew here, overlap, no trims, stitch type
 ---
 # Changing objects
 
@@ -39,7 +39,9 @@ See [The design library and clipart](library).
 - **Select All** (Ctrl+A), **Next** (Tab) and **Previous** (Shift+Tab).
 - **At Stitch Cursor** selects the object that the stitch cursor is in.
 - **By Color** selects all objects of one thread. **By Type** selects all
-  running lines, all satin columns or all fills.
+  running lines, all satin columns or all fills, or the objects of one
+  stitch type: each type of line, column and fill has its entry, with the
+  number of objects in the design.
 
 ## Split and join
 
@@ -111,7 +113,12 @@ See [The design library and clipart](library).
 - **Redwork**: join the lines into one object. Each line sews two times,
   and the object ends where it starts. Good for outlines with no trims.
 - **Branching**: join the lines into one object, sewn with the fewest
-  lines sewn two times.
+  lines sewn two times. With satin columns or fills in the selection, a
+  window asks for the **Overlap**, and all of them sew as one with no trims:
+  each one starts and ends where it joins another one. They become a group,
+  and you can still change each one. A column that joins with its middle
+  becomes two columns that meet there. Objects more than 8 mm apart keep
+  their trim. After a change of the shapes, use Branching again.
 - **Close Shape** closes open lines, vectors and stone runs with a
   straight line. **Close with Curve** closes them with a curve that
   continues the ends.

@@ -440,6 +440,10 @@ pub fn object_menu(ui: &mut egui::Ui, st: &mut AppState) {
             if item(ui, s.n > s.vectors, tr("Embroidery to Vector"), "") {
                 st.convert_to_vectors();
             }
+            let cmd = crate::ribbon::Cmd::ToCenterLine;
+            if item(ui, st.can(cmd, &s), cmd.meta().1, "") {
+                st.convert_to_center_lines();
+            }
             if item(ui, s.vectors > 0, tr("Vector to Sketch"), "") {
                 st.vectors_to_sketch();
             }

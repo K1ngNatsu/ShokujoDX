@@ -18,7 +18,7 @@ that are drawn already.
    after its host.
 2. **An object sews one time.** `Design::inserted` gives the objects that sew
    inside another one: the first function that names an object counts. An
-   object in itself, a circle and more than eight objects in each other do not
+   object in itself, a circle and more than 64 objects in each other do not
    count: such an object sews at its place in the sew order. So a damaged file
    leaves no object out.
 3. **The plan** sews the runs of the host up to the needle point, then the

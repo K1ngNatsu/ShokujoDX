@@ -229,6 +229,8 @@ pub struct AppState {
     pub stitch_edit: crate::stitch_edit::StitchEdit,
     /// The Stitch Count window.
     pub stitch_count: crate::stitch_edit::StitchCountWindow,
+    /// The Branching window is open.
+    pub branching: bool,
     /// Design information for a document state and hoop margin.
     pub info_cache: Option<(
         u64,
@@ -1083,6 +1085,7 @@ impl AppState {
             seq_inside: Default::default(),
             stitch_edit: Default::default(),
             stitch_count: Default::default(),
+            branching: false,
             info_cache: None,
             focus_info: false,
             scroll_to_warnings: false,
@@ -2452,6 +2455,7 @@ impl EmbApp {
         crate::column_bands::window(&ctx, st);
         crate::fix_stitches::window(&ctx, st);
         crate::stitch_edit::window(&ctx, st);
+        crate::branching::window(&ctx, st);
         crate::quilting::window(&ctx, st);
         crate::cutwork::window(&ctx, st);
         crate::artwork::windows(&ctx, st);

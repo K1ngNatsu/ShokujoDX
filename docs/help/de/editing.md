@@ -2,7 +2,7 @@
 id: editing
 title: Objekte ändern
 group: design
-keywords: bearbeiten, kopieren, ausschneiden, einfügen, inhalte einfügen, nach auswahl einfügen, duplizieren, löschen, clipart, auswählen, nach farbe, nach art, teilen, verbinden, aufteilen, messer, an nadel teilen, loch, löcher entfernen, löcher füllen, eckenradius, loch aus umriss, rahmen, vereinfachen, knoten, linie fortsetzen, redwork, verzweigung, form schließen, umkehren, seiten tauschen, maschinenfunktionen, stopp, fadenschnitt, anfangsvernähen, endvernähen, vernähstich, stopp an einem stich, farbwechsel im objekt, hinweis, Objekt in einem Objekt, Objekt einfügen, hier sticken
+keywords: bearbeiten, kopieren, ausschneiden, einfügen, inhalte einfügen, nach auswahl einfügen, duplizieren, löschen, clipart, auswählen, nach farbe, nach art, teilen, verbinden, aufteilen, messer, an nadel teilen, loch, löcher entfernen, löcher füllen, eckenradius, loch aus umriss, rahmen, vereinfachen, knoten, linie fortsetzen, redwork, verzweigung, form schließen, umkehren, seiten tauschen, maschinenfunktionen, stopp, fadenschnitt, anfangsvernähen, endvernähen, vernähstich, stopp an einem stich, farbwechsel im objekt, hinweis, Objekt in einem Objekt, Objekt einfügen, hier sticken, Überlappung, ohne Fadenschnitt, Stichart
 ---
 # Objekte ändern
 
@@ -42,7 +42,9 @@ Siehe [Die Designbibliothek und Clipart](library).
   (Umschalt+Tab).
 - **Am Stichcursor** wählt das Objekt aus, in dem der Stichcursor ist.
 - **Nach Farbe** wählt alle Objekte eines Garns aus. **Nach Art** wählt
-  alle Steppstichlinien, alle Satinsäulen oder alle Füllungen aus.
+  alle Steppstichlinien, alle Satinsäulen oder alle Füllungen aus oder die
+  Objekte einer Stichart: Jede Linien-, Säulen- und Füllart hat ihren Eintrag
+  mit der Anzahl der Objekte im Design.
 
 ## Teilen und verbinden
 
@@ -127,7 +129,14 @@ Siehe [Die Designbibliothek und Clipart](library).
   zweimal gestickt, und das Objekt endet, wo es beginnt. Gut für Umrisse
   ohne Fadenschnitte.
 - **Verzweigung**: Verbinden Sie die Linien zu einem Objekt, das mit den
-  wenigsten zweimal gestickten Linien gestickt wird.
+  wenigsten zweimal gestickten Linien gestickt wird. Sind Satinsäulen oder
+  Füllungen in der Auswahl, fragt ein Fenster nach der **Überlappung**, und
+  alle sticken als Einheit ohne Fadenschnitte: Jedes Objekt beginnt und endet
+  dort, wo es an ein anderes anschließt. Sie werden zu einer Gruppe, und Sie
+  können jedes weiterhin ändern. Eine Säule, die mit ihrer Mitte anschließt,
+  wird zu zwei Säulen, die sich dort treffen. Objekte mit mehr als 8 mm
+  Abstand behalten ihren Fadenschnitt. Verwenden Sie Verzweigung erneut, wenn
+  Sie die Formen geändert haben.
 - **Form schließen** schließt offene Linien, Vektoren und Steinreihen mit
   einer geraden Linie. **Mit Kurve schließen** schließt sie mit einer
   Kurve, die die Enden fortsetzt.

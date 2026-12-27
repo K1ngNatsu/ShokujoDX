@@ -10,6 +10,7 @@ use std::collections::{HashMap, HashSet};
 use emb_geom::region::{self, Region};
 use emb_geom::{BBox, Path, Point, Polyline, Transform, math};
 use emb_model::edit::scale_about;
+use emb_model::stitch_type::StitchType;
 use emb_model::{Design, DesignObject, ObjectId, ObjectKind, RunPass, SatinGeometry, ThreadId};
 use emb_stitch::travel::Shape;
 
@@ -806,7 +807,7 @@ impl AppState {
         self.selection.set_all(ids);
     }
 
-    /// Selects all objects of a stitch type ("Running", "Satin", "Fill").
+    /// Selects all objects of a kind ("Running", "Satin", "Fill").
     pub fn select_by_type(&mut self, type_name: &str) {
         let ids: Vec<ObjectId> = self
             .doc
@@ -817,6 +818,29 @@ impl AppState {
             .map(|o| o.id)
             .collect();
         self.selection.set_all(ids);
+    }
+
+    /// Selects all objects of one stitch type (P26 Milestone 6).
+    pub fn select_stitch_type(&mut self, t: StitchType) {
+        let objects = self.doc.design().objects();
+        let ids: Vec<ObjectId> = (objects.iter())
+            .filter(|o| StitchType::of(&o.kind) == t && !o.locked && self.view_filter.shows(o))
+            .map(|o| o.id)
+            .collect();
+        self.message = crate::i18n::fill("{} selected", &[&(ids.len())]);
+        self.selection.set_all(ids);
+    }
+
+    /// How many objects of each stitch type the design has, without locked
+    /// and hidden ones.
+    pub fn stitch_type_counts(&self) -> HashMap<StitchType, usize> {
+        let mut n = HashMap::new();
+        for o in self.doc.design().objects() {
+            if !o.locked && self.view_filter.shows(o) {
+                *n.entry(StitchType::of(&o.kind)).or_default() += 1;
+            }
+        }
+        n
     }
 
     /// Selects the next (or the previous) object in sew order.
@@ -1480,6 +1504,80 @@ mod tests {
         h.st.selection.set(a);
         h.st.break_apart();
         assert_eq!(h.st.doc.design().objects().len(), 2);
+    }
+
+    #[test]
+    fn select_by_stitch_type_and_center_lines() {
+        use emb_model::stitch_type::TypeGroup;
+        use emb_model::{ColumnPattern, LineBorder, SatinGeometry, SatinParams};
+        let mut h = Harness::empty();
+        let curve = Path::new()
+            .move_to(p(0.0, 0.0))
+            .cubic_to(p(10.0, -10.0), p(20.0, 10.0), p(30.0, 0.0));
+        let column = |pattern| ObjectKind::Satin {
+            geometry: SatinGeometry::from_centerline(&curve, 4.0),
+            params: SatinParams {
+                pattern,
+                ..Default::default()
+            },
+        };
+        let satin = add(&mut h, column(ColumnPattern::Satin));
+        let zigzag = add(&mut h, column(ColumnPattern::Zigzag));
+        let locked = add(&mut h, column(ColumnPattern::Zigzag));
+        h.st.doc.edit("t", |d| d.object_mut(locked).unwrap().locked = true);
+        let border = add(
+            &mut h,
+            ObjectKind::Running {
+                path: curve.clone(),
+                params: RunningParams {
+                    border: Some(LineBorder::new(3.0, ColumnPattern::Satin)),
+                    ..Default::default()
+                },
+            },
+        );
+        let ring = Path::ellipse(p(50.0, 50.0), 10.0, 10.0);
+        let ring = add(
+            &mut h,
+            ObjectKind::Satin {
+                geometry: SatinGeometry::from_closed_centerline(&ring, 3.0, 1.5).unwrap(),
+                params: Default::default(),
+            },
+        );
+        let of = |group, name| StitchType { group, name };
+        h.st.select_stitch_type(of(TypeGroup::Column, "Zigzag"));
+        assert_eq!(h.st.selection.ids(), &[zigzag], "not the locked one");
+        assert_eq!(h.st.stitch_type_counts()[&of(TypeGroup::Column, "Zigzag")], 1);
+        h.st.select_stitch_type(of(TypeGroup::Border, "Satin"));
+        assert_eq!(h.st.selection.ids(), &[border]);
+        // Lines along the middle: one undo step.
+        h.st.selection.set_all([satin, border, ring]);
+        let steps = h.st.doc.undo_len();
+        h.st.convert_to_center_lines();
+        assert_eq!(h.st.doc.undo_len(), steps + 1);
+        let made = h.st.selected();
+        assert_eq!(made.len(), 3, "{}", h.st.message);
+        let true_line = curve.flatten(0.01);
+        let lines = |id: ObjectId| {
+            let o = h.st.doc.design().object(id).unwrap();
+            let ObjectKind::Running { path, params } = &o.kind else {
+                panic!("{:?}", o.kind)
+            };
+            assert!(params.border.is_none());
+            path.clone()
+        };
+        for q in lines(made[0]).flatten(0.1).iter().flat_map(|l| &l.points) {
+            let d = true_line[0].segments().map(|(a, b)| q.distance_to_segment(a, b));
+            assert!(d.fold(f64::INFINITY, f64::min) < 0.15);
+        }
+        assert_eq!(lines(made[1]), curve);
+        let round = lines(made[2]);
+        assert!(round.is_closed());
+        for q in &round.flatten(0.1)[0].points {
+            assert!((q.distance(p(50.0, 50.0)) - 10.0).abs() < 0.15, "{q:?}");
+        }
+        // Nothing to convert.
+        h.st.convert_to_center_lines();
+        assert!(h.st.message.contains("column"));
     }
 
     #[test]

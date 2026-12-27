@@ -1771,6 +1771,9 @@ pub type CachedStitches = Arc<Result<ObjectStitches, StitchError>>;
 #[derive(Debug, Default)]
 pub struct StitchCache {
     map: HashMap<CacheKey, (CachedStitches, u64)>,
+    /// The walks to the first stitch of objects in other ones
+    /// ([`StitchCache::walk`]).
+    walks: HashMap<WalkKey, Arc<Vec<Point>>>,
     tick: u64,
     hits: u64,
     misses: u64,
@@ -1778,6 +1781,78 @@ pub struct StitchCache {
 
 /// Object id, revision, and the entry point in µm (see [`entry_for`]).
 type CacheKey = (ObjectId, u64, Option<(i64, i64)>);
+
+/// Object id, revision, and the two ends and the stitch length in µm.
+type WalkKey = (ObjectId, u64, [i64; 5]);
+
+/// The most walks that the cache keeps.
+const MAX_WALKS: usize = 4000;
+
+/// The way under the stitches of `obj` from the point of it nearest to
+/// `from`, to `to`: along the middle of a column, or in the area of a fill.
+/// Empty for other objects, and when there is no way.
+fn walk_in(obj: &DesignObject, from: Point, to: Point, len_mm: f64) -> Vec<Point> {
+    // The part of the middle line of a column between the two ends.
+    let along = |middle: Vec<Point>| {
+        let nearest = |to: Point| {
+            let at = |i: &usize| middle[*i].distance(to);
+            (0..middle.len()).min_by(|a, b| at(a).total_cmp(&at(b)))
+        };
+        let (Some(a), Some(b)) = (nearest(from), nearest(to)) else {
+            return Vec::new();
+        };
+        let mut way = middle[a.min(b)..=a.max(b)].to_vec();
+        if a > b {
+            way.reverse();
+        }
+        way
+    };
+    let way = match &obj.kind {
+        ObjectKind::Satin { geometry, params } if !params.puff => {
+            let band = params.active_band().and_then(|b| geometry.band(&b));
+            along(band.as_ref().unwrap_or(geometry).middle())
+        }
+        // A line that sews as a column.
+        ObjectKind::Running { path, params } if params.border.as_ref().is_some_and(|b| !b.column.puff) => {
+            match &path.flatten(FLATTEN_TOL_MM)[..] {
+                [line] if !line.closed => along(running::running_points(line, 0.5)),
+                _ => return Vec::new(),
+            }
+        }
+        ObjectKind::Fill { outer, holes, params } if !params.trapunto => {
+            let outers = outer.flatten(FLATTEN_TOL_MM);
+            let holes: Vec<Polyline> = holes.iter().flat_map(|h| h.flatten(FLATTEN_TOL_MM)).collect();
+            let shape = Shape::new(&outers, &holes);
+            let edge = |p: Point| {
+                let on = |r: &Vec<Point>| {
+                    let segments = (0..r.len()).map(|i| p.nearest_on_segment(r[i], r[(i + 1) % r.len()]));
+                    segments.min_by(|a, b| a.distance(p).total_cmp(&b.distance(p)))
+                };
+                let all = shape.rings().filter_map(on);
+                all.min_by(|a, b| a.distance(p).total_cmp(&b.distance(p)))
+            };
+            let inside = |p: Point| emb_geom::region::rings_contain(&shape.rings().cloned().collect::<Vec<_>>(), p);
+            let a = if inside(from) { Some(from) } else { edge(from) };
+            let Some(a) = a else { return Vec::new() };
+            // (The way can have only its points between the two ends.)
+            let mut way = vec![a];
+            match Travel::new(&shape).path(a, to) {
+                Some(path) => way.extend(path),
+                None => return Vec::new(),
+            }
+            if way[way.len() - 1].distance(to) > 1e-6 {
+                way.push(to);
+            }
+            way
+        }
+        _ => return Vec::new(),
+    };
+    let line = Polyline {
+        points: way,
+        closed: false,
+    };
+    running::running_points(&line, len_mm)
+}
 
 /// Entries kept beyond the objects in the current design (for undo).
 const EXTRA_ENTRIES: usize = 512;
@@ -1798,6 +1873,21 @@ impl StitchCache {
         let v = Arc::new(stitch_object(obj, entry.unwrap_or(needle)));
         self.map.insert(key, (v.clone(), self.tick));
         v
+    }
+
+    /// As [`walk_in`], kept for the next plan.
+    pub(crate) fn walk(&mut self, obj: &DesignObject, from: Point, to: Point, len_mm: f64) -> Arc<Vec<Point>> {
+        let um = |v: f64| (v * 1000.0).round() as i64;
+        let key = (
+            obj.id,
+            obj.revision,
+            [um(from.x), um(from.y), um(to.x), um(to.y), um(len_mm)],
+        );
+        if self.walks.len() >= MAX_WALKS {
+            self.walks.clear();
+        }
+        let make = || Arc::new(walk_in(obj, from, to, len_mm));
+        self.walks.entry(key).or_insert_with(make).clone()
     }
 
     /// Removes the least recently used entries above `live + EXTRA_ENTRIES`.

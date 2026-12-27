@@ -16,6 +16,7 @@ mod assets;
 mod backdrop;
 mod backup;
 mod bling;
+mod branching;
 mod buttonholes;
 mod canvas;
 mod checks;

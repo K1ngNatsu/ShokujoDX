@@ -726,6 +726,18 @@ fn objects_inside() {
     golden("objects-inside");
 }
 
+/// P26: columns, fills and lines of one color sew as one, with no trim.
+#[test]
+fn branched_objects() {
+    let of = |d| stitches(&Input::Design(Box::new(d)), None).unwrap().0;
+    let before = of(corpus::flower_parts());
+    let after = of(corpus::build("branched-objects").unwrap());
+    assert!(before.trim_count() > 3);
+    assert_eq!(after.trim_count(), 1, "only the one at the end");
+    assert!((after.stitch_count() as f64) < 1.15 * before.stitch_count() as f64);
+    golden("branched-objects");
+}
+
 /// P26: functions at stitches of objects. (Not `golden`: a VP3 file has no
 /// empty jumps and no way with the needle out.)
 #[test]

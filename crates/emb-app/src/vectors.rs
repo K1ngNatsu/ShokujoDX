@@ -558,6 +558,48 @@ impl AppState {
         self.selection.set_all(new);
     }
 
+    /// Makes a running line along the middle of each selected satin column
+    /// (and of each line that sews as a column), with the current line
+    /// settings, in its thread and place. One undo step.
+    pub fn convert_to_center_lines(&mut self) {
+        let design = self.doc.design();
+        let line = design.current.running.clone();
+        let make = |k: &ObjectKind| emb_model::vector::center_line(k, &line);
+        let work: Vec<(ObjectId, ObjectKind, bool)> = (self.sel().into_iter())
+            .filter_map(|id| design.object(id))
+            .filter_map(|o| Some((o.id, make(&o.kind)?, design.is_linked(o.id))))
+            .collect();
+        if work.is_empty() {
+            self.message = tr("Select a satin column first.").into();
+            return;
+        }
+        let n = work.len();
+        let new = self.doc.try_edit(tr("To Center Line"), |d| {
+            let mut new = Vec::new();
+            for (id, k, linked) in work {
+                if linked {
+                    d.convert_linked(id, None, &make)?;
+                    new.push(id);
+                } else {
+                    new.extend(crate::actions::replace_with(d, id, vec![k]));
+                }
+            }
+            Ok::<_, emb_model::ShapeError>(new)
+        });
+        match new {
+            Ok(new) => {
+                self.selection.set_all(new);
+                self.message = crate::i18n::fill("Made {} lines along the middle of columns.", &[&n]);
+            }
+            Err(_) => {
+                self.message = tr(
+                    "The border of a border trace cannot change: unlink it first (Artwork > Combine Shapes > Unlink).",
+                )
+                .into();
+            }
+        }
+    }
+
     /// Runs a shaping command on the selection (one undo step) and selects
     /// the result. Nothing changes if the command cannot run.
     pub fn shape_selection(&mut self, op: emb_model::ShapeOp) {

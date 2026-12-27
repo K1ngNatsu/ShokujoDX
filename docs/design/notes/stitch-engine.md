@@ -37,6 +37,8 @@ This file has the notes of one area of the project. The stitch plan: stitches, t
 
 - Objects inside objects (ADR 0284, P26): `FunctionKind::Object` in the host, `Design::inserted` (guest to host; circles and damaged lists fall out), `Design::insert_into` and `free_inserted`. The router of the plan (`plan::Router::own_steps`) sews the host in parts, so an object can have more than one `ObjectSpan`: take all of them (`find` gives the first part only). `Design::sewn_color_blocks` leaves the inserted objects out.
 
+- Branched objects (ADR 0285, P26): `emb_model::branch` (`Design::branch_objects`) makes a tree of lines, columns and fills with `insert_into`; `plan::add_walk` puts the way to the first stitch of an object inside another one under its stitches (`StitchCache::walk`), and `SatinGeometry::split_at` and `seam_at` cut a column, or move the start of a ring, where it joins. `emb_app::branching` has the window.
+
 ## Runs
 
 - A center line with more than one middle line is a `RunPass::Branch` run whose middle lines meet at the joints (`click::joined_ends`); the network walk (`emb_stitch::network`) uses a stack, not recursion, sews a bean stitch on the first pass of each line, and Branching is an Euler path (the shortest ways between pairs of odd nodes sewn two times; ADR 0213).

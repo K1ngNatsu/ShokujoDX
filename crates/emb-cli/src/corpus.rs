@@ -13,7 +13,7 @@ use emb_model::{
     SatinGeometry, SatinParams, ThreadId, Underlay, UnderlayLayer,
 };
 
-pub const NAMES: [&str; 96] = [
+pub const NAMES: [&str; 97] = [
     "circle-fill",
     "satin-column",
     "s-curve",
@@ -90,6 +90,7 @@ pub const NAMES: [&str; 96] = [
     "stitch-control",
     "stitch-functions",
     "objects-inside",
+    "branched-objects",
     "view-satin-angles",
     "view-fill-border",
     "view-underlay",
@@ -166,6 +167,7 @@ pub fn build(name: &str) -> Option<Design> {
         "stitch-control" => stitch_control(),
         "stitch-functions" => stitch_functions(),
         "objects-inside" => objects_inside(),
+        "branched-objects" => branched_objects(),
         "patterns" => patterns(),
         "effects" => effects(),
         "blends" => blends(),
@@ -3770,6 +3772,61 @@ fn objects_inside() -> Design {
         line(&[p(0.0, 38.0), p(4.0, 38.0), p(4.0, 42.0), p(0.0, 42.0), p(0.0, 38.0)]),
     );
     d.insert_into(long, StitchPlace::at(p(0.0, 35.0)), &[small]);
+    d
+}
+
+/// P26 Milestone 5: a flower of one color with a stem and leaves as columns,
+/// a pot and a center as fills, and veins as lines. Before the branching.
+pub fn flower_parts() -> Design {
+    let mut d = Design::new("");
+    let green = d.add_thread("Green", Rgb(40, 130, 60));
+    let round = |c: Point, r: f64| ObjectKind::Fill {
+        outer: Path::ellipse(c, r, r),
+        holes: Vec::new(),
+        params: FillParams::default(),
+    };
+    let column = |pts: &[Point], w: f64| ObjectKind::Satin {
+        geometry: SatinGeometry::from_centerline(
+            &pts[1..]
+                .iter()
+                .fold(Path::new().move_to(pts[0]), |path, q| path.line_to(*q)),
+            w,
+        ),
+        params: SatinParams::default(),
+    };
+    let line = |a: Point, b: Point| ObjectKind::Running {
+        path: Path::new().move_to(a).line_to(b),
+        params: RunningParams::default(),
+    };
+    // The pot, the stem, two branches, the flower with five petals.
+    let pot = ObjectKind::Fill {
+        outer: Path::polygon(&[p(-14.0, 30.0), p(14.0, 30.0), p(10.0, 50.0), p(-10.0, 50.0)]),
+        holes: Vec::new(),
+        params: FillParams::default(),
+    };
+    d.add_object(green, column(&[p(0.0, 30.0), p(0.0, -11.0)], 3.0));
+    d.add_object(green, pot);
+    d.add_object(green, column(&[p(1.5, 15.0), p(18.0, 5.0)], 2.5));
+    d.add_object(green, column(&[p(-1.5, 8.0), p(-18.0, -2.0)], 2.5));
+    d.add_object(green, round(p(0.0, -20.0), 9.0));
+    for k in 0..5 {
+        let a = (k as f64 * 60.0 - 210.0).to_radians();
+        let (s, c) = (emb_geom::math::sin(a), emb_geom::math::cos(a));
+        let at = |r: f64| p(c * r, -20.0 + s * r);
+        d.add_object(green, column(&[at(9.5), at(22.0)], 5.0));
+    }
+    d.add_object(green, round(p(24.0, 2.0), 6.5));
+    // Three veins that touch, on the leaf.
+    d.add_object(green, line(p(19.0, 4.0), p(29.0, 0.0)));
+    d.add_object(green, line(p(23.0, 2.4), p(24.0, -2.0)));
+    d.add_object(green, line(p(25.0, 1.6), p(27.0, 5.0)));
+    d
+}
+
+fn branched_objects() -> Design {
+    let mut d = flower_parts();
+    let ids: Vec<_> = d.objects().iter().map(|o| o.id).collect();
+    d.branch_objects(&ids, 1.0);
     d
 }
 

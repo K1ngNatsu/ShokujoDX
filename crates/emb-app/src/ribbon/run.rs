@@ -113,6 +113,7 @@ impl AppState {
                 self.selection.ids().iter().any(|id| d.is_linked(*id) || made(id))
             }
             Cmd::ToVector => s.n > s.vectors,
+            Cmd::ToCenterLine => s.columns > 0,
             Cmd::VectorToSketch => s.vectors > 0,
             Cmd::RecognizeOutlines | Cmd::RecognizeObjects => s.stitches > 0,
             Cmd::ExportOutlines | Cmd::ExportInkstitch => !d.objects().is_empty(),
@@ -124,7 +125,8 @@ impl AppState {
             Cmd::FixStitches => d.objects().iter().any(|o| matches!(o.kind, ObjectKind::Stitches { .. })),
             Cmd::StitchCount => s.stitches > 0 || (s.n == 0 && !self.stitch_objects().is_empty()),
             Cmd::RippleGuide => s.n == 2 && s.lines == 2,
-            Cmd::Redwork | Cmd::Branching => s.lines > 0,
+            Cmd::Redwork => s.lines > 0,
+            Cmd::Branching => s.lines > 0 || self.branch_objects().len() > 1,
             Cmd::LetteringFromShapes => {
                 self.shapes_job.is_none()
                     && (s.fills + s.vectors > 0 || self.selected_count(|k| matches!(k, ObjectKind::Satin { .. })) > 0)
@@ -284,12 +286,14 @@ impl AppState {
             Cmd::NewView => tr("Close a view first: no more views can open."),
             Cmd::Unlink => tr("Select a linked object first."),
             Cmd::ToVector => tr("Select an object with stitches first."),
+            Cmd::ToCenterLine => tr("Select a satin column first."),
             Cmd::VectorToSketch => tr("Select vector artwork first."),
             Cmd::RecognizeOutlines | Cmd::RecognizeObjects => tr("Select the stitches of a machine file first."),
             Cmd::FlorentineGuide => tr("Select one fill and one line first."),
             Cmd::SplitLines | Cmd::GuideLines => tr("Select one fill and one or more lines first."),
             Cmd::RippleGuide => tr("Select two lines first."),
-            Cmd::Redwork | Cmd::Branching => tr("Select lines first."),
+            Cmd::Redwork => tr("Select lines first."),
+            Cmd::Branching => tr("Select two or more lines, satin columns or fills of the same thread."),
             Cmd::StitchCount if !self.selection.is_empty() => tr("Select the stitches of a machine file first."),
             Cmd::StitchCount | Cmd::FixStitches => tr("Open or import a machine file first."),
             Cmd::LetteringFromShapes | Cmd::MakeLettersAgain if self.shapes_job.is_some() => {
@@ -546,6 +550,7 @@ impl AppState {
             }
             Cmd::Unlink => self.unlink_selection(),
             Cmd::ToVector => self.convert_to_vectors(),
+            Cmd::ToCenterLine => self.convert_to_center_lines(),
             Cmd::VectorToSketch => self.vectors_to_sketch(),
             Cmd::RecognizeOutlines => self.recognize_outlines(),
             Cmd::RecognizeObjects => self.open_recognize_objects(),
@@ -601,7 +606,7 @@ impl AppState {
             Cmd::FillHoles => self.fill_holes(),
             Cmd::ContinueLine => self.continue_line(),
             Cmd::Redwork => self.make_network(RunPass::Redwork),
-            Cmd::Branching => self.make_network(RunPass::Branch),
+            Cmd::Branching => self.start_branching(),
             Cmd::RotateCw => self.rotate_selection(90.0),
             Cmd::RotateCcw => self.rotate_selection(-90.0),
             Cmd::Rotate180 => self.rotate_selection(180.0),

@@ -4,6 +4,8 @@
 # language. Use lower case.
 
 [en]
+"ToCenterLine" = "middle spine satin to run single line"
+"Branching" = "branch join no trims columns fills"
 "AtStitch(Object)" = "insert object inside middle nest"
 "Toggle(JoinDrawn)" = "closest join automatic draw"
 "ThreadCharts" = "own palette colors custom brand edit export csv gpl"
@@ -146,6 +148,8 @@
 "HelpContents" = "manual guide how to"
 
 [de]
+"ToCenterLine" = "mitte satin zu steppstich"
+"Branching" = "verzweigen ohne schnitt säulen füllungen"
 "AtStitch(Object)" = "einfügen objekt mitte darin"
 "Toggle(JoinDrawn)" = "nächste verbindung automatisch"
 "StitchCount" = "dichte anzahl weniger mehr stiche größe dst"
@@ -193,6 +197,8 @@
 "MyMachines" = "stickmaschine hinzufügen"
 
 [es]
+"ToCenterLine" = "centro satén a línea"
+"Branching" = "ramificar sin cortes columnas rellenos"
 "AtStitch(Object)" = "insertar objeto dentro medio"
 "Toggle(JoinDrawn)" = "unión automática dibujar"
 "StitchCount" = "densidad cantidad menos más puntadas tamaño dst"
@@ -240,6 +246,8 @@
 "MyMachines" = "bordadora añadir"
 
 [ja]
+"ToCenterLine" = "中央 サテン ランニング"
+"Branching" = "枝分かれ 糸切りなし"
 "AtStitch(Object)" = "挿入 オブジェクト 途中 中"
 "Toggle(JoinDrawn)" = "最短接続 自動 描画"
 "StitchCount" = "密度 針数 減らす 増やす サイズ dst"

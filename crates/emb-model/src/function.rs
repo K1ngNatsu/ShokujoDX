@@ -157,7 +157,8 @@ pub struct Inserted {
 }
 
 /// An object in an object in an object: not deeper than this.
-const MAX_INSERTED_DEPTH: usize = 8;
+/// (A branched object is a tree of them.)
+const MAX_INSERTED_DEPTH: usize = 64;
 
 impl Design {
     /// The objects that sew inside another object (ADR 0284), each with its

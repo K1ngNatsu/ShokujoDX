@@ -322,7 +322,7 @@ pub fn build_plan_until(
                 return None;
             }
             if let Some(obj) = design.object(id) {
-                router.object(obj, &mut needle, &mut block);
+                router.object(obj, None, &mut needle, &mut block);
             }
         }
         if block.is_empty() {
@@ -496,12 +496,11 @@ pub fn function_place(
             Some(to_out.apply(start))
         });
     let stitches = cache.get(obj, to_design.apply(before.unwrap_or(Point::ZERO)));
-    let runs = route_object(
-        obj,
-        &stitches.as_ref().as_ref().ok()?.runs,
-        &to_out,
-        before.unwrap_or(Point::ZERO),
-    );
+    let needle = before.unwrap_or(Point::ZERO);
+    let mut runs = route_object(obj, &stitches.as_ref().as_ref().ok()?.runs, &to_out, needle);
+    if let Some(host) = design.inserted().get(&obj.id).and_then(|i| design.object(i.host)) {
+        add_walk(cache, (host, obj), &mut runs, &to_out, needle, design.travel_stitch_mm);
+    }
     let near = NeedlePoints::new(&runs);
     let total: usize = own().map(|s| s.records.len()).sum();
     let done: usize = own()
@@ -525,6 +524,48 @@ struct RoutedRun<'a> {
     run: &'a Run,
     points: Vec<Point>,
     travel: Vec<bool>,
+    /// The first points that are the walk of [`add_walk`].
+    walk: usize,
+}
+
+/// A column or fill that sews inside another object and starts far from the
+/// needle gets a walk to its first stitch, under its stitches, in place of a
+/// trim (P26 Milestone 5, ADR 0285): a column that ends near the needle, for
+/// the way back, starts at its far end. `needle` is where the host stops
+/// (output coordinates).
+fn add_walk(
+    cache: &mut StitchCache,
+    (host, obj): (&DesignObject, &DesignObject),
+    runs: &mut [RoutedRun],
+    to_out: &Transform,
+    needle: Point,
+    travel_mm: Option<f64>,
+) {
+    let same = obj.thread == host.thread && host.functions.trim == TrimMode::Auto;
+    let Some(run) = runs.first_mut().filter(|_| same) else {
+        return;
+    };
+    let (Some(&first), Some(back)) = (run.points.first(), to_out.inverse()) else {
+        return;
+    };
+    if first.distance(needle) <= INSIDE_TRAVEL_MM / 4.0 {
+        return;
+    }
+    let len = travel_mm.unwrap_or(TRAVEL_STITCH_MM).max(0.5);
+    let walk = cache.walk(obj, back.apply(needle), back.apply(first), len);
+    let mut walk: Vec<Point> = walk.iter().map(|p| to_out.apply(*p)).collect();
+    // (A needle that is too far gets a trim, and needs no walk.)
+    if walk.first().is_none_or(|p| p.distance(needle) > INSIDE_TRAVEL_MM) {
+        return;
+    }
+    walk.pop_if(|p| p.distance(first) < SAME_PLACE_MM);
+    run.walk = walk.len();
+    run.points.splice(0..0, walk);
+    if run.travel.is_empty() {
+        run.travel = (0..run.points.len() - 1).map(|k| k < run.walk).collect();
+    } else {
+        run.travel.splice(0..0, std::iter::repeat_n(true, run.walk));
+    }
 }
 
 /// Routes the runs of `obj` in order, from the needle position `needle`
@@ -545,7 +586,12 @@ fn route_object<'a>(obj: &DesignObject, runs: &'a [Run], to_out: &Transform, mut
         let (points, travel) = route(run, to_out, reference, end);
         if let Some(&last) = points.last() {
             needle = last;
-            out.push(RoutedRun { run, points, travel });
+            out.push(RoutedRun {
+                run,
+                points,
+                travel,
+                walk: 0,
+            });
         }
     }
     out
@@ -584,7 +630,8 @@ impl<'a> NeedlePoints<'a> {
     fn is_under(&self, run: usize, k: usize) -> bool {
         let r = &self.runs[run];
         // The points of the engine are those of the plan only for these.
-        r.points.len() == r.run.points.len() && r.run.under.iter().any(|u| u.contains(&k))
+        k < r.walk
+            || (r.points.len() == r.run.points.len() + r.walk && r.run.under.iter().any(|u| u.contains(&(k - r.walk))))
     }
 
     /// The run and the point nearest to `at` (output coordinates), in the
@@ -626,9 +673,9 @@ struct Router<'a> {
 
 impl Router<'_> {
     /// Adds the steps of `obj` to `out`. `needle` is where the needle is
-    /// before it, and then after it.
-    fn object(&mut self, obj: &DesignObject, needle: &mut Point, out: &mut Vec<Step>) {
-        self.own_steps(obj, needle, out);
+    /// before it, and then after it. `host` is the object that it sews in.
+    fn object(&mut self, obj: &DesignObject, host: Option<&DesignObject>, needle: &mut Point, out: &mut Vec<Step>) {
+        self.own_steps(obj, host, needle, out);
         // The objects in it that did not find a place (the object has no
         // stitches, or a damaged place): they sew after it.
         while let Some(index) = (self.inside.values())
@@ -662,7 +709,7 @@ impl Router<'_> {
         let design = self.design;
         let from = out.len();
         if let Some(o) = design.object(id) {
-            self.object(o, needle, out);
+            self.object(o, Some(host), needle, out);
         }
         let first = out[from..].iter_mut().find_map(|s| match s {
             Step::Run(r) => Some(r),
@@ -678,7 +725,7 @@ impl Router<'_> {
         }
     }
 
-    fn own_steps(&mut self, obj: &DesignObject, needle: &mut Point, out: &mut Vec<Step>) {
+    fn own_steps(&mut self, obj: &DesignObject, host: Option<&DesignObject>, needle: &mut Point, out: &mut Vec<Step>) {
         let stitches = self.cache.get(obj, self.to_design.apply(*needle));
         let runs = match stitches.as_ref() {
             Ok(s) => &s.runs,
@@ -692,7 +739,11 @@ impl Router<'_> {
                 return;
             }
         };
-        let runs = route_object(obj, runs, &self.to_out, *needle);
+        let mut runs = route_object(obj, runs, &self.to_out, *needle);
+        if let Some(host) = host {
+            let travel = self.design.travel_stitch_mm;
+            add_walk(self.cache, (host, obj), &mut runs, &self.to_out, *needle, travel);
+        }
         let n = runs.len();
         let end = runs.last().and_then(|r| r.points.last()).copied();
         // Where the needle is while the object sews, for the objects in it.
@@ -824,6 +875,14 @@ fn place_functions(
         let at = to_out.apply(f.place.at);
         let Some((i, k)) = points.nearest(at, f.place.along, Some(f.place.under)) else {
             continue;
+        };
+        // An object that sews where the underlay does not go (a thin part of
+        // a fill): the needle point nearest to it.
+        let (i, k) = match f.inserted() {
+            Some(_) if runs[i].points[k].distance(at) > INSIDE_TRAVEL_MM / 4.0 => {
+                points.nearest(at, f.place.along, None).unwrap_or((i, k))
+            }
+            _ => (i, k),
         };
         // Empty stitches and jumps are at the needle point itself.
         if f.kind.count().is_some() {

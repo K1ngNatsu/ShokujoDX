@@ -2,7 +2,7 @@
 id: editing
 title: Cambiar objetos
 group: design
-keywords: editar, copiar, cortar, pegar, pegado especial, pegar después, duplicar, eliminar, clipart, seleccionar, por color, por tipo, dividir, unir, separar, cuchilla, dividir en la aguja, agujero, quitar agujeros, rellenar agujeros, radio de esquina, agujero desde el contorno, marco, simplificar, nodos, continuar línea, redwork, ramificación, cerrar forma, invertir, intercambiar lados, funciones de máquina, parada, corte, remate inicial, remate final, puntada de remate, parar en una puntada, cambio de color dentro, nota, objeto dentro de otro, insertar un objeto, bordar aquí
+keywords: editar, copiar, cortar, pegar, pegado especial, pegar después, duplicar, eliminar, clipart, seleccionar, por color, por tipo, dividir, unir, separar, cuchilla, dividir en la aguja, agujero, quitar agujeros, rellenar agujeros, radio de esquina, agujero desde el contorno, marco, simplificar, nodos, continuar línea, redwork, ramificación, cerrar forma, invertir, intercambiar lados, funciones de máquina, parada, corte, remate inicial, remate final, puntada de remate, parar en una puntada, cambio de color dentro, nota, objeto dentro de otro, insertar un objeto, bordar aquí, superposición, sin cortes, tipo de puntada
 ---
 # Cambiar objetos
 
@@ -44,7 +44,8 @@ Vea [La biblioteca de diseños y los cliparts](library).
   cursor de puntada.
 - **Por color** selecciona todos los objetos de un hilo. **Por tipo**
   selecciona todas las líneas rectas, todas las columnas de satén o todos
-  los rellenos.
+  los rellenos, o los objetos de un tipo de puntada: cada tipo de línea,
+  columna y relleno tiene su entrada, con el número de objetos del diseño.
 
 ## Dividir y unir
 
@@ -122,7 +123,12 @@ Vea [La biblioteca de diseños y los cliparts](library).
 - **Redwork**: una las líneas en un objeto. Cada línea se borda dos veces,
   y el objeto termina donde empieza. Bueno para contornos sin cortes.
 - **Ramificación**: una las líneas en un objeto, que se borda con el
-  mínimo de líneas bordadas dos veces.
+  mínimo de líneas bordadas dos veces. Si hay columnas de satén o rellenos en
+  la selección, una ventana pide la **Superposición**, y todos se bordan como
+  uno solo sin cortes: cada uno empieza y termina donde se une a otro. Pasan
+  a ser un grupo, y todavía puede cambiar cada uno. Una columna que se une por
+  su centro pasa a ser dos columnas que se encuentran allí. Los objetos a más
+  de 8 mm conservan su corte. Si cambia las formas, use Ramificación otra vez.
 - **Cerrar forma** cierra líneas abiertas, vectores y filas de piedras con
   una línea recta. **Cerrar con curva** los cierra con una curva que
   continúa los extremos.

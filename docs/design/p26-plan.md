@@ -70,3 +70,10 @@ points selected (the table in ADR 0283).
 Milestone 4 is done (2026-12-27): objects sew inside another object at the
 stitch cursor, with travel stitches and no trim up to 12 mm for the same
 thread, and Join While Drawing is Closest Join as a switch.
+
+Milestone 5 is done (2026-12-27): Branching joins lines, columns and fills
+of one thread with an overlap; the corpus design `branched-objects` sews with
+no trim inside it.
+
+Milestone 6 is done (2026-12-27): By Type has each stitch type of the
+program, and To Center Line makes a line of a column.

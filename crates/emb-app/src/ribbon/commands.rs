@@ -380,6 +380,7 @@ pub enum Cmd {
     Convert(emb_model::ConvertTo),
     /// Make vectors from the selected embroidery objects.
     ToVector,
+    ToCenterLine,
     /// Vector to Sketch (P14 Milestone 6, ADR 0079).
     VectorToSketch,
     /// Stitch objects become fills of the area that their stitches cover.
@@ -1184,6 +1185,13 @@ impl Cmd {
                     "Change the selected vector objects into a sketch: lines, arcs, circles and splines, with the horizontal, vertical, tangent and equal constraints that the program finds.",
                 ),
             ),
+            Cmd::ToCenterLine => (
+                g(ph::FLOW_ARROW),
+                tr("To Center Line"),
+                tr(
+                    "Change the selected satin columns, and lines that sew as columns, into running lines along their middle.",
+                ),
+            ),
             Cmd::ToVector => (
                 g(ph::VECTOR_THREE),
                 tr("To Vector"),
@@ -1466,7 +1474,9 @@ impl Cmd {
             Cmd::Branching => (
                 g(ph::TREE_STRUCTURE),
                 tr("Branching"),
-                tr("Join the lines into one object, sewn with the fewest lines sewn two times."),
+                tr(
+                    "Lines, satin columns and fills of one thread sew as one, with no trims. Lines alone become one object, with the fewest lines sewn two times.",
+                ),
             ),
             Cmd::RotateCw => (
                 g(ph::ARROW_CLOCKWISE),
