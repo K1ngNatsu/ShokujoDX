@@ -219,8 +219,12 @@ impl AppState {
                     .into();
             return;
         }
-        let n = self.doc.edit(tr("Sew Objects Here"), |d| {
+        // (With an error the design and its history stay as they are.)
+        let n = self.doc.try_edit(tr("Sew Objects Here"), |d| {
             let n = d.insert_into(host, place, &guests);
+            if n == 0 {
+                return Err(());
+            }
             let inside = d.inserted();
             for id in &guests {
                 if inside.get(id).is_some_and(|i| i.host == host)
@@ -231,14 +235,14 @@ impl AppState {
                     o.end = o.end.or(Some(place.at));
                 }
             }
-            n
+            Ok(n)
         });
-        if n == 0 {
+        let Ok(n) = n else {
             self.message =
                 tr("These objects cannot sew here: they do not sew, or the object at the cursor sews inside them.")
                     .into();
             return;
-        }
+        };
         let plan = self.plan_view().plan.clone();
         let spans: Vec<_> = plan.spans.iter().filter(|s| guests.contains(&s.object)).collect();
         // A trim on the way there or back, with no change of the thread.
@@ -700,8 +704,10 @@ mod tests {
         // The host cannot sew in it.
         h.st.cursor = Some(plan.spans.iter().find(|s| s.object == guest).unwrap().records.start + 5);
         h.st.selection.set(host);
+        let steps = h.st.doc.undo_len();
         h.st.at_stitch(AtStitch::Object);
         assert!(h.st.message.contains("cannot"), "{}", h.st.message);
+        assert_eq!(h.st.doc.undo_len(), steps, "no empty undo step");
         // Delete it: the function goes; undo brings both back.
         h.st.selection.set(guest);
         h.st.delete_selected();

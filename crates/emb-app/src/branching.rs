@@ -40,8 +40,9 @@ impl AppState {
     /// Makes the selected objects one branched object: one undo step.
     pub fn make_branched(&mut self, overlap_mm: f64) {
         let ids = self.selected();
-        let made = self.doc.edit(tr("Branching"), |d| d.branch_objects(&ids, overlap_mm));
-        let Some(made) = made else {
+        // (With an error the design and its history stay as they are.)
+        let made = (self.doc).try_edit(tr("Branching"), |d| d.branch_objects(&ids, overlap_mm).ok_or(()));
+        let Ok(made) = made else {
             self.message = tr("Select two or more lines, satin columns or fills of the same thread.").into();
             return;
         };
@@ -233,7 +234,9 @@ mod tests {
         h.st.undo();
         // One object alone.
         h.st.selection.set(ids[3]);
+        let steps = h.st.doc.undo_len();
         h.st.make_branched(1.0);
         assert!(h.st.message.contains("two or more"));
+        assert_eq!(h.st.doc.undo_len(), steps, "no empty undo step");
     }
 }

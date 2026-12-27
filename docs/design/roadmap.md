@@ -797,6 +797,8 @@ random designs of before the phase, and the pictures of the windows.
   objects, go by the list.
 - Closest Join moved the start and the end of an object that sews inside
   another one.
+- Branching and Sew Objects Here made an empty undo step when they could
+  not do their work.
 - Branching of large traced outlines was slow (150 fills with 1500 points
   each: 22 s, now 8 s; their stitches take 11 s).
 
