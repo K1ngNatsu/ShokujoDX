@@ -1,8 +1,9 @@
 # Plan: the documented features that are open (phases P25 to P36)
 
-Date: 2026-12-26 · Status: Proposed (the owner asked for a plan for all
-the open features that can be made; the owner decides on the order and
-on the start of each phase).
+Date: 2026-12-26 · Status: P25 to P33 are accepted (owner, 2026-12-26:
+"Work through P25-P33": the phase begins, its milestones one by one, the
+phase is complete, its audit, then the next phase; phases that do not
+build on each other can go side by side). P34 to P36 are proposed.
 
 ## Goal
 
@@ -24,8 +25,7 @@ but as one switch where a professional expects a set of values.
 ## Rules for all the phases
 
 - **One phase at a time** (rule 2). When a phase starts, it gets its own
-  plan file (`p25-plan.md` and so on) with the details, and the owner
-  agrees with it.
+  plan file (`p25-plan.md` and so on) with the details.
 - **A design of today sews the same.** Each new setting has a standard
   value that gives the stitches of today. The golden tests show it:
   their snapshots do not change, but for a fault that the commit message
