@@ -1260,6 +1260,7 @@ dependencies = [
  "emb-model",
  "emb-stitch",
  "image",
+ "serde",
 ]
 
 [[package]]

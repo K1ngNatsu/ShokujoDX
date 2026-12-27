@@ -356,7 +356,7 @@ impl AppState {
         let recognized = self
             .settings
             .recognize_on_open
-            .then(|| crate::recognize_objects::recognize_all(&mut d));
+            .then(|| crate::recognize_objects::recognize_all(&mut d, &self.settings.recognize_limits));
         self.start_design(d);
         self.add_recent(path);
         self.message = match recognized {

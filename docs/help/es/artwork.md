@@ -97,7 +97,13 @@ Otros comandos del panel:
   son diferentes. En la lista, desmarque la casilla de un objeto para
   mantener sus puntadas como están. **Crear objetos** hace el cambio; un
   deshacer lo quita. El menú contextual de un objeto de puntadas también
-  tiene este comando. Para hacerlo cada vez que abre un archivo de
+  tiene este comando. Abra **Límites** para definir dónde acaba un satén,
+  un relleno o una línea: el satén más ancho (uno más ancho se convierte
+  en relleno), la puntada más larga, la separación y el ángulo de las
+  filas de relleno, la línea más corta y el mínimo de puntadas de un
+  objeto. La imagen, la lista y los números siguen cada cambio. **Valores
+  estándar** los devuelve. El programa guarda sus límites. Para hacerlo
+  cada vez que abre un archivo de
   máquina, active **Reconocer objetos al abrir un archivo** en las
   opciones. Con **Contornos…**, abra los contornos del mismo diseño (un
   archivo vectorial que guardó el otro programa). Los contornos se colocan

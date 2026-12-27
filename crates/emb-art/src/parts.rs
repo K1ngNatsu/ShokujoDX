@@ -28,12 +28,16 @@
 //!
 //! A part that the program does not recognize stays a stitch part; no
 //! stitch is lost (the plan of the phase).
+//!
+//! The user can change the limits that matter in practice ([`Limits`],
+//! ADR 0330); the standard limits are the constants of these modules.
 
 use std::collections::HashMap;
 use std::ops::Range;
 
 use emb_geom::Point;
 use emb_model::{StitchDesign, StitchKind};
+use serde::{Deserialize, Serialize};
 
 /// A stitch longer than this is a jump (a file that has no jumps), mm.
 pub const MAX_STITCH_MM: f64 = 12.5;
@@ -99,6 +103,81 @@ const SAME_LINE_MM: f64 = 0.12;
 /// arms of letters at 10 mm were runs).
 const BEAN_HOLES: f64 = 0.3;
 const SAME_HOLE_MM: f64 = 0.06;
+
+/// The limits of Recognize Objects that the user can set (P33 Milestone 3,
+/// ADR 0330). The standard values ([`Limits::default`]) give the parts and
+/// the objects that the constants of these modules give.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Limits {
+    /// A column with a mean width of more than this is a fill where its
+    /// stitches are at one angle, else it stays stitches, mm. 0: no limit.
+    pub satin_max_mm: f64,
+    /// A stitch longer than this is a move (a file that has no jumps), mm.
+    pub stitch_max_mm: f64,
+    /// Rows nearer together than this stay stitches, mm. 0: no limit.
+    pub rows_min_mm: f64,
+    /// Rows farther apart than this are a line, not a fill, mm. 0: no limit.
+    pub rows_max_mm: f64,
+    /// The rows of a fill are at most at this angle to their mean, degrees.
+    pub row_angle_deg: f64,
+    /// A line shorter than this stays stitches, mm.
+    pub run_min_mm: f64,
+    /// An object of fewer stitches of the file than this stays stitches.
+    pub min_stitches: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Limits {
+            satin_max_mm: 0.0,
+            stitch_max_mm: MAX_STITCH_MM,
+            rows_min_mm: 0.0,
+            rows_max_mm: 0.0,
+            row_angle_deg: ROW_SPREAD_DEG,
+            run_min_mm: 0.0,
+            min_stitches: 0,
+        }
+    }
+}
+
+impl Limits {
+    /// The largest values of the fields: the widest satin and the longest
+    /// stitch, the row spacing, the row angle, the shortest line, the
+    /// stitches of an object.
+    pub const SATIN_TOP_MM: f64 = 50.0;
+    pub const STITCH_RANGE_MM: (f64, f64) = (3.0, 50.0);
+    pub const ROWS_TOP_MM: f64 = 20.0;
+    pub const ANGLE_RANGE_DEG: (f64, f64) = (2.0, 40.0);
+    pub const RUN_TOP_MM: f64 = 100.0;
+    pub const STITCHES_TOP: usize = 1000;
+
+    /// The limits with each value in its range; a value that is not a
+    /// number (a changed settings file) is the standard value.
+    pub fn in_range(self) -> Limits {
+        let d = Limits::default();
+        let or = |v: f64, standard: f64, lo: f64, hi: f64| if v.is_finite() { v.clamp(lo, hi) } else { standard };
+        Limits {
+            satin_max_mm: or(self.satin_max_mm, d.satin_max_mm, 0.0, Limits::SATIN_TOP_MM),
+            stitch_max_mm: or(
+                self.stitch_max_mm,
+                d.stitch_max_mm,
+                Limits::STITCH_RANGE_MM.0,
+                Limits::STITCH_RANGE_MM.1,
+            ),
+            rows_min_mm: or(self.rows_min_mm, d.rows_min_mm, 0.0, Limits::ROWS_TOP_MM),
+            rows_max_mm: or(self.rows_max_mm, d.rows_max_mm, 0.0, Limits::ROWS_TOP_MM),
+            row_angle_deg: or(
+                self.row_angle_deg,
+                d.row_angle_deg,
+                Limits::ANGLE_RANGE_DEG.0,
+                Limits::ANGLE_RANGE_DEG.1,
+            ),
+            run_min_mm: or(self.run_min_mm, d.run_min_mm, 0.0, Limits::RUN_TOP_MM),
+            min_stitches: self.min_stitches.min(Limits::STITCHES_TOP),
+        }
+    }
+}
 
 /// The kind of a part.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -203,8 +282,14 @@ pub(crate) fn dot(a: (f64, f64), b: (f64, f64)) -> f64 {
 
 /// The parts of the stitches of `s` (see the module text), in sew order.
 pub fn parts(s: &StitchDesign) -> Vec<Part> {
+    parts_with(s, &Limits::default())
+}
+
+/// As [`parts`], with the limits `lim` of the user.
+pub fn parts_with(s: &StitchDesign, lim: &Limits) -> Vec<Part> {
+    let lim = &lim.in_range();
     let mut out = Vec::new();
-    for (thread, records) in chains(s) {
+    for (thread, records) in chains(s, lim.stitch_max_mm) {
         // The points of the chain: where the needle is before its first
         // stitch, then the end of each stitch.
         let first = records.start;
@@ -215,7 +300,7 @@ pub fn parts(s: &StitchDesign) -> Vec<Part> {
         };
         let mut points = vec![before];
         points.extend(s.records[records.clone()].iter().map(|r| r.pos));
-        for (kind, stitches) in chain_parts(&points) {
+        for (kind, stitches) in chain_parts(&points, lim) {
             out.push(Part {
                 kind,
                 records: first + stitches.start..first + stitches.end,
@@ -224,18 +309,19 @@ pub fn parts(s: &StitchDesign) -> Vec<Part> {
             });
         }
     }
-    find_underlay(s, &mut out);
+    find_underlay(s, &mut out, lim);
     out
 }
 
-/// The chains of stitches of `s`: the thread and the stitch records.
-fn chains(s: &StitchDesign) -> Vec<(usize, Range<usize>)> {
+/// The chains of stitches of `s`: the thread and the stitch records (a
+/// stitch longer than `max_mm` is a move).
+fn chains(s: &StitchDesign, max_mm: f64) -> Vec<(usize, Range<usize>)> {
     let mut out = Vec::new();
     let mut thread = 0usize;
     let mut start: Option<usize> = None;
     let mut last: Option<Point> = None;
     for (i, r) in s.records.iter().enumerate() {
-        let long = r.kind == StitchKind::Stitch && last.is_some_and(|p| p.distance(r.pos) > MAX_STITCH_MM);
+        let long = r.kind == StitchKind::Stitch && last.is_some_and(|p| p.distance(r.pos) > max_mm);
         if r.kind != StitchKind::Stitch || long {
             if let Some(a) = start.take() {
                 out.push((thread, a..i));
@@ -294,7 +380,7 @@ pub(crate) fn legs(points: &[Point]) -> Vec<Leg> {
 
 /// The parts of one chain: the kind and the stitches of each (stitch `k`
 /// ends at point `k + 1`).
-fn chain_parts(points: &[Point]) -> Vec<(PartKind, Range<usize>)> {
+fn chain_parts(points: &[Point], lim: &Limits) -> Vec<(PartKind, Range<usize>)> {
     let legs = legs(points);
     let n = legs.len();
     // The kind of each leg; `None`: not decided yet.
@@ -339,7 +425,7 @@ fn chain_parts(points: &[Point]) -> Vec<(PartKind, Range<usize>)> {
             }
         }
         if seq.len() >= MIN_LEGS {
-            let k = back_and_forth(&legs, &seq, turned, points);
+            let k = back_and_forth(&legs, &seq, turned, points, lim);
             for leg in kind.iter_mut().take(j + 1).skip(i) {
                 *leg = Some(k);
             }
@@ -374,8 +460,8 @@ fn chain_parts(points: &[Point]) -> Vec<(PartKind, Range<usize>)> {
 /// the edge), a column goes back from the needle point where it came (a
 /// wide satin can cross in a few stitches); rows with no turns have three
 /// stitches or more each, or needle points on the grid of a fill
-/// ([`GRID_SPLIT`]).
-fn back_and_forth(legs: &[Leg], seq: &[usize], turned: usize, points: &[Point]) -> PartKind {
+/// ([`GRID_SPLIT`]). A column wider than the limit of `lim` is rows.
+fn back_and_forth(legs: &[Leg], seq: &[usize], turned: usize, points: &[Point], lim: &Limits) -> PartKind {
     // Back on the same line (a bean stitch): a leg ends where the leg
     // before it started, or the legs are not side by side.
     let mut across: Vec<f64> = seq
@@ -440,13 +526,19 @@ fn back_and_forth(legs: &[Leg], seq: &[usize], turned: usize, points: &[Point]) 
         let a = emb_geom::math::to_degrees(a).rem_euclid(180.0);
         let len = legs[k].len();
         all += len;
-        if a.min(180.0 - a) > ROW_SPREAD_DEG {
+        if a.min(180.0 - a) > lim.row_angle_deg {
             off += len;
         }
     }
     let turns = turned as f64 >= TURNED * (seq.len() - 1) as f64;
     let rows = (turns || per_leg >= ROW_STITCHES) && off <= ROW_OFF * all;
-    if rows || (off <= GRID_OFF * all && on_grid(legs, seq, points)) {
+    // A column wider than the limit of the user, with stitches at one angle.
+    let wide = lim.satin_max_mm > 0.0 && off <= ROW_OFF * all && {
+        let mut lens: Vec<f64> = seq.iter().map(|&k| legs[k].len()).collect();
+        lens.sort_by(f64::total_cmp);
+        lens[lens.len() / 2] > lim.satin_max_mm
+    };
+    if rows || wide || (off <= GRID_OFF * all && on_grid(legs, seq, points)) {
         PartKind::Rows
     } else {
         PartKind::Column
@@ -554,7 +646,7 @@ fn cells_of(s: &StitchDesign, records: &Range<usize>) -> (Vec<(i64, i64)>, f64) 
 /// run, or travel under them), or a column or rows that is lighter (less
 /// thread in a cell: a zigzag or a fill underlay) than the part that covers
 /// most of them.
-fn find_underlay(s: &StitchDesign, parts: &mut [Part]) {
+fn find_underlay(s: &StitchDesign, parts: &mut [Part], lim: &Limits) {
     let n = parts.len();
     let cells: Vec<(Vec<(i64, i64)>, f64)> = parts.iter().map(|p| cells_of(s, &p.records)).collect();
     // The thread in a cell of each part.
@@ -569,7 +661,7 @@ fn find_underlay(s: &StitchDesign, parts: &mut [Part]) {
         .iter()
         .map(|p| {
             matches!(p.kind, PartKind::Rows | PartKind::Column)
-                .then(|| crate::part_fills::part_shape(s, p))
+                .then(|| crate::part_fills::part_shape(s, p, lim))
                 .flatten()
                 .map(|r| r.spacing_mm)
         })

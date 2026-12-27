@@ -807,6 +807,10 @@ pub struct Settings {
     /// Open makes objects with stitch types of the stitches of a machine
     /// file at once (Recognize Objects; P18 Milestone 4). Off by default.
     pub recognize_on_open: bool,
+    /// The limits of Recognize Objects that the user set last (ADR 0330),
+    /// also for `recognize_on_open`.
+    #[serde(skip_serializing_if = "standard_limits")]
+    pub recognize_limits: emb_art::parts::Limits,
     /// The check for a new version (ADR 0109).
     pub updates: crate::update::UpdateSettings,
     /// The start page shows when the program starts.
@@ -851,6 +855,12 @@ pub struct Settings {
     /// (`sketch::keys::KEYED`). `None`: the defaults (ADR 0232).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sketch_keys: Option<std::collections::BTreeMap<String, String>>,
+}
+
+/// The limits of Recognize Objects are the standard ones (they are not in
+/// the settings file then).
+fn standard_limits(l: &emb_art::parts::Limits) -> bool {
+    *l == Default::default()
 }
 
 impl Default for Settings {
@@ -903,6 +913,7 @@ impl Default for Settings {
             wheel_fields: true,
             hoop_turns_design: true,
             recognize_on_open: false,
+            recognize_limits: Default::default(),
             updates: Default::default(),
             start_page: true,
             simple_mode: false,
