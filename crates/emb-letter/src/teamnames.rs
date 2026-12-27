@@ -28,7 +28,13 @@ pub fn row_design(
             continue;
         }
         let f = font(&l.font).ok_or_else(|| text::fill("{} is not on this computer.", &[&l.font.label()]))?;
-        let mut n = (*l).clone();
+        // (A piece of a text: the places are those of the whole text.)
+        let mut from = (*l).clone();
+        let piece = from.piece.take();
+        if piece.is_some() {
+            relayout(&mut from, f.source());
+        }
+        let mut n = from.clone();
         n.retarget_edits(value);
         n.text = value.to_string();
         n.height_mm = col.full_height(n.height_mm);
@@ -57,6 +63,13 @@ pub fn row_design(
                 }
                 k = (n.height_mm - (w - max) / slope) / full;
             }
+        }
+        // The threads go by the place, the other changes of single letters only
+        // to the same letters.
+        n.take_threads_by_place(&from);
+        if piece.is_some() {
+            n.piece = piece;
+            relayout(&mut n, f.source());
         }
         if let Some(o) = out.object_mut(col.object) {
             o.kind = ObjectKind::Lettering(Box::new(n));
@@ -359,6 +372,35 @@ mod tests {
             assert!(parts(o) > 0);
         }
         assert!(own != blue);
+    }
+
+    /// The threads of letters go to the names by their places, and other
+    /// changes of a letter only to the same letter (ADR 0297).
+    #[test]
+    fn a_thread_goes_to_the_letter_at_the_same_place() {
+        let (mut d, mut tn) = team();
+        tn.columns.truncate(1);
+        tn.rows.clear();
+        tn.import_text("Anna\nNora\nLee", false);
+        let blue = d.add_thread("Blue", Rgb(20, 40, 220));
+        let id = tn.columns[0].object;
+        if let Some(ObjectKind::Lettering(l)) = d.object_mut(id).map(|o| &mut o.kind) {
+            l.edit_mut(0).thread = Some(blue);
+            l.edit_mut(0).kern_mm = 2.0;
+        }
+        let mut font = fonts();
+        let edit = |d: &Design| match &d.object(id).unwrap().kind {
+            ObjectKind::Lettering(l) => (l.edit(0).unwrap().clone(), l.edits.len()),
+            _ => panic!(),
+        };
+        for (row, kern) in tn.rows.iter().zip([0.0, 2.0, 0.0]) {
+            let (e, n) = edit(&row_design(&d, &tn, row, &mut font).unwrap());
+            assert_eq!((e.thread, e.kern_mm, n), (Some(blue), kern, 1), "{row:?}");
+        }
+        // All copies: the first letters in one block.
+        let all = layout_design(&d, &tn, &mut font, 200.0, 10.0).unwrap();
+        assert_eq!(all.threads_in_a_row().len(), 3, "navy, blue, and the red number");
+        assert_eq!(all.objects().len(), 9);
     }
 
     /// The copy of an object with another one in it has the copy of that one,

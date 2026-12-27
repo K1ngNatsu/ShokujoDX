@@ -1,0 +1,277 @@
+//! The file version of a design with each setting that is new since version
+//! 0.9.0 (ADR 0281). `EMB_VERSION_FILES=<folder>` writes the design of each
+//! case as a file of version 1, to open it with the older program:
+//! `EMB_VERSION_FILES=out/versions cargo test -p emb-cli --test file_version`.
+
+use emb_geom::{BBox, Path, Point};
+use emb_model::object::{
+    ColumnPattern, CornerLimits, DensityStep, DirectionLine, FillPattern, Sculpt, TieWhen, UnderlayLayer,
+};
+use emb_model::{
+    Design, FunctionKind, LineBorder, ObjectId, ObjectKind, Rgb, RowEnds, RowOffsets, RunStyle, RunningParams,
+    SatinGeometry, SatinParams, StitchFunction, StitchPlace, TrimMode, Underlay, project,
+};
+
+/// The objects of the design of all cases, by their numbers.
+const RUN: u64 = 1;
+const BORDER: u64 = 2;
+const SATIN: u64 = 3;
+const FILL: u64 = 4;
+const COLUMNS: u64 = 5;
+const APPLIQUE: u64 = 6;
+
+fn line(y: f64) -> Path {
+    Path::new()
+        .move_to(Point::new(-30.0, y))
+        .line_to(Point::new(0.0, y - 8.0))
+        .line_to(Point::new(30.0, y))
+}
+
+fn base() -> Design {
+    let mut d = Design::new("version");
+    // Ways with no trim, for the connectors.
+    d.trim_gap_mm = Some(15.0);
+    let t = d.add_thread("Blue", Rgb(20, 60, 140));
+    d.add_thread("Red", Rgb(200, 20, 40));
+    let rect = |x: f64, w: f64, h: f64| Path::rect(BBox::from_center_size(Point::new(x, 0.0), w, h));
+    let arc = Path::new().move_to(Point::new(-30.0, -40.0)).cubic_to(
+        Point::new(-30.0, -60.0),
+        Point::new(30.0, -60.0),
+        Point::new(30.0, -40.0),
+    );
+    let run = RunningParams {
+        style: RunStyle::Sculpture,
+        ..Default::default()
+    };
+    d.add_object(t, ObjectKind::Running { path: arc, params: run });
+    let border = RunningParams {
+        border: Some(LineBorder::new(3.0, ColumnPattern::Satin)),
+        ..Default::default()
+    };
+    d.add_object(
+        t,
+        ObjectKind::Running {
+            path: line(-25.0),
+            params: border,
+        },
+    );
+    d.add_object(
+        t,
+        ObjectKind::Satin {
+            geometry: SatinGeometry::from_centerline(&line(-15.0), 4.0),
+            params: SatinParams::default(),
+        },
+    );
+    for (x, pattern) in [
+        (-15.0, FillPattern::Tatami),
+        (
+            15.0,
+            FillPattern::Columns {
+                column: ColumnPattern::Satin,
+            },
+        ),
+    ] {
+        let mut params = emb_model::FillParams {
+            pattern,
+            ..Default::default()
+        };
+        params.underlay = Underlay::Custom(vec![UnderlayLayer::edge_walk(0.4)]);
+        d.add_object(
+            t,
+            ObjectKind::Fill {
+                outer: rect(x, 24.0, 12.0),
+                // (A hole in a fill of columns sews in another way since P25,
+                // ADR 0261: only the cases that need the parts have it.)
+                holes: if x < 0.0 { vec![rect(x, 5.0, 4.0)] } else { Vec::new() },
+                params,
+            },
+        );
+    }
+    let down = emb_geom::Transform::translate(0.0, 30.0);
+    let piece = emb_model::AppliquePiece::new(rect(0.0, 30.0, 10.0).transformed(&down), Vec::new());
+    d.add_object(
+        t,
+        ObjectKind::Applique {
+            pieces: vec![piece],
+            params: Default::default(),
+        },
+    );
+    d
+}
+
+type Case = (&'static str, u64, Box<dyn Fn(&mut Design)>);
+
+fn cases() -> Vec<Case> {
+    let mut all: Vec<Case> = Vec::new();
+    macro_rules! case {
+        ($name:expr, $version:expr, $f:expr) => {
+            all.push(($name, $version, Box::new($f)))
+        };
+    }
+    fn run(d: &mut Design, id: u64) -> &mut RunningParams {
+        match &mut d.object_mut(ObjectId(id)).unwrap().kind {
+            ObjectKind::Running { params, .. } => params,
+            _ => panic!(),
+        }
+    }
+    fn satin(d: &mut Design) -> &mut SatinParams {
+        match &mut d.object_mut(ObjectId(SATIN)).unwrap().kind {
+            ObjectKind::Satin { params, .. } => params,
+            _ => panic!(),
+        }
+    }
+    fn fill(d: &mut Design, id: u64) -> &mut emb_model::FillParams {
+        match &mut d.object_mut(ObjectId(id)).unwrap().kind {
+            ObjectKind::Fill { params, .. } => params,
+            _ => panic!(),
+        }
+    }
+    fn hole(d: &mut Design) {
+        if let ObjectKind::Fill { holes, .. } = &mut d.object_mut(ObjectId(COLUMNS)).unwrap().kind {
+            holes.push(Path::rect(BBox::from_center_size(Point::new(15.0, 0.0), 5.0, 4.0)));
+        }
+    }
+    fn functions(d: &mut Design) -> &mut emb_model::Functions {
+        &mut d.object_mut(ObjectId(FILL)).unwrap().functions
+    }
+    fn function(d: &mut Design, kind: FunctionKind) {
+        let place = StitchPlace {
+            at: Point::new(-15.0, 4.0),
+            along: 0.6,
+            under: false,
+        };
+        let o = d.object_mut(ObjectId(FILL)).unwrap();
+        o.stitch_functions.push(StitchFunction::new(place, kind));
+    }
+    case!("nothing new", 1, |_| {});
+    // P25.
+    case!("curve gap", 2, |d| {
+        run(d, RUN).style = RunStyle::Run;
+        run(d, RUN).curve_gap_mm = 0.02;
+    });
+    case!("sculpture pattern", 2, |d| run(d, RUN).sculpt =
+        Some(Sculpt::with_length(1.5)));
+    case!("corner limits", 2, |d| {
+        if let Some(b) = &mut run(d, BORDER).border {
+            b.limits = CornerLimits {
+                mitre: 1.0,
+                ..Default::default()
+            };
+        }
+    });
+    case!("spacing table", 2, |d| {
+        satin(d).auto_spacing = true;
+        satin(d).spacing_table = vec![DensityStep {
+            width_mm: 3.0,
+            percent: 150.0,
+        }];
+    });
+    case!("spacing for the thread", 2, |d| satin(d).thread_percent = 130.0);
+    case!("repeats", 2, |d| satin(d).repeats = 3);
+    case!("short stitch distance", 2, |d| satin(d).short_distance_mm = 0.8);
+    case!("short stitch length", 2, |d| {
+        satin(d).short_distance_mm = 0.8;
+        satin(d).short_percent = 35.0;
+    });
+    case!("satin of a border", 2, |d| {
+        if let Some(b) = &mut run(d, BORDER).border {
+            b.column.repeats = 3;
+        }
+    });
+    case!("satin of a cover", 2, |d| {
+        if let ObjectKind::Applique { params, .. } = &mut d.object_mut(ObjectId(APPLIQUE)).unwrap().kind {
+            params.cover_satin.repeats = 3;
+        }
+    });
+    case!("stitch length of the underlay", 2, |d| {
+        satin(d).underlay = Underlay::Custom(vec![UnderlayLayer::CenterWalk { stitch_mm: 1.0 }]);
+    });
+    case!("own underlay, standard length", 1, |d| {
+        satin(d).underlay = Underlay::Custom(vec![UnderlayLayer::CENTER_WALK]);
+    });
+    case!("underlay by section", 2, |d| fill(d, FILL).underlay_by_section = true);
+    case!("row offsets", 2, |d| {
+        fill(d, FILL).row_offsets = Some(RowOffsets::Step {
+            forward_percent: 50.0,
+            back_percent: 50.0,
+        });
+    });
+    case!("random needle points", 2, |d| fill(d, FILL).row_random_percent = 40.0);
+    case!("row ends", 2, |d| fill(d, FILL).row_ends = RowEnds::Slanted);
+    case!("pull at the other end", 2, |d| fill(d, FILL).pull_b_mm = Some(1.0));
+    case!("pull in percent", 2, |d| fill(d, FILL).pull_percent = 8.0);
+    case!("overlap of parts", 2, |d| {
+        hole(d);
+        fill(d, COLUMNS).section_overlap_mm = 1.5;
+    });
+    case!("travel margin", 2, |d| fill(d, FILL).travel_margin_mm = 1.5);
+    case!("standard travel margin", 1, |d| fill(d, FILL).travel_margin_mm = 0.3);
+    case!("angle away from the line", 2, |d| {
+        hole(d);
+        fill(d, COLUMNS).direction = Some(DirectionLine {
+            points: vec![Point::new(4.0, -5.0), Point::new(8.0, 5.0)],
+            angle_deg: 90.0,
+            rest_angle_deg: Some(70.0),
+        });
+    });
+    case!("always a travel stitch", 2, |d| functions(d).trim = TrimMode::Run);
+    case!("always a jump", 2, |d| functions(d).trim = TrimMode::Jump);
+    case!("lock stitches at each object", 2, |d| functions(d).ties.when =
+        TieWhen::Always);
+    case!("number of lock stitches", 2, |d| functions(d).ties.stitches = 8);
+    case!("length of the travel stitches", 2, |d| d.travel_stitch_mm = Some(1.0));
+    // P26.
+    case!("a stop at a stitch", 2, |d| function(
+        d,
+        FunctionKind::Stop { note: "x".into() }
+    ));
+    case!("a color at a stitch", 2, |d| {
+        let thread = d.threads[1].id;
+        function(d, FunctionKind::Color { thread });
+    });
+    case!("needle out", 2, |d| function(d, FunctionKind::NeedleOut));
+    case!("a trim at a stitch", 1, |d| function(d, FunctionKind::Trim));
+    case!("empty stitches", 1, |d| function(
+        d,
+        FunctionKind::EmptyStitches { count: 3 }
+    ));
+    case!("empty jumps", 1, |d| function(d, FunctionKind::EmptyJumps { count: 3 }));
+    case!("an object inside", 1, |d| function(
+        d,
+        FunctionKind::Object { id: ObjectId(COLUMNS) }
+    ));
+    // P28 and P33: nothing that changes the stitches.
+    case!("status and words", 1, |d| {
+        d.status = Some(emb_model::order::DesignStatus::Approved);
+        d.tags = vec!["club".into()];
+    });
+    case!("part of a thread", 1, |d| d.threads[0].part = "Border".into());
+    all
+}
+
+#[test]
+fn a_new_setting_gives_version_2_and_no_other_design_does() {
+    let folder = std::env::var_os("EMB_VERSION_FILES").map(std::path::PathBuf::from);
+    if let Some(f) = &folder {
+        std::fs::create_dir_all(f).unwrap();
+    }
+    let plain = emb_stitch::build_plan(&base(), &Default::default(), &mut Default::default()).stitches;
+    for (name, version, change) in cases() {
+        let mut d = base();
+        change(&mut d);
+        let text = project::to_string(&d);
+        let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(value["version"], version, "{name}");
+        assert!(project::from_str(&text).unwrap().same_content(&d), "{name}");
+        let sewn = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default()).stitches;
+        // Each case with version 2 does something, or the test shows nothing.
+        assert!(
+            version == 1 || sewn.records != plain.records,
+            "{name}: the same stitches"
+        );
+        if let Some(f) = &folder {
+            let old = text.replacen("\"version\": 2", "\"version\": 1", 1);
+            std::fs::write(f.join(format!("{version} {name}.embproj")), old).unwrap();
+        }
+    }
+}

@@ -37,6 +37,26 @@ An object can sew with more than one thread since P26 (`Run::thread`, ADR
   threads (ADR 0298). Outlines (SVG, EMF) and Convert to Vector have one
   vector for each thread, and the canvas draws each letter in its color.
 - Mitre corners do not join two threads.
+- **Team Names: the threads go by the place** (decided 2026-12-27;
+  `Lettering::take_threads_by_place`). The first letter of a name gets the
+  thread of the first letter of the text in the design, whatever the letter
+  is. In this order, the first rule that fits counts:
+  1. Each line has one thread, and there are more lines: the lines, by their
+     numbers.
+  2. Each word has one thread, and the words have different threads in turn
+     (the pattern starts again): the words in turn.
+  3. The letters have different threads in turn: the letters in turn.
+  4. A line, or else a word, with one thread gives it to all its letters.
+  5. The letter at the same place in the same word of the same line.
+
+  A place that the name does not have falls away, and a letter at a place that
+  the text does not have gets the thread of the object. The other changes of
+  one letter (kerning, turn, shape) stay only on the same letter
+  (`retarget_edits`), and so do the threads when the user changes a text.
+- **An agent sets the threads** with the tool `set_letter_threads` of the MCP
+  server; it takes the letters and the parts that the window offers.
+- **A key design** (Keyboard Designs) from such a text has one lettering for
+  each thread.
 
 ## Consequences
 

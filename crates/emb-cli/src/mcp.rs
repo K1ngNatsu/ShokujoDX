@@ -26,6 +26,7 @@ use std::path::{Path, PathBuf};
 
 use emb_geom::path::PathCmd;
 use emb_geom::{BBox, Path as Outline, Point, Transform};
+use emb_model::letter_colors::{FLOURISH_COLOR, MAX_FONT_COLOR, UNDERLINE_COLOR};
 use emb_model::{Design, Document, HoopCatalog, HoopSelection, MachineCatalog, ObjectId, ObjectKind, Rgb, project};
 use serde_json::{Map, Value, json};
 
@@ -594,7 +595,7 @@ fn objects_of(s: &Session, a: &Args) -> Result<Vec<ObjectId>, String> {
     Ok(ids)
 }
 
-static TOOLS: [Tool; 29] = [
+static TOOLS: [Tool; 30] = [
     Tool {
         name: "new_design",
         title: "New design",
@@ -834,6 +835,24 @@ static TOOLS: [Tool; 29] = [
         reads: false,
         destroys: false,
         run: set_thread,
+    },
+    Tool {
+        name: "set_letter_threads",
+        title: "Threads of letters",
+        about: "Gives letters of one lettering threads of their own. `letters` sets all of them: a list of {\"index\": 0, \"color\": \"#rrggbb\"}, where index is the place of the letter in the text (from 0; spaces and line breaks count); the letters that are not in the list get the thread of the object, so an empty list takes the threads away. `parts` does the same for the parts that a font marks with a color and for the ornaments: {\"part\": \"flourish\", \"color\": \"#rrggbb\"}, \"underline\", or the color number of the font (1 is Color 2 of the font). A list that is not given stays as it is. The letters of a color sew together, with the fewest color changes. list_objects shows them as letter_threads.",
+        params: &[
+            p("id", Kind::Number, true, "The lettering."),
+            p("letters", Kind::Objects, false, "The threads of letters."),
+            p(
+                "parts",
+                Kind::Objects,
+                false,
+                "The threads of marked parts and ornaments.",
+            ),
+        ],
+        reads: false,
+        destroys: false,
+        run: set_letter_threads,
     },
     Tool {
         name: "set_functions",
@@ -1318,6 +1337,11 @@ fn list_objects(s: &mut Session, a: &Args) -> Result<Out, String> {
             if o.locked {
                 v["locked"] = json!(true);
             }
+            if let ObjectKind::Lettering(l) = &o.kind
+                && let Some(t) = letter_threads(d, l)
+            {
+                v["letter_threads"] = t;
+            }
             if !o.stitch_functions.is_empty() {
                 v["functions_at_stitches"] = json!(o.stitch_functions);
             }
@@ -1537,6 +1561,118 @@ fn set_thread(s: &mut Session, a: &Args) -> Result<Out, String> {
         t
     })?;
     out(json!({"thread": t.0, "objects": ids.iter().map(|i| i.0).collect::<Vec<_>>()}))
+}
+
+/// The threads of the letters and of the marked parts of `l`, for a reply;
+/// `None` if all have the thread of the object.
+fn letter_threads(d: &Design, l: &emb_model::Lettering) -> Option<Value> {
+    l.named_threads().next()?;
+    let color = |t| d.thread(t).map(|t| t.color.to_hex());
+    let letters: Vec<Value> = (l.edits.iter())
+        .filter_map(|e| {
+            let letter = l.letters.iter().find(|x| x.index == e.index)?;
+            Some(json!({"index": e.index, "letter": letter.text, "color": color(e.thread?)}))
+        })
+        .collect();
+    let parts: Vec<Value> = (l.part_threads.iter())
+        .map(|p| json!({"part": part_name(p.color), "color": color(p.thread)}))
+        .collect();
+    Some(json!({"letters": letters, "parts": parts}))
+}
+
+/// The name of the color number of a part of lettering.
+fn part_name(color: u32) -> Value {
+    match color {
+        FLOURISH_COLOR => json!("flourish"),
+        UNDERLINE_COLOR => json!("underline"),
+        n => json!(n),
+    }
+}
+
+fn set_letter_threads(s: &mut Session, a: &Args) -> Result<Out, String> {
+    let n = a.need_number("id")?;
+    let id = ObjectId(n as u64);
+    let o = s.design().object(id).filter(|o| n == o.id.0 as f64);
+    let o = o.ok_or_else(|| format!("the design has no object {n}"))?;
+    let ObjectKind::Lettering(l) = &o.kind else {
+        return Err("the object is not lettering".into());
+    };
+    if l.piece.is_some() {
+        return Err(
+            "the lettering has only the letters of one thread of a text: change the thread of the object".into(),
+        );
+    }
+    if a.get("letters").is_none() && a.get("parts").is_none() {
+        return Err("`letters` or `parts` is needed".into());
+    }
+    let color_of = |m: &Map<String, Value>| {
+        let c = m.get("color").and_then(Value::as_str);
+        parse_color(c.ok_or("`color` must be #rrggbb")?)
+    };
+    // The letters and the parts that the window offers too.
+    let letters: Vec<usize> = (l.letters.iter())
+        .filter(|x| !x.text.is_empty())
+        .map(|x| x.index)
+        .collect();
+    let mut of_letters: Vec<(usize, Rgb)> = Vec::new();
+    for m in a.objects("letters")? {
+        let index = m.get("index").and_then(Value::as_u64).map(|i| i as usize);
+        let index = index
+            .filter(|i| letters.contains(i))
+            .ok_or_else(|| format!("no letter has the index {}", m.get("index").unwrap_or(&Value::Null)))?;
+        of_letters.push((index, color_of(m)?));
+    }
+    let mut allowed: Vec<u32> = l.colors().into_iter().filter(|c| *c <= MAX_FONT_COLOR).collect();
+    let ornaments = !l.direction.is_stacked();
+    allowed.extend((l.flourish.is_some() && ornaments).then_some(FLOURISH_COLOR));
+    allowed.extend((l.underline.is_some() && ornaments).then_some(UNDERLINE_COLOR));
+    let mut of_parts: Vec<(u32, Rgb)> = Vec::new();
+    for m in a.objects("parts")? {
+        let part = m.get("part").unwrap_or(&Value::Null);
+        let color = allowed.iter().copied().find(|c| part_name(*c) == *part);
+        let color = color.ok_or_else(|| {
+            let names: Vec<String> = allowed.iter().map(|c| part_name(*c).to_string()).collect();
+            format!("the lettering has no part {part} (it has: {})", names.join(", "))
+        })?;
+        of_parts.push((color, color_of(m)?));
+    }
+    let (own, mut l) = (o.thread, l.clone());
+    if a.get("parts").is_some() {
+        // The layout is necessary below: an error of it changes nothing.
+        with_settings(&o.kind, &Map::new())?;
+    }
+    let (has_letters, has_parts) = (a.get("letters").is_some(), a.get("parts").is_some());
+    s.change("Threads of letters", |d| {
+        if has_letters {
+            l.edits.iter_mut().for_each(|e| e.thread = None);
+            for (index, c) in of_letters {
+                let t = d.thread_for_color(c);
+                l.edit_mut(index).thread = (t != own).then_some(t);
+            }
+            l.prune_edits();
+        }
+        if has_parts {
+            l.part_threads.clear();
+            for (color, c) in of_parts {
+                // (Also the thread of the object: its letter can have another.)
+                let t = d.thread_for_color(c);
+                l.set_color_thread(color, Some(t));
+            }
+        }
+        // An ornament gets its color number in the layout.
+        let kind = ObjectKind::Lettering(l);
+        let laid = has_parts.then(|| with_settings(&kind, &Map::new()).ok()).flatten();
+        let kind = laid.unwrap_or(kind);
+        if let Some(o) = d.object_mut(id) {
+            o.kind = kind;
+        }
+        d.remove_unused_threads();
+    })?;
+    let mut v = numbers(s.design());
+    if let Some(ObjectKind::Lettering(l)) = s.design().object(id).map(|o| &o.kind) {
+        v["letter_threads"] = letter_threads(s.design(), l).unwrap_or(Value::Null);
+    }
+    out(v)
 }
 
 fn set_functions(s: &mut Session, a: &Args) -> Result<Out, String> {
@@ -2508,6 +2644,13 @@ fn with_settings(kind: &ObjectKind, patch: &Map<String, Value>) -> Result<Object
             names.join(", ")
         ));
     }
+    // The changes and the threads of single letters stay with their letters.
+    if let (ObjectKind::Lettering(l), Some(Value::String(text))) = (kind, patch.get("text")) {
+        let mut l = l.clone();
+        l.retarget_edits(text);
+        let edits = serde_json::to_value(&l.edits).map_err(|e| e.to_string())?;
+        all.insert("edits".into(), edits);
+    }
     for (k, v) in patch {
         merge_value(all.entry(k).or_insert(Value::Null), v);
     }
@@ -2809,6 +2952,65 @@ mod tests {
             call("set_functions", json!({"id": 99, "functions": []}))["isError"],
             true
         );
+    }
+
+    /// ADR 0297: an agent reads and sets the threads of letters, with the
+    /// checks of the window.
+    #[test]
+    fn threads_of_letters() {
+        let mut s = Session::new();
+        let mut call = |name: &str, args: Value| {
+            let m = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": {"name": name, "arguments": args}});
+            s.handle(&m).unwrap()["result"].clone()
+        };
+        let id = call("add_lettering", json!({"text": "AB CD"}))["structuredContent"]["added"].clone();
+        let shown = |r: Value| r["structuredContent"]["objects"][0]["letter_threads"].clone();
+        assert_eq!(shown(call("list_objects", json!({}))), Value::Null);
+        let red = json!([{"index": 0, "color": "#cc0000"}, {"index": 4, "color": "#cc0000"}]);
+        let r = call("set_letter_threads", json!({"id": id, "letters": red}));
+        assert_eq!(
+            (&r["isError"], &r["structuredContent"]["colors"]),
+            (&json!(false), &json!(2)),
+            "{r}"
+        );
+        let t = shown(call("list_objects", json!({})));
+        assert_eq!(
+            t["letters"][1],
+            json!({"index": 4, "letter": "D", "color": "#cc0000"}),
+            "{t}"
+        );
+        // They stay with their letters.
+        let r = call("set_settings", json!({"ids": [id], "settings": {"text": "ABE CD"}}));
+        assert_eq!(r["isError"], false, "{r}");
+        let t = shown(call("list_objects", json!({})));
+        assert_eq!(t["letters"][1]["index"], 5, "{t}");
+        // Wrong places, parts and colors change nothing.
+        for bad in [
+            json!({"letters": [{"index": 3, "color": "#cc0000"}]}),
+            json!({"letters": [{"index": 99, "color": "#cc0000"}]}),
+            json!({"letters": [{"index": 0}]}),
+            json!({"letters": [{"index": 0, "color": "red"}]}),
+            json!({"parts": [{"part": "flourish", "color": "#cc0000"}]}),
+            json!({"parts": [{"part": 1, "color": "#cc0000"}]}),
+            json!({}),
+        ] {
+            let mut args = bad.clone();
+            args["id"] = id.clone();
+            let r = call("set_letter_threads", args);
+            assert_eq!(r["isError"], true, "{bad}: {r}");
+        }
+        assert_eq!(shown(call("list_objects", json!({}))), t);
+        // An ornament, and back to one thread.
+        let flourish = json!({"flourish": {"shape": "swash"}});
+        let r = call("set_settings", json!({"ids": [id], "settings": flourish}));
+        assert_eq!(r["isError"], false, "{r}");
+        let blue = json!([{"part": "flourish", "color": "#0000cc"}]);
+        let r = call("set_letter_threads", json!({"id": id, "parts": blue}));
+        assert_eq!(r["structuredContent"]["colors"], 3, "{r}");
+        let r = call("set_letter_threads", json!({"id": id, "letters": [], "parts": []}));
+        assert_eq!(r["structuredContent"]["colors"], 1, "{r}");
+        assert_eq!(shown(call("list_objects", json!({}))), Value::Null);
     }
 
     #[test]

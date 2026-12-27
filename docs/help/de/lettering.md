@@ -474,6 +474,14 @@ Nummern):
    in einen Ordner. **Alles in einem Design** setzt alle Namen in ein
    Design (einen neuen Tab), Farbe für Farbe, für eine Einspannung.
 
+Das Garn eines Buchstabens gilt für die Namen nach seiner Stelle: Ist der
+erste Buchstabe blau, hat jeder Name einen blauen ersten Buchstaben. Ein Wort
+oder eine Zeile mit nur einem Garn gibt es an das ganze Wort oder die ganze
+Zeile weiter, und Garne im Wechsel wechseln weiter. Ein Buchstabe nach dem
+Ende des Textes im Design bekommt das Garn des Objekts. Andere Änderungen an
+einem Buchstaben (Unterschneidung, Drehung) bleiben nur, wenn der Name an
+dieser Stelle denselben Buchstaben hat.
+
 ## Tastatur-Designs
 
 **Schrift > Tastatur-Designs** schreibt mit einer Sammlung von Designs,

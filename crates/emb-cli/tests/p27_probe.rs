@@ -1409,3 +1409,167 @@ fn write_spacing_pictures() {
     }
     s.write(&dir.join("fit-upright.png"), 7.0);
 }
+
+/// P26 and P27 together: lettering in more threads that sews inside another
+/// object, an object inside a text, functions in a text, and Branching near a
+/// text.
+#[test]
+fn colored_letters_go_with_objects_in_objects_functions_and_branches() {
+    use emb_model::{FunctionKind, ObjectId, StitchFunction, StitchKind, StitchPlace};
+    let plan = |d: &Design| emb_stitch::build_plan(d, &Default::default(), &mut Default::default());
+    let colors = |d: &Design| -> Vec<String> {
+        let p = plan(d);
+        assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+        p.stitches.threads.iter().map(|t| t.name.clone()).collect()
+    };
+    let square = |x: f64, y: f64, w: f64| ObjectKind::Fill {
+        outer: emb_geom::Path::rect(emb_geom::BBox::from_center_size(Point::new(x, y), w, w)),
+        holes: Vec::new(),
+        params: Default::default(),
+    };
+    // HIM with a red I, blue as the object.
+    let text = || {
+        one("HIM", "Block Sans", 15.0, |l, [_, red]| {
+            l.edit_mut(1).thread = Some(red);
+        })
+    };
+    let middle = |d: &Design, id: ObjectId| d.bbox_of(&[id]).unwrap().center();
+
+    // The text in a green square: green, blue, red, green.
+    let mut d = text();
+    let word = d.objects()[0].id;
+    let green = d.add_thread("Green", Rgb(20, 160, 60));
+    let at = middle(&d, word);
+    let host = d.add_object(green, square(at.x, at.y, 60.0));
+    let place = StitchPlace {
+        at,
+        along: 0.5,
+        under: false,
+    };
+    assert_eq!(d.insert_into(host, place, &[word]), 1);
+    let want = ["Green", "Blue", "Red", "Green"];
+    assert_eq!(colors(&d), want);
+    let named = |d: &Design| -> Vec<String> {
+        let name = |t| d.thread(t).unwrap().name.clone();
+        d.threads_in_a_row().into_iter().map(name).collect()
+    };
+    assert_eq!(named(&d), want);
+    assert_eq!(d.mergeable_color_changes(), 0);
+    // A red square on its own cannot take a change away; a green one can.
+    let far = d.add_object(green, square(80.0, 0.0, 10.0));
+    let mut two = d.clone();
+    assert!(!two.optimize_color_changes());
+    assert_eq!(colors(&two), want);
+    two.remove_object(far);
+    // The file, a copy and a turn.
+    let back = emb_model::project::from_str(&emb_model::project::to_string(&d)).unwrap();
+    assert_eq!(colors(&back), want);
+    let mut copy = d.clone();
+    let new = copy.duplicate_objects(&[host, word], Point::new(0.0, 80.0));
+    assert_eq!(copy.inserted()[&new[1]].host, new[0]);
+    assert_eq!(named(&copy).len(), 7);
+    let mut turned = d.clone();
+    turned.transform_objects(&[host, word], &emb_geom::Transform::rotate_deg(30.0));
+    assert_eq!(colors(&turned), want);
+    // Break Apart of the text: its parts sew in the square, with their threads.
+    let mut parts = d.clone();
+    let sewn = emb_stitch::object::sewn_parts(d.object(word).unwrap());
+    let ids = parts.replace_with_parts(word, sewn);
+    assert!(ids.iter().all(|id| parts.inserted()[id].host == host));
+    assert_eq!(colors(&parts), want);
+    // The Ink/Stitch file has each of them.
+    let w = emb_formats::inkstitch::write::write_inkstitch(
+        &d,
+        &emb_stitch::object::underlay_layers,
+        &emb_stitch::object::sewn_parts,
+    );
+    for t in &d.threads {
+        assert!(
+            w.svg.to_lowercase().contains(&t.color.to_hex().to_lowercase()),
+            "{}",
+            t.name
+        );
+    }
+
+    // A green square in the red letter, and one in the last blue letter.
+    let base = text();
+    let letter = |d: &Design, k: usize| match &d.object(word).unwrap().kind {
+        ObjectKind::Lettering(l) => {
+            let parts = &l.letters[k].parts;
+            let b = parts.iter().filter_map(|p| p.control_bbox()).reduce(|a, b| a.union(b));
+            b.unwrap().center()
+        }
+        _ => panic!(),
+    };
+    for (k, along, want) in [
+        (1, 0.8, vec!["Blue", "Red", "Green", "Red"]),
+        (2, 0.4, vec!["Blue", "Green", "Blue", "Red"]),
+    ] {
+        let mut d = base.clone();
+        let green = d.add_thread("Green", Rgb(20, 160, 60));
+        let small = d.add_object(green, square(0.0, 40.0, 6.0));
+        let place = StitchPlace {
+            at: letter(&d, k),
+            along,
+            under: false,
+        };
+        assert_eq!(d.insert_into(word, place, &[small]), 1);
+        assert_eq!(colors(&d), want, "letter {k}");
+        assert_eq!(named(&d), want, "letter {k}");
+        // The text in parts keeps the square in it.
+        let sewn = emb_stitch::object::sewn_parts(d.object(word).unwrap());
+        d.replace_with_parts(word, sewn);
+        assert_eq!(d.inserted().len(), 1);
+        assert_eq!(colors(&d), want, "parts of letter {k}");
+    }
+
+    // Functions in the red letter: all of them are in the plan, the thread
+    // comes back after them, and the needle goes in again.
+    let mut d = base.clone();
+    let at = letter(&d, 1);
+    let place = |dy: f64, along: f64| StitchPlace {
+        at: Point::new(at.x, at.y + dy),
+        along,
+        under: false,
+    };
+    let list = &mut d.object_mut(word).unwrap().stitch_functions;
+    list.push(StitchFunction::new(
+        place(-4.0, 0.8),
+        FunctionKind::Stop { note: "A".into() },
+    ));
+    list.push(StitchFunction::new(place(-2.0, 0.8), FunctionKind::Trim));
+    list.push(StitchFunction::new(
+        place(0.0, 0.8),
+        FunctionKind::EmptyStitches { count: 3 },
+    ));
+    list.push(StitchFunction::new(place(3.0, 0.8), FunctionKind::NeedleOut));
+    list.push(StitchFunction::new(place(1.0, 0.8), FunctionKind::NeedleIn));
+    let p = plan(&d);
+    // (The I sews from its foot up.)
+    assert_eq!(p.functions.len(), 5);
+    assert_eq!(p.stitches.threads.len(), 2);
+    let count = |p: &emb_stitch::StitchPlan, k| p.stitches.records.iter().filter(|r| r.kind == k).count();
+    let plain = plan(&base);
+    assert_eq!(count(&p, StitchKind::Stop), 1);
+    assert_eq!(p.stitches.trim_count(), plain.stitches.trim_count() + 1);
+    assert!(count(&p, StitchKind::Jump) > count(&plain, StitchKind::Jump));
+    assert!(p.stop_notes(&d)[0].contains('A'));
+
+    // Branching of two blue squares with a text between them that lies on the
+    // second one: the text stays on top, and it keeps its colors.
+    let mut d = Design::new("branch");
+    d.threads = base.threads.clone();
+    let blue = d.threads[0].id;
+    let at = middle(&base, word);
+    let a = d.add_object(blue, square(at.x - 40.0, at.y, 20.0));
+    let b = d.add_object(blue, square(at.x, at.y, 62.0));
+    let word = d.add_object(blue, base.objects()[0].kind.clone());
+    let c = d.add_object(blue, square(at.x - 40.0, at.y + 30.0, 45.0));
+    let made = d.branch_objects(&[a, b, c], 1.0);
+    let order: Vec<ObjectId> = plan(&d).spans.iter().map(|s| s.object).collect();
+    let first = |id: ObjectId| order.iter().position(|x| *x == id);
+    assert!(first(b) < first(word), "{made:?}: {order:?}");
+    assert_eq!(colors(&d).last().map(String::as_str), Some("Red"), "{made:?}");
+    let on_word = d.together(&[b, c]);
+    assert!(on_word.ids.len() + on_word.left.len() >= 2);
+}

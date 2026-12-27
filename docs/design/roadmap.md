@@ -223,6 +223,23 @@ the same stitches.
   **Take from Lettering** moves no letter; a list for Team Names can have
   texts of more lines.
 
+**With P26 (2026-12-27).** After the merge, each with a test:
+
+- An object goes through the commands for the order of the colors with the
+  objects that sew inside it: the number of color changes that can go is that
+  of the stitch plan (600 random designs, half of them with objects in
+  objects).
+- Team Names gives the threads of letters by their places (ADR 0297), an
+  agent can set them, and a key of Keyboard Designs keeps them.
+- Each setting that version 0.9.0 cannot read or would drop with other
+  stitches gives file version 2, checked with the program of the tag v0.9.0
+  (ADR 0281).
+- Letters in more threads went through the worksheet, a batch, a USB folder,
+  the email, a template, a style and appliqué, and a text in an object, an
+  object in a text, functions in a text and Branching near a text: no fault.
+- An agent that changed a text moved the kerning by hand to other letters: it
+  stays with its letters now.
+
 **Open.** The sew-out. The limits are in `open-work.md`, section 5.
 
 ## Audit of P25 (2026-12-26)

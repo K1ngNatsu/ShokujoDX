@@ -194,9 +194,10 @@ the roadmap.
   hides under them (ADR 0295).
 - The length of a fit is for the letters: a flourish is outside of it (ADR
   0292, 0296).
-- An agent (MCP) cannot set the threads of the letters (ADR 0297).
-- Team Names keeps the thread of a letter only where the name has the same
-  letter as the text of the design at that place, as each change by hand.
+- An object inside a text (or a color change) at the last stitch of a color:
+  only the stitch plan knows that no stitch of that color comes after it, so
+  the number of blocks of `Design::threads_in_a_row` can be one too high. The
+  number of changes that a command takes away is right.
 - The Sequence panel lists an object under its own thread, also when its
   first letters have another one (dots show its other threads).
 - On the sharp end of an oval, the letters of a badge line get one space for

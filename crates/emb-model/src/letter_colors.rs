@@ -323,6 +323,128 @@ impl Lettering {
     }
 }
 
+/// The place of a letter in the text of a lettering.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Place {
+    index: usize,
+    /// The number of its line, of its word in the line, and of the letter in
+    /// the word.
+    at: (usize, usize, usize),
+    thread: Option<ThreadId>,
+}
+
+/// One thread for a letter, a word or a line (`None`: that of the object).
+type Mark = Option<ThreadId>;
+
+/// The length of a turn, if `list` has two or more different threads in turn
+/// and starts again.
+fn turn_of(list: &[Mark]) -> Option<usize> {
+    let n = list.len();
+    let again = |p: &usize| (*p..n).all(|k| list[k] == list[k - p]);
+    let p = (1..n).find(again)?;
+    (p > 1 && (0..p).all(|i| !list[..i].contains(&list[i]))).then_some(p)
+}
+
+/// The thread of number `k` of `list`: in turn if the list is a pattern
+/// ([`turn_of`]); past its end, that of the object.
+fn mark_at(list: &[Mark], k: usize) -> Mark {
+    let k = turn_of(list).map_or(k, |p| k % p);
+    list.get(k).copied().flatten()
+}
+
+/// The thread of all the marks, if they are the same.
+fn all_one(marks: impl Iterator<Item = Mark>) -> Option<Mark> {
+    let mut marks = marks;
+    let first = marks.next()?;
+    marks.all(|m| m == first).then_some(first)
+}
+
+impl Lettering {
+    /// The letters with their places, in the order of the text.
+    fn places(&self) -> Vec<Place> {
+        let chars: Vec<char> = self.text.chars().collect();
+        let mut letters: Vec<(usize, usize)> = (self.letters.iter())
+            .filter(|x| !x.text.is_empty())
+            .map(|x| (x.index, x.line))
+            .collect();
+        letters.sort_unstable();
+        letters.dedup_by_key(|x| x.0);
+        let mut out: Vec<Place> = Vec::with_capacity(letters.len());
+        for (index, line) in letters {
+            let at = match out.last() {
+                Some(l) if l.at.0 == line => {
+                    let between = chars.get(l.index..index).unwrap_or_default();
+                    match between.iter().any(|c| c.is_whitespace()) {
+                        true => (line, l.at.1 + 1, 0),
+                        false => (line, l.at.1, l.at.2 + 1),
+                    }
+                }
+                _ => (line, 0, 0),
+            };
+            let thread = self.edit(index).and_then(|e| e.thread);
+            out.push(Place { index, at, thread });
+        }
+        out
+    }
+
+    /// Gives the letters the threads of the letters of `from` by their places,
+    /// for another text in its place (a name of Team Names, ADR 0297): the
+    /// first letter gets the thread of the first letter. A line or a word with
+    /// one thread gives it to all of the line or the word. Threads in turn go
+    /// on in turn. A letter at a place that `from` does not have gets the
+    /// thread of the object. The letters of both must be laid out.
+    pub fn take_threads_by_place(&mut self, from: &Lettering) {
+        for e in &mut self.edits {
+            e.thread = None;
+        }
+        let old = from.places();
+        if old.iter().any(|p| p.thread.is_some()) {
+            // The threads of the lines and of the words that have only one.
+            let mut lines: Vec<Option<Mark>> = Vec::new();
+            let mut words: Vec<((usize, usize), Option<Mark>)> = Vec::new();
+            for p in &old {
+                let of_line = old.iter().filter(|q| q.at.0 == p.at.0);
+                if p.at.0 >= lines.len() {
+                    lines.resize(p.at.0 + 1, Some(None));
+                    lines[p.at.0] = all_one(of_line.clone().map(|q| q.thread));
+                }
+                if p.at.2 == 0 {
+                    let of_word = of_line.filter(|q| q.at.1 == p.at.1);
+                    words.push(((p.at.0, p.at.1), all_one(of_word.map(|q| q.thread))));
+                }
+            }
+            let marks: Vec<Mark> = old.iter().map(|p| p.thread).collect();
+            let of_lines: Option<Vec<Mark>> = lines.iter().copied().collect();
+            let of_words: Option<Vec<Mark>> = words.iter().map(|w| w.1).collect();
+            // Words of one letter are letters.
+            let of_words = of_words.filter(|w| w.len() < old.len());
+            let mut word = 0;
+            let new = self.places();
+            for (k, p) in new.iter().enumerate() {
+                let (line, in_line, letter) = p.at;
+                word += usize::from(k > 0 && letter == 0);
+                let thread = if let Some(l) = of_lines.as_ref().filter(|l| l.len() > 1) {
+                    mark_at(l, line)
+                } else if let Some(w) = of_words.as_ref().filter(|w| turn_of(w).is_some()) {
+                    mark_at(w, word)
+                } else if turn_of(&marks).is_some() {
+                    mark_at(&marks, k)
+                } else if let Some(Some(one)) = lines.get(line) {
+                    *one
+                } else if let Some((_, Some(one))) = words.iter().find(|w| w.0 == (line, in_line)) {
+                    *one
+                } else {
+                    old.iter().find(|q| q.at == p.at).and_then(|q| q.thread)
+                };
+                if thread.is_some() {
+                    self.edit_mut(p.index).thread = thread;
+                }
+            }
+        }
+        self.prune_edits();
+    }
+}
+
 /// The box of a letter.
 pub fn letter_box(l: &Letter) -> Option<BBox> {
     l.parts.iter().filter_map(|p| p.control_bbox()).reduce(BBox::union)
@@ -482,6 +604,80 @@ pub fn fewest_blocks(color: &[usize], colors: usize, before: &[Vec<usize>]) -> V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Threads go to another text by the places of the letters.
+    #[test]
+    fn threads_go_by_the_place() {
+        let laid = |text: &str| {
+            let mut l = Lettering::new(text, crate::FontRef::default(), 10.0, Point::ZERO);
+            let mut line = 0;
+            for (index, c) in text.chars().enumerate() {
+                line += usize::from(c == '\n');
+                if !c.is_whitespace() {
+                    l.letters.push(Letter {
+                        text: c.to_string(),
+                        index,
+                        line,
+                        ..Default::default()
+                    });
+                }
+            }
+            l
+        };
+        // `r` and `b` are threads, `.` is the thread of the object; both
+        // strings have the spaces of their text.
+        let check = |from: &str, marks: &str, to: &str, want: &str| {
+            let mut a = laid(from);
+            for (i, c) in marks.chars().enumerate() {
+                match c {
+                    'r' => a.edit_mut(i).thread = Some(ThreadId(1)),
+                    'b' => a.edit_mut(i).thread = Some(ThreadId(2)),
+                    _ => {}
+                }
+            }
+            let mut b = laid(to);
+            b.edit_mut(0).kern_mm = 1.0;
+            b.take_threads_by_place(&a);
+            let got: String = (to.chars().enumerate())
+                .map(|(i, c)| match b.edit(i).and_then(|e| e.thread) {
+                    _ if c.is_whitespace() => c,
+                    Some(ThreadId(1)) => 'r',
+                    Some(_) => 'b',
+                    None => '.',
+                })
+                .collect();
+            assert_eq!(got, want, "{from:?} {marks:?} {to:?}");
+            assert_eq!(b.edit(0).map(|e| e.kern_mm), Some(1.0));
+        };
+        // The first letter, also of a longer and of a shorter name.
+        check("NAME", "b...", "Anna", "b...");
+        check("NAME", "b...", "Maximiliana", "b..........");
+        check("NAME", "...b", "Lee", "...");
+        check("NAME", "...b", "Marie", "...b.");
+        check("NAME", "br..", "Lee", "br.");
+        // The first letter of each word.
+        check("NAME NAME", "b... b...", "Al Maria Lee", "b. b.... ...");
+        // A word and a line.
+        check("NAME", "bbbb", "Maximiliana Lee", "bbbbbbbbbbb bbb");
+        check("THE NAME", "rrr ....", "My Tim", "rr ...");
+        check("NAME NAME", "rrrr bbbb", "Al Maria Lee", "rr bbbbb ...");
+        check(
+            "NAME\nCLUB",
+            "....\nrrrr",
+            "Al Lee\nThe Reds\nEU",
+            ".. ...\nrrr rrrr\n..",
+        );
+        // In turn: letters, words and lines.
+        check("NAME", "rbrb", "Marie", "rbrbr");
+        check("NAM", "r.r", "Marie", "r.r.r");
+        check("NAME", "rb.r", "Marie", "rb.rb");
+        check("NA ME NA ME", "rr bb rr bb", "A Bcd Ef Ghi", "r bbb rr bbb");
+        check("NA\nME\nNA", "rr\nbb\nrr", "A\nBcd\nEf\nG", "r\nbbb\nrr\nb");
+        // The first and the last letter are not a pattern.
+        check("NAME", "b..b", "Marie", "b..b.");
+        // No threads.
+        check("NAME", "....", "Marie", ".....");
+    }
 
     #[test]
     fn the_blocks_are_the_fewest_that_keep_the_order() {

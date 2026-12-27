@@ -430,6 +430,13 @@ numbers):
    **All in one design** puts all names in one design (a new tab), color
    by color, for one hooping.
 
+A thread of a letter goes to the names by its place: with a blue first
+letter, each name has a blue first letter. A word or a line with one thread
+gives it to all of the word or the line, and threads in turn go on in turn.
+A letter past the end of the text of the design gets the thread of the
+object. Other changes of one letter (its kerning, its turn) stay only where
+the name has the same letter at that place.
+
 ## Keyboard designs
 
 **Lettering > Keyboard Designs** types with a collection of designs, one

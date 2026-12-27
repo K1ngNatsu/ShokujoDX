@@ -457,6 +457,13 @@ números):
    en una carpeta. **Todo en un diseño** pone todos los nombres en un
    diseño (una pestaña nueva), color por color, para una colocación.
 
+El hilo de una letra pasa a los nombres según su lugar: si la primera letra
+es azul, cada nombre tiene la primera letra azul. Una palabra o una línea con
+un solo hilo lo da a toda la palabra o a toda la línea, y los hilos por turno
+siguen por turno. Una letra después del final del texto del diseño recibe el
+hilo del objeto. Los otros cambios de una letra (su kerning, su giro) se
+quedan solo si el nombre tiene la misma letra en ese lugar.
+
 ## Diseños de teclado
 
 **Letras > Diseños de teclado** escribe con una colección de diseños, uno

@@ -17,7 +17,7 @@ This file has the notes of one area of the project. The design, its object kinds
 ## Functions at stitches
 
 - A command that makes parts of an object gives them `function::share_functions` (`Design::replace_with` does it); one that makes one object of several calls `Design::join_functions` before it removes the others, and tells the count that went (`AppState::tell_lost_functions`). A transform goes through `DesignObject::transform`.
-- The project file has version 2 only when `project::version_of` finds a function that an older program must not drop (ADR 0281).
+- The project file has version 2 only when `project::version_of` finds a setting that version 0.9.0 cannot read or would sew in another way (ADR 0281). A new setting of an object that changes the stitches goes in `new_settings.rs`, in the table of ADR 0281 and in `crates/emb-cli/tests/file_version.rs`.
 
 ## Machines, hoops and needles
 

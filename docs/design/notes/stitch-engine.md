@@ -41,6 +41,7 @@ This file has the notes of one area of the project. The stitch plan: stitches, t
 
 - The needle out locks the thread where it goes out and where it comes in (`plan.rs`: `lock_in`, `tied`), and stops at one place are one `Stop` record with one `PlanStop` for each note. `crates/emb-cli/tests/p26_files.rs` reads the functions back from each machine format.
 
+- The order of the colors with objects in objects: a host goes through the commands with all that sews in it (`Design::sew_units`), and `Design::sew_threads_with` gives the threads of the host and its guests as the plan sews them. Merge Colors, Group by Color, Quicker to Sew, the shortest order and the cap order use them; never compare `o.thread` for a color decision.
 - Branched objects (ADR 0285, P26): `emb_model::branch` (`Design::branch_objects`) makes a tree of lines, columns and fills with `insert_into`; `plan::add_walk` puts the way to the first stitch of an object inside another one under its stitches (`StitchCache::walk`), and `SatinGeometry::split_at` and `seam_at` cut a column, or move the start of a ring, where it joins. `emb_app::branching` has the window.
 
 ## Runs

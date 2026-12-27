@@ -2288,6 +2288,147 @@ mod tests {
         std::fs::remove_dir_all(out).ok();
     }
 
+    /// Lettering in more threads (P27, ADR 0297) through each way out of the
+    /// program: the machine file, the worksheet as a PDF, a batch, the folder
+    /// of a USB stick, the email, a template and a style. All of them have the
+    /// colors of the plan.
+    #[test]
+    fn letters_in_more_threads_are_in_all_outputs() {
+        let mut st = state();
+        let old: Vec<emb_model::ObjectId> = st.doc.design().objects().iter().map(|o| o.id).collect();
+        let f = emb_letter::bundled::embroidery("Block Sans").unwrap();
+        let mut l = emb_model::Lettering::new(
+            "HUMID",
+            emb_letter::LetterSource::font_ref(&f),
+            15.0,
+            emb_geom::Point::ZERO,
+        );
+        let id = st.doc.edit("letters", |d| {
+            old.iter().for_each(|id| drop(d.remove_object(*id)));
+            d.threads.clear();
+            let own = d.add_thread("Own navy", emb_model::Rgb(20, 30, 90));
+            let red = d.add_thread("Letter red", emb_model::Rgb(200, 20, 40));
+            let gold = d.add_thread("Letter gold", emb_model::Rgb(210, 170, 10));
+            l.edit_mut(0).thread = Some(red);
+            l.edit_mut(2).thread = Some(gold);
+            l.edit_mut(4).thread = Some(red);
+            emb_letter::relayout(&mut l, &f);
+            d.add_object(own, emb_model::ObjectKind::Lettering(Box::new(l)))
+        });
+        let s = st.plan_view().plan.stitches.clone();
+        let names = |s: &StitchDesign| s.threads.iter().map(|t| t.color.to_hex()).collect::<Vec<_>>();
+        let want = names(&s);
+        assert_eq!(want.len(), 3, "{want:?}");
+        // The worksheet names each thread.
+        for kind in [SheetKind::Worksheet, SheetKind::Approval] {
+            let pdf = emb_render::pdf::write(&st.preview_pages(kind), "HUMID");
+            let text = String::from_utf8_lossy(&pdf);
+            for name in ["Own navy", "Letter red", "Letter gold"] {
+                assert!(text.contains(name), "{kind:?} has no {name}");
+            }
+        }
+        // A file with colors and a file with stops only.
+        st.settings.output.formats = vec!["dst".into(), "pes".into(), "vp3".into()];
+        let dir = temp("letter-threads");
+        output(&mut st, &dir, "humid").unwrap();
+        let read = |p: &Path| {
+            let ext = p.extension().unwrap().to_string_lossy().into_owned();
+            emb_formats::read_machine(&ext, &std::fs::read(p).unwrap()).unwrap()
+        };
+        assert_eq!(names(&read(&dir.join("humid.vp3"))), want);
+        assert_eq!(read(&dir.join("humid.pes")).threads.len(), 3);
+        let changes = |s: &StitchDesign| {
+            let change = |r: &&emb_model::StitchRecord| r.kind == emb_model::StitchKind::ColorChange;
+            s.records.iter().filter(change).count()
+        };
+        assert_eq!(changes(&read(&dir.join("humid.dst"))), 2);
+        // A batch of the project gives the same files.
+        let out = temp("letter-threads-batch");
+        let project = dir.join("humid.embproj");
+        let (lines, _) = batch_files(
+            std::slice::from_ref(&project),
+            &out,
+            &st.settings.output,
+            st.catalogs(),
+            None,
+            &Default::default(),
+        );
+        assert!(lines[0].is_ok(), "{lines:?}");
+        for ext in ["dst", "vp3"] {
+            assert_eq!(
+                names(&read(&out.join(format!("humid.{ext}")))),
+                names(&read(&dir.join(format!("humid.{ext}")))),
+                "{ext}"
+            );
+        }
+        // The library picture of the project has the colors too.
+        let shown = emb_library::read_stitches(&project).unwrap();
+        assert_eq!(names(&shown), want);
+        // The USB folder.
+        let stick = crate::send::Drive {
+            mount: temp("letter-threads-usb"),
+            label: "STICK".into(),
+            free: 1_000_000_000,
+            total: 2_000_000_000,
+        };
+        std::fs::create_dir_all(&stick.mount).unwrap();
+        let target = crate::send::SendTarget {
+            folder: "Designs".into(),
+            ..Default::default()
+        };
+        assert!(st.send_files_to(&target, &stick, None), "{:?}", st.notice);
+        st.wait_jobs();
+        let sent: Vec<PathBuf> = std::fs::read_dir(stick.mount.join("Designs"))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert_eq!(names(&read(&sent[0])), want);
+        // The email.
+        let mail = st.email_files().unwrap();
+        let ext = mail[0].0.rsplit('.').next().unwrap();
+        assert_eq!(names(&emb_formats::read_machine(ext, &mail[0].1).unwrap()), want);
+        // A template with the objects, and a style that does not touch the
+        // threads.
+        let path = st.save_template(&dir, "humid", true).unwrap();
+        st.new_from_template(Some(&path));
+        assert!(st.notice.is_none(), "{:?}", st.notice);
+        assert_eq!(names(&st.plan_view().plan.stitches.clone()), want);
+        let all: Vec<emb_model::ObjectId> = st.doc.design().objects().iter().map(|o| o.id).collect();
+        assert_eq!(all, [id]);
+        st.selection.set(id);
+        st.make_properties_current();
+        st.apply_current_properties();
+        st.new_style("letters");
+        assert!(st.doc.design().styles.is_empty(), "lettering makes no style");
+        assert_eq!(names(&st.plan_view().plan.stitches.clone()), want);
+        // Appliqué: not from lettering, but from its vectors, each with its
+        // color.
+        st.applique_from_selection();
+        assert!(
+            !st.doc
+                .design()
+                .objects()
+                .iter()
+                .any(|o| matches!(o.kind, emb_model::ObjectKind::Applique { .. }))
+        );
+        st.convert_to_vectors();
+        let vectors: Vec<emb_model::ObjectId> = st.doc.design().objects().iter().map(|o| o.id).collect();
+        assert_eq!(vectors.len(), 3);
+        for (k, v) in vectors.iter().enumerate() {
+            st.selection.set(*v);
+            st.applique_from_selection();
+            let at = st.doc.design().objects().iter().find_map(|o| match &o.kind {
+                emb_model::ObjectKind::Applique { params, .. } if st.sel() == [o.id] => params.fabric,
+                _ => None,
+            });
+            assert_eq!(at.map(|c| c.to_hex()).as_ref(), Some(&want[k]));
+        }
+        for d in [dir, out, stick.mount] {
+            std::fs::remove_dir_all(d).ok();
+        }
+    }
+
     #[test]
     fn preview_and_dialog_draw() {
         let mut st = state();

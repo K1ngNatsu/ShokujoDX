@@ -4,7 +4,8 @@
 
 use emb_geom::{Point, Transform};
 use emb_model::{
-    Design, DesignObject, Document, FunctionKind, ObjectId, StitchFunction, StitchKind, StitchPlace, project,
+    Design, DesignObject, Document, FunctionKind, ObjectId, ObjectKind, StitchFunction, StitchKind, StitchPlace,
+    project,
 };
 use emb_stitch::{StitchCache, StitchPlan, build_plan, stitch_object};
 
@@ -36,6 +37,24 @@ fn design(r: &mut Random, corpus: &[Design]) -> Design {
         let from = &corpus[r.below(corpus.len())];
         let objects: Vec<DesignObject> = from.objects().iter().map(|o| (**o).clone()).collect();
         d.paste_objects(&objects, &from.threads);
+    }
+    // Letters in threads of their own (P27, ADR 0297).
+    if r.below(2) == 0 {
+        while d.threads.len() < 3 {
+            let n = d.threads.len() as u8;
+            d.add_thread(format!("More {n}"), emb_model::Rgb(n * 90, 40, 160));
+        }
+        let threads: Vec<_> = d.threads.iter().map(|t| t.id).collect();
+        let ids: Vec<ObjectId> = d.objects().iter().map(|o| o.id).collect();
+        for id in ids {
+            if let Some(ObjectKind::Lettering(l)) = d.object_mut(id).map(|o| &mut o.kind) {
+                for index in l.letters.iter().map(|x| x.index).collect::<Vec<_>>() {
+                    if r.below(3) == 0 {
+                        l.edit_mut(index).thread = Some(threads[r.below(threads.len())]);
+                    }
+                }
+            }
+        }
     }
     d
 }
