@@ -188,6 +188,8 @@ underlay and joins. This area has the most gaps.
 
 ## P28. Shop: reports, orders and library (M)
 
+State: in work since 2026-12-26, see `p28-plan.md`.
+
 Make the sheets, the orders and the library fit the work of a shop. It
 needs no engine work, so it can move earlier if shops ask for it.
 
