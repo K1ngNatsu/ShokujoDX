@@ -107,7 +107,7 @@ pub(super) const LETTERING: &[Panel] = &[
             Large(t(Tool::Lettering)),
             Small(&[Cmd::Fonts, Cmd::Alphabets, Cmd::LetteringOnLine]),
             Small(&[Cmd::FontTestSheet, Cmd::LetteringFromShapes, Cmd::MakeLettersAgain]),
-            Small(&[Cmd::BadgeLettering, Cmd::Kerning]),
+            Small(&[Cmd::BadgeLettering, Cmd::Kerning, Cmd::Characters]),
         ],
     },
     Panel {

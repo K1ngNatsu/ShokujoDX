@@ -20,7 +20,7 @@ use emb_geom::region::Region;
 use emb_geom::{BBox, Point, Transform, text};
 use serde::{Deserialize, Serialize};
 
-use crate::letter_layout::{Fit, LineLook, LineOrder, MAX_SLANT_DEG, WIDTH_PERCENT, line_is_rtl};
+use crate::letter_layout::{Fit, Flourish, LineLook, LineOrder, MAX_SLANT_DEG, WIDTH_PERCENT, line_is_rtl};
 use crate::{
     Baseline, ColumnPattern, Envelope, FillParams, ObjectKind, SatinParams, ShapeStyle, SpacingStep, Underlay,
 };
@@ -570,6 +570,10 @@ pub struct Lettering {
     /// A line under each line of text (horizontal text only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub underline: Option<Underline>,
+    /// An ornament at the ends of each line or under it (horizontal text
+    /// only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flourish: Option<Flourish>,
     /// The direction of the text.
     #[serde(default, skip_serializing_if = "TextDirection::is_horizontal")]
     pub direction: TextDirection,
@@ -699,6 +703,7 @@ impl Lettering {
             bold: false,
             italic: false,
             underline: None,
+            flourish: None,
             direction: TextDirection::Horizontal,
             range_mm: None,
             placement: Transform::translate(at.x, at.y),
@@ -1128,7 +1133,14 @@ impl Lettering {
                 let tune = tuned.then(|| &letter.tuning[i]);
                 // The underlay: of the letter in this design, else of the
                 // font, else of the object.
-                let underlay = underlay.as_ref().or(tune.and_then(|t| t.underlay.as_ref()));
+                // Under open stitches (P27 Milestone 6) the underlay of the
+                // font would show.
+                let open = match part {
+                    ObjectKind::Fill { .. } => fill.pattern.is_open(),
+                    _ => satin.pattern.is_open(),
+                };
+                let of_font = tune.filter(|_| !open).and_then(|t| t.underlay.as_ref());
+                let underlay = underlay.as_ref().or(of_font);
                 let pull = tune.map_or(0.0, |t| t.pull_mm);
                 match part {
                     ObjectKind::Satin { params, .. } => {

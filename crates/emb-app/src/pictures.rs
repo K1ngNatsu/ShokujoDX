@@ -876,6 +876,31 @@ fn scenes() -> Vec<Scene> {
             st.focus_tab = Some(Tab::Properties);
         },
     ));
+    // The settings of P27: a badge with a flourish and zigzag letters, and a
+    // text with a fixed length.
+    for (name, badge) in [("lettering control badge", true), ("lettering control fit", false)] {
+        v.push(Scene::new(name, View::Screen, move |st, _| {
+            let Some(font) = st.fonts.default_font() else { return };
+            let text = if badge { "NORTH\nStar\n1987" } else { "Alexandra" };
+            let mut l = emb_model::Lettering::new(text, font.source().font_ref(), 10.0, st.doc.design().hoop.center);
+            l.flourish = Some(Default::default());
+            if badge {
+                l.baseline = crate::lettering::badge_baseline(10.0);
+                l.satin = emb_model::SatinParams::with_pattern(emb_model::ColumnPattern::Zigzag);
+            } else {
+                l.fit = Some(emb_model::Fit {
+                    length_mm: 60.0,
+                    ..Default::default()
+                });
+            }
+            emb_letter::relayout(&mut l, font.source());
+            let id = st.doc.edit("Lettering", |d| {
+                let thread = d.objects()[0].thread;
+                d.add_object(thread, emb_model::ObjectKind::Lettering(Box::new(l)))
+            });
+            st.selection.set(id);
+        }));
+    }
     // Lettering with its own underlay layers (ADR 0258).
     v.push(Scene::new("stitch control lettering", View::Screen, |st, _| {
         let Some(id) = shapes_lettering(st) else { return };

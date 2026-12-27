@@ -19,8 +19,10 @@
 #![forbid(unsafe_code)]
 
 pub mod bitmap;
+pub mod characters;
 pub mod correction;
 pub mod embfont;
+pub mod flourish;
 pub mod font;
 pub mod glyph;
 pub mod grid;

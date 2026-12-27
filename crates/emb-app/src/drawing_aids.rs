@@ -266,6 +266,7 @@ fn copied(src: &ObjectKind, dst: &ObjectKind) -> Option<ObjectKind> {
             b.spacing_table = a.spacing_table.clone();
             b.width_percent = a.width_percent;
             b.slant_deg = a.slant_deg;
+            b.flourish = a.flourish;
             b.fit = a.fit;
             b.line_spacing = a.line_spacing;
             b.justify = a.justify;

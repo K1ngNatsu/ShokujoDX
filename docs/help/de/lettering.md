@@ -234,6 +234,81 @@ Wählen Sie die Schrift aus. Die Objekteigenschaften haben:
   ihre beiden Striche nacheinander gestickt werden; manche Ecken bleiben
   deshalb ein Aufhören und Anfangen.
 
+## Abstand, Breite und Neigung
+
+Öffnen Sie **Abstand und Form** in den Objekteigenschaften:
+
+- **Buchstabenbreite** macht die Buchstaben schmaler oder breiter, und
+  **Neigen** kippt sie nach rechts oder links. Die Höhe bleibt.
+- **Abstand nach Buchstabenzahl** ist eine Tabelle: Kurze Wörter bekommen
+  mehr Abstand zwischen ihren Buchstaben, lange Wörter weniger.
+
+**Schrift > Unterschneidung** öffnet die Tabelle der Paare einer Schrift,
+zum Beispiel A und V. Eine Änderung gilt für alle Schriftzüge in dieser
+Schrift. Sie steht in einer eigenen Datei von Ihnen: Die Schrift selbst
+ändert sich nicht. **Vom Schriftzug übernehmen** macht Paare aus den
+Buchstaben, die Sie mit dem Werkzeug Umformen verschoben haben, und **Von
+Schrift kopieren** nimmt die Tabelle einer anderen Schrift.
+
+**Ausrichten > Blocksatz** macht alle Zeilen so lang wie die längste.
+
+## Einen Text an eine Länge anpassen
+
+**An Länge anpassen > Jede Zeile hat eine feste Länge** hält jede Zeile so
+lang wie **Länge**, auch wenn sich der Text ändert. **Zuerst ändern** sagt,
+was sich ändert: **Abstand**, **Breite** oder **Größe**. Wenn sich die
+Buchstaben berühren oder zu schmal werden, ändert sich auch die Größe. Mit
+**Nur zu langer Text** bleiben kurze Namen, wie sie sind. Die
+Objekteigenschaften zeigen eine Warnung, wenn die Buchstaben kleiner als
+der Größenbereich der Schrift werden.
+
+## Text um ein Oval und Abzeichen
+
+**Grundlinie** hat zwei Ovale. Stellen Sie **Breite des Ovals**, **Höhe des
+Ovals** und **Neigung** ein. Das Werkzeug Umformen hat Griffe für die
+Seiten und die Neigung. Auf einer Kurve oder Schräge können die Buchstaben
+auch aufrecht stehen.
+
+**Schrift > Abzeichen-Schriftzug** macht ein Abzeichen: einen Text oben auf
+einem Bogen, einen Text in der Mitte und einen Text unten, der richtig
+herum steht. Es ist ein Objekt. Jeder Text behält seinen Platz, wenn Sie
+einen anderen ändern.
+
+## Die Reihenfolge der Buchstaben
+
+**Stickreihenfolge** hat zwei weitere Einstellungen für Text:
+
+- **Von rechts nach links** stickt jede Zeile vom letzten Buchstaben an und
+  jeden Buchstaben von seiner rechten Seite.
+- **Zeilenfolge**: **Von oben**, **Von unten** oder **Hin und zurück**.
+
+**Buchstaben auf der Grundlinie verbinden** verbindet die Buchstaben eines
+Wortes mit Laufstichen auf der Grundlinie, ohne Fadenschnitt. Verwenden Sie
+es, wo diese Stiche sichtbar sein dürfen oder eine Kante sie bedeckt.
+
+## Sticharten der Buchstaben
+
+Unter **Satin** gibt **Säulenart** den Buchstaben einen anderen Stich:
+Zickzack, E-Stich, Motive, Kontur und mehr. Unter **Füllung** macht
+**Füllart** dasselbe für Buchstaben mit Füllungen. **Gezackter Rand** macht
+die Kanten ungleichmäßig wie Fell. Der Text bleibt Text: Sie können darin
+schreiben. Offene Arten haben mehr Fadenschnitte als Satin, weil keine
+Stiche den Weg der Nadel verdecken.
+
+## Zeichen, die nicht auf der Tastatur sind
+
+**Schrift > Zeichen** zeigt alle Zeichen der Schrift. Geben Sie einen
+Buchstaben ein, um ihn mit seinen Akzenten zu sehen, einen Namen wie Herz
+oder einen Code wie U+20AC. Ein Klick setzt das Zeichen beim Cursor in den
+Text.
+
+## Zierschwünge
+
+**Zierschwung** (unter den Schaltflächen **Stil**) setzt eine Verzierung an
+die Enden jeder Textzeile oder darunter: einen Schwung, Schnörkel oder
+Blätter. Sie ändert sich mit dem Text, der Schrift und der Höhe. Stellen
+Sie ihren Platz und ihre Größe ein.
+
 ## Fett, kursiv und unterstrichen
 
 Die Schaltflächen **Stil** sind in den **Objekteigenschaften** des

@@ -633,6 +633,8 @@ pub enum Cmd {
     TeamNames,
     Alphabets,
     Kerning,
+    /// All characters of a font (P27 Milestone 7, ADR 0296).
+    Characters,
     BadgeLettering,
     /// A new design with the letters of a font at some sizes (ADR 0112).
     FontTestSheet,
@@ -2265,6 +2267,13 @@ impl Cmd {
                     "The space between pairs of letters of a font, for example A and V: change it for all lettering in the font, or copy it from another font.",
                 ),
             ),
+            Cmd::Characters => (
+                g(ph::ASTERISK),
+                tr("Characters"),
+                tr(
+                    "All characters of a font: accents, symbols and more, with a search. A click puts one in the text at the cursor.",
+                ),
+            ),
             Cmd::FontTestSheet => (
                 g(ph::TEXT_COLUMNS),
                 tr("Font Test Sheet"),
@@ -2542,6 +2551,7 @@ impl Cmd {
                 | Cmd::Fonts
                 | Cmd::Alphabets
                 | Cmd::Kerning
+                | Cmd::Characters
                 | Cmd::BadgeLettering
                 | Cmd::FontTestSheet
                 | Cmd::LetteringFromShapes

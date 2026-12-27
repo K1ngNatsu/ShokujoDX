@@ -564,7 +564,7 @@ fn ripple_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, r: &emb_mo
 }
 
 /// The motif of an object, and a button to the Motifs window.
-fn motif_row(ui: &mut egui::Ui, st: &mut AppState, m: &emb_model::Motif) {
+pub(crate) fn motif_row(ui: &mut egui::Ui, st: &mut AppState, m: &emb_model::Motif) {
     ui.horizontal(|ui| {
         crate::kit::field(ui, tr("Motif")).on_hover_text(tr(words::MOTIF_HELP));
         crate::motifs::preview(ui, m, Vec2::new(60.0, 22.0), ui.visuals().text_color());

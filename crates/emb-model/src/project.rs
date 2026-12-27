@@ -177,6 +177,7 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
                 .all(|e| in_range(e.offset) && size(e.kern_mm) && size(e.scale))
                 && l.spacing_table.iter().all(|s| size(s.spacing_mm))
                 && size(l.slant_deg)
+                && l.flourish.is_none_or(|f| size(f.size_percent))
                 && l.fit.is_none_or(|f| size(f.length_mm))
                 && l.lines
                     .iter()

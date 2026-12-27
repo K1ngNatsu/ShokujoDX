@@ -230,6 +230,7 @@ pub const WINDOW_HELP: &[(&str, &str)] = &[
     ("Fonts", "lettering"),
     ("Alphabets", "lettering"),
     ("Kerning", "lettering"),
+    ("Characters", "lettering"),
     ("Font Test Sheet", "lettering"),
     ("Offsets", "artwork"),
     ("Recognize Objects", "artwork"),

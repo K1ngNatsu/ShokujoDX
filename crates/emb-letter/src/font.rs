@@ -671,6 +671,28 @@ impl Font {
         f64::from(self.face().glyph_hor_advance(GlyphId(glyph)).unwrap_or(0))
     }
 
+    /// The characters of the font that have an outline
+    /// ([`crate::LetterSource::characters`]).
+    pub fn characters(&self) -> Vec<char> {
+        let face = self.face();
+        let mut out = std::collections::BTreeSet::new();
+        for table in face.tables().cmap.into_iter().flat_map(|t| t.subtables) {
+            if !table.is_unicode() {
+                continue;
+            }
+            table.codepoints(|cp| {
+                let c = char::from_u32(cp).filter(|c| !c.is_whitespace() && !c.is_control());
+                if let (Some(c), Some(g)) = (c, table.glyph_index(cp))
+                    && g.0 != 0
+                    && face.glyph_bounding_box(g).is_some()
+                {
+                    out.insert(c);
+                }
+            });
+        }
+        out.into_iter().collect()
+    }
+
     /// The outline of a glyph as closed rings (flattened curves), Y down.
     /// Rings that overlap (the strokes of a variable font) are merged with
     /// the nonzero rule of the font (`region::without_overlaps`, P20), so

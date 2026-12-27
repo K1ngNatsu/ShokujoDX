@@ -773,6 +773,11 @@ impl EmbFont {
 }
 
 impl LetterSource for EmbFont {
+    fn characters(&self) -> Vec<char> {
+        let shown = |(_, l): &(&char, &EmbLetter)| !l.parts.is_empty();
+        self.letters.iter().filter(shown).map(|(c, _)| *c).collect()
+    }
+
     fn font_ref(&self) -> FontRef {
         FontRef::embroidery(&self.family, &self.style)
     }

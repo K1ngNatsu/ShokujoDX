@@ -176,7 +176,7 @@ fn load_plain(source: &FontSource, corrections: Option<&Path>) -> Option<AnyFont
 
 /// `name` in the font `font`, or `None` if the font has fewer than half
 /// of its characters.
-fn name_sample(font: &AnyFont, name: &str) -> Option<NameSample> {
+pub fn name_sample(font: &AnyFont, name: &str) -> Option<NameSample> {
     let mut parts: Vec<Vec<Vec<Point>>> = Vec::new();
     match font {
         AnyFont::TrueType(f) => {
@@ -215,6 +215,29 @@ fn name_sample(font: &AnyFont, name: &str) -> Option<NameSample> {
         Some(b.map_or(BBox::new(*p, *p), |b| b.union(BBox::new(*p, *p))))
     })?;
     (bbox.width() > 0.0 && bbox.height() > 0.0).then_some(NameSample { parts, bbox })
+}
+
+/// Draws the sample `s` in `inner`: as large as it fits, at the left side or
+/// (`center`) in the middle.
+pub fn paint_sample(ui: &egui::Ui, inner: egui::Rect, s: &NameSample, color: egui::Color32, center: bool) {
+    // A long name gets smaller letters, so all of it shows.
+    let scale = (f64::from(inner.height()) / s.bbox.height()).min(f64::from(inner.width()) / s.bbox.width());
+    let mut at = inner.min;
+    if center {
+        at.x += (inner.width() - (s.bbox.width() * scale) as f32) / 2.0;
+        at.y += (inner.height() - (s.bbox.height() * scale) as f32) / 2.0;
+    }
+    let to = |p: &Point| {
+        egui::pos2(
+            at.x + ((p.x - s.bbox.min.x) * scale) as f32,
+            at.y + ((p.y - s.bbox.min.y) * scale) as f32,
+        )
+    };
+    for part in &s.parts {
+        let rings: Vec<Vec<egui::Pos2>> = part.iter().map(|r| r.iter().map(to).collect()).collect();
+        ui.painter()
+            .add(egui::Shape::mesh(crate::applique::scanline_mesh(&rings, color, inner)));
+    }
 }
 
 /// A row of a font list: the name in its own font (`sample`), or as text.
@@ -256,20 +279,7 @@ pub fn font_card(
     }
     match sample {
         Some(s) => {
-            let inner = rect.shrink2(egui::vec2(6.0, 4.0));
-            // A long name gets smaller letters, so all of it shows.
-            let scale = (f64::from(inner.height()) / s.bbox.height()).min(f64::from(inner.width()) / s.bbox.width());
-            let to = |p: &Point| {
-                egui::pos2(
-                    inner.left() + ((p.x - s.bbox.min.x) * scale) as f32,
-                    inner.top() + ((p.y - s.bbox.min.y) * scale) as f32,
-                )
-            };
-            for part in &s.parts {
-                let rings: Vec<Vec<egui::Pos2>> = part.iter().map(|r| r.iter().map(to).collect()).collect();
-                ui.painter()
-                    .add(egui::Shape::mesh(crate::applique::scanline_mesh(&rings, color, inner)));
-            }
+            paint_sample(ui, rect.shrink2(egui::vec2(6.0, 4.0)), s, color, false);
         }
         None => {
             ui.painter().text(
@@ -1470,16 +1480,19 @@ pub fn windows(ctx: &egui::Context, st: &mut AppState) {
     .default_width(320.0)
     .show(ctx, |ui| {
         let r = if d.badge {
-            crate::letter_control::badge_text_ui(ui, &mut d.text).1
+            crate::letter_control::badge_text_ui(ui, &mut d.text, None).1
         } else {
             ui.label(tr("Text"));
-            ui.add(
+            let r = ui.add(
                 egui::TextEdit::multiline(&mut d.text)
                     .desired_rows(2)
                     .desired_width(300.0)
                     .hint_text(tr("Type the text. Enter: new line.")),
-            )
+            );
+            crate::characters::remember(ui.ctx(), &r, None, Default::default());
+            r
         };
+        crate::characters::button(ui, st);
         if d.focus {
             r.request_focus();
             d.focus = false;
@@ -2259,7 +2272,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
         false
     } else {
         if n.baseline.is_badge() && !n.direction.is_stacked() {
-            crate::letter_control::badge_text_ui(ui, &mut n.text).0
+            crate::letter_control::badge_text_ui(ui, &mut n.text, Some(id)).0
         } else {
             ui.label(tr("Text"));
             let text = ui.add(
@@ -2267,9 +2280,13 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
                     .desired_rows(2)
                     .desired_width(f32::INFINITY),
             );
+            crate::characters::remember(ui.ctx(), &text, Some(id), Default::default());
             text.has_focus()
         }
     };
+    if !shapes {
+        crate::characters::button(ui, st);
+    }
     if !has_font {
         ui.colored_label(
             ui.visuals().warn_fg_color,
@@ -2430,62 +2447,13 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
         ui.checkbox(&mut n.mitre_corners, tr("Mitre corners")).on_hover_text(tr(
             "Columns that meet at a corner sew as one column that turns. Off: one column stops and the next column starts over it.",
         ));
-        let mut row = |ui: &mut egui::Ui,
-                       label: &str,
-                       v: &mut f64,
-                       range: std::ops::RangeInclusive<f64>,
-                       word: crate::applique::Word| {
-            // Wrapped: the word after the slider can be long in a translation.
-            ui.horizontal_wrapped(|ui| {
-                crate::kit::field(ui, label).on_hover_text(word.1);
-                let r = ui.add(
-                    crate::workspace::slider(v, range)
-                        .clamping(egui::SliderClamping::Edits)
-                        .length_decimals(2),
-                );
-                crate::words::after_slider(ui, &r, (word.0)(*v));
-                drag |= crate::number_field::dragging(&r);
-            });
-        };
-        row(
-            ui,
-            tr("Density"),
-            &mut n.satin.spacing_mm,
-            0.2..=1.0,
-            (words::density, tr(words::DENSITY_HELP)),
-        );
-        row(
-            ui,
-            tr("Pull compensation"),
-            &mut n.satin.pull_compensation_mm,
-            0.0..=1.0,
-            (words::pull, tr(words::PULL_HELP)),
-        );
+        drag |= crate::letter_stitches::column_type_ui(ui, st, &mut n.satin).dragging;
         drag |= crate::stitch_control::underlay_fields(ui, "letter_satin_underlay", &mut n, false);
     }
     if fills > 0 {
         ui.separator();
         ui.strong(tr("Fill"));
-        ui.horizontal_wrapped(|ui| {
-            crate::kit::field(ui, tr("Density")).on_hover_text(tr(words::DENSITY_HELP));
-            let r = ui.add(
-                crate::workspace::slider(&mut n.fill.spacing_mm, 0.2..=1.0)
-                    .clamping(egui::SliderClamping::Edits)
-                    .length_decimals(2),
-            );
-            words::after_slider(ui, &r, words::density(n.fill.spacing_mm));
-            drag |= crate::number_field::dragging(&r);
-        });
-        ui.horizontal(|ui| {
-            crate::kit::field(ui, tr("Angle"));
-            let r = ui.add(
-                crate::workspace::slider(&mut n.fill.angle_deg, 0.0..=179.0)
-                    .clamping(egui::SliderClamping::Edits)
-                    .suffix("°")
-                    .fixed_decimals(0),
-            );
-            drag |= crate::number_field::dragging(&r);
-        });
+        drag |= crate::letter_stitches::fill_type_ui(ui, st, &mut n.fill).dragging;
         drag |= crate::stitch_control::underlay_fields(ui, "letter_fill_underlay", &mut n, true);
     }
     knockout_ui(ui, &mut n, st.shaping.overlap_mm, &mut drag);
@@ -2498,7 +2466,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
 /// Gives lettering object `id` (now `l`) the settings of the panel, `n`
 /// (`layout`: a change of the baseline or the envelope). The changes merge
 /// into one undo step while `merging` (the user types or drags).
-fn change_lettering(st: &mut AppState, id: ObjectId, l: &Lettering, mut n: Lettering, layout: bool, merging: bool) {
+pub fn change_lettering(st: &mut AppState, id: ObjectId, l: &Lettering, mut n: Lettering, layout: bool, merging: bool) {
     // Only the merge of this panel ends here: a drag on the canvas (move,
     // turn, scale) keeps its one undo step.
     let key = MergeKey::new(format!("{}:lettering", id.0));
@@ -2709,6 +2677,9 @@ fn style_ui(ui: &mut egui::Ui, st: &AppState, n: &mut Lettering, drag: &mut bool
         n.font.style = style;
         n.bold = made_bold;
         n.italic = made_italic;
+    }
+    if !n.from_shapes() && !n.direction.is_stacked() {
+        *drag |= crate::letter_control::flourish_ui(ui, n);
     }
     if let Some(u) = &mut n.underline {
         ui.horizontal(|ui| {

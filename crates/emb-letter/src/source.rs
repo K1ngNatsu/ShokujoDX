@@ -78,6 +78,11 @@ pub trait LetterSource {
     fn tuning(&self, _letter: u32, _stitch: LetterStitch, _scale: f64) -> Vec<PartTuning> {
         Vec::new()
     }
+    /// All characters that the source has a letter for, in the order of
+    /// their codes, with no spaces and no characters without a shape.
+    fn characters(&self) -> Vec<char> {
+        Vec::new()
+    }
     /// The glyphs of one line of text, shaped (see [`crate::shape`]): the
     /// letters of the source for the line, with ligatures, the forms that
     /// depend on the place of a letter, marks, and text from right to
@@ -115,6 +120,10 @@ fn size_range_from(ratio: f64, stitch: LetterStitch, min_satin: f64, min_height:
 }
 
 impl LetterSource for Font {
+    fn characters(&self) -> Vec<char> {
+        Font::characters(self)
+    }
+
     fn font_ref(&self) -> FontRef {
         Font::font_ref(self)
     }

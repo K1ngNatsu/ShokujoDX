@@ -762,6 +762,33 @@ pub fn lay_out(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> Laid {
         } else {
             HashMap::new()
         };
+        // The flourishes are letters with no text, as the underline: those at
+        // the start of the line sew before its letters.
+        let ornament = |parts: Vec<emb_model::SatinGeometry>| Letter {
+            text: String::new(),
+            line: line_no,
+            index: bases[line_no] + lines[line_no].chars().count(),
+            frame: Transform::IDENTITY,
+            center: Point::new(line_span.map_or(0.0, |(a, b)| (a + b) / 2.0), y),
+            parts: parts
+                .into_iter()
+                .map(|geometry| ObjectKind::Satin {
+                    geometry,
+                    params: l.satin.clone(),
+                })
+                .collect(),
+            fixed: false,
+            tuning: Vec::new(),
+        };
+        let mut depth = 0.0_f64;
+        let flourish = |depth: f64| match (&l.flourish, line_span) {
+            (Some(f), Some(span)) => crate::flourish::columns(&baseline, y, span, look.height, depth, f),
+            _ => Default::default(),
+        };
+        let first = flourish(0.0).0;
+        if !first.is_empty() {
+            letters.push(ornament(first));
+        }
         for p in placed {
             let edit = l.edit(p.index);
             let text = p.text;
@@ -775,6 +802,10 @@ pub fn lay_out(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> Laid {
                 for q in &mut parts {
                     q.transform(&Transform::translate(bold_w, 0.0));
                 }
+            }
+            if l.flourish.is_some() {
+                let low = parts.iter().filter_map(|q| q.control_bbox()).map(|b| b.max.y);
+                depth = low.fold(depth, f64::max);
             }
             let half = p.advance / 2.0;
             let at = upright
@@ -806,6 +837,10 @@ pub fn lay_out(l: &Lettering, src: &(impl LetterSource + ?Sized)) -> Laid {
                 fixed,
                 tuning,
             });
+        }
+        let last = flourish(depth).1;
+        if !last.is_empty() {
+            letters.push(ornament(last));
         }
         // The underline is a letter with no text, at the index of the line
         // break (no edit uses that index).

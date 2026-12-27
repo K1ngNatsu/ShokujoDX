@@ -7,6 +7,7 @@ use eframe::egui;
 use emb_model::letter_layout::{MAX_SLANT_DEG, MAX_SPACING_STEPS};
 use emb_model::{Baseline, Fit, FitWay, LetterConnection, LetterOrder, Lettering, LineOrder, SpacingStep};
 
+use crate::characters::BadgeField;
 use crate::i18n::tr;
 use crate::stitch_control::folded;
 use crate::workspace::Length;
@@ -18,6 +19,7 @@ pub fn changes_shape(l: &Lettering, n: &Lettering) -> bool {
         || n.width_percent != l.width_percent
         || n.slant_deg != l.slant_deg
         || n.spacing_table != l.spacing_table
+        || n.flourish != l.flourish
 }
 
 /// `true` if the change from `l` to `n` gives the letters other routes: they
@@ -156,28 +158,33 @@ pub fn oval_ui(ui: &mut egui::Ui, b: &mut Baseline, drag: &mut bool) -> bool {
 /// The text of a badge in three fields: the top, the middle and the bottom.
 /// Returns `true` while the user types in one of them, and the field of the
 /// top.
-pub fn badge_text_ui(ui: &mut egui::Ui, text: &mut String) -> (bool, egui::Response) {
+pub fn badge_text_ui(
+    ui: &mut egui::Ui,
+    text: &mut String,
+    object: Option<emb_model::ObjectId>,
+) -> (bool, egui::Response) {
     let (mut top, mut middle, mut bottom) = badge_parts(text);
     let mut typing = false;
     let mut changed = false;
-    let mut row = |ui: &mut egui::Ui, label: &str, value: &mut String, many: bool| {
+    let mut row = |ui: &mut egui::Ui, label: &str, value: &mut String, part: BadgeField| {
         ui.horizontal(|ui| {
             crate::kit::field(ui, label);
-            let edit = if many {
+            let edit = if part == BadgeField::Middle {
                 egui::TextEdit::multiline(value).desired_rows(1)
             } else {
                 egui::TextEdit::singleline(value)
             };
             let r = ui.add(edit.desired_width(ui.available_width().min(220.0)));
+            crate::characters::remember(ui.ctx(), &r, object, part);
             typing |= r.has_focus();
             changed |= r.changed();
             r
         })
         .inner
     };
-    let first = row(ui, tr("Top text"), &mut top, false);
-    row(ui, tr("Middle text"), &mut middle, true);
-    row(ui, tr("Bottom text"), &mut bottom, false);
+    let first = row(ui, tr("Top text"), &mut top, BadgeField::Top);
+    row(ui, tr("Middle text"), &mut middle, BadgeField::Middle);
+    row(ui, tr("Bottom text"), &mut bottom, BadgeField::Bottom);
     if changed {
         *text = badge_text(&top, &middle, &bottom);
     }
@@ -185,7 +192,7 @@ pub fn badge_text_ui(ui: &mut egui::Ui, text: &mut String) -> (bool, egui::Respo
 }
 
 /// The top, the middle and the bottom line of the text of a badge.
-fn badge_parts(text: &str) -> (String, String, String) {
+pub fn badge_parts(text: &str) -> (String, String, String) {
     let lines: Vec<&str> = text.split('\n').collect();
     match lines.as_slice() {
         [] => Default::default(),
@@ -196,12 +203,74 @@ fn badge_parts(text: &str) -> (String, String, String) {
 
 /// The text of a badge with these lines. With no middle, the text has two
 /// lines.
-fn badge_text(top: &str, middle: &str, bottom: &str) -> String {
+pub fn badge_text(top: &str, middle: &str, bottom: &str) -> String {
     match (middle.is_empty(), bottom.is_empty()) {
         (true, true) => top.to_string(),
         (true, false) => format!("{top}\n{bottom}"),
         _ => format!("{top}\n{middle}\n{bottom}"),
     }
+}
+
+/// The flourish: its shape, its place and its size. Returns `true` while a
+/// field is dragged.
+pub fn flourish_ui(ui: &mut egui::Ui, n: &mut Lettering) -> bool {
+    use emb_model::{Flourish, FlourishPlace, FlourishShape};
+    let shape_name = |s: Option<FlourishShape>| match s {
+        None => tr("None"),
+        Some(FlourishShape::Swash) => tr("Swash"),
+        Some(FlourishShape::Curl) => tr("One curl"),
+        Some(FlourishShape::Scroll) => tr("Two curls"),
+        Some(FlourishShape::Leaves) => tr("Leaves"),
+    };
+    let place_name = |p: FlourishPlace| match p {
+        FlourishPlace::Sides => tr("At both ends"),
+        FlourishPlace::Start => tr("At the left end"),
+        FlourishPlace::End => tr("At the right end"),
+        FlourishPlace::Under => tr("Under the line"),
+    };
+    ui.horizontal(|ui| {
+        crate::kit::field(ui, tr("Flourish")).on_hover_text(tr(
+            "An ornament at the ends of each line of text, or under it. It goes with the text, its font and its height.",
+        ));
+        let now = n.flourish.map(|f| f.shape);
+        let mut want = now;
+        egui::ComboBox::from_id_salt("flourish_shape")
+            .selected_text(shape_name(now))
+            .show_ui(ui, |ui| {
+                for s in std::iter::once(None).chain(FlourishShape::ALL.map(Some)) {
+                    ui.selectable_value(&mut want, s, shape_name(s));
+                }
+            });
+        if want != now {
+            n.flourish = want.map(|shape| Flourish {
+                shape,
+                ..n.flourish.unwrap_or_default()
+            });
+        }
+        if let Some(f) = &mut n.flourish {
+            egui::ComboBox::from_id_salt("flourish_place")
+                .selected_text(place_name(f.place))
+                .show_ui(ui, |ui| {
+                    for p in FlourishPlace::ALL {
+                        ui.selectable_value(&mut f.place, p, place_name(p));
+                    }
+                });
+        }
+    });
+    let mut drag = false;
+    if let Some(f) = &mut n.flourish {
+        ui.horizontal(|ui| {
+            crate::kit::field(ui, tr("Flourish size"));
+            let r = ui.add(
+                crate::workspace::slider(&mut f.size_percent, 50.0..=200.0)
+                    .clamping(egui::SliderClamping::Edits)
+                    .suffix(" %")
+                    .fixed_decimals(0),
+            );
+            drag = crate::number_field::dragging(&r);
+        });
+    }
+    drag
 }
 
 /// The name of a way to fit.

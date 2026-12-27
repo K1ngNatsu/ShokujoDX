@@ -2285,13 +2285,14 @@ const LAID_OUT: [&str; 7] = [
 /// The settings of lettering that its file leaves out while they are at
 /// their start (P27). A probe in [`is_setting`] does not find them all: some
 /// are words, some have parts that must be there.
-const LEFT_OUT: [&str; 6] = [
+const LEFT_OUT: [&str; 7] = [
     "width_percent",
     "slant_deg",
     "spacing_table",
     "fit",
     "upright",
     "line_order",
+    "flourish",
 ];
 
 /// All the settings of `kind` (of lettering also what the layout makes).

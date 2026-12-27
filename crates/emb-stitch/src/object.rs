@@ -191,7 +191,17 @@ pub fn too_large(obj: &DesignObject) -> bool {
         // columns are the settings of the lettering).
         ObjectKind::Lettering(l) => serde_json::to_value(l).map(|mut v| {
             if let Some(m) = v.as_object_mut() {
-                for key in ["height_mm", "letter_spacing_mm", "trim_over_mm", "underline", "shapes"] {
+                const IN_THE_OUTLINE: [&str; 8] = [
+                    "height_mm",
+                    "letter_spacing_mm",
+                    "trim_over_mm",
+                    "underline",
+                    "shapes",
+                    "fit",
+                    "lines",
+                    "spacing_table",
+                ];
+                for key in IN_THE_OUTLINE {
                     m.remove(key);
                 }
                 for edit in m.get_mut("edits").and_then(|e| e.as_array_mut()).into_iter().flatten() {
@@ -783,7 +793,13 @@ fn letter_sequence(l: &emb_model::Lettering, entry: Point) -> Vec<usize> {
 
 /// The area of a lettering part as rings (even-odd): where its stitches
 /// cover the fabric.
+///
+/// A part with an open stitch type (zigzag, E stitch, motifs) hides
+/// nothing: it has no area here (P27 Milestone 6, ADR 0295).
 fn part_area(k: &ObjectKind) -> Vec<Vec<Point>> {
+    if is_open(k) {
+        return Vec::new();
+    }
     let rings = |p: &emb_geom::Path| -> Vec<Polyline> { p.flatten(0.1) };
     match k {
         ObjectKind::Satin { geometry, .. } => {
@@ -801,6 +817,16 @@ fn part_area(k: &ObjectKind) -> Vec<Vec<Point>> {
             .map(|pl| pl.points)
             .collect(),
         _ => Vec::new(),
+    }
+}
+
+/// The stitch type of a part is open: the fabric, and each travel stitch
+/// on it, shows between its stitches.
+fn is_open(k: &ObjectKind) -> bool {
+    match k {
+        ObjectKind::Satin { params, .. } => params.pattern.is_open(),
+        ObjectKind::Fill { params, .. } => params.pattern.is_open(),
+        _ => false,
     }
 }
 
@@ -1417,7 +1443,16 @@ fn lettering_runs(l: &emb_model::Lettering, entry: Point, exit: Option<Point>) -
             // The end edge of the part before (in this letter, or the last
             // part of the letter before), if it has ends.
             let mut anchor: Option<(Point, Point)> = before.take();
+            // Under open stitches the travel of the font shows: it does not
+            // sew, and the parts join as near parts do, or with a trim.
+            let open = parts.iter().any(is_open);
+            let travel = |k: usize| {
+                matches!(parts[k], ObjectKind::Running { .. }) && !letter.tuning.get(k).is_some_and(|t| t.stroke)
+            };
             for (k, part) in parts.iter().enumerate() {
+                if open && travel(k) {
+                    continue;
+                }
                 let ends = part_ends(part);
                 let from = ends.map_or(w.needle, |(a, _)| a);
                 let next = parts.get(k + 1).and_then(part_ends).map(|(a, _)| a);

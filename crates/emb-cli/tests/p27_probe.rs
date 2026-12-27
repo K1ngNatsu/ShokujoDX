@@ -269,3 +269,103 @@ fn write_order_pictures() {
         }
     }
 }
+
+/// The stitch types of letters (Milestone 6) and the flourishes
+/// (Milestone 7) in the 3D look.
+#[test]
+#[ignore = "writes pictures; run it by hand"]
+fn write_type_and_flourish_pictures() {
+    use emb_model::{ColumnPattern, FillPattern, Flourish, FlourishPlace, FlourishShape, SatinParams};
+    let dir = std::path::PathBuf::from(std::env::var("EMB_P27_PICTURES").expect("EMB_P27_PICTURES=<folder>"));
+    std::fs::create_dir_all(&dir).expect("the folder is made");
+    for (k, name) in [(0, "Block Sans"), (1, "tt:Lato"), (2, "Pacifico")] {
+        let mut s = Scene::new();
+        for p in ColumnPattern::ALL {
+            s.add("Robes", name, 25.0, |l| l.satin = SatinParams::with_pattern(p));
+        }
+        s.add("Robes", name, 25.0, |l| l.satin.jagged_mm = 1.5);
+        s.write(&dir.join(format!("types-{k}.png")), 5.0);
+        let mut s = Scene::new();
+        for p in [
+            FillPattern::Motif {
+                motif: Default::default(),
+                length_mm: 5.0,
+                height_mm: 3.0,
+                stagger: 0.5,
+                gradient: 1.0,
+                globe: false,
+            },
+            FillPattern::Contour,
+            FillPattern::Offset,
+            FillPattern::Stipple {
+                style: Default::default(),
+            },
+            FillPattern::ProgramSplit {
+                pattern: Default::default(),
+                scale: 1.0,
+            },
+        ] {
+            s.add("Rob", name, 50.0, |l| {
+                l.stitch = emb_model::LetterStitch::Fill;
+                l.fill = l.fill.with_pattern(p.clone());
+            });
+        }
+        s.write(&dir.join(format!("fills-{k}.png")), 4.0);
+        for (size, height, px) in [("normal", 15.0, 6.0), ("small", 6.0, 14.0)] {
+            let mut s = Scene::new();
+            for shape in FlourishShape::ALL {
+                for place in [FlourishPlace::Sides, FlourishPlace::Under] {
+                    s.add("Emily", name, height, |l| {
+                        l.flourish = Some(Flourish {
+                            shape,
+                            place,
+                            size_percent: 100.0,
+                        });
+                    });
+                }
+            }
+            s.write(&dir.join(format!("flourish-{size}-{k}.png")), px);
+        }
+    }
+}
+
+/// P27 Milestone 6: under an open stitch type the travel of the font does
+/// not sew, and each type sews with the text still a text.
+#[test]
+fn open_letters_have_no_travel_that_shows() {
+    use emb_model::{ColumnPattern, SatinParams};
+    let f = font("Block Sans");
+    let points = |l: &Lettering| -> Vec<Point> {
+        let mut design = Design::new("P27");
+        let thread = design.add_thread("Blue", Rgb(20, 60, 140));
+        design.add_object(thread, ObjectKind::Lettering(Box::new(l.clone())));
+        emb_stitch::build_plan(&design, &Default::default(), &mut Default::default())
+            .stitches
+            .records
+            .iter()
+            .map(|r| r.pos)
+            .collect()
+    };
+    for p in ColumnPattern::ALL {
+        let mut l = Lettering::new("Robes", f.source().font_ref(), 25.0, Point::ZERO);
+        l.satin = SatinParams::with_pattern(p);
+        emb_letter::relayout(&mut l, f.source());
+        assert_eq!(l.text, "Robes");
+        let mut bare = l.clone();
+        for x in &mut bare.letters {
+            x.parts.retain(|k| !matches!(k, ObjectKind::Running { .. }));
+            x.tuning.clear();
+        }
+        let (a, b) = (points(&l), points(&bare));
+        assert!(a.len() > 100, "{p:?}");
+        if p.is_open() {
+            assert!(a == b, "{p:?}: the travel runs do not sew");
+        } else {
+            assert!(a != b, "{p:?}: the travel runs sew");
+        }
+        println!(
+            "{p:?}: {} trims",
+            trims_of("Robes", &f, 25.0, &|l| l.satin = SatinParams::with_pattern(p)).0
+        );
+    }
+}

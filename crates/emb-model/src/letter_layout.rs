@@ -147,6 +147,82 @@ pub fn line_is_rtl(line: &str) -> bool {
     right > left
 }
 
+/// An ornament at the ends of the lines of a text, or under them (P27
+/// Milestone 7, ADR 0296). `emb_letter::flourish` makes its columns.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Flourish {
+    #[serde(default)]
+    pub shape: FlourishShape,
+    #[serde(default)]
+    pub place: FlourishPlace,
+    /// The size in percent of the standard size, which goes with the height
+    /// of the letters.
+    #[serde(default = "hundred")]
+    pub size_percent: f64,
+}
+
+fn hundred() -> f64 {
+    100.0
+}
+
+impl Default for Flourish {
+    fn default() -> Self {
+        Flourish {
+            shape: FlourishShape::default(),
+            place: FlourishPlace::default(),
+            size_percent: 100.0,
+        }
+    }
+}
+
+/// The shape of a [`Flourish`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FlourishShape {
+    /// A wave that gets thin at its ends.
+    #[default]
+    Swash,
+    /// A line that rolls up at its end.
+    Curl,
+    /// Two rolls, one up and one down.
+    Scroll,
+    /// A stem with leaves.
+    Leaves,
+}
+
+impl FlourishShape {
+    pub const ALL: [FlourishShape; 4] = [
+        FlourishShape::Swash,
+        FlourishShape::Curl,
+        FlourishShape::Scroll,
+        FlourishShape::Leaves,
+    ];
+}
+
+/// Where a [`Flourish`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FlourishPlace {
+    /// At the two ends of each line.
+    #[default]
+    Sides,
+    /// At the left end.
+    Start,
+    /// At the right end.
+    End,
+    /// Under each line, as wide as the line.
+    Under,
+}
+
+impl FlourishPlace {
+    pub const ALL: [FlourishPlace; 4] = [
+        FlourishPlace::Sides,
+        FlourishPlace::Start,
+        FlourishPlace::End,
+        FlourishPlace::Under,
+    ];
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
