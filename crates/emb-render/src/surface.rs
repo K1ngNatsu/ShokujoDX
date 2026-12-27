@@ -58,6 +58,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use emb_geom::{BBox, Point, Transform};
 use emb_model::{Rgb, ThreadKind, Weave};
 
+use crate::cloth::ClothMap;
 use crate::fabric::{Fabric, Ground, PILE_HIDE, PILE_PRESS, PILE_PRESS_FROM, PILE_RADIUS_MM, PILE_SOFT_MM};
 use crate::strand::Strand;
 use crate::thread3d::Lighting;
@@ -193,6 +194,8 @@ pub struct Piece {
     pub rings: Vec<Vec<Point>>,
     pub color: Rgb,
     pub kind: PieceKind,
+    /// The picture of its fabric (P29, ADR 0301), in place of the color.
+    pub cloth: Option<ClothMap>,
 }
 
 /// The kinds of [`Piece`].
@@ -220,6 +223,7 @@ impl Piece {
                 weave,
                 size_mm: weave.default_mm(),
             },
+            cloth: None,
         }
     }
 
@@ -240,6 +244,7 @@ impl Piece {
                 .collect(),
             color: self.color,
             kind,
+            cloth: self.cloth.as_ref().map(|c| c.moved(t)),
         }
     }
 
@@ -1984,7 +1989,7 @@ impl Laid {
                             let cut = 0.4 + 0.6 * (d / CUT_EDGE_MM).sqrt();
                             let k = (py * w + px) as usize;
                             t.height[k] = ((PIECE_MM + (relief.height_at(q.x, q.y) - 0.5) * depth) * cut) as f32;
-                            t.color[k] = c;
+                            t.color[k] = piece.cloth.as_ref().map_or(c, |m| m.rgb(q, 1.0 / ppm));
                             t.material[k] = material::PIECE;
                             t.cover[k] = 255;
                         }

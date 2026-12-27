@@ -201,7 +201,7 @@ fn encode(design: &StitchDesign) -> Vec<(Low, i32, i32)> {
                 out.push((Low::Stitch, p.0, p.1));
                 cur = p;
             }
-            StitchKind::Jump => {
+            StitchKind::Jump | StitchKind::FrameOut => {
                 if p != cur || empty {
                     gap_jumps(&mut out, cur, p);
                     out.push((Low::Jump, p.0, p.1));

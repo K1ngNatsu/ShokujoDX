@@ -318,14 +318,14 @@ fn colorway_section(ui: &mut egui::Ui, st: &mut AppState) {
         if let Some(c) = swatch_picker(ui, shown, tip) {
             st.doc
                 .edit_merged(tr("Background color"), MergeKey::new("background"), |d| {
-                    d.background = Some(c)
+                    d.set_background_color(Some(c))
                 });
         }
         if ui
             .add_enabled(background.is_some(), egui::Button::new(tr("None")))
             .clicked()
         {
-            st.doc.edit(tr("Background color"), |d| d.background = None);
+            st.doc.edit(tr("Background color"), |d| d.set_background_color(None));
         }
     });
     // The second color of the fabric (ADR 0127).
@@ -339,7 +339,10 @@ fn colorway_section(ui: &mut egui::Ui, st: &mut AppState) {
         if let Some(c) = swatch_picker(ui, mix.unwrap_or(Rgb(255, 255, 255)), tip) {
             st.doc
                 .edit_merged(tr("Second fabric color"), MergeKey::new("fabric_mix"), |d| {
-                    d.fabric_mix = Some(c)
+                    d.fabric_mix = Some(c);
+                    // The two colors take the place of a picture.
+                    d.background_picture = None;
+                    d.background_before = None;
                 });
         }
         if ui

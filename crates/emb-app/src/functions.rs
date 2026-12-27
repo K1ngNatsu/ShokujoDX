@@ -474,6 +474,7 @@ pub fn kind_name(k: StitchKind) -> &'static str {
         StitchKind::End => tr("End"),
         StitchKind::Slow => tr("Slow"),
         StitchKind::Fast => tr("Normal speed"),
+        StitchKind::FrameOut => tr("Frame out"),
     }
 }
 

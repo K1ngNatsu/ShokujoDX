@@ -278,7 +278,7 @@ fn long_jumps(recs: &[StitchRecord], trim_mm: f64) -> Vec<(usize, usize, f64)> {
                 first_jump.get_or_insert(i);
             }
             StitchKind::Trim | StitchKind::ColorChange | StitchKind::End => cut = true,
-            StitchKind::Stop | StitchKind::Slow | StitchKind::Fast => {}
+            StitchKind::Stop | StitchKind::Slow | StitchKind::Fast | StitchKind::FrameOut => {}
         }
     }
     out

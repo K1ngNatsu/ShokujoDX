@@ -58,6 +58,7 @@ This file has the notes of one area of the project. The 3D thread look: the benc
 
 - The fabric (ADR 0127): `emb_render::fabric` keeps one repeat of each fabric as a relief (`Fabric::shared(weave, size)`: height, direction and second color of each texel; nine `emb_model::Weave`s at the size of the preset, `Fabric::weave_size`) and lights it (`Fabric::shade` gives a `Shade` with zoom levels; its mean in the default light is the fabric color).
 - The canvas (`viewtools::draw_fabric`, the level of `fabric::level_for`), the surface pictures (`sheen::light`), the 3D pictures (`raster::Look::fabric` is a `FabricLook`, from `AppState::fabric_look`) and the product view use it.
+- The repeat of a fabric shows in patches (ADR 0350, `fabric::Patches`), so there is no grid: `Shade::at` and `Fabric::height_at` repeat after `SPAN` repeats (the canvas texture is `Shade::span` large), and a product uses `Shade::at_free`, which never repeats. A new weave with threads needs its turn in `Patches::new`.
 - A new weave needs a pattern in `fabric::sample` that repeats in whole units (no math library), its `params`, and its id in `data/fabrics.toml`.
 - The surface gets the fabric as a `Ground` (an argument of `Laid::block` and `surface_on`; `AppState::ground_of`, part of the variant of the tiles): the needle holes are in `Tile::open`, and on a pile with no topping (`Ground::sinks`, `Design::no_topping`) the pile hides threads in the finish of a block (`fabric::PILE_*`; `surface::apron_for` has the ground).
 - The second color of a fabric is `Design::fabric_mix` (in each colorway).
@@ -71,6 +72,7 @@ This file has the notes of one area of the project. The 3D thread look: the benc
 - The cut lines of cutting needles are not thread (`strand::Marks::cuts`); holes are `Tile::behind` and show `sheen::BEHIND`.
 - `Ground` has `lace` (no fabric, no shadow on it) and `loft_mm` (the fabric preset `quilt`: the fabric rises from the stitches in the finish of a block).
 - `Weave::Aida` and the preset `aida` are for cross stitch; `AppliqueParams::weave` is the weave of appliqué fabric.
+- A picture of a fabric (ADR 0301) is `emb_render::cloth`: the canvas, the surface pictures and the sheets take its pixels there; a flat sheet shows its mean color (`Design::piece_color`).
 - `Lighting::lights_off` (View > Thread Look > Lights off) is the look for glow thread; metallic thread has glints on the crests of the plies in the light step (not linear in the plies, so they go to their mean below `sheen::GLINT_FROM_PX` and the zoom levels keep the mean light).
 - The reference designs `view-rhinestones`, `view-cutwork`, `view-lace`, `view-cross-stitch` and `view-quilting` show them.
 - A picture (backdrop, product photo) that cannot be decoded is noted (`backdrop_bad`, `product_bad`) and not decoded again in each frame.

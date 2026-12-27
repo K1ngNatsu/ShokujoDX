@@ -621,6 +621,9 @@ pub struct OutputOptions {
     /// clearance of its holes in mm.
     pub stone_template: bool,
     pub stone_clearance_mm: f64,
+    /// For a design with appliqué: the pattern sheet (PDF), and its numbers
+    /// on the worksheet (ADR 0306).
+    pub pattern: bool,
     /// The PNG picture with the flat thread look (else the 3D thread look,
     /// with the texture of the fabric under a background color).
     pub flat_picture: bool,
@@ -868,11 +871,26 @@ pub fn output(
     data.order = design.order.clone();
     data.status = design.status;
     data.tags = design.tags.clone();
-    data.background = design.background;
+    data.set_background(&design);
     if o.stone_template && design.stone_template(o.stone_clearance_mm).is_some() {
         for ext in ["svg", "pdf"] {
             let p = dir.join(format!("{name} template.{ext}"));
             write_stone_template(&design, &p, o.stone_clearance_mm, o.paper)?;
+            files.push(p);
+        }
+    }
+    if o.pattern {
+        data.fabric_pieces = emb_render::pattern_sheet::pieces(&design);
+        let shown = if design.name.is_empty() { &name } else { &design.name };
+        let (pages, large) = emb_render::pattern_sheet::pattern_sheets(&data.fabric_pieces, shown, o.paper);
+        if !large.is_empty() {
+            eprintln!("{name}: too large for the pattern sheet: piece {large:?}");
+        }
+        if !pages.is_empty() {
+            let p = dir.join(format!("{name} pattern.pdf"));
+            free(&p)?;
+            emb_geom::file::write(&p, emb_render::pdf::write(&pages, shown))
+                .map_err(|e| format!("{}: {e}", p.display()))?;
             files.push(p);
         }
     }
@@ -961,11 +979,12 @@ pub fn output(
 /// The look of the design picture: the 3D thread look on the fabric of the
 /// design (P10 Milestone 3, ADR 0127), or the flat look.
 pub fn picture_look(design: &Design, flat: bool) -> emb_render::raster::Look {
-    if flat {
-        return emb_render::raster::Look::default();
-    }
     let preset = emb_model::FabricCatalog::builtin().of(design);
-    emb_render::raster::Look::three_d(Some(emb_render::fabric::FabricLook::of(&preset, design)))
+    let fabric = Some(emb_render::fabric::FabricLook::of(&preset, design));
+    if flat {
+        return emb_render::raster::Look::flat(fabric);
+    }
+    emb_render::raster::Look::three_d(fabric)
 }
 
 /// Writes the rhinestone template of `design` (P9 Milestone 4): SVG or DXF

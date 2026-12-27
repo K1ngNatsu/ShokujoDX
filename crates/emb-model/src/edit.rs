@@ -168,6 +168,9 @@ impl ObjectKind {
                     for h in p.holes.iter_mut() {
                         *h = h.transformed(t);
                     }
+                    if let Some(f) = &mut p.picture {
+                        f.transform(t);
+                    }
                 }
             }
             ObjectKind::Lettering(l) => {
@@ -427,6 +430,17 @@ impl Design {
     /// Adds copies of objects from a clipboard. Threads that are not in this
     /// palette (by id and color) are added. Returns the new ids.
     pub fn paste_objects(&mut self, objects: &[DesignObject], threads: &[crate::Thread]) -> Vec<ObjectId> {
+        self.paste_objects_with(objects, threads, &[])
+    }
+
+    /// As [`Design::paste_objects`], with the pictures of the fabrics of the
+    /// objects (`Design::fabric_pictures_of`).
+    pub fn paste_objects_with(
+        &mut self,
+        objects: &[DesignObject],
+        threads: &[crate::Thread],
+        fabrics: &[crate::FabricPicture],
+    ) -> Vec<ObjectId> {
         let mut copies = Vec::with_capacity(objects.len());
         for obj in objects {
             let mut o = obj.clone();
@@ -435,6 +449,7 @@ impl Design {
             }
             copies.push(o);
         }
+        self.take_fabrics(&mut copies, fabrics);
         let ids = self.push_copies(self.next_object_id(), copies);
         self.regroup(&ids);
         ids

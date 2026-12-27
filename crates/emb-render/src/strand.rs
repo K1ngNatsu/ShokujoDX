@@ -24,6 +24,7 @@ use emb_model::{
 };
 
 use crate::FALLBACK_COLOR;
+use crate::cloth::ClothMap;
 use crate::surface::{Piece, PieceKind};
 
 /// The height of puff foam under its columns, mm (3 mm foam, pressed by
@@ -157,7 +158,7 @@ pub fn strands(design: &StitchDesign, marks: &Marks) -> Vec<Strand> {
                 thread_index += 1;
                 cut = true;
             }
-            StitchKind::Slow | StitchKind::Fast | StitchKind::Stop | StitchKind::End => {}
+            StitchKind::Slow | StitchKind::Fast | StitchKind::Stop | StitchKind::FrameOut | StitchKind::End => {}
         }
     }
     out
@@ -441,6 +442,7 @@ pub fn pieces(design: &Design) -> Vec<Piece> {
                 rings: rings_of(std::iter::once(outer).chain(holes), &to_out),
                 color: Rgb(255, 255, 255),
                 kind: PieceKind::Pad { height: PAD_MM },
+                cloth: None,
             });
         }
     }
@@ -468,6 +470,7 @@ pub fn pieces(design: &Design) -> Vec<Piece> {
             rings: vec![if closed { line } else { slit(&line) }],
             color: crate::sheen::BEHIND,
             kind: PieceKind::Hole,
+            cloth: None,
         });
     }
     for o in design.objects() {
@@ -475,11 +478,11 @@ pub fn pieces(design: &Design) -> Vec<Piece> {
             let mut pieces: Vec<&emb_model::AppliquePiece> = pieces.iter().collect();
             pieces.sort_by_key(|pc| pc.layer);
             for pc in pieces {
-                out.push(Piece::fabric(
-                    rings_of(std::iter::once(&pc.outer).chain(pc.holes.iter()), &to_out),
-                    pc.fabric_color(params),
-                    params.fabric_weave(),
-                ));
+                let rings = rings_of(std::iter::once(&pc.outer).chain(pc.holes.iter()), &to_out);
+                out.push(Piece {
+                    cloth: ClothMap::of_piece(design, pc, &to_out),
+                    ..Piece::fabric(rings, design.piece_color(pc, params), params.fabric_weave())
+                });
             }
         }
     }
@@ -494,6 +497,7 @@ pub fn pieces(design: &Design) -> Vec<Piece> {
             rings: vec![disk],
             color,
             kind: PieceKind::Stone { center: c, radius: r },
+            cloth: None,
         });
     }
     out

@@ -140,7 +140,7 @@ pub fn objects_from_stitches(sd: &StitchDesign) -> Vec<(usize, ObjectKind, Funct
     for r in &sd.records {
         match r.kind {
             StitchKind::Stitch => block.stitch(r.pos),
-            StitchKind::Jump => block.new_part = true,
+            StitchKind::Jump | StitchKind::FrameOut => block.new_part = true,
             StitchKind::Trim => {
                 block.new_part = true;
                 block.trim_pending = true;

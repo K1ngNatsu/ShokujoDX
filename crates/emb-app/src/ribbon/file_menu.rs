@@ -137,6 +137,7 @@ pub const FILE_GROUPS: [FileGroup; 9] = [
                 (Cmd::ExportOutlines, tr("Export Outlines (SVG, EMF)…")),
                 (Cmd::ExportInkstitch, tr("Export for Ink/Stitch (SVG)…")),
                 (Cmd::CutterFile, tr("Appliqué Cutter File (SVG, DXF)…")),
+                (Cmd::PatternSheet, tr("Appliqué Pattern Sheet (PDF)…")),
             ]
         },
     },

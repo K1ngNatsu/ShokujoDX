@@ -8,7 +8,7 @@ use emb_model::object::{
     ColumnPattern, CornerLimits, DensityStep, DirectionLine, FillPattern, Sculpt, TieWhen, UnderlayLayer,
 };
 use emb_model::{
-    Design, FunctionKind, LineBorder, ObjectId, ObjectKind, Rgb, RowEnds, RowOffsets, RunStyle, RunningParams,
+    Cover, Design, FunctionKind, LineBorder, ObjectId, ObjectKind, Rgb, RowEnds, RowOffsets, RunStyle, RunningParams,
     SatinGeometry, SatinParams, StitchFunction, StitchPlace, TrimMode, Underlay, project,
 };
 
@@ -244,6 +244,53 @@ fn cases() -> Vec<Case> {
     case!("a borer", 2, |d| {
         d.make_borer(&[ObjectId(RUN)], 1.0);
     });
+    // P29.
+    fn applique(d: &mut Design) -> &mut emb_model::AppliqueParams {
+        match &mut d.object_mut(ObjectId(APPLIQUE)).unwrap().kind {
+            ObjectKind::Applique { params, .. } => params,
+            _ => panic!(),
+        }
+    }
+    fn open_side(d: &mut Design) {
+        if let ObjectKind::Applique { pieces, .. } = &mut d.object_mut(ObjectId(APPLIQUE)).unwrap().kind {
+            pieces[0].open_edges = vec![0];
+        }
+    }
+    case!("offset of the placement line", 2, |d| applique(d)
+        .placement_outside_mm = 1.5);
+    case!("offset of no placement line", 1, |d| {
+        applique(d).placement = false;
+        applique(d).placement_outside_mm = 1.5;
+    });
+    case!("cutting line", 2, |d| applique(d).cut_line = Some(Default::default()));
+    case!("frame out", 2, |d| applique(d).frame_out = true);
+    case!("place of the frame, not used", 1, |d| d.frame_out =
+        Some(Point::new(0.0, -40.0)));
+    case!("zigzag cover", 2, |d| applique(d).set_cover_kind(Cover::Zigzag));
+    case!("raised cover", 2, |d| applique(d).set_cover_kind(Cover::Raised));
+    case!("E stitch cover", 2, |d| applique(d).set_cover_kind(Cover::EStitch));
+    case!("blanket stitch cover", 2, |d| applique(d)
+        .set_cover_kind(Cover::Blanket));
+    case!("corners of a satin cover", 2, |d| applique(d).cover_corners = true);
+    case!("no cover, with a new kind", 1, |d| {
+        applique(d).set_cover_kind(Cover::Blanket);
+        applique(d).cover = false;
+    });
+    case!("settings of no cover", 1, |d| {
+        applique(d).cover = false;
+        applique(d).cover_satin.repeats = 3;
+        applique(d).cover_corners = true;
+    });
+    case!("corners of a cover with an open side", 1, |d| {
+        applique(d).cover_corners = true;
+        open_side(d);
+    });
+    case!("open side", 1, open_side);
+    case!("frame out with nothing that sews", 1, |d| {
+        let p = applique(d);
+        (p.placement, p.tack_down, p.cover) = (false, emb_model::applique::TackDown::None, false);
+        p.frame_out = true;
+    });
     // P28 and P33: nothing that changes the stitches.
     case!("status and words", 1, |d| {
         d.status = Some(emb_model::order::DesignStatus::Approved);
@@ -251,6 +298,32 @@ fn cases() -> Vec<Case> {
     });
     case!("part of a thread", 1, |d| d.threads[0].part = "Border".into());
     all
+}
+
+/// Pictures do not change the stitches: an older program opens the design (ADR
+/// 0281, 0300, 0301).
+#[test]
+fn pictures_of_the_user_give_version_1() {
+    let version = |d: &Design| {
+        let value: serde_json::Value = serde_json::from_str(&project::to_string(d)).unwrap();
+        value["version"].as_u64().unwrap()
+    };
+    let backdrop = || emb_model::Backdrop::new("a.png", vec![1; 16], (4, 4), Point::ZERO, 50.0);
+    let mut d = base();
+    d.add_backdrop(backdrop());
+    assert_eq!(version(&d), 1, "one picture, as before");
+    d.add_backdrop(backdrop());
+    assert_eq!(version(&d), 1);
+    d.fabric_pictures.push(emb_model::FabricPicture {
+        id: 1,
+        name: "linen".into(),
+        data: std::sync::Arc::new(vec![1u8; 16]),
+        pixels: (4, 4),
+        width_mm: 20.0,
+        color: Rgb(200, 190, 180),
+    });
+    d.set_background_picture(Some(1));
+    assert_eq!(version(&d), 1);
 }
 
 #[test]

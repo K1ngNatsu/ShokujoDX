@@ -31,6 +31,7 @@ reads them. It does not write them. We have no sample file and no machine.
    and says why (`why_not_written`). It does not write a file that a machine can
    read in a wrong way.
 6. **SEW has no trim code**: the notes of the export say so, as for JEF.
+   Both have no move of the frame before a stop (ADR 0304), and a note says so.
 7. **They are a test in each list** (`TEST_FORMATS`): the Export window, the
    formats of Output Design, the formats of a machine of the user, the help and
    the README. No machine of the library has them, so no user gets such a file

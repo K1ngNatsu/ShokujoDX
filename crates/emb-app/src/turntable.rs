@@ -15,9 +15,10 @@ use std::sync::mpsc::{Receiver, channel};
 
 use eframe::egui::{self, Color32, Rect, TextureHandle, TextureOptions};
 use emb_geom::BBox;
-use emb_model::{Design, ProductKind, ProductView, Side};
+use emb_model::{Design, ProductView, Side};
 use emb_render::Segment;
 use emb_render::raster::Picture;
+use emb_render::surface::Piece;
 use emb_render::turntable::{Body, STEPS};
 
 use crate::app::AppState;
@@ -94,9 +95,14 @@ pub fn can_turn(d: &Design) -> bool {
     d.product.as_ref().is_some_and(|v| v.picture.is_none())
 }
 
-/// The pixels for each mm of the views of `kind`.
-fn view_px(kind: ProductKind) -> f64 {
-    let b = kind.bbox();
+/// The pixels for each mm of the views of `v` from its front.
+fn view_px(v: &ProductView) -> f64 {
+    let front = ProductView {
+        kind: v.kind.front(),
+        size: v.size.clone(),
+        ..ProductView::new(v.kind, v.color)
+    };
+    let b = front.drawn_bbox();
     (VIEW_SIDE / b.width().max(b.height() + 20.0)).min(MAX_PX_PER_MM)
 }
 
@@ -114,7 +120,7 @@ pub(crate) fn make_views(
         return;
     };
     let front_kind = v.kind.front();
-    let px = view_px(front_kind);
+    let px = view_px(v);
     let fine = px * 2.0;
     let back = design.from_hoop_transform();
     let open: Vec<Segment> = emb_render::segments(&plan.stitches)
@@ -129,17 +135,17 @@ pub(crate) fn make_views(
     let side = |side: Side| -> (Picture, BBox) {
         let two = front_kind.turned().is_some();
         let mut segments: Vec<Segment> = Vec::new();
+        let mut pieces: Vec<Piece> = Vec::new();
         if two || side == Side::Front {
             for e in v.extras.iter().filter(|e| e.visible && e.side == side) {
                 let to = v.origin + e.at;
-                segments.extend(crate::product::stitch_extra(e, machines).iter().map(|s| Segment {
-                    a: s.a + to,
-                    b: s.b + to,
-                    ..*s
-                }));
+                let sewn = crate::product::stitch_extra(e, machines).at(to);
+                segments.extend(sewn.segments);
+                pieces.extend(sewn.pieces);
             }
             if side == v.side() {
                 segments.extend_from_slice(&open);
+                pieces.extend(emb_render::product::fabric_of(design));
             }
         }
         let view = ProductView {
@@ -147,7 +153,7 @@ pub(crate) fn make_views(
             ..v.clone()
         };
         let area = emb_render::product::turn_area(&view);
-        let pic = emb_render::product::turn_side(&view, &segments, fine, crate::product::THREAD_MM, look);
+        let pic = emb_render::product::turn_side(&view, &segments, &pieces, fine, crate::product::THREAD_MM, look);
         (pic, area)
     };
     let (front, front_area) = side(Side::Front);
@@ -156,8 +162,7 @@ pub(crate) fn make_views(
     }
     let (back_pic, back_area) = side(Side::Back);
     let body = Body::new(
-        front_kind,
-        v.origin,
+        v,
         emb_render::turntable::Side {
             picture: &front,
             area: front_area,
@@ -507,7 +512,7 @@ fn contents(ui: &mut egui::Ui, st: &mut AppState) {
 
 #[cfg(test)]
 mod tests {
-    use emb_model::Rgb;
+    use emb_model::{ProductKind, Rgb};
 
     use super::*;
     use crate::test_util::Harness;

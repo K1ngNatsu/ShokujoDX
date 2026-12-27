@@ -52,8 +52,9 @@ fn corpus_files_open_as_the_same_stitches() {
             // A format with no stop writes a stop as a color change, and the
             // plan trims at each color change: a stop with no trim before it
             // (the stop of an appliqué) gets a trim.
-            let untrimmed = s
-                .records
+            // (The trim is before the frame goes out, ADR 0304.)
+            let kept: Vec<_> = s.records.iter().filter(|r| r.kind != StitchKind::FrameOut).collect();
+            let untrimmed = kept
                 .windows(2)
                 .filter(|w| w[1].kind == StitchKind::Stop && w[0].kind != StitchKind::Trim)
                 .count();

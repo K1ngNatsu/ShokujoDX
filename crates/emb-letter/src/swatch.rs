@@ -563,8 +563,11 @@ pub fn swatches(
     out.fabric_mix = design.fabric_mix;
     out.no_topping = design.no_topping;
     out.background = design.background;
+    out.background_picture = design.background_picture;
+    out.fabric_pictures.clone_from(&design.fabric_pictures);
     out.trim_gap_mm = design.trim_gap_mm;
     out.travel_stitch_mm = design.travel_stitch_mm;
+    out.frame_out = design.frame_out;
     let center = design.hoop.center;
     let origin = Point::new(center.x - size.0 / 2.0, center.y - size.1 / 2.0);
     let label_thread = objects[0].thread;

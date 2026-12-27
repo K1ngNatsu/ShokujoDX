@@ -203,7 +203,7 @@ fn files_part(ui: &mut egui::Ui, m: &MachineProfile, f: &mut FileSettings) {
     ui.label(egui::RichText::new(tr("In the design")).strong());
     if holds(FilePart::NoTrims) {
         ui.checkbox(&mut f.no_trims, tr("No trims")).on_hover_text(tr(
-            "For a machine with no trimmer: the file has no code to cut the thread, and you cut the threads by hand. Cut lines keep their trims. In a DST or TAP file, a long jump can still be a trim for the machine: see the number of jumps for a trim.",
+            "For a machine with no trimmer: the file has no code to cut the thread, and you cut the threads by hand. Cut lines keep their trims, and there is a trim before the frame moves out. In a DST or TAP file, a long jump can still be a trim for the machine: see the number of jumps for a trim.",
         ));
         if f.no_trims {
             ui.indent("end_trim", |ui| {
@@ -288,6 +288,7 @@ pub fn sew_time_window(ctx: &egui::Context, st: &mut AppState) {
     let mut s = st.settings.clone();
     let mut file = machine.as_ref().map(|m| (m.id.clone(), m.file.clone()));
     let unfold = st.unfold_machine_files.take();
+    let mut again = false;
     crate::dock::docked(
         crate::kit::Window::new(tr("Machine Settings")).id(egui::Id::new("Machine Settings")),
         ctx,
@@ -457,7 +458,7 @@ pub fn sew_time_window(ctx: &egui::Context, st: &mut AppState) {
                 }
                 ui.separator();
                 let width = ui.available_width();
-                egui::CollapsingHeader::new(egui::RichText::new(tr("Machine Files")).strong())
+                let files = egui::CollapsingHeader::new(egui::RichText::new(tr("Machine Files")).strong())
                     .id_salt("machine files")
                     .open(unfold)
                     .show(ui, |ui| {
@@ -466,11 +467,21 @@ pub fn sew_time_window(ctx: &egui::Context, st: &mut AppState) {
                             files_part(ui, &m, f);
                         }
                     });
+                if unfold == Some(true) {
+                    // The part that a link opens is under the others: go to it,
+                    // until all of it is there.
+                    files.header_response.scroll_to_me(Some(egui::Align::TOP));
+                    again = files.openness < 1.0;
+                }
             });
     });
     st.set_settings(s);
     if let Some((id, f)) = file {
         st.set_machine_file(&id, f);
+    }
+    if again {
+        st.unfold_machine_files = unfold;
+        ctx.request_repaint();
     }
     if !open {
         st.show_sew_times = false;

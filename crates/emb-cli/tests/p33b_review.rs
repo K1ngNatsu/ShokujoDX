@@ -508,6 +508,12 @@ fn the_offset_of_the_knife_and_the_field_of_the_hoop() {
     let m = machine("dst", file(12.0));
     assert!(out(-edge, &m) && !out(edge, &m) && !out(0.0, &m));
     assert!(!out(-edge, &machine("dst", file(0.0))));
+    // A U01 file has no offset: no warning.
+    let u01 = MachineProfile {
+        formats: vec!["u01".into()],
+        ..machine("u01", file(12.0))
+    };
+    assert!(u01.borer().is_some() && !out(-edge, &u01));
     // The same as in the file.
     let d = at(-edge);
     let back = read_machine("dst", &write("dst", &d, &m)).unwrap();

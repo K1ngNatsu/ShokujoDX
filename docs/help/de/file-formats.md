@@ -107,7 +107,9 @@ Ein Projekt (EMBPROJ) öffnet sich in einer älteren Version des Programms, wenn
 diese es gleich sticken kann. Hat das Design eine Einstellung, die Version
 0.9.0 nicht kennt, zum Beispiel wiederholte Satinstiche, eigene Vernähstiche
 oder Buchstaben mit eigenem Garn, dann meldet diese Version, dass die Datei
-neuer ist, und öffnet sie nicht.
+neuer ist, und öffnet sie nicht. Ein zweites Hintergrundbild und Stoffbilder
+kennt sie nicht: Sie öffnet das Design ohne sie, und wenn sie es speichert,
+sind sie weg.
 
 ## Namen von Maschinen und Formaten
 

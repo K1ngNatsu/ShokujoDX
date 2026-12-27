@@ -114,8 +114,10 @@ pub enum DragOp {
         current: Pos2,
         additive: bool,
     },
-    /// Moves the unlocked backdrop picture.
+    /// Moves an unlocked backdrop picture (its place in the list), which is
+    /// the current one then.
     Backdrop {
+        picture: usize,
         start: Point,
         origin: Point,
         key: MergeKey,
@@ -333,9 +335,10 @@ pub fn begin_drag(st: &mut AppState, map: &ViewMap, press: Pos2, mods: Modifiers
                 key: new_key(st, "move"),
             });
         }
-        None if crate::backdrop::grabs(st, map.to_design(press)) => {
-            let origin = st.doc.design().backdrop.as_ref().map_or(Point::ZERO, |b| b.origin);
+        None if let Some(picture) = crate::backdrop::grabs(st, map.to_design(press)) => {
+            let origin = st.doc.design().backdrops()[picture].origin;
             st.drag = Some(DragOp::Backdrop {
+                picture,
                 start: map.to_design(press),
                 origin,
                 key: new_key(st, "backdrop"),
@@ -485,9 +488,15 @@ pub fn update_drag(st: &mut AppState, map: &ViewMap, pos: Pos2, mods: Modifiers)
         | DragOp::Letter { .. }
         | DragOp::Baseline { .. }
         | DragOp::Guide { .. } => {}
-        DragOp::Backdrop { start, origin, key } => {
+        DragOp::Backdrop {
+            picture,
+            start,
+            origin,
+            key,
+        } => {
             let to = *origin + (p - *start);
             st.doc.edit_merged(tr("Move backdrop"), key.clone(), |d| {
+                d.set_current_backdrop(*picture);
                 if let Some(b) = d.backdrop.as_mut() {
                     b.origin = to;
                 }
@@ -679,7 +688,7 @@ pub fn hover_cursor(st: &AppState, map: &ViewMap, pos: Pos2) -> Option<CursorIco
         });
     }
     let Some(id) = canvas::pick(st, map.view.to_mm(map.rect, pos)) else {
-        return crate::backdrop::grabs(st, map.to_design(pos)).then_some(CursorIcon::Grab);
+        return crate::backdrop::grabs(st, map.to_design(pos)).map(|_| CursorIcon::Grab);
     };
     st.selection.contains(id).then_some(CursorIcon::Move)
 }

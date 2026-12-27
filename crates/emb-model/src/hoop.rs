@@ -76,6 +76,10 @@ impl HoopPosition {
     }
 }
 
+/// The place where the frame goes out to is at least this far inside the
+/// field, mm.
+const FRAME_OUT_MARGIN_MM: f64 = 5.0;
+
 impl HoopPreset {
     /// The registration marks of a new layout: each hooping needs them, but
     /// not the positions of a hoop, because the fabric stays in it. A hoop
@@ -129,6 +133,43 @@ impl HoopPreset {
             }
             HoopShape::Oval | HoopShape::Circle => Path::ellipse(center, w / 2.0, h / 2.0),
         })
+    }
+
+    /// The place in the field made smaller by `margin` that is nearest to
+    /// `p` (relative to the hoop center), or near it in an oval. A field with
+    /// no such place gives the center.
+    pub fn nearest_inside(&self, p: Point, margin: f64) -> Point {
+        let hw = (self.width_mm / 2.0 - margin).max(0.0);
+        let hh = (self.height_mm / 2.0 - margin).max(0.0);
+        if !p.x.is_finite() || !p.y.is_finite() {
+            return Point::ZERO;
+        }
+        let q = Point::new(p.x.clamp(-hw, hw), p.y.clamp(-hh, hh));
+        if self.contains(q, margin) {
+            return q;
+        }
+        match self.shape {
+            HoopShape::Rectangle => Point::ZERO,
+            HoopShape::RoundedRectangle => {
+                let r = (self.corner_radius_mm.unwrap_or(0.0) - margin).max(0.0);
+                // (A little less than the radius, for the rounding.)
+                let c = Point::new(((hw - r).max(0.0)).copysign(q.x), ((hh - r).max(0.0)).copysign(q.y));
+                (q - c).normalized().map_or(c, |u| c + u * (r * (1.0 - 1e-9)))
+            }
+            HoopShape::Oval | HoopShape::Circle if hw > 0.0 && hh > 0.0 => {
+                let k = Point::new(q.x / hw, q.y / hh).length();
+                q * ((1.0 - 1e-9) / k.max(1.0))
+            }
+            HoopShape::Oval | HoopShape::Circle => Point::ZERO,
+        }
+    }
+
+    /// Where the frame goes out to for the operator (P29, ADR 0304): the
+    /// place `at` (of `Design::frame_out`), or the middle of the back of the
+    /// field, and always in the field.
+    pub fn frame_out_place(&self, at: Option<Point>) -> Point {
+        let back = Point::new(0.0, -self.height_mm);
+        self.nearest_inside(at.unwrap_or(back), FRAME_OUT_MARGIN_MM)
     }
 
     /// Returns `true` if `p` (relative to the hoop center) is inside the

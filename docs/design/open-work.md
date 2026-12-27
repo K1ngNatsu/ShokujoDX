@@ -81,6 +81,7 @@ Tajima, a worksheet and a picture of each).
 | The ten fill fonts at their smallest size, and Slab Heavy Fill at 100 mm (ADR 0117) | The rough edge of a small fill letter; the puckers of a large fill | `out/p17-sewout/fill` (`embroidery-fonts-8`, `slab-heavy-fill large`) |
 | The satin lean and the overlap of bands, on a knit and on a woven fabric (P22 Milestones 3 and 4) | Square stitches that sink in a knit; a gap or a ridge between bands. The values of the program come from pictures | `out/p22-sewout` |
 | The seven small DST files of machine functions (P26 Milestone 2) | Does the Tajima sew empty stitches, take empty jumps and move with the needle out with no trim? | `tools/make-sewout-kit-p26.py` makes them with a checklist |
+| The six small DST files of appliqué (P29 Milestones 3 and 4) | Does the Tajima move the frame out before each stop, and come back to the exact place? Do the covers hold the cut edge of the fabric? | `tools/make-sewout-kit-p29.py` makes them with a checklist |
 
 ### When the owner wants it (a choice by eye)
 
@@ -244,6 +245,31 @@ the roadmap.
 - The centers of the fields of the built-in hoops with several positions
   come from the sizes and from symmetry (ADR 0331): a sew-out must prove
   them.
+
+### Pictures and appliqué (P29)
+
+- Two pieces of an appliqué that share a line have a cover each, so there are
+  two covers on the line. Merge Fabric Pieces makes one piece of them; open
+  edges (Partial appliqué) take one cover away (ADR 0305).
+- The place where the frame goes out to is right only with the hoop of the
+  design on the machine. The program and the help say so (ADR 0304).
+- PES, PEC and VP3 files cannot have the move of the frame before a stop
+  (ADR 0304). HUS and SEW files have jumps, but they do not have the move until a
+  machine shows how it puts a design in the hoop.
+- `emb-cli` knows only the built-in hoops: with a hoop of the user, the frame
+  stays in the box of the design there.
+- The letters of the garment sizes come from a standard for bodies, and the
+  lengths are examples (ADR 0302).
+- The pattern sheet shows the pieces from the front. There is no mirrored
+  sheet to draw on the back of the fabric (ADR 0306).
+- An older program opens a design with more pictures and leaves the new ones
+  out; when it saves the design, they are gone (ADR 0281, 0300).
+- A design file of before ADR 0307 keeps the place and the time of its
+  backdrop photo until the user replaces the picture.
+- A backup and a save write all pictures again. With hundreds of megabytes of
+  pictures that takes some seconds (`p29_probe.rs` measures it).
+- The Ink/Stitch writer gives an E stitch cover as a satin column with the E
+  stitch method. Its stitches there were not compared with ours (ADR 0303).
 
 ### Letter shapes (after P21)
 

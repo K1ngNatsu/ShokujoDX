@@ -4,7 +4,7 @@
 //! (see `project`). It keeps the machine, the hoop, the fabric, the
 //! current properties, the styles, the threads and colorways, the guides
 //! and the notes. It can also keep objects, for example a name badge with
-//! its frame. It does not keep the backdrop picture or the order (P13
+//! its frame. It does not keep the backdrop pictures or the order (P13
 //! Milestone 2): each design from a template is a new order.
 //!
 //! The parameters of the sketches of a template (P14 Milestone 6, ADR 0078)
@@ -49,7 +49,7 @@ pub const FILE_EXTENSION: &str = "embtemplate";
 pub fn from_design(design: &Design, name: &str, objects: bool) -> Design {
     let mut t = design.clone();
     t.name = name.to_string();
-    t.backdrop = None;
+    t.clear_backdrops();
     t.order = None;
     t.status = None;
     if !objects {

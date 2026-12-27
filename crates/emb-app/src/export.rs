@@ -124,7 +124,11 @@ pub fn knife_notes(d: &emb_model::Design, c: &crate::output::Catalogs) -> Vec<St
     let out = d.hoopings(hoop).into_iter().enumerate().any(|(k, h)| {
         let position = layout.hoopings.get(k).and_then(|h| h.position);
         let field = position.and_then(|p| hoop.position_preset(p));
-        let plan = emb_stitch::build_plan(&h.design, &opts, &mut Default::default());
+        let plan = emb_stitch::build_plan(
+            &h.design,
+            &opts.clone().with_hoop(&h.design, c.hoops),
+            &mut Default::default(),
+        );
         m.knife_out(&plan.stitches, field.as_ref().unwrap_or(hoop)).is_some()
     });
     out.then(knife_out).into_iter().collect()

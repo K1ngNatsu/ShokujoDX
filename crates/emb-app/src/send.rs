@@ -328,7 +328,7 @@ impl AppState {
                     s = match library_project(p) {
                         // A plan for the machine: it knows which lines are cuts.
                         Some(d) => {
-                            let opts = emb_stitch::PlanOptions::for_machine(m);
+                            let opts = emb_stitch::PlanOptions::for_machine(m).with_hoop(&d, &self.hoops);
                             emb_stitch::build_plan(&d, &opts, &mut Default::default()).stitches
                         }
                         // The stitches of a file do not come from a plan.

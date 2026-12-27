@@ -42,7 +42,8 @@ needle, or a longer shortest stitch.
    have it after the end record. The program knows no other end codes with a
    public description.
 6. **No trims**: the lock stitches stay, and the machine jumps. Cut lines keep
-   their trims, as the needle must lift between the parts in each format. The
+   their trims, as the needle must lift between the parts in each format, and there
+   is a trim before the frame moves out (ADR 0304). The
    check does not report the jumps. A PES, PEC or JEF machine trims at the
    jumps by itself, so a file cannot switch that off.
 7. **A stop at a color change** means that the operator changes the thread, so

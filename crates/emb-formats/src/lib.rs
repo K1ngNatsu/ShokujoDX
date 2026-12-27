@@ -225,7 +225,38 @@ fn for_file<'a>(
     if let Some(s) = file.and_then(|f| f.for_writer(&design, ext)) {
         design = Cow::Owned(s);
     }
+    if let Some(s) = frame_moves(ext, &design) {
+        design = Cow::Owned(s);
+    }
     (design, needles)
+}
+
+/// The formats that cannot have a move with no stitch before a stop or a
+/// color change. (PES and PEC: the needle would go in there; VP3: no jumps.)
+/// HUS and SEW have jumps, but no public text says how these machines put a
+/// design in the hoop. A place on one side only could move all of the design
+/// (JEF names a hoop for it), so they have no move until a machine shows it.
+const NO_FRAME_OUT: [&str; 5] = ["pes", "pec", "vp3", "hus", "sew"];
+
+/// The design with its moves of the frame to the operator
+/// (`StitchKind::FrameOut`, ADR 0304) as jumps, or without them in a format
+/// that cannot have them; `None`: nothing changes. The JEF writer needs to know them for its hoop.
+fn frame_moves(ext: &str, design: &StitchDesign) -> Option<StitchDesign> {
+    use emb_model::StitchKind;
+    if ext == "jef" || !design.records.iter().any(|r| r.kind == StitchKind::FrameOut) {
+        return None;
+    }
+    let mut d = design.clone();
+    if NO_FRAME_OUT.contains(&ext) {
+        d.records.retain(|r| r.kind != StitchKind::FrameOut);
+    } else {
+        for r in &mut d.records {
+            if r.kind == StitchKind::FrameOut {
+                r.kind = StitchKind::Jump;
+            }
+        }
+    }
+    Some(d)
 }
 
 /// The formats that keep a jump with no move. In the others it is a trim
@@ -279,7 +310,14 @@ pub fn not_written<'a>(ext: &str, kinds: impl IntoIterator<Item = &'a emb_model:
 /// As [`not_written`], for the objects of a design that sew.
 pub fn design_notes(ext: &str, design: &emb_model::Design) -> Vec<String> {
     let objects = design.objects().iter().filter(|o| o.kind.sews());
-    not_written(ext, objects.flat_map(|o| o.stitch_functions.iter().map(|f| &f.kind)))
+    let mut lines = not_written(ext, objects.flat_map(|o| o.stitch_functions.iter().map(|f| &f.kind)));
+    if NO_FRAME_OUT.contains(&ext) && design.frame_goes_out() {
+        lines.push(text::fill(
+            "A {} file cannot move the frame out before a stop: the machine stops where it is.",
+            &[&ext.to_uppercase()],
+        ));
+    }
+    lines
 }
 
 /// As [`design_notes`], with what the file does not have of the file

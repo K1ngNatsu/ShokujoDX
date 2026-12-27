@@ -69,6 +69,7 @@ windows! {
     show_order: bool,
     show_report: bool,
     show_compare: bool,
+    show_fabric_pictures: bool,
     product_window: bool,
 }
 

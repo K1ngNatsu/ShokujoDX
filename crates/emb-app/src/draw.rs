@@ -120,6 +120,9 @@ pub enum Tool {
     ConstructionPoint,
     /// Click inside an area that lines enclose: a fill of it (ADR 0092).
     SmartFill,
+    /// Fill with Fabric (P29, ADR 0305): a click in an area that lines
+    /// enclose makes a piece of appliqué fabric.
+    FabricFill,
     /// Click a part of a line between crossings: it goes (ADR 0092).
     TrimSegment,
     /// A stroke by hand that becomes a clean line or shape (ADR 0092).
@@ -129,7 +132,7 @@ pub enum Tool {
 impl Tool {
     /// All tools. The ribbon test checks that each one has a button.
     #[cfg(test)]
-    pub const ALL: [Tool; 45] = [
+    pub const ALL: [Tool; 46] = [
         Tool::Select,
         Tool::Reshape,
         Tool::Lasso,
@@ -173,6 +176,7 @@ impl Tool {
         Tool::ConstructionLine,
         Tool::ConstructionPoint,
         Tool::SmartFill,
+        Tool::FabricFill,
         Tool::TrimSegment,
         Tool::SmartDraw,
     ];
@@ -210,6 +214,7 @@ impl Tool {
             Tool::ConstructionLine => tr("Construction Line"),
             Tool::ConstructionPoint => tr("Construction Point"),
             Tool::SmartFill => tr("Smart Fill"),
+            Tool::FabricFill => tr("Fill with Fabric"),
             Tool::TrimSegment => tr("Trim Segment"),
             Tool::SmartDraw => tr("Smart Drawing"),
             Tool::Measure => tr("Measure"),
@@ -296,6 +301,11 @@ impl Tool {
             Tool::SmartFill => tr(
                 "Click inside an area that lines or the outlines of objects close all round: it becomes a fill. \
                  The lines can cross; small gaps close.",
+            ),
+            Tool::FabricFill => tr(
+                "Click inside an area that lines or the outlines of objects close all round: it becomes a piece of \
+                 appliqué fabric. Each click adds a piece to the selected appliqué, so all of them sew with the same \
+                 stops. Shift+click starts a new appliqué.",
             ),
             Tool::TrimSegment => tr(
                 "Click a part of a line between two crossings (or the end past the last crossing): that part \
@@ -386,6 +396,7 @@ impl Tool {
             (Tool::Freehand | Tool::FreeShape | Tool::Lasso, ..) => tr("Drag to draw."),
             (Tool::SmartDraw, ..) => tr("Drag to draw a line or a shape."),
             (Tool::SmartFill, ..) => tr("Click inside an area that lines close all round."),
+            (Tool::FabricFill, ..) => tr("Click an area between lines. Shift+click: a new appliqué."),
             (Tool::TrimSegment, ..) => tr("Click the part of a line that must go."),
             (Tool::Measure, ..) => tr("Drag to measure."),
             (Tool::Lettering, ..) => tr("Type the text. Click: move it there. Drag a box: letters as high as the box."),
@@ -1329,7 +1340,9 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
         Tool::Measure => return crate::workspace::measure_input(response, st, map),
         Tool::Zoom => return crate::workspace::zoom_input(ui, response, st),
         Tool::Lettering => return crate::lettering::tool_input(ui, response, st, map),
-        Tool::SmartFill | Tool::TrimSegment => return crate::drawing_aids::tool_input(response, st, map),
+        Tool::SmartFill | Tool::FabricFill | Tool::TrimSegment => {
+            return crate::drawing_aids::tool_input(response, st, map);
+        }
         Tool::CrossStitch | Tool::CrossErase | Tool::Backstitch => {
             return crate::cross::tool_input(ui, response, st, map);
         }

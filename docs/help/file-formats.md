@@ -103,7 +103,9 @@ A project (EMBPROJ) opens in an older version of the program if that version
 can sew it in the same way. If the design has a setting that version 0.9.0
 does not know, for example repeated satin stitches, own lock stitches or
 letters with a thread of their own, that version says that the file is newer
-and does not open it.
+and does not open it. It does not know a second backdrop picture and pictures
+of fabrics: it opens the design without them, and when it saves the design,
+they are gone.
 
 ## Names of machines and formats
 

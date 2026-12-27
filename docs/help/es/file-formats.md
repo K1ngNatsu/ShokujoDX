@@ -106,7 +106,8 @@ Un proyecto (EMBPROJ) se abre en una versión anterior del programa si esa
 versión puede bordarlo de la misma forma. Si el diseño tiene un ajuste que la
 versión 0.9.0 no conoce, por ejemplo puntadas de satén repetidas, puntadas de
 remate propias o letras con su propio hilo, esa versión dice que el archivo es
-más nuevo y no lo abre.
+más nuevo y no lo abre. No conoce una segunda imagen de fondo ni las imágenes
+de telas: abre el diseño sin ellas y, si lo guarda, se pierden.
 
 ## Nombres de máquinas y formatos
 

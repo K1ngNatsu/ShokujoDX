@@ -30,6 +30,16 @@ pub struct Design {
     /// A bitmap under the design, for tracing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backdrop: Option<Backdrop>,
+    /// The other pictures under the design, from the bottom to the top
+    /// (P29, ADR 0300; see `fabric_picture`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pictures: Vec<Backdrop>,
+    /// The place of `backdrop` between them (0: at the bottom).
+    #[serde(default, skip_serializing_if = "no_place")]
+    pub backdrop_at: usize,
+    /// The pictures of the fabrics of the design (P29, ADR 0301).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fabric_pictures: Vec<crate::FabricPicture>,
     /// Guide lines for snapping, in view coordinates (after the design rotation).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guides: Vec<Guide>,
@@ -41,6 +51,15 @@ pub struct Design {
     /// normal canvas color.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<Rgb>,
+    /// The number of the picture of the fabric behind the design, in the
+    /// current colorway (P29, ADR 0301). It shows with a background color
+    /// only, which is then its mean color.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_picture: Option<u32>,
+    /// The background of before the picture: it comes back when the picture
+    /// goes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_before: Option<crate::fabric_picture::PlainBackground>,
     /// Color versions of the design (see `colorway`). Empty: only the
     /// current colors.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -137,6 +156,14 @@ pub struct Design {
     /// distance, and 2.5 mm on longer ways.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub travel_stitch_mm: Option<f64>,
+    /// Where the frame goes out to for the operator (P29 Milestone 4,
+    /// ADR 0304): the place of the needle on the machine, in mm from the
+    /// middle of the hoop (Y down: the back of the machine is less than 0).
+    /// `None`: the middle of the back of the hoop. The stitch plan moves a
+    /// place outside the hoop to the nearest one in it. An appliqué uses it
+    /// with `AppliqueParams::frame_out`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_out: Option<Point>,
     /// For each lettering with a knockout, the revisions of the objects
     /// that cut it at the last `settle_knockouts` (ADR 0093). Not saved.
     #[serde(skip)]
@@ -247,6 +274,10 @@ pub struct HoopPlacement {
     /// design. `false`: manual placement.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_center: bool,
+}
+
+fn no_place(v: &usize) -> bool {
+    *v == 0
 }
 
 fn is_zero(v: &f64) -> bool {
@@ -372,9 +403,14 @@ impl Design {
             machine: None,
             rotation: Rotation::Deg0,
             backdrop: None,
+            pictures: Vec::new(),
+            backdrop_at: 0,
+            fabric_pictures: Vec::new(),
             guides: Vec::new(),
             marks: Vec::new(),
             background: None,
+            background_picture: None,
+            background_before: None,
             colorways: Vec::new(),
             colorway: 0,
             notes: String::new(),
@@ -402,9 +438,15 @@ impl Design {
             tags: Vec::new(),
             trim_gap_mm: None,
             travel_stitch_mm: None,
+            frame_out: None,
             knockout_seen: Default::default(),
             links_seen: Default::default(),
         }
+    }
+
+    /// An appliqué asks for the frame to go out before its stops.
+    pub fn frame_goes_out(&self) -> bool {
+        self.objects.iter().any(|o| o.kind.frame_goes_out())
     }
 
     /// Objects in sew order.
@@ -688,10 +730,14 @@ impl Design {
             && self.hoop == o.hoop
             && self.machine == o.machine
             && self.rotation == o.rotation
-            && self.backdrop == o.backdrop
+            && self.backdrops() == o.backdrops()
+            && self.current_backdrop() == o.current_backdrop()
+            && self.fabric_pictures == o.fabric_pictures
             && self.guides == o.guides
             && self.marks == o.marks
             && self.background == o.background
+            && self.background_picture == o.background_picture
+            && self.background_before == o.background_before
             && self.colorways == o.colorways
             && self.colorway == o.colorway
             && self.notes == o.notes
@@ -719,6 +765,7 @@ impl Design {
             && self.template_marks == o.template_marks
             && self.trim_gap_mm == o.trim_gap_mm
             && self.travel_stitch_mm == o.travel_stitch_mm
+            && self.frame_out == o.frame_out
             && self.objects.len() == o.objects.len()
             && self.objects.iter().zip(&o.objects).all(|(a, b)| a.same_content(b))
     }

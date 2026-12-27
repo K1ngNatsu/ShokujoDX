@@ -59,7 +59,7 @@ impl AppState {
             .filter_map(|m| {
                 let t = self.sew_times_of(Some(&m.id))?;
                 // Other trims and stops in its files (ADR 0333): its own plan.
-                let opts = emb_stitch::PlanOptions::for_machine(m);
+                let opts = emb_stitch::PlanOptions::for_machine(m).with_hoop(d, &self.hoops);
                 // The trims of the cut lines depend on the machine.
                 let borer = d.threads.iter().any(|t| t.borer);
                 let own = (opts.file != options.file || (borer && opts.borer != options.borer))

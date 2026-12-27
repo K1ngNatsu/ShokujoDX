@@ -40,6 +40,7 @@ mod drawing_aids;
 mod editing;
 mod effects_ui;
 mod export;
+mod fabric_pictures;
 mod families;
 mod file;
 mod file_watch;
@@ -92,6 +93,8 @@ mod p17_probe;
 mod p20_probe;
 #[cfg(test)]
 mod p28_probe;
+#[cfg(test)]
+mod p29_probe;
 #[cfg(test)]
 mod packaging;
 mod palette;

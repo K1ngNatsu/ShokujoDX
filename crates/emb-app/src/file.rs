@@ -504,13 +504,21 @@ impl AppState {
     /// Shows a notice if the document did not make the last change: the
     /// change put an object out of the range of a project file (ADR 0139).
     pub fn show_refused_change(&mut self) {
+        let pictures = self.doc.is_refused_for_pictures();
         if let Some(why) = self.doc.take_refused() {
+            use emb_model::fabric_picture::{MAX_BACKDROPS, MAX_PICTURE_BYTES};
+            let more = if pictures {
+                let mb = MAX_PICTURE_BYTES / (1024 * 1024);
+                crate::i18n::fill(
+                    "A design has at most {} backdrop pictures, and {} MB of pictures. Remove one, or use a smaller one.",
+                    &[&MAX_BACKDROPS, &mb],
+                )
+            } else {
+                tr("All parts of a design must be less than 1 km from its center.").to_string()
+            };
             self.notice = Some(Notice {
                 title: "The change was not made".into(),
-                lines: vec![
-                    why,
-                    tr("All parts of a design must be less than 1 km from its center.").to_string(),
-                ],
+                lines: vec![why, more],
             });
         }
     }

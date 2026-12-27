@@ -381,6 +381,11 @@ pub fn without_borer(s: &StitchDesign, codes: bool) -> Option<(StitchDesign, Vec
                 let pos = if is_borer(block) { at } else { r.pos };
                 out.push(StitchRecord::new(pos, r.kind));
             }
+            // The frame goes out for the stop after the cuts (ADR 0304).
+            StitchKind::FrameOut => {
+                at = r.pos;
+                out.push(*r);
+            }
             _ if is_borer(block) => left_out = true,
             k => {
                 if std::mem::take(&mut left_out) && k == StitchKind::Stitch && r.pos != at {
@@ -417,7 +422,11 @@ fn move_borer(s: &mut StitchDesign, offset_mm: f64) {
     let mut block = 0;
     let mut off = is_borer(0);
     let mut at = Point::ZERO;
+    // The frame is out: the place is one of the hoop, with no offset.
+    let mut frame_out = false;
     for (k, r) in s.records.iter().enumerate() {
+        let moves = matches!(r.kind, StitchKind::Stitch | StitchKind::Jump);
+        frame_out = r.kind == StitchKind::FrameOut || (frame_out && !moves);
         let change = r.kind == StitchKind::ColorChange;
         block += usize::from(change);
         let now = is_borer(block) && last.is_some_and(|l| k <= l);
@@ -435,7 +444,7 @@ fn move_borer(s: &mut StitchDesign, offset_mm: f64) {
                 continue;
             }
         }
-        at = if off { r.pos + to_back } else { r.pos };
+        at = if off && !frame_out { r.pos + to_back } else { r.pos };
         out.push(StitchRecord::new(at, r.kind));
     }
     s.records = out;
@@ -448,6 +457,9 @@ impl MachineProfile {
         let mut f = self.file.clone();
         if self.borer_in(ext).is_none() {
             (f.borer_needle, f.borer_offset_mm) = (None, 0.0);
+        }
+        if !FilePart::BorerOffset.in_format(ext) {
+            f.borer_offset_mm = 0.0;
         }
         f
     }
