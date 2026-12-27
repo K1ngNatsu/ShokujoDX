@@ -450,7 +450,7 @@ fn light_factors_with(
                 b.min.x + (x as f64 + 0.5) / px_per_mm - view.origin.x,
                 b.min.y + (y as f64 + 0.5) / px_per_mm - view.origin.y,
             );
-            let (a, c) = shade.at(mx, my, 1.0 / px_per_mm);
+            let (a, c) = shade.at_free(mx, my, 1.0 / px_per_mm);
             f *= (a + c) * relative;
             f *= 1.0 + 0.04 * (mottle(mx, my, 9.0) - 0.5) + 0.05 * (mottle(mx, my, 31.0) - 0.5);
             out[i] = f as f32;

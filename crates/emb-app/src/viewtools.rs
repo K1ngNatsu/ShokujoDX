@@ -367,7 +367,7 @@ impl AppState {
     }
 }
 
-/// The fabric of the canvas (ADR 0127): one repeat of its relief in the
+/// The fabric of the canvas (ADR 0127, 0350): its relief in the
 /// light of the 3D look, and its texture at each zoom level that showed.
 pub struct FabricTexture {
     pub key: (emb_render::fabric::FabricLook, Rgb, emb_render::thread3d::Lighting),
@@ -400,7 +400,7 @@ pub fn draw_fabric(painter: &egui::Painter, ctx: &egui::Context, rect: egui::Rec
     }
     let Some(tex) = st.fabric_tex.as_mut() else { return };
     let level = tex.shade.level_for(st.view.scale() * f64::from(ctx.pixels_per_point()));
-    let repeat = tex.shade.repeat;
+    let repeat = tex.shade.span();
     let texture = match &tex.textures[level] {
         Some(t) => t.clone(),
         None => {

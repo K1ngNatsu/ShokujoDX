@@ -33,6 +33,11 @@
 //! [`crate::surface`]). The needle holes are larger on leather
 //! ([`Fabric::hole`]).
 //!
+//! One repeat after the other shows as a grid. So a fabric is made of
+//! patches ([`Patches`], ADR 0350): each patch of about 11 mm shows another
+//! place of the repeat, and the patches go into each other with a soft
+//! edge. The threads of a weave go on straight from patch to patch.
+//!
 //! The patterns use no function of the math library, so a fabric has the
 //! same texels on each system.
 
@@ -51,6 +56,12 @@ use crate::thread3d::Lighting;
 pub const REPEAT_MM: f64 = 16.0;
 /// The texels of a repeat on each side (about 32 for each mm).
 pub const TEXELS: usize = 512;
+/// The patches of the canvas and of a surface repeat after this number of
+/// repeats (about 64 mm), so that a texture can have all of them.
+pub const SPAN: usize = 4;
+/// The patches along each side of the span (even: each second row is half
+/// a patch to the side).
+const PATCHES: i64 = 6;
 /// Each texel is the mean of `SUB` × `SUB` samples of the pattern.
 const SUB: usize = 2;
 
@@ -214,6 +225,9 @@ pub struct Fabric {
     /// The size of the repeat, mm.
     pub repeat: (f64, f64),
     texels: Vec<Texel>,
+    patches: Patches,
+    /// The mean height of the relief.
+    mean_height: f64,
     /// The mean light in the default light (the light is divided by it).
     norm: f64,
 }
@@ -235,6 +249,105 @@ struct Repeat {
     nu: i64,
     nv: i64,
     fiber: i64,
+}
+
+/// How the patches of a fabric show its repeat (ADR 0350). Their middles
+/// are the corners of a grid of triangles; at each place, the three patches
+/// of its triangle have a weight, and the nearest one has almost all of it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Patches {
+    repeat: (f64, f64),
+    /// A patch moves the repeat by a whole number of steps: so many steps
+    /// make one repeat, across and down. In a weave, a step is one turn of
+    /// its threads.
+    steps: (i64, i64),
+    /// Loops and fibers at random places: where two patches meet, their
+    /// mean is flatter than each of them, and this must be put right. The
+    /// threads of a weave are at the same place in the two.
+    random: bool,
+}
+
+impl Patches {
+    fn new(weave: Weave, r: &Repeat, repeat: (f64, f64)) -> Patches {
+        // The units after which the threads are in the same order.
+        let turn = match weave {
+            Weave::Twill => Some(4),
+            Weave::Plain | Weave::Pique => Some(2),
+            Weave::Knit | Weave::Aida => Some(1),
+            Weave::Terry | Weave::Fleece | Weave::Felt | Weave::Leather => None,
+        };
+        Patches {
+            repeat,
+            steps: turn.map_or((32, 32), |t| (r.nu / t, r.nv / t)),
+            random: turn.is_none(),
+        }
+    }
+
+    /// The value of the fabric at (`x`, `y`) mm, from its mean and `raw`:
+    /// the value of the repeat that is moved by two parts of its size. (It
+    /// moves by whole texels: a part of a texel makes a patch less sharp
+    /// than the next one.) With `free`, the patches do not repeat.
+    fn mix<const N: usize>(
+        &self,
+        x: f64,
+        y: f64,
+        free: bool,
+        mean: [f64; N],
+        raw: impl Fn((f64, f64)) -> [f64; N],
+    ) -> [f64; N] {
+        let patch = |repeat: f64| repeat * SPAN as f64 / PATCHES as f64;
+        let v = y / patch(self.repeat.1);
+        let u = x / patch(self.repeat.0) - 0.5 * v;
+        let (i, j) = (u.floor(), v.floor());
+        let (fu, fv) = (u - i, v - j);
+        let (i, j) = (i as i64, j as i64);
+        let corners = if fu + fv < 1.0 {
+            [(i, j, 1.0 - fu - fv), (i + 1, j, fu), (i, j + 1, fv)]
+        } else {
+            [
+                (i + 1, j + 1, fu + fv - 1.0),
+                (i + 1, j, 1.0 - fv),
+                (i, j + 1, 1.0 - fu),
+            ]
+        };
+        // The power 8 makes the edges of the patches narrow.
+        let mut parts = corners.map(|(i, j, w)| {
+            let w2 = w * w;
+            let w4 = w2 * w2;
+            (i, j, w4 * w4)
+        });
+        let most = parts.iter().fold(0.0f64, |m, p| m.max(p.2));
+        for p in &mut parts {
+            if p.2 < 0.02 * most {
+                p.2 = 0.0;
+            }
+        }
+        let sum: f64 = parts.iter().map(|p| p.2).sum();
+        let (px, py) = if free {
+            (1 << 40, 1 << 40)
+        } else {
+            (2 * PATCHES, PATCHES)
+        };
+        let mut out = [0.0f64; N];
+        let mut squares = 0.0;
+        for (i, j, w) in parts {
+            if w <= 0.0 {
+                continue;
+            }
+            let w = w / sum;
+            squares += w * w;
+            let step = |n: i64, seed: u64| (hash(2 * i + j, j, px, py, seed) * n as f64).floor() / n as f64;
+            let values = raw((step(self.steps.0, 21), step(self.steps.1, 22)));
+            for k in 0..N {
+                out[k] += w * (values[k] - mean[k]);
+            }
+        }
+        let gain = if self.random { 1.0 / squares.sqrt() } else { 1.0 };
+        for k in 0..N {
+            out[k] = mean[k] + gain * out[k];
+        }
+        out
+    }
 }
 
 fn smooth(t: f64) -> f64 {
@@ -582,8 +695,12 @@ impl Fabric {
             size_mm: size,
             repeat,
             texels: texels.into_iter().flatten().collect(),
+            patches: Patches::new(weave, &r, repeat),
+            mean_height: 0.0,
             norm: 1.0,
         };
+        let heights: f64 = fabric.texels.iter().map(|t| f64::from(t.height)).sum();
+        fabric.mean_height = heights / fabric.texels.len() as f64;
         let l = Lighting::default();
         let sum: f64 = fabric.texels.iter().map(|t| fabric.light(t, &l)).sum();
         fabric.norm = (sum / fabric.texels.len() as f64).max(1e-6);
@@ -641,11 +758,18 @@ impl Fabric {
     }
 
     /// The height of the relief at (`x`, `y`) mm, 0 to 1 (between the
-    /// texels: the mean of the four nearest ones).
+    /// texels: the mean of the four nearest ones), in the same patches as
+    /// [`Shade::at`].
     pub fn height_at(&self, x: f64, y: f64) -> f64 {
+        let [h] = (self.patches).mix(x, y, false, [self.mean_height], |by| [self.repeat_height(x, y, by)]);
+        h.clamp(0.0, 1.0)
+    }
+
+    /// The height of one repeat at (`x`, `y`) mm, moved by the parts `by`.
+    fn repeat_height(&self, x: f64, y: f64, by: (f64, f64)) -> f64 {
         let n = TEXELS;
-        let fx = x / self.repeat.0 * n as f64 - 0.5;
-        let fy = y / self.repeat.1 * n as f64 - 0.5;
+        let fx = x / self.repeat.0 * n as f64 - 0.5 + (by.0 * n as f64).round();
+        let fy = y / self.repeat.1 * n as f64 - 0.5 + (by.1 * n as f64).round();
         let (x0, y0) = (fx.floor(), fy.floor());
         let (tx, ty) = (fx - x0, fy - y0);
         let (ix, iy) = (x0 as i64, y0 as i64);
@@ -707,8 +831,11 @@ impl Fabric {
             let next = levels.last().expect("a level").half();
             levels.push(next);
         }
+        let last = levels.last().expect("a level");
         Shade {
             repeat: self.repeat,
+            patches: self.patches,
+            mean: [f64::from(last.a[0]), f64::from(last.b[0])],
             levels,
         }
     }
@@ -778,6 +905,13 @@ impl Level {
         };
         (bilinear(&self.a), bilinear(&self.b))
     }
+
+    /// As [`Level::at`], moved by the parts `by` of the repeat, to a whole
+    /// number of texels.
+    fn moved(&self, fx: f64, fy: f64, by: (f64, f64)) -> (f64, f64) {
+        let n = self.n as f64;
+        self.at(fx + (by.0 * n).round(), fy + (by.1 * n).round())
+    }
 }
 
 /// The light of a fabric in one light: for each texel the light of its
@@ -787,13 +921,36 @@ impl Level {
 pub struct Shade {
     /// The size of the repeat, mm.
     pub repeat: (f64, f64),
+    patches: Patches,
+    /// The mean light of the first and of the second color.
+    mean: [f64; 2],
     levels: Vec<Level>,
 }
 
 impl Shade {
     /// The mean light of the first and of the second color in the square
-    /// of `size` mm at (`x`, `y`) mm.
+    /// of `size` mm at (`x`, `y`) mm. The patches repeat after [`SPAN`]
+    /// repeats, as on the canvas.
     pub fn at(&self, x: f64, y: f64, size: f64) -> (f64, f64) {
+        self.patched(x, y, false, |by| self.repeat_at(x, y, size, by))
+    }
+
+    /// As [`Shade::at`], for a large thing (a product): the patches never
+    /// repeat.
+    pub fn at_free(&self, x: f64, y: f64, size: f64) -> (f64, f64) {
+        self.patched(x, y, true, |by| self.repeat_at(x, y, size, by))
+    }
+
+    fn patched(&self, x: f64, y: f64, free: bool, raw: impl Fn((f64, f64)) -> (f64, f64)) -> (f64, f64) {
+        let [a, b] = self.patches.mix(x, y, free, self.mean, |by| raw(by).into());
+        // No light below 0; the light of the two colors together stays.
+        let sum = (a + b).max(0.0);
+        let a = a.clamp(0.0, sum);
+        (a, sum - a)
+    }
+
+    /// The light of one repeat (see [`Shade::at`]), moved by the parts `by`.
+    fn repeat_at(&self, x: f64, y: f64, size: f64, by: (f64, f64)) -> (f64, f64) {
         let texel = self.repeat.0 / TEXELS as f64;
         let (mut level, mut t) = (0usize, texel);
         while 2.0 * t <= size && level + 1 < self.levels.len() {
@@ -804,7 +961,7 @@ impl Shade {
             let l = &self.levels[k];
             let fx = x / self.repeat.0 * l.n as f64 - 0.5;
             let fy = y / self.repeat.1 * l.n as f64 - 0.5;
-            l.at(fx, fy)
+            l.moved(fx, fy, by)
         };
         let a = sample(level);
         if level + 1 >= self.levels.len() || size <= t {
@@ -834,23 +991,34 @@ impl Shade {
         level_for(self.repeat.0, px_per_mm).min(self.levels.len() - 1)
     }
 
+    /// The size of [`Shade::picture`], mm: [`SPAN`] repeats.
+    pub fn span(&self) -> (f64, f64) {
+        (self.repeat.0 * SPAN as f64, self.repeat.1 * SPAN as f64)
+    }
+
     /// The texels of the zoom level `level` as a picture of a fabric of the
     /// color `color` and the second color `mix`, in the colors of the
-    /// screen (one repeat: it repeats with no seam).
+    /// screen (all the patches, [`Shade::span`]: it repeats with no seam).
     pub fn picture(&self, level: usize, color: Rgb, mix: Option<Rgb>) -> Picture {
         let l = &self.levels[level.min(self.levels.len() - 1)];
         let lin = |c: Rgb| [c.0, c.1, c.2].map(to_linear);
         let (c1, c2) = (lin(color), lin(mix.unwrap_or(color)));
-        let mut rgba = Vec::with_capacity(l.n * l.n * 4);
-        for (a, b) in l.a.iter().zip(&l.b) {
-            let (a, b) = (f64::from(*a), f64::from(*b));
-            let c = crate::sheen::tone([0, 1, 2].map(|k| c1[k] * a + c2[k] * b));
-            rgba.extend_from_slice(&[to_srgb(c[0]), to_srgb(c[1]), to_srgb(c[2]), 255]);
-        }
+        let n = l.n * SPAN;
+        let (tx, ty) = (self.repeat.0 / l.n as f64, self.repeat.1 / l.n as f64);
+        let rows = rows_in_parallel(n, |j| {
+            let mut row = Vec::with_capacity(n * 4);
+            for i in 0..n {
+                let (x, y) = ((i as f64 + 0.5) * tx, (j as f64 + 0.5) * ty);
+                let (a, b) = self.patched(x, y, false, |by| l.moved(i as f64, j as f64, by));
+                let c = crate::sheen::tone([0, 1, 2].map(|k| c1[k] * a + c2[k] * b));
+                row.extend_from_slice(&[to_srgb(c[0]), to_srgb(c[1]), to_srgb(c[2]), 255]);
+            }
+            row
+        });
         Picture {
-            width: l.n as u32,
-            height: l.n as u32,
-            rgba,
+            width: n as u32,
+            height: n as u32,
+            rgba: rows.concat(),
         }
     }
 }
@@ -868,10 +1036,15 @@ mod tests {
                 (12.0..=20.0).contains(&rx) && (12.0..=20.0).contains(&ry),
                 "{weave:?} {rx} {ry}"
             );
-            for (x, y) in [(0.3, 0.7), (5.1, 2.9), (11.95, 0.05)] {
+            let s = f.shade(&Lighting::default());
+            let (sx, sy) = s.span();
+            for k in 0..300 {
+                let (x, y) = (0.37 * f64::from(k), 0.23 * f64::from(k));
                 let a = f.height_at(x, y);
-                let b = f.height_at(x + rx, y - 2.0 * ry);
-                assert!((a - b).abs() < 1e-9, "{weave:?}");
+                let b = f.height_at(x + sx, y - 2.0 * sy);
+                assert!((a - b).abs() < 1e-6, "{weave:?}");
+                let (a, b) = (s.at(x, y, 0.1), s.at(x - sx, y + sy, 0.1));
+                assert!((a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6, "{weave:?}");
             }
             // The pattern itself repeats, so the edges of the repeat join.
             let (r, _) = repeat_of(weave, weave.default_mm());
@@ -884,6 +1057,110 @@ mod tests {
                     "{weave:?} {u} {v}"
                 );
             }
+        }
+    }
+
+    /// How much the light at (`x`, `y`) is as the light at a place that is
+    /// `dx`, `dy` away: 1 the same, 0 nothing in common.
+    fn likeness(light: &dyn Fn(f64, f64) -> f64, dx: f64, dy: f64) -> f64 {
+        let (mut s, mut n) = ([0.0f64; 5], 0.0);
+        for j in 0..160 {
+            for i in 0..160 {
+                let (x, y) = (0.5 * f64::from(i), 0.5 * f64::from(j));
+                let (a, b) = (light(x, y), light(x + dx, y + dy));
+                for (t, v) in s.iter_mut().zip([a, b, a * a, b * b, a * b]) {
+                    *t += v;
+                }
+                n += 1.0;
+            }
+        }
+        let [a, b, aa, bb, ab] = s.map(|v| v / n);
+        (ab - a * b) / ((aa - a * a) * (bb - b * b)).sqrt().max(1e-12)
+    }
+
+    #[test]
+    fn a_fabric_shows_no_grid() {
+        for weave in [Weave::Terry, Weave::Fleece, Weave::Felt, Weave::Leather] {
+            let s = Fabric::shared(weave, weave.default_mm()).shade(&Lighting::default());
+            let sum = |(a, b): (f64, f64)| a + b;
+            let one = |x: f64, y: f64| sum(s.repeat_at(x, y, 0.5, (0.0, 0.0)));
+            let free = |x: f64, y: f64| sum(s.at_free(x, y, 0.5));
+            let canvas = |x: f64, y: f64| sum(s.at(x, y, 0.5));
+            for k in 1..4 {
+                let (dx, dy) = (f64::from(k) * s.repeat.0, f64::from(k) * s.repeat.1);
+                // One repeat after the other is a grid (what this test finds).
+                assert!(likeness(&one, dx, 0.0) > 0.99, "{weave:?}");
+                for (dx, dy) in [(dx, 0.0), (0.0, dy), (dx, dy)] {
+                    for light in [&free as &dyn Fn(f64, f64) -> f64, &canvas] {
+                        let l = likeness(light, dx, dy);
+                        assert!(l < 0.25, "{weave:?} {dx} {dy}: {l}");
+                    }
+                }
+            }
+            // The patches of a product do not repeat after the span too.
+            let l = likeness(&free, s.span().0, 0.0);
+            assert!(l < 0.25, "{weave:?}: {l}");
+        }
+    }
+
+    #[test]
+    fn the_edges_of_the_patches_do_not_show() {
+        // The texture is as strong where two patches meet as in a patch.
+        for weave in [Weave::Terry, Weave::Fleece, Weave::Felt, Weave::Leather] {
+            let s = Fabric::shared(weave, weave.default_mm()).shade(&Lighting::default());
+            let spread = |light: &dyn Fn(f64, f64) -> f64| {
+                let v: Vec<f64> = (0..40_000)
+                    .map(|k| light(0.37 * f64::from(k % 200), 0.41 * f64::from(k / 200)))
+                    .collect();
+                let mean = v.iter().sum::<f64>() / v.len() as f64;
+                v.iter().map(|x| (x - mean) * (x - mean)).sum::<f64>() / v.len() as f64
+            };
+            let one = spread(&|x, y| s.repeat_at(x, y, 0.3, (0.0, 0.0)).0);
+            let all = spread(&|x, y| s.at_free(x, y, 0.3).0);
+            assert!((all / one - 1.0).abs() < 0.12, "{weave:?}: {all} {one}");
+        }
+    }
+
+    #[test]
+    fn each_patch_is_as_sharp_as_the_next_one() {
+        // The change from one texel to the next one, in squares of 8 mm.
+        for weave in Weave::ALL {
+            let s = Fabric::shared(weave, weave.default_mm()).shade(&Lighting::default());
+            let p = s.picture(2, Rgb(140, 140, 140), Some(Rgb(60, 60, 64)));
+            let (n, cell) = (p.width as usize, p.width as usize / 8);
+            let at = |x: usize, y: usize| f64::from(p.rgba[4 * (y * n + x)]);
+            let mut sharp = Vec::new();
+            for cy in 0..8 {
+                for cx in 0..8 {
+                    let mut sum = 0.0;
+                    for y in cy * cell..(cy + 1) * cell - 1 {
+                        for x in cx * cell..(cx + 1) * cell - 1 {
+                            sum += (at(x, y) - at(x + 1, y)).abs() + (at(x, y) - at(x, y + 1)).abs();
+                        }
+                    }
+                    sharp.push(sum);
+                }
+            }
+            let (low, high) = sharp
+                .iter()
+                .fold((f64::MAX, 0.0f64), |(l, h), v| (l.min(*v), h.max(*v)));
+            assert!(high / low < 1.3, "{weave:?}: {}", high / low);
+        }
+    }
+
+    #[test]
+    fn the_threads_go_on_from_patch_to_patch() {
+        // In one color with no loose fibers, a weave is the same with and
+        // with no patches.
+        for weave in [Weave::Plain, Weave::Twill, Weave::Aida, Weave::Pique, Weave::Knit] {
+            let f = Fabric::shared(weave, weave.default_mm());
+            let (mut far, mut n) = (0.0, 0.0);
+            for k in 0..4000 {
+                let (x, y) = (0.0317 * f64::from(k), 0.0173 * f64::from(k));
+                far += (f.height_at(x, y) - f.repeat_height(x, y, (0.0, 0.0))).abs();
+                n += 1.0;
+            }
+            assert!(far / n < 0.06, "{weave:?}: {}", far / n);
         }
     }
 
@@ -1020,7 +1297,7 @@ mod tests {
         assert_eq!(s.level_for(32.0), 0);
         assert_eq!(s.level_for(8.0), 2);
         let p = s.picture(2, Rgb(200, 100, 50), None);
-        assert_eq!((p.width, p.height), (128, 128));
+        assert_eq!((p.width, p.height), (512, 512));
         assert_eq!(s.level_for(0.001), s.levels() - 1);
     }
 }
