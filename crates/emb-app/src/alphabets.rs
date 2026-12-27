@@ -1093,6 +1093,57 @@ mod tests {
         std::fs::remove_dir_all(dir).ok();
     }
 
+    /// A correction whose objects have two threads (P27, ADR 0297): the letter
+    /// keeps the colors of its parts in the file, in new lettering and beside
+    /// a letter with a thread of its own, and Place Letter gives them back.
+    #[test]
+    fn a_correction_keeps_the_colors_of_its_parts() {
+        let (mut st, dir) = state("fix-colors");
+        let font = FontRef::embroidery("Anton", "");
+        st.place_letter(&font, 'H').unwrap();
+        let ids = st.sel();
+        let red = st.doc.edit("Color", |d| {
+            let red = d.add_thread("Red", emb_model::Rgb(200, 20, 40));
+            d.object_mut(ids[ids.len() - 1]).unwrap().thread = red;
+            red
+        });
+        st.save_correction(&font, 'H').unwrap();
+        let colors: Vec<u32> = (st.embroidery_font(&font).unwrap().letters[&'H'].tuning.iter())
+            .map(|t| t.color)
+            .collect();
+        assert_eq!(colors.last(), Some(&1));
+        assert!(colors[..colors.len() - 1].iter().all(|c| *c == 0));
+        st.doc
+            .edit("Clear", |d| ids.iter().for_each(|id| drop(d.remove_object(*id))));
+        st.add_lettering(LetteringDialog::new(Point::ZERO, "HIH", font.clone(), 20.0));
+        let id = st.doc.design().objects()[0].id;
+        let threads = |st: &mut AppState| st.plan_view().plan.stitches.threads.len();
+        assert_eq!(threads(&mut st), 1, "the parts have the thread of the letter");
+        let blue = st.doc.edit("Threads", |d| {
+            let blue = d.add_thread("Blue", emb_model::Rgb(20, 40, 200));
+            if let Some(ObjectKind::Lettering(l)) = d.object_mut(id).map(|o| &mut o.kind) {
+                assert_eq!(l.colors(), [1]);
+                l.set_color_thread(1, Some(red));
+                l.edit_mut(2).thread = Some(blue);
+            }
+            blue
+        });
+        assert_eq!(threads(&mut st), 3);
+        // The part has its color in the blue letter too.
+        let ObjectKind::Lettering(l) = &st.doc.design().object(id).unwrap().kind else {
+            panic!()
+        };
+        let last = l.letters.iter().find(|x| x.index == 2).unwrap();
+        assert_eq!(l.thread_of(last, 0), Some(blue));
+        assert_eq!(l.thread_of(last, last.parts.len() - 1), Some(red));
+        // Place Letter gives the objects two threads again.
+        st.place_letter(&font, 'H').unwrap();
+        let d = st.doc.design();
+        let placed: std::collections::BTreeSet<_> = st.sel().iter().map(|id| d.object(*id).unwrap().thread).collect();
+        assert_eq!(placed.len(), 2);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
     #[test]
     fn manage_alphabets() {
         let (mut st, dir) = state("manage");
