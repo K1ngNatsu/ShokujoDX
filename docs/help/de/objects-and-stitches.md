@@ -103,7 +103,21 @@ und die oberen Stiche anheben.
 | Doppelt | Zwei Lagen, die sich kreuzen: zwei Zickzacks bei Säulen, zwei Tatamilagen bei Füllungen. |
 | Spitze | Für freistehende Spitze: ein Steppstich zweimal entlang der Kante, dann ein Zickzack oder Reihen quer darüber. |
 | Keine | Keine Unterlage. Benutzen Sie es für kleine Schrift und feine Details. |
-| Benutzerdefiniert | Unterlagslagen, eine nach der anderen festgelegt. |
+| Eigene Lagen | Sie wählen die Lagen, ihren Abstand, ihren Winkel und ihre Entfernung vom Rand. |
+
+**Eigene Lagen** beginnt mit den Lagen, die das Objekt jetzt stickt. Die
+Liste zeigt die Lagen in der Stickreihenfolge: Ändern Sie die Art einer
+Lage, verschieben oder entfernen Sie sie, oder fügen Sie eine hinzu. Eine
+Säule hat Mittellinien, Kantenläufe und Zickzacks; eine Füllung hat
+Kantenläufe und Reihen. Ein negativer Abstand vom Rand legt die Lage über
+den Rand hinaus, zum Beispiel um einen hohen Flor um das Objekt zu halten.
+Machen Sie aus dem Objekt einen Stil, um seine Lagen für andere Objekte zu
+benutzen.
+
+**Unterlage für jeden Abschnitt** (Füllungen mit geraden Reihen): Jeder
+Teil der Füllung stickt seine Unterlage und dann seine Reihen. Benutzen Sie
+es, wenn eine große Füllung mit Löchern oder Armen den Stoff verschiebt,
+bevor ihre Reihen gestickt werden.
 
 Der Stoff des Designs (Rahmen > Stoff) ändert die Unterlage der Objekte
 mit automatischer Unterlage.

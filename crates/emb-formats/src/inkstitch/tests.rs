@@ -99,12 +99,14 @@ fn a_fill_gets_its_angle_spacing_stitch_length_and_underlay() {
             UnderlayLayer::Tatami {
                 inset_mm: 0.5,
                 spacing_mm: 2.0,
-                angle_deg: 30.0
+                angle_deg: 30.0,
+                stitch_mm: 0.0
             },
             UnderlayLayer::Tatami {
                 inset_mm: 0.5,
                 spacing_mm: 2.0,
-                angle_deg: -60.0
+                angle_deg: -60.0,
+                stitch_mm: 0.0
             },
         ])
     );
@@ -118,7 +120,8 @@ fn a_fill_gets_its_angle_spacing_stitch_length_and_underlay() {
         Underlay::Custom(vec![UnderlayLayer::Tatami {
             inset_mm: 0.0,
             spacing_mm: 0.75,
-            angle_deg: -90.0
+            angle_deg: -90.0,
+            stitch_mm: 0.0
         }])
     );
     // One stagger is a square fill; the end spacing is an accordion.
@@ -208,8 +211,8 @@ fn a_satin_column_gets_its_rails_rungs_and_underlay() {
     assert_eq!(
         params.underlay,
         Underlay::Custom(vec![
-            UnderlayLayer::CenterWalk,
-            UnderlayLayer::EdgeWalk { inset_mm: 0.4 },
+            UnderlayLayer::CENTER_WALK,
+            UnderlayLayer::edge_walk(0.4),
             UnderlayLayer::Zigzag {
                 inset_mm: 0.2,
                 spacing_mm: 2.0

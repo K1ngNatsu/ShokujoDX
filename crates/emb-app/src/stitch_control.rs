@@ -1,5 +1,5 @@
 //! The settings of P25 (stitch control) in Object Properties: curves and
-//! the pattern of a run.
+//! the pattern of a run, the layers of an underlay, the rows of a fill.
 //!
 //! Each part is a function that draws fields for a value and tells what
 //! happened to them ([`Fields`]), so a window with no design (the Lettering
@@ -9,7 +9,10 @@
 use std::ops::RangeInclusive;
 
 use eframe::egui;
-use emb_model::{MergeKey, ObjectId, ObjectKind, RunStyle, RunningParams, Sculpt, SculptPart};
+use emb_model::{
+    FillParams, MergeKey, ObjectId, ObjectKind, RowEnds, RowOffsets, RunStyle, RunningParams, SatinGeometry,
+    SatinParams, Sculpt, SculptPart, Underlay, UnderlayLayer,
+};
 
 use crate::app::AppState;
 use crate::i18n::tr;
@@ -37,6 +40,8 @@ pub struct Fields {
     /// A drag or the typing of a value ended, or a click made the change:
     /// the undo step is complete.
     pub done: bool,
+    /// A field is in a drag: its changes join into one undo step.
+    pub dragging: bool,
 }
 
 impl Fields {
@@ -44,6 +49,14 @@ impl Fields {
     pub fn number(&mut self, r: &egui::Response) {
         self.changed |= r.changed();
         self.done |= r.drag_stopped() || r.lost_focus();
+        self.dragging |= crate::number_field::dragging(r);
+    }
+
+    /// Adds what happened to the fields `other`.
+    pub fn join(&mut self, other: Fields) {
+        self.changed |= other.changed;
+        self.done |= other.done;
+        self.dragging |= other.dragging;
     }
 
     /// The change of a box, a button or a list.
@@ -214,4 +227,526 @@ pub fn curve_gap_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: 
             r.curve_gap_mm = gap;
         }
     });
+}
+
+/// The layers that **Own layers** starts with: those that the setting `from`
+/// sews on the object `kind` (with no object, or a line with a column: on a
+/// shape of a usual size). No underlay starts with the normal one.
+pub fn start_layers(from: &Underlay, fill: bool, kind: Option<&ObjectKind>) -> Vec<UnderlayLayer> {
+    let from = if *from == Underlay::None {
+        Underlay::Auto
+    } else {
+        from.clone()
+    };
+    let with = |kind: &ObjectKind| {
+        let mut kind = kind.clone();
+        match &mut kind {
+            ObjectKind::Fill { params, .. } => params.underlay = from.clone(),
+            ObjectKind::Satin { params, .. } => params.underlay = from.clone(),
+            _ => {}
+        }
+        emb_stitch::object::underlay_layers(&kind).filter(|l| !l.is_empty())
+    };
+    kind.and_then(with)
+        .or_else(|| with(&usual_shape(fill)))
+        .unwrap_or_else(|| vec![new_layer(fill)])
+}
+
+/// A fill of 20 mm or a column 4 mm wide.
+fn usual_shape(fill: bool) -> ObjectKind {
+    use emb_geom::{Path, Point};
+    if fill {
+        ObjectKind::Fill {
+            outer: Path::rect(emb_geom::BBox::new(Point::ZERO, Point::new(20.0, 20.0))),
+            holes: Vec::new(),
+            params: FillParams::default(),
+        }
+    } else {
+        let line = Path::new().move_to(Point::ZERO).line_to(Point::new(20.0, 0.0));
+        ObjectKind::Satin {
+            geometry: SatinGeometry::from_centerline(&line, 4.0),
+            params: SatinParams::default(),
+        }
+    }
+}
+
+/// The layer that **Add layer** puts at the end of the list.
+fn new_layer(fill: bool) -> UnderlayLayer {
+    if fill {
+        UnderlayLayer::tatami(0.5, 2.0, 90.0)
+    } else {
+        UnderlayLayer::CENTER_WALK
+    }
+}
+
+fn layer_name(l: &UnderlayLayer) -> &'static str {
+    match l {
+        UnderlayLayer::CenterWalk { .. } => tr("Center run"),
+        UnderlayLayer::EdgeWalk { .. } => tr("Edge run"),
+        UnderlayLayer::Zigzag { .. } => tr("Zigzag"),
+        UnderlayLayer::Tatami { .. } => tr("Rows"),
+    }
+}
+
+/// The largest distance of a layer from the edge that the fields give, mm.
+const MAX_INSET_MM: f64 = 5.0;
+
+/// The layers of **Own layers**, in the order to sew: their kind, distance
+/// from the edge, spacing, angle and stitch length; up, down, remove, add.
+/// Nothing for the other underlays.
+pub fn layers_fields(ui: &mut egui::Ui, u: &mut Underlay, fill: bool) -> Fields {
+    let mut f = Fields::default();
+    let Underlay::Custom(layers) = u else { return f };
+    let n = layers.len();
+    let mut swap = None;
+    let mut remove = None;
+    for (i, layer) in layers.iter_mut().enumerate().take(UnderlayLayer::MAX_LAYERS) {
+        ui.push_id(("underlay_layer", i), |ui| {
+            ui.horizontal(|ui| {
+                ui.label(format!("{}.", i + 1));
+                f.click(kind_combo(ui, layer, fill));
+                let button = |icon: &str| egui::Button::new(icon.to_string()).small();
+                let up = ui.add_enabled(i > 0, button(egui_phosphor::regular::ARROW_UP));
+                if up.on_hover_text(tr("Sew earlier")).clicked() {
+                    swap = Some(i - 1);
+                }
+                let down = ui.add_enabled(i + 1 < n, button(egui_phosphor::regular::ARROW_DOWN));
+                if down.on_hover_text(tr("Sew later")).clicked() {
+                    swap = Some(i);
+                }
+                let gone = ui.add(button(egui_phosphor::regular::TRASH));
+                if gone.on_hover_text(tr("Remove")).clicked() {
+                    remove = Some(i);
+                }
+            });
+            ui.indent("fields", |ui| layer_fields(ui, &mut f, layer, fill));
+        });
+    }
+    if let Some(i) = swap {
+        layers.swap(i, i + 1);
+        f.click(true);
+    }
+    if let Some(i) = remove {
+        layers.remove(i);
+        f.click(true);
+    }
+    let add = ui.add_enabled(
+        n < UnderlayLayer::MAX_LAYERS,
+        egui::Button::new(tr("Add layer")).small(),
+    );
+    if add.clicked() {
+        layers.push(new_layer(fill));
+        f.click(true);
+    }
+    f
+}
+
+/// The kind of a layer: a layer that changes its kind keeps the settings
+/// that both kinds have.
+fn kind_combo(ui: &mut egui::Ui, layer: &mut UnderlayLayer, fill: bool) -> bool {
+    let (inset, spacing) = match *layer {
+        UnderlayLayer::CenterWalk { .. } => (0.4, 2.0),
+        UnderlayLayer::EdgeWalk { inset_mm, .. } => (inset_mm, 2.0),
+        UnderlayLayer::Zigzag { inset_mm, spacing_mm } => (inset_mm, spacing_mm),
+        UnderlayLayer::Tatami {
+            inset_mm, spacing_mm, ..
+        } => (inset_mm, spacing_mm),
+    };
+    let kinds = if fill {
+        vec![
+            UnderlayLayer::edge_walk(inset),
+            UnderlayLayer::tatami(inset, spacing, 90.0),
+        ]
+    } else {
+        vec![
+            UnderlayLayer::CENTER_WALK,
+            UnderlayLayer::edge_walk(inset),
+            UnderlayLayer::Zigzag {
+                inset_mm: inset,
+                spacing_mm: spacing,
+            },
+        ]
+    };
+    let mut changed = false;
+    egui::ComboBox::from_id_salt(ui.id().with("kind"))
+        .selected_text(layer_name(layer))
+        .width(110.0)
+        .show_ui(ui, |ui| {
+            for k in kinds {
+                let on = std::mem::discriminant(&k) == std::mem::discriminant(layer);
+                if ui.selectable_label(on, layer_name(&k)).clicked() && !on {
+                    *layer = k;
+                    changed = true;
+                }
+            }
+        });
+    changed
+}
+
+fn layer_fields(ui: &mut egui::Ui, f: &mut Fields, layer: &mut UnderlayLayer, fill: bool) {
+    let standard = if fill {
+        emb_stitch::object::UNDERLAY_LEN_MM
+    } else {
+        emb_stitch::satin::WALK_LEN_MM
+    };
+    let row = |ui: &mut egui::Ui, f: &mut Fields, label: &str, v: &mut f64, range, tip: &str| {
+        ui.horizontal(|ui| {
+            crate::kit::field(ui, label);
+            length_field(ui, f, v, range, tip);
+        });
+    };
+    let stitch = |ui: &mut egui::Ui, f: &mut Fields, v: &mut f64| {
+        // 0 is the standard length: the field shows it.
+        let mut shown = if *v > 0.0 { *v } else { standard };
+        let before = shown;
+        row(ui, f, tr("Stitch length"), &mut shown, 0.5..=12.0, "");
+        if shown != before {
+            *v = shown;
+        }
+    };
+    let edge = tr("The distance from the edge of the object. A negative number puts the layer past the edge.");
+    let inset = |ui: &mut egui::Ui, f: &mut Fields, v: &mut f64| {
+        row(ui, f, tr("From the edge"), v, -2.0..=MAX_INSET_MM, edge);
+    };
+    match layer {
+        UnderlayLayer::CenterWalk { stitch_mm } => stitch(ui, f, stitch_mm),
+        UnderlayLayer::EdgeWalk { inset_mm, stitch_mm } => {
+            inset(ui, f, inset_mm);
+            stitch(ui, f, stitch_mm);
+        }
+        UnderlayLayer::Zigzag { inset_mm, spacing_mm } => {
+            inset(ui, f, inset_mm);
+            row(ui, f, tr("Spacing"), spacing_mm, 0.3..=10.0, "");
+        }
+        UnderlayLayer::Tatami {
+            inset_mm,
+            spacing_mm,
+            angle_deg,
+            stitch_mm,
+        } => {
+            inset(ui, f, inset_mm);
+            row(ui, f, tr("Spacing"), spacing_mm, 0.3..=10.0, "");
+            ui.horizontal(|ui| {
+                crate::kit::field(ui, tr("Angle"));
+                let r = ui.add(
+                    drag(angle_deg)
+                        .range(-180.0..=180.0)
+                        .clamp_existing_to_range(false)
+                        .speed(1.0)
+                        .max_decimals(1)
+                        .suffix("°"),
+                );
+                f.number(&r);
+                r.on_hover_text(tr("The angle to the rows of the fill."));
+            });
+            stitch(ui, f, stitch_mm);
+        }
+    }
+}
+
+/// The list of underlays and the fields of **Own layers** in a window with
+/// no object (the Lettering panel). Returns `true` while a field is dragged.
+pub fn underlay_fields(ui: &mut egui::Ui, salt: &str, u: &mut Underlay, fill: bool) -> bool {
+    crate::panels::underlay_combo(ui, salt, u, Some(&|from| start_layers(from, fill, None)));
+    ui.push_id(salt, |ui| layers_fields(ui, u, fill)).inner.dragging
+}
+
+/// Underlay for each section of a fill.
+pub fn by_section_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &FillParams) {
+    if !params.pattern.has_rows() || params.underlay == Underlay::None {
+        return;
+    }
+    let mut on = params.underlay_by_section;
+    let mut f = Fields::default();
+    let r = ui.checkbox(&mut on, tr("Underlay for each section")).on_hover_text(tr(
+        "Each part of the fill sews its underlay and then its rows. Off: the underlay of the whole shape sews first.",
+    ));
+    f.click(r.changed());
+    keep(st, id, tr("Change underlay"), "by_section", f, |k| {
+        if let ObjectKind::Fill { params, .. } = k {
+            params.underlay_by_section = on;
+        }
+    });
+}
+
+/// The part **Rows** of a fill with straight rows: the offsets of the
+/// needle points, their random part, the ends of the rows, and the pull
+/// compensation of the other end and in percent.
+pub fn rows_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &FillParams) {
+    if !params.pattern.has_rows() {
+        return;
+    }
+    let mut p = params.clone();
+    let f = folded(ui, tr("Rows"), "sc_rows")
+        .show(ui, |ui| rows_fields(ui, &mut p))
+        .body_returned
+        .unwrap_or_default();
+    keep(st, id, tr("Change rows"), "rows", f, |k| {
+        if let ObjectKind::Fill { params, .. } = k {
+            params.row_offsets = p.row_offsets;
+            params.row_random_percent = p.row_random_percent;
+            params.row_ends = p.row_ends;
+            params.pull_b_mm = p.pull_b_mm;
+            params.pull_percent = p.pull_percent;
+        }
+    });
+}
+
+/// How much shorter the short rows of staggered ends are at the start, mm.
+const DEFAULT_SHORT_MM: f64 = 0.5;
+
+fn rows_fields(ui: &mut egui::Ui, p: &mut FillParams) -> Fields {
+    let mut f = Fields::default();
+    if p.pattern.has_row_offsets() {
+        offsets_fields(ui, &mut f, &mut p.row_offsets);
+        ui.horizontal(|ui| {
+            let tip = tr(
+                "Moves the needle points in the rows at random, so they make no pattern of lines. The same object always gets the same stitches.",
+            );
+            crate::kit::field(ui, tr("Random")).on_hover_text(tip);
+            percent_field(ui, &mut f, &mut p.row_random_percent, 0.0..=100.0, tip);
+        });
+    }
+    ends_fields(ui, &mut f, &mut p.row_ends);
+    ui.horizontal(|ui| {
+        let tip = tr("Makes each row longer at both ends, in percent of its length. Long rows pull the fabric more than short rows.");
+        crate::kit::field(ui, tr("Pull in percent")).on_hover_text(tip);
+        percent_field(ui, &mut f, &mut p.pull_percent, 0.0..=10.0, tip);
+    });
+    let mut other = p.pull_b_mm.is_some();
+    ui.horizontal_wrapped(|ui| {
+        let tip = tr("Pull compensation of its own for the end that the angle of the rows points to.");
+        if ui
+            .checkbox(&mut other, tr("Other pull at the far end"))
+            .on_hover_text(tip)
+            .changed()
+        {
+            p.pull_b_mm = other.then_some(p.pull_compensation_mm);
+            f.click(true);
+        }
+        if let Some(b) = &mut p.pull_b_mm {
+            length_field(ui, &mut f, b, 0.0..=1.5, tip);
+        }
+    });
+    f
+}
+
+/// A number field in percent.
+fn percent_field(ui: &mut egui::Ui, f: &mut Fields, value: &mut f64, range: RangeInclusive<f64>, tip: &str) {
+    let speed = (range.end() - range.start()) / 200.0;
+    let r = ui.add(
+        drag(value)
+            .range(range)
+            .clamp_existing_to_range(false)
+            .speed(speed)
+            .max_decimals(1)
+            .suffix(" %"),
+    );
+    f.number(&r);
+    r.on_hover_text(tip);
+}
+
+/// The offsets of the needle points: standard, two steps or a list.
+fn offsets_fields(ui: &mut egui::Ui, f: &mut Fields, offsets: &mut Option<RowOffsets>) {
+    let names = [tr("Standard"), tr("Two steps"), tr("List")];
+    let tip = tr(
+        "Where the needle points of each row are against the row before, in percent of the stitch length. Equal offsets make lines and patterns in the fill.",
+    );
+    let now = match offsets {
+        None => 0,
+        Some(RowOffsets::Step { .. }) => 1,
+        Some(RowOffsets::List { .. }) => 2,
+    };
+    ui.horizontal(|ui| {
+        crate::kit::field(ui, tr("Offset of the rows")).on_hover_text(tip);
+        egui::ComboBox::from_id_salt("sc_offsets")
+            .selected_text(names[now])
+            .show_ui(ui, |ui| {
+                for (k, name) in names.iter().enumerate() {
+                    if ui.selectable_label(k == now, *name).clicked() && k != now {
+                        *offsets = match k {
+                            0 => None,
+                            1 => Some(RowOffsets::default()),
+                            _ => Some(as_list(&offsets.clone().unwrap_or_default())),
+                        };
+                        f.click(true);
+                    }
+                }
+            })
+            .response
+            .on_hover_text(tip);
+    });
+    match offsets {
+        None => {}
+        Some(RowOffsets::Step {
+            forward_percent,
+            back_percent,
+        }) => {
+            ui.horizontal(|ui| {
+                crate::kit::field(ui, tr("Forward, back"));
+                let forward = tr("From a forward row to the next row.");
+                percent_field(ui, f, forward_percent, 0.0..=100.0, forward);
+                percent_field(ui, f, back_percent, 0.0..=100.0, tr("From a back row to the next row."));
+            });
+        }
+        Some(RowOffsets::List { offsets_percent }) => {
+            ui.horizontal(|ui| {
+                crate::kit::field(ui, tr("Offset list"));
+                if let Some(new) = number_list(ui, "sc_offset_list", offsets_percent) {
+                    *offsets_percent = new;
+                    f.click(true);
+                }
+            });
+        }
+    }
+}
+
+/// The first four offsets as a list.
+fn as_list(from: &RowOffsets) -> RowOffsets {
+    RowOffsets::List {
+        offsets_percent: (0..4).map(|k| (from.phase(k) * 1000.0).round() / 10.0).collect(),
+    }
+}
+
+/// A text field with percent numbers (0 to 100) and spaces between them. It
+/// gives the new list when the user ends the text and it has a number.
+fn number_list(ui: &mut egui::Ui, salt: &str, list: &[f64]) -> Option<Vec<f64>> {
+    let id = ui.id().with(salt);
+    let shown = list.iter().map(f64::to_string).collect::<Vec<_>>().join("  ");
+    let mut text = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| shown.clone());
+    let r = ui
+        .add(egui::TextEdit::singleline(&mut text).id(id.with("text")).desired_width(150.0))
+        .on_hover_text(tr(
+            "One number for each row, 0 to 100, with a space between them. After the last number the list starts again.",
+        ));
+    if r.has_focus() {
+        ui.data_mut(|d| d.insert_temp(id, text));
+        return None;
+    }
+    ui.data_mut(|d| d.remove::<String>(id));
+    if !r.lost_focus() || text == shown {
+        return None;
+    }
+    let new = parse_list(&text);
+    (!new.is_empty() && new != list).then_some(new)
+}
+
+/// The numbers of a text, at most as many as a list has. One comma in a
+/// word is a decimal comma ("12,5"); more commas are spaces ("0,50,25").
+fn parse_list(text: &str) -> Vec<f64> {
+    text.split(|c: char| c.is_whitespace() || c == ';')
+        .map(|w| w.trim_matches(',').trim_end_matches('%'))
+        .flat_map(|w| {
+            if w.matches(',').count() > 1 {
+                w.split(',').map(str::to_string).collect::<Vec<_>>()
+            } else {
+                vec![w.replace(',', ".")]
+            }
+        })
+        .filter_map(|w| w.parse::<f64>().ok())
+        .filter(|v| v.is_finite())
+        .map(|v| v.clamp(0.0, 100.0))
+        .take(RowOffsets::MAX_LIST)
+        .collect()
+}
+
+/// The ends of the rows.
+fn ends_fields(ui: &mut egui::Ui, f: &mut Fields, ends: &mut RowEnds) {
+    let choices = [
+        (
+            RowEnds::Square,
+            tr("Square ends"),
+            tr("Each row ends on the edge, with two needle points at each turn."),
+        ),
+        (
+            RowEnds::Slanted,
+            tr("Slanted ends"),
+            tr("One needle point at each turn: less thread and fewer holes at the edge. Good below a border."),
+        ),
+        (
+            RowEnds::Staggered {
+                short_mm: DEFAULT_SHORT_MM,
+            },
+            tr("Staggered ends"),
+            tr(
+                "Each second row ends a little before the edge, so the edge is softer and its needle points are not in one line.",
+            ),
+        ),
+    ];
+    let same = |a: &RowEnds, b: &RowEnds| std::mem::discriminant(a) == std::mem::discriminant(b);
+    let (name, tip) = choices
+        .iter()
+        .find(|c| same(&c.0, ends))
+        .map_or(("", ""), |c| (c.1, c.2));
+    ui.horizontal(|ui| {
+        crate::kit::field(ui, tr("Row ends"));
+        egui::ComboBox::from_id_salt("sc_row_ends")
+            .selected_text(name)
+            .show_ui(ui, |ui| {
+                for (e, name, tip) in choices {
+                    let on = same(&e, ends);
+                    if ui.selectable_label(on, name).on_hover_text(tip).clicked() && !on {
+                        *ends = e;
+                        f.click(true);
+                    }
+                }
+            })
+            .response
+            .on_hover_text(tip);
+        if let RowEnds::Staggered { short_mm } = ends {
+            length_field(
+                ui,
+                f,
+                short_mm,
+                0.1..=3.0,
+                tr("How far the short rows end before the edge."),
+            );
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_list_of_offsets_reads_what_a_user_types() {
+        assert_eq!(parse_list("0 50  25 75"), [0.0, 50.0, 25.0, 75.0]);
+        assert_eq!(parse_list("0,50,25,75"), [0.0, 50.0, 25.0, 75.0]);
+        assert_eq!(parse_list("0, 33,3, 66.6 %; 120 -5 x"), [0.0, 33.3, 66.6, 100.0, 0.0]);
+        assert!(parse_list("none").is_empty());
+        assert_eq!(parse_list(&"5 ".repeat(1000)).len(), RowOffsets::MAX_LIST);
+    }
+
+    /// **Own layers** starts with the layers that sew now, so the stitches
+    /// stay the same until the user changes a layer.
+    #[test]
+    fn own_layers_start_with_the_stitches_of_now() {
+        for fill in [false, true] {
+            for from in [
+                Underlay::Auto,
+                Underlay::Light,
+                Underlay::Heavy,
+                Underlay::Double,
+                Underlay::Lace,
+            ] {
+                let sew = |u: Underlay| {
+                    let mut k = usual_shape(fill);
+                    match &mut k {
+                        ObjectKind::Fill { params, .. } => params.underlay = u,
+                        ObjectKind::Satin { params, .. } => params.underlay = u,
+                        _ => {}
+                    }
+                    k
+                };
+                let kind = sew(from.clone());
+                let layers = start_layers(&from, fill, Some(&kind));
+                assert!(!layers.is_empty(), "{from:?}");
+                let own = sew(Underlay::Custom(layers));
+                let runs = |k: &ObjectKind| emb_stitch::object::underlay_layers(k);
+                assert_eq!(runs(&kind), runs(&own), "{from:?}");
+            }
+            assert!(!start_layers(&Underlay::None, fill, None).is_empty());
+        }
+    }
 }

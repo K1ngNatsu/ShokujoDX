@@ -105,8 +105,8 @@ pub use motif::{Motif, MotifRun};
 pub use needles::{NeedlePin, NeedlePlan, NeedleSetup};
 pub use object::{
     Accordion, ColumnBand, ColumnPattern, Corner, CrossStyle, DesignObject, DirectionLine, FillParams, FillPattern,
-    Functions, LineBorder, MeanderTile, ObjectId, ObjectKind, Ripple, RunPass, RunStyle, RunningParams, SatinGeometry,
-    SatinParams, Sculpt, SculptPart, TrimMode, Underlay, UnderlayLayer,
+    Functions, LineBorder, MeanderTile, ObjectId, ObjectKind, Ripple, RowEnds, RowOffsets, RunPass, RunStyle,
+    RunningParams, SatinGeometry, SatinParams, Sculpt, SculptPart, TrimMode, Underlay, UnderlayLayer,
 };
 pub use product::{
     PhotoMask, PhotoPlacement, Placement, ProductExtra, ProductKind, ProductPart, ProductPicture, ProductView, Shade,

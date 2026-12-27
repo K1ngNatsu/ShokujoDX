@@ -1322,6 +1322,7 @@ impl Ctx<'_> {
                         spacing_mm: ul_spacing,
                         // Relative to the top rows, clockwise on screen.
                         angle_deg: norm_deg(angle_ink - a),
+                        stitch_mm: positive(p.float("fill_underlay_max_stitch_length_mm")),
                     })
                     .collect(),
             )
@@ -1349,15 +1350,7 @@ impl Ctx<'_> {
         let mut gradient = None;
         let params = match method.as_str() {
             "tatami_fill" | "legacy_fill" => {
-                stagger_note(warnings);
-                p.not_read(
-                    &[
-                        "gap_fill_rows",
-                        "enable_random_stitch_length",
-                        "pull_compensation_percent",
-                    ],
-                    warnings,
-                );
+                p.not_read(&["gap_fill_rows", "enable_random_stitch_length"], warnings);
                 let pattern = if (staggers - 1.0).abs() < 1e-9 {
                     FillPattern::Square
                 } else {
@@ -1367,6 +1360,15 @@ impl Ctx<'_> {
                 fp.spacing_mm = spacing;
                 fp.stitch_length_mm = max_len;
                 fp.accordion = accordion(spacing, p.float("end_row_spacing_mm"), &mut fp.spacing_mm);
+                // The pattern repeats after this number of rows.
+                if fp.pattern == FillPattern::Tatami && staggers > 1.0 && (staggers - 4.0).abs() > 1e-9 {
+                    let percent = 100.0 / staggers;
+                    fp.row_offsets = Some(emb_model::RowOffsets::Step {
+                        forward_percent: percent,
+                        back_percent: percent,
+                    });
+                }
+                fp.pull_percent = positive(p.float("pull_compensation_percent"));
                 fp
             }
             "contour_fill" => {
@@ -1635,7 +1637,9 @@ impl Ctx<'_> {
                 warnings.add(Warning::Setting("center_walk_underlay_repeats".into()));
             }
             for _ in 0..(repeats.min(MAX_WALKS) + 1) / 2 {
-                layers.push(UnderlayLayer::CenterWalk);
+                layers.push(UnderlayLayer::CenterWalk {
+                    stitch_mm: positive(p.float("center_walk_underlay_stitch_length_mm")),
+                });
             }
         }
         let contour_inset = {
@@ -1649,6 +1653,7 @@ impl Ctx<'_> {
         if p.bool("contour_underlay") == Some(true) {
             layers.push(UnderlayLayer::EdgeWalk {
                 inset_mm: contour_inset,
+                stitch_mm: positive(p.float("contour_underlay_stitch_length_mm")),
             });
         }
         if p.bool("zigzag_underlay") == Some(true) {
@@ -1898,6 +1903,11 @@ impl Ctx<'_> {
             })
             .collect()
     }
+}
+
+/// The value of a setting if it is more than 0, else 0 (the standard value).
+fn positive(v: Option<f64>) -> f64 {
+    v.filter(|v| *v > 0.0).unwrap_or(0.0)
 }
 
 /// The largest curve gap that the program reads, mm.

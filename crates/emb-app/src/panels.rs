@@ -347,16 +347,23 @@ pub(crate) fn stitch_settings(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId
 
 fn underlay_ui(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, current: &Underlay) {
     let mut value = current.clone();
-    if underlay_combo(ui, "props_underlay", &mut value) {
-        st.doc.edit(tr("Change underlay"), |d| {
-            let Some(o) = d.object_mut(id) else { return };
-            if let ObjectKind::Fill { params, .. } = &mut o.kind {
-                params.underlay = value;
-            } else if let Some(c) = column_params(&mut o.kind) {
-                c.underlay = value;
-            }
-        });
-    }
+    let kind = st.doc.design().object(id).map(|o| o.kind.clone());
+    let fill = matches!(kind, Some(ObjectKind::Fill { .. }));
+    let mut f = crate::stitch_control::Fields::default();
+    f.click(underlay_combo(
+        ui,
+        "props_underlay",
+        &mut value,
+        Some(&|u| crate::stitch_control::start_layers(u, fill, kind.as_ref())),
+    ));
+    f.join(crate::stitch_control::layers_fields(ui, &mut value, fill));
+    crate::stitch_control::keep(st, id, tr("Change underlay"), "underlay", f, |k| {
+        if let ObjectKind::Fill { params, .. } = k {
+            params.underlay = value;
+        } else if let Some(c) = column_params(k) {
+            c.underlay = value;
+        }
+    });
 }
 
 /// The outline type of a line: a plain run, or a column type with a width.
@@ -937,9 +944,14 @@ fn column_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &S
     }
 }
 
-/// A labeled list of the underlay settings. Returns `true` if the user
+/// The layers that **Own layers** starts with, for the underlay setting that
+/// was selected before.
+pub type StartLayers<'a> = &'a dyn Fn(&Underlay) -> Vec<emb_model::UnderlayLayer>;
+
+/// A labeled list of the underlay settings; with `own`, also **Own layers**
+/// (the caller shows their fields). Returns `true` if the user
 /// selected another one. Custom layers show only when the value has them.
-pub fn underlay_combo(ui: &mut egui::Ui, salt: &str, value: &mut Underlay) -> bool {
+pub fn underlay_combo(ui: &mut egui::Ui, salt: &str, value: &mut Underlay, own: Option<StartLayers<'_>>) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
         crate::kit::field(ui, tr("Underlay")).on_hover_text(tr(words::UNDERLAY_HELP));
@@ -953,7 +965,11 @@ pub fn underlay_combo(ui: &mut egui::Ui, salt: &str, value: &mut Underlay) -> bo
                     Underlay::Double,
                     Underlay::Lace,
                     Underlay::None,
+                    Underlay::Custom(Vec::new()),
                 ] {
+                    if own.is_none() && matches!(u, Underlay::Custom(_)) {
+                        continue;
+                    }
                     let on = std::mem::discriminant(value) == std::mem::discriminant(&u);
                     if ui
                         .selectable_label(on, words::underlay(&u))
@@ -961,7 +977,10 @@ pub fn underlay_combo(ui: &mut egui::Ui, salt: &str, value: &mut Underlay) -> bo
                         .clicked()
                         && !on
                     {
-                        *value = u;
+                        *value = match (&u, own) {
+                            (Underlay::Custom(_), Some(own)) => Underlay::Custom(own(value)),
+                            _ => u,
+                        };
                         changed = true;
                     }
                 }
@@ -1848,7 +1867,9 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
         stamps_ui(ui, st, id, params);
     }
     crate::effects_ui::fill_effects(ui, st, id, params);
+    crate::stitch_control::rows_ui(ui, st, id, params);
     underlay_ui(ui, st, id, &params.underlay);
+    crate::stitch_control::by_section_ui(ui, st, id, params);
 }
 
 /// The program-split pattern and its scale, of a fill (or of a column).

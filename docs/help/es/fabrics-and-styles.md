@@ -25,7 +25,7 @@ Cuando cambia la tela:
 - Los objetos nuevos siempre reciben los ajustes de la tela.
 - La ventana pregunta por los objetos existentes: cada objeto conserva sus
   propios ajustes, cambiados según la diferencia entre las dos telas. Los
-  objetos sin base o con una base personalizada conservan su base.
+  objetos sin base o con capas propias conservan su base.
 - La **Entretela** y el **Recubrimiento** van a la hoja de trabajo.
   Desmarque **Recubrimiento** en el panel Estilos para un bordado sin
   recubrimiento: en una toalla o un forro polar, el aspecto de hilo 3D

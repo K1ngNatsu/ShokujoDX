@@ -114,6 +114,26 @@ circular fills, the **Tiles** of a meander, **3D warp (ball)** of a motif
 fill, and **Carving stamps** (shapes pressed into a tatami: the rows get
 needle points along their lines).
 
+## The rows of a fill
+
+The part **Rows** in Object Properties has more settings for fills with
+straight rows (tatami, gradient, program split and user split):
+
+- **Offset of the rows**: where the needle points of each row are against
+  the row before, in percent of the stitch length. **Two steps** has one
+  number after a forward row and one after a back row; **List** has one
+  number for each row. 50 % and 50 % makes a brick pattern; small equal
+  steps make slanted lines.
+- **Random** moves the needle points in the rows a little, so a large fill
+  shows no lines. The same object always gets the same stitches.
+- **Row ends**: **Square ends** have two needle points at each turn.
+  **Slanted ends** have one: less thread and fewer holes at the edge, good
+  below a border. With **Staggered ends** each second row ends a little
+  before the edge.
+- **Pull in percent** makes long rows longer than short rows (at most 2 mm
+  at each end). **Other pull at the far end** gives the end that the angle
+  points to a pull compensation of its own.
+
 ## Fills with lines: guide lines and split lines
 
 - **Bend Rows** (Florentine): select a fill and a line, then **Stitches >

@@ -1016,6 +1016,31 @@ mod tests {
         assert!(h.st.doc.design().styles.is_empty());
     }
 
+    /// P25 Milestone 2: the layers of **Own layers** go to another object
+    /// with a style.
+    #[test]
+    fn own_underlay_layers_go_with_a_style() {
+        let mut h = harness();
+        let ids = h.st.selection.in_sew_order(h.st.doc.design());
+        let layers = Underlay::Custom(vec![
+            emb_model::UnderlayLayer::CenterWalk { stitch_mm: 1.5 },
+            emb_model::UnderlayLayer::edge_walk(-0.3),
+        ]);
+        h.st.doc.edit("Layers", |d| {
+            if let Some(ObjectKind::Satin { params, .. }) = d.object_mut(ids[0]).map(|o| &mut o.kind) {
+                params.underlay = layers.clone();
+            }
+        });
+        h.st.selection.set(ids[0]);
+        h.st.new_style("Pile");
+        h.st.selection.set(ids[1]);
+        h.st.apply_style(0);
+        assert!(satins(&h.st)[..2].iter().all(|p| p.underlay == layers));
+        // The style is in the file with its layers.
+        let json = serde_json::to_string(&h.st.doc.design().styles).unwrap();
+        assert!(json.contains("\"stitch_mm\":1.5"), "{json}");
+    }
+
     #[test]
     fn current_properties_round_trip() {
         let mut h = harness();

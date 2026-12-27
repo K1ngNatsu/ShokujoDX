@@ -26,8 +26,8 @@ Wenn Sie den Stoff ändern:
 - Neue Objekte bekommen immer die Einstellungen des Stoffs.
 - Das Fenster fragt nach den vorhandenen Objekten: Jedes Objekt behält
   seine eigenen Einstellungen, geändert um den Unterschied zwischen den
-  zwei Stoffen. Objekte ohne Unterlage oder mit einer benutzerdefinierten
-  Unterlage behalten ihre Unterlage.
+  zwei Stoffen. Objekte ohne Unterlage oder mit eigenen Lagen behalten ihre
+  Unterlage.
 - Das **Stickvlies** und das **Deckvlies** kommen auf das Arbeitsblatt.
   Entfernen Sie das Häkchen **Deckvlies** im Bereich Stile für eine
   Stickerei ohne Deckvlies: Auf einem Handtuch oder Fleece zeigt die

@@ -2292,7 +2292,7 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
                 if matches!(t, Tool::ColumnC | Tool::Ring) {
                     d.column_width_mm = bar_length(ui, tr("Width"), d.column_width_mm, u, 0.5, 15.0);
                 }
-                crate::panels::underlay_combo(ui, "bar_satin_underlay", &mut p.satin.underlay);
+                crate::panels::underlay_combo(ui, "bar_satin_underlay", &mut p.satin.underlay, None);
             }
             Tool::Lettering => {
                 crate::lettering::font_picker(ui, st, &mut letter.0, "bar");
@@ -2323,7 +2323,7 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
                         .clamp_existing_to_range(false)
                         .suffix("°"),
                 );
-                crate::panels::underlay_combo(ui, "bar_fill_underlay", &mut p.fill.underlay);
+                crate::panels::underlay_combo(ui, "bar_fill_underlay", &mut p.fill.underlay, None);
                 if t == Tool::RoundRect {
                     d.corner_radius_mm = bar_length(ui, tr("Corner Radius"), d.corner_radius_mm, u, 0.0, 100.0);
                 }

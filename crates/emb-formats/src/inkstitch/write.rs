@@ -490,11 +490,35 @@ impl Writer<'_> {
         if p.pull_compensation_mm > 0.0 {
             params.push(("pull_compensation_mm", num(p.pull_compensation_mm)));
         }
+        if p.pattern.has_rows() {
+            if p.pull_percent > 0.0 {
+                params.push(("pull_compensation_percent", num(p.pull_percent)));
+            }
+            if p.pull_b_mm.is_some_and(|b| (b - p.pull_compensation_mm).abs() > 1e-9) {
+                self.warn(Warning::Setting(text::tr("Other pull at the far end")));
+            }
+            if p.pattern.has_row_offsets() && p.row_random_percent > 0.0 {
+                self.warn(Warning::Setting(text::tr("Random")));
+            }
+            if !p.row_ends.is_square() {
+                self.warn(Warning::Setting(text::tr("Row ends")));
+            }
+        }
         let mut guides: &[Vec<Point>] = &[];
         let mut target = None;
         let mut paint = hex(color);
         match &p.pattern {
-            FillPattern::Tatami => params.push(("fill_method", "tatami_fill".into())),
+            FillPattern::Tatami => {
+                params.push(("fill_method", "tatami_fill".into()));
+                match p.row_offsets {
+                    Some(emb_model::RowOffsets::Step {
+                        forward_percent: a,
+                        back_percent: b,
+                    }) if (a - b).abs() < 1e-9 && a > 0.0 && a <= 100.0 => params.push(("staggers", num(100.0 / a))),
+                    Some(_) => self.warn(Warning::Setting(text::tr("Offset of the rows"))),
+                    None => {}
+                }
+            }
             FillPattern::Square => {
                 params.push(("fill_method", "tatami_fill".into()));
                 params.push(("staggers", "1".into()));
@@ -568,14 +592,15 @@ impl Writer<'_> {
         }
         // The underlay: rows at angles; one spacing and one inset for all.
         let layers = (self.underlay_of)(kind).unwrap_or_default();
-        let rows: Vec<(f64, f64, f64)> = layers
+        let rows: Vec<(f64, f64, f64, f64)> = layers
             .iter()
             .filter_map(|l| match *l {
                 UnderlayLayer::Tatami {
                     inset_mm,
                     spacing_mm,
                     angle_deg,
-                } => Some((inset_mm, spacing_mm, angle_deg)),
+                    stitch_mm,
+                } => Some((inset_mm, spacing_mm, angle_deg, stitch_mm)),
                 _ => None,
             })
             .collect();
@@ -584,7 +609,7 @@ impl Writer<'_> {
         }
         match rows.first() {
             None => params.push(("fill_underlay", "false".into())),
-            Some(&(inset, spacing, _)) => {
+            Some(&(inset, spacing, _, stitch)) => {
                 if rows
                     .iter()
                     .any(|r| (r.0 - inset).abs() > 1e-6 || (r.1 - spacing).abs() > 1e-6)
@@ -596,6 +621,9 @@ impl Writer<'_> {
                 params.push(("fill_underlay_angle", angles.join(" ")));
                 params.push(("fill_underlay_row_spacing_mm", num(spacing)));
                 params.push(("fill_underlay_inset_mm", num(inset)));
+                if stitch > 0.0 {
+                    params.push(("fill_underlay_max_stitch_length_mm", num(stitch)));
+                }
             }
         }
         if let Some(a) = &p.accordion {
@@ -612,6 +640,9 @@ impl Writer<'_> {
         }
         if !p.stamps.is_empty() {
             self.warn(Warning::Setting(text::tr("Carving stamps")));
+        }
+        if p.underlay_by_section {
+            self.warn(Warning::Setting(text::tr("Underlay for each section")));
         }
         if p.trapunto {
             self.warn(Warning::Setting(text::tr("Trapunto")));
@@ -741,17 +772,26 @@ impl Writer<'_> {
     fn satin_underlay(&mut self, kind: &ObjectKind, params: &mut Params) {
         let layers = (self.underlay_of)(kind).unwrap_or_default();
         let mut walks = 0;
+        // The stitch lengths of the walks that have one of their own.
+        let mut lengths: Params = Vec::new();
+        let mut length = |name, mm: f64| {
+            if mm > 0.0 && !lengths.iter().any(|(n, _)| *n == name) {
+                lengths.push((name, num(mm)));
+            }
+        };
         let mut edge = None;
         let mut zigzag = None;
         let mut order_ok = true;
         let mut stage = 0;
         for l in &layers {
             let s = match *l {
-                UnderlayLayer::CenterWalk => {
+                UnderlayLayer::CenterWalk { stitch_mm } => {
+                    length("center_walk_underlay_stitch_length_mm", stitch_mm);
                     walks += 1;
                     0
                 }
-                UnderlayLayer::EdgeWalk { inset_mm } => {
+                UnderlayLayer::EdgeWalk { inset_mm, stitch_mm } => {
+                    length("contour_underlay_stitch_length_mm", stitch_mm);
                     if edge.replace(inset_mm).is_some() {
                         order_ok = false;
                     }
@@ -789,6 +829,7 @@ impl Writer<'_> {
             params.push(("zigzag_underlay_inset_mm", num(inset)));
             params.push(("zigzag_underlay_spacing_mm", num(spacing)));
         }
+        params.extend(lengths);
     }
 
     #[allow(clippy::too_many_arguments)]

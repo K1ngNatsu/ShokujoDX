@@ -10,10 +10,10 @@ use emb_geom::{BBox, Path, Point, Transform};
 use emb_model::{
     AppliqueParams, AppliquePiece, Baseline, ColumnPattern, CrossStyle, Design, Envelope, EnvelopeShape, FillParams,
     FillPattern, HoopSelection, Justify, LetterOrder, Lettering, LineBorder, ObjectKind, Rgb, RunStyle, RunningParams,
-    SatinGeometry, SatinParams, ThreadId,
+    SatinGeometry, SatinParams, ThreadId, Underlay, UnderlayLayer,
 };
 
-pub const NAMES: [&str; 93] = [
+pub const NAMES: [&str; 94] = [
     "circle-fill",
     "satin-column",
     "s-curve",
@@ -87,6 +87,7 @@ pub const NAMES: [&str; 93] = [
     "shaped-text",
     "content-clipart",
     "satin-lean-bands",
+    "stitch-control",
     "view-satin-angles",
     "view-fill-border",
     "view-underlay",
@@ -160,6 +161,7 @@ pub fn build(name: &str) -> Option<Design> {
         "shaped-text" => shaped_text(),
         "content-clipart" => content_clipart(),
         "satin-lean-bands" => satin_lean_bands(),
+        "stitch-control" => stitch_control(),
         "patterns" => patterns(),
         "effects" => effects(),
         "blends" => blends(),
@@ -3730,6 +3732,157 @@ fn satin_lean_bands() -> Design {
         if let Some(o) = d.object_mut(id) {
             o.group = Some(g);
         }
+    }
+    d
+}
+
+/// P25: a patch for each setting of the stitch control, in a grid 25 mm
+/// apart (the row of the grid is the milestone).
+fn stitch_control() -> Design {
+    let mut d = Design::new("");
+    let blue = d.add_thread("Blue", Rgb(40, 90, 170));
+    let at = |column: usize, row: usize| p(-75.0 + 25.0 * column as f64, -85.0 + 25.0 * row as f64);
+    // Milestone 1: circles of 3 mm and a wave whose stitches stay near the
+    // line, a bean stitch, and a sculpture run with its own pattern.
+    let run = |params: RunningParams, path: Path| ObjectKind::Running { path, params };
+    let base = RunningParams {
+        stitch_length_mm: 3.0,
+        ..RunningParams::default()
+    };
+    let wave = |c: Point| {
+        Path::new()
+            .move_to(c + p(-9.0, 6.0))
+            .cubic_to(c + p(-6.0, -20.0), c + p(-1.0, -6.0), c)
+            .cubic_to(c + p(1.0, 6.0), c + p(6.0, 20.0), c + p(9.0, -6.0))
+    };
+    let runs = [
+        (base.clone(), Path::ellipse(at(0, 0), 1.5, 1.5)),
+        (
+            RunningParams {
+                curve_gap_mm: 0.05,
+                ..base.clone()
+            },
+            Path::ellipse(at(0, 0) + p(6.0, 0.0), 1.5, 1.5),
+        ),
+        (base.clone(), wave(at(1, 0))),
+        (
+            RunningParams {
+                curve_gap_mm: 0.05,
+                ..base.clone()
+            },
+            wave(at(2, 0)),
+        ),
+        (
+            RunningParams {
+                repeats: 5,
+                ..base.clone()
+            },
+            wave(at(3, 0)),
+        ),
+        (
+            RunningParams {
+                style: emb_model::RunStyle::Sculpture,
+                sculpt: Some(emb_model::Sculpt {
+                    first: emb_model::SculptPart {
+                        stitch_mm: 3.0,
+                        times: 5,
+                        in_a_row: 1,
+                    },
+                    second: emb_model::SculptPart {
+                        stitch_mm: 1.5,
+                        times: 1,
+                        in_a_row: 2,
+                    },
+                }),
+                ..base
+            },
+            wave(at(4, 0)),
+        ),
+    ];
+    for (params, path) in runs {
+        d.add_object(blue, run(params, path));
+    }
+    // Milestone 2: a ring of rows with underlay for each section, and layers
+    // of the user on a fill and on a column (one past the edge).
+    let mut fill = |c: Point, hole: bool, params: FillParams| {
+        d.add_object(
+            blue,
+            ObjectKind::Fill {
+                outer: Path::rounded_rect(BBox::new(c + p(-10.0, -10.0), c + p(10.0, 10.0)), 3.0),
+                holes: if hole {
+                    vec![Path::ellipse(c, 4.0, 4.0)]
+                } else {
+                    Vec::new()
+                },
+                params,
+            },
+        );
+    };
+    fill(
+        at(0, 1),
+        true,
+        FillParams {
+            angle_deg: 20.0,
+            underlay_by_section: true,
+            ..FillParams::default()
+        },
+    );
+    fill(
+        at(1, 1),
+        false,
+        FillParams {
+            angle_deg: 0.0,
+            underlay: Underlay::Custom(vec![
+                UnderlayLayer::EdgeWalk {
+                    inset_mm: 0.8,
+                    stitch_mm: 2.0,
+                },
+                UnderlayLayer::tatami(-0.6, 1.5, 90.0),
+            ]),
+            ..FillParams::default()
+        },
+    );
+    // Milestone 3: the offsets of the rows, their random part and ends, and
+    // the pull compensation of each end.
+    let rows = FillParams {
+        angle_deg: 0.0,
+        ..FillParams::default()
+    };
+    let settings = [
+        FillParams {
+            row_offsets: Some(emb_model::RowOffsets::Step {
+                forward_percent: 50.0,
+                back_percent: 10.0,
+            }),
+            ..rows.clone()
+        },
+        FillParams {
+            row_offsets: Some(emb_model::RowOffsets::List {
+                offsets_percent: vec![0.0, 20.0, 40.0, 60.0, 40.0, 20.0],
+            }),
+            ..rows.clone()
+        },
+        FillParams {
+            row_random_percent: 100.0,
+            ..rows.clone()
+        },
+        FillParams {
+            row_ends: emb_model::RowEnds::Slanted,
+            ..rows.clone()
+        },
+        FillParams {
+            row_ends: emb_model::RowEnds::Staggered { short_mm: 0.6 },
+            ..rows.clone()
+        },
+        FillParams {
+            pull_compensation_mm: 0.1,
+            pull_b_mm: Some(0.4),
+            pull_percent: 1.0,
+            ..rows
+        },
+    ];
+    for (i, params) in settings.into_iter().enumerate() {
+        fill(at(i, 2), i == 3, params);
     }
     d
 }

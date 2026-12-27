@@ -14,7 +14,7 @@ use emb_model::{
     Underlay, UnderlayLayer,
 };
 
-use crate::fill::{Tatami, sew_tatami};
+use crate::fill::{BeforeSection, Tatami, sew_tatami, sew_tatami_with};
 use crate::network;
 use crate::running;
 use crate::satin;
@@ -36,7 +36,7 @@ const HEAVY_FILL_SPACING_MM: f64 = 3.0;
 /// `Auto` fill underlay is only for shapes larger than this, in mm².
 const AUTO_FILL_MIN_AREA: f64 = 20.0;
 /// Stitch length of fill underlay and edge walk.
-const UNDERLAY_LEN_MM: f64 = 3.0;
+pub const UNDERLAY_LEN_MM: f64 = 3.0;
 
 /// One continuous line of needle points, before routing.
 #[derive(Debug, Clone, PartialEq)]
@@ -1426,6 +1426,7 @@ pub fn auto_fill_underlay(shape: &Shape) -> Vec<UnderlayLayer> {
         inset_mm: AUTO_FILL_INSET_MM,
         spacing_mm: AUTO_FILL_SPACING_MM,
         angle_deg: 90.0,
+        stitch_mm: 0.0,
     }]
 }
 
@@ -1435,9 +1436,7 @@ pub fn light_fill_underlay(shape: &Shape) -> Vec<UnderlayLayer> {
     if auto_fill_underlay(shape).is_empty() {
         return Vec::new();
     }
-    vec![UnderlayLayer::EdgeWalk {
-        inset_mm: AUTO_FILL_INSET_MM,
-    }]
+    vec![UnderlayLayer::edge_walk(AUTO_FILL_INSET_MM)]
 }
 
 /// The underlay layers that `Heavy` selects for a fill shape: an edge walk,
@@ -1447,9 +1446,7 @@ pub fn heavy_fill_underlay(shape: &Shape) -> Vec<UnderlayLayer> {
     if shape.inset(AUTO_FILL_INSET_MM).is_empty() {
         return Vec::new();
     }
-    let mut v = vec![UnderlayLayer::EdgeWalk {
-        inset_mm: AUTO_FILL_INSET_MM,
-    }];
+    let mut v = vec![UnderlayLayer::edge_walk(AUTO_FILL_INSET_MM)];
     let auto = auto_fill_underlay(shape);
     if !auto.is_empty() {
         v.extend(auto);
@@ -1457,6 +1454,7 @@ pub fn heavy_fill_underlay(shape: &Shape) -> Vec<UnderlayLayer> {
             inset_mm: AUTO_FILL_INSET_MM,
             spacing_mm: HEAVY_FILL_SPACING_MM,
             angle_deg: 0.0,
+            stitch_mm: 0.0,
         });
     }
     v
@@ -1469,9 +1467,7 @@ pub fn lace_fill_underlay(shape: &Shape) -> Vec<UnderlayLayer> {
     if shape.inset(AUTO_FILL_INSET_MM).is_empty() {
         return Vec::new();
     }
-    let edge = UnderlayLayer::EdgeWalk {
-        inset_mm: AUTO_FILL_INSET_MM,
-    };
+    let edge = UnderlayLayer::edge_walk(AUTO_FILL_INSET_MM);
     let mut v = vec![edge.clone(), edge];
     v.extend(auto_fill_underlay(shape));
     v
@@ -1494,11 +1490,13 @@ fn fill_underlay_layers(shape: &Shape, u: &Underlay) -> Vec<UnderlayLayer> {
                         inset_mm,
                         spacing_mm,
                         angle_deg: 45.0,
+                        stitch_mm: 0.0,
                     },
                     UnderlayLayer::Tatami {
                         inset_mm,
                         spacing_mm,
                         angle_deg: -45.0,
+                        stitch_mm: 0.0,
                     },
                 ];
             }
@@ -1506,7 +1504,7 @@ fn fill_underlay_layers(shape: &Shape, u: &Underlay) -> Vec<UnderlayLayer> {
         }
         Underlay::Lace => lace_fill_underlay(shape),
         Underlay::None => Vec::new(),
-        Underlay::Custom(l) => l.clone(),
+        Underlay::Custom(l) => l.iter().take(UnderlayLayer::MAX_LAYERS).cloned().collect(),
     }
 }
 
@@ -1556,6 +1554,13 @@ fn row_split(shape: &Shape, p: &FillParams) -> Option<crate::fill::RowSplit> {
     if p.pattern.takes_stamps() {
         split.lines.extend(p.stamps.iter().flat_map(|s| s.lines()));
     }
+    if p.pattern.has_row_offsets() {
+        split.offsets = p.row_offsets.clone();
+        split.random = (p.row_random_percent / 100.0).clamp(0.0, 1.0);
+    }
+    split.ends = p.row_ends;
+    split.pull_b_mm = p.pull_b_mm;
+    split.pull_percent = p.pull_percent;
     split.jagged_mm = p.jagged_mm;
     split.accordion = p.accordion.clone();
     Some(split)
@@ -1564,6 +1569,92 @@ fn row_split(shape: &Shape, p: &FillParams) -> Option<crate::fill::RowSplit> {
 /// Needle paths, each with the ranges of its segments that are travel.
 type MarkedRuns = Vec<(Vec<Point>, Vec<std::ops::Range<usize>>)>;
 
+/// An underlay past the edge stays this far inside the area of its travel,
+/// mm, so that rounding puts no needle point outside it.
+const CLIP_MM: f64 = 0.01;
+/// How much smaller [`FillUnderlay::core`] is than the shape, mm.
+const CORE_MM: f64 = 0.05;
+
+/// The underlay of a fill, for all of its shape or for one section.
+struct FillUnderlay<'a> {
+    layers: &'a [UnderlayLayer],
+    /// For each layer that goes past the edge: the area of the fill with the
+    /// layer, and the travel in it.
+    around: &'a [Option<(Shape, Travel)>],
+    /// With underlay for each section: the shape of the fill, a hair
+    /// smaller, so that it leaves no gap to the edge of a section.
+    core: Option<Shape>,
+    /// The travel in the fill.
+    home: &'a Travel,
+    angle_deg: f64,
+    entry: Point,
+}
+
+impl<'a> BeforeSection<'a> for FillUnderlay<'a> {
+    /// Sews the layers under `part`: the shape of the fill, or a section.
+    fn sew(&self, part: &Shape, sewer: &mut Sewer<'a>) {
+        for (layer, around) in self.layers.iter().zip(self.around) {
+            let inset = layer.inset_mm().max(-satin::MAX_OUTSET_MM);
+            let mut area = part.inset(inset);
+            if let Some((outer, travel)) = around {
+                // A section grows only past the edge of the fill, not over
+                // the rows of the section next to it.
+                if let Some(core) = &self.core {
+                    let past = emb_geom::region::intersection(&area.regions, &outer.regions);
+                    let past = emb_geom::region::difference(&past, &core.regions);
+                    area.regions = emb_geom::region::union(&part.regions, &past);
+                }
+                sewer.enter(travel);
+            }
+            match *layer {
+                UnderlayLayer::Tatami {
+                    spacing_mm,
+                    angle_deg,
+                    stitch_mm,
+                    ..
+                } => {
+                    let t = Tatami {
+                        spacing_mm,
+                        angle_deg: self.angle_deg + angle_deg,
+                        stitch_len_mm: satin::layer_stitch(stitch_mm, UNDERLAY_LEN_MM),
+                        pull_comp_mm: 0.0,
+                        staggers: FILL_STAGGERS,
+                        split: crate::fill::RowSplit::default(),
+                    };
+                    sew_tatami(&area, &t, self.entry, None, sewer);
+                }
+                UnderlayLayer::EdgeWalk { stitch_mm, .. } => {
+                    let len = satin::layer_stitch(stitch_mm, UNDERLAY_LEN_MM);
+                    for ring in area.rings() {
+                        let line = Polyline {
+                            points: ring.clone(),
+                            closed: true,
+                        };
+                        let mut pts = running::running_points(&line, len);
+                        // Start the loop at its point nearest to the needle.
+                        let at = sewer.needle().unwrap_or(self.entry);
+                        pts.pop();
+                        let start = (0..pts.len())
+                            .min_by(|&i, &j| pts[i].distance(at).total_cmp(&pts[j].distance(at)))
+                            .unwrap_or(0);
+                        pts.rotate_left(start);
+                        if let Some(&first) = pts.first() {
+                            pts.push(first);
+                            sewer.go_to(first);
+                            sewer.stitch(pts.into_iter().skip(1));
+                        }
+                    }
+                }
+                // These layers are for satin columns.
+                UnderlayLayer::CenterWalk { .. } | UnderlayLayer::Zigzag { .. } => {}
+            }
+            if around.is_some() {
+                sewer.enter(self.home);
+            }
+        }
+    }
+}
+
 /// Needle paths of a fill: underlay, then the top rows. Underlay tatami
 /// angles are relative to the fill angle.
 fn fill_runs(shape: &Shape, p: &FillParams, entry: Point, exit: Option<Point>) -> MarkedRuns {
@@ -1571,6 +1662,19 @@ fn fill_runs(shape: &Shape, p: &FillParams, entry: Point, exit: Option<Point>) -
         return Vec::new();
     }
     let travel = Travel::new(shape);
+    let layers = fill_underlay_layers(shape, &p.underlay);
+    let split = row_split(shape, p);
+    // The areas of the layers that go past the edge, for the travel in them.
+    let around: Vec<Option<(Shape, Travel)>> = layers
+        .iter()
+        .map(|l| {
+            (l.inset_mm() < 0.0).then(|| {
+                let inset = l.inset_mm().max(-satin::MAX_OUTSET_MM);
+                // The layer stays a hair inside the area of its travel.
+                (shape.inset(inset + CLIP_MM), Travel::new(&shape.inset(inset)))
+            })
+        })
+        .collect();
     let mut sewer = Sewer::new(&travel, TRAVEL_LEN_MM);
     sewer.edge_only = p.trapunto;
     // All travel of the fill, also of its underlay, goes along the top rows
@@ -1578,52 +1682,20 @@ fn fill_runs(shape: &Shape, p: &FillParams, entry: Point, exit: Option<Point>) -
     // have a direction: the rows of the other patterns (circular, guided,
     // contour...) are curves, and the angle of the fill sent their travel
     // straight across them (P22 Milestone 1).
-    let split = row_split(shape, p);
     if split.is_some() {
         sewer.rows = Some(emb_geom::Transform::rotate_deg(p.angle_deg).apply_vector(Point::new(1.0, 0.0)));
     }
-    let layers = fill_underlay_layers(shape, &p.underlay);
-    for layer in &layers {
-        match *layer {
-            UnderlayLayer::Tatami {
-                inset_mm,
-                spacing_mm,
-                angle_deg,
-            } => {
-                let t = Tatami {
-                    spacing_mm,
-                    angle_deg: p.angle_deg + angle_deg,
-                    stitch_len_mm: UNDERLAY_LEN_MM,
-                    pull_comp_mm: 0.0,
-                    staggers: FILL_STAGGERS,
-                    split: crate::fill::RowSplit::default(),
-                };
-                sew_tatami(&shape.inset(inset_mm), &t, entry, None, &mut sewer);
-            }
-            UnderlayLayer::EdgeWalk { inset_mm } => {
-                for ring in shape.inset(inset_mm).rings() {
-                    let line = Polyline {
-                        points: ring.clone(),
-                        closed: true,
-                    };
-                    let mut pts = running::running_points(&line, UNDERLAY_LEN_MM);
-                    // Start the loop at its point nearest to the needle.
-                    let at = sewer.needle().unwrap_or(entry);
-                    pts.pop();
-                    let start = (0..pts.len())
-                        .min_by(|&i, &j| pts[i].distance(at).total_cmp(&pts[j].distance(at)))
-                        .unwrap_or(0);
-                    pts.rotate_left(start);
-                    if let Some(&first) = pts.first() {
-                        pts.push(first);
-                        sewer.go_to(first);
-                        sewer.stitch(pts.into_iter().skip(1));
-                    }
-                }
-            }
-            // These layers are for satin columns.
-            UnderlayLayer::CenterWalk | UnderlayLayer::Zigzag { .. } => {}
-        }
+    let underlay = FillUnderlay {
+        layers: &layers,
+        around: &around,
+        core: (p.underlay_by_section && split.is_some()).then(|| shape.inset(CORE_MM)),
+        home: &travel,
+        angle_deg: p.angle_deg,
+        entry,
+    };
+    let by_section = p.underlay_by_section && split.is_some();
+    if !by_section {
+        underlay.sew(shape, &mut sewer);
     }
     if let Some(split) = split {
         // The travel between the sections of the top rows goes round the
@@ -1638,7 +1710,11 @@ fn fill_runs(shape: &Shape, p: &FillParams, entry: Point, exit: Option<Point>) -
             staggers: FILL_STAGGERS,
             split,
         };
-        sew_tatami(shape, &top, entry, exit, &mut sewer);
+        if by_section {
+            sew_tatami_with(shape, &top, entry, exit, &mut sewer, Some(&underlay));
+        } else {
+            sew_tatami(shape, &top, entry, exit, &mut sewer);
+        }
     } else {
         // Rings and guided rows: the travel between the parts goes round
         // the rows that are sewn, else the needle path starts again (P22

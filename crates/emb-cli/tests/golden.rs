@@ -714,6 +714,12 @@ fn satin_lean_bands() {
     golden("satin-lean-bands");
 }
 
+/// P25: a patch for each setting of the stitch control.
+#[test]
+fn stitch_control() {
+    golden("stitch-control");
+}
+
 #[test]
 fn tartan_fill() {
     golden("tartan-fill");

@@ -30,6 +30,10 @@ This file has the notes of one area of the project. The stitch plan: stitches, t
 - A center line with more than one middle line is a `RunPass::Branch` run whose middle lines meet at the joints (`click::joined_ends`); the network walk (`emb_stitch::network`) uses a stack, not recursion, sews a bean stitch on the first pass of each line, and Branching is an Euler path (the shortest ways between pairs of odd nodes sewn two times; ADR 0213).
 - Shorter stitches on curves (P25 Milestone 1, ADR 0257): `RunningParams::curve_gap_mm` goes through `running::curve_points` (even parts of the integral of 1/length, so both directions give the same points); a line with a gap has its own flatten tolerance (`running::flatten_tol`). `RunningParams::sculpt` is the pattern of a sculpture run: `running::sculpt_points` gives the points and how many times each stitch sews, `object::Run::times` carries the counts through `plan::route`, and `running::sew_times` repeats the stitches at the end. Without these settings the points are those of v0.9.0 to the bit.
 
+## Underlay
+
+- Own layers and underlay for each section (P25 Milestone 2, ADR 0258): `Underlay::Custom` has at most `UnderlayLayer::MAX_LAYERS` layers that sew; `stitch_mm` 0 is the standard length. `object::FillUnderlay` sews the layers of a fill under the whole shape or, through `fill::BeforeSection`, under each section (`fill::section_shape`). A layer past the edge has its own `Travel` (`Sewer::enter` changes the area and starts the way from the edge). The angle of a layer is relative to the rows of the fill (`emb_model::edit` keeps it when the fill turns). The fields of the app are `stitch_control::layers_fields`.
+
 ## Satin columns
 
 - Where the stitches run almost along a column (a side bent toward them), the pairs that they do not need go (`satin::thin_across`, for the top stitches through `effects::spaced_pairs` and for the zigzag underlay; not in `Column::pairs`, which is a measure), and a stitch is short when its needle point is near the line of the pair two before it (ADR 0180); where a stitch is 25° or less from a side, the pair that stays is the pair nearer to one step from the last, with a carry of what the pairs before went past it, so they are one step apart on average (ADR 0181).
@@ -38,6 +42,7 @@ This file has the notes of one area of the project. The stitch plan: stitches, t
 
 ## Fill types
 
+- The rows of a fill (P25 Milestone 3, ADR 0259): `RowSplit::offsets`, `random`, `ends`, `pull_b_mm` and `pull_percent` come from `object::row_split`; `fill::row_ends` gives the ends of a row with its pull compensation, and `fill::slant` takes one needle point out of each turn. A new setting of the rows goes in `RowSplit`, so that the other callers of `sew_tatami` stay as they are.
 - The fill types of P11 Milestone 4 (ADR 0047): a tartan or a gradient of several colors is a group of fills with the same shape, each with `FillPattern::Tartan` or `Gradient` and the number of its color, and each sews only its rows (`emb_stitch::fill::RowKeep`); `emb_model::tartan::tartan_layers` and `gradient_layers` make the settings, and the app window is `color_fills.rs`.
 - Meander, circular, guided and ripple are in `emb_stitch::meander`, `rings` and `ripple`.
 

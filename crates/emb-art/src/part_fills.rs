@@ -658,7 +658,7 @@ fn layers(rings: &[Vec<Point>], top: &RowsShape, under: &[(Range<usize>, Vec<Poi
         let along_length: f64 = legs.iter().filter(|l| along(l)).map(|l| l.len()).sum();
         if along_length >= ALONG * length && d <= EDGE_NEAR_MM && length >= EDGE_LENGTH * perimeter {
             flush(&mut rows, &mut sums, &mut out);
-            out.push(UnderlayLayer::EdgeWalk { inset_mm: round2(d) });
+            out.push(UnderlayLayer::edge_walk(round2(d)));
             continue;
         }
         // The legs across the inside are rows (in a narrow shape a row is
@@ -751,13 +751,14 @@ fn tatami_of(
         inset_mm: round2(inset),
         spacing_mm: round2(shape.spacing_mm),
         angle_deg: if angle <= -90.0 { 90.0 } else { angle },
+        stitch_mm: 0.0,
     })
 }
 
 /// Two underlay layers are the same (angles as lines).
 fn alike(a: &UnderlayLayer, b: &UnderlayLayer) -> bool {
     match (a, b) {
-        (UnderlayLayer::EdgeWalk { inset_mm: x }, UnderlayLayer::EdgeWalk { inset_mm: y }) => {
+        (UnderlayLayer::EdgeWalk { inset_mm: x, .. }, UnderlayLayer::EdgeWalk { inset_mm: y, .. }) => {
             (x - y).abs() <= LAYER_INSET_MM
         }
         (
@@ -765,11 +766,13 @@ fn alike(a: &UnderlayLayer, b: &UnderlayLayer) -> bool {
                 inset_mm: x,
                 spacing_mm: s,
                 angle_deg: p,
+                ..
             },
             UnderlayLayer::Tatami {
                 inset_mm: y,
                 spacing_mm: t,
                 angle_deg: q,
+                ..
             },
         ) => (x - y).abs() <= LAYER_INSET_MM && (s / t - 1.0).abs() <= LAYER_SPACING && line_diff(*p, *q) <= LAYER_DEG,
         _ => false,
@@ -799,6 +802,7 @@ fn underlay_setting(found: Vec<UnderlayLayer>, rings: &[Vec<Point>]) -> Underlay
                 inset_mm: *inset_mm,
                 spacing_mm: *spacing_mm,
                 angle_deg,
+                stitch_mm: 0.0,
             })
             .collect(),
         _ => Vec::new(),

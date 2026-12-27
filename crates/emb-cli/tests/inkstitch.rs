@@ -84,7 +84,7 @@ fn an_inkstitch_file_opens_with_its_objects_kinds_and_colors() {
         panic!()
     };
     assert_eq!(geometry.rungs.len(), 1);
-    assert_eq!(params.underlay, Underlay::Custom(vec![UnderlayLayer::CenterWalk]));
+    assert_eq!(params.underlay, Underlay::Custom(vec![UnderlayLayer::CENTER_WALK]));
     let ObjectKind::Running { params, .. } = &o[5].kind else {
         panic!()
     };

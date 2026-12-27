@@ -728,6 +728,73 @@ mod tests {
         assert!(s.on_stitches_mm() < 1.0, "{:?}", s.pieces);
     }
 
+    /// P25 Milestone 2 (ADR 0258): a fill with a hole whose sections sew
+    /// their own underlay, and an underlay that goes past the edge. The
+    /// needle path stays one path, all the shape has its underlay, and no
+    /// more travel shows than with the underlay of the whole shape first.
+    #[test]
+    fn underlay_by_section_and_past_the_edge_adds_no_travel_that_shows() {
+        use emb_model::UnderlayLayer;
+        let disc = |by_section: bool, layers: Vec<UnderlayLayer>, pull: f64| {
+            let mut d = Design::new("disc");
+            let t = d.add_thread("Navy", Rgb(20, 30, 90));
+            d.add_object(
+                t,
+                ObjectKind::Fill {
+                    outer: Path::ellipse(Point::ZERO, 25.0, 20.0),
+                    holes: vec![
+                        Path::ellipse(Point::new(-8.0, 2.0), 6.0, 6.0),
+                        Path::ellipse(Point::new(10.0, -3.0), 4.0, 7.0),
+                    ],
+                    params: FillParams {
+                        angle_deg: 30.0,
+                        pull_compensation_mm: pull,
+                        underlay: Underlay::Custom(layers),
+                        underlay_by_section: by_section,
+                        ..FillParams::default()
+                    },
+                },
+            );
+            build_plan(&d, &PlanOptions::default(), &mut StitchCache::default())
+        };
+        let kinds = |p: &StitchPlan, k: StitchKind| p.stitches.records.iter().filter(|r| r.kind == k).count();
+        for inset in [0.5, -0.8] {
+            let layers = vec![UnderlayLayer::edge_walk(inset), UnderlayLayer::tatami(inset, 2.0, 90.0)];
+            for pull in [0.0, 0.3] {
+                let whole = disc(false, layers.clone(), pull);
+                let parts = disc(true, layers.clone(), pull);
+                let (sw, sp) = (shown_travel(&whole), shown_travel(&parts));
+                for p in [&whole, &parts] {
+                    assert_eq!(
+                        kinds(p, StitchKind::Trim),
+                        1,
+                        "inset {inset}, pull {pull}: only at the end"
+                    );
+                    let far = p
+                        .stitches
+                        .records
+                        .iter()
+                        .filter(|r| r.kind == StitchKind::Stitch)
+                        .map(|r| (r.pos.x / 25.0).hypot(r.pos.y / 20.0))
+                        .fold(0.0, f64::max);
+                    if inset < 0.0 {
+                        assert!((1.02..1.06).contains(&far), "{far}");
+                    } else {
+                        assert!(far < 1.02, "{far}");
+                    }
+                }
+                assert!(
+                    sp.on_stitches_mm() <= sw.on_stitches_mm() + 1.0,
+                    "inset {inset}, pull {pull}: {} {}",
+                    sp.on_stitches_mm(),
+                    sw.on_stitches_mm()
+                );
+                let (nw, np) = (kinds(&whole, StitchKind::Stitch), kinds(&parts, StitchKind::Stitch));
+                assert!(np as f64 > 0.95 * nw as f64 && np < nw * 5 / 4, "{np} {nw}");
+            }
+        }
+    }
+
     /// A tatami fill with a slot from one side and a hole (the corners of a
     /// fill of Picture to Design): the travel from the end of the part over
     /// the slot to the next part went straight across the rows of a part

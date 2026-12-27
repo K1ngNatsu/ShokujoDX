@@ -44,6 +44,8 @@ only switch them on or off. The later phases use these settings.
 
 ### 2. Underlay
 
+*State: complete (ADR 0258).*
+
 - The list of underlays gets **Own layers**: the layers with their inset,
   spacing and angle, in the order to sew; add, remove, move. It starts with
   the layers that the setting of today selects for the object. The inset can
@@ -54,6 +56,8 @@ only switch them on or off. The later phases use these settings.
 - *Done when:* layers can be kept in a style and used on another object.
 
 ### 3. Fill rows
+
+*State: complete (ADR 0259).*
 
 - `FillParams::rows` (`RowPattern`): the offset of each row, as two numbers
   (forward, back) or as a list, and a random part.

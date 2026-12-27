@@ -2022,6 +2022,104 @@ pub struct FillParams {
     /// with the line. Without it, they go at `angle_deg`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub direction: Option<DirectionLine>,
+    /// Each section of the rows sews its underlay and then its rows (P25,
+    /// ADR 0258); else the underlay of the whole shape sews first. For the
+    /// fills with tatami rows ([`FillPattern::has_rows`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub underlay_by_section: bool,
+    /// Where the needle points of a row are, from row to row (`None`: a
+    /// quarter of the stitch length more each row). For
+    /// [`FillPattern::has_row_offsets`] (ADR 0259).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub row_offsets: Option<RowOffsets>,
+    /// How much the needle points in the rows move at random, 0 to 100 %.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub row_random_percent: f64,
+    /// The ends of the rows ([`FillPattern::has_rows`]).
+    #[serde(default, skip_serializing_if = "RowEnds::is_square")]
+    pub row_ends: RowEnds,
+    /// Pull compensation at the other end of the rows (the end that
+    /// `angle_deg` points to); `None`: as `pull_compensation_mm`. This one
+    /// and the next one: [`FillPattern::has_rows`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pull_b_mm: Option<f64>,
+    /// More pull compensation at both ends, in percent of the length of the
+    /// row (at most [`FillParams::MAX_PERCENT_PULL_MM`]).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub pull_percent: f64,
+}
+
+/// The offset of the needle points of each row of a fill, in percent of the
+/// stitch length (ADR 0259).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum RowOffsets {
+    /// Each row moves on from the row before: by `forward_percent` after
+    /// the even rows and by `back_percent` after the odd rows.
+    Step { forward_percent: f64, back_percent: f64 },
+    /// The offsets of the rows one after the other, again and again.
+    List { offsets_percent: Vec<f64> },
+}
+
+impl RowOffsets {
+    /// The most offsets of a list that sew.
+    pub const MAX_LIST: usize = 64;
+
+    /// The offset of row `k`, 0 to 1.
+    pub fn phase(&self, k: i64) -> f64 {
+        let percent = match self {
+            RowOffsets::Step {
+                forward_percent: f,
+                back_percent: b,
+            } => k.div_euclid(2) as f64 * (f + b) + if k.rem_euclid(2) == 1 { *f } else { 0.0 },
+            RowOffsets::List { offsets_percent: l } => {
+                let l = &l[..l.len().min(Self::MAX_LIST)];
+                if l.is_empty() {
+                    0.0
+                } else {
+                    l[k.rem_euclid(l.len() as i64) as usize]
+                }
+            }
+        };
+        let phase = (percent / 100.0).rem_euclid(1.0);
+        // Rounding: 100 % is 0 %, not a hair less than one stitch.
+        if phase.is_finite() && phase < 1.0 - 1e-9 {
+            phase
+        } else {
+            0.0
+        }
+    }
+}
+
+impl Default for RowOffsets {
+    /// The offsets of a fill with no setting.
+    fn default() -> Self {
+        RowOffsets::Step {
+            forward_percent: 25.0,
+            back_percent: 25.0,
+        }
+    }
+}
+
+/// The ends of the rows of a fill (ADR 0259).
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum RowEnds {
+    /// Each row ends on the edge: two needle points at each turn.
+    #[default]
+    Square,
+    /// One needle point at each turn: the thread goes at a slant to the
+    /// next row, with less thread at the edge.
+    Slanted,
+    /// Each second row ends `short_mm` before the edge, so the needle
+    /// points at the edge are not one line of holes.
+    Staggered { short_mm: f64 },
+}
+
+impl RowEnds {
+    pub fn is_square(&self) -> bool {
+        *self == RowEnds::Square
+    }
 }
 
 /// A stitch direction line (beta tester request, 2026-10-24): the user
@@ -2051,11 +2149,21 @@ impl Default for FillParams {
             jagged_mm: 0.0,
             hand_mm: 0.0,
             direction: None,
+            underlay_by_section: false,
+            row_offsets: None,
+            row_random_percent: 0.0,
+            row_ends: RowEnds::Square,
+            pull_b_mm: None,
+            pull_percent: 0.0,
         }
     }
 }
 
 impl FillParams {
+    /// The most that [`FillParams::pull_percent`] gives at one end, mm: a
+    /// long row does not pull more than this.
+    pub const MAX_PERCENT_PULL_MM: f64 = 2.0;
+
     /// These settings for another fill, whose settings are `own`: its stamps
     /// and its direction line are places in the design, so they stay.
     #[must_use]
@@ -2112,6 +2220,12 @@ impl FillParams {
             accordion: self.accordion.clone(),
             jagged_mm: self.jagged_mm,
             hand_mm: self.hand_mm,
+            underlay_by_section: self.underlay_by_section,
+            row_offsets: self.row_offsets.clone(),
+            row_random_percent: self.row_random_percent,
+            row_ends: self.row_ends,
+            pull_b_mm: self.pull_b_mm.filter(|_| keeps_pull),
+            pull_percent: if keeps_pull { self.pull_percent } else { 0.0 },
         }
     }
 }
@@ -2422,6 +2536,24 @@ impl FillPattern {
         matches!(self, FillPattern::Tatami | FillPattern::ProgramSplit { .. })
     }
 
+    /// Fill types of straight tatami rows in sections: tatami, program
+    /// split, user split and gradient.
+    pub fn has_rows(&self) -> bool {
+        matches!(
+            self,
+            FillPattern::Tatami
+                | FillPattern::ProgramSplit { .. }
+                | FillPattern::UserSplit { .. }
+                | FillPattern::Gradient { .. }
+        )
+    }
+
+    /// Fill types whose needle points are on the grid of the rows: tatami and
+    /// gradient (a split has a pattern of its own).
+    pub fn has_row_offsets(&self) -> bool {
+        matches!(self, FillPattern::Tatami | FillPattern::Gradient { .. })
+    }
+
     pub fn is_tatami(&self) -> bool {
         *self == FillPattern::Tatami
     }
@@ -2532,13 +2664,20 @@ pub enum Underlay {
     Custom(Vec<UnderlayLayer>),
 }
 
-/// One underlay layer.
+/// One underlay layer. Its `stitch_mm` is the length of the stitches of a
+/// walk or of the rows (0: the standard length of the layer; ADR 0258). A
+/// negative inset puts the layer past the edge of the object.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum UnderlayLayer {
-    CenterWalk,
+    CenterWalk {
+        #[serde(default, skip_serializing_if = "is_zero")]
+        stitch_mm: f64,
+    },
     EdgeWalk {
         inset_mm: f64,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        stitch_mm: f64,
     },
     Zigzag {
         inset_mm: f64,
@@ -2548,7 +2687,46 @@ pub enum UnderlayLayer {
         inset_mm: f64,
         spacing_mm: f64,
         angle_deg: f64,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        stitch_mm: f64,
     },
+}
+
+impl UnderlayLayer {
+    /// The most layers of an underlay that sew (a damaged file can have any
+    /// number).
+    pub const MAX_LAYERS: usize = 12;
+
+    /// A walk along the middle with the standard stitch length.
+    pub const CENTER_WALK: UnderlayLayer = UnderlayLayer::CenterWalk { stitch_mm: 0.0 };
+
+    /// A walk along the edge with the standard stitch length.
+    pub fn edge_walk(inset_mm: f64) -> UnderlayLayer {
+        UnderlayLayer::EdgeWalk {
+            inset_mm,
+            stitch_mm: 0.0,
+        }
+    }
+
+    /// Rows with the standard stitch length.
+    pub fn tatami(inset_mm: f64, spacing_mm: f64, angle_deg: f64) -> UnderlayLayer {
+        UnderlayLayer::Tatami {
+            inset_mm,
+            spacing_mm,
+            angle_deg,
+            stitch_mm: 0.0,
+        }
+    }
+
+    /// How far the layer stays inside the edge (0 for the center walk).
+    pub fn inset_mm(&self) -> f64 {
+        match *self {
+            UnderlayLayer::CenterWalk { .. } => 0.0,
+            UnderlayLayer::EdgeWalk { inset_mm, .. }
+            | UnderlayLayer::Zigzag { inset_mm, .. }
+            | UnderlayLayer::Tatami { inset_mm, .. } => inset_mm,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -3085,10 +3263,7 @@ mod tests {
 
     #[test]
     fn underlay_serialized_form() {
-        let u = Underlay::Custom(vec![
-            UnderlayLayer::CenterWalk,
-            UnderlayLayer::EdgeWalk { inset_mm: 0.3 },
-        ]);
+        let u = Underlay::Custom(vec![UnderlayLayer::CENTER_WALK, UnderlayLayer::edge_walk(0.3)]);
         let json = serde_json::to_string(&u).unwrap();
         assert_eq!(
             json,

@@ -1143,13 +1143,11 @@ fn layers(g: &SatinGeometry, under: &[UnderPoints]) -> (Vec<UnderlayLayer>, Vec<
                 let side_b: Vec<usize> = inside.iter().filter(|x| x.1 >= 0.5).map(|x| x.0).collect();
                 if off <= CENTER_MIN_MM.max(CENTER_OFF * w) && cover(&js) >= COVER {
                     flush(&mut zig, &mut out);
-                    out.push(UnderlayLayer::CenterWalk);
+                    out.push(UnderlayLayer::CENTER_WALK);
                 } else if cover(&side_a) >= COVER && cover(&side_b) >= COVER {
                     flush(&mut zig, &mut out);
                     let inset = median(inside.iter().map(|x| x.1.min(1.0 - x.1) * x.2).collect());
-                    out.push(UnderlayLayer::EdgeWalk {
-                        inset_mm: round2(inset),
-                    });
+                    out.push(UnderlayLayer::edge_walk(round2(inset)));
                 } else {
                     travel.push(k);
                 }
@@ -1187,8 +1185,8 @@ fn layers(g: &SatinGeometry, under: &[UnderPoints]) -> (Vec<UnderlayLayer>, Vec<
 fn underlay_setting(found: Vec<UnderlayLayer>, w: f64) -> Underlay {
     use emb_stitch::satin::{auto_underlay, double_underlay, heavy_underlay, light_underlay};
     let alike = |a: &UnderlayLayer, b: &UnderlayLayer| match (a, b) {
-        (UnderlayLayer::CenterWalk, UnderlayLayer::CenterWalk) => true,
-        (UnderlayLayer::EdgeWalk { inset_mm: x }, UnderlayLayer::EdgeWalk { inset_mm: y }) => {
+        (UnderlayLayer::CenterWalk { .. }, UnderlayLayer::CenterWalk { .. }) => true,
+        (UnderlayLayer::EdgeWalk { inset_mm: x, .. }, UnderlayLayer::EdgeWalk { inset_mm: y, .. }) => {
             (x - y).abs() <= LAYER_INSET_MM
         }
         (
@@ -1437,7 +1435,7 @@ mod tests {
     fn a_satin_with_other_underlay_gets_its_layers() {
         let p = SatinParams {
             underlay: Underlay::Custom(vec![
-                UnderlayLayer::CenterWalk,
+                UnderlayLayer::CENTER_WALK,
                 UnderlayLayer::Zigzag {
                     inset_mm: 0.8,
                     spacing_mm: 3.0,
@@ -1460,7 +1458,7 @@ mod tests {
             panic!("{:?}", params.underlay)
         };
         assert_eq!(layers.len(), 2, "{layers:?}");
-        assert_eq!(layers[0], UnderlayLayer::CenterWalk);
+        assert_eq!(layers[0], UnderlayLayer::CENTER_WALK);
         let UnderlayLayer::Zigzag { inset_mm, spacing_mm } = layers[1] else {
             panic!("{layers:?}")
         };

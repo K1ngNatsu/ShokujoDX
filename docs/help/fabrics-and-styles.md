@@ -25,7 +25,7 @@ When you change the fabric:
 - New objects always get the settings of the fabric.
 - The window asks about the existing objects: each object keeps its own
   settings, changed by the difference between the two fabrics. Objects
-  with no underlay or with a custom underlay keep their underlay.
+  with no underlay or with their own layers keep their underlay.
 - The **Backing** and the **Topping** go on the worksheet. Clear the
   **Topping** check box in the Styles panel for a sew-out with no
   topping: on a towel or fleece, the 3D thread look then shows thin

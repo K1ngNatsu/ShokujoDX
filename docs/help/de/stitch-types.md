@@ -119,6 +119,28 @@ radialer und kreisförmiger Füllungen, die **Kacheln** eines Mäanders, die
 (Formen, die in ein Tatami gedrückt werden: Die Reihen bekommen
 Einstichpunkte entlang ihrer Linien).
 
+## Die Reihen einer Füllung
+
+Der Teil **Reihen** in den Objekteigenschaften hat weitere Einstellungen
+für Füllungen mit geraden Reihen (Tatami, Verlauf, Programmsplit und
+eigene Teilung):
+
+- **Reihenversatz**: wo die Einstiche jeder Reihe gegenüber der Reihe
+  davor liegen, in Prozent der Stichlänge. **Zwei Schritte** hat eine Zahl
+  nach einer Reihe vorwärts und eine nach einer Reihe rückwärts; **Liste**
+  hat eine Zahl für jede Reihe. 50 % und 50 % ergibt ein Ziegelmuster;
+  kleine gleiche Schritte ergeben schräge Linien.
+- **Zufällig** verschiebt die Einstiche in den Reihen ein wenig, damit eine
+  große Füllung keine Linien zeigt. Dasselbe Objekt bekommt immer dieselben
+  Stiche.
+- **Reihenenden**: **Gerade Enden** haben zwei Einstiche an jeder Wende.
+  **Schräge Enden** haben einen: weniger Garn und weniger Löcher am Rand,
+  gut unter einem Rahmen. Bei **Versetzten Enden** endet jede zweite Reihe
+  kurz vor dem Rand.
+- **Zug in Prozent** macht lange Reihen länger als kurze (höchstens 2 mm an
+  jedem Ende). **Anderer Zug am fernen Ende** gibt dem Ende, zu dem der
+  Winkel zeigt, einen eigenen Zugausgleich.
+
 ## Füllungen mit Linien: Führungslinien und Teilungslinien
 
 - **Reihen biegen** (Florentiner): Wählen Sie eine Füllung und eine Linie

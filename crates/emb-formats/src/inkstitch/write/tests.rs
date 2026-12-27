@@ -58,11 +58,13 @@ fn fills_come_back_with_their_type_angle_spacing_and_underlay() {
             inset_mm: 0.5,
             spacing_mm: 2.0,
             angle_deg: 90.0,
+            stitch_mm: 2.4,
         },
         UnderlayLayer::Tatami {
             inset_mm: 0.5,
             spacing_mm: 2.0,
             angle_deg: 0.0,
+            stitch_mm: 2.4,
         },
     ]);
     let fill = |pattern, angle, underlay: Underlay| ObjectKind::Fill {
@@ -126,12 +128,14 @@ fn fills_come_back_with_their_type_angle_spacing_and_underlay() {
             UnderlayLayer::Tatami {
                 inset_mm: 0.5,
                 spacing_mm: 2.0,
-                angle_deg: 90.0
+                angle_deg: 90.0,
+                stitch_mm: 2.4
             },
             UnderlayLayer::Tatami {
                 inset_mm: 0.5,
                 spacing_mm: 2.0,
-                angle_deg: 0.0
+                angle_deg: 0.0,
+                stitch_mm: 2.4
             },
         ])
     );
@@ -160,6 +164,54 @@ fn fills_come_back_with_their_type_angle_spacing_and_underlay() {
     assert!(w.warnings.iter().any(|t| t.contains("String")), "{:?}", w.warnings);
 }
 
+/// P25 Milestone 3: equal steps of the rows are the setting `staggers`; the
+/// writer says which other settings of the rows the file does not have.
+#[test]
+fn row_settings_come_back() {
+    let mut d = Design::new("rows");
+    let step = |a: f64, b: f64| {
+        Some(emb_model::RowOffsets::Step {
+            forward_percent: a,
+            back_percent: b,
+        })
+    };
+    let fill = |params: FillParams| ObjectKind::Fill {
+        outer: square(0.0, 0.0, 20.0),
+        holes: Vec::new(),
+        params,
+    };
+    add(
+        &mut d,
+        Rgb(1, 2, 3),
+        fill(FillParams {
+            row_offsets: step(50.0, 50.0),
+            pull_percent: 1.5,
+            ..FillParams::default()
+        }),
+    );
+    let (w, back) = round_trip(&d);
+    let ObjectKind::Fill { params, .. } = &back.objects[0].kind else {
+        panic!()
+    };
+    assert_eq!(params.row_offsets, step(50.0, 50.0));
+    assert!(close(params.pull_percent, 1.5));
+    assert!(w.warnings.is_empty(), "{:?}", w.warnings);
+    let mut d = Design::new("rows");
+    add(
+        &mut d,
+        Rgb(1, 2, 3),
+        fill(FillParams {
+            row_offsets: step(50.0, 20.0),
+            row_random_percent: 10.0,
+            row_ends: emb_model::RowEnds::Slanted,
+            pull_b_mm: Some(0.3),
+            ..FillParams::default()
+        }),
+    );
+    let (w, _) = round_trip(&d);
+    assert_eq!(w.warnings.len(), 4, "{:?}", w.warnings);
+}
+
 #[test]
 fn columns_come_back_with_their_rails_rungs_and_underlay() {
     let mut d = Design::new("columns");
@@ -177,8 +229,11 @@ fn columns_come_back_with_their_rails_rungs_and_underlay() {
             split_mm: 6.0,
             pattern,
             underlay: Underlay::Custom(vec![
-                UnderlayLayer::CenterWalk,
-                UnderlayLayer::EdgeWalk { inset_mm: 0.3 },
+                UnderlayLayer::CenterWalk { stitch_mm: 1.5 },
+                UnderlayLayer::EdgeWalk {
+                    inset_mm: 0.3,
+                    stitch_mm: 2.5,
+                },
                 UnderlayLayer::Zigzag {
                     inset_mm: 0.2,
                     spacing_mm: 2.5,
@@ -225,8 +280,11 @@ fn columns_come_back_with_their_rails_rungs_and_underlay() {
         assert_eq!(
             params.underlay,
             Underlay::Custom(vec![
-                UnderlayLayer::CenterWalk,
-                UnderlayLayer::EdgeWalk { inset_mm: 0.3 },
+                UnderlayLayer::CenterWalk { stitch_mm: 1.5 },
+                UnderlayLayer::EdgeWalk {
+                    inset_mm: 0.3,
+                    stitch_mm: 2.5
+                },
                 UnderlayLayer::Zigzag {
                     inset_mm: 0.2,
                     spacing_mm: 2.5

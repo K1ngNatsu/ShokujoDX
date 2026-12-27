@@ -422,6 +422,7 @@ mod tests {
                         inset_mm: 1.0,
                         spacing_mm: 2.0,
                         angle_deg: 120.0,
+                        stitch_mm: 0.0,
                     }]),
                     ..FillParams::default()
                 },

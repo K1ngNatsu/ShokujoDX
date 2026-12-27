@@ -53,6 +53,8 @@ const LIQUID_STEP_MM: f64 = 0.5;
 const JAGGED_SEED: u64 = 0x4A47;
 /// Stitch length of center walk and edge walk underlay.
 pub const WALK_LEN_MM: f64 = 2.0;
+/// The farthest that an underlay goes past the edge of its object, mm.
+pub(crate) const MAX_OUTSET_MM: f64 = 10.0;
 /// The step of the middle line and of the test of a straight line in a
 /// column for [`Column::way_in`], mm.
 const MIDDLE_STEP_MM: f64 = 0.25;
@@ -543,23 +545,30 @@ pub(crate) fn inset_pairs(pairs: &[(Point, Point)], inset: f64) -> Vec<(Point, P
 }
 
 pub(crate) fn walk(points: Vec<Point>) -> Vec<Point> {
-    running::running_points(&Polyline { points, closed: false }, WALK_LEN_MM)
+    walk_with(points, WALK_LEN_MM)
+}
+
+fn walk_with(points: Vec<Point>, stitch_mm: f64) -> Vec<Point> {
+    running::running_points(&Polyline { points, closed: false }, stitch_mm)
+}
+
+/// The stitch length of an underlay layer: its own, or `standard`.
+pub(crate) fn layer_stitch(stitch_mm: f64, standard: f64) -> f64 {
+    if stitch_mm > 0.0 { stitch_mm } else { standard }
 }
 
 /// The underlay layers that `Auto` selects for a column of this width.
 pub fn auto_underlay(mean_width: f64) -> Vec<UnderlayLayer> {
     if mean_width > AUTO_WIDE_MM {
         vec![
-            UnderlayLayer::EdgeWalk {
-                inset_mm: AUTO_INSET_MM,
-            },
+            UnderlayLayer::edge_walk(AUTO_INSET_MM),
             UnderlayLayer::Zigzag {
                 inset_mm: AUTO_INSET_MM,
                 spacing_mm: AUTO_ZIGZAG_SPACING_MM,
             },
         ]
     } else if mean_width >= AUTO_MIN_MM {
-        vec![UnderlayLayer::CenterWalk]
+        vec![UnderlayLayer::CENTER_WALK]
     } else {
         Vec::new()
     }
@@ -581,7 +590,7 @@ pub fn double_underlay(mean_width: f64) -> Vec<UnderlayLayer> {
             },
         ]
     } else {
-        vec![UnderlayLayer::CenterWalk]
+        vec![UnderlayLayer::CENTER_WALK]
     }
 }
 
@@ -589,7 +598,7 @@ pub fn double_underlay(mean_width: f64) -> Vec<UnderlayLayer> {
 /// columns only.
 pub fn light_underlay(mean_width: f64) -> Vec<UnderlayLayer> {
     if mean_width > AUTO_WIDE_MM {
-        vec![UnderlayLayer::CenterWalk]
+        vec![UnderlayLayer::CENTER_WALK]
     } else {
         Vec::new()
     }
@@ -601,8 +610,8 @@ pub fn heavy_underlay(mean_width: f64) -> Vec<UnderlayLayer> {
     let inset_mm = AUTO_INSET_MM.min(mean_width * 0.25);
     if mean_width > AUTO_WIDE_MM {
         vec![
-            UnderlayLayer::CenterWalk,
-            UnderlayLayer::EdgeWalk { inset_mm },
+            UnderlayLayer::CENTER_WALK,
+            UnderlayLayer::edge_walk(inset_mm),
             UnderlayLayer::Zigzag {
                 inset_mm,
                 spacing_mm: HEAVY_ZIGZAG_SPACING_MM,
@@ -610,14 +619,14 @@ pub fn heavy_underlay(mean_width: f64) -> Vec<UnderlayLayer> {
         ]
     } else if mean_width >= AUTO_MIN_MM {
         vec![
-            UnderlayLayer::CenterWalk,
+            UnderlayLayer::CENTER_WALK,
             UnderlayLayer::Zigzag {
                 inset_mm,
                 spacing_mm: HEAVY_ZIGZAG_SPACING_MM,
             },
         ]
     } else {
-        vec![UnderlayLayer::CenterWalk]
+        vec![UnderlayLayer::CENTER_WALK]
     }
 }
 
@@ -629,15 +638,15 @@ pub fn lace_underlay(mean_width: f64) -> Vec<UnderlayLayer> {
     if mean_width >= AUTO_MIN_MM {
         let inset_mm = AUTO_INSET_MM.min(mean_width * 0.25);
         vec![
-            UnderlayLayer::EdgeWalk { inset_mm },
-            UnderlayLayer::EdgeWalk { inset_mm },
+            UnderlayLayer::edge_walk(inset_mm),
+            UnderlayLayer::edge_walk(inset_mm),
             UnderlayLayer::Zigzag {
                 inset_mm,
                 spacing_mm: HEAVY_ZIGZAG_SPACING_MM,
             },
         ]
     } else {
-        vec![UnderlayLayer::CenterWalk, UnderlayLayer::CenterWalk]
+        vec![UnderlayLayer::CENTER_WALK, UnderlayLayer::CENTER_WALK]
     }
 }
 
@@ -650,29 +659,30 @@ pub fn underlay_layers(u: &Underlay, mean_width: f64) -> Vec<UnderlayLayer> {
         Underlay::Double => double_underlay(mean_width),
         Underlay::Lace => lace_underlay(mean_width),
         Underlay::None => Vec::new(),
-        Underlay::Custom(l) => l.clone(),
+        Underlay::Custom(l) => l.iter().take(UnderlayLayer::MAX_LAYERS).cloned().collect(),
     }
 }
 
 /// Needle points of one underlay layer, from the start of the column to the end and back.
 fn underlay_layer(col: &Column, layer: &UnderlayLayer) -> Vec<Point> {
     match *layer {
-        UnderlayLayer::CenterWalk => {
+        UnderlayLayer::CenterWalk { stitch_mm } => {
             let mids: Vec<Point> = col.even_pairs(0.5).iter().map(|(a, b)| a.midpoint(*b)).collect();
-            let mut pts = walk(mids);
+            let mut pts = walk_with(mids, layer_stitch(stitch_mm, WALK_LEN_MM));
             let back: Vec<Point> = pts.iter().rev().skip(1).copied().collect();
             pts.extend(back);
             pts
         }
-        UnderlayLayer::EdgeWalk { inset_mm } => {
-            let pairs = inset_pairs(&col.even_pairs(0.5), inset_mm);
-            let mut pts = walk(pairs.iter().map(|p| p.0).collect());
-            pts.extend(walk(pairs.iter().rev().map(|p| p.1).collect()));
+        UnderlayLayer::EdgeWalk { inset_mm, stitch_mm } => {
+            let len = layer_stitch(stitch_mm, WALK_LEN_MM);
+            let pairs = inset_pairs(&col.even_pairs(0.5), inset_mm.max(-MAX_OUTSET_MM));
+            let mut pts = walk_with(pairs.iter().map(|p| p.0).collect(), len);
+            pts.extend(walk_with(pairs.iter().rev().map(|p| p.1).collect(), len));
             pts
         }
         UnderlayLayer::Zigzag { inset_mm, spacing_mm } => {
             let step = spacing_mm.max(0.2) / 2.0;
-            let pairs = inset_pairs(&thin_across(col.even_pairs(step), step), inset_mm);
+            let pairs = inset_pairs(&thin_across(col.even_pairs(step), step), inset_mm.max(-MAX_OUTSET_MM));
             let mut pts: Vec<Point> = pairs
                 .iter()
                 .enumerate()
@@ -1070,7 +1080,7 @@ pub(crate) fn satin_with(
     let way = || way_cell.get_or_init(|| Way::new(&col));
     for layer in &layers {
         // Puff: no rows across the column, they press the foam flat.
-        if p.puff && !matches!(layer, UnderlayLayer::CenterWalk | UnderlayLayer::EdgeWalk { .. }) {
+        if p.puff && !matches!(layer, UnderlayLayer::CenterWalk { .. } | UnderlayLayer::EdgeWalk { .. }) {
             continue;
         }
         let points = underlay_layer(&col, layer);
@@ -1661,7 +1671,7 @@ mod tests {
             ],
         };
         let p = SatinParams {
-            underlay: Underlay::Custom(vec![UnderlayLayer::EdgeWalk { inset_mm: 0.4 }]),
+            underlay: Underlay::Custom(vec![UnderlayLayer::edge_walk(0.4)]),
             ..plain(0.4)
         };
         // The bar: from the inside of the stem to the right, with gaps of
@@ -1768,7 +1778,7 @@ mod tests {
             rungs: vec![(Point::new(2.0, 2.0), Point::new(0.0, 0.0))],
         };
         let p = SatinParams {
-            underlay: Underlay::Custom(vec![UnderlayLayer::EdgeWalk { inset_mm: 0.4 }]),
+            underlay: Underlay::Custom(vec![UnderlayLayer::edge_walk(0.4)]),
             ..plain(0.4)
         };
         let part = vec![vec![
@@ -2224,7 +2234,7 @@ mod tests {
         assert!(matches!(wide[2], UnderlayLayer::Zigzag { .. }));
         assert_eq!(
             lace_underlay(0.8),
-            vec![UnderlayLayer::CenterWalk, UnderlayLayer::CenterWalk]
+            vec![UnderlayLayer::CENTER_WALK, UnderlayLayer::CENTER_WALK]
         );
         let p = SatinParams {
             underlay: Underlay::Lace,
@@ -2238,13 +2248,13 @@ mod tests {
     #[test]
     fn auto_underlay_by_width() {
         assert_eq!(auto_underlay(3.0).len(), 2);
-        assert_eq!(auto_underlay(1.5), vec![UnderlayLayer::CenterWalk]);
+        assert_eq!(auto_underlay(1.5), vec![UnderlayLayer::CENTER_WALK]);
         assert!(auto_underlay(0.5).is_empty());
-        assert_eq!(light_underlay(3.0), vec![UnderlayLayer::CenterWalk]);
+        assert_eq!(light_underlay(3.0), vec![UnderlayLayer::CENTER_WALK]);
         assert!(light_underlay(1.5).is_empty());
         assert_eq!(heavy_underlay(3.0).len(), 3);
         assert_eq!(heavy_underlay(1.5).len(), 2);
-        assert_eq!(heavy_underlay(0.5), vec![UnderlayLayer::CenterWalk]);
+        assert_eq!(heavy_underlay(0.5), vec![UnderlayLayer::CENTER_WALK]);
         let count = |u: Underlay| {
             let p = SatinParams {
                 underlay: u,

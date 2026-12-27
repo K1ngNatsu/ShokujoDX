@@ -924,6 +924,24 @@ impl<'a> Sewer<'a> {
         self.row_end = self.needle().map(|n| (n, inside));
     }
 
+    /// From now on, travel goes in the area of `travel` (an underlay that
+    /// goes past the edge of its fill, and back; ADR 0258). A needle outside
+    /// that area goes on from the nearest point of its edge.
+    pub fn enter(&mut self, travel: &'a Travel) {
+        self.travel = travel;
+        let Some(needle) = self.needle() else { return };
+        let holds = |p: Point| travel.contains(p) || travel.on_edge(p);
+        if self.row_end.is_some_and(|(at, end)| at == needle && holds(end)) || holds(needle) {
+            return;
+        }
+        let near = travel
+            .rings
+            .iter()
+            .flat_map(|r| (0..r.len()).map(move |i| needle.nearest_on_segment(r[i], r[(i + 1) % r.len()])))
+            .min_by(|a, b| a.distance(needle).total_cmp(&b.distance(needle)));
+        self.row_end = near.map(|p| (needle, p));
+    }
+
     /// From now on, travel between the parts goes round the stitches that
     /// are sewn ([`Travel::edge_path_sewn`]; with [`Sewer::rows`], round
     /// the sewn rows that it would cross, [`Travel::edge_path_rows_sewn`]).
@@ -968,6 +986,24 @@ impl<'a> Sewer<'a> {
     /// outline is `inside`.
     pub fn step_to_row(&mut self, p: Point, inside: Point) {
         self.travel_to(p, inside, self.edge_only, false);
+    }
+
+    /// As [`Sewer::step_to_row`], for a step that is a stitch of the rows (a
+    /// slanted row end): one stitch where the way is free, also when it is
+    /// longer than a travel stitch (but not than `longest_mm`).
+    pub fn slant_to_row(&mut self, p: Point, inside: Point, longest_mm: f64) {
+        let Some(cur) = self.needle() else {
+            return self.step_to_row(p, inside);
+        };
+        let from = match self.row_end {
+            Some((needle, end)) if needle == cur => end,
+            _ => cur,
+        };
+        if !self.edge_only && cur.distance(p) <= longest_mm && self.travel.visible(from, inside) {
+            self.stitch([p]);
+        } else {
+            self.step_to_row(p, inside);
+        }
     }
 
     /// Goes to `p` inside the shape. `mark`: the stitches are travel (from

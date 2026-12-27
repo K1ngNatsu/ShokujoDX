@@ -517,18 +517,53 @@ fn stitch_control_objects() -> Vec<(&'static str, emb_model::ObjectKind)> {
     let wave = emb_geom::Path::new()
         .move_to(p(-30.0, 60.0))
         .cubic_to(p(-10.0, 30.0), p(10.0, 90.0), p(30.0, 60.0));
-    vec![(
-        "run",
-        ObjectKind::Running {
-            path: wave,
-            params: RunningParams {
-                style: RunStyle::Sculpture,
-                sculpt: Some(Sculpt::default()),
-                curve_gap_mm: 0.1,
-                ..RunningParams::default()
+    let layers = |l: Vec<emb_model::UnderlayLayer>| emb_model::Underlay::Custom(l);
+    vec![
+        (
+            "run",
+            ObjectKind::Running {
+                path: wave,
+                params: RunningParams {
+                    style: RunStyle::Sculpture,
+                    sculpt: Some(Sculpt::default()),
+                    curve_gap_mm: 0.1,
+                    ..RunningParams::default()
+                },
             },
-        },
-    )]
+        ),
+        (
+            "fill underlay",
+            ObjectKind::Fill {
+                outer: emb_geom::Path::ellipse(p(0.0, 60.0), 25.0, 15.0),
+                holes: Vec::new(),
+                params: emb_model::FillParams {
+                    underlay: layers(vec![
+                        emb_model::UnderlayLayer::edge_walk(0.6),
+                        emb_model::UnderlayLayer::tatami(-0.4, 2.0, 90.0),
+                    ]),
+                    underlay_by_section: true,
+                    ..Default::default()
+                },
+            },
+        ),
+        (
+            "fill rows",
+            ObjectKind::Fill {
+                outer: emb_geom::Path::ellipse(p(0.0, 60.0), 25.0, 15.0),
+                holes: Vec::new(),
+                params: emb_model::FillParams {
+                    row_offsets: Some(emb_model::RowOffsets::List {
+                        offsets_percent: vec![0.0, 50.0, 25.0, 75.0],
+                    }),
+                    row_random_percent: 30.0,
+                    row_ends: emb_model::RowEnds::Staggered { short_mm: 0.5 },
+                    pull_b_mm: Some(0.3),
+                    pull_percent: 1.0,
+                    ..Default::default()
+                },
+            },
+        ),
+    ]
 }
 
 /// All scenes: the ribbon tabs, the panels, the object kinds in Object

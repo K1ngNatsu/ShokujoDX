@@ -118,6 +118,30 @@ meandro, la **Deformación 3D (esfera)** de un relleno de motivos, y los
 **Sellos de tallado** (formas grabadas en un tatami: las filas reciben
 puntos de aguja a lo largo de sus líneas).
 
+## Las filas de un relleno
+
+La parte **Filas** de las propiedades del objeto tiene más ajustes para los
+rellenos con filas rectas (tatami, degradado, división programada y
+división del usuario):
+
+- **Desplazamiento de las filas**: dónde están los puntos de aguja de cada
+  fila respecto a la fila anterior, en porcentaje de la longitud de
+  puntada. **Dos pasos** tiene un número después de una fila de ida y otro
+  después de una de vuelta; **Lista** tiene un número para cada fila. 50 % y
+  50 % da un dibujo de ladrillos; los pasos iguales y pequeños dan líneas
+  inclinadas.
+- **Al azar** mueve un poco los puntos de aguja de las filas, para que un
+  relleno grande no muestre líneas. El mismo objeto siempre recibe las
+  mismas puntadas.
+- **Extremos de las filas**: los **Extremos rectos** tienen dos puntos de
+  aguja en cada vuelta. Los **Extremos inclinados** tienen uno: menos hilo y
+  menos agujeros en el borde, bueno debajo de un borde bordado. Con los
+  **Extremos alternados**, una de cada dos filas termina un poco antes del
+  borde.
+- **Tiro en %** alarga más las filas largas que las cortas (como máximo 2 mm
+  en cada extremo). **Otro tiro en el extremo final** da una compensación
+  propia al extremo hacia el que apunta el ángulo.
+
 ## Rellenos con líneas: líneas guía y líneas de división
 
 - **Curvar filas** (Florentino): seleccione un relleno y una línea, y

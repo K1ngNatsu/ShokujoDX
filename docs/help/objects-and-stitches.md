@@ -97,7 +97,18 @@ the top stitches.
 | Double | Two layers that cross: two zigzags on columns, two tatami layers on fills. |
 | Lace | For free-standing lace: a run along the edge two times, then a zigzag or rows across it. |
 | None | No underlay. Use it for small text and thin details. |
-| Custom | Underlay layers set one by one. |
+| Own layers | You select the layers, their spacing, angle and distance from the edge. |
+
+**Own layers** starts with the layers that the object sews now. The list
+shows the layers in the order to sew: change the kind of a layer, move it,
+remove it, or add one. A column has center runs, edge runs and zigzags; a
+fill has edge runs and rows. A negative distance from the edge puts the
+layer past the edge, for example to hold a high pile round the object.
+Make a style of the object to use its layers on other objects.
+
+**Underlay for each section** (fills with straight rows): each part of the
+fill sews its underlay and then its rows. Use it when a large fill with
+holes or arms moves the fabric before its rows sew.
 
 The fabric of the design (Hoop > Fabric) changes the underlay of the
 objects that have automatic underlay.

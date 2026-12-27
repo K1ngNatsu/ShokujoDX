@@ -103,7 +103,19 @@ levantan las puntadas superiores.
 | Doble | Dos capas que se cruzan: dos zigzags en las columnas, dos capas de tatami en los rellenos. |
 | Encaje | Para encaje independiente: una recta dos veces a lo largo del borde, después un zigzag o filas a través. |
 | Ninguno | Sin base. Úselo para texto pequeño y detalles finos. |
-| Personalizado | Capas de base definidas una a una. |
+| Capas propias | Usted elige las capas, su separación, su ángulo y su distancia al borde. |
+
+**Capas propias** empieza con las capas que el objeto borda ahora. La lista
+muestra las capas en el orden de bordado: cambie el tipo de una capa,
+muévala, quítela o añada otra. Una columna tiene puntadas centrales,
+puntadas de borde y zigzags; un relleno tiene puntadas de borde y filas. Una
+distancia negativa al borde pone la capa más allá del borde, por ejemplo
+para sujetar un pelo alto alrededor del objeto. Haga un estilo del objeto
+para usar sus capas en otros objetos.
+
+**Base para cada sección** (rellenos con filas rectas): cada parte del
+relleno borda su base y después sus filas. Úselo cuando un relleno grande
+con agujeros o brazos mueve la tela antes de bordar sus filas.
 
 La tela del diseño (Bastidor > Tela) cambia la base de los objetos que
 tienen base automática.

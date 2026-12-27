@@ -1,7 +1,7 @@
 //! Object edits: move, rotate, scale, mirror, duplicate and copy.
 //!
 //! A transform changes the geometry and also every direction parameter
-//! (fill angle, tatami underlay angle), so the stitches turn with the shape.
+//! (the fill angle; the angles of underlay layers are relative to it), so the stitches turn with the shape.
 //! Spacing and stitch length do not scale: they are thread properties, not
 //! shape properties.
 
@@ -29,11 +29,25 @@ pub fn transform_angle(deg: f64, t: &Transform) -> f64 {
     if a >= 180.0 { a - 180.0 } else { a }
 }
 
-fn transform_underlay(u: &mut Underlay, t: &Transform) {
+/// Turns the row layers of the underlay of a fill at `from` degrees, which
+/// goes to `to` degrees. Their angles are relative to the rows of the fill,
+/// so a turn of the fill leaves them as they are, and a mirror turns them
+/// the other way.
+fn transform_underlay(u: &mut Underlay, from: f64, to: f64, t: &Transform) {
     if let Underlay::Custom(layers) = u {
         for layer in layers {
             if let UnderlayLayer::Tatami { angle_deg, .. } = layer {
-                *angle_deg = transform_angle(*angle_deg, t);
+                let turned = (transform_angle(from + *angle_deg, t) - to).rem_euclid(180.0);
+                let r = turned.round();
+                let turned = if (turned - r).abs() < 1e-9 { r } else { turned };
+                // The same line, near the angle of before.
+                if (turned - *angle_deg)
+                    .rem_euclid(180.0)
+                    .min((*angle_deg - turned).rem_euclid(180.0))
+                    > 1e-9
+                {
+                    *angle_deg = if turned > 90.0 { turned - 180.0 } else { turned };
+                }
             }
         }
     }
@@ -52,22 +66,34 @@ impl ObjectKind {
                     }
                 }
             }
-            ObjectKind::Satin { geometry, params } => {
+            ObjectKind::Satin { geometry, .. } => {
                 geometry.rail_a = geometry.rail_a.transformed(t);
                 geometry.rail_b = geometry.rail_b.transformed(t);
                 for (a, b) in &mut geometry.rungs {
                     *a = t.apply(*a);
                     *b = t.apply(*b);
                 }
-                transform_underlay(&mut params.underlay, t);
             }
             ObjectKind::Fill { outer, holes, params } => {
                 *outer = outer.transformed(t);
                 for h in holes.iter_mut() {
                     *h = h.transformed(t);
                 }
-                params.angle_deg = transform_angle(params.angle_deg, t);
-                transform_underlay(&mut params.underlay, t);
+                let from = params.angle_deg;
+                params.angle_deg = transform_angle(from, t);
+                transform_underlay(&mut params.underlay, from, params.angle_deg, t);
+                // The ends of the rows change places when the angle now
+                // points the other way.
+                if let Some(b) = params.pull_b_mm {
+                    let dir = |deg: f64| {
+                        let (s, c) = math::sin_cos_deg(deg);
+                        Point::new(c, s)
+                    };
+                    if t.apply_vector(dir(from)).dot(dir(params.angle_deg)) < 0.0 {
+                        params.pull_b_mm = Some(params.pull_compensation_mm);
+                        params.pull_compensation_mm = b;
+                    }
+                }
                 match &mut params.pattern {
                     FillPattern::Radial { center: Some(c) } | FillPattern::Circular { center: Some(c) } => {
                         *c = t.apply(*c)
@@ -530,6 +556,38 @@ mod tests {
             ObjectKind::Fill { params, .. } => params.angle_deg,
             _ => unreachable!(),
         }
+    }
+
+    /// The angle of a layer is relative to the rows of its fill: it turned
+    /// two times with the fill before P25 (ADR 0258).
+    #[test]
+    fn underlay_layers_turn_with_their_fill() {
+        let turned = |layer: f64, t: Transform| {
+            let mut k = ObjectKind::Fill {
+                outer: emb_geom::Path::ellipse(Point::ZERO, 10.0, 10.0),
+                holes: Vec::new(),
+                params: crate::FillParams {
+                    angle_deg: 30.0,
+                    underlay: Underlay::Custom(vec![UnderlayLayer::tatami(0.5, 2.0, layer)]),
+                    ..Default::default()
+                },
+            };
+            k.transform(&t);
+            let ObjectKind::Fill { params, .. } = k else {
+                unreachable!()
+            };
+            let Underlay::Custom(l) = params.underlay else {
+                unreachable!()
+            };
+            let UnderlayLayer::Tatami { angle_deg, .. } = l[0] else {
+                unreachable!()
+            };
+            (params.angle_deg, angle_deg)
+        };
+        assert_eq!(turned(90.0, Transform::rotate_deg(45.0)), (75.0, 90.0));
+        assert_eq!(turned(-45.0, Transform::rotate_deg(170.0)), (20.0, -45.0));
+        assert_eq!(turned(90.0, Transform::scale(-1.0, 1.0)), (150.0, 90.0));
+        assert_eq!(turned(20.0, Transform::scale(-1.0, 1.0)), (150.0, -20.0));
     }
 
     #[test]
