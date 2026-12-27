@@ -27,6 +27,7 @@
 
 pub mod barcode;
 pub mod check;
+pub mod color_sheets;
 pub mod compare;
 pub mod cross_chart;
 pub mod density;

@@ -357,11 +357,11 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
 
         let mut st = state();
-        let plain = st.preview_pages_for_test(false);
+        let plain = st.preview_pages_for_test(Default::default());
         st.settings.report.company = "Stitch Works".into();
         st.settings.report.logo = name.clone();
         st.report_logo = Some((name, Some(Arc::new(pic))));
-        let with = st.preview_pages_for_test(false);
+        let with = st.preview_pages_for_test(Default::default());
         let images = |p: &emb_render::page::Page| {
             let is = |o: &&emb_render::page::Op| matches!(o, emb_render::page::Op::Image { .. });
             p.ops.iter().filter(is).count()
@@ -369,7 +369,7 @@ mod tests {
         assert_eq!((images(&plain[0]), images(&with[0])), (0, 1));
         // A logo that is gone: the sheets have the company only.
         st.report_logo = Some((st.settings.report.logo.clone(), None));
-        assert_eq!(images(&st.preview_pages_for_test(false)[0]), 0);
+        assert_eq!(images(&st.preview_pages_for_test(Default::default())[0]), 0);
         // The name in the settings is no path to another folder.
         st.settings.report.logo = "../settings.json".into();
         st.refresh_logo();

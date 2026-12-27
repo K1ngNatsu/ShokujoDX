@@ -961,6 +961,18 @@ static TOOLS: [Tool; 28] = [
             ),
             p("worksheet", Kind::Flag, false, "The production worksheet (PDF)."),
             p("approval", Kind::Flag, false, "The approval sheet (PDF)."),
+            p(
+                "colorways",
+                Kind::Flag,
+                false,
+                "The colorway sheet: a picture and the threads of each colorway (PDF).",
+            ),
+            p(
+                "films",
+                Kind::Flag,
+                false,
+                "The color films: a picture for each thread (PDF).",
+            ),
             p("picture", Kind::Flag, false, "The picture (PNG)."),
             p(
                 "overwrite",
@@ -1722,6 +1734,8 @@ fn export(s: &mut Session, a: &Args) -> Result<Out, String> {
             .collect(),
         worksheet: a.flag("worksheet")?.unwrap_or(false),
         approval: a.flag("approval")?.unwrap_or(false),
+        colorways: a.flag("colorways")?.unwrap_or(false),
+        films: a.flag("films")?.unwrap_or(false),
         picture: a.flag("picture")?.unwrap_or(false),
         svg: false,
         paper: emb_render::page::Paper::default(),

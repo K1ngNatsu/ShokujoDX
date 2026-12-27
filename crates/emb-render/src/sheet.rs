@@ -21,12 +21,12 @@ use crate::page::{Flow, Op, Page, Paper, fit_segments, wrap};
 pub(crate) const MARGIN: f64 = 15.0;
 /// The widest barcode on the worksheet, in mm.
 pub const MAX_BARCODE_MM: f64 = 130.0;
-const BLACK: Rgb = Rgb(0, 0, 0);
+pub(crate) const BLACK: Rgb = Rgb(0, 0, 0);
 const RULE: Rgb = Rgb(160, 160, 160);
-const BOX: Rgb = Rgb(200, 200, 200);
+pub(crate) const BOX: Rgb = Rgb(200, 200, 200);
 /// The picture background when the design has no fabric color: light
 /// gray, so white thread shows.
-const PAPER_GRAY: Rgb = Rgb(232, 232, 232);
+pub(crate) const PAPER_GRAY: Rgb = Rgb(232, 232, 232);
 /// The picture of the approval sheet: at most this many pixels on its
 /// longest side, and at most this many pixels for each mm (254 dots for
 /// each inch).

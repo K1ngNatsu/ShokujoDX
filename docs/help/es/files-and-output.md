@@ -87,6 +87,11 @@ paso, en una carpeta:
 - la **Hoja de trabajo de producción** y la **Hoja de aprobación** (PDF),
   con un **Código de barras en la hoja de trabajo** si lo quiere, y el
   tamaño del **Papel**;
+- la **Hoja de combinaciones de colores** (PDF): una imagen y los hilos de
+  cada combinación;
+- las **Láminas de color** (PDF): una imagen para cada hilo, en el orden de
+  costura. El hilo de la imagen tiene su color, las demás puntadas se ven
+  tenues;
 - la **Imagen del diseño** (PNG, con el aspecto de hilo 3D si lo quiere) y
   (SVG);
 - las **Propiedades del diseño** (CSV);
@@ -109,6 +114,10 @@ producción** y la **Hoja de aprobación**, página por página. **Notas para
 las hojas de trabajo** añade texto, por ejemplo el trabajo, el cliente, la
 tela y la aguja. **Guardar PDF** escribe las hojas; para imprimir,
 imprima el PDF desde un visor de PDF.
+
+Los botones de arriba muestran dos hojas más: la **Hoja de combinaciones de
+colores** y las **Láminas de color**. Una combinación se imprime si **En
+las hojas** está marcado para ella en el panel Hilos.
 
 La hoja de trabajo tiene el tamaño, las puntadas, el tiempo de bordado, el
 bastidor y el lugar del diseño, cada color y parada, la tela, la

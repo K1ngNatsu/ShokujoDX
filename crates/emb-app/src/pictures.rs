@@ -909,10 +909,27 @@ fn scenes() -> Vec<Scene> {
         shop_order(st);
         shop_report(st);
         st.preview = Some(crate::output::Preview {
-            approval: true,
+            kind: crate::output::SheetKind::Approval,
             page: 0,
         });
     }));
+    for (name, kind) in [
+        ("shop sheet colorways", crate::output::SheetKind::Colorways),
+        ("shop sheet films", crate::output::SheetKind::Films),
+    ] {
+        v.push(Scene::new(name, View::Windows, move |st, _| {
+            shop_order(st);
+            shop_report(st);
+            st.new_colorway();
+            st.doc.edit("Colors", |d| {
+                d.background = Some(emb_model::Rgb(30, 40, 75));
+                d.threads[0].color = emb_model::Rgb(20, 140, 90);
+                d.threads[0].name = "Green".into();
+            });
+            st.switch_colorway(0);
+            st.preview = Some(crate::output::Preview { kind, page: 0 });
+        }));
+    }
     // The color box (ADR 0255), and new lettering with a text.
     v.push(Scene::new("color box", View::Screen, |st, ctx| {
         let id = st.doc.design().objects()[0].id;

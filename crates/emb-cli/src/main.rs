@@ -25,7 +25,7 @@ Usage:
       map over 5 layers of thread and, for free-standing lace, the parts
       that touch no other part.
   emb-cli output <input>... --dir <dir> [--machine <id>] [--format vp3,dst]
-                 [--worksheet] [--approval] [--picture] [--svg] [--csv] [--paper a4|letter]
+                 [--worksheet] [--approval] [--colorways] [--films] [--picture] [--svg] [--csv] [--paper a4|letter]
                  [--fabric <id>] [--barcode none|code39|code128] [--clearance <mm>]
                  [--flat-picture] [--dpi <72-600>] [--clear-picture] [--sewout-gif]
                  [--replace]
@@ -344,6 +344,8 @@ fn run(args: &[String]) -> Result<(), String> {
         formats: Vec::new(),
         worksheet: false,
         approval: false,
+        colorways: false,
+        films: false,
         picture: false,
         svg: false,
         paper: emb_render::page::Paper::Letter,
@@ -406,6 +408,8 @@ fn run(args: &[String]) -> Result<(), String> {
             }
             "--worksheet" => out.worksheet = true,
             "--approval" => out.approval = true,
+            "--colorways" => out.colorways = true,
+            "--films" => out.films = true,
             "--picture" => out.picture = true,
             "--svg" => out.svg = true,
             "--flat-picture" => out.flat_picture = true,

@@ -31,6 +31,9 @@ pub struct OutputProfile {
     pub formats: Vec<String>,
     pub worksheet: bool,
     pub approval: bool,
+    /// The colorway sheet and the color films (PDF, ADR 0272).
+    pub colorway_sheet: bool,
+    pub films: bool,
     /// The approval sheet has a page with the design on the product, if
     /// the design has a product (P16 Milestone 4).
     pub approval_product: bool,
@@ -70,6 +73,8 @@ impl Default for OutputProfile {
             formats: Vec::new(),
             worksheet: true,
             approval: false,
+            colorway_sheet: false,
+            films: false,
             approval_product: true,
             picture: true,
             picture_svg: false,
@@ -126,6 +131,8 @@ impl OutputProfile {
         OutputProfile {
             worksheet: preset == Preset::Shop,
             approval: preset == Preset::Customer,
+            colorway_sheet: false,
+            films: false,
             approval_product: true,
             picture: preset != Preset::Machine,
             picture_svg: false,
@@ -151,6 +158,8 @@ impl OutputProfile {
             (true, tr("Project file")),
             (self.worksheet, tr("Production worksheet (PDF)")),
             (self.approval, tr("Approval sheet (PDF)")),
+            (self.colorway_sheet, tr("Colorway sheet (PDF)")),
+            (self.films, tr("Color films (PDF)")),
             (self.picture, tr("Design picture (PNG)")),
             (self.picture_svg, tr("Design picture (SVG)")),
             (self.sewout_gif, tr("Sew-out animation (GIF)")),
@@ -236,11 +245,46 @@ pub struct OutputDialog {
     pub replace: bool,
 }
 
+/// The sheets of the print preview.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum SheetKind {
+    #[default]
+    Worksheet,
+    Approval,
+    Colorways,
+    Films,
+}
+
+impl SheetKind {
+    /// The name, and the word in the file name.
+    fn texts(self) -> (&'static str, &'static str) {
+        match self {
+            SheetKind::Worksheet => (tr("Production worksheet"), "worksheet"),
+            SheetKind::Approval => (tr("Approval sheet"), "approval"),
+            SheetKind::Colorways => (tr("Colorway sheet"), "colorways"),
+            SheetKind::Films => (tr("Color films"), "films"),
+        }
+    }
+}
+
 /// The open print preview.
 #[derive(Debug, Clone, Default)]
 pub struct Preview {
-    pub approval: bool,
+    pub kind: SheetKind,
     pub page: usize,
+}
+
+/// The colorway sheet after the pages of the worksheet or the approval
+/// sheet, if the report settings say so and the design has more than one
+/// colorway to print.
+fn add_colorways(pages: &mut Vec<Page>, data: &SheetData, design: &Design, stitches: &StitchDesign, paper: Paper) {
+    use emb_render::color_sheets;
+    if data.report.settings.all_colorways && color_sheets::colorways_on_sheets(design) > 1 {
+        let mut data = data.clone();
+        // The company is on the first page of the sheet.
+        data.report = Default::default();
+        pages.extend(color_sheets::colorways(&data, design, stitches, paper));
+    }
 }
 
 /// Today as `YYYY-MM-DD` (local time).
@@ -639,7 +683,9 @@ pub fn write_files(
     data.barcode = (profile.barcode != emb_render::barcode::BarcodeKind::None)
         .then(|| (profile.barcode, data.report.barcode_text(&data, name)));
     if profile.worksheet {
-        let pdf = emb_render::pdf::write(&sheet::production(&data, profile.paper), &design.name);
+        let mut pages = sheet::production(&data, profile.paper);
+        add_colorways(&mut pages, &data, design, stitches, profile.paper);
+        let pdf = emb_render::pdf::write(&pages, &design.name);
         write(folder.join(format!("{name} worksheet.pdf")), &pdf, &mut written)?;
     }
     let ground = Some(emb_render::fabric::Ground::of(&c.fabrics.of(design), design));
@@ -653,8 +699,19 @@ pub fn write_files(
         {
             pages.push(page);
         }
+        add_colorways(&mut pages, &data, design, stitches, profile.paper);
         let pdf = emb_render::pdf::write(&pages, &design.name);
         write(folder.join(format!("{name} approval.pdf")), &pdf, &mut written)?;
+    }
+    if profile.colorway_sheet {
+        let pages = emb_render::color_sheets::colorways(&data, design, stitches, profile.paper);
+        let pdf = emb_render::pdf::write(&pages, &design.name);
+        write(folder.join(format!("{name} colorways.pdf")), &pdf, &mut written)?;
+    }
+    if profile.films {
+        let pages = emb_render::color_sheets::films(&data, design, stitches, profile.paper);
+        let pdf = emb_render::pdf::write(&pages, &design.name);
+        write(folder.join(format!("{name} films.pdf")), &pdf, &mut written)?;
     }
     if profile.picture {
         let pic = emb_render::picture::design_picture(
@@ -738,8 +795,8 @@ impl AppState {
     }
 
     #[cfg(test)]
-    pub fn preview_pages_for_test(&mut self, approval: bool) -> Vec<Page> {
-        self.make_preview_pages(approval)
+    pub fn preview_pages_for_test(&mut self, kind: SheetKind) -> Vec<Page> {
+        self.make_preview_pages(kind)
     }
 
     /// Asks for a file name and writes the design picture as SVG.
@@ -941,14 +998,14 @@ impl AppState {
     }
 
     /// The pages of the sheet that the preview shows.
-    fn preview_pages(&mut self, approval: bool) -> std::sync::Arc<Vec<Page>> {
+    fn preview_pages(&mut self, kind: SheetKind) -> std::sync::Arc<Vec<Page>> {
         // The pages stay while nothing that they show changes: the design,
         // its plan, the settings and the day.
         let key = {
             use std::hash::{Hash, Hasher};
             let plan = std::sync::Arc::as_ptr(&self.plan_view().plan) as usize;
             let mut h = std::collections::hash_map::DefaultHasher::new();
-            (self.doc_id, self.doc.state_id(), plan, approval).hash(&mut h);
+            (self.doc_id, self.doc.state_id(), plan, kind).hash(&mut h);
             (&self.file_path, today(), format!("{:?}", self.settings)).hash(&mut h);
             h.finish()
         };
@@ -957,17 +1014,34 @@ impl AppState {
         {
             return pages.clone();
         }
-        let pages = std::sync::Arc::new(self.make_preview_pages(approval));
+        let pages = std::sync::Arc::new(self.make_preview_pages(kind));
         self.preview_cache = Some((key, pages.clone()));
         pages
     }
 
-    fn make_preview_pages(&mut self, approval: bool) -> Vec<Page> {
+    fn make_preview_pages(&mut self, kind: SheetKind) -> Vec<Page> {
         let mut data = self.current_sheet_data();
         let paper = self.settings.output.paper;
-        if approval {
-            self.sheet_picture(&mut data);
-            let mut pages = sheet::approval(&data, paper);
+        let plan = self.plan_view().plan.clone();
+        let mut pages = match kind {
+            SheetKind::Colorways => {
+                return emb_render::color_sheets::colorways(&data, self.doc.design(), &plan.stitches, paper);
+            }
+            SheetKind::Films => {
+                return emb_render::color_sheets::films(&data, self.doc.design(), &plan.stitches, paper);
+            }
+            SheetKind::Worksheet => sheet::production(&data, paper),
+            SheetKind::Approval => self.approval_pages(&mut data),
+        };
+        add_colorways(&mut pages, &data, self.doc.design(), &plan.stitches, paper);
+        pages
+    }
+
+    fn approval_pages(&mut self, data: &mut SheetData) -> Vec<Page> {
+        let paper = self.settings.output.paper;
+        {
+            self.sheet_picture(data);
+            let mut pages = sheet::approval(data, paper);
             if self.settings.output.approval_product
                 && let Some(v) = self.doc.design().product.clone()
             {
@@ -980,12 +1054,10 @@ impl AppState {
                 if let Some((_, pictures)) = &self.sheet_product
                     && !pictures.is_empty()
                 {
-                    pages.push(sheet::product_page(&data, pictures, paper));
+                    pages.push(sheet::product_page(data, pictures, paper));
                 }
             }
             pages
-        } else {
-            sheet::production(&data, paper)
         }
     }
 }
@@ -1187,6 +1259,11 @@ fn details_ui(ui: &mut egui::Ui, p: &mut OutputProfile, default: Vec<String>) {
             "A second page shows the design on its product (Output > Product), if the design has a product.",
         ));
     });
+    ui.checkbox(&mut p.colorway_sheet, tr("Colorway sheet (PDF)"))
+        .on_hover_text(tr("A picture and the threads of each colorway of the design."));
+    ui.checkbox(&mut p.films, tr("Color films (PDF)")).on_hover_text(tr(
+        "A picture for each thread in sew order: its stitches in color, the rest faint.",
+    ));
     ui.horizontal(|ui| {
         ui.checkbox(&mut p.picture, tr("Design picture (PNG)"));
         ui.add_enabled_ui(p.picture, |ui| {
@@ -1343,7 +1420,7 @@ fn output_window(ctx: &egui::Context, st: &mut AppState) {
 
 fn preview_window(ctx: &egui::Context, st: &mut AppState) {
     let Some(mut pv) = st.preview.clone() else { return };
-    let pages = st.preview_pages(pv.approval);
+    let pages = st.preview_pages(pv.kind);
     pv.page = pv.page.min(pages.len().saturating_sub(1));
     let mut open = true;
     crate::kit::Window::new(tr("Print Preview"))
@@ -1354,14 +1431,16 @@ fn preview_window(ctx: &egui::Context, st: &mut AppState) {
         .show(ctx, |ui| {
             // A phone has no room for one row.
             ui.horizontal_wrapped(|ui| {
-                crate::kit::choice(
-                    ui,
-                    &mut pv.approval,
-                    &[
-                        (false, tr("Production worksheet"), ""),
-                        (true, tr("Approval sheet"), ""),
-                    ],
-                );
+                // Two groups, so each fits on a phone.
+                for group in [
+                    [SheetKind::Worksheet, SheetKind::Approval],
+                    [SheetKind::Colorways, SheetKind::Films],
+                ] {
+                    crate::kit::choice(ui, &mut pv.kind, &group.map(|k| (k, k.texts().0, "")));
+                }
+                if ui.button(tr("Report Settings…")).clicked() {
+                    st.show_report = true;
+                }
                 ui.separator();
                 if ui
                     .add_enabled(pv.page > 0, egui::Button::new("◀"))
@@ -1380,8 +1459,7 @@ fn preview_window(ctx: &egui::Context, st: &mut AppState) {
                 }
                 ui.separator();
                 if ui.button(tr("Save PDF…")).clicked() {
-                    let kind = if pv.approval { "approval" } else { "worksheet" };
-                    let name = format!("{} {kind}.pdf", st.doc.design().name);
+                    let name = format!("{} {}.pdf", st.doc.design().name, pv.kind.texts().1);
                     if let Some(path) = rfd::FileDialog::new()
                         .set_file_name(name)
                         .add_filter("PDF", &["pdf"])
@@ -1540,7 +1618,7 @@ mod tests {
         }
         // The preview shows the same pages and keeps the picture.
         st.settings.output.approval_product = true;
-        let first = st.preview_pages(true);
+        let first = st.preview_pages(SheetKind::Approval);
         assert_eq!(first.len(), 2);
         let pictures = |p: &Page| -> Vec<(emb_geom::BBox, *const emb_render::raster::Picture)> {
             p.ops
@@ -1553,7 +1631,7 @@ mod tests {
         };
         let shown = pictures(&first[1]);
         assert_eq!(shown.len(), 2);
-        assert_eq!(pictures(&st.preview_pages(true)[1])[0].1, shown[0].1);
+        assert_eq!(pictures(&st.preview_pages(SheetKind::Approval)[1])[0].1, shown[0].1);
         // The front is over the back, both in the margins of the page.
         let (front, back) = (shown[0].0, shown[1].0);
         assert!(back.min.y > front.max.y);
@@ -1563,7 +1641,7 @@ mod tests {
         }
         // No product: no product page.
         st.doc.edit("None", |d| d.product = None);
-        assert_eq!(st.preview_pages(true).len(), 1);
+        assert_eq!(st.preview_pages(SheetKind::Approval).len(), 1);
     }
 
     /// Writes approval sheets with the product page on A4 and Letter:
@@ -1647,6 +1725,33 @@ mod tests {
         let csv = std::fs::read_to_string(dir.join("patch.csv")).unwrap();
         assert_eq!(csv.lines().count(), 2);
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// The colorway sheet and the films as files, and the colorways at the
+    /// end of the worksheet (ADR 0272).
+    #[test]
+    fn the_color_sheets_are_files() {
+        let mut st = state();
+        st.settings.output.colorway_sheet = true;
+        st.settings.output.films = true;
+        let dir = temp("color-sheets");
+        let files = output(&mut st, &dir, "patch").unwrap();
+        for f in ["patch colorways.pdf", "patch films.pdf"] {
+            assert!(files.contains(&dir.join(f)), "{files:?}");
+        }
+        std::fs::remove_dir_all(&dir).ok();
+        let pages = |st: &mut AppState| st.preview_pages(SheetKind::Worksheet).len();
+        let before = pages(&mut st);
+        st.settings.report.all_colorways = true;
+        assert_eq!(pages(&mut st), before, "one colorway: nothing more");
+        st.new_colorway();
+        // The name of the colorway is a row more on the worksheet.
+        st.settings.report.all_colorways = false;
+        let before = pages(&mut st);
+        st.settings.report.all_colorways = true;
+        assert_eq!(pages(&mut st), before + 1);
+        st.doc.edit("t", |d| d.colorways[0].no_sheet = true);
+        assert_eq!(pages(&mut st), before);
     }
 
     #[test]
@@ -1744,8 +1849,13 @@ mod tests {
         st.open_output_dialog();
         st.preview = Some(Preview::default());
         let ctx = egui::Context::default();
-        for approval in [false, true] {
-            st.preview = Some(Preview { approval, page: 0 });
+        for kind in [
+            SheetKind::Worksheet,
+            SheetKind::Approval,
+            SheetKind::Colorways,
+            SheetKind::Films,
+        ] {
+            st.preview = Some(Preview { kind, page: 0 });
             let mut out = ctx.run_ui(Default::default(), |ui| windows(&ui.ctx().clone(), &mut st));
             out.textures_delta.clear();
         }
@@ -1893,7 +2003,7 @@ mod japanese_sheet {
         let mut st = AppState::new(HoopCatalog::builtin(), MachineCatalog::builtin(), String::new());
         st.start_on_machine("husqvarna_topaz20", None);
         st.add_sample_objects();
-        let pages = st.preview_pages(false);
+        let pages = st.preview_pages(crate::output::SheetKind::Worksheet);
         crate::i18n::set_language("en");
         emb_render::pdf::write(&pages, "生産作業シート")
     }

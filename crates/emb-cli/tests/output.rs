@@ -20,6 +20,8 @@ fn output_with_a_fabric() {
         formats: vec!["vp3".into(), "dst".into()],
         worksheet: true,
         approval: false,
+        colorways: true,
+        films: true,
         picture: false,
         svg: true,
         paper: emb_render::page::Paper::A4,
@@ -34,7 +36,7 @@ fn output_with_a_fabric() {
         replace: false,
     };
     let (files, data) = output(&input, &out_dir, None, &o).unwrap();
-    assert_eq!(files.len(), 5, "{files:?}");
+    assert_eq!(files.len(), 7, "{files:?}");
     assert!(files.iter().all(|f| f.is_file()));
     let svg = std::fs::read_to_string(out_dir.join(format!("{name}.svg"))).unwrap();
     assert!(svg.starts_with("<?xml") && svg.contains("<polyline"));
@@ -110,6 +112,8 @@ fn output_does_not_write_over_its_artwork() {
         formats: vec!["dst".into()],
         worksheet: false,
         approval: false,
+        colorways: false,
+        films: false,
         picture: false,
         svg: true,
         paper: emb_render::page::Paper::A4,

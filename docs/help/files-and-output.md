@@ -82,6 +82,9 @@ in a folder:
 - the **Machine files** (one or more formats) and the project file;
 - the **Production worksheet** and the **Approval sheet** (PDF), with a
   **Barcode on the worksheet** if you want one, and the **Paper** size;
+- the **Colorway sheet** (PDF): a picture and the threads of each colorway;
+- the **Color films** (PDF): a picture for each thread, in sew order. The
+  thread of the picture has its color, the other stitches are faint;
 - the **Design picture** (PNG, with the 3D thread look if you want) and
   (SVG);
 - the **Design properties** (CSV);
@@ -103,6 +106,10 @@ output](tutorial-output).
 **Approval sheet**, page by page. **Notes for the worksheets** adds text,
 for example the job, the customer, the fabric and the needle. **Save
 PDF** writes the sheets; to print, print the PDF from a PDF viewer.
+
+The buttons at the top show two more sheets: the **Colorway sheet** and the
+**Color films**. A colorway prints if **On the sheets** is set for it in
+the Threads panel.
 
 The worksheet has the size, the stitches, the sew time, the hoop and the
 place of the design, each color and stop, the fabric, backing and topping,

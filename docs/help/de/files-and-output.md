@@ -87,6 +87,10 @@ Schritt, in einem Ordner:
 - das **Produktions-Arbeitsblatt** und das **Freigabeblatt** (PDF), mit
   einem **Barcode auf dem Arbeitsblatt**, wenn Sie einen wollen, und der
   **Papier**-Größe;
+- das **Farbvariantenblatt** (PDF): ein Bild und die Garne jeder
+  Farbvariante;
+- die **Farbfilme** (PDF): ein Bild für jedes Garn, in der Stickfolge. Das
+  Garn des Bildes hat seine Farbe, die anderen Stiche sind blass;
 - das **Designbild** (PNG, mit der 3D-Garnansicht, wenn Sie wollen) und
   (SVG);
 - die **Designeigenschaften** (CSV);
@@ -109,6 +113,10 @@ Bereich **Exporte** zeigt sie, damit Sie weiterarbeiten können. Siehe
 fügt Text hinzu, zum Beispiel den Auftrag, den Kunden, den Stoff und die
 Nadel. **PDF speichern** schreibt die Blätter; zum Drucken drucken Sie
 das PDF aus einem PDF-Programm.
+
+Die Schaltflächen oben zeigen zwei weitere Blätter: das
+**Farbvariantenblatt** und die **Farbfilme**. Eine Farbvariante wird gedruckt, wenn **Auf den Blättern**
+für sie im Garnfenster gesetzt ist.
 
 Das Arbeitsblatt hat die Größe, die Stiche, die Stickzeit, den Rahmen und
 die Stelle des Designs, jede Farbe und jeden Stopp, den Stoff, das

@@ -662,6 +662,8 @@ pub fn write_sew_files(dir: &Path) -> Result<(), String> {
         formats: Vec::new(),
         worksheet: true,
         approval: false,
+        colorways: false,
+        films: false,
         picture: false,
         svg: false,
         paper: emb_render::page::Paper::Letter,

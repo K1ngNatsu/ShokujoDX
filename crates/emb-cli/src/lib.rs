@@ -592,6 +592,9 @@ pub struct OutputOptions {
     pub formats: Vec<String>,
     pub worksheet: bool,
     pub approval: bool,
+    /// The colorway sheet and the color films (PDF).
+    pub colorways: bool,
+    pub films: bool,
     pub picture: bool,
     /// The design picture as SVG.
     pub svg: bool,
@@ -782,6 +785,20 @@ pub fn output(
         write(
             dir.join(format!("{name} approval.pdf")),
             emb_render::pdf::write(&sheet::approval(&data, o.paper), &design.name),
+        )?;
+    }
+    if o.colorways {
+        let pages = emb_render::color_sheets::colorways(&data, &design, &p.stitches, o.paper);
+        write(
+            dir.join(format!("{name} colorways.pdf")),
+            emb_render::pdf::write(&pages, &design.name),
+        )?;
+    }
+    if o.films {
+        let pages = emb_render::color_sheets::films(&data, &design, &p.stitches, o.paper);
+        write(
+            dir.join(format!("{name} films.pdf")),
+            emb_render::pdf::write(&pages, &design.name),
         )?;
     }
     if o.picture {
