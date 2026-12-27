@@ -605,7 +605,7 @@ pub fn sheet_data(design: &Design, stitches: &StitchDesign, c: Catalogs, files: 
     }
     d.report = c.report();
     d.date = today();
-    d.background = design.background;
+    d.set_background(design);
     d.files = files;
     d
 }

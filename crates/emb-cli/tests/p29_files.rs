@@ -196,6 +196,70 @@ fn squares(d: &mut Design) -> u32 {
     })
 }
 
+/// How many pixels of a picture have each color of [`squares`].
+fn blue_and_yellow(picture: &emb_render::raster::Picture) -> (usize, usize) {
+    let (mut blue, mut yellow) = (0, 0);
+    for p in picture.rgba.as_chunks::<4>().0.iter().filter(|p| p[3] == 255) {
+        let [r, g, b] = [p[0], p[1], p[2]].map(i32::from);
+        blue += usize::from(b > r + 80);
+        yellow += usize::from(r > b + 80 && g > b + 60);
+    }
+    (blue, yellow)
+}
+
+/// The box of the approval sheet shows the fabric behind the design, at the
+/// size and the place that it has under the stitches.
+#[test]
+fn the_approval_sheet_shows_the_fabric_behind_the_design() {
+    use emb_render::page::{Op, Paper};
+    let mut d = Design::new("fabric");
+    applique(
+        &mut d,
+        BBox::new(Point::new(-30.0, -30.0), Point::new(30.0, 30.0)),
+        false,
+    );
+    let id = squares(&mut d);
+    d.set_background_picture(Some(id));
+    let stitches = emb_cli::plan(&d, &emb_cli::plan_options(&d, None).unwrap()).stitches;
+    let mut data = emb_render::sheet::SheetData::from_stitches("fabric", &stitches);
+    data.set_background(&d);
+    let e = emb_render::picture::Embroidery::of_design(&d, &stitches, std::iter::empty(), None);
+    data.set_picture(&e, &emb_cli::picture_look(&d, false));
+    let pages = emb_render::sheet::approval(&data, Paper::A4);
+    let images: Vec<_> = (pages[0].ops.iter())
+        .filter_map(|o| match o {
+            Op::Image { rect, picture } => Some((rect, picture)),
+            _ => None,
+        })
+        .collect();
+    let (area, cloth) = images[0];
+    let (blue, yellow) = blue_and_yellow(cloth);
+    let all = cloth.rgba.len() / 4;
+    assert!(
+        blue > all * 2 / 5 && yellow > all * 2 / 5,
+        "{blue} and {yellow} of {all}"
+    );
+    // The middle of the picture of the fabric is at the middle of the design
+    // (at real size on this sheet): a corner of four squares.
+    let middle = images[1].0.center();
+    let at = |x: f64, y: f64| {
+        let q = middle + Point::new(x, y) - area.min;
+        let k = f64::from(cloth.width) / area.width();
+        let i = ((q.y * k) as usize * cloth.width as usize + (q.x * k) as usize) * 4;
+        cloth.rgba[i + 2] > cloth.rgba[i]
+    };
+    assert_eq!(
+        [
+            at(-5.0, -5.0),
+            at(5.0, -5.0),
+            at(-5.0, 5.0),
+            at(5.0, 5.0),
+            at(15.0, 5.0)
+        ],
+        [true, false, false, true, false]
+    );
+}
+
 /// The approval sheet and the picture show the picture of the fabric of a
 /// piece, with both of its colors (Milestone 2).
 #[test]
@@ -238,12 +302,7 @@ fn the_sheets_show_the_fabric_of_a_piece() {
     };
     let (_, data) = emb_cli::output(&file, &dir.join("out"), None, &options).unwrap();
     let (picture, _) = data.picture.expect("the picture of the approval sheet");
-    let (mut blue, mut yellow) = (0, 0);
-    for p in picture.rgba.as_chunks::<4>().0.iter().filter(|p| p[3] == 255) {
-        let [r, g, b] = [p[0], p[1], p[2]].map(i32::from);
-        blue += usize::from(b > r + 80);
-        yellow += usize::from(r > b + 80 && g > b + 60);
-    }
+    let (blue, yellow) = blue_and_yellow(&picture);
     let all = picture.rgba.len() / 4;
     // Each color has about half of the fabric.
     assert!(blue > all / 4 && yellow > all / 4, "{blue} and {yellow} of {all}");

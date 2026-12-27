@@ -12,7 +12,7 @@
 //!   picture, the numbers of the design, the lines of the price, the total,
 //!   and lines to sign.
 
-use emb_geom::{BBox, Point, text, units};
+use emb_geom::{BBox, Point, Transform, text, units};
 use emb_model::Rgb;
 
 use crate::Segment;
@@ -263,6 +263,9 @@ pub struct SheetData {
     /// The stitches in design mm.
     pub segments: Vec<Segment>,
     pub background: Option<Rgb>,
+    /// The picture of the fabric behind the design (P29), in the
+    /// coordinates of `segments`.
+    pub cloth: Option<crate::cloth::ClothMap>,
     /// The fabric name, and the backing and topping for it.
     pub fabric: Option<String>,
     pub backing: Option<String>,
@@ -320,6 +323,12 @@ impl SheetData {
             Some(n) => n.to_string(),
             None => file_name.to_string(),
         }
+    }
+
+    /// The color and the picture of the fabric behind `design`.
+    pub fn set_background(&mut self, design: &emb_model::Design) {
+        self.background = design.background;
+        self.cloth = crate::cloth::ClothMap::behind(design);
     }
 
     /// Makes the picture of the approval sheet and the quote from the laid
@@ -631,6 +640,15 @@ fn picture(p: &mut Page, d: &SheetData, area: BBox, look: bool) -> f64 {
             .min(1.0);
         let size = Point::new(b.width() * scale, b.height() * scale);
         let min = inner.center() - Point::new(size.x / 2.0, size.y / 2.0);
+        if let Some(cloth) = &d.cloth {
+            let to_design = Transform::translate(-min.x, -min.y)
+                .then(Transform::scale(1.0 / scale, 1.0 / scale))
+                .then(Transform::translate(b.min.x, b.min.y));
+            p.ops.push(Op::Image {
+                rect: area,
+                picture: std::sync::Arc::new(cloth.picture(area, SHEET_PICTURE_PX_PER_MM, &to_design)),
+            });
+        }
         p.ops.push(Op::Image {
             rect: BBox::new(min, min + size),
             picture: pic.clone(),

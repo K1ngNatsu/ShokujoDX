@@ -855,7 +855,7 @@ pub fn output(
     data.order = design.order.clone();
     data.status = design.status;
     data.tags = design.tags.clone();
-    data.background = design.background;
+    data.set_background(&design);
     if o.stone_template && design.stone_template(o.stone_clearance_mm).is_some() {
         for ext in ["svg", "pdf"] {
             let p = dir.join(format!("{name} template.{ext}"));

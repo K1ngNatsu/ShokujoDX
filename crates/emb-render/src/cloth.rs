@@ -265,6 +265,24 @@ impl ClothMap {
         self.cloth.color(u, v, size * scale / self.size.0)
     }
 
+    /// The fabric in the box `area` of a page, where `to_design` takes a
+    /// point of the page to the design.
+    pub fn picture(&self, area: emb_geom::BBox, px_per_mm: f64, to_design: &Transform) -> Picture {
+        let pixels = |mm: f64| ((mm * px_per_mm).ceil() as u32).clamp(1, 4096);
+        let (width, height) = (pixels(area.width()), pixels(area.height()));
+        let step = Point::new(area.width() / f64::from(width), area.height() / f64::from(height));
+        let size = step.x * to_design.apply_vector(Point::new(1.0, 0.0)).length();
+        let rgba = (0..height)
+            .flat_map(|y| (0..width).map(move |x| (x, y)))
+            .flat_map(|(x, y)| {
+                let at = Point::new((f64::from(x) + 0.5) * step.x, (f64::from(y) + 0.5) * step.y);
+                let [r, g, b] = self.rgb(to_design.apply(area.min + at), size);
+                [r, g, b, 255]
+            })
+            .collect();
+        Picture { width, height, rgba }
+    }
+
     /// As [`ClothMap::color`], in the colors of the screen.
     pub fn rgb(&self, p: Point, size: f64) -> [u8; 3] {
         self.color(p, size).map(to_srgb)

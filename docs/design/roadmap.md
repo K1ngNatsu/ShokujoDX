@@ -857,6 +857,8 @@ the printed sheets, and the pictures of the windows.
 - The first kit moved the needle 125 mm out: the corpus gives its designs a
   large hoop. The kit has its own place 45 mm from the middle, and the script
   stops if a file reaches more than 46 mm.
+- The approval sheet and the quote showed only the color of the fabric behind
+  the design, not its picture (`SheetData::set_background`, ADR 0301).
 - The Ink/Stitch writer did not know the cutting line and the covers.
 
 **Measured.** The probe: 1500 random designs, a quarter of the lengths wrong

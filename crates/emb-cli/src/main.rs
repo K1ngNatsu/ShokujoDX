@@ -1217,7 +1217,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 if let emb_cli::Input::Design(d) = &input {
                     data.notes = d.notes.clone();
                     data.order = d.order.clone();
-                    data.background = d.background;
+                    data.set_background(d);
                 }
                 let pages = emb_render::sheet::quote_sheet(&data, &q, &quote.currency, out.paper);
                 emb_geom::file::write(f, emb_render::pdf::write(&pages, &format!("{name} quote")))
