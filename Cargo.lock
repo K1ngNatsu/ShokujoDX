@@ -1333,6 +1333,7 @@ dependencies = [
  "emb-model",
  "emb-render",
  "emb-stitch",
+ "flate2",
  "image",
  "serde",
  "serde_json",

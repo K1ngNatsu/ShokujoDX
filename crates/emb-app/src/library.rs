@@ -62,7 +62,11 @@ pub struct LibraryUi {
     group_machine: Option<String>,
     pub scan: Option<ScanJob>,
     thumbs: HashMap<String, Option<TextureHandle>>,
-    started: bool,
+    pub started: bool,
+    /// The details of the machine files, and the window that changes the
+    /// details (ADR 0273).
+    pub details: emb_library::DetailsStore,
+    pub edit: Option<crate::library_details::DetailsDialog>,
 }
 
 impl LibraryUi {
@@ -96,6 +100,7 @@ impl AppState {
         if let Some(f) = self.library.index_file() {
             self.library.index = Index::load(&f);
         }
+        self.load_library_details();
         self.library.stale = true;
         self.library.started = true;
         if !self.settings.library_folders.is_empty() {
@@ -134,13 +139,14 @@ impl AppState {
         let roots = self.settings.library_folders.clone();
         let old = self.library.index.clone();
         let thumbs = self.library.thumb_dir();
+        let zips = !self.settings.library_no_zips;
         let done = Arc::new(AtomicUsize::new(0));
         let total = Arc::new(AtomicUsize::new(0));
         let stop = Arc::new(AtomicBool::new(false));
         let (tx, rx) = mpsc::channel();
         let (d, t, s) = (done.clone(), total.clone(), stop.clone());
         std::thread::spawn(move || {
-            let result = emb_library::scan(&roots, &old, thumbs.as_deref(), |k, n| {
+            let result = emb_library::scan_with(&roots, &old, thumbs.as_deref(), zips, |k, n| {
                 d.store(k, Ordering::Relaxed);
                 t.store(n, Ordering::Relaxed);
                 !s.load(Ordering::Relaxed)
@@ -193,8 +199,9 @@ impl AppState {
 
     /// Puts in a new index (and saves it); the selection keeps the designs
     /// that are still there.
-    pub fn set_library_index(&mut self, index: Index) {
+    pub fn set_library_index(&mut self, mut index: Index) {
         let lib = &mut self.library;
+        index.take_details(&lib.details);
         lib.selected.retain(|p| index.entry(p).is_some());
         // Thumbnails that are gone do not stay in memory.
         let names: std::collections::HashSet<&String> = index.entries.iter().filter_map(|e| e.thumb.as_ref()).collect();
@@ -251,9 +258,34 @@ impl AppState {
     pub fn open_library_selection(&mut self) {
         let paths: Vec<PathBuf> = self.selected_entries().iter().map(|e| e.path.clone()).collect();
         for p in paths {
-            self.request(crate::file::Pending::Open(Some(p)));
+            if emb_library::zip::split(&p).is_some() {
+                self.open_from_zip(&p);
+            } else {
+                self.request(crate::file::Pending::Open(Some(p)));
+            }
         }
         self.focus_canvas = true;
+    }
+
+    /// Opens a design in a zip file as a new design: the archive does not
+    /// change (ADR 0274).
+    fn open_from_zip(&mut self, path: &Path) {
+        if let Some(ext) = crate::file::machine_ext(path) {
+            self.open_machine_file(path, &ext);
+            return;
+        }
+        match emb_library::zip::load_project(path) {
+            Ok(d) => {
+                self.start_design(d);
+                self.message = tr("The design is from a zip file. Save it to keep it.").into();
+            }
+            Err(e) => {
+                self.notice = Some(Notice {
+                    title: "Cannot read the design".into(),
+                    lines: vec![path.display().to_string(), e],
+                });
+            }
+        }
     }
 
     /// New from selected: a new, unsaved design that is a copy of the
@@ -264,12 +296,12 @@ impl AppState {
             return;
         };
         let design = if e.format == emb_model::project::FILE_EXTENSION {
-            match emb_model::project::load(&e.path) {
+            match emb_library::zip::load_project(&e.path) {
                 Ok(d) => Some(d),
                 Err(err) => {
                     self.notice = Some(Notice {
                         title: "Cannot read the design".into(),
-                        lines: vec![e.path.display().to_string(), err.to_string()],
+                        lines: vec![e.path.display().to_string(), err],
                     });
                     None
                 }
@@ -283,6 +315,8 @@ impl AppState {
         };
         if let Some(mut d) = design {
             d.name = format!("{} (new)", e.name);
+            // The copy is new work: it is not approved yet.
+            d.status = None;
             self.start_design(d);
             self.focus_canvas = true;
             self.message = crate::i18n::fill("New design from {}. Save it to keep it.", &[&e.file]);
@@ -315,7 +349,8 @@ impl AppState {
     /// Shows the first selected design in File Explorer.
     pub fn show_library_selection(&mut self) {
         if let Some(p) = self.selected_entries().first().map(|e| e.path.clone()) {
-            show_in_file_manager(&p);
+            // A design in a zip file: the archive shows.
+            show_in_file_manager(&emb_library::zip::split(&p).map_or(p, |(zip, _)| zip));
         }
     }
 
@@ -526,6 +561,24 @@ fn details(st: &AppState, e: &emb_library::Entry) -> String {
     if let Some(m) = &e.machine {
         lines.push(crate::i18n::fill("Machine: {}", &[&m]));
     }
+    let d = &e.details;
+    let order: Vec<&str> = [&d.number, &d.customer, &d.garment]
+        .into_iter()
+        .map(String::as_str)
+        .filter(|v| !v.is_empty())
+        .collect();
+    if !order.is_empty() {
+        lines.push(crate::i18n::fill("Order: {}", &[&order.join(", ")]));
+    }
+    if !d.due.is_empty() {
+        lines.push(crate::i18n::fill("Due: {}", &[&d.due]));
+    }
+    if let Some(s) = d.status {
+        lines.push(crate::i18n::fill("Status: {}", &[&tr(s.label())]));
+    }
+    if !d.tags.is_empty() {
+        lines.push(crate::i18n::fill("Tags: {}", &[&d.tags.join(", ")]));
+    }
     if !e.notes.is_empty() {
         lines.push(crate::i18n::fill("Notes: {}", &[&e.notes]));
     }
@@ -574,7 +627,7 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState) {
     // ADR 0246). The caller has a scope for this style.
     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
     ui.horizontal_wrapped(|ui| {
-        ui.menu_button(format!("{}  Folders", ph::FOLDERS), |ui| {
+        ui.menu_button(format!("{}  {}", ph::FOLDERS, tr("Folders")), |ui| {
             let folders = st.settings.library_folders.clone();
             let mut remove = None;
             for (i, f) in folders.iter().enumerate() {
@@ -609,6 +662,19 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState) {
                 ui.close();
                 st.scan_library();
             }
+            let mut zips = !st.settings.library_no_zips;
+            if ui
+                .checkbox(&mut zips, tr("Look inside zip files"))
+                .on_hover_text(tr(
+                    "The designs in zip files are in the library too. They open as new designs.",
+                ))
+                .changed()
+            {
+                let mut s = st.settings.clone();
+                s.library_no_zips = !zips;
+                st.set_settings(s);
+                st.scan_library();
+            }
         });
         let mut text = st.library.text.clone();
         let edit = ui.add(
@@ -617,9 +683,10 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState) {
                 .desired_width((ui.available_size_before_wrap().x - 330.0).clamp(160.0, 340.0)),
         );
         edit.on_hover_text(tr(
-            "Each word must be in the name, file, folder, notes, threads or format.\n\
+            "Each word must be in the name, file, folder, notes, threads, format or details.\n\
              Filters: format:vp3,dst  folder:caps  colors:<4  stitches:1000-5000\n\
-             width:<100  height:>50  fits:<hoop>  error:yes  \"two words\"",
+             width:<100  height:>50  fits:<hoop>  error:yes  \"two words\"\n\
+             customer:river  order:1042  due:2026-11  due:<2026-11-20  status:approved  tag:club",
         ));
         if text != st.library.text {
             st.set_library_search(&text);
@@ -695,6 +762,13 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState) {
             st.new_from_library_selection();
         }
         if ui
+            .add_enabled(n > 0, egui::Button::new(tr("Details…")))
+            .on_hover_text(tr("The customer, the order, the dates, the status and the tags of the selected designs."))
+            .clicked()
+        {
+            st.open_library_details();
+        }
+        if ui
             .add_enabled(n > 0, egui::Button::new(tr("Show in File Explorer")))
             .clicked()
         {
@@ -734,7 +808,7 @@ fn toolbar(ui: &mut egui::Ui, st: &mut AppState) {
         ui.separator();
         let total = st.library.index.entries.len();
         ui.weak(crate::i18n::fill("{} of {} designs{}", &[&(st.library.found.len()), &total, &(if n > 0 {
-                format!(" · {n} selected")
+                crate::i18n::fill(" · {} selected", &[&n])
             } else {
                 String::new()
             })]));
@@ -863,6 +937,10 @@ fn interact(ui: &mut egui::Ui, st: &mut AppState, i: usize, rect: Rect) -> bool 
             st.new_from_library_selection();
             ui.close();
         }
+        if ui.button(tr("Details…")).clicked() {
+            st.open_library_details();
+            ui.close();
+        }
         if ui.button(tr("Show in File Explorer")).clicked() {
             st.show_library_selection();
             ui.close();
@@ -951,9 +1029,48 @@ pub(crate) const LIST_COLUMNS: [(&str, SortKey, f32); 6] = [
     ("Folder", SortKey::Folder, 610.0),
 ];
 
+/// The columns for the details, in a list that is wide enough for them.
+pub(crate) const DETAIL_COLUMNS: [(&str, SortKey, f32); 3] = [
+    ("Customer", SortKey::Customer, 780.0),
+    ("Due", SortKey::Due, 930.0),
+    ("Status", SortKey::Status, 1020.0),
+];
+
+/// The columns of a list `width` points wide. The details show if a design
+/// of the library has one.
+fn columns(st: &AppState, width: f32) -> Vec<(&'static str, SortKey, f32)> {
+    let mut c = LIST_COLUMNS.to_vec();
+    if width < 640.0 || !st.library.index.entries.iter().any(|e| !e.details.is_empty()) {
+        return c;
+    }
+    if width >= 1120.0 {
+        c.extend(DETAIL_COLUMNS);
+        return c;
+    }
+    // Less room: the details are more important than the folder, and than
+    // the numbers.
+    let (gone, places): (&[SortKey], &[f32]) = if width >= 930.0 {
+        (
+            &[SortKey::Folder],
+            &[6.0, 260.0, 330.0, 470.0, 550.0, 610.0, 750.0, 840.0],
+        )
+    } else {
+        (
+            &[SortKey::Folder, SortKey::Stitches, SortKey::Colors],
+            &[6.0, 190.0, 245.0, 375.0, 505.0, 590.0],
+        )
+    };
+    c.retain(|x| !gone.contains(&x.1));
+    c.extend(DETAIL_COLUMNS);
+    for (column, x) in c.iter_mut().zip(places) {
+        column.2 = *x;
+    }
+    c
+}
+
 fn list_header(ui: &mut egui::Ui, st: &mut AppState) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), LIST_ROW_H), Sense::hover());
-    for (title, key, x) in LIST_COLUMNS {
+    for (title, key, x) in columns(st, rect.width()) {
         let mark = if st.library.sort == key {
             if st.library.descending { " ▼" } else { " ▲" }
         } else {
@@ -995,21 +1112,23 @@ fn line(ui: &mut egui::Ui, st: &mut AppState, i: usize, rect: Rect) {
         p.rect_filled(rect, 2.0, v.widgets.hovered.weak_bg_fill);
     }
     let u = st.settings.units;
-    let cells = [
-        e.name.clone(),
-        format_label(&e),
-        if e.error.is_some() {
-            "cannot be read".into()
-        } else {
-            format!("{} × {}", u.fmt(e.width_mm), u.fmt(e.height_mm))
-        },
-        e.stitches.to_string(),
-        e.colors.to_string(),
-        e.folder.clone(),
-    ];
-    for (k, text) in cells.iter().enumerate() {
-        let x = LIST_COLUMNS[k].2;
-        let next = LIST_COLUMNS.get(k + 1).map_or(rect.width(), |c| c.2);
+    let cell = |key: SortKey| match key {
+        SortKey::Format => format_label(&e),
+        SortKey::Size if e.error.is_some() => tr("cannot be read").into(),
+        SortKey::Size => format!("{} × {}", u.fmt(e.width_mm), u.fmt(e.height_mm)),
+        SortKey::Stitches => e.stitches.to_string(),
+        SortKey::Colors => e.colors.to_string(),
+        SortKey::Folder => e.folder.clone(),
+        SortKey::Customer => e.details.customer.clone(),
+        SortKey::Due => e.details.due.clone(),
+        SortKey::Status => e.details.status.map_or("", |s| tr(s.label())).to_string(),
+        _ => e.name.clone(),
+    };
+    let columns = columns(st, rect.width());
+    for (k, column) in columns.iter().enumerate() {
+        let text = &cell(column.1);
+        let x = column.2;
+        let next = columns.get(k + 1).map_or(rect.width(), |c| c.2);
         let color = if k == 0 { v.strong_text_color() } else { v.text_color() };
         let g = truncated(p, text, 13.0, color, (next - x - 8.0).max(20.0));
         p.galley(rect.min + vec2(x, (LIST_ROW_H - g.size().y) / 2.0), g, color);

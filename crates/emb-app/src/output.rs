@@ -427,7 +427,7 @@ pub fn batch_files(
                 d.machine = machine.map(str::to_string);
                 d
             }),
-            None => project::load(p).map_err(|e| e.to_string()),
+            None => emb_library::zip::load_project(p),
         };
         let result = design.and_then(|d| {
             let opts = d

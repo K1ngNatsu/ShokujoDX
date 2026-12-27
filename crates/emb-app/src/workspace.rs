@@ -754,6 +754,8 @@ pub struct Settings {
     pub my_hoops: Vec<String>,
     /// The folders of the design library (the Library tab).
     pub library_folders: Vec<std::path::PathBuf>,
+    /// The library does not look inside zip files (ADR 0274).
+    pub library_no_zips: bool,
     /// The Library tab showed (not the canvas) when the program ended; it
     /// shows again at the next start.
     pub library_open: bool,
@@ -886,6 +888,7 @@ impl Default for Settings {
             recent: Vec::new(),
             my_hoops: Vec::new(),
             library_folders: Vec::new(),
+            library_no_zips: false,
             library_open: false,
             send_targets: Default::default(),
             editing: Default::default(),

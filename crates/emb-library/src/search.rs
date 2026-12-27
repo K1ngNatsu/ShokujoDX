@@ -12,6 +12,10 @@
 //!   `2-5`.
 //! - `fits:<hoop>`: the design fits the hoop (its id, or a part of its
 //!   name), inside the safety margin, straight or turned 90°.
+//! - `customer:`, `order:` (the order number), `ref:`, `contact:`, `sales:`,
+//!   `garment:`, `tag:` and `status:`: text in that detail (ADR 0273).
+//! - `due:` and `ordered:`: a date `2026-11-02`, a month `2026-11` or a year,
+//!   `<…`, `<=…`, `>…`, `>=…`, a range `2026-10..2026-12`, or `none`.
 //! - `error:yes` (or `error:no`): files that cannot be read.
 
 use emb_geom::text;
@@ -55,7 +59,26 @@ pub enum TextField {
     Folder,
     Name,
     Machine,
+    Customer,
+    Order,
+    Reference,
+    Contact,
+    SalesPerson,
+    Garment,
+    Status,
+    Tag,
 }
+
+/// A date of an entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DateField {
+    Due,
+    Ordered,
+}
+
+/// One end of a range of dates (a day, a month or a year), and `true` if
+/// it is in the range.
+pub type DateBound = Option<(String, bool)>;
 
 /// One end of a range: the number, and `true` if the number is in the range.
 pub type Bound = Option<(f64, bool)>;
@@ -67,6 +90,12 @@ pub enum Filter {
     Text(TextField, Vec<String>),
     /// The number is from `min` to `max` (each one included if its flag is set).
     Range { field: Field, min: Bound, max: Bound },
+    /// The date is from `min` to `max`. No ends: the design has no date.
+    Date {
+        field: DateField,
+        min: DateBound,
+        max: DateBound,
+    },
     /// The design fits this hoop.
     Fits(Box<HoopPreset>),
     /// The file has an error (`true`) or not.
@@ -99,6 +128,29 @@ impl Query {
                 "folder" => Some(Ok(TextField::Folder)),
                 "name" => Some(Ok(TextField::Name)),
                 "machine" => Some(Ok(TextField::Machine)),
+                "customer" => Some(Ok(TextField::Customer)),
+                "order" => Some(Ok(TextField::Order)),
+                "ref" | "reference" => Some(Ok(TextField::Reference)),
+                "contact" => Some(Ok(TextField::Contact)),
+                "sales" => Some(Ok(TextField::SalesPerson)),
+                "garment" => Some(Ok(TextField::Garment)),
+                "status" => Some(Ok(TextField::Status)),
+                "tag" | "tags" => Some(Ok(TextField::Tag)),
+                "due" | "ordered" => {
+                    let field = if key.eq_ignore_ascii_case("due") {
+                        DateField::Due
+                    } else {
+                        DateField::Ordered
+                    };
+                    q.filters.push(match dates(&value) {
+                        Some((min, max)) => Filter::Date { field, min, max },
+                        None => Filter::Nothing(text::fill(
+                            "{}: needs a date as 2026-11-02, not {}",
+                            &[&key, &format!("{:?}", value)],
+                        )),
+                    });
+                    None
+                }
                 "colors" | "colours" => Some(Err(Field::Colors)),
                 "stitches" => Some(Err(Field::Stitches)),
                 "trims" => Some(Err(Field::Trims)),
@@ -216,6 +268,67 @@ fn range(v: &str) -> Option<(Bound, Bound)> {
     Some((Some((n, true)), Some((n, true))))
 }
 
+/// A day, a month or a year.
+fn date(s: &str) -> Option<String> {
+    let s = s.trim();
+    let parts: Vec<&str> = s.split('-').collect();
+    let right = parts.len() <= 3
+        && parts
+            .iter()
+            .enumerate()
+            .all(|(k, p)| p.len() == if k == 0 { 4 } else { 2 } && p.bytes().all(|b| b.is_ascii_digit()));
+    right.then(|| s.to_string())
+}
+
+/// `2026-11-02`, `2026-11`, `<…`, `<=…`, `>…`, `>=…`, `a..b` or `none`.
+fn dates(v: &str) -> Option<(DateBound, DateBound)> {
+    if v == "none" {
+        return Some((None, None));
+    }
+    for (mark, low, incl) in [
+        ("<=", false, true),
+        (">=", true, true),
+        ("<", false, false),
+        (">", true, false),
+    ] {
+        if let Some(r) = v.strip_prefix(mark) {
+            let end = Some((date(r)?, incl));
+            return Some(if low { (end, None) } else { (None, end) });
+        }
+    }
+    let (a, b) = v.split_once("..").unwrap_or((v, v));
+    Some((Some((date(a)?, true)), Some((date(b)?, true))))
+}
+
+/// `true` if the date `v` is in the range. A month is in the range as all
+/// its days are: the date is compared up to the length of the end.
+fn in_dates(v: &str, min: &DateBound, max: &DateBound) -> bool {
+    if min.is_none() && max.is_none() {
+        return v.is_empty();
+    }
+    if date(v).is_none() {
+        return false;
+    }
+    let up_to = |n: usize| &v[..n.min(v.len())];
+    let lo = min.as_ref().is_none_or(|(m, incl)| {
+        let v = up_to(m.len());
+        if *incl { v >= m.as_str() } else { v > m.as_str() }
+    });
+    let hi = max.as_ref().is_none_or(|(m, incl)| {
+        let v = up_to(m.len());
+        if *incl { v <= m.as_str() } else { v < m.as_str() }
+    });
+    lo && hi
+}
+
+/// The name of the status in English and in the language of the program.
+fn status_text(e: &Entry) -> String {
+    match e.details.status {
+        Some(s) => format!("{}\n{}", s.label(), text::tr(s.label())),
+        None => String::new(),
+    }
+}
+
 fn find_hoop<'a>(hoops: &'a HoopCatalog, v: &str) -> Option<&'a HoopPreset> {
     hoops
         .hoops
@@ -239,6 +352,23 @@ fn haystack(e: &Entry) -> String {
         s.push_str(&t.name);
         s.push('\n');
     }
+    let d = &e.details;
+    if !d.is_empty() {
+        for part in [
+            &d.customer,
+            &d.number,
+            &d.reference,
+            &d.contact,
+            &d.sales_person,
+            &d.due,
+            &d.garment,
+            &status_text(e),
+            &d.tags.join("\n"),
+        ] {
+            s.push_str(part);
+            s.push('\n');
+        }
+    }
     s.to_lowercase()
 }
 
@@ -250,7 +380,16 @@ pub fn fits(hoop: &HoopPreset, w: f64, h: f64) -> bool {
 fn passes(f: &Filter, e: &Entry) -> bool {
     match f {
         Filter::Text(field, texts) => {
+            let d = &e.details;
             let v = match field {
+                TextField::Customer => d.customer.to_lowercase(),
+                TextField::Order => d.number.to_lowercase(),
+                TextField::Reference => d.reference.to_lowercase(),
+                TextField::Contact => d.contact.to_lowercase(),
+                TextField::SalesPerson => d.sales_person.to_lowercase(),
+                TextField::Garment => d.garment.to_lowercase(),
+                TextField::Status => status_text(e).to_lowercase(),
+                TextField::Tag => d.tags.join("\n").to_lowercase(),
                 TextField::Format => e.format.clone(),
                 TextField::Folder => e.folder.to_lowercase(),
                 TextField::Name => e.name.to_lowercase(),
@@ -266,6 +405,13 @@ fn passes(f: &Filter, e: &Entry) -> bool {
             let lo = min.is_none_or(|(m, incl)| if incl { v >= m } else { v > m });
             let hi = max.is_none_or(|(m, incl)| if incl { v <= m } else { v < m });
             e.error.is_none() && lo && hi
+        }
+        Filter::Date { field, min, max } => {
+            let v = match field {
+                DateField::Due => &e.details.due,
+                DateField::Ordered => &e.details.ordered,
+            };
+            in_dates(v, min, max)
         }
         Filter::Fits(hoop) => e.error.is_none() && e.stitches > 0 && fits(hoop, e.width_mm, e.height_mm),
         Filter::Error(want) => e.error.is_some() == *want,
@@ -286,10 +432,14 @@ pub enum SortKey {
     Stitches,
     Colors,
     Format,
+    Customer,
+    /// The due date of the order.
+    Due,
+    Status,
 }
 
 impl SortKey {
-    pub const ALL: [SortKey; 7] = [
+    pub const ALL: [SortKey; 10] = [
         SortKey::Name,
         SortKey::Folder,
         SortKey::Date,
@@ -297,6 +447,9 @@ impl SortKey {
         SortKey::Stitches,
         SortKey::Colors,
         SortKey::Format,
+        SortKey::Customer,
+        SortKey::Due,
+        SortKey::Status,
     ];
 
     pub fn label(self) -> &'static str {
@@ -308,6 +461,9 @@ impl SortKey {
             SortKey::Stitches => "Stitches",
             SortKey::Colors => "Colors",
             SortKey::Format => "Format",
+            SortKey::Customer => "Customer",
+            SortKey::Due => "Due",
+            SortKey::Status => "Status",
         }
     }
 
@@ -337,7 +493,24 @@ pub fn sort(index: &Index, items: &mut [usize], key: SortKey, descending: bool) 
             SortKey::Stitches => a.stitches.cmp(&b.stitches),
             SortKey::Colors => a.colors.cmp(&b.colors),
             SortKey::Format => a.format.cmp(&b.format),
+            SortKey::Customer => a
+                .details
+                .customer
+                .to_lowercase()
+                .cmp(&b.details.customer.to_lowercase()),
+            SortKey::Due => a.details.due.cmp(&b.details.due),
+            SortKey::Status => a.details.status.cmp(&b.details.status),
         };
+        // The designs with no value come last, up and down.
+        let none = |e: &Entry| match key {
+            SortKey::Customer => e.details.customer.is_empty(),
+            SortKey::Due => e.details.due.is_empty(),
+            SortKey::Status => e.details.status.is_none(),
+            _ => false,
+        };
+        if none(a) != none(b) {
+            return none(a).cmp(&none(b));
+        }
         let o = o.then_with(|| by_name(a, b));
         if descending { o.reverse() } else { o }
     });
@@ -353,15 +526,19 @@ pub enum GroupKey {
     Colors,
     /// The smallest of the given hoops that the design fits.
     Hoop,
+    Customer,
+    Status,
 }
 
 impl GroupKey {
-    pub const ALL: [GroupKey; 5] = [
+    pub const ALL: [GroupKey; 7] = [
         GroupKey::None,
         GroupKey::Folder,
         GroupKey::Format,
         GroupKey::Colors,
         GroupKey::Hoop,
+        GroupKey::Customer,
+        GroupKey::Status,
     ];
 
     pub fn label(self) -> &'static str {
@@ -371,6 +548,8 @@ impl GroupKey {
             GroupKey::Format => "Format",
             GroupKey::Colors => "Colors",
             GroupKey::Hoop => "Smallest hoop",
+            GroupKey::Customer => "Customer",
+            GroupKey::Status => "Status",
         }
     }
 }
@@ -427,21 +606,33 @@ pub fn group(index: &Index, items: &[usize], key: GroupKey, hoops: &[HoopPreset]
                 Some(k) => (k, by_area[k].name.clone()),
                 None => (usize::MAX - 1, text::tr("Larger than the hoops").into()),
             },
+            GroupKey::Customer => match e.details.customer.as_str() {
+                "" => (1, text::tr("No customer").into()),
+                c => (0, c.to_string()),
+            },
+            GroupKey::Status => match e.details.status {
+                Some(s) => (s as usize, text::tr(s.label()).into()),
+                None => (usize::MAX - 1, text::tr("No status").into()),
+            },
             GroupKey::None => unreachable!(),
         }
     };
     let mut groups: Vec<(usize, Group)> = Vec::new();
+    let mut places: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     for &i in items {
         let (order, l) = label(&index.entries[i]);
-        match groups.iter_mut().find(|(_, g)| g.label == l) {
-            Some((_, g)) => g.items.push(i),
-            None => groups.push((
-                order,
-                Group {
-                    label: l,
-                    items: vec![i],
-                },
-            )),
+        match places.get(&l) {
+            Some(&k) => groups[k].1.items.push(i),
+            None => {
+                places.insert(l.clone(), groups.len());
+                groups.push((
+                    order,
+                    Group {
+                        label: l,
+                        items: vec![i],
+                    },
+                ));
+            }
         }
     }
     groups.sort_by(|(oa, a), (ob, b)| {
@@ -482,7 +673,116 @@ pub(crate) mod tests {
             notes: String::new(),
             thumb: None,
             error: None,
+            details: Default::default(),
         }
+    }
+
+    /// One order in 5,000 designs in less than a second (P28 Milestone 4),
+    /// with the read of the index file, the sort and the groups.
+    #[test]
+    fn an_order_in_5000_designs_is_found_in_less_than_a_second() {
+        use emb_model::order::DesignStatus;
+        let mut idx = Index {
+            version: crate::INDEX_VERSION,
+            roots: vec![PathBuf::from("/lib")],
+            entries: Vec::new(),
+        };
+        for k in 0..5000 {
+            let mut e = entry(
+                &format!("Design {k}"),
+                &format!("folder {}", k % 60),
+                "dst",
+                90.0,
+                80.0,
+                4,
+            );
+            e.notes = "Tear-away stabilizer, sew slowly on the edge. ".repeat(8);
+            e.details = crate::Details {
+                customer: format!("Customer {}", k % 700),
+                number: format!("A-{k:05}"),
+                due: format!("2026-{:02}-{:02}", k % 12 + 1, k % 28 + 1),
+                status: Some(DesignStatus::ALL[k % 5]),
+                tags: vec!["club".into(), "sport".into()],
+                ..Default::default()
+            };
+            idx.entries.push(e);
+        }
+        let dir = crate::index::tests::tmp("speed");
+        idx.save(&dir.join("index.json")).unwrap();
+        let start = std::time::Instant::now();
+        let idx = Index::load(&dir.join("index.json"));
+        let read = start.elapsed();
+        let hoops = HoopCatalog::builtin();
+        for (text, count) in [
+            ("A-04321", 1),
+            ("order:a-04321", 1),
+            ("customer:\"customer 12\" due:2026-11", 0),
+        ] {
+            let start = std::time::Instant::now();
+            let mut found = Query::parse(text, &hoops).run(&idx);
+            sort(&idx, &mut found, SortKey::Due, false);
+            let all: Vec<usize> = (0..idx.entries.len()).collect();
+            let groups = group(&idx, &all, GroupKey::Customer, &[]);
+            let time = start.elapsed();
+            println!("{text}: {time:?} (the index file: {read:?})");
+            assert!(count == 0 || found.len() == count, "{text}: {}", found.len());
+            assert_eq!(groups.len(), 700);
+            assert!(time.as_secs_f64() < 1.0, "{text}: {time:?}");
+        }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn the_details_are_found_sorted_and_grouped() {
+        use emb_model::order::DesignStatus::{Approved, InWork};
+        let mut idx = sample();
+        for (k, customer, number, due, status, tag) in [
+            (0, "Riverside FC", "A-1042", "2026-11-02", Some(InWork), "club"),
+            (1, "Lakeside", "A-1043", "2026-11-20", Some(Approved), "club"),
+            (2, "lakeside", "B-7", "2026-12-01", None, "caps"),
+        ] {
+            idx.entries[k].details = crate::Details {
+                customer: customer.into(),
+                number: number.into(),
+                due: due.into(),
+                status,
+                tags: vec![tag.into()],
+                ..Default::default()
+            };
+        }
+        let find = |t: &str| names(&idx, &Query::parse(t, &HoopCatalog::builtin()).run(&idx));
+        assert_eq!(find("riverside"), ["Rose"]);
+        assert_eq!(find("a-1043"), ["Tulip"]);
+        assert_eq!(find("customer:lakeside"), ["Tulip", "Team logo"]);
+        assert_eq!(find("order:A-10"), ["Rose", "Tulip"]);
+        assert_eq!(find("due:2026-11"), ["Rose", "Tulip"]);
+        assert_eq!(find("due:2026-11-02"), ["Rose"]);
+        assert_eq!(find("due:<2026-11-20"), ["Rose"]);
+        assert_eq!(find("due:<=2026-11"), ["Rose", "Tulip"]);
+        assert_eq!(find("due:>2026-11"), ["Team logo"]);
+        assert_eq!(find("due:2026-11-10..2026-12"), ["Tulip", "Team logo"]);
+        assert_eq!(find("due:none"), ["Big eagle", "broken"]);
+        assert_eq!(find("tag:club status:approved"), ["Tulip"]);
+        assert_eq!(find("status:\"in work\""), ["Rose"]);
+        let q = Query::parse("due:friday", &HoopCatalog::builtin());
+        assert!(q.problems()[0].contains("needs a date"), "{:?}", q.problems());
+        // A date that the user typed in another way does not stop the search.
+        idx.entries[3].details.due = "nächste Woche".into();
+        let find = |t: &str| names(&idx, &Query::parse(t, &HoopCatalog::builtin()).run(&idx));
+        assert_eq!(find("due:>2026-11"), ["Team logo"]);
+        idx.entries[3].details.due.clear();
+        let mut all: Vec<usize> = (0..5).collect();
+        sort(&idx, &mut all, SortKey::Due, false);
+        assert_eq!(names(&idx, &all)[..3], ["Rose", "Tulip", "Team logo"]);
+        sort(&idx, &mut all, SortKey::Due, true);
+        assert_eq!(names(&idx, &all)[..3], ["Team logo", "Tulip", "Rose"], "no date: last");
+        sort(&idx, &mut all, SortKey::Name, false);
+        let labels = |key| -> Vec<String> { group(&idx, &all, key, &[]).into_iter().map(|g| g.label).collect() };
+        assert_eq!(
+            labels(GroupKey::Status),
+            ["In work", "Approved", "No status", "Files that cannot be read"]
+        );
+        assert_eq!(labels(GroupKey::Customer)[..2], ["lakeside", "Lakeside"]);
     }
 
     fn sample() -> Index {

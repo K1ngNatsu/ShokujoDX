@@ -328,7 +328,7 @@ impl AppState {
                 let mut d = emb_model::design_from_stitches(&s, &stem);
                 // TBF and U01 files have the needle of each color: keep them
                 // as pins (ADR 0063).
-                let needles = std::fs::read(path)
+                let needles = emb_library::zip::read_file(path)
                     .map(|b| emb_formats::read_needles(ext, &b))
                     .unwrap_or_default();
                 d.pin_block_needles(&needles);
@@ -358,7 +358,9 @@ impl AppState {
             .recognize_on_open
             .then(|| crate::recognize_objects::recognize_all(&mut d));
         self.start_design(d);
-        self.add_recent(path);
+        if emb_library::zip::split(path).is_none() {
+            self.add_recent(path);
+        }
         self.message = match recognized {
             Some((made, with_type)) => crate::i18n::fill(
                 "Opened {} as {} objects ({} with a stitch type). Save it to keep it as a project.",

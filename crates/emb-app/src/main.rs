@@ -64,6 +64,7 @@ mod lesson;
 mod letter_edit;
 mod lettering;
 mod library;
+mod library_details;
 mod machine_list;
 mod manipulate;
 mod menus;

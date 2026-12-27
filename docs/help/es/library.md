@@ -31,6 +31,11 @@ cada uno.
 | `width:<100`, `height:>50` | diseños de un tamaño en mm |
 | `fits:crown` | diseños que caben en un bastidor |
 | `error:yes` | diseños que no se pueden leer |
+| `customer:river`, `contact:lee`, `sales:hansen` | diseños por las personas del pedido |
+| `order:A-1042`, `ref:PO-77` | diseños por el número de pedido o la referencia del cliente |
+| `due:<2026-11`, `ordered:2026-10-12` | diseños por una fecha, un mes o un año |
+| `status:approved`, `tag:sport` | diseños por su estado o una etiqueta |
+| `due:none` | diseños sin valor (también para los demás) |
 | `"two words"` | las dos palabras juntas |
 
 Con diseños seleccionados:
@@ -39,6 +44,10 @@ Con diseños seleccionados:
 - **Nuevo a partir de la selección** crea un diseño nuevo que es una copia
   del diseño seleccionado. El archivo no cambia.
 - **Mostrar en el Explorador de archivos** muestra el archivo.
+- **Detalles…** cambia el cliente, el número de pedido, las fechas, el
+  estado y las etiquetas de los diseños seleccionados. Un proyecto los
+  guarda en su archivo. Para un archivo de máquina, el programa los guarda
+  con sus ajustes: si mueve el archivo o cambia su nombre, se pierden.
 - **Producir seleccionados** crea los archivos del perfil de salida
   (archivos de máquina, hojas de trabajo, imágenes) para cada diseño
   seleccionado, en una carpeta.
@@ -51,6 +60,10 @@ Para imprimir o listar los diseños encontrados:
   página.
 - **Lista de diseños (CSV)**: los diseños y sus números, para una hoja de
   cálculo.
+
+La biblioteca también muestra los diseños de los **archivos zip**: un
+diseño de un archivo zip se abre como diseño nuevo, y el archivo zip no
+cambia. Desactive **Buscar en archivos zip** para omitirlos.
 
 ## Clipart
 

@@ -5,6 +5,8 @@ This file has the notes of one area of the project. The design library, the thum
 ## Library
 
 - The design library is the engine crate `emb-library` (ADR 0035).
+- The details of a design in the library (customer, order, dates, status, tags; ADR 0273) are `emb_library::Details` in `Entry::details`. A project has them in its order; for a machine file they are in `details.json` beside the index, by path. A new field needs its place in `Details`, in the filters and the free text of `search.rs`, in `csv::HEADER_MORE`, and a higher `INDEX_VERSION`. The window is `library_details.rs`.
+- Designs in zip files (ADR 0274) have the path `file.zip/inner path`; read each file of an entry with `emb_library::read_file`, not with `std::fs`, and check `in_zip` before a command that writes. The limits are constants in `zip.rs`.
 - A scan keeps the entry of a file by its path, also when the list of folders changed (only the folder of the entry is made again), and a folder in another folder of the list gives each design one time. The CSV list starts with a byte order mark; the readers of CSV files also take Windows-1252 text.
 
 ## Thumbnails

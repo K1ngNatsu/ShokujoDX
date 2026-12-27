@@ -265,9 +265,16 @@ fn library(
         .map(|f| std::fs::canonicalize(f).map_err(|e| format!("{f}: {e}")))
         .collect::<Result<_, _>>()?;
     let old = index_file.map(emb_library::Index::load).unwrap_or_default();
+    // The details of the machine files, beside the index file.
+    let details = index_file
+        .and_then(Path::parent)
+        .map(|d| emb_library::DetailsStore::load(&d.join("details.json")))
+        .transpose()?
+        .unwrap_or_default();
     let thumbs = index_file.and_then(Path::parent).map(|d| d.join("thumbnails"));
     let t = Instant::now();
-    let (index, report) = emb_library::scan(&roots, &old, thumbs.as_deref(), |_, _| true);
+    let (mut index, report) = emb_library::scan_with(&roots, &old, thumbs.as_deref(), true, |_, _| true);
+    index.take_details(&details);
     let scan_s = t.elapsed().as_secs_f64();
     if let Some(f) = index_file {
         index.save(f).map_err(|e| format!("{}: {e}", f.display()))?;

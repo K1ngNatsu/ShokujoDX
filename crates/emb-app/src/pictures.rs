@@ -604,6 +604,58 @@ fn shop_report(st: &mut AppState) {
     st.report_logo = Some(("logo-picture.png".into(), Some(std::sync::Arc::new(pic))));
 }
 
+/// Designs with details in the library (no files).
+fn shop_library(st: &mut AppState) {
+    use emb_model::order::DesignStatus;
+    let entry = |k: usize| {
+        let name = ["Rose badge", "Lions 2026", "Harbor cafe", "Tulip"][k % 4];
+        emb_library::Entry {
+            path: format!("/Designs/{name}.dst").into(),
+            root: 0,
+            folder: "Orders".into(),
+            file: format!("{name}.dst"),
+            name: name.into(),
+            format: "dst".into(),
+            bytes: 9000,
+            modified: 1_780_000_000,
+            width_mm: 80.0 + k as f64 * 7.0,
+            height_mm: 60.0,
+            stitches: 8000 + 900 * k,
+            colors: 3 + k,
+            trims: 5,
+            threads: Vec::new(),
+            machine: None,
+            notes: String::new(),
+            thumb: None,
+            error: None,
+            details: Default::default(),
+        }
+    };
+    let index = emb_library::Index {
+        version: emb_library::INDEX_VERSION,
+        roots: vec!["/Designs".into()],
+        entries: (0..4).map(entry).collect(),
+    };
+    for (k, e) in index.entries.iter().enumerate().take(3) {
+        st.library.details.set(
+            &e.path,
+            emb_library::Details {
+                customer: ["Riverside FC", "Lakeside School", "Harbor Cafe"][k].into(),
+                number: format!("A-104{k}"),
+                due: format!("2026-11-{:02}", 5 + 6 * k),
+                status: Some(DesignStatus::ALL[k + 1]),
+                tags: vec!["club".into()],
+                ..Default::default()
+            },
+        );
+    }
+    st.library.selected = vec![index.entries[0].path.clone()];
+    st.settings.library_folders = vec!["/Designs".into()];
+    st.set_library_index(index);
+    // No scan: the folder is not on this computer.
+    st.library.started = true;
+}
+
 fn scenes() -> Vec<Scene> {
     let mut v = Vec::new();
     for &tab in RibbonTab::visible(false) {
@@ -930,6 +982,15 @@ fn scenes() -> Vec<Scene> {
             st.preview = Some(crate::output::Preview { kind, page: 0 });
         }));
     }
+    v.push(Scene::new("shop library", View::Screen, |st, _| {
+        shop_library(st);
+        st.library.list_view = true;
+        st.focus_library = true;
+    }));
+    v.push(Scene::new("shop library details", View::Windows, |st, _| {
+        shop_library(st);
+        st.open_library_details();
+    }));
     // The color box (ADR 0255), and new lettering with a text.
     v.push(Scene::new("color box", View::Screen, |st, ctx| {
         let id = st.doc.design().objects()[0].id;

@@ -20,10 +20,27 @@ pub const HEADER: [&str; 13] = [
     "Path",
 ];
 
+/// The columns after them, if a design of the list has one of the values
+/// (ADR 0273).
+pub const HEADER_MORE: [&str; 10] = [
+    "Customer",
+    "Order number",
+    "Reference",
+    "Contact",
+    "Sales person",
+    "Order date",
+    "Due",
+    "Garment",
+    "Status",
+    "Tags",
+];
+
 /// The CSV text of the entries `items` (in that order), with a title line.
 pub fn design_list(index: &Index, items: &[usize]) -> String {
     let mut out = String::new();
-    line(&mut out, HEADER.iter().map(|s| s.to_string()));
+    let more = items.iter().any(|&i| !index.entries[i].details.is_empty());
+    let extra = HEADER_MORE.iter().filter(|_| more);
+    line(&mut out, HEADER.iter().chain(extra).map(|s| s.to_string()));
     for &i in items {
         let e = &index.entries[i];
         let threads = e.threads.iter().map(|t| t.name.as_str()).collect::<Vec<_>>().join("; ");
@@ -46,10 +63,27 @@ pub fn design_list(index: &Index, items: &[usize]) -> String {
                     .map_or_else(|| e.notes.clone(), |err| format!("Cannot read: {err}")),
                 e.path.to_string_lossy().into_owned(),
             ]
-            .into_iter(),
+            .into_iter()
+            .chain(more.then(|| cells(&e.details)).into_iter().flatten()),
         );
     }
     out
+}
+
+/// The cells of [`HEADER_MORE`].
+fn cells(d: &crate::Details) -> [String; 10] {
+    [
+        d.customer.clone(),
+        d.number.clone(),
+        d.reference.clone(),
+        d.contact.clone(),
+        d.sales_person.clone(),
+        d.ordered.clone(),
+        d.due.clone(),
+        d.garment.clone(),
+        d.status.map_or("", |s| s.label()).to_string(),
+        d.tags.join("; "),
+    ]
 }
 
 fn line(out: &mut String, fields: impl Iterator<Item = String>) {
@@ -83,5 +117,15 @@ mod tests {
         assert!(lines[1].starts_with("Rose,Rose.vp3,flowers,VP3,90.0,80.0,7200,4,4,Navy,"));
         assert!(lines[1].contains(",\"Rush, \"\"gold\"\" thread\","), "{}", lines[1]);
         assert_eq!(lines.len(), 3, "the last line ends with a line break");
+        // With details: more columns at the end.
+        idx.entries[0].details.customer = "River, side".into();
+        let csv = design_list(&idx, &[0]);
+        let lines: Vec<&str> = csv.split("\r\n").collect();
+        assert!(
+            lines[0].ends_with(
+                "Path,Customer,Order number,Reference,Contact,Sales person,Order date,Due,Garment,Status,Tags"
+            )
+        );
+        assert!(lines[1].ends_with(",\"River, side\",,,,,,,,,"), "{}", lines[1]);
     }
 }

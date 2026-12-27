@@ -2389,6 +2389,7 @@ impl EmbApp {
         crate::needles::window(&ctx, st);
         crate::quote::window(&ctx, st);
         crate::order::window(&ctx, st);
+        crate::library_details::window(&ctx, st);
         crate::report_window::window(&ctx, st);
         crate::stock::window(&ctx, st);
         crate::scripts::window(&ctx, st);

@@ -334,7 +334,7 @@ impl AppState {
                         .map(|e| e.to_string_lossy().to_lowercase())
                         .unwrap_or_default();
                     let of_file = (matches!(from.as_str(), "tbf" | "u01"))
-                        .then(|| std::fs::read(p).ok())
+                        .then(|| emb_library::zip::read_file(p).ok())
                         .flatten()
                         .map(|b| emb_formats::read_needles(&from, &b));
                     of_file
