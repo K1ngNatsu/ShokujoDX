@@ -406,6 +406,11 @@ a test until a tester sews them. The plan of the phase is `p33-plan.md`.
 Complete the smaller work areas. Independent of the other phases. It can
 fill a gap when a phase waits for a tester.
 
+State: complete in software on 2026-12-28: Milestones 1 (ADR 0360, 0361),
+2 (ADR 0362 to 0364), 3 (ADR 0365) and 4 (ADR 0366), with its audit in
+`roadmap.md` ("Audit of P34"). Open: a cut on a real cutter with real stones,
+and files of other programs. The plan of the phase is `p34-plan.md`.
+
 1. **Artwork files.** Gradients in artwork. Open DXF as artwork, and
    SVGZ, PLT and CGM. Save PDF, EPS and DXF.
    *Done when:* the file opens in two other programs with the right
@@ -598,10 +603,10 @@ milestone, but CSD files.
 | Reports, orders and library | Design status | Done | P28 M1 |
 | Reports, orders and library | Find designs by customer, order, due date or status | Done | P28 M4 |
 | Reports, orders and library | Design details in the library | Done | P28 M4 |
-| Rhinestones | Stone shapes and editing | Partly | P34 M2 |
-| Rhinestones | Rhinestone lettering | Partly | P34 M3 |
-| Rhinestones | Cutting templates | Partly | P34 M2 |
-| Cross stitch | Cross stitch drawing tools | Partly | P34 M4 |
+| Rhinestones | Stone shapes and editing | Done (2026-12-28) | P34 M2 |
+| Rhinestones | Rhinestone lettering | Done (2026-12-28) | P34 M3 |
+| Rhinestones | Cutting templates | Done (2026-12-28) | P34 M2 |
+| Cross stitch | Cross stitch drawing tools | Done (2026-12-28) | P34 M4 |
 | Specialist machines | Cutting holes with a borer | Partly (a test) | P33 M2 |
 | Specialist machines | Sequins | Waits for a machine | P36 M1 |
 | Specialist machines | Beads | Waits for a machine | P36 M2 |

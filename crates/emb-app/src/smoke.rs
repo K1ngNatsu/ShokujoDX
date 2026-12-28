@@ -45,6 +45,7 @@ fn draw_all(h: &mut Harness) {
         crate::order::window(&ctx, st);
         crate::compare_machines::window(&ctx, st);
         crate::stone_template::window(&ctx, st);
+        crate::stone_text::window(&ctx, st);
         crate::thread_charts::window(&ctx, st);
         crate::save_picture::window(&ctx, st);
         crate::library_details::window(&ctx, st);

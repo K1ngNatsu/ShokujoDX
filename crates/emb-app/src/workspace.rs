@@ -2396,8 +2396,16 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
                 );
                 crate::bling::clearance_ui(ui, &mut s.output.stone_clearance_mm);
             }
-            t @ (Tool::CrossStitch | Tool::CrossErase | Tool::Backstitch) => {
+            t @ (Tool::CrossStitch
+            | Tool::CrossErase
+            | Tool::Backstitch
+            | Tool::CrossShape
+            | Tool::CrossFlood
+            | Tool::CrossBlock
+            | Tool::CrossText) => {
                 let selected = st.selected_cross_mm();
+                crate::cross_draw::bar(ui, st);
+                crate::cross_draw::lock_menu(ui, st);
                 crate::cross::bar(ui, &mut st.cross, &mut d.cross_cell_mm, t, selected);
             }
             Tool::Measure => {

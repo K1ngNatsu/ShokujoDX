@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use eframe::egui::{self, Color32, Rect, Stroke};
 use emb_geom::Point;
-use emb_model::bling::{BlingFill, BlingLayout, PlacedStone, STONE_COLORS, STONE_SIZES, Stone};
+use emb_model::bling::{BlingFill, BlingLayout, LaidStone, PlacedStone, STONE_COLORS, STONE_SIZES, Stone};
 use emb_model::{Bling, ObjectId, ObjectKind, Rgb, StoneShape};
 
 use crate::a11y::Named;
@@ -405,6 +405,25 @@ pub fn stone_icon(ui: &mut egui::Ui, stone: &Stone, size: f32) {
     paint_stone(ui.painter(), &ring, stone.color, r, 0.8);
 }
 
+/// Paints a stone of a preview: `r` is its radius on the screen, and a mm has
+/// `k` points there.
+pub fn paint_small(painter: &egui::Painter, s: &LaidStone, c: egui::Pos2, r: f32, k: f64, clip: Rect) {
+    if s.stone.shape.is_round() {
+        painter.circle(c, r, color32(s.stone.color), Stroke::new(0.5, edge_of(s.stone.color)));
+        return;
+    }
+    let (sin, cos) = emb_geom::math::sin_cos_deg(s.angle_deg);
+    let ring: Vec<egui::Pos2> = (s.stone.outline().iter())
+        .map(|p| {
+            c + egui::vec2(
+                ((p.x * cos - p.y * sin) * k) as f32,
+                ((p.x * sin + p.y * cos) * k) as f32,
+            )
+        })
+        .collect();
+    paint_stone(painter, &ring, s.stone.color, clip, 0.5);
+}
+
 /// Paints the outline `ring` of a stone (points of the screen).
 fn paint_stone(painter: &egui::Painter, ring: &[egui::Pos2], color: Rgb, clip: Rect, width: f32) {
     let mesh = crate::applique::scanline_mesh(&[ring.to_vec()], color32(color), clip);
@@ -448,7 +467,7 @@ fn turn_ui(ui: &mut egui::Ui, b: &mut Bling) -> bool {
     changed
 }
 
-fn gap_ui(ui: &mut egui::Ui, gap: &mut f64) -> bool {
+pub fn gap_ui(ui: &mut egui::Ui, gap: &mut f64) -> bool {
     ui.label(tr("Gap"));
     ui.add(
         crate::workspace::drag(gap)
@@ -597,7 +616,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &Bling)
     let mut n = b.clone();
     let mut changed = false;
     let mut mine = st.settings.my_stones.clone();
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         crate::kit::field(ui, tr("Stone"));
         changed |= stone_ui(ui, "props_stone", &mut n.stone, &mut mine);
     });
@@ -605,6 +624,9 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &Bling)
         let mut s = st.settings.clone();
         s.my_stones = mine;
         st.set_settings(s);
+    }
+    if matches!(n.layout, BlingLayout::Text(_)) {
+        changed |= crate::stone_text::fields(ui, &mut n, false);
     }
     if !n.stone.shape.is_round() {
         ui.horizontal(|ui| {
@@ -665,7 +687,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &Bling)
         st.set_tool(Tool::EditStones);
     }
     ui.separator();
-    ui.weak(if matches!(b.layout, BlingLayout::Stones { .. }) {
+    ui.weak(if matches!(b.layout, BlingLayout::Stones { .. } | BlingLayout::Text(_)) {
         tr("Rhinestones sew nothing. Edit Stones moves, turns and removes single stones.")
     } else {
         tr("Rhinestones sew nothing. Reshape changes the line or the shape; the stones follow. Edit Stones changes single stones.")
@@ -674,10 +696,15 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, b: &Bling)
 
 /// A short description for the Sequence panel.
 pub fn detail(b: &Bling) -> String {
-    let kind = match b.layout {
+    let kind = match &b.layout {
         BlingLayout::Stones { .. } => tr("single stones"),
         BlingLayout::Run { .. } => tr("run"),
         BlingLayout::Fill { .. } => tr("fill"),
+        BlingLayout::Text(t) => {
+            let text = t.text.split_whitespace().collect::<Vec<_>>().join(" ");
+            let what = crate::i18n::fill("letters \"{}\"", &[&text]);
+            return crate::i18n::fill("Rhinestones · {} · {} · no stitches", &[&b.stone.label(), &what]);
+        }
     };
     crate::i18n::fill("Rhinestones · {} · {} · no stitches", &[&b.stone.label(), &kind])
 }

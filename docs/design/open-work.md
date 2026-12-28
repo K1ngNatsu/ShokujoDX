@@ -640,6 +640,28 @@ the roadmap.
 - Sew-outs of the pattern fills, the stamps, the cord and the blends are not
   made yet.
 
+### Artwork, rhinestones and cross stitch (the audit of P34)
+
+- A gradient of an EPS file comes in as one color. DXF and EMF files have no
+  gradients. A round gradient has one color as stitches (ADR 0360).
+- The size of a DXF file was checked in one other program. A second one shows
+  the right shapes, but fits them to its page. The look of an EPS file was not
+  checked in another program (ADR 0361).
+- PLT and CGM files were tested with files that we made ourselves (ADR 0361).
+- Drops and triangles all stand the same way. They do not turn in each second
+  row to save room (ADR 0362).
+- A template larger than the work area of the cutter gives a warning. The
+  program does not cut the template into parts (ADR 0364).
+- The letters for stones are Latin letters, numbers and signs. A line of them
+  can turn, but it does not follow an arc (ADR 0365).
+- The text on the cross-stitch grid has one font of 5 × 7 dots (ADR 0366).
+- A stone that the user puts over another one makes "Remove overlaps" go off
+  when To Single Stones changes its object. Else the stone was lost.
+- A template that needs more than 500 sheets of paper has only its key page in
+  the PDF.
+- A template was not cut on a real cutter, and the letters were not made in
+  real stones.
+
 ## 6. Not planned
 
 These have no public description, or the owner decided against them.

@@ -20,6 +20,8 @@ pub type StoneId = (ObjectId, Point);
 pub struct StoneUi {
     /// The Cutting Template window (`stone_template.rs`).
     pub template: crate::stone_template::TemplateWindow,
+    /// The Stone Lettering window (`stone_text.rs`).
+    pub text: crate::stone_text::TextWindow,
     selected: Vec<StoneId>,
     drag: Option<Drag>,
     count: u64,

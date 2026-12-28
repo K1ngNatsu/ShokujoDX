@@ -5,6 +5,7 @@ use emb_geom::region::{self, Join, Region};
 use emb_geom::{BBox, Path, Point, Transform, math};
 use serde::{Deserialize, Serialize};
 
+use crate::stone_font::StoneText;
 use crate::stone_shape::{self, StoneShape};
 use crate::{Design, ObjectId, ObjectKind, Rgb};
 use std::collections::HashMap;
@@ -300,6 +301,8 @@ pub enum BlingLayout {
         #[serde(default)]
         fill: BlingFill,
     },
+    /// Letters that are made for stones (ADR 0365).
+    Text(StoneText),
 }
 
 /// A rhinestone object.
@@ -425,7 +428,25 @@ impl Bling {
     /// The distance between the centers of two stones next to each other on
     /// a line.
     pub fn step(&self) -> f64 {
+        // The strokes of a letter go in each direction.
+        if matches!(self.layout, BlingLayout::Text(_)) {
+            return 2.0 * self.radius() + self.gap_mm.max(0.0);
+        }
         self.stone.extents(self.turn_to_line()).0 + self.gap_mm.max(0.0)
+    }
+
+    /// The height of a capital letter with its stones, mm: the listed height.
+    pub fn text_height_mm(&self) -> Option<f64> {
+        match &self.layout {
+            BlingLayout::Text(t) => Some(self.height_of_rows(t.rows)),
+            _ => None,
+        }
+    }
+
+    /// The height of a letter of `rows` rows with the stone and the gap of
+    /// the object, mm.
+    pub fn height_of_rows(&self, rows: u32) -> f64 {
+        f64::from(rows.max(1) - 1) * self.step() + 2.0 * self.radius()
     }
 
     /// The centers of the stones of the object as the layout puts them, with
@@ -445,6 +466,7 @@ impl Bling {
         let mut out = Vec::new();
         match &self.layout {
             BlingLayout::Stones { points } => out.extend(points.iter().map(|p| (*p, 0.0))),
+            BlingLayout::Text(t) => out.extend(t.centers(step).into_iter().map(|p| (p, t.angle_deg))),
             BlingLayout::Run { path } => {
                 for pl in path.flatten(FLAT_MM) {
                     along(&pl.points, pl.closed, step, &mut out);
@@ -670,6 +692,11 @@ impl Bling {
         self.layout = BlingLayout::Stones {
             points: stones.iter().map(|s| s.at).collect(),
         };
+        // A stone that the user put over another one stays. Its place is in
+        // the layout now, so the object must keep each stone.
+        if stones.iter().any(|s| s.edited && s.overlaps) {
+            self.remove_overlaps = false;
+        }
     }
 
     /// Gives single stones new places. The changes of the stones go with them
@@ -715,13 +742,13 @@ impl Bling {
     /// `true` if version 0.9.0 shows other stones or cannot read the object
     /// (ADR 0281).
     pub(crate) fn needs_version_2(&self) -> bool {
-        !self.stone.shape.is_round() || !self.edits.is_empty()
+        !self.stone.shape.is_round() || !self.edits.is_empty() || matches!(self.layout, BlingLayout::Text(_))
     }
 
-    /// The paths of the layout (none for single stones).
+    /// The paths of the layout (none for single stones and letters).
     pub fn paths(&self) -> Vec<&Path> {
         match &self.layout {
-            BlingLayout::Stones { .. } => Vec::new(),
+            BlingLayout::Stones { .. } | BlingLayout::Text(_) => Vec::new(),
             BlingLayout::Run { path } => vec![path],
             BlingLayout::Fill { outer, holes, .. } => std::iter::once(outer).chain(holes.iter()).collect(),
         }
@@ -729,7 +756,7 @@ impl Bling {
 
     pub fn paths_mut(&mut self) -> Vec<&mut Path> {
         match &mut self.layout {
-            BlingLayout::Stones { .. } => Vec::new(),
+            BlingLayout::Stones { .. } | BlingLayout::Text(_) => Vec::new(),
             BlingLayout::Run { path } => vec![path],
             BlingLayout::Fill { outer, holes, .. } => std::iter::once(outer).chain(holes.iter_mut()).collect(),
         }
@@ -760,6 +787,7 @@ impl Bling {
                 fill: BlingFill::Rows { angle_deg },
                 ..
             } => *angle_deg,
+            BlingLayout::Text(x) => x.angle_deg,
             _ => 0.0,
         };
         let shaped = !self.stone.shape.is_round()
@@ -774,6 +802,7 @@ impl Bling {
                     *p = t.apply(*p);
                 }
             }
+            BlingLayout::Text(x) => x.transform(t),
             BlingLayout::Run { path } => *path = path.transformed(t),
             BlingLayout::Fill { outer, holes, fill } => {
                 *outer = outer.transformed(t);
@@ -794,6 +823,7 @@ impl Bling {
                         fill: BlingFill::Rows { angle_deg },
                         ..
                     } => *angle_deg,
+                    BlingLayout::Text(x) => x.angle_deg,
                     _ => 0.0,
                 };
                 let deg = math::to_degrees(math::atan2(tip.x, -tip.y)) - now;
@@ -860,7 +890,7 @@ impl Bling {
             return true;
         }
         match &self.layout {
-            BlingLayout::Stones { .. } => false,
+            BlingLayout::Stones { .. } | BlingLayout::Text(_) => false,
             BlingLayout::Run { path } => path
                 .flatten(FLAT_MM)
                 .iter()

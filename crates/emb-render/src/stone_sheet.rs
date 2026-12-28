@@ -16,6 +16,9 @@ use crate::page::{Op, Page, Paper, text_width_mm};
 
 const MARGIN_MM: f64 = 10.0;
 const HEADER_MM: f64 = 14.0;
+/// A template that needs more sheets than this has only its key: two stones a
+/// kilometer apart made millions of sheets.
+const MAX_SHEETS: usize = 500;
 const INK: Rgb = Rgb(0, 0, 0);
 const GRAY: Rgb = Rgb(150, 150, 150);
 
@@ -153,6 +156,11 @@ pub fn pages(t: &StoneTemplate, spec: &StoneSheetSpec) -> Vec<Page> {
     let a = tiles(pw, ph);
     let b = tiles(ph, pw);
     let (cols, rows, tw, th, w, h) = if b.0 * b.1 < a.0 * a.1 { b } else { a };
+    if cols.saturating_mul(rows) > MAX_SHEETS {
+        let note = text::tr("The template is too large for paper sheets. Use the SVG or DXF file.");
+        pages[0].text(MARGIN_MM + 2.0, pw.max(ph) - MARGIN_MM - 8.0, 10.0, true, note);
+        return pages;
+    }
     let origin = Point::new(
         content.min.x - (cols as f64 * tw - content.width()) / 2.0,
         content.min.y - (rows as f64 * th - content.height()) / 2.0,
@@ -283,5 +291,19 @@ mod tests {
         assert!(pages.len() >= 3, "{}", pages.len());
         let n: usize = pages[1..].iter().map(|p| circles(p).len()).sum();
         assert_eq!(n, t.holes.len());
+    }
+
+    /// The audit of P34: this made millions of sheets.
+    #[test]
+    fn a_huge_template_has_only_its_key() {
+        let mut d = Design::new("t");
+        let th = d.add_thread("Stones", Rgb(0, 0, 0));
+        let points = vec![Point::new(-9e5, -9e5), Point::new(9e5, 9e5)];
+        d.add_object(
+            th,
+            ObjectKind::Bling(Box::new(Bling::new(Stone::default(), BlingLayout::Stones { points }))),
+        );
+        let t = d.stone_template(0.3).unwrap();
+        assert_eq!(pages(&t, &spec()).len(), 1);
     }
 }

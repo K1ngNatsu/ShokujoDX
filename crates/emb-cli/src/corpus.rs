@@ -13,7 +13,7 @@ use emb_model::{
     SatinGeometry, SatinParams, ThreadId, Underlay, UnderlayLayer,
 };
 
-pub const NAMES: [&str; 98] = [
+pub const NAMES: [&str; 99] = [
     "circle-fill",
     "satin-column",
     "s-curve",
@@ -112,6 +112,7 @@ pub const NAMES: [&str; 98] = [
     "view-quilting",
     "lettering-from-shapes",
     "convert-strokes",
+    "cross-chart-tools",
 ];
 
 const MACHINE: &str = "husqvarna_topaz20";
@@ -189,6 +190,7 @@ pub fn build(name: &str) -> Option<Design> {
         "multi-position" => multi_position(),
         "repeats" => repeats(),
         "cross-stitch" => cross_stitch(),
+        "cross-chart-tools" => cross_chart_tools(),
         "cross-picture" => cross_picture(),
         "rhinestones" => rhinestones(),
         "tartan-fill" => tartan_fill(),
@@ -3251,6 +3253,63 @@ fn rhinestones() -> Design {
     );
     // P9 Milestone 5: the sewn marks for the template, last.
     d.add_template_marks();
+    d
+}
+
+/// A sampler that the chart tools of cross stitch make (P34 Milestone 4, ADR
+/// 0366): a frame, a filled circle with an outline, a motif in half and quarter
+/// crosses with its mirrored and turned copies, a flood round a locked color,
+/// and text.
+pub fn cross_chart_tools() -> Design {
+    use emb_model::cross::{Corner, CrossStitch, Part};
+    use emb_model::cross_tools as t;
+    let mut d = Design::new("Cross chart tools");
+    let red = d.add_thread("Red", Rgb(190, 30, 45));
+    let blue = d.add_thread("Blue", Rgb(30, 70, 150));
+    let green = d.add_thread("Green", Rgb(40, 130, 70));
+    let g = CrossStitch::new(p(-50.0, -40.0), 2.5);
+    let full = |c: &[t::At]| -> Vec<(i32, i32, Part)> { c.iter().map(|&(x, y)| (x, y, Part::Full)).collect() };
+    d.cross_paint(&g, blue, &full(&t::rect((0, 0), (39, 31), false)));
+    d.cross_paint(&g, red, &full(&t::ellipse((3, 3), (13, 13), false)));
+    if let Ok(inside) = d.cross_flood(&g, (8, 8)) {
+        d.cross_paint(&g, green, &full(&inside));
+        for [a, b] in t::outline(&inside) {
+            d.cross_add_line(&g, blue, a, b);
+        }
+    }
+    d.cross_paint(&g, blue, &full(&t::line((3, 16), (13, 19))));
+    // One leaf with each part, and its copies.
+    let leaf: Vec<(i32, i32, Part)> = (Part::all().into_iter().enumerate())
+        .map(|(i, x)| (17 + i as i32 % 4, 3 + i as i32 / 4, x))
+        .collect();
+    d.cross_paint(&g, green, &leaf);
+    d.cross_paint(&g, red, &[(20, 5, Part::Quarter(Corner::TopLeft))]);
+    d.cross_add_line(&g, red, [34, 13], [41, 6]);
+    let block = d.cross_block(&g, (17, 3), (20, 6), true);
+    for (i, b) in [
+        block.mirrored_across(),
+        block.mirrored_down(),
+        block.turned(),
+        block.turned().turned(),
+    ]
+    .iter()
+    .enumerate()
+    {
+        d.cross_place(&g, b, (23 + 6 * (i as i32 % 2), 3 + 6 * (i as i32 / 2)));
+    }
+    d.cross_paint(
+        &g,
+        red,
+        &full(
+            &t::text_cells("Ab 3", 1)
+                .iter()
+                .map(|c| (c.0 + 16, c.1 + 20))
+                .collect::<Vec<_>>(),
+        ),
+    );
+    d.lock_cross_color(&g, red, true);
+    d.cross_paint(&g, green, &full(&t::rect((14, 24), (37, 26), true)));
+    d.lock_cross_color(&g, red, false);
     d
 }
 

@@ -913,6 +913,18 @@ fn paint_thumbnail(p: &egui::Painter, area: Rect, obj: &DesignObject, color: Col
     for seg in thumbnail_segments(area, obj) {
         p.line_segment(seg, stroke);
     }
+    // Single stones and letters of stones have no line: a dot for each stone.
+    if let emb_model::ObjectKind::Bling(b) = &obj.kind
+        && b.paths().is_empty()
+        && let Some(bb) = b.bbox()
+    {
+        let scale = f64::from(area.width()) / bb.width().max(bb.height()).max(1e-6);
+        for q in b.centers().into_iter().take(500) {
+            let d = (q - bb.center()) * scale;
+            let at = area.center() + egui::vec2(d.x as f32, d.y as f32);
+            p.circle_filled(at, ((b.radius() * scale) as f32).max(0.7), color);
+        }
+    }
 }
 
 /// Draws the drop line during a drag and applies the move on release.

@@ -135,6 +135,8 @@ pub(super) const SPECIALTY: &[Panel] = &[
         items: &[
             Large(t(Tool::CrossStitch)),
             Small(&[t(Tool::CrossErase), t(Tool::Backstitch), Cmd::ConvertToCross]),
+            Small(&[t(Tool::CrossShape), t(Tool::CrossFlood), t(Tool::CrossText)]),
+            Small(&[t(Tool::CrossBlock)]),
             Large(Cmd::PictureToCross),
             Large(Cmd::CrossChart),
         ],
@@ -147,6 +149,7 @@ pub(super) const SPECIALTY: &[Panel] = &[
             Small(&[t(Tool::Stone), t(Tool::StoneFill), t(Tool::EditStones)]),
             Small(&[Cmd::ToStonesRun, Cmd::ToStonesCenter, Cmd::ToStonesFill]),
             Small(&[Cmd::ToSingleStones, f(Flag::Stones)]),
+            Large(Cmd::StoneLettering),
             Large(Cmd::StoneTemplate),
             Small(&[Cmd::TemplateMarks]),
         ],

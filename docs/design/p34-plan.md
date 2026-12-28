@@ -60,3 +60,15 @@ second program, and PLT and CGM files of other programs.
 `crates/emb-cli/tests/stone_files.rs` measures each hole in the SVG and DXF
 files, for each round size and each shape in three sizes. Open: a cut on a real
 cutter with real stones.
+
+**Milestone 3: complete in software on 2026-12-28** (ADR 0365). Two fonts,
+line letters and grid letters, with their listed heights. A test checks each
+letter with SS6, SS8, SS10, SS12 and SS16 at each height: no overlap. The
+letters were looked at in pictures at 7, 10, 13, 16 and 25 rows. Open: a word
+in real stones.
+
+**Milestone 4: complete in software on 2026-12-28** (ADR 0366). The tools Grid
+Shapes, Fill Cells, Select Cells and Grid Text, and the lock of a color.
+`crates/emb-cli/tests/cross_chart.rs` compares each cross and each line of the
+chart page with the design (`cross-chart-tools` in the corpus), and the PDF was
+looked at in the PDF reader of Windows.

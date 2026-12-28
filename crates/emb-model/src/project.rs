@@ -268,7 +268,17 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
                 crate::BlingLayout::Stones { points } => points.as_slice(),
                 _ => &[],
             };
-            points.iter().all(|p| in_range(*p))
+            let text = match &b.layout {
+                crate::BlingLayout::Text(t) => {
+                    in_range(t.at)
+                        && [t.width_percent, t.slant_deg, t.space, t.angle_deg]
+                            .into_iter()
+                            .all(size)
+                }
+                _ => true,
+            };
+            text && points.iter().all(|p| in_range(*p))
+                && size(b.gap_mm)
                 && size(b.turn_deg)
                 && (b.edits.iter()).all(|e| in_range(e.at) && in_range(e.by) && size(e.turn_deg))
         }
@@ -1025,6 +1035,17 @@ mod tests {
             params: Default::default(),
         };
         assert!(!points_in_range(&one), "a number that is no number");
+        // The gap of rhinestones, and the settings of their letters (P34).
+        let mut text = crate::stone_font::StoneText::new("A", Point::ZERO);
+        let stones = |t: &crate::stone_font::StoneText| {
+            crate::Bling::new(Default::default(), crate::BlingLayout::Text(t.clone()))
+        };
+        assert!(kind_in_range(&ObjectKind::Bling(Box::new(stones(&text)))));
+        let mut b = stones(&text);
+        b.gap_mm = 1e300;
+        assert!(!kind_in_range(&ObjectKind::Bling(Box::new(b))));
+        text.space = 1e300;
+        assert!(!kind_in_range(&ObjectKind::Bling(Box::new(stones(&text)))));
         let mut g = ok.clone();
         g.guides.push(crate::Guide {
             vertical: true,

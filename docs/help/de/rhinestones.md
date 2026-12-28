@@ -23,6 +23,24 @@ dem Durchmesser), die Farbe und die **Lücke** zwischen den Rändern zweier
 Steine. Eine Füllung hat **Reihen** (in einem Winkel; jede zweite Reihe
 verschiebt sich um einen halben Stein, eine Wabe) oder **Ringe**.
 
+Ein Stein kann eine andere Form haben: Navette, Tropfen, Quadrat, Herz und
+mehr. Stellen Sie seine Breite und seine Länge ein: Sie stehen auf der
+Tüte. **Drehen** (Objekteigenschaften) dreht die Steine des Objekts. Bei 0°
+zeigen die Spitzen die Linie entlang, und in Reihen nach oben. Eine Füllung
+hat nur Steine, die ganz in ihrer Form liegen.
+
+## Buchstaben aus Steinen
+
+**Spezial > Steinschrift** hat Buchstaben, die für Steine gemacht sind.
+Tippen Sie den Text und wählen Sie die Schrift, den Stein und die Höhe. Die
+Liste hat die Höhen, die mit diesem Stein gut aussehen: Keine Steine
+überlappen sich, und die Buchstaben sind gut lesbar. **Linienbuchstaben**
+haben eine Reihe Steine entlang jedem Strich, bei **Rasterbuchstaben**
+stehen die Steine auf einem Raster.
+
+Die Buchstaben bleiben ein Text: Ändern Sie sie in den Objekteigenschaften.
+Wenn Sie sie skalieren, geht die Höhe auf die nächste der Liste.
+
 ## Steine aus Objekten machen
 
 Wählen Sie Formen, Linien oder Schrift aus, dann:
@@ -40,11 +58,17 @@ Wählen Sie Formen, Linien oder Schrift aus, dann:
 - Steine, die sich überlappen, sind rot. **Überlappungen entfernen**
   (Objekteigenschaften) lässt die Steine weg, die Steine überlappen, die
   vor ihnen gesetzt wurden.
+- **Steine bearbeiten** ändert einzelne Steine, und die Reihe oder die
+  Füllung bleibt, wie sie ist. Klicken Sie einen Stein an oder ziehen Sie
+  einen Rahmen um Steine (**Umschalt**: weitere Steine). Ziehen Sie sie,
+  drücken Sie eine Pfeiltaste oder **Entf**. Die Eigenschaftsleiste gibt
+  ihnen eine andere Größe, Farbe oder Form und dreht sie. **Zurücksetzen**
+  legt sie zurück in die Reihe oder die Füllung.
 - **Zu Einzelsteinen**: Die ausgewählten Reihen und Füllungen werden zu
   einzelnen Steinen an denselben Stellen. Umformen verschiebt dann jeden
   Stein; Löschen in Umformen entfernt einen.
 - **Meine Steine** in der Steinliste behält die Steine, die Sie oft
-  benutzen (Größe und Farbe), für alle Designs. **Diesen Stein behalten**
+  benutzen (Größe, Form und Farbe), für alle Designs. **Diesen Stein behalten**
   fügt einen hinzu.
 - **Strasssteine** (Tab Spezial) zeigt oder verbirgt die Steine auf der
   Arbeitsfläche. Verborgene Steine kommen trotzdem in die Schablone und das
@@ -52,15 +76,25 @@ Wählen Sie Formen, Linien oder Schrift aus, dann:
 
 ## Die Schablone
 
-**Spezial > Vorlage** schreibt die Strassschablone in echter Größe: ein
-Loch für jeden Stein, etwas größer als der Stein, und Passmarken.
+**Spezial > Vorlage** öffnet das Fenster **Schneidschablone**. Die
+Schablone hat ein Loch für jeden Stein, etwas größer als der Stein und mit
+seiner Form, und Passmarken. **Schablone speichern…** schreibt sie in
+echter Größe: **SVG** oder **DXF** für einen Schneideplotter, oder **PDF**
+auf Papier.
 
-- **SVG** oder **DXF** für einen Schneideplotter (schneiden Sie die
-  Schablone aus Schablonenmaterial), oder **PDF** auf Papier.
+## Einstellungen der Schablone
+
 - **Schablonenlöcher +** (die Eigenschaftsleiste der Steinwerkzeuge, und
   Design ausgeben) legt fest, wie viel größer ein Loch als sein Stein ist.
   Dickes oder weiches Schablonenmaterial braucht mehr; 0,2 bis 0,4 mm ist
   üblich.
+- **Dateien**: eine Datei, eine Datei für jede Farbe oder eine Datei für
+  jeden Stein. Die Dateien liegen übereinander: Jede hat alle Marken an
+  denselben Stellen. Bei mehreren Farben ist eine Datei für jede Farbe
+  gut: So bürsten Sie die Steine einer Farbe in eine Schablone.
+- **Arbeitsbereich** ist die größte Schablone, die Ihr Schneideplotter
+  aufnimmt. Die Arbeitsfläche zeigt ihn um die Schablone: grün, wenn die
+  Schablone passt, sonst rot.
 - Design ausgeben kann die Schablone auch schreiben.
 
 ## Schablonenmarken

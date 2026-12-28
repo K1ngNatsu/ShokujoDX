@@ -2,7 +2,7 @@
 id: cross-stitch
 title: Cross stitch
 group: specialty
-keywords: cross stitch, cross, aida, count, cell, grid, full, half, quarter, three-quarter, backstitch, erase, chart, symbol, key, pdf, picture to cross stitch, to cross stitch, each leg, order, rows, zigzag
+keywords: cross stitch, cross, aida, count, cell, grid, full, half, quarter, three-quarter, backstitch, erase, circle, box, line, fill cells, flood fill, outline, select cells, copy, mirror, turn, move a block, grid text, letters, lock color, chart, symbol, key, pdf, picture to cross stitch, to cross stitch, each leg, order, rows, zigzag
 ---
 # Cross stitch
 
@@ -25,6 +25,30 @@ cross stitch. The crosses of all objects on one grid line up.
   over them.
 - **Backstitch** draws lines along the cell sides and diagonals: click
   cell corners or cell centers. A right click or **Esc** ends the line.
+- **Grid Shapes** draws a line, a box or a circle: drag from corner to
+  corner. **Filled** also fills it. **Shift** makes a square or a round
+  circle.
+- **Fill Cells** fills a closed area with one click, or gives an area of
+  one color the current color. Crosses and backstitch lines close an area.
+  **Outline** draws backstitch round the area.
+- **Grid Text** writes letters on the grid: type the text in the property
+  bar, then click the cell of its upper left corner. Capital letters are 7
+  cells high, and **Cells for each dot** makes them larger.
+
+## Copy, mirror and move cells
+
+Click **Specialty > Select Cells** and drag a box over the cells.
+
+- Drag in the box to move the cells. **Delete** removes them.
+- **Copy**, then click where each copy goes. **Esc** ends it.
+- **Mirror** and **Turn** change the cells in the box, or the copy at the
+  pointer before you click. Half and quarter crosses turn, too.
+
+## Lock a color
+
+The button with the lock in the property bar has the colors of the grid. A
+locked color keeps its cells: no tool draws over them, erases them or moves
+them. So you can draw a background round a finished picture.
 
 ## Make cross stitch from other objects
 

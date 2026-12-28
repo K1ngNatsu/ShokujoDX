@@ -29,6 +29,37 @@ einer Linie.
 - **Rückstich** zeichnet Linien entlang der Zellseiten und Diagonalen:
   Klicken Sie auf Zellecken oder Zellmitten. Ein Rechtsklick oder **Esc**
   beendet die Linie.
+- **Rasterformen** zeichnet eine Linie, ein Rechteck oder einen Kreis:
+  Ziehen Sie von Ecke zu Ecke. **Gefüllt** füllt die Form auch.
+  **Umschalt** macht ein Quadrat oder einen runden Kreis.
+- **Zellen füllen** füllt mit einem Klick eine geschlossene Fläche, oder
+  gibt einer Fläche einer Farbe die aktuelle Farbe. Kreuze und
+  Rückstichlinien schließen eine Fläche. **Umriss** zeichnet Rückstich um
+  die Fläche.
+- **Rastertext** schreibt Buchstaben auf das Raster: Tippen Sie den Text in
+  der Eigenschaftsleiste und klicken Sie dann auf die Zelle seiner linken
+  oberen Ecke. Großbuchstaben sind 7 Zellen hoch, und **Zellen je Punkt**
+  macht sie größer.
+
+## Zellen kopieren, spiegeln und verschieben
+
+Klicken Sie auf **Spezial > Zellen auswählen** und ziehen Sie einen Rahmen
+über die Zellen.
+
+- Ziehen Sie im Rahmen, um die Zellen zu verschieben. **Entf** entfernt
+  sie.
+- **Kopieren**, und dann klicken Sie, wohin jede Kopie soll. **Esc** beendet
+  es.
+- **Spiegeln** und **Drehen** ändern die Zellen im Rahmen, oder die Kopie
+  am Zeiger, bevor Sie klicken. Halbe Kreuze und Viertelkreuze drehen sich
+  mit.
+
+## Eine Farbe sperren
+
+Die Schaltfläche mit dem Schloss in der Eigenschaftsleiste hat die Farben
+des Rasters. Eine gesperrte Farbe behält ihre Zellen: Kein Werkzeug
+übermalt, löscht oder verschiebt sie. So können Sie einen Hintergrund um
+ein fertiges Bild zeichnen.
 
 ## Kreuzstich aus anderen Objekten machen
 

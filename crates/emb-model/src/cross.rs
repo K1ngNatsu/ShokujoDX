@@ -355,6 +355,17 @@ impl CrossStitch {
         }
     }
 
+    /// Puts parts into many cells: the same as [`Self::set`] for each one, but
+    /// quick for a large shape.
+    pub fn set_all(&mut self, cells: &[(i32, i32, Part)]) {
+        self.cells
+            .extend(cells.iter().map(|&(col, row, part)| Cell { row, col, part }));
+        // The last one of a cell stays (the sort keeps the order).
+        self.cells.reverse();
+        self.cells.sort_by_key(|c| (c.row, c.col));
+        self.cells.dedup_by_key(|c| (c.row, c.col));
+    }
+
     /// Empties a cell. Returns `true` if it had a part.
     pub fn remove(&mut self, col: i32, row: i32) -> bool {
         match self.find(col, row) {
@@ -585,9 +596,8 @@ impl crate::Design {
                 continue;
             }
             if let Some(x) = self.cross_mut(id) {
-                for &(c, r) in cells {
-                    x.remove(c, r);
-                }
+                let gone: std::collections::HashSet<(i32, i32)> = cells.iter().copied().collect();
+                x.cells.retain(|c| !gone.contains(&(c.col, c.row)));
             }
             changed = true;
             if self.cross_ref(id).is_some_and(CrossStitch::is_empty) {
@@ -597,7 +607,8 @@ impl crate::Design {
         changed
     }
 
-    /// Puts parts into cells of the grid, in the color of `thread`. Returns
+    /// Puts parts into cells of the grid, in the color of `thread`, but not
+    /// into the cells of locked objects. Returns
     /// the object that has them, or `None` if nothing changed.
     pub fn cross_paint(
         &mut self,
@@ -605,6 +616,17 @@ impl crate::Design {
         thread: crate::ThreadId,
         cells: &[(i32, i32, Part)],
     ) -> Option<crate::ObjectId> {
+        // The cells of a locked color stay (ADR 0366).
+        let locked = self.cross_locked_cells(grid);
+        let free: Vec<(i32, i32, Part)>;
+        let cells = if locked.is_empty() {
+            cells
+        } else {
+            free = (cells.iter().copied())
+                .filter(|&(c, r, _)| !locked.contains(&(c, r)))
+                .collect();
+            &free
+        };
         if cells.is_empty() {
             return None;
         }
@@ -627,9 +649,7 @@ impl crate::Design {
         let target = self.cross_target(grid, thread);
         self.cross_take_cells(grid, &at, Some(target));
         if let Some(x) = self.cross_mut(target) {
-            for &(c, r, p) in cells {
-                x.set(c, r, p);
-            }
+            x.set_all(cells);
         }
         Some(target)
     }

@@ -708,6 +708,8 @@ pub enum Cmd {
     ToStonesCenter,
     /// The rhinestone template (SVG, DXF or PDF).
     StoneTemplate,
+    /// The Stone Lettering window (P34 Milestone 3).
+    StoneLettering,
     /// Sewn marks to put the rhinestone template in place.
     TemplateMarks,
     CombineApplique,
@@ -781,6 +783,10 @@ pub fn tool_icon(t: Tool) -> Icon {
         Tool::CrossStitch => g(ph::X_SQUARE),
         Tool::CrossErase => g(ph::ERASER),
         Tool::Backstitch => g(ph::LINE_SEGMENTS),
+        Tool::CrossShape => g(ph::SHAPES),
+        Tool::CrossFlood => g(ph::PAINT_BUCKET),
+        Tool::CrossBlock => g(ph::SELECTION_PLUS),
+        Tool::CrossText => g(ph::TEXT_T),
         Tool::EditStones => g(ph::SELECTION),
         Tool::Stone => g(ph::DIAMOND),
         Tool::StoneRun => g(ph::DOTS_THREE_OUTLINE),
@@ -2306,6 +2312,14 @@ impl Cmd {
                  Again: the crosses go back to the corners of the stones.",
                 ),
             ),
+            Cmd::StoneLettering => (
+                g(ph::TEXT_AA),
+                tr("Stone Lettering"),
+                tr(
+                    "Letters that are made for rhinestones. Choose the stone and one of the heights for it: \
+                 no stones overlap, and the letters are easy to read.",
+                ),
+            ),
             Cmd::StoneTemplate => (
                 g(ph::SCISSORS),
                 tr("Template"),
@@ -2662,6 +2676,7 @@ impl Cmd {
                 | Cmd::PatternSheet
                 | Cmd::CrossChart
                 | Cmd::StoneTemplate
+                | Cmd::StoneLettering
                 | Cmd::HoopTemplate
                 | Cmd::OutputHoopings
                 | Cmd::OutputDesign

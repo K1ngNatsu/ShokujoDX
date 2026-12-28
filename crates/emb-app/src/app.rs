@@ -1762,7 +1762,8 @@ impl AppState {
                     .map(|k| (k, (k != Key::B || node) && i.consume_key(Modifiers::NONE, k)))
             });
             // The key of the Delete command deletes the nodes.
-            if (node || stones) && shortcuts::take(ctx, Cmd::Delete) {
+            let cells = self.has_cross_block();
+            if (node || stones || cells) && shortcuts::take(ctx, Cmd::Delete) {
                 self.draw_key(Key::Delete);
             }
             for (k, pressed) in keys {
@@ -2445,6 +2446,7 @@ impl EmbApp {
         crate::order::window(&ctx, st);
         crate::compare_machines::window(&ctx, st);
         crate::stone_template::window(&ctx, st);
+        crate::stone_text::window(&ctx, st);
         crate::fabric_pictures::window(&ctx, st);
         crate::kerning::window(&ctx, st);
         crate::shortcuts::window(&ctx, st);

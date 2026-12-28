@@ -4,6 +4,11 @@
 # language. Use lower case.
 
 [en]
+"Tool(CrossShape)" = "circle square line rectangle oval cross stitch chart draw"
+"Tool(CrossFlood)" = "flood fill bucket paint area outline cross stitch"
+"Tool(CrossBlock)" = "block copy mirror flip rotate move cross stitch marquee"
+"Tool(CrossText)" = "letters text name alphabet cross stitch"
+"StoneLettering" = "rhinestone font name text gems bling template letters"
 "Tool(EditStones)" = "move delete recolor one single rhinestone select gem"
 "MyPatterns" = "own custom program split tile satin artwork make share"
 "OtherDesign" = "two designs both side by side compare drag copy between second"
@@ -169,6 +174,11 @@
 "HelpContents" = "manual guide how to"
 
 [de]
+"Tool(CrossShape)" = "kreis quadrat linie rechteck oval kreuzstich"
+"Tool(CrossFlood)" = "füllen farbeimer fläche umriss kreuzstich"
+"Tool(CrossBlock)" = "block kopieren spiegeln drehen verschieben kreuzstich"
+"Tool(CrossText)" = "buchstaben text name alphabet kreuzstich"
+"StoneLettering" = "strass schrift name text buchstaben"
 "Tool(EditStones)" = "einzelner stein verschieben löschen umfärben strass"
 "MyPatterns" = "eigene splitmuster kachel satin vorlage teilen"
 "Tool(PatternLayout)" = "mitte loch drehen verschieben muster griffe strahlen spirale"
@@ -239,6 +249,11 @@
 "MyMachines" = "stickmaschine hinzufügen"
 
 [es]
+"Tool(CrossShape)" = "círculo cuadrado línea rectángulo óvalo punto de cruz"
+"Tool(CrossFlood)" = "rellenar cubo área contorno punto de cruz"
+"Tool(CrossBlock)" = "bloque copiar reflejar girar mover punto de cruz"
+"Tool(CrossText)" = "letras texto nombre alfabeto punto de cruz"
+"StoneLettering" = "strass fuente nombre texto letras"
 "Tool(EditStones)" = "piedra suelta mover quitar cambiar color strass"
 "MyPatterns" = "propio división mosaico satén dibujo compartir"
 "Tool(PatternLayout)" = "centro agujero girar mover patrón tiradores rayos espiral"
@@ -309,6 +324,11 @@
 "MyMachines" = "bordadora añadir"
 
 [ja]
+"Tool(CrossShape)" = "円 四角 線 楕円 クロスステッチ"
+"Tool(CrossFlood)" = "塗りつぶし バケツ 領域 輪郭 クロスステッチ"
+"Tool(CrossBlock)" = "ブロック コピー 反転 回転 移動 クロスステッチ"
+"Tool(CrossText)" = "文字 テキスト 名前 クロスステッチ"
+"StoneLettering" = "ラインストーン 文字 名前 フォント"
 "Tool(EditStones)" = "1個 ラインストーン 移動 削除 色変更"
 "MyPatterns" = "自分 分割 タイル サテン 絵 共有"
 "Tool(PatternLayout)" = "中心 穴 回転 移動 模様 ハンドル スパイラル"

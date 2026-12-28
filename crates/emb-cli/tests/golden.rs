@@ -644,6 +644,12 @@ fn cross_picture() {
     golden("cross-picture");
 }
 
+/// P34 Milestone 4: the chart tools of cross stitch.
+#[test]
+fn cross_chart_tools() {
+    golden("cross-chart-tools");
+}
+
 #[test]
 fn rhinestones() {
     golden("rhinestones");

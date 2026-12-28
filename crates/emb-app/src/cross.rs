@@ -34,6 +34,8 @@ pub struct CrossUi {
     /// three-quarter crosses take the corner of the cell nearest to the
     /// pointer.
     pub part: Part,
+    /// The chart tools (`cross_draw.rs`).
+    pub chart: crate::cross_draw::ChartUi,
     /// The drag that paints or erases now: its number (one undo step for
     /// each drag) and the last grid point it was at.
     stroke: Option<(u64, Point)>,
@@ -44,6 +46,7 @@ impl CrossUi {
     /// Another design comes in front: its cells are not of this stroke.
     pub fn end_stroke(&mut self) {
         self.stroke = None;
+        self.chart.end();
     }
 }
 
@@ -100,6 +103,9 @@ impl AppState {
             if !cells.iter().any(|&(cc, rr, _)| (cc, rr) == (c, r)) {
                 cells.push((c, r, self.cross.part.at_corner(corner)));
             }
+        }
+        if !erase && self.cross_color_locked(grid) {
+            return;
         }
         let current = self.current_thread;
         let label = if erase { "Erase Cells" } else { "Paint cells" };
@@ -161,6 +167,11 @@ impl AppState {
                     .into_iter()
                     .map(|(c, r)| (c, r, Part::Full))
                     .collect();
+                // All its cells are of a locked color: the shape stays.
+                let locked = d.cross_locked_cells(&grid);
+                if !inside.is_empty() && inside.iter().all(|&(c, r, _)| locked.contains(&(c, r))) {
+                    continue;
+                }
                 let index = d.index_of(id).unwrap_or(0);
                 d.remove_object(id);
                 let before: Vec<ObjectId> = d.objects().iter().map(|o| o.id).collect();
@@ -321,6 +332,9 @@ fn line_input(response: &egui::Response, st: &mut AppState, map: &ViewMap) {
         && a != h
     {
         let current = st.current_thread;
+        if st.cross_color_locked(&grid) {
+            return;
+        }
         let mut test = st.doc.design().clone();
         let t = thread_for_new(&mut test, current);
         if test.cross_add_line(&grid, t, a, h).is_some() {
@@ -349,6 +363,9 @@ pub fn draw_overlay(painter: &egui::Painter, ui: &egui::Ui, st: &AppState, map: 
     };
     if cell_px >= MIN_GRID_PX {
         draw_grid(painter, map, &grid, ink);
+    }
+    if st.tool.is_chart_tool() {
+        return crate::cross_draw::draw_overlay(painter, ui, st, map, &grid);
     }
     let hover = ui
         .input(|i| i.pointer.hover_pos())
@@ -417,7 +434,10 @@ fn draw_grid(painter: &egui::Painter, map: &ViewMap, grid: &CrossStitch, ink: Co
 
 /// The property bar of the cross-stitch tools: the part and the cell size.
 pub fn bar(ui: &mut egui::Ui, cross: &mut CrossUi, cell_mm: &mut f64, tool: Tool, selected: Option<f64>) {
-    if tool == Tool::CrossStitch {
+    if matches!(
+        tool,
+        Tool::CrossStitch | Tool::CrossShape | Tool::CrossFlood | Tool::CrossText
+    ) {
         egui::ComboBox::from_id_salt("cross_part")
             .selected_text(tr(cross.part.name()))
             .show_ui(ui, |ui| {
@@ -466,6 +486,8 @@ pub fn bar(ui: &mut egui::Ui, cross: &mut CrossUi, cell_mm: &mut f64, tool: Tool
     let hint = match tool {
         Tool::CrossStitch => tr("Drag over cells to put crosses in them. Shift+drag: erase."),
         Tool::CrossErase => tr("Drag over cells and lines to remove them."),
+        // The status line says what these do; the bar has their fields.
+        t if t.is_chart_tool() => return,
         _ => tr("Click corners or cell centers. Right click or Esc: end the line."),
     };
     ui.weak(hint);

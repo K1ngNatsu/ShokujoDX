@@ -448,4 +448,29 @@ mod tests {
         assert_eq!(before, after);
         assert_eq!(d.to_single_stones(&[run]), 0, "single stones already");
     }
+
+    /// The audit of P34: a stone that the user moved over another one was
+    /// lost.
+    #[test]
+    fn to_single_stones_keeps_a_stone_over_another_one() {
+        let (mut d, t) = design();
+        let run = |y: f64| {
+            ObjectKind::Bling(Box::new(Bling::new(
+                Stone::default(),
+                BlingLayout::Run {
+                    path: Path::new().move_to(p(0.0, y)).line_to(p(30.0, y)),
+                },
+            )))
+        };
+        d.add_object(t, run(0.0));
+        let id = d.add_object(t, run(10.0));
+        if let Some(ObjectKind::Bling(b)) = d.object_mut(id).map(|o| &mut o.kind) {
+            let first = b.laid()[0].laid;
+            b.edit_stones(&[first], &crate::bling::StoneChange::Move(p(0.0, -10.0)));
+        }
+        let before: Vec<Point> = d.stones().iter().map(|s| s.at).collect();
+        d.to_single_stones(&[id]);
+        let after: Vec<Point> = d.stones().iter().map(|s| s.at).collect();
+        assert_eq!(before, after);
+    }
 }

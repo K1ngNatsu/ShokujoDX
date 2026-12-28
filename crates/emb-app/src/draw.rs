@@ -112,6 +112,11 @@ pub enum Tool {
     CrossStitch,
     CrossErase,
     Backstitch,
+    /// The chart tools of cross stitch (P34 Milestone 4, ADR 0366).
+    CrossShape,
+    CrossFlood,
+    CrossBlock,
+    CrossText,
     /// Select, move and change single stones (P34 Milestone 2, ADR 0363).
     EditStones,
     /// Rhinestones: single stones, a run along a line, a fill (P9 Milestone 3).
@@ -144,7 +149,7 @@ pub enum Tool {
 impl Tool {
     /// All tools. The ribbon test checks that each one has a button.
     #[cfg(test)]
-    pub const ALL: [Tool; 52] = [
+    pub const ALL: [Tool; 56] = [
         Tool::Select,
         Tool::Reshape,
         Tool::Lasso,
@@ -183,6 +188,10 @@ impl Tool {
         Tool::CrossStitch,
         Tool::CrossErase,
         Tool::Backstitch,
+        Tool::CrossShape,
+        Tool::CrossFlood,
+        Tool::CrossBlock,
+        Tool::CrossText,
         Tool::EditStones,
         Tool::Stone,
         Tool::StoneRun,
@@ -247,6 +256,10 @@ impl Tool {
             Tool::CrossStitch => tr("Cross Stitch"),
             Tool::CrossErase => tr("Erase Cells"),
             Tool::Backstitch => tr("Backstitch"),
+            Tool::CrossShape => tr("Grid Shapes"),
+            Tool::CrossFlood => tr("Fill Cells"),
+            Tool::CrossBlock => tr("Select Cells"),
+            Tool::CrossText => tr("Grid Text"),
             Tool::EditStones => tr("Edit Stones"),
             Tool::Stone => tr("Stone"),
             Tool::StoneRun => tr("Stone Run"),
@@ -361,6 +374,18 @@ impl Tool {
                 "Backstitch lines on the cross-stitch grid: click cell corners or cell centers. \
                  Right click or Esc: end the line.",
             ),
+            Tool::CrossShape => {
+                tr("Cross stitch in a line, a box or a circle: drag over the grid. Shift: a square or a round circle.")
+            }
+            Tool::CrossFlood => tr(
+                "Fill a closed area of the cross-stitch grid with one click, give an area of one color another color, \
+                 or put backstitch round it.",
+            ),
+            Tool::CrossBlock => tr(
+                "Copy, mirror, turn and move a part of a cross stitch: drag a box over the cells. Drag in the box: \
+                 move. Delete: remove the cells.",
+            ),
+            Tool::CrossText => tr("Letters in cross stitch: type the text in the property bar, then click the grid."),
             Tool::EditStones => tr(
                 "Change single rhinestones, also of a run or a fill. Click a stone, or drag a box round stones \
                  (Shift: more stones). Drag: move them. Arrow keys: small steps. Delete: remove them.",
@@ -433,6 +458,10 @@ impl Tool {
                 tr("Click a stone, or drag a box round stones. Drag a stone to move it. Esc: done.")
             }
             (Tool::Stone, ..) => tr("Click where a stone goes."),
+            (Tool::CrossShape, ..) => tr("Drag from corner to corner. Shift: a square or a round circle."),
+            (Tool::CrossFlood, ..) => tr("Click a closed area of the grid, or an area of one color."),
+            (Tool::CrossBlock, ..) => tr("Drag a box over the cells. Drag in the box: move them. Esc: done."),
+            (Tool::CrossText, ..) => tr("Type the text in the property bar, then click where it starts."),
             (Tool::Backstitch, 0, _) => tr("Click a cell corner or a cell center where the line starts."),
             (Tool::Backstitch, ..) => tr("Click the next point. Right click or Esc: end the line."),
             (Tool::ConstructionLine, 0, _) => tr("Click the first point of the construction line."),
@@ -468,6 +497,14 @@ impl Tool {
             (Tool::Shape | Tool::AddHole, ..) => tr("Click more points. Enter or click the first point to finish."),
             _ => tr("Click more points, or press Enter to finish. Backspace: remove last point."),
         }
+    }
+
+    /// The tools of `cross_draw.rs`.
+    pub fn is_chart_tool(self) -> bool {
+        matches!(
+            self,
+            Tool::CrossShape | Tool::CrossFlood | Tool::CrossBlock | Tool::CrossText
+        )
     }
 
     /// Click tools: each click places a point.
@@ -1048,6 +1085,10 @@ impl AppState {
                 | Tool::CrossStitch
                 | Tool::CrossErase
                 | Tool::Backstitch
+                | Tool::CrossShape
+                | Tool::CrossFlood
+                | Tool::CrossBlock
+                | Tool::CrossText
                 | Tool::EditStones
                 | Tool::Stone
         );
@@ -1111,7 +1152,12 @@ impl AppState {
                 self.draw = DrawState::default();
                 return true;
             }
-            Tool::CrossStitch | Tool::CrossErase => return false,
+            Tool::CrossStitch
+            | Tool::CrossErase
+            | Tool::CrossShape
+            | Tool::CrossFlood
+            | Tool::CrossBlock
+            | Tool::CrossText => return false,
             _ => {}
         }
         if self.tool == Tool::Line
@@ -1286,6 +1332,9 @@ impl AppState {
         }
         if self.tool == Tool::EditStones {
             return self.stone_key(key);
+        }
+        if self.tool.is_chart_tool() {
+            return self.chart_key(key);
         }
         if self.tool == Tool::Reshape {
             return match key {
@@ -1471,6 +1520,7 @@ pub fn handle_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState,
         Tool::CrossStitch | Tool::CrossErase | Tool::Backstitch => {
             return crate::cross::tool_input(ui, response, st, map);
         }
+        t if t.is_chart_tool() => return crate::cross_draw::tool_input(ui, response, st, map),
         Tool::EditStones => return crate::stone_edit::tool_input(ui, response, st, map),
         Tool::Stone => return crate::bling::tool_input(response, st, map),
         Tool::PlaceMotif => return crate::motif_ui::tool_input(ui, response, st, map),
@@ -1632,7 +1682,7 @@ fn finish_freehand(st: &mut AppState, pts: &[Point]) {
 
 /// Draws the object being made, with a line to the pointer.
 pub fn draw_preview(painter: &egui::Painter, ui: &egui::Ui, st: &AppState, map: &ViewMap, color: Color32) {
-    if matches!(st.tool, Tool::CrossStitch | Tool::CrossErase | Tool::Backstitch) {
+    if matches!(st.tool, Tool::CrossStitch | Tool::CrossErase | Tool::Backstitch) || st.tool.is_chart_tool() {
         return crate::cross::draw_overlay(painter, ui, st, map, color);
     }
     if st.tool == Tool::PlaceMotif {

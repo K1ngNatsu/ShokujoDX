@@ -22,7 +22,9 @@ possible.
 - A changed stone never goes away because of the overlap removal. It and the
   stone under it get the red mark, because the user put it there.
 - Single stones keep their places in the layout. A move changes the place; the
-  other changes are in the list, too. To Single Stones keeps all changes.
+  other changes are in the list, too. To Single Stones keeps all changes. If
+  the user put a stone over another one, "Remove overlaps" of the object goes
+  off then: without that, the stone was lost (the audit of P34).
 - The tool **Edit Stones** works on all shown objects that are not locked.
   Click, Shift and a box select; a drag, the arrow keys, Delete and the property
   bar change. A drag is one undo step. **Put Back** takes the changes away. When
