@@ -76,6 +76,9 @@ pub struct TiltView {
     fitted: Option<u64>,
     made: Option<Made>,
     job: Option<mpsc::Receiver<Option<Made>>>,
+    /// The lay whose surface could not be made (the job stopped with an
+    /// error): it is not tried again and again.
+    failed: Option<u64>,
     relief: Option<(u64, Arc<Relief>)>,
     texture: Option<(u64, TextureHandle)>,
     moved: Option<Instant>,
@@ -92,6 +95,7 @@ impl Default for TiltView {
             fitted: None,
             made: None,
             job: None,
+            failed: None,
             relief: None,
             texture: None,
             moved: None,
@@ -185,6 +189,10 @@ fn view(ui: &mut egui::Ui, st: &mut AppState, rect: Rect) {
     request_surface(st, &ctx, (lay, &laid), key, &cam_px, w, h, ground, light);
     // The surface before shows until the new one is there.
     let Some(made) = st.tilt.made.as_ref() else {
+        if st.tilt.failed == Some(key) {
+            message(ui, rect, tr("The picture could not be made."));
+            return;
+        }
         message(ui, rect, tr("Making the surface…"));
         ctx.request_repaint_after(Duration::from_millis(50));
         return;
@@ -281,7 +289,10 @@ fn request_surface(
                 }
                 t.job = None;
             }
-            Err(mpsc::TryRecvError::Disconnected) => t.job = None,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                t.job = None;
+                t.failed = Some(key);
+            }
             Err(mpsc::TryRecvError::Empty) => {}
         }
     }
@@ -299,7 +310,7 @@ fn request_surface(
     // One surface at a time: a pan or a zoom wants another area in each
     // frame, and each surface uses all processors. The newest area comes
     // next (the end of the job asks for a frame).
-    if fits || t.job.is_some() {
+    if fits || t.job.is_some() || t.failed == Some(key) {
         return;
     }
     // A margin, so a small move does not need a new surface.

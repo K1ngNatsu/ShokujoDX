@@ -37,6 +37,9 @@ pub(super) fn param(key: &str) -> Option<String> {
 /// Fetches `url` (a file next to the page) as if the user uploaded it, and
 /// then exports the design in the format `export`.
 fn fetch_as_upload(url: String, export: Option<String>) {
+    // Only a file of this site ("./"): a link of a stranger must not put a
+    // file of another site in the designs of the user.
+    let url = format!("./{url}");
     wasm_bindgen_futures::spawn_local(async move {
         let Some(window) = web_sys::window() else { return };
         let Ok(response) = super::wait(window.fetch_with_str(&url).into()).await else {
@@ -254,6 +257,7 @@ fn probe(st: &mut AppState, ctx: &eframe::egui::Context) {
         )
     });
     let rect = ctx.content_rect();
+    let stitches = st.shown_plan().plan.stitches.records.len();
     // The middle of each object on the screen (points), for a test to tap.
     let d = st.doc.design();
     let middles: Vec<[f32; 2]> = st.canvas_rect.map_or_else(Vec::new, |r| {
@@ -273,6 +277,8 @@ fn probe(st: &mut AppState, ctx: &eframe::egui::Context) {
         "notice": st.notice.as_ref().map(|n| format!("{}: {}", n.title, n.lines.join(" "))),
         "recovery": st.recovery.len(),
         "plan_waits": st.plan_waits,
+        "stitches": stitches,
+        "kiosk": st.kiosk.is_some(),
         "waits": super::work::asking(),
         "language": crate::i18n::current(),
         "font": st.letter_font.label(),

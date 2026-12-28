@@ -20,6 +20,8 @@ same bytes a second time in memory.
    program does not download a font again that did not change.
 3. While a font is on its way, the program says so and goes on when it is here.
    With no internet, it says that the font needs it one time.
+   A file that is not a font (the page of a network that asks for a login) is
+   not used and not kept. An order of the kiosk waits for its font.
 4. File > Data in This Browser > Download for Offline Use gets all fonts.
 5. The desktop program has all fonts in it, as before.
 

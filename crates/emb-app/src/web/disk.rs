@@ -124,6 +124,10 @@ pub(super) fn poll(st: &mut AppState, ctx: &eframe::egui::Context) {
         let lost = !problem.is_empty() && !st.unsaved_tabs().is_empty() && !super::data::leaving();
         call(&d, "unsaved", &[lost.into()]);
     }
+    // A notice that is open stays: this one comes after it.
+    if st.notice.is_some() {
+        return;
+    }
     let new = TOLD.with(|t| t.replace(problem.clone()) != problem);
     if !new {
         return;

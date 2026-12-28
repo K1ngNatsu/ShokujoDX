@@ -204,6 +204,9 @@ impl AppState {
     /// The test sheet of the settings of the window, with these sizes.
     fn font_sheet_of(&mut self, sizes: &[f64]) -> Result<sheet::Sheet, String> {
         let w = self.font_sheet_window.clone();
+        if self.fonts.want(&w.font) {
+            return Err(crate::lettering::no_font(self, &w.font));
+        }
         let font = self
             .fonts
             .get(&w.font)

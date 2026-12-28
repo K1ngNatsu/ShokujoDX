@@ -458,6 +458,15 @@ impl AppState {
         write_session_file(&dir, &s)
     }
 
+    /// After [`AppState::backups_keep_tabs`] the program can go on (the page
+    /// of a browser shows again): the next look writes the backups. The
+    /// heartbeat alone would write a session with no designs over the list
+    /// of the tabs, and a crash before the next backup lost them.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    pub fn backups_go_on(&mut self) {
+        self.backups.last_write = None;
+    }
+
     /// Opens the tabs of the normal quits before again (ADR 0175), and
     /// deletes their session folders. Returns the number of tabs.
     pub fn restore_tabs(&mut self) -> usize {
@@ -985,6 +994,26 @@ mod tests {
         assert_eq!(find_closed(&r, None).len(), 1);
         h.st.backups_tick(t + HEARTBEAT);
         assert_eq!(find_closed(&r, None).len(), 1, "the tabs are still kept");
+        std::fs::remove_dir_all(&r).ok();
+    }
+
+    /// The page of a browser goes to the back and shows again, and then it
+    /// stops with no word: the design is in the session all the time (the
+    /// audit of P15: the heartbeat wrote a session with no designs).
+    #[test]
+    fn a_page_that_shows_again_keeps_its_designs() {
+        let r = root("shows-again");
+        let mut h = blank_with_backups(&r);
+        h.st.add_sample_objects();
+        let t = Instant::now();
+        h.st.backups_tick(t); // the backup
+        h.st.backups_tick(t); // the heartbeat
+        h.st.backups_keep_tabs().unwrap();
+        h.st.backups_go_on();
+        assert_eq!(find_closed(&r, None).len(), 1);
+        h.st.backups_tick(t + HEARTBEAT);
+        let later = unix_now() + STALE_S + 10;
+        assert_eq!(find_recoverable(&r, None, later).len(), 1);
         std::fs::remove_dir_all(&r).ok();
     }
 

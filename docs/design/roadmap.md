@@ -219,6 +219,45 @@ The goal of 200 ms is reached for the long work. What stays is the picture of
 the 3D look: its tiles are made on the page in steps, and in the first frames
 of a page, or on a computer with much other work, a step takes longer.
 
+**The second look** (a reviewer who did not write the phase; the trials are
+`tools/web-faults.mjs`; each one failed before its fix. The last points come
+from reading the code). What could lose or
+damage work comes first.
+
+- With no more room in the browser, Save gave nothing at all: no file in the
+  browser and no download. It gives the file now and says why.
+- With a full storage, the message for it could stay away: a write that began
+  before the one that failed ended after it, and all looked good.
+- Import All could stop in the middle: some designs were the new ones, some the
+  old ones, and the page kept nothing after that. It takes all or nothing now. A
+  file with an entry named like a folder stopped it too.
+- Import All lost the open designs that were not saved. They come back now.
+- Delete All that failed: the page kept nothing after that.
+- A browser can end the connection to the storage (Safari does it to a page in
+  the back). The page kept nothing after that; it connects again now.
+- A page that was in the back and showed again wrote a session with no designs.
+  If the tab stopped before the next backup, its designs did not come back.
+- A tab that read a change of another tab could take back its own newer change
+  (13 of 60 times in a trial).
+- Two quick saves in one file of the computer could end in the wrong order, and
+  a new design with the name of a deleted one was saved in the file of the
+  deleted one.
+- A worker that did not start, or stopped: the canvas kept old stitches with no
+  word, and Recognize Objects never ended. This also came to an open page
+  after an update. The page does the work itself, or says it.
+- Behind the window of a long job, the keys changed the design (Delete), and Stop
+  waited for the job before.
+- A network with a login page gave this page as the font: the browser kept it,
+  and the font never came. It is asked again now, with a message.
+- Lettering Kiosk: with a font on its way, an order had the name of the customer
+  before. The order waits for the font. (Monogram, Font Sheet and the text
+  panel said "not on this computer" for such a font.)
+- A check or a 3D surface that stopped with an error was tried again in each
+  frame, and the check of a machine file then said nothing.
+- A link to the page could open a design of another site (`?open=`). Only files
+  of the site of the page open.
+- The workflows take one version of Playwright, and CI can only read.
+
 **For the owner, on real devices** (WebKit on Windows is not Safari).
 
 - iPhone and iPad (Safari, and from the Home Screen): a design is there after

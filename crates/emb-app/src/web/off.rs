@@ -8,6 +8,9 @@ use eframe::egui;
 
 use crate::app::AppState;
 
+#[cfg(test)]
+mod import_list;
+
 /// This is not the web version.
 pub const ON: bool = false;
 
@@ -84,6 +87,16 @@ pub fn ask<T: crate::background::Task>(
 /// ran when it started.
 pub fn tab() -> (u32, Vec<u32>) {
     (std::process::id(), Vec::new())
+}
+
+/// The windows of the program ask here.
+pub fn asking() -> bool {
+    false
+}
+
+/// The disk of the user has no room: the error says it.
+pub fn not_kept(_: &mut AppState, _: &Path, _why: &str) -> bool {
+    false
 }
 
 /// The dialog of the system asks for the name.

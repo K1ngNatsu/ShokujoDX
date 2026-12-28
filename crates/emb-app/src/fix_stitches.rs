@@ -241,15 +241,25 @@ impl AppState {
     pub fn take_checks(&mut self) -> bool {
         let w = &mut self.fix_stitches;
         let Some((key, rx)) = &w.job else { return false };
+        let key = *key;
         let Ok(result) = rx.lock().map(|rx| rx.try_recv()) else {
             return false;
         };
         if matches!(result, Err(std::sync::mpsc::TryRecvError::Empty)) {
             return false;
         }
-        // (With an error: no faults, and no second try.)
-        w.cache = Some((*key, Arc::new(result.unwrap_or_default())));
         w.job = None;
+        let checks = match result {
+            Ok(c) => c,
+            // The worker stopped with an error. No second try, and not in
+            // the page: the same error would stop the program.
+            Err(_) => {
+                self.message =
+                    tr("The check of the stitches stopped with an error: it does not show the faults.").into();
+                Vec::new()
+            }
+        };
+        self.fix_stitches.cache = Some((key, Arc::new(checks)));
         true
     }
 

@@ -45,6 +45,10 @@ struct Lane {
     /// The first one runs.
     jobs: VecDeque<Job>,
     running: bool,
+    /// The program runs in the worker: it started.
+    ready: bool,
+    /// No worker starts in this browser: the page does the work.
+    absent: bool,
 }
 
 thread_local! {
@@ -55,8 +59,9 @@ thread_local! {
 /// if the task failed.
 pub fn start_task<T: Task>(task: T, go: &Go, done: impl FnOnce(Option<T::Out>) + 'static) {
     let lane = usize::from(T::NAME != crate::preview::PlanTask::NAME);
+    let absent = page_object("shokujodxWork").is_none() || LANES.with(|l| l.borrow()[lane].absent);
     let input = match pack(&task) {
-        Ok(b) if page_object("shokujodxWork").is_some() => b,
+        Ok(b) if !absent => b,
         // No worker: the work is done here.
         _ => return done(Some(task.run(go))),
     };
@@ -84,10 +89,10 @@ fn log(name: &str, error: &str) {
 
 /// Starts the first job of the lane if none runs.
 fn next(lane: usize) {
-    LANES.with(|l| {
+    let started = LANES.with(|l| {
         let l = &mut l.borrow_mut()[lane];
         if l.running || l.jobs.is_empty() {
-            return;
+            return true;
         }
         if l.worker.is_none() {
             let told = Closure::new(move |kind: String, value: JsValue| told(lane, &kind, &value));
@@ -96,13 +101,40 @@ fn next(lane: usize) {
                 .map(|w| (w, told));
         }
         let (Some((worker, _)), Some(job)) = (&l.worker, l.jobs.front_mut()) else {
-            return;
+            return false;
         };
         let how = serde_json::json!([crate::i18n::current(), crate::workspace::units()]).to_string();
-        let input = js_sys::Uint8Array::from(std::mem::take(&mut job.input).as_slice());
-        call(worker, "run", &[job.name.into(), how.into(), input.into()]);
-        l.running = true;
+        let input = js_sys::Uint8Array::from(job.input.as_slice());
+        l.running = call(worker, "run", &[job.name.into(), how.into(), input.into()]).is_some();
+        if l.ready && l.running {
+            job.input = Vec::new();
+        }
+        l.running
     });
+    if !started {
+        work_here(lane);
+    }
+}
+
+/// No worker starts: the page does the jobs of the lane, as it did before it
+/// had workers. The screen stops for them, but nothing is lost.
+fn work_here(lane: usize) {
+    drop_worker(lane);
+    let jobs = LANES.with(|l| {
+        let l = &mut l.borrow_mut()[lane];
+        l.absent = true;
+        l.running = false;
+        std::mem::take(&mut l.jobs)
+    });
+    for job in jobs {
+        let out = if job.go.stop.load(Ordering::Relaxed) {
+            Some(Err(Stopped))
+        } else {
+            let made = run_packed(job.name, &job.input, &job.go);
+            made.map_err(|e| log(job.name, &e)).ok().map(Ok)
+        };
+        (job.reply)(out);
+    }
 }
 
 /// A message of the worker.
@@ -120,6 +152,18 @@ fn told(lane: usize, kind: &str, value: &JsValue) {
                     job.go.done.store(done, Ordering::Relaxed);
                 }
             });
+        }
+        // It has the input of the first job: the page needs it no more.
+        "ready" => LANES.with(|l| {
+            let l = &mut l.borrow_mut()[lane];
+            l.ready = true;
+            if let Some(job) = l.jobs.front_mut() {
+                job.input = Vec::new();
+            }
+        }),
+        "absent" => {
+            log("worker", &value.as_string().unwrap_or_default());
+            work_here(lane);
         }
         "done" => end(lane, value.dyn_ref::<js_sys::Uint8Array>().map(|b| Ok(b.to_vec()))),
         _ => {
@@ -145,16 +189,37 @@ fn end(lane: usize, out: Option<Result<Vec<u8>, Stopped>>) {
 }
 
 fn drop_worker(lane: usize) {
-    if let Some((w, told)) = LANES.with(|l| l.borrow_mut()[lane].worker.take()) {
+    let worker = LANES.with(|l| {
+        let l = &mut l.borrow_mut()[lane];
+        l.ready = false;
+        l.worker.take()
+    });
+    if let Some((w, told)) = worker {
         call(&w, "stop", &[]);
         // This can be its own call.
         told.forget();
     }
 }
 
-/// Each frame: a job that the user stopped ends, with its worker.
+/// Each frame: a job that the user stopped ends, with its worker if it
+/// runs. A job that waits for another one ends too.
 pub(super) fn poll() {
     for lane in 0..2 {
+        let waiting: Vec<Job> = LANES.with(|l| {
+            let l = &mut l.borrow_mut()[lane];
+            let first = usize::from(l.running);
+            let ends = |j: &Job| j.go.stop.load(Ordering::Relaxed);
+            let mut out = Vec::new();
+            for i in (first..l.jobs.len()).rev() {
+                if ends(&l.jobs[i]) {
+                    out.extend(l.jobs.remove(i));
+                }
+            }
+            out
+        });
+        for job in waiting {
+            (job.reply)(Some(Err(Stopped)));
+        }
         let stopped = LANES.with(|l| {
             let l = &l.borrow()[lane];
             l.running && l.jobs.front().is_some_and(|j| j.go.stop.load(Ordering::Relaxed))
@@ -230,7 +295,7 @@ thread_local! {
 /// later frame, and until then a window with the name `label` and Stop is in
 /// front of the program, so the design cannot change.
 pub fn ask<T: Task>(
-    _: &mut AppState,
+    st: &mut AppState,
     label: &'static str,
     task: T,
     then: impl FnOnce(&mut AppState, T::Out) + 'static,
@@ -244,13 +309,19 @@ pub fn ask<T: Task>(
         });
     });
     let mine = go.clone();
+    let from = (st.doc_id, st.doc.state_id());
     start_task(task, &go, move |out| {
         ASKS.with(|a| {
             a.borrow_mut()
                 .retain(|x| !std::sync::Arc::ptr_eq(&x.go.stop, &mine.stop));
         });
         super::later(move |st| match out {
-            Some(out) => then(st, out),
+            Some(out) if (st.doc_id, st.doc.state_id()) == from => then(st, out),
+            // A file that came by a drop is in front, for example: the
+            // answer is not for this design.
+            Some(_) => {
+                st.message = crate::i18n::fill("{} stopped: the design changed.", &[&tr(label)]);
+            }
             None if mine.stop.load(Ordering::Relaxed) => {
                 st.message = crate::i18n::fill("{} stopped. The design did not change.", &[&tr(label)]);
             }
@@ -260,7 +331,7 @@ pub fn ask<T: Task>(
 }
 
 /// `true` while a window waits for the answer of a task.
-pub(super) fn asking() -> bool {
+pub fn asking() -> bool {
     ASKS.with(|a| !a.borrow().is_empty())
 }
 

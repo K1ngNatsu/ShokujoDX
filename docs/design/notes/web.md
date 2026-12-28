@@ -32,7 +32,7 @@ The help and its pictures are 14 MB of the first visit of 30 MB. To make them pa
 ## Tests
 
 - The tests use Playwright, which is not in the repository: `tools/web-harness.mjs` says how to install it in `target/tools/playwright`.
-- `node tools/web-files.mjs` (save, reload, a crash, two tabs, storage that is full or off), `node tools/web-page.mjs` (screens, touch, pen, keys, clipboard, input methods, zoom, fonts, offline, update), `node tools/web-commands.mjs` (each command, one after the other), `node tools/web-stops.mjs` (how long the page does not answer). Each takes `--browser chromium|edge|firefox|webkit`.
+- `node tools/web-files.mjs` (save, reload, a crash, two tabs, storage that is full or off), `node tools/web-page.mjs` (screens, touch, pen, keys, clipboard, input methods, zoom, fonts, offline, update), `node tools/web-commands.mjs` (each command, one after the other), `node tools/web-faults.mjs` (a storage with no room, a damaged import, a tab that ends, a worker that does not start or stops, a font that does not come, an old page after an update), `node tools/web-stops.mjs` (how long the page does not answer). Each takes `--browser chromium|edge|firefox|webkit`.
 - WebKit of Playwright on Windows is not Safari: it has no WebGPU, no Home Screen and another text input. The owner tests on a real iPhone, iPad and Mac.
 - `?probe=1` puts the state of the program in `window.shokujodxView`, and `window.shokujodxRun = "<id of a command>"` runs a command (`web/measure.rs`).
 - Look at the pictures (`--shots <folder>`), not only at the results.

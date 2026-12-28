@@ -5,14 +5,19 @@
 let ready;
 onmessage = async ({ data }) => {
   if (data.module) {
-    ready = import("./emb-app.js" + new URL(import.meta.url).search).then((program) =>
-      program.default({ module_or_path: data.module }),
+    ready = import(data.glue).then((program) => program.default({ module_or_path: data.module }));
+    ready.then(
+      () => postMessage({ kind: "ready" }),
+      (e) => postMessage({ kind: "absent", value: String(e?.stack ?? e) }),
     );
-    ready.catch(() => {});
     return;
   }
   try {
     await ready;
+  } catch {
+    return;
+  }
+  try {
     const out = self.shokujodxWork(data.name, data.how, data.bytes);
     postMessage({ kind: "done", value: out }, [out.buffer]);
   } catch (e) {

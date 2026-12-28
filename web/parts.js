@@ -12,6 +12,15 @@ const open = async () => {
   }
 };
 
+// The answer for a part. A network that asks for a login gives its own page
+// for each address.
+const load = async (url) => {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  if (/^text\/html/.test(r.headers.get("content-type") ?? "")) throw new Error("the answer is not the file");
+  return r;
+};
+
 const computer = new Map();
 
 export const parts = {
@@ -21,13 +30,15 @@ export const parts = {
     const url = address(name);
     const kept = await cache?.match(url);
     if (kept) return new Uint8Array(await kept.arrayBuffer());
-    const r = await fetch(url);
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const bytes = new Uint8Array(await r.arrayBuffer());
+    const bytes = new Uint8Array(await (await load(url)).arrayBuffer());
     try {
       await cache?.put(url, new Response(bytes));
     } catch {}
     return bytes;
+  },
+  // The part is damaged: the next question gets it from the network again.
+  async forget(name) {
+    await (await open())?.delete(address(name));
   },
   // Downloads all parts `names` for work with no internet; `told(done)`
   // after each one. The parts of an older version go.
@@ -41,9 +52,7 @@ export const parts = {
     const line = async () => {
       for (let url; (url = rest.pop()); ) {
         if (!(await cache.match(url))) {
-          const r = await fetch(url);
-          if (!r.ok) throw new Error("HTTP " + r.status);
-          await cache.put(url, r);
+          await cache.put(url, await load(url));
         }
         told(++done);
       }

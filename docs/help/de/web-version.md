@@ -45,6 +45,8 @@ und die Designs, die der Browser behält. Klicken Sie auf ein Design, um es zu
 Seite löschen: wenn Sie den Verlauf löschen, wenn der Datenträger voll ist, und
 in Safari nach 7 Tagen ohne Besuch (nicht, wenn die Seite auf dem
 Home-Bildschirm ist). Ein privates Fenster behält nichts.
+Hat der Browser keinen Platz mehr, gibt Speichern Ihnen trotzdem die Datei, und
+eine Meldung sagt, dass das Design nicht im Browser bleibt.
 
 ## Arbeiten ohne Internet
 

@@ -100,11 +100,12 @@ pub(super) async fn japanese() -> bool {
     let good = match part(JAPANESE).await {
         Ok(b) => flate2::read::DeflateDecoder::new(b.as_slice())
             .read_to_end(&mut font)
-            .is_ok(),
+            .is_ok_and(|_| emb_letter::face_names(&font, 0).is_some()),
         Err(_) => false,
     };
     if !good {
-        // With no internet: the next text asks again.
+        // With no internet, or a damaged file: the next text asks again.
+        forget(JAPANESE);
         ASKED.set(false);
     }
     good && JAPANESE_FONT.set(font).is_ok()
@@ -150,17 +151,24 @@ pub(super) fn poll_japanese(st: &AppState, ctx: &eframe::egui::Context) {
     });
 }
 
+/// The part `name` that came is damaged: it does not stay in the browser.
+fn forget(name: &str) {
+    if let Some(p) = page_object("shokujodxParts") {
+        call(&p, "forget", &[name.into()]);
+    }
+}
+
 async fn get(i: usize) {
     let Some(name) = bundled::file_of(i) else { return };
     let bytes = part(name).await;
     later(move |st| {
         COMING.with(|c| c.borrow_mut().remove(&i));
         match bytes {
-            Ok(b) => {
-                bundled::give(i, b);
-                st.fonts.came(i);
-            }
-            Err(_) => {
+            Ok(b) if bundled::give(i, &b) => st.fonts.came(i),
+            bad => {
+                if bad.is_ok() {
+                    forget(name);
+                }
                 st.fonts.did_not_come(i);
                 st.message = fill(
                     "The font {} did not come: it needs the internet the first time.",

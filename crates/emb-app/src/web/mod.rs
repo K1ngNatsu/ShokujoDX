@@ -22,6 +22,7 @@ use crate::app::AppState;
 mod data;
 mod disk;
 mod files;
+mod import_list;
 mod keys;
 mod measure;
 mod memory;
@@ -33,8 +34,8 @@ mod work;
 
 pub use data::open_data;
 pub use files::{
-    add_designs, after_save, ask_upload, design_folder, dropped, home, library_folder, open_dialog, paste_picture,
-    save_as, saved,
+    add_designs, after_save, ask_upload, design_folder, dropped, home, library_folder, not_kept, open_dialog,
+    paste_picture, save_as, saved,
 };
 pub use native_text::native_text;
 pub use parts::{cjk_font, font_buttons};
@@ -44,6 +45,12 @@ pub use work::{ask, start_task};
 
 /// This is the web version.
 pub const ON: bool = true;
+
+/// A question or a wait of the web version is in front of the program: it
+/// takes the keys (`AppState::asks`).
+pub fn asking() -> bool {
+    work::asking() || files::asking()
+}
 
 /// The context of the program: an upload wakes it, as the program draws a
 /// frame only after an input (with no move of the pointer, the file waited

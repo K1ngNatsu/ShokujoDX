@@ -197,6 +197,10 @@ impl AppState {
             .replace
             .and_then(|g| self.doc.design().monograms.iter().find(|r| r.group == g).cloned());
         let center = replace.as_ref().map_or(self.doc.design().hoop.center, |r| r.center);
+        if self.fonts.want(&w.spec.font) {
+            self.message = crate::lettering::no_font(self, &w.spec.font);
+            return;
+        }
         let Some(mut m) = self.monogram_objects(center) else {
             self.message = crate::i18n::fill(
                 "{} is not on this computer or has none of these initials.",

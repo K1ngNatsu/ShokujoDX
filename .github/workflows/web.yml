@@ -48,7 +48,7 @@ jobs:
       - name: The page works in a browser
         run: |
           mkdir -p target/tools/playwright && cd target/tools/playwright
-          npm init -y > /dev/null && npm install playwright
+          npm init -y > /dev/null && npm install --ignore-scripts playwright@1.66.1
           PLAYWRIGHT_BROWSERS_PATH="$PWD/browsers" npx playwright install --with-deps chromium
           cd ../../.. && node tools/web-files.mjs
       - uses: actions/upload-pages-artifact@v5

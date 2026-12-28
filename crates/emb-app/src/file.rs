@@ -589,6 +589,7 @@ impl AppState {
                 self.message = crate::i18n::fill("Saved {}", &[&(path.display())]);
                 true
             }
+            Err(e @ emb_model::ModelError::Io { .. }) if crate::web::not_kept(self, path, &e.to_string()) => false,
             Err(e) => {
                 self.notice = Some(Notice {
                     title: "Cannot save design".into(),

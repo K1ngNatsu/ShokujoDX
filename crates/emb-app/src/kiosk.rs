@@ -492,6 +492,10 @@ impl AppState {
         if let Some(note) = c.left_out(&config) {
             return Some(note);
         }
+        // The design still has the letters of the choice before.
+        if self.fonts.want(&c.font) {
+            return Some(crate::lettering::no_font(self, &c.font));
+        }
         let monogram = c.monogram.is_some() && config.monograms;
         let typed = if monogram {
             c.initials.clone()
@@ -1675,6 +1679,35 @@ mod tests {
         let plan = h.st.plan_view().plan.clone();
         let count = |k: StitchKind| plan.stitches.records.iter().filter(|r| r.kind == k).count();
         assert_eq!(count(StitchKind::FrameOut), 2, "the stops of the letters");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// In a page, the font of the choice can be on its way: the design still
+    /// has the letters of the visitor before, and no order may take them (the
+    /// audit of P15).
+    #[test]
+    fn an_order_waits_for_its_font() {
+        let dir = std::env::temp_dir().join(format!("emb-kiosk-coming-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let mut h = Harness::empty();
+        h.st.open_kiosk();
+        h.st.kiosk.as_mut().unwrap().choice.text = "Anna".into();
+        h.st.apply_kiosk();
+        let anton = FontRef::embroidery("Anton", "");
+        h.st.fonts.coming = Some(anton.clone());
+        let c = &mut h.st.kiosk.as_mut().unwrap().choice;
+        (c.text, c.font) = ("Ben".into(), anton);
+        let e = h.st.kiosk_order(&dir).unwrap_err();
+        assert!(e.contains("Anton"), "{e}");
+        assert!(!dir.exists(), "no files");
+        // It is here now.
+        h.st.fonts.coming = None;
+        let order = h.st.kiosk_order(&dir).unwrap();
+        let d = emb_model::project::load(&order).unwrap();
+        let ObjectKind::Lettering(l) = &d.objects()[0].kind else {
+            panic!("no text")
+        };
+        assert_eq!((l.text.as_str(), l.font.family.as_str()), ("Ben", "Anton"));
         std::fs::remove_dir_all(dir).ok();
     }
 

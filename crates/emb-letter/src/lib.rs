@@ -570,11 +570,25 @@ pub mod bundled {
         file_of(i).is_some() && GIVEN.lock().is_ok_and(|g| !g.contains_key(&i))
     }
 
-    /// The bytes of the file [`file_of`] of the font `i` came.
-    pub fn give(i: usize, bytes: Vec<u8>) {
-        if let Ok(mut g) = GIVEN.lock() {
+    /// The bytes of the file [`file_of`] of the font `i` came. `false`: they
+    /// are not a font (the page of a network that asks for a login, a damaged
+    /// file), and the font still waits.
+    pub fn give(i: usize, bytes: &[u8]) -> bool {
+        let good = is_font_file(bytes);
+        if good && let Ok(mut g) = GIVEN.lock() {
             g.insert(i, bytes.into());
         }
+        good
+    }
+
+    /// `true` if `z` is the file of an embroidery font for a page: the whole
+    /// text can be unpacked, and it is an object of JSON.
+    pub(crate) fn is_font_file(z: &[u8]) -> bool {
+        use std::io::Read;
+        let mut text = String::new();
+        flate2::read::DeflateDecoder::new(z).read_to_string(&mut text).is_ok()
+            && text.trim_start().starts_with('{')
+            && text.trim_end().ends_with('}')
     }
 
     /// The number of bundled embroidery fonts before P10 (the corpus design
@@ -744,6 +758,19 @@ mod tests {
         for i in 0..bundled::EMBROIDERY.len() {
             assert!(bundled::file_of(i).is_none() && !bundled::waits(i));
         }
+    }
+
+    /// A page takes only the file of a font for a font (the audit of P15): not
+    /// the page of a login, and not a part of a file.
+    #[test]
+    fn a_damaged_file_is_not_given_as_a_font() {
+        let (_, z) = bundled::EMBROIDERY[0];
+        assert!(bundled::is_font_file(z));
+        assert!(!bundled::is_font_file(b"<html>log in</html>"));
+        assert!(!bundled::is_font_file(&z[..z.len() / 2]));
+        assert!(!bundled::is_font_file(b""));
+        // A block that is not compressed, with other text in it.
+        assert!(!bundled::is_font_file(b"\x01\x02\x00\xfd\xffhi"));
     }
 
     /// Each file of letter corrections in `data/fonts/embroidery/corrections`

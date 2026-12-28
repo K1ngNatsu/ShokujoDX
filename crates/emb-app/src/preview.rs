@@ -34,6 +34,9 @@ pub struct PlanView {
     /// The state whose plan thread stopped with an error: it is not tried
     /// again in the background.
     failed: Option<u64>,
+    /// In a page, the state whose first try by the worker failed: a new
+    /// worker tries it one time more (the old one had no memory, for example).
+    again: Option<u64>,
     /// A plan thread asks this context to paint again when it ends, so the
     /// new plan shows with no input.
     repaint: Option<egui::Context>,
@@ -215,6 +218,7 @@ impl AppState {
                 build_ms: f64::INFINITY,
                 job: None,
                 failed: None,
+                again: None,
                 repaint: None,
             });
         }
@@ -345,9 +349,24 @@ impl AppState {
     /// A plan thread stopped with an error (its cache is lost): the last plan
     /// stays, and the state is not tried again in the background.
     fn lost_job(&mut self, state: u64) {
-        if let Some(p) = self.plan_view.as_mut() {
-            p.failed = Some(state);
+        let Some(p) = self.plan_view.as_mut() else { return };
+        if crate::web::ON {
+            if p.again != Some(state) {
+                p.again = Some(state);
+                return;
+            }
+            // Without a word, the canvas would show no stitches, or old ones.
+            self.notice = Some(crate::file::Notice {
+                title: crate::i18n::tr("The stitches could not be made").into(),
+                lines: vec![
+                    crate::i18n::tr(
+                        "The canvas does not show the stitches of the design as it is now: the page has too little memory for them, or the design has a fault. Save your design, then load the page again.",
+                    )
+                    .into(),
+                ],
+            });
         }
+        p.failed = Some(state);
     }
 
     /// Makes `made` the plan of the view, and `cache` the stitch cache.
@@ -374,6 +393,7 @@ impl AppState {
             build_ms: made.build_ms,
             job: None,
             failed,
+            again: None,
             repaint,
         });
     }

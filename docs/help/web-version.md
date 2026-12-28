@@ -38,7 +38,8 @@ designs that the browser keeps. Click a design to open it.
 **Save your work as a file too.** A browser can delete the data of a page: when
 you clear the history, when the disk is full, and in Safari after 7 days with
 no visit (not if the page is on the Home Screen). A private window keeps
-nothing.
+nothing. If the browser has no more room, Save still gives you the file, and a
+message says that the design does not stay in the browser.
 
 ## Work with no internet
 

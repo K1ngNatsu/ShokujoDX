@@ -100,6 +100,9 @@ pub struct FontLibrary {
     wanted: Vec<usize>,
     /// The files of fonts of the computer that a page must get first.
     wanted_files: Vec<PathBuf>,
+    /// A font that is on its way, for the tests: as in a page.
+    #[cfg(test)]
+    pub coming: Option<FontRef>,
 }
 
 /// The letters of a font (glyphs) with their routes.
@@ -388,6 +391,8 @@ impl Default for FontLibrary {
             failed: Vec::new(),
             wanted: Vec::new(),
             wanted_files: Vec::new(),
+            #[cfg(test)]
+            coming: None,
         };
         if let Some(dir) = user_fonts_dir() {
             lib.add_user_fonts(&dir);
@@ -754,6 +759,10 @@ impl FontLibrary {
 
     /// The font is needed soon. `true` if it must come first.
     pub fn want(&mut self, font: &FontRef) -> bool {
+        #[cfg(test)]
+        if self.coming.as_ref().is_some_and(|f| f.same(font)) {
+            return true;
+        }
         let source = self
             .entries
             .iter()
@@ -1376,8 +1385,7 @@ impl AppState {
                 l.direction = emb_model::TextDirection::Horizontal;
                 set_baseline(&mut l, BaselineKind::Badge);
                 if !relayout(self, &mut l) {
-                    self.message =
-                        crate::i18n::fill("{} is not on this computer: choose another font.", &[&l.font.label()]);
+                    self.message = no_font(self, &l.font);
                     return;
                 }
                 self.doc.edit(tr("Badge Lettering"), |d| {
@@ -2544,7 +2552,9 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, l: &Letter
     if !shapes && !many {
         crate::characters::button(ui, st);
     }
-    if !has_font {
+    if !has_font && st.fonts.want(&l.font) {
+        ui.weak(no_font(st, &l.font));
+    } else if !has_font {
         ui.colored_label(
             ui.visuals().warn_fg_color,
             crate::i18n::fill(

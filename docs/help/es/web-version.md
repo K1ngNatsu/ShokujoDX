@@ -40,7 +40,8 @@ los diseños que guarda el navegador. Haga clic en un diseño para abrirlo.
 **Guarde su trabajo también como archivo.** Un navegador puede eliminar los datos
 de una página: cuando borra el historial, cuando el disco está lleno, y en Safari
 tras 7 días sin visitas (no si la página está en la pantalla de inicio). Una
-ventana privada no guarda nada.
+ventana privada no guarda nada. Si el navegador no tiene más espacio, Guardar le da
+el archivo de todos modos, y un mensaje dice que el diseño no se queda en el navegador.
 
 ## Trabajar sin internet
 

@@ -200,6 +200,10 @@ the roadmap.
 - Chinese and Korean characters that JIS X 0208 does not have show as boxes in
   the windows of a page (ADR 0394).
 - A print goes out as a PDF file, which the user prints.
+- If the browser has no room, the design is only the file that Save gives; the
+  backups stop until there is room.
+- If no worker can start (an old browser, a strict extension), the page does the
+  long work itself and does not answer while it goes on.
 - The library shows the designs of the browser, not the folders of the
   computer.
 - Playwright has no Safari. WebKit on Windows has no WebGPU, and its text input

@@ -42,6 +42,18 @@ at once.
 7. File > Data in This Browser shows the room and the designs, gives all as
    one zip file, takes it in again, and deletes all. It exists only in a page.
 
+Added by the review of the same day:
+
+8. If the browser has no room for a design, Save still gives the file to the
+   user, and a message says that the design does not stay in the browser.
+9. Import All puts all its files in the storage or none of them
+   (`disk.replace`). It takes only files in its two folders
+   (`web/import_list.rs`), and the open designs go to the backups first.
+10. When Import All or Delete All fails, the page goes on and keeps what comes.
+    A connection to the storage that the browser ended starts again, one time.
+11. The link to a file of the computer goes away with its design. Two saves in
+    one file do not run at the same time.
+
 ## Consequences
 
 - All files of the user are in memory. A user with hundreds of large designs

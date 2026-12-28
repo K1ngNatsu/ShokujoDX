@@ -1677,6 +1677,7 @@ impl AppState {
             || self.import_ask.is_some()
             || self.file_watch.changed.is_some()
             || !self.recovery.is_empty()
+            || crate::web::asking()
     }
 
     pub(crate) fn handle_shortcuts(&mut self, ctx: &egui::Context) {
@@ -2339,6 +2340,7 @@ impl EmbApp {
         if let Err(e) = kept {
             st.message = crate::i18n::fill("Backup not written: {}", &[&e]);
         }
+        st.backups_go_on();
         st.write_settings();
     }
 

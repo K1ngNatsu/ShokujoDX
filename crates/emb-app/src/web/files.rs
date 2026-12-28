@@ -305,6 +305,8 @@ fn download(name: &str, bytes: &[u8]) -> Result<(), String> {
 #[derive(Default)]
 struct NameAsk {
     name: String,
+    /// The tab of the design.
+    doc: u64,
     /// What waits for the save (the design closes).
     after: Option<Pending>,
 }
@@ -321,6 +323,7 @@ pub fn save_as(st: &mut AppState) -> bool {
     ASK.with(|a| {
         *a.borrow_mut() = Some(NameAsk {
             name: name.clone(),
+            doc: st.doc_id,
             after: None,
         });
     });
@@ -383,9 +386,35 @@ pub fn after_save(action: Pending) {
     }
 }
 
+/// `true` while the question for the name of a design is open.
+pub(super) fn asking() -> bool {
+    ASK.with(|a| a.borrow().is_some())
+}
+
+/// The design cannot stay in this browser (its storage is full): its file
+/// goes to the user in any case, so the work is not lost. The design counts
+/// as not saved. `true`: the user knows it.
+pub fn not_kept(st: &mut AppState, path: &Path, why: &str) -> bool {
+    let bytes = project::to_string(st.doc.design()).into_bytes();
+    let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    give(path, &name, &bytes);
+    st.notice = Some(Notice {
+        title: tr("The design does not stay in this browser").into(),
+        lines: vec![
+            why.into(),
+            crate::i18n::fill(
+                "You got the design as the file {}. Keep this file: when you close the page, the design here is gone. Delete designs or fonts in File > Data in This Browser to make room.",
+                &[&name],
+            ),
+        ],
+    });
+    true
+}
+
 fn finish_save(st: &mut AppState, path: &Path, after: Option<Pending>) {
     if let Err(e) = fs::create_dir_all(path.parent().unwrap_or(Path::new(DESIGNS))) {
-        st.message = e.to_string();
+        not_kept(st, path, &e.to_string());
+        return;
     }
     if st.save_to(path) {
         saved(path);
@@ -400,15 +429,24 @@ fn finish_save(st: &mut AppState, path: &Path, after: Option<Pending>) {
 pub fn saved(path: &Path) {
     let Ok(bytes) = fs::read(path) else { return };
     let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    if let Some(page) = page_object("shokujodxDisk") {
+        call(&page, "keepQuietly", &[]);
+    }
+    give(path, &name, &bytes);
+}
+
+/// The file `name` with `bytes` goes in the file that the user chose for
+/// the design `path`, or is a download.
+fn give(path: &Path, name: &str, bytes: &[u8]) {
     let Some(page) = page_object("shokujodxDisk") else {
         return;
     };
+    let name = name.to_string();
     let args = [
         path.display().to_string().into(),
         name.clone().into(),
-        js_sys::Uint8Array::from(bytes.as_slice()).into(),
+        js_sys::Uint8Array::from(bytes).into(),
     ];
-    call(&page, "keepQuietly", &[]);
     let Some(p) = call(&page, "give", &args) else { return };
     wasm_bindgen_futures::spawn_local(async move {
         // The text says why the file of the user could not be written: it
@@ -455,7 +493,9 @@ pub(super) fn name_window(st: &mut AppState, ctx: &egui::Context) {
             close |= crate::kit::button(ui, tr("Cancel")).clicked();
         });
     });
-    if save {
+    if save && st.doc_id != ask.doc {
+        st.message = tr("The design was not saved: another design is in front now. Save it again.").into();
+    } else if save {
         let name = crate::teamnames::file_part(ask.name.trim());
         let own = st.file_path.clone();
         let path = free(&format!("{name}.{}", project::FILE_EXTENSION), |p| {

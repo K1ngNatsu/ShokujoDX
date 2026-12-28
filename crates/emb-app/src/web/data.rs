@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use eframe::egui;
 use emb_geom::fs;
+use wasm_bindgen::JsValue;
 
 use crate::app::AppState;
 use crate::i18n::{fill, tr};
@@ -236,12 +237,12 @@ pub(super) fn act_on_all(st: &mut AppState, what: &str) {
         "import" => {
             let zip = vec![(tr("Zip file").to_string(), vec!["zip".to_string()])];
             super::ask_upload(zip, false, |st, paths| {
-                if let Err(e) = import(&paths[0]) {
+                if let Err(e) = import(st, &paths[0]) {
                     st.message = e;
                 }
             });
         }
-        "delete" => leave("clear"),
+        "delete" => leave("clear", &[]),
         _ => {}
     }
 }
@@ -269,41 +270,49 @@ fn program_folder() -> Option<PathBuf> {
     crate::workspace::settings_path()?.parent().map(Path::to_path_buf)
 }
 
-/// Puts the files of the zip file `path` of [`all`] in their places, and
-/// loads the page again.
-fn import(path: &Path) -> Result<(), String> {
+/// Puts the files of the zip file `path` of [`all`] in their places, all or
+/// none of them, and loads the page again. The open designs that are not saved
+/// come back then (Recover Designs).
+fn import(st: &mut AppState, path: &Path) -> Result<(), String> {
     let files = crate::share::unzip(&fs::read(path).map_err(|e| e.to_string())?)?;
     if !files.iter().any(|(n, _)| n == MARK) {
         return Err(tr("This is not a file of Export All.").into());
     }
-    let (designs, program) = (super::design_folder(), program_folder());
-    for (name, bytes) in files {
-        let to = Path::new("/").join(&name);
-        // Only its two folders, and no way out of them.
-        let good = to.starts_with(&designs) || program.as_ref().is_some_and(|p| to.starts_with(p));
-        if name.split('/').any(|part| part == "..") || !good {
-            continue;
-        }
-        if let Some(folder) = to.parent() {
-            fs::create_dir_all(folder).map_err(|e| e.to_string())?;
-        }
-        fs::write(&to, bytes).map_err(|e| format!("{name}: {e}"))?;
+    let mut roots = vec![super::design_folder()];
+    roots.extend(program_folder());
+    let all = super::import_list::places(files, &roots, |p| fs::metadata(p).ok().map(|m| m.is_dir()))?;
+    st.write_backups(crate::backup::unix_now())?;
+    let list = js_sys::Array::new();
+    for (path, bytes) in &all {
+        let bytes = bytes
+            .as_ref()
+            .map_or(JsValue::NULL, |b| js_sys::Uint8Array::from(b.as_slice()).into());
+        list.push(&js_sys::Array::of2(&path.to_string_lossy().as_ref().into(), &bytes));
     }
-    leave("finish");
+    leave("replace", &[list.into()]);
     Ok(())
 }
 
 /// Calls the function `last` of the disk of the page, waits for it and loads
-/// the page again. The program writes nothing more.
-fn leave(last: &'static str) {
+/// the page again. The program writes nothing more; with an error, it goes on.
+fn leave(last: &'static str, args: &[JsValue]) {
     LEAVING.set(true);
-    let done = page_object("shokujodxDisk").and_then(|d| call(&d, last, &[]));
+    let done = page_object("shokujodxDisk").and_then(|d| call(&d, last, args));
     wasm_bindgen_futures::spawn_local(async move {
         if let Some(done) = done
             && let Err(e) = wait(done).await
         {
             LEAVING.set(false);
-            later(move |st| st.message = e);
+            later(move |st| {
+                let why = match e.as_str() {
+                    e if e.contains("full") => tr("The storage of the browser is full."),
+                    e if e.contains("off") => {
+                        tr("This browser keeps no data for this page. All is gone when you close the page.")
+                    }
+                    e => e,
+                };
+                st.message = fill("Nothing changed: {}", &[&why]);
+            });
             return;
         }
         if let Some(w) = web_sys::window() {

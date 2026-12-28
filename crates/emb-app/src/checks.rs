@@ -100,7 +100,14 @@ impl AppState {
                     c.texture = None;
                     c.job = None;
                 }
-                Err(mpsc::TryRecvError::Disconnected) => c.job = None,
+                // It stopped with an error: it is not tried again and again.
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    c.key = Some(*k);
+                    c.map = None;
+                    c.texture = None;
+                    c.job = None;
+                    self.message = tr("The picture could not be made.").into();
+                }
                 Err(mpsc::TryRecvError::Empty) => {}
             }
         }
