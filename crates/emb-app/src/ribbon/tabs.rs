@@ -456,6 +456,7 @@ pub(super) const STITCHES: &[Panel] = &[
             Large(t(Tool::StitchAngle)),
             Small(&[t(Tool::DirectionLine), Cmd::GuideLines, Cmd::FlorentineGuide]),
             Small(&[Cmd::SplitLines, Cmd::RippleGuide, t(Tool::PatternLayout)]),
+            Small(&[Cmd::FlowFill]),
         ],
     },
     Panel {

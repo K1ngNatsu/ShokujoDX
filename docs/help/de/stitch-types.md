@@ -232,6 +232,21 @@ ihre Einstellungen:
 - **Verbindung ab Rand**: wie weit vom Rand die Stiche von einem Teil zum
   nächsten liegen. Diese Einstellung gibt es auch für die anderen Füllungen.
 
+## Gleichmäßige Dichte in Kurvenfüllungen
+
+Kontur-, Radial-, geführte und Florentiner Füllungen haben **Gleichmäßige
+Dichte** in den Objekteigenschaften. Damit haben die Reihen in der ganzen
+Form denselben Abstand:
+
+- **Kontur**: Die Reihen sind parallel zur Mittellinie der Form. In einem
+  schmalen Teil gibt es weniger Reihen.
+- **Radial**: Jede Linie beginnt dort, wo der Kreis Platz für sie hat, darum
+  häufen sich in der Mitte keine Einstiche.
+- **Reihen biegen** und **Linien folgen**: Die Reihen behalten ihren Abstand,
+  wo die Linie steil ist, und Reihen enden, wo zwei Linien zusammenkommen.
+
+**Ansicht > Dichtekarte** zeigt die Garnlagen.
+
 ## Füllungen mit Linien: Führungslinien und Teilungslinien
 
 - **Reihen biegen** (Florentiner): Wählen Sie eine Füllung und eine Linie
@@ -240,6 +255,12 @@ ihre Einstellungen:
 - **Linien folgen** (Geführt): Wählen Sie eine Füllung und eine oder mehrere
   Linien aus, dann **Linien folgen**. Die Reihen folgen den Linien und
   wechseln von einer zur nächsten.
+- Mit **Reihen biegen** und **Linien folgen** können Sie mehrere Füllungen
+  auswählen: Dieselben Linien formen sie alle, darum gehen die Reihen von
+  einer Füllung zur nächsten weiter.
+- **Füllung zwischen Linien**: Wählen Sie zwei offene Linien aus. Sie werden
+  eine Füllung dazwischen, deren Reihen von der einen Linie zur anderen
+  fließen.
 - **Teilungslinien** (Eigene Teilung): Wählen Sie eine Füllung und eine
   oder mehrere Linien aus, dann **Teilungslinien**. Die Reihen werden dort
   geteilt, wo sie die Linien kreuzen, darum zeigen sich die Linien in der

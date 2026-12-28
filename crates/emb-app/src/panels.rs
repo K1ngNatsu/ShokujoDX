@@ -1858,6 +1858,22 @@ fn fill_section(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, params: &Fil
         }
         _ => {}
     }
+    if pattern.has_even_density() {
+        let mut even = params.even_density;
+        if ui
+            .checkbox(&mut even, tr("Even density"))
+            .on_hover_text(tr(
+                "The rows are one distance apart in all of the shape. Off: they come closer together in the narrow parts and at the center.",
+            ))
+            .changed()
+        {
+            st.doc.edit(tr("Change Even Density"), |d| {
+                if let Some(ObjectKind::Fill { params, .. }) = d.object_mut(id).map(|o| &mut o.kind) {
+                    params.even_density = even;
+                }
+            });
+        }
+    }
     crate::pattern_layout::fields(ui, st, id, params);
     crate::stamps_ui::section(ui, st, id);
     crate::effects_ui::fill_effects(ui, st, id, params);

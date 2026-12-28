@@ -120,14 +120,15 @@ impl AppState {
             Cmd::VectorToSketch => s.vectors > 0,
             Cmd::RecognizeOutlines | Cmd::RecognizeObjects => s.stitches > 0,
             Cmd::ExportOutlines | Cmd::ExportInkstitch => !d.objects().is_empty(),
-            Cmd::FlorentineGuide => s.n == 2 && s.fills == 1 && s.lines == 1,
+            Cmd::FlorentineGuide => s.fills > 0 && s.lines == 1 && s.n == s.fills + 1,
+            Cmd::GuideLines => s.fills > 0 && s.lines > 0 && s.n == s.fills + s.lines,
             Cmd::Laydown => !d.objects().is_empty(),
             Cmd::Motifs | Cmd::MyPatterns | Cmd::Families | Cmd::Borders | Cmd::Buttonholes | Cmd::Blends => true,
-            Cmd::SplitLines | Cmd::GuideLines => s.fills == 1 && s.lines > 0 && s.n == 1 + s.lines,
+            Cmd::SplitLines => s.fills == 1 && s.lines > 0 && s.n == 1 + s.lines,
             Cmd::Tartan | Cmd::Gradient | Cmd::ColumnBands => true,
             Cmd::FixStitches => d.objects().iter().any(|o| matches!(o.kind, ObjectKind::Stitches { .. })),
             Cmd::StitchCount => s.stitches > 0 || (s.n == 0 && !self.stitch_objects().is_empty()),
-            Cmd::RippleGuide => s.n == 2 && s.lines == 2,
+            Cmd::RippleGuide | Cmd::FlowFill => s.n == 2 && s.lines == 2,
             Cmd::Redwork => s.lines > 0,
             Cmd::Branching => s.lines > 0 || self.branch_objects().len() > 1,
             Cmd::LetteringFromShapes => {
@@ -298,9 +299,10 @@ impl AppState {
             Cmd::ToCenterLine => tr("Select a satin column first."),
             Cmd::VectorToSketch => tr("Select vector artwork first."),
             Cmd::RecognizeOutlines | Cmd::RecognizeObjects => tr("Select the stitches of a machine file first."),
-            Cmd::FlorentineGuide => tr("Select one fill and one line first."),
-            Cmd::SplitLines | Cmd::GuideLines => tr("Select one fill and one or more lines first."),
-            Cmd::RippleGuide => tr("Select two lines first."),
+            Cmd::FlorentineGuide => tr("Select one or more fills and one line first."),
+            Cmd::GuideLines => tr("Select one or more fills and one or more lines first."),
+            Cmd::SplitLines => tr("Select one fill and one or more lines first."),
+            Cmd::RippleGuide | Cmd::FlowFill => tr("Select two lines first."),
             Cmd::Redwork => tr("Select lines first."),
             Cmd::Branching => tr("Select two or more lines, satin columns or fills of the same thread."),
             Cmd::StitchCount if !self.selection.is_empty() => tr("Select the stitches of a machine file first."),
@@ -634,6 +636,9 @@ impl AppState {
             Cmd::ColumnBands => self.column_bands.open = true,
             Cmd::FixStitches => self.fix_stitches.open = true,
             Cmd::StitchCount => self.stitch_count.open = true,
+            Cmd::FlowFill => {
+                crate::stitch_types::flow_fill(self);
+            }
             Cmd::RippleGuide => {
                 crate::stitch_types::ripple_guide(self);
             }

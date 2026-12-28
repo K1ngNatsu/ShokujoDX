@@ -624,6 +624,14 @@ fn deco_objects() -> Vec<(&'static str, emb_model::ObjectKind)> {
             }),
         ),
         (
+            "even contour",
+            fill(emb_model::FillParams {
+                even_density: true,
+                spacing_mm: 1.0,
+                ..with(FillPattern::Contour)
+            }),
+        ),
+        (
             "motif run",
             ObjectKind::Running {
                 path: emb_geom::Path::rect(emb_geom::BBox::new(p(-40.0, -30.0), p(40.0, 30.0))),

@@ -487,6 +487,8 @@ pub enum Cmd {
     GuideLines,
     /// Two lines: the second becomes the guide of a ripple of the first.
     RippleGuide,
+    /// A fill between two lines (P31 Milestone 5).
+    FlowFill,
     /// The Bands window: more than one thread across a satin column.
     ColumnBands,
     /// The Fix Stitches window: the check and the fix of stitch objects.
@@ -1431,7 +1433,9 @@ impl Cmd {
             Cmd::FlorentineGuide => (
                 g(ph::WAVE_SINE),
                 tr("Bend Rows"),
-                tr("Select a fill and a line: the fill rows bend like the line (Florentine). The line is used up."),
+                tr(
+                    "Select one or more fills and a line: the fill rows bend like the line (Florentine). The line is used up.",
+                ),
             ),
             Cmd::Tartan => (
                 g(ph::CHECKERBOARD),
@@ -1451,7 +1455,7 @@ impl Cmd {
                 g(ph::WAVES),
                 tr("Follow Lines"),
                 tr(
-                    "Select a fill and one or more lines: the fill rows follow the lines and change from one to the next (guided fill). \
+                    "Select one or more fills and one or more lines: the fill rows follow the lines and change from one to the next (guided fill). \
                  The lines are used up.",
                 ),
             ),
@@ -1474,6 +1478,14 @@ impl Cmd {
                 tr("Bands"),
                 tr(
                     "Sew a satin column in bands of two or more threads across its width: a satin column for each band.",
+                ),
+            ),
+            Cmd::FlowFill => (
+                g(ph::WIND),
+                tr("Fill Between Lines"),
+                tr(
+                    "Select two open lines: they become a fill whose rows flow from the one line to the other, with even density. \
+                 The lines are used up.",
                 ),
             ),
             Cmd::RippleGuide => (

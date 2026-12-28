@@ -100,17 +100,17 @@ fn fills_come_back_with_their_type_angle_spacing_and_underlay() {
             Underlay::None,
         ),
     );
-    add(
-        &mut d,
-        Rgb(0, 0, 200),
-        fill(
-            FillPattern::Guided {
-                guides: vec![vec![Point::new(0.0, 2.0), Point::new(20.0, 8.0)]],
-            },
-            0.0,
-            Underlay::None,
-        ),
+    let mut guided = fill(
+        FillPattern::Guided {
+            guides: vec![vec![Point::new(0.0, 2.0), Point::new(20.0, 8.0)]],
+        },
+        0.0,
+        Underlay::None,
     );
+    if let ObjectKind::Fill { params, .. } = &mut guided {
+        params.even_density = true;
+    }
+    add(&mut d, Rgb(0, 0, 200), guided);
     add(&mut d, Rgb(0, 0, 200), fill(FillPattern::String, 0.0, Underlay::None));
     let mut acc = fill(FillPattern::Tatami, 0.0, Underlay::None);
     if let ObjectKind::Fill { params, .. } = &mut acc {
@@ -160,6 +160,7 @@ fn fills_come_back_with_their_type_angle_spacing_and_underlay() {
         panic!("{:?}", p(4).0.pattern)
     };
     assert_eq!(guides.len(), 1);
+    assert!(p(4).0.even_density && !p(2).0.even_density);
     assert_eq!(p(5).0.pattern, FillPattern::Tatami, "String is tatami");
     let acc = p(6).0;
     assert!(close(acc.spacing_mm, 0.35));

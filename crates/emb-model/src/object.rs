@@ -2486,6 +2486,10 @@ pub struct FillParams {
     /// too (P31 Milestone 3, ADR 0322). Off in a design of before.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stamps_on_satin: bool,
+    /// The rows of a curved fill are one spacing apart in all of the shape
+    /// (P31 Milestone 5, ADR 0324). For [`FillPattern::has_even_density`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub even_density: bool,
 }
 
 /// The offset of the needle points of each row of a fill, in percent of the
@@ -2638,6 +2642,7 @@ impl Default for FillParams {
             travel_margin_mm: 0.0,
             layout: PatternLayout::default(),
             stamps_on_satin: false,
+            even_density: false,
         }
     }
 }
@@ -2825,6 +2830,7 @@ impl FillParams {
             travel_margin_mm: self.travel_margin_mm,
             layout: self.layout,
             stamps_on_satin,
+            even_density: self.even_density,
         }
     }
 }
@@ -3138,6 +3144,18 @@ impl FillPattern {
     /// (See [`FillParams::sewn_stamps`] for the types of satin.)
     pub fn takes_stamps(&self) -> bool {
         matches!(self, FillPattern::Tatami | FillPattern::ProgramSplit { .. })
+    }
+
+    /// Curved types whose rows come closer together at some places, so they
+    /// can have even density instead.
+    pub fn has_even_density(&self) -> bool {
+        matches!(
+            self,
+            FillPattern::Contour
+                | FillPattern::Radial { .. }
+                | FillPattern::Guided { .. }
+                | FillPattern::Florentine { .. }
+        )
     }
 
     /// Types that sew as satin across the shape, with

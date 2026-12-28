@@ -78,13 +78,25 @@ pub fn sew(shape: &Shape, p: &FillParams, entry: Point, sewer: &mut Sewer) {
             }
         }
         FillPattern::IslandCoil => island_coil(shape, spacing, len, sewer),
+        FillPattern::Contour if p.even_density => {
+            crate::even::contour(shape, &middles(shape, p.angle_deg), spacing, len, entry, sewer);
+        }
         FillPattern::Contour => contour(shape, p.angle_deg, spacing, len, sewer),
+        FillPattern::Radial { center } if p.even_density => {
+            let pts = shape.rings().flatten().copied();
+            if let Some(c) = center.or(emb_geom::BBox::from_points(pts).map(|b| b.center())) {
+                crate::even::radial(shape, c, spacing, len, entry, sewer);
+            }
+        }
         FillPattern::Radial { center } => radial(shape, *center, spacing, len, sewer),
+        FillPattern::Florentine { guide } if p.even_density => {
+            crate::rings::guided(shape, std::slice::from_ref(guide), p, spacing, len, entry, sewer);
+        }
         FillPattern::Florentine { guide } => florentine(shape, p, guide, entry, sewer),
         FillPattern::Tartan { sett, color } => crate::tartan::tartan(shape, p, sett, *color, entry, sewer),
         FillPattern::Meander { tile } => crate::meander::meander(shape, *tile, p.angle_deg, spacing, len, entry, sewer),
         FillPattern::Circular { center } => crate::rings::circular(shape, *center, spacing, len, entry, sewer),
-        FillPattern::Guided { guides } => crate::rings::guided(shape, guides, p.angle_deg, spacing, len, entry, sewer),
+        FillPattern::Guided { guides } => crate::rings::guided(shape, guides, p, spacing, len, entry, sewer),
         FillPattern::Columns { .. }
         | FillPattern::Square
         | FillPattern::DoubleSquare { .. }
@@ -465,23 +477,36 @@ fn cross(p: Point, q: Point, a: Point, b: Point) -> Option<f64> {
     ((0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u)).then_some(t)
 }
 
-fn contour(shape: &Shape, angle_deg: f64, spacing: f64, len: f64, sewer: &mut Sewer) {
+/// Point pairs across the region, from its first to its last point along the
+/// angle.
+fn across(region: &Region, angle_deg: f64) -> Option<Vec<(Point, Point)>> {
     let (s, c) = sin_cos_deg(angle_deg);
-    let dir = Point::new(c, s);
+    let (a, b) = crate::textures::halves(&region.outer, Point::new(c, s))?;
+    let poly = |v: &[Point]| v[1..].iter().fold(Path::new().move_to(v[0]), |p, q| p.line_to(*q));
+    let g = SatinGeometry {
+        rail_a: poly(&a),
+        rail_b: poly(&b),
+        rungs: Vec::new(),
+    };
+    Some(crate::satin::Column::new(&g)?.pairs(0.2))
+}
+
+/// The middle line of each region of a contour fill, and the most width.
+fn middles(shape: &Shape, angle_deg: f64) -> Vec<(Vec<Point>, f64)> {
+    (shape.regions.iter())
+        .map(|region| {
+            let pairs = across(region, angle_deg).unwrap_or_default();
+            let width = pairs.iter().map(|(a, b)| a.distance(*b)).fold(0.0, f64::max);
+            (pairs.iter().map(|(a, b)| a.midpoint(*b)).collect(), width)
+        })
+        .collect()
+}
+
+fn contour(shape: &Shape, angle_deg: f64, spacing: f64, len: f64, sewer: &mut Sewer) {
     for region in &shape.regions {
-        let Some((a, b)) = crate::textures::halves(&region.outer, dir) else {
+        let Some(pairs) = across(region, angle_deg) else {
             continue;
         };
-        let poly = |v: &[Point]| v[1..].iter().fold(Path::new().move_to(v[0]), |p, q| p.line_to(*q));
-        let g = SatinGeometry {
-            rail_a: poly(&a),
-            rail_b: poly(&b),
-            rungs: Vec::new(),
-        };
-        let Some(col) = crate::satin::Column::new(&g) else {
-            continue;
-        };
-        let pairs = col.pairs(0.2);
         for (i, mut line) in crate::column::contour_lines(&pairs, spacing, len)
             .into_iter()
             .enumerate()
@@ -598,7 +623,7 @@ impl Guide {
 }
 
 /// Points along a closed ring, no more than `step` apart.
-fn densify(ring: &[Point], step: f64) -> Vec<Point> {
+pub(crate) fn densify(ring: &[Point], step: f64) -> Vec<Point> {
     let mut out = Vec::new();
     for i in 0..ring.len() {
         let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);

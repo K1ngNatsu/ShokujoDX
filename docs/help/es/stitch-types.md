@@ -233,6 +233,22 @@ objeto tiene sus ajustes:
   puntadas de una parte a la siguiente. Este ajuste existe también para los
   otros rellenos.
 
+## Densidad uniforme en rellenos curvos
+
+Los rellenos de contorno, radiales, guiados y florentinos tienen **Densidad
+uniforme** en Propiedades del objeto. Con ella, las filas tienen la misma
+distancia en toda la forma:
+
+- **Contorno**: las filas son paralelas a la línea central de la forma. En
+  una parte estrecha hay menos filas.
+- **Radial**: cada línea empieza donde el círculo tiene sitio para ella, así
+  las puntadas no se amontonan en el centro.
+- **Curvar filas** y **Seguir líneas**: las filas mantienen su distancia
+  donde la línea es empinada, y hay filas que acaban donde dos líneas se
+  juntan.
+
+**Ver > Mapa de densidad** muestra las capas de hilo.
+
 ## Rellenos con líneas: líneas guía y líneas de división
 
 - **Curvar filas** (Florentino): seleccione un relleno y una línea, y
@@ -241,6 +257,11 @@ objeto tiene sus ajustes:
 - **Seguir líneas** (Guiado): seleccione un relleno y una o más líneas, y
   después **Seguir líneas**. Las filas siguen las líneas y cambian de una a
   la siguiente.
+- Con **Curvar filas** y **Seguir líneas** puede seleccionar varios
+  rellenos: las mismas líneas dan forma a todos, así las filas siguen de un
+  relleno al siguiente.
+- **Relleno entre líneas**: seleccione dos líneas abiertas. Pasan a ser un
+  relleno entre ellas, y sus filas fluyen de una línea a la otra.
 - **Líneas de división** (División del usuario): seleccione un relleno y
   una o más líneas, y después **Líneas de división**. Las filas se dividen
   donde cruzan las líneas, así las líneas se ven en el relleno.

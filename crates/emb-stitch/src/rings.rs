@@ -19,6 +19,7 @@
 
 use emb_geom::math::{cos, sin};
 use emb_geom::{BBox, Point};
+use emb_model::FillParams;
 
 use crate::curves::{clip, sew_line};
 use crate::fill::{RowSplit, Tatami, sew_tatami};
@@ -44,7 +45,7 @@ const NEAREST_WINDOW: usize = 400;
 
 /// Needle points along `line` at `len` apart from arc length `phase`, with
 /// the first and the last point of the line.
-fn phased(line: &[Point], len: f64, phase: f64) -> Vec<Point> {
+pub(crate) fn phased(line: &[Point], len: f64, phase: f64) -> Vec<Point> {
     let mut out = Vec::new();
     let Some(&first) = line.first() else {
         return out;
@@ -147,7 +148,7 @@ pub fn circular(shape: &Shape, center: Option<Point>, spacing: f64, len: f64, en
 }
 
 /// A guide line as points at the same fractions of its length.
-fn sampled(guide: &[Point], n: usize) -> Vec<Point> {
+pub(crate) fn sampled(guide: &[Point], n: usize) -> Vec<Point> {
     let mut at = vec![0.0];
     for w in guide.windows(2) {
         at.push(at[at.len() - 1] + w[0].distance(w[1]));
@@ -164,7 +165,7 @@ fn sampled(guide: &[Point], n: usize) -> Vec<Point> {
 }
 
 /// The row with its ends made longer by `ext` along their directions.
-fn extended(row: &[Point], ext: f64) -> Vec<Point> {
+pub(crate) fn extended(row: &[Point], ext: f64) -> Vec<Point> {
     let n = row.len();
     let mut out = Vec::with_capacity(n + 2);
     if let Some(d) = (row[0] - row[1]).normalized() {
@@ -181,7 +182,7 @@ fn extended(row: &[Point], ext: f64) -> Vec<Point> {
 pub fn guided(
     shape: &Shape,
     guides: &[Vec<Point>],
-    angle_deg: f64,
+    p: &FillParams,
     spacing: f64,
     len: f64,
     entry: Point,
@@ -195,7 +196,7 @@ pub fn guided(
     let (Some(b), Some(first)) = (bbox(shape), usable.first()) else {
         let t = Tatami {
             spacing_mm: spacing,
-            angle_deg,
+            angle_deg: p.angle_deg,
             stitch_len_mm: len,
             pull_comp_mm: 0.0,
             staggers: FILL_STAGGERS,
@@ -226,6 +227,9 @@ pub fn guided(
         .collect();
     let across = |l: &[Point]| l.iter().map(|p| p.dot(side)).sum::<f64>() / l.len() as f64;
     lines.sort_by(|a, b| across(a).total_cmp(&across(b)));
+    if p.even_density {
+        return crate::even::guided(shape, &lines, side, spacing, len, entry, sewer);
+    }
     // How far the shape goes across, past the first and the last guide.
     let corners = [b.min, Point::new(b.max.x, b.min.y), b.max, Point::new(b.min.x, b.max.y)];
     let reach = |l: &[Point], dir: f64| {
@@ -280,6 +284,13 @@ mod tests {
 
     use super::*;
     use crate::travel::Travel;
+
+    fn straight() -> FillParams {
+        FillParams {
+            angle_deg: 0.0,
+            ..Default::default()
+        }
+    }
 
     fn square(size: f64) -> Shape {
         Shape::new(
@@ -352,7 +363,15 @@ mod tests {
         let top = vec![Point::new(0.0, 5.0), Point::new(30.0, 5.0)];
         let arch = vec![Point::new(0.0, 25.0), Point::new(15.0, 15.0), Point::new(30.0, 25.0)];
         let runs = sew(&shape, |s| {
-            guided(&shape, &[top.clone(), arch.clone()], 0.0, 0.5, 3.0, Point::ZERO, s)
+            guided(
+                &shape,
+                &[top.clone(), arch.clone()],
+                &straight(),
+                0.5,
+                3.0,
+                Point::ZERO,
+                s,
+            )
         });
         assert!(inside(&shape, &runs));
         let pts: Vec<Point> = runs.iter().flatten().copied().collect();
@@ -379,7 +398,7 @@ mod tests {
     #[test]
     fn guided_with_no_guide_is_straight_rows() {
         let shape = square(10.0);
-        let runs = sew(&shape, |s| guided(&shape, &[], 0.0, 0.4, 3.0, Point::ZERO, s));
+        let runs = sew(&shape, |s| guided(&shape, &[], &straight(), 0.4, 3.0, Point::ZERO, s));
         let mut ys: Vec<i64> = runs.iter().flatten().map(|p| (p.y * 10.0).round() as i64).collect();
         ys.sort_unstable();
         ys.dedup();

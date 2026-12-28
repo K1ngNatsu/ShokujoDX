@@ -72,6 +72,7 @@ This file has the notes of one area of the project. The stitch plan: stitches, t
 - Split patterns with satin, distances or artwork (P31, ADR 0321): `emb_model::split::Tiles::points` gives the needle points of a row for fills (`RowSplit::tiles`), columns (`column::split_column`) and pictures. A pattern of rows with no distances and no center keeps the old code. The files of the user are `user_items.rs` (one trait for all kinds), the window is `my_patterns.rs`.
 - Carving stamps on satin (P31, ADR 0322): `emb_stitch::stamps::pressed` works on the finished top stitches of a column; `ObjectKind::stamps` and `stamps_mut` are the stamps of any object, and `FillParams::sewn_stamps` those that sew.
 - Motifs (P31, ADR 0323): `emb_model::motif_fill::MotifGrid` has the rows and the warp of a motif fill; `motifs::run_sized` places the motifs of a run that grow or fit the curves (two motifs share a rib). `no_motif_overlaps_the_next_one_on_the_test_curves` has the test curves.
+- Curved fills with even density (P31, ADR 0324): `emb_stitch::even`; the density map test is `crates/emb-cli/tests/even_density.rs`, with a measure of the speed (`speed_of_large_fills`).
 
 ## Lace, quilting, puff and cutwork
 

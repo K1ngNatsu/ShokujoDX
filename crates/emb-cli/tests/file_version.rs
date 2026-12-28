@@ -408,6 +408,11 @@ fn cases() -> Vec<Case> {
             fit_curves: true,
             ..emb_model::MotifRun::new(emb_model::Motif::default())
         }));
+    case!("even density", 2, |d| {
+        set(d, emb_model::FillPattern::Contour).even_density = true;
+    });
+    case!("even density of a type that has none", 1, |d| fill(d, FILL)
+        .even_density = true);
     // P28 and P33: nothing that changes the stitches.
     case!("status and words", 1, |d| {
         d.status = Some(emb_model::order::DesignStatus::Approved);

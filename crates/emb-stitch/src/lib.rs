@@ -16,6 +16,7 @@ pub mod cross;
 pub mod curves;
 pub mod edge_stitch;
 pub mod effects;
+mod even;
 pub mod fill;
 pub mod hidden;
 pub mod knockout;

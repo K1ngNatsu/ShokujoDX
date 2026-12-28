@@ -216,6 +216,20 @@ A satin fill of a shape with a hole or a bay sews in parts. The part
 - **Travel from the edge**: how far from the edge the stitches from one part
   to the next go. This setting is there for the other fills too.
 
+## Even density in curved fills
+
+Contour, radial, guided and Florentine fills have **Even density** in Object
+Properties. With it, the rows are one distance apart in all of the shape:
+
+- **Contour**: the rows are parallel to the middle line of the shape. In a
+  narrow part there are fewer rows.
+- **Radial**: each line starts where the circle has room for it, so the
+  center has no needle pile.
+- **Bend Rows** and **Follow Lines**: the rows keep their distance where the
+  line is steep, and rows end where two lines come together.
+
+**View > Density Map** shows the layers of thread.
+
 ## Fills with lines: guide lines and split lines
 
 - **Bend Rows** (Florentine): select a fill and a line, then **Stitches >
@@ -223,6 +237,10 @@ A satin fill of a shape with a hole or a bay sews in parts. The part
 - **Follow Lines** (Guided): select a fill and one or more lines, then
   **Follow Lines**. The rows follow the lines and change from one to the
   next.
+- With **Bend Rows** and **Follow Lines** you can select several fills: the
+  same lines shape all of them, so the rows go on from one fill to the next.
+- **Fill Between Lines**: select two open lines. They become a fill between
+  them, and its rows flow from the one line to the other.
 - **Split Lines** (User split): select a fill and one or more lines, then
   **Split Lines**. The rows are split where they cross the lines, so the
   lines show in the fill.

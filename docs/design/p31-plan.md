@@ -70,3 +70,4 @@ The phase started on 2026-12-27.
 - **Milestone 2 is done** (ADR 0321).
 - **Milestone 3 is done** (ADR 0322).
 - **Milestone 4 is done** (ADR 0323).
+- **Milestone 5 is done** (ADR 0324).

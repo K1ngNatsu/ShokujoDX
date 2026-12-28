@@ -580,6 +580,9 @@ impl Writer<'_> {
             FillPattern::Guided { guides: g } => {
                 params.push(("fill_method", "guided_fill".into()));
                 guides = g;
+                if p.even_density {
+                    params.push(("guided_fill_strategy", "1".into()));
+                }
             }
             FillPattern::Circular { center } => {
                 params.push(("fill_method", "circular_fill".into()));
@@ -694,7 +697,10 @@ impl Writer<'_> {
         if !layout.is_standard() || (p.center().is_some() && !circular) {
             self.warn(Warning::Setting(text::tr("Pattern Layout")));
         }
-        if !p.stamps.is_empty() {
+        if p.even_density && matches!(p.pattern, FillPattern::Contour | FillPattern::Radial { .. }) {
+            self.warn(Warning::Setting(text::tr("Even density")));
+        }
+        if !p.sewn_stamps().is_empty() {
             self.warn(Warning::Setting(text::tr("Carving stamps")));
         }
         if p.has_part_settings() {
@@ -827,6 +833,10 @@ impl Writer<'_> {
             (p.repeats > 1, text::tr("Repeat each stitch")),
             (p.auto_spacing, text::tr("Auto spacing")),
             (p.accordion.is_some(), text::tr("Accordion spacing")),
+            (
+                p.pattern.takes_stamps() && !p.stamps.is_empty(),
+                text::tr("Carving stamps"),
+            ),
             (p.jagged_mm > 0.0, text::tr("Jagged edge")),
             (p.hand_mm > 0.0, text::tr("Hand-stitch effect")),
             (p.puff, text::tr("Puff")),

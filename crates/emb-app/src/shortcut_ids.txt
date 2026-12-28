@@ -91,6 +91,7 @@ FillHoles
 FindCommand
 FixStitches
 FlorentineGuide
+FlowFill
 FontTestSheet
 Fonts
 ForwardColor

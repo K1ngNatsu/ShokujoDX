@@ -114,6 +114,7 @@ fn in_fill(p: &FillParams) -> bool {
         || p.has_part_settings()
         || in_underlay(&p.underlay)
         || in_layout(p)
+        || (p.even_density && p.pattern.has_even_density())
         || (!p.pattern.takes_stamps() && !p.sewn_stamps().is_empty())
         || matches!(&p.pattern, crate::FillPattern::ProgramSplit { pattern, .. } | crate::FillPattern::FlexiSplit { pattern, .. }
             if pattern.has_plain_fill())

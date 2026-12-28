@@ -67,6 +67,7 @@ the program of that tag (`tests/file_version.rs` writes the files).
 | Carving stamps on satin (`SatinParams::stamps`, `FillParams::stamps_on_satin`, P31, ADR 0322) | sews the satin with no stamps | 2 |
 | More settings of a motif fill (`MotifMore`, P31, ADR 0323) | sews the motif fill with no such settings | 2 |
 | Motifs of a run that grow or fit the curves (`MotifRun::end_percent`, `fit_curves`, P31, ADR 0323) | sews motifs of one size | 2 |
+| Even density of curved fills (`FillParams::even_density`, P31, ADR 0324) | sews the rows closer together in narrow parts | 2 |
 
 - A new setting in **Current Properties** or in a style does not give version
   2: no object sews with it yet. Each of them can be read by 0.9.0.
