@@ -109,6 +109,10 @@ clipart and hoops, for all designs.
 - **Export all as a package** writes one zip file with all your assets,
   your favorite styles and your stones, for another computer or another
   user.
-- **Import a package** puts the assets of a package into your folders. Your
-  own motifs, patterns, stamps and blends stay: a new one with the same file
-  name gets a number.
+- **Import a package** puts the assets of a package into your folders.
+- An import never replaces an item of yours. If its name is in use, the new
+  item gets a number, for example **Winter 2**, and you keep both. The
+  message shows the name. An item that you have already does not come a
+  second time. Your designs go on with your own fonts and threads.
+- A newer font package of the program updates its fonts, but not a font
+  that you changed.

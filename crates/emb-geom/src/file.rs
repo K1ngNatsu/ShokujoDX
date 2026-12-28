@@ -46,6 +46,42 @@ pub fn write(path: &Path, bytes: impl AsRef<[u8]>) -> Result<()> {
     r
 }
 
+/// Writes `bytes` as the new file `path`, and never over a file: if there is
+/// one, also one that another program just made, the error is
+/// `AlreadyExists` and the file stays as it is (ADR 0328).
+pub fn write_new(path: &Path, bytes: impl AsRef<[u8]>) -> Result<()> {
+    let bytes = bytes.as_ref();
+    let there = || Error::from(ErrorKind::AlreadyExists);
+    if std::fs::symlink_metadata(path).is_ok() {
+        return Err(there());
+    }
+    let tmp = temporary(path).ok_or_else(|| Error::from(ErrorKind::InvalidInput))?;
+    // A second name for the full file: the system refuses it if the name is
+    // in use. So there is no time between the check and the write.
+    let put = fill(&tmp, bytes).and_then(|()| std::fs::hard_link(&tmp, path));
+    let filled = tmp.is_file();
+    std::fs::remove_file(&tmp).ok();
+    match put {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => Err(there()),
+        // Some disks (a USB stick) have no second names.
+        Err(_) if filled => fill_new(path, bytes),
+        Err(e) => Err(e),
+    }
+}
+
+/// Makes the file `path`, which must not be there, and writes `bytes`.
+fn fill_new(path: &Path, bytes: &[u8]) -> Result<()> {
+    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(path)?;
+    let done = f.write_all(bytes).and_then(|()| f.sync_all());
+    drop(f);
+    if done.is_err() {
+        // This file is ours: a half file does not stay.
+        std::fs::remove_file(path).ok();
+    }
+    done
+}
+
 /// Writes all of `files` or none of them: first each one goes to a temporary
 /// file, then they take their places. If one cannot, the old files come back.
 /// The error has the file that is at fault.
@@ -218,6 +254,45 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&a).unwrap(), "old a");
         assert_eq!(std::fs::read_to_string(&b).unwrap(), "old b");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Many programs at once make a file with one name: one of them gets it,
+    /// and no write goes over it.
+    #[test]
+    fn a_new_file_never_goes_over_another_one() {
+        let dir = std::env::temp_dir().join(format!("emb-geom-new-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        type Make = fn(&Path, &[u8]) -> Result<()>;
+        let ways: [Make; 2] = [|p, b| write_new(p, b), fill_new];
+        for (w, make) in ways.into_iter().enumerate() {
+            for round in 0..20 {
+                let p = dir.join(format!("{w}-{round}"));
+                let start = std::sync::Barrier::new(8);
+                let won: Vec<u8> = std::thread::scope(|s| {
+                    let all: Vec<_> = (0..8u8)
+                        .map(|i| {
+                            let (p, start) = (&p, &start);
+                            s.spawn(move || {
+                                start.wait();
+                                match make(p, &[i; 1000]) {
+                                    Ok(()) => Some(i),
+                                    Err(e) => {
+                                        assert_eq!(e.kind(), ErrorKind::AlreadyExists);
+                                        None
+                                    }
+                                }
+                            })
+                        })
+                        .collect();
+                    all.into_iter().filter_map(|t| t.join().unwrap()).collect()
+                });
+                assert_eq!(won.len(), 1, "one of them made the file");
+                assert_eq!(std::fs::read(&p).unwrap(), [won[0]; 1000]);
+            }
+        }
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 40, "no other file stays");
         std::fs::remove_dir_all(&dir).ok();
     }
 

@@ -399,7 +399,7 @@ the letters go under the objects in front.
    letter**.
 
 **Import** reads an embroidery font (.embfont) or a bitmap font (.bdf,
-.fon). **Export** writes the alphabet. **Rename** and **Delete** change
+.fon). If you have a font with its name, the new one gets a number. **Export** writes the alphabet. **Rename** and **Delete** change
 it.
 
 The colors of the objects stay: a letter from objects with two threads has two

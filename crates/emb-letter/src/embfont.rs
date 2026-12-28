@@ -175,6 +175,10 @@ pub struct EmbFontHeader {
     #[serde(default)]
     pub style: String,
     #[serde(default)]
+    pub notes: String,
+    #[serde(default)]
+    pub own: bool,
+    #[serde(default)]
     pub tuned: bool,
     #[serde(default)]
     pub fill: bool,
@@ -243,6 +247,10 @@ pub struct EmbFont {
     /// The kind of a special font (P32, ADR 0342). `None`: a usual font.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub special: Option<crate::special::Special>,
+    /// A user made the font or changed its letters in the program: a newer
+    /// font package does not replace it (ADR 0328).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub own: bool,
     #[serde(skip)]
     kern: HashMap<(char, char), f64>,
     /// The kerning table of the user for this font ([`crate::kerning`]). It
@@ -452,6 +460,7 @@ impl EmbFont {
             quality: None,
             colors: Vec::new(),
             special: None,
+            own: false,
             kern: HashMap::new(),
             pairs: Default::default(),
         };
@@ -495,6 +504,7 @@ impl EmbFont {
             quality: None,
             colors: Vec::new(),
             special: None,
+            own: false,
             kern: HashMap::new(),
             pairs: Default::default(),
         }
@@ -1431,6 +1441,7 @@ pub fn convert_with(
         quality: None,
         colors: Vec::new(),
         special: None,
+        own: false,
         kern: HashMap::new(),
         pairs: Default::default(),
     };

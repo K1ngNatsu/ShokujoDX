@@ -62,6 +62,7 @@ mod hoops;
 mod i18n;
 mod icons;
 mod import;
+mod incoming;
 mod info;
 mod item_pictures;
 mod jobs;

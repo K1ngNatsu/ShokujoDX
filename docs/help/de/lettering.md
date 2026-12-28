@@ -444,7 +444,8 @@ gehen.
    Sie auf **Buchstaben erstellen**.
 
 **Importieren** liest eine Stickschrift (.embfont) oder eine Bitmapschrift
-(.bdf, .fon). **Exportieren** schreibt das Alphabet. **Umbenennen** und
+(.bdf, .fon). Haben Sie schon eine Schrift mit ihrem Namen, bekommt die neue
+eine Nummer. **Exportieren** schreibt das Alphabet. **Umbenennen** und
 **Löschen** ändern es.
 
 Die Farben der Objekte bleiben: Ein Buchstabe aus Objekten mit zwei Garnen hat

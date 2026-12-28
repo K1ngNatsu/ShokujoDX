@@ -9,6 +9,12 @@ This file has the notes of one area of the project. The design library, the thum
 - Designs in zip files (ADR 0274) have the path `file.zip/inner path`; read each file of an entry with `emb_library::read_file`, not with `std::fs`, and check `in_zip` before a command that writes. The limits are constants in `zip.rs`.
 - A scan keeps the entry of a file by its path, also when the list of folders changed (only the folder of the entry is made again), and a folder in another folder of the list gives each design one time. The CSV list starts with a byte order mark; the readers of CSV files also take Windows-1252 text.
 
+## Imports into the folders of the user
+
+- Each file that comes into a folder of the user (templates, fonts, charts, clipart, motifs, patterns, stamps, blends) goes through `incoming::Shelf::add` (ADR 0328). It numbers the name in the file, not only the file name, and it says what it did (`Added`, `Imported::lines`). Do not write a second copy of it.
+- A new file that must not go over another one: `emb_geom::file::write_new` or `incoming::add_file`, never `exists` and then `write`.
+- A new kind of asset needs its name in `incoming::name_in`, `with_name` and `builtin_names`; the test `an_import_keeps_the_item_of_the_user` goes through `AssetKind::ALL`.
+
 ## Thumbnails
 
 - Thumbnails in the file manager (ADR 0046) all use `emb_library::preview`; the crate `emb-thumbnail` (the Windows COM handler) is the one crate with `unsafe` code, an exception to rule 9: keep its `unsafe` blocks small, with a `SAFETY` note.

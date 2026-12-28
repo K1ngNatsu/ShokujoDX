@@ -117,5 +117,10 @@ cartas de hilos, cliparts y bastidores, para todos los diseños.
   recursos, sus estilos favoritos y sus piedras, para otro ordenador u otro
   usuario.
 - **Importar un paquete…** pone los recursos de un paquete en sus
-  carpetas. Sus propios motivos, patrones, sellos y mezclas se quedan: uno
-  nuevo con el mismo nombre de archivo recibe un número.
+  carpetas.
+- Una importación nunca reemplaza un elemento suyo. Si su nombre ya está en
+  uso, el nuevo recibe un número, por ejemplo **Winter 2**, y usted conserva
+  los dos. El mensaje muestra el nombre. Un elemento que ya tiene no entra
+  otra vez. Sus diseños siguen con sus propias fuentes e hilos.
+- Un paquete de fuentes más nuevo del programa actualiza sus fuentes, pero
+  no una fuente que usted haya cambiado.

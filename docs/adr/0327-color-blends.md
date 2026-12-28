@@ -40,7 +40,8 @@ on the curved fills and on motif fills.
   guided and motif fills. An old file can have a profile there that did
   nothing, so the setting `curve_profile` says that it sews.
 - An import in My Assets does not write over a pattern, a motif, a stamp or a
-  blend of the user with the same file name: the new file gets a number.
+  blend of the user with the same file name: the new file gets a number. (ADR
+  0328: this holds for each kind, and for the name in the file.)
 
 ## Consequences
 

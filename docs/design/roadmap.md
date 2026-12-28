@@ -207,6 +207,8 @@ each type with each new setting.
   the shape are made. (A circular fill and a motif of before P31 had it too.)
 - **My Assets**: an import wrote over a motif, a pattern, a stamp or a blend
   of the user with the same file name. The new one gets a number.
+  After the audit, the owner decided the same for templates, fonts, thread
+  charts and clipart, and for a name in the file (ADR 0328).
 - **Windows**: the Blends window with many layers was higher than a small
   screen. The values of the hand look were cut off in Spanish and Japanese at
   1366 points.

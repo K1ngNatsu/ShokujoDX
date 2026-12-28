@@ -134,7 +134,13 @@ pub fn read<T: UserItem>(path: &Path) -> Option<T> {
     if std::fs::metadata(path).ok()?.len() > MAX_BYTES {
         return None;
     }
-    let item: T = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
+    parse(&std::fs::read(path).ok()?)
+}
+
+/// The item in the bytes of a file, if it is one.
+pub fn parse<T: UserItem>(bytes: &[u8]) -> Option<T> {
+    let small = bytes.len() as u64 <= MAX_BYTES;
+    let item: T = small.then(|| serde_json::from_slice(bytes).ok())??;
     item.is_sound().then_some(item)
 }
 
@@ -205,12 +211,12 @@ pub fn save_in<T: UserItem>(dir: &Path, mut item: T, name: &str) -> Result<PathB
     }
     item.set_name(name);
     let path = dir.join(file_name::<T>(name));
-    if path.exists() {
-        return Err(taken(name));
-    }
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let text = serde_json::to_string_pretty(&item).map_err(|e| e.to_string())?;
-    emb_geom::file::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+    emb_geom::file::write_new(&path, text).map_err(|e| match e.kind() {
+        std::io::ErrorKind::AlreadyExists => taken(name),
+        _ => format!("{}: {e}", path.display()),
+    })?;
     Ok(path)
 }
 

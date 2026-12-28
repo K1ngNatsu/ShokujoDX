@@ -117,5 +117,9 @@ Garnkarten, Clipart und Rahmen, für alle Designs.
   Ressourcen, Ihren Lieblingsstilen und Ihren Steinen, für einen anderen
   Computer oder einen anderen Benutzer.
 - **Paket importieren…** legt die Ressourcen eines Pakets in Ihre Ordner.
-  Ihre eigenen Motive, Muster, Stempel und Farbverläufe bleiben: Eine neue
-  Datei mit demselben Namen bekommt eine Nummer.
+- Ein Import ersetzt nie etwas von Ihnen. Ist der Name vergeben, bekommt
+  das neue Element eine Nummer, zum Beispiel **Winter 2**, und Sie behalten
+  beide. Die Meldung zeigt den Namen. Was Sie schon haben, kommt nicht ein
+  zweites Mal. Ihre Designs behalten Ihre eigenen Schriften und Garne.
+- Ein neueres Schriftpaket des Programms aktualisiert seine Schriften, aber
+  keine Schrift, die Sie geändert haben.
