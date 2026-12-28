@@ -56,11 +56,10 @@ user stay in the browser, and each command works, or says why it does not.
 
 State (2026-12-28): all eight are done in software. The table of the commands
 is in `p15-commands.md`. The checks on a real iPhone, iPad and Mac are the
-owner's (roadmap, "Audit of P15").
+owner's (roadmap, "Audit of P15"). After P19 the pictures of the help come when
+a topic shows them (ADR 0392), and the web version is in main (ADR 0395).
 
 ## Later (not in this step)
 
-- The help pictures as parts that come when they are needed (after P19 is in
-  main; `docs/design/notes/web.md` says how).
 - The 3D view on the graphics card (P35) in the browser.
 - Accounts, shared designs, a server: not planned.

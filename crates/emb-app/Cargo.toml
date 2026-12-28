@@ -33,8 +33,8 @@ crc32fast.workspace = true
 sha2.workspace = true
 toml.workspace = true
 
-# The browser trial (P15 step 1, branch trial/browser): the random numbers,
-# the clock, the page and the files of the browser.
+# The web version (P15): the random numbers, the clock, the page and the
+# files of the browser.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom_03 = { package = "getrandom", version = "0.3", features = ["wasm_js"] }
 getrandom_04 = { package = "getrandom", version = "0.4", features = ["wasm_js"] }
