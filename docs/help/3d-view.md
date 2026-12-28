@@ -2,7 +2,7 @@
 id: 3d-view
 title: The 3D view
 group: production
-keywords: 3d, 3d view, thread look, surface, sheen, shine, shadow, height, light, light presets, two lights, low light, lights off, glow, metallic, rayon, polyester, cotton, wool, thread kind, thread weight, tilt, turn, magnifier, compare, before and after, show through, gaps, high thread, quality, fast, good, best, slow computer, software renderer, picture, png, dpi, web shop, transparent, sew-out animation, gif
+keywords: 3d, 3d view, thread look, surface, sheen, shine, shadow, height, light, light presets, two lights, low light, lights off, glow, metallic, rayon, polyester, cotton, wool, thread kind, thread weight, tilt, turn, magnifier, compare, before and after, show through, gaps, high thread, turn by itself, turntable, graphics card, quality, fast, good, best, slow computer, software renderer, picture, png, dpi, web shop, transparent, sew-out animation, gif
 ---
 # The 3D view
 
@@ -72,6 +72,17 @@ program makes:
 At the first start the program makes a short measure of the computer
 and chooses the quality. With the software renderer (no graphics card)
 it starts with **Fast**. You can change it at each time.
+
+## The tilt view while it moves
+
+While you drag, zoom or turn the tilt view, the graphics card draws it, so
+it moves smoothly. At rest, the program makes the exact picture again.
+**Turn by itself** turns the design slowly, as on a turntable. A computer
+with no graphics card, or with a slow one, shows a simpler picture while the
+view moves.
+
+If the moving view looks wrong, turn off **Graphics card for the moving
+tilt view** in the Thread Look menu.
 
 ## Pictures for customers and shops
 

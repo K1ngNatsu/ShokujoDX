@@ -179,7 +179,7 @@ pub(crate) fn half_vector(l: [f64; 3]) -> [f64; 3] {
 
 /// `true` if the shadows of the surface in the light `a` are those in the
 /// light `b`.
-pub(crate) fn same_shadows(a: &Lighting, b: &Lighting) -> bool {
+pub fn same_shadows(a: &Lighting, b: &Lighting) -> bool {
     a.azimuth_deg == b.azimuth_deg && a.elevation_deg == b.elevation_deg && a.two == b.two && a.shadows == b.shadows
 }
 
@@ -213,8 +213,8 @@ fn mean_lobe(l: [f64; 3], p: f64) -> f64 {
 }
 
 /// The numbers of the light for the graphics card
-/// ([`crate::surface::card::card_constants`]).
-pub(crate) fn card_constants() -> [(&'static str, f64); 24] {
+/// ([`crate::tilt::card_constants`]).
+pub(crate) fn card_constants() -> [(&'static str, f64); 22] {
     [
         ("TWIST", math::to_radians(TWIST_DEG)),
         ("SHADOW_DARK", SHADOW_DARK),
@@ -225,11 +225,9 @@ pub(crate) fn card_constants() -> [(&'static str, f64); 24] {
         ("GLOSS_SHARP", GLOSS_SHARP),
         ("GLOSS_GAIN", GLOSS_GAIN),
         ("PLY_LIGHT", PLY_LIGHT),
+        ("KNEE", KNEE),
         ("LIGHTS_OFF", LIGHTS_OFF),
         ("GLOW_LIGHT", GLOW_LIGHT),
-        ("BEHIND_R", to_linear(BEHIND.0)),
-        ("BEHIND_G", to_linear(BEHIND.1)),
-        ("BEHIND_B", to_linear(BEHIND.2)),
         ("STONE_SHINE", STONE_SHINE),
         ("STONE_SHARP", STONE_SHARP),
         ("STONE_DIFFUSE", STONE_DIFFUSE),

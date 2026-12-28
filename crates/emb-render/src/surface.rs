@@ -63,8 +63,6 @@ use crate::fabric::{Fabric, Ground, PILE_HIDE, PILE_PRESS, PILE_PRESS_FROM, PILE
 use crate::strand::Strand;
 use crate::thread3d::Lighting;
 
-pub mod card;
-
 /// The cell of the grid on which the stitches are laid, mm.
 pub const CELL_MM: f64 = 0.1;
 /// The most cells of that grid: a larger design gets larger cells.
@@ -2279,7 +2277,7 @@ fn wave(t: f64) -> f64 {
 }
 
 /// How long a shadow can be, mm.
-const SHADOW_MAX_MM: f64 = 4.0;
+pub(crate) const SHADOW_MAX_MM: f64 = 4.0;
 
 /// How much threads press a pile down where they cover the part `cover` of
 /// the area round a place (0 to 1): a wide area of thread holds the loops
@@ -2314,7 +2312,7 @@ fn shadow_reach(l: &Lighting, top: f64) -> f64 {
 }
 /// A part this far above the line to the light makes a full shadow, mm (a
 /// softer shadow for less).
-const SHADOW_SOFT_MM: f64 = 0.08;
+pub(crate) const SHADOW_SOFT_MM: f64 = 0.08;
 
 /// The side of the squares of [`Tops`], pixels.
 const TOP_SQUARE: usize = 16;

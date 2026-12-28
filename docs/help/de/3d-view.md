@@ -75,6 +75,17 @@ Beim ersten Start misst das Programm den Computer kurz und wählt die
 Qualität. Mit dem Software-Renderer (ohne Grafikkarte) beginnt es mit
 **Schnell**. Sie können sie jederzeit ändern.
 
+## Die Neigeansicht in Bewegung
+
+Während Sie die Neigeansicht ziehen, zoomen oder drehen, zeichnet sie die
+Grafikkarte, damit sie sich flüssig bewegt. In Ruhe macht das Programm
+wieder das genaue Bild. **Von selbst drehen** dreht das Design langsam, wie
+auf einem Drehteller. Ein Computer ohne Grafikkarte oder mit einer langsamen
+zeigt ein einfacheres Bild, während sich die Ansicht bewegt.
+
+Wenn die bewegte Ansicht falsch aussieht, schalten Sie **Grafikkarte für die
+bewegte Neigeansicht** im Menü der Garnansicht aus.
+
 ## Bilder für Kunden und Shops
 
 **Design ausgeben** (**Designbild (PNG)**) schreibt das Bild mit der

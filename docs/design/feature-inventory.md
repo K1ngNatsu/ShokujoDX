@@ -190,7 +190,7 @@ the individual tools.
 | Snap | To grid, guides, objects; snap radius | ✅ Grid, guides, the nodes, midpoints, centers and edges of other objects (with marks), lining up with the drawn points, radius; while drawing: Shift for 15° steps, typed length and angle, drag-out curve handles (ADR 0088). Snap in X or Y only, a ruler zero that moves, and separate grid distances for X and Y (ADR 0311) | P2–P3, P30 |
 | Measure | Distance and angle on screen | ✅ | P2 |
 | Viewing modes | Stitch view, outlines, the 3D thread look, needle points, connectors, function symbols with colors | ✅ Stitches, artwork, thread look (flat or 3D with light, shadows and the fabric texture; P10 Milestone 3; the 3D stitch view of P18: a surface with heights, sheen and the relief of the fabric, a tilt view and check views, see the row View in section 3), needle points, jumps, function symbols | P2–P3, P10, P18 |
-| 3D view on the graphics card (2027) | The graphics card draws the thread look | — The processor draws our 3D view, so it works on each computer. A trial is built (`--card-view`, P35 M1, ADR 0370); the owner decides on the view (P35 M2) | P35 |
+| 3D view on the graphics card (2027) | The graphics card draws the thread look | ◐ The tilt view while it moves, with Turn by itself (ADR 0371). The processor draws the canvas and each picture at rest, so they are the same on each computer | P35 |
 | Travel through design | Stitch cursor by stitch, object, color, segment, function, trim | ✅ | P2 |
 | Stitch player | Animated stitch-out with speed control | ✅ Player bar: play, pause, color steps, speed, position, sew time | P3 |
 | View by color, hide others | Show only some colors or objects | ✅ Only these colors, hide others, show all (View tab) | P2 |

@@ -76,6 +76,17 @@ En el primer inicio el programa hace una medida corta del equipo y
 elige la calidad. Con el renderizador por software (sin tarjeta
 gráfica) empieza con **Rápida**. Puede cambiarla en cualquier momento.
 
+## La vista inclinada en movimiento
+
+Mientras arrastra, amplía o gira la vista inclinada, la dibuja la tarjeta
+gráfica, así que se mueve con fluidez. En reposo, el programa hace de nuevo
+la imagen exacta. **Girar solo** gira el diseño despacio, como en un plato
+giratorio. Un equipo sin tarjeta gráfica, o con una lenta, muestra una
+imagen más sencilla mientras la vista se mueve.
+
+Si la vista en movimiento se ve mal, desactive **Tarjeta gráfica para la
+vista inclinada en movimiento** en el menú del aspecto de hilo.
+
 ## Imágenes para clientes y tiendas
 
 **Producir diseño** (**Imagen del diseño (PNG)**) escribe la imagen con

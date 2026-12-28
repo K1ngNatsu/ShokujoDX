@@ -87,12 +87,14 @@ This file has the notes of one area of the project. The 3D thread look: the benc
 - The product, its picture and the turntable put the surface of the stitches on the product with the 3D look (`product::stitch_surface`, `surface_onto`).
 - The bench has `<design>-close-low` and `<design>-tilt` pictures; `tilt::tests::tilt_budget` (release, ignored) is the speed of the tilt view.
 
-## The trial on the graphics card (P35)
+## The moving tilt view on the graphics card (P35)
 
-- `--card-view[=<file>]` opens the trial window (ADR 0370, `emb-app/src/card_view.rs`): today on the left, the card on the right. It is not in `--help`, its texts are in English only, and no other part of the program uses it. `docs/design/p35-trial-report.md` has the numbers.
-- The engine gives the data in `emb_render::surface::card` (`Laid::card_threads`, `pieces_surface`, `loft_in`, `card_constants`), with no graphics library. A new number of the look that the card needs goes in `card_constants` (or in `sheen::card_constants`), so it has one place.
-- `card.wgsl` has only what WebGL2 has: no compute, no storage buffer, no first instance, no read of a depth texture (the height is also a color).
-- A change of the light in `sheen.rs` or of the surface needs the same change in `card.wgsl` while the trial exists. Then run (it needs a graphics card): `cargo test --release -p emb-app card_has_the_look_of_today -- --ignored --nocapture`. `EMB_CARD=integrated`, `software` or `gl` takes another adapter; `gl` runs with the limits of WebGL2. `card_pictures` makes the pictures old and new in `out/p35-trial`, `card_measures` the times.
+- The graphics card draws the tilt view only while it moves (ADR 0371, `emb-app/src/tilt_card/`): `Mover` is what a view keeps on the card, `Shared` is the card of the program (`AppState::tilt_card`). `tilt.rs` decides which one draws; a picture at rest, a file, the product view and its Turntable come from the processor always.
+- The card gets the `Surface` of the picture at rest. A new kind of piece, thread or fabric needs nothing there. A new channel of `Tile` that `sheen::light` reads needs a place in `draw::packed`.
+- A change of `sheen::light`, of `sheen::Lit::at`, of `fabric::Shade` or of `tilt::project` needs the same change in `card.wgsl`. The test `the_card_makes_the_picture_of_the_processor` fails without it. A new number goes in `tilt::card_constants` (or `sheen::card_constants`).
+- `the_change_to_the_picture_at_rest_is_small` has the limits of the jump when the view stops (`EMB_SAVE=1` writes the pairs in `out/p35-tilt`). `card_times` (ignored, release) has the times. `EMB_CARD=integrated`, `software` or `gl` takes another adapter.
+- Each call of the graphics library goes through `draw::guarded`: an error outside of it stops the program.
+- `card.wgsl` has only what WebGL2 has. The web build has `tilt_card/none.rs`: a new function of `Mover` or `Shared` goes in both.
 
 ## Pictures from the surface
 

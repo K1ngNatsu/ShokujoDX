@@ -1,7 +1,8 @@
 # ADR 0370: A trial of the 3D view on the graphics card
 
-Date: 2026-12-28 · Status: Trial (P35 Milestone 1). The owner decides
-if it goes on (`docs/design/p35-trial-report.md`).
+Date: 2026-12-28 · Status: Ended. The owner decided for the moving
+tilt view only (`docs/design/p35-trial-report.md`); ADR 0371 replaces this
+one, and the code of the trial is gone.
 
 ## Context
 

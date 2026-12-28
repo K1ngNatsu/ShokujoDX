@@ -174,6 +174,48 @@ The audit of Stages 1 to 6 and the IP review of the release (the rules of the re
 - Passed (owner, 2026-11-16): endless pan with a real mouse, the My Machines window. Passed (owner, 2026-12-08): the start test on the PC of the owner's friends. The installer removes the older version before it asks to close a running ShokujoDX, so a Cancel at that question leaves no version installed (install again to fix).
 
 
+## Audit of P35, Milestone 2 (2026-12-28)
+
+The moving tilt view on the graphics card (ADR 0371): the picture of the card
+against the picture of the processor (10 designs, up to 7 lights, 3 points of
+view), the change to the picture at rest for all designs of the view bench, forced
+faults, the mouse in the drawn view, and a read of the changes. All of it ran on
+four adapters (NVIDIA with Vulkan and with OpenGL, an integrated AMD adapter, and
+the software adapter for the compare).
+
+**Measures** (a view of 1600 x 1000 pixels, a turn, the median in ms; before is the
+light and the picture with half of the pixels on each side):
+
+| Design | Before | NVIDIA | AMD, integrated |
+| --- | --- | --- | --- |
+| Letters, all | 38 to 64 | 0.7 | 24 |
+| Letters, near | 64 to 93 | 1.6 | 25 (one ray) |
+| High foam, all | 42 to 67 | 2.4 | 38 (one ray) |
+| High foam, near | 88 to 161 | 10 | 38 (one ray, half of the pixels) |
+| 147,000 threads, all | 44 to 52 | 0.5 | 7 |
+| 920,000 threads, all | 51 to 72 | 0.4 | 7 |
+
+At the moment of the change, the mean light differs by less than 0.6 % in each
+design, and areas of 16 pixels by less than 3 %. The limits of the test are 1 %
+and 4 %.
+
+**Fixed.**
+
+- **Lace.** A thread with no fabric under it was dark in the picture of the card.
+- **The mean of the rays** was in the colors of the screen, so the moving view
+  was up to 4.7 % darker. It is in linear light now.
+- **High designs.** The limit of the steps of a picture left foam from near to the
+  processor, also with a fast card. The time of the first pictures gives the
+  limit now, and a card that is not fast enough draws a smaller picture.
+- **Large designs** were a fault of the card: after three of them, no other
+  design was drawn. They are no fault now.
+- **Close** in the tilt view took the picture away that the same frame showed.
+- **The second view** (two designs side by side) kept the memory of the card.
+
+**Found, and not a part of P35.** The heights of the 3D look grow with no limit
+where rows of stitches lie nearer than about 0.1 mm to each other (more than four
+times the usual density) over a large area. `open-work.md` (section 5) has it.
+
 ## Audit of P35, Milestone 1 (2026-12-28)
 
 The trial of the 3D view on the graphics card (ADR 0370,

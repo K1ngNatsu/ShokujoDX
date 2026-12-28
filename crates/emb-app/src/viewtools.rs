@@ -90,6 +90,8 @@ pub struct LookSettings {
     /// 0126). Else it shows the faster look of the stitches one by one (the
     /// quality Fast, ADR 0130).
     pub surface: bool,
+    /// The graphics card draws the tilt view while it moves (ADR 0371).
+    pub tilt_card: bool,
     /// The short measure of the first start chose the quality (ADR 0130).
     pub measured: bool,
 }
@@ -200,6 +202,7 @@ impl Default for LookSettings {
             // The tests of the program draw the faster look, unless they
             // ask for the surface.
             surface: !cfg!(test),
+            tilt_card: true,
             measured: false,
         }
     }
@@ -582,6 +585,19 @@ pub fn look_ui(ui: &mut egui::Ui, st: &mut AppState) {
             }
         });
     });
+    // (The tilt view is there with the thread look off too.)
+    if st.tilt_card.is_there() {
+        ui.separator();
+        if ui
+            .checkbox(&mut l.tilt_card, tr("Graphics card for the moving tilt view"))
+            .on_hover_text(tr(
+                "The tilt view turns smoothly. At rest it is the same as without the graphics card. Turn this off if the moving view looks wrong.",
+            ))
+            .changed()
+        {
+            st.tilt_card.try_again();
+        }
+    }
     st.set_settings(s);
 }
 

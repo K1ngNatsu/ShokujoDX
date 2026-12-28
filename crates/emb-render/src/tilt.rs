@@ -31,7 +31,26 @@ pub const MAX_TILT_DEG: f64 = 75.0;
 pub const MAX_LIFT: f64 = 10.0;
 /// The light of the front face of a point (the rows under its top), as a
 /// part of the light of its top.
-pub(crate) const FACE: f64 = 0.72;
+const FACE: f64 = 0.72;
+
+/// The numbers of the light on a surface and of [`project`], with the names
+/// that the program of the graphics card gives them (the moving tilt view,
+/// ADR 0371), so each number has one place.
+pub fn card_constants() -> Vec<(&'static str, f64)> {
+    use crate::surface::{SHADOW_MAX_MM, SHADOW_SOFT_MM, material, thread_material};
+    use emb_model::ThreadKind;
+    let mut out = vec![
+        ("FACE", FACE),
+        ("SHADOW_MAX_MM", SHADOW_MAX_MM),
+        ("SHADOW_SOFT_MM", SHADOW_SOFT_MM),
+        ("STONE", f64::from(material::STONE)),
+        ("THREAD", f64::from(material::THREAD)),
+        ("METALLIC", f64::from(thread_material(ThreadKind::Metallic))),
+        ("GLOW", f64::from(thread_material(ThreadKind::Glow))),
+    ];
+    out.extend(crate::sheen::card_constants());
+    out
+}
 
 /// The picture of a surface in a light and the heights of its pixels.
 #[derive(Debug, Clone, PartialEq)]

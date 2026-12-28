@@ -264,22 +264,19 @@ the roadmap.
 - A PES, PEC, JEF or SEW machine trims at the jumps: "No trims" is not possible
   there (ADR 0333).
 
-### The trial of the 3D view on the graphics card (P35)
+### The moving tilt view on the graphics card (P35, ADR 0371)
 
-The trial is not in the program for users (`--card-view`, ADR 0370).
-
-- A thread that crosses a cord lies at the height of the lay and not on the
-  cord.
-- In quilting, the card has less shadow next to the lines: the loft of the
-  batting is made at 8 pixels for each mm. Areas differ by up to 5 %.
-- In the tilt view, the picture of a cloth (a product or a photo) is not
-  under the stitches, and the foot of high foam has a thin pale line. An
-  open hole of cutwork is dark; the view of today shows the background. A dark
-  fill on a light fabric has pale points.
-- The view filter and the stitch player do not have an effect in the window.
-- The stitches of one design must fit in one texture of the card. A design
-  that is too large gets a message, not a picture.
-- A computer with the software adapter needs up to seconds for a picture.
+- The moving picture is smoother than the one at rest (four rays for each pixel):
+  small rough points come back when the view stops.
+- A drag of the light (L) in the tilt view has the picture of the processor.
+- For the first part of a second of a first move, the card is not ready: the
+  view has half of the pixels, as before. The same after a large zoom.
+- The web version has the picture of the processor. ADR 0371 says what it needs.
+- **The heights of a very dense design** (not from P35): with rows nearer than
+  about 0.1 mm over a large area (`emb_render::stress::make(70_000)`) the heights
+  of the lay grow with each layer, up to infinity. The 3D look and the tilt view
+  are wrong there, and the graphics card does not draw such a design. The lay
+  (`emb_render::surface::lay`) needs a limit.
 
 ### Hoopings (P33, first part)
 

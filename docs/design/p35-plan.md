@@ -1,7 +1,6 @@
 # Plan: 3D view on the graphics card (phase P35)
 
-Date: 2026-12-28 · Status: Milestone 1 (the trial) is built. The owner
-decides about Milestone 2.
+Date: 2026-12-28 · Status: Milestones 1 and 2 are done.
 
 ## Goal
 
@@ -46,4 +45,20 @@ that the view of today cannot do.
 
 ## Milestone 2: the new view
 
-Not started. `p35-trial-report.md` has the recommendation.
+The owner saw both views (2026-12-28) and decided: only the moving tilt view and
+the turntable. ADR 0371 has the design.
+
+1. **The picture of the card** comes from the surface of the engine, so it has
+   the same stitches, fabric and edge as the picture at rest.
+2. **Only while the view moves.** At rest the exact picture of the processor
+   comes back, with no jump. The canvas, the exported pictures, the films and
+   the product view do not change.
+3. **Turn by itself** in the tilt view.
+4. **The processor draws** with no card, with a software adapter, with a slow
+   card, after a fault, and when the setting is off.
+5. **No cost at rest**: the memory of the card is free after the last move.
+6. **The trial is gone** (the window and its texts). The web version is not
+   changed.
+
+*Done when:* the moving view and the view at rest show the same design, and
+each fault of the card leaves the view of before.
