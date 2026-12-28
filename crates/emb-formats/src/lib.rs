@@ -15,16 +15,21 @@
 #![forbid(unsafe_code)]
 
 pub mod artwork;
+pub mod artwork_out;
 pub mod barudan;
+pub mod cgm;
 pub mod colors;
 mod common;
 pub mod cutter;
+mod drawing;
 pub mod dsb;
 pub mod dst;
 pub mod dsz;
+pub mod dxf;
 pub mod emf;
 pub mod eps;
 pub mod exp;
+pub mod hpgl;
 pub mod hus;
 pub mod inkstitch;
 pub mod jef;
@@ -319,6 +324,8 @@ pub enum NoteKind {
     Borer,
     /// A file setting of the machine that the format does not have (ADR 0333).
     Setting,
+    /// Rhinestones do not sew: they are in no machine file.
+    Stones,
 }
 
 /// As [`not_written`], for the objects of a design that sew.
@@ -340,6 +347,20 @@ fn notes_of_design(ext: &str, design: &emb_model::Design) -> Vec<(NoteKind, Stri
             &[&ext.to_uppercase()],
         );
         lines.push((NoteKind::FrameOut, text));
+    }
+    if design
+        .objects()
+        .iter()
+        .any(|o| matches!(o.kind, emb_model::ObjectKind::Bling(_)))
+    {
+        let stones = design.stones().len();
+        if stones > 0 {
+            let text = text::fill(
+                "The rhinestones ({}) are not in the {} file: Specialty > Template writes their template.",
+                &[&stones, &ext.to_uppercase()],
+            );
+            lines.push((NoteKind::Stones, text));
+        }
     }
     lines
 }

@@ -150,7 +150,7 @@ tests below are still open.
 
 | Feature | State | Where |
 | --- | --- | --- |
-| The documented features that are open: 116 features in twelve phases, from settings of the stitches to specialist machines | P25 to P33 accepted (2026-12-26), P34 to P36 proposed | P25 to P36, `docs/design/parity-plan.md` |
+| The documented features that are open: 116 features in twelve phases, from settings of the stitches to specialist machines | P25 to P33 accepted (2026-12-26), P34 and P35 accepted and done in software (2026-12-28), P36 proposed | P25 to P36, `docs/design/parity-plan.md` |
 | Windows: the program in the Microsoft Store (an MSIX package that the Store signs; the packages on GitHub stay as they are) | Accepted (2026-12-16): five milestones; Milestone 1 (the Partner Center account and the name) is the owner's | ADR 0238, `docs/design/store-plan.md` |
 | The reports of 2026-12-09: the 3D view shows the sew-out (the outline and the heights), Convert to Satin with more than one column, Recognize Objects for machine files | Accepted (2026-12-09): Milestones 1 to 5 are done in software (the question after each save; the outline and the heights in the 3D view, ADR 0188; Convert to Satin with more columns, ADR 0189; Recognize Objects for machine files, ADR 0190); the reports of the first test are done (smooth shading, fans kept as stitches, Recognize Objects in the object menu, Merge Colors by areas, ADR 0191); the audit is done ("Audit of P24"); the testers compare the same files again | P24, `docs/design/p24-plan.md` |
 | The help on the web: the website and the manuals (PDF) are made by one command and by a CI job that starts by hand, but they are not published | Made, not published: the owner puts the folder next to the web version, then `help::WEB_HELP` gets the address | P19, ADR 0387 |
@@ -720,6 +720,38 @@ the roadmap.
   layouts. The writer says for each object what does not fit.
 - Sew-outs of the pattern fills, the stamps, the cord and the blends are not
   made yet.
+
+### Artwork, rhinestones and cross stitch (the audit of P34)
+
+- A gradient of an EPS file comes in as one color. DXF and EMF files have no
+  gradients. A round gradient has one color as stitches (ADR 0360).
+- The size of a DXF file was checked in one other program. A second one shows
+  the right shapes, but fits them to its page. The look of an EPS file was not
+  checked in another program (ADR 0361).
+- PLT and CGM files were tested with files that we made ourselves (ADR 0361).
+- Drops and triangles all stand the same way. They do not turn in each second
+  row to save room (ADR 0362).
+- A template larger than the work area of the cutter gives a warning. The
+  program does not cut the template into parts (ADR 0364).
+- The letters for stones are Latin letters, numbers and signs. A line of them
+  can turn, but it does not follow an arc (ADR 0365).
+- The text on the cross-stitch grid has one font of 5 × 7 dots (ADR 0366).
+- A stone that the user puts over another one makes "Remove overlaps" go off
+  when To Single Stones changes its object. Else the stone was lost.
+- A template that needs more than 500 sheets of paper has only its key page in
+  the PDF.
+- A template was not cut on a real cutter, and the letters were not made in
+  real stones.
+- With 20,000 stones that are not round, or with all of 20,000 stones selected, a
+  frame takes 0.02 to 0.08 s. On a chart of 200 × 200 cells, a stroke of the
+  brush over 30 cells takes 0.4 s (a release build).
+- A PLT file with a scale and no paper size gets a message, but the program
+  cannot know its size. Only the first page of a PLT file comes in.
+- A fill of stones with no changes lays its rows from a fixed place on the
+  canvas, and its rings from a corner of the outline (as in version 0.9.0). So a
+  moved or turned copy can have some other stones, or one more.
+- A script that sets a name that the settings do not have gets no error: the
+  name does nothing (as before P34, for each kind of object).
 
 ## 6. Not planned
 

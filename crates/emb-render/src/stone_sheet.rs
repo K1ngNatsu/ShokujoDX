@@ -16,6 +16,9 @@ use crate::page::{Op, Page, Paper, text_width_mm};
 
 const MARGIN_MM: f64 = 10.0;
 const HEADER_MM: f64 = 14.0;
+/// A template that needs more sheets than this has only its key: two stones a
+/// kilometer apart made millions of sheets.
+const MAX_SHEETS: usize = 500;
 const INK: Rgb = Rgb(0, 0, 0);
 const GRAY: Rgb = Rgb(150, 150, 150);
 
@@ -48,7 +51,10 @@ fn circle(center: Point, r: f64) -> Vec<Point> {
 
 /// Draws a hole: the tint of the stone color and a thin black ring.
 fn hole(page: &mut Page, center: Point, d: f64, color: Rgb) {
-    let ring = circle(center, d / 2.0);
+    hole_ring(page, circle(center, d / 2.0), color);
+}
+
+fn hole_ring(page: &mut Page, ring: Vec<Point>, color: Rgb) {
     page.ops.push(Op::Area {
         rings: vec![ring.clone()],
         fill: tint(color),
@@ -86,21 +92,29 @@ fn key(t: &StoneTemplate, spec: &StoneSheetSpec) -> Page {
     }
     for (stone, n) in &counts {
         y += 7.0;
-        hole(
-            &mut p,
-            Point::new(cols[0] + 3.0, y - 1.3),
-            stone.diameter_mm(),
-            stone.color,
-        );
+        let at = Point::new(cols[0] + 3.0, y - 1.3);
+        if stone.shape.is_round() {
+            hole(&mut p, at, stone.diameter_mm(), stone.color);
+        } else {
+            // A large stone gets small enough for its line.
+            let k = (3.2 / stone.reach_mm()).min(1.0);
+            hole_ring(
+                &mut p,
+                stone.outline().iter().map(|q| at + *q * k).collect(),
+                stone.color,
+            );
+        }
         p.text(cols[1], y, 9.5, false, stone.label());
-        p.text(cols[2], y, 9.5, false, units.fmt_dec(stone.diameter_mm(), 1));
-        p.text(
-            cols[3],
-            y,
-            9.5,
-            false,
-            units.fmt_dec(stone.diameter_mm() + spec.clearance_mm, 2),
-        );
+        let (w, l) = stone.size_mm();
+        let size = |more: f64, dec: usize| {
+            if stone.shape.has_one_size() || stone.shape.is_round() {
+                units.fmt_dec(w + more, dec)
+            } else {
+                units.fmt_size(w + more, l + more, dec)
+            }
+        };
+        p.text(cols[2], y, 9.5, false, size(0.0, 1));
+        p.text(cols[3], y, 9.5, false, size(spec.clearance_mm, 2));
         p.text(cols[4], y, 9.5, false, n.to_string());
     }
     y += 12.0;
@@ -142,6 +156,11 @@ pub fn pages(t: &StoneTemplate, spec: &StoneSheetSpec) -> Vec<Page> {
     let a = tiles(pw, ph);
     let b = tiles(ph, pw);
     let (cols, rows, tw, th, w, h) = if b.0 * b.1 < a.0 * a.1 { b } else { a };
+    if cols.saturating_mul(rows) > MAX_SHEETS {
+        let note = text::tr("The template is too large for paper sheets. Use the SVG or DXF file.");
+        pages[0].text(MARGIN_MM + 2.0, pw.max(ph) - MARGIN_MM - 8.0, 10.0, true, note);
+        return pages;
+    }
     let origin = Point::new(
         content.min.x - (cols as f64 * tw - content.width()) / 2.0,
         content.min.y - (rows as f64 * th - content.height()) / 2.0,
@@ -159,7 +178,10 @@ pub fn pages(t: &StoneTemplate, spec: &StoneSheetSpec) -> Vec<Page> {
             };
             // A hole goes on each sheet that has its center.
             for hl in t.holes.iter().filter(|hl| tile.contains(hl.at)) {
-                hole(&mut page, hl.at + on_page, hl.diameter_mm, hl.stone.color);
+                match &hl.outline {
+                    None => hole(&mut page, hl.at + on_page, hl.diameter_mm, hl.stone.color),
+                    Some(o) => hole_ring(&mut page, o.iter().map(|q| *q + on_page).collect(), hl.stone.color),
+                }
             }
             for m in t.marks.iter().filter(|m| tile.contains(**m)) {
                 let q = *m + on_page;
@@ -269,5 +291,19 @@ mod tests {
         assert!(pages.len() >= 3, "{}", pages.len());
         let n: usize = pages[1..].iter().map(|p| circles(p).len()).sum();
         assert_eq!(n, t.holes.len());
+    }
+
+    /// The audit of P34: this made millions of sheets.
+    #[test]
+    fn a_huge_template_has_only_its_key() {
+        let mut d = Design::new("t");
+        let th = d.add_thread("Stones", Rgb(0, 0, 0));
+        let points = vec![Point::new(-9e5, -9e5), Point::new(9e5, 9e5)];
+        d.add_object(
+            th,
+            ObjectKind::Bling(Box::new(Bling::new(Stone::default(), BlingLayout::Stones { points }))),
+        );
+        let t = d.stone_template(0.3).unwrap();
+        assert_eq!(pages(&t, &spec()).len(), 1);
     }
 }

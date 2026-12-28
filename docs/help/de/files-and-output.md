@@ -203,7 +203,8 @@ die ausgewählten Designs auch ausgeben.
   aufziehen.
 - **Ausgabe > SVG exportieren**: das Designbild als SVG, die Stiche als
   Linien in den Garnfarben, in echter Größe.
-- **Ausgabe > Umrisse exportieren**: die Formen als SVG- oder EMF-Pfade.
+- **Ausgabe > Umrisse exportieren**: die Formen als SVG, PDF, EPS,
+  DXF oder EMF.
 - **Digitalisieren > Schneideplotter-Datei**: die Schnittlinien der
   Applikationsteile (SVG, DXF): die Schnittlinie mit ihrem Abstand, oder der
   Umriss.

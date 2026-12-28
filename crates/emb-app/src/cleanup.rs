@@ -77,7 +77,7 @@ pub fn clean_kind(kind: &ObjectKind, c: &Cleanup) -> Option<ObjectKind> {
         }),
         ObjectKind::Vector { path, style } => Some(ObjectKind::Vector {
             path: cleaned(path, c)?,
-            style: *style,
+            style: style.clone(),
         }),
         ObjectKind::Fill { outer, holes, params } => {
             let (outer, holes) = clean_fill(outer, holes, c)?;

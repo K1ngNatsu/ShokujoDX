@@ -2,7 +2,7 @@
 id: file-formats
 title: File formats
 group: reference
-keywords: format, file, extension, read, write, open, import, export, dst, vp3, pes, pec, exp, jef, xxx, sew, hus, shv, tbf, tap, u01, dsb, dsz, 10o, dat, embproj, svg, pdf, ai, emf, wmf, png, jpeg, bmp, tiff, gif, gpl, csv, dxf, zip, inkstitch, ink/stitch
+keywords: format, file, extension, read, write, open, import, export, dst, vp3, pes, pec, exp, jef, xxx, sew, hus, shv, tbf, tap, u01, dsb, dsz, 10o, dat, embproj, svg, pdf, ai, emf, wmf, eps, svgz, plt, hpgl, cgm, png, jpeg, bmp, tiff, gif, gpl, csv, dxf, zip, inkstitch, ink/stitch
 ---
 # File formats
 
@@ -86,11 +86,12 @@ Font…** converts a lettering font of Ink/Stitch: see [Lettering](lettering).
 |---|---|---|---|
 | EMBPROJ | yes | yes | The project of this program: all objects and settings. |
 | SVG | yes | yes | Vector artwork and Ink/Stitch designs in; outlines, the design picture and cutter files out. |
-| PDF | yes | yes | Vector artwork in; worksheets, charts and templates out. |
-| AI, EPS, PS, EMF, WMF | yes | EMF | Vector artwork. |
+| PDF | yes | yes | Vector artwork in; outlines, worksheets, charts and templates out. |
+| AI, EPS, PS, EMF, WMF | yes | EPS, EMF | Vector artwork. |
+| SVGZ, PLT (HPGL), CGM | yes | no | Vector artwork: a packed SVG file, a plotter file, a binary CGM picture. |
 | CDR | no | no | No public description: save the file as SVG, PDF or EPS. |
 | PNG, JPEG, BMP, TIFF, GIF | yes | PNG, GIF | Backdrop pictures in; design pictures and animated GIF pictures out. |
-| DXF | yes | yes | Drawings in, as a sketch; appliqué cutter files and rhinestone templates out. |
+| DXF | yes | yes | Drawings in, as artwork or as a sketch; outlines, appliqué cutter files and rhinestone templates out. |
 | CSV | yes | yes | Thread charts, team names and the thread stock in; design properties, the design list, the thread stock and the threads to buy out. |
 | GPL | yes | no | Thread charts (GIMP palettes). |
 | EMBFONT, BDF, FON | yes | EMBFONT | Embroidery fonts and alphabets; bitmap fonts. |

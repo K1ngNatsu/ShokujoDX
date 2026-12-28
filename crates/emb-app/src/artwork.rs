@@ -829,7 +829,13 @@ mod tests {
             ]);
             let style = emb_model::VectorStyle::filled(Rgb(200, 0, 0));
             vec![
-                d.add_object(t, ObjectKind::Vector { path: two, style }),
+                d.add_object(
+                    t,
+                    ObjectKind::Vector {
+                        path: two,
+                        style: style.clone(),
+                    },
+                ),
                 d.add_object(
                     t,
                     ObjectKind::Vector {

@@ -51,13 +51,18 @@ Usage:
       --index the numbers are kept in that file (thumbnails next to it), so
       the next run reads only the changed files. --list writes the design
       list as CSV, --catalog the catalog (PDF, 20 designs on a page).
+  emb-cli artwork <design.embproj|artwork> <out.svg|out.pdf|out.eps|out.dxf|out.emf>
+      Write the shapes of the objects at real size, for vector programs and
+      cutters. The input is a project or an artwork file (svg, svgz, pdf, ai,
+      eps, dxf, plt, cgm, emf, wmf).
   emb-cli cutter <design.embproj> <out.svg|out.dxf>
       Write the cut lines of the appliqué pieces at real size, for a fabric
       cutting machine.
-  emb-cli bling <design.embproj> <out.svg|out.dxf|out.pdf> [--clearance <mm>] [--paper a4|letter]
+  emb-cli bling <design.embproj> <out.svg|out.dxf|out.pdf> [--clearance <mm>] [--templates one|colors|stones] [--paper a4|letter]
       Write the rhinestone template: a hole for each stone (the stone
       size plus the clearance, 0.3 mm by default) and registration marks,
-      at real size, for a cutter (SVG, DXF), or on paper (PDF).
+      at real size, for a cutter (SVG, DXF), or on paper (PDF). --templates
+      makes one file (the default), or a file for each color or stone.
   emb-cli chart <design.embproj> <out.pdf> [--paper a4|letter]
       Write the chart of the cross-stitch objects (a symbol for each
       color, the key, the size on Aida fabric) for hand cross stitch.
@@ -386,6 +391,7 @@ fn run(args: &[String]) -> Result<(), String> {
         barcode: emb_render::barcode::BarcodeKind::Code128,
         stone_template: true,
         stone_clearance_mm: emb_model::bling::DEFAULT_CLEARANCE_MM,
+        stone_files: Default::default(),
         pattern: false,
         flat_picture: false,
         picture_dpi: emb_cli::DEFAULT_DPI,
@@ -462,6 +468,15 @@ fn run(args: &[String]) -> Result<(), String> {
                     .ok_or("--dpi needs a number from 72 to 600")?
             }
             "--csv" => csv = true,
+            "--templates" => {
+                use emb_model::bling::TemplateFiles;
+                out.stone_files = match it.next().map(String::as_str) {
+                    Some("one") => TemplateFiles::One,
+                    Some("colors") => TemplateFiles::Colors,
+                    Some("stones") => TemplateFiles::Stones,
+                    _ => return Err("--templates needs one, colors or stones".into()),
+                }
+            }
             "--clearance" => {
                 out.stone_clearance_mm = it
                     .next()
@@ -874,6 +889,16 @@ fn run(args: &[String]) -> Result<(), String> {
             };
             library(folders, &search, sort_key, desc, &files)
         }
+        ["artwork", input, output] => {
+            let ext = Path::new(output)
+                .extension()
+                .map(|e| e.to_string_lossy().to_lowercase());
+            let bytes = emb_cli::write_artwork(Path::new(input), ext.as_deref().unwrap_or(""))
+                .map_err(|e| format!("{input}: {e}"))?;
+            emb_geom::file::write(Path::new(output), bytes).map_err(|e| format!("{output}: {e}"))?;
+            println!("wrote {output}");
+            Ok(())
+        }
         ["cutter", input, output] => {
             let design = emb_model::project::load(Path::new(input)).map_err(|e| format!("{input}: {e}"))?;
             let pieces = emb_formats::cutter::pieces_of(&design, None);
@@ -895,9 +920,18 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         ["bling", input, output] => {
             let design = emb_model::project::load(Path::new(input)).map_err(|e| format!("{input}: {e}"))?;
-            let n = emb_cli::write_stone_template(&design, Path::new(output), out.stone_clearance_mm, out.paper)
-                .map_err(|e| format!("{input}: {e}"))?;
-            println!("wrote {output}: {n} holes");
+            let (files, n) = emb_cli::write_stone_templates(
+                &design,
+                Path::new(output),
+                out.stone_clearance_mm,
+                out.stone_files,
+                out.paper,
+            )
+            .map_err(|e| format!("{input}: {e}"))?;
+            for f in files {
+                println!("wrote {}", f.display());
+            }
+            println!("{n} holes");
             Ok(())
         }
         ["chart", input, output] => {

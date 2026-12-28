@@ -605,6 +605,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
     // Rhinestones go on after the embroidery.
     if st.show_stones {
         crate::bling::draw(&painter, rect, st);
+        crate::stone_template::draw_area(&painter, rect, st);
     }
     if st.show_artwork {
         draw_artwork(&painter, rect, st);
@@ -624,6 +625,8 @@ pub fn show(ui: &mut egui::Ui, st: &mut AppState) {
         manipulate::draw_overlay(&painter, &map, st, accent, text_bg);
     } else if st.tool == Tool::PatternLayout {
         crate::pattern_layout::draw_overlay(&painter, &map, st, accent, text_bg);
+    } else if st.tool == Tool::EditStones {
+        crate::stone_edit::draw_overlay(&painter, ui, st, &map, accent);
     } else if drawing {
         draw::draw_preview(&painter, ui, st, &map, accent);
     } else {

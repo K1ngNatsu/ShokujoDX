@@ -118,9 +118,9 @@ pub const FILE_GROUPS: [FileGroup; 9] = [
             vec![
                 (Cmd::Import, tr("Import a File…")),
                 (Cmd::PictureWizard, tr("Picture to Design…")),
-                (Cmd::ImportSvg, tr("Import Artwork (SVG)…")),
-                (Cmd::ImportSvgLines, tr("Import Artwork as Lines (SVG)…")),
-                (Cmd::ImportSvgVectors, tr("Import Artwork as Vectors (SVG)…")),
+                (Cmd::ImportSvg, tr("Import Artwork (SVG, PDF, DXF)…")),
+                (Cmd::ImportSvgLines, tr("Import Artwork as Lines…")),
+                (Cmd::ImportSvgVectors, tr("Import Artwork as Vectors…")),
                 (Cmd::InsertMachineFile, tr("Insert Machine File…")),
                 (Cmd::LoadPicture, tr("Load Backdrop Picture…")),
             ]
@@ -135,7 +135,7 @@ pub const FILE_GROUPS: [FileGroup; 9] = [
             vec![
                 (Cmd::Export, tr("Export Machine File…")),
                 (Cmd::ExportSvg, tr("Export Design Picture (SVG)…")),
-                (Cmd::ExportOutlines, tr("Export Outlines (SVG, EMF)…")),
+                (Cmd::ExportOutlines, tr("Export Outlines (SVG, PDF, DXF)…")),
                 (Cmd::ExportInkstitch, tr("Export for Ink/Stitch (SVG)…")),
                 (Cmd::CutterFile, tr("Appliqué Cutter File (SVG, DXF)…")),
                 (Cmd::PatternSheet, tr("Appliqué Pattern Sheet (PDF)…")),

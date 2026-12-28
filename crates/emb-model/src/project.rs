@@ -260,11 +260,30 @@ fn points_in_range(o: &crate::DesignObject) -> bool {
             .iter()
             .filter_map(|p| p.picture)
             .all(|f| in_range(f.offset) && size(f.angle_deg)),
+        ObjectKind::Vector { style, .. } => (style.gradient.as_ref())
+            .is_none_or(|g| g.stops.len() <= crate::gradient::MAX_STOPS && g.points().into_iter().all(in_range)),
         ObjectKind::CrossStitch(_) => o.control_bbox().is_none_or(|b| in_range(b.min) && in_range(b.max)),
-        ObjectKind::Bling(b) => match &b.layout {
-            crate::BlingLayout::Stones { points } => points.iter().all(|p| in_range(*p)),
-            _ => true,
-        },
+        ObjectKind::Bling(b) => {
+            let points = match &b.layout {
+                crate::BlingLayout::Stones { points } => points.as_slice(),
+                _ => &[],
+            };
+            let text = match &b.layout {
+                crate::BlingLayout::Text(t) => {
+                    in_range(t.at)
+                        && [t.width_percent, t.slant_deg, t.space, t.angle_deg]
+                            .into_iter()
+                            .all(size)
+                }
+                _ => true,
+            };
+            text && points.iter().all(|p| in_range(*p))
+                && size(b.gap_mm)
+                && size(b.turn_deg)
+                && in_range(b.rows_at)
+                && size(b.rings_turn.deg)
+                && (b.edits.iter()).all(|e| in_range(e.at) && in_range(e.by) && size(e.turn_deg))
+        }
         _ => true,
     }
 }
@@ -1018,6 +1037,17 @@ mod tests {
             params: Default::default(),
         };
         assert!(!points_in_range(&one), "a number that is no number");
+        // The gap of rhinestones, and the settings of their letters (P34).
+        let mut text = crate::stone_font::StoneText::new("A", Point::ZERO);
+        let stones = |t: &crate::stone_font::StoneText| {
+            crate::Bling::new(Default::default(), crate::BlingLayout::Text(t.clone()))
+        };
+        assert!(kind_in_range(&ObjectKind::Bling(Box::new(stones(&text)))));
+        let mut b = stones(&text);
+        b.gap_mm = 1e300;
+        assert!(!kind_in_range(&ObjectKind::Bling(Box::new(b))));
+        text.space = 1e300;
+        assert!(!kind_in_range(&ObjectKind::Bling(Box::new(stones(&text)))));
         let mut g = ok.clone();
         g.guides.push(crate::Guide {
             vertical: true,

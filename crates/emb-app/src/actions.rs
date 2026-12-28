@@ -653,7 +653,10 @@ impl AppState {
                         };
                         pieces
                             .into_iter()
-                            .map(|path| ObjectKind::Vector { path, style: *style })
+                            .map(|path| ObjectKind::Vector {
+                                path,
+                                style: style.clone(),
+                            })
                             .collect()
                     }
                     // One object for each group of cells that touch, and
@@ -669,10 +672,12 @@ impl AppState {
                             .subpaths()
                             .into_iter()
                             .map(|path| {
-                                ObjectKind::Bling(Box::new(emb_model::Bling {
+                                let mut one = emb_model::Bling {
                                     layout: emb_model::BlingLayout::Run { path },
                                     ..(**b).clone()
-                                }))
+                                };
+                                one.drop_unused_edits();
+                                ObjectKind::Bling(Box::new(one))
                             })
                             .collect(),
                         _ => Vec::new(),

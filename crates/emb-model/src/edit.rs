@@ -236,6 +236,9 @@ impl ObjectKind {
             ObjectKind::Vector { path, style } => {
                 *path = path.transformed(t);
                 style.stroke_mm *= t.apply_vector(Point::new(1.0, 0.0)).length();
+                if let Some(g) = &mut style.gradient {
+                    g.transform(t);
+                }
             }
             ObjectKind::Applique { pieces, .. } => {
                 for p in pieces {

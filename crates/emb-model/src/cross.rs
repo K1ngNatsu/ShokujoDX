@@ -231,13 +231,34 @@ pub struct CrossStitch {
     /// One cell down a column (to the next row).
     pub v: Point,
     /// Sorted by row and column; one entry for each cell.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "sorted_cells")]
     pub cells: Vec<Cell>,
     /// Backstitch lines, each with its first point before its second.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "sound_lines")]
     pub lines: Vec<Line>,
     #[serde(default)]
     pub params: CrossParams,
+}
+
+/// The cells of a file or a script in their order. Of two with one place, the
+/// last one stays.
+fn sorted_cells<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Cell>, D::Error> {
+    let mut cells = Vec::<Cell>::deserialize(d)?;
+    let place = |c: &Cell| (c.row, c.col);
+    if !cells.is_sorted_by(|a, b| place(a) < place(b)) {
+        cells.reverse();
+        cells.sort_by_key(place);
+        cells.dedup_by_key(|c| place(c));
+    }
+    Ok(cells)
+}
+
+/// The lines of a file or a script, each with its first point before its second.
+fn sound_lines<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Line>, D::Error> {
+    let mut lines = Vec::<Line>::deserialize(d)?;
+    lines.retain(|l| l[0] != l[1]);
+    lines.iter_mut().for_each(|l| l.sort_unstable());
+    Ok(lines)
 }
 
 impl CrossStitch {
@@ -353,6 +374,17 @@ impl CrossStitch {
                 true
             }
         }
+    }
+
+    /// Puts parts into many cells: the same as [`Self::set`] for each one, but
+    /// quick for a large shape.
+    pub fn set_all(&mut self, cells: &[(i32, i32, Part)]) {
+        self.cells
+            .extend(cells.iter().map(|&(col, row, part)| Cell { row, col, part }));
+        // The last one of a cell stays (the sort keeps the order).
+        self.cells.reverse();
+        self.cells.sort_by_key(|c| (c.row, c.col));
+        self.cells.dedup_by_key(|c| (c.row, c.col));
     }
 
     /// Empties a cell. Returns `true` if it had a part.
@@ -585,9 +617,8 @@ impl crate::Design {
                 continue;
             }
             if let Some(x) = self.cross_mut(id) {
-                for &(c, r) in cells {
-                    x.remove(c, r);
-                }
+                let gone: std::collections::HashSet<(i32, i32)> = cells.iter().copied().collect();
+                x.cells.retain(|c| !gone.contains(&(c.col, c.row)));
             }
             changed = true;
             if self.cross_ref(id).is_some_and(CrossStitch::is_empty) {
@@ -597,7 +628,8 @@ impl crate::Design {
         changed
     }
 
-    /// Puts parts into cells of the grid, in the color of `thread`. Returns
+    /// Puts parts into cells of the grid, in the color of `thread`, but not
+    /// into the cells of locked objects. Returns
     /// the object that has them, or `None` if nothing changed.
     pub fn cross_paint(
         &mut self,
@@ -605,6 +637,17 @@ impl crate::Design {
         thread: crate::ThreadId,
         cells: &[(i32, i32, Part)],
     ) -> Option<crate::ObjectId> {
+        // The cells of a locked color stay (ADR 0366).
+        let locked = self.cross_locked_cells(grid);
+        let free: Vec<(i32, i32, Part)>;
+        let cells = if locked.is_empty() {
+            cells
+        } else {
+            free = (cells.iter().copied())
+                .filter(|&(c, r, _)| !locked.contains(&(c, r)))
+                .collect();
+            &free
+        };
         if cells.is_empty() {
             return None;
         }
@@ -627,9 +670,7 @@ impl crate::Design {
         let target = self.cross_target(grid, thread);
         self.cross_take_cells(grid, &at, Some(target));
         if let Some(x) = self.cross_mut(target) {
-            for &(c, r, p) in cells {
-                x.set(c, r, p);
-            }
+            x.set_all(cells);
         }
         Some(target)
     }

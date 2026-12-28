@@ -679,7 +679,7 @@ impl AppState {
         let dialog = crate::dialog::FileDialog::new()
             .set_title(tr("Outlines of the design"))
             .add_filter(
-                tr("Vector artwork (SVG, PDF, AI, EPS, EMF, WMF)"),
+                tr("Vector artwork (SVG, PDF, AI, EPS, DXF, EMF, WMF, PLT, CGM)"),
                 &emb_formats::artwork::ARTWORK_EXTENSIONS,
             )
             .set_directory(self.dialog_dir());

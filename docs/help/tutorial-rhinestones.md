@@ -53,8 +53,9 @@ area with rows or rings of stones.
    four crosses round the stones, in the last color, "Template marks
    (pull out)". Sew them, put the template on the crosses, press the
    stones, and pull the crosses out.
-2. Click **Specialty > Rhinestones > Template**, and save the template:
-   SVG or DXF for a cutting machine, or PDF to print at full size.
+2. Click **Specialty > Rhinestones > Template**. In the window, click
+   **Save the Template…**: SVG or DXF for a cutting machine, or PDF to
+   print at full size.
 
 ![The stones and the template marks](rhinestones-marks)
 

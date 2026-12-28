@@ -34,9 +34,13 @@ pub struct CrossUi {
     /// three-quarter crosses take the corner of the cell nearest to the
     /// pointer.
     pub part: Part,
+    /// The chart tools (`cross_draw.rs`).
+    pub chart: crate::cross_draw::ChartUi,
     /// The drag that paints or erases now: its number (one undo step for
-    /// each drag) and the last grid point it was at.
-    stroke: Option<(u64, Point)>,
+    /// each drag), its grid and the last grid point it was at. The grid stays
+    /// for the drag: an eraser that takes the last cell of a grid away does
+    /// not go on in another one.
+    stroke: Option<(u64, CrossStitch, Point)>,
     strokes: u64,
 }
 
@@ -44,6 +48,7 @@ impl CrossUi {
     /// Another design comes in front: its cells are not of this stroke.
     pub fn end_stroke(&mut self) {
         self.stroke = None;
+        self.chart.end();
     }
 }
 
@@ -101,6 +106,9 @@ impl AppState {
                 cells.push((c, r, self.cross.part.at_corner(corner)));
             }
         }
+        if !erase && self.cross_color_locked(grid) {
+            return;
+        }
         let current = self.current_thread;
         let label = if erase { "Erase Cells" } else { "Paint cells" };
         let at: Vec<(i32, i32)> = cells.iter().map(|&(c, r, _)| (c, r)).collect();
@@ -146,7 +154,11 @@ impl AppState {
         let grid = self.cross_grid();
         let mut made = Vec::new();
         let mut cells = 0;
-        self.doc.edit(tr("Convert to cross stitch"), |d| {
+        let mut all_locked = false;
+        // On a copy first: a change of nothing makes no undo step.
+        let mut test = self.doc.design().clone();
+        {
+            let d = &mut test;
             for id in ids {
                 let Some(o) = d.object(id).cloned() else { continue };
                 let Some(regions) = emb_model::shaping::area_of(&o.kind) else {
@@ -156,11 +168,22 @@ impl AppState {
                     .iter()
                     .flat_map(|r| std::iter::once(r.outer.clone()).chain(r.holes.iter().cloned()))
                     .collect();
-                let inside: Vec<(i32, i32, Part)> = grid
+                let mut inside: Vec<(i32, i32, Part)> = grid
                     .cells_inside(&rings)
                     .into_iter()
                     .map(|(c, r)| (c, r, Part::Full))
                     .collect();
+                // A shape with no cell, or with only cells of a locked color,
+                // stays.
+                if inside.is_empty() {
+                    continue;
+                }
+                let locked = d.cross_locked_cells(&grid);
+                inside.retain(|&(c, r, _)| !locked.contains(&(c, r)));
+                if inside.is_empty() {
+                    all_locked = true;
+                    continue;
+                }
                 let index = d.index_of(id).unwrap_or(0);
                 d.remove_object(id);
                 let before: Vec<ObjectId> = d.objects().iter().map(|o| o.id).collect();
@@ -187,9 +210,16 @@ impl AppState {
                     }
                 }
             }
-        });
-        self.selection.set_all(made.iter().copied());
-        self.message = if made.is_empty() {
+        }
+        // A later shape can take all cells of an earlier one.
+        made.retain(|id| test.object(*id).is_some());
+        if !made.is_empty() {
+            self.doc.edit(tr("Convert to cross stitch"), |d| *d = test);
+            self.selection.set_all(made.iter().copied());
+        }
+        self.message = if made.is_empty() && all_locked {
+            tr("Nothing changed: these cells are locked, or they have this color.").into()
+        } else if made.is_empty() {
             tr("The shapes are smaller than one cell: no cross stitch. Use a smaller cell size.").into()
         } else {
             crate::i18n::fill(
@@ -262,7 +292,10 @@ pub fn tool_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState, m
     if st.tool == Tool::Backstitch {
         return line_input(response, st, map);
     }
-    let grid = st.cross_grid();
+    let grid = match &st.cross.stroke {
+        Some((_, grid, _)) => grid.clone(),
+        None => st.cross_grid(),
+    };
     let (primary, shift) = ui.input(|i| (i.pointer.primary_down(), i.modifiers.shift));
     let down = response.is_pointer_button_down_on() && primary;
     let pos = response.interact_pointer_pos().filter(|_| down);
@@ -273,13 +306,13 @@ pub fn tool_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState, m
         return;
     };
     let key = match st.cross.stroke {
-        Some((key, _)) => key,
+        Some((key, ..)) => key,
         None => {
             st.cross.strokes += 1;
             st.cross.strokes
         }
     };
-    let from = st.cross.stroke.map_or(g, |(_, last)| last);
+    let from = st.cross.stroke.as_ref().map_or(g, |(.., last)| *last);
     // The erase tool, or Shift with the cross-stitch tool, erases. (A right
     // drag pans the view, as with all tools.)
     let erase = st.tool == Tool::CrossErase || shift;
@@ -295,7 +328,7 @@ pub fn tool_input(ui: &egui::Ui, response: &egui::Response, st: &mut AppState, m
                 });
         }
     }
-    st.cross.stroke = Some((key, g));
+    st.cross.stroke = Some((key, grid, g));
 }
 
 /// The backstitch tool: each click adds a line from the last point to the
@@ -321,6 +354,9 @@ fn line_input(response: &egui::Response, st: &mut AppState, map: &ViewMap) {
         && a != h
     {
         let current = st.current_thread;
+        if st.cross_color_locked(&grid) {
+            return;
+        }
         let mut test = st.doc.design().clone();
         let t = thread_for_new(&mut test, current);
         if test.cross_add_line(&grid, t, a, h).is_some() {
@@ -349,6 +385,9 @@ pub fn draw_overlay(painter: &egui::Painter, ui: &egui::Ui, st: &AppState, map: 
     };
     if cell_px >= MIN_GRID_PX {
         draw_grid(painter, map, &grid, ink);
+    }
+    if st.tool.is_chart_tool() {
+        return crate::cross_draw::draw_overlay(painter, ui, st, map, &grid);
     }
     let hover = ui
         .input(|i| i.pointer.hover_pos())
@@ -417,7 +456,10 @@ fn draw_grid(painter: &egui::Painter, map: &ViewMap, grid: &CrossStitch, ink: Co
 
 /// The property bar of the cross-stitch tools: the part and the cell size.
 pub fn bar(ui: &mut egui::Ui, cross: &mut CrossUi, cell_mm: &mut f64, tool: Tool, selected: Option<f64>) {
-    if tool == Tool::CrossStitch {
+    if matches!(
+        tool,
+        Tool::CrossStitch | Tool::CrossShape | Tool::CrossFlood | Tool::CrossText
+    ) {
         egui::ComboBox::from_id_salt("cross_part")
             .selected_text(tr(cross.part.name()))
             .show_ui(ui, |ui| {
@@ -466,6 +508,8 @@ pub fn bar(ui: &mut egui::Ui, cross: &mut CrossUi, cell_mm: &mut f64, tool: Tool
     let hint = match tool {
         Tool::CrossStitch => tr("Drag over cells to put crosses in them. Shift+drag: erase."),
         Tool::CrossErase => tr("Drag over cells and lines to remove them."),
+        // The status line says what these do; the bar has their fields.
+        t if t.is_chart_tool() => return,
         _ => tr("Click corners or cell centers. Right click or Esc: end the line."),
     };
     ui.weak(hint);
@@ -653,6 +697,55 @@ mod tests {
 
     /// The cells of a fill with another object inside, and of a fill inside
     /// another object: the nesting stays.
+    /// The review of P34: a shape smaller than a cell went away, and a shape
+    /// on locked cells said that it is too small.
+    #[test]
+    fn a_shape_that_makes_no_cells_stays() {
+        let mut h = Harness::empty();
+        let small = emb_geom::Path::rect(emb_geom::BBox::from_center_size(Point::new(0.3, 0.3), 0.1, 0.1));
+        let large = emb_geom::Path::rect(emb_geom::BBox::from_center_size(Point::ZERO, 20.0, 20.0));
+        let ids = h.st.doc.edit("t", |d| {
+            let t = d.add_thread("Red", emb_model::Rgb(200, 0, 0));
+            [small, large].map(|outer| {
+                d.add_object(
+                    t,
+                    ObjectKind::Fill {
+                        outer,
+                        holes: vec![],
+                        params: Default::default(),
+                    },
+                )
+            })
+        });
+        let steps = h.st.doc.undo_len();
+        h.st.selection.set(ids[0]);
+        h.st.convert_to_cross();
+        assert!(h.st.doc.design().object(ids[0]).is_some());
+        assert_eq!(h.st.doc.undo_len(), steps);
+        assert_eq!(
+            h.st.message,
+            tr("The shapes are smaller than one cell: no cross stitch. Use a smaller cell size.")
+        );
+        // Another color with a lock has all the cells of the large one.
+        let grid = h.st.cross_grid();
+        h.st.doc.edit("t", |d| {
+            let blue = d.add_thread("Blue", emb_model::Rgb(0, 0, 200));
+            let cells: Vec<_> = (-30..30)
+                .flat_map(|c| (-30..30).map(move |r| (c, r, Part::Full)))
+                .collect();
+            d.cross_paint(&grid, blue, &cells);
+            d.lock_cross_color(&grid, blue, true);
+        });
+        h.st.selection.set(ids[1]);
+        let before = h.st.doc.design().clone();
+        h.st.convert_to_cross();
+        assert!(h.st.doc.design().same_content(&before));
+        assert_eq!(
+            h.st.message,
+            tr("Nothing changed: these cells are locked, or they have this color.")
+        );
+    }
+
     #[test]
     fn convert_keeps_objects_in_objects() {
         let mut h = Harness::empty();

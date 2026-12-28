@@ -89,11 +89,12 @@ de Ink/Stitch…** convierte una fuente de letras de Ink/Stitch: vea
 |---|---|---|---|
 | EMBPROJ | sí | sí | El proyecto de este programa: todos los objetos y ajustes. |
 | SVG | sí | sí | Arte vectorial y diseños de Ink/Stitch de entrada; contornos, la imagen del diseño y archivos de plóter de salida. |
-| PDF | sí | sí | Arte vectorial de entrada; hojas de trabajo, gráficos y plantillas de salida. |
-| AI, EPS, PS, EMF, WMF | sí | EMF | Arte vectorial. |
+| PDF | sí | sí | Arte vectorial de entrada; contornos, hojas de trabajo, gráficos y plantillas de salida. |
+| AI, EPS, PS, EMF, WMF | sí | EPS, EMF | Arte vectorial. |
+| SVGZ, PLT (HPGL), CGM | sí | no | Arte vectorial: un archivo SVG comprimido, un archivo de trazador, una imagen CGM binaria. |
 | CDR | no | no | Sin descripción pública: guarde el archivo como SVG, PDF o EPS. |
 | PNG, JPEG, BMP, TIFF, GIF | sí | PNG, GIF | Imágenes de fondo de entrada; imágenes del diseño y GIF animados de salida. |
-| DXF | sí | sí | Dibujos de entrada, como boceto; archivos de plóter de apliques y plantillas de strass de salida. |
+| DXF | sí | sí | Dibujos de entrada, como arte o como boceto; contornos, archivos de plóter de apliques y plantillas de strass de salida. |
 | CSV | sí | sí | Cartas de hilos, nombres de equipo y las existencias de hilo de entrada; propiedades del diseño, la lista de diseños, las existencias y los hilos por comprar de salida. |
 | GPL | sí | no | Cartas de hilos (paletas de GIMP). |
 | EMBFONT, BDF, FON | sí | EMBFONT | Fuentes de bordado y alfabetos; fuentes de mapa de bits. |

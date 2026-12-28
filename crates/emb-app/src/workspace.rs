@@ -2407,6 +2407,7 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
         let p = &mut cur;
         match st.tool {
             Tool::Select | Tool::Reshape => selection_fields(ui, st),
+            Tool::EditStones => crate::stone_edit::bar(ui, st),
             t @ (Tool::Stone | Tool::StoneRun | Tool::StoneFill) => {
                 crate::bling::bar(
                     ui,
@@ -2418,8 +2419,16 @@ pub fn property_bar(ui: &mut egui::Ui, st: &mut AppState) {
                 );
                 crate::bling::clearance_ui(ui, &mut s.output.stone_clearance_mm);
             }
-            t @ (Tool::CrossStitch | Tool::CrossErase | Tool::Backstitch) => {
+            t @ (Tool::CrossStitch
+            | Tool::CrossErase
+            | Tool::Backstitch
+            | Tool::CrossShape
+            | Tool::CrossFlood
+            | Tool::CrossBlock
+            | Tool::CrossText) => {
                 let selected = st.selected_cross_mm();
+                crate::cross_draw::bar(ui, st);
+                crate::cross_draw::lock_menu(ui, st);
                 crate::cross::bar(ui, &mut st.cross, &mut d.cross_cell_mm, t, selected);
             }
             Tool::Measure => {

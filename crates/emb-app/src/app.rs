@@ -123,6 +123,8 @@ pub struct AppState {
     pub cross: crate::cross::CrossUi,
     /// The stones of the design (rhinestones, P9).
     pub stone_cache: crate::bling::StoneCache,
+    /// The Edit Stones tool and the Cutting Template window (P34).
+    pub stone_ui: crate::stone_edit::StoneUi,
     pub tool: Tool,
     pub draw: DrawState,
     /// Per-object stitches, keyed by (ObjectId, revision).
@@ -1086,6 +1088,7 @@ impl AppState {
             current_thread: None,
             cross: Default::default(),
             stone_cache: Default::default(),
+            stone_ui: Default::default(),
             tool: Tool::Select,
             draw: DrawState::default(),
             stitch_cache: emb_stitch::StitchCache::default(),
@@ -1780,12 +1783,14 @@ impl AppState {
         // Delete and B (Break at Node) while a node is selected.
         if self.tool != Tool::Select {
             let node = self.tool == Tool::Reshape && self.has_selected_nodes();
+            let stones = self.has_selected_stones();
             let keys = ctx.input_mut(|i| {
                 [Key::Enter, Key::Backspace, Key::Escape, Key::B]
                     .map(|k| (k, (k != Key::B || node) && i.consume_key(Modifiers::NONE, k)))
             });
             // The key of the Delete command deletes the nodes.
-            if node && shortcuts::take(ctx, Cmd::Delete) {
+            let cells = self.has_cross_block();
+            if (node || stones || cells) && shortcuts::take(ctx, Cmd::Delete) {
                 self.draw_key(Key::Delete);
             }
             for (k, pressed) in keys {
@@ -1891,6 +1896,7 @@ impl AppState {
         }
         // The arrow keys move the selected nodes of the Reshape tool.
         let nodes = nudge != (0.0, 0.0) && self.tool == Tool::Reshape && self.nudge_nodes(nudge.0, nudge.1);
+        let nodes = nodes || nudge != (0.0, 0.0) && self.has_selected_stones() && self.nudge_stones(nudge.0, nudge.1);
         if nudge != (0.0, 0.0) && !nodes {
             self.nudge_selection(nudge.0, nudge.1);
         }
@@ -2514,6 +2520,8 @@ impl EmbApp {
         crate::quote::window(&ctx, st);
         crate::order::window(&ctx, st);
         crate::compare_machines::window(&ctx, st);
+        crate::stone_template::window(&ctx, st);
+        crate::stone_text::window(&ctx, st);
         crate::fabric_pictures::window(&ctx, st);
         crate::kerning::window(&ctx, st);
         crate::shortcuts::window(&ctx, st);

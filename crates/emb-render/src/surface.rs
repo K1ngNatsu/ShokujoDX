@@ -219,6 +219,9 @@ pub enum PieceKind {
     /// A rhinestone with a flat back: a flat table and a crown of eight
     /// facets.
     Stone { center: Point, radius: f64 },
+    /// A stone of another shape (P34, ADR 0362): a flat table and a slope
+    /// down to its outline. `half` is the most distance to the outline.
+    CutStone { half: f64 },
     /// Padding under the fabric (trapunto): a dome as high as `height` mm.
     Pad { height: f64 },
     /// A hole cut in the fabric (cutwork): what is behind shows.
@@ -270,6 +273,7 @@ impl Piece {
         match self.kind {
             PieceKind::Fabric { weave, size_mm } => PIECE_MM + crate::fabric::relief_of(weave, size_mm) / 2.0,
             PieceKind::Stone { radius, .. } => STONE_HEIGHT * radius,
+            PieceKind::CutStone { half } => STONE_HEIGHT * half,
             PieceKind::Pad { height } => height,
             PieceKind::Hole => 0.0,
         }
@@ -286,6 +290,21 @@ fn stone_height(dx: f64, dy: f64, radius: f64) -> Option<f64> {
     let p = FACETS.iter().map(|(c, s)| dx * c + dy * s).fold(f64::MIN, f64::max) / radius;
     let t = ((p - TABLE) / (1.0 - TABLE)).clamp(0.0, 1.0);
     Some(STONE_HEIGHT * radius * (1.0 - 0.7 * t))
+}
+
+/// The height of a stone of another shape at `d` mm inside its outline.
+fn cut_stone_height(d: f64, half: f64) -> f64 {
+    let t = (1.0 - d / (half * (1.0 - TABLE)).max(1e-9)).clamp(0.0, 1.0);
+    STONE_HEIGHT * half * (1.0 - 0.7 * t)
+}
+
+/// The distance from `q` to the outline `rings`: more than 0 inside it.
+fn depth_in(rings: &[Vec<Point>], q: Point) -> f64 {
+    let d = (rings.iter())
+        .flat_map(|r| (0..r.len()).map(move |i| (r[i], r[(i + 1) % r.len()])))
+        .map(|(a, b)| distance_to_segment(q, a, b))
+        .fold(f64::MAX, f64::min);
+    if inside(rings, q) { d } else { -d }
 }
 
 /// A round rise from 0 to 1 for `x` from 0 to 1 (a quarter of a circle).
@@ -640,6 +659,17 @@ impl Grid {
                         if let Some(h) = stone_height(q.x - center.x, q.y - center.y, radius) {
                             let i = y * self.w + x;
                             self.height[i] = self.height[i].max(h as f32);
+                        }
+                    }
+                }
+            }
+            PieceKind::CutStone { half } => {
+                for y in ys {
+                    for x in xs.clone() {
+                        let d = depth_in(&piece.rings, self.center(x, y));
+                        if d > 0.0 {
+                            let i = y * self.w + x;
+                            self.height[i] = self.height[i].max(cut_stone_height(d, half) as f32);
                         }
                     }
                 }
@@ -2133,6 +2163,26 @@ impl Laid {
                                 continue;
                             }
                             let hz = stone_height(dx, dy, radius).unwrap_or(0.0) as f32;
+                            let k = (py * w + px) as usize;
+                            let open = (1.0 - f64::from(t.cover[k]) / 255.0) * (1.0 - part);
+                            t.cover[k] = ((1.0 - open) * 255.0).round() as u8;
+                            if hz >= t.height[k] {
+                                t.height[k] = hz;
+                                t.color[k] = c;
+                                t.material[k] = material::STONE;
+                            }
+                        }
+                    }
+                }
+                PieceKind::CutStone { half } => {
+                    for py in ys.clone() {
+                        for px in xs.clone() {
+                            let d = depth_in(&piece.rings, center(x0 + px, y0 + py));
+                            let part = (d * ppm + 0.5).clamp(0.0, 1.0);
+                            if part <= 0.0 {
+                                continue;
+                            }
+                            let hz = cut_stone_height(d.max(0.0), half) as f32;
                             let k = (py * w + px) as usize;
                             let open = (1.0 - f64::from(t.cover[k]) / 255.0) * (1.0 - part);
                             t.cover[k] = ((1.0 - open) * 255.0).round() as u8;

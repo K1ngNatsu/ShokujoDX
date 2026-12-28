@@ -860,7 +860,10 @@ fn the_file_menu_fits_a_narrow_screen() {
             r.frame(vec![]);
         };
         tap(&mut r, "File > Import");
-        assert!(has("Import Artwork (SVG)…"), "the commands of Import show at {width}");
+        assert!(
+            has("Import Artwork (SVG, PDF, DXF)…"),
+            "the commands of Import show at {width}"
+        );
         assert!(
             right_of_menu() <= width,
             "the menu goes past the right edge at {width}: {}",
@@ -870,7 +873,7 @@ fn the_file_menu_fits_a_narrow_screen() {
             // One column: the groups do not show beside the commands.
             assert!(!has("File > Export") && has("File > Back"));
             tap(&mut r, "File > Back");
-            assert!(has("File > Export") && !has("Import Artwork (SVG)…"));
+            assert!(has("File > Export") && !has("Import Artwork (SVG, PDF, DXF)…"));
             tap(&mut r, "File > Export");
             assert!(has("Export Machine File…"));
         } else {

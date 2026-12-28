@@ -348,7 +348,7 @@ pub(crate) fn rebuild(owner: &ObjectKind, regions: &[Region], fill: &crate::Fill
                 .collect();
             vec![ObjectKind::Vector {
                 path: Path::joined(&rings),
-                style: *style,
+                style: style.clone(),
             }]
         }
         ObjectKind::Applique { pieces, params } => {
@@ -702,7 +702,7 @@ impl Design {
                 }
                 ObjectKind::Vector {
                     path: Path::joined(&paths),
-                    style: *style,
+                    style: style.clone(),
                 }
             }
             ObjectKind::Applique { params, .. } => {

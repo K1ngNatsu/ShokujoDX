@@ -51,11 +51,29 @@ pub fn draw(painter: &egui::Painter, rect: Rect, st: &AppState) {
         if let Some(fill) = style.fill {
             // Open subpaths fill as if closed (as in SVG).
             let rings: Vec<Vec<Pos2>> = lines.iter().map(|pl| screen(&pl.points)).collect();
-            painter.add(Shape::mesh(crate::applique::scanline_mesh(
-                &rings,
-                color32(fill).gamma_multiply(alpha),
-                rect,
-            )));
+            let mesh = match style.shown_gradient() {
+                Some(g) => {
+                    // The gradient on the screen.
+                    let q = |x, y| {
+                        let q = view.to_screen(rect, rot.apply(emb_geom::Point::new(x, y)));
+                        emb_geom::Point::new(f64::from(q.x), f64::from(q.y))
+                    };
+                    let (o, u, v) = (q(0.0, 0.0), q(1000.0, 0.0), q(0.0, 1000.0));
+                    let (u, v) = ((u - o) * 1e-3, (v - o) * 1e-3);
+                    let mut g = g.clone();
+                    g.transform(&emb_geom::Transform {
+                        a: u.x,
+                        b: u.y,
+                        c: v.x,
+                        d: v.y,
+                        e: o.x,
+                        f: o.y,
+                    });
+                    crate::art_gradient::mesh(&rings, &g, alpha, rect)
+                }
+                None => crate::applique::scanline_mesh(&rings, color32(fill).gamma_multiply(alpha), rect),
+            };
+            painter.add(Shape::mesh(mesh));
         }
         if let Some(stroke) = style.stroke {
             let width = (style.stroke_mm * view.scale()) as f32;
@@ -79,16 +97,22 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, path: &Pat
     ));
     let n = path.subpaths().len();
     ui.label(crate::i18n::fill("{} path{}", &[&n, &(if n == 1 { "" } else { "s" })]));
-    let mut s = *style;
+    let mut s = style.clone();
     ui.horizontal(|ui| {
         let mut on = s.fill.is_some();
         if ui.checkbox(&mut on, tr("Fill")).changed() {
             s.fill = on.then(|| style.stroke.unwrap_or(Rgb(128, 128, 128)));
+            s.gradient = None;
         }
-        if let Some(c) = s.fill.as_mut() {
+        if s.gradient.is_none()
+            && let Some(c) = s.fill.as_mut()
+        {
             color_button(ui, c);
         }
     });
+    if s.fill.is_some() {
+        crate::art_gradient::ui(ui, &mut s, path);
+    }
     ui.horizontal(|ui| {
         let mut on = s.stroke.is_some();
         if ui.checkbox(&mut on, tr("Line")).changed() {
@@ -129,7 +153,7 @@ pub fn properties(ui: &mut egui::Ui, st: &mut AppState, id: ObjectId, path: &Pat
 }
 
 /// A color swatch that opens a color picker.
-fn color_button(ui: &mut egui::Ui, c: &mut Rgb) {
+pub(crate) fn color_button(ui: &mut egui::Ui, c: &mut Rgb) {
     crate::color_pick::button(ui, c);
 }
 
@@ -193,6 +217,10 @@ struct Todo {
     object: Arc<DesignObject>,
     linked: bool,
     color: Option<Rgb>,
+    /// The fills of a straight gradient, one for each color (ADR 0360).
+    layers: Option<Vec<(Rgb, ObjectKind)>>,
+    /// A vector with a gradient that becomes one color.
+    flat: bool,
 }
 
 /// What Convert gives for each object, in the order of its list: the new
@@ -309,10 +337,22 @@ impl AppState {
                     _ if sketches > 0 || design.sketch_for(o.id).is_some() => return None,
                     _ => None,
                 };
+                let linked = design.is_linked(o.id);
+                let (mut layers, mut flat) = (None, false);
+                if let ObjectKind::Vector { path, style } = &o.kind
+                    && style.shown_gradient().is_some()
+                {
+                    if to == ConvertTo::Fill && !linked {
+                        layers = emb_model::gradient::convert(path, style, &design.current);
+                    }
+                    flat = layers.is_none();
+                }
                 Some(Todo {
                     object: o.clone(),
-                    linked: design.is_linked(o.id),
+                    linked,
                     color,
+                    layers,
+                    flat,
                 })
             })
             .collect();
@@ -354,7 +394,10 @@ impl AppState {
         }
         let made = todo
             .iter()
-            .map(|t| converted(&t.object.kind, t.linked, to, &setup.current, setup.width))
+            .map(|t| match &t.layers {
+                Some(l) => Some(l.iter().map(|x| x.1.clone()).collect()),
+                None => converted(&t.object.kind, t.linked, to, &setup.current, setup.width),
+            })
             .collect();
         self.finish_convert(setup, todo, made);
     }
@@ -443,6 +486,7 @@ impl AppState {
             }
             return;
         }
+        let flat = work.iter().filter(|w| w.0.flat).count();
         let one = move |k: &ObjectKind| {
             let mut new = one_for_one(k, to, &current, width)?;
             new.take_share(k);
@@ -486,6 +530,16 @@ impl AppState {
                             }
                         }
                     }
+                    // The fills of a gradient: a thread for each, one group.
+                    if let Some(layers) = &t.layers {
+                        let group = t.object.group.unwrap_or_else(|| d.new_group_id());
+                        for (nid, (color, _)) in ids.iter().zip(layers) {
+                            let thread = nearest_thread(d, *color);
+                            if let Some(o) = d.object_mut(*nid) {
+                                (o.thread, o.group) = (thread, Some(group));
+                            }
+                        }
+                    }
                     new.extend(ids);
                 }
                 Ok::<_, emb_model::ShapeError>(new)
@@ -499,6 +553,13 @@ impl AppState {
             return;
         };
         self.message = crate::i18n::fill("{} embroidery objects made.", &[&(new.len())]);
+        if flat > 0 {
+            self.message += " ";
+            self.message += &fill(
+                "{} gradient(s) became one color: only a straight gradient becomes a fill of its colors.",
+                &[&flat],
+            );
+        }
         self.selection.set_all(new);
     }
 
@@ -669,16 +730,20 @@ impl AppState {
         self.tell_lost_functions(colors.saturating_sub(self.doc.design().color_functions()));
     }
 
-    /// Asks for a file name and writes the object outlines as SVG.
+    /// Asks for a file name and writes the object outlines: SVG, PDF, EPS,
+    /// DXF or EMF, by the type of the file.
     pub fn export_outlines_dialog(&mut self) {
-        let Some(svg) = emb_render::svg::outlines(self.doc.design()) else {
+        if emb_render::svg::outlines(self.doc.design()).is_none() {
             self.message = tr("The design has no shapes to write.").into();
             return;
-        };
+        }
         let name = crate::i18n::fill("{} outlines.svg", &[&self.doc.design().name]);
         let Some(p) = crate::dialog::FileDialog::new()
-            .set_title(tr("Export outlines (SVG or EMF)"))
+            .set_title(tr("Export Outlines"))
             .add_filter(tr("SVG vector file"), &["svg"])
+            .add_filter(tr("PDF document"), &["pdf"])
+            .add_filter(tr("EPS vector file"), &["eps"])
+            .add_filter(tr("DXF drawing (lines only)"), &["dxf"])
             .add_filter(tr("EMF Windows metafile"), &["emf"])
             .set_directory(self.dialog_dir())
             .set_file_name(name)
@@ -686,13 +751,18 @@ impl AppState {
         else {
             return;
         };
-        let emf = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("emf"));
-        let bytes = if emf {
-            outlines_emf(self.doc.design())
-        } else {
-            svg.into_bytes()
+        self.export_outlines_to(&p);
+    }
+
+    /// Writes the object outlines to `p`, in the form of its type (SVG if it
+    /// has another one).
+    pub fn export_outlines_to(&mut self, p: &std::path::Path) {
+        let ext = p.extension().map(|e| e.to_string_lossy().to_ascii_lowercase());
+        let Some(bytes) = outlines_as(self.doc.design(), ext.as_deref().unwrap_or("svg")) else {
+            self.message = tr("The design has no shapes to write.").into();
+            return;
         };
-        match emb_geom::file::write(&p, bytes) {
+        match emb_geom::file::write(p, bytes) {
             Ok(()) => self.message = crate::i18n::fill("Outlines written to {}", &[&(p.display())]),
             Err(e) => {
                 self.notice = Some(Notice {
@@ -704,19 +774,13 @@ impl AppState {
     }
 }
 
-/// The outlines of the objects as an EMF file (P10 Milestone 6): the same
-/// shapes as the SVG outlines.
-pub fn outlines_emf(design: &emb_model::Design) -> Vec<u8> {
-    let shapes: Vec<emb_formats::emf::EmfShape> = emb_render::svg::outline_shapes(design)
-        .into_iter()
-        .map(|(path, style, _)| emb_formats::emf::EmfShape {
-            path,
-            fill: style.fill,
-            stroke: style.stroke,
-            stroke_mm: style.stroke_mm,
-        })
-        .collect();
-    emb_formats::emf::write_emf(&shapes)
+/// The outlines of the objects as a file of the type `ext`. `None` if there
+/// are none.
+pub fn outlines_as(design: &emb_model::Design, ext: &str) -> Option<Vec<u8>> {
+    match ext {
+        "pdf" | "eps" | "dxf" | "emf" => emb_formats::artwork_out::write(ext, &emb_render::svg::outline_shapes(design)),
+        _ => emb_render::svg::outlines(design).map(String::into_bytes),
+    }
 }
 
 /// The thread of the design with the color nearest to `c`; a new thread
@@ -768,11 +832,32 @@ pub fn convert_window(ctx: &egui::Context, st: &mut AppState) {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn outlines_go_to_each_type_of_file() {
+        let d = emb_cli::corpus::build("two-color-patch").unwrap();
+        for (ext, start) in [
+            ("svg", &b"<?xml"[..]),
+            ("pdf", b"%PDF-"),
+            ("eps", b"%!PS-Adobe"),
+            ("dxf", b"0\n"),
+            ("emf", &[1, 0, 0, 0]),
+        ] {
+            let bytes = super::outlines_as(&d, ext).unwrap();
+            let head = String::from_utf8_lossy(&bytes[..20]);
+            assert!(
+                bytes.starts_with(start) || head.trim_start().starts_with('0'),
+                "{ext}: {head}"
+            );
+            assert!(emb_formats::artwork::import_artwork(ext, &bytes, true).is_ok(), "{ext}");
+            assert!(super::outlines_as(&emb_model::Design::new("x"), ext).is_none(), "{ext}");
+        }
+    }
+
+    #[test]
     fn outlines_as_emf_read_back() {
         let d = emb_cli::corpus::build("two-color-patch").unwrap();
         let n = emb_render::svg::outline_shapes(&d).len();
         assert!(n > 0);
-        let back = emb_formats::emf::import_emf(&super::outlines_emf(&d), true).unwrap();
+        let back = emb_formats::emf::import_emf(&super::outlines_as(&d, "emf").unwrap(), true).unwrap();
         assert_eq!(back.objects.len(), n, "{:?}", back.warnings);
     }
 
@@ -830,6 +915,44 @@ mod tests {
             h.st.undo();
         }
         assert!(h.st.doc.design().same_content(&start));
+    }
+
+    /// P34 Milestone 1: a straight gradient becomes a fill for each color.
+    #[test]
+    fn a_gradient_converts_to_a_group_of_fills() {
+        let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="40mm" viewBox="0 0 100 40"><defs>
+            <linearGradient id="a"><stop offset="0" stop-color="#e02020"/><stop offset="1" stop-color="#2040c0"/></linearGradient>
+            <radialGradient id="b"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#208040"/></radialGradient></defs>
+            <rect width="40" height="40" fill="url(#a)"/><circle cx="75" cy="20" r="20" fill="url(#b)"/></svg>"##;
+        let mut h = Harness::empty();
+        h.st.import_svg_as(svg, "a.svg", ArtworkImport::Vectors);
+        let ids = vectors(&h);
+        assert_eq!(ids.len(), 2);
+        let start = h.st.doc.design().clone();
+        h.st.selection.set_all(ids.clone());
+        h.st.convert_vectors(ConvertTo::Fill);
+        let d = h.st.doc.design();
+        let fills: Vec<_> = (d.objects().iter())
+            .filter(|o| matches!(o.kind, ObjectKind::Fill { .. }))
+            .collect();
+        assert_eq!(fills.len(), 3, "two colors, and one for the round gradient");
+        assert!(fills[0].group.is_some() && fills[0].group == fills[1].group);
+        assert_eq!(fills[2].group, None);
+        assert_ne!(fills[0].thread, fills[1].thread);
+        for f in &fills[..2] {
+            let ObjectKind::Fill { params, .. } = &f.kind else {
+                unreachable!()
+            };
+            assert!(matches!(params.pattern, emb_model::FillPattern::Gradient { .. }));
+        }
+        assert!(h.st.message.contains("one color"), "{}", h.st.message);
+        assert_eq!(h.st.selection.len(), 3);
+        h.st.doc.undo();
+        assert!(h.st.doc.design().same_content(&start));
+        // A satin has one color.
+        h.st.selection.set(ids[0]);
+        h.st.convert_vectors(ConvertTo::Outline);
+        assert!(h.st.message.contains("one color"), "{}", h.st.message);
     }
 
     #[test]

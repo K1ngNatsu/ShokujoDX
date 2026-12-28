@@ -593,7 +593,7 @@ mod tests {
             .objects()
             .iter()
             .filter_map(|o| match &o.kind {
-                ObjectKind::Vector { path, style } => Some((path, *style)),
+                ObjectKind::Vector { path, style } => Some((path, style.clone())),
                 _ => None,
             })
             .collect();

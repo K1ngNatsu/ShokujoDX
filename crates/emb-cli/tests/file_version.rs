@@ -465,6 +465,37 @@ fn cases() -> Vec<Case> {
         d.tags = vec!["club".into()];
     });
     case!("part of a thread", 1, |d| d.threads[0].part = "Border".into());
+    // P34: artwork sews nothing, and stones have a template.
+    fn stones(d: &mut Design, f: impl FnOnce(&mut emb_model::Bling)) {
+        let points = vec![Point::new(0.0, 0.0), Point::new(10.0, 0.0)];
+        let layout = emb_model::BlingLayout::Stones { points };
+        let mut b = emb_model::Bling::new(emb_model::Stone::default(), layout);
+        f(&mut b);
+        let t = d.objects()[0].thread;
+        d.add_object(t, ObjectKind::Bling(Box::new(b)));
+    }
+    case!("round stones", 1, |d| stones(d, |_| {}));
+    case!("a turn of round stones", 1, |d| stones(d, |b| b.turn_deg = 20.0));
+    case!("stones of another shape", 2, |d| stones(d, |b| b.stone =
+        b.stone.with_shape(emb_model::StoneShape::Navette)));
+    case!("a stone changed by hand", 2, |d| stones(d, |b| {
+        b.edit_stones(&[Point::ZERO], &emb_model::bling::StoneChange::Turn(10.0));
+    }));
+    case!("a gradient of artwork", 1, |d| {
+        let path = Path::rect(BBox::from_center_size(Point::ZERO, 10.0, 10.0));
+        let mut style = emb_model::VectorStyle::filled(emb_model::Rgb(9, 9, 9));
+        let stop = |at, r| emb_model::gradient::GradientStop {
+            at,
+            color: emb_model::Rgb(r, 0, 0),
+        };
+        let place = emb_model::gradient::Gradient::place_over(&path, false, 0.0).unwrap();
+        style.set_gradient(emb_model::gradient::Gradient::new(
+            place,
+            &[stop(0.0, 0), stop(1.0, 200)],
+        ));
+        let t = d.objects()[0].thread;
+        d.add_object(t, ObjectKind::Vector { path, style });
+    });
     all
 }
 
@@ -510,8 +541,9 @@ fn a_new_setting_gives_version_2_and_no_other_design_does() {
         assert!(project::from_str(&text).unwrap().same_content(&d), "{name}");
         let sewn = emb_stitch::build_plan(&d, &Default::default(), &mut Default::default()).stitches;
         // Each case with version 2 does something, or the test shows nothing.
+        // Stones sew nothing: they have their template.
         assert!(
-            version == 1 || sewn.records != plain.records,
+            version == 1 || sewn.records != plain.records || !d.stones().is_empty(),
             "{name}: the same stitches"
         );
         if let Some(f) = &folder {

@@ -2,15 +2,22 @@
 //!
 //! The reader runs the drawing operators of the first page: paths (`m`,
 //! `l`, `c`, `v`, `y`, `h`, `re`), painting (`f`, `S`, `B` and the
-//! others), colors (gray, RGB, CMYK, spot and indexed), the transform (`cm`, `q`, `Q`)
-//! and form XObjects (`Do`). Clipping is not used. Text and images are
+//! others), colors (gray, RGB, CMYK, spot and indexed), straight and round
+//! gradients (a shading pattern, or `sh` in a clip path, ADR 0360), the
+//! transform (`cm`, `q`, `Q`) and form XObjects (`Do`). Else clipping is not
+//! used. Text and images are
 //! not imported (warnings). The PDF file structure is read with `lopdf`.
 //!
 //! PDF units are points (1/72 inch) with y up; the result is in mm with
 //! y down and the top-left of the page at (0, 0).
 
-use emb_geom::{Path, Point, text};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use emb_geom::{Path, Point, Transform, text};
 use emb_model::Rgb;
+use emb_model::gradient::{Gradient, GradientShape, GradientStop};
 use lopdf::{Dictionary, Document, Object, content::Content};
 
 use crate::svg::{Painted, SvgError, SvgImport, add_painted};
@@ -22,6 +29,14 @@ const MAX_FORM_DEPTH: usize = 12;
 /// The most forms that one page draws, and the most bytes of one stream.
 const MAX_FORMS: usize = 100_000;
 const MAX_STREAM: usize = 256 << 20;
+/// The most points that `sh` paints in all: a file can paint one clip path
+/// many times.
+const MAX_CLIP_POINTS: usize = 2_000_000;
+/// The most numbers in one list of a gradient: a file can use a gradient many
+/// times, and each time reads its lists.
+const MAX_LIST: usize = 512;
+/// The most gradients of one file: the others are gray.
+const MAX_GRADIENTS: usize = 20_000;
 
 /// A 2D affine transform as in PDF: [a b c d e f].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -65,6 +80,10 @@ struct GState {
     /// The color spaces of `sc` and `SC` (`cs`, `CS`), in `Reader::spaces`.
     fill_space: usize,
     stroke_space: usize,
+    /// The gradient of the fill, in `Reader::gradients`.
+    gradient: Option<usize>,
+    /// The clip path that `sh` paints, in `Reader::clips`.
+    clip: Option<usize>,
 }
 
 /// A color space of `cs` and `CS`.
@@ -210,6 +229,12 @@ struct Reader<'a> {
     text: usize,
     images: usize,
     patterns: usize,
+    gradients: Vec<Gradient>,
+    clips: Vec<Vec<Path>>,
+    /// The points that `sh` can still paint: a clip path can paint many times.
+    clip_points: usize,
+    /// The functions of the gradients that are read already, by address.
+    functions: RefCell<HashMap<usize, Option<Rc<Tint>>>>,
     /// The spot colors with a function that is not read: they are gray.
     spots: usize,
     /// The color spaces of the page; the first one is `Space::Device`.
@@ -365,7 +390,7 @@ impl<'a> Reader<'a> {
             Object::Stream(s) => (&s.dict, Some(s)),
             _ => return None,
         };
-        let list = |key: &[u8]| -> Option<Vec<f64>> { d.get_deref(key, doc).ok()?.as_array().ok().map(|a| nums(a)) };
+        let list = |key: &[u8]| self.list(d, key);
         match d.get_deref(b"FunctionType", doc).ok()?.as_i64().ok()? {
             2 => {
                 let c0 = list(b"C0").unwrap_or_else(|| vec![0.0]);
@@ -487,6 +512,7 @@ impl<'a> Reader<'a> {
         let painted = Painted {
             subs,
             fill: fill.then_some(g.fill),
+            gradient: g.gradient.filter(|_| fill).map(|k| self.gradients[k].clone()),
             stroke: stroke.then_some((g.stroke, width.max(0.1))),
             name: Some(format!("path {}", self.count)),
         };
@@ -504,9 +530,15 @@ impl<'a> Reader<'a> {
         let content = Content::decode(data).map_err(|e| SvgError::Parse(text::fill("PDF content: {}", &[&e])))?;
         let mut g = g0;
         let mut stack: Vec<GState> = Vec::new();
+        // The path in work becomes the clip path when it ends.
+        let mut clip = false;
         for op in &content.operations {
             let o = &op.operands;
             let v = || nums(o);
+            // Each new color takes the gradient away.
+            if matches!(op.operator.as_str(), "g" | "rg" | "k" | "cs" | "sc" | "scn") {
+                g.gradient = None;
+            }
             match op.operator.as_str() {
                 "q" => stack.push(g),
                 "Q" => g = stack.pop().unwrap_or(g0),
@@ -551,7 +583,15 @@ impl<'a> Reader<'a> {
                     }
                 }
                 "sc" | "scn" | "SC" | "SCN" => {
-                    if op.operator.starts_with('s') {
+                    if op.operator == "scn"
+                        && self.gradients.len() < MAX_GRADIENTS
+                        && let Some(Object::Name(name)) = o.last()
+                        && let Some(gr) = self.shading_pattern(name, resources, &g0)
+                    {
+                        g.fill = gr.mean_color();
+                        g.gradient = Some(self.gradients.len());
+                        self.gradients.push(gr);
+                    } else if op.operator.starts_with('s') {
                         g.fill = self.color_in(g.fill_space, o);
                     } else {
                         g.stroke = self.color_in(g.stroke_space, o);
@@ -629,7 +669,17 @@ impl<'a> Reader<'a> {
                 // End the path with no paint (also after a clip, W or W*).
                 "n" => {
                     self.end_sub();
-                    self.subs.clear();
+                    let subs = std::mem::take(&mut self.subs);
+                    if std::mem::take(&mut clip) && !subs.is_empty() {
+                        g.clip = Some(self.clips.len());
+                        self.clips.push(subs);
+                    }
+                }
+                "W" | "W*" => clip = true,
+                "sh" => {
+                    if let Some(Object::Name(name)) = o.first() {
+                        self.shading_fill(name, resources, &g);
+                    }
                 }
                 "BT" => self.text += 1,
                 "BI" => self.images += 1,
@@ -643,6 +693,173 @@ impl<'a> Reader<'a> {
             }
         }
         Ok(())
+    }
+
+    /// The gradient of the shading pattern `name`. The pattern has the space
+    /// of the page or of the form that draws (`base`).
+    fn shading_pattern(&self, name: &[u8], resources: Option<&'a Dictionary>, base: &GState) -> Option<Gradient> {
+        let doc = self.doc;
+        let patterns = resources?.get_deref(b"Pattern", doc).ok()?.as_dict().ok()?;
+        let p = patterns.get_deref(name, doc).ok()?.as_dict().ok()?;
+        if p.get_deref(b"PatternType", doc).ok()?.as_i64().ok()? != 2 {
+            return None;
+        }
+        let m = (p.get_deref(b"Matrix", doc).ok())
+            .and_then(|m| m.as_array().ok())
+            .and_then(|a| <[f64; 6]>::try_from(nums(a)).ok())
+            .map_or(Matrix::IDENTITY, Matrix);
+        self.shading(p.get(b"Shading").ok()?, resources, &m.then(&base.ctm))
+    }
+
+    /// The gradient of the shading `o` (axial or radial); `m` brings its
+    /// coordinates to the page.
+    fn shading(&self, o: &Object, resources: Option<&'a Dictionary>, m: &Matrix) -> Option<Gradient> {
+        let doc = self.doc;
+        let (_, o) = doc.dereference(o).ok()?;
+        let d = match o {
+            Object::Dictionary(d) => d,
+            Object::Stream(s) => &s.dict,
+            _ => return None,
+        };
+        let c = self.list(d, b"Coords")?;
+        let shape = match (d.get_deref(b"ShadingType", doc).ok()?.as_i64().ok()?, c.as_slice()) {
+            (2, &[x0, y0, x1, y1]) => GradientShape::Linear {
+                from: Point::new(x0, y0),
+                to: Point::new(x1, y1),
+            },
+            // From the small circle to the large one; the center is the one
+            // of the large circle.
+            (3, &[x0, y0, r0, x1, y1, r1]) => {
+                let (x, y, r) = if r1 >= r0 { (x1, y1, r1) } else { (x0, y0, r0) };
+                GradientShape::Radial {
+                    center: Point::new(x, y),
+                    u: Point::new(r, 0.0),
+                    v: Point::new(0.0, r),
+                }
+            }
+            _ => return None,
+        };
+        let space = self.base(d.get(b"ColorSpace").ok()?, resources);
+        let (_, function) = doc.dereference(d.get(b"Function").ok()?).ok()?;
+        let domain = self
+            .list(d, b"Domain")
+            .filter(|v| v.len() == 2)
+            .unwrap_or_else(|| vec![0.0, 1.0]);
+        // The function at even steps and on both sides of each of its joins.
+        let mut at: Vec<f64> = (0..=16).map(|k| f64::from(k) / 16.0).collect();
+        if let Ok(f) = function.as_dict()
+            && let Some(b) = self.list(f, b"Bounds")
+        {
+            for b in b.into_iter().take(64) {
+                let t = (b - domain[0]) / (domain[1] - domain[0]);
+                at.extend([t - 1e-6, t]);
+            }
+        }
+        at.retain(|t| (0.0..=1.0).contains(t));
+        at.sort_by(f64::total_cmp);
+        let mut stops = Vec::with_capacity(at.len());
+        for t in at {
+            let x = domain[0] + t * (domain[1] - domain[0]);
+            let values: Vec<f64> = match function {
+                Object::Array(parts) => (parts.iter().take(4))
+                    .filter_map(|f| self.function(f, x, 0)?.first().copied())
+                    .collect(),
+                f => self.function(f, x, 0)?,
+            };
+            stops.push(GradientStop {
+                at: t,
+                color: space.color(&values)?,
+            });
+        }
+        let inside_out = matches!(shape, GradientShape::Radial { .. }) && c[5] < c[2];
+        if let GradientShape::Radial { u, .. } = shape {
+            // The first color starts at the edge of the small circle.
+            let small = c[2].min(c[5]) / u.x.max(1e-9);
+            for s in &mut stops {
+                let t = if inside_out { 1.0 - s.at } else { s.at };
+                s.at = small + t * (1.0 - small);
+            }
+            if inside_out {
+                stops.reverse();
+            }
+        }
+        let mut g = Gradient::new(shape, &stops)?;
+        let to_mm = m.then(&self.page).0;
+        g.transform(&Transform {
+            a: to_mm[0],
+            b: to_mm[1],
+            c: to_mm[2],
+            d: to_mm[3],
+            e: to_mm[4],
+            f: to_mm[5],
+        });
+        g.is_sound().then_some(g)
+    }
+
+    /// The numbers of a list in `d`. `None` for a list that is too long.
+    fn list(&self, d: &Dictionary, key: &[u8]) -> Option<Vec<f64>> {
+        let a = d.get_deref(key, self.doc).ok()?.as_array().ok()?;
+        (a.len() <= MAX_LIST).then(|| nums(a))
+    }
+
+    /// The values of the function `o` at `x` (types 0, 2 and 3).
+    fn function(&self, o: &Object, x: f64, depth: usize) -> Option<Vec<f64>> {
+        let doc = self.doc;
+        let (_, f) = doc.dereference(o).ok()?;
+        let d = match f {
+            Object::Dictionary(d) => d,
+            Object::Stream(s) => &s.dict,
+            _ => return None,
+        };
+        if d.get_deref(b"FunctionType", doc).ok()?.as_i64().ok()? != 3 {
+            let mut read = self.functions.borrow_mut();
+            let tint = read
+                .entry(std::ptr::from_ref(f).addr())
+                .or_insert_with(|| self.tint(f).map(Rc::new));
+            return tint.as_ref().map(|t| t.of(x));
+        }
+        if depth > 3 {
+            return None;
+        }
+        let list = |key: &[u8]| self.list(d, key);
+        let (domain, bounds, encode) = (list(b"Domain")?, list(b"Bounds")?, list(b"Encode")?);
+        let parts = d.get_deref(b"Functions", doc).ok()?.as_array().ok()?;
+        let k = bounds.partition_point(|b| *b <= x).min(parts.len().checked_sub(1)?);
+        let lo = if k == 0 { *domain.first()? } else { bounds[k - 1] };
+        let hi = bounds.get(k).copied().or_else(|| domain.get(1).copied())?;
+        let (e0, e1) = (*encode.get(2 * k)?, *encode.get(2 * k + 1)?);
+        let t = if hi > lo { (x - lo) / (hi - lo) } else { 0.0 };
+        self.function(&parts[k], e0 + t * (e1 - e0), depth + 1)
+    }
+
+    /// `sh`: paints the clip path with the shading `name`.
+    fn shading_fill(&mut self, name: &[u8], resources: Option<&'a Dictionary>, g: &GState) {
+        let doc = self.doc;
+        let shading = resources
+            .and_then(|r| r.get_deref(b"Shading", doc).ok())
+            .and_then(|x| x.as_dict().ok())
+            .and_then(|x| x.get(name).ok())
+            .and_then(|s| self.shading(s, resources, &g.ctm));
+        let (Some(gradient), Some(k)) = (shading, g.clip) else {
+            self.patterns += 1;
+            return;
+        };
+        let subs = self.clips[k].clone();
+        let n: usize = subs.iter().map(|s| s.cmds.len()).sum();
+        let Some(left) = self.clip_points.checked_sub(n) else {
+            self.patterns += 1;
+            return;
+        };
+        self.clip_points = left;
+        self.count += 1;
+        let painted = Painted {
+            subs,
+            fill: Some(gradient.mean_color()),
+            gradient: Some(gradient),
+            stroke: None,
+            name: Some(format!("path {}", self.count)),
+        };
+        add_painted(&mut self.out, painted, self.vectors);
     }
 
     /// Draws XObject `name`: a form runs its own operators; an image is
@@ -782,6 +999,10 @@ pub fn import_pdf(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
         text: 0,
         images: 0,
         patterns: 0,
+        gradients: Vec::new(),
+        clips: Vec::new(),
+        clip_points: MAX_CLIP_POINTS,
+        functions: Default::default(),
         spots: 0,
         spaces: vec![Space::Device],
         named: Default::default(),
@@ -795,6 +1016,8 @@ pub fn import_pdf(data: &[u8], vectors: bool) -> Result<SvgImport, SvgError> {
         line_width: 1.0,
         fill_space: 0,
         stroke_space: 0,
+        gradient: None,
+        clip: None,
     };
     r.run(&content, resources, g, 0)?;
     let mut out = r.out;
@@ -861,6 +1084,88 @@ pub(crate) mod tests {
         let mut out = Vec::new();
         doc.save_to(&mut out).unwrap();
         out
+    }
+
+    /// A page with a straight and a round gradient, as patterns and with `sh`
+    /// in a clip path.
+    #[test]
+    fn gradients_of_a_page() {
+        let mut doc = Document::with_version("1.5");
+        let pages_id = doc.new_object_id();
+        let ops = "q 2 0 0 2 0 0 cm /Pattern cs /P1 scn 0 0 40 40 re f Q \
+                   q 50 0 50 50 re W n /S2 sh Q 1 0 0 rg 0 90 5 5 re f";
+        let content = doc.add_object(Stream::new(dictionary! {}, ops.as_bytes().to_vec()));
+        let f = |a: [i64; 3], b: [i64; 3]| {
+            dictionary! {
+                "FunctionType" => 2,
+                "Domain" => vec![0.into(), 1.into()],
+                "C0" => a.map(Object::from).to_vec(),
+                "C1" => b.map(Object::from).to_vec(),
+                "N" => 1,
+            }
+        };
+        let (red, green, blue) = ([1, 0, 0], [0, 1, 0], [0, 0, 1]);
+        let joined = dictionary! {
+            "FunctionType" => 3,
+            "Domain" => vec![0.into(), 1.into()],
+            "Bounds" => vec![Object::Real(0.25)],
+            "Encode" => vec![0.into(), 1.into(), 0.into(), 1.into()],
+            "Functions" => vec![f(red, green).into(), f(green, blue).into()],
+        };
+        let straight = dictionary! {
+            "ShadingType" => 2,
+            "ColorSpace" => "DeviceRGB",
+            "Coords" => vec![0.into(), 0.into(), 80.into(), 0.into()],
+            "Function" => joined,
+        };
+        let round = dictionary! {
+            "ShadingType" => 3,
+            "ColorSpace" => "DeviceRGB",
+            "Coords" => vec![75.into(), 25.into(), 5.into(), 75.into(), 25.into(), 25.into()],
+            "Function" => f(red, blue),
+        };
+        let page = doc.add_object(dictionary! {
+            "Type" => "Page",
+            "Parent" => pages_id,
+            "Contents" => content,
+            "Resources" => dictionary! {
+                "Pattern" => dictionary! { "P1" => dictionary! { "PatternType" => 2, "Shading" => straight } },
+                "Shading" => dictionary! { "S2" => round },
+            },
+        });
+        doc.objects.insert(
+            pages_id,
+            Object::Dictionary(dictionary! {
+                "Type" => "Pages",
+                "Kids" => vec![page.into()],
+                "Count" => 1,
+                "MediaBox" => vec![0.into(), 0.into(), 100.into(), 100.into()],
+            }),
+        );
+        let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+        doc.trailer.set("Root", catalog);
+        let mut data = Vec::new();
+        doc.save_to(&mut data).unwrap();
+        let r = import_pdf(&data, true).unwrap();
+        assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+        assert_eq!(r.objects.len(), 3);
+        let g = |k: usize| match &r.objects[k].kind {
+            ObjectKind::Vector { style, .. } => style.gradient.clone(),
+            _ => panic!("not a vector"),
+        };
+        let at = |x: f64, y: f64| Point::new(x * MM_PER_PT, (100.0 - y) * MM_PER_PT);
+        // A pattern has the space of the page, not of the `cm` before it.
+        let a = g(0).unwrap();
+        assert_eq!(a.color_at(at(0.0, 9.0)), Rgb(255, 0, 0));
+        assert_eq!(a.color_at(at(20.0, 9.0)), Rgb(0, 255, 0));
+        assert_eq!(a.color_at(at(80.0, 9.0)), Rgb(0, 0, 255));
+        let b = g(1).unwrap();
+        assert_eq!(b.color_at(at(75.0, 27.0)), Rgb(255, 0, 0), "inside the small circle");
+        assert_eq!(b.color_at(at(75.0, 50.0)), Rgb(0, 0, 255));
+        assert!((b.place(at(90.0, 25.0)) - 0.6).abs() < 1e-6);
+        let box_of = r.objects[1].kind.control_bbox().unwrap();
+        assert!((box_of.width() - 50.0 * MM_PER_PT).abs() < 1e-6, "the clip path");
+        assert!(g(2).is_none(), "a plain color after a gradient");
     }
 
     #[test]
@@ -1071,6 +1376,51 @@ pub(crate) mod tests {
         .unwrap();
         assert_eq!(r.objects[0].color, Rgb(0, 0, 255));
         assert_eq!(r.objects[1].color, Rgb(255, 255, 255));
+    }
+
+    /// The review of P34: a gradient with 100,000 colors was read again for
+    /// each shape, so a small file took minutes.
+    #[test]
+    fn a_gradient_with_a_very_long_list_is_quick() {
+        let steps = |n: usize| {
+            let part = || {
+                Object::Dictionary(dictionary! {
+                    "FunctionType" => 2,
+                    "Domain" => vec![0.into(), 1.into()],
+                    "C0" => vec![1.into(), 0.into(), 0.into()],
+                    "C1" => vec![0.into(), 0.into(), 1.into()],
+                    "N" => 1,
+                })
+            };
+            let bounds: Vec<Object> = (1..n).map(|k| Object::Real(k as f32 / n as f32)).collect();
+            let encode: Vec<Object> = (0..2 * n).map(|k| (k as i64 % 2).into()).collect();
+            let function = dictionary! {
+                "FunctionType" => 3,
+                "Domain" => vec![0.into(), 1.into()],
+                "Bounds" => bounds,
+                "Encode" => encode,
+                "Functions" => (0..n.min(1000)).map(|_| part()).collect::<Vec<_>>(),
+            };
+            let shading = dictionary! {
+                "ShadingType" => 2,
+                "ColorSpace" => "DeviceRGB",
+                "Coords" => vec![0.into(), 0.into(), 9.into(), 0.into()],
+                "Function" => function,
+            };
+            let pattern = dictionary! { "PatternType" => 2, "Shading" => shading };
+            dictionary! { "Pattern" => dictionary! { "P1" => pattern } }
+        };
+        let page = format!("/Pattern cs {}", "/P1 scn 0 0 9 9 re f ".repeat(300));
+        let from = std::time::Instant::now();
+        let r = import_pdf(&pdf_with(&page, steps(100_000), None), true).unwrap();
+        assert_eq!(r.objects.len(), 300);
+        assert!(from.elapsed().as_secs() < 10, "{:?}", from.elapsed());
+        // A gradient with a usual number of parts stays a gradient.
+        let r = import_pdf(&pdf_with(&page, steps(8), None), true).unwrap();
+        let ObjectKind::Vector { style, .. } = &r.objects[0].kind else {
+            panic!("a vector");
+        };
+        assert!(style.shown_gradient().is_some());
     }
 
     #[test]

@@ -53,9 +53,9 @@ eine Fläche mit Reihen oder Ringen von Steinen.
    „Template marks (pull out)“. Sticken Sie sie, legen Sie die Schablone
    auf die Kreuze, pressen Sie die Steine, und ziehen Sie die Kreuze
    heraus.
-2. Klicken Sie auf **Spezial > Strasssteine > Vorlage**, und speichern Sie
-   die Schablone: SVG oder DXF für einen Schneideplotter, oder PDF, um sie
-   in echter Größe zu drucken.
+2. Klicken Sie auf **Spezial > Strasssteine > Vorlage**. Klicken Sie im
+   Fenster auf **Schablone speichern…**: SVG oder DXF für einen
+   Schneideplotter, oder PDF, um sie in echter Größe zu drucken.
 
 ![Die Steine und die Schablonenmarken](rhinestones-marks)
 

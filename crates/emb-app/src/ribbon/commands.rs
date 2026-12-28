@@ -714,6 +714,8 @@ pub enum Cmd {
     ToStonesCenter,
     /// The rhinestone template (SVG, DXF or PDF).
     StoneTemplate,
+    /// The Stone Lettering window (P34 Milestone 3).
+    StoneLettering,
     /// Sewn marks to put the rhinestone template in place.
     TemplateMarks,
     CombineApplique,
@@ -787,6 +789,11 @@ pub fn tool_icon(t: Tool) -> Icon {
         Tool::CrossStitch => g(ph::X_SQUARE),
         Tool::CrossErase => g(ph::ERASER),
         Tool::Backstitch => g(ph::LINE_SEGMENTS),
+        Tool::CrossShape => g(ph::SHAPES),
+        Tool::CrossFlood => g(ph::PAINT_BUCKET),
+        Tool::CrossBlock => g(ph::SELECTION_PLUS),
+        Tool::CrossText => g(ph::TEXT_T),
+        Tool::EditStones => g(ph::SELECTION),
         Tool::Stone => g(ph::DIAMOND),
         Tool::StoneRun => g(ph::DOTS_THREE_OUTLINE),
         Tool::StoneFill => g(ph::DOTS_NINE),
@@ -1058,17 +1065,17 @@ impl Cmd {
             Cmd::ImportSvg => (
                 g(ph::FILE_SVG),
                 tr("Import Artwork"),
-                tr("Make objects from vector artwork: SVG, PDF, AI, EPS, EMF or WMF."),
+                tr("Make objects from vector artwork: SVG, PDF, AI, EPS, DXF, EMF, WMF, PLT or CGM."),
             ),
             Cmd::ImportSvgLines => (
                 g(ph::PATH),
                 tr("Import as Lines"),
-                tr("Make running-stitch lines from an SVG file: the outline of each shape and each stroke."),
+                tr("Make running-stitch lines from an artwork file: the outline of each shape and each stroke."),
             ),
             Cmd::ImportSvgVectors => (
                 g(ph::FILE_ARROW_DOWN),
                 tr("Import as Vectors"),
-                tr("Add the paths of an SVG file as vector artwork with no stitches. Convert them later."),
+                tr("Add the paths of an artwork file as vector artwork with no stitches. Convert them later."),
             ),
             Cmd::Convert(to) => (
                 match to {
@@ -1286,7 +1293,7 @@ impl Cmd {
             Cmd::ExportOutlines => (
                 g(ph::FILE_ARROW_UP),
                 tr("Export Outlines"),
-                tr("Write the shapes of the objects as SVG or EMF paths, for vector programs and cutters."),
+                tr("Write the shapes of the objects as SVG, PDF, EPS, DXF or EMF, for vector programs and cutters."),
             ),
             Cmd::LoadPicture => (
                 g(ph::IMAGE),
@@ -2338,12 +2345,21 @@ impl Cmd {
                  Again: the crosses go back to the corners of the stones.",
                 ),
             ),
+            Cmd::StoneLettering => (
+                g(ph::TEXT_AA),
+                tr("Stone Lettering"),
+                tr(
+                    "Letters that are made for rhinestones. Choose the stone and one of the heights for it: \
+                 no stones overlap, and the letters are easy to read.",
+                ),
+            ),
             Cmd::StoneTemplate => (
                 g(ph::SCISSORS),
                 tr("Template"),
                 tr(
                     "The rhinestone template: a hole for each stone, a little larger than the stone, and \
-                 registration marks, at real size. SVG or DXF for a cutter, or PDF on paper.",
+                 registration marks, at real size. One file or a file for each color, SVG or DXF for a \
+                 cutter, or PDF on paper.",
                 ),
             ),
             Cmd::ToStonesCenter => (
@@ -2693,6 +2709,7 @@ impl Cmd {
                 | Cmd::PatternSheet
                 | Cmd::CrossChart
                 | Cmd::StoneTemplate
+                | Cmd::StoneLettering
                 | Cmd::HoopTemplate
                 | Cmd::OutputHoopings
                 | Cmd::OutputDesign
@@ -2797,7 +2814,6 @@ impl Cmd {
                 | Cmd::CutterFile
                 | Cmd::PatternSheet
                 | Cmd::CrossChart
-                | Cmd::StoneTemplate
                 | Cmd::PictureToCross
                 | Cmd::LoadPicture
                 | Cmd::PastePicture

@@ -13,6 +13,7 @@ emb-model.workspace = true
 emb-stitch.workspace = true
 rhai.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # The clock of the browser, for the time limit (as in emb-app).

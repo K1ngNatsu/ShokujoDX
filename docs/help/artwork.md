@@ -2,7 +2,7 @@
 id: artwork
 title: Vector artwork and shaping
 group: design
-keywords: parallel lines, border position, inside, outside, centered, vector, artwork, svg, pdf, ai, emf, wmf, import, draw artwork, convert, to fill, to satin, to outline, to vector, recognize outlines, shaping, weld, intersect, exclude, combine, front minus back, back minus front, flatten, divide, remove overlaps, unlink, linked, keep originals, overlap, border trace, offsets, outlines, add border, export outlines, cutter, center line
+keywords: parallel lines, border position, inside, outside, centered, vector, artwork, svg, pdf, ai, emf, wmf, eps, dxf, plt, hpgl, cgm, svgz, gradient, color gradient, straight gradient, round gradient, import, draw artwork, convert, to fill, to satin, to outline, to vector, recognize outlines, shaping, weld, intersect, exclude, combine, front minus back, back minus front, flatten, divide, remove overlaps, unlink, linked, keep originals, overlap, border trace, offsets, outlines, add border, export outlines, cutter, center line
 ---
 # Vector artwork and shaping
 
@@ -12,9 +12,9 @@ convert it to embroidery.
 
 ## Import artwork
 
-Click **Artwork > Import > Import** and choose a file: SVG, PDF, AI, EPS,
-PostScript, EMF or WMF (a DXF drawing opens as a [sketch](sketch)). The
-program asks what you want to do with it:
+Click **Artwork > Import > Import** and choose a file: SVG, SVGZ, PDF, AI,
+EPS, PostScript, DXF, PLT (HPGL), CGM, EMF or WMF. The program asks what
+you want to do with it:
 
 - **Embroidery objects**: the paths become fills and lines with stitches at
   once.
@@ -22,6 +22,8 @@ program asks what you want to do with it:
   them later.
 - **Lines only**: the outline of each shape and each stroke becomes a
   running-stitch line.
+- For a DXF drawing, **A sketch** makes a [sketch](sketch) with
+  dimensions.
 - For a machine file, **Add it to this design** adds its stitches as stitch
   objects, and **Open it as a design** opens it in a tab of its own.
 
@@ -32,6 +34,11 @@ text to outlines before you save the file. A CDR file has no public
 description, so the program cannot read it: in the program that made the
 file, save it as SVG, PDF or EPS.
 
+A DXF file and a PLT file have lines and no areas. Lines that meet at
+their ends become one shape. The size comes from the unit of the drawing;
+if the file does not say its unit, a message tells you which size the
+program used. Text in these files is not imported.
+
 You can also drag an SVG or PDF file onto the window. An SVG file of
 Ink/Stitch opens as a new design with its settings (see [File
 formats](file-formats)).
@@ -41,6 +48,16 @@ formats](file-formats)).
 Turn on **Artwork > Draw Artwork**. The draw tools (Fill Shape, Line,
 Freehand, Rectangle, Ellipse, Star) then make vector artwork in place of
 embroidery objects. Turn it off to draw embroidery again.
+
+In Object Properties, a vector has a **Fill** and an **Outline**. The fill
+can be **Solid**, **Straight** (a gradient along a line) or **Round** (a
+gradient from the middle to the edge). For a gradient:
+
+- Each color has a place from 0 % to 100 %. **Add a Color** puts one more
+  in the widest gap, and × removes one. A gradient has 16 colors at most.
+- **Angle** is the direction of a straight gradient. **Reverse** turns the
+  colors round. **Fit to Shape** lays the gradient over the whole shape
+  again.
 
 **Vectors** shows or hides the artwork. **Dim Vectors** shows it pale, so
 the stitches stand out.
@@ -59,6 +76,12 @@ Select vectors, then:
   along it. When it takes more than a moment, a window shows how far it
   is, with a **Stop** button that keeps the objects as they are.
 - **To Outline**: all paths become one running-stitch line.
+
+**To Fill** with a straight gradient makes a fill for each color, in one
+group; from more than 6 colors, it takes the 6 that show the most. The rows of each fill get closer where its color is strong and more
+open where it goes over into the next color, so the threads mix. A round
+gradient becomes a fill of its middle color, and so do To Satin and To
+Outline; a message tells you so.
 
 The three commands also make a fill, a satin column or a line again from
 its shape, as another kind. The new object takes the thread and the place
@@ -218,6 +241,9 @@ the corner. The canvas shows all lines before you add them.
 
 ## Export outlines
 
-**Output > Export Outlines** writes the shapes of the objects as SVG or
-EMF paths, for vector programs and cutters. For appliqué pieces, use
+**Output > Export Outlines** writes the shapes of the objects at real
+size, for vector programs and cutters. The type of the file is your choice:
+SVG, PDF, EPS, DXF or EMF. SVG, PDF and EPS keep the gradients. EMF has the
+middle color of a gradient. DXF has only the lines, with a layer for each
+color. For appliqué pieces, use
 **Digitize > Cutter File**.

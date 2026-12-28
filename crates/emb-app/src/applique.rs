@@ -978,7 +978,7 @@ fn cloth_mesh(rings: &[Vec<Pos2>], texture: egui::TextureId, clip: Rect, uv: imp
 
 /// Calls `add` for each part of a screen line that is in the rings
 /// (even-odd).
-fn scanlines(rings: &[Vec<Pos2>], clip: Rect, mut add: impl FnMut(Rect)) {
+pub(crate) fn scanlines(rings: &[Vec<Pos2>], clip: Rect, mut add: impl FnMut(Rect)) {
     let (mut top, mut bottom) = (f32::INFINITY, f32::NEG_INFINITY);
     for r in rings {
         for p in r {

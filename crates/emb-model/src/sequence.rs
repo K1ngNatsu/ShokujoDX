@@ -7,10 +7,11 @@
 //! All operations keep the relative order of the objects that they move.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use emb_geom::{BBox, Point};
 
-use crate::{Design, ObjectId, SewUnit, ThreadId};
+use crate::{Design, DesignObject, ObjectId, SewUnit, ThreadId};
 
 /// Direction for [`Design::step_objects`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -180,7 +181,8 @@ impl Design {
             return false;
         }
         let old = self.order();
-        let items = self.sew_units();
+        let units = self.sew_units();
+        let items: Vec<SewUnit> = units.iter().filter(|u| u.sews()).cloned().collect();
         // The first and the last thread of each unit of `out`: the threads
         // between them change in each order.
         let mut ends: Vec<(ThreadId, ThreadId)> = Vec::with_capacity(items.len());
@@ -257,9 +259,9 @@ impl Design {
         // Objects with more threads, or inside another one: never more changes
         // than before, and no new order for nothing.
         let many = |u: &SewUnit| u.threads.len() > 1 || u.objects.len() > 1;
-        let more = out.iter().any(many) && in_a_row(&out).len() >= in_a_row(&self.sew_units()).len();
+        let more = out.iter().any(many) && in_a_row(&out).len() >= in_a_row(&units).len();
         if !more {
-            self.objects = out.into_iter().flat_map(|u| u.objects).collect();
+            self.objects = in_places(units, out);
         }
         self.order() != old
     }
@@ -273,18 +275,19 @@ impl Design {
     /// (a border must not get the knife, ADR 0334).
     pub fn group_by_color(&mut self) -> bool {
         let old = self.order();
-        let units = self.sew_units();
+        let all = self.sew_units();
+        let units: Vec<SewUnit> = all.iter().filter(|u| u.sews()).cloned().collect();
         let cuts = |u: &SewUnit| u.threads.iter().any(|t| self.is_borer(*t));
-        let mut out = Vec::with_capacity(self.objects.len());
+        let mut out: Vec<SewUnit> = Vec::with_capacity(units.len());
         for part in units.chunk_by(|a, b| cuts(a) == cuts(b)) {
             let order = if cuts(&part[0]) {
                 (0..part.len()).collect()
             } else {
                 by_color(part)
             };
-            out.extend(order.into_iter().flat_map(|i| part[i].objects.iter().cloned()));
+            out.extend(order.into_iter().map(|i| part[i].clone()));
         }
-        self.objects = out;
+        self.objects = in_places(all, out);
         self.order() != old
     }
 
@@ -292,6 +295,17 @@ impl Design {
     pub fn is_borer(&self, t: ThreadId) -> bool {
         self.thread(t).is_some_and(|t| t.borer)
     }
+}
+
+/// The objects of `all` with its units that sew in the order `sewn`. What does
+/// not sew (rhinestones, artwork, a sketch) stays at its place: it has no
+/// color change.
+fn in_places(all: Vec<SewUnit>, sewn: Vec<SewUnit>) -> Vec<Arc<DesignObject>> {
+    let mut sewn = sewn.into_iter();
+    all.into_iter()
+        .filter_map(|u| if u.sews() { sewn.next() } else { Some(u) })
+        .flat_map(|u| u.objects)
+        .collect()
 }
 
 /// The places of `units` in an order by thread ([`Design::group_by_color`]).
@@ -341,7 +355,9 @@ fn by_color(units: &[SewUnit]) -> Vec<usize> {
 /// The threads of the units one after the other, with no thread two times in
 /// a row.
 fn in_a_row(units: &[SewUnit]) -> Vec<ThreadId> {
-    let mut v: Vec<ThreadId> = units.iter().flat_map(|u| u.threads.iter().copied()).collect();
+    let mut v: Vec<ThreadId> = (units.iter().filter(|u| u.sews()))
+        .flat_map(|u| u.threads.iter().copied())
+        .collect();
     v.dedup();
     v
 }

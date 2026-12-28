@@ -13,13 +13,14 @@ nach.
 
 ## Vektorgrafik
 
-Eine Vektordatei hat Formen, keine Pixel: SVG, PDF, AI, EPS, EMF oder WMF.
+Eine Vektordatei hat Formen, keine Pixel: SVG, PDF, AI, EPS, DXF, EMF oder
+WMF.
 Es gibt drei Wege, eine Vektordatei in das Programm zu bringen:
 
 - **Datei > Öffnen** öffnet eine SVG-Datei als neues Design.
-- **Datei > Grafik importieren (SVG)** erstellt sofort Objekte mit
+- **Datei > Grafik importieren (SVG, PDF, DXF)** erstellt sofort Objekte mit
   Stichen: Füllungen, Satins und Umrisse.
-- **Datei > Grafik als Vektoren importieren (SVG)** fügt die Formen als
+- **Datei > Grafik als Vektoren importieren** fügt die Formen als
   Vektorgrafik ohne Stiche hinzu. Bereinigen Sie zuerst die Formen, und
   wandeln Sie sie dann um. Diese Anleitung macht es so.
 

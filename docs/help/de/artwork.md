@@ -2,7 +2,7 @@
 id: artwork
 title: Vektorgrafik und Formen
 group: design
-keywords: parallele linien, position des rands, innen, außen, mittig, vektor, grafik, svg, pdf, ai, emf, wmf, importieren, grafik zeichnen, umwandeln, zu füllung, zu satin, zu umriss, zu vektor, umrisse erkennen, formen, verschmelzen, schnittmenge, ausschließen, kombinieren, vorne minus hinten, hinten minus vorne, abflachen, teilen, überlappungen entfernen, verknüpfung lösen, verknüpft, originale behalten, überlappung, randkontur, konturen, umrisse, rand hinzufügen, umrisse exportieren, schneideplotter, Mittellinie
+keywords: parallele linien, position des rands, innen, außen, mittig, vektor, grafik, svg, pdf, ai, emf, wmf, eps, dxf, plt, hpgl, cgm, svgz, farbverlauf, verlauf, gerader verlauf, runder verlauf, importieren, grafik zeichnen, umwandeln, zu füllung, zu satin, zu umriss, zu vektor, umrisse erkennen, formen, verschmelzen, schnittmenge, ausschließen, kombinieren, vorne minus hinten, hinten minus vorne, abflachen, teilen, überlappungen entfernen, verknüpfung lösen, verknüpft, originale behalten, überlappung, randkontur, konturen, umrisse, rand hinzufügen, umrisse exportieren, schneideplotter, Mittellinie
 ---
 # Vektorgrafik und Formen
 
@@ -13,9 +13,8 @@ weg. Sie benutzen sie als Vorlage, oder Sie wandeln sie in Stickerei um.
 ## Grafik importieren
 
 Klicken Sie auf **Grafik > Importieren > Importieren** und wählen Sie eine
-Datei: SVG, PDF, AI, EPS, PostScript, EMF oder WMF (eine DXF-Zeichnung
-öffnet sich als [Skizze](sketch)). Das Programm fragt, was Sie damit tun
-möchten:
+Datei: SVG, SVGZ, PDF, AI, EPS, PostScript, DXF, PLT (HPGL), CGM, EMF oder
+WMF. Das Programm fragt, was Sie damit tun möchten:
 
 - **Stickobjekte**: Die Pfade werden sofort zu Füllungen und Linien mit
   Stichen.
@@ -23,6 +22,8 @@ möchten:
   später um.
 - **Nur Linien**: Der Umriss jeder Form und jeder Strich wird zu einer
   Steppstichlinie.
+- Bei einer DXF-Zeichnung macht **Eine Skizze** daraus eine
+  [Skizze](sketch) mit Maßen.
 - Bei einer Maschinendatei fügt **In dieses Design einfügen** ihre Stiche
   als Stichobjekte hinzu, und **Als Design öffnen** öffnet sie in einem
   eigenen Tab.
@@ -35,6 +36,12 @@ CDR-Datei hat keine öffentliche Beschreibung, darum kann das Programm sie
 nicht lesen: Speichern Sie die Datei in dem Programm, das sie gemacht hat,
 als SVG, PDF oder EPS.
 
+Eine DXF-Datei und eine PLT-Datei haben Linien und keine Flächen. Linien,
+die sich an ihren Enden treffen, werden zu einer Form. Die Größe kommt aus
+der Einheit der Zeichnung; nennt die Datei ihre Einheit nicht, sagt eine
+Meldung, welche Größe das Programm benutzt hat. Text in diesen Dateien wird
+nicht importiert.
+
 Sie können eine SVG- oder PDF-Datei auch auf das Fenster ziehen. Eine
 SVG-Datei von Ink/Stitch öffnet sich als neues Design mit ihren
 Einstellungen (siehe [Dateiformate](file-formats)).
@@ -45,6 +52,18 @@ Schalten Sie **Grafik > Grafik zeichnen** ein. Die Zeichenwerkzeuge
 (Füllform, Linie, Freihand, Rechteck, Ellipse, Stern) erstellen dann
 Vektorgrafik statt Stickobjekten. Schalten Sie es aus, um wieder Stickerei
 zu zeichnen.
+
+In den Objekteigenschaften hat ein Vektor eine **Füllung** und einen
+**Umriss**. Die Füllung kann **Einfarbig**, **Gerade** (ein Verlauf entlang
+einer Linie) oder **Rund** (ein Verlauf von der Mitte zum Rand) sein. Für
+einen Verlauf gilt:
+
+- Jede Farbe hat einen Platz von 0 % bis 100 %. **Farbe hinzufügen** setzt
+  eine weitere in die breiteste Lücke, und × entfernt eine. Ein Verlauf hat
+  höchstens 16 Farben.
+- **Winkel** ist die Richtung eines geraden Verlaufs. **Umkehren** dreht die
+  Reihenfolge der Farben um. **An Form anpassen** legt den Verlauf wieder
+  über die ganze Form.
 
 **Vektoren** zeigt oder verbirgt die Grafik. **Vektoren abdunkeln** zeigt
 sie blass, damit die Stiche hervortreten.
@@ -66,6 +85,12 @@ Wählen Sie Vektoren aus, dann:
   Fortschritt, mit einer Schaltfläche **Stopp**, die die Objekte so lässt,
   wie sie sind.
 - **Zu Umriss**: Alle Pfade werden zu einer Steppstichlinie.
+
+**Zu Füllung** macht aus einem geraden Verlauf eine Füllung für jede Farbe,
+in einer Gruppe; bei mehr als 6 Farben nimmt es die 6, die am meisten zeigen. Die Reihen jeder Füllung liegen dichter, wo ihre Farbe stark
+ist, und offener, wo sie in die nächste Farbe übergeht, so mischen sich die
+Fäden. Ein runder Verlauf wird zu einer Füllung in seiner mittleren Farbe,
+ebenso bei Zu Satin und Zu Umriss; eine Meldung sagt es Ihnen.
 
 Die drei Befehle machen auch eine Füllung, eine Satinsäule oder eine
 Linie neu aus ihrer Form, als eine andere Art. Das neue Objekt bekommt
@@ -240,6 +265,9 @@ hinzufügen.
 
 ## Umrisse exportieren
 
-**Ausgabe > Umrisse exportieren** schreibt die Formen der Objekte als SVG-
-oder EMF-Pfade, für Vektorprogramme und Schneideplotter. Für
+**Ausgabe > Umrisse exportieren** schreibt die Formen der Objekte in echter
+Größe, für Vektorprogramme und Schneideplotter. Den Dateityp wählen Sie: SVG,
+PDF, EPS, DXF oder EMF. SVG, PDF und EPS behalten die Verläufe. EMF hat die
+mittlere Farbe eines Verlaufs. DXF hat nur die Linien, mit einer Ebene für
+jede Farbe. Für
 Applikationsteile benutzen Sie **Digitalisieren > Schneideplotter-Datei**.

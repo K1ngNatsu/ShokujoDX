@@ -979,6 +979,102 @@ fn shop_library(st: &mut AppState) {
     st.library.started = true;
 }
 
+/// Stones of each shape, and letters of stones.
+fn stones_for_pictures(st: &mut AppState) {
+    use emb_geom::{BBox, Path, Point};
+    use emb_model::bling::{BlingFill, BlingLayout, STONE_COLORS, Stone, StoneChange};
+    use emb_model::stone_font::{StoneFont, StoneText};
+    use emb_model::{Bling, ObjectKind, StoneShape};
+    st.doc.edit("stones", |d| {
+        for id in d.objects().iter().map(|o| o.id).collect::<Vec<_>>() {
+            d.remove_object(id);
+        }
+        let t = crate::draw::thread_for_new(d, None);
+        let mut add = |b: Bling| d.add_object(t, ObjectKind::Bling(Box::new(b)));
+        let stone = |shape, k: usize| {
+            let mut s = Stone::default().with_shape(shape);
+            (s.name, s.color) = (STONE_COLORS[k].0.into(), STONE_COLORS[k].1);
+            s
+        };
+        for (i, shape) in StoneShape::ALL.into_iter().enumerate() {
+            let y = -60.0 + 8.0 * i as f64;
+            let path = (Path::new().move_to(Point::new(-70.0, y))).line_to(Point::new(-10.0, y));
+            let mut b = Bling::new(stone(shape, 2 + i), BlingLayout::Run { path });
+            b.turn_deg = 90.0;
+            if i == 3 {
+                let at: Vec<Point> = b.laid().iter().map(|s| s.laid).collect();
+                b.edit_stones(&at[2..4], &StoneChange::Stone(stone(StoneShape::Heart, 4)));
+                b.edit_stones(&at[5..6], &StoneChange::Move(Point::new(0.0, -2.0)));
+                b.edit_stones(&at[7..8], &StoneChange::Turn(45.0));
+            }
+            add(b);
+        }
+        for (i, (shape, fill)) in [
+            (StoneShape::Drop, BlingFill::Rings),
+            (StoneShape::Navette, BlingFill::Rows { angle_deg: 0.0 }),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let area = BBox::from_center_size(Point::new(30.0, -40.0 + 42.0 * i as f64), 60.0, 38.0);
+            let outer = Path::ellipse(area.center(), 30.0, 19.0);
+            add(Bling::new(
+                stone(shape, 6 + i),
+                BlingLayout::Fill {
+                    outer,
+                    holes: Vec::new(),
+                    fill,
+                },
+            ));
+        }
+        for (i, font) in StoneFont::ALL.into_iter().enumerate() {
+            let mut text = StoneText::new(["Rose & Co", "Team 26"][i], Point::new(0.0, 55.0 + 32.0 * i as f64));
+            (text.font, text.rows) = (font, [10, 7][i]);
+            add(Bling::new(stone(StoneShape::Round, 4 + 4 * i), BlingLayout::Text(text)));
+        }
+    });
+}
+
+/// A straight and a round gradient in artwork; the first one is selected.
+fn gradient_for_pictures(st: &mut AppState) {
+    use emb_model::gradient::{Gradient, GradientStop};
+    use emb_model::{ObjectKind, Rgb, VectorStyle};
+    let ids = st.doc.edit("gradient", |d| {
+        for id in d.objects().iter().map(|o| o.id).collect::<Vec<_>>() {
+            d.remove_object(id);
+        }
+        let t = crate::draw::thread_for_new(d, None);
+        [false, true].map(|round| {
+            let x = if round { 30.0 } else { -30.0 };
+            let path = emb_geom::Path::ellipse(emb_geom::Point::new(x, 0.0), 27.0, 35.0);
+            let stop = |at, color| GradientStop { at, color };
+            let stops = [
+                stop(0.0, Rgb(250, 210, 60)),
+                stop(0.5, Rgb(220, 60, 70)),
+                stop(1.0, Rgb(60, 50, 140)),
+            ];
+            let mut style = VectorStyle::filled(Rgb(0, 0, 0));
+            if let Some(place) = Gradient::place_over(&path, round, 30.0) {
+                style.set_gradient(Gradient::new(place, &stops));
+            }
+            d.add_object(t, ObjectKind::Vector { path, style })
+        })
+    });
+    st.selection.set_all([ids[0]]);
+}
+
+/// A sampler that the chart tools of cross stitch make.
+fn chart_for_pictures(st: &mut AppState) {
+    let d = emb_cli::corpus::cross_chart_tools();
+    st.doc.edit("chart", |x| {
+        for id in x.objects().iter().map(|o| o.id).collect::<Vec<_>>() {
+            x.remove_object(id);
+        }
+        let objects: Vec<_> = d.objects().iter().map(|o| (**o).clone()).collect();
+        x.paste_objects_with(&objects, &d.threads, &d.fabric_pictures);
+    });
+}
+
 fn scenes() -> Vec<Scene> {
     let mut v = Vec::new();
     for &tab in RibbonTab::visible(false) {
@@ -1008,6 +1104,50 @@ fn scenes() -> Vec<Scene> {
         if let Some(r) = &mut st.ref_line {
             r.angle_deg = 45.0;
         }
+    }));
+    // The rhinestones of P34.
+    v.push(Scene::new("artwork with a gradient", View::Screen, |st, _| {
+        gradient_for_pictures(st);
+        st.zoom_to_design();
+    }));
+    v.push(Scene::new("stone lettering window", View::Windows, |st, _| {
+        st.toggle_stone_text();
+    }));
+    v.push(Scene::new("cutting template window", View::Windows, |st, _| {
+        stones_for_pictures(st);
+        st.settings.output.stone_files = emb_model::bling::TemplateFiles::Colors;
+        st.settings.output.stone_area_mm = Some([120.0, 90.0]);
+        st.stone_ui.template.open = true;
+    }));
+    v.push(Scene::new("chart tools of cross stitch", View::Screen, |st, _| {
+        chart_for_pictures(st);
+        st.set_tool(crate::draw::Tool::CrossBlock);
+        st.zoom_to_design();
+    }));
+    v.push(Scene::new("text on the cross stitch grid", View::Screen, |st, _| {
+        chart_for_pictures(st);
+        st.set_tool(crate::draw::Tool::CrossText);
+        st.zoom_to_design();
+    }));
+    v.push(Scene::new("shapes on the cross stitch grid", View::Screen, |st, _| {
+        chart_for_pictures(st);
+        st.set_tool(crate::draw::Tool::CrossShape);
+        st.settings.ribbon_tab = crate::ribbon::RibbonTab::Specialty;
+        st.zoom_to_design();
+    }));
+    v.push(Scene::new("single stones that change", View::Screen, |st, _| {
+        stones_for_pictures(st);
+        st.set_tool(crate::draw::Tool::EditStones);
+        st.select_stones_for_pictures();
+        st.zoom_to_design();
+    }));
+    v.push(Scene::new("stones on the canvas", View::Screen, |st, _| {
+        stones_for_pictures(st);
+        st.settings.output.stone_area_mm = Some([190.0, 170.0]);
+        st.settings.output.stone_area_shown = true;
+        let id = st.doc.design().objects().last().map(|o| o.id);
+        st.selection.set_all(id);
+        st.zoom_to_design();
     }));
     // Each page of the options.
     for page in [

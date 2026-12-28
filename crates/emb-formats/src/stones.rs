@@ -53,13 +53,24 @@ pub fn svg(t: &StoneTemplate) -> String {
     for (stone, n) in t.counts() {
         let holes: Vec<_> = t.holes.iter().filter(|h| h.stone == stone).collect();
         let d = holes.first().map_or(0.0, |h| h.diameter_mm);
+        // The size of a hole that is not round is in the name of its stone.
+        let size = if stone.shape == emb_model::StoneShape::Round {
+            format!(" of {d:.2} mm")
+        } else {
+            String::new()
+        };
         s.push_str(&format!(
-            "  <g id=\"{}\" fill=\"none\" stroke=\"#000000\" stroke-width=\"0.1\">\n    <title>{}: {n} hole{} of {d:.2} mm</title>\n",
-            ident(&stone.label()),
-            esc(&stone.label()),
+            "  <g id=\"{}\" fill=\"none\" stroke=\"#000000\" stroke-width=\"0.1\">\n    <title>{}: {n} hole{}{size}</title>\n",
+            ident(&stone.file_label()),
+            esc(&stone.file_label()),
             if n == 1 { "" } else { "s" }
         ));
         for h in holes {
+            if let Some(o) = &h.outline {
+                let points: Vec<String> = o.iter().map(|p| format!("{:.3},{:.3}", p.x, p.y)).collect();
+                s.push_str(&format!("    <polygon points=\"{}\"/>\n", points.join(" ")));
+                continue;
+            }
             s.push_str(&format!(
                 "    <circle cx=\"{:.3}\" cy=\"{:.3}\" r=\"{:.3}\"/>\n",
                 h.at.x,
@@ -112,7 +123,21 @@ pub fn dxf(t: &StoneTemplate) -> String {
     g(0, "SECTION");
     g(2, "ENTITIES");
     for h in &t.holes {
-        let layer = ident(&h.stone.label()).to_ascii_uppercase();
+        let layer = ident(&h.stone.file_label()).to_ascii_uppercase();
+        if let Some(o) = &h.outline {
+            g(0, "POLYLINE");
+            g(8, &layer);
+            g(66, "1");
+            g(70, "1");
+            for p in o {
+                g(0, "VERTEX");
+                g(8, &layer);
+                g(10, &f(p.x));
+                g(20, &f(-p.y));
+            }
+            g(0, "SEQEND");
+            continue;
+        }
         g(0, "CIRCLE");
         g(8, &layer);
         g(10, &f(h.at.x));
@@ -136,6 +161,30 @@ pub fn dxf(t: &StoneTemplate) -> String {
     g(0, "ENDSEC");
     g(0, "EOF");
     s
+}
+
+/// The files of the template for `path`: the path itself, or one path for
+/// each part with the name of the color or of the stone before the extension
+/// (ADR 0364).
+pub fn files(
+    t: &StoneTemplate,
+    how: emb_model::bling::TemplateFiles,
+    path: &std::path::Path,
+) -> Vec<(std::path::PathBuf, StoneTemplate)> {
+    if how == emb_model::bling::TemplateFiles::One {
+        return vec![(path.to_path_buf(), t.clone())];
+    }
+    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned());
+    let ext = path.extension().map(|s| s.to_string_lossy().into_owned());
+    (t.parts(how).into_iter())
+        .map(|(name, part)| {
+            let mut file = format!("{} {name}", stem.as_deref().unwrap_or("template"));
+            if let Some(e) = &ext {
+                file = format!("{file}.{e}");
+            }
+            (path.with_file_name(file), part)
+        })
+        .collect()
 }
 
 #[cfg(test)]

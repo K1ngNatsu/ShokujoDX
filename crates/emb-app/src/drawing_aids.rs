@@ -264,7 +264,9 @@ fn copied(src: &ObjectKind, dst: &ObjectKind) -> Option<ObjectKind> {
         (ObjectKind::Fill { params: a, .. }, ObjectKind::Fill { params: b, .. }) => *b = a.for_another(b),
         (ObjectKind::Satin { params: a, .. }, ObjectKind::Satin { params: b, .. }) => *b = a.for_another(b),
         (ObjectKind::Applique { params: a, .. }, ObjectKind::Applique { params: b, .. }) => *b = a.clone(),
-        (ObjectKind::Vector { style: a, .. }, ObjectKind::Vector { style: b, .. }) => *b = *a,
+        (ObjectKind::Vector { path: p, style: a }, ObjectKind::Vector { path: q, style: b }) => {
+            *b = a.for_another(p, q)
+        }
         (ObjectKind::Lettering(a), ObjectKind::Lettering(b)) => {
             // The look of the letters; the text, the baseline, the envelope
             // and the place stay.

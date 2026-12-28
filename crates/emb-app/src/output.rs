@@ -26,6 +26,19 @@ use crate::output_files::{Claim, Made, Names, Naming};
 use crate::output_names::output_name;
 use crate::parts::Part;
 
+/// The names of the template files for the cutter, and what goes in them.
+fn template_files(
+    t: &emb_model::bling::StoneTemplate,
+    p: &OutputProfile,
+    name: &str,
+) -> Vec<(String, emb_model::bling::StoneTemplate)> {
+    let path = std::path::PathBuf::from(format!("{name} template.svg"));
+    emb_formats::stones::files(t, p.stone_files, &path)
+        .into_iter()
+        .map(|(p, t)| (p.to_string_lossy().into_owned(), t))
+        .collect()
+}
+
 /// Which files Output design makes. A user setting.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -64,6 +77,13 @@ pub struct OutputProfile {
     /// The holes of a rhinestone template are this much larger than the
     /// stones, mm.
     pub stone_clearance_mm: f64,
+    /// One template file, or a file for each color or kind of stone (P34,
+    /// ADR 0364).
+    pub stone_files: emb_model::bling::TemplateFiles,
+    /// The work area of the cutter (width, height), and if it shows on the
+    /// canvas.
+    pub stone_area_mm: Option<[f64; 2]>,
+    pub stone_area_shown: bool,
     /// For a design with appliqué: the pieces of fabric at full size, with
     /// their numbers also on the worksheet (ADR 0306).
     pub pattern_sheet: bool,
@@ -100,6 +120,9 @@ impl Default for OutputProfile {
             paper: Paper::Letter,
             stone_template: true,
             stone_clearance_mm: emb_model::bling::DEFAULT_CLEARANCE_MM,
+            stone_files: Default::default(),
+            stone_area_mm: None,
+            stone_area_shown: false,
             pattern_sheet: false,
             flat_picture: false,
             picture_dpi: PICTURE_DPI[1],
@@ -688,11 +711,14 @@ pub fn planned_files(
     if p.color_files {
         out.extend(emb_formats::colors::EXTENSIONS.iter().map(|e| format!("{name}.{e}")));
     }
-    let stones = p.stone_template && !design.stones().is_empty();
+    let template = (design.stone_template(p.stone_clearance_mm)).filter(|_| p.stone_template);
+    let stones = template.is_some();
+    if let Some(t) = &template {
+        out.extend(template_files(t, p, name).into_iter().map(|(n, _)| n));
+    }
     let pattern = p.pattern_sheet && !emb_render::pattern_sheet::pieces(design).is_empty();
     for (on, end) in [
         (project, ".embproj"),
-        (stones, " template.svg"),
         (stones, " template.pdf"),
         (pattern, " pattern.pdf"),
         (p.worksheet, " worksheet.pdf"),
@@ -804,11 +830,10 @@ pub fn make_files(
     if profile.stone_template
         && let Some(t) = design.stone_template(profile.stone_clearance_mm)
     {
-        add(
-            folder.join(format!("{name} template.svg")),
-            emb_formats::stones::svg(&t).into_bytes(),
-            &mut written,
-        );
+        for (file, part) in template_files(&t, profile, name) {
+            let svg = emb_formats::stones::svg(&part);
+            add(folder.join(file), svg.into_bytes(), &mut written);
+        }
         let spec = emb_render::stone_sheet::StoneSheetSpec {
             name: crate::file::shown_name(&design.name),
             paper: profile.paper,
@@ -1669,6 +1694,9 @@ fn details_ui(ui: &mut egui::Ui, p: &mut OutputProfile, default: Vec<String>, na
             ));
         crate::bling::clearance_ui(ui, &mut p.stone_clearance_mm);
     });
+    if p.stone_template {
+        crate::stone_template::fields(ui, p);
+    }
     ui.checkbox(&mut p.pattern_sheet, tr("Pattern sheet of the appliqué (PDF)"))
         .on_hover_text(tr(
             "For a design with appliqué: the pieces of fabric at full size on paper, to cut them out. The \

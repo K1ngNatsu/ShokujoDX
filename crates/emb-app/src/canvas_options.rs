@@ -375,7 +375,7 @@ impl Check {
             Check::BorerOut => tr("Cuts of the borer outside the hoop field"),
             Check::Borer => tr("Cut lines of a borer that are not right for the machine or the file"),
             Check::FrameStays => tr("A file that cannot move the frame out at a stop"),
-            Check::FileLimits => tr("Functions and machine settings that a file does not have"),
+            Check::FileLimits => tr("Functions, machine settings and rhinestones that a file does not have"),
         }
     }
 
@@ -405,7 +405,7 @@ impl Check {
         match kind {
             NoteKind::Borer => Check::Borer,
             NoteKind::FrameOut => Check::FrameStays,
-            NoteKind::Function | NoteKind::Setting => Check::FileLimits,
+            NoteKind::Function | NoteKind::Setting | NoteKind::Stones => Check::FileLimits,
         }
     }
 

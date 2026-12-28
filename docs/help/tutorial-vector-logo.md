@@ -16,13 +16,13 @@ Then you trace a picture into vector shapes.
 
 ## Vector artwork
 
-A vector file has shapes, not pixels: SVG, PDF, AI, EPS, EMF or WMF.
+A vector file has shapes, not pixels: SVG, PDF, AI, EPS, DXF, EMF or WMF.
 There are three ways to bring one in:
 
 - **File > Open** opens an SVG file as a new design.
-- **File > Import Artwork (SVG)** makes objects with stitches at
+- **File > Import Artwork (SVG, PDF, DXF)** makes objects with stitches at
   once: fills, satins and outlines.
-- **File > Import Artwork as Vectors (SVG)** adds the shapes as vector
+- **File > Import Artwork as Vectors** adds the shapes as vector
   artwork with no stitches. Clean up the shapes first, then convert
   them. This tutorial does this.
 

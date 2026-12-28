@@ -248,6 +248,7 @@ StartPage
 StartSketch
 StitchCount
 StitchListPanel
+StoneLettering
 StoneTemplate
 StylesPanel
 SwapSides
@@ -320,9 +321,14 @@ Tool(ConstructionPoint)
 Tool(CropEllipse)
 Tool(CropPolygon)
 Tool(CropRect)
+Tool(CrossBlock)
 Tool(CrossErase)
+Tool(CrossFlood)
+Tool(CrossShape)
 Tool(CrossStitch)
+Tool(CrossText)
 Tool(DirectionLine)
+Tool(EditStones)
 Tool(Ellipse)
 Tool(FabricFill)
 Tool(FreeShape)

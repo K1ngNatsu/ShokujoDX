@@ -73,6 +73,10 @@ the program of that tag (`tests/file_version.rs` writes the files).
 | The width of a cord and the spacing of its zigzag (`RunningParams::cord`, P31, ADR 0326) | sews the zigzag 2 mm wide | 2 (its color and name: 1) |
 | The rows of a layer of a blend (`share`, P31, ADR 0327) | sews all rows in each layer | 2 |
 | A density profile of a curved fill or a motif fill (`FillParams::curve_profile`, P31, ADR 0327) | sews even rows | 2 (an old profile with no effect: 1) |
+| Stones that are not round (`Stone::shape`, P34, ADR 0362) | reads round stones, and makes round holes in the template | 2 |
+| Changes of single stones (`Bling::edits`, P34, ADR 0363) | puts the stones back where the run or the fill puts them | 2 |
+| Letters of rhinestones (`BlingLayout::Text`, P34, ADR 0365) | cannot read the design | 2 |
+| A gradient of artwork (`VectorStyle::gradient`, P34, ADR 0360) | shows one color; artwork sews nothing | 1 |
 
 - A new setting in **Current Properties** or in a style does not give version
   2: no object sews with it yet. Each of them can be read by 0.9.0.

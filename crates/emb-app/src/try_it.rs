@@ -750,6 +750,7 @@ pub fn design(name: &str) -> Option<Design> {
                 ss: 10,
                 color,
                 name: color_name.into(),
+                ..Stone::default()
             };
             let bling = Bling::new(stone, BlingLayout::Run { path: heart() });
             d.add_object(t, ObjectKind::Bling(Box::new(bling)));

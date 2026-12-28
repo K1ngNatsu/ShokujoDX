@@ -31,6 +31,34 @@ objetos de una cuadrícula quedan alineadas.
 - **Pespunte** dibuja líneas por los lados y las diagonales de las celdas:
   haga clic en las esquinas o los centros de las celdas. Un clic derecho o
   **Esc** termina la línea.
+- **Formas de cuadrícula** dibuja una línea, un rectángulo o un círculo:
+  arrastre de esquina a esquina. **Relleno** también lo rellena. **Mayús**
+  hace un cuadrado o un círculo redondo.
+- **Rellenar celdas** rellena un área cerrada con un clic, o da el color
+  actual a un área de un solo color. Las cruces y las líneas de pespunte
+  cierran un área. **Contorno** dibuja pespunte alrededor del área.
+- **Texto en cuadrícula** escribe letras en la cuadrícula: escriba el texto
+  en la barra de propiedades y haga clic en la celda de su esquina superior
+  izquierda. Las mayúsculas tienen 7 celdas de alto, y **Celdas por punto**
+  las hace más grandes.
+
+## Copiar, reflejar y mover celdas
+
+Haga clic en **Especial > Seleccionar celdas** y arrastre un recuadro sobre
+las celdas.
+
+- Arrastre dentro del recuadro para mover las celdas. **Supr** las quita.
+- **Copiar**, y luego haga clic donde va cada copia. **Esc** termina.
+- **Reflejar** y **Girar** cambian las celdas del recuadro, o la copia del
+  puntero antes de hacer clic. Las medias cruces y los cuartos de cruz
+  también giran.
+
+## Bloquear un color
+
+El botón con el candado de la barra de propiedades tiene los colores de la
+cuadrícula. Un color bloqueado conserva sus celdas: ninguna herramienta
+dibuja encima, las borra ni las mueve. Así puede dibujar un fondo alrededor
+de una imagen terminada.
 
 ## Crear punto de cruz a partir de otros objetos
 

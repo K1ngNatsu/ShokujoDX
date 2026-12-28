@@ -4,7 +4,7 @@ Date: 2026-12-26 (states of 2026-12-28) · Status: P25 to P33 are done in
 software and audited (accepted by the owner, 2026-12-26:
 "Work through P25-P33": the phase begins, its milestones one by one, the
 phase is complete, its audit, then the next phase; phases that do not
-build on each other can go side by side). P34 to P36 are proposed.
+build on each other can go side by side). P34 and P35 are accepted (2026-12-28). P36 is proposed.
 
 ## Goal
 
@@ -406,6 +406,11 @@ a test until a tester sews them. The plan of the phase is `p33-plan.md`.
 Complete the smaller work areas. Independent of the other phases. It can
 fill a gap when a phase waits for a tester.
 
+State: complete in software on 2026-12-28: Milestones 1 (ADR 0360, 0361),
+2 (ADR 0362 to 0364), 3 (ADR 0365) and 4 (ADR 0366), with its audit in
+`roadmap.md` ("Audit of P34"). Open: a cut on a real cutter with real stones,
+and files of other programs. The plan of the phase is `p34-plan.md`.
+
 1. **Artwork files.** Gradients in artwork. Open DXF as artwork, and
    SVGZ, PLT and CGM. Save PDF, EPS and DXF.
    *Done when:* the file opens in two other programs with the right
@@ -556,9 +561,9 @@ milestone, but CSD files.
 | Selecting, arranging and reshaping | Mirror, array, wreath and kaleidoscope | Done | P30 M4 |
 | Selecting, arranging and reshaping | Change one object type into another | Done (2026-12-27) | P26 M6 |
 | Artwork and automatic digitizing | Pictures as a backdrop | Done | P29 M1 |
-| Artwork and automatic digitizing | Draw artwork | Partly | P34 M1 |
-| Artwork and automatic digitizing | Open artwork files | Partly | P34 M1 |
-| Artwork and automatic digitizing | Save artwork files | Partly | P34 M1 |
+| Artwork and automatic digitizing | Draw artwork | Done (2026-12-28) | P34 M1 |
+| Artwork and automatic digitizing | Open artwork files | Done (2026-12-28) | P34 M1 |
+| Artwork and automatic digitizing | Save artwork files | Done (2026-12-28) | P34 M1 |
 | Lettering | Picker for symbols and special characters | Done | P27 M7 |
 | Lettering | Flourishes at the ends of script words | Done | P27 M7 |
 | Lettering | Letter spacing by number of letters | Done | P27 M1 |
@@ -604,10 +609,10 @@ milestone, but CSD files.
 | Reports, orders and library | Design status | Done | P28 M1 |
 | Reports, orders and library | Find designs by customer, order, due date or status | Done | P28 M4 |
 | Reports, orders and library | Design details in the library | Done | P28 M4 |
-| Rhinestones | Stone shapes and editing | Partly | P34 M2 |
-| Rhinestones | Rhinestone lettering | Partly | P34 M3 |
-| Rhinestones | Cutting templates | Partly | P34 M2 |
-| Cross stitch | Cross stitch drawing tools | Partly | P34 M4 |
+| Rhinestones | Stone shapes and editing | Done (2026-12-28) | P34 M2 |
+| Rhinestones | Rhinestone lettering | Done (2026-12-28) | P34 M3 |
+| Rhinestones | Cutting templates | Done (2026-12-28) | P34 M2 |
+| Cross stitch | Cross stitch drawing tools | Done (2026-12-28) | P34 M4 |
 | Specialist machines | Cutting holes with a borer | Partly (a test) | P33 M2 |
 | Specialist machines | Sequins | Waits for a machine | P36 M1 |
 | Specialist machines | Beads | Waits for a machine | P36 M2 |

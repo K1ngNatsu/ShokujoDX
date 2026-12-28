@@ -51,8 +51,9 @@ rellena un área con filas o anillos de piedras.
    borda cuatro cruces alrededor de las piedras, en el último color,
    "Template marks (pull out)". Bórdelas, ponga la plantilla sobre las
    cruces, planche las piedras y saque las cruces.
-2. Haga clic en **Especial > Strass > Plantilla** y guarde la plantilla:
-   SVG o DXF para una máquina de corte, o PDF para imprimir a tamaño real.
+2. Haga clic en **Especial > Strass > Plantilla**. En la ventana, haga
+   clic en **Guardar la plantilla…**: SVG o DXF para una máquina de corte,
+   o PDF para imprimir a tamaño real.
 
 ![Las piedras y las marcas de plantilla](rhinestones-marks)
 

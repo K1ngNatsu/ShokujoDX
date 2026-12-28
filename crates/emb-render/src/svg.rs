@@ -148,6 +148,10 @@ pub fn outline_shapes(design: &Design) -> Vec<(Path, emb_model::VectorStyle, Str
             if let ObjectKind::Vector { path, style } = vector {
                 // An id is there one time.
                 let id = if k == 0 { id.clone() } else { format!("{id}-{}", k + 1) };
+                let mut style = style;
+                if let Some(g) = &mut style.gradient {
+                    g.transform(&t);
+                }
                 shapes.push((path.transformed(&t), style, id));
             }
         }
@@ -171,8 +175,17 @@ fn outlines_svg(shapes: &[(Path, emb_model::VectorStyle, String)]) -> Option<Str
         w = num(b.width()),
         h = num(b.height()),
     );
-    for (path, style, id) in shapes {
-        let fill = style.fill.map_or("none".to_string(), hex);
+    let gradients: Vec<String> = (shapes.iter().enumerate())
+        .filter_map(|(k, (_, style, _))| Some(style.shown_gradient()?.svg_element(&format!("gradient-{}", k + 1))))
+        .collect();
+    if !gradients.is_empty() {
+        let _ = writeln!(s, "<defs>{}</defs>", gradients.join("\n"));
+    }
+    for (k, (path, style, id)) in shapes.iter().enumerate() {
+        let fill = match style.shown_gradient() {
+            Some(_) => format!("url(#gradient-{})", k + 1),
+            None => style.fill.map_or("none".to_string(), hex),
+        };
         let stroke = match style.stroke {
             Some(c) => format!(r#" stroke="{}" stroke-width="{}""#, hex(c), num(style.stroke_mm)),
             None => String::new(),
@@ -234,6 +247,7 @@ mod tests {
                     Point::new(3.0, 30.0),
                 ),
                 style: VectorStyle {
+                    gradient: None,
                     fill: None,
                     stroke: Some(Rgb(0, 0, 255)),
                     stroke_mm: 0.5,

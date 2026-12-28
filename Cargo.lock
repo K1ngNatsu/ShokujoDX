@@ -1389,6 +1389,7 @@ dependencies = [
  "insta",
  "rhai",
  "serde",
+ "serde_json",
  "web-time",
 ]
 

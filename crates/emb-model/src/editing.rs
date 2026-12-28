@@ -13,7 +13,7 @@
 //! - To single stones: a stone run or fill becomes single stones at the
 //!   places where the design shows them, so each stone can move alone.
 
-use emb_geom::{Path, Point};
+use emb_geom::Path;
 
 use crate::bling::BlingLayout;
 use crate::{Design, DesignObject, ObjectId, ObjectKind, SatinGeometry};
@@ -220,13 +220,13 @@ impl Design {
             if !is_pattern {
                 continue;
             }
-            let points: Vec<Point> = stones.iter().filter(|s| s.object == id).map(|s| s.at).collect();
+            let mine: Vec<_> = stones.iter().filter(|s| s.object == id).collect();
             if let Some(DesignObject {
                 kind: ObjectKind::Bling(b),
                 ..
             }) = self.object_mut(id)
             {
-                b.layout = BlingLayout::Stones { points };
+                b.set_single_stones(&mine);
                 n += 1;
             }
         }
@@ -237,6 +237,8 @@ impl Design {
 #[cfg(test)]
 mod tests {
     use emb_geom::Path;
+
+    use emb_geom::Point;
 
     use super::*;
     use crate::bling::{Bling, Stone};
@@ -445,5 +447,30 @@ mod tests {
         let after: Vec<Point> = d.stones().iter().map(|s| s.at).collect();
         assert_eq!(before, after);
         assert_eq!(d.to_single_stones(&[run]), 0, "single stones already");
+    }
+
+    /// The audit of P34: a stone that the user moved over another one was
+    /// lost.
+    #[test]
+    fn to_single_stones_keeps_a_stone_over_another_one() {
+        let (mut d, t) = design();
+        let run = |y: f64| {
+            ObjectKind::Bling(Box::new(Bling::new(
+                Stone::default(),
+                BlingLayout::Run {
+                    path: Path::new().move_to(p(0.0, y)).line_to(p(30.0, y)),
+                },
+            )))
+        };
+        d.add_object(t, run(0.0));
+        let id = d.add_object(t, run(10.0));
+        if let Some(ObjectKind::Bling(b)) = d.object_mut(id).map(|o| &mut o.kind) {
+            let first = b.laid()[0].laid;
+            b.edit_stones(&[first], &crate::bling::StoneChange::Move(p(0.0, -10.0)));
+        }
+        let before: Vec<Point> = d.stones().iter().map(|s| s.at).collect();
+        d.to_single_stones(&[id]);
+        let after: Vec<Point> = d.stones().iter().map(|s| s.at).collect();
+        assert_eq!(before, after);
     }
 }

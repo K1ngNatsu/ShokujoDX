@@ -46,7 +46,32 @@ pub(crate) fn stem(path: &Path) -> String {
         .unwrap_or_else(|| "design".into())
 }
 
-/// Reads a project file (`.embproj`), artwork (`.svg`) or a machine file
+/// The outlines of the objects of `path` (a project, or artwork that stays
+/// artwork) as SVG, PDF, EPS, DXF or EMF, by the type `ext`.
+pub fn write_artwork(path: &Path, ext: &str) -> Result<Vec<u8>, String> {
+    let from = extension(path);
+    let design = if from == project::FILE_EXTENSION {
+        project::load(path).map_err(|e| e.to_string())?
+    } else {
+        let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let import = emb_formats::artwork::import_artwork(&from, &bytes, true).map_err(|e| e.to_string())?;
+        for w in &import.warnings {
+            eprintln!("warning: {w}");
+        }
+        import.to_design(&stem(path))
+    };
+    match ext {
+        "svg" => emb_render::svg::outlines(&design).map(String::into_bytes),
+        "pdf" | "eps" | "dxf" | "emf" => {
+            emb_formats::artwork_out::write(ext, &emb_render::svg::outline_shapes(&design))
+        }
+        other => return Err(format!("unknown artwork type .{other} (use svg, pdf, eps, dxf or emf)")),
+    }
+    .ok_or_else(|| "the design has no shapes to write".to_string())
+}
+
+/// Reads a project file (`.embproj`), artwork (`.svg`, `.pdf`, `.dxf` and
+/// others: `emb_formats::artwork::ARTWORK_EXTENSIONS`) or a machine file
 /// (`emb_formats::READ_EXTENSIONS`).
 pub fn read_input(path: &Path) -> Result<Input, String> {
     let ext = extension(path);
@@ -57,8 +82,8 @@ pub fn read_input(path: &Path) -> Result<Input, String> {
     }
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     match ext.as_str() {
-        "svg" => {
-            let import = emb_formats::svg::import_svg(&bytes).map_err(|e| e.to_string())?;
+        e if emb_formats::artwork::ARTWORK_EXTENSIONS.contains(&e) => {
+            let import = emb_formats::artwork::import_artwork(e, &bytes, false).map_err(|e| e.to_string())?;
             for w in &import.warnings {
                 eprintln!("warning: {w}");
             }
@@ -68,7 +93,7 @@ pub fn read_input(path: &Path) -> Result<Input, String> {
             .map(|s| Input::Stitches(s, emb_formats::read_needles(e, &bytes)))
             .map_err(|e| format!("{}: {e}", path.display())),
         _ => Err(format!(
-            "{}: unknown input type (use .embproj, .svg or .{})",
+            "{}: unknown input type (use .embproj, .svg or other artwork, or .{})",
             path.display(),
             emb_formats::READ_EXTENSIONS.join(", .")
         )),
@@ -621,6 +646,8 @@ pub struct OutputOptions {
     /// clearance of its holes in mm.
     pub stone_template: bool,
     pub stone_clearance_mm: f64,
+    /// One template file, or a file for each color or kind of stone.
+    pub stone_files: emb_model::bling::TemplateFiles,
     /// For a design with appliqué: the pattern sheet (PDF), and its numbers
     /// on the worksheet (ADR 0306).
     pub pattern: bool,
@@ -878,8 +905,13 @@ pub fn output(
     if o.stone_template && design.stone_template(o.stone_clearance_mm).is_some() {
         for ext in ["svg", "pdf"] {
             let p = dir.join(format!("{name} template.{ext}"));
-            write_stone_template(&design, &p, o.stone_clearance_mm, o.paper)?;
-            files.push(p);
+            // The template on paper is one file with all stones.
+            let how = if ext == "pdf" {
+                Default::default()
+            } else {
+                o.stone_files
+            };
+            files.extend(write_stone_templates(&design, &p, o.stone_clearance_mm, how, o.paper)?.0);
         }
     }
     if o.pattern {
@@ -999,16 +1031,47 @@ pub fn write_stone_template(
     clearance_mm: f64,
     paper: emb_render::page::Paper,
 ) -> Result<usize, String> {
+    write_stone_templates(design, path, clearance_mm, Default::default(), paper).map(|(_, n)| n)
+}
+
+/// As [`write_stone_template`], in one file or in a file for each color or
+/// kind of stone (ADR 0364). Returns the files and the number of all holes.
+pub fn write_stone_templates(
+    design: &emb_model::Design,
+    path: &Path,
+    clearance_mm: f64,
+    how: emb_model::bling::TemplateFiles,
+    paper: emb_render::page::Paper,
+) -> Result<(Vec<std::path::PathBuf>, usize), String> {
     let t = design
         .stone_template(clearance_mm)
         .ok_or("the design has no rhinestones")?;
+    let cross = t.crossing_holes();
+    if cross > 0 {
+        eprintln!("warning: {cross} holes run into each other");
+    }
+    let mut files = Vec::new();
+    for (p, part) in emb_formats::stones::files(&t, how, path) {
+        write_one_template(design, &part, &p, clearance_mm, paper)?;
+        files.push(p);
+    }
+    Ok((files, t.holes.len()))
+}
+
+fn write_one_template(
+    design: &emb_model::Design,
+    t: &emb_model::bling::StoneTemplate,
+    path: &Path,
+    clearance_mm: f64,
+    paper: emb_render::page::Paper,
+) -> Result<(), String> {
     let ext = path
         .extension()
         .map(|e| e.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
     let bytes = match ext.as_str() {
-        "svg" => emb_formats::stones::svg(&t).into_bytes(),
-        "dxf" => emb_formats::stones::dxf(&t).into_bytes(),
+        "svg" => emb_formats::stones::svg(t).into_bytes(),
+        "dxf" => emb_formats::stones::dxf(t).into_bytes(),
         "pdf" => {
             let name = if design.name.is_empty() { "Design" } else { &design.name };
             let spec = emb_render::stone_sheet::StoneSheetSpec {
@@ -1016,10 +1079,9 @@ pub fn write_stone_template(
                 paper,
                 clearance_mm,
             };
-            emb_render::pdf::write(&emb_render::stone_sheet::pages(&t, &spec), name)
+            emb_render::pdf::write(&emb_render::stone_sheet::pages(t, &spec), name)
         }
         _ => return Err(format!("{}: use .svg, .dxf or .pdf", path.display())),
     };
-    emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(t.holes.len())
+    emb_geom::file::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))
 }

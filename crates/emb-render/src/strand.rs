@@ -622,17 +622,18 @@ pub fn pieces(design: &Design) -> Vec<Piece> {
             }
         }
     }
-    for (c, r, color) in crate::sheet::stones_of(design).0 {
-        let disk = (0..32)
-            .map(|i| {
-                let a = emb_geom::math::to_radians(11.25 * f64::from(i));
-                Point::new(c.x + r * emb_geom::math::cos(a), c.y + r * emb_geom::math::sin(a))
-            })
-            .collect();
+    for s in crate::sheet::stones_of(design).0 {
+        let kind = match s.half {
+            Some(half) => PieceKind::CutStone { half },
+            None => PieceKind::Stone {
+                center: s.center,
+                radius: s.radius,
+            },
+        };
         out.push(Piece {
-            rings: vec![disk],
-            color,
-            kind: PieceKind::Stone { center: c, radius: r },
+            rings: vec![s.ring(32)],
+            color: s.color,
+            kind,
             cloth: None,
         });
     }
