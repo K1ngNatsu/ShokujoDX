@@ -72,6 +72,11 @@ numbered in the order to sew them:
 `out/topaz20-sewout-2026-12-16` (VP3 for the Topaz 20, DST for the
 Tajima, a worksheet and a picture of each).
 
+The owner has the Tajima TMEX-C1201 for tests (2026-12-28). One kit has all
+that a machine or fabric must show after P25 to P33, in the order to sew it:
+`tools/make-sewout-kit-tajima.py` (it uses the tools of P25, P26 and P29 and
+adds the decorative stitches of P31 and the special fonts of P32).
+
 ### Needed
 
 | What to sew | What only thread shows | Kit |
