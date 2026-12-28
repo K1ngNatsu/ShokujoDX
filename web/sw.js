@@ -83,8 +83,9 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
-  // The fonts that come when they are needed: web/parts.js keeps them.
-  if (new URL(event.request.url).pathname.includes("/fonts/")) return;
+  // The fonts and the help pictures that come when they are needed:
+  // web/parts.js keeps them.
+  if (/\/(fonts|help-pictures)\//.test(new URL(event.request.url).pathname)) return;
   // The files of this version first; the address of a measure (?stress=)
   // is the page too.
   event.respondWith(caches.match(event.request, { ignoreSearch: true }).then((hit) => hit || fetch(event.request)));

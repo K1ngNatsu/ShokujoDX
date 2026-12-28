@@ -2172,12 +2172,12 @@ fn stage_part(ui: &mut egui::Ui, st: &AppState, l: &Lesson, hidden: bool, ask: &
         .filter_map(|s| s.picture.as_deref())
         .filter(|_| room)
     {
-        if let Some(tex) = help::picture_texture(ui.ctx(), name) {
-            let size = tex.size_vec2();
+        let picture = help::picture_texture(ui.ctx(), name);
+        if !matches!(picture, help::HelpPicture::Not) {
             // Not too high for a small screen.
             let high = 0.22 * ui.ctx().content_rect().height();
-            let scale = (ui.available_width() / size.x).min(0.5).min(high / size.y);
-            ui.add(egui::Image::new((tex.id(), size * scale)));
+            let width = ui.available_width();
+            picture.show(ui, name, |size| (width / size.x).min(0.5).min(high / size.y));
         }
     }
     ui.add_space(6.0);

@@ -20,14 +20,11 @@ This file has the notes of one area of the project. The web version (P15): the p
 - Keys: the browser does its own work for Ctrl+D or Ctrl+K too, unless a command of the program has the key (`web/keys.rs`).
 - The memory of a page does not get smaller. `web/memory.rs` puts the 3D look off before it gets too large (ADR 0393).
 
-## The help pictures (open)
+## The help pictures
 
-The help and its pictures are 14 MB of the first visit of 30 MB. To make them parts that come when they are needed (after P19):
+`build.rs` of `emb-app` puts the address and the size of a picture in the program of a page, not its bytes; `tools/build-web.py` copies the pictures to `help-pictures/`. `web::help_picture` gives the bytes, or the size while the picture is on its way: the box of `help::HelpPicture` keeps the place, so the text does not move. Do not read `help::HELP_PICTURES` as pictures in code that a page runs.
 
-1. In `build.rs` of `emb-app`, for wasm32, put `file:<name>?v=<crc>` in place of the bytes of a picture, as `emb-letter/build.rs` does for the fonts.
-2. `tools/build-web.py` copies the pictures to `parts/`, and `web/parts.js` gives them (`get` takes the folder too).
-3. The Help window shows a box of the size of the picture until it is here, so the text does not move: the size must be in the program.
-4. Add the names to the list of Download for Offline Use, and change the size in its tooltip.
+The samples need fonts that can be on their way: a sample with lettering goes in `samples::LETTERED` (a test says what is missing).
 
 ## Tests
 

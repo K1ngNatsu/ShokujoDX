@@ -34,6 +34,12 @@ pub fn cjk_font() -> Option<&'static [u8]> {
     None
 }
 
+/// The bytes of a help picture. (In a page: the size of the picture while it
+/// is on its way.)
+pub fn help_picture(bytes: &'static [u8]) -> Result<std::borrow::Cow<'static, [u8]>, [f32; 2]> {
+    Ok(bytes.into())
+}
+
 /// The files that the user dropped on the window.
 pub fn dropped(ctx: &egui::Context) -> Vec<PathBuf> {
     ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect())

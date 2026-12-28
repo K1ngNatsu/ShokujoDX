@@ -50,9 +50,10 @@ eine Meldung sagt, dass das Design nicht im Browser bleibt.
 
 ## Arbeiten ohne Internet
 
-Nach dem ersten Besuch läuft die Seite ohne Internet. Eine Stickschrift kommt
-aus dem Internet, wenn Sie sie zum ersten Mal verwenden. **Daten in diesem
-Browser > Für die Offline-Nutzung laden** holt alle Schriften auf einmal.
+Nach dem ersten Besuch läuft die Seite ohne Internet. Eine Stickschrift
+oder ein Bild der Hilfe kommt beim ersten Verwenden aus dem Internet. **Daten in
+diesem Browser > Für die Offline-Nutzung laden** holt alle Schriften und Bilder
+auf einmal.
 
 Auf einem Telefon oder Tablet macht **Zum Home-Bildschirm** im Menü des Browsers
 aus der Seite eine App mit eigenem Symbol. **Datei > Nach Updates suchen** lädt

@@ -163,9 +163,9 @@ The full list is in [the file formats help](docs/help/file-formats.md).
 No install: open [ShokujoDX in your browser](https://k1ngnatsu.github.io/ShokujoDX/) on a
 computer, a tablet or a phone. The web version is the same program and makes
 the same stitches. Your designs stay on your device: there is no account, and
-the page sends your files nowhere. The first visit downloads about 30 MB, then
-the browser keeps it and it works offline (an embroidery font downloads when you
-use it the first time). On a phone or a tablet, **Add to Home
+the page sends your files nowhere. The first visit downloads about 20 MB, then
+the browser keeps it and it works offline (an embroidery font or a picture of the
+help downloads when you use it the first time). On a phone or a tablet, **Add to Home
 Screen** makes it an app. A few commands need the desktop program (Send to USB,
 the edit of a picture in another program):
 [the web version](docs/help/web-version.md).

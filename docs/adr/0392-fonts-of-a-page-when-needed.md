@@ -29,4 +29,8 @@ same bytes a second time in memory.
 
 - A user who goes offline after the first visit has the fonts that were on
   the screen, not all.
-- The help and its pictures (14 MB) can use the same way later.
+- Added on 2026-12-28, after the new help (P19): the pictures of the help come
+  the same way, when a topic shows them. The program has the address and the
+  size of each picture, so the text keeps its place. Download for Offline Use
+  gets those of the language of the program. The first download went from
+  30 MB to 20 MB.

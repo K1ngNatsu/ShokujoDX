@@ -851,7 +851,7 @@ impl AppState {
         }
         if let Some(name) = NEXT.take() {
             let fonts = LETTERED.iter().find(|(n, _)| *n == name).map_or(&[][..], |(_, f)| *f);
-            let failed = |f: &&str| self.fonts.did_not_load(&emb_model::FontRef::embroidery(*f, ""));
+            let failed = |f: &&str| self.fonts.did_not_load(&emb_model::FontRef::embroidery(f, ""));
             if waits(&name) {
                 // (With no internet the message says so, and nothing opens
                 // later on its own.)

@@ -1562,22 +1562,66 @@ fn show_spans_with(ui: &mut egui::Ui, text: &str, strong: bool, names: Option<&N
     clicked
 }
 
-/// The texture of the help picture `name` in the language of the program,
-/// made one time (`None`: no such picture).
-pub(crate) fn picture_texture(ctx: &egui::Context, name: &str) -> Option<egui::TextureHandle> {
+/// A picture of the help.
+#[derive(Clone)]
+pub(crate) enum HelpPicture {
+    Here(egui::TextureHandle),
+    /// Only in a page: the picture is on its way. It has this size.
+    Coming(egui::Vec2),
+    /// There is no such picture.
+    Not,
+}
+
+impl HelpPicture {
+    /// Shows the picture, not larger than `scale` of its size makes it; a
+    /// box of the same size keeps its place while it comes.
+    pub(crate) fn show(&self, ui: &mut egui::Ui, text: &str, scale: impl Fn(egui::Vec2) -> f32) {
+        match self {
+            HelpPicture::Here(tex) => {
+                let size = tex.size_vec2();
+                ui.add(egui::Image::new((tex.id(), size * scale(size))).alt_text(text));
+            }
+            HelpPicture::Coming(size) => {
+                let (rect, resp) = ui.allocate_exact_size(*size * scale(*size), egui::Sense::hover());
+                crate::a11y::named(resp, text);
+                let v = ui.visuals();
+                ui.painter().rect_filled(rect, 4.0, v.extreme_bg_color);
+                let font = egui::FontId::proportional(16.0);
+                let color = v.weak_text_color();
+                ui.painter()
+                    .text(rect.center(), egui::Align2::CENTER_CENTER, "…", font, color);
+            }
+            HelpPicture::Not => {
+                ui.weak(crate::i18n::fill("(The picture \"{}\" is not there.)", &[&text]));
+            }
+        }
+    }
+}
+
+/// The help picture `name` in the language of the program; its texture is
+/// made one time.
+pub(crate) fn picture_texture(ctx: &egui::Context, name: &str) -> HelpPicture {
     let lang = crate::i18n::current();
     let id = egui::Id::new(("help picture", lang, name));
-    if let Some(t) = ctx.data(|d| d.get_temp::<Option<egui::TextureHandle>>(id)) {
+    if let Some(t) = ctx.data(|d| d.get_temp::<HelpPicture>(id)) {
         return t;
     }
-    let made = picture_bytes(name, lang)
-        .and_then(|bytes| image::load_from_memory(bytes).ok())
+    let Some(bytes) = picture_bytes(name, lang) else {
+        return HelpPicture::Not;
+    };
+    let bytes = match crate::web::help_picture(bytes) {
+        Ok(bytes) => bytes,
+        Err(size) => return HelpPicture::Coming(size.into()),
+    };
+    let made = image::load_from_memory(&bytes)
+        .ok()
         .map(|img| {
             let rgba = img.to_rgba8();
             let size = [rgba.width() as usize, rgba.height() as usize];
             let image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
             ctx.load_texture(format!("help {name}"), image, egui::TextureOptions::LINEAR)
-        });
+        })
+        .map_or(HelpPicture::Not, HelpPicture::Here);
     ctx.data_mut(|d| d.insert_temp(id, made.clone()));
     made
 }
@@ -1705,16 +1749,10 @@ fn show_topic(
                     link = Some(name.clone());
                 }
             }
-            Block::Picture(text, name) => match picture_texture(ui.ctx(), name) {
-                Some(tex) => {
-                    let size = tex.size_vec2();
-                    let scale = (ui.available_width() / size.x).min(1.0);
-                    ui.add(egui::Image::new((tex.id(), size * scale)).alt_text(text.as_str()));
-                }
-                None => {
-                    ui.weak(crate::i18n::fill("(The picture \"{}\" is not there.)", &[&text]));
-                }
-            },
+            Block::Picture(text, name) => {
+                let width = ui.available_width();
+                picture_texture(ui.ctx(), name).show(ui, text, |size| (width / size.x).min(1.0));
+            }
             Block::List(numbered, items) => {
                 for (k, item) in items.iter().enumerate() {
                     // In a long list, mark only the item with the text.

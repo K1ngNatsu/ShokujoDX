@@ -46,8 +46,9 @@ el archivo de todos modos, y un mensaje dice que el diseño no se queda en el na
 ## Trabajar sin internet
 
 Después de la primera visita, la página funciona sin internet. Una fuente de
-bordado llega de internet cuando la usa por primera vez. **Datos en este
-navegador > Descargar para usar sin conexión** trae todas las fuentes de una vez.
+bordado o una imagen de la ayuda llega de internet cuando la usa por primera
+vez. **Datos en este navegador > Descargar para usar sin conexión** trae todas
+las fuentes y las imágenes de una vez.
 
 En un teléfono o una tableta, **Añadir a pantalla de inicio** en el menú del
 navegador convierte la página en una aplicación con su propio icono. **Archivo >

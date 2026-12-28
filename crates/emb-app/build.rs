@@ -106,6 +106,27 @@ fn help_steps(dir: &std::path::Path) -> String {
     out
 }
 
+/// The bytes of a help picture for a page (ADR 0392): not the picture, but
+/// `file:<address>?v=<mark of the bytes>&w=<width>&h=<height>`. The picture
+/// comes when a topic shows it (`web/parts.rs`).
+fn picture_address(code: &str, name: &str, png: &[u8]) -> String {
+    // FNV-1a: a changed picture has a new address.
+    let mark = png.iter().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+        (h ^ u64::from(*b)).wrapping_mul(0x100_0000_01b3)
+    });
+    // The size of a PNG file is in the first part of the file.
+    let number = |at: usize| {
+        png.get(at..at + 4)
+            .map_or(0, |b| b.iter().fold(0_u32, |n, x| n << 8 | u32::from(*x)))
+    };
+    let folder = if code.is_empty() { "all" } else { code };
+    format!(
+        "file:help-pictures/{folder}/{name}.png?v={mark:016x}&w={}&h={}",
+        number(16),
+        number(20)
+    )
+}
+
 /// The list `HELP_PICTURES`: (language code, name, PNG bytes) for each
 /// `<dir>/<code>/<name>.png`, and ("", name, bytes) for each
 /// `<dir>/<name>.png`, a picture with no text.
@@ -138,10 +159,16 @@ fn help_pictures(dir: &std::path::Path) -> String {
     }
     let mut out = String::from("/// Made by build.rs: (language or \"\", name, PNG bytes) of each help picture.\n");
     out.push_str("pub const HELP_PICTURES: &[(&str, &str, &[u8])] = &[\n");
+    let page = std::env::var("CARGO_CFG_TARGET_ARCH").is_ok_and(|a| a == "wasm32");
     for (code, p) in entries {
         println!("cargo:rerun-if-changed={}", p.display());
         let name = p.file_stem().unwrap_or_default().to_string_lossy().into_owned();
         let path = p.display().to_string();
+        if page {
+            let address = picture_address(&code, &name, &std::fs::read(&p).unwrap_or_default());
+            out.push_str(&format!("    ({code:?}, {name:?}, b{address:?}),\n"));
+            continue;
+        }
         out.push_str(&format!("    ({code:?}, {name:?}, include_bytes!({path:?})),\n"));
     }
     out.push_str("];\n");

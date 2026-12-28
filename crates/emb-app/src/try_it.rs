@@ -799,13 +799,16 @@ pub fn picture_of(d: &Design, width: u32) -> Option<emb_render::raster::Picture>
     Some(work.picture(b, k, &look, background, emb_render::picture::FULL_DETAIL, &|_| true))
 }
 
+/// The width, the height and the pixels of a picture, if there is one.
+type Pixels = Option<(u32, u32, Vec<u8>)>;
+
 /// The pictures of the samples that a window asked for. One thread makes
 /// them, one after the other, so no frame waits.
 #[derive(Default)]
 struct Pictures {
     done: HashMap<String, Option<egui::TextureHandle>>,
     queue: VecDeque<String>,
-    job: Option<(String, Receiver<Option<(u32, u32, Vec<u8>)>>)>,
+    job: Option<(String, Receiver<Pixels>)>,
 }
 
 /// The picture of the sample (or start design) `name`: `None` while it is
@@ -863,8 +866,7 @@ pub struct PictureTask {
 
 impl crate::background::Task for PictureTask {
     const NAME: &'static str = "sample-picture";
-    /// The width, the height and the pixels.
-    type Out = Option<(u32, u32, Vec<u8>)>;
+    type Out = Pixels;
 
     fn run(self, _: &crate::background::Go) -> Self::Out {
         picture_of(&self.design, PICTURE[0]).map(|p| (p.width, p.height, p.rgba))
@@ -872,7 +874,7 @@ impl crate::background::Task for PictureTask {
 }
 
 /// Makes the picture of `name` in the background.
-fn make(ctx: &egui::Context, name: &str) -> Receiver<Option<(u32, u32, Vec<u8>)>> {
+fn make(ctx: &egui::Context, name: &str) -> Receiver<Pixels> {
     let ctx = ctx.clone();
     // With no design or no thread, the channel closes: there is no picture.
     crate::samples::design(name)

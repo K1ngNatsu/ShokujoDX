@@ -121,6 +121,23 @@ def font_files():
     return total
 
 
+def help_pictures():
+    """The pictures of the help, which come when a topic shows them (ADR
+    0392): help-pictures/<language, or all>/<name>.png. Gives their bytes."""
+    source = os.path.join(ROOT, "docs", "help", "pictures")
+    out = os.path.join(OUT, "help-pictures")
+    shutil.rmtree(out, ignore_errors=True)
+    total = 0
+    for folder in [source] + sorted(e.path for e in os.scandir(source) if e.is_dir()):
+        to = os.path.join(out, "all" if folder == source else os.path.basename(folder))
+        os.makedirs(to)
+        for n in sorted(os.listdir(folder)):
+            if n.endswith(".png"):
+                shutil.copyfile(os.path.join(folder, n), os.path.join(to, n))
+                total += os.path.getsize(os.path.join(to, n))
+    return total
+
+
 def main():
     args = sys.argv[1:]
     subprocess.run(
@@ -192,13 +209,17 @@ def main():
         else:
             shutil.copyfile(src, os.path.join(OUT, name))
     fonts = font_files()
+    pictures = help_pictures()
     with open(os.path.join(OUT, "version.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump({"version": version, "built": built, "commit": commit}, f)
     stale = os.path.join(OUT, "icon.png")
     if os.path.isfile(stale):
         os.remove(stale)
     print("version", version)
-    print("first download %d MB (gzip), embroidery fonts when needed %.1f MB" % (download_mb, fonts / 1e6))
+    print(
+        "first download %d MB (gzip); when needed: embroidery fonts %.1f MB, help pictures %.1f MB"
+        % (download_mb, fonts / 1e6, pictures / 1e6)
+    )
     for name in sorted(n for n in os.listdir(OUT) if os.path.isfile(os.path.join(OUT, n))):
         size = os.path.getsize(os.path.join(OUT, name))
         print("%-24s %8.1f MB" % (name, size / 1e6))

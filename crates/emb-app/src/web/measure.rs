@@ -221,6 +221,14 @@ fn commands(st: &mut AppState, ctx: &eframe::egui::Context, w: &web_sys::Window)
         }
         return;
     }
+    if let Some(id) = want.strip_prefix("help: ") {
+        st.open_help(id, None);
+        return;
+    }
+    if let Some(name) = want.strip_prefix("sample: ") {
+        st.open_sample(name);
+        return;
+    }
     if let Some(what) = want.strip_prefix("all data: ") {
         super::data::act_on_all(st, what);
         return;

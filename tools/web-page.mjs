@@ -238,6 +238,29 @@ await test("a font comes when it is needed, and is there offline", async (t) => 
   await c.close();
 });
 
+await test("a picture of the help comes when a topic shows it", async (t) => {
+  const c = await b.newContext({ viewport: size });
+  const from = new Map(server.got);
+  const p = await Page.open(c, server.base, "?probe=1");
+  const got = () => [...server.got.keys()].filter((k) => k.startsWith("/help-pictures/") && server.got.get(k) !== from.get(k));
+  t.ok(got().length === 0, `no picture before it is needed: ${got()}`);
+  await run(p, "help: getting-started");
+  await sleep(2500);
+  await shot(p, "help-pictures");
+  t.ok(got().length > 0 && got().length < 20, `the topic brings its pictures: ${got().length}`);
+  // The samples: the worker makes their pictures, and one with a font that is
+  // not in the program opens when the font is here.
+  await run(p, "help: stitch-types");
+  await sleep(6000);
+  await shot(p, "samples");
+  await run(p, "sample: try-lettering");
+  await p.until("view.objects > 0", 15000);
+  await sleep(1500);
+  await shot(p, "sample-with-a-font");
+  t.clean(p);
+  await c.close();
+});
+
 await test("an open page takes a new version, with its design", async (t) => {
   const next = join(ROOT, "target", "web-test", "next-" + name);
   rmSync(next, { recursive: true, force: true });

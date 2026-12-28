@@ -1,8 +1,8 @@
 // The parts of the program that come when they are needed (ADR 0392): the
-// embroidery fonts. A part that came stays in this browser, also for the
+// embroidery fonts and the pictures of the help (help-pictures/…). A part that came stays in this browser, also for the
 // next versions of the program (its address has a mark of its bytes).
 const CACHE = "shokujodx-parts";
-const address = (name) => new URL("./fonts/" + name, location.href).href;
+const address = (name) => new URL((name.startsWith("help-pictures/") ? "./" : "./fonts/") + name, location.href).href;
 // (A private window can have no cache: each part comes again then.)
 const open = async () => {
   try {

@@ -38,7 +38,7 @@ pub use files::{
     paste_picture, save_as, saved,
 };
 pub use native_text::native_text;
-pub use parts::{cjk_font, font_buttons};
+pub use parts::{cjk_font, font_buttons, help_picture};
 pub use pen::pen_filter;
 pub use update::check_for_update;
 pub use work::{ask, start_task};

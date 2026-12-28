@@ -43,9 +43,10 @@ message says that the design does not stay in the browser.
 
 ## Work with no internet
 
-After the first visit the page works with no internet. An embroidery font comes
-from the internet when you use it the first time. **Data in This Browser >
-Download for Offline Use** gets all fonts at once.
+After the first visit the page works with no internet. An embroidery font
+or a picture of the help comes from the internet when you use it the first
+time. **Data in This Browser > Download for Offline Use** gets all fonts and
+pictures at once.
 
 On a phone or a tablet, **Add to Home Screen** in the menu of the browser makes
 the page an app with its own icon. **File > Check for Updates** loads a new

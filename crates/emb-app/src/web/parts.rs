@@ -1,9 +1,10 @@
-//! The embroidery fonts of a page come when they are needed (ADR 0392): the
-//! program has only the fonts of its samples in it, and `web/parts.js`
-//! gives the others.
+//! The embroidery fonts and the pictures of the help of a page come when they
+//! are needed (ADR 0392): the program has only the fonts of its samples in
+//! it, and `web/parts.js` gives the others.
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use emb_letter::bundled;
@@ -72,6 +73,78 @@ async fn part(name: &str) -> Result<Vec<u8>, String> {
     let got = wait(page.ok_or("the page is older than the program")?).await?;
     let bytes = got.dyn_into::<js_sys::Uint8Array>().map_err(|_| "no bytes")?;
     Ok(bytes.to_vec())
+}
+
+/// A help picture that the page asked for.
+enum Picture {
+    Coming,
+    Here(Vec<u8>),
+    /// It did not come (no internet). The next try is after some time.
+    Failed(crate::clock::Instant),
+}
+
+thread_local! {
+    static PICTURES: RefCell<HashMap<&'static str, Picture>> = RefCell::default();
+}
+
+/// The bytes of a help picture, or its size while it is on its way. `entry`
+/// is not the picture but its address (`picture_address` in `build.rs`).
+pub fn help_picture(entry: &'static [u8]) -> Result<Cow<'static, [u8]>, [f32; 2]> {
+    const RETRY: crate::clock::Duration = crate::clock::Duration::from_secs(10);
+    let Some(name) = std::str::from_utf8(entry).ok().and_then(|t| t.strip_prefix("file:")) else {
+        return Ok(entry.into());
+    };
+    let number = |key: &str| -> f32 {
+        let mut parts = name.split(['?', '&']);
+        parts.find_map(|p| p.strip_prefix(key)?.parse().ok()).unwrap_or(100.0)
+    };
+    let ask = PICTURES.with_borrow_mut(|all| match all.get(name) {
+        // The caller makes its texture one time: the bytes go.
+        Some(Picture::Here(_)) => match all.remove(name) {
+            Some(Picture::Here(bytes)) => Ok(bytes),
+            _ => Err(true),
+        },
+        Some(Picture::Coming) => Err(false),
+        Some(Picture::Failed(at)) if at.elapsed() < RETRY => Err(false),
+        _ => {
+            all.insert(name, Picture::Coming);
+            Err(true)
+        }
+    });
+    let ask = match ask {
+        Ok(bytes) => return Ok(bytes.into()),
+        Err(ask) => ask,
+    };
+    if ask {
+        wasm_bindgen_futures::spawn_local(async move {
+            let bytes = part(name).await;
+            let good = bytes.as_ref().is_ok_and(|b| b.starts_with(b"\x89PNG"));
+            if bytes.is_ok() && !good {
+                forget(name);
+            }
+            later(move |st| {
+                let state = match bytes {
+                    Ok(b) if good => Picture::Here(b),
+                    _ => {
+                        st.message = tr("The picture did not come: it needs the internet the first time.").into();
+                        Picture::Failed(crate::clock::Instant::now())
+                    }
+                };
+                PICTURES.with_borrow_mut(|all| all.insert(name, state));
+            });
+        });
+    }
+    Err([number("w="), number("h=")])
+}
+
+/// The addresses of the help pictures in the language of the program.
+fn picture_names() -> impl Iterator<Item = &'static str> {
+    let lang = crate::i18n::current();
+    let names: std::collections::BTreeSet<&str> = crate::help::HELP_PICTURES.iter().map(|(_, n, _)| *n).collect();
+    names.into_iter().filter_map(move |n| {
+        let entry = crate::help::picture_bytes(n, lang)?;
+        std::str::from_utf8(entry).ok()?.strip_prefix("file:")
+    })
 }
 
 /// The font of the windows for Japanese characters (ADR 0394,
@@ -278,7 +351,7 @@ pub fn font_buttons(ui: &mut eframe::egui::Ui) {
 /// The names of the files of all fonts that come when they are needed.
 fn names() -> Vec<&'static str> {
     let fonts = (0..bundled::EMBROIDERY.len()).filter_map(bundled::file_of);
-    fonts.chain([JAPANESE]).collect()
+    fonts.chain([JAPANESE]).chain(picture_names()).collect()
 }
 
 fn js_names() -> JsValue {
@@ -307,7 +380,7 @@ pub(super) fn offline() -> Offline {
     now
 }
 
-/// Downloads all fonts.
+/// Downloads all fonts and the help pictures of the language.
 pub(super) fn download_all() {
     set(Offline::Have(0, true));
     let told = Closure::<dyn FnMut(f64)>::new(|n| set(Offline::Have(n as usize, true)));
@@ -332,7 +405,7 @@ pub(super) fn offline_ui(ui: &mut eframe::egui::Ui) {
     let button = |ui: &mut eframe::egui::Ui| {
         if crate::kit::button(ui, tr("Download for Offline Use"))
             .on_hover_text(tr(
-                "Download all embroidery fonts now (about 30 MB), so the page has all its parts with no internet.",
+                "Download all embroidery fonts and the pictures of the help now (about 35 MB), so the page has all its parts with no internet.",
             ))
             .clicked()
         {
@@ -342,7 +415,7 @@ pub(super) fn offline_ui(ui: &mut eframe::egui::Ui) {
     match offline() {
         Offline::Have(n, true) => {
             ui.add(
-                eframe::egui::ProgressBar::new(n as f32 / all.max(1) as f32).text(fill("{} of {} fonts", &[&n, &all])),
+                eframe::egui::ProgressBar::new(n as f32 / all.max(1) as f32).text(fill("{} of {} files", &[&n, &all])),
             );
         }
         Offline::Have(n, false) if n >= all => {
@@ -356,7 +429,7 @@ pub(super) fn offline_ui(ui: &mut eframe::egui::Ui) {
         }
         Offline::Have(..) | Offline::Unknown => {
             ui.label(tr(
-                "The program works with no internet after the first visit. An embroidery font comes when you use it the first time.",
+                "The program works with no internet after the first visit. An embroidery font or a picture of the help comes when you use it the first time.",
             ));
             button(ui);
         }
